@@ -708,6 +708,40 @@ fn welcome_all_missing_picture() {
 }
 
 #[test]
+fn settings_modal_picture() {
+    sized_shot(
+        "settings-modal.png",
+        Pane::Settings,
+        eframe::egui::vec2(1600.0, 900.0),
+        |_| {},
+        |_| {},
+    );
+}
+
+#[test]
+fn welcome_modal_picture() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let mut harness = welcome_window(
+        "look-welcome-modal.json",
+        include_str!("worlds/welcome-all-missing.json"),
+    );
+    save_picture(&mut harness, Path::new(&folder), "welcome-modal.png");
+}
+
+#[test]
+fn usage_modal_picture() {
+    sized_shot(
+        "usage-modal.png",
+        Pane::Usage,
+        eframe::egui::vec2(1600.0, 900.0),
+        |_| {},
+        |_| {},
+    );
+}
+
+#[test]
 fn welcome_jira_token_picture() {
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {
         return;

@@ -1133,9 +1133,6 @@
   "crates/window/tests/reviewgo.rs": {
     "clippy::filter_map_next": 1
   },
-  "crates/window/tests/settings.rs": {
-    "clippy::default_trait_access": 1
-  },
   "crates/window/tests/settingsrepos.rs": {
     "clippy::needless_pass_by_value": 2
   },

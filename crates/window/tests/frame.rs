@@ -651,23 +651,23 @@ fn each_view_opens_its_own_right_panel_and_a_hidden_one_stays_hidden() {
 }
 
 #[test]
-fn settings_opened_over_the_welcome_leaves_it_to_come_back_to() {
+fn a_second_modal_replaces_the_first() {
     let mut frame = FrameLayout::default();
     frame.focus_pane(Pane::Welcome);
     frame.focus_pane(Pane::Settings);
     assert_eq!(frame.middle_pane(), Pane::List);
-    assert!(frame.on_screen(Pane::Welcome));
+    assert!(!frame.on_screen(Pane::Welcome));
     assert!(frame.on_screen(Pane::Settings));
 
     frame.close_pane(Pane::Settings);
-    assert!(frame.on_screen(Pane::Welcome));
+    assert!(!frame.on_screen(Pane::Welcome));
     assert!(!frame.on_screen(Pane::Settings));
 
-    frame.focus_pane(Pane::Settings);
+    frame.focus_pane(Pane::Usage);
     frame.set_view(MainView::MyPrs);
     assert_eq!(frame.middle_pane(), Pane::List);
-    assert!(frame.on_screen(Pane::Welcome));
-    assert!(frame.on_screen(Pane::Settings));
+    assert!(frame.on_screen(Pane::Usage));
+    assert!(!frame.on_screen(Pane::Settings));
 }
 
 fn with_repos_open_on_the_left() -> FrameLayout {
@@ -908,28 +908,189 @@ fn no_release_build_has_puffin() {
     }
 }
 
+fn click_at(harness: &mut Harness<'static, App>, pos: eframe::egui::Pos2) {
+    harness.hover_at(pos);
+    harness.step();
+    for pressed in [true, false] {
+        harness.event(eframe::egui::Event::PointerButton {
+            pos,
+            button: eframe::egui::PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        });
+        harness.step();
+    }
+    settle(harness);
+}
+
 #[test]
-fn settings_gear_opens_standalone_window_and_keeps_main_view_live() {
-    let (app, _) = app_at(&fresh("settings-standalone.json"));
+fn settings_gear_opens_a_modal_in_the_main_window() {
+    let (app, _) = app_at(&fresh("settings-modal.json"));
     let mut harness = harness(app);
     harness.run();
 
     harness.get_by_label("Settings").click();
     settle(&mut harness);
-    harness.get_by_role_and_label(Role::Window, "Settings");
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Window, "Settings")
+            .is_none(),
+        "Settings opens inside the main window, not a standalone window"
+    );
+    harness.get_by_label("Your GitHub host and login, and whether PR Watch can read each repo.");
     assert!(harness.state().on_screen(Pane::Settings));
     assert!(harness.state().on_screen(Pane::List));
+    assert!(harness.state().pane_rect(Pane::List).is_some());
+    let viewports: Vec<_> = harness.output().viewport_output.keys().copied().collect();
+    assert_eq!(viewports, [ViewportId::ROOT]);
+}
+
+#[test]
+fn welcome_and_usage_open_as_the_modal() {
+    let (app, _) = app_at(&fresh("welcome-usage-modal.json"));
+    let mut harness = harness(app);
+    harness.run();
+
+    harness.state_mut().menu_action(MenuAction::Welcome);
+    settle(&mut harness);
+    assert!(harness
+        .query_by_role_and_label(Role::Window, "Welcome")
+        .is_none());
+    assert!(harness.state().on_screen(Pane::Welcome));
+    assert_eq!(
+        harness
+            .output()
+            .viewport_output
+            .keys()
+            .copied()
+            .collect::<Vec<_>>(),
+        [ViewportId::ROOT]
+    );
+
+    harness
+        .state_mut()
+        .menu_action(MenuAction::Show(Pane::Usage));
+    settle(&mut harness);
+    assert!(harness
+        .query_by_role_and_label(Role::Window, "Usage")
+        .is_none());
+    assert!(harness.state().on_screen(Pane::Usage));
+    assert!(!harness.state().on_screen(Pane::Welcome));
+    assert_eq!(
+        harness
+            .output()
+            .viewport_output
+            .keys()
+            .copied()
+            .collect::<Vec<_>>(),
+        [ViewportId::ROOT]
+    );
+}
+
+#[test]
+fn esc_closes_each_modal() {
+    let (app, _) = app_at(&fresh("esc-modal.json"));
+    let mut harness = harness(app);
+    harness.run();
+
+    for pane in [Pane::Settings, Pane::Welcome, Pane::Usage] {
+        harness.state_mut().focus_pane(pane);
+        settle(&mut harness);
+        assert!(harness.state().on_screen(pane), "{pane:?} opened");
+        harness.key_press(Key::Escape);
+        settle(&mut harness);
+        assert!(
+            !harness.state().on_screen(pane),
+            "Esc closes the {pane:?} modal"
+        );
+    }
+}
+
+#[test]
+fn a_click_on_the_fade_closes_the_modal_and_one_inside_does_not() {
+    let (app, _) = app_at(&fresh("fade-modal.json"));
+    let mut harness = harness(app);
+    harness.run();
 
     harness.state_mut().focus_pane(Pane::Settings);
-    harness.step();
-    assert!(harness.output().viewport_output[&ViewportId::ROOT]
-        .commands
-        .contains(&ViewportCommand::Focus));
+    settle(&mut harness);
+    let inside = harness.state().pane_rect(Pane::Settings).unwrap().center();
+    click_at(&mut harness, inside);
+    assert!(
+        harness.state().on_screen(Pane::Settings),
+        "a click inside keeps the modal open"
+    );
 
+    click_at(&mut harness, eframe::egui::pos2(5.0, 5.0));
+    assert!(
+        !harness.state().on_screen(Pane::Settings),
+        "a click on the fade closes the modal"
+    );
+}
+
+#[test]
+fn cmd_w_closes_the_modal_and_keeps_the_main_window() {
+    let (app, _) = app_at(&fresh("cmd-w-modal.json"));
+    let mut harness = harness(app);
+    harness.run();
+
+    harness.state_mut().focus_pane(Pane::Settings);
+    settle(&mut harness);
     harness.key_press_modifiers(Modifiers::COMMAND, Key::W);
     settle(&mut harness);
     assert!(!harness.state().on_screen(Pane::Settings));
+    assert!(!harness.state().is_hidden());
+    assert!(!harness.output().viewport_output[&ViewportId::ROOT]
+        .commands
+        .contains(&ViewportCommand::Visible(false)));
     assert!(harness.state().on_screen(Pane::List));
+}
+
+#[test]
+fn the_modal_has_its_fixed_size_and_does_not_move() {
+    let (app, _) = app_at(&fresh("size-modal.json"));
+    let mut harness = harness(app);
+    harness.run();
+    harness.state_mut().focus_pane(Pane::Settings);
+    settle(&mut harness);
+
+    let before = harness.state().pane_rect(Pane::Settings).unwrap();
+    assert_eq!(before.size(), theme::SETTINGS_MODAL);
+
+    let start = eframe::egui::pos2(before.center().x, before.top() + 4.0);
+    harness.hover_at(start);
+    harness.event(eframe::egui::Event::PointerButton {
+        pos: start,
+        button: eframe::egui::PointerButton::Primary,
+        pressed: true,
+        modifiers: Modifiers::NONE,
+    });
+    harness.step();
+    let moved = start + eframe::egui::vec2(80.0, 60.0);
+    harness.hover_at(moved);
+    harness.step();
+    harness.event(eframe::egui::Event::PointerButton {
+        pos: moved,
+        button: eframe::egui::PointerButton::Primary,
+        pressed: false,
+        modifiers: Modifiers::NONE,
+    });
+    settle(&mut harness);
+    assert_eq!(harness.state().pane_rect(Pane::Settings), Some(before));
+
+    let (mut small_app, _) = app_at(&fresh("small-modal.json"));
+    small_app.focus_pane(Pane::Settings);
+    let mut small = Harness::builder()
+        .with_size(eframe::egui::vec2(700.0, 500.0))
+        .with_context_setup(Window::setup)
+        .build_eframe(|_cc| small_app);
+    settle(&mut small);
+    let rect = small.state().pane_rect(Pane::Settings).unwrap();
+    let margin = theme::MODAL_EDGE + theme::MODAL_EDGE;
+    assert_eq!(
+        rect.size(),
+        eframe::egui::vec2(700.0 - margin, 500.0 - margin)
+    );
 }
 
 #[test]
@@ -1085,13 +1246,13 @@ fn viewport_info<'a>(harness: &'a mut Harness<'static, App>) -> &'a mut eframe::
 }
 
 #[test]
-fn closing_the_main_window_takes_the_standalone_windows_with_it() {
+fn closing_the_main_window_closes_the_modal() {
     let (mut app, _) = app_at(&fresh("close-main.json"));
     app.focus_pane(Pane::Settings);
     app.focus_pane(Pane::Usage);
     let mut harness = harness(app);
     settle(&mut harness);
-    assert!(harness.state().on_screen(Pane::Settings));
+    assert!(!harness.state().on_screen(Pane::Settings));
     assert!(harness.state().on_screen(Pane::Usage));
 
     viewport_info(&mut harness)
@@ -1104,40 +1265,23 @@ fn closing_the_main_window_takes_the_standalone_windows_with_it() {
 }
 
 #[test]
-fn a_second_open_of_a_minimized_window_restores_it_before_the_focus() {
-    let (app, _) = app_at(&fresh("restore-window.json"));
-    let mut harness = harness(app);
-    harness.run();
-    harness.state_mut().focus_pane(Pane::Settings);
-    harness.step();
-    let told = harness.output().viewport_output[&ViewportId::ROOT]
-        .commands
-        .clone();
-    let at = |wanted: ViewportCommand| told.iter().position(|command| *command == wanted);
-    let restore = at(ViewportCommand::Minimized(false)).expect("the window is restored");
-    let focus = at(ViewportCommand::Focus).expect("the window is focused");
-    assert!(restore < focus, "{told:?}");
-}
-
-#[test]
-fn the_find_key_of_the_main_window_finds_in_its_panes_after_a_standalone_window_had_the_keyboard() {
+fn the_find_key_finds_in_the_main_panes_after_the_settings_modal_closed() {
     let (app, _) = app_at(&fresh("focus-back.json"));
     let mut harness = harness(app);
     harness.run();
     harness.state_mut().focus_pane(Pane::Settings);
-    harness.step();
+    settle(&mut harness);
     harness.state_mut().act(Act::Find);
     assert_eq!(
         harness.state().state.search.as_ref().map(|s| s.scope),
         Some(Scope::Settings),
-        "Settings has the keyboard: Find looks through settings"
+        "Settings is open: Find looks through settings"
     );
     harness.state_mut().state.search = None;
 
-    viewport_info(&mut harness).focused = Some(false);
-    harness.step();
-    viewport_info(&mut harness).focused = Some(true);
-    harness.step();
+    harness.key_press(Key::Escape);
+    settle(&mut harness);
+    assert!(!harness.state().on_screen(Pane::Settings));
     harness.state_mut().act(Act::Find);
     assert_eq!(
         harness.state().state.search.as_ref().map(|s| s.scope),
@@ -1147,17 +1291,17 @@ fn the_find_key_of_the_main_window_finds_in_its_panes_after_a_standalone_window_
 }
 
 #[test]
-fn reset_layout_closes_the_standalone_windows_and_gives_the_keyboard_to_the_main_window() {
+fn reset_layout_closes_the_modal_and_gives_the_keyboard_to_the_main_window() {
     let (app, _) = app_at(&fresh("reset-windows.json"));
     let mut harness = harness(app);
     harness.run();
     harness.state_mut().focus_pane(Pane::Settings);
     harness.state_mut().focus_pane(Pane::Usage);
-    harness.step();
+    settle(&mut harness);
     assert!(harness.state().on_screen(Pane::Usage));
 
     harness.state_mut().reset_layout();
-    harness.step();
+    settle(&mut harness);
     assert!(!harness.state().on_screen(Pane::Settings));
     assert!(!harness.state().on_screen(Pane::Usage));
     harness.state_mut().act(Act::Find);
@@ -1168,29 +1312,27 @@ fn reset_layout_closes_the_standalone_windows_and_gives_the_keyboard_to_the_main
 }
 
 #[test]
-fn a_pane_of_the_main_window_asked_from_a_standalone_window_brings_the_main_window_forward() {
-    let (app, _) = app_at(&fresh("raise-main.json"));
+fn a_main_pane_asked_while_a_modal_is_open_closes_the_modal() {
+    let (app, _) = app_at(&fresh("close-modal-on-pane.json"));
     let mut harness = harness(app);
     harness.run();
-    let told = |harness: &Harness<'static, App>| {
-        harness.output().viewport_output[&ViewportId::ROOT]
-            .commands
-            .clone()
-    };
-
-    harness.state_mut().focus_pane(Pane::Logs);
-    harness.step();
-    assert!(!told(&harness).contains(&ViewportCommand::Focus));
 
     harness.state_mut().focus_pane(Pane::Settings);
-    harness.step();
+    settle(&mut harness);
+    assert!(harness.state().on_screen(Pane::Settings));
+
     harness.state_mut().focus_pane(Pane::Sessions);
-    harness.step();
-    let commands = told(&harness);
-    assert!(commands.contains(&ViewportCommand::Minimized(false)));
-    assert!(commands.contains(&ViewportCommand::Focus));
-    harness.step();
-    assert!(!told(&harness).contains(&ViewportCommand::Focus), "once");
+    settle(&mut harness);
+    assert!(!harness.state().on_screen(Pane::Settings));
+    assert!(harness.state().on_screen(Pane::Sessions));
+}
+
+#[test]
+fn closing_an_unopened_modal_keeps_add_repo_open() {
+    let (mut app, _) = app_at(&fresh("keep-add-repo.json"));
+    app.state.add_repo = Some(prw_window::addrepo::AddRepo::new());
+    app.close_pane(Pane::Welcome);
+    assert!(app.state.add_repo.is_some());
 }
 
 #[test]

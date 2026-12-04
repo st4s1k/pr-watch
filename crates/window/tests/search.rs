@@ -801,7 +801,7 @@ fn a_click_on_a_row_makes_its_pane_the_one_find_looks_through() {
 #[test]
 fn a_click_in_a_pane_takes_the_focus_from_the_pane_focused_before() {
     let mut world = window("focus-pane.json", false);
-    world.harness.state_mut().focus_pane(Pane::Settings);
+    world.harness.state_mut().focus_pane(Pane::Logs);
     world.harness.run_steps(3);
     let app = world.harness.state();
     let inside = app.pane_rect(Pane::Detail).unwrap().center();
@@ -819,7 +819,7 @@ fn a_click_in_a_pane_takes_the_focus_from_the_pane_focused_before() {
     assert_eq!(
         scope_after_cmd_f(&mut world),
         Some(Scope::Prs),
-        "Settings was focused; a click in the detail pane moves the focus there"
+        "Logs was focused; a click in the detail pane moves the focus there"
     );
 }
 

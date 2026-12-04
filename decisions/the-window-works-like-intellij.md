@@ -29,6 +29,8 @@ A saved layout keeps where the user put Repos, and Reset layout brings the defau
 on the left" above. Why: the maintainer, 2026-11-26: "I think repos button should be by default on the right side first
 button". Built by the item `item-the-repos-button-is-the`.
 
+Then (2026-11-26, popups): Settings, Welcome and Usage open as an egui::Modal inside the main window, not as windows of their own. It has a faded background, no title bar and a fixed size, sits in the centre and cannot be moved. Esc or a click on the faded background closes it. This replaces "Settings is its own window, not a view." above. The UI kit (dev only) stays a window. Why: the maintainer, 2026-11-26: "why is settings a real window, why isn't it a egui popup, non movable without title bar, with background faded?" Built by the item item-settings-welcome-and-usage-open.
+
 Then (2026-11-30, review-queue): the Review queue stays a right tool panel. It opens by default on PR reviews, and a
 queue item in the status bar opens it too. Why: every queue task works there and it drags like every tool. IntelliJ
 keeps such lists in tool windows, and a queue on each view would add a new look and code.

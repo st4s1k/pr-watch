@@ -436,21 +436,18 @@ fn the_sign_in_button_opens_settings_on_github() {
 }
 
 #[test]
-fn the_welcome_waits_under_the_settings_its_button_opened() {
+fn welcome_settings_button_leaves_only_settings_open() {
     let (mut h, _) = harness("under.json", vec![Ok(welcome(JIRA_ONLY))]);
     h.get_by_role_and_label(Role::Link, "Open Settings › Jira")
         .click();
     h.run_steps(4);
     assert!(h.state().on_screen(Pane::Settings));
-    assert!(shows_welcome(&h));
+    assert!(!h.state().on_screen(Pane::Welcome));
 
     h.state_mut().close_pane(Pane::Settings);
     h.run_steps(4);
     assert!(!h.state().on_screen(Pane::Settings));
-    assert!(
-        shows_welcome(&h),
-        "the rows are still missing: Welcome stays open"
-    );
+    assert!(!h.state().on_screen(Pane::Welcome));
 }
 
 #[test]

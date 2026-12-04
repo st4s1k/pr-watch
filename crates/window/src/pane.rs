@@ -1,6 +1,9 @@
 use crate::mainview::MainView;
+#[cfg(feature = "dev")]
 use crate::standalone::Standalone;
 use crate::tool::Tool;
+use eframe::egui::Vec2;
+use prw_ui::theme;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash, Serialize, Deserialize)]
@@ -93,13 +96,11 @@ impl Pane {
         }
     }
 
-    pub fn standalone(self) -> Option<Standalone> {
+    pub fn modal_size(self) -> Option<Vec2> {
         match self {
-            Pane::Settings => Some(Standalone::Settings),
-            Pane::Welcome => Some(Standalone::Welcome),
-            Pane::Usage => Some(Standalone::Usage),
-            #[cfg(feature = "dev")]
-            Pane::UiKit => Some(Standalone::UiKit),
+            Pane::Settings => Some(theme::SETTINGS_MODAL),
+            Pane::Welcome => Some(theme::WELCOME_MODAL),
+            Pane::Usage => Some(theme::USAGE_MODAL),
             Pane::Sidebar
             | Pane::List
             | Pane::Reviews
@@ -111,6 +112,31 @@ impl Pane {
             | Pane::Tickets
             | Pane::Errors
             | Pane::Activity
+            | Pane::Chat
+            | Pane::Draft => None,
+            #[cfg(feature = "dev")]
+            Pane::UiKit => None,
+        }
+    }
+
+    #[cfg(feature = "dev")]
+    pub fn standalone(self) -> Option<Standalone> {
+        match self {
+            Pane::UiKit => Some(Standalone::UiKit),
+            Pane::Sidebar
+            | Pane::List
+            | Pane::Reviews
+            | Pane::Queue
+            | Pane::Detail
+            | Pane::Recent
+            | Pane::Logs
+            | Pane::Sessions
+            | Pane::Settings
+            | Pane::Welcome
+            | Pane::Tickets
+            | Pane::Errors
+            | Pane::Activity
+            | Pane::Usage
             | Pane::Chat
             | Pane::Draft => None,
         }

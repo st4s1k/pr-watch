@@ -87,6 +87,7 @@ pub mod mergedask;
 pub mod mergedstate;
 pub mod mergedview;
 pub mod minepress;
+pub mod modalhost;
 pub mod myprs;
 pub mod neededcard;
 pub mod notices;
@@ -161,6 +162,7 @@ pub mod stages;
 pub mod stagesdiagram;
 pub mod stagesdialog;
 pub mod stageslist;
+#[cfg(feature = "dev")]
 pub mod standalone;
 pub mod startask;
 pub mod state;
@@ -205,5 +207,5 @@ pub mod wake;
 pub mod welcome;
 pub mod whatsnew;
 pub mod window;
+#[cfg(feature = "dev")]
 pub mod windowhosts;
-pub mod windowsdrawn;

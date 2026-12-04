@@ -57,7 +57,9 @@ impl KeptFrame {
             right_top: self.right_top.into_slot(),
             left_bottom: self.left_bottom.into_slot(),
             right_bottom: self.right_bottom.into_slot(),
+            #[cfg(feature = "dev")]
             windows: Vec::new(),
+            modal: None,
             draft_open: false,
             sizes: self.sizes,
         }

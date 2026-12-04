@@ -28,6 +28,7 @@ use crate::menuaction::MenuAction;
 use crate::menuicon::Ink;
 use crate::mergedask::MergedAsk;
 use crate::mergedview::MergedGo;
+use crate::modalhost::ModalHost;
 use crate::myprs::MyPrs;
 use crate::pane::Pane;
 use crate::panelstate::{Outside, PanelGo};
@@ -56,7 +57,6 @@ use crate::slot::Slot;
 use crate::slotpanels::SlotPanels;
 use crate::stages::{StagesView, REVIEW, TICKET};
 use crate::stagesdialog::StagesDialog;
-use crate::standalone::Standalone;
 use crate::startask::StartAsk;
 use crate::state::State;
 use crate::tool::Tool;
@@ -69,8 +69,8 @@ use crate::usagepane::UsageGo;
 use crate::waitform::WaitForm;
 use crate::welcome::{Go, Shown};
 use crate::whatsnew::{WhatsNewDialog, WhatsNewState};
+#[cfg(feature = "dev")]
 use crate::windowhosts::WindowHosts;
-use crate::windowsdrawn::WindowsDrawn;
 use eframe::egui::{self, Context, Rect, Ui};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -101,8 +101,6 @@ pub struct App {
     presence: Presence,
     shell: Option<Shell>,
     refusal: Option<Refusal>,
-    hosts: WindowHosts,
-    root_focused: bool,
     #[cfg(feature = "dev")]
     pub profiler: Profiler,
 }
@@ -136,8 +134,6 @@ impl App {
             presence: Presence::default(),
             shell: None,
             refusal: None,
-            hosts: WindowHosts::default(),
-            root_focused: true,
             #[cfg(feature = "dev")]
             profiler: Profiler::new(profile),
         };
@@ -254,7 +250,6 @@ impl App {
         if std::mem::take(&mut self.state.settings.repos_changed) {
             self.read_my_prs_fresh();
         }
-        self.take_back_focus(ui.ctx());
         let doubled = Keys::double_shift(ui.ctx(), &mut self.double_shift);
         if !self.state.settings.keys.is_recording() && self.state.search.is_none() {
             #[cfg(feature = "dev")]
@@ -279,9 +274,6 @@ impl App {
         bars.right_icons(ui);
         self.drop_tool(ui);
         self.frame_ui(ui);
-        if std::mem::take(&mut self.hosts.raise_main) {
-            self.presence.show(ui.ctx());
-        }
         self.schedule_repaint(ui.ctx());
         if !ui.input(|i| i.pointer.any_down()) {
             self.keep_layout();
@@ -306,17 +298,6 @@ impl App {
         }
     }
 
-    fn take_back_focus(&mut self, ctx: &Context) {
-        let focused = ctx.input(|i| i.viewport().focused) != Some(false);
-        if focused
-            && !self.root_focused
-            && self.focused.is_some_and(|pane| pane.standalone().is_some())
-        {
-            self.focused = None;
-        }
-        self.root_focused = focused;
-    }
-
     pub fn act(&mut self, act: Act) {
         match act {
             Act::CheckNow => self.check_now(),
@@ -337,7 +318,6 @@ impl App {
     }
 
     fn open_search(&mut self, scope: Scope) {
-        self.hosts.search = self.focused.and_then(Pane::standalone);
         self.state.search = Some(Search::new(scope));
     }
 
@@ -636,16 +616,8 @@ impl App {
         if actions.is_empty() {
             return;
         }
-        let stuck = !self.main_shown(ctx);
         for action in actions {
-            let standalone = match action {
-                MenuAction::Settings | MenuAction::Welcome => true,
-                MenuAction::Show(pane) => pane.standalone().is_some(),
-                MenuAction::ResetLayout => false,
-            };
-            if stuck || !standalone {
-                self.presence.show(ctx);
-            }
+            self.presence.show(ctx);
             self.menu_action(action);
         }
         ctx.request_repaint();
@@ -1253,14 +1225,8 @@ impl App {
     }
 
     pub fn focus_pane(&mut self, pane: Pane) {
-        if pane.standalone().is_none() && self.focused.and_then(Pane::standalone).is_some() {
-            self.hosts.raise_main = true;
-        }
         self.frame.focus_pane(pane);
         self.focused = Some(pane);
-        if let Some(window) = pane.standalone() {
-            self.hosts.focus = Some(window);
-        }
     }
 
     pub fn show_welcome(&mut self) {
@@ -1272,7 +1238,6 @@ impl App {
         match go {
             Some(Go::Settings(section)) => self.open_setting(section),
             Some(Go::AddRepo) => {
-                self.hosts.add_repo = Some(Standalone::Welcome);
                 self.state.add_repo.get_or_insert_with(AddRepo::new);
             }
             None => {}
@@ -1280,16 +1245,27 @@ impl App {
     }
 
     pub fn close_pane(&mut self, pane: Pane) {
+        let was_modal = self.frame.modal == Some(pane);
         self.frame.close_pane(pane);
         if self.focused == Some(pane) {
             self.focused = None;
         }
-        if let Some(window) = pane.standalone() {
-            self.hosts.closed(window, &mut self.state.add_repo);
+        if was_modal
+            && self
+                .state
+                .add_repo
+                .as_ref()
+                .is_some_and(|dialog| !dialog.is_adding())
+        {
+            self.state.add_repo = None;
         }
     }
 
     fn close_windows(&mut self) {
+        if let Some(pane) = self.frame.modal {
+            self.close_pane(pane);
+        }
+        #[cfg(feature = "dev")]
         for window in self.frame.windows.clone() {
             self.close_pane(window.pane());
         }
@@ -1297,16 +1273,15 @@ impl App {
 
     pub fn frame_ui(&mut self, ui: &mut Ui) {
         crate::profile_fn!();
-        let (mut asked, drawn) = self.draw_frame(ui);
+        let mut asked = self.draw_frame(ui);
         let action = asked.action.take();
         let card_action = asked.card_action.take();
         self.record_draw_lag(ui.ctx());
         self.answer_panes(asked, ui.ctx());
-        self.answer_windows(drawn.doubled, drawn.acts);
         self.follow_wants();
         let answered = self.show_dialogs(ui.ctx());
-        self.show_add_repo(ui.ctx(), drawn.added);
-        self.show_search(ui.ctx(), drawn.found);
+        self.show_add_repo(ui.ctx());
+        self.show_search(ui.ctx());
         self.list_action(action);
         self.send_one_card_action(card_action, answered);
     }
@@ -1318,7 +1293,7 @@ impl App {
         }
     }
 
-    fn draw_frame(&mut self, ui: &mut Ui) -> (Asked, WindowsDrawn) {
+    fn draw_frame(&mut self, ui: &mut Ui) -> Asked {
         self.state.settings.begin_frame();
         self.pane_rects.clear();
         let mut look = Look {
@@ -1333,11 +1308,18 @@ impl App {
             look: &mut look,
         }
         .draw(ui);
-        let drawn = self
-            .hosts
-            .draw(ui.ctx(), &mut self.frame.windows, &*self.prw, &mut look);
+        let close_modal = self
+            .frame
+            .modal
+            .filter(|&pane| ModalHost::show(ui.ctx(), pane, &mut look));
+        #[cfg(feature = "dev")]
+        WindowHosts::draw(ui.ctx(), &mut self.frame.windows, &mut look);
         self.frame.sizes = seen;
-        (look.asked, drawn)
+        let asked = look.asked;
+        if let Some(pane) = close_modal {
+            self.close_pane(pane);
+        }
+        asked
     }
 
     fn reviews_watched(&self, ctx: &Context) -> bool {
@@ -1388,21 +1370,10 @@ impl App {
 
     fn settings_ask(&mut self, ask: SettingsAsk) {
         if ask == SettingsAsk::Tool(ToolAsk::OpenAddRepo) {
-            self.hosts.add_repo = Some(Standalone::Settings);
             self.state.add_repo.get_or_insert_with(AddRepo::new);
             return;
         }
         self.state.settings.send(ask, &*self.prw);
-    }
-
-    fn answer_windows(&mut self, doubled: bool, acts: Vec<Act>) {
-        self.hosts.keep_only(&self.frame.windows);
-        if doubled {
-            self.open_search(Scope::All);
-        }
-        for act in acts {
-            self.act(act);
-        }
     }
 
     fn follow_wants(&mut self) {
@@ -1468,34 +1439,21 @@ impl App {
         answered.or(waited).or(started).or(busy)
     }
 
-    fn show_add_repo(&mut self, ctx: &Context, from_window: Option<String>) {
-        let added = from_window.or_else(|| {
-            if self.hosts.add_repo.is_none() {
-                AddRepo::show(ctx, &mut self.state.add_repo, &*self.prw)
-            } else {
-                None
-            }
-        });
-        if added.is_some() {
+    fn show_add_repo(&mut self, ctx: &Context) {
+        if AddRepo::show(ctx, &mut self.state.add_repo, &*self.prw).is_some() {
             self.state.settings.tools.repos.refresh(&*self.prw);
             self.read_my_prs_fresh();
         }
     }
 
-    fn show_search(&mut self, ctx: &Context, from_window: Option<Found>) {
-        let found = from_window.or_else(|| {
-            if self.hosts.search.is_some() {
-                return None;
-            }
-            let sources = Sources::new(
-                &self.state.settings.keys.table,
-                self.state.my_prs.as_ref(),
-                self.state.read_at,
-                self.state.jira_signed_in,
-            );
-            Search::show(ctx, &mut self.state.search, &sources, &*self.prw)
-        });
-        if let Some(found) = found {
+    fn show_search(&mut self, ctx: &Context) {
+        let sources = Sources::new(
+            &self.state.settings.keys.table,
+            self.state.my_prs.as_ref(),
+            self.state.read_at,
+            self.state.jira_signed_in,
+        );
+        if let Some(found) = Search::show(ctx, &mut self.state.search, &sources, &*self.prw) {
             self.open_found(found);
         }
     }

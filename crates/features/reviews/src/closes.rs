@@ -10,6 +10,8 @@ use prw_pr::items::ItemRow;
 use prw_sessions::{end::End, record::Record};
 
 use crate::pass::ReviewPass;
+use crate::rules::Rules;
+use crate::start::Start;
 
 const ENDED: &str = "private-ended";
 
@@ -195,6 +197,40 @@ impl<'a> Close<'a> {
             .map_err(refused)?;
         log::action(&format!("{key}: {} closed: nothing to answer", session.id));
         Ok(())
+    }
+
+    pub fn workers(&self, ctx: &Ctx) -> Result<Vec<String>, Failure> {
+        let mut prs = ReviewPass::keys_in(ctx, "running")?;
+        let paused = ReviewPass::keys_in(ctx, "paused")?;
+        for session in Record::live(ctx.conn).map_err(refused)? {
+            let pr = session.pr;
+            if !pr.is_empty()
+                && !prs.contains(&pr)
+                && self
+                    .holders(ctx, &pr)?
+                    .iter()
+                    .any(|holder| holder.takes_worker(&paused, &pr))
+            {
+                prs.push(pr);
+            }
+        }
+        prs.sort();
+        Ok(prs)
+    }
+
+    pub fn workers_in(&self, ctx: &Ctx, queue: &str) -> Result<Vec<String>, Failure> {
+        Ok(self
+            .workers(ctx)?
+            .into_iter()
+            .filter(|key| Start::queue_of(ctx, key) == queue)
+            .collect())
+    }
+
+    pub fn free(&self, ctx: &Ctx, queue: &str) -> Result<usize, Failure> {
+        Ok(
+            Rules::at_once(self.state_dir, queue)
+                .saturating_sub(self.workers_in(ctx, queue)?.len()),
+        )
     }
 
     pub fn run(&self, ctx: &mut Ctx) -> Result<(), Failure> {

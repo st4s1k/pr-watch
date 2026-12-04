@@ -1,4 +1,8 @@
 use prw_core::action::{Parsed, ReviewQueue};
+use prw_core::claudecli::ClaudeCli;
+use prw_core::notify::HostNotifier;
+use prw_core::programs::HostPrograms;
+use prw_core::session::sessionhost::SessionHost;
 use prw_core::wire::{refused, Reply};
 use prw_reviews::{Press, Said};
 use std::fmt::Write as _;
@@ -22,21 +26,22 @@ impl ReviewWords<'_> {
         let mut conn = self.app.open()?;
         let mut ctx = self.app.ctx(&mut conn);
         let state_dir = self.app.state_dir();
+        let host = SessionHost::new(state_dir);
+        let press = Press::of(state_dir, &host, &HostPrograms, &ClaudeCli, &HostNotifier);
         match said? {
-            ReviewQueue::Now(pr) => Self::line(Press::now(&mut ctx, state_dir, &pr)),
-            ReviewQueue::Stop(pr) => Self::line(Press::stop(&mut ctx, state_dir, &pr)),
-            ReviewQueue::Reset => Self::line(Press::order(&mut ctx, state_dir, &[], true, None)),
+            ReviewQueue::Now(pr) => Self::line(press.now(&mut ctx, &pr)),
+            ReviewQueue::Stop(pr) => Self::line(press.stop(&mut ctx, &pr)),
+            ReviewQueue::Reset => Self::line(press.order(&mut ctx, &[], true, None)),
             ReviewQueue::Listed => {
-                Ok(Press::listed(&ctx, state_dir)
+                Ok(press
+                    .listed(&ctx)
                     .iter()
                     .fold(String::new(), |mut out, key| {
                         let _ = writeln!(out, "{key}");
                         out
                     }))
             }
-            ReviewQueue::Order(keys) => {
-                Self::line(Press::order(&mut ctx, state_dir, keys, false, None))
-            }
+            ReviewQueue::Order(keys) => Self::line(press.order(&mut ctx, keys, false, None)),
         }
     }
 }

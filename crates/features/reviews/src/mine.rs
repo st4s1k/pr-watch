@@ -9,6 +9,8 @@ use std::path::{Path, PathBuf};
 use prw_core::gitcli::GitCli;
 use prw_core::github::Github;
 use prw_core::keep;
+use prw_core::programs::HostPrograms;
+use prw_core::session::sessionhost::SessionHost;
 use prw_core::session::Kind;
 use prw_core::store::Connection;
 use prw_core::table::Who;
@@ -398,7 +400,11 @@ impl PrivateReview {
                 how,
             },
         );
-        View::write(ctx, state_dir)?;
+        View::write(
+            ctx,
+            state_dir,
+            &Close::of(state_dir, &SessionHost::new(state_dir), &HostPrograms),
+        )?;
         Ok(format!(
             "{key}: reviewed at {head}, {} open finding(s){}\n",
             open.len(),

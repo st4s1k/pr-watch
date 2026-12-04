@@ -18,8 +18,6 @@ use crate::rules::{self, QUEUES};
 use crate::short::Kind;
 use crate::start::Start;
 use crate::start::MINE;
-use prw_core::programs::HostPrograms;
-use prw_core::session::sessionhost::SessionHost;
 
 pub const CARD: &str = "reviewcard";
 const RUNNING: &str = "reviewrunning";
@@ -123,7 +121,7 @@ impl View {
         note
     }
 
-    pub(crate) fn write(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
+    pub(crate) fn write(ctx: &mut Ctx, state_dir: &StateDir, close: &Close) -> Result<(), Failure> {
         let waiting = ReviewPass::keys_in(ctx, "queued")?;
         let entries: Vec<_> = Entry::all(ctx.conn)?
             .into_iter()
@@ -132,9 +130,7 @@ impl View {
         let rules = Rules::read(state_dir);
         let order = Entry::in_order(entries.clone(), ctx.now, rules.max_wait);
         let ordered = entries.iter().any(|(_, entry)| entry.placed.is_some());
-        let working = Start::workers(ctx, state_dir)?;
-        let host = SessionHost::new(state_dir);
-        let close = Close::of(state_dir, &host, &HostPrograms);
+        let working = close.workers(ctx)?;
         let mut places = std::collections::HashMap::<&str, usize>::new();
         let mut cards: Vec<(String, Value)> = Vec::new();
         for (index, key) in order.iter().enumerate() {
@@ -146,9 +142,7 @@ impl View {
             }
             let held = Hold::kept(ctx.conn, key)?;
             let queue = Start::queue_of(ctx, key);
-            let waits = held.is_empty()
-                && !working.contains(key)
-                && Start::free(ctx, state_dir, queue)? == 0;
+            let waits = held.is_empty() && !working.contains(key) && close.free(ctx, queue)? == 0;
             let place = held.is_empty().then(|| {
                 let count = places.entry(queue).or_default();
                 *count += 1;

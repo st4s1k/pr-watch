@@ -1,8 +1,7 @@
-use prw_core::claudecli::ClaudeCli;
-use prw_core::notify::HostNotifier;
+use prw_core::claudelink::ClaudeLink;
+use prw_core::notifier::Notifier;
 use prw_core::prkey::PrKey;
-use prw_core::programs::HostPrograms;
-use prw_core::session::sessionhost::SessionHost;
+use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::{door, keep};
@@ -11,7 +10,7 @@ use prw_errors::Report;
 use prw_core::pass::PassEvent;
 use prw_core::session::Kind;
 use prw_core::table::Who;
-use prw_core::wire::{self, Failure};
+use prw_core::wire::Failure;
 use prw_pr::engine::{Ctx, PASS};
 use prw_pr::picture::Picture;
 use prw_sessions::launch::{Launcher, Started};
@@ -42,7 +41,13 @@ Another watched repo's full name is the first line of `prw read log <repo>` (`gh
 const FAULT_KIND: &str = "pass start fault";
 const FAULT_WAIT: i64 = 600;
 
-pub struct Start;
+pub struct Start<'a> {
+    pub(crate) state_dir: &'a StateDir,
+    pub(crate) sessions: &'a dyn Sessions,
+    pub(crate) programs: &'a dyn Programs,
+    pub(crate) link: &'a dyn ClaudeLink,
+    pub(crate) notifier: &'a dyn Notifier,
+}
 
 #[derive(Clone, Copy)]
 pub(crate) enum Seen {
@@ -68,7 +73,27 @@ impl Seen {
     }
 }
 
-impl Start {
+impl<'a> Start<'a> {
+    pub fn of(
+        state_dir: &'a StateDir,
+        sessions: &'a dyn Sessions,
+        programs: &'a dyn Programs,
+        link: &'a dyn ClaudeLink,
+        notifier: &'a dyn Notifier,
+    ) -> Self {
+        Self {
+            state_dir,
+            sessions,
+            programs,
+            link,
+            notifier,
+        }
+    }
+
+    pub fn close(&self) -> Close<'a> {
+        Close::of(self.state_dir, self.sessions, self.programs)
+    }
+
     pub fn queue_of(ctx: &Ctx, key: &str) -> &'static str {
         if ctx.picture(key).is_ok_and(|picture| picture.mine) {
             MINE
@@ -109,8 +134,8 @@ impl Start {
     }
 
     pub fn holds_for(
+        &self,
         ctx: &mut Ctx,
-        state_dir: &StateDir,
         rules: &Rules,
         entry: &Entry,
     ) -> Result<Vec<Hold>, Failure> {
@@ -139,7 +164,7 @@ impl Start {
             }
         }
         let passes = prw_sessions::usage::SessionUsage::passes(ctx.conn)?;
-        if let Some(held) = prw_usage::hold::Hold::new(state_dir, &ClaudeCli, &HostNotifier)
+        if let Some(held) = prw_usage::hold::Hold::new(self.state_dir, self.link, self.notifier)
             .check(ctx.conn, "review", ctx.now, &passes)?
         {
             holds.push(Hold {
@@ -159,43 +184,6 @@ impl Start {
             .into_iter()
             .filter(|key| Self::queue_of(ctx, key) == queue)
             .collect())
-    }
-
-    pub fn workers(ctx: &Ctx, state_dir: &StateDir) -> Result<Vec<String>, Failure> {
-        let mut prs = Self::running(ctx)?;
-        let paused = ReviewPass::keys_in(ctx, "paused")?;
-        let host = SessionHost::new(state_dir);
-        let close = Close::of(state_dir, &host, &HostPrograms);
-        for session in Record::live(ctx.conn).map_err(wire::refused)? {
-            let pr = session.pr;
-            if !pr.is_empty()
-                && !prs.contains(&pr)
-                && close
-                    .holders(ctx, &pr)?
-                    .iter()
-                    .any(|holder| holder.takes_worker(&paused, &pr))
-            {
-                prs.push(pr);
-            }
-        }
-        prs.sort();
-        Ok(prs)
-    }
-
-    pub fn workers_in(
-        ctx: &Ctx,
-        state_dir: &StateDir,
-        queue: &str,
-    ) -> Result<Vec<String>, Failure> {
-        Ok(Self::workers(ctx, state_dir)?
-            .into_iter()
-            .filter(|key| Self::queue_of(ctx, key) == queue)
-            .collect())
-    }
-
-    pub fn free(ctx: &Ctx, state_dir: &StateDir, queue: &str) -> Result<usize, Failure> {
-        Ok(Rules::at_once(state_dir, queue)
-            .saturating_sub(Self::workers_in(ctx, state_dir, queue)?.len()))
     }
 
     fn seen(
@@ -224,7 +212,8 @@ impl Start {
         })
     }
 
-    pub fn begin(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<Option<String>, Error> {
+    pub fn begin(&self, ctx: &mut Ctx, key: &str) -> Result<Option<String>, Error> {
+        let state_dir = self.state_dir;
         let pr_key = key.parse::<PrKey>()?;
         let (repo, number) = (pr_key.repo(), pr_key.number());
         let picture = ctx.picture(key)?;
@@ -268,17 +257,17 @@ impl Start {
             short: short.is_some(),
             pass,
         };
-        let host = SessionHost::new(state_dir);
+        let launcher = Launcher::of(state_dir, self.sessions, self.programs);
         let go = || {
             if picture.mine {
-                Launcher::of(state_dir, &host, &HostPrograms).start_resuming(&job)
+                launcher.start_resuming(&job)
             } else {
-                Launcher::of(state_dir, &host, &HostPrograms).start(&job)
+                launcher.start(&job)
             }
         };
         let mut started = go()?;
         if let Started::Has(older) = &started {
-            if Close::of(state_dir, &host, &HostPrograms).replace(ctx, key, older)? {
+            if self.close().replace(ctx, key, older)? {
                 started = go()?;
             }
         }
@@ -314,38 +303,38 @@ impl Start {
         }
     }
 
-    pub fn resume(ctx: &mut Ctx, sessions: &dyn Sessions, key: &str) -> Result<(), Failure> {
+    pub fn resume(&self, ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
         let pass = ReviewPass::of(key);
         pass.advance(ctx, PassEvent::Resume, Who::App)?;
         Hold::clear(ctx.conn, key)?;
         pass.resume_next(ctx, None)?;
-        Self::tell(ctx, sessions, key, "continue");
+        self.tell(ctx, key, "continue");
         Ok(())
     }
 
-    pub fn tell(ctx: &Ctx, sessions: &dyn Sessions, key: &str, text: &str) {
+    pub fn tell(&self, ctx: &Ctx, key: &str, text: &str) {
         let session = ReviewPass::of(key)
             .session(ctx)
             .ok()
             .flatten()
             .and_then(|id| Record::get(ctx.conn, &id).ok().flatten());
         if let Some(session) = session {
-            let _ = sessions.send(&session.host, text);
+            let _ = self.sessions.send(&session.host, text);
         }
     }
 
-    pub fn next(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
-        let rules = Rules::read(state_dir);
-        let working = Self::workers(ctx, state_dir)?;
+    pub fn next(&self, ctx: &mut Ctx) -> Result<(), Failure> {
+        let rules = Rules::read(self.state_dir);
+        let close = self.close();
+        let working = close.workers(ctx)?;
         let mut free = std::collections::HashMap::new();
         for queue in [PRS, MINE] {
-            free.insert(queue, Self::free(ctx, state_dir, queue)?);
+            free.insert(queue, close.free(ctx, queue)?);
         }
-        let host = SessionHost::new(state_dir);
         for key in ReviewPass::keys_in(ctx, "paused")? {
             let workers = free.entry(Self::queue_of(ctx, &key)).or_default();
             if *workers > 0 && ReviewPass::of(&key).resumes_next(ctx)? {
-                Self::resume(ctx, &host, &key)?;
+                self.resume(ctx, &key)?;
                 *free.entry(Self::queue_of(ctx, &key)).or_default() -= 1;
             }
         }
@@ -361,14 +350,14 @@ impl Start {
             if !rules.background && entry.asked.is_none() {
                 continue;
             }
-            let holds = Self::holds_for(ctx, state_dir, &rules, entry)?;
+            let holds = self.holds_for(ctx, &rules, entry)?;
             Hold::put(ctx.conn, &key, holds.clone())?;
             let workers = free.entry(Self::queue_of(ctx, &key)).or_default();
             let has = working.contains(&key);
             if !holds.is_empty() || (*workers == 0 && !has) {
                 continue;
             }
-            match Self::begin(ctx, state_dir, &key) {
+            match self.begin(ctx, &key) {
                 Ok(None) => {}
                 Ok(Some(id)) => {
                     if !has {
@@ -378,7 +367,7 @@ impl Start {
                 }
                 Err(why) => {
                     prw_core::log::action(&format!("{key}: the review did not start: {why}"));
-                    Self::note_fault(ctx, state_dir, &key, &why.to_string());
+                    self.note_fault(ctx, &key, &why.to_string());
                 }
             }
         }
@@ -389,7 +378,7 @@ impl Start {
         now - since >= FAULT_WAIT && reported != Some(since)
     }
 
-    fn note_fault(ctx: &mut Ctx, state_dir: &StateDir, key: &str, why: &str) {
+    fn note_fault(&self, ctx: &mut Ctx, key: &str, why: &str) {
         let Some(since) = door::Kept::read(ctx.conn, PASS, key)
             .ok()
             .flatten()
@@ -411,7 +400,7 @@ impl Start {
             &format!("{key}: the review has not started for 10 minutes"),
         );
         error.detail = Some(why.to_string());
-        error.send(state_dir);
+        error.send(self.state_dir);
         let _ = keep::Keep::on(ctx.conn).note_put(FAULT_KIND, key, &since.to_string());
     }
 }

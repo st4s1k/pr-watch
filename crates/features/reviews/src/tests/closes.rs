@@ -129,4 +129,27 @@ mod parts {
         });
         assert_eq!(Record::get(&w.conn, ID).unwrap().unwrap().state, "idle");
     }
+
+    #[test]
+    fn a_working_fix_session_takes_a_worker_and_an_idle_one_takes_none() {
+        for (state, workers) in [("working", vec![KEY.to_string()]), ("idle", vec![])] {
+            let mut w = World::new("worker");
+            w.picture(&Picture {
+                key: KEY.into(),
+                ..Picture::default()
+            });
+            w.live("orders-301-fix", Kind::Fix, state, NOW - 30);
+            attached(&mut w, false);
+            let (found, free, at_once) = w.ctx(|state_dir, sessions, programs, ctx| {
+                let close = Close::of(state_dir, sessions, programs);
+                (
+                    close.workers(ctx).unwrap(),
+                    close.free(ctx, "prs").unwrap(),
+                    crate::rules::Rules::at_once(state_dir, "prs"),
+                )
+            });
+            assert_eq!(found, workers, "{state}");
+            assert_eq!(free, at_once - workers.len(), "{state}");
+        }
+    }
 }

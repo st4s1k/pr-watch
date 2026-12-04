@@ -1,6 +1,8 @@
 use prw_core::action::{Parsed, Watch, WatchMove};
+use prw_core::claudecli::ClaudeCli;
 use prw_core::gitcli::GitCli;
 use prw_core::github::Github;
+use prw_core::notify::HostNotifier;
 use prw_core::prkey::PrKey;
 use prw_core::programs::HostPrograms;
 use prw_core::session::sessionhost::SessionHost;
@@ -219,7 +221,15 @@ impl WatchWords<'_> {
             return Ok(format!("{key}: a review is asked for already\n"));
         }
         let mut ctx = self.app.ctx(&mut self.conn);
-        let said = Press::now(&mut ctx, self.state_dir, &pr);
+        let host = SessionHost::new(self.state_dir);
+        let said = Press::of(
+            self.state_dir,
+            &host,
+            &HostPrograms,
+            &ClaudeCli,
+            &HostNotifier,
+        )
+        .now(&mut ctx, &pr);
         if said.ok {
             return Ok(format!("{key}: {}\n", said.message));
         }

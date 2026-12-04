@@ -1,13 +1,17 @@
 use prw_core::action::{Button, FixButton, ReviewButton};
 use prw_core::caller::Caller;
+use prw_core::claudecli::ClaudeCli;
 use prw_core::config::Settings;
 use prw_core::log::{self, Logs};
+use prw_core::notify::HostNotifier;
+use prw_core::programs::HostPrograms;
+use prw_core::session::sessionhost::SessionHost;
 use prw_core::statedir::StateDir;
 use prw_fix::press::Press as FixPress;
 use prw_merge::checks::{CheckSession, Checks};
 use prw_merge::merge::Merge;
 use prw_pr::engine::Ctx;
-use prw_reviews::{Found, Press as ReviewPress};
+use prw_reviews::{Close, Found, Press as ReviewPress};
 use prw_settings::switches::Switch;
 use serde_json::{json, Value};
 
@@ -89,26 +93,23 @@ impl CardButtons {
     }
 
     fn review(ctx: &mut Ctx, state_dir: &StateDir, button: ReviewButton) -> (bool, Value) {
+        let host = SessionHost::new(state_dir);
+        let press = ReviewPress::of(state_dir, &host, &HostPrograms, &ClaudeCli, &HostNotifier);
         let said = match button {
-            ReviewButton::Now(pr) => ReviewPress::now(ctx, state_dir, &pr),
-            ReviewButton::QuietMove(pr) => ReviewPress::quiet(ctx, state_dir, &pr, false),
-            ReviewButton::QuietBack(pr) => ReviewPress::quiet(ctx, state_dir, &pr, true),
+            ReviewButton::Now(pr) => press.now(ctx, &pr),
+            ReviewButton::QuietMove(pr) => press.quiet(ctx, &pr, false),
+            ReviewButton::QuietBack(pr) => press.quiet(ctx, &pr, true),
             ReviewButton::MarkFinding { pr, id, mark, why } => {
-                Found::mark(ctx, state_dir, &pr, id, mark, why)
+                let close = Close::of(state_dir, &host, &HostPrograms);
+                Found::mark(ctx, state_dir, &close, &pr, id, mark, why)
             }
-            ReviewButton::Stop(pr) => ReviewPress::stop(ctx, state_dir, &pr),
-            ReviewButton::Close(pr) => ReviewPress::close(ctx, state_dir, &pr),
-            ReviewButton::Pause(pr) => ReviewPress::pause(ctx, state_dir, &pr),
-            ReviewButton::Resume(pr) => ReviewPress::resume(ctx, state_dir, &pr),
-            ReviewButton::Busy { pr, how, always } => {
-                ReviewPress::busy(ctx, state_dir, &pr, how, always)
-            }
-            ReviewButton::Order { keys, reset, moved } => {
-                ReviewPress::order(ctx, state_dir, &keys, reset, moved)
-            }
-            ReviewButton::AtOnce { queue, n, ack } => {
-                ReviewPress::at_once(ctx, state_dir, queue, n, ack)
-            }
+            ReviewButton::Stop(pr) => press.stop(ctx, &pr),
+            ReviewButton::Close(pr) => press.close(ctx, &pr),
+            ReviewButton::Pause(pr) => press.pause(ctx, &pr),
+            ReviewButton::Resume(pr) => press.resume(ctx, &pr),
+            ReviewButton::Busy { pr, how, always } => press.busy(ctx, &pr, how, always),
+            ReviewButton::Order { keys, reset, moved } => press.order(ctx, &keys, reset, moved),
+            ReviewButton::AtOnce { queue, n, ack } => press.at_once(ctx, queue, n, ack),
         };
         let mut body = json!({"ok": said.ok, "message": said.message});
         for (name, value) in said.extra.as_object().into_iter().flatten() {

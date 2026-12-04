@@ -6,13 +6,13 @@ Released today: 5 (v1.105.9 to v1.106.3); the last three:
   15:33  v1.106.1  Settings: Uninstall at the foot, clear Check and Undo
 
 Running now
-  Build    Waits for room · 17:35
+  Build    Waits for room until 17:35
            10 in its list
            watchdog: its code changed: it starts again on the new files (15:50)
   Tests    v1.106.2 failed (changed: 40 tests, 5 min, 16:02): test_newest_first, test_every_tab; 1…
            v1.106.3 is next
   Tools    The groom runs once a day · building · writing its first test
-  App bugs Waits for room · 17:35
+  App bugs Waits for room until 17:35
            12 in its list
   Fixes    The tests runner fixes a test (65f0df5) · release with the next release
   Refactor running

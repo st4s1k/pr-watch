@@ -135,7 +135,12 @@ fn each_state_has_one_colour() {
     }
     let mut r = read();
     common::runner(&mut r, "bugs", |x| x.state = State::Paused);
-    says(&rows(r, WIDE), "App bugs", "Waits for room · 17:35", TEXT2);
+    says(
+        &rows(r, WIDE),
+        "App bugs",
+        "Waits for room until 17:35",
+        TEXT2,
+    );
     let mut r = read();
     common::runner(&mut r, "queue", |x| {
         (x.state, x.paused) = (State::Waiting, None)
@@ -144,7 +149,7 @@ fn each_state_has_one_colour() {
     says(
         &rows(read(), WIDE),
         "App features",
-        "Waits for room · 17:35",
+        "Waits for room until 17:35",
         TEXT2,
     );
     let mut r = read();
@@ -186,7 +191,7 @@ fn a_runner_that_could_not_be_read_shows_why_in_red_and_the_header_counts_it() {
     r["runners"]["refactor"] = json!({ "Err": "state/queue.log is not there" });
     let h = rows(r, WIDE);
     says(&h, "Refactor", "state/queue.log is not there", red);
-    says(&h, "App bugs", "Waits for room · 17:35", TEXT2);
+    says(&h, "App bugs", "Waits for room until 17:35", TEXT2);
     h.get_by_label_contains("Not read");
 }
 
@@ -318,7 +323,7 @@ fn waits_in_lane_headings_are_grey() {
     let h = rows(r, WIDE);
     assert_eq!(colour_of(&h, "Waits for App bugs"), TEXT2);
     let h = rows(read(), WIDE);
-    assert_eq!(colour_of(&h, "Waits for room · 17:35"), TEXT2);
+    assert_eq!(colour_of(&h, "Waits for room until 17:35"), TEXT2);
 }
 
 #[test]
@@ -364,7 +369,7 @@ fn a_rows_resume_under_the_top_pause_shows_the_others_paused_on_their_own() {
     click(&mut h, "Resume", 1);
     wait_for(&mut h, &rec, 1);
     assert_eq!(rec.calls(), ["resume bugs"]);
-    says(&h, "App bugs", "Waits for room · 17:35", TEXT2);
+    says(&h, "App bugs", "Waits for room until 17:35", TEXT2);
     says(&h, "Tests", "Paused by you · 09:00", AMBER);
     says(&h, "Tools", "Paused by you · 08:15", AMBER);
 }

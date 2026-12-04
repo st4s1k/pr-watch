@@ -36,7 +36,7 @@ fn drawn(r: Value) -> H {
 fn the_lane_header_says_waits_for_room() {
     let h = drawn(read());
     assert!(
-        shows(&h, "Waits for room · 17:35"),
+        shows(&h, "Waits for room until 17:35"),
         "no until in the App bugs pill"
     );
     assert!(
@@ -64,7 +64,7 @@ fn the_next_item_has_the_hover_and_no_pause_line_is_drawn() {
         0
     );
     assert!(
-        shows(&h, "Waits for room · 17:35"),
+        shows(&h, "Waits for room until 17:35"),
         "no gate words on a next item"
     );
 }
@@ -75,7 +75,7 @@ fn the_band_and_usage_say_waits_for_room_from_the_file() {
     free(&mut r);
     let h = drawn(r);
     assert_eq!(
-        h.query_all_by_label("Waits for room · 17:35").count(),
+        h.query_all_by_label("Waits for room until 17:35").count(),
         2,
         "the band and the Usage pill"
     );
@@ -113,7 +113,7 @@ fn the_words_are_grey_in_all_three_forms() {
     };
     assert_eq!(
         gate("17:35", "07:07"),
-        ("Waits for room · 17:35".to_string(), Tone::Plain)
+        ("Waits for room until 17:35".to_string(), Tone::Plain)
     );
     assert_eq!(
         gate("", "07:07"),
@@ -140,7 +140,7 @@ fn the_usage_card_says_the_next_build_only_while_a_lane_waits() {
 }
 
 fn bugs_first_row(h: &H) -> bool {
-    shows(h, "Waits for room · 17:35")
+    shows(h, "Waits for room until 17:35")
 }
 
 #[test]
@@ -175,7 +175,7 @@ fn the_maintainers_own_pause_here_shows_no_gate_note() {
     set_here(&mut r, "bugs", &first);
     let count = |r: Value| {
         drawn(r)
-            .query_all_by_label_contains("Waits for room · 17:35")
+            .query_all_by_label_contains("Waits for room until 17:35")
             .count()
     };
     assert!(
@@ -194,7 +194,7 @@ fn a_held_row_with_an_after_note_shows_both_joined() {
     });
     assert!(shows(
         &drawn(r),
-        "after other-lane-item · Waits for room · 17:35"
+        "after other-lane-item · Waits for room until 17:35"
     ));
 }
 

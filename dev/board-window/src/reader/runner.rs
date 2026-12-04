@@ -230,8 +230,11 @@ fn one(
         other => other,
     };
     let asleep = gated && w.held.gate_wait.iter().any(|id| id == lane_id);
+    let noted = gated.then(|| lanes::room_note(lines)).flatten();
     let paused = if asleep {
         Some(gate.cloned().unwrap_or_default())
+    } else if let Some(note) = noted.filter(|_| !building_now) {
+        Some(note)
     } else {
         gate.cloned().filter(|_| gated && building_now)
     };

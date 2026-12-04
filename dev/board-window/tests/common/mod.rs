@@ -147,7 +147,7 @@ pub fn tall(h: &mut Harness<'static, Board>) {
 pub fn band_rect(h: &Harness<'static, Board>) -> Rect {
     let cards: Vec<Rect> = drawn(&h.ctx).into_iter().map(|d| d.frame).collect();
     let free: Vec<Rect> = h
-        .query_all_by_label("Waits for room · 17:35")
+        .query_all_by_label("Waits for room until 17:35")
         .map(|n| n.rect())
         .filter(|r| !cards.iter().any(|c| c.contains(r.center())))
         .collect();

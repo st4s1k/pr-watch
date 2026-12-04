@@ -238,7 +238,7 @@ fn measures() {
             chart.width()
         );
         let state = h
-            .get_all_by_label("Waits for room · 17:35")
+            .get_all_by_label("Waits for room until 17:35")
             .next()
             .map(|n| n.rect());
         let pause = h.get_all_by_label("Pause").next().map(|n| n.rect());

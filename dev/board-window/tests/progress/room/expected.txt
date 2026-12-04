@@ -6,7 +6,7 @@ Released today: 3 (v1.105.9 to v1.106.1):
   07:30  v1.105.9  Settings keeps its Uninstall at the foot
 
 Running now
-  Build    Waits for room · 18:40
+  Build    Waits for room until 18:40
            2 in its list
   Tests    v1.106.1 passed (changed: 40 tests, 4 min, 13:44)
   Tools    not running (start it with prw-dev run start)

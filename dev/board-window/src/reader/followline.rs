@@ -1,5 +1,6 @@
 use crate::clock::Clock;
 use jiff::tz::TimeZone;
+use num_traits::ToPrimitive;
 
 const WEEK_SECS: f64 = 7.0 * 24.0 * 3600.0;
 
@@ -12,7 +13,7 @@ pub struct FollowLine {
 impl FollowLine {
     pub fn anchor(&self, tz: &TimeZone, points: &[[f64; 2]]) -> Option<[f64; 2]> {
         let day = Clock::day_start(self.now * 1000, self.to * 1000, tz)? / 1000;
-        let x0 = (day - self.from) as f64 / WEEK_SECS * 100.0;
+        let x0 = (day - self.from).to_f64()? / WEEK_SECS * 100.0;
         let y0 = points
             .iter()
             .rev()

@@ -29,12 +29,12 @@ use crate::loops::gate::GateAsk;
 use crate::loops::lanequeue::LaneQueue;
 use crate::memory::Memory;
 use crate::progress::lines::Lines;
-use crate::reader::agy::AgyCatalog;
+use crate::reader::agy::{AgyCatalog, AGY_TAKES_CLAUDE_KEY};
 use crate::reader::doctors::LANES;
 use crate::reader::itemcosts;
 use crate::reader::log::PastLog;
 use crate::reader::settings::{job, LaneSet, Source, JOBS};
-use crate::reader::sources::{EqualRow, Orders, Step};
+use crate::reader::sources::{EqualRow, Orders, Pool, Step, Way};
 use crate::reader::when::When;
 use crate::ship::lane::Lane;
 use crate::ship::leftovers::Leftovers;
@@ -103,8 +103,8 @@ impl Real {
     }
 
     fn gemini_key(&mut self) -> &str {
-        if self.gemini.is_none() && Agy::keyed(&self.state()) {
-            self.gemini = Some(Keychain::read(Keychain::GEMINI_KEY)).filter(|key| !key.is_empty());
+        if self.gemini.as_deref().is_none_or(str::is_empty) {
+            self.gemini = Some(Keychain::read(Keychain::GEMINI_KEY));
         }
         self.gemini.as_deref().unwrap_or("")
     }
@@ -467,7 +467,7 @@ impl World for Real {
         let credential = Some(bin)
             .filter(|bin| *bin == "api")
             .and_then(|_| self.credential(label));
-        let gemini = if bin == "agy" {
+        let gemini = if bin == "agy-key" {
             self.gemini_key().to_string()
         } else {
             String::new()
@@ -484,15 +484,21 @@ impl World for Real {
             Ok(live) => live,
             Err(why) => return Self::append(&err, &format!("live: {why}\n")),
         };
-        let mut run = Command::new(if bin == "api" { "claude" } else { bin });
-        run.args(args)
-            .current_dir(&self.dir)
-            .stdin(if bin == "agy" {
-                Stdio::null()
-            } else {
-                Stdio::inherit()
-            });
+        let on_agy = bin.starts_with("agy");
+        let mut run = Command::new(match bin {
+            "api" => "claude",
+            "agy-key" => "agy",
+            other => other,
+        });
+        run.args(args).current_dir(&self.dir).stdin(if on_agy {
+            Stdio::null()
+        } else {
+            Stdio::inherit()
+        });
         run.stdout(live.stdin.take().map_or_else(Stdio::null, Stdio::from));
+        if bin == "agy" {
+            run.env_remove("GEMINI_API_KEY");
+        }
         if gemini.is_empty() {
             run.stderr(
                 fs::OpenOptions::new()
@@ -582,11 +588,14 @@ impl World for Real {
         Chain::ready(step, &self.state(), Timestamp::now())
     }
 
-    fn agy_key(&mut self) -> bool {
-        if !Agy::keyed(&self.state()) {
-            return true;
-        }
-        let held = !self.gemini_key().is_empty();
+    fn agy_key(&mut self, step: &Step) -> bool {
+        let held = match step {
+            Step::Agy(Pool::Gemini, Way::Api) => !self.gemini_key().is_empty(),
+            Step::Agy(Pool::Claude, Way::Api) => {
+                AGY_TAKES_CLAUDE_KEY && !Keychain::read(Keychain::AGY_CLAUDE_KEY).is_empty()
+            }
+            _ => return true,
+        };
         if !held {
             crate::reader::agy::mark_stale(&self.state());
         }
@@ -594,9 +603,6 @@ impl World for Real {
     }
 
     fn agy_signed_in(&mut self, answer: &str) -> bool {
-        if !Agy::keyed(&self.state()) {
-            return false;
-        }
         let sid = self.read(&format!("{answer}.sid"));
         let Ok(since) = fs::metadata(format!("{answer}.how")).and_then(|how| how.modified()) else {
             return false;
@@ -620,12 +626,10 @@ impl World for Real {
     }
 
     fn agy_catalog(&mut self) -> AgyCatalog {
-        let state = self.state();
         crate::reader::agy::cached(
-            fs::read_to_string(state.join(crate::reader::agy::FILE))
+            fs::read_to_string(self.state().join(crate::reader::agy::FILE))
                 .ok()
                 .as_deref(),
-            Agy::keyed(&state),
         )
     }
 

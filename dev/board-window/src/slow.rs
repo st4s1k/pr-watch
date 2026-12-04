@@ -2,7 +2,6 @@ use crate::cmds::devhome::DevHome;
 use crate::error::IoAt;
 use crate::reader::agy::{self, AgyCatalog};
 use crate::restart;
-use crate::session::agy::Agy;
 use crate::session::masters::Masters;
 use crate::Error;
 use notify::{Config, PollWatcher, RecursiveMode, Watcher};
@@ -26,7 +25,7 @@ pub struct Calls {
     pub usage: Vec<String>,
     pub series: Vec<String>,
     pub list_dir: PathBuf,
-    pub catalog: fn(&Path, bool) -> Result<AgyCatalog, Error>,
+    pub catalog: fn(&Path) -> Result<AgyCatalog, Error>,
     pub newer: fn(&Path) -> bool,
 }
 
@@ -216,7 +215,7 @@ fn start_watching(
         if Masters::of(&state).agy && agy::stale(&state, jiff::Timestamp::now().as_second()) {
             agy::keep_read(
                 &list_in,
-                catalog(&list_dir, Agy::keyed(&state)),
+                catalog(&list_dir),
                 jiff::Timestamp::now().as_second(),
             );
             if list_wake.send(()).is_err() {

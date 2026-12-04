@@ -3,7 +3,7 @@
 use jiff::Timestamp;
 use prw_dev::reader::agy::AgyCatalog;
 use prw_dev::reader::settings::Source;
-use prw_dev::reader::sources::{EqualRow, Orders, Step};
+use prw_dev::reader::sources::{EqualRow, Orders, Pool, Step, Way};
 use prw_dev::session::chain::Chain;
 use prw_dev::session::cloudstart::{CloudStart, StartEnd};
 use prw_dev::session::masters::Masters;
@@ -156,7 +156,10 @@ pub fn world(runs: &[Run]) -> Fake {
 }
 
 pub fn neon_order() -> Vec<Step> {
-    vec![Step::Agy("gemini-4-neon".into()), Step::Subscription]
+    vec![
+        Step::Agy(Pool::Gemini, Way::Subscription),
+        Step::Subscription,
+    ]
 }
 
 impl Fake {
@@ -274,9 +277,17 @@ impl World for Fake {
         }
     }
     fn order(&mut self, stage: &str) -> Vec<Step> {
-        self.order
-            .clone()
-            .unwrap_or_else(|| Orders::defaults().of(Chain::stage(stage)).to_vec())
+        self.order.clone().unwrap_or_else(|| {
+            if Chain::stage(stage) == "plan" {
+                vec![Step::Api, Step::Subscription]
+            } else {
+                vec![
+                    Step::Api,
+                    Step::Agy(Pool::Gemini, Way::Subscription),
+                    Step::Subscription,
+                ]
+            }
+        })
     }
     fn excluded(&mut self) -> BTreeMap<String, Vec<String>> {
         self.excluded
@@ -307,7 +318,7 @@ impl World for Fake {
     fn ready(&mut self, step: &Step) -> bool {
         match step {
             Step::Api => self.api_ready,
-            Step::Agy(_) => self.agy && !self.rests(),
+            Step::Agy(..) => self.agy && !self.rests(),
             Step::Subscription => true,
         }
     }
@@ -333,8 +344,11 @@ impl World for Fake {
         self.full_waits.push(full);
         self.room_waits.push(back);
     }
-    fn agy_key(&mut self) -> bool {
-        self.keys.pop_front().unwrap_or(true)
+    fn agy_key(&mut self, step: &Step) -> bool {
+        match step {
+            Step::Agy(_, Way::Api) => self.keys.pop_front().unwrap_or(true),
+            _ => true,
+        }
     }
     fn agy_signed_in(&mut self, _: &str) -> bool {
         self.signed_in.pop_front().unwrap_or(false)

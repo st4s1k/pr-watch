@@ -1,4 +1,5 @@
 use prw_dev::errors::world::Real as ErrorsWorld;
+use prw_dev::reader::sources::{Pool, Step, Way};
 use prw_dev::session::world::Real as SessionWorld;
 use prw_dev::session::World as _;
 use serde_json::Value;
@@ -368,6 +369,7 @@ fn a_session_on_the_api_credit_gets_its_key_and_says_so() {
         h.top.join("end.json").display().to_string(),
     );
     fs::write(h.tools.join("state/api-key.on"), "x").unwrap();
+    order_of(&h, &["api", "subscription"]);
     let ran = h.run_with(
         &["session", "build", &repo, &end, "x"],
         &[("KEYCHAIN", "sk-made-up"), ("ANT_TOKEN", "tok-made-up")],
@@ -416,6 +418,7 @@ fn a_session_on_the_api_credit_takes_the_ant_sign_in_when_the_keychain_is_empty(
         h.top.join("end.json").display().to_string(),
     );
     fs::write(h.tools.join("state/api-key.on"), "x").unwrap();
+    order_of(&h, &["api", "subscription"]);
     let ran = h.run_with(
         &["session", "build", &repo, &end, "x"],
         &[
@@ -458,22 +461,41 @@ fn a_session_on_the_api_credit_takes_the_ant_sign_in_when_the_keychain_is_empty(
     assert_eq!(h.out("token"), "tok-refreshed\n");
 }
 
+fn order_of(h: &Home, words: &[&str]) {
+    let order = serde_json::json!(words);
+    fs::write(
+        h.tools.join("state/sources.json"),
+        serde_json::json!({"plan": order, "build": order, "order_version": 2}).to_string(),
+    )
+    .unwrap();
+}
+
 fn on_the_key(h: &Home) {
-    fs::write(h.tools.join("state/antigravity-key"), "x").unwrap();
+    order_of(h, &["antigravity-gemini-api", "subscription"]);
 }
 
 fn refused_on_antigravity(name: &str, key: bool, more: &[(&str, &str)]) -> (Home, PathBuf, Output) {
     let h = home(name);
-    if key {
-        on_the_key(&h);
-    }
     let (repo, end) = (h.repo.display().to_string(), h.top.join("end.json"));
     fs::write(
         h.tools.join("state/sessions.json"),
         r#"{"":{"build":{"model":"opus","effort":"max"},"source":"antigravity"}}"#,
     )
     .unwrap();
-    fs::write(h.tools.join("state/sources.json"), r#"{"plan":["subscription"],"build":["antigravity gemini-4-neon","antigravity gemini-4-argon","subscription"]}"#).unwrap();
+    let steps: &[&str] = if key {
+        &[
+            "antigravity-gemini-api",
+            "antigravity-gemini-subscription",
+            "subscription",
+        ]
+    } else {
+        &[
+            "antigravity-gemini-subscription",
+            "antigravity-claude-subscription",
+            "subscription",
+        ]
+    };
+    order_of(&h, steps);
     fs::write(h.tools.join("state/antigravity.on"), "x").unwrap();
     fs::write(h.tools.join("state/api-key.on"), "x").unwrap();
     fs::write(h.tools.join("state/gate.json"), r#"{"mode":"whole"}"#).unwrap();
@@ -727,6 +749,8 @@ fn on_the_google_log(name: &str, key: bool) -> (Home, Output) {
     let h = home(name);
     if key {
         on_the_key(&h);
+    } else {
+        order_of(&h, &["antigravity-gemini-subscription", "subscription"]);
     }
     let (repo, end) = (
         h.repo.display().to_string(),
@@ -825,7 +849,8 @@ fn with_no_key_in_the_keychain_the_antigravity_step_is_dropped_and_one_line_says
     );
     assert_eq!(h.out("agy"), "", "agy never started");
     assert!(!h.out("args").is_empty(), "Claude Code took the task");
-    let line = "Antigravity is on but the keychain holds no prw-gemini-api-key, so it is skipped";
+    let line =
+        "  build session: Antigravity Gemini API has no key in the keychain, so it is skipped";
     assert_eq!(h.log().matches(line).count(), 1, "{}", h.log());
 }
 
@@ -962,11 +987,12 @@ fn an_empty_key_read_is_not_kept_the_next_look_asks_the_keychain_again() {
     let cache = h.tools.join("state/agy-models.json");
     fs::write(&cache, r#"{"at":5,"err":"","models":[]}"#).unwrap();
     let mut world = SessionWorld::at(&h.tools, &h.repo, ErrorsWorld::flags());
-    assert!(!world.agy_key(), "the first read gave none");
+    let step = Step::Agy(Pool::Gemini, Way::Api);
+    assert!(!world.agy_key(&step), "the first read gave none");
     let marked: Value = serde_json::from_str(&text(&cache.display().to_string())).unwrap();
     assert_eq!(marked["at"], 0, "the model list is read again");
     assert!(
-        world.agy_key(),
+        world.agy_key(&step),
         "the next look asks again, and the key is there"
     );
 }

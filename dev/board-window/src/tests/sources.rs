@@ -1,16 +1,23 @@
 use super::*;
+use crate::reader::agy::{self, Keys};
+use crate::reader::sources::{Pool, Way};
+
+const GEMINI: Step = Step::Agy(Pool::Gemini, Way::Subscription);
 
 fn read(on: bool, until: i64) -> Settings {
     let mut s = Settings {
         antigravity_on: on,
-        antigravity_key: true,
         api_credit: true,
         antigravity_until: Ok(Some(until).filter(|u| *u != 0)),
         ..Settings::default()
     };
-    s.orders.plan = s.orders.build.clone();
     s.lanes.get_mut("tools").unwrap().source = Ok(Source::Antigravity);
     s
+}
+
+fn with_orders(s: &mut Settings, order: &[Step]) {
+    s.orders.plan = order.to_vec();
+    s.orders.build = order.to_vec();
 }
 
 #[test]
@@ -59,7 +66,7 @@ fn a_lane_is_on_antigravity_only_when_it_runs() {
     assert!(!Sources::off_subscription(&read(false, 0), "tools"));
     assert!(
         Sources::off_subscription(&read(true, 0), "bugs"),
-        "its Order pick starts on the credit, which is on"
+        "its Order pick starts on Antigravity Claude subscription, which is on"
     );
 }
 
@@ -70,6 +77,8 @@ fn an_order_lane_is_on_antigravity_when_its_first_ready_step_is() {
         api_credit: true,
         ..Settings::default()
     };
+    s.orders.plan = vec![Step::Api, Step::Subscription];
+    s.orders.build = vec![Step::Api, GEMINI, Step::Subscription];
     assert!(
         Sources::off_subscription(&s, "bugs"),
         "the credit is the first step of both orders and runs: the Claude week is not asked"
@@ -82,7 +91,7 @@ fn an_order_lane_is_on_antigravity_when_its_first_ready_step_is() {
     s.orders.plan = s.orders.build.clone();
     assert!(
         Sources::off_subscription(&s, "bugs"),
-        "Neon is next in both orders"
+        "Gemini subscription is next in both orders"
     );
     s.used_up = Ok(Some(Timestamp::now().as_second()));
     s.api_credit = true;
@@ -98,34 +107,38 @@ fn an_order_lane_is_on_antigravity_when_its_first_ready_step_is() {
 }
 
 #[test]
-fn a_resting_key_puts_the_lane_on_the_subscription() {
+fn a_resting_antigravity_puts_the_lane_on_the_subscription() {
     let mut s = Settings {
         antigravity_on: true,
         ..Settings::default()
     };
-    s.orders.plan = s.orders.build.clone();
     assert!(Sources::off_subscription(&s, "bugs"));
     s.antigravity_until = Ok(Some(Timestamp::now().as_second() + 3600));
     assert!(!Sources::off_subscription(&s, "bugs"));
 }
 
 #[test]
-fn an_orchestrator_step_is_never_on_antigravity() {
-    let order = vec![
-        Step::Agy("gemini-pro-orchestrator-g1-pro".into()),
-        Step::Subscription,
-    ];
-    let orders = crate::reader::sources::Orders {
-        plan: order.clone(),
-        build: order,
-        ..crate::reader::sources::Orders::defaults()
-    };
-    let s = Settings {
+fn a_step_whose_pool_agy_does_not_list_is_never_on_antigravity() {
+    let only_gemini = serde_json::json!({
+        "at": 1, "err": "",
+        "models": [{"value": "gemini-4-neon", "name": "Gemini 4 Neon", "efforts": ["low"]}]
+    })
+    .to_string();
+    let mut s = Settings {
         antigravity_on: true,
-        orders,
+        agy: agy::cached(Some(&only_gemini)),
         ..Settings::default()
     };
+    with_orders(
+        &mut s,
+        &[
+            Step::Agy(Pool::Claude, Way::Subscription),
+            Step::Subscription,
+        ],
+    );
     assert!(!Sources::off_subscription(&s, "bugs"));
+    with_orders(&mut s, &[GEMINI, Step::Subscription]);
+    assert!(Sources::off_subscription(&s, "bugs"));
 }
 
 #[test]
@@ -135,7 +148,7 @@ fn on_agy_respects_excluded_api_and_antigravity_models() {
         api_credit: true,
         ..Settings::default()
     };
-    s.orders.plan = s.orders.build.clone();
+    with_orders(&mut s, &[Step::Api, GEMINI, Step::Subscription]);
     s.orders
         .excluded
         .insert("api".into(), vec!["opus".into(), "sonnet".into()]);
@@ -154,32 +167,17 @@ fn on_agy_respects_excluded_api_and_antigravity_models() {
 }
 
 #[test]
-fn the_antigravity_row_says_why_the_key_does_not_run() {
+fn the_antigravity_row_says_that_it_rests_and_why() {
     let ahead = Timestamp::now().as_second() + 3600;
     let mut s = read(true, ahead);
     let when = Sources::back(&s, "").unwrap();
     s.antigravity_why = "billing".into();
     assert_eq!(
         Sources::key_note(&s),
-        Some(format!("Key refused, billing, back {when}"))
+        Some(format!("Refused, billing, back {when}"))
     );
     s.antigravity_why = String::new();
-    assert_eq!(
-        Sources::key_note(&s),
-        Some(format!("Key refused, back {when}"))
-    );
-    s.antigravity_key = false;
-    assert_eq!(
-        Sources::key_note(&s),
-        Some(format!("Sign-in refused, back {when}")),
-        "on the sign-in the refusal is not the key's"
-    );
-    s.antigravity_key = true;
-    s.antigravity_no_key = true;
-    assert_eq!(
-        Sources::key_note(&s).as_deref(),
-        Some("No key in the keychain")
-    );
+    assert_eq!(Sources::key_note(&s), Some(format!("Refused, back {when}")));
     assert_eq!(
         Sources::key_note(&read(true, ahead - 7200)),
         None,
@@ -188,13 +186,40 @@ fn the_antigravity_row_says_why_the_key_does_not_run() {
 }
 
 #[test]
-fn a_missing_key_puts_the_lane_on_the_subscription() {
+fn an_api_source_with_no_key_in_the_keychain_has_its_own_line() {
+    let mut s = read(true, 0);
+    s.agy.keys = Keys::default();
+    assert_eq!(
+        Sources::no_key_notes(&s),
+        [
+            "Claude API, no key in the keychain",
+            "Gemini API, no key in the keychain"
+        ]
+    );
+    s.agy.keys.gemini = true;
+    assert_eq!(
+        Sources::no_key_notes(&s),
+        ["Claude API, no key in the keychain"]
+    );
+    s.agy.keys = Keys::ALL;
+    assert_eq!(Sources::no_key_notes(&s), Vec::<String>::new());
+    s.agy.keys = Keys::default();
+    s.antigravity_on = false;
+    assert_eq!(Sources::no_key_notes(&s), Vec::<String>::new(), "it is off");
+}
+
+#[test]
+fn a_missing_gemini_key_puts_the_lane_on_the_subscription() {
     let mut s = Settings {
         antigravity_on: true,
         ..Settings::default()
     };
-    s.orders.plan = s.orders.build.clone();
+    with_orders(
+        &mut s,
+        &[Step::Agy(Pool::Gemini, Way::Api), Step::Subscription],
+    );
+    s.agy.keys = Keys::ALL;
     assert!(Sources::off_subscription(&s, "bugs"));
-    s.antigravity_no_key = true;
+    s.agy.keys.gemini = false;
     assert!(!Sources::off_subscription(&s, "bugs"));
 }

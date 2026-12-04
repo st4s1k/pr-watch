@@ -3,7 +3,6 @@ use super::models::{self, ModelRow};
 use super::sources::Orders;
 use super::{record, Kept};
 use crate::cmds::files::object;
-use crate::session::agy::KEY_FLAG;
 use crate::session::pool::KeyRest;
 use crate::Error;
 use serde::{Deserialize, Serialize};
@@ -238,10 +237,6 @@ pub struct Settings {
     pub antigravity_until: Result<Option<i64>, String>,
     #[serde(default)]
     pub antigravity_why: String,
-    #[serde(default)]
-    pub antigravity_no_key: bool,
-    #[serde(default)]
-    pub antigravity_key: bool,
     pub used_up: Result<Option<i64>, String>,
     pub antigravity_off_at: Result<Option<i64>, String>,
     pub models: Vec<ModelRow>,
@@ -271,8 +266,6 @@ impl Default for Settings {
             auto_update: true,
             antigravity_until: Ok(None),
             antigravity_why: String::new(),
-            antigravity_no_key: false,
-            antigravity_key: false,
             used_up: Ok(None),
             antigravity_off_at: Ok(None),
             models: vec![],
@@ -597,7 +590,6 @@ pub fn read(kept: &mut Kept, state: &Path, sessions: &Path, home: &Path) -> Sett
     let (orders, orders_unread) =
         Orders::of_text(kept.read(&state.join(super::sources::FILE)).as_deref());
     let antigravity_on = kept.read(&state.join("antigravity.on")).is_some();
-    let antigravity_key = kept.read(&state.join(KEY_FLAG)).is_some();
     let models_read = kept.read(&state.join(agy::FILE));
     Settings {
         lanes,
@@ -613,14 +605,10 @@ pub fn read(kept: &mut Kept, state: &Path, sessions: &Path, home: &Path) -> Sett
         antigravity_why: kept
             .read(&state.join(KeyRest::WHY))
             .map_or_else(String::new, |text| text.trim().to_string()),
-        antigravity_no_key: antigravity_on
-            && antigravity_key
-            && agy::no_key(models_read.as_deref()),
-        antigravity_key,
         used_up: used_up(kept, state).map_err(|why| why.to_string()),
         antigravity_off_at: off_at(kept, state).map_err(|why| why.to_string()),
         models: models::versions(kept, sessions, home),
-        agy: agy::cached(models_read.as_deref(), antigravity_key),
+        agy: agy::cached(models_read.as_deref()),
         orders,
         orders_unread,
     }

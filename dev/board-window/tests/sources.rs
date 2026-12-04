@@ -1,8 +1,126 @@
 use crate::common;
 use common::Tools;
-use prw_dev::reader::sources::{first_start, EqualRow, EqualSide, Orders, Step};
+use prw_dev::reader::sources::{first_start, EqualRow, EqualSide, Orders, Pool, Step, Way};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
+
+const SIX: [&str; 6] = [
+    "antigravity-claude-subscription",
+    "antigravity-gemini-subscription",
+    "subscription",
+    "api",
+    "antigravity-claude-api",
+    "antigravity-gemini-api",
+];
+
+fn six() -> Vec<Step> {
+    vec![
+        Step::Agy(Pool::Claude, Way::Subscription),
+        Step::Agy(Pool::Gemini, Way::Subscription),
+        Step::Subscription,
+        Step::Api,
+        Step::Agy(Pool::Claude, Way::Api),
+        Step::Agy(Pool::Gemini, Way::Api),
+    ]
+}
+
+#[test]
+fn each_step_writes_and_parses_its_word() {
+    for (step, word) in six().into_iter().zip(SIX) {
+        assert_eq!(step.text(), word);
+        assert_eq!(step.word(), word);
+        assert_eq!(Step::parse(word), Some(step));
+    }
+}
+
+#[test]
+fn an_old_antigravity_step_parses_as_the_subscription_of_its_pool() {
+    assert_eq!(
+        Step::parse("antigravity gemini-4-neon"),
+        Some(Step::Agy(Pool::Gemini, Way::Subscription))
+    );
+    assert_eq!(
+        Step::parse("antigravity claude-opus-5-5"),
+        Some(Step::Agy(Pool::Claude, Way::Subscription))
+    );
+    for word in [
+        "antigravity",
+        "antigravity ",
+        "banana",
+        "antigravity-moon-api",
+        "",
+    ] {
+        assert_eq!(Step::parse(word), None, "{word:?}");
+    }
+}
+
+#[test]
+fn the_six_steps_name_their_labels_and_one_source() {
+    let labels: Vec<&str> = six().iter().map(Step::label).collect();
+    assert_eq!(
+        labels,
+        [
+            "Antigravity Claude subscription",
+            "Antigravity Gemini subscription",
+            "Subscription",
+            "API credit",
+            "Antigravity Claude API",
+            "Antigravity Gemini API"
+        ]
+    );
+    let sources: Vec<&str> = six().iter().map(Step::source).collect();
+    assert_eq!(
+        sources,
+        [
+            "antigravity",
+            "antigravity",
+            "subscription",
+            "api",
+            "antigravity",
+            "antigravity"
+        ]
+    );
+}
+
+#[test]
+fn the_defaults_are_the_six_steps_for_plan_and_build() {
+    assert_eq!(Orders::defaults().plan, six());
+    assert_eq!(Orders::defaults().build, six());
+}
+
+#[test]
+fn a_saved_old_order_moves_to_the_six_once_and_a_custom_new_one_stays() {
+    let t = Tools::new("src-migrate");
+    let state = t.path().join("state");
+    t.file(
+        "state/sources.json",
+        r#"{"plan":["api"],"build":["antigravity gemini-4-neon","subscription","api"],"excluded":{"api":["haiku"]},"equal":[{"from":{"model":"sonnet","effort":"medium"},"to":{"model":"gemini-4-neon","effort":"medium"}}]}"#,
+    );
+    first_start(&state);
+    let saved: Value =
+        serde_json::from_str(&std::fs::read_to_string(state.join("sources.json")).unwrap())
+            .unwrap();
+    assert_eq!(saved["order_version"], 2);
+    assert_eq!(saved["plan"], json!(SIX));
+    assert_eq!(saved["build"], json!(SIX));
+    assert_eq!(saved["excluded"], json!({"api": ["haiku"]}));
+    let (orders, why) = Orders::read(&state);
+    assert_eq!((orders.plan, orders.build, why), (six(), six(), None));
+    let again = std::fs::read_to_string(state.join("sources.json")).unwrap();
+    first_start(&state);
+    assert_eq!(
+        std::fs::read_to_string(state.join("sources.json")).unwrap(),
+        again
+    );
+    t.file(
+        "state/sources.json",
+        r#"{"order_version":2,"plan":["subscription"],"build":["api","subscription"]}"#,
+    );
+    first_start(&state);
+    let (own, _) = Orders::read(&state);
+    assert_eq!(own.plan, [Step::Subscription]);
+    assert_eq!(own.build, [Step::Api, Step::Subscription]);
+}
 
 #[test]
 fn a_missing_file_gives_the_defaults() {
@@ -10,15 +128,6 @@ fn a_missing_file_gives_the_defaults() {
     assert_eq!(
         Orders::read(&t.path().join("state")),
         (Orders::defaults(), None)
-    );
-    assert_eq!(Orders::defaults().plan, [Step::Api, Step::Subscription]);
-    assert_eq!(
-        Orders::defaults().build,
-        [
-            Step::Api,
-            Step::Agy("gemini-4-neon".into()),
-            Step::Subscription
-        ]
     );
     assert_eq!(
         Orders::defaults().excluded_of("antigravity"),
@@ -113,8 +222,8 @@ fn written_orders_read_back() {
     let own = Orders {
         plan: vec![Step::Subscription],
         build: vec![
-            Step::Agy("gemini-4-neon".into()),
-            Step::Agy("gemini-3.8-flash".into()),
+            Step::Agy(Pool::Gemini, Way::Subscription),
+            Step::Agy(Pool::Gemini, Way::Api),
             Step::Api,
         ],
         excluded,
@@ -128,7 +237,8 @@ fn written_orders_read_back() {
         text,
         json!({
             "plan": ["subscription"],
-            "build": ["antigravity gemini-4-neon", "antigravity gemini-3.8-flash", "api"],
+            "order_version": 2,
+            "build": ["antigravity-gemini-subscription", "antigravity-gemini-api", "api"],
             "excluded": {"antigravity": ["gemini-4-argon"], "api": ["haiku"]},
             "equal": [{"from": {"model": "sonnet", "effort": "high"}, "to": {"model": "gemini-4-neon", "effort": "low"}}]
         })
@@ -153,29 +263,18 @@ fn written_orders_read_back() {
 }
 
 #[test]
-fn a_saved_order_keeps_every_step_for_the_catalog_to_judge() {
+fn a_saved_order_with_old_antigravity_words_reads_them_without_the_model() {
     let t = Tools::new("src-old");
     let state = t.path().join("state");
-    t.file("state/sources.json", r#"{"plan":["api","antigravity claude","subscription"],"build":["antigravity claude-opus-5-5","antigravity gemini-pro-orchestrator-g1-pro","antigravity gpt-oss-120b-medium","antigravity gemini-4-neon","subscription"]}"#);
+    t.file("state/sources.json", r#"{"plan":["api","antigravity claude","subscription"],"build":["antigravity claude-opus-5-5","antigravity gemini-pro-orchestrator-g1-pro","antigravity gemini-4-neon","subscription"]}"#);
     let (orders, why) = Orders::read(&state);
     assert_eq!(why, None);
-    let agy = |m: &str| Step::Agy(m.into());
-    assert_eq!(orders.plan, [Step::Api, agy("claude"), Step::Subscription]);
-    assert_eq!(
-        orders.build,
-        [
-            agy("claude-opus-5-5"),
-            agy("gemini-pro-orchestrator-g1-pro"),
-            agy("gpt-oss-120b-medium"),
-            agy("gemini-4-neon"),
-            Step::Subscription
-        ]
+    let (claude, gemini) = (
+        Step::Agy(Pool::Claude, Way::Subscription),
+        Step::Agy(Pool::Gemini, Way::Subscription),
     );
-    t.file(
-        "state/sources.json",
-        r#"{"plan":["antigravity gemini-9-made-up"],"build":["subscription"]}"#,
-    );
-    assert_eq!(Orders::read(&state).0.plan, [agy("gemini-9-made-up")]);
+    assert_eq!(orders.plan, [Step::Api, gemini, Step::Subscription]);
+    assert_eq!(orders.build, [claude, gemini, gemini, Step::Subscription]);
 }
 
 #[test]

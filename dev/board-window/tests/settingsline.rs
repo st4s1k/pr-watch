@@ -2,7 +2,6 @@ use crate::common;
 
 use common::keychain;
 use jiff::Timestamp;
-use prw_dev::reader::agy::NO_KEY;
 use prw_dev::session::masters::Masters;
 use prw_dev::session::pool::KeyRest;
 use prw_dev::session::settingsline::SettingsLine;
@@ -62,7 +61,20 @@ fn no_file_gives_the_defaults() {
     assert_eq!(none(&["--job", "docsweep"]), "sonnet medium off");
     assert_eq!(
         SettingsLine::line(&words(&["--job", "doctor", "--source"]), None, ON),
-        "api"
+        "antigravity",
+        "the default order starts on Antigravity Claude subscription"
+    );
+    assert_eq!(
+        SettingsLine::line(
+            &words(&["--job", "doctor", "--source"]),
+            None,
+            Masters {
+                api: true,
+                agy: false
+            }
+        ),
+        "subscription",
+        "the subscription comes before the credit"
     );
     let t = tools("defaults");
     assert_eq!(
@@ -79,7 +91,11 @@ fn no_file_gives_the_defaults() {
         "subscription"
     );
     fs::write(t.join("state/api-key.on"), "x").unwrap();
-    assert_eq!(SettingsLine::at(&t, &words(&["tools", "--source"])), "api");
+    assert_eq!(
+        SettingsLine::at(&t, &words(&["tools", "--source"])),
+        "subscription",
+        "the credit comes after the subscription"
+    );
     let odd = json!({"tools": {"plan": {"model": "a b", "effort": 7}, "build": {"model": 3, "effort": "huge"}, "workflows": "yes", "source": "moon"}});
     assert_eq!(
         [
@@ -87,7 +103,7 @@ fn no_file_gives_the_defaults() {
             said(&["tools"], &odd),
             source("tools", &odd, ON)
         ],
-        ["opus medium off", "sonnet medium off", "api"]
+        ["opus medium off", "sonnet medium off", "antigravity"]
     );
 }
 
@@ -96,16 +112,22 @@ fn a_lane_is_off_the_gate_only_when_plan_build_and_review_all_start_on_antigravi
     let t = tools("lane-on-agy");
     let state = t.join("state");
     fs::write(state.join("antigravity.on"), "x").unwrap();
-    assert_eq!(
-        SettingsLine::at(&t, &words(&["tools", "--stage", "build", "--source"])),
-        "antigravity"
-    );
-    assert_eq!(
-        SettingsLine::at(&t, &words(&["tools", "--stage", "plan", "--source"])),
-        "subscription"
-    );
+    for stage in ["build", "plan"] {
+        assert_eq!(
+            SettingsLine::at(&t, &words(&["tools", "--stage", stage, "--source"])),
+            "antigravity",
+            "the default order starts on Antigravity Claude subscription"
+        );
+    }
+    assert!(SettingsLine::lane_off_subscription(&t, "tools"));
+    let order = ["subscription", "antigravity-claude-subscription"];
+    fs::write(
+        state.join("sources.json"),
+        json!({"plan": order, "build": order, "excluded": {}}).to_string(),
+    )
+    .unwrap();
     assert!(!SettingsLine::lane_off_subscription(&t, "tools"));
-    let order = ["antigravity gemini-4-neon", "subscription"];
+    let order = ["antigravity-gemini-subscription", "subscription"];
     fs::write(
         state.join("sources.json"),
         json!({"plan": order, "build": order, "excluded": {}}).to_string(),
@@ -118,35 +140,22 @@ fn a_lane_is_off_the_gate_only_when_plan_build_and_review_all_start_on_antigravi
 }
 
 #[test]
-fn with_no_key_a_lane_is_not_off_the_subscription() {
+fn with_no_gemini_key_a_lane_on_the_gemini_api_is_not_off_the_subscription() {
     let t = tools("lane-no-key");
     let state = t.join("state");
     fs::write(state.join("antigravity.on"), "x").unwrap();
-    let order = ["antigravity gemini-4-neon", "subscription"];
+    let order = ["antigravity-gemini-api", "subscription"];
     fs::write(
         state.join("sources.json"),
         json!({"plan": order, "build": order, "excluded": {}}).to_string(),
     )
     .unwrap();
-    let asked = words(&["tools", "--stage", "build", "--source"]);
-    assert_eq!(SettingsLine::at(&t, &asked), "antigravity");
-    keychain(&t, false);
-    assert_eq!(
-        SettingsLine::at(&t, &asked),
-        "antigravity",
-        "on the sign-in no key is needed"
-    );
-    fs::write(state.join("antigravity-key"), "x").unwrap();
-    assert_eq!(SettingsLine::at(&t, &asked), "subscription");
-    assert!(!SettingsLine::lane_off_subscription(&t, "tools"));
-    fs::write(
-        state.join("agy-models.json"),
-        json!({"at": 1, "err": NO_KEY, "models": []}).to_string(),
-    )
-    .unwrap();
-    keychain(&t, true);
-    assert_eq!(SettingsLine::at(&t, &asked), "antigravity");
     assert!(SettingsLine::lane_off_subscription(&t, "tools"));
+    keychain(&t, false);
+    assert!(
+        !SettingsLine::lane_off_subscription(&t, "tools"),
+        "no key in the keychain: only the subscription is left"
+    );
 }
 
 #[test]
@@ -155,8 +164,8 @@ fn a_lane_is_off_the_gate_when_the_first_source_that_runs_is_not_the_subscriptio
     let state = t.join("state");
     let order = [
         "api",
-        "antigravity gemini-4-neon",
-        "antigravity gemini-4-argon",
+        "antigravity-gemini-subscription",
+        "antigravity-claude-subscription",
         "subscription",
     ];
     fs::write(
@@ -169,7 +178,7 @@ fn a_lane_is_off_the_gate_when_the_first_source_that_runs_is_not_the_subscriptio
     KeyRest::rest(&state, now.as_second() + 3600, "", now);
     assert!(
         !SettingsLine::lane_off_subscription(&t, "tools"),
-        "Argon rests with Neon: the key has one rest"
+        "both Antigravity steps rest together for now"
     );
     fs::write(state.join("api-key.on"), "x").unwrap();
     assert!(
@@ -333,7 +342,10 @@ fn a_job_has_its_own_line() {
     let app = json!({"": {"plan": {"model": "haiku", "effort": "by-size"}, "build": {"model": "opus", "effort": "low"}, "source": "antigravity"}, "bySize": {"plan": {"M": "max"}}});
     assert_eq!(job(&["--job", "doctor"], &app, ON), "haiku max off");
     assert_eq!(job(&["--job", "docsweep"], &app, ON), "opus low off");
-    assert_eq!(job(&["--job", "triage", "--source"], &app, ON), "api");
+    assert_eq!(
+        job(&["--job", "triage", "--source"], &app, ON),
+        "antigravity"
+    );
     assert_eq!(job(&["--job", "nobody"], &app, ON), "opus low off");
     let cloud = json!({"": {"source": "moon", "cloud": true}, "groom": {"source": "cloud"}});
     assert_eq!(
@@ -341,7 +353,7 @@ fn a_job_has_its_own_line() {
             job(&["--job", "doctor", "--source"], &cloud, ON),
             job(&["--job", "groom", "--source"], &cloud, ON)
         ],
-        ["api", "subscription"]
+        ["antigravity", "subscription"]
     );
 }
 
@@ -399,7 +411,7 @@ fn a_source_counts_only_while_its_switch_is_on() {
         json!({"tools": {"cloud": true}, "bugs": {"cloud": "yes"}, "testfix": {"cloud": false}});
     assert_eq!(
         ["tools", "bugs", "testfix", ""].map(|lane| source(lane, &old, ON)),
-        ["subscription", "api", "api", "api"]
+        ["subscription", "antigravity", "antigravity", "antigravity"]
     );
 
     let t = tools("source");

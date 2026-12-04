@@ -411,9 +411,6 @@
   "src/once.rs": {
     "clippy::semicolon_if_nothing_returned": 1
   },
-  "src/orders.rs": {
-    "clippy::single_match_else": 1
-  },
   "src/pages.rs": {
     "clippy::needless_pass_by_value": 1
   },
@@ -582,9 +579,6 @@
     "clippy::case_sensitive_file_extension_comparisons": 1,
     "clippy::map_unwrap_or": 1
   },
-  "src/reader/settings.rs": {
-    "clippy::struct_excessive_bools": 1
-  },
   "src/reader/ship.rs": {
     "clippy::manual_midpoint": 1,
     "clippy::unwrap_used": 2
@@ -647,9 +641,6 @@
   },
   "src/session/agy.rs": {
     "clippy::expect_used": 2
-  },
-  "src/session/chain.rs": {
-    "clippy::single_match_else": 1
   },
   "src/session/company.rs": {
     "clippy::expect_used": 1

@@ -39,7 +39,7 @@ impl SourceFile<'_> {
     }
 
     pub fn of(
-        step: &Step,
+        step: Step,
         s: &Settings,
         agy_model: &str,
         out_till: i64,
@@ -50,7 +50,7 @@ impl SourceFile<'_> {
             model: &r.model,
             effort: &r.effort,
         });
-        let source = if let Step::Agy(_) = step {
+        let source = if let Step::Agy(..) = step {
             SourceFile {
                 source: "antigravity",
                 step: "antigravity",
@@ -63,7 +63,7 @@ impl SourceFile<'_> {
         } else {
             SourceFile {
                 source: "claude",
-                step: if *step == Step::Api {
+                step: if step == Step::Api {
                     "api"
                 } else {
                     "subscription"

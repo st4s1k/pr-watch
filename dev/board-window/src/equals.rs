@@ -1,6 +1,7 @@
 use crate::controls::{sized, Controls, Kind};
 use crate::icons::Icon;
 use crate::reader::settings::{Settings, SIZE_EFFORTS};
+use crate::reader::sources::Pool;
 use crate::run::cmd;
 use crate::settings::{head_name, model, model_key};
 use crate::tables::{head_cell, Table, HEAD_HIGH};
@@ -30,7 +31,10 @@ pub struct EqualTable;
 impl EqualTable {
     fn model_options(s: &Settings) -> Vec<String> {
         let mut out: Vec<String> = CLAUDE_ALIASES.iter().map(|alias| model(s, alias)).collect();
-        for name in s.agy.names_without(s.orders.excluded_of("antigravity")) {
+        for name in s
+            .agy
+            .names_of_without(Pool::Gemini, s.orders.excluded_of("antigravity"))
+        {
             if !out.contains(&name) {
                 out.push(name);
             }

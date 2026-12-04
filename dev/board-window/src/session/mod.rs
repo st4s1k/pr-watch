@@ -30,11 +30,11 @@ pub use opts::Opts;
 pub use settings::Settings;
 pub use texts::{Texts, BACKGROUND_PROMPT, NO_WAKEUPS, SCREEN_RULE, WORKFLOWS_NOTE};
 
-use crate::reader::agy::AgyCatalog;
+use crate::reader::agy::{AgyCatalog, Keys};
 use crate::reader::cloudcompare::Compare;
 use crate::reader::settings::Source;
 use crate::reader::settings::JOBS;
-use crate::reader::sources::{EqualRow, Orders, Step};
+use crate::reader::sources::{EqualRow, Orders, Pool, Step};
 use crate::ship::macwait::Hold;
 use agy::{Agy, AGY_GOES_ON};
 use chain::{Chain, ChainSources};
@@ -104,7 +104,8 @@ pub trait World {
     fn pick(&mut self, stage: &str) -> Source;
     fn masters(&mut self) -> Masters;
     fn ready(&mut self, step: &Step) -> bool;
-    fn agy_key(&mut self) -> bool {
+    fn agy_key(&mut self, step: &Step) -> bool {
+        let _ = step;
         true
     }
     fn agy_signed_in(&mut self, answer: &str) -> bool {
@@ -239,35 +240,29 @@ impl Session {
             excluded: &excluded,
             equal: &equal,
             company: w.company(task),
-            keyed: true,
+            keys: Keys::ALL,
         };
-        if masters.agy
-            && Chain::of(&src, pick, masters, &base_set, label)
-                .iter()
-                .any(|step| matches!(step, Step::Agy(_)))
-            && !w.agy_key()
-        {
-            w.say(&format!("  {label} session: Antigravity is on but the keychain holds no {}, so it is skipped", keychain::Keychain::GEMINI_KEY));
-            src.keyed = false;
+        if masters.agy && !src.company {
+            for step in Chain::api_agy(&src, pick) {
+                let held = w.agy_key(&step);
+                match step {
+                    Step::Agy(Pool::Gemini, _) => src.keys.gemini = held,
+                    _ => src.keys.claude = held,
+                }
+                if !src.keys.holds(&step) {
+                    w.say(&format!(
+                        "  {label} session: {} has no key in the keychain, so it is skipped",
+                        step.label()
+                    ));
+                }
+            }
         }
         for skipped in Chain::skipped_excluded(&src, pick, masters, &base_set, label) {
-            let mapped = Chain::step_level(&skipped, &base_set, stage, &equal);
-            let what = match &skipped {
-                Step::Api => {
-                    if mapped.model.is_empty() {
-                        "API credit".to_string()
-                    } else {
-                        format!("API credit {}", mapped.model)
-                    }
-                }
-                Step::Agy(m) => format!("Antigravity {m}"),
-                Step::Subscription => {
-                    if mapped.model.is_empty() {
-                        "Subscription".to_string()
-                    } else {
-                        format!("Subscription {}", mapped.model)
-                    }
-                }
+            let mapped = Chain::step_level(&skipped, &base_set, stage, &src);
+            let what = if mapped.model.is_empty() {
+                skipped.label().to_string()
+            } else {
+                format!("{} {}", skipped.label(), mapped.model)
             };
             w.say(&format!(
                 "  {label} session: skipped {what}, it is excluded"
@@ -325,7 +320,7 @@ impl Session {
             }
             walk.urgent = w.urgent(&opts.item);
             let mut sub_passed = false;
-            while at < steps.len() && !Self::can_take(w, &steps, &steps[at], walk) {
+            while at < steps.len() && !Self::can_take(w, &steps, steps[at], walk) {
                 sub_passed |= steps[at] == Step::Subscription;
                 at += 1;
             }
@@ -364,11 +359,11 @@ impl Session {
                 w.say(&format!("  {label} session: {ROOM_AGAIN}"));
             }
             told = false;
-            step = steps[at].clone();
-            step_s = Chain::step_level(&step, &base_set, stage, &equal);
-            on_agy = matches!(step, Step::Agy(_));
-            agy_model = if let Step::Agy(model) = &step {
-                model.clone()
+            step = steps[at];
+            step_s = Chain::step_level(&step, &base_set, stage, &src);
+            on_agy = matches!(step, Step::Agy(..));
+            agy_model = if on_agy {
+                step_s.model.clone()
             } else {
                 String::new()
             };
@@ -392,7 +387,7 @@ impl Session {
             w.write(
                 &format!("{answer}.source"),
                 &SourceFile::of(
-                    &step,
+                    step,
                     &step_s,
                     &agy_model,
                     out_till,
@@ -415,8 +410,8 @@ impl Session {
             } else {
                 false
             };
-            if let Step::Agy(model) = &step {
-                if w.agy_key() {
+            if on_agy {
+                if w.agy_key(&step) {
                     let told = if sid.is_empty() {
                         format!("{prompt}\n\n{}", w.agy_note())
                     } else {
@@ -425,11 +420,14 @@ impl Session {
                     w.claude(
                         &answer,
                         label,
-                        &Agy::args(&told, &sid, model, &step_s, &listed),
-                        "agy",
+                        &Agy::args(&told, &sid, &agy_model, &step_s, &listed, &step),
+                        Agy::bin(&step),
                     );
                 } else {
-                    w.say("  Antigravity: no Gemini key read from the keychain, agy not started");
+                    w.say(&format!(
+                        "  {}: no key read from the keychain, agy not started",
+                        step.label()
+                    ));
                 }
             } else if !in_cloud {
                 let (guard, mcp) = (w.guard(), w.mcp());
@@ -447,7 +445,7 @@ impl Session {
                     if step == Step::Api { "api" } else { "claude" },
                 );
             }
-            let signed_in = on_agy && w.agy_signed_in(&answer);
+            let signed_in = Agy::on_key(&step) && w.agy_signed_in(&answer);
             let sid_text = w.read(&format!("{answer}.sid"));
             let own = sid_text.split('\n').next().unwrap_or("").to_string();
             if !own.is_empty() && !on_agy && !sids.contains(&own) {
@@ -487,7 +485,7 @@ impl Session {
                     break;
                 };
                 at = next_at;
-                let next = Self::where_next(&steps[next_at]);
+                let next = Self::where_next(steps[next_at]);
                 w.credit_used_up(&next);
                 w.say(&format!(
                     "  {label} session: the API credit ran out: it goes on at once {next}"
@@ -506,7 +504,7 @@ impl Session {
                 tried[at] = true;
                 if let Some(next_at) = Self::next_ready(w, &steps, &tried, walk) {
                     at = next_at;
-                    w.say(&format!("  {label} session: the Claude week's limit is reached: it goes on at once {}", Self::where_next(&steps[next_at])));
+                    w.say(&format!("  {label} session: the Claude week's limit is reached: it goes on at once {}", Self::where_next(steps[next_at])));
                     if !sid_text.is_empty() {
                         prompt = Texts::cut_off(false);
                         sid = own;
@@ -568,7 +566,7 @@ impl Session {
             at = next_at;
             w.say(&format!(
                 "  {label} session: Antigravity stopped partway: it goes on at once {}",
-                Self::goes(&steps[next_at])
+                Self::goes(steps[next_at])
             ));
             prompt = format!("{AGY_GOES_ON}\n\n{base}");
             sid.clear();
@@ -591,7 +589,7 @@ impl Session {
             w.usage(&sids)
         };
         let shown = match &step {
-            Step::Agy(_) => ran_of(&agy_model, &step_s.effort),
+            Step::Agy(..) => ran_of(&agy_model, &step_s.effort),
             _ if in_cloud => format!("Cloud · {}", ran_of(&step_s.model, &step_s.effort)),
             _ => ran_of(&step_s.model, &step_s.effort),
         };
@@ -785,10 +783,10 @@ impl Session {
     }
 
     fn next_ready(w: &mut dyn World, steps: &[Step], tried: &[bool], walk: Walk) -> Option<usize> {
-        (0..steps.len()).find(|at| !tried[*at] && Self::can_take(w, steps, &steps[*at], walk))
+        (0..steps.len()).find(|at| !tried[*at] && Self::can_take(w, steps, steps[*at], walk))
     }
 
-    fn can_take(w: &mut dyn World, steps: &[Step], step: &Step, walk: Walk) -> bool {
+    fn can_take(w: &mut dyn World, steps: &[Step], step: Step, walk: Walk) -> bool {
         match step {
             Step::Subscription => {
                 !Self::held_for_room(w, steps, walk)
@@ -797,7 +795,7 @@ impl Session {
             Step::Api if walk.late && Self::held_for_room(w, steps, walk) && !w.week_full() => {
                 false
             }
-            _ => w.ready(step),
+            _ => w.ready(&step),
         }
     }
 
@@ -810,23 +808,23 @@ impl Session {
     }
 
     fn refill(w: &mut dyn World, steps: &[Step]) -> Option<i64> {
-        if steps.iter().any(|step| matches!(step, Step::Agy(_))) {
+        if steps.iter().any(|step| matches!(step, Step::Agy(..))) {
             w.agy_until()
         } else {
             None
         }
     }
 
-    fn goes(step: &Step) -> String {
+    fn goes(step: Step) -> String {
         match step {
             Step::Api => "on the API credit".to_string(),
-            Step::Agy(model) => format!("on Antigravity {model}"),
+            Step::Agy(..) => format!("on {}", step.label()),
             Step::Subscription => "as a Claude Code session".to_string(),
         }
     }
 
-    fn where_next(step: &Step) -> String {
-        if *step == Step::Subscription {
+    fn where_next(step: Step) -> String {
+        if step == Step::Subscription {
             "on the subscription".to_string()
         } else {
             Self::goes(step)

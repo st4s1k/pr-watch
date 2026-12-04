@@ -1,6 +1,7 @@
 use crate::controls::{sized, widest_face, Controls};
 use crate::read::settings as settings_of;
 use crate::reader::settings::{job, JobSet, Settings, Source, JOBS, JOB_EFFORTS};
+use crate::reader::sources::Pool;
 use crate::run::cmd;
 use crate::settings::{
     effort, head_name, model, model_key, models, models_for, red_pick, row_name, text_width,
@@ -120,7 +121,9 @@ fn on_agy(j: &JobSet) -> bool {
 pub fn model_face(s: &Settings, key: &str) -> Face {
     let j = job_of(s, key);
     let options = match &j.source {
-        Ok(Source::Antigravity) => s.agy.names_without(s.orders.excluded_of("antigravity")),
+        Ok(Source::Antigravity) => s
+            .agy
+            .names_of_without(Pool::Gemini, s.orders.excluded_of("antigravity")),
         Ok(Source::Api) => models_for(s, "api"),
         Ok(Source::Subscription) => models_for(s, "subscription"),
         _ => models(s),

@@ -1,10 +1,10 @@
 use super::files::{say, who, with_lock};
 use crate::cmds::devhome::DevHome;
-use crate::reader::sources::{EqualRow, EqualSide, Orders, Step, NEON, SOURCE_KEYS};
+use crate::reader::sources::{EqualRow, EqualSide, Orders, Step, SOURCE_KEYS};
 use crate::Error;
 use std::path::Path;
 
-pub const USAGE: &str = "usage: set-order <plan|build> add <api|antigravity|subscription> | <plan|build> remove|up|down <n> | <plan|build> source <n> <api|antigravity|subscription> | <plan|build> model <n> <agy model> | exclude <api|antigravity|subscription> add|remove <model> | equal add <from_model> <from_effort> <to_model> <to_effort> | equal set <n> <from-model|from-effort|to-model|to-effort> <value> | equal remove <n>";
+pub const USAGE: &str = "usage: set-order <plan|build> add <api|antigravity-claude-subscription|antigravity-gemini-subscription|subscription|antigravity-claude-api|antigravity-gemini-api> | <plan|build> remove|up|down <n> | <plan|build> source <n> <the same six words> | exclude <api|antigravity|subscription> add|remove <model> | equal add <from_model> <from_effort> <to_model> <to_effort> | equal set <n> <from-model|from-effort|to-model|to-effort> <value> | equal remove <n>";
 
 pub struct SetOrder;
 
@@ -14,12 +14,7 @@ impl SetOrder {
     }
 
     fn step_of(word: &str) -> Option<Step> {
-        match word {
-            "api" => Some(Step::Api),
-            "subscription" => Some(Step::Subscription),
-            "antigravity" => Some(Step::Agy(NEON.into())),
-            _ => None,
-        }
+        Step::ALL.into_iter().find(|step| step.word() == word)
     }
 
     fn index_at(len: usize, n: &str) -> Result<usize, Error> {
@@ -35,7 +30,7 @@ impl SetOrder {
         match args {
             ["add", word] => {
                 let step = Self::step_of(word).ok_or_else(usage)?;
-                steps.push(step.clone());
+                steps.push(step);
                 Ok(format!("added {}", step.text()))
             }
             ["remove", n] => {
@@ -67,26 +62,11 @@ impl SetOrder {
             ["source", n, word] => {
                 let at = Self::index_at(steps.len(), n)?;
                 let step = Self::step_of(word).ok_or_else(usage)?;
-                if steps[at].source() == *word {
-                    return Ok(format!("step {} stays {}", at + 1, steps[at].text()));
+                if steps[at] == step {
+                    return Ok(format!("step {} stays {}", at + 1, step.text()));
                 }
-                let was = std::mem::replace(&mut steps[at], step.clone());
+                let was = std::mem::replace(&mut steps[at], step);
                 Ok(format!("step {} {} → {}", at + 1, was.text(), step.text()))
-            }
-            ["model", n, value] => {
-                let at = Self::index_at(steps.len(), n)?;
-                if !Self::valid_word(value) {
-                    return Err(usage());
-                }
-                let Step::Agy(old) = &steps[at] else {
-                    return Err(Error::Usage(format!(
-                        "set-order: step {} is not an Antigravity step",
-                        at + 1
-                    )));
-                };
-                let was = old.clone();
-                steps[at] = Step::Agy((*value).to_string());
-                Ok(format!("step {} model {was} → {value}", at + 1))
             }
             _ => Err(usage()),
         }

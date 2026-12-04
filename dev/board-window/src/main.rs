@@ -77,7 +77,12 @@ fn main() -> eframe::Result {
         }
     };
     start_tray(&tools);
-    std::thread::spawn(|| prw_dev::buildsdisk::BuildsDisk::here().attach());
+    let attach_tools = tools.clone();
+    std::thread::spawn(move || {
+        if let Ok(report) = prw_dev::buildsdisk::BuildsDisk::here().attach() {
+            prw_dev::cmds::targetsweep::TargetSweep::note_attach(&attach_tools, &report);
+        }
+    });
     let pid_file = DevHome::of(&tools).join("state").join("prw-dev.pid");
     let _ = std::fs::create_dir_all(DevHome::of(&tools).join("state"));
     let _ = std::fs::write(&pid_file, std::process::id().to_string());

@@ -234,3 +234,93 @@ fn each_work_folder_builds_in_its_own_twin_tools_workers_too() {
     }
     let _ = fs::remove_dir_all(&dir);
 }
+
+fn fake_hdiutil(dir: &Path, body: &str) -> PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    let script = dir.join("hdiutil");
+    fs::write(&script, format!("#!/bin/sh\n{body}\n")).unwrap();
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+    script
+}
+
+fn disk_with_image(dir: &Path, megabytes: usize, body: &str) -> BuildsDisk {
+    let home = dir.join("home");
+    let disk = BuildsDisk::of(&home).with_hdiutil(fake_hdiutil(dir, body));
+    let image = home.join(".pr-watch-dev/prw-builds.sparseimage");
+    fs::create_dir_all(image.parent().unwrap()).unwrap();
+    fs::write(&image, vec![1u8; megabytes * 1_000_000]).unwrap();
+    disk
+}
+
+#[test]
+fn compact_with_no_shrink_reports_zero_given_back() {
+    let dir = temp("noshrink");
+    let disk = disk_with_image(&dir, 8, "exit 0");
+    let report = disk.compact_again().unwrap();
+    assert_eq!(report.given_back_gb(), 0.0);
+    assert!(report.compact_err.is_none());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn compact_shrink_reports_reclaimed_gb() {
+    let dir = temp("shrink");
+    let image = dir.join("home/.pr-watch-dev/prw-builds.sparseimage");
+    let body = format!("[ \"$1\" = compact ] && : > {}\nexit 0", image.display());
+    let disk = disk_with_image(&dir, 20, &body);
+    let report = disk.compact_again().unwrap();
+    assert!(report.given_back_gb() > 0.015, "{}", report.given_back_gb());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn compact_failure_returns_two_stderr_lines_and_still_attaches() {
+    let dir = temp("compactfail");
+    let body =
+        "if [ \"$1\" = compact ]; then printf 'noise\\nfirst\\nsecond\\n' >&2; exit 1; fi\nexit 0";
+    let disk = disk_with_image(&dir, 1, body);
+    let report = disk.attach().unwrap();
+    let err = report.compact_err.unwrap();
+    assert!(err.contains("first; second"), "{err}");
+    assert!(!err.contains("noise"), "{err}");
+    let again = disk.compact_again().unwrap_err().to_string();
+    assert!(again.contains("first; second"), "{again}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn busy_detach_falls_back_to_force_detach() {
+    let dir = temp("busy");
+    let body = "if [ \"$1\" = detach ] && [ \"$2\" != -force ]; then echo 'Resource busy' >&2; exit 1; fi\nexit 0";
+    let disk = disk_with_image(&dir, 1, body);
+    let report = disk.compact_again().unwrap();
+    assert!(report.forced_detach);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn recreate_detaches_with_force_removes_image_and_rebuilds() {
+    let dir = temp("recreate");
+    let log = dir.join("hdiutil.log");
+    let image = dir.join("home/.pr-watch-dev/prw-builds.sparseimage");
+    let body = format!(
+        "echo \"$*\" >> {log}\n\
+         if [ \"$1\" = detach ] && [ \"$2\" != -force ]; then echo 'Resource busy' >&2; exit 1; fi\n\
+         if [ \"$1\" = create ]; then : > {image}; fi\n\
+         exit 0",
+        log = log.display(),
+        image = image.display()
+    );
+    let disk = disk_with_image(&dir, 20, &body);
+    let report = disk.recreate().unwrap();
+    assert!(report.rebuilt);
+    assert!(report.forced_detach);
+    assert!(report.compact_err.is_none());
+    assert!(report.given_back_gb() > 0.015, "{}", report.given_back_gb());
+    assert!(disk.image_gb() < 0.001, "{}", disk.image_gb());
+    assert!(disk.mount().join(".fseventsd/no_log").is_file());
+    let calls = fs::read_to_string(&log).unwrap();
+    assert!(calls.contains("detach -force "), "{calls}");
+    assert!(calls.contains("create -type SPARSE "), "{calls}");
+    let _ = fs::remove_dir_all(&dir);
+}

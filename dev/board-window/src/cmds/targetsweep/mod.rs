@@ -8,7 +8,7 @@ use crate::cmds::devhome::DevHome;
 use busy::Busy;
 use disk::Disk;
 
-use crate::buildsdisk::{COMPACTED_MARK, WASTE_GB};
+use crate::buildsdisk::{CompactReport, COMPACTED_MARK, WASTE_GB};
 use crate::cmds::files::say;
 use crate::error::IoAt;
 use crate::loops::cmd::LoopCmd;
@@ -31,6 +31,10 @@ const GB: u64 = 1_000_000_000;
 const GONE: &str = ".gone";
 const SKIP_SAID: &str = "state/builds-skip-said.at";
 pub const NET_FAILED: &str = "target-net.failed";
+pub const COMPACT_FAILED: &str = "builds-compact.failed";
+pub const COMPACT_STUCK: &str = "builds-compact.stuck";
+const GAIN: f64 = 0.10;
+const NEAR_USED_GB: f64 = 10.0;
 const TARGETS: [&str; 4] = [
     "target",
     "dev/board-window/target",
@@ -311,22 +315,93 @@ impl TargetSweep {
             return Some(line.into());
         }
         let _ = fs::write(&mark, "");
-        let before = w.builds_image_gb();
         let compacted = w.compact_builds();
-        let _ = fs::remove_file(&want);
-        let line = match compacted {
-            Ok(()) => {
-                let _ = fs::write(DevHome::of(tools).join("state").join(COMPACTED_MARK), "");
-                format!(
-                    "builds disk: compacted, main disk {:.0} GB free, {:.0} of {waste:.0} GB waste given back",
-                    w.free_gb(tools),
-                    before - w.builds_image_gb()
-                )
+        let state = DevHome::of(tools).join("state");
+        let result = match compacted {
+            Ok(report) => {
+                let after = w.builds_image_gb();
+                let gave = report.given_back_gb();
+                let force = Self::forced(&report);
+                if gave >= waste * GAIN || after - w.builds_used_gb() <= NEAR_USED_GB {
+                    Self::compacted_ok(&state);
+                    let line = format!(
+                        "builds disk: compacted, main disk {:.0} GB free, {gave:.0} of {waste:.0} GB waste given back{force}",
+                        w.free_gb(tools)
+                    );
+                    say(tools, &line);
+                    Some(line)
+                } else {
+                    let line = format!(
+                        "builds disk: compact gave back {gave:.0} of {waste:.0} GB waste, image still {after:.0} GB{force}"
+                    );
+                    Some(Self::no_gain(w, tools, &state, line))
+                }
             }
-            Err(e) => format!("builds disk: not compacted: {e}"),
+            Err(e) => {
+                let _ = fs::write(state.join(COMPACT_FAILED), e.to_string());
+                let line = format!("builds disk: not compacted: {e}");
+                say(tools, &line);
+                Some(line)
+            }
         };
-        say(tools, &line);
-        Some(line)
+        let _ = fs::remove_file(&want);
+        result
+    }
+
+    fn forced(report: &CompactReport) -> &'static str {
+        if report.forced_detach {
+            ", forced detach"
+        } else {
+            ""
+        }
+    }
+
+    pub fn note_attach(tools: &Path, report: &CompactReport) {
+        let Some(err) = &report.compact_err else {
+            return;
+        };
+        let state = DevHome::of(tools).join("state");
+        let _ = fs::create_dir_all(&state);
+        let _ = fs::write(state.join(COMPACT_FAILED), err);
+        say(tools, &format!("builds disk: not compacted: {err}"));
+    }
+
+    fn compacted_ok(state: &Path) {
+        let _ = fs::write(state.join(COMPACTED_MARK), "");
+        let _ = fs::remove_file(state.join(COMPACT_FAILED));
+        let _ = fs::remove_file(state.join(COMPACT_STUCK));
+    }
+
+    fn no_gain(w: &dyn World, tools: &Path, state: &Path, line: String) -> String {
+        let stuck = state.join(COMPACT_STUCK);
+        let runs = fs::read_to_string(&stuck)
+            .ok()
+            .and_then(|t| t.trim().parse::<u32>().ok())
+            .unwrap_or(0)
+            + 1;
+        if runs < 2 {
+            let _ = fs::write(&stuck, runs.to_string());
+            say(tools, &line);
+            return line;
+        }
+        match w.recreate_builds() {
+            Ok(report) => {
+                Self::compacted_ok(state);
+                let line = format!(
+                    "builds disk: compacted by a fresh image, {:.0} GB given back{}",
+                    report.given_back_gb(),
+                    Self::forced(&report)
+                );
+                say(tools, &line);
+                line
+            }
+            Err(e) => {
+                let _ = fs::write(state.join(COMPACT_FAILED), e.to_string());
+                let line = format!("builds disk: not compacted: fresh image failed: {e}");
+                say(tools, &line);
+                line
+            }
+        }
     }
 
     fn skipped(w: &dyn World, tools: &Path, line: String) -> Option<String> {

@@ -33,3 +33,15 @@ an hour. A wait for a build says so once. A net that fails shows in Errors until
 
 The cause of the silent 18:42 look. On a full main disk, `statvfs` counted the whole image as used. So 199 GB of waste
 read 0. The waste now reads the volume's own used space.
+
+Then (2026-12-04). Plain `hdiutil compact` gave back 0 or 1 GB on a 169 GB image with 61 GB used. Scattered surviving
+files pin bands in APFS sparse images. On a 1 GB scratch test with 20 MB live in 20 files, `SPARSE` kept 64 MB and
+`SPARSEBUNDLE` kept 115 MB. A sparse bundle also slows `cargo-sweep`, so the disk stays `SPARSE`.
+
+macOS daemons can hold an idle APFS mount, so a plain `hdiutil detach` fails with `Resource busy`. When no runner
+holds the disk, `detach` retries with `-force` and the log says so.
+
+`attach` never drops a compact error. `queue.log` writes `compacted` only when at least 10 % of the waste came back or
+the image sits within 10 GB of used space. Otherwise it logs how much came back, and Health keeps showing the waste.
+After two no-gain compacts in a row, the net deletes the image and builds a fresh one. Rebuilding drops cached cargo
+targets, which is safe because no source files live on the builds disk.

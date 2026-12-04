@@ -34,7 +34,7 @@ use crate::reader::doctors::LANES;
 use crate::reader::itemcosts;
 use crate::reader::log::PastLog;
 use crate::reader::settings::{job, LaneSet, Source, JOBS};
-use crate::reader::sources::{EqualRow, Orders, Pool, Step, Way};
+use crate::reader::sources::{Orders, Pool, Step, Way};
 use crate::reader::when::When;
 use crate::ship::lane::Lane;
 use crate::ship::leftovers::Leftovers;
@@ -566,8 +566,19 @@ impl World for Real {
         Orders::read(&self.state()).0.excluded
     }
 
-    fn equal(&mut self) -> Vec<EqualRow> {
-        Orders::read(&self.state()).0.equal
+    fn settings_of(&mut self, step: &Step, stage: &str, size: &str) -> Option<Settings> {
+        if JOBS.iter().any(|(key, ..)| *key == stage) {
+            return None;
+        }
+        let mut more = vec!["--stage", stage, "--table", step.word()];
+        if !size.is_empty() {
+            more.extend(["--size", size]);
+        }
+        more.push("--says-default");
+        Some(Settings::of(&SettingsLine::at(
+            self.tools(),
+            &self.asked(stage, &more),
+        )))
     }
 
     fn pick(&mut self, stage: &str) -> Source {

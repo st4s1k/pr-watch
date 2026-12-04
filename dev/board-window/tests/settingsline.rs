@@ -662,3 +662,87 @@ fn by_size_model_follows_the_size_or_the_pinned_model() {
         );
     }
 }
+
+#[test]
+fn a_table_word_picks_the_table_of_its_source() {
+    let cell = |model: &str, effort: &str| json!({"model": model, "effort": effort});
+    let all = json!({
+        "tools": {"plan": {"model": "by-size", "effort": "by-size"}, "build": {"model": "by-size", "effort": "by-size"}},
+        "bySize": {
+            "subscription": {"build": {"M": cell("sonnet", "medium")}},
+            "antigravity-claude-subscription": {"build": {"M": cell("claude-opus-5-5", "high")}},
+            "antigravity-gemini-subscription": {"build": {"M": cell("gemini-4-neon", "xhigh")}}
+        }
+    });
+    let line = |table: &[&str]| {
+        let mut args = vec!["tools", "--stage", "build", "--size", "M"];
+        args.extend(table);
+        said(&args, &all)
+    };
+    assert_eq!(
+        line(&[]),
+        "sonnet medium off",
+        "no word is the Subscription table"
+    );
+    assert_eq!(line(&["--table", "subscription"]), "sonnet medium off");
+    assert_eq!(
+        line(&["--table", CLAUDE_SUB.word()]),
+        "claude-opus-5-5 high off"
+    );
+    assert_eq!(
+        line(&["--table", GEMINI_SUB.word()]),
+        "gemini-4-neon xhigh off"
+    );
+    assert_eq!(
+        line(&["--table", GEMINI_API.word()]),
+        "gemini-4-neon low off",
+        "the Gemini API table keeps its defaults, the Claude table through the equal levels"
+    );
+    assert_eq!(
+        line(&["--table", CLAUDE_API.word()]),
+        "sonnet medium off",
+        "a source with no saved cell takes its defaults"
+    );
+    assert_eq!(line(&["--table", "banana"]), "sonnet medium off");
+}
+
+#[test]
+fn a_pinned_lane_model_pins_the_four_claude_sources_and_not_the_gemini_ones() {
+    let cell = |model: &str, effort: &str| json!({"model": model, "effort": effort});
+    let all = json!({
+        "tools": {"build": {"model": "opus", "effort": "max"}, "plan": {"model": "opus", "effort": "max"}},
+        "bySize": {
+            "antigravity-gemini-subscription": {"build": {"M": cell("gemini-4-neon", "xhigh")}, "review": {"M": cell("gemini-4-neon", "xhigh")}},
+            "antigravity-claude-subscription": {"build": {"M": cell("claude-sonnet-5-5", "low")}}
+        }
+    });
+    let line = |stage: &str, table: &str| {
+        said(
+            &["tools", "--stage", stage, "--size", "M", "--table", table],
+            &all,
+        )
+    };
+    for step in [Step::Subscription, Step::Api, CLAUDE_SUB, CLAUDE_API] {
+        assert_eq!(
+            line("build", step.word()),
+            "opus max off",
+            "{}",
+            step.word()
+        );
+    }
+    for step in [GEMINI_SUB, GEMINI_API] {
+        let said = line("build", step.word());
+        assert!(
+            said.starts_with("gemini-4-neon ") && !said.contains("opus"),
+            "{}: {said}",
+            step.word()
+        );
+    }
+    assert_eq!(line("build", GEMINI_SUB.word()), "gemini-4-neon xhigh off");
+    assert_eq!(
+        line("review", Step::Subscription.word()),
+        "opus medium off",
+        "the lane's pin never reaches the review"
+    );
+    assert_eq!(line("review", GEMINI_SUB.word()), "gemini-4-neon xhigh off");
+}

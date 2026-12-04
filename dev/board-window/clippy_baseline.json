@@ -1019,7 +1019,6 @@
     "clippy::semicolon_if_nothing_returned": 1
   },
   "tests/session.rs": {
-    "clippy::default_trait_access": 1,
     "clippy::redundant_closure_for_method_calls": 1
   },
   "tests/sessiongreyed.rs": {

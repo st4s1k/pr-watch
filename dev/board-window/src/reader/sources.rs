@@ -1,4 +1,3 @@
-use super::settings::SIZE_EFFORTS;
 use crate::session::chain::Chain;
 use crate::Error;
 use serde::{Deserialize, Serialize};
@@ -22,8 +21,52 @@ const DEFAULT_EQUAL: [(&str, &str, &str, &str); 10] = [
     ("opus", "max", NEON, "high"),
     ("fable", "high", NEON, "xhigh"),
 ];
-pub const FREE_MODELS: [&str; 4] = ["sonnet", "opus", "fable", "haiku"];
 pub const SOURCE_KEYS: [&str; 3] = ["api", "antigravity", "subscription"];
+
+pub type EqualPair = (String, String, String, String);
+
+pub fn default_equal() -> Vec<EqualPair> {
+    DEFAULT_EQUAL
+        .iter()
+        .map(|(fm, fe, tm, te)| {
+            (
+                (*fm).to_string(),
+                (*fe).to_string(),
+                (*tm).to_string(),
+                (*te).to_string(),
+            )
+        })
+        .collect()
+}
+
+fn saved_equal(all: &Value) -> Vec<EqualPair> {
+    let Some(list) = all.get("equal").and_then(Value::as_array) else {
+        return default_equal();
+    };
+    let word = |side: &Value, key: &str| side.get(key).and_then(Value::as_str).map(str::to_string);
+    list.iter()
+        .filter_map(|row| {
+            let (from, to) = (row.get("from")?, row.get("to")?);
+            Some((
+                word(from, "model")?,
+                word(from, "effort")?,
+                word(to, "model")?,
+                word(to, "effort")?,
+            ))
+        })
+        .collect()
+}
+
+pub fn through_equal(rows: &[EqualPair], model: &str, effort: &str) -> (String, String) {
+    let alias = |m: &str| Chain::claude_alias(m).unwrap_or(m).to_string();
+    let want = alias(model);
+    rows.iter()
+        .find(|(from_model, from_effort, ..)| alias(from_model) == want && from_effort == effort)
+        .map_or_else(
+            || (NEON.to_string(), effort.to_string()),
+            |(_, _, to_model, to_effort)| (to_model.clone(), to_effort.clone()),
+        )
+}
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pool {
@@ -125,35 +168,12 @@ impl Step {
     }
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-pub struct EqualSide {
-    pub model: String,
-    pub effort: String,
-}
-
-impl EqualSide {
-    pub fn new(model: &str, effort: &str) -> EqualSide {
-        EqualSide {
-            model: model.to_string(),
-            effort: effort.to_string(),
-        }
-    }
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-pub struct EqualRow {
-    pub from: EqualSide,
-    pub to: EqualSide,
-}
-
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Orders {
     pub plan: Vec<Step>,
     pub build: Vec<Step>,
     #[serde(default = "Orders::default_excluded")]
     pub excluded: BTreeMap<String, Vec<String>>,
-    #[serde(default = "Orders::default_equal")]
-    pub equal: Vec<EqualRow>,
 }
 
 impl Orders {
@@ -164,42 +184,11 @@ impl Orders {
         )])
     }
 
-    pub fn default_equal() -> Vec<EqualRow> {
-        DEFAULT_EQUAL
-            .iter()
-            .map(|(fm, fe, tm, te)| EqualRow {
-                from: EqualSide::new(fm, fe),
-                to: EqualSide::new(tm, te),
-            })
-            .collect()
-    }
-
-    pub fn free_level(&self) -> EqualSide {
-        let named = |model: &str, effort: &str| {
-            self.equal
-                .iter()
-                .flat_map(|row| [&row.from, &row.to])
-                .any(|side| {
-                    side.effort == effort
-                        && (side.model == model || Chain::claude_alias(&side.model) == Some(model))
-                })
-        };
-        FREE_MODELS
-            .iter()
-            .flat_map(|model| SIZE_EFFORTS.iter().map(move |effort| (*model, *effort)))
-            .find(|(model, effort)| !named(model, effort))
-            .map_or_else(
-                || EqualSide::new("sonnet", "high"),
-                |(model, effort)| EqualSide::new(model, effort),
-            )
-    }
-
     pub fn defaults() -> Orders {
         Orders {
             plan: Step::ALL.to_vec(),
             build: Step::ALL.to_vec(),
             excluded: Self::default_excluded(),
-            equal: Self::default_equal(),
         }
     }
 
@@ -239,50 +228,7 @@ impl Orders {
 
     fn json(&self) -> Value {
         let texts = |steps: &[Step]| steps.iter().map(Step::text).collect::<Vec<_>>();
-        json!({"order_version": ORDER_VERSION, "plan": texts(&self.plan), "build": texts(&self.build), "excluded": self.excluded, "equal": self.equal})
-    }
-
-    fn parse_side(
-        row: &serde_json::Map<String, Value>,
-        side: &str,
-        idx: usize,
-    ) -> Result<EqualSide, Error> {
-        let obj = row
-            .get(side)
-            .and_then(Value::as_object)
-            .ok_or_else(|| Error::Unread(format!("equal[{idx}].{side} is not an object")))?;
-        let word = |key: &str| -> Result<String, Error> {
-            obj.get(key)
-                .and_then(Value::as_str)
-                .filter(|v| !v.is_empty() && !v.chars().any(char::is_whitespace))
-                .map(String::from)
-                .ok_or_else(|| Error::Unread(format!("equal[{idx}].{side}.{key} is not a word")))
-        };
-        Ok(EqualSide {
-            model: word("model")?,
-            effort: word("effort")?,
-        })
-    }
-
-    fn parse_equal(raw: Option<&Value>) -> Result<Vec<EqualRow>, Error> {
-        let Some(raw) = raw else {
-            return Ok(Self::default_equal());
-        };
-        let list = raw
-            .as_array()
-            .ok_or_else(|| Error::Unread("equal is not a list".into()))?;
-        let mut out = Vec::with_capacity(list.len());
-        for (i, item) in list.iter().enumerate() {
-            let idx = i + 1;
-            let row = item
-                .as_object()
-                .ok_or_else(|| Error::Unread(format!("equal[{idx}] is not an object")))?;
-            out.push(EqualRow {
-                from: Self::parse_side(row, "from", idx)?,
-                to: Self::parse_side(row, "to", idx)?,
-            });
-        }
-        Ok(out)
+        json!({"order_version": ORDER_VERSION, "plan": texts(&self.plan), "build": texts(&self.build), "excluded": self.excluded})
     }
 
     fn parse_excluded(raw: Option<&Value>) -> Result<BTreeMap<String, Vec<String>>, Error> {
@@ -345,21 +291,16 @@ impl Orders {
             order("plan"),
             order("build"),
             Self::parse_excluded(all.get("excluded")),
-            Self::parse_equal(all.get("equal")),
         ) {
-            (Ok(plan), Ok(build), Ok(excluded), Ok(equal)) => (
+            (Ok(plan), Ok(build), Ok(excluded)) => (
                 Orders {
                     plan,
                     build,
                     excluded,
-                    equal,
                 },
                 None,
             ),
-            (Err(why), _, _, _)
-            | (_, Err(why), _, _)
-            | (_, _, Err(why), _)
-            | (_, _, _, Err(why)) => bad(why.to_string()),
+            (Err(why), _, _) | (_, Err(why), _) | (_, _, Err(why)) => bad(why.to_string()),
         }
     }
 
@@ -390,18 +331,21 @@ fn move_to_six(state: &Path) {
     if all.get("order_version").and_then(Value::as_u64) == Some(ORDER_VERSION) {
         return;
     }
-    let (Ok(excluded), Ok(equal)) = (
-        Orders::parse_excluded(all.get("excluded")),
-        Orders::parse_equal(all.get("equal")),
-    ) else {
+    let Ok(excluded) = Orders::parse_excluded(all.get("excluded")) else {
         return;
     };
     let moved = Orders {
         excluded,
-        equal,
         ..Orders::defaults()
     };
     let _ = moved.write(state);
+}
+
+fn equal_of_file(state: &Path) -> Vec<EqualPair> {
+    std::fs::read_to_string(state.join(FILE))
+        .ok()
+        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+        .map_or_else(default_equal, |all| saved_equal(&all))
 }
 
 const STALE_FILES: [&str; 10] = [
@@ -425,6 +369,7 @@ fn remove_stale(state: &Path) {
 
 pub fn first_start(state: &Path) {
     remove_stale(state);
+    super::settings::move_tables(state, &equal_of_file(state));
     if state.join(FILE).exists() {
         move_to_six(state);
         return;

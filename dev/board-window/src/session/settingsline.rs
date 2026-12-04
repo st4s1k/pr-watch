@@ -40,13 +40,14 @@ impl SettingsLine {
         pick: Source,
         stage: &str,
         row: &SessionSettings,
+        cells: &[(Step, SessionSettings)],
         label: &str,
     ) -> String {
         let src = ChainSources {
             order: chains.orders.of(stage),
             cat: chains.cat,
             excluded: &chains.orders.excluded,
-            equal: &chains.orders.equal,
+            cells,
             company: false,
             keys: chains.keys,
         };
@@ -83,6 +84,7 @@ impl SettingsLine {
                 own.source.unwrap_or_default(),
                 Chain::stage(key),
                 &row,
+                &[],
                 key,
             );
         }
@@ -124,11 +126,12 @@ impl SettingsLine {
         let s = lane(&got, id);
         let stage = Self::option(args, "--stage", &STAGES, "build");
         let size = Self::option(args, "--size", &SIZES, "");
-        let (model, effort) = match stage {
-            "review" => by_size(&all).cell(stage, size),
-            _ => s.resolved(&by_size(&all), stage, size),
-        };
+        let sizes = by_size(&all);
+        let words: Vec<&str> = Step::ALL.iter().map(Step::word).collect();
+        let table = Self::option(args, "--table", &words, Step::Subscription.word());
+        let (model, effort) = s.resolved(&sizes, table, stage, size);
         if args.iter().any(|a| a == "--source") {
+            let cells = s.cells(&sizes, stage, size);
             let row = SessionSettings {
                 model,
                 effort,
@@ -139,6 +142,7 @@ impl SettingsLine {
                 s.source.clone().unwrap_or_default(),
                 Chain::stage(stage),
                 &row,
+                &cells,
                 stage,
             );
         }

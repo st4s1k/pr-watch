@@ -272,7 +272,10 @@ impl Queue {
         };
         needs.iter().find_map(|need| {
             let (id, part) = need_of(need);
-            let (part, total) = (part?, total_of(id)?);
+            let Some(total) = total_of(id) else {
+                return Some(format!("needs {need}: no item named {id}"));
+            };
+            let part = part?;
             if total.is_some_and(|t| part <= t) {
                 return None;
             }

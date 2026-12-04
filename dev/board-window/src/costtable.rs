@@ -1,6 +1,7 @@
 use crate::cards::{part, Head};
+use crate::costchart::CostChart;
 use crate::parts::{fact, Fact};
-use crate::reader::itemcosts::SizeRow;
+use crate::reader::itemcosts::{History, SizeRow};
 use crate::tables::{col, nothing, table, Cell, Col, Row, Table};
 use crate::theme::{Tone, TEXT3};
 use crate::Board;
@@ -12,7 +13,7 @@ const NONE: &str = "No item shipped since the record began.";
 
 const COLUMNS: [Col; 4] = [
     col("Size", Cell::Size),
-    col("Items", Cell::Number),
+    col("Shipped, 14 days", Cell::Number),
     col("Estimate", Cell::Number),
     col("Real", Cell::Number),
 ];
@@ -39,18 +40,23 @@ impl CostTable {
         }
     }
 
-    pub fn show(ui: &mut Ui, b: &mut Board, rows: &[SizeRow]) {
+    pub fn show(ui: &mut Ui, b: &mut Board, rows: &[SizeRow], history: &History) {
+        let facts = if b.folded.contains(FOLD) {
+            Self::summary(rows)
+        } else {
+            vec![]
+        };
         part(
             ui,
             b,
             true,
-            Head::new(FOLD, "Estimates").facts(Self::summary(rows)),
+            Head::new(FOLD, "Estimates").facts(facts),
             |_, _| {},
-            |ui, b| Self::body(ui, b, rows),
+            |ui, b| Self::body(ui, b, rows, history),
         );
     }
 
-    fn body(ui: &mut Ui, b: &mut Board, rows: &[SizeRow]) {
+    fn body(ui: &mut Ui, b: &mut Board, rows: &[SizeRow], history: &History) {
         if rows.is_empty() {
             ui.label(RichText::new(NONE).color(TEXT3));
             return;
@@ -76,5 +82,8 @@ impl CostTable {
             first: 4,
         };
         table(ui, b, t, rows);
+        if !history.rows.is_empty() {
+            CostChart::show(ui, history);
+        }
     }
 }

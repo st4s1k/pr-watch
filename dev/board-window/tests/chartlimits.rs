@@ -118,7 +118,7 @@ fn calendar_dotted_line_ends_at_100_at_runs_out() {
         );
     }
     assert_eq!(Limits::top(&u), 104.0);
-    let (sh, from) = (shape_of(&u.gate), 0.0);
+    let (sh, from) = (shape_of(&u.gate, 0), 0.0);
     for key in ["pause", "go_on"] {
         let drop = if key == "pause" { 0.0 } else { 2.0 };
         let path = points(&chart["limits"][key]);
@@ -134,7 +134,7 @@ fn calendar_dotted_line_ends_at_100_at_runs_out() {
         assert!(path.iter().all(|p| p[1] <= 100.0));
     }
     assert!(
-        Limits::limits(&u, &json!(null), &tz())["ring"].is_null(),
+        Limits::limits(&u, &json!(null), None, &tz())["ring"].is_null(),
         "no room, no ring"
     );
 }
@@ -270,4 +270,81 @@ fn following_the_line_draws_the_stop_line_on_the_dashed_one() {
     for name in ["Builds stop", "Week's line"] {
         assert_eq!(names.iter().filter(|n| *n == name).count(), 1, "{names:?}");
     }
+}
+
+#[test]
+fn the_day_chart_lifts_pause_go_on_and_zig_with_spend_now() {
+    let (mut read0, mut u) = read(Mode::Calendar);
+    u.gate.points = 1.0;
+    u.gate.gap = 0.5;
+    read0["usage"] = json!(u);
+    Chart::fill_in(&mut read0, &tz());
+    let u: Usage = serde_json::from_value(read0["usage"].clone()).unwrap();
+    let today_of = |r: &Value| {
+        list(&r["usage"]["chart"]["days"])
+            .iter()
+            .find(|d| d["today"] == json!(true))
+            .cloned()
+            .expect("today")
+    };
+    let day0 = today_of(&read0);
+    let pause0 = points(&day0["pause"]);
+    let go0 = points(&day0["go_on"]);
+    assert!(!pause0.is_empty(), "baseline day pause line");
+    assert!(!go0.is_empty(), "baseline day go_on line");
+
+    let mut u_with = u.clone();
+    u_with.gate.spend = 4.0;
+    u_with.gate.spend_until = "tools".into();
+    let mut with = read0.clone();
+    with["usage"] = json!(u_with);
+    with["queues"]["tools"] = json!({
+        "rows": [{"n": 1, "id": "item-1", "title": "Item 1", "cost": 1.0}],
+        "bad": []
+    });
+    Chart::fill_in(&mut with, &tz());
+    let day1 = today_of(&with);
+    let pause1 = points(&day1["pause"]);
+    let go1 = points(&day1["go_on"]);
+    let base = day1["base"].as_f64().unwrap();
+    let now_x = u.series().unwrap().points.last().unwrap()[0];
+    let p0 = pause0
+        .iter()
+        .find(|p| p[0] >= now_x)
+        .copied()
+        .expect("baseline pause point at or after now");
+    let p1 = pause1
+        .iter()
+        .find(|p| (p[0] - p0[0]).abs() < 1e-6)
+        .copied()
+        .expect("matching pause x");
+    let expected_p = (p0[1] + 4.0).min(100.0 - base);
+    assert!(
+        (p1[1] - expected_p).abs() < 0.2,
+        "day pause lifted: base={} got={} expected={}",
+        p0[1],
+        p1[1],
+        expected_p
+    );
+    let g0 = go0
+        .iter()
+        .find(|p| p[0] >= now_x)
+        .copied()
+        .expect("baseline go_on point at or after now");
+    let g1 = go1
+        .iter()
+        .find(|p| (p[0] - g0[0]).abs() < 1e-6)
+        .copied()
+        .expect("matching go_on x");
+    let expected_g = (g0[1] + 4.0).min(100.0 - base);
+    assert!(
+        (g1[1] - expected_g).abs() < 0.2,
+        "day go_on lifted: base={} got={} expected={}",
+        g0[1],
+        g1[1],
+        expected_g
+    );
+    let zig0 = points(&day0["zig"]);
+    let zig1 = points(&day1["zig"]);
+    assert_ne!(zig0, zig1, "day zig reflects lifted pause line");
 }

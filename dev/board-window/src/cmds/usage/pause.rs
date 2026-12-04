@@ -29,11 +29,11 @@ impl Pause {
         (points - g.gap.max(0.0)).max(0.0)
     }
 
-    fn shape(g: &Gate, points: f64, follow: Option<[f64; 2]>) -> Shape {
+    fn shape(g: &Gate, points: f64, follow: Option<[f64; 2]>, now: i64) -> Shape {
         Shape {
             points,
             follow,
-            ..shape_of(g)
+            ..shape_of(g, now)
         }
     }
 
@@ -95,7 +95,7 @@ impl Pause {
             let follow = g
                 .follow_line
                 .then(|| Pause::anchor_at(w, &walk, week_reset, at));
-            let sh = Pause::shape(g, points, follow);
+            let sh = Pause::shape(g, points, follow, at);
             let cal = (at - start).to_f64()? / span * 100.0;
             if at >= opens {
                 since = None;
@@ -163,7 +163,7 @@ impl Pause {
             (now - start).to_f64().unwrap_or_default() / span.to_f64().unwrap_or_default() * 100.0;
         let (opens, sh) = (
             week_reset - Pause::FREE_HOURS * HOUR,
-            Pause::shape(g, points, follow),
+            Pause::shape(g, points, follow, now),
         );
         let over = used + need > pause_cal(&sh, cal, drop);
         let back = if over {

@@ -199,6 +199,13 @@ harm, because the read takes only the keys it lists.
   reset. `points`, `pause_start` and `corner` are not read, and their rows hide. "Lower to go on" still works. The red
   "Builds stop" line lies on the dashed "Week's line". `whole` and `workdays` ignore the key, and the last 12 hours
   before the reset never wait.
+- Spend now lifts the pause line in `calendar` mode while `follow_line` is off (`board-window/src/spend.rs`). Four keys
+  in `state/gate.json` hold its state. `spend` is the lift in points from 0 to 50, where 0 is off. `spend_until` is
+  `tools`, `app`, `bugs`, `tests`, or `time`. `spend_at` is a timestamp in milliseconds for `time`. `spend_end` is a
+  timestamp in milliseconds that the tick writes once the lane empties or `spend_at` passes. After `spend_end`, the lift
+  slopes back to 0 in a straight line over 12 hours. Once it reaches 0, the tick clears `spend`, `spend_until`,
+  `spend_at`, and `spend_end` and writes one line to `queue.log`. Setting `spend` above 0 for an empty lane fails with
+  exit 1 and changes nothing.
 - The curve numbers are in `board-window/src/curve.rs`.
 
 ## The queue runner

@@ -79,8 +79,12 @@ pub fn week_room(u: &Usage, tz: &TimeZone) -> Option<(f64, String)> {
     ))
 }
 
+pub fn now_ms(u: &Usage, tz: &TimeZone) -> i64 {
+    pace_ms(u, tz).map_or_else(|| Timestamp::now().as_millisecond(), |p| p.now)
+}
+
 pub fn points_of(u: &Usage) -> f64 {
-    u.gate.points
+    crate::spend::effective_points(&u.gate, now_ms(u, &TimeZone::system()))
 }
 
 pub fn resume_on(u: &Usage) -> bool {

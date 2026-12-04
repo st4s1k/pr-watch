@@ -11,6 +11,9 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket folder that moves onto its base keeps its own commits
+- **Fixed** A ticket folder with commits of its own lost them when PR Watch moved it onto `origin/main`, though it said "Your changes are kept". The commits are now rebased onto the base and the folder stays on its branch. When a commit does not fit, the folder stays and the session hears why.
+
 ### `prw pr-staged` refuses a base branch that is gone or whose PR merged
 - **Fixed** `prw pr-staged` pushed a branch and then failed to open the PR when the plan's base was gone from origin or its PR had merged. It now refuses first, before any commit or push. It says to change the plan's `Base:` line to `main`.
 - **Fixed** A deleted base branch looked present because `git fetch` kept its old ref. The fetch now prunes, here and when a build folder moves onto its base.

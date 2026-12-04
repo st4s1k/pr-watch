@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use prw_core::git;
+use prw_core::git::{self, Git};
 use prw_core::gitcli::GitCli;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
@@ -24,16 +24,30 @@ const BETWEEN_TURNS: [&str; 2] = ["stop", "idle"];
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum OnBase {
     Stayed,
-    Moved { base: String, short: String },
-    NotMoved { base: String, why: String },
+    Moved {
+        base: String,
+        short: String,
+        commits: usize,
+        staged: bool,
+    },
+    NotMoved {
+        base: String,
+        why: String,
+    },
 }
 
 impl OnBase {
     pub fn line(&self) -> Option<String> {
         match self {
             OnBase::Stayed => None,
-            OnBase::Moved { base, short } => Some(format!(
-                "Your folder moved to origin/{base} at {short}. Your changes are kept."
+            OnBase::Moved {
+                base,
+                short,
+                commits,
+                staged,
+            } => Some(format!(
+                "Your folder moved to origin/{base} at {short}.{}",
+                Self::kept(*commits, *staged)
             )),
             OnBase::NotMoved { base, why } => Some(format!(
                 "Your folder was not put on origin/{base}. {}. {NEXT_STEP}",
@@ -44,6 +58,21 @@ impl OnBase {
 }
 
 impl OnBase {
+    fn kept(commits: usize, staged: bool) -> String {
+        let what = match commits {
+            0 => String::new(),
+            1 => "1 commit".to_string(),
+            many => format!("{many} commits"),
+        };
+        match (commits, staged) {
+            (0, false) => String::new(),
+            (0, true) => " Your staged files are kept.".into(),
+            (1, false) => format!(" {what} is kept."),
+            (_, false) => format!(" {what} are kept."),
+            (_, true) => format!(" {what} and your staged files are kept."),
+        }
+    }
+
     fn reason(why: &str) -> String {
         let kept: Vec<&str> = why
             .lines()
@@ -174,44 +203,99 @@ impl Try<'_> {
         let sha = run(&["rev-parse", "--verify", "--quiet", self.target])
             .map_err(|_| fail(&format!("{base} is not a branch on origin")))?;
         let head = run(&["rev-parse", "HEAD"]).map_err(|said| fail(&said))?;
-        if head == sha {
+        if run(&["merge-base", "--is-ancestor", self.target, "HEAD"]).is_ok() {
             return Ok(OnBase::Stayed);
         }
         let not_moved = |why: String| Err((sha.clone(), why));
+        if git.rebasing(self.folder) {
+            return not_moved("A rebase is open in it. Finish it or abort it".into());
+        }
         let dirty = !run(&["status", "--porcelain", "--untracked-files=no"])
             .map_err(|said| fail(&said))?
             .is_empty();
         if dirty && !self.carry {
             return not_moved("It has a change that is not committed".into());
         }
-        let on_origin =
-            || run(&["branch", "--remotes", "--contains", "HEAD"]).is_ok_and(|out| !out.is_empty());
-        if run(&["merge-base", "--is-ancestor", "HEAD", self.target]).is_err() && !on_origin() {
-            return not_moved(format!("Its HEAD is not behind {}", self.target));
+        let ahead = run(&["cherry", self.target, "HEAD"])
+            .map_err(|said| fail(&said))?
+            .lines()
+            .any(|line| line.starts_with('+'));
+        if let Err(why) = self.shift(&run, &head, ahead, dirty) {
+            return not_moved(why.to_string());
         }
-        let detach = &["checkout", "--quiet", "--detach", self.target];
-        if !dirty {
-            run(detach).map_err(|said| fail(&said))?;
-        } else {
-            run(&["stash", "push", "--quiet"]).map_err(|said| fail(&said))?;
-            let carried = run(detach).and_then(|_| run(&["stash", "pop", "--quiet", "--index"]));
-            if let Err(said) = carried {
-                let _ = run(&["checkout", "--quiet", "--force", "--detach", &head]);
-                let _ = run(&["stash", "pop", "--quiet", "--index"]);
-                return not_moved(format!(
-                    "Its change does not fit on {}. {said}",
-                    self.target
-                ));
-            }
-        }
-        let short = run(&["rev-parse", "--short", &sha]).unwrap_or(sha);
+        let short = run(&["rev-parse", "--short", &sha]).unwrap_or(sha.clone());
+        let range = format!("{}..HEAD", self.target);
+        let commits = run(&["rev-list", "--count", &range])
+            .ok()
+            .and_then(|count| count.parse().ok())
+            .unwrap_or(0);
+        let staged = run(&["status", "--porcelain", "--untracked-files=no"])
+            .is_ok_and(|out| !out.is_empty());
         Ok(OnBase::Moved {
             base: base.into(),
             short,
+            commits,
+            staged,
         })
+    }
+
+    fn shift(
+        &self,
+        run: &dyn Fn(&[&str]) -> Result<String, String>,
+        head: &str,
+        ahead: bool,
+        dirty: bool,
+    ) -> Result<(), crate::Error> {
+        let target = self.target;
+        if dirty {
+            run(&["stash", "push", "--quiet"]).map_err(crate::Error::Refused)?;
+        }
+        let moved = if ahead {
+            run(&["rebase", "--quiet", target])
+                .map(|_| ())
+                .map_err(|said| {
+                    let stopped = run(&["rev-parse", "--short", "REBASE_HEAD"])
+                        .or_else(|_| run(&["rev-parse", "--short", head]))
+                        .unwrap_or_default();
+                    let _ = run(&["rebase", "--abort"]);
+                    if dirty {
+                        let _ = run(&["stash", "pop", "--quiet", "--index"]);
+                    }
+                    crate::Error::Refused(format!(
+                        "Its commit {stopped} does not fit on {target}: {said}"
+                    ))
+                })
+        } else {
+            run(&["checkout", "--quiet", "--detach", target])
+                .map(|_| ())
+                .map_err(|said| {
+                    if dirty {
+                        let _ = run(&["stash", "pop", "--quiet", "--index"]);
+                    }
+                    crate::Error::Refused(said)
+                })
+        };
+        moved?;
+        let popped = if dirty {
+            run(&["stash", "pop", "--quiet", "--index"])
+        } else {
+            Ok(String::new())
+        };
+        if let Err(said) = popped {
+            let _ = run(&["reset", "--quiet", "--hard", head]);
+            let _ = run(&["stash", "pop", "--quiet", "--index"]);
+            return Err(crate::Error::Refused(format!(
+                "Its change does not fit on {target}. {said}"
+            )));
+        }
+        Ok(())
     }
 }
 
 fn fail(why: &str) -> (String, String) {
     (why.to_string(), why.to_string())
 }
+
+#[cfg(test)]
+#[path = "tests/onbase.rs"]
+mod tests;

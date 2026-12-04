@@ -326,6 +326,22 @@ impl Palette {
 
 pub const ROW: f32 = 22.0;
 pub const CARD_ROW: f32 = ROW * 2.0;
+pub const RULE_COL_REPO: f32 = 80.0;
+pub const RULE_COL_AUTHOR: f32 = 114.0;
+pub const RULE_AUTHOR_FIELD: f32 = 82.0;
+pub const RULE_COL_REVIEW: f32 = 112.0;
+pub const RULE_COL_APPROVAL: f32 = 68.0;
+pub const RULE_COL_CONFLICTS: f32 = 74.0;
+pub const RULE_COL_CHECKS: f32 = 62.0;
+pub const RULE_COL_TAG: f32 = 104.0;
+pub const RULE_COL_ORDER: f32 = 62.0;
+pub const RULE_COL_DROP: f32 = 28.0;
+pub const RULE_BUILTIN_REPO: f32 = 110.0;
+pub const RULE_BUILTIN_REVIEW: f32 = 150.0;
+pub const RULE_BUILTIN_SWITCH: f32 = 90.0;
+pub const RULE_EVERYONE_REVIEW: f32 = 150.0;
+pub const RULE_EVERYONE_SWITCH: f32 = 90.0;
+pub const RULE_BAR_INDENT: f32 = 8.0;
 pub const CARD_EDGE: f32 = 3.0;
 pub const STORY_GAP: f32 = 14.0;
 pub const HEAD_ROW: f32 = 24.0;

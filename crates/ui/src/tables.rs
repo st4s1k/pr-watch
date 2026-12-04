@@ -1,6 +1,6 @@
 use crate::theme::{self, CONTROL_HIGH};
 use egui::{self, Align, Color32, Context, Id, Layout, Rect, Sense, Ui};
-use egui_extras::TableBuilder;
+use egui_extras::{Size, Strip, StripBuilder, TableBuilder};
 
 pub struct TableParts;
 
@@ -8,6 +8,36 @@ impl TableParts {
     pub const HEAD_HIGH: f32 = 20.0;
     pub const ROW_HIGH: f32 = CONTROL_HIGH;
     pub const TWO_HIGH: f32 = 34.0;
+
+    pub fn row_strip(
+        ui: &mut Ui,
+        key: impl egui::AsIdSalt,
+        high: f32,
+        cols: &[Size],
+        tint: Option<Color32>,
+        add: impl FnOnce(&mut Strip<'_, '_>),
+    ) {
+        ui.push_id(key, |ui| {
+            ui.allocate_ui_with_layout(
+                egui::vec2(ui.available_width(), high),
+                Layout::left_to_right(Align::Center),
+                |ui| {
+                    ui.set_min_height(high);
+                    ui.set_max_height(high);
+                    if let Some(colour) = tint {
+                        ui.painter().rect_filled(ui.max_rect(), 0.0, colour);
+                    }
+                    let mut builder = StripBuilder::new(ui)
+                        .clip(true)
+                        .cell_layout(Layout::left_to_right(Align::Center));
+                    for &col in cols {
+                        builder = builder.size(col);
+                    }
+                    builder.horizontal(|mut strip| add(&mut strip));
+                },
+            );
+        });
+    }
 
     pub fn inset<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
         egui::Frame::new()

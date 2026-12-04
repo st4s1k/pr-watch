@@ -45,6 +45,8 @@ pub struct Gate {
     pub pause_start: f64,
     pub corner: f64,
     #[serde(default)]
+    pub follow_line: bool,
+    #[serde(default)]
     pub bad: BTreeMap<String, String>,
 }
 
@@ -58,6 +60,7 @@ impl Default for Gate {
             keep_day: 8.0,
             pause_start: 2.0,
             corner: 1.0,
+            follow_line: false,
             bad: BTreeMap::new(),
         }
     }
@@ -117,6 +120,19 @@ impl Gate {
             }
         }
         gate.resume = rule.get("resume") != Some(&json!(false));
+        match rule.get("follow_line") {
+            None => {}
+            Some(Value::Bool(on)) => gate.follow_line = *on,
+            Some(v) => {
+                gate.bad.insert(
+                    "follow_line".into(),
+                    format!(
+                        "state/gate.json: \"follow_line\" is {}, not true or false",
+                        said(v)
+                    ),
+                );
+            }
+        }
         gate
     }
 
@@ -124,6 +140,11 @@ impl Gate {
         if key == "mode" {
             self.mode = Mode::of(v.as_str()?)?;
             self.bad.remove("mode");
+            return Some(());
+        }
+        if key == "follow_line" {
+            self.follow_line = v.as_bool()?;
+            self.bad.remove(key);
             return Some(());
         }
         let n = v.as_f64().filter(|n| !n.is_nan())?;
@@ -153,12 +174,21 @@ impl Gate {
             "corner" => json!(self.corner),
             "points" => json!(self.points),
             "gap" => json!(self.gap),
+            "follow_line" => json!(self.follow_line),
             _ => return None,
         })
     }
 }
 
-pub const KEYS: [&str; 6] = ["mode", "keep_day", "points", "gap", "pause_start", "corner"];
+pub const KEYS: [&str; 7] = [
+    "mode",
+    "keep_day",
+    "points",
+    "gap",
+    "pause_start",
+    "corner",
+    "follow_line",
+];
 
 #[cfg(test)]
 #[path = "tests/gaterule.rs"]

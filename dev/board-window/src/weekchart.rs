@@ -76,7 +76,10 @@ impl WeekChart {
         Self::chart(u)["out"].as_f64()
     }
 
-    fn staircase(u: &Usage) -> Vec<[f64; 2]> {
+    pub fn staircase(u: &Usage) -> Vec<[f64; 2]> {
+        if u.gate.follow_line && u.follow.is_some() {
+            return points(&Self::chart(u)["week_line"]);
+        }
         list(&Self::chart(u)["steps"])
             .iter()
             .flat_map(|s| [[num(s, "from"), num(s, "y")], [num(s, "to"), num(s, "y")]])

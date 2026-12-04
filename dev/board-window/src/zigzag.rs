@@ -1,4 +1,4 @@
-use crate::curve::{first_x, pause_y, shape_of, HOUR};
+use crate::curve::{first_x, pause_y, shape_in, HOUR};
 use crate::gate::{points_of, resume_of, At};
 use crate::reader::gaterule::Mode;
 use crate::reader::usage::Usage;
@@ -42,7 +42,7 @@ fn zigzag(u: &Usage) -> Option<Zig> {
     let rate = climb_rate(&s.points)?;
     let first = *s.points.last()?;
     let k = rate / HOUR;
-    let sh = shape_of(&u.gate);
+    let sh = shape_in(u);
     let opens = s.opens;
     let (pause, resume) = (points_of(u), resume_of(u));
     let pause_l = |x: f64| pause_y(&sh, 0.0, x, 0.0);

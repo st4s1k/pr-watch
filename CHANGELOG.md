@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Repos & rules shows each rule group as a table
+- **Changed** Rules in **Settings > Repos & rules** now show in four tables, for **Repo + author**, **Authors**, **Each repo**, and **Everyone**. Built-in repo switches sit under **Each repo**, grouped by their review setting.
+- **Changed** Hovering a "wins over" note highlights each rule it beats. Rules that add nothing show an amber "changes nothing" note.
+
 ### My tickets shows the ticket you pick in Detail
 - **Added** A click on a ticket row shows that ticket in the Detail pane. Detail shows its key, title, status and priority,
   then its facts, decisions, description and comments.

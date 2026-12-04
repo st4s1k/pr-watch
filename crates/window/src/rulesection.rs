@@ -1,9 +1,11 @@
-use crate::repostool::{Blank, Cell, Choice, Grid, ReposState, RuleDraft, RuleRow};
+use crate::repostool::{
+    Blank, Cell, Choice, Grid, ReposAnswer, ReposState, RuleDraft, RuleGroup, RuleRow,
+};
 use crate::rulelists::RuleLists;
 use crate::toolparts;
 use crate::tools::ToolAsk;
 use eframe::egui::{self, RichText, Ui};
-use egui_extras::Column;
+use egui_extras::{Column, Size, Strip};
 use prw_ui::icons::Icon;
 use prw_ui::tables::TableParts;
 use prw_ui::theme;
@@ -21,16 +23,38 @@ enum Word {
     Switch(String, String),
 }
 
-fn words_of(choices: &[Choice]) -> &str {
-    choices
-        .iter()
-        .find(|c| c.on)
-        .or_else(|| choices.iter().find(|c| c.v.is_empty()))
-        .map_or("", |c| c.l.as_str())
+#[derive(Default)]
+struct RowEdits<'a> {
+    word: Option<(&'a RuleRow, Word)>,
+    moved: Option<(&'a RuleRow, &'static str)>,
+    dropped: Option<&'a RuleRow>,
 }
 
 fn value_of(choices: &[Choice], words: &str) -> Option<String> {
     choices.iter().find(|c| c.l == words).map(|c| c.v.clone())
+}
+
+fn short_of(label: &str) -> &str {
+    label
+        .strip_prefix("default (")
+        .and_then(|rest| rest.strip_suffix(')'))
+        .unwrap_or(label)
+}
+
+fn draft_group(draft: &RuleDraft) -> &'static str {
+    if !draft.repo.trim().is_empty() && !draft.who.trim().is_empty() {
+        "pair"
+    } else if !draft.who.trim().is_empty() {
+        "authors"
+    } else {
+        "repo"
+    }
+}
+
+struct DraftEdit {
+    here: bool,
+    next: Option<(RuleDraft, bool)>,
+    discard: bool,
 }
 
 impl RulesSection<'_> {
@@ -42,134 +66,686 @@ impl RulesSection<'_> {
     }
 
     pub fn rules(&mut self, ui: &mut Ui, asks: &mut Vec<ToolAsk>) {
-        use std::fmt::Write as _;
         let Some(view) = self.state.feed.answer.clone() else {
             self.unread(ui);
             return;
         };
         let lists = RuleLists::of(&view);
-        let t = theme::tokens(ui.ctx());
-        for group in &view.rules.groups {
+        ui.scope(|ui| {
+            ui.spacing_mut().item_spacing.x = theme::ROW_GAP;
             ui.add_space(theme::ROW_GAP);
-            ui.horizontal_wrapped(|ui| {
+            toolparts::muted(
+                ui,
+                "Grey values are the default: they come from the rule below. Press one to set it.",
+            );
+            ui.add_space(theme::ROW_GAP);
+            for group in &view.rules.groups {
+                Self::band(ui, &group.title, &group.line);
+                let draft_here = self
+                    .state
+                    .new_rule
+                    .as_ref()
+                    .is_some_and(|draft| draft_group(draft) == group.key);
+                self.rule_table(ui, &lists, group, &view.rules.blank, draft_here, asks);
+                if group.key == "repo" {
+                    Self::builtin(ui, &view);
+                }
+                ui.add_space(theme::SECTION_GAP);
+            }
+            Self::everyone_table(ui, &view);
+            ui.add_space(theme::KIT_SECTION_GAP);
+            if self.state.new_rule.is_none() && ui.button("+ Add rule").clicked() {
+                self.state.new_rule = Some(RuleDraft::default());
+            }
+        });
+    }
+
+    fn band(ui: &mut Ui, title: &str, line: &str) {
+        let t = theme::tokens(ui.ctx());
+        let (rect, _) = ui.allocate_exact_size(
+            egui::vec2(ui.available_width(), theme::HEAD_ROW),
+            egui::Sense::hover(),
+        );
+        ui.painter().rect_filled(rect, theme::NO_GAP, t.head);
+        let stroke = egui::Stroke::new(theme::KIT_STROKE, t.edge);
+        ui.painter().hline(rect.x_range(), rect.top(), stroke);
+        ui.painter().hline(rect.x_range(), rect.bottom(), stroke);
+        let inside = rect.shrink2(egui::vec2(theme::PAD, theme::NO_GAP));
+        ui.scope_builder(
+            egui::UiBuilder::new()
+                .max_rect(inside)
+                .layout(egui::Layout::left_to_right(egui::Align::Center)),
+            |ui| {
                 ui.label(
-                    RichText::new(&group.title)
+                    RichText::new(title)
                         .font(theme::semibold(theme::BODY))
                         .color(t.text),
                 );
-                toolparts::muted(ui, &group.line);
-            });
-            if group.key == "repo" {
-                for line in &view.rules.fixed.repos {
-                    Self::fixed(
-                        ui,
-                        format!("In {}, PRs {} {}", line.name, line.verb, line.level),
-                        &line.source,
-                    );
+                if !line.is_empty() {
+                    ui.add_space(theme::ROW_GAP);
+                    toolparts::muted(ui, line);
                 }
-            }
-            for row in &group.rows {
-                self.row(ui, &lists, row, asks);
-            }
-        }
-        ui.add_space(theme::ROW_GAP);
-        toolparts::muted(ui, "Everyone · the fallback");
-        let all = &view.rules.fixed.everyone;
-        let mut sentence = format!("PRs {} {}", all.verb, all.level);
-        for switch in &all.switches {
-            let _ = write!(sentence, " · {} {}", switch.word, switch.value);
-        }
-        Self::fixed(ui, sentence, &all.source);
-        ui.add_space(theme::KIT_SECTION_GAP);
-        if self.state.new_rule.is_none() && ui.button("+ Add rule").clicked() {
-            self.state.new_rule = Some(RuleDraft::default());
-        }
-        if let Some(draft) = self.state.new_rule.clone() {
-            self.draft(ui, &view.rules.blank, &lists, draft, asks);
-        }
-    }
-
-    fn fixed(ui: &mut Ui, sentence: String, source: &str) {
-        ui.horizontal_wrapped(|ui| {
-            toolparts::muted(ui, sentence);
-            toolparts::muted(ui, format!("· {source}"));
-        });
-    }
-
-    fn row(&mut self, ui: &mut Ui, lists: &RuleLists, row: &RuleRow, asks: &mut Vec<ToolAsk>) {
-        crate::profile_fn!();
-        let names = &row.names;
-        let mut word = None;
-        let mut moved = None;
-        let mut dropped = false;
-        ui.horizontal_wrapped(|ui| {
-            if let Some(picked) = self.repo_list(ui, lists, &row.repo, &names.repo) {
-                word = Some(Word::Repo(picked));
-            }
-            toolparts::muted(ui, "PRs by");
-            if let Some(who) = self.who(ui, lists, row) {
-                word = Some(Word::Who(who));
-            }
-            toolparts::muted(ui, row.verb());
-            if let Some(level) = Self::levels(ui, &row.levels, &names.level) {
-                word = Some(Word::Level(level));
-            }
-            for (switch, [label, name]) in row.switches.iter().zip(&names.switches) {
-                if !row.uses(&switch.key) {
-                    continue;
-                }
-                toolparts::muted(ui, label);
-                if let Some(value) = Self::levels(ui, &switch.choices, name) {
-                    word = Some(Word::Switch(switch.key.clone(), value));
-                }
-            }
-            if row.up && widgets::link(ui, "Up", false).clicked() {
-                moved = Some("up");
-            }
-            if row.down && widgets::link(ui, "Down", false).clicked() {
-                moved = Some("down");
-            }
-            if widgets::icon_button(ui, Icon::Cross, &names.remove, false).clicked() {
-                dropped = true;
-            }
-        });
-        if let Some(word) = word {
-            asks.push(ToolAsk::Repos {
-                key: names.key.clone(),
-                body: Self::change(row, word),
-            });
-        }
-        if let Some(dir) = moved {
-            asks.push(ToolAsk::Repos {
-                key: names.key.clone(),
-                body: json!({"do": "rule.move", "n": row.n, "dir": dir}),
-            });
-        }
-        if dropped {
-            asks.push(ToolAsk::Repos {
-                key: names.key.clone(),
-                body: json!({"do": "rule.drop", "n": row.n}),
-            });
-        }
-        Self::found(ui, row);
-        toolparts::said(
-            ui,
-            self.state.presses.said(&names.key).filter(|said| !said.ok),
+            },
         );
     }
 
-    fn found(ui: &mut Ui, row: &RuleRow) {
+    fn head_text(ui: &mut Ui, words: &str) {
         let t = theme::tokens(ui.ctx());
-        for found in &row.found {
-            let colour = if found.kind == "wins" {
-                t.muted
-            } else {
-                t.amber
-            };
-            ui.label(RichText::new(&found.text).small().color(colour));
+        let r = ui.max_rect();
+        let half = ui.spacing().item_spacing.x / 2.0;
+        ui.painter().hline(
+            egui::Rangef::new(r.left() - half, r.right() + half),
+            r.bottom() - theme::KIT_STROKE / 2.0,
+            egui::Stroke::new(theme::KIT_STROKE, t.hair),
+        );
+        ui.label(RichText::new(words).small().color(t.muted));
+    }
+
+    fn face(ui: &mut Ui, choices: &[Choice], name: &str) -> Option<String> {
+        let t = theme::tokens(ui.ctx());
+        let on = choices
+            .iter()
+            .find(|c| c.on)
+            .or_else(|| choices.iter().find(|c| c.v.is_empty()))?;
+        let fallback = on.v.is_empty();
+        let shown = if fallback { short_of(&on.l) } else { &on.l };
+        ui.scope(|ui| {
+            if fallback {
+                ui.visuals_mut().override_text_color = Some(t.muted);
+            }
+            toolparts::pick_face(ui, name, &on.l, shown, choices)
+                .and_then(|words| value_of(choices, &words))
+        })
+        .inner
+    }
+
+    fn none(ui: &mut Ui) {
+        let t = theme::tokens(ui.ctx());
+        ui.label(RichText::new("–").color(t.faint));
+    }
+
+    fn everyone_table(ui: &mut Ui, view: &ReposAnswer) {
+        let all = &view.rules.fixed.everyone;
+        Self::band(ui, "Everyone", "the fallback");
+        let cols = [
+            Size::exact(theme::RULE_EVERYONE_REVIEW),
+            Size::exact(theme::RULE_EVERYONE_SWITCH),
+            Size::exact(theme::RULE_EVERYONE_SWITCH),
+            Size::exact(theme::RULE_EVERYONE_SWITCH),
+            Size::remainder(),
+        ];
+        ui.scope(|ui| {
+            ui.spacing_mut().item_spacing.y = theme::NO_GAP;
+            TableParts::row_strip(
+                ui,
+                "everyone-head",
+                TableParts::HEAD_HIGH,
+                &cols,
+                None,
+                |strip| {
+                    for w in ["Review", "Approval", "Conflicts", "Checks", "From"] {
+                        strip.cell(|ui| Self::head_text(ui, w));
+                    }
+                },
+            );
+            TableParts::row_strip(
+                ui,
+                "everyone-row",
+                TableParts::ROW_HIGH,
+                &cols,
+                None,
+                |strip| {
+                    strip.cell(|ui| {
+                        Self::tone(ui, &all.level);
+                    });
+                    for s in &all.switches {
+                        strip.cell(|ui| {
+                            ui.label(&s.value);
+                        });
+                    }
+                    strip.cell(|ui| toolparts::muted(ui, &all.source));
+                },
+            );
+        });
+    }
+
+    fn tone(ui: &mut Ui, level: &str) {
+        let t = theme::tokens(ui.ctx());
+        let colour = match level {
+            "Full review" => t.green,
+            "Comments only" => t.blue,
+            _ => t.dim,
+        };
+        ui.label(RichText::new(level).color(colour));
+    }
+
+    fn builtin(ui: &mut Ui, view: &ReposAnswer) {
+        let t = theme::tokens(ui.ctx());
+        ui.add_space(theme::ROW_GAP);
+        toolparts::muted(
+            ui,
+            "Built in: each repo's Auto review switch is the lowest rule of this group.",
+        );
+        ui.add_space(theme::ROW_GAP);
+        let cols = [
+            Size::exact(theme::RULE_BUILTIN_REPO),
+            Size::exact(theme::RULE_BUILTIN_REVIEW),
+            Size::exact(theme::RULE_BUILTIN_SWITCH),
+            Size::remainder(),
+        ];
+        let lines = &view.rules.fixed.repos;
+        let mut starts: Vec<usize> = Vec::new();
+        for (at, line) in lines.iter().enumerate() {
+            if at == 0 || lines[at - 1].level != line.level || lines[at - 1].source != line.source {
+                starts.push(at);
+            }
         }
-        if !row.error.is_empty() {
-            toolparts::red(ui, &row.error);
+        ui.scope(|ui| {
+            ui.spacing_mut().item_spacing.y = theme::NO_GAP;
+            TableParts::row_strip(
+                ui,
+                "builtin-head",
+                TableParts::HEAD_HIGH,
+                &cols,
+                None,
+                |strip| {
+                    for w in ["Repo", "Review", "Auto review", "From"] {
+                        strip.cell(|ui| Self::head_text(ui, w));
+                    }
+                },
+            );
+            for (at, line) in lines.iter().enumerate() {
+                let start = starts.contains(&at);
+                let (switch, from) = line
+                    .source
+                    .split_once(" · ")
+                    .unwrap_or((line.source.as_str(), ""));
+                let on = switch.ends_with(" on");
+                let bar = if line.level == "Comments only" {
+                    t.blue
+                } else {
+                    t.faint
+                };
+                TableParts::row_strip(
+                    ui,
+                    ("builtin-row", at),
+                    TableParts::ROW_HIGH,
+                    &cols,
+                    None,
+                    |strip| {
+                        let divider = |ui: &Ui| {
+                            if start && at > 0 {
+                                let r = ui
+                                    .max_rect()
+                                    .expand2(egui::vec2(theme::TIGHT_GAP, theme::NO_GAP));
+                                ui.painter().hline(
+                                    r.x_range(),
+                                    r.top(),
+                                    egui::Stroke::new(theme::KIT_STROKE, t.hair),
+                                );
+                            }
+                        };
+                        strip.cell(|ui| {
+                            divider(ui);
+                            TableParts::row_bar(ui, bar);
+                            ui.add_space(theme::RULE_BAR_INDENT);
+                            ui.label(RichText::new(&line.name).font(theme::semibold(theme::BODY)));
+                        });
+                        strip.cell(|ui| {
+                            divider(ui);
+                            if start {
+                                Self::tone(ui, &line.level);
+                            }
+                        });
+                        strip.cell(|ui| {
+                            divider(ui);
+                            if start {
+                                let colour = if on { t.text } else { t.muted };
+                                ui.label(
+                                    RichText::new(if on { "on" } else { "off" }).color(colour),
+                                );
+                            }
+                        });
+                        strip.cell(|ui| {
+                            divider(ui);
+                            if start {
+                                toolparts::muted(ui, from);
+                            }
+                        });
+                    },
+                );
+            }
+        });
+    }
+
+    fn rule_table(
+        &mut self,
+        ui: &mut Ui,
+        lists: &RuleLists,
+        group: &RuleGroup,
+        blank: &Blank,
+        draft_here: bool,
+        asks: &mut Vec<ToolAsk>,
+    ) {
+        if group.rows.is_empty() && !draft_here {
+            return;
+        }
+        let t = theme::tokens(ui.ctx());
+        let cols = [
+            Size::exact(theme::RULE_COL_REPO),
+            Size::exact(theme::RULE_COL_AUTHOR),
+            Size::remainder().at_least(theme::RULE_COL_REVIEW),
+            Size::exact(theme::RULE_COL_APPROVAL),
+            Size::exact(theme::RULE_COL_CONFLICTS),
+            Size::exact(theme::RULE_COL_CHECKS),
+            Size::exact(theme::RULE_COL_TAG),
+            Size::exact(theme::RULE_COL_ORDER),
+            Size::exact(theme::RULE_COL_DROP),
+        ];
+        let mut edits = RowEdits::default();
+        let mut next_draft = None;
+        let mut discard_draft = false;
+        let mut row_index = 0usize;
+        ui.scope(|ui| {
+            ui.spacing_mut().item_spacing.y = theme::NO_GAP;
+            TableParts::row_strip(
+                ui,
+                ("rules-head", &group.key),
+                TableParts::HEAD_HIGH,
+                &cols,
+                None,
+                |strip| {
+                    for w in [
+                        "Repo",
+                        "Author",
+                        "Review",
+                        "Approval",
+                        "Conflicts",
+                        "Checks",
+                        "",
+                        "Order",
+                        "",
+                    ] {
+                        strip.cell(|ui| Self::head_text(ui, w));
+                    }
+                },
+            );
+            for row in &group.rows {
+                let tint = (row_index % 2 == 1).then_some(t.stripe);
+                row_index += 1;
+                TableParts::row_strip(
+                    ui,
+                    ("rules-row", &group.key, row.n),
+                    TableParts::ROW_HIGH,
+                    &cols,
+                    tint,
+                    |strip| {
+                        self.rule_cells(strip, lists, row, &mut edits);
+                    },
+                );
+            }
+            if draft_here {
+                if let Some(draft) = self.state.new_rule.clone() {
+                    let tint = (row_index % 2 == 1).then_some(t.stripe);
+                    TableParts::row_strip(
+                        ui,
+                        ("rules-draft", &group.key),
+                        TableParts::ROW_HIGH,
+                        &cols,
+                        tint,
+                        |strip| {
+                            let (updated, discard) = Self::draft_cells(strip, blank, lists, draft);
+                            if discard {
+                                discard_draft = true;
+                            } else {
+                                next_draft = Some(updated);
+                            }
+                        },
+                    );
+                }
+            }
+        });
+        self.apply_rule_edits(
+            ui,
+            group,
+            edits,
+            DraftEdit {
+                here: draft_here,
+                next: next_draft,
+                discard: discard_draft,
+            },
+            asks,
+        );
+    }
+
+    fn rule_cells<'a>(
+        &mut self,
+        r: &mut Strip<'_, '_>,
+        lists: &RuleLists,
+        row: &'a RuleRow,
+        edits: &mut RowEdits<'a>,
+    ) {
+        let names = &row.names;
+        r.cell(|ui| {
+            if let Some(picked) = Self::repo_cell(ui, lists, &row.repo, &names.repo) {
+                edits.word = Some((row, Word::Repo(picked)));
+            }
+        });
+        r.cell(|ui| {
+            if let Some(who) = self.who_cell(ui, lists, row) {
+                edits.word = Some((row, Word::Who(who)));
+            }
+        });
+        r.cell(|ui| {
+            if let Some(level) = Self::face(ui, &row.levels, &names.level) {
+                edits.word = Some((row, Word::Level(level)));
+            }
+        });
+        for (switch, [_, name]) in row.switches.iter().zip(&names.switches) {
+            r.cell(|ui| {
+                if !row.uses(&switch.key) {
+                    Self::none(ui);
+                } else if let Some(v) = Self::face(ui, &switch.choices, name) {
+                    edits.word = Some((row, Word::Switch(switch.key.clone(), v)));
+                }
+            });
+        }
+        r.cell(|ui| {
+            Self::tag_cell(ui, row);
+        });
+        r.cell(|ui| {
+            Self::order_cell(ui, row, &mut edits.moved);
+        });
+        r.cell(|ui| {
+            if widgets::icon_button(ui, Icon::Cross, &names.remove, false).clicked() {
+                edits.dropped = Some(row);
+            }
+        });
+    }
+
+    fn repo_cell(ui: &mut Ui, lists: &RuleLists, repo: &str, name: &str) -> Option<String> {
+        let t = theme::tokens(ui.ctx());
+        let options = lists.repo_options(repo);
+        let shown = if repo.is_empty() { "any repo" } else { repo };
+        ui.scope(|ui| {
+            if repo.is_empty() {
+                ui.visuals_mut().override_text_color = Some(t.muted);
+            }
+            toolparts::pick(ui, name, shown, &options).map(|p| {
+                if p == "any repo" {
+                    String::new()
+                } else {
+                    p
+                }
+            })
+        })
+        .inner
+    }
+
+    fn who_pick(ui: &mut Ui, lists: &RuleLists, pick_name: &str) -> Option<String> {
+        if !lists.has_authors() {
+            return None;
+        }
+        ui.scope(|ui| {
+            ui.spacing_mut().button_padding.x = theme::TIGHT_GAP;
+            ui.spacing_mut().icon_spacing = theme::NO_GAP;
+            ui.spacing_mut().interact_size.x = theme::CARET;
+            toolparts::pick(ui, pick_name, "", &lists.authors).map(|picked| {
+                if picked == "anyone" {
+                    String::new()
+                } else {
+                    picked
+                }
+            })
+        })
+        .inner
+    }
+
+    fn who_cell(&mut self, ui: &mut Ui, lists: &RuleLists, row: &RuleRow) -> Option<String> {
+        let names = &row.names;
+        let mut changed = toolparts::typed(
+            ui,
+            &mut self.state.drafts,
+            &names.who_key,
+            &row.who,
+            "anyone",
+            &names.who,
+            theme::RULE_AUTHOR_FIELD,
+        );
+        if let Some(picked) = Self::who_pick(ui, lists, &names.pick) {
+            self.state.drafts.remove(&names.who_key);
+            changed = Some(picked);
+        }
+        changed
+    }
+
+    fn tag_cell(ui: &mut Ui, row: &RuleRow) {
+        let t = theme::tokens(ui.ctx());
+        let wins: Vec<&str> = row
+            .found
+            .iter()
+            .filter(|f| f.kind == "wins")
+            .map(|f| f.text.as_str())
+            .collect();
+        if let Some(odd) = row.found.iter().find(|f| f.kind != "wins") {
+            let name = match odd.kind.as_str() {
+                "never" => "never applies",
+                "nothing" => "changes nothing",
+                _ => "disagrees",
+            };
+            ui.add(
+                egui::Label::new(RichText::new(name).small().color(t.amber))
+                    .sense(egui::Sense::hover()),
+            )
+            .on_hover_text(&odd.text);
+        } else if !wins.is_empty() {
+            ui.add(
+                egui::Label::new(
+                    RichText::new(format!("wins over {}", wins.len()))
+                        .small()
+                        .color(t.muted),
+                )
+                .sense(egui::Sense::hover()),
+            )
+            .on_hover_ui(|ui| {
+                for w in &wins {
+                    toolparts::muted(ui, *w);
+                }
+            });
+        }
+    }
+
+    fn order_cell<'a>(
+        ui: &mut Ui,
+        row: &'a RuleRow,
+        moved: &mut Option<(&'a RuleRow, &'static str)>,
+    ) {
+        if row.up {
+            if widgets::icon_button_tip(
+                ui,
+                Icon::ArrowUp,
+                "Up",
+                &format!("Move rule {} up", row.n),
+                false,
+            )
+            .clicked()
+            {
+                *moved = Some((row, "up"));
+            }
+        } else {
+            ui.allocate_exact_size(theme::ICON_BUTTON, egui::Sense::hover());
+        }
+        if row.down {
+            if widgets::icon_button_tip(
+                ui,
+                Icon::ArrowDown,
+                "Down",
+                &format!("Move rule {} down", row.n),
+                false,
+            )
+            .clicked()
+            {
+                *moved = Some((row, "down"));
+            }
+        } else {
+            ui.allocate_exact_size(theme::ICON_BUTTON, egui::Sense::hover());
+        }
+    }
+
+    fn draft_cells(
+        r: &mut Strip<'_, '_>,
+        blank: &Blank,
+        lists: &RuleLists,
+        mut draft: RuleDraft,
+    ) -> ((RuleDraft, bool), bool) {
+        let mut pressed = false;
+        let mut discard = false;
+        r.cell(|ui| {
+            if let Some(repo) = Self::repo_cell(ui, lists, &draft.repo, "Repo of the new rule") {
+                draft.repo = repo;
+                pressed = true;
+            }
+        });
+        r.cell(|ui| {
+            let mut who = draft.who.clone();
+            let res = ui.add(
+                egui::TextEdit::singleline(&mut who)
+                    .id(egui::Id::unique("new rule author"))
+                    .hint_text("anyone")
+                    .desired_width(theme::RULE_AUTHOR_FIELD),
+            );
+            res.widget_info(|| {
+                let mut info = egui::WidgetInfo::labeled(
+                    egui::accesskit::Role::TextInput,
+                    true,
+                    "Author of the new rule",
+                );
+                info.current_text_value = Some(who.clone());
+                info
+            });
+            if res.changed() {
+                draft.who = who;
+            }
+            if res.lost_focus() {
+                pressed = true;
+            }
+            if let Some(picked) = Self::who_pick(ui, lists, "Pick the author of the new rule") {
+                draft.who = picked;
+                pressed = true;
+            }
+        });
+        r.cell(|ui| {
+            if let Some(level) = Self::blank_face(
+                ui,
+                &blank.levels,
+                &draft.level,
+                "How the new rule's PRs are reviewed",
+            ) {
+                draft.level = level;
+                pressed = true;
+            }
+        });
+        for switch in &blank.switches {
+            r.cell(|ui| {
+                let unused = draft.level == "none"
+                    || (switch.key == "auto_approve" && draft.level == "comments");
+                if unused {
+                    Self::none(ui);
+                } else if let Some(value) = Self::blank_face(
+                    ui,
+                    &switch.choices,
+                    draft.switch(&switch.key),
+                    &format!("{} of the new rule", switch.label),
+                ) {
+                    draft.set_switch(&switch.key, value);
+                    pressed = true;
+                }
+            });
+        }
+        r.cell(|_| {});
+        r.cell(|_| {});
+        r.cell(|ui| {
+            if widgets::icon_button(ui, Icon::Cross, "Discard", false).clicked() {
+                discard = true;
+            }
+        });
+        ((draft, pressed), discard)
+    }
+
+    fn blank_face(ui: &mut Ui, choices: &[Choice], current: &str, name: &str) -> Option<String> {
+        let t = theme::tokens(ui.ctx());
+        let selected = choices
+            .iter()
+            .find(|c| c.v == current)
+            .or_else(|| choices.iter().find(|c| c.v.is_empty()))?;
+        let fallback = selected.v.is_empty();
+        let face = if fallback {
+            short_of(&selected.l)
+        } else {
+            &selected.l
+        };
+        ui.scope(|ui| {
+            if fallback {
+                ui.visuals_mut().override_text_color = Some(t.muted);
+            }
+            toolparts::pick_face(ui, name, &selected.l, face, choices)
+                .and_then(|words| value_of(choices, &words))
+        })
+        .inner
+    }
+
+    fn apply_rule_edits(
+        &mut self,
+        ui: &mut Ui,
+        group: &RuleGroup,
+        edits: RowEdits<'_>,
+        draft: DraftEdit,
+        asks: &mut Vec<ToolAsk>,
+    ) {
+        if let Some((row, word)) = edits.word {
+            asks.push(ToolAsk::Repos {
+                key: row.names.key.clone(),
+                body: Self::change(row, word),
+            });
+        }
+        if let Some((row, dir)) = edits.moved {
+            asks.push(ToolAsk::Repos {
+                key: row.names.key.clone(),
+                body: json!({"do": "rule.move", "n": row.n, "dir": dir}),
+            });
+        }
+        if let Some(row) = edits.dropped {
+            asks.push(ToolAsk::Repos {
+                key: row.names.key.clone(),
+                body: json!({"do": "rule.drop", "n": row.n}),
+            });
+        }
+        if draft.discard {
+            self.state.new_rule = None;
+            self.state.sent_rule = None;
+        } else if let Some((next, pressed)) = draft.next {
+            if self.state.new_rule.is_some() {
+                if pressed && self.state.sent_rule.as_ref() != Some(&next) {
+                    self.state.sent_rule = Some(next.clone());
+                    asks.push(ToolAsk::Repos {
+                        key: "rule new".into(),
+                        body: next.press(),
+                    });
+                }
+                self.state.new_rule = Some(next);
+            }
+        }
+        for row in &group.rows {
+            if !row.error.is_empty() {
+                toolparts::red(ui, &row.error);
+            }
+            toolparts::said(
+                ui,
+                self.state.presses.said(&row.names.key).filter(|s| !s.ok),
+            );
+        }
+        if draft.here {
+            toolparts::said(ui, self.state.presses.said("rule new").filter(|s| !s.ok));
         }
     }
 
@@ -191,141 +767,6 @@ impl RulesSection<'_> {
         let mut body = draft.press();
         body["n"] = json!(row.n);
         body
-    }
-
-    fn repo_list(&self, ui: &mut Ui, lists: &RuleLists, repo: &str, name: &str) -> Option<String> {
-        toolparts::muted(ui, "In");
-        let options = lists.repo_options(repo);
-        let shown = if repo.is_empty() { "any repo" } else { repo };
-        toolparts::pick(ui, name, shown, &options).map(|picked| {
-            if picked == "any repo" {
-                String::new()
-            } else {
-                picked
-            }
-        })
-    }
-
-    fn who(&mut self, ui: &mut Ui, lists: &RuleLists, row: &RuleRow) -> Option<String> {
-        let names = &row.names;
-        let mut changed = toolparts::typed(
-            ui,
-            &mut self.state.drafts,
-            &names.who_key,
-            &row.who,
-            "anyone",
-            &names.who,
-            theme::KIT_FIELD_WIDTH * 0.8,
-        );
-        if lists.has_authors() {
-            if let Some(picked) = toolparts::pick(ui, &names.pick, "pick", &lists.authors) {
-                self.state.drafts.remove(&names.who_key);
-                changed = Some(if picked == "anyone" {
-                    String::new()
-                } else {
-                    picked
-                });
-            }
-        }
-        changed
-    }
-
-    fn levels(ui: &mut Ui, choices: &[Choice], name: &str) -> Option<String> {
-        let shown = words_of(choices);
-        toolparts::pick(ui, name, shown, choices).and_then(|words| value_of(choices, &words))
-    }
-
-    fn draft(
-        &mut self,
-        ui: &mut Ui,
-        blank: &Blank,
-        lists: &RuleLists,
-        mut draft: RuleDraft,
-        asks: &mut Vec<ToolAsk>,
-    ) {
-        let mut pressed = false;
-        ui.horizontal_wrapped(|ui| {
-            if let Some(repo) = self.repo_list(ui, lists, &draft.repo, "Repo of the new rule") {
-                draft.repo = repo;
-                pressed = true;
-            }
-            toolparts::muted(ui, "PRs by");
-            let mut who = draft.who.clone();
-            let res = ui.add(
-                egui::TextEdit::singleline(&mut who)
-                    .hint_text("anyone")
-                    .desired_width(theme::KIT_FIELD_WIDTH * 0.8),
-            );
-            res.widget_info(|| {
-                egui::WidgetInfo::labeled(
-                    egui::accesskit::Role::TextInput,
-                    true,
-                    "Author of the new rule",
-                )
-            });
-            if res.changed() {
-                draft.who = who;
-            }
-            if res.lost_focus() {
-                pressed = true;
-            }
-            let level_words = |value: &str| {
-                blank
-                    .levels
-                    .iter()
-                    .find(|c| c.v == value)
-                    .map_or("default", |c| c.l.as_str())
-            };
-            if let Some(words) = toolparts::pick(
-                ui,
-                "How the new rule's PRs are reviewed",
-                level_words(&draft.level),
-                &blank.levels,
-            ) {
-                draft.level = value_of(&blank.levels, &words).unwrap_or_default();
-                pressed = true;
-            }
-            for switch in &blank.switches {
-                let current = draft.switch(&switch.key);
-                if draft.level == "none"
-                    || (switch.key == "auto_approve" && draft.level == "comments")
-                {
-                    continue;
-                }
-                toolparts::muted(ui, format!("· {}", switch.label));
-                let shown = switch
-                    .choices
-                    .iter()
-                    .find(|c| c.v == current)
-                    .map_or("default", |c| c.l.as_str());
-                let name = format!("{} of the new rule", switch.label);
-                if let Some(words) = toolparts::pick(ui, &name, shown, &switch.choices) {
-                    let value = value_of(&switch.choices, &words).unwrap_or_default();
-                    draft.set_switch(&switch.key, value);
-                    pressed = true;
-                }
-            }
-            if widgets::link(ui, "Discard", false).clicked() {
-                self.state.new_rule = None;
-                self.state.sent_rule = None;
-                pressed = false;
-                draft = RuleDraft::default();
-            }
-        });
-        if self.state.new_rule.is_some() {
-            if pressed && self.state.sent_rule.as_ref() != Some(&draft) {
-                self.state.sent_rule = Some(draft.clone());
-                asks.push(ToolAsk::Repos {
-                    key: "rule new".into(),
-                    body: draft.press(),
-                });
-            }
-            self.state.new_rule = Some(draft);
-        }
-        toolparts::said(
-            ui,
-            self.state.presses.said("rule new").filter(|said| !said.ok),
-        );
     }
 
     pub fn grid(&self, ui: &mut Ui) {
@@ -393,7 +834,7 @@ impl RulesSection<'_> {
     fn cell(ui: &mut Ui, repo: &str, cell: &Cell) {
         let res = Self::tone_label(ui, &cell.tone, &cell.label);
         res.on_hover_ui(|ui| {
-            ui.set_max_width(360.0);
+            ui.set_max_width(theme::UPDATE_WIDTH);
             ui.label(format!("{} · {repo}", cell.place));
             ui.label(&cell.decided);
             if !cell.over.is_empty() {

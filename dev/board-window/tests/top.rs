@@ -177,7 +177,7 @@ fn pictures_of_the_update_item() {
         let mut h = board(WIDE);
         h.state_mut().read = serde_json::json!({}).into();
         h.state().restart.newer.set(newer);
-        h.state_mut().restart.tried = true;
+        h.state_mut().restart.tried = Some("x".into());
         h.state_mut().switches.insert("Auto-update".into(), auto);
         h.state_mut().restart.failed = failed;
         settle(&mut h);
@@ -226,7 +226,7 @@ fn auto_update_box(auto: bool) -> (egui::Color32, egui::Stroke) {
     use eframe::egui::epaint::Shape;
     let mut h = board(WIDE);
     h.state_mut().read = serde_json::json!({}).into();
-    h.state_mut().restart.tried = true;
+    h.state_mut().restart.tried = Some("x".into());
     h.state_mut().switches.insert("Auto-update".into(), auto);
     settle(&mut h);
     h.get_by_label_contains("Update").click();

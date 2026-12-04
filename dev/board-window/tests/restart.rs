@@ -112,10 +112,13 @@ fn handed_reads_size_and_place() {
 #[test]
 fn the_restart_starts_only_on_newer_code_with_no_popup_open() {
     let fresh = Restart::default();
-    assert!(due(true, true, &fresh, false));
-    assert!(!due(true, true, &fresh, true), "a popup is open");
-    assert!(!due(false, true, &fresh, false), "the code is not newer");
-    assert!(!due(true, false, &fresh, false), "Auto-update is off");
+    assert!(due(true, true, &fresh, None, false));
+    assert!(!due(true, true, &fresh, None, true), "a popup is open");
+    assert!(
+        !due(false, true, &fresh, None, false),
+        "the code is not newer"
+    );
+    assert!(!due(true, false, &fresh, None, false), "Auto-update is off");
     assert!(!due(
         true,
         true,
@@ -123,6 +126,7 @@ fn the_restart_starts_only_on_newer_code_with_no_popup_open() {
             building: true,
             ..Default::default()
         },
+        None,
         false
     ));
     assert!(!due(
@@ -132,6 +136,7 @@ fn the_restart_starts_only_on_newer_code_with_no_popup_open() {
             closed: true,
             ..Default::default()
         },
+        None,
         false
     ));
     assert!(
@@ -139,13 +144,20 @@ fn the_restart_starts_only_on_newer_code_with_no_popup_open() {
             true,
             true,
             &Restart {
-                tried: true,
+                tried: Some("x".into()),
                 ..Default::default()
             },
+            Some("x"),
             false
         ),
-        "once per window"
+        "once per main sha"
     );
+    let tried = Restart {
+        tried: Some("x".into()),
+        ..Default::default()
+    };
+    assert!(!due(true, true, &tried, None, false), "main not read yet");
+    assert!(due(true, true, &tried, Some("y"), false), "main moved");
 }
 
 fn repo(name: &str) -> std::path::PathBuf {
@@ -382,12 +394,32 @@ fn newer_code_restarts_an_idle_window_without_any_other_wake() {
 #[test]
 fn a_window_a_restart_opened_restarts_again_when_main_is_newer_once_more() {
     let (mut h, rec) = window();
-    h.state_mut().restart.tried = true;
+    h.state_mut().restart.tried = Some("x".into());
     h.state().restart.newer.set(false);
     settle(&mut h);
     h.state().restart.newer.set(true);
     settle(&mut h);
     wait_for(&mut h, &rec, 1);
+    assert_eq!(restarts(&rec), 1, "calls: {:?}", rec.calls());
+}
+
+#[test]
+fn a_window_a_restart_opened_restarts_once_when_main_moves_to_a_new_sha() {
+    let (mut h, rec) = window();
+    h.state_mut().restart.tried = Some("A".into());
+    h.state().restart.newer.set_main(Some("A"));
+    h.state().restart.newer.set(true);
+    settle(&mut h);
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    settle(&mut h);
+    assert_eq!(restarts(&rec), 0, "calls: {:?}", rec.calls());
+    h.state().restart.newer.set_main(Some("B"));
+    settle(&mut h);
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(restarts(&rec), 1, "calls: {:?}", rec.calls());
+    assert_eq!(h.state().restart.tried.as_deref(), Some("B"));
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    settle(&mut h);
     assert_eq!(restarts(&rec), 1, "calls: {:?}", rec.calls());
 }
 
@@ -404,7 +436,7 @@ fn newer_is_unknown_until_a_fetch_says() {
 #[test]
 fn a_window_a_restart_opened_does_not_restart_again_while_main_stays_ahead_of_it() {
     let (mut h, rec) = window();
-    h.state_mut().restart.tried = true;
+    h.state_mut().restart.tried = Some("x".into());
     h.state().restart.newer.set(true);
     settle(&mut h);
     std::thread::sleep(std::time::Duration::from_millis(200));
@@ -417,7 +449,7 @@ fn the_update_button_is_enabled_with_newer_code_while_auto_update_is_ticked() {
     let (mut h, _rec) = window();
     h.state().restart.newer.set(true);
     settle(&mut h);
-    h.state_mut().restart.tried = true;
+    h.state_mut().restart.tried = Some("x".into());
     click(&mut h, "Update", 0);
     let button = h
         .query_all(

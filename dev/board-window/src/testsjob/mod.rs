@@ -142,6 +142,18 @@ impl TestsJob {
         w.checkout(sha)
     }
 
+    pub fn test_passes(w: &mut dyn TestsWorld, sha: &str, tests: &[String]) -> bool {
+        let tag = format!("main {}", short(sha));
+        if !Self::checkout(w, sha, &tag).is_empty() {
+            return false;
+        }
+        let log = w.suite_log(sha);
+        matches!(
+            w.run(tests, suite::JOBS, &log),
+            suite::Ran::Done { status: 0, .. }
+        )
+    }
+
     pub fn release_suite(w: &mut dyn TestsWorld, sha: &str) -> Suite {
         let tag = format!("main {}", short(sha));
         let git = Self::checkout(w, sha, &tag);

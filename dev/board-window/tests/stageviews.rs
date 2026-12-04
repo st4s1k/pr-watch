@@ -51,6 +51,7 @@ fn ship(push: StageState, release: StageState, cut: Option<Releasing>) -> Ship {
         step: String::new(),
         secs: None,
         cut,
+        wait: String::new(),
     }
 }
 

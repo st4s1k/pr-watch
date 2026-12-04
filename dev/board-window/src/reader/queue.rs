@@ -66,6 +66,20 @@ impl QueueRow {
         }
     }
 
+    pub fn claim_cost(&self) -> f64 {
+        let cost = self.cost.unwrap_or(0.0);
+        match self
+            .parts
+            .as_ref()
+            .and_then(|p| p.total.map(|t| (p.part, t)))
+        {
+            Some((part, total)) if self.building => {
+                cost * f64::from(total.saturating_sub(part)) / f64::from(total.max(1))
+            }
+            _ => cost,
+        }
+    }
+
     pub fn picture_words(&self) -> &'static str {
         match (self.picture.is_empty(), self.no_agent) {
             (true, _) => "",

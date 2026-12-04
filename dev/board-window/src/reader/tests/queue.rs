@@ -26,3 +26,21 @@ fn a_row_that_waits_sits_right_after_the_item_it_needs() {
         "a loop of needs: as it stood"
     );
 }
+
+#[test]
+fn a_claim_costs_the_estimate_left_for_the_parts_after_the_running_one() {
+    let at = |building: bool, parts: Option<(u32, u32)>| QueueRow {
+        building,
+        cost: Some(3.0),
+        parts: parts.map(|(part, total)| PartsRow {
+            part,
+            total: Some(total),
+            ..PartsRow::default()
+        }),
+        ..QueueRow::default()
+    };
+    assert_eq!(at(false, None).claim_cost(), 3.0);
+    assert_eq!(at(true, None).claim_cost(), 3.0);
+    assert_eq!(at(false, Some((4, 6))).claim_cost(), 3.0);
+    assert!((at(true, Some((13, 15))).claim_cost() - 0.4).abs() < 1e-9);
+}

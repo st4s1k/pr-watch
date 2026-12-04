@@ -14,7 +14,6 @@ const SIZE: &str = "200g";
 const NO_LOG: &str = ".fseventsd/no_log";
 const NO_INDEX: &str = ".metadata_never_index";
 const HDIUTIL: &str = "/usr/bin/hdiutil";
-const SHARED: &str = "tools-shared";
 pub const WASTE_GB: f64 = 50.0;
 const WANT_AGE: u64 = 3600;
 pub const COMPACTED_MARK: &str = "builds-compacted.at";
@@ -93,21 +92,7 @@ impl BuildsDisk {
     }
 
     pub fn twin(&self, folder: &Path) -> PathBuf {
-        let name = folder.file_name().unwrap_or_default();
-        if Self::is_tools_worker(name) {
-            return self.mount.join(SHARED);
-        }
-        self.mount.join(name)
-    }
-
-    fn is_tools_worker(name: &OsStr) -> bool {
-        let Some(name) = name.to_str() else {
-            return false;
-        };
-        name == "tools"
-            || name
-                .strip_prefix("tools-")
-                .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+        self.mount.join(folder.file_name().unwrap_or_default())
     }
 
     pub fn root_of(cmd: &Command) -> Option<PathBuf> {

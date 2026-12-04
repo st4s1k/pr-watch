@@ -211,18 +211,23 @@ fn the_used_space_of_a_disk_larger_than_the_main_disks_free_room_is_its_own() {
 }
 
 #[test]
-fn the_tools_workers_build_in_one_shared_twin_and_other_folders_keep_their_own() {
-    let dir = temp("shared");
+fn each_work_folder_builds_in_its_own_twin_tools_workers_too() {
+    let dir = temp("own");
     let disk = BuildsDisk::of(&dir.join("home"));
     let mount = dir.join("home/.pr-watch-dev/prw-builds");
+    let mut targets = Vec::new();
     for name in ["tools", "tools-2", "tools-11"] {
         let root = tree(dir.join("work").join(name));
+        let target = disk.target_for(&root.join("dev/board-window"));
         assert_eq!(
-            disk.target_for(&root.join("dev/board-window")),
-            Some(mount.join("tools-shared/dev/board-window/target")),
+            target,
+            Some(mount.join(name).join("dev/board-window/target")),
             "{name}"
         );
+        targets.push(target);
     }
+    targets.dedup();
+    assert_eq!(targets.len(), 3);
     for name in ["app", "toolsy", "tools-x"] {
         let root = tree(dir.join("work").join(name));
         assert_eq!(disk.twin(&root), mount.join(name), "{name}");

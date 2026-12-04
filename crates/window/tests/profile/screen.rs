@@ -185,7 +185,7 @@ impl Screen {
             "Health" => 2800,
             "Activity" => 2700,
             "Logs" => 3000,
-            "Settings" => 15000,
+            "Settings" => 19100,
             "Welcome" => 2100,
             "Search popup" => 4048,
             "Chat" => 5400,

@@ -45,3 +45,5 @@ Then (2026-11-26): the maintainer asked. One lane, Tests, builds as a Claude Cod
 Then (2026-12-01): Refactor builds in the cloud too, beside Tests. Why: the Tests lane had no item after its switch, so
 the trial had nothing to measure. Refactor has a few plain code moves, where a bad cloud build costs little. The
 maintainer said yes when the dev chat proposed it.
+
+Then (2026-12-04 23:26): every lane builds on the Mac again, and no new cloud session starts. A cloud session already running ends by itself. Why: the Claude week may run out before a cloud session ends its work, and that would be bad. The maintainer asked for it.

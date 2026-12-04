@@ -36,6 +36,35 @@ impl World {
         file.to_string_lossy().into_owned()
     }
 
+    fn turn(&self, messages: &[Option<&str>]) -> (i32, String) {
+        let mut lines = vec![
+            json!({"type": "custom-title", "customTitle": "pr-watch-dev", "sessionId": "s1"}),
+            json!({"type": "user", "message": {"role": "user", "content": "go"}}),
+        ];
+        for message in messages {
+            let block = match message {
+                Some(text) => json!({"type": "text", "text": text}),
+                None => json!({"type": "tool_use", "id": "t1", "name": "Bash", "input": {}}),
+            };
+            lines.push(
+                json!({"type": "assistant", "message": {"role": "assistant", "content": [block]}}),
+            );
+            if message.is_none() {
+                lines.push(json!({"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t1", "content": "ok"}]}}));
+            }
+        }
+        let file = self.0.join("turn.jsonl");
+        fs::write(
+            &file,
+            lines
+                .iter()
+                .map(|l| l.to_string() + "\n")
+                .collect::<String>(),
+        )
+        .unwrap();
+        self.check(&json!({"transcript_path": file.to_string_lossy()}))
+    }
+
     fn check(&self, hook: &Value) -> (i32, String) {
         let mut child = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
             .args(["run", "reply-check"])
@@ -120,4 +149,31 @@ fn another_tab_is_never_refused() {
     let hook =
         json!({"transcript_path": w.transcript("temp-worker-1", &[("go", "My pick is yes.")])});
     assert_eq!(w.check(&hook).0, 0);
+}
+
+#[test]
+fn an_old_bare_pick_is_not_read_again() {
+    let (code, said) = World::new("old").turn(&[
+        Some("My pick is yes."),
+        None,
+        Some("My pick is yes, because X. The downside of my pick is that Y."),
+    ]);
+    assert_eq!(code, 0, "{said}");
+}
+
+#[test]
+fn a_bare_pick_in_the_last_message_is_refused() {
+    let (code, said) = World::new("last").turn(&[
+        Some("My pick is yes, because X. The downside of my pick is that Y."),
+        None,
+        Some("My pick is no."),
+    ]);
+    assert_eq!(code, 2, "{said}");
+    assert!(said.contains("\"My pick is no.\""), "{said}");
+}
+
+#[test]
+fn a_turn_ending_in_a_tool_call_reads_the_last_text() {
+    let (code, said) = World::new("tail").turn(&[Some("My pick is yes."), None]);
+    assert_eq!(code, 2, "{said}");
 }

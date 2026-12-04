@@ -30,12 +30,14 @@ impl ReplyCheck {
                     .as_array()
                     .into_iter()
                     .flatten();
-                reply.extend(
-                    blocks
-                        .filter(|b| b["type"] == "text")
-                        .filter_map(|b| b["text"].as_str())
-                        .map(String::from),
-                );
+                let texts: Vec<String> = blocks
+                    .filter(|b| b["type"] == "text")
+                    .filter_map(|b| b["text"].as_str())
+                    .map(String::from)
+                    .collect();
+                if !texts.is_empty() {
+                    reply = texts;
+                }
             }
         }
         reply.join("\n\n")

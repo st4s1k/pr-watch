@@ -9,60 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### `prw jira` refuses Jira wiki markup in a Markdown file
-- **Fixed** A Jira comment, row, line, QA note or new issue written in Jira's old wiki markup posted a mess. A `# ` list line turned into a heading. `prw jira` now posts nothing. It names the first wiki line and the Markdown to write instead.
-
-### `prw jira` refuses Jira wiki markup in a Markdown file
-- **Fixed** A Jira comment, row, line, QA note or new issue written in Jira's old wiki markup posted a mess. A `# ` list line turned into a heading. `prw jira` now posts nothing. It names the first wiki line and the Markdown to write instead.
-
-### Settings, Welcome and Usage open as a modal
-
-- **Changed** Settings, Welcome and Usage now open as a centred modal over a faded main window instead of separate windows.
-- **Changed** Press Esc, click the faded background, or press `Cmd+W` to close the modal. Dialogs opened from Settings close first.
-
-### Repos & rules shows each rule group as a table
-- **Changed** Rules in **Settings > Repos & rules** now show in four tables, for **Repo + author**, **Authors**, **Each repo**, and **Everyone**. Built-in repo switches sit under **Each repo**, grouped by their review setting.
-- **Changed** Hovering a "wins over" note highlights each rule it beats. Rules that add nothing show an amber "changes nothing" note.
-
-### My tickets shows the ticket you pick in Detail
-- **Added** A click on a ticket row shows that ticket in the Detail pane. Detail shows its key, title, status and priority,
-  then its facts, decisions, description and comments.
-- **Changed** **Stages** and **Chat** sit under the ticket's title in Detail, and **Expand** sits in its top-right corner.
-  A ticket row keeps only its chat icon.
-- **Changed** Headings, lists and tables in a ticket's description and comments draw as headings, lists and tables.
-  This is the same in Detail and in **Expand**, which gives a wide table more room.
-- **Fixed** On My tickets, Detail no longer shows the PR you picked on My PRs. With no ticket picked, it says
-  "Pick a ticket in My tickets".
-
-### Quitting no longer records a timer error
-
-- **Fixed** On Quit, PR Watch stops its background work and waits for it before it closes, so it no longer records "A Tokio 1.x context was found, but it is being shutdown".
-
-### A solved conflict goes on whatever editor your shell names
-
-- **Fixed** PR Watch finishes a rebase after a solved conflict even when your shell sets `GIT_EDITOR`, so a replayed resolution is pushed instead of failing with "there was a problem with the editor".
-
-### Sessions can inspect compiled classes in Maven jars with javap
-
-- **Fixed** A session can run `javap` with read flags on a class in your folder or a `.jar` under `~/.m2`.
-- **Fixed** Writes, JVM options (`-J`), path traversal (`..`), and paths outside your folders and `~/.m2` jars stay refused.
-
-### Stages arrow labels no longer overlap, and arrows cross less
-
-- **Fixed** Stages draws arrow labels last, so boxes and lines never cover them.
-- **Fixed** Arrow labels in the PR, story and ticket views sit clear of boxes and other labels.
-- **Fixed** The ticket view has no crossing arrows. The PR view keeps at most five square crossings away from labels.
-
-### The chat's message box is its bottom section again, three lines tall, growing with the text, no raw session id
-
-- **Fixed** The chat's message box is a darker edge-to-edge section at the bottom with a top line and no border of its own.
-- **Fixed** The box starts three lines tall, grows up to ten lines, and scrolls inside itself.
-- **Fixed** The placeholder says `Message` with no session id, and Send is a paper-plane button beside Attach at the bottom.
-
 ## 2026-12
 
+- [v1.396.0](changelog/v1.396.0.md) · 2026-12-05 · `prw jira` refuses Jira wiki markup in a Markdown file; `prw jira` refuses Jira wiki markup in a Markdown file; Settings, Welcome and Usage open as a modal; Repos & rules shows each rule group as a table; My tickets shows the ticket you pick in Detail; Quitting no longer records a timer error; A solved conflict goes on whatever editor your shell names; Sessions can inspect compiled classes in Maven jars with javap; Stages arrow labels no longer overlap, and arrows cross less; The chat's message box is its bottom section again, three lines tall, growing with the text, no raw session id
 - [v1.395.0](changelog/v1.395.0.md) · 2026-12-03 · Settings writes back a repo's old Auto review and undoes the switch in Repos; A card's chat no longer lists its sessions; Sessions in two lines, My tickets as a tree; A ticket with a part by hand left says what is yours, also once it is Done; A review pass stays on the head it reviews; UX sweep of Settings and the menu-bar panel; UX sweep of My tickets, My PRs and the reports
 - [v1.394.0](changelog/v1.394.0.md) · 2026-12-02 · A fix session can reword a commit through PR Watch; A review session can view the image files a PR adds; A review session can view the image files a PR adds; A part by hand goes to Local work first; Health says when the checks stopped; A ticket left for your part by hand says what to do; Draw lag ignores a window whose frames come too far apart; A card whose owner session is gone follows the picture after two checks; A 502 from one repo skips that repo; the check reads the others; A 429 on your plan's usage is a wait, not an error; Release notes show formatted, and one cause shows once
 - [v1.393.0](changelog/v1.393.0.md) · 2026-12-02 · One chat, docked on the right of the window with tabs, part 17: questions; One chat, docked on the right of the window with tabs, part 16: entries, the sessions head, Ask and the chips; One chat, docked on the right of the window with tabs, part 15: entries, the Chat icon on every row

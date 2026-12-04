@@ -61,7 +61,7 @@ impl GateAsk {
         let running = crate::room::Room::running(read, Some(lane), claims, now);
         let pct = |units: f64| format!("{}", (units / unit * 1000.0).round() / 1000.0 + 0.0);
         let next = crate::room::Room::claimable(read, lane);
-        let cost = next.as_ref().and_then(|(i, _)| i.cost).unwrap_or(0.0);
+        let cost = next.as_ref().map_or(0.0, |(i, _)| i.claim_cost());
         let claim = next.map(|(i, part)| Claim {
             title: i.title,
             cost,

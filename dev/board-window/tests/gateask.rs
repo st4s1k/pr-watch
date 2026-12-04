@@ -435,7 +435,7 @@ fn a_stopped_lane_drops_its_claim() {
 }
 
 #[test]
-fn a_lane_with_parts_left_claims_its_next_part_not_the_next_item() {
+fn a_lane_with_parts_left_claims_the_estimate_left_for_the_parts_after_the_running_one() {
     let mut d = held_board();
     d["queues"]["queue"]["rows"] = json!([
         row("q0", "Split", 3.0, true),
@@ -445,6 +445,26 @@ fn a_lane_with_parts_left_claims_its_next_part_not_the_next_item() {
     let (figures, claim) = GateAsk::room(&d, "queue", &json!({}), now());
     let claim = claim.unwrap();
     assert_eq!((claim.title.as_str(), claim.part), ("Split", Some(14)));
+    assert_eq!(figures, self::figures("0.04", "0"));
+}
+
+#[test]
+fn the_last_part_left_still_claims_above_zero() {
+    let mut d = held_board();
+    d["queues"]["queue"]["rows"] = json!([row("q0", "Split", 3.0, true)]);
+    d["queues"]["queue"]["rows"][0]["parts"] = parts(14, 15, false);
+    let (figures, claim) = GateAsk::room(&d, "queue", &json!({}), now());
+    assert_eq!(claim.unwrap().part, Some(15));
+    assert_eq!(figures, self::figures("0.02", "0"));
+}
+
+#[test]
+fn a_waiting_part_built_item_claims_its_whole_cost() {
+    let mut d = held_board();
+    d["queues"]["queue"]["rows"] = json!([row("q2", "Split", 3.0, false)]);
+    d["queues"]["queue"]["rows"][0]["parts"] = parts(4, 6, true);
+    let (figures, claim) = GateAsk::room(&d, "queue", &json!({}), now());
+    assert_eq!(claim.unwrap().part, Some(4));
     assert_eq!(figures, self::figures("0.3", "0"));
 }
 

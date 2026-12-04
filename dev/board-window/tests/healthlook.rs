@@ -1,4 +1,5 @@
 use crate::watchkit;
+use jiff::Timestamp;
 use prw_dev::control::health::Problem;
 use prw_dev::watchdog::healthlook::HealthLook;
 use serde_json::json;
@@ -11,8 +12,12 @@ fn problem(rule: &str, what: &str, owner: &str) -> Problem {
         since: "19:59".into(),
         owner: owner.into(),
         line: format!("{what} since 19:59 · {owner}"),
+        at: Some(Timestamp::from_second(NOW - 60).unwrap()),
+        clears: false,
     }
 }
+
+const BEGAN: &str = "2027-01-15T07:59:00.000Z";
 
 fn problems(w: &Made) -> Vec<serde_json::Value> {
     w.healthlook()["problems"]
@@ -32,7 +37,7 @@ fn a_new_problem_is_saved_with_its_first_time_and_keeps_it() {
     assert_eq!(first.len(), 1);
     assert_eq!(first[0]["source"], "Dev");
     assert_eq!(first[0]["what"], "x: parked");
-    assert_eq!(first[0]["fault"], true);
+    assert_eq!(first[0]["clears"], false);
     w.now += 600;
     HealthLook::run(&mut w);
     assert_eq!(problems(&w), first);
@@ -46,7 +51,7 @@ fn a_dev_session_problem_is_a_fault_because_it_waits_for_someone() {
         ..world()
     };
     HealthLook::run(&mut w);
-    assert_eq!(problems(&w)[0]["fault"], true);
+    assert_eq!(problems(&w)[0]["clears"], false);
 }
 
 #[test]
@@ -72,7 +77,10 @@ fn a_cleared_problem_leaves_the_file_and_comes_back_with_a_new_time() {
     HealthLook::run(&mut w);
     assert_eq!(problems(&w), Vec::<serde_json::Value>::new());
     w.now += 600;
-    w.dev = vec![problem("left", "x", "maintainer")];
+    w.dev = vec![Problem {
+        at: None,
+        ..problem("left", "x", "maintainer")
+    }];
     HealthLook::run(&mut w);
     assert_ne!(problems(&w)[0]["since"], first);
 }
@@ -103,8 +111,8 @@ fn app_checks_amber_and_red_are_saved_and_green_is_not() {
     assert_eq!(saved[0]["source"], "App");
     assert_eq!(saved[0]["what"], "b:a: b:a is amber since 19:59");
     assert_eq!(
-        (&saved[0]["fault"], &saved[1]["fault"]),
-        (&json!(false), &json!(true))
+        (&saved[0]["clears"], &saved[1]["clears"]),
+        (&json!(true), &json!(false))
     );
     assert_eq!(
         HealthLook::problems_of(&w.file("healthlook.json"))
@@ -152,4 +160,76 @@ fn a_failed_read_keeps_the_app_problems_already_saved() {
     w.now += 600;
     HealthLook::run(&mut w);
     assert_eq!(problems(&w)[0]["since"], first[0]["since"]);
+}
+
+#[test]
+fn two_problems_with_one_key_give_one_row() {
+    let mut w = Made {
+        dev: vec![
+            problem("left", "x", "maintainer"),
+            problem("left", "x", "maintainer"),
+        ],
+        ..world()
+    };
+    HealthLook::run(&mut w);
+    assert_eq!(problems(&w).len(), 1);
+}
+
+#[test]
+fn a_new_key_takes_the_problems_own_time() {
+    let mut w = Made {
+        dev: vec![problem("left", "x", "maintainer")],
+        ..world()
+    };
+    HealthLook::run(&mut w);
+    let first = problems(&w);
+    assert_eq!(first[0]["since"], BEGAN);
+    w.now += 600;
+    HealthLook::run(&mut w);
+    assert_eq!(problems(&w), first);
+}
+
+#[test]
+fn a_restart_changes_no_time() {
+    let mut w = Made {
+        dev: vec![problem("left", "x", "maintainer")],
+        ..world()
+    };
+    HealthLook::run(&mut w);
+    w.now += 600;
+    w.dev = vec![Problem {
+        at: Some(Timestamp::from_second(NOW + 300).unwrap()),
+        ..problem("left", "x", "maintainer")
+    }];
+    HealthLook::run(&mut w);
+    assert_eq!(problems(&w)[0]["since"], BEGAN);
+}
+
+#[test]
+fn a_key_no_longer_found_leaves() {
+    let mut w = Made {
+        dev: vec![problem("left", "x", "maintainer")],
+        ..world()
+    };
+    HealthLook::run(&mut w);
+    w.now += 600;
+    w.dev = vec![];
+    HealthLook::run(&mut w);
+    assert_eq!(problems(&w), Vec::<serde_json::Value>::new());
+}
+
+#[test]
+fn a_clearing_problem_is_saved_amber_with_no_who() {
+    let mut w = Made {
+        dev: vec![Problem {
+            clears: true,
+            ..problem("workers", "Tools: 1 of 3 workers running", "watchdog")
+        }],
+        ..world()
+    };
+    HealthLook::run(&mut w);
+    let saved = problems(&w);
+    assert_eq!(saved.len(), 1);
+    assert_eq!(saved[0]["clears"], true);
+    assert_eq!(saved[0]["who"], "");
 }

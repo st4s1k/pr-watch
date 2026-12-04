@@ -3,7 +3,7 @@ use common::{Lanes, Tools, LOOPS};
 use jiff::Timestamp;
 use prw_dev::reader::doctors::{self, Down, Full};
 use prw_dev::reader::flight::{Flight, InFlight};
-use prw_dev::reader::holds::{By, Pause, Stop};
+use prw_dev::reader::holds::{At, By, Holds, Pause, Stop};
 use prw_dev::reader::lanes;
 use prw_dev::reader::procs::ps_lines;
 use prw_dev::reader::shipping::StageState;
@@ -33,6 +33,17 @@ fn rows_of(
     dog: &Watchdog,
     stop: bool,
 ) -> Vec<StuckRow> {
+    rows_held(w, said, queued, dog, stop, &Holds::default())
+}
+
+fn rows_held(
+    w: &Lanes,
+    said: &[&str],
+    queued: &[(&'static str, usize)],
+    dog: &Watchdog,
+    stop: bool,
+    held: &Holds,
+) -> Vec<StuckRow> {
     let log = w.log(said);
     let own = lanes::split(&log)
         .into_iter()
@@ -47,6 +58,7 @@ fn rows_of(
         own_failed: &[],
         dog,
         stop,
+        held,
     })
 }
 
@@ -269,6 +281,7 @@ fn down(
         own_failed: &[],
         dog: &dog(true, g.full.clone()),
         stop: g.w.held.stop.is_some(),
+        held: &g.w.held,
     });
     rows.into_iter()
         .filter(|r| r.key.starts_with("doctors:"))
@@ -587,4 +600,27 @@ fn a_stuck_row_marks_the_running_stage() {
             "3 of 3 doctors used, next free at 14:44 · left for you"
         )
     );
+}
+
+#[test]
+fn a_lane_paused_by_you_makes_no_off_row() {
+    let w = Lanes::new("stuck-paused", ONLY_QUEUE);
+    let queued = [("bugs", 2)];
+    let said = ["10:00 start: x"];
+    assert_eq!(
+        rows_held(
+            &w,
+            &said,
+            &queued,
+            &dog(true, vec![]),
+            false,
+            &Holds::default()
+        )
+        .len(),
+        1
+    );
+    let mut held = Holds::default();
+    held.lanes.insert("bugs".into(), At::Ok("10:00".into()));
+    let rows = rows_held(&w, &said, &queued, &dog(true, vec![]), false, &held);
+    assert!(rows.iter().all(|r| r.key != "bugs-off"), "{rows:?}");
 }

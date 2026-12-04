@@ -24,3 +24,7 @@ maintainer's own sessions (the dev chat too) used per day this week. It keeps th
 reset. Builds get the rest. Why: a fixed keep of 42 took each busy day of job work out of the tools lane's share.
 The maintainer, 2026-12-02: "adjust the limit for the PR Watch and My Sessions (like this one) usage dynamically",
 then "ok" to the measured reserve.
+
+Changed 2026-12-04: `calendar` has a toggle, "Follow the week's line". On, builds stop at the week's line, and
+`points` is not read. The line is set each day at 07:00, from the week used to 100 % at the reset. Why: the
+maintainer asked for a toggle in calendar mode on 2026-12-04 ("I just want a toggle").

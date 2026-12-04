@@ -116,3 +116,7 @@ impl<'a> RefDocs<'a> {
             .map_err(|why| Error::Refused(format!("{path}: {why}")))
     }
 }
+
+#[cfg(test)]
+#[path = "tests/refdocs.rs"]
+mod tests;

@@ -119,6 +119,25 @@ pub trait Git: Send + Sync {
     fn merge_ff(&self, dir: &Path, target: &str) -> Result<(), Failed>;
     fn restore(&self, dir: &Path, paths: &[String]) -> Result<(), Failed>;
     fn fetch_with_gh(&self, dir: &Path, refs: &[String], host: &str) -> Result<(), Failed>;
+    fn prefix(&self, dir: &Path) -> Result<String, Failed>;
+    fn origin_symrefs(&self, dir: &Path) -> Result<String, Failed>;
+    fn fetch_ref(&self, dir: &Path, branch: &str) -> Result<(), Failed>;
+    fn ls_tree(&self, dir: &Path, tree: &str) -> Result<Vec<(String, bool)>, Failed>;
+    fn diff_paths(
+        &self,
+        dir: &Path,
+        old: &str,
+        new: &str,
+        paths: &[String],
+    ) -> Result<String, Failed>;
+    fn grep_at(
+        &self,
+        dir: &Path,
+        words: &[String],
+        rev: Option<String>,
+        paths: &[String],
+    ) -> Result<(bool, String), Failed>;
+    fn object_kind(&self, dir: &Path, object: &str) -> Result<String, Failed>;
 }
 
 pub fn said(failed: Failed) -> String {

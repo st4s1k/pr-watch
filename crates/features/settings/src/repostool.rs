@@ -1,5 +1,6 @@
 use prw_core::clock;
 use prw_core::config::Settings;
+use prw_core::git::Git;
 use prw_core::statedir::StateDir;
 use serde_json::{json, Map, Value};
 
@@ -7,6 +8,7 @@ use crate::apply::Apply;
 use crate::file::ConfigFile;
 use crate::presetform::{facts, request as preset_request, Editing};
 use crate::presets::Presets;
+use crate::refcommits::RefCommits;
 use crate::refs::{self, RefRepos};
 use crate::repos;
 use crate::rules::{self, Row as RuleRow};
@@ -16,6 +18,7 @@ const BY: &str = "window: Settings";
 
 pub struct ReposTool<'a> {
     state_dir: &'a StateDir,
+    git: Option<&'a dyn Git>,
 }
 
 fn text(value: &Value) -> String {
@@ -27,8 +30,8 @@ fn string(request: &Value, key: &str) -> String {
 }
 
 impl<'a> ReposTool<'a> {
-    pub fn of(state_dir: &'a StateDir) -> Self {
-        Self { state_dir }
+    pub fn of(state_dir: &'a StateDir, git: Option<&'a dyn Git>) -> Self {
+        Self { state_dir, git }
     }
 
     fn raw(&self) -> Value {
@@ -404,7 +407,7 @@ impl<'a> ReposTool<'a> {
     }
 
     fn refs_fetch(&self) -> (u16, Value) {
-        let done = RefRepos::of(self.state_dir).fetch_now();
+        let done = RefCommits::of(self.state_dir, self.git).fetch_now();
         let message = text(&done["message"]);
         let ok = done["ok"] == json!(true);
         (

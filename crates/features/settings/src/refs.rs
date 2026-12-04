@@ -1,3 +1,4 @@
+use prw_core::git::Git;
 use prw_core::statedir::StateDir;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -8,21 +9,12 @@ use prw_core::store;
 
 use crate::file::ConfigFile;
 use crate::refdocs::RefDocs;
-use crate::refsync::RefSync;
 use crate::Error;
 
 pub use crate::refsread::Reads;
 pub use crate::refsync::{label, line};
 
 pub(crate) const STATE: &str = "refs.json";
-pub(crate) const FETCH: [&str; 6] = [
-    "fetch",
-    "--quiet",
-    "--no-tags",
-    "--no-recurse-submodules",
-    "--refmap=",
-    "--no-write-fetch-head",
-];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -31,18 +23,18 @@ pub enum Kind {
 }
 
 impl Kind {
-    pub fn at(path: &str) -> Result<Kind, Error> {
+    pub fn at(path: &str, git: Option<&dyn Git>) -> Result<Kind, Error> {
         if !Path::new(path).is_dir() {
             return Err("folder not found".into());
         }
-        match RefSync::of(path).git(&["rev-parse", "--show-prefix"]) {
-            Ok(inside) if inside.is_empty() => Ok(Kind::Git),
-            Ok(inside) => Err(Error::Refused(format!(
+        match git.and_then(|git| git.prefix(Path::new(path)).ok()) {
+            Some(inside) if inside.is_empty() => Ok(Kind::Git),
+            Some(inside) => Err(Error::Refused(format!(
                 "not the top of a git repository (it is {} inside one)",
                 inside.trim_end_matches('/')
             ))),
-            Err(_) if Path::new(path).join(".git").exists() => Err("not a git repository".into()),
-            Err(_) => fs::read_dir(path)
+            None if Path::new(path).join(".git").exists() => Err("not a git repository".into()),
+            None => fs::read_dir(path)
                 .map(|_| Kind::Docs)
                 .map_err(|_| "folder cannot be read".into()),
         }
@@ -239,126 +231,8 @@ impl<'a> RefRepos<'a> {
         file.lock().ok()?;
         Some(file)
     }
-
-    pub fn sync(&self) -> Vec<Value> {
-        let repos = self.folders();
-        self.close_removed(&repos);
-        if repos.is_empty() {
-            return Vec::new();
-        }
-        let _alone = self.one_at_a_time();
-        let mut known = self.saved();
-        let records: Vec<Value> = repos
-            .iter()
-            .map(|(path, name)| {
-                RefSync::of(path).sync_one(name, known.get(path).unwrap_or(&Value::Null))
-            })
-            .collect();
-        for record in &records {
-            self.told(record);
-            known.insert(
-                record["path"].as_str().unwrap_or("").to_string(),
-                record.clone(),
-            );
-        }
-        let temp = self.state_dir.join(format!("{STATE}.tmp"));
-        let _ = fs::write(
-            &temp,
-            serde_json::to_string_pretty(&Value::Object(known)).unwrap_or_default(),
-        )
-        .and_then(|()| fs::rename(&temp, self.state_dir.join(STATE)));
-        records
-    }
-
-    pub fn fetch_now(&self) -> Value {
-        let records = self.sync();
-        let failed: Vec<String> = records
-            .iter()
-            .filter(|r| !r["error"].is_null())
-            .map(|r| {
-                format!(
-                    "{}: {}",
-                    r["name"].as_str().unwrap_or(""),
-                    r["error"].as_str().unwrap_or("")
-                )
-            })
-            .collect();
-        let message = if failed.is_empty() {
-            format!(
-                "fetched {} reference repo{}",
-                records.len(),
-                if records.len() == 1 { "" } else { "s" }
-            )
-        } else {
-            failed.join("; ").chars().take(300).collect()
-        };
-        json!({"ok": failed.is_empty(), "message": message, "repos": records})
-    }
-
-    pub fn commit_read(&self, path: &str, name: &str) -> Result<(Value, String), Error> {
-        let mut record = self
-            .status()
-            .into_iter()
-            .find(|r| r["path"] == json!(path))
-            .unwrap_or_else(|| Self::blank(path, name));
-        let kind = Kind::at(path).map_err(|why| Error::Refused(format!("{name}: {why}")))?;
-        record["kind"] = json!(kind.word());
-        if kind == Kind::Docs {
-            return Ok((record, String::new()));
-        }
-        if let Some(sha) = record["sha"].as_str().filter(|sha| {
-            RefSync::of(path)
-                .git(&["cat-file", "-e", &format!("{sha}^{{commit}}")])
-                .is_ok()
-        }) {
-            return Ok((record.clone(), sha.to_string()));
-        }
-        let branch = RefSync::of(path)
-            .default_branch(record["branch"].as_str())
-            .map_err(|_| {
-                Error::Refused(format!(
-                    "{name}: nothing fetched here yet; run prw read refs sync"
-                ))
-            })?;
-        record["branch"] = json!(branch);
-        let sha = RefSync::of(path).tip(&branch)?;
-        Ok((record, sha))
-    }
-
-    pub fn changed(&self, name: &str, since: &str, paths: &[String]) -> Vec<String> {
-        let Ok((folder, _)) = self.find(name) else {
-            return Vec::new();
-        };
-        let record = self.saved().get(&folder).cloned().unwrap_or_default();
-        if Kind::of(&record) == Kind::Docs {
-            return paths
-                .iter()
-                .filter(|one| RefDocs::of(&folder).file_hash(one) != since)
-                .cloned()
-                .collect();
-        }
-        let Some(commit) = record["sha"]
-            .as_str()
-            .filter(|s| !s.is_empty())
-            .map(String::from)
-        else {
-            return Vec::new();
-        };
-        if RefSync::of(&folder)
-            .git(&["cat-file", "-e", &format!("{since}^{{commit}}")])
-            .is_err()
-        {
-            return paths.to_vec();
-        }
-        let Ok(out) = RefSync::of(&folder).git(&["diff", "--name-only", "-z", since, &commit])
-        else {
-            return Vec::new();
-        };
-        let listed: Vec<&str> = out.split('\0').filter(|s| !s.is_empty()).collect();
-        paths
-            .iter()
-            .filter(|one| listed.contains(&one.as_str()))
-            .cloned()
-            .collect()
-    }
 }
+
+#[cfg(test)]
+#[path = "tests/refs.rs"]
+mod tests;

@@ -1,4 +1,6 @@
 use prw_core::action::{Hours, Parsed, Refs};
+use prw_core::git::Git;
+use prw_core::gitcli::GitCli;
 use prw_core::github::Github;
 use prw_core::notify;
 use prw_core::prkey::PrKey;
@@ -90,7 +92,8 @@ impl SettingsWords<'_> {
     }
 
     pub fn read_refs(&self, said: Parsed<Refs>) -> Reply {
-        RefRead::of(self.state_dir)
+        let git = GitCli::find().ok();
+        RefRead::of(self.state_dir, git.as_ref().map(|git| git as &dyn Git))
             .run(self.args.json(), said?)
             .map_err(|(code, line)| prw_core::wire::Failure { code, line })
     }

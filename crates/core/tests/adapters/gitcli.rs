@@ -585,3 +585,153 @@ fn a_solved_rebase_continues_whatever_editor_the_shell_names() {
     assert_eq!(repos.run(&work, &["show", "HEAD:a.txt"]), "both");
     assert_eq!(repos.run(&work, &["rev-parse", "HEAD~1"]), main);
 }
+
+#[test]
+fn changed_files_with_letters_outside_ascii_keep_their_names() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    let old = git.head(&work).expect("the head");
+    let new = repos.commit(&work, "caf\u{e9}.txt", "coffee\n");
+    assert_eq!(
+        git.changed(&work, &old, &new).expect("changed"),
+        vec!["caf\u{e9}.txt".to_string()]
+    );
+}
+
+#[test]
+fn the_prefix_is_empty_at_the_top_and_names_the_folder_below_it() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    let inside = work.join("guides/deep");
+    std::fs::create_dir_all(&inside).expect("a folder");
+    assert_eq!(git.prefix(&work).expect("top"), "");
+    assert_eq!(git.prefix(&inside).expect("inside"), "guides/deep/");
+    assert!(git.prefix(repos.s.root()).is_err());
+}
+
+#[test]
+fn origins_symrefs_list_its_head_and_main() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    let listed = git.origin_symrefs(&work).expect("symrefs");
+    assert!(listed.contains("ref: refs/heads/main\tHEAD"), "{listed}");
+    assert!(listed.contains("\trefs/heads/main"), "{listed}");
+}
+
+#[test]
+fn a_fetch_of_one_branch_moves_its_remote_ref_and_writes_no_fetch_head() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    let other = repos.clone_to("other");
+    let moved = repos.commit(&other, "a.txt", "next");
+    repos.run(
+        &other,
+        &["push", "--quiet", "origin", "HEAD:refs/heads/main"],
+    );
+    let _ = std::fs::remove_file(work.join(".git/FETCH_HEAD"));
+    git.fetch_ref(&work, "main").expect("fetched");
+    assert_eq!(
+        git.resolve(&work, "refs/remotes/origin/main").as_deref(),
+        Some(moved.as_str())
+    );
+    assert!(!work.join(".git/FETCH_HEAD").exists());
+}
+
+#[test]
+fn a_tree_is_listed_with_its_folders_marked() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    std::fs::create_dir_all(work.join("guides")).expect("guides");
+    let head = repos.commit(&work, "guides/onboarding.md", "hi\n");
+    let top = git.ls_tree(&work, &head).expect("top");
+    assert_eq!(
+        top,
+        vec![
+            ("a.txt".into(), false),
+            ("b.txt".into(), false),
+            ("guides".into(), true),
+        ]
+    );
+    let sub = git.ls_tree(&work, &format!("{head}:guides")).expect("sub");
+    assert_eq!(sub, vec![("onboarding.md".into(), false)]);
+}
+
+#[test]
+fn a_diff_of_paths_holds_only_those_paths() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    let old = git.head(&work).expect("head");
+    repos.commit(&work, "a.txt", "changed a\n");
+    let new = repos.commit(&work, "b.txt", "changed b\n");
+    let diff = git
+        .diff_paths(&work, &old, &new, &["a.txt".into()])
+        .expect("diff");
+    assert!(
+        diff.contains("a.txt") && diff.contains("+changed a"),
+        "{diff}"
+    );
+    assert!(!diff.contains("b.txt"), "{diff}");
+}
+
+#[test]
+fn a_grep_at_a_commit_says_matched_and_no_match_says_not() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    let head = repos.commit(&work, "a.txt", "needle here\n");
+    let (hit, out) = git
+        .grep_at(&work, &["needle".into()], Some(head.clone()), &[])
+        .expect("grep");
+    assert!(hit);
+    assert!(
+        out.contains(&format!("{head}:a.txt:1:needle here")),
+        "{out}"
+    );
+
+    let (miss, empty) = git
+        .grep_at(&work, &["absent".into()], Some(head), &[])
+        .expect("no match");
+    assert!(!miss);
+    assert!(empty.is_empty(), "{empty}");
+}
+
+#[test]
+fn a_grep_with_no_index_reads_a_plain_folder_and_skips_the_excluded_paths() {
+    let repos = Repos::new();
+    let git = &repos.git;
+    let notes = repos.s.root().join("notes");
+    std::fs::create_dir_all(notes.join("guides")).expect("guides");
+    std::fs::write(notes.join("guides/onboarding.md"), "start with the queue\n").expect("doc");
+    std::fs::write(notes.join(".secret.md"), "queue hidden\n").expect("secret");
+    let paths = [
+        ".".into(),
+        ":(exclude,glob)**/.*".into(),
+        ":(exclude,glob)**/.*/**".into(),
+    ];
+    let (hit, out) = git
+        .grep_at(&notes, &["queue".into()], None, &paths)
+        .expect("grep");
+    assert!(hit);
+    assert!(out.contains("guides/onboarding.md:1:"), "{out}");
+    assert!(!out.contains(".secret.md"), "{out}");
+}
+
+#[test]
+fn the_kind_of_an_object_is_tree_or_blob_and_a_missing_path_is_an_error() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    std::fs::create_dir_all(work.join("guides")).expect("guides");
+    let head = repos.commit(&work, "guides/onboarding.md", "hi\n");
+    assert_eq!(
+        git.object_kind(&work, &format!("{head}:guides"))
+            .expect("tree"),
+        "tree"
+    );
+    assert_eq!(
+        git.object_kind(&work, &format!("{head}:guides/onboarding.md"))
+            .expect("blob"),
+        "blob"
+    );
+    assert!(git
+        .object_kind(&work, &format!("{head}:missing.md"))
+        .is_err());
+}

@@ -230,6 +230,7 @@ impl<'a> PrivateReview<'a> {
         let refs_due = RefsChange::begin(
             ctx,
             state_dir,
+            self.git,
             key,
             session,
             &picture.head,

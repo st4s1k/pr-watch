@@ -1,5 +1,7 @@
 use prw_core::check::Round;
 use prw_core::claudecli::ClaudeCli;
+use prw_core::git::Git;
+use prw_core::gitcli::GitCli;
 use prw_core::github::Github;
 use prw_core::jira::Jira;
 use prw_core::jirarest::JiraRest;
@@ -77,11 +79,13 @@ impl Act {
         let writes = github.as_ref().ok().map(|github| github as &dyn PrWrites);
         let jira = Jira::open(state_dir).ok();
         let jira = jira.as_ref().map(|jira| jira as &dyn JiraRest);
+        let git = GitCli::find().ok();
+        let git = git.as_ref().map(|git| git as &dyn Git);
         let done = close
             .run(ctx)
             .and_then(|()| Self::settle(ctx, state_dir, &host))
             .and_then(|()| TicketPrint::of(jira).watch(ctx))
-            .and_then(|()| RefsChange::watch(ctx, state_dir))
+            .and_then(|()| RefsChange::watch(ctx, state_dir, git))
             .and_then(|()| TextPass::watch(ctx))
             .and_then(|()| Clear::of(writes).run(ctx, state_dir))
             .and_then(|()| Kind::look(ctx, state_dir))

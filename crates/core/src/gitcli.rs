@@ -20,6 +20,15 @@ const REBASE_STATES: [&str; 2] = ["rebase-merge", "rebase-apply"];
 
 const NO_EDITOR: (&str, &str) = ("GIT_EDITOR", "true");
 
+const FETCH: [&str; 6] = [
+    "fetch",
+    "--quiet",
+    "--no-tags",
+    "--no-recurse-submodules",
+    "--refmap=",
+    "--no-write-fetch-head",
+];
+
 fn fetch_args(refs: &[String]) -> Vec<&str> {
     ["fetch", "--quiet", "origin"]
         .into_iter()
@@ -72,7 +81,7 @@ impl GitCli {
         crate::process::run(command, "git", LIMIT).map(|reply| reply.out.trim().to_string())
     }
 
-    pub fn read(&self, dir: &Path, args: &[&str], also: &[i32]) -> Result<(i32, String), Failed> {
+    fn read(&self, dir: &Path, args: &[&str], also: &[i32]) -> Result<(i32, String), Failed> {
         let out = Command::new(&self.program)
             .args(args)
             .current_dir(dir)
@@ -215,7 +224,16 @@ impl Git for GitCli {
     }
 
     fn changed(&self, dir: &Path, base: &str, head: &str) -> Result<Vec<String>, Failed> {
-        self.lines(dir, &["diff", "--name-only", "--no-renames", base, head])
+        let (_, out) = self.read(
+            dir,
+            &["diff", "--name-only", "--no-renames", "-z", base, head],
+            &[],
+        )?;
+        Ok(out
+            .split('\0')
+            .filter(|name| !name.is_empty())
+            .map(String::from)
+            .collect())
     }
 
     fn cherry(
@@ -731,6 +749,82 @@ impl Git for GitCli {
             .chain(paths.iter().map(String::as_str))
             .collect();
         self.done(dir, &args)
+    }
+
+    fn prefix(&self, dir: &Path) -> Result<String, Failed> {
+        self.run(dir, &["rev-parse", "--show-prefix"])
+    }
+
+    fn origin_symrefs(&self, dir: &Path) -> Result<String, Failed> {
+        self.run(
+            dir,
+            &[
+                "ls-remote",
+                "--symref",
+                "origin",
+                "HEAD",
+                "refs/heads/main",
+                "refs/heads/master",
+            ],
+        )
+    }
+
+    fn fetch_ref(&self, dir: &Path, branch: &str) -> Result<(), Failed> {
+        let spec = format!("+refs/heads/{branch}:refs/remotes/origin/{branch}");
+        let mut args = FETCH.to_vec();
+        args.extend(["origin", &spec]);
+        self.done(dir, &args)
+    }
+
+    fn ls_tree(&self, dir: &Path, tree: &str) -> Result<Vec<(String, bool)>, Failed> {
+        let (_, out) = self.read(dir, &["ls-tree", "-z", tree], &[])?;
+        Ok(out
+            .split('\0')
+            .filter(|entry| !entry.is_empty())
+            .filter_map(|entry| {
+                entry
+                    .split_once('\t')
+                    .map(|(info, name)| (name.to_string(), info.split(' ').nth(1) == Some("tree")))
+            })
+            .collect())
+    }
+
+    fn diff_paths(
+        &self,
+        dir: &Path,
+        old: &str,
+        new: &str,
+        paths: &[String],
+    ) -> Result<String, Failed> {
+        let mut args = vec!["diff", old, new, "--"];
+        args.extend(paths.iter().map(String::as_str));
+        self.read(dir, &args, &[]).map(|(_, out)| out)
+    }
+
+    fn grep_at(
+        &self,
+        dir: &Path,
+        words: &[String],
+        rev: Option<String>,
+        paths: &[String],
+    ) -> Result<(bool, String), Failed> {
+        let mut args = vec!["grep", "-n", "-I", "-E"];
+        if rev.is_none() {
+            args.push("--no-index");
+        }
+        args.extend(words.iter().map(String::as_str));
+        if let Some(rev) = rev.as_deref() {
+            args.push(rev);
+        }
+        args.push("--");
+        args.extend(paths.iter().map(String::as_str));
+        let (code, out) = self.read(dir, &args, &[1])?;
+        Ok((code == 0, out))
+    }
+
+    fn object_kind(&self, dir: &Path, object: &str) -> Result<String, Failed> {
+        let (_, out) = self.read(dir, &["cat-file", "-t", object], &[])?;
+        Ok(out.trim().to_string())
     }
 }
 

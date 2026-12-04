@@ -6,12 +6,15 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use prw_core::action::SettingsButton;
+use prw_core::git::Git;
+use prw_core::gitcli::GitCli;
 use prw_core::statedir::StateDir;
 use prw_settings::actions;
 use prw_settings::apply::Apply;
 use prw_settings::file::ConfigFile;
 use prw_settings::permissions::Permissions;
 use prw_settings::presets::Presets;
+use prw_settings::refcommits::RefCommits;
 use prw_settings::refs::RefRepos;
 use prw_settings::rows::Rows;
 use prw_settings::undo::Undo;
@@ -114,7 +117,11 @@ impl SettingsPress {
 
     async fn refs_fetch(State(app): State<App>) -> Response {
         let dir = Self::state(&app);
-        let result = Self::blocking(move || RefRepos::of(&dir).fetch_now()).await;
+        let result = Self::blocking(move || {
+            let git = GitCli::find().ok();
+            RefCommits::of(&dir, git.as_ref().map(|git| git as &dyn Git)).fetch_now()
+        })
+        .await;
         Self::ok_or(
             result.unwrap_or_else(|| json!({"ok": false, "message": "the fetch did not finish"})),
             500,

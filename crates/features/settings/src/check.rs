@@ -1,3 +1,5 @@
+use prw_core::git::Git;
+use prw_core::gitcli::GitCli;
 use serde_json::{json, Map, Value};
 
 use crate::defaults::Defaults;
@@ -264,10 +266,12 @@ fn creatable(path: &str) -> bool {
 }
 
 fn reference_problem(refs: &[String]) -> Option<String> {
+    let git = GitCli::find().ok();
+    let git = git.as_ref().map(|git| git as &dyn Git);
     let unreadable: Vec<String> = refs
         .iter()
         .filter_map(|path| {
-            let why = Kind::at(&ConfigFile::expand(path).to_string_lossy()).err()?;
+            let why = Kind::at(&ConfigFile::expand(path).to_string_lossy(), git).err()?;
             Some(format!("{path}: {why}"))
         })
         .collect();

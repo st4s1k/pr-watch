@@ -161,9 +161,20 @@ const RESUME_WORDS: &str = "The maintainer ran /clear, or /settle did; the settl
 crons outlive /clear (CronList shows them): what they check needs no checking again now. Answer in a few short lines, \
 then go on.";
 
-pub(crate) fn mode_line(mode: &str, topics: &Path) -> String {
+pub fn mode_line(mode: &str, topics: &Path) -> String {
     let topics = topics.display();
     format!("Dev mode is {mode}. Its notes go in {topics}/away.md. A blocker becomes a topic in {topics}/, raised when the mode goes back to normal: no quiz, no push.")
+}
+
+const RECAP_LINE: &str =
+    "Dev mode is back to normal: recap the away notes in `~/.pr-watch-dev/topics/away.md`.";
+
+pub(crate) fn mode_note(now: Option<&str>, told: Option<&str>, topics: &Path) -> Option<String> {
+    match (now, told) {
+        (Some(mode), _) => Some(mode_line(mode, topics)),
+        (None, Some(_)) => Some(RECAP_LINE.to_string()),
+        (None, None) => None,
+    }
 }
 
 pub fn context(

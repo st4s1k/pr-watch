@@ -2,6 +2,7 @@ use super::lines::Line;
 use super::logs::Logs;
 use super::week::Reading;
 use super::{World, DAY, WEEK};
+use crate::cmds::devhome::DevHome;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use serde_json::{json, Value};
@@ -53,10 +54,31 @@ impl ChatRoom {
         if !crate::devchat::DevChat::is(&hook) {
             return None;
         }
-        Some(Self::output(&Self::words(
-            &World::real(tools),
-            Timestamp::now().as_millisecond(),
-        )?))
+        let usage = Self::words(&World::real(tools), Timestamp::now().as_millisecond());
+        let mode = Self::mode(tools);
+        let notes: Vec<String> = [mode, usage].into_iter().flatten().collect();
+        (!notes.is_empty()).then(|| Self::output(&notes.join("\n\n")))
+    }
+
+    fn mode(tools: &Path) -> Option<String> {
+        let home = DevHome::of(tools);
+        let told_file = home.join("state/chat-mode-told");
+        let told = std::fs::read_to_string(&told_file).ok();
+        let now = crate::away::Away::here().mode();
+        let note = crate::topics::mode_note(
+            now.as_deref(),
+            told.as_deref().map(str::trim).filter(|t| !t.is_empty()),
+            &home.join("topics"),
+        );
+        match &now {
+            Some(_) => {
+                let _ = std::fs::write(&told_file, "away");
+            }
+            None => {
+                let _ = std::fs::remove_file(&told_file);
+            }
+        }
+        note
     }
 
     pub fn main(tools: &Path) -> i32 {

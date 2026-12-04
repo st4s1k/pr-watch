@@ -14,3 +14,5 @@ With none yet, it is the middle of the finished builds (see "By size has a Plan 
 The Lanes card opens with a small table over the items shipped in the last 14 days. Its columns are Size, Items,
 Estimate and Real. A split item in a lane's sum counts once. One being built counts nothing.
 The maintainer, 2026-12-01, said: "gotta check if it's right somehow afterwards and improve estimations somehow if wrong".
+
+Then (2026-12-04). Under 5 shipped items of a size, the estimate is the larger of its old value and the real middle of the size. A build alone costs less than a whole item, and the code has no size step.

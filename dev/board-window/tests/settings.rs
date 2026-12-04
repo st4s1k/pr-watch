@@ -2,6 +2,7 @@ use crate::common;
 use common::saved;
 use common::{drawn_from, fold, keychain, texts_and_dots, Tools, WIDE};
 use egui_kittest::kittest::{NodeT, Queryable};
+use prw_dev::reader::agy::Keys;
 use prw_dev::reader::settings::{self, RunsWhere, Settings, Source};
 use prw_dev::reader::{Kept, Moment};
 use prw_dev::Board;
@@ -243,7 +244,7 @@ fn a_source_set_to_antigravity_marks_the_list_stale() {
     assert_eq!(read_in(&t).jobs["docsweep"].source, Ok(Source::Antigravity));
     assert_eq!(
         read_in(&t).agy.names().len(),
-        2,
+        4,
         "the kept list stays until the new read"
     );
     set("model", "gemini-3.8-flash");
@@ -312,19 +313,21 @@ fn the_switches_until_and_used_up_read() {
     assert_eq!(read_in(&t).antigravity_why, "");
     t.file("state/antigravity-key-why", "billing\n");
     assert_eq!(read_in(&t).antigravity_why, "billing");
-    assert!(!read_in(&t).antigravity_no_key, "no list was read yet");
-    let no_key = json!({"at": 1, "err": prw_dev::reader::agy::NO_KEY, "models": []});
-    t.file("state/agy-models.json", &no_key.to_string());
-    assert!(
-        !read_in(&t).antigravity_no_key,
-        "on the sign-in no key is needed"
+    assert_eq!(
+        read_in(&t).agy.keys,
+        Keys::default(),
+        "no list was read yet"
     );
-    t.file("state/antigravity-key", "x");
-    assert!(read_in(&t).antigravity_key);
-    assert!(read_in(&t).antigravity_no_key);
-    std::fs::remove_file(t.path().join("state/antigravity.on")).unwrap();
-    assert!(!read_in(&t).antigravity_no_key, "the switch is off");
-    t.file("state/antigravity.on", "");
+    let keys = json!({"at": 1, "err": "", "models": [], "keys": {"gemini": true, "claude": false}});
+    t.file("state/agy-models.json", &keys.to_string());
+    assert_eq!(
+        read_in(&t).agy.keys,
+        Keys {
+            gemini: true,
+            claude: false
+        },
+        "the keys the list was read with"
+    );
     t.file(
         "state/api-credit.json",
         r#"{"spent": 1, "used_up_at": "2026-10-25T09:23:28.286Z"}"#,
@@ -546,16 +549,25 @@ fn settings_source_of_an_order_row_is_its_first_ready_step() {
     let asked = |lane: &str| vec![lane.to_string(), "--source".to_string()];
     let first = || SettingsLine::at(t.path(), &asked("tools"));
     assert_eq!(first(), "subscription");
-    t.file("state/api-key.on", "x");
     t.file("state/antigravity.on", "x");
+    assert_eq!(first(), "antigravity");
+    t.file("state/api-key.on", "x");
+    assert_eq!(first(), "antigravity");
+    std::fs::remove_file(t.path().join("state/antigravity.on")).unwrap();
+    assert_eq!(
+        first(),
+        "subscription",
+        "the default order puts the subscription before the credit"
+    );
+    t.file(
+        "state/sources.json",
+        r#"{"plan":["api","subscription"],"build":["api","subscription"],"order_version":2}"#,
+    );
     assert_eq!(first(), "api");
     t.file(
         "state/api-credit.json",
         &json!({"used_up_at": jiff::Timestamp::now().to_string()}).to_string(),
     );
-    assert_eq!(first(), "antigravity");
-    std::fs::remove_file(t.path().join("state/api-key.on")).unwrap();
-    std::fs::remove_file(t.path().join("state/antigravity.on")).unwrap();
     assert_eq!(first(), "subscription");
 }
 

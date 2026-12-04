@@ -5,6 +5,7 @@ pub struct Keychain;
 impl Keychain {
     pub const API_KEY: &'static str = "pr-watch-api-key";
     pub const GEMINI_KEY: &'static str = "prw-gemini-api-key";
+    pub const AGY_CLAUDE_KEY: &'static str = "prw-agy-claude-api-key";
 
     pub fn read(service: &str) -> String {
         let user = std::env::var("USER").unwrap_or_default();

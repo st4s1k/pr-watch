@@ -2,15 +2,54 @@ use super::ends::Ends;
 use super::reset::Reset;
 use super::Settings;
 use crate::reader::agy::AgyCatalog;
+use crate::reader::sources::{Pool, Step, Way};
 use jiff::Timestamp;
 use num_traits::ToPrimitive;
 use regex::Regex;
-use std::path::Path;
+use serde_json::{json, Value};
 use std::sync::LazyLock;
 
 const REST: i64 = 3600;
-pub const KEY_FLAG: &str = "antigravity-key";
-pub const SETTINGS: &str = r#"{"modelProvider":"gemini"}"#;
+
+pub struct Orchestrator {
+    pub id: &'static str,
+    pub planner: &'static str,
+    pub executor: &'static str,
+    pub efforts: &'static [&'static str],
+}
+
+pub const ORCHESTRATORS: [Orchestrator; 2] = [
+    Orchestrator {
+        id: "gemini-pro-orchestrator-neon",
+        planner: "Gemini 4 Neon",
+        executor: "Gemini 4 Hydrogen",
+        efforts: &["low", "medium", "high", "xhigh"],
+    },
+    Orchestrator {
+        id: "gemini-pro-orchestrator",
+        planner: "Gemini 4 Carbon",
+        executor: "Gemini 4 Hydrogen",
+        efforts: &["low", "medium", "high"],
+    },
+];
+
+impl Orchestrator {
+    fn label_of(&self, effort: &str) -> &'static str {
+        let level = if self.efforts.contains(&effort) {
+            effort
+        } else if effort == "max" {
+            self.efforts.last().copied().unwrap_or("high")
+        } else {
+            "high"
+        };
+        match level {
+            "low" => "Low",
+            "medium" => "Medium",
+            "xhigh" => "XHigh",
+            _ => "High",
+        }
+    }
+}
 
 pub const AGY_GOES_ON: &str =
     "A first session stopped partway: look at the folder's state, then go on.";
@@ -31,13 +70,45 @@ impl Agy {
         model.starts_with("gemini-")
     }
 
-    pub fn offered(model: &str, key: bool) -> bool {
-        !model.contains("orchestrator")
-            && (Self::is_gemini(model) || (!key && model.starts_with("claude-")))
+    pub fn on_key(step: &Step) -> bool {
+        *step == Step::Agy(Pool::Gemini, Way::Api)
     }
 
-    pub fn keyed(state: &Path) -> bool {
-        state.join(KEY_FLAG).exists()
+    pub fn bin(step: &Step) -> &'static str {
+        if Self::on_key(step) {
+            "agy-key"
+        } else {
+            "agy"
+        }
+    }
+
+    pub fn orchestrator(model: &str) -> Option<&'static Orchestrator> {
+        ORCHESTRATORS.iter().find(|o| o.id == model)
+    }
+
+    pub fn offered(model: &str) -> bool {
+        (!model.contains("orchestrator") || Self::orchestrator(model).is_some())
+            && Pool::of_model(model).is_some()
+    }
+
+    pub fn orchestrator_settings(model: &str, effort: &str) -> Option<Value> {
+        let o = Self::orchestrator(model)?;
+        let label = o.label_of(effort);
+        Some(json!({
+            "planner": format!("{} ({label})", o.planner),
+            "executor": format!("{} ({label})", o.executor),
+        }))
+    }
+
+    pub fn settings_of(step: &Step, model: &str, effort: &str) -> Option<String> {
+        let mut all = serde_json::Map::new();
+        if Self::on_key(step) {
+            all.insert("modelProvider".into(), json!("gemini"));
+        }
+        if let Some(orchestrator) = Self::orchestrator_settings(model, effort) {
+            all.insert("orchestrator".into(), orchestrator);
+        }
+        (!all.is_empty()).then(|| Value::Object(all).to_string())
     }
 
     pub fn effort<'a>(agy_model: &str, s: &'a Settings, cat: &AgyCatalog) -> &'a str {
@@ -56,6 +127,7 @@ impl Agy {
         model: &str,
         s: &Settings,
         cat: &AgyCatalog,
+        step: &Step,
     ) -> Vec<String> {
         let mut args = vec!["-p".to_string(), prompt.to_string()];
         if !conversation.is_empty() {
@@ -70,14 +142,15 @@ impl Agy {
             ]
             .map(String::from),
         );
-        if cat.key {
-            args.extend(["--settings", SETTINGS].map(String::from));
+        let effort = Self::effort(model, s, cat);
+        if let Some(settings) = Self::settings_of(step, model, &s.effort) {
+            args.extend(["--settings".to_string(), settings]);
         }
         args.push("--model".to_string());
-        let takes_effort = cat
-            .efforts_of(model)
-            .is_none_or(|efforts| !efforts.is_empty());
-        let effort = Self::effort(model, s, cat);
+        let takes_effort = Self::orchestrator(model).is_none()
+            && cat
+                .efforts_of(model)
+                .is_none_or(|efforts| !efforts.is_empty());
         args.push(model.to_string());
         if takes_effort {
             args.extend(["--effort", effort].map(String::from));

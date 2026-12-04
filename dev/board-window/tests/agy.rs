@@ -1,4 +1,5 @@
-use prw_dev::reader::agy::{self, AcpConfig, AgyCatalog, AgyConfig, RecordedConfig};
+use prw_dev::reader::agy::{self, AcpConfig, AgyCatalog, AgyConfig, Keys, RecordedConfig};
+use prw_dev::reader::sources::Pool;
 use prw_dev::Error;
 use serde_json::{json, Value};
 use std::fs;
@@ -14,7 +15,18 @@ const ASKED: [&str; 5] = [
     "Claude Sonnet 5.5",
     "GPT-OSS 120B (Medium)",
 ];
-const NAMES: [&str; 2] = ["Gemini 4 Argon", "Gemini 3.8 Flash"];
+const LISTED: [&str; 4] = [
+    "Gemini 4 Argon",
+    "Gemini 3.8 Flash",
+    "Claude Opus 5.5",
+    "Claude Sonnet 5.5",
+];
+const FALLBACK: [&str; 4] = [
+    "Claude Sonnet 5.5",
+    "Claude Opus 5.5",
+    "Gemini 4 Argon",
+    "Gemini 3.8 Flash",
+];
 
 fn reply(text: &str) -> Value {
     serde_json::from_str(text).unwrap()
@@ -44,15 +56,15 @@ fn the_catalog_holds_every_model_once_by_its_name_with_its_efforts() {
         .unwrap();
     options.push(options[1].clone());
     let mut config = RecordedConfig::new(twice, &[("gpt-oss-120b-medium", reply(SET_GPT))]);
-    let cat = AgyCatalog::read(&mut config, true).unwrap();
-    assert_eq!(cat.names(), NAMES);
+    let cat = AgyCatalog::read(&mut config).unwrap();
+    assert_eq!(cat.names(), LISTED);
     assert_eq!(cat.why_fallback, None);
     assert_eq!(
         (
             cat.value_of("Gemini 3.8 Flash"),
             cat.name_of("claude-opus-5-5")
         ),
-        (Some("gemini-3.8-flash"), None)
+        (Some("gemini-3.8-flash"), Some("Claude Opus 5.5"))
     );
     assert_eq!(
         cat.efforts_of("gemini-3.8-flash"),
@@ -64,26 +76,27 @@ fn the_catalog_holds_every_model_once_by_its_name_with_its_efforts() {
         "a model agy does not list"
     );
     let asked: Vec<Option<&str>> = config.asked.iter().map(Option::as_deref).collect();
-    let each = [None, Some("gemini-4-argon"), Some("gemini-3.8-flash")];
-    assert_eq!(
-        asked, each,
-        "the list once, then each model the key offers once"
-    );
+    let each = [
+        None,
+        Some("gemini-4-argon"),
+        Some("gemini-3.8-flash"),
+        Some("claude-opus-5-5"),
+        Some("claude-sonnet-5-5"),
+    ];
+    assert_eq!(asked, each, "the list once, then each model it offers once");
 }
 
 #[test]
-fn the_catalog_keeps_only_the_gemini_models_a_key_offers() {
+fn one_list_holds_the_claude_and_gemini_models_and_the_two_orchestrators_but_no_gpt() {
     let all = [
         ("claude-opus-5-5", "Claude Opus 5.5"),
         ("claude-sonnet-5-5", "Claude Sonnet 5.5"),
         ("gpt-oss-120b-medium", "GPT-OSS 120B (Medium)"),
-        ("gemini-pro-orchestrator-g1-pro", "Orchestrator (Pro)"),
-        ("gemini-pro-orchestrator-g1-neon", "Orchestrator (Neon)"),
-        ("gemini-pro-orchestrator-g1-argon", "Orchestrator (Argon)"),
+        ("gemini-pro-orchestrator-argon", "Orchestrator (Argon)"),
+        ("gemini-pro-orchestrator-neon", "Orchestrator (Neon)"),
+        ("gemini-pro-orchestrator", "Orchestrator (Carbon)"),
         ("gemini-4-neon", "Gemini 4 Neon"),
         ("gemini-4-argon", "Gemini 4 Argon"),
-        ("gemini-4-hydrogen", "Gemini 4 Hydrogen"),
-        ("gemini-4-helium", "Gemini 4 Helium"),
         ("gemini-3.8-flash", "Gemini 3.8 Flash"),
     ];
     let mut listed = reply(NEW);
@@ -91,67 +104,62 @@ fn the_catalog_keeps_only_the_gemini_models_a_key_offers() {
         .iter()
         .map(|(value, name)| json!({"value": value, "name": name}))
         .collect::<Vec<_>>());
-    let cat = AgyCatalog::read(&mut RecordedConfig::new(listed.clone(), &[]), true).unwrap();
-    let gemini = [
-        "Gemini 4 Neon",
-        "Gemini 4 Argon",
-        "Gemini 4 Hydrogen",
-        "Gemini 4 Helium",
-        "Gemini 3.8 Flash",
-    ];
-    assert_eq!(cat.names(), gemini);
-    let old = json!({"at": 5, "err": "", "models": all.iter().map(|(value, name)| json!({"value": value, "name": name, "efforts": ["low"]})).collect::<Vec<_>>()});
-    assert_eq!(
-        agy::cached(Some(&old.to_string()), true).names(),
-        cat.names()
-    );
-    let only = json!({"at": 5, "err": "", "models": [{"value": "claude-opus-5-5", "name": "Claude Opus 5.5", "efforts": ["low"]}]});
-    assert_eq!(
-        agy::cached(Some(&only.to_string()), true).names(),
-        NAMES,
-        "no Gemini model left: the fallback list"
-    );
-    let none = json!({"jsonrpc": "2.0", "id": 2, "result": {"sessionId": "s-1", "configOptions": [{"id": "model", "options": [{"value": "claude-opus-5-5", "name": "Claude Opus 5.5"}]}]}});
-    assert!(
-        AgyCatalog::read(&mut RecordedConfig::new(none, &[]), true).is_err(),
-        "a list with no Gemini model is no list"
-    );
-}
-
-#[test]
-fn on_the_sign_in_the_catalog_lists_the_claude_models_and_gemini_but_no_orchestrator_or_gpt() {
-    let all = [
-        ("claude-opus-5-5", "Claude Opus 5.5"),
-        ("claude-sonnet-5-5", "Claude Sonnet 5.5"),
-        ("gpt-oss-120b-medium", "GPT-OSS 120B (Medium)"),
-        ("gemini-pro-orchestrator-g1-pro", "Orchestrator (Pro)"),
-        ("gemini-4-neon", "Gemini 4 Neon"),
-        ("gemini-3.8-flash", "Gemini 3.8 Flash"),
-    ];
-    let mut listed = reply(NEW);
-    listed["result"]["configOptions"][0]["options"] = json!(all
-        .iter()
-        .map(|(value, name)| json!({"value": value, "name": name}))
-        .collect::<Vec<_>>());
-    let cat = AgyCatalog::read(&mut RecordedConfig::new(listed, &[]), false).unwrap();
+    let cat = AgyCatalog::read(&mut RecordedConfig::new(listed, &[])).unwrap();
     let names = [
         "Claude Opus 5.5",
         "Claude Sonnet 5.5",
+        "Orchestrator (Neon)",
+        "Orchestrator (Carbon)",
         "Gemini 4 Neon",
+        "Gemini 4 Argon",
         "Gemini 3.8 Flash",
     ];
     assert_eq!(cat.names(), names);
-    assert!(!cat.key);
-    let old = json!({"at": 5, "err": "", "models": all.iter().map(|(value, name)| json!({"value": value, "name": name, "efforts": ["low"]})).collect::<Vec<_>>()});
     assert_eq!(
-        agy::cached(Some(&old.to_string()), false).names(),
-        names,
-        "the kept list, read for the sign-in"
+        cat.names_of(Pool::Claude),
+        ["Claude Opus 5.5", "Claude Sonnet 5.5"]
     );
     assert_eq!(
-        agy::cached(Some(&old.to_string()), true).names(),
-        ["Gemini 4 Neon", "Gemini 3.8 Flash"],
-        "the same kept list, read for the key"
+        cat.names_of(Pool::Gemini),
+        [
+            "Orchestrator (Neon)",
+            "Orchestrator (Carbon)",
+            "Gemini 4 Neon",
+            "Gemini 4 Argon",
+            "Gemini 3.8 Flash"
+        ]
+    );
+    assert!(cat.lists("claude-opus-5-5") && cat.lists("gemini-4-neon"));
+    assert!(cat.lists("gemini-pro-orchestrator-neon") && cat.lists("gemini-pro-orchestrator"));
+    assert!(
+        !cat.lists("gemini-pro-orchestrator-argon"),
+        "the legacy Orchestrator stays dropped"
+    );
+    assert_eq!(
+        cat.efforts_of("gemini-pro-orchestrator-neon"),
+        Some(&words(&["low", "medium", "high", "xhigh"])[..])
+    );
+    assert_eq!(
+        cat.efforts_of("gemini-pro-orchestrator"),
+        Some(&words(&["low", "medium", "high"])[..]),
+        "Carbon has no XHigh"
+    );
+    assert!(!cat.lists("gpt-oss-120b-medium"));
+    assert!(!cat.lists("gemini-9"), "a read list names what it holds");
+    let old = json!({"at": 5, "err": "", "models": all.iter().map(|(value, name)| json!({"value": value, "name": name, "efforts": ["low"]})).collect::<Vec<_>>()});
+    assert_eq!(
+        agy::cached(Some(&old.to_string())).names(),
+        names,
+        "an old list kept by a past build reads the same"
+    );
+    let claude_only = json!({"at": 5, "err": "", "models": [{"value": "claude-opus-5-5", "name": "Claude Opus 5.5", "efforts": ["low"]}]});
+    let only = agy::cached(Some(&claude_only.to_string()));
+    assert_eq!(only.names(), ["Claude Opus 5.5"], "Claude alone is a list");
+    assert_eq!(only.why_fallback, None);
+    let none = json!({"jsonrpc": "2.0", "id": 2, "result": {"sessionId": "s-1", "configOptions": [{"id": "model", "options": [{"value": "gpt-oss-120b-medium", "name": "GPT"}]}]}});
+    assert!(
+        AgyCatalog::read(&mut RecordedConfig::new(none, &[])).is_err(),
+        "a list with no Claude or Gemini model is no list"
     );
 }
 
@@ -167,11 +175,7 @@ fn a_new_model_option_shows_with_no_code_change() {
         .as_array_mut()
         .unwrap()
         .push(json!({"value": "ultra", "name": "Ultra"}));
-    let cat = AgyCatalog::read(
-        &mut RecordedConfig::new(new, &[("gemini-5-neon", set)]),
-        true,
-    )
-    .unwrap();
+    let cat = AgyCatalog::read(&mut RecordedConfig::new(new, &[("gemini-5-neon", set)])).unwrap();
     assert_eq!(
         cat.names().last().map(String::as_str),
         Some("Gemini 5 Neon")
@@ -188,13 +192,13 @@ fn a_new_model_option_shows_with_no_code_change() {
 fn an_unreadable_reply_gives_the_fallback_and_says_why() {
     let refused =
         json!({"jsonrpc": "2.0", "id": 2, "error": {"code": -32000, "message": "not signed in"}});
-    let why = AgyCatalog::read(&mut RecordedConfig::new(refused, &[]), true)
+    let why = AgyCatalog::read(&mut RecordedConfig::new(refused, &[]))
         .unwrap_err()
         .to_string();
     assert!(why.contains("not signed in"), "{why}");
     let none = json!({"id": 2, "result": {"sessionId": "s-1", "configOptions": []}});
     assert!(
-        AgyCatalog::read(&mut RecordedConfig::new(none, &[]), true).is_err(),
+        AgyCatalog::read(&mut RecordedConfig::new(none, &[])).is_err(),
         "a reply with no model is no list"
     );
 
@@ -208,8 +212,8 @@ fn an_unreadable_reply_gives_the_fallback_and_says_why() {
             "agy: No such file",
         ),
     ] {
-        let cat = agy::cached(text, true);
-        assert_eq!(cat.names(), NAMES, "{text:?}");
+        let cat = agy::cached(text);
+        assert_eq!(cat.names(), FALLBACK, "{text:?}");
         assert!(
             cat.why_fallback.as_deref().is_some_and(|w| w.contains(why)),
             "{text:?}: {:?}",
@@ -225,16 +229,18 @@ fn an_unreadable_reply_gives_the_fallback_and_says_why() {
     let state = t.join("state");
     let now = 1_800_000_000;
     assert!(agy::stale(&state, now), "no file yet");
-    agy::keep_read(&t, AgyCatalog::read(&mut recorded(), true), now);
+    agy::keep_read(&t, AgyCatalog::read(&mut recorded()), now);
     let kept = || {
         agy::cached(
             fs::read_to_string(state.join("agy-models.json"))
                 .ok()
                 .as_deref(),
-            true,
         )
     };
-    assert_eq!((kept().names(), kept().why_fallback), (words(&NAMES), None));
+    assert_eq!(
+        (kept().names(), kept().why_fallback),
+        (words(&LISTED), None)
+    );
     assert!(
         !agy::stale(&state, now + 86_000) && agy::stale(&state, now + 86_401),
         "older than a day"
@@ -246,21 +252,61 @@ fn an_unreadable_reply_gives_the_fallback_and_says_why() {
     );
     assert_eq!(
         (kept().names(), kept().why_fallback),
-        (words(&NAMES), None),
+        (words(&LISTED), None),
         "the old models stay"
     );
     assert!(
         !agy::stale(&state, now + 86_401 + 299) && agy::stale(&state, now + 86_401 + 301),
         "a failed read is tried again after 5 min"
     );
-    agy::keep_read(&t, AgyCatalog::read(&mut recorded(), true), now + 90_000);
+    agy::keep_read(&t, AgyCatalog::read(&mut recorded()), now + 90_000);
     assert!(!agy::stale(&state, now + 90_010));
     agy::mark_stale(&state);
     assert!(
         agy::stale(&state, now + 90_010),
         "marked: read again at once"
     );
-    assert_eq!(kept().names(), NAMES, "its models stay till the new read");
+    assert_eq!(kept().names(), LISTED, "its models stay till the new read");
+}
+
+#[test]
+fn the_keychain_keys_are_recorded_with_the_list_and_kept_when_a_read_fails() {
+    let t = tools("keys-kept");
+    let state = t.join("state");
+    let mut cat = AgyCatalog::read(&mut recorded()).unwrap();
+    cat.keys = Keys {
+        gemini: true,
+        claude: false,
+    };
+    agy::keep_read(&t, Ok(cat), 1_800_000_000);
+    let kept = || {
+        agy::cached(
+            fs::read_to_string(state.join("agy-models.json"))
+                .ok()
+                .as_deref(),
+        )
+    };
+    assert_eq!(
+        kept().keys,
+        Keys {
+            gemini: true,
+            claude: false
+        }
+    );
+    agy::keep_read(
+        &t,
+        Err(Error::Failed("agy acp: no answer in 8 s".into())),
+        1_800_090_000,
+    );
+    assert_eq!(
+        kept().keys,
+        Keys {
+            gemini: true,
+            claude: false
+        },
+        "a failed read keeps the keys it knew"
+    );
+    assert_eq!(agy::cached(None).keys, Keys::default());
 }
 
 #[test]
@@ -269,13 +315,12 @@ fn the_acp_reader_asks_in_order_and_gives_up_at_its_limit() {
     fs::write(t.join("new.json"), NEW).unwrap();
     fs::write(t.join("set.json"), SET_GPT).unwrap();
     let script = r#"read a; echo "$a" >> asked; echo '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1}}'
-read a; echo "$a" >> asked; echo '{"jsonrpc":"2.0","id":2,"result":{}}'
-read a; echo "$a" >> asked; echo '{"jsonrpc":"2.0","method":"session/update","params":{}}'; cat new.json
-read a; echo "$a" >> asked; cat set.json
+read a; echo "$a" >> asked; echo '{"jsonrpc":"2.0","method":"session/update","params":{}}'; sed 's/"id":3,/"id":2,/' new.json
+read a; echo "$a" >> asked; sed 's/"id":4,/"id":3,/' set.json
 read a; echo "$a" >> asked; exec sleep 600"#;
     let call = words(&["sh", "-c", script]);
     let began = Instant::now();
-    let mut config = AcpConfig::start(&call, &t, Duration::from_secs(3), "gem-made-up").unwrap();
+    let mut config = AcpConfig::start(&call, &t, Duration::from_secs(3)).unwrap();
     let first = config.options(None).unwrap();
     assert_eq!(
         first
@@ -313,31 +358,25 @@ read a; echo "$a" >> asked; exec sleep 600"#;
             .collect::<Vec<_>>(),
         [
             "initialize",
-            "authenticate",
             "session/new",
             "session/set_config_option",
             "session/set_config_option"
-        ]
+        ],
+        "no authenticate"
     );
     assert_eq!(
         asked[0]["params"],
         json!({"protocolVersion": 1, "clientCapabilities": {}})
     );
-    assert_eq!(asked[1]["params"], json!({"methodId": "gemini-api-key"}));
     assert_eq!(
-        asked[2]["params"],
+        asked[1]["params"],
         json!({"cwd": t.display().to_string(), "mcpServers": []})
     );
     assert_eq!(
-        asked[3]["params"],
+        asked[2]["params"],
         json!({"sessionId": "s-1", "configId": "model", "value": "gpt-oss-120b-medium"})
     );
-    let none = AcpConfig::start(
-        &words(&["no-such-agy-program"]),
-        &t,
-        Duration::from_secs(3),
-        "gem-made-up",
-    );
+    let none = AcpConfig::start(&words(&["no-such-agy-program"]), &t, Duration::from_secs(3));
     assert!(
         none.is_err(),
         "a program that is not there is an error, not a hang"
@@ -345,14 +384,14 @@ read a; echo "$a" >> asked; exec sleep 600"#;
 }
 
 #[test]
-fn the_acp_reader_on_the_sign_in_gives_agy_no_key_and_asks_no_authenticate() {
+fn the_acp_reader_gives_agy_no_key_and_asks_no_authenticate() {
     let t = tools("acp-signin");
     let script = r#"echo "key=${GEMINI_API_KEY-none}" >> got
 read a; echo "$a" >> asked; echo '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1}}'
 read a; echo "$a" >> asked; echo '{"jsonrpc":"2.0","id":2,"result":{"sessionId":"s-1"}}'
 read a; echo "$a" >> asked"#;
     let call = words(&["sh", "-c", script]);
-    let mut config = AcpConfig::start(&call, &t, Duration::from_secs(3), "").unwrap();
+    let mut config = AcpConfig::start(&call, &t, Duration::from_secs(3)).unwrap();
     let _ = config.options(None);
     drop(config);
     let asked = fs::read_to_string(t.join("asked")).unwrap();
@@ -365,23 +404,7 @@ read a; echo "$a" >> asked"#;
 }
 
 #[test]
-fn a_refused_authenticate_never_asks_for_a_session() {
-    let t = tools("acp-refused");
-    let script = r#"read a; echo "$a" >> asked; echo '{"jsonrpc":"2.0","id":1,"result":{}}'
-read a; echo "$a" >> asked; echo '{"jsonrpc":"2.0","id":2,"error":{"code":-32000,"message":"no"}}'
-read a && echo "$a" >> asked"#;
-    let call = words(&["sh", "-c", script]);
-    let why = AcpConfig::start(&call, &t, Duration::from_secs(3), "gem-made-up")
-        .err()
-        .expect("a refused sign-in is an error")
-        .to_string();
-    assert!(why.contains("authenticate"), "{why}");
-    let asked = fs::read_to_string(t.join("asked")).unwrap();
-    assert_eq!(asked.lines().count(), 2, "{asked}");
-}
-
-#[test]
-fn the_live_list_starts_agy_on_the_key_only_with_the_key_and_on_the_sign_in_with_none() {
+fn the_live_list_starts_agy_with_no_key_and_never_asks_the_keychain_to_start_it() {
     let t = tools("live-nokey");
     let bin = t.join("bin");
     fs::create_dir_all(&bin).unwrap();
@@ -395,7 +418,7 @@ fn the_live_list_starts_agy_on_the_key_only_with_the_key_and_on_the_sign_in_with
     };
     put(
         "security",
-        "#!/bin/sh\n[ -f \"$HOME/key\" ] || exit 44\ncat \"$HOME/key\"\n".into(),
+        "#!/bin/sh\n[ -f \"$HOME/key-$3\" ] || exit 44\ncat \"$HOME/key-$3\"\n".into(),
     );
     put(
         "agy",
@@ -406,22 +429,46 @@ fn the_live_list_starts_agy_on_the_key_only_with_the_key_and_on_the_sign_in_with
     );
     std::env::set_var("HOME", &t);
     std::env::set_var("PATH", format!("{}:/usr/bin:/bin", bin.display()));
-    assert!(agy::read_live(&t, true).is_err());
-    assert!(!t.join("got").exists(), "no key: agy never started");
-    fs::write(t.join("key"), "gem-made-up\n").unwrap();
-    assert!(
-        agy::read_live(&t, true).is_err(),
-        "the stand-in gives no reply"
-    );
+    std::env::set_var("USER", "me");
+    assert!(agy::read_live(&t).is_err(), "the stand-in gives no reply");
     assert_eq!(
         fs::read_to_string(t.join("got")).unwrap(),
-        "key=gem-made-up\n"
+        "key=none\n",
+        "agy starts with no key, whatever the keychain holds"
     );
-    fs::remove_file(t.join("key")).unwrap();
-    assert!(agy::read_live(&t, false).is_err());
+    fs::write(t.join("key-prw-gemini-api-key"), "gem-made-up\n").unwrap();
+    assert!(agy::read_live(&t).is_err());
     assert_eq!(
         fs::read_to_string(t.join("got")).unwrap(),
-        "key=gem-made-up\nkey=none\n",
-        "on the sign-in agy starts with no key, and the keychain is not asked"
+        "key=none\nkey=none\n",
+        "a key in the keychain is not given to the list"
     );
+}
+
+#[test]
+fn the_keychain_says_which_api_keys_are_there() {
+    let t = tools("keys-read");
+    let bin = t.join("bin");
+    fs::create_dir_all(&bin).unwrap();
+    let path = bin.join("security");
+    fs::write(
+        &path,
+        "#!/bin/sh\n[ -f \"$HOME/key-$3\" ] || exit 44\ncat \"$HOME/key-$3\"\n",
+    )
+    .unwrap();
+    fs::set_permissions(&path, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    std::env::set_var("HOME", &t);
+    std::env::set_var("PATH", format!("{}:/usr/bin:/bin", bin.display()));
+    std::env::set_var("USER", "me");
+    assert_eq!(Keys::in_keychain(), Keys::default());
+    fs::write(t.join("key-prw-gemini-api-key"), "g\n").unwrap();
+    assert_eq!(
+        Keys::in_keychain(),
+        Keys {
+            gemini: true,
+            claude: false
+        }
+    );
+    fs::write(t.join("key-prw-agy-claude-api-key"), "c\n").unwrap();
+    assert_eq!(Keys::in_keychain(), Keys::ALL);
 }

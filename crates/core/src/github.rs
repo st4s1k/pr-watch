@@ -68,7 +68,7 @@ impl Github {
         }
     }
 
-    pub fn read(&self, repo: &Repo, args: &[&str]) -> Result<String, Error> {
+    fn read(&self, repo: &Repo, args: &[&str]) -> Result<String, Error> {
         self.read_on(&repo.host, args)
     }
 

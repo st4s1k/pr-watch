@@ -18,6 +18,7 @@ use serde_json::Value;
 use std::fmt::Write as _;
 
 use crate::claim::Claim;
+use crate::closes::Close;
 use crate::endpass::EndPass;
 use crate::level::Level;
 use crate::lock;
@@ -48,6 +49,7 @@ pub struct SessionWords<'a> {
     branches: &'a dyn Branches,
     git: Option<&'a dyn Git>,
     programs: &'a dyn Programs,
+    close: &'a Close<'a>,
 }
 
 impl<'a> SessionWords<'a> {
@@ -58,6 +60,7 @@ impl<'a> SessionWords<'a> {
         branches: &'a dyn Branches,
         git: Option<&'a dyn Git>,
         programs: &'a dyn Programs,
+        close: &'a Close<'a>,
     ) -> Self {
         Self {
             state_dir,
@@ -66,6 +69,7 @@ impl<'a> SessionWords<'a> {
             branches,
             git,
             programs,
+            close,
         }
     }
 
@@ -74,7 +78,13 @@ impl<'a> SessionWords<'a> {
     }
 
     fn end(&self) -> EndPass<'_> {
-        EndPass::new(self.state_dir, self.reads, self.writes, self.programs)
+        EndPass::new(
+            self.state_dir,
+            self.reads,
+            self.writes,
+            self.programs,
+            self.close,
+        )
     }
 
     fn gh(result: Result<String, prw_core::GithubError>) -> Said {

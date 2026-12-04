@@ -1,7 +1,6 @@
 use std::collections::HashSet;
 
 use prw_core::check::Round;
-use prw_core::github::Github;
 use prw_core::log;
 use prw_core::prkey::PrKey;
 use prw_core::prreads::PrReads;
@@ -18,9 +17,16 @@ use crate::Error;
 const GONE: &str = "the Stale-main guard left pr-watch";
 const SOURCE: &str = "guard";
 
-pub(crate) struct OldGuard;
+pub(crate) struct OldGuard<'a> {
+    reads: &'a dyn PrReads,
+    writes: &'a dyn PrWrites,
+}
 
-impl OldGuard {
+impl<'a> OldGuard<'a> {
+    pub(crate) fn of(reads: &'a dyn PrReads, writes: &'a dyn PrWrites) -> Self {
+        Self { reads, writes }
+    }
+
     fn file(state_dir: &StateDir) -> std::path::PathBuf {
         state_dir.config().with_file_name("tidied-repos.json")
     }
@@ -72,11 +78,11 @@ impl OldGuard {
         lockline::of(Self::text(review).trim_start()).is_some()
     }
 
-    fn decisive<'a>(
-        reviews: &'a [Value],
+    fn decisive<'v>(
+        reviews: &'v [Value],
         me: &str,
         keep: impl Fn(&Value) -> bool,
-    ) -> Vec<&'a Value> {
+    ) -> Vec<&'v Value> {
         let mut found: Vec<&Value> = reviews
             .iter()
             .filter(|one| {
@@ -139,7 +145,7 @@ impl OldGuard {
         })
     }
 
-    fn stale<'a>(found: &'a Value, me: &str) -> Vec<(&'a str, &'static str)> {
+    fn stale<'v>(found: &'v Value, me: &str) -> Vec<(&'v str, &'static str)> {
         let ours = |one: &Value| one["author"]["login"].as_str() == Some(me);
         let reviews = found["reviews"]["nodes"]
             .as_array()
@@ -185,13 +191,12 @@ impl OldGuard {
         said.join(", ")
     }
 
-    fn tidy(repo: &Repo, number: u64) -> Result<bool, Error> {
+    fn tidy(&self, repo: &Repo, number: u64) -> Result<bool, Error> {
         let at = format!("{} PR {number}", repo.name);
-        let github = Github::find()?;
-        let (released, waits) = Self::holds(&github.reviews(repo, number)?, &repo.me);
+        let (released, waits) = Self::holds(&self.reads.reviews(repo, number)?, &repo.me);
         if !released.is_empty() {
             for id in &released {
-                github
+                self.writes
                     .dismiss(repo, number, &id.to_string(), &format!("released: {GONE}"))
                     .landed()?;
             }
@@ -201,10 +206,10 @@ impl OldGuard {
                 ids.join(", ")
             ));
         }
-        let found = github.nodes(repo, number)?;
+        let found = self.reads.nodes(repo, number)?;
         let folds = Self::stale(&found, &repo.me);
         for (id, _) in &folds {
-            github.minimize(repo, id).landed()?;
+            self.writes.minimize(repo, id).landed()?;
         }
         if !folds.is_empty() {
             let kinds: Vec<&str> = folds.iter().map(|(_, kind)| *kind).collect();
@@ -213,7 +218,7 @@ impl OldGuard {
         Ok(waits)
     }
 
-    pub(crate) fn sweep(round: &mut Round) {
+    pub(crate) fn sweep(&self, round: &mut Round) {
         let (state_dir, repos) = (round.state_dir, round.read_well());
         let found = Pictures::found(round.found);
         let mut swept = Self::done(state_dir);
@@ -232,7 +237,7 @@ impl OldGuard {
             numbers.sort_unstable();
             let mut clean = true;
             for number in numbers {
-                match Self::tidy(repo, number) {
+                match self.tidy(repo, number) {
                     Ok(waits) => clean &= !waits,
                     Err(why) => {
                         clean = false;
@@ -265,3 +270,7 @@ impl OldGuard {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/oldguard.rs"]
+mod tests;

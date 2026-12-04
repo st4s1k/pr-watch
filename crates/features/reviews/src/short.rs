@@ -1,30 +1,19 @@
-use prw_core::door;
-use prw_core::github::Github;
 use prw_core::keep;
 use prw_core::log;
-use prw_core::pass::PassEvent;
 use prw_core::prkey::PrKey;
-use prw_core::prwrites::PrWrites;
 use prw_core::session;
-use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::table::Who;
 use prw_core::wire::{refused, Failure};
-use prw_pr::engine::{Ctx, PASS, PASS_SHORT};
+use prw_pr::engine::{Ctx, PASS_SHORT};
 use prw_pr::picture::Picture;
 use serde::{Deserialize, Serialize};
 
 use crate::act::Act;
-use crate::closes::Close;
-use crate::hung::Hung;
 use crate::level::Level;
 use crate::pass::ReviewPass;
 use crate::queue::Entry;
 use crate::rules::Rules;
-use crate::view::View;
-use prw_core::programs::HostPrograms;
-use prw_core::session::sessionhost::SessionHost;
 use prw_pr::request::PullRequest;
 
 const DONE: &str = "short-done";
@@ -33,7 +22,7 @@ pub(crate) const COMMENT: &str = "short-comment";
 #[derive(Deserialize, Serialize)]
 pub(crate) struct Left {
     pub id: String,
-    run: i64,
+    pub(crate) run: i64,
 }
 
 impl Left {
@@ -44,11 +33,11 @@ impl Left {
         })
     }
 
-    fn is_of(&self, run: i64) -> bool {
+    pub(crate) fn is_of(&self, run: i64) -> bool {
         run != 0 && self.run == run
     }
 
-    fn text(&self) -> String {
+    pub(crate) fn text(&self) -> String {
         serde_json::to_string(self).unwrap_or_default()
     }
 }
@@ -209,84 +198,6 @@ impl Kind {
                 self.noun
             ))),
         }
-    }
-
-    pub fn replace(
-        &self,
-        ctx: &mut Ctx,
-        state_dir: &StateDir,
-        repo: &Repo,
-        pr: &PrKey,
-        body: &str,
-    ) -> Result<String, Failure> {
-        if !Github::find().is_ok_and(|github| {
-            let login = prw_errors::Login {
-                state_dir,
-                repo,
-                account: &github,
-            };
-            login.confirmed()
-        }) {
-            return Err(refused(
-                "not posted: gh does not post as you on this host".to_string(),
-            ));
-        }
-        let key = pr.to_string();
-        let at = format!("{}/{key}", self.key);
-        let earlier = keep::Keep::on(ctx.conn)
-            .note_get(COMMENT, &at)?
-            .map(|raw| Left::read(&raw));
-        let run = door::Kept::read(ctx.conn, PASS, &key)?.map_or(0, |kept| kept.since);
-        if let Some(left) = earlier.as_ref().filter(|left| left.is_of(run)) {
-            let said = format!("{key}: the {} is already posted ({})", self.noun, left.id);
-            return Ok(format!("{said}\n"));
-        }
-        let github = Github::find().map_err(|why| refused(format!("not posted: {why}")))?;
-        let id = github
-            .note(repo, pr.number(), body)
-            .landed()
-            .map_err(|why| refused(format!("not posted: {why}")))?;
-        keep::Keep::on(ctx.conn).note_put(
-            COMMENT,
-            &at,
-            &Left {
-                id: id.clone(),
-                run,
-            }
-            .text(),
-        )?;
-        let mut said = format!("{key}: the {} posted as one PR comment ({id})", self.noun);
-        if let Some(old) = earlier {
-            match github.delete_comment(repo, &old.id).landed() {
-                Ok(_) => said.push_str(", the earlier one deleted"),
-                Err(why) => log::action(&format!(
-                    "{key}: the earlier {} comment was not deleted: {why}",
-                    self.noun
-                )),
-            }
-        }
-        log::action(&said);
-        Ok(format!("{said}\n"))
-    }
-
-    pub fn finish(
-        ctx: &mut Ctx,
-        state_dir: &StateDir,
-        key: &str,
-        session: &str,
-    ) -> Result<(), Failure> {
-        let pass = ReviewPass::of(key);
-        if pass.state(ctx)?.as_deref() != Some("running") {
-            return Ok(());
-        }
-        let head = Hung::ended_head(ctx, key)?;
-        pass.advance(ctx, PassEvent::Done, Who::Session(session))?;
-        pass.ended_on(ctx, &head)?;
-        View::write(
-            ctx,
-            state_dir,
-            &Close::of(state_dir, &SessionHost::new(state_dir), &HostPrograms),
-        )
     }
 }
 

@@ -253,6 +253,21 @@ fn the_diff_between_two_heads_holds_only_the_new_commit() {
 }
 
 #[test]
+fn diff_working_shows_unstaged_and_staged_changes_against_a_commit() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    let base = git.head(&work).expect("the head");
+    repos.commit(&work, "a.txt", "committed");
+    std::fs::write(work.join("a.txt"), "unstaged").expect("a file");
+    std::fs::write(work.join("b.txt"), "staged").expect("a file");
+    repos.run(&work, &["add", "b.txt"]);
+    let diff = git.diff_working(&work, &base).expect("a diff");
+    assert!(diff.contains("+unstaged"), "{diff}");
+    assert!(diff.contains("+staged"), "{diff}");
+    assert!(!diff.contains("+committed"), "{diff}");
+}
+
+#[test]
 fn a_file_is_shown_at_a_commit_and_a_missing_one_is_an_error() {
     let repos = Repos::new();
     let (git, work) = (&repos.git, repos.work());

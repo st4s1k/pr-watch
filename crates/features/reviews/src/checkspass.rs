@@ -8,6 +8,7 @@ use prw_pr::engine::Ctx;
 use std::fmt::Write as _;
 
 use crate::short::Kind;
+use crate::shortpost::ShortPost;
 
 const FILE: &str = "checks.md";
 const NAMES: &str = "checks-names";
@@ -130,20 +131,20 @@ impl ChecksPass {
 
     pub fn end(
         ctx: &mut Ctx,
-        state_dir: &StateDir,
+        post: &ShortPost,
         repo: &Repo,
         pr: &PrKey,
         session: &str,
         none: bool,
     ) -> Result<String, Failure> {
-        let said = Self::post(ctx, state_dir, repo, pr, session, none)?;
-        Kind::finish(ctx, state_dir, &pr.to_string(), session)?;
+        let said = Self::post(ctx, post, repo, pr, session, none)?;
+        post.finish(ctx, &pr.to_string(), session)?;
         Ok(said)
     }
 
     fn post(
         ctx: &mut Ctx,
-        state_dir: &StateDir,
+        post: &ShortPost,
         repo: &Repo,
         pr: &PrKey,
         session: &str,
@@ -157,7 +158,7 @@ impl ChecksPass {
         let Some(names) = keep::Keep::on(ctx.conn).note_get(NAMES, &key)? else {
             return Ok("no failing check any more: nothing posted\n".into());
         };
-        let file = Kind::file_of(state_dir, session, FILE);
+        let file = Kind::file_of(post.state_dir, session, FILE);
         let text = std::fs::read_to_string(&file)
             .map_err(|_| refused(format!("no file {}: write it first", file.display())))?;
         if text.trim().is_empty() {
@@ -188,7 +189,7 @@ impl ChecksPass {
             &head[..head.len().min(7)],
             folds.join("\n\n")
         );
-        let said = Self::kind().replace(ctx, state_dir, repo, pr, &body)?;
+        let said = post.replace(Self::kind(), ctx, repo, pr, &body)?;
         keep::Keep::on(ctx.conn).note_del(NAMES, &key)?;
         Ok(said)
     }

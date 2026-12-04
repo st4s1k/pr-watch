@@ -1,5 +1,4 @@
 use prw_core::config::Settings;
-use prw_core::github::Github;
 use prw_core::keep;
 use prw_core::log;
 use prw_core::prkey::PrKey;
@@ -23,17 +22,17 @@ struct Stale<'a> {
 impl Stale<'_> {
     fn take_down(
         &self,
-        github: &Github,
+        writes: &dyn PrWrites,
         repo: &Repo,
         picture: &Picture,
         state_dir: &StateDir,
     ) -> bool {
         let (kind, id) = (self.kind, self.id.as_str());
-        let Err(refused) = github.delete_comment(repo, id).landed() else {
+        let Err(refused) = writes.delete_comment(repo, id).landed() else {
             return true;
         };
         let line = (kind.out_of_date)(&picture.head);
-        let edited = github
+        let edited = writes
             .edit_comment(repo, id, &format!("{OUT_OF_DATE}\n{line}"))
             .landed();
         let Err(not_edited) = edited else {
@@ -65,10 +64,16 @@ impl Stale<'_> {
     }
 }
 
-pub struct Clear;
+pub struct Clear<'a> {
+    writes: Option<&'a dyn PrWrites>,
+}
 
-impl Clear {
-    pub fn run(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
+impl<'a> Clear<'a> {
+    pub fn of(writes: Option<&'a dyn PrWrites>) -> Self {
+        Self { writes }
+    }
+
+    pub fn run(&self, ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
         let settings = Settings::of(state_dir);
         for key in keep::Keep::on(ctx.conn).picture_keys(PR)? {
             let picture = ctx.picture(&key)?;
@@ -80,7 +85,7 @@ impl Clear {
                 continue;
             }
             for kind in &KINDS {
-                Self::clear(ctx, state_dir, &repo, kind, &picture)?;
+                self.clear(ctx, state_dir, &repo, kind, &picture)?;
             }
         }
         Ok(())
@@ -103,6 +108,7 @@ impl Clear {
     }
 
     fn clear(
+        &self,
         ctx: &mut Ctx,
         state_dir: &StateDir,
         repo: &Repo,
@@ -125,12 +131,12 @@ impl Clear {
         if ids.is_empty() {
             return Ok(());
         }
-        let Ok(github) = Github::find() else {
+        let Some(writes) = self.writes else {
             return Ok(());
         };
         let mut down = true;
         for id in ids {
-            down &= Stale { kind, id }.take_down(&github, repo, picture, state_dir);
+            down &= Stale { kind, id }.take_down(writes, repo, picture, state_dir);
         }
         if down && kept.is_some() {
             keep::Keep::on(ctx.conn).note_del(COMMENT, &at)?;
@@ -138,3 +144,7 @@ impl Clear {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "tests/shortclear.rs"]
+mod tests;

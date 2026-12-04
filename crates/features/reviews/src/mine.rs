@@ -6,15 +6,14 @@ use prw_core::statedir::StateDir;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
-use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
+use prw_core::git::{said, Git};
+use prw_core::jirarest::JiraRest;
 use prw_core::keep;
-use prw_core::programs::HostPrograms;
-use prw_core::session::sessionhost::SessionHost;
 use prw_core::session::Kind;
 use prw_core::store::Connection;
 use prw_core::table::Who;
 use prw_core::wire::{refused, Failure};
+use prw_core::GitError;
 use prw_pr::engine::{Ctx, PRIVATE};
 use prw_pr::event::PrEvent;
 use prw_pr::items::{self, ItemRow, FIXED_AT, SUMMARY};
@@ -63,9 +62,31 @@ struct Written {
     decisions: Vec<serde_json::Value>,
 }
 
-pub struct PrivateReview;
+pub struct PrivateReview<'a> {
+    state_dir: &'a StateDir,
+    reads: Option<&'a dyn PrReads>,
+    git: Option<&'a dyn Git>,
+    jira: Option<&'a dyn JiraRest>,
+    close: &'a Close<'a>,
+}
 
-impl PrivateReview {
+impl<'a> PrivateReview<'a> {
+    pub fn of(
+        state_dir: &'a StateDir,
+        reads: Option<&'a dyn PrReads>,
+        git: Option<&'a dyn Git>,
+        jira: Option<&'a dyn JiraRest>,
+        close: &'a Close<'a>,
+    ) -> Self {
+        Self {
+            state_dir,
+            reads,
+            git,
+            jira,
+            close,
+        }
+    }
+
     pub fn first_words(repo: &str, gh_repo: &str, number: &str) -> String {
         format!(
         "This PR is yours: its review is private and nothing goes to GitHub. Start with `prw review self-start {repo} {number}`, \
@@ -156,14 +177,15 @@ impl PrivateReview {
         Ok(found)
     }
 
-    fn change_in(place: &str, base: Option<&str>) -> (String, bool) {
+    fn change_in(&self, place: &str, base: Option<&str>) -> (String, bool) {
         let at = Path::new(place);
         let text = if at.is_dir() {
             let against = base.filter(|head| !head.is_empty()).unwrap_or("HEAD");
-            GitCli::find()
+            self.git
+                .ok_or(GitError::NoGit)
                 .and_then(|git| {
-                    git.run(at, &["diff", against])
-                        .map_err(|failed| prw_core::GitError::Git(prw_core::git::said(failed)))
+                    git.diff_working(at, against)
+                        .map_err(|failed| GitError::Git(said(failed)))
                 })
                 .unwrap_or_else(|why| format!("({why})"))
         } else {
@@ -190,12 +212,13 @@ impl PrivateReview {
     }
 
     pub fn start(
+        &self,
         ctx: &mut Ctx,
-        state_dir: &StateDir,
         key: &str,
         session: &str,
         ticket_lines: impl FnOnce(&Connection, &str, &str) -> Vec<String>,
     ) -> Result<String, Failure> {
+        let state_dir = self.state_dir;
         Self::review_job(ctx, key, session)?;
         Runs::begin(ctx, key, session, runs::PRIVATE_FIRST)?;
         Close::pass_began(ctx, key)?;
@@ -215,7 +238,7 @@ impl PrivateReview {
         let text_only = TextPass::begin(ctx, key, changed.is_some() || refs_marked)?;
         let short = text_only || refs_due.as_ref().is_some_and(|(only, _)| *only);
         if !short {
-            TicketPrint::take(ctx, state_dir, key, &picture.ticket)?;
+            TicketPrint::of(self.jira).take(ctx, key, &picture.ticket)?;
         }
         let rows = ItemRow::list(ctx, key)?;
         let earlier: Vec<&ItemRow> = rows.iter().filter(|row| row.kind == "finding").collect();
@@ -232,12 +255,11 @@ impl PrivateReview {
         if !short {
             let since = Self::since(&picture, decided_at.as_deref());
             if let Some(watched) = Settings::of(state_dir).repo(pr_key.repo()) {
-                for line in PrivateReview::recheck_lines(
+                for line in self.recheck_lines(
                     &watched,
                     &pr_key,
-                    &picture.base,
+                    &picture,
                     since,
-                    &picture.head,
                     decided_at.is_some(),
                     !earlier.is_empty() || changed.is_some() || refs_marked || text_edited,
                 ) {
@@ -299,20 +321,20 @@ impl PrivateReview {
                 .as_ref()
                 .filter(|staged| staged.folder == place)
                 .map(|staged| staged.head.as_str());
-            let (change, cut) = Self::change_in(&place, base);
+            let (change, cut) = self.change_in(&place, base);
             whole &= !cut;
             let _ = writeln!(said, "staged work in {place}:\n{change}");
         }
-        match GitCli::find() {
-            Ok(git) => TreeRead::begin(ctx, &git, key, &picture.head, whole)?,
-            Err(_) => TreeRead::forget(ctx, key)?,
+        match self.git {
+            Some(git) => TreeRead::begin(ctx, git, key, &picture.head, whole)?,
+            None => TreeRead::forget(ctx, key)?,
         }
         Ok(said)
     }
 
     pub fn end<E: std::fmt::Display>(
+        &self,
         ctx: &mut Ctx,
-        state_dir: &StateDir,
         key: &str,
         session: &str,
         file: Option<&str>,
@@ -323,6 +345,7 @@ impl PrivateReview {
             (&[serde_json::Value], i64),
         ) -> Result<Vec<String>, E>,
     ) -> Result<String, Failure> {
+        let state_dir = self.state_dir;
         let job = Self::review_job(ctx, key, session)?;
         let file = file.map_or_else(|| Self::file_of(state_dir, session), PathBuf::from);
         let text = std::fs::read_to_string(&file)
@@ -400,11 +423,7 @@ impl PrivateReview {
                 how,
             },
         );
-        View::write(
-            ctx,
-            state_dir,
-            &Close::of(state_dir, &SessionHost::new(state_dir), &HostPrograms),
-        )?;
+        View::write(ctx, state_dir, self.close)?;
         Ok(format!(
             "{key}: reviewed at {head}, {} open finding(s){}\n",
             open.len(),
@@ -439,7 +458,7 @@ impl PrivateReview {
         &sha[..sha.len().min(7)]
     }
 
-    pub fn since<'a>(picture: &'a Picture, decided_at: Option<&'a str>) -> &'a str {
+    pub fn since<'p>(picture: &'p Picture, decided_at: Option<&'p str>) -> &'p str {
         if picture.private_head.is_empty() {
             decided_at.unwrap_or_default()
         } else {
@@ -452,14 +471,15 @@ impl PrivateReview {
     }
 
     pub fn recheck_lines(
+        &self,
         repo: &Repo,
         pr: &PrKey,
-        base: &str,
+        picture: &Picture,
         since: &str,
-        head: &str,
         decided: bool,
         found: bool,
     ) -> Vec<String> {
+        let (base, head) = (picture.base.as_str(), picture.head.as_str());
         let number = pr.number();
         if !Self::rechecks(since, head, decided) {
             let line = if !since.is_empty() {
@@ -481,9 +501,10 @@ impl PrivateReview {
         )];
         }
         let pass = format!("pass: a recheck since {}", Self::short_sha(since));
-        let ahead = Github::find()
-            .and_then(|github| github.compare(repo, pr.number(), since, head))
-            .is_ok_and(|status| status == "ahead" || status == "identical");
+        let ahead = self
+            .reads
+            .and_then(|reads| reads.compare(repo, pr.number(), since, head).ok())
+            .is_some_and(|status| status == "ahead" || status == "identical");
         let range = if ahead {
             format!(
             "range: `prw read pr {} {number} range {since} {head}` (what changed since the last review)",
@@ -495,3 +516,7 @@ impl PrivateReview {
         vec![pass, range]
     }
 }
+
+#[cfg(test)]
+#[path = "tests/mine.rs"]
+mod tests;

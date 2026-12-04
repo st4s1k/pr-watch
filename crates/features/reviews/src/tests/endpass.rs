@@ -5,6 +5,8 @@ use prw_core::github::{Facts, Why};
 use prw_core::programs::MockPrograms;
 use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;
+use prw_core::session::ClientError;
+use prw_core::sessions::MockSessions;
 use prw_core::store;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
@@ -156,6 +158,7 @@ struct World {
     reads: MockPrReads,
     writes: MockPrWrites,
     programs: MockPrograms,
+    sessions: MockSessions,
 }
 
 impl World {
@@ -177,6 +180,7 @@ impl World {
             reads: MockPrReads::new(),
             writes: MockPrWrites::new(),
             programs: MockPrograms::new(),
+            sessions: Self::sessions(),
         };
         w.running();
         w
@@ -268,9 +272,24 @@ impl World {
             .returning(|_, _, _, _| Wrote::Done(String::new()));
     }
 
+    fn sessions() -> MockSessions {
+        let mut sessions = MockSessions::new();
+        sessions
+            .expect_info()
+            .returning(|id| Err(ClientError::NotRunning(id.into())));
+        sessions
+    }
+
     fn run<T>(&mut self, act: impl FnOnce(&EndPass, &mut Ctx) -> T) -> T {
         let state_dir = StateDir::new(&self.dir);
-        let end = EndPass::new(&state_dir, &self.reads, &self.writes, &self.programs);
+        let close = Close::of(&state_dir, &self.sessions, &self.programs);
+        let end = EndPass::new(
+            &state_dir,
+            &self.reads,
+            &self.writes,
+            &self.programs,
+            &close,
+        );
         let mut ctx = Ctx {
             conn: &mut self.conn,
             state_dir: &state_dir,

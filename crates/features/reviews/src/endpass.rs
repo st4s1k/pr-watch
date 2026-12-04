@@ -5,8 +5,9 @@ use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::statedir::StateDir;
 use std::process::Child;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
+use prw_core::clock;
 use prw_core::github::{ReviewEvent, Thread, Wrote};
 use prw_core::log;
 use prw_core::pass::PassEvent;
@@ -25,7 +26,6 @@ use crate::lockqa::Plan;
 use crate::pass::{Ending, ReviewPass, CARRIED};
 use crate::view::View;
 use crate::Error;
-use prw_core::session::sessionhost::SessionHost;
 
 const ANSWER: Duration = Duration::from_secs(25);
 const ABANDONED: i64 = 120;
@@ -43,6 +43,7 @@ pub struct EndPass<'a> {
     reads: &'a dyn PrReads,
     writes: &'a dyn PrWrites,
     programs: &'a dyn Programs,
+    close: &'a Close<'a>,
 }
 
 impl<'a> EndPass<'a> {
@@ -51,12 +52,14 @@ impl<'a> EndPass<'a> {
         reads: &'a dyn PrReads,
         writes: &'a dyn PrWrites,
         programs: &'a dyn Programs,
+        close: &'a Close<'a>,
     ) -> Self {
         Self {
             state_dir,
             reads,
             writes,
             programs,
+            close,
         }
     }
 
@@ -67,7 +70,6 @@ impl<'a> EndPass<'a> {
             .map_or(ANSWER, Duration::from_millis)
     }
 
-    #[allow(clippy::disallowed_methods)]
     pub fn run(
         &self,
         ctx: &mut Ctx,
@@ -150,10 +152,11 @@ impl<'a> EndPass<'a> {
         }
         let began = pass.ending(ctx)?.map_or(0, |ending| ending.version);
         let mut posting = self.start(pr)?;
-        let ends = Instant::now() + Self::answer_within();
+        let began_at = clock::begin();
+        let within = Self::answer_within();
         loop {
             let posted = !matches!(posting.try_wait(), Ok(None));
-            let late = Instant::now() >= ends;
+            let late = began_at.elapsed() >= within;
             if pass.state(ctx)?.as_deref() == Some("ended") && (posted || late) {
                 return Ok(format!(
                     "{key}: pass ended at {}, verdict {}\n",
@@ -238,12 +241,7 @@ impl<'a> EndPass<'a> {
                 let _ = pass.receipt(ctx, PassEvent::Fail, ending.version, &line.to_string());
             }
         }
-        let host = SessionHost::new(self.state_dir);
-        View::write(
-            ctx,
-            self.state_dir,
-            &Close::of(self.state_dir, &host, self.programs),
-        )
+        View::write(ctx, self.state_dir, self.close)
     }
 
     pub fn resume(&self, ctx: &mut Ctx) {

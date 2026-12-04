@@ -193,11 +193,11 @@ fn fewer_than_10_use_what_there_is() {
 #[test]
 fn falls_back_size_kind_then_size_then_all_then_build_only() {
     let rec = with(vec![
-        ("a".into(), shipped("M", "bug", 1, Some(2.0), 1.0)),
-        ("b".into(), shipped("M", "behaviour", 2, Some(6.0), 1.0)),
+        ("a".into(), shipped("M", "bug", 1, Some(6.0), 1.0)),
+        ("b".into(), shipped("M", "behaviour", 2, Some(2.0), 1.0)),
         ("c".into(), shipped("L", "bug", 3, Some(30.0), 1.0)),
     ]);
-    assert_eq!(estimate(&rec, &[], "M", "bug", ("", "")), Some(2.0));
+    assert_eq!(estimate(&rec, &[], "M", "bug", ("", "")), Some(6.0));
     assert_eq!(estimate(&rec, &[], "M", "feature", ("", "")), Some(4.0));
     assert_eq!(estimate(&rec, &[], "XL", "bug", ("", "")), Some(6.0));
     let built = [Built {
@@ -410,4 +410,111 @@ fn a_missing_estimate_shows_dash_and_stays_out_of_the_median() {
         (s.items, s.estimate.as_str(), s.real.as_str()),
         (2, "–", "0.5 %")
     );
+}
+
+#[test]
+fn four_shipped_l_items_use_at_least_their_real_median() {
+    let rec = with(vec![
+        ("a".into(), shipped("L", "bug", 1, Some(3.5), 0.1)),
+        ("b".into(), shipped("L", "feature", 2, Some(3.9), 0.1)),
+        ("c".into(), shipped("L", "feature", 3, Some(3.91), 0.1)),
+        ("d".into(), shipped("L", "feature", 4, Some(4.2), 0.1)),
+    ]);
+    let built = [Built {
+        units: 0.3,
+        size: "L".into(),
+        kind: "bug".into(),
+        ..Built::default()
+    }];
+    assert_eq!(
+        estimate(&rec, &built, "L", "bug", ("", "")),
+        Some(buildcosts::round(3.905, 2))
+    );
+}
+
+#[test]
+fn one_shipped_xl_item_uses_its_real_cost_over_a_small_build_estimate() {
+    let rec = with(vec![(
+        "a".into(),
+        shipped("XL", "feature", 1, Some(22.43), 0.1),
+    )]);
+    let built = [Built {
+        units: 0.16,
+        size: "XL".into(),
+        kind: "feature".into(),
+        ..Built::default()
+    }];
+    assert_eq!(
+        estimate(&rec, &built, "XL", "feature", ("", "")),
+        Some(22.43)
+    );
+}
+
+#[test]
+fn five_shipped_l_items_keep_todays_estimate() {
+    let rec = with(vec![
+        ("a".into(), shipped("L", "bug", 1, Some(1.0), 0.1)),
+        ("b".into(), shipped("L", "feature", 2, Some(3.5), 0.1)),
+        ("c".into(), shipped("L", "feature", 3, Some(3.9), 0.1)),
+        ("d".into(), shipped("L", "feature", 4, Some(3.91), 0.1)),
+        ("e".into(), shipped("L", "feature", 5, Some(4.2), 0.1)),
+    ]);
+    let low = [Built {
+        units: 0.3,
+        size: "L".into(),
+        kind: "bug".into(),
+        ..Built::default()
+    }];
+    let high = [Built {
+        units: 9.0,
+        size: "L".into(),
+        kind: "bug".into(),
+        ..Built::default()
+    }];
+    assert_eq!(estimate(&rec, &low, "L", "bug", ("", "")), Some(1.0));
+    assert_eq!(estimate(&rec, &high, "L", "bug", ("", "")), Some(1.0));
+}
+
+#[test]
+fn none_shipped_for_size_or_empty_size_stays_unchanged() {
+    let built = [Built {
+        units: 0.3,
+        size: "XL".into(),
+        kind: "bug".into(),
+        ..Built::default()
+    }];
+    assert_eq!(
+        estimate(&Costs::new(), &built, "XL", "bug", ("", "")),
+        Some(0.3)
+    );
+    let rec = with(vec![
+        ("a".into(), shipped("S", "bug", 1, Some(0.2), 0.1)),
+        ("b".into(), shipped("L", "feature", 2, Some(4.0), 0.1)),
+    ]);
+    assert_eq!(estimate(&rec, &built, "XL", "bug", ("", "")), Some(2.1));
+    assert_eq!(estimate(&rec, &built, "", "bug", ("", "")), Some(2.1));
+}
+
+#[test]
+fn an_estimate_above_the_real_median_stays() {
+    let rec = with(vec![
+        ("a".into(), shipped("L", "bug", 1, Some(10.0), 0.1)),
+        ("b".into(), shipped("L", "feature", 2, Some(3.5), 0.1)),
+        ("c".into(), shipped("L", "feature", 3, Some(3.9), 0.1)),
+        ("d".into(), shipped("L", "feature", 4, Some(4.2), 0.1)),
+    ]);
+    assert_eq!(estimate(&rec, &[], "L", "bug", ("", "")), Some(10.0));
+}
+
+#[test]
+fn in_flight_text_for_l_reads_usually_about_the_real_median_in_week_pct() {
+    let rec = with(vec![
+        ("a".into(), shipped("L", "bug", 1, Some(3.5), 0.1)),
+        ("b".into(), shipped("L", "feature", 2, Some(3.9), 0.1)),
+        ("c".into(), shipped("L", "feature", 3, Some(3.91), 0.1)),
+        ("d".into(), shipped("L", "feature", 4, Some(4.2), 0.1)),
+    ]);
+    let usual = estimate(&rec, &[], "L", "bug", ("", ""));
+    let text = crate::flight::FlightPart::this_build_line(Some(0.1), usual, Some(1.0));
+    assert_eq!(text, "about 0.1 %, usually about 3.9 %");
 }

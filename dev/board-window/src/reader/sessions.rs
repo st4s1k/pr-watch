@@ -78,8 +78,8 @@ impl RunsOn {
             On::Antigravity => "Antigravity",
             On::Cloud => "Cloud",
             On::Claude => match self.step.as_deref() {
-                Some("subscription") => "Subscription",
-                Some("api") => "API credit",
+                Some("subscription") => "Claude subscription",
+                Some("api") => "Claude API credit",
                 _ => "Claude",
             },
         };

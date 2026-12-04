@@ -989,9 +989,9 @@ fn the_first_word_names_the_step_the_source_file_holds() {
         (
             r#","step":"subscription""#,
             Some("subscription"),
-            "Subscription",
+            "Claude subscription",
         ),
-        (r#","step":"api""#, Some("api"), "API credit"),
+        (r#","step":"api""#, Some("api"), "Claude API credit"),
         (r#","step":"antigravity""#, Some("antigravity"), "Claude"),
         (r#","step":"other""#, None, "Claude"),
         ("", None, "Claude"),

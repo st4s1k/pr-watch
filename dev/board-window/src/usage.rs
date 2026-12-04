@@ -81,12 +81,12 @@ impl UsageCard {
         }
         match &u.credit {
             Ok(Some(c)) if credit_on || c.week > 0.0 => rows.push(SourceRow {
-                name: "API credit".into(),
+                name: "Claude API credit".into(),
                 words: format!("{} this week · {} since on", money(c.week), money(c.spent)),
                 colour: TEXT2,
             }),
             Err(why) => rows.push(SourceRow {
-                name: "API credit".into(),
+                name: "Claude API credit".into(),
                 words: why.clone(),
                 colour: RED,
             }),

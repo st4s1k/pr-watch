@@ -2126,12 +2126,15 @@ fn an_excluded_subscription_is_skipped_and_never_runs() {
         ..world(&[answered(READY)])
     };
     let end = run(&mut held, "Do it.", "build");
-    assert!(held.calls.is_empty(), "excluded Subscription must not run");
+    assert!(
+        held.calls.is_empty(),
+        "excluded Claude subscription must not run"
+    );
     assert!(end.result.starts_with("FAILED "), "{end:?}");
     assert!(
         held.said
             .iter()
-            .any(|line| line.contains("skipped Subscription sonnet, it is excluded")),
+            .any(|line| line.contains("skipped Claude subscription sonnet, it is excluded")),
         "{:?}",
         held.said
     );
@@ -2365,13 +2368,13 @@ fn a_claude_step_on_a_gemini_base_runs_the_stage_model_and_exclusions_check_it()
         assert_eq!(
             bins(&w),
             ["agy"],
-            "Subscription running mapped opus must be dropped when {excluded_name} is excluded"
+            "Claude subscription running mapped opus must be dropped when {excluded_name} is excluded"
         );
         assert_eq!(end.result, "");
         assert!(
             w.said
                 .iter()
-                .any(|l| l.contains("skipped Subscription opus, it is excluded")),
+                .any(|l| l.contains("skipped Claude subscription opus, it is excluded")),
             "{:?}",
             w.said
         );

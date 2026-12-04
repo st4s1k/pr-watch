@@ -341,7 +341,7 @@ fn the_settings_pickers_and_switches_run_set_setting_api_credit_and_antigravity(
         .unwrap()
         .click();
     settle(&mut h);
-    for name in ["API credit", "antigravity", "antigravity"] {
+    for name in ["Claude API credit", "antigravity", "antigravity"] {
         h.query_all(By::new().label(name).role(Role::Switch))
             .next()
             .unwrap()
@@ -373,7 +373,7 @@ fn the_source_list_offers_three_and_the_foot_has_no_cloud() {
     fold(&mut h, "Settings");
     h.get_by_label("source tools").click();
     settle(&mut h);
-    for source in ["Subscription", "API credit", "Antigravity"] {
+    for source in ["Claude subscription", "Claude API credit", "Antigravity"] {
         assert!(
             h.query_all(By::new().label(source))
                 .any(|n| n.accesskit_node().role() != Role::Label),
@@ -452,7 +452,7 @@ fn the_antigravity_note_shows_a_time_ahead_only() {
     }
     assert_eq!(
         h.get_by_label("source tools").value().as_deref(),
-        Some("Subscription")
+        Some("Claude subscription")
     );
     assert_eq!(
         hover_of(&h, "source tools"),
@@ -497,7 +497,7 @@ fn the_antigravity_note_shows_a_time_ahead_only() {
     fold(&mut h, "Settings");
     assert_eq!(
         h.get_by_label("source tools").value().as_deref(),
-        Some("Subscription")
+        Some("Claude subscription")
     );
     assert_eq!(
         hover_of(&h, "source tools").as_deref(),
@@ -1289,7 +1289,7 @@ fn the_source_dropdown_has_the_six_sources_and_the_table_follows_the_pick() {
     fold(&mut h, "Settings");
     assert_eq!(
         h.get_by_label("by size source").value().as_deref(),
-        Some("Subscription")
+        Some("Claude subscription")
     );
     assert_eq!(
         h.get_by_label("by size plan xl effort").value().as_deref(),
@@ -1300,8 +1300,8 @@ fn the_source_dropdown_has_the_six_sources_and_the_table_follows_the_pick() {
     let labels = [
         "Antigravity Claude subscription",
         "Antigravity Gemini subscription",
-        "Subscription",
-        "API credit",
+        "Claude subscription",
+        "Claude API credit",
         "Antigravity Claude API",
         "Antigravity Gemini API",
     ];
@@ -1350,7 +1350,7 @@ fn the_by_size_hover_says_the_saved_values() {
     fold(&mut h, "Settings");
     assert_eq!(
         hover_of(&h, "tools build effort").as_deref(),
-        Some("By size, Subscription: S Sonnet 5.5 low, M Sonnet 5.5 medium, L Sonnet 5.5 high, XL Opus 5.5 high. Set it under the table.")
+        Some("By size, Claude subscription: S Sonnet 5.5 low, M Sonnet 5.5 medium, L Sonnet 5.5 high, XL Opus 5.5 high. Set it under the table.")
     );
     set(&mut r, |s| {
         s.by_size

@@ -1,5 +1,3 @@
-use std::fs;
-
 use prw_core::config::Settings;
 use prw_core::jira::adf;
 use prw_core::settings::Repo;
@@ -9,6 +7,7 @@ use serde_json::Value;
 
 use crate::mention::Mentions;
 use crate::status::Status;
+use crate::wiki::Wiki;
 use crate::{JiraTracker, Tracker, Word};
 
 const HEADING: &str = "Pull requests";
@@ -30,9 +29,7 @@ impl<'a> Row<'a> {
     pub(crate) fn run(word: &Word, key: &str, pr: &str, file: Option<&str>) -> Reply {
         let remove = word.args().has("--remove");
         let text = match (file, remove) {
-            (Some(file), false) => {
-                Some(fs::read_to_string(file).map_err(|why| usage(format!("{file}: {why}")))?)
-            }
+            (Some(file), false) => Some(Wiki::read(file)?),
             (None, true) => None,
             _ => return Err(usage("row <KEY> <PR> <file>|--remove [--dry-run]")),
         };

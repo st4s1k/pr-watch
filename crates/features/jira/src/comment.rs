@@ -1,5 +1,3 @@
-use std::fs;
-
 use prw_core::github::Github;
 use prw_core::jira::adf;
 use prw_core::prreads::PrReads;
@@ -11,6 +9,7 @@ use serde_json::{json, Value};
 use crate::mention::Mentions;
 use crate::qa::Qa;
 use crate::states::StatusTable;
+use crate::wiki::Wiki;
 use crate::{failure, JiraTracker, Tracker, Word};
 
 pub const OWN: &str = "jira-own";
@@ -27,7 +26,7 @@ pub(crate) struct Comment<'a> {
 impl Comment<'_> {
     pub(crate) fn run(word: &Word, key: &str, file: &str) -> Reply {
         let args = word.args();
-        let text = fs::read_to_string(file).map_err(|why| usage(format!("{file}: {why}")))?;
+        let text = Wiki::read(file)?;
         let github = Github::find().ok();
         let reads = github.as_ref().map(|github| github as &dyn PrReads);
         let (update, reply_to) = (args.flag("--update"), args.flag("--reply-to"));

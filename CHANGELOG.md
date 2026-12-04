@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### `prw jira` refuses Jira wiki markup in a Markdown file
+- **Fixed** A Jira comment, row, line, QA note or new issue written in Jira's old wiki markup posted a mess. A `# ` list line turned into a heading. `prw jira` now posts nothing. It names the first wiki line and the Markdown to write instead.
+
+### `prw jira` refuses Jira wiki markup in a Markdown file
+- **Fixed** A Jira comment, row, line, QA note or new issue written in Jira's old wiki markup posted a mess. A `# ` list line turned into a heading. `prw jira` now posts nothing. It names the first wiki line and the Markdown to write instead.
+
 ### Settings, Welcome and Usage open as a modal
 
 - **Changed** Settings, Welcome and Usage now open as a centred modal over a faded main window instead of separate windows.

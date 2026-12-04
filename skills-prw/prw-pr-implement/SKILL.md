@@ -293,7 +293,7 @@ With Finish in Jira on, the story keeps one comment in Jira, the status of its w
 story. You post it when your first PR opens and edit it in place at every change, never a second one. A story with
 subtasks in several repos has one session per repo: all edit this one comment. Write it to `$WORK/status-comment.md`
 and post it with `prw jira comment <story> $WORK/status-comment.md`, which prints the comment's id. Keep the
-id in `$WORK/notes.md` ("Status comment: <id>"). Edit it with `--update <id>`. Without an id in your notes, find it
+id in `$WORK/notes.md` ("Status comment: <id>"). Edit it with `--update <id>`. A Jira file is Markdown: `prw jira` refuses Jira wiki markup (`# ` lists, `{{code}}`, `[text|url]`) and names the Markdown to write. Without an id in your notes, find it
 among the story's comments (`prw jira text <story>` prints each comment's id): the one headed "Status" posted by
 your user. If it is there, edit it with its id; post only when there is none.
 

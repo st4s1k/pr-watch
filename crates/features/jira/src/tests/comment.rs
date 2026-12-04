@@ -1,3 +1,5 @@
+use std::fs;
+
 use mockall::predicate::eq;
 use serde_json::json;
 

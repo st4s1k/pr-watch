@@ -763,7 +763,7 @@ times while PR Watch said "Flaky, not this PR: re-run the job".
   **Every AC built differently from its Jira text goes under "Differs from the ticket" without asking**: what the AC
   says, what was built, and why its goal still holds or who agreed. Post it with
   `prw jira comment <STORY> JIRA-COMMENT.md`, then edit it with `--update <comment id>`. Keep the id
-  in `WORK.md`, and open the comment in the browser. A task with no story is its own story here.
+  in `WORK.md`, and open the comment in the browser. A Jira file is Markdown: `prw jira` refuses Jira wiki markup (`# ` lists, `{{code}}`, `[text|url]`) and names the Markdown to write. A task with no story is its own story here.
   **PR links come from `gh pr view <n> --json url --jq .url`, never typed.** A typed link to the wrong host leads
   nowhere (TEAM.md names the team's GitHub host).
   **QA can use whatever TEAM.md lists** (the HTTP API, the database, the message topics). Every step is a call ready to

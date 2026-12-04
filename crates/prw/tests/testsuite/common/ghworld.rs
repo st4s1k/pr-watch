@@ -15,7 +15,7 @@ pub fn world_for(prs: &[(u32, Value)]) -> Value {
     json!({"data": {"repository": nodes}})
 }
 
-pub fn node(number: u32, author: &str, title: &str, extra: Value) -> Value {
+pub fn node(number: u32, author: &str, title: &str, extra: &Value) -> Value {
     let mut node = json!({
         "number": number, "title": title, "headRefName": format!("feature/x-{number}"), "baseRefName": "main",
         "headRefOid": format!("h{number}"), "mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN",
@@ -149,21 +149,21 @@ fn fill(node: &mut Value, whole: Value) {
     }
 }
 
-pub fn answer(args: &[&str], has: &[&str], stdout: String) -> Value {
+pub fn answer(args: &[&str], has: &[&str], stdout: &str) -> Value {
     json!({"args": args, "has": has, "stdout": stdout})
 }
 
 pub fn main_checks(conclusion: &str) -> Value {
     commit_checks(
         "main",
-        json!([{"name": "build", "status": "completed", "conclusion": conclusion, "url": null,
+        &json!([{"name": "build", "status": "completed", "conclusion": conclusion, "url": null,
             "sha": "abc1234", "started": null, "completed": "2026-11-02T09:00:00Z"}]),
     )
 }
 
-pub fn commit_checks(commit: &str, runs: Value) -> Value {
+pub fn commit_checks(commit: &str, runs: &Value) -> Value {
     let path = format!("repos/acme/orders/commits/{commit}/check-runs?per_page=100");
-    answer(&["api", &path], &[], runs.to_string())
+    answer(&["api", &path], &[], &runs.to_string())
 }
 
 pub fn open_prs(s: &testkit::Sandbox, prs: &[(u32, Value)]) {
@@ -180,22 +180,22 @@ pub fn open_prs_with(s: &testkit::Sandbox, prs: &[(u32, Value)], more: Vec<Value
         &prs.iter().map(|(number, _)| *number).collect::<Vec<_>>(),
     ));
     answers.extend([
-        answer(&["pr", "list"], &["--state", "merged"], "[]".into()),
+        answer(&["pr", "list"], &["--state", "merged"], "[]"),
         thread_quiet(),
         answer(
             &["api", "graphql"],
             &["addPullRequestReviewThreadReply"],
-            "{}".into(),
+            "{}",
         ),
         answer(
             &["api", "repos/acme/orders/pulls?state=open&per_page=100"],
             &[],
-            open,
+            &open,
         ),
         answer(
             &["api", "graphql"],
             &["name=orders"],
-            world_for(prs).to_string(),
+            &world_for(prs).to_string(),
         ),
     ]);
     s.world(&json!({ "answers": answers }).to_string());
@@ -204,10 +204,10 @@ pub fn open_prs_with(s: &testkit::Sandbox, prs: &[(u32, Value)], more: Vec<Value
 pub fn before_a_push(numbers: &[u32]) -> Vec<Value> {
     let commits =
         json!([{"author": {"login": "me"}, "commit": {"author": {"email": "me@example.test"}}}]);
-    let mut answers = vec![answer(&["api", "user"], &[], "me\n".into())];
+    let mut answers = vec![answer(&["api", "user"], &[], "me\n")];
     answers.extend(numbers.iter().map(|number| {
         let path = format!("repos/acme/orders/pulls/{number}/commits?per_page=100");
-        answer(&["api", &path], &[], commits.to_string())
+        answer(&["api", &path], &[], &commits.to_string())
     }));
     answers
 }
@@ -225,14 +225,14 @@ pub fn mine(number: u32, (head, branch, base): (&str, &str, &str), merge: &str) 
     };
     let extra = json!({"headRefOid": head, "headRefName": branch, "baseRefName": base,
         "mergeable": mergeable, "mergeStateStatus": status});
-    (number, node(number, "me", title, extra))
+    (number, node(number, "me", title, &extra))
 }
 
 pub fn no_threads() -> Value {
     answer(
         &["api", "graphql"],
         &["reviewThreads(first: 100)"],
-        threads(vec![]),
+        &threads(vec![]),
     )
 }
 
@@ -263,7 +263,7 @@ pub fn thread_quiet() -> Value {
     answer(
         &["api", "graphql"],
         &["node(id: $thread)"],
-        json!({"data": {"node": {"isResolved": false, "comments": {"nodes": [
+        &json!({"data": {"node": {"isResolved": false, "comments": {"nodes": [
             {"createdAt": "2020-01-01T00:00:00Z", "author": {"login": "ann"}}]}}}})
         .to_string(),
     )

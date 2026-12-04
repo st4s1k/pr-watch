@@ -212,14 +212,14 @@ impl World {
         self.plant_log(
             &claude,
             &[
-                log_entry("user", json!("Fix the thing")),
-                log_entry("assistant", json!("Done.")),
+                log_entry("user", &json!("Fix the thing")),
+                log_entry("assistant", &json!("Done.")),
             ],
         );
     }
 }
 
-pub fn log_entry(who: &str, content: Value) -> Value {
+pub fn log_entry(who: &str, content: &Value) -> Value {
     json!({"type": who, "timestamp": "2026-11-04T10:00:00.000Z", "message": {"content": content}})
 }
 

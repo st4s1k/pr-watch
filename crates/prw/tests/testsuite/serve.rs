@@ -162,7 +162,7 @@ fn phone(s: &Sandbox) {
 
 const T0: &str = "2026-11-02T10:00:00Z";
 
-fn node(number: u32, author: &str, title: &str, extra: Value) -> Value {
+fn node(number: u32, author: &str, title: &str, extra: &Value) -> Value {
     let mut node = json!({
         "number": number, "title": title, "headRefName": format!("feature/x-{number}"), "baseRefName": "main",
         "headRefOid": format!("h{number}"), "isDraft": false, "merged": false, "closed": false,
@@ -177,7 +177,7 @@ fn node(number: u32, author: &str, title: &str, extra: Value) -> Value {
     crate::common::ghworld::whole_node(node)
 }
 
-fn answer(args: &[&str], has: &[&str], stdout: String) -> Value {
+fn answer(args: &[&str], has: &[&str], stdout: &str) -> Value {
     json!({"args": args, "has": has, "stdout": stdout})
 }
 
@@ -197,13 +197,13 @@ fn world(s: &Sandbox) {
                 167,
                 "me",
                 "ORD-5 Add the thing",
-                json!({"reviews": review, "reviewThreads": {"nodes": [thread(false), thread(false), thread(true),
+                &json!({"reviews": review, "reviewThreads": {"nodes": [thread(false), thread(false), thread(true),
             said("T1", "lena"), said("T2", "omar"), said("T3", "lena")]}}),
             ),
         ),
         (
             170,
-            node(170, "me", "Move it", json!({"mergeStateStatus": "BEHIND"})),
+            node(170, "me", "Move it", &json!({"mergeStateStatus": "BEHIND"})),
         ),
     ]);
     let auth = world_for(&[(
@@ -212,35 +212,38 @@ fn world(s: &Sandbox) {
             9,
             "dana",
             "Fix the auth thing",
-            json!({"headRefName": "bugfix/auth-12-x"}),
+            &json!({"headRefName": "bugfix/auth-12-x"}),
         ),
     )]);
-    s.world(&json!({"answers": [
-        answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n170\n".into()),
-        answer(&["api", "repos/acme/auth/pulls?state=open&per_page=100"], &[], "9\n".into()),
-        answer(&["api", "graphql"], &["name=orders"], orders.to_string()),
-        answer(&["api", "graphql"], &["name=auth"], auth.to_string()),
-    ]}).to_string());
+    s.world(
+        &json!({"answers": [
+            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n170\n"),
+            answer(&["api", "repos/acme/auth/pulls?state=open&per_page=100"], &[], "9\n"),
+            answer(&["api", "graphql"], &["name=orders"], &orders.to_string()),
+            answer(&["api", "graphql"], &["name=auth"], &auth.to_string()),
+        ]})
+        .to_string(),
+    );
 }
 
 fn merged(s: &Sandbox) {
     let orders = world_for(&[
-        (167, node(167, "me", "ORD-5 Add the thing", json!({}))),
+        (167, node(167, "me", "ORD-5 Add the thing", &json!({}))),
         (
             170,
             node(
                 170,
                 "me",
                 "Move it",
-                json!({"merged": true, "closed": true}),
+                &json!({"merged": true, "closed": true}),
             ),
         ),
     ]);
     s.world(&json!({"answers": [
-        answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n".into()),
-        answer(&["api", "repos/acme/auth/pulls?state=open&per_page=100"], &[], "9\n".into()),
-        answer(&["api", "graphql"], &["name=orders"], orders.to_string()),
-        answer(&["api", "graphql"], &["name=auth"], world_for(&[(9, node(9, "dana", "Fix the auth thing", json!({})))]).to_string()),
+        answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
+        answer(&["api", "repos/acme/auth/pulls?state=open&per_page=100"], &[], "9\n"),
+        answer(&["api", "graphql"], &["name=orders"], &orders.to_string()),
+        answer(&["api", "graphql"], &["name=auth"], &world_for(&[(9, node(9, "dana", "Fix the auth thing", &json!({})))]).to_string()),
     ]}).to_string());
     let run = s.prw_with(&[("PRW_NOW", T0)], "", &["check", "--once", "--json"]);
     assert_eq!(run.code, 0, "{}", run.err);
@@ -408,14 +411,17 @@ fn a_claimed_tickets_pr_names_the_claim_on_its_behind_main_row() {
     let orders = world_for(&[
         (
             194,
-            node(194, "me", "ABC-123 Remove the seed", behind.clone()),
+            node(194, "me", "ABC-123 Remove the seed", &behind.clone()),
         ),
-        (170, node(170, "me", "Move it", behind)),
+        (170, node(170, "me", "Move it", &behind)),
     ]);
-    s.world(&json!({"answers": [
-        answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "194\n170\n".into()),
-        answer(&["api", "graphql"], &["name=orders"], orders.to_string()),
-    ]}).to_string());
+    s.world(
+        &json!({"answers": [
+            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "194\n170\n"),
+            answer(&["api", "graphql"], &["name=orders"], &orders.to_string()),
+        ]})
+        .to_string(),
+    );
     let claimed = s.prw(&["claim-ticket", "ABC-123"]);
     assert_eq!(claimed.code, 0, "{}{}", claimed.out, claimed.err);
     for _ in 0..2 {
@@ -873,8 +879,8 @@ mod status_header {
         said.json()
     }
 
-    fn press(server: &Server, body: Value) -> Value {
-        let said = server.api("POST", "/api/action", &body);
+    fn press(server: &Server, body: &Value) -> Value {
+        let said = server.api("POST", "/api/action", body);
         assert_eq!(said.code, 200, "{body}: {}", said.body);
         said.json()
     }
@@ -961,38 +967,38 @@ mod status_header {
         let w = World::new(CONFIG);
         let server = Server::start(&w.s, &WORKING);
 
-        let off = press(&server, json!({"action": "shutdown"}));
+        let off = press(&server, &json!({"action": "shutdown"}));
         reads(&off["status"], "status");
         assert_eq!(off["status"]["watcher"]["running"], false);
         assert!(off["status"]["watcher"]["off"]["since"].is_string());
         assert_eq!(off["status"]["health"]["kind"], "off");
         assert_eq!(off["status"]["watcher"]["power"], "shut down");
 
-        let on = press(&server, json!({"action": "power-on"}));
+        let on = press(&server, &json!({"action": "power-on"}));
         assert_eq!(on["status"]["watcher"]["running"], true);
         assert_eq!(on["status"]["watcher"]["off"], Value::Null);
 
-        let every = press(&server, json!({"action": "interval", "seconds": 300}));
+        let every = press(&server, &json!({"action": "interval", "seconds": 300}));
         assert_eq!(every["status"]["watcher"]["interval"], 300, "{every}");
         assert!(every["status"]["repos"].is_array(), "the whole state");
 
         let after = press(
             &server,
-            json!({"action": "interval", "seconds": 900, "after": true}),
+            &json!({"action": "interval", "seconds": 900, "after": true}),
         );
         assert_eq!(after["status"]["autoReview"]["hours"]["afterEvery"], 900);
 
-        let switch = press(&server, json!({"action": "auto-rebase-off"}));
+        let switch = press(&server, &json!({"action": "auto-rebase-off"}));
         assert_eq!(switch["status"]["autoRebase"]["on"], false, "{switch}");
-        let mine = press(&server, json!({"action": "mine-review-on"}));
+        let mine = press(&server, &json!({"action": "mine-review-on"}));
         assert_eq!(mine["status"]["mineReview"]["on"], true, "{mine}");
         let repo = press(
             &server,
-            json!({"action": "repo-auto-review-on", "repo": "billing"}),
+            &json!({"action": "repo-auto-review-on", "repo": "billing"}),
         );
         assert_eq!(repo["status"]["repos"][1]["autoReview"], true, "{repo}");
 
-        let asked = press(&server, json!({"action": "status"}));
+        let asked = press(&server, &json!({"action": "status"}));
         assert!(asked["status"]["myPrs"].is_array(), "{asked}");
     }
 
@@ -1028,7 +1034,7 @@ mod status_header {
         assert!(common::wait(|| checks() == 1), "the start's check");
         press(
             &server,
-            json!({"action": "repo-auto-review-on", "repo": "billing"}),
+            &json!({"action": "repo-auto-review-on", "repo": "billing"}),
         );
         assert!(
             common::wait(|| checks() == 2),
@@ -1108,8 +1114,8 @@ mod status_reviews {
         said.json()
     }
 
-    fn press(server: &Server, body: Value) -> Value {
-        let said = server.api("POST", "/api/action", &body);
+    fn press(server: &Server, body: &Value) -> Value {
+        let said = server.api("POST", "/api/action", body);
         assert_eq!(said.code, 200, "{body}: {}", said.body);
         said.json()
     }
@@ -1169,7 +1175,7 @@ mod status_reviews {
 
         press(
             &server,
-            json!({"action": "queue-order", "order": ["orders#204", "orders#202"]}),
+            &json!({"action": "queue-order", "order": ["orders#204", "orders#202"]}),
         );
         let state = status(&server);
         let (first, second) = (pr(&state, 204), pr(&state, 202));
@@ -1188,7 +1194,7 @@ mod status_reviews {
             ),
             (Some(1), Some(2))
         );
-        press(&server, json!({"action": "queue-order", "reset": true}));
+        press(&server, &json!({"action": "queue-order", "reset": true}));
         let state = status(&server);
         assert_eq!(
             pr(&state, 204)["queued"].get("placed"),
@@ -1199,7 +1205,7 @@ mod status_reviews {
 
         press(
             &server,
-            json!({"action": "review-now", "repo": "orders", "pr": 204}),
+            &json!({"action": "review-now", "repo": "orders", "pr": 204}),
         );
         let state = status(&server);
         assert_eq!(
@@ -1212,7 +1218,7 @@ mod status_reviews {
 
         press(
             &server,
-            json!({"action": "review-pause", "repo": "orders", "pr": 201}),
+            &json!({"action": "review-pause", "repo": "orders", "pr": 201}),
         );
         let state = status(&server);
         let paused = pr(&state, 201);
@@ -1226,7 +1232,7 @@ mod status_reviews {
         );
         press(
             &server,
-            json!({"action": "review-resume", "repo": "orders", "pr": 201}),
+            &json!({"action": "review-resume", "repo": "orders", "pr": 201}),
         );
         server.stop();
 
@@ -1257,7 +1263,7 @@ mod status_reviews {
         assert_eq!(phase(&status(&server))["phase"], "reviewing");
         let word = |action: &str| json!({"action": action, "repo": "orders", "pr": 201});
         for (action, paused) in [("review-pause", true), ("review-resume", false)] {
-            assert_eq!(press(&server, word(action))["ok"], true, "{action}");
+            assert_eq!(press(&server, &word(action))["ok"], true, "{action}");
             let background = phase(&status(&server));
             assert_eq!(
                 background["paused"].is_string(),
@@ -1265,7 +1271,7 @@ mod status_reviews {
                 "{action}: {background}"
             );
         }
-        assert_eq!(press(&server, word("review-stop"))["ok"], true);
+        assert_eq!(press(&server, &word("review-stop"))["ok"], true);
         let stopped = phase(&status(&server));
         server.stop();
         assert!(
@@ -1359,7 +1365,7 @@ mod status_reviews {
         assert_eq!(claimed.code, 0, "{}", claimed.err);
         let lock = json!({"author": {"login": "me"}, "state": "CHANGES_REQUESTED", "commit": {"oid": "h201"},
             "body": "**Reviewing** · step 2 of 6 · Ticket"});
-        github_with(&w, json!({"reviews": {"nodes": [lock]}}));
+        github_with(&w, &json!({"reviews": {"nodes": [lock]}}));
         check(&w, T1_5);
         let mid = serve(&w, T1_5);
         let running = pr(&status(&mid), 201);
@@ -1432,7 +1438,7 @@ mod status_runs {
         assert_eq!(run.code, 0, "{words:?}: {}", run.err);
     }
 
-    fn tool(w: &World, now: &str, name: &str, input: Value) {
+    fn tool(w: &World, now: &str, name: &str, input: &Value) {
         *w.now.borrow_mut() = now.into();
         let hook = json!({"tool_name": name, "tool_input": input}).to_string();
         let run = w.event("rev", session_name(), "tool", &hook);
@@ -1498,37 +1504,37 @@ mod status_runs {
             &w,
             "2026-11-02T10:00:10Z",
             "Bash",
-            json!({"command": "prw review start-pass orders 201"}),
+            &json!({"command": "prw review start-pass orders 201"}),
         );
         beat(&w, "2026-11-02T10:01:00Z", "2", "reading the ticket");
         let ticket =
             json!({"file_path": "/work/PRJ-1.xml", "description": "to know what the PR must do"});
-        tool(&w, "2026-11-02T10:01:10Z", "Read", ticket);
+        tool(&w, "2026-11-02T10:01:10Z", "Read", &ticket);
         beat(&w, "2026-11-02T10:02:00Z", "3", "reading the code");
         tool(
             &w,
             "2026-11-02T10:02:10Z",
             "Read",
-            json!({"file_path": "src/a.rs"}),
+            &json!({"file_path": "src/a.rs"}),
         );
         tool(
             &w,
             "2026-11-02T10:02:20Z",
             "Read",
-            json!({"file_path": "src/a.rs"}),
+            &json!({"file_path": "src/a.rs"}),
         );
         tool(
             &w,
             "2026-11-02T10:02:30Z",
             "Read",
-            json!({"file_path": "src/b.rs"}),
+            &json!({"file_path": "src/b.rs"}),
         );
         beat(&w, "2026-11-02T10:03:00Z", "4", "looking for problems");
         tool(
             &w,
             "2026-11-02T10:03:10Z",
             "Grep",
-            json!({"pattern": "unwrap", "description": "looking for a panic"}),
+            &json!({"pattern": "unwrap", "description": "looking for a panic"}),
         );
 
         let server = serve(&w, "2026-11-02T10:06:00Z");
@@ -1569,7 +1575,7 @@ mod status_runs {
             &w,
             "2026-11-02T10:04:10Z",
             "Bash",
-            json!({"command": "prw review post orders 201 findings.json"}),
+            &json!({"command": "prw review post orders 201 findings.json"}),
         );
         say(
             &w,
@@ -1587,7 +1593,7 @@ mod status_runs {
             &w,
             "2026-11-02T10:05:30Z",
             "Bash",
-            json!({"command": "prw review end-pass orders 201"}),
+            &json!({"command": "prw review end-pass orders 201"}),
         );
         say(
             &w,
@@ -1786,7 +1792,7 @@ mod status_runs {
             &w,
             "2026-11-02T10:02:10Z",
             "Read",
-            json!({"file_path": "src/a.rs"}),
+            &json!({"file_path": "src/a.rs"}),
         );
         let server = serve(&w, "2026-11-02T10:03:00Z");
         let stopped = server.api(
@@ -1834,7 +1840,7 @@ mod status_runs {
             &w,
             "2026-11-02T10:02:10Z",
             "Read",
-            json!({"file_path": "src/a.rs"}),
+            &json!({"file_path": "src/a.rs"}),
         );
 
         let server = serve(&w, "2026-11-02T10:09:10Z");
@@ -2251,25 +2257,25 @@ mod status_threads {
         json!({"author": {"login": "me"}, "state": state, "commit": {"oid": "h301"}})
     }
 
-    fn github(w: &World, reviews: Vec<Value>) {
+    fn github(w: &World, reviews: &[Value]) {
         let prs = [(
             301,
             node(
                 301,
                 "ann",
                 "Fix a thing",
-                json!({"reviews": {"nodes": reviews}}),
+                &json!({"reviews": {"nodes": reviews}}),
             ),
         )];
         w.s.world(
         &json!({"answers": [
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "301\n".into()),
-            answer(&["api", "graphql"], &["name=orders"], world_for(&prs).to_string()),
-            answer(&["api", "repos/acme/orders/pulls/301"], &[], json!({"state": "open", "head": "h301", "author": "ann", "base": "main", "default_branch": "main"}).to_string()),
-            answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n".into()),
-            answer(&["api", REVIEWS], &["event=APPROVE"], "9003\n".into()),
-            answer(&["api", &format!("{REVIEWS}/9001")], &[], "{}".into()),
-            answer(&["api", &format!("{REVIEWS}/9001/dismissals")], &[], "{}".into()),
+            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "301\n"),
+            answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
+            answer(&["api", "repos/acme/orders/pulls/301"], &[], &json!({"state": "open", "head": "h301", "author": "ann", "base": "main", "default_branch": "main"}).to_string()),
+            answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n"),
+            answer(&["api", REVIEWS], &["event=APPROVE"], "9003\n"),
+            answer(&["api", &format!("{REVIEWS}/9001")], &[], "{}"),
+            answer(&["api", &format!("{REVIEWS}/9001/dismissals")], &[], "{}"),
         ]})
         .to_string(),
     );
@@ -2305,7 +2311,7 @@ mod status_threads {
     #[test]
     fn a_review_that_took_your_approval_offers_approve_again_until_you_press_it_once() {
         let w = World::new(FULL);
-        github(&w, vec![mine_at("APPROVED")]);
+        github(&w, &[mine_at("APPROVED")]);
         check(&w);
         let server = Server::start(&w.s, &[]);
         let before = pr(&status(&server), 301);
@@ -2334,7 +2340,7 @@ mod status_threads {
             mine_at("CHANGES_REQUESTED"),
             mine_at("DISMISSED"),
         ];
-        github(&w, lock.to_vec());
+        github(&w, lock.as_ref());
         check(&w);
         let state = status(&server);
         reads(&state, "status");
@@ -2348,7 +2354,7 @@ mod status_threads {
         assert_eq!(approvals(&w), 1);
         assert_eq!(pr(&status(&server), 301)["approvalDropped"], Value::Null);
 
-        github(&w, [lock.to_vec(), vec![mine_at("APPROVED")]].concat());
+        github(&w, &[lock.to_vec(), vec![mine_at("APPROVED")]].concat());
         check(&w);
         assert_eq!(pr(&status(&server), 301)["approvalDropped"], Value::Null);
     }
@@ -2356,7 +2362,7 @@ mod status_threads {
     #[test]
     fn approve_again_waits_while_a_review_runs_and_while_your_change_request_stands() {
         let w = World::new(FULL);
-        github(&w, vec![mine_at("APPROVED")]);
+        github(&w, &[mine_at("APPROVED")]);
         check(&w);
         let server = Server::start(&w.s, &[]);
         review(&w, &["review", "start-pass", "orders", "301"]);
@@ -2386,7 +2392,7 @@ mod status_threads {
             ],
         );
         let asked = [mine_at("APPROVED"), mine_at("CHANGES_REQUESTED")];
-        github(&w, asked.to_vec());
+        github(&w, asked.as_ref());
         check(&w);
         assert_eq!(pr(&status(&server), 301)["approvalDropped"], Value::Null);
         assert_eq!(approve(&server)["ok"], false);
@@ -2415,14 +2421,14 @@ mod status_threads {
                 "url": format!("https://github.com/acme/orders/pull/167#{id}"), "createdAt": "2026-11-02T09:00:00Z"}]}})
         };
         let fields = json!({"reviewThreads": {"nodes": [thread("PRRT_me", "me", "rename it"), thread("t-1", "ann", "why?")]}});
-        let prs = [(167, node(167, "me", "ORD-5 Add the thing", fields))];
+        let prs = [(167, node(167, "me", "ORD-5 Add the thing", &fields))];
         w.s.world(
-        &json!({"answers": [
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n".into()),
-            answer(&["api", "graphql"], &["name=orders"], world_for(&prs).to_string()),
-        ]})
-        .to_string(),
-    );
+            &json!({"answers": [
+                answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
+                answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
+            ]})
+            .to_string(),
+        );
     }
 
     fn at(w: &World, now: &str, words: &[&str]) -> testkit::Run {
@@ -2735,14 +2741,14 @@ mod status_threads {
     }
 
     fn quiet_github(w: &World) {
-        let prs = [(167, node(167, "me", "ORD-5 Add the thing", json!({})))];
+        let prs = [(167, node(167, "me", "ORD-5 Add the thing", &json!({})))];
         w.s.world(
-        &json!({"answers": [
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n".into()),
-            answer(&["api", "graphql"], &["name=orders"], world_for(&prs).to_string()),
-        ]})
-        .to_string(),
-    );
+            &json!({"answers": [
+                answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
+                answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
+            ]})
+            .to_string(),
+        );
     }
 
     #[test]
@@ -2773,14 +2779,14 @@ mod status_threads {
         let thread = json!({"id": "t-1", "isResolved": false, "isOutdated": false, "path": "b.txt", "line": 1,
         "comments": {"nodes": nodes}});
         let fields = json!({"reviewThreads": {"nodes": [thread]}});
-        let prs = [(167, node(167, "me", "ORD-5 Add the thing", fields))];
+        let prs = [(167, node(167, "me", "ORD-5 Add the thing", &fields))];
         w.s.world(
-        &json!({"answers": [
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n".into()),
-            answer(&["api", "graphql"], &["name=orders"], world_for(&prs).to_string()),
-        ]})
-        .to_string(),
-    );
+            &json!({"answers": [
+                answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
+                answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
+            ]})
+            .to_string(),
+        );
     }
 
     #[test]

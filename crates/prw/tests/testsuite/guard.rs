@@ -84,7 +84,7 @@ fn the_guard_keeps_a_session_inside_its_kind() {
         hook(
             &s,
             &fix,
-            json!({"tool_name": "Read", "tool_input": {"file_path": path}, "cwd": folder}),
+            &json!({"tool_name": "Read", "tool_input": {"file_path": path}, "cwd": folder}),
         )
     };
     assert_eq!(read(&inside).code, 0);
@@ -96,7 +96,7 @@ fn the_guard_keeps_a_session_inside_its_kind() {
         hook(
             &s,
             &fix,
-            json!({"tool_name": "Write", "tool_input": {"file_path": path}, "cwd": folder}),
+            &json!({"tool_name": "Write", "tool_input": {"file_path": path}, "cwd": folder}),
         )
     };
     assert_eq!(write(&format!("{folder}/new.txt")).code, 0);
@@ -106,7 +106,7 @@ fn the_guard_keeps_a_session_inside_its_kind() {
     let merge = hook(
         &s,
         &fix,
-        json!({"tool_name": "mcp__github__merge_pull_request", "tool_input": {}}),
+        &json!({"tool_name": "mcp__github__merge_pull_request", "tool_input": {}}),
     );
     assert!(refused(&merge));
 
@@ -124,7 +124,7 @@ fn chat_is_no_guarded_kind() {
     let chat = limits("chat", &folder, &["PRJ-1"]);
     let call =
         json!({"tool_name": "Bash", "tool_input": {"command": "gh pr merge 12"}, "cwd": folder});
-    let run = hook(&s, &chat, call);
+    let run = hook(&s, &chat, &call);
     assert_eq!(
         run.code, 0,
         "a chat that started before the update still has this hook: its call passes, whatever it is: {}",
@@ -134,7 +134,7 @@ fn chat_is_no_guarded_kind() {
     let odd = hook(
         &s,
         &limits("odd", &folder, &[]),
-        json!({"tool_name": "Bash", "tool_input": {"command": "ls"}, "cwd": folder}),
+        &json!({"tool_name": "Bash", "tool_input": {"command": "ls"}, "cwd": folder}),
     );
     assert!(
         refused(&odd) && !odd.err.contains("chat"),
@@ -1163,14 +1163,14 @@ mod leftovers_guard {
 
     fn github(w: &World) {
         let fields = json!({"headRefOid": "abc1234def5678", "reviewThreads": {"nodes": [thread("PRRT_me", "me", "rename it")]}});
-        let prs = [(167, node(167, "me", "ORD-5 Add the thing", fields))];
+        let prs = [(167, node(167, "me", "ORD-5 Add the thing", &fields))];
         w.s.world(
-        &json!({"answers": [
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n".into()),
-            answer(&["api", "graphql"], &["name=orders"], world_for(&prs).to_string()),
-        ]})
-        .to_string(),
-    );
+            &json!({"answers": [
+                answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
+                answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
+            ]})
+            .to_string(),
+        );
     }
 
     #[test]

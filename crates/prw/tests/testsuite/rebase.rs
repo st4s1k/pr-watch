@@ -57,7 +57,7 @@ pub(crate) mod pr_rebase {
         s.config(ON);
         let remote = remote(&s);
         open_prs(&s, &[mine(167, (&remote.head, BRANCH, "main"), "clean")]);
-        send(&s, vec![picture(&remote.head, json!({}))]);
+        send(&s, &[picture(&remote.head, &json!({}))]);
         assert_eq!(state(&s), "fixing");
         common::gitworld::keep_auto_push(&s, false);
         stage(&s, "fix.txt", "the fix\n");
@@ -110,12 +110,8 @@ pub(crate) mod pr_rebase {
             &w.s,
             &[mine(167, (&head, BRANCH, "main"), "conflict")],
             vec![
-                answer(&["pr", "list"], &["--state", "merged"], merged(&parent)),
-                answer(
-                    &["api", "-X", "POST"],
-                    &["issues/167/comments"],
-                    "{}".into(),
-                ),
+                answer(&["pr", "list"], &["--state", "merged"], &merged(&parent)),
+                answer(&["api", "-X", "POST"], &["issues/167/comments"], "{}"),
             ],
         );
         (w, remote, head)
@@ -208,8 +204,8 @@ pub(crate) mod pr_rebase {
         let w = World::new(ON);
         let (remote, pushed) = solved_and_pushed(&w);
 
-        let old = picture(&remote.head, json!({"conflicts": true}));
-        send(&w.s, vec![old]);
+        let old = picture(&remote.head, &json!({"conflicts": true}));
+        send(&w.s, &[old]);
         assert_eq!(state(&w.s), "in_review");
         check(&w.s);
         assert_eq!(state(&w.s), "in_review");
@@ -217,8 +213,8 @@ pub(crate) mod pr_rebase {
         assert_eq!(rebase_start(&w.s), None);
         assert_eq!(remote.branch_head(&w.s), pushed);
 
-        send(&w.s, vec![picture(&pushed, json!({"conflicts": true}))]);
-        send(&w.s, vec![picture(&pushed, json!({"conflicts": true}))]);
+        send(&w.s, &[picture(&pushed, &json!({"conflicts": true}))]);
+        send(&w.s, &[picture(&pushed, &json!({"conflicts": true}))]);
         assert_eq!(state(&w.s), "conflicts_with_main");
     }
 
@@ -226,7 +222,7 @@ pub(crate) mod pr_rebase {
     fn the_old_head_long_after_prw_s_push_is_news_again() {
         let w = World::new(ON);
         let (remote, _) = solved_and_pushed(&w);
-        let old = json!({"pictures": [picture(&remote.head, json!({"conflicts": true}))]});
+        let old = json!({"pictures": [picture(&remote.head, &json!({"conflicts": true}))]});
         let later = [("PRW_NOW", "2099-01-01")];
         for _ in 0..2 {
             let run =
@@ -463,7 +459,7 @@ pub(crate) mod pr_rebase {
                 mine(168, (&stack, STACK, BRANCH), "clean"),
             ],
         );
-        send(&s, vec![picture(&remote.head, json!({}))]);
+        send(&s, &[picture(&remote.head, &json!({}))]);
         assert_eq!(state(&s), "fixing");
         stage(&s, "b.txt", "the fixed thing\n");
         let run = s.prw(&["fixes-staged", "orders", "167"]);
@@ -546,14 +542,10 @@ mod act_base_change {
                 answer(
                     &["pr", "list"],
                     &["--head", BRANCH],
-                    under("me", "MERGED", &remote.head),
+                    &under("me", "MERGED", &remote.head),
                 ),
-                answer(&["pr", "edit"], &[], String::new()),
-                answer(
-                    &["api", "-X", "POST"],
-                    &["issues/168/comments"],
-                    "{}".into(),
-                ),
+                answer(&["pr", "edit"], &[], ""),
+                answer(&["api", "-X", "POST"], &["issues/168/comments"], "{}"),
             ],
         );
         (w, remote)
@@ -759,15 +751,15 @@ mod act_old_guard_release {
 
     fn listed(number: u32, reviews: &[Value]) -> Value {
         let path = format!("repos/acme/orders/pulls/{number}/reviews?per_page=100");
-        answer(&["api", &path], &[], json!(reviews).to_string())
+        answer(&["api", &path], &[], &json!(reviews).to_string())
     }
 
     fn dismissed(id: u32) -> Value {
         let path = format!("repos/acme/orders/pulls/80/reviews/{id}/dismissals");
-        answer(&["api", &path], &[], "{}".into())
+        answer(&["api", &path], &[], "{}")
     }
 
-    fn sweeping(nodes: String) -> Value {
+    fn sweeping(nodes: &str) -> Value {
         answer(
             &["api", "graphql"],
             &["databaseId state isMinimized"],
@@ -779,7 +771,7 @@ mod act_old_guard_release {
         answer(
             &["api", "graphql"],
             &["minimizeComment"],
-            json!({"data": {"minimizeComment": {"minimizedComment": {"isMinimized": true}}}})
+            &json!({"data": {"minimizeComment": {"minimizedComment": {"isMinimized": true}}}})
                 .to_string(),
         )
     }
@@ -791,7 +783,7 @@ mod act_old_guard_release {
                 number,
                 by,
                 "ORD-9 A thing",
-                json!({"reviews": {"nodes": reviews}}),
+                &json!({"reviews": {"nodes": reviews}}),
             ),
         )
     }
@@ -829,7 +821,7 @@ mod act_old_guard_release {
             vec![
                 listed(80, &[rest(8002, "me", "CHANGES_REQUESTED", 1, STALE)]),
                 dismissed(8002),
-                sweeping(nodes(&[review(8002, "me", "DISMISSED", 1, STALE)])),
+                sweeping(&nodes(&[review(8002, "me", "DISMISSED", 1, STALE)])),
                 folding(),
             ],
         );
@@ -915,7 +907,7 @@ mod act_old_guard_release {
                 ),
                 listed(85, &rest_of(&[(8501, "me", asking, 1, finding_words)])),
                 dismissed(8001),
-                sweeping(nodes(&[])),
+                sweeping(&nodes(&[])),
             ],
         );
         check(&s);
@@ -986,7 +978,7 @@ mod act_rebase_guards {
         answers.push(answer(
             &["api", "repos/acme/orders/branches/main"],
             &[],
-            json!({"sha": "mainsha1234"}).to_string(),
+            &json!({"sha": "mainsha1234"}).to_string(),
         ));
         open_prs_with(
             s,
@@ -1023,7 +1015,7 @@ mod act_rebase_guards {
         let theirs = answer(
             &["api", "repos/acme/orders/pulls/167/commits?per_page=100"],
             &[],
-            json!([{"author": {"login": "me"}, "commit": {"author": {"email": "me@example.test"}}},
+            &json!([{"author": {"login": "me"}, "commit": {"author": {"email": "me@example.test"}}},
             {"author": {"login": "bob"}, "commit": {"author": {"email": "bob@example.test"}}}])
             .to_string(),
         );
@@ -1044,7 +1036,7 @@ mod act_rebase_guards {
     fn with_your_checkout(
         s: &Sandbox,
         remote: &common::gitworld::Remote,
-        extra: serde_json::Value,
+        extra: &serde_json::Value,
     ) -> std::path::PathBuf {
         let yours = s.home().join("mine");
         git(
@@ -1070,7 +1062,7 @@ mod act_rebase_guards {
     fn unpushed_commits_in_your_own_checkout_stop_the_rebase_and_the_card_says_why() {
         let s = Sandbox::new(PRW);
         let (remote, before) = behind(&s, vec![]);
-        let yours = with_your_checkout(&s, &remote, json!({}));
+        let yours = with_your_checkout(&s, &remote, &json!({}));
         std::fs::write(yours.join("local.txt"), "mine\n").unwrap();
         git(&s, &yours, &["add", "local.txt"]);
         git(&s, &yours, &["commit", "-q", "-m", "local work"]);
@@ -1090,7 +1082,7 @@ mod act_rebase_guards {
     fn uncommitted_changes_in_your_own_checkout_stop_the_rebase() {
         let s = Sandbox::new(PRW);
         let (remote, before) = behind(&s, vec![]);
-        let yours = with_your_checkout(&s, &remote, json!({}));
+        let yours = with_your_checkout(&s, &remote, &json!({}));
         std::fs::write(yours.join("b.txt"), "edited\n").unwrap();
         assert!(!pushed(&s, &remote, &before));
         assert!(result(&s)["text"]
@@ -1105,7 +1097,7 @@ mod act_rebase_guards {
         with_your_checkout(
             &s,
             &remote,
-            json!({"auto_rebase": {"check": "echo the tests broke >&2; exit 3"}}),
+            &json!({"auto_rebase": {"check": "echo the tests broke >&2; exit 3"}}),
         );
         assert!(!pushed(&s, &remote, &before));
         let card = result(&s);
@@ -1137,7 +1129,7 @@ mod act_rebase_once {
     "auto_rebase": {"on": true}}"#;
 
     fn post() -> serde_json::Value {
-        answer(&["api"], &["issues/167/comments"], "{}".into())
+        answer(&["api"], &["issues/167/comments"], "{}")
     }
 
     fn notes(s: &Sandbox) -> usize {
@@ -1242,7 +1234,7 @@ mod act_rebase_patches {
         open_prs_with(
             &s,
             &[mine(167, (&remote.head, BRANCH, "main"), "behind")],
-            vec![answer(&["api"], &["issues/167/comments"], "{}".into())],
+            vec![answer(&["api"], &["issues/167/comments"], "{}")],
         );
         for _ in 0..2 {
             let run = s.prw(&["check", "--once"]);
@@ -1431,9 +1423,9 @@ mod act_rebase_patches {
         pr_touches_line_8(&s, &mut remote);
         common::gitworld::send(
             &s,
-            vec![common::gitworld::picture(
+            &[common::gitworld::picture(
                 &remote.head,
-                serde_json::json!({}),
+                &serde_json::json!({}),
             )],
         );
         assert_eq!(kept(&s, "orders#167")["state"], "fixing");
@@ -2199,7 +2191,7 @@ mod rebase_unsaved {
         open_prs_with(
             &s,
             &[mine(167, (&theirs, BRANCH, "main"), "behind")],
-            vec![answer(&["api"], &["issues/167/comments"], "{}".into())],
+            vec![answer(&["api"], &["issues/167/comments"], "{}")],
         );
         (s, folder)
     }
@@ -2311,13 +2303,13 @@ mod checkout_dirty {
 
     fn behind_and_dirty(w: &World) -> (Remote, PathBuf, String) {
         let remote = remote(&w.s);
-        send(&w.s, vec![picture(&remote.head, json!({}))]);
+        send(&w.s, &[picture(&remote.head, &json!({}))]);
         let run = w.s.prw(&["checkout", "orders", "167"]);
         assert_eq!(run.code, 0, "{}", run.err);
         let folder = PathBuf::from(run.out.trim());
         std::fs::write(folder.join("b.txt"), "my fix\n").unwrap();
         let theirs = remote.teammate_pushes(&w.s);
-        send(&w.s, vec![picture(&theirs, json!({}))]);
+        send(&w.s, &[picture(&theirs, &json!({}))]);
         (remote, folder, theirs)
     }
 

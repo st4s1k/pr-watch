@@ -19,7 +19,7 @@ mod pushes {
         "url": format!("https://github.com/acme/orders/pull/167#r{id}"), "createdAt": "2026-11-02T09:00:00Z"})
         }
 
-        fn thread(id: &str, resolved: bool, comments: Vec<Value>) -> Value {
+        fn thread(id: &str, resolved: bool, comments: &[Value]) -> Value {
             let last = comments
                 .iter()
                 .rev()
@@ -31,9 +31,9 @@ mod pushes {
         "comments": {"nodes": comments}, "last": {"nodes": last}})
         }
 
-        fn github(w: &World, head: &str, threads: Vec<Value>) {
+        fn github(w: &World, head: &str, threads: &[Value]) {
             let fields = json!({"headRefOid": head, "reviewThreads": {"nodes": threads}});
-            open_prs(&w.s, &[(167, node(167, "me", TITLE, fields))]);
+            open_prs(&w.s, &[(167, node(167, "me", TITLE, &fields))]);
         }
 
         fn check(w: &World) {
@@ -71,7 +71,7 @@ mod pushes {
                 comment(3, "ann", "c3"),
                 comment(4, "ann", "c4"),
             ];
-            github(&w, "h167", vec![thread("t-1", false, says)]);
+            github(&w, "h167", &[thread("t-1", false, &says)]);
             check(&w);
             let server = Server::start(&w.s, &[]);
             let one = thread_of(&card(&server, 167), "t-1");
@@ -87,9 +87,9 @@ mod pushes {
         #[test]
         fn a_thread_resolved_on_github_shows_muted_and_is_not_counted() {
             let w = World::new(CONFIG);
-            let open = thread("t-1", false, vec![comment(1, "ann", "why?")]);
-            let done = thread("t-2", true, vec![comment(2, "bob", "and this?")]);
-            github(&w, "h167", vec![open, done]);
+            let open = thread("t-1", false, &[comment(1, "ann", "why?")]);
+            let done = thread("t-2", true, &[comment(2, "bob", "and this?")]);
+            github(&w, "h167", &[open, done]);
             check(&w);
             let server = Server::start(&w.s, &[]);
             let from = card(&server, 167)["fromReviewers"].clone();
@@ -110,11 +110,11 @@ mod pushes {
                     thread(
                         id,
                         false,
-                        vec![comment(u32::try_from(n).unwrap() + 1, "ann", "why?")],
+                        &[comment(u32::try_from(n).unwrap() + 1, "ann", "why?")],
                     )
                 })
-                .collect();
-            github(&w, &remote.head, threads);
+                .collect::<Vec<_>>();
+            github(&w, &remote.head, &threads);
             check(&w);
             let folder = stage(&w.s, "fix.txt", "the fix\n");
             let folder = folder.to_str().unwrap();
@@ -166,7 +166,7 @@ mod pushes {
         fn a_mark_on_you_is_yours_by_login_by_name_and_by_first_word() {
             let w = World::new(CONFIG);
             merge_on(&w);
-            github(&w, "h167", vec![]);
+            github(&w, "h167", &[]);
             check(&w);
             let server = Server::start(&w.s, &[]);
             set_mark(&w, "you");
@@ -184,11 +184,11 @@ mod pushes {
         #[test]
         fn a_mark_goes_when_its_pr_is_no_longer_open() {
             let w = World::new(CONFIG);
-            github(&w, "h167", vec![]);
+            github(&w, "h167", &[]);
             check(&w);
             set_mark(&w, "Lena");
             let merged = json!({"merged": true, "closed": true});
-            open_prs(&w.s, &[(167, node(167, "me", TITLE, merged))]);
+            open_prs(&w.s, &[(167, node(167, "me", TITLE, &merged))]);
             check(&w);
             let run = w.run(&[], "", &["unwait", "orders", "167"]);
             assert_eq!(run.code, 0, "{}", run.err);
@@ -262,10 +262,7 @@ mod pushes {
             let w = World::new(CONFIG);
             common::auto_on(&w.s, "orders#167");
             let remote = remote(&w.s);
-            send(
-                &w.s,
-                vec![picture(&remote.head, json!({"ticket": "ORD-5"}))],
-            );
+            send(&w.s, &[picture(&remote.head, &json!({"ticket": "ORD-5"}))]);
             assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
             (w, remote)
         }
@@ -409,7 +406,7 @@ mod pushes {
             (start.out, file)
         }
 
-        fn review_ends(w: &World, remote: &Remote, file: &str, findings: Value) {
+        fn review_ends(w: &World, remote: &Remote, file: &str, findings: &Value) {
             let written =
                 json!({"head": remote.head, "summary": "fine", "findings": findings, "fixed": []});
             std::fs::write(file, written.to_string()).unwrap();
@@ -417,7 +414,7 @@ mod pushes {
             assert_eq!(end.code, 0, "{}", end.err);
         }
 
-        fn review_reads(w: &World, remote: &Remote, findings: Value) -> String {
+        fn review_reads(w: &World, remote: &Remote, findings: &Value) -> String {
             let (told, file) = review_starts(w, remote);
             review_ends(w, remote, &file, findings);
             told
@@ -426,7 +423,7 @@ mod pushes {
         #[test]
         fn staged_fixes_wait_for_the_private_review_to_read_them() {
             let (w, remote, _) = staged_for_the_review("fix.txt", "the fix\n");
-            let told = review_reads(&w, &remote, json!([]));
+            let told = review_reads(&w, &remote, &json!([]));
             assert!(told.contains("+the fix"), "{told}");
 
             at(&w, T1, &["check", "--once"]);
@@ -475,7 +472,7 @@ mod pushes {
         #[test]
         fn a_fix_read_while_staged_is_not_reviewed_again() {
             let (w, remote, _) = staged_for_the_review("fix.txt", "the fix\n");
-            review_reads(&w, &remote, json!([]));
+            review_reads(&w, &remote, &json!([]));
             let new = pushed_at(&w, &remote, T1);
             assert_eq!(item_state(&w, "f1"), "done");
             assert_eq!(private_head(&w), Some(new.clone()));
@@ -492,7 +489,7 @@ mod pushes {
         #[test]
         fn a_file_staged_after_the_read_gets_its_pass() {
             let (w, remote, folder) = staged_for_the_review("fix.txt", "the fix\n");
-            review_reads(&w, &remote, json!([]));
+            review_reads(&w, &remote, &json!([]));
             std::fs::write(folder.join("more.txt"), "more\n").unwrap();
             git(&w.s, &folder, &["add", "more.txt"]);
             pushed_at(&w, &remote, T1);
@@ -505,7 +502,7 @@ mod pushes {
         fn a_cut_read_notes_nothing() {
             let long = format!("{}\n", "x".repeat(25_000));
             let (w, remote, _) = staged_for_the_review("fix.txt", &long);
-            let told = review_reads(&w, &remote, json!([]));
+            let told = review_reads(&w, &remote, &json!([]));
             assert!(told.contains("(cut at 20000 characters)"), "{told}");
             assert_eq!(tree_note(&w), None);
             pushed_at(&w, &remote, T1);
@@ -518,7 +515,7 @@ mod pushes {
         fn a_commit_made_in_the_worktree_after_staging_notes_nothing() {
             let (w, remote, folder) = staged_for_the_review("fix.txt", "the fix\n");
             git(&w.s, &folder, &["commit", "-q", "-m", "made by hand"]);
-            review_reads(&w, &remote, json!([]));
+            review_reads(&w, &remote, &json!([]));
             assert_eq!(tree_note(&w), None);
             pushed_at(&w, &remote, T1);
             assert_eq!(item_state(&w, "f1"), "pushed");
@@ -530,7 +527,7 @@ mod pushes {
         fn a_change_not_staged_notes_nothing() {
             let (w, remote, folder) = staged_for_the_review("fix.txt", "the fix\n");
             std::fs::write(folder.join("fix.txt"), "the fix\nand a change not staged\n").unwrap();
-            review_reads(&w, &remote, json!([]));
+            review_reads(&w, &remote, &json!([]));
             assert_eq!(tree_note(&w), None);
             pushed_at(&w, &remote, T1);
             assert_eq!(item_state(&w, "f1"), "pushed");
@@ -543,7 +540,7 @@ mod pushes {
             let (w, remote, _) = staged_for_the_review("fix.txt", "the fix\n");
             let mut again = new_finding();
             again["earlier"] = json!("f1");
-            review_reads(&w, &remote, json!([again]));
+            review_reads(&w, &remote, &json!([again]));
             let new = pushed_at(&w, &remote, T1);
             assert_eq!(item_state(&w, "f1"), "pushed");
             assert_eq!(private_head(&w), Some(new), "the head itself is reviewed");
@@ -552,7 +549,7 @@ mod pushes {
         #[test]
         fn a_new_finding_from_the_first_read_is_open_on_the_new_head() {
             let (w, remote, _) = staged_for_the_review("fix.txt", "the fix\n");
-            review_reads(&w, &remote, json!([new_finding()]));
+            review_reads(&w, &remote, &json!([new_finding()]));
             let new = pushed_at(&w, &remote, T1);
             github_with(&w, &new, false, true);
             at(&w, T2, &["check", "--once"]);
@@ -565,7 +562,7 @@ mod pushes {
         #[test]
         fn no_new_finding_from_the_first_read_leaves_nothing_to_fix_on_the_new_head() {
             let (w, remote, _) = staged_for_the_review("fix.txt", "the fix\n");
-            review_reads(&w, &remote, json!([]));
+            review_reads(&w, &remote, &json!([]));
             let new = pushed_at(&w, &remote, T1);
             github_with(&w, &new, false, true);
             at(&w, T2, &["check", "--once"]);
@@ -632,7 +629,7 @@ mod pushes {
                 ]);
                 assert_eq!(moved.code, 0, "{event}: {}", moved.err);
             }
-            review_reads(&w, &remote, json!([]));
+            review_reads(&w, &remote, &json!([]));
             assert!(tree_note(&w).is_some(), "the read noted the tree");
             pushed_at(&w, &remote, T1);
             assert_eq!(item_state(&w, "f1"), "done");
@@ -644,7 +641,7 @@ mod pushes {
         #[test]
         fn a_second_push_after_the_push_moves_each_finding_once() {
             let (w, remote, _) = staged_for_the_review("fix.txt", "the fix\n");
-            review_reads(&w, &remote, json!([]));
+            review_reads(&w, &remote, &json!([]));
             let new = pushed_at(&w, &remote, T1);
             at(&w, T2, &["check", "--once"]);
             let server = Server::start(&w.s, &[("PRW_NOW", T2)]);
@@ -671,7 +668,7 @@ mod pushes {
                 let off = w.s.prw(&["switch", "orders#167", "auto_push", "off"]);
                 assert_eq!(off.code, 0, "{}", off.err);
             });
-            review_reads(&w, &remote, json!([]));
+            review_reads(&w, &remote, &json!([]));
             at(&w, T1, &["check", "--once"]);
             assert_eq!(remote.branch_head(&w.s), remote.head, "held for your press");
             let server = Server::start(&w.s, &[("PRW_NOW", T1)]);
@@ -753,11 +750,11 @@ mod pushes {
             }
             let fields = json!({"headRefOid": head, "headRefName": BRANCH,
         "reviewThreads": {"nodes": threads}});
-            let prs = [(167, node(167, "me", TITLE, fields))];
+            let prs = [(167, node(167, "me", TITLE, &fields))];
             w.s.world(
         &json!({"answers": [
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n".into()),
-            answer(&["api", "graphql"], &["name=orders"], world_for(&prs).to_string()),
+            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
+            answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
         ]})
         .to_string(),
     );
@@ -990,7 +987,7 @@ mod pushes {
             }
             let only =
                 json!({"ticket": "ORD-5", "findings": 0, "threads": [], "teammate_comments": 0});
-            send(&w.s, vec![picture(&remote.head, only)]);
+            send(&w.s, &[picture(&remote.head, &only)]);
             assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
             let folder = w.folder("fix");
             let flags = [
@@ -1060,10 +1057,7 @@ mod pushes {
                 {"id": "t-1", "by": "ann", "name": "Ann", "path": "b.txt", "line": 1, "body": "why?", "answered": true},
                 {"id": "t-2", "by": "bob", "name": "Bob", "path": "b.txt", "line": 2, "body": "and this?"},
             ]);
-            send(
-                &w.s,
-                vec![picture(&remote.head, json!({"threads": threads}))],
-            );
+            send(&w.s, &[picture(&remote.head, &json!({"threads": threads}))]);
             let open = w.s.prw(&["open", "orders", "167"]);
             assert_eq!(open.code, 0, "{}", open.err);
             assert!(open.out.contains("t-2 comment by Bob"), "{}", open.out);
@@ -1123,7 +1117,7 @@ mod pushes {
                 vec![answer(
                     &["api", "repos/acme/orders/branches/main"],
                     &[],
-                    json!({"sha": "mainsha1234"}).to_string(),
+                    &json!({"sha": "mainsha1234"}).to_string(),
                 )],
             );
             (remote, other)
@@ -1360,7 +1354,7 @@ mod pushes {
         #[test]
         fn a_failing_required_check_of_anothers_pr_gets_an_investigation_pass() {
             let w = World::new(REVIEWING);
-            let mut pr = node(201, "ann", "Fix a thing", json!({}));
+            let mut pr = node(201, "ann", "Fix a thing", &json!({}));
             pr["commits"] = json!({"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": [
         {"__typename": "CheckRun", "status": "COMPLETED", "conclusion": "FAILURE", "isRequired": true}]}}}}]});
             open_prs(&w.s, &[(201, pr)]);
@@ -1481,21 +1475,21 @@ mod pr_push {
 
     const CONFIG: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
 
-    fn github(s: &Sandbox, remote: &Remote, extra: Value) {
+    fn github(s: &Sandbox, remote: &Remote, extra: &Value) {
         let mut fields = json!({"headRefOid": remote.head, "headRefName": BRANCH});
         for (name, value) in extra.as_object().expect("extra") {
             fields[name] = value.clone();
         }
-        let pr = node(167, "me", TITLE, fields);
+        let pr = node(167, "me", TITLE, &fields);
         s.world(
-        &json!({"answers": [
-            thread_quiet(),
-            answer(&["api", "graphql"], &["addPullRequestReviewThreadReply"], "{}".into()),
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n".into()),
-            answer(&["api", "graphql"], &["name=orders"], world_for(&[(167, pr)]).to_string()),
-        ]})
-        .to_string(),
-    );
+            &json!({"answers": [
+                thread_quiet(),
+                answer(&["api", "graphql"], &["addPullRequestReviewThreadReply"], "{}"),
+                answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
+                answer(&["api", "graphql"], &["name=orders"], &world_for(&[(167, pr)]).to_string()),
+            ]})
+            .to_string(),
+        );
     }
 
     fn checkout_dir(s: &Sandbox) -> std::path::PathBuf {
@@ -1515,7 +1509,7 @@ mod pr_push {
         common::auto_on(&s, "orders#167");
         s.config(CONFIG);
         let remote = remote(&s);
-        github(&s, &remote, json!({}));
+        github(&s, &remote, &json!({}));
 
         let none = s.prw(&["checkout", "orders", "167"]);
         assert_eq!(
@@ -1528,9 +1522,9 @@ mod pr_push {
 
         send(
             &s,
-            vec![picture(
+            &[picture(
                 &remote.head,
-                json!({"findings": 0, "teammate_comments": 0}),
+                &json!({"findings": 0, "teammate_comments": 0}),
             )],
         );
         let idle = s.prw(&["fixes-staged", "orders", "167"]);
@@ -1542,7 +1536,7 @@ mod pr_push {
         );
         assert!(idle.err.contains("fix"), "{}", idle.err);
 
-        send(&s, vec![picture(&remote.head, json!({}))]);
+        send(&s, &[picture(&remote.head, &json!({}))]);
         assert_eq!(kept(&s, "orders#167")["state"], "fixing");
         let run = s.prw(&["checkout", "orders", "167"]);
         assert_eq!(run.code, 0, "{}", run.err);
@@ -1579,7 +1573,7 @@ mod pr_push {
             text.code, 1,
             "a second word with nothing running is refused"
         );
-        github(&s, &remote, json!({}));
+        github(&s, &remote, &json!({}));
         assert_eq!(s.prw(&["check", "--once"]).code, 0);
         assert_eq!(kept(&s, "orders#167")["state"], "staged");
         assert_eq!(remote.branch_head(&s), remote.head);
@@ -1595,7 +1589,7 @@ mod pr_push {
         assert_eq!(posted(&s), 1);
 
         let pushed = remote.branch_head(&s);
-        github(&s, &remote, json!({"headRefOid": pushed}));
+        github(&s, &remote, &json!({"headRefOid": pushed}));
         assert_eq!(s.prw(&["check", "--once"]).code, 0);
         let line = s.prw(&["cards", "--json"]).json()["cards"][0]["fixPush"]["line"].clone();
         assert_eq!(line["sha"], pushed.as_str(), "{line}");
@@ -1607,7 +1601,7 @@ mod pr_push {
         );
 
         assert!(checkout_dir(&s).exists());
-        github(&s, &remote, json!({"merged": true}));
+        github(&s, &remote, &json!({"merged": true}));
         assert_eq!(s.prw(&["check", "--once"]).code, 0);
         assert_eq!(kept(&s, "orders#167")["state"], "merged");
         assert!(
@@ -1621,8 +1615,8 @@ mod pr_push {
         let s = Sandbox::new(PRW);
         s.config(CONFIG);
         let remote = remote(&s);
-        github(&s, &remote, json!({}));
-        send(&s, vec![picture(&remote.head, json!({}))]);
+        github(&s, &remote, &json!({}));
+        send(&s, &[picture(&remote.head, &json!({}))]);
         assert_eq!(s.prw(&["checkout", "orders", "167"]).code, 0);
         let clone = s.state().join("checkouts").join(".repos").join("orders");
         let stash = |name: &str, message: &str| {
@@ -1648,7 +1642,7 @@ mod pr_push {
             "pr-watch: orders#167 leftovers 2026-11-06T11:00:00Z",
         );
 
-        github(&s, &remote, json!({"merged": true}));
+        github(&s, &remote, &json!({"merged": true}));
         assert_eq!(s.prw(&["check", "--once"]).code, 0);
         assert!(!checkout_dir(&s).exists(), "the worktree is removed");
         let left = git(&s, &clone, &["stash", "list"]);

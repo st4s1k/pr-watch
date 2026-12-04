@@ -186,12 +186,14 @@ impl Served {
                 "/api/action",
                 json!({"action": "review-now", "repo": repo, "pr": number}),
             ),
-            CardAction::Session { id, repo, pr, word } => Self::session_request(id, repo, pr, word),
+            CardAction::Session { id, repo, pr, word } => {
+                Self::session_request(&id, repo.as_deref(), pr, &word)
+            }
             CardAction::Ticket {
                 key,
                 version,
                 press,
-            } => Self::ticket_request(key, version, press),
+            } => Self::ticket_request(&key, &version, press),
             CardAction::Mine {
                 repo,
                 number,
@@ -228,10 +230,10 @@ impl Served {
     }
 
     fn session_request(
-        id: String,
-        repo: Option<String>,
+        id: &str,
+        repo: Option<&str>,
         pr: Option<u32>,
-        word: String,
+        word: &str,
     ) -> (&'static str, serde_json::Value) {
         if word == Page::EXPORT {
             ("/api/terminal/export", json!({"session": id}))
@@ -246,8 +248,8 @@ impl Served {
     }
 
     fn ticket_request(
-        key: String,
-        version: String,
+        key: &str,
+        version: &str,
         press: TicketPress,
     ) -> (&'static str, serde_json::Value) {
         let mut body = json!({"key": key, "version": version});

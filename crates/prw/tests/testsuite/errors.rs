@@ -71,21 +71,21 @@ pub(crate) mod errors_health {
         server.api("GET", path, &json!({})).json()
     }
 
-    fn post(server: &Server, path: &str, body: Value) -> Value {
-        server.api("POST", path, &body).json()
+    fn post(server: &Server, path: &str, body: &Value) -> Value {
+        server.api("POST", path, body).json()
     }
 
     fn quiet_world(slow_ms: u64) -> String {
         let mut list = answer(
             &["api", "repos/acme/orders/pulls?state=open&per_page=100"],
             &[],
-            "167\n".into(),
+            "167\n",
         );
         list["sleep_ms"] = json!(slow_ms);
-        let pr = node(167, "me", "ORD-5 Add the thing", json!({}));
+        let pr = node(167, "me", "ORD-5 Add the thing", &json!({}));
         json!({"answers": [
             list,
-            answer(&["api", "graphql"], &["name=orders"], world_for(&[(167, pr)]).to_string()),
+            answer(&["api", "graphql"], &["name=orders"], &world_for(&[(167, pr)]).to_string()),
         ]})
         .to_string()
     }
@@ -175,7 +175,7 @@ pub(crate) mod errors_health {
         assert_eq!(notified(&s).len(), 1, "announced once");
 
         let id = listed["errors"][0]["id"].as_str().unwrap().to_string();
-        let acked = post(&server, "/api/errors/acknowledge", json!({"ids": [id]}));
+        let acked = post(&server, "/api/errors/acknowledge", &json!({"ids": [id]}));
         assert_eq!(
             acked["summary"],
             json!({"open": 0, "worst": null}),
@@ -218,7 +218,7 @@ pub(crate) mod errors_health {
         let page = post(
             &server,
             "/api/page-error",
-            json!({"message": "x is not defined", "stack": "TypeError"}),
+            &json!({"message": "x is not defined", "stack": "TypeError"}),
         );
         assert_eq!(page["ok"], true, "{page}");
         let sources: Vec<Value> = get(&server, "/api/errors")["errors"]
@@ -241,7 +241,7 @@ pub(crate) mod errors_health {
         s.config(QUIET);
         s.world(&quiet_world(3000));
         let server = serve(&s, &[("PRW_CHECK_LIMIT_SECS", "1")]);
-        let run = post(&server, "/api/action", json!({"action": "run"}));
+        let run = post(&server, "/api/action", &json!({"action": "run"}));
         assert_eq!(run["ok"], false, "{run}");
         let errors = get(&server, "/api/errors");
         let record = &errors["errors"][0];
@@ -405,7 +405,7 @@ pub(crate) mod errors_health {
         s.world(&quiet_world(0));
         let server = serve(&s, &[]);
         assert_eq!(
-            post(&server, "/api/action", json!({"action": "run"}))["ok"],
+            post(&server, "/api/action", &json!({"action": "run"}))["ok"],
             true
         );
         for (log, line) in [
@@ -486,7 +486,7 @@ pub(crate) mod errors_health {
         let revealed = post(
             &server,
             "/api/action",
-            json!({"action": "reveal-log", "name": "events"}),
+            &json!({"action": "reveal-log", "name": "events"}),
         );
         assert_eq!(revealed["ok"], true, "{revealed}");
         assert_eq!(opened(&s)[1]["what"], "reveal");
@@ -495,7 +495,7 @@ pub(crate) mod errors_health {
             .unwrap()
             .ends_with("events.log"));
 
-        let made = post(&server, "/api/action", json!({"action": "support-bundle"}));
+        let made = post(&server, "/api/action", &json!({"action": "support-bundle"}));
         assert_eq!(made["ok"], true, "{made}");
         let found: Vec<PathBuf> = std::fs::read_dir(s.state().join("support"))
             .unwrap()

@@ -26,20 +26,20 @@ pub fn thread(id: &str, by: &str, body: &str) -> Value {
 pub fn mine_github(w: &World) {
     mine_github_with(
         w,
-        vec![
+        &[
             thread("PRRT_me", "me", "rename it"),
             thread("t-1", "ann", "why?"),
         ],
     );
 }
 
-pub fn mine_github_with(w: &World, threads: Vec<Value>) {
+pub fn mine_github_with(w: &World, threads: &[Value]) {
     let fields = json!({"reviewThreads": {"nodes": threads}});
-    let prs = [(167, node(167, "me", "ORD-5 Add the thing", fields))];
+    let prs = [(167, node(167, "me", "ORD-5 Add the thing", &fields))];
     w.s.world(
         &json!({"answers": [
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n".into()),
-            answer(&["api", "graphql"], &["name=orders"], world_for(&prs).to_string()),
+            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
+            answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
         ]})
         .to_string(),
     );

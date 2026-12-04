@@ -119,12 +119,12 @@ impl WatchWords<'_> {
         self.judges(id)?;
         let asks = asks?;
         match self.table_of(id) {
-            Some(table) => self.key_move(table, id, asks),
-            None => self.session_move(id, asks, now),
+            Some(table) => self.key_move(table, id, &asks),
+            None => self.session_move(id, &asks, now),
         }
     }
 
-    fn key_move(&mut self, table: &'static str, key: &str, asks: WatchMove) -> Reply {
+    fn key_move(&mut self, table: &'static str, key: &str, asks: &WatchMove) -> Reply {
         let is_pr = table == PR;
         let done = match asks {
             WatchMove::Log => return self.judge().log_text(key).map_err(usage),
@@ -227,7 +227,7 @@ impl WatchWords<'_> {
         self.key_to_your_call(PR, key, &line)
     }
 
-    fn session_move(&mut self, id: &str, asks: WatchMove, now: i64) -> Reply {
+    fn session_move(&mut self, id: &str, asks: &WatchMove, now: i64) -> Reply {
         match asks {
             WatchMove::Log => self.judge().log_text(id).map_err(usage),
             WatchMove::Note(why) => {

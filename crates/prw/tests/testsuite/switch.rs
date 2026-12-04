@@ -85,14 +85,14 @@ fn github(old: &Old) {
         170,
         "ann",
         "ORD-9 Their thing",
-        json!({"headRefOid": "h170"}),
+        &json!({"headRefOid": "h170"}),
     );
     theirs["reviews"] = json!({"nodes": [
         {"author": {"login": "me"}, "state": "COMMENTED", "commit": {"oid": "h170"}}]});
     open_prs_with(
         &old.s,
         &[(167, yours), (170, theirs)],
-        vec![answer(&["pr", "merge"], &[], String::new())],
+        vec![answer(&["pr", "merge"], &[], "")],
     );
 }
 

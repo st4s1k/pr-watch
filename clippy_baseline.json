@@ -830,15 +830,6 @@
   "crates/prw/src/tests/windowwords.rs": {
     "clippy::redundant_closure_for_method_calls": 1
   },
-  "crates/prw/src/watchwords.rs": {
-    "clippy::needless_pass_by_value": 2
-  },
-  "crates/prw/src/windowwords.rs": {
-    "clippy::needless_pass_by_value": 5
-  },
-  "crates/prw/tests/testsuite/cards.rs": {
-    "clippy::needless_pass_by_value": 5
-  },
   "crates/prw/tests/testsuite/check_loop.rs": {
     "clippy::case_sensitive_file_extension_comparisons": 1,
     "clippy::needless_for_each": 1
@@ -853,80 +844,29 @@
     "clippy::redundant_closure_for_method_calls": 4,
     "clippy::ref_option_ref": 1
   },
-  "crates/prw/tests/testsuite/common/chatworld.rs": {
-    "clippy::needless_pass_by_value": 1
-  },
-  "crates/prw/tests/testsuite/common/fixworld.rs": {
-    "clippy::needless_pass_by_value": 1
-  },
-  "crates/prw/tests/testsuite/common/ghworld.rs": {
-    "clippy::needless_pass_by_value": 3
-  },
-  "crates/prw/tests/testsuite/common/gitworld.rs": {
-    "clippy::needless_pass_by_value": 2
-  },
-  "crates/prw/tests/testsuite/common/guardworld.rs": {
-    "clippy::needless_pass_by_value": 1
-  },
-  "crates/prw/tests/testsuite/common/jiraworld.rs": {
-    "clippy::needless_pass_by_value": 1
-  },
   "crates/prw/tests/testsuite/common/mod.rs": {
-    "clippy::default_trait_access": 1,
-    "clippy::needless_pass_by_value": 1
-  },
-  "crates/prw/tests/testsuite/common/privateworld.rs": {
-    "clippy::needless_pass_by_value": 3
-  },
-  "crates/prw/tests/testsuite/common/reviewsworld.rs": {
-    "clippy::needless_pass_by_value": 1
+    "clippy::default_trait_access": 1
   },
   "crates/prw/tests/testsuite/common/server.rs": {
     "clippy::struct_field_names": 1
   },
-  "crates/prw/tests/testsuite/errors.rs": {
-    "clippy::needless_pass_by_value": 1
-  },
-  "crates/prw/tests/testsuite/fix.rs": {
-    "clippy::needless_pass_by_value": 1
-  },
   "crates/prw/tests/testsuite/guard.rs": {
     "clippy::items_after_statements": 1
   },
-  "crates/prw/tests/testsuite/jira.rs": {
-    "clippy::needless_pass_by_value": 2
-  },
   "crates/prw/tests/testsuite/merge.rs": {
-    "clippy::needless_pass_by_value": 1,
     "clippy::semicolon_if_nothing_returned": 1
   },
-  "crates/prw/tests/testsuite/pr.rs": {
-    "clippy::needless_pass_by_value": 2
-  },
-  "crates/prw/tests/testsuite/push.rs": {
-    "clippy::needless_pass_by_value": 4
-  },
-  "crates/prw/tests/testsuite/rebase.rs": {
-    "clippy::needless_pass_by_value": 1
-  },
-  "crates/prw/tests/testsuite/replies.rs": {
-    "clippy::needless_pass_by_value": 7
-  },
   "crates/prw/tests/testsuite/reviews.rs": {
-    "clippy::needless_pass_by_value": 13,
     "clippy::semicolon_if_nothing_returned": 2
   },
   "crates/prw/tests/testsuite/serve.rs": {
-    "clippy::needless_pass_by_value": 6,
     "clippy::redundant_closure_for_method_calls": 2,
     "clippy::used_underscore_binding": 1
   },
   "crates/prw/tests/testsuite/sessions.rs": {
-    "clippy::case_sensitive_file_extension_comparisons": 2,
-    "clippy::needless_pass_by_value": 2
+    "clippy::case_sensitive_file_extension_comparisons": 2
   },
   "crates/prw/tests/testsuite/settings.rs": {
-    "clippy::needless_pass_by_value": 1,
     "clippy::redundant_closure_for_method_calls": 1
   },
   "crates/prw/tests/testsuite/skills.rs": {
@@ -938,7 +878,6 @@
   },
   "crates/prw/tests/testsuite/tickets.rs": {
     "clippy::map_unwrap_or": 1,
-    "clippy::needless_pass_by_value": 6,
     "clippy::redundant_closure_for_method_calls": 1,
     "clippy::unnecessary_wraps": 1
   },

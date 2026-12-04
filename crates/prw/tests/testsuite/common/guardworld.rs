@@ -20,7 +20,7 @@ pub fn limits(kind: &str, folder: &str, jira_keys: &[&str]) -> String {
     json!({"kind": kind, "folders": [folder], "jira_keys": jira_keys}).to_string()
 }
 
-pub fn hook(s: &Sandbox, limits: &str, call: Value) -> Run {
+pub fn hook(s: &Sandbox, limits: &str, call: &Value) -> Run {
     s.prw_with(&[], &call.to_string(), &["guard", limits])
 }
 
@@ -28,7 +28,7 @@ pub fn bash(s: &Sandbox, limits: &str, folder: &str, command: &str) -> Run {
     hook(
         s,
         limits,
-        json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": folder}),
+        &json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": folder}),
     )
 }
 

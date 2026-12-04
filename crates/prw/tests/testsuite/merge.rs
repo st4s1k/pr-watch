@@ -40,7 +40,7 @@ pub(crate) mod pr_merge {
         answer(
         &["api", "graphql"],
         &["is:pr is:merged"],
-        json!({"data": {"search": {"nodes": [{"author": {"login": "carl"}, "reviews": {"nodes": [
+        &json!({"data": {"search": {"nodes": [{"author": {"login": "carl"}, "reviews": {"nodes": [
             reviewer("bob", "User"), reviewer("ann", "User"), reviewer("ci[bot]", "Bot"),
             reviewer("me", "User"), reviewer("carl", "User")]}}]}}})
         .to_string(),
@@ -48,11 +48,7 @@ pub(crate) mod pr_merge {
     }
 
     pub(crate) fn post() -> Value {
-        answer(
-            &["api", "-X", "POST"],
-            &["requested_reviewers"],
-            "{}".into(),
-        )
+        answer(&["api", "-X", "POST"], &["requested_reviewers"], "{}")
     }
 
     pub(crate) fn review(by: &str, state: &str, head: &str) -> Value {
@@ -61,16 +57,16 @@ pub(crate) mod pr_merge {
 
     pub(crate) fn red(w: &World, remote: &Remote, more: Vec<Value>) {
         let failed = json!({"__typename": "CheckRun", "status": "COMPLETED", "conclusion": "FAILURE", "isRequired": true});
-        red_with(w, remote, failed, more);
+        red_with(w, remote, &failed, more);
     }
 
-    fn red_with(w: &World, remote: &Remote, context: Value, more: Vec<Value>) {
+    fn red_with(w: &World, remote: &Remote, context: &Value, more: Vec<Value>) {
         let (number, mut node) = mine(167, (&remote.head, BRANCH, "main"), "clean");
         node["commits"] = json!({"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": [context]}}}}]});
         node["reviews"] = json!({"nodes": [review("me", "COMMENTED", &remote.head)]});
         let mut answers = vec![
-            answer(&["run", "list"], &[], "555\n".into()),
-            answer(&["run", "rerun", "555"], &[], String::new()),
+            answer(&["run", "list"], &[], "555\n"),
+            answer(&["run", "rerun", "555"], &[], ""),
         ];
         answers.extend(more);
         open_prs_with(&w.s, &[(number, node)], answers);
@@ -135,7 +131,7 @@ pub(crate) mod pr_merge {
         let remote = remote(&w.s);
         let stale = json!({"__typename": "StatusContext", "context": "Stale main", "state": "FAILURE", "isRequired": true,
         "description": "main moved, update this branch", "createdAt": "2026-11-02T08:00:00Z"});
-        red_with(&w, &remote, stale, vec![main_checks("success")]);
+        red_with(&w, &remote, &stale, vec![main_checks("success")]);
         check(&w.s);
         check(&w.s);
         assert_ne!(state(&w.s, "orders#167"), "check_failing");
@@ -168,7 +164,7 @@ pub(crate) mod pr_merge {
     fn a_check_call_says_on_the_card_what_pr_watch_tried() {
         let w = World::new(CONFIG);
         let remote = remote(&w.s);
-        red_with(&w, &remote, named_test(), vec![main_checks("success")]);
+        red_with(&w, &remote, &named_test(), vec![main_checks("success")]);
         let at = |now: &str, args: &[&str]| {
             let run = w.s.prw_with(&[("PRW_NOW", now)], "", args);
             assert_eq!(run.code, 0, "{}", run.err);
@@ -176,7 +172,7 @@ pub(crate) mod pr_merge {
         at("2026-11-13T12:29:00Z", &["check", "--once"]);
         let mut again = named_test();
         again["completedAt"] = json!("2026-11-13T12:40:00Z");
-        red_with(&w, &remote, again, vec![main_checks("success")]);
+        red_with(&w, &remote, &again, vec![main_checks("success")]);
         at("2026-11-13T12:47:00Z", &["check", "--once"]);
         assert_eq!(state(&w.s, "orders#167"), "check_failing");
         let why = "The failure is outside the repo: the runner has no network.";
@@ -206,7 +202,7 @@ pub(crate) mod pr_merge {
     }
 
     fn called(w: &World, remote: &Remote) {
-        red_with(w, remote, named_test(), vec![main_checks("success")]);
+        red_with(w, remote, &named_test(), vec![main_checks("success")]);
         let at = |now: &str, args: &[&str]| {
             let run = w.s.prw_with(&[("PRW_NOW", now)], "", args);
             assert_eq!(run.code, 0, "{}", run.err);
@@ -266,7 +262,7 @@ pub(crate) mod pr_merge {
         called(&w, &remote);
         let mut green = named_test();
         green["conclusion"] = json!("SUCCESS");
-        red_with(&w, &remote, green, vec![main_checks("success")]);
+        red_with(&w, &remote, &green, vec![main_checks("success")]);
         let run = w.s.prw_with(
             &[("PRW_NOW", "2026-11-13T13:10:00Z")],
             "",
@@ -283,12 +279,12 @@ pub(crate) mod pr_merge {
         let (number, mut node) = mine(167, (&remote.head, BRANCH, "main"), "clean");
         node["commits"] = json!({"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": [named_test()]}}}}]});
         node["reviews"] = json!({"nodes": [review("me", "COMMENTED", &remote.head)]});
-        let mut rerun = answer(&["run", "rerun", "555"], &[], String::new());
+        let mut rerun = answer(&["run", "rerun", "555"], &[], "");
         rerun["sleep_ms"] = json!(1500);
         open_prs_with(
             &w.s,
             &[(number, node)],
-            vec![answer(&["run", "list"], &[], "555\n".into()), rerun],
+            vec![answer(&["run", "list"], &[], "555\n"), rerun],
         );
         let run = w.s.prw_with(
             &[("PRW_NOW", "2026-11-13T23:30:00Z")],
@@ -353,7 +349,7 @@ pub(crate) mod pr_merge {
     fn a_wait_holds_the_merge_until_it_is_cleared() {
         let s = Sandbox::new(common::PRW);
         s.config(CONFIG);
-        let merge = || vec![answer(&["pr", "merge"], &[], String::new())];
+        let merge = || vec![answer(&["pr", "merge"], &[], "")];
         approved(&s, "h167", false, merge());
         check(&s);
         approved(&s, "h167", true, merge());
@@ -414,7 +410,7 @@ pub(crate) mod pr_merge {
         let (number, mut node) = mine(167, ("h167", BRANCH, "main"), "clean");
         node["reviews"] = json!({"nodes": [review("me", "COMMENTED", "h167"), review("ann", "APPROVED", "h167")]});
         let world = |node: &Value| {
-            let merge = vec![answer(&["pr", "merge"], &[], String::new())];
+            let merge = vec![answer(&["pr", "merge"], &[], "")];
             open_prs_with(&s, &[(167, node.clone()), (168, base_node.clone())], merge);
         };
         let _ = number;
@@ -456,14 +452,10 @@ pub(crate) mod pr_merge {
         other["number"] = json!(168);
         other["headRefName"] = json!("feature/y-168");
         let more = vec![
-            answer(&["api", "-X", "DELETE"], &[], String::new()),
-            answer(
-                &["api"],
-                &["state=open&base=feature%2Fy-168"],
-                "170\n".into(),
-            ),
-            answer(&["api"], &["state=open&base="], String::new()),
-            answer(&["api"], &["state=open&head="], String::new()),
+            answer(&["api", "-X", "DELETE"], &[], ""),
+            answer(&["api"], &["state=open&base=feature%2Fy-168"], "170\n"),
+            answer(&["api"], &["state=open&base="], ""),
+            answer(&["api"], &["state=open&head="], ""),
         ];
         open_prs_with(
             &s,
@@ -568,7 +560,7 @@ mod act_merge {
         let (number, mut node) = mine(167, (head, BRANCH, "main"), "clean");
         node["reviews"] = json!({"nodes": [review_at("me", "COMMENTED", head), review_at("ann", "APPROVED", head)]});
         change(&mut node);
-        let mut said = answer(&["pr", "merge"], &[], String::new());
+        let mut said = answer(&["pr", "merge"], &[], "");
         said["stderr"] = json!(merge.0);
         said["code"] = json!(merge.1);
         let main = main_checks("success");
@@ -851,7 +843,7 @@ mod act_merge_guards {
     "working_hours": {"on": true, "from": "08:00", "to": "19:00"}}"#;
 
     fn merge_answers() -> Vec<Value> {
-        let mut said = answer(&["pr", "merge"], &[], String::new());
+        let mut said = answer(&["pr", "merge"], &[], "");
         said["code"] = json!(0);
         let main = main_checks("success");
         vec![said, main]
@@ -921,7 +913,7 @@ mod act_merge_guards {
     #[test]
     fn nothing_is_merged_while_gh_is_logged_in_as_someone_else() {
         let s = start(ON);
-        let other = answer(&["api", "user"], &[], "mallory\n".into());
+        let other = answer(&["api", "user"], &[], "mallory\n");
         world(&s, &[approved(167, "main")], vec![other]);
         let run = s.prw(&["check", "--once"]);
         assert_eq!(run.code, 0, "{}", run.err);
@@ -968,7 +960,7 @@ mod merged_list {
         "mergedBy": merged.map(|login| json!({"login": login})), "isCrossRepository": fork});
         (
             number,
-            node(number, who, &format!("ORD-{number} A thing"), extra),
+            node(number, who, &format!("ORD-{number} A thing"), &extra),
         )
     }
 
@@ -987,9 +979,9 @@ mod merged_list {
         );
         s.world(
             &json!({"answers": [
-                answer(&["api", "user"], &[], "me\n".into()),
-                answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], open),
-                answer(&["api", "graphql"], &["name=orders"], world_for(prs).to_string()),
+                answer(&["api", "user"], &[], "me\n"),
+                answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], &open),
+                answer(&["api", "graphql"], &["name=orders"], &world_for(prs).to_string()),
             ]})
             .to_string(),
         );
@@ -1180,8 +1172,7 @@ mod merged_list {
         );
         let world = |delete: Value| {
             s.world(
-                &json!({"answers": [answer(&["api"], &["state=open"], String::new()), delete]})
-                    .to_string(),
+                &json!({"answers": [answer(&["api"], &["state=open"], ""), delete]}).to_string(),
             );
         };
         world(
@@ -1195,7 +1186,7 @@ mod merged_list {
             one["refused"].as_str().unwrap().contains("not accessible"),
             "{one}"
         );
-        world(answer(&["api", "-X", "DELETE"], &[], String::new()));
+        world(answer(&["api", "-X", "DELETE"], &[], ""));
         let (reply, list) = delete(231);
         assert_eq!(reply.code, 200, "{}", reply.body);
         let one = line(&list, "prs", 231);

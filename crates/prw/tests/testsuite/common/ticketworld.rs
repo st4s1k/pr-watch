@@ -74,14 +74,14 @@ pub fn github_with(w: &World, prs: &[(u32, &str, &str)], more: &Value) {
             }
             (
                 *number,
-                node(*number, "me", &format!("{ticket} Do the thing"), extra),
+                node(*number, "me", &format!("{ticket} Do the thing"), &extra),
             )
         })
         .collect();
     let none = answer(
         &["api", "graphql"],
         &["refPrefix"],
-        json!({"data": {"repository": {"refs": {"nodes": []}}}}).to_string(),
+        &json!({"data": {"repository": {"refs": {"nodes": []}}}}).to_string(),
     );
     open_prs_with(&w.s, &nodes, vec![none]);
 }

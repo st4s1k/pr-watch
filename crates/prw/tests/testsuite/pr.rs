@@ -94,11 +94,7 @@ mod pr_ask {
             vec![
                 search(),
                 post(),
-                answer(
-                    &["api", "-X", "POST"],
-                    &["issues/167/comments"],
-                    "{}".into(),
-                ),
+                answer(&["api", "-X", "POST"], &["issues/167/comments"], "{}"),
             ],
         );
         check(&s);
@@ -122,11 +118,7 @@ mod pr_ask {
         node["reviews"] = json!({"nodes": [review("ann", "APPROVED", "old")]});
         node["reviewThreads"] = json!({"nodes": [{"id": "t-ann", "isResolved": false,
         "comments": {"nodes": [{"author": {"login": "ann", "name": "Ann"}}]}}]});
-        let note = answer(
-            &["api", "-X", "POST"],
-            &["issues/167/comments"],
-            "{}".into(),
-        );
+        let note = answer(&["api", "-X", "POST"], &["issues/167/comments"], "{}");
         open_prs_with(&s, &[(number, node)], vec![search(), post(), note]);
         check(&s);
         check(&s);
@@ -286,8 +278,8 @@ mod pr_edit {
         s.config(CONFIG);
         let mut answers = more;
         answers.extend([
-            answer(&["pr", "list"], &["--head"], listed.into()),
-            answer(&["pr", "edit"], &[], String::new()),
+            answer(&["pr", "list"], &["--head"], listed),
+            answer(&["pr", "edit"], &[], ""),
         ]);
         open_prs_with(
             &s,
@@ -419,7 +411,7 @@ mod pr_edit {
     #[test]
     fn a_description_that_differs_on_github_is_named_on_the_answer() {
         let shown = json!({"body": "one\ntwo\u{0}\nthree"}).to_string();
-        let s = world_with("[]", vec![answer(&["pr", "view"], &[], shown)]);
+        let s = world_with("[]", vec![answer(&["pr", "view"], &[], &shown)]);
         let file = s.home().join("body.md");
         std::fs::write(&file, "one\ntwo\\u0000\nthree").unwrap();
         let run = ask(
@@ -438,7 +430,7 @@ mod pr_edit {
     #[test]
     fn a_description_that_matches_on_github_says_only_edited() {
         let shown = json!({"body": "one\ntwo\n"}).to_string();
-        let s = world_with("[]", vec![answer(&["pr", "view"], &[], shown)]);
+        let s = world_with("[]", vec![answer(&["pr", "view"], &[], &shown)]);
         let file = s.home().join("body.md");
         std::fs::write(&file, "one\ntwo\n").unwrap();
         let run = ask(
@@ -602,7 +594,7 @@ mod pr_reopened {
         let s = Sandbox::new(PRW);
         s.config(CONFIG);
         s.world(
-            &json!({"answers": [thread_quiet(), answer(&["api", "graphql"], &[], "{}".into())]})
+            &json!({"answers": [thread_quiet(), answer(&["api", "graphql"], &[], "{}")]})
                 .to_string(),
         );
         s
@@ -612,11 +604,11 @@ mod pr_reopened {
     fn a_closed_pr_that_github_shows_open_again_goes_back_to_in_review() {
         let s = world();
         let remote = remote(&s);
-        send(&s, vec![picture(&remote.head, json!({}))]);
-        send(&s, vec![picture(&remote.head, json!({"closed": true}))]);
+        send(&s, &[picture(&remote.head, &json!({}))]);
+        send(&s, &[picture(&remote.head, &json!({"closed": true}))]);
         assert_eq!(kept(&s, KEY)["state"], "closed");
 
-        send(&s, vec![picture(&remote.head, json!({}))]);
+        send(&s, &[picture(&remote.head, &json!({}))]);
         assert_eq!(kept(&s, KEY)["state"], "in_review");
     }
 
@@ -624,9 +616,9 @@ mod pr_reopened {
     fn a_closed_draft_that_github_shows_open_again_goes_back_to_draft() {
         let s = world();
         let remote = remote(&s);
-        send(&s, vec![picture(&remote.head, json!({}))]);
-        send(&s, vec![picture(&remote.head, json!({"closed": true}))]);
-        send(&s, vec![picture(&remote.head, json!({"draft": true}))]);
+        send(&s, &[picture(&remote.head, &json!({}))]);
+        send(&s, &[picture(&remote.head, &json!({"closed": true}))]);
+        send(&s, &[picture(&remote.head, &json!({"draft": true}))]);
         assert_eq!(kept(&s, KEY)["state"], "draft");
     }
 
@@ -634,7 +626,7 @@ mod pr_reopened {
     fn a_merged_pr_closes_its_item_in_your_call() {
         let s = world();
         let remote = remote(&s);
-        send(&s, vec![picture(&remote.head, json!({}))]);
+        send(&s, &[picture(&remote.head, &json!({}))]);
         let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
         db.execute(
             "INSERT INTO items (pr, item, kind) VALUES (?1, 'f1', 'finding')",
@@ -645,7 +637,7 @@ mod pr_reopened {
             let moved = s.prw(&["state", "move", "item", "orders#167/f1", event, "--by", by]);
             assert_eq!(moved.code, 0, "{}", moved.err);
         }
-        send(&s, vec![picture(&remote.head, json!({"merged": true}))]);
+        send(&s, &[picture(&remote.head, &json!({"merged": true}))]);
         let items = s.prw(&["state", "list", "item", "--json"]).json();
         assert_eq!(items["states"][0]["state"], "done", "{items}");
     }
@@ -654,11 +646,11 @@ mod pr_reopened {
     fn a_merged_pr_stays_merged() {
         let s = world();
         let remote = remote(&s);
-        send(&s, vec![picture(&remote.head, json!({}))]);
-        send(&s, vec![picture(&remote.head, json!({"merged": true}))]);
+        send(&s, &[picture(&remote.head, &json!({}))]);
+        send(&s, &[picture(&remote.head, &json!({"merged": true}))]);
         assert_eq!(kept(&s, KEY)["state"], "merged");
 
-        send(&s, vec![picture(&remote.head, json!({}))]);
+        send(&s, &[picture(&remote.head, &json!({}))]);
         assert_eq!(kept(&s, KEY)["state"], "merged");
     }
 
@@ -666,11 +658,11 @@ mod pr_reopened {
     fn a_closed_and_reopened_pr_keeps_no_dropped_reply() {
         let s = world();
         let remote = remote(&s);
-        send(&s, vec![picture(&remote.head, json!({}))]);
+        send(&s, &[picture(&remote.head, &json!({}))]);
         let drafted = s.prw(&["reply", "orders", "167", "t-1", "Fixed: renamed it."]);
         assert_eq!(drafted.code, 0, "{}", drafted.err);
-        send(&s, vec![picture(&remote.head, json!({"closed": true}))]);
-        send(&s, vec![picture(&remote.head, json!({}))]);
+        send(&s, &[picture(&remote.head, &json!({"closed": true}))]);
+        send(&s, &[picture(&remote.head, &json!({}))]);
 
         let open = s.prw(&["open", "orders", "167"]).out;
         assert!(!open.contains("Your drafted reply"), "{open}");
@@ -689,7 +681,7 @@ mod pr_state {
     const PRW: &str = env!("CARGO_BIN_EXE_prw");
     const T0: &str = "2026-11-02T10:00:00Z";
 
-    fn pic(key: &str, facts: Value) -> Value {
+    fn pic(key: &str, facts: &Value) -> Value {
         let mut picture = json!({
             "key": key, "mine": true, "head": "h1", "base": "main", "main": "main",
             "reviews": [{"by": "me", "state": "COMMENTED", "head": "h1", "mine": true}],
@@ -700,7 +692,7 @@ mod pr_state {
         picture
     }
 
-    fn send(s: &Sandbox, at: &str, pictures: Vec<Value>) -> Value {
+    fn send(s: &Sandbox, at: &str, pictures: &[Value]) -> Value {
         let body = json!({"pictures": pictures}).to_string();
         let run = s.prw_with(&[("PRW_NOW", at)], &body, &["state", "pictures", "--json"]);
         assert_eq!(run.code, 0, "{}", run.err);
@@ -794,30 +786,30 @@ mod pr_state {
         }
         s.config(r#"{"auto_merge": {"on": true}}"#);
 
-        let p = pic("orders#170", json!({"findings": 1}));
-        let first = send(&s, T0, vec![p.clone()]);
+        let p = pic("orders#170", &json!({"findings": 1}));
+        let first = send(&s, T0, std::slice::from_ref(&p));
         let r = of(&first, "orders#170");
         assert_eq!(
             (r["state"].as_str(), r["moved"].as_bool()),
             (Some("fixing"), Some(true))
         );
         assert_eq!(started(r), ("fix".into(), "fix-orders#170-2".into()));
-        let again = send(&s, T0, vec![p]);
+        let again = send(&s, T0, &[p]);
         assert_eq!(of(&again, "orders#170")["moved"], false);
         assert_eq!(started(of(&again, "orders#170")).0, "");
         assert_eq!(kept(&s, "orders#170")["version"], 2);
 
         let busy = pic(
             "orders#170",
-            json!({"findings": 1, "behind_main": true, "teammate_comments": 2}),
+            &json!({"findings": 1, "behind_main": true, "teammate_comments": 2}),
         );
         assert_eq!(
-            of(&send(&s, T0, vec![busy.clone()]), "orders#170")["moved"],
+            of(&send(&s, T0, std::slice::from_ref(&busy)), "orders#170")["moved"],
             false
         );
 
         assert_eq!(
-            of(&send(&s, T0, vec![busy.clone()]), "orders#170")["moved"],
+            of(&send(&s, T0, std::slice::from_ref(&busy)), "orders#170")["moved"],
             false
         );
 
@@ -838,7 +830,7 @@ mod pr_state {
         let end = done(&s, "orders#170", "fixes_staged", "fix-orders#170-4");
         assert_eq!(end["state"], "pushing");
         assert_eq!(started(&end), ("push".into(), "push-orders#170-5".into()));
-        assert_eq!(of(&send(&s, T0, vec![busy]), "orders#170")["moved"], false);
+        assert_eq!(of(&send(&s, T0, &[busy]), "orders#170")["moved"], false);
         let wait = job(&s, "orders#170", "rebase-orders#170-6", "app");
         assert_eq!(wait["answer"], "wait");
         assert!(wait["why"].as_str().unwrap().contains("push"), "{wait}");
@@ -855,11 +847,11 @@ mod pr_state {
         assert_eq!(started(&end).0, "rebase");
         assert_eq!(kept(&s, "orders#170")["parked"], false);
 
-        let p = pic("orders#171", json!({"findings": 1}));
-        send(&s, T0, vec![p]);
+        let p = pic("orders#171", &json!({"findings": 1}));
+        send(&s, T0, &[p]);
         done(&s, "orders#171", "fixes_staged", "fix-orders#171-2");
-        let fresh = pic("orders#171", json!({"head": "h2", "behind_main": false}));
-        send(&s, T0, vec![fresh]);
+        let fresh = pic("orders#171", &json!({"head": "h2", "behind_main": false}));
+        send(&s, T0, &[fresh]);
         let end = done(&s, "orders#171", "pushed", "push-orders#171-3");
         assert_eq!(
             end["state"], "in_review",
@@ -870,8 +862,8 @@ mod pr_state {
             ("review".into(), "review-orders#171-4".into())
         );
 
-        send(&s, T0, vec![pic("orders#175", json!({}))]);
-        send(&s, T0, vec![pic("orders#175", json!({"head": "h2"}))]);
+        send(&s, T0, &[pic("orders#175", &json!({}))]);
+        send(&s, T0, &[pic("orders#175", &json!({"head": "h2"}))]);
         assert_eq!(kept(&s, "orders#175")["state"], "in_review");
         let early = done(&s, "orders#175", "fixes_staged", "fix-orders#175-3");
         assert_eq!(
@@ -889,7 +881,7 @@ mod pr_state {
         );
         assert_eq!(started(&end), ("push".into(), "push-orders#175-4".into()));
 
-        send(&s, T0, vec![pic("orders#172", json!({"findings": 1}))]);
+        send(&s, T0, &[pic("orders#172", &json!({"findings": 1}))]);
         done(&s, "orders#172", "fixes_staged", "fix-orders#172-2");
         let asked = s.prw_with(
             &[("PRW_NOW", T0)],
@@ -911,8 +903,8 @@ mod pr_state {
             ),
             (Some("pushing"), Some(false))
         );
-        let green = pic("orders#172", json!({"approvals": 1}));
-        assert_eq!(of(&send(&s, T0, vec![green]), "orders#172")["moved"], false);
+        let green = pic("orders#172", &json!({"approvals": 1}));
+        assert_eq!(of(&send(&s, T0, &[green]), "orders#172")["moved"], false);
         let end = done(&s, "orders#172", "pushed", "push-orders#172-3");
         assert_eq!(end["state"], "reworking");
         assert_eq!(started(&end), ("build".into(), "build-orders#172-4".into()));
@@ -920,17 +912,17 @@ mod pr_state {
         assert_eq!(end["state"], "pushing");
         let end = done(&s, "orders#172", "pushed", "push-orders#172-5");
         assert_eq!(end["state"], "in_review", "reviewed before any merge");
-        send(&s, T0, vec![pic("orders#173", json!({}))]);
+        send(&s, T0, &[pic("orders#173", &json!({}))]);
         let asked = s.prw_with(
             &[("PRW_NOW", T0)],
             "",
             &["state", "change", "orders#173", "--json"],
         );
         assert_eq!(asked.json()["state"], "reworking");
-        send(&s, T0, vec![pic("orders#174", json!({"approvals": 1}))]);
+        send(&s, T0, &[pic("orders#174", &json!({"approvals": 1}))]);
         assert_eq!(kept(&s, "orders#174")["state"], "merging");
 
-        send(&s, T0, vec![pic("orders#176", json!({"findings": 1}))]);
+        send(&s, T0, &[pic("orders#176", &json!({"findings": 1}))]);
         let owner = "fix-orders#176-2";
         for id in ["f1", "f2", "f3", "f4", "f5"] {
             let run = item(&s, "orders#176", id, "found", "session:review", owner);
@@ -1002,9 +994,9 @@ mod pr_state {
             send(
                 &s,
                 T0,
-                vec![pic(
+                &[pic(
                     "orders#176",
-                    json!({"findings": 1, "behind_main": true}),
+                    &json!({"findings": 1, "behind_main": true}),
                 )],
             );
         }
@@ -1018,7 +1010,7 @@ mod pr_state {
             "a rebase moves the PR, never an item"
         );
 
-        let merged = send(&s, T0, vec![pic("orders#176", json!({"merged": true}))]);
+        let merged = send(&s, T0, &[pic("orders#176", &json!({"merged": true}))]);
         assert_eq!(of(&merged, "orders#176")["state"], "merged");
         let after = items(&s, "orders#176");
         let state_of = |id: &str| after.iter().find(|i| i.0 == id).unwrap().1.clone();
@@ -1031,11 +1023,11 @@ mod pr_state {
         let seen = send(
             &s,
             T0,
-            vec![
-                pic("orders#180", json!({"reviews": []})),
-                pic("orders#181", json!({"mine": false})),
-                pic("orders#182", json!({"mine": false, "reviews": []})),
-                pic("orders#183", json!({"draft": true})),
+            &[
+                pic("orders#180", &json!({"reviews": []})),
+                pic("orders#181", &json!({"mine": false})),
+                pic("orders#182", &json!({"mine": false, "reviews": []})),
+                pic("orders#183", &json!({"draft": true})),
             ],
         );
         for (key, state, kind) in [
@@ -1051,18 +1043,18 @@ mod pr_state {
         send(
             &s,
             T0,
-            vec![
-                pic("orders#184", json!({"draft": true, "reviews": []})),
-                pic("orders#185", json!({"draft": true, "mine": false})),
+            &[
+                pic("orders#184", &json!({"draft": true, "reviews": []})),
+                pic("orders#185", &json!({"draft": true, "mine": false})),
             ],
         );
         let ready = send(
             &s,
             T0,
-            vec![
-                pic("orders#183", json!({"draft": false})),
-                pic("orders#184", json!({"draft": false, "reviews": []})),
-                pic("orders#185", json!({"draft": false, "mine": false})),
+            &[
+                pic("orders#183", &json!({"draft": false})),
+                pic("orders#184", &json!({"draft": false, "reviews": []})),
+                pic("orders#185", &json!({"draft": false, "mine": false})),
             ],
         );
         for (key, state) in [
@@ -1075,7 +1067,7 @@ mod pr_state {
         }
         assert_eq!(started(of(&ready, "orders#184")).0, "review");
 
-        send(&s, "2026-11-02T10:11:00Z", vec![]);
+        send(&s, "2026-11-02T10:11:00Z", &[]);
         let row = kept(&s, "orders#182");
         assert_eq!(
             (row["state"].as_str(), row["parked"].as_bool()),
@@ -1118,7 +1110,7 @@ mod pr_state {
                     167,
                     "me",
                     "ORD-5 Add the thing",
-                    json!({
+                    &json!({
                         "reviews": {"nodes": [{"author": {"login": "me"}, "state": "COMMENTED", "commit": {"oid": "h167"}}]},
                         "reviewThreads": {"nodes": [thread(false, "me"), thread(false, "me"), thread(true, "me")]},
                     }),
@@ -1126,7 +1118,7 @@ mod pr_state {
             ),
             (
                 170,
-                node(170, "me", "Move it", json!({"mergeStateStatus": "BEHIND"})),
+                node(170, "me", "Move it", &json!({"mergeStateStatus": "BEHIND"})),
             ),
         ]);
         let auth = world_for(&[(
@@ -1135,24 +1127,24 @@ mod pr_state {
                 9,
                 "dana",
                 "Fix the auth thing",
-                json!({"headRefName": "bugfix/auth-12-x"}),
+                &json!({"headRefName": "bugfix/auth-12-x"}),
             ),
         )]);
         let world = |orders_list: &str, pam_extra: Value| {
             let mut pam_list = answer(
                 &["api", "repos/acme/auth/pulls?state=open&per_page=100"],
                 &[],
-                "9\n".into(),
+                "9\n",
             );
             pam_list
                 .as_object_mut()
                 .unwrap()
                 .extend(pam_extra.as_object().unwrap().clone());
             json!({"answers": [
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], orders_list.into()),
+            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], orders_list),
             pam_list,
-            answer(&["api", "graphql"], &["name=orders"], orders.to_string()),
-            answer(&["api", "graphql"], &["name=auth"], auth.to_string()),
+            answer(&["api", "graphql"], &["name=orders"], &orders.to_string()),
+            answer(&["api", "graphql"], &["name=auth"], &auth.to_string()),
         ]})
         .to_string()
         };
@@ -1221,19 +1213,19 @@ mod pr_state {
                     167,
                     "me",
                     "ORD-5 Add the thing",
-                    json!({"merged": true, "closed": true}),
+                    &json!({"merged": true, "closed": true}),
                 ),
             ),
             (
                 170,
-                node(170, "me", "Move it", json!({"mergeStateStatus": "BEHIND"})),
+                node(170, "me", "Move it", &json!({"mergeStateStatus": "BEHIND"})),
             ),
         ]);
         let mut gone = serde_json::from_str::<Value>(&world("170\n", json!({}))).unwrap();
         gone["answers"][2] = answer(
             &["api", "graphql"],
             &["name=orders", "pr167: pullRequest"],
-            merged.to_string(),
+            &merged.to_string(),
         );
         s.world(&gone.to_string());
         let after = s
@@ -1277,7 +1269,7 @@ mod pr_state {
         let mut hang = answer(
             &["api", "repos/acme/auth/pulls?state=open&per_page=100"],
             &[],
-            "9\n".into(),
+            "9\n",
         );
         hang["sleep_ms"] = json!(120_000);
         s.world(&json!({"answers": [hang]}).to_string());

@@ -30,12 +30,12 @@ pub(crate) mod pr_fix {
             "url": format!("https://github.com/acme/orders/pull/167#{id}"), "createdAt": "2026-11-02T09:00:00Z"}]}})
     }
 
-    pub(crate) fn github(w: &World, remote: &Remote, extra: Value) {
+    pub(crate) fn github(w: &World, remote: &Remote, extra: &Value) {
         let answers = github_answers(remote, extra);
         w.s.world(&json!({ "answers": answers }).to_string());
     }
 
-    fn github_answers(remote: &Remote, extra: Value) -> Vec<Value> {
+    fn github_answers(remote: &Remote, extra: &Value) -> Vec<Value> {
         let mut fields = json!({"headRefOid": remote.head, "headRefName": BRANCH, "reviewThreads": {"nodes": [
         thread("PRRT_me", "me", 1, "rename it"), thread("t-1", "ann", 1, "why?"), thread("t-2", "bob", 2, "and this?")]}});
         for (name, value) in extra.as_object().expect("extra") {
@@ -52,17 +52,17 @@ pub(crate) mod pr_fix {
             answer(
                 &["api", "graphql"],
                 &["addPullRequestReviewThreadReply"],
-                "{}".into(),
+                "{}",
             ),
             answer(
                 &["api", "repos/acme/orders/pulls?state=open&per_page=100"],
                 &[],
-                open.into(),
+                open,
             ),
             answer(
                 &["api", "graphql"],
                 &["name=orders"],
-                world_for(&[(167, node(167, "me", TITLE, fields))]).to_string(),
+                &world_for(&[(167, node(167, "me", TITLE, &fields))]).to_string(),
             ),
         ]);
         answers
@@ -136,7 +136,7 @@ pub(crate) mod pr_fix {
         let w = World::new(CONFIG);
         common::auto_on(&w.s, "orders#167");
         let remote = remote(&w.s);
-        github(&w, &remote, json!({}));
+        github(&w, &remote, &json!({}));
         (w, remote)
     }
 
@@ -202,7 +202,7 @@ pub(crate) mod pr_fix {
         github(
             &w,
             &remote,
-            json!({"reviewThreads": {"nodes": [thread("t-1", "ann", 1, "why?")]}}),
+            &json!({"reviewThreads": {"nodes": [thread("t-1", "ann", 1, "why?")]}}),
         );
         assert_eq!(prw(&w, T0, &["check", "--once"]).code, 0);
         let kept_before = kept(&w.s, "orders#167");
@@ -288,7 +288,7 @@ pub(crate) mod pr_fix {
         github(
             &w,
             &remote,
-            json!({"reviewThreads": {"nodes": [thread("t-1", "ann", 1, "why?")]}}),
+            &json!({"reviewThreads": {"nodes": [thread("t-1", "ann", 1, "why?")]}}),
         );
         assert_eq!(
             prw(&w, T0, &["switch", "orders#167", "auto_fix", "on"]).code,
@@ -337,7 +337,7 @@ pub(crate) mod pr_fix {
         github(
             &w,
             &remote,
-            json!({"reviewThreads": {"nodes": [thread("t-1", "ann", 1, "why?")]}}),
+            &json!({"reviewThreads": {"nodes": [thread("t-1", "ann", 1, "why?")]}}),
         );
         assert_eq!(prw(&w, T0, &["check", "--once"]).code, 0);
         assert_eq!(prw(&w, T0, &["claim", "orders", "167"]).code, 0);
@@ -362,7 +362,7 @@ pub(crate) mod pr_fix {
     fn what_prw_does_to_a_pr_part_two() {
         let w = World::new(NO_REVIEW);
         let remote = remote(&w.s);
-        github(&w, &remote, json!({}));
+        github(&w, &remote, &json!({}));
         let check = |now| {
             let run = prw(&w, now, &["check", "--once"]);
             assert_eq!(run.code, 0, "{}", run.err);
@@ -813,7 +813,7 @@ pub(crate) mod pr_fix {
         github(
             &w,
             &remote,
-            json!({"merged": true, "reviewThreads": {"nodes": [thread("t-3", "carl", 3, "too late?")]}}),
+            &json!({"merged": true, "reviewThreads": {"nodes": [thread("t-3", "carl", 3, "too late?")]}}),
         );
         check(T20);
         assert_eq!(kept(&w.s, "orders#167")["state"], "merged");
@@ -850,7 +850,7 @@ pub(crate) mod pr_fix {
                 "--json",
                 fields,
             ];
-            answer(&args, &[], found.to_string())
+            answer(&args, &[], &found.to_string())
         };
         let comments = "repos/acme/orders/issues/167/comments?per_page=100";
         let mut answers = vec![
@@ -858,24 +858,16 @@ pub(crate) mod pr_fix {
                 "state,mergeCommit,reviewRequests",
                 json!({"state": "OPEN", "mergeCommit": null, "reviewRequests": []}),
             ),
-            answer(&["pr", "edit"], &[], String::new()),
-            answer(
-                &["api", "-X", "POST"],
-                &["requested_reviewers"],
-                "{}".into(),
-            ),
-            answer(
-                &["api", "-X", "DELETE"],
-                &["requested_reviewers"],
-                "{}".into(),
-            ),
+            answer(&["pr", "edit"], &[], ""),
+            answer(&["api", "-X", "POST"], &["requested_reviewers"], "{}"),
+            answer(&["api", "-X", "DELETE"], &["requested_reviewers"], "{}"),
             answer(
                 &["api", "repos/acme/orders/issues/comments/7002"],
                 &[],
-                "{}".into(),
+                "{}",
             ),
         ];
-        answers.extend(github_answers(&remote, json!({})));
+        answers.extend(github_answers(&remote, &json!({})));
         let ours = |words: &str| Footer::Short.add(words);
         let now = |base: &str, requested: Value, words: &str| {
             let mut all = vec![
@@ -884,7 +876,7 @@ pub(crate) mod pr_fix {
                 answer(
                     &["api", comments],
                     &[],
-                    json!([
+                    &json!([
                         {"id": 7001, "body": "written by hand", "user": {"login": "me"}},
                         {"id": 7002, "body": ours(words), "user": {"login": "me"}},
                     ])
@@ -899,7 +891,7 @@ pub(crate) mod pr_fix {
         assert_eq!(run.code, 0, "{}", run.err);
 
         let server = common::chatworld::serve_at(&w, "chat", T0);
-        let chat = common::chatworld::open_started(&server, "Chat", json!({"pr": "orders#167"}));
+        let chat = common::chatworld::open_started(&server, "Chat", &json!({"pr": "orders#167"}));
         let session = session_id(Kind::Chat, "", "orders", "167");
         assert!(wait(|| w.session(session).is_some()), "its own session");
         let say = |words: &[&str]| common::ticketworld::say(&w, (session, "chat"), words);
@@ -971,7 +963,7 @@ pub(crate) mod pr_fix {
     fn a_chat_flips_auto_fix_with_undo_and_activity_names_it() {
         let w = World::new(NO_REVIEW);
         let remote = remote(&w.s);
-        github(&w, &remote, json!({}));
+        github(&w, &remote, &json!({}));
         let check = |now| {
             let run = prw(&w, now, &["check", "--once"]);
             assert_eq!(run.code, 0, "{}", run.err);
@@ -981,7 +973,7 @@ pub(crate) mod pr_fix {
         one_line(&prw(&w, T0, &["switch", "orders#167", "auto_fix", "on"]));
 
         let server = common::chatworld::serve_at(&w, "chat", T0);
-        let chat = common::chatworld::open_started(&server, "Chat", json!({"pr": "orders#167"}));
+        let chat = common::chatworld::open_started(&server, "Chat", &json!({"pr": "orders#167"}));
         let session = session_id(Kind::Chat, "", "orders", "167");
         assert!(wait(|| w.session(session).is_some()), "its own session");
         let press = |way: &str| {
@@ -1071,7 +1063,7 @@ pub(crate) mod pr_fix {
         assert_eq!(unknown.code, 0, "{}", unknown.err);
         assert_eq!(changes().len(), 3, "no card, no line");
 
-        github(&w, &remote, json!({"merged": true}));
+        github(&w, &remote, &json!({"merged": true}));
         check(T20);
         let before = activity();
         let late = press("off");
@@ -1104,7 +1096,7 @@ pub(crate) mod pr_fix {
     fn a_pr_in_fixing_is_rebased_once_its_fix_session_has_ended() {
         let w = World::new(REBASING);
         let remote = remote(&w.s);
-        github(&w, &remote, json!({}));
+        github(&w, &remote, &json!({}));
         let check = |now| {
             let run = prw(&w, now, &["check", "--once"]);
             assert_eq!(run.code, 0, "{}", run.err);
@@ -1119,7 +1111,7 @@ pub(crate) mod pr_fix {
         github(
             &w,
             &remote,
-            json!({"baseRefName": "main", "mergeable": "MERGEABLE", "mergeStateStatus": "BEHIND"}),
+            &json!({"baseRefName": "main", "mergeable": "MERGEABLE", "mergeStateStatus": "BEHIND"}),
         );
         check(T20);
         assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
@@ -1139,7 +1131,7 @@ pub(crate) mod pr_fix {
         for ends in ["idle", "quit"] {
             let w = World::new(CONFIG);
             let remote = remote(&w.s);
-            github(&w, &remote, json!({}));
+            github(&w, &remote, &json!({}));
             let check = |now| {
                 let run = prw(&w, now, &["check", "--once"]);
                 assert_eq!(run.code, 0, "{}", run.err);
@@ -1151,7 +1143,7 @@ pub(crate) mod pr_fix {
             let session = w.session(fix_id()).expect("one fix session");
             let id = session["id"].as_str().unwrap();
 
-            github(&w, &remote, json!({"reviewThreads": {"nodes": []}}));
+            github(&w, &remote, &json!({"reviewThreads": {"nodes": []}}));
             check(T20);
             assert_eq!(kept(&w.s, "orders#167")["state"], "fixing", "{ends}");
 
@@ -1173,7 +1165,7 @@ pub(crate) mod pr_fix {
     fn a_pr_of_yours_in_fixing_with_auto_fix_off_leaves_fixing_once_nothing_is_open() {
         let w = World::new(CONFIG);
         let remote = remote(&w.s);
-        github(&w, &remote, json!({}));
+        github(&w, &remote, &json!({}));
         let check = |now| {
             let run = prw(&w, now, &["check", "--once"]);
             assert_eq!(run.code, 0, "{}", run.err);
@@ -1181,7 +1173,7 @@ pub(crate) mod pr_fix {
         check(T0);
         assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
 
-        github(&w, &remote, json!({"reviewThreads": {"nodes": []}}));
+        github(&w, &remote, &json!({"reviewThreads": {"nodes": []}}));
         check(T20);
         assert_ne!(kept(&w.s, "orders#167")["state"], "fixing");
         assert!(
@@ -1197,7 +1189,7 @@ pub(crate) mod pr_fix {
     fn fixing_with_auto_fix_off_logs_its_skip_once() {
         let w = World::new(CONFIG);
         let remote = remote(&w.s);
-        github(&w, &remote, json!({}));
+        github(&w, &remote, &json!({}));
         for now in [T0, T20, "2026-11-02T10:30:00Z"] {
             let run = prw(&w, now, &["check", "--once"]);
             assert_eq!(run.code, 0, "{}", run.err);
@@ -1219,7 +1211,7 @@ pub(crate) mod pr_fix {
     fn a_pr_met_for_the_first_time_starts_with_auto_fix_and_auto_push_off() {
         let w = World::new(CONFIG);
         let remote = remote(&w.s);
-        github(&w, &remote, json!({}));
+        github(&w, &remote, &json!({}));
         let check = |now| {
             let run = prw(&w, now, &["check", "--once"]);
             assert_eq!(run.code, 0, "{}", run.err);
@@ -1246,7 +1238,7 @@ pub(crate) mod pr_fix {
     fn a_change_closed_with_no_code_goes_agreed_then_done_never_fixed() {
         let w = World::new(NO_REVIEW);
         let remote = remote(&w.s);
-        github(&w, &remote, json!({}));
+        github(&w, &remote, &json!({}));
         let check = |now| {
             let run = prw(&w, now, &["check", "--once"]);
             assert_eq!(run.code, 0, "{}", run.err);
@@ -1353,9 +1345,9 @@ mod pr_fix_description {
         let fields = json!({"headRefOid": head, "headRefName": BRANCH});
         w.s.world(
         &json!({"answers": [
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n".into()),
-            answer(&["pr", "edit"], &[], String::new()),
-            answer(&["api", "graphql"], &["name=orders"], world_for(&[(167, node(167, "me", TITLE, fields))]).to_string()),
+            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
+            answer(&["pr", "edit"], &[], ""),
+            answer(&["api", "graphql"], &["name=orders"], &world_for(&[(167, node(167, "me", TITLE, &fields))]).to_string()),
         ]})
         .to_string(),
     );
@@ -1642,7 +1634,7 @@ mod fix_beside_ticket {
     fn behind() -> World {
         let w = World::new(CONFIG);
         let remote = remote(&w.s);
-        github(&w, &remote, json!({}));
+        github(&w, &remote, &json!({}));
         then_check(&w, T0);
         let at = kept(&w.s, "orders#167");
         assert_eq!(at["state"], "fixing");
@@ -1679,7 +1671,7 @@ mod fix_beside_ticket {
         );
         assert_eq!(ended.code, 0, "{}", ended.err);
         remote.main_moves(&w.s, "c.txt", "from main\n");
-        github(&w, &remote, json!({"mergeStateStatus": "BEHIND"}));
+        github(&w, &remote, &json!({"mergeStateStatus": "BEHIND"}));
         then_check(&w, T20);
         then_check(&w, T20);
         assert_eq!(kept(&w.s, "orders#167")["state"], "behind_main");
@@ -1800,7 +1792,7 @@ mod fix_beside_ticket {
     fn a_fix_session_that_runs_hears_no_new_comment_while_your_session_holds_the_ticket() {
         let w = World::new(CONFIG);
         let remote = remote(&w.s);
-        github(&w, &remote, json!({}));
+        github(&w, &remote, &json!({}));
         then_check(&w, T0);
         let on = prw(&w, T0, &["switch", "orders#167", "auto_fix", "on"]);
         assert_eq!(on.code, 0, "{}", on.err);
@@ -1811,7 +1803,7 @@ mod fix_beside_ticket {
         );
         let held = yours(&w, HELD, &w.folder("elsewhere"));
         let threads = json!({"nodes": [thread("t-1", "why?"), thread("t-2", "and this?"), thread("t-3", "new one?")]});
-        github(&w, &remote, json!({"reviewThreads": threads}));
+        github(&w, &remote, &json!({"reviewThreads": threads}));
         then_check(&w, LATER);
         std::thread::sleep(std::time::Duration::from_millis(700));
         let log = std::fs::read_to_string(w.log("fix")).unwrap_or_default();
@@ -1828,7 +1820,7 @@ mod fix_beside_ticket {
     fn not_mine_hands_a_comment_back_by_its_id_with_no_public_reply() {
         let w = World::new(CONFIG);
         let remote = remote(&w.s);
-        github(&w, &remote, json!({}));
+        github(&w, &remote, &json!({}));
         then_check(&w, T0);
         let run = prw(
             &w,
@@ -1899,7 +1891,7 @@ mod fix_beside_ticket {
     fn a_comment_the_session_gave_a_word_is_not_told_again_with_the_next_item() {
         let w = World::new(CONFIG);
         let remote = remote(&w.s);
-        github(&w, &remote, json!({}));
+        github(&w, &remote, &json!({}));
         then_check(&w, T0);
         let on = prw(&w, T0, &["switch", "orders#167", "auto_fix", "on"]);
         assert_eq!(on.code, 0, "{}", on.err);
@@ -1918,7 +1910,7 @@ mod fix_beside_ticket {
             assert_eq!(said.code, 0, "{}", said.err);
         }
         let threads = json!({"nodes": [thread("t-1", "why?"), thread("t-2", "and this?"), thread("t-3", "new one?")]});
-        github(&w, &remote, json!({"reviewThreads": threads}));
+        github(&w, &remote, &json!({"reviewThreads": threads}));
         then_check(&w, LATER);
         assert!(
             wait(|| std::fs::read_to_string(w.log("fix")).is_ok_and(|log| log.contains("new one?"))),
@@ -1936,7 +1928,7 @@ mod fix_beside_ticket {
         let w = World::new(CONFIG);
         let remote = remote(&w.s);
         let threads = json!({"nodes": [thread("t-1", "why?"), thread("t-2", "and this?")]});
-        github(&w, &remote, json!({"reviewThreads": threads}));
+        github(&w, &remote, &json!({"reviewThreads": threads}));
         then_check(&w, T0);
         let on = prw(&w, T0, &["switch", "orders#167", "auto_fix", "on"]);
         assert_eq!(on.code, 0, "{}", on.err);
@@ -1972,7 +1964,7 @@ mod fix_beside_ticket {
     ) {
         let w = World::new(CONFIG);
         let remote = remote(&w.s);
-        github(&w, &remote, json!({}));
+        github(&w, &remote, &json!({}));
         then_check(&w, T0);
         let on = prw(&w, T0, &["switch", "orders#167", "auto_fix", "on"]);
         assert_eq!(on.code, 0, "{}", on.err);
@@ -1982,7 +1974,7 @@ mod fix_beside_ticket {
             "the fix session runs"
         );
         let threads = json!({"nodes": [thread("t-1", "why?"), thread("t-2", "and this?")]});
-        github(&w, &remote, json!({"reviewThreads": threads}));
+        github(&w, &remote, &json!({"reviewThreads": threads}));
         then_check(&w, LATER);
         let server = Server::start(&w.s, &[("PRW_NOW", LATER)]);
         let before = card(&server);
@@ -2022,7 +2014,7 @@ pub(crate) mod fix_start_fails {
     pub(crate) fn dirty() -> (World, Remote, PathBuf) {
         let w = World::new(CONFIG);
         let remote = remote(&w.s);
-        github(&w, &remote, json!({}));
+        github(&w, &remote, &json!({}));
         assert_eq!(prw(&w, T0, &["check", "--once"]).code, 0);
         assert_eq!(kept(&w.s, FIXING)["state"], "fixing");
         assert_eq!(prw(&w, T0, &["switch", FIXING, "auto_fix", "on"]).code, 0);
@@ -2031,7 +2023,7 @@ pub(crate) mod fix_start_fails {
         let folder = PathBuf::from(run.out.trim());
         std::fs::write(folder.join("b.txt"), "my fix\n").unwrap();
         let theirs = remote.teammate_pushes(&w.s);
-        github(&w, &remote, json!({"headRefOid": theirs}));
+        github(&w, &remote, &json!({"headRefOid": theirs}));
         (w, remote, folder)
     }
 
@@ -2151,7 +2143,7 @@ mod fix_start_stopped_rebase {
     fn stopped_from_an_older_head() -> (World, Remote, PathBuf, String) {
         let w = World::new(CONFIG);
         let remote = remote(&w.s);
-        github(&w, &remote, json!({}));
+        github(&w, &remote, &json!({}));
         assert_eq!(prw(&w, T0, &["check", "--once"]).code, 0);
         assert_eq!(kept(&w.s, FIXING)["state"], "fixing");
         assert_eq!(prw(&w, T0, &["switch", FIXING, "auto_fix", "on"]).code, 0);
@@ -2160,7 +2152,7 @@ mod fix_start_stopped_rebase {
         let folder = PathBuf::from(run.out.trim());
         stop_a_rebase_in(&w, &folder);
         let pushed = remote.teammate_pushes(&w.s);
-        github(&w, &remote, json!({"headRefOid": pushed}));
+        github(&w, &remote, &json!({"headRefOid": pushed}));
         (w, remote, folder, pushed)
     }
 
@@ -2336,8 +2328,8 @@ mod fix_threads {
         ]);
         s.world(
             &json!({"answers": [
-                answer(&["api", "graphql"], &["reviewThreads(first: 100)"], threads),
-                answer(&["api", "graphql"], &["resolveReviewThread"], "{}".into()),
+                answer(&["api", "graphql"], &["reviewThreads(first: 100)"], &threads),
+                answer(&["api", "graphql"], &["resolveReviewThread"], "{}"),
             ]})
             .to_string(),
         );
@@ -2387,7 +2379,7 @@ mod fix_threads {
         let s = Sandbox::new(PRW);
         s.config(CONFIG);
         s.world(
-            &json!({"answers": [answer(&["api", "graphql"], &["resolveReviewThread"], "{}".into())]})
+            &json!({"answers": [answer(&["api", "graphql"], &["resolveReviewThread"], "{}")]})
                 .to_string(),
         );
         let open_thread =
@@ -2573,14 +2565,14 @@ mod handed_closed {
 
     fn github(w: &World) {
         let fields = json!({"headRefOid": HEAD, "reviewThreads": {"nodes": [thread("PRRT_me", "me", "rename it")]}});
-        let prs = [(167, node(167, "me", "ORD-5 Add the thing", fields))];
+        let prs = [(167, node(167, "me", "ORD-5 Add the thing", &fields))];
         w.s.world(
-        &json!({"answers": [
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n".into()),
-            answer(&["api", "graphql"], &["name=orders"], world_for(&prs).to_string()),
-        ]})
-        .to_string(),
-    );
+            &json!({"answers": [
+                answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
+                answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
+            ]})
+            .to_string(),
+        );
     }
 
     fn hand(w: &World, what: &str) {
@@ -2928,7 +2920,7 @@ mod leftovers_pull {
         *w.now.borrow_mut() = T0.into();
         let mine = clone_of(&w, "orders", "feat-x");
         let facts = |head: &str| json!({"mine": true, "branch": "feat-x", "title": "Rename it", "head": head});
-        picture(&w, "orders#13", facts(SHA));
+        picture(&w, "orders#13", &facts(SHA));
 
         assert_eq!(prompt(&w, "s1", &mine), "");
         pushed(&w, SHA, "fix-orders#13-1");
@@ -2951,7 +2943,7 @@ mod leftovers_pull {
         picture(
             &w,
             "orders#13",
-            facts("0000000000000000000000000000000000000002"),
+            &facts("0000000000000000000000000000000000000002"),
         );
         assert_eq!(prompt(&w, "s4", &mine), "");
 
@@ -2975,7 +2967,7 @@ mod leftovers_pull {
             .unwrap();
         let head = String::from_utf8(head.stdout).unwrap().trim().to_string();
         pushed(&w, &head, "fix-orders#13-1");
-        picture(&w, "orders#13", facts(&head));
+        picture(&w, "orders#13", &facts(&head));
         assert_eq!(prompt(&w, "s5", &mine), "", "the checkout has the push");
     }
 }

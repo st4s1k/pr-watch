@@ -413,7 +413,6 @@ fn on_antigravity(on: bool, until: i64) -> Value {
     set(&mut r, |s| {
         s.lanes.get_mut("tools").unwrap().source = Ok(Source::Antigravity);
         s.antigravity_on = on;
-        s.antigravity_key = true;
         s.antigravity_until = Ok(Some(until).filter(|u| *u != 0));
     });
     r
@@ -434,7 +433,7 @@ fn the_antigravity_note_shows_a_time_ahead_only() {
     let (ahead, _, until) = when_in(3600);
     let mut h = running(on_antigravity(true, ahead), &Recorder::new(), WIDE);
     fold(&mut h, "Settings");
-    h.get_by_label(&format!("Key refused, back {until}"));
+    h.get_by_label(&format!("Refused, back {until}"));
     assert_eq!(
         h.get_by_label("source tools").value().as_deref(),
         Some("Subscription")
@@ -456,11 +455,11 @@ fn the_antigravity_note_shows_a_time_ahead_only() {
     set(&mut r, |s| s.antigravity_why = "rate limit".into());
     let mut h = running(r, &Recorder::new(), WIDE);
     fold(&mut h, "Settings");
-    h.get_by_label(&format!("Key refused, rate limit, back {until}"));
+    h.get_by_label(&format!("Refused, rate limit, back {until}"));
     let (past, ..) = when_in(-3600);
     let mut h = running(on_antigravity(true, past), &Recorder::new(), WIDE);
     fold(&mut h, "Settings");
-    assert!(!has(&h, "Key refused"), "a time gone shows no note");
+    assert!(!has(&h, "Refused"), "a time gone shows no note");
     assert_eq!(
         h.get_by_label("source tools").value().as_deref(),
         Some("Antigravity")
@@ -491,7 +490,7 @@ fn the_antigravity_note_names_the_day_when_the_wait_ends_on_another() {
         .strftime("%a %-d %b %H:%M");
     let mut h = running(on_antigravity(true, week), &Recorder::new(), WIDE);
     fold(&mut h, "Settings");
-    h.get_by_label(&format!("Key refused, back {date}"));
+    h.get_by_label(&format!("Refused, back {date}"));
     assert_eq!(
         hover_of(&h, "source tools"),
         Some(format!("Your pick is Antigravity. It is out of quota, so this runner runs on the subscription until {date}."))

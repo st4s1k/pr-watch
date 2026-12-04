@@ -1,4 +1,3 @@
-use super::agy::AgyCatalog;
 use super::settings::SIZE_EFFORTS;
 use crate::session::chain::Chain;
 use crate::Error;
@@ -8,6 +7,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 pub const FILE: &str = "sources.json";
+const ORDER_VERSION: u64 = 2;
 pub const NEON: &str = "gemini-4-neon";
 const DEFAULT_EXCLUDED_AGY: [&str; 1] = ["gemini-4-hydrogen"];
 const DEFAULT_EQUAL: [(&str, &str, &str, &str); 10] = [
@@ -25,56 +25,95 @@ const DEFAULT_EQUAL: [(&str, &str, &str, &str); 10] = [
 pub const FREE_MODELS: [&str; 4] = ["sonnet", "opus", "fable", "haiku"];
 pub const SOURCE_KEYS: [&str; 3] = ["api", "antigravity", "subscription"];
 
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pool {
+    Claude,
+    Gemini,
+}
+
+impl Pool {
+    pub fn prefix(self) -> &'static str {
+        match self {
+            Pool::Claude => "claude-",
+            Pool::Gemini => "gemini-",
+        }
+    }
+
+    pub fn of_model(model: &str) -> Option<Pool> {
+        [Pool::Claude, Pool::Gemini]
+            .into_iter()
+            .find(|pool| model.starts_with(pool.prefix()))
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Way {
+    Subscription,
+    Api,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
     Api,
-    Agy(String),
+    Agy(Pool, Way),
     Subscription,
 }
 
 impl Step {
-    pub fn text(&self) -> String {
+    pub const ALL: [Step; 6] = [
+        Step::Agy(Pool::Claude, Way::Subscription),
+        Step::Agy(Pool::Gemini, Way::Subscription),
+        Step::Subscription,
+        Step::Api,
+        Step::Agy(Pool::Claude, Way::Api),
+        Step::Agy(Pool::Gemini, Way::Api),
+    ];
+
+    pub fn word(&self) -> &'static str {
         match self {
-            Step::Api => "api".into(),
-            Step::Agy(model) => format!("antigravity {model}"),
-            Step::Subscription => "subscription".into(),
+            Step::Agy(Pool::Claude, Way::Subscription) => "antigravity-claude-subscription",
+            Step::Agy(Pool::Gemini, Way::Subscription) => "antigravity-gemini-subscription",
+            Step::Subscription => "subscription",
+            Step::Api => "api",
+            Step::Agy(Pool::Claude, Way::Api) => "antigravity-claude-api",
+            Step::Agy(Pool::Gemini, Way::Api) => "antigravity-gemini-api",
         }
     }
 
-    pub fn parse(text: &str) -> Option<Step> {
-        match text.trim() {
-            "api" => Some(Step::Api),
-            "subscription" => Some(Step::Subscription),
-            other => other
-                .strip_prefix("antigravity ")
-                .map(str::trim)
-                .filter(|m| !m.is_empty())
-                .map(|m| Step::Agy(m.into())),
+    pub fn label(&self) -> &'static str {
+        match self {
+            Step::Agy(Pool::Claude, Way::Subscription) => "Antigravity Claude subscription",
+            Step::Agy(Pool::Gemini, Way::Subscription) => "Antigravity Gemini subscription",
+            Step::Subscription => "Subscription",
+            Step::Api => "API credit",
+            Step::Agy(Pool::Claude, Way::Api) => "Antigravity Claude API",
+            Step::Agy(Pool::Gemini, Way::Api) => "Antigravity Gemini API",
         }
+    }
+
+    pub fn text(&self) -> String {
+        self.word().into()
+    }
+
+    pub fn parse(text: &str) -> Option<Step> {
+        let text = text.trim();
+        if let Some(step) = Self::ALL.into_iter().find(|step| step.word() == text) {
+            return Some(step);
+        }
+        let model = text.strip_prefix("antigravity ")?.trim();
+        (!model.is_empty()).then(|| {
+            Step::Agy(
+                Pool::of_model(model).unwrap_or(Pool::Gemini),
+                Way::Subscription,
+            )
+        })
     }
 
     pub fn source(&self) -> &'static str {
         match self {
             Step::Api => "api",
-            Step::Agy(_) => "antigravity",
+            Step::Agy(..) => "antigravity",
             Step::Subscription => "subscription",
-        }
-    }
-
-    pub fn listed(&self, cat: &AgyCatalog) -> bool {
-        match self {
-            Step::Agy(model) => {
-                cat.offers(model) && (cat.why_fallback.is_some() || cat.name_of(model).is_some())
-            }
-            _ => true,
-        }
-    }
-
-    pub fn words(&self, cat: &AgyCatalog) -> String {
-        match self {
-            Step::Api => "API credit".into(),
-            Step::Subscription => "Subscription".into(),
-            Step::Agy(model) => format!("Antigravity {}", cat.name_of(model).unwrap_or(model)),
         }
     }
 }
@@ -150,8 +189,8 @@ impl Orders {
 
     pub fn defaults() -> Orders {
         Orders {
-            plan: vec![Step::Api, Step::Subscription],
-            build: vec![Step::Api, Step::Agy(NEON.into()), Step::Subscription],
+            plan: Step::ALL.to_vec(),
+            build: Step::ALL.to_vec(),
             excluded: Self::default_excluded(),
             equal: Self::default_equal(),
         }
@@ -193,7 +232,7 @@ impl Orders {
 
     fn json(&self) -> Value {
         let texts = |steps: &[Step]| steps.iter().map(Step::text).collect::<Vec<_>>();
-        json!({"plan": texts(&self.plan), "build": texts(&self.build), "excluded": self.excluded, "equal": self.equal})
+        json!({"order_version": ORDER_VERSION, "plan": texts(&self.plan), "build": texts(&self.build), "excluded": self.excluded, "equal": self.equal})
     }
 
     fn parse_side(
@@ -334,8 +373,33 @@ impl Default for Orders {
     }
 }
 
+fn move_to_six(state: &Path) {
+    let Some(all) = std::fs::read_to_string(state.join(FILE))
+        .ok()
+        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+    else {
+        return;
+    };
+    if all.get("order_version").and_then(Value::as_u64) == Some(ORDER_VERSION) {
+        return;
+    }
+    let (Ok(excluded), Ok(equal)) = (
+        Orders::parse_excluded(all.get("excluded")),
+        Orders::parse_equal(all.get("equal")),
+    ) else {
+        return;
+    };
+    let moved = Orders {
+        excluded,
+        equal,
+        ..Orders::defaults()
+    };
+    let _ = moved.write(state);
+}
+
 pub fn first_start(state: &Path) {
     if state.join(FILE).exists() {
+        move_to_six(state);
         return;
     }
     let sessions = state.join("sessions.json");

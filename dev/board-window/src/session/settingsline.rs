@@ -3,7 +3,7 @@ use super::chain::{Chain, ChainSources};
 use super::masters::Masters;
 use super::Settings as SessionSettings;
 use crate::cmds::devhome::DevHome;
-use crate::reader::agy::{self, AgyCatalog};
+use crate::reader::agy::{self, AgyCatalog, Keys};
 use crate::reader::record;
 use crate::reader::settings::{by_size, job, lane, Source, JOBS, LANES};
 use crate::reader::sources::{Orders, Step};
@@ -48,12 +48,12 @@ impl SettingsLine {
             excluded: &chains.orders.excluded,
             equal: &chains.orders.equal,
             company: false,
-            keyed: chains.keyed,
+            keys: chains.keys,
         };
         let steps = Chain::of(&src, pick, chains.masters, row, label);
         match Chain::first_ready(&steps, chains.ready) {
             Some(Step::Api) => "api",
-            Some(Step::Agy(_)) => "antigravity",
+            Some(Step::Agy(..)) => "antigravity",
             _ => "subscription",
         }
         .to_string()
@@ -92,7 +92,7 @@ impl SettingsLine {
     pub fn line(args: &[String], json: Option<&Value>, masters: Masters) -> String {
         let ready = |step: &Step| match step {
             Step::Api => masters.api,
-            Step::Agy(_) => masters.agy,
+            Step::Agy(..) => masters.agy,
             Step::Subscription => true,
         };
         Self::line_in(
@@ -103,7 +103,7 @@ impl SettingsLine {
                 orders: &Orders::defaults(),
                 ready: &ready,
                 cat: &AgyCatalog::fallback("no list was read"),
-                keyed: true,
+                keys: Keys::ALL,
             },
         )
     }
@@ -160,10 +160,8 @@ impl SettingsLine {
             .and_then(|text| serde_json::from_str(&text).ok());
         let now = jiff::Timestamp::now();
         let masters = Masters::of(&state);
-        let keyed = Agy::keyed(&state);
         let ready = |step: &Step| {
-            Chain::ready(step, &state, now)
-                && (!keyed || !matches!(step, Step::Agy(_)) || agy::key().is_some())
+            Chain::ready(step, &state, now) && (!Agy::on_key(step) || agy::key().is_some())
         };
         Self::line_in(
             args,
@@ -176,9 +174,8 @@ impl SettingsLine {
                     std::fs::read_to_string(state.join(agy::FILE))
                         .ok()
                         .as_deref(),
-                    keyed,
                 ),
-                keyed: true,
+                keys: Keys::ALL,
             },
         )
     }
@@ -203,5 +200,5 @@ pub struct Chains<'a> {
     pub orders: &'a Orders,
     pub ready: &'a dyn Fn(&Step) -> bool,
     pub cat: &'a AgyCatalog,
-    pub keyed: bool,
+    pub keys: Keys,
 }

@@ -355,27 +355,22 @@ fn antigravity_on_keeps_the_waits() {
 }
 
 #[test]
-fn antigravity_key_and_signin_pick_how_agy_signs_in_and_read_the_model_list_again() {
+fn antigravity_key_and_signin_are_unknown_words_and_the_usage_line_is_the_answer() {
     let t = tools("agy-way");
     let state = t.join("state");
-    let listed = r#"{"at":1800000000,"err":"","models":[{"value":"gemini-4-neon","name":"Gemini 4 Neon","efforts":[]}]}"#;
-    fs::write(state.join("agy-models.json"), listed).unwrap();
     press(&t, &["antigravity", "on"]).unwrap();
-    assert!(
-        !state.join("antigravity-key").exists(),
-        "the sign-in is the default"
-    );
-    assert!(!prw_dev::reader::agy::stale(&state, 1_800_000_100));
-    press(&t, &["antigravity", "key"]).unwrap();
-    assert!(state.join("antigravity-key").exists());
-    assert!(state.join("antigravity.on").exists(), "the switch stays on");
-    assert!(
-        prw_dev::reader::agy::stale(&state, 1_800_000_100),
-        "the list is read again"
-    );
-    press(&t, &["antigravity", "signin"]).unwrap();
+    for word in ["key", "signin"] {
+        assert_eq!(
+            press(&t, &["antigravity", word]).unwrap_err(),
+            "usage: antigravity on|off",
+            "{word}"
+        );
+    }
     assert!(!state.join("antigravity-key").exists());
-    press(&t, &["antigravity", "signin"]).unwrap();
+    assert!(
+        state.join("antigravity.on").exists(),
+        "the switch is as it was"
+    );
 }
 
 #[test]
@@ -1139,9 +1134,12 @@ fn set_setting_auto_update_is_kept_and_read_back() {
 
 #[test]
 fn set_order_adds_moves_changes_and_removes_steps() {
-    use prw_dev::reader::sources::{Orders, Step};
-    let agy = |m: &str| Step::Agy(m.into());
-    let neon = || agy("gemini-4-neon");
+    use prw_dev::reader::sources::{Orders, Pool, Step, Way};
+    let cs = Step::Agy(Pool::Claude, Way::Subscription);
+    let gs = Step::Agy(Pool::Gemini, Way::Subscription);
+    let ca = Step::Agy(Pool::Claude, Way::Api);
+    let ga = Step::Agy(Pool::Gemini, Way::Api);
+    let (sub, api) = (Step::Subscription, Step::Api);
     let t = tools("setorder");
     let state = t.join("state");
     let orders = || Orders::read(&state).0;
@@ -1151,60 +1149,46 @@ fn set_order_adds_moves_changes_and_removes_steps() {
             .filter(|l| l.contains("setting: ") && l.contains(" order: "))
             .count()
     };
-    press(&t, &["set-order", "plan", "add", "antigravity"]).unwrap();
-    assert_eq!(orders().plan, [Step::Api, Step::Subscription, neon()]);
+    assert_eq!(orders().plan, [cs, gs, sub, api, ca, ga]);
+    press(&t, &["set-order", "plan", "add", "antigravity-gemini-api"]).unwrap();
+    assert_eq!(orders().plan, [cs, gs, sub, api, ca, ga, ga]);
     press(&t, &["set-order", "plan", "up", "3"]).unwrap();
-    assert_eq!(orders().plan, [Step::Api, neon(), Step::Subscription]);
-    press(&t, &["set-order", "plan", "up", "2"]).unwrap();
-    assert_eq!(orders().plan, [neon(), Step::Api, Step::Subscription]);
+    assert_eq!(orders().plan, [cs, sub, gs, api, ca, ga, ga]);
     press(&t, &["set-order", "plan", "down", "1"]).unwrap();
-    assert_eq!(orders().plan, [Step::Api, neon(), Step::Subscription]);
+    assert_eq!(orders().plan, [sub, cs, gs, api, ca, ga, ga]);
+    press(&t, &["set-order", "plan", "source", "1", "api"]).unwrap();
+    assert_eq!(orders().plan, [api, cs, gs, api, ca, ga, ga]);
+    press(&t, &["set-order", "plan", "remove", "7"]).unwrap();
+    assert_eq!(orders().plan, [api, cs, gs, api, ca, ga]);
     press(
         &t,
-        &["set-order", "build", "model", "2", "gemini-3.8-flash"],
+        &[
+            "set-order",
+            "build",
+            "source",
+            "2",
+            "antigravity-claude-api",
+        ],
     )
     .unwrap();
-    assert_eq!(
-        orders().build,
-        [Step::Api, agy("gemini-3.8-flash"), Step::Subscription]
-    );
-    press(&t, &["set-order", "build", "source", "1", "subscription"]).unwrap();
-    assert_eq!(
-        orders().build,
-        [
-            Step::Subscription,
-            agy("gemini-3.8-flash"),
-            Step::Subscription
-        ]
-    );
-    press(&t, &["set-order", "build", "add", "antigravity"]).unwrap();
-    assert_eq!(
-        orders().build,
-        [
-            Step::Subscription,
-            agy("gemini-3.8-flash"),
-            Step::Subscription,
-            neon()
-        ]
-    );
-    press(&t, &["set-order", "build", "source", "2", "antigravity"]).unwrap();
-    assert_eq!(orders().build[1], agy("gemini-3.8-flash"));
-    assert_eq!(lines(), 8);
+    assert_eq!(orders().build, [cs, ca, sub, api, ca, ga]);
+    assert_eq!(lines(), 6);
     assert!(
-        log(&t)
-            .contains("setting: plan order: added antigravity gemini-4-neon, by you, on the board"),
+        log(&t).contains("setting: plan order: added antigravity-gemini-api, by you, on the board"),
         "{}",
         log(&t)
     );
     let before = fs::read_to_string(state.join("sources.json")).unwrap();
     for bad in [
         &["set-order", "plan", "up", "1"][..],
-        &["set-order", "plan", "down", "4"],
+        &["set-order", "plan", "down", "6"],
         &["set-order", "plan", "remove", "0"],
         &["set-order", "plan", "remove", "9"],
-        &["set-order", "build", "model", "1", "gemini-3.8-flash"],
-        &["set-order", "build", "model", "2", ""],
-        &["set-order", "build", "model", "2", "a b"],
+        &["set-order", "build", "add", "antigravity"],
+        &["set-order", "build", "add", "antigravity gemini-4-neon"],
+        &["set-order", "build", "model", "2", "gemini-3.8-flash"],
+        &["set-order", "build", "source", "2", "antigravity"],
+        &["set-order", "build", "source", "2", ""],
         &["set-order", "other", "add", "api"],
     ] {
         assert!(press(&t, bad).is_err(), "{bad:?}");
@@ -1213,16 +1197,12 @@ fn set_order_adds_moves_changes_and_removes_steps() {
         fs::read_to_string(state.join("sources.json")).unwrap(),
         before
     );
-    assert_eq!(lines(), 8, "invalid calls write no log line");
+    assert_eq!(lines(), 6, "invalid calls write no log line");
     fs::write(state.join("sources.json"), "not json").unwrap();
     press(&t, &["set-order", "plan", "remove", "2"]).unwrap();
-    assert_eq!(orders().plan, [Step::Api]);
-    press(&t, &["set-order", "plan", "add", "api"]).unwrap();
-    assert_eq!(orders().plan, [Step::Api, Step::Api]);
-    press(&t, &["set-order", "plan", "add", "subscription"]).unwrap();
-    assert_eq!(orders().plan, [Step::Api, Step::Api, Step::Subscription]);
-    assert_eq!(orders().build, [Step::Api, neon(), Step::Subscription]);
-    assert_eq!(lines(), 11);
+    assert_eq!(orders().plan, [cs, sub, api, ca, ga]);
+    assert_eq!(orders().build, [cs, gs, sub, api, ca, ga]);
+    assert_eq!(lines(), 7);
 }
 
 #[test]

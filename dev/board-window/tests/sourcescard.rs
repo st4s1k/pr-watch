@@ -5,7 +5,6 @@ use common::{
 use eframe::egui::accesskit::Role;
 use egui_kittest::kittest::{By, NodeT, Queryable};
 use prw_dev::reader::agy;
-use prw_dev::reader::sources::Step;
 use prw_dev::Recorder;
 use serde_json::Value;
 
@@ -21,15 +20,13 @@ fn open(read: Value, rec: &Recorder) -> H {
 }
 
 #[test]
-fn add_remove_move_and_model_presses_run_set_order() {
+fn add_remove_and_move_presses_run_set_order() {
     let rec = Recorder::new();
     let mut h = open(saved(), &rec);
-    choose(&mut h, "Plan add step", "Antigravity");
+    choose(&mut h, "Plan add step", "Antigravity Claude API");
     wait_for(&mut h, &rec, 1);
     choose(&mut h, "Build step 2 source", "Subscription");
     wait_for(&mut h, &rec, 2);
-    choose(&mut h, "Build step 2 model", "Gemini 3.8 Flash");
-    wait_for(&mut h, &rec, 3);
     let frame = card(&h, "SOURCES").frame;
     let press = |h: &mut H, step: &str, name: &str| {
         let row = h.get_by_label(&format!("{step} source")).rect();
@@ -41,17 +38,16 @@ fn add_remove_move_and_model_presses_run_set_order() {
             .click();
     };
     press(&mut h, "Plan step 1", "Move down");
-    wait_for(&mut h, &rec, 4);
+    wait_for(&mut h, &rec, 3);
     press(&mut h, "Plan step 2", "Move up");
-    wait_for(&mut h, &rec, 5);
+    wait_for(&mut h, &rec, 4);
     press(&mut h, "Plan step 2", "Remove step");
-    wait_for(&mut h, &rec, 6);
+    wait_for(&mut h, &rec, 5);
     assert_eq!(
         rec.calls(),
         [
-            "set-order plan add antigravity",
+            "set-order plan add antigravity-claude-api",
             "set-order build source 2 subscription",
-            "set-order build model 2 gemini-3.8-flash",
             "set-order plan down 1",
             "set-order plan up 2",
             "set-order plan remove 2",
@@ -60,54 +56,54 @@ fn add_remove_move_and_model_presses_run_set_order() {
 }
 
 #[test]
-fn a_stored_model_agy_does_not_list_is_shown_as_stored() {
-    let list = r#"{"at":1,"err":"","models":[{"value":"gemini-3.8-flash","name":"Gemini 3.8 Flash","efforts":["low","medium","high"]}]}"#;
-    let long = "gemini-9-nova-extra-long-unlisted-model-id";
-    let mut r = saved();
-    set(&mut r, |s| {
-        s.agy = agy::cached(Some(list), true);
-        s.orders.build[1] = Step::Agy(long.into());
-        s.orders.plan.push(Step::Api);
-    });
-    let mut h = open(r, &Recorder::new());
-    let model_node = h.get_by_label("Build step 2 model");
-    assert_eq!(model_node.value().as_deref(), Some(long));
-    let model_rect = model_node.rect();
-    assert_eq!(
-        h.get_by_label("Build step 1 source").value().as_deref(),
-        Some("API credit")
-    );
-    assert_eq!(
-        h.get_by_label("Plan step 2 source").value().as_deref(),
-        Some("Subscription")
-    );
-    let frame = card(&h, "SOURCES").frame;
-    let row = h.get_by_label("Build step 2 source").rect();
-    let move_up = h
-        .query_all(By::new().label("Move up").role(Role::Button))
-        .find(|n| frame.contains(n.rect().center()) && row.y_range().contains(n.rect().center().y))
-        .expect("no Move up on Build step 2")
-        .rect();
-    assert!(
-        model_rect.max.x <= move_up.min.x,
-        "wide unlisted model overflows into Move up: model {model_rect:?}, move_up {move_up:?}"
-    );
-    let (texts, _) = texts_and_dots(&h);
-    let unlisted = texts
+fn the_order_tables_hold_the_six_sources_with_no_model_column() {
+    let labels = [
+        "Antigravity Claude subscription",
+        "Antigravity Gemini subscription",
+        "Subscription",
+        "API credit",
+        "Antigravity Claude API",
+        "Antigravity Gemini API",
+    ];
+    let mut h = open(saved(), &Recorder::new());
+    for stage in ["Plan", "Build"] {
+        for (i, label) in labels.iter().enumerate() {
+            assert_eq!(
+                h.get_by_label(&format!("{stage} step {} source", i + 1))
+                    .value()
+                    .as_deref(),
+                Some(*label),
+                "{stage} {}",
+                i + 1
+            );
+        }
+        assert_eq!(
+            h.query_all(By::new().label(&format!("{stage} step 1 model")))
+                .count(),
+            0,
+            "no Model column"
+        );
+    }
+    let add = h.get_by_label("Plan add step").rect();
+    h.get_by_label("Plan add step").click();
+    settle(&mut h);
+    let at: Vec<f32> = labels
         .iter()
-        .find(|x| x.words == long && frame.contains(x.rect.center()))
-        .expect("no unlisted model on the card");
-    assert_eq!(unlisted.colour, prw_dev::theme::RED);
+        .map(|label| {
+            h.query_all(By::new().label(label))
+                .filter(|n| n.accesskit_node().role() != Role::Label && n.rect().min.y > add.min.y)
+                .map(|n| n.rect().min.y)
+                .next()
+                .unwrap_or_else(|| panic!("no {label} in the dropdown"))
+        })
+        .collect();
     assert!(
-        unlisted.rect.max.x <= move_up.min.x,
-        "unlisted text overflows Move up: {:?} vs {:?}",
-        unlisted.rect,
-        move_up
+        at.windows(2).all(|pair| pair[0] < pair[1]),
+        "the six labels in order: {at:?}"
     );
-    assert!(
-        texts.iter().all(|x| x.words != "Never tried"),
-        "a step after Subscription runs, so no row says it is never tried"
-    );
+    h.get_by_label("Plan add step").click();
+    settle(&mut h);
+    let frame = card(&h, "SOURCES").frame;
     picture(&mut h, "sources", Some(frame));
 }
 
@@ -120,17 +116,16 @@ fn excluded_rows_render_and_add_or_remove_calls_set_order_exclude() {
             .excluded
             .entry("antigravity".into())
             .or_default()
-            .insert(0, "gemini-4-argon".into());
-        s.orders.build[2] = Step::Agy("gemini-4-argon".into());
+            .insert(0, "gemini-4-neon".into());
     });
     let mut h = open(r, &rec);
     let frame = card(&h, "SOURCES").frame;
     let (texts, _) = texts_and_dots(&h);
     assert!(
         texts.iter().any(|x| x.words
-            == "Build: Antigravity Gemini 4 Argon is skipped, it is excluded"
+            == "Build: Antigravity Gemini subscription is skipped, it is excluded"
             && frame.contains(x.rect.center())),
-        "no skip line for Argon: {:?}",
+        "no skip line for the Gemini subscription step: {:?}",
         texts
             .iter()
             .filter(|x| frame.contains(x.rect.center()))
@@ -146,7 +141,7 @@ fn excluded_rows_render_and_add_or_remove_calls_set_order_exclude() {
         })
         .expect("no Antigravity row in Excluded")
         .rect;
-    for model in ["Gemini 4 Argon", "gemini-4-hydrogen"] {
+    for model in ["gemini-4-neon", "gemini-4-hydrogen"] {
         assert!(
             texts.iter().any(|x| x.words == model
                 && frame.contains(x.rect.center())
@@ -154,28 +149,20 @@ fn excluded_rows_render_and_add_or_remove_calls_set_order_exclude() {
             "missing {model} on Antigravity Excluded row"
         );
     }
-    h.get_by_label("Build step 3 model").click();
-    settle(&mut h);
-    let argon_in_menu = h
-        .query_all(By::new().label("Gemini 4 Argon"))
-        .any(|n| n.accesskit_node().role() != Role::Label);
-    assert!(!argon_in_menu, "excluded model should leave step dropdown");
-    h.get_by_label("Build step 3 model").click();
-    settle(&mut h);
     choose(&mut h, "Exclude antigravity", "Gemini 3.8 Flash");
     wait_for(&mut h, &rec, 1);
-    h.query_all(By::new().label("Remove Gemini 4 Argon").role(Role::Button))
+    h.query_all(By::new().label("Remove gemini-4-neon").role(Role::Button))
         .find(|n| {
             frame.contains(n.rect().center()) && agy_row.y_range().contains(n.rect().center().y)
         })
-        .expect("no Remove Gemini 4 Argon button")
+        .expect("no Remove gemini-4-neon button")
         .click();
     wait_for(&mut h, &rec, 2);
     assert_eq!(
         rec.calls(),
         [
             "set-order exclude antigravity add gemini-3.8-flash",
-            "set-order exclude antigravity remove gemini-4-argon",
+            "set-order exclude antigravity remove gemini-4-neon",
         ]
     );
 }
@@ -185,7 +172,7 @@ fn skip_lines_cover_order_rows() {
     let list = r#"{"at":1,"err":"","models":[{"value":"gemini-4-neon","name":"Gemini 4 Neon","efforts":["low","medium","high"]}]}"#;
     let mut r = saved();
     set(&mut r, |s| {
-        s.agy = agy::cached(Some(list), true);
+        s.agy = agy::cached(Some(list));
         s.orders
             .excluded
             .insert("api".into(), vec!["sonnet".into()]);
@@ -211,7 +198,7 @@ fn skip_lines_cover_order_rows() {
     assert!(
         in_card
             .iter()
-            .any(|w| w == &"Build: Antigravity Gemini 4 Neon is skipped, it is excluded"),
+            .any(|w| w == &"Build: Antigravity Gemini subscription is skipped, it is excluded"),
         "missing Build order Antigravity skip line: {in_card:?}"
     );
 }
@@ -300,7 +287,7 @@ fn excluded_row_wraps_when_many_models_are_excluded() {
     ]}"#;
     let mut r = saved();
     set(&mut r, |s| {
-        s.agy = agy::cached(Some(list), true);
+        s.agy = agy::cached(Some(list));
         s.orders.excluded.insert(
             "antigravity".into(),
             vec![
@@ -354,7 +341,7 @@ fn equal_levels_table_renders_and_edits_call_set_order_equal() {
     let rec = Recorder::new();
     let mut r = saved();
     set(&mut r, |s| {
-        s.agy = agy::cached(Some(list), true);
+        s.agy = agy::cached(Some(list));
         s.orders
             .excluded
             .entry("antigravity".into())
@@ -456,16 +443,17 @@ fn the_antigravity_row_has_no_quota_link() {
 }
 
 #[test]
-fn the_antigravity_row_says_no_key_in_the_keychain() {
+fn each_api_source_with_no_key_has_its_own_line_in_the_keychain_note() {
     let mut r = saved();
     set(&mut r, |s| {
         s.antigravity_on = true;
-        s.antigravity_no_key = true;
+        s.agy.keys = prw_dev::reader::agy::Keys::default();
     });
     let mut h = open(r, &Recorder::new());
     let frame = card(&h, "SOURCES").frame;
     picture(&mut h, "sources-antigravity-no-key", Some(frame));
-    h.get_by_label("No key in the keychain");
+    h.get_by_label("Claude API, no key in the keychain");
+    h.get_by_label("Gemini API, no key in the keychain");
 }
 
 #[test]
@@ -504,7 +492,7 @@ fn a_switch_off_for_the_sign_in_shows_its_reason_in_amber() {
     });
     let h = open(r, &Recorder::new());
     h.get_by_label_contains(
-        "A session ran on the Google sign-in. Turn it on only with an API key.",
+        "An Antigravity Gemini API session ran on the Google sign-in. Check the key, then turn it on.",
     );
 }
 

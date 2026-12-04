@@ -35,19 +35,28 @@ impl Sources {
     }
 
     pub fn key_note(s: &Settings) -> Option<String> {
-        if s.antigravity_no_key {
-            return Some("No key in the keychain".to_string());
-        }
         let when = Self::back(s, "")?;
-        let refused = if s.antigravity_key {
-            "Key refused"
-        } else {
-            "Sign-in refused"
-        };
         Some(match s.antigravity_why.as_str() {
-            "" => format!("{refused}, back {when}"),
-            why => format!("{refused}, {why}, back {when}"),
+            "" => format!("Refused, back {when}"),
+            why => format!("Refused, {why}, back {when}"),
         })
+    }
+
+    pub fn no_key_notes(s: &Settings) -> Vec<String> {
+        if !s.antigravity_on {
+            return vec![];
+        }
+        let mut notes: Vec<String> = vec![];
+        for step in s.orders.plan.iter().chain(&s.orders.build) {
+            let note = format!(
+                "{}, no key in the keychain",
+                step.label().trim_start_matches("Antigravity ")
+            );
+            if s.agy.keys.shown_missing(step) && !notes.contains(&note) {
+                notes.push(note);
+            }
+        }
+        notes
     }
 
     fn stage_settings(s: &Settings, key: &str, stage: &str) -> crate::session::Settings {
@@ -134,16 +143,16 @@ impl Sources {
             excluded: &s.orders.excluded,
             equal: &s.orders.equal,
             company: false,
-            keyed: !s.antigravity_no_key,
+            keys: s.agy.keys,
         };
         let steps = Chain::of(&src, pick, masters, row, label);
         match Chain::first_ready(&steps, |step| match step {
             Step::Api => Self::api_runs(s),
-            Step::Agy(_) => s.antigravity_on && Self::back(s, "").is_none(),
+            Step::Agy(..) => s.antigravity_on && Self::back(s, "").is_none(),
             Step::Subscription => true,
         }) {
             Some(Step::Api) => Source::Api,
-            Some(Step::Agy(_)) => Source::Antigravity,
+            Some(Step::Agy(..)) => Source::Antigravity,
             _ => Source::Subscription,
         }
     }
@@ -258,7 +267,7 @@ impl Sources {
         let (now, zone) = (Timestamp::now(), TimeZone::system());
         let said = When::ends(Timestamp::from_second(at).unwrap_or(now), now, &zone, "at ");
         format!(
-            "Switched off {said}\nA session ran on the Google sign-in. Turn it on only with an API key."
+            "Switched off {said}\nAn Antigravity Gemini API session ran on the Google sign-in. Check the key, then turn it on."
         )
     }
 
@@ -290,17 +299,22 @@ impl Sources {
             });
             ui.horizontal(|ui| {
                 fill(ui);
-                match &s.antigravity_until {
-                    Err(why) => Self::red_note(ui, why),
-                    Ok(_) => {
-                        if let Some(note) = Self::key_note(s) {
+                if let Err(why) = &s.antigravity_until {
+                    Self::red_note(ui, why);
+                    return;
+                }
+                let notes = Self::no_key_notes(s)
+                    .into_iter()
+                    .chain(Self::key_note(s))
+                    .collect::<Vec<_>>();
+                if !notes.is_empty() {
+                    ui.vertical(|ui| {
+                        for note in notes {
                             ui.label(RichText::new(note).color(TEXT3));
-                        } else if let (false, Ok(Some(at))) =
-                            (s.antigravity_on, &s.antigravity_off_at)
-                        {
-                            ui.label(RichText::new(Self::off_note(*at)).color(Tone::Warn.colour()));
                         }
-                    }
+                    });
+                } else if let (false, Ok(Some(at))) = (s.antigravity_on, &s.antigravity_off_at) {
+                    ui.label(RichText::new(Self::off_note(*at)).color(Tone::Warn.colour()));
                 }
             });
             ui.end_row();

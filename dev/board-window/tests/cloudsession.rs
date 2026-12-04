@@ -1,6 +1,6 @@
 use crate::sessionkit;
 use prw_dev::reader::settings::Source;
-use prw_dev::reader::sources::Step;
+use prw_dev::reader::sources::{Pool, Step, Way};
 use prw_dev::session::cloud::{CloudTask, BLOCKER};
 use prw_dev::session::{End, Opts, Session};
 use serde_json::Value;
@@ -72,7 +72,10 @@ fn a_cloud_lane_on_the_subscription_step_starts_a_cloud_session_and_no_claude() 
 fn a_cloud_lane_with_no_room_at_the_usage_gate_starts_nothing_in_the_cloud() {
     let mut w = Fake {
         pick: Some(Source::Order),
-        order: Some(vec![Step::Agy("gemini-4-neon".into()), Step::Subscription]),
+        order: Some(vec![
+            Step::Agy(Pool::Gemini, Way::Subscription),
+            Step::Subscription,
+        ]),
         agy: true,
         resting: true,
         no_room: true,

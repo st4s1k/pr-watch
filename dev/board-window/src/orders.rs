@@ -1,8 +1,9 @@
 use crate::controls::{sized, Controls};
 use crate::equals::EqualTable;
 use crate::icons::Icon;
+use crate::reader::agy::Keys;
 use crate::reader::settings::{by_size_defaults, Settings, Source, JOBS};
-use crate::reader::sources::Step;
+use crate::reader::sources::{Pool, Step, NEON};
 use crate::run::cmd;
 use crate::runners::RUNNERS;
 use crate::session::chain::{Chain, ChainSources};
@@ -10,7 +11,7 @@ use crate::session::masters::Masters;
 use crate::settings::{head_name, model, model_key, models_for, row_name};
 use crate::sources::Sources;
 use crate::tables::{head_cell, inset, Table, HEAD_HIGH};
-use crate::theme::{self, regular, semibold, BODY, CONTROL_HIGH, RED, TEXT, TEXT2, TEXT3};
+use crate::theme::{self, regular, semibold, BODY, CONTROL_HIGH, TEXT, TEXT2, TEXT3};
 use crate::widths::Widths;
 use crate::Board;
 use eframe::egui::{Label, RichText, Ui};
@@ -20,7 +21,6 @@ use std::ops::Range;
 
 const SOURCES: [&str; 3] = ["API credit", "Antigravity", "Subscription"];
 const WORDS: [&str; 3] = ["api", "antigravity", "subscription"];
-const NOT_LISTED: &str = "agy does not list this model, so it is skipped";
 const STEP_WIDE: f32 = 34.0;
 const ICON_GAP: f32 = 4.0;
 const EXCLUDE_PAD: f32 = 4.0;
@@ -31,31 +31,33 @@ const CHEVRON_WIDE: f32 = 20.0;
 
 struct Cols {
     source: f32,
-    model: f32,
     exclude: f32,
 }
 
 pub struct OrdersTable;
 
 impl OrdersTable {
+    fn labels() -> [&'static str; 6] {
+        Step::ALL.map(|step| step.label())
+    }
+
     fn word_of(name: &str) -> &'static str {
-        SOURCES
+        Step::ALL
             .iter()
-            .position(|s| *s == name)
-            .map_or(WORDS[2], |at| WORDS[at])
+            .find(|step| step.label() == name)
+            .map_or(Step::Subscription.word(), Step::word)
     }
 
     pub fn draw(ui: &mut Ui, b: &mut Board, s: &Settings) {
         if let Some(why) = &s.orders_unread {
             Sources::red_note(ui, why);
         }
-        let options = Self::model_options(s);
-        let cols = Self::widths(ui, s, &options);
+        let cols = Self::widths(ui);
         inset(ui, |ui| {
             ui.spacing_mut().item_spacing = theme::GAP;
-            Self::table(ui, b, s, "plan", &cols, &options);
+            Self::table(ui, b, "plan", &cols, s);
             ui.add_space(TABLE_GAP);
-            Self::table(ui, b, s, "build", &cols, &options);
+            Self::table(ui, b, "build", &cols, s);
             let skips = Self::skip_lines(s);
             if !skips.is_empty() {
                 ui.add_space(FOOT_GAP);
@@ -83,42 +85,18 @@ impl OrdersTable {
         });
     }
 
-    fn model_options(s: &Settings) -> Vec<String> {
-        s.agy.names_without(s.orders.excluded_of("antigravity"))
-    }
-
-    fn widths(ui: &Ui, s: &Settings, models: &[String]) -> Cols {
+    fn widths(ui: &Ui) -> Cols {
         let pad = ui.spacing().button_padding.x * 2.0 + CHEVRON_WIDE;
         let text = |w: &str| Widths::text(ui.ctx(), w, regular(BODY)) + pad;
-        let source = SOURCES
+        let source = Self::labels()
             .iter()
+            .chain(&SOURCES)
             .map(|w| text(w))
             .fold(text("Source"), f32::max);
-        let stored = s
-            .orders
-            .plan
-            .iter()
-            .chain(&s.orders.build)
-            .filter_map(|step| match step {
-                Step::Agy(m) => Some(Self::model_face(s, m)),
-                _ => None,
-            });
-        let model = models
-            .iter()
-            .cloned()
-            .chain(stored)
-            .map(|n| text(&n))
-            .fold(text("Model").max(text("Row's own")), f32::max);
-        let exclude = text("Exclude");
         Cols {
             source,
-            model,
-            exclude,
+            exclude: text("Exclude"),
         }
-    }
-
-    fn model_face(s: &Settings, model_id: &str) -> String {
-        s.agy.name_of(model_id).unwrap_or(model_id).to_string()
     }
 
     fn excluded_label(s: &Settings, source: &str, model_id: &str) -> String {
@@ -145,13 +123,13 @@ impl OrdersTable {
     fn skip_orders(s: &Settings, out: &mut Vec<String>) {
         for (title, steps) in [("Plan", &s.orders.plan), ("Build", &s.orders.build)] {
             for step in steps {
-                if let Step::Agy(m) = step {
-                    if s.orders.is_excluded("antigravity", m) {
-                        Self::push_unique(
-                            out,
-                            format!("{title}: {} is skipped, it is excluded", step.words(&s.agy)),
-                        );
-                    }
+                if matches!(step, Step::Agy(Pool::Gemini, _))
+                    && s.orders.is_excluded("antigravity", NEON)
+                {
+                    Self::push_unique(
+                        out,
+                        format!("{title}: {} is skipped, it is excluded", step.label()),
+                    );
                 }
             }
         }
@@ -176,7 +154,7 @@ impl OrdersTable {
             excluded: &s.orders.excluded,
             equal: &s.orders.equal,
             company: false,
-            keyed: true,
+            keys: Keys::ALL,
         };
         let claude_id = |source: &str, claude: &str| {
             let alias = if claude.is_empty() { "default" } else { claude };
@@ -197,7 +175,7 @@ impl OrdersTable {
             }
         };
         for step in Chain::skipped_excluded(&src, pick, masters, row, label) {
-            let mapped = Chain::step_level(&step, row, label, &s.orders.equal);
+            let mapped = Chain::step_level(&step, row, label, &src);
             let line = match &step {
                 Step::Api => Self::skip_line(
                     s,
@@ -213,10 +191,10 @@ impl OrdersTable {
                     "subscription",
                     &claude_id("subscription", &mapped.model),
                 ),
-                Step::Agy(m) if m == &row.model => {
-                    Self::skip_line(s, owner, "Antigravity", "antigravity", m)
+                Step::Agy(..) if mapped.model == row.model => {
+                    Self::skip_line(s, owner, "Antigravity", "antigravity", &mapped.model)
                 }
-                Step::Agy(_) => continue,
+                Step::Agy(..) => continue,
             };
             Self::push_unique(out, line);
         }
@@ -418,21 +396,14 @@ impl OrdersTable {
             });
     }
 
-    fn table(
-        ui: &mut Ui,
-        b: &mut Board,
-        s: &Settings,
-        stage: &str,
-        cols: &Cols,
-        models: &[String],
-    ) {
+    fn table(ui: &mut Ui, b: &mut Board, stage: &str, cols: &Cols, s: &Settings) {
         let title = if stage == "plan" { "Plan" } else { "Build" };
         let steps = s.orders.of(stage);
         let id = |what: &str, i: usize| format!("{title} step {} {what}", i + 1);
+        let labels = Self::labels();
         Table::striped(ui, ("order", stage))
             .column(Column::exact(STEP_WIDE))
             .column(Column::exact(cols.source))
-            .column(Column::exact(cols.model))
             .column(Column::exact(ACTIONS_WIDE))
             .column(Column::remainder().clip(true))
             .header(HEAD_HIGH, |mut h| {
@@ -440,8 +411,8 @@ impl OrdersTable {
                     head_cell(ui);
                     ui.label(RichText::new(title).font(semibold(BODY)).color(TEXT2));
                 });
-                for (i, n) in ["Source", "Model", "", ""].into_iter().enumerate() {
-                    h.col(|ui| head_name(ui, n, i < 2));
+                for (i, n) in ["Source", "", ""].into_iter().enumerate() {
+                    h.col(|ui| head_name(ui, n, i < 1));
                 }
             })
             .body(|mut body| {
@@ -452,46 +423,14 @@ impl OrdersTable {
                             ui.label(RichText::new(&n).color(TEXT3));
                         });
                         row.col(|ui| {
-                            let read = SOURCES
-                                [WORDS.iter().position(|w| *w == step.source()).unwrap_or(2)];
                             let name = id("source", i);
                             if let Some(o) = sized(ui, cols.source, |ui| {
-                                Controls::dropdown(ui, &name, read, &SOURCES, &[])
+                                Controls::dropdown(ui, &name, step.label(), &labels, &[])
                             }) {
                                 b.press(
                                     format!("{name}: {o}"),
                                     cmd(&["set-order", stage, "source", &n, Self::word_of(&o)]),
                                 );
-                            }
-                        });
-                        row.col(|ui| match step {
-                            Step::Agy(model) => {
-                                let face = Self::model_face(s, model);
-                                let red = !step.listed(&s.agy);
-                                let name = id("model", i);
-                                let shown = ui.scope(|ui| {
-                                    if red {
-                                        ui.visuals_mut().override_text_color = Some(RED);
-                                    }
-                                    sized(ui, cols.model, |ui| {
-                                        Controls::dropdown(ui, &name, &face, models, &[])
-                                    })
-                                });
-                                let picked = shown.inner;
-                                if red {
-                                    shown.response.on_hover_text(NOT_LISTED);
-                                }
-                                if let Some(o) = picked {
-                                    let value = s.agy.value_of(&o).unwrap_or(&o);
-                                    b.press(
-                                        format!("{name}: {o}"),
-                                        cmd(&["set-order", stage, "model", &n, value]),
-                                    );
-                                }
-                            }
-                            _ => {
-                                ui.add_space(ui.spacing().button_padding.x);
-                                ui.label(RichText::new("Row's own").color(TEXT3));
                             }
                         });
                         row.col(|ui| {
@@ -535,7 +474,7 @@ impl OrdersTable {
                     row.col(|ui| {
                         let name = format!("{title} add step");
                         if let Some(o) = sized(ui, cols.source, |ui| {
-                            Controls::dropdown(ui, &name, "Add step", &SOURCES, &[])
+                            Controls::dropdown(ui, &name, "Add step", &labels, &[])
                         }) {
                             b.press(
                                 format!("{name}: {o}"),
@@ -543,7 +482,6 @@ impl OrdersTable {
                             );
                         }
                     });
-                    row.col(|_| {});
                     row.col(|_| {});
                     row.col(|_| {});
                 });

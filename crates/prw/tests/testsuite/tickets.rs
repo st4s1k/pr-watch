@@ -3376,6 +3376,20 @@ mod tickets_first_pr {
     }
 
     #[test]
+    fn a_base_deleted_on_origin_stays_and_says_why_though_its_old_ref_stays() {
+        let base = common::gitworld::BRANCH;
+        let (w, remote, _held) = planned_for_auto("pruned", base, |_, _| {});
+        remote.deletes(&w.s, base);
+        check_with(&w, AUTO_AT, "pruned");
+        assert!(heard_once(
+            &w,
+            "pruned",
+            &format!("{base} is not a branch on origin")
+        ));
+        assert_eq!(head_of_folder(&w), remote.head_of(&w.s, "main"));
+    }
+
+    #[test]
     fn the_staged_word_branches_from_a_base_other_than_main_and_opens_the_pr_against_it() {
         let base = common::gitworld::BRANCH;
         let (w, remote, (message, body)) = at_test_on("stacked", base);
@@ -3413,6 +3427,111 @@ mod tickets_first_pr {
         assert_eq!(made.len(), 1, "{made:?}");
         let place = made[0].iter().position(|arg| arg == "--base").unwrap();
         assert_eq!(made[0][place + 1], base);
+    }
+
+    fn ready_on(
+        name: &str,
+        base: &str,
+    ) -> (
+        common::World,
+        common::gitworld::Remote,
+        (std::path::PathBuf, std::path::PathBuf),
+    ) {
+        let made = at_test_on(name, base);
+        assert_eq!(
+            say(&made.0, (the_id(), name), &["step", KEY, "test"]).code,
+            0
+        );
+        made
+    }
+
+    fn staged_word(
+        w: &common::World,
+        name: &str,
+        files: &(std::path::PathBuf, std::path::PathBuf),
+    ) -> testkit::Run {
+        say(
+            w,
+            (the_id(), name),
+            &[
+                "pr-staged",
+                KEY,
+                "--title",
+                "Add the void flag",
+                "--message-file",
+                files.0.to_str().unwrap(),
+                "--body-file",
+                files.1.to_str().unwrap(),
+            ],
+        )
+    }
+
+    fn answers_listing(w: &common::World, listed: &str) {
+        w.s.world(
+            &json!({"answers": [
+                answer(&["pr", "list"], &[], listed),
+                answer(&["pr", "create"], &[], &format!("{URL}\n")),
+            ]})
+            .to_string(),
+        );
+    }
+
+    #[test]
+    fn the_staged_word_refuses_a_base_whose_pr_merged_before_any_write() {
+        let base = common::gitworld::BRANCH;
+        let (w, remote, files) = ready_on("merged", base);
+        let before = head_of_folder(&w);
+        answers_listing(&w, r#"[{"number": 9, "state": "MERGED"}]"#);
+        let run = staged_word(&w, "merged", &files);
+        assert_ne!(run.code, 0, "{}", run.out);
+        assert!(run.err.contains(base), "{}", run.err);
+        assert!(run.err.contains("`Base:` line to main"), "{}", run.err);
+        assert!(!remote.has_branch(&w.s, KEY));
+        assert_eq!(creates(&w), Vec::<Vec<String>>::new());
+        assert_eq!(head_of_folder(&w), before);
+        assert_eq!(kept(&w, KEY)["state"], "test");
+    }
+
+    #[test]
+    fn the_staged_word_refuses_a_base_deleted_on_origin_though_its_old_ref_stays() {
+        let base = common::gitworld::BRANCH;
+        let (w, remote, files) = ready_on("deleted", base);
+        remote.deletes(&w.s, base);
+        answers_listing(&w, "");
+        let run = staged_word(&w, "deleted", &files);
+        assert_ne!(run.code, 0, "{}", run.out);
+        assert!(run.err.contains("is not on origin"), "{}", run.err);
+        assert!(run.err.contains("`Base:` line to main"), "{}", run.err);
+        assert!(!remote.has_branch(&w.s, KEY));
+        assert_eq!(creates(&w), Vec::<Vec<String>>::new());
+    }
+
+    #[test]
+    fn the_staged_word_opens_the_pr_when_the_base_has_an_open_pr() {
+        let base = common::gitworld::BRANCH;
+        let (w, remote, files) = ready_on("openbase", base);
+        answers_listing(
+            &w,
+            r#"[{"number": 4, "state": "MERGED"}, {"number": 9, "state": "OPEN"}]"#,
+        );
+        let run = staged_word(&w, "openbase", &files);
+        assert_eq!(run.code, 0, "{}", run.err);
+        assert!(remote.has_branch(&w.s, KEY));
+        assert_eq!(creates(&w).len(), 1);
+    }
+
+    #[test]
+    fn a_base_of_main_makes_no_merged_pr_read() {
+        let (w, _remote, files) = ready_on("onmain", "main");
+        answers_listing(&w, "");
+        let run = staged_word(&w, "onmain", &files);
+        assert_eq!(run.code, 0, "{}", run.err);
+        let reads =
+            w.s.gh_calls()
+                .into_iter()
+                .filter(|call| call.windows(2).any(|pair| pair == ["--head", "main"]))
+                .count();
+        assert_eq!(reads, 0);
     }
 }
 

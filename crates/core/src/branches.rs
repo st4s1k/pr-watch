@@ -14,6 +14,7 @@ pub trait Branches: Send + Sync {
     fn open_prs_on(&self, repo: &Repo, branch: &str) -> Result<Vec<String>, GithubError>;
     fn open_prs(&self, repo: &Repo) -> Result<Vec<Value>, GithubError>;
     fn open_pr_on(&self, repo: &Repo, branch: &str) -> Result<Option<String>, GithubError>;
+    fn base_merged(&self, repo: &Repo, branch: &str) -> Result<bool, GithubError>;
     fn delete_branch(&self, repo: &Repo, branch: &str) -> Wrote;
     fn create_pr(&self, repo: &Repo, branch: &str, base: &str, title: &str, body: &Path) -> Wrote;
     fn merged_under(

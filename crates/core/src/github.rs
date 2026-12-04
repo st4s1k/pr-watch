@@ -705,6 +705,31 @@ impl Branches for Github {
         Ok(Some(out.trim().to_string()).filter(|url| !url.is_empty()))
     }
 
+    fn base_merged(&self, repo: &Repo, branch: &str) -> Result<bool, Error> {
+        let out = self.read(
+            repo,
+            &[
+                "pr",
+                "list",
+                "--repo",
+                &repo.repo,
+                "--head",
+                branch,
+                "--state",
+                "all",
+                "--limit",
+                "10",
+                "--json",
+                "number,state",
+            ],
+        )?;
+        let found: Value = serde_json::from_str(&out).unwrap_or(Value::Null);
+        let all = found.as_array().map(Vec::as_slice).unwrap_or_default();
+        let newest = all.iter().max_by_key(|one| one["number"].as_u64());
+        Ok(newest.is_some_and(|one| one["state"] == "MERGED")
+            && !all.iter().any(|one| one["state"] == "OPEN"))
+    }
+
     fn code_holds(&self, repo: &Repo, name: &str) -> Result<bool, Error> {
         let out = self.read(
             repo,

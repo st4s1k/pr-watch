@@ -169,7 +169,7 @@ impl Try<'_> {
     fn move_onto(&self, git: &GitCli) -> Tried {
         let run = |args: &[&str]| git.run(self.folder, args).map_err(git::said);
         let base = self.target.strip_prefix("origin/").unwrap_or(self.target);
-        run(&["fetch", "--quiet", "origin"])
+        run(&["fetch", "--quiet", "--prune", "origin"])
             .map_err(|said| fail(&format!("The fetch failed. {said}")))?;
         let sha = run(&["rev-parse", "--verify", "--quiet", self.target])
             .map_err(|_| fail(&format!("{base} is not a branch on origin")))?;

@@ -424,3 +424,243 @@ What the app sets for every session, and what agy needs:
 |---|---|---|
 | `PR_WATCH_BACKGROUND`, `PRW_STATE_DIR`, `PRW_SESSION_KIND`, `GH_BROWSER`, `GH_HOST`, `PATH`, `DOCKER_CONFIG`, `DOCKER_HOST` | Set at the start (`launch.rs:361`). | The same. Hooks and shell commands inherit them (tested for hooks). |
 | The `prw` words a session may call (`shapes/session_surface.txt`) | Pinned by a test. | The same words. A session on either CLI calls the same `prw`. |
+
+### 3.2 Skills, rules and agent files
+
+#### The app's skills (`skills-prw/`, 15 skills)
+
+Every skill's `name` equals its folder name. No skill uses `$ARGUMENTS`, `${CLAUDE_SKILL_DIR}` or an `@` import.
+
+| Path | What assumes Claude Code | The agy way | Size | Owner |
+|---|---|---|---|---|
+| `prw-ticket-workflow/SKILL.md` (85 KB, 1092 lines) | Far over agy's 800 lines and 45 KiB per read (skills). agy would read the file in three parts and may miss one. | Split the file. The steps stay in `SKILL.md`, under 500 lines. The long parts move to `references/`. | L | new (K1) |
+| The same file, lines 39, 63, 144, 428, 1051 and 1001, 1039 | The tools `mcp__ticketboard__open` and `mcp__ticket-settle__clear`, the commands `/ticketboard` and `/settle`, "the pane", "the mod" | "When the tool is there, call it. When not, go on." On agy the tool is never there. | S | new (K2) |
+| The same file, lines 87, 351 to 378, 435 | ListAgents, ToolSearch and SendMessage find and message another session. `cd <repo> && claude` | No agy form for a message between two sessions. The text says "ask your user to tell that session". | S | new (K2) |
+| `prw-pr-implement/SKILL.md` (42 KB, 462 lines) | Just under the 45 KiB read. Over the 24 KB cut of a preloaded body (skills). | Move the long examples to `references/`, as the folder already does for some. | M | new (K1) |
+| `prw-writing-std/SKILL.md` (34 KB), `prw-pr-fix/SKILL.md` (28 KB) | Over the 24 KB cut of a preloaded body | Fine for a read on demand. Check that the app's sessions never preload them. | S | new (K1) |
+| `prw-pr-fix/SKILL.md:56`, `prw-pr-implement/SKILL.md:446` | "The Agent tool" for a sub-search | "A subagent, when your CLI has one." On agy the tool is `invoke_subagent` (hooks). | S | new (K1) |
+| `prw-pr-fix/SKILL.md:57` | "Monitor", and a Bash timeout of 600000 | "Wait for the command to end." The build wait is already a `prw` word (`prw wait build`). | S | new (K1) |
+| `prw-pr-fix/SKILL.md:129`, `:252`, `prw-pr-implement/SKILL.md:456`, `prw-check-reference/SKILL.md:40`, `prw-pr-review/SKILL.md:33` | The Grep, Glob and Read tools by name. The Bash tool's `description` field. | "Search" and "read the file". On agy the guard reads `toolSummary` in place of `description`. | S | new (K1) |
+| `prw-pr-fix/SKILL.md:77`, `prw-pr-implement/SKILL.md:439` | "A hook sends a turn back." | True on agy through the Stop hook's `continue` answer (hooks). The text stays. | - | - |
+| `prw-pr-fix/SKILL.md:151`, `:172`, `prw-pr-implement/SKILL.md:197` | "The repo's CLAUDE.md" is read as loaded rules. | agy never loads a CLAUDE.md. The session's rules file says "read the repo's CLAUDE.md and AGENTS.md first". | S | A2 |
+| `prw-pr-fix/SKILL.md:195`, `prw-pr-implement/SKILL.md:271` | "Claude Code's own default" attribution lines are banned. | The ban names every agent's lines. Needed whatever the answer to the attribution check is. | S | new (K1) |
+| `prw-verify-changes/SKILL.md:46`, `:148` | The folder `CLAUDE_JOB_DIR`, with `/tmp` as the fallback | The fallback works on agy. Nothing to do. | - | - |
+| Six skills with `when_to_use` (`prw-local-work`, `prw-pr-check`, `prw-pr-conflict`, `prw-pr-fix`, `prw-pr-implement`, `prw-session-watch`) | A Claude Code key. agy reads only `name` and `description` (skills). | Fold the text into `description`, within 1,024 characters. | S | new (K1) |
+| Six skills with `allowed-tools` in Claude Code's words (`Read Edit Grep Glob`, `Bash(prw read refs *)`) | A portable key with Claude-only values | agy ignores the key (skills lists two keys only). The app's `permissions` rules do this job for a session. The key stays for Claude Code. | - | - |
+| Six footers "Claude should edit it" | A word only | "Your agent should edit it." | S | new (K1) |
+| `THIN-SKILL.example.md` in eight folders, `TEAM.example.md` | The user's own small skill in `~/.claude/skills/<plain name>` loads the `prw-` skill. | agy never sees `~/.claude/skills`. Question 7. | S | new (K3) |
+
+#### Which skills each kind of app session loads today
+
+The source is `crates/features/guard/src/kinds.rs` (`spec(kind).skills`).
+
+| Kind | Skills | Session-only (from the plugin folder) |
+|---|---|---|
+| review | `prw-pr-review`, `prw-check-reference`, `prw-jira-ticket`, `code-style-rules`, `prw-writing-std` | none |
+| fix | `prw-pr-fix`, `prw-tests`, `prw-diagnose`, `prw-check-reference`, `prw-jira-ticket`, `code-style-rules`, `prw-verify-changes`, `prw-writing-std` | `prw-pr-fix` |
+| conflict | `prw-pr-conflict`, `prw-writing-std` | `prw-pr-conflict` |
+| check | `prw-pr-check`, `prw-tests`, `prw-diagnose`, `prw-verify-changes`, `prw-writing-std` | `prw-pr-check` |
+| plan | `prw-pr-implement`, `prw-tests`, `prw-jira-ticket`, `prw-check-reference`, `prw-ticket-workflow`, `prw-writing-std` | `prw-pr-implement` |
+| local | `prw-local-work`, `prw-jira-ticket`, `prw-check-reference`, `prw-writing-std` | `prw-local-work` |
+| build | `prw-pr-implement`, `prw-pr-fix`, `prw-tests`, `prw-diagnose`, `prw-jira-ticket`, `prw-check-reference`, `prw-ticket-workflow`, `code-style-rules`, `prw-verify-changes`, `prw-writing-std` | `prw-pr-implement`, `prw-pr-fix` |
+| watch | `prw-session-watch` | `prw-session-watch` |
+| chat, mine | none | none |
+
+`code-style-rules` is the user's own skill in `~/.claude/skills`. The app does not ship it.
+
+A step inside a session names its skill in the prompt, for example "Use the prw:prw-pr-implement skill."
+The places are `crates/features/sessions/src/options.rs:146` and `crates/features/tickets/src/back.rs:33`, `parts.rs:29`, `round.rs:175`, `ticket.rs:665`.
+
+#### The dev tools' skills, agent files and prompts
+
+| Path | What assumes Claude Code | The agy way | Size | Owner |
+|---|---|---|---|---|
+| `dev/skills/{devboard,egui,handover,progress,settle,ux-check}/SKILL.md`, linked into `.claude/skills/` by `prw-dev run setup board` | Claude Code finds skills in `.claude/skills/`. agy does not look there. | One tracked file, `.agents/skills.json`, that names `dev/skills` and a few of `skills-prw` (discovery). No links, no copies. | S | new (R2) |
+| `dev/skills/settle/SKILL.md`, `dev/skills/handover/SKILL.md` | `/settle` and `/handover` end by a clear and a resume. A Stop hook and the settle mod do the clear. | The steps up to the hand-over note work on agy. The clear is the person's `/clear`. The resume is the note pasted as the next prompt. | S | new (D5) |
+| `dev/skills/devboard/SKILL.md`, `dev/skills/progress/SKILL.md` | `disable-model-invocation`, so only `/devboard` runs the skill | No such key on agy. The description must say "only when asked". | S | new (R2) |
+| Four dev skills with `when_to_use` (`devboard`, `egui`, `progress`, `ux-check`) | A Claude Code key | Fold into `description`. | S | new (R2) |
+| `dev/skills/egui/SKILL.md:22` | A line that starts with `!` runs a command when the skill loads. | agy shows the line as text. Write "run this command first" above the line. | S | new (R2) |
+| `dev/skills/ux-check/SKILL.md:94`, `dev/skills/progress/SKILL.md:31` | The path `.claude/skills/<name>/...` | The path `dev/skills/<name>/...`, which is true for both. | S | new (R2) |
+| `.claude/skills/mode/SKILL.md` (in the main checkout only, not in git) | `argument-hint`, CronList, CronDelete, TaskStop, `/clear`, a file in `~/.pr-watch/` | Out of this plan. The file is local and its watch part is being removed by `setup hooks`. | - | none |
+| `dev/agents/{build,dig,item,mockup}.md`, linked into `.claude/agents/` | The dev chat's agent types. Keys `name`, `description`, `model` (`sonnet`, `opus`) and `effort`. | agy agent files in `.agents/agents/` with agy's keys (subagents). `model` takes only `inherit`, `flash_lite`, `flash` or `pro`. No effort key. | M | new (D5) |
+| `dev/agents/mockup.md:10` | Loads the skill `frontend-design`, a Claude Code plugin skill that is not in the repo. | Not on agy. The agent goes on with `ux-check` and `egui`. | - | none |
+| `dev/agents/item.md:12`, `dev/agents/build.md:13`, `:24`, `:33` | "An Agent call with model and effort", the Edit and Write tools, auto mode, a run in the background | The word table of section 4.4. | S | new (D5) |
+| `dev/runner/prompt.md` (12 KB), lines 19, 35 to 41, 82, 87 | The build prompt names the Skill tool, `create-skill`, `~/.claude/skills/update-skill`, the Agent tool with Explore, and CLAUDE.md. | `dev/runner/prompt-agy.md` already corrects this for an agy session. It says no Agent tool, a skill is a file, read BUILDING.md first. | - | done |
+| `dev/runner/prompt-plan.md:14` | "The Agent tool, model haiku, subagent type Explore" | The same note covers it. agy's built-in `research` subagent is the nearest tool (subagents). | S | new (D3) |
+| `dev/runner/prompt-agy.md` (10 lines) | The note every fresh agy runner session gets | It grows by the word table of section 4.4. | S | new (D3) |
+| `dev/runner/charter.md`, `prompt-review.md`, `prompt-cloud.md`, `prompt-tools.md` | Mostly CLI-neutral. `prompt-tools.md:42` runs `prw-dev run check`, which runs `claude plugin test`. | See 3.3: the check's plugin parts need `claude` on the Mac. | - | D3 |
+
+#### Rules files
+
+| Path | What assumes Claude Code | The agy way | Size | Owner |
+|---|---|---|---|---|
+| `CLAUDE.md` (root, 869 bytes) | Claude Code loads the file. The file points at BUILDING.md and DECISIONS.md. | agy loads the root `AGENTS.md` (7.5 KB), which already holds the same pointers and the hand rules. | - | done |
+| Root `AGENTS.md` | Written for "an agent that is not Claude Code". Claude Code never loads the file, because a CLAUDE.md exists. | The file stays agy's. The root CLAUDE.md does not import it, or the hand rules would load into every Claude session. | - | - |
+| Root `AGENTS.md` | No line about this plan, no word table | One line that points at this file, and the table of section 4.4. | S | this plan, then new (R1) |
+| `dev/ticketboard/CLAUDE.md` (3.7 KB) | No AGENTS.md beside the file. agy working in that folder gets no rules. | Move the text to `dev/ticketboard/AGENTS.md`. The CLAUDE.md becomes one line, `@AGENTS.md`. | S | new (R1) |
+| A user's repo: its own `CLAUDE.md` files | Claude Code loads them in the app's sessions. | agy does not. The session's rules file tells the session to read them. | S | A2 |
+| `~/.claude/CLAUDE.md` | The maintainer's own rules for every project | `~/.gemini/AGENTS.md` (rules). The maintainer's file. Question 9. | - | question 9 |
+| `.claude/rules/`, `GEMINI.md`, `.agents/` | None of them exists in the repo today. | `.agents/` is new with part R2. | - | - |
+
+## 4. Skills per stage and step
+
+The maintainer asked: "how do we adapt skills per stage / step? currently we use claude skills".
+
+The short answer has three lines.
+
+- The skills stay the same files. Both CLIs read `SKILL.md` folders.
+- What changes is how a session gets its set. Claude Code gets a plugin folder. agy gets a session folder with `.agents/` inside.
+- A step still names its skill in the prompt. That works on both.
+
+### 4.1 Today's map
+
+| Who | Stage or step | How the skills get there | Which skills |
+|---|---|---|---|
+| The app | Each kind of session (review, fix, conflict, check, plan, local, build, watch) | Links in `~/.claude/skills/` for the shared ones. `--plugin-dir <state>/session-skills` for the six session-only ones. Allow rules `Skill(<name>)`. | The table in 3.2 |
+| The app | A step inside a session (a fix round, a build part, a move back to planning) | The prompt says "Use the prw:<skill> skill." | One skill per step |
+| The app | A one-shot question (ticket triage) | `claude -p --tools Read,Glob,Grep,Skill` | Whatever the prompt names |
+| The devboard | The runner stages plan, build and review | The work folder is a worktree, so Claude Code finds `.claude/skills/` only where setup linked it. The prompts name skills by word. | plan: `prw-writing-std`. build: `prw-writing-std`, `create-skill`, `update-skill`. review: none. |
+| The devboard | doctor, triage, docsweep, docsfull, groom | A prompt built in Rust. No skill. | none |
+| The devboard | check, sonar fix, release | No session of their own. | none |
+| The devboard | A runner stage on agy (today, the Antigravity source) | `dev/runner/prompt-agy.md` says "a skill your task names is a file, read it". | The same names, read as files |
+| The dev chat | Its agent types build, dig, item, mockup | `.claude/agents/<name>.md`, linked from `dev/agents/`. Each file names its skills in its text. | dig: `prw-writing-std`. mockup: `ux-check`, `frontend-design`, `egui`. build, item: none. |
+| The dev chat | Its own flow | `.claude/skills/` linked from `dev/skills/`. `/settle`, `/handover`, `/devboard`. | `settle`, `handover`, `devboard`, `egui`, `progress`, `ux-check` |
+| The ticketboard | The ticket steps | The user's own `ticket-workflow` skill loads `prw-ticket-workflow`. The mod shows the steps. | `prw-ticket-workflow` |
+
+### 4.2 The agy mechanism for the app: one folder per session
+
+The dev chat tested this on 2026-12-04. agy reads `.agents/` in a folder passed with `--add-dir`.
+
+At each start of an agy session the launcher builds this folder under the app's state folder:
+
+```text
+<state>/session-agents/<session id>/
+└── .agents/
+    ├── AGENTS.md            the kind's rules and the word table (4.4)
+    ├── hooks.json           the five hooks, each a `prw` command with the session's id
+    └── skills/
+        ├── prw-pr-fix/      one folder per skill of the kind
+        ├── prw-tests/
+        └── code-style-rules/
+```
+
+Then it runs `agy --add-dir <that folder> ...`.
+
+| Need | Claude Code today | agy with the session folder |
+|---|---|---|
+| Only this kind's skills | `--plugin-dir` and `Skill(<name>)` allow rules | Only this kind's skill folders are in `.agents/skills/`. |
+| The source of a skill | `<state>/skills/<name>`, the user's copy with their edits | The same copy, by a link. A copy when agy does not follow links (not tested). |
+| The user's own skill (`code-style-rules`) | `~/.claude/skills/<name>` | A link to the same folder. |
+| The session-only skills | Named `prw:<skill>` by the plugin | Named `<skill>`. The prompt's skill name comes from the `Cli` table. |
+| A step names its skill | "Use the prw:<skill> skill." | "Use the <skill> skill." agy lists every skill's name and description at each turn and reads the file (skills). |
+| The rules of the kind | `--append-system-prompt-file` | `.agents/AGENTS.md`, always on (rules). The SessionStart hook's `injectSteps` is the second way (tested). |
+| The hooks of the session | `--settings` | `.agents/hooks.json` (tested) |
+| A missing skill stops the start | `skillcheck::Plugin::has` reads the plugin folder. | The same check on the session folder. |
+| "Unknown skill" in the transcript | `skillcheck::refused_in` | agy has no Skill tool, so no such text. The check is skipped on the agy row. |
+| The end of the session | Nothing to remove. | The folder is removed with the session's record. |
+
+Limits to keep (skills):
+
+- A build session gets ten skills. Their names and descriptions fit agy's 20,000-token budget.
+- `prw-ticket-workflow` is too long for one read. Part K1 splits the file before a plan or build session runs on agy.
+
+Two more ways were weighed.
+
+| Way | Why not |
+|---|---|
+| An agent file per kind, started with `agy --agent prw-<kind>` and a `skills` list | From the docs only. A wrong tool name in the file can hang the agent. Nothing is gained over the session folder. |
+| One installed plugin for the app | On for every agy session on the Mac. No way to give a kind only its own skills. |
+
+My pick is the session folder, because it is the only way that was tested and it touches nothing outside the app's state folder.
+The downside of my pick is one more folder per session, and a guard rule that keeps the session from editing its own hooks.
+
+### 4.3 The agy mechanism for the dev tools: files in the repo
+
+The pr-watch repo is our own, so tracked files in `.agents/` are fine here.
+
+| Need | Claude Code today | agy |
+|---|---|---|
+| The dev skills in a hand session or the dev chat | Links in `.claude/skills/`, made by `prw-dev run setup board` | One tracked file `.agents/skills.json` (discovery). No links. |
+| The dev chat's agent types | Links in `.claude/agents/` | Tracked files `.agents/agents/<name>.md` with agy's keys. The text is the same as `dev/agents/<name>.md`. |
+| A runner stage's skills | Named in the prompt | Named in the prompt, and found through the same `.agents/skills.json`, because a worktree has the file too. |
+| A runner stage's guard | `--settings` with a PreToolUse hook | A stage folder with `.agents/hooks.json`, passed with `--add-dir`, as the app does. |
+| The dev session's hooks | `.claude/settings.local.json`, written by `prw-dev run setup hooks` | `.agents/hooks.json` in the clone, written by the same command and kept out of git. |
+
+The `.agents/skills.json` file:
+
+```json
+{
+  "entries": [
+    { "path": "dev/skills" },
+    { "path": "skills-prw", "include_only": ["prw-writing-std", "prw-tests", "prw-verify-changes", "prw-diagnose"] }
+  ]
+}
+```
+
+Not tested. Check the file with `/skills` in agy before relying on it.
+
+An agy agent file for the dev chat, with made-up text:
+
+```markdown
+---
+name: dig
+description: Digs into one waiting topic, read only, and writes its facts in the topic's file.
+mainAgent: false
+subagent: true
+model: pro
+---
+
+(the same text as dev/agents/dig.md)
+```
+
+Leave `tools` out. Then the agent gets every tool, and no wrong name can hang it.
+
+What agy cannot do here:
+
+| Claude Code | agy |
+|---|---|
+| The dev chat picks an agent's model and effort for each call. | An agent file picks a tier only: `inherit`, `flash_lite`, `flash` or `pro` (subagents). |
+| An agent runs in its own worktree (`isolation: worktree`). | `invoke_subagent` has a `Workspace` choice: `inherit`, `branch` (its own worktree) or `share` (subagents). |
+| A skill runs only on its `/command` (`disable-model-invocation`). | Every skill is a command and may also load by itself. |
+
+### 4.4 The word table
+
+This table goes into the root AGENTS.md, into `dev/runner/prompt-agy.md` and into the app's session rules for agy.
+A skill's text then stays in plain words, and the table says which tool that is.
+
+| In a skill or a note | Claude Code | agy (hooks, reference) |
+|---|---|---|
+| Run a command | Bash | `run_command` |
+| Read a file | Read | `read_file` |
+| Change a file | Edit, MultiEdit | `edit_file` |
+| Write a file | Write | `write_file` |
+| Search the code | Grep, Glob | A search command through `run_command`. No tool of its own is listed. |
+| Start a helper agent | Agent, with a type such as Explore | `invoke_subagent`. The built-in `research` agent is the read-only one. |
+| Ask the person a question with choices | AskUserQuestion | `ask_question` |
+| Message another agent | SendMessage | `send_message`, inside one agent tree only |
+| Find another session | ListAgents | None. Ask the person. |
+| Stop or watch a background task | TaskStop, Monitor | `manage_task` |
+| A timer or a repeat | CronCreate, CronList, CronDelete, ScheduleWakeup | `schedule` |
+| Load a skill | The Skill tool, or `/<name>` | Read the skill's `SKILL.md`, or `/<name>` |
+| Load a tool that is not loaded yet | ToolSearch | Not needed. `call_mcp_tool` loads an MCP tool on its first call. |
+| An MCP tool | `mcp__<server>__<tool>` | `call_mcp_tool`, or `mcp_<server>_<tool>` |
+| Search the web | WebSearch, WebFetch | `search_web` |
+| Clear the chat | `/clear`, or the settle mod's tool | `/clear`, typed by the person |
+| Change model or effort | `/model`, `/effort` | `/model`, `/effort` |
+| Reload skills | `/reload-plugins` | `/skills reload` |
+| The repo's rules | CLAUDE.md | AGENTS.md. Read a CLAUDE.md as a file when the repo has one. |
+| Memory | The memory folder, loaded by itself | `dev/memory/MEMORY.md`, read as AGENTS.md says |
+
+### 4.5 What a skill's text must follow from now on
+
+| Rule | Why |
+|---|---|
+| Frontmatter holds `name`, `description`, `metadata`, and `allowed-tools` only where Claude Code needs it. | agy reads two keys. The Agent Skills spec lists six. |
+| `description` says when to use the skill. No `when_to_use`. | One text for both CLIs. |
+| `SKILL.md` stays under 500 lines and 24 KB. Longer parts go to `references/`, one level deep. | agy's read limits, and the spec's own advice. |
+| The text names an action, not a tool. "Read the file", not "the Read tool". | The word table maps it. |
+| A tool only one CLI has is written as "when you have it". | The same skill runs on both. |
+| No line that runs a command at load (`!` and a backtick). | agy shows it as text. |
+| A path to a skill's own file starts at the skill's folder, never at `.claude/skills/`. | The folder differs per CLI. |
+
+`prw writing check` can hold the first three rules for skill files. That is part K1's last step.

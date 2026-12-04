@@ -68,7 +68,7 @@ fn while_a_build_goes_on_past_the_shut_gate_the_next_item_shows_the_pause() {
     let shows = |words: &str| h.query_all_by_label_contains(words).count() > 0;
     assert_eq!(runner.state, State::Building, "the runner builds");
     assert!(
-        shows("Waits for room · 11:40"),
+        shows("Waits for room until 11:40"),
         "a high item next carries the pause mark and the grey words while the build goes on"
     );
 }

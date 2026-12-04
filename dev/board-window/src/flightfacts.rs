@@ -1,5 +1,5 @@
 use crate::cards::{part, Head};
-use crate::cells::Cells;
+use crate::markdown::Markdown;
 use crate::parts::quiet;
 use crate::read::Lane;
 use crate::reader::items::{Priority, Size};
@@ -8,7 +8,6 @@ use crate::reader::queue::QueueRow;
 use crate::theme::TEXT3;
 use crate::Board;
 use eframe::egui::Ui;
-use egui_commonmark::CommonMarkViewer;
 
 #[derive(Debug, PartialEq)]
 pub struct Facts {
@@ -74,8 +73,7 @@ impl FlightFacts {
             Head::new(&key, "Text"),
             |_, _| {},
             |ui, b| {
-                ui.style_mut().wrap_mode = Some(eframe::egui::TextWrapMode::Wrap);
-                CommonMarkViewer::new().show(ui, &mut b.marks, &Cells::line_breaks(&x.md));
+                Markdown::show(ui, &mut b.marks, &x.md);
             },
         );
     }

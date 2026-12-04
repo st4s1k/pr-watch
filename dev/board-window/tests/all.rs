@@ -94,6 +94,7 @@ mod loadreading;
 mod lockorigin;
 mod logsday;
 mod look;
+mod mdtable;
 mod mergedrivers;
 mod mode;
 mod nonode;

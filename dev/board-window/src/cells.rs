@@ -1,4 +1,5 @@
 use crate::icons::Icon;
+use crate::markdown::Markdown;
 use crate::parts::{cut, pill};
 use crate::prioritypill::PriorityPill;
 use crate::reader::parts::PartMark;
@@ -13,7 +14,6 @@ use eframe::egui::{
     self, accesskit::Role, vec2, Align, Color32, CursorIcon, FontId, Label, Layout, Rect, RichText,
     Sense, Ui, UiBuilder, WidgetInfo,
 };
-use egui_commonmark::CommonMarkViewer;
 use prw_ui::parts::pill_width;
 
 pub const ROW_HIGH: f32 = prw_ui::tables::TableParts::ROW_HIGH;
@@ -275,21 +275,6 @@ impl<'a> Cells<'a> {
         );
     }
 
-    pub(crate) fn line_breaks(md: &str) -> String {
-        let mut code = false;
-        let mut out = String::with_capacity(md.len());
-        for line in md.lines() {
-            code ^= line.trim_start().starts_with("```");
-            out.push_str(line);
-            out.push_str(if code || line.trim().is_empty() {
-                "\n"
-            } else {
-                "  \n"
-            });
-        }
-        out
-    }
-
     pub fn open_text(&self, ui: &mut Ui, area: Rect, b: &mut Board) -> f32 {
         let (r, faded) = (self.row, self.faded);
         let pad = ((ROW_HIGH - ui.spacing().interact_size.y) / 2.0).max(0.0);
@@ -323,8 +308,7 @@ impl<'a> Cells<'a> {
                     crate::partslist::in_row(ui, b, p);
                 }
                 if !r.md.is_empty() {
-                    ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
-                    CommonMarkViewer::new().show(ui, &mut b.marks, &Self::line_breaks(&r.md));
+                    Markdown::show(ui, &mut b.marks, &r.md);
                 }
                 ui.add_space(pad);
             },

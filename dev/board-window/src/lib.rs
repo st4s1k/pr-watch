@@ -57,6 +57,7 @@ pub mod livestate;
 pub mod loadmeter;
 pub mod loadpanel;
 pub mod loadreading;
+mod markdown;
 pub mod memory;
 pub mod node;
 mod nosession;

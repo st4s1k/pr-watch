@@ -19,6 +19,14 @@ pub struct PastLog<'a> {
 }
 
 impl PastLog<'_> {
+    pub fn of_state(state: &Path) -> Vec<String> {
+        let today = jiff::Zoned::now().strftime("%Y-%m-%d").to_string();
+        PastLog {
+            path: &state.join("queue.log"),
+        }
+        .lines(&mut Kept::default(), &today)
+    }
+
     pub(crate) fn split_lines(text: &str) -> Vec<String> {
         let mut lines: Vec<String> = text
             .replace("\r\n", "\n")

@@ -2,6 +2,7 @@ use crate::common;
 
 use common::keychain;
 use jiff::Timestamp;
+use prw_dev::reader::sources::{Pool, Step, Way};
 use prw_dev::session::masters::Masters;
 use prw_dev::session::pool::KeyRest;
 use prw_dev::session::settingsline::SettingsLine;
@@ -9,6 +10,11 @@ use serde_json::{json, Value};
 use std::fs;
 use std::path::PathBuf;
 use std::time::Duration;
+
+const CLAUDE_SUB: Step = Step::Agy(Pool::Claude, Way::Subscription);
+const GEMINI_SUB: Step = Step::Agy(Pool::Gemini, Way::Subscription);
+const CLAUDE_API: Step = Step::Agy(Pool::Claude, Way::Api);
+const GEMINI_API: Step = Step::Agy(Pool::Gemini, Way::Api);
 
 const OFF: Masters = Masters {
     api: false,
@@ -135,7 +141,17 @@ fn a_lane_is_off_the_gate_only_when_plan_build_and_review_all_start_on_antigravi
     .unwrap();
     assert!(SettingsLine::lane_off_subscription(&t, "tools"));
     let now = Timestamp::now();
-    KeyRest::rest(&state, now.as_second() + 3600, "", now);
+    KeyRest::rest(&state, GEMINI_API, now.as_second() + 3600, "", now);
+    assert!(
+        SettingsLine::lane_off_subscription(&t, "tools"),
+        "the Gemini API rests, the Gemini subscription step does not"
+    );
+    KeyRest::rest(&state, CLAUDE_SUB, now.as_second() + 3600, "", now);
+    assert!(
+        SettingsLine::lane_off_subscription(&t, "tools"),
+        "the Claude subscription rests, the Gemini subscription step does not"
+    );
+    KeyRest::rest(&state, GEMINI_SUB, now.as_second() + 3600, "", now);
     assert!(!SettingsLine::lane_off_subscription(&t, "tools"));
 }
 
@@ -175,10 +191,15 @@ fn a_lane_is_off_the_gate_when_the_first_source_that_runs_is_not_the_subscriptio
     .unwrap();
     fs::write(state.join("antigravity.on"), "x").unwrap();
     let now = Timestamp::now();
-    KeyRest::rest(&state, now.as_second() + 3600, "", now);
+    KeyRest::rest(&state, GEMINI_SUB, now.as_second() + 3600, "", now);
+    assert!(
+        SettingsLine::lane_off_subscription(&t, "tools"),
+        "the Claude subscription step still runs"
+    );
+    KeyRest::rest(&state, CLAUDE_SUB, now.as_second() + 3600, "", now);
     assert!(
         !SettingsLine::lane_off_subscription(&t, "tools"),
-        "both Antigravity steps rest together for now"
+        "both Antigravity steps rest"
     );
     fs::write(state.join("api-key.on"), "x").unwrap();
     assert!(
@@ -424,31 +445,118 @@ fn a_source_counts_only_while_its_switch_is_on() {
     let now = Timestamp::now();
     assert!(KeyRest::rest(
         &state,
+        CLAUDE_SUB,
         now.as_second() + 3600,
         "billing",
         now
     ));
     assert!(!KeyRest::rest(
         &state,
+        CLAUDE_SUB,
         now.as_second() + 60,
         "rate limit",
         now
     ));
     assert_eq!(
-        fs::read_to_string(state.join("antigravity-key-why")).unwrap(),
+        fs::read_to_string(state.join("antigravity-claude-subscription-why")).unwrap(),
         "billing\n"
     );
     assert_eq!(
-        fs::read_to_string(state.join("antigravity-key-until")).unwrap(),
+        SettingsLine::at(&t, &asked),
+        "antigravity",
+        "the Gemini steps still run"
+    );
+    for step in [GEMINI_SUB, GEMINI_API, CLAUDE_API] {
+        KeyRest::rest(&state, step, now.as_second() + 3600, "", now);
+    }
+    assert_eq!(SettingsLine::at(&t, &asked), "subscription");
+}
+
+#[test]
+fn each_source_has_its_own_rest_its_own_files_and_its_own_misses() {
+    let t = tools("rest-per-source");
+    let state = t.join("state");
+    fs::write(state.join("antigravity.on"), "x").unwrap();
+    let now = Timestamp::now();
+    assert!(KeyRest::rest(
+        &state,
+        GEMINI_API,
+        now.as_second() + 3600,
+        "billing",
+        now
+    ));
+    assert!(!KeyRest::rest(
+        &state,
+        GEMINI_API,
+        now.as_second() + 60,
+        "rate limit",
+        now
+    ));
+    assert_eq!(
+        fs::read_to_string(state.join("antigravity-gemini-api-why")).unwrap(),
+        "billing\n"
+    );
+    assert_eq!(
+        fs::read_to_string(state.join("antigravity-gemini-api-until")).unwrap(),
         format!("{}\n", now.as_second() + 3600)
     );
-    assert!(!KeyRest::ready(&state, now));
-    assert_eq!(SettingsLine::at(&t, &asked), "subscription");
-    assert_eq!([KeyRest::missed(&state), KeyRest::missed(&state)], [1, 2]);
-    KeyRest::no_miss(&state);
-    assert_eq!(KeyRest::missed(&state), 1);
-    KeyRest::rest(&state, now.as_second() + 60, "", now);
-    assert!(!state.join("antigravity-key-misses").exists());
+    assert!(!KeyRest::ready(&state, GEMINI_API, now));
+    for other in [CLAUDE_SUB, GEMINI_SUB, CLAUDE_API] {
+        assert!(KeyRest::ready(&state, other, now), "{}", other.word());
+    }
+    assert_eq!(
+        KeyRest::earliest(&state, &[CLAUDE_SUB, GEMINI_API], now),
+        Some(now.as_second() + 3600)
+    );
+    assert_eq!(
+        KeyRest::earliest(&state, &[CLAUDE_SUB, GEMINI_SUB], now),
+        None
+    );
+    assert_eq!(
+        KeyRest::earliest(&state, &[Step::Subscription, Step::Api], now),
+        None,
+        "only an Antigravity step has a rest"
+    );
+
+    assert_eq!(
+        [
+            KeyRest::missed(&state, GEMINI_SUB),
+            KeyRest::missed(&state, GEMINI_SUB)
+        ],
+        [1, 2]
+    );
+    assert_eq!(KeyRest::missed(&state, GEMINI_API), 1, "its own count");
+    KeyRest::no_miss(&state, GEMINI_SUB);
+    assert_eq!(KeyRest::missed(&state, GEMINI_SUB), 1);
+    assert_eq!(KeyRest::missed(&state, GEMINI_API), 2);
+    KeyRest::rest(&state, GEMINI_SUB, now.as_second() + 60, "", now);
+    assert!(!state
+        .join("antigravity-gemini-subscription-misses")
+        .exists());
+    assert!(
+        state.join("antigravity-gemini-api-misses").exists(),
+        "a rest clears only its own source's misses"
+    );
+}
+
+#[test]
+fn the_old_rest_files_hold_no_source_back() {
+    let t = tools("old-rest-files");
+    let state = t.join("state");
+    fs::write(state.join("antigravity.on"), "x").unwrap();
+    let now = Timestamp::now();
+    for old in [
+        "antigravity-key-until",
+        "antigravity-until",
+        "antigravity-argon-until",
+        "antigravity-flash-until",
+        "antigravity-gemini-until",
+    ] {
+        fs::write(state.join(old), format!("{}\n", now.as_second() + 3600)).unwrap();
+    }
+    for step in [CLAUDE_SUB, GEMINI_SUB, CLAUDE_API, GEMINI_API] {
+        assert!(KeyRest::ready(&state, step, now), "{}", step.word());
+    }
 }
 
 #[test]

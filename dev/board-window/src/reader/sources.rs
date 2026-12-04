@@ -69,6 +69,13 @@ impl Step {
         Step::Agy(Pool::Gemini, Way::Api),
     ];
 
+    pub const AGY: [Step; 4] = [
+        Step::Agy(Pool::Claude, Way::Subscription),
+        Step::Agy(Pool::Gemini, Way::Subscription),
+        Step::Agy(Pool::Claude, Way::Api),
+        Step::Agy(Pool::Gemini, Way::Api),
+    ];
+
     pub fn word(&self) -> &'static str {
         match self {
             Step::Agy(Pool::Claude, Way::Subscription) => "antigravity-claude-subscription",
@@ -397,7 +404,27 @@ fn move_to_six(state: &Path) {
     let _ = moved.write(state);
 }
 
+const STALE_FILES: [&str; 10] = [
+    "antigravity-key",
+    "antigravity-key-until",
+    "antigravity-key-why",
+    "antigravity-key-misses",
+    "antigravity-until",
+    "antigravity-argon-until",
+    "antigravity-flash-until",
+    "antigravity-gemini-until",
+    "antigravity-gemini-misses",
+    "antigravity-gemini-said",
+];
+
+fn remove_stale(state: &Path) {
+    for name in STALE_FILES {
+        let _ = std::fs::remove_file(state.join(name));
+    }
+}
+
 pub fn first_start(state: &Path) {
+    remove_stale(state);
     if state.join(FILE).exists() {
         move_to_six(state);
         return;

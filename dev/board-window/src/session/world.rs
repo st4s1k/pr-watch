@@ -633,15 +633,19 @@ impl World for Real {
         )
     }
 
-    fn agy_refused(&mut self, words: &str, until: i64) {
+    fn agy_refused(&mut self, step: &Step, words: &str, until: i64) {
         KeyRest::rest(
             &self.state(),
+            *step,
             until,
             Agy::refusal_why(words),
             Timestamp::now(),
         );
         let back = Self::back_at(until);
-        self.say(&format!("  Antigravity refused: {words} · back {back}"));
+        self.say(&format!(
+            "  {} refused: {words} · back {back}",
+            step.label()
+        ));
     }
 
     fn week_full(&mut self) -> bool {
@@ -652,8 +656,8 @@ impl World for Real {
         LaneQueue(&self.ship).is_urgent(item)
     }
 
-    fn agy_until(&mut self) -> Option<i64> {
-        KeyRest::until(&self.state(), Timestamp::now())
+    fn agy_until(&mut self, steps: &[Step]) -> Option<i64> {
+        KeyRest::earliest(&self.state(), steps, Timestamp::now())
     }
 
     fn no_room(&mut self) -> bool {
@@ -676,12 +680,12 @@ impl World for Real {
         self.say(&line);
     }
 
-    fn agy_missed(&mut self) -> u32 {
-        KeyRest::missed(&self.state())
+    fn agy_missed(&mut self, step: &Step) -> u32 {
+        KeyRest::missed(&self.state(), *step)
     }
 
-    fn agy_ok(&mut self) {
-        KeyRest::no_miss(&self.state());
+    fn agy_ok(&mut self, step: &Step) {
+        KeyRest::no_miss(&self.state(), *step);
     }
 
     fn credit_used_up(&mut self, next: &str) {

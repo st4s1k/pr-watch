@@ -606,7 +606,7 @@ fn an_excluded_claude_alias_also_drops_full_claude_model_ids() {
 }
 
 #[test]
-fn the_key_rests_by_its_own_file_and_an_old_pool_file_holds_no_step_back() {
+fn a_step_rests_by_its_own_sources_file_and_an_old_file_holds_no_step_back() {
     let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("chain-key-rest-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -625,13 +625,30 @@ fn the_key_rests_by_its_own_file_and_an_old_pool_file_holds_no_step_back() {
         "antigravity-gemini-until",
         "antigravity-argon-until",
         "antigravity-flash-until",
+        "antigravity-key-until",
     ] {
         holds(old, now.as_second() + 3600);
         assert!(ready(), "{old} holds no step back");
     }
-    holds("antigravity-key-until", now.as_second() + 3600);
-    assert!(!ready(), "the key rests");
-    holds("antigravity-key-until", now.as_second() - 60);
+    holds(
+        "antigravity-claude-subscription-until",
+        now.as_second() + 3600,
+    );
+    holds("antigravity-gemini-api-until", now.as_second() + 3600);
+    assert!(ready(), "another source rests, this one does not");
+    holds(
+        "antigravity-gemini-subscription-until",
+        now.as_second() + 3600,
+    );
+    assert!(!ready(), "its own source rests");
+    assert!(
+        Chain::ready(&Step::Subscription, &dir, now),
+        "the Claude subscription never rests by these files"
+    );
+    holds(
+        "antigravity-gemini-subscription-until",
+        now.as_second() - 60,
+    );
     assert!(ready(), "the rest is over");
     let _ = std::fs::remove_dir_all(&dir);
 }

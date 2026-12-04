@@ -1,6 +1,7 @@
 use jiff::Timestamp;
 use prw_dev::loops::gate::{GateAsk, GateWorld};
-use prw_dev::reader::settings::{Settings, Source};
+use prw_dev::reader::settings::{Rest, Settings, Source};
+use prw_dev::reader::sources::Step;
 use prw_dev::Error;
 use serde_json::{json, Value};
 use std::fs;
@@ -211,9 +212,17 @@ fn antigravity_adds_nothing_while_it_runs() {
     let with = |switch: bool, until: Option<i64>, features: bool| {
         let mut set = Settings {
             antigravity_on: switch,
-            antigravity_until: Ok(until),
             ..Settings::default()
         };
+        for step in Step::AGY {
+            set.rests.insert(
+                step.word().into(),
+                Rest {
+                    until: Ok(until),
+                    why: String::new(),
+                },
+            );
+        }
         set.orders.plan = set.orders.build.clone();
         set.lanes.get_mut("bugs").unwrap().source = Ok(Source::Antigravity);
         set.lanes.get_mut("").unwrap().source = Ok(if features {

@@ -317,7 +317,14 @@ impl Moment {
         let found = errors::read(kept, tools, &log, at.log.is_file(), zoned);
         let released = releases::read(kept, tools, &log, zoned);
         let red = systems::read(&log, zoned);
-        read.insert("item_costs".into(), json!(itemcosts::table(&spent, now)));
+        read.insert(
+            "item_costs".into(),
+            json!(itemcosts::table(&spent, now, used.week_unit)),
+        );
+        read.insert(
+            "item_history".into(),
+            json!(itemcosts::history(&spent, used.week_unit)),
+        );
         read.insert("holds".into(), json!(held));
         read.insert("settings".into(), json!(set));
         read.insert("watchdog".into(), json!(dog));

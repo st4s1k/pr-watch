@@ -96,7 +96,9 @@ pub fn ship(
     sids.dedup();
     let total: Option<Vec<f64>> = sids.iter().map(|s| units(s)).collect();
     row.shipped = now.to_string();
-    row.real_units = total.map(|t| buildcosts::round(t.iter().sum(), 2));
+    row.real_units = total
+        .filter(|_| !sids.is_empty())
+        .map(|t| buildcosts::round(t.iter().sum(), 2));
     row.real_pct = row
         .real_units
         .zip(unit)
@@ -112,7 +114,7 @@ pub fn estimate(
 ) -> Option<f64> {
     let mut done: Vec<&ItemCost> = rec
         .values()
-        .filter(|r| !r.shipped.is_empty() && r.real_units.is_some())
+        .filter(|r| !r.shipped.is_empty() && measured(r.real_units).is_some())
         .collect();
     done.sort_by(|a, b| a.shipped.cmp(&b.shipped));
     (0..3)
@@ -128,15 +130,78 @@ pub fn estimate(
         .or_else(|| buildcosts::expected(built, size, kind, by))
 }
 
+const SHOWN: usize = 30;
+const RECENT: usize = 10;
+
+fn measured(x: Option<f64>) -> Option<f64> {
+    x.filter(|u| *u > 0.0)
+}
+
+pub fn error_pct(estimate: Option<f64>, real: Option<f64>) -> Option<f64> {
+    let (est, real) = (measured(estimate)?, measured(real)?);
+    Some((real - est) / est * 100.0)
+}
+
+fn pct(units: Option<f64>, stored: Option<f64>, unit: Option<f64>) -> Option<f64> {
+    match unit.filter(|u| *u > 0.0) {
+        Some(u) => measured(units).map(|x| buildcosts::round(x / u, 2)),
+        None => measured(stored),
+    }
+}
+
 fn middle_text(xs: &[f64]) -> String {
     if xs.is_empty() {
         NONE.into()
     } else {
-        format!("{} %", buildcosts::round(ShipTimes::median(xs), 1))
+        format!("{} %", buildcosts::round(ShipTimes::median(xs), 2))
     }
 }
 
-pub fn table(rec: &Costs, now: Timestamp) -> Vec<SizeRow> {
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+pub struct ChartRow {
+    pub id: String,
+    pub size: String,
+    pub shipped: String,
+    pub estimate: Option<f64>,
+    pub real: Option<f64>,
+    pub error: Option<f64>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+pub struct History {
+    pub rows: Vec<ChartRow>,
+    pub median: Option<f64>,
+    pub last10: Option<f64>,
+}
+
+fn middle_of(rows: &[ChartRow]) -> Option<f64> {
+    let xs: Vec<f64> = rows.iter().filter_map(|r| r.error).collect();
+    (!xs.is_empty()).then(|| ShipTimes::median(&xs))
+}
+
+pub fn history(rec: &Costs, unit: Option<f64>) -> History {
+    let mut done: Vec<(&String, &ItemCost)> =
+        rec.iter().filter(|(_, r)| !r.shipped.is_empty()).collect();
+    done.sort_by(|a, b| a.1.shipped.cmp(&b.1.shipped));
+    let rows: Vec<ChartRow> = done[done.len().saturating_sub(SHOWN)..]
+        .iter()
+        .map(|(id, r)| ChartRow {
+            id: (*id).clone(),
+            size: r.size.clone(),
+            shipped: r.shipped.clone(),
+            estimate: pct(r.estimate_units, r.estimate_pct, unit),
+            real: pct(r.real_units, r.real_pct, unit),
+            error: error_pct(r.estimate_units, r.real_units),
+        })
+        .collect();
+    History {
+        median: middle_of(&rows),
+        last10: middle_of(&rows[rows.len().saturating_sub(RECENT)..]),
+        rows,
+    }
+}
+
+pub fn table(rec: &Costs, now: Timestamp, unit: Option<f64>) -> Vec<SizeRow> {
     let recent = |r: &&ItemCost| {
         r.shipped
             .parse::<Timestamp>()
@@ -159,10 +224,15 @@ pub fn table(rec: &Costs, now: Timestamp) -> Vec<SizeRow> {
                 estimate: middle_text(
                     &rows
                         .iter()
-                        .filter_map(|r| r.estimate_pct)
+                        .filter_map(|r| pct(r.estimate_units, r.estimate_pct, unit))
                         .collect::<Vec<_>>(),
                 ),
-                real: middle_text(&rows.iter().filter_map(|r| r.real_pct).collect::<Vec<_>>()),
+                real: middle_text(
+                    &rows
+                        .iter()
+                        .filter_map(|r| pct(r.real_units, r.real_pct, unit))
+                        .collect::<Vec<_>>(),
+                ),
             }
         })
         .collect()

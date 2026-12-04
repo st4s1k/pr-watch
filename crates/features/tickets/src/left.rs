@@ -1,4 +1,4 @@
-use prw_core::jira::Jira;
+use prw_core::jirarest::JiraRest;
 use prw_core::keep;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -12,6 +12,7 @@ const SPRINT: &str = "ticket-sprint";
 
 pub struct Left<'a> {
     pub state_dir: &'a StateDir,
+    pub jira: Option<&'a dyn JiraRest>,
 }
 
 impl Left<'_> {
@@ -29,9 +30,9 @@ impl Left<'_> {
 
     pub fn stop(&self, conn: &Connection, key: &str) -> Option<String> {
         let key = prw_core::paths::ticket_of(key);
-        let jira = Jira::open(self.state_dir).ok()?;
+        let jira = self.jira?;
         let me = jira.get("/rest/api/3/myself").ok()?;
-        let field = Ids::sprint_field(&jira);
+        let field = Ids::sprint_field(jira);
         let wanted = ["assignee", "status"].map(String::from);
         let wanted = wanted
             .iter()
@@ -69,3 +70,7 @@ fn out_of(kept: Option<String>, fields: &Value, field: Option<&str>) -> Option<S
         .is_none_or(|one| one["state"] != "active")
         .then(|| format!("it is out of {name} in Jira"))
 }
+
+#[cfg(test)]
+#[path = "tests/left.rs"]
+mod tests;

@@ -1,4 +1,4 @@
-use prw_core::jira::Jira;
+use prw_core::jirarest::JiraRest;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{clock, keep};
@@ -46,7 +46,7 @@ impl Columns {
     fn read(
         state_dir: &StateDir,
         conn: &mut Connection,
-        jira: &Jira,
+        jira: &dyn JiraRest,
         sprint: i64,
         now: i64,
     ) -> Option<Self> {
@@ -55,7 +55,11 @@ impl Columns {
         let config = jira
             .get(&format!("{AGILE}/board/{board}/configuration"))
             .ok()?;
-        let names = Statuses { state_dir }.names_by_id(conn, now);
+        let names = Statuses {
+            state_dir,
+            jira: Some(jira),
+        }
+        .names_by_id(conn, now);
         let columns: Self = config["columnConfig"]["columns"]
             .as_array()?
             .iter()
@@ -77,7 +81,7 @@ impl Columns {
     pub(crate) fn of_sprint(
         state_dir: &StateDir,
         conn: &mut Connection,
-        jira: &Jira,
+        jira: &dyn JiraRest,
         sprint: i64,
         now: i64,
     ) -> Option<Self> {
@@ -104,7 +108,7 @@ impl Columns {
     pub(crate) fn follow(
         state_dir: &StateDir,
         conn: &mut Connection,
-        jira: &Jira,
+        jira: &dyn JiraRest,
         read: &Value,
         now: i64,
     ) {
@@ -125,7 +129,7 @@ impl Columns {
     pub(crate) fn for_key(
         state_dir: &StateDir,
         conn: &mut Connection,
-        jira: &Jira,
+        jira: &dyn JiraRest,
         read: &Value,
         key: &str,
         now: i64,

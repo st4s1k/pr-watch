@@ -1,6 +1,6 @@
 use prw_core::clock;
 use prw_core::config::Settings;
-use prw_core::jira::Jira;
+use prw_core::jirarest::JiraRest;
 use prw_core::keep;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -20,7 +20,7 @@ impl std::ops::Deref for Testing {
 }
 
 impl Testing {
-    fn statuses(conn: &mut Connection, jira: &Jira, now: i64) -> Vec<String> {
+    fn statuses(conn: &mut Connection, jira: &dyn JiraRest, now: i64) -> Vec<String> {
         let kept: Value = keep::Keep::on(conn)
             .serve_get(KEPT)
             .ok()
@@ -67,7 +67,7 @@ impl Testing {
         )
     }
 
-    pub fn read(state_dir: &StateDir, conn: &mut Connection, jira: &Jira) -> Self {
+    pub fn read(state_dir: &StateDir, conn: &mut Connection, jira: &dyn JiraRest) -> Self {
         let extra = Self::given(state_dir);
         let mut found: Vec<String> = Vec::new();
         for name in Self::statuses(conn, jira, clock::now()) {

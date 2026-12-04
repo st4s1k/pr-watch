@@ -1,0 +1,108 @@
+use crate::{AsksError, Error, FirstPrError, InstructionsError, WorkError, STALE};
+
+#[test]
+fn the_tickets_errors_keep_their_words() {
+    let said = |error: Error| error.to_string();
+    assert_eq!(
+        said(Error::from(rusqlite::Error::InvalidQuery)),
+        format!("pr-watch.db: {}", rusqlite::Error::InvalidQuery)
+    );
+    assert_eq!(
+        said(Error::Io {
+            step: "the prw program is not found",
+            why: std::io::Error::other("gone")
+        }),
+        "the prw program is not found: gone"
+    );
+    let broken_json = serde_json::from_str::<serde_json::Value>("{").unwrap_err();
+    assert_eq!(
+        said(Error::Json {
+            step: "the list is not read",
+            why: broken_json
+        }),
+        format!(
+            "the list is not read: {}",
+            serde_json::from_str::<serde_json::Value>("{").unwrap_err()
+        )
+    );
+    assert_eq!(
+        said(Error::from(prw_core::GithubError::NoGh)),
+        "gh is not installed: PR Watch reads GitHub through it"
+    );
+    assert_eq!(said(Error::from(prw_core::wire::refused("kept"))), "kept");
+    assert_eq!(
+        said(Error::from(FirstPrError::from(
+            prw_core::git::Failed::Said("git said".into())
+        ))),
+        "git said"
+    );
+    assert_eq!(
+        said(Error::from(FirstPrError::Git("clone said".into()))),
+        "clone said"
+    );
+    assert_eq!(
+        said(Error::from(FirstPrError::TryAgain(
+            prw_core::GithubError::NoGh
+        ))),
+        "gh is not installed: PR Watch reads GitHub through it: say the word again"
+    );
+    assert_eq!(
+        said(Error::from(
+            "nope".parse::<prw_core::prkey::PrKey>().unwrap_err()
+        )),
+        "nope is not a PR (repo#number)"
+    );
+    assert_eq!(
+        said(Error::Github(prw_core::GithubError::Gh(
+            "the core said".into()
+        ))),
+        "the core said"
+    );
+    assert_eq!(said(Error::Stale), STALE);
+    assert_eq!(said(Error::NoJiraKey("x".into())), "x is no Jira key");
+    assert_eq!(
+        said(Error::from(InstructionsError::NotYourRepo("r".into()))),
+        "r is not one of your repos"
+    );
+    assert_eq!(
+        said(Error::from(InstructionsError::NoSkill("s".into()))),
+        "No installed skill named s"
+    );
+    assert_eq!(
+        said(Error::from(InstructionsError::NotWritten {
+            path: "/some/file".into(),
+            why: std::io::Error::other("no room"),
+        })),
+        "/some/file cannot be written: no room"
+    );
+    assert_eq!(
+        said(Error::from(WorkError::NotMade {
+            folder: "/some/folder".into(),
+            why: std::io::Error::other("no room"),
+        })),
+        "/some/folder cannot be made: no room"
+    );
+    assert_eq!(
+        said(Error::NotAmongYours("ABC-1".into())),
+        "ABC-1 is not among your tickets: the check reads Jira"
+    );
+    assert_eq!(
+        said(Error::NoSessionWorks("ABC-1".into())),
+        "no session of PR Watch works on ABC-1"
+    );
+    assert_eq!(
+        said(Error::NoQuestion {
+            key: "ABC-1".into(),
+            id: "q1".into()
+        }),
+        "ABC-1 has no question q1"
+    );
+    assert_eq!(
+        said(Error::AnswerLength),
+        "An answer is 1 to 20000 characters"
+    );
+    assert_eq!(AsksError::NoAsk("a1".into()).to_string(), "no ask a1 waits");
+    assert_eq!(said(Error::Usage("usage: prw ask")), "usage: prw ask");
+    assert_eq!(said(Error::Refused("a sentence".into())), "a sentence");
+    assert_eq!(String::from(Error::Stale), STALE);
+}

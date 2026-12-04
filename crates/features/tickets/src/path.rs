@@ -1,7 +1,8 @@
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
-use prw_core::jira::{Fail, Jira};
+use prw_core::jira::Fail;
+use prw_core::jirarest::JiraRest;
 use serde_json::{json, Value};
 
 const AVOID: [&str; 4] = ["won't do", "blocked", "closed", "reopened"];
@@ -18,7 +19,7 @@ fn allowed(to: &Value, target: &str) -> bool {
 }
 
 pub struct Transitions<'a> {
-    pub jira: &'a Jira,
+    pub jira: &'a dyn JiraRest,
     pub project: &'a str,
     pub kind: &'a str,
 }

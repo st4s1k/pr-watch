@@ -1,5 +1,5 @@
 use prw_core::config::Settings;
-use prw_core::jira::Jira;
+use prw_core::jirarest::JiraRest;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{clock, keep};
@@ -13,6 +13,7 @@ const KEY: &str = "tickets-statuses";
 
 pub struct Statuses<'a> {
     pub state_dir: &'a StateDir,
+    pub jira: Option<&'a dyn JiraRest>,
 }
 
 fn projects(read: &Value) -> Vec<String> {
@@ -60,7 +61,7 @@ impl Statuses<'_> {
             return was;
         }
         let nothing = json!({"names": [], "projects": projects, "at": 0});
-        let Ok(jira) = Jira::open(state_dir) else {
+        let Some(jira) = self.jira else {
             return if same { was } else { nothing };
         };
         if projects.is_empty() {

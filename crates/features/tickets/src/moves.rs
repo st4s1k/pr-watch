@@ -2,7 +2,8 @@ use std::collections::HashMap;
 
 use prw_core::claimed::story_in;
 use prw_core::config::Settings;
-use prw_core::jira::{Fail, Jira};
+use prw_core::jira::Fail;
+use prw_core::jirarest::JiraRest;
 use prw_core::log;
 use prw_core::state::State;
 use prw_core::statedir::StateDir;
@@ -12,23 +13,22 @@ use prw_core::{clock, keep};
 use prw_errors::Report;
 use serde_json::{json, Value};
 
-use crate::claims::Claims;
 use crate::columns::Columns;
 use crate::event::StepEvent;
 use crate::lefthand::LeftByHand;
-use crate::localwork::LocalWork;
-use crate::path::{self, Transitions};
-use crate::plan::Plan;
-use crate::points::{self, Story};
+use crate::mover::{Mover, Note, Qa, EMPTY_NOTE, PAST, STUCK};
+use crate::path;
+use crate::points;
 use crate::prs::Pr;
-use crate::read;
-use crate::read::Read;
+use crate::read::{self, Read};
+use crate::standing::{column_of, reached, source, stuck, Owed, Round, Slot, Standing, KIND};
 use crate::step::{Column, Step};
 use crate::storywait::Wait;
 use crate::ticket::Ticket;
 
+pub use crate::mover::NOT_YET;
+
 pub const NONE: &str = "—";
-const KIND: &str = "jira-move";
 const DEFAULT: [(&str, &str, &str); 5] = [
     ("start", "In Progress", "auto"),
     ("pr", "Pending", "auto"),
@@ -37,17 +37,6 @@ const DEFAULT: [(&str, &str, &str); 5] = [
     ("hand", "Pending", "auto"),
 ];
 pub const POINTS: [&str; 5] = ["start", "pr", "merge", "story", "hand"];
-const WORDS: [(&str, &str); 5] = [
-    ("start", "Its session started"),
-    ("pr", "Its PR opened"),
-    ("merge", "Its PR merged"),
-    ("story", "Its last subtask merged"),
-    ("hand", "A part by hand is left"),
-];
-const OWN: &str = "Its PR merged";
-const REOPENED: &str = "Reopened";
-const STUCK: &str = "Jira has no way";
-const PAST: &str = "Nothing is left to move:";
 
 pub type Row = (Option<String>, String);
 
@@ -56,399 +45,6 @@ pub(crate) fn lowered(text: &str) -> String {
     chars.next().map_or(String::new(), |first| {
         first.to_lowercase().chain(chars).collect()
     })
-}
-
-fn issue(key: &str) -> String {
-    format!("/rest/api/3/issue/{key}")
-}
-
-fn transition<'a>(listed: &'a [Value], status: &str) -> Option<&'a Value> {
-    listed
-        .iter()
-        .find(|one| path::plain(one["to"]["name"].as_str().unwrap_or("")) == path::plain(status))
-}
-
-pub use prw_jira::NOT_YET;
-
-const EMPTY_NOTE: &str = "For QA is empty. Write the note, or does it need none?";
-
-enum Qa {
-    Can,
-    Cannot,
-    Empty(String),
-}
-
-impl Qa {
-    fn read(jira: &Jira, story: &str) -> Result<Qa, Fail> {
-        let page = format!("{}/browse/{story}", jira.site());
-        for comment in prw_jira::Issue::of(jira, story).comments()? {
-            let Some(text) = prw_jira::status_text(&comment) else {
-                continue;
-            };
-            let lines: Vec<String> = text
-                .lines()
-                .map(|line| line.trim().to_lowercase())
-                .filter(|line| !line.is_empty())
-                .collect();
-            let after = |line: &str, label: &str| {
-                line.strip_prefix(label)
-                    .map(|rest| rest.trim_start_matches(':').trim().to_string())
-            };
-            let notes: Vec<String> = lines
-                .iter()
-                .enumerate()
-                .filter_map(|(at, line)| {
-                    let said = after(line, "can qa test it").or_else(|| after(line, "for qa"))?;
-                    let said = if said.is_empty() {
-                        lines.get(at + 1)?.clone()
-                    } else {
-                        said
-                    };
-                    Some(said)
-                })
-                .collect();
-            let id = comment["id"].as_str().unwrap_or("");
-            let link = format!("{page}?focusedCommentId={id}");
-            if notes.iter().all(|note| *note == NOT_YET.to_lowercase()) {
-                return Ok(Qa::Empty(link));
-            }
-            return Ok(if notes.iter().any(|note| note.starts_with("no")) {
-                Qa::Cannot
-            } else {
-                Qa::Can
-            });
-        }
-        Ok(Qa::Empty(page))
-    }
-}
-
-enum Note {
-    Target(String),
-    Empty(String),
-}
-
-impl Note {
-    fn target(self, status: &str) -> String {
-        match self {
-            Note::Target(target) => target,
-            Note::Empty(_) => status.to_string(),
-        }
-    }
-}
-
-struct Mover<'a> {
-    jira: &'a Jira,
-}
-
-impl Mover<'_> {
-    fn to_status(
-        &self,
-        slot: Slot,
-        status: &str,
-        why: &str,
-        columns: Option<&Columns>,
-    ) -> Result<String, Fail> {
-        let Slot { key, point } = slot;
-        let jira = self.jira;
-        let ticket = jira.get(&format!("{}?fields=status,issuetype,project", issue(key)))?;
-        let fields = &ticket["fields"];
-        let name = fields["status"]["name"]
-            .as_str()
-            .unwrap_or("its status")
-            .to_string();
-        let category = fields["status"]["statusCategory"]["key"]
-            .as_str()
-            .unwrap_or("");
-        if path::plain(&name) == path::plain(status) {
-            return Ok(format!("Already in {status}"));
-        }
-        if Columns::passed(columns, &name, category, status) {
-            return Ok(format!("{PAST} it is in {name}, past {status}."));
-        }
-        if point == "start" && category != read::TODO {
-            return Ok(format!("Left in {name}: not To Do"));
-        }
-        self.go(slot, &name, fields, status, why)
-    }
-
-    fn go(
-        &self,
-        slot: Slot,
-        name: &str,
-        fields: &Value,
-        status: &str,
-        why: &str,
-    ) -> Result<String, Fail> {
-        let (jira, key) = (self.jira, slot.key);
-        let moves = jira.get(&format!("{}/transitions", issue(key)))?;
-        let offered: Vec<Value> = moves["transitions"].as_array().cloned().unwrap_or_default();
-        if let Some(chosen) = transition(&offered, status) {
-            self.send(key, chosen)?;
-            let moved = chosen["to"]["name"].as_str().unwrap_or(status);
-            log::action(&format!(
-                "{key}: moved to {moved} in Jira, {}",
-                lowered(why)
-            ));
-            return Ok(format!("Moved to {moved}"));
-        }
-        let (project, kind) = Self::sort(key, fields);
-        let transitions = Transitions {
-            jira,
-            project: &project,
-            kind: &kind,
-        };
-        if let Some(route) = transitions.shortest(name, &offered, status)? {
-            return self.walk(slot, name, offered, &route, status, why);
-        }
-        let targets: Vec<&str> = offered
-            .iter()
-            .filter_map(|one| one["to"]["name"].as_str())
-            .collect();
-        let offers = if targets.is_empty() {
-            format!("Jira offers no move from {name}.")
-        } else {
-            format!("Jira offers {} from {name}.", targets.join(", "))
-        };
-        Ok(format!("{STUCK} from {name} to {status}.\n{offers}"))
-    }
-
-    fn sort(key: &str, fields: &Value) -> (String, String) {
-        let project = fields["project"]["key"].as_str().map_or_else(
-            || key.rsplit_once('-').map_or("", |p| p.0).to_string(),
-            String::from,
-        );
-        let kind = fields["issuetype"]["name"].as_str().unwrap_or("");
-        (project, kind.to_string())
-    }
-
-    fn way(&self, key: &str, status: &str) -> Result<bool, Fail> {
-        let jira = self.jira;
-        let ticket = jira.get(&format!("{}?fields=status,issuetype,project", issue(key)))?;
-        let fields = &ticket["fields"];
-        let moves = jira.get(&format!("{}/transitions", issue(key)))?;
-        let offered: Vec<Value> = moves["transitions"].as_array().cloned().unwrap_or_default();
-        if transition(&offered, status).is_some() {
-            return Ok(true);
-        }
-        let (project, kind) = Self::sort(key, fields);
-        let transitions = Transitions {
-            jira,
-            project: &project,
-            kind: &kind,
-        };
-        let name = fields["status"]["name"].as_str().unwrap_or("");
-        Ok(transitions.shortest(name, &offered, status)?.is_some())
-    }
-
-    fn reopen(&self, key: &str) -> Result<String, Fail> {
-        let ticket = self
-            .jira
-            .get(&format!("{}?fields=status,issuetype,project", issue(key)))?;
-        let fields = &ticket["fields"];
-        let name = fields["status"]["name"].as_str().unwrap_or("its status");
-        let category = fields["status"]["statusCategory"]["key"]
-            .as_str()
-            .unwrap_or("");
-        if path::plain(name) == path::plain(REOPENED) {
-            return Ok(format!("Already in {REOPENED}"));
-        }
-        if category != read::DONE {
-            return Ok(format!("{key} is not done in Jira: it is in {name}"));
-        }
-        self.go(
-            Slot {
-                key,
-                point: "reopen",
-            },
-            name,
-            fields,
-            REOPENED,
-            "you asked for it",
-        )
-    }
-
-    fn send(&self, key: &str, chosen: &Value) -> Result<(), Fail> {
-        prw_jira::Issue::of(self.jira, key).transition(chosen["id"].as_str().unwrap_or(""))
-    }
-
-    fn walk(
-        &self,
-        slot: Slot,
-        from: &str,
-        offers: Vec<Value>,
-        route: &[String],
-        status: &str,
-        why: &str,
-    ) -> Result<String, Fail> {
-        let key = slot.key;
-        let (mut at, mut offered) = (from.to_string(), Some(offers));
-        for step in route {
-            let listed = match offered.take() {
-                Some(listed) => listed,
-                None => self.jira.get(&format!("{}/transitions", issue(key)))?["transitions"]
-                    .as_array()
-                    .cloned()
-                    .unwrap_or_default(),
-            };
-            let chosen = transition(&listed, step).ok_or_else(|| Fail::Failed {
-                status: None,
-                line: format!("Jira no longer offers a move from {at} to {step}"),
-            })?;
-            self.send(key, chosen)?;
-            at = chosen["to"]["name"].as_str().unwrap_or(step).to_string();
-            let way = if Some(step) != route.last() {
-                format!("on its way to {status}, ")
-            } else {
-                String::new()
-            };
-            log::action(&format!(
-                "{key}: moved to {at} in Jira, {way}{}",
-                lowered(why)
-            ));
-        }
-        Ok(format!("Moved to {at}"))
-    }
-}
-#[derive(Default)]
-struct Standing {
-    status: String,
-    category: String,
-}
-
-impl Standing {
-    fn of(read: &Value, key: &str) -> Self {
-        let text = |row: &Value, field: &str| row[field].as_str().unwrap_or("").to_string();
-        read::all(read)
-            .into_iter()
-            .find(|row| row["key"] == key)
-            .map(|row| Self {
-                status: text(row, "status"),
-                category: text(row, "category"),
-            })
-            .unwrap_or_default()
-    }
-}
-
-fn reached(columns: Option<&Columns>, at: &Standing, target: &str) -> bool {
-    path::plain(&at.status) == path::plain(target)
-        || Columns::passed(columns, &at.status, &at.category, target)
-}
-
-fn stuck(mut flag: Value, said: &str, from: &str) -> Value {
-    flag["state"] = json!("stuck");
-    flag["said"] = json!(said);
-    flag["from"] = json!(from);
-    flag
-}
-
-fn words(point: &str) -> &'static str {
-    WORDS
-        .iter()
-        .find(|(name, _)| *name == point)
-        .map_or("", |(_, said)| said)
-}
-
-fn source(key: &str) -> String {
-    format!("{KIND}:{key}")
-}
-
-fn column_of(step: Step) -> Option<Column> {
-    step.jira()
-        .or((step == Step::NotYours).then_some(Column::Merged))
-}
-
-#[derive(Clone, Copy)]
-struct Slot<'a> {
-    key: &'a str,
-    point: &'a str,
-}
-
-struct Owed {
-    issue: String,
-    point: &'static str,
-    words: &'static str,
-}
-
-struct Round<'a> {
-    read: &'a Value,
-    rows: Vec<&'a Value>,
-    prs: HashMap<String, Vec<Pr>>,
-}
-
-impl Round<'_> {
-    fn row(&self, key: &str) -> Option<&Value> {
-        self.rows.iter().copied().find(|row| row["key"] == key)
-    }
-
-    fn todo(&self, key: &str) -> bool {
-        self.row(key)
-            .is_some_and(|row| row["category"] == read::TODO)
-    }
-
-    fn yours(&self, key: &str) -> bool {
-        self.row(key).is_some_and(|row| row["mine"] == true)
-    }
-
-    fn story_of(&self, key: &str) -> Option<&str> {
-        self.row(key).and_then(story_in)
-    }
-
-    fn owed(
-        &self,
-        state_dir: &StateDir,
-        conn: &Connection,
-        key: &str,
-        column: Column,
-    ) -> Vec<Owed> {
-        let owed = |issue: &str, point: &'static str, said: &'static str| Owed {
-            issue: issue.to_string(),
-            point,
-            words: said,
-        };
-        match column {
-            Column::Start if self.todo(key) => std::iter::once(key)
-                .chain(self.story_of(key).filter(|story| self.todo(story)))
-                .map(|issue| owed(issue, "start", words("start")))
-                .collect(),
-            Column::Start => Vec::new(),
-            Column::PrOpened => vec![owed(key, "pr", words("pr"))],
-            Column::Merged => self.merged(state_dir, conn, key),
-        }
-    }
-
-    fn merged(&self, state_dir: &StateDir, conn: &Connection, key: &str) -> Vec<Owed> {
-        let owed = |issue: &str, point: &'static str, said: &'static str| Owed {
-            issue: issue.to_string(),
-            point,
-            words: said,
-        };
-        let ours = self.prs.get(key).map_or(&[][..], Vec::as_slice);
-        let own = Claims::own_task(conn, key).is_some();
-        if !points::finished(ours) {
-            return if ours.is_empty() && own {
-                vec![owed(key, "hand", words("hand"))]
-            } else {
-                Vec::new()
-            };
-        }
-        let story = self.story_of(key);
-        let mut out = Vec::new();
-        let local = LocalWork::of(state_dir, key);
-        let unfinished = Plan::of(state_dir, key).hand.is_some() && local.is_none();
-        if own || unfinished || local.and_then(|local| local.yours()).is_some() {
-            out.push(owed(key, "hand", words("hand")));
-        } else if story.is_some() {
-            out.push(owed(key, "merge", words("merge")));
-        } else if Story::around(&self.rows, key, &self.prs).open().is_none() {
-            out.push(owed(key, "story", OWN));
-        }
-        if let Some(story) = story
-            .filter(|story| self.yours(story) && Story::of(&self.rows, story, &self.prs).ended())
-        {
-            out.push(owed(story, "story", words("story")));
-        }
-        out
-    }
 }
 
 #[derive(Clone, Copy)]
@@ -481,7 +77,7 @@ pub struct Moves<'a> {
 }
 
 struct Check<'a> {
-    jira: &'a Jira,
+    jira: &'a dyn JiraRest,
     round: &'a Round<'a>,
     wanted: &'a [(&'static str, Row)],
     full: bool,
@@ -627,7 +223,7 @@ impl Moves<'_> {
         &self,
         reg: &Registry,
         conn: &mut Connection,
-        jira: &Jira,
+        jira: &dyn JiraRest,
         read: &Value,
         now: i64,
     ) -> Vec<String> {
@@ -1006,10 +602,16 @@ impl Moves<'_> {
         }
     }
 
-    pub fn reopen(&self, key: &str) -> Result<String, crate::Error> {
-        let refused = |fail: Fail| crate::Error::Refused(fail.to_string());
-        let jira = Jira::open(self.state_dir).map_err(refused)?;
-        let said = (Mover { jira: &jira }).reopen(key).map_err(refused)?;
+    pub fn reopen(
+        &self,
+        jira: Result<&dyn JiraRest, &Fail>,
+        key: &str,
+    ) -> Result<String, crate::Error> {
+        let refused = |fail: &Fail| crate::Error::Refused(fail.to_string());
+        let jira = jira.map_err(refused)?;
+        let said = (Mover { jira })
+            .reopen(key)
+            .map_err(|fail| crate::Error::Refused(fail.to_string()))?;
         log::action(&format!("{key}: reopen asked in chat: {}", lowered(&said)));
         Ok(said)
     }
@@ -1028,6 +630,7 @@ impl Moves<'_> {
         &self,
         reg: &Registry,
         conn: &mut Connection,
+        jira: Result<&dyn JiraRest, &Fail>,
         key: &str,
         point: &str,
         yes: bool,
@@ -1063,14 +666,14 @@ impl Moves<'_> {
             Self::put(conn, key, &flag);
             return (true, String::new());
         }
-        let jira = match Jira::open(self.state_dir) {
+        let jira = match jira {
             Ok(jira) => jira,
             Err(fail) => return (false, fail.to_string()),
         };
         let read = Read::kept(conn);
-        let columns = Columns::for_key(self.state_dir, conn, &jira, &read, &issue, clock::now());
+        let columns = Columns::for_key(self.state_dir, conn, jira, &read, &issue, clock::now());
         let slot = Slot { key: &issue, point };
-        match (Mover { jira: &jira }).to_status(slot, &target, "you said move", columns.as_ref()) {
+        match (Mover { jira }).to_status(slot, &target, "you said move", columns.as_ref()) {
             Ok(said) if said.starts_with(STUCK) => {
                 let from = Standing::of(&read, &issue).status;
                 Self::put(conn, key, &stuck(flag, &said, &from));
@@ -1122,3 +725,7 @@ impl Moves<'_> {
             "href": flag["url"].as_str().filter(|url| !url.is_empty()), "stuck": text.starts_with(STUCK)}))
     }
 }
+
+#[cfg(test)]
+#[path = "tests/moves.rs"]
+mod tests;

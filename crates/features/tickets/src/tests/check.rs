@@ -1,8 +1,10 @@
+use prw_core::claudelink::MockClaudeLink;
+use prw_core::jirarest::MockJiraRest;
 use prw_errors::Record;
+use serde_json::json;
 
 use super::*;
 
-#[allow(clippy::disallowed_methods)]
 fn errors_after(name: &str, fail: Fail) -> usize {
     let path = std::env::temp_dir().join(format!("prw-check-read-{}-{name}", std::process::id()));
     let state_dir = StateDir::new(&path);
@@ -11,7 +13,7 @@ fn errors_after(name: &str, fail: Fail) -> usize {
         state_dir: &state_dir,
         now: 1_000_000,
     };
-    let step = check.failed_read(&mut conn, &fail, Instant::now());
+    let step = check.failed_read(&mut conn, &fail, clock::begin());
     assert_eq!(step.state, "failed");
     Record::list(&conn, false).unwrap().len()
 }
@@ -32,4 +34,108 @@ fn an_answer_cut_off_part_way_is_a_pause_not_an_error() {
 #[test]
 fn a_read_jira_turned_away_is_an_error() {
     assert_eq!(errors_after("turned", failed("HTTP 400: bad query")), 1);
+}
+
+#[test]
+fn a_search_answered_with_no_list_of_issues_is_a_failed_read_not_an_empty_one() {
+    let dir = std::env::temp_dir().join(format!("prw-check-nolist-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let state_dir = StateDir::new(&dir);
+    let mut conn = prw_core::store::open(&state_dir.db()).unwrap();
+    let reg = Registry::default();
+
+    let mut jira = MockJiraRest::new();
+    jira.expect_site()
+        .return_const("https://j.test".to_string());
+    jira.expect_get().returning(|path| {
+        Ok(match path {
+            "/rest/api/3/myself" => json!({"accountId": "me", "displayName": "Me"}),
+            "/rest/api/3/field" | "/rest/api/3/status" => json!([]),
+            _ => Value::Null,
+        })
+    });
+    jira.expect_search().returning(|_| Ok(json!({})));
+    let claude = MockClaudeLink::new();
+
+    let step = Check {
+        state_dir: &state_dir,
+        now: 1_000_000,
+    }
+    .run(&reg, &mut conn, Ok(&jira), &claude);
+    assert_eq!(step.state, "failed");
+    assert!(
+        step.lines[0].0.contains("no list of issues"),
+        "{:?}",
+        step.lines
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn opened_skips_a_young_read_and_read_now_reads_at_once_keeping_list_on_failure() {
+    let dir = std::env::temp_dir().join(format!("prw-check-opened-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let state_dir = StateDir::new(&dir);
+    let mut conn = prw_core::store::open(&state_dir.db()).unwrap();
+    let now = 1_762_074_000;
+    Read::keep(
+        &mut conn,
+        &json!({"at": clock::stamp(now - 10), "rows": [{"key": "PRJ-1"}]}),
+    );
+
+    let mut untouched = MockJiraRest::new();
+    untouched.expect_get().times(0);
+    untouched.expect_search().times(0);
+    Check {
+        state_dir: &state_dir,
+        now,
+    }
+    .opened(&mut conn, Ok(&untouched));
+    assert_eq!(Read::kept(&conn)["at"], json!(clock::stamp(now - 10)));
+
+    let mut fresh = MockJiraRest::new();
+    fresh
+        .expect_site()
+        .return_const("https://j.test".to_string());
+    fresh.expect_get().returning(|path| {
+        Ok(match path {
+            "/rest/api/3/myself" => json!({"accountId": "me", "displayName": "Me"}),
+            "/rest/api/3/field" | "/rest/api/3/status" => json!([]),
+            _ => Value::Null,
+        })
+    });
+    fresh.expect_search().returning(|_| {
+        Ok(json!({"issues": [{
+            "key": "PRJ-1",
+            "fields": {
+                "summary": "One",
+                "status": {"name": "To Do", "statusCategory": {"key": "new"}},
+                "issuetype": {"name": "Story", "subtask": false},
+                "assignee": {"accountId": "me", "displayName": "Me"},
+            }
+        }], "isLast": true}))
+    });
+    Check {
+        state_dir: &state_dir,
+        now,
+    }
+    .read_now(&mut conn, Ok(&fresh));
+    assert_eq!(Read::kept(&conn)["at"], json!(clock::stamp(now)));
+
+    let mut failing = MockJiraRest::new();
+    failing
+        .expect_site()
+        .return_const("https://j.test".to_string());
+    failing.expect_get().returning(|_| Err(failed("down")));
+    Check {
+        state_dir: &state_dir,
+        now: now + 5,
+    }
+    .read_now(&mut conn, Ok(&failing));
+    let kept = Read::kept(&conn);
+    assert_eq!(kept["rows"][0]["key"], json!("PRJ-1"));
+    assert_eq!(kept["failedAt"], json!(clock::stamp(now + 5)));
+    let _ = std::fs::remove_dir_all(&dir);
 }

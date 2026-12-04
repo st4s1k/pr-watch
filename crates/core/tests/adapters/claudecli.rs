@@ -1,7 +1,44 @@
 #![cfg(unix)]
 
+use std::time::Duration;
+
 use prw_core::claudecli::ClaudeCli;
 use prw_core::claudelink::ClaudeLink;
+use prw_core::turn::Turn;
+
+#[test]
+fn the_sorting_turn_starts_claude_with_telemetry_off() {
+    let s = crate::github::github_owner::sandbox(serde_json::json!([]));
+    s.install("fake-tty", "claude");
+    let answer = s.root().join("answer.txt");
+    std::fs::write(&answer, r#"{"PRJ-11": {"for": "you"}}"#).unwrap();
+    std::env::set_var("FAKE_CLAUDE_ANSWER", &answer);
+    let folder = s.root().join("state");
+    std::fs::create_dir_all(&folder).unwrap();
+
+    let said = ClaudeCli
+        .turn(&Turn {
+            name: "PR Watch · sorting subtasks",
+            prompt: "sort PRJ-11",
+            folder: &folder,
+            model: ("sonnet", "low"),
+            limit: Duration::from_secs(30),
+        })
+        .expect("a turn");
+
+    assert!(said.contains("PRJ-11"), "{said}");
+    let text = std::fs::read_to_string(s.home().join("claude-starts.jsonl")).unwrap();
+    let starts: Vec<serde_json::Value> = text
+        .lines()
+        .map(|line| serde_json::from_str(line).expect("a start line"))
+        .collect();
+    assert_eq!(starts.len(), 1, "{starts:?}");
+    let env = starts[0]["env"].as_object().expect("an env");
+    assert_eq!(env.len(), 6, "{env:?}");
+    for (name, value) in env {
+        assert_eq!(value, "1", "{name} in {env:?}");
+    }
+}
 
 #[test]
 fn a_message_runs_the_claude_on_the_path_in_its_folder_with_its_prompt_name_and_locked_flags() {

@@ -1,6 +1,8 @@
 use std::time::Instant;
 
-use prw_core::jira::{Fail, Jira};
+use prw_core::claudelink::ClaudeLink;
+use prw_core::jira::Fail;
+use prw_core::jirarest::JiraRest;
 use prw_core::reach::says_network;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -53,15 +55,20 @@ impl Check<'_> {
             state: "failed",
             summary: "Jira did not answer".into(),
             lines: vec![(fail.to_string(), true)],
-            seconds: began.elapsed().as_secs_f64(),
+            seconds: clock::elapsed(began),
         }
     }
 
-    #[allow(clippy::disallowed_methods)]
-    pub fn run(&self, reg: &Registry, conn: &mut Connection) -> JiraStep {
+    pub fn run(
+        &self,
+        reg: &Registry,
+        conn: &mut Connection,
+        jira: Result<&dyn JiraRest, &Fail>,
+        claude: &dyn ClaudeLink,
+    ) -> JiraStep {
         let Self { state_dir, now } = *self;
-        let began = Instant::now();
-        let jira = match Jira::open(state_dir) {
+        let began = clock::begin();
+        let jira = match jira {
             Ok(jira) => jira,
             Err(Fail::NoLogin(why)) => {
                 return JiraStep::skipped(if why.starts_with("no Jira site") {
@@ -70,19 +77,19 @@ impl Check<'_> {
                     "no Jira login: run `prw jira login`"
                 })
             }
-            Err(fail) => return self.failed_read(conn, &fail, began),
+            Err(fail) => return self.failed_read(conn, fail, began),
         };
-        let testing = Testing::read(state_dir, conn, &jira);
-        let data = match Read::fetch(&jira, &Read::kept(conn), now, &testing) {
+        let testing = Testing::read(state_dir, conn, jira);
+        let data = match Read::fetch(jira, &Read::kept(conn), now, &testing) {
             Ok(data) => data,
             Err(fail) => return self.failed_read(conn, &fail, began),
         };
         Read::keep(conn, &data);
-        Columns::follow(state_dir, conn, &jira, &data, now);
+        Columns::follow(state_dir, conn, jira, &data, now);
         Keys { state_dir, conn }.renew(&data);
         prw_errors::Record::recovered(state_dir, SOURCE);
         let mut lines = Branches { state_dir }.look(conn, &data);
-        lines.extend(MergedLines { state_dir, now }.follow(conn, &jira, &data));
+        lines.extend(MergedLines { state_dir, now }.follow(conn, jira, &data));
         lines.extend(
             flow::Flow {
                 state_dir,
@@ -91,7 +98,7 @@ impl Check<'_> {
             }
             .follow(conn, &data),
         );
-        lines.extend(Moves { state_dir }.follow(reg, conn, &jira, &data, now));
+        lines.extend(Moves { state_dir }.follow(reg, conn, jira, &data, now));
         lines.extend(Auto { state_dir }.follow(reg, conn, &data, now));
         lines.extend(Ended { state_dir }.follow(conn, &data, now));
         lines.extend(Parts::follow(state_dir, conn, &data));
@@ -99,12 +106,12 @@ impl Check<'_> {
         lines.extend(
             Back {
                 state_dir,
-                jira: &jira,
+                jira,
                 data: &data,
             }
             .follow(conn),
         );
-        lines.extend(Triage::follow(state_dir, conn, &jira, &data, now));
+        lines.extend(Triage::follow(state_dir, conn, jira, claude, &data, now));
         lines.extend(ticket::finish_late(state_dir, reg, conn, now));
         lines.extend(Reread { state_dir, now }.run(reg, conn));
         lines.extend(
@@ -117,7 +124,7 @@ impl Check<'_> {
         );
         lines.extend(
             NewComments {
-                jira: &jira,
+                jira,
                 data: &data,
                 now,
             }
@@ -133,11 +140,11 @@ impl Check<'_> {
             state: "done",
             summary: format!("{count} tickets"),
             lines: lines.into_iter().map(|line| (line, false)).collect(),
-            seconds: began.elapsed().as_secs_f64(),
+            seconds: clock::elapsed(began),
         }
     }
 
-    pub fn opened(&self, conn: &mut Connection) {
+    pub fn opened(&self, conn: &mut Connection, jira: Result<&dyn JiraRest, &Fail>) {
         let now = self.now;
         let kept = Read::kept(conn);
         let young = kept["at"]
@@ -146,17 +153,16 @@ impl Check<'_> {
             .is_some_and(|at| now - at < 60)
             && kept["failedAt"].is_null();
         if !young {
-            self.read_now(conn);
+            self.read_now(conn, jira);
         }
     }
 
-    #[allow(clippy::disallowed_methods)]
-    pub fn read_now(&self, conn: &mut Connection) {
+    pub fn read_now(&self, conn: &mut Connection, jira: Result<&dyn JiraRest, &Fail>) {
         let Self { state_dir, now } = *self;
-        let began = Instant::now();
-        if let Ok(jira) = Jira::open(state_dir) {
-            let testing = Testing::read(state_dir, conn, &jira);
-            match Read::fetch(&jira, &Read::kept(conn), now, &testing) {
+        let began = clock::begin();
+        if let Ok(jira) = jira {
+            let testing = Testing::read(state_dir, conn, jira);
+            match Read::fetch(jira, &Read::kept(conn), now, &testing) {
                 Ok(data) => Read::keep(conn, &data),
                 Err(fail) => {
                     self.failed_read(conn, &fail, began);

@@ -4,10 +4,13 @@ use crate::buildwords::BuildWait;
 use crate::buttonwords::ButtonWords;
 use prw_core::action::Action;
 use prw_core::check::{Place, Round};
+use prw_core::claudecli::ClaudeCli;
 use prw_core::config::Settings;
 use prw_core::daily::Daily;
 use prw_core::git::Git;
 use prw_core::github::Github;
+use prw_core::jira::Jira;
+use prw_core::jirarest::JiraRest;
 use prw_core::prkey::PrKey;
 use prw_core::programs::HostPrograms;
 use prw_core::prreads::PrReads;
@@ -358,11 +361,17 @@ impl Check for App {
         let mut round = ctx.round(&repos, &unread, &mut read.found);
         let lines = Self::acted(&mut round, &answers);
         progress(Progress::Act { lines });
+        let jira_client = Jira::open(round.state_dir);
         let jira = prw_tickets::Check {
             state_dir: round.state_dir,
             now: round.now,
         }
-        .run(round.registry, round.conn);
+        .run(
+            round.registry,
+            round.conn,
+            jira_client.as_ref().map(|jira| jira as &dyn JiraRest),
+            &ClaudeCli,
+        );
         round.run(Place::After);
         let report = read.report(repos.len(), names, answers, jira);
         log::action(report.summary().trim_end());

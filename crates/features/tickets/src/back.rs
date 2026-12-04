@@ -1,4 +1,5 @@
-use prw_core::jira::{adf, Jira};
+use prw_core::jira::adf;
+use prw_core::jirarest::JiraRest;
 use prw_core::keep;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -38,7 +39,7 @@ fn told(key: &str, comments: &[&Value]) -> String {
 
 pub struct Back<'a> {
     pub state_dir: &'a StateDir,
-    pub jira: &'a Jira,
+    pub jira: &'a dyn JiraRest,
     pub data: &'a Value,
 }
 

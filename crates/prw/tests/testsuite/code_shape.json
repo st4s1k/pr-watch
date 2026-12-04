@@ -293,7 +293,7 @@
     "tuple_args": 0
   },
   "tickets": {
-    "allow_lines": 4,
+    "allow_lines": 2,
     "collection_aliases": 0,
     "context_first": 1,
     "fat_libs": 0,

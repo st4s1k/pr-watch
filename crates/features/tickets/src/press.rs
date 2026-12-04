@@ -1,4 +1,6 @@
 use prw_core::action::TicketButton;
+use prw_core::jira::Fail;
+use prw_core::jirarest::JiraRest;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
@@ -20,6 +22,7 @@ impl Press<'_> {
     pub fn run(
         &self,
         conn: &mut Connection,
+        jira: Result<&dyn JiraRest, &Fail>,
         button: TicketButton,
         version: &Value,
     ) -> Result<String, Error> {
@@ -39,7 +42,7 @@ impl Press<'_> {
             TicketButton::Mine(key) => MySession { state_dir }.start(reg, conn, key, now),
             TicketButton::Auto { key, on } => AutoFix::flip(conn, key, on),
             TicketButton::JiraMove { key, point, yes } => {
-                match (Moves { state_dir }).answer(reg, conn, key, point, yes) {
+                match (Moves { state_dir }).answer(reg, conn, jira, key, point, yes) {
                     (true, line) => Ok(line),
                     (false, line) => Err(Error::Refused(line)),
                 }

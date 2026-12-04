@@ -1,3 +1,9 @@
+use std::fs;
+
+use prw_core::jira::Fail;
+use prw_core::jirarest::MockJiraRest;
+use prw_core::store;
+
 use super::*;
 
 #[test]
@@ -51,4 +57,48 @@ fn the_kept_names_come_with_no_call_to_jira_and_none_before_a_read() {
     let names = Statuses::kept_names(&conn);
     assert_eq!(names.len(), 2);
     assert!(names.contains(&"Open".to_string()));
+}
+
+#[test]
+fn shown_reads_project_statuses_caches_them_and_keeps_them_on_error() {
+    let dir = std::env::temp_dir().join(format!("prw-statuses-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let state_dir = StateDir::new(&dir);
+    fs::write(
+        state_dir.config(),
+        json!({"jira_site": "https://j.test"}).to_string(),
+    )
+    .unwrap();
+    let mut conn = store::open(std::path::Path::new(":memory:")).unwrap();
+    Read::keep(&mut conn, &json!({"rows": [{"key": "PRJ-1"}]}));
+
+    let mut jira = MockJiraRest::new();
+    jira.expect_get().returning(|path| {
+        assert_eq!(path, "/rest/api/3/project/PRJ/statuses");
+        Ok(json!([{"statuses": [
+            {"id": "1", "name": "To Do", "statusCategory": {"key": "new"}},
+            {"id": "2", "name": "Done", "statusCategory": {"key": "done"}},
+        ]}]))
+    });
+    let first = Statuses {
+        state_dir: &state_dir,
+        jira: Some(&jira),
+    }
+    .shown(&mut conn, false);
+    assert_eq!(first["names"], json!(["To Do", "Done"]));
+    assert_eq!(first["error"], json!(""));
+
+    let mut failing = MockJiraRest::new();
+    failing
+        .expect_get()
+        .returning(|_| Err(Fail::Refused("403".into())));
+    let failed = Statuses {
+        state_dir: &state_dir,
+        jira: Some(&failing),
+    }
+    .shown(&mut conn, true);
+    assert_eq!(failed["names"], json!(["To Do", "Done"]));
+    assert!(failed["error"].as_str().unwrap().contains("403"));
+    let _ = fs::remove_dir_all(&dir);
 }

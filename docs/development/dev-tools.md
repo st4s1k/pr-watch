@@ -551,6 +551,7 @@ The maintainer, 2026-12-03, from a picture of the In flight card: "cause this is
 
 - The Parts table reads the part commits on the build branch as well as on main (`reader/partsrow.rs`). A part on the branch is built, with its own commit and the time it was written. The part whose commit is in its check says "in its check". A part on main wins. The names come from the item's own list; the plan's Goal line names a part only when the item gives it no name. The total is the item's "Built in N parts" line. One in backticks is an example and counts for nothing.
 - A stuck runner shows Stuck on its lane's title with its stage ("Stuck · Push 26 min") and on its In flight step. It reads the same row that Status shows (`reader/stuck.rs`, `of_lane`).
+- The watchdog does not call a lane stuck while the network is down (`state/health.json` red and fresh). It saves the last red second in `state/.watchdog-net`, and that counts as a sign of life, so the paused minutes stay out of the stuck time.
 - A lane the Mac holds shows "Held · <who> uses the Mac since <time>" and keeps its item in flight, with its Build step held. It shows only when the lane's log has an open `holds:` line and `prw mac-waits` names who waits.
 - The card keeps the item's priority, size, kind, build time and text (folded shut) from the Queue row (`flightfacts.rs`). After a rebase the check follows the new commit (`<old> replayed over main: <new>`). A build that ended early says so under the Parts table. It names where it ended, the parts it built and where the next build starts.
 

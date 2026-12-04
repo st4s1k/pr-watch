@@ -49,6 +49,8 @@ pub struct Look<'a> {
     pub held_at: Option<Timestamp>,
     pub born: Option<Timestamp>,
     pub waited_at: Option<Timestamp>,
+    pub net_down: bool,
+    pub net_at: Option<Timestamp>,
 }
 
 impl<'a> Look<'a> {
@@ -117,6 +119,8 @@ impl<'a> Look<'a> {
             held_at: s.held_at,
             born,
             waited_at: None,
+            net_down: s.net_down,
+            net_at: s.net_at,
         }
     }
 
@@ -380,12 +384,13 @@ impl<'a> Look<'a> {
             when(&["Push", "Check"], self.born),
             when(&["triage", "Build"], self.held_at),
             when(&["Check", "Tests", "Push", "Release"], self.waited_at),
+            self.net_at,
         ];
         signs.into_iter().flatten().max()
     }
 
     pub fn stuck_in(&self, lane: &Lane) -> Option<Stuck> {
-        if self.yields {
+        if self.yields || self.net_down {
             return None;
         }
         self.running(lane)

@@ -4,6 +4,8 @@ use axum::extract::{Query, State};
 use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use prw_core::git::Git;
+use prw_core::gitcli::GitCli;
 use prw_core::open;
 use prw_install::extras::{Extra, State as Extras};
 use prw_install::howto::HowTo;
@@ -35,13 +37,24 @@ impl ToolRoutes {
 
     async fn repos(app: State<App>) -> Response {
         app.0
-            .work(|shared| (200, ReposTool::of(&shared.state_dir).answer()))
+            .work(|shared| {
+                let git = GitCli::find().ok();
+                (
+                    200,
+                    ReposTool::of(&shared.state_dir, git.as_ref().map(|git| git as &dyn Git))
+                        .answer(),
+                )
+            })
             .await
     }
 
     async fn repos_press(app: State<App>, Json(request): Json<Value>) -> Response {
         app.0
-            .work(move |shared| ReposTool::of(&shared.state_dir).press(&request))
+            .work(move |shared| {
+                let git = GitCli::find().ok();
+                ReposTool::of(&shared.state_dir, git.as_ref().map(|git| git as &dyn Git))
+                    .press(&request)
+            })
             .await
     }
 

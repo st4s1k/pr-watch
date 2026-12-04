@@ -1,4 +1,5 @@
 use super::ReposTool;
+use prw_core::git::{Failed, MockGit};
 use prw_core::statedir::StateDir;
 use serde_json::{json, Value};
 use std::fs;
@@ -17,7 +18,7 @@ fn saved(state_dir: &StateDir) -> Value {
 }
 
 fn press(state_dir: &StateDir, request: Value) -> (u16, Value) {
-    ReposTool::of(state_dir).press(&request)
+    ReposTool::of(state_dir, None).press(&request)
 }
 
 fn team() -> Value {
@@ -56,7 +57,7 @@ fn rows(view: &Value, key: &str) -> Vec<(String, String)> {
 #[test]
 fn the_view_lists_the_repos_the_groups_and_the_rules_by_kind_with_the_highest_first() {
     let state_dir = world("view", &team());
-    let view = ReposTool::of(&state_dir).answer();
+    let view = ReposTool::of(&state_dir, None).answer();
     assert_eq!(view["host"], json!("github.com"));
     assert_eq!(view["review_off"], json!(false));
     let names: Vec<_> = view["repos"]
@@ -90,7 +91,7 @@ fn the_view_lists_the_repos_the_groups_and_the_rules_by_kind_with_the_highest_fi
 #[test]
 fn a_rule_moves_only_beside_a_rule_of_its_kind() {
     let state_dir = world("flags", &team());
-    let view = ReposTool::of(&state_dir).answer();
+    let view = ReposTool::of(&state_dir, None).answer();
     let authors = view["rules"]["groups"][1]["rows"]
         .as_array()
         .unwrap()
@@ -108,7 +109,7 @@ fn a_rule_moves_only_beside_a_rule_of_its_kind() {
 #[test]
 fn the_grid_words_each_cell_and_its_tone() {
     let state_dir = world("grid", &team());
-    let grid = ReposTool::of(&state_dir).answer()["grid"].clone();
+    let grid = ReposTool::of(&state_dir, None).answer()["grid"].clone();
     let cell = &grid["cells"][0][0];
     assert!(
         cell["label"].as_str().is_some_and(|l| !l.is_empty()),
@@ -342,7 +343,7 @@ fn a_press_that_is_not_one_is_refused() {
 #[test]
 fn a_rule_not_kept_yet_has_its_levels_and_switches_on_default() {
     let state_dir = world("blank", &team());
-    let blank = ReposTool::of(&state_dir).answer()["rules"]["blank"].clone();
+    let blank = ReposTool::of(&state_dir, None).answer()["rules"]["blank"].clone();
     assert_eq!(
         blank["levels"][0],
         json!({"v": "", "l": "default", "on": true})
@@ -402,4 +403,44 @@ fn stop_watching_leaves_the_other_entries_as_they_were() {
     let (code, answer) = press(&state_dir, json!({"do": "repo.stop", "repo": "acme/web"}));
     assert_eq!(code, 200, "{answer}");
     assert_eq!(saved(&state_dir)["repos"], json!([first, last]));
+}
+
+#[test]
+fn fetch_now_answers_500_with_the_failure_and_200_when_all_fetched() {
+    let ref_world = crate::refworld::RefWorld::new("tool-fetch");
+    let folder = ref_world.folder("platform");
+    let config = json!({"me": "me", "repos": [{"repo": "acme/api"}], "reference_repos": [&folder]});
+    fs::write(ref_world.state_dir.config(), config.to_string()).unwrap();
+
+    let mut failing = MockGit::new();
+    failing.expect_prefix().returning(|_| Ok(String::new()));
+    failing
+        .expect_origin_symrefs()
+        .returning(|_| Err(Failed::Said("timed out".into())));
+    failing.expect_default_branch().returning(|_| "main".into());
+    failing.expect_resolve().returning(|_, _| None);
+
+    let (code, answer) =
+        ReposTool::of(&ref_world.state_dir, Some(&failing)).press(&json!({"do": "refs.fetch"}));
+    assert_eq!(code, 500, "{answer}");
+    assert_eq!(answer["ok"], json!(false));
+    assert_eq!(
+        answer["message"],
+        json!("platform: fetch failed: timed out")
+    );
+
+    let mut good = MockGit::new();
+    good.expect_prefix().returning(|_| Ok(String::new()));
+    good.expect_origin_symrefs()
+        .returning(|_| Ok("ref: refs/heads/main\tHEAD\n".into()));
+    good.expect_fetch_ref().times(1).returning(|_, _| Ok(()));
+    good.expect_remote_url().returning(|_| None);
+    good.expect_resolve()
+        .returning(|_, _| Some("11111112222222".into()));
+
+    let (code, answer) =
+        ReposTool::of(&ref_world.state_dir, Some(&good)).press(&json!({"do": "refs.fetch"}));
+    assert_eq!(code, 200, "{answer}");
+    assert_eq!(answer["ok"], json!(true));
+    assert_eq!(answer["message"], json!("fetched 1 reference repo"));
 }

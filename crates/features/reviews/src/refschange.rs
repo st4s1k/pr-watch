@@ -1,10 +1,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use prw_core::git::Git;
 use prw_core::keep;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
 use prw_pr::engine::{Ctx, PRIVATE};
+use prw_settings::refcommits::RefCommits;
 use prw_settings::refs::{Kind, Reads, RefRepos};
 use prw_settings::refsread::RefRead;
 use serde_json::{json, Value};
@@ -58,7 +60,12 @@ impl RefsChange {
         keep::Keep::on(conn).note_get(CHANGED, key).ok().flatten()
     }
 
-    fn commands(state_dir: &StateDir, read: &Reads, names: &BTreeMap<String, String>) -> String {
+    fn commands(
+        state_dir: &StateDir,
+        git: Option<&dyn Git>,
+        read: &Reads,
+        names: &BTreeMap<String, String>,
+    ) -> String {
         let mut found = Vec::new();
         for name in names.keys() {
             let Some(paths) = read.get(name) else {
@@ -71,7 +78,7 @@ impl RefsChange {
                     .filter(|(_, at)| *at == commit)
                     .map(|(path, _)| path.clone())
                     .collect();
-                let files: Vec<String> = RefRepos::of(state_dir)
+                let files: Vec<String> = RefCommits::of(state_dir, git)
                     .changed(name, commit, &read_at)
                     .iter()
                     .map(|path| Self::quote(path))
@@ -90,6 +97,7 @@ impl RefsChange {
     pub fn begin(
         ctx: &mut Ctx,
         state_dir: &StateDir,
+        git: Option<&dyn Git>,
         key: &str,
         session: &str,
         head: &str,
@@ -111,7 +119,7 @@ impl RefsChange {
             key,
             &json!({"only": only, "to": repos}).to_string(),
         )?;
-        let diffs = Self::commands(state_dir, &read, &repos);
+        let diffs = Self::commands(state_dir, git, &read, &repos);
         let template = if only { LINE } else { ALSO };
         let line = template
             .replace("{say}", &say)
@@ -173,6 +181,7 @@ impl RefsChange {
 
     fn changes(
         state_dir: &StateDir,
+        git: Option<&dyn Git>,
         read: &Reads,
         tips: &BTreeMap<String, String>,
     ) -> BTreeMap<String, String> {
@@ -189,7 +198,7 @@ impl RefsChange {
                     .map(|(path, _)| path.clone())
                     .collect();
                 if commit != tip
-                    && !RefRepos::of(state_dir)
+                    && !RefCommits::of(state_dir, git)
                         .changed(name, commit, &at_commit)
                         .is_empty()
                 {
@@ -201,7 +210,11 @@ impl RefsChange {
         found
     }
 
-    pub fn watch(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
+    pub fn watch(
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        git: Option<&dyn Git>,
+    ) -> Result<(), Failure> {
         if RefRepos::of(state_dir).folders().is_empty() {
             return Ok(());
         }
@@ -223,7 +236,7 @@ impl RefsChange {
         if due.is_empty() {
             return Ok(());
         }
-        let tips: BTreeMap<String, String> = RefRepos::of(state_dir)
+        let tips: BTreeMap<String, String> = RefCommits::of(state_dir, git)
             .sync()
             .into_iter()
             .filter_map(|r| {
@@ -234,7 +247,7 @@ impl RefsChange {
             })
             .collect();
         for (key, head, read) in due {
-            let repos = Self::changes(state_dir, &read, &tips);
+            let repos = Self::changes(state_dir, git, &read, &tips);
             if repos.is_empty() {
                 if Self::marked(ctx.conn, &key).is_some() {
                     keep::Keep::on(ctx.conn).note_del(CHANGED, &key)?;

@@ -1,25 +1,27 @@
 use std::path::Path;
 
 use prw_core::clock;
-use prw_core::gitcli::GitCli;
+use prw_core::git::{said, Git};
+use prw_core::GitError;
 use serde_json::{json, Value};
 
 use crate::refdocs::RefDocs;
-use crate::refs::{Kind, RefRepos, FETCH};
+use crate::refs::{Kind, RefRepos};
 use crate::refsread::RefRead;
 use crate::Error;
 
 pub(crate) struct RefSync<'a> {
     path: &'a str,
+    git: Option<&'a dyn Git>,
 }
 
 impl<'a> RefSync<'a> {
-    pub(crate) fn of(path: &'a str) -> Self {
-        Self { path }
+    pub(crate) fn of(path: &'a str, git: Option<&'a dyn Git>) -> Self {
+        Self { path, git }
     }
 
-    pub(crate) fn git(&self, args: &[&str]) -> Result<String, Error> {
-        Ok(GitCli::find()?.run(Path::new(self.path), args)?)
+    fn git(&self) -> Result<&'a dyn Git, Error> {
+        self.git.ok_or_else(|| Error::CoreGit(GitError::NoGit))
     }
 
     fn origins_default(listed: &str) -> Result<String, Error> {
@@ -41,55 +43,42 @@ impl<'a> RefSync<'a> {
     }
 
     pub(crate) fn default_branch(&self, recorded: Option<&str>) -> Result<String, Error> {
-        let head = self
-            .git(&["symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"])
-            .ok()
-            .and_then(|r| r.strip_prefix("refs/remotes/origin/").map(String::from));
+        let Some(git) = self.git else {
+            return Err("origin has no main or master branch here".into());
+        };
+        let dir = Path::new(self.path);
+        let head = git.default_branch(dir);
         recorded
             .map(String::from)
             .into_iter()
-            .chain(head)
-            .chain(["main".into(), "master".into()])
+            .chain([head, "main".into(), "master".into()])
             .find(|branch| {
-                self.git(&[
-                    "rev-parse",
-                    "--verify",
-                    "--quiet",
-                    &format!("refs/remotes/origin/{branch}"),
-                ])
-                .is_ok()
+                git.resolve(dir, &format!("refs/remotes/origin/{branch}"))
+                    .is_some()
             })
             .ok_or_else(|| Error::from("origin has no main or master branch here"))
     }
 
     pub(crate) fn tip(&self, branch: &str) -> Result<String, Error> {
-        self.git(&[
-            "rev-parse",
-            "--verify",
+        let git = self.git()?;
+        git.resolve(
+            Path::new(self.path),
             &format!("refs/remotes/origin/{branch}^{{commit}}"),
-        ])
+        )
+        .ok_or_else(|| Error::Git(format!("origin/{branch} names no commit here")))
     }
 
     fn fetched(&self) -> Result<(String, String, Option<String>), Error> {
-        let listed = self
-            .git(&[
-                "ls-remote",
-                "--symref",
-                "origin",
-                "HEAD",
-                "refs/heads/main",
-                "refs/heads/master",
-            ])
-            .map_err(|why| Error::Refused(format!("fetch failed: {why}")))?;
+        let git = self.git()?;
+        let dir = Path::new(self.path);
+        let listed = git
+            .origin_symrefs(dir)
+            .map_err(|why| Error::Refused(format!("fetch failed: {}", said(why))))?;
         let branch = Self::origins_default(&listed)?;
-        let mut args = FETCH.to_vec();
-        let spec = format!("+refs/heads/{branch}:refs/remotes/origin/{branch}");
-        args.extend(["origin", &spec]);
-        self.git(&args)
-            .map_err(|why| Error::Refused(format!("fetch failed: {why}")))?;
-        let web = self
-            .git(&["config", "--get", "remote.origin.url"])
-            .ok()
+        git.fetch_ref(dir, &branch)
+            .map_err(|why| Error::Refused(format!("fetch failed: {}", said(why))))?;
+        let web = git
+            .remote_url(dir)
             .and_then(|remote| RefRead::github_web_url(&remote));
         Ok((self.tip(&branch)?, branch, web))
     }
@@ -98,7 +87,7 @@ impl<'a> RefSync<'a> {
         let path = self.path;
         let now = clock::stamp(clock::now());
         let mut record = RefRepos::blank(path, name);
-        let kind = match Kind::at(path) {
+        let kind = match Kind::at(path, self.git) {
             Ok(kind) => kind,
             Err(why) => {
                 failed(&mut record, &why.to_string(), &now);
@@ -184,3 +173,7 @@ fn ago(seconds: i64) -> String {
         _ => format!("{} d ago", seconds / 86400),
     }
 }
+
+#[cfg(test)]
+#[path = "tests/refsync.rs"]
+mod tests;

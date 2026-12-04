@@ -3,13 +3,13 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use prw_core::action::{GrepWords, Refs};
-use prw_core::git::said;
-use prw_core::gitcli::GitCli;
+use prw_core::git::{self, Git};
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::{clock, keep, store};
+use prw_core::{clock, keep, store, GitError};
 use serde_json::Value;
 
+use crate::refcommits::RefCommits;
 use crate::refdocs::RefDocs;
 use crate::refs::{label, line, Kind, RefRepos};
 
@@ -23,27 +23,25 @@ pub type Said = Result<String, (u8, String)>;
 
 pub struct RefRead<'a> {
     state_dir: &'a StateDir,
+    git: Option<&'a dyn Git>,
 }
 
 impl<'a> RefRead<'a> {
-    pub fn of(state_dir: &'a StateDir) -> Self {
-        Self { state_dir }
+    pub fn of(state_dir: &'a StateDir, git: Option<&'a dyn Git>) -> Self {
+        Self { state_dir, git }
     }
 
     fn fail(why: impl std::fmt::Display) -> (u8, String) {
         (1, why.to_string())
     }
 
-    fn read(path: &str, args: &[&str], also: &[i32]) -> Result<(i32, String), (u8, String)> {
-        GitCli::find()
-            .map_err(Self::fail)?
-            .read(Path::new(path), args, also)
-            .map_err(|failed| Self::fail(said(failed)))
+    fn git(&self) -> Result<&'a dyn Git, (u8, String)> {
+        self.git.ok_or_else(|| Self::fail(GitError::NoGit))
     }
 
     fn reading(&self, key: &str) -> Result<(String, Value, String), (u8, String)> {
         let (path, name) = RefRepos::of(self.state_dir).find(key).map_err(Self::fail)?;
-        let (record, commit) = RefRepos::of(self.state_dir)
+        let (record, commit) = RefCommits::of(self.state_dir, self.git)
             .commit_read(&path, &name)
             .map_err(Self::fail)?;
         if Kind::of(&record) == Kind::Docs {
@@ -99,7 +97,7 @@ impl<'a> RefRead<'a> {
             Refs::Sync | Refs::Status => {
                 let (syncing, now) = (said == Refs::Sync, clock::now());
                 let records = if syncing {
-                    RefRepos::of(state_dir).sync()
+                    RefCommits::of(state_dir, self.git).sync()
                 } else {
                     RefRepos::of(state_dir).status()
                 };
@@ -123,7 +121,9 @@ impl<'a> RefRead<'a> {
                 let clean = target.trim_matches('/');
                 let (out, commit) = match Kind::of(&record) {
                     Kind::Git => (
-                        Self::read(&path, &["show", &format!("{commit}:{clean}")], &[])?.1,
+                        self.git()?
+                            .show(Path::new(&path), &commit, clean)
+                            .map_err(|failed| Self::fail(git::said(failed)))?,
                         commit,
                     ),
                     Kind::Docs => (
@@ -149,23 +149,16 @@ impl<'a> RefRead<'a> {
                 } else {
                     format!("{commit}:{folder}")
                 };
-                let (_, out) = Self::read(&path, &["ls-tree", "-z", &tree], &[])?;
-                Ok(out
-                    .split('\0')
-                    .filter(|entry| !entry.is_empty())
-                    .filter_map(|entry| {
-                        entry.split_once('\t').map(|(info, name)| {
-                            format!(
-                                "{name}{}\n",
-                                if info.split(' ').nth(1) == Some("tree") {
-                                    "/"
-                                } else {
-                                    ""
-                                }
-                            )
-                        })
-                    })
-                    .collect())
+                let entries = self
+                    .git()?
+                    .ls_tree(Path::new(&path), &tree)
+                    .map_err(|failed| Self::fail(git::said(failed)))?;
+                Ok(entries
+                    .into_iter()
+                    .fold(String::new(), |mut out, (name, is_dir)| {
+                        let _ = writeln!(out, "{name}{}", if is_dir { "/" } else { "" });
+                        out
+                    }))
             }
             Refs::Diff {
                 repo: key,
@@ -189,34 +182,26 @@ impl<'a> RefRead<'a> {
                         out
                     }));
                 }
-                if Self::read(
-                    &path,
-                    &["cat-file", "-e", &format!("{since}^{{commit}}")],
-                    &[],
-                )
-                .is_err()
-                {
+                let git = self.git()?;
+                let dir = Path::new(&path);
+                if !git.has_commit(dir, since) {
                     eprintln!(
                         "note: {} is not in the folder (main was rewritten): the files whole at {}",
                         &since[..7.min(since.len())],
-                        &commit[..7]
+                        &commit[..7.min(commit.len())]
                     );
                     let mut out = String::new();
                     for one in paths {
-                        let shown = Self::read(
-                            &path,
-                            &["show", &format!("{commit}:{}", one.trim_matches('/'))],
-                            &[128],
-                        )
-                        .map(|(_, text)| text)
-                        .unwrap_or_default();
+                        let shown = git
+                            .show(dir, &commit, one.trim_matches('/'))
+                            .unwrap_or_default();
                         let _ = write!(out, "== {one}\n{shown}");
                     }
                     return Ok(out);
                 }
-                let mut args = vec!["diff", since, &commit, "--"];
-                args.extend(paths);
-                Self::read(&path, &args, &[]).map(|(_, out)| out)
+                let list: Vec<String> = paths.iter().map(|one| (*one).to_string()).collect();
+                git.diff_paths(dir, since, &commit, &list)
+                    .map_err(|failed| Self::fail(git::said(failed)))
             }
             Refs::Permalink { repo, path, lines } => self.permalink(repo, path, lines),
             Refs::Grep(args) => self.grep(args),
@@ -256,22 +241,27 @@ impl<'a> RefRead<'a> {
                 Err(why) => return Err(why),
             };
             let kind = Kind::of(&record);
-            let mut git: Vec<&str> = vec!["grep", "-n", "-I", "-E"];
-            git.extend(options.iter().chain(patterns.iter()).copied());
-            match kind {
-                Kind::Git => git.extend([commit.as_str(), "--"]),
-                Kind::Docs => git.extend(["--no-index", "--"]),
-            }
-            git.extend(paths.iter().copied());
+            let words: Vec<String> = options
+                .iter()
+                .chain(patterns.iter())
+                .map(|word| (*word).to_string())
+                .collect();
+            let rev = match kind {
+                Kind::Git => Some(commit.clone()),
+                Kind::Docs => None,
+            };
+            let mut targets: Vec<String> = paths.iter().map(|one| (*one).to_string()).collect();
             if kind == Kind::Docs {
-                git.extend(if paths.is_empty() {
-                    vec!["."]
-                } else {
-                    Vec::new()
-                });
-                git.extend(HIDDEN);
+                if paths.is_empty() {
+                    targets.push(".".into());
+                }
+                targets.extend(HIDDEN.iter().map(|one| (*one).to_string()));
             }
-            let (code, found) = Self::read(&path, &git, &[1])?;
+            let git = self.git()?;
+            let dir = Path::new(&path);
+            let (hit, found) = git
+                .grep_at(dir, &words, rev, &targets)
+                .map_err(|failed| Self::fail(git::said(failed)))?;
             let who = record["name"].as_str().unwrap_or("");
             let prefix = match kind {
                 Kind::Git => format!("{commit}:"),
@@ -289,18 +279,17 @@ impl<'a> RefRead<'a> {
             }
             for one in Self::grepped(&found, &prefix, &options) {
                 let at = match kind {
-                    Kind::Git => {
-                        Self::read(&path, &["cat-file", "-e", &format!("{commit}:{one}")], &[])
-                            .map(|_| commit.clone())
-                            .unwrap_or_default()
-                    }
+                    Kind::Git => git
+                        .resolve(dir, &format!("{commit}:{one}"))
+                        .map(|_| commit.clone())
+                        .unwrap_or_default(),
                     Kind::Docs => RefDocs::of(&path).file_hash(&one),
                 };
                 if !at.is_empty() {
                     self.noted(who, &at, &[one]);
                 }
             }
-            matched |= code == 0;
+            matched |= hit;
         }
         if matched {
             Ok(out)
@@ -414,7 +403,9 @@ impl<'a> RefRead<'a> {
             let who = record["name"].as_str().unwrap_or("");
             return Ok(format!("{who}/{}\n", target.trim_matches('/')));
         }
-        let (_, remote) = Self::read(&path, &["config", "--get", "remote.origin.url"], &[1])?;
+        let git = self.git()?;
+        let dir = Path::new(&path);
+        let remote = git.remote_url(dir).unwrap_or_default();
         let who = record["name"].as_str().unwrap_or("");
         let base = Self::web_url(&remote).ok_or_else(|| {
             Self::fail(format!(
@@ -430,14 +421,8 @@ impl<'a> RefRead<'a> {
         let kind = if target.is_empty() {
             "tree".to_string()
         } else {
-            Self::read(
-                &path,
-                &["cat-file", "-t", &format!("{commit}:{target}")],
-                &[],
-            )?
-            .1
-            .trim()
-            .to_string()
+            git.object_kind(dir, &format!("{commit}:{target}"))
+                .map_err(|failed| Self::fail(git::said(failed)))?
         };
         let mut url = format!(
             "{base}/{}/{commit}/{target}",

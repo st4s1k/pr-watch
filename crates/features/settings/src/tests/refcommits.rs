@@ -1,0 +1,206 @@
+use std::fs;
+
+use prw_core::git::{Failed, MockGit};
+use prw_core::store;
+use serde_json::json;
+
+use super::RefCommits;
+use crate::refdocs::RefDocs;
+use crate::refworld::RefWorld;
+
+#[test]
+fn a_failed_sync_opens_one_error_and_the_next_good_sync_closes_it() {
+    let world = RefWorld::new("commits-err");
+    let folder = world.folder("platform");
+    world.configure(&[&folder]);
+
+    let mut failing = MockGit::new();
+    failing.expect_prefix().returning(|_| Ok(String::new()));
+    failing
+        .expect_origin_symrefs()
+        .returning(|_| Err(Failed::Said("network down".into())));
+    failing.expect_default_branch().returning(|_| "main".into());
+    failing.expect_resolve().returning(|_, _| None);
+
+    let failed = RefCommits::of(&world.state_dir, Some(&failing)).sync();
+    assert_eq!(failed[0]["error"], json!("fetch failed: network down"));
+
+    let conn = store::open(&world.state_dir.db()).unwrap();
+    let open = prw_errors::Record::list(&conn, false).unwrap();
+    assert_eq!(open.len(), 1);
+    assert_eq!(open[0].source, "reference repos:platform");
+
+    let mut good = MockGit::new();
+    good.expect_prefix().returning(|_| Ok(String::new()));
+    good.expect_origin_symrefs()
+        .returning(|_| Ok("ref: refs/heads/main\tHEAD\n".into()));
+    good.expect_fetch_ref().times(1).returning(|_, _| Ok(()));
+    good.expect_remote_url().returning(|_| None);
+    good.expect_resolve()
+        .returning(|_, _| Some("11111112222222".into()));
+
+    let ok = RefCommits::of(&world.state_dir, Some(&good)).sync();
+    assert!(ok[0]["error"].is_null());
+
+    let after = prw_errors::Record::list(&conn, false).unwrap();
+    assert!(after.is_empty(), "{after:?}");
+}
+
+#[test]
+fn the_read_commit_is_the_recorded_one_while_the_folder_has_it() {
+    let world = RefWorld::new("commits-kept");
+    let folder = world.folder("platform");
+    world.configure(&[&folder]);
+    world.save_refs(&json!({
+        &folder: {"name": "platform", "path": &folder, "branch": "main", "sha": "aaaaaaa1111111"}
+    }));
+
+    let mut git = MockGit::new();
+    git.expect_prefix().returning(|_| Ok(String::new()));
+    git.expect_has_commit()
+        .returning(|_, sha| sha == "aaaaaaa1111111");
+
+    let (record, sha) = RefCommits::of(&world.state_dir, Some(&git))
+        .commit_read(&folder, "platform")
+        .unwrap();
+    assert_eq!(sha, "aaaaaaa1111111");
+    assert_eq!(record["kind"], json!("git"));
+}
+
+#[test]
+fn a_recorded_commit_that_is_gone_reads_the_tip_of_the_default_branch() {
+    let world = RefWorld::new("commits-gone");
+    let folder = world.folder("platform");
+    world.configure(&[&folder]);
+    world.save_refs(&json!({
+        &folder: {"name": "platform", "path": &folder, "branch": "main", "sha": "olddead"}
+    }));
+
+    let mut git = MockGit::new();
+    git.expect_prefix().returning(|_| Ok(String::new()));
+    git.expect_has_commit().returning(|_, _| false);
+    git.expect_default_branch().returning(|_| "main".into());
+    git.expect_resolve().returning(|_, name| match name {
+        "refs/remotes/origin/main" | "refs/remotes/origin/main^{commit}" => {
+            Some("newtip1234567".into())
+        }
+        _ => None,
+    });
+
+    let (record, sha) = RefCommits::of(&world.state_dir, Some(&git))
+        .commit_read(&folder, "platform")
+        .unwrap();
+    assert_eq!(sha, "newtip1234567");
+    assert_eq!(record["branch"], json!("main"));
+}
+
+#[test]
+fn nothing_fetched_and_no_origin_branch_is_refused_with_the_sync_word() {
+    let world = RefWorld::new("commits-unfetched");
+    let folder = world.folder("platform");
+    world.configure(&[&folder]);
+
+    let mut git = MockGit::new();
+    git.expect_prefix().returning(|_| Ok(String::new()));
+    git.expect_default_branch().returning(|_| "main".into());
+    git.expect_resolve().returning(|_, _| None);
+
+    let why = RefCommits::of(&world.state_dir, Some(&git))
+        .commit_read(&folder, "platform")
+        .unwrap_err()
+        .to_string();
+    assert!(why.contains("prw read refs sync"), "{why}");
+}
+
+#[test]
+fn changed_names_only_the_read_paths_that_differ() {
+    let world = RefWorld::new("commits-changed");
+    let folder = world.folder("platform");
+    world.configure(&[&folder]);
+    world.save_refs(&json!({
+        &folder: {"name": "platform", "path": &folder, "kind": "git", "sha": "newsha"}
+    }));
+
+    let mut git = MockGit::new();
+    git.expect_has_commit().returning(|_, _| true);
+    git.expect_changed()
+        .returning(|_, _, _| Ok(vec!["a.md".into(), "other.md".into()]));
+
+    let found = RefCommits::of(&world.state_dir, Some(&git)).changed(
+        "platform",
+        "oldsha",
+        &["a.md".into(), "b.md".into()],
+    );
+    assert_eq!(found, vec!["a.md".to_string()]);
+}
+
+#[test]
+fn a_since_commit_that_is_gone_counts_every_read_path() {
+    let world = RefWorld::new("commits-since-gone");
+    let folder = world.folder("platform");
+    world.configure(&[&folder]);
+    world.save_refs(&json!({
+        &folder: {"name": "platform", "path": &folder, "kind": "git", "sha": "newsha"}
+    }));
+
+    let mut git = MockGit::new();
+    git.expect_has_commit().returning(|_, _| false);
+
+    let found = RefCommits::of(&world.state_dir, Some(&git)).changed(
+        "platform",
+        "rewritten",
+        &["a.md".into(), "b.md".into()],
+    );
+    assert_eq!(found, vec!["a.md".to_string(), "b.md".to_string()]);
+}
+
+#[test]
+fn a_docs_folder_compares_each_files_hash() {
+    let world = RefWorld::new("commits-docs");
+    let folder = world.folder("notes");
+    fs::write(world.root.join("notes/same.md"), "unchanged\n").unwrap();
+    fs::write(world.root.join("notes/edited.md"), "changed\n").unwrap();
+    let since = RefDocs::of(&folder).file_hash("same.md");
+    world.configure(&[&folder]);
+    world.save_refs(&json!({
+        &folder: {"name": "notes", "path": &folder, "kind": "docs", "sha": "folderhash"}
+    }));
+
+    let found = RefCommits::of(&world.state_dir, None).changed(
+        "notes",
+        &since,
+        &["same.md".into(), "edited.md".into()],
+    );
+    assert_eq!(found, vec!["edited.md".to_string()]);
+}
+
+#[test]
+fn fetch_now_says_how_many_it_fetched_or_each_failure() {
+    let world = RefWorld::new("commits-fetch-now");
+    let folder = world.folder("platform");
+    world.configure(&[&folder]);
+
+    let mut good = MockGit::new();
+    good.expect_prefix().returning(|_| Ok(String::new()));
+    good.expect_origin_symrefs()
+        .returning(|_| Ok("ref: refs/heads/main\tHEAD\n".into()));
+    good.expect_fetch_ref().times(1).returning(|_, _| Ok(()));
+    good.expect_remote_url().returning(|_| None);
+    good.expect_resolve()
+        .returning(|_, _| Some("11111112222222".into()));
+
+    let ok = RefCommits::of(&world.state_dir, Some(&good)).fetch_now();
+    assert_eq!(ok["ok"], json!(true));
+    assert_eq!(ok["message"], json!("fetched 1 reference repo"));
+
+    let mut bad = MockGit::new();
+    bad.expect_prefix().returning(|_| Ok(String::new()));
+    bad.expect_origin_symrefs()
+        .returning(|_| Err(Failed::Said("denied".into())));
+    bad.expect_default_branch().returning(|_| "main".into());
+    bad.expect_resolve().returning(|_, _| None);
+
+    let failed = RefCommits::of(&world.state_dir, Some(&bad)).fetch_now();
+    assert_eq!(failed["ok"], json!(false));
+    assert_eq!(failed["message"], json!("platform: fetch failed: denied"));
+}

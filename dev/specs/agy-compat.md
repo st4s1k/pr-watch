@@ -323,3 +323,104 @@ The rule for every part is one line. A test with Claude Code picked must give to
 | `crates/prw/tests/testsuite/code.rs` (shape and count baselines) | Counts of Rust shapes per crate. No test names a CLI. | New files move the counts. The build updates the baselines as BUILDING.md says. | S | app item |
 | `dev/board-window/tests/session.rs`, `sessionreal.rs`, `held.rs`, `devsetup.rs`, `replycheck.rs`, `sessionview.rs`, `devchat.rs` | The source "claude", a fake `claude` script, `.claude/settings.local.json`, `transcript_path` in a hook payload, `~/.claude/projects` | About 30 test files already name agy. New agy stages add cases there. | M | six sources, then new (D2, D3) |
 | `prw-dev run strings` | Words from `~/.pr-watch-dev/strings.txt`, a file outside the repo | Nothing, unless that file lists a Google word. | - | - |
+
+### 3.1 The PR Watch app (`crates/`)
+
+Every row's owner is the app item, unless the row says "new". The part names (A1 to A7) are from section 5.
+
+#### Session start
+
+| Path | What assumes Claude Code | The agy way | Size | Part |
+|---|---|---|---|---|
+| `crates/features/sessions/src/launch.rs:218` (`Launcher::run`) | The command is `claude`, then `--session-id <uuid>` or `--resume <uuid>`, `--name`, `--permission-mode`, `--model`, `--effort`, `--append-system-prompt-file`, `--add-dir`, `--plugin-dir`, `--settings`, then the prompt. | `agy`, then `--conversation <id>` on a resume, `--model`, `--effort`, `--add-dir` for each folder and for the session folder, `--settings`, then `-i <prompt>` (help). No id, no name, no plugin flag. | L | A1 |
+| `launch.rs:304` (`permission_mode`) | `dontAsk`, and `bypassPermissions` for the chat | `permissions` rules in `--settings` plus the guard. For the chat, `--dangerously-skip-permissions` (help). Question 3. | S | A1 |
+| `launch.rs:427` (`settings_json`) | Hooks for UserPromptSubmit, Stop, Notification (two matchers), SessionEnd, PostToolUse and PreToolUse. Also `permissions.allow`, `attribution`, `promptSuggestionEnabled`, `skipDangerousModePermissionPrompt` and `statusLine`. | The hooks go into the session folder's `.agents/hooks.json`. `permissions` and `statusLine` go into `--settings`. Attribution is unknown. The two other keys have no agy form and need none. | L | A1, A2 |
+| `launch.rs:463` (`guard_command`) | The PreToolUse command `"<prw>" guard '<limits>'` | The same command in `.agents/hooks.json`, with a word that names the CLI, so `prw guard` reads the right payload. | S | A3 |
+| `launch.rs:486` (`allowed`), `crates/features/guard/src/words.rs:35` (`permissions`) | Allow rules in Claude Code's words: `Read`, `Write`, `Edit`, `Glob`, `Grep`, `Bash`, `Skill(<name>)`, `Bash(prw <word>:*)`, `WebFetch(domain:...)` | agy's rule words: `command(...)` for shell commands (tested). The words for files, skills and web are in agy's permissions page, not read yet. | M | A3 |
+| `launch.rs:320` (`first_skill_loads`, `session_skills`), `crates/core/src/statedir.rs:59`, `crates/core/src/paths.rs:160` (`SESSION_ONLY`) | The six session-only skills load from a plugin folder passed with `--plugin-dir`. Their names get the plugin's prefix `prw:`. | The session folder's `.agents/skills/`. No prefix on agy. | M | A2 |
+| `launch.rs:391` (`read_folders`) | The guard lets a session read `~/.claude/skills/<skill>` and the plugin folder. | The same list, plus the session folder. | S | A2 |
+| `crates/features/sessions/src/options.rs:101`, `:140`, `:165` | The prompt says "Use the {skill} skill." and names the Read and Glob tools. The watch kind falls back to the model `sonnet`. | The skill sentence works on both. The tool names come from the table. The fallback model comes from the table. | S | A1 |
+| `crates/core/src/session/env.rs:74` (`claude()`), `:14` | Finds `claude` on PATH and in four known folders. | Finds `agy` on PATH and in `~/.local/bin`. | S | A1 |
+| `env.rs:19` (`MARKS`) | Unsets `CLAUDECODE` and eleven more `CLAUDE_*` names, so a session does not look like a child of another. | Also unset `ANTIGRAVITY_CONVERSATION_ID` (tested as set in shell commands). Other agy names are unknown. | S | A1 |
+| `env.rs:36` (`QUIET`) | Telemetry and survey switches for Claude Code | agy keeps its telemetry choice with the account (reference). No switch to set. | - | - |
+| `env.rs:55` (`new_claude_id`) | PR Watch makes the session's id before the start. | agy makes the id. The SessionStart hook reports it. The record has no id until then. | M | A1, A4 |
+| `env.rs:182` (`trust`) | Writes `~/.claude.json` so Claude Code does not ask to trust the folder. | agy keeps `trustedWorkspaces` in the maintainer's own settings file, which nobody writes. Whether `--settings` takes the key for one run is unknown. Question 8. | S | A1 |
+| `crates/core/src/store.rs:38`, `crates/features/sessions/src/record.rs:26` | The `sessions` table has a column `claude` for the uuid. | One more column for the CLI. The `claude` column holds agy's conversation id for an agy session. | M | A1 |
+
+#### One-shot calls and messages
+
+| Path | What assumes Claude Code | The agy way | Size | Part |
+|---|---|---|---|---|
+| `crates/core/src/turn.rs:19` (`ask`), called by `crates/features/tickets/src/triage.rs:197` | `claude -p` with `--tools Read,Glob,Grep,Skill`, `--allowedTools`, `--permission-mode dontAsk`, `--strict-mcp-config` | `agy -p` with `--output-format json`, a `permissions` rule set in `--settings`, `--print-timeout` (help) | M | A5 |
+| `crates/core/src/claudecli.rs:15` (`ClaudeCli::message`), `crates/core/src/claudelink.rs:8` | `claude -p` with only the tools SendMessage and ToolSearch, and `--safe-mode` | See the next row. | - | A5 |
+| `crates/features/sessions/src/messenger.rs:20` | The prompt tells a small Claude session to send the text with SendMessage to another session's socket. The door for every message to a session. | No such door on agy. A session the app started gets the text pasted into its tmux window. agy holds a typed message until the turn ends (reference). The user's own agy session gets nothing. Question 6. | M | A5 |
+| `crates/features/fix/src/holder.rs:158`, `crates/features/rebase/src/told.rs:86`, `crates/features/reviews/src/start.rs:142`, `crates/features/usage/src/answer.rs`, `hold.rs` | Callers of the door above | They call the table's door and do not change. | S | A5 |
+| `crates/features/sessions/src/listed.rs:23` | Reads `~/.claude/sessions/*.json` to list the user's own live sessions. Each has an id, folder, name, status and message socket. | None known. `agy conversations list` (help) lists saved ones, not live ones. "Your session" features stay Claude Code only. | L if ever | none |
+| `crates/features/sessions/src/yours.rs:127`, `crates/features/install/src/hook.rs:10` | The switch "Show waiting PRs when you start Claude" writes SessionStart and UserPromptSubmit hooks into `~/.claude/settings.json`. | The same for agy would write `~/.gemini/config/hooks.json`. My pick is not to, for the trial. | M if ever | none |
+
+#### Hooks, events and the guard
+
+| Path | What assumes Claude Code | The agy way | Size | Part |
+|---|---|---|---|---|
+| `crates/features/sessions/src/event.rs:74` (`Event::apply`) | The words `prompt`, `stop`, `approval`, `idle`, `end`, `tool` and `status`, one per Claude Code hook | `prompt` from PreInvocation, `stop` from Stop when `fullyIdle` is true, `tool` from PostToolUse. A new word `start` from SessionStart. No `approval`, `idle` or `end`. | M | A4 |
+| `event.rs:54`, `:67` | Reads `tool_name`, `tool_input.description`, `last_assistant_message` and `transcript_path`. | Reads `toolCall.name`, `toolCall.args.toolSummary` and `transcriptPath`. The last reply comes from the transcript. | M | A4 |
+| `event.rs:101` | The stop word answers with an error when a reply is owed, and Claude Code goes on. | The answer `{"decision":"continue","reason":"..."}`, after a look at `continuationActive` (hooks). | S | A4 |
+| The approval and idle states (`Notification`) | A card shows "waits for approval" and "idle". | No event. Under `permissions` rules plus the guard, an agy session should never ask. A session that asks anyway shows as working until its watchdog fires. Question 5. | M | A4 |
+| The end state (`SessionEnd`) | A card learns that the session ended. | The tmux window closing. The app already watches its windows. | S | A4 |
+| `crates/features/sessions/src/now.rs:23`, `tail.rs:33`, `did.rs:14`, `unanswered.rs:24`, `skillcheck.rs:10` | Read Claude Code's transcript: `type`, `message.content[].type` `tool_use`, `tool_result.is_error`, `stop_hook_active`, the text "Unknown skill". | A second reader for agy's `transcript_full.jsonl`. Its line shape is only known for the token fields. Read a real file first. | L | A4 |
+| `crates/features/tickets/src/dialog.rs:12`, `crates/features/sessions/src/pulse.rs:137` | Finds an open `AskUserQuestion` in the transcript and answers by key presses in the terminal. | agy's tool is `ask_question` (hooks). The keys of its dialog are unknown. | M | A4 |
+| `crates/features/guard/src/tools.rs:49` (`ToolCall::of`), `:64` | Reads `cwd`, `tool_name`, `tool_input`, `session_id`. Matches `Bash`, `Monitor`, `Read`, `Glob`, `Grep`, `LS`, `Write`, `Edit`, `MultiEdit`, `NotebookEdit` and `mcp__*`. Every other tool passes. | Reads `cwd`, `toolCall.name`, `toolCall.args`, `conversationId`. Matches `run_command` (`CommandLine`), `read_file` (`Path`), `write_file` and `edit_file` (`Path`), `call_mcp_tool` (`ServerName`, `ToolName`) and `mcp_*`. | M | A3 |
+| `tools.rs:71` | An unknown tool passes. | On agy an unknown tool must be looked at: `invoke_subagent`, `schedule`, `manage_task` and `search_web` are new doors. Question 4. | S | A3 |
+| `crates/features/guard/src/pass.rs:24`, `:52` | A refusal is a line on stderr and exit 2. A lent pass prints Claude Code's `hookSpecificOutput` JSON. | A refusal is `{"decision":"deny","reason":"..."}` and exit 0. A lent pass is `{"decision":"allow"}`. | S | A3 |
+| The guard's safety on a crash | Claude Code blocks on exit 2. A crash with another code does not block there either. | agy runs the tool on every non-zero exit (build-plugins). A deny rule in `--settings` `permissions` is the second line. | S | A3 |
+| `crates/features/guard/src/kinds.rs:253` to `:587`, `words.rs` | Each kind's skills, `prw` words, git and gh words | CLI-neutral. They stay. Only the rule words in `permissions()` get an agy form. | - | - |
+| `launch.rs:458` (`statusLine`) | A ticket session's status line runs `prw event <id> status`. | The same key in `--settings` (tested as a key). What agy sends on stdin is unknown. | S | A4 |
+| `crates/features/sessions/src/keepgoing.rs:59`, `crates/core/src/fable.rs`, `launch.rs:181` | Opus sessions are told to go on. A Fable limit falls back to Opus. They read `ANTHROPIC_MODEL` and the `model` key of Claude Code's settings. | Skipped on agy. The model in the record says whether the rule applies. | S | A1 |
+
+#### Install, first run, health and login
+
+| Path | What assumes Claude Code | The agy way | Size | Part |
+|---|---|---|---|---|
+| `crates/features/install/src/check.rs:126`, `crates/core/src/programs/host.rs:181`, `:194` | Finds `claude`, runs `claude --version`, links to Claude Code's setup page, knows the brew cask. | The same for `agy` when it is picked: `agy --version` (run by this plan, prints the version), the download page. | S | A5 |
+| `crates/features/firstrun/src/before.rs:14` | "Claude Code is not installed", "Install Claude Code" | A row for agy when it is picked. | S | A5 |
+| `crates/core/src/claudenet.rs:41` (`ClaudeNet::ask`), `:15`, `crates/features/loop/src/net.rs:9` | `claude auth status` with `"loggedIn":false`. A probe of `https://api.anthropic.com/` to see an outage. | No check command is known. A cheap call that needs the sign-in, such as `agy usage --json` (help, not run). No outage address is known. | M | A5 |
+| `crates/features/health/src/local.rs:192`, `health.rs:36`, `crates/window/src/settings.rs:951`, `crates/features/settings/src/accounts.rs:41` | "Claude Code cannot be used", "Run claude auth login in a terminal." | "Run agy in a terminal and sign in." | S | A5 |
+| `crates/features/install/src/skills.rs`, `skill.rs:186`, `:202`, `crates/core/src/claude.rs:11` | Installs the review skills as links in `~/.claude/skills`. Writes the plugin manifest in `<state>/session-skills/.claude-plugin/plugin.json`. | Nothing at install. The session folder is built at each start from the same copies. | - | A2 |
+| `crates/features/install/src/rules.rs:17`, `crates/features/settings/src/permissions.rs:13` | The switch "Permission rules" adds `Bash(<prw>:*)` to `~/.claude/settings.json`. | For the user's own agy sessions the same would go into the maintainer's own agy file. Not done. | - | none |
+| `crates/features/sessions/src/end.rs:142`, `crates/core/src/store.rs:49` (`restarted`) | Restarts a session after a Claude Code update or a trust question that stayed. | Unknown whether agy needs either. Check after the first real runs. | S | A7 |
+
+#### Usage
+
+| Path | What assumes Claude Code | The agy way | Size | Part |
+|---|---|---|---|---|
+| `crates/core/src/plan.rs:10` to `:215` | Reads the plan's week and 5-hour window from Anthropic's usage address. The token comes from the keychain item `Claude Code-credentials`. | `agy usage --json` (help, not run). Two meters, Gemini models and Claude models. No token to read. | M | A6, new |
+| `crates/features/usage/src/units.rs:17`, `:28`, `:103` | Units per session from `~/.claude/projects/<folder>/<uuid>.jsonl`. Weights for `opus`, `fable`, `sonnet` and `haiku`, and for the cache token kinds. | Units from agy's transcript: `model`, `input_tokens`, `cache_read_tokens`, `output_tokens` (tested). Weights for the Gemini models need the maintainer's numbers. | M | A6 |
+| `crates/features/reviews/src/plan.rs:58`, `:74`, `:100` | Sees a plan limit by Claude Code's words on screen and in the log ("hit your limit", `rate_limit`). | agy's refusal words. The devboard's `Agy` already has a pattern for them (`dev/board-window/src/session/agy.rs`). Read it, do not import it. | M | A6, new |
+| `crates/features/usage/src/reading.rs:27`, `crates/window/src/usagepane.rs:152`, `crates/features/settings/src/table.rs:291` | "Can't read your Claude plan's usage", "the numbers /usage shows" | The text names the picked CLI. | S | A6 |
+
+#### Settings and words on screen
+
+| Path | What assumes Claude Code | The agy way | Size | Part |
+|---|---|---|---|---|
+| `crates/features/settings/src/table.rs:139` (`MODELS`), `:146` (`EFFORTS`) | The lists Default, Opus, Fable, Sonnet, Haiku, and Default to max. "Default (Claude Code's)". | The lists come from the table. For agy they come from `agy models` (tested), where an id carries the effort. | M | A1 |
+| `table.rs:157`, `:280` | The keys `auto_review.models.<kind>.model` and `.effort` hold a Claude model. | A saved value the picked CLI does not list reads as Default and is kept (the app item's Settings test). | S | A1 |
+| `crates/window/src/settings.rs:40`, `crates/window/src/claudesection.rs`, `claudetool.rs:168`, `crates/features/settings/src/labels.rs:16` | The section "Claude Code" and its routes `/api/settings/claude/...` | The pick "Sessions run on" at the top of the section. The routes keep their names. | M | A1 |
+| `table.rs:378` | The rows Review skills, Show waiting PRs, Ticket-workflow skill, Your instructions and Permission rules act on `~/.claude/`. | With agy picked, each row says "Claude Code only" where that is true. | S | A1 |
+| About 25 texts: `crates/features/cards/src/minefacts.rs:8`, `reviewcard.rs:13`, `reviewqueue.rs:331`, `crates/features/reviews/src/act.rs:267`, `plan.rs:251`, `crates/features/fix/src/stalled.rs:77`, `crates/window/src/cardbar.rs:94`, `foldbody.rs:216`, `crates/features/serve/data/switch_help.json`, `crates/features/loop/src/net.rs:16` | "Claude session", "your Claude plan", "Claude's network error", "can't reach GitHub or Claude" | "Session", or the picked CLI's name from the table. | M | A7 |
+| `crates/features/chat/src/context.rs:17` | The chat's first text says "You are your user's own Claude session here". | The text takes the CLI's name from the table. | S | A7 |
+| `crates/features/activity/src/turn.rs:42` | The speaker of a turn is "Claude". | The model's name from the record. | S | A7 |
+
+#### The chat and the ticket sessions
+
+| Path | What assumes Claude Code | The agy way | Size | Part |
+|---|---|---|---|---|
+| `crates/features/chat/src/session.rs:111` | The chat starts through the launcher with `bypassPermissions` and no guard. | The launcher's agy row. Question 3 covers the no-ask mode. | S | A1 |
+| `crates/features/tickets/src/ticket.rs:709`, `parts.rs`, `work.rs`, `repomove.rs` | Every ticket kind starts through the launcher. A build resumes the plan's session by its uuid. | They do not change. The record holds the CLI and the id. | - | A1 |
+| `crates/features/tickets/src/instructions.rs:25`, `:41` | "Open the skill ... with the Skill tool". The user's own skill file is `~/.claude/skills/<name>/SKILL.md`. | "Read the skill's file". The path is the same file on disk, which agy can read when the guard allows it. | S | A2 |
+
+What the app sets for every session, and what agy needs:
+
+| Name | Today | On agy |
+|---|---|---|
+| `PR_WATCH_BACKGROUND`, `PRW_STATE_DIR`, `PRW_SESSION_KIND`, `GH_BROWSER`, `GH_HOST`, `PATH`, `DOCKER_CONFIG`, `DOCKER_HOST` | Set at the start (`launch.rs:361`). | The same. Hooks and shell commands inherit them (tested for hooks). |
+| The `prw` words a session may call (`shapes/session_surface.txt`) | Pinned by a test. | The same words. A session on either CLI calls the same `prw`. |

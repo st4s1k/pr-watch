@@ -3,19 +3,23 @@ use jiff::tz::TimeZone;
 
 const WEEK_SECS: f64 = 7.0 * 24.0 * 3600.0;
 
-pub fn anchor(
-    (from, to, now): (i64, i64, i64),
-    tz: &TimeZone,
-    points: &[[f64; 2]],
-) -> Option<[f64; 2]> {
-    let day = Clock::day_start(now * 1000, to * 1000, tz)? / 1000;
-    let x0 = (day - from) as f64 / WEEK_SECS * 100.0;
-    let y0 = points
-        .iter()
-        .rev()
-        .find(|p| p[0] <= x0)
-        .or(points.first())?[1];
-    Some([x0, y0])
+pub struct FollowLine {
+    pub from: i64,
+    pub to: i64,
+    pub now: i64,
+}
+
+impl FollowLine {
+    pub fn anchor(&self, tz: &TimeZone, points: &[[f64; 2]]) -> Option<[f64; 2]> {
+        let day = Clock::day_start(self.now * 1000, self.to * 1000, tz)? / 1000;
+        let x0 = (day - self.from) as f64 / WEEK_SECS * 100.0;
+        let y0 = points
+            .iter()
+            .rev()
+            .find(|p| p[0] <= x0)
+            .or(points.first())?[1];
+        Some([x0, y0])
+    }
 }
 
 #[cfg(test)]

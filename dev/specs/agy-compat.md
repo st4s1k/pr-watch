@@ -18,6 +18,19 @@ How sure each fact is:
 | docs | It is in Google's docs page for agy. Not run. |
 | unknown | Nobody checked. Check it before a build relies on it. |
 
+## In short
+
+Four findings change the work most.
+
+| # | Finding | What it means | Who must act |
+|---|---|---|---|
+| 1 | A runner stage on agy runs with no guard today. It skips every permission. | Only git's own hooks stand between an agy stage and a bad command. | The dev chat queues part D3 first (size M). |
+| 2 | With Antigravity picked, the app sends the job's code and tickets to Google. `crates/` has no check for this. | The devboard keeps company work off agy. The app would not. | The maintainer answers question 1 before the pick is used on a job repo. |
+| 3 | One folder passed with `--add-dir` gives an agy session its own skills, hooks and rules (tested). | This is the mechanism for the app's sessions and for runner stages. Nothing is written into a user's repo or into `~/.gemini/`. | The app item's build (parts A1 to A3). |
+| 4 | Four things have no agy form. | The ticketboard and the two mods. The list of your own live sessions. Messages between sessions. The plan's week and 5-hour read. | Nobody. They stay Claude Code only (section 5.7), or get a stand-in (questions 5, 6 and 11). |
+
+The plan is section 5. The way to go on by hand in agy is section 6.
+
 ## 1. Goal and limits
 
 The maintainer, 2026-12-04:
@@ -76,7 +89,7 @@ The rule is the memory note "Reuse tested designs". Name the tested design first
 | Topic | My pick | Because | The downside of my pick |
 |---|---|---|---|
 | Skills | My pick is one `SKILL.md` source in the Agent Skills format, with CLI-neutral text. | Both CLIs read it. It is the one real shared spec here. | Claude-only keys move out of the skill and into a small side table. Some skills lose a shortcut on Claude Code. |
-| Rules | My pick is AGENTS.md as the one rules file, and a CLAUDE.md that imports it and adds Claude-only lines. | agy never reads CLAUDE.md. Claude Code reads an import. One text, no drift. | The root AGENTS.md is written for a hand session today. Its text must be split first (part R1). |
+| Rules | My pick is AGENTS.md as the rules file wherever one text fits both CLIs, with a CLAUDE.md that imports it. | agy never reads CLAUDE.md. Claude Code reads an import. One text, no drift. | The root keeps two files, because its AGENTS.md holds hand rules that a Claude session must not load (section 3.2). |
 | Tools for a session | My pick is MCP only where a session needs a tool no shell command gives. Everything else stays a `prw` or `prw-dev` command. | A shell command works the same on both CLIs. The guard already reads commands. | The ticketboard's one tool needs a real MCP server, or becomes a command. |
 | Session protocol | My pick is no ACP for sessions. Keep tmux and the CLI's own screen. | See 2.3. | Two adapter rows to keep right, one per CLI. |
 | Hooks, settings, permissions, agents, plugins | My pick is one adapter table in code, one row per CLI. | No shared spec exists. The app item already says "each CLI is a row of one table". | Every new Claude Code or agy version can break one row. Each row needs its own test with a real payload. |
@@ -112,7 +125,7 @@ on `prw-core` and the app never depends on dev code. Code outside the table neve
 | Start with a known id | `--session-id <uuid>` | None. The SessionStart hook reports `conversationId` (tested). |
 | Resume | `--resume <uuid>` | `--conversation <id>` (tested). `--resume` is an alias (help). |
 | The session's name | `--name <id>` | None at start. `/rename <name>` exists inside the screen (docs). The tmux window keeps the name. |
-| Ask or do not ask | `--permission-mode dontAsk` or `bypassPermissions` | `--settings` `permissions` rules, `--mode`, or `--dangerously-skip-permissions` (help). The guard still refuses (tested). |
+| Ask or do not ask | `--permission-mode dontAsk` or `bypassPermissions` | `--settings` `permissions` rules, `--mode`, or `--dangerously-skip-permissions` (help). The guard still refuses (tested with an allow rule). Question 3 has the pick. |
 | Model and effort | `--model`, `--effort` | `--model`, `--effort` (help). An Orchestrator model takes planner and executor through `--settings` (tested). |
 | Extra system text | `--append-system-prompt-file <file>` | SessionStart hook output `injectSteps` (tested) |
 | Extra folders | `--add-dir` | `--add-dir` (help) |
@@ -125,7 +138,7 @@ on `prw-core` and the app never depends on dev code. Code outside the table neve
 | The session's end | `SessionEnd` | None. The tmux window closing says so. |
 | After a tool | `PostToolUse` | `PostToolUse` |
 | The guard | `PreToolUse`, answer in Claude Code's shape | `PreToolUse`, answer `{"decision":"deny","reason":"..."}` (tested) |
-| Tool names | `Bash`, `Read`, `Edit`, `Write`, `Glob`, `Grep` | `run_command` (`CommandLine`), `read_file` or `view_file`, `edit_file`, `write_file` (`Path`) |
+| Tool names | `Bash`, `Read`, `Edit`, `Write`, `Glob`, `Grep` | `run_command` (`CommandLine`), `read_file` or `view_file`, `edit_file`, `write_file` (`Path`). The runners' stream shows more names (section 2.5). Check C4 settles the list. |
 | Status line | `statusLine` in `--settings` | `statusLine` in `--settings` (tested as a key; the payload is unknown) |
 | No attribution lines | `attribution` in `--settings` | Unknown whether agy adds any. Check first. |
 | A short one-shot call | `claude -p` | `agy -p`, with `--output-format json` (tested) |

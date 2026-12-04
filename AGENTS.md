@@ -28,6 +28,7 @@ How to build, commit, push and release: BUILDING.md's Rules for building.
    Code: where a note names a Claude-only tool (agents, SendMessage, skills, /commands), follow its intent with
    what you have. A note can be out of date: when it and `DECISIONS.md` disagree, `DECISIONS.md` wins. You may add or update notes in `dev/memory/` (and its index `dev/memory/MEMORY.md`) when the maintainer corrects you or teaches a rule; follow `dev/memory/notes-in-my-words.md`.
 6. `docs/development/dev-tools.md` for anything under `dev/`; `docs/` for what users see.
+7. `dev/specs/agy-compat.md` for the work that makes PR Watch run on Antigravity too. Start at its section 6.
 
 ## When you may take an item
 

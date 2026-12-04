@@ -18,13 +18,13 @@ mod cards {
 
     fn others_world(w: &World) {
         let prs = [
-            (201, node(201, "ann", "Fix a thing", json!({}))),
-            (202, node(202, "bob", "Fix a thing", json!({}))),
+            (201, node(201, "ann", "Fix a thing", &json!({}))),
+            (202, node(202, "bob", "Fix a thing", &json!({}))),
         ];
         w.s.world(
         &json!({"answers": [
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "201\n202\n".into()),
-            answer(&["api", "graphql"], &["name=orders"], world_for(&prs).to_string()),
+            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "201\n202\n"),
+            answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
         ]})
         .to_string(),
     );
@@ -50,13 +50,13 @@ mod cards {
     fn the_private_review_object_names_its_head_its_fixed_and_its_ticket() {
         let (w, remote) = private::world();
         let (_, file) = private::begin(&w, T1);
-        let found = json!([private::finding("A thing", json!({}))]);
+        let found = json!([private::finding("A thing", &json!({}))]);
         assert_eq!(
             private::finish(
                 &w,
                 &file,
                 &remote.head,
-                json!({"findings": found, "summary": "one"})
+                &json!({"findings": found, "summary": "one"})
             )
             .code,
             0
@@ -212,18 +212,18 @@ mod news {
         session_id(Kind::Review, "", "orders", "201")
     }
 
-    fn world(w: &World, extra: Value) {
+    fn world(w: &World, extra: &Value) {
         let prs = [(201, node(201, "ann", "Fix a thing", extra))];
         let mut answers = vec![
             answer(
                 &["api", "repos/acme/orders/pulls?state=open&per_page=100"],
                 &[],
-                "201\n".into(),
+                "201\n",
             ),
             answer(
                 &["api", "graphql"],
                 &["name=orders"],
-                world_for(&prs).to_string(),
+                &world_for(&prs).to_string(),
             ),
         ];
         answers.extend(pass_201());
@@ -323,10 +323,10 @@ mod news {
     #[test]
     fn a_thread_another_reviewer_resolved_starts_one_pass_naming_them() {
         let w = World::new(CONFIG);
-        world(&w, json!({}));
+        world(&w, &json!({}));
         check(&w, T1);
         run_pass(&w, T1);
-        world(&w, resolved_thread("roman"));
+        world(&w, &resolved_thread("roman"));
         check(&w, T1_5);
         assert_eq!(state(&w), "in_review", "a pass for the resolved thread");
         let out = start_pass(&w, T1_5);
@@ -342,20 +342,20 @@ mod news {
     #[test]
     fn a_bare_approval_after_the_pass_queues_nothing() {
         let w = World::new(CONFIG);
-        world(&w, json!({}));
+        world(&w, &json!({}));
         check(&w, T1);
         run_pass(&w, T1);
         let approval = json!({"reviews": {"nodes": [{"id": "r1", "state": "APPROVED", "body": "",
             "submittedAt": "2026-11-02T10:03:00Z", "createdAt": "2026-11-02T10:03:00Z",
             "url": "https://github.com/acme/orders/pull/201#pullrequestreview-1",
             "author": {"login": "bo"}, "commit": {"oid": "h201"}}]}});
-        world(&w, approval);
+        world(&w, &approval);
         check(&w, T1_5);
         assert_eq!(state(&w), "waits_for_github");
     }
 
-    fn news_queued(w: &World, words: Value) {
-        world(w, json!({}));
+    fn news_queued(w: &World, words: &Value) {
+        world(w, &json!({}));
         check(w, T1);
         run_pass(w, T1);
         world(w, words);
@@ -366,7 +366,7 @@ mod news {
     #[test]
     fn a_word_after_the_pass_began_starts_one_pass_for_it_and_the_same_word_no_second() {
         let w = World::new(CONFIG);
-        world(&w, json!({}));
+        world(&w, &json!({}));
         check(&w, T1);
         run_pass(&w, T1);
         check(&w, T1_5);
@@ -376,7 +376,7 @@ mod news {
             "the head is reviewed, nothing came since"
         );
 
-        world(&w, said("2026-11-02T10:03:00Z"));
+        world(&w, &said("2026-11-02T10:03:00Z"));
         check(&w, T1_5);
         assert_eq!(state(&w), "in_review", "a pass for what came since");
         let words = prompt(&w, "rev", 1);
@@ -393,10 +393,10 @@ mod news {
     #[test]
     fn a_reply_while_a_pass_runs_starts_the_next_pass() {
         let w = World::new(CONFIG);
-        world(&w, json!({}));
+        world(&w, &json!({}));
         check(&w, T1);
         start_pass(&w, T1);
-        world(&w, said("2026-11-02T10:03:00Z"));
+        world(&w, &said("2026-11-02T10:03:00Z"));
         end_pass(&w, T1_5);
         check(&w, T1_10);
         assert_eq!(state(&w), "in_review", "the reply is news after the pass");
@@ -405,7 +405,7 @@ mod news {
     #[test]
     fn a_pass_for_news_prints_since_and_the_new_word_with_its_link() {
         let w = World::new(CONFIG);
-        news_queued(&w, said("2026-11-02T10:03:00Z"));
+        news_queued(&w, &said("2026-11-02T10:03:00Z"));
         let out = start_pass(&w, T1_5);
         assert!(
             out.contains("since: h201 reviewed at 2026-11-02T10:00:00Z\n"),
@@ -422,7 +422,7 @@ mod news {
     #[test]
     fn twelve_new_words_print_as_ten_and_2_more() {
         let w = World::new(CONFIG);
-        news_queued(&w, many(12));
+        news_queued(&w, &many(12));
         let out = start_pass(&w, T1_5);
         assert_eq!(out.matches("\nnew: ann, comment").count(), 10, "{out}");
         assert!(out.ends_with("and 2 more\n"), "{out}");
@@ -431,7 +431,7 @@ mod news {
     #[test]
     fn a_pass_queued_for_news_logs_who_when_and_the_mark() {
         let w = World::new(CONFIG);
-        news_queued(&w, said("2026-11-02T10:03:00Z"));
+        news_queued(&w, &said("2026-11-02T10:03:00Z"));
         assert!(
             log(&w).contains(
                 "orders#201 queued for news, ann 2026-11-02T10:03:00Z, mark 2026-11-02T10:00:00Z"
@@ -447,22 +447,22 @@ mod news {
 
     fn world_at_with(w: &World, head: &str, mergeable: &str) {
         let fields = json!({"headRefOid": head, "headRefName": BRANCH, "mergeable": mergeable});
-        let prs = [(201, node(201, "ann", "Fix a thing", fields))];
+        let prs = [(201, node(201, "ann", "Fix a thing", &fields))];
         let mut answers = vec![
             answer(
                 &["api", "repos/acme/orders/pulls?state=open&per_page=100"],
                 &[],
-                "201\n".into(),
+                "201\n",
             ),
             answer(
                 &["api", "graphql"],
                 &["name=orders"],
-                world_for(&prs).to_string(),
+                &world_for(&prs).to_string(),
             ),
             answer(
                 &["api", "repos/acme/orders/pulls/201"],
                 &[],
-                format!(
+                &format!(
                     r#"{{"state":"open","head":"{head}","author":"ann","base":"main","default_branch":"main"}}"#
                 ),
             ),
@@ -554,7 +554,7 @@ mod passes {
     #[test]
     fn a_head_reviewed_with_nothing_new_since_is_not_taken_again() {
         let w = World::new(CONFIG);
-        reviewed_pr(&w, json!({}));
+        reviewed_pr(&w, &json!({}));
         check(&w, T1);
         assert!(running(&w).is_empty(), "no pass for a reviewed head");
         assert_eq!(
@@ -689,7 +689,7 @@ mod private {
     fn a_private_review_of_your_own_draft_pauses_and_resumes() {
         let (w, remote) = world();
         begin(&w, T1);
-        github_with(&w, &remote.head, TITLE, json!({"isDraft": true}));
+        github_with(&w, &remote.head, TITLE, &json!({"isDraft": true}));
         check(&w, T2);
         let server = serve(&w, T2);
         let word = |action: &str| json!({"action": action, "repo": "orders", "pr": 167});
@@ -716,13 +716,13 @@ mod private {
         {"ac": "2", "says": "The empty cap too", "verdict": "partly", "file": "b.txt", "line": 2}]);
         let found = json!([finding(
             "AC 2 not met: the empty cap is accepted",
-            json!({"ac": "2"})
+            &json!({"ac": "2"})
         )]);
         let end = finish(
             &w,
             &file,
             &remote.head,
-            json!({"acs": acs, "findings": found}),
+            &json!({"acs": acs, "findings": found}),
         );
         assert_eq!(end.code, 0, "{}", end.err);
         let review = card(&w, T2)["review"].clone();
@@ -745,15 +745,15 @@ mod private {
         assert!(start.contains("earlier findings: none"), "{start}");
         let long = "The retry never stops on a bad request and the queue grows without any end";
         let found = json!([
-            finding(long, json!({})),
+            finding(long, &json!({})),
             finding(
                 "Drop the dead line",
-                json!({"line": 2, "severity": "minor"})
+                &json!({"line": 2, "severity": "minor"})
             ),
-            finding("A third thing", json!({"line": 3})),
+            finding("A third thing", &json!({"line": 3})),
         ]);
         assert_eq!(
-            finish(&w, &file, &remote.head, json!({"findings": found})).code,
+            finish(&w, &file, &remote.head, &json!({"findings": found})).code,
             0
         );
         let shown = card(&w, T2)["review"]["findings"].clone();
@@ -778,8 +778,8 @@ mod private {
     fn a_finding_whose_fix_only_narrows_the_problem_is_refused() {
         let (w, remote) = world();
         let (_, file) = begin(&w, T1);
-        let found = json!([finding("Narrow fix", json!({"closes": false}))]);
-        let end = finish(&w, &file, &remote.head, json!({"findings": found}));
+        let found = json!([finding("Narrow fix", &json!({"closes": false}))]);
+        let end = finish(&w, &file, &remote.head, &json!({"findings": found}));
         assert_eq!(end.code, 1, "refused with why: {} {}", end.out, end.err);
         assert!(end.err.contains("narrows"), "{}", end.err);
     }
@@ -788,7 +788,7 @@ mod private {
     fn a_recheck_is_told_what_changed_since_the_last_review() {
         let (w, remote) = world();
         let (_, file) = begin(&w, T1);
-        assert_eq!(finish(&w, &file, &remote.head, json!({})).code, 0);
+        assert_eq!(finish(&w, &file, &remote.head, &json!({})).code, 0);
         session_ends(&w);
         let pushed = remote.teammate_pushes(&w.s);
         github(&w, &pushed, TITLE);
@@ -906,17 +906,17 @@ mod threads {
             167,
             "me",
             "ORD-5 Add the thing",
-            json!({"reviewThreads": {"nodes": [thread("t-a", "ann", "why167?")]}}),
+            &json!({"reviewThreads": {"nodes": [thread("t-a", "ann", "why167?")]}}),
         );
         let b = node(
             168,
             "me",
             "ORD-6 Add the other",
-            json!({"reviewThreads": {"nodes": [thread("t-b", "ann", "why168?")]}}),
+            &json!({"reviewThreads": {"nodes": [thread("t-b", "ann", "why168?")]}}),
         );
         w.s.world(&json!({"answers": [
-        answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n168\n".into()),
-        answer(&["api", "graphql"], &["name=orders"], world_for(&[(167, a), (168, b)]).to_string())]}).to_string());
+        answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n168\n"),
+        answer(&["api", "graphql"], &["name=orders"], &world_for(&[(167, a), (168, b)]).to_string())]}).to_string());
         for (tag, pr, ticket) in [("fa", "167", "ORD-5"), ("fb", "168", "ORD-6")] {
             let folder = w.folder(tag);
             w.start(
@@ -1069,7 +1069,7 @@ mod reviews_ended_head_reviewed {
             &w.s,
             &[(
                 201,
-                node(201, "ann", "Fix a thing", json!({"headRefOid": "hnew"})),
+                node(201, "ann", "Fix a thing", &json!({"headRefOid": "hnew"})),
             )],
         );
         check(&w, T1);
@@ -1133,15 +1133,15 @@ mod reviews_first_look {
 
     fn github(w: &World, head: &str) {
         let pr =
-            |number: u32, by: &str, extra: Value| (number, node(number, by, "Fix a thing", extra));
+            |number: u32, by: &str, extra: Value| (number, node(number, by, "Fix a thing", &extra));
         let prs = [
             pr(201, "ann", json!({"headRefOid": head})),
             pr(202, "bob", json!({})),
         ];
         w.s.world(
         &json!({"answers": [
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "201\n202\n".into()),
-            answer(&["api", "graphql"], &["name=orders"], world_for(&prs).to_string()),
+            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "201\n202\n"),
+            answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
         ]})
         .to_string(),
     );
@@ -1217,33 +1217,29 @@ mod reviews_fold_old {
         "isMinimized": hidden, "author": {"login": by}})
     }
 
-    fn world(lock: bool, reviews: Vec<Value>) -> Sandbox {
+    fn world(lock: bool, reviews: &[Value]) -> Sandbox {
         let s = Sandbox::new(PRW);
         s.config(CONFIG);
         let mut answers = vec![
             answer(
                 &["api", "repos/acme/orders/pulls/301"],
                 &[],
-                format!(
+                &format!(
                     r#"{{"state":"open","head":"{HEAD}","author":"ann","base":"main","default_branch":"main"}}"#
                 ),
             ),
             answer(
                 &["api", "graphql"],
                 &["reviews(last: 100)"],
-                json!({"data": {"repository": {"pullRequest": {"reviews": {"nodes": reviews}}}}})
+                &json!({"data": {"repository": {"pullRequest": {"reviews": {"nodes": reviews}}}}})
                     .to_string(),
             ),
-            answer(&["api", "graphql"], &["minimizeComment"], "{}".into()),
+            answer(&["api", "graphql"], &["minimizeComment"], "{}"),
         ];
         if lock {
             answers.insert(
                 1,
-                answer(
-                    &["api", REVIEWS],
-                    &["event=REQUEST_CHANGES"],
-                    "9001\n".into(),
-                ),
+                answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n"),
             );
         }
         s.world(&json!({ "answers": answers }).to_string());
@@ -1275,7 +1271,7 @@ mod reviews_fold_old {
     fn a_new_pass_folds_the_earlier_locks_and_dismissed_requests_and_nothing_else() {
         let s = world(
             true,
-            vec![
+            &[
                 review(50620, "me", "DISMISSED", true, false),
                 review(50621, "me", "COMMENTED", true, false),
                 review(50622, "me", "DISMISSED", true, false),
@@ -1292,7 +1288,7 @@ mod reviews_fold_old {
     fn an_older_request_that_github_no_longer_counts_is_folded_and_the_rest_stay() {
         let s = world(
             true,
-            vec![
+            &[
                 review(100, "me", "CHANGES_REQUESTED", true, false),
                 review(101, "me", "CHANGES_REQUESTED", false, false),
                 review(102, "ann", "DISMISSED", true, false),
@@ -1306,7 +1302,7 @@ mod reviews_fold_old {
 
     #[test]
     fn nothing_is_folded_when_the_new_lock_did_not_go_up() {
-        let s = world(false, vec![review(50620, "me", "DISMISSED", true, false)]);
+        let s = world(false, &[review(50620, "me", "DISMISSED", true, false)]);
         start(&s);
         assert!(hidden(&s).is_empty(), "{:?}", s.gh_calls());
     }
@@ -1460,7 +1456,7 @@ mod reviews_hung_pass {
         check(&w, T1);
         w.s.world(
         &serde_json::json!({"answers": [
-            common::ghworld::answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "202\n".into()),
+            common::ghworld::answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "202\n"),
         ]})
         .to_string(),
     );
@@ -1504,16 +1500,16 @@ mod reviews_idle_holds {
                 201,
                 author,
                 "Fix a thing",
-                json!({"additions": 12, "deletions": 0, "headRefOid": "h201"}),
+                &json!({"additions": 12, "deletions": 0, "headRefOid": "h201"}),
             ),
         )];
         w.s.world(
-        &json!({"answers": [
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "201\n".into()),
-            answer(&["api", "graphql"], &["name=orders"], world_for(&prs).to_string()),
-        ]})
-        .to_string(),
-    );
+            &json!({"answers": [
+                answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "201\n"),
+                answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
+            ]})
+            .to_string(),
+        );
     }
 
     fn fix_session(w: &World) -> String {
@@ -1763,11 +1759,11 @@ mod reviews_lock_note {
         s.config(CONFIG);
         s.world(
         &json!({"answers": [
-            answer(&["api", "repos/acme/orders/pulls/301"], &[], format!(r#"{{"state":"open","head":"{HEAD}","author":"ann","base":"main","default_branch":"main"}}"#)),
-            answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n".into()),
-            answer(&["api", REVIEWS], &["event=COMMENT"], "9002\n".into()),
-            answer(&["api", &format!("{REVIEWS}/9001")], &[], "{}".into()),
-            answer(&["api", &format!("{REVIEWS}/9001/dismissals")], &[], "{}".into()),
+            answer(&["api", "repos/acme/orders/pulls/301"], &[], &format!(r#"{{"state":"open","head":"{HEAD}","author":"ann","base":"main","default_branch":"main"}}"#)),
+            answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n"),
+            answer(&["api", REVIEWS], &["event=COMMENT"], "9002\n"),
+            answer(&["api", &format!("{REVIEWS}/9001")], &[], "{}"),
+            answer(&["api", &format!("{REVIEWS}/9001/dismissals")], &[], "{}"),
             no_threads(),
         ]})
         .to_string(),
@@ -2383,8 +2379,8 @@ mod reviews_out_of_date {
         let fields = json!({"headRefOid": head, "headRefName": BRANCH, "body": body});
         w.s.world(
         &json!({"answers": [
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n".into()),
-            answer(&["api", "graphql"], &["name=orders"], world_for(&[(167, node(167, "me", title, fields))]).to_string()),
+            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
+            answer(&["api", "graphql"], &["name=orders"], &world_for(&[(167, node(167, "me", title, &fields))]).to_string()),
         ]})
         .to_string(),
     );
@@ -3270,8 +3266,8 @@ mod reviews_private {
         let fields = json!({"headRefOid": head, "headRefName": BRANCH});
         w.s.world(
         &json!({"answers": [
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n".into()),
-            answer(&["api", "graphql"], &["name=orders"], world_for(&[(167, node(167, "me", TITLE, fields))]).to_string()),
+            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
+            answer(&["api", "graphql"], &["name=orders"], &world_for(&[(167, node(167, "me", TITLE, &fields))]).to_string()),
         ]})
         .to_string(),
     );
@@ -3373,7 +3369,7 @@ mod reviews_private {
         line.to_string()
     }
 
-    fn write_findings(file: &str, head: &str, found: Value, fixed: Value) {
+    fn write_findings(file: &str, head: &str, found: &Value, fixed: &Value) {
         let text =
             json!({"head": head, "summary": "two things", "findings": found, "fixed": fixed});
         std::fs::write(file, text.to_string()).unwrap();
@@ -3420,8 +3416,8 @@ mod reviews_private {
         let fields = json!({"headRefOid": remote.head, "headRefName": BRANCH, "reviewThreads": {"nodes": [comment]}});
         w.s.world(
             &json!({"answers": [
-                answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n".into()),
-                answer(&["api", "graphql"], &["name=orders"], world_for(&[(167, node(167, "me", TITLE, fields))]).to_string()),
+                answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
+                answer(&["api", "graphql"], &["name=orders"], &world_for(&[(167, node(167, "me", TITLE, &fields))]).to_string()),
             ]})
             .to_string(),
         );
@@ -3498,7 +3494,7 @@ mod reviews_private {
                 "/nowhere.json",
             ],
         ));
-        write_findings(&file, "not-the-head", json!([]), json!([]));
+        write_findings(&file, "not-the-head", &json!([]), &json!([]));
         let stale = refused(&session(
             &w,
             &["review", "self-end", "orders", "167", "--file", &file],
@@ -3507,13 +3503,13 @@ mod reviews_private {
         write_findings(
             &file,
             &remote.head,
-            json!([
+            &json!([
                 {"file": "b.txt", "line": 1, "title": "Rename the thing", "problem": "The name lies.",
                  "fix": "let total = 1;", "severity": "critical"},
                 {"file": "b.txt", "line": 2, "title": "Drop the dead line", "problem": "Nothing reads it.",
                  "fix": "", "severity": "minor"},
             ]),
-            json!([]),
+            &json!([]),
         );
         one_line(&session(
             &w,
@@ -3631,7 +3627,7 @@ mod reviews_private {
             start.out
         );
         let file = file_of(&start);
-        write_findings(&file, &remote.head, json!([]), json!([]));
+        write_findings(&file, &remote.head, &json!([]), &json!([]));
         one_line(&session(
             &w,
             &["review", "self-end", "orders", "167", "--file", &file],
@@ -3676,9 +3672,9 @@ mod reviews_private {
         write_findings(
             &file,
             &remote.branch_head(&w.s),
-            json!([{"file": "b.txt", "line": 1, "title": "A new thing", "problem": "Check it.",
+            &json!([{"file": "b.txt", "line": 1, "title": "A new thing", "problem": "Check it.",
                 "fix": "", "severity": "minor"}]),
-            json!([F1]),
+            &json!([F1]),
         );
         one_line(&session(
             &w,
@@ -3765,9 +3761,9 @@ mod reviews_private {
         write_findings(
             &file,
             &remote.head,
-            json!([{"file": "b.txt", "line": 1, "title": "Rename the thing", "problem": "The name lies.",
+            &json!([{"file": "b.txt", "line": 1, "title": "Rename the thing", "problem": "The name lies.",
                 "fix": "let total = 1;", "severity": "critical"}]),
-            json!([]),
+            &json!([]),
         );
         one_line(&session(
             &w,
@@ -3834,8 +3830,8 @@ mod reviews_private {
         let fields = json!({"headRefOid": remote.head, "headRefName": BRANCH, "reviewThreads": {"nodes": [comment]}});
         w.s.world(
             &json!({"answers": [
-                answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n".into()),
-                answer(&["api", "graphql"], &["name=orders"], world_for(&[(167, node(167, "me", TITLE, fields))]).to_string()),
+                answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
+                answer(&["api", "graphql"], &["name=orders"], &world_for(&[(167, node(167, "me", TITLE, &fields))]).to_string()),
             ]})
             .to_string(),
         );
@@ -3881,8 +3877,8 @@ mod reviews_private {
         let fields = json!({"headRefOid": remote.head, "headRefName": BRANCH, "reviewThreads": {"nodes": [comment]}});
         w.s.world(
             &json!({"answers": [
-                answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n".into()),
-                answer(&["api", "graphql"], &["name=orders"], world_for(&[(167, node(167, "me", TITLE, fields))]).to_string()),
+                answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
+                answer(&["api", "graphql"], &["name=orders"], &world_for(&[(167, node(167, "me", TITLE, &fields))]).to_string()),
             ]})
             .to_string(),
         );
@@ -3958,8 +3954,8 @@ mod reviews_private_closes {
         let fields = json!({"headRefOid": head, "headRefName": BRANCH});
         w.s.world(
         &json!({"answers": [
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n".into()),
-            answer(&["api", "graphql"], &["name=orders"], world_for(&[(167, node(167, "me", TITLE, fields))]).to_string()),
+            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
+            answer(&["api", "graphql"], &["name=orders"], &world_for(&[(167, node(167, "me", TITLE, &fields))]).to_string()),
         ]})
         .to_string(),
     );
@@ -3995,7 +3991,7 @@ mod reviews_private_closes {
         assert_eq!(server.api("POST", "/api/action", &body).json()["ok"], true);
     }
 
-    fn pass(w: &World, head: &str, min: i64, found: Value) -> String {
+    fn pass(w: &World, head: &str, min: i64, found: &Value) -> String {
         check(w, min);
         let server = serve(w, min);
         press(&server);
@@ -4104,7 +4100,7 @@ mod reviews_private_closes {
             0
         );
 
-        pass(&w, &head, 0, json!([]));
+        pass(&w, &head, 0, &json!([]));
         assert!(alive(&w), "the pass ended, the check has not run yet");
         check(&w, 1);
         assert!(gone(&w), "a clean pass gives its place back");
@@ -4118,7 +4114,7 @@ mod reviews_private_closes {
             &w,
             &head,
             5,
-            json!([finding("Rename it", ""), finding("Drop it", "")]),
+            &json!([finding("Rename it", ""), finding("Drop it", "")]),
         );
         stop(&w, 5);
         check(&w, 34);
@@ -4130,7 +4126,7 @@ mod reviews_private_closes {
         server.stop();
         assert!(gone(&w), "the last mark closes it at once");
 
-        pass(&w, &head, 40, json!([finding("Check it", "")]));
+        pass(&w, &head, 40, &json!([finding("Check it", "")]));
         stop(&w, 40);
         *w.now.borrow_mut() = at(60).into();
         let tool = r#"{"tool_name": "Bash", "tool_input": {"command": "ls"}}"#;
@@ -4145,7 +4141,7 @@ mod reviews_private_closes {
             &w,
             &head,
             100,
-            json!([finding("Check it", "orders-167-f3")]),
+            &json!([finding("Check it", "orders-167-f3")]),
         );
         stop(&w, 100);
         let mut terminal = attach(&w);
@@ -4180,7 +4176,7 @@ mod reviews_private_closes {
             0
         );
 
-        pass(&w, &head, 0, json!([finding("Rename it", "")]));
+        pass(&w, &head, 0, &json!([finding("Rename it", "")]));
         stop(&w, 0);
         let answered = prw(
             &w,
@@ -4285,7 +4281,7 @@ mod reviews_private_closes {
         let w = World::new(CONFIG);
         let remote = remote(&w.s);
         github(&w, &remote.head);
-        pass(&w, &remote.head, 0, json!([finding("Rename it", "")]));
+        pass(&w, &remote.head, 0, &json!([finding("Rename it", "")]));
         assert!(alive(&w), "the session is still open");
 
         let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
@@ -4320,7 +4316,7 @@ mod reviews_private_closes {
         let w = World::new(CONFIG);
         let remote = remote(&w.s);
         github(&w, &remote.head);
-        pass(&w, &remote.head, 0, json!([finding("Rename it", "")]));
+        pass(&w, &remote.head, 0, &json!([finding("Rename it", "")]));
 
         let settle = |min: i64| {
             *w.now.borrow_mut() = at(min).into();
@@ -4341,7 +4337,7 @@ mod reviews_private_closes {
         let settled = settle(1);
         assert_eq!(settled.code, 0, "{}{}", settled.out, settled.err);
 
-        pass(&w, &remote.head, 5, json!([]));
+        pass(&w, &remote.head, 5, &json!([]));
         let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
         let state: String = db
             .query_row(
@@ -4354,7 +4350,7 @@ mod reviews_private_closes {
     }
 
     fn fixed_locally(w: &World, head: &str) {
-        pass(w, head, 0, json!([finding("Rename it", "")]));
+        pass(w, head, 0, &json!([finding("Rename it", "")]));
         let settled = w.run(
             &[("PR_WATCH_BACKGROUND", review_id())],
             "",
@@ -4407,7 +4403,7 @@ mod reviews_private_closes {
         fixed_locally(&w, &remote.head);
         assert_eq!(state_of_f1(&w), "fixed_locally");
 
-        let out = pass(&w, &remote.head, 5, json!([]));
+        let out = pass(&w, &remote.head, 5, &json!([]));
         assert_eq!(state_of_f1(&w), "done");
         assert!(out.contains("0 open finding(s)"), "{out}");
     }
@@ -4425,7 +4421,7 @@ mod reviews_private_closes {
         )
         .unwrap();
 
-        pass(&w, &remote.head, 5, json!([]));
+        pass(&w, &remote.head, 5, &json!([]));
         assert_eq!(state_of_f1(&w), "fixed_locally");
     }
 
@@ -4447,7 +4443,7 @@ mod reviews_private_closes {
         fixed_locally(&w, &remote.head);
         live_session(&w, "fix");
 
-        pass(&w, &remote.head, 5, json!([]));
+        pass(&w, &remote.head, 5, &json!([]));
         assert_eq!(state_of_f1(&w), "fixed_locally");
     }
 
@@ -4459,7 +4455,7 @@ mod reviews_private_closes {
         fixed_locally(&w, &remote.head);
         live_session(&w, "mine");
 
-        pass(&w, &remote.head, 5, json!([]));
+        pass(&w, &remote.head, 5, &json!([]));
         assert_eq!(state_of_f1(&w), "done");
     }
 
@@ -4481,7 +4477,7 @@ mod reviews_private_closes {
             &w,
             &remote.head,
             0,
-            json!([finding("Rename it", ""), finding("Split it", "")]),
+            &json!([finding("Rename it", ""), finding("Split it", "")]),
         );
         assert!(
             wrong_lines(&w).is_empty(),
@@ -4550,15 +4546,15 @@ mod reviews_private_ticket_reads {
         std::fs::write(dir.join("ops-only.md"), "Ops runs a canary first\n").unwrap();
     }
 
-    fn round(w: &common::World, server: &common::server::Server, verdicts: Value) -> String {
-        round_of(w, server, review_id(), json!({"decisions": verdicts}))
+    fn round(w: &common::World, server: &common::server::Server, verdicts: &Value) -> String {
+        round_of(w, server, review_id(), &json!({"decisions": verdicts}))
     }
 
     fn round_of(
         w: &common::World,
         server: &common::server::Server,
         id: &str,
-        more: Value,
+        more: &Value,
     ) -> String {
         let said = post(
             server,
@@ -4630,7 +4626,7 @@ mod reviews_private_ticket_reads {
     ) {
         let (w, server) = world();
 
-        let first = round(&w, &server, json!([]));
+        let first = round(&w, &server, &json!([]));
         assert!(
             first.contains("ticket's rules:")
                 && first.contains("Titles are [KEY] then the Jira title"),
@@ -4640,7 +4636,7 @@ mod reviews_private_ticket_reads {
         assert!(!first.contains("the story's decisions:"), "{first}");
 
         decide(&server, FLAG);
-        let second = round(&w, &server, json!([{"id": "d1", "verdict": "agree"}]));
+        let second = round(&w, &server, &json!([{"id": "d1", "verdict": "agree"}]));
         assert!(second.contains("the story's decisions:"), "{second}");
         assert!(
             second.contains("decision d1 of 2026-") && second.contains(LINK),
@@ -4663,7 +4659,7 @@ mod reviews_private_ticket_reads {
         let now = card(&server);
         assert_eq!(now["changedSince"], "ORD-5's decisions changed", "{now}");
         assert_eq!(now["current"], false, "the head is not reviewed any more");
-        let third = round(&w, &server, json!([]));
+        let third = round(&w, &server, &json!([]));
         assert!(
             third.contains("decision d2") && third.contains("Tenants opt in"),
             "{third}"
@@ -4679,9 +4675,9 @@ mod reviews_private_ticket_reads {
         let against = json!([{"id": "d1", "verdict": "against",
         "says": "The architecture removed the flag. Tenants all share it.", "link": ADR}]);
 
-        round(&w, &server, json!([{"id": "d1", "verdict": "agree"}]));
+        round(&w, &server, &json!([{"id": "d1", "verdict": "agree"}]));
         assert_eq!(questions(&server), Vec::<Value>::new());
-        round(&w, &server, against.clone());
+        round(&w, &server, &against.clone());
         let asked = questions(&server);
         assert_eq!(asked.len(), 1, "{asked:?}");
         assert_eq!(asked[0]["for"], "architect");
@@ -4699,7 +4695,7 @@ mod reviews_private_ticket_reads {
         let points = card(&server)["review"].to_string() + &card(&server)["ready"].to_string();
         assert!(points.contains("Waits for a decision"), "{points}");
 
-        round(&w, &server, against.clone());
+        round(&w, &server, &against.clone());
         assert_eq!(questions(&server).len(), 1);
 
         let answered = post(
@@ -4715,7 +4711,7 @@ mod reviews_private_ticket_reads {
         assert_eq!(kept.len(), 1, "d1 no longer stands: {kept:?}");
         assert_eq!(kept[0]["text"], "The architecture holds: no flag");
         assert_eq!(kept[0]["settles"], "d1");
-        let next = round(&w, &server, json!([]));
+        let next = round(&w, &server, &json!([]));
         assert!(
             next.contains("decision d2") && !next.contains("A flag per tenant."),
             "{next}"
@@ -4761,7 +4757,7 @@ mod reviews_private_ticket_reads {
         "fix": "let total = 1;", "severity": "minor"});
         let first = json!({"findings": [finding],
         "acs": [{"ac": "1", "says": "A cap is refused", "verdict": "met"}]});
-        let said = round_of(&w, &server, sub_review_id(), first);
+        let said = round_of(&w, &server, sub_review_id(), &first);
         assert!(said.contains("the first private review"), "{said}");
         assert!(said.contains("decision d1"), "the story's: {said}");
         check(&w, T2);
@@ -4820,7 +4816,7 @@ mod reviews_private_ticket_reads {
         let now = card(&server);
         assert_eq!(now["changedSince"], "ORD-5's decisions changed", "{now}");
 
-        let said = round_of(&w, &server, sub_review_id(), json!({}));
+        let said = round_of(&w, &server, sub_review_id(), &json!({}));
         assert!(said.contains("pass: a recheck at "), "{said}");
         assert!(!said.contains("the first private review"), "{said}");
         assert!(said.contains("AC 1 met A cap is refused"), "{said}");
@@ -4890,8 +4886,8 @@ mod reviews_queue {
         serde_json::from_str::<Value>(&text).unwrap()["auto_review"]["at_once"]["prs"].clone()
     }
 
-    fn press(server: &Server, body: Value) -> (u16, Value) {
-        let reply = server.api("POST", "/api/action", &body);
+    fn press(server: &Server, body: &Value) -> (u16, Value) {
+        let reply = server.api("POST", "/api/action", body);
         (reply.code, reply.json())
     }
 
@@ -4978,7 +4974,7 @@ mod reviews_queue {
             }
             body
         };
-        let (code, paused) = press(&server, with("review-pause", json!({})));
+        let (code, paused) = press(&server, &with("review-pause", json!({})));
         assert_eq!((code, &paused["ok"]), (200, &json!(true)), "{paused}");
         let paused = card(&w, "orders#202");
         assert_eq!(
@@ -4986,39 +4982,39 @@ mod reviews_queue {
             "a pause is a reviewing pass that is paused"
         );
         assert!(paused["background"]["paused"].is_string(), "{paused}");
-        let (code, again) = press(&server, with("review-now", json!({})));
+        let (code, again) = press(&server, &with("review-now", json!({})));
         assert_eq!((code, &again["ok"]), (400, &json!(false)), "{again}");
         assert_eq!(
             again["message"], "orders #202: its review is paused: Resume it",
             "{again}"
         );
         assert_eq!(again["line"], "its review is paused: Resume it", "{again}");
-        let (code, resumed) = press(&server, with("review-resume", json!({})));
+        let (code, resumed) = press(&server, &with("review-resume", json!({})));
         assert_eq!((code, &resumed["ok"]), (200, &json!(true)), "{resumed}");
         assert_eq!(card(&w, "orders#202")["background"]["phase"], "reviewing");
 
         let (_, ask) = press(
             &server,
-            json!({"action": "at-once", "queue": "prs", "n": 2}),
+            &json!({"action": "at-once", "queue": "prs", "n": 2}),
         );
         assert!(ask["ask"].is_object(), "{ask}");
         assert_eq!(at_once(&w), json!(1));
         let (_, kept) = press(
             &server,
-            json!({"action": "at-once", "queue": "prs", "n": 2, "ack": true}),
+            &json!({"action": "at-once", "queue": "prs", "n": 2, "ack": true}),
         );
         assert_eq!(kept["ok"], true, "{kept}");
         assert_eq!(at_once(&w), json!(2));
         let (_, lower) = press(
             &server,
-            json!({"action": "at-once", "queue": "prs", "n": 1}),
+            &json!({"action": "at-once", "queue": "prs", "n": 1}),
         );
         assert_eq!(lower["ok"], true, "{lower}");
         assert_eq!(at_once(&w), json!(1));
 
         let (code, busy) = press(
             &server,
-            json!({"action": "review-now", "repo": "orders", "pr": 204}),
+            &json!({"action": "review-now", "repo": "orders", "pr": 204}),
         );
         assert_eq!((code, &busy["ok"]), (200, &json!(true)), "{busy}");
         let asked = &busy["busy"];
@@ -5048,7 +5044,7 @@ mod reviews_queue {
         assert_eq!(running(&w), [session_id(Kind::Review, "", "orders", "202")]);
         let (_, how) = press(
             &server,
-            json!({"action": "review-busy", "repo": "orders", "pr": 204, "how": "pause"}),
+            &json!({"action": "review-busy", "repo": "orders", "pr": 204, "how": "pause"}),
         );
         assert_eq!(how["ok"], true, "{how}");
         assert!(card(&w, "orders#202")["background"]["paused"].is_string());
@@ -5056,14 +5052,14 @@ mod reviews_queue {
 
         let (_, stopped) = press(
             &server,
-            json!({"action": "review-stop", "repo": "orders", "pr": 204}),
+            &json!({"action": "review-stop", "repo": "orders", "pr": 204}),
         );
         assert_eq!(stopped["ok"], true, "{stopped}");
         check(&w, T3);
         assert_eq!(card(&w, "orders#202")["background"]["phase"], "reviewing");
         let (code, order) = press(
             &server,
-            json!({"action": "queue-order", "order": ["orders#999"]}),
+            &json!({"action": "queue-order", "order": ["orders#999"]}),
         );
         assert_eq!((code, &order["ok"]), (400, &json!(false)), "{order}");
         server.stop();
@@ -5118,7 +5114,7 @@ mod reviews_queue {
         let server = Server::start(&w.s, &env);
         let (code, said) = press(
             &server,
-            json!({"action": "review-now", "repo": "orders", "pr": 202}),
+            &json!({"action": "review-now", "repo": "orders", "pr": 202}),
         );
         assert_eq!((code, &said["ok"]), (200, &json!(true)), "{said}");
         assert!(
@@ -5218,18 +5214,18 @@ mod reviews_quiet_wait {
                 206,
                 "eve",
                 "Fix a thing",
-                json!({"additions": 8, "deletions": 0, "reviewThreads": {"nodes": [thread]},
+                &json!({"additions": 8, "deletions": 0, "reviewThreads": {"nodes": [thread]},
                 "reviews": {"nodes": [{"id": "r1", "state": "COMMENTED", "body": "Rename it.",
                     "submittedAt": "2026-11-02T08:00:00Z", "author": {"login": "me"}, "commit": {"oid": "old"}}]}}),
             ),
         )];
         w.s.world(
-        &json!({"answers": [
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "206\n".into()),
-            answer(&["api", "graphql"], &["name=orders"], world_for(&prs).to_string()),
-        ]})
-        .to_string(),
-    );
+            &json!({"answers": [
+                answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "206\n"),
+                answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
+            ]})
+            .to_string(),
+        );
     }
 
     fn queued(w: &World, now: &str) -> Value {
@@ -5310,7 +5306,7 @@ mod reviews_second_pass_words {
     }
 
     fn github(w: &World) {
-        let plain = |number: u32, by: &str| (number, node(number, by, "Fix a thing", json!({})));
+        let plain = |number: u32, by: &str| (number, node(number, by, "Fix a thing", &json!({})));
         let prs = [
             plain(201, "ann"),
             plain(202, "bob"),
@@ -5321,7 +5317,7 @@ mod reviews_second_pass_words {
                     205,
                     "eve",
                     "Fix a thing",
-                    json!({"reviews": {"nodes": [
+                    &json!({"reviews": {"nodes": [
                     {"author": {"login": "me"}, "state": "COMMENTED", "commit": {"oid": "h205"}}]}}),
                 ),
             ),
@@ -5330,24 +5326,24 @@ mod reviews_second_pass_words {
             answer(
                 &["api", "repos/acme/orders/pulls?state=open&per_page=100"],
                 &[],
-                "201\n202\n204\n205\n".into(),
+                "201\n202\n204\n205\n",
             ),
             answer(
                 &["api", "graphql"],
                 &["name=orders"],
-                world_for(&prs).to_string(),
+                &world_for(&prs).to_string(),
             ),
         ];
         for (number, by) in [(201, "ann"), (205, "eve")] {
             answers.push(answer(
                 &["api", &format!("repos/acme/orders/pulls/{number}")],
                 &[],
-                format!(r#"{{"state":"open","head":"h{number}","author":"{by}","base":"main","default_branch":"main"}}"#),
+                &format!(r#"{{"state":"open","head":"h{number}","author":"{by}","base":"main","default_branch":"main"}}"#),
             ));
             answers.push(answer(
                 &["api", &format!("repos/acme/orders/pulls/{number}/reviews")],
                 &["event=REQUEST_CHANGES"],
-                "9001\n".into(),
+                "9001\n",
             ));
             answers.push(answer(
                 &[
@@ -5355,7 +5351,7 @@ mod reviews_second_pass_words {
                     &format!("repos/acme/orders/issues/{number}/comments"),
                 ],
                 &[],
-                "7001\n".into(),
+                "7001\n",
             ));
         }
         w.s.world(&json!({ "answers": answers }).to_string());
@@ -5576,8 +5572,8 @@ mod reviews_stale_picture_after_pass {
         "mergeable": "MERGEABLE", "mergeStateStatus": "BEHIND"});
         w.s.world(
         &json!({"answers": [
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n".into()),
-            answer(&["api", "graphql"], &["name=orders"], world_for(&[(167, node(167, "me", TITLE, fields))]).to_string()),
+            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
+            answer(&["api", "graphql"], &["name=orders"], &world_for(&[(167, node(167, "me", TITLE, &fields))]).to_string()),
         ]})
         .to_string(),
     );
@@ -5727,23 +5723,23 @@ mod reviews_words {
     fn world(s: &Sandbox, more: Vec<Value>) {
         let mut answers = more;
         answers.extend([
-        answer(&["api", "repos/acme/orders/pulls/301"], &[], r#"{"state":"open","head":"h301","author":"ann","base":"main","default_branch":"main"}"#.into()),
-        answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n".into()),
-        answer(&["api", REVIEWS], &["event=COMMENT"], "9002\n".into()),
-        answer(&["api", REVIEWS], &["event=APPROVE"], "9003\n".into()),
-        answer(&["api", &format!("{REVIEWS}/9001")], &[], "{}".into()),
-        answer(&["api", &format!("{REVIEWS}/9001/dismissals")], &[], "{}".into()),
-        answer(&["api", "repos/acme/orders/issues/301/comments"], &[], "7001\n".into()),
-        answer(&["api", "repos/acme/orders/issues/comments/7001"], &[], String::new()),
-        answer(&["api", &format!("{REVIEWS}/9002")], &[], "NODE9002\n".into()),
-        answer(&["api", "graphql"], &["resolveReviewThread"], "{}".into()),
-        answer(&["api", "graphql"], &["comments(first: 1)", "id=t-1"], starter("me")),
-        answer(&["api", "graphql"], &["comments(first: 1)", "id=t-3"], starter("vic")),
-        answer(&["api", "graphql"], &["minimizeComment"], "{}".into()),
+        answer(&["api", "repos/acme/orders/pulls/301"], &[], r#"{"state":"open","head":"h301","author":"ann","base":"main","default_branch":"main"}"#),
+        answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n"),
+        answer(&["api", REVIEWS], &["event=COMMENT"], "9002\n"),
+        answer(&["api", REVIEWS], &["event=APPROVE"], "9003\n"),
+        answer(&["api", &format!("{REVIEWS}/9001")], &[], "{}"),
+        answer(&["api", &format!("{REVIEWS}/9001/dismissals")], &[], "{}"),
+        answer(&["api", "repos/acme/orders/issues/301/comments"], &[], "7001\n"),
+        answer(&["api", "repos/acme/orders/issues/comments/7001"], &[], ""),
+        answer(&["api", &format!("{REVIEWS}/9002")], &[], "NODE9002\n"),
+        answer(&["api", "graphql"], &["resolveReviewThread"], "{}"),
+        answer(&["api", "graphql"], &["comments(first: 1)", "id=t-1"], &starter("me")),
+        answer(&["api", "graphql"], &["comments(first: 1)", "id=t-3"], &starter("vic")),
+        answer(&["api", "graphql"], &["minimizeComment"], "{}"),
         answer(
             &["api", "graphql"],
             &["reviewThreads"],
-            common::ghworld::threads(vec![
+            &common::ghworld::threads(vec![
                 json!(                {"id": "t-1", "isResolved": false, "isOutdated": false, "path": "src/a.rs", "line": 4,
                  "comments": {"nodes": [{"author": {"login": "me"}, "body": "Rename it."},
                     {"author": {"login": "vic"}, "body": "Done, see 15978.\nSecond line."}]}}),
@@ -5841,7 +5837,7 @@ mod reviews_words {
             answer(
                 &["api", "graphql"],
                 &["reviewThreads"],
-                common::ghworld::threads(vec![
+                &common::ghworld::threads(vec![
                     json!({"id": "t-1", "isResolved": false, "isOutdated": false, "path": "src/a.rs", "line": 4,
                      "comments": {"nodes": comments}}),
                 ]),
@@ -6032,11 +6028,7 @@ mod reviews_words {
         let second_note = note(&s, "One thing is open.");
         world(
             &s,
-            vec![answer(
-                &["api", REVIEWS],
-                &["event=COMMENT"],
-                "9003\n".into(),
-            )],
+            vec![answer(&["api", REVIEWS], &["event=COMMENT"], "9003\n")],
         );
         prw(
             &s,
@@ -6549,7 +6541,7 @@ mod reviews_workers {
                     201,
                     "ann",
                     "Fix a thing",
-                    json!({"additions": 12, "deletions": 0, "headRefOid": head, "merged": merged}),
+                    &json!({"additions": 12, "deletions": 0, "headRefOid": head, "merged": merged}),
                 ),
             ),
             (
@@ -6558,21 +6550,21 @@ mod reviews_workers {
                     202,
                     "bob",
                     "Fix a thing",
-                    json!({"additions": 20, "deletions": 0}),
+                    &json!({"additions": 20, "deletions": 0}),
                 ),
             ),
         ];
         let open = if merged { "202\n" } else { "201\n202\n" };
         w.s.world(
         &json!({"answers": [
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], open.into()),
-            answer(&["api", "graphql"], &["name=orders"], world_for(&prs).to_string()),
-            answer(&["api", "repos/acme/orders/pulls/201"], &[], format!(r#"{{"state":"open","head":"{head}","author":"ann","base":"main","default_branch":"main"}}"#)),
-            answer(&["api", "repos/acme/orders/pulls/201/reviews"], &["event=REQUEST_CHANGES"], "9001\n".into()),
-            answer(&["api", "repos/acme/orders/pulls/201/reviews"], &["event=COMMENT"], "9002\n".into()),
-            answer(&["api", "repos/acme/orders/pulls/201/reviews/9001"], &[], "{}".into()),
-            answer(&["api", "repos/acme/orders/pulls/201/reviews/9001/dismissals"], &[], "{}".into()),
-            answer(&["api", "repos/acme/orders/issues/201/comments"], &[], "7001\n".into()),
+            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], open),
+            answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
+            answer(&["api", "repos/acme/orders/pulls/201"], &[], &format!(r#"{{"state":"open","head":"{head}","author":"ann","base":"main","default_branch":"main"}}"#)),
+            answer(&["api", "repos/acme/orders/pulls/201/reviews"], &["event=REQUEST_CHANGES"], "9001\n"),
+            answer(&["api", "repos/acme/orders/pulls/201/reviews"], &["event=COMMENT"], "9002\n"),
+            answer(&["api", "repos/acme/orders/pulls/201/reviews/9001"], &[], "{}"),
+            answer(&["api", "repos/acme/orders/pulls/201/reviews/9001/dismissals"], &[], "{}"),
+            answer(&["api", "repos/acme/orders/issues/201/comments"], &[], "7001\n"),
         ]})
         .to_string(),
     );
@@ -6904,12 +6896,12 @@ mod review_bands {
     const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/acme-orders", "name": "acme-orders"}],
     "auto_review": {"on": true, "max_lines": 100, "max_per_day": 2, "at_once": {"prs": 1, "mine": 1}}}"#;
 
-    fn world(w: &World, head: &str, extra: Value) {
+    fn world(w: &World, head: &str, extra: &Value) {
         let mut fields = json!({"headRefOid": head, "additions": 8, "deletions": 0});
         for (name, value) in extra.as_object().expect("extra") {
             fields[name] = value.clone();
         }
-        let prs = [(171, node(171, "dana", "Fix a thing", fields))];
+        let prs = [(171, node(171, "dana", "Fix a thing", &fields))];
         let mut answers = vec![
             answer(
                 &[
@@ -6917,12 +6909,12 @@ mod review_bands {
                     "repos/acme/acme-orders/pulls?state=open&per_page=100",
                 ],
                 &[],
-                "171\n".into(),
+                "171\n",
             ),
             answer(
                 &["api", "graphql"],
                 &["name=acme-orders"],
-                world_for(&prs).to_string(),
+                &world_for(&prs).to_string(),
             ),
         ];
         answers.extend(pass_answers("acme-orders", 171, "dana"));
@@ -6986,7 +6978,7 @@ mod review_bands {
         read_with_map(w, now).0
     }
 
-    fn reviewed(w: &World, extra: Value) {
+    fn reviewed(w: &World, extra: &Value) {
         world(w, "h171", extra);
         let run = prw(w, T1, &["check", "--once"]);
         assert_eq!(run.code, 0, "{}", run.err);
@@ -7009,25 +7001,25 @@ mod review_bands {
         "description": "Base moved: update the branch", "createdAt": "2026-11-02T08:00:00Z", "isRequired": true})
     }
 
-    fn contexts(nodes: Vec<Value>) -> Value {
+    fn contexts(nodes: &[Value]) -> Value {
         json!({"commits": {"totalCount": 1, "nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": nodes}}}}]}})
     }
 
     fn stale(state: &str) -> Value {
-        contexts(vec![stale_context(state)])
+        contexts(&[stale_context(state)])
     }
 
     fn stale_red_and_failing() -> Value {
-        contexts(vec![
+        contexts(&[
             stale_context("FAILURE"),
             json!({"__typename": "CheckRun", "name": "test", "status": "COMPLETED", "conclusion": "FAILURE",
             "isRequired": true, "detailsUrl": "https://example.test/test", "completedAt": "2026-11-02T08:00:00Z"}),
         ])
     }
 
-    fn offered_then(checks: Value) -> (World, Value) {
+    fn offered_then(checks: &Value) -> (World, Value) {
         let w = World::new(&full());
-        reviewed(&w, json!({}));
+        reviewed(&w, &json!({}));
         world(&w, "h171", checks);
         let one = read(&w, T1_5);
         (w, one)
@@ -7036,8 +7028,8 @@ mod review_bands {
     #[test]
     fn a_red_stale_main_puts_a_ready_pr_in_authors_turn() {
         let w = World::new(&full());
-        reviewed(&w, json!({}));
-        world(&w, "h171", stale("FAILURE"));
+        reviewed(&w, &json!({}));
+        world(&w, "h171", &stale("FAILURE"));
         let (one, map) = read_with_map(&w, T1_5);
         assert_eq!(one["turn"], "author", "{one}");
         assert_eq!(one["reason"], "Author must update the branch", "{one}");
@@ -7047,7 +7039,7 @@ mod review_bands {
 
     #[test]
     fn a_green_stale_main_leaves_it_ready() {
-        let (_w, one) = offered_then(stale("SUCCESS"));
+        let (_w, one) = offered_then(&stale("SUCCESS"));
         assert_eq!(one["turn"], "ready", "{one}");
         assert_eq!(
             one["reason"], "Reviewed at h171: nothing outstanding, ready for your approval",
@@ -7057,9 +7049,9 @@ mod review_bands {
 
     #[test]
     fn red_then_green_goes_author_then_ready_with_no_new_pass() {
-        let (w, one) = offered_then(stale("FAILURE"));
+        let (w, one) = offered_then(&stale("FAILURE"));
         assert_eq!(one["turn"], "author", "{one}");
-        world(&w, "h171", stale("SUCCESS"));
+        world(&w, "h171", &stale("SUCCESS"));
         let one = read(&w, T1_10);
         assert_eq!(one["turn"], "ready", "{one}");
         assert!(one["queued"].is_null(), "{one}");
@@ -7068,16 +7060,16 @@ mod review_bands {
 
     #[test]
     fn a_pending_stale_main_stays_ready() {
-        let (_w, one) = offered_then(stale("PENDING"));
+        let (_w, one) = offered_then(&stale("PENDING"));
         assert_eq!(one["turn"], "ready", "{one}");
     }
 
     #[test]
     fn a_failing_check_says_its_own_words_over_the_branch_line() {
         let w = World::new(&full());
-        reviewed(&w, json!({}));
+        reviewed(&w, &json!({}));
         w.s.config(&full().replace("\"on\": true", "\"on\": false"));
-        world(&w, "h171", stale_red_and_failing());
+        world(&w, "h171", &stale_red_and_failing());
         let one = read(&w, T1_5);
         assert_eq!(one["turn"], "author", "{one}");
         assert_eq!(one["reason"], one["stateName"], "{one}");
@@ -7087,7 +7079,7 @@ mod review_bands {
     #[test]
     fn an_approved_teammate_pr_with_nothing_new_is_quiet() {
         let w = World::new(CONFIG);
-        reviewed(&w, approved());
+        reviewed(&w, &approved());
         let one = read(&w, T1_5);
         assert_eq!(one["turn"], "done", "{one}");
         assert_eq!(one["reason"], "Approved", "{one}");
@@ -7096,8 +7088,8 @@ mod review_bands {
     #[test]
     fn an_approved_pr_goes_back_to_your_turn_after_a_push() {
         let w = World::new(CONFIG);
-        reviewed(&w, approved());
-        world(&w, "h172", approved());
+        reviewed(&w, &approved());
+        world(&w, "h172", &approved());
         let one = read(&w, T1_5);
         assert_eq!(one["waitingForReview"], true, "{one}");
         assert_ne!(one["turn"], "done", "{one}");
@@ -7106,7 +7098,7 @@ mod review_bands {
     #[test]
     fn a_clean_comments_only_pass_is_quiet() {
         let w = World::new(CONFIG);
-        reviewed(&w, json!({}));
+        reviewed(&w, &json!({}));
         let one = read(&w, T1_5);
         assert_eq!(one["turn"], "done", "{one}");
         assert_eq!(
@@ -7118,11 +7110,11 @@ mod review_bands {
     #[test]
     fn a_teammates_comment_after_the_clean_pass_is_your_turn() {
         let w = World::new(CONFIG);
-        reviewed(&w, json!({}));
+        reviewed(&w, &json!({}));
         world(
             &w,
             "h171",
-            json!({"comments": {"nodes": [{"id": "c1", "url": "https://github.com/acme/acme-orders/pull/171#c1",
+            &json!({"comments": {"nodes": [{"id": "c1", "url": "https://github.com/acme/acme-orders/pull/171#c1",
             "createdAt": "2026-11-02T10:03:00Z", "body": "One more thing.", "isMinimized": false,
             "author": {"login": "erin", "__typename": "User", "name": "Erin"}}]}}),
         );
@@ -7138,7 +7130,7 @@ mod review_bands {
             "\"repos\"",
             "\"rules\": [{\"author\": \"dana\", \"review_level\": \"none\"}], \"repos\"",
         ));
-        world(&w, "h171", json!({}));
+        world(&w, "h171", &json!({}));
         let one = read(&w, T1_5);
         assert_eq!(one["turn"], "skipped", "{one}");
         assert!(
@@ -7154,7 +7146,7 @@ mod review_bands {
     #[test]
     fn a_draft_stays_quiet() {
         let w = World::new(CONFIG);
-        world(&w, "h171", json!({"isDraft": true}));
+        world(&w, "h171", &json!({"isDraft": true}));
         let one = read(&w, T1_5);
         assert_eq!(one["turn"], "done", "{one}");
         assert_eq!(one["reason"], "Draft", "{one}");
@@ -7163,7 +7155,7 @@ mod review_bands {
     #[test]
     fn the_maps_now_is_draft() {
         let w = World::new(CONFIG);
-        world(&w, "h171", json!({"isDraft": true}));
+        world(&w, "h171", &json!({"isDraft": true}));
         let (one, map) = read_with_map(&w, T1_5);
         assert_eq!(one["turn"], "done", "{one}");
         assert_eq!(map["now"]["state"], "Draft", "{map}");
@@ -7173,7 +7165,7 @@ mod review_bands {
     fn the_maps_now_is_your_turn() {
         let w = World::new(CONFIG);
         w.s.config(&CONFIG.replace("\"on\": true", "\"on\": false"));
-        world(&w, "h171", json!({}));
+        world(&w, "h171", &json!({}));
         let (one, map) = read_with_map(&w, T1_5);
         assert_eq!(one["turn"], "me", "{one}");
         assert_eq!(map["now"]["state"], "Your turn", "{map}");
@@ -7183,7 +7175,7 @@ mod review_bands {
     #[test]
     fn the_maps_now_is_approved() {
         let w = World::new(CONFIG);
-        reviewed(&w, approved());
+        reviewed(&w, &approved());
         let (one, map) = read_with_map(&w, T1_5);
         assert_eq!(one["reason"], "Approved", "{one}");
         assert_eq!(map["now"]["state"], "Approved", "{map}");
@@ -7196,7 +7188,7 @@ mod review_bands {
             "\"repos\"",
             "\"rules\": [{\"author\": \"dana\", \"review_level\": \"none\"}], \"repos\"",
         ));
-        world(&w, "h171", json!({}));
+        world(&w, "h171", &json!({}));
         let (one, map) = read_with_map(&w, T1_5);
         assert_eq!(one["turn"], "skipped", "{one}");
         assert_eq!(map["now"]["state"], "Not reviewed", "{map}");
@@ -7205,7 +7197,7 @@ mod review_bands {
     #[test]
     fn the_maps_now_is_merged() {
         let w = World::new(CONFIG);
-        world(&w, "h171", json!({}));
+        world(&w, "h171", &json!({}));
         let run = prw(&w, T1, &["check", "--once"]);
         assert_eq!(run.code, 0, "{}", run.err);
         let prs = [(
@@ -7214,16 +7206,16 @@ mod review_bands {
                 171,
                 "dana",
                 "Fix a thing",
-                json!({"merged": true, "closed": true}),
+                &json!({"merged": true, "closed": true}),
             ),
         )];
         w.s.world(
-        &json!({"answers": [
-            answer(&["api", "repos/acme/acme-orders/pulls?state=open&per_page=100"], &[], "\n".into()),
-            answer(&["api", "graphql"], &["name=acme-orders"], world_for(&prs).to_string()),
-        ]})
-        .to_string(),
-    );
+            &json!({"answers": [
+                answer(&["api", "repos/acme/acme-orders/pulls?state=open&per_page=100"], &[], "\n"),
+                answer(&["api", "graphql"], &["name=acme-orders"], &world_for(&prs).to_string()),
+            ]})
+            .to_string(),
+        );
         let run = prw(&w, T1_5, &["check", "--once"]);
         assert_eq!(run.code, 0, "{}", run.err);
         let server = serve(&w, T1_5);
@@ -7238,8 +7230,8 @@ mod review_bands {
         let w = World::new(CONFIG);
         let both = json!({"reviews": {"nodes": [
         review("erin", "APPROVED", "h171"), review("me", "CHANGES_REQUESTED", "h171")]}});
-        reviewed(&w, json!({}));
-        world(&w, "h171", both);
+        reviewed(&w, &json!({}));
+        world(&w, "h171", &both);
         let one = read(&w, T1_5);
         assert_eq!(one["turn"], "author", "{one}");
     }
@@ -7249,8 +7241,8 @@ mod review_bands {
         let w = World::new(CONFIG);
         let both = json!({"reviews": {"nodes": [
         review("erin", "APPROVED", "h171"), review("me", "CHANGES_REQUESTED", "h171")]}});
-        reviewed(&w, json!({}));
-        world(&w, "h171", both);
+        reviewed(&w, &json!({}));
+        world(&w, "h171", &both);
         let (one, map) = read_with_map(&w, T1_5);
         assert_eq!(one["turn"], "author", "{one}");
         assert_eq!(map["now"]["state"], "Author's turn", "{map}");
@@ -7283,7 +7275,7 @@ mod review_bands {
 
     fn waiting() -> World {
         let w = World::new(&CONFIG.replace("\"on\": true", "\"on\": false"));
-        world(&w, "h171", json!({}));
+        world(&w, "h171", &json!({}));
         w
     }
 
@@ -7309,12 +7301,12 @@ mod review_bands {
         let server = serve(&w, T1_5);
         assert_eq!(press(&server, "quiet-move").code, 200);
         server.stop();
-        world(&w, "h172", json!({}));
+        world(&w, "h172", &json!({}));
         read(&w, T1_5);
         world(
             &w,
             "h172",
-            json!({"comments": {"nodes": [{"id": "c1", "url": "https://github.com/acme/acme-orders/pull/171#c1",
+            &json!({"comments": {"nodes": [{"id": "c1", "url": "https://github.com/acme/acme-orders/pull/171#c1",
             "createdAt": "2026-11-02T10:03:00Z", "body": "One more thing.", "isMinimized": false,
             "author": {"login": "erin", "__typename": "User", "name": "Erin"}}]}}),
         );
@@ -7365,7 +7357,7 @@ mod review_bands {
         world(
             &mine,
             "h171",
-            json!({"author": {"login": "me", "name": "Me"}}),
+            &json!({"author": {"login": "me", "name": "Me"}}),
         );
         prw(&mine, T1, &["check", "--once"]);
         let server = serve(&mine, T1_5);
@@ -7605,7 +7597,7 @@ mod review_words {
         let (w, remote) = private::world();
         let (_, file) = private::begin(&w, private::T1);
         let acs = json!([{"ac": "AC 1", "says": "A cap is refused", "verdict": "partly"}]);
-        let end = private::finish(&w, &file, &remote.head, json!({"acs": acs}));
+        let end = private::finish(&w, &file, &remote.head, &json!({"acs": acs}));
         assert_eq!(end.code, 1, "{}", end.out);
         assert!(end.err.contains("AC 1 is partly"), "{}", end.err);
     }
@@ -7617,7 +7609,7 @@ mod review_words {
         let row = |ac: &str, verdict: &str| json!({"ac": ac, "says": format!("criterion {ac}"), "verdict": verdict});
         let first = json!({"acs": [row("1", "met"), row("2", "out of scope")],
         "acs_from": "Acceptance criteria", "acs_key": "ORD-5", "acs_numbered": true});
-        assert_eq!(private::finish(&w, &file, &remote.head, first).code, 0);
+        assert_eq!(private::finish(&w, &file, &remote.head, &first).code, 0);
         private::session_ends(&w);
         let pushed = remote.teammate_pushes(&w.s);
         private::github(&w, &pushed, common::gitworld::TITLE);
@@ -7627,8 +7619,8 @@ mod review_words {
             start.contains("AC 1 met criterion 1") && start.contains("AC 2 out of scope"),
             "{start}"
         );
-        let again = json!({"acs": [row("1", "missed")], "findings": [private::finding("AC 1 not met", json!({"ac": "AC 1"}))]});
-        assert_eq!(private::finish(&w, &file, &pushed, again).code, 0);
+        let again = json!({"acs": [row("1", "missed")], "findings": [private::finding("AC 1 not met", &json!({"ac": "AC 1"}))]});
+        assert_eq!(private::finish(&w, &file, &pushed, &again).code, 0);
         let review = private::card(&w, private::T3)["review"].clone();
         let shown: Vec<(&str, &str)> = review["acs"]
             .as_array()
@@ -7643,10 +7635,10 @@ mod review_words {
         );
     }
 
-    fn pass_with(findings: Vec<serde_json::Value>) -> (String, serde_json::Value) {
+    fn pass_with(findings: &[serde_json::Value]) -> (String, serde_json::Value) {
         let (w, remote) = private::world();
         let (_, file) = private::begin(&w, private::T1);
-        let end = private::finish(&w, &file, &remote.head, json!({"findings": findings}));
+        let end = private::finish(&w, &file, &remote.head, &json!({"findings": findings}));
         assert_eq!(end.code, 0, "{}", end.err);
         (end.out, private::card(&w, private::T1))
     }
@@ -7663,7 +7655,7 @@ mod review_words {
 
     #[test]
     fn a_finding_already_there_holds_no_ready_to_merge() {
-        let (out, card) = pass_with(vec![private::finding("Old", json!({"existing": true}))]);
+        let (out, card) = pass_with(&[private::finding("Old", &json!({"existing": true}))]);
         assert!(out.contains("0 open finding(s)"), "{out}");
         assert_eq!(card["review"]["findings"][0]["existing"], true, "{card:#}");
         assert!(point_one(&card).is_empty(), "{card:#}");
@@ -7675,16 +7667,16 @@ mod review_words {
 
     #[test]
     fn a_finding_on_a_changed_line_holds_ready_to_merge() {
-        let (out, card) = pass_with(vec![private::finding("New", json!({}))]);
+        let (out, card) = pass_with(&[private::finding("New", &json!({}))]);
         assert!(out.contains("1 open finding(s)"), "{out}");
         assert_eq!(point_one(&card).len(), 1, "{card:#}");
     }
 
     #[test]
     fn one_of_each_holds_for_the_changed_one_only() {
-        let (out, card) = pass_with(vec![
-            private::finding("Old", json!({"existing": true})),
-            private::finding("New", json!({"line": 2})),
+        let (out, card) = pass_with(&[
+            private::finding("Old", &json!({"existing": true})),
+            private::finding("New", &json!({"line": 2})),
         ]);
         assert!(out.contains("1 open finding(s)"), "{out}");
         let held = point_one(&card);
@@ -7705,11 +7697,11 @@ mod review_words {
         column_of(w, "state", tbl, key)
     }
 
-    fn recheck_that_agrees(found: Vec<serde_json::Value>) -> (String, common::World) {
+    fn recheck_that_agrees(found: &[serde_json::Value]) -> (String, common::World) {
         let (w, remote) = private::world();
         let (_, file) = private::begin(&w, private::T1);
-        let first = json!({"findings": [private::finding("Rename it", json!({}))]});
-        assert_eq!(private::finish(&w, &file, &remote.head, first).code, 0);
+        let first = json!({"findings": [private::finding("Rename it", &json!({}))]});
+        assert_eq!(private::finish(&w, &file, &remote.head, &first).code, 0);
         let job = column_of(&w, "owner_job", "pr", "orders#167");
         let by = format!("session:{job}");
         let debate = [
@@ -7740,22 +7732,22 @@ mod review_words {
         let settled = private::session(&w, &words);
         assert_eq!(settled.code, 0, "{}{}", settled.out, settled.err);
         assert_eq!(state_of(&w, "item", &format!("%{F1}")), "agreed");
-        let end = private::finish(&w, &file, &remote.head, json!({"findings": found}));
+        let end = private::finish(&w, &file, &remote.head, &json!({"findings": found}));
         assert_eq!(end.code, 0, "{}", end.err);
         (end.out, w)
     }
 
     #[test]
     fn a_finding_agreed_in_a_pass_that_leaves_it_out_is_done() {
-        let (out, w) = recheck_that_agrees(vec![]);
+        let (out, w) = recheck_that_agrees(&[]);
         assert!(out.ends_with("0 open finding(s)\n"), "{out}");
         assert_eq!(state_of(&w, "item", &format!("%{F1}")), "done");
     }
 
     #[test]
     fn a_finding_agreed_in_a_pass_that_names_it_again_stays_open_and_is_named() {
-        let again = private::finding("Rename it", json!({"earlier": F1}));
-        let (out, w) = recheck_that_agrees(vec![again]);
+        let again = private::finding("Rename it", &json!({"earlier": F1}));
+        let (out, w) = recheck_that_agrees(&[again]);
         assert!(
             out.ends_with(&format!("1 open finding(s): {F1} (Agreed)\n")),
             "{out}"
@@ -7802,15 +7794,15 @@ mod short_passes {
         answers.push(answer(
             &["api", "repos/acme/orders/issues/comments/7001"],
             &[],
-            String::new(),
+            "",
         ));
         answers.extend(
             posted
                 .iter()
-                .map(|id| answer(&["api", COMMENTS], &[], format!("{id}\n"))),
+                .map(|id| answer(&["api", COMMENTS], &[], &format!("{id}\n"))),
         );
         answers.push(main_checks("success"));
-        open_prs_with(&w.s, &[(167, node(167, "bob", TITLE, fields))], answers);
+        open_prs_with(&w.s, &[(167, node(167, "bob", TITLE, &fields))], answers);
     }
 
     fn prw(w: &World, now: &str, words: &[&str]) -> Run {
@@ -8484,7 +8476,7 @@ mod debate_review {
     use serde_json::Value;
 
     fn reviewed_with_finding() -> World {
-        let w = told_on(|w| mine_github_with(w, vec![thread("t-1", "ann", "why?")]));
+        let w = told_on(|w| mine_github_with(w, &[thread("t-1", "ann", "why?")]));
         let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
         db.execute(
             "INSERT INTO serve (name, value) VALUES ('note:privreviewed:orders#167', 'h167')",
@@ -8588,8 +8580,8 @@ mod debate_unread {
         let fields = json!({"headRefOid": head, "headRefName": BRANCH});
         w.s.world(
         &json!({"answers": [
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n".into()),
-            answer(&["api", "graphql"], &["name=orders"], world_for(&[(167, node(167, "me", TITLE, fields))]).to_string()),
+            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
+            answer(&["api", "graphql"], &["name=orders"], &world_for(&[(167, node(167, "me", TITLE, &fields))]).to_string()),
         ]})
         .to_string(),
     );
@@ -8779,15 +8771,15 @@ mod leftovers_locks {
     "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
     const REVIEWS: &str = "repos/acme/orders/pulls/301/reviews";
 
-    fn world(s: &Sandbox, dismissal: Value) {
+    fn world(s: &Sandbox, dismissal: &Value) {
         s.world(
         &json!({"answers": [
             dismissal,
-            answer(&["api", "repos/acme/orders/pulls/301"], &[], r#"{"state":"open","head":"h301","author":"ann","base":"main","default_branch":"main"}"#.into()),
-            answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n".into()),
-            answer(&["api", REVIEWS], &["event=COMMENT"], "9002\n".into()),
-            answer(&["api", &format!("{REVIEWS}/9001")], &[], "{}".into()),
-            answer(&["api", "repos/acme/orders/issues/301/comments"], &[], "7001\n".into()),
+            answer(&["api", "repos/acme/orders/pulls/301"], &[], r#"{"state":"open","head":"h301","author":"ann","base":"main","default_branch":"main"}"#),
+            answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n"),
+            answer(&["api", REVIEWS], &["event=COMMENT"], "9002\n"),
+            answer(&["api", &format!("{REVIEWS}/9001")], &[], "{}"),
+            answer(&["api", "repos/acme/orders/issues/301/comments"], &[], "7001\n"),
         ]})
         .to_string(),
     );
@@ -8799,11 +8791,7 @@ mod leftovers_locks {
     }
 
     fn working() -> Value {
-        answer(
-            &["api", &format!("{REVIEWS}/9001/dismissals")],
-            &[],
-            "{}".into(),
-        )
+        answer(&["api", &format!("{REVIEWS}/9001/dismissals")], &[], "{}")
     }
 
     fn prw(s: &Sandbox, words: &[&str]) -> Run {
@@ -8828,11 +8816,11 @@ mod leftovers_locks {
     fn a_lock_left_on_is_tried_again_at_each_check_and_is_one_error_until_it_is_off() {
         let s = Sandbox::new(PRW);
         s.config(CONFIG);
-        world(&s, working());
+        world(&s, &working());
         let started = prw(&s, &["review", "start-pass", "orders", "301"]);
         assert_eq!(started.code, 0, "{}", started.err);
 
-        world(&s, refusing());
+        world(&s, &refusing());
         let note = s.home().join("note.md");
         std::fs::write(&note, "Nothing outstanding.").unwrap();
         prw(
@@ -8877,7 +8865,7 @@ mod leftovers_locks {
         prw(&s, &["review", "tidy"]);
         assert_eq!(open_errors(&s).len(), 1);
 
-        world(&s, working());
+        world(&s, &working());
         let before = dismissals(&s);
         prw(&s, &["review", "tidy"]);
         assert_eq!(dismissals(&s), before + 1);
@@ -8916,7 +8904,7 @@ mod act_review_post {
     "repos": [{"repo": "acme/orders", "name": "orders", "auto_approve": false}]}"#;
 
     fn world(s: &Sandbox) {
-        world_with(s, no_threads());
+        world_with(s, &no_threads());
     }
 
     fn threads_of_me(bodies: &[&str]) -> Value {
@@ -8931,27 +8919,27 @@ mod act_review_post {
         answer(
             &["api", "graphql"],
             &["reviewThreads(first: 100)"],
-            common::ghworld::threads(nodes),
+            &common::ghworld::threads(nodes),
         )
     }
 
-    fn world_with(s: &Sandbox, threads: Value) {
+    fn world_with(s: &Sandbox, threads: &Value) {
         world_on(s, threads, "main\tmain");
     }
 
-    fn world_on(s: &Sandbox, threads: Value, bases: &str) {
+    fn world_on(s: &Sandbox, threads: &Value, bases: &str) {
         let (base, default_branch) = bases
             .split_once('\t')
             .expect("a base and the default branch");
         s.world(
         &json!({"answers": [
-            answer(&["api", "repos/acme/orders/pulls/301"], &[], json!({"state": "open", "head": "h301", "author": "ann", "base": base, "default_branch": default_branch}).to_string()),
-            answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n".into()),
-            answer(&["api", REVIEWS], &["event=COMMENT"], "9002\n".into()),
-            answer(&["api", REVIEWS], &["event=APPROVE"], "9003\n".into()),
-            answer(&["api", &format!("{REVIEWS}/9001")], &[], "{}".into()),
-            answer(&["api", &format!("{REVIEWS}/9001/dismissals")], &[], "{}".into()),
-            answer(&["api", "repos/acme/orders/issues/301/comments"], &[], "7001\n".into()),
+            answer(&["api", "repos/acme/orders/pulls/301"], &[], &json!({"state": "open", "head": "h301", "author": "ann", "base": base, "default_branch": default_branch}).to_string()),
+            answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n"),
+            answer(&["api", REVIEWS], &["event=COMMENT"], "9002\n"),
+            answer(&["api", REVIEWS], &["event=APPROVE"], "9003\n"),
+            answer(&["api", &format!("{REVIEWS}/9001")], &[], "{}"),
+            answer(&["api", &format!("{REVIEWS}/9001/dismissals")], &[], "{}"),
+            answer(&["api", "repos/acme/orders/issues/301/comments"], &[], "7001\n"),
             threads,
         ]})
         .to_string(),
@@ -9222,11 +9210,11 @@ mod act_review_post {
     }
 
     fn end_with_note(verdict: &str, text: &str) -> (Run, usize) {
-        let (run, all) = end_over(verdict, text, no_threads());
+        let (run, all) = end_over(verdict, text, &no_threads());
         (run, count(&all, "event=APPROVE"))
     }
 
-    fn end_over(verdict: &str, text: &str, threads: Value) -> (Run, Vec<String>) {
+    fn end_over(verdict: &str, text: &str, threads: &Value) -> (Run, Vec<String>) {
         let s = Sandbox::new(PRW);
         s.config(FULL_AUTO);
         world_with(&s, threads);
@@ -9268,7 +9256,7 @@ mod act_review_post {
         answer(
             &["api", "graphql"],
             &["reviewThreads(first: 100)"],
-            common::ghworld::threads(nodes),
+            &common::ghworld::threads(nodes),
         )
     }
 
@@ -9279,7 +9267,7 @@ mod act_review_post {
             ("t2", "roman", Some("ann"), 11),
         ]);
         let note = "**Still open:**\n- Re-run the `OrderIT` job: a flake.\n- [roman's thread](https://github.example/acme/orders/pull/301#discussion_r11) is fixed in the code. roman resolves it.";
-        let (run, all) = end_over("comment", note, threads);
+        let (run, all) = end_over("comment", note, &threads);
         assert_eq!(run.code, 0, "{} {}", run.out, run.err);
         let body = all
             .iter()
@@ -9295,7 +9283,7 @@ mod act_review_post {
     fn a_head_whose_only_line_links_a_resolved_thread_leaves_with_it() {
         let threads = threads_json(&[("t2", "roman", Some("ann"), 11)]);
         let note = "**Still open:**\n- [roman's thread](https://github.example/acme/orders/pull/301#discussion_r11) is fixed. roman resolves it.";
-        let (run, all) = end_over("comment", note, threads);
+        let (run, all) = end_over("comment", note, &threads);
         assert_eq!(run.code, 0, "{} {}", run.out, run.err);
         let body = all
             .iter()
@@ -9309,7 +9297,7 @@ mod act_review_post {
     fn an_approval_is_not_held_by_a_head_whose_only_line_links_a_resolved_thread() {
         let threads = threads_json(&[("t2", "roman", Some("ann"), 11)]);
         let note = "**Still open:**\n- [roman's thread](https://github.example/acme/orders/pull/301#discussion_r11) is fixed. roman resolves it.";
-        let (run, all) = end_over("approve", note, threads);
+        let (run, all) = end_over("approve", note, &threads);
         assert_eq!(run.code, 0, "{} {}", run.out, run.err);
         assert!(all.iter().any(|call| call.contains("APPROVE")), "{all:?}");
     }
@@ -9318,7 +9306,7 @@ mod act_review_post {
     fn a_note_naming_another_reviewers_open_thread_gets_the_head_line_alone() {
         let threads = threads_json(&[("t3", "bo", None, 12)]);
         let note = "**Other reviewers**\n- [bo asks](https://github.example/acme/orders/pull/301#discussion_r12) enum or plain String";
-        let (run, all) = end_over("comment", note, threads);
+        let (run, all) = end_over("comment", note, &threads);
         assert_eq!(run.code, 0, "{} {}", run.out, run.err);
         let body = all
             .iter()
@@ -9345,7 +9333,7 @@ mod act_review_post {
     fn comment_pass_on(bases: &str) -> (String, usize) {
         let s = Sandbox::new(PRW);
         s.config(FULL_AUTO);
-        world_on(&s, no_threads(), bases);
+        world_on(&s, &no_threads(), bases);
         started(&s);
         let run = end(&s, "comment");
         assert_eq!(run.code, 0, "{}", run.err);
@@ -9378,7 +9366,7 @@ mod act_review_post {
     fn an_approve_pass_into_another_branch_is_refused_and_posts_no_approval() {
         let s = Sandbox::new(PRW);
         s.config(FULL_AUTO);
-        world_on(&s, no_threads(), "release\tmain");
+        world_on(&s, &no_threads(), "release\tmain");
         started(&s);
         let run = end(&s, "approve");
         assert_eq!(run.code, 1, "{} {}", run.out, run.err);
@@ -9491,7 +9479,7 @@ mod act_review_post {
     fn request_under(bodies: &[&str]) -> (Run, Vec<String>) {
         let s = Sandbox::new(PRW);
         s.config(FULL_MANUAL);
-        world_with(&s, threads_of_me(bodies));
+        world_with(&s, &threads_of_me(bodies));
         started(&s);
         let done = end(&s, "request");
         let all = posts(&s);

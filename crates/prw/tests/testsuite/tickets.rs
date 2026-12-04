@@ -165,7 +165,7 @@ mod chat {
             card["owner"].as_str().unwrap_or("").starts_with("You"),
             "the row waits for you again: {card}"
         );
-        let id = common::chatworld::open(&server, "Chat", json!({"key": "PRJ-2121"}));
+        let id = common::chatworld::open(&server, "Chat", &json!({"key": "PRJ-2121"}));
         let said = common::chatworld::of_kind(&server, &id, "say");
         assert_eq!(said.len(), 1, "{said:?}");
         assert_eq!(said[0]["text"], reply);
@@ -427,7 +427,7 @@ mod start {
         server.stop();
     }
 
-    fn jira_with_issue(fields: Value) -> FakeJira {
+    fn jira_with_issue(fields: &Value) -> FakeJira {
         let mine = [issue(
             "PRJ-2",
             "Add the thing",
@@ -461,7 +461,7 @@ mod start {
 
     #[test]
     fn a_ticket_that_left_its_sprint_stops_the_session_before_the_push() {
-        let jira = jira_with_issue(json!({"assignee": {"accountId": "me-id"},
+        let jira = jira_with_issue(&json!({"assignee": {"accountId": "me-id"},
         "status": {"name": "In Progress", "statusCategory": {"key": "indeterminate"}},
         "customfield_10020": [{"id": 42, "name": "Sprint 42", "state": "closed"}]}));
         let w = world_of(&jira, &[("acme/orders", "orders")]);
@@ -754,14 +754,14 @@ mod subtasks {
 
     fn asked() -> (World, Server, FakeJira) {
         asked_with(
-            json!({"title": "Nullable flag", "why": "The ticket does not say.", "case": "An old order has no flag.",
+            &json!({"title": "Nullable flag", "why": "The ticket does not say.", "case": "An old order has no flag.",
         "rules": [{"name": "Orders rule", "link": "https://docs.example.test/r1", "says": "Flags default to false."}],
         "today": "The flag is a plain boolean.", "choices": ["Nullable", "Default false"],
         "pick": "b", "pickWhy": "it matches the rule.", "checked": "The rules and the code."}),
         )
     }
 
-    fn asked_with(one: Value) -> (World, Server, FakeJira) {
+    fn asked_with(one: &Value) -> (World, Server, FakeJira) {
         let (w, jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve_at(&w, "t", T0);
         let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
@@ -1240,7 +1240,7 @@ mod tickets_auto {
         answer(
             &["api", "graphql"],
             &[&format!("key={key}")],
-            json!({"data": {"repository": {"refs": {"nodes": nodes}}}}).to_string(),
+            &json!({"data": {"repository": {"refs": {"nodes": nodes}}}}).to_string(),
         )
     }
 
@@ -1258,7 +1258,7 @@ mod tickets_auto {
         );
         open_prs_with(
             &w.s,
-            &[(22, node(22, "me", "PRJ-22 Do the thing", json!({})))],
+            &[(22, node(22, "me", "PRJ-22 Do the thing", &json!({})))],
             vec![
                 branches("PRJ-21", &["feature/prj-21-void"]),
                 branches("PRJ-23", &["PRJ-230-other"]),
@@ -1346,7 +1346,7 @@ mod tickets_branch_errors {
         let mut more = vec![answer(
             &["api", "graphql"],
             &["name=orders", "refPrefix"],
-            refs(&["feature/prj-2-void"]),
+            &refs(&["feature/prj-2-void"]),
         )];
         for repo in ["ops", "billing"] {
             let name = format!("name={repo}");
@@ -1354,7 +1354,7 @@ mod tickets_branch_errors {
                 json!({"args": ["api", "graphql"], "has": [name, "refPrefix"], "stdout": "",
                 "stderr": "HTTP 502", "code": 1})
             } else {
-                answer(&["api", "graphql"], &[&name, "refPrefix"], refs(&[]))
+                answer(&["api", "graphql"], &[&name, "refPrefix"], &refs(&[]))
             });
         }
         open_prs_with(&w.s, &[] as &[(u32, Value)], more);
@@ -1467,7 +1467,7 @@ mod tickets_choose {
         .to_string()
     }
 
-    fn choice(id: &str, question: u32, choice: Value) -> Value {
+    fn choice(id: &str, question: u32, choice: &Value) -> Value {
         json!({"key": KEY, "id": id, "question": question, "choice": choice})
     }
 
@@ -1490,7 +1490,7 @@ mod tickets_choose {
         let none = post(
             &server,
             "/api/tickets/choose",
-            &choice("toolu_1", 0, json!(1)),
+            &choice("toolu_1", 0, &json!(1)),
         );
         assert_eq!(none["ok"], false, "{none}");
 
@@ -1503,10 +1503,10 @@ mod tickets_choose {
         assert_eq!(dialog["multi"], false);
 
         for body in [
-            choice("toolu_9", 0, json!(1)),
-            choice("toolu_1", 3, json!(1)),
-            choice("toolu_1", 0, json!(2)),
-            choice("toolu_1", 0, json!("1")),
+            choice("toolu_9", 0, &json!(1)),
+            choice("toolu_1", 3, &json!(1)),
+            choice("toolu_1", 0, &json!(2)),
+            choice("toolu_1", 0, &json!("1")),
         ] {
             let refused = post(&server, "/api/tickets/choose", &body);
             assert_eq!(refused["ok"], false, "{body}: {refused}");
@@ -1516,7 +1516,7 @@ mod tickets_choose {
         let sent = post(
             &server,
             "/api/tickets/choose",
-            &choice("toolu_1", 0, json!(1)),
+            &choice("toolu_1", 0, &json!(1)),
         );
         assert_eq!(sent["ok"], true, "{sent}");
         assert!(
@@ -1528,7 +1528,7 @@ mod tickets_choose {
         let again = post(
             &server,
             "/api/tickets/choose",
-            &choice("toolu_1", 0, json!(0)),
+            &choice("toolu_1", 0, &json!(0)),
         );
         assert_eq!(again["ok"], false, "{again}");
 
@@ -1542,7 +1542,7 @@ mod tickets_choose {
         let several = post(
             &server,
             "/api/tickets/choose",
-            &choice("toolu_2", 0, json!(0)),
+            &choice("toolu_2", 0, &json!(0)),
         );
         assert_eq!(several["ok"], false, "{several}");
         assert!(several["message"].as_str().unwrap().contains("window"));
@@ -2608,7 +2608,7 @@ mod tickets_first_pr {
         };
 
         w.s.world(
-            &json!({"answers": [answer(&["pr", "create"], &[], format!("{URL}\n"))]}).to_string(),
+            &json!({"answers": [answer(&["pr", "create"], &[], &format!("{URL}\n"))]}).to_string(),
         );
         let early = said("Add the void flag");
         assert_eq!(early.code, 2, "{}", early.out);
@@ -2649,8 +2649,8 @@ mod tickets_first_pr {
 
         w.s.world(
             &json!({"answers": [
-                answer(&["pr", "list"], &[], format!("{URL}\n")),
-                answer(&["pr", "create"], &[], format!("{URL}\n")),
+                answer(&["pr", "list"], &[], &format!("{URL}\n")),
+                answer(&["pr", "create"], &[], &format!("{URL}\n")),
             ]})
             .to_string(),
         );
@@ -2664,7 +2664,7 @@ mod tickets_first_pr {
             167,
             "me",
             "[PRJ-10] Add the void flag",
-            json!({"headRefName": KEY}),
+            &json!({"headRefName": KEY}),
         );
         open_prs_with(&w.s, &[(167, pr)], vec![]);
         check(&w, "2026-11-02T09:05:00Z");
@@ -2686,8 +2686,8 @@ mod tickets_first_pr {
         assert_eq!(say(&w, me, &["step", KEY, "test"]).code, 0);
         w.s.world(
             &json!({"answers": [
-                answer(&["pr", "create"], &[], format!("{URL}\n")),
-                answer(&["pr", "edit"], &[], String::new()),
+                answer(&["pr", "create"], &[], &format!("{URL}\n")),
+                answer(&["pr", "edit"], &[], ""),
             ]})
             .to_string(),
         );
@@ -2749,7 +2749,7 @@ mod tickets_first_pr {
             167,
             "me",
             "[PRJ-10] Better title",
-            json!({"headRefName": KEY}),
+            &json!({"headRefName": KEY}),
         );
         open_prs_with(&w.s, &[(167, pr)], vec![]);
         check(&w, "2026-11-02T09:05:00Z");
@@ -2793,7 +2793,7 @@ mod tickets_first_pr {
         std::fs::write(&text, "x\n").unwrap();
         let t = text.to_str().unwrap();
         w.s.world(
-            &json!({"answers": [answer(&["pr", "create"], &[], format!("{URL}\n"))]}).to_string(),
+            &json!({"answers": [answer(&["pr", "create"], &[], &format!("{URL}\n"))]}).to_string(),
         );
         let run = say(
             &w,
@@ -2885,8 +2885,8 @@ mod tickets_first_pr {
         assert_eq!(lost.code, 0, "{}", lost.err);
         w.s.world(
             &json!({"answers": [
-                answer(&["pr", "list"], &[], String::new()),
-                answer(&["pr", "create"], &[], format!("{URL}\n")),
+                answer(&["pr", "list"], &[], ""),
+                answer(&["pr", "create"], &[], &format!("{URL}\n")),
             ]})
             .to_string(),
         );
@@ -3385,8 +3385,8 @@ mod tickets_first_pr {
         );
         w.s.world(
             &json!({"answers": [
-                answer(&["pr", "list"], &[], String::new()),
-                answer(&["pr", "create"], &[], format!("{URL}\n")),
+                answer(&["pr", "list"], &[], ""),
+                answer(&["pr", "create"], &[], &format!("{URL}\n")),
             ]})
             .to_string(),
         );
@@ -4164,7 +4164,7 @@ mod tickets_jira {
                     167,
                     "me",
                     "PRJ-2 Add the thing",
-                    json!({"merged": merged, "closed": merged}),
+                    &json!({"merged": merged, "closed": merged}),
                 ),
             )],
         );
@@ -4280,7 +4280,7 @@ mod tickets_jira {
         let jira = start(&routes);
         let s = sandbox(
             &jira,
-            moves(("Pending", "auto"), ("—", "auto"), ("—", "auto")),
+            &moves(("Pending", "auto"), ("—", "auto"), ("—", "auto")),
         );
         session_planned(&s);
         pr(&s, false);
@@ -4362,7 +4362,7 @@ mod tickets_jira {
         let jira = start(&routes);
         let s = sandbox(
             &jira,
-            moves(
+            &moves(
                 ("Pending", "auto"),
                 ("Closed", "auto"),
                 ("Ready to Test", "ask"),
@@ -4473,7 +4473,7 @@ mod tickets_jira {
         let jira = start(&routes);
         let s = sandbox(
             &jira,
-            moves(
+            &moves(
                 ("Pending", "auto"),
                 ("Closed", "auto"),
                 ("Ready to Test", "ask"),
@@ -4549,7 +4549,7 @@ mod tickets_jira {
         let jira = start(&routes);
         let s = sandbox(
             &jira,
-            moves(("—", "auto"), ("Closed", "auto"), ("Ready to Test", "auto")),
+            &moves(("—", "auto"), ("Closed", "auto"), ("Ready to Test", "auto")),
         );
         let work = s.state().join("tickets").join("PRJ-2");
         std::fs::create_dir_all(&work).unwrap();
@@ -4674,7 +4674,7 @@ mod tickets_jira {
             let jira = start(&routes);
             let s = sandbox(
                 &jira,
-                moves(("—", "auto"), ("—", "auto"), ("Ready to Test", "auto")),
+                &moves(("—", "auto"), ("—", "auto"), ("Ready to Test", "auto")),
             );
             merged(&s);
             check(&s);
@@ -4728,7 +4728,7 @@ mod tickets_jira {
             let jira = start(&routes);
             let s = sandbox(
                 &jira,
-                moves(("—", "auto"), ("—", "auto"), ("Ready to Test", "auto")),
+                &moves(("—", "auto"), ("—", "auto"), ("Ready to Test", "auto")),
             );
             merged(&s);
             check(&s);
@@ -4781,7 +4781,7 @@ mod tickets_jira {
             let jira = start(&routes);
             let s = sandbox(
                 &jira,
-                moves(("—", "auto"), ("—", "auto"), ("Ready to Test", how)),
+                &moves(("—", "auto"), ("—", "auto"), ("Ready to Test", how)),
             );
             merged(&s);
             check(&s);
@@ -4840,7 +4840,7 @@ mod tickets_jira {
             let jira = start(&routes);
             let s = sandbox(
                 &jira,
-                moves(("Pending", "ask"), ("—", "auto"), ("—", "auto")),
+                &moves(("Pending", "ask"), ("—", "auto"), ("—", "auto")),
             );
             session_planned(&s);
             pr(&s, false);
@@ -4905,7 +4905,7 @@ mod tickets_jira {
         let jira = start(&routes);
         let s = sandbox(
             &jira,
-            moves(("Pending", "auto"), ("—", "auto"), ("—", "auto")),
+            &moves(("Pending", "auto"), ("—", "auto"), ("—", "auto")),
         );
         session_planned(&s);
         pr(&s, false);
@@ -5027,7 +5027,7 @@ mod tickets_jira {
         let jira = start(&routes);
         let s = sandbox(
             &jira,
-            moves(("—", "auto"), ("—", "auto"), ("Ready to Test", "ask")),
+            &moves(("—", "auto"), ("—", "auto"), ("Ready to Test", "ask")),
         );
         (jira, s)
     }
@@ -5093,7 +5093,7 @@ mod tickets_jira {
         let jira = start(&routes);
         let s = sandbox(
             &jira,
-            moves(("—", "auto"), ("—", "auto"), ("Ready to Test", how)),
+            &moves(("—", "auto"), ("—", "auto"), ("Ready to Test", how)),
         );
         session_planned(&s);
         pr(&s, false);
@@ -5122,13 +5122,13 @@ mod tickets_jira {
             167,
             "me",
             "PRJ-2 Add the thing",
-            json!({"merged": true, "closed": true, "mergeCommit": {"oid": "m167abc1234"},
+            &json!({"merged": true, "closed": true, "mergeCommit": {"oid": "m167abc1234"},
                 "mergedAt": "2026-11-12T10:33:00Z"}),
         );
         open_prs_with(
             s,
             &[(167, merged)],
-            vec![commit_checks("m167abc1234", runs)],
+            vec![commit_checks("m167abc1234", &runs)],
         );
     }
 
@@ -5470,13 +5470,13 @@ mod tickets_jira {
                 167,
                 "me",
                 "PRJ-2 Add the thing",
-                json!({"merged": true, "closed": true, "mergeCommit": {"oid": "cf2f95c1234"},
+                &json!({"merged": true, "closed": true, "mergeCommit": {"oid": "cf2f95c1234"},
                     "mergedAt": "2026-11-16T14:46:00Z"}),
             );
             open_prs_with(
                 &s,
                 &[(167, merged)],
-                vec![commit_checks("cf2f95c1234", runs)],
+                vec![commit_checks("cf2f95c1234", &runs)],
             );
             at_moving(&s);
             let run = s.prw_with(&env, "", &["check", "--once", "--json"]);
@@ -5542,7 +5542,7 @@ mod tickets_jira {
         let jira = start(&routes);
         let s = sandbox(
             &jira,
-            moves(("—", "auto"), ("—", "auto"), ("Ready to Test", "auto")),
+            &moves(("—", "auto"), ("—", "auto"), ("Ready to Test", "auto")),
         );
         at_moving(&s);
         merged_with_run(&s, "none");
@@ -5618,7 +5618,7 @@ mod tickets_jira {
         let jira = start(&routes);
         let s = sandbox(
             &jira,
-            moves(("—", "auto"), ("Closed", "auto"), ("Ready to Test", "ask")),
+            &moves(("—", "auto"), ("Closed", "auto"), ("Ready to Test", "ask")),
         );
         at_moving(&s);
         merged_with_run(&s, "success");
@@ -5687,7 +5687,7 @@ mod tickets_jira {
         let jira = start(&subtask_routes(("Pending", "indeterminate")));
         let s = sandbox(
             &jira,
-            moves(("—", "auto"), ("Closed", "ask"), ("Ready to Test", "ask")),
+            &moves(("—", "auto"), ("Closed", "ask"), ("Ready to Test", "ask")),
         );
         merged_with_run(&s, "success");
         check(&s);
@@ -5724,7 +5724,7 @@ mod tickets_jira {
         let jira = start(&subtask_routes(("Closed", "done")));
         let s = sandbox(
             &jira,
-            moves(("—", "auto"), ("Closed", "auto"), ("Ready to Test", "ask")),
+            &moves(("—", "auto"), ("Closed", "auto"), ("Ready to Test", "ask")),
         );
         for (event, by) in [
             ("plan", "session:t"),
@@ -5763,7 +5763,7 @@ mod tickets_jira {
         let jira = start(&routes);
         let s = sandbox(
             &jira,
-            moves(("—", "auto"), ("Closed", "auto"), ("Ready to Test", "auto")),
+            &moves(("—", "auto"), ("Closed", "auto"), ("Ready to Test", "auto")),
         );
         at_moving(&s);
         merged_with_run(&s, "success");
@@ -5835,7 +5835,7 @@ mod tickets_jira {
             167,
             "me",
             "PRJ-2 Add the thing",
-            json!({"merged": true, "closed": true, "mergeCommit": {"oid": "m167abc1234"},
+            &json!({"merged": true, "closed": true, "mergeCommit": {"oid": "m167abc1234"},
                 "mergedAt": "2026-11-12T10:33:00Z"}),
         );
         open_prs_with(&s, &[(167, node)], vec![]);
@@ -6081,7 +6081,7 @@ mod tickets_jira {
         } else {
             (("—", "auto"), row)
         };
-        let s = sandbox_full(&jira, moves(("—", "auto"), merge, story), full);
+        let s = sandbox_full(&jira, &moves(("—", "auto"), merge, story), full);
         merged(&s);
         (jira, s)
     }
@@ -6161,7 +6161,7 @@ mod tickets_jira {
         if let Some((status, how)) = hand {
             rows["hand"] = json!({"status": status, "how": how});
         }
-        let s = sandbox_full(&jira, rows, false);
+        let s = sandbox_full(&jira, &rows, false);
         if let Some(line) = plan_line {
             let work = s.state().join("tickets").join("PRJ-2");
             std::fs::create_dir_all(&work).unwrap();
@@ -6524,7 +6524,7 @@ mod tickets_jira {
         let jira = start(&routes);
         let row = json!({"start": {"status": to, "how": "auto"}, "pr": {"status": "—", "how": "auto"},
         "merge": {"status": "—", "how": "auto"}, "story": {"status": "—", "how": "auto"}});
-        let s = sandbox(&jira, row);
+        let s = sandbox(&jira, &row);
         session_planned(&s);
         (jira, s)
     }
@@ -6913,7 +6913,7 @@ mod tickets_my_session {
             "pageInfo": {"hasNextPage": false, "endCursor": null}}}}})
         .to_string()
         };
-        let by_ana = (40, node(40, "ana", "PRJ-3 Do the thing", json!({})));
+        let by_ana = (40, node(40, "ana", "PRJ-3 Do the thing", &json!({})));
         open_prs_with(
             &w.s,
             &[by_ana],
@@ -6921,9 +6921,9 @@ mod tickets_my_session {
                 answer(
                     &["api", "graphql"],
                     &["name=orders", "refPrefix"],
-                    refs(&["feature/prj-2-void", "feature/prj-20-other"]),
+                    &refs(&["feature/prj-2-void", "feature/prj-20-other"]),
                 ),
-                answer(&["api", "graphql"], &["name=ops", "refPrefix"], refs(&[])),
+                answer(&["api", "graphql"], &["name=ops", "refPrefix"], &refs(&[])),
             ],
         );
         check(&w, "2026-11-02T09:10:00Z");
@@ -7238,7 +7238,7 @@ mod tickets_on_it {
         };
         assert_eq!(ctl("claim-ticket").code, 0);
         assert_eq!(kept(&w, "PRJ-2121")["state"], "not_yours");
-        let by_ana = (40, node(40, "ana", "PRJ-2121 Do the thing", json!({})));
+        let by_ana = (40, node(40, "ana", "PRJ-2121 Do the thing", &json!({})));
         open_prs_with(&w.s, &[by_ana], vec![]);
         check(&w, LATER);
         let refused = ctl("unclaim-ticket");
@@ -8278,7 +8278,7 @@ mod tickets_parts {
         std::fs::write(&message, "Add the ops side of the void flag\n").unwrap();
         std::fs::write(&body, "What: the ops side.\nWhy: PRJ-10.\n").unwrap();
         w.s.world(
-            &json!({"answers": [answer(&["pr", "create"], &[], format!("{URL}\n"))]}).to_string(),
+            &json!({"answers": [answer(&["pr", "create"], &[], &format!("{URL}\n"))]}).to_string(),
         );
         let words = [
             "pr-staged",
@@ -8313,24 +8313,24 @@ mod tickets_parts {
         assert_eq!(remote.file_of(&w.s, KEY, "ops.txt"), "the ops side");
 
         let (theirs, ours) = (
-            node(167, "me", "PRJ-10 The orders side", json!({})),
-            node(168, "me", "[PRJ-10] Add the ops side", json!({})),
+            node(167, "me", "PRJ-10 The orders side", &json!({})),
+            node(168, "me", "[PRJ-10] Add the ops side", &json!({})),
         );
         let ops = vec![
             answer(
                 &["api", "repos/acme/ops/pulls?state=open&per_page=100"],
                 &[],
-                "168\n".into(),
+                "168\n",
             ),
             answer(
                 &["api", "graphql"],
                 &["name=ops"],
-                world_for(&[(168, ours)]).to_string(),
+                &world_for(&[(168, ours)]).to_string(),
             ),
             answer(
                 &["api", "graphql"],
                 &["refPrefix"],
-                json!({"data": {"repository": {"refs": {"nodes": []}}}}).to_string(),
+                &json!({"data": {"repository": {"refs": {"nodes": []}}}}).to_string(),
             ),
         ];
         open_prs_with(&w.s, &[(167, theirs)], ops);
@@ -8396,8 +8396,8 @@ mod tickets_parts {
         std::fs::write(&body, "What: the ops side.\n").unwrap();
         w.s.world(
             &json!({"answers": [
-                answer(&["pr", "create"], &[], format!("{URL}\n")),
-                answer(&["pr", "edit"], &[], String::new()),
+                answer(&["pr", "create"], &[], &format!("{URL}\n")),
+                answer(&["pr", "edit"], &[], ""),
             ]})
             .to_string(),
         );
@@ -8584,7 +8584,7 @@ mod tickets_round {
         row(w, "PRJ-3001")["card"]["questions"][0].clone()
     }
 
-    fn mark(server: &common::server::Server, marks: Value) -> Value {
+    fn mark(server: &common::server::Server, marks: &Value) -> Value {
         post(
             server,
             "/api/tickets/mark",
@@ -8620,12 +8620,12 @@ mod tickets_round {
             json!([{"n": 1, "accept": true}]),
             json!([{"n": 1, "text": "  "}]),
         ] {
-            let refused = mark(&server, bad.clone());
+            let refused = mark(&server, &bad.clone());
             assert_eq!(refused["ok"], false, "{bad}: {refused}");
         }
         assert_eq!(card(&w)["left"], 2);
 
-        let one = mark(&server, json!([{"n": 0, "accept": true}]));
+        let one = mark(&server, &json!([{"n": 0, "accept": true}]));
         assert_eq!(one["ok"], true, "{one}");
         let shown = card(&w);
         assert_eq!(
@@ -8640,12 +8640,12 @@ mod tickets_round {
         let typed = || std::fs::read_to_string(w.log("round")).unwrap_or_default();
         assert!(!typed().contains("round of questions"), "told too early");
 
-        let cleared = mark(&server, json!([{"n": 0, "clear": true}]));
+        let cleared = mark(&server, &json!([{"n": 0, "clear": true}]));
         assert_eq!(cleared["ok"], true, "{cleared}");
         assert_eq!(card(&w)["round"][0]["said"], "");
-        mark(&server, json!([{"n": 0, "accept": true}]));
+        mark(&server, &json!([{"n": 0, "accept": true}]));
 
-        let last = mark(&server, json!([{"n": 1, "text": "In the orders table"}]));
+        let last = mark(&server, &json!([{"n": 1, "text": "In the orders table"}]));
         assert_eq!(last["ok"], true, "{last}");
         assert!(common::wait(|| typed().contains("round of questions")));
         let told = typed();
@@ -8676,7 +8676,7 @@ mod tickets_round {
         let typed = || std::fs::read_to_string(w.log("round")).unwrap_or_default();
         let marked = mark(
             &server,
-            json!([{"n": 0, "accept": true}, {"n": 1, "text": "In the orders table"}]),
+            &json!([{"n": 0, "accept": true}, {"n": 1, "text": "In the orders table"}]),
         );
         assert_eq!(marked["ok"], true, "{marked}");
         assert!(common::wait(|| typed().contains("round of questions")));
@@ -8696,7 +8696,7 @@ mod tickets_round {
             "Your answer: In the orders table"
         );
         assert_eq!(shown["left"], 0, "{shown}");
-        let more = mark(&server, json!([{"n": 1, "text": "In orders"}]));
+        let more = mark(&server, &json!([{"n": 1, "text": "In orders"}]));
         assert_eq!(more["ok"], true, "{more}");
         assert!(common::wait(|| typed()
             .matches("round of questions")
@@ -8727,10 +8727,10 @@ mod tickets_round {
             ],
         );
         assert_eq!(said.code, 0, "{}", said.err);
-        mark(&server, json!([{"n": 0, "text": "mine"}]));
+        mark(&server, &json!([{"n": 0, "text": "mine"}]));
         let all = mark(
             &server,
-            json!([{"n": 0, "accept": true}, {"n": 1, "accept": true}]),
+            &json!([{"n": 0, "accept": true}, {"n": 1, "accept": true}]),
         );
         assert_eq!(all["ok"], true, "{all}");
         let typed = || std::fs::read_to_string(w.log("round")).unwrap_or_default();
@@ -8753,7 +8753,7 @@ mod tickets_round {
         );
         assert_eq!(gone.code, 0, "{}", gone.err);
         assert_eq!(card(&w), json!(null));
-        let late = mark(&server, json!([{"n": 0, "accept": true}]));
+        let late = mark(&server, &json!([{"n": 0, "accept": true}]));
         assert_eq!(late["ok"], false, "{late}");
 
         assert_eq!(say(&w, the_id(), &["ask", "PRJ-3001", "Plain?"]).code, 0);
@@ -8786,16 +8786,16 @@ mod tickets_round {
         let (w, _jira) = setup(&[ticket("PRJ-3001", "Add the void flag")]);
         let server = serve(&w, "round");
         round(&w, &[]);
-        let first = mark(&server, json!([{"n": 0, "accept": true}]));
+        let first = mark(&server, &json!([{"n": 0, "accept": true}]));
         assert_eq!(first["ok"], true, "the first answer is kept: {first}");
 
-        let refused = mark(&server, json!([{"n": 1, "text": "In the orders table"}]));
+        let refused = mark(&server, &json!([{"n": 1, "text": "In the orders table"}]));
         assert_eq!(refused["ok"], false, "{refused}");
         assert!(
             refused["message"].as_str().unwrap().contains("no session"),
             "{refused}"
         );
-        let again = mark(&server, json!([{"n": 1, "text": "In the orders table"}]));
+        let again = mark(&server, &json!([{"n": 1, "text": "In the orders table"}]));
         assert_eq!(
             again["ok"], false,
             "the last answer was not kept: it sends again: {again}"
@@ -8893,9 +8893,9 @@ mod tickets_start_button {
                 answer(
                     &["api", "graphql"],
                     &["key=PRJ-7"],
-                    nodes(&["feature/prj-7-void"]),
+                    &nodes(&["feature/prj-7-void"]),
                 ),
-                answer(&["api", "graphql"], &["key=PRJ-8"], nodes(&[])),
+                answer(&["api", "graphql"], &["key=PRJ-8"], &nodes(&[])),
             ],
         );
         common::ticketworld::check(&w, "2026-11-02T09:01:00Z");
@@ -10500,7 +10500,7 @@ pub(crate) mod claimed_ticket {
         let w = World::new(crate::fix::pr_fix::CONFIG);
         common::auto_on(&w.s, "orders#167");
         let remote = remote(&w.s);
-        github(&w, &remote, json!({}));
+        github(&w, &remote, &json!({}));
         let run = prw(&w, T0, &["check", "--once"]);
         assert_eq!(run.code, 0, "{}", run.err);
         let job = kept(&w.s, "orders#167")["job"]
@@ -10690,7 +10690,7 @@ pub(crate) mod claimed_ticket {
     fn a_claim_by_a_session_pr_watch_started_keeps_the_fix_session_off_the_pr() {
         let w = World::new(crate::fix::pr_fix::CONFIG);
         let remote = remote(&w.s);
-        github(&w, &remote, json!({}));
+        github(&w, &remote, &json!({}));
         assert_eq!(prw(&w, T0, &["check", "--once"]).code, 0);
         let job = kept(&w.s, "orders#167")["job"]
             .as_str()
@@ -10754,7 +10754,7 @@ pub(crate) mod claimed_ticket {
         const T81: &str = "2026-11-02T11:21:00Z";
         let w = World::new(crate::fix::pr_fix::CONFIG);
         let remote = remote(&w.s);
-        github(&w, &remote, json!({}));
+        github(&w, &remote, &json!({}));
         assert_eq!(prw(&w, T0, &["check", "--once"]).code, 0);
         let job = kept(&w.s, "orders#167")["job"]
             .as_str()
@@ -11081,7 +11081,7 @@ pub(crate) mod claimed_ticket {
         let w = World::new(crate::fix::pr_fix::CONFIG);
         common::auto_on(&w.s, "orders#167");
         let remote = remote(&w.s);
-        github(&w, &remote, json!({}));
+        github(&w, &remote, &json!({}));
         let session = yours(&w, "ORD-5 void flag", &w.folder("elsewhere"));
         let run = prw(&w, T0, &["check", "--once"]);
         assert_eq!(run.code, 0, "{}", run.err);
@@ -11116,7 +11116,7 @@ pub(crate) mod claimed_ticket {
         let w = World::new(crate::fix::pr_fix::CONFIG);
         common::auto_on(&w.s, "orders#167");
         let remote = remote(&w.s);
-        github(&w, &remote, json!({}));
+        github(&w, &remote, &json!({}));
         assert_eq!(prw(&w, T0, &["check", "--once"]).code, 0);
         let job = kept(&w.s, "orders#167")["job"]
             .as_str()
@@ -11174,13 +11174,13 @@ mod leftovers_story {
                 "comments": {"nodes": [{"author": {"login": "me"}, "body": "Rename it."}]}});
             let extra = json!({"headRefName": branch, "baseRefName": base, "merged": merged, "closed": *merged,
                 "reviewThreads": {"nodes": vec![thread; *threads]}});
-            (*number, node(*number, "me", &format!("{KEY} Do the thing"), extra))
+            (*number, node(*number, "me", &format!("{KEY} Do the thing"), &extra))
         })
         .collect();
         let none = answer(
             &["api", "graphql"],
             &["refPrefix"],
-            json!({"data": {"repository": {"refs": {"nodes": []}}}}).to_string(),
+            &json!({"data": {"repository": {"refs": {"nodes": []}}}}).to_string(),
         );
         open_prs_with(&w.s, &nodes, vec![none]);
     }
@@ -11277,19 +11277,19 @@ mod leftovers_story {
         let none = answer(
             &["api", "graphql"],
             &["refPrefix"],
-            json!({"data": {"repository": {"refs": {"nodes": []}}}}).to_string(),
+            &json!({"data": {"repository": {"refs": {"nodes": []}}}}).to_string(),
         );
         let closed = node(
             167,
             "me",
             &format!("{KEY} Do the thing"),
-            json!({"headRefName": "feature/a", "closed": true}),
+            &json!({"headRefName": "feature/a", "closed": true}),
         );
         let merged = node(
             168,
             "me",
             &format!("{KEY} Do the thing"),
-            json!({"headRefName": "feature/b", "merged": true, "closed": true}),
+            &json!({"headRefName": "feature/b", "merged": true, "closed": true}),
         );
         open_prs_with(&w.s, &[(167, closed), (168, merged)], vec![none]);
         check_with(&w, &at(2), "story");
@@ -11910,7 +11910,7 @@ mod tickets_reopen {
         std::fs::write(&body, "What: the fix.\nWhy: PRJ-2.\n").unwrap();
         let url = "https://github.com/acme/orders/pull/168";
         w.s.world(
-            &json!({"answers": [answer(&["pr", "create"], &[], format!("{url}\n"))]}).to_string(),
+            &json!({"answers": [answer(&["pr", "create"], &[], &format!("{url}\n"))]}).to_string(),
         );
         let opened = say(
             &w,
@@ -11965,8 +11965,8 @@ mod tickets_reopen {
         let (w, _remote) = merged(&jira);
         check(&w, T0);
         let server = serve_at(&w, "chat", MORE);
-        open_started(&server, "Chat", json!({"key": KEY}));
-        open_started(&server, "Chat", json!({"key": "PRJ-9"}));
+        open_started(&server, "Chat", &json!({"key": KEY}));
+        open_started(&server, "Chat", &json!({"key": "PRJ-9"}));
         let (mine, theirs) = (
             session_id(Kind::Chat, KEY, "", ""),
             session_id(Kind::Chat, "PRJ-9", "", ""),
@@ -12000,8 +12000,8 @@ mod tickets_reopen {
         let (w, _remote) = merged(&jira);
         check(&w, T0);
         let server = serve_at(&w, "chat", MORE);
-        let id = open_started(&server, "Chat", json!({"key": KEY}));
-        open_started(&server, "Chat", json!({"key": "PRJ-9"}));
+        let id = open_started(&server, "Chat", &json!({"key": KEY}));
+        open_started(&server, "Chat", &json!({"key": "PRJ-9"}));
         let (mine, theirs) = (
             session_id(Kind::Chat, KEY, "", ""),
             session_id(Kind::Chat, "PRJ-9", "", ""),
@@ -12062,7 +12062,7 @@ mod tickets_reopen {
         check(&w, T0);
         assert_eq!(kept(&w, KEY)["state"], "done");
         let server = serve_at(&w, "chat", MORE);
-        open_started(&server, "Chat", json!({"key": KEY}));
+        open_started(&server, "Chat", &json!({"key": KEY}));
         let mine = session_id(Kind::Chat, KEY, "", "");
         assert!(wait(|| w.session(mine).is_some()));
         server.stop();
@@ -12164,7 +12164,7 @@ mod tickets_new_comment {
             "content": [{"type": "text", "text": text}]}]})
     }
 
-    fn comment(id: &str, (account, name): (&str, &str), at: &str, body: Value) -> Value {
+    fn comment(id: &str, (account, name): (&str, &str), at: &str, body: &Value) -> Value {
         json!({"id": id, "created": at, "author": {"accountId": account, "displayName": name}, "body": body})
     }
 
@@ -12173,12 +12173,12 @@ mod tickets_new_comment {
             id,
             ("ana-id", "Ana Lopes"),
             at,
-            doc("Please look at the null case"),
+            &doc("Please look at the null case"),
         )
     }
 
     fn mine(id: &str, at: &str) -> Value {
-        comment(id, ("me-id", "Me"), at, doc("Fixed, thanks"))
+        comment(id, ("me-id", "Me"), at, &doc("Fixed, thanks"))
     }
 
     fn jira(pages: &[Vec<Value>], comments: &[(&str, Vec<Value>)]) -> FakeJira {
@@ -12287,7 +12287,7 @@ mod tickets_new_comment {
             "12",
             ("ana-id", "Ana Lopes"),
             AT_0905,
-            json!({"type": "doc", "version": 1, "content": [{"type": "paragraph", "content": [
+            &json!({"type": "doc", "version": 1, "content": [{"type": "paragraph", "content": [
                 {"type": "mention", "attrs": {"id": "me-id", "text": "@Me"}},
                 {"type": "text", "text": " can you take this?"}]}]}),
         );
@@ -12304,7 +12304,7 @@ mod tickets_new_comment {
             "31",
             ("me-id", "Me"),
             AT_0905,
-            json!({"type": "doc", "version": 1, "content": [{"type": "heading", "attrs": {"level": 4},
+            &json!({"type": "doc", "version": 1, "content": [{"type": "heading", "attrs": {"level": 4},
                 "content": [{"type": "text", "text": "Status"}]}]}),
         );
         let recorded = ana("33", AT_0905);
@@ -12490,7 +12490,7 @@ mod tickets_new_comment {
         check(&w, T1);
         assert!(amber(&w, KEY));
         let server = serve_at(&w, "chat", T1);
-        let id = open(&server, "Chat", json!({"key": KEY}));
+        let id = open(&server, "Chat", &json!({"key": KEY}));
         let told: Vec<Value> = thread(&server, &id)
             .into_iter()
             .filter(|one| one["fields"]["from"] == "Jira")
@@ -12507,7 +12507,7 @@ mod tickets_new_comment {
             "{text}"
         );
         assert_eq!(told[0]["fields"]["comment"], "11");
-        assert_eq!(open(&server, "Chat", json!({"key": KEY})), id);
+        assert_eq!(open(&server, "Chat", &json!({"key": KEY})), id);
         let again = thread(&server, &id)
             .iter()
             .filter(|one| one["fields"]["from"] == "Jira")
@@ -12531,9 +12531,9 @@ mod tickets_new_comment {
                 .filter(|one| one["fields"]["from"] == "Jira")
                 .count()
         };
-        let on_pr = open(&server, "Chat", json!({"pr": "orders#186", "key": KEY}));
+        let on_pr = open(&server, "Chat", &json!({"pr": "orders#186", "key": KEY}));
         assert_eq!(from_jira(&on_pr), 0, "a chat on a PR is not the ticket's");
-        let on_ticket = open(&server, "Chat", json!({"key": KEY}));
+        let on_ticket = open(&server, "Chat", &json!({"key": KEY}));
         assert_eq!(from_jira(&on_ticket), 1, "the ticket's own chat names it");
         server.stop();
         assert!(!amber(&w, KEY), "opening the ticket's chat clears it");
@@ -12552,7 +12552,7 @@ mod tickets_new_comment {
                 .filter(|one| one["fields"]["from"] == "Jira")
                 .count()
         };
-        let on_question = open(&server, "Chat", json!({"key": KEY, "question": "q1"}));
+        let on_question = open(&server, "Chat", &json!({"key": KEY, "question": "q1"}));
         assert_eq!(
             from_jira(&on_question),
             0,
@@ -12626,7 +12626,7 @@ mod tickets_merged_lines {
         nodes
     }
 
-    fn comments(nodes: Vec<Value>) -> String {
+    fn comments(nodes: &[Value]) -> String {
         json!({"total": 1, "comments": [{"id": "5", "created": "2026-10-28T09:00:00.000+0000",
             "author": {"displayName": "Me"}, "body": {"type": "doc", "version": 1, "content": nodes}}]})
         .to_string()
@@ -12700,7 +12700,7 @@ mod tickets_merged_lines {
                 } else {
                     json!({})
                 };
-                (*number, node(*number, "me", &format!("{key} A part"), extra))
+                (*number, node(*number, "me", &format!("{key} A part"), &extra))
             })
             .collect();
         open_prs(s, &nodes);
@@ -12732,7 +12732,7 @@ mod tickets_merged_lines {
     }
 
     fn original() -> String {
-        comments(content(
+        comments(&content(
             &["PRJ-2 adds the route, in progress"],
             &["PRJ-3 adds it", "PRJ-2 leaves the old path"],
         ))
@@ -12740,7 +12740,7 @@ mod tickets_merged_lines {
 
     #[test]
     fn a_subtasks_merge_takes_its_lines_and_leaves_the_others() {
-        let after_first = comments(content(&[], &["PRJ-3 adds it"]));
+        let after_first = comments(&content(&[], &["PRJ-3 adds it"]));
         let (jira, s) = world(&[original(), after_first], &[r#"{"id": "5"}"#], true);
         prs(&s, &[(167, "PRJ-2", false), (168, "PRJ-3", false)]);
         check(&s);
@@ -12769,7 +12769,7 @@ mod tickets_merged_lines {
 
     #[test]
     fn a_line_naming_two_subtasks_goes_at_the_second_merge() {
-        let both = comments(content(&["PRJ-2 and PRJ-3 need the route"], &[]));
+        let both = comments(&content(&["PRJ-2 and PRJ-3 need the route"], &[]));
         let (jira, s) = world(&[both], &[r#"{"id": "5"}"#], true);
         merge_of_prj_2(&s, &[(168, "PRJ-3", false)]);
         assert!(
@@ -12831,7 +12831,7 @@ mod tickets_merged_lines {
         );
         theirs["fields"]["parent"] = json!({"key": "PRJ-1", "fields": {"summary": "The story"}});
         theirs["fields"]["assignee"] = json!({"accountId": "other-id", "displayName": "Other"});
-        let note = comments(content(&["PRJ-2 waits for PRJ-4"], &[]));
+        let note = comments(&content(&["PRJ-2 waits for PRJ-4"], &[]));
         let (jira, s) = world_with(&[note], &[r#"{"id": "5"}"#], true, &[theirs]);
         merge_of_prj_2(&s, &[(168, "PRJ-3", false)]);
         assert!(written(&jira).is_empty(), "PRJ-4 has not merged");

@@ -47,14 +47,14 @@ pub fn world(slow_ms: u64, bad: Option<&str>) -> String {
     let mut list = answer(
         &["api", "repos/acme/orders/pulls?state=open&per_page=100"],
         &[],
-        "167\n".into(),
+        "167\n",
     );
     list["sleep_ms"] = json!(slow_ms);
-    let pr = node(167, "me", "ORD-5 Add the thing", json!({}));
+    let pr = node(167, "me", "ORD-5 Add the thing", &json!({}));
     let mut read = answer(
         &["api", "graphql"],
         &["name=orders"],
-        world_for(&[(167, pr)]).to_string(),
+        &world_for(&[(167, pr)]).to_string(),
     );
     if let Some(why) = bad {
         read =

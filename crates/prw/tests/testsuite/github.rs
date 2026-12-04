@@ -14,7 +14,7 @@ mod clone_protocol {
         let remote = remote(&s);
         let protocols = protocol.map_or(json!({}), |word| json!({ host: word }));
         s.world(&json!({"answers": [], "git_protocol": protocols}).to_string());
-        send(&s, vec![picture(&remote.head, json!({}))]);
+        send(&s, &[picture(&remote.head, &json!({}))]);
         let run = s.prw(&["checkout", "orders", "167"]);
         assert_eq!(run.code, 0, "{}", run.err);
         let folder = std::path::PathBuf::from(run.out.trim());

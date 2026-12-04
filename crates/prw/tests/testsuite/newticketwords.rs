@@ -27,7 +27,7 @@ fn a_draft_made_in_a_ticket_chat_a_clean_chat_and_a_pr_chat_reads_in_each() {
             session_id(Kind::Chat, "", "orders", "169"),
         ),
     ] {
-        let id = open_started(&server, "Chat", args.clone());
+        let id = open_started(&server, "Chat", &args.clone());
         let session = if session.is_empty() {
             session_of(&id)
         } else {

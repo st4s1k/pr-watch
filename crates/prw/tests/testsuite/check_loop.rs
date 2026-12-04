@@ -28,17 +28,17 @@ fn world(threads: &[&str], slow_ms: u64) -> String {
         167,
         "me",
         "ORD-5 Add the thing",
-        json!({"reviewThreads": {"nodes": threads.iter().map(|by| thread(by)).collect::<Vec<_>>()}}),
+        &json!({"reviewThreads": {"nodes": threads.iter().map(|by| thread(by)).collect::<Vec<_>>()}}),
     );
     let mut list = answer(
         &["api", "repos/acme/orders/pulls?state=open&per_page=100"],
         &[],
-        "167\n".into(),
+        "167\n",
     );
     list["sleep_ms"] = json!(slow_ms);
     json!({"answers": [
         list,
-        answer(&["api", "graphql"], &["name=orders"], world_for(&[(167, pr)]).to_string()),
+        answer(&["api", "graphql"], &["name=orders"], &world_for(&[(167, pr)]).to_string()),
     ]})
     .to_string()
 }
@@ -521,7 +521,7 @@ mod errors {
         let search = answer(
             &["api", "graphql"],
             &["is:pr is:merged"],
-            json!({"data": {"search": {"nodes": [
+            &json!({"data": {"search": {"nodes": [
         {"author": {"login": "carl"}, "reviews": {"nodes": [reviewer]}}]}}})
             .to_string(),
         );
@@ -617,7 +617,7 @@ mod mainred {
                 "repos/acme/orders/commits/main/check-runs?per_page=100",
             ],
             &[],
-            Value::Array(runs).to_string(),
+            &Value::Array(runs).to_string(),
         );
         open_prs_with(s, &[], vec![read]);
     }
@@ -908,7 +908,7 @@ mod refs {
             post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}))["ok"],
             true
         );
-        open_started(&server, "Ticket", json!({"key": "PRJ-2121"}));
+        open_started(&server, "Ticket", &json!({"key": "PRJ-2121"}));
         assert!(wait(|| w.sessions().len() >= 2));
         server.stop();
         let table = w.s.prw(&["paths", "--json"]).json();
@@ -1105,30 +1105,30 @@ mod sessions {
             .collect::<Vec<_>>()
             .join("\n");
         let result = json!([{"type": "tool_result", "content": [{"type": "text", "text": long}]}]);
-        let mut aside = entry("assistant", json!("a side chain, left out"));
+        let mut aside = entry("assistant", &json!("a side chain, left out"));
         aside["isSidechain"] = json!(true);
         w.plant_log(
             &claude,
             &[
-                entry("user", json!("Fix the thing")),
+                entry("user", &json!("Fix the thing")),
                 entry(
                     "assistant",
-                    tool(
+                    &tool(
                         "Bash",
                         json!({"command": "git status", "description": "Look at the tree"}),
                     ),
                 ),
-                entry("user", result),
+                entry("user", &result),
                 aside,
                 entry(
                     "assistant",
-                    tool("Read", json!({"file_path": "src/lib.rs"})),
+                    &tool("Read", json!({"file_path": "src/lib.rs"})),
                 ),
                 entry(
                     "assistant",
-                    json!([{"type": "text", "text": "It is fixed."}]),
+                    &json!([{"type": "text", "text": "It is fixed."}]),
                 ),
-                entry("user", json!("Thanks")),
+                entry("user", &json!("Thanks")),
             ],
         );
         let (args, log) = (w.log("page-args"), w.log("page"));
@@ -1195,7 +1195,7 @@ mod sessions {
     fn a_card_names_the_opener_by_display_name() {
         let s = Sandbox::new(PRW);
         s.config(r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}]}"#);
-        common::ghworld::open_prs(&s, &[(201, node(201, "ann", "Fix a thing", json!({})))]);
+        common::ghworld::open_prs(&s, &[(201, node(201, "ann", "Fix a thing", &json!({})))]);
         check_once(&s);
         let server = serve(&s, &[]);
         let card = get(&server, "/api/status")["repos"][0]["prs"][0].clone();
@@ -1208,7 +1208,7 @@ mod sessions {
         let s = Sandbox::new(PRW);
         s.config(r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}]}"#);
         let opened = json!({"createdAt": "2026-11-03T08:00:00Z"});
-        common::ghworld::open_prs(&s, &[(201, node(201, "ann", "Fix a thing", opened))]);
+        common::ghworld::open_prs(&s, &[(201, node(201, "ann", "Fix a thing", &opened))]);
         check_once(&s);
         let server = serve(&s, &[]);
         let card = get(&server, "/api/status")["repos"][0]["prs"][0].clone();
@@ -1225,7 +1225,7 @@ mod sessions {
         use common::ticketworld::{post, setup, ticket, T0};
         let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve_at(&w, "att", T0);
-        let id = open_started(&server, "Chat", json!({"about": "a retry flag"}));
+        let id = open_started(&server, "Chat", &json!({"about": "a retry flag"}));
         let files = json!([{"name": "run.log", "b64": "aGVsbG8gbG9n"},
         {"name": "server.log", "b64": "c3RhcnQKVE9LRU49Wng4MVFwTG05MkFiCmVuZA=="},
         {"name": "shot.png", "b64": "iVBORw0KGgpUT0tFTj1aeDgxUXBMbTkyQWI="}]);
@@ -1372,7 +1372,7 @@ mod sessions {
 
     fn drafted(w: &common::World, server: &Server) -> (String, Value) {
         use common::chatworld::{get as read, open_started};
-        let id = open_started(server, "Chat", json!({"about": "retry"}));
+        let id = open_started(server, "Chat", &json!({"about": "retry"}));
         let session = session_id(Kind::Chat, &id, "", "");
         let fields = [
             "ticket-draft",

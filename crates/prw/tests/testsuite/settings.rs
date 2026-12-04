@@ -32,7 +32,7 @@ fn saved(s: &Sandbox) -> Value {
     serde_json::from_str(&config_file(s)).unwrap()
 }
 
-fn orders(extra: Value) -> Value {
+fn orders(extra: &Value) -> Value {
     let mut form = json!({"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]});
     for (key, value) in extra.as_object().unwrap() {
         form[key] = value.clone();
@@ -101,7 +101,7 @@ fn settings_are_read_checked_saved_undone_and_switched() {
         .contains("Bash("));
 
     let before = config_file(&s);
-    let bad = save(&server, &orders(json!({"check_interval": 5})), false);
+    let bad = save(&server, &orders(&json!({"check_interval": 5})), false);
     assert_eq!(bad["ok"], false);
     assert_eq!(
         bad["errors"]["check_interval"],
@@ -120,13 +120,13 @@ fn settings_are_read_checked_saved_undone_and_switched() {
     assert_eq!(config_file(&s), before, "a refused save writes nothing");
     assert!(!s.state().join("config.json.bak").exists());
 
-    let checked = save(&server, &orders(json!({"check_interval": 200})), true);
+    let checked = save(&server, &orders(&json!({"check_interval": 200})), true);
     assert_eq!(checked["ok"], true);
     assert_eq!(config_file(&s), before);
 
     let good = save(
         &server,
-        &orders(json!({"check_interval": 120, "title": ""})),
+        &orders(&json!({"check_interval": 120, "title": ""})),
         false,
     );
     assert_eq!(good["ok"], true, "{good}");
@@ -435,7 +435,7 @@ fn save_refuses_a_folder_inside_a_repo_and_takes_a_plain_folder() {
     let inside = repo.join("guides");
     let refused = save(
         &server,
-        &orders(json!({"reference_repos": [inside.to_string_lossy()]})),
+        &orders(&json!({"reference_repos": [inside.to_string_lossy()]})),
         true,
     );
     let said = refused["errors"]["reference_repos"]
@@ -451,7 +451,7 @@ fn save_refuses_a_folder_inside_a_repo_and_takes_a_plain_folder() {
     fs::write(plain.join("onboarding.md"), "start here\n").unwrap();
     let taken = save(
         &server,
-        &orders(json!({"reference_repos": [plain.to_string_lossy()]})),
+        &orders(&json!({"reference_repos": [plain.to_string_lossy()]})),
         false,
     );
     assert_eq!(taken["errors"]["reference_repos"], Value::Null, "{taken}");

@@ -143,14 +143,14 @@ mod jira_time {
             .map(|(number, ticket)| {
                 (
                     *number,
-                    node(*number, "me", &format!("{ticket} Do the thing"), json!({})),
+                    node(*number, "me", &format!("{ticket} Do the thing"), &json!({})),
                 )
             })
             .collect();
         let none = answer(
             &["api", "graphql"],
             &["refPrefix"],
-            json!({"data": {"repository": {"refs": {"nodes": []}}}}).to_string(),
+            &json!({"data": {"repository": {"refs": {"nodes": []}}}}).to_string(),
         );
         open_prs_with(&w.s, &nodes, vec![none]);
     }
@@ -641,7 +641,7 @@ mod jira_words {
         assert!(jira.writes().is_empty());
     }
 
-    fn searched(answer: Value, text: &str) -> (String, Value, bool) {
+    fn searched(answer: &Value, text: &str) -> (String, Value, bool) {
         let jira = FakeJira::start(&[(SEARCH, &answer.to_string())]);
         let s = sandbox(&jira);
         let run = s.prw(&["jira", "search", text]);
@@ -654,7 +654,7 @@ mod jira_words {
     fn search_lists_the_tickets_whose_text_holds_the_words() {
         let found = json!({"issues": [{"key": "OPS-412", "fields": {"summary": "Schema checks for ops",
             "status": {"name": "In Progress"}}}]});
-        let (out, asked, wrote_nothing) = searched(found, "OPR-068");
+        let (out, asked, wrote_nothing) = searched(&found, "OPR-068");
         assert_eq!(out.trim(), "OPS-412 · In Progress · Schema checks for ops");
         assert_eq!(asked["jql"], r#"text ~ "\"OPR-068\"""#);
         assert_eq!(asked["maxResults"], 10);
@@ -922,7 +922,7 @@ mod jira_words {
                     "state,mergeCommit",
                 ],
                 &[],
-                body.to_string(),
+                &body.to_string(),
             )
         };
         s.world(
@@ -1204,7 +1204,7 @@ mod act_jira_create {
         common::ticketworld::check(&w, T0);
         let before = jira.writes().len();
         let server = serve_at(&w, "act", T0);
-        let id = open_started(&server, "Chat", json!({"about": "retry"}));
+        let id = open_started(&server, "Chat", &json!({"about": "retry"}));
         let session = session_id(Kind::Chat, &id, "", "");
         let run = |words: &[&str]| say(&w, (session, "act"), words);
 
@@ -1338,12 +1338,12 @@ mod act_jira_foreign {
         let jira = start(&routes);
         let s = sandbox(
             &jira,
-            json!({"start": {"status": "In Progress", "how": "auto"}, "pr": {"status": "In Progress", "how": "auto"},
+            &json!({"start": {"status": "In Progress", "how": "auto"}, "pr": {"status": "In Progress", "how": "auto"},
             "merge": {"status": "—", "how": "auto"}, "story": {"status": "—", "how": "auto"}}),
         );
         open_prs(
             &s,
-            &[(167, node(167, "me", "PRJ-2 Add the thing", json!({})))],
+            &[(167, node(167, "me", "PRJ-2 Add the thing", &json!({})))],
         );
         check(&s);
         assert!(jira.writes().is_empty(), "{:?}", jira.writes());
@@ -1793,7 +1793,7 @@ mod act_jira_row {
     use serde_json::{json, Value};
     use testkit::{FakeJira, Sandbox};
 
-    fn cell(kind: &str, content: Value) -> Value {
+    fn cell(kind: &str, content: &Value) -> Value {
         json!({"type": kind, "content": [{"type": "paragraph", "content": content}]})
     }
 
@@ -1803,10 +1803,10 @@ mod act_jira_row {
 
     fn row(pr: &str, state: &str) -> Value {
         json!({"type": "tableRow", "content": [
-            cell("tableCell", text("PRJ-1")),
-            cell("tableCell", text("the change")),
-            cell("tableCell", text(pr)),
-            cell("tableCell", text(state)),
+            cell("tableCell", &text("PRJ-1")),
+            cell("tableCell", &text("the change")),
+            cell("tableCell", &text(pr)),
+            cell("tableCell", &text(state)),
         ]})
     }
 
@@ -1816,11 +1816,11 @@ mod act_jira_row {
 
     fn status() -> Value {
         let header = json!({"type": "tableRow", "content": [
-            cell("tableHeader", text("Subtask")), cell("tableHeader", text("What")),
-            cell("tableHeader", text("Pull request")), cell("tableHeader", text("State")),
+            cell("tableHeader", &text("Subtask")), cell("tableHeader", &text("What")),
+            cell("tableHeader", &text("Pull request")), cell("tableHeader", &text("State")),
         ]});
         let mut mine = row("orders #207", "Open");
-        mine["content"][1] = cell("tableCell", json!([smart_link()]));
+        mine["content"][1] = cell("tableCell", &json!([smart_link()]));
         json!({"id": "63", "body": {"type": "doc", "version": 1, "content": [
             {"type": "heading", "attrs": {"level": 4}, "content": text("Status")},
             {"type": "heading", "attrs": {"level": 4}, "content": text("Pull requests")},

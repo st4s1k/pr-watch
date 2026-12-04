@@ -38,7 +38,7 @@ fn sent(jira: &FakeJira, at: usize) -> Value {
 fn the_draft_is_kept_and_jira_sees_nothing_until_you_press_create_which_sends_the_converted_body() {
     let (w, jira) = setup_new();
     let server = serve_at(&w, "nt", T0);
-    let id = open_started(&server, "Chat", json!({"about": "retry"}));
+    let id = open_started(&server, "Chat", &json!({"about": "retry"}));
     let session = session_id(Kind::Chat, &id, "", "");
     let run = |words: &[&str]| say(&w, (session, "nt"), words);
 
@@ -306,7 +306,7 @@ fn a_story_session_closes_its_own_ask_for_a_ticket_and_another_story_cannot() {
 fn a_ticket_chat_that_edits_its_ticket_hears_the_line_of_a_wrong_show_and_a_wrong_body() {
     let (w, _jira) = setup_new();
     let server = serve_at(&w, "nt", T0);
-    let id = open_started(&server, "Chat", json!({"key": "PRJ-2121"}));
+    let id = open_started(&server, "Chat", &json!({"key": "PRJ-2121"}));
     let session = session_id(Kind::Chat, "PRJ-2121", "", "");
     let run = |words: &[&str]| say(&w, (session, "nt"), words);
 
@@ -332,7 +332,7 @@ fn a_ticket_chat_that_edits_its_ticket_hears_the_line_of_a_wrong_show_and_a_wron
 fn a_show_after_your_message_adds_a_row_with_a_button() {
     let (w, _jira) = setup_new();
     let server = serve_at(&w, "nt", T0);
-    let id = open_started(&server, "Chat", json!({"about": "a task"}));
+    let id = open_started(&server, "Chat", &json!({"about": "a task"}));
     let session = session_id(Kind::Chat, &id, "", "");
     let run = |words: &[&str]| say(&w, (session, "nt"), words);
     assert_eq!(
@@ -478,7 +478,7 @@ fn a_new_key_told_to_no_session_is_sent_once_when_one_runs_again() {
 }
 
 pub(crate) fn started_chat(w: &World, server: &common::server::Server) -> (String, &'static str) {
-    let id = open_started(server, "Chat", json!({"about": "retry"}));
+    let id = open_started(server, "Chat", &json!({"about": "retry"}));
     let session = session_id(Kind::Chat, &id, "", "");
     assert!(
         common::wait(|| w.session(session).is_some()),

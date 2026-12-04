@@ -516,6 +516,11 @@ impl World for Real {
         run.env_remove("PR_WATCH_TOOLS")
             .env_remove("HELD")
             .env_remove("PRW_SESSION_LOOP");
+        if on_agy {
+            run.env("PRW_SCREENGUARD_CLI", "agy");
+        } else {
+            run.env_remove("PRW_SCREENGUARD_CLI");
+        }
         if let Some((name, value)) = credential {
             run.env_remove("ANTHROPIC_API_KEY")
                 .env_remove("ANTHROPIC_AUTH_TOKEN")
@@ -634,6 +639,31 @@ impl World for Real {
 
     fn agy_note(&mut self) -> String {
         fs::read_to_string(self.tools().join("runner/prompt-agy.md")).unwrap_or_default()
+    }
+
+    fn agy_guard_dir(&mut self, answer: &str) -> String {
+        let stem = Path::new(answer)
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .filter(|s| !s.is_empty())
+            .unwrap_or("stage");
+        let dir = self
+            .state()
+            .join("agy-stages")
+            .join(format!("{stem}-{}", std::process::id()));
+        let agents = dir.join(".agents");
+        let _ = fs::create_dir_all(&agents);
+        let _ = fs::write(
+            agents.join("hooks.json"),
+            Texts::agy_guard_hooks(&self.tools().display().to_string()),
+        );
+        dir.display().to_string()
+    }
+
+    fn agy_guard_drop(&mut self, dir: &str) {
+        if !dir.is_empty() {
+            let _ = fs::remove_dir_all(dir);
+        }
     }
 
     fn agy_catalog(&mut self) -> AgyCatalog {

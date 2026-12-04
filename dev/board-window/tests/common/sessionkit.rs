@@ -99,6 +99,8 @@ pub struct Fake {
     pub cloud_blocks: Vec<String>,
     pub rams: VecDeque<u64>,
     pub urgent: bool,
+    pub guard_dirs: Vec<String>,
+    pub guard_dropped: Vec<String>,
 }
 
 pub fn world(runs: &[Run]) -> Fake {
@@ -154,6 +156,8 @@ pub fn world(runs: &[Run]) -> Fake {
         cloud_blocks: vec![],
         rams: VecDeque::new(),
         urgent: false,
+        guard_dirs: vec![],
+        guard_dropped: vec![],
     }
 }
 
@@ -329,6 +333,17 @@ impl World for Fake {
     }
     fn agy_note(&mut self) -> String {
         "AGY NOTE".into()
+    }
+    fn agy_guard_dir(&mut self, answer: &str) -> String {
+        let dir = format!(
+            "/t/agy-stages/{}",
+            answer.rsplit('/').next().unwrap_or("stage")
+        );
+        self.guard_dirs.push(dir.clone());
+        dir
+    }
+    fn agy_guard_drop(&mut self, dir: &str) {
+        self.guard_dropped.push(dir.to_string());
     }
     fn agy_refused(&mut self, step: &Step, words: &str, until: i64) {
         self.refusals.push((words.to_string(), until));

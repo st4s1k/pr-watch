@@ -23,11 +23,16 @@ const KIND: &[(&str, &str)] = &[
     ("WebFetch", "fetch"),
 ];
 const FILES: &[&str] = &["Read", "Edit", "Write", "MultiEdit"];
-const AGY_KIND: &[(&str, &str)] = &[
-    ("run_command", "run"),
+pub const AGY_RUN: &str = "run_command";
+pub const AGY_SCHEDULE: &str = "schedule";
+pub const AGY_KIND: &[(&str, &str)] = &[
+    (AGY_RUN, "run"),
+    (AGY_SCHEDULE, "schedule"),
     ("view_file", "read"),
     ("read_file", "read"),
     ("list_dir", "read"),
+    ("edit_file", "edit"),
+    ("write_file", "edit"),
     ("replace_file_content", "edit"),
     ("multi_replace_file_content", "edit"),
     ("write_to_file", "edit"),

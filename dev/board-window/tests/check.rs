@@ -202,8 +202,8 @@ fn every_part_runs_unless_some_are_named() {
             &format!("claude plugin test {root}/settle-mod"),
             &format!("tsc -p {settle} --noEmit"),
             &format!("claude plugin validate {root}/settle-mod"),
-            &format!("cargo nextest run --manifest-path {root}/board-window/Cargo.toml"),
             &format!("cargo test --doc --manifest-path {root}/board-window/Cargo.toml"),
+            &format!("cargo nextest run --manifest-path {root}/board-window/Cargo.toml"),
         ]
     );
     assert!(

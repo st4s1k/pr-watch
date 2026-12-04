@@ -1,6 +1,8 @@
 use super::files::{object, pretty, put_beside};
 use crate::cmds::devhome::DevHome;
 use crate::error::Error;
+use crate::reader::agy;
+use crate::session::agy::KEY_FLAG;
 use serde_json::{json, Map, Value};
 use std::fs;
 use std::path::Path;
@@ -106,9 +108,20 @@ impl Switches {
     }
 
     pub fn antigravity(tools: &Path, args: &[String]) -> Result<String, Error> {
-        let on =
-            Self::on_off(args).ok_or_else(|| Error::Usage("usage: antigravity on|off".into()))?;
         let state = DevHome::of(tools).join("state");
+        let way = args.first().map(String::as_str);
+        if let Some(way @ ("key" | "signin")) = way {
+            let flag = state.join(KEY_FLAG);
+            if way == "key" {
+                fs::write(flag, "x")?;
+            } else {
+                let _ = fs::remove_file(flag);
+            }
+            agy::mark_stale(&state);
+            return Ok(String::new());
+        }
+        let on = Self::on_off(args)
+            .ok_or_else(|| Error::Usage("usage: antigravity on|off|key|signin".into()))?;
         if !on {
             let _ = fs::remove_file(state.join("antigravity.on"));
             return Ok(String::new());

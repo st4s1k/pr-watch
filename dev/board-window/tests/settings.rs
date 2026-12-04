@@ -315,6 +315,12 @@ fn the_switches_until_and_used_up_read() {
     assert!(!read_in(&t).antigravity_no_key, "no list was read yet");
     let no_key = json!({"at": 1, "err": prw_dev::reader::agy::NO_KEY, "models": []});
     t.file("state/agy-models.json", &no_key.to_string());
+    assert!(
+        !read_in(&t).antigravity_no_key,
+        "on the sign-in no key is needed"
+    );
+    t.file("state/antigravity-key", "x");
+    assert!(read_in(&t).antigravity_key);
     assert!(read_in(&t).antigravity_no_key);
     std::fs::remove_file(t.path().join("state/antigravity.on")).unwrap();
     assert!(!read_in(&t).antigravity_no_key, "the switch is off");

@@ -1,3 +1,4 @@
+use super::agy::Agy;
 use super::chain::{Chain, ChainSources};
 use super::masters::Masters;
 use super::Settings as SessionSettings;
@@ -159,9 +160,10 @@ impl SettingsLine {
             .and_then(|text| serde_json::from_str(&text).ok());
         let now = jiff::Timestamp::now();
         let masters = Masters::of(&state);
+        let keyed = Agy::keyed(&state);
         let ready = |step: &Step| {
             Chain::ready(step, &state, now)
-                && (!matches!(step, Step::Agy(_)) || agy::key().is_some())
+                && (!keyed || !matches!(step, Step::Agy(_)) || agy::key().is_some())
         };
         Self::line_in(
             args,
@@ -174,6 +176,7 @@ impl SettingsLine {
                     std::fs::read_to_string(state.join(agy::FILE))
                         .ok()
                         .as_deref(),
+                    keyed,
                 ),
                 keyed: true,
             },

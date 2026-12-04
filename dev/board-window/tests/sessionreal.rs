@@ -458,8 +458,15 @@ fn a_session_on_the_api_credit_takes_the_ant_sign_in_when_the_keychain_is_empty(
     assert_eq!(h.out("token"), "tok-refreshed\n");
 }
 
-fn refused_on_antigravity(name: &str, more: &[(&str, &str)]) -> (Home, PathBuf, Output) {
+fn on_the_key(h: &Home) {
+    fs::write(h.tools.join("state/antigravity-key"), "x").unwrap();
+}
+
+fn refused_on_antigravity(name: &str, key: bool, more: &[(&str, &str)]) -> (Home, PathBuf, Output) {
     let h = home(name);
+    if key {
+        on_the_key(&h);
+    }
     let (repo, end) = (h.repo.display().to_string(), h.top.join("end.json"));
     fs::write(
         h.tools.join("state/sessions.json"),
@@ -514,7 +521,7 @@ fn a_refusal_from_the_key_rests_it_an_hour_and_keeps_why() {
         ("agy-rate", "agy-refused-rate-stderr.txt", "rate limit\n"),
     ] {
         let fixture = format!("{}/fixtures/{fixture}", env!("CARGO_MANIFEST_DIR"));
-        let (h, ..) = refused_on_antigravity(name, &[("REFUSAL", &fixture)]);
+        let (h, ..) = refused_on_antigravity(name, true, &[("REFUSAL", &fixture)]);
         assert!((key_rests_for(&h) - 3600).abs() < 120, "{name}");
         assert_eq!(
             text(
@@ -536,7 +543,7 @@ fn a_refusal_from_the_key_rests_it_an_hour_and_keeps_why() {
 
 #[test]
 fn a_refusal_on_antigravity_rests_the_key_tells_the_dev_chat_and_goes_on_as_claude() {
-    let (h, end, ran) = refused_on_antigravity("agy", &[]);
+    let (h, end, ran) = refused_on_antigravity("agy", true, &[]);
     let settings = r#"settings={"modelProvider":"gemini"}"#;
     assert_eq!(
         h.out("agy"),
@@ -645,6 +652,7 @@ fn a_refusal_on_antigravity_rests_the_key_tells_the_dev_chat_and_goes_on_as_clau
 #[test]
 fn a_line_of_agys_stderr_with_the_key_is_cut_and_the_sign_in_settings_stay() {
     let h = home("agy-leak");
+    on_the_key(&h);
     let (repo, end) = (
         h.repo.display().to_string(),
         h.top.join("end.json").display().to_string(),
@@ -715,9 +723,11 @@ echo '{"event":"init","conversation_id":"c-1"}'
 exit 3
 "#;
 
-#[test]
-fn a_run_on_the_google_sign_in_turns_antigravity_off_and_says_so() {
-    let h = home("agy-signedin");
+fn on_the_google_log(name: &str, key: bool) -> (Home, Output) {
+    let h = home(name);
+    if key {
+        on_the_key(&h);
+    }
     let (repo, end) = (
         h.repo.display().to_string(),
         h.top.join("end.json").display().to_string(),
@@ -740,6 +750,12 @@ fn a_run_on_the_google_sign_in_turns_antigravity_off_and_says_so() {
         String::from_utf8_lossy(&ran.stderr),
         h.log()
     );
+    (h, ran)
+}
+
+#[test]
+fn a_run_on_the_google_sign_in_turns_antigravity_off_on_the_key_and_says_so() {
+    let (h, _) = on_the_google_log("agy-signedin", true);
     let said = "Antigravity ran on the Google sign-in";
     assert!(
         !h.tools.join("state/antigravity.on").exists(),
@@ -757,8 +773,38 @@ fn a_run_on_the_google_sign_in_turns_antigravity_off_and_says_so() {
 }
 
 #[test]
+fn a_run_on_the_google_sign_in_leaves_antigravity_on_when_the_sign_in_is_the_way() {
+    let (h, _) = on_the_google_log("agy-signin-log", false);
+    assert!(h.tools.join("state/antigravity.on").exists(), "{}", h.log());
+    assert!(!h.tools.join("state/antigravity-off.json").exists());
+    assert!(!h.log().contains("Antigravity ran on the Google sign-in"));
+    assert_eq!(h.out("tell"), "");
+}
+
+#[test]
+fn on_the_sign_in_agy_starts_with_no_key_and_no_settings_and_a_refusal_rests_until_it_names() {
+    let (h, ..) = refused_on_antigravity("agy-signin", false, &[]);
+    assert_eq!(
+        h.out("agy"),
+        "gemini-4-neon high key=none api=none settings=none\n"
+    );
+    let asked = h.out("agy-args");
+    assert!(
+        !asked.contains("--settings") && !asked.contains("gem-made-up"),
+        "{asked}"
+    );
+    assert!(
+        !h.out("security").contains("prw-gemini-api-key"),
+        "the key is never read: {}",
+        h.out("security")
+    );
+    assert!((key_rests_for(&h) - (2 * 3600 + 49 * 60 + 28)).abs() < 120);
+}
+
+#[test]
 fn with_no_key_in_the_keychain_the_antigravity_step_is_dropped_and_one_line_says_so() {
     let h = home("agy-nokey");
+    on_the_key(&h);
     let (repo, end) = (
         h.repo.display().to_string(),
         h.top.join("end.json").display().to_string(),
@@ -786,6 +832,7 @@ fn with_no_key_in_the_keychain_the_antigravity_step_is_dropped_and_one_line_says
 #[test]
 fn a_session_that_names_company_data_never_starts_on_antigravity_nor_reads_the_key() {
     let h = home("agy-company");
+    on_the_key(&h);
     let (repo, end) = (
         h.repo.display().to_string(),
         h.top.join("end.json").display().to_string(),
@@ -905,6 +952,7 @@ fn what_a_session_left_running_in_its_folder_is_ended_and_said_once() {
 #[test]
 fn an_empty_key_read_is_not_kept_the_next_look_asks_the_keychain_again() {
     let h = home("agy-reread");
+    on_the_key(&h);
     program(&h.top.join("bin/security"), "#!/bin/sh\nif [ -f \"$OUT/asked\" ]; then echo gem-made-up; else touch \"$OUT/asked\"; exit 44; fi\n");
     std::env::set_var(
         "PATH",

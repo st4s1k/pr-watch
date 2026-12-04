@@ -5,9 +5,11 @@ use crate::reader::agy::AgyCatalog;
 use jiff::Timestamp;
 use num_traits::ToPrimitive;
 use regex::Regex;
+use std::path::Path;
 use std::sync::LazyLock;
 
 const REST: i64 = 3600;
+pub const KEY_FLAG: &str = "antigravity-key";
 pub const SETTINGS: &str = r#"{"modelProvider":"gemini"}"#;
 
 pub const AGY_GOES_ON: &str =
@@ -29,8 +31,13 @@ impl Agy {
         model.starts_with("gemini-")
     }
 
-    pub fn offered(model: &str) -> bool {
-        Self::is_gemini(model) && !model.contains("orchestrator")
+    pub fn offered(model: &str, key: bool) -> bool {
+        !model.contains("orchestrator")
+            && (Self::is_gemini(model) || (!key && model.starts_with("claude-")))
+    }
+
+    pub fn keyed(state: &Path) -> bool {
+        state.join(KEY_FLAG).exists()
     }
 
     pub fn effort<'a>(agy_model: &str, s: &'a Settings, cat: &AgyCatalog) -> &'a str {
@@ -60,12 +67,13 @@ impl Agy {
                 "--disable-slash-commands",
                 "--output-format",
                 "stream-json",
-                "--settings",
-                SETTINGS,
-                "--model",
             ]
             .map(String::from),
         );
+        if cat.key {
+            args.extend(["--settings", SETTINGS].map(String::from));
+        }
+        args.push("--model".to_string());
         let takes_effort = cat
             .efforts_of(model)
             .is_none_or(|efforts| !efforts.is_empty());

@@ -65,7 +65,7 @@ fn a_stored_model_agy_does_not_list_is_shown_as_stored() {
     let long = "gemini-9-nova-extra-long-unlisted-model-id";
     let mut r = saved();
     set(&mut r, |s| {
-        s.agy = agy::cached(Some(list));
+        s.agy = agy::cached(Some(list), true);
         s.orders.build[1] = Step::Agy(long.into());
         s.orders.plan.push(Step::Api);
     });
@@ -185,7 +185,7 @@ fn skip_lines_cover_order_rows() {
     let list = r#"{"at":1,"err":"","models":[{"value":"gemini-4-neon","name":"Gemini 4 Neon","efforts":["low","medium","high"]}]}"#;
     let mut r = saved();
     set(&mut r, |s| {
-        s.agy = agy::cached(Some(list));
+        s.agy = agy::cached(Some(list), true);
         s.orders
             .excluded
             .insert("api".into(), vec!["sonnet".into()]);
@@ -300,7 +300,7 @@ fn excluded_row_wraps_when_many_models_are_excluded() {
     ]}"#;
     let mut r = saved();
     set(&mut r, |s| {
-        s.agy = agy::cached(Some(list));
+        s.agy = agy::cached(Some(list), true);
         s.orders.excluded.insert(
             "antigravity".into(),
             vec![
@@ -354,7 +354,7 @@ fn equal_levels_table_renders_and_edits_call_set_order_equal() {
     let rec = Recorder::new();
     let mut r = saved();
     set(&mut r, |s| {
-        s.agy = agy::cached(Some(list));
+        s.agy = agy::cached(Some(list), true);
         s.orders
             .excluded
             .entry("antigravity".into())

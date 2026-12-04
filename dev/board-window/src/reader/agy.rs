@@ -35,6 +35,8 @@ pub struct AgyModel {
 pub struct AgyCatalog {
     models: Vec<AgyModel>,
     pub why_fallback: Option<String>,
+    #[serde(default)]
+    pub key: bool,
 }
 
 impl Default for AgyCatalog {
@@ -60,7 +62,17 @@ impl AgyCatalog {
         AgyCatalog {
             models: models.collect(),
             why_fallback: Some(why.to_string()),
+            key: false,
         }
+    }
+
+    #[must_use]
+    pub fn for_key(self, key: bool) -> AgyCatalog {
+        AgyCatalog { key, ..self }
+    }
+
+    pub fn offers(&self, model: &str) -> bool {
+        Agy::offered(model, self.key)
     }
 
     fn model(&self, value: &str) -> Option<&AgyModel> {
@@ -99,10 +111,10 @@ impl AgyCatalog {
             .collect()
     }
 
-    pub fn read(config: &mut impl AgyConfig) -> Result<AgyCatalog, Error> {
+    pub fn read(config: &mut impl AgyConfig, key: bool) -> Result<AgyCatalog, Error> {
         let mut models: Vec<AgyModel> = vec![];
         for (value, name) in config.options(None)?.models {
-            if !Agy::offered(&value) || models.iter().any(|m| m.value == value) {
+            if !Agy::offered(&value, key) || models.iter().any(|m| m.value == value) {
                 continue;
             }
             let efforts = config.options(Some(&value))?.efforts.unwrap_or_default();
@@ -118,6 +130,7 @@ impl AgyCatalog {
         Ok(AgyCatalog {
             models,
             why_fallback: None,
+            key,
         })
     }
 }
@@ -232,9 +245,6 @@ impl AcpConfig {
         limit: Duration,
         key: &str,
     ) -> Result<AcpConfig, Error> {
-        if key.is_empty() {
-            return Err(Error::Failed(NO_KEY.into()));
-        }
         let (program, args) = call
             .split_first()
             .ok_or_else(|| Error::Failed("agy acp: no command".into()))?;
@@ -243,8 +253,10 @@ impl AcpConfig {
             .current_dir(dir)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .env("GEMINI_API_KEY", key);
+            .stderr(Stdio::null());
+        if !key.is_empty() {
+            run.env("GEMINI_API_KEY", key);
+        }
         let mut child = run.spawn().at("agy acp")?;
         let (stdin, stdout) = (child.stdin.take(), child.stdout.take());
         let (tx, lines) = channel();
@@ -273,9 +285,11 @@ impl AcpConfig {
             "initialize",
             json!({"protocolVersion": 1, "clientCapabilities": {}}),
         )?;
-        let signed = config.ask("authenticate", json!({"methodId": "gemini-api-key"}))?;
-        if let Some(why) = error_of(&signed) {
-            return Err(Error::Failed(format!("agy acp: authenticate: {why}")));
+        if !key.is_empty() {
+            let signed = config.ask("authenticate", json!({"methodId": "gemini-api-key"}))?;
+            if let Some(why) = error_of(&signed) {
+                return Err(Error::Failed(format!("agy acp: authenticate: {why}")));
+            }
         }
         Ok(config)
     }
@@ -346,13 +360,16 @@ pub fn agy_program() -> String {
     }
 }
 
-pub fn read_live(dir: &Path) -> Result<AgyCatalog, Error> {
-    AgyCatalog::read(&mut AcpConfig::start(
-        &[agy_program(), "acp".to_string()],
-        dir,
-        LIMIT,
-        &key().unwrap_or_default(),
-    )?)
+pub fn read_live(dir: &Path, keyed: bool) -> Result<AgyCatalog, Error> {
+    let secret = if keyed {
+        key().ok_or_else(|| Error::Failed(NO_KEY.into()))?
+    } else {
+        String::new()
+    };
+    AgyCatalog::read(
+        &mut AcpConfig::start(&[agy_program(), "acp".to_string()], dir, LIMIT, &secret)?,
+        keyed,
+    )
 }
 
 pub fn key() -> Option<String> {
@@ -373,28 +390,30 @@ fn cache_in(state: &Path) -> Option<Cache> {
     serde_json::from_str(&std::fs::read_to_string(state.join(FILE)).ok()?).ok()
 }
 
-pub fn cached(text: Option<&str>) -> AgyCatalog {
+pub fn cached(text: Option<&str>, key: bool) -> AgyCatalog {
     let Some(text) = text else {
-        return AgyCatalog::fallback(&format!("state/{FILE} is not there yet"));
+        return AgyCatalog::fallback(&format!("state/{FILE} is not there yet")).for_key(key);
     };
     match serde_json::from_str::<Cache>(text) {
-        Err(e) => AgyCatalog::fallback(&format!("state/{FILE} does not parse: {e}")),
+        Err(e) => AgyCatalog::fallback(&format!("state/{FILE} does not parse: {e}")).for_key(key),
         Ok(cache) => {
             let models: Vec<AgyModel> = cache
                 .models
                 .into_iter()
-                .filter(|m| Agy::offered(&m.value))
+                .filter(|m| Agy::offered(&m.value, key))
                 .collect();
             if models.is_empty() {
                 return AgyCatalog::fallback(if cache.err.is_empty() {
                     "agy lists no model"
                 } else {
                     &cache.err
-                });
+                })
+                .for_key(key);
             }
             AgyCatalog {
                 models,
                 why_fallback: None,
+                key,
             }
         }
     }

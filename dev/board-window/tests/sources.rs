@@ -153,15 +153,24 @@ fn written_orders_read_back() {
 }
 
 #[test]
-fn a_saved_order_drops_the_steps_a_key_cannot_run() {
+fn a_saved_order_keeps_every_step_for_the_catalog_to_judge() {
     let t = Tools::new("src-old");
     let state = t.path().join("state");
     t.file("state/sources.json", r#"{"plan":["api","antigravity claude","subscription"],"build":["antigravity claude-opus-5-5","antigravity gemini-pro-orchestrator-g1-pro","antigravity gpt-oss-120b-medium","antigravity gemini-4-neon","subscription"]}"#);
     let (orders, why) = Orders::read(&state);
     assert_eq!(why, None);
     let agy = |m: &str| Step::Agy(m.into());
-    assert_eq!(orders.plan, [Step::Api, Step::Subscription]);
-    assert_eq!(orders.build, [agy("gemini-4-neon"), Step::Subscription]);
+    assert_eq!(orders.plan, [Step::Api, agy("claude"), Step::Subscription]);
+    assert_eq!(
+        orders.build,
+        [
+            agy("claude-opus-5-5"),
+            agy("gemini-pro-orchestrator-g1-pro"),
+            agy("gpt-oss-120b-medium"),
+            agy("gemini-4-neon"),
+            Step::Subscription
+        ]
+    );
     t.file(
         "state/sources.json",
         r#"{"plan":["antigravity gemini-9-made-up"],"build":["subscription"]}"#,

@@ -19,10 +19,10 @@ fn recorded() -> AgyCatalog {
     let reply = |text: &str| serde_json::from_str::<Value>(text).unwrap();
     let new = reply(include_str!("../fixtures/agy-acp-new.json"));
     let set = reply(include_str!("../fixtures/agy-acp-set-gpt-oss.json"));
-    AgyCatalog::read(&mut RecordedConfig::new(
-        new,
-        &[("gpt-oss-120b-medium", set)],
-    ))
+    AgyCatalog::read(
+        &mut RecordedConfig::new(new, &[("gpt-oss-120b-medium", set)]),
+        true,
+    )
     .unwrap()
 }
 
@@ -30,7 +30,11 @@ fn recorded_bare() -> AgyCatalog {
     let reply = |text: &str| serde_json::from_str::<Value>(text).unwrap();
     let new = reply(include_str!("../fixtures/agy-acp-new.json"));
     let set = reply(include_str!("../fixtures/agy-acp-set-gpt-oss.json"));
-    AgyCatalog::read(&mut RecordedConfig::new(new, &[("gemini-3.8-flash", set)])).unwrap()
+    AgyCatalog::read(
+        &mut RecordedConfig::new(new, &[("gemini-3.8-flash", set)]),
+        true,
+    )
+    .unwrap()
 }
 
 fn read_with(name: &str, model: &str, effort: &str, source: &str, listed: bool) -> Settings {

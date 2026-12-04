@@ -337,7 +337,7 @@ fn a_gemini_job_starts_on_its_model_and_goes_on_with_the_chain() {
 #[test]
 fn an_unlisted_agy_model_is_skipped_when_the_list_was_read() {
     let list = r#"{"at":1,"err":"","models":[{"value":"gemini-3.8-flash","name":"Gemini 3.8 Flash","efforts":[]}]}"#;
-    let cat = agy::cached(Some(list));
+    let cat = agy::cached(Some(list), true);
     let none = BTreeMap::new();
     let order = [
         Step::Api,
@@ -434,6 +434,29 @@ fn an_unlisted_agy_model_is_skipped_when_the_list_was_read() {
             &none
         ),
         [Step::Subscription]
+    );
+}
+
+#[test]
+fn a_claude_model_step_runs_on_the_sign_in_and_is_skipped_on_the_key() {
+    let list = r#"{"at":1,"err":"","models":[{"value":"claude-sonnet-5-5","name":"Claude Sonnet 5.5","efforts":[]},{"value":"gemini-3.8-flash","name":"Gemini 3.8 Flash","efforts":[]}]}"#;
+    let none = BTreeMap::new();
+    let order = [
+        Step::Api,
+        agy("claude-sonnet-5-5"),
+        agy("gemini-3.8-flash"),
+        Step::Subscription,
+    ];
+    let on = |cat: &AgyCatalog| chain_of(&order, Source::Order, ON, "sonnet", "build", cat, &none);
+    assert_eq!(on(&agy::cached(Some(list), false)), order);
+    assert_eq!(
+        on(&agy::cached(Some(list), true)),
+        [Step::Api, agy("gemini-3.8-flash"), Step::Subscription]
+    );
+    assert_eq!(on(&AgyCatalog::fallback("no list")), order);
+    assert_eq!(
+        on(&AgyCatalog::fallback("no list").for_key(true)),
+        [Step::Api, agy("gemini-3.8-flash"), Step::Subscription]
     );
 }
 

@@ -318,7 +318,7 @@ fn the_gemini_subscription_table_starts_from_neon_and_the_orchestrator_for_l_bui
     assert_eq!(
         sorted(cells(&s, word, "build")),
         rows(&[
-            ("S", "gemini-4-hydrogen", "high"),
+            ("S", "gemini-4-neon", "low"),
             ("M", "gemini-4-neon", "medium"),
             ("L", "gemini-pro-orchestrator-neon", "high"),
             ("XL", "gemini-4-neon", "high"),
@@ -393,7 +393,7 @@ fn a_saved_cell_changes_only_the_table_of_its_source() {
     let s = read_in(&t);
     let build = cells(&s, GEMINI_SUB.word(), "build");
     assert!(build.contains(&("L".into(), "gemini-4-neon".into(), "xhigh".into())));
-    assert!(build.contains(&("S".into(), "gemini-4-hydrogen".into(), "high".into())));
+    assert!(build.contains(&("S".into(), "gemini-4-neon".into(), "low".into())));
     assert!(cells(&s, CLAUDE_SUB.word(), "plan").contains(&(
         "S".into(),
         "opus".into(),

@@ -4,7 +4,8 @@ use crate::keepsteps::keep_steps;
 use crate::limits::Limits;
 use crate::read::usage;
 use crate::room::Room;
-use crate::zigzag::week_path;
+use crate::spend::lift_of;
+use crate::zigzag::week_path_with;
 use jiff::tz::TimeZone;
 use serde_json::{json, Value};
 
@@ -21,14 +22,19 @@ impl Chart {
             return;
         }
         let room = Room::of(read, &u, tz);
+        let lift = lift_of(read, &u, tz);
         let steps =
             keep_steps(&u, tz).map_or(Value::Null, |s| s.iter().map(|s| s.json()).collect());
-        let days = days(&u, &room, tz);
-        let path = week_path(&u);
+        let days = days(&u, &room, lift.as_ref(), tz);
+        let path = week_path_with(&u, lift.as_ref());
         let out = path.as_ref().and_then(|z| z.out);
+        let out_base = lift
+            .as_ref()
+            .and_then(|_| week_path_with(&u, None).and_then(|z| z.out));
         let zig = path.map_or(Value::Null, |z| json!(z.path));
         read["usage"]["chart"] = json!({ "room": room, "steps": steps, "days": days, "out": out,
-            "zig": zig, "week_line": week_line_path(&u, tz),
-            "week_room": week_room(&u, tz).map(|(y, words)| json!({ "y": y, "words": words })), "limits": Limits::limits(&u, &room, tz) });
+            "out_base": out_base, "zig": zig, "week_line": week_line_path(&u, tz),
+            "week_room": week_room(&u, tz).map(|(y, words)| json!({ "y": y, "words": words })),
+            "limits": Limits::limits(&u, &room, lift.as_ref(), tz) });
     }
 }

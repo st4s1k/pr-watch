@@ -14,11 +14,11 @@ pub struct Shape {
     pub follow: Option<[f64; 2]>,
 }
 
-pub fn shape_of(g: &Gate) -> Shape {
+pub fn shape_of(g: &Gate, now: i64) -> Shape {
     Shape {
         pause_start: g.pause_start,
         corner: g.corner,
-        points: g.points,
+        points: crate::spend::effective_points(g, now),
         follow: None,
     }
 }
@@ -26,7 +26,10 @@ pub fn shape_of(g: &Gate) -> Shape {
 pub fn shape_in(u: &Usage) -> Shape {
     Shape {
         follow: u.follow,
-        ..shape_of(&u.gate)
+        ..shape_of(
+            &u.gate,
+            crate::gate::now_ms(u, &jiff::tz::TimeZone::system()),
+        )
     }
 }
 

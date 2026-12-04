@@ -15,4 +15,26 @@ impl Area {
                 .allow_hover(false),
         );
     }
+
+    pub fn between(
+        p: &mut PlotUi<'_>,
+        low: &[[f64; 2]],
+        high: &[[f64; 2]],
+        colour: Color32,
+        alpha: f32,
+    ) {
+        let len = low.len().min(high.len());
+        if len < 2 {
+            return;
+        }
+        let xs: Vec<f64> = high[..len].iter().map(|q| q[0]).collect();
+        let floors: Vec<f64> = low[..len].iter().map(|q| q[1]).collect();
+        let tops: Vec<f64> = high[..len].iter().map(|q| q[1]).collect();
+        let fill = Rgba::from(colour).to_opaque().multiply(alpha);
+        p.add(
+            FilledArea::new("", &xs, &floors, &tops)
+                .fill_color(Color32::from(fill))
+                .allow_hover(false),
+        );
+    }
 }

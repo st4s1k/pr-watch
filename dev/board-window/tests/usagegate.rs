@@ -439,3 +439,247 @@ fn only_calendar_reads_follow_line_and_the_last_12_hours_never_wait() {
     c.reading(90.0, reset, Value::Null);
     assert_eq!(c.gate(&[]), (0, String::new()));
 }
+
+fn put_item(c: &Case, rel_dir: &str, lane: &str, id: &str) {
+    let dir = c.at("queue", rel_dir);
+    fs::create_dir_all(&dir).unwrap();
+    let item = json!({
+        "id": id,
+        "title": "Sample item",
+        "size": "S",
+        "kind": "feature",
+        "lane": lane,
+        "content": ["items/sample.md"],
+        "queued": "2026-12-03 10:00"
+    });
+    fs::write(dir.join(format!("{id}.json")), item.to_string()).unwrap();
+}
+
+#[test]
+fn spend_now_lifts_pause_and_resume_and_other_modes_ignore_it() {
+    let c = Case::new("gate-spend-lift");
+    let reset = now() + 7 * DAY / 2;
+    put_item(&c, "tools", "tools", "item-one");
+    c.write(
+        "state",
+        "gate.json",
+        json!({"mode": "calendar", "points": 20, "gap": 5, "corner": 0, "pause_start": 10, "spend": 4, "spend_until": "tools"}),
+    );
+    c.reading(73.0, reset, Value::Null);
+    assert_eq!(c.gate(&[]), (0, String::new()), "73 % is under 74 %");
+    c.reading(75.0, reset, Value::Null);
+    let (code, words) = c.gate(&[]);
+    assert_eq!(code, 2);
+    has(&words, "24 % allowed");
+
+    for mode in ["whole", "workdays"] {
+        let answers: Vec<(i32, String)> = [0, 10]
+            .into_iter()
+            .map(|spend| {
+                let c = Case::new(&format!("gate-spend-{mode}-{spend}"));
+                let reset = now() + 7 * DAY / 2;
+                c.write(
+                    "state",
+                    "gate.json",
+                    json!({"mode": mode, "points": 20, "spend": spend, "spend_until": "time", "spend_at": now() + HOUR}),
+                );
+                c.reading(60.0, reset, Value::Null);
+                c.gate(&[])
+            })
+            .collect();
+        assert_eq!(answers[0], answers[1], "{mode} ignores spend");
+    }
+}
+
+#[test]
+fn spend_tick_ends_on_empty_lane_or_time_and_clears_after_slope() {
+    let c = Case::new("gate-spend-tick");
+    let tools = c.dir.as_path();
+    put_item(&c, "tools", "tools", "item-active");
+    put_item(&c, "parked/tools", "tools", "item-parked");
+    c.write(
+        "state",
+        "gate.json",
+        json!({"mode": "calendar", "points": 20, "spend": 4, "spend_until": "tools"}),
+    );
+    let t0 = now();
+    prw_dev::spend::tick(tools, t0);
+    let after = c.read("state", "gate.json");
+    assert!(after.get("spend_end").is_none(), "active item holds lift");
+
+    fs::remove_file(c.at("queue", "tools/item-active.json")).unwrap();
+    prw_dev::spend::tick(tools, t0 + HOUR);
+    let after = c.read("state", "gate.json");
+    assert_eq!(
+        after["spend_end"].as_i64(),
+        Some(t0 + HOUR),
+        "parked item does not hold lift"
+    );
+
+    prw_dev::spend::tick(tools, t0 + 13 * HOUR);
+    let cleared = c.read("state", "gate.json");
+    assert_eq!(cleared["spend"].as_f64(), Some(0.0));
+    assert!(cleared.get("spend_until").is_none());
+    assert!(cleared.get("spend_end").is_none());
+    let log = fs::read_to_string(c.at("state", "queue.log")).unwrap_or_default();
+    assert!(
+        log.contains("Spend now ended, the gate is back at 20 %"),
+        "{log}"
+    );
+
+    c.write(
+        "state",
+        "gate.json",
+        json!({"mode": "calendar", "points": 20, "spend": 4, "spend_until": "time", "spend_at": t0 + 2 * HOUR}),
+    );
+    prw_dev::spend::tick(tools, t0 + HOUR);
+    assert!(c.read("state", "gate.json").get("spend_end").is_none());
+    prw_dev::spend::tick(tools, t0 + 3 * HOUR);
+    assert_eq!(
+        c.read("state", "gate.json")["spend_end"].as_i64(),
+        Some(t0 + 2 * HOUR)
+    );
+}
+
+#[test]
+fn gate_set_refuses_empty_lane_replaces_slope_and_clears_on_zero() {
+    let c = Case::new("gate-spend-set");
+    let tools = c.dir.as_path();
+    c.write(
+        "state",
+        "gate.json",
+        json!({"mode": "calendar", "points": 20}),
+    );
+    let err = prw_dev::cmds::gateset::GateSet::run(
+        tools,
+        &[r#"{"spend":4,"spend_until":"tools"}"#.into()],
+        false,
+    )
+    .unwrap_err();
+    assert_eq!(err.to_string(), "The tools lane is empty now.");
+    assert_eq!(err.exit_code(), 1);
+    let unchanged = c.read("state", "gate.json");
+    assert!(
+        unchanged.get("spend").is_none(),
+        "file untouched on refusal"
+    );
+
+    put_item(&c, "tools", "tools", "item-one");
+    c.write(
+        "state",
+        "gate.json",
+        json!({"mode": "calendar", "points": 20, "spend": 4, "spend_until": "tools", "spend_end": now()}),
+    );
+    prw_dev::cmds::gateset::GateSet::run(
+        tools,
+        &[r#"{"spend":6,"spend_until":"tools"}"#.into()],
+        false,
+    )
+    .unwrap();
+    let replaced = c.read("state", "gate.json");
+    assert_eq!(replaced["spend"].as_f64(), Some(6.0));
+    assert!(replaced.get("spend_end").is_none(), "slope replaced");
+
+    prw_dev::cmds::gateset::GateSet::run(tools, &[r#"{"spend":0}"#.into()], false).unwrap();
+    let cleared = c.read("state", "gate.json");
+    assert_eq!(cleared["spend"].as_f64(), Some(0.0));
+    assert!(cleared.get("spend_until").is_none());
+    assert!(cleared.get("spend_at").is_none());
+    assert!(cleared.get("spend_end").is_none());
+}
+
+#[test]
+fn spend_tick_defaults_empty_until_to_tools() {
+    let c = Case::new("gate-spend-tick-default-tools");
+    let tools = c.dir.as_path();
+    put_item(&c, "tools", "tools", "item-active");
+    c.write(
+        "state",
+        "gate.json",
+        json!({"mode": "calendar", "points": 20, "spend": 4}),
+    );
+    let t0 = now();
+    prw_dev::spend::tick(tools, t0);
+    assert!(
+        c.read("state", "gate.json").get("spend_end").is_none(),
+        "active tools item holds lift"
+    );
+
+    fs::remove_file(c.at("queue", "tools/item-active.json")).unwrap();
+    prw_dev::spend::tick(tools, t0 + HOUR);
+    assert_eq!(
+        c.read("state", "gate.json")["spend_end"].as_i64(),
+        Some(t0 + HOUR),
+        "empty spend_until defaults to tools"
+    );
+}
+
+#[test]
+fn gate_set_refuses_time_without_spend_at() {
+    let c = Case::new("gate-spend-time-no-at");
+    let tools = c.dir.as_path();
+    c.write(
+        "state",
+        "gate.json",
+        json!({"mode": "calendar", "points": 20}),
+    );
+    let err = prw_dev::cmds::gateset::GateSet::run(
+        tools,
+        &[r#"{"spend":4,"spend_until":"time"}"#.into()],
+        false,
+    )
+    .unwrap_err();
+    assert_eq!(err.exit_code(), 1);
+    assert!(
+        c.read("state", "gate.json").get("spend").is_none(),
+        "file untouched on missing spend_at"
+    );
+
+    let err = prw_dev::cmds::gateset::GateSet::run(
+        tools,
+        &[r#"{"spend":4,"spend_until":"time","spend_at":null}"#.into()],
+        false,
+    )
+    .unwrap_err();
+    assert_eq!(err.exit_code(), 1);
+
+    let at = now() + 2 * HOUR;
+    prw_dev::cmds::gateset::GateSet::run(
+        tools,
+        &[json!({"spend": 4, "spend_until": "time", "spend_at": at}).to_string()],
+        false,
+    )
+    .unwrap();
+
+    let err = prw_dev::cmds::gateset::GateSet::run(tools, &[r#"{"spend_at":null}"#.into()], false)
+        .unwrap_err();
+    assert_eq!(err.exit_code(), 1);
+
+    prw_dev::cmds::gateset::GateSet::run(tools, &[r#"{"spend":6}"#.into()], false).unwrap();
+    assert_eq!(c.read("state", "gate.json")["spend"].as_f64(), Some(6.0));
+    assert_eq!(c.read("state", "gate.json")["spend_at"].as_i64(), Some(at));
+}
+
+#[test]
+fn spend_now_lifts_progress_usage_words() {
+    let mut u = prw_dev::reader::usage::Usage::default();
+    u.gate.mode = prw_dev::reader::gaterule::Mode::Calendar;
+    u.gate.points = 20.0;
+    u.gate.spend = 4.0;
+    u.gate.spend_until = "tools".into();
+    u.line = Ok(prw_dev::cmds::usage::figures::Figures {
+        week: 62.0,
+        calendar: Some(40.0),
+        pace: "22.0 % ahead".into(),
+        ..Default::default()
+    });
+    let text = prw_dev::progress::usagewords::UsageWords::lines(&u).join("\n");
+    assert!(
+        text.contains("builds pause past 24 points ahead"),
+        "expected lifted pause points in progress output: {text}"
+    );
+    assert!(
+        !text.contains("builds pause past 20 points ahead"),
+        "unlifted pause points leaked into progress output: {text}"
+    );
+}

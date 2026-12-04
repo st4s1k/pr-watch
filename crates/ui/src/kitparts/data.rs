@@ -365,6 +365,7 @@ impl Part for WeekChartPart {
             free_at: None,
             pause_line: vec![],
             go_on_line: vec![],
+            spend: None,
             ring: None,
             extra: vec![],
             extra_label: None,

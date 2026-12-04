@@ -12,6 +12,8 @@ pub enum Mode {
 }
 
 pub const MODES: [Mode; 3] = [Mode::Whole, Mode::Workdays, Mode::Calendar];
+pub const SPEND_LANES: [&str; 4] = ["tools", "app", "bugs", "tests"];
+pub const SPEND_UNTILS: [&str; 5] = ["tools", "app", "bugs", "tests", "time"];
 
 impl Mode {
     pub fn key(self) -> &'static str {
@@ -47,6 +49,14 @@ pub struct Gate {
     #[serde(default)]
     pub follow_line: bool,
     #[serde(default)]
+    pub spend: f64,
+    #[serde(default)]
+    pub spend_until: String,
+    #[serde(default)]
+    pub spend_at: Option<i64>,
+    #[serde(default)]
+    pub spend_end: Option<i64>,
+    #[serde(default)]
     pub bad: BTreeMap<String, String>,
 }
 
@@ -61,17 +71,22 @@ impl Default for Gate {
             pause_start: 2.0,
             corner: 1.0,
             follow_line: false,
+            spend: 0.0,
+            spend_until: String::new(),
+            spend_at: None,
+            spend_end: None,
             bad: BTreeMap::new(),
         }
     }
 }
 
-const NUMBERS: [(&str, f64, f64); 5] = [
+const NUMBERS: [(&str, f64, f64); 6] = [
     ("keep_day", 0.0, 100.0),
     ("pause_start", 0.0, 100.0),
     ("corner", 0.0, 10.0),
     ("points", f64::NEG_INFINITY, f64::INFINITY),
     ("gap", 0.0, f64::INFINITY),
+    ("spend", 0.0, 50.0),
 ];
 
 fn said(v: &Value) -> String {
@@ -133,6 +148,27 @@ impl Gate {
                 );
             }
         }
+        if let Some(v) = rule
+            .get("spend_until")
+            .filter(|v| gate.set("spend_until", v).is_none())
+        {
+            gate.bad.insert(
+                "spend_until".into(),
+                format!(
+                    "state/gate.json: \"spend_until\" is {}, not one of {}",
+                    said(v),
+                    SPEND_UNTILS.join(", ")
+                ),
+            );
+        }
+        for key in ["spend_at", "spend_end"] {
+            if let Some(v) = rule.get(key).filter(|v| gate.set(key, v).is_none()) {
+                gate.bad.insert(
+                    key.into(),
+                    format!("state/gate.json: \"{key}\" is {}, not a timestamp", said(v)),
+                );
+            }
+        }
         gate
     }
 
@@ -144,6 +180,30 @@ impl Gate {
         }
         if key == "follow_line" {
             self.follow_line = v.as_bool()?;
+            self.bad.remove(key);
+            return Some(());
+        }
+        if key == "spend_until" {
+            match v {
+                Value::Null => self.spend_until.clear(),
+                Value::String(s) if s.is_empty() || SPEND_UNTILS.contains(&s.as_str()) => {
+                    self.spend_until.clone_from(s);
+                }
+                _ => return None,
+            }
+            self.bad.remove(key);
+            return Some(());
+        }
+        if key == "spend_at" || key == "spend_end" {
+            let at = match v {
+                Value::Null => None,
+                _ => Some(v.as_i64()?),
+            };
+            if key == "spend_at" {
+                self.spend_at = at;
+            } else {
+                self.spend_end = at;
+            }
             self.bad.remove(key);
             return Some(());
         }
@@ -159,6 +219,7 @@ impl Gate {
             "corner" => &mut self.corner,
             "points" => &mut self.points,
             "gap" => &mut self.gap,
+            "spend" => &mut self.spend,
             _ => return None,
         };
         *field = n;
@@ -175,12 +236,16 @@ impl Gate {
             "points" => json!(self.points),
             "gap" => json!(self.gap),
             "follow_line" => json!(self.follow_line),
+            "spend" => json!(self.spend),
+            "spend_until" => json!(self.spend_until),
+            "spend_at" => json!(self.spend_at),
+            "spend_end" => json!(self.spend_end),
             _ => return None,
         })
     }
 }
 
-pub const KEYS: [&str; 7] = [
+pub const KEYS: [&str; 11] = [
     "mode",
     "keep_day",
     "points",
@@ -188,6 +253,10 @@ pub const KEYS: [&str; 7] = [
     "pause_start",
     "corner",
     "follow_line",
+    "spend",
+    "spend_until",
+    "spend_at",
+    "spend_end",
 ];
 
 #[cfg(test)]

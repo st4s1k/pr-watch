@@ -46,7 +46,7 @@ fn the_gate_offers_only_three_modes() {
     assert_eq!(keys(Mode::Workdays), ["keep_day"]);
     assert_eq!(
         keys(Mode::Calendar),
-        ["points", "gap", "pause_start", "corner"]
+        ["points", "spend", "gap", "pause_start", "corner"]
     );
 }
 
@@ -60,4 +60,61 @@ fn follow_line_reads_false_by_default_and_true_when_saved() {
     assert_eq!(gate.set("follow_line", &json!("yes")), None);
     assert_eq!(gate.set("follow_line", &json!(true)), Some(()));
     assert_eq!(gate.get("follow_line"), Some(json!(true)));
+}
+
+#[test]
+fn spend_keys_round_trip_and_reject_bad_values() {
+    let raw = json!({
+        "mode": "calendar",
+        "spend": 4,
+        "spend_until": "tools",
+        "spend_at": 1700000000000_i64,
+        "spend_end": 1700003600000_i64
+    });
+    let mut gate = Gate::read(Some(&raw));
+    assert!(gate.bad.is_empty(), "{:?}", gate.bad);
+    assert_eq!(gate.spend, 4.0);
+    assert_eq!(gate.spend_until, "tools");
+    assert_eq!(gate.spend_at, Some(1700000000000));
+    assert_eq!(gate.spend_end, Some(1700003600000));
+    assert_eq!(gate.get("spend"), Some(json!(4.0)));
+    assert_eq!(gate.get("spend_until"), Some(json!("tools")));
+    assert_eq!(gate.get("spend_at"), Some(json!(1700000000000_i64)));
+    assert_eq!(gate.get("spend_end"), Some(json!(1700003600000_i64)));
+    assert_eq!(gate.set("spend", &json!(80)), Some(()));
+    assert_eq!(gate.spend, 50.0);
+    assert_eq!(gate.set("spend_until", &json!("nope")), None);
+    assert_eq!(gate.set("spend_at", &json!("soon")), None);
+    let bad = Gate::read(Some(&json!({"spend_until": "nope", "spend_at": "soon"})));
+    assert!(bad.bad.contains_key("spend_until"));
+    assert!(bad.bad.contains_key("spend_at"));
+}
+
+#[test]
+fn spend_now_holds_then_slopes_over_twelve_hours() {
+    let hour = 3600 * 1000_i64;
+    let end = 100 * hour;
+    let mut g = Gate {
+        spend: 4.0,
+        spend_until: "tools".into(),
+        ..Gate::default()
+    };
+    assert_eq!(crate::spend::spend_now(&g, end), 4.0);
+    g.spend_end = Some(end);
+    assert_eq!(crate::spend::spend_now(&g, end), 4.0);
+    assert!((crate::spend::spend_now(&g, end + 6 * hour) - 2.0).abs() < 1e-9);
+    assert_eq!(crate::spend::spend_now(&g, end + 12 * hour), 0.0);
+    assert_eq!(crate::spend::spend_now(&g, end + 13 * hour), 0.0);
+
+    let timed = Gate {
+        spend: 4.0,
+        spend_until: "time".into(),
+        spend_at: Some(end),
+        ..Gate::default()
+    };
+    assert_eq!(crate::spend::spend_now(&timed, end - hour), 4.0);
+    assert_eq!(crate::spend::spend_now(&timed, end), 4.0);
+    assert!((crate::spend::spend_now(&timed, end + 6 * hour) - 2.0).abs() < 1e-9);
+    assert_eq!(crate::spend::spend_now(&timed, end + 12 * hour), 0.0);
+    assert_eq!(crate::spend::spend_now(&timed, end + 13 * hour), 0.0);
 }

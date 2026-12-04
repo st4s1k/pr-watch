@@ -91,6 +91,7 @@ pub mod settings;
 pub mod settle;
 pub mod ship;
 pub mod space;
+pub mod spend;
 pub mod testsjob;
 pub mod tray;
 pub mod watchdog;

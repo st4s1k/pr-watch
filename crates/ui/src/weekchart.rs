@@ -28,6 +28,14 @@ pub struct RunOut {
     pub label: String,
 }
 
+#[derive(Clone)]
+pub struct SpendBand {
+    pub base: Vec<[f64; 2]>,
+    pub top: Vec<[f64; 2]>,
+    pub label: String,
+    pub end: Option<RunOut>,
+}
+
 pub struct WeekPlot {
     pub id: &'static str,
     pub top: f64,
@@ -41,6 +49,7 @@ pub struct WeekPlot {
     pub free_at: Option<f64>,
     pub pause_line: Vec<[f64; 2]>,
     pub go_on_line: Vec<[f64; 2]>,
+    pub spend: Option<SpendBand>,
     pub ring: Option<[f64; 2]>,
     pub extra: Vec<[f64; 2]>,
     pub extra_label: Option<String>,
@@ -236,6 +245,44 @@ impl WeekChart {
 
     fn limits(p: &mut PlotUi<'_>, plot: &WeekPlot, t: &theme::Palette) {
         let lit_line = plot.lit_line.as_deref();
+        if let Some(spend) = &plot.spend {
+            Area::between(p, &spend.base, &spend.top, t.amber, 0.22);
+            if let Some(&[x, y]) = spend.top.get(spend.top.len() / 4).or(spend.top.first()) {
+                p.text(
+                    Text::new(
+                        "",
+                        PlotPoint::new(x, (y + 3.0).min(plot.top - 2.0)),
+                        RichText::new(&spend.label)
+                            .font(semibold(SMALL))
+                            .color(t.amber),
+                    )
+                    .anchor(egui::Align2::CENTER_BOTTOM),
+                );
+            }
+            if let Some(end) = &spend.end {
+                p.vline(
+                    VLine::new("", end.x)
+                        .color(t.amber)
+                        .width(1.0)
+                        .style(LineStyle::Dashed { length: 4.0 }),
+                );
+                let (x, anchor) = if end.x > 74.0 {
+                    (end.x - 0.8, egui::Align2::RIGHT_CENTER)
+                } else {
+                    (end.x + 0.8, egui::Align2::LEFT_CENTER)
+                };
+                p.text(
+                    Text::new(
+                        "",
+                        PlotPoint::new(x, 34.0),
+                        RichText::new(&end.label)
+                            .font(semibold(SMALL))
+                            .color(t.amber),
+                    )
+                    .anchor(anchor),
+                );
+            }
+        }
         if !plot.pause_line.is_empty() {
             Self::dashed_line(
                 p,

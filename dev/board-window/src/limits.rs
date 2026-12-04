@@ -1,8 +1,10 @@
 use crate::clock::Clock;
-use crate::curve::{pause_y, shape_in, WEEK_MS};
+use crate::curve::{pause_y, shape_in, Shape, WEEK_MS};
 use crate::gate::{points_of, resume_of, At};
+use crate::gatebox::tenth;
 use crate::reader::gaterule::Mode;
 use crate::reader::usage::Usage;
+use crate::spend::Lift;
 use eframe::egui::{Context, Id};
 use jiff::tz::TimeZone;
 use num_traits::ToPrimitive;
@@ -16,11 +18,22 @@ const CAP_TOP: f64 = 200.0;
 pub struct Limits;
 
 impl Limits {
-    fn curve(u: &Usage, from: f64, to: f64, drop: f64) -> Vec<At> {
-        let sh = shape_in(u);
+    fn base_shape(u: &Usage) -> Shape {
+        Shape {
+            points: u.gate.points,
+            ..shape_in(u)
+        }
+    }
+
+    fn curve(u: &Usage, from: f64, to: f64, drop: f64, lift: Option<&Lift>) -> Vec<At> {
+        let base = Self::base_shape(u);
         let mut path = vec![];
         let mut x = from;
         while x <= to {
+            let sh = Shape {
+                points: base.points + lift.map_or(0.0, |l| l.at(x)),
+                ..base
+            };
             let y = pause_y(&sh, from, x, drop);
             path.push([x, y.min(100.0)]);
             if y >= 100.0 {
@@ -31,26 +44,63 @@ impl Limits {
         path
     }
 
+    fn spend_band(u: &Usage, to: f64, lift: &Lift) -> Value {
+        let base_sh = Self::base_shape(u);
+        let mut base = vec![];
+        let mut top = vec![];
+        let mut x = lift.from_x.max(0.0);
+        while x <= to {
+            let extra = lift.at(x);
+            let y0 = pause_y(&base_sh, 0.0, x, 0.0).min(100.0);
+            let sh = Shape {
+                points: base_sh.points + extra,
+                ..base_sh
+            };
+            let y1 = pause_y(&sh, 0.0, x, 0.0).min(100.0);
+            base.push([x, y0]);
+            top.push([x, y1]);
+            if extra <= 0.0 || y0 >= 100.0 {
+                break;
+            }
+            x += STEP;
+        }
+        if top.len() < 2 {
+            return Value::Null;
+        }
+        let end = lift
+            .end_mark()
+            .map(|(at, label)| json!({ "x": at, "label": label }));
+        json!({
+            "base": base,
+            "top": top,
+            "label": format!("+{} %", tenth(lift.now_lift)),
+            "end": end,
+        })
+    }
+
     pub fn ring(room: &Value, start: i64, now_y: f64) -> Option<At> {
         let at = room.as_object().and(room["at"].as_f64())?;
         let spend = room["running"].as_f64().unwrap_or(0.0) + room["cost"].as_f64().unwrap_or(0.0);
         Some([(at - start.to_f64()?) / WEEK_MS * 100.0, now_y + spend])
     }
 
-    pub fn limits(u: &Usage, room: &Value, tz: &TimeZone) -> Value {
+    pub fn limits(u: &Usage, room: &Value, lift: Option<&Lift>, tz: &TimeZone) -> Value {
         let Some(s) = u.series() else {
             return json!({});
         };
         let mode = u.gate.mode;
         let calendar = mode == Mode::Calendar && points_of(u) > 0.0 && !u.gate.follow_line;
-        let line = |drop: f64| calendar.then(|| Self::curve(u, 0.0, s.opens, drop));
+        let line = |drop: f64| calendar.then(|| Self::curve(u, 0.0, s.opens, drop, lift));
         let go_on = line(points_of(u) - resume_of(u)).filter(|_| resume_of(u) < points_of(u));
+        let spend = lift
+            .filter(|_| calendar)
+            .map_or(Value::Null, |l| Self::spend_band(u, s.opens, l));
         let start = Clock::iso(&s.start, tz);
         let quiet = (mode == Mode::Calendar).then_some(s.opens);
         let ring = start
             .zip(s.points.last())
             .and_then(|(st, now)| Self::ring(room, st, now[1]));
-        json!({ "pause": line(0.0), "go_on": go_on, "quiet": quiet, "ring": ring })
+        json!({ "pause": line(0.0), "go_on": go_on, "spend": spend, "quiet": quiet, "ring": ring })
     }
 
     pub fn top(u: &Usage) -> f64 {
@@ -75,7 +125,7 @@ impl Limits {
 
     pub fn line_of(key: &str) -> Option<&'static str> {
         Some(match key {
-            "points" | "pause_start" | "corner" => "pause",
+            "points" | "spend" | "pause_start" | "corner" => "pause",
             "gap" => "go_on",
             "keep_day" => "steps",
             _ => return None,

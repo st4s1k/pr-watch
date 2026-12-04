@@ -54,7 +54,7 @@ fn each_choice_shows_its_controls_with_the_reads_numbers() {
     let want: [(&str, &[f64]); 3] = [
         ("whole", &[]),
         ("workdays", &[8.0]),
-        ("calendar", &[5.0, 3.0, 2.0, 1.0]),
+        ("calendar", &[5.0, 0.0, 3.0, 2.0, 1.0]),
     ];
     for (mode, numbers) in want {
         let mut h = running(read_in(mode), &Recorder::new(), WIDE);
@@ -340,4 +340,227 @@ fn the_follow_toggle_shows_in_calendar_only_and_hides_three_rows() {
         .click();
     common::wait_for(&mut h, &rec, 1);
     assert_eq!(rec.calls(), [r#"gate-set {"follow_line":false}"#]);
+}
+
+fn spend_read(
+    spend: f64,
+    until: &str,
+    at: Option<i64>,
+    end: Option<i64>,
+    tools_items: usize,
+) -> Value {
+    let mut r = read_in("calendar");
+    let rows: Vec<Value> = (0..tools_items)
+        .map(|i| {
+            json!({
+                "n": i + 1,
+                "id": format!("item-{i}"),
+                "title": format!("Item {i}"),
+                "cost": 1.0
+            })
+        })
+        .collect();
+    r["queues"]["tools"] = json!({ "rows": rows, "bad": [] });
+    common::usage(&mut r, |u| {
+        u.gate.points = 5.0;
+        u.gate.spend = spend;
+        u.gate.spend_until = until.into();
+        u.gate.spend_at = at;
+        u.gate.spend_end = end;
+    });
+    prw_dev::chart::Chart::fill(&mut r);
+    r
+}
+
+#[test]
+fn spend_now_panels_and_pictures() {
+    let off = spend_read(0.0, "tools", None, None, 7);
+    assert!(off["usage"]["chart"]["limits"]["spend"].is_null());
+    let h_off = running(off, &Recorder::new(), WIDE);
+    assert_eq!(
+        said(&h_off).iter().filter(|w| *w == "Spend now").count(),
+        1,
+        "only the row label when off, no legend swatch"
+    );
+    assert!(!said(&h_off).iter().any(|w| w.starts_with("was ")));
+
+    let active = spend_read(4.0, "tools", None, None, 7);
+    assert!(!active["usage"]["chart"]["limits"]["spend"].is_null());
+    let mut h = running(active, &Recorder::new(), WIDE);
+    let words = said(&h);
+    assert_eq!(
+        words.iter().filter(|w| *w == "Spend now").count(),
+        2,
+        "legend swatch plus row label when active: {words:?}"
+    );
+    assert!(
+        words.iter().any(|w| w.starts_with("7 left")),
+        "lane count: {words:?}"
+    );
+    let usage = card(&h, "USAGE").frame;
+    picture(&mut h, "usage-spend-now-dark", Some(usage));
+    h.ctx.set_visuals(eframe::egui::Visuals::light());
+    settle(&mut h);
+    let usage = card(&h, "USAGE").frame;
+    picture(&mut h, "usage-spend-now-light", Some(usage));
+
+    let u = prw_dev::read::usage(&read_in("calendar"));
+    let now_t = u
+        .pace_line
+        .as_ref()
+        .and_then(|p| p.now.parse::<jiff::civil::DateTime>().ok())
+        .and_then(|dt| dt.to_zoned(TimeZone::system()).ok())
+        .map_or_else(now, |z| z.timestamp().as_millisecond());
+    let timed = spend_read(4.0, "time", Some(now_t + 21 * 3600 * 1000), None, 7);
+    let h_time = running(timed, &Recorder::new(), WIDE);
+    assert!(
+        said(&h_time).iter().any(|w| w == "in 21 h"),
+        "{:?}",
+        said(&h_time)
+    );
+
+    let sloping = spend_read(4.0, "tools", None, Some(now_t - 4 * 3600 * 1000), 0);
+    let h_slope = running(sloping, &Recorder::new(), WIDE);
+    assert!(
+        said(&h_slope)
+            .iter()
+            .any(|w| w.starts_with("sloping back, gone at ")),
+        "{:?}",
+        said(&h_slope)
+    );
+    assert_eq!(boxes(&h_slope).len(), 4, "read-only while sloping");
+
+    let empty = spend_read(0.0, "tools", None, None, 0);
+    let rec = Recorder::new();
+    let mut h_empty = running(empty, &rec, WIDE);
+    h_empty.get_by_label("Spend now up").click();
+    settle(&mut h_empty);
+    assert!(
+        says(&h_empty, "The tools lane is empty now."),
+        "{:?}",
+        said(&h_empty)
+    );
+    assert!(rec.calls().is_empty(), "no command on empty lane");
+
+    let mut h_menu = running(
+        spend_read(0.0, "tools", None, None, 7),
+        &Recorder::new(),
+        WIDE,
+    );
+    h_menu.get_by_label("spend until").click();
+    settle(&mut h_menu);
+    let menu: Vec<String> = h_menu
+        .query_all(By::new().role(Role::Button))
+        .filter_map(|n| n.accesskit_node().label())
+        .filter(|l| {
+            [
+                "the tools lane is empty",
+                "the app lane is empty",
+                "the bugs lane is empty",
+                "the tests lane is empty",
+                "a time",
+            ]
+            .contains(&l.as_str())
+        })
+        .collect();
+    assert_eq!(
+        menu,
+        [
+            "the tools lane is empty",
+            "the app lane is empty",
+            "the bugs lane is empty",
+            "the tests lane is empty",
+            "a time"
+        ]
+    );
+}
+
+#[test]
+fn pending_spend_picks_survive_live_reading_while_off() {
+    let mut h = running(
+        spend_read(0.0, "tools", None, None, 7),
+        &Recorder::new(),
+        WIDE,
+    );
+    choose(&mut h, "spend until", "a time");
+    let shown_day = h
+        .get_by_label("spend day")
+        .accesskit_node()
+        .value()
+        .unwrap_or_default();
+    let days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    let next_day = days
+        .iter()
+        .position(|d| *d == shown_day)
+        .map_or("Sat", |i| days[(i + 1) % days.len()]);
+    choose(&mut h, "spend day", next_day);
+    assert_eq!(
+        h.state().picks.get("spend until").map(String::as_str),
+        Some("time")
+    );
+    let chosen_at = h
+        .state()
+        .picks
+        .get("spend at")
+        .cloned()
+        .expect("spend at picked");
+
+    h.state_mut()
+        .reading(Ok(spend_read(0.0, "tools", None, None, 7)));
+    settle(&mut h);
+    assert_eq!(
+        h.state().picks.get("spend until").map(String::as_str),
+        Some("time"),
+        "pending spend until survives live tick while Spend now is 0"
+    );
+    assert_eq!(
+        h.state().picks.get("spend at").map(String::as_str),
+        Some(chosen_at.as_str()),
+        "pending spend at survives live tick while Spend now is 0"
+    );
+
+    h.state_mut()
+        .reading(Ok(spend_read(4.0, "bugs", None, None, 7)));
+    settle(&mut h);
+    assert!(
+        !h.state().picks.contains_key("spend until"),
+        "live active spend clears draft pick so gate.json rules"
+    );
+    assert!(
+        !h.state().picks.contains_key("spend at"),
+        "live active spend clears draft spend at"
+    );
+}
+
+#[test]
+fn refused_empty_lane_clears_when_live_tick_reverts_active_spend() {
+    let mut active = spend_read(4.0, "tools", None, None, 7);
+    active["queues"]["bugs"] = json!({ "rows": [], "bad": [] });
+    let mut h = running(active.clone(), &Recorder::new(), WIDE);
+    choose(&mut h, "spend until", "the bugs lane is empty");
+    assert!(
+        says(&h, "The bugs lane is empty now."),
+        "empty lane refusal shown immediately: {:?}",
+        said(&h)
+    );
+    h.state_mut().reading(Ok(active));
+    settle(&mut h);
+    assert_eq!(
+        h.get_by_label("spend until")
+            .accesskit_node()
+            .value()
+            .as_deref(),
+        Some("the tools lane is empty"),
+        "dropdown reverts to active lane on live tick"
+    );
+    assert!(
+        !says(&h, "The bugs lane is empty now."),
+        "stale refusal for another lane must clear when dropdown reverts: {:?}",
+        said(&h)
+    );
+    assert!(
+        said(&h).iter().any(|w| w.starts_with("7 left")),
+        "active lane status returns once stale refusal clears: {:?}",
+        said(&h)
+    );
 }

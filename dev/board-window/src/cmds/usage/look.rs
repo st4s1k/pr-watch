@@ -51,7 +51,8 @@ impl Pace {
         };
         match g.mode {
             Mode::Calendar => {
-                let (p, drop) = Pause::watch(w, g, rows, used, week_reset, now, g.points);
+                let effective = crate::spend::effective_points(g, now);
+                let (p, drop) = Pause::watch(w, g, rows, used, week_reset, now, effective);
                 let follow = Pause::anchor(w, g, rows, used, week_reset, now);
                 Pace::fields(g, at, (p, drop), follow)
             }

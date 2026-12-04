@@ -7,7 +7,7 @@ pub(crate) mod lines;
 mod look;
 mod options;
 mod runningnow;
-mod usagewords;
+pub mod usagewords;
 
 use crate::cmds::devhome::DevHome;
 use crate::cmds::usage::World;

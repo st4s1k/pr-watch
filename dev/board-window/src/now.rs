@@ -133,8 +133,23 @@ impl Press {
             "gate-set" => {
                 let keys: Value = serde_json::from_str(word(1)).unwrap_or_default();
                 Self::gate(read, |g| {
-                    for (key, value) in keys.as_object().into_iter().flatten() {
+                    let obj = keys.as_object();
+                    let clearing =
+                        obj.and_then(|o| o.get("spend")).and_then(Value::as_f64) == Some(0.0);
+                    let replacing = obj
+                        .and_then(|o| o.get("spend"))
+                        .and_then(Value::as_f64)
+                        .is_some_and(|n| n > 0.0)
+                        && obj.is_some_and(|o| !o.contains_key("spend_end"));
+                    for (key, value) in obj.into_iter().flatten() {
                         g.set(key, value);
+                    }
+                    if clearing {
+                        g.spend_until.clear();
+                        g.spend_at = None;
+                        g.spend_end = None;
+                    } else if replacing {
+                        g.spend_end = None;
                     }
                 });
             }

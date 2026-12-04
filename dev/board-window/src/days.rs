@@ -8,8 +8,9 @@ use crate::paths::Paths;
 use crate::read::points;
 use crate::reader::series::WeekSeries;
 use crate::reader::usage::Usage;
+use crate::spend::Lift;
 use crate::whole::Whole;
-use crate::zigzag::{week_path, Zig};
+use crate::zigzag::{week_path_with, Zig};
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use num_traits::ToPrimitive;
@@ -172,7 +173,7 @@ fn day_of(w: &Week, pick: i64) -> Option<Value> {
     }))
 }
 
-pub fn days(u: &Usage, room: &Value, tz: &TimeZone) -> Value {
+pub fn days(u: &Usage, room: &Value, lift: Option<&Lift>, tz: &TimeZone) -> Value {
     let Some(s) = u.series() else {
         return json!([]);
     };
@@ -183,7 +184,7 @@ pub fn days(u: &Usage, room: &Value, tz: &TimeZone) -> Value {
         return json!([]);
     };
     let (last, first) = (last[0], first[0]);
-    let zig = week_path(u);
+    let zig = week_path_with(u, lift);
     let over = pts.last().is_some_and(|p| p[1] >= 100.0) || zig.as_ref().is_some_and(|z| z.waits);
     let offered = days_offered(start, last, first, tz);
     let week = Week {
@@ -194,7 +195,7 @@ pub fn days(u: &Usage, room: &Value, tz: &TimeZone) -> Value {
         over,
         room,
         keep: keep_steps(u, tz),
-        limits: Limits::limits(u, room, tz),
+        limits: Limits::limits(u, room, lift, tz),
         tz,
     };
     Value::Array(

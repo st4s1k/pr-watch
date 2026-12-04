@@ -52,7 +52,7 @@ impl UsageWords<'_> {
             format!(
                 "{} % ahead ({} % allowed)",
                 Lines::tenth(ahead),
-                u.gate.points
+                crate::gatebox::tenth(crate::gate::points_of(u))
             )
         } else {
             "on pace".to_string()
@@ -68,8 +68,9 @@ impl UsageWords<'_> {
             return "no pause in the week's last 12 h".into();
         }
         let parts = self.parts();
-        let ahead = if self.u.gate.points != 0.0 {
-            format!("{} points ahead", self.u.gate.points)
+        let pts = crate::gate::points_of(self.u);
+        let ahead = if pts != 0.0 {
+            format!("{} points ahead", crate::gatebox::tenth(pts))
         } else {
             "the calendar".to_string()
         };

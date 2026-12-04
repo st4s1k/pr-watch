@@ -3145,6 +3145,8 @@ mod tickets_first_pr {
             "merged",
             "Your folder moved to origin/main at"
         ));
+        assert!(heard_once(&w, "merged", "Your staged files are kept."));
+        assert_eq!(heard(&w, "merged", "commit and your"), 0);
         assert_eq!(head_of_folder(&w), remote.head_of(&w.s, "main"));
         let folder = folder_of(&w);
         assert_eq!(
@@ -3213,8 +3215,8 @@ mod tickets_first_pr {
     }
 
     #[test]
-    fn a_folder_whose_head_is_not_behind_the_base_stays() {
-        let (w, _remote, _held) = planned_for_auto("ahead", common::gitworld::BRANCH, |_, _| {});
+    fn a_folder_commit_ahead_of_another_base_is_rebased_onto_it() {
+        let (w, remote, _held) = planned_for_auto("ahead", common::gitworld::BRANCH, |_, _| {});
         let folder = folder_of(&w);
         std::fs::write(folder.join("mine.txt"), "mine\n").unwrap();
         git(&w.s, &folder, &["add", "mine.txt"]);
@@ -3231,10 +3233,15 @@ mod tickets_first_pr {
                 "mine",
             ],
         );
-        let before = head_of_folder(&w);
         check_with(&w, AUTO_AT, "ahead");
-        assert!(heard_once(&w, "ahead", "is not behind origin/"));
-        assert_eq!(head_of_folder(&w), before);
+        assert!(common::wait(|| git(
+            &w.s,
+            &folder,
+            &["rev-parse", "HEAD~1"]
+        ) == remote
+            .head_of(&w.s, common::gitworld::BRANCH)));
+        assert!(folder.join("mine.txt").exists());
+        assert_eq!(heard(&w, "ahead", "is not behind"), 0);
     }
 
     #[test]
@@ -3317,7 +3324,7 @@ mod tickets_first_pr {
         build_started(&w, "squashed");
         assert_eq!(head_of_folder(&w), remote.head_of(&w.s, branch));
         assert_eq!(w.event("squashed", build_id(), "stop", "{}").code, 0);
-        remote.main_moves(&w.s, "squash.txt", "the branch, squashed\n");
+        remote.main_moves(&w.s, "b.txt", "the thing\n");
         std::fs::write(
             w.s.state().join("tickets").join(KEY).join("plan.md"),
             "# PRJ-10\n\nRepo: orders\nBase: main\n",
@@ -3330,6 +3337,129 @@ mod tickets_first_pr {
             "squashed",
             "Your folder moved to origin/main"
         ));
+        assert_eq!(
+            git(&w.s, &folder_of(&w), &["rev-parse", "--abbrev-ref", "HEAD"]),
+            "HEAD"
+        );
+        assert_eq!(heard(&w, "squashed", "is kept"), 0);
+        assert_eq!(heard(&w, "squashed", "are kept"), 0);
+    }
+
+    #[test]
+    fn a_folder_with_its_own_commit_moves_onto_a_squash_merged_base_on_its_branch() {
+        let branch = common::gitworld::BRANCH;
+        let (w, remote, _held) = planned_for_auto("ownsquash", branch, |_, _| {});
+        build_started(&w, "ownsquash");
+        assert_eq!(w.event("ownsquash", build_id(), "stop", "{}").code, 0);
+        let folder = folder_of(&w);
+        git(&w.s, &folder, &["checkout", "-q", "-b", "mine"]);
+        std::fs::write(folder.join("mine.txt"), "mine\n").unwrap();
+        git(&w.s, &folder, &["add", "mine.txt"]);
+        git(&w.s, &folder, &["commit", "-qm", "mine"]);
+        git(&w.s, &folder, &["push", "-q", "origin", "mine"]);
+        remote.main_moves(&w.s, "b.txt", "the thing\n");
+        std::fs::write(
+            w.s.state().join("tickets").join(KEY).join("plan.md"),
+            "# PRJ-10\n\nRepo: orders\nBase: main\n",
+        )
+        .unwrap();
+        check_with(&w, "2026-11-02T09:02:00Z", "ownsquash");
+        assert!(heard_once(&w, "ownsquash", "1 commit is kept."));
+        assert_eq!(
+            git(&w.s, &folder, &["rev-parse", "--abbrev-ref", "HEAD"]),
+            "mine"
+        );
+        assert_eq!(
+            git(&w.s, &folder, &["rev-parse", "HEAD~1"]),
+            remote.head_of(&w.s, "main")
+        );
+        assert_eq!(
+            git(&w.s, &folder, &["rev-list", "--count", "origin/main..HEAD"]),
+            "1"
+        );
+        assert!(folder.join("mine.txt").exists());
+    }
+
+    #[test]
+    fn a_folder_commit_that_does_not_fit_stays_on_its_branch_and_says_why() {
+        let (w, _remote, _held) =
+            base_moved_under_an_edit_and("ownnofit", true, "stop", |w, folder| {
+                git(&w.s, folder, &["checkout", "-q", "-b", "mine"]);
+                git(&w.s, folder, &["commit", "-qm", "mine"]);
+            });
+        let folder = folder_of(&w);
+        let short = git(&w.s, &folder, &["rev-parse", "--short", "HEAD"]);
+        assert!(heard_once(
+            &w,
+            "ownnofit",
+            &format!("was not put on origin/main. Its commit {short} does not fit on origin/main")
+        ));
+        assert_eq!(
+            git(&w.s, &folder, &["rev-parse", "--abbrev-ref", "HEAD"]),
+            "mine"
+        );
+        assert_eq!(git(&w.s, &folder, &["log", "-1", "--format=%s"]), "mine");
+        let held = std::process::Command::new("git")
+            .current_dir(&folder)
+            .args(["merge-base", "--is-ancestor", "origin/main", "HEAD"])
+            .status()
+            .unwrap();
+        assert!(!held.success());
+        let marker = git(&w.s, &folder, &["rev-parse", "--git-path", "rebase-merge"]);
+        assert!(!folder.join(marker).exists());
+        let kept = std::fs::read_to_string(folder.join("big.txt")).unwrap();
+        assert!(kept.ends_with("mine\n"), "{kept}");
+    }
+
+    #[test]
+    fn a_rebase_the_session_left_open_is_not_touched() {
+        let (w, _remote, _held) =
+            base_moved_under_an_edit_and("ownopen", false, "stop", |w, folder| {
+                git(&w.s, folder, &["checkout", "-q", "-b", "mine"]);
+                git(&w.s, folder, &["commit", "-qm", "mine"]);
+                git(&w.s, folder, &["checkout", "-q", "-b", "other", "HEAD~1"]);
+                let ten = format!("{}last\n", "line\n".repeat(9));
+                std::fs::write(folder.join("big.txt"), ten.replacen("line", "second", 1)).unwrap();
+                git(&w.s, folder, &["commit", "-qam", "other"]);
+                git(&w.s, folder, &["checkout", "-q", "mine"]);
+                let opened = std::process::Command::new("git")
+                    .current_dir(folder)
+                    .args(["rebase", "other"])
+                    .output()
+                    .unwrap();
+                assert!(!opened.status.success());
+            });
+        let folder = folder_of(&w);
+        let marker = git(&w.s, &folder, &["rev-parse", "--git-path", "rebase-merge"]);
+        assert!(folder.join(marker).exists());
+        assert!(heard_once(&w, "ownopen", "A rebase is open in it"));
+        assert_eq!(heard(&w, "ownopen", "does not fit"), 0);
+    }
+
+    #[test]
+    fn staged_files_carry_with_a_folder_commit() {
+        let (w, remote, _held) =
+            base_moved_under_an_edit_and("ownstaged", false, "stop", |w, folder| {
+                git(&w.s, folder, &["checkout", "-q", "-b", "mine"]);
+                std::fs::write(folder.join("mine.txt"), "mine\n").unwrap();
+                git(&w.s, folder, &["add", "mine.txt"]);
+                git(&w.s, folder, &["commit", "-qm", "mine", "--", "mine.txt"]);
+            });
+        let folder = folder_of(&w);
+        assert!(heard_once(
+            &w,
+            "ownstaged",
+            "1 commit and your staged files are kept."
+        ));
+        assert_eq!(git(&w.s, &folder, &["log", "-1", "--format=%s"]), "mine");
+        assert_eq!(
+            git(&w.s, &folder, &["rev-parse", "HEAD~1"]),
+            remote.head_of(&w.s, "main")
+        );
+        assert_eq!(
+            git(&w.s, &folder, &["diff", "--cached", "--name-only"]),
+            "big.txt"
+        );
     }
 
     #[test]

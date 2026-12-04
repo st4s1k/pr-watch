@@ -115,7 +115,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("source", "<runner|bugs|testfix|tools|refactor> <order|subscription|api|antigravity>", "what a runner's sessions run on, as the board's Settings radio sets it (the maintainer, 2026-10-25); \"runner\" is the feature runner."),
     ("session-size-reminder", "", "the dev session's UserPromptSubmit hook: past 5 MB of transcript it asks Claude to save progress and run /handover, again after 5 MB more. Never blocks."),
     ("reply-check", "", "the dev chat's Stop hook: a pick (\"my pick is\") in the last reply needs \"because\" and \"downside\" in its paragraph or the next, else it exits 2 and says what is missing. Never loops: it nudges once."),
-    ("chat-room", "", "the dev chat's UserPromptSubmit hook: the week used, the week's line and the room it climbs to the next 07:00, as context on each prompt. Never blocks."),
+    ("chat-room", "", "the dev chat's UserPromptSubmit hook: the week used, the week's line and the room it climbs to the next 07:00, as context on each prompt. While the dev mode is not normal, each prompt also carries the mode line; the first prompt after it returns to normal carries a recap line for the away notes. Never blocks."),
     ("buildcost", "[since]", "each runner build session's own time and cost since that answer-file stamp (like 20261007-0148): its stamp, model, how, minutes, main and subagent M units, agent logs, result."),
     ("limit-alert", "", "one macOS notification when the week's Claude limit really blocks, then it ends (it looks every 5 min)."),
     ("changelog-merge", "%O %A %B", "git's merge driver for pr-watch's CHANGELOG.md: main's file plus the item's new Unreleased sections on top; the result goes to %A."),

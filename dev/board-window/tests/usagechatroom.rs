@@ -39,3 +39,107 @@ fn no_calibration_says_nothing() {
     let c = Case::new("chatroom-none");
     assert_eq!(ChatRoom::words(&c.world(|| Ok(Value::Null)), now()), None);
 }
+
+mod hook {
+    use serde_json::{json, Value};
+    use std::io::Write;
+    use std::path::{Path, PathBuf};
+    use std::process::{Command, Stdio};
+
+    pub struct Home(PathBuf);
+
+    impl Home {
+        pub fn new(name: &str) -> Home {
+            let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+                .join(format!("chatroom-hook-{name}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(dir.join("dev/state")).unwrap();
+            std::fs::create_dir_all(dir.join(".pr-watch")).unwrap();
+            Home(dir)
+        }
+
+        pub fn mode(&self, mode: &str) {
+            std::fs::write(
+                self.0.join(".pr-watch/dev-mode.json"),
+                json!({ "mode": mode }).to_string(),
+            )
+            .unwrap();
+        }
+
+        pub fn prompt(&self, title: &str) -> String {
+            let mut child = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
+                .args(["run", "chat-room"])
+                .env("HOME", &self.0)
+                .env("PR_WATCH_TOOLS", self.0.join("dev"))
+                .env_remove("PR_WATCH_DEV_HOME")
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .spawn()
+                .unwrap();
+            let hook: Value = json!({ "session_title": title });
+            child
+                .stdin
+                .take()
+                .unwrap()
+                .write_all(hook.to_string().as_bytes())
+                .unwrap();
+            String::from_utf8_lossy(&child.wait_with_output().unwrap().stdout).into_owned()
+        }
+    }
+
+    impl Drop for Home {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+}
+
+const MODE_WORDS: &str = "Dev mode is away.";
+const RECAP_WORDS: &str = "Dev mode is back to normal: recap the away notes";
+
+#[test]
+fn every_prompt_while_away_carries_the_mode_line() {
+    let h = hook::Home::new("away");
+    h.mode("away");
+    for _ in 0..2 {
+        assert!(h.prompt("pr-watch-dev").contains(MODE_WORDS));
+    }
+}
+
+#[test]
+fn the_recap_goes_out_once_after_away() {
+    let h = hook::Home::new("recap");
+    h.mode("away");
+    h.prompt("pr-watch-dev");
+    h.mode("normal");
+    let back = h.prompt("pr-watch-dev");
+    assert!(
+        back.contains(RECAP_WORDS) && !back.contains(MODE_WORDS),
+        "{back}"
+    );
+    assert_eq!(h.prompt("pr-watch-dev"), "");
+}
+
+#[test]
+fn normal_that_never_saw_away_says_nothing() {
+    let h = hook::Home::new("normal");
+    h.mode("normal");
+    assert_eq!(h.prompt("pr-watch-dev"), "");
+}
+
+#[test]
+fn another_session_gets_nothing_in_away_or_after() {
+    let h = hook::Home::new("other");
+    h.mode("away");
+    assert_eq!(h.prompt("temp-worker-1"), "");
+    h.prompt("pr-watch-dev");
+    h.mode("normal");
+    assert_eq!(h.prompt("temp-worker-1"), "");
+}
+
+#[test]
+fn the_mode_line_comes_out_with_no_usage_log() {
+    let h = hook::Home::new("nolog");
+    h.mode("away");
+    assert!(h.prompt("pr-watch-dev").contains(MODE_WORDS));
+}

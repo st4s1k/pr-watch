@@ -43,7 +43,7 @@ fn ten_second_stand_ins_hold_nothing() {
         usage: sh(&format!("{WAIT}; touch used")),
         series: sh("touch serieds"),
         list_dir: w.path().to_path_buf(),
-        catalog: |_| Err(Error::Failed("no agy in a test".into())),
+        catalog: |_, _| Err(Error::Failed("no agy in a test".into())),
         newer: |_| false,
     };
     fs::write(
@@ -96,7 +96,7 @@ fn usage_figures_are_kept_whole_and_wake_the_read() {
         usage: sh("printf '{\"Ok\":1}\\n'"),
         series: sh("echo '{\"s\":1}'"),
         list_dir: w.path().to_path_buf(),
-        catalog: |_| Err(Error::Failed("no agy in a test".into())),
+        catalog: |_, _| Err(Error::Failed("no agy in a test".into())),
         newer: |_| false,
     };
     let live = live::start_with(w.path(), None, counting());
@@ -130,7 +130,7 @@ fn a_gate_change_runs_usage_again() {
         usage: sh("echo x >> ran; printf 'a\\nb\\n'"),
         series: sh("true"),
         list_dir: w.path().to_path_buf(),
-        catalog: |_| Err(Error::Failed("no agy in a test".into())),
+        catalog: |_, _| Err(Error::Failed("no agy in a test".into())),
         newer: |_| false,
     };
     let (wake, _woken) = std::sync::mpsc::channel();
@@ -153,7 +153,7 @@ fn a_stale_list_is_read_and_kept() {
         usage: sh(&format!("{WAIT}; touch used")),
         series: sh("true"),
         list_dir: w.path().to_path_buf(),
-        catalog: |_| Ok(AgyCatalog::fallback("")),
+        catalog: |_, _| Ok(AgyCatalog::fallback("")),
         newer: |_| false,
     };
     let state = w.path().join("state");
@@ -164,7 +164,7 @@ fn a_stale_list_is_read_and_kept() {
     let (wake, woken) = std::sync::mpsc::channel();
     let _slow = slow::start_polling(w.path(), calls, wake, Default::default());
     assert!(until(5, || kept().is_some()), "the list was not kept");
-    let list = agy::cached(kept().as_deref());
+    let list = agy::cached(kept().as_deref(), false);
     assert_eq!(
         (list.names().len(), list.why_fallback),
         (2, None),
@@ -196,7 +196,7 @@ fn with_the_switch_off_a_stale_list_is_not_read() {
         usage: sh(&format!("{WAIT}; touch used")),
         series: sh("true"),
         list_dir: w.path().to_path_buf(),
-        catalog: |_| Ok(AgyCatalog::fallback("")),
+        catalog: |_, _| Ok(AgyCatalog::fallback("")),
         newer: |_| false,
     };
     let state = w.path().join("state");

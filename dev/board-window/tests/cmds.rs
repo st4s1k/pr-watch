@@ -355,6 +355,30 @@ fn antigravity_on_keeps_the_waits() {
 }
 
 #[test]
+fn antigravity_key_and_signin_pick_how_agy_signs_in_and_read_the_model_list_again() {
+    let t = tools("agy-way");
+    let state = t.join("state");
+    let listed = r#"{"at":1800000000,"err":"","models":[{"value":"gemini-4-neon","name":"Gemini 4 Neon","efforts":[]}]}"#;
+    fs::write(state.join("agy-models.json"), listed).unwrap();
+    press(&t, &["antigravity", "on"]).unwrap();
+    assert!(
+        !state.join("antigravity-key").exists(),
+        "the sign-in is the default"
+    );
+    assert!(!prw_dev::reader::agy::stale(&state, 1_800_000_100));
+    press(&t, &["antigravity", "key"]).unwrap();
+    assert!(state.join("antigravity-key").exists());
+    assert!(state.join("antigravity.on").exists(), "the switch stays on");
+    assert!(
+        prw_dev::reader::agy::stale(&state, 1_800_000_100),
+        "the list is read again"
+    );
+    press(&t, &["antigravity", "signin"]).unwrap();
+    assert!(!state.join("antigravity-key").exists());
+    press(&t, &["antigravity", "signin"]).unwrap();
+}
+
+#[test]
 fn endsession_says_gone_for_a_pid_that_is_no_claude() {
     let t = tools("end");
     let me = std::process::id().to_string();

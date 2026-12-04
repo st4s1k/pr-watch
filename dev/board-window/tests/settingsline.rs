@@ -131,6 +131,12 @@ fn with_no_key_a_lane_is_not_off_the_subscription() {
     let asked = words(&["tools", "--stage", "build", "--source"]);
     assert_eq!(SettingsLine::at(&t, &asked), "antigravity");
     keychain(&t, false);
+    assert_eq!(
+        SettingsLine::at(&t, &asked),
+        "antigravity",
+        "on the sign-in no key is needed"
+    );
+    fs::write(state.join("antigravity-key"), "x").unwrap();
     assert_eq!(SettingsLine::at(&t, &asked), "subscription");
     assert!(!SettingsLine::lane_off_subscription(&t, "tools"));
     fs::write(

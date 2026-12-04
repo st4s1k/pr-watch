@@ -39,9 +39,14 @@ impl Sources {
             return Some("No key in the keychain".to_string());
         }
         let when = Self::back(s, "")?;
+        let refused = if s.antigravity_key {
+            "Key refused"
+        } else {
+            "Sign-in refused"
+        };
         Some(match s.antigravity_why.as_str() {
-            "" => format!("Key refused, back {when}"),
-            why => format!("Key refused, {why}, back {when}"),
+            "" => format!("{refused}, back {when}"),
+            why => format!("{refused}, {why}, back {when}"),
         })
     }
 

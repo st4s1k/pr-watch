@@ -118,6 +118,8 @@ pub trait World {
         false
     }
     fn agy_note(&mut self) -> String;
+    fn agy_guard_dir(&mut self, answer: &str) -> String;
+    fn agy_guard_drop(&mut self, dir: &str);
     fn agy_catalog(&mut self) -> AgyCatalog {
         AgyCatalog::fallback("no list was read")
     }
@@ -422,12 +424,14 @@ impl Session {
                     } else {
                         prompt.clone()
                     };
+                    let guard_dir = w.agy_guard_dir(&answer);
                     w.claude(
                         &answer,
                         label,
-                        &Agy::args(&told, &sid, &agy_model, &step_s, &listed, &step),
+                        &Agy::args(&told, &sid, &agy_model, &step_s, &listed, &step, &guard_dir),
                         Agy::bin(&step),
                     );
+                    w.agy_guard_drop(&guard_dir);
                 } else {
                     w.say(&format!(
                         "  {}: no key read from the keychain, agy not started",

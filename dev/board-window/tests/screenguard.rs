@@ -122,25 +122,8 @@ fn the_headless_browser_shoot_py_and_open_said_as_a_word_go_through() {
 }
 
 fn hook(input: &str) -> (Option<i32>, String) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
-        .args(["run", "screenguard"])
-        .env("PR_WATCH_TOOLS", env!("CARGO_TARGET_TMPDIR"))
-        .stdin(Stdio::piped())
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(input.as_bytes())
-        .unwrap();
-    let out = child.wait_with_output().unwrap();
-    (
-        out.status.code(),
-        String::from_utf8_lossy(&out.stderr).to_string(),
-    )
+    let (code, _, err) = hook_with_env(input, &[]);
+    (code, err)
 }
 
 #[test]
@@ -201,4 +184,124 @@ fn the_prw_dev_window_is_refused_a_no_window_word_goes_through() {
     ] {
         assert_eq!(guarded(command), "", "{command}");
     }
+}
+
+fn hook_with_env(input: &str, env: &[(&str, &str)]) -> (Option<i32>, String, String) {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_prw-dev"));
+    cmd.args(["run", "screenguard"])
+        .env("PR_WATCH_TOOLS", env!("CARGO_TARGET_TMPDIR"))
+        .env_remove("PRW_SCREENGUARD_CLI")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    for (k, v) in env {
+        cmd.env(k, v);
+    }
+    let mut child = cmd.spawn().unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(input.as_bytes())
+        .unwrap();
+    let out = child.wait_with_output().unwrap();
+    (
+        out.status.code(),
+        String::from_utf8_lossy(&out.stdout).to_string(),
+        String::from_utf8_lossy(&out.stderr).to_string(),
+    )
+}
+
+#[test]
+fn agy_payloads_refuse_screen_commands_schedule_and_bad_input_with_exit_0() {
+    let open_payload = json!({
+        "conversationId": "c-1",
+        "hookEventName": "PreToolUse",
+        "toolCall": {
+            "name": "run_command",
+            "args": { "CommandLine": "open x.html" }
+        }
+    })
+    .to_string();
+    let (code, out, err) = hook_with_env(&open_payload, &[]);
+    assert_eq!((code, err.as_str()), (Some(0), ""));
+    let decision: serde_json::Value = serde_json::from_str(out.trim()).unwrap();
+    assert_eq!(decision["decision"], "deny");
+    assert_eq!(decision["reason"], guarded("open x.html"));
+
+    let ok_payload = json!({
+        "conversationId": "c-1",
+        "hookEventName": "PreToolUse",
+        "toolCall": {
+            "name": "run_command",
+            "args": { "CommandLine": "cargo test" }
+        }
+    })
+    .to_string();
+    let (code, out, err) = hook_with_env(&ok_payload, &[]);
+    assert_eq!((code, err.as_str()), (Some(0), ""));
+    let decision: serde_json::Value = serde_json::from_str(out.trim()).unwrap();
+    assert_eq!(decision, json!({"decision": "allow"}));
+
+    let schedule_payload = json!({
+        "conversationId": "c-1",
+        "hookEventName": "PreToolUse",
+        "toolCall": {
+            "name": "schedule",
+            "args": { "DurationSeconds": 60, "Prompt": "wake up" }
+        }
+    })
+    .to_string();
+    let (code, out, err) = hook_with_env(&schedule_payload, &[]);
+    assert_eq!((code, err.as_str()), (Some(0), ""));
+    let decision: serde_json::Value = serde_json::from_str(out.trim()).unwrap();
+    assert_eq!(decision["decision"], "deny");
+
+    let (code, out, err) = hook_with_env("not json", &[("PRW_SCREENGUARD_CLI", "agy")]);
+    assert_eq!((code, err.as_str()), (Some(0), ""));
+    let decision: serde_json::Value = serde_json::from_str(out.trim()).unwrap();
+    assert_eq!(decision["decision"], "deny");
+
+    for bad in [
+        json!({"conversationId": "c-1", "hookEventName": "PreToolUse"}),
+        json!({"conversationId": "c-1", "toolCall": {"args": {}}}),
+        json!({"conversationId": "c-1", "toolCall": {"name": "run_command"}}),
+        json!({"conversationId": "c-1", "toolCall": {"name": "run_command", "args": null}}),
+        json!({"conversationId": "c-1", "toolCall": {"name": "run_command", "args": {}}}),
+    ] {
+        let (code, out, err) = hook_with_env(&bad.to_string(), &[]);
+        assert_eq!((code, err.as_str()), (Some(0), ""), "{bad}");
+        let decision: serde_json::Value = serde_json::from_str(out.trim()).unwrap();
+        assert_eq!(decision["decision"], "deny", "{bad}: {out}");
+    }
+}
+
+#[test]
+fn agy_non_command_tools_without_args_are_allowed_and_schedule_is_still_denied() {
+    for allowed in [
+        json!({"conversationId": "c-1", "hookEventName": "PreToolUse", "toolCall": {"name": "list_dir"}}),
+        json!({"conversationId": "c-1", "hookEventName": "PreToolUse", "toolCall": {"name": "list_dir", "args": null}}),
+    ] {
+        let (code, out, err) = hook_with_env(&allowed.to_string(), &[]);
+        assert_eq!((code, err.as_str()), (Some(0), ""), "{allowed}");
+        let decision: serde_json::Value = serde_json::from_str(out.trim()).unwrap();
+        assert_eq!(decision, json!({"decision": "allow"}), "{allowed}: {out}");
+    }
+    let schedule_no_args = json!({
+        "conversationId": "c-1",
+        "hookEventName": "PreToolUse",
+        "toolCall": { "name": "schedule" }
+    })
+    .to_string();
+    let (code, out, err) = hook_with_env(&schedule_no_args, &[]);
+    assert_eq!((code, err.as_str()), (Some(0), ""));
+    let decision: serde_json::Value = serde_json::from_str(out.trim()).unwrap();
+    assert_eq!(decision["decision"], "deny");
+    assert!(
+        decision["reason"]
+            .as_str()
+            .unwrap_or("")
+            .contains("timers or schedules"),
+        "{decision}"
+    );
 }

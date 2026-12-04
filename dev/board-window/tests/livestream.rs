@@ -265,3 +265,38 @@ fn a_step_line_reads_back_as_its_time_word_and_headline() {
     assert_eq!(livestream::parse_step("no time here"), None);
     assert_eq!(livestream::parse_step(""), None);
 }
+
+#[test]
+fn agy_edit_file_and_write_file_show_as_edits() {
+    assert!(livestream::AGY_KIND.contains(&("edit_file", "edit")));
+    assert!(livestream::AGY_KIND.contains(&("write_file", "edit")));
+    assert!(livestream::AGY_KIND.contains(&(livestream::AGY_RUN, "run")));
+    assert!(livestream::AGY_KIND.contains(&(livestream::AGY_SCHEDULE, "schedule")));
+    let d = folder("agy-edits");
+    let step = |tool: &str, path: &str| {
+        json!({
+            "event": "step_update",
+            "step_update": {
+                "step_type": "tool",
+                "state": "ACTIVE",
+                "tool_name": tool,
+                "tool_info": { "parameters": { "Path": path } }
+            }
+        })
+        .to_string()
+    };
+    let lines = vec![
+        step("edit_file", "/w/pr-watch/dev/a.rs"),
+        step("write_file", "/w/pr-watch/dev/b.rs"),
+    ];
+    let (screen, _) = run(&d, lines, "/w", "build");
+    assert_eq!(
+        screen,
+        [
+            "00:31 start  build session",
+            "00:31 edit   pr-watch/dev/a.rs",
+            "00:31 edit   pr-watch/dev/b.rs",
+            "00:31 end    no answer",
+        ]
+    );
+}

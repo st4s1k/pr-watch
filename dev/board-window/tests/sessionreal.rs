@@ -1010,3 +1010,55 @@ fn an_empty_key_read_is_not_kept_the_next_look_asks_the_keychain_again() {
         "the next look asks again, and the key is there"
     );
 }
+
+#[test]
+fn an_agy_stage_writes_its_guard_hooks_and_removes_the_folder_after() {
+    let h = home("agy-guard");
+    order_of(&h, &ON_THE_SIGN_IN);
+    let (repo, end) = (
+        h.repo.display().to_string(),
+        h.top.join("end.json").display().to_string(),
+    );
+    fs::write(
+        h.tools.join("state/sessions.json"),
+        r#"{"":{"source":"antigravity"}}"#,
+    )
+    .unwrap();
+    fs::write(h.tools.join("state/antigravity.on"), "x").unwrap();
+    fs::write(h.tools.join("state/gate.json"), r#"{"mode":"whole"}"#).unwrap();
+    let probe = r#"#!/bin/sh
+last=""
+for word; do
+  [ "$last" = "--add-dir" ] && guard_dir=$word
+  last=$word
+done
+printf '%s\n' "$guard_dir" > "$OUT/guard-dir"
+printf '%s\n' "${PRW_SCREENGUARD_CLI-none}" > "$OUT/guard-cli"
+[ -f "$guard_dir/.agents/hooks.json" ] && cp "$guard_dir/.agents/hooks.json" "$OUT/hooks.json"
+echo '{"event":"init","conversation_id":"c-guard"}'
+echo '{"event":"result","result":{"response":"READY - build","usage":{"total_tokens":10}}}'
+"#;
+    program(&h.top.join("bin/agy"), probe);
+    let ran = h.run(&["session", "build", &repo, &end, "Do the task."]);
+    assert!(
+        ran.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&ran.stderr),
+        h.log()
+    );
+    let guard_dir = h.out("guard-dir").trim().to_string();
+    assert!(!guard_dir.is_empty(), "expected --add-dir on agy");
+    assert_eq!(h.out("guard-cli").trim(), "agy");
+    let hooks_text = h.out("hooks.json");
+    assert!(
+        hooks_text.contains("prw-dev' run screenguard")
+            && hooks_text.contains(&h.tools.display().to_string()),
+        "{hooks_text}"
+    );
+    let hooks: Value = serde_json::from_str(&hooks_text).unwrap();
+    assert_eq!(hooks["prw"]["PreToolUse"][0]["matcher"], "*");
+    assert!(
+        !Path::new(&guard_dir).exists(),
+        "guard folder must be removed after the stage: {guard_dir}"
+    );
+}

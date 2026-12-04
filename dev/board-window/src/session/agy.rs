@@ -128,6 +128,7 @@ impl Agy {
         s: &Settings,
         cat: &AgyCatalog,
         step: &Step,
+        guard_dir: &str,
     ) -> Vec<String> {
         let mut args = vec!["-p".to_string(), prompt.to_string()];
         if !conversation.is_empty() {
@@ -142,6 +143,9 @@ impl Agy {
             ]
             .map(String::from),
         );
+        if !guard_dir.is_empty() {
+            args.extend(["--add-dir".to_string(), guard_dir.to_string()]);
+        }
         let effort = Self::effort(model, s, cat);
         if let Some(settings) = Self::settings_of(step, model, &s.effort) {
             args.extend(["--settings".to_string(), settings]);

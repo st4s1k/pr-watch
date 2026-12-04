@@ -15,7 +15,7 @@ use crate::week::WeekAxis;
 use crate::whole::Whole;
 use crate::Board;
 use eframe::egui::{self, Label, RichText, Ui};
-use prw_ui::weekchart::{RunOut, WeekChart as SharedWeekChart, WeekPlot};
+use prw_ui::weekchart::{RunOut, SpendBand, WeekChart as SharedWeekChart, WeekPlot};
 use serde_json::Value;
 
 const DAY_X: f64 = 100.0 / 7.0;
@@ -37,6 +37,9 @@ impl WeekChart {
             if !Self::chart(u)["limits"][key].is_null() {
                 all.push(Swatch::dashed(name, colour));
             }
+        }
+        if !Self::chart(u)["limits"]["spend"].is_null() {
+            all.push(Swatch::band("Spend now", AMBER));
         }
         if !Self::chart(u)["limits"]["ring"].is_null() {
             all.push(Swatch::ring("Builds go on", GREEN));
@@ -74,6 +77,28 @@ impl WeekChart {
 
     pub fn runs_out(u: &Usage) -> Option<f64> {
         Self::chart(u)["out"].as_f64()
+    }
+
+    pub fn runs_out_base(u: &Usage) -> Option<f64> {
+        Self::chart(u)["out_base"].as_f64()
+    }
+
+    fn spend_band(v: &Value) -> Option<SpendBand> {
+        if v.is_null() {
+            return None;
+        }
+        let end = v["end"].as_object().and_then(|e| {
+            Some(RunOut {
+                x: e.get("x")?.as_f64()?,
+                label: e.get("label")?.as_str()?.to_string(),
+            })
+        });
+        Some(SpendBand {
+            base: points(&v["base"]),
+            top: points(&v["top"]),
+            label: v["label"].as_str().unwrap_or_default().to_string(),
+            end,
+        })
     }
 
     pub fn staircase(u: &Usage) -> Vec<[f64; 2]> {
@@ -132,6 +157,7 @@ impl WeekChart {
             free_at: None,
             pause_line: points(&limits["pause"]),
             go_on_line: points(&limits["go_on"]),
+            spend: Self::spend_band(&limits["spend"]),
             ring: point(&limits["ring"]),
             extra,
             extra_label,

@@ -109,6 +109,7 @@ impl GateRun {
     }
 
     pub fn words(w: &World, rest: &[String], now: i64) -> Option<String> {
+        crate::spend::tick(&w.tools, now);
         let file = w.json(&w.state("gate.json"));
         let g = Gate::read(file.as_ref());
         let answer = GateRun::answer(w, rest, now, false, (file.as_ref(), &g));
@@ -137,9 +138,9 @@ impl GateRun {
         let (cost, running) = if bare { (0.0, 0.0) } else { (cost, running) };
         let none = file.is_none_or(|v| v.as_object().is_none_or(|o| o.is_empty()));
         let points = if none {
-            given.unwrap_or(g.points)
+            given.unwrap_or_else(|| crate::spend::effective_points(g, now))
         } else {
-            g.points
+            crate::spend::effective_points(g, now)
         };
         let over = w.state("gate-override");
         let (mode, need) = (g.mode, (cost, running));

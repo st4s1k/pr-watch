@@ -223,8 +223,12 @@ impl Board {
                 self.read_failed = false;
                 if !self.holds.any() {
                     self.switches.clear();
-                    self.picks
-                        .retain(|k, _| k == "chart" || k == crate::settings::BY_SIZE_SOURCE);
+                    let draft_spend = read::usage(&self.read).gate.spend <= 0.0;
+                    self.picks.retain(|k, _| {
+                        k == "chart"
+                            || k == crate::settings::BY_SIZE_SOURCE
+                            || (draft_spend && matches!(k.as_str(), "spend until" | "spend at"))
+                    });
                 }
             }
             Err(_) => self.read_failed = true,

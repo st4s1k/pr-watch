@@ -144,7 +144,7 @@ impl UsageCard {
         else {
             return Tone::Plain;
         };
-        if ahead > u.gate.points {
+        if ahead > crate::gate::points_of(u) {
             Tone::Bad
         } else if ahead > 0.0 {
             Tone::Warn
@@ -196,6 +196,26 @@ impl UsageCard {
         };
         let reset = line.reset();
         let (runs, runs_tone) = Self::runs_words(u, &reset);
+        let now = crate::gate::now_ms(u, &TimeZone::system());
+        let active = u.gate.mode == Mode::Calendar
+            && !u.gate.follow_line
+            && crate::spend::spend_now(&u.gate, now) > 0.0;
+        let runs_note = if active {
+            match WeekChart::runs_out_base(u) {
+                Some(base) => {
+                    let was = WeekAxis::when(base);
+                    if was == runs {
+                        "at this week's pace".into()
+                    } else {
+                        format!("was {was}")
+                    }
+                }
+                None if WeekChart::runs_out(u).is_some() => format!("was not before {reset}"),
+                None => "at this week's pace".into(),
+            }
+        } else {
+            "at this week's pace".into()
+        };
         let window = line.window.map(|w| Figure {
             name: "5-hour window".into(),
             value: format!("{w:.0} %"),
@@ -227,7 +247,7 @@ impl UsageCard {
                     value: runs,
                     tone: runs_tone,
                     pills: vec![],
-                    note: "at this week's pace".into(),
+                    note: runs_note,
                 },
             ])
             .collect();

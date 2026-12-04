@@ -1,7 +1,8 @@
-use crate::curve::{first_x, pause_y, shape_in, HOUR};
-use crate::gate::{points_of, resume_of, At};
+use crate::curve::{first_x, pause_y, shape_in, Shape, HOUR};
+use crate::gate::At;
 use crate::reader::gaterule::Mode;
 use crate::reader::usage::Usage;
+use crate::spend::Lift;
 
 const ON: f64 = 1e-7;
 const STEP: f64 = 0.5;
@@ -37,16 +38,35 @@ pub struct Zig {
     pub waits: bool,
 }
 
-fn zigzag(u: &Usage) -> Option<Zig> {
+fn zigzag(u: &Usage, lift: Option<&Lift>) -> Option<Zig> {
     let s = u.series()?;
     let rate = climb_rate(&s.points)?;
     let first = *s.points.last()?;
     let k = rate / HOUR;
-    let sh = shape_in(u);
+    let base = Shape {
+        points: u.gate.points,
+        ..shape_in(u)
+    };
     let opens = s.opens;
-    let (pause, resume) = (points_of(u), resume_of(u));
-    let pause_l = |x: f64| pause_y(&sh, 0.0, x, 0.0);
-    let resume_l = |x: f64| pause_y(&sh, 0.0, x, pause - resume);
+    let gap = if u.gate.resume {
+        u.gate.gap.max(0.0)
+    } else {
+        0.0
+    };
+    let shape_at = |x: f64| Shape {
+        points: base.points + lift.map_or(0.0, |l| l.at(x)),
+        ..base
+    };
+    let pause_l = |x: f64| pause_y(&shape_at(x), 0.0, x, 0.0);
+    let resume_l = |x: f64| {
+        let sh = shape_at(x);
+        let drop = if sh.follow.is_some() {
+            gap
+        } else {
+            sh.points - (sh.points - gap).max(0.0)
+        };
+        pause_y(&sh, 0.0, x, drop)
+    };
     let on = u.gate.mode == Mode::Calendar;
     let holds = |x: f64| on && x < opens;
     let reaches = |line: &dyn Fn(f64) -> f64, y: f64, at: f64| {
@@ -70,7 +90,7 @@ fn zigzag(u: &Usage) -> Option<Zig> {
     while n < 1000 && x < 100.0 && y < 100.0 {
         n += 1;
         if held && holds(x) {
-            if resume < pause {
+            if gap > 0.0 {
                 x = reaches(&resume_l, y, x).min(opens).min(100.0);
             } else {
                 let flat = reaches(&pause_l, y, x).min(opens).min(100.0);
@@ -134,6 +154,6 @@ fn zigzag(u: &Usage) -> Option<Zig> {
     Some(zig)
 }
 
-pub fn week_path(u: &Usage) -> Option<Zig> {
-    zigzag(u)
+pub fn week_path_with(u: &Usage, lift: Option<&Lift>) -> Option<Zig> {
+    zigzag(u, lift)
 }

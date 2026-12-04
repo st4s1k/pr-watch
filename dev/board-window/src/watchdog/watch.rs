@@ -64,6 +64,10 @@ impl Watch {
             Watch::guarded(w, "orphan net", |w| w.orphan_net());
             Watch::guarded(w, "target net", |w| w.target_net());
             Watch::guarded(w, "sonar net", |w| w.sonar_net());
+            Watch::guarded(w, "spend now", |w| {
+                let now = w.seconds() * 1000;
+                crate::spend::tick(Path::new(&w.tools()), now);
+            });
         }
     }
 

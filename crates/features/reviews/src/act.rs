@@ -1,5 +1,7 @@
 use prw_core::check::Round;
+use prw_core::claudecli::ClaudeCli;
 use prw_core::github::Github;
+use prw_core::notify::HostNotifier;
 use prw_core::pass::PassEvent;
 use prw_core::prkey::PrKey;
 use prw_core::programs::HostPrograms;
@@ -49,7 +51,8 @@ impl Act {
         let (state_dir, offline) = (round.state_dir, round.offline());
         let ctx = &mut Ctx::of(round);
         let host = SessionHost::new(state_dir);
-        let close = Close::of(state_dir, &host, &HostPrograms);
+        let start = Start::of(state_dir, &host, &HostPrograms, &ClaudeCli, &HostNotifier);
+        let close = start.close();
         Self::lacking(state_dir);
         match Github::find() {
             Ok(github) => {
@@ -67,7 +70,7 @@ impl Act {
             .and_then(|()| Clear::run(ctx, state_dir))
             .and_then(|()| Kind::look(ctx, state_dir))
             .and_then(|()| Self::discover(ctx, state_dir, &close))
-            .and_then(|()| Start::next(ctx, state_dir))
+            .and_then(|()| start.next(ctx))
             .and_then(|()| {
                 if offline {
                     NetCut::run(ctx, &Screen::of(&host))
@@ -75,7 +78,7 @@ impl Act {
                     Ok(())
                 }
             })
-            .and_then(|()| View::write(ctx, state_dir));
+            .and_then(|()| View::write(ctx, state_dir, &close));
         if let Err(why) = done {
             log::action(&format!("review: {}", why.line));
         }
@@ -83,7 +86,9 @@ impl Act {
 
     pub fn offline(ctx: &mut Ctx, state_dir: &StateDir) {
         let host = SessionHost::new(state_dir);
-        let done = NetCut::run(ctx, &Screen::of(&host)).and_then(|()| View::write(ctx, state_dir));
+        let close = Close::of(state_dir, &host, &HostPrograms);
+        let done =
+            NetCut::run(ctx, &Screen::of(&host)).and_then(|()| View::write(ctx, state_dir, &close));
         if let Err(why) = done {
             log::action(&format!("review: {}", why.line));
         }

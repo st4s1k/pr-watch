@@ -67,22 +67,145 @@ fn only_a_new_text_at_the_head_read_is_text_only() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
-#[test]
-fn a_pass_tells_its_live_session_once_and_a_pass_with_no_session_tells_nothing() {
+mod parts {
+    use super::*;
     use crate::sessionworld::{World, KEY, NOW};
-    let mut w = World::new("tell");
-    w.running("orders-301-review");
-    w.live("orders-301-review", Kind::Review, "working", NOW - 60);
-    w.sessions
-        .expect_send()
-        .with(
-            mockall::predicate::eq("orders-301-review"),
-            mockall::predicate::eq("continue"),
+    use mockall::predicate::eq;
+    use prw_core::claudelink::MockClaudeLink;
+    use prw_core::notifier::MockNotifier;
+    use prw_core::PlanError;
+    use prw_pr::picture::Picture;
+
+    const ID: &str = "orders-301-review";
+
+    fn quiet_entry() -> Entry {
+        Entry {
+            at: NOW - 100,
+            event_at: NOW - 10,
+            pushes: true,
+            ..Entry::default()
+        }
+    }
+
+    #[test]
+    fn a_paused_pass_goes_on_once_when_a_worker_is_free() {
+        let mut w = World::new("goes-on");
+        w.running(ID);
+        w.live(ID, Kind::Review, "working", NOW - 60);
+        w.ctx(|_, _, _, ctx| {
+            let pass = ReviewPass::of(KEY);
+            pass.advance(ctx, PassEvent::Pause, Who::You).unwrap();
+            pass.resume_next(ctx, Some("")).unwrap();
+        });
+        w.sessions
+            .expect_send()
+            .with(eq(ID), eq("continue"))
+            .times(1)
+            .returning(|_, _| Ok(()));
+        let (link, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+        w.ctx(|state_dir, sessions, programs, ctx| {
+            Start::of(state_dir, sessions, programs, &link, &notifier)
+                .next(ctx)
+                .unwrap();
+            assert_eq!(
+                ReviewPass::of(KEY).state(ctx).unwrap().as_deref(),
+                Some("running")
+            );
+        });
+        assert_eq!(Hold::kept(&w.conn, KEY).unwrap(), Vec::<Hold>::new());
+    }
+
+    #[test]
+    fn a_pass_tells_its_live_session_once_and_a_pass_with_no_session_tells_nothing() {
+        let mut w = World::new("tell");
+        w.running(ID);
+        w.live(ID, Kind::Review, "working", NOW - 60);
+        w.sessions
+            .expect_send()
+            .with(eq(ID), eq("continue"))
+            .times(1)
+            .returning(|_, _| Ok(()));
+        let (link, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+        w.ctx(|state_dir, sessions, programs, ctx| {
+            let start = Start::of(state_dir, sessions, programs, &link, &notifier);
+            start.tell(ctx, KEY, "continue");
+            start.tell(ctx, "orders#999", "continue");
+        });
+    }
+
+    #[test]
+    fn a_pass_inside_its_quiet_time_is_held_and_the_plan_is_not_read() {
+        let mut w = World::new("quiet");
+        let (link, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+        let holds = w.ctx(|state_dir, sessions, programs, ctx| {
+            let rules = Rules::read(state_dir);
+            Start::of(state_dir, sessions, programs, &link, &notifier)
+                .holds_for(ctx, &rules, &quiet_entry())
+                .unwrap()
+        });
+        let reasons: Vec<_> = holds.iter().map(|hold| hold.reason.as_str()).collect();
+        assert_eq!(reasons, ["quiet"]);
+    }
+
+    #[test]
+    fn a_plan_that_cannot_be_read_holds_no_pass() {
+        let mut w = World::new("noplan");
+        std::env::set_var("CLAUDE_CONFIG_DIR", w.dir.join("claude"));
+        prw_core::config::Settings::put(
+            &w.state_dir(),
+            &["usage", "read"],
+            serde_json::json!(true),
         )
-        .times(1)
-        .returning(|_, _| Ok(()));
-    w.ctx(|_, sessions, _, ctx| {
-        Start::tell(ctx, sessions, KEY, "continue");
-        Start::tell(ctx, sessions, "orders#999", "continue");
-    });
+        .unwrap();
+        let mut link = MockClaudeLink::new();
+        link.expect_plan().returning(|| Err(PlanError::NoNetwork));
+        let notifier = MockNotifier::new();
+        let holds = w.ctx(|state_dir, sessions, programs, ctx| {
+            let rules = Rules::read(state_dir);
+            Start::of(state_dir, sessions, programs, &link, &notifier)
+                .holds_for(ctx, &rules, &Entry::default())
+                .unwrap()
+        });
+        assert!(
+            holds.iter().all(|hold| hold.reason != "usage"),
+            "{:?}",
+            holds.iter().map(|hold| &hold.reason).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn a_pass_not_reviewed_by_itself_is_dropped_and_starts_no_session() {
+        let mut w = World::new("drop");
+        w.queued();
+        prw_core::config::Settings::put(
+            &w.state_dir(),
+            &["auto_review", "on"],
+            serde_json::json!(false),
+        )
+        .unwrap();
+        w.picture(&Picture {
+            key: KEY.into(),
+            head: "abc123".into(),
+            ..Picture::default()
+        });
+        Entry {
+            at: NOW - 100,
+            ..Entry::default()
+        }
+        .put(&mut w.conn, KEY)
+        .unwrap();
+        let (link, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+        let began = w.ctx(|state_dir, sessions, programs, ctx| {
+            let began = Start::of(state_dir, sessions, programs, &link, &notifier)
+                .begin(ctx, KEY)
+                .unwrap();
+            assert_ne!(
+                ReviewPass::of(KEY).state(ctx).unwrap().as_deref(),
+                Some("queued")
+            );
+            began
+        });
+        assert_eq!(began, None);
+        assert!(Entry::get(&w.conn, KEY).unwrap().is_none());
+    }
 }

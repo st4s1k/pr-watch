@@ -32,7 +32,16 @@ fn background(conn: &mut store::Connection, reg: &Registry, dir: &std::path::Pat
         auto_merge: false,
         auto_rebase: false,
     };
-    View::write(&mut ctx, &state_dir).unwrap();
+    let (sessions, programs) = (
+        prw_core::sessions::MockSessions::new(),
+        prw_core::programs::MockPrograms::new(),
+    );
+    View::write(
+        &mut ctx,
+        &state_dir,
+        &Close::of(&state_dir, &sessions, &programs),
+    )
+    .unwrap();
     let card = keep::Keep::on(ctx.conn)
         .note_get(CARD, PR_KEY)
         .unwrap()

@@ -3029,7 +3029,7 @@ mod reviews_paused_stays {
     use crate::common::session_id;
     use prw_core::session::Kind;
 
-    use common::reviewsworld::{check, github, prw, running, serve, CONFIG, T1};
+    use common::reviewsworld::{check, github, running, serve, CONFIG, T1};
     use common::{wait, World};
     use serde_json::{json, Value};
 
@@ -3090,54 +3090,6 @@ mod reviews_paused_stays {
         assert_eq!(pass(&w), "running");
         let typed = || std::fs::read_to_string(w.log("rev")).unwrap_or_default();
         assert!(wait(|| typed().contains("continue")), "{}", typed());
-    }
-
-    #[test]
-    fn the_word_pauses_the_pass_as_the_button_does() {
-        let w = World::new(
-            &CONFIG
-                .replace("\"prs\": 1", "\"prs\": 4")
-                .replace("\"max_per_day\": 2", "\"max_per_day\": 9"),
-        );
-        github(&w);
-        check(&w, T1);
-        assert!(running(&w).contains(&review_id().to_string()));
-        let said = prw(&w, T1, &["press", "review-pause", "orders", "201"]);
-        assert_eq!(said.code, 0, "{}", said.err);
-        assert!(said.out.contains("paused"), "{}", said.out);
-        assert_eq!(pass(&w), "paused");
-        let again = prw(&w, T1, &["press", "review-pause", "orders", "201"]);
-        assert_eq!(again.code, 1, "{}", again.out);
-        assert!(
-            again.err.contains("no review runs to pause"),
-            "{}",
-            again.err
-        );
-        assert_eq!(pass(&w), "paused", "the pass stays paused");
-    }
-
-    #[test]
-    fn the_busy_word_refuses_a_way_it_does_not_know_before_it_keeps_anything() {
-        let w = World::new(
-            &CONFIG
-                .replace("\"prs\": 1", "\"prs\": 4")
-                .replace("\"max_per_day\": 2", "\"max_per_day\": 9"),
-        );
-        github(&w);
-        check(&w, T1);
-        let kept = || {
-            let text = std::fs::read_to_string(w.s.state().join("config.json")).unwrap();
-            serde_json::from_str::<Value>(&text).unwrap()["auto_review"]["when_busy"].clone()
-        };
-        assert!(kept().is_null());
-        let typo = prw(
-            &w,
-            T1,
-            &["press", "review-busy", "orders", "201", "puase", "--always"],
-        );
-        assert_eq!(typo.code, 1, "{}", typo.out);
-        assert!(typo.err.contains("puase is not a way"), "{}", typo.err);
-        assert!(kept().is_null(), "the typo was kept: {}", kept());
     }
 
     #[test]
@@ -5069,64 +5021,6 @@ mod reviews_queue {
         one_line(&prw(&w, T3, &["review-stop", "orders", "202"]));
         one_line(&prw(&w, T3, &["review-now", "orders", "205"]));
         assert_eq!(running(&w), [session_id(Kind::Review, "", "orders", "205")]);
-    }
-
-    #[test]
-    fn a_pr_held_by_its_fix_session_waits_and_asks_nothing_while_a_worker_is_free() {
-        let w = World::new(
-            &CONFIG
-                .replace("\"prs\": 1", "\"prs\": 4")
-                .replace("\"max_per_day\": 2", "\"max_per_day\": 9"),
-        );
-        github(&w);
-        let folder = w.folder("fix");
-        w.start(
-            "fix",
-            "fix",
-            &[
-                "--repo",
-                "orders",
-                "--pr",
-                "202",
-                "--ticket",
-                "ORD-5",
-                "--folder",
-                folder.to_str().unwrap(),
-            ],
-        );
-        let fix = w
-            .sessions()
-            .iter()
-            .find(|one| one["kind"] == "fix")
-            .map(|one| one["id"].as_str().unwrap().to_string())
-            .expect("the fix session");
-        check(&w, T1);
-        assert_eq!(
-            running(&w),
-            [
-                session_id(Kind::Review, "", "orders", "201"),
-                session_id(Kind::Review, "", "orders", "204")
-            ]
-        );
-        let (args, log) = (w.log("rev-args"), w.log("rev"));
-        let mut env = tag_env(&args, &log).to_vec();
-        env.extend([("PRW_NOW", T1), ("PRW_ZONE_OFFSET_MINUTES", "0")]);
-        let server = Server::start(&w.s, &env);
-        let (code, said) = press(
-            &server,
-            &json!({"action": "review-now", "repo": "orders", "pr": 202}),
-        );
-        assert_eq!((code, &said["ok"]), (200, &json!(true)), "{said}");
-        assert!(
-            said["busy"].is_null(),
-            "no question with a worker free: {said}"
-        );
-        assert_eq!(
-            said["message"],
-            format!("orders #202: queued, waits for {fix} to close"),
-            "{said}"
-        );
-        server.stop();
     }
 }
 

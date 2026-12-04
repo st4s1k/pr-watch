@@ -16,12 +16,15 @@ use prw_pr::picture::Picture;
 use serde::{Deserialize, Serialize};
 
 use crate::act::Act;
+use crate::closes::Close;
 use crate::hung::Hung;
 use crate::level::Level;
 use crate::pass::ReviewPass;
 use crate::queue::Entry;
 use crate::rules::Rules;
 use crate::view::View;
+use prw_core::programs::HostPrograms;
+use prw_core::session::sessionhost::SessionHost;
 use prw_pr::request::PullRequest;
 
 const DONE: &str = "short-done";
@@ -279,7 +282,11 @@ impl Kind {
         let head = Hung::ended_head(ctx, key)?;
         pass.advance(ctx, PassEvent::Done, Who::Session(session))?;
         pass.ended_on(ctx, &head)?;
-        View::write(ctx, state_dir)
+        View::write(
+            ctx,
+            state_dir,
+            &Close::of(state_dir, &SessionHost::new(state_dir), &HostPrograms),
+        )
     }
 }
 

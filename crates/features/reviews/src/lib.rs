@@ -57,6 +57,7 @@ mod wrongs;
 pub use act::Act;
 pub use approve::Approve;
 pub use checkspass::ChecksPass;
+pub use closes::Close;
 pub use commentedit::{CommentDone, CommentEdit};
 pub use conflictpass::ConflictPass;
 pub use endpass::{Ask, EndPass};

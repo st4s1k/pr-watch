@@ -17,6 +17,7 @@ use prw_pr::engine::Ctx;
 use serde_json::Value;
 
 use crate::claim::{Claim, EndAsk, Triage};
+use crate::closes::Close;
 use crate::level::Level;
 use crate::lock::{Lock, Off};
 use crate::lockpost::LockPost;
@@ -24,6 +25,7 @@ use crate::lockqa::Plan;
 use crate::pass::{Ending, ReviewPass, CARRIED};
 use crate::view::View;
 use crate::Error;
+use prw_core::session::sessionhost::SessionHost;
 
 const ANSWER: Duration = Duration::from_secs(25);
 const ABANDONED: i64 = 120;
@@ -236,7 +238,12 @@ impl<'a> EndPass<'a> {
                 let _ = pass.receipt(ctx, PassEvent::Fail, ending.version, &line.to_string());
             }
         }
-        View::write(ctx, self.state_dir)
+        let host = SessionHost::new(self.state_dir);
+        View::write(
+            ctx,
+            self.state_dir,
+            &Close::of(self.state_dir, &host, self.programs),
+        )
     }
 
     pub fn resume(&self, ctx: &mut Ctx) {

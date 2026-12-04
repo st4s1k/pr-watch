@@ -134,7 +134,27 @@ impl World {
             .returning(|_| Ok(()));
     }
 
-    pub(crate) fn running(&mut self, id: &str) {
+    pub(crate) fn watched(&mut self) {
+        let state_dir = self.state_dir();
+        Settings::put(
+            &state_dir,
+            &["repos"],
+            serde_json::json!([{"name": "orders", "repo": "acme/orders"}]),
+        )
+        .unwrap();
+        self.picture(&Picture {
+            key: KEY.into(),
+            head: "abc123".into(),
+            ..Picture::default()
+        });
+    }
+
+    pub(crate) fn queued(&mut self) {
+        self.opened();
+        self.ctx(|_, _, _, ctx| ReviewPass::of(KEY).queue(ctx).unwrap());
+    }
+
+    pub(crate) fn opened(&mut self) {
         for (event, by) in [("seen_draft", "check"), ("new_head", "app")] {
             Call {
                 tbl: "pr",
@@ -148,10 +168,13 @@ impl World {
             .send(&mut self.conn, &self.reg, NOW)
             .unwrap();
         }
+    }
+
+    pub(crate) fn running(&mut self, id: &str) {
+        self.queued();
         let id = id.to_string();
         self.ctx(|_, _, _, ctx| {
             let pass = ReviewPass::of(KEY);
-            pass.queue(ctx).unwrap();
             pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
             pass.started(ctx, &id, false).unwrap();
         });

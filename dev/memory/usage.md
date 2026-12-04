@@ -72,3 +72,9 @@ On 2026-11-18 between 01:50 and 02:24, the job session API-5673-orders used 4.4 
 When the usage chart flatlines (Antigravity work, long test runs), lower "Ahead at most" (`prw-dev run gate-set '{"points":N}'`). The maintainer asked for this 2026-11-24, and that day it went from 14 to 10. Leave a buffer: never below the current lead plus 1 %, so one build still fits (the maintainer, 2026-11-24).
 
 A cloud session (Claude Code on the web, a lane with runs_on cloud) draws on the same weekly limit as the Mac. The week % shows it; only the per-lane split misses it, because no session log comes back. Cloud saves the Mac's CPU and RAM, not usage (2026-12-03, the maintainer: "saving macs cpu and ram is still a win"). Cloud only moves where the computer work runs: the usage, the subscription and the rest stay the same, so a cloud item counts like a Mac item with the same model and effort (2026-12-03, the maintainer).
+
+## The maintainer's asks start at once (2026-12-05)
+
+On 2026-12-05 near 01:40 I put a mockup the maintainer asked for off until 07:00, for the day's room the hook prints. The maintainer said the week at 84 % has plenty left, and to start it now.
+
+**How:** an agent the maintainer asks for starts at once while the week has room. The day's room is a guide for the dev chat's own extra work.

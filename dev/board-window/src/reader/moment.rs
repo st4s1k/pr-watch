@@ -376,6 +376,7 @@ impl Moment {
             held: &held,
         });
         rows.extend(stuck::net_failed(&state));
+        rows.extend(stuck::compact_failed(&state));
         let lock = originlock::read(kept, &state, now.as_second());
         let made = done::read(kept, tools);
         let lanes = made

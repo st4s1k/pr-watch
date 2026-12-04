@@ -11,7 +11,7 @@ use super::stages::Stage;
 use super::suitelog;
 use super::watchdog::Watchdog;
 use crate::cmds::devhome::DevHome;
-use crate::cmds::targetsweep::NET_FAILED;
+use crate::cmds::targetsweep::{COMPACT_FAILED, NET_FAILED};
 use crate::control::worker::LaneWorker;
 use crate::Error;
 use regex::Regex;
@@ -108,6 +108,19 @@ pub fn net_failed(state: &Path) -> Option<StuckRow> {
         "net-failed".to_string(),
         Tone::Error,
         format!("target-sweep net failed: {}", why.trim()),
+        &hm(since),
+    ))
+}
+
+pub fn compact_failed(state: &Path) -> Option<StuckRow> {
+    let file = state.join(COMPACT_FAILED);
+    let why = std::fs::read_to_string(&file).ok()?;
+    let since = std::fs::metadata(&file).and_then(|m| m.modified()).ok()?;
+    let since = jiff::Timestamp::try_from(since).ok()?;
+    Some(row(
+        "compact-failed".to_string(),
+        Tone::Error,
+        format!("builds disk not compacted: {}", why.trim()),
         &hm(since),
     ))
 }

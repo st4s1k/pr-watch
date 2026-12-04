@@ -1276,7 +1276,68 @@ fn by_size_rows_show_and_a_pick_writes_one_cell() {
     assert!(h.query_by_label("by size plan s model").is_some());
     choose(&mut h, "by size build xl effort", "max");
     wait_for(&mut h, &rec, 1);
-    assert_eq!(rec.calls(), ["set-setting by-size build XL effort max"]);
+    assert_eq!(
+        rec.calls(),
+        ["set-setting by-size subscription build XL effort max"]
+    );
+}
+
+#[test]
+fn the_source_dropdown_has_the_six_sources_and_the_table_follows_the_pick() {
+    let rec = Recorder::new();
+    let mut h = running(read(), &rec, WIDE);
+    fold(&mut h, "Settings");
+    assert_eq!(
+        h.get_by_label("by size source").value().as_deref(),
+        Some("Subscription")
+    );
+    assert_eq!(
+        h.get_by_label("by size plan xl effort").value().as_deref(),
+        Some("high")
+    );
+    h.get_by_label("by size source").click();
+    settle(&mut h);
+    let labels = [
+        "Antigravity Claude subscription",
+        "Antigravity Gemini subscription",
+        "Subscription",
+        "API credit",
+        "Antigravity Claude API",
+        "Antigravity Gemini API",
+    ];
+    let heights: Vec<f32> = labels
+        .iter()
+        .map(|label| {
+            h.query_all(By::new().label(label))
+                .find(|n| n.accesskit_node().role() != Role::Label)
+                .unwrap_or_else(|| panic!("no {label} in the Source dropdown"))
+                .rect()
+                .center()
+                .y
+        })
+        .collect();
+    assert!(
+        heights.windows(2).all(|pair| pair[0] < pair[1]),
+        "the six sources stand in the dropdown's order: {heights:?}"
+    );
+    h.get_by_label("by size source").click();
+    settle(&mut h);
+    choose(&mut h, "by size source", "Antigravity Gemini subscription");
+    assert_eq!(
+        h.get_by_label("by size source").value().as_deref(),
+        Some("Antigravity Gemini subscription")
+    );
+    assert_eq!(
+        h.get_by_label("by size plan xl effort").value().as_deref(),
+        Some("xhigh"),
+        "the table shows the picked source's cells"
+    );
+    choose(&mut h, "by size build xl effort", "max");
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(
+        rec.calls(),
+        ["set-setting by-size antigravity-gemini-subscription build XL effort max"]
+    );
 }
 
 #[test]
@@ -1289,10 +1350,13 @@ fn the_by_size_hover_says_the_saved_values() {
     fold(&mut h, "Settings");
     assert_eq!(
         hover_of(&h, "tools build effort").as_deref(),
-        Some("By size: S Sonnet 5.5 low, M Sonnet 5.5 medium, L Sonnet 5.5 high, XL Opus 5.5 high. Set it under the table.")
+        Some("By size, Subscription: S Sonnet 5.5 low, M Sonnet 5.5 medium, L Sonnet 5.5 high, XL Opus 5.5 high. Set it under the table.")
     );
     set(&mut r, |s| {
         s.by_size
+            .tables
+            .get_mut("subscription")
+            .unwrap()
             .build
             .values_mut()
             .for_each(|cell| cell.effort = Ok("max".into()))

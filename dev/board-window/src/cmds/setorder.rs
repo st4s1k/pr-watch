@@ -1,10 +1,10 @@
 use super::files::{say, who, with_lock};
 use crate::cmds::devhome::DevHome;
-use crate::reader::sources::{EqualRow, EqualSide, Orders, Step, SOURCE_KEYS};
+use crate::reader::sources::{Orders, Step, SOURCE_KEYS};
 use crate::Error;
 use std::path::Path;
 
-pub const USAGE: &str = "usage: set-order <plan|build> add <api|antigravity-claude-subscription|antigravity-gemini-subscription|subscription|antigravity-claude-api|antigravity-gemini-api> | <plan|build> remove|up|down <n> | <plan|build> source <n> <the same six words> | exclude <api|antigravity|subscription> add|remove <model> | equal add <from_model> <from_effort> <to_model> <to_effort> | equal set <n> <from-model|from-effort|to-model|to-effort> <value> | equal remove <n>";
+pub const USAGE: &str = "usage: set-order <plan|build> add <api|antigravity-claude-subscription|antigravity-gemini-subscription|subscription|antigravity-claude-api|antigravity-gemini-api> | <plan|build> remove|up|down <n> | <plan|build> source <n> <the same six words> | exclude <api|antigravity|subscription> add|remove <model>";
 
 pub struct SetOrder;
 
@@ -107,50 +107,6 @@ impl SetOrder {
         }
     }
 
-    fn change_equal(orders: &mut Orders, args: &[&str]) -> Result<Option<String>, Error> {
-        let usage = || Error::Usage(USAGE.into());
-        match args {
-            ["add", fm, fe, tm, te] => {
-                if ![*fm, *fe, *tm, *te].into_iter().all(Self::valid_word) {
-                    return Err(usage());
-                }
-                orders.equal.push(EqualRow {
-                    from: EqualSide::new(fm, fe),
-                    to: EqualSide::new(tm, te),
-                });
-                Ok(Some(format!("added {fm} {fe} = {tm} {te}")))
-            }
-            ["set", n, field, value] => {
-                if !Self::valid_word(value) {
-                    return Err(usage());
-                }
-                let at = Self::index_at(orders.equal.len(), n)?;
-                let row = &mut orders.equal[at];
-                let slot = match *field {
-                    "from-model" => &mut row.from.model,
-                    "from-effort" => &mut row.from.effort,
-                    "to-model" => &mut row.to.model,
-                    "to-effort" => &mut row.to.effort,
-                    _ => return Err(usage()),
-                };
-                if slot == value {
-                    return Ok(None);
-                }
-                let was = std::mem::replace(slot, (*value).to_string());
-                Ok(Some(format!("row {} {field} {was} → {value}", at + 1)))
-            }
-            ["remove", n] => {
-                let at = Self::index_at(orders.equal.len(), n)?;
-                let old = orders.equal.remove(at);
-                Ok(Some(format!(
-                    "removed {} {} = {} {}",
-                    old.from.model, old.from.effort, old.to.model, old.to.effort
-                )))
-            }
-            _ => Err(usage()),
-        }
-    }
-
     pub fn run(tools: &Path, args: &[String], board: bool) -> Result<String, Error> {
         let words: Vec<&str> = args.iter().map(String::as_str).collect();
         let state = DevHome::of(tools).join("state");
@@ -174,26 +130,6 @@ impl SetOrder {
                 say(
                     tools,
                     &format!("setting: excluded {source}: {said}, {}", who(board)),
-                );
-            }
-            return Ok(String::new());
-        }
-        if let ["equal", rest @ ..] = words.as_slice() {
-            let said = with_lock(
-                &state.join("sources.json.lock"),
-                || -> Result<Option<String>, Error> {
-                    let (mut orders, _) = Orders::read(&state);
-                    let Some(said) = Self::change_equal(&mut orders, rest)? else {
-                        return Ok(None);
-                    };
-                    orders.write(&state)?;
-                    Ok(Some(said))
-                },
-            )??;
-            if let Some(said) = said {
-                say(
-                    tools,
-                    &format!("setting: equal levels: {said}, {}", who(board)),
                 );
             }
             return Ok(String::new());

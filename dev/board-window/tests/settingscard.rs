@@ -145,7 +145,8 @@ fn by_size_stands_under_the_runners_columns_in_two_lines_too() {
 fn a_pick_that_makes_the_widest_face_new_lines_its_column_up_again() {
     let mut r = saved();
     for stage in ["plan", "build"] {
-        r["settings"]["by_size"][stage]["S"]["model"]["Ok"] = "opus".into();
+        r["settings"]["by_size"]["tables"]["subscription"][stage]["S"]["model"]["Ok"] =
+            "opus".into();
     }
     r["settings"]["lanes"]["testfix"]["plan"]["model"]["Ok"] = "opus".into();
     let mut h = opened(r, WIDE);

@@ -3,7 +3,7 @@
 use jiff::Timestamp;
 use prw_dev::reader::agy::AgyCatalog;
 use prw_dev::reader::settings::Source;
-use prw_dev::reader::sources::{EqualRow, Orders, Pool, Step, Way};
+use prw_dev::reader::sources::{Orders, Pool, Step, Way};
 use prw_dev::session::chain::Chain;
 use prw_dev::session::cloudstart::{CloudStart, StartEnd};
 use prw_dev::session::masters::Masters;
@@ -81,7 +81,7 @@ pub struct Fake {
     pub waits: Vec<String>,
     pub order: Option<Vec<Step>>,
     pub excluded: Option<BTreeMap<String, Vec<String>>>,
-    pub equal: Option<Vec<EqualRow>>,
+    pub cells: Vec<(Step, &'static str)>,
     pub catalog: Option<AgyCatalog>,
     pub no_room: bool,
     pub no_room_looks: usize,
@@ -136,7 +136,7 @@ pub fn world(runs: &[Run]) -> Fake {
         waits: vec![],
         order: None,
         excluded: None,
-        equal: None,
+        cells: vec![],
         catalog: None,
         no_room: false,
         no_room_looks: 0,
@@ -296,8 +296,11 @@ impl World for Fake {
             .clone()
             .unwrap_or_else(Orders::default_excluded)
     }
-    fn equal(&mut self) -> Vec<EqualRow> {
-        self.equal.clone().unwrap_or_else(Orders::default_equal)
+    fn settings_of(&mut self, step: &Step, _: &str, _: &str) -> Option<Settings> {
+        self.cells
+            .iter()
+            .find(|(own, _)| own == step)
+            .map(|(_, line)| Settings::of(line))
     }
     fn agy_catalog(&mut self) -> AgyCatalog {
         self.catalog

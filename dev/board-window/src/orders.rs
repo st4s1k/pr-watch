@@ -1,5 +1,4 @@
 use crate::controls::{sized, Controls};
-use crate::equals::EqualTable;
 use crate::icons::Icon;
 use crate::reader::agy::Keys;
 use crate::reader::settings::{by_size_defaults, Settings, Source, JOBS};
@@ -67,8 +66,6 @@ impl OrdersTable {
             }
             ui.add_space(TABLE_GAP);
             Self::excluded_table(ui, b, s, &cols);
-            ui.add_space(TABLE_GAP);
-            EqualTable::draw(ui, b, s);
         });
         ui.add_space(FOOT_GAP);
         ui.horizontal_wrapped(|ui| {
@@ -140,10 +137,14 @@ impl OrdersTable {
         owner: &str,
         stage: &str,
         pick: Source,
-        row: &crate::session::Settings,
+        base: (
+            &crate::session::Settings,
+            &[(Step, crate::session::Settings)],
+        ),
         label: &str,
         out: &mut Vec<String>,
     ) {
+        let (row, cells) = base;
         let masters = Masters {
             api: true,
             agy: true,
@@ -152,7 +153,7 @@ impl OrdersTable {
             order: s.orders.of(stage),
             cat: &s.agy,
             excluded: &s.orders.excluded,
-            equal: &s.orders.equal,
+            cells,
             company: false,
             keys: Keys::ALL,
         };
@@ -191,10 +192,9 @@ impl OrdersTable {
                     "subscription",
                     &claude_id("subscription", &mapped.model),
                 ),
-                Step::Agy(..) if mapped.model == row.model => {
-                    Self::skip_line(s, owner, "Antigravity", "antigravity", &mapped.model)
+                Step::Agy(..) => {
+                    Self::skip_line(s, owner, step.label(), "antigravity", &mapped.model)
                 }
-                Step::Agy(..) => continue,
             };
             Self::push_unique(out, line);
         }
@@ -211,7 +211,7 @@ impl OrdersTable {
                 effort: j.effort.as_deref().unwrap_or("").to_string(),
                 flows: String::new(),
             };
-            Self::skip_row(s, name, Chain::stage(key), *source, &row, key, out);
+            Self::skip_row(s, name, Chain::stage(key), *source, (&row, &[]), key, out);
         }
     }
 
@@ -227,13 +227,22 @@ impl OrdersTable {
                 }
                 let owner = format!("{lane_name} {stage_name}");
                 for (size, ..) in by_size_defaults(stage_name) {
-                    let (model, effort) = lane.resolved(&s.by_size, stage_name, size);
-                    let row = crate::session::Settings {
-                        model,
-                        effort,
-                        flows: String::new(),
-                    };
-                    Self::skip_row(s, &owner, stage_name, *source, &row, stage_name, out);
+                    let cells = lane.cells(&s.by_size, stage_name, size);
+                    let row = cells
+                        .iter()
+                        .find_map(|(step, cell)| {
+                            (*step == Step::Subscription).then(|| cell.clone())
+                        })
+                        .unwrap_or_default();
+                    Self::skip_row(
+                        s,
+                        &owner,
+                        stage_name,
+                        *source,
+                        (&row, &cells),
+                        stage_name,
+                        out,
+                    );
                 }
             }
         }

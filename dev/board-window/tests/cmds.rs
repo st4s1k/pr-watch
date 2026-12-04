@@ -5,6 +5,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+const NEON: &str = "gemini-4-neon";
+
 fn tools(name: &str) -> PathBuf {
     let dir =
         Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("cmds-{name}-{}", std::process::id()));
@@ -83,7 +85,15 @@ fn set_setting_writes_the_lane_by_its_id_and_says_who() {
     press(&t, &["set-setting", "bugs", "workflows", "true"]).unwrap();
     press(
         &t,
-        &["set-setting", "by-size", "build", "XL", "effort", "max"],
+        &[
+            "set-setting",
+            "by-size",
+            "subscription",
+            "build",
+            "XL",
+            "effort",
+            "max",
+        ],
     )
     .unwrap();
     let said = log(&t);
@@ -96,7 +106,9 @@ fn set_setting_writes_the_lane_by_its_id_and_says_who() {
         "{said}"
     );
     assert!(
-        said.contains("setting: by size build XL effort: high → max, by you, on the board"),
+        said.contains(
+            "setting: by size subscription build XL effort: high → max, by you, on the board"
+        ),
         "{said}"
     );
     assert!(press(&t, &["set-setting", "by-size", "S", "high"])
@@ -190,41 +202,268 @@ fn set_setting_by_size_writes_both_rows() {
     let t = tools("bysize");
     press(
         &t,
-        &["set-setting", "by-size", "plan", "S", "effort", "high"],
+        &[
+            "set-setting",
+            "by-size",
+            "subscription",
+            "plan",
+            "S",
+            "effort",
+            "high",
+        ],
     )
     .unwrap();
     let file = json_of(&t.join("state/sessions.json"));
     let cell = |model: &str, effort: &str| json!({"model": model, "effort": effort});
     assert_eq!(
-        file["bySize"]["plan"],
+        file["bySize"]["subscription"]["plan"],
         json!({"S": cell("sonnet", "high"), "M": cell("opus", "medium"), "L": cell("opus", "high"), "XL": cell("fable", "high")})
     );
     assert_eq!(
-        file["bySize"]["build"],
+        file["bySize"]["subscription"]["build"],
         json!({"S": cell("sonnet", "low"), "M": cell("sonnet", "medium"), "L": cell("sonnet", "high"), "XL": cell("opus", "high")})
     );
-    assert_eq!(file["bySize"]["review"]["L"], cell("opus", "high"));
+    assert_eq!(
+        file["bySize"]["subscription"]["review"]["L"],
+        cell("opus", "high")
+    );
     press(
         &t,
-        &["set-setting", "by-size", "review", "M", "effort", "max"],
+        &[
+            "set-setting",
+            "by-size",
+            "subscription",
+            "review",
+            "M",
+            "effort",
+            "max",
+        ],
     )
     .unwrap();
     press(
         &t,
-        &["set-setting", "by-size", "build", "S", "effort", "max"],
+        &[
+            "set-setting",
+            "by-size",
+            "subscription",
+            "build",
+            "S",
+            "effort",
+            "max",
+        ],
     )
     .unwrap();
     press(
         &t,
-        &["set-setting", "by-size", "plan", "XL", "model", "opus"],
+        &[
+            "set-setting",
+            "by-size",
+            "subscription",
+            "plan",
+            "XL",
+            "model",
+            "opus",
+        ],
     )
     .unwrap();
     let file = json_of(&t.join("state/sessions.json"));
-    assert_eq!(file["bySize"]["review"]["M"], cell("opus", "max"));
-    assert_eq!(file["bySize"]["build"]["S"]["effort"], "max");
-    assert_eq!(file["bySize"]["plan"]["XL"]["model"], "opus");
-    let old = why(&t, &["set-setting", "by-size", "plan", "S", "high"]);
+    assert_eq!(
+        file["bySize"]["subscription"]["review"]["M"],
+        cell("opus", "max")
+    );
+    assert_eq!(
+        file["bySize"]["subscription"]["build"]["S"]["effort"],
+        "max"
+    );
+    assert_eq!(
+        file["bySize"]["subscription"]["plan"]["XL"]["model"],
+        "opus"
+    );
+    let old = why(
+        &t,
+        &[
+            "set-setting",
+            "by-size",
+            "subscription",
+            "plan",
+            "S",
+            "high",
+        ],
+    );
     assert!(matches!(old, prw_dev::Error::Usage(_)), "{old:?}");
+}
+
+#[test]
+fn set_setting_by_size_changes_only_the_table_of_its_source() {
+    let t = tools("bysize-per-source");
+    let gemini = "antigravity-gemini-subscription";
+    press(
+        &t,
+        &[
+            "set-setting",
+            "by-size",
+            gemini,
+            "build",
+            "L",
+            "effort",
+            "xhigh",
+        ],
+    )
+    .unwrap();
+    press(
+        &t,
+        &[
+            "set-setting",
+            "by-size",
+            gemini,
+            "plan",
+            "M",
+            "model",
+            "gemini-3.8-flash",
+        ],
+    )
+    .unwrap();
+    let file = json_of(&t.join("state/sessions.json"));
+    let cell = |model: &str, effort: &str| json!({"model": model, "effort": effort});
+    let tables = file["bySize"].as_object().unwrap();
+    assert_eq!(
+        tables.keys().map(String::as_str).collect::<Vec<_>>(),
+        [
+            "antigravity-claude-api",
+            "antigravity-claude-subscription",
+            "antigravity-gemini-api",
+            "antigravity-gemini-subscription",
+            "api",
+            "subscription"
+        ]
+    );
+    assert_eq!(
+        file["bySize"][gemini]["build"]["L"],
+        cell("gemini-pro-orchestrator-neon", "xhigh")
+    );
+    assert_eq!(
+        file["bySize"][gemini]["plan"]["M"],
+        cell("gemini-3.8-flash", "medium")
+    );
+    let claude = json!({"S": cell("sonnet", "medium"), "M": cell("opus", "medium"), "L": cell("opus", "high"), "XL": cell("fable", "high")});
+    for word in [
+        "subscription",
+        "api",
+        "antigravity-claude-subscription",
+        "antigravity-claude-api",
+    ] {
+        assert_eq!(file["bySize"][word]["plan"], claude, "{word}");
+    }
+    assert_eq!(
+        file["bySize"]["antigravity-gemini-api"]["plan"],
+        json!({"S": cell(NEON, "low"), "M": cell(NEON, "medium"), "L": cell(NEON, "medium"), "XL": cell(NEON, "xhigh")}),
+        "the Gemini API source seeds the Claude table through the equal levels"
+    );
+    assert_eq!(
+        file["bySize"][gemini]["build"]["S"],
+        cell("gemini-4-hydrogen", "high")
+    );
+    assert!(log(&t).contains(
+        "setting: by size antigravity-gemini-subscription build L effort: high → xhigh, by you, on the board"
+    ));
+}
+
+#[test]
+fn set_setting_by_size_checks_the_model_against_the_list_of_its_source() {
+    let t = tools("bysize-lists");
+    let refused = |args: &[&str]| {
+        let said = why(&t, args);
+        assert!(
+            matches!(said, prw_dev::Error::Refused(_)),
+            "{args:?}: {said:?}"
+        );
+        said.to_string()
+    };
+    let said = refused(&[
+        "set-setting",
+        "by-size",
+        "antigravity-gemini-subscription",
+        "plan",
+        "M",
+        "model",
+        "claude-opus-5-5",
+    ]);
+    assert!(said.contains("does not list this model"), "{said}");
+    refused(&[
+        "set-setting",
+        "by-size",
+        "antigravity-claude-subscription",
+        "plan",
+        "M",
+        "model",
+        NEON,
+    ]);
+    refused(&[
+        "set-setting",
+        "by-size",
+        "antigravity-gemini-api",
+        "build",
+        "L",
+        "model",
+        "gemini-pro-orchestrator-neon",
+    ]);
+    assert!(
+        !t.join("state/sessions.json").exists(),
+        "a refused press writes nothing"
+    );
+    press(
+        &t,
+        &[
+            "set-setting",
+            "by-size",
+            "antigravity-claude-api",
+            "plan",
+            "M",
+            "model",
+            "claude-opus-5-5",
+        ],
+    )
+    .unwrap();
+    press(
+        &t,
+        &[
+            "set-setting",
+            "by-size",
+            "antigravity-gemini-subscription",
+            "build",
+            "XL",
+            "model",
+            "gemini-pro-orchestrator",
+        ],
+    )
+    .unwrap();
+    for bad in [
+        &["set-setting", "by-size", "plan", "S", "effort", "high"][..],
+        &[
+            "set-setting",
+            "by-size",
+            "antigravity",
+            "plan",
+            "S",
+            "effort",
+            "high",
+        ],
+        &[
+            "set-setting",
+            "by-size",
+            "cloud",
+            "plan",
+            "S",
+            "effort",
+            "high",
+        ],
+    ] {
+        let said = why(&t, bad);
+        assert!(
+            matches!(said, prw_dev::Error::Usage(_)),
+            "{bad:?}: {said:?}"
+        );
+    }
 }
 
 #[test]
@@ -232,7 +471,15 @@ fn set_setting_refuses_sonnet_and_haiku_for_the_review_row() {
     let t = tools("review");
     press(
         &t,
-        &["set-setting", "by-size", "review", "M", "effort", "low"],
+        &[
+            "set-setting",
+            "by-size",
+            "subscription",
+            "review",
+            "M",
+            "effort",
+            "low",
+        ],
     )
     .unwrap();
     let before = fs::read_to_string(t.join("state/sessions.json")).unwrap();
@@ -240,7 +487,15 @@ fn set_setting_refuses_sonnet_and_haiku_for_the_review_row() {
         assert!(
             press(
                 &t,
-                &["set-setting", "by-size", "review", "L", "model", model]
+                &[
+                    "set-setting",
+                    "by-size",
+                    "subscription",
+                    "review",
+                    "L",
+                    "model",
+                    model
+                ]
             )
             .is_err(),
             "{model}"
@@ -248,7 +503,15 @@ fn set_setting_refuses_sonnet_and_haiku_for_the_review_row() {
     }
     assert!(press(
         &t,
-        &["set-setting", "by-size", "review", "S", "model", "opus"]
+        &[
+            "set-setting",
+            "by-size",
+            "subscription",
+            "review",
+            "S",
+            "model",
+            "opus"
+        ]
     )
     .is_err());
     assert_eq!(
@@ -257,11 +520,19 @@ fn set_setting_refuses_sonnet_and_haiku_for_the_review_row() {
     );
     press(
         &t,
-        &["set-setting", "by-size", "review", "L", "model", "opus"],
+        &[
+            "set-setting",
+            "by-size",
+            "subscription",
+            "review",
+            "L",
+            "model",
+            "opus",
+        ],
     )
     .unwrap();
     assert_eq!(
-        json_of(&t.join("state/sessions.json"))["bySize"]["review"]["L"]["model"],
+        json_of(&t.join("state/sessions.json"))["bySize"]["subscription"]["review"]["L"]["model"],
         "opus"
     );
 }
@@ -975,13 +1246,21 @@ fn set_setting_side_by_side_and_source_keep_their_exit_codes() {
     assert!(wrong.to_string().starts_with("usage: set-setting"));
     let sonnet = why(
         &t,
-        &["set-setting", "by-size", "review", "L", "model", "sonnet"],
+        &[
+            "set-setting",
+            "by-size",
+            "subscription",
+            "review",
+            "L",
+            "model",
+            "sonnet",
+        ],
     );
     assert!(matches!(sonnet, Error::Refused(_)), "{sonnet:?}");
     assert_eq!(sonnet.exit_code(), 1);
     assert_eq!(
         sonnet.to_string(),
-        "by size review L model \"sonnet\": a review never runs on Sonnet or Haiku"
+        "by size subscription review L model \"sonnet\": a review never runs on Sonnet or Haiku"
     );
     let bare = why(&t, &["side-by-side"]);
     assert!(matches!(bare, Error::Usage(_)), "{bare:?}");
@@ -1282,150 +1561,25 @@ fn set_order_exclude_adds_and_removes_models_idempotently() {
 }
 
 #[test]
-fn set_order_equal_adds_edits_and_removes_rows() {
-    use prw_dev::reader::sources::{EqualRow, EqualSide, Orders};
-    let t = tools("setorder-equal");
-    let state = t.join("state");
-    let orders = || Orders::read(&state).0;
-    let lines = || {
-        log(&t)
-            .lines()
-            .filter(|l| l.contains("setting: equal levels: "))
-            .count()
-    };
-    let seeded = Orders::default_equal().len();
-    assert_eq!(seeded, 10);
-
-    press(
-        &t,
-        &[
-            "set-order",
-            "equal",
-            "add",
-            "haiku",
-            "high",
-            "gemini-3.8-flash",
-            "low",
-        ],
-    )
-    .unwrap();
-    assert_eq!(orders().equal.len(), seeded + 1);
-    assert_eq!(
-        orders().equal[seeded],
-        EqualRow {
-            from: EqualSide::new("haiku", "high"),
-            to: EqualSide::new("gemini-3.8-flash", "low")
-        }
-    );
-    assert_eq!(lines(), 1);
-    assert!(
-        log(&t).contains(
-            "setting: equal levels: added haiku high = gemini-3.8-flash low, by you, on the board"
-        ),
-        "{}",
-        log(&t)
-    );
-
-    let last = (seeded + 1).to_string();
-    press(
-        &t,
-        &["set-order", "equal", "set", &last, "from-model", "sonnet"],
-    )
-    .unwrap();
-    press(
-        &t,
-        &["set-order", "equal", "set", &last, "from-effort", "medium"],
-    )
-    .unwrap();
-    press(
-        &t,
-        &[
-            "set-order",
-            "equal",
-            "set",
-            &last,
-            "to-model",
-            "gemini-4-neon",
-        ],
-    )
-    .unwrap();
-    press(
-        &t,
-        &["set-order", "equal", "set", &last, "to-effort", "xhigh"],
-    )
-    .unwrap();
-    assert_eq!(
-        orders().equal[seeded],
-        EqualRow {
-            from: EqualSide::new("sonnet", "medium"),
-            to: EqualSide::new("gemini-4-neon", "xhigh")
-        }
-    );
-    assert_eq!(lines(), 5);
-    assert!(
-        log(&t).contains(&format!(
-            "setting: equal levels: row {last} to-effort low → xhigh, by you, on the board"
-        )),
-        "{}",
-        log(&t)
-    );
-
-    press(
-        &t,
-        &["set-order", "equal", "set", &last, "to-effort", "xhigh"],
-    )
-    .unwrap();
-    assert_eq!(lines(), 5);
-
-    press(&t, &["set-order", "equal", "remove", &last]).unwrap();
-    assert_eq!(orders().equal.len(), seeded);
-    assert_eq!(lines(), 6);
-    assert!(log(&t).contains("setting: equal levels: removed sonnet medium = gemini-4-neon xhigh, by you, on the board"), "{}", log(&t));
-
-    let before = fs::read_to_string(state.join("sources.json")).unwrap();
+fn set_order_has_no_equal_words_and_the_usage_line_is_the_answer() {
+    let t = tools("setorder-no-equal");
     for bad in [
         &[
             "set-order",
             "equal",
             "add",
-            "sonnet",
-            "high",
+            "opus",
+            "low",
             "gemini-4-neon",
+            "low",
         ][..],
-        &[
-            "set-order",
-            "equal",
-            "add",
-            "",
-            "high",
-            "gemini-4-neon",
-            "low",
-        ],
-        &[
-            "set-order",
-            "equal",
-            "add",
-            "sonnet",
-            "high",
-            "bad model",
-            "low",
-        ],
-        &["set-order", "equal", "set", "0", "from-model", "opus"],
-        &["set-order", "equal", "set", "99", "from-model", "opus"],
-        &["set-order", "equal", "set", "1", "bad-field", "opus"],
-        &["set-order", "equal", "set", "1", "from-effort", ""],
-        &["set-order", "equal", "set", "1", "from-effort", "a b"],
-        &["set-order", "equal", "remove", "0"],
-        &["set-order", "equal", "remove", "99"],
-        &["set-order", "equal", "nope"],
+        &["set-order", "equal", "set", "1", "to-effort", "high"],
+        &["set-order", "equal", "remove", "1"],
     ] {
-        assert!(press(&t, bad).is_err(), "{bad:?}");
+        let said = why(&t, bad).to_string();
+        assert!(said.starts_with("usage: set-order"), "{bad:?}: {said}");
+        assert!(!said.contains("equal"), "{said}");
     }
-    assert_eq!(
-        fs::read_to_string(state.join("sources.json")).unwrap(),
-        before
-    );
-    assert_eq!(lines(), 6);
 }
 
 #[test]

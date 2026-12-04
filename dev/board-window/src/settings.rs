@@ -3,8 +3,10 @@ use crate::read::settings as settings_of;
 use crate::reader::settings::{
     review_model, Known, LaneSet, RunsWhere, Settings, Source, BY_SIZE, SIZE_EFFORTS,
 };
+use crate::reader::sources::Step;
 use crate::run::{cmd, Cmd};
 use crate::runners::RUNNERS;
+use crate::session::chain::Chain;
 use crate::sources::Sources;
 use crate::tables::{head_cell, inset, HEAD_HIGH};
 use crate::theme::{regular, semibold, BODY, CONTROL_HIGH, RED, TEXT, TEXT2, TEXT3};
@@ -238,8 +240,30 @@ const BY_SIZE_HEADING: &str =
 
 const BY_SIZE_GAP: f32 = 10.0;
 
+pub const BY_SIZE_SOURCE: &str = "by size source";
+
+fn picked_source(b: &Board) -> Step {
+    b.picks
+        .get(BY_SIZE_SOURCE)
+        .and_then(|label| Step::ALL.into_iter().find(|step| step.label() == label))
+        .unwrap_or(Step::Subscription)
+}
+
+fn source_pick(ui: &mut Ui, b: &mut Board, step: Step) {
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("Source").color(TEXT2));
+        let labels = Step::ALL.map(|step| step.label());
+        if let Some(label) = Controls::dropdown(ui, BY_SIZE_SOURCE, step.label(), &labels, &[]) {
+            b.picks.retain(|id, _| !id.starts_with("by size "));
+            b.picks.insert(BY_SIZE_SOURCE.into(), label);
+        }
+    });
+}
+
 fn by_size(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>, one: bool) {
     ui.add_space(BY_SIZE_GAP);
+    let step = picked_source(b);
+    source_pick(ui, b, step);
     let (first, cols, faces) = match w {
         None => (60.0, [60.0; 3], [0.0; 4]),
         Some(w) if one => {
@@ -286,15 +310,23 @@ fn by_size(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>, one: bool
                         ui.label(row_name(name));
                     });
                     for (i, size) in SIZES.into_iter().enumerate() {
-                        row.col(|ui| cell_picks(ui, b, s, stage, size, faces[i]));
+                        row.col(|ui| cell_picks(ui, b, s, step, stage, size, faces[i]));
                     }
                 });
             }
         });
 }
 
-fn cell_picks(ui: &mut Ui, b: &mut Board, s: &Settings, stage: &str, size: &str, wide: f32) {
-    let Some(cell) = s.by_size.row(stage).get(size) else {
+fn cell_picks(
+    ui: &mut Ui,
+    b: &mut Board,
+    s: &Settings,
+    step: Step,
+    stage: &str,
+    size: &str,
+    wide: f32,
+) {
+    let Some(cell) = s.by_size.stage(step.word(), stage, size) else {
         ui.add_space(ui.spacing().button_padding.x);
         ui.label(RichText::new("no review").color(TEXT3))
             .on_hover_text("An S item has no review: its tests, written first, are its check.");
@@ -303,23 +335,49 @@ fn cell_picks(ui: &mut Ui, b: &mut Board, s: &Settings, stage: &str, size: &str,
     ui.vertical(|ui| {
         ui.spacing_mut().item_spacing.y = 4.0;
         sized(ui, wide, |ui| {
-            cell_pick(ui, b, s, stage, size, "model", &cell.model);
-            cell_pick(ui, b, s, stage, size, "effort", &cell.effort);
+            cell_pick(ui, b, s, (step, stage, size), "model", &cell.model);
+            cell_pick(ui, b, s, (step, stage, size), "effort", &cell.effort);
         });
     });
+}
+
+fn source_models(s: &Settings, step: Step) -> Vec<(String, String)> {
+    match step {
+        Step::Agy(pool, _) => s
+            .agy
+            .of_pool(pool)
+            .filter(|m| Chain::offers(&step, &m.value, &s.agy))
+            .map(|m| (m.name.clone(), m.value.clone()))
+            .collect(),
+        _ => s
+            .models
+            .iter()
+            .map(|m| (m.version.clone(), m.alias.clone()))
+            .collect(),
+    }
 }
 
 fn cell_pick(
     ui: &mut Ui,
     b: &mut Board,
     s: &Settings,
-    stage: &str,
-    size: &str,
+    at: (Step, &str, &str),
     what: &str,
     got: &Known,
 ) {
+    let (step, stage, size) = at;
     let id = format!("by size {stage} {} {what}", size.to_lowercase());
-    let set = |value: &str| cmd(&["set-setting", "by-size", stage, size, what, value]);
+    let set = |value: &str| {
+        cmd(&[
+            "set-setting",
+            "by-size",
+            step.word(),
+            stage,
+            size,
+            what,
+            value,
+        ])
+    };
     if what == "effort" {
         match got {
             Ok(e) => Controls::pick(ui, b, &id, e, &SIZE_EFFORTS, &[], None, set),
@@ -327,38 +385,53 @@ fn cell_pick(
         }
         return;
     }
-    let list = models(s);
-    let never: Vec<String> = s
-        .models
+    let pairs = source_models(s, step);
+    let list: Vec<String> = pairs.iter().map(|(label, _)| label.clone()).collect();
+    let never: Vec<String> = pairs
         .iter()
-        .filter(|m| stage == "review" && !review_model(&m.alias))
-        .map(|m| m.version.clone())
+        .filter(|(_, value)| stage == "review" && !review_model(value))
+        .map(|(label, _)| label.clone())
         .collect();
+    let key_of = |label: &str| {
+        pairs
+            .iter()
+            .find(|(own, _)| own == label)
+            .map_or_else(|| label.to_string(), |(_, value)| value.clone())
+    };
     match got {
-        Ok(alias) => Controls::pick_barred(
-            ui,
-            b,
-            &id,
-            &model(s, alias),
-            &list,
-            &[],
-            None,
-            &Barred {
-                options: &never,
-                note: "never for a review",
-            },
-            |label| set(&model_key(s, label)),
-        ),
-        Err(why) => red_pick(ui, b, &id, why, &list, |label| set(&model_key(s, label))),
+        Ok(value) => {
+            let shown = pairs
+                .iter()
+                .find(|(_, own)| own == value)
+                .map_or_else(|| value.clone(), |(label, _)| label.clone());
+            Controls::pick_barred(
+                ui,
+                b,
+                &id,
+                &shown,
+                &list,
+                &[],
+                None,
+                &Barred {
+                    options: &never,
+                    note: "never for a review",
+                },
+                |label| set(&key_of(label)),
+            );
+        }
+        Err(why) => red_pick(ui, b, &id, why, &list, |label| set(&key_of(label))),
     }
 }
 
 fn by_size_hover(s: &Settings, stage: &str) -> String {
     let said = SIZES.map(|size| {
-        let (alias, effort) = s.by_size.cell(stage, size);
+        let (alias, effort) = s.by_size.cell(Step::Subscription.word(), stage, size);
         format!("{size} {} {effort}", model(s, &alias))
     });
-    format!("By size: {}. Set it under the table.", said.join(", "))
+    format!(
+        "By size, Subscription: {}. Set it under the table.",
+        said.join(", ")
+    )
 }
 
 fn runs_on_pick(ui: &mut Ui, b: &mut Board, s: &Settings, key: &str) {

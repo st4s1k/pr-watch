@@ -9,7 +9,7 @@ use crate::Board;
 use eframe::egui::{self, pos2, vec2, Align, Layout, Pos2, RichText, Ui, Vec2, ViewportCommand};
 use std::path::Path;
 use std::sync::atomic::{AtomicU8, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 
 pub const BUILT: Option<&str> = option_env!("BOARD_COMMIT");
 
@@ -20,6 +20,7 @@ pub fn newer(tools: &Path) -> bool {
 #[derive(Default)]
 pub struct Newer {
     state: AtomicU8,
+    main: Mutex<Option<String>>,
     ctx: Arc<Mutex<Option<egui::Context>>>,
 }
 
@@ -27,17 +28,38 @@ impl Newer {
     pub fn waking(ctx: Arc<Mutex<Option<egui::Context>>>) -> Self {
         Newer {
             state: AtomicU8::new(0),
+            main: Mutex::new(None),
             ctx,
+        }
+    }
+
+    fn wake(&self) {
+        if let Some(ctx) = self.ctx.lock().unwrap().as_ref() {
+            ctx.request_repaint();
         }
     }
 
     pub fn set(&self, newer: bool) {
         let was = self.state.swap(1 + u8::from(newer), Ordering::Relaxed);
         if was != 1 + u8::from(newer) {
-            if let Some(ctx) = self.ctx.lock().unwrap().as_ref() {
-                ctx.request_repaint();
-            }
+            self.wake();
         }
+    }
+
+    pub fn set_main(&self, sha: Option<&str>) {
+        let sha = sha.map(str::to_owned);
+        let mut held = self.main.lock().unwrap_or_else(PoisonError::into_inner);
+        if std::mem::replace(&mut *held, sha.clone()) != sha {
+            drop(held);
+            self.wake();
+        }
+    }
+
+    pub fn main(&self) -> Option<String> {
+        self.main
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
     }
 
     pub fn get(&self) -> Option<bool> {
@@ -53,14 +75,15 @@ pub struct Restart {
     pub newer: Arc<Newer>,
     pub building: bool,
     pub closed: bool,
-    pub tried: bool,
+    pub tried: Option<String>,
     pub failed: bool,
 }
 
 pub const AUTO: &str = "Auto-update";
 
-pub fn due(newer: bool, auto: bool, r: &Restart, popup_open: bool) -> bool {
-    auto && newer && !r.building && !r.closed && !r.tried && !popup_open
+pub fn due(newer: bool, auto: bool, r: &Restart, main: Option<&str>, popup_open: bool) -> bool {
+    let blocked = r.tried.is_some() && (main.is_none() || r.tried.as_deref() == main);
+    auto && newer && !r.building && !r.closed && !blocked && !popup_open
 }
 
 pub fn can_update(newer: bool, r: &Restart) -> bool {
@@ -82,17 +105,20 @@ pub fn auto(b: &Board) -> Option<bool> {
 pub fn button(ui: &mut Ui, b: &mut Board) {
     let fetched = b.restart.newer.get();
     let newer = fetched == Some(true);
-    if fetched == Some(false) {
-        b.restart.tried = false;
+    let main = b.restart.newer.main();
+    let moved = main.is_some() && b.restart.tried != main;
+    if fetched == Some(false) || moved {
+        b.restart.tried = None;
     }
     let auto = auto(b);
     if due(
         newer,
         auto == Some(true),
         &b.restart,
+        main.as_deref(),
         egui::Popup::is_any_open(ui.ctx()),
     ) {
-        b.restart.tried = true;
+        b.restart.tried = Some(main.unwrap_or_default());
         begin(ui, b);
     }
     if b.restart.building {
@@ -141,7 +167,13 @@ fn popup(ui: &mut Ui, b: &mut Board, newer: bool, auto: bool) {
     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
         let button = egui::Button::image_and_text(Icon::Restart.image(ICON_BOX, TEXT2), "Update")
             .image_tint_follows_text_color(true);
-        let soon = due(newer, on, &b.restart, false) && !failed;
+        let soon = due(
+            newer,
+            on,
+            &b.restart,
+            b.restart.newer.main().as_deref(),
+            false,
+        ) && !failed;
         let r = ui
             .add_enabled(can_update(newer, &b.restart), button)
             .on_hover_text(Tips::tip("Update", if soon { "auto-update" } else { "" }));

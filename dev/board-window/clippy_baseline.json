@@ -632,7 +632,6 @@
     "clippy::redundant_closure_for_method_calls": 1
   },
   "src/restart.rs": {
-    "clippy::struct_excessive_bools": 1,
     "clippy::unwrap_used": 2
   },
   "src/rowmenu.rs": {

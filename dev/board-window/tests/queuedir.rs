@@ -1111,6 +1111,15 @@ fn replace_on_a_parked_item_keeps_its_marks() {
     let w = ready("replace-parked");
     put(
         &w.q,
+        "queued",
+        "tools",
+        "other",
+        "Other.",
+        json!({"kind": "feature"}),
+        false,
+    );
+    put(
+        &w.q,
         "parked",
         "tools",
         "p",
@@ -1766,10 +1775,21 @@ fn a_part_need_above_the_total_is_refused() {
         replace("fold#3").is_ok(),
         "a fold has its part files for parts"
     );
-    assert!(
-        replace("nowhere#3").is_ok(),
-        "an item that is not there is kept as written"
-    );
+    assert!(replace("nowhere#3")
+        .unwrap_err()
+        .contains("needs nowhere#3: no item named nowhere"));
+    assert!(replace("nowhere")
+        .unwrap_err()
+        .contains("no item named nowhere"));
+    assert!(replace("plain").is_ok(), "a queued item is a known need");
+    let text = |need: &str| format!("**Adds.** *(S · feature)* Why.\nNeeds: item {need} done\n");
+    assert!(w
+        .q
+        .add("tools", "adds", &text("nowhere"))
+        .unwrap_err()
+        .to_string()
+        .contains("needs nowhere: no item named nowhere"));
+    assert!(w.q.add("tools", "adds", &text("plain")).is_ok());
 }
 
 #[test]

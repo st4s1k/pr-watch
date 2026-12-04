@@ -3,6 +3,7 @@ use super::*;
 fn read(on: bool, until: i64) -> Settings {
     let mut s = Settings {
         antigravity_on: on,
+        antigravity_key: true,
         api_credit: true,
         antigravity_until: Ok(Some(until).filter(|u| *u != 0)),
         ..Settings::default()
@@ -167,6 +168,13 @@ fn the_antigravity_row_says_why_the_key_does_not_run() {
         Sources::key_note(&s),
         Some(format!("Key refused, back {when}"))
     );
+    s.antigravity_key = false;
+    assert_eq!(
+        Sources::key_note(&s),
+        Some(format!("Sign-in refused, back {when}")),
+        "on the sign-in the refusal is not the key's"
+    );
+    s.antigravity_key = true;
     s.antigravity_no_key = true;
     assert_eq!(
         Sources::key_note(&s).as_deref(),

@@ -103,7 +103,7 @@ impl Real {
     }
 
     fn gemini_key(&mut self) -> &str {
-        if self.gemini.is_none() {
+        if self.gemini.is_none() && Agy::keyed(&self.state()) {
             self.gemini = Some(Keychain::read(Keychain::GEMINI_KEY)).filter(|key| !key.is_empty());
         }
         self.gemini.as_deref().unwrap_or("")
@@ -583,6 +583,9 @@ impl World for Real {
     }
 
     fn agy_key(&mut self) -> bool {
+        if !Agy::keyed(&self.state()) {
+            return true;
+        }
         let held = !self.gemini_key().is_empty();
         if !held {
             crate::reader::agy::mark_stale(&self.state());
@@ -591,6 +594,9 @@ impl World for Real {
     }
 
     fn agy_signed_in(&mut self, answer: &str) -> bool {
+        if !Agy::keyed(&self.state()) {
+            return false;
+        }
         let sid = self.read(&format!("{answer}.sid"));
         let Ok(since) = fs::metadata(format!("{answer}.how")).and_then(|how| how.modified()) else {
             return false;
@@ -614,10 +620,12 @@ impl World for Real {
     }
 
     fn agy_catalog(&mut self) -> AgyCatalog {
+        let state = self.state();
         crate::reader::agy::cached(
-            fs::read_to_string(self.state().join(crate::reader::agy::FILE))
+            fs::read_to_string(state.join(crate::reader::agy::FILE))
                 .ok()
                 .as_deref(),
+            Agy::keyed(&state),
         )
     }
 

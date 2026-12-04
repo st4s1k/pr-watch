@@ -413,6 +413,7 @@ fn on_antigravity(on: bool, until: i64) -> Value {
     set(&mut r, |s| {
         s.lanes.get_mut("tools").unwrap().source = Ok(Source::Antigravity);
         s.antigravity_on = on;
+        s.antigravity_key = true;
         s.antigravity_until = Ok(Some(until).filter(|u| *u != 0));
     });
     r

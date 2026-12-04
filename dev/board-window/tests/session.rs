@@ -625,7 +625,7 @@ fn agy_args_pass_the_model_whole_and_its_effort_apart() {
         effort: effort.into(),
         flows: String::new(),
     };
-    let listed = AgyCatalog::fallback("a test");
+    let listed = AgyCatalog::fallback("a test").for_key(true);
     let ends = |model: &str, step: &str| {
         Agy::args("Do it.", "", step, &s(model, "low"), &listed)[8..].join(" ")
     };
@@ -633,9 +633,12 @@ fn agy_args_pass_the_model_whole_and_its_effort_apart() {
         ends("gemini-3.8-flash", "gemini-3.8-flash"),
         "--model gemini-3.8-flash --effort low"
     );
-    let bare = prw_dev::reader::agy::cached(Some(
-        r#"{"at":1,"err":"","models":[{"value":"gemini-4-hydrogen","name":"Gemini 4 Hydrogen","efforts":[]}]}"#,
-    ));
+    let bare = prw_dev::reader::agy::cached(
+        Some(
+            r#"{"at":1,"err":"","models":[{"value":"gemini-4-hydrogen","name":"Gemini 4 Hydrogen","efforts":[]}]}"#,
+        ),
+        true,
+    );
     assert_eq!(
         Agy::args(
             "Do it.",
@@ -657,7 +660,7 @@ fn agy_args_pick_the_gemini_api_provider_for_the_call_alone() {
         effort: "medium".into(),
         flows: String::new(),
     };
-    let listed = AgyCatalog::fallback("a test");
+    let listed = AgyCatalog::fallback("a test").for_key(true);
     let first = [
         "-p",
         "Do it.",
@@ -684,6 +687,32 @@ fn agy_args_pick_the_gemini_api_provider_for_the_call_alone() {
             words(&first[2..])
         ]
         .concat()
+    );
+}
+
+#[test]
+fn on_the_sign_in_agy_args_carry_no_settings() {
+    let s = Settings {
+        model: "sonnet".into(),
+        effort: "medium".into(),
+        flows: String::new(),
+    };
+    let listed = AgyCatalog::fallback("a test");
+    let first = [
+        "-p",
+        "Do it.",
+        "--dangerously-skip-permissions",
+        "--disable-slash-commands",
+        "--output-format",
+        "stream-json",
+        "--model",
+        "gemini-4-neon",
+        "--effort",
+        "medium",
+    ];
+    assert_eq!(
+        Agy::args("Do it.", "", "gemini-4-neon", &s, &listed),
+        words(&first)
     );
 }
 
@@ -805,6 +834,7 @@ fn a_build_goes_neon_then_claude_code() {
         let mut w = Fake {
             agy: true,
             settings: "opus medium off",
+            catalog: Some(AgyCatalog::fallback("a test").for_key(true)),
             ..world(&[failed(QUOTA, ""), answered("READY x\n")])
         };
         let end = run(&mut w, "Do it.", label);
@@ -1044,9 +1074,12 @@ fn two_ends_with_no_result_rest_the_key() {
 
 #[test]
 fn fable_high_runs_on_neon_xhigh() {
-    let xhigh = prw_dev::reader::agy::cached(Some(
-        r#"{"at":1,"err":"","models":[{"value":"gemini-4-neon","name":"Gemini 4 Neon","efforts":["low","medium","high","xhigh"]}]}"#,
-    ));
+    let xhigh = prw_dev::reader::agy::cached(
+        Some(
+            r#"{"at":1,"err":"","models":[{"value":"gemini-4-neon","name":"Gemini 4 Neon","efforts":["low","medium","high","xhigh"]}]}"#,
+        ),
+        true,
+    );
     let mut fable = Fake {
         agy: true,
         settings: "fable high off",
@@ -1455,7 +1488,7 @@ fn a_refusal_names_its_wait() {
         effort: effort.into(),
         flows: String::new(),
     };
-    let listed = AgyCatalog::fallback("a test");
+    let listed = AgyCatalog::fallback("a test").for_key(true);
     let ends = |model: &str, effort: &str, step: &str| {
         Agy::args("Do it.", "", step, &s(model, effort), &listed)[9..].join(" ")
     };
@@ -1885,7 +1918,7 @@ fn an_excluded_step_logs_a_skip_line_and_falls_through() {
 }
 
 #[test]
-fn a_claude_or_orchestrator_step_of_an_old_file_never_starts_agy() {
+fn a_claude_or_orchestrator_step_of_an_old_file_never_starts_agy_on_the_key() {
     for model in [
         "claude",
         "claude-opus-5-5",
@@ -1897,6 +1930,7 @@ fn a_claude_or_orchestrator_step_of_an_old_file_never_starts_agy() {
             order: Some(vec![Step::Agy(model.into()), Step::Subscription]),
             agy: true,
             no_room: true,
+            catalog: Some(AgyCatalog::fallback("a test").for_key(true)),
             ..world(&[answered(READY)])
         };
         let end = run(&mut w, "Do it.", "build");
@@ -1906,6 +1940,36 @@ fn a_claude_or_orchestrator_step_of_an_old_file_never_starts_agy() {
             "{model}"
         );
         assert!(w.slept.is_empty() && w.room_waits.is_empty(), "{model}");
+    }
+}
+
+#[test]
+fn on_the_sign_in_a_saved_claude_step_starts_agy_but_gpt_and_orchestrator_steps_never_do() {
+    let run_on = |model: &str| {
+        let mut w = Fake {
+            pick: Some(Source::Order),
+            order: Some(vec![Step::Agy(model.into()), Step::Subscription]),
+            agy: true,
+            no_room: true,
+            ..world(&[answered(READY)])
+        };
+        let end = run(&mut w, "Do it.", "build");
+        (end.result, w)
+    };
+    let (result, w) = run_on("claude-opus-5-5");
+    assert_eq!(
+        (result.as_str(), bins(&w)),
+        ("READY abc1234 build", vec!["agy"])
+    );
+    assert_eq!(after(&w.calls[0], "--model"), Some("claude-opus-5-5"));
+    assert_eq!(after(&w.calls[0], "--settings"), None);
+    for model in [
+        "claude",
+        "gpt-oss-120b-medium",
+        "gemini-pro-orchestrator-g1-pro",
+    ] {
+        let (_, w) = run_on(model);
+        assert_eq!(bins(&w), ["claude"], "{model}");
     }
 }
 
@@ -2099,9 +2163,12 @@ fn equal_levels_and_listed_agy_efforts_reach_agy() {
         unmapped.said
     );
 
-    let with_xhigh = prw_dev::reader::agy::cached(Some(
-        r#"{"at":1,"err":"","models":[{"value":"gemini-4-neon","name":"Gemini 4 Neon","efforts":["low","medium","high","xhigh"]}]}"#,
-    ));
+    let with_xhigh = prw_dev::reader::agy::cached(
+        Some(
+            r#"{"at":1,"err":"","models":[{"value":"gemini-4-neon","name":"Gemini 4 Neon","efforts":["low","medium","high","xhigh"]}]}"#,
+        ),
+        true,
+    );
     let mut listed = Fake {
         agy: true,
         settings: "fable high off",
@@ -2129,9 +2196,12 @@ fn equal_levels_and_listed_agy_efforts_reach_agy() {
         listed.said
     );
 
-    let without_xhigh = prw_dev::reader::agy::cached(Some(
-        r#"{"at":1,"err":"","models":[{"value":"gemini-4-neon","name":"Gemini 4 Neon","efforts":["low","medium","high"]}]}"#,
-    ));
+    let without_xhigh = prw_dev::reader::agy::cached(
+        Some(
+            r#"{"at":1,"err":"","models":[{"value":"gemini-4-neon","name":"Gemini 4 Neon","efforts":["low","medium","high"]}]}"#,
+        ),
+        true,
+    );
     let mut capped = Fake {
         agy: true,
         settings: "fable high off",

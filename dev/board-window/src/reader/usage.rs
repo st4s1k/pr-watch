@@ -1,5 +1,5 @@
 use super::credit::{self, Credit};
-use super::followline;
+use super::followline::FollowLine;
 use super::gateheld::{GateHeld, GatePause};
 use super::gaterule::{Gate, Mode};
 use super::holds::iso;
@@ -172,7 +172,12 @@ pub fn read_at(kept: &mut Kept, tools: &Path, now: &Zoned, gate_file: &Path) -> 
         .filter(|_| gate.follow_line && gate.mode == Mode::Calendar)
         .zip(series.as_ref().ok().and_then(Option::as_ref))
         .and_then(|((from, to), s)| {
-            followline::anchor((from, to, now.timestamp().as_second()), tz, &s.points)
+            FollowLine {
+                from,
+                to,
+                now: now.timestamp().as_second(),
+            }
+            .anchor(tz, &s.points)
         });
     let no_window = line.as_ref().is_ok_and(|l| l.no_window);
     Usage {

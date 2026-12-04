@@ -21,7 +21,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 ## Product
 
 - **[PR Watch is one developer's tool.](decisions/pr-watch-is-one-developers-tool.md)** — 2026-10-03
-- **[PR Watch knows only the tools it runs on: Git, GitHub, Jira, Claude Code, tmux and macOS.](decisions/pr-watch-knows-only-the-tools-it-runs-on-git.md)** — 2026-10-19
+- **[PR Watch knows only the tools it runs on: Git, GitHub, Jira, Claude Code or Antigravity, tmux and macOS.](decisions/pr-watch-knows-only-the-tools-it-runs-on-git.md)** — 2026-10-19
 - **[Jira goes through Atlassian's acli, as GitHub goes through gh (2026-11-24).](decisions/jira-goes-through-acli-like-github-through-gh.md)** — 2026-11-24
 - **[The word stays "check"](decisions/the-word-stays-check.md)** — 2026-10-03
 - **[Automatic review has no default limits.](decisions/automatic-review-has-no-default-limits.md)** — 2026-10-03
@@ -165,7 +165,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[git never tidies PR Watch's clones by itself; PR Watch tidies one only when nothing uses it.](decisions/git-never-tidies-pr-watchs-clones-by-itself-pr.md)** — 2026-10-12
 - **[A session you stop holds its work at its stage; nothing starts it again, and Resume is yours (2026-11-12).](decisions/a-session-you-stop-holds-its-work-at-its-stage.md)** — 2026-11-12
 - **[Every session PR Watch starts is kept 4 weeks, live or ended; a rogue one is red with End it.](decisions/every-session-pr-watch-starts-is-kept-4-weeks-live.md)** — 2026-10-06
-- **[Each kind of session has its own model and effort; Claude Code's own by default, for every kind.](decisions/each-kind-of-session-has-its-own-model-and-effort.md)** — 2026-10-13
+- **[Each kind of session has its own model and effort; the CLI's own by default, for every kind.](decisions/each-kind-of-session-has-its-own-model-and-effort.md)** — 2026-10-13
 - **[A Default choice in Settings says what it is: "Default (Opus 5.5)", "Default (high)", "Default (Full review)".](decisions/a-default-choice-in-settings-says-what-it-is.md)** — 2026-10-06
 - **[A background session's allowed list stays tight: a step it is refused gets a plain pr-watch command, or its exact spelling on the list, never a broader rule.](decisions/a-background-sessions-allowed-list-stays-tight-a.md)** — 2026-10-09
 - **[A hook of your own that rewrites Bash commands stays on in a background session; its lists hold the rewritten spelling too.](decisions/a-hook-of-your-own-that-rewrites-bash-commands.md)** — 2026-10-15

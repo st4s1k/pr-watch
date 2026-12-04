@@ -274,6 +274,10 @@ impl Git for GitCli {
         self.run(dir, &["diff", &format!("{old}..{new}")])
     }
 
+    fn diff_working(&self, dir: &Path, against: &str) -> Result<String, Failed> {
+        self.run(dir, &["diff", against])
+    }
+
     fn path_diff(&self, dir: &Path, old: &str, new: &str, path: &str) -> Result<String, Failed> {
         let range = format!("{old}..{new}");
         let (_, out) = self.read(dir, &["diff", "--no-color", &range, "--", path], &[])?;

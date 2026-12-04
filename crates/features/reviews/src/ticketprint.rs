@@ -1,9 +1,8 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
-use prw_core::jira::Jira;
+use prw_core::jirarest::JiraRest;
 use prw_core::keep;
-use prw_core::statedir::StateDir;
 use prw_core::story::Story;
 use prw_core::wire::Failure;
 use prw_jira::OwnComments;
@@ -54,9 +53,15 @@ impl Decided {
 
 type Read = (BTreeMap<String, Value>, Option<Decided>);
 
-pub struct TicketPrint;
+pub struct TicketPrint<'a> {
+    jira: Option<&'a dyn JiraRest>,
+}
 
-impl TicketPrint {
+impl<'a> TicketPrint<'a> {
+    pub fn of(jira: Option<&'a dyn JiraRest>) -> Self {
+        Self { jira }
+    }
+
     pub(crate) fn short_hash(value: &Value) -> String {
         let sum = Sha256::digest(value.to_string().as_bytes());
         sum.iter().take(6).fold(String::new(), |mut out, byte| {
@@ -91,7 +96,7 @@ impl TicketPrint {
     }
 
     fn prints(
-        jira: &Jira,
+        jira: &dyn JiraRest,
         keys: &[String],
         own: &OwnComments,
     ) -> Result<BTreeMap<String, Value>, Error> {
@@ -118,8 +123,8 @@ impl TicketPrint {
         Ok(found)
     }
 
-    fn jira_for(state_dir: &StateDir) -> Option<(Jira, String)> {
-        let jira = Jira::open(state_dir).ok()?;
+    fn jira_for(&self) -> Option<(&'a dyn JiraRest, String)> {
+        let jira = self.jira?;
         let me = jira
             .get("/rest/api/3/myself")
             .ok()
@@ -128,19 +133,19 @@ impl TicketPrint {
         Some((jira, me))
     }
 
-    fn read_tickets(ctx: &Ctx, state_dir: &StateDir, ticket: &str) -> BTreeMap<String, Value> {
-        let Some((jira, me)) = Self::jira_for(state_dir) else {
+    fn read_tickets(&self, ctx: &Ctx, ticket: &str) -> BTreeMap<String, Value> {
+        let Some((jira, me)) = self.jira_for() else {
             return BTreeMap::new();
         };
         let own = OwnComments::of(ctx.conn, &me);
-        let Ok(mut found) = Self::prints(&jira, &[ticket.into()], &own) else {
+        let Ok(mut found) = Self::prints(jira, &[ticket.into()], &own) else {
             return BTreeMap::new();
         };
         if let Some(story) = found
             .get(ticket)
             .and_then(|one| one["parent"].as_str().map(String::from))
         {
-            if let Ok(more) = Self::prints(&jira, &[story], &own) {
+            if let Ok(more) = Self::prints(jira, &[story], &own) {
                 found.extend(more);
             }
         }
@@ -160,19 +165,14 @@ impl TicketPrint {
         }
     }
 
-    pub fn take(
-        ctx: &mut Ctx,
-        state_dir: &StateDir,
-        key: &str,
-        ticket: &str,
-    ) -> Result<(), Failure> {
+    pub fn take(&self, ctx: &mut Ctx, key: &str, ticket: &str) -> Result<(), Failure> {
         keep::Keep::on(ctx.conn).note_del(CHANGED, key)?;
         keep::Keep::on(ctx.conn).note_del(DECIDED_AT, key)?;
         keep::Keep::on(ctx.conn).note_del(READ, key)?;
         if ticket.is_empty() {
             return Ok(());
         }
-        let found = Self::read_tickets(ctx, state_dir, ticket);
+        let found = self.read_tickets(ctx, ticket);
         let story = Story::of(ctx.conn, ticket);
         let decisions = Self::decisions_print(ctx.conn, &story);
         if found.is_empty() && decisions.is_empty() {
@@ -207,7 +207,8 @@ impl TicketPrint {
         prw_core::log::action(&format!("{key}: private review out of date ({said})"));
         Ok(())
     }
-    pub fn watch(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
+
+    pub fn watch(&self, ctx: &mut Ctx) -> Result<(), Failure> {
         let mut due: Vec<(String, Read)> = Vec::new();
         for (key, text) in keep::Keep::on(ctx.conn).notes(READ)? {
             let reviewed = keep::Keep::on(ctx.conn).note_get(PRIVATE, &key)?;
@@ -238,7 +239,7 @@ impl TicketPrint {
         if by_jira.is_empty() {
             return Ok(());
         }
-        let Some((jira, me)) = Self::jira_for(state_dir) else {
+        let Some((jira, me)) = self.jira_for() else {
             return Ok(());
         };
         let mut keys: Vec<String> = by_jira
@@ -247,7 +248,7 @@ impl TicketPrint {
             .collect();
         keys.sort();
         keys.dedup();
-        let Ok(now) = Self::prints(&jira, &keys, &OwnComments::of(ctx.conn, &me)) else {
+        let Ok(now) = Self::prints(jira, &keys, &OwnComments::of(ctx.conn, &me)) else {
             return Ok(());
         };
         for (key, read) in by_jira {
@@ -259,3 +260,7 @@ impl TicketPrint {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "tests/ticketprint.rs"]
+mod tests;

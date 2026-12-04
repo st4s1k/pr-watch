@@ -1,10 +1,13 @@
 use prw_core::check::Round;
 use prw_core::claudecli::ClaudeCli;
 use prw_core::github::Github;
+use prw_core::jira::Jira;
+use prw_core::jirarest::JiraRest;
 use prw_core::notify::HostNotifier;
 use prw_core::pass::PassEvent;
 use prw_core::prkey::PrKey;
 use prw_core::programs::HostPrograms;
+use prw_core::prwrites::PrWrites;
 use prw_core::session::env;
 use prw_core::session::sessionhost::SessionHost;
 use prw_core::sessions::Sessions;
@@ -25,6 +28,7 @@ use crate::hung::Hung;
 use crate::level::Level;
 use crate::netcut::NetCut;
 use crate::newslines::NewsLines;
+use crate::oldguard::OldGuard;
 use crate::pass::ReviewPass;
 use crate::plan::PlanLimit;
 use crate::queue::Entry;
@@ -54,20 +58,32 @@ impl Act {
         let start = Start::of(state_dir, &host, &HostPrograms, &ClaudeCli, &HostNotifier);
         let close = start.close();
         Self::lacking(state_dir);
-        match Github::find() {
+        let github = Github::find();
+        match &github {
             Ok(github) => {
-                SessionWords::new(state_dir, &github, &github, &github, None, &HostPrograms)
-                    .sweep(ctx);
+                SessionWords::new(
+                    state_dir,
+                    github,
+                    github,
+                    github,
+                    None,
+                    &HostPrograms,
+                    &close,
+                )
+                .sweep(ctx);
             }
             Err(why) => log::action(&format!("review: the locks are not swept: {why}")),
         }
+        let writes = github.as_ref().ok().map(|github| github as &dyn PrWrites);
+        let jira = Jira::open(state_dir).ok();
+        let jira = jira.as_ref().map(|jira| jira as &dyn JiraRest);
         let done = close
             .run(ctx)
             .and_then(|()| Self::settle(ctx, state_dir, &host))
-            .and_then(|()| TicketPrint::watch(ctx, state_dir))
+            .and_then(|()| TicketPrint::of(jira).watch(ctx))
             .and_then(|()| RefsChange::watch(ctx, state_dir))
             .and_then(|()| TextPass::watch(ctx))
-            .and_then(|()| Clear::run(ctx, state_dir))
+            .and_then(|()| Clear::of(writes).run(ctx, state_dir))
             .and_then(|()| Kind::look(ctx, state_dir))
             .and_then(|()| Self::discover(ctx, state_dir, &close))
             .and_then(|()| start.next(ctx))
@@ -81,6 +97,12 @@ impl Act {
             .and_then(|()| View::write(ctx, state_dir, &close));
         if let Err(why) = done {
             log::action(&format!("review: {}", why.line));
+        }
+    }
+
+    pub(crate) fn sweep_old_guard(round: &mut Round) {
+        if let Ok(github) = Github::find() {
+            OldGuard::of(&github, &github).sweep(round);
         }
     }
 

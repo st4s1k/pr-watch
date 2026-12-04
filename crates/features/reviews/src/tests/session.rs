@@ -3,6 +3,8 @@ use prw_core::github::{ReviewEvent, Standing, Why, Wrote};
 use prw_core::programs::MockPrograms;
 use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;
+use prw_core::session::ClientError;
+use prw_core::sessions::MockSessions;
 use prw_core::store;
 use prw_core::table::Registry;
 use std::path::PathBuf;
@@ -23,6 +25,7 @@ struct World {
     writes: MockPrWrites,
     branches: MockBranches,
     programs: MockPrograms,
+    sessions: MockSessions,
 }
 
 impl World {
@@ -45,6 +48,7 @@ impl World {
             writes: MockPrWrites::new(),
             branches: MockBranches::new(),
             programs: MockPrograms::new(),
+            sessions: Self::sessions(),
         }
     }
 
@@ -87,8 +91,17 @@ impl World {
         });
     }
 
+    fn sessions() -> MockSessions {
+        let mut sessions = MockSessions::new();
+        sessions
+            .expect_info()
+            .returning(|id| Err(ClientError::NotRunning(id.into())));
+        sessions
+    }
+
     fn run<T>(&mut self, act: impl FnOnce(&SessionWords, &mut Ctx) -> T) -> T {
         let state_dir = StateDir::new(&self.dir);
+        let close = Close::of(&state_dir, &self.sessions, &self.programs);
         let words = SessionWords::new(
             &state_dir,
             &self.reads,
@@ -96,6 +109,7 @@ impl World {
             &self.branches,
             None,
             &self.programs,
+            &close,
         );
         let mut ctx = Ctx {
             conn: &mut self.conn,

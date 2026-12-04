@@ -38,6 +38,7 @@ pub trait Git: Send + Sync {
     ) -> Result<String, Failed>;
     fn line_diff(&self, dir: &Path, old: &str, new: &str, path: &str) -> Result<String, Failed>;
     fn diff_range(&self, dir: &Path, old: &str, new: &str) -> Result<String, Failed>;
+    fn diff_working(&self, dir: &Path, against: &str) -> Result<String, Failed>;
     fn path_diff(&self, dir: &Path, old: &str, new: &str, path: &str) -> Result<String, Failed>;
     fn merge_tree(
         &self,

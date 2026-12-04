@@ -594,13 +594,7 @@ disk; while it is not mounted, cargo builds where it did and `prw-dev run health
 the disk too: a work folder's twin goes with it, and a twin with no work folder goes after 24 idle hours. The image
 does not shrink while mounted; each attach compacts it first, and so does `target-sweep net` at 50 GB of waste.
 
-The shared target (2026-12-03): the tools workers build the same crates in each of their folders. So the work folders
-`tools` and `tools-N` share one twin, `<disk>/tools-shared`, in place of one each (`BuildsDisk::twin`). Cargo's lock
-lets one worker compile at a time, and the next reuses the dependencies it built. Other folders keep their own twin. The
-sweep drops `tools-shared` only after 24 idle hours, like a twin with no work folder. Measured on one commit with three
-workers at once from empty. Shared took 150 s at load 36. With sccache, the other tool tried, it took 208 s at load 97. Alone, a
-cold compile took 112 s; shared, 113 s, then 54 s for a second worker. Only dependencies are shared; the workspace crates
-and the test binaries build again.
+Each work folder builds in its own twin, `tools` and `tools-N` too (2026-12-04). Workers on different commits overwrite each other's test binaries in a shared folder, so a check ran another worker's code. A shared `tools-shared` folder (2026-12-03) took 150 s at load 36 with three workers from empty; sccache took 208 s at load 97, so the cache was not kept.
 
 A full disk (2026-11-26): the linker ran out of room and the runner read it as a failing test. Now a check whose log
 holds "No space left on device" or errno=28 is not a failing commit (`board-window/src/diskfull.rs`):

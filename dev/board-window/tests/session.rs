@@ -811,7 +811,7 @@ fn an_orchestrator_cell_passes_its_model_planner_and_executor_and_no_effort() {
 #[test]
 fn a_retry_runs_on_opus_high_and_a_job_on_its_own_key() {
     let mut w = Fake {
-        settings: "sonnet medium on",
+        settings: "opus high off",
         ..world(&[answered(READY)])
     };
     let end = run_session(
@@ -824,7 +824,13 @@ fn a_retry_runs_on_opus_high_and_a_job_on_its_own_key() {
             ..Opts::default()
         },
     );
-    assert_eq!(w.asked, [("review".to_string(), "M".to_string())]);
+    assert_eq!(
+        w.asked,
+        [
+            ("retry".to_string(), "M".to_string()),
+            ("review".to_string(), "M".to_string())
+        ]
+    );
     assert_eq!(
         (
             after(&w.calls[0], "--model"),
@@ -1054,6 +1060,7 @@ fn a_build_goes_neon_then_claude_code() {
         let mut w = Fake {
             agy: true,
             settings,
+            order: Some(sessionkit::neon_order()),
             ..world(&[Run {
                 answer: "READY x\n",
                 tokens: 7,
@@ -1083,6 +1090,7 @@ fn a_build_goes_neon_then_claude_code() {
     }
     let mut refused_flash = Fake {
         agy: true,
+        cells: vec![(Step::Subscription, "sonnet high off")],
         settings: "gemini-3.8-flash high off",
         ..world(&[failed(QUOTA, ""), answered("READY x\n")])
     };
@@ -1097,6 +1105,8 @@ fn a_build_goes_neon_then_claude_code() {
     assert_eq!(refused_flash.slept, Vec::<u64>::new());
     let mut refused_triage = Fake {
         agy: true,
+        order: Some(sessionkit::neon_order()),
+        cells: vec![(Step::Subscription, "opus high off")],
         settings: "gemini-3.8-flash high off",
         ..world(&[failed(QUOTA, ""), answered("READY x\n")])
     };
@@ -1120,6 +1130,7 @@ fn a_build_goes_neon_then_claude_code() {
     );
     let mut groom = Fake {
         agy: true,
+        cells: vec![(Step::Subscription, "opus high off")],
         settings: "gemini-3.8-flash high off",
         ..world(&[answered("READY x\n")])
     };
@@ -2324,7 +2335,9 @@ fn a_gemini_cell_and_the_listed_agy_efforts_reach_agy() {
 fn a_gemini_base_never_falls_to_fable() {
     let mut w = Fake {
         pick: Some(Source::Order),
+        order: Some(sessionkit::neon_order()),
         agy: true,
+        cells: vec![(Step::Subscription, "opus high off")],
         settings: "gemini-4-neon xhigh off",
         ..world(&[failed(QUOTA, ""), answered("READY triage\n")])
     };

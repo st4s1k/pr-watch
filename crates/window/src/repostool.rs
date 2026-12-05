@@ -130,7 +130,7 @@ impl RuleRow {
     }
 
     pub fn uses(&self, key: &str) -> bool {
-        !self.hidden && !(key == "auto_approve" && self.level == "comments")
+        !self.hidden && (key != "auto_approve" || self.level != "comments")
     }
 
     pub fn verb(&self) -> &'static str {

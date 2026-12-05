@@ -107,19 +107,16 @@ impl ChatText {
         let mut rest = line;
         while let Some(open) = rest.find('`') {
             let after = &rest[open + 1..];
-            match after.find('`').filter(|close| *close > 0) {
-                Some(close) => {
-                    Self::inline(&rest[..open], &mut out);
-                    out.push(Span {
-                        code: true,
-                        ..Span::plain(&after[..close])
-                    });
-                    rest = &after[close + 1..];
-                }
-                None => {
-                    Self::inline(&rest[..=open], &mut out);
-                    rest = after;
-                }
+            if let Some(close) = after.find('`').filter(|close| *close > 0) {
+                Self::inline(&rest[..open], &mut out);
+                out.push(Span {
+                    code: true,
+                    ..Span::plain(&after[..close])
+                });
+                rest = &after[close + 1..];
+            } else {
+                Self::inline(&rest[..=open], &mut out);
+                rest = after;
             }
         }
         Self::inline(rest, &mut out);

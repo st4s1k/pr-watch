@@ -175,7 +175,7 @@ fn walk(
                 names,
             )
             .ok();
-        } else if kind.is_file() && file.ends_with(".jar") {
+        } else if kind.is_file() && item.path().extension().is_some_and(|e| e == "jar") {
             if holds(&file) {
                 names.insert(shown.clone());
             }
@@ -250,7 +250,7 @@ impl Grep<'_> {
             let kind = item.file_type()?;
             if kind.is_dir() {
                 self.in_folder(caches, &item.path(), &format!("{name}/"), hits)?;
-            } else if kind.is_file() && name.ends_with(".jar") {
+            } else if kind.is_file() && item.path().extension().is_some_and(|e| e == "jar") {
                 self.in_jar(&item.path(), &name, hits).ok();
             } else if kind.is_file()
                 && caches.reads_plain(dir, &name)

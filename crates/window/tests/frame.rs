@@ -901,7 +901,7 @@ fn no_release_build_has_puffin() {
         for line in text.lines() {
             let flag = line.contains("--features") || line.contains(" -F");
             assert!(
-                !line.contains("all-features") && !(flag && line.contains("dev")),
+                !line.contains("all-features") && (!flag || !line.contains("dev")),
                 "{script} turns the dev feature on: {line}"
             );
         }

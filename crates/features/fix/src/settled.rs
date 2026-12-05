@@ -287,11 +287,10 @@ impl Of<'_, '_> {
                 }
                 "fixed"
             }
-            Outcome::NoChange => "not changed",
             Outcome::NotMine if reply.is_some() => {
                 return Err(usage("not-mine drafts nothing: leave out --reply"))
             }
-            Outcome::NotMine => "not changed",
+            Outcome::NoChange | Outcome::NotMine => "not changed",
             Outcome::NoCode => {
                 return Err(refused(format!(
                     "{} is a comment: say fixed, no-change or not-mine",

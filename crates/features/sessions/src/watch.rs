@@ -84,13 +84,12 @@ impl Watched {
         if !Self::fits(id) {
             return None;
         }
-        match sessions.screen_since(id, since) {
-            Ok(screen) => Some(Watched::from(&screen, true, 0)),
-            Err(_) => {
-                let screen = LastScreens::new(state_dir).of(id)?;
-                let ended = screen["ended"].as_str().and_then(clock::parse);
-                Some(Watched::from(&screen, false, ended.unwrap_or(0)))
-            }
+        if let Ok(screen) = sessions.screen_since(id, since) {
+            Some(Watched::from(&screen, true, 0))
+        } else {
+            let screen = LastScreens::new(state_dir).of(id)?;
+            let ended = screen["ended"].as_str().and_then(clock::parse);
+            Some(Watched::from(&screen, false, ended.unwrap_or(0)))
         }
     }
 

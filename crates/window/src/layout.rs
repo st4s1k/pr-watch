@@ -40,22 +40,19 @@ impl Layout {
             .as_ref()
             .and_then(|_| text.as_deref().and_then(Self::frame_of));
         let mut layout = Layout { file, kept: None };
-        let frame = match read_frame {
-            Some(mut frame) => {
-                frame.normalize();
-                let now = Self::value(&frame, &folds);
-                if raw.as_ref() == Some(&now) {
-                    layout.kept = Some((frame.clone(), folds.clone()));
-                } else {
-                    layout.keep(&frame, &folds);
-                }
-                frame
-            }
-            None => {
-                let frame = FrameLayout::default();
+        let frame = if let Some(mut frame) = read_frame {
+            frame.normalize();
+            let now = Self::value(&frame, &folds);
+            if raw.as_ref() == Some(&now) {
+                layout.kept = Some((frame.clone(), folds.clone()));
+            } else {
                 layout.keep(&frame, &folds);
-                frame
             }
+            frame
+        } else {
+            let frame = FrameLayout::default();
+            layout.keep(&frame, &folds);
+            frame
         };
         (layout, frame, folds)
     }

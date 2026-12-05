@@ -70,10 +70,10 @@ fn applies(config: &Value, own: Option<&Value>, rule: &Value, repo: &str, login:
         text(&rule["author"]),
     );
     let repo_ok = repo_matches(config, own, repo, &given);
-    let who_ok = if !group.is_empty() {
-        in_group(config, &group, login)
-    } else {
+    let who_ok = if group.is_empty() {
         author.is_empty() || author == login
+    } else {
+        in_group(config, &group, login)
     };
     rank(rule) > 0 && repo_ok && who_ok
 }
@@ -206,7 +206,6 @@ impl Level {
 
     pub fn refuses(&self, verdict: &str) -> Option<String> {
         match verdict {
-            "comment" | "none" => None,
             "approve" | "request" if self.comments_only() => Some(format!(
                 "this PR is reviewed at Comments only: --verdict {verdict} is refused, end with --verdict comment"
             )),
@@ -214,7 +213,7 @@ impl Level {
                 "Approve by itself is off for this PR: end with --verdict comment, you approve from the card"
                     .into(),
             ),
-            "approve" | "request" => None,
+            "comment" | "none" | "approve" | "request" => None,
             other => Some(format!("{other} is not a verdict: approve, request, comment or none")),
         }
     }

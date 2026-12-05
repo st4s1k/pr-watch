@@ -311,19 +311,16 @@ impl Search {
             .area(area)
             .show(ctx, |ui| search.body(ui, &findable, sources, steps));
         let close = modal.should_close();
-        match modal.inner {
-            Some(found) => {
+        if let Some(found) = modal.inner {
+            *slot = None;
+            Some(found)
+        } else {
+            if close {
                 *slot = None;
-                Some(found)
+            } else {
+                search.findable = Some((key, findable));
             }
-            None => {
-                if close {
-                    *slot = None;
-                } else {
-                    search.findable = Some((key, findable));
-                }
-                None
-            }
+            None
         }
     }
 

@@ -157,13 +157,12 @@ impl PanelState {
         let pressed = self.pressing.len();
         self.pressing
             .retain_mut(|receiver| match receiver.try_recv() {
-                Ok(Ok(_)) => false,
+                Ok(Ok(_)) | Err(TryRecvError::Disconnected) => false,
                 Ok(Err(why)) => {
                     self.failed = Some(why);
                     false
                 }
                 Err(TryRecvError::Empty) => true,
-                Err(TryRecvError::Disconnected) => false,
             });
         if pressed > self.pressing.len() {
             self.next = 0.0;

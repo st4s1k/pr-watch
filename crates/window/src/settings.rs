@@ -522,16 +522,16 @@ impl SettingsState {
         }
         let text = self.drafts.get(key)?.clone();
         let trimmed = text.trim().to_string();
-        if trimmed != self.saved_value(key).trim() {
+        if trimmed == self.saved_value(key).trim() {
+            self.drafts.remove(key);
+            self.refusals.remove(key);
+            None
+        } else {
             self.drafts.insert(key.into(), trimmed.clone());
             Some(SettingsAsk::Set {
                 key: key.into(),
                 value: trimmed,
             })
-        } else {
-            self.drafts.remove(key);
-            self.refusals.remove(key);
-            None
         }
     }
 

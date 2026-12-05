@@ -156,15 +156,12 @@ impl<'a> IssueXml<'a> {
                     code.and_then(char::from_u32)
                 }),
             };
-            match decoded {
-                Some(c) => {
-                    out.push(c);
-                    rest = &rest[end + 1..];
-                }
-                None => {
-                    out.push('&');
-                    rest = &rest[1..];
-                }
+            if let Some(c) = decoded {
+                out.push(c);
+                rest = &rest[end + 1..];
+            } else {
+                out.push('&');
+                rest = &rest[1..];
             }
         }
         out.push_str(rest);
@@ -189,8 +186,8 @@ impl<'a> IssueXml<'a> {
                 .unwrap_or("");
             let closing = tag.starts_with('/');
             match (name, closing) {
-                ("br", _) => out.push('\n'),
-                (
+                ("br", _)
+                | (
                     "p" | "div" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "tr" | "blockquote"
                     | "li",
                     true,

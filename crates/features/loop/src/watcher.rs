@@ -285,11 +285,10 @@ impl Watcher {
                 self.asked.store(false, Ordering::SeqCst);
                 self.kept(Power::of(&self.state_dir).set(false), "shut down")
             }
-            LoopButton::PowerOn => self.power_on(),
             LoopButton::Reopen if self.off.load(Ordering::SeqCst) => {
                 self.answer(true, "stays shut down: Power on starts it")
             }
-            LoopButton::Reopen => self.power_on(),
+            LoopButton::PowerOn | LoopButton::Reopen => self.power_on(),
             LoopButton::Status => self.answer(true, "status"),
         }
     }

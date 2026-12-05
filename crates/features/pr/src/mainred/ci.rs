@@ -28,7 +28,6 @@ fn red_since(state: &str, failing: &[Value], before: Option<&Value>) -> Value {
     let kept = before.map_or(Value::Null, |ci| ci["redSince"].clone());
     match state {
         "red" if kept.is_null() => failing[0]["at"].clone(),
-        "red" => kept,
         "green" => Value::Null,
         _ => kept,
     }

@@ -502,10 +502,7 @@ fn a_tool_row_opens_its_download_page_and_the_waiting_sign_in_has_no_button() {
         opened,
         vec![egui::OpenUrl::new_tab("https://cli.github.com")]
     );
-    assert!(
-        !h.state().state.add_repo.is_some(),
-        "a link opens no dialog"
-    );
+    assert!(h.state().state.add_repo.is_none(), "a link opens no dialog");
 }
 
 fn row(key: &str) -> MissingRow {

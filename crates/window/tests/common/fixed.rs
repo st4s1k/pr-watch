@@ -187,7 +187,6 @@ impl Fixed {
         match action {
             CardAction::AutoFix { .. } => action_word("thread-autofix"),
             CardAction::AutoPush { .. } => action_word("thread-autopush"),
-            CardAction::Press { word, .. } => action_word(word),
             CardAction::Start { .. } => action_word("thread-tell"),
             CardAction::Approve { .. } => "POST /api/approve".into(),
             CardAction::Busy { .. } => action_word("review-busy"),
@@ -202,7 +201,7 @@ impl Fixed {
             CardAction::Session { word, .. } if word == "export" => {
                 "POST /api/terminal/export".into()
             }
-            CardAction::Session { word, .. } => action_word(word),
+            CardAction::Press { word, .. } | CardAction::Session { word, .. } => action_word(word),
             CardAction::Mine {
                 repo,
                 number,

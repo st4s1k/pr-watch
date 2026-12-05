@@ -450,9 +450,10 @@ impl<'a> PrivateReview<'a> {
             .iter()
             .map(|row| format!("{} ({})", row.item, row.word))
             .collect();
-        match each.is_empty() {
-            true => String::new(),
-            false => format!(": {}", each.join(", ")),
+        if each.is_empty() {
+            String::new()
+        } else {
+            format!(": {}", each.join(", "))
         }
     }
     fn short_sha(sha: &str) -> &str {

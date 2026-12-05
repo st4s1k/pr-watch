@@ -492,11 +492,11 @@ impl<'a> EndPass<'a> {
             format!("**Triage: head `{short}`.** Nothing outstanding.")
         };
         let text = Self::without_head_line(text.trim());
-        let text = match open {
-            true => text,
-            false => text
-                .strip_prefix("Nothing outstanding.")
-                .map_or(text, str::trim_start),
+        let text = if open {
+            text
+        } else {
+            text.strip_prefix("Nothing outstanding.")
+                .map_or(text, str::trim_start)
         };
         match text {
             "" => first,
@@ -515,11 +515,11 @@ impl<'a> EndPass<'a> {
                 .starts_with(|c: char| c.is_ascii_hexdigit() || c == '`' || c == '[')
                 && !rest.starts_with(|c: char| c.is_alphabetic())
         });
-        match names_head {
-            true => text
-                .split_once('\n')
-                .map_or("", |(_, rest)| rest.trim_start()),
-            false => text,
+        if names_head {
+            text.split_once('\n')
+                .map_or("", |(_, rest)| rest.trim_start())
+        } else {
+            text
         }
     }
 

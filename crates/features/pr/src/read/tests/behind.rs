@@ -53,21 +53,25 @@ fn only_the_tip(picture: Picture) {
 #[test]
 fn a_cut_compare_keeps_the_tip_and_leaves_the_counts_unread() {
     only_the_tip(base_facts(|name, _| {
-        Ok(match name.ends_with("compare") {
-            true => r#"{"behind":3}"#.into(),
-            false => r#"{"sha":"mainsha1234"}"#.into(),
+        Ok(if name.ends_with("compare") {
+            r#"{"behind":3}"#.into()
+        } else {
+            r#"{"sha":"mainsha1234"}"#.into()
         })
     }));
 }
 
 #[test]
 fn a_failed_compare_keeps_the_tip_and_leaves_the_counts_unread() {
-    only_the_tip(base_facts(|name, _| match name.ends_with("compare") {
-        true => Err(Error::TimedOut {
-            repo: "orders".into(),
-            limit: "1 s".into(),
-        }),
-        false => Ok(r#"{"sha":"mainsha1234"}"#.into()),
+    only_the_tip(base_facts(|name, _| {
+        if name.ends_with("compare") {
+            Err(Error::TimedOut {
+                repo: "orders".into(),
+                limit: "1 s".into(),
+            })
+        } else {
+            Ok(r#"{"sha":"mainsha1234"}"#.into())
+        }
     }));
 }
 

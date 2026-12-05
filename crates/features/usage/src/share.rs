@@ -156,20 +156,19 @@ impl Passes {
         let mut rows: Vec<(String, KindRow)> = Vec::new();
         for (pass, units) in self.used(since) {
             let key = kind_key(&pass.kind);
-            let at = match rows.iter().position(|(name, _)| *name == key) {
-                Some(at) => at,
-                None => {
-                    rows.push((
-                        key.to_string(),
-                        KindRow {
-                            label: kind_label(key),
-                            passes: 0,
-                            models: Vec::new(),
-                            units: 0.0,
-                        },
-                    ));
-                    rows.len() - 1
-                }
+            let at = if let Some(at) = rows.iter().position(|(name, _)| *name == key) {
+                at
+            } else {
+                rows.push((
+                    key.to_string(),
+                    KindRow {
+                        label: kind_label(key),
+                        passes: 0,
+                        models: Vec::new(),
+                        units: 0.0,
+                    },
+                ));
+                rows.len() - 1
             };
             let row = &mut rows[at].1;
             row.passes += 1;

@@ -58,7 +58,9 @@ pub struct Attached {
 
 impl Attached {
     pub fn is_text(&self) -> bool {
-        self.path.ends_with(".txt")
+        std::path::Path::new(&self.path)
+            .extension()
+            .is_some_and(|e| e == "txt")
     }
 
     pub fn uri(&self) -> Option<String> {

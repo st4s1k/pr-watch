@@ -181,7 +181,7 @@ impl State for Pr {
                     ]
                 }
             }
-            Pr::WaitsForGitHub => &[],
+            Pr::WaitsForGitHub | Pr::Merged => &[],
             Pr::Pushing => {
                 const {
                     &[
@@ -261,7 +261,6 @@ impl State for Pr {
                     ]
                 }
             }
-            Pr::Merged => &[],
             Pr::Closed => {
                 const {
                     &[

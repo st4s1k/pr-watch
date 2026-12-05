@@ -71,24 +71,21 @@ impl RaiseDialog {
 
     fn cost(ui: &mut Ui, cost: &Cost, least: u32) {
         let t = theme::tokens(ui.ctx());
-        match (cost.mb, cost.of) {
-            (Some(mb), Some(of)) => {
-                ui.label(
-                    RichText::new(format!("Each review here used about {mb} MB on this Mac."))
-                        .color(t.text),
-                );
-                ui.label(
-                    RichText::new(format!("The average of the last {of} {}.", cost.reviews))
-                        .color(t.muted),
-                );
-            }
-            _ => {
-                ui.label(RichText::new("Each review here used: not known yet.").color(t.text));
-                ui.label(
-                    RichText::new(format!("Fewer than {least} {} so far.", cost.reviews))
-                        .color(t.muted),
-                );
-            }
+        if let (Some(mb), Some(of)) = (cost.mb, cost.of) {
+            ui.label(
+                RichText::new(format!("Each review here used about {mb} MB on this Mac."))
+                    .color(t.text),
+            );
+            ui.label(
+                RichText::new(format!("The average of the last {of} {}.", cost.reviews))
+                    .color(t.muted),
+            );
+        } else {
+            ui.label(RichText::new("Each review here used: not known yet.").color(t.text));
+            ui.label(
+                RichText::new(format!("Fewer than {least} {} so far.", cost.reviews))
+                    .color(t.muted),
+            );
         }
     }
 }

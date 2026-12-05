@@ -307,10 +307,10 @@ impl<'a> ChatSession<'a> {
             "stopped by you" => "Its session stopped.".to_string(),
             other => format!("Its session ended: {other}."),
         };
-        let again = if why != "closed by you" {
-            " Your next message starts it again."
-        } else {
+        let again = if why == "closed by you" {
             ""
+        } else {
+            " Your next message starts it again."
         };
         Chat::status(conn, &chat.id, &format!("{said}{again}"), now);
         Ok(())

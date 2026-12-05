@@ -79,9 +79,9 @@ impl Filing {
         let mut found = Vec::new();
         for top in Self::folders(&self.dir) {
             if top.file_name().is_some_and(|name| name == EXTERNAL) {
-                Self::folders(&top)
-                    .iter()
-                    .for_each(|service| Self::under(service, root, &mut found));
+                for service in Self::folders(&top) {
+                    Self::under(&service, root, &mut found);
+                }
             } else {
                 Self::under(&top, root, &mut found);
             }

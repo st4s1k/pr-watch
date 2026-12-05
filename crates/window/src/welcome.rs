@@ -176,16 +176,15 @@ impl WelcomePane<'_> {
             ui.label(RichText::new(&row.after).color(t.muted));
             return None;
         }
-        match row.go() {
-            Some(go) => widgets::link(ui, &row.button, false)
+        if let Some(go) = row.go() {
+            widgets::link(ui, &row.button, false)
                 .clicked()
-                .then_some(go),
-            None => {
-                if !row.link.is_empty() && widgets::link(ui, &row.button, true).clicked() {
-                    ui.ctx().open_url(OpenUrl::new_tab(&row.link));
-                }
-                None
+                .then_some(go)
+        } else {
+            if !row.link.is_empty() && widgets::link(ui, &row.button, true).clicked() {
+                ui.ctx().open_url(OpenUrl::new_tab(&row.link));
             }
+            None
         }
     }
 }

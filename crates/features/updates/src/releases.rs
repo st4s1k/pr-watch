@@ -52,7 +52,14 @@ impl Release {
                     .iter()
                     .filter_map(|a| a["name"].as_str())
                     .collect();
-                let archive = names.iter().filter(|name| name.ends_with(".zip")).min()?;
+                let archive = names
+                    .iter()
+                    .filter(|name| {
+                        std::path::Path::new(name)
+                            .extension()
+                            .is_some_and(|e| e == "zip")
+                    })
+                    .min()?;
                 let sha = format!("{archive}.sha256");
                 names.contains(&sha.as_str()).then(|| Release {
                     version: tag.into(),

@@ -48,9 +48,8 @@ impl Local<'_> {
     pub(crate) fn config(&self) -> Option<Problem> {
         let state_dir = self.state_dir;
         let file = state_dir.config();
-        let text = match fs::read_to_string(&file) {
-            Ok(text) => text,
-            Err(_) => return Some(Problem::new("config", "config.json is not there".into())),
+        let Ok(text) = fs::read_to_string(&file) else {
+            return Some(Problem::new("config", "config.json is not there".into()));
         };
         serde_json::from_str::<serde_json::Value>(&text)
             .err()

@@ -30,7 +30,9 @@ pub fn figures(ui: &mut Ui, all: &[Figure]) {
     if ui.available_width() < row(ui, all) {
         let above = ui.available_width() < beside(ui, all);
         grid(ui, "figures", if above { 1 } else { 2 }, |ui| {
-            all.iter().for_each(|f| stacked(ui, f, above));
+            for f in all {
+                stacked(ui, f, above);
+            }
         });
     } else {
         let cell = cell(ui, all);

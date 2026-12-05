@@ -338,12 +338,24 @@ fn a_session_press_posts_the_page_body() {
             "/api/action",
             json!({"action": "end-rogue", "id": id}),
         ),
+        (
+            "session-end",
+            "/api/action",
+            json!({"action": "session-end", "id": id}),
+        ),
+        (
+            "pr-stop",
+            "/api/action",
+            json!({"action": "pr-stop", "repo": "api", "pr": 212}),
+        ),
+        ("ticket-stop", "/api/tickets/stop", json!({"key": "API-12"})),
     ];
     for (word, address, body) in table {
         let sent = Served::request(CardAction::Session {
             id: id.into(),
             repo: Some("api".into()),
             pr: Some(212),
+            key: "API-12@api".into(),
             word: word.into(),
         });
         assert_eq!(sent, (address, body), "{word}");

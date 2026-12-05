@@ -340,11 +340,11 @@ fn reviews_shot(
     save_picture(&mut harness, Path::new(&folder), picture);
 }
 
-fn pane_window(
+fn pane_window_with(
     picture: &str,
     pane: Pane,
     size: eframe::egui::Vec2,
-    reviews: &'static str,
+    feed: Fixed,
     set_up: impl FnOnce(&mut App) + 'static,
 ) -> Harness<'static, App> {
     std::env::set_var("PRW_NOW", "2026-11-23T14:46:00Z");
@@ -356,13 +356,29 @@ fn pane_window(
         .with_context_setup(Window::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
-            let mut app = App::new(layout, Box::new(served(world(), TICKETS_WORLD, reviews)));
+            let mut app = App::new(layout, Box::new(feed));
             app.focus_pane(pane);
             set_up(&mut app);
             app
         });
     harness.run_steps(8);
     harness
+}
+
+fn pane_window(
+    picture: &str,
+    pane: Pane,
+    size: eframe::egui::Vec2,
+    reviews: &'static str,
+    set_up: impl FnOnce(&mut App) + 'static,
+) -> Harness<'static, App> {
+    pane_window_with(
+        picture,
+        pane,
+        size,
+        served(world(), TICKETS_WORLD, reviews),
+        set_up,
+    )
 }
 
 const ERRORS_SIZE: eframe::egui::Vec2 = eframe::egui::vec2(1600.0, 1200.0);
@@ -548,6 +564,27 @@ fn sessions_picture() {
         },
         |_| {},
     );
+}
+
+#[test]
+fn sessions_stop_picture() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let feed = served(world(), TICKETS_WORLD, REVIEWS_WORLD)
+        .answering("/api/sessions", SESSIONS_STOP_WORLD);
+    let mut harness = pane_window_with(
+        "sessions-stop.png",
+        Pane::Sessions,
+        eframe::egui::vec2(1600.0, 640.0),
+        feed,
+        |app| {
+            app.close_pane(Pane::List);
+            app.close_pane(Pane::Detail);
+        },
+    );
+    harness.run_steps(6);
+    save_picture(&mut harness, Path::new(&folder), "sessions-stop.png");
 }
 
 #[test]

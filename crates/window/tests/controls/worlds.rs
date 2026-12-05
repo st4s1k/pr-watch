@@ -25,6 +25,10 @@ impl Worlds {
         Fixed::new(Self::my_prs(), TICKETS_WORLD, REVIEWS_WORLD)
     }
 
+    pub fn sessions_stops() -> Fixed {
+        Self::prs().answering("/api/sessions", SESSIONS_STOP_WORLD)
+    }
+
     pub fn prs_of(band: &'static str) -> Fixed {
         Fixed::new(
             Self::signed_in(MyPrs::parse(band).expect("valid my-prs world fixture")),

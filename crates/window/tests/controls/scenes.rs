@@ -1,5 +1,5 @@
-use crate::list::Control;
-use crate::scene::Scene;
+use crate::list::{Control, Listed};
+use crate::scene::{Expect, Scene};
 use crate::scenes_bars::BarScenes;
 use crate::scenes_chat::ChatScenes;
 use crate::scenes_mine::MineScenes;
@@ -31,9 +31,16 @@ impl Scenes {
         Scenes { all }
     }
 
-    pub fn of(&self, control: &Control) -> Option<&Scene> {
+    pub fn of(&self, listed: &Listed, control: &Control) -> Option<&Scene> {
         let key = control.key();
-        self.all.iter().find(|scene| scene.key == key)
+        self.all
+            .iter()
+            .filter(|scene| scene.key == key)
+            .find(|scene| match scene.expect {
+                Expect::Sends(request) => listed.names(request),
+                _ => true,
+            })
+            .or_else(|| self.all.iter().find(|scene| scene.key == key))
     }
 
     pub fn has(&self, key: &str) -> bool {

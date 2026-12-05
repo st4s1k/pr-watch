@@ -4627,6 +4627,29 @@ mod tickets_page_answers {
         server.stop();
     }
 
+    #[test]
+    fn a_plan_rows_stop_moves_the_step_to_stopped() {
+        let (w, _jira) = setup(&[ticket(KEY, "Stop from Sessions sheet")]);
+        let server = serve(&w, "plan-stop-row");
+        assert_eq!(
+            post(&server, "/api/tickets/start", &json!({"key": KEY}))["ok"],
+            true
+        );
+        let sheet = server.api("GET", "/api/sessions", &json!({}));
+        let body = sheet.json();
+        let row = body["rows"]
+            .as_array()
+            .and_then(|rows| rows.iter().find(|one| one["key"] == KEY))
+            .unwrap_or_else(|| panic!("no plan row in {body}"));
+        assert_eq!(row["can"]["end"], "ticket-stop", "{row}");
+        let ticket_key = row["key"].as_str().unwrap_or_default();
+        let key = ticket_key.split('@').next().unwrap_or(ticket_key);
+        let stopped = post(&server, "/api/tickets/stop", &json!({"key": key}));
+        assert_eq!(stopped["ok"], true, "{stopped}");
+        assert_eq!(kept(&w, KEY)["state"], "stopped");
+        server.stop();
+    }
+
     fn start(w: &World, server: &Server) {
         assert_eq!(
             post(server, "/api/tickets/start", &json!({"key": KEY}))["ok"],

@@ -125,6 +125,9 @@ impl Steer {
             ButtonWord::EndRogue => Err(
                 "it ends a session's window, and Stop and Resume wait for the topic session-no-end",
             ),
+            ButtonWord::SessionEnd => {
+                Err("it closes an already finished or standalone session from the Sessions sheet")
+            }
             ButtonWord::AtOnce
             | ButtonWord::Interval
             | ButtonWord::Hours

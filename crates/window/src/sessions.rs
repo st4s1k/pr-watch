@@ -33,6 +33,7 @@ pub struct SessionRow {
     pub watchlog: Vec<String>,
     pub repo: Option<String>,
     pub pr: Option<u32>,
+    pub key: String,
     pub presses: Vec<FoldPress>,
 }
 
@@ -52,6 +53,7 @@ impl SessionRow {
             id: self.id.clone(),
             repo: self.repo.clone(),
             pr: self.pr,
+            key: self.key.clone(),
             word: press.word.clone(),
         }
     }

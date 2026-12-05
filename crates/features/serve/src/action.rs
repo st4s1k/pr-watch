@@ -103,6 +103,7 @@ impl Buttons {
             Button::PauseNoteSeen => Self::retired("no pause from before to see"),
             Button::ProviderNoteSeen => Self::provider_note_seen(app),
             Button::EndRogue(id) => SessionRoutes::end_rogue(app, id),
+            Button::SessionEnd(id) => SessionRoutes::end_session(app, id),
             Button::Review(_) => ReviewPress::button(app, request).await,
             Button::Settings(button) => SettingsPress::button(app, button, request).await,
         }

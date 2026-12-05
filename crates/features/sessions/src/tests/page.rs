@@ -23,7 +23,7 @@ fn record(id: &str, kind: Kind, key: &str, pr: &str, folder: &str) -> Record {
 fn a_restarted_session_row_shows_its_latest_start() {
     let mut review = record("review-payouts-138", Kind::Review, "", "payouts#138", "");
     review.began = 1_200_000;
-    let row = Page::of_record(&review, true, &settings());
+    let row = Page::of_record(&review, true, true, &settings());
     assert_eq!(row["startedAt"], clock::stamp(1_200_000), "{row}");
 }
 
@@ -31,7 +31,7 @@ fn a_restarted_session_row_shows_its_latest_start() {
 fn a_plan_row_names_its_repo_from_its_folder_and_has_both_links() {
     let folder = "/h/.pr-watch/checkouts/tickets/payouts-ABC-5012";
     let plan = record("plan-ABC-5012-payouts", Kind::Plan, "ABC-5012", "", folder);
-    let row = Page::of_record(&plan, true, &settings());
+    let row = Page::of_record(&plan, true, true, &settings());
     assert_eq!(
         (
             row["repo"].as_str(),
@@ -44,7 +44,7 @@ fn a_plan_row_names_its_repo_from_its_folder_and_has_both_links() {
     assert_eq!(row["job"], "plan session");
     assert_eq!(row["can"]["term"], true, "{row}");
     assert_eq!(row["can"]["export"], true, "{row}");
-    let ended = Page::of_record(&plan, false, &settings());
+    let ended = Page::of_record(&plan, false, false, &settings());
     assert_eq!(ended["can"]["term"], false, "an ended one opens no window");
     assert_eq!(ended["can"]["export"], true, "{ended}");
 }
@@ -54,7 +54,7 @@ fn a_build_row_takes_its_repo_from_the_folder_when_its_id_lacks_it() {
     let folder = "/h/.pr-watch/checkouts/tickets/payouts-ABC-5011";
     let build = record("plan-ABC-5011", Kind::Build, "ABC-5011", "", folder);
     assert_eq!(
-        Page::of_record(&build, true, &settings())["repo"],
+        Page::of_record(&build, true, true, &settings())["repo"],
         "payouts"
     );
     let part = record(
@@ -65,7 +65,7 @@ fn a_build_row_takes_its_repo_from_the_folder_when_its_id_lacks_it() {
         folder,
     );
     assert_eq!(
-        Page::of_record(&part, true, &settings())["repo"],
+        Page::of_record(&part, true, true, &settings())["repo"],
         "orders",
         "a part names its repo"
     );
@@ -74,13 +74,13 @@ fn a_build_row_takes_its_repo_from_the_folder_when_its_id_lacks_it() {
 #[test]
 fn a_row_with_no_repo_to_find_stays_without_one_and_a_chat_gets_no_links() {
     let plan = record("plan-PRJ-1849", Kind::Plan, "PRJ-1849", "", "");
-    let row = Page::of_record(&plan, true, &settings());
+    let row = Page::of_record(&plan, true, true, &settings());
     assert_eq!(
         (&row["repo"], row["can"]["term"].as_bool()),
         (&Value::Null, Some(true))
     );
     let chat = record("chat-1", Kind::Chat, "", "", "");
-    let row = Page::of_record(&chat, true, &settings());
+    let row = Page::of_record(&chat, true, false, &settings());
     assert_eq!(
         (row["can"]["term"].as_bool(), row["can"]["export"].as_bool()),
         (Some(false), Some(false))
@@ -106,12 +106,12 @@ fn said(row: &Value) -> (&str, &str, &str) {
 fn a_row_is_worded_with_its_name_facts_and_tone() {
     let mut review = record("review-api-212", Kind::Review, "", "api#212", "");
     review.began = at("2026-11-23T14:41:00Z");
-    let running = worded(Page::of_record(&review, true, &settings()));
+    let running = worded(Page::of_record(&review, true, true, &settings()));
     assert_eq!(
         said(&running),
         ("api #212 · review", "running · started 14:41", "blue")
     );
-    let mut open = Page::of_record(&review, true, &settings());
+    let mut open = Page::of_record(&review, true, false, &settings());
     open["state"] = json!("open");
     open["until"] = json!("2026-11-23T18:27:00Z");
     assert_eq!(
@@ -131,7 +131,7 @@ fn a_row_is_worded_with_its_name_facts_and_tone() {
     ended.began = at("2026-11-23T13:30:00Z");
     ended.event = "end".into();
     ended.event_at = at("2026-11-23T14:02:00Z");
-    let mut row = Page::of_record(&ended, false, &settings());
+    let mut row = Page::of_record(&ended, false, false, &settings());
     row["why"] = json!("finished: 2 findings");
     assert_eq!(
         said(&worded(row)),
@@ -153,7 +153,7 @@ fn a_plan_with_no_pr_is_named_by_its_ticket_and_a_part_loses_its_repo_suffix() {
         "",
     );
     part.began = at("2026-11-23T14:41:00Z");
-    let mut row = Page::of_record(&part, true, &settings());
+    let mut row = Page::of_record(&part, true, true, &settings());
     row["repo"] = json!("orders");
     assert_eq!(said(&worded(row)).0, "orders ABC-5011 · build session");
 }
@@ -205,15 +205,15 @@ fn presses(row: &Value) -> Vec<(&str, &str, bool)> {
 #[test]
 fn a_row_carries_the_presses_its_can_gives() {
     let review = record("review-api-212", Kind::Review, "", "api#212", "");
-    let running = worded(Page::of_record(&review, true, &settings()));
+    let running = worded(Page::of_record(&review, true, true, &settings()));
     assert_eq!(
         presses(&running),
-        [("review-stop", "Stop", true), ("export", "Export", false)]
+        [("export", "Export", false), ("review-stop", "Stop", true)]
     );
-    let stop = &running["presses"][0];
+    let stop = &running["presses"][1];
     assert_eq!(stop["ask"]["title"], "Stop the review of api #212?");
     assert_eq!(stop["ask"]["sub"], ButtonWord::REVIEW_STOP_THEIRS);
-    let mut done = Page::of_record(&review, true, &settings());
+    let mut done = Page::of_record(&review, true, false, &settings());
     done["state"] = json!("open");
     done["can"]["end"] = json!("review-close");
     let done = worded(done);
@@ -227,7 +227,7 @@ fn a_row_carries_the_presses_its_can_gives() {
     assert!(done["presses"][0]["tip"]
         .as_str()
         .is_some_and(|tip| tip.ends_with("Nothing changes on GitHub.")));
-    let ended = worded(Page::of_record(&review, false, &settings()));
+    let ended = worded(Page::of_record(&review, false, false, &settings()));
     assert_eq!(presses(&ended), [("export", "Export", false)]);
 }
 
@@ -252,7 +252,196 @@ fn a_rogue_host_asks_before_it_ends_and_a_session_of_yours_has_no_press() {
     assert_eq!(presses(&worded(Page::of_yours(&mine))), []);
     let chat = record("chat-1", Kind::Chat, "", "", "");
     assert_eq!(
-        presses(&worded(Page::of_record(&chat, true, &settings()))),
+        presses(&worded(Page::of_record(&chat, true, false, &settings()))),
         []
     );
+}
+
+#[test]
+fn open_fix_conflict_and_check_rows_put_stop_last_with_their_dialog_words() {
+    let fix = record("fix-orders-14", Kind::Fix, "", "orders#14", "");
+    let fix_row = worded(Page::of_record(&fix, true, true, &settings()));
+    assert_eq!(
+        presses(&fix_row),
+        [("export", "Export", false), ("pr-stop", "Stop", true)]
+    );
+    assert_eq!(
+        fix_row["presses"][1]["ask"]["title"],
+        "Stop the fix session of orders #14?"
+    );
+    assert_eq!(fix_row["presses"][1]["ask"]["sub"], FIX_STOP_SUB);
+
+    let conflict = record("conflict-orders-14", Kind::Conflict, "", "orders#14", "");
+    let conflict_row = worded(Page::of_record(&conflict, true, true, &settings()));
+    assert_eq!(
+        conflict_row["presses"][1]["ask"]["title"],
+        "Stop the conflict session of orders #14?"
+    );
+    assert_eq!(conflict_row["presses"][1]["ask"]["sub"], CONFLICT_STOP_SUB);
+
+    let check = record("check-orders-14", Kind::Check, "", "orders#14", "");
+    let check_row = worded(Page::of_record(&check, true, true, &settings()));
+    assert_eq!(
+        check_row["presses"][1]["ask"]["title"],
+        "Stop the check session of orders #14?"
+    );
+    assert_eq!(check_row["presses"][1]["ask"]["sub"], FIX_STOP_SUB);
+}
+
+#[test]
+fn a_done_fix_row_shows_end_session_before_export_without_asking() {
+    let fix = record("fix-billing-9", Kind::Fix, "", "billing#9", "");
+    let row = worded(Page::of_record(&fix, true, false, &settings()));
+    assert_eq!(
+        presses(&row),
+        [
+            ("session-end", "End session", false),
+            ("export", "Export", false)
+        ]
+    );
+    assert_eq!(row["presses"][0]["tip"], JOB_DONE_END_TIP);
+}
+
+#[test]
+fn a_watch_row_shows_only_end_session_with_no_terminal_or_export() {
+    let watch = record("watch-payments-31", Kind::Watch, "", "payments#31", "");
+    let row = worded(Page::of_record(&watch, true, false, &settings()));
+    assert_eq!(row["can"]["term"], false);
+    assert_eq!(row["can"]["export"], false);
+    assert_eq!(presses(&row), [("session-end", "End session", false)]);
+    assert_eq!(row["presses"][0]["tip"], WATCH_END_TIP);
+}
+
+#[test]
+fn a_plan_or_build_row_shows_stop_wired_to_ticket_stop_and_shared_words() {
+    let plan = record("plan-ORD-12", Kind::Plan, "ORD-12", "", "");
+    let row = worded(Page::of_record(&plan, true, true, &settings()));
+    assert_eq!(
+        presses(&row),
+        [("export", "Export", false), ("ticket-stop", "Stop", true)]
+    );
+    assert_eq!(
+        row["presses"][1]["ask"]["title"],
+        "Stop the session on ORD-12?"
+    );
+    assert_eq!(row["presses"][1]["ask"]["sub"], ButtonWord::TICKET_STOP_ONE);
+}
+
+#[test]
+fn job_open_matches_each_pr_session_to_its_own_state_and_ticket_sessions_to_stoppable_steps() {
+    let path = std::env::temp_dir().join(format!("prw-page-job-open-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&path);
+    let conn = prw_core::store::open(&path.join("pr-watch.db")).unwrap();
+    for (pr, state) in [
+        ("orders#1", "fixing"),
+        ("orders#2", "conflicts_with_main"),
+        ("orders#3", "check_failing"),
+        ("orders#4", "reworking"),
+        ("orders#5", "stopped"),
+    ] {
+        conn.execute(
+            "INSERT INTO states (tbl, key, state, version, since, by, why) VALUES ('pr', ?1, ?2, 1, 100, 'app', 'test')",
+            [pr, state],
+        )
+        .unwrap();
+    }
+    let pr_pairs = [
+        (Kind::Fix, "orders#1", true),
+        (Kind::Conflict, "orders#2", true),
+        (Kind::Check, "orders#3", true),
+        (Kind::Fix, "orders#2", false),
+        (Kind::Fix, "orders#3", false),
+        (Kind::Fix, "orders#4", false),
+        (Kind::Fix, "orders#5", false),
+        (Kind::Conflict, "orders#1", false),
+        (Kind::Check, "orders#1", false),
+    ];
+    for (kind, pr, want) in pr_pairs {
+        let rec = record("id", kind, "", pr, "");
+        assert_eq!(Page::job_open(&conn, &rec), want, "{kind:?} on {pr}");
+    }
+    for (ticket, step) in [
+        ("PRJ-1", "read"),
+        ("PRJ-2", "plan"),
+        ("PRJ-3", "build"),
+        ("PRJ-4", "test"),
+        ("PRJ-5", "waits"),
+        ("PRJ-6", "plan_ready"),
+        ("PRJ-7", "pr"),
+        ("PRJ-8", "finishing"),
+        ("PRJ-9", "stopped"),
+        ("PRJ-10", "done"),
+    ] {
+        conn.execute(
+            "INSERT INTO states (tbl, key, state, version, since, by, why) VALUES ('step', ?1, ?2, 1, 100, 'app', 'test')",
+            [ticket, step],
+        )
+        .unwrap();
+    }
+    for (kind, key, want) in [
+        (Kind::Plan, "PRJ-1", true),
+        (Kind::Plan, "PRJ-2", true),
+        (Kind::Build, "PRJ-3@orders", true),
+        (Kind::Build, "PRJ-4", true),
+        (Kind::Plan, "PRJ-5", false),
+        (Kind::Plan, "PRJ-6", false),
+        (Kind::Build, "PRJ-7", false),
+        (Kind::Build, "PRJ-8", false),
+        (Kind::Build, "PRJ-9", false),
+        (Kind::Build, "PRJ-10", false),
+    ] {
+        let rec = record("id", kind, key, "", "");
+        assert_eq!(Page::job_open(&conn, &rec), want, "{kind:?} on {key}");
+    }
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn a_build_row_with_a_pr_still_routes_to_ticket_stop_and_checks_step() {
+    let build = record(
+        "build-PRJ-3-orders",
+        Kind::Build,
+        "PRJ-3@orders",
+        "orders#4",
+        "",
+    );
+    let row = Page::of_record(&build, true, true, &settings());
+    assert_eq!(row["can"]["end"], "ticket-stop", "{row}");
+    let worded = worded(row);
+    assert_eq!(
+        presses(&worded),
+        [("export", "Export", false), ("ticket-stop", "Stop", true)]
+    );
+    assert_eq!(
+        worded["presses"][1]["ask"]["title"],
+        "Stop the session on PRJ-3?"
+    );
+    assert_eq!(
+        worded["presses"][1]["ask"]["sub"],
+        ButtonWord::TICKET_STOP_ONE
+    );
+
+    let path = std::env::temp_dir().join(format!("prw-page-build-pr-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&path);
+    let conn = prw_core::store::open(&path.join("pr-watch.db")).unwrap();
+    conn.execute(
+        "INSERT INTO states (tbl, key, state, version, since, by, why) VALUES ('pr', 'orders#4', 'reworking', 1, 100, 'app', 'test')",
+        [],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO states (tbl, key, state, version, since, by, why) VALUES ('step', 'PRJ-3', 'build', 1, 100, 'app', 'test')",
+        [],
+    )
+    .unwrap();
+    assert!(Page::job_open(&conn, &build));
+    conn.execute(
+        "UPDATE states SET state = 'stopped' WHERE tbl = 'step' AND key = 'PRJ-3'",
+        [],
+    )
+    .unwrap();
+    assert!(!Page::job_open(&conn, &build));
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
 }

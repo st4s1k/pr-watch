@@ -54,14 +54,13 @@ impl Orchestrator {
 pub const AGY_GOES_ON: &str =
     "A first session stopped partway: look at the folder's state, then go on.";
 
-static REFUSAL: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(
-        r"(?i)(?:^AGY_ERROR:)|(?:\b(?:sign(?:ed)?|log(?:ged)?) ?in\b)|(?:\bunauthenticated\b)",
+static REFUSAL: LazyLock<&'static Regex> = LazyLock::new(|| {
+    lazy_regex::regex!(
+        r"(?i)(?:^AGY_ERROR:)|(?:\b(?:sign(?:ed)?|log(?:ged)?) ?in\b)|(?:\bunauthenticated\b)"
     )
-    .expect("a fixed pattern")
 });
-static WAIT: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)\b(?:in|after)\s+([0-9])").expect("a fixed pattern"));
+static WAIT: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"(?i)\b(?:in|after)\s+([0-9])"));
 
 pub struct Agy;
 

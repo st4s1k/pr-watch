@@ -2,10 +2,10 @@ use super::LandWorld;
 use regex::Regex;
 use std::sync::LazyLock;
 
-static VERSION: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r#"("version"\s*:\s*")([^"]*)(")"#).expect("a fixed pattern"));
-static SEMVER: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^([0-9]+)\.([0-9]+)\.([0-9]+)$").expect("a fixed pattern"));
+static VERSION: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r#"("version"\s*:\s*")([^"]*)(")"#));
+static SEMVER: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^([0-9]+)\.([0-9]+)\.([0-9]+)$"));
 
 pub struct VersionClash;
 

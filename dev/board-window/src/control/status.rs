@@ -15,10 +15,9 @@ impl StatusLines<'_> {
         let holds = Holds::read(&w.dir());
         let stopped = w.there("STOPPED");
         let line_of = |id: &str| {
-            let row = LANES
-                .iter()
-                .find(|l| l.0 == id)
-                .expect("the lanes table has every lane id asked for");
+            let Some(row) = LANES.iter().find(|l| l.0 == id) else {
+                return String::new();
+            };
             let (label, up) = (row.3, w.tmux.has(row.4));
             let x = holds.held(stopped, id);
             if x.held == "running" {

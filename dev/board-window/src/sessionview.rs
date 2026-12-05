@@ -129,7 +129,11 @@ impl View {
                 let quiet = matches!(m, Msg::Tick);
                 let sent = tx.send(m).is_ok();
                 if sent && !quiet {
-                    if let Some(ctx) = ctx.lock().unwrap().as_ref() {
+                    if let Some(ctx) = ctx
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                        .as_ref()
+                    {
                         ctx.request_repaint();
                     }
                 }

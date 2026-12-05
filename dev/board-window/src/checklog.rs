@@ -75,7 +75,11 @@ impl Open {
             if send.send(got).is_err() {
                 return;
             }
-            if let Some(ctx) = again.lock().unwrap().as_ref() {
+            if let Some(ctx) = again
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .as_ref()
+            {
                 ctx.request_repaint();
             }
             if !flag.load(Ordering::Relaxed) {

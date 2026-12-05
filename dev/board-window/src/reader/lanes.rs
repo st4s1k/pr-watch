@@ -16,18 +16,20 @@ const TESTFIX: &str = "[testfix] ";
 const REFACTOR: &str = "[refactor] ";
 const ERRORS: &str = "errors: ";
 
-fn re(pattern: &str) -> Regex {
-    Regex::new(pattern).expect("a fixed pattern")
-}
-
-static STOP: LazyLock<Regex> = LazyLock::new(|| {
-    re(r"stopping|left for the maintainer|stopped \(STOP|the queue is empty|no progress on")
+static STOP: LazyLock<&'static Regex> = LazyLock::new(|| {
+    lazy_regex::regex!(
+        r"stopping|left for the maintainer|stopped \(STOP|the queue is empty|no progress on"
+    )
 });
-static STOP_WORDS: LazyLock<Regex> =
-    LazyLock::new(|| re(r" stopping|no progress on|the queue is empty|stopped \(STOP"));
-static NO_RESULT: LazyLock<Regex> = LazyLock::new(|| re(r"session: no result line \(see (\S+)\)"));
-static NOT_A_LANE: LazyLock<Regex> = LazyLock::new(|| re(r"^.{17}(watchdog|groom|docs sweep): "));
-static WAITS: LazyLock<Regex> = LazyLock::new(|| re(r"^ {2}waits for (.+?), then (.+)$"));
+static STOP_WORDS: LazyLock<&'static Regex> = LazyLock::new(|| {
+    lazy_regex::regex!(r" stopping|no progress on|the queue is empty|stopped \(STOP")
+});
+static NO_RESULT: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"session: no result line \(see (\S+)\)"));
+static NOT_A_LANE: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^.{17}(watchdog|groom|docs sweep): "));
+static WAITS: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^ {2}waits for (.+?), then (.+)$"));
 
 pub(crate) fn stamped(line: &str) -> bool {
     let b = line.as_bytes();
@@ -229,18 +231,19 @@ pub struct NotApplied {
     pub text: String,
 }
 
-static NOT_APPLIED: LazyLock<Regex> =
-    LazyLock::new(|| re(r"^(\[bugs\] |\[testfix\] |\[rust\] )?  (not queued: .+)$"));
+static NOT_APPLIED: LazyLock<&'static Regex> = LazyLock::new(|| {
+    lazy_regex::regex!(r"^(\[bugs\] |\[testfix\] |\[rust\] )?  (not queued: .+)$")
+});
 
-static CLOUD_BLOCKED: LazyLock<Regex> =
-    LazyLock::new(|| re(r"^(\[[a-z]+(?: \d+)?\] )?  cloud blocked: (.+)$"));
+static CLOUD_BLOCKED: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^(\[[a-z]+(?: \d+)?\] )?  cloud blocked: (.+)$"));
 
 pub fn not_applied(log: &[String], now: Timestamp) -> Vec<NotApplied> {
-    matching(log, now, &NOT_APPLIED)
+    matching(log, now, *NOT_APPLIED)
 }
 
 pub fn cloud_blocked(log: &[String], now: Timestamp) -> Vec<NotApplied> {
-    matching(log, now, &CLOUD_BLOCKED)
+    matching(log, now, *CLOUD_BLOCKED)
 }
 
 fn matching(log: &[String], now: Timestamp, pattern: &Regex) -> Vec<NotApplied> {
@@ -275,7 +278,8 @@ pub fn lock_wait(lines: &[String]) -> bool {
 }
 
 pub(crate) fn room_note(lines: &[String]) -> Option<GatePause> {
-    static ROOM: LazyLock<Regex> = LazyLock::new(|| re(r"Room about ((?:\w+ )?\d\d:\d\d)"));
+    static ROOM: LazyLock<&'static Regex> =
+        LazyLock::new(|| lazy_regex::regex!(r"Room about ((?:\w+ )?\d\d:\d\d)"));
     let last = lines.iter().rev().find(|l| !l.trim().is_empty())?;
     let note = last.split_once(crate::cmds::usage::gate::WAITS)?.1;
     let until = ROOM

@@ -153,13 +153,15 @@ impl ApplicationHandler<Press> for App {
     fn new_events(&mut self, event_loop: &ActiveEventLoop, cause: StartCause) {
         if cause == StartCause::Init {
             let look = Look::Dim;
-            self.tray = TrayIconBuilder::new()
-                .with_icon_as_template(true)
-                .with_icon(icon::MenuIcon::of(look).expect("the icon draws"))
-                .with_tooltip("PR Watch devboard")
-                .build()
-                .map_err(|e| eprintln!("the menu bar icon could not be made: {e}"))
-                .ok();
+            self.tray = icon::MenuIcon::of(look).and_then(|icon| {
+                TrayIconBuilder::new()
+                    .with_icon_as_template(true)
+                    .with_icon(icon)
+                    .with_tooltip("PR Watch devboard")
+                    .build()
+                    .map_err(|e| eprintln!("the menu bar icon could not be made: {e}"))
+                    .ok()
+            });
             self.refresh();
         }
         if matches!(

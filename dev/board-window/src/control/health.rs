@@ -155,17 +155,13 @@ impl Shown {
     }
 }
 
-static LEFT: LazyLock<Regex> = LazyLock::new(|| {
-    fixed(
-        r"(?:left for the maintainer|queue folder: \S+: .* → parked .* by the runner$|the clone takes it later: (?:your edits|the clone has commits))",
+static LEFT: LazyLock<&'static Regex> = LazyLock::new(|| {
+    lazy_regex::regex!(
+        r"(?:left for the maintainer|queue folder: \S+: .* → parked .* by the runner$|the clone takes it later: (?:your edits|the clone has commits))"
     )
 });
-static PARKED: LazyLock<Regex> =
-    LazyLock::new(|| fixed(r"^queue folder: (\S+): (.*): \S+ → parked \("));
-
-fn fixed(pattern: &str) -> Regex {
-    Regex::new(pattern).expect("a fixed pattern")
-}
+static PARKED: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^queue folder: (\S+): (.*): \S+ → parked \("));
 
 pub(crate) fn watchdog_dead(
     now: &Zoned,

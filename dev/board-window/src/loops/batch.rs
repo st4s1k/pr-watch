@@ -34,9 +34,8 @@ pub trait RecheckWorld {
 
 impl BatchItem {
     pub fn names_of(text: &str) -> Vec<String> {
-        static FILTER: LazyLock<Regex> = LazyLock::new(|| {
-            Regex::new(r"package\(=([^)\s]+)\) & \(test\(=([^)\s]+)\)").expect("a fixed pattern")
-        });
+        static FILTER: LazyLock<&'static Regex> =
+            LazyLock::new(|| lazy_regex::regex!(r"package\(=([^)\s]+)\) & \(test\(=([^)\s]+)\)"));
         let mut names: Vec<String> = vec![];
         for name in FILTER
             .captures_iter(text)
@@ -68,8 +67,8 @@ impl BatchItem {
     }
 
     pub fn retried(text: &str) -> bool {
-        static RETRY: LazyLock<Regex> =
-            LazyLock::new(|| Regex::new(r"(?:^|\s)Retry alone: \S").expect("a fixed pattern"));
+        static RETRY: LazyLock<&'static Regex> =
+            LazyLock::new(|| lazy_regex::regex!(r"(?:^|\s)Retry alone: \S"));
         RETRY.is_match(text)
     }
 

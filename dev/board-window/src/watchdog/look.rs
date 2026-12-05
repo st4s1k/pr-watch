@@ -15,22 +15,24 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 
-fn re(pattern: &str) -> Regex {
-    Regex::new(pattern).expect("a fixed pattern")
-}
-
-static STOP: LazyLock<Regex> =
-    LazyLock::new(|| re(r"stopping|stopped \(STOP|the queue is empty|no progress on"));
-static MAINTAINERS: LazyLock<Regex> = LazyLock::new(|| re(r"stopped \(STOP|the queue is empty"));
-static RELEASE: LazyLock<Regex> = LazyLock::new(|| re(r"^  release (v\S+) failed"));
-static REPORT: LazyLock<Regex> = LazyLock::new(|| re(r"\btee (\S*pr-watch-run\.\w+\.report)\b"));
-static TESTS_JOB: LazyLock<Regex> = LazyLock::new(|| re(&format!(r"/{PROGRAM} run tests\b")));
-static SHIP: LazyLock<Regex> =
-    LazyLock::new(|| re(&format!(r"/{PROGRAM} run ship ([0-9a-f]{{7,40}})\b")));
-static HEALTH_CHECK: LazyLock<Regex> = LazyLock::new(|| re(r"prw-dev run health-check\b"));
-static NEW_ERRORS: LazyLock<Regex> = LazyLock::new(|| re(r"^\d+ new: "));
-static START: LazyLock<Regex> = LazyLock::new(|| re(r"^start: "));
-static STEP: LazyLock<Regex> = LazyLock::new(|| re(r"^\d\d:\d\d "));
+static STOP: LazyLock<&'static Regex> = LazyLock::new(|| {
+    lazy_regex::regex!(r"stopping|stopped \(STOP|the queue is empty|no progress on")
+});
+static MAINTAINERS: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"stopped \(STOP|the queue is empty"));
+static RELEASE: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^  release (v\S+) failed"));
+static REPORT: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"\btee (\S*pr-watch-run\.\w+\.report)\b"));
+static TESTS_JOB: LazyLock<Option<Regex>> =
+    LazyLock::new(|| Regex::new(&format!(r"/{PROGRAM} run tests\b")).ok());
+static SHIP: LazyLock<Option<Regex>> =
+    LazyLock::new(|| Regex::new(&format!(r"/{PROGRAM} run ship ([0-9a-f]{{7,40}})\b")).ok());
+static HEALTH_CHECK: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"prw-dev run health-check\b"));
+static NEW_ERRORS: LazyLock<&'static Regex> = LazyLock::new(|| lazy_regex::regex!(r"^\d+ new: "));
+static START: LazyLock<&'static Regex> = LazyLock::new(|| lazy_regex::regex!(r"^start: "));
+static STEP: LazyLock<&'static Regex> = LazyLock::new(|| lazy_regex::regex!(r"^\d\d:\d\d "));
 
 pub struct Look<'a> {
     pub lines: &'a [String],
@@ -145,7 +147,8 @@ impl<'a> Look<'a> {
                 files.push(report[1].to_string());
             }
             if let Some(job) = TESTS_JOB
-                .find(&p.command)
+                .as_ref()
+                .and_then(|re| re.find(&p.command))
                 .map(|m| before(&p.command, m.start()))
                 .filter(|dev| !dev.is_empty())
             {
@@ -154,7 +157,7 @@ impl<'a> Look<'a> {
                     DevHome::of(&job).display()
                 ));
             }
-            if let Some(ship) = SHIP.captures(&p.command) {
+            if let Some(ship) = SHIP.as_ref().and_then(|re| re.captures(&p.command)) {
                 let (dev, sha) = (
                     before(&p.command, ship.get(0).map_or(0, |m| m.start())),
                     &ship[1][..7],

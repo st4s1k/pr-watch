@@ -61,7 +61,7 @@ fn word(name: &str) -> String {
     own.to_string()
 }
 
-static CD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^cd +\S+ *&& *").expect("a regex"));
+static CD: LazyLock<&'static Regex> = LazyLock::new(|| lazy_regex::regex!(r"^cd +\S+ *&& *"));
 
 fn rows(said: &str) -> Vec<&str> {
     said.trim_end_matches('\n').split('\n').collect()

@@ -6,9 +6,10 @@ pub struct Window;
 
 impl Window {
     pub fn icon() -> IconData {
-        let pic = image::load_from_memory_with_format(PNG, image::ImageFormat::Png)
-            .expect("the icon picture is a PNG")
-            .into_rgba8();
+        let Ok(pic) = image::load_from_memory_with_format(PNG, image::ImageFormat::Png) else {
+            return IconData::default();
+        };
+        let pic = pic.into_rgba8();
         let (width, height) = pic.dimensions();
         IconData {
             rgba: pic.into_raw(),

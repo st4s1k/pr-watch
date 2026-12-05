@@ -148,7 +148,9 @@ struct World<'a> {
 }
 
 fn alive(w: &World, i: usize) -> bool {
-    let found = Regex::new(w.rows[i].alive).expect("a fixed pattern");
+    let Ok(found) = Regex::new(w.rows[i].alive) else {
+        return false;
+    };
     let mine = |pid: &str| match i {
         0 => !w.trees[1..].iter().any(|t| t.contains(pid)),
         _ => w.trees[i].contains(pid),

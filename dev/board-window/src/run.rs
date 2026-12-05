@@ -95,15 +95,25 @@ impl Recorder {
     }
 
     pub fn answers(&self, answer: Result<&str, &str>) {
-        *self.answer.lock().unwrap() = answer.map(String::from).map_err(String::from);
+        *self
+            .answer
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) =
+            answer.map(String::from).map_err(String::from);
     }
 
     pub fn takes(&self, time: Duration) {
-        *self.slow.lock().unwrap() = time;
+        *self
+            .slow
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = time;
     }
 
     pub fn calls(&self) -> Vec<String> {
-        let all = self.calls.lock().unwrap();
+        let all = self
+            .calls
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         all.iter().map(|c| c.join(" ")).collect()
     }
 }
@@ -116,8 +126,20 @@ impl Default for Recorder {
 
 impl Runner for Recorder {
     fn run(&self, args: &[String]) -> Result<String, Error> {
-        self.calls.lock().unwrap().push(args.to_vec());
-        std::thread::sleep(*self.slow.lock().unwrap());
-        self.answer.lock().unwrap().clone().map_err(Error::Failed)
+        self.calls
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(args.to_vec());
+        std::thread::sleep(
+            *self
+                .slow
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        );
+        self.answer
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+            .map_err(Error::Failed)
     }
 }

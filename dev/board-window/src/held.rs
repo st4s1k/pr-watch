@@ -1,4 +1,3 @@
-use regex::Regex;
 use serde_json::{json, Value};
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
@@ -94,9 +93,7 @@ fn session_refusals(message: &str, guard: &str) -> Vec<String> {
 }
 
 fn has_placeholder(text: &str) -> bool {
-    Regex::new(r"<[A-Za-z][\w .-]*>")
-        .expect("pattern")
-        .is_match(text)
+    lazy_regex::regex!(r"<[A-Za-z][\w .-]*>").is_match(text)
 }
 
 fn try_guard(guard: &str, call: &Value) -> Option<String> {

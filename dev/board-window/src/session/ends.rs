@@ -1,35 +1,33 @@
 use regex::Regex;
 use std::sync::LazyLock;
 
-static LIMITED: LazyLock<Regex> = LazyLock::new(|| {
-    Ends::pattern(r"(?i)usage limit|hit your .*limit|reached your .*limit|limit reached|rate limit")
-});
-static FABLE_LIMIT: LazyLock<Regex> =
-    LazyLock::new(|| Ends::pattern(r"(?i)reached your fable limit"));
-static OFFLINE: LazyLock<Regex> = LazyLock::new(|| {
-    Ends::pattern(
-        r"(?i)can't reach the api|ENOTFOUND|ECONNRESET|ETIMEDOUT|ECONNREFUSED|connection refused|API Error: 5[0-9][0-9]|overloaded|network",
+static LIMITED: LazyLock<&'static Regex> = LazyLock::new(|| {
+    lazy_regex::regex!(
+        r"(?i)usage limit|hit your .*limit|reached your .*limit|limit reached|rate limit"
     )
 });
-static LOGIN: LazyLock<Regex> = LazyLock::new(|| {
-    Ends::pattern(
-        r"(?i)not logged in|failed to authenticate|disabled claude subscription access|please run /login|invalid api key|oauth token",
+static FABLE_LIMIT: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"(?i)reached your fable limit"));
+static OFFLINE: LazyLock<&'static Regex> = LazyLock::new(|| {
+    lazy_regex::regex!(
+        r"(?i)can't reach the api|ENOTFOUND|ECONNRESET|ETIMEDOUT|ECONNREFUSED|connection refused|API Error: 5[0-9][0-9]|overloaded|network"
     )
 });
-static CREDIT: LazyLock<Regex> =
-    LazyLock::new(|| Ends::pattern(r"(?i)credit balance (is )?too low|billing_error"));
-static BACKGROUND: LazyLock<Regex> =
-    LazyLock::new(|| Ends::pattern(r"(?i)^Background tasks still running\b"));
-static NAMES_RESET: LazyLock<Regex> =
-    LazyLock::new(|| Ends::pattern(r"(?i)\bresets?\b|\|[0-9]{10}\b"));
+static LOGIN: LazyLock<&'static Regex> = LazyLock::new(|| {
+    lazy_regex::regex!(
+        r"(?i)not logged in|failed to authenticate|disabled claude subscription access|please run /login|invalid api key|oauth token"
+    )
+});
+static CREDIT: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"(?i)credit balance (is )?too low|billing_error"));
+static BACKGROUND: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"(?i)^Background tasks still running\b"));
+static NAMES_RESET: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"(?i)\bresets?\b|\|[0-9]{10}\b"));
 
 pub struct Ends;
 
 impl Ends {
-    fn pattern(text: &str) -> Regex {
-        Regex::new(text).expect("a fixed pattern")
-    }
-
     pub fn split_lines(text: &str) -> Vec<&str> {
         let mut lines: Vec<&str> = text
             .split('\n')

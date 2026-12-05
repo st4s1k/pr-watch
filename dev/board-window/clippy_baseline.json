@@ -1,11 +1,4 @@
 {
-  "examples/show.rs": {
-    "clippy::expect_used": 1,
-    "clippy::unwrap_used": 9
-  },
-  "src/board.rs": {
-    "clippy::unwrap_used": 3
-  },
   "src/cards.rs": {
     "clippy::return_self_not_must_use": 9
   },
@@ -14,8 +7,7 @@
   },
   "src/checklog.rs": {
     "clippy::option_option": 1,
-    "clippy::return_self_not_must_use": 1,
-    "clippy::unwrap_used": 1
+    "clippy::return_self_not_must_use": 1
   },
   "src/clock.rs": {
     "clippy::many_single_char_names": 1
@@ -105,20 +97,11 @@
     "clippy::float_cmp": 1,
     "clippy::nonminimal_bool": 1
   },
-  "src/control/health.rs": {
-    "clippy::expect_used": 1
-  },
-  "src/control/holds.rs": {
-    "clippy::expect_used": 1
-  },
   "src/control/logs.rs": {
     "clippy::case_sensitive_file_extension_comparisons": 1
   },
   "src/control/start.rs": {
     "clippy::needless_for_each": 1
-  },
-  "src/control/status.rs": {
-    "clippy::expect_used": 1
   },
   "src/days.rs": {
     "clippy::float_cmp": 1
@@ -133,11 +116,7 @@
     "clippy::return_self_not_must_use": 1
   },
   "src/errors/cameback.rs": {
-    "clippy::expect_used": 2,
     "clippy::float_cmp": 1
-  },
-  "src/errors/runner.rs": {
-    "clippy::expect_used": 3
   },
   "src/errors/watch.rs": {
     "clippy::needless_for_each": 2
@@ -149,12 +128,9 @@
     "clippy::float_cmp": 1
   },
   "src/guard.rs": {
-    "clippy::expect_used": 3,
-    "clippy::match_same_arms": 1,
-    "clippy::unwrap_used": 1
+    "clippy::match_same_arms": 1
   },
   "src/held.rs": {
-    "clippy::expect_used": 1,
     "clippy::option_option": 1
   },
   "src/icons.rs": {
@@ -163,36 +139,17 @@
   "src/jobs.rs": {
     "clippy::single_match_else": 1
   },
-  "src/links.rs": {
-    "clippy::expect_used": 3
-  },
   "src/live.rs": {
     "clippy::case_sensitive_file_extension_comparisons": 2
   },
   "src/loadmeter.rs": {
     "clippy::float_cmp": 1
   },
-  "src/loops/batch.rs": {
-    "clippy::expect_used": 2
-  },
   "src/loops/buildrun.rs": {
-    "clippy::expect_used": 1,
     "clippy::struct_excessive_bools": 1
-  },
-  "src/loops/endwords.rs": {
-    "clippy::expect_used": 7
   },
   "src/loops/gate.rs": {
     "clippy::nonminimal_bool": 1
-  },
-  "src/loops/gatewait.rs": {
-    "clippy::expect_used": 1
-  },
-  "src/loops/pass.rs": {
-    "clippy::expect_used": 2
-  },
-  "src/loops/planfit.rs": {
-    "clippy::expect_used": 2
   },
   "src/loops/tests/prompts.rs": {
     "clippy::items_after_statements": 1
@@ -203,17 +160,11 @@
   "src/paths.rs": {
     "clippy::float_cmp": 1
   },
-  "src/pictures/neutral.rs": {
-    "clippy::unwrap_used": 6
-  },
   "src/progress/jobwords.rs": {
     "clippy::if_not_else": 1
   },
   "src/progress/lanerow.rs": {
     "clippy::if_not_else": 1
-  },
-  "src/progress/lines.rs": {
-    "clippy::expect_used": 1
   },
   "src/progress/mod.rs": {
     "clippy::ref_option": 1
@@ -221,72 +172,40 @@
   "src/progress/usagewords.rs": {
     "clippy::if_not_else": 1
   },
-  "src/queue/branch.rs": {
-    "clippy::expect_used": 2
-  },
-  "src/queue/checks.rs": {
-    "clippy::expect_used": 1
-  },
   "src/queue/mod.rs": {
     "clippy::case_sensitive_file_extension_comparisons": 3,
-    "clippy::expect_used": 2,
     "clippy::needless_for_each": 1
   },
   "src/queue/pairs.rs": {
-    "clippy::case_sensitive_file_extension_comparisons": 2,
-    "clippy::expect_used": 1
-  },
-  "src/queue/pictures.rs": {
-    "clippy::expect_used": 2
-  },
-  "src/queue/scrub.rs": {
-    "clippy::expect_used": 1
-  },
-  "src/queue/specs.rs": {
-    "clippy::expect_used": 1
+    "clippy::case_sensitive_file_extension_comparisons": 2
   },
   "src/queue/text.rs": {
-    "clippy::expect_used": 2,
     "clippy::implicit_hasher": 1
   },
   "src/reader/boards.rs": {
-    "clippy::expect_used": 2,
     "clippy::single_match_else": 1
   },
   "src/reader/buildcosts.rs": {
-    "clippy::expect_used": 1,
     "clippy::needless_for_each": 1
-  },
-  "src/reader/checklog.rs": {
-    "clippy::expect_used": 1
   },
   "src/reader/donegit.rs": {
     "clippy::case_sensitive_file_extension_comparisons": 1
   },
   "src/reader/errors.rs": {
-    "clippy::expect_used": 1,
     "clippy::needless_for_each": 2
   },
   "src/reader/flight.rs": {
     "clippy::nonminimal_bool": 1,
     "clippy::unnecessary_wraps": 1
   },
-  "src/reader/fold.rs": {
-    "clippy::expect_used": 1
-  },
-  "src/reader/hang.rs": {
-    "clippy::expect_used": 1
-  },
   "src/reader/items.rs": {
     "clippy::case_sensitive_file_extension_comparisons": 2,
     "clippy::ref_option": 1
   },
   "src/reader/jobs.rs": {
-    "clippy::expect_used": 4,
     "clippy::many_single_char_names": 1
   },
   "src/reader/lanes.rs": {
-    "clippy::expect_used": 1,
     "clippy::nonminimal_bool": 1
   },
   "src/reader/log.rs": {
@@ -302,7 +221,6 @@
     "clippy::needless_for_each": 1
   },
   "src/reader/parts.rs": {
-    "clippy::expect_used": 6,
     "clippy::single_match_else": 1
   },
   "src/reader/partsrow.rs": {
@@ -311,88 +229,41 @@
   "src/reader/procs.rs": {
     "clippy::implicit_hasher": 3
   },
-  "src/reader/queue.rs": {
-    "clippy::expect_used": 1
-  },
-  "src/reader/runner.rs": {
-    "clippy::expect_used": 1
-  },
   "src/reader/runners.rs": {
     "clippy::implicit_hasher": 2
   },
   "src/reader/sessions.rs": {
     "clippy::case_sensitive_file_extension_comparisons": 1
   },
-  "src/reader/ship.rs": {
-    "clippy::unwrap_used": 2
-  },
   "src/reader/shipped.rs": {
-    "clippy::expect_used": 1,
     "clippy::if_not_else": 1
   },
   "src/reader/shipping.rs": {
-    "clippy::expect_used": 1,
     "clippy::nonminimal_bool": 1
   },
-  "src/reader/stagelog.rs": {
-    "clippy::expect_used": 1
-  },
   "src/reader/stages.rs": {
-    "clippy::expect_used": 2,
     "clippy::return_self_not_must_use": 5
-  },
-  "src/reader/stuck.rs": {
-    "clippy::expect_used": 1
-  },
-  "src/reader/suitelog.rs": {
-    "clippy::expect_used": 1
-  },
-  "src/reader/systems.rs": {
-    "clippy::expect_used": 1
-  },
-  "src/restart.rs": {
-    "clippy::unwrap_used": 2
-  },
-  "src/run.rs": {
-    "clippy::unwrap_used": 6
   },
   "src/runners.rs": {
     "clippy::if_not_else": 1
   },
-  "src/session/agy.rs": {
-    "clippy::expect_used": 2
-  },
-  "src/session/company.rs": {
-    "clippy::expect_used": 1
-  },
   "src/session/end.rs": {
     "clippy::struct_excessive_bools": 1
-  },
-  "src/session/ends.rs": {
-    "clippy::expect_used": 1
   },
   "src/session/mod.rs": {
     "clippy::nonminimal_bool": 1
   },
-  "src/session/reset.rs": {
-    "clippy::expect_used": 2
-  },
   "src/sessionview.rs": {
-    "clippy::needless_for_each": 1,
-    "clippy::unwrap_used": 1
+    "clippy::needless_for_each": 1
   },
   "src/ship/cargo.rs": {
-    "clippy::case_sensitive_file_extension_comparisons": 2,
-    "clippy::expect_used": 4
+    "clippy::case_sensitive_file_extension_comparisons": 2
   },
   "src/ship/checked.rs": {
     "clippy::case_sensitive_file_extension_comparisons": 1
   },
   "src/ship/clash.rs": {
     "clippy::case_sensitive_file_extension_comparisons": 1
-  },
-  "src/ship/covered.rs": {
-    "clippy::expect_used": 2
   },
   "src/ship/flight.rs": {
     "clippy::if_not_else": 1
@@ -416,9 +287,6 @@
   "src/ship/world.rs": {
     "clippy::case_sensitive_file_extension_comparisons": 2
   },
-  "src/steps.rs": {
-    "clippy::expect_used": 1
-  },
   "src/tables.rs": {
     "clippy::needless_for_each": 1,
     "clippy::struct_excessive_bools": 1
@@ -429,18 +297,9 @@
   "src/tests/room.rs": {
     "clippy::unnecessary_wraps": 1
   },
-  "src/testsjob/bugs.rs": {
-    "clippy::expect_used": 2
-  },
-  "src/testsjob/item.rs": {
-    "clippy::expect_used": 1
-  },
   "src/testsjob/mod.rs": {
     "clippy::match_wildcard_for_single_variants": 1,
     "clippy::needless_for_each": 1
-  },
-  "src/testsjob/sonarlook.rs": {
-    "clippy::expect_used": 1
   },
   "src/testsjob/suite.rs": {
     "clippy::needless_for_each": 1
@@ -448,31 +307,14 @@
   "src/tips.rs": {
     "clippy::single_match_else": 1
   },
-  "src/toolsland/mod.rs": {
-    "clippy::expect_used": 1
-  },
   "src/toolsland/versionclash.rs": {
-    "clippy::comparison_chain": 1,
-    "clippy::expect_used": 2
+    "clippy::comparison_chain": 1
   },
   "src/toolsland/world.rs": {
     "clippy::needless_for_each": 1
   },
-  "src/tray/app.rs": {
-    "clippy::expect_used": 1
-  },
   "src/watchdog/look.rs": {
-    "clippy::expect_used": 1,
     "clippy::struct_excessive_bools": 1
-  },
-  "src/watchdog/trouble.rs": {
-    "clippy::expect_used": 1
-  },
-  "src/whatsnew.rs": {
-    "clippy::expect_used": 1
-  },
-  "src/window.rs": {
-    "clippy::expect_used": 1
   },
   "src/zigzag.rs": {
     "clippy::float_cmp": 3,

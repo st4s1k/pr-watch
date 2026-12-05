@@ -4,13 +4,12 @@ use regex::Regex;
 use serde_json::{json, Value};
 use std::sync::LazyLock;
 
-static OWN: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^(stopped|bugs-stopped|failed):").expect("a fixed pattern"));
-static CLOCK: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^[0-9]{2}:[0-9]{2}$").expect("a fixed pattern"));
-static FULL: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^([0-9]{4}-[0-9]{2}-[0-9]{2}) ([0-9]{2}:[0-9]{2})$").expect("a fixed pattern")
-});
+static OWN: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^(stopped|bugs-stopped|failed):"));
+static CLOCK: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^[0-9]{2}:[0-9]{2}$"));
+static FULL: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^([0-9]{4}-[0-9]{2}-[0-9]{2}) ([0-9]{2}:[0-9]{2})$"));
 
 pub struct RunnerErrors;
 

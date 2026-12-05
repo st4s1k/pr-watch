@@ -331,10 +331,12 @@ impl SessionState for Real {
         }
     }
 
-    fn item_session(&self, folder: &str, title: &str, answer: &str) {
+    fn item_session(&self, folder: &str, title: &str, answer: &str, step: Step) {
         let tools = self.tools().to_path_buf();
-        itemcosts::started_now(&tools, folder, title, answer, |size| {
-            let set = self.settings("build", size);
+        itemcosts::started_now(&tools, folder, title, answer, step, |size| {
+            let set = self
+                .settings_of(&step, "build", size)
+                .unwrap_or_else(|| self.settings("build", size));
             (set.model, set.effort)
         });
     }

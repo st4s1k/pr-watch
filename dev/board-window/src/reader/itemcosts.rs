@@ -1,6 +1,7 @@
 use super::buildcosts::{self, Built};
 use super::items::Item;
 use super::ship::ShipTimes;
+use super::sources::Step;
 use super::usage;
 use super::Kept;
 use crate::cmds::devhome::DevHome;
@@ -21,14 +22,15 @@ pub struct Spent<'a> {
 }
 
 impl Spent<'_> {
-    pub fn estimate(&self, size: &str, kind: &str, by: (&str, &str)) -> Option<f64> {
-        estimate(self.items, self.built, size, kind, by)
+    pub fn estimate(&self, source: Step, size: &str, kind: &str, by: (&str, &str)) -> Option<f64> {
+        estimate(self.items, self.built, source, size, kind, by)
     }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 #[serde(default)]
 pub struct ItemCost {
+    pub source: String,
     pub size: String,
     pub kind: String,
     pub lane: String,
@@ -36,9 +38,23 @@ pub struct ItemCost {
     pub shipped: String,
     pub estimate_units: Option<f64>,
     pub estimate_pct: Option<f64>,
+    pub estimate_usd: Option<f64>,
+    pub estimate_quota_pct: Option<f64>,
     pub real_units: Option<f64>,
     pub real_pct: Option<f64>,
+    pub real_usd: Option<f64>,
+    pub real_quota_pct: Option<f64>,
     pub sessions: Vec<String>,
+}
+
+impl ItemCost {
+    pub fn step(&self) -> Step {
+        if self.source.is_empty() {
+            Step::Subscription
+        } else {
+            Step::parse(&self.source).unwrap_or(Step::Subscription)
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
@@ -49,6 +65,12 @@ pub struct SizeRow {
     pub real: String,
 }
 
+pub struct StartCost {
+    pub units: Option<f64>,
+    pub unit: Option<f64>,
+    pub usd: Option<f64>,
+}
+
 pub fn start(
     rec: &mut Costs,
     item: &Item,
@@ -57,15 +79,43 @@ pub fn start(
     unit: Option<f64>,
     now: Timestamp,
 ) {
+    start_on(
+        rec,
+        Step::Subscription,
+        item,
+        answer,
+        StartCost {
+            units: estimate,
+            unit,
+            usd: None,
+        },
+        now,
+    );
+}
+
+pub fn start_on(
+    rec: &mut Costs,
+    source: Step,
+    item: &Item,
+    answer: &str,
+    cost: StartCost,
+    now: Timestamp,
+) {
     let row = rec.entry(item.id.clone()).or_insert_with(|| ItemCost {
+        source: source.word().into(),
         size: item.size.word().into(),
         kind: item.kind.word().into(),
         lane: item.lane.clone(),
         started: now.to_string(),
-        estimate_units: estimate,
-        estimate_pct: estimate
-            .zip(unit)
-            .map(|(e, u)| buildcosts::window_pct(e, u)),
+        estimate_units: cost.units,
+        estimate_pct: (source == Step::Subscription)
+            .then(|| {
+                cost.units
+                    .zip(cost.unit)
+                    .map(|(e, u)| buildcosts::window_pct(e, u))
+            })
+            .flatten(),
+        estimate_usd: cost.usd,
         ..ItemCost::default()
     });
     push(row, answer);
@@ -108,13 +158,14 @@ pub fn ship(
 pub fn estimate(
     rec: &Costs,
     built: &[Built],
+    source: Step,
     size: &str,
     kind: &str,
     by: (&str, &str),
 ) -> Option<f64> {
     let mut done: Vec<&ItemCost> = rec
         .values()
-        .filter(|r| !r.shipped.is_empty() && measured(r.real_units).is_some())
+        .filter(|r| r.step() == source && !r.shipped.is_empty() && measured(r.real_units).is_some())
         .collect();
     done.sort_by(|a, b| a.shipped.cmp(&b.shipped));
     let est = (0..3)
@@ -127,11 +178,51 @@ pub fn estimate(
             buildcosts::middle(&xs)
         })
         .map(|m| buildcosts::round(m, 2))
-        .or_else(|| buildcosts::expected(built, size, kind, by));
+        .or_else(|| buildcosts::expected(built, source, size, kind, by));
     let Some(floor) = size_floor(&done, size) else {
         return est;
     };
     Some(est.map_or(floor, |e| e.max(floor)))
+}
+
+pub fn estimate_usd(
+    rec: &Costs,
+    built: &[Built],
+    source: Step,
+    size: &str,
+    kind: &str,
+    by: (&str, &str),
+) -> Option<f64> {
+    let mut done: Vec<&ItemCost> = rec
+        .values()
+        .filter(|r| r.step() == source && !r.shipped.is_empty() && measured(r.real_usd).is_some())
+        .collect();
+    done.sort_by(|a, b| a.shipped.cmp(&b.shipped));
+    let from_items = (0..3)
+        .find_map(|level| {
+            let xs: Vec<f64> = done
+                .iter()
+                .filter(|r| buildcosts::like((&r.size, &r.kind), size, kind, level))
+                .filter_map(|r| r.real_usd)
+                .collect();
+            buildcosts::middle(&xs)
+        })
+        .map(|m| buildcosts::round(m, 2));
+    if from_items.is_some() {
+        return from_items;
+    }
+    let from_built: Vec<Built> = built
+        .iter()
+        .filter(|b| b.source == source)
+        .filter_map(|b| {
+            let usd = b.usd.filter(|u| *u > 0.0)?;
+            Some(Built {
+                units: usd,
+                ..b.clone()
+            })
+        })
+        .collect();
+    buildcosts::expected(&from_built, source, size, kind, by)
 }
 
 const SHOWN: usize = 30;
@@ -294,9 +385,10 @@ pub fn started_now(
     folder: &str,
     title: &str,
     answer: &str,
+    source: Step,
     by: impl FnOnce(&str) -> (String, String),
 ) {
-    let _ = locked(tools, || started(tools, folder, title, answer, by));
+    let _ = locked(tools, || started(tools, folder, title, answer, source, by));
 }
 
 fn locked(tools: &Path, work: impl FnOnce()) -> Result<(), crate::error::Error> {
@@ -308,6 +400,7 @@ fn started(
     folder: &str,
     title: &str,
     answer: &str,
+    source: Step,
     by: impl FnOnce(&str) -> (String, String),
 ) {
     let mut kept = Kept::default();
@@ -318,20 +411,58 @@ fn started(
     let now = Timestamp::now();
     let answer = name_of(answer);
     if rec.contains_key(&item.id) {
-        start(&mut rec, &item, &answer, None, None, now);
+        start_on(
+            &mut rec,
+            source,
+            &item,
+            &answer,
+            StartCost {
+                units: None,
+                unit: None,
+                usd: None,
+            },
+            now,
+        );
     } else {
         let claude = crate::cmds::files::claude_dir();
         let built = buildcosts::read(&mut kept, tools, &claude);
         let (model, effort) = by(item.size.word());
-        let estimate = estimate(
+        let est = estimate(
             &rec,
             &built,
+            source,
             item.size.word(),
             item.kind.word(),
             (&model, &effort),
         );
-        let unit = week_unit(&mut kept, tools);
-        start(&mut rec, &item, &answer, estimate, unit, now);
+        let est_usd = source
+            .is_api()
+            .then(|| {
+                estimate_usd(
+                    &rec,
+                    &built,
+                    source,
+                    item.size.word(),
+                    item.kind.word(),
+                    (&model, &effort),
+                )
+            })
+            .flatten();
+        let unit = (source == Step::Subscription)
+            .then(|| week_unit(&mut kept, tools))
+            .flatten();
+        start_on(
+            &mut rec,
+            source,
+            &item,
+            &answer,
+            StartCost {
+                units: est,
+                unit,
+                usd: est_usd,
+            },
+            now,
+        );
     }
     save(tools, &rec);
 }
@@ -359,19 +490,60 @@ pub fn shipped_now(tools: &Path, id: &str) {
 fn shipped(tools: &Path, id: &str) {
     let mut kept = Kept::default();
     let mut rec = read(&mut kept, tools);
-    if !rec.contains_key(id) {
+    let Some(row) = rec.get(id) else {
         return;
-    }
+    };
+    let source = row.step();
+    let sessions = row.sessions.clone();
     let answers = DevHome::of(tools).join("sessions");
     let claude = crate::cmds::files::claude_dir();
-    let unit = week_unit(&mut kept, tools);
-    let sid_of = |name: &str| {
-        buildcosts::last_line(
+    let brain = buildcosts::brain_dir();
+    let unit = (source == Step::Subscription)
+        .then(|| week_unit(&mut kept, tools))
+        .flatten();
+    let mut seen = std::collections::HashSet::new();
+    let mut all_units = Vec::new();
+    let mut total_usd = 0.0;
+    let mut has_usd = false;
+    let mut missing = false;
+    for name in &sessions {
+        let answer = answers.join(name);
+        if buildcosts::infer_source(name, &answer, "", "", "") != source {
+            continue;
+        }
+        let sid = buildcosts::last_line(
             &std::fs::read_to_string(answers.join(format!("{name}.sid"))).unwrap_or_default(),
-        )
-    };
-    let units = |sid: &str| buildcosts::units_of(&buildcosts::logs(&claude, sid));
-    ship(&mut rec, id, Timestamp::now(), unit, &sid_of, &units);
+        );
+        if sid.is_empty() || !seen.insert(sid) {
+            continue;
+        }
+        let model = std::fs::read_to_string(answers.join(format!("{name}.source")))
+            .ok()
+            .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+            .and_then(|j| j["model"].as_str().map(str::to_string))
+            .unwrap_or_default();
+        match buildcosts::session_cost(&mut kept, &answer, &claude, &brain, source, &model) {
+            Some((u, d)) => {
+                all_units.push(u);
+                if let Some(d) = d {
+                    total_usd += d;
+                    has_usd = true;
+                }
+            }
+            None => missing = true,
+        }
+    }
+    if let Some(row) = rec.get_mut(id) {
+        row.shipped = Timestamp::now().to_string();
+        row.real_units = (!missing && !all_units.is_empty())
+            .then(|| buildcosts::round(all_units.iter().sum(), 2));
+        row.real_pct = row
+            .real_units
+            .zip(unit)
+            .map(|(r, u)| buildcosts::window_pct(r, u));
+        row.real_usd =
+            (source.is_api() && !missing && has_usd).then(|| buildcosts::round(total_usd, 4));
+    }
     save(tools, &rec);
 }
 

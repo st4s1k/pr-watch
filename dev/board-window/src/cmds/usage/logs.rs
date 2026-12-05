@@ -60,6 +60,32 @@ impl<'a> Logs<'a> {
         out
     }
 
+    pub fn agy_replies(text: &str) -> Vec<Reply> {
+        let mut seen = HashSet::new();
+        let mut out = Vec::new();
+        for line in text.lines().filter(|l| l.contains("PLANNER_RESPONSE")) {
+            let Ok(row) = serde_json::from_str::<Value>(line) else {
+                continue;
+            };
+            if row["type"].as_str() != Some("PLANNER_RESPONSE") {
+                continue;
+            }
+            let at = row["created_at"].as_str().unwrap_or("");
+            if !row["step_index"].is_null()
+                && !seen.insert((row["step_index"].to_string(), at.to_string()))
+            {
+                continue;
+            }
+            let output = row.get("output_tokens").cloned().unwrap_or(json!(0));
+            out.push((
+                at.to_string(),
+                crate::reader::transcripts::agy_units(&row),
+                output,
+            ));
+        }
+        out
+    }
+
     pub(crate) fn under(dir: &Path, found: &mut Vec<PathBuf>) {
         let Ok(entries) = fs::read_dir(dir) else {
             return;

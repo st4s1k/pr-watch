@@ -18,6 +18,12 @@ pub fn claude_dir() -> PathBuf {
         )
 }
 
+pub fn agy_brain_dir(home: &Path) -> PathBuf {
+    std::env::var_os("PRW_AGY_BRAIN")
+        .filter(|v| !v.is_empty())
+        .map_or_else(|| home.join(".gemini/antigravity-cli/brain"), PathBuf::from)
+}
+
 pub fn alive(pid: i32) -> bool {
     unsafe {
         libc::kill(pid, 0) == 0

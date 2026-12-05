@@ -399,22 +399,46 @@ fn three_s_bug_builds_give_their_middle_cost() {
         built(5.0, "M", "feature", Some(50.0)),
     ];
     assert_eq!(
-        expected(&all, "S", "bug", ("", "")),
+        expected(
+            &all,
+            prw_dev::reader::sources::Step::Subscription,
+            "S",
+            "bug",
+            ("", "")
+        ),
         Some(2.0),
         "the middle of its size and kind"
     );
     assert_eq!(
-        expected(&all, "S", "docs", ("", "")),
+        expected(
+            &all,
+            prw_dev::reader::sources::Step::Subscription,
+            "S",
+            "docs",
+            ("", "")
+        ),
         Some(2.0),
         "no S docs build: its size"
     );
     assert_eq!(
-        expected(&all, "M", "bug", ("", "")),
+        expected(
+            &all,
+            prw_dev::reader::sources::Step::Subscription,
+            "M",
+            "bug",
+            ("", "")
+        ),
         Some(5.0),
         "no M bug build: its size"
     );
     assert_eq!(
-        expected(&all, "L", "bug", ("", "")),
+        expected(
+            &all,
+            prw_dev::reader::sources::Step::Subscription,
+            "L",
+            "bug",
+            ("", "")
+        ),
         Some(2.5),
         "no L build at all: all builds"
     );
@@ -424,7 +448,16 @@ fn three_s_bug_builds_give_their_middle_cost() {
         None,
         "never of all builds: an M is not an S"
     );
-    assert_eq!(expected(&[], "S", "bug", ("", "")), None);
+    assert_eq!(
+        expected(
+            &[],
+            prw_dev::reader::sources::Step::Subscription,
+            "S",
+            "bug",
+            ("", "")
+        ),
+        None
+    );
     let t = Tools::new("nobuild");
     t.item("bugs", "a", json!({"kind": "bug"}));
     let rows = lane(&t, "bugs", &[], &no_prices());
@@ -1136,7 +1169,15 @@ fn expected_takes_the_item_s_model_and_effort_first() {
         by_model(4.0, "sonnet", "medium"),
         by_model(8.0, "opus", "high"),
     ];
-    let of = |by| expected(&all, "S", "bug", by);
+    let of = |by| {
+        expected(
+            &all,
+            prw_dev::reader::sources::Step::Subscription,
+            "S",
+            "bug",
+            by,
+        )
+    };
     assert_eq!(of(("sonnet", "high")), Some(2.0));
     assert_eq!(of(("sonnet", "xhigh")), Some(3.0));
     assert_eq!(of(("opus", "low")), Some(8.0));
@@ -1144,7 +1185,15 @@ fn expected_takes_the_item_s_model_and_effort_first() {
 
 #[test]
 fn builds_of_another_model_are_priced_by_the_ratio() {
-    let of = |b: &Built| expected(std::slice::from_ref(b), "S", "bug", ("opus", "high"));
+    let of = |b: &Built| {
+        expected(
+            std::slice::from_ref(b),
+            prw_dev::reader::sources::Step::Subscription,
+            "S",
+            "bug",
+            ("opus", "high"),
+        )
+    };
     assert_eq!(of(&by_model(2.0, "sonnet", "high")), Some(4.0));
     assert_eq!(of(&by_model(2.0, "", "")), Some(2.0));
     assert_eq!(ratio("opus", "sonnet"), 2.0);

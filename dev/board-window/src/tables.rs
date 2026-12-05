@@ -80,6 +80,7 @@ pub enum PauseMark {
     Yours,
 }
 
+#[derive(Clone, Copy)]
 pub struct Table<'a> {
     pub key: &'a str,
     pub columns: &'a [Col<'a>],
@@ -364,7 +365,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                         ctx.layer_painter(res.layer_id)
                             .rect_filled(res.rect, 0.0, fill);
                     }
-                    RowMenu::menu(res.clone(), b, &t, r);
+                    RowMenu::menu(&res, b, &t, r);
                     DragRow::run(&res, b, &t, &rows, i);
                     let pitch = res.rect.with_max_y(res.rect.max.y + gap);
                     if res

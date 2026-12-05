@@ -256,7 +256,7 @@ pub struct Options {
     pub help: bool,
 }
 
-fn wrong(why: String) -> Error {
+fn wrong(why: &str) -> Error {
     Error::Usage(format!("{USAGE}\nside-by-side: error: {why}"))
 }
 
@@ -267,12 +267,12 @@ fn integer(flag: &str, value: &str) -> Result<i64, Error> {
     text.parse()
         .ok()
         .filter(|_| ok)
-        .ok_or_else(|| wrong(format!("argument {flag}: invalid int value: '{value}'")))
+        .ok_or_else(|| wrong(&format!("argument {flag}: invalid int value: '{value}'")))
 }
 
 fn scale(flag: &str, value: &str) -> Result<u32, Error> {
     u32::try_from(integer(flag, value)?)
-        .map_err(|_| wrong(format!("argument {flag}: invalid int value: '{value}'")))
+        .map_err(|_| wrong(&format!("argument {flag}: invalid int value: '{value}'")))
 }
 
 pub fn parse(args: &[String], config: &str) -> Result<Options, Error> {
@@ -305,7 +305,7 @@ pub fn parse(args: &[String], config: &str) -> Result<Options, Error> {
                     None => {
                         at += 1;
                         args.get(at - 1).map(String::as_str).ok_or_else(|| {
-                            wrong(format!("argument {flag}: expected one argument"))
+                            wrong(&format!("argument {flag}: expected one argument"))
                         })?
                     }
                 };
@@ -321,7 +321,7 @@ pub fn parse(args: &[String], config: &str) -> Result<Options, Error> {
                 }
             }
             _ if arg.starts_with('-') && arg != "-" => {
-                return Err(wrong(format!("unrecognized arguments: {arg}")))
+                return Err(wrong(&format!("unrecognized arguments: {arg}")))
             }
             _ => given.push(arg),
         }
@@ -335,13 +335,13 @@ pub fn parse(args: &[String], config: &str) -> Result<Options, Error> {
         .chain((!out).then_some("--out"))
         .collect();
     if !missing.is_empty() {
-        return Err(wrong(format!(
+        return Err(wrong(&format!(
             "the following arguments are required: {}",
             missing.join(", ")
         )));
     }
     if given.len() > 2 {
-        return Err(wrong(format!(
+        return Err(wrong(&format!(
             "unrecognized arguments: {}",
             given[2..].join(" ")
         )));

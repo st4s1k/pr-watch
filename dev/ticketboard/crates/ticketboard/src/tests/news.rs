@@ -54,10 +54,10 @@ fn with_pr(number: u64, change: impl Fn(&mut Pr)) -> Vec<Subtask> {
     subtasks
 }
 
-fn checks(list: Vec<Check>, head: &str) -> Vec<Subtask> {
+fn checks(list: &[Check], head: &str) -> Vec<Subtask> {
     with_pr(152, |p| {
         p.head = head.to_string();
-        p.checks = list.clone();
+        p.checks = list.to_vec();
     })
 }
 
@@ -75,7 +75,7 @@ fn one(key: &str, line: &str, quiet: bool) -> (String, String, bool) {
 
 #[test]
 fn a_required_check_red_on_a_head_gives_one_item_with_its_job_link() {
-    let got = ci_of(&checks(vec![red()], &head()));
+    let got = ci_of(&checks(&[red()], &head()));
     let line = format!("{LEAD}test on 1edced6: red ({JOB})");
     assert_eq!(
         got,
@@ -85,17 +85,17 @@ fn a_required_check_red_on_a_head_gives_one_item_with_its_job_link() {
 
 #[test]
 fn green_gives_a_quiet_item_a_new_head_gives_another_and_a_skipped_one_says_skipped() {
-    let green = ci_of(&checks(vec![check("test", "pass", true)], &head()));
+    let green = ci_of(&checks(&[check("test", "pass", true)], &head()));
     let line = format!("{LEAD}test on 1edced6: green");
     assert_eq!(
         green,
         [one(&format!("{PAGE} 1edced6 test green"), &line, true)]
     );
     let head2 = format!("9bc0d3e{}", "b".repeat(33));
-    let next = ci_of(&checks(vec![check("test", "pass", true)], &head2));
+    let next = ci_of(&checks(&[check("test", "pass", true)], &head2));
     assert_eq!(next[0].0, format!("{PAGE} 9bc0d3e test green"));
     assert_eq!(next[0].1, format!("{LEAD}test on 9bc0d3e: green"));
-    let skipped = ci_of(&checks(vec![check("test", "skipping", true)], &head2));
+    let skipped = ci_of(&checks(&[check("test", "skipping", true)], &head2));
     assert_eq!(skipped[0].0, format!("{PAGE} 9bc0d3e test skipped"));
     assert_eq!(skipped[0].1, format!("{LEAD}test on 9bc0d3e: skipped"));
 }
@@ -108,18 +108,18 @@ fn only_a_check_github_marks_required_is_told_pending_and_cancelled_are_not() {
         check("lint", "cancel", true),
         check("scan", "pass", false),
     ];
-    assert_eq!(ci_of(&checks(list.clone(), &head())), []);
+    assert_eq!(ci_of(&checks(&list, &head())), []);
     let mut more = list;
     more.push(check("build", "fail", true));
-    let got = ci_of(&checks(more, &head()));
+    let got = ci_of(&checks(&more, &head()));
     assert_eq!(got.len(), 1);
     assert_eq!(got[0].1, format!("{LEAD}build on 1edced6: red ({JOB})"));
 }
 
 #[test]
 fn stale_main_a_status_has_its_own_words_and_the_prs_page_stale_main_a_job_is_another_check() {
-    let both = vec![stale("fail", MOVED), check("stale-main", "pass", true)];
-    let got = ci_of(&checks(both, &head()));
+    let both = [stale("fail", MOVED), check("stale-main", "pass", true)];
+    let got = ci_of(&checks(&both, &head()));
     assert_eq!(
         got,
         [
@@ -136,10 +136,10 @@ fn stale_main_a_status_has_its_own_words_and_the_prs_page_stale_main_a_job_is_an
         ]
     );
     let moved = "main moved to d00d1e5: update this branch so the checks run on it";
-    let again = ci_of(&checks(vec![stale("fail", moved)], &head()));
+    let again = ci_of(&checks(&[stale("fail", moved)], &head()));
     assert_eq!(again[0].0, format!("{PAGE} 1edced6 Stale main@d00d1e5 red"));
     let latest = ci_of(&checks(
-        vec![stale("pass", "Checks run on the latest main (d00d1e5)")],
+        &[stale("pass", "Checks run on the latest main (d00d1e5)")],
         &head(),
     ));
     assert_eq!(
@@ -170,7 +170,7 @@ fn the_main_of_a_stale_main_note_is_its_first_seven_letters_in_either_form() {
 fn no_head_and_no_deploy_gives_no_ci_pending_alone_gives_none_to_tell() {
     assert_eq!(ci(&board(&Fake::new(), "").subtasks), None);
     assert_eq!(
-        ci_of(&checks(vec![check("build", "pending", true)], &head())),
+        ci_of(&checks(&[check("build", "pending", true)], &head())),
         []
     );
 }
@@ -185,7 +185,7 @@ fn a_closed_or_merged_pr_is_told_no_checks_and_a_check_with_no_head_is_not_keyed
         });
         assert_eq!(ci_of(&subtasks), []);
     }
-    let headless = checks(vec![red()], "");
+    let headless = checks(&[red()], "");
     assert_eq!(ci(&headless), None);
 }
 
@@ -273,9 +273,9 @@ fn thread() -> PrSay {
     )
 }
 
-fn says(list: Vec<PrSay>, state: &str) -> Vec<Subtask> {
+fn says(list: &[PrSay], state: &str) -> Vec<Subtask> {
     with_pr(152, |p| {
-        p.said = list.clone();
+        p.said = list.to_vec();
         p.state = state.to_string();
     })
 }
@@ -291,7 +291,7 @@ const THREAD: &str = "PR #152 in acme-invoices (ABC-102: Publish revision from i
 
 #[test]
 fn a_new_thread_gives_one_item_a_reply_is_another_key_an_answered_one_is_gone() {
-    let got = comments(&says(vec![thread()], "OPEN"));
+    let got = comments(&says(&[thread()], "OPEN"));
     assert_eq!(lines(&got), [("C1", THREAD)]);
     let reply = say(
         "C2",
@@ -302,11 +302,8 @@ fn a_new_thread_gives_one_item_a_reply_is_another_key_an_answered_one_is_gone() 
         "Why null?",
         "https://github.example/c1",
     );
-    assert_eq!(
-        lines(&comments(&says(vec![reply], "OPEN"))),
-        [("C2", THREAD)]
-    );
-    assert_eq!(comments(&says(vec![], "OPEN")), []);
+    assert_eq!(lines(&comments(&says(&[reply], "OPEN"))), [("C2", THREAD)]);
+    assert_eq!(comments(&says(&[], "OPEN")), []);
 }
 
 #[test]
@@ -340,7 +337,7 @@ fn the_other_kinds_name_the_pr_the_author_the_first_words_and_the_id_with_its_li
             "https://github.example/k3",
         ),
     ];
-    let got = comments(&says(list, "OPEN"));
+    let got = comments(&says(&list, "OPEN"));
     assert_eq!(
         lines(&got),
         [
@@ -353,7 +350,7 @@ fn the_other_kinds_name_the_pr_the_author_the_first_words_and_the_id_with_its_li
 
 #[test]
 fn a_merged_pr_is_told_no_comments() {
-    assert_eq!(comments(&says(vec![thread()], "MERGED")), []);
+    assert_eq!(comments(&says(&[thread()], "MERGED")), []);
 }
 
 fn open_pr_count(subtasks: &[Subtask]) -> usize {
@@ -472,7 +469,7 @@ fn me(name: &str) -> Option<Me> {
 
 #[test]
 fn an_own_session_gives_no_ci_and_no_comments() {
-    let subtasks = checks(vec![red()], &head());
+    let subtasks = checks(&[red()], &head());
     for name in ["plan-ABC-100-invoices", "build-ABC-100"] {
         let got = json(&subtasks, &me(name));
         assert_eq!((&got["ci"], &got["comments"]), (&json!(null), &json!(null)));
@@ -501,7 +498,7 @@ fn no_pr_with_a_head_or_a_deploy_gives_no_ci() {
 
 #[test]
 fn an_item_is_its_key_and_line_and_quiet_only_when_it_is() {
-    let subtasks = checks(vec![red(), check("build", "pass", true)], &head());
+    let subtasks = checks(&[red(), check("build", "pass", true)], &head());
     let got = json(&subtasks, &me("ABC-100"));
     assert_eq!(
         got["ci"],

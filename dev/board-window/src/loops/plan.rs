@@ -168,7 +168,7 @@ impl PlanBuild {
         end
     }
 
-    fn resume(b: &mut dyn Build, fit: &PlanFit, kept: Kept, ask: &mut Ask) -> End {
+    fn resume(b: &mut dyn Build, fit: &PlanFit, kept: &Kept, ask: &mut Ask) -> End {
         let (left, stage) = if kept.finds == 0 {
             ("its review left".to_string(), "building again")
         } else {
@@ -186,8 +186,8 @@ impl PlanBuild {
         let plan = b.read(&file).trim().to_string();
         let size = b.size();
         b.stage(stage);
-        let task = b.build_task(&plan) + &Self::resume_note(&kept);
-        Self::keep(b, &kept);
+        let task = b.build_task(&plan) + &Self::resume_note(kept);
+        Self::keep(b, kept);
         let mut end = b.session(&task, "build", &size, ask);
         if end.result.starts_with("READY") && b.reviewed(&size) {
             end = Self::review_rounds(b, fit, (&plan, &size), end, ask, kept.round);
@@ -205,7 +205,7 @@ impl PlanBuild {
             if !b.fresh(true) {
                 return None;
             }
-            return Some(Self::resume(b, &fit, kept, &mut ask));
+            return Some(Self::resume(b, &fit, &kept, &mut ask));
         }
         loop {
             if !b.fresh(first) {

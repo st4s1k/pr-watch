@@ -56,8 +56,11 @@ impl World {
     fn record(&self, pid: &str, sid: &str, cwd: &Path, more: Value) {
         let mut r = json!({"pid": pid.parse::<u64>().unwrap(), "sessionId": sid, "cwd": cwd, "startedAt": 1_000_000_u64,
             "kind": "interactive", "status": "idle"});
-        for (k, v) in more.as_object().unwrap() {
-            r[k] = v.clone();
+        let Value::Object(map) = more else {
+            panic!("more is not an object");
+        };
+        for (k, v) in map {
+            r[k] = v;
         }
         self.claude_file(&format!("sessions/{pid}.json"), &r.to_string());
     }

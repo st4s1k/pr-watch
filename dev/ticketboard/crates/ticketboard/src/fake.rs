@@ -93,14 +93,18 @@ impl Fake {
 
     pub fn with(&self, facts: Value, files: Value) -> Fake {
         let mut copy = self.clone();
-        for (key, value) in facts.as_object().into_iter().flatten() {
-            copy.facts[key] = value.clone();
+        if let Value::Object(facts) = facts {
+            for (key, value) in facts {
+                copy.facts[key] = value;
+            }
         }
-        for (path, text) in files.as_object().into_iter().flatten() {
-            if let Some(text) = text.as_str() {
-                copy.files.insert(path.clone(), text.to_string());
-            } else {
-                copy.files.remove(path);
+        if let Value::Object(files) = files {
+            for (path, text) in files {
+                if let Value::String(text) = text {
+                    copy.files.insert(path, text);
+                } else {
+                    copy.files.remove(&path);
+                }
             }
         }
         copy

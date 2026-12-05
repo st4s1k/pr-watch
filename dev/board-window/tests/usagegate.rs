@@ -37,7 +37,7 @@ fn has(said: &str, part: &str) {
 fn calendar_waits_over_the_line_and_says_when() {
     let c = Case::new("gate-calendar");
     let reset = now() + 7 * DAY / 2;
-    c.write("state", "gate.json", json!({"points": 0}));
+    c.write("state", "gate.json", &json!({"points": 0}));
     c.reading(49.0, reset, Value::Null);
     assert_eq!(c.gate(&[]), (0, String::new()));
     c.reading(55.0, reset, Value::Null);
@@ -64,9 +64,9 @@ fn calendar_waits_over_the_line_and_says_when() {
 fn a_fall_never_moves_the_calendar_so_builds_go_on_under_it() {
     let c = Case::new("gate-fall");
     let reset = now() + 7 * DAY / 2;
-    c.write("state", "gate.json", json!({"points": 0}));
+    c.write("state", "gate.json", &json!({"points": 0}));
     c.log("x", "s", &[(now() - 2 * DAY, 100000.0)]);
-    c.write("state", "usage-refill.json", json!({"at": iso(now() - HOUR), "week_reset": iso(reset), "falls": [{"at": iso(now() - HOUR), "before": 80.0, "after": 32.0}]}));
+    c.write("state", "usage-refill.json", &json!({"at": iso(now() - HOUR), "week_reset": iso(reset), "falls": [{"at": iso(now() - HOUR), "before": 80.0, "after": 32.0}]}));
     c.reading(32.0, reset, Value::Null);
     assert_eq!(
         c.gate(&[]),
@@ -84,7 +84,7 @@ fn a_fall_never_moves_the_calendar_so_builds_go_on_under_it() {
 fn the_fit_check_counts_the_builds_running() {
     let c = Case::new("gate-fit");
     let (reset, start) = (now() + 7 * DAY / 2, now() - 7 * DAY / 2);
-    c.write("state", "gate.json", json!({"points": 0, "resume": false}));
+    c.write("state", "gate.json", &json!({"points": 0, "resume": false}));
     c.reading(49.7, reset, Value::Null);
     assert_eq!(
         c.gate(&["--cost", "0.2", "--running", "0"]),
@@ -123,7 +123,7 @@ fn the_fit_check_counts_the_builds_running() {
 #[test]
 fn the_last_12_hours_never_wait() {
     let c = Case::new("gate-free");
-    c.write("state", "gate.json", json!({"points": 0}));
+    c.write("state", "gate.json", &json!({"points": 0}));
     c.reading(99.0, now() + 6 * HOUR, Value::Null);
     assert_eq!(c.gate(&[]), (0, String::new()));
     assert_eq!(
@@ -135,7 +135,7 @@ fn the_last_12_hours_never_wait() {
 #[test]
 fn todays_override_lifts_the_calendar() {
     let c = Case::new("gate-override");
-    c.write("state", "gate.json", json!({"points": 0}));
+    c.write("state", "gate.json", &json!({"points": 0}));
     c.reading(55.0, now() + 7 * DAY / 2, Value::Null);
     assert_eq!(c.gate(&[]).0, 2);
     fs::write(
@@ -154,16 +154,16 @@ fn points_count_only_without_gate_json() {
     c.reading(55.0, now() + 7 * DAY / 2, Value::Null);
     assert_eq!(c.gate(&["0"]).0, 2);
     assert_eq!(c.gate(&["10"]), (0, String::new()));
-    c.write("state", "gate.json", json!({}));
+    c.write("state", "gate.json", &json!({}));
     assert_eq!(c.gate(&["10"]), (0, String::new()));
-    c.write("state", "gate.json", json!({"points": 0}));
+    c.write("state", "gate.json", &json!({"points": 0}));
     assert_eq!(c.gate(&["10"]).0, 2);
 }
 
 #[test]
 fn no_week_known_is_no_wait() {
     let c = Case::new("gate-noweek");
-    c.write("state", "gate.json", json!({"points": 0}));
+    c.write("state", "gate.json", &json!({"points": 0}));
     assert_eq!(c.gate(&[]), (0, String::new()));
 }
 
@@ -174,7 +174,7 @@ fn workdays_wait_over_100_less_the_measured_reserve() {
     c.write(
         "state",
         "gate.json",
-        json!({"mode": "workdays", "keep_day": 8}),
+        &json!({"mode": "workdays", "keep_day": 8}),
     );
     c.reading(50.5, reset, Value::Null);
     let (code, words) = c.gate(&["--cost", "1"]);
@@ -194,7 +194,7 @@ fn workdays_with_no_own_use_keep_the_monday_step() {
     c.write(
         "state",
         "gate.json",
-        json!({"mode": "workdays", "keep_day": 8}),
+        &json!({"mode": "workdays", "keep_day": 8}),
     );
     c.reading(0.0, reset, Value::Null);
     assert_eq!(c.gate(&["--cost", "70"]), (0, String::new()));
@@ -210,7 +210,7 @@ fn workdays_with_no_own_use_keep_the_monday_step() {
 fn a_wait_writes_the_file_with_its_times() {
     let c = Case::new("gate-file-times");
     let reset = now() + 7 * DAY / 2;
-    c.write("state", "gate.json", json!({"points": 0}));
+    c.write("state", "gate.json", &json!({"points": 0}));
     c.reading(50.1, reset, Value::Null);
     assert_eq!(c.gate(&[]).0, 2);
     let kept: Value = c.read("state", "gate-held.json");
@@ -242,7 +242,7 @@ fn workdays_wait_writes_the_file_too() {
     c.write(
         "state",
         "gate.json",
-        json!({"mode": "workdays", "keep_day": 8}),
+        &json!({"mode": "workdays", "keep_day": 8}),
     );
     c.reading(100.0 - 24.0 + 1.0, reset, Value::Null);
     assert_eq!(c.gate(&[]).0, 2);
@@ -261,12 +261,12 @@ fn workdays_wait_writes_the_file_too() {
 fn whole_never_waits_and_drops_the_held_file() {
     let c = Case::new("gate-whole");
     let reset = now() + 7 * DAY / 2;
-    c.write("state", "gate.json", json!({"mode": "whole", "points": 0}));
+    c.write("state", "gate.json", &json!({"mode": "whole", "points": 0}));
     c.reading(99.0, reset, Value::Null);
     c.write(
         "state",
         "gate-held.json",
-        json!({"since": iso(now()), "week_reset": iso(reset)}),
+        &json!({"since": iso(now()), "week_reset": iso(reset)}),
     );
     assert_eq!(
         c.gate(&["--cost", "5", "--running", "5"]),
@@ -395,7 +395,7 @@ fn follow_case(name: &str, follow: bool) -> (Case, i64) {
     c.write(
         "state",
         "gate.json",
-        json!({"points": 20, "follow_line": follow}),
+        &json!({"points": 20, "follow_line": follow}),
     );
     (c, reset)
 }
@@ -425,7 +425,7 @@ fn only_calendar_reads_follow_line_and_the_last_12_hours_never_wait() {
                 c.write(
                     "state",
                     "gate.json",
-                    json!({"mode": mode, "points": 20, "follow_line": follow}),
+                    &json!({"mode": mode, "points": 20, "follow_line": follow}),
                 );
                 c.reading(30.0, reset, Value::Null);
                 c.gate(&[])
@@ -435,7 +435,7 @@ fn only_calendar_reads_follow_line_and_the_last_12_hours_never_wait() {
     }
     let c = Case::new("gate-follow-last-hours");
     let reset = now() + 6 * HOUR;
-    c.write("state", "gate.json", json!({"follow_line": true}));
+    c.write("state", "gate.json", &json!({"follow_line": true}));
     c.reading(90.0, reset, Value::Null);
     assert_eq!(c.gate(&[]), (0, String::new()));
 }
@@ -463,7 +463,7 @@ fn spend_now_lifts_pause_and_resume_and_other_modes_ignore_it() {
     c.write(
         "state",
         "gate.json",
-        json!({"mode": "calendar", "points": 20, "gap": 5, "corner": 0, "pause_start": 10, "spend": 4, "spend_until": "tools"}),
+        &json!({"mode": "calendar", "points": 20, "gap": 5, "corner": 0, "pause_start": 10, "spend": 4, "spend_until": "tools"}),
     );
     c.reading(73.0, reset, Value::Null);
     assert_eq!(c.gate(&[]), (0, String::new()), "73 % is under 74 %");
@@ -481,7 +481,7 @@ fn spend_now_lifts_pause_and_resume_and_other_modes_ignore_it() {
                 c.write(
                     "state",
                     "gate.json",
-                    json!({"mode": mode, "points": 20, "spend": spend, "spend_until": "time", "spend_at": now() + HOUR}),
+                    &json!({"mode": mode, "points": 20, "spend": spend, "spend_until": "time", "spend_at": now() + HOUR}),
                 );
                 c.reading(60.0, reset, Value::Null);
                 c.gate(&[])
@@ -500,7 +500,7 @@ fn spend_tick_ends_on_empty_lane_or_time_and_clears_after_slope() {
     c.write(
         "state",
         "gate.json",
-        json!({"mode": "calendar", "points": 20, "spend": 4, "spend_until": "tools"}),
+        &json!({"mode": "calendar", "points": 20, "spend": 4, "spend_until": "tools"}),
     );
     let t0 = now();
     prw_dev::spend::tick(tools, t0);
@@ -530,7 +530,7 @@ fn spend_tick_ends_on_empty_lane_or_time_and_clears_after_slope() {
     c.write(
         "state",
         "gate.json",
-        json!({"mode": "calendar", "points": 20, "spend": 4, "spend_until": "time", "spend_at": t0 + 2 * HOUR}),
+        &json!({"mode": "calendar", "points": 20, "spend": 4, "spend_until": "time", "spend_at": t0 + 2 * HOUR}),
     );
     prw_dev::spend::tick(tools, t0 + HOUR);
     assert!(c.read("state", "gate.json").get("spend_end").is_none());
@@ -548,7 +548,7 @@ fn gate_set_refuses_empty_lane_replaces_slope_and_clears_on_zero() {
     c.write(
         "state",
         "gate.json",
-        json!({"mode": "calendar", "points": 20}),
+        &json!({"mode": "calendar", "points": 20}),
     );
     let err = prw_dev::cmds::gateset::GateSet::run(
         tools,
@@ -568,7 +568,7 @@ fn gate_set_refuses_empty_lane_replaces_slope_and_clears_on_zero() {
     c.write(
         "state",
         "gate.json",
-        json!({"mode": "calendar", "points": 20, "spend": 4, "spend_until": "tools", "spend_end": now()}),
+        &json!({"mode": "calendar", "points": 20, "spend": 4, "spend_until": "tools", "spend_end": now()}),
     );
     prw_dev::cmds::gateset::GateSet::run(
         tools,
@@ -596,7 +596,7 @@ fn spend_tick_defaults_empty_until_to_tools() {
     c.write(
         "state",
         "gate.json",
-        json!({"mode": "calendar", "points": 20, "spend": 4}),
+        &json!({"mode": "calendar", "points": 20, "spend": 4}),
     );
     let t0 = now();
     prw_dev::spend::tick(tools, t0);
@@ -621,7 +621,7 @@ fn gate_set_refuses_time_without_spend_at() {
     c.write(
         "state",
         "gate.json",
-        json!({"mode": "calendar", "points": 20}),
+        &json!({"mode": "calendar", "points": 20}),
     );
     let err = prw_dev::cmds::gateset::GateSet::run(
         tools,

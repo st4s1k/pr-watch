@@ -155,7 +155,7 @@ impl QueueCard {
             ui,
             b,
             false,
-            Head::new(&key, "Queue").facts(facts),
+            &Head::new(&key, "Queue").facts(facts),
             |_, _| {},
             |ui, b| {
                 let t = Table {

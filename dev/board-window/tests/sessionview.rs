@@ -12,7 +12,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-fn call(id: &str, name: &str, input: Value) -> Value {
+fn call(id: &str, name: &str, input: &Value) -> Value {
     json!({"type": "assistant", "timestamp": "2026-11-05T10:00:00Z", "message": {"content": [{"type": "tool_use", "id": id, "name": name, "input": input}]}})
 }
 
@@ -52,7 +52,7 @@ fn a_long_command_row_is_one_line() {
     let h = showing(View::from_entries(
         "SESSIONS",
         "build",
-        &[call("t1", "Bash", json!({"command": command}))],
+        &[call("t1", "Bash", &json!({"command": command}))],
     ));
     let head = h.get_by_label_contains("xxxxxxxxxx");
     assert!(head.rect().height() <= 22.0, "{:?}", head.rect());
@@ -69,7 +69,7 @@ fn a_cut_result_opens_whole_on_a_click() {
         call(
             "t1",
             "Bash",
-            json!({"command": "make", "description": "Build it"}),
+            &json!({"command": "make", "description": "Build it"}),
         ),
         answer("t1", &text.join("\n"), false),
     ];
@@ -87,7 +87,7 @@ fn a_cut_result_opens_whole_on_a_click() {
 #[test]
 fn an_error_row_is_red() {
     let steps = [
-        call("t1", "Bash", json!({"command": "false"})),
+        call("t1", "Bash", &json!({"command": "false"})),
         answer("t1", "boom happened", true),
     ];
     let h = showing(View::from_entries("SESSIONS", "build", &steps));
@@ -200,7 +200,7 @@ fn long_session() -> H {
             call(
                 &format!("t{i}"),
                 "Bash",
-                json!({"command": format!("echo {i}")}),
+                &json!({"command": format!("echo {i}")}),
             )
         })
         .collect();

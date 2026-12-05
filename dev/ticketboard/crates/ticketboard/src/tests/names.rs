@@ -8,11 +8,11 @@ fn names() -> Value {
         ("ABC-110", "INV-8: b"),
         ("ABC-130", "c"),
     ];
-    let shown = Some(("INV-7", vec!["ABC-100", "ABC-101"]));
+    let shown = Some(("INV-7", &["ABC-100", "ABC-101"][..]));
     Names::of("invoices", shown, &listed, None).to_json()
 }
 
-fn due(repo: &str, shown: Option<(&str, Vec<&str>)>, me: Option<&str>) -> String {
+fn due(repo: &str, shown: Option<(&str, &[&str])>, me: Option<&str>) -> String {
     let listed = [("ABC-110", "INV-8: b"), ("ABC-130", "c")];
     Names::of(repo, shown, &listed, me).due
 }
@@ -37,7 +37,7 @@ fn a_story_names_the_session_after_its_number_else_its_key_then_the_repo() {
 
 #[test]
 fn a_session_still_named_the_old_way_is_due_the_name_with_the_repo() {
-    let shown = || Some(("INV-7", vec!["ABC-100"]));
+    let shown = || Some(("INV-7", &["ABC-100"][..]));
     assert_eq!(due("invoices", shown(), Some("INV-7")), "INV-7-invoices");
     assert_eq!(
         due("invoices", shown(), Some("ABC-130")),

@@ -128,11 +128,11 @@ impl Real {
         cached_in(&self.cache, self.fresh, name, max_s, ask)
     }
 
-    pub(crate) fn gh(&self, host: &str, args: Vec<String>) -> Option<Value> {
+    pub(crate) fn gh(&self, host: &str, args: &[String]) -> Option<Value> {
         let github = self.github.as_ref()?;
         let name = json!([host, args]).to_string();
         self.cached(&name, self.keep_s, || {
-            let out = github.read_within(host, &args, GH_LIMIT).ok()?;
+            let out = github.read_within(host, args, GH_LIMIT).ok()?;
             serde_json::from_str(&out).ok()
         })
     }
@@ -148,7 +148,7 @@ impl Real {
         let mut all: Vec<String> = args.iter().take(2).map(ToString::to_string).collect();
         all.extend(["-R".to_string(), name]);
         all.extend(args.iter().skip(2).map(ToString::to_string));
-        self.gh(&host, all)
+        self.gh(&host, &all)
             .and_then(|v| v.as_array().cloned())
             .unwrap_or_default()
     }
@@ -163,7 +163,7 @@ impl Real {
             "-f",
             &format!("q=\"{key}\" type:pr"),
         ];
-        let found = self.gh(&host, args.map(String::from).to_vec())?;
+        let found = self.gh(&host, &args.map(String::from))?;
         GhPr::naming(&found, key)
     }
 
@@ -510,7 +510,7 @@ impl Facts for Real {
             "-F".into(),
             format!("number={number}"),
         ];
-        self.gh(host, args.to_vec())
+        self.gh(host, &args)
             .map_or_else(Review::default, |raw| Review::of(&raw))
     }
 
@@ -532,7 +532,7 @@ impl Facts for Real {
             "run", "list", "-R", name, "--branch", branch, "--event", "push", "--limit", "20",
             "--json", fields,
         ];
-        let runs = self.gh(host, args.map(String::from).to_vec())?;
+        let runs = self.gh(host, &args.map(String::from))?;
         Some(runs.as_array()?.iter().map(Run::from_json).collect())
     }
 

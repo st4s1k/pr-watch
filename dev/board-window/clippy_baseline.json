@@ -12,7 +12,6 @@
     "clippy::map_unwrap_or": 1
   },
   "src/cards.rs": {
-    "clippy::needless_pass_by_value": 2,
     "clippy::return_self_not_must_use": 9
   },
   "src/cells.rs": {
@@ -75,8 +74,7 @@
     "clippy::expect_used": 3
   },
   "src/cmds/docsweep/mod.rs": {
-    "clippy::map_unwrap_or": 1,
-    "clippy::needless_pass_by_value": 1
+    "clippy::map_unwrap_or": 1
   },
   "src/cmds/docsweep/sweep.rs": {
     "clippy::redundant_closure_for_method_calls": 1
@@ -166,7 +164,6 @@
     "clippy::expect_used": 4
   },
   "src/cmds/sidebyside.rs": {
-    "clippy::needless_pass_by_value": 1,
     "clippy::redundant_closure_for_method_calls": 1,
     "clippy::semicolon_if_nothing_returned": 1,
     "clippy::single_match_else": 1,
@@ -209,9 +206,6 @@
   },
   "src/cmds/tests/sonarscan.rs": {
     "clippy::redundant_closure_for_method_calls": 1
-  },
-  "src/cmds/told.rs": {
-    "clippy::needless_pass_by_value": 1
   },
   "src/cmds/toolsflight.rs": {
     "clippy::unnested_or_patterns": 1
@@ -267,8 +261,7 @@
     "clippy::redundant_closure_for_method_calls": 1
   },
   "src/control/mod.rs": {
-    "clippy::map_unwrap_or": 2,
-    "clippy::needless_pass_by_value": 1
+    "clippy::map_unwrap_or": 2
   },
   "src/control/start.rs": {
     "clippy::needless_for_each": 1
@@ -279,9 +272,6 @@
   },
   "src/control/stop.rs": {
     "clippy::redundant_closure_for_method_calls": 1
-  },
-  "src/controls.rs": {
-    "clippy::needless_pass_by_value": 1
   },
   "src/curve.rs": {
     "clippy::manual_midpoint": 1
@@ -310,8 +300,7 @@
     "clippy::redundant_closure_for_method_calls": 1
   },
   "src/errors/runner.rs": {
-    "clippy::expect_used": 3,
-    "clippy::needless_pass_by_value": 1
+    "clippy::expect_used": 3
   },
   "src/errors/store.rs": {
     "clippy::explicit_iter_loop": 1
@@ -392,9 +381,6 @@
   "src/loops/pass.rs": {
     "clippy::expect_used": 2
   },
-  "src/loops/plan.rs": {
-    "clippy::needless_pass_by_value": 1
-  },
   "src/loops/planfit.rs": {
     "clippy::expect_used": 2
   },
@@ -410,9 +396,6 @@
   },
   "src/once.rs": {
     "clippy::semicolon_if_nothing_returned": 1
-  },
-  "src/pages.rs": {
-    "clippy::needless_pass_by_value": 1
   },
   "src/partsheet.rs": {
     "clippy::semicolon_if_nothing_returned": 3
@@ -491,17 +474,13 @@
   "src/read.rs": {
     "clippy::map_unwrap_or": 1
   },
-  "src/reader/agy.rs": {
-    "clippy::needless_pass_by_value": 1
-  },
   "src/reader/boards.rs": {
     "clippy::expect_used": 2,
     "clippy::single_match_else": 1
   },
   "src/reader/buildcosts.rs": {
     "clippy::expect_used": 1,
-    "clippy::needless_for_each": 1,
-    "clippy::needless_pass_by_value": 1
+    "clippy::needless_for_each": 1
   },
   "src/reader/checklog.rs": {
     "clippy::expect_used": 1,
@@ -628,9 +607,6 @@
   "src/restart.rs": {
     "clippy::unwrap_used": 2
   },
-  "src/rowmenu.rs": {
-    "clippy::needless_pass_by_value": 1
-  },
   "src/run.rs": {
     "clippy::redundant_closure_for_method_calls": 1,
     "clippy::unwrap_used": 6
@@ -729,7 +705,6 @@
   "src/tables.rs": {
     "clippy::elidable_lifetime_names": 1,
     "clippy::needless_for_each": 1,
-    "clippy::needless_pass_by_value": 1,
     "clippy::semicolon_if_nothing_returned": 3,
     "clippy::struct_excessive_bools": 1
   },
@@ -793,9 +768,6 @@
   "src/tray/mod.rs": {
     "clippy::semicolon_if_nothing_returned": 1
   },
-  "src/watchdog/healthlook.rs": {
-    "clippy::needless_pass_by_value": 1
-  },
   "src/watchdog/look.rs": {
     "clippy::expect_used": 1,
     "clippy::struct_excessive_bools": 1
@@ -814,9 +786,6 @@
   },
   "src/whatsnew.rs": {
     "clippy::expect_used": 1
-  },
-  "src/widths.rs": {
-    "clippy::needless_pass_by_value": 1
   },
   "src/window.rs": {
     "clippy::expect_used": 1
@@ -862,11 +831,7 @@
   },
   "tests/common/mod.rs": {
     "clippy::many_single_char_names": 1,
-    "clippy::map_unwrap_or": 1,
-    "clippy::needless_pass_by_value": 1
-  },
-  "tests/common/queueworld.rs": {
-    "clippy::needless_pass_by_value": 1
+    "clippy::map_unwrap_or": 1
   },
   "tests/common/reads.rs": {
     "clippy::semicolon_if_nothing_returned": 4
@@ -895,7 +860,6 @@
   },
   "tests/errorwatch.rs": {
     "clippy::case_sensitive_file_extension_comparisons": 1,
-    "clippy::needless_pass_by_value": 2,
     "clippy::redundant_closure_for_method_calls": 1
   },
   "tests/flight.rs": {
@@ -907,12 +871,6 @@
   },
   "tests/flightfiles.rs": {
     "clippy::redundant_closure_for_method_calls": 1
-  },
-  "tests/flowlook.rs": {
-    "clippy::needless_pass_by_value": 1
-  },
-  "tests/gateask.rs": {
-    "clippy::needless_pass_by_value": 1
   },
   "tests/gatebox.rs": {
     "clippy::default_trait_access": 1,
@@ -934,11 +892,7 @@
   "tests/hangcargo.rs": {
     "clippy::redundant_closure_for_method_calls": 2
   },
-  "tests/jobs.rs": {
-    "clippy::needless_pass_by_value": 1
-  },
   "tests/jobset.rs": {
-    "clippy::needless_pass_by_value": 1,
     "clippy::redundant_closure_for_method_calls": 1
   },
   "tests/keys.rs": {
@@ -953,21 +907,12 @@
     "clippy::redundant_closure_for_method_calls": 1,
     "clippy::semicolon_if_nothing_returned": 6
   },
-  "tests/lints.rs": {
-    "clippy::needless_pass_by_value": 1
-  },
-  "tests/livestream.rs": {
-    "clippy::needless_pass_by_value": 1
-  },
   "tests/loadpanel.rs": {
     "clippy::redundant_closure_for_method_calls": 1
   },
   "tests/look.rs": {
     "clippy::many_single_char_names": 1,
     "clippy::map_unwrap_or": 4
-  },
-  "tests/mode.rs": {
-    "clippy::needless_pass_by_value": 1
   },
   "tests/partbuilt.rs": {
     "clippy::redundant_closure_for_method_calls": 1
@@ -1012,8 +957,7 @@
     "clippy::redundant_closure_for_method_calls": 1
   },
   "tests/sectioncounts.rs": {
-    "clippy::needless_for_each": 1,
-    "clippy::needless_pass_by_value": 1
+    "clippy::needless_for_each": 1
   },
   "tests/seen.rs": {
     "clippy::semicolon_if_nothing_returned": 1
@@ -1026,16 +970,11 @@
     "clippy::nonminimal_bool": 1,
     "clippy::semicolon_if_nothing_returned": 2
   },
-  "tests/sessions.rs": {
-    "clippy::needless_pass_by_value": 1
-  },
   "tests/sessionview.rs": {
     "clippy::float_cmp": 1,
-    "clippy::map_unwrap_or": 1,
-    "clippy::needless_pass_by_value": 1
+    "clippy::map_unwrap_or": 1
   },
   "tests/settings.rs": {
-    "clippy::needless_pass_by_value": 1,
     "clippy::redundant_closure_for_method_calls": 1
   },
   "tests/settingsline.rs": {
@@ -1078,7 +1017,6 @@
     "clippy::redundant_closure_for_method_calls": 1
   },
   "tests/testsjob.rs": {
-    "clippy::needless_pass_by_value": 1,
     "clippy::semicolon_if_nothing_returned": 1
   },
   "tests/testsjobreal.rs": {
@@ -1090,7 +1028,6 @@
     "clippy::many_single_char_names": 1
   },
   "tests/toolsflight.rs": {
-    "clippy::needless_pass_by_value": 1,
     "clippy::redundant_closure_for_method_calls": 1,
     "clippy::semicolon_if_nothing_returned": 1
   },
@@ -1103,7 +1040,6 @@
   },
   "tests/toolslandreal.rs": {
     "clippy::needless_for_each": 1,
-    "clippy::needless_pass_by_value": 1,
     "clippy::stable_sort_primitive": 1
   },
   "tests/toolsloop.rs": {
@@ -1119,11 +1055,7 @@
     "clippy::default_trait_access": 1,
     "clippy::manual_midpoint": 1
   },
-  "tests/usagecalendar.rs": {
-    "clippy::needless_pass_by_value": 1
-  },
   "tests/usagecase/mod.rs": {
-    "clippy::needless_pass_by_value": 1,
     "clippy::redundant_closure_for_method_calls": 1
   },
   "tests/usagelabels.rs": {

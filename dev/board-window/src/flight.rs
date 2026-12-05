@@ -48,7 +48,7 @@ impl FlightPart {
             ui,
             b,
             true,
-            Head::new(&key, &head),
+            &Head::new(&key, &head),
             |ui, b| {
                 let held = holds(&b.read).lanes.contains_key(lane);
                 let (icon, words, verb) = if held {

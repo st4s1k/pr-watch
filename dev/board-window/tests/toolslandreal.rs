@@ -643,9 +643,12 @@ fn recording_stopped_session(
     label: &str,
     opts: Opts,
 ) -> End {
+    let Opts {
+        item, ends, retry, ..
+    } = opts;
     let file = tools.join("state/fix-opts.txt");
     let mut text = fs::read_to_string(&file).unwrap_or_default();
-    let _ = writeln!(text, "{label}|{}|{}|{}", opts.item, opts.ends, opts.retry);
+    let _ = writeln!(text, "{label}|{item}|{ends}|{retry}");
     fs::write(&file, text).unwrap();
     End::stopped(String::new())
 }

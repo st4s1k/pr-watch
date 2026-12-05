@@ -69,7 +69,7 @@ pub fn through_equal(rows: &[EqualPair], model: &str, effort: &str) -> (String, 
         )
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Pool {
     Claude,
     Gemini,
@@ -90,16 +90,19 @@ impl Pool {
     }
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Way {
     Subscription,
     Api,
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(
+    Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Default,
+)]
 pub enum Step {
     Api,
     Agy(Pool, Way),
+    #[default]
     Subscription,
 }
 
@@ -165,6 +168,25 @@ impl Step {
             Step::Api => "api",
             Step::Agy(..) => "antigravity",
             Step::Subscription => "subscription",
+        }
+    }
+
+    pub fn is_agy_signin(&self) -> bool {
+        matches!(self, Step::Agy(_, Way::Subscription))
+    }
+
+    pub fn is_api(&self) -> bool {
+        matches!(self, Step::Api | Step::Agy(_, Way::Api))
+    }
+
+    pub fn short_name(&self) -> &'static str {
+        match self {
+            Step::Subscription => "Claude subscription",
+            Step::Api => "Claude API credit",
+            Step::Agy(Pool::Claude, Way::Subscription) => "Antigravity Claude",
+            Step::Agy(Pool::Gemini, Way::Subscription) => "Antigravity Gemini",
+            Step::Agy(Pool::Claude, Way::Api) => "Antigravity Claude API",
+            Step::Agy(Pool::Gemini, Way::Api) => "Antigravity Gemini API",
         }
     }
 }

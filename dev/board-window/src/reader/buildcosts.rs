@@ -7,8 +7,8 @@ use super::queue::QueueRow;
 use super::sessions::Cost;
 use super::settings::{BySizes, LaneSet};
 use super::ship::ShipTimes;
-use super::sources::Step;
-use super::transcripts::{logs_of, read_on, Place};
+use super::sources::{Pool, Step, Way};
+use super::transcripts::{self, agy_log_of, logs_of, read_agy_on, read_on, Place};
 use super::Kept;
 use crate::cmds::devhome::DevHome;
 use jiff::tz::TimeZone;
@@ -17,21 +17,99 @@ use num_traits::ToPrimitive;
 use regex::Regex;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use serde_json::Value;
+use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
+pub const OLD_CUTOFF: &str = "20261204-141500";
 const KEPT: usize = 60;
 const NEW: usize = 2;
 const ENDED: i64 = 12 * 3600;
 const LAST: usize = 10;
 const PLAN_MINUTES: f64 = 10.0;
-const PRICES: [(&str, f64); 4] = [
+const PRICES: [(&str, f64); 10] = [
     ("fable", 40.0),
     ("opus", 20.0),
     ("sonnet", 10.0),
     ("haiku", 0.5),
+    ("argon", 30.0),
+    ("neon", 15.0),
+    ("carbon", 15.0),
+    ("orchestrator", 15.0),
+    ("flash", 3.0),
+    ("hydrogen", 3.0),
+];
+
+struct UsdPrice {
+    alias: &'static str,
+    input: f64,
+    cache_read: f64,
+    output: f64,
+}
+
+const USD_PRICES: [UsdPrice; 10] = [
+    UsdPrice {
+        alias: "fable",
+        input: 10.0,
+        cache_read: 1.0,
+        output: 50.0,
+    },
+    UsdPrice {
+        alias: "opus",
+        input: 5.0,
+        cache_read: 0.5,
+        output: 25.0,
+    },
+    UsdPrice {
+        alias: "sonnet",
+        input: 3.0,
+        cache_read: 0.3,
+        output: 15.0,
+    },
+    UsdPrice {
+        alias: "haiku",
+        input: 1.0,
+        cache_read: 0.1,
+        output: 5.0,
+    },
+    UsdPrice {
+        alias: "argon",
+        input: 5.0,
+        cache_read: 0.5,
+        output: 30.0,
+    },
+    UsdPrice {
+        alias: "neon",
+        input: 2.5,
+        cache_read: 0.25,
+        output: 15.0,
+    },
+    UsdPrice {
+        alias: "carbon",
+        input: 2.5,
+        cache_read: 0.25,
+        output: 15.0,
+    },
+    UsdPrice {
+        alias: "orchestrator",
+        input: 2.5,
+        cache_read: 0.25,
+        output: 15.0,
+    },
+    UsdPrice {
+        alias: "flash",
+        input: 0.5,
+        cache_read: 0.05,
+        output: 3.0,
+    },
+    UsdPrice {
+        alias: "hydrogen",
+        input: 0.5,
+        cache_read: 0.05,
+        output: 3.0,
+    },
 ];
 
 static STAMP: LazyLock<&'static Regex> =
@@ -48,6 +126,9 @@ pub struct Built {
     pub sid: String,
     pub model: String,
     pub effort: String,
+    pub source: Step,
+    pub usd: Option<f64>,
+    pub quota_pct: Option<f64>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
@@ -69,6 +150,106 @@ struct Entry {
     model: String,
     #[serde(default)]
     effort: String,
+    #[serde(default)]
+    source: String,
+    #[serde(default)]
+    usd: Option<f64>,
+    #[serde(default)]
+    quota_pct: Option<f64>,
+}
+
+pub fn usd_of(model: &str, input: f64, cache_read: f64, output: f64) -> Option<f64> {
+    let lower = model.to_ascii_lowercase();
+    let p = USD_PRICES.iter().find(|p| lower.contains(p.alias))?;
+    Some((input * p.input + cache_read * p.cache_read + output * p.output) / 1e6)
+}
+
+fn beside(answer: &Path, ext: &str) -> PathBuf {
+    PathBuf::from(format!("{}{ext}", answer.display()))
+}
+
+pub(super) fn brain_dir() -> PathBuf {
+    let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
+    crate::cmds::files::agy_brain_dir(&home)
+}
+
+fn source_json(answer: &Path) -> Option<Value> {
+    fs::read_to_string(beside(answer, ".source"))
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+}
+
+pub fn infer_source(
+    name: &str,
+    answer: &Path,
+    ready: &str,
+    saved_source: &str,
+    saved_model: &str,
+) -> Step {
+    if let Some(step) = Step::parse(saved_source) {
+        return step;
+    }
+    let src = source_json(answer);
+    let stamp = name.get(..15).unwrap_or(name);
+    if stamp < OLD_CUTOFF {
+        let is_api = src
+            .as_ref()
+            .and_then(|j| j["step"].as_str().or_else(|| j["source"].as_str()))
+            == Some("api");
+        return if is_api {
+            Step::Api
+        } else {
+            Step::Subscription
+        };
+    }
+    if let Some(j) = &src {
+        if let Some(step) = j["step"].as_str().and_then(Step::parse) {
+            return step;
+        }
+        if j["source"].as_str() == Some("antigravity") {
+            let model = j["model"]
+                .as_str()
+                .filter(|m| !m.is_empty())
+                .unwrap_or(saved_model);
+            return Step::Agy(
+                Pool::of_model(model).unwrap_or(Pool::Gemini),
+                Way::Subscription,
+            );
+        }
+        if j["source"].as_str() == Some("claude") {
+            return if j["step"].as_str() == Some("api") {
+                Step::Api
+            } else {
+                Step::Subscription
+            };
+        }
+    }
+    if let Some(step) = ready.split_whitespace().find_map(Step::parse) {
+        return step;
+    }
+    if ready.contains("Antigravity") {
+        let pool = if ready.contains("Claude")
+            || ready.contains("claude-")
+            || saved_model.starts_with("claude-")
+        {
+            Pool::Claude
+        } else {
+            Pool::Gemini
+        };
+        let way = if ready.contains("API") || ready.contains("-api") {
+            Way::Api
+        } else {
+            Way::Subscription
+        };
+        return Step::Agy(pool, way);
+    }
+    if beside(answer, ".tokens").is_file() {
+        return Step::Agy(
+            Pool::of_model(saved_model).unwrap_or(Pool::Gemini),
+            Way::Subscription,
+        );
+    }
+    Step::Subscription
 }
 
 pub(super) fn last_line(text: &str) -> String {
@@ -173,7 +354,140 @@ pub(super) fn units_of(logs: &[PathBuf]) -> Option<f64> {
     Some(raw / 1e6)
 }
 
-fn named_cost(kept: &mut Kept, answers: &Path, claude: &Path, how: &[&str]) -> Option<f64> {
+fn read_usd(kept: &mut Kept, answer: &Path) -> Option<f64> {
+    kept.read(&beside(answer, ".usd"))?
+        .trim()
+        .parse::<f64>()
+        .ok()
+        .filter(|u| u.is_finite() && *u >= 0.0)
+}
+
+fn claude_log_usd(logs: &[PathBuf]) -> Option<f64> {
+    let mut total = 0.0;
+    let mut found = false;
+    let mut seen = HashSet::new();
+    for log in logs {
+        let Ok(text) = fs::read_to_string(log) else {
+            continue;
+        };
+        for line in text.lines().filter(|l| l.contains("\"usage\"")) {
+            let Ok(row) = serde_json::from_str::<Value>(line) else {
+                continue;
+            };
+            let usage = &row["message"]["usage"];
+            if !usage.is_object() {
+                continue;
+            }
+            let key = format!("{} {}", row["message"]["id"], row["requestId"]);
+            if !seen.insert(key) {
+                continue;
+            }
+            let n = |v: &Value| v.as_f64().unwrap_or(0.0);
+            let written_1h = n(&usage["cache_creation"]["ephemeral_1h_input_tokens"]);
+            let written_5m = n(&usage["cache_creation_input_tokens"]) - written_1h;
+            let input = n(&usage["input_tokens"]) + 1.25 * written_5m + 2.0 * written_1h;
+            let cache_read = n(&usage["cache_read_input_tokens"]);
+            let output = n(&usage["output_tokens"]);
+            let model = row["message"]["model"].as_str().unwrap_or("");
+            if let Some(usd) = usd_of(model, input, cache_read, output) {
+                total += usd;
+                found = true;
+            }
+        }
+    }
+    found.then(|| round(total, 4))
+}
+
+fn agy_log_usd(log: &Path, fallback_model: &str) -> Option<f64> {
+    let text = fs::read_to_string(log).ok()?;
+    let mut total = 0.0;
+    let mut found = false;
+    let mut seen = HashSet::new();
+    for line in text.lines().filter(|l| l.contains("PLANNER_RESPONSE")) {
+        let Ok(row) = serde_json::from_str::<Value>(line) else {
+            continue;
+        };
+        if row["type"].as_str() != Some("PLANNER_RESPONSE") {
+            continue;
+        }
+        if !row["step_index"].is_null() {
+            let key = format!("{} {}", row["step_index"], row["created_at"]);
+            if !seen.insert(key) {
+                continue;
+            }
+        }
+        let n = |k: &str| row[k].as_f64().unwrap_or(0.0);
+        let model = row["model"]
+            .as_str()
+            .filter(|m| !m.is_empty())
+            .unwrap_or(fallback_model);
+        if let Some(usd) = usd_of(
+            model,
+            n("input_tokens"),
+            n("cache_read_tokens"),
+            n("output_tokens"),
+        ) {
+            total += usd;
+            found = true;
+        }
+    }
+    found.then(|| round(total, 4))
+}
+
+pub(super) fn session_cost(
+    kept: &mut Kept,
+    answer: &Path,
+    claude: &Path,
+    brain: &Path,
+    source: Step,
+    model: &str,
+) -> Option<(f64, Option<f64>)> {
+    let sid = last_line(&kept.read(&beside(answer, ".sid")).unwrap_or_default());
+    if matches!(source, Step::Agy(..)) {
+        if let Some(log) = agy_log_of(brain, &sid) {
+            let mut place = Place::default();
+            read_agy_on(&log, &mut place);
+            if place.at != fs::metadata(&log).ok()?.len() {
+                return None;
+            }
+            let units = place.units / 1e6;
+            let usd = source.is_api().then(|| agy_log_usd(&log, model)).flatten();
+            return Some((units, usd));
+        }
+        let tokens = kept
+            .read(&beside(answer, ".tokens"))?
+            .trim()
+            .parse::<f64>()
+            .ok()?;
+        let units = tokens * transcripts::AGY_WEIGHT / 1e6;
+        let usd = source
+            .is_api()
+            .then(|| usd_of(model, tokens, 0.0, 0.0).map(|u| round(u, 4)))
+            .flatten();
+        return Some((units, usd));
+    }
+    let own = logs(claude, &sid);
+    if own.is_empty() {
+        return None;
+    }
+    let units = units_of(&own)?;
+    let usd = if source == Step::Api {
+        read_usd(kept, answer).or_else(|| claude_log_usd(&own))
+    } else {
+        None
+    };
+    Some((units, usd))
+}
+
+fn named_cost(
+    kept: &mut Kept,
+    answers: &Path,
+    claude: &Path,
+    brain: &Path,
+    how: &[&str],
+    source: Step,
+    model: &str,
+) -> Option<(f64, Option<f64>)> {
     let names = [how.get(3), how.get(4)]
         .into_iter()
         .flatten()
@@ -183,15 +497,23 @@ fn named_cost(kept: &mut Kept, answers: &Path, claude: &Path, how: &[&str]) -> O
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-'))
     };
     let mut total = 0.0;
+    let mut total_usd: Option<f64> = None;
     for name in names.filter(ok) {
-        let sid = last_line(
-            &kept
-                .read(&answers.join(format!("{name}.sid")))
-                .unwrap_or_default(),
-        );
-        total += units_of(&logs(claude, &sid))?;
+        let helper = answers.join(name);
+        if infer_source(name, &helper, "", "", "") != source {
+            continue;
+        }
+        let helper_model = source_json(&helper)
+            .and_then(|j| j["model"].as_str().map(str::to_string))
+            .filter(|m| !m.is_empty())
+            .unwrap_or_else(|| model.to_string());
+        let (u, d) = session_cost(kept, &helper, claude, brain, source, &helper_model)?;
+        total += u;
+        if let Some(d) = d {
+            total_usd = Some(total_usd.unwrap_or(0.0) + d);
+        }
     }
-    Some(total)
+    Some((total, total_usd))
 }
 
 pub(super) fn item_of(kept: &mut Kept, tools: &Path, lane: &str, title: &str) -> Option<Item> {
@@ -239,6 +561,17 @@ fn how_of(kept: &mut Kept, answer: &Path) -> String {
         .unwrap_or_default()
 }
 
+fn model_and_effort(answer: &Path, how_text: &str) -> (String, String) {
+    if let Some(j) = source_json(answer) {
+        let model = j["model"].as_str().unwrap_or("").trim();
+        let effort = j["effort"].as_str().unwrap_or("").trim();
+        if !model.is_empty() {
+            return (model.to_string(), effort.to_string());
+        }
+    }
+    ran_by(how_text)
+}
+
 fn read_build(
     kept: &mut Kept,
     tools: &Path,
@@ -255,7 +588,7 @@ fn read_build(
                 .any(|p| l.starts_with(p))
         })
         .unwrap_or("");
-    let sid_file = PathBuf::from(format!("{}.sid", answer.display()));
+    let sid_file = beside(answer, ".sid");
     let Some(ready) = result.strip_prefix("READY ") else {
         let old = age(answer, now)
             .or_else(|| age(&sid_file, now))
@@ -264,19 +597,36 @@ fn read_build(
     };
     let item = ready.split_once(' ').map_or("", |(_, rest)| rest);
     let sid = last_line(&kept.read(&sid_file).unwrap_or_default());
-    let own = logs(claude, &sid);
-    if own.is_empty() {
-        return Some(Entry::default());
-    }
     let how_text = how_of(kept, answer);
     let how: Vec<&str> = how_text.lines().collect();
-    let named = named_cost(kept, &DevHome::of(tools).join("sessions"), claude, &how);
-    let Some(units) = units_of(&own).zip(named).map(|(own, named)| own + named) else {
+    let (model, effort) = model_and_effort(answer, &how_text);
+    let name = answer.file_name().map_or("", |n| n.to_str().unwrap_or(""));
+    let source = infer_source(name, answer, ready, "", &model);
+    let brain = brain_dir();
+    let Some((own_units, own_usd)) = session_cost(kept, answer, claude, &brain, source, &model)
+    else {
         return Some(Entry::default());
+    };
+    let named = named_cost(
+        kept,
+        &DevHome::of(tools).join("sessions"),
+        claude,
+        &brain,
+        &how,
+        source,
+        &model,
+    );
+    let Some((named_units, named_usd)) = named else {
+        return Some(Entry::default());
+    };
+    let units = own_units + named_units;
+    let usd = match (own_usd, named_usd) {
+        (Some(a), Some(b)) => Some(round(a + b, 4)),
+        (Some(a), None) | (None, Some(a)) => Some(round(a, 4)),
+        (None, None) => None,
     };
     let lane = lane_of(&how);
     let (size, kind) = tagged(kept, tools, lane, item);
-    let (model, effort) = ran_by(&how_text);
     Some(Entry {
         units: Some(units),
         size,
@@ -287,6 +637,9 @@ fn read_build(
         sid,
         model,
         effort,
+        source: source.word().into(),
+        usd,
+        quota_pct: None,
     })
 }
 
@@ -391,7 +744,8 @@ pub fn read_at(kept: &mut Kept, tools: &Path, claude: &Path, now: Timestamp) -> 
         store.retain(|n, _| names.contains(n));
         keep(&costs, &store);
     }
-    let built = |e: &Entry| {
+    let built = |name: &String, e: &Entry| {
+        let source = infer_source(name, &answers.join(name), &e.ready, &e.source, &e.model);
         Some(Built {
             units: e.units?,
             size: e.size.clone(),
@@ -402,12 +756,14 @@ pub fn read_at(kept: &mut Kept, tools: &Path, claude: &Path, now: Timestamp) -> 
             sid: e.sid.clone(),
             model: e.model.clone(),
             effort: e.effort.clone(),
+            source,
+            usd: e.usd,
+            quota_pct: e.quota_pct,
         })
     };
     names
         .iter()
-        .filter_map(|n| store.get(n))
-        .filter_map(built)
+        .filter_map(|n| store.get(n).and_then(|e| built(n, e)))
         .collect()
 }
 
@@ -436,11 +792,21 @@ pub fn ratio(item: &str, other: &str) -> f64 {
         .map_or(1.0, |(item, other)| item / other)
 }
 
-pub fn expected(builds: &[Built], size: &str, kind: &str, by: (&str, &str)) -> Option<f64> {
+pub fn expected(
+    builds: &[Built],
+    source: Step,
+    size: &str,
+    kind: &str,
+    by: (&str, &str),
+) -> Option<f64> {
+    let builds: Vec<&Built> = builds.iter().filter(|b| b.source == source).collect();
+    if builds.is_empty() {
+        return None;
+    }
     let (model, effort) = by;
-    let same = |b: &Built| !model.is_empty() && b.model == model;
-    let exact = |b: &Built| same(b) && b.effort == effort;
-    let units = |level, of: &dyn Fn(&Built) -> bool| {
+    let same = |b: &&Built| !model.is_empty() && b.model == model;
+    let exact = |b: &&Built| same(b) && b.effort == effort;
+    let units = |level, of: &dyn Fn(&&Built) -> bool| {
         let xs: Vec<f64> = builds
             .iter()
             .filter(|b| like((&b.size, &b.kind), size, kind, level) && of(b))
@@ -496,7 +862,8 @@ pub fn price(
         let by = set
             .0
             .resolved(set.1, Step::Subscription.word(), "build", size);
-        row.cost = itemcosts::estimate(items, built, size, kind, (&by.0, &by.1));
+        row.cost =
+            itemcosts::estimate(items, built, Step::Subscription, size, kind, (&by.0, &by.1));
         row.window_pct = row
             .cost
             .zip(unit)

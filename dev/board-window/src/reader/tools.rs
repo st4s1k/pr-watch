@@ -434,7 +434,7 @@ pub fn read(
         kind: r.kind.clone(),
         units: units(r, sessions, spent.built),
         usual: spent
-            .estimate(size, kind, ("", ""))
+            .estimate(super::sources::Step::Subscription, size, kind, ("", ""))
             .filter(|_| r.by == By::Runner),
         stages: all,
         since: began,

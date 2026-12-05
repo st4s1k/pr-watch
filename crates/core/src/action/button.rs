@@ -22,6 +22,7 @@ crate::worded! {
         MergeAgain = "merge-again",
         TakeWatcher = "take-watcher",
         PauseNoteSeen = "pause-note-seen",
+        ProviderNoteSeen = "provider-note-seen",
         EndRogue = "end-rogue",
         ThreadSend = "thread-send",
         ThreadAutofix = "thread-autofix",
@@ -159,6 +160,7 @@ pub enum Button<'a> {
     MergeAgain(PrKey),
     TakeWatcher,
     PauseNoteSeen,
+    ProviderNoteSeen,
     EndRogue(&'a str),
     Fix(FixButton<'a>),
     Review(ReviewButton<'a>),
@@ -192,6 +194,7 @@ impl<'a> Button<'a> {
             ButtonWord::MergeAgain => Button::MergeAgain(pr()),
             ButtonWord::TakeWatcher => Button::TakeWatcher,
             ButtonWord::PauseNoteSeen => Button::PauseNoteSeen,
+            ButtonWord::ProviderNoteSeen => Button::ProviderNoteSeen,
             ButtonWord::EndRogue => Button::EndRogue(
                 request["tmux"]
                     .as_str()
@@ -351,6 +354,7 @@ impl<'a> Button<'a> {
             | ButtonWord::SupportBundle
             | ButtonWord::TakeWatcher
             | ButtonWord::PauseNoteSeen
+            | ButtonWord::ProviderNoteSeen
             | ButtonWord::EndRogue
             | ButtonWord::ReviewNow
             | ButtonWord::ReviewMine

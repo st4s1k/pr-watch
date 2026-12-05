@@ -17,7 +17,7 @@ use crate::missed::Missed;
 use crate::problem::Problem;
 use crate::truth::Truth;
 
-const RULES: [(&str, &str, &str); 14] = [
+const RULES: [(&str, &str, &str); 15] = [
     ("gh", "GitHub CLI", "Install gh from cli.github.com."),
     (
         "config",
@@ -38,6 +38,11 @@ const RULES: [(&str, &str, &str); 14] = [
         "background",
         "Background reviews",
         "Run claude auth login in a terminal.",
+    ),
+    (
+        "telemetry",
+        "Antigravity telemetry",
+        "Set \"telemetryEnabled\": false in ~/.gemini/antigravity-cli/settings.json.",
     ),
     (
         "state",
@@ -175,6 +180,7 @@ impl Health {
             local.extend(here.waits());
             local.extend(here.errors());
             local.extend(here.claude());
+            local.extend(here.agy_telemetry());
             local.extend(
                 Flow {
                     state_dir,

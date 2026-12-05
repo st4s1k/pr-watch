@@ -99,6 +99,7 @@ impl Buttons {
                 Self::retired("the check loop runs in this prw: nothing to move")
             }
             Button::PauseNoteSeen => Self::retired("no pause from before to see"),
+            Button::ProviderNoteSeen => Self::provider_note_seen(app),
             Button::EndRogue(id) => SessionRoutes::end_rogue(app, id),
             Button::Review(_) => ReviewPress::button(app, request).await,
             Button::Settings(button) => SettingsPress::button(app, button, request).await,
@@ -139,6 +140,14 @@ impl Buttons {
 
     fn retired(said: &str) -> Response {
         Json(json!({"ok": true, "message": said})).into_response()
+    }
+
+    fn provider_note_seen(app: &App) -> Response {
+        let note = json!({"seen": ["claude", "agy"], "dismissed": true}).to_string();
+        let _ = app
+            .shared
+            .with_db(|conn| prw_core::keep::Keep::on(conn).serve_put("providers_seen", &note));
+        Json(json!({"ok": true})).into_response()
     }
 
     fn steps(State(app): State<App>) -> Json<Value> {

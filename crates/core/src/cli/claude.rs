@@ -9,6 +9,8 @@ use crate::process::{self, Failed};
 use crate::programs;
 use crate::session::{attach::Attach, env, AttachError, EnvError};
 use crate::statedir::StateDir;
+use crate::turn::{Turn, TOOLS};
+use crate::TurnError;
 
 use super::guardverdict::GuardVerdict;
 use super::launch::Launch;
@@ -20,6 +22,7 @@ use super::logtokens::LogTokens;
 use super::logwho::LogWho;
 use super::models::Models;
 use super::provider::Provider;
+use super::providererror::ProviderError;
 use super::tools::Tools;
 use super::Cli;
 
@@ -256,6 +259,40 @@ impl Provider for Claude {
 
     fn show_session(&self, state: &StateDir, session_id: &str) -> Result<Option<i32>, AttachError> {
         Attach::new(state).run(session_id)
+    }
+
+    fn send_message(
+        &self,
+        _conversation_id: &str,
+        text: &str,
+        terminal_fallback: &dyn Fn(&str) -> Result<(), ProviderError>,
+    ) -> Result<(), ProviderError> {
+        terminal_fallback(text)
+    }
+
+    fn ask(&self, turn: &Turn) -> Result<String, TurnError> {
+        let claude = programs::find("claude").ok_or(TurnError::NoClaudeCode)?;
+        let tools = TOOLS.join(",");
+        let mut command = Command::new(claude);
+        env::quiet(&mut command)
+            .args(["-p", turn.prompt, "--name", turn.name, "--tools", &tools])
+            .arg("--allowedTools")
+            .args(TOOLS)
+            .args(["--permission-mode", "dontAsk", "--strict-mcp-config"]);
+        for (flag, value) in [
+            ("--model", turn.flags.model.as_str()),
+            ("--effort", turn.flags.effort.as_str()),
+        ] {
+            if !value.is_empty() {
+                command.args([flag, value]);
+            }
+        }
+        command.current_dir(turn.folder);
+        match process::run(command, "claude", turn.limit) {
+            Ok(reply) => Ok(reply.out),
+            Err(Failed::TimedOut) => Err(TurnError::TurnTimedOut(turn.name.to_string())),
+            Err(Failed::Said(why)) => Err(TurnError::Said(why)),
+        }
     }
 
     fn has_local_usage_hold(&self) -> bool {

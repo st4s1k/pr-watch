@@ -1,4 +1,5 @@
 use prw_core::claudenet::{self, ClaudeNet};
+use prw_core::cli::Cli;
 use prw_core::config::Settings;
 use prw_core::sessions::Sessions;
 use std::fs;
@@ -188,15 +189,57 @@ impl Local<'_> {
             .collect()
     }
 
-    pub(crate) fn claude(&self) -> Option<Problem> {
-        ClaudeNet::new(self.state_dir).login_problem().map(|why| {
-            let problem = Problem::new("background", format!("Claude Code cannot be used: {why}"));
-            if claudenet::is_logged_out(&why) {
-                problem
-            } else {
-                problem.with_fix(OTHER_FIX)
-            }
+    pub(crate) fn background_problem(cli: Cli, why: &str) -> Problem {
+        let id = if cli == Cli::Claude {
+            "background"
+        } else {
+            "background:agy"
+        };
+        let problem = Problem::new(id, format!("{} cannot be used: {why}", cli.name()));
+        if claudenet::is_logged_out(why) {
+            problem.with_fix(cli.sign_in_hint())
+        } else {
+            problem.with_fix(OTHER_FIX)
+        }
+    }
+
+    pub(crate) fn claude(&self) -> Vec<Problem> {
+        let net = ClaudeNet::new(self.state_dir);
+        if !net.wanted() {
+            return Vec::new();
+        }
+        net.used_clis()
+            .into_iter()
+            .filter_map(|cli| {
+                net.login_state_for(cli)
+                    .map(|why| Self::background_problem(cli, &why))
+            })
+            .collect()
+    }
+
+    pub(crate) fn agy_telemetry_problem(agy_dir: Option<&Path>) -> Option<Problem> {
+        let off = agy_dir
+            .and_then(|dir| fs::read_to_string(dir.join("settings.json")).ok())
+            .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
+            .is_some_and(|val| {
+                val.get("telemetryEnabled") == Some(&serde_json::Value::Bool(false))
+            });
+        (!off).then(|| {
+            Problem::new(
+                "telemetry",
+                "Antigravity telemetry is not turned off".to_string(),
+            )
         })
+    }
+
+    pub(crate) fn agy_telemetry(&self) -> Option<Problem> {
+        if !ClaudeNet::new(self.state_dir)
+            .used_clis()
+            .contains(&Cli::Agy)
+        {
+            return None;
+        }
+        Self::agy_telemetry_problem(Cli::agy_dir().as_deref())
     }
 }
 

@@ -158,7 +158,7 @@ impl Instructions<'_> {
         json!(places)
     }
 
-    pub(crate) fn for_triage(&self) -> Result<String, InstructionsError> {
+    pub(crate) fn for_triage(&self, cli: Cli) -> Result<String, InstructionsError> {
         let mut parts = Vec::new();
         for one in self
             .items()
@@ -169,17 +169,17 @@ impl Instructions<'_> {
             if !why.is_empty() {
                 return Err(InstructionsError::Refused(why));
             }
-            parts.push(self.words_of(&one));
+            parts.push(self.words_of(&one, cli));
         }
         Ok(parts.join("\n\n"))
     }
 
-    pub(crate) fn words_of(&self, one: &Value) -> String {
+    pub(crate) fn words_of(&self, one: &Value, cli: Cli) -> String {
         let value = one["value"].as_str().unwrap_or("");
         match one["kind"].as_str().unwrap_or("") {
             "file" => std::fs::read_to_string(Self::expanded(value)).unwrap_or_default(),
             "skill" => {
-                if Cli::picked(&Settings::of(self.state_dir)).has_skill_tool() {
+                if cli.has_skill_tool() {
                     format!("- Open the skill {value} with the Skill tool: its rules apply.")
                 } else {
                     format!("- Read the skill {value}'s file: its rules apply.")
@@ -189,12 +189,12 @@ impl Instructions<'_> {
         }
     }
 
-    pub(crate) fn for_review(&self, repo: &str) -> Vec<String> {
+    pub(crate) fn for_review(&self, repo: &str, cli: Cli) -> Vec<String> {
         self.items()
             .into_iter()
             .filter(|one| one["where"].as_str().unwrap_or("").is_empty() || one["where"] == repo)
             .filter(|one| self.gone(one).is_empty() && one["reach"] != "story")
-            .map(|one| self.words_of(&one))
+            .map(|one| self.words_of(&one, cli))
             .collect()
     }
 

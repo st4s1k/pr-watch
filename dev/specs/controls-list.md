@@ -26,6 +26,8 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Pause note, Back to 5m (button) · `POST /api/action interval` `POST /api/action pause-note-seen` · rust-switch · test: controls · window: Top bar › Back to 5 min
 - Banner, Run it from here (button) · `POST /api/action take-watcher` · rust-switch · test: controls · window: Top bar › Run it from here
 - Banner, Open Settings (button) · opens /settings · rust-install · test: settings_page · window: Top bar › Open Settings
+- Provider note, OK (button) · `POST /api/action provider-note-seen` · rust-switch · test: controls · window: Top bar › OK, provider note · sends POST /api/action provider-note-seen
+- Provider note, AI provider settings (button) · `POST /api/action provider-note-seen` · rust-switch · test: controls · window: Top bar › AI provider settings · sends POST /api/action provider-note-seen
 
 ### PRs of others (All and the repo tabs)
 - Approve and Approve again (button) · `POST /api/approve` · rust-reviews · test: act_review_post · window: PR reviews › Approve · at once: Approving… · window: PR reviews › Approve again · at once: Approving…
@@ -231,6 +233,8 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Install and Save and reinstall (button), now Start watching on /setup · /api/setup/install and /api/setup/progress are not served; now POST /setup/start · rust-install · test: first_run · window: dropped · DECISIONS "The first run is one screen, two when something blocks, and Settings holds the rest"
 - Back, Next, the stepper, Cancel (button), now Back on /setup · no request; now POST /setup/back · rust-install · test: first_run · window: dropped · DECISIONS "The first run is one screen, two when something blocks, and Settings holds the rest"
 - Uninstall PR Watch (button), the same as Uninstall on /settings · `POST /api/setup/uninstall` · rust-install · test: install · window: Settings › Uninstall · asks first
+- Welcome, Pick the default provider (button), Use Claude Code and Use Antigravity · `POST /api/settings/set` · rust-install · test: first_run · window: Welcome › Use Claude Code · sends POST /api/settings/set sessions.cli · window: Welcome › Use Antigravity · sends POST /api/settings/set sessions.cli
+- Welcome, No AI provider signed in (button), Open Settings › AI provider · opens /settings · rust-install · test: first_run · window: Welcome › Open Settings › AI provider
 
 ## Missing
 

@@ -1,3 +1,4 @@
+use prw_core::cli::Cli;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -29,12 +30,18 @@ impl ForReview<'_> {
             .any(|key| Work::of(conn, key).is_some_and(|work| work.repo == repo))
     }
 
-    pub fn start_lines(&self, state_dir: &StateDir, conn: &Connection, repo: &str) -> Vec<String> {
+    pub fn start_lines(
+        &self,
+        state_dir: &StateDir,
+        conn: &Connection,
+        repo: &str,
+        cli: Cli,
+    ) -> Vec<String> {
         if self.ticket.is_empty() {
             return Vec::new();
         }
         let rules = if self.made_in(conn, repo) {
-            Instructions { state_dir }.for_review(repo)
+            Instructions { state_dir }.for_review(repo, cli)
         } else {
             Vec::new()
         };

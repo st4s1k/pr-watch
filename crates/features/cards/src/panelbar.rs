@@ -34,6 +34,17 @@ impl<'a> PanelBar<'a> {
         })
     }
 
+    pub fn provider_note(&self) -> Value {
+        let note = &self.answer["providerNote"];
+        let (other, default) = (text(&note["other"]), text(&note["default"]));
+        if other.is_empty() || default.is_empty() {
+            return Value::Null;
+        }
+        json!({
+            "text": format!("{other} is signed in too. New sessions still run on {default}."),
+        })
+    }
+
     pub fn banner(&self) -> Value {
         let answer = self.answer;
         let bad = &answer["configProblem"];

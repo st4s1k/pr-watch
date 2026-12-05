@@ -133,3 +133,21 @@ fn the_report_gives_a_signed_out_account_its_fix_line() {
     );
     assert!(report.contains("fix: prw install\n"), "{report}");
 }
+
+#[test]
+fn check_lists_antigravity_when_sessions_use_it() {
+    let dir = std::env::temp_dir().join(format!("prw-install-agy-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let state_dir = StateDir::new(&dir);
+    std::fs::write(state_dir.config(), r#"{"sessions": {"cli": "agy"}}"#).unwrap();
+    let programs = tools_found();
+
+    let items = Check::new(&state_dir, &programs, None).items_for("github.com");
+    let agy = items
+        .into_iter()
+        .find(|item| item.key == "agy")
+        .expect("agy item");
+    assert_eq!(agy.state, State::Ok);
+    let _ = std::fs::remove_dir_all(&dir);
+}

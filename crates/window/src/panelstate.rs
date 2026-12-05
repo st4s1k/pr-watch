@@ -2,6 +2,7 @@ use crate::menuicon::{IconLook, Ink};
 use crate::pane::Pane;
 use crate::panel::{PanelAnswer, PanelPress};
 use crate::prw::Prw;
+use crate::settings::Section;
 use crate::tray::TrayShown;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
@@ -75,6 +76,8 @@ pub enum PanelGo {
     Power,
     Every(i64),
     NoteSeen,
+    ProviderNoteSeen,
+    ProviderSettings,
     Back(i64),
     Take,
     Switch { id: String, on: bool },
@@ -91,6 +94,7 @@ pub enum Outside {
     CheckNow,
     Url(String),
     Pane(Pane),
+    Settings(Section),
     Update,
     Quit,
 }
@@ -221,6 +225,19 @@ impl PanelState {
                     answer.pause_note = None;
                 }
                 self.press(PanelPress::PauseNoteSeen, prw);
+            }
+            PanelGo::ProviderNoteSeen => {
+                if let Some(answer) = &mut self.answer {
+                    answer.provider_note = None;
+                }
+                self.press(PanelPress::ProviderNoteSeen, prw);
+            }
+            PanelGo::ProviderSettings => {
+                if let Some(answer) = &mut self.answer {
+                    answer.provider_note = None;
+                }
+                self.press(PanelPress::ProviderNoteSeen, prw);
+                return Some(Outside::Settings(Section::Claude));
             }
             PanelGo::Back(seconds) => {
                 if let Some(answer) = &mut self.answer {

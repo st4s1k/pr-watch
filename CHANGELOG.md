@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A Jira list keeps its items and numbers around a code block
+
+- **Fixed** Numbered and bulleted Jira lists now keep their items and numbering after code blocks.
+  List markers and inline links also align with body text.
+
 ### A ticket session may build kustomize with a flag and remove tracked files
 
 - **Fixed** A ticket's plan session can now run `kubectl kustomize` and `kustomize build` with

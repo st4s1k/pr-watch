@@ -371,3 +371,135 @@ fn typed_markdown_characters_draw_as_typed() {
     let stars = harness.query_all_by_label_contains("*").count();
     assert!(stars > 0, "the stars are drawn as typed");
 }
+
+fn push_texts<'a>(shape: &'a egui::epaint::Shape, found: &mut Vec<&'a egui::epaint::TextShape>) {
+    match shape {
+        egui::epaint::Shape::Text(text) => found.push(text),
+        egui::epaint::Shape::Vec(shapes) => {
+            for inner in shapes {
+                push_texts(inner, found);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn painted_texts<'a>(harness: &'a Harness<'_, App>) -> Vec<&'a egui::epaint::TextShape> {
+    let mut found = Vec::new();
+    for clipped in &harness.output().shapes {
+        push_texts(&clipped.shape, &mut found);
+    }
+    found
+}
+
+#[test]
+fn ordered_list_with_code_block_keeps_four_items_and_numbers() {
+    let list_doc = doc(&json!([{
+        "type": "orderedList",
+        "content": [
+            {"type": "listItem", "content": [text("Add an item")]},
+            {"type": "listItem", "content": [
+                text("Send the request:"),
+                {"type": "codeBlock", "content": [{"type": "text", "text": "GET /items"}]},
+                text("It answers 200.")
+            ]},
+            {"type": "listItem", "content": [text("Remove it")]},
+            {"type": "listItem", "content": [text("Check the log")]}
+        ]
+    }]));
+    let markdown = AdfMark::markdown(&list_doc);
+    let lines: Vec<&str> = markdown.lines().collect();
+    for expected in [
+        "1. Add an item",
+        "2. Send the request:",
+        "    ```",
+        "    GET /items",
+        "    It answers 200.",
+        "3. Remove it",
+        "4. Check the log",
+    ] {
+        assert!(lines.contains(&expected), "{expected:?} in {markdown}");
+    }
+
+    let mut world = stages_world();
+    world
+        .row_mut("API-212")
+        .and_then(|row| row.side.as_mut())
+        .expect("the story has a side")
+        .doc = list_doc;
+    let (mut harness, _, _) = window_answering("td-ordered-list.json", vec![Ok(world)]);
+    harness
+        .ctx
+        .set_missing_glyph_policy(egui::epaint::text::MissingGlyphPolicy::Tofu);
+    pick(&mut harness, STORY);
+    let texts = painted_texts(&harness);
+    for num in ["1.", "2.", "3.", "4."] {
+        assert!(
+            texts.iter().any(|t| t.galley.text() == num),
+            "missing painted marker {num:?}"
+        );
+    }
+    let one = texts
+        .iter()
+        .copied()
+        .find(|t| t.galley.text() == "1.")
+        .expect("painted 1.");
+    let item = texts
+        .iter()
+        .copied()
+        .find(|t| t.galley.text() == "Add an item")
+        .expect("painted item 1");
+    assert!(
+        (one.pos.y - item.pos.y).abs() < 0.5,
+        "marker y={} vs item y={}",
+        one.pos.y,
+        item.pos.y
+    );
+}
+
+#[test]
+fn bullet_list_with_code_block_stays_one_list() {
+    let list_doc = doc(&json!([{
+        "type": "bulletList",
+        "content": [
+            {"type": "listItem", "content": [
+                text("First step:"),
+                {"type": "codeBlock", "content": [{"type": "text", "text": "echo ok"}]},
+                text("After code")
+            ]},
+            {"type": "listItem", "content": [text("Second step")]}
+        ]
+    }]));
+    let markdown = AdfMark::markdown(&list_doc);
+    let lines: Vec<&str> = markdown.lines().collect();
+    for expected in [
+        "- First step:",
+        "  ```",
+        "  echo ok",
+        "  After code",
+        "- Second step",
+    ] {
+        assert!(lines.contains(&expected), "{expected:?} in {markdown}");
+    }
+}
+
+#[test]
+fn list_and_blockquote_followed_by_paragraph_keep_blank_line() {
+    let body = doc(&json!([
+        {"type": "bulletList", "content": [
+            {"type": "listItem", "content": [
+                text("outer"),
+                {"type": "bulletList", "content": [{"type": "listItem", "content": [text("inner")]}]},
+                text("still outer")
+            ]}
+        ]},
+        text("After list"),
+        {"type": "blockquote", "content": [text("Quoted")]},
+        text("After quote")
+    ]));
+    let markdown = AdfMark::markdown(&body);
+    assert_eq!(
+        markdown,
+        "- outer\n\n  - inner\n\n  still outer\n\nAfter list\n\n> Quoted\n\nAfter quote\n"
+    );
+}

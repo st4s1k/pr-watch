@@ -6,6 +6,7 @@ use super::holds::iso;
 use super::series::{self, WeekSeries};
 use super::Kept;
 use crate::cmds::devhome::DevHome;
+use crate::cmds::usage::chatroom::ChatRoom;
 use crate::cmds::usage::figures::Figures as Line;
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, Zoned};
@@ -37,6 +38,8 @@ pub struct Usage {
     pub chart: Value,
     #[serde(default)]
     pub follow: Option<[f64; 2]>,
+    #[serde(default)]
+    pub room: Option<[f64; 2]>,
 }
 
 impl Default for Usage {
@@ -53,6 +56,7 @@ impl Default for Usage {
             credit: Ok(None),
             chart: Value::Null,
             follow: None,
+            room: None,
         }
     }
 }
@@ -179,6 +183,14 @@ pub fn read_at(kept: &mut Kept, tools: &Path, now: &Zoned, gate_file: &Path) -> 
             }
             .anchor(tz, &s.points)
         });
+    let room = pace
+        .filter(|_| gate.follow_line && gate.mode == Mode::Calendar)
+        .zip(line.as_ref().ok().map(|l| l.week_used.unwrap_or(l.week)))
+        .map(|((_, to), used)| {
+            let (at, reset) = (now.timestamp().as_millisecond(), to * 1000);
+            let (l, _, room) = ChatRoom::room(used, at, reset, tz);
+            [l.y0, room]
+        });
     let no_window = line.as_ref().is_ok_and(|l| l.no_window);
     Usage {
         line,
@@ -200,6 +212,7 @@ pub fn read_at(kept: &mut Kept, tools: &Path, now: &Zoned, gate_file: &Path) -> 
         .map_err(|why| why.to_string()),
         chart: Value::Null,
         follow,
+        room,
         gate,
     }
 }

@@ -1,3 +1,4 @@
+use super::chatroom::ChatRoom;
 use super::logs::{Logs, Row};
 use super::look::Pace;
 use super::pause::Pause;
@@ -89,15 +90,24 @@ impl GateRun {
         if !gt.waits {
             return None;
         }
-        let slack = (if points == 0.0 {
-            String::new()
+        let slack = if g.follow_line {
+            let (line, until, room) = ChatRoom::room(used, now, reset, &w.tz);
+            format!(
+                ", the week's line is at {:.1} %, room {room:.1} % until {}",
+                line.y0,
+                ChatRoom::until_words(w, until, now)
+            )
         } else {
-            format!(", {points:.0} % allowed")
-        }) + &(if drop == 0.0 {
-            String::new()
-        } else {
-            format!(", {:.0} % to go on after a pause", points - drop)
-        });
+            (if points == 0.0 {
+                String::new()
+            } else {
+                format!(", {points:.0} % allowed")
+            }) + &(if drop == 0.0 {
+                String::new()
+            } else {
+                format!(", {:.0} % to go on after a pause", points - drop)
+            })
+        };
         let words = format!(
             "{WAITS}{used:.1} % of the week is used, the calendar is at {:.1} % ({}{slack}).{}{}",
             gt.calendar,

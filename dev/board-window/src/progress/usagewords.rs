@@ -22,6 +22,15 @@ impl UsageWords<'_> {
         }
     }
 
+    fn line_words(&self) -> Option<String> {
+        let [line, room] = self.u.room.filter(|_| self.u.gate.follow_line)?;
+        Some(format!(
+            "the week's line is at {} %, room {} %",
+            Lines::tenth(line),
+            Lines::tenth(room)
+        ))
+    }
+
     fn parts(&self) -> Vec<String> {
         let (u, l) = (self.u, self.l);
         let g = GateNow::of(u, l);
@@ -48,7 +57,13 @@ impl UsageWords<'_> {
             .flatten()
             .collect();
         }
-        let head = if ahead > 0.0 {
+        let head = if ahead > 0.0 && self.line_words().is_some() {
+            format!(
+                "{} % ahead ({})",
+                Lines::tenth(ahead),
+                self.line_words().unwrap_or_default()
+            )
+        } else if ahead > 0.0 {
             format!(
                 "{} % ahead ({} % allowed)",
                 Lines::tenth(ahead),
@@ -69,7 +84,13 @@ impl UsageWords<'_> {
         }
         let parts = self.parts();
         let pts = crate::gate::points_of(self.u);
-        let ahead = if pts == 0.0 {
+        let ahead = if let Some([line, room]) = self.u.room.filter(|_| self.u.gate.follow_line) {
+            format!(
+                "the week's line at {} %, room {} %",
+                Lines::tenth(line),
+                Lines::tenth(room)
+            )
+        } else if pts == 0.0 {
             "the calendar".to_string()
         } else {
             format!("{} points ahead", crate::gatebox::tenth(pts))

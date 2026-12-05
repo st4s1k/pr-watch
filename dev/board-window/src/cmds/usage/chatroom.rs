@@ -18,18 +18,22 @@ impl ChatRoom {
         (line, until, line.climb(until))
     }
 
-    pub fn words(w: &World, now: i64) -> Option<String> {
-        let rows = Logs::new(w).since(now - WEEK);
-        let (used, reset) = Reading::week_now(w, now, &rows)?;
-        let (l, until, room) = Self::room(used, now, reset, &w.tz);
+    pub fn until_words(w: &World, until: i64, now: i64) -> String {
         let date = |at: i64| w.said(at, "%Y-%m-%d");
-        let when = if date(until) == date(now) {
+        if date(until) == date(now) {
             w.said(until, "today %H:%M")
         } else if date(until) == date(now + DAY) {
             w.said(until, "tomorrow %H:%M")
         } else {
             w.said(until, "%A %H:%M")
-        };
+        }
+    }
+
+    pub fn words(w: &World, now: i64) -> Option<String> {
+        let rows = Logs::new(w).since(now - WEEK);
+        let (used, reset) = Reading::week_now(w, now, &rows)?;
+        let (l, until, room) = Self::room(used, now, reset, &w.tz);
+        let when = Self::until_words(w, until, now);
         let rule = if room < 0.05 {
             "Start no agent the maintainer did not ask for."
         } else {

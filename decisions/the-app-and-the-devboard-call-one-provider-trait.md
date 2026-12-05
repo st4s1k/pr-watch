@@ -20,3 +20,5 @@ Why: the maintainer, 2026-12-05, "there should be an abstraction layer, allowing
 provider to another", then "abstraction contains app oriented signatures, any model provider can have their own
 implementation of those signatures, but the app doesn't care about it" (topic agy-compat-questions). The app item
 `item-pr-watchs-sessions-run-on` builds the trait, and a tools item moves the devboard onto it.
+
+Then (2026-12-05, 03:10): an implementation may drive a terminal or speak a protocol from Rust, so PR Watch needs no TypeScript. The protocols are ACP (`agy acp`) and the NDJSON of `--input-format stream-json`, which `claude` and `agy` both take and the Agent SDK uses. No signature names a terminal. Why: the maintainer, 2026-12-05, "this way we need no typescript, just teach the app to understand different providers, be it ACP or Agent SDK".

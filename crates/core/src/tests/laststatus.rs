@@ -26,8 +26,8 @@ fn a_slow_read_that_started_first_never_replaces_a_newer_one() {
 fn an_answer_ten_seconds_old_is_read_again() {
     let last = LastStatus::default();
     *last.0.lock().unwrap() = Some(Kept {
-        started: Instant::now() - Duration::from_secs(11),
-        landed: Instant::now() - Duration::from_secs(11),
+        started: Instant::now().checked_sub(Duration::from_secs(11)).unwrap(),
+        landed: Instant::now().checked_sub(Duration::from_secs(11)).unwrap(),
         answer: json!(1),
     });
     assert_eq!(last.recent(), None);
@@ -37,7 +37,7 @@ fn an_answer_ten_seconds_old_is_read_again() {
 #[test]
 fn a_slow_read_counts_its_age_from_when_it_landed() {
     let last = LastStatus::default();
-    let started = Instant::now() - Duration::from_secs(12);
+    let started = Instant::now().checked_sub(Duration::from_secs(12)).unwrap();
     last.keep(started, &json!("slow"));
     assert_eq!(last.recent(), Some(json!("slow")));
 }

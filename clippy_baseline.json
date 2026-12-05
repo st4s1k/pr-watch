@@ -1,40 +1,4 @@
 {
-  "crates/core/src/action.rs": {
-    "clippy::unnecessary_wraps": 5
-  },
-  "crates/core/src/action/steer.rs": {
-    "clippy::unnecessary_wraps": 1
-  },
-  "crates/core/src/action/tests/button.rs": {
-    "clippy::unnecessary_wraps": 3
-  },
-  "crates/core/src/action/tests/pass.rs": {
-    "clippy::unnecessary_wraps": 1
-  },
-  "crates/core/src/check.rs": {
-    "clippy::struct_excessive_bools": 1
-  },
-  "crates/core/src/daily.rs": {
-    "clippy::unused_self": 1
-  },
-  "crates/core/src/session/frame.rs": {
-    "clippy::trivially_copy_pass_by_ref": 1
-  },
-  "crates/core/src/state.rs": {
-    "clippy::return_self_not_must_use": 1
-  },
-  "crates/core/src/table.rs": {
-    "clippy::return_self_not_must_use": 5
-  },
-  "crates/core/src/tests/changelog.rs": {
-    "clippy::unnecessary_wraps": 1
-  },
-  "crates/core/src/tests/checkouts.rs": {
-    "clippy::unused_self": 2
-  },
-  "crates/core/src/tests/laststatus.rs": {
-    "clippy::unchecked_time_subtraction": 3
-  },
   "crates/features/cards/src/merge_notes.rs": {
     "clippy::struct_excessive_bools": 1
   },
@@ -122,40 +86,6 @@
   "crates/features/reviews/src/queue.rs": {
     "clippy::struct_excessive_bools": 1
   },
-  "crates/features/serve/src/action.rs": {
-    "clippy::unused_async": 1,
-    "clippy::unused_async_trait_impl": 1
-  },
-  "crates/features/serve/src/cards.rs": {
-    "clippy::unused_async": 4,
-    "clippy::unused_async_trait_impl": 4
-  },
-  "crates/features/serve/src/reports.rs": {
-    "clippy::unused_async": 4,
-    "clippy::unused_async_trait_impl": 4
-  },
-  "crates/features/serve/src/routes.rs": {
-    "clippy::unused_async": 6,
-    "clippy::unused_async_trait_impl": 6
-  },
-  "crates/features/serve/src/runs.rs": {
-    "clippy::unused_async": 2,
-    "clippy::unused_async_trait_impl": 2
-  },
-  "crates/features/serve/src/sessions.rs": {
-    "clippy::unused_async": 2,
-    "clippy::unused_async_trait_impl": 2
-  },
-  "crates/features/serve/src/settingspress.rs": {
-    "clippy::unused_async": 6,
-    "clippy::unused_async_trait_impl": 6
-  },
-  "crates/features/serve/src/stream.rs": {
-    "clippy::items_after_statements": 1
-  },
-  "crates/features/serve/src/tests/appwatch.rs": {
-    "clippy::unchecked_time_subtraction": 1
-  },
   "crates/features/sessions/src/end.rs": {
     "clippy::unused_self": 1
   },
@@ -222,83 +152,5 @@
   },
   "crates/ui/tests/theme.rs": {
     "clippy::items_after_statements": 1
-  },
-  "crates/window/src/app.rs": {
-    "clippy::return_self_not_must_use": 4
-  },
-  "crates/window/src/appearance.rs": {
-    "clippy::return_self_not_must_use": 1
-  },
-  "crates/window/src/bars.rs": {
-    "clippy::unused_self": 1
-  },
-  "crates/window/src/chatstate.rs": {
-    "clippy::struct_excessive_bools": 1
-  },
-  "crates/window/src/chattext.rs": {
-    "clippy::unnecessary_wraps": 2
-  },
-  "crates/window/src/dock.rs": {
-    "clippy::items_after_statements": 2
-  },
-  "crates/window/src/draftfold.rs": {
-    "clippy::unused_self": 1
-  },
-  "crates/window/src/draftpane.rs": {
-    "clippy::unused_self": 1
-  },
-  "crates/window/src/keys.rs": {
-    "clippy::return_self_not_must_use": 2
-  },
-  "crates/window/src/list.rs": {
-    "clippy::ref_option": 1
-  },
-  "crates/window/src/logdays.rs": {
-    "clippy::struct_field_names": 1
-  },
-  "crates/window/src/loginitem.rs": {
-    "clippy::return_self_not_must_use": 1
-  },
-  "crates/window/src/mergedstate.rs": {
-    "clippy::struct_excessive_bools": 1
-  },
-  "crates/window/src/mergedview.rs": {
-    "clippy::unused_self": 3
-  },
-  "crates/window/src/myprs.rs": {
-    "clippy::struct_excessive_bools": 1
-  },
-  "crates/window/src/presence.rs": {
-    "clippy::float_cmp": 1
-  },
-  "crates/window/src/sessions.rs": {
-    "clippy::struct_excessive_bools": 1
-  },
-  "crates/window/src/settings.rs": {
-    "clippy::struct_excessive_bools": 1
-  },
-  "crates/window/src/ticketrow.rs": {
-    "clippy::struct_excessive_bools": 1
-  },
-  "crates/window/src/tickets.rs": {
-    "clippy::struct_excessive_bools": 1
-  },
-  "crates/window/src/usagepane.rs": {
-    "clippy::float_cmp": 1
-  },
-  "crates/window/tests/appearance.rs": {
-    "clippy::unnecessary_wraps": 1
-  },
-  "crates/window/tests/common/watching.rs": {
-    "clippy::struct_excessive_bools": 1
-  },
-  "crates/window/tests/frame.rs": {
-    "clippy::items_after_statements": 4
-  },
-  "crates/window/tests/keys.rs": {
-    "clippy::unnecessary_wraps": 1
-  },
-  "crates/window/tests/myprs.rs": {
-    "clippy::float_cmp": 2
   }
 }

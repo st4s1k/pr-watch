@@ -15,6 +15,8 @@ pub struct Dock;
 
 impl Dock {
     pub fn listen(clicks: Sender<Knock>, wake: Context) -> bool {
+        type Reopen = extern "C-unwind" fn(&AnyObject, Sel, &AnyObject, Bool) -> Bool;
+        type Terminate = extern "C-unwind" fn(&AnyObject, Sel, &AnyObject) -> usize;
         if CLICKS.set((clicks, wake)).is_err() {
             return false;
         }
@@ -28,8 +30,6 @@ impl Dock {
         let Ok(terminate_types) = CString::new(format!("{}@:@", usize::ENCODING)) else {
             return false;
         };
-        type Reopen = extern "C-unwind" fn(&AnyObject, Sel, &AnyObject, Bool) -> Bool;
-        type Terminate = extern "C-unwind" fn(&AnyObject, Sel, &AnyObject) -> usize;
         let (reopen, terminate): (Imp, Imp) = unsafe {
             (
                 std::mem::transmute::<Reopen, Imp>(reopen),

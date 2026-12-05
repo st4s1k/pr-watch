@@ -39,10 +39,20 @@ pub struct Routes;
 impl Routes {
     pub fn router(app: App) -> Router {
         Router::new()
-            .route("/api/stream", get(Self::events))
-            .route("/api/ui", get(Self::read_look).post(Self::save_look))
-            .route("/api/phone", get(Self::phone).post(Self::phone_switch))
-            .route("/api/quit", axum::routing::post(Self::quit))
+            .route("/api/stream", get(|s, q| async move { Self::events(s, q) }))
+            .route(
+                "/api/ui",
+                get(|s| async move { Self::read_look(s) })
+                    .post(|s, j| async move { Self::save_look(s, j) }),
+            )
+            .route(
+                "/api/phone",
+                get(|s| async move { Self::phone(s) }).post(Self::phone_switch),
+            )
+            .route(
+                "/api/quit",
+                axum::routing::post(|s| async move { Self::quit(s) }),
+            )
             .merge(crate::accountspress::AccountRoutes::routes())
             .merge(crate::appwatch::routes())
             .merge(crate::action::Buttons::routes())
@@ -65,7 +75,7 @@ impl Routes {
             .merge(crate::updatepress::UpdatePress::routes())
             .merge(crate::welcomepress::WelcomeRoutes::routes())
             .merge(crate::usagepress::UsagePress::routes())
-            .fallback(Self::not_yet)
+            .fallback(|| async { Self::not_yet() })
             .with_state(app.clone())
             .layer(from_fn_with_state(app, Guard::check))
     }
@@ -91,7 +101,7 @@ impl Routes {
             .map_or_else(|| json!({}), |conn| Self::look_on(&conn))
     }
 
-    async fn events(
+    fn events(
         State(app): State<App>,
         Query(ask): Query<HashMap<String, String>>,
     ) -> impl IntoResponse {
@@ -100,11 +110,11 @@ impl Routes {
         Events::serve(&app.shared.hub, app.stop.clone(), hold)
     }
 
-    async fn read_look(State(app): State<App>) -> Json<Value> {
+    fn read_look(State(app): State<App>) -> Json<Value> {
         Json(json!({"ui": Self::look(&app.shared)}))
     }
 
-    async fn save_look(State(app): State<App>, Json(request): Json<Value>) -> Response {
+    fn save_look(State(app): State<App>, Json(request): Json<Value>) -> Response {
         let given: Vec<(&str, &str)> = LOOK
             .iter()
             .filter_map(|(key, _)| Some((*key, request[*key].as_str()?)))
@@ -146,7 +156,7 @@ impl Routes {
         Json(json!({"ok": true, "ui": ui})).into_response()
     }
 
-    async fn phone(State(app): State<App>) -> Json<Value> {
+    fn phone(State(app): State<App>) -> Json<Value> {
         Json(app.shared.phone.answer(&app.shared))
     }
 
@@ -163,12 +173,12 @@ impl Routes {
             .into_response()
     }
 
-    async fn quit(State(app): State<App>) -> Json<Value> {
+    fn quit(State(app): State<App>) -> Json<Value> {
         let _ = app.shared.quit.send(true);
         Json(json!({"ok": true}))
     }
 
-    pub async fn not_yet() -> Response {
+    pub fn not_yet() -> Response {
         let said = json!({"error": "not found", "message": "This address is not built into this prw yet."});
         (StatusCode::NOT_FOUND, Json(said)).into_response()
     }

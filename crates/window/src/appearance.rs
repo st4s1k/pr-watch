@@ -51,6 +51,7 @@ impl Appearance {
         self.of_side(self.mode.is_dark(system))
     }
 
+    #[must_use]
     pub fn with_theme(&self, dark: bool, id: &str) -> Appearance {
         let mut next = self.clone();
         if dark {

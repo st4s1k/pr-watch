@@ -14,7 +14,7 @@ use crate::ticketbranch::{Branch, Kid};
 use crate::ticketcard::{Pressed, TicketCardView};
 use crate::ticketchats::TicketChats;
 use crate::ticketcolumns::Columns;
-use crate::ticketrow::{PrRow, RowLook, RowView};
+use crate::ticketrow::{PrRow, RowFlags, RowLook, RowView};
 use crate::tickets::{TicketGroup, TicketRow, Tickets, TicketsRead};
 use eframe::egui::{
     self, containers::Sides, text::LayoutJob, Frame, Margin, Pos2, Rect, RichText, Role,
@@ -267,7 +267,7 @@ impl MyTickets<'_> {
                     watch,
                     show,
                     start_full: answer.start_full,
-                    stale: answer.stale,
+                    stale: answer.read.stale,
                     columns: Columns::of(ui, &answer.groups),
                     scroll,
                     chats,
@@ -552,8 +552,10 @@ impl Opening<'_> {
         let look = RowLook {
             columns: self.columns,
             indent,
-            open: row.opens() && self.folds.open(fold, false),
-            picked,
+            flags: RowFlags {
+                open: row.opens() && self.folds.open(fold, false),
+                picked,
+            },
             stale: self.stale,
         };
         let painted = RowView {

@@ -27,8 +27,7 @@ impl<'a> Daily<'a> {
             .map_err(|why| usage(format!("the logs cannot be rotated: {why}")))?;
         let (at, screens) = (std::time::SystemTime::now(), LastScreens::new(self.state));
         let screens = screens.prune(at, keep);
-        let running = self
-            .running_sessions(&conn)
+        let running = Self::running_sessions(&conn)
             .map_err(|why| usage(format!("the sessions cannot be read: {why}")))?;
         let jobs = JobFolders::new(self.state).prune(at, keep, &running);
         let line = format!(
@@ -39,10 +38,7 @@ impl<'a> Daily<'a> {
         Ok(format!("{line}\n"))
     }
 
-    fn running_sessions(
-        &self,
-        conn: &store::Connection,
-    ) -> Result<HashSet<String>, rusqlite::Error> {
+    fn running_sessions(conn: &store::Connection) -> Result<HashSet<String>, rusqlite::Error> {
         let mut query = conn.prepare("SELECT id FROM sessions WHERE state != 'ended'")?;
         let ids = query.query_map([], |row| row.get(0))?;
         ids.collect()

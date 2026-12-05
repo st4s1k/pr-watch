@@ -76,6 +76,7 @@ impl Login {
         }
     }
 
+    #[must_use]
     pub fn with_wake(mut self, wake: Wake) -> Self {
         self.wake = wake;
         self

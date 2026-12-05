@@ -144,6 +144,7 @@ impl App {
         app
     }
 
+    #[must_use]
     pub fn with_tray(mut self, tray: Tray) -> Self {
         self.tray = Some(tray);
         self
@@ -155,17 +156,20 @@ impl App {
         self
     }
 
+    #[must_use]
     pub fn with_shell(mut self, shell: Shell) -> Self {
         self.shell = Some(shell);
         self.state.settings.tools.uninstall.in_app = true;
         self
     }
 
+    #[must_use]
     pub fn with_refusal(mut self, refusal: Refusal) -> Self {
         self.refusal = Some(refusal);
         self
     }
 
+    #[must_use]
     pub fn start_hidden(mut self) -> Self {
         self.presence = Presence::hidden_at_start();
         self

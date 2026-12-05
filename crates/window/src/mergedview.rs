@@ -164,7 +164,7 @@ impl MergedView<'_> {
             ui.painter().rect_filled(rect, 0.0, t.hover);
         }
         let deleting = self.state.is_deleting(&row.key);
-        let label = self.delete_label(row, deleting);
+        let label = Self::delete_label(row, deleting);
         let acts_width = theme::SMALL_GAP * 2.0
             + 28.0
             + label.as_ref().map_or(0.0, |label| {
@@ -204,7 +204,7 @@ impl MergedView<'_> {
         if link.on_hover_cursor(CursorIcon::PointingHand).clicked() {
             ui.ctx().open_url(OpenUrl::new_tab(&row.url));
         }
-        let meta = self.meta(ui, row, rect.width() - theme::PAD * 2.0);
+        let meta = Self::meta(ui, row, rect.width() - theme::PAD * 2.0);
         let meta_rect = Rect::from_min_size(
             Pos2::new(left, top + theme::ROW - theme::TIGHT_GAP),
             meta.size(),
@@ -232,7 +232,7 @@ impl MergedView<'_> {
                 Pos2::new(rect.right() - theme::PAD - acts_width, rect.top()),
                 Pos2::new(rect.right() - theme::PAD, rect.top() + theme::ROW),
             );
-            go = self.acts(ui, row, acts, label.as_deref(), deleting).or(go);
+            go = Self::acts(ui, row, acts, label.as_deref(), deleting).or(go);
         }
         if let Some(why) = self.state.refusal(&row.key).or(row.refused.as_deref()) {
             ui.horizontal_wrapped(|ui| {
@@ -243,7 +243,7 @@ impl MergedView<'_> {
         go
     }
 
-    fn delete_label(&self, row: &MergedRow, deleting: bool) -> Option<String> {
+    fn delete_label(row: &MergedRow, deleting: bool) -> Option<String> {
         let delete = row.delete.as_ref()?;
         if deleting {
             return Some("Deleting\u{2026}".into());
@@ -251,7 +251,7 @@ impl MergedView<'_> {
         (delete.can != Can::No).then(|| delete.label.clone())
     }
 
-    fn meta(&self, ui: &Ui, row: &MergedRow, width: f32) -> std::sync::Arc<egui::Galley> {
+    fn meta(ui: &Ui, row: &MergedRow, width: f32) -> std::sync::Arc<egui::Galley> {
         let t = theme::tokens(ui.ctx());
         let mut job = LayoutJob::default();
         job.append(
@@ -278,7 +278,6 @@ impl MergedView<'_> {
     }
 
     fn acts(
-        &self,
         ui: &mut Ui,
         row: &MergedRow,
         rect: Rect,

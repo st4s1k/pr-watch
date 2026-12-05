@@ -18,15 +18,20 @@ pub struct MergedQuestion {
 }
 
 #[derive(Default)]
+struct ReadFlags {
+    once: bool,
+    was_shown: bool,
+    again: bool,
+}
+
+#[derive(Default)]
 pub struct MergedState {
     pub answer: Option<MergedAnswer>,
     pub failed: Option<String>,
     pub asking: Option<MergedQuestion>,
     reading: Option<Reading>,
     repo: Option<String>,
-    read_once: bool,
-    was_shown: bool,
-    again: bool,
+    read: ReadFlags,
     removed: BTreeSet<String>,
     settled: BTreeSet<String>,
     settled_all: bool,
@@ -59,19 +64,19 @@ impl MergedState {
 
     pub fn read(&mut self, prw: &dyn Prw, repo: Option<&str>) {
         self.repo = repo.map(str::to_string);
-        self.read_once = true;
+        self.read.once = true;
         if self.reading.is_some() {
-            self.again = true;
+            self.read.again = true;
         } else {
             self.reading = Some(prw.merged(self.repo.clone()));
         }
     }
 
     pub fn opened(&mut self, prw: &dyn Prw, shown: bool, repo: Option<&str>) {
-        if shown && (!self.was_shown || !self.read_once || self.repo.as_deref() != repo) {
+        if shown && (!self.read.was_shown || !self.read.once || self.repo.as_deref() != repo) {
             self.read(prw, repo);
         }
-        self.was_shown = shown;
+        self.read.was_shown = shown;
     }
 
     pub fn remove(&mut self, prw: &dyn Prw, key: &str) {
@@ -208,7 +213,7 @@ impl MergedState {
             self.finished(&mut one, &result);
             answered = Some(result);
             self.reading = None;
-            self.again = false;
+            self.read.again = false;
             let repo = self.repo.clone();
             self.read(prw, repo.as_deref());
         }
@@ -268,8 +273,8 @@ impl MergedState {
                 }
             }
         }
-        if self.again && self.reading.is_none() {
-            self.again = false;
+        if self.read.again && self.reading.is_none() {
+            self.read.again = false;
             self.reading = Some(prw.merged(self.repo.clone()));
         }
     }

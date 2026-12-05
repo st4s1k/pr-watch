@@ -399,7 +399,10 @@ impl<'a> LimitList<'a> {
     }
 
     fn word_of(&self, saved: f64) -> Option<&'a str> {
-        let at = self.choices.iter().position(|&n| f64::from(n) == saved)?;
+        let at = self
+            .choices
+            .iter()
+            .position(|&n| (f64::from(n) - saved).abs() < f64::EPSILON)?;
         self.words.get(at + 1).map(String::as_str)
     }
 

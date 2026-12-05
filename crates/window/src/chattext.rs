@@ -321,16 +321,16 @@ impl ChatView<'_> {
                             bold: true,
                             ..Ink::plain(t)
                         };
-                        Self::lines(ui, std::slice::from_ref(line), ink)
+                        Some(Self::lines(ui, std::slice::from_ref(line), ink))
                     }
-                    Block::Paragraph(lines) => Self::lines(ui, lines, Ink::plain(t)),
+                    Block::Paragraph(lines) => Some(Self::lines(ui, lines, Ink::plain(t))),
                     Block::Bullets(items) => Self::items(ui, items, |_| "\u{2022}".to_string()),
                     Block::Numbered(start, items) => {
                         let first = (*start).max(1);
                         Self::items(ui, items, |at| format!("{}.", first + at))
                     }
-                    Block::Quote(lines) => Self::quote(ui, lines),
-                    Block::Code(lines) => Self::code(ui, lines),
+                    Block::Quote(lines) => Some(Self::quote(ui, lines)),
+                    Block::Code(lines) => Some(Self::code(ui, lines)),
                     Block::Table(head, rows) => Self::table(ui, head, rows),
                 };
                 merged = combine(merged, response);
@@ -340,7 +340,7 @@ impl ChatView<'_> {
         .inner
     }
 
-    fn lines(ui: &mut Ui, lines: &[Vec<Span>], ink: Ink) -> Option<Response> {
+    fn lines(ui: &mut Ui, lines: &[Vec<Span>], ink: Ink) -> Response {
         let t = theme::tokens(ui.ctx());
         let mut job = LayoutJob::default();
         job.wrap.max_width = ui.available_width();
@@ -418,7 +418,7 @@ impl ChatView<'_> {
                 ui.ctx().open_url(OpenUrl::new_tab(address));
             }
         }
-        Some(response)
+        response
     }
 
     fn items(
@@ -445,12 +445,12 @@ impl ChatView<'_> {
                         .inner
                 })
                 .inner;
-            merged = combine(merged, response);
+            merged = combine(merged, Some(response));
         }
         merged
     }
 
-    fn quote(ui: &mut Ui, lines: &[Vec<Span>]) -> Option<Response> {
+    fn quote(ui: &mut Ui, lines: &[Vec<Span>]) -> Response {
         let t = theme::tokens(ui.ctx());
         let response = Frame::new()
             .inner_margin(Margin {
@@ -471,8 +471,8 @@ impl ChatView<'_> {
         response
     }
 
-    fn code(ui: &mut Ui, lines: &[String]) -> Option<Response> {
-        Some(CodeBlock::show(ui, &lines.join("\n")))
+    fn code(ui: &mut Ui, lines: &[String]) -> Response {
+        CodeBlock::show(ui, &lines.join("\n"))
     }
 
     fn table(ui: &mut Ui, head: &[Vec<Span>], rows: &[Vec<Vec<Span>>]) -> Option<Response> {
@@ -491,7 +491,7 @@ impl ChatView<'_> {
                         for cell in head {
                             merged = combine(
                                 merged,
-                                Self::lines(ui, std::slice::from_ref(cell), heading),
+                                Some(Self::lines(ui, std::slice::from_ref(cell), heading)),
                             );
                         }
                         ui.end_row();
@@ -499,7 +499,11 @@ impl ChatView<'_> {
                             for cell in row {
                                 merged = combine(
                                     merged,
-                                    Self::lines(ui, std::slice::from_ref(cell), Ink::plain(t)),
+                                    Some(Self::lines(
+                                        ui,
+                                        std::slice::from_ref(cell),
+                                        Ink::plain(t),
+                                    )),
                                 );
                             }
                             ui.end_row();

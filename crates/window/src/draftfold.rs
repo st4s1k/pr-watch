@@ -15,7 +15,7 @@ impl DraftFold<'_> {
         let DraftRef { key, name } = self.draft;
         let fold = Folds::draft(key, name);
         let open = folds.open(&fold, false);
-        if self.header(ui, name, open) {
+        if Self::header(ui, name, open) {
             folds.keep(&fold, !open);
         }
         if !open {
@@ -47,7 +47,7 @@ impl DraftFold<'_> {
         });
     }
 
-    fn header(&self, ui: &mut Ui, name: &str, open: bool) -> bool {
+    fn header(ui: &mut Ui, name: &str, open: bool) -> bool {
         let t = theme::tokens(ui.ctx());
         let words = format!("Draft \u{b7} {name}");
         let galley =

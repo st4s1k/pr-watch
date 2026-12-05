@@ -27,6 +27,7 @@ pub const fn link<S: State>(event: S::Event, to: S, by: &'static [Who<'static>])
 }
 
 impl<S: State> Link<S> {
+    #[must_use]
     pub const fn quiet(self) -> Link<S> {
         Link {
             event: self.event,

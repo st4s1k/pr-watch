@@ -101,10 +101,14 @@ impl World {
             conn: &mut self.conn,
             registry: &self.reg,
             now: SEEN,
-            auto_fix: true,
-            auto_push: true,
-            auto_rebase: false,
-            auto_merge: true,
+            auto_work: prw_core::check::AutoWork {
+                fix: true,
+                push: true,
+            },
+            auto_branch: prw_core::check::AutoBranch {
+                rebase: false,
+                merge: true,
+            },
             repos: &[],
             failed: &[],
             found,

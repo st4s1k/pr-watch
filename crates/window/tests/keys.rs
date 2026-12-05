@@ -252,14 +252,14 @@ fn shown(app: &App, pane: Pane) -> bool {
     app.on_screen(pane)
 }
 
-fn kept_ok() -> Result<String, String> {
-    Ok("Kept.".into())
+fn kept_ok() -> String {
+    "Kept.".into()
 }
 
 #[test]
 fn keys_that_could_not_be_read_show_why_and_have_no_row_to_change() {
     let why = "pr-watch.db: no such table: memory";
-    let world = open_reading("unread.json", Err(why.into()), kept_ok());
+    let world = open_reading("unread.json", Err(why.into()), Ok(kept_ok()));
     assert!(
         world.harness.query_by_label_contains(why).is_some(),
         "the section says why the keys are not shown"
@@ -548,7 +548,7 @@ fn a_key_with_cmd_and_ctrl_runs_before_the_one_with_cmd_or_ctrl() {
 
 #[test]
 fn a_recorded_key_is_kept_once_and_runs_its_action() {
-    let mut world = open("recorded.json", &[], kept_ok());
+    let mut world = open("recorded.json", &[], Ok(kept_ok()));
     world.record("Check now", Modifiers::COMMAND, Key::K);
     assert_eq!(
         world.keeps(),
@@ -583,7 +583,7 @@ fn a_recorded_key_is_kept_once_and_runs_its_action() {
 
 #[test]
 fn a_key_held_by_another_action_is_found_before_it_is_saved() {
-    let mut world = open("held.json", &[], kept_ok());
+    let mut world = open("held.json", &[], Ok(kept_ok()));
     world.record("Next view or tool", Modifiers::COMMAND, Key::R);
     assert!(world.keeps().is_empty(), "nothing is kept before Move");
     assert!(
@@ -618,7 +618,7 @@ fn reset_a_row_and_reset_all() {
     let mut world = open(
         "reset.json",
         &[("check-now", "Cmd+K"), ("next-tab", "Cmd+J")],
-        kept_ok(),
+        Ok(kept_ok()),
     );
     world.click("Reset Check now");
     assert_eq!(
@@ -644,7 +644,7 @@ fn reset_a_row_and_reset_all() {
 
 #[test]
 fn reset_all_waits_while_every_key_is_the_default() {
-    let mut world = open("reset-none.json", &[], kept_ok());
+    let mut world = open("reset-none.json", &[], Ok(kept_ok()));
     world.click("Reset all to default");
     assert!(world.keeps().is_empty(), "nothing to put back");
 }
@@ -654,7 +654,7 @@ fn reset_asks_first_when_another_action_holds_the_default() {
     let mut world = open(
         "reset-held.json",
         &[("check-now", ""), ("next-tab", "Cmd+R")],
-        kept_ok(),
+        Ok(kept_ok()),
     );
     world.click("Reset Check now");
     assert!(
@@ -671,7 +671,7 @@ fn reset_asks_first_when_another_action_holds_the_default() {
 
 #[test]
 fn no_action_runs_while_recording() {
-    let mut world = open("recording.json", &[], kept_ok());
+    let mut world = open("recording.json", &[], Ok(kept_ok()));
     world.record("Next view or tool", Modifiers::COMMAND, Key::R);
     assert_eq!(world.checks(), 0, "Cmd+R was recorded, it did not check");
 
@@ -688,13 +688,13 @@ fn no_action_runs_while_recording() {
 
 #[test]
 fn the_window_reads_the_keys_once_at_start() {
-    let world = open("once.json", &[], kept_ok());
+    let world = open("once.json", &[], Ok(kept_ok()));
     assert_eq!(world.reads.load(Ordering::SeqCst), 1);
 }
 
 #[test]
 fn a_key_without_cmd_ctrl_or_alt_says_so_and_goes_on_recording() {
-    let mut world = open("needs.json", &[], kept_ok());
+    let mut world = open("needs.json", &[], Ok(kept_ok()));
     world.record("Check now", Modifiers::NONE, Key::K);
     assert!(
         world
@@ -750,7 +750,7 @@ fn a_refusal_shows_under_the_title_and_the_table_stays() {
 
 #[test]
 fn a_click_elsewhere_stops_recording() {
-    let mut world = open("click-away.json", &[], kept_ok());
+    let mut world = open("click-away.json", &[], Ok(kept_ok()));
     world.harness.get_by_label("Key of Check now").click();
     world.harness.run_steps(2);
     world
@@ -771,7 +771,7 @@ fn a_click_elsewhere_stops_recording() {
 
 #[test]
 fn a_recording_of_a_section_that_is_left_is_dropped() {
-    let mut world = open("left.json", &[], kept_ok());
+    let mut world = open("left.json", &[], Ok(kept_ok()));
     world.harness.get_by_label("Key of Check now").click();
     world.harness.run_steps(2);
     world.harness.state_mut().state.settings.section = Section::Github;

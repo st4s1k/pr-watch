@@ -225,12 +225,12 @@ impl Prw for FakePrw {
             match &action {
                 CardAction::AutoFix { key, on, .. } => {
                     if let Some(card) = world.band.cards.iter_mut().find(|c| c.key == *key) {
-                        card.auto_fix = *on;
+                        card.auto.auto_fix = *on;
                     }
                 }
                 CardAction::AutoPush { key, on, .. } => {
                     if let Some(card) = world.band.cards.iter_mut().find(|c| c.key == *key) {
-                        card.auto_push = *on;
+                        card.auto.auto_push = *on;
                     }
                 }
                 CardAction::Press { key, word, .. } => {
@@ -998,8 +998,10 @@ fn opened_card() -> Card {
         mark: CardMark::You,
         calls: 1,
         age: Some("1 h".into()),
-        auto_fix: false,
-        auto_push: false,
+        auto: prw_window::myprs::CardAuto {
+            auto_fix: false,
+            auto_push: false,
+        },
         ticket: Some("API-12".into()),
         steps: vec![
             CardStep {
@@ -1756,8 +1758,8 @@ impl Prw for FailingActionPrw {
 #[test]
 fn failed_switch_action_reverts_when_server_is_unreachable() {
     let mut card = opened_card();
-    card.auto_fix = false;
-    card.auto_push = false;
+    card.auto.auto_fix = false;
+    card.auto.auto_push = false;
     let prw = FailingActionPrw {
         initial: Arc::new(Mutex::new(Some(world_with(card)))),
     };
@@ -1788,8 +1790,8 @@ fn failed_switch_action_reverts_when_server_is_unreachable() {
     );
 
     let mut card2 = opened_card();
-    card2.auto_fix = true;
-    card2.auto_push = false;
+    card2.auto.auto_fix = true;
+    card2.auto.auto_push = false;
     let prw2 = FailingActionPrw {
         initial: Arc::new(Mutex::new(Some(world_with(card2)))),
     };
@@ -2866,7 +2868,11 @@ fn caret_lines(harness: &Harness<'static, State>) -> usize {
     fn count(shape: &egui::Shape) -> usize {
         match shape {
             egui::Shape::Vec(shapes) => shapes.iter().map(count).sum(),
-            egui::Shape::Path(path) if path.points.len() == 3 && path.stroke.width == 1.4 => 1,
+            egui::Shape::Path(path)
+                if path.points.len() == 3 && (path.stroke.width - 1.4).abs() < f32::EPSILON =>
+            {
+                1
+            }
             _ => 0,
         }
     }
@@ -2945,7 +2951,9 @@ fn the_pr_numbers_stand_first_in_one_column_across_the_cards() {
         .map(|number| harness.get_by_label(number).rect().left())
         .collect();
     assert!(
-        lefts.windows(2).all(|pair| pair[0] == pair[1]),
+        lefts
+            .windows(2)
+            .all(|pair| (pair[0] - pair[1]).abs() < f32::EPSILON),
         "the numbers share one left edge: {lefts:?}"
     );
     assert!(

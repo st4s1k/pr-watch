@@ -255,15 +255,15 @@ impl<'a> Action<'a> {
 
     fn fix_words(word: Word, rest: &'a [&'a str], args: &Args) -> Option<Action<'a>> {
         match word {
-            Word::ConflictsSolved => {
-                conflict(word, rest, |pr, rest| bare(rest, pr.map(Conflict::Solved)))
-            }
-            Word::ConflictsCall => conflict(word, rest, |pr, rest| {
+            Word::ConflictsSolved => Some(conflict(word, rest, |pr, rest| {
+                bare(rest, pr.map(Conflict::Solved))
+            })),
+            Word::ConflictsCall => Some(conflict(word, rest, |pr, rest| {
                 one(rest).map(|why| pr.map(|pr| Conflict::Call { pr, why }))
-            }),
-            Word::Open => fix(word, rest, |pr, rest| bare(rest, Fix::Open(pr))),
-            Word::Ack => fix(word, rest, |pr, ids| Some(Fix::Ack { pr, ids })),
-            Word::Settled => fix(word, rest, |pr, rest| match rest {
+            })),
+            Word::Open => Some(fix(word, rest, |pr, rest| bare(rest, Fix::Open(pr)))),
+            Word::Ack => Some(fix(word, rest, |pr, ids| Some(Fix::Ack { pr, ids }))),
+            Word::Settled => Some(fix(word, rest, |pr, rest| match rest {
                 [ids, outcome] => Some(Fix::Settled {
                     pr,
                     ids,
@@ -277,39 +277,43 @@ impl<'a> Action<'a> {
                     why,
                 }),
                 _ => None,
-            }),
-            Word::YourCall => fix(word, rest, |pr, rest| {
+            })),
+            Word::YourCall => Some(fix(word, rest, |pr, rest| {
                 two(rest).map(|(id, why)| Fix::YourCall { pr, id, why })
-            }),
-            Word::Change => fix(word, rest, |pr, rest| {
+            })),
+            Word::Change => Some(fix(word, rest, |pr, rest| {
                 one(rest).map(|what| Fix::Change { pr, what })
-            }),
-            Word::Claim => fix(word, rest, |pr, rest| bare(rest, Fix::Claim(pr))),
-            Word::Unclaim => fix(word, rest, |pr, rest| bare(rest, Fix::Unclaim(pr))),
+            })),
+            Word::Claim => Some(fix(word, rest, |pr, rest| bare(rest, Fix::Claim(pr)))),
+            Word::Unclaim => Some(fix(word, rest, |pr, rest| bare(rest, Fix::Unclaim(pr)))),
             Word::Now => Some(Action::Fix(Ok(Fix::Now(pr::doing(rest, args))))),
-            Word::NetFailed => fix(word, rest, |pr, rest| {
+            Word::NetFailed => Some(fix(word, rest, |pr, rest| {
                 two(rest).map(|(step, error)| Fix::NetFailed { pr, step, error })
-            }),
-            Word::PostReplies => fix(word, rest, |pr, rest| bare(rest, Fix::PostReplies(pr))),
-            Word::Waiting => fix(word, rest, |pr, rest| bare(rest, Fix::Waiting(pr))),
-            Word::Threads => fix(word, rest, |pr, rest| bare(rest, Fix::Threads(pr))),
+            })),
+            Word::PostReplies => Some(fix(word, rest, |pr, rest| bare(rest, Fix::PostReplies(pr)))),
+            Word::Waiting => Some(fix(word, rest, |pr, rest| bare(rest, Fix::Waiting(pr)))),
+            Word::Threads => Some(fix(word, rest, |pr, rest| bare(rest, Fix::Threads(pr)))),
             Word::Resolve => Some(Action::Fix(pr::resolve(rest))),
             Word::NotMine | Word::Comment | Word::ChangeDone => {
                 Some(Action::Fix(Ok(Fix::Gone(word))))
             }
-            Word::ReviewNow | Word::ReviewMine => {
-                queue(word, rest, |pr, rest| bare(rest, pr.map(ReviewQueue::Now)))
-            }
-            Word::ReviewStop => queue(word, rest, |pr, rest| bare(rest, pr.map(ReviewQueue::Stop))),
+            Word::ReviewNow | Word::ReviewMine => Some(queue(word, rest, |pr, rest| {
+                bare(rest, pr.map(ReviewQueue::Now))
+            })),
+            Word::ReviewStop => Some(queue(word, rest, |pr, rest| {
+                bare(rest, pr.map(ReviewQueue::Stop))
+            })),
             Word::QueueOrder => Some(Action::ReviewQueue(Ok(pr::order(rest, args)))),
             Word::Review => Some(Action::Review(pass::parse(rest))),
-            Word::Wait => merge(word, rest, |pr, said| {
+            Word::Wait => Some(merge(word, rest, |pr, said| {
                 Some(pr.map(|pr| Merge::Wait { pr, said }))
-            }),
-            Word::Unwait => merge(word, rest, |pr, rest| bare(rest, pr.map(Merge::Unwait))),
-            Word::CheckCall => merge(word, rest, |pr, rest| {
+            })),
+            Word::Unwait => Some(merge(word, rest, |pr, rest| {
+                bare(rest, pr.map(Merge::Unwait))
+            })),
+            Word::CheckCall => Some(merge(word, rest, |pr, rest| {
                 one(rest).map(|why| pr.map(|pr| Merge::CheckCall { pr, why }))
-            }),
+            })),
             other => Self::ticket_words(other, rest, args),
         }
     }
@@ -319,23 +323,29 @@ impl<'a> Action<'a> {
             Word::Jira => Some(Action::Jira(jira::parse(rest))),
             Word::Tickets => bare(rest, Action::Tickets),
             Word::Claims => bare(rest, Action::Claims),
-            Word::Step => on_ticket(rest, |key, rest| {
+            Word::Step => Some(on_ticket(rest, |key, rest| {
                 one(rest).map(|step| Ticket::Step { key, step })
-            }),
-            Word::PrStaged => ticket(one(rest).map(Ticket::PrStaged)),
-            Word::Ask => ticket(rest.first().map(|key| Ticket::Ask(key))),
-            Word::Unask => ticket(ticket::unask(rest)),
-            Word::Question => on_ticket(rest, |key, rest| bare(rest, Ticket::Question(key))),
-            Word::Decided => ticket(ticket::decided(rest)),
-            Word::Decision => ticket(two(rest).map(|(key, text)| Ticket::Decision { key, text })),
-            Word::Repo => ticket(two(rest).map(|(key, name)| Ticket::Repo { key, name })),
-            Word::TicketNeeded => ticket(one(rest).map(Ticket::Needed)),
-            Word::TicketNeededDone => ticket(ticket::needed_done(rest)),
-            Word::TicketReopen => ticket(one(rest).map(Ticket::Reopen)),
-            Word::TicketStart => ticket(one(rest).map(Ticket::Start)),
-            Word::ClaimTicket => ticket(one(rest).map(Ticket::Claim)),
-            Word::UnclaimTicket => ticket(one(rest).map(Ticket::Unclaim)),
-            Word::Yield => ticket(two(rest).map(|(key, why)| Ticket::Own { key, why })),
+            })),
+            Word::PrStaged => Some(ticket(one(rest).map(Ticket::PrStaged))),
+            Word::Ask => Some(ticket(rest.first().map(|key| Ticket::Ask(key)))),
+            Word::Unask => Some(ticket(ticket::unask(rest))),
+            Word::Question => Some(on_ticket(rest, |key, rest| {
+                bare(rest, Ticket::Question(key))
+            })),
+            Word::Decided => Some(ticket(ticket::decided(rest))),
+            Word::Decision => Some(ticket(
+                two(rest).map(|(key, text)| Ticket::Decision { key, text }),
+            )),
+            Word::Repo => Some(ticket(
+                two(rest).map(|(key, name)| Ticket::Repo { key, name }),
+            )),
+            Word::TicketNeeded => Some(ticket(one(rest).map(Ticket::Needed))),
+            Word::TicketNeededDone => Some(ticket(ticket::needed_done(rest))),
+            Word::TicketReopen => Some(ticket(one(rest).map(Ticket::Reopen))),
+            Word::TicketStart => Some(ticket(one(rest).map(Ticket::Start))),
+            Word::ClaimTicket => Some(ticket(one(rest).map(Ticket::Claim))),
+            Word::UnclaimTicket => Some(ticket(one(rest).map(Ticket::Unclaim))),
+            Word::Yield => Some(ticket(two(rest).map(|(key, why)| Ticket::Own { key, why }))),
             other => Self::app_words(other, rest, args),
         }
     }
@@ -454,52 +464,42 @@ fn fix<'a>(
     word: Word,
     rest: &'a [&'a str],
     shape: impl FnOnce(PrKey, &'a [&'a str]) -> Option<Fix<'a>>,
-) -> Option<Action<'a>> {
-    Some(Action::Fix(pr::fix(word, rest, shape)))
+) -> Action<'a> {
+    Action::Fix(pr::fix(word, rest, shape))
 }
 
 fn conflict<'a>(
     word: Word,
     rest: &'a [&'a str],
     shape: impl FnOnce(Parsed<PrKey>, &'a [&'a str]) -> Option<Parsed<Conflict<'a>>>,
-) -> Option<Action<'a>> {
-    Some(Action::Conflict(pr::on_pr(
-        word,
-        pr::CONFLICT_WORDS,
-        rest,
-        shape,
-    )))
+) -> Action<'a> {
+    Action::Conflict(pr::on_pr(word, pr::CONFLICT_WORDS, rest, shape))
 }
 
 fn merge<'a>(
     word: Word,
     rest: &'a [&'a str],
     shape: impl FnOnce(Parsed<PrKey>, &'a [&'a str]) -> Option<Parsed<Merge<'a>>>,
-) -> Option<Action<'a>> {
-    Some(Action::Merge(pr::on_pr(word, pr::FIX_WORDS, rest, shape)))
+) -> Action<'a> {
+    Action::Merge(pr::on_pr(word, pr::FIX_WORDS, rest, shape))
 }
 
 fn queue<'a>(
     word: Word,
     rest: &'a [&'a str],
     shape: impl FnOnce(Parsed<PrKey>, &'a [&'a str]) -> Option<Parsed<ReviewQueue<'a>>>,
-) -> Option<Action<'a>> {
-    Some(Action::ReviewQueue(pr::on_pr(
-        word,
-        pr::QUEUE_WORDS,
-        rest,
-        shape,
-    )))
+) -> Action<'a> {
+    Action::ReviewQueue(pr::on_pr(word, pr::QUEUE_WORDS, rest, shape))
 }
 
-fn ticket(shape: Option<Ticket<'_>>) -> Option<Action<'_>> {
-    Some(Action::Ticket(ticket::said(shape)))
+fn ticket(shape: Option<Ticket<'_>>) -> Action<'_> {
+    Action::Ticket(ticket::said(shape))
 }
 
 fn on_ticket<'a>(
     rest: &'a [&'a str],
     shape: impl FnOnce(&'a str, &'a [&'a str]) -> Option<Ticket<'a>>,
-) -> Option<Action<'a>> {
+) -> Action<'a> {
     ticket(ticket::on_ticket(rest, shape))
 }
 

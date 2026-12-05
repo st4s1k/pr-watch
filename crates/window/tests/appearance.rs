@@ -236,8 +236,8 @@ fn open(
     Opened { harness, keeps }
 }
 
-fn ok() -> Result<String, String> {
-    Ok("Kept.".into())
+fn ok() -> String {
+    "Kept.".into()
 }
 
 #[test]
@@ -245,7 +245,7 @@ fn the_look_prw_keeps_recolours_the_window() {
     let window = open(
         "recolours.json",
         Some(look(Mode::Dark, "darcula", "latte")),
-        ok(),
+        Ok(ok()),
         false,
     );
     assert_eq!(window.palette(), themes::DARCULA);
@@ -253,7 +253,7 @@ fn the_look_prw_keeps_recolours_the_window() {
 
 #[test]
 fn the_window_keeps_its_first_theme_until_the_look_has_come() {
-    let window = open("waits.json", None, ok(), false);
+    let window = open("waits.json", None, Ok(ok()), false);
     assert_eq!(window.palette(), theme::SPRING_NIGHT);
 }
 
@@ -262,7 +262,7 @@ fn system_follows_the_look_of_the_system_it_is_given() {
     let mut window = open(
         "system.json",
         Some(look(Mode::System, "mocha", "latte")),
-        ok(),
+        Ok(ok()),
         false,
     );
     window.harness.input_mut().system_theme = Some(Theme::Light);
@@ -278,7 +278,7 @@ fn a_light_theme_makes_a_light_window() {
     let window = open(
         "light.json",
         Some(look(Mode::Light, "mocha", "gruvboxlight")),
-        ok(),
+        Ok(ok()),
         false,
     );
     assert_eq!(window.palette(), themes::GRUVBOX_LIGHT);
@@ -290,7 +290,7 @@ fn a_dark_pick_in_settings_recolours_the_window_and_is_kept_at_once() {
     let mut window = open(
         "pick-dark.json",
         Some(look(Mode::Dark, "springnight", "spring")),
-        ok(),
+        Ok(ok()),
         true,
     );
     window.pick("Dark theme", "Gruvbox Dark");
@@ -313,7 +313,7 @@ fn the_mode_pick_is_kept_and_shows_the_other_side() {
     let mut window = open(
         "pick-mode.json",
         Some(look(Mode::Dark, "springnight", "latte")),
-        ok(),
+        Ok(ok()),
         true,
     );
     window.pick("Mode", "Light");
@@ -342,7 +342,7 @@ fn each_list_holds_its_own_sides_themes_only() {
     let mut window = open(
         "lists.json",
         Some(look(Mode::Dark, "springnight", "spring")),
-        ok(),
+        Ok(ok()),
         true,
     );
     window
@@ -357,7 +357,12 @@ fn each_list_holds_its_own_sides_themes_only() {
 fn frame_in(scheme: &Scheme) -> RgbaImage {
     let mode = if scheme.dark { Mode::Dark } else { Mode::Light };
     let name = format!("frame-{}.json", scheme.id);
-    let mut window = open(&name, Some(look(mode, scheme.id, scheme.id)), ok(), false);
+    let mut window = open(
+        &name,
+        Some(look(mode, scheme.id, scheme.id)),
+        Ok(ok()),
+        false,
+    );
     window.harness.render().expect("draw the window")
 }
 
@@ -392,7 +397,7 @@ fn theme_picker_picture() {
     let mut window = open(
         "picker.json",
         Some(look(Mode::Dark, "darcula", "latte")),
-        ok(),
+        Ok(ok()),
         true,
     );
     window

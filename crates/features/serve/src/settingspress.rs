@@ -63,7 +63,7 @@ impl SettingsPress {
         app.shared.state_dir.clone()
     }
 
-    async fn config(State(app): State<App>) -> Json<Value> {
+    fn config(State(app): State<App>) -> Json<Value> {
         Json(ConfigFile::of(&app.shared.state_dir).answer())
     }
 
@@ -84,7 +84,7 @@ impl SettingsPress {
         )
     }
 
-    async fn undo_preview(State(app): State<App>) -> Json<Value> {
+    fn undo_preview(State(app): State<App>) -> Json<Value> {
         Json(Undo::of(&app.shared.state_dir).preview())
     }
 
@@ -98,20 +98,20 @@ impl SettingsPress {
         )
     }
 
-    async fn rules_check(Json(request): Json<Value>) -> Response {
+    fn rules_check(Json(request): Json<Value>) -> Response {
         let (code, body) = Rows::check(&request);
         Self::reply(code, body)
     }
 
-    async fn presets_list(State(app): State<App>) -> Json<Value> {
+    fn presets_list(State(app): State<App>) -> Json<Value> {
         Json(Presets::of(&app.shared.state_dir).answer())
     }
 
-    async fn preset_preview(State(app): State<App>, Json(request): Json<Value>) -> Response {
+    fn preset_preview(State(app): State<App>, Json(request): Json<Value>) -> Response {
         Self::ok_or(Presets::of(&app.shared.state_dir).preview(&request), 400)
     }
 
-    async fn refs_list(State(app): State<App>) -> Json<Value> {
+    fn refs_list(State(app): State<App>) -> Json<Value> {
         Json(json!({"repos": RefRepos::of(&app.shared.state_dir).status()}))
     }
 
@@ -160,13 +160,28 @@ impl SettingsPress {
                 )
             });
         Router::new()
-            .route("/api/config", get(Self::config).post(Self::save))
-            .route("/api/config/undo", get(Self::undo_preview))
+            .route(
+                "/api/config",
+                get(|s| async move { Self::config(s) }).post(Self::save),
+            )
+            .route(
+                "/api/config/undo",
+                get(|s| async move { Self::undo_preview(s) }),
+            )
             .route("/api/config/rollback", post(Self::rollback))
-            .route("/api/rules/check", post(Self::rules_check))
-            .route("/api/presets", get(Self::presets_list))
-            .route("/api/presets/preview", post(Self::preset_preview))
-            .route("/api/refs", get(Self::refs_list))
+            .route(
+                "/api/rules/check",
+                post(|j| async move { Self::rules_check(j) }),
+            )
+            .route(
+                "/api/presets",
+                get(|s| async move { Self::presets_list(s) }),
+            )
+            .route(
+                "/api/presets/preview",
+                post(|s, j| async move { Self::preset_preview(s, j) }),
+            )
+            .route("/api/refs", get(|s| async move { Self::refs_list(s) }))
             .route("/api/refs/fetch", post(Self::refs_fetch))
             .route("/api/setup/rules", post(Self::add_rules))
             .merge(changes)

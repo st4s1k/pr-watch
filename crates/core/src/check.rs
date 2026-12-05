@@ -22,15 +22,25 @@ pub enum Place {
 
 pub type Step = fn(&mut Round);
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct AutoWork {
+    pub fix: bool,
+    pub push: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct AutoBranch {
+    pub merge: bool,
+    pub rebase: bool,
+}
+
 pub struct Round<'a> {
     pub state_dir: &'a StateDir,
     pub conn: &'a mut Connection,
     pub registry: &'a Registry,
     pub now: i64,
-    pub auto_fix: bool,
-    pub auto_push: bool,
-    pub auto_merge: bool,
-    pub auto_rebase: bool,
+    pub auto_work: AutoWork,
+    pub auto_branch: AutoBranch,
     pub repos: &'a [Repo],
     pub failed: &'a [(String, String)],
     pub found: &'a mut dyn Any,

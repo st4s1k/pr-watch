@@ -208,6 +208,19 @@ impl<T: Clone> Queue<T> {
     }
 }
 
+#[derive(Default)]
+struct SizeHolds {
+    refusing: bool,
+    holding: bool,
+}
+
+#[derive(Default)]
+struct ReadHolds {
+    main: bool,
+    now: bool,
+    merged: bool,
+}
+
 pub struct Watching {
     activity: Mutex<Queue<ActivityAnswer>>,
     events: Mutex<Queue<LogsAnswer>>,
@@ -230,13 +243,10 @@ pub struct Watching {
     merged_after: Mutex<Option<MergedAnswer>>,
     recent: Mutex<Queue<RecentAnswer>>,
     sized: Mutex<ScreenSize>,
-    refusing_sizes: bool,
-    holding_sizes: bool,
+    sizes: SizeHolds,
     open_errors: usize,
     holding_tool: Option<String>,
-    holding_merged: bool,
-    holding: bool,
-    holding_now: bool,
+    holds: ReadHolds,
     checking: bool,
     changes: Mutex<Option<Receiver<()>>>,
     pub seen: Arc<Mutex<Seen>>,
@@ -270,13 +280,10 @@ impl Watching {
             merged_after: Mutex::new(None),
             recent: Mutex::new(Queue::new(vec![], Ok(RecentAnswer::default()))),
             sized: Mutex::new(ScreenSize { cols: 80, rows: 24 }),
-            refusing_sizes: false,
-            holding_sizes: false,
+            sizes: SizeHolds::default(),
             open_errors: 2,
             holding_tool: None,
-            holding_merged: false,
-            holding: false,
-            holding_now: false,
+            holds: ReadHolds::default(),
             checking: false,
             changes: Mutex::new(None),
             seen: Arc::clone(&seen),
@@ -374,7 +381,7 @@ impl Watching {
     }
 
     pub fn holding_merged_presses(mut self) -> Self {
-        self.holding_merged = true;
+        self.holds.merged = true;
         self
     }
 
@@ -444,22 +451,22 @@ impl Watching {
     }
 
     pub fn holding_review_now(mut self) -> Self {
-        self.holding_now = true;
+        self.holds.now = true;
         self
     }
 
     pub fn holding_presses(mut self) -> Self {
-        self.holding = true;
+        self.holds.main = true;
         self
     }
 
     pub fn refusing_sizes(mut self) -> Self {
-        self.refusing_sizes = true;
+        self.sizes.refusing = true;
         self
     }
 
     pub fn holding_sizes(mut self) -> Self {
-        self.holding_sizes = true;
+        self.sizes.holding = true;
         self
     }
 
@@ -533,12 +540,12 @@ impl Prw for Watching {
 
     fn session_size(&self, id: String, cols: u16, rows: u16) -> Receiver<Answer<ScreenSize>> {
         self.seen.lock().unwrap().sizes.push((id, cols, rows));
-        if self.holding_sizes {
+        if self.sizes.holding {
             let (send, receive) = mpsc::channel();
             self.seen.lock().unwrap().held_sizes.push(send);
             return receive;
         }
-        if self.refusing_sizes {
+        if self.sizes.refusing {
             return Self::answered(Err(
                 "session review-api-212 runs an older host that takes no size".into(),
             ));
@@ -600,7 +607,7 @@ impl Prw for Watching {
     fn merged_press(&self, press: MergedPress) -> Receiver<Answer<String>> {
         let mut seen = self.seen.lock().unwrap();
         seen.merged_presses.push(press);
-        if self.holding_merged {
+        if self.holds.merged {
             let (send, receive) = mpsc::channel();
             seen.held_merged.push(send);
             return receive;
@@ -660,7 +667,7 @@ impl Prw for Watching {
     fn review_now(&self, repo: String, number: u32) -> Receiver<Answer<Pressed>> {
         let mut seen = self.seen.lock().unwrap();
         seen.review_now.push((repo, number));
-        if self.holding_now {
+        if self.holds.now {
             let (send, receive) = mpsc::channel();
             seen.held_now.push(send);
             return receive;
@@ -673,7 +680,7 @@ impl Prw for Watching {
     fn card_action(&self, action: CardAction) -> Receiver<Answer<String>> {
         let mut seen = self.seen.lock().unwrap();
         seen.presses.push(action);
-        if self.holding {
+        if self.holds.main {
             let (send, receive) = mpsc::channel();
             seen.held.push(send);
             return receive;

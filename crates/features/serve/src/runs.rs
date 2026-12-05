@@ -18,11 +18,11 @@ pub struct RunPicker;
 impl RunPicker {
     pub fn routes() -> Router<App> {
         Router::new()
-            .route("/api/runs", get(Self::answer))
-            .route("/api/did", get(Self::did))
+            .route("/api/runs", get(|s, q| async move { Self::answer(s, q) }))
+            .route("/api/did", get(|s, q| async move { Self::did(s, q) }))
     }
 
-    async fn did(State(app): State<App>, Query(ask): Query<HashMap<String, String>>) -> Response {
+    fn did(State(app): State<App>, Query(ask): Query<HashMap<String, String>>) -> Response {
         let get = |name: &str| ask.get(name).map_or("", String::as_str);
         let Some(number) = get("pr")
             .parse::<u64>()
@@ -103,10 +103,7 @@ impl RunPicker {
                 .all(|one| one.is_alphanumeric() || "_.-".contains(one))
     }
 
-    async fn answer(
-        State(app): State<App>,
-        Query(ask): Query<HashMap<String, String>>,
-    ) -> Response {
+    fn answer(State(app): State<App>, Query(ask): Query<HashMap<String, String>>) -> Response {
         let get = |name: &str| ask.get(name).map_or("", String::as_str);
         let Some(number) = get("pr")
             .parse::<u64>()

@@ -127,7 +127,7 @@ impl Frame {
             Err(why) if why.kind() == io::ErrorKind::UnexpectedEof => return Ok(None),
             Err(why) => return Err(why),
         }
-        let mut body = vec![0u8; length(&head)?];
+        let mut body = vec![0u8; length(head)?];
         from.read_exact(&mut body)?;
         Ok(Some(Frame::new(kind(head[0]), body)))
     }
@@ -139,7 +139,7 @@ impl Frame {
             Err(why) if why.kind() == io::ErrorKind::UnexpectedEof => return Ok(None),
             Err(why) => return Err(why),
         }
-        let mut body = vec![0u8; length(&head)?];
+        let mut body = vec![0u8; length(head)?];
         from.read_exact(&mut body).await?;
         Ok(Some(Frame::new(kind(head[0]), body)))
     }
@@ -152,7 +152,7 @@ fn kind(code: u8) -> Kind {
         .map_or(Kind::Unknown, |(kind, _)| *kind)
 }
 
-fn length(head: &[u8; 5]) -> io::Result<usize> {
+fn length(head: [u8; 5]) -> io::Result<usize> {
     let length = u32::from_be_bytes([head[1], head[2], head[3], head[4]]) as usize;
     if length > LIMIT {
         return Err(io::Error::new(

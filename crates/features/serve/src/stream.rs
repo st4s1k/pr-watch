@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use axum::response::sse::{Event, KeepAlive, Sse};
 use futures_util::stream::{self, Stream};
+use futures_util::StreamExt;
 use tokio::sync::{broadcast, watch};
 
 use prw_core::clock;
@@ -71,7 +72,6 @@ impl Events {
                 }
             },
         );
-        use futures_util::StreamExt;
         Sse::new(first.chain(events)).keep_alive(KeepAlive::new().interval(BEAT))
     }
 }

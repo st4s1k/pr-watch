@@ -176,6 +176,12 @@ pub enum SettingsAsk {
 }
 
 #[derive(Default)]
+struct AfterSave {
+    sign_in: bool,
+    check: bool,
+}
+
+#[derive(Default)]
 pub struct SettingsState {
     pub section: Section,
     pub repos_changed: bool,
@@ -200,10 +206,9 @@ pub struct SettingsState {
     reading: Option<Receiver<Result<Accounts, String>>>,
     saving: Vec<(String, Receiver<Result<String, String>>)>,
     signing_in: Option<Receiver<Result<String, String>>>,
-    sign_in_after_save: bool,
+    after_save: AfterSave,
     sign_in_failed: Option<String>,
     checking_access: Option<Receiver<Result<Access, String>>>,
-    check_after_save: bool,
     access_failed: Option<String>,
 }
 
@@ -227,23 +232,23 @@ impl SettingsState {
                 self.saving.push((key.clone(), prw.set_setting(key, value)));
             }
             SettingsAsk::SignIn => {
-                if self.signing_in.is_some() || self.sign_in_after_save {
+                if self.signing_in.is_some() || self.after_save.sign_in {
                     return;
                 }
                 self.sign_in_failed = None;
                 if !self.saving.is_empty() {
-                    self.sign_in_after_save = true;
+                    self.after_save.sign_in = true;
                     return;
                 }
                 self.signing_in = Some(prw.sign_in());
             }
             SettingsAsk::CheckAccess => {
-                if self.checking_access.is_some() || self.check_after_save {
+                if self.checking_access.is_some() || self.after_save.check {
                     return;
                 }
                 self.access_failed = None;
                 if !self.saving.is_empty() {
-                    self.check_after_save = true;
+                    self.after_save.check = true;
                     return;
                 }
                 self.checking_access = Some(prw.check_access());
@@ -299,26 +304,26 @@ impl SettingsState {
                         self.drafts.remove(&key);
                     }
                     self.refusals.insert(key, why);
-                    self.sign_in_after_save = false;
-                    self.check_after_save = false;
+                    self.after_save.sign_in = false;
+                    self.after_save.check = false;
                 }
                 Err(TryRecvError::Empty) => saving.push((key, rx)),
                 Err(TryRecvError::Disconnected) => {
                     self.refusals
                         .insert(key, "Saving ended without an answer".into());
-                    self.sign_in_after_save = false;
-                    self.check_after_save = false;
+                    self.after_save.sign_in = false;
+                    self.after_save.check = false;
                 }
             }
         }
         self.saving = saving;
 
         if self.saving.is_empty() {
-            if std::mem::take(&mut self.sign_in_after_save) && self.signing_in.is_none() {
+            if std::mem::take(&mut self.after_save.sign_in) && self.signing_in.is_none() {
                 self.sign_in_failed = None;
                 self.signing_in = Some(prw.sign_in());
             }
-            if std::mem::take(&mut self.check_after_save) && self.checking_access.is_none() {
+            if std::mem::take(&mut self.after_save.check) && self.checking_access.is_none() {
                 self.access_failed = None;
                 self.checking_access = Some(prw.check_access());
             }
@@ -800,7 +805,7 @@ impl Settings<'_> {
             });
         } else {
             let signing_in = self.state.signing_in.is_some()
-                || self.state.sign_in_after_save
+                || self.state.after_save.sign_in
                 || gh.sign_in.as_ref().is_some_and(|s| !s.done);
             let why = if gh.why.is_empty() {
                 "Not signed in"
@@ -882,7 +887,7 @@ impl Settings<'_> {
         }
 
         ui.add_space(theme::KIT_SECTION_GAP);
-        let checking = self.state.checking_access.is_some() || self.state.check_after_save;
+        let checking = self.state.checking_access.is_some() || self.state.after_save.check;
         let check_btn = ui.add_enabled(
             !checking,
             controls::button_face(

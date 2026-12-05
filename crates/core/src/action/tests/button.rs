@@ -171,8 +171,8 @@ fn on_orders(mut fields: Value) -> Value {
     fields
 }
 
-fn fix(button: FixButton<'static>) -> Option<Button<'static>> {
-    Some(Button::Fix(button))
+fn fix(button: FixButton<'static>) -> Button<'static> {
+    Button::Fix(button)
 }
 
 fn tell(mut fields: Value) -> Value {
@@ -180,16 +180,16 @@ fn tell(mut fields: Value) -> Value {
     on_orders(fields)
 }
 
-fn told(how: Tell<'static>) -> Option<Button<'static>> {
+fn told(how: Tell<'static>) -> Button<'static> {
     fix(FixButton::Tell { pr: orders(), how })
 }
 
-fn review(button: ReviewButton<'static>) -> Option<Button<'static>> {
-    Some(Button::Review(button))
+fn review(button: ReviewButton<'static>) -> Button<'static> {
+    Button::Review(button)
 }
 
-fn setting(button: SettingsButton<'static>) -> Option<Button<'static>> {
-    Some(Button::Settings(button))
+fn setting(button: SettingsButton<'static>) -> Button<'static> {
+    Button::Settings(button)
 }
 
 #[test]
@@ -197,10 +197,10 @@ fn a_press_of_the_fix_card_carries_its_pr_and_its_own_fields() {
     let send = on_orders(json!({"action": "thread-send", "id": "F1", "ids": ["F2", 3, "F4"]}));
     assert_eq!(
         Button::parse(&send),
-        fix(FixButton::Send {
+        Some(fix(FixButton::Send {
             pr: orders(),
             ids: vec!["F1", "F2", "F4"]
-        })
+        }))
     );
     for (said, on) in [
         (json!(true), true),
@@ -210,42 +210,42 @@ fn a_press_of_the_fix_card_carries_its_pr_and_its_own_fields() {
         let switch = on_orders(json!({"action": "thread-autopush", "on": said}));
         assert_eq!(
             Button::parse(&switch),
-            fix(FixButton::AutoPush { pr: orders(), on })
+            Some(fix(FixButton::AutoPush { pr: orders(), on }))
         );
     }
     assert_eq!(
         Button::parse(&tell(json!({"do": "keep"}))),
-        told(Tell::Keep)
+        Some(told(Tell::Keep))
     );
     assert_eq!(
         Button::parse(&tell(json!({"do": "throw"}))),
-        told(Tell::Throw)
+        Some(told(Tell::Throw))
     );
     assert_eq!(
         Button::parse(&tell(json!({"do": "start"}))),
-        told(Tell::Session(Ok(Told::Start)))
+        Some(told(Tell::Session(Ok(Told::Start))))
     );
     assert_eq!(
         Button::parse(&tell(
             json!({"do": "stop", "session": "0a1b", "name": "fix-orders"})
         )),
-        told(Tell::Session(Ok(Told::Stop {
+        Some(told(Tell::Session(Ok(Told::Stop {
             session: "0a1b",
             name: "fix-orders"
-        })))
+        }))))
     );
     assert_eq!(
         Button::parse(&tell(json!({"do": "again"}))),
-        told(Tell::Session(Ok(Told::Again {
+        Some(told(Tell::Session(Ok(Told::Again {
             session: "",
             name: ""
-        })))
+        }))))
     );
     assert_eq!(
         Button::parse(&tell(json!({"do": "nudge"}))),
-        told(Tell::Session(Err(refused(
+        Some(told(Tell::Session(Err(refused(
             "orders #7: nudge is not a way to tell"
-        ))))
+        )))))
     );
 }
 
@@ -262,79 +262,79 @@ fn a_press_of_the_review_queue_carries_its_pr_and_its_own_fields() {
         ("review-resume", ReviewButton::Resume(orders())),
     ] {
         let press = on_orders(json!({"action": word}));
-        assert_eq!(Button::parse(&press), review(button), "{word}");
+        assert_eq!(Button::parse(&press), Some(review(button)), "{word}");
     }
     let mark = on_orders(
         json!({"action": "mark-finding", "id": "F2", "mark": "left as is", "why": "by design"}),
     );
     assert_eq!(
         Button::parse(&mark),
-        review(ReviewButton::MarkFinding {
+        Some(review(ReviewButton::MarkFinding {
             pr: orders(),
             id: "F2",
             mark: "left as is",
             why: "by design"
-        })
+        }))
     );
     let busy = on_orders(json!({"action": "review-busy", "how": "pause", "always": true}));
     assert_eq!(
         Button::parse(&busy),
-        review(ReviewButton::Busy {
+        Some(review(ReviewButton::Busy {
             pr: orders(),
             how: "pause",
             always: true
-        })
+        }))
     );
     let order =
         json!({"action": "queue-order", "order": ["orders#7", 3, "orders#3"], "moved": "orders#3"});
     assert_eq!(
         Button::parse(&order),
-        review(ReviewButton::Order {
+        Some(review(ReviewButton::Order {
             keys: vec!["orders#7", "orders#3"],
             reset: false,
             moved: Some("orders#3")
-        })
+        }))
     );
     assert_eq!(
         Button::parse(&json!({"action": "queue-order", "reset": true})),
-        review(ReviewButton::Order {
+        Some(review(ReviewButton::Order {
             keys: vec![],
             reset: true,
             moved: None
-        })
+        }))
     );
     let said_as_text = on_orders(json!({"action": "review-busy", "always": "true"}));
     assert_eq!(
         Button::parse(&said_as_text),
-        review(ReviewButton::Busy {
+        Some(review(ReviewButton::Busy {
             pr: orders(),
             how: "",
             always: false
-        })
+        }))
     );
     assert_eq!(
         Button::parse(&json!({"action": "queue-order", "reset": "true"})),
-        review(ReviewButton::Order {
+        Some(review(ReviewButton::Order {
             keys: vec![],
             reset: false,
             moved: None
-        })
+        }))
     );
     assert_eq!(
         Button::parse(&json!({"action": "at-once", "queue": "team", "n": 3, "ack": true})),
-        review(ReviewButton::AtOnce {
+        Some(review(ReviewButton::AtOnce {
             queue: "team",
             n: Some(3),
             ack: true
-        })
+        }))
     );
     assert_eq!(
         Button::parse(&json!({"action": "at-once", "queue": "team", "n": "3"})),
-        review(ReviewButton::AtOnce {
+        Some(review(ReviewButton::AtOnce {
             queue: "team",
             n: None,
             ack: false
-        })
+        }))
     );
 }
 
@@ -367,43 +367,43 @@ fn a_rebase_a_check_and_a_setting_carry_their_own_fields() {
     );
     assert_eq!(
         Button::parse(&json!({"action": "interval", "seconds": 300, "after": true})),
-        setting(SettingsButton::Interval {
+        Some(setting(SettingsButton::Interval {
             after: true,
             seconds: Some(300)
-        })
+        }))
     );
     for seconds in [json!(1.5), json!("300"), json!(null)] {
         assert_eq!(
             Button::parse(&json!({"action": "interval", "seconds": seconds})),
-            setting(SettingsButton::Interval {
+            Some(setting(SettingsButton::Interval {
                 after: false,
                 seconds: None
-            })
+            }))
         );
     }
     assert_eq!(
         Button::parse(&json!({"action": "hours", "from": "09:00", "to": "17:30", "on": false})),
-        setting(SettingsButton::Hours {
+        Some(setting(SettingsButton::Hours {
             from: "09:00",
             to: "17:30",
             on: Some(false)
-        })
+        }))
     );
     assert_eq!(
         Button::parse(&json!({"action": "hours", "to": "18:00"})),
-        setting(SettingsButton::Hours {
+        Some(setting(SettingsButton::Hours {
             from: "",
             to: "18:00",
             on: None
-        })
+        }))
     );
     assert_eq!(
         Button::parse(&json!({"action": "whats-new", "on": true})),
-        setting(SettingsButton::WhatsNew { on: Some(true) })
+        Some(setting(SettingsButton::WhatsNew { on: Some(true) }))
     );
     assert_eq!(
         Button::parse(&json!({"action": "whats-new", "on": "yes"})),
-        setting(SettingsButton::WhatsNew { on: None })
+        Some(setting(SettingsButton::WhatsNew { on: None }))
     );
 }
 

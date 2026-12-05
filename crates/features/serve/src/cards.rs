@@ -47,14 +47,23 @@ impl CardRoutes {
             .route("/api/recent", get(Self::recent))
             .route(
                 "/api/map",
-                get(|app: State<App>, ask: Ask| Self::map(app, ask, Which::Pr)),
+                get(|app: State<App>, ask: Ask| async move { Self::map(app, ask, Which::Pr) }),
             )
-            .route("/api/stages", get(Self::stages))
-            .route("/api/map/review", get(Self::reviewed))
-            .route("/api/map/diagram", get(Self::parted))
+            .route(
+                "/api/stages",
+                get(|app: State<App>, ask: Ask| async move { Self::stages(app, ask) }),
+            )
+            .route(
+                "/api/map/review",
+                get(|app: State<App>, ask: Ask| async move { Self::reviewed(app, ask) }),
+            )
+            .route(
+                "/api/map/diagram",
+                get(|app: State<App>, ask: Ask| async move { Self::parted(app, ask) }),
+            )
             .route(
                 "/api/map/review/diagram",
-                get(|app: State<App>| Self::picture(app, Some(Part::Review))),
+                get(|app: State<App>| async move { Self::picture(app, Some(Part::Review)) }),
             )
     }
 
@@ -268,7 +277,7 @@ impl CardRoutes {
         Self::answered(Self::add_offer(&app, read).await)
     }
 
-    async fn reviewed(State(app): State<App>, Query(ask): Ask) -> Response {
+    fn reviewed(State(app): State<App>, Query(ask): Ask) -> Response {
         Self::answered_map(Self::review_read(&app, &ask))
     }
 
@@ -290,11 +299,11 @@ impl CardRoutes {
         })
     }
 
-    async fn map(State(app): State<App>, Query(ask): Ask, which: Which) -> Response {
+    fn map(State(app): State<App>, Query(ask): Ask, which: Which) -> Response {
         Self::answered_map(Self::map_read(&app, &ask, which))
     }
 
-    async fn stages(State(app): State<App>, Query(ask): Ask) -> Response {
+    fn stages(State(app): State<App>, Query(ask): Ask) -> Response {
         let shared = &app.shared;
         let map = if ask.contains_key("review") {
             Self::review_read(&app, &ask)
@@ -353,15 +362,14 @@ impl CardRoutes {
         }
     }
 
-    async fn parted(app: State<App>, Query(ask): Ask) -> Response {
+    fn parted(app: State<App>, Query(ask): Ask) -> Response {
         Self::picture(
             app,
             Part::named(ask.get("part").map_or("pr", String::as_str)),
         )
-        .await
     }
 
-    async fn picture(State(app): State<App>, part: Option<Part>) -> Response {
+    fn picture(State(app): State<App>, part: Option<Part>) -> Response {
         match part.and_then(|part| part.diagram(&app.shared.registry)) {
             Some((svg, css)) => Json(json!({"ok": true, "svg": svg, "css": css})).into_response(),
             None => (

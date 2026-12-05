@@ -4,10 +4,8 @@ const INDEX: &str = "# Changelog\n\nTop text.\n\n## Unreleased\n\n### Waiting\n-
 - [v1.2.0](changelog/v1.2.0.md) · 2026-11-17 · A\n- [v1.1.0](changelog/v1.1.0.md) · 2026-11-01 · B\n\n\
 ## 2026-09\n\n- [2026-09-26](changelog/2026-09-26.md) · 2026-09-26 · C\n";
 
-fn read(name: &str) -> Option<String> {
-    Some(format!(
-        "## {name} · 2026-11-17\n\n### Of {name}\n- **Added** Words.\n"
-    ))
+fn read(name: &str) -> String {
+    format!("## {name} · 2026-11-17\n\n### Of {name}\n- **Added** Words.\n")
 }
 
 #[test]
@@ -22,7 +20,7 @@ fn the_unreleased_section_and_the_linked_files_are_found_in_order() {
 
 #[test]
 fn the_text_is_the_unreleased_section_then_each_file_newest_first() {
-    let text = Changelog(INDEX).text(None, read);
+    let text = Changelog(INDEX).text(None, |name| Some(read(name)));
     let headings: Vec<&str> = text.lines().filter(|l| l.starts_with("## ")).collect();
     assert_eq!(
         headings,

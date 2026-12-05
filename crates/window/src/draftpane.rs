@@ -36,7 +36,7 @@ impl DraftPane<'_> {
         };
         let margin = Margin::symmetric(theme::KIT_MARGIN, theme::SMALL_MARGIN);
         Frame::new().inner_margin(margin).show(ui, |ui| {
-            self.head(ui, &draft, &mut go);
+            Self::head(ui, &draft, &mut go);
             Panel::bottom("draft_foot")
                 .frame(Frame::new().fill(t.bg))
                 .show_separator_line(false)
@@ -52,7 +52,7 @@ impl DraftPane<'_> {
         go
     }
 
-    fn head(&self, ui: &mut Ui, draft: &Draft, go: &mut Option<DraftGo>) {
+    fn head(ui: &mut Ui, draft: &Draft, go: &mut Option<DraftGo>) {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         ui.horizontal(|ui| {

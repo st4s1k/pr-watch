@@ -26,7 +26,7 @@ impl Buttons {
     pub fn routes() -> Router<App> {
         Router::new()
             .route("/api/action", post(Self::action))
-            .route("/api/check-steps", get(Self::steps))
+            .route("/api/check-steps", get(|s| async move { Self::steps(s) }))
     }
 
     async fn loop_answer(app: &App, mut answer: Value) -> Response {
@@ -73,7 +73,7 @@ impl Buttons {
             Some(button) => Self::press(app, button, request).await,
             None => match SettingsPress::switch(app, request).await {
                 Some(answer) => answer,
-                None => crate::routes::Routes::not_yet().await,
+                None => crate::routes::Routes::not_yet(),
             },
         }
     }
@@ -99,7 +99,7 @@ impl Buttons {
                 Self::retired("the check loop runs in this prw: nothing to move")
             }
             Button::PauseNoteSeen => Self::retired("no pause from before to see"),
-            Button::EndRogue(id) => SessionRoutes::end_rogue(app, id).await,
+            Button::EndRogue(id) => SessionRoutes::end_rogue(app, id),
             Button::Review(_) => ReviewPress::button(app, request).await,
             Button::Settings(button) => SettingsPress::button(app, button, request).await,
         }
@@ -141,7 +141,7 @@ impl Buttons {
         Json(json!({"ok": true, "message": said})).into_response()
     }
 
-    async fn steps(State(app): State<App>) -> Json<Value> {
+    fn steps(State(app): State<App>) -> Json<Value> {
         Json(prw_loop::Steps::new(&app.shared.state_dir).shown())
     }
 }

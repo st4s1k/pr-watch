@@ -25,12 +25,21 @@ pub struct Reports;
 impl Reports {
     pub fn routes() -> Router<App> {
         Router::new()
-            .route("/api/errors", get(Self::errors))
-            .route("/api/errors/acknowledge", post(Self::acknowledge))
+            .route("/api/errors", get(|s| async move { Self::errors(s) }))
+            .route(
+                "/api/errors/acknowledge",
+                post(|s, j| async move { Self::acknowledge(s, j) }),
+            )
             .route("/api/page-error", post(Self::page_error))
             .route("/api/health", get(Self::health))
-            .route("/api/activity", get(Self::activity))
-            .route("/api/logs", get(Self::logs_sheet))
+            .route(
+                "/api/activity",
+                get(|s, q| async move { Self::activity(s, q) }),
+            )
+            .route(
+                "/api/logs",
+                get(|s, q| async move { Self::logs_sheet(s, q) }),
+            )
     }
 
     fn failed(why: impl std::fmt::Display) -> Response {
@@ -57,11 +66,11 @@ impl Reports {
         }
     }
 
-    async fn errors(State(app): State<App>) -> Response {
+    fn errors(State(app): State<App>) -> Response {
         Self::panel(&app, None)
     }
 
-    async fn acknowledge(State(app): State<App>, Json(request): Json<Value>) -> Response {
+    fn acknowledge(State(app): State<App>, Json(request): Json<Value>) -> Response {
         let ids: Option<Vec<String>> = request["ids"]
             .as_array()
             .filter(|ids| ids.iter().all(Value::is_string))
@@ -150,7 +159,7 @@ impl Reports {
         }
     }
 
-    async fn activity(State(app): State<App>, Query(ask): Query_) -> Json<Value> {
+    fn activity(State(app): State<App>, Query(ask): Query_) -> Json<Value> {
         let get = |name: &str| ask.get(name).map_or("", String::as_str);
         let now = clock::now();
         let mut sheet = Sheet {
@@ -177,7 +186,7 @@ impl Reports {
         ))
     }
 
-    async fn logs_sheet(State(app): State<App>, Query(query): Query_) -> Response {
+    fn logs_sheet(State(app): State<App>, Query(query): Query_) -> Response {
         let Some(ask) = Ask::of(&query) else {
             let said = json!({"error": "which log? name=events or errors, and after or before as a number"});
             return (StatusCode::BAD_REQUEST, Json(said)).into_response();

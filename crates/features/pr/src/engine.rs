@@ -193,10 +193,10 @@ impl<'a> Ctx<'a> {
             state_dir: round.state_dir,
             reg: round.registry,
             now: round.now,
-            auto_fix: round.auto_fix,
-            auto_push: round.auto_push,
-            auto_merge: round.auto_merge,
-            auto_rebase: round.auto_rebase,
+            auto_fix: round.auto_work.fix,
+            auto_push: round.auto_work.push,
+            auto_merge: round.auto_branch.merge,
+            auto_rebase: round.auto_branch.rebase,
         }
     }
 
@@ -211,10 +211,14 @@ impl<'a> Ctx<'a> {
             conn: self.conn,
             registry: self.reg,
             now: self.now,
-            auto_fix: self.auto_fix,
-            auto_push: self.auto_push,
-            auto_merge: self.auto_merge,
-            auto_rebase: self.auto_rebase,
+            auto_work: prw_core::check::AutoWork {
+                fix: self.auto_fix,
+                push: self.auto_push,
+            },
+            auto_branch: prw_core::check::AutoBranch {
+                merge: self.auto_merge,
+                rebase: self.auto_rebase,
+            },
             repos,
             failed,
             found,

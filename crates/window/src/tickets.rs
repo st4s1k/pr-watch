@@ -21,19 +21,26 @@ pub enum TicketsError {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
-pub struct Tickets {
-    #[serde(deserialize_with = "null_default")]
-    pub login: bool,
+pub struct ReadFlags {
     #[serde(deserialize_with = "null_default")]
     pub kept: bool,
-    #[serde(deserialize_with = "null_default")]
-    pub last_read: String,
-    #[serde(deserialize_with = "null_default")]
-    pub note: String,
     #[serde(deserialize_with = "null_default")]
     pub stale: bool,
     #[serde(deserialize_with = "null_default")]
     pub refused: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Tickets {
+    #[serde(deserialize_with = "null_default")]
+    pub login: bool,
+    #[serde(flatten)]
+    pub read: ReadFlags,
+    #[serde(deserialize_with = "null_default")]
+    pub last_read: String,
+    #[serde(deserialize_with = "null_default")]
+    pub note: String,
     #[serde(deserialize_with = "null_default")]
     pub count: usize,
     #[serde(deserialize_with = "null_default")]

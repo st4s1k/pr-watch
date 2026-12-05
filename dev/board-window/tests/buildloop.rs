@@ -8,6 +8,7 @@ use prw_dev::loops::plan::Ask;
 use prw_dev::reader::items::Priority;
 use prw_dev::reader::parts::Parts;
 use prw_dev::reader::settings::RunsWhere;
+use prw_dev::session::end::Cutoff;
 use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::End;
 use std::collections::HashMap;
@@ -16,6 +17,32 @@ use std::fmt::Write as _;
 const NET_WAIT: u64 = 300;
 const HALF_HOUR: u64 = 1800;
 const BETWEEN: u64 = 30;
+
+#[derive(Default)]
+struct Cloud {
+    on: bool,
+    off_origin: bool,
+    push_fails: bool,
+}
+
+#[derive(Default)]
+struct Worktree {
+    behind: bool,
+    no_follow: bool,
+    lost_commit: bool,
+}
+
+#[derive(Default)]
+struct LoopFlags {
+    new_code: bool,
+    idling: bool,
+}
+
+#[derive(Default)]
+struct QueueFlags {
+    asked: bool,
+    names_parts: bool,
+}
 
 #[derive(Default)]
 struct Kit {
@@ -37,9 +64,8 @@ struct Kit {
     stop_after: usize,
     ships: Vec<String>,
     flying: Option<String>,
-    behind: bool,
+    worktree: Worktree,
     record: Option<(String, String)>,
-    no_follow: bool,
     first_title: String,
     shipped: String,
     mark_after: Option<fn(&str) -> String>,
@@ -58,11 +84,10 @@ struct Kit {
     refused: String,
     stopping: bool,
     restart_looks: u32,
-    new_code: bool,
+    flags: LoopFlags,
     over: Option<u32>,
-    idling: bool,
     wait: String,
-    asked: bool,
+    queue: QueueFlags,
     on_session: Option<fn(&mut Kit)>,
     on_park: Option<fn(&mut Kit)>,
     on_ready: Option<fn(&mut Kit) -> bool>,
@@ -75,16 +100,12 @@ struct Kit {
     writes: Vec<(String, String)>,
     plan: String,
     touches: Vec<String>,
-    lost_commit: bool,
     item_size: String,
-    names_parts: bool,
-    cloud: bool,
+    cloud: Cloud,
     tries: usize,
     compare: String,
     here: Vec<String>,
-    off_origin: bool,
     branches: Vec<String>,
-    push_fails: bool,
     pushed: Vec<String>,
 }
 
@@ -97,10 +118,8 @@ fn ended(result: &str, model: &str) -> End {
         result: result.into(),
         answer: "/t/sessions/a.txt".into(),
         limited: false,
-        fable_limit: false,
         offline: false,
-        login: false,
-        credit: false,
+        cutoff: Cutoff::default(),
         limit_wait: none,
         model: model.into(),
         stopped: false,
@@ -244,10 +263,10 @@ impl PassWorld for Kit {
         String::new()
     }
     fn idle(&mut self) -> bool {
-        self.idling
+        self.flags.idling
     }
     fn set_idle(&mut self, on: bool) {
-        self.idling = on;
+        self.flags.idling = on;
     }
     fn pause_mark(&mut self) -> String {
         String::new()
@@ -259,7 +278,7 @@ impl PassWorld for Kit {
         self.wait = why.into();
     }
     fn code(&mut self) -> String {
-        if self.new_code { "b" } else { "a" }.into()
+        if self.flags.new_code { "b" } else { "a" }.into()
     }
     fn restart_me(&mut self) {}
 }
@@ -399,11 +418,11 @@ impl BuildWorld for Kit {
         self.first_title.clone()
     }
     fn held_behind(&mut self) -> bool {
-        self.behind && self.flying.is_some()
+        self.worktree.behind && self.flying.is_some()
     }
     fn follow(&mut self, sha: &str, _from: &str, title: &str) -> String {
         self.step(format!("follow {sha} {title}"));
-        if self.no_follow {
+        if self.worktree.no_follow {
             return String::new();
         }
         self.record = self
@@ -441,7 +460,7 @@ impl BuildWorld for Kit {
         true
     }
     fn part_path(&mut self, item: &str, n: u32) -> String {
-        if self.names_parts || self.part_files.iter().any(|(title, ..)| title == item) {
+        if self.queue.names_parts || self.part_files.iter().any(|(title, ..)| title == item) {
             format!("/t/state/items/{item}.part-{n}.item")
         } else {
             String::new()
@@ -542,13 +561,13 @@ impl BuildWorld for Kit {
         self.files.insert(path.into(), text.into());
     }
     fn touched(&mut self, _from: &str, _to: &str, _paths: &[String]) -> Option<Vec<String>> {
-        (!self.lost_commit).then(|| self.touches.clone())
+        (!self.worktree.lost_commit).then(|| self.touches.clone())
     }
     fn review_prompt(&mut self) -> String {
         "REVIEW".into()
     }
     fn runs_on(&mut self) -> RunsWhere {
-        if self.cloud {
+        if self.cloud.on {
             RunsWhere::Cloud
         } else {
             RunsWhere::Mac
@@ -561,14 +580,14 @@ impl BuildWorld for Kit {
         self.here.iter().any(|h| h == sha)
     }
     fn on_origin(&mut self, _: &str) -> bool {
-        !self.off_origin
+        !self.cloud.off_origin
     }
     fn local_branches(&mut self, _: &str) -> Vec<String> {
         self.branches.clone()
     }
     fn push_branch(&mut self, branch: &str) -> bool {
         self.pushed.push(branch.into());
-        !self.push_fails
+        !self.cloud.push_fails
     }
     fn cloud_prompt(&mut self) -> String {
         "CLOUD PROMPT".into()
@@ -686,7 +705,7 @@ fn a_worker_over_the_count_ends_after_its_item() {
 #[test]
 fn a_busy_queue_ends_after_its_item_when_the_program_is_new() {
     let mut w = kit("", &["First.", "Second."], vec![ready("sha1", "First.")]);
-    w.on_session = Some(|k| k.new_code = true);
+    w.on_session = Some(|k| k.flags.new_code = true);
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert!(w.has("ship sha1"), "{:?}", w.steps);
     assert_eq!(
@@ -891,7 +910,7 @@ fn a_build_cut_off_is_the_same_item_again_later_set_aside_each_time() {
 #[test]
 fn cut_off_by_the_login_it_builds_again_with_no_wait() {
     let mut login = ended("", "opus");
-    login.login = true;
+    login.cutoff.login = true;
     let mut w = kit("", &["A.", "A.", ""], vec![login, ready("a", "x")]);
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert_eq!(
@@ -1346,7 +1365,7 @@ fn an_item_that_does_not_replay_onto_a_held_one_is_said_and_built_again() {
         &["First.", "Second.", "Second.", ""],
         vec![ready("sha1", "x"), ready("sha2", "x"), ready("sha3", "x")],
     );
-    (w.ships, w.no_follow) = (vec!["held".into()], true);
+    (w.ships, w.worktree.no_follow) = (vec!["held".into()], true);
     run(&mut w);
     assert!(
         w.says("  sha2 dropped: it does not rebase onto the held item, built again"),
@@ -1409,8 +1428,8 @@ fn your_pause_holds_a_high_item() {
 }
 
 fn lifted_once(w: &mut Kit) {
-    if !w.asked {
-        (w.asked, w.lifted) = (true, vec![high("Second.")]);
+    if !w.queue.asked {
+        (w.queue.asked, w.lifted) = (true, vec![high("Second.")]);
     }
 }
 
@@ -1658,8 +1677,8 @@ fn an_urgent_item_builds_next_without_stopping_the_build_in_flight() {
         vec![ready("sha1", "First."), ready("sha2", "Second.")],
     );
     w.on_session = Some(|w| {
-        if !w.asked {
-            (w.asked, w.lifted) = (true, vec![urgent("Second.")]);
+        if !w.queue.asked {
+            (w.queue.asked, w.lifted) = (true, vec![urgent("Second.")]);
         }
     });
     assert_eq!(run(&mut w), LoopEnd::Stopped);
@@ -2071,7 +2090,7 @@ fn a_held_part_in_the_bugs_lane_does_not_hold_the_next_build() {
     )]);
     w.hide_shipping = true;
     w.ships = vec!["held".into()];
-    w.no_follow = true;
+    w.worktree.no_follow = true;
     w.stop_after = 2;
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert!(
@@ -2650,7 +2669,7 @@ fn one_build_session_is_asked_for_all_the_parts_left_and_one_review_follows() {
         ..pick("Parts.", "")
     }]);
     w.stop_after = 3;
-    w.names_parts = true;
+    w.queue.names_parts = true;
     run(&mut w);
     assert_eq!(
         w.starting("session"),
@@ -2831,7 +2850,7 @@ fn a_kept_commit_that_is_gone_is_planned_and_built_again() {
         ready("sha2", "Item."),
         ended("READY 0 finds", "opus"),
     ]);
-    w.lost_commit = true;
+    w.worktree.lost_commit = true;
     w.stop_after = 7;
     run(&mut w);
     assert_eq!(w.count("session plan"), 2, "{:?}", w.steps);
@@ -2930,7 +2949,7 @@ fn only_the_build_session_of_a_cloud_lane_gets_a_cloud_task_with_the_next_branch
         ended("READY 0 finds", "opus"),
     ];
     let mut w = kit("testfix", &[], sessions);
-    (w.raw_work, w.stop_after, w.cloud, w.tries) = (Some(vec![medium()]), 3, true, 1);
+    (w.raw_work, w.stop_after, w.cloud.on, w.tries) = (Some(vec![medium()]), 3, true, 1);
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     let tasks: Vec<_> = w.asks.iter().map(|(_, ask)| ask.cloud.as_ref()).collect();
     assert!(tasks[0].is_none() && tasks[2].is_none(), "{tasks:?}");
@@ -3039,10 +3058,10 @@ fn cloud_plan_kit(plan: &str) -> Kit {
         ended("READY 0 finds", "opus"),
     ];
     let mut w = kit("testfix", &[], sessions);
-    (w.raw_work, w.stop_after, w.cloud) = (Some(vec![medium()]), 3, true);
+    (w.raw_work, w.stop_after, w.cloud.on) = (Some(vec![medium()]), 3, true);
     w.plan = plan.into();
     w.here = vec!["4d3f7fd1b".into()];
-    w.off_origin = true;
+    w.cloud.off_origin = true;
     w
 }
 
@@ -3067,7 +3086,7 @@ fn a_commit_no_branch_can_push_sends_the_build_to_the_mac_with_one_line() {
         (vec!["bug-x".to_string()], true),
     ] {
         let mut w = cloud_plan_kit("cherry-pick 4d3f7fd1b");
-        (w.branches, w.push_fails) = (branches, fails);
+        (w.branches, w.cloud.push_fails) = (branches, fails);
         run(&mut w);
         assert!(!w.pushed.iter().any(|b| b == "main"));
         assert!(!cloud_asked(&w));
@@ -3084,7 +3103,7 @@ fn a_commit_no_branch_can_push_sends_the_build_to_the_mac_with_one_line() {
 #[test]
 fn commits_on_origin_and_words_that_are_no_commit_here_push_nothing() {
     let mut on = cloud_plan_kit("cherry-pick 4d3f7fd1b");
-    on.off_origin = false;
+    on.cloud.off_origin = false;
     run(&mut on);
     let mut none = cloud_plan_kit("see deadbeef0 and nothing else");
     none.branches = vec!["bug-x".into()];

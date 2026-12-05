@@ -38,18 +38,18 @@ pub struct Zig {
     pub waits: bool,
 }
 
-fn zigzag(u: &Usage, lift: Option<&Lift>) -> Option<Zig> {
-    let s = u.series()?;
-    let rate = climb_rate(&s.points)?;
-    let first = *s.points.last()?;
-    let k = rate / HOUR;
+fn zigzag(usage: &Usage, lift: Option<&Lift>) -> Option<Zig> {
+    let series = usage.series()?;
+    let rate = climb_rate(&series.points)?;
+    let first = *series.points.last()?;
+    let slope = rate / HOUR;
     let base = Shape {
-        points: u.gate.points,
-        ..shape_in(u)
+        points: usage.gate.points,
+        ..shape_in(usage)
     };
-    let opens = s.opens;
-    let gap = if u.gate.resume {
-        u.gate.gap.max(0.0)
+    let opens = series.opens;
+    let gap = if usage.gate.resume {
+        usage.gate.gap.max(0.0)
     } else {
         0.0
     };
@@ -67,7 +67,7 @@ fn zigzag(u: &Usage, lift: Option<&Lift>) -> Option<Zig> {
         };
         pause_y(&sh, 0.0, x, drop)
     };
-    let on = u.gate.mode == Mode::Calendar;
+    let on = usage.gate.mode == Mode::Calendar;
     let holds = |x: f64| on && x < opens;
     let reaches = |line: &dyn Fn(f64) -> f64, y: f64, at: f64| {
         first_x(|x| line(x) >= y - ON, at, 100.0).unwrap_or(f64::INFINITY)
@@ -75,7 +75,7 @@ fn zigzag(u: &Usage, lift: Option<&Lift>) -> Option<Zig> {
     let [mut x, mut y] = first;
     let mut path: Vec<At> = vec![[x, y]];
     let mut held = holds(x)
-        && if u.held.is_some() {
+        && if usage.held.is_some() {
             y > resume_l(x) + ON
         } else {
             y >= pause_l(x) - ON
@@ -86,9 +86,9 @@ fn zigzag(u: &Usage, lift: Option<&Lift>) -> Option<Zig> {
         meets: None,
         waits: held,
     };
-    let mut n = 0;
-    while n < 1000 && x < 100.0 && y < 100.0 {
-        n += 1;
+    let mut step = 0;
+    while step < 1000 && x < 100.0 && y < 100.0 {
+        step += 1;
         if held && holds(x) {
             if gap > 0.0 {
                 x = reaches(&resume_l, y, x).min(opens).min(100.0);
@@ -100,10 +100,10 @@ fn zigzag(u: &Usage, lift: Option<&Lift>) -> Option<Zig> {
                 }
                 if holds(x) {
                     let end = reaches(&pause_l, 100.0, x).min(opens).min(100.0);
-                    let mut t = x + STEP;
-                    while t < end {
-                        path.push([t, pause_l(t)]);
-                        t += STEP;
+                    let mut cur = x + STEP;
+                    while cur < end {
+                        path.push([cur, pause_l(cur)]);
+                        cur += STEP;
                     }
                     x = end;
                     y = if pause_l(x) >= 100.0 - ON {
@@ -123,26 +123,31 @@ fn zigzag(u: &Usage, lift: Option<&Lift>) -> Option<Zig> {
             continue;
         }
         let hit = if holds(x) {
-            first_x(|t| y + k * (t - x) >= pause_l(t) - ON, x, opens.min(100.0))
-                .unwrap_or(f64::INFINITY)
+            first_x(
+                |t| y + slope * (t - x) >= pause_l(t) - ON,
+                x,
+                opens.min(100.0),
+            )
+            .unwrap_or(f64::INFINITY)
         } else {
             f64::INFINITY
         };
-        let full = x + (100.0 - y) / k;
+        let full = x + (100.0 - y) / slope;
         let end = full
             .min(if hit >= x { hit } else { f64::INFINITY })
             .min(if holds(x) { opens } else { f64::INFINITY })
             .min(100.0);
-        y = if end == full {
+        let at_hit = hit.is_finite() && (end - hit).abs() < f64::EPSILON;
+        y = if (end - full).abs() < f64::EPSILON {
             100.0
-        } else if end == hit {
+        } else if at_hit {
             pause_l(end)
         } else {
-            y + k * (end - x)
+            y + slope * (end - x)
         };
         x = end;
         path.push([x, y]);
-        if end == hit {
+        if at_hit {
             held = true;
             zig.meets.get_or_insert(x);
         }

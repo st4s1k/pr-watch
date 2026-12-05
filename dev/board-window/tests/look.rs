@@ -42,16 +42,16 @@ fn card(h: &Harness<'static, Board>, key: &str) -> Rect {
         .map_or(Rect::NOTHING, |d| d.frame)
 }
 
-fn shot(h: &mut Harness<'static, Board>, folder: &str, name: &str, around: Option<Rect>) {
-    let img = h.render().expect("render");
-    let ppp = h.ctx.pixels_per_point();
-    let r = around
-        .map_or(h.ctx.content_rect(), |r| r.expand(16.0))
-        .intersect(h.ctx.content_rect());
-    let (x, y) = (pixels(r.min.x * ppp), pixels(r.min.y * ppp));
-    let w = pixels(r.width() * ppp).min(img.width() - x);
-    let high = pixels(r.height() * ppp).min(img.height() - y);
-    image::imageops::crop_imm(&img, x, y, w, high)
+fn shot(harness: &mut Harness<'static, Board>, folder: &str, name: &str, around: Option<Rect>) {
+    let img = harness.render().expect("render");
+    let ppp = harness.ctx.pixels_per_point();
+    let rect = around
+        .map_or(harness.ctx.content_rect(), |r| r.expand(16.0))
+        .intersect(harness.ctx.content_rect());
+    let (x, y) = (pixels(rect.min.x * ppp), pixels(rect.min.y * ppp));
+    let wide = pixels(rect.width() * ppp).min(img.width() - x);
+    let high = pixels(rect.height() * ppp).min(img.height() - y);
+    image::imageops::crop_imm(&img, x, y, wide, high)
         .to_image()
         .save(format!("{folder}/{name}.png"))
         .expect("save");

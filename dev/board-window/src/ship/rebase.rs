@@ -65,10 +65,10 @@ impl Rebase {
                 return moved.to_string();
             }
             w.abort(&fix);
-            if !end.result.is_empty() || (!end.offline && !end.login) {
+            if !end.result.is_empty() || (!end.offline && !end.cutoff.login) {
                 return String::new();
             }
-            if end.login {
+            if end.cutoff.login {
                 w.say("  the login failed: the rebase again once it works");
             } else {
                 w.say(&format!(

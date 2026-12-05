@@ -3,16 +3,23 @@ use serde::Serialize;
 
 const WAITS_FOR_SOURCE: &str = "WAITS for a source";
 
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Cutoff {
+    pub fable_limit: bool,
+    pub login: bool,
+    pub credit: bool,
+}
+
 #[derive(Serialize, Clone, Debug, PartialEq, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct End {
     pub result: String,
     pub answer: String,
     pub limited: bool,
-    pub fable_limit: bool,
     pub offline: bool,
-    pub login: bool,
-    pub credit: bool,
+    #[serde(flatten)]
+    pub cutoff: Cutoff,
     pub limit_wait: LimitWait,
     pub model: String,
     pub stopped: bool,
@@ -43,6 +50,6 @@ impl End {
     }
 
     pub fn cut_off(&self) -> bool {
-        self.limited || self.offline || self.login || self.credit
+        self.limited || self.offline || self.cutoff.login || self.cutoff.credit
     }
 }

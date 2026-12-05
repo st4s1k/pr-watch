@@ -54,8 +54,6 @@ fn exported_fns(text: &str) -> Vec<String> {
 
 #[test]
 fn every_shared_part_is_in_the_sheet() {
-    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let sheet = fs::read_to_string(src.join("partsheet.rs")).unwrap();
     const LEFT_OUT: [&str; 14] = [
         "start",
         "drawn",
@@ -72,6 +70,8 @@ fn every_shared_part_is_in_the_sheet() {
         "jump_to",
         "inset",
     ];
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let sheet = fs::read_to_string(src.join("partsheet.rs")).unwrap();
     let mut missing = vec![];
     for file in ["parts.rs", "controls.rs", "tables.rs"] {
         for name in exported_fns(&fs::read_to_string(src.join(file)).unwrap()) {

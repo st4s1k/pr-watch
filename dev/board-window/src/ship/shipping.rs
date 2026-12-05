@@ -246,20 +246,20 @@ impl Shipping {
                 }
                 continue;
             }
-            if end.limited || end.login || end.credit {
+            if end.limited || end.auth.login || end.auth.credit {
                 w.say(&if end.limited {
                     format!(
                         "  the usage limit stopped the fix session: the check {}",
                         end.limit_again
                     )
-                } else if end.login {
+                } else if end.auth.login {
                     "  the fix session was cut off (the login): the check again once it works"
                         .to_string()
                 } else {
                     "  the fix session was cut off (the API credit): the check again in 30 min"
                         .to_string()
                 });
-                if !end.login {
+                if !end.auth.login {
                     w.sleep(if end.limited {
                         end.limit_seconds
                     } else {

@@ -44,7 +44,9 @@ fn row(h: &H, name: &str) -> Row {
         .unwrap_or_else(|| panic!("no state for {name}"));
     let dot = dots
         .iter()
-        .filter(|(c, r, _)| *r == 3.0 && c.x < at.rect.min.x && (c.y - y).abs() < 3.0)
+        .filter(|(c, r, _)| {
+            (*r - 3.0).abs() < f32::EPSILON && c.x < at.rect.min.x && (c.y - y).abs() < 3.0
+        })
         .max_by(|a, b| a.0.x.total_cmp(&b.0.x))
         .unwrap_or_else(|| panic!("no dot for {name}"));
     Row {

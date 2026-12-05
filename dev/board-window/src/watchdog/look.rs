@@ -34,6 +34,12 @@ static NEW_ERRORS: LazyLock<&'static Regex> = LazyLock::new(|| lazy_regex::regex
 static START: LazyLock<&'static Regex> = LazyLock::new(|| lazy_regex::regex!(r"^start: "));
 static STEP: LazyLock<&'static Regex> = LazyLock::new(|| lazy_regex::regex!(r"^\d\d:\d\d "));
 
+#[derive(Clone, Copy, Default)]
+pub struct TheirLocks {
+    pub lock: bool,
+    pub cargo: bool,
+}
+
 pub struct Look<'a> {
     pub lines: &'a [String],
     pub log: &'a [String],
@@ -41,8 +47,7 @@ pub struct Look<'a> {
     pub table: &'a [Proc],
     pub tree: HashSet<String>,
     pub held: bool,
-    pub their_lock: bool,
-    pub their_cargo: bool,
+    pub locks: TheirLocks,
     pub lock: &'a str,
     pub steps: HashMap<String, Option<Timestamp>>,
     pub report: Option<Timestamp>,
@@ -67,7 +72,7 @@ impl<'a> Look<'a> {
         let w = world.into_inner();
         let in_line = look
             .ship_now(l)
-            .is_some_and(|(_, _, r)| hang::lock_waits(&r, look.their_lock, look.their_cargo));
+            .is_some_and(|(_, _, r)| hang::lock_waits(&r, look.locks.lock, look.locks.cargo));
         if in_line {
             w.set_lane_mark(l.key, "waited", &s.now.as_second().to_string());
         }
@@ -109,8 +114,10 @@ impl<'a> Look<'a> {
             log: &s.log,
             now: s.now,
             table: &s.table,
-            their_lock,
-            their_cargo,
+            locks: TheirLocks {
+                lock: their_lock,
+                cargo: their_cargo,
+            },
             tree,
             held: s.held,
             lock: &s.lock,
@@ -268,7 +275,7 @@ impl<'a> Look<'a> {
     fn shipping(&self, lane: &Lane) -> Option<Stuck> {
         let (sha, pid, r) = self
             .ship_now(lane)
-            .filter(|(_, _, r)| !hang::waits(r, self.held, self.their_lock, self.their_cargo))?;
+            .filter(|(_, _, r)| !hang::waits(r, self.held, self.locks.lock, self.locks.cargo))?;
         let stage = match r.step {
             Step::Check => "Check",
             Step::Tests => "Tests",

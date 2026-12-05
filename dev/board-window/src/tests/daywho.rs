@@ -74,14 +74,14 @@ fn the_bands_are_levels_that_end_at_the_line() {
     let (all, pw, bu) = (pts("all"), pts("prwatch"), pts("builds"));
     for i in 0..all.len() {
         let x = all[i].0;
-        if i > 0 && x != all[i - 1].0 {
+        if i > 0 && (x - all[i - 1].0).abs() >= 1e-9 {
             assert!((all[i].1 - (crate::paths::Paths(&s.points).height_at(x) - 30.0)).abs() < 1e-9);
         }
         assert!(bu[i].1 <= pw[i].1 + 1e-9 && pw[i].1 <= all[i].1 + 1e-9);
         assert!(bu[i].1 + 30.0 >= 0.0 && pw[i].1 + 30.0 >= 0.0 && all[i].1 + 30.0 >= 0.0);
     }
     assert!((bu[0].1 + 20.0).abs() < 1e-9);
-    let at8 = bu.iter().find(|p| p.0 == 8.0).unwrap();
+    let at8 = bu.iter().find(|p| (p.0 - 8.0).abs() < 1e-9).unwrap();
     assert!((at8.1 + 26.0).abs() < 1e-9);
 }
 

@@ -136,6 +136,7 @@ impl Moment {
         }
     }
 
+    #[must_use]
     pub fn in_claude(self, home: &Path, claude: &Path) -> Moment {
         Moment {
             home: home.to_path_buf(),

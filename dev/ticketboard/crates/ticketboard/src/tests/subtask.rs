@@ -342,7 +342,11 @@ fn several_repos_a_suffix_only_branch_is_the_subtasks_a_wait_names_the_repo_ever
     let b = board(&Fake::new().with(json!({"refs": tests}), Value::Null), "");
     let s = sub(&b, "ABC-103");
     assert_eq!(
-        (s.has_branch, s.branch.as_str(), s.steps[0].state.word()),
+        (
+            s.branch_state.has_branch,
+            s.branch.as_str(),
+            s.steps[0].state.word(),
+        ),
         (true, "feature/ABC-103-tests", "done")
     );
     let named = Fake::edited(&[(

@@ -38,10 +38,8 @@ fn ended(result: &str) -> End {
         result: result.into(),
         answer: String::new(),
         limited: false,
-        fable_limit: false,
         offline: false,
-        login: false,
-        credit: false,
+        cutoff: prw_dev::session::end::Cutoff::default(),
         limit_wait: LimitWait {
             seconds: 0,
             again: String::new(),

@@ -93,6 +93,7 @@ impl Real {
         })
     }
 
+    #[must_use]
     pub fn fresh(self) -> Real {
         Real {
             fresh: true,
@@ -100,6 +101,7 @@ impl Real {
         }
     }
 
+    #[must_use]
     pub fn asked(self, ask: &Value) -> Real {
         let real = if ask["fresh"] == true {
             self.fresh()

@@ -4,6 +4,7 @@ use crate::Error;
 use regex::Regex;
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
+use std::hash::BuildHasher;
 use std::sync::LazyLock;
 
 pub(crate) fn no_dots(text: &str) -> String {
@@ -163,7 +164,7 @@ impl Fields {
         true
     }
 
-    fn take(&mut self, line: &str, titles: &HashMap<String, String>) -> bool {
+    fn take<S: BuildHasher>(&mut self, line: &str, titles: &HashMap<String, String, S>) -> bool {
         if let Some(m) = QUEUED.captures(line) {
             self.queued_again = self.rec.contains_key("queued");
             return self.set("queued", json!(&m[1]));
@@ -228,11 +229,11 @@ impl Fields {
     }
 }
 
-pub fn from_text(
+pub fn from_text<S: BuildHasher>(
     id: &str,
     lane: &str,
     text: &str,
-    titles: &HashMap<String, String>,
+    titles: &HashMap<String, String, S>,
 ) -> Result<Converted, Error> {
     let title = title_of_text(text);
     if title.is_empty() {

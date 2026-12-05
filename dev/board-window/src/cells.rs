@@ -81,7 +81,7 @@ impl<'a> Cells<'a> {
             mark.widget_info(|| WidgetInfo::labeled(Role::Image, true, &hover));
             RowMenu::own_tip(&mark);
         }
-        if r.release {
+        if r.flags.release {
             let hover = "Not in the next release";
             let mark = ui
                 .add(Icon::Release.image(14.0, PRWATCH))

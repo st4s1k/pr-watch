@@ -1162,4 +1162,5 @@ Each was confirmed in the code and added to section 3.
 | Checked by a direct read | In the app: `launch.rs`, `env.rs`, `turn.rs`, `claudecli.rs`, `messenger.rs`, `plan.rs`, the guard's `tools.rs` and `pass.rs`. In the devboard: `agy.rs`, `company.rs`, `livestream.rs`, `devsetup/hooks.rs` and `folders.rs`. In the ticketboard: `real.rs` and `names.rs`. Also the size of every skill. |
 | Not checked by a direct read | Most line numbers in 3.1, 3.3 and 3.5. Treat a line number as "near here". |
 | The agy facts | Section 2.5 names the page for each. The docs pages are copies the maintainer sent on 2026-12-04. |
+| Finding a docs page | `https://antigravity.google/llms.txt` and `https://platform.claude.com/llms.txt` list every page. Add `.md` to a page's address to read it as markdown (the maintainer, 2026-12-05). |
 | Main moved since | The six sources build changes `dev/board-window/src/session/` and `reader/`. Section 3.3 is from before it. |

@@ -23,6 +23,7 @@ impl Problem {
         }
     }
 
+    #[must_use]
     pub fn with_fix(self, fix: &'static str) -> Problem {
         Problem {
             fix: Some(fix),
@@ -30,6 +31,7 @@ impl Problem {
         }
     }
 
+    #[must_use]
     pub fn since(self, at: i64, detail: &str) -> Problem {
         Problem {
             since: Some(at),

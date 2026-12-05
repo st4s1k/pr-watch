@@ -9,13 +9,17 @@ use prw_pr::rerun::Rerun;
 use prw_pr::waits::{Held, Mark};
 use serde_json::{json, Value};
 
+pub struct BranchState {
+    pub gone: bool,
+    pub deleted: bool,
+}
+
 pub struct MergeNotes {
     pub auto: bool,
     pub held: Option<Held>,
     pub refused: String,
     pub refused_yours: bool,
-    pub gone: bool,
-    pub branch_deleted: bool,
+    pub branch: BranchState,
     pub branch_refused: String,
     pub call: Option<Call>,
     pub reruns: Vec<(String, Rerun)>,
@@ -31,10 +35,12 @@ impl MergeNotes {
             held: Held::of(conn, pic)?,
             refused: refusal.as_ref().map(|r| r.why.clone()).unwrap_or_default(),
             refused_yours: refusal.is_some_and(|r| r.yours(&pic.head)),
-            gone: keep::Keep::on(conn).note_get("merged-gone", key)?.is_some(),
-            branch_deleted: keep::Keep::on(conn)
-                .note_get("branch-deleted", key)?
-                .is_some(),
+            branch: BranchState {
+                gone: keep::Keep::on(conn).note_get("merged-gone", key)?.is_some(),
+                deleted: keep::Keep::on(conn)
+                    .note_get("branch-deleted", key)?
+                    .is_some(),
+            },
             branch_refused: keep::Keep::on(conn)
                 .note_get("branch-refused", key)?
                 .unwrap_or_default(),

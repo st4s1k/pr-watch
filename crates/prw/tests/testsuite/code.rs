@@ -1453,11 +1453,6 @@ mod owners {
     }
 
     fn depth(edges: &[String]) -> usize {
-        let mut deps: HashMap<&str, Vec<&str>> = HashMap::new();
-        for edge in edges {
-            let (from, to) = edge.split_once(" -> ").unwrap();
-            deps.entry(from).or_default().push(to);
-        }
         fn walk<'a>(
             node: &'a str,
             deps: &HashMap<&'a str, Vec<&'a str>>,
@@ -1476,6 +1471,11 @@ mod owners {
             let here = best.map(|d| d + 1);
             seen.insert(node, here);
             here
+        }
+        let mut deps: HashMap<&str, Vec<&str>> = HashMap::new();
+        for edge in edges {
+            let (from, to) = edge.split_once(" -> ").unwrap();
+            deps.entry(from).or_default().push(to);
         }
         let mut seen = HashMap::new();
         let nodes: Vec<&str> = deps.keys().copied().collect();
@@ -2463,7 +2463,7 @@ mod table_walk {
         fn properties(&self) -> Vec<Property<Self>> {
             vec![Property::always(
                 "misses",
-                |walk: &Walk, state: &Option<&str>| state.is_none_or(|id| !walk.goal.contains(&id)),
+                |walk: &Walk, state: &Self::State| state.is_none_or(|id| !walk.goal.contains(&id)),
             )]
         }
     }

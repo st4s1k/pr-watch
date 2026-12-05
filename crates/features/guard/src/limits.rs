@@ -154,13 +154,13 @@ impl Limits {
 }
 
 impl Limits {
-    pub fn is_own_tool_output(&self, path: &str, cwd: &Path, session: Option<&str>) -> bool {
+    pub fn is_own_tool_output(path: &str, cwd: &Path, session: Option<&str>) -> bool {
         in_saved_results(path, cwd, session)
             || in_own_temp_folder(path, cwd, session, "tasks")
-            || self.is_own_scratchpad(path, cwd, session)
+            || Self::is_own_scratchpad(path, cwd, session)
     }
 
-    pub fn is_own_scratchpad(&self, path: &str, cwd: &Path, session: Option<&str>) -> bool {
+    pub fn is_own_scratchpad(path: &str, cwd: &Path, session: Option<&str>) -> bool {
         in_own_temp_folder(path, cwd, session, "scratchpad")
     }
 }

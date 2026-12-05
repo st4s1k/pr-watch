@@ -96,7 +96,8 @@ impl<'a> Pictures<'a> {
             derived.reviewed_now = Some(true);
         }
         derived.last_fact = Fact::first(&derived).checked(ctx.conn, key, pr.kept().since)?;
-        derived.owner_gone = state.ends_with_its_owner() && pr.owner_gone(ctx, &derived.ticket)?;
+        derived.talk.owner_gone =
+            state.ends_with_its_owner() && pr.owner_gone(ctx, &derived.ticket)?;
         let step = match CheckMove::of(&derived) {
             Some(end)
                 if !ctx
@@ -126,7 +127,7 @@ impl<'a> Pictures<'a> {
         if picture.merged || picture.closed {
             return Ok(None);
         }
-        let (first, to) = if picture.draft {
+        let (first, to) = if picture.flags.draft {
             (PrEvent::SeenDraft, Pr::Draft)
         } else if picture.reviewed() || picture.mine {
             (PrEvent::SeenReviewed, Pr::WaitsForGitHub)
@@ -138,7 +139,7 @@ impl<'a> Pictures<'a> {
 }
 
 fn reopened(picture: &Picture) -> Pr {
-    if picture.draft {
+    if picture.flags.draft {
         Pr::Draft
     } else {
         Pr::InReview
@@ -146,7 +147,7 @@ fn reopened(picture: &Picture) -> Pr {
 }
 
 fn ready(picture: &Picture) -> Option<Pr> {
-    (!picture.draft).then(|| left_draft(picture))
+    (!picture.flags.draft).then(|| left_draft(picture))
 }
 
 pub(crate) fn left_draft(picture: &Picture) -> Pr {

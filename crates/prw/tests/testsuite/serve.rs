@@ -2926,8 +2926,8 @@ mod app_kept {
     fn after_prw_quit_nothing_opens() {
         let s = Sandbox::new(PRW);
         let (mut server, _) = serve_on_app(&s, "30", &["--app"]);
-        let _stream = server.app_stream();
-        drop(_stream);
+        let stream = server.app_stream();
+        drop(stream);
         assert_eq!(s.prw(&["quit"]).code, 0);
         assert!(server.child.wait().is_ok());
         std::thread::sleep(Duration::from_secs(3));

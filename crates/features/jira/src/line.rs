@@ -43,7 +43,6 @@ impl Section<'_> {
     }
 
     pub(crate) fn places(
-        &self,
         nodes: &[Value],
         section: Range<usize>,
         keep: impl Fn(&Value) -> bool,
@@ -178,7 +177,7 @@ impl<'a> Line<'a> {
         };
         let want = squeezed(old);
         let holds = |node: &Value| squeezed(&adf::plain(node)).contains(&want);
-        match section_of.places(&nodes, bounds.clone(), holds).as_slice() {
+        match Section::places(&nodes, bounds.clone(), holds).as_slice() {
             [] => Err(refused(format!("No line under {section} holds {old:?}"))),
             [place] => Ok((nodes, *place, bounds)),
             many => Err(refused(format!(

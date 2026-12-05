@@ -100,17 +100,17 @@ impl Caches {
         } else {
             Err(fail(
                 2,
-                format!("{shown} is not in a package cache: only {}", self.said()),
+                format!("{shown} is not in a package cache: only {}", Self::said()),
             ))
         }
     }
 
-    pub fn path_first(&self, flag: &str) -> Failure {
+    pub fn path_first(flag: &str) -> Failure {
         fail(
             2,
             format!(
                 "{flag} comes after the path: prw libfile <cache, folder or jar> {flag} <text>; the caches: {}",
-                self.said()
+                Self::said()
             ),
         )
     }
@@ -125,7 +125,7 @@ impl Caches {
         } else {
             Err(fail(
                 2,
-                format!("{shown} is not in a package cache: only {}", self.said()),
+                format!("{shown} is not in a package cache: only {}", Self::said()),
             ))
         }
     }
@@ -146,7 +146,7 @@ impl Caches {
         (linkable || root == base.join(row.root)).then_some(root)
     }
 
-    fn said(&self) -> String {
+    fn said() -> String {
         let rows: Vec<String> = ROWS
             .iter()
             .map(|row| match row.base {
@@ -193,8 +193,8 @@ pub fn read(args: &[String]) -> Reply {
     let (shown, entry) = match args {
         [flag] if flag == "--help" || flag == "-h" => return Ok(format!("{USAGE}\n")),
         [flag, ..] if flag.starts_with("--") && flag != "--help" => {
-            let (_, caches) = here()?;
-            return Err(caches.path_first(flag));
+            here()?;
+            return Err(Caches::path_first(flag));
         }
         [path] => (path, ""),
         [path, flag, ..] if flag.starts_with("--") => {

@@ -210,9 +210,9 @@ impl Repos {
     }
 
     fn keep_conflicts(&mut self) {
-        for picture in self.found.iter_mut().filter(|one| one.unsure) {
+        for picture in self.found.iter_mut().filter(|one| one.flags.unsure) {
             if let Some(before) = self.before.get(&picture.key) {
-                picture.conflicts = before.conflicts;
+                picture.main_diff.conflicts = before.main_diff.conflicts;
             }
         }
     }

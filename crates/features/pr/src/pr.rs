@@ -533,12 +533,12 @@ impl Pr {
 
     fn holds(self, p: &Picture) -> bool {
         match self {
-            Pr::InReview => p.pass_active || (p.mine && !p.reviewed()),
+            Pr::InReview => p.pass.active || (p.mine && !p.reviewed()),
             Pr::YourCall => {
-                if p.rebase_lifts && Fact::first(p) == Fact::Behind {
+                if p.merge_flags.rebase_lifts && Fact::first(p) == Fact::Behind {
                     return false;
                 }
-                if Fact::first(p) == Fact::ReadyToMerge && !p.retry_merge {
+                if Fact::first(p) == Fact::ReadyToMerge && !p.merge_flags.retry {
                     return true;
                 }
                 match p.called_for {
@@ -546,13 +546,18 @@ impl Pr {
                         !(Fact::first(p).is_gone(noted)
                             && p.last_fact.is_some_and(|last| last.is_gone(noted)))
                     }
-                    None => !(p.check_called && p.checks.failing == 0 && p.checks.pending == 0),
+                    None => {
+                        !(p.check_flags.called && p.checks.failing == 0 && p.checks.pending == 0)
+                    }
                 }
             }
-            Pr::MergeRefused => !(p.retry_merge || p.mine && (p.behind_main || p.conflicts)),
-            Pr::Staged => p.hold_push,
-            Pr::BehindMain => p.behind_main || p.conflicts,
-            Pr::ConflictsWithMain => p.conflicts,
+            Pr::MergeRefused => {
+                !(p.merge_flags.retry
+                    || p.mine && (p.main_diff.behind_main || p.main_diff.conflicts))
+            }
+            Pr::Staged => p.staged.hold_push,
+            Pr::BehindMain => p.main_diff.behind_main || p.main_diff.conflicts,
+            Pr::ConflictsWithMain => p.main_diff.conflicts,
             Pr::WaitsForGitHub
             | Pr::Draft
             | Pr::Fixing
@@ -573,7 +578,7 @@ impl Pr {
     fn answer_to(self, picture: &Picture, fact: Fact) -> Answer {
         let answer = self.answer(fact);
         if answer == Answer::Owner
-            && picture.owner_gone
+            && picture.talk.owner_gone
             && self.ends_with_its_owner()
             && fact.state() != self
         {
@@ -596,6 +601,7 @@ impl Pr {
         Some(self.target(fact))
     }
 
+    #[must_use]
     pub fn target(self, fact: Fact) -> Pr {
         if self == Pr::Staged {
             Pr::Pushing

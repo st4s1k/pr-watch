@@ -86,7 +86,7 @@ impl View {
             .and_then(|hold| hold.until)
         {
             fields.insert("quietUntil".into(), json!(clock::stamp(until)));
-            fields.insert("pushes".into(), json!(entry.pushes));
+            fields.insert("pushes".into(), json!(entry.waiting.pushes));
         }
         if let Some(order) = order {
             fields.insert("order".into(), json!(order));

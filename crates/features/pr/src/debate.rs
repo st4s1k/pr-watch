@@ -21,7 +21,7 @@ impl<'a> Debate<'a> {
         Debate { pr }
     }
 
-    fn rounds(&self, ctx: &Ctx, at: &str) -> u32 {
+    fn rounds(ctx: &Ctx, at: &str) -> u32 {
         keep::Keep::on(ctx.conn)
             .note_get(ROUNDS_KEPT, at)
             .ok()
@@ -59,7 +59,7 @@ impl<'a> Debate<'a> {
             keep::Keep::on(ctx.conn).note_put(UNREAD, &at, &clock::stamp(ctx.now))?;
             return Ok(None);
         }
-        let round = self.rounds(ctx, &at) + 1;
+        let round = Self::rounds(ctx, &at) + 1;
         keep::Keep::on(ctx.conn).note_put(ROUNDS_KEPT, &at, &round.to_string())?;
         if round < ROUNDS {
             PrItem::of(pr, item).advance(ctx, ItemEvent::Round, who, job)?;

@@ -5,17 +5,24 @@ use crate::picture::Checks;
 #[test]
 fn the_first_fact_follows_the_priority() {
     let mut p = Picture {
-        conflicts: true,
-        staged_fixes: true,
-        staged_unread: true,
-        hold_push: true,
-        behind_main: true,
-        change_asked: true,
+        main_diff: crate::picture::MainDiff {
+            conflicts: true,
+            behind_main: true,
+        },
+        staged: crate::picture::StagedFlags {
+            fixes: true,
+            unread: true,
+            hold_push: true,
+        },
+        talk: crate::picture::TalkFlags {
+            change_asked: true,
+            debate_unread: true,
+            owner_gone: false,
+        },
         checks: Checks {
             failing: 1,
             ..Checks::default()
         },
-        debate_unread: true,
         findings: 1,
         head: "new".into(),
         approvals: 1,
@@ -30,14 +37,14 @@ fn the_first_fact_follows_the_priority() {
     for clear in 0..9 {
         order.push(Fact::first(&p));
         match clear {
-            0 => p.conflicts = false,
-            1 => p.staged_unread = false,
-            2 => p.hold_push = false,
-            3 => p.staged_fixes = false,
-            4 => p.behind_main = false,
-            5 => p.change_asked = false,
+            0 => p.main_diff.conflicts = false,
+            1 => p.staged.unread = false,
+            2 => p.staged.hold_push = false,
+            3 => p.staged.fixes = false,
+            4 => p.main_diff.behind_main = false,
+            5 => p.talk.change_asked = false,
             6 => p.checks.failing = 0,
-            7 => p.debate_unread = false,
+            7 => p.talk.debate_unread = false,
             _ => p.findings = 0,
         }
     }
@@ -58,14 +65,14 @@ fn the_first_fact_follows_the_priority() {
 fn unsure_sits_below_the_facts_that_do_not_rest_on_mergeable() {
     let unsure = |change: fn(&mut Picture)| {
         let mut p = mine();
-        p.unsure = true;
+        p.flags.unsure = true;
         change(&mut p);
         Fact::first(&p)
     };
     assert_eq!(unsure(|p| p.merged = true), Fact::Merged);
     assert_eq!(unsure(|p| p.closed = true), Fact::Closed);
-    assert_eq!(unsure(|p| p.staged_fixes = true), Fact::StagedPush);
-    assert_eq!(unsure(|p| p.behind_main = true), Fact::Unsure);
+    assert_eq!(unsure(|p| p.staged.fixes = true), Fact::StagedPush);
+    assert_eq!(unsure(|p| p.main_diff.behind_main = true), Fact::Unsure);
     assert_eq!(unsure(|p| p.findings = 1), Fact::Unsure);
     assert_eq!(unsure(|_| ()), Fact::Unsure);
 }

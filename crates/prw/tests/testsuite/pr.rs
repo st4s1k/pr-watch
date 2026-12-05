@@ -1341,10 +1341,14 @@ mod pr_type {
             state_dir: &state_dir,
             reg: &reg,
             now: 0,
-            auto_fix: true,
-            auto_push: true,
-            auto_merge: false,
-            auto_rebase: false,
+            auto_work: prw_core::check::AutoWork {
+                fix: true,
+                push: true,
+            },
+            auto_branch: prw_core::check::AutoBranch {
+                merge: false,
+                rebase: false,
+            },
         };
         let pr = PullRequest::load(&ctx, "orders#182").unwrap();
         assert_eq!(pr.key(), "orders#182");

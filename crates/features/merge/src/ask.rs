@@ -76,7 +76,7 @@ impl Ask<'_> {
             else {
                 continue;
             };
-            if !picture.mine || picture.draft || picture.head.is_empty() {
+            if !picture.mine || picture.flags.draft || picture.head.is_empty() {
                 continue;
             }
             let ask = Ask {

@@ -20,7 +20,7 @@ fn acted(world: &mut World, mocks: &Mocks, now: i64) {
 fn behind(name: &str, state: Pr) -> World {
     let mut world = World::new(name);
     let mut card = picture("old");
-    card.behind_main = true;
+    card.main_diff.behind_main = true;
     world.pr(KEY, state, card);
     world.worktree();
     world
@@ -70,7 +70,7 @@ fn auto_rebase_leaves_a_pr_in_your_call_alone() {
 fn auto_rebase_moves_a_pr_whose_parent_squash_merged_onto_main() {
     let mut world = World::new("squashed-check");
     let mut conflicted = picture("old");
-    conflicted.conflicts = true;
+    conflicted.main_diff.conflicts = true;
     world.pr(KEY, Pr::ConflictsWithMain, conflicted);
     world.worktree();
     auto_rebasing(&world);

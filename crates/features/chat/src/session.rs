@@ -51,6 +51,7 @@ impl<'a> ChatSession<'a> {
         }
     }
 
+    #[must_use]
     pub fn with_card(self, card: &'a str) -> Self {
         Self { card, ..self }
     }

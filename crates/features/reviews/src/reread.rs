@@ -39,7 +39,15 @@ impl Reread {
     }
 
     fn each(ctx: &mut Ctx, settings: &Settings, tbl: &str, key: &str) -> Result<(), Failure> {
-        let due = Said::due(ctx.conn, ctx.reg, tbl, key, ctx.auto_fix, settings, ctx.now)?;
+        let due = Said::due(
+            ctx.conn,
+            ctx.reg,
+            tbl,
+            key,
+            ctx.auto_work.fix,
+            settings,
+            ctx.now,
+        )?;
         let Some((kept, _)) = due else {
             return Ok(());
         };

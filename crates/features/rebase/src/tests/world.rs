@@ -264,10 +264,14 @@ impl World {
             state_dir: &self.state_dir,
             reg: &self.reg,
             now,
-            auto_fix: true,
-            auto_push: true,
-            auto_rebase: true,
-            auto_merge: false,
+            auto_work: prw_core::check::AutoWork {
+                fix: true,
+                push: true,
+            },
+            auto_branch: prw_core::check::AutoBranch {
+                rebase: true,
+                merge: false,
+            },
         }
     }
 

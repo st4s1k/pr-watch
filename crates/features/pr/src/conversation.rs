@@ -76,7 +76,10 @@ fn say(words: &Words<'_>, place: &Place<'_>, approved: bool) -> Thread {
         url: words.url.into(),
         at: place.at.into(),
         kind: place.kind.into(),
-        approved,
+        flags: crate::picture::ThreadFlags {
+            approved,
+            ..Default::default()
+        },
         ..Thread::default()
     }
 }

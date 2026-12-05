@@ -88,12 +88,16 @@ fn merge_facts_sets_rebase_lifts_from_switches_hours_and_last_move() {
             state_dir: &state_dir,
             reg: &reg,
             now,
-            auto_fix: false,
-            auto_push: false,
-            auto_merge: false,
-            auto_rebase,
+            auto_work: prw_core::check::AutoWork {
+                fix: false,
+                push: false,
+            },
+            auto_branch: prw_core::check::AutoBranch {
+                merge: false,
+                rebase: auto_rebase,
+            },
         };
-        let lifts = ctx.picture(key).unwrap().rebase_lifts;
+        let lifts = ctx.picture(key).unwrap().merge_flags.rebase_lifts;
         drop(conn);
         let _ = std::fs::remove_dir_all(path);
         lifts
@@ -159,7 +163,10 @@ fn picture_sets_pass_coming_from_repo_auto_review() {
             base: "main".into(),
             main: "main".into(),
             mine: true,
-            behind_main: true,
+            main_diff: crate::picture::MainDiff {
+                behind_main: true,
+                ..Default::default()
+            },
             ..Picture::default()
         };
         keep::Keep::on(&conn)
@@ -170,10 +177,14 @@ fn picture_sets_pass_coming_from_repo_auto_review() {
             state_dir: &state_dir,
             reg: &reg,
             now,
-            auto_fix: false,
-            auto_push: false,
-            auto_merge: false,
-            auto_rebase: true,
+            auto_work: prw_core::check::AutoWork {
+                fix: false,
+                push: false,
+            },
+            auto_branch: prw_core::check::AutoBranch {
+                merge: false,
+                rebase: true,
+            },
         };
         let pic = ctx.picture(key).unwrap();
         drop(conn);
@@ -188,7 +199,7 @@ fn picture_sets_pass_coming_from_repo_auto_review() {
             "repos": [{"repo": "acme/infra", "name": "infra", "auto_review": false}],
         }),
     );
-    assert!(!off.pass_coming);
+    assert!(!off.pass.coming);
     assert_eq!(
         Pr::BehindMain.next(Outcome::Rebased, &off),
         Some(Pr::WaitsForGitHub)
@@ -202,7 +213,7 @@ fn picture_sets_pass_coming_from_repo_auto_review() {
             "rules": [{"repo": "infra", "review_level": "none"}],
         }),
     );
-    assert!(!level_none.pass_coming);
+    assert!(!level_none.pass.coming);
     assert_eq!(
         Pr::BehindMain.next(Outcome::Rebased, &level_none),
         Some(Pr::WaitsForGitHub)
@@ -215,7 +226,7 @@ fn picture_sets_pass_coming_from_repo_auto_review() {
             "repos": [{"repo": "acme/infra", "name": "infra", "auto_review": true}],
         }),
     );
-    assert!(on.pass_coming);
+    assert!(on.pass.coming);
     assert_eq!(
         Pr::BehindMain.next(Outcome::Rebased, &on),
         Some(Pr::InReview)
@@ -272,10 +283,14 @@ fn your_call_over_fix_work_with_no_note_leaves_once_nothing_is_open() {
             state_dir: &state_dir,
             reg: &reg,
             now,
-            auto_fix: true,
-            auto_push: true,
-            auto_merge: true,
-            auto_rebase: false,
+            auto_work: prw_core::check::AutoWork {
+                fix: true,
+                push: true,
+            },
+            auto_branch: prw_core::check::AutoBranch {
+                merge: true,
+                rebase: false,
+            },
         };
         let picture = ctx.picture(key).unwrap();
         drop(conn);

@@ -12,7 +12,7 @@ use super::*;
 fn solving(name: &str) -> World {
     let mut world = World::new(name);
     let mut card = picture("old");
-    card.conflicts = true;
+    card.main_diff.conflicts = true;
     world.pr(KEY, Pr::ConflictsWithMain, card);
     world.worktree();
     world

@@ -5,7 +5,7 @@ use super::hang::{self, Note, Step};
 use super::holds::Holds;
 use super::itemcosts::{self, Costs};
 use super::items::{self, dots_off, Kind, Priority, Size};
-use super::lanes::{is_start, stamp_at, start_item};
+use super::lanes::{is_start, since_resume, stamp_at, start_item};
 use super::laststep::LastStep;
 use super::parts;
 use super::partsrow::{self, PartsRow, Where};
@@ -567,11 +567,7 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Flight {
         .or(usual_build)
         .filter(|m| *m != 0.0)
         .unwrap_or(30.0);
-    let began = c
-        .lines
-        .iter()
-        .rfind(|l| is_start(l))
-        .and_then(|l| stamp_at(l))
+    let began = since_resume(c.lines, c.row.key == "queue", c.with.log)
         .unwrap_or_else(|| hang::since(c.now, b.seconds));
     let now = c.now.to_zoned(TimeZone::system());
     let plan_expected = buildcosts::plan_minutes(kept, c.with.tools, sized.0);

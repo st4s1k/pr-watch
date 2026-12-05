@@ -19,8 +19,12 @@ impl Markdown {
         for block in Self::split(md) {
             match block {
                 Block::Prose(text) => {
-                    ui.style_mut().wrap_mode = Some(TextWrapMode::Wrap);
-                    CommonMarkViewer::new().show(ui, marks, &Self::line_breaks(&text));
+                    ui.scope(|ui| {
+                        ui.style_mut().wrap_mode = Some(TextWrapMode::Wrap);
+                        ui.spacing_mut().interact_size.y =
+                            ui.text_style_height(&eframe::egui::TextStyle::Body);
+                        CommonMarkViewer::new().show(ui, marks, &Self::line_breaks(&text));
+                    });
                 }
                 Block::Table(table) => Self::show_table(ui, &table),
             }

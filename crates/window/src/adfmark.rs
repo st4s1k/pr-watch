@@ -34,12 +34,92 @@ impl AdfMark {
     pub fn markdown(doc: &Value) -> String {
         match doc {
             Value::String(words) => Self::escaped(words),
-            Value::Object(_) => jc_adf::to_markdown(&json!({
-                "type": "doc",
-                "content": Self::nodes(doc),
-            })),
+            Value::Object(_) => Self::render_blocks(&Self::nodes(doc)),
             _ => String::new(),
         }
+    }
+
+    fn children(node: &Value) -> &[Value] {
+        node["content"].as_array().map_or(&[], Vec::as_slice)
+    }
+
+    fn render_blocks(nodes: &[Value]) -> String {
+        nodes
+            .iter()
+            .map(Self::render_block)
+            .filter(|rendered| !rendered.is_empty())
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    fn render_block(node: &Value) -> String {
+        match node["type"].as_str().unwrap_or("") {
+            "bulletList" => Self::render_list(node, false),
+            "orderedList" => Self::render_list(node, true),
+            "blockquote" => {
+                let body = Self::render_blocks(Self::children(node));
+                let body = body.trim_end_matches('\n');
+                if body.is_empty() {
+                    return String::new();
+                }
+                let mut out = body
+                    .split('\n')
+                    .map(|line| {
+                        if line.is_empty() {
+                            ">".to_string()
+                        } else {
+                            format!("> {line}")
+                        }
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                out.push('\n');
+                out
+            }
+            _ => jc_adf::to_markdown(&json!({
+                "type": "doc",
+                "content": [node],
+            })),
+        }
+    }
+
+    fn render_list(node: &Value, ordered: bool) -> String {
+        let start = node["attrs"]["order"].as_u64().unwrap_or(1);
+        let items = Self::children(node);
+        let mut rendered = Vec::with_capacity(items.len());
+        for (idx, item) in items.iter().enumerate() {
+            let marker = if ordered {
+                format!("{}. ", start + idx as u64)
+            } else {
+                "- ".to_string()
+            };
+            let pad = " ".repeat(if ordered {
+                marker.len().max(4)
+            } else {
+                marker.len()
+            });
+            let body = Self::render_blocks(Self::children(item));
+            let body = body.trim_end_matches('\n');
+            let mut out = String::new();
+            for (line_idx, line) in body.split('\n').enumerate() {
+                if line_idx == 0 {
+                    out.push_str(&marker);
+                    out.push_str(line);
+                } else {
+                    out.push('\n');
+                    if !line.is_empty() {
+                        out.push_str(&pad);
+                        out.push_str(line);
+                    }
+                }
+            }
+            rendered.push(out);
+        }
+        let mut out = rendered.join("\n");
+        if !out.is_empty() {
+            out.push('\n');
+        }
+        out
     }
 
     fn nodes(parent: &Value) -> Vec<Value> {

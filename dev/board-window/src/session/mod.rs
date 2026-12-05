@@ -263,6 +263,12 @@ impl Session {
                     ));
                 }
             }
+            for (skipped, model) in Chain::skipped_unlisted(&src, pick, masters, &base_set, label) {
+                w.say(&format!(
+                    "  {label} session: {} dropped, {model} is not in agy's model list",
+                    skipped.label()
+                ));
+            }
         }
         for skipped in Chain::skipped_excluded(&src, pick, masters, &base_set, label) {
             let mapped = Chain::step_level(&skipped, &base_set, stage, &src);

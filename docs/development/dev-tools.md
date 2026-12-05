@@ -440,10 +440,9 @@ the usage gate is not asked for such a runner, and it adds nothing to the others
   session line says "Antigravity 8.6k tokens", the Session window shows those lines (<answer>.live) as its steps, with no whole command or result to open (2026-11-22, the dev chat added this).
 - The model and the effort go to agy apart: `--model gemini-3.8-flash --effort low` (2026-11-12; it was one id,
   `gemini-3.8-flash-low`). A model that takes no effort (GPT-OSS 120B) gets no `--effort`. The call passes any effort that `AgyCatalog::efforts_of` lists for the model, such as `xhigh` for `gemini-4-neon`. Unlisted efforts fall back to `low`, `medium`, or `high`, or `high`.
-- agy's models and each model's efforts are kept in `state/agy-models.json` (`board-window/src/reader/agy.rs`). The
-  devboard reads them from `agy acp`, agy's JSON server, and sends no prompt, so the read costs no quota. It reads only
-  while the Antigravity switch is on. It signs in with the key by the `authenticate` request, and a refused sign-in ends
-  the read before it asks for a session. It reads again
+- agy's models are kept in `state/agy-models.json` (`board-window/src/reader/agy.rs`). The
+  devboard reads them from `agy models` using the saved sign-in and sends no prompt, so the read costs no quota. It reads only
+  while the Antigravity switch is on. A missing sign-in keeps the error in `err`. It reads again
   when the file is a day old, or when a job's Source is set to Antigravity. A read that fails keeps the old list and is
   tried again after 5 min. With no list at all, the pickers show the one list in code, and their hover says it is the
   fallback list. The list is read only while the devboard is open.

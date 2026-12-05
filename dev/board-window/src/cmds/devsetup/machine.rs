@@ -93,14 +93,14 @@ impl Machine {
             s.need("install the sonar CLI (docs/development/dev-tools.md, SonarQube), then prw-dev run setup sonar");
             return;
         }
-        if !fs::read_link(&link).is_ok_and(|l| l == cli) {
+        if fs::read_link(&link).is_ok_and(|l| l == cli) {
+            s.say("sonar CLI: linked in ~/.local/bin");
+        } else {
             let _ = fs::create_dir_all(link.parent().unwrap_or(&link));
             let _ = fs::remove_file(&link);
             if symlink(&cli, &link).is_ok() {
                 s.say("sonar CLI: linked in ~/.local/bin");
             }
-        } else {
-            s.say("sonar CLI: linked in ~/.local/bin");
         }
         if fs::read_to_string("/etc/hosts")
             .is_ok_and(|hosts| hosts.contains("host.docker.internal"))

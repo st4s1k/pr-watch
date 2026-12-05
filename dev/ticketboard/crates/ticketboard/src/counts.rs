@@ -58,9 +58,10 @@ pub fn percent(done: usize, total: usize) -> usize {
 
 pub fn subtasks<'a>(story: &str, keys: impl Iterator<Item = &'a str>) -> usize {
     let keys: BTreeSet<&str> = keys.collect();
-    match keys.iter().all(|k| *k == story) {
-        true => 0,
-        false => keys.len(),
+    if keys.iter().all(|k| *k == story) {
+        0
+    } else {
+        keys.len()
     }
 }
 
@@ -101,9 +102,10 @@ pub fn acceptance(acc: &Acceptance) -> String {
         .filter(|g| g.acs.starts_with("NFR"))
         .collect();
     let met = nfr.iter().filter(|g| g.state == "met").count();
-    let apart = match nfr.is_empty() {
-        true => String::new(),
-        false => format!(" · NFR {met} of {} met", nfr.len()),
+    let apart = if nfr.is_empty() {
+        String::new()
+    } else {
+        format!(" · NFR {met} of {} met", nfr.len())
     };
     if acc.total > 0 && acc.met == acc.total as usize {
         return format!("{} of {} met{apart}", acc.met, acc.total);

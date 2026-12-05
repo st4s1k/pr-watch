@@ -77,7 +77,9 @@ impl DevMove {
         let (t, h) = (&self.tools, &self.home);
         let (mut steps, mut emptied) = (Vec::new(), Vec::new());
         let mut add = |from: PathBuf, to: PathBuf| Self::add(from, to, &mut steps, &mut emptied);
-        for name in Self::children(&t.join("usage"), |n| n.ends_with(".json")) {
+        for name in Self::children(&t.join("usage"), |n| {
+            Path::new(n).extension().is_some_and(|e| e == "json")
+        }) {
             add(t.join("usage").join(&name), h.join("usage").join(&name));
         }
         for name in ["sessions", "topics", "shots"] {

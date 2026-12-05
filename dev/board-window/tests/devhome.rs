@@ -65,7 +65,7 @@ fn no_file_joins_a_local_folder_to_the_tools_folder() {
             let name = path.to_string_lossy().into_owned();
             if path.is_dir() {
                 todo.push(path);
-            } else if name.ends_with(".rs")
+            } else if path.extension().is_some_and(|e| e == "rs")
                 && !name.ends_with("cmds/devhome.rs")
                 && !name.ends_with("cmds/devmove.rs")
                 && !name.contains("/tests/")

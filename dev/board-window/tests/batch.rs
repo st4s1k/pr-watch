@@ -207,9 +207,9 @@ fn the_failing_tests_are_the_ones_the_nextest_log_names() {
 #[test]
 fn the_build_prompt_names_a_batch_and_the_tests_that_still_fail() {
     let mut items = BatchItem::pick(&[small(1), small(2)]);
-    items
-        .iter_mut()
-        .for_each(|item| item.failing = Some(item.tests.clone()));
+    for item in &mut items {
+        item.failing = Some(item.tests.clone());
+    }
     let note = BatchItem::note(&items, SHA);
     assert!(note.contains("Your items, in this order: 1. Item 1. (still failing on main abcdef0: prw-core::x::test_1) 2. Item 2."), "{note}");
     assert!(note.contains("Each commit's subject is its item's title exactly"));

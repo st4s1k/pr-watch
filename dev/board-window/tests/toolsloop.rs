@@ -266,10 +266,16 @@ impl ToolsWorld for Kit {
         next(&mut self.sessions).unwrap_or_else(|| ended("", "opus"))
     }
     fn read(&mut self, path: &str) -> String {
-        if path.ends_with(".item") {
+        if std::path::Path::new(path)
+            .extension()
+            .is_some_and(|e| e == "item")
+        {
             return self.part.clone();
         }
-        if path.ends_with(".md") {
+        if std::path::Path::new(path)
+            .extension()
+            .is_some_and(|e| e == "md")
+        {
             "THE PLAN".into()
         } else {
             String::new()

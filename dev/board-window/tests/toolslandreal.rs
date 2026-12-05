@@ -76,9 +76,9 @@ fn board(version: &str, about: &str) -> String {
 }
 
 fn commit(repo: &Path, files: &[(&str, &str)], subject: &str) {
-    files
-        .iter()
-        .for_each(|(path, text)| write(&repo.join("dev").join(path), text));
+    for (path, text) in files {
+        write(&repo.join("dev").join(path), text);
+    }
     git(repo, &["add", "-A"]);
     git(repo, &["commit", "-q", "-m", subject]);
 }

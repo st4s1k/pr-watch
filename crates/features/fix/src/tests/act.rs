@@ -36,3 +36,108 @@ fn the_third_failed_fix_start_puts_the_pr_in_your_call_with_the_reason() {
         "{why}"
     );
 }
+
+#[test]
+fn the_third_failed_fix_start_s_your_call_says_what_the_read_found() {
+    use prw_core::git::Files;
+    use prw_core::prkey::PrKey;
+
+    let mut world = World::holding("third-read", Pr::Fixing, commented());
+    world.found("f1");
+    world.auto_fix();
+    let pr: PrKey = crate::world::KEY.parse().unwrap();
+    let place = world.state_dir.pr_worktree(&pr);
+    let clone = world.state_dir.checkouts().join(".repos").join("orders");
+    std::fs::create_dir_all(place.join(".git")).unwrap();
+    std::fs::create_dir_all(clone.join(".git")).unwrap();
+    let mut mocks = Mocks::default();
+    mocks.git.expect_rebasing().returning(|_| false);
+    mocks.git.expect_rebasing_from().returning(|_| None);
+    mocks.git.expect_fetch().returning(|_, _| Ok(()));
+    mocks.git.expect_has_commit().returning(|_, _| true);
+    mocks
+        .git
+        .expect_resolve()
+        .returning(|_, _| Some("head".into()));
+    mocks
+        .git
+        .expect_head()
+        .returning(|_| Ok("oldhead1234".into()));
+    mocks
+        .git
+        .expect_files()
+        .withf(|_, which| *which == Files::Changed)
+        .returning(|_, _| Ok(vec!["b.txt".into()]));
+
+    for _ in 0..3 {
+        checked(&mut world, &mocks);
+    }
+
+    assert_eq!(world.state(), Pr::YourCall);
+    let why = world.why();
+    assert!(
+        why.starts_with("The fix session did not start 3 times")
+            && why.contains("; the read found: ")
+            && why.contains("1 unsaved file")
+            && why.contains("its folder is at"),
+        "{why}"
+    );
+}
+
+#[test]
+fn a_start_that_works_in_between_clears_the_count() {
+    use prw_core::prkey::PrKey;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+
+    let mut world = World::holding("clears-count", Pr::Fixing, commented());
+    world.found("f1");
+    world.auto_fix();
+    let job = world.job();
+    let pr: PrKey = crate::world::KEY.parse().unwrap();
+    let place = world.state_dir.pr_worktree(&pr);
+    let clone = world.state_dir.checkouts().join(".repos").join("orders");
+    std::fs::create_dir_all(place.join(".git")).unwrap();
+    std::fs::create_dir_all(clone.join(".git")).unwrap();
+    let cleaned = Arc::new(AtomicBool::new(false));
+    let seen = Arc::clone(&cleaned);
+    let mut mocks = Mocks::default();
+    mocks.git.expect_rebasing().returning(|_| false);
+    mocks.git.expect_rebasing_from().returning(|_| None);
+    mocks.git.expect_fetch().returning(|_, _| Ok(()));
+    mocks.git.expect_has_commit().returning(|_, _| true);
+    mocks
+        .git
+        .expect_resolve()
+        .returning(|_, _| Some("head".into()));
+    mocks.git.expect_head().returning(|_| Ok("oldhead".into()));
+    mocks
+        .git
+        .expect_files()
+        .withf(|_, which| *which == prw_core::git::Files::Changed)
+        .returning(move |_, _| {
+            Ok(if seen.load(Ordering::SeqCst) {
+                Vec::new()
+            } else {
+                vec!["b.txt".into()]
+            })
+        });
+    mocks.git.expect_detach().times(1).returning(|_, _| Ok(()));
+    mocks
+        .sessions
+        .expect_start()
+        .times(1)
+        .returning(|_, _, _, _| Ok(()));
+    mocks.sessions.expect_list().returning(Vec::new);
+
+    checked(&mut world, &mocks);
+    checked(&mut world, &mocks);
+    assert_eq!(world.note("fixfails", &job).as_deref(), Some("2"));
+
+    cleaned.store(true, Ordering::SeqCst);
+    checked(&mut world, &mocks);
+
+    assert_eq!(world.sessions().len(), 1);
+    assert_eq!(world.note("fixfails", &job), None);
+    assert_eq!(world.state(), Pr::Fixing, "why: {}", world.why());
+}

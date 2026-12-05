@@ -1,16 +1,12 @@
 use axum::http::StatusCode;
-use prw_core::jira::Jira;
-use prw_core::jirarest::JiraRest;
 use prw_core::prkey::PrKey;
-use prw_core::programs::HostPrograms;
-use prw_core::session::client::Client;
-use prw_core::session::sessionhost::SessionHost;
 use prw_core::statedir::StateDir;
 use prw_core::store;
 use prw_sessions::launch::Launcher;
 use prw_sessions::record::Record;
 use serde_json::Value;
 
+use crate::parts::ServeParts;
 use crate::terminal::{refuse, Refused};
 
 pub(crate) struct Asked<'a>(&'a Value);
@@ -55,19 +51,23 @@ impl<'a> Asked<'a> {
             })
     }
 
-    pub(crate) fn running(&self, state_dir: &StateDir) -> Result<(Record, bool), Refused> {
+    pub(crate) fn running(
+        &self,
+        state_dir: &StateDir,
+        parts: &dyn ServeParts,
+    ) -> Result<(Record, bool), Refused> {
         let conn = store::open(&state_dir.db())
             .map_err(|why| refuse(StatusCode::INTERNAL_SERVER_ERROR, &why))?;
         let session = self.pick(&conn)?;
-        if session.state != "ended" && Client::new(state_dir).info(&session.host).is_ok() {
+        if session.state != "ended" && parts.sessions().info(&session.host).is_ok() {
             return Ok((session, false));
         }
-        let jira = Jira::open(state_dir).ok();
+        let jira = parts.jira().ok();
         Launcher::resume_only(
             state_dir,
-            &SessionHost::new(state_dir),
-            &HostPrograms,
-            jira.as_ref().map(|jira| jira as &dyn JiraRest),
+            parts.sessions(),
+            parts.programs(),
+            jira.as_deref(),
             &session.id,
             "",
         )

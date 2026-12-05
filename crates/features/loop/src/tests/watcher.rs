@@ -122,7 +122,7 @@ fn watcher(dir: &Path, checker: Arc<dyn Check>, clock: Arc<dyn Clock>) -> Arc<Wa
         checker,
         clock,
         Arc::new(MockNotifier::new()),
-        None,
+        Arc::new(|| None),
     )
 }
 
@@ -160,6 +160,91 @@ async fn after_hours_the_next_check_comes_an_hour_later_on_the_clock() {
 
     let _ = tokio::time::timeout(Duration::from_secs(30), watcher.run(heard)).await;
     assert_eq!(*checks.after.lock().unwrap(), [0, 3600]);
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+struct CountingCheck {
+    checks: AtomicU64,
+    offlines: AtomicU64,
+}
+
+impl Check for CountingCheck {
+    fn check(&self, _progress: &mut dyn FnMut(Progress)) -> Result<Report, Failure> {
+        self.checks.fetch_add(1, Ordering::SeqCst);
+        Ok(Report {
+            repos: 0,
+            calls: 0,
+            secs: 0.0,
+            names: 0,
+            read: Vec::new(),
+            unread: Vec::new(),
+            seen: HashSet::new(),
+            failed: Vec::new(),
+            stuck: Vec::new(),
+            worked: Vec::new(),
+            prs: Vec::new(),
+            found: Vec::new(),
+            before: std::collections::HashMap::new(),
+            jira: JiraStep::skipped(""),
+            main: Vec::new(),
+        })
+    }
+
+    fn offline(&self) {
+        self.offlines.fetch_add(1, Ordering::SeqCst);
+    }
+}
+
+#[tokio::test]
+async fn watcher_reads_account_fresh_on_each_check() {
+    use prw_core::account::MockAccount;
+
+    let dir = std::env::temp_dir().join(format!("prw-watcher-account-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("config.json"),
+        r#"{"github_host": "github.com", "repos": [{"repo": "acme/orders"}]}"#,
+    )
+    .unwrap();
+    let checker = Arc::new(CountingCheck {
+        checks: AtomicU64::new(0),
+        offlines: AtomicU64::new(0),
+    });
+    let installed = Arc::new(AtomicBool::new(false));
+    let installed_in = Arc::clone(&installed);
+    let watcher = Watcher::with_parts(
+        StateDir::new(&dir),
+        Arc::new(Registry::default()),
+        Arc::<CountingCheck>::clone(&checker),
+        Arc::new(FixedClock(clock::parse(OUTSIDE).unwrap())),
+        Arc::new(MockNotifier::new()),
+        Arc::new(move || {
+            if !installed_in.load(Ordering::SeqCst) {
+                return None;
+            }
+            let mut account = MockAccount::new();
+            account
+                .expect_unreachable()
+                .returning(|host| host == "github.com");
+            Some(Arc::new(account) as Arc<dyn Account>)
+        }),
+    );
+
+    watcher.check().await;
+    assert_eq!(checker.checks.load(Ordering::SeqCst), 1);
+    assert_eq!(checker.offlines.load(Ordering::SeqCst), 0);
+    assert!(watcher.mark().paused.is_none());
+
+    installed.store(true, Ordering::SeqCst);
+    watcher.check().await;
+    assert_eq!(checker.checks.load(Ordering::SeqCst), 1);
+    assert_eq!(checker.offlines.load(Ordering::SeqCst), 1);
+    assert_eq!(
+        watcher.mark().paused.as_ref().map(|pause| pause.place),
+        Some(crate::net::Place::GitHub)
+    );
 
     std::fs::remove_dir_all(&dir).unwrap();
 }

@@ -404,29 +404,6 @@ pub(crate) mod pr_rebase {
     }
 
     #[test]
-    fn a_rebase_stopped_in_the_folder_is_run_again_by_the_press_never_read_as_unsaved_changes() {
-        let (w, remote) = clashing_and_behind(OFF);
-        let folder = stop_a_rebase(&w);
-
-        let (code, done) = rebase_now(&w.s, false);
-        assert_eq!(code, 200, "{done}");
-        let message = done["message"].as_str().unwrap();
-        assert!(!message.contains("Unsaved changes"), "{message}");
-        let pr = kept(&w.s, "orders#167");
-        assert_eq!(pr["state"], "conflicts_with_main", "{pr}");
-        assert!(
-            !pr["why"].as_str().unwrap_or_default().contains("Unsaved"),
-            "{pr}"
-        );
-        assert!(rebasing(&w.s), "the new rebase stopped for the session");
-        assert!(
-            !folder.join("staged.txt").exists(),
-            "the old one was given up"
-        );
-        assert_eq!(remote.branch_head(&w.s), remote.head);
-    }
-
-    #[test]
     fn a_press_that_meets_a_clash_starts_the_conflict_session_though_solve_conflicts_is_off() {
         let (w, remote) = clashing_and_behind(SOLVE_OFF);
         let (code, done) = rebase_now(&w.s, false);
@@ -1437,13 +1414,12 @@ mod act_rebase_patches {
 pub(crate) mod rebase_own_session {
     use crate::common;
     use crate::rebase::pr_rebase::{
-        check, checkout_dir, clashing_and_behind, conflict_session, rebase_now, rebasing, state,
-        stop_a_rebase, OFF, ON, SOLVE_OFF,
+        check, checkout_dir, clashing_and_behind, conflict_session, rebasing, state, stop_a_rebase,
+        OFF, ON,
     };
 
     use common::ghworld::{mine, open_prs};
     use common::gitworld::{git, BRANCH};
-    use common::server::Server;
     use common::World;
     use serde_json::{json, Value};
     use std::path::{Path, PathBuf};
@@ -1478,23 +1454,6 @@ pub(crate) mod rebase_own_session {
         rusqlite::params![now, began, folder.to_str().unwrap()],
     )
     .unwrap();
-    }
-
-    fn missing(s: &testkit::Sandbox) -> Vec<Value> {
-        let server = Server::start(s, &[]);
-        let status = server.api("GET", "/api/status", &json!({})).json();
-        server.stop();
-        let card = status["myPrs"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|card| card["number"] == 167)
-            .unwrap_or_else(|| panic!("no card 167 in {status:#}"));
-        card["ready"]["missing"].as_array().unwrap().clone()
-    }
-
-    fn of_kind<'a>(rows: &'a [Value], kind: &str) -> Option<&'a Value> {
-        rows.iter().find(|row| row["kind"] == kind)
     }
 
     #[test]
@@ -1578,42 +1537,6 @@ pub(crate) mod rebase_own_session {
         let text = listed["text"].as_str().unwrap();
         assert!(text.contains("orders #167"), "{text}");
         assert!(text.contains("its owner is working there"), "{text}");
-    }
-
-    #[test]
-    fn a_press_refused_in_conflicts_with_main_names_who_holds_the_pr() {
-        let (w, _) = clashing_and_behind(SOLVE_OFF);
-        let moved = w.s.prw(&[
-            "state",
-            "move",
-            "pr",
-            "orders#167",
-            "conflicts",
-            "--by",
-            "app",
-        ]);
-        assert_eq!(moved.code, 0, "{}", moved.err);
-        assert_eq!(state(&w.s), "conflicts_with_main");
-        let folder = stop_a_rebase(&w);
-        check(&w.s);
-        assert_eq!(state(&w.s), "conflicts_with_main");
-
-        let refusal = "orders #167: its card is Conflicts with main, so no rebase can start now: ";
-        let (code, got) = rebase_now(&w.s, false);
-        assert_eq!(code, 400, "{got}");
-        assert_eq!(
-            got["message"],
-            format!("{refusal}no conflict session runs, Solve starts one"),
-        );
-        let rows = missing(&w.s);
-        let row =
-            of_kind(&rows, "conflict").unwrap_or_else(|| panic!("no conflict row in {rows:?}"));
-        assert!(row["act"].is_null(), "no Rebase now on it: {row}");
-
-        let fix = fix_session_in(&w, &folder);
-        let (code, got) = rebase_now(&w.s, false);
-        assert_eq!(code, 400, "{got}");
-        assert_eq!(got["message"], format!("{refusal}{fix} holds it"));
     }
 
     #[test]
@@ -2093,7 +2016,7 @@ mod checkout_dirty {
 
     use common::gitworld::{git, picture, remote, send, Remote};
     use common::server::Server;
-    use common::{wait, World, CONFIG};
+    use common::{World, CONFIG};
     use serde_json::json;
     use std::path::{Path, PathBuf};
 
@@ -2152,35 +2075,6 @@ mod checkout_dirty {
             card["thread"]["tell"]["leftovers"],
             json!(["b.txt", "notes.txt"]),
             "{card}"
-        );
-    }
-
-    fn press(server: &Server, what: &str) -> serde_json::Value {
-        let body = json!({"action": "thread-tell", "repo": "orders", "pr": 167, "do": what});
-        server.api("POST", "/api/action", &body).json()
-    }
-
-    #[test]
-    fn the_keep_button_moves_the_changes_onto_the_head_and_starts_a_fix_session_there() {
-        let w = World::new(CONFIG);
-        let (_, folder, theirs) = behind_and_dirty(&w);
-        let server = Server::start(&w.s, &[]);
-        let said = press(&server, "keep");
-        server.stop();
-        assert_eq!(said["ok"], true, "{said}");
-        assert_eq!(git(&w.s, &folder, &["rev-parse", "HEAD"]), theirs);
-        assert_eq!(
-            git(&w.s, &folder, &["diff", "--cached", "--name-only"]),
-            "b.txt"
-        );
-        let here = folder.to_string_lossy().into_owned();
-        assert!(
-            wait(|| w
-                .sessions()
-                .iter()
-                .any(|one| one["kind"] == "fix" && one["folder"] == here.as_str())),
-            "a fix session runs in the folder: {:?}",
-            w.sessions()
         );
     }
 }

@@ -380,11 +380,14 @@ impl App {
         let app = Arc::new(self);
         let kept = app.state_dir.clone();
         let adapters = Arc::clone(&app.adapters);
+        let serve_parts = Arc::clone(&app.adapters);
+        let parts: Arc<dyn prw_serve::ServeParts> = serve_parts;
         prw_serve::run(
             &app.state_dir,
             args,
             Arc::clone(&app.registry),
             Arc::<App>::clone(&app),
+            parts,
             Box::new(move || {
                 OldFiles::new(&kept, adapters.programs(), adapters.git()).on_listen();
             }),

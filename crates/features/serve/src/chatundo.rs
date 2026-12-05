@@ -4,7 +4,6 @@ use prw_core::caller::Caller;
 use prw_core::changed::Changed;
 use prw_core::chat::Chat;
 use prw_core::config::Settings;
-use prw_core::github::Github;
 use prw_core::prkey::PrKey;
 use prw_core::store::Connection;
 use prw_core::wire::Args;
@@ -57,7 +56,9 @@ impl ChatUndo {
             &shared.state_dir,
             &Settings::of(&shared.state_dir),
         );
-        let Some((ok, body)) = CardButtons::run(&mut ctx, &shared.state_dir, button) else {
+        let Some((ok, body)) =
+            CardButtons::run(&mut ctx, &shared.state_dir, &*shared.parts, button)
+        else {
             return Err(Undo::Gone);
         };
         let message = body["message"].as_str().unwrap_or_default().to_string();
@@ -77,12 +78,19 @@ impl ChatUndo {
         let repo = Settings::of(&shared.state_dir)
             .repo(pr.repo())
             .ok_or(Undo::Gone)?;
-        let github = Github::find().map_err(|why| Undo::Refused(why.to_string()))?;
+        let reads = shared
+            .parts
+            .reads_or()
+            .map_err(|why| Undo::Refused(why.to_string()))?;
+        let writes = shared
+            .parts
+            .writes_or()
+            .map_err(|why| Undo::Refused(why.to_string()))?;
         let (changes, outcome) = PrChange {
             repo: &repo,
             pr: &pr,
-            reads: &github,
-            writes: &github,
+            reads,
+            writes,
         }
         .apply(args.flag("--base"), &Reviewers::of(&args));
         let said = if changes.is_empty() {
@@ -106,14 +114,21 @@ impl ChatUndo {
         let repo = Settings::of(&shared.state_dir)
             .repo(pr.repo())
             .ok_or(Undo::Gone)?;
-        let github = Github::find().map_err(|why| Undo::Refused(why.to_string()))?;
+        let reads = shared
+            .parts
+            .reads_or()
+            .map_err(|why| Undo::Refused(why.to_string()))?;
+        let writes = shared
+            .parts
+            .writes_or()
+            .map_err(|why| Undo::Refused(why.to_string()))?;
         let done = CommentEdit {
             conn,
             repo: &repo,
             pr: &pr,
             id,
-            reads: &github,
-            writes: &github,
+            reads,
+            writes,
         }
         .undo(mark)
         .map_err(|why| Undo::Refused(why.line))?

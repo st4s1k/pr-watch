@@ -158,6 +158,7 @@ impl World {
     pub fn new(name: &str) -> World {
         let folder = std::env::temp_dir().join(format!("prw-rebase-{}-{name}", std::process::id()));
         let state_dir = StateDir::new(&folder);
+        std::env::set_var("HOME", &folder);
         std::env::set_var("CLAUDE_CONFIG_DIR", &folder);
         let conn = store::open(&state_dir.db()).unwrap();
         let mut reg = Registry::default();
@@ -168,6 +169,13 @@ impl World {
             conn,
             reg,
         };
+        let skill = world
+            .state_dir
+            .join("session-skills")
+            .join("skills")
+            .join("prw-pr-conflict");
+        std::fs::create_dir_all(&skill).unwrap();
+        std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-conflict\n---\n").unwrap();
         world.watches(&json!({"repo": "acme/orders", "name": "orders"}));
         world
     }

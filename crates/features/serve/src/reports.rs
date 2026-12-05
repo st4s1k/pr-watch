@@ -8,15 +8,7 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use prw_activity::logs::Ask;
 use prw_activity::sheet::Sheet;
-use prw_core::account::Account;
-use prw_core::branches::Branches;
 use prw_core::clock;
-use prw_core::git::Git;
-use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
-use prw_core::notify::HostNotifier;
-use prw_core::programs::HostPrograms;
-use prw_core::session::sessionhost::SessionHost;
 use prw_errors::{Record, Report};
 use serde_json::{json, Value};
 
@@ -147,30 +139,25 @@ impl Reports {
     }
 
     async fn health(State(app): State<App>, Query(ask): Query_) -> Response {
-        let (state_dir, registry) = (
+        let (state_dir, registry, parts) = (
             app.shared.state_dir.clone(),
             Arc::clone(&app.shared.registry),
+            Arc::clone(&app.shared.parts),
         );
         let fresh = ask.get("fresh").is_some_and(|v| v == "1");
         match tokio::task::spawn_blocking(move || {
-            let github = Github::find().map_err(|why| why.to_string());
-            let git = GitCli::find().ok();
-            let sessions = SessionHost::new(&state_dir);
             prw_health::Health::answer(
                 &state_dir,
                 &registry,
-                github
-                    .as_ref()
-                    .map(|gh| gh as &dyn Account)
-                    .map_err(String::as_str),
-                &sessions,
+                parts.account_or(),
+                parts.sessions(),
                 |dir| {
                     prw_updates::Updates::of(
                         dir,
-                        git.as_ref().map(|git| git as &dyn Git),
-                        github.as_ref().ok().map(|gh| gh as &dyn Branches),
-                        &HostPrograms,
-                        &HostNotifier,
+                        parts.git(),
+                        parts.branches(),
+                        parts.programs(),
+                        parts.notifier(),
                     )
                     .failure()
                 },

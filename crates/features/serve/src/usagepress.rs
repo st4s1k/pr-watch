@@ -1,13 +1,10 @@
+use std::sync::Arc;
+
 use axum::extract::State;
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use prw_core::claudecli::ClaudeCli;
 use prw_core::config::Settings;
-use prw_core::jira::Jira;
-use prw_core::jirarest::JiraRest;
 use prw_core::prkey::PrKey;
-use prw_core::programs::HostPrograms;
-use prw_core::session::sessionhost::SessionHost;
 use prw_core::{clock, store};
 use prw_sessions::mine::Mine;
 use serde_json::{json, Value};
@@ -18,12 +15,12 @@ pub struct UsagePress;
 
 impl UsagePress {
     async fn usage(State(app): State<App>) -> Json<Value> {
-        let dir = app.shared.state_dir.clone();
+        let (dir, parts) = (app.shared.state_dir.clone(), Arc::clone(&app.shared.parts));
         let answer = tokio::task::spawn_blocking(move || {
             let mut conn = store::open(&dir.db()).map_err(|why| why.to_string())?;
             let passes =
                 prw_sessions::usage::SessionUsage::passes(&conn).map_err(|why| why.line)?;
-            prw_usage::answer::Answer::new(&mut conn, &dir, &ClaudeCli, clock::now(), &passes)
+            prw_usage::answer::Answer::new(&mut conn, &dir, parts.claude(), clock::now(), &passes)
                 .json()
                 .map_err(|why| why.line)
         })
@@ -60,12 +57,12 @@ impl UsagePress {
             Ok(folder) => folder,
             Err(why) => return refuse(409, why.to_string()),
         };
-        let jira = Jira::open(&shared.state_dir).ok();
+        let jira = shared.parts.jira().ok();
         match Mine::of(
             &shared.state_dir,
-            &SessionHost::new(&shared.state_dir),
-            &HostPrograms,
-            jira.as_ref().map(|jira| jira as &dyn JiraRest),
+            shared.parts.sessions(),
+            shared.parts.programs(),
+            jira.as_deref(),
             &folder,
             &prompt,
         )

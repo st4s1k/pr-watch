@@ -4,10 +4,6 @@ use axum::extract::{Query, State};
 use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use prw_core::account::Account;
-use prw_core::git::Git;
-use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
 use prw_core::open;
 use prw_install::extras::{Extra, State as Extras};
 use prw_install::howto::HowTo;
@@ -40,17 +36,12 @@ impl ToolRoutes {
     async fn repos(app: State<App>) -> Response {
         app.0
             .work(|shared| {
-                let git = GitCli::find().ok();
-                let github = Github::find().map_err(|why| why.to_string());
                 (
                     200,
                     ReposTool::of(
                         &shared.state_dir,
-                        git.as_ref().map(|git| git as &dyn Git),
-                        github
-                            .as_ref()
-                            .map(|gh| gh as &dyn Account)
-                            .map_err(String::as_str),
+                        shared.parts.git(),
+                        shared.parts.account_or(),
                     )
                     .answer(),
                 )
@@ -61,15 +52,10 @@ impl ToolRoutes {
     async fn repos_press(app: State<App>, Json(request): Json<Value>) -> Response {
         app.0
             .work(move |shared| {
-                let git = GitCli::find().ok();
-                let github = Github::find().map_err(|why| why.to_string());
                 ReposTool::of(
                     &shared.state_dir,
-                    git.as_ref().map(|git| git as &dyn Git),
-                    github
-                        .as_ref()
-                        .map(|gh| gh as &dyn Account)
-                        .map_err(String::as_str),
+                    shared.parts.git(),
+                    shared.parts.account_or(),
                 )
                 .press(&request)
             })
@@ -159,13 +145,9 @@ impl ToolRoutes {
     async fn undo(app: State<App>) -> Response {
         app.0
             .work(|shared| {
-                let git = GitCli::find().ok();
                 (
                     200,
-                    UndoView::view(
-                        &Undo::of(&shared.state_dir)
-                            .preview(git.as_ref().map(|git| git as &dyn Git)),
-                    ),
+                    UndoView::view(&Undo::of(&shared.state_dir).preview(shared.parts.git())),
                 )
             })
             .await

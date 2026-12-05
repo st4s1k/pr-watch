@@ -2,9 +2,6 @@ use axum::extract::State;
 use axum::response::Response;
 use axum::routing::get;
 use axum::Router;
-use prw_core::account::Account;
-use prw_core::github::Github;
-use prw_core::programs::HostPrograms;
 use prw_firstrun::welcome::Missing;
 
 use crate::app::App;
@@ -19,13 +16,12 @@ impl WelcomeRoutes {
     async fn welcome(app: State<App>) -> Response {
         app.0
             .work(|shared| {
-                let github = Github::find().ok();
                 (
                     200,
                     Missing::read(
                         &shared.state_dir,
-                        &HostPrograms,
-                        github.as_ref().map(|gh| gh as &dyn Account),
+                        shared.parts.programs(),
+                        shared.parts.account(),
                     )
                     .answer(),
                 )

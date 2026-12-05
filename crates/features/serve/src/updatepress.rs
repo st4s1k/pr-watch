@@ -7,12 +7,6 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use prw_core::branches::Branches;
-use prw_core::git::Git;
-use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
-use prw_core::notify::HostNotifier;
-use prw_core::programs::HostPrograms;
 use serde_json::{json, Value};
 use tokio::sync::watch;
 
@@ -38,16 +32,14 @@ impl UpdatePress {
     }
 
     async fn check(State(app): State<App>) -> Response {
-        let dir = app.shared.state_dir.clone();
+        let (dir, parts) = (app.shared.state_dir.clone(), Arc::clone(&app.shared.parts));
         let answer = Self::work(move || {
-            let git = GitCli::find().ok();
-            let github = Github::find().ok();
             prw_updates::Updates::of(
                 &dir,
-                git.as_ref().map(|git| git as &dyn Git),
-                github.as_ref().map(|gh| gh as &dyn Branches),
-                &HostPrograms,
-                &HostNotifier,
+                parts.git(),
+                parts.branches(),
+                parts.programs(),
+                parts.notifier(),
             )
             .look_now()
         })
@@ -61,18 +53,16 @@ impl UpdatePress {
     }
 
     async fn line(State(app): State<App>) -> Json<Value> {
-        let dir = app.shared.state_dir.clone();
+        let (dir, parts) = (app.shared.state_dir.clone(), Arc::clone(&app.shared.parts));
         Json(
             Self::work(move || {
-                let git = GitCli::find().ok();
-                let github = Github::find().ok();
                 prw_updates::Line(
                     &prw_updates::Updates::of(
                         &dir,
-                        git.as_ref().map(|git| git as &dyn Git),
-                        github.as_ref().map(|gh| gh as &dyn Branches),
-                        &HostPrograms,
-                        &HostNotifier,
+                        parts.git(),
+                        parts.branches(),
+                        parts.programs(),
+                        parts.notifier(),
                     )
                     .status(),
                 )
@@ -83,16 +73,14 @@ impl UpdatePress {
     }
 
     async fn apply(State(app): State<App>) -> Response {
-        let dir = app.shared.state_dir.clone();
+        let (dir, parts) = (app.shared.state_dir.clone(), Arc::clone(&app.shared.parts));
         let mut answer = Self::work(move || {
-            let git = GitCli::find().ok();
-            let github = Github::find().ok();
             prw_updates::Updates::of(
                 &dir,
-                git.as_ref().map(|git| git as &dyn Git),
-                github.as_ref().map(|gh| gh as &dyn Branches),
-                &HostPrograms,
-                &HostNotifier,
+                parts.git(),
+                parts.branches(),
+                parts.programs(),
+                parts.notifier(),
             )
             .apply(prw_updates::How::Update)
         })
@@ -114,35 +102,34 @@ impl UpdatePress {
         tokio::spawn(async move {
             tokio::time::sleep(Duration::from_secs(1)).await;
             let reopen = shared.app.gone(Duration::from_secs(10)).await;
-            if let Err(why) = crate::restart::NextServe::of(&shared.state_dir).start(reopen) {
+            if let Err(why) =
+                crate::restart::NextServe::of(&shared.state_dir, shared.parts.programs())
+                    .start(reopen)
+            {
                 prw_core::log::action(&format!("serve: not started again after the update: {why}"));
             }
             let _ = shared.quit.send(true);
         });
     }
 
-    async fn whatsnew(Query(ask): Query<HashMap<String, String>>) -> Json<Value> {
-        Json(
-            Self::work(move || {
-                let git = GitCli::find().ok();
-                prw_updates::Updates::whats_new(&ask, git.as_ref().map(|git| git as &dyn Git))
-            })
-            .await,
-        )
+    async fn whatsnew(
+        State(app): State<App>,
+        Query(ask): Query<HashMap<String, String>>,
+    ) -> Json<Value> {
+        let parts = Arc::clone(&app.shared.parts);
+        Json(Self::work(move || prw_updates::Updates::whats_new(&ask, parts.git())).await)
     }
 
     pub async fn follow(shared: Arc<Shared>, mut stop: watch::Receiver<bool>) {
         loop {
-            let dir = shared.state_dir.clone();
+            let (dir, parts) = (shared.state_dir.clone(), Arc::clone(&shared.parts));
             if let Ok(true) = tokio::task::spawn_blocking(move || {
-                let git = GitCli::find().ok();
-                let github = Github::find().ok();
                 prw_updates::Updates::of(
                     &dir,
-                    git.as_ref().map(|git| git as &dyn Git),
-                    github.as_ref().map(|gh| gh as &dyn Branches),
-                    &HostPrograms,
-                    &HostNotifier,
+                    parts.git(),
+                    parts.branches(),
+                    parts.programs(),
+                    parts.notifier(),
                 )
                 .tick()
             })

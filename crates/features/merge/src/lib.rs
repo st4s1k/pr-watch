@@ -3,6 +3,7 @@ mod ask;
 pub mod branch;
 pub mod checks;
 mod error;
+pub mod hand;
 pub mod merge;
 pub mod waits;
 

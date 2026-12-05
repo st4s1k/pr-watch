@@ -75,6 +75,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Delete branch (button) · `POST /api/merged/branch` · rust-pr-actions · test: pr_merge · window: PR reviews › Delete branch · asks first
 - Clear all (button) · `POST /api/merged/clear` · rust-pr-actions · test: pr_merge · window: PR reviews › Clear all
 - Delete N merged branches (button) · `POST /api/merged/branches` · rust-pr-actions · test: pr_merge · window: PR reviews › Delete merged branches… · asks first
+- Tick a step checked by hand (tick box) · `POST /api/merged/hand` · rust-pr-actions · test: pr_merge · window: My PRs › Press Reload
 
 ### My tickets
 - Open the tab and Read again (link) · `POST /api/tickets/read` `GET /api/tickets` · rust-tickets · test: tickets_last_list · window: My tickets › Refresh My tickets

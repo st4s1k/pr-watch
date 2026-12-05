@@ -190,7 +190,7 @@ impl<'a> Shown<'a> {
             "merge": MergeLine::new(card).json(auto, card_json["url"].as_str().unwrap_or("")), "autoFix": json!({"on": card.auto_fix}), "fixPush": card.push.line(card.state, &pic.head),
             "settle": card.items.settle(pic), "solve": null, "wait": card.merge.wait(&pic.ticket),
             "fromReviewers": Team::new(card).json(), "steps": steps,
-            "myOpenThreads": pic.findings, "mine": true,
+            "myOpenThreads": pic.findings, "mine": true, "hand": card.hand,
         });
         card_json
             .as_object_mut()
@@ -233,8 +233,12 @@ pub fn status(
     conn: &prw_core::store::Connection,
     reg: &Registry,
     now: i64,
+    passed: &dyn Fn(&str) -> Vec<String>,
 ) -> Result<Value, Failure> {
-    let cards = Card::all_in(conn, reg, state_dir)?;
+    let mut cards = Card::all_in(conn, reg, state_dir)?;
+    for card in &mut cards {
+        card.hand_with(&passed(&card.pic.ticket));
+    }
     let settings = Settings::of(state_dir);
     let (watched, auto_merge) = (settings.watched(), settings.auto_merge());
     let setup = ConfigFile::of(state_dir).read_or_empty();

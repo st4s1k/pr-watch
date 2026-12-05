@@ -34,7 +34,7 @@ pub(crate) struct Part {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) struct LocalWork {
+pub struct LocalWork {
     parts: Vec<Part>,
 }
 
@@ -133,6 +133,16 @@ impl LocalWork {
 
     pub(crate) fn of(state_dir: &StateDir, key: &str) -> Option<Self> {
         Self::read(state_dir, key).ok()
+    }
+
+    pub fn passed(state_dir: &StateDir, key: &str) -> Vec<String> {
+        Self::of(state_dir, key).map_or_else(Vec::new, |work| {
+            work.parts
+                .into_iter()
+                .filter(|part| part.outcome == Outcome::Pass)
+                .map(|part| part.what)
+                .collect()
+        })
     }
 
     pub(crate) fn failed(&self) -> Option<&Part> {

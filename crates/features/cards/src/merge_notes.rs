@@ -3,6 +3,7 @@ use prw_core::prkey::PrKey;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
 use prw_pr::call::Call;
+use prw_pr::engine::HAND_TICKED;
 use prw_pr::picture::Picture;
 use prw_pr::refusal::Refusal;
 use prw_pr::rerun::Rerun;
@@ -23,6 +24,7 @@ pub struct MergeNotes {
     pub branch_refused: String,
     pub call: Option<Call>,
     pub reruns: Vec<(String, Rerun)>,
+    pub hand_ticked: Vec<String>,
 }
 
 impl MergeNotes {
@@ -46,7 +48,15 @@ impl MergeNotes {
                 .unwrap_or_default(),
             call: Call::of(conn, key)?,
             reruns: Rerun::of(conn, key)?,
+            hand_ticked: Self::ticked(conn, key)?,
         })
+    }
+
+    pub fn ticked(conn: &Connection, key: &str) -> Result<Vec<String>, Failure> {
+        Ok(keep::Keep::on(conn)
+            .note_get(HAND_TICKED, key)?
+            .and_then(|kept| serde_json::from_str(&kept).ok())
+            .unwrap_or_default())
     }
 
     fn mark(held: &Held, mark: &Mark, ticket: &str) -> Value {

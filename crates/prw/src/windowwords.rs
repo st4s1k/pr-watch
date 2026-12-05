@@ -454,6 +454,10 @@ impl Prw for Served {
             ),
             MergedPress::Clear(list) => ("/api/merged/clear", prs(list)),
             MergedPress::Branches(list) => ("/api/merged/branches", prs(list)),
+            MergedPress::Hand(one, step, ticked) => (
+                "/api/merged/hand",
+                json!({"repo": one.repo, "pr": one.pr, "step": step, "ticked": ticked}),
+            ),
         };
         self.post(path, body)
     }

@@ -188,8 +188,13 @@ impl CardRoutes {
     pub fn read_state(shared: &Shared) -> Result<Value, Read> {
         let started = LastStatus::start();
         let conn = shared.reader()?;
-        let mut answer =
-            prw_cards::status(&shared.state_dir, &conn, &shared.registry, clock::now())?;
+        let mut answer = prw_cards::status(
+            &shared.state_dir,
+            &conn,
+            &shared.registry,
+            clock::now(),
+            &|key| prw_tickets::LocalWork::passed(&shared.state_dir, key),
+        )?;
         Self::add_header(shared, &conn, &mut answer);
         prw_sessions::page::Page::on_cards(&conn, &mut answer)?;
         prw_reviews::Runs::on_cards(&conn, &mut answer)?;

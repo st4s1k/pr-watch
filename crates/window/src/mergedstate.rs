@@ -95,6 +95,12 @@ impl MergedState {
         self.send(prw, press, keys);
     }
 
+    pub fn tick(&mut self, prw: &dyn Prw, key: &str, step: String, ticked: bool) {
+        let Some(row) = self.row(key) else { return };
+        let press = MergedPress::Hand(row.pr(), step, ticked);
+        self.send(prw, press, vec![key.to_string()]);
+    }
+
     pub fn ask_branch(&mut self, key: &str) {
         let Some(row) = self.row(key) else { return };
         let Some(sure) = row.delete.as_ref().and_then(|delete| delete.ask.clone()) else {
@@ -129,7 +135,7 @@ impl MergedState {
         let keys = match &asked.press {
             MergedPress::Branch(pr) => vec![Self::key_of(pr)],
             MergedPress::Branches(prs) => prs.iter().map(Self::key_of).collect(),
-            MergedPress::Remove(_) | MergedPress::Clear(_) => Vec::new(),
+            MergedPress::Remove(_) | MergedPress::Clear(_) | MergedPress::Hand(..) => Vec::new(),
         };
         if let MergedPress::Branches(prs) = &asked.press {
             if let Some(which) = self.which_of(prs) {
@@ -238,6 +244,7 @@ impl MergedState {
                     MergedPress::Remove(_) => "Not removed",
                     MergedPress::Clear(_) => "Not cleared",
                     MergedPress::Branch(_) | MergedPress::Branches(_) => "Not deleted",
+                    MergedPress::Hand(..) => "Not saved",
                 };
                 for key in &one.keys {
                     self.removed.remove(key);

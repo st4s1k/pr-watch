@@ -41,6 +41,10 @@ impl TicketScenes {
                 Worlds::tickets(ACTIONS_WORLD)
             })
             .sends("POST /api/tickets/jiramove"),
+            Scene::of("My tickets › Close", Pane::Tickets, || {
+                Worlds::tickets(ACTIONS_WORLD)
+            })
+            .sends("POST /api/tickets/jiramove"),
             Scene::of("My tickets › Not now", Pane::Tickets, || {
                 Worlds::tickets(ACTIONS_WORLD)
             })

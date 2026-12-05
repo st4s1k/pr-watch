@@ -14,6 +14,7 @@ use prw_pr::picture::Picture;
 use serde_json::{json, Value};
 
 use super::Moves;
+use crate::claims::Claims;
 use crate::event::StepEvent;
 use crate::read::Read;
 use crate::step::{self, Step};
@@ -601,4 +602,302 @@ fn qa_note_no_closes_a_subtask_and_steps_keep_its_merge_target() {
         .follow(&reg, &mut conn, &jira, &read, NOW);
         let _ = fs::remove_dir_all(&state_dir);
     }
+}
+
+const CARRY_ASK: &str = "Close PRJ-3? Its by-hand checks go to its story's For QA.";
+
+fn subtask_world(
+    name: &str,
+    config: &Value,
+    plan: &str,
+    parent: Option<&str>,
+) -> (StateDir, Connection, Registry, Value) {
+    let (state_dir, mut conn, reg) = world(name, config);
+    let work = state_dir.join("tickets/PRJ-3");
+    fs::create_dir_all(&work).unwrap();
+    fs::write(work.join("plan.md"), plan).unwrap();
+    set_step(
+        &mut conn,
+        &reg,
+        "PRJ-3",
+        &[
+            StepEvent::Plan,
+            StepEvent::Written,
+            StepEvent::BuildIt,
+            StepEvent::Test,
+            StepEvent::PrOpened,
+            StepEvent::Merged,
+        ],
+    );
+    let finish: &[StepEvent] = if plan.contains("By hand") {
+        &[StepEvent::ByHand, StepEvent::Worked]
+    } else {
+        &[StepEvent::Delivered]
+    };
+    set_step(&mut conn, &reg, "PRJ-3", finish);
+    add_pr(&conn, 168, "PRJ-3", "merged");
+    let mut rows = vec![issue_row("PRJ-3", "In Review", "indeterminate", parent)];
+    if let Some(story) = parent {
+        rows.push(issue_row(story, "In Progress", "indeterminate", None));
+    }
+    let read = json!({"rows": rows});
+    Read::keep(&mut conn, &read);
+    (state_dir, conn, reg, read)
+}
+
+fn closing_jira(posts: usize, edits: Arc<Mutex<Vec<Value>>>) -> MockJiraRest {
+    let mut jira = MockJiraRest::new();
+    jira.expect_site().returning(|| "https://jira.test".into());
+    jira.expect_get().returning(|path| {
+        if path.ends_with("/transitions") {
+            Ok(transition_list(&[
+                ("21", "Pending", "indeterminate"),
+                ("31", "Closed", "done"),
+            ]))
+        } else if path.contains("/comment") {
+            Ok(json!({"total": 1, "comments": [{"id": "77", "body": {"type": "doc", "version": 1, "content": [
+                {"type": "paragraph", "content": [{"type": "text", "text": "Status"}]},
+                {"type": "heading", "attrs": {"level": 4}, "content": [{"type": "text", "text": "For QA"}]},
+                {"type": "paragraph", "content": [{"type": "text", "text": "No: not yet"}]},
+            ]}}]}))
+        } else {
+            Ok(json!({"fields": {
+                "status": {"name": "In Review", "statusCategory": {"key": "indeterminate"}},
+                "issuetype": {"name": "Sub-task"},
+                "project": {"key": "PRJ"},
+            }}))
+        }
+    });
+    jira.expect_search()
+        .returning(|_| Ok(json!({"issues": []})));
+    jira.expect_post()
+        .with(
+            eq("/rest/api/3/issue/PRJ-3/transitions"),
+            eq(json!({"transition": {"id": "31"}})),
+        )
+        .times(posts)
+        .returning(|_, _| Ok(Value::Null));
+    jira.expect_put().returning(move |path, body| {
+        assert_eq!(path, "/rest/api/3/issue/PRJ-9/comment/77");
+        edits.lock().unwrap().push(body.clone());
+        Ok(Value::Null)
+    });
+    jira
+}
+
+fn carried(edits: &Arc<Mutex<Vec<Value>>>) -> Vec<String> {
+    let nodes = edits.lock().unwrap().last().map_or(Vec::new(), |body| {
+        body["body"]["content"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default()
+    });
+    nodes
+        .iter()
+        .filter_map(|node| node["content"][0]["text"].as_str())
+        .filter(|text| text.starts_with("By hand ("))
+        .map(str::to_string)
+        .collect()
+}
+
+#[test]
+fn a_merged_subtask_with_a_part_by_hand_is_asked_to_close_not_moved_to_pending() {
+    let (state_dir, mut conn, reg, read) = subtask_world(
+        "carry-ask",
+        &json!({"me": "me"}),
+        "# PRJ-3\n\nBy hand: run the nightly job\n",
+        Some("PRJ-9"),
+    );
+    let edits = Arc::new(Mutex::new(Vec::new()));
+    let jira = closing_jira(0, Arc::clone(&edits));
+    let moves = Moves {
+        state_dir: &state_dir,
+    };
+    moves.follow(&reg, &mut conn, &jira, &read, NOW);
+    let line = Moves::line(&conn, "PRJ-3", Some(Step::MovingJira)).unwrap();
+    assert_eq!(line["text"], CARRY_ASK);
+    assert_eq!(line["ask"]["carry"], true);
+    assert!(edits.lock().unwrap().is_empty());
+    let _ = fs::remove_dir_all(&state_dir);
+}
+
+#[test]
+fn close_moves_the_subtask_carries_its_checks_and_clears_the_note() {
+    let (state_dir, mut conn, reg, read) = subtask_world(
+        "carry-close",
+        &json!({"me": "me"}),
+        "# PRJ-3\n\nBy hand: run the nightly job\n",
+        Some("PRJ-9"),
+    );
+    let edits = Arc::new(Mutex::new(Vec::new()));
+    let jira = closing_jira(1, Arc::clone(&edits));
+    let moves = Moves {
+        state_dir: &state_dir,
+    };
+    moves.follow(&reg, &mut conn, &jira, &read, NOW);
+    let (ok, msg) = moves.answer(&reg, &mut conn, Ok(&jira), "PRJ-3", "hand", true);
+    assert!(ok, "{msg}");
+    assert_eq!(
+        carried(&edits),
+        vec!["By hand (PRJ-3): run the nightly job"]
+    );
+    assert!(keep::Keep::on(&conn)
+        .note_get(prw_core::door::LEFT_BY_HAND, "PRJ-3")
+        .unwrap()
+        .is_none());
+    assert!(Moves::line(&conn, "PRJ-3", Some(Step::MovingJira)).is_none());
+    let _ = fs::remove_dir_all(&state_dir);
+}
+
+#[test]
+fn not_now_moves_nothing_and_the_ask_does_not_come_back() {
+    let (state_dir, mut conn, reg, read) = subtask_world(
+        "carry-not-now",
+        &json!({"me": "me"}),
+        "# PRJ-3\n\nBy hand: run the nightly job\n",
+        Some("PRJ-9"),
+    );
+    let edits = Arc::new(Mutex::new(Vec::new()));
+    let jira = closing_jira(0, Arc::clone(&edits));
+    let moves = Moves {
+        state_dir: &state_dir,
+    };
+    moves.follow(&reg, &mut conn, &jira, &read, NOW);
+    let (ok, _) = moves.answer(&reg, &mut conn, Ok(&jira), "PRJ-3", "hand", false);
+    assert!(ok);
+    moves.follow(&reg, &mut conn, &jira, &read, NOW + 60);
+    let asked = Moves::line(&conn, "PRJ-3", Some(Step::MovingJira));
+    assert!(asked.is_none_or(|line| line["ask"]["carry"] != true));
+    assert!(edits.lock().unwrap().is_empty());
+    let kept = keep::Keep::on(&conn)
+        .note_get(prw_core::door::LEFT_BY_HAND, "PRJ-3")
+        .unwrap()
+        .unwrap();
+    assert!(kept.ends_with("run the nightly job"), "{kept}");
+    assert_eq!(
+        crate::lefthand::LeftByHand::task(&conn, "PRJ-3", Some("done")).unwrap(),
+        "Yours: run the nightly job. Then close PRJ-3 in Jira."
+    );
+    let _ = fs::remove_dir_all(&state_dir);
+}
+
+fn goes_to_pending(name: &str, config: &Value, plan: &str, parent: Option<&str>, own: bool) {
+    let (state_dir, mut conn, reg, read) = subtask_world(name, config, plan, parent);
+    if own {
+        Claims::own(
+            &state_dir,
+            &reg,
+            &mut conn,
+            "PRJ-3",
+            "PR Watch",
+            "check by hand",
+            NOW,
+        )
+        .unwrap();
+    }
+    let mut jira = closing_jira(0, Arc::new(Mutex::new(Vec::new())));
+    jira.checkpoint();
+    jira.expect_site().returning(|| "https://jira.test".into());
+    jira.expect_get().returning(|path| {
+        if path.ends_with("/transitions") {
+            Ok(transition_list(&[("21", "Pending", "indeterminate")]))
+        } else {
+            Ok(json!({"fields": {
+                "status": {"name": "In Review", "statusCategory": {"key": "indeterminate"}},
+                "issuetype": {"name": "Story"},
+                "project": {"key": "PRJ"},
+            }}))
+        }
+    });
+    jira.expect_search()
+        .returning(|_| Ok(json!({"issues": []})));
+    jira.expect_post()
+        .with(
+            eq("/rest/api/3/issue/PRJ-3/transitions"),
+            eq(json!({"transition": {"id": "21"}})),
+        )
+        .times(1)
+        .returning(|_, _| Ok(Value::Null));
+    jira.expect_put().times(0);
+    Moves {
+        state_dir: &state_dir,
+    }
+    .follow(&reg, &mut conn, &jira, &read, NOW);
+    let _ = fs::remove_dir_all(&state_dir);
+}
+
+#[test]
+fn a_ticket_with_no_parent_still_goes_to_pending_with_a_part_by_hand() {
+    goes_to_pending(
+        "carry-no-parent",
+        &json!({"me": "me"}),
+        "# PRJ-3\n\nBy hand: run the nightly job\n",
+        None,
+        false,
+    );
+}
+
+#[test]
+fn a_subtask_set_to_move_as_the_row_goes_to_pending() {
+    goes_to_pending(
+        "carry-opt-out",
+        &json!({"me": "me", "tickets": {"jira_moves": {"hand": {"subtask": "row"}}}}),
+        "# PRJ-3\n\nBy hand: run the nightly job\n",
+        Some("PRJ-9"),
+        false,
+    );
+}
+
+#[test]
+fn a_subtask_owed_only_by_a_claim_goes_to_pending_and_carries_nothing() {
+    goes_to_pending(
+        "carry-claim",
+        &json!({"me": "me"}),
+        "# PRJ-3\n",
+        Some("PRJ-9"),
+        true,
+    );
+}
+
+#[test]
+fn fully_automatic_closes_the_subtask_and_carries_its_checks_with_no_ask() {
+    let (state_dir, mut conn, reg, read) = subtask_world(
+        "carry-full",
+        &json!({"me": "me", "tickets": {"auto_full": true}}),
+        "# PRJ-3\n\nBy hand: run the nightly job\n",
+        Some("PRJ-9"),
+    );
+    let edits = Arc::new(Mutex::new(Vec::new()));
+    let jira = closing_jira(1, Arc::clone(&edits));
+    Moves {
+        state_dir: &state_dir,
+    }
+    .follow(&reg, &mut conn, &jira, &read, NOW);
+    assert_eq!(
+        carried(&edits),
+        vec!["By hand (PRJ-3): run the nightly job"]
+    );
+    assert!(keep::Keep::on(&conn)
+        .note_get(prw_core::door::LEFT_BY_HAND, "PRJ-3")
+        .unwrap()
+        .is_none());
+    let _ = fs::remove_dir_all(&state_dir);
+}
+
+#[test]
+fn a_subtask_with_no_part_by_hand_closes_by_its_merge_row_and_carries_nothing() {
+    let (state_dir, mut conn, reg, read) = subtask_world(
+        "carry-none",
+        &json!({"me": "me", "tickets": {"auto_full": true}}),
+        "# PRJ-3\n",
+        Some("PRJ-9"),
+    );
+    let edits = Arc::new(Mutex::new(Vec::new()));
+    let jira = closing_jira(1, Arc::clone(&edits));
+    Moves {
+        state_dir: &state_dir,
+    }
+    .follow(&reg, &mut conn, &jira, &read, NOW);
+    assert!(edits.lock().unwrap().is_empty());
+    let _ = fs::remove_dir_all(&state_dir);
 }

@@ -1,0 +1,86 @@
+use prw_core::jira::adf;
+use prw_core::store::Connection;
+use prw_core::wire::Failure;
+use serde_json::{json, Value};
+
+use crate::line::Section;
+use crate::qa::HEADING;
+use crate::status::Status;
+use crate::{failure, Tracker};
+
+const MARK: &str = "By hand (";
+
+pub struct ByHand<'a> {
+    pub tracker: &'a dyn Tracker,
+    pub conn: &'a Connection,
+}
+
+impl ByHand<'_> {
+    pub(crate) fn is_line(node: &Value) -> bool {
+        node["type"] == "paragraph" && adf::plain(node).starts_with(MARK)
+    }
+
+    fn line(key: &str, text: &str) -> Value {
+        let said = format!("{MARK}{key}): {text}");
+        json!({"type": "paragraph", "content": [{"type": "text", "text": said}]})
+    }
+
+    pub fn carry(&self, story: &str, key: &str, text: &str) -> Result<(), Failure> {
+        if self
+            .tracker
+            .status_comment(story)
+            .map_err(failure)?
+            .is_none()
+        {
+            return Ok(());
+        }
+        let status = Status {
+            tracker: self.tracker,
+            conn: self.conn,
+            dry_run: false,
+        };
+        status
+            .edit(story, |doc| {
+                Ok(Self::with_line(doc, &Self::line(key, text)))
+            })
+            .map(|_| ())
+    }
+
+    pub(crate) fn kept(old: &Value, body: &mut Value) {
+        let lines: Vec<Value> = old["content"]
+            .as_array()
+            .map(|nodes| {
+                nodes
+                    .iter()
+                    .filter(|node| Self::is_line(node))
+                    .cloned()
+                    .collect()
+            })
+            .unwrap_or_default();
+        for added in &lines {
+            body["content"] = Value::Array(Self::with_line(body, added));
+        }
+    }
+
+    fn with_line(doc: &Value, added: &Value) -> Vec<Value> {
+        let mut nodes = doc["content"].as_array().cloned().unwrap_or_default();
+        if let Some(part) = (Section { name: HEADING }).bounds(&nodes) {
+            if !nodes[part.clone()].contains(added) {
+                nodes.insert(part.end, added.clone());
+            }
+        } else {
+            nodes.extend(
+                adf::to_adf(&format!("#### {HEADING}"))["content"]
+                    .as_array()
+                    .cloned()
+                    .unwrap_or_default(),
+            );
+            nodes.push(added.clone());
+        }
+        nodes
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/byhand.rs"]
+mod tests;

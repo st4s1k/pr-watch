@@ -115,7 +115,7 @@ fn the_web_weights_hold() {
     assert_eq!(weights("API-203"), named(&[("Give back", Weight::Word)]));
     assert_eq!(
         weights("API-204"),
-        named(&[("Move", Weight::Main), ("Not now", Weight::Word)])
+        named(&[("Close", Weight::Main), ("Not now", Weight::Word)])
     );
     assert_eq!(
         weights("API-205"),
@@ -356,7 +356,7 @@ fn resume_give_back_move_and_not_now_send_their_press_once() {
             TicketPress::Unclaim,
             "Giving back\u{2026}",
         ),
-        ("API-204", "Move", "1.2", move_to(true), "Moving\u{2026}"),
+        ("API-204", "Close", "1.2", move_to(true), "Moving\u{2026}"),
         (
             "API-204",
             "Not now",
@@ -387,7 +387,7 @@ fn resume_give_back_move_and_not_now_send_their_press_once() {
         let (mut harness, reads, handles) = window_on(&name, only(&[key]));
         let before = reads_of(&reads).len();
         *handles.answer.lock().unwrap() = None;
-        if words == "Resume" || words == "Move" {
+        if matches!(words, "Resume" | "Move" | "Close") {
             button(&harness, words).click();
         } else {
             link(&harness, words).click();

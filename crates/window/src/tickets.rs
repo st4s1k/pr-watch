@@ -208,6 +208,8 @@ pub struct MoveAsk {
     pub point: String,
     #[serde(deserialize_with = "null_default")]
     pub note: bool,
+    #[serde(deserialize_with = "null_default")]
+    pub carry: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]

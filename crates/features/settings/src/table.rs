@@ -155,6 +155,10 @@ const EFFORTS: Choices = &[
 ];
 const MODEL_HELP: &str = "Each kind of session here starts with the model and effort on its row. Default: Claude Code's own.";
 const HOW: Choices = &[("auto", "By itself"), ("ask", "Ask me")];
+const SUBTASK_HAND: Choices = &[
+    ("close", "Close it, checks to its story"),
+    ("row", "Move it as this row"),
+];
 
 macro_rules! model_row {
     ($kind:literal, $name:literal) => {
@@ -185,11 +189,11 @@ macro_rules! model_row {
 }
 
 macro_rules! jira_moves {
-    ($($when:literal $label:literal),*; $extra:expr) => {
+    ($($when:literal $label:literal),*; $($extra:expr),+) => {
         &[$(
             part(concat!($label, " · status"), concat!("tickets.jira_moves.", $when, ".status"), Kind::Status("— (no move)")),
             part(concat!($label, " · how"), concat!("tickets.jira_moves.", $when, ".how"), Kind::Pick(HOW)),
-        )* $extra]
+        )* $($extra),+]
     };
 }
 
@@ -344,7 +348,7 @@ pub static SETTINGS: &[Setting] = &[
         group: "",
         jira: true,
         help: "The status a ticket moves to at each step, and whether PR Watch moves it or asks you. With Fully automatic on, every move is made by itself.",
-        parts: jira_moves!("start" "Start", "pr" "PR opened", "merge" "Merged", "story" "Story done", "hand" "A part by hand is left"; part("", "tools.statuses", Kind::Tool("statuses"))),
+        parts: jira_moves!("start" "Start", "pr" "PR opened", "merge" "Merged", "story" "Story done", "hand" "A part by hand is left"; part("A part by hand is left · a subtask", "tickets.jira_moves.hand.subtask", Kind::Pick(SUBTASK_HAND)), part("", "tools.statuses", Kind::Tool("statuses"))),
     },
     grouped(one!("Open groups up to", "tickets", false, "tickets.open_up_to", Kind::Status(""), "On My tickets, each active sprint's status groups start open up to this status, in the board's order. The rest start folded."), "", true),
     one!("Testing statuses", "tickets", true, "tickets.testing_statuses", Kind::Text, "A ticket of yours in a testing status stays on My tickets, whoever tests it. A status with \"test\" or \"QA\" in its name counts by itself. Name your team's others here, split by commas."),

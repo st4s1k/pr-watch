@@ -56,7 +56,7 @@ impl Defaults {
                     "jira_moves": {"start": {"status": "In Progress", "how": "auto"},
                         "pr": {"status": "Pending", "how": "auto"}, "merge": {"status": "Closed", "how": "auto"},
                         "story": {"status": "Ready to Test", "how": "ask"},
-                        "hand": {"status": "Pending", "how": "auto"}}}),
+                        "hand": {"status": "Pending", "how": "auto", "subtask": "close"}}}),
             ),
             (
                 "usage",

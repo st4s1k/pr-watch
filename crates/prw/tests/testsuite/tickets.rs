@@ -6320,7 +6320,8 @@ mod tickets_jira {
         for (subtask, qa) in [(true, "Yes"), (false, "Yes"), (true, "No"), (false, "No")] {
             let (jira, s) = hand_world(subtask, None, Some("By hand: walk the flow"), qa);
             check(&s);
-            assert_eq!(sent_to(&jira), ["51"], "subtask {subtask}, QA says {qa}");
+            let moved: &[&str] = if subtask { &[] } else { &["51"] };
+            assert_eq!(sent_to(&jira), moved, "subtask {subtask}, QA says {qa}");
         }
     }
 
@@ -6344,7 +6345,7 @@ mod tickets_jira {
     }
 
     #[test]
-    fn a_local_work_that_left_a_yours_part_moves_the_ticket_by_the_hand_row() {
+    fn a_local_work_that_left_a_yours_part_asks_to_close_the_subtask() {
         let parts = json!([
             {"part": "sign in", "result": "pass", "why": "ok"},
             {"part": "walk the staging flow", "result": "yours", "why": "no sign-in"}
@@ -6352,8 +6353,9 @@ mod tickets_jira {
         let (jira, s) = hand_world(true, None, Some("By hand: sign in, walk the flow"), "Yes");
         local_result(&s, &parts);
         check(&s);
-        assert_eq!(sent_to(&jira), ["51"]);
+        assert_eq!(sent_to(&jira), Vec::<String>::new());
         let tab = tab(&s).to_string();
+        assert!(tab.contains("Close PRJ-2? Its by-hand checks go"), "{tab}");
         assert!(
             tab.contains("Yours: walk the staging flow. Then close PRJ-2 in Jira."),
             "{tab}"

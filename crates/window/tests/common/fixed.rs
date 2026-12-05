@@ -62,6 +62,7 @@ pub const USAGE_WORLD: &str = include_str!("../worlds/usage.json");
 pub const MERGED_WORLD: &str = include_str!("../worlds/merged.json");
 pub const RECENT_WORLD: &str = include_str!("../worlds/recent.json");
 pub const SESSIONS_WORLD: &str = include_str!("../worlds/sessions.json");
+pub const SESSIONS_STOP_WORLD: &str = include_str!("../worlds/sessions-stop.json");
 pub const SCREEN_WORLD: &str = include_str!("../worlds/session-screen.json");
 
 pub fn health_of(fresh: bool) -> Health {
@@ -204,6 +205,9 @@ impl Fixed {
             CardAction::Queue { .. } => action_word("queue-order"),
             CardAction::Session { word, .. } if word == "export" => {
                 "POST /api/terminal/export".into()
+            }
+            CardAction::Session { word, .. } if word == "ticket-stop" => {
+                "POST /api/tickets/stop".into()
             }
             CardAction::Press { word, .. } | CardAction::Session { word, .. } => action_word(word),
             CardAction::Mine {

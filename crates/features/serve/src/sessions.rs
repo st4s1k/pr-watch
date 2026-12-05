@@ -13,6 +13,7 @@ use axum::{Json, Router};
 use prw_sessions::end::End;
 use prw_sessions::page::Page;
 use prw_sessions::pulse::Pulse;
+use prw_sessions::record::Record;
 use prw_sessions::view::View;
 use prw_sessions::watch::Watched;
 use serde_json::json;
@@ -143,6 +144,37 @@ impl SessionRoutes {
                 Self::failed(StatusCode::NOT_FOUND, "No such session is running.")
             }
             Some(Err(why)) => Self::failed(StatusCode::CONFLICT, &why.to_string()),
+        }
+    }
+
+    pub fn end_session(app: &App, id: &str) -> Response {
+        let outcome = app.shared.with_db(|conn| {
+            let Some(record) = Record::live(conn)
+                .map_err(|why| (StatusCode::INTERNAL_SERVER_ERROR, why.to_string()))?
+                .into_iter()
+                .find(|one| one.id == id)
+            else {
+                return Err((StatusCode::NOT_FOUND, "No such session is running.".into()));
+            };
+            if Page::job_open(conn, &record) {
+                return Err((
+                    StatusCode::CONFLICT,
+                    "Its job is still open: use Stop instead.".into(),
+                ));
+            }
+            let jira = app.shared.parts.jira().ok();
+            End::of(
+                &app.shared.state_dir,
+                app.shared.parts.sessions(),
+                app.shared.parts.programs(),
+                jira.as_deref(),
+            )
+            .close(conn, &record)
+            .map_err(|why| (StatusCode::INTERNAL_SERVER_ERROR, why.to_string()))
+        });
+        match outcome {
+            Ok(()) => Json(json!({"ok": true})).into_response(),
+            Err((code, message)) => Self::failed(code, &message),
         }
     }
 

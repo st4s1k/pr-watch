@@ -85,11 +85,10 @@ impl WorkBar<'_> {
         let key = family.key();
         if family.subtasks().is_empty() {
             json!({"title": format!("Stop the session on {key}?"),
-                "sub": "Its session ends. Its branch, worktree and plan stay."})
+                "sub": prw_core::action::ButtonWord::TICKET_STOP_ONE})
         } else {
             json!({"title": format!("Stop the work on {key}?"),
-                "sub": "The subtask that runs ends its session. The ones waiting are dropped and never start. \
-                    Branches, worktrees and plans stay."})
+                "sub": prw_core::action::ButtonWord::TICKET_STOP_MANY})
         }
     }
 }

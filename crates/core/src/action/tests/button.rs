@@ -37,6 +37,7 @@ fn bare(word: ButtonWord) -> Button<'static> {
         ButtonWord::PauseNoteSeen => Button::PauseNoteSeen,
         ButtonWord::ProviderNoteSeen => Button::ProviderNoteSeen,
         ButtonWord::EndRogue => Button::EndRogue(""),
+        ButtonWord::SessionEnd => Button::SessionEnd(""),
         ButtonWord::ThreadSend => Button::Fix(FixButton::Send {
             pr: none(),
             ids: vec![],

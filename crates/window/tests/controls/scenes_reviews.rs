@@ -103,8 +103,21 @@ impl ReviewScenes {
             Scene::of("Sessions › Stop", Pane::Sessions, Worlds::prs)
                 .sends("POST /api/action review-stop")
                 .asks(Target::last("Stop")),
+            Scene::of("Sessions › Stop", Pane::Sessions, Worlds::sessions_stops)
+                .sends("POST /api/action pr-stop")
+                .asks(Target::last("Stop")),
+            Scene::of("Sessions › Stop", Pane::Sessions, Worlds::sessions_stops)
+                .pressing(Target::at("Stop", 1))
+                .sends("POST /api/tickets/stop")
+                .asks(Target::last("Stop")),
             Scene::of("Sessions › End session", Pane::Sessions, Worlds::prs)
                 .sends("POST /api/action review-close"),
+            Scene::of(
+                "Sessions › End session",
+                Pane::Sessions,
+                Worlds::sessions_stops,
+            )
+            .sends("POST /api/action session-end"),
             Scene::of("Sessions › Export", Pane::Sessions, Worlds::prs)
                 .sends("POST /api/terminal/export"),
             Scene::of(

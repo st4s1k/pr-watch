@@ -257,6 +257,7 @@ fn a_session_press_holds_until_sessions_is_read() {
         id: "s1".into(),
         repo: None,
         pr: None,
+        key: String::new(),
         word: "review-close".into(),
     };
     holds_until_listed(

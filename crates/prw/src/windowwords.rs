@@ -188,9 +188,13 @@ impl Served {
                 "/api/action",
                 json!({"action": "review-now", "repo": repo, "pr": number}),
             ),
-            CardAction::Session { id, repo, pr, word } => {
-                Self::session_request(&id, repo.as_deref(), pr, &word)
-            }
+            CardAction::Session {
+                id,
+                repo,
+                pr,
+                key,
+                word,
+            } => Self::session_request(&id, repo.as_deref(), pr, &key, &word),
             CardAction::Ticket {
                 key,
                 version,
@@ -238,12 +242,16 @@ impl Served {
         id: &str,
         repo: Option<&str>,
         pr: Option<u32>,
+        key: &str,
         word: &str,
     ) -> (&'static str, serde_json::Value) {
         if word == Page::EXPORT {
             ("/api/terminal/export", json!({"session": id}))
-        } else if word == ButtonWord::EndRogue.as_str() {
+        } else if word == ButtonWord::EndRogue.as_str() || word == ButtonWord::SessionEnd.as_str() {
             ("/api/action", json!({"action": word, "id": id}))
+        } else if word == "ticket-stop" {
+            let ticket = key.split('@').next().unwrap_or(key);
+            ("/api/tickets/stop", json!({"key": ticket}))
         } else {
             (
                 "/api/action",

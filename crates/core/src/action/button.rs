@@ -24,6 +24,7 @@ crate::worded! {
         PauseNoteSeen = "pause-note-seen",
         ProviderNoteSeen = "provider-note-seen",
         EndRogue = "end-rogue",
+        SessionEnd = "session-end",
         ThreadSend = "thread-send",
         ThreadAutofix = "thread-autofix",
         ThreadAutopush = "thread-autopush",
@@ -53,6 +54,10 @@ crate::worded! {
 impl ButtonWord {
     pub const REVIEW_STOP_MINE: &'static str = "Its session closes; nothing of it was on GitHub. Review now on My PRs starts a new private review.";
     pub const REVIEW_STOP_THEIRS: &'static str = "Its session closes, its claim and its lock come off. It is not tried again by itself: its next event, or Review now on its card, starts a new pass.";
+    pub const TICKET_STOP_ONE: &'static str =
+        "Its session ends. Its branch, worktree and plan stay.";
+    pub const TICKET_STOP_MANY: &'static str =
+        "The subtask that runs ends its session. The ones waiting are dropped and never start. Branches, worktrees and plans stay.";
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -164,6 +169,7 @@ pub enum Button<'a> {
     PauseNoteSeen,
     ProviderNoteSeen,
     EndRogue(&'a str),
+    SessionEnd(&'a str),
     PrStop(PrKey),
     PrResume(PrKey),
     Fix(FixButton<'a>),
@@ -204,6 +210,7 @@ impl<'a> Button<'a> {
                     .as_str()
                     .unwrap_or_else(|| text(request, "id")),
             ),
+            ButtonWord::SessionEnd => Button::SessionEnd(text(request, "id")),
             ButtonWord::ThreadSend => Button::Fix(FixButton::Send {
                 pr: pr(),
                 ids: request["id"]
@@ -364,6 +371,7 @@ impl<'a> Button<'a> {
             | ButtonWord::PauseNoteSeen
             | ButtonWord::ProviderNoteSeen
             | ButtonWord::EndRogue
+            | ButtonWord::SessionEnd
             | ButtonWord::ReviewNow
             | ButtonWord::ReviewMine
             | ButtonWord::ReviewStop

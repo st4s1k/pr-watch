@@ -63,6 +63,7 @@ pub enum CardAction {
         id: String,
         repo: Option<String>,
         pr: Option<u32>,
+        key: String,
         word: String,
     },
     Busy {

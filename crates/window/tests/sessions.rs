@@ -792,6 +792,7 @@ fn session_press(id: &str, repo: Option<&str>, pr: Option<u32>, word: &str) -> C
         id: id.into(),
         repo: repo.map(String::from),
         pr,
+        key: String::new(),
         word: word.into(),
     }
 }
@@ -830,7 +831,7 @@ fn a_rows_presses_parse_and_each_row_draws_its_own() {
             .map(|press| press.words.as_str())
             .collect()
     };
-    assert_eq!(words(0), ["Stop", "Export"]);
+    assert_eq!(words(0), ["Export", "Stop"]);
     assert_eq!(words(1), ["End session", "Export"]);
     assert_eq!(words(2), ["End it"]);
     assert!(

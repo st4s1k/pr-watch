@@ -4,11 +4,15 @@ use std::collections::{HashMap, HashSet};
 use prw_core::action::ButtonWord;
 use prw_core::clock;
 use prw_core::config::Settings;
+use prw_core::door;
+use prw_core::pass::Pass;
 use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
+use prw_core::state::State;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
+use prw_pr::pr::Pr;
 use serde_json::{json, Value};
 
 use crate::event::Event;
@@ -21,7 +25,14 @@ use crate::Session;
 pub const PER_PAGE: usize = 50;
 const SHOWN: usize = 60;
 const STOP_TIP: &str = "Ends its pass now: asks first";
+const FIX_STOP_TIP: &str =
+    "Stops its session now: asks first. Resume on its card goes on in the same conversation.";
+const TICKET_STOP_TIP: &str = "Stops its session now: asks first.";
+const FIX_STOP_SUB: &str = "Its session closes. Its staged and unsaved files stay. Nothing starts by itself. Resume on its card goes on in the same conversation.";
+const CONFLICT_STOP_SUB: &str = "Its session closes. Its rebase stays where it stopped, with the files solved so far. Nothing starts by itself. Resume on its card goes on in the same conversation.";
 const END_TIP: &str = "The review is done; this ends its session early. Nothing changes on GitHub.";
+const JOB_DONE_END_TIP: &str = "The job is done; this ends its session early. It asks nothing.";
+const WATCH_END_TIP: &str = "Ends the watch session. It asks nothing.";
 const EXPORT_TIP: &str = "Save this session's whole history as one Markdown file, shown in Finder";
 const END_IT_TIP: &str = "Closes its window, or stops its process, now";
 const END_IT_SUB: &str =
@@ -85,7 +96,47 @@ impl Page {
             .join(" · ")
     }
 
-    fn of_record(record: &Record, live: bool, settings: &Settings) -> Value {
+    fn pr_is(conn: &Connection, pr: &str, expected: Pr) -> bool {
+        door::Kept::read(conn, "pr", pr)
+            .ok()
+            .flatten()
+            .and_then(|kept| Pr::parse(&kept.state))
+            == Some(expected)
+    }
+
+    pub fn job_open(conn: &Connection, record: &Record) -> bool {
+        match record.kind {
+            Kind::Review => {
+                let pr_ended = door::Kept::read(conn, "pr", &record.pr)
+                    .ok()
+                    .flatten()
+                    .is_some_and(|kept| matches!(kept.state.as_str(), "merged" | "closed"));
+                if pr_ended {
+                    return false;
+                }
+                match Pass::kept(conn, &record.pr).ok().flatten() {
+                    Some(Pass::Running | Pass::Paused) => true,
+                    Some(_) => false,
+                    None => record.state != "idle",
+                }
+            }
+            Kind::Fix => Self::pr_is(conn, &record.pr, Pr::Fixing),
+            Kind::Conflict => Self::pr_is(conn, &record.pr, Pr::ConflictsWithMain),
+            Kind::Check => Self::pr_is(conn, &record.pr, Pr::CheckFailing),
+            Kind::Plan | Kind::Build => {
+                let ticket = record.key.split('@').next().unwrap_or(&record.key);
+                door::Kept::read(conn, "step", ticket)
+                    .ok()
+                    .flatten()
+                    .is_some_and(|kept| {
+                        matches!(kept.state.as_str(), "read" | "plan" | "build" | "test")
+                    })
+            }
+            Kind::Local | Kind::Chat | Kind::Watch | Kind::Mine => false,
+        }
+    }
+
+    fn of_record(record: &Record, live: bool, job_open: bool, settings: &Settings) -> Value {
         let (mut repo, number) = Self::split(&record.pr);
         if record.pr.is_empty() {
             repo = Self::repo_of_ticket(record);
@@ -107,6 +158,22 @@ impl Page {
             .flatten();
         let ended = state == "ended" && record.event == "end";
         let has_job = !record.pr.is_empty() || !record.key.is_empty();
+        let watch = record.kind == Kind::Watch;
+        let end = if !live || matches!(record.kind, Kind::Chat | Kind::Mine) {
+            ""
+        } else if job_open {
+            match record.kind {
+                Kind::Review => "review-stop",
+                Kind::Fix | Kind::Conflict | Kind::Check => "pr-stop",
+                Kind::Plan | Kind::Build => "ticket-stop",
+                Kind::Watch | Kind::Local | Kind::Chat | Kind::Mine => "",
+            }
+        } else {
+            match record.kind {
+                Kind::Review => "review-close",
+                _ => "session-end",
+            }
+        };
         json!({
             "id": record.id, "tmux": record.host, "pid": null, "session": record.claude, "kind": record.kind,
             "cli": record.cli.word(), "cliName": record.cli.name(), "cliWhy": record.cli_why,
@@ -116,13 +183,10 @@ impl Page {
             "why": "", "detail": Self::doing(record), "state": state, "until": closed.map_or(Value::Null, View::stamp), "owes": false,
             "rogue": "", "own": "", "model": null, "actions": null, "units": null,
             "can": {
-                "term": live && has_job,
-                "end": match (live && record.kind == Kind::Review, state) {
-                    (true, "running") => "review-stop",
-                    (true, _) => "review-close",
-                    (false, _) => "",
-                },
-                "export": has_job, "endIt": false,
+                "term": live && has_job && !watch,
+                "end": end,
+                "export": has_job && !watch,
+                "endIt": false,
             },
         })
     }
@@ -262,22 +326,55 @@ impl Page {
         };
         let mut presses = Vec::new();
         let end = can["end"].as_str();
-        if end == Some("review-stop") {
-            let (repo, number) = (Self::text(row, "repo"), row["pr"].as_u64().unwrap_or(0));
-            presses.push(asks(
-                press(ButtonWord::ReviewStop.as_str(), "Stop", STOP_TIP),
-                format!("Stop the review of {repo} #{number}?"),
-                ButtonWord::REVIEW_STOP_THEIRS,
-            ));
-        } else if end == Some("review-close") {
+        if end == Some("review-close") {
             presses.push(press(
                 ButtonWord::ReviewClose.as_str(),
                 "End session",
                 END_TIP,
             ));
+        } else if end == Some("session-end") {
+            let tip = if Self::text(row, "kind") == "watch" {
+                WATCH_END_TIP
+            } else {
+                JOB_DONE_END_TIP
+            };
+            presses.push(press(ButtonWord::SessionEnd.as_str(), "End session", tip));
         }
         if can["export"] == true {
             presses.push(press(Self::EXPORT, "Export", EXPORT_TIP));
+        }
+        match end {
+            Some("review-stop") => {
+                let (repo, number) = (Self::text(row, "repo"), row["pr"].as_u64().unwrap_or(0));
+                presses.push(asks(
+                    press(ButtonWord::ReviewStop.as_str(), "Stop", STOP_TIP),
+                    format!("Stop the review of {repo} #{number}?"),
+                    ButtonWord::REVIEW_STOP_THEIRS,
+                ));
+            }
+            Some("pr-stop") => {
+                let (repo, number) = (Self::text(row, "repo"), row["pr"].as_u64().unwrap_or(0));
+                let (kind_word, sub) = match Self::text(row, "kind") {
+                    "conflict" => ("conflict session", CONFLICT_STOP_SUB),
+                    "check" => ("check session", FIX_STOP_SUB),
+                    _ => ("fix session", FIX_STOP_SUB),
+                };
+                presses.push(asks(
+                    press(ButtonWord::PrStop.as_str(), "Stop", FIX_STOP_TIP),
+                    format!("Stop the {kind_word} of {repo} #{number}?"),
+                    sub,
+                ));
+            }
+            Some("ticket-stop") => {
+                let key = Self::text(row, "key");
+                let ticket = key.split('@').next().unwrap_or(key);
+                presses.push(asks(
+                    press("ticket-stop", "Stop", TICKET_STOP_TIP),
+                    format!("Stop the session on {ticket}?"),
+                    ButtonWord::TICKET_STOP_ONE,
+                ));
+            }
+            _ => {}
         }
         if can["endIt"] == true {
             presses.push(asks(
@@ -324,7 +421,8 @@ impl Page {
             .map(|record| {
                 let held = hosts.iter().any(|host| host["id"] == record.host);
                 let live = held && record.state != "ended";
-                let mut row = Self::of_record(record, live, &settings);
+                let job_open = live && Self::job_open(conn, record);
+                let mut row = Self::of_record(record, live, job_open, &settings);
                 if live {
                     let log = WatchLog::read(conn, &record.id);
                     row["watchlog"] = json!(log.lines(clock::now()));

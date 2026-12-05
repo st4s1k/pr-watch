@@ -61,6 +61,14 @@ Detail shows the key, title, status and priority, then **Stages** (when a step i
 **Expand** sits in its top-right corner. Under them come the assignee, type, sprint, points, parent, decisions, description and comments, newest last.
 Headings, lists and tables in the description and comments draw as headings, lists and tables.
 Until you click a ticket, Detail says *"Pick a ticket in My tickets"*. On My tickets it never shows a PR.
+**Steps.** A ticket's plan is a list of steps, each Agent or You. Detail lists them under the head, and the head holds
+the ticket's one PR link. An Agent step shows a check mark when its PR merged and a spinner while its session works. A
+You step has a tick box; a tick is kept across a restart and across a new plan whose step keeps its words. On a ticket
+with both kinds, each step shows **Agent** or **You**; a press hands that step to the other owner, and the next plan
+or build is told. A ticket with no Agent step left is your own task: its row says *"Yours · 2 of 3 steps left"*, or
+*"Yours · 1 step left: <the step>"*. When every You step of your own task is ticked, **Done** is on. One press
+moves the ticket to its next status by its row in Jira moves, and the *"You:"* line goes. A ticket whose PR opens ends
+as an own task does, with no Done. A long *"You:"* line wraps under its row and is never cut.
 **Expand** opens the whole ticket in a big dialog, so a wide table has room. The **×**, Esc or a press on the dim area close it.
 When Jira has no way to the status a move asks, the owner line says so in amber (*"You: Jira has no way from Pending
 to Ready to Test."*); its hover lists what Jira offers.

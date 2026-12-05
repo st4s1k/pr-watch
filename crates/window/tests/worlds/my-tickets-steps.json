@@ -243,7 +243,7 @@
               {
                 "by": "you",
                 "words": "Tell support about the cap",
-                "state": "open"
+                "state": "ticked"
               }
             ],
             "mixed": true,
@@ -251,7 +251,7 @@
               "text": "orders#412",
               "url": "https://github.com/acme/orders/pull/412"
             },
-            "done": "off"
+            "done": "on"
           }
         }
       ]

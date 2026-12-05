@@ -1023,3 +1023,98 @@ fn a_subtask_with_no_part_by_hand_closes_by_its_merge_row_and_carries_nothing() 
     assert!(edits.lock().unwrap().is_empty());
     let _ = fs::remove_dir_all(&state_dir);
 }
+
+fn steps_done_world(
+    name: &str,
+    status: &str,
+    category: &str,
+) -> (StateDir, Connection, Registry, Value) {
+    let (state_dir, mut conn, reg) =
+        world(name, &json!({"me": "me", "tickets": {"auto_full": true}}));
+    let work = state_dir.ticket_work("PRJ-3");
+    fs::create_dir_all(&work).unwrap();
+    fs::write(
+        work.join("plan.md"),
+        "## Steps\n\n- You: Run the nightly job\n",
+    )
+    .unwrap();
+    set_step(&mut conn, &reg, "PRJ-3", &[StepEvent::Plan]);
+    let read = json!({"rows": [
+        issue_row("PRJ-3", status, category, Some("PRJ-9")),
+        issue_row("PRJ-9", "In Progress", "indeterminate", None),
+    ]});
+    Read::keep(&mut conn, &read);
+    let sessions = MockSessions::new();
+    let programs = MockPrograms::new();
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
+    let claims = Claims {
+        state_dir: &state_dir,
+        sessions: &sessions,
+        programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
+        git: None,
+        branches: None,
+        reads: None,
+    };
+    crate::steps::Steps::own_if_yours(&claims, &reg, &mut conn, "PRJ-3", NOW).unwrap();
+    crate::steps::Steps::tick(&conn, "PRJ-3", "Run the nightly job", true).unwrap();
+    crate::steps::Steps::press_done(&state_dir, &conn, "PRJ-3").unwrap();
+    (state_dir, conn, reg, read)
+}
+
+#[test]
+fn done_moves_by_the_merge_row_and_clears_the_line() {
+    let (state_dir, mut conn, reg, read) =
+        steps_done_world("steps-done", "In Review", "indeterminate");
+    let jira = closing_jira(1, Arc::new(Mutex::new(Vec::new())));
+    follow(
+        &Moves {
+            state_dir: &state_dir,
+        },
+        &reg,
+        &mut conn,
+        &jira,
+        &read,
+        NOW,
+    );
+    let plan = crate::plan::Plan::of(&state_dir, "PRJ-3");
+    let said = crate::say::OwnerLine {
+        state_dir: &state_dir,
+        key: "PRJ-3",
+        plan: &plan,
+        prs: &[],
+    }
+    .of(&conn);
+    assert_ne!(said["owner"], "You:", "{said}");
+    assert_eq!(said["say"], "its steps are done.");
+    let _ = fs::remove_dir_all(&state_dir);
+
+    let (state_dir, mut conn, reg, read) = steps_done_world("steps-at", "Closed", "done");
+    let mut jira = MockJiraRest::new();
+    jira.expect_site().returning(|| "https://jira.test".into());
+    jira.expect_get().returning(|_| {
+        Ok(json!({"fields": {
+            "status": {"name": "Closed", "statusCategory": {"key": "done"}},
+            "issuetype": {"name": "Sub-task"},
+            "project": {"key": "PRJ"},
+        }}))
+    });
+    jira.expect_search()
+        .returning(|_| Ok(json!({"issues": []})));
+    jira.expect_post().times(0);
+    jira.expect_put().times(0);
+    follow(
+        &Moves {
+            state_dir: &state_dir,
+        },
+        &reg,
+        &mut conn,
+        &jira,
+        &read,
+        NOW,
+    );
+    let _ = fs::remove_dir_all(&state_dir);
+}

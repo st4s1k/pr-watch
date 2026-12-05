@@ -987,3 +987,22 @@ fn a_yours_stage_joins_the_you_line() {
         "first line, then the You: line with its reminder"
     );
 }
+
+fn you_line_height(name: &str, text: &str) -> f32 {
+    let body = serde_json::json!({"login": true, "groups": [{"id": "s1", "title": "In Progress", "open": true, "rows": [
+        {"key": "API-9", "title": "Tidy the old notes", "now": {"kind": "", "tone": "you", "label": "You:", "text": text}}
+    ]}]})
+    .to_string();
+    let (harness, _, _) = window_answering(name, vec![Ok(Tickets::parse(&body).unwrap())]);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Tidy the old notes")
+        .rect()
+        .height()
+}
+
+#[test]
+fn a_long_you_line_wraps() {
+    let short = you_line_height("you-short.json", &"a".repeat(20));
+    let long = you_line_height("you-long.json", &"walk the flow ".repeat(30));
+    assert!(long > short + theme::ROW, "{long} <= {short}");
+}

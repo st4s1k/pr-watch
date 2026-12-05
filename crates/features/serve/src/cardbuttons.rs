@@ -102,6 +102,7 @@ impl CardButtons {
             | Button::PauseNoteSeen
             | Button::ProviderNoteSeen
             | Button::EndRogue(_)
+            | Button::SessionEnd(_)
             | Button::Settings(_) => None,
         }
     }

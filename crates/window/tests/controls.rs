@@ -103,7 +103,7 @@ fn walk_share(walker: usize) -> Vec<(usize, String)> {
         .skip(walker)
         .step_by(WALKERS)
         .filter_map(|(at, (listed, control))| {
-            let why = match scenes.of(&control) {
+            let why = match scenes.of(listed, &control) {
                 None => format!(
                     "{}\n  no pane has `{}`: the window has no scene for it",
                     listed.text,

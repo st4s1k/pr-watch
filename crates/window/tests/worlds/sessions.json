@@ -17,6 +17,11 @@
       "pr": 212,
       "presses": [
         {
+          "do": "export",
+          "words": "Export",
+          "tip": "Save this session's whole history as one Markdown file, shown in Finder"
+        },
+        {
           "do": "review-stop",
           "words": "Stop",
           "tip": "Ends its pass now: asks first",
@@ -24,11 +29,6 @@
             "title": "Stop the review of api #212?",
             "sub": "Its session closes, its claim and its lock come off. It is not tried again by itself: its next event, or Review now on its card, starts a new pass."
           }
-        },
-        {
-          "do": "export",
-          "words": "Export",
-          "tip": "Save this session's whole history as one Markdown file, shown in Finder"
         }
       ]
     },

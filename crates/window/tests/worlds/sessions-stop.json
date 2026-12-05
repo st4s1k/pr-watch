@@ -1,0 +1,121 @@
+{
+  "rows": [
+    {
+      "id": "fix-orders-14",
+      "name": "orders #14 · fix session",
+      "facts": "idle, job open: 2 findings open · started 09:14",
+      "detail": "Finding f1 · Edit",
+      "tone": "green",
+      "state": "open",
+      "own": "",
+      "startedAt": "2026-11-23T09:14:00Z",
+      "endedAt": null,
+      "watchlog": [],
+      "repo": "orders",
+      "pr": 14,
+      "key": "",
+      "presses": [
+        {
+          "do": "export",
+          "words": "Export",
+          "tip": "Save this session's whole history as one Markdown file, shown in Finder"
+        },
+        {
+          "do": "pr-stop",
+          "words": "Stop",
+          "tip": "Stops its session now: asks first. Resume on its card goes on in the same conversation.",
+          "ask": {
+            "title": "Stop the fix session of orders #14?",
+            "sub": "Its session closes. Its staged and unsaved files stay. Nothing starts by itself. Resume on its card goes on in the same conversation."
+          }
+        }
+      ]
+    },
+    {
+      "id": "plan-PRJ-12-api",
+      "name": "api PRJ-12 · plan session",
+      "facts": "running · started 09:00",
+      "detail": "Reading tickets · Read",
+      "tone": "blue",
+      "state": "running",
+      "own": "",
+      "startedAt": "2026-11-23T09:00:00Z",
+      "endedAt": null,
+      "watchlog": [],
+      "repo": "api",
+      "pr": null,
+      "key": "PRJ-12",
+      "presses": [
+        {
+          "do": "export",
+          "words": "Export",
+          "tip": "Save this session's whole history as one Markdown file, shown in Finder"
+        },
+        {
+          "do": "ticket-stop",
+          "words": "Stop",
+          "tip": "Stops its session now: asks first.",
+          "ask": {
+            "title": "Stop the session on PRJ-12?",
+            "sub": "Its session ends. Its branch, worktree and plan stay."
+          }
+        }
+      ]
+    },
+    {
+      "id": "fix-billing-9",
+      "name": "billing #9 · fix session",
+      "facts": "idle, job done · started 08:02",
+      "detail": "",
+      "tone": "green",
+      "state": "open",
+      "own": "",
+      "startedAt": "2026-11-23T08:02:00Z",
+      "endedAt": null,
+      "watchlog": [],
+      "repo": "billing",
+      "pr": 9,
+      "key": "",
+      "presses": [
+        {
+          "do": "session-end",
+          "words": "End session",
+          "tip": "The job is done; this ends its session early. It asks nothing."
+        },
+        {
+          "do": "export",
+          "words": "Export",
+          "tip": "Save this session's whole history as one Markdown file, shown in Finder"
+        }
+      ]
+    },
+    {
+      "id": "watch-payments-31",
+      "name": "payments #31 · watch session",
+      "facts": "idle · started 07:40",
+      "detail": "",
+      "tone": "green",
+      "state": "open",
+      "own": "",
+      "startedAt": "2026-11-23T07:40:00Z",
+      "endedAt": null,
+      "watchlog": [],
+      "repo": "payments",
+      "pr": 31,
+      "key": "",
+      "presses": [
+        {
+          "do": "session-end",
+          "words": "End session",
+          "tip": "Ends the watch session. It asks nothing."
+        }
+      ]
+    }
+  ],
+  "page": 1,
+  "pages": 1,
+  "total": 4,
+  "live": 4,
+  "rogue": 0,
+  "path": "/home/user/.pr-watch/pr-watch.db"
+}

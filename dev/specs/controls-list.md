@@ -171,6 +171,9 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Sessions button, the sheet and its pager (link) · `GET /api/sessions` · rust-sessions · test: session_page · window: Icon bar › Sessions: 3 live sessions, 1 rogue · window: Sessions › Refresh Sessions
 - End it on a red row (button) · `POST /api/action end-rogue` · rust-sessions · test: session_page · window: Sessions › End it · asks first · at once: Ending…
 - Open terminal, Stop, End session and Export on a row: the same buttons as on a card (button) · `POST /api/terminal/open` `POST /api/terminal/export` · rust-sessions · test: session_page · window: Sessions › api #212 · review, running · started 14:41, Reading the diff · Bash · sends GET /api/sessions/screen · window: Sessions › Stop · asks first · at once: Stopping… · sends POST /api/action review-stop · window: Sessions › End session · at once: Ending… · sends POST /api/action review-close · window: Sessions › Export · at once: Exporting…
+- Stop a fix, conflict, check or rework session (button) · `POST /api/action pr-stop` · rust-sessions · test: page · window: Sessions › Stop · asks first · at once: Stopping… · sends POST /api/action pr-stop
+- Stop a plan or build session (button) · `POST /api/tickets/stop` · rust-sessions · test: page · window: Sessions › Stop · asks first · at once: Stopping… · sends POST /api/tickets/stop
+- End session when the job is done or it is a watch (button) · `POST /api/action session-end` · rust-sessions · test: page · window: Sessions › End session · at once: Ending… · sends POST /api/action session-end
 
 ### Usage
 - Usage numbers and chart (read) · `GET /api/usage` · rust-settings · test: usage, usage_chart · window: Usage › Refresh Usage

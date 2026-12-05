@@ -479,7 +479,7 @@ fn three_s_bug_builds_give_their_middle_cost() {
     );
     assert_eq!(
         r.takes().replace('\u{a0}', " "),
-        "Its build takes about 20 min and about 0.1 % of the 5-hour window."
+        "Its build takes about 20 min and ~0.1 % Claude week."
     );
     let r = QueueRow {
         minutes: Some(26.0),
@@ -488,7 +488,7 @@ fn three_s_bug_builds_give_their_middle_cost() {
     };
     assert_eq!(
         r.takes().replace('\u{a0}', " "),
-        "Its build takes about 26 min and under 0.1 % of the 5-hour window."
+        "Its build takes about 26 min and under 0.1 % Claude week."
     );
     assert_eq!(
         QueueRow {
@@ -506,7 +506,7 @@ fn three_s_bug_builds_give_their_middle_cost() {
         }
         .takes()
         .replace('\u{a0}', " "),
-        "Its build takes about 0.9 % of the 5-hour window."
+        "Its build takes ~0.9 % Claude week."
     );
     let untimed = [built(1.0, "S", "bug", None)];
     let rows = lane(
@@ -1215,4 +1215,67 @@ fn a_changed_lane_model_reprices_the_row() {
         price(&mut rows, &all, &NONE, None, None, None, (&set, &sizes));
         assert_eq!(rows[0].cost, Some(cost), "{model}");
     }
+}
+
+#[test]
+fn queue_row_shows_first_ready_source_and_falls_back_when_resting() {
+    use prw_dev::reader::estimate::CostUnit;
+    use prw_dev::reader::settings::{Rest, Settings};
+    use prw_dev::reader::sources::{Pool, Step, Way};
+
+    let t = Tools::new("rowsource");
+    t.item("bugs", "a", json!({"kind": "bug", "size": "S"}));
+    let agy_gemini = Step::Agy(Pool::Gemini, Way::Subscription);
+    let mut set = Settings {
+        antigravity_on: true,
+        ..Settings::default()
+    };
+    set.orders.build = vec![agy_gemini, Step::Subscription];
+    set.orders.plan = set.orders.build.clone();
+    let claude_built = [built(3.0, "S", "bug", Some(10.0))];
+    let prices = Prices {
+        built: &claude_built,
+        items: &NONE,
+        usual: &[],
+        unit: Some(10.0),
+        tools_ran: None,
+        tools_spent: None,
+        settings: Some(&set),
+    };
+    let rows = lane(&t, "bugs", &[], &prices);
+    let r = &rows.rows[0];
+    assert_eq!(r.source, Some(agy_gemini));
+    assert_eq!(r.cost, None);
+    let est = r.estimate.as_ref().unwrap();
+    assert_eq!(est.source, agy_gemini);
+    assert_eq!(est.unit, CostUnit::Tokens);
+    assert_eq!(est.value, None);
+    assert_eq!(est.short(), "no estimate on Antigravity Gemini yet");
+    assert!(est.hover().unwrap().contains("later source runs it"));
+
+    let ahead = at("2026-10-30 13:00").as_second();
+    set.rests.insert(
+        agy_gemini.word().into(),
+        Rest {
+            until: Ok(Some(ahead)),
+            why: "rate limit".into(),
+        },
+    );
+    let prices = Prices {
+        built: &claude_built,
+        items: &NONE,
+        usual: &[],
+        unit: Some(10.0),
+        tools_ran: None,
+        tools_spent: None,
+        settings: Some(&set),
+    };
+    let rows = lane(&t, "bugs", &[], &prices);
+    let r = &rows.rows[0];
+    assert_eq!(r.source, Some(Step::Subscription));
+    assert_eq!(r.cost, Some(3.0));
+    let est = r.estimate.as_ref().unwrap();
+    assert_eq!(est.source, Step::Subscription);
+    assert_eq!(est.unit, CostUnit::ClaudeWeekPct);
+    assert_eq!(est.short(), "~0.3 % Claude week");
 }

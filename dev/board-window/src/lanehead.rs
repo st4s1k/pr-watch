@@ -4,11 +4,13 @@ use crate::parts::{fact, Fact};
 use crate::prioritypill::PriorityPill;
 use crate::read::{gate_wait, Lane};
 use crate::reader::buildcosts;
+use crate::reader::estimate::{CostUnit, Estimate, SourceTotal};
 use crate::reader::flight::{Flight, InFlight};
 use crate::reader::items::Priority;
 use crate::reader::queue::QueueRow;
 use crate::reader::runner::State;
 use crate::reader::shipping::StageState;
+use crate::reader::sources::Step;
 use crate::reader::stages::StageName;
 use crate::reader::stuck::Tone as Stuck;
 use crate::rowstate::RowState;
@@ -104,24 +106,139 @@ impl LaneHead {
         }
     }
 
-    fn lane_cost(l: &Lane) -> f64 {
-        l.queue.rows.iter().fold(0.0, |sum, x| sum + x.left_cost())
+    fn row_source(row: &QueueRow) -> Step {
+        row.source
+            .or_else(|| row.estimate.as_ref().map(|e| e.source))
+            .unwrap_or(Step::Subscription)
     }
 
-    fn week_fact(cost: f64, r: &serde_json::Value) -> Option<Fact> {
-        let unit = crate::read::usage(r).week_unit.filter(|u| *u != 0.0)?;
-        let sum = cost / unit;
-        let value = if sum > 0.0 && sum < 0.1 {
-            "under 0.1\u{a0}%".to_string()
-        } else {
-            format!("≈ {}\u{a0}%", buildcosts::round(sum, 1))
-        };
-        Some(fact(value, "of the week", Tone::Plain))
+    pub fn source_totals(rows: &[QueueRow], week_unit: Option<f64>) -> Vec<SourceTotal> {
+        let waiting: Vec<&QueueRow> = rows.iter().filter(|x| !x.building).collect();
+        let unit = week_unit.filter(|u| *u != 0.0);
+        if waiting.is_empty() {
+            return unit
+                .map(|_| SourceTotal {
+                    source: Step::Subscription,
+                    value: "≈ 0\u{a0}%".to_string(),
+                    what: "Claude week".to_string(),
+                })
+                .into_iter()
+                .collect();
+        }
+        let mut out = Vec::new();
+        for step in Step::ALL {
+            let group: Vec<&QueueRow> = waiting
+                .iter()
+                .copied()
+                .filter(|x| Self::row_source(x) == step)
+                .collect();
+            if group.is_empty() {
+                continue;
+            }
+            match step {
+                Step::Subscription => {
+                    let Some(u) = unit else {
+                        continue;
+                    };
+                    let sum = group.iter().fold(0.0, |acc, x| acc + x.left_cost()) / u;
+                    let value = if sum > 0.0 && sum < 0.1 {
+                        "under 0.1\u{a0}%".to_string()
+                    } else {
+                        format!("≈ {}\u{a0}%", buildcosts::round(sum, 1))
+                    };
+                    out.push(SourceTotal {
+                        source: step,
+                        value,
+                        what: "Claude week".to_string(),
+                    });
+                }
+                s if s.is_api() => {
+                    let vals: Vec<f64> = group
+                        .iter()
+                        .filter_map(|x| {
+                            x.estimate
+                                .as_ref()
+                                .filter(|e| e.unit == CostUnit::Dollars)
+                                .and_then(|e| e.value)
+                        })
+                        .collect();
+                    let (value, what) = if vals.is_empty() {
+                        (
+                            "no estimate".to_string(),
+                            format!("on {} yet", step.short_name()),
+                        )
+                    } else {
+                        let sum: f64 = vals.iter().sum();
+                        (
+                            format!("≈ ${:.2}", buildcosts::round(sum, 2)),
+                            step.short_name().to_string(),
+                        )
+                    };
+                    out.push(SourceTotal {
+                        source: step,
+                        value,
+                        what,
+                    });
+                }
+                _ => {
+                    let pcts: Vec<f64> = group
+                        .iter()
+                        .filter_map(|x| {
+                            x.estimate
+                                .as_ref()
+                                .filter(|e| e.unit == CostUnit::QuotaPct)
+                                .and_then(|e| e.value)
+                        })
+                        .collect();
+                    let tokens: Vec<f64> = group
+                        .iter()
+                        .filter_map(|x| {
+                            x.estimate
+                                .as_ref()
+                                .filter(|e| e.unit == CostUnit::Tokens)
+                                .and_then(|e| e.value)
+                        })
+                        .collect();
+                    let (value, what) = if !pcts.is_empty() {
+                        let sum: f64 = pcts.iter().sum();
+                        (
+                            format!("≈ {}\u{a0}%", Estimate::whole_or_tenth(sum)),
+                            format!("{} quota", Estimate::family_name(step)),
+                        )
+                    } else if !tokens.is_empty() {
+                        let sum: f64 = tokens.iter().sum();
+                        (
+                            format!("≈ {}", Estimate::format_tokens(sum)),
+                            step.short_name().to_string(),
+                        )
+                    } else {
+                        (
+                            "no estimate".to_string(),
+                            format!("on {} yet", step.short_name()),
+                        )
+                    };
+                    out.push(SourceTotal {
+                        source: step,
+                        value,
+                        what,
+                    });
+                }
+            }
+        }
+        out
     }
 
-    fn with_week(mut facts: Vec<Fact>, cost: f64, r: &serde_json::Value) -> Vec<Fact> {
-        if let Some(week) = Self::week_fact(cost, r) {
-            facts.insert(1, week);
+    pub fn total_lines(rows: &[QueueRow], week_unit: Option<f64>) -> Vec<String> {
+        Self::source_totals(rows, week_unit)
+            .into_iter()
+            .map(|t| format!("{} {}", t.value, t.what))
+            .collect()
+    }
+
+    fn with_totals(mut facts: Vec<Fact>, rows: &[QueueRow], r: &serde_json::Value) -> Vec<Fact> {
+        let unit = crate::read::usage(r).week_unit;
+        for (i, total) in Self::source_totals(rows, unit).into_iter().enumerate() {
+            facts.insert(1 + i, fact(total.value, total.what, Tone::Plain));
         }
         facts
     }
@@ -139,7 +256,11 @@ impl LaneHead {
             parked: each.iter().map(|c| c.parked).sum(),
             later: each.iter().map(|c| c.later).sum(),
         });
-        Self::with_week(counts, lanes.iter().map(Self::lane_cost).sum(), r)
+        let rows: Vec<QueueRow> = lanes
+            .iter()
+            .flat_map(|l| l.queue.rows.iter().cloned())
+            .collect();
+        Self::with_totals(counts, &rows, r)
     }
 
     pub fn short_workers(r: &serde_json::Value, l: &Lane) -> Option<String> {
@@ -183,7 +304,7 @@ impl LaneHead {
                 .filter(|_| Self::idle_tag(l).as_deref() == Some(words.as_str()))
                 .filter(|full| *full != words)
         });
-        let facts = Self::with_week(Self::counts(&Self::lane_counts(l)), Self::lane_cost(l), r);
+        let facts = Self::with_totals(Self::counts(&Self::lane_counts(l)), &l.queue.rows, r);
         Head::new(l.title, l.name)
             .pill(words, tone, busy)
             .pill_tip(tip.unwrap_or_default())

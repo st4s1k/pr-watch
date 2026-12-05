@@ -528,7 +528,9 @@ pub(super) fn units(c: &Ctx, building: Option<&Building>, commit: &str, item: &s
             _ => None,
         };
     }
-    finished(c, commit, item).map(|b| b.units)
+    finished(c, commit, item)
+        .filter(|b| b.source == super::sources::Step::Subscription)
+        .map(|b| b.units)
 }
 
 pub(super) fn finished<'a>(c: &Ctx<'a>, commit: &str, item: &str) -> Option<&'a Built> {

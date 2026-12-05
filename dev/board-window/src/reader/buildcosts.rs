@@ -1,11 +1,12 @@
 use super::building::Building;
+use super::estimate::{CostUnit, Estimate};
 use super::itemcosts::{self, Costs};
 use super::items::{self, same_title, Item, Kind, Size};
 use super::models;
 use super::planstep;
 use super::queue::QueueRow;
 use super::sessions::Cost;
-use super::settings::{BySizes, LaneSet};
+use super::settings::{BySizes, LaneSet, Settings};
 use super::ship::ShipTimes;
 use super::sources::{Pool, Step, Way};
 use super::transcripts::{self, agy_log_of, logs_of, read_agy_on, read_on, Place};
@@ -845,6 +846,112 @@ pub fn minutes_of(builds: &[Built], size: &str, kind: &str) -> Option<f64> {
     (0..2).find_map(timed).map(|m| round(m, 0))
 }
 
+pub struct PriceOn<'a> {
+    pub built: &'a [Built],
+    pub items: &'a Costs,
+    pub usual: Option<f64>,
+    pub unit: Option<f64>,
+    pub building: Option<&'a Building>,
+    pub settings: Option<&'a Settings>,
+    pub lane_key: &'a str,
+    pub now: Timestamp,
+}
+
+fn price_row(
+    row: &mut QueueRow,
+    on: &PriceOn,
+    step: Step,
+    has_fallback: bool,
+    by: (&str, &str),
+    record_source: bool,
+) {
+    let (size, kind) = (
+        row.size.map_or("", Size::word),
+        row.kind.as_ref().map_or("", Kind::word),
+    );
+    row.source = record_source.then_some(step);
+    match step {
+        Step::Subscription => {
+            let units = itemcosts::estimate(on.items, on.built, step, size, kind, by);
+            row.cost = units;
+            row.window_pct = units
+                .zip(on.unit)
+                .map(|(cost, unit)| window_pct(cost, unit));
+            row.estimate = if record_source {
+                Some(Estimate {
+                    source: step,
+                    unit: CostUnit::ClaudeWeekPct,
+                    value: row.window_pct,
+                    has_fallback,
+                })
+            } else {
+                row.window_pct.map(|pct| Estimate {
+                    source: step,
+                    unit: CostUnit::ClaudeWeekPct,
+                    value: Some(pct),
+                    has_fallback: false,
+                })
+            };
+        }
+        s if s.is_api() => {
+            row.cost = None;
+            row.window_pct = None;
+            let usd = itemcosts::estimate_usd(on.items, on.built, step, size, kind, by);
+            row.estimate = Some(Estimate {
+                source: step,
+                unit: CostUnit::Dollars,
+                value: usd,
+                has_fallback,
+            });
+        }
+        _ => {
+            row.cost = None;
+            row.window_pct = None;
+            let tokens = itemcosts::estimate(on.items, on.built, step, size, kind, by);
+            row.estimate = Some(Estimate {
+                source: step,
+                unit: CostUnit::Tokens,
+                value: tokens,
+                has_fallback,
+            });
+        }
+    }
+    row.minutes = minutes_of(on.built, size, kind)
+        .or(on.usual)
+        .filter(|m| *m != 0.0);
+    if let (true, Some(b)) = (row.building, on.building) {
+        row.spent = match b.cost {
+            Ok(Cost::Units(u)) => Some(u),
+            _ => None,
+        };
+        row.ran = Some(b.ran);
+    }
+}
+
+pub fn price_on(rows: &mut [QueueRow], on: &PriceOn) {
+    for row in rows.iter_mut() {
+        let size = row.size.map_or("", Size::word);
+        let (step, has_fallback, by, record_source) = match on.settings {
+            Some(s) => {
+                let (step, has_fallback) = s.first_step(on.lane_key, "build", size, on.now);
+                let lane = s.lanes.get(on.lane_key).cloned().unwrap_or_default();
+                let by = lane.resolved(&s.by_size, step.word(), "build", size);
+                (step, has_fallback, by, true)
+            }
+            None => {
+                let by = LaneSet::default().resolved(
+                    &BySizes::default(),
+                    Step::Subscription.word(),
+                    "build",
+                    size,
+                );
+                (Step::Subscription, false, by, false)
+            }
+        };
+        price_row(row, on, step, has_fallback, (&by.0, &by.1), record_source);
+    }
+}
+
 pub fn price(
     rows: &mut [QueueRow],
     built: &[Built],
@@ -854,29 +961,21 @@ pub fn price(
     building: Option<&Building>,
     set: (&LaneSet, &BySizes),
 ) {
+    let on = PriceOn {
+        built,
+        items,
+        usual,
+        unit,
+        building,
+        settings: None,
+        lane_key: "",
+        now: Timestamp::now(),
+    };
     for row in rows.iter_mut() {
-        let (size, kind) = (
-            row.size.map_or("", Size::word),
-            row.kind.as_ref().map_or("", Kind::word),
-        );
+        let size = row.size.map_or("", Size::word);
         let by = set
             .0
             .resolved(set.1, Step::Subscription.word(), "build", size);
-        row.cost =
-            itemcosts::estimate(items, built, Step::Subscription, size, kind, (&by.0, &by.1));
-        row.window_pct = row
-            .cost
-            .zip(unit)
-            .map(|(cost, unit)| window_pct(cost, unit));
-        row.minutes = minutes_of(built, size, kind)
-            .or(usual)
-            .filter(|m| *m != 0.0);
-        if let (true, Some(b)) = (row.building, building) {
-            row.spent = match b.cost {
-                Ok(Cost::Units(u)) => Some(u),
-                _ => None,
-            };
-            row.ran = Some(b.ran);
-        }
+        price_row(row, &on, Step::Subscription, false, (&by.0, &by.1), false);
     }
 }

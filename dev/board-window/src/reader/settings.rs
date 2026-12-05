@@ -1089,6 +1089,94 @@ impl Settings {
         self.rests.get(step.word()).cloned().unwrap_or_default()
     }
 
+    pub fn first_step_for(
+        &self,
+        pick: Source,
+        stage: &str,
+        base: &SessionSettings,
+        cells: &[(Step, SessionSettings)],
+        label: &str,
+        now: jiff::Timestamp,
+    ) -> (Step, bool) {
+        let masters = crate::session::masters::Masters {
+            api: self.api_credit,
+            agy: self.antigravity_on,
+        };
+        let src = crate::session::chain::ChainSources {
+            order: self.orders.of(stage),
+            cat: &self.agy,
+            cells,
+            keys: self.agy.keys,
+        };
+        let steps = crate::session::chain::Chain::of(&src, pick, masters, base, label);
+        let now_sec = now.as_second();
+        let ready = |step: &Step| match step {
+            Step::Api => {
+                self.api_credit && !matches!(self.used_up, Ok(Some(at)) if now_sec < at + 3600)
+            }
+            Step::Agy(..) => self.antigravity_on && self.rest_of(*step).ahead(now_sec).is_none(),
+            Step::Subscription => true,
+        };
+        let picked =
+            crate::session::chain::Chain::first_ready(&steps, ready).unwrap_or(Step::Subscription);
+        let has_fallback = steps
+            .iter()
+            .skip_while(|s| **s != picked)
+            .skip(1)
+            .any(|s| *s != picked);
+        (picked, has_fallback)
+    }
+
+    pub fn first_step(
+        &self,
+        lane_key: &str,
+        stage: &str,
+        size: &str,
+        now: jiff::Timestamp,
+    ) -> (Step, bool) {
+        let key = if lane_key == "queue" { "" } else { lane_key };
+        let is_job = JOBS.iter().any(|(k, ..)| *k == key);
+        let pick = if is_job {
+            self.jobs
+                .get(key)
+                .and_then(|j| j.source.as_ref().ok().copied())
+                .unwrap_or_default()
+        } else {
+            self.lanes
+                .get(key)
+                .and_then(|l| l.source.as_ref().ok().copied())
+                .unwrap_or_default()
+        };
+        let stage_key = if is_job {
+            crate::session::chain::Chain::stage(key)
+        } else {
+            stage
+        };
+        let label = if is_job { key } else { stage };
+        let (base, cells) = if is_job {
+            if let Some(j) = self.jobs.get(key) {
+                let cells = j.cells();
+                let row = cells
+                    .iter()
+                    .find_map(|(step, cell)| (*step == Step::Subscription).then(|| cell.clone()))
+                    .unwrap_or_default();
+                (row, cells)
+            } else {
+                (SessionSettings::default(), vec![])
+            }
+        } else if let Some(lane) = self.lanes.get(key) {
+            let cells = lane.cells(&self.by_size, stage, size);
+            let row = cells
+                .iter()
+                .find_map(|(step, cell)| (*step == Step::Subscription).then(|| cell.clone()))
+                .unwrap_or_default();
+            (row, cells)
+        } else {
+            (SessionSettings::default(), vec![])
+        };
+        self.first_step_for(pick, stage_key, &base, &cells, label, now)
+    }
+
     pub fn unread(&self) -> Vec<String> {
         let mut bad: Vec<&String> = vec![];
         for l in self.lanes.values() {

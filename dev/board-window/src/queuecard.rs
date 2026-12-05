@@ -6,6 +6,7 @@ use crate::links::Links;
 use crate::parts::{fact, Fact};
 use crate::prioritypill::PriorityPill;
 use crate::read::{gate_wait, holds, Lane};
+use crate::reader::estimate::Estimate;
 use crate::reader::items::{Kind, Priority, Size};
 use crate::reader::queue::QueueRow;
 use crate::rowmenu::PRIORITY;
@@ -40,6 +41,9 @@ impl QueueCard {
             more.push(format!("Missing: {path}."));
         }
         more.push(x.takes());
+        if let Some(hover) = x.estimate.as_ref().and_then(Estimate::hover) {
+            more.push(hover);
+        }
         if let (true, Some(ran)) = (x.building, x.ran) {
             more.push(format!("Building for {ran}\u{a0}min so far."));
         }
@@ -95,8 +99,10 @@ impl QueueCard {
                 } else {
                     String::new()
                 };
+                let est = x.estimate.as_ref().map(Estimate::short).unwrap_or_default();
                 let count = x.parts.as_ref().map_or(String::new(), |p| p.words(false).0);
                 let note = [
+                    est,
                     count,
                     x.picture_words().to_string(),
                     x.after_note(&next),

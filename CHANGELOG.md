@@ -9,35 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### Update check no longer fails with a work tree error
-
-- **Fixed** Update checks no longer fail with `fatal: this operation must be run in a work tree` after a git hook restarts `prw`. `GitCli` now clears `GIT_DIR`, `GIT_WORK_TREE`, and `GIT_INDEX_FILE` before it runs `git`.
-
-### Named fields replace same-type tuples
-
-- **Changed** Nothing changes for you. 23 type aliases of same-type tuples became structs with named fields. A swap of two
-  fields is now a compile error.
-- **Added** A code check refuses a new type alias of a tuple with two or more fields of one type.
-
-### A merged PR lists the steps left to check by hand
-
-- **Added** A merged PR of yours shows "Left for you · 3 steps" under its line when its description lists steps to
-  check by hand. A fold lists them as tick boxes, in the order of the description. Ticks are kept across a restart.
-- **Added** With every step ticked the line reads "Checked by hand" and the fold closes. A PR still open shows the
-  steps in its Detail, labelled "After the merge".
-- **Changed** PR Watch reads the steps from the description it already reads. It takes a heading with "by hand" and
-  a list under it, a `By hand:` line, or a list item saying "checked by hand". A step the ticket's Local work step
-  did is left out. Nothing is written to GitHub or Jira.
-
-### Cleared the board window's shape strays
-
-- **Changed** Nothing changes for you. Six `#[allow(clippy::too_many_arguments)]` lines in the dev board are gone.
-  The shape guard counts 1 stray in `board-window` now, down from 7.
-
 ## 2026-12
 
+- [v1.399.0](changelog/v1.399.0.md) · 2026-12-05 · Update check no longer fails with a work tree error; Named fields replace same-type tuples; A merged PR lists the steps left to check by hand; Cleared the board window's shape strays
 - [v1.398.0](changelog/v1.398.0.md) · 2026-12-05 · Skills read the same on Claude Code and Antigravity; Fixed an empty row after a long code piece
 - [v1.397.0](changelog/v1.397.0.md) · 2026-12-05 · A subtask with a part by hand is offered Close on merge; A Jira list keeps its items and numbers around a code block; A ticket session may build kustomize with a flag and remove tracked files; Fixed missing session-only skill links and local work retries; PR Watch's window restarts into a new version by itself, also while hidden; One odd Jira read no longer moves a ticket to Not yours; A ticket folder that moves onto its base keeps its own commits; `prw pr-staged` refuses a base branch that is gone or whose PR merged; `prw pr-staged` refuses a base branch that is gone or whose PR merged
 - [v1.396.0](changelog/v1.396.0.md) · 2026-12-05 · `prw jira` refuses Jira wiki markup in a Markdown file; `prw jira` refuses Jira wiki markup in a Markdown file; Settings, Welcome and Usage open as a modal; Repos & rules shows each rule group as a table; My tickets shows the ticket you pick in Detail; Quitting no longer records a timer error; A solved conflict goes on whatever editor your shell names; Sessions can inspect compiled classes in Maven jars with javap; Stages arrow labels no longer overlap, and arrows cross less; The chat's message box is its bottom section again, three lines tall, growing with the text, no raw session id

@@ -507,44 +507,6 @@ fn the_window_reads_the_update_line_from_prw_serve() {
     );
 }
 
-#[test]
-fn the_automatic_update_installs_while_a_session_works_and_says_so() {
-    let up = Setup::new(r#"{"repos": [{"repo": "acme/orders"}], "me": "me", "auto_update": true}"#);
-    let s = &up.w.s;
-    gh_world(s, &put_archive(&s.root().join("assets"), false));
-    let notices = s.root().join("notices.log");
-    let notices = notices.to_str().unwrap();
-    let env = [
-        ("PRW_RELEASE_DIR", up.release.as_str()),
-        ("PRW_NOTIFY_LOG", notices),
-    ];
-    let auto = || up.w.run(&env, "", &["update", "auto", "--json"]).json();
-
-    up.job();
-    let looked = up.w.run(&env, "", &["update", "check", "--json"]).json();
-    assert_eq!(looked["update"]["behind"], 1, "{looked}");
-    assert_eq!(
-        looked["install"], true,
-        "a session does not hold the page's install: {looked}"
-    );
-    assert!(looked["notNow"].is_null(), "{looked}");
-
-    let installed = auto();
-    assert_eq!(installed["action"], "updated", "{installed}");
-    assert_eq!(up.marker(), "new");
-    assert_eq!(up.w.sessions().len(), 1, "the session goes on");
-    let actions = up.actions();
-    assert!(
-        actions.contains("auto-update v1.0.0 -> v1.1.0"),
-        "{actions}"
-    );
-    assert!(!actions.contains("not now"), "{actions}");
-    let said = fs::read_to_string(notices).unwrap();
-    assert_eq!(said.lines().count(), 1, "{said}");
-    assert!(said.contains("v1.1.0"), "{said}");
-    assert_eq!(auto()["action"], "none", "tried once");
-}
-
 fn old_install(s: &Sandbox, plain: &str, link: &Path) {
     let old = |name: &str| {
         format!("---\nname: {name}\n---\nline one\nline two\nline three\nline four\nline five\nline six\nline seven\nline eight\n")

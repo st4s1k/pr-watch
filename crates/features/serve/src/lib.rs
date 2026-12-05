@@ -21,6 +21,7 @@ mod keyspress;
 mod logacts;
 mod mergepress;
 mod once;
+pub mod parts;
 mod phone;
 mod quit;
 mod reports;
@@ -43,4 +44,5 @@ mod usagepress;
 mod welcomepress;
 
 pub use app::run;
+pub use parts::ServeParts;
 pub use quit::Serve;

@@ -5,19 +5,8 @@ use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use prw_core::action::{TicketButton, TicketWord};
-use prw_core::branches::Branches;
-use prw_core::claudecli::ClaudeCli;
 use prw_core::clock;
-use prw_core::git::Git;
-use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
-use prw_core::jira::Jira;
-use prw_core::jirarest::JiraRest;
-use prw_core::notify::HostNotifier;
 use prw_core::power::Power;
-use prw_core::programs::HostPrograms;
-use prw_core::prreads::PrReads;
-use prw_core::session::sessionhost::SessionHost;
 use serde_json::{json, Value};
 
 use crate::app::{App, Shared};
@@ -138,25 +127,23 @@ impl TicketRoutes {
 
     fn tab(shared: &Shared, read: Option<bool>) -> Value {
         if let Some(at_once) = read {
-            let jira = Jira::open(&shared.state_dir);
-            let jira = jira.as_ref().map(|jira| jira as &dyn JiraRest);
-            let sessions = SessionHost::new(&shared.state_dir);
+            let jira = shared.parts.jira();
             shared.with_db(|conn| {
                 let check = prw_tickets::Check {
                     state_dir: &shared.state_dir,
-                    sessions: &sessions,
-                    programs: &HostPrograms,
-                    claude: &ClaudeCli,
-                    notifier: &HostNotifier,
+                    sessions: shared.parts.sessions(),
+                    programs: shared.parts.programs(),
+                    claude: shared.parts.claude(),
+                    notifier: shared.parts.notifier(),
                     git: None,
                     branches: None,
                     reads: None,
                     now: clock::now(),
                 };
                 if at_once {
-                    check.read_now(conn, jira);
+                    check.read_now(conn, jira.as_deref());
                 } else {
-                    check.opened(conn, jira);
+                    check.opened(conn, jira.as_deref());
                 }
             });
         }
@@ -171,12 +158,11 @@ impl TicketRoutes {
     }
 
     fn moves(shared: &Shared, fresh: bool) -> Value {
-        let jira = Jira::open(&shared.state_dir).ok();
-        let jira = jira.as_ref().map(|jira| jira as &dyn JiraRest);
+        let jira = shared.parts.jira().ok();
         shared.with_db(|conn| {
             prw_tickets::Statuses {
                 state_dir: &shared.state_dir,
-                jira,
+                jira: jira.as_deref(),
             }
             .shown(conn, fresh)
         })
@@ -207,10 +193,10 @@ impl TicketRoutes {
         app.0
             .work(move |shared| match shared.reader() {
                 Ok(conn) => {
-                    let jira = Jira::open(&shared.state_dir).ok();
+                    let jira = shared.parts.jira().ok();
                     prw_tickets::Comments {
                         key: &key,
-                        jira: jira.as_ref().map(|jira| jira as &dyn JiraRest),
+                        jira: jira.as_deref(),
                     }
                     .listed(&conn)
                 }
@@ -224,25 +210,21 @@ impl TicketRoutes {
             .work(move |shared| {
                 let button = TicketButton::parse(word, &request);
                 let key = button.key();
-                let jira = Jira::open(&shared.state_dir);
-                let jira = jira.as_ref().map(|jira| jira as &dyn JiraRest);
-                let sessions = SessionHost::new(&shared.state_dir);
-                let git = GitCli::find().ok();
-                let github = Github::find().ok();
+                let jira = shared.parts.jira();
                 let outcome = shared.with_db(|conn| {
                     prw_tickets::Press {
                         state_dir: &shared.state_dir,
-                        sessions: &sessions,
-                        programs: &HostPrograms,
-                        claude: &ClaudeCli,
-                        notifier: &HostNotifier,
-                        git: git.as_ref().map(|git| git as &dyn Git),
-                        branches: github.as_ref().map(|gh| gh as &dyn Branches),
-                        reads: github.as_ref().map(|gh| gh as &dyn PrReads),
+                        sessions: shared.parts.sessions(),
+                        programs: shared.parts.programs(),
+                        claude: shared.parts.claude(),
+                        notifier: shared.parts.notifier(),
+                        git: shared.parts.git(),
+                        branches: shared.parts.branches(),
+                        reads: shared.parts.reads(),
                         reg: &shared.registry,
                         now: clock::now(),
                     }
-                    .run(conn, jira, button, &request["version"])
+                    .run(conn, jira.as_deref(), button, &request["version"])
                 });
                 let mut said = json!({"ok": outcome.is_ok(), "answer": Self::tab(shared, None)});
                 let line = outcome

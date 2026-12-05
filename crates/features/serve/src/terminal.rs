@@ -87,8 +87,13 @@ async fn open(State(app): State<App>, Json(request): Json<Value>) -> Response {
             &format!("{MAX_OPEN} terminals are open already: close one first"),
         );
     }
-    let (state_dir, asked) = (shared.state_dir.clone(), request.clone());
-    let found = tokio::task::spawn_blocking(move || Asked::of(&asked).running(&state_dir)).await;
+    let (state_dir, parts, asked) = (
+        shared.state_dir.clone(),
+        Arc::clone(&shared.parts),
+        request.clone(),
+    );
+    let found =
+        tokio::task::spawn_blocking(move || Asked::of(&asked).running(&state_dir, &*parts)).await;
     let (session, reopened) = match found {
         Ok(Ok(found)) => found,
         Ok(Err((code, message))) => return said(code, &message),

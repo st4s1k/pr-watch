@@ -1,11 +1,5 @@
-use prw_core::claudecli::ClaudeCli;
-use prw_core::jira::Jira;
-use prw_core::jirarest::JiraRest;
 use prw_core::log;
-use prw_core::notify::HostNotifier;
-use prw_core::programs::HostPrograms;
 use prw_core::session::client::Client;
-use prw_core::session::sessionhost::SessionHost;
 use prw_core::session::ClientError;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -52,8 +46,13 @@ impl SessionRoutes {
             .and_then(|page| page.parse().ok())
             .unwrap_or(1);
         let read = app.shared.reader().and_then(|conn| {
-            let state_dir = &app.shared.state_dir;
-            Page::sheet(state_dir, &SessionHost::new(state_dir), &conn, page).map_err(Read::from)
+            Page::sheet(
+                &app.shared.state_dir,
+                app.shared.parts.sessions(),
+                &conn,
+                page,
+            )
+            .map_err(Read::from)
         });
         match read {
             Ok(sheet) => Json(sheet).into_response(),
@@ -65,11 +64,11 @@ impl SessionRoutes {
         State(app): State<App>,
         Query(ask): Query<HashMap<String, String>>,
     ) -> Response {
-        let state_dir = app.shared.state_dir.clone();
+        let (state_dir, parts) = (app.shared.state_dir.clone(), Arc::clone(&app.shared.parts));
         let id = ask.get("id").cloned().unwrap_or_default();
         let since = ask.get("since").cloned().unwrap_or_default();
         let watched = tokio::task::spawn_blocking(move || {
-            Watched::read(&state_dir, &SessionHost::new(&state_dir), &id, &since)
+            Watched::read(&state_dir, parts.sessions(), &id, &since)
         })
         .await
         .ok()
@@ -123,7 +122,7 @@ impl SessionRoutes {
     }
 
     async fn keys(State(app): State<App>, Json(ask): Json<serde_json::Value>) -> Response {
-        let state_dir = app.shared.state_dir.clone();
+        let parts = Arc::clone(&app.shared.parts);
         let id = ask["id"].as_str().unwrap_or_default().to_string();
         let Some(keys) = ask["keys"]
             .as_str()
@@ -133,7 +132,7 @@ impl SessionRoutes {
             return Self::failed(StatusCode::BAD_REQUEST, "keys: the keys typed, as text.");
         };
         let typed = tokio::task::spawn_blocking(move || {
-            Watched::fits(&id).then(|| Client::new(&state_dir).press(&id, keys.as_bytes()))
+            Watched::fits(&id).then(|| parts.sessions().press(&id, keys.as_bytes()))
         })
         .await
         .ok()
@@ -149,7 +148,7 @@ impl SessionRoutes {
 
     pub fn end_rogue(app: &App, id: &str) -> Response {
         let sheet = app.shared.reader().and_then(|conn| {
-            View::of(&SessionHost::new(&app.shared.state_dir), &conn)
+            View::of(app.shared.parts.sessions(), &conn)
                 .sheet()
                 .map_err(Read::from)
         });
@@ -168,7 +167,7 @@ impl SessionRoutes {
                 StatusCode::CONFLICT,
                 "A session of PR Watch is not ended here.",
             ),
-            Some(_) => match Client::new(&app.shared.state_dir).end(id) {
+            Some(_) => match app.shared.parts.sessions().end(id) {
                 Ok(()) => Json(json!({"ok": true})).into_response(),
                 Err(why) => Self::failed(StatusCode::INTERNAL_SERVER_ERROR, &why.to_string()),
             },
@@ -185,18 +184,23 @@ impl SessionRoutes {
             let _ = tokio::task::spawn_blocking(move || {
                 looking.with_db(|db| {
                     let state_dir = &looking.state_dir;
-                    let sessions = SessionHost::new(state_dir);
-                    let jira = Jira::open(state_dir).ok();
-                    let jira = jira.as_ref().map(|jira| jira as &dyn JiraRest);
-                    let reaped = End::of(state_dir, &sessions, &HostPrograms, jira).reap(db);
+                    let parts = &*looking.parts;
+                    let jira = parts.jira().ok();
+                    let reaped = End::of(
+                        state_dir,
+                        parts.sessions(),
+                        parts.programs(),
+                        jira.as_deref(),
+                    )
+                    .reap(db);
                     Pulse::new(
                         db,
                         state_dir,
-                        &sessions,
-                        &HostPrograms,
-                        &ClaudeCli,
-                        &HostNotifier,
-                        jira,
+                        parts.sessions(),
+                        parts.programs(),
+                        parts.claude(),
+                        parts.notifier(),
+                        jira.as_deref(),
                     )
                     .run();
                     reaped

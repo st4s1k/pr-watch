@@ -1,15 +1,12 @@
-use prw_core::config::Settings;
+use std::sync::Arc;
 
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use prw_core::account::Account;
 use prw_core::action::SettingsButton;
-use prw_core::git::Git;
-use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
+use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
 use prw_settings::actions;
 use prw_settings::apply::Apply;
@@ -66,12 +63,11 @@ impl SettingsPress {
     }
 
     fn config(State(app): State<App>) -> Json<Value> {
-        let git = GitCli::find().ok();
-        Json(ConfigFile::of(&app.shared.state_dir).answer(git.as_ref().map(|git| git as &dyn Git)))
+        Json(ConfigFile::of(&app.shared.state_dir).answer(app.shared.parts.git()))
     }
 
     async fn save(State(app): State<App>, Json(request): Json<Value>) -> Response {
-        let (dir, lan) = (Self::state(&app), app.lan);
+        let (dir, parts, lan) = (Self::state(&app), Arc::clone(&app.shared.parts), app.lan);
         let form = if request["config"].is_object() {
             request["config"].clone()
         } else {
@@ -79,19 +75,7 @@ impl SettingsPress {
         };
         let check = request["check"] == json!(true);
         let result = Self::blocking(move || {
-            let git = GitCli::find().ok();
-            let github = Github::find().map_err(|why| why.to_string());
-            Apply::of(&dir).apply(
-                &form,
-                check,
-                lan,
-                None,
-                git.as_ref().map(|git| git as &dyn Git),
-                github
-                    .as_ref()
-                    .map(|gh| gh as &dyn Account)
-                    .map_err(String::as_str),
-            )
+            Apply::of(&dir).apply(&form, check, lan, None, parts.git(), parts.account_or())
         })
         .await;
         Self::ok_or(
@@ -103,23 +87,13 @@ impl SettingsPress {
     }
 
     fn undo_preview(State(app): State<App>) -> Json<Value> {
-        let git = GitCli::find().ok();
-        Json(Undo::of(&app.shared.state_dir).preview(git.as_ref().map(|git| git as &dyn Git)))
+        Json(Undo::of(&app.shared.state_dir).preview(app.shared.parts.git()))
     }
 
     async fn rollback(State(app): State<App>, Json(request): Json<Value>) -> Response {
-        let dir = Self::state(&app);
+        let (dir, parts) = (Self::state(&app), Arc::clone(&app.shared.parts));
         let result = Self::blocking(move || {
-            let git = GitCli::find().ok();
-            let github = Github::find().map_err(|why| why.to_string());
-            Undo::of(&dir).rollback(
-                &request,
-                git.as_ref().map(|git| git as &dyn Git),
-                github
-                    .as_ref()
-                    .map(|gh| gh as &dyn Account)
-                    .map_err(String::as_str),
-            )
+            Undo::of(&dir).rollback(&request, parts.git(), parts.account_or())
         })
         .await;
         Self::ok_or(
@@ -147,12 +121,8 @@ impl SettingsPress {
     }
 
     async fn refs_fetch(State(app): State<App>) -> Response {
-        let dir = Self::state(&app);
-        let result = Self::blocking(move || {
-            let git = GitCli::find().ok();
-            RefCommits::of(&dir, git.as_ref().map(|git| git as &dyn Git)).fetch_now()
-        })
-        .await;
+        let (dir, parts) = (Self::state(&app), Arc::clone(&app.shared.parts));
+        let result = Self::blocking(move || RefCommits::of(&dir, parts.git()).fetch_now()).await;
         Self::ok_or(
             result.unwrap_or_else(|| json!({"ok": false, "message": "the fetch did not finish"})),
             500,

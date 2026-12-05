@@ -1,7 +1,11 @@
+use std::sync::{Arc, OnceLock};
+
 use prw_core::account::Account;
 use prw_core::branches::Branches;
 use prw_core::claudecli::ClaudeCli;
 use prw_core::claudelink::ClaudeLink;
+use prw_core::clock::SystemClock;
+use prw_core::clocks::Clock;
 use prw_core::git::Git;
 use prw_core::gitcli::GitCli;
 use prw_core::github::Github;
@@ -15,89 +19,107 @@ use prw_core::prwrites::PrWrites;
 use prw_core::session::sessionhost::SessionHost;
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
-use prw_core::GitError;
+use prw_core::{GitError, GithubError};
+use prw_serve::ServeParts;
+
+type GhFinder = Box<dyn Fn() -> Result<Github, GithubError> + Send + Sync>;
+type GitFinder = Box<dyn Fn() -> Result<GitCli, GitError> + Send + Sync>;
 
 pub struct Adapters {
     state_dir: StateDir,
-    github: Result<Github, String>,
-    git: Result<GitCli, GitError>,
-    git_why: Option<String>,
+    github: OnceLock<Arc<Github>>,
+    find_gh: GhFinder,
+    github_why: String,
+    git: OnceLock<GitCli>,
+    find_git: GitFinder,
+    git_why: String,
     sessions: SessionHost,
     programs: HostPrograms,
     claude: ClaudeCli,
-    notifier: HostNotifier,
+    notifier: Arc<HostNotifier>,
+    clock: Arc<SystemClock>,
 }
 
 impl Adapters {
     pub fn new(state_dir: &StateDir) -> Adapters {
-        let github = Github::find().map_err(|why| why.to_string());
-        let git = GitCli::find();
-        let git_why = git.as_ref().err().map(ToString::to_string);
+        Self::with_finders(state_dir, Box::new(Github::find), Box::new(GitCli::find))
+    }
+
+    fn with_finders(state_dir: &StateDir, find_gh: GhFinder, find_git: GitFinder) -> Adapters {
         Adapters {
             state_dir: state_dir.clone(),
-            github,
-            git,
-            git_why,
+            github: OnceLock::new(),
+            find_gh,
+            github_why: GithubError::NoGh.to_string(),
+            git: OnceLock::new(),
+            find_git,
+            git_why: GitError::NoGit.to_string(),
             sessions: SessionHost::new(state_dir),
             programs: HostPrograms,
             claude: ClaudeCli,
-            notifier: HostNotifier,
+            notifier: Arc::new(HostNotifier),
+            clock: Arc::new(SystemClock),
+        }
+    }
+
+    fn github(&self) -> Result<&Arc<Github>, &str> {
+        if let Some(gh) = self.github.get() {
+            return Ok(gh);
+        }
+        match (self.find_gh)() {
+            Ok(gh) => Ok(self.github.get_or_init(|| Arc::new(gh))),
+            Err(_) => Err(&self.github_why),
+        }
+    }
+
+    fn git_cli(&self) -> Result<&GitCli, &str> {
+        if let Some(git) = self.git.get() {
+            return Ok(git);
+        }
+        match (self.find_git)() {
+            Ok(git) => Ok(self.git.get_or_init(|| git)),
+            Err(_) => Err(&self.git_why),
         }
     }
 
     pub fn git(&self) -> Option<&dyn Git> {
-        self.git.as_ref().ok().map(|git| git as &dyn Git)
+        self.git_cli().ok().map(|git| git as &dyn Git)
     }
 
     pub fn git_or(&self) -> Result<&dyn Git, &str> {
-        match &self.git {
-            Ok(git) => Ok(git),
-            Err(_) => Err(self.git_why.as_deref().unwrap_or("git not found")),
-        }
+        self.git_cli().map(|git| git as &dyn Git)
     }
 
     pub fn reads(&self) -> Option<&dyn PrReads> {
-        self.github.as_ref().ok().map(|gh| gh as &dyn PrReads)
+        self.github().ok().map(|gh| &**gh as &dyn PrReads)
     }
 
     pub fn reads_or(&self) -> Result<&dyn PrReads, &str> {
-        self.github
-            .as_ref()
-            .map(|gh| gh as &dyn PrReads)
-            .map_err(String::as_str)
+        self.github().map(|gh| &**gh as &dyn PrReads)
     }
 
     pub fn writes(&self) -> Option<&dyn PrWrites> {
-        self.github.as_ref().ok().map(|gh| gh as &dyn PrWrites)
+        self.github().ok().map(|gh| &**gh as &dyn PrWrites)
     }
 
     pub fn writes_or(&self) -> Result<&dyn PrWrites, &str> {
-        self.github
-            .as_ref()
-            .map(|gh| gh as &dyn PrWrites)
-            .map_err(String::as_str)
+        self.github().map(|gh| &**gh as &dyn PrWrites)
     }
 
     pub fn branches(&self) -> Option<&dyn Branches> {
-        self.github.as_ref().ok().map(|gh| gh as &dyn Branches)
+        self.github().ok().map(|gh| &**gh as &dyn Branches)
     }
 
     pub fn branches_or(&self) -> Result<&dyn Branches, &str> {
-        self.github
-            .as_ref()
-            .map(|gh| gh as &dyn Branches)
-            .map_err(String::as_str)
+        self.github().map(|gh| &**gh as &dyn Branches)
     }
 
     pub fn account(&self) -> Option<&dyn Account> {
-        self.github.as_ref().ok().map(|gh| gh as &dyn Account)
+        self.github().ok().map(|gh| &**gh as &dyn Account)
     }
 
     pub fn account_or(&self) -> Result<&dyn Account, &str> {
-        self.github
-            .as_ref()
-            .map(|gh| gh as &dyn Account)
-            .map_err(String::as_str)
+        self.github().map(|gh| &**gh as &dyn Account)
     }
 
     pub fn sessions(&self) -> &dyn Sessions {
@@ -113,7 +135,7 @@ impl Adapters {
     }
 
     pub fn notifier(&self) -> &dyn Notifier {
-        &self.notifier
+        &*self.notifier
     }
 
     pub fn jira(&self) -> Result<Jira, Fail> {
@@ -143,3 +165,83 @@ impl Adapters {
         GitCli::find().is_ok_and(|git| git.tracks(folder, name))
     }
 }
+
+impl ServeParts for Adapters {
+    fn git(&self) -> Option<&dyn Git> {
+        Adapters::git(self)
+    }
+
+    fn git_or(&self) -> Result<&dyn Git, &str> {
+        Adapters::git_or(self)
+    }
+
+    fn reads(&self) -> Option<&dyn PrReads> {
+        Adapters::reads(self)
+    }
+
+    fn reads_or(&self) -> Result<&dyn PrReads, &str> {
+        Adapters::reads_or(self)
+    }
+
+    fn writes(&self) -> Option<&dyn PrWrites> {
+        Adapters::writes(self)
+    }
+
+    fn writes_or(&self) -> Result<&dyn PrWrites, &str> {
+        Adapters::writes_or(self)
+    }
+
+    fn branches(&self) -> Option<&dyn Branches> {
+        Adapters::branches(self)
+    }
+
+    fn branches_or(&self) -> Result<&dyn Branches, &str> {
+        Adapters::branches_or(self)
+    }
+
+    fn account(&self) -> Option<&dyn Account> {
+        Adapters::account(self)
+    }
+
+    fn account_or(&self) -> Result<&dyn Account, &str> {
+        Adapters::account_or(self)
+    }
+
+    fn sessions(&self) -> &dyn Sessions {
+        Adapters::sessions(self)
+    }
+
+    fn programs(&self) -> &dyn Programs {
+        Adapters::programs(self)
+    }
+
+    fn claude(&self) -> &dyn ClaudeLink {
+        Adapters::claude(self)
+    }
+
+    fn notifier(&self) -> &dyn Notifier {
+        Adapters::notifier(self)
+    }
+
+    fn jira(&self) -> Result<Box<dyn JiraRest>, Fail> {
+        Adapters::jira(self).map(|jira| Box::new(jira) as Box<dyn JiraRest>)
+    }
+
+    fn watcher_clock(&self) -> Arc<dyn Clock> {
+        Arc::clone(&self.clock) as Arc<dyn Clock>
+    }
+
+    fn watcher_notifier(&self) -> Arc<dyn Notifier> {
+        Arc::clone(&self.notifier) as Arc<dyn Notifier>
+    }
+
+    fn watcher_account(&self) -> Option<Arc<dyn Account>> {
+        self.github()
+            .ok()
+            .map(|gh| Arc::clone(gh) as Arc<dyn Account>)
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/adapters.rs"]
+mod tests;

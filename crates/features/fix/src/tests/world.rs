@@ -92,11 +92,18 @@ impl World {
     pub fn new(name: &str) -> World {
         let folder = std::env::temp_dir().join(format!("prw-fix-{}-{name}", std::process::id()));
         let state_dir = StateDir::new(&folder);
+        std::env::set_var("HOME", &folder);
         std::env::set_var("CLAUDE_CONFIG_DIR", &folder);
         let conn = store::open(&state_dir.db()).unwrap();
         let config = json!({"me": "me", "notifications": false,
             "repos": [{"repo": "acme/orders", "name": "orders"}]});
         std::fs::write(state_dir.config(), config.to_string()).unwrap();
+        let skill = state_dir
+            .join("session-skills")
+            .join("skills")
+            .join("prw-pr-fix");
+        std::fs::create_dir_all(&skill).unwrap();
+        std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-fix\n---\n").unwrap();
         let mut reg = Registry::default();
         prw_pr::register(&mut reg);
         World {

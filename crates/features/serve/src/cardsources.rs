@@ -1,13 +1,6 @@
 use prw_chat::card::Card;
 use prw_chat::members::Members;
-use prw_core::branches::Branches;
-use prw_core::git::Git;
-use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
-use prw_core::jira::Jira;
-use prw_core::jirarest::JiraRest;
 use prw_core::log::ACTIONS;
-use prw_core::prreads::PrReads;
 use prw_core::statedir::StateDir;
 use prw_core::store;
 use prw_core::wire::{usage, Failure};
@@ -17,15 +10,17 @@ use prw_reads::jira::JiraRead;
 use prw_sessions::owner::Owner;
 use serde_json::Value;
 
+use crate::parts::ServeParts;
 use crate::quit::Serve;
 
 pub struct CardSources<'a> {
     state_dir: &'a StateDir,
+    parts: &'a dyn ServeParts,
 }
 
 impl<'a> CardSources<'a> {
-    pub fn of(state_dir: &'a StateDir) -> Self {
-        Self { state_dir }
+    pub fn of(state_dir: &'a StateDir, parts: &'a dyn ServeParts) -> Self {
+        Self { state_dir, parts }
     }
 
     fn own(&self, path: &str) -> Result<Value, Failure> {
@@ -36,32 +31,21 @@ impl<'a> CardSources<'a> {
 
 impl CardParts for CardSources<'_> {
     fn ticket(&self, key: &str) -> Result<String, Failure> {
-        let jira = Jira::open(self.state_dir);
+        let jira = self.parts.jira();
         JiraRead {
             state_dir: self.state_dir,
-            jira: jira.as_ref().map(|jira| jira as &dyn JiraRest),
+            jira: jira.as_deref(),
         }
         .facts(key)
     }
 
     fn pr(&self, repo: &str, number: &str) -> Result<String, Failure> {
-        let github = Github::find().map_err(|why| why.to_string());
-        let git = GitCli::find().map_err(|why| why.to_string());
         GitHubRead {
             state_dir: self.state_dir,
             name: repo,
-            reads: github
-                .as_ref()
-                .map(|gh| gh as &dyn PrReads)
-                .map_err(String::as_str),
-            branches: github
-                .as_ref()
-                .map(|gh| gh as &dyn Branches)
-                .map_err(String::as_str),
-            git: git
-                .as_ref()
-                .map(|git| git as &dyn Git)
-                .map_err(String::as_str),
+            reads: self.parts.reads_or(),
+            branches: self.parts.branches_or(),
+            git: self.parts.git_or(),
         }
         .facts(number)
     }
@@ -81,8 +65,7 @@ impl CardParts for CardSources<'_> {
             prs: prs.to_vec(),
             ids: Vec::new(),
         };
-        let git = GitCli::find().ok();
-        let git = git.as_ref().map(|git| git as &dyn Git);
+        let git = self.parts.git();
         let holder = keys
             .iter()
             .find_map(|key| Owner::of(key, key, "", git).holder(&conn, self.state_dir));

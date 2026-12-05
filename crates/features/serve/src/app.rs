@@ -22,6 +22,7 @@ use tokio::sync::{broadcast, watch};
 use crate::address::Address;
 use crate::error::{Read, Start};
 use crate::once::Once;
+use crate::parts::ServeParts;
 use crate::phone::Phone;
 use crate::routes::Routes;
 use crate::tasks::Tasks;
@@ -37,6 +38,7 @@ pub struct Shared {
     pub phone: Phone,
     pub terminals: Terminals,
     pub registry: Arc<Registry>,
+    pub parts: Arc<dyn ServeParts>,
     pub watcher: Arc<Watcher>,
     pub last: LastStatus,
     pub quit: watch::Sender<bool>,
@@ -56,6 +58,7 @@ impl App {
         state_dir: &StateDir,
         registry: Arc<Registry>,
         checker: Arc<dyn Check>,
+        parts: Arc<dyn ServeParts>,
         app: Arc<crate::appwatch::AppWatch>,
         after_listen: Box<dyn FnOnce() + Send>,
     ) -> Result<(), prw_core::wire::Failure> {
@@ -73,7 +76,15 @@ impl App {
         }));
         let (hub, _) = broadcast::channel(64);
         let (quit, mut quit_heard) = watch::channel(false);
-        let watcher = Watcher::new(state_dir.clone(), Arc::clone(&registry), checker);
+        let lookup = Arc::clone(&parts);
+        let watcher = Watcher::with_parts(
+            state_dir.clone(),
+            Arc::clone(&registry),
+            checker,
+            parts.watcher_clock(),
+            parts.watcher_notifier(),
+            Arc::new(move || lookup.watcher_account()),
+        );
         let shared = Arc::new(Shared {
             token: token.clone(),
             state_dir: state_dir.clone(),
@@ -82,6 +93,7 @@ impl App {
             phone: Phone::default(),
             terminals: Terminals::default(),
             registry,
+            parts,
             watcher: Arc::clone(&watcher),
             last: LastStatus::default(),
             quit,
@@ -215,6 +227,7 @@ pub fn run(
     args: &Args,
     registry: Arc<Registry>,
     checker: Arc<dyn Check>,
+    parts: Arc<dyn ServeParts>,
     after_listen: Box<dyn FnOnce() + Send>,
 ) -> Reply {
     App::settle();
@@ -231,7 +244,14 @@ pub fn run(
         .build()
         .map_err(|why| usage(Start::NoRuntime(why)))?;
     let app = crate::appwatch::AppWatch::from_args(args);
-    runtime.block_on(App::serve(state_dir, registry, checker, app, after_listen))?;
+    runtime.block_on(App::serve(
+        state_dir,
+        registry,
+        checker,
+        parts,
+        app,
+        after_listen,
+    ))?;
     runtime.shutdown_timeout(Duration::from_secs(2));
     Ok(String::new())
 }

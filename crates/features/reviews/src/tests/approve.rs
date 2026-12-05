@@ -21,7 +21,7 @@ fn offered(w: &mut World, head: &str) {
     Claim::offer(&mut w.conn, KEY, Some(head)).unwrap();
 }
 
-fn press(w: &mut World, writes: Result<&dyn PrWrites, &GithubError>, head: &str) -> (u16, Value) {
+fn press(w: &mut World, writes: Result<&dyn PrWrites, &str>, head: &str) -> (u16, Value) {
     w.ctx(|state_dir, _, _, ctx| {
         Approve::of(state_dir, writes)
             .press(ctx, &json!({"repo": "orders", "pr": 301, "head": head}))
@@ -87,7 +87,8 @@ fn an_approval_github_refuses_keeps_the_offer_and_says_why() {
 fn with_no_gh_the_press_says_its_line_and_keeps_the_offer() {
     let mut w = World::new("approve-no-gh");
     offered(&mut w, "h301");
-    let (code, said) = press(&mut w, Err(&GithubError::NoGh), "h301");
+    let why = GithubError::NoGh.to_string();
+    let (code, said) = press(&mut w, Err(&why), "h301");
     assert_eq!(code, 502);
     assert_eq!(
         said["message"],

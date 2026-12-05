@@ -4,13 +4,10 @@ use std::time::{Duration, Instant};
 
 use prw_core::account::Account;
 use prw_core::action::LoopButton;
-use prw_core::clock::SystemClock;
 use prw_core::clocks::Clock;
 use prw_core::config::Settings;
 use prw_core::daily::Daily;
-use prw_core::github::Github;
 use prw_core::notifier::Notifier;
-use prw_core::notify::HostNotifier;
 use prw_core::power::Power;
 use prw_core::statedir::StateDir;
 use prw_core::table::Registry;
@@ -43,13 +40,15 @@ struct Mark {
     reviewing: Reviewing,
 }
 
+pub type AccountLookup = Arc<dyn Fn() -> Option<Arc<dyn Account>> + Send + Sync>;
+
 pub struct Watcher {
     state_dir: StateDir,
     registry: Arc<Registry>,
     checker: Arc<dyn Check>,
     clock: Arc<dyn Clock>,
     notifier: Arc<dyn Notifier>,
-    account: Option<Arc<dyn Account>>,
+    account: AccountLookup,
     off: AtomicBool,
     asked: AtomicBool,
     wake: Notify,
@@ -72,25 +71,13 @@ fn answer_within() -> Duration {
 }
 
 impl Watcher {
-    pub fn new(
-        state_dir: StateDir,
-        registry: Arc<Registry>,
-        checker: Arc<dyn Check>,
-    ) -> Arc<Watcher> {
-        let (clock, notifier) = (Arc::new(SystemClock), Arc::new(HostNotifier));
-        let account = Github::find()
-            .ok()
-            .map(|github| Arc::new(github) as Arc<dyn Account>);
-        Self::with_parts(state_dir, registry, checker, clock, notifier, account)
-    }
-
-    fn with_parts(
+    pub fn with_parts(
         state_dir: StateDir,
         registry: Arc<Registry>,
         checker: Arc<dyn Check>,
         clock: Arc<dyn Clock>,
         notifier: Arc<dyn Notifier>,
-        account: Option<Arc<dyn Account>>,
+        account: AccountLookup,
     ) -> Arc<Watcher> {
         Arc::new(Watcher {
             off: AtomicBool::new(Power::of(&state_dir).is_off()),
@@ -186,8 +173,9 @@ impl Watcher {
         self.asked.store(false, Ordering::SeqCst);
         let (state_dir, checker) = (self.state_dir.clone(), Arc::clone(&self.checker));
         let (clock, notifier) = (Arc::clone(&self.clock), Arc::clone(&self.notifier));
-        let account = self.account.clone();
+        let account = Arc::clone(&self.account);
         let mut work = tokio::task::spawn_blocking(move || {
+            let account = account();
             Outcome::run(
                 &state_dir,
                 &*checker,

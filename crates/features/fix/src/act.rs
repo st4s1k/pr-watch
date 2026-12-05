@@ -85,7 +85,7 @@ impl Act<'_> {
         }
     }
 
-    fn each(ctx: &mut Ctx, fixes: Fixes) -> Result<(), Failure> {
+    pub(crate) fn each(ctx: &mut Ctx, fixes: Fixes) -> Result<(), Failure> {
         let blocked = unblocked::Blocked {
             state_dir: fixes.state_dir,
             git: fixes.git,

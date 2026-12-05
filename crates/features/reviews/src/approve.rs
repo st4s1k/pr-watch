@@ -2,7 +2,6 @@ use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
 use prw_core::prwrites::PrWrites;
 use prw_core::statedir::StateDir;
-use prw_core::GithubError;
 use prw_pr::engine::Ctx;
 use serde_json::{json, Value};
 
@@ -11,11 +10,11 @@ use crate::lock::Lock;
 
 pub struct Approve<'a> {
     state_dir: &'a StateDir,
-    writes: Result<&'a dyn PrWrites, &'a GithubError>,
+    writes: Result<&'a dyn PrWrites, &'a str>,
 }
 
 impl<'a> Approve<'a> {
-    pub fn of(state_dir: &'a StateDir, writes: Result<&'a dyn PrWrites, &'a GithubError>) -> Self {
+    pub fn of(state_dir: &'a StateDir, writes: Result<&'a dyn PrWrites, &'a str>) -> Self {
         Self { state_dir, writes }
     }
 

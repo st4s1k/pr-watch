@@ -51,7 +51,9 @@ impl ButtonWords<'_> {
         let change = Change::of(&conn, &button);
         let switch = button.switch().is_some();
         let mut ctx = self.app.ctx(&mut conn);
-        let Some((ok, body)) = CardButtons::run(&mut ctx, self.app.state_dir(), button) else {
+        let Some((ok, body)) =
+            CardButtons::run(&mut ctx, self.app.state_dir(), self.app.adapters(), button)
+        else {
             return Err(usage("that button is not a press of a card"));
         };
         if ok {

@@ -92,3 +92,7 @@ impl Tally {
         Some(format!("{:02}:{:02}", minutes / 60, minutes % 60))
     }
 }
+
+#[cfg(test)]
+#[path = "tests/waiting.rs"]
+mod tests;

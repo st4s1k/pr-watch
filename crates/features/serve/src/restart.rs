@@ -1,31 +1,36 @@
 use prw_core::open::Window;
+use prw_core::programs::Programs;
 use prw_core::statedir::StateDir;
-use std::process::{Command, Stdio};
 
 use crate::error::Restart;
 
-pub struct NextServe<'a>(&'a StateDir);
+pub struct NextServe<'a> {
+    state_dir: &'a StateDir,
+    programs: &'a dyn Programs,
+}
 
 impl<'a> NextServe<'a> {
-    pub fn of(state_dir: &'a StateDir) -> Self {
-        Self(state_dir)
+    pub fn of(state_dir: &'a StateDir, programs: &'a dyn Programs) -> Self {
+        Self {
+            state_dir,
+            programs,
+        }
     }
 
-    #[allow(clippy::disallowed_methods)]
     pub fn start(&self, reopen: Option<Window>) -> Result<(), Restart> {
-        let program = std::env::current_exe().map_err(Restart::NoOwnPlace)?;
-        let mut command = Command::new(program);
-        command
-            .arg("serve")
-            .arg("--state-dir")
-            .arg(self.0)
-            .arg("--restarted")
-            .args(reopen.iter().flat_map(|window| ["--reopen", window.word()]))
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null());
-        #[cfg(unix)]
-        std::os::unix::process::CommandExt::process_group(&mut command, 0);
-        command.spawn().map(|_| ()).map_err(Restart::NotStarted)
+        let mut args = vec![
+            "serve".into(),
+            "--state-dir".into(),
+            self.state_dir.display().to_string(),
+            "--restarted".into(),
+        ];
+        if let Some(window) = reopen {
+            args.push("--reopen".into());
+            args.push(window.word().into());
+        }
+        self.programs
+            .prw(&args)
+            .map(|_| ())
+            .map_err(Restart::NotStarted)
     }
 }

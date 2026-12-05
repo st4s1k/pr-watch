@@ -238,7 +238,7 @@
     "tuple_args": 0
   },
   "serve": {
-    "allow_lines": 6,
+    "allow_lines": 5,
     "collection_aliases": 0,
     "context_first": 0,
     "fat_libs": 0,

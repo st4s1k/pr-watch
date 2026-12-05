@@ -5,9 +5,11 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use prw_core::account::Account;
 use prw_core::action::SettingsButton;
 use prw_core::git::Git;
 use prw_core::gitcli::GitCli;
+use prw_core::github::Github;
 use prw_core::statedir::StateDir;
 use prw_settings::actions;
 use prw_settings::apply::Apply;
@@ -64,7 +66,8 @@ impl SettingsPress {
     }
 
     fn config(State(app): State<App>) -> Json<Value> {
-        Json(ConfigFile::of(&app.shared.state_dir).answer())
+        let git = GitCli::find().ok();
+        Json(ConfigFile::of(&app.shared.state_dir).answer(git.as_ref().map(|git| git as &dyn Git)))
     }
 
     async fn save(State(app): State<App>, Json(request): Json<Value>) -> Response {
@@ -75,7 +78,22 @@ impl SettingsPress {
             json!({})
         };
         let check = request["check"] == json!(true);
-        let result = Self::blocking(move || Apply::of(&dir).apply(&form, check, lan, None)).await;
+        let result = Self::blocking(move || {
+            let git = GitCli::find().ok();
+            let github = Github::find().map_err(|why| why.to_string());
+            Apply::of(&dir).apply(
+                &form,
+                check,
+                lan,
+                None,
+                git.as_ref().map(|git| git as &dyn Git),
+                github
+                    .as_ref()
+                    .map(|gh| gh as &dyn Account)
+                    .map_err(String::as_str),
+            )
+        })
+        .await;
         Self::ok_or(
             result.unwrap_or_else(
                 || json!({"ok": false, "errors": {"_": "the save did not finish"}}),
@@ -85,12 +103,25 @@ impl SettingsPress {
     }
 
     fn undo_preview(State(app): State<App>) -> Json<Value> {
-        Json(Undo::of(&app.shared.state_dir).preview())
+        let git = GitCli::find().ok();
+        Json(Undo::of(&app.shared.state_dir).preview(git.as_ref().map(|git| git as &dyn Git)))
     }
 
     async fn rollback(State(app): State<App>, Json(request): Json<Value>) -> Response {
         let dir = Self::state(&app);
-        let result = Self::blocking(move || Undo::of(&dir).rollback(&request)).await;
+        let result = Self::blocking(move || {
+            let git = GitCli::find().ok();
+            let github = Github::find().map_err(|why| why.to_string());
+            Undo::of(&dir).rollback(
+                &request,
+                git.as_ref().map(|git| git as &dyn Git),
+                github
+                    .as_ref()
+                    .map(|gh| gh as &dyn Account)
+                    .map_err(String::as_str),
+            )
+        })
+        .await;
         Self::ok_or(
             result
                 .unwrap_or_else(|| json!({"ok": false, "message": "the rollback did not finish"})),

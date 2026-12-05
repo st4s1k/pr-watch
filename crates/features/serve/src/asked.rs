@@ -1,4 +1,6 @@
 use axum::http::StatusCode;
+use prw_core::jira::Jira;
+use prw_core::jirarest::JiraRest;
 use prw_core::prkey::PrKey;
 use prw_core::programs::HostPrograms;
 use prw_core::session::client::Client;
@@ -60,14 +62,21 @@ impl<'a> Asked<'a> {
         if session.state != "ended" && Client::new(state_dir).info(&session.host).is_ok() {
             return Ok((session, false));
         }
-        Launcher::of(state_dir, &SessionHost::new(state_dir), &HostPrograms)
-            .resume(&session.id)
-            .map_err(|why| {
-                refuse(
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    &format!("The session did not reopen: {why}"),
-                )
-            })?;
+        let jira = Jira::open(state_dir).ok();
+        Launcher::resume_only(
+            state_dir,
+            &SessionHost::new(state_dir),
+            &HostPrograms,
+            jira.as_ref().map(|jira| jira as &dyn JiraRest),
+            &session.id,
+            "",
+        )
+        .map_err(|why| {
+            refuse(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("The session did not reopen: {why}"),
+            )
+        })?;
         Ok((session, true))
     }
 }

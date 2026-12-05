@@ -1,4 +1,5 @@
 use crate::Error;
+use prw_core::jirarest::JiraRest;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
@@ -21,6 +22,7 @@ pub struct Event<'a> {
     state_dir: &'a StateDir,
     sessions: &'a dyn Sessions,
     programs: &'a dyn Programs,
+    jira: Option<&'a dyn JiraRest>,
     id: &'a str,
 }
 
@@ -29,12 +31,14 @@ impl<'a> Event<'a> {
         state_dir: &'a StateDir,
         sessions: &'a dyn Sessions,
         programs: &'a dyn Programs,
+        jira: Option<&'a dyn JiraRest>,
         id: &'a str,
     ) -> Self {
         Self {
             state_dir,
             sessions,
             programs,
+            jira,
             id,
         }
     }
@@ -157,7 +161,8 @@ impl<'a> Event<'a> {
             Done::keep(&mut conn, id, session.kind, &hook, at)?;
         }
         if word == "stop" && session.done_since(&conn)? {
-            End::of(state_dir, self.sessions, self.programs).close(&mut conn, &session)?;
+            End::of(state_dir, self.sessions, self.programs, self.jira)
+                .close(&mut conn, &session)?;
         }
         Ok(format!("{id}: {word}\n"))
     }
@@ -168,7 +173,7 @@ impl<'a> Event<'a> {
             ..Change::default()
         };
         if session.done_since(conn)? || session.restarted {
-            Worked::of(self.state_dir).log(conn, session, None);
+            Worked::of(self.state_dir).log(conn, self.jira, session, None);
             Images::of(self.state_dir, self.programs).prune();
             let over = Change {
                 state: Some(Session::Ended),
@@ -181,8 +186,14 @@ impl<'a> Event<'a> {
             ..gone
         };
         Record::change(conn, &session.id, &again, at)?;
-        Launcher::of(self.state_dir, self.sessions, self.programs)
-            .resume(&session.id)
-            .inspect_err(|_| drop(Record::set_state(conn, &session.id, Session::Ended)))
+        Launcher::resume_only(
+            self.state_dir,
+            self.sessions,
+            self.programs,
+            self.jira,
+            &session.id,
+            "",
+        )
+        .inspect_err(|_| drop(Record::set_state(conn, &session.id, Session::Ended)))
     }
 }

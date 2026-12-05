@@ -1,6 +1,5 @@
 use prw_core::clock;
 use prw_core::prkey::PrKey;
-use prw_core::session::sessionhost::SessionHost;
 use prw_core::wire::{self, refused, usage, Args, Reply};
 use prw_errors::{Record, Report};
 use serde_json::json;
@@ -41,7 +40,7 @@ impl ErrorWords<'_> {
             .send(state_dir)
             .ok_or_else(|| usage("the error could not be kept in pr-watch.db"))?;
         if let (Some(session), Ok(conn)) = (prw_errors::Report::session(), self.app.open()) {
-            prw_reviews::Reported::of(state_dir, &SessionHost::new(state_dir))
+            prw_reviews::Reported::of(state_dir, self.app.adapters().sessions())
                 .told(&conn, &session, &record.id, text);
         }
         Ok(if args.json() {
@@ -116,9 +115,23 @@ impl ErrorWords<'_> {
     }
 
     pub fn health(&self) -> Reply {
-        let found = prw_health::Health::check(self.app.state_dir(), self.app.registry(), |dir| {
-            prw_updates::Updates::of(dir).failure()
-        });
+        let adapters = self.app.adapters();
+        let found = prw_health::Health::check(
+            self.app.state_dir(),
+            self.app.registry(),
+            adapters.account_or(),
+            adapters.sessions(),
+            |dir| {
+                prw_updates::Updates::of(
+                    dir,
+                    adapters.git(),
+                    adapters.branches(),
+                    adapters.programs(),
+                    adapters.notifier(),
+                )
+                .failure()
+            },
+        );
         let answer = if self.args.json() {
             wire::json(found.json())
         } else {

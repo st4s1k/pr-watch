@@ -2,7 +2,6 @@ use std::path::Path;
 
 use prw_core::claimed;
 use prw_core::git::Git;
-use prw_core::gitcli::GitCli;
 use prw_core::keep;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
@@ -17,14 +16,16 @@ pub struct Owner<'a> {
     pub key: &'a str,
     pub ticket: &'a str,
     pub branch: &'a str,
+    pub git: Option<&'a dyn Git>,
 }
 
 impl<'a> Owner<'a> {
-    pub fn of(key: &'a str, ticket: &'a str, branch: &'a str) -> Self {
+    pub fn of(key: &'a str, ticket: &'a str, branch: &'a str, git: Option<&'a dyn Git>) -> Self {
         Self {
             key,
             ticket,
             branch,
+            git,
         }
     }
 
@@ -43,10 +44,10 @@ impl<'a> Owner<'a> {
         if keys.iter().any(|key| Self::names(&one.name, key)) {
             return true;
         }
-        let Ok(git) = GitCli::find() else {
+        let Some(git) = self.git else {
             return false;
         };
-        let Some(there) = Yours::of(state_dir, &git).repo_of(&one.folder) else {
+        let Some(there) = Yours::of(state_dir, git).repo_of(&one.folder) else {
             return false;
         };
         git.current_branch(Path::new(&one.folder))

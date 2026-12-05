@@ -1,4 +1,5 @@
-use prw_core::claudecli::ClaudeCli;
+use prw_core::claudelink::ClaudeLink;
+use prw_core::git::Git;
 use prw_core::log;
 use prw_core::statedir::StateDir;
 use prw_pr::engine::Ctx;
@@ -11,6 +12,8 @@ pub(crate) struct Told<'a> {
     pub state_dir: &'a StateDir,
     pub key: &'a str,
     pub picture: &'a Picture,
+    pub git: Option<&'a dyn Git>,
+    pub claude: &'a dyn ClaudeLink,
 }
 
 impl Told<'_> {
@@ -61,7 +64,8 @@ impl Told<'_> {
 
     fn holder(&self, ctx: &Ctx) -> Option<Listed> {
         let picture = self.picture;
-        Owner::of(self.key, &picture.ticket, &picture.branch).holder(ctx.conn, self.state_dir)
+        Owner::of(self.key, &picture.ticket, &picture.branch, self.git)
+            .holder(ctx.conn, self.state_dir)
     }
 
     fn pr(&self) -> (&str, &str) {
@@ -83,7 +87,7 @@ impl Told<'_> {
             key,
             ids: &ids,
             one,
-            link: &ClaudeCli,
+            link: self.claude,
         }
         .send(ctx, text);
         if sent {

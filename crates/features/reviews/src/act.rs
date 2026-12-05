@@ -1,17 +1,15 @@
+use prw_core::branches::Branches;
 use prw_core::check::Round;
-use prw_core::claudecli::ClaudeCli;
+use prw_core::claudelink::ClaudeLink;
 use prw_core::git::Git;
-use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
-use prw_core::jira::Jira;
 use prw_core::jirarest::JiraRest;
-use prw_core::notify::HostNotifier;
+use prw_core::notifier::Notifier;
 use prw_core::pass::PassEvent;
 use prw_core::prkey::PrKey;
-use prw_core::programs::HostPrograms;
+use prw_core::programs::Programs;
+use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::session::env;
-use prw_core::session::sessionhost::SessionHost;
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::table::Who;
@@ -48,52 +46,62 @@ use crate::view::View;
 
 pub const NOT_STARTED: &str = "notstarted";
 
+pub struct RunParts<'a> {
+    pub reads: Option<&'a dyn PrReads>,
+    pub writes: Option<&'a dyn PrWrites>,
+    pub branches: Option<&'a dyn Branches>,
+    pub git: Option<&'a dyn Git>,
+    pub jira: Option<&'a dyn JiraRest>,
+    pub sessions: &'a dyn Sessions,
+    pub programs: &'a dyn Programs,
+    pub claude: &'a dyn ClaudeLink,
+    pub notifier: &'a dyn Notifier,
+}
+
 pub struct Act;
 
 const LACKING_SOURCE: &str = "background reviews";
 
 impl Act {
-    pub(crate) fn run(round: &mut Round) {
+    pub fn run(round: &mut Round, parts: &RunParts<'_>) {
         let (state_dir, offline) = (round.state_dir, round.offline());
         let ctx = &mut Ctx::of(round);
-        let host = SessionHost::new(state_dir);
-        let start = Start::of(state_dir, &host, &HostPrograms, &ClaudeCli, &HostNotifier);
+        let start = Start::of(
+            state_dir,
+            parts.sessions,
+            parts.programs,
+            parts.claude,
+            parts.notifier,
+        );
         let close = start.close();
         Self::lacking(state_dir);
-        let github = Github::find();
-        match &github {
-            Ok(github) => {
-                SessionWords::new(
-                    state_dir,
-                    github,
-                    github,
-                    github,
-                    None,
-                    &HostPrograms,
-                    &close,
-                )
-                .sweep(ctx);
-            }
-            Err(why) => log::action(&format!("review: the locks are not swept: {why}")),
+        if let (Some(reads), Some(writes), Some(branches)) =
+            (parts.reads, parts.writes, parts.branches)
+        {
+            SessionWords::new(
+                state_dir,
+                reads,
+                writes,
+                branches,
+                None,
+                parts.programs,
+                &close,
+            )
+            .sweep(ctx);
         }
-        let writes = github.as_ref().ok().map(|github| github as &dyn PrWrites);
-        let jira = Jira::open(state_dir).ok();
-        let jira = jira.as_ref().map(|jira| jira as &dyn JiraRest);
-        let git = GitCli::find().ok();
-        let git = git.as_ref().map(|git| git as &dyn Git);
         let done = close
             .run(ctx)
-            .and_then(|()| Self::settle(ctx, state_dir, &host))
-            .and_then(|()| TicketPrint::of(jira).watch(ctx))
-            .and_then(|()| RefsChange::watch(ctx, state_dir, git))
+            .and_then(|()| Self::settle(ctx, state_dir, parts.sessions, parts.programs, parts.jira))
+            .and_then(|()| TicketPrint::of(parts.jira).watch(ctx))
+            .and_then(|()| RefsChange::watch(ctx, state_dir, parts.git))
             .and_then(|()| TextPass::watch(ctx))
-            .and_then(|()| Clear::of(writes).run(ctx, state_dir))
+            .and_then(|()| Clear::of(parts.writes).run(ctx, state_dir))
             .and_then(|()| Kind::look(ctx, state_dir))
             .and_then(|()| Self::discover(ctx, state_dir, &close))
             .and_then(|()| start.next(ctx))
             .and_then(|()| {
                 if offline {
-                    NetCut::run(ctx, &Screen::of(&host))
+                    NetCut::run(ctx, &Screen::of(parts.sessions))
                 } else {
                     Ok(())
                 }
@@ -104,17 +112,25 @@ impl Act {
         }
     }
 
-    pub(crate) fn sweep_old_guard(round: &mut Round) {
-        if let Ok(github) = Github::find() {
-            OldGuard::of(&github, &github).sweep(round);
+    pub fn sweep_old_guard(
+        round: &mut Round,
+        reads: Option<&dyn PrReads>,
+        writes: Option<&dyn PrWrites>,
+    ) {
+        if let (Some(reads), Some(writes)) = (reads, writes) {
+            OldGuard::of(reads, writes).sweep(round);
         }
     }
 
-    pub fn offline(ctx: &mut Ctx, state_dir: &StateDir) {
-        let host = SessionHost::new(state_dir);
-        let close = Close::of(state_dir, &host, &HostPrograms);
-        let done =
-            NetCut::run(ctx, &Screen::of(&host)).and_then(|()| View::write(ctx, state_dir, &close));
+    pub fn offline(
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        sessions: &dyn Sessions,
+        programs: &dyn Programs,
+    ) {
+        let close = Close::of(state_dir, sessions, programs);
+        let done = NetCut::run(ctx, &Screen::of(sessions))
+            .and_then(|()| View::write(ctx, state_dir, &close));
         if let Err(why) = done {
             log::action(&format!("review: {}", why.line));
         }
@@ -124,9 +140,15 @@ impl Act {
         ReviewPass::keys_in(ctx, "queued").map_or(0, |keys| keys.len())
     }
 
-    fn settle(ctx: &mut Ctx, state_dir: &StateDir, sessions: &dyn Sessions) -> Result<(), Failure> {
-        let _ = End::of(state_dir, sessions, &HostPrograms).reap(ctx.conn);
-        let hung = Hung::of(state_dir, sessions, &HostPrograms);
+    fn settle(
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        sessions: &dyn Sessions,
+        programs: &dyn Programs,
+        jira: Option<&dyn JiraRest>,
+    ) -> Result<(), Failure> {
+        let _ = End::of(state_dir, sessions, programs, jira).reap(ctx.conn);
+        let hung = Hung::of(state_dir, sessions, programs);
         PlanLimit::run(ctx, state_dir, &Screen::of(sessions), &hung)?;
         hung.run(ctx)?;
         for state in ["running", "paused"] {

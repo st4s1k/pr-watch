@@ -1,4 +1,3 @@
-use prw_core::check::Place;
 use prw_core::door::{self, Machine, MoveRow, Moved};
 use prw_core::pass::{Pass, PassEvent};
 use prw_core::state::table_of;
@@ -14,11 +13,9 @@ use prw_pr::jobs::Job;
 use prw_pr::picture::Mark;
 use prw_pr::request::PullRequest;
 
-use crate::act::Act;
 use crate::claim::Claim;
 use crate::closes::Close;
 use crate::plan::PlanLimit;
-use crate::reread::Reread;
 use crate::runs::{Ended, How, Runs};
 use crate::wrongs::Wrongs;
 
@@ -366,9 +363,6 @@ impl ReviewPass<'_> {
 
 pub fn register(registry: &mut Registry) {
     registry.add(table());
-    registry.add_step(Place::Cards, Act::sweep_old_guard);
-    registry.add_step(Place::Cards, Reread::run);
-    registry.add_step(Place::Reviews, Act::run);
 }
 
 fn table() -> TableDef {

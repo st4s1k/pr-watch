@@ -24,7 +24,7 @@ impl Line {
     pub(crate) fn listed(
         state_dir: &StateDir,
         problems: &[Problem],
-        update_warning: crate::health::UpdateWarning,
+        update_warning: impl FnOnce(&StateDir) -> Option<String>,
     ) -> Vec<Line> {
         let found = |id: &str| problems.iter().any(|p| p.id == id);
         let settings = Settings::of(state_dir);

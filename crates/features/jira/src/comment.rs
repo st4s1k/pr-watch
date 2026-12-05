@@ -1,4 +1,3 @@
-use prw_core::github::Github;
 use prw_core::jira::adf;
 use prw_core::prreads::PrReads;
 use prw_core::statedir::StateDir;
@@ -28,8 +27,7 @@ impl Comment<'_> {
     pub(crate) fn run(word: &Word, key: &str, file: &str) -> Reply {
         let args = word.args();
         let text = Wiki::read(file)?;
-        let github = Github::find().ok();
-        let reads = github.as_ref().map(|github| github as &dyn PrReads);
+        let reads = word.reads();
         let (update, reply_to) = (args.flag("--update"), args.flag("--reply-to"));
         let body = Self::draft(&text, reads, update.is_none() && reply_to.is_none());
         let dry_run = args.has("--dry-run");
@@ -38,7 +36,7 @@ impl Comment<'_> {
         }
         let jira = word.open()?;
         Comment {
-            tracker: &JiraTracker::of(&jira),
+            tracker: &JiraTracker::of(jira),
             state_dir: word.state_dir(),
             key,
             update,

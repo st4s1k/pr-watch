@@ -2606,14 +2606,8 @@ mod table_walk {
         let mut registry = Registry::default();
         prw_pr::register(&mut registry);
         prw_tickets::register(&mut registry);
-        prw_chat::register(&mut registry);
-        prw_errors::register(&mut registry);
         prw_sessions::register(&mut registry);
-        prw_push::register(&mut registry);
-        prw_rebase::register(&mut registry);
-        prw_fix::register(&mut registry);
         prw_reviews::register(&mut registry);
-        prw_merge::register(&mut registry);
         registry
     }
 

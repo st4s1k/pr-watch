@@ -1,20 +1,19 @@
 use prw_core::check::Round;
 use prw_core::keep;
-use prw_core::session::sessionhost::SessionHost;
+use prw_core::sessions::Sessions;
 use prw_errors::Report;
 
 use crate::view::View;
 
-pub(crate) struct Rogue;
+pub struct Rogue;
 
 impl Rogue {
     const SOURCE: &str = "rogue sessions";
     const SEEN: &str = "rogue-seen";
 
-    pub(crate) fn check(round: &mut Round) {
+    pub fn check(round: &mut Round, sessions: &dyn Sessions) {
         let (conn, state_dir) = (&mut *round.conn, round.state_dir);
-        let sessions = SessionHost::new(state_dir);
-        let Ok(sheet) = View::of(&sessions, conn).sheet() else {
+        let Ok(sheet) = View::of(sessions, conn).sheet() else {
             return;
         };
         let mut found: Vec<String> = sheet

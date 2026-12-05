@@ -1,6 +1,7 @@
 use crate::Error;
 use std::path::Path;
 
+use prw_core::jirarest::JiraRest;
 use prw_core::prkey::PrKey;
 use prw_core::programs::Programs;
 use prw_core::session::{env, start, Kind};
@@ -17,6 +18,7 @@ pub struct Mine<'a> {
     state_dir: &'a StateDir,
     sessions: &'a dyn Sessions,
     programs: &'a dyn Programs,
+    jira: Option<&'a dyn JiraRest>,
     folder: &'a Path,
     prompt: &'a str,
 }
@@ -26,6 +28,7 @@ impl<'a> Mine<'a> {
         state_dir: &'a StateDir,
         sessions: &'a dyn Sessions,
         programs: &'a dyn Programs,
+        jira: Option<&'a dyn JiraRest>,
         folder: &'a Path,
         prompt: &'a str,
     ) -> Self {
@@ -33,6 +36,7 @@ impl<'a> Mine<'a> {
             state_dir,
             sessions,
             programs,
+            jira,
             folder,
             prompt,
         }
@@ -77,7 +81,7 @@ impl<'a> Mine<'a> {
     fn launch(&self, wanted: Record, ticket: &str) -> Result<String, Error> {
         let (state_dir, folder, prompt) = (self.state_dir, self.folder, self.prompt);
         let mut conn = store::open(&state_dir.db())?;
-        End::of(state_dir, self.sessions, self.programs).reap(&mut conn)?;
+        End::of(state_dir, self.sessions, self.programs, self.jira).reap(&mut conn)?;
         let claude = env::claude()?;
         let now = clock::now();
         let pr = wanted.pr.clone();

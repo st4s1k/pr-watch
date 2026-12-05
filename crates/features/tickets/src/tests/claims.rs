@@ -189,7 +189,9 @@ mod own_task {
 mod siblings {
     use super::*;
     use mockall::predicate::eq;
+    use prw_core::claudelink::MockClaudeLink;
     use prw_core::door::Call;
+    use prw_core::notifier::MockNotifier;
     use prw_core::programs::MockPrograms;
     use prw_core::session::ClientError;
     use prw_core::sessions::MockSessions;
@@ -251,10 +253,15 @@ mod siblings {
         let (path, state_dir, mut conn, reg) = world();
         let sessions = MockSessions::new();
         let programs = MockPrograms::new();
+        let claude = MockClaudeLink::new();
+        let notifier = MockNotifier::new();
         Claims {
             state_dir: &state_dir,
             sessions: &sessions,
             programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
             git: None,
             branches: None,
             reads: None,
@@ -275,10 +282,15 @@ mod siblings {
         let (path, state_dir, mut conn, reg) = world();
         let sessions = MockSessions::new();
         let programs = MockPrograms::new();
+        let claude = MockClaudeLink::new();
+        let notifier = MockNotifier::new();
         Claims {
             state_dir: &state_dir,
             sessions: &sessions,
             programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
             git: None,
             branches: None,
             reads: None,
@@ -352,10 +364,15 @@ mod siblings {
             .expect_docker_prune()
             .returning(|_| Ok(String::new()));
 
+        let claude = MockClaudeLink::new();
+        let notifier = MockNotifier::new();
         Claims {
             state_dir: &state_dir,
             sessions: &sessions,
             programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
             git: None,
             branches: None,
             reads: None,
@@ -415,10 +432,15 @@ mod siblings {
 
         let sessions = MockSessions::new();
         let programs = MockPrograms::new();
+        let claude = MockClaudeLink::new();
+        let notifier = MockNotifier::new();
         Claims {
             state_dir: &state_dir,
             sessions: &sessions,
             programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
             git: None,
             branches: None,
             reads: None,
@@ -441,8 +463,10 @@ mod own_and_give_back {
 
     use mockall::predicate::eq;
     use prw_core::branches::MockBranches;
+    use prw_core::claudelink::MockClaudeLink;
     use prw_core::door::{Call, Kept};
     use prw_core::git::MockGit;
+    use prw_core::notifier::MockNotifier;
     use prw_core::programs::MockPrograms;
     use prw_core::session::{ClientError, Kind};
     use prw_core::sessions::MockSessions;
@@ -552,10 +576,15 @@ mod own_and_give_back {
         programs
             .expect_docker_prune()
             .returning(|_| Ok(String::new()));
+        let claude = MockClaudeLink::new();
+        let notifier = MockNotifier::new();
         let claims = Claims {
             state_dir: &dir,
             sessions: &sessions,
             programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
             git: None,
             branches: None,
             reads: None,
@@ -596,6 +625,9 @@ mod own_and_give_back {
             state_dir: &dir,
             sessions: &sessions,
             programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
             git: None,
             branches: None,
             reads: None,
@@ -621,10 +653,15 @@ mod own_and_give_back {
         plan_ticket(&mut conn, &reg, "PRJ-3");
         let sessions = MockSessions::new();
         let programs = MockPrograms::new();
+        let claude = MockClaudeLink::new();
+        let notifier = MockNotifier::new();
         let claims = Claims {
             state_dir: &dir,
             sessions: &sessions,
             programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
             git: None,
             branches: None,
             reads: None,
@@ -671,10 +708,15 @@ mod own_and_give_back {
         plan_ticket(&mut conn, &reg, "PRJ-2121");
         let sessions = MockSessions::new();
         let programs = MockPrograms::new();
+        let claude = MockClaudeLink::new();
+        let notifier = MockNotifier::new();
         let claims = Claims {
             state_dir: &dir,
             sessions: &sessions,
             programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
             git: None,
             branches: None,
             reads: None,
@@ -714,10 +756,15 @@ mod own_and_give_back {
         let mut sessions = MockSessions::new();
         sessions.expect_start().times(0);
         let programs = MockPrograms::new();
+        let claude = MockClaudeLink::new();
+        let notifier = MockNotifier::new();
         let claims = Claims {
             state_dir: &dir,
             sessions: &sessions,
             programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
             git: None,
             branches: None,
             reads: None,
@@ -770,10 +817,15 @@ mod own_and_give_back {
         plan_ticket(&mut conn, &reg, "PRJ-2121");
         let sessions = MockSessions::new();
         let programs = MockPrograms::new();
+        let claude = MockClaudeLink::new();
+        let notifier = MockNotifier::new();
         let claims = Claims {
             state_dir: &dir,
             sessions: &sessions,
             programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
             git: None,
             branches: None,
             reads: None,
@@ -869,10 +921,15 @@ mod own_and_give_back {
             .returning(|_| Ok(String::new()));
         let git = MockGit::new();
         let branches = MockBranches::new();
+        let claude = MockClaudeLink::new();
+        let notifier = MockNotifier::new();
         let claims = Claims {
             state_dir: &dir,
             sessions: &sessions,
             programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
             git: Some(&git),
             branches: Some(&branches),
             reads: None,

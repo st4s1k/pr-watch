@@ -1,7 +1,9 @@
 use std::path::PathBuf;
 
 use mockall::predicate::eq;
+use prw_core::claudelink::MockClaudeLink;
 use prw_core::door::Call;
+use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::session::{ClientError, Kind};
 use prw_core::sessions::MockSessions;
@@ -31,6 +33,7 @@ fn build_by_itself_builds_a_ready_plan_inside_the_working_hours_only() {
     let _ = std::fs::remove_dir_all(&path);
     std::fs::create_dir_all(&path).unwrap();
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    std::env::set_var("HOME", &path);
     std::env::set_var("CLAUDE_CONFIG_DIR", path.join("claude"));
     let dir = StateDir::new(&path);
     std::fs::write(
@@ -111,10 +114,15 @@ fn build_by_itself_builds_a_ready_plan_inside_the_working_hours_only() {
     let skill = dir.session_skills().join("skills/prw-pr-implement");
     std::fs::create_dir_all(&skill).unwrap();
     std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
     let run = TicketRun {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
         git: None,
         branches: None,
         reads: None,
@@ -178,10 +186,15 @@ fn plan_by_itself_skips_in_progress_ticket_when_origin_has_a_branch_naming_it() 
         .times(1)
         .returning(|_, _| Ok(vec!["feat/PRJ-20".into()]));
 
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
     let run = TicketRun {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
         git: None,
         branches: Some(&branches),
         reads: None,
@@ -199,9 +212,11 @@ mod plan_by_itself {
     use std::path::PathBuf;
 
     use prw_core::branches::MockBranches;
+    use prw_core::claudelink::MockClaudeLink;
     use prw_core::door::Call;
     use prw_core::git::MockGit;
     use prw_core::keep;
+    use prw_core::notifier::MockNotifier;
     use prw_core::programs::MockPrograms;
     use prw_core::sessions::MockSessions;
     use prw_core::store;
@@ -301,10 +316,15 @@ mod plan_by_itself {
         programs
             .expect_find()
             .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
+        let claude = MockClaudeLink::new();
+        let notifier = MockNotifier::new();
         let run = TicketRun {
             state_dir: &dir,
             sessions: &sessions,
             programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
             git: Some(&git),
             branches: Some(&branches),
             reads: None,
@@ -396,10 +416,15 @@ mod plan_by_itself {
         programs
             .expect_find()
             .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
+        let claude = MockClaudeLink::new();
+        let notifier = MockNotifier::new();
         let run = TicketRun {
             state_dir: &dir,
             sessions: &sessions,
             programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
             git: Some(&git),
             branches: Some(&branches),
             reads: None,
@@ -451,10 +476,15 @@ mod plan_by_itself {
         programs
             .expect_find()
             .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
+        let claude = MockClaudeLink::new();
+        let notifier = MockNotifier::new();
         let run = TicketRun {
             state_dir: &dir,
             sessions: &sessions,
             programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
             git: Some(&git),
             branches: Some(&branches),
             reads: None,

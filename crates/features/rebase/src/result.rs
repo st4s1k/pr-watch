@@ -2,7 +2,7 @@ use prw_core::clock;
 use prw_core::config::Settings;
 use prw_core::keep;
 use prw_core::log;
-use prw_core::session::sessionhost::SessionHost;
+use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::wire::Failure;
 use prw_pr::engine::Ctx;
@@ -71,6 +71,7 @@ impl Last {
     pub fn skipped(
         ctx: &mut Ctx,
         state_dir: &StateDir,
+        sessions: &dyn Sessions,
         picture: &Picture,
         skip: &Skip,
     ) -> Result<(), Failure> {
@@ -89,7 +90,7 @@ impl Last {
             "PR Watch did not rebase {}: {}, {again}",
             picture.key, skip.text
         );
-        Self::tell_ticket(ctx, state_dir, picture, &line);
+        Self::tell_ticket(ctx, state_dir, sessions, picture, &line);
         Ok(())
     }
 
@@ -103,7 +104,13 @@ impl Last {
             && last.main == picture.tip)
     }
 
-    fn tell_ticket(ctx: &Ctx, state_dir: &StateDir, picture: &Picture, line: &str) {
+    fn tell_ticket(
+        ctx: &Ctx,
+        state_dir: &StateDir,
+        sessions: &dyn Sessions,
+        picture: &Picture,
+        line: &str,
+    ) {
         let key = picture.key.as_str();
         let Some(session) = Record::of_ticket(ctx.conn, &picture.ticket)
             .ok()
@@ -122,8 +129,7 @@ impl Last {
         {
             return;
         }
-        if let Err(why) = Sender::new(state_dir, &SessionHost::new(state_dir)).send(&session, line)
-        {
+        if let Err(why) = Sender::new(state_dir, sessions).send(&session, line) {
             log::action(&format!(
                 "{key}: the session {} was not told of the rebase: {why}",
                 session.id
@@ -133,7 +139,12 @@ impl Last {
 }
 
 impl Rebased<'_> {
-    pub fn keep(self, ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
+    pub fn keep(
+        self,
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        sessions: &dyn Sessions,
+    ) -> Result<(), Failure> {
         let (key, head) = (self.picture.key.as_str(), self.picture.head.as_str());
         let mut last = Last::started(ctx, key, head, self.onto);
         last.state = "rebased".into();
@@ -146,7 +157,7 @@ impl Rebased<'_> {
         let from = last.pushes.len().saturating_sub(PUSHES);
         last.pushes.drain(..from);
         Last::put(ctx, key, &last)?;
-        Last::tell_ticket(ctx, state_dir, self.picture, &self.told);
+        Last::tell_ticket(ctx, state_dir, sessions, self.picture, &self.told);
         Ok(())
     }
 }

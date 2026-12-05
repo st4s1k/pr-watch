@@ -1,7 +1,8 @@
+use prw_core::branches::Branches;
 use prw_core::checkouts::Checkouts;
 use prw_core::config::Settings;
-use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
+use prw_core::git::Git;
+use prw_core::prreads::PrReads;
 use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Failure};
@@ -13,6 +14,9 @@ use crate::prtext::PrText;
 pub struct GitHubRead<'a> {
     pub state_dir: &'a StateDir,
     pub name: &'a str,
+    pub reads: Result<&'a dyn PrReads, &'a str>,
+    pub branches: Result<&'a dyn Branches, &'a str>,
+    pub git: Result<&'a dyn Git, &'a str>,
 }
 
 impl<'a> GitHubRead<'a> {
@@ -39,20 +43,16 @@ impl<'a> GitHubRead<'a> {
             })
     }
 
-    fn github() -> Result<Github, Failure> {
-        Github::find().map_err(usage)
-    }
-
     fn text(
         &self,
         read: impl FnOnce(&PrText) -> Result<String, Failure>,
     ) -> Result<String, Failure> {
         let repo = self.repo()?;
-        let github = Self::github()?;
+        let reads = self.reads.map_err(usage)?;
         read(&PrText {
             name: self.name,
             repo: &repo,
-            reads: &github,
+            reads,
         })
     }
 
@@ -61,12 +61,12 @@ impl<'a> GitHubRead<'a> {
         read: impl FnOnce(&CodeText) -> Result<String, Failure>,
     ) -> Result<String, Failure> {
         let repo = self.repo()?;
-        let git = GitCli::find().map_err(usage)?;
-        let github = Self::github()?;
+        let git = self.git.map_err(usage)?;
+        let branches = self.branches.map_err(usage)?;
         read(&CodeText {
             repo: &repo,
-            git: &git,
-            checkouts: Checkouts::new(self.state_dir, &git, &github),
+            git,
+            checkouts: Checkouts::new(self.state_dir, git, branches),
         })
     }
 
@@ -86,18 +86,25 @@ impl<'a> GitHubRead<'a> {
         self.text(|text| text.job(id, file))
     }
 
-    pub fn prs(state_dir: &'a StateDir, which: &'a str) -> Result<String, Failure> {
+    pub fn prs(
+        state_dir: &'a StateDir,
+        which: &'a str,
+        branches: Result<&'a dyn Branches, &'a str>,
+    ) -> Result<String, Failure> {
         let repos: Vec<Repo> = if which == "all" {
             Settings::of(state_dir).watched()
         } else {
             vec![Self {
                 state_dir,
                 name: which,
+                reads: Err(""),
+                branches,
+                git: Err(""),
             }
             .repo()?]
         };
-        let github = Self::github()?;
-        OpenPrs { branches: &github }.text(&repos)
+        let branches = branches.map_err(usage)?;
+        OpenPrs { branches }.text(&repos)
     }
 
     pub fn pr_range(&self, n: &str, old: &str, new: &str) -> Result<String, Failure> {

@@ -90,7 +90,7 @@ impl Ended<'_> {
         now: i64,
     ) -> Vec<String> {
         let state_dir = self.state_dir;
-        let _ = End::of(state_dir, run.sessions, run.programs).reap(conn);
+        let _ = End::of(state_dir, run.sessions, run.programs, run.jira).reap(conn);
         let auto = Auto { state_dir };
         let mut lines = Vec::new();
         for key in read::all(data).iter().filter_map(|row| row["key"].as_str()) {

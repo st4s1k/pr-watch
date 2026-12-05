@@ -36,7 +36,7 @@ impl<'a> Row<'a> {
         let jira = word.open()?;
         let conn = store::open(&word.state_dir().db()).map_err(usage)?;
         let row = Row {
-            tracker: &JiraTracker::of(&jira),
+            tracker: &JiraTracker::of(jira),
             conn: &conn,
             key,
             pr,

@@ -1,8 +1,4 @@
 use prw_core::action::{Parsed, ReviewQueue};
-use prw_core::claudecli::ClaudeCli;
-use prw_core::notify::HostNotifier;
-use prw_core::programs::HostPrograms;
-use prw_core::session::sessionhost::SessionHost;
 use prw_core::wire::{refused, Reply};
 use prw_reviews::{Press, Said};
 use std::fmt::Write as _;
@@ -26,8 +22,14 @@ impl ReviewWords<'_> {
         let mut conn = self.app.open()?;
         let mut ctx = self.app.ctx(&mut conn);
         let state_dir = self.app.state_dir();
-        let host = SessionHost::new(state_dir);
-        let press = Press::of(state_dir, &host, &HostPrograms, &ClaudeCli, &HostNotifier);
+        let adapters = self.app.adapters();
+        let press = Press::of(
+            state_dir,
+            adapters.sessions(),
+            adapters.programs(),
+            adapters.claude(),
+            adapters.notifier(),
+        );
         match said? {
             ReviewQueue::Now(pr) => Self::line(press.now(&mut ctx, &pr)),
             ReviewQueue::Stop(pr) => Self::line(press.stop(&mut ctx, &pr)),

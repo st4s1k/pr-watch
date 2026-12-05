@@ -1,12 +1,16 @@
+use prw_core::branches::Branches;
 use prw_core::filelock::FileLock;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use std::path::{Path, PathBuf};
 
 use prw_core::git::{said, Git};
-use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
+use prw_core::jirarest::JiraRest;
 use prw_core::keep;
+use prw_core::programs::Programs;
+use prw_core::prreads::PrReads;
+use prw_core::prwrites::PrWrites;
+use prw_core::sessions::Sessions;
 use prw_core::table::Who;
 use prw_core::wire::{refused, usage, Failure};
 use prw_pr::engine::{Answer, Ctx, STAGED_UNREAD};
@@ -34,6 +38,7 @@ struct Ends<'a> {
     state_dir: &'a StateDir,
     key: &'a str,
     job: &'a str,
+    git: &'a dyn Git,
 }
 
 impl Ends<'_> {
@@ -42,6 +47,7 @@ impl Ends<'_> {
             state_dir,
             key,
             job,
+            git,
         } = self;
         if let Some((_, word)) = STAGERS
             .iter()
@@ -51,7 +57,7 @@ impl Ends<'_> {
         }
         let picture = ctx.picture(key).ok()?;
         (job.starts_with("conflict-")
-            && Owner::of(key, &picture.ticket, &picture.branch)
+            && Owner::of(key, &picture.ticket, &picture.branch, Some(*git))
                 .held(ctx.conn, state_dir)
                 .is_some())
         .then_some("solved")
@@ -80,10 +86,18 @@ pub struct Stage<'a> {
 }
 
 impl<'a> Stage<'a> {
-    pub fn of(git: &'a GitCli, github: &'a Github) -> Stage<'a> {
+    pub fn of(
+        git: &'a dyn Git,
+        writes: &'a dyn PrWrites,
+        reads: &'a dyn PrReads,
+        branches: &'a dyn Branches,
+        sessions: &'a dyn Sessions,
+        programs: &'a dyn Programs,
+        jira: Option<&'a dyn JiraRest>,
+    ) -> Stage<'a> {
         Stage {
             git,
-            push: Push::of(git, github, github),
+            push: Push::of(git, writes, reads, branches, sessions, programs, jira),
         }
     }
 
@@ -103,10 +117,11 @@ impl<'a> Stage<'a> {
             state_dir,
             key: &key,
             job: &job,
+            git: self.git,
         };
         let Some(word) = ends.word(ctx) else {
             let held = ctx.picture(&key).ok().and_then(|picture| {
-                Owner::of(&key, &picture.ticket, &picture.branch)
+                Owner::of(&key, &picture.ticket, &picture.branch, Some(self.git))
                     .nothing_to(ctx.conn, state_dir, "stage")
             });
             return Err(refused(held.unwrap_or_else(|| {

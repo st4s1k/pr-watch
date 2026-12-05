@@ -3,11 +3,9 @@ use std::io::{IsTerminal, Read};
 use std::path::PathBuf;
 
 use prw_cards::Card;
-use prw_core::gitcli::GitCli;
-use prw_core::programs::HostPrograms;
+use prw_core::jirarest::JiraRest;
 use prw_core::session::attach::Attach;
 use prw_core::session::client::Client;
-use prw_core::session::sessionhost::SessionHost;
 use prw_core::session::start;
 use prw_core::session::start::Launch;
 use prw_core::session::Kind;
@@ -73,9 +71,8 @@ impl SessionsWords<'_> {
     }
 
     pub fn list(&self) -> Reply {
-        let (state_dir, conn) = (self.app.state_dir(), self.app.open()?);
-        let hosts = SessionHost::new(state_dir);
-        let view = View::of(&hosts, &conn);
+        let conn = self.app.open()?;
+        let view = View::of(self.app.adapters().sessions(), &conn);
         let sessions = if self.args.has("--all") {
             view.sheet()
         } else {
@@ -132,9 +129,18 @@ impl SessionsWords<'_> {
             pass: Pass::Full,
         };
         let state_dir = self.app.state_dir();
-        let started = Launcher::of(state_dir, &SessionHost::new(state_dir), &HostPrograms)
-            .start(&job)
-            .map_err(usage)?;
+        let adapters = self.app.adapters();
+        let jira = adapters.jira().ok();
+        let started = Launcher::of(
+            state_dir,
+            adapters.sessions(),
+            adapters.programs(),
+            adapters.claude(),
+            adapters.notifier(),
+            jira.as_ref().map(|jira| jira as &dyn JiraRest),
+        )
+        .start(&job)
+        .map_err(usage)?;
         let (result, id, text) = match &started {
             Started::Started(id) => ("started", id.as_str(), format!("session {id} started\n")),
             Started::Has(id) => (
@@ -151,9 +157,16 @@ impl SessionsWords<'_> {
 
     pub fn tell(&self, pr: &str, text: &str) -> Reply {
         let (state_dir, mut conn) = (self.app.state_dir(), self.app.open()?);
-        End::of(state_dir, &SessionHost::new(state_dir), &HostPrograms)
-            .reap(&mut conn)
-            .map_err(usage)?;
+        let adapters = self.app.adapters();
+        let jira = adapters.jira().ok();
+        End::of(
+            state_dir,
+            adapters.sessions(),
+            adapters.programs(),
+            jira.as_ref().map(|jira| jira as &dyn JiraRest),
+        )
+        .reap(&mut conn)
+        .map_err(usage)?;
         let session = Record::of_pr(&conn, pr)
             .map_err(usage)?
             .ok_or_else(|| refused(format!("no session holds {pr}")))?;
@@ -168,11 +181,20 @@ impl SessionsWords<'_> {
         let session = Record::get(&conn, id)
             .map_err(usage)?
             .ok_or_else(|| refused(format!("no session {id} is kept")))?;
-        let sessions = SessionHost::new(state_dir);
-        let end = End::of(state_dir, &sessions, &HostPrograms);
+        let adapters = self.app.adapters();
+        let jira = adapters.jira().ok();
+        let jira = jira.as_ref().map(|jira| jira as &dyn JiraRest);
+        let end = End::of(state_dir, adapters.sessions(), adapters.programs(), jira);
         let went = end.close(&mut conn, &session).and_then(|()| {
             end.wait_gone(&session.host, std::time::Duration::from_secs(30));
-            Launcher::of(state_dir, &sessions, &HostPrograms).resume_with(id, text)
+            Launcher::resume_only(
+                state_dir,
+                adapters.sessions(),
+                adapters.programs(),
+                jira,
+                id,
+                text,
+            )
         });
         if let Err(why) = &went {
             let mut error = prw_errors::Report::new(
@@ -189,9 +211,17 @@ impl SessionsWords<'_> {
 
     pub fn event(&self, id: &str, word: &str) -> Reply {
         let state_dir = self.app.state_dir();
-        Event::of(state_dir, &SessionHost::new(state_dir), &HostPrograms, id)
-            .apply(word, &Self::hook_input())
-            .map_err(usage)
+        let adapters = self.app.adapters();
+        let jira = adapters.jira().ok();
+        Event::of(
+            state_dir,
+            adapters.sessions(),
+            adapters.programs(),
+            jira.as_ref().map(|jira| jira as &dyn JiraRest),
+            id,
+        )
+        .apply(word, &Self::hook_input())
+        .map_err(usage)
     }
 
     pub fn session_start(&self) -> Reply {
@@ -206,21 +236,19 @@ impl SessionsWords<'_> {
                 done.path.display()
             ));
         }
-        let Ok(git) = GitCli::find() else {
+        let Some(git) = self.app.adapters().git() else {
             return Ok(String::new());
         };
-        Ok(
-            Yours::of(state_dir, &git).hook(&Self::hook_input(), |conn| {
-                let cards = Card::all(conn, self.app.registry()).ok()?;
-                Some(
-                    cards
-                        .into_iter()
-                        .filter(Card::open)
-                        .map(Self::open_pr)
-                        .collect(),
-                )
-            }),
-        )
+        Ok(Yours::of(state_dir, git).hook(&Self::hook_input(), |conn| {
+            let cards = Card::all(conn, self.app.registry()).ok()?;
+            Some(
+                cards
+                    .into_iter()
+                    .filter(Card::open)
+                    .map(Self::open_pr)
+                    .collect(),
+            )
+        }))
     }
 
     fn open_pr(card: Card) -> OpenPr {

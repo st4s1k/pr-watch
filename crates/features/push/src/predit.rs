@@ -4,6 +4,7 @@ use std::path::Path;
 use prw_core::branches::Branches;
 use prw_core::caller::Caller;
 use prw_core::changed::Changed;
+use prw_core::git::Git;
 use prw_core::github::Edit;
 use prw_core::prkey::PrKey;
 use prw_core::prreads::PrReads;
@@ -41,6 +42,7 @@ pub struct Ask<'a, 'c> {
     pub branches: &'a dyn Branches,
     pub writes: &'a dyn PrWrites,
     pub reads: &'a dyn PrReads,
+    pub git: Option<&'a dyn Git>,
 }
 
 pub struct Done {
@@ -158,7 +160,7 @@ impl Ask<'_, '_> {
             };
         }
         let picture = self.ctx.picture(key)?;
-        Owner::of(key, &picture.ticket, &picture.branch)
+        Owner::of(key, &picture.ticket, &picture.branch, self.git)
             .session(self.ctx.conn, self.state_dir)
             .filter(|_| picture.mine)
             .map(Asker::Yours)

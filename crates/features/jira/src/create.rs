@@ -248,7 +248,7 @@ impl Create<'_> {
         let (summary, text) = (title.0.trim().to_string(), unwrap(title.1));
         let jira = word.open()?;
         Create {
-            rest: &jira,
+            rest: jira,
             project,
             kind,
             sibling,

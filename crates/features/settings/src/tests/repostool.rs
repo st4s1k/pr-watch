@@ -18,7 +18,7 @@ fn saved(state_dir: &StateDir) -> Value {
 }
 
 fn press(state_dir: &StateDir, request: &Value) -> (u16, Value) {
-    ReposTool::of(state_dir, None).press(request)
+    ReposTool::of(state_dir, None, Err("no gh")).press(request)
 }
 
 fn team() -> Value {
@@ -57,7 +57,7 @@ fn rows(view: &Value, key: &str) -> Vec<(String, String)> {
 #[test]
 fn the_view_lists_the_repos_the_groups_and_the_rules_by_kind_with_the_highest_first() {
     let state_dir = world("view", &team());
-    let view = ReposTool::of(&state_dir, None).answer();
+    let view = ReposTool::of(&state_dir, None, Err("no gh")).answer();
     assert_eq!(view["host"], json!("github.com"));
     assert_eq!(view["review_off"], json!(false));
     let names: Vec<_> = view["repos"]
@@ -91,7 +91,7 @@ fn the_view_lists_the_repos_the_groups_and_the_rules_by_kind_with_the_highest_fi
 #[test]
 fn a_rule_moves_only_beside_a_rule_of_its_kind() {
     let state_dir = world("flags", &team());
-    let view = ReposTool::of(&state_dir, None).answer();
+    let view = ReposTool::of(&state_dir, None, Err("no gh")).answer();
     let authors = view["rules"]["groups"][1]["rows"]
         .as_array()
         .unwrap()
@@ -109,7 +109,7 @@ fn a_rule_moves_only_beside_a_rule_of_its_kind() {
 #[test]
 fn the_grid_words_each_cell_and_its_tone() {
     let state_dir = world("grid", &team());
-    let grid = ReposTool::of(&state_dir, None).answer()["grid"].clone();
+    let grid = ReposTool::of(&state_dir, None, Err("no gh")).answer()["grid"].clone();
     let cell = &grid["cells"][0][0];
     assert!(
         cell["label"].as_str().is_some_and(|l| !l.is_empty()),
@@ -343,7 +343,7 @@ fn a_press_that_is_not_one_is_refused() {
 #[test]
 fn a_rule_not_kept_yet_has_its_levels_and_switches_on_default() {
     let state_dir = world("blank", &team());
-    let blank = ReposTool::of(&state_dir, None).answer()["rules"]["blank"].clone();
+    let blank = ReposTool::of(&state_dir, None, Err("no gh")).answer()["rules"]["blank"].clone();
     assert_eq!(
         blank["levels"][0],
         json!({"v": "", "l": "default", "on": true})
@@ -420,8 +420,8 @@ fn fetch_now_answers_500_with_the_failure_and_200_when_all_fetched() {
     failing.expect_default_branch().returning(|_| "main".into());
     failing.expect_resolve().returning(|_, _| None);
 
-    let (code, answer) =
-        ReposTool::of(&ref_world.state_dir, Some(&failing)).press(&json!({"do": "refs.fetch"}));
+    let (code, answer) = ReposTool::of(&ref_world.state_dir, Some(&failing), Err("no gh"))
+        .press(&json!({"do": "refs.fetch"}));
     assert_eq!(code, 500, "{answer}");
     assert_eq!(answer["ok"], json!(false));
     assert_eq!(
@@ -438,8 +438,8 @@ fn fetch_now_answers_500_with_the_failure_and_200_when_all_fetched() {
     good.expect_resolve()
         .returning(|_, _| Some("11111112222222".into()));
 
-    let (code, answer) =
-        ReposTool::of(&ref_world.state_dir, Some(&good)).press(&json!({"do": "refs.fetch"}));
+    let (code, answer) = ReposTool::of(&ref_world.state_dir, Some(&good), Err("no gh"))
+        .press(&json!({"do": "refs.fetch"}));
     assert_eq!(code, 200, "{answer}");
     assert_eq!(answer["ok"], json!(true));
     assert_eq!(answer["message"], json!("fetched 1 reference repo"));

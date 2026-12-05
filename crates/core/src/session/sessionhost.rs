@@ -6,17 +6,19 @@ use super::{ClientError, StartError};
 use crate::sessions::Sessions;
 use crate::statedir::StateDir;
 
-pub struct SessionHost<'a> {
-    state: &'a StateDir,
+pub struct SessionHost {
+    state: StateDir,
 }
 
-impl<'a> SessionHost<'a> {
-    pub fn new(state: &'a StateDir) -> Self {
-        Self { state }
+impl SessionHost {
+    pub fn new(state: &StateDir) -> Self {
+        Self {
+            state: state.clone(),
+        }
     }
 }
 
-impl Sessions for SessionHost<'_> {
+impl Sessions for SessionHost {
     fn start<'a>(
         &self,
         id: &str,
@@ -24,35 +26,35 @@ impl Sessions for SessionHost<'_> {
         setup: &Setup,
         command: &[String],
     ) -> Result<(), StartError> {
-        Launch::new(self.state).start(id, job, setup, command)
+        Launch::new(&self.state).start(id, job, setup, command)
     }
 
     fn send(&self, id: &str, text: &str) -> Result<(), ClientError> {
-        Client::new(self.state).send(id, text)
+        Client::new(&self.state).send(id, text)
     }
 
     fn press(&self, id: &str, keys: &[u8]) -> Result<(), ClientError> {
-        Client::new(self.state).press(id, keys)
+        Client::new(&self.state).press(id, keys)
     }
 
     fn screen(&self, id: &str) -> Result<Value, ClientError> {
-        Client::new(self.state).screen(id)
+        Client::new(&self.state).screen(id)
     }
 
     fn screen_since(&self, id: &str, since: &str) -> Result<Value, ClientError> {
-        Client::new(self.state).screen_with_history(id, since)
+        Client::new(&self.state).screen_with_history(id, since)
     }
 
     fn info(&self, id: &str) -> Result<Value, ClientError> {
-        Client::new(self.state).info(id)
+        Client::new(&self.state).info(id)
     }
 
     fn end(&self, id: &str) -> Result<(), ClientError> {
-        Client::new(self.state).end(id)
+        Client::new(&self.state).end(id)
     }
 
     fn list(&self) -> Vec<Value> {
-        Client::new(self.state).list()
+        Client::new(&self.state).list()
     }
 }
 

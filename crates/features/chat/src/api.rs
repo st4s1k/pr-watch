@@ -1,4 +1,6 @@
 use prw_core::chat::Chat;
+use prw_core::claudelink::ClaudeLink;
+use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
@@ -16,6 +18,8 @@ pub struct Api<'a> {
     state_dir: &'a StateDir,
     sessions: &'a dyn Sessions,
     programs: &'a dyn Programs,
+    claude: &'a dyn ClaudeLink,
+    notifier: &'a dyn Notifier,
     conn: &'a mut Connection,
     now: i64,
     card: &'a str,
@@ -26,6 +30,8 @@ impl<'a> Api<'a> {
         state_dir: &'a StateDir,
         sessions: &'a dyn Sessions,
         programs: &'a dyn Programs,
+        claude: &'a dyn ClaudeLink,
+        notifier: &'a dyn Notifier,
         conn: &'a mut Connection,
         now: i64,
     ) -> Self {
@@ -33,6 +39,8 @@ impl<'a> Api<'a> {
             state_dir,
             sessions,
             programs,
+            claude,
+            notifier,
             conn,
             now,
             card: "",
@@ -72,8 +80,15 @@ impl<'a> Api<'a> {
         if !extra.is_empty() {
             Origin::keep_first(self.conn, &chat.id, extra);
             if !known || chat.state == "stopped" && ChatSession::live(self.conn, &chat).is_none() {
-                let session = ChatSession::of(self.state_dir, self.sessions, self.programs, &chat)
-                    .with_card(self.card);
+                let session = ChatSession::of(
+                    self.state_dir,
+                    self.sessions,
+                    self.programs,
+                    self.claude,
+                    self.notifier,
+                    &chat,
+                )
+                .with_card(self.card);
                 let _ = session.start(self.conn, self.now);
             }
         }
@@ -92,8 +107,15 @@ impl<'a> Api<'a> {
         if text.trim().is_empty() && offered.is_empty() && !again {
             return Self::answer(400, "There is nothing to send.");
         }
-        let session = ChatSession::of(self.state_dir, self.sessions, self.programs, &chat)
-            .with_card(self.card);
+        let session = ChatSession::of(
+            self.state_dir,
+            self.sessions,
+            self.programs,
+            self.claude,
+            self.notifier,
+            &chat,
+        )
+        .with_card(self.card);
         if text.trim().is_empty() && offered.is_empty() {
             return match session.ensure(self.conn, self.now) {
                 Ok(_) => (
@@ -139,8 +161,15 @@ impl<'a> Api<'a> {
             key: request["key"].as_str().unwrap_or(source),
             context: action["context"].clone(),
         };
-        let session = ChatSession::of(self.state_dir, self.sessions, self.programs, &chat)
-            .with_card(self.card);
+        let session = ChatSession::of(
+            self.state_dir,
+            self.sessions,
+            self.programs,
+            self.claude,
+            self.notifier,
+            &chat,
+        )
+        .with_card(self.card);
         match Widget::new(self.conn, &chat, self.now).act(&session, press) {
             Ok(added) => (200, json!({"ok": true, "messages": added})),
             Err(why) => Self::answer(409, why.line.trim_end()),
@@ -166,8 +195,15 @@ impl<'a> Api<'a> {
             Ok(chat) => chat,
             Err(missing) => return missing,
         };
-        match ChatSession::of(self.state_dir, self.sessions, self.programs, &chat)
-            .stop(self.conn, self.now)
+        match ChatSession::of(
+            self.state_dir,
+            self.sessions,
+            self.programs,
+            self.claude,
+            self.notifier,
+            &chat,
+        )
+        .stop(self.conn, self.now)
         {
             Ok(()) => (
                 200,
@@ -182,8 +218,15 @@ impl<'a> Api<'a> {
             Ok(chat) => chat,
             Err(missing) => return missing,
         };
-        match ChatSession::of(self.state_dir, self.sessions, self.programs, &chat)
-            .close(self.conn, self.now)
+        match ChatSession::of(
+            self.state_dir,
+            self.sessions,
+            self.programs,
+            self.claude,
+            self.notifier,
+            &chat,
+        )
+        .close(self.conn, self.now)
         {
             Ok(()) => (
                 200,
@@ -198,8 +241,15 @@ impl<'a> Api<'a> {
             Ok(chat) => chat,
             Err(missing) => return missing,
         };
-        if let Err(why) = ChatSession::of(self.state_dir, self.sessions, self.programs, &chat)
-            .close(self.conn, self.now)
+        if let Err(why) = ChatSession::of(
+            self.state_dir,
+            self.sessions,
+            self.programs,
+            self.claude,
+            self.notifier,
+            &chat,
+        )
+        .close(self.conn, self.now)
         {
             return Self::answer(409, &why.to_string());
         }

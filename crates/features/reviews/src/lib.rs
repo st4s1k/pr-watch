@@ -55,7 +55,7 @@ mod time;
 mod view;
 mod wrongs;
 
-pub use act::Act;
+pub use act::{Act, RunParts};
 pub use approve::Approve;
 pub use checkspass::ChecksPass;
 pub use closes::Close;
@@ -70,6 +70,7 @@ pub use mine::PrivateReview;
 pub use pass::{register, ReviewPass};
 pub use press::{Press, Said};
 pub use reported::Reported;
+pub use reread::Reread;
 pub use rules::Rules;
 pub use runs::Runs;
 pub use session::{Beat, SessionWords};

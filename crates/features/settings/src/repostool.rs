@@ -1,3 +1,4 @@
+use prw_core::account::Account;
 use prw_core::clock;
 use prw_core::config::Settings;
 use prw_core::git::Git;
@@ -19,6 +20,7 @@ const BY: &str = "window: Settings";
 pub struct ReposTool<'a> {
     state_dir: &'a StateDir,
     git: Option<&'a dyn Git>,
+    account: Result<&'a dyn Account, &'a str>,
 }
 
 fn text(value: &Value) -> String {
@@ -30,8 +32,16 @@ fn string(request: &Value, key: &str) -> String {
 }
 
 impl<'a> ReposTool<'a> {
-    pub fn of(state_dir: &'a StateDir, git: Option<&'a dyn Git>) -> Self {
-        Self { state_dir, git }
+    pub fn of(
+        state_dir: &'a StateDir,
+        git: Option<&'a dyn Git>,
+        account: Result<&'a dyn Account, &'a str>,
+    ) -> Self {
+        Self {
+            state_dir,
+            git,
+            account,
+        }
     }
 
     fn raw(&self) -> Value {
@@ -201,9 +211,9 @@ impl<'a> ReposTool<'a> {
     fn save(&self, form: &Value, github: bool, rekey: &dyn Fn(&str) -> Option<String>) -> Done {
         let apply = Apply::of(self.state_dir);
         let done = if github {
-            apply.apply(form, false, false, Some(BY))
+            apply.apply(form, false, false, Some(BY), self.git, self.account)
         } else {
-            apply.keep(form, BY)
+            apply.keep(form, BY, self.git)
         };
         if done["ok"] == json!(true) {
             return Ok("Saved.".into());

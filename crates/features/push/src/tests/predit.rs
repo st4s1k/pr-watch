@@ -52,6 +52,7 @@ fn run_as(
         branches,
         writes,
         reads,
+        git: None,
     }
     .run(edit, reviewers)
 }

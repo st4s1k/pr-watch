@@ -3,9 +3,7 @@ use crate::{InstructionsError, WorkError};
 use prw_core::branches::Branches;
 use prw_core::config::Settings;
 use prw_core::git::Git;
-use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
-use prw_core::sessions::Sessions;
 use std::fmt::Write as _;
 use std::path::Path;
 
@@ -189,9 +187,8 @@ impl Work {
 
     pub fn launch_plan(
         &self,
+        launcher: &Launcher<'_>,
         state_dir: &StateDir,
-        sessions: &dyn Sessions,
-        programs: &dyn Programs,
         row: &Value,
         at_plan: bool,
     ) -> Result<String, WorkError> {
@@ -219,17 +216,13 @@ impl Work {
             short: false,
             pass: Pass::Full,
         };
-        Ok(started(
-            Launcher::of(state_dir, sessions, programs).start(&job)?,
-            key,
-        ))
+        Ok(started(launcher.start(&job)?, key))
     }
 
     pub fn launch_local(
         &self,
+        launcher: &Launcher<'_>,
         state_dir: &StateDir,
-        sessions: &dyn Sessions,
-        programs: &dyn Programs,
         row: &Value,
         hand: &str,
         merged: &[String],
@@ -258,10 +251,7 @@ impl Work {
             short: false,
             pass: Pass::Full,
         };
-        Ok(started(
-            Launcher::of(state_dir, sessions, programs).start(&job)?,
-            key,
-        ))
+        Ok(started(launcher.start(&job)?, key))
     }
 
     fn local_brief(

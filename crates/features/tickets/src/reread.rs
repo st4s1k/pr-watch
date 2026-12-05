@@ -1,6 +1,9 @@
+use prw_core::claudelink::ClaudeLink;
 use prw_core::config::Settings;
 use prw_core::door::{self, Moved};
+use prw_core::jirarest::JiraRest;
 use prw_core::log;
+use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
@@ -18,6 +21,9 @@ pub(crate) struct Reread<'a> {
     pub state_dir: &'a StateDir,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
+    pub claude: &'a dyn ClaudeLink,
+    pub notifier: &'a dyn Notifier,
+    pub jira: Option<&'a dyn JiraRest>,
     pub now: i64,
 }
 
@@ -101,6 +107,9 @@ impl Reread<'_> {
             state_dir: self.state_dir,
             sessions: self.sessions,
             programs: self.programs,
+            claude: self.claude,
+            notifier: self.notifier,
+            jira: self.jira,
             conn: &mut *conn,
         }
         .wake_key(look, self.now);

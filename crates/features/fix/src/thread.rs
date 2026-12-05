@@ -1,10 +1,10 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use prw_core::branches::Branches;
 use prw_core::checkouts::Checkouts;
 use prw_core::clock::stamp;
-use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
+use prw_core::git::Git;
 use prw_core::keep;
 use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
@@ -221,6 +221,7 @@ impl Lines {
     fn thread(
         conn: &Connection,
         state_dir: &StateDir,
+        git: Option<&dyn Git>,
         checkouts: Option<&Checkouts>,
         now: i64,
         live: &[Record],
@@ -259,7 +260,7 @@ impl Lines {
             })
             .and_then(|()| {
                 let branch = card["branch"].as_str().unwrap_or_default();
-                Owner::of(&key, ticket, branch).session(conn, state_dir)
+                Owner::of(&key, ticket, branch, git).session(conn, state_dir)
             });
         let mut owners: BTreeMap<String, Value> = work
             .iter()
@@ -303,17 +304,18 @@ impl Lines {
     pub fn on_cards(
         conn: &Connection,
         state_dir: &StateDir,
+        git: Option<&dyn Git>,
+        branches: Option<&dyn Branches>,
         now: i64,
         status: &mut Value,
     ) -> Result<(), Error> {
         let live = Record::live(conn)?;
-        let (git, github) = (GitCli::find(), Github::find());
-        let checkouts = match (&git, &github) {
-            (Ok(git), Ok(github)) => Some(Checkouts::new(state_dir, git, github)),
-            _ => None,
-        };
+        let checkouts = git
+            .zip(branches)
+            .map(|(git, branches)| Checkouts::new(state_dir, git, branches));
         for card in status["myPrs"].as_array_mut().into_iter().flatten() {
-            card["thread"] = Self::thread(conn, state_dir, checkouts.as_ref(), now, &live, card)?;
+            card["thread"] =
+                Self::thread(conn, state_dir, git, checkouts.as_ref(), now, &live, card)?;
         }
         Ok(())
     }

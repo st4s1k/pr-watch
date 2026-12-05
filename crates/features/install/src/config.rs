@@ -1,3 +1,5 @@
+use prw_core::account::Account;
+use prw_core::git::Git;
 use prw_core::statedir::StateDir;
 
 use prw_settings::file::ConfigFile;
@@ -15,8 +17,14 @@ impl<'a> Config<'a> {
         Config { state_dir }
     }
 
-    pub(crate) fn first(&self, host: &str, repos: &[&str]) -> Result<String, Error> {
-        let me = github::login_of(host).map_err(|why| Error::NotSignedIn {
+    pub(crate) fn first(
+        &self,
+        host: &str,
+        repos: &[&str],
+        git: Option<&dyn Git>,
+        account: Result<&dyn Account, &str>,
+    ) -> Result<String, Error> {
+        let me = github::login_of(account, host).map_err(|why| Error::NotSignedIn {
             host: host.into(),
             why: why.to_string(),
         })?;
@@ -25,7 +33,7 @@ impl<'a> Config<'a> {
             "me": me,
             "repos": repos.iter().map(|repo| json!({"repo": repo})).collect::<Vec<_>>(),
         });
-        let (errors, clean) = validate(&raw, true);
+        let (errors, clean) = validate(&raw, git, Some(account));
         if let Some((field, why)) = errors.iter().next() {
             return Err(Error::BadConfig {
                 field: field.clone(),

@@ -1,11 +1,13 @@
 use prw_chat::session::ChatSession;
 use prw_core::chat::Chat;
+use prw_core::claudelink::ClaudeLink;
 use prw_core::clock::LOCK_STUCK;
 use prw_core::computer::Computer;
 use prw_core::jira::{adf, Fail};
 use prw_core::jirarest::JiraRest;
-use prw_core::programs::HostPrograms;
-use prw_core::session::sessionhost::SessionHost;
+use prw_core::notifier::Notifier;
+use prw_core::programs::Programs;
+use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_errors::Report;
@@ -20,30 +22,18 @@ const NOT_THERE: &str = "That draft is not there any more.";
 pub type JiraPart<'a> = Result<&'a dyn JiraRest, &'a Fail>;
 
 pub(crate) struct Press<'a> {
-    state_dir: &'a StateDir,
-    conn: &'a mut Connection,
-    chat: &'a str,
-    now: i64,
-    jira: JiraPart<'a>,
+    pub state_dir: &'a StateDir,
+    pub sessions: &'a dyn Sessions,
+    pub programs: &'a dyn Programs,
+    pub claude: &'a dyn ClaudeLink,
+    pub notifier: &'a dyn Notifier,
+    pub conn: &'a mut Connection,
+    pub chat: &'a str,
+    pub now: i64,
+    pub jira: JiraPart<'a>,
 }
 
-impl<'a> Press<'a> {
-    pub fn new(
-        state_dir: &'a StateDir,
-        conn: &'a mut Connection,
-        chat: &'a str,
-        now: i64,
-        jira: JiraPart<'a>,
-    ) -> Self {
-        Self {
-            state_dir,
-            conn,
-            chat,
-            now,
-            jira,
-        }
-    }
-
+impl Press<'_> {
     fn answer(status: u16, message: &str, more: &Value) -> (u16, Value) {
         let mut body = json!({"ok": status == 200, "message": message});
         if let (Some(body), Some(more)) = (body.as_object_mut(), more.as_object()) {
@@ -199,8 +189,7 @@ impl<'a> Press<'a> {
             one["yours"] = json!(yours);
         });
         if let Some(ask) = edited {
-            let sessions = SessionHost::new(self.state_dir);
-            prw_tickets::told::Told::of(&sessions, self.conn).tell(&ask);
+            prw_tickets::told::Told::of(self.sessions, self.conn).tell(&ask);
         }
     }
 
@@ -210,8 +199,10 @@ impl<'a> Press<'a> {
         };
         ChatSession::of(
             self.state_dir,
-            &SessionHost::new(self.state_dir),
-            &HostPrograms,
+            self.sessions,
+            self.programs,
+            self.claude,
+            self.notifier,
             &chat,
         )
         .hear(

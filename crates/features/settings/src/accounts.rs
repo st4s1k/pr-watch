@@ -1,4 +1,6 @@
+use prw_core::account::Account;
 use prw_core::claudenet::ClaudeNet;
+use prw_core::git::Git;
 use prw_core::jira::{self, Jira};
 use prw_core::statedir::StateDir;
 use serde_json::{json, Map, Value};
@@ -10,11 +12,21 @@ use crate::github;
 
 pub struct Accounts<'a> {
     pub state_dir: &'a StateDir,
+    pub git: Option<&'a dyn Git>,
+    pub account: Result<&'a dyn Account, &'a str>,
 }
 
 impl<'a> Accounts<'a> {
-    pub fn of(state_dir: &'a StateDir) -> Self {
-        Self { state_dir }
+    pub fn of(
+        state_dir: &'a StateDir,
+        git: Option<&'a dyn Git>,
+        account: Result<&'a dyn Account, &'a str>,
+    ) -> Self {
+        Self {
+            state_dir,
+            git,
+            account,
+        }
     }
 
     pub fn answer(&self, sign_in: Option<&Value>) -> Value {
@@ -30,7 +42,7 @@ impl<'a> Accounts<'a> {
         } else {
             host.as_str()
         };
-        let (signed_in, answered, why) = match github::login_of(effective_host) {
+        let (signed_in, answered, why) = match github::login_of(self.account, effective_host) {
             Ok(login) => (login, true, String::new()),
             Err(why) => {
                 let why = why.to_string();
@@ -91,7 +103,7 @@ impl<'a> Accounts<'a> {
                 });
             }
         };
-        let (found, clean) = asked(&raw);
+        let (found, clean) = asked(&raw, self.git, self.account);
         let mut fields = Map::new();
         let mut lines = Vec::new();
         for (key, value) in &found.errors {

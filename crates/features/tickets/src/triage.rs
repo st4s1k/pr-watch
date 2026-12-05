@@ -6,6 +6,7 @@ use std::time::Duration;
 use prw_core::claudelink::ClaudeLink;
 use prw_core::jira::adf;
 use prw_core::jirarest::JiraRest;
+use prw_core::notifier::Notifier;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -270,13 +271,21 @@ impl Triage {
         conn: &mut Connection,
         jira: &dyn JiraRest,
         claude: &dyn ClaudeLink,
+        notifier: &dyn Notifier,
         data: &Value,
         now: i64,
     ) -> Vec<String> {
         let mut lines = Vec::new();
         let mut failure = None;
-        let waiting = prw_sessions::usage::SessionUsage::held(conn, state_dir, Kind::Plan, now)
-            .map_or(true, |held| held.is_some());
+        let waiting = prw_sessions::usage::SessionUsage::held(
+            conn,
+            state_dir,
+            Kind::Plan,
+            now,
+            claude,
+            notifier,
+        )
+        .map_or(true, |held| held.is_some());
         let rows = read::all(data);
         let answers = Self::kept(conn);
         let next = if waiting {

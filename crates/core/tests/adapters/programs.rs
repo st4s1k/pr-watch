@@ -149,3 +149,16 @@ fn prw_runs_this_program_again_with_the_words_it_is_given() {
     assert!(words(&["--list"]));
     assert!(!words(&["--no-such-word"]));
 }
+
+#[test]
+fn ps_lists_the_current_process() {
+    let pid = std::process::id().to_string();
+    let args = [
+        "-p".to_string(),
+        pid.clone(),
+        "-o".to_string(),
+        "pid=".to_string(),
+    ];
+    let out = HostPrograms.ps(&args).expect("ps runs");
+    assert_eq!(out.trim(), pid);
+}

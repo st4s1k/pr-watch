@@ -3,6 +3,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use prw_core::config::Settings;
+use prw_core::jirarest::JiraRest;
 use prw_core::programs::Programs;
 use prw_core::session::env;
 use prw_core::session::ClientError;
@@ -62,7 +63,14 @@ impl Host for RealHost<'_> {
     }
 
     fn restart(&self, id: &str) -> Result<(), Error> {
-        Launcher::of(self.0.state_dir, self.0.sessions, self.0.programs).resume(id)
+        Launcher::resume_only(
+            self.0.state_dir,
+            self.0.sessions,
+            self.0.programs,
+            self.0.jira,
+            id,
+            "",
+        )
     }
 }
 
@@ -70,6 +78,7 @@ pub struct End<'a> {
     state_dir: &'a StateDir,
     sessions: &'a dyn Sessions,
     programs: &'a dyn Programs,
+    jira: Option<&'a dyn JiraRest>,
 }
 
 impl<'a> End<'a> {
@@ -77,11 +86,13 @@ impl<'a> End<'a> {
         state_dir: &'a StateDir,
         sessions: &'a dyn Sessions,
         programs: &'a dyn Programs,
+        jira: Option<&'a dyn JiraRest>,
     ) -> Self {
         Self {
             state_dir,
             sessions,
             programs,
+            jira,
         }
     }
 
@@ -94,7 +105,7 @@ impl<'a> End<'a> {
     pub fn finish(&self, conn: &mut Connection, session: &Record) {
         let _ = self.sessions.end(&session.host);
         self.wait_gone(&session.host, CLOSING);
-        Worked::of(self.state_dir).log(conn, session, None);
+        Worked::of(self.state_dir).log(conn, self.jira, session, None);
         Images::of(self.state_dir, self.programs).prune();
     }
 
@@ -177,7 +188,7 @@ impl<'a> End<'a> {
                         session.pr, session.id
                     ));
                 }
-                Worked::of(self.state_dir).log(conn, &session, None);
+                Worked::of(self.state_dir).log(conn, self.jira, &session, None);
                 Images::of(self.state_dir, self.programs).prune();
                 Record::set_state(conn, &session.id, Session::Ended)?;
                 continue;
@@ -203,7 +214,7 @@ impl<'a> End<'a> {
                 Record::set_state(conn, &session.id, Session::Ended)?;
                 host.end(&session.host);
                 host.wait_gone(&session.host, CLOSING);
-                Worked::of(self.state_dir).log(conn, &session, None);
+                Worked::of(self.state_dir).log(conn, self.jira, &session, None);
                 Images::of(self.state_dir, self.programs).prune();
             }
         }

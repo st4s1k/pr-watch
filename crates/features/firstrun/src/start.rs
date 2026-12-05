@@ -1,3 +1,5 @@
+use prw_core::account::Account;
+use prw_core::git::Git;
 use prw_core::statedir::StateDir;
 use std::fs;
 
@@ -37,8 +39,13 @@ impl Ask<'_> {
         raw
     }
 
-    pub fn save_config(&self, state_dir: &StateDir) -> Result<Vec<String>, Vec<String>> {
-        let me = github::login_of(self.host)
+    pub fn save_config(
+        &self,
+        state_dir: &StateDir,
+        git: Option<&dyn Git>,
+        account: Result<&dyn Account, &str>,
+    ) -> Result<Vec<String>, Vec<String>> {
+        let me = github::login_of(account, self.host)
             .map_err(|why| vec![format!("gh is not signed in to {} ({why})", self.host)])?;
         let old = ConfigFile::of(state_dir)
             .read_raw()
@@ -47,7 +54,7 @@ impl Ask<'_> {
         if let Some(preset) = self.preset {
             raw = Preset(preset).apply(&raw).0;
         }
-        let (errors, clean) = validate(&raw, true);
+        let (errors, clean) = validate(&raw, git, Some(account));
         if !errors.is_empty() {
             return Err(errors
                 .iter()

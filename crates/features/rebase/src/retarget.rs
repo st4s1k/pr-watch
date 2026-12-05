@@ -74,7 +74,7 @@ impl Under {
             );
             let mut skip = Skip::new("base", text.clone());
             skip.detail = why.to_string();
-            Last::skipped(ctx, state_dir, picture, &skip)?;
+            Last::skipped(ctx, state_dir, rebases.sessions, picture, &skip)?;
             return Err(refused(format!("{}: {text}", picture.key)));
         }
         prw_pr::picture::Picture::set_base(ctx, &picture.key, &default)?;

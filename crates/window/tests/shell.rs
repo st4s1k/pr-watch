@@ -916,6 +916,48 @@ fn an_update_that_swapped_a_hidden_app_says_its_window_was_hidden() {
 }
 
 #[test]
+fn a_hidden_window_posts_leaving_and_asks_to_exit_in_one_logic_pass_when_swapped() {
+    let mut run = running("swap-hidden-logic", WORLD, FakeLogin::new().0);
+    run.harness
+        .input_mut()
+        .viewports
+        .entry(ViewportId::ROOT)
+        .or_default()
+        .events
+        .push(egui::ViewportEvent::Close);
+    run.step();
+    let ctx = run.harness.ctx.clone();
+    run.swap.send(()).unwrap();
+    let out = ctx.run_logic(&egui::RawInput::default(), |ctx| {
+        run.harness.state_mut().run_logic(ctx);
+    });
+    assert_eq!(run.told.calls(), ["leaving shown=false"]);
+    assert!(out
+        .viewport_commands
+        .get(&ViewportId::ROOT)
+        .is_some_and(|commands| commands.contains(&ViewportCommand::Close)));
+}
+
+#[test]
+fn a_shown_window_posts_leaving_once_in_logic_with_no_second_post_from_ui() {
+    let mut run = running("swap-shown-logic", WORLD, FakeLogin::new().0);
+    let ctx = run.harness.ctx.clone();
+    run.swap.send(()).unwrap();
+    let out = ctx.run_logic(&egui::RawInput::default(), |ctx| {
+        run.harness.state_mut().run_logic(ctx);
+    });
+    assert_eq!(run.told.calls(), ["leaving shown=true"]);
+    assert!(out
+        .viewport_commands
+        .get(&ViewportId::ROOT)
+        .is_some_and(|commands| commands.contains(&ViewportCommand::Close)));
+    let _ = ctx.run_ui(egui::RawInput::default(), |ui| {
+        run.harness.state_mut().show(ui);
+    });
+    assert_eq!(run.told.calls(), ["leaving shown=true"]);
+}
+
+#[test]
 fn a_click_on_a_notification_of_a_pr_shows_the_window_at_its_card() {
     let mut run = running("click-card", WORLD, FakeLogin::new().0);
     run.heard.send(Heard::Card("api#209".into())).unwrap();
@@ -1089,12 +1131,12 @@ fn a_shell_tells_what_it_heard_and_when_to_exit() {
         swapped,
     );
     shell.heard_to().send(Heard::Show).unwrap();
-    assert_eq!(shell.poll(0.0, true), [Told::Heard(Heard::Show)]);
+    assert_eq!(shell.poll(0.0), [Told::Heard(Heard::Show)]);
     shell.quit(1.0);
-    assert_eq!(shell.poll(2.0, true), []);
+    assert_eq!(shell.poll(2.0), []);
     told.finish_stop();
-    assert_eq!(shell.poll(3.0, true), [Told::Exit]);
-    assert!(shell.poll(4.0, true).is_empty(), "the exit is told once");
+    assert_eq!(shell.poll(3.0), [Told::Exit]);
+    assert!(shell.poll(4.0).is_empty(), "the exit is told once");
 }
 
 #[test]

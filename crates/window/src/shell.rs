@@ -92,13 +92,18 @@ impl Shell {
         self.uninstalled
     }
 
-    pub fn poll(&mut self, now: f64, shown: bool) -> Vec<Told> {
-        let mut told: Vec<Told> = self.heard.try_iter().map(Told::Heard).collect();
+    pub fn swapped(&mut self, shown: bool) -> bool {
         if self.swapped.try_recv().is_ok() {
             self.around.leaving(shown);
             self.quit.leave_alone();
-            told.push(Told::Exit);
+            true
+        } else {
+            false
         }
+    }
+
+    pub fn poll(&mut self, now: f64) -> Vec<Told> {
+        let mut told: Vec<Told> = self.heard.try_iter().map(Told::Heard).collect();
         if self.quit.is_stopping() && self.quit.finished(now) {
             told.push(Told::Exit);
         }

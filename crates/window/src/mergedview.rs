@@ -46,6 +46,7 @@ impl MergedView<'_> {
         if count == 0 {
             return None;
         }
+        ui.add_space(theme::TIGHT_GAP);
         let mut go = self.heading(ui, count);
         for row in &rows {
             go = self.entry(ui, row).or(go);

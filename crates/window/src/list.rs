@@ -8,6 +8,7 @@ use crate::panehead::PaneHead;
 use crate::pending::{Control, Pending};
 use crate::rowactions::Show;
 use crate::state::State;
+use crate::ticketbranch::{Branch, Kid};
 use eframe::egui::{
     self, containers::Sides, text::LayoutJob, Frame, Margin, Pos2, Rect, RichText, ScrollArea,
     Sense, Stroke, TextFormat, Ui, WidgetInfo,
@@ -327,7 +328,7 @@ impl List<'_> {
         let num_w = Self::number_width(ui, band);
         if band.groups.is_empty() {
             for card in &band.cards {
-                Self::row(ui, card, num_w, picks, pending);
+                Self::row(ui, card, num_w, picks, pending, 0);
             }
             return;
         }
@@ -363,7 +364,9 @@ impl List<'_> {
         pending: &Pending,
     ) {
         if !group.fold {
-            Self::rows(ui, band, &group.cards, num_w, picks, pending);
+            for card in group.cards.iter().filter_map(|key| band.card(key)) {
+                Self::row(ui, card, num_w, picks, pending, 0);
+            }
             return;
         }
         let key = Folds::group(&group.key);
@@ -377,80 +380,125 @@ impl List<'_> {
         };
         let words = format!("{} ↗", group.key);
         let link = (!group.url.is_empty()).then_some((words.as_str(), group.url.as_str()));
-        let room = widgets::fold_header(ui, &group.title, &group.count, note, link, &mut open);
-        picks.chat(ui, room, &group.key, || ChatUse::ticket(&group.key));
+        let head = widgets::story_header(ui, &group.title, &group.count, note, link, &mut open);
+        let cell = Rect::from_center_size(head.room.center(), theme::ICON_BUTTON);
+        picks.chat(ui, cell, &group.key, || ChatUse::ticket(&group.key));
         if open {
-            Self::rows(ui, band, &group.cards, num_w, picks, pending);
-            for sub in &group.subs {
-                Self::sub_line(ui, sub, picks);
-                Self::rows(ui, band, &sub.cards, num_w, picks, pending);
+            let mut kids = Vec::new();
+            for card in group.cards.iter().filter_map(|key| band.card(key)) {
+                let rect = Self::row(ui, card, num_w, picks, pending, 1);
+                kids.push(Kid::pr(rect, 1));
             }
+            for sub in &group.subs {
+                let skey = Folds::group(&sub.key);
+                let was = folds.open(&skey, true);
+                let mut shown = was;
+                let line = Self::sub_line(ui, sub, picks, &mut shown);
+                let mut inner = Vec::new();
+                if shown {
+                    for card in sub.cards.iter().filter_map(|key| band.card(key)) {
+                        let rect = Self::row(ui, card, num_w, picks, pending, 2);
+                        inner.push(Kid::pr(rect, 2));
+                    }
+                }
+                Branch::from_head(line.left(), line.center().y, 1, &inner).paint(ui);
+                kids.push(Kid::sub(line, 1, !sub.cards.is_empty()));
+                if shown != was {
+                    folds.keep(&skey, shown);
+                }
+            }
+            Branch::from_head(head.row.left(), head.row.center().y, 0, &kids).paint(ui);
         }
-        ui.add_space(theme::STORY_GAP);
         if open != kept {
             folds.keep(&key, open);
         }
     }
 
-    fn rows(
-        ui: &mut Ui,
-        band: &Band,
-        keys: &[String],
-        num_w: f32,
-        picks: &mut Picks,
-        pending: &Pending,
-    ) {
-        for card in keys.iter().filter_map(|key| band.card(key)) {
-            Self::row(ui, card, num_w, picks, pending);
-        }
-    }
-
-    fn sub_line(ui: &mut Ui, sub: &Sub, picks: &mut Picks) {
+    fn sub_line(ui: &mut Ui, sub: &Sub, picks: &mut Picks, open: &mut bool) -> Rect {
         let t = theme::tokens(ui.ctx());
-        let (rect, _) =
-            ui.allocate_exact_size(egui::vec2(ui.available_width(), theme::ROW), Sense::hover());
+        let (rect, response) = ui.allocate_exact_size(
+            egui::vec2(ui.available_width(), theme::ROW + 2.0 * theme::ROW_PAD),
+            Sense::click(),
+        );
+        let title_label = if sub.title.is_empty() {
+            sub.key.as_str()
+        } else {
+            sub.title.as_str()
+        };
+        response.widget_info(|| WidgetInfo::selected(egui::Role::Button, true, *open, title_label));
+        if response.clicked() && !sub.cards.is_empty() {
+            *open = !*open;
+        }
+        if !sub.cards.is_empty() && response.hovered() {
+            ui.painter().rect_filled(rect, theme::NO_GAP, t.hover);
+        }
         ui.painter().hline(
             rect.x_range(),
             rect.bottom(),
             Stroke::new(theme::KIT_STROKE, t.hair),
         );
+        let caret = rect.left() + theme::PAD + theme::TREE_STEP;
+        if !sub.cards.is_empty() {
+            widgets::caret(
+                ui,
+                Pos2::new(caret + theme::CARET / 2.0, rect.center().y),
+                *open,
+            );
+        }
         let cell = Picks::cell(rect.right() - theme::PAD, rect.center().y);
         picks.chat(ui, cell, &sub.key, || ChatUse::ticket(&sub.key));
-        let inside = Rect::from_min_max(
-            Pos2::new(
-                rect.left() + theme::PAD + theme::CARET + theme::TIGHT_GAP,
-                rect.top(),
-            ),
-            Pos2::new(cell.left() - theme::WIDE_GAP, rect.bottom()),
-        );
-        let mut child = ui.new_child(
-            egui::UiBuilder::new()
-                .max_rect(inside)
-                .id_salt(("sub-line", &sub.key))
-                .layout(egui::Layout::left_to_right(egui::Align::Center)),
-        );
-        child.shrink_clip_rect(inside);
-        child.spacing_mut().item_spacing.x = theme::NO_GAP;
+        let left = caret + theme::TREE_STEP;
+        let max_right = (cell.left() - theme::WIDE_GAP).max(left);
         let link = format!("{} ↗", sub.key);
+        let link_size = ui
+            .painter()
+            .layout_no_wrap(link.clone(), theme::regular(theme::BODY), t.blue)
+            .size();
+        let link_at = Rect::from_min_size(
+            Pos2::new(left, rect.center().y - link_size.y / 2.0),
+            link_size,
+        );
         if sub.url.is_empty() {
-            child.label(RichText::new(link).color(t.blue));
+            ui.painter().text(
+                link_at.min,
+                egui::Align2::LEFT_TOP,
+                &link,
+                theme::regular(theme::BODY),
+                t.blue,
+            );
         } else {
+            let mut child = ui.new_child(
+                egui::UiBuilder::new()
+                    .max_rect(link_at)
+                    .id_salt(("sub-link", &sub.key)),
+            );
+            child.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
             controls::web_link(&mut child, &link, &sub.url);
         }
         if !sub.title.is_empty() {
-            child.add(
-                egui::Label::new(RichText::new(format!(" · {}", sub.title)).color(t.muted))
-                    .truncate(),
-            );
+            let title_x = left + link_size.x;
+            let room = (max_right - title_x).max(0.0);
+            let words = format!(" · {}", sub.title);
+            let galley = widgets::truncated(ui, &words, theme::regular(theme::BODY), t.muted, room);
+            let at = Pos2::new(title_x, rect.center().y - galley.size().y / 2.0);
+            ui.painter().galley(at, galley, t.muted);
         }
+        rect
     }
 
-    fn row(ui: &mut Ui, card: &Card, num_w: f32, picks: &mut Picks, pending: &Pending) {
+    fn row(
+        ui: &mut Ui,
+        card: &Card,
+        num_w: f32,
+        picks: &mut Picks,
+        pending: &Pending,
+        level: u8,
+    ) -> Rect {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let is_selected = picks.selected.as_deref() == Some(card.key.as_str());
         let (rect, response) = ui.allocate_exact_size(
-            egui::vec2(ui.available_width(), theme::CARD_ROW),
+            egui::vec2(ui.available_width(), theme::CARD_ROW + 2.0 * theme::ROW_PAD),
             Sense::click(),
         );
         response.widget_info(|| {
@@ -468,7 +516,8 @@ impl List<'_> {
         Self::edge(ui, rect, card);
 
         let cy = rect.center().y;
-        let mark_x = rect.left() + theme::PAD + theme::CARET / 2.0;
+        let mark_x =
+            rect.left() + theme::PAD + f32::from(level) * theme::TREE_STEP + theme::CARET / 2.0;
         widgets::mark(ui, Pos2::new(mark_x, cy), card.mark());
 
         let cell = Picks::cell(rect.right() - theme::PAD, cy);
@@ -533,6 +582,7 @@ impl List<'_> {
         if title_cut {
             response.on_hover_text(card.title.as_str());
         }
+        rect
     }
 
     fn edge(ui: &Ui, rect: Rect, card: &Card) {

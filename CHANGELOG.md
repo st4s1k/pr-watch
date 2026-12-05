@@ -11,6 +11,15 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### My PRs gets the rounded tree and taller story heads
+
+- **Changed** **My PRs** now draws stories as a tree with faint lines and round corners. Subtasks fold to their PRs
+  under them.
+- **Changed** A ticket with one PR and no subtasks now has a story head on **My PRs**, with its PR under it. PRs with no
+  ticket stay flat at the bottom without a head.
+- **Changed** Story heads on **My PRs** and **My tickets** are 28 px tall on a light grey band. Thin lines sit between
+  stories, and rows keep 2 px of padding. **Merged today** keeps a small gap above its heading.
+
 ### A merged PR shows where it is deployed
 
 - **Added** Your merged PR shows one mark per environment you name on its repo. `dev ✓` means it runs the merge

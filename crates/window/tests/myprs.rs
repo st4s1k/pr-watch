@@ -18,6 +18,7 @@ use prw_window::myprs::{
 };
 use prw_window::prw::{CardAction, Prw};
 use prw_window::state::State;
+use prw_window::ticketbranch::{Branch, Kid};
 use prw_window::window::Window;
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -2515,19 +2516,202 @@ fn a_group_reads_who_acts_first_and_whether_that_is_you() {
     assert!(!retried.needs);
 }
 
+struct PaintedLine {
+    points: [egui::Pos2; 2],
+    color: egui::Color32,
+}
+
+struct PaintedPath {
+    points: Vec<egui::Pos2>,
+    color: egui::epaint::ColorMode,
+}
+
+fn collect_branch_shapes(
+    shape: &egui::Shape,
+    lines: &mut Vec<PaintedLine>,
+    paths: &mut Vec<PaintedPath>,
+) {
+    match shape {
+        egui::Shape::Vec(inner) => {
+            for item in inner {
+                collect_branch_shapes(item, lines, paths);
+            }
+        }
+        egui::Shape::LineSegment { points, stroke } => {
+            lines.push(PaintedLine {
+                points: *points,
+                color: stroke.color,
+            });
+        }
+        egui::Shape::Path(path) => {
+            paths.push(PaintedPath {
+                points: path.points.clone(),
+                color: path.stroke.color.clone(),
+            });
+        }
+        _ => {}
+    }
+}
+
+#[test]
+fn an_open_story_draws_a_tree_line_stubs_and_corner_with_subtask_prs_one_level_in() {
+    let seen_lines: Arc<Mutex<Vec<PaintedLine>>> = Arc::new(Mutex::new(Vec::new()));
+    let seen_paths: Arc<Mutex<Vec<PaintedPath>>> = Arc::new(Mutex::new(Vec::new()));
+    let out_lines = Arc::clone(&seen_lines);
+    let out_paths = Arc::clone(&seen_paths);
+    let head =
+        egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(400.0, theme::STORY_HEAD));
+    let pr_rect = egui::Rect::from_min_size(
+        egui::pos2(0.0, theme::STORY_HEAD),
+        egui::vec2(400.0, theme::CARD_ROW + 2.0 * theme::ROW_PAD),
+    );
+    let sub_rect = egui::Rect::from_min_size(
+        egui::pos2(0.0, pr_rect.max.y),
+        egui::vec2(400.0, theme::ROW + 2.0 * theme::ROW_PAD),
+    );
+    let sub_pr_rect = egui::Rect::from_min_size(
+        egui::pos2(0.0, sub_rect.max.y),
+        egui::vec2(400.0, theme::CARD_ROW + 2.0 * theme::ROW_PAD),
+    );
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(400.0, 200.0))
+        .with_context_setup(Window::setup)
+        .build_ui(move |ui| {
+            let story_kids = [Kid::pr(pr_rect, 1), Kid::sub(sub_rect, 1, true)];
+            Branch::from_head(head.left(), head.center().y, 0, &story_kids).paint(ui);
+            let sub_kids = [Kid::pr(sub_pr_rect, 2)];
+            Branch::from_head(sub_rect.left(), sub_rect.center().y, 1, &sub_kids).paint(ui);
+            let mut lines = Vec::new();
+            let mut paths = Vec::new();
+            let layer = ui.layer_id();
+            ui.ctx().graphics(|graphics| {
+                for clipped in graphics.get(layer).unwrap().all_entries() {
+                    collect_branch_shapes(&clipped.shape, &mut lines, &mut paths);
+                }
+            });
+            *out_lines.lock().unwrap() = lines;
+            *out_paths.lock().unwrap() = paths;
+        });
+    harness.run();
+    let lines = seen_lines.lock().unwrap();
+    let paths = seen_paths.lock().unwrap();
+    let expected_x0 = theme::PAD + theme::CARET / 2.0;
+    let expected_x1 = expected_x0 + theme::TREE_STEP;
+    assert_eq!(lines.len(), 1, "one horizontal stub for the earlier PR");
+    assert_eq!(
+        lines[0].points[0],
+        egui::pos2(expected_x0, pr_rect.center().y)
+    );
+    assert_eq!(lines[0].color, SPRING_NIGHT.faint);
+    assert_eq!(
+        paths.len(),
+        2,
+        "story corner to subtask, and subtask corner to PR"
+    );
+    assert_eq!(
+        paths[0].color,
+        egui::epaint::ColorMode::Solid(SPRING_NIGHT.faint)
+    );
+    let story_pts = &paths[0].points;
+    assert_eq!(story_pts[0].x, expected_x0);
+    assert_eq!(story_pts[1].y, sub_rect.center().y - theme::TREE_CORNER);
+    let story_end = story_pts.last().unwrap();
+    assert!((story_end.y - sub_rect.center().y).abs() < f32::EPSILON);
+    assert_eq!(paths[1].points[0].x, expected_x1);
+    assert!((paths[1].points[0].x - story_pts[0].x - theme::TREE_STEP).abs() < f32::EPSILON);
+
+    let mut state = State::new();
+    state.my_prs = Some(grouped());
+    let mut list_harness = Harness::builder()
+        .with_size(egui::vec2(720.0, 720.0))
+        .with_context_setup(Window::setup)
+        .build_ui_state(
+            |ui, state: &mut State| {
+                List { state }.ui(ui);
+            },
+            state,
+        );
+    list_harness.run_steps(2);
+    let x_flat = list_harness.get_by_label("#219 ↗").rect().left();
+    let x_story = list_harness.get_by_label("#243 ↗").rect().left();
+    let x_sub = list_harness.get_by_label("#241 ↗").rect().left();
+    assert!((x_story - x_flat - theme::TREE_STEP).abs() < f32::EPSILON);
+    assert!((x_sub - x_story - theme::TREE_STEP).abs() < f32::EPSILON);
+    assert!(
+        list_harness.query_by_label("#245 ↗").is_some(),
+        "a subtask starts open"
+    );
+    list_harness
+        .get_all_by_role_and_label(egui::Role::Button, "Add the retry window")
+        .next()
+        .unwrap()
+        .click();
+    list_harness.run_steps(2);
+    assert!(
+        list_harness.query_by_label("#245 ↗").is_none(),
+        "clicking an open subtask hides its PR"
+    );
+    list_harness
+        .get_all_by_role_and_label(egui::Role::Button, "Add the retry window")
+        .next()
+        .unwrap()
+        .click();
+    list_harness.run_steps(2);
+    assert!(
+        list_harness.query_by_label("#245 ↗").is_some(),
+        "clicking it again shows its PR"
+    );
+}
+
 #[test]
 fn a_ticket_with_one_pr_is_a_plain_card_and_no_ticket_is_a_fold() {
     let (prw, _, _, _) = FakePrw::recording(vec![], Ok(grouped()));
-    let harness = harness("group-plain.json", prw);
+    let mut harness = harness("group-plain.json", prw);
     assert!(harness.query_by_label("Cache the ledger totals").is_some());
+    harness
+        .get_by_role_and_label(egui::Role::Button, "[API-3] Cache the totals")
+        .click();
+    harness.run_steps(3);
     assert!(
-        harness.query_by_label("[API-3] Cache the totals").is_none(),
-        "one PR has no title line"
+        harness.query_by_label("Cache the ledger totals").is_none(),
+        "clicking the one-PR story head folds it"
     );
-    assert!(harness
-        .query_by_role_and_label(egui::Role::Button, "No ticket")
-        .is_some());
+    harness
+        .get_by_role_and_label(egui::Role::Button, "[API-3] Cache the totals")
+        .click();
+    harness.run_steps(3);
+    assert!(
+        harness.query_by_label("Cache the ledger totals").is_some(),
+        "clicking again opens the one-PR story head"
+    );
+    assert!(
+        harness
+            .query_by_role_and_label(egui::Role::Button, "No ticket")
+            .is_none()
+            && harness.query_by_label("No ticket").is_none(),
+        "No ticket keeps flat rows with no head"
+    );
     assert!(harness.query_by_label("Bump the retry crate").is_some());
+
+    let mut state = State::new();
+    state.my_prs = Some(grouped());
+    let mut list_harness = Harness::builder()
+        .with_size(egui::vec2(720.0, 640.0))
+        .with_context_setup(Window::setup)
+        .build_ui_state(
+            |ui, state: &mut State| {
+                List { state }.ui(ui);
+            },
+            state,
+        );
+    list_harness.run_steps(2);
+    let texts = painted_texts(&list_harness);
+    assert!(
+        texts
+            .iter()
+            .any(|text| text.galley.text().starts_with("API-3 · ")),
+        "line 2 keeps the ticket key on #230"
+    );
 }
 
 #[test]
@@ -2780,10 +2964,11 @@ fn a_press_on_one_group_changes_no_other_group() {
     harness.run_steps(3);
     assert!(
         harness
-            .query_by_role_and_label(egui::Role::Button, "No ticket")
+            .query_by_role_and_label(egui::Role::Button, "[API-7] Retry failed uploads")
             .is_some()
+            && harness.query_by_label("Retry failed uploads").is_some()
             && harness.query_by_label("Bump the retry crate").is_some(),
-        "No ticket stays open"
+        "other groups stay open"
     );
 }
 
@@ -2936,7 +3121,7 @@ fn the_pr_numbers_stand_first_in_one_column_across_the_cards() {
     let mut state = State::new();
     state.my_prs = Some(grouped());
     let mut harness = Harness::builder()
-        .with_size(egui::vec2(720.0, 640.0))
+        .with_size(egui::vec2(720.0, 720.0))
         .with_context_setup(Window::setup)
         .build_ui_state(
             |ui, state: &mut State| {
@@ -2946,19 +3131,32 @@ fn the_pr_numbers_stand_first_in_one_column_across_the_cards() {
         );
     harness.run_steps(2);
 
-    let lefts: Vec<f32> = ["#241 ↗", "#243 ↗", "#219 ↗", "#88 ↗"]
+    let level1: Vec<f32> = ["#243 ↗", "#231 ↗", "#88 ↗", "#230 ↗"]
         .iter()
         .map(|number| harness.get_by_label(number).rect().left())
         .collect();
     assert!(
-        lefts
+        level1
             .windows(2)
             .all(|pair| (pair[0] - pair[1]).abs() < f32::EPSILON),
-        "the numbers share one left edge: {lefts:?}"
+        "level-1 PR numbers share one left edge: {level1:?}"
     );
+    let level2: Vec<f32> = ["#241 ↗", "#244 ↗", "#242 ↗"]
+        .iter()
+        .map(|number| harness.get_by_label(number).rect().left())
+        .collect();
     assert!(
-        lefts[0] < 60.0,
-        "the number starts the row, before the title: {lefts:?}"
+        level2
+            .windows(2)
+            .all(|pair| (pair[0] - pair[1]).abs() < f32::EPSILON),
+        "subtask PR numbers share one left edge: {level2:?}"
+    );
+    assert!((level2[0] - level1[0] - theme::TREE_STEP).abs() < f32::EPSILON);
+    let flat = harness.get_by_label("#219 ↗").rect().left();
+    assert!((level1[0] - flat - theme::TREE_STEP).abs() < f32::EPSILON);
+    assert!(
+        flat < 60.0,
+        "the number starts the row, before the title: {flat:?}"
     );
 }
 
@@ -3273,7 +3471,11 @@ fn each_card_starts_where_the_one_above_ends() {
     harness.run_steps(2);
     let first = harness.get_by_label("Retry upload on timeout").rect();
     let second = harness.get_by_label("Split the ledger writer").rect();
-    assert_eq!(first.height(), theme::CARD_ROW, "a card has two lines");
+    assert_eq!(
+        first.height(),
+        theme::CARD_ROW + 2.0 * theme::ROW_PAD,
+        "a card has two lines and row padding"
+    );
     assert_eq!(
         second.min.y, first.max.y,
         "the chat button does not pull the next card up"

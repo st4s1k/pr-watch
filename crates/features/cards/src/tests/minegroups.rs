@@ -71,7 +71,7 @@ fn a_ticket_with_one_pr_stays_a_plain_card() {
     let cards = [card(21, "API-9", false, "Clean")];
     let tickets = signed_in(&[info("API-9", "API-9", "Tell its users")]);
     let groups = MineGroups::of(&cards, &tickets);
-    assert_eq!(groups[0]["fold"], false, "no title line");
+    assert_eq!(groups[0]["fold"], true, "a one-PR ticket has a story head");
     assert_eq!(keys(&groups[0]), ["api#21"]);
 }
 
@@ -121,7 +121,10 @@ fn prs_with_no_ticket_are_the_last_fold() {
 
     let none = &groups[1];
     assert_eq!(none["title"], "No ticket");
-    assert_eq!(none["fold"], true, "a fold even with one PR");
+    assert_eq!(
+        none["fold"], false,
+        "No ticket keeps flat rows with no head"
+    );
     assert_eq!(none["count"], "1 PR");
     assert_eq!(none["owner"], "", "no note");
     assert_eq!(none["say"], "", "no note");

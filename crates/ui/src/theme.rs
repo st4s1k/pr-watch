@@ -8,6 +8,7 @@ pub struct Palette {
     pub side: Color32,
     pub bg: Color32,
     pub head: Color32,
+    pub story_band: Color32,
     pub stripe: Color32,
     pub panel: Color32,
     pub raised: Color32,
@@ -49,6 +50,7 @@ pub const SPRING_NIGHT: Palette = Palette {
     side: Color32::from_rgb(0x16, 0x19, 0x1d),
     bg: Color32::from_rgb(0x1b, 0x1f, 0x23),
     head: Color32::from_rgb(0x21, 0x26, 0x2a),
+    story_band: Color32::from_rgb(0x27, 0x2d, 0x32),
     stripe: Color32::from_rgb(0x1e, 0x23, 0x27),
     panel: Color32::from_rgb(0x23, 0x29, 0x2d),
     raised: Color32::from_rgb(0x2b, 0x32, 0x37),
@@ -90,6 +92,7 @@ pub const DEVBOARD: Palette = Palette {
     side: Color32::from_rgb(0x1b, 0x1e, 0x25),
     bg: Color32::from_rgb(0x1b, 0x1e, 0x25),
     head: Color32::from_rgb(0x24, 0x29, 0x33),
+    story_band: Color32::from_rgb(0x2a, 0x30, 0x3c),
     stripe: Color32::from_rgb(0x21, 0x25, 0x2e),
     panel: Color32::from_rgb(0x2f, 0x35, 0x41),
     raised: Color32::from_rgb(0x2f, 0x35, 0x41),
@@ -138,6 +141,7 @@ impl Palette {
             ("side", self.side),
             ("bg", self.bg),
             ("head", self.head),
+            ("story_band", self.story_band),
             ("stripe", self.stripe),
             ("panel", self.panel),
             ("raised", self.raised),
@@ -248,6 +252,7 @@ impl Palette {
             side: r.side,
             bg: r.bg,
             head: mix(r.bg, r.text, 5),
+            story_band: mix(r.bg, r.text, 8),
             stripe: mix(r.bg, r.text, 3),
             panel: r.panel,
             raised: r.raised,
@@ -343,8 +348,9 @@ pub const RULE_EVERYONE_REVIEW: f32 = 150.0;
 pub const RULE_EVERYONE_SWITCH: f32 = 90.0;
 pub const RULE_BAR_INDENT: f32 = 8.0;
 pub const CARD_EDGE: f32 = 3.0;
-pub const STORY_GAP: f32 = 14.0;
 pub const HEAD_ROW: f32 = 24.0;
+pub const STORY_HEAD: f32 = 28.0;
+pub const ROW_PAD: f32 = 2.0;
 pub const BAR: f32 = 34.0;
 pub const STATUS: f32 = 24.0;
 pub const STATUS_TEXT: f32 = 12.0;
@@ -393,7 +399,6 @@ pub const SMALL_GAP: f32 = 6.0;
 pub const WIDE_GAP: f32 = 12.0;
 pub const TREE_STEP: f32 = CARET + TIGHT_GAP;
 pub const TREE_CORNER: f32 = 5.0;
-pub const TREE_STORY_GAP: f32 = 5.0;
 pub const COVER_PAD_X: i8 = 12;
 pub const COVER_PAD_Y: i8 = 8;
 pub const DETAIL_PAD_X: i8 = 12;

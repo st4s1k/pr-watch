@@ -169,6 +169,22 @@ fn each_palette_code_bg_differs_and_reads() {
 }
 
 #[test]
+fn each_palette_story_band_differs_and_reads() {
+    for (name, p) in Scheme::ALL
+        .iter()
+        .map(|s| (s.name, s.palette))
+        .chain(std::iter::once(("Devboard", &theme::DEVBOARD)))
+    {
+        assert_ne!(p.story_band, p.bg, "{name}: story_band != bg");
+        let got = contrast(p.text, p.story_band);
+        assert!(
+            got >= 4.5,
+            "{name}: text on story_band is {got:.2}:1 (< 4.5:1)"
+        );
+    }
+}
+
+#[test]
 fn the_installed_theme_is_dark_or_light_by_its_palette() {
     for scheme in Scheme::ALL {
         let ctx = egui::Context::default();

@@ -64,3 +64,7 @@ right edge. It is open at first and `prw` keeps its fold in `memory`. It is buil
 9 of the My PRs htmx item), never first in the page, and only after a mockup gets a yes. Why: the maintainer,
 2026-11-14 23:43, "their widths differ visually, which is not clear why right away, how about adding a chevron to
 the story header, with a vertical line, the 2x2 concept we discussed for devboard?".
+Then (2026-12-03, UX sweep part 6 and padded look): a ticket with one PR and no subtasks has a story head on My PRs
+too, with its PR under it. "No ticket" keeps its flat rows with no head. Both My PRs and My tickets share one rounded
+tree (`ticketbranch::Branch`), 28 px banded story heads (`story_band`), 2 px top and bottom row padding, and 1 px hair
+lines between stories with no gap above them. Why: the maintainer, 2026-12-03 (evening), "padded - yes".

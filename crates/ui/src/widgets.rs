@@ -304,6 +304,29 @@ pub struct FoldNote<'a> {
     pub room: f32,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct HeadRects {
+    pub row: Rect,
+    pub room: Rect,
+}
+
+pub fn story_band(ui: &Ui, rect: Rect, hovered: bool) {
+    let t = theme::tokens(ui.ctx());
+    let p = ui.painter();
+    p.rect_filled(
+        rect,
+        theme::NO_GAP,
+        if hovered {
+            t.hovered_fill
+        } else {
+            t.story_band
+        },
+    );
+    let stroke = Stroke::new(theme::KIT_STROKE, t.hair);
+    p.hline(rect.x_range(), rect.top(), stroke);
+    p.hline(rect.x_range(), rect.bottom(), stroke);
+}
+
 pub fn fold_header(
     ui: &mut Ui,
     title: &str,
@@ -312,19 +335,49 @@ pub fn fold_header(
     link: Option<(&str, &str)>,
     open: &mut bool,
 ) -> Rect {
+    header_row(ui, title, count, note, link, open, false).room
+}
+
+pub fn story_header(
+    ui: &mut Ui,
+    title: &str,
+    count: &str,
+    note: FoldNote,
+    link: Option<(&str, &str)>,
+    open: &mut bool,
+) -> HeadRects {
+    header_row(ui, title, count, note, link, open, true)
+}
+
+fn header_row(
+    ui: &mut Ui,
+    title: &str,
+    count: &str,
+    note: FoldNote,
+    link: Option<(&str, &str)>,
+    open: &mut bool,
+    story: bool,
+) -> HeadRects {
     let t = theme::tokens(ui.ctx());
-    let (rect, response) = ui.allocate_exact_size(
-        egui::vec2(ui.available_width(), theme::HEAD_ROW),
-        Sense::click(),
-    );
+    let high = if story {
+        theme::STORY_HEAD
+    } else {
+        theme::HEAD_ROW
+    };
+    let (rect, response) =
+        ui.allocate_exact_size(egui::vec2(ui.available_width(), high), Sense::click());
     response.widget_info(|| WidgetInfo::selected(Role::Button, ui.is_enabled(), *open, title));
     if response.clicked() {
         *open = !*open;
     }
     let hovered = response.hovered() || theme::forced_hover(ui.ctx());
-    let p = ui.painter();
-    p.rect_filled(rect, 0.0, if hovered { t.hover } else { t.head });
-    p.hline(rect.x_range(), rect.top(), Stroke::new(1.0, t.edge));
+    if story {
+        story_band(ui, rect, hovered);
+    } else {
+        let p = ui.painter();
+        p.rect_filled(rect, 0.0, if hovered { t.hover } else { t.head });
+        p.hline(rect.x_range(), rect.top(), Stroke::new(1.0, t.edge));
+    }
     caret(
         ui,
         Pos2::new(
@@ -348,7 +401,10 @@ pub fn fold_header(
     let meta_x = x + name.size().x + theme::PAD;
     ui.painter().galley(at(&name, x), name, t.text);
     ui.painter().galley(at(&meta, meta_x), meta, t.muted);
-    kept
+    HeadRects {
+        row: rect,
+        room: kept,
+    }
 }
 
 fn head_meta(ui: &Ui, count: &str, note: &FoldNote, width: f32) -> std::sync::Arc<egui::Galley> {

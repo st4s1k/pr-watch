@@ -415,9 +415,6 @@ impl Opening<'_> {
     }
 
     fn tree(&mut self, ui: &mut Ui, row: &TicketRow, indent: bool) -> Rect {
-        if !indent {
-            ui.add_space(theme::TREE_STORY_GAP);
-        }
         let key = Folds::ticket(&row.key);
         let version = row.version_in(self.versions);
         let mut actions = RowActions::of(row, version);
@@ -451,31 +448,36 @@ impl Opening<'_> {
             }
         }
         self.needed(ui, &row.key);
+        let kid_level = if indent { 2 } else { 1 };
         let mut kids: Vec<Kid> = row
             .prs
             .iter()
-            .map(|line| Kid {
-                rect: PrRow {
-                    line,
-                    indent,
-                    key: &row.key,
-                }
-                .show(ui),
-                opens: false,
+            .map(|line| {
+                Kid::ticket(
+                    PrRow {
+                        line,
+                        indent,
+                        key: &row.key,
+                    }
+                    .show(ui),
+                    kid_level,
+                    false,
+                )
             })
             .collect();
         for subtask in &row.subtasks {
-            kids.push(Kid {
-                rect: self.tree(ui, subtask, true),
-                opens: subtask.opens(),
-            });
+            kids.push(Kid::ticket(
+                self.tree(ui, subtask, true),
+                kid_level,
+                subtask.opens(),
+            ));
         }
-        Branch {
-            head,
-            indent,
-            kids: &kids,
-        }
-        .paint(ui);
+        let head_cy = if indent {
+            head.top() + theme::ROW_PAD + theme::ROW / 2.0
+        } else {
+            head.top() + theme::STORY_HEAD / 2.0
+        };
+        Branch::from_head(head.left(), head_cy, u8::from(indent), &kids).paint(ui);
         head
     }
 

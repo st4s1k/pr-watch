@@ -107,9 +107,9 @@ impl<'a> Switch<'a> {
                 }
             }
         }
-        lines
-            .iter()
-            .for_each(|line| log::action(&format!("switch: {line}")));
+        for line in &lines {
+            log::action(&format!("switch: {line}"));
+        }
         Ok(lines)
     }
 

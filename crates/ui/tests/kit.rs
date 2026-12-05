@@ -118,7 +118,7 @@ fn public_fns_in_ui() -> BTreeSet<String> {
     let mut found = BTreeSet::new();
     for entry in fs::read_dir(&dir).unwrap().flatten() {
         let name = entry.file_name().to_string_lossy().to_string();
-        if !name.ends_with(".rs") || skip.contains(&name.as_str()) {
+        if entry.path().extension().is_none_or(|e| e != "rs") || skip.contains(&name.as_str()) {
             continue;
         }
         let text = fs::read_to_string(entry.path()).unwrap();

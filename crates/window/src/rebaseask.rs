@@ -54,9 +54,10 @@ impl RebasePr {
     }
 
     fn line(&self) -> String {
-        let drops = match self.approvals.is_empty() {
-            true => String::new(),
-            false => format!(" · drops {}", self.approvals.join(", ")),
+        let drops = if self.approvals.is_empty() {
+            String::new()
+        } else {
+            format!(" · drops {}", self.approvals.join(", "))
         };
         format!(
             "{} · {} · behind {}{drops}{}",

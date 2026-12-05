@@ -14,7 +14,11 @@ impl Prose {
 }
 
 pub fn prose(path: &str, text: &str) -> Option<Prose> {
-    if !path.ends_with(".json") || serde_json::from_str::<serde_json::Value>(text).is_err() {
+    if std::path::Path::new(path)
+        .extension()
+        .is_none_or(|e| e != "json")
+        || serde_json::from_str::<serde_json::Value>(text).is_err()
+    {
         return None;
     }
     let mut found = Prose {

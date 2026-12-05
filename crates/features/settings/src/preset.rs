@@ -263,7 +263,9 @@ impl Preset<'_> {
             };
             let entry = &mut repos[at];
             let wants = item["auto_review"] == json!(true);
-            if (entry["auto_review"] != json!(false)) != wants {
+            if (entry["auto_review"] != json!(false)) == wants {
+                same.push(Self::short_name(entry));
+            } else {
                 let what = format!(
                     "automatic review {}",
                     if wants { "off → on" } else { "on → off" }
@@ -274,8 +276,6 @@ impl Preset<'_> {
                     entry["auto_review"] = json!(false);
                 }
                 changed.push(json!({"repo": item["repo"], "name": Self::short_name(entry), "what": [what], "evidence": item["evidence"]}));
-            } else {
-                same.push(Self::short_name(entry));
             }
         }
         let kept: Vec<String> = repos

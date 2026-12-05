@@ -41,8 +41,9 @@ impl Pass<'_> {
 
     fn rows_by_step<'r>(&self, rows: &'r [Done]) -> [Vec<&'r Done>; 6] {
         let mut by_step: [Vec<&Done>; 6] = Default::default();
-        rows.iter()
-            .for_each(|row| by_step[self.step_at(row.at) - 1].push(row));
+        for row in rows {
+            by_step[self.step_at(row.at) - 1].push(row);
+        }
         by_step
     }
 

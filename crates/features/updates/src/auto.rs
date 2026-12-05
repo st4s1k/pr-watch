@@ -24,14 +24,14 @@ impl Auto<'_> {
         let Some(newest) = sections.iter().find(|one| one["version"].is_string()) else {
             return String::new();
         };
-        let lines = newest["lines"].as_array().into_iter().flatten().chain(
+        let mut lines = newest["lines"].as_array().into_iter().flatten().chain(
             newest["parts"]
                 .as_array()
                 .into_iter()
                 .flatten()
                 .flat_map(|part| part["lines"].as_array().into_iter().flatten()),
         );
-        let first = lines.filter_map(Value::as_str).next();
+        let first = lines.find_map(Value::as_str);
         let line = first.map_or(newest["title"].as_str().unwrap_or_default(), |line| {
             line.trim_start()
                 .trim_start_matches(['-', '*'])

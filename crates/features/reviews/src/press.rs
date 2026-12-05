@@ -172,18 +172,17 @@ impl<'a> Press<'a> {
     }
 
     fn ask_for(ctx: &mut Ctx, key: &str, lines: u32) -> Result<(), prw_core::wire::Failure> {
-        let mut entry = match (
+        let mut entry = if let (Some("queued"), Some(entry)) = (
             ReviewPass::of(key).state(ctx)?.as_deref(),
             Entry::get(ctx.conn, key)?,
         ) {
-            (Some("queued"), Some(entry)) => entry,
-            _ => {
-                ReviewPass::of(key).queue(ctx)?;
-                Entry {
-                    at: ctx.now,
-                    lines,
-                    ..Entry::default()
-                }
+            entry
+        } else {
+            ReviewPass::of(key).queue(ctx)?;
+            Entry {
+                at: ctx.now,
+                lines,
+                ..Entry::default()
             }
         };
         entry.asked = Some(Entry::next_ask(ctx.conn)?);

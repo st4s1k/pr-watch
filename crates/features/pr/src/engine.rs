@@ -264,9 +264,9 @@ impl Ctx<'_> {
         let settings = Settings::of(self.state_dir);
         picture.pass_active = pass_active(self.conn, key)?;
         let auto = settings.repo_review_on(PrKey::repo_of(key).unwrap_or(key))
-            && !settings
+            && settings
                 .review_max_lines()
-                .is_some_and(|max| picture.size > max);
+                .is_none_or(|max| picture.size <= max);
         picture.pass_coming = picture.pass_active || (picture.mine && auto);
         picture.ended_head = keep::Keep::on(self.conn)
             .note_get(PASS_ENDED, key)?

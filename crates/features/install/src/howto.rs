@@ -113,8 +113,8 @@ impl Sections {
         for (heading, lines) in Sections::parts(text) {
             let body = lines.join("\n");
             let body = body.trim_matches('\n');
-            match heading {
-                Some(heading) => match Sections::numbered(&heading) {
+            if let Some(heading) = heading {
+                match Sections::numbered(&heading) {
                     Some((n, title)) => steps.push(Part {
                         n: Some(n),
                         title,
@@ -127,17 +127,16 @@ impl Sections {
                         gist: String::new(),
                         text: body.to_string(),
                     }),
-                },
-                None => {
-                    let before = Sections::body_of(body);
-                    if !before.trim().is_empty() {
-                        throughout.push(Part {
-                            n: None,
-                            title: "Before the steps".into(),
-                            gist: String::new(),
-                            text: before.trim_matches('\n').to_string(),
-                        });
-                    }
+                }
+            } else {
+                let before = Sections::body_of(body);
+                if !before.trim().is_empty() {
+                    throughout.push(Part {
+                        n: None,
+                        title: "Before the steps".into(),
+                        gist: String::new(),
+                        text: before.trim_matches('\n').to_string(),
+                    });
                 }
             }
         }

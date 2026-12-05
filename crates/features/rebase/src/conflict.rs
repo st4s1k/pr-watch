@@ -79,7 +79,11 @@ impl<'a> ConflictJob<'a> {
         }
         let (repo, pr) = Rebase::repo_of(state_dir, key)?;
         let mut folder = state_dir.pr_worktree(&pr);
-        let base = if !git.rebasing(&folder) {
+        let base = if git.rebasing(&folder) {
+            Start::read(ctx, key)
+                .and_then(|from| from.base().map(String::from))
+                .unwrap_or_else(|| picture.base.clone())
+        } else {
             folder = self.rebases.worktree(&pr).ensure(ctx, &repo, &picture)?;
             let rebase = Rebase {
                 rebases: self.rebases,
@@ -101,10 +105,6 @@ impl<'a> ConflictJob<'a> {
                 };
             }
             target.base
-        } else {
-            Start::read(ctx, key)
-                .and_then(|from| from.base().map(String::from))
-                .unwrap_or_else(|| picture.base.clone())
         };
         let files = Stopped::at(&folder, git).unmerged()?;
         let number_text = pr.number().to_string();

@@ -149,15 +149,14 @@ impl<'a> Export<'a> {
         let our_team = our_team.as_str().unwrap_or("");
         let team = IssueXml::of(&root_xml).team();
         let ours = Filing::is_ours(&listed, &service, &team, our_team);
-        let dir = match filing.existing(&root) {
-            Some(found) => found,
-            None => {
-                let base = filing.fresh(&service, ours);
-                if epic.is_empty() {
-                    base.join(&root)
-                } else {
-                    base.join(&epic).join(&root)
-                }
+        let dir = if let Some(found) = filing.existing(&root) {
+            found
+        } else {
+            let base = filing.fresh(&service, ours);
+            if epic.is_empty() {
+                base.join(&root)
+            } else {
+                base.join(&epic).join(&root)
             }
         };
         if filing.is_external(&dir) {

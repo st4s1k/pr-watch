@@ -25,7 +25,7 @@ pub enum Error {
     Env(#[from] prw_core::session::EnvError),
     #[error(transparent)]
     Store(#[from] prw_core::StoreError),
-    #[error("{0} is not an event: stop, approval, idle, end, tool, status, prompt")]
+    #[error("{0} is not an event: stop, approval, idle, end, tool, status, prompt, start, ask")]
     NotAnEvent(String),
     #[error("{}", crate::now::SAY)]
     SayFirst,

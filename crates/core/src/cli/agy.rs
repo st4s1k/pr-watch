@@ -1,3 +1,4 @@
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
@@ -12,6 +13,12 @@ use crate::statedir::StateDir;
 
 use super::guardverdict::GuardVerdict;
 use super::launch::Launch;
+use super::log::SessionLog;
+use super::logcall::LogCall;
+use super::logentry::LogEntry;
+use super::logresult::LogResult;
+use super::logtokens::LogTokens;
+use super::logwho::LogWho;
 use super::models::Models;
 use super::provider::Provider;
 use super::tools::Tools;
@@ -188,8 +195,17 @@ impl Provider for Agy {
         Tools::parse_agy(payload, cwd)
     }
 
-    fn conversation_log(&self, folder: &Path, id: &str) -> Option<PathBuf> {
-        Cli::Agy.conversation_log(folder, id)
+    fn conversation_log(&self, _folder: &Path, id: &str) -> Option<PathBuf> {
+        if id.is_empty() {
+            return None;
+        }
+        let log = Self::dir()?
+            .join("brain")
+            .join(id)
+            .join(".system_generated")
+            .join("logs")
+            .join("transcript_full.jsonl");
+        log.is_file().then_some(log)
     }
 
     fn skill_name(&self, skill: &str) -> String {
@@ -242,5 +258,137 @@ impl Provider for Agy {
 
     fn memory_folder(&self, _start: &Path) -> Option<PathBuf> {
         None
+    }
+
+    fn parse_log(&self, text: &str) -> Vec<LogEntry> {
+        let mut out = Vec::new();
+        let mut pending: VecDeque<String> = VecDeque::new();
+        for entry in text
+            .lines()
+            .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        {
+            let step = entry["step_index"].as_u64().unwrap_or(0);
+            let at_raw = entry["created_at"].as_str().unwrap_or_default().to_string();
+            let at = SessionLog::parse_time(&at_raw);
+            let kind = entry["type"].as_str().unwrap_or_default();
+            let status = entry["status"].as_str().unwrap_or_default();
+            let error_code = entry["error"].as_str().unwrap_or_default().to_string();
+            let is_error = status == "ERROR" || !error_code.is_empty();
+            let raw_content = entry["content"].as_str().unwrap_or_default();
+            match kind {
+                "USER_INPUT" => out.push(LogEntry {
+                    who: LogWho::User,
+                    at,
+                    at_raw,
+                    text: Self::strip_user_request(raw_content),
+                    calls: Vec::new(),
+                    results: Vec::new(),
+                    api_error: false,
+                    error_code: String::new(),
+                    meta: false,
+                    sidechain: false,
+                    tokens: None,
+                }),
+                "PLANNER_RESPONSE" => {
+                    let mut calls = Vec::new();
+                    for (idx, call) in entry["tool_calls"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .enumerate()
+                    {
+                        let id = format!("step-{step}-{idx}");
+                        pending.push_back(id.clone());
+                        let args = call["args"].clone();
+                        let background =
+                            args["IsDaemon"] == true || args["run_in_background"] == true;
+                        calls.push(LogCall {
+                            id,
+                            name: call["name"].as_str().unwrap_or_default().to_string(),
+                            input: args,
+                            background,
+                        });
+                    }
+                    let has_usage = entry["input_tokens"].is_u64()
+                        || entry["output_tokens"].is_u64()
+                        || entry["cache_read_tokens"].is_u64();
+                    let tokens = has_usage.then(|| LogTokens {
+                        model: entry["model"].as_str().unwrap_or_default().to_string(),
+                        input: entry["input_tokens"].as_u64().unwrap_or(0),
+                        cache_read: entry["cache_read_tokens"].as_u64().unwrap_or(0),
+                        cache_creation: 0,
+                        output: entry["output_tokens"].as_u64().unwrap_or(0),
+                        message_key: step.to_string(),
+                    });
+                    out.push(LogEntry {
+                        who: LogWho::Model,
+                        at,
+                        at_raw,
+                        text: raw_content.trim().to_string(),
+                        calls,
+                        results: Vec::new(),
+                        api_error: is_error,
+                        error_code,
+                        meta: false,
+                        sidechain: false,
+                        tokens,
+                    });
+                }
+                "GENERIC" => {
+                    let call_id = pending
+                        .pop_front()
+                        .unwrap_or_else(|| format!("step-{step}"));
+                    let result_text = if raw_content.is_empty() {
+                        error_code.clone()
+                    } else if !error_code.is_empty() && !raw_content.contains(&error_code) {
+                        format!("{raw_content}\n{error_code}")
+                    } else {
+                        raw_content.to_string()
+                    };
+                    out.push(LogEntry {
+                        who: LogWho::Result,
+                        at,
+                        at_raw,
+                        text: String::new(),
+                        calls: Vec::new(),
+                        results: vec![LogResult {
+                            call_id,
+                            text: result_text,
+                            error: is_error,
+                        }],
+                        api_error: false,
+                        error_code,
+                        meta: false,
+                        sidechain: false,
+                        tokens: None,
+                    });
+                }
+                _ => out.push(LogEntry {
+                    who: LogWho::Other,
+                    at,
+                    at_raw,
+                    text: String::new(),
+                    calls: Vec::new(),
+                    results: Vec::new(),
+                    api_error: is_error,
+                    error_code,
+                    meta: true,
+                    sidechain: false,
+                    tokens: None,
+                }),
+            }
+        }
+        out
+    }
+}
+
+impl Agy {
+    fn strip_user_request(raw: &str) -> String {
+        if let Some((_, after)) = raw.split_once("<USER_REQUEST>") {
+            if let Some((inside, _)) = after.split_once("</USER_REQUEST>") {
+                return inside.trim().to_string();
+            }
+        }
+        raw.trim().to_string()
     }
 }

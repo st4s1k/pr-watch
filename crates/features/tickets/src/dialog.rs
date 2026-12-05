@@ -1,14 +1,19 @@
-use crate::Error;
-use std::io::{Read, Seek, SeekFrom};
+use std::path::Path;
 
+use crate::Error;
+use prw_core::cli::log::SessionLog;
+use prw_core::cli::logentry::LogEntry;
+use prw_core::cli::Cli;
 use prw_core::sessions::Sessions;
+use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{keep, log};
 use serde_json::{json, Value};
 
 use crate::ticket::Ticket;
 
-const TOOL: &str = "AskUserQuestion";
+const CLAUDE_TOOL: &str = "AskUserQuestion";
+const AGY_TOOL: &str = "ask_question";
 const NOTE: &str = "ticket-dialog";
 const TAIL: u64 = 512 * 1024;
 const DOWN: &[u8] = b"\x1b[B";
@@ -20,48 +25,68 @@ pub struct Dialog {
 }
 
 impl Dialog {
-    pub fn open_in(text: &str) -> Option<Self> {
+    fn from_ask(id: &str, input: &Value) -> Option<Self> {
+        let questions: Vec<Value> = input["questions"]
+            .as_array()?
+            .iter()
+            .map(|one| {
+                let choices: Vec<&str> = one["options"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|choice| choice["label"].as_str().or_else(|| choice.as_str()))
+                    .collect();
+                json!({
+                    "text": one["question"].as_str().unwrap_or(""),
+                    "header": one["header"].as_str().unwrap_or(""),
+                    "choices": choices,
+                    "multi": one["multiSelect"] == true || one["is_multi_select"] == true,
+                })
+            })
+            .collect();
+        (!id.is_empty() && !questions.is_empty()).then_some(Self {
+            id: id.to_string(),
+            questions,
+        })
+    }
+
+    fn open_in_entries(entries: Vec<LogEntry>) -> Option<Self> {
         let mut open: Vec<(String, Value)> = Vec::new();
-        for entry in text
-            .lines()
-            .filter_map(|line| serde_json::from_str::<Value>(line).ok())
-        {
-            for part in entry["message"]["content"].as_array().into_iter().flatten() {
-                let id = |name: &str| part[name].as_str().unwrap_or("").to_string();
-                match part["type"].as_str() {
-                    Some("tool_use") if part["name"] == TOOL => {
-                        open.push((id("id"), part["input"].clone()));
-                    }
-                    Some("tool_result") => open.retain(|(asked, _)| *asked != id("tool_use_id")),
-                    _ => {}
+        for entry in entries {
+            for call in entry.calls {
+                if matches!(call.name.as_str(), CLAUDE_TOOL | AGY_TOOL) {
+                    open.push((call.id, call.input));
                 }
+            }
+            for result in entry.results {
+                open.retain(|(asked, _)| *asked != result.call_id);
             }
         }
         let (id, input) = open.pop()?;
-        let questions: Vec<Value> = input["questions"]
-        .as_array()?
-        .iter()
-        .map(|one| {
-            let choices: Vec<&str> = one["options"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|choice| choice["label"].as_str().or_else(|| choice.as_str()))
-                .collect();
-            json!({"text": one["question"].as_str().unwrap_or(""), "header": one["header"].as_str().unwrap_or(""),
-                "choices": choices, "multi": one["multiSelect"] == true})
-        })
-        .collect();
-        (!id.is_empty() && !questions.is_empty()).then_some(Self { id, questions })
+        Self::from_ask(&id, &input)
     }
 
-    pub(crate) fn read(claude: &str) -> Option<Self> {
-        let mut file = std::fs::File::open(prw_usage::units::log_of(claude)?).ok()?;
-        let end = file.metadata().ok()?.len();
-        file.seek(SeekFrom::Start(end.saturating_sub(TAIL))).ok()?;
-        let mut bytes = Vec::new();
-        file.read_to_end(&mut bytes).ok()?;
-        Self::open_in(&String::from_utf8_lossy(&bytes))
+    pub fn open_in(text: &str) -> Option<Self> {
+        Self::open_in_for(Cli::Claude, text)
+    }
+
+    pub fn open_in_for(cli: Cli, text: &str) -> Option<Self> {
+        Self::open_in_entries(SessionLog::parse(cli, text))
+    }
+
+    pub(crate) fn read_for(cli: Cli, folder: &Path, claude: &str) -> Option<Self> {
+        let log = SessionLog::of(cli, folder, claude)?;
+        Self::open_in_entries(log.tail_entries(TAIL))
+    }
+
+    fn from_note(conn: &Connection, session_id: &str) -> Option<Self> {
+        let raw = keep::Keep::on(conn)
+            .note_get(prw_sessions::event::ASKING, session_id)
+            .ok()
+            .flatten()?;
+        let parsed: Value = serde_json::from_str(&raw).ok()?;
+        let id = parsed["id"].as_str()?;
+        Self::from_ask(id, &parsed["args"])
     }
 
     fn clicked(conn: &Connection, key: &str, id: &str) -> usize {
@@ -81,7 +106,12 @@ impl Dialog {
             .iter()
             .any(|one| one.id == session.id)
             .then_some(())?;
-        let found = Self::read(&session.claude)?;
+        let found = match session.cli {
+            Cli::Agy => Self::from_note(conn, &session.id).or_else(|| {
+                Self::read_for(session.cli, Path::new(&session.folder), &session.claude)
+            }),
+            Cli::Claude => Self::read_for(session.cli, Path::new(&session.folder), &session.claude),
+        }?;
         let at = Self::clicked(conn, key, &found.id);
         let mut next = found.questions.get(at)?.clone();
         next["id"] = json!(found.id);

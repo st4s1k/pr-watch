@@ -12,6 +12,12 @@ use crate::statedir::StateDir;
 
 use super::guardverdict::GuardVerdict;
 use super::launch::Launch;
+use super::log::SessionLog;
+use super::logcall::LogCall;
+use super::logentry::LogEntry;
+use super::logresult::LogResult;
+use super::logtokens::LogTokens;
+use super::logwho::LogWho;
 use super::models::Models;
 use super::provider::Provider;
 use super::tools::Tools;
@@ -200,7 +206,28 @@ impl Provider for Claude {
     }
 
     fn conversation_log(&self, folder: &Path, id: &str) -> Option<PathBuf> {
-        Cli::Claude.conversation_log(folder, id)
+        if id.is_empty() {
+            return None;
+        }
+        let projects = Self::dir()?.join("projects");
+        let real = std::fs::canonicalize(folder).unwrap_or_else(|_| folder.to_path_buf());
+        [folder, real.as_path()]
+            .iter()
+            .map(|path| {
+                let name: String = path
+                    .to_string_lossy()
+                    .chars()
+                    .map(|sign| {
+                        if sign.is_ascii_alphanumeric() {
+                            sign
+                        } else {
+                            '-'
+                        }
+                    })
+                    .collect();
+                projects.join(name).join(format!("{id}.jsonl"))
+            })
+            .find(|log| log.is_file())
     }
 
     fn skill_name(&self, skill: &str) -> String {
@@ -284,5 +311,103 @@ impl Provider for Claude {
         let name = Self::slug(start);
         let config = Self::dir()?;
         (name.len() <= 200).then(|| config.join("projects").join(name).join("memory"))
+    }
+
+    fn parse_log(&self, text: &str) -> Vec<LogEntry> {
+        text.lines()
+            .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+            .map(|entry| {
+                let at_raw = entry["timestamp"].as_str().unwrap_or_default().to_string();
+                let at = SessionLog::parse_time(&at_raw);
+                let kind = entry["type"].as_str().unwrap_or_default();
+                let content = &entry["message"]["content"];
+                let mut text_parts = Vec::new();
+                let mut calls = Vec::new();
+                let mut results = Vec::new();
+                match content {
+                    Value::String(s) => {
+                        if !s.is_empty() {
+                            text_parts.push(s.as_str());
+                        }
+                    }
+                    Value::Array(blocks) => {
+                        for block in blocks {
+                            match block["type"].as_str() {
+                                Some("tool_use") => calls.push(LogCall {
+                                    id: block["id"].as_str().unwrap_or_default().to_string(),
+                                    name: block["name"].as_str().unwrap_or_default().to_string(),
+                                    background: block["input"]["run_in_background"] == true,
+                                    input: block["input"].clone(),
+                                }),
+                                Some("tool_result") => results.push(LogResult {
+                                    call_id: block["tool_use_id"]
+                                        .as_str()
+                                        .unwrap_or_default()
+                                        .to_string(),
+                                    text: Self::content_text(&block["content"]),
+                                    error: block["is_error"] == true,
+                                }),
+                                _ => {
+                                    if let Some(t) = block["text"].as_str() {
+                                        text_parts.push(t);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Value::Null | Value::Bool(_) | Value::Number(_) | Value::Object(_) => {}
+                }
+                let text = text_parts.join("\n");
+                let who = match kind {
+                    "user" if !results.is_empty() && text.is_empty() && calls.is_empty() => {
+                        LogWho::Result
+                    }
+                    "user" => LogWho::User,
+                    "assistant" => LogWho::Model,
+                    _ => LogWho::Other,
+                };
+                let tokens = entry["message"]["usage"].is_object().then(|| {
+                    let usage = &entry["message"]["usage"];
+                    LogTokens {
+                        model: entry["message"]["model"]
+                            .as_str()
+                            .unwrap_or_default()
+                            .to_string(),
+                        input: usage["input_tokens"].as_u64().unwrap_or(0),
+                        cache_read: usage["cache_read_input_tokens"].as_u64().unwrap_or(0),
+                        cache_creation: usage["cache_creation_input_tokens"].as_u64().unwrap_or(0),
+                        output: usage["output_tokens"].as_u64().unwrap_or(0),
+                        message_key: format!("{}:{}", entry["message"]["id"], entry["requestId"]),
+                    }
+                });
+                LogEntry {
+                    who,
+                    at,
+                    at_raw,
+                    text,
+                    calls,
+                    results,
+                    api_error: entry["isApiErrorMessage"] == true,
+                    error_code: entry["error"].as_str().unwrap_or_default().to_string(),
+                    meta: entry["isMeta"] == true,
+                    sidechain: entry["isSidechain"] == true,
+                    tokens,
+                }
+            })
+            .collect()
+    }
+}
+
+impl Claude {
+    fn content_text(content: &Value) -> String {
+        match content {
+            Value::String(text) => text.clone(),
+            Value::Array(parts) => parts
+                .iter()
+                .filter_map(|part| part["text"].as_str())
+                .collect::<Vec<_>>()
+                .join("\n"),
+            Value::Null | Value::Bool(_) | Value::Number(_) | Value::Object(_) => String::new(),
+        }
     }
 }

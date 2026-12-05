@@ -1,0 +1,93 @@
+use std::fs;
+use std::io::{Read, Seek, SeekFrom};
+use std::path::{Path, PathBuf};
+
+use crate::clock;
+
+use super::logentry::LogEntry;
+use super::logwho::LogWho;
+use super::Cli;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SessionLog {
+    cli: Cli,
+    path: PathBuf,
+}
+
+impl SessionLog {
+    pub fn of(cli: Cli, folder: &Path, id: &str) -> Option<Self> {
+        if id.is_empty() {
+            return None;
+        }
+        let path = cli.conversation_log(folder, id).or_else(|| {
+            (cli == Cli::Claude)
+                .then(|| Self::claude_by_id(id))
+                .flatten()
+        })?;
+        Some(Self { cli, path })
+    }
+
+    pub fn at(cli: Cli, path: impl Into<PathBuf>) -> Self {
+        Self {
+            cli,
+            path: path.into(),
+        }
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    pub fn cli(&self) -> Cli {
+        self.cli
+    }
+
+    pub fn entries(&self) -> Vec<LogEntry> {
+        fs::read_to_string(&self.path)
+            .ok()
+            .map_or_else(Vec::new, |text| Self::parse(self.cli, &text))
+    }
+
+    pub fn tail_entries(&self, limit: u64) -> Vec<LogEntry> {
+        let Some(text) = Self::read_tail(&self.path, limit) else {
+            return Vec::new();
+        };
+        Self::parse(self.cli, &text)
+    }
+
+    pub fn last_answer(&self) -> Option<String> {
+        self.entries()
+            .into_iter()
+            .rev()
+            .find(|entry| entry.who == LogWho::Model && !entry.text.is_empty())
+            .map(|entry| entry.text)
+    }
+
+    pub fn parse_time(raw: &str) -> Option<i64> {
+        let whole = raw.split('.').next()?.trim_end_matches('Z');
+        clock::parse(&format!("{whole}Z"))
+    }
+
+    pub fn parse(cli: Cli, text: &str) -> Vec<LogEntry> {
+        cli.provider().parse_log(text)
+    }
+
+    fn read_tail(path: &Path, limit: u64) -> Option<String> {
+        let mut file = fs::File::open(path).ok()?;
+        let end = file.metadata().ok()?.len();
+        file.seek(SeekFrom::Start(end.saturating_sub(limit))).ok()?;
+        let mut bytes = Vec::new();
+        file.read_to_end(&mut bytes).ok()?;
+        Some(String::from_utf8_lossy(&bytes).into_owned())
+    }
+
+    fn claude_by_id(id: &str) -> Option<PathBuf> {
+        let projects = Cli::claude_dir()?.join("projects");
+        let name = format!("{id}.jsonl");
+        let folders = fs::read_dir(projects).into_iter().flatten().flatten();
+        folders
+            .flat_map(|folder| fs::read_dir(folder.path()).into_iter().flatten().flatten())
+            .map(|file| file.path())
+            .find(|path| path.file_name().is_some_and(|file| *file == *name))
+    }
+}

@@ -365,6 +365,7 @@ impl<'a> Facts<'a> {
             format!("{past_head}{}", said(&past["at"], self.now)),
             "",
         )];
+        facts.extend(provider_facts(truthy(&self.answer["bothProviders"]), past));
         if truthy(&past["ended"]) && !truthy(&past["open"]) {
             facts.push(Fact::meta(text(&past["ended"]), ""));
         }
@@ -394,6 +395,10 @@ impl<'a> Facts<'a> {
         if truthy(&background["model"]) {
             facts.push(Fact::meta(text(&background["model"]), MODEL_TIP));
         }
+        facts.extend(provider_facts(
+            truthy(&self.answer["bothProviders"]),
+            background,
+        ));
         if running && truthy(&background["asking"]) {
             let words = if local {
                 format!(
@@ -437,6 +442,32 @@ fn more(a: &Value, b: &Value, strict: bool) -> bool {
         (Some(a), Some(b)) => a > b || (!strict && (a - b).abs() < f64::EPSILON),
         _ => false,
     }
+}
+
+fn provider_facts(both: bool, holder: &Value) -> Vec<Fact> {
+    if !both {
+        return Vec::new();
+    }
+    let chain = list(&holder["sessions"]);
+    if chain.len() > 1 {
+        return chain
+            .iter()
+            .filter_map(|one| {
+                let name = text(&one["cliName"]);
+                if name.is_empty() {
+                    return None;
+                }
+                let why = text(&one["cliWhy"]);
+                Some(Fact::meta(name, if why.is_empty() { name } else { why }))
+            })
+            .collect();
+    }
+    let name = text(&holder["cliName"]);
+    if name.is_empty() {
+        return Vec::new();
+    }
+    let why = text(&holder["cliWhy"]);
+    vec![Fact::meta(name, if why.is_empty() { name } else { why })]
 }
 
 fn short_sha(sha: &Value) -> String {

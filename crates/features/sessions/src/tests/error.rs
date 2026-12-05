@@ -34,7 +34,7 @@ fn the_sessions_errors_keep_their_words() {
     );
     assert_eq!(
         said(&Error::NotAnEvent("nap".into())),
-        "nap is not an event: stop, approval, idle, end, tool, status, prompt"
+        "nap is not an event: stop, approval, idle, end, tool, status, prompt, start, ask"
     );
     assert_eq!(said(&Error::SayFirst), crate::now::SAY);
     assert_eq!(

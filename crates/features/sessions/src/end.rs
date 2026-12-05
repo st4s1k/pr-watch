@@ -98,6 +98,7 @@ impl<'a> End<'a> {
     }
 
     pub fn close(&self, conn: &mut Connection, session: &Record) -> Result<(), Error> {
+        crate::event::Event::clear_asking(conn, &session.id);
         Record::set_state(conn, &session.id, Session::Ended)?;
         self.finish(conn, session);
         Ok(())
@@ -191,10 +192,12 @@ impl<'a> End<'a> {
                 }
                 Worked::of(self.state_dir).log(conn, self.jira, &session, None);
                 Images::of(self.state_dir, self.programs).prune();
+                crate::event::Event::clear_asking(conn, &session.id);
                 Record::set_state(conn, &session.id, Session::Ended)?;
                 continue;
             }
-            if session.state == "starting"
+            if session.cli == prw_core::cli::Cli::Claude
+                && session.state == "starting"
                 && info.is_ok()
                 && Self::trust_check(conn, &session, host)
             {
@@ -212,6 +215,7 @@ impl<'a> End<'a> {
                     session.id,
                     Session::state_word(&session.state).to_lowercase()
                 ));
+                crate::event::Event::clear_asking(conn, &session.id);
                 Record::set_state(conn, &session.id, Session::Ended)?;
                 host.end(&session.host);
                 host.wait_gone(&session.host, CLOSING);

@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+use prw_core::cli::Cli;
 use prw_core::clock::{self, when};
 use prw_core::statedir::StateDir;
 
@@ -8,6 +9,7 @@ use crate::Error;
 
 pub struct SessionLog<'a> {
     pub name: &'a str,
+    pub cli: Cli,
     pub log: &'a Path,
     pub title: &'a str,
     pub facts: &'a [(&'a str, String)],
@@ -24,7 +26,7 @@ impl SessionLog<'_> {
                 .map(|(label, value)| format!("- **{label}:** {value}")),
         );
         lines.push(String::new());
-        for turn in Turn::all(log) {
+        for turn in Turn::all_for(self.cli, log) {
             let said = clock::parse_ms(&turn.at)
                 .map(|ms| format!(" · {}", when(ms.div_euclid(1000), now)))
                 .unwrap_or_default();

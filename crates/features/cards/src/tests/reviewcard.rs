@@ -684,3 +684,45 @@ fn a_running_review_offers_what_it_is_doing_open_on_its_running_step() {
     assert_eq!(did["first"], 2, "it opens on Code, the step that works");
     assert_eq!(did["result"], Value::Null);
 }
+
+#[test]
+fn provider_shows_only_when_both_signed_in_and_continuations_show_in_order() {
+    let mut one = running();
+    one["background"]["cli"] = json!("agy");
+    one["background"]["cliName"] = json!("Antigravity");
+    one["background"]["cliWhy"] = json!("Antigravity, by a rule for Review");
+
+    let mut single = answer();
+    single["bothProviders"] = json!(false);
+    let hidden = ReviewCard::of(&one, &single, "reviewing", RUNNING, now());
+    let hidden_meta = hidden["run"]["meta"].as_array().unwrap();
+    assert!(
+        !hidden_meta.iter().any(|m| m["words"] == "Antigravity"),
+        "{hidden_meta:?}"
+    );
+
+    let mut both = answer();
+    both["bothProviders"] = json!(true);
+    let shown = ReviewCard::of(&one, &both, "reviewing", RUNNING, now());
+    let shown_meta = shown["run"]["meta"].as_array().unwrap();
+    let item = shown_meta
+        .iter()
+        .find(|m| m["words"] == "Antigravity")
+        .expect("provider shown when both signed in");
+    assert_eq!(item["tip"], "Antigravity, by a rule for Review");
+
+    one["background"]["sessions"] = json!([
+        {"id": "s1", "cli": "claude", "cliName": "Claude Code", "cliWhy": "default"},
+        {"id": "s2", "cli": "agy", "cliName": "Antigravity", "cliWhy": "Claude Code reached its usage limit"},
+    ]);
+    let chained = ReviewCard::of(&one, &both, "reviewing", RUNNING, now());
+    let words: Vec<&str> = chained["run"]["meta"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|m| m["words"].as_str())
+        .collect();
+    let claude_at = words.iter().position(|w| *w == "Claude Code").unwrap();
+    let agy_at = words.iter().position(|w| *w == "Antigravity").unwrap();
+    assert!(claude_at < agy_at, "{words:?}");
+}

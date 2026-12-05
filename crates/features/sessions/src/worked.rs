@@ -1,6 +1,9 @@
+use std::path::Path;
+
 use crate::Error;
 use serde_json::{json, Value};
 
+use prw_core::cli::log::SessionLog;
 use prw_core::jira::{Fail, Worklog, Wrote};
 use prw_core::jirarest::JiraRest;
 use prw_core::session::Kind;
@@ -10,9 +13,7 @@ use prw_core::{keep, log};
 use prw_errors::Report;
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
-use prw_usage::units::log_of;
 
-use crate::now::Transcript;
 use crate::record::Record;
 use crate::stretch::Stretch;
 
@@ -37,18 +38,11 @@ impl<'a> Worked<'a> {
     }
 
     fn times_of(session: &Record) -> Vec<i64> {
-        if session.claude.is_empty() {
-            return Vec::new();
-        }
-        let Some(text) =
-            log_of(&session.claude).and_then(|path| std::fs::read_to_string(path).ok())
+        let Some(log) = SessionLog::of(session.cli, Path::new(&session.folder), &session.claude)
         else {
             return Vec::new();
         };
-        text.lines()
-            .filter_map(|line| serde_json::from_str::<Value>(line).ok())
-            .filter_map(|entry| Transcript::time(&entry["timestamp"]))
-            .collect()
+        log.entries().into_iter().filter_map(|e| e.at).collect()
     }
 
     fn tickets_of(conn: &Connection, session: &Record) -> Vec<String> {

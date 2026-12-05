@@ -9,8 +9,10 @@ use std::sync::LazyLock;
 const LAST: usize = 30;
 const SHOWN: usize = 6;
 
-static FAIL: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^ *(?:FAIL|TIMEOUT|SIGTERM|SIGKILL|SIGSEGV|SIGABRT|ABORT|EXEC-FAIL|XFAIL) +\[[^\]]*\] +(?:\( *\d+/\d+\) +)?(\S+) (\S+)").expect("a fixed pattern")
+static FAIL: LazyLock<&'static Regex> = LazyLock::new(|| {
+    lazy_regex::regex!(
+        r"^ *(?:FAIL|TIMEOUT|SIGTERM|SIGKILL|SIGSEGV|SIGABRT|ABORT|EXEC-FAIL|XFAIL) +\[[^\]]*\] +(?:\( *\d+/\d+\) +)?(\S+) (\S+)"
+    )
 });
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]

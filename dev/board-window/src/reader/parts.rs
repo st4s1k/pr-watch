@@ -31,22 +31,20 @@ const NUMBERS: [&str; 12] = [
     "twelve",
 ];
 
-static TOTAL: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"(?i)(?:^|[^"“])\bBuilt in (\w+) parts\b"#).expect("a fixed pattern")
+static TOTAL: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r#"(?i)(?:^|[^"“])\bBuilt in (\w+) parts\b"#));
+static BUILT: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"\bPart (\d+) built\b"));
+static BUILT_WORDS: LazyLock<&'static Regex> = LazyLock::new(|| {
+    lazy_regex::regex!(r"\bPart (\d+) built(?: (\d{4})-(\d{2}-\d{2}))?[^:.]*: (.+)")
 });
-static BUILT: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"\bPart (\d+) built\b").expect("a fixed pattern"));
-static BUILT_WORDS: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\bPart (\d+) built(?: (\d{4})-(\d{2}-\d{2}))?[^:.]*: (.+)")
-        .expect("a fixed pattern")
-});
-static PART_LINE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?m)^\s*Part (\d+): (.+)").expect("a fixed pattern"));
-static NEXT: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"\bNext, part (\d+): (.+)").expect("a fixed pattern"));
+static PART_LINE: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"(?m)^\s*Part (\d+): (.+)"));
+static NEXT: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"\bNext, part (\d+): (.+)"));
 const BUILT_TAIL: &str = " (built)";
-static SAID: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^(.+?), part (\d+): (.+)$").expect("a fixed pattern"));
+static SAID: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^(.+?), part (\d+): (.+)$"));
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Part {

@@ -13,7 +13,6 @@ use crate::reader::procs::labels;
 use crate::ship::short;
 use jiff::Timestamp;
 use num_traits::ToPrimitive;
-use regex::Regex;
 use std::fmt::Write as _;
 use std::path::Path;
 
@@ -183,7 +182,7 @@ impl Trouble {
             return false;
         }
         let named = labels(k.table);
-        let agy = Regex::new(r"(?:^|/)agy -p ").expect("a fixed pattern");
+        let agy = lazy_regex::regex!(r"(?:^|/)agy -p ");
         let own_agy = k.table.iter().find(|p| {
             k.tree.contains(&p.pid) && named.contains_key(&p.ppid) && agy.is_match(&p.command)
         });

@@ -5,9 +5,8 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::sync::LazyLock;
 
-static NAMED: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"specs/([A-Za-z0-9][A-Za-z0-9._-]*\.(?:md|png|html|css|js|txt|item))")
-        .expect("a fixed pattern")
+static NAMED: LazyLock<&'static Regex> = LazyLock::new(|| {
+    lazy_regex::regex!(r"specs/([A-Za-z0-9][A-Za-z0-9._-]*\.(?:md|png|html|css|js|txt|item))")
 });
 
 const ALWAYS: [&str; 2] = ["design-system.md", "ts-kept.txt"];

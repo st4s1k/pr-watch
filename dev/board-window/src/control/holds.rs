@@ -160,11 +160,12 @@ impl Holds {
             if !part.is_object() {
                 *part = Value::Object(Map::new());
             }
-            let part = part.as_object_mut().expect("made an object above");
-            if away {
-                part.remove(key);
-            } else {
-                part.insert(key.to_string(), value.clone());
+            if let Some(part) = part.as_object_mut() {
+                if away {
+                    part.remove(key);
+                } else {
+                    part.insert(key.to_string(), value.clone());
+                }
             }
         });
         if !away {

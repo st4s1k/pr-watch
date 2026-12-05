@@ -24,7 +24,6 @@ use crate::Error;
 use jiff::tz::TimeZone;
 use jiff::SignedDuration;
 use num_traits::ToPrimitive;
-use regex::Regex;
 use std::path::Path;
 
 pub(super) struct Testing {
@@ -85,7 +84,7 @@ pub(super) fn own_suites(c: &Ctx) -> Result<(Option<Testing>, Option<Rerun>), Er
         &["log", "-1", "--format=%s"],
         "git log of the test checkout",
     )?;
-    let ran = Regex::new(r"Ran \d+ tests in ([\d.]+)s").expect("a fixed pattern");
+    let ran = lazy_regex::regex!(r"Ran \d+ tests in ([\d.]+)s");
     let all: Vec<f64> = ran
         .captures_iter(&c.lines.join("\n"))
         .filter_map(|m| m[1].parse().ok())

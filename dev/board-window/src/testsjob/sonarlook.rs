@@ -41,9 +41,8 @@ pub struct FalsePositive {
 
 impl FalsePositive {
     pub fn all(messages: &[String]) -> Vec<FalsePositive> {
-        static NAMED: LazyLock<Regex> = LazyLock::new(|| {
-            Regex::new(r"Sonar false positive: (\S+) (\S+):(\d+), ([^\n]+)")
-                .expect("a fixed pattern")
+        static NAMED: LazyLock<&'static Regex> = LazyLock::new(|| {
+            lazy_regex::regex!(r"Sonar false positive: (\S+) (\S+):(\d+), ([^\n]+)")
         });
         let one = |x: regex::Captures| FalsePositive {
             rule: x[1].to_string(),

@@ -10,9 +10,8 @@ use std::sync::LazyLock;
 const FILE: &str = "state/.board-built";
 const KEPT: usize = 50;
 
-pub(crate) static PARTS: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^Parts? (\d+)(?: (?:and|to) (\d+))? of (\d+)\.").expect("a fixed pattern")
-});
+pub(crate) static PARTS: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^Parts? (\d+)(?: (?:and|to) (\d+))? of (\d+)\."));
 
 pub struct News {
     pub key: String,

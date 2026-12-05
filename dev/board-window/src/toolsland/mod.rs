@@ -25,9 +25,8 @@ use world::Real;
 pub const CUT_WAIT: u64 = 1800;
 pub const NAMED: usize = 5;
 
-pub static NOTES: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^(work\.md$|specs/|mockups/|memory/|runner/charter\.md$)")
-        .expect("a fixed pattern")
+pub static NOTES: LazyLock<&'static Regex> = LazyLock::new(|| {
+    lazy_regex::regex!(r"^(work\.md$|specs/|mockups/|memory/|runner/charter\.md$)")
 });
 
 pub trait LandWorld {

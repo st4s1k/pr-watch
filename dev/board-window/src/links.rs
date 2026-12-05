@@ -3,15 +3,13 @@ use regex::Regex;
 use std::path::Path;
 use std::sync::LazyLock;
 
-static SCP: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^[A-Za-z0-9_.-]+@([A-Za-z0-9_.-]+):([^/].*)$").expect("a fixed pattern")
+static SCP: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^[A-Za-z0-9_.-]+@([A-Za-z0-9_.-]+):([^/].*)$"));
+static URL: LazyLock<&'static Regex> = LazyLock::new(|| {
+    lazy_regex::regex!(r"^(?:ssh|https?|git)://(?:[^@/]+@)?([A-Za-z0-9_.-]+)(?::\d+)?/(.+)$")
 });
-static URL: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^(?:ssh|https?|git)://(?:[^@/]+@)?([A-Za-z0-9_.-]+)(?::\d+)?/(.+)$")
-        .expect("a fixed pattern")
-});
-static OWNER_REPO: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^[^/\s]+/[^/\s]+$").expect("a fixed pattern"));
+static OWNER_REPO: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^[^/\s]+/[^/\s]+$"));
 
 pub struct Links;
 

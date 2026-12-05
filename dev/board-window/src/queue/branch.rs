@@ -94,8 +94,8 @@ impl Branch {
             let _ = stdin.write_all(input.as_bytes());
         }
         let (out, err) = (
-            Branch::drain(child.stdout.take().expect("piped")),
-            Branch::drain(child.stderr.take().expect("piped")),
+            child.stdout.take().map(Branch::drain),
+            child.stderr.take().map(Branch::drain),
         );
         let began = Instant::now();
         let status = loop {
@@ -114,8 +114,12 @@ impl Branch {
         let wait = Duration::from_secs(1);
         Ran {
             status,
-            stdout: out.recv_timeout(wait).unwrap_or_default(),
-            stderr: err.recv_timeout(wait).unwrap_or_default(),
+            stdout: out
+                .and_then(|rx| rx.recv_timeout(wait).ok())
+                .unwrap_or_default(),
+            stderr: err
+                .and_then(|rx| rx.recv_timeout(wait).ok())
+                .unwrap_or_default(),
         }
     }
 

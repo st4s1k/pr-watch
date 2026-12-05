@@ -2,18 +2,18 @@ use regex::Regex;
 use std::fmt::Write as _;
 use std::sync::LazyLock;
 
-fn re(pattern: &str) -> Regex {
-    Regex::new(pattern).expect("a fixed pattern")
-}
-
-pub(crate) static TAG: LazyLock<Regex> = LazyLock::new(|| re(r"\*\((S|M|L|XL) · ([a-z-]+)\)\*"));
-static QUEUED: LazyLock<Regex> =
-    LazyLock::new(|| re(r"(?m)^\s*Queued:\s*([0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2})"));
-static BOLD_FIRST: LazyLock<Regex> = LazyLock::new(|| re(r"^\*\*(.*?\S)\*\*"));
-static BOLD_BLOCK: LazyLock<Regex> = LazyLock::new(|| re(r"^(?:[0-9]+\.|-) \*\*(.*?\S)\*\*"));
-static NUMBERED: LazyLock<Regex> = LazyLock::new(|| re(r"^[0-9]+\. "));
-static UNPRINTABLE: LazyLock<Regex> =
-    LazyLock::new(|| re(r"[\p{Cc}\p{Cf}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]"));
+pub(crate) static TAG: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"\*\((S|M|L|XL) · ([a-z-]+)\)\*"));
+static QUEUED: LazyLock<&'static Regex> = LazyLock::new(|| {
+    lazy_regex::regex!(r"(?m)^\s*Queued:\s*([0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2})")
+});
+static BOLD_FIRST: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^\*\*(.*?\S)\*\*"));
+static BOLD_BLOCK: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^(?:[0-9]+\.|-) \*\*(.*?\S)\*\*"));
+static NUMBERED: LazyLock<&'static Regex> = LazyLock::new(|| lazy_regex::regex!(r"^[0-9]+\. "));
+static UNPRINTABLE: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"[\p{Cc}\p{Cf}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]"));
 
 pub struct Checks;
 
@@ -91,8 +91,8 @@ impl Checks {
     }
 
     pub fn confirmed_ahead(text: &str, clock: &str) -> Option<String> {
-        static TIME: LazyLock<Regex> =
-            LazyLock::new(|| re(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}"));
+        static TIME: LazyLock<&'static Regex> =
+            LazyLock::new(|| lazy_regex::regex!(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}"));
         let line = text
             .lines()
             .find(|l| l.trim_start().starts_with("Confirmed:"))?;
@@ -131,8 +131,8 @@ impl Checks {
     }
 
     pub fn follows_of(text: &str) -> Option<String> {
-        static FOLLOWS: LazyLock<Regex> =
-            LazyLock::new(|| re(r"(?m)^\s*Follows:\s*DECISIONS\s+(\S[^\n]*)"));
+        static FOLLOWS: LazyLock<&'static Regex> =
+            LazyLock::new(|| lazy_regex::regex!(r"(?m)^\s*Follows:\s*DECISIONS\s+(\S[^\n]*)"));
         let caps = FOLLOWS.captures(text)?;
         let got = caps[1]
             .trim()
@@ -172,15 +172,16 @@ impl Checks {
         else {
             return text.to_string();
         };
-        if re(&format!("(?:^|[^0-9a-f]){id}(?:[^0-9a-f]|$)")).is_match(text) {
+        if Regex::new(&format!("(?:^|[^0-9a-f]){id}(?:[^0-9a-f]|$)"))
+            .is_ok_and(|re| re.is_match(text))
+        {
             return text.to_string();
         }
         format!("{text}\nError record: {id}.")
     }
 
     pub fn has_gain(text: &str) -> bool {
-        static GAIN: LazyLock<Regex> = LazyLock::new(|| re(r"(?m)^\s*Gain:[^\n]*[0-9]"));
-        GAIN.is_match(text)
+        lazy_regex::regex!(r"(?m)^\s*Gain:[^\n]*[0-9]").is_match(text)
     }
 
     pub fn py_repr(text: &str) -> String {

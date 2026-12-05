@@ -34,7 +34,12 @@ impl Newer {
     }
 
     fn wake(&self) {
-        if let Some(ctx) = self.ctx.lock().unwrap().as_ref() {
+        if let Some(ctx) = self
+            .ctx
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .as_ref()
+        {
             ctx.request_repaint();
         }
     }
@@ -247,7 +252,12 @@ pub fn answered(b: &mut Board, ok: bool) {
     b.restart.failed = !ok;
     if ok {
         b.restart.closed = true;
-        if let Some(ctx) = b.ctx.lock().unwrap().as_ref() {
+        if let Some(ctx) = b
+            .ctx
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .as_ref()
+        {
             ctx.send_viewport_cmd(ViewportCommand::Close);
         }
     }

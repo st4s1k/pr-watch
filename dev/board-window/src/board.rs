@@ -112,7 +112,11 @@ impl Board {
             for Job { what, steps, then } in waiting {
                 let answer = run::run_steps(runner.as_ref(), &steps);
                 let _ = done.send(Done { what, then, answer });
-                if let Some(ctx) = again.lock().unwrap().as_ref() {
+                if let Some(ctx) = again
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .as_ref()
+                {
                     ctx.request_repaint();
                 }
             }
@@ -306,7 +310,10 @@ impl Board {
     }
 
     pub fn ui(&mut self, ui: &mut Ui) {
-        *self.ctx.lock().unwrap() = Some(ui.ctx().clone());
+        *self
+            .ctx
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(ui.ctx().clone());
         self.take();
         Self::set_up(ui.ctx());
         parts::start(ui.ctx());
@@ -355,7 +362,11 @@ impl Board {
         let (tag, send, again) = (tag.to_string(), self.logs.0.clone(), Arc::clone(&self.ctx));
         std::thread::spawn(move || {
             let _ = send.send(suitelog::read(&tools, &tag));
-            if let Some(ctx) = again.lock().unwrap().as_ref() {
+            if let Some(ctx) = again
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .as_ref()
+            {
                 ctx.request_repaint();
             }
         });

@@ -35,7 +35,7 @@ impl Pairs {
     pub fn to_json(item: &Item) -> String {
         format!(
             "{}\n",
-            serde_json::to_string_pretty(item).expect("an item writes")
+            serde_json::to_string_pretty(item).unwrap_or_default()
         )
     }
 

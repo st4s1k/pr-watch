@@ -112,31 +112,38 @@ pub struct Converted {
     pub notes: Vec<String>,
 }
 
-const WHEN: &str = r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}";
-
-fn re(pattern: &str) -> Regex {
-    Regex::new(pattern).expect("a fixed pattern")
-}
-
-static HEAD: LazyLock<Regex> = LazyLock::new(|| re(r"(?s)^\s*(?:- |\d+\. )?\*\*.*?\S\*\*"));
-static TAG: LazyLock<Regex> = LazyLock::new(|| re(r"\*\((S|M|L|XL) · ([a-z-]+)\)\*"));
-static TAG_FIRST: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*\*\((S|M|L|XL) · ([a-z-]+)\)\*"));
-static NAME: LazyLock<Regex> = LazyLock::new(|| {
-    re(
-        r"^\s*(Queued|Pinned|Placed|Confirmed|Parked|Done|Shipped|Needs|Waits|Valuable|Retry alone):",
+static HEAD: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"(?s)^\s*(?:- |\d+\. )?\*\*.*?\S\*\*"));
+static TAG: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"\*\((S|M|L|XL) · ([a-z-]+)\)\*"));
+static TAG_FIRST: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^\s*\*\((S|M|L|XL) · ([a-z-]+)\)\*"));
+static NAME: LazyLock<&'static Regex> = LazyLock::new(|| {
+    lazy_regex::regex!(
+        r"^\s*(Queued|Pinned|Placed|Confirmed|Parked|Done|Shipped|Needs|Waits|Valuable|Retry alone):"
     )
 });
-static QUEUED: LazyLock<Regex> = LazyLock::new(|| re(&format!(r"^Queued:\s*({WHEN})")));
-static RETRY: LazyLock<Regex> = LazyLock::new(|| re(r"^Retry alone:\s*(\S.*)$"));
-static LAST: LazyLock<Regex> = LazyLock::new(|| re(r"^(?:Pinned|Placed):\s*last\b"));
-static AFTER: LazyLock<Regex> = LazyLock::new(|| re(r#"^Pinned:\s*(?:right )?after\s+"(.*)$"#));
-static CONFIRMED: LazyLock<Regex> = LazyLock::new(|| re(r"^Confirmed:\s*(\S.*)$"));
-static PARKED: LazyLock<Regex> = LazyLock::new(|| re(&format!(r"^Parked:\s*({WHEN}) · (\S.*)$")));
-static DONE: LazyLock<Regex> = LazyLock::new(|| re(r"^(?:Done|Shipped):(.*)$"));
-static VERSION: LazyLock<Regex> = LazyLock::new(|| re(r"\bv\d+\.\d+\.\d+\b"));
-static NEEDS: LazyLock<Regex> = LazyLock::new(|| re(r"^(?:Needs|Waits):\s*item\s+(\S+)\s+done\b"));
-static WAITS: LazyLock<Regex> = LazyLock::new(|| re(r"^Waits:\s*(\S.*)$"));
-static VALUABLE: LazyLock<Regex> = LazyLock::new(|| re(r"^Valuable:\s*(\S.*)$"));
+static QUEUED: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^Queued:\s*(\d{4}-\d{2}-\d{2} \d{2}:\d{2})"));
+static RETRY: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^Retry alone:\s*(\S.*)$"));
+static LAST: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^(?:Pinned|Placed):\s*last\b"));
+static AFTER: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r#"^Pinned:\s*(?:right )?after\s+"(.*)$"#));
+static CONFIRMED: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^Confirmed:\s*(\S.*)$"));
+static PARKED: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^Parked:\s*(\d{4}-\d{2}-\d{2} \d{2}:\d{2}) · (\S.*)$"));
+static DONE: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^(?:Done|Shipped):(.*)$"));
+static VERSION: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"\bv\d+\.\d+\.\d+\b"));
+static NEEDS: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^(?:Needs|Waits):\s*item\s+(\S+)\s+done\b"));
+static WAITS: LazyLock<&'static Regex> = LazyLock::new(|| lazy_regex::regex!(r"^Waits:\s*(\S.*)$"));
+static VALUABLE: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^Valuable:\s*(\S.*)$"));
 
 struct Fields {
     rec: Map<String, Value>,
@@ -244,17 +251,17 @@ pub fn from_text(
             after[c.get(0).map_or(0, |m| m.end())..].to_string(),
             Some(c),
         ),
-        (None, Some(c)) => {
-            let whole = c.get(0).expect("a match");
-            (
+        (None, Some(c)) => match c.get(0) {
+            Some(whole) => (
                 after[..whole.start()]
                     .strip_suffix(' ')
                     .unwrap_or(&after[..whole.start()])
                     .to_string()
                     + &after[whole.end()..],
                 Some(c),
-            )
-        }
+            ),
+            None => (after.clone(), Some(c)),
+        },
         (None, None) => (after.clone(), None),
     };
     let kind = tag.map_or(

@@ -7,8 +7,7 @@ use std::sync::LazyLock;
 pub const LINE: usize = 100;
 pub const TITLE: usize = 60;
 
-static LOWER: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^[a-z]+(?-u:\b)").expect("a fixed pattern"));
+static LOWER: LazyLock<&'static Regex> = LazyLock::new(|| lazy_regex::regex!(r"^[a-z]+(?-u:\b)"));
 
 pub struct Lines;
 

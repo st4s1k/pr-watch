@@ -8,10 +8,8 @@ use std::sync::LazyLock;
 
 pub const OPENS: &str = "Came back after ";
 
-static INT: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^\s*[+-]?[0-9]+\s*$").expect("a fixed pattern"));
-static BOLD: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?s)\*\*.+?\*\*").expect("a fixed pattern"));
+static INT: LazyLock<&'static Regex> = LazyLock::new(|| lazy_regex::regex!(r"^\s*[+-]?[0-9]+\s*$"));
+static BOLD: LazyLock<&'static Regex> = LazyLock::new(|| lazy_regex::regex!(r"(?s)\*\*.+?\*\*"));
 
 pub struct CameBack;
 

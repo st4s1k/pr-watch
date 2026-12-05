@@ -3,13 +3,11 @@ use jiff::{Timestamp, ToSpan};
 use regex::Regex;
 use std::sync::LazyLock;
 
-static STAMP: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"\|([0-9]{10})\b").expect("a fixed pattern"));
-static CLOCK: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(
-        r"(?i)\bresets?\s+(?:at\s+)?([0-9]{1,2})(?::([0-9]{2}))?\s*(am|pm)?(?:\s*\(([^)]+)\))?",
+static STAMP: LazyLock<&'static Regex> = LazyLock::new(|| lazy_regex::regex!(r"\|([0-9]{10})\b"));
+static CLOCK: LazyLock<&'static Regex> = LazyLock::new(|| {
+    lazy_regex::regex!(
+        r"(?i)\bresets?\s+(?:at\s+)?([0-9]{1,2})(?::([0-9]{2}))?\s*(am|pm)?(?:\s*\(([^)]+)\))?"
     )
-    .expect("a fixed pattern")
 });
 
 #[derive(Clone, Debug, PartialEq)]

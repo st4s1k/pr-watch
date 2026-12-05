@@ -25,8 +25,8 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::LazyLock;
 
-static SPEC: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"\bSpecs?:\s+(specs/[\w.-]+\.md)\b").expect("a fixed pattern"));
+static SPEC: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"\bSpecs?:\s+(specs/[\w.-]+\.md)\b"));
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(default)]

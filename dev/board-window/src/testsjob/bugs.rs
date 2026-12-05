@@ -11,9 +11,9 @@ use std::sync::LazyLock;
 pub const MOST_BUGS: usize = 8;
 const LANE: &str = "tests";
 
-static SPACES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s+").expect("a fixed pattern"));
-static A_TEST: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^[\w-]+(::[\w/-]+)+$").expect("a fixed pattern"));
+static SPACES: LazyLock<&'static Regex> = LazyLock::new(|| lazy_regex::regex!(r"\s+"));
+static A_TEST: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^[\w-]+(::[\w/-]+)+$"));
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Failed {

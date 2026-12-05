@@ -14,15 +14,14 @@ const SHOWN: usize = 6;
 const PLACES: usize = 6;
 const NOT_THE_ERROR: [&str; 3] = ["Traceback", "During handling", "The above exception"];
 
-fn re(pattern: &str) -> Regex {
-    Regex::new(pattern).expect("a fixed pattern")
-}
-
-static HEAD: LazyLock<Regex> = LazyLock::new(|| re(r"^(FAIL|ERROR): (\S+) \(([\p{L}\p{N}_.]+)\)"));
-static SEP: LazyLock<Regex> = LazyLock::new(|| re(r"^(-{20,}|={20,})$"));
-static SECTION: LazyLock<Regex> = LazyLock::new(|| re(r"^== (.+)$"));
-static PLACE: LazyLock<Regex> = LazyLock::new(|| re(r"^([\p{L}\p{N}_./-]+:\d+):"));
-static RAN: LazyLock<Regex> = LazyLock::new(|| re(r"^Ran [1-9]\d* tests?"));
+static HEAD: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^(FAIL|ERROR): (\S+) \(([\p{L}\p{N}_.]+)\)"));
+static SEP: LazyLock<&'static Regex> = LazyLock::new(|| lazy_regex::regex!(r"^(-{20,}|={20,})$"));
+static SECTION: LazyLock<&'static Regex> = LazyLock::new(|| lazy_regex::regex!(r"^== (.+)$"));
+static PLACE: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^([\p{L}\p{N}_./-]+:\d+):"));
+static RAN: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^Ran [1-9]\d* tests?"));
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Failure {

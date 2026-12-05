@@ -36,11 +36,12 @@ impl Pass {
     }
 
     pub fn room_after(log: &[u8], asked: u64) -> String {
-        static GATE_NOTE: LazyLock<Regex> =
-            LazyLock::new(|| Regex::new(r"^Build waits for room:").expect("a fixed pattern"));
-        static ROOM: LazyLock<Regex> = LazyLock::new(|| {
-            Regex::new(r"(?:Room about|On pace again about|No pause from) ((?:\w+ )?\d\d:\d\d)")
-                .expect("a fixed pattern")
+        static GATE_NOTE: LazyLock<&'static Regex> =
+            LazyLock::new(|| lazy_regex::regex!(r"^Build waits for room:"));
+        static ROOM: LazyLock<&'static Regex> = LazyLock::new(|| {
+            lazy_regex::regex!(
+                r"(?:Room about|On pace again about|No pause from) ((?:\w+ )?\d\d:\d\d)"
+            )
         });
         let from = usize::try_from(asked)
             .ok()

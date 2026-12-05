@@ -4,34 +4,34 @@ use regex::Regex;
 use std::collections::{BTreeMap, HashSet};
 use std::sync::LazyLock;
 
-fn re(pattern: &str) -> Regex {
-    Regex::new(pattern).expect("a fixed pattern")
-}
-
-const TAG: &str = r"(?:v\S+|main [0-9a-f]{7})";
-
-static START: LazyLock<Regex> = LazyLock::new(|| {
-    re(&format!(
-        r"^tests ({TAG}): the (full suite|changed files' tests)"
-    ))
+static START: LazyLock<&'static Regex> = LazyLock::new(|| {
+    lazy_regex::regex!(r"^tests ((?:v\S+|main [0-9a-f]{7})): the (full suite|changed files' tests)")
 });
-static PASSED: LazyLock<Regex> = LazyLock::new(|| re(&format!(r"^tests ({TAG}): passed")));
-static FAILED: LazyLock<Regex> = LazyLock::new(|| re(&format!(r"^tests ({TAG}): failed")));
-static NO_CHECKOUT: LazyLock<Regex> =
-    LazyLock::new(|| re(&format!(r"^tests ({TAG}): no checkout")));
-static PAUSED: LazyLock<Regex> = LazyLock::new(|| re(r"^tests: paused by you"));
-static YIELDED: LazyLock<Regex> = LazyLock::new(|| re(&format!(r"^tests ({TAG}): yielded")));
-static OWN: LazyLock<Regex> = LazyLock::new(|| re(&format!(r"^tests( {TAG})?: ")));
-static BUG: LazyLock<Regex> = LazyLock::new(|| re(&format!(r"^  tests ({TAG}): (.*)")));
-static SUITE: LazyLock<Regex> =
-    LazyLock::new(|| re(r"^  (suite|quick checks|changed tests) (\w{7})"));
-static NONE: LazyLock<Regex> = LazyLock::new(|| re(r": no test covers"));
-static FAIL: LazyLock<Regex> = LazyLock::new(|| re(r"^    (FAIL|ERROR) ([\w.:/-]+): (.*)"));
-static FLAKY: LazyLock<Regex> = LazyLock::new(|| re(r"^  flaky \S+: "));
-static TOOK: LazyLock<Regex> = LazyLock::new(|| re(r"· (\d+) min$|\((\d+) min\)"));
-static RAN: LazyLock<Regex> = LazyLock::new(|| re(r"Ran (\d+) tests"));
-static ADDED: LazyLock<Regex> =
-    LazyLock::new(|| re(r"^[\w.]+: (bugs )?place \d|^[\w.]+: scrubbed \d"));
+static PASSED: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^tests ((?:v\S+|main [0-9a-f]{7})): passed"));
+static FAILED: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^tests ((?:v\S+|main [0-9a-f]{7})): failed"));
+static NO_CHECKOUT: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^tests ((?:v\S+|main [0-9a-f]{7})): no checkout"));
+static PAUSED: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^tests: paused by you"));
+static YIELDED: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^tests ((?:v\S+|main [0-9a-f]{7})): yielded"));
+static OWN: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^tests( (?:v\S+|main [0-9a-f]{7}))?: "));
+static BUG: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^  tests ((?:v\S+|main [0-9a-f]{7})): (.*)"));
+static SUITE: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^  (suite|quick checks|changed tests) (\w{7})"));
+static NONE: LazyLock<&'static Regex> = LazyLock::new(|| lazy_regex::regex!(r": no test covers"));
+static FAIL: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^    (FAIL|ERROR) ([\w.:/-]+): (.*)"));
+static FLAKY: LazyLock<&'static Regex> = LazyLock::new(|| lazy_regex::regex!(r"^  flaky \S+: "));
+static TOOK: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"· (\d+) min$|\((\d+) min\)"));
+static RAN: LazyLock<&'static Regex> = LazyLock::new(|| lazy_regex::regex!(r"Ran (\d+) tests"));
+static ADDED: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^[\w.]+: (bugs )?place \d|^[\w.]+: scrubbed \d"));
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Ran {
@@ -130,12 +130,14 @@ pub fn walk(log: &[String]) -> (Vec<Run>, HashSet<usize>) {
         } else if let Some(c) = BUG.captures(words) {
             job.insert(i);
             if ended(&mut runs, &c[1], Ran::Failed, true) {
-                let (run, what) = (runs.last_mut().expect("the run just ended"), &c[2]);
-                if let Some(name) = what.strip_suffix(" already queued") {
-                    run.already.push(name.to_string());
-                } else if ADDED.is_match(what) {
-                    run.queued
-                        .push(what.split(": ").next().unwrap_or("").to_string());
+                if let Some(run) = runs.last_mut() {
+                    let what = &c[2];
+                    if let Some(name) = what.strip_suffix(" already queued") {
+                        run.already.push(name.to_string());
+                    } else if ADDED.is_match(what) {
+                        run.queued
+                            .push(what.split(": ").next().unwrap_or("").to_string());
+                    }
                 }
             }
         } else if let Some(r) = runs.last_mut().filter(|r| r.open) {
@@ -181,13 +183,11 @@ pub fn job_lines(log: &[String]) -> HashSet<usize> {
     walk(log).1
 }
 
-static FULL: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"  suite \w{7}(?:: ALL CHECKS PASSED.*· (\d+) min$| \((\d+) min\): failed)")
-        .expect("a fixed pattern")
+static FULL: LazyLock<&'static Regex> = LazyLock::new(|| {
+    lazy_regex::regex!(r"  suite \w{7}(?:: ALL CHECKS PASSED.*· (\d+) min$| \((\d+) min\): failed)")
 });
-static RAN_ALL: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"  suite \w{7}: ALL CHECKS PASSED \(Ran (\d+) tests").expect("a fixed pattern")
-});
+static RAN_ALL: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"  suite \w{7}: ALL CHECKS PASSED \(Ran (\d+) tests"));
 
 pub(crate) fn suite_minutes(log: &[String]) -> Option<u64> {
     log.iter().rev().find_map(|l| {

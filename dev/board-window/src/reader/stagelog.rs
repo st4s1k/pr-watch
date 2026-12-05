@@ -7,9 +7,8 @@ use std::sync::LazyLock;
 
 pub const QUEUE: &str = "state/queue.log";
 
-static SUITE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"  release suite (?:again )?on (\w{7})").expect("a fixed pattern")
-});
+static SUITE: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"  release suite (?:again )?on (\w{7})"));
 
 const RELEASE_WORDS: [&str; 9] = [
     "release suite",

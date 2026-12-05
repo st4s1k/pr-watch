@@ -534,13 +534,14 @@ impl<'a> Run<'a> {
             }
         ));
         self.w.turn(&pick.title);
-        let end = PlanBuild::run(&mut OneItem {
+        let Some(end) = PlanBuild::run(&mut OneItem {
             w: self.w,
             pick: &pick,
             base: &from,
             batch: &batch,
-        })
-        .expect("its build folder is always made clean");
+        }) else {
+            return Next::Again;
+        };
         self.w.sweep("used");
         self.ended(&end, &pick, from, &batch, lifted.is_some())
     }

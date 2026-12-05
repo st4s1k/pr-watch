@@ -80,26 +80,26 @@ impl Ship {
     }
 }
 
-fn re(pattern: &str) -> Regex {
-    Regex::new(pattern).expect("a fixed pattern")
-}
-
 pub(crate) const ITEM_CHANGED: &str = "its item changed since the build began";
 
-pub(crate) static CHECKED: LazyLock<Regex> = LazyLock::new(|| {
-    re(
-        r"  (\w{7}) (?:parses|does not parse|(?:passes|fails) test_docs)|  (?:suite|quick checks) (\w{7})",
+pub(crate) static CHECKED: LazyLock<&'static Regex> = LazyLock::new(|| {
+    lazy_regex::regex!(
+        r"  (\w{7}) (?:parses|does not parse|(?:passes|fails) test_docs)|  (?:suite|quick checks) (\w{7})"
     )
 });
-static PUSH_AGAIN: LazyLock<Regex> = LazyLock::new(|| re(r"  push failed \(GitHub"));
-static PUSH_FAILED: LazyLock<Regex> =
-    LazyLock::new(|| re(r"main moved under|  park: the push failed"));
-static RELEASED: LazyLock<Regex> =
-    LazyLock::new(|| re(r"  released (v\S+)|  release (v\S+) failed"));
-static NOTHING: LazyLock<Regex> = LazyLock::new(|| re(r"  nothing to release"));
-static PARKED: LazyLock<Regex> = LazyLock::new(|| re(r#"  parked ""#));
-static ALREADY: LazyLock<Regex> = LazyLock::new(|| re(r"already shipped in (v\d+\.\d+\.\d+)"));
-pub(crate) static RELEASE: LazyLock<Regex> = LazyLock::new(|| re(r"^v\d+\.\d+\.\d+$"));
+static PUSH_AGAIN: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"  push failed \(GitHub"));
+static PUSH_FAILED: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"main moved under|  park: the push failed"));
+static RELEASED: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"  released (v\S+)|  release (v\S+) failed"));
+static NOTHING: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"  nothing to release"));
+static PARKED: LazyLock<&'static Regex> = LazyLock::new(|| lazy_regex::regex!(r#"  parked ""#));
+static ALREADY: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"already shipped in (v\d+\.\d+\.\d+)"));
+pub(crate) static RELEASE: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^v\d+\.\d+\.\d+$"));
 
 pub(crate) fn title(subject: &str) -> String {
     subject
@@ -154,10 +154,11 @@ pub(crate) fn replayed_at(lines: &[String], commit: &str) -> Option<usize> {
 }
 
 fn step_line<'a>(rest: &'a [String], sha: &str) -> Option<&'a String> {
-    let step = re(&format!(
+    let step = Regex::new(&format!(
         "  {} (?:runs|passes|fails|parses|waits)",
         regex::escape(sha)
-    ));
+    ))
+    .ok()?;
     rest.iter().rev().find(|l| step.is_match(l))
 }
 
@@ -195,8 +196,7 @@ fn only_building_md(kept: &mut Kept, repo: &Path, sha: &str) -> Result<bool, Err
 
 fn check_of(rest: &[String], sha: &str, running: bool) -> StageState {
     let has = |pattern: String| {
-        let found = re(&pattern);
-        rest.iter().any(|l| found.is_match(l))
+        Regex::new(&pattern).is_ok_and(|found| rest.iter().any(|l| found.is_match(l)))
     };
     let sha = regex::escape(sha);
     let docs = if running { "" } else { "passes test_docs|" };

@@ -47,8 +47,7 @@ impl Neutral {
     }
 
     pub fn hosts(address: &str, neutral: &str) -> Vec<Pair> {
-        static URL: OnceLock<regex::Regex> = OnceLock::new();
-        let url = URL.get_or_init(|| regex::Regex::new(r"^[A-Za-z0-9_]+://|/.*$").unwrap());
+        let url = lazy_regex::regex!(r"^[A-Za-z0-9_]+://|/.*$");
         let name = url.replace_all(address, "").into_owned();
         let words = name
             .split('.')
@@ -246,7 +245,9 @@ impl Neutral {
     fn replace_all(re: &Regex, text: &str, with: impl Fn(&Captures) -> String) -> String {
         let (mut out, mut from) = (String::new(), 0);
         for found in re.captures_iter(text).map_while(Result::ok) {
-            let all = found.get(0).unwrap();
+            let Some(all) = found.get(0) else {
+                continue;
+            };
             out += &text[from..all.start()];
             out += &with(&found);
             from = all.end();
@@ -255,18 +256,20 @@ impl Neutral {
     }
 
     pub fn swap(text: &str, pairs: &[Pair]) -> String {
-        static KEY: OnceLock<Regex> = OnceLock::new();
+        static KEY: OnceLock<Option<Regex>> = OnceLock::new();
         let key = KEY.get_or_init(|| {
-            Regex::new(r"(?<![\p{L}\p{N}_-])([A-Z][A-Z0-9]{1,9})-(\p{Nd}+)(?![\p{L}\p{N}_])")
-                .unwrap()
+            Regex::new(r"(?<![\p{L}\p{N}_-])([A-Z][A-Z0-9]{1,9})-(\p{Nd}+)(?![\p{L}\p{N}_])").ok()
         });
-        let text = Self::replace_all(key, text, |c| {
-            if KEPT.contains(&&c[1]) {
-                c[0].to_string()
-            } else {
-                format!("API-{}", &c[2])
-            }
-        });
+        let text = match key {
+            Some(key) => Self::replace_all(key, text, |c| {
+                if KEPT.contains(&&c[1]) {
+                    c[0].to_string()
+                } else {
+                    format!("API-{}", &c[2])
+                }
+            }),
+            None => text.to_string(),
+        };
         let mut lookup: HashMap<String, &str> = HashMap::new();
         let mut reals: Vec<String> = Vec::new();
         for (real, neutral) in pairs {
@@ -291,14 +294,9 @@ impl Neutral {
     }
 
     pub fn page(html: &str, pairs: &[Pair]) -> String {
-        static TAG: OnceLock<regex::Regex> = OnceLock::new();
-        static SHOWN: OnceLock<regex::Regex> = OnceLock::new();
-        static NAME: OnceLock<regex::Regex> = OnceLock::new();
-        let tag = TAG.get_or_init(|| regex::Regex::new(r"<[^>]*>").unwrap());
-        let shown = SHOWN.get_or_init(|| {
-            regex::Regex::new(r#"(?i)(\b(?:value|placeholder)\s*=\s*")([^"]*)(")"#).unwrap()
-        });
-        let name = NAME.get_or_init(|| regex::Regex::new(r"^</?\s*([\p{L}\p{N}_]+)").unwrap());
+        let tag = lazy_regex::regex!(r"<[^>]*>");
+        let shown = lazy_regex::regex!(r#"(?i)(\b(?:value|placeholder)\s*=\s*")([^"]*)(")"#);
+        let name = lazy_regex::regex!(r"^</?\s*([\p{L}\p{N}_]+)");
         let mut made = String::new();
         let mut inside: Option<String> = None;
         let mut from = 0;

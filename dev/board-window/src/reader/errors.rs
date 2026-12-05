@@ -137,14 +137,13 @@ type Entry = Map<String, Value>;
 
 const WEEK_SECONDS: i64 = 7 * 24 * 3600;
 
-fn re(pattern: &str) -> Regex {
-    Regex::new(pattern).expect("a fixed pattern")
-}
-
-static RELEASED: LazyLock<Regex> = LazyLock::new(|| re(r"^\s+released (v\S+)"));
-static PUSHED: LazyLock<Regex> =
-    LazyLock::new(|| re(r"^\s+(pushed \w+ to main|nothing to release|release v\S+ failed)"));
-static PARKED: LazyLock<Regex> = LazyLock::new(|| re(r#"^\s+parked "(.+?)":"#));
+static RELEASED: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^\s+released (v\S+)"));
+static PUSHED: LazyLock<&'static Regex> = LazyLock::new(|| {
+    lazy_regex::regex!(r"^\s+(pushed \w+ to main|nothing to release|release v\S+ failed)")
+});
+static PARKED: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r#"^\s+parked "(.+?)":"#));
 
 fn text_of(e: &Entry, key: &str) -> String {
     e.get(key).and_then(Value::as_str).unwrap_or("").to_string()

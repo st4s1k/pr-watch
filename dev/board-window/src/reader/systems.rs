@@ -5,9 +5,8 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
 
-static RED: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^(?:\[\w+\] )?systems (\w{7}): fails on (.+)$").expect("a fixed pattern")
-});
+static RED: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^(?:\[\w+\] )?systems (\w{7}): fails on (.+)$"));
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct RedSystem {

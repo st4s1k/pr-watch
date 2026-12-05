@@ -34,9 +34,8 @@ const PRICES: [(&str, f64); 4] = [
     ("haiku", 0.5),
 ];
 
-static STAMP: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)?-[^/]*$").expect("a fixed pattern")
-});
+static STAMP: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)?-[^/]*$"));
 
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Built {

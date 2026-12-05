@@ -221,16 +221,13 @@ pub fn rows(seen: &Seen) -> Vec<StuckRow> {
     rows
 }
 
-fn re(pattern: &str) -> Regex {
-    Regex::new(pattern).expect("a fixed pattern")
-}
-
-static SETTLED: LazyLock<Regex> = LazyLock::new(|| {
-    re(
-        r"ALL CHECKS PASSED|  [A-Za-z0-9_]{7} parses|  pushed [A-Za-z0-9_]+ to main|  released v|  parked ",
+static SETTLED: LazyLock<&'static Regex> = LazyLock::new(|| {
+    lazy_regex::regex!(
+        r"ALL CHECKS PASSED|  [A-Za-z0-9_]{7} parses|  pushed [A-Za-z0-9_]+ to main|  released v|  parked "
     )
 });
-static FAIL: LazyLock<Regex> = LazyLock::new(|| re(r"^\s+(?:FAIL|ERROR) ([A-Za-z0-9_.]+): (.*)"));
+static FAIL: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^\s+(?:FAIL|ERROR) ([A-Za-z0-9_.]+): (.*)"));
 
 pub fn failing(lines: &[String]) -> Vec<(String, String)> {
     let from = lines

@@ -120,7 +120,10 @@ impl Real {
     fn record(&self, words: &[&str]) -> String {
         super::run_on(
             self.q(),
-            &words.iter().map(|w| w.to_string()).collect::<Vec<_>>(),
+            &words
+                .iter()
+                .map(std::string::ToString::to_string)
+                .collect::<Vec<_>>(),
         )
         .printed()
     }

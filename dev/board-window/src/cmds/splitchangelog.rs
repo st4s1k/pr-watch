@@ -94,7 +94,7 @@ impl Split {
                         text: section,
                     });
                 } else {
-                    unsplit.extend(part.iter().map(|l| l.to_string()));
+                    unsplit.extend(part.iter().map(std::string::ToString::to_string));
                 }
             } else if let Some(c) = DATED.captures(part[0]) {
                 let title = SHA.replace(&c[2], "").to_string();
@@ -109,10 +109,10 @@ impl Split {
                         titles: vec![title],
                         text: section,
                     }),
-                    None => unsplit.extend(part.iter().map(|l| l.to_string())),
+                    None => unsplit.extend(part.iter().map(std::string::ToString::to_string)),
                 }
             } else {
-                unsplit.extend(part.iter().map(|l| l.to_string()));
+                unsplit.extend(part.iter().map(std::string::ToString::to_string));
             }
         }
         Split {

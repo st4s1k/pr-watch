@@ -165,7 +165,7 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
                 lane,
                 id,
                 &text_of(&item, &q.pairs.md(&item)),
-            )
+            );
         });
     }
     0

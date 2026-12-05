@@ -128,7 +128,7 @@ impl GroomWorld for Fake {
 }
 
 fn titles(list: &[&str]) -> Vec<String> {
-    list.iter().map(|t| t.to_string()).collect()
+    list.iter().map(std::string::ToString::to_string).collect()
 }
 
 fn sessions(w: &Fake) -> usize {

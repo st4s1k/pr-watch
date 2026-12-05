@@ -82,7 +82,10 @@ pub fn read(tools: &Path, opens: &Opens, pick: Option<&str>) -> Option<CheckLog>
         steps: have.iter().map(|(s, _)| (*s).clone()).collect(),
         step: (*step).clone(),
         failed,
-        log: lines[from..].iter().map(|l| l.to_string()).collect(),
+        log: lines[from..]
+            .iter()
+            .map(std::string::ToString::to_string)
+            .collect(),
         cut: from,
     })
 }

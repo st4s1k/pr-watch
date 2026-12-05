@@ -19,7 +19,7 @@ pub fn last_done(log: &[String], folder: &str) -> Option<i64> {
     log.iter()
         .filter(|l| re.is_match(lanes::text(l)))
         .filter_map(|l| lanes::stamp_at(l))
-        .map(|t| t.as_second())
+        .map(jiff::Timestamp::as_second)
         .max()
 }
 

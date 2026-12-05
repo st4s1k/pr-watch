@@ -344,7 +344,7 @@ fn another_line_clashes_gives_up() {
         .unwrap_or_else(|| panic!("{why}"))
         .split(' ')
         .collect();
-    files.sort();
+    files.sort_unstable();
     assert_eq!(files, ["app.ts", VersionClash::PLUGIN]);
     assert_eq!(
         m.clone(&["log", "-1", "--format=%s", BRANCH]),

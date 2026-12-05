@@ -37,7 +37,7 @@ pub fn settings(ui: &mut Ui, b: &mut Board) {
                 if let Some(why) = why {
                     ui.label(RichText::new(why).color(TEXT3));
                 }
-            })
+            });
         });
 }
 
@@ -515,8 +515,8 @@ fn one_row(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>) {
                     }
                     row.col(|ui| {
                         sized(ui, or_none(w, |w| w.source), |ui| {
-                            Sources::pick(ui, b, s, key)
-                        })
+                            Sources::pick(ui, b, s, key);
+                        });
                     });
                     row.col(|ui| {
                         sized(ui, or_none(w, |w| w.runs_on), |ui| {
@@ -525,7 +525,7 @@ fn one_row(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>) {
                     });
                     row.col(|ui| {
                         ui.add_space(ui.spacing().button_padding.x);
-                        workflows_switch(ui, b, s, key)
+                        workflows_switch(ui, b, s, key);
                     });
                 });
             }
@@ -577,7 +577,7 @@ fn two_rows(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>) {
                         ui.vertical(|ui| {
                             ui.spacing_mut().item_spacing.y = 4.0;
                             sized(ui, or_none(w, |w| w.source), |ui| {
-                                Sources::pick(ui, b, s, key)
+                                Sources::pick(ui, b, s, key);
                             });
                             sized(ui, or_none(w, |w| w.runs_on), |ui| {
                                 runs_on_pick(ui, b, s, key);

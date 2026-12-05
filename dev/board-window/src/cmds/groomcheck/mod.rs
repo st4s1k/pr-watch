@@ -329,7 +329,10 @@ pub fn run_at(tools: &Path, args: &[String], now: i64) -> Result<String, Error> 
         ["add", titles @ ..] if !titles.is_empty() => {
             let w = load(tools);
             let flags = checks::all(&w, tools, now);
-            let titles: Vec<String> = titles.iter().map(|t| t.to_string()).collect();
+            let titles: Vec<String> = titles
+                .iter()
+                .map(std::string::ToString::to_string)
+                .collect();
             let why = unclean(&w, &flags, &titles);
             Ok(if why.is_empty() {
                 "clean".into()

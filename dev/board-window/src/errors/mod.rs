@@ -49,7 +49,7 @@ impl ErrorsLoop {
         .run(
             || Real::at(tools),
             |w| Self::run(w, &code),
-            |w, line| w.say(line),
+            ErrorsWorld::say,
             rest,
         )
     }

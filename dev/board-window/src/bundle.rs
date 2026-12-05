@@ -183,7 +183,7 @@ impl Bundle {
     }
 
     pub fn main(args: &[String]) -> i32 {
-        let word = args.first().map(String::as_str).unwrap_or("app");
+        let word = args.first().map_or("app", String::as_str);
         let Some(tools) = std::env::current_exe()
             .ok()
             .and_then(|e| Program::tools_of(&e))

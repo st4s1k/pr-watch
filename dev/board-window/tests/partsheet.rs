@@ -38,10 +38,10 @@ fn exported_fns(text: &str) -> Vec<String> {
             if item.is_empty() {
                 continue;
             }
-            let picked = item
-                .rsplit_once(" as ")
-                .map(|(_, alias)| alias.trim())
-                .unwrap_or_else(|| item.rsplit("::").next().unwrap_or("").trim());
+            let picked = item.rsplit_once(" as ").map_or_else(
+                || item.rsplit("::").next().unwrap_or("").trim(),
+                |(_, alias)| alias.trim(),
+            );
             let name: String = picked.chars().take_while(|&c| is_word(c)).collect();
             if name.starts_with(|c: char| c.is_ascii_lowercase()) && name != "self" {
                 names.push(name);

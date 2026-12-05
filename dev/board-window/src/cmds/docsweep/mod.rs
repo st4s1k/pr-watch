@@ -415,7 +415,7 @@ fn ran(q: &Queue, full: bool) -> Told {
 }
 
 pub fn run_on(q: &Queue, args: &[String]) -> Told {
-    let word = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
+    let word = |i: usize| args.get(i).map_or("", String::as_str);
     match (word(0), args.len()) {
         ("begin", 1) => begin(q, "", false),
         ("begin", 2) if word(1) == "--full" => begin(q, "", true),

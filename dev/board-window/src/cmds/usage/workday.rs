@@ -154,7 +154,7 @@ impl Workday {
             )
         };
         let (day, weekend, end) = Workday::learned(&today, w.json(&file).as_ref(), compute, |v| {
-            w.put(&file, &v)
+            w.put(&file, &v);
         });
         let keep = Gate::default().keep_day;
         Workday {

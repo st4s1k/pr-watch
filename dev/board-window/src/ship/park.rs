@@ -92,7 +92,7 @@ impl Park {
         if !(2..=4).contains(&args.len()) {
             return None;
         }
-        let word = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
+        let word = |i: usize| args.get(i).map_or("", String::as_str);
         let mut w = Real::at(tools, word(3));
         w.loud = loud;
         let parked = Self::run(&mut w, word(0), word(1), word(2));

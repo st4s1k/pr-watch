@@ -28,7 +28,7 @@ fn find(
 ) -> Option<Found> {
     let mut found = None;
     let mut q = c.query(cache);
-    q.set_families(families.iter().cloned());
+    q.set_families(families.iter().copied());
     q.set_attributes(Attributes {
         weight: FontWeight::NORMAL,
         ..Default::default()

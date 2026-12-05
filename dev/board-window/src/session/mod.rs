@@ -756,7 +756,11 @@ impl Session {
                 vec![flag.to_string(), value.to_string()]
             }
         };
-        let words = |list: &[&str]| list.iter().map(|word| word.to_string()).collect::<Vec<_>>();
+        let words = |list: &[&str]| {
+            list.iter()
+                .map(std::string::ToString::to_string)
+                .collect::<Vec<_>>()
+        };
         [
             words(&["-p", prompt]),
             pair("--resume", sid),

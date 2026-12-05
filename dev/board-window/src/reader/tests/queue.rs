@@ -3,7 +3,7 @@ use super::*;
 fn row(id: &str, after: &[&str]) -> QueueRow {
     QueueRow {
         id: id.into(),
-        after: after.iter().map(|a| a.to_string()).collect(),
+        after: after.iter().map(std::string::ToString::to_string).collect(),
         ..QueueRow::default()
     }
 }

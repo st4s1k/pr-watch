@@ -137,7 +137,7 @@ pub fn scan_error(text: &str) -> String {
         .find(|l| error.is_match(l))
         .or_else(plain)
         .or(all.first())
-        .map_or(String::new(), |l| l.to_string())
+        .map_or(String::new(), std::string::ToString::to_string)
 }
 
 fn scan_of(ended: &limited::Ended) -> Scan {

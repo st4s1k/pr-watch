@@ -245,7 +245,7 @@ fn clear_done_clears_the_errors_that_are_done() {
         e.rows
             .iter_mut()
             .enumerate()
-            .for_each(|(i, x)| x.status = if i == 0 { Status::Done } else { Status::Queued })
+            .for_each(|(i, x)| x.status = if i == 0 { Status::Done } else { Status::Queued });
     });
     let id = common::errors_of(&r).unwrap().rows[0].id.clone();
     let mut h = running(r, &rec, WIDE);
@@ -262,7 +262,7 @@ fn clear_done_is_greyed_while_no_error_is_done() {
     common::errors(&mut r, |e| {
         e.rows
             .iter_mut()
-            .for_each(|row| row.status = Status::Queued)
+            .for_each(|row| row.status = Status::Queued);
     });
     let mut h = running(r, &rec, WIDE);
     fold(&mut h, "Errors");
@@ -561,7 +561,7 @@ fn the_tests_job_logs_pauses_resumes_and_starts() {
     let mut h = running(r.clone(), &rec, WIDE);
     click_in(&mut h, "TESTS", "Resume job");
     common::tests_job(&mut r, |j| {
-        j.state = prw_dev::reader::testsjob::JobState::Off
+        j.state = prw_dev::reader::testsjob::JobState::Off;
     });
     let mut h = running(r, &rec, WIDE);
     click_in(&mut h, "TESTS", "Start job");
@@ -973,7 +973,7 @@ fn the_corner_slider_snaps_to_a_tenth() {
             pos: at,
             button: eframe::egui::PointerButton::Primary,
             pressed,
-            modifiers: Default::default(),
+            modifiers: eframe::egui::Modifiers::default(),
         });
         h.step();
     }
@@ -1012,7 +1012,7 @@ fn the_corner_slider_writes_once_when_slid_and_let_go() {
         pos,
         button: PointerButton::Primary,
         pressed,
-        modifiers: Default::default(),
+        modifiers: eframe::egui::Modifiers::default(),
     };
     h.hover_at(at(0.9));
     settle(&mut h);
@@ -1178,7 +1178,7 @@ fn clear_on_a_finished_error_and_none_on_an_unfinished_one() {
         e.rows
             .iter_mut()
             .enumerate()
-            .for_each(|(i, x)| x.status = if i == 0 { Status::Done } else { Status::Queued })
+            .for_each(|(i, x)| x.status = if i == 0 { Status::Done } else { Status::Queued });
     });
     let rows = common::errors_of(&r).unwrap().rows;
     let (id, shown, open) = (
@@ -1226,10 +1226,10 @@ fn each_link_opens_its_page() {
     let shipped = common::released_of(&r).rows;
     let sha = shipped[0].sha.clone();
     common::item(&mut r, "tools", |f| {
-        (f.pushed, f.commit) = (Some("abc1234".into()), "abc1234".into())
+        (f.pushed, f.commit) = (Some("abc1234".into()), "abc1234".into());
     });
     common::queue(&mut r, "tools", |q| {
-        q.rows[1].spec = "/x/specs/a b.md".into()
+        q.rows[1].spec = "/x/specs/a b.md".into();
     });
     let queued = first(&next(&r, "tools", 1));
     let mut board = prw_dev::Board::new(r.clone());
@@ -1344,7 +1344,7 @@ fn the_source_dropdown_has_the_six_sources_and_the_table_follows_the_pick() {
 fn the_by_size_hover_says_the_saved_values() {
     let mut r = read();
     set(&mut r, |s| {
-        s.lanes.get_mut("tools").unwrap().build.effort = Ok("by-size".into())
+        s.lanes.get_mut("tools").unwrap().build.effort = Ok("by-size".into());
     });
     let mut h = running(r.clone(), &Recorder::new(), WIDE);
     fold(&mut h, "Settings");
@@ -1359,7 +1359,7 @@ fn the_by_size_hover_says_the_saved_values() {
             .unwrap()
             .build
             .values_mut()
-            .for_each(|cell| cell.effort = Ok("max".into()))
+            .for_each(|cell| cell.effort = Ok("max".into()));
     });
     let mut h = running(r, &Recorder::new(), WIDE);
     fold(&mut h, "Settings");

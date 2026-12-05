@@ -209,7 +209,11 @@ fn the_suite_the_job_runs_shows_what_it_failed_so_far_and_its_rerun_what_it_runs
     let full = Suite::start(&w.test, "/bin/bash tests/run.sh", 300);
     let started =
         ["2026-10-30 09:00 tests v1.2.3: the full suite, the night's run, beside the builds"];
-    let lines = |l: &[&str]| l.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+    let lines = |l: &[&str]| {
+        l.iter()
+            .map(std::string::ToString::to_string)
+            .collect::<Vec<_>>()
+    };
     let tools = w.t.path();
     let got = prw_dev::reader::testsjob::live(
         tools,

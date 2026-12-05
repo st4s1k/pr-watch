@@ -210,7 +210,7 @@ fn the_card_says_the_tag_the_failing_and_queued_counts_and_the_sonar_note() {
             && said("3 new queued, 412 maintainability")
     );
     common::tests_job(&mut r, |j| {
-        (j.result, j.failed, j.sonar) = (Some(Outcome::Passed), vec![], String::new())
+        (j.result, j.failed, j.sonar) = (Some(Outcome::Passed), vec![], String::new());
     });
     let (texts, _) = texts_and_dots(&drawn_from(Board::new(r), WIDE));
     assert!(

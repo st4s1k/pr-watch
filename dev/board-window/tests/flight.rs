@@ -540,7 +540,7 @@ fn a_state_the_window_has_no_word_for_is_red_and_counted() {
         usual: &[],
         watchdog: &w.watchdog,
     };
-    let flights = flight::read(&mut Default::default(), &with, w.now);
+    let flights = flight::read(&mut prw_dev::reader::Kept::default(), &with, w.now);
     let queue = &flights.iter().find(|(k, _)| *k == "queue").unwrap().1;
     assert_eq!(
         queue.as_ref().unwrap_err().to_string(),
@@ -574,7 +574,7 @@ fn nothing_in_flight_is_the_last_release_or_nothing() {
             .1
             .as_ref()
             .map(Clone::clone)
-            .map_err(|why| why.to_string())
+            .map_err(std::string::ToString::to_string)
     };
     assert_eq!(
         of(&w.flights(&said), "queue"),
@@ -621,7 +621,7 @@ fn a_runner_that_could_not_be_read_has_no_in_flight_of_its_own() {
         watchdog: &w.watchdog,
     };
     assert!(
-        flight::read(&mut Default::default(), &with, w.now).is_empty(),
+        flight::read(&mut prw_dev::reader::Kept::default(), &with, w.now).is_empty(),
         "its card already says why"
     );
 }

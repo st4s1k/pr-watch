@@ -111,7 +111,7 @@ impl Lab {
         fs::create_dir_all(t.join("state")).unwrap();
         fs::create_dir_all(t.join("sessions")).unwrap();
         let tmux = Fake {
-            alive: RefCell::new(alive.iter().map(|s| s.to_string()).collect()),
+            alive: RefCell::new(alive.iter().map(std::string::ToString::to_string).collect()),
             calls: RefCell::new(vec![]),
         };
         Lab {
@@ -173,7 +173,12 @@ impl Lab {
             now,
             board,
         };
-        w.run(&words.iter().map(|s| s.to_string()).collect::<Vec<_>>())
+        w.run(
+            &words
+                .iter()
+                .map(std::string::ToString::to_string)
+                .collect::<Vec<_>>(),
+        )
     }
     fn remove(&self, name: &str) {
         let _ = fs::remove_file(self.t.join(name));
@@ -1216,7 +1221,7 @@ fn stop_all_now_writes_stopped_and_starts_its_end() {
     assert!(
         lab.holds()["stopped"]
             .as_object()
-            .is_none_or(|o| o.is_empty()),
+            .is_none_or(serde_json::Map::is_empty),
         "no runner is held: {}",
         lab.holds()
     );

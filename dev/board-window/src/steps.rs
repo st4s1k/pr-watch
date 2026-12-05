@@ -154,7 +154,10 @@ fn result(content: &Value) -> Vec<String> {
     if said.trim().is_empty() {
         vec![]
     } else {
-        rows(&said).iter().map(|r| r.to_string()).collect()
+        rows(&said)
+            .iter()
+            .map(std::string::ToString::to_string)
+            .collect()
     }
 }
 
@@ -174,7 +177,7 @@ pub fn add(steps: &mut Vec<Step>, entry: &Value) {
                 &words,
             )),
             Some("thinking") if !thought.trim().is_empty() => {
-                steps.push(of_words(entry, "think", &thought))
+                steps.push(of_words(entry, "think", &thought));
             }
             Some("tool_use") => steps.push(tool(
                 entry,

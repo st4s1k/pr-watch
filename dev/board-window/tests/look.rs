@@ -39,16 +39,14 @@ fn card(h: &Harness<'static, Board>, key: &str) -> Rect {
     drawn(&h.ctx)
         .into_iter()
         .find(|d| d.key == key)
-        .map(|d| d.frame)
-        .unwrap_or(Rect::NOTHING)
+        .map_or(Rect::NOTHING, |d| d.frame)
 }
 
 fn shot(h: &mut Harness<'static, Board>, folder: &str, name: &str, around: Option<Rect>) {
     let img = h.render().expect("render");
     let ppp = h.ctx.pixels_per_point();
     let r = around
-        .map(|r| r.expand(16.0))
-        .unwrap_or(h.ctx.content_rect())
+        .map_or(h.ctx.content_rect(), |r| r.expand(16.0))
         .intersect(h.ctx.content_rect());
     let (x, y) = (pixels(r.min.x * ppp), pixels(r.min.y * ppp));
     let w = pixels(r.width() * ppp).min(img.width() - x);
@@ -268,14 +266,12 @@ fn measures() {
     let next = h
         .get_all_by_label("Next page")
         .next()
-        .map(|n| n.rect())
-        .unwrap_or(Rect::NOTHING);
+        .map_or(Rect::NOTHING, |n| n.rect());
     println!("Next page: {}", size(next));
     let fold = drawn(&h.ctx)
         .into_iter()
         .find(|d| d.key == "FEATURES")
-        .map(|d| d.frame)
-        .unwrap_or(Rect::NOTHING);
+        .map_or(Rect::NOTHING, |d| d.frame);
     println!(
         "A lane's header, the fold target: {} wide, 34 high",
         fold.width().round()

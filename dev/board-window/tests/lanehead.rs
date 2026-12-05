@@ -521,7 +521,7 @@ mod drawn_tag {
         let mut r = saved();
         common::runner(&mut r, "refactor", |x| {
             (x.running, x.state, x.building, x.paused, x.bugs_wait) =
-                (true, State::Waiting, None, None, 0)
+                (true, State::Waiting, None, None, 0);
         });
         common::flight(&mut r, "refactor", |f| *f = InFlight::Nothing);
         common::queue(&mut r, "refactor", |q| {

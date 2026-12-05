@@ -32,7 +32,7 @@ pub fn set_top_pause(r: &mut Value, since: &str) {
             by: PausedBy::You,
             since: Ok(since.into()),
             waiting_for: vec![],
-        })
+        });
     });
 }
 
@@ -41,7 +41,7 @@ pub fn set_lane_pauses(r: &mut Value, held: &[(&str, &str)]) {
         h.lanes = held
             .iter()
             .map(|(lane, since)| (lane.to_string(), Ok(since.to_string())))
-            .collect()
+            .collect();
     });
 }
 
@@ -52,7 +52,7 @@ pub fn set_stop(r: &mut Value, how: How) {
             since: "09:00".into(),
             waits: String::new(),
             ended: String::new(),
-        })
+        });
     });
 }
 
@@ -141,7 +141,7 @@ pub fn usage(r: &mut Value, change: impl FnOnce(&mut Usage)) {
 
 pub fn line(r: &mut Value, change: impl FnOnce(&mut prw_dev::cmds::usage::figures::Figures)) {
     usage(r, |u| {
-        change(u.line.as_mut().expect("a usage line that was read"))
+        change(u.line.as_mut().expect("a usage line that was read"));
     });
 }
 

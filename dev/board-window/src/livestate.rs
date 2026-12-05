@@ -10,8 +10,7 @@ impl LiveState {
         let (last, read) = turn(transcript);
         let last = hook["last_assistant_message"]
             .as_str()
-            .map(String::from)
-            .unwrap_or(last);
+            .map_or(last, String::from);
         if read || !tells_to_press(&last) {
             return None;
         }
@@ -88,7 +87,7 @@ fn turn(transcript: &str) -> (String, bool) {
             .unwrap_or_default();
         match line["type"].as_str() {
             Some("user") if !blocks.iter().any(|b| b["type"] == "tool_result") => {
-                (last, read) = (String::new(), false)
+                (last, read) = (String::new(), false);
             }
             Some("assistant") => {
                 for b in &blocks {

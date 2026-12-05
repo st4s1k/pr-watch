@@ -231,7 +231,7 @@ impl LandWorld for Real {
             .state(&tools_flight(self.ship.lane.worker))
             .display()
             .to_string();
-        let mut all: Vec<String> = args.iter().map(|word| word.to_string()).collect();
+        let mut all: Vec<String> = args.iter().map(std::string::ToString::to_string).collect();
         all.extend(["--to".to_string(), file]);
         toolsflight::main(&self.ship.q.tools, &all);
     }
@@ -350,11 +350,11 @@ impl LandWorld for Real {
         };
         let mut flakes: Vec<String> = vec![];
         let first = CheckParts::run(&mut run, &FIRST_RUN, log, false, &mut |parts| {
-            flakes.extend_from_slice(parts)
+            flakes.extend_from_slice(parts);
         });
         self.flaky(&mut flakes);
         let window = CheckParts::run(&mut run, &["window"], log, true, &mut |parts| {
-            flakes.extend_from_slice(parts)
+            flakes.extend_from_slice(parts);
         });
         self.flaky(&mut flakes);
         window && first

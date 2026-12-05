@@ -6,7 +6,7 @@ use std::fmt::Write as _;
 use std::fs;
 
 fn run(w: &World, args: &[&str]) -> (i32, String, String) {
-    let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
+    let args: Vec<String> = args.iter().map(std::string::ToString::to_string).collect();
     let told = groom::run_on(&w.q, &args);
     (told.code, told.out, told.err)
 }

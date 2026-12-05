@@ -20,8 +20,7 @@ impl Chrome {
     fn program() -> PathBuf {
         std::env::var_os("CHROME")
             .filter(|c| !c.is_empty())
-            .map(PathBuf::from)
-            .unwrap_or_else(Self::own)
+            .map_or_else(Self::own, PathBuf::from)
     }
 
     pub fn export() {

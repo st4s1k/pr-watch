@@ -209,7 +209,7 @@ impl RunWorld for Real {
         let call: Vec<String> = ["/usr/bin/env", "GH_HOST=github.com", "gh"]
             .iter()
             .chain(args)
-            .map(|a| a.to_string())
+            .map(std::string::ToString::to_string)
             .collect();
         let ran = crate::slow::ran(&call, &self.repo, Duration::from_secs(seconds));
         let back = match &ran {

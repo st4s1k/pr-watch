@@ -37,7 +37,10 @@ impl Row {
         Row {
             kind: Kind::Head,
             name: name.into(),
-            values: values.iter().map(|v| v.to_string()).collect(),
+            values: values
+                .iter()
+                .map(std::string::ToString::to_string)
+                .collect(),
             colour: TEXT3,
         }
     }

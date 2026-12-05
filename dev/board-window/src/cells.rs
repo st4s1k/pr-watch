@@ -136,7 +136,7 @@ impl<'a> Cells<'a> {
         let (box_, _) = ui.allocate_exact_size(vec2(MARK_BOX, MARK_BOX), Sense::hover());
         match self.row.mark {
             Some(PartMark::Done) => {
-                drop(ui.put(box_, Icon::Check.image(MARK_BOX, Self::fade(GREEN, faded))))
+                drop(ui.put(box_, Icon::Check.image(MARK_BOX, Self::fade(GREEN, faded))));
             }
             Some(PartMark::Hand | PartMark::Check) => crate::spin::Spin::paint(
                 ui,
@@ -201,7 +201,7 @@ impl<'a> Cells<'a> {
             }
             Cell::Mark => self.part_mark(ui, words),
             Cell::Commit if !r.url.is_empty() && !words.is_empty() => {
-                crate::controls::web_link(ui, words, &r.url)
+                crate::controls::web_link(ui, words, &r.url);
             }
             Cell::Commit => {
                 ui.add(

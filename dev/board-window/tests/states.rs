@@ -75,7 +75,7 @@ fn the_maintainers_case_reads_paused_by_you_in_amber() {
     );
     for lane in ["queue", "bugs", "testfix"] {
         common::runner(&mut r, lane, |x| {
-            (x.state, x.paused) = (State::Stopping, None)
+            (x.state, x.paused) = (State::Stopping, None);
         });
     }
     let h = rows(r, WIDE);
@@ -91,7 +91,7 @@ fn without_its_pause_a_stopping_runner_reads_stopping() {
     let mut r = read();
     common::runner(&mut r, "bugs", |x| x.state = State::Stopping);
     common::runner(&mut r, "queue", |x| {
-        (x.state, x.paused) = (State::Stopping, None)
+        (x.state, x.paused) = (State::Stopping, None);
     });
     let h = rows(r, WIDE);
     says(&h, "App bugs", "Stopping", AMBER);
@@ -143,7 +143,7 @@ fn each_state_has_one_colour() {
     );
     let mut r = read();
     common::runner(&mut r, "queue", |x| {
-        (x.state, x.paused) = (State::Waiting, None)
+        (x.state, x.paused) = (State::Waiting, None);
     });
     says(&rows(r, WIDE), "App features", "Waiting for an item", TEXT2);
     says(
@@ -154,7 +154,7 @@ fn each_state_has_one_colour() {
     );
     let mut r = read();
     common::runner(&mut r, "queue", |x| {
-        (x.state, x.paused) = (State::Restarting, None)
+        (x.state, x.paused) = (State::Restarting, None);
     });
     says(&rows(r, WIDE), "App features", "Restarting", AMBER);
     let mut r = read();
@@ -315,10 +315,10 @@ fn waits_in_lane_headings_are_grey() {
     let mut r = read();
     common::runner(&mut r, "bugs", |x| x.paused = None);
     common::runner(&mut r, "testfix", |x| {
-        (x.bugs_wait, x.state, x.paused) = (3, State::Waiting, None)
+        (x.bugs_wait, x.state, x.paused) = (3, State::Waiting, None);
     });
     common::flight(&mut r, "testfix", |f| {
-        *f = prw_dev::reader::flight::InFlight::Nothing
+        *f = prw_dev::reader::flight::InFlight::Nothing;
     });
     let h = rows(r, WIDE);
     assert_eq!(colour_of(&h, "Waits for App bugs"), TEXT2);

@@ -205,15 +205,11 @@ impl GateAsk {
     pub fn main(tools: &Path) -> i32 {
         let lane = std::env::var("LANE").unwrap_or_default();
         let mut ship = Ship::at(tools, "");
-        if Self::ask_at(
+        i32::from(!Self::ask_at(
             tools,
             crate::ship::lane::Lane::state_of(&lane),
             &mut |line| ship.say(line),
-        ) {
-            0
-        } else {
-            1
-        }
+        ))
     }
 }
 

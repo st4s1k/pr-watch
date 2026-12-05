@@ -46,7 +46,7 @@ impl LaneMark {
     }
 
     pub fn run(tools: &Path, args: &[String]) -> Result<String, Error> {
-        let at = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
+        let at = |i: usize| args.get(i).map_or("", String::as_str);
         let (lane, kind, text) = (at(0), at(1), at(2));
         if !KINDS.contains(&kind) {
             return Err(Error::Usage(USAGE.into()));

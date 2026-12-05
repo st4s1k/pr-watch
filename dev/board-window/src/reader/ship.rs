@@ -19,7 +19,7 @@ impl ShipTimes<'_> {
         if s.len() % 2 == 1 {
             s[mid]
         } else {
-            (s[mid - 1] + s[mid]) / 2.0
+            f64::midpoint(s[mid - 1], s[mid])
         }
     }
 

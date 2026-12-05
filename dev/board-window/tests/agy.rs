@@ -37,7 +37,7 @@ fn recorded() -> RecordedConfig {
 }
 
 fn words(list: &[&str]) -> Vec<String> {
-    list.iter().map(|w| w.to_string()).collect()
+    list.iter().map(std::string::ToString::to_string).collect()
 }
 
 fn tools(name: &str) -> PathBuf {

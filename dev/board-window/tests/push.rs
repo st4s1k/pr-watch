@@ -226,7 +226,7 @@ fn main_moves_while_the_push_waits_replayed_again_then_pushed() {
 fn moved(files: &[&str]) -> Kit {
     let mut w = kit();
     w.ancestors = vec![false];
-    w.changed = files.iter().map(|f| f.to_string()).collect();
+    w.changed = files.iter().map(std::string::ToString::to_string).collect();
     w
 }
 

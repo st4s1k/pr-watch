@@ -130,7 +130,7 @@ impl Case {
     }
 
     pub fn said(&self, args: &[&str]) -> (i32, String) {
-        let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
+        let args: Vec<String> = args.iter().map(std::string::ToString::to_string).collect();
         match self.world(|| Ok(Value::Null)).text(&args, now()) {
             Ok(said) => (0, said),
             Err(why) => (why.exit_code(), why.to_string()),

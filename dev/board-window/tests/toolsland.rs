@@ -115,7 +115,7 @@ fn next<T>(looks: &mut Vec<T>) -> Option<T> {
 }
 
 fn names(files: &[&str]) -> Vec<String> {
-    files.iter().map(|file| file.to_string()).collect()
+    files.iter().map(std::string::ToString::to_string).collect()
 }
 
 impl Kit {
@@ -1122,7 +1122,7 @@ impl Runs {
             status
         };
         CheckParts::run(&mut run, parts, &log, false, &mut |parts| {
-            flakes.push(parts.join(" "))
+            flakes.push(parts.join(" "));
         })
     }
 }

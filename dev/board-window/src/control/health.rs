@@ -579,7 +579,7 @@ impl Facts {
                 .collect::<Vec<_>>()
                 .join("\n")
         };
-        (text, if green { 0 } else { 1 })
+        (text, i32::from(!green))
     }
 
     fn waiting(w: &World, id: &str) -> usize {

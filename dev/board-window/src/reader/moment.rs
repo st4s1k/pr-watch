@@ -208,7 +208,7 @@ impl Moment {
             .iter()
             .filter(|s| matches!(s.label.as_str(), "build" | "plan"))
             .count();
-        for (_, r) in runners.iter_mut() {
+        for (_, r) in &mut runners {
             if let Some(b) = r.as_mut().ok().and_then(|r| r.building.as_mut()) {
                 b.note = transcripts::note_of(claude, &b.pid).unwrap_or_else(|| {
                     if building_sessions == 1 {

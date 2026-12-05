@@ -182,7 +182,7 @@ impl RunningNow<'_> {
         more.extend(ex.watchdog_since.iter().map(|l| format!("watchdog: {l}")));
         match &dog.running {
             Ok(false) if !by_you => {
-                more.push("watchdog: not running (start it with prw-dev run start)".into())
+                more.push("watchdog: not running (start it with prw-dev run start)".into());
             }
             Err(why) => more.push(format!("unknown watchdog: {why}")),
             _ => {}

@@ -38,7 +38,7 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, SystemTime};
 
 const STARTED: &str = "sonar: started its stopped container";
-const SCAN_LIMIT: Duration = Duration::from_secs(30 * 60);
+const SCAN_LIMIT: Duration = Duration::from_mins(30);
 const SEEN: &str = "sonar-seen.json";
 const OPEN: &str = "/api/issues/search?componentKeys=pr-watch&issueStatuses=OPEN,CONFIRMED";
 

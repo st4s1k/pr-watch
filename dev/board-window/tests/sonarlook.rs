@@ -47,7 +47,7 @@ struct Made {
 
 fn made(seen: Option<&[&str]>, issues: Vec<Issue>) -> Made {
     let seen = seen.map(|keys| Seen {
-        keys: keys.iter().map(|k| k.to_string()).collect(),
+        keys: keys.iter().map(std::string::ToString::to_string).collect(),
         commit: "old".into(),
         at: "2026-10-01 10:00".into(),
     });
@@ -364,7 +364,7 @@ fn a_hole_in_a_bundled_file_is_one_bug_item() {
     }];
     let files: Vec<String> = ["htmx.min.js", "extra.js", "LICENSE-htmx", "VENDORED.json"]
         .iter()
-        .map(|f| f.to_string())
+        .map(std::string::ToString::to_string)
         .collect();
     assert_eq!(Vendored::unlisted(&files, &listed), ["extra.js"]);
     assert_eq!(Vendored::lock_of(&listed), "{\n \"lockfileVersion\": 3,\n \"packages\": {\n  \"node_modules/htmx.org\": {\n   \"version\": \"1.9.0\"\n  }\n }\n}");

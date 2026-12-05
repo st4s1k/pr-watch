@@ -197,13 +197,11 @@ impl Sources {
         let own = if JOBS.iter().any(|(k, ..)| *k == key) {
             s.jobs
                 .get(key)
-                .map(|j| j.source.clone())
-                .unwrap_or(Ok(Source::Order))
+                .map_or(Ok(Source::Order), |j| j.source.clone())
         } else {
             s.lanes
                 .get(key)
-                .map(|l| l.source.clone())
-                .unwrap_or(Ok(Source::Order))
+                .map_or(Ok(Source::Order), |l| l.source.clone())
         };
         match own {
             Ok(source) => {

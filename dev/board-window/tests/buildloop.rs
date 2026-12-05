@@ -858,7 +858,7 @@ fn a_build_cut_off_is_the_same_item_again_later_set_aside_each_time() {
                 seconds: 1500,
                 again: "again at 20:51 (the limit resets 20:50)".into(),
             },
-        )
+        );
     });
     let sessions = vec![
         resets,
@@ -2040,7 +2040,7 @@ fn has_parts_left_reads_the_part_file_before_the_queue_text() {
         pick("Next.", "plain"),
     ]);
     done.on_session = Some(|k| {
-        k.part_files.push(("Done.".into(), 1, "**Done.** *(S · bug)* Built in 2 parts: (1) one; (2) two.\nPart 1 built 2026-11-24: one.\nPart 2 built 2026-11-24: two.".into()))
+        k.part_files.push(("Done.".into(), 1, "**Done.** *(S · bug)* Built in 2 parts: (1) one; (2) two.\nPart 1 built 2026-11-24: one.\nPart 2 built 2026-11-24: two.".into()));
     });
     done.hide_shipping = true;
     done.stop_after = 2;
@@ -2168,7 +2168,7 @@ fn two_part_kit(sessions: Vec<End>, ships: &[&str]) -> Kit {
     let mut w = kit("", &[], sessions);
     w.raw_work = Some(vec![pick("Parts.", &two_parts(0)), pick("Next.", "plain")]);
     w.hide_shipping = true;
-    w.ships = ships.iter().map(|s| s.to_string()).collect();
+    w.ships = ships.iter().map(std::string::ToString::to_string).collect();
     w.on_session = Some(|k| {
         if k.tasks.len() == 1 {
             k.part_files

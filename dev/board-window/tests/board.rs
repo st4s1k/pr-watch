@@ -125,7 +125,7 @@ const MODES: [&str; 3] = ["whole", "workdays", "calendar"];
 fn all_open(mode: &str) -> Harness<'static, Board> {
     let mut read = saved();
     common::usage(&mut read, |u| {
-        u.gate.mode = Mode::of(mode).expect("a choice of the gate")
+        u.gate.mode = Mode::of(mode).expect("a choice of the gate");
     });
     let mut h = common::drawn_from(Board::new(read), WIDE);
     for title in FOLDED {
@@ -725,7 +725,7 @@ fn the_small_controls_keep_and_record() {
         h.query_all(By::new().label(name).role(Role::Button))
             .next()
             .unwrap_or_else(|| panic!("no {name} button"))
-            .click()
+            .click();
     };
     first(&h, "Next page");
     settle(&mut h);
@@ -893,7 +893,7 @@ fn every_state_the_read_can_be_in_draws_without_a_panic() {
 fn an_open_rows_markdown_draws_formatted() {
     let mut read = saved();
     common::queue(&mut read, "queue", |q| {
-        q.rows[0].md = "## Heading\n\n- one\n- two\n\nWhy: first\nExpected: second\n\n```\nlet code = 1;\n```\n".into()
+        q.rows[0].md = "## Heading\n\n- one\n- two\n\nWhy: first\nExpected: second\n\n```\nlet code = 1;\n```\n".into();
     });
     let title: String = next(&read, "queue", 0)["title"]
         .as_str()

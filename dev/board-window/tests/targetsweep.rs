@@ -24,7 +24,7 @@ fn put(path: &Path, text: &str) {
 }
 
 fn args(w: &[&str]) -> Vec<String> {
-    w.iter().map(|s| s.to_string()).collect()
+    w.iter().map(std::string::ToString::to_string).collect()
 }
 
 fn log(tools: &Path) -> Vec<String> {

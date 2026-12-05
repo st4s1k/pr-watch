@@ -40,7 +40,7 @@ impl Slept {
             tv_sec: 0,
             tv_nsec: 0,
         };
-        unsafe { libc::clock_gettime(id, &mut at) };
+        unsafe { libc::clock_gettime(id, &raw mut at) };
         at.tv_sec.to_f64().unwrap_or_default() + at.tv_nsec.to_f64().unwrap_or_default() / 1e9
     }
 }

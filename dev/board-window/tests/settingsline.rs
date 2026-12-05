@@ -26,7 +26,7 @@ const ON: Masters = Masters {
 };
 
 fn words(list: &[&str]) -> Vec<String> {
-    list.iter().map(|word| word.to_string()).collect()
+    list.iter().map(std::string::ToString::to_string).collect()
 }
 
 fn said(args: &[&str], json: &Value) -> String {

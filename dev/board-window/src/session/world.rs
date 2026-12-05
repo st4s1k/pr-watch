@@ -256,7 +256,7 @@ impl Real {
     fn commit_in(&self, dirs: &[PathBuf], sha: &str) -> String {
         let git = |dir: &Path, args: &[&str]| {
             Some(self.ship.q.branch.run(dir, args, ""))
-                .filter(|ran| ran.ok())
+                .filter(super::super::queue::ran::Ran::ok)
                 .map(|ran| ran.stdout.trim().to_string())
                 .unwrap_or_default()
         };
@@ -705,7 +705,7 @@ impl World for Real {
         let tools = self.tools().to_path_buf();
         let lane = Lane::state_of(&self.ship.lane.env).to_string();
         !GateAsk::has_room_at(&tools, &lane, &mut |line| {
-            Shipping::say(&mut self.ship, line)
+            Shipping::say(&mut self.ship, line);
         })
     }
 

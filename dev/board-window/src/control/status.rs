@@ -57,7 +57,7 @@ impl StatusLines<'_> {
         said.extend(
             all[all.len().saturating_sub(8)..]
                 .iter()
-                .map(|l| l.to_string()),
+                .map(std::string::ToString::to_string),
         );
         lines(&said)
     }

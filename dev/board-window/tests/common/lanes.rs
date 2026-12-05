@@ -60,7 +60,7 @@ pub fn session(lane: &str, label: &str, pid: &str, minutes: u64, step: &str) -> 
         step: step.into(),
         step_words: String::new(),
         step_at: None,
-        live: Default::default(),
+        live: std::path::PathBuf::new(),
     }
 }
 

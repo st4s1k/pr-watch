@@ -272,7 +272,7 @@ impl StopAll<'_> {
         w.ends.free_origin();
         for name in BUILDS
             .iter()
-            .map(|n| n.to_string())
+            .map(std::string::ToString::to_string)
             .chain(["tools".to_string()])
             .chain(self.more_folders())
         {

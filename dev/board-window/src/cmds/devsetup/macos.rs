@@ -44,7 +44,7 @@ impl FirstStart {
         let (source, program) = (dir.join("t.c"), dir.join("t"));
         let timing = fs::write(&source, "int main(void){return 0;}\n")
             .ok()
-            .filter(|_| Setup::quiet(Command::new("cc").arg("-o").arg(&program).arg(&source)))
+            .filter(|()| Setup::quiet(Command::new("cc").arg("-o").arg(&program).arg(&source)))
             .and_then(|()| run(&program));
         let _ = fs::remove_dir_all(&dir);
         timing

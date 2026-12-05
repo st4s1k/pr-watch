@@ -70,7 +70,10 @@ impl Opens {
     }
 
     pub fn release(ship: &Ship, queue: &[String]) -> Opens {
-        let mut words: Vec<String> = RELEASE_WORDS.iter().map(|w| w.to_string()).collect();
+        let mut words: Vec<String> = RELEASE_WORDS
+            .iter()
+            .map(std::string::ToString::to_string)
+            .collect();
         words.extend(Some(ship.version.clone()).filter(|v| !v.is_empty()));
         let mut logs = vec![("queue".to_string(), QUEUE.to_string())];
         if let Some(sha) = queue.iter().rev().find_map(|l| SUITE.captures(l)) {

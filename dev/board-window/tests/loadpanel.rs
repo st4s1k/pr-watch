@@ -170,7 +170,7 @@ fn the_open_panel_lists_each_part_and_a_program_once_in_each_top_list() {
             m.layer_ids()
                 .filter(|l| l.order == Order::Foreground)
                 .filter_map(|l| m.area_rect(l.id))
-                .fold(Rect::NOTHING, |all, r| all.union(r))
+                .fold(Rect::NOTHING, eframe::egui::Rect::union)
         });
         let (w, high) = (
             pixels((at.max.x + 24.0) * 2.0),

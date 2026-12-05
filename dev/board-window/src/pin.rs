@@ -33,7 +33,7 @@ pub fn note_part(ctx: &Context, head: &Head) {
     ctx.data_mut(|d| {
         d.get_temp_mut_or_default::<Seen>(seen_id())
             .parts
-            .push(part)
+            .push(part);
     });
 }
 
@@ -41,7 +41,7 @@ pub fn note_columns(ctx: &Context, key: &str, names: Vec<(String, Rect)>) {
     ctx.data_mut(|d| {
         d.get_temp_mut_or_default::<Seen>(seen_id())
             .columns
-            .push((key.into(), names))
+            .push((key.into(), names));
     });
 }
 

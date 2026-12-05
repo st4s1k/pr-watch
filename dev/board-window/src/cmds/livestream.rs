@@ -136,7 +136,7 @@ pub(crate) fn py_str(value: &Value) -> String {
 
 pub(crate) fn truthy(v: Option<&Value>) -> bool {
     match v {
-        None | Some(Value::Null) | Some(Value::Bool(false)) => false,
+        None | Some(Value::Null | Value::Bool(false)) => false,
         Some(Value::String(s)) => !s.is_empty(),
         Some(Value::Number(n)) => n.as_f64().is_some_and(|f| f != 0.0),
         Some(_) => true,
@@ -236,10 +236,10 @@ fn steps_of(event: &Given, parent: &str) -> Vec<(String, String)> {
                 ));
             }
             Some("thinking") if !js_trim(&text(block.get("thinking"))).is_empty() => {
-                steps.push(("think".into(), text(block.get("thinking"))))
+                steps.push(("think".into(), text(block.get("thinking"))));
             }
             Some("text") if !js_trim(&text(block.get("text"))).is_empty() => {
-                steps.push(("note".into(), text(block.get("text"))))
+                steps.push(("note".into(), text(block.get("text"))));
             }
             _ => {}
         }

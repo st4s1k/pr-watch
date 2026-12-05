@@ -91,7 +91,7 @@ pub struct Table<'a> {
 }
 
 impl Table<'_> {
-    pub fn striped<'a>(ui: &'a mut Ui, id: impl egui::AsIdSalt) -> TableBuilder<'a> {
+    pub fn striped(ui: &mut Ui, id: impl egui::AsIdSalt) -> TableBuilder<'_> {
         TableBuilder::new(ui)
             .id_salt(id)
             .vscroll(false)
@@ -184,7 +184,7 @@ pub fn inset<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
 pub fn table(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
     inset(ui, |ui| {
         ui.spacing_mut().item_spacing = theme::GAP;
-        table_in(ui, b, t, rows)
+        table_in(ui, b, t, rows);
     });
 }
 
@@ -333,11 +333,11 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                                     let words =
                                         vec2((ui.available_width() - room).max(0.0), closed);
                                     ui.allocate_ui_with_layout(words, line, |ui| {
-                                        cells.show(ui, kind, cell)
+                                        cells.show(ui, kind, cell);
                                     });
                                     if acts {
                                         ui.with_layout(line, |ui| {
-                                            RowMenu::actions(ui, b, t.actions, t.act, r)
+                                            RowMenu::actions(ui, b, t.actions, t.act, r);
                                         });
                                     }
                                 };

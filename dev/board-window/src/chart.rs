@@ -23,8 +23,9 @@ impl Chart {
         }
         let room = Room::of(read, &u, tz);
         let lift = lift_of(read, &u, tz);
-        let steps =
-            keep_steps(&u, tz).map_or(Value::Null, |s| s.iter().map(|s| s.json()).collect());
+        let steps = keep_steps(&u, tz).map_or(Value::Null, |s| {
+            s.iter().map(super::keepsteps::Step::json).collect()
+        });
         let days = days(&u, &room, lift.as_ref(), tz);
         let path = week_path_with(&u, lift.as_ref());
         let out = path.as_ref().and_then(|z| z.out);

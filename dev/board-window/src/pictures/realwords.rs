@@ -74,7 +74,7 @@ impl RealWords {
         }
         let at = edge.or(captions.first().map(|w| w.x));
         let mut words: Vec<Word> = found.iter().filter(|w| !w.is_caption()).cloned().collect();
-        words.sort_by(|a, b| a.by_place(b));
+        words.sort_by(super::word::Word::by_place);
         Ok((words, at))
     }
 

@@ -94,9 +94,10 @@ impl Neutral {
             .cloned()
             .unwrap_or_default();
         for (at, repo) in repos.iter().enumerate() {
-            let neutral = REPOS
-                .get(at)
-                .map_or_else(|| format!("repo{}", at + 1), |r| r.to_string());
+            let neutral = REPOS.get(at).map_or_else(
+                || format!("repo{}", at + 1),
+                std::string::ToString::to_string,
+            );
             let full = Self::text(repo.get("repo"));
             let (owner, github) = full.split_once('/').unwrap_or((full.as_str(), ""));
             pairs.push(pair(full.clone(), &format!("acme/{neutral}")));
@@ -177,9 +178,10 @@ impl Neutral {
             .collect();
         others.sort_by_key(|l| l.to_lowercase());
         for (at, login) in others.iter().enumerate() {
-            let neutral = PEOPLE
-                .get(at)
-                .map_or_else(|| format!("user-{}", at + 1), |p| p.to_string());
+            let neutral = PEOPLE.get(at).map_or_else(
+                || format!("user-{}", at + 1),
+                std::string::ToString::to_string,
+            );
             pairs.push((login.to_string(), neutral.clone()));
             pairs.extend(named(
                 login,

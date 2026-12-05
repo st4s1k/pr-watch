@@ -131,7 +131,7 @@ impl SetSetting {
         with_lock(&lock, || {
             let mut all = object(&file);
             let said = change(&mut all);
-            put_beside(&file, &(pretty(&Value::Object(all)) + "\n")).map(|_| said)
+            put_beside(&file, &(pretty(&Value::Object(all)) + "\n")).map(|()| said)
         })?
     }
 

@@ -119,7 +119,10 @@ impl Board {
         });
         Board {
             read: Arc::new(read),
-            folded: FOLDED.iter().map(|k| k.to_string()).collect(),
+            folded: FOLDED
+                .iter()
+                .map(std::string::ToString::to_string)
+                .collect(),
             touched: HashMap::new(),
             sorts: Sorts::default(),
             rows: HashMap::new(),
@@ -131,7 +134,7 @@ impl Board {
             day: None,
             switches: HashMap::new(),
             presses: vec![],
-            restart: Default::default(),
+            restart: restart::Restart::default(),
             failed: vec![],
             seen: seen::Seen::default(),
             news: None,
@@ -148,12 +151,12 @@ impl Board {
             read_failed: false,
             read_ms: None,
             session_high: None,
-            marks: Default::default(),
+            marks: egui_commonmark::CommonMarkCache::default(),
             jobs,
             answers,
             logs: channel(),
             undo: HashMap::new(),
-            holds: Default::default(),
+            holds: hold::Holds::default(),
             live: None,
             ctx,
         }

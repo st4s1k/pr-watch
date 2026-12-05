@@ -214,7 +214,7 @@ impl Made {
         self.marks.insert((key.into(), kind.into()), text.into());
     }
     pub fn alive(&mut self, names: &[&str]) {
-        self.tmux = names.iter().map(|name| name.to_string()).collect();
+        self.tmux = names.iter().map(std::string::ToString::to_string).collect();
     }
     pub fn pane(&mut self, session: &str, pid: &str) {
         self.panes.push((session.into(), pid.into()));

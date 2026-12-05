@@ -51,7 +51,7 @@ impl Press {
 
     pub fn apply(read: &mut Value, args: &[String]) -> Option<Value> {
         let before = read.clone();
-        let word = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
+        let word = |i: usize| args.get(i).map_or("", String::as_str);
         let lane = word(1);
         match word(0) {
             "lane-mark" if word(2) == "doneSeen" && LANES.contains(&lane) => {
@@ -64,7 +64,7 @@ impl Press {
                     by: By::You,
                     since: Ok(now_hm()),
                     waiting_for: vec![],
-                })
+                });
             }),
             "resume" if args.len() == 1 => Self::hold(read, |h| h.pause = None),
             "pause" if LANES.contains(&lane) => Self::hold(read, |h| {
@@ -100,7 +100,7 @@ impl Press {
                         q.rows
                             .iter_mut()
                             .filter(|x| x.title == word(2))
-                            .for_each(|x| x.priority = level)
+                            .for_each(|x| x.priority = level);
                     });
                 }
             }

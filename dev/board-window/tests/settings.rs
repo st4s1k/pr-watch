@@ -685,7 +685,11 @@ fn set_setting_order_removes_the_key() {
         &t,
         &json!({"tools": {"source": "antigravity", "workflows": true}, "docsweep": {"model": "sonnet", "source": "api"}}),
     );
-    let args = |list: &[&str]| list.iter().map(|w| w.to_string()).collect::<Vec<_>>();
+    let args = |list: &[&str]| {
+        list.iter()
+            .map(std::string::ToString::to_string)
+            .collect::<Vec<_>>()
+    };
     SetSetting::run(t.path(), &args(&["tools", "source", "order"]), false).unwrap();
     SetSetting::run(t.path(), &args(&["docsweep", "source", "order"]), false).unwrap();
     let all: serde_json::Value = serde_json::from_str(

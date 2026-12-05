@@ -33,7 +33,7 @@ impl LogDay<'_> {
     fn keep_days(&self) -> i64 {
         let got = files::object(&DevHome::of(self.tools).join("state/sessions.json"))
             .get("keepLogsDays")
-            .and_then(|v| v.as_i64());
+            .and_then(serde_json::Value::as_i64);
         got.filter(|n| (KEEP_DAYS..=MAX_DAYS).contains(n))
             .unwrap_or(KEEP_DAYS)
     }

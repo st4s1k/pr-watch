@@ -24,7 +24,7 @@ fn world(name: &str) -> (PathBuf, PathBuf) {
 }
 
 fn run(tools: &Path, file: &Path, words: &[&str]) -> i32 {
-    let mut args: Vec<String> = words.iter().map(|w| w.to_string()).collect();
+    let mut args: Vec<String> = words.iter().map(std::string::ToString::to_string).collect();
     args.extend(["--to".to_string(), file.display().to_string()]);
     toolsflight::main(tools, &args)
 }
@@ -129,7 +129,7 @@ fn each_stage_keeps_when_it_began_and_no_temp_file_stays() {
 }
 
 fn after(old: &Value, words: &[&str], when: &str) -> Value {
-    let args: Vec<String> = words.iter().map(|w| w.to_string()).collect();
+    let args: Vec<String> = words.iter().map(std::string::ToString::to_string).collect();
     let find = |start: &str| (start.to_string(), String::new(), String::new());
     match toolsflight::moved(
         old.as_object().cloned().unwrap_or_default(),

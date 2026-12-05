@@ -29,9 +29,10 @@ pub struct Dirs {
 
 pub fn work_of(tools: &Path) -> PathBuf {
     let clone = tools.parent().unwrap_or(tools);
-    std::env::var_os("PR_WATCH_WORK")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| clone.parent().unwrap_or(clone).join("pr-watch-work"))
+    std::env::var_os("PR_WATCH_WORK").map_or_else(
+        || clone.parent().unwrap_or(clone).join("pr-watch-work"),
+        PathBuf::from,
+    )
 }
 
 impl Dirs {

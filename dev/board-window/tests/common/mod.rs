@@ -180,9 +180,7 @@ pub fn picture(h: &mut Harness<'static, Board>, name: &str, around: Option<Rect>
     let img = h.render().expect("render");
     h.set_size(was);
     settle(h);
-    let r = around
-        .map(|r| r.expand(24.0))
-        .unwrap_or(h.ctx.content_rect());
+    let r = around.map_or(h.ctx.content_rect(), |r| r.expand(24.0));
     let (x, y) = (pixels(r.min.x * ppp), pixels(r.min.y * ppp));
     let w = pixels(r.width() * ppp).min(img.width() - x);
     let high = pixels(r.height() * ppp).min(img.height() - y);

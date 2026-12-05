@@ -234,7 +234,7 @@ impl WeekChart {
             );
             return;
         };
-        let y = |k| at(k).map(|q| q[1]).unwrap_or(0.0);
+        let y = |k| at(k).map_or(0.0, |q| q[1]);
         ui.add(
             Label::new(
                 RichText::new(WeekAxis::when(p[0]))
@@ -355,7 +355,7 @@ impl WeekChart {
             .as_f64()
             .or_else(|| points(&d["used"]).last().map(|p| p[1]))
             .unwrap_or(0.0);
-        let allowed = point(&d["allowed"][1]).map(|p| p[1]).unwrap_or(0.0);
+        let allowed = point(&d["allowed"][1]).map_or(0.0, |p| p[1]);
         let (diff, over) = ((used - allowed).abs(), used > allowed);
         ui.label(
             RichText::new(Self::day_name(u, d))

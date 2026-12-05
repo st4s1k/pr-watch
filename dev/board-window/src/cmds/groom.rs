@@ -52,7 +52,7 @@ fn turn(q: &Queue, folder: &str, word: &str, title: &str) -> Told {
         .is_none()
     {
         let fresh = update_record(&file, |r| {
-            *r = lanes().map(|(id, _)| (id.to_string(), json!(0))).collect()
+            *r = lanes().map(|(id, _)| (id.to_string(), json!(0))).collect();
         });
         err = fresh.err().map_or(
             "queue turns: no state/queue-turns.json, starting at the first S\n".to_string(),
@@ -379,7 +379,7 @@ pub fn summary(record: &Map<String, Value>, lists: &[&str]) -> String {
 }
 
 pub fn run_on(q: &Queue, args: &[String]) -> Told {
-    let word = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
+    let word = |i: usize| args.get(i).map_or("", String::as_str);
     let list = LISTS.contains(&word(1));
     match (word(0), args.len(), scope(word(1))) {
         ("turn", 4, _) if lanes().any(|(_, state)| state == word(2)) => {

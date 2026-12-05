@@ -36,7 +36,7 @@ fn text(v: Option<&Value>) -> &str {
 
 fn truthy(v: Option<&Value>) -> bool {
     match v {
-        None | Some(Value::Null) | Some(Value::Bool(false)) => false,
+        None | Some(Value::Null | Value::Bool(false)) => false,
         Some(Value::String(s)) => !s.is_empty(),
         Some(Value::Number(n)) => n.as_f64() != Some(0.0),
         Some(_) => true,

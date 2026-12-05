@@ -319,7 +319,7 @@ impl WatchWorld for Real {
         let logs = projects
             .flatten()
             .filter_map(|project| fs::read_dir(project.path()).ok())
-            .flat_map(|logs| logs.flatten());
+            .flat_map(std::iter::Iterator::flatten);
         let newest = logs
             .filter(|log| log.file_name().to_string_lossy().ends_with(".jsonl"))
             .filter_map(|log| Real::ms_of(&log.path()))

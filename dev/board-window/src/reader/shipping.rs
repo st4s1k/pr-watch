@@ -269,7 +269,7 @@ pub fn read(
     if let Some(run) = run {
         let began = now.as_millisecond() - i64::try_from(run.1).unwrap_or(0) * 1000;
         let older = |i: usize| {
-            stamp_at(&lines[i]).map_or(0, |t| t.as_millisecond())
+            stamp_at(&lines[i]).map_or(0, jiff::Timestamp::as_millisecond)
                 < began.div_euclid(60_000) * 60_000
         };
         if checked.is_none_or(older) {

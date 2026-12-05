@@ -32,7 +32,7 @@ pub fn main(args: &[String]) -> i32 {
             return 0;
         }
         Err(TryLockError::Error(e)) => {
-            eprintln!("prw-dev tray: the lock could not be asked ({e}): going on.")
+            eprintln!("prw-dev tray: the lock could not be asked ({e}): going on.");
         }
     }
     if !args.iter().any(|a| a == "--no-boot") {

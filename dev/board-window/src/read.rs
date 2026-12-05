@@ -39,7 +39,7 @@ pub fn num(v: &Value, key: &str) -> f64 {
 }
 
 pub fn list(v: &Value) -> &[Value] {
-    v.as_array().map(Vec::as_slice).unwrap_or(&[])
+    v.as_array().map_or(&[], Vec::as_slice)
 }
 
 pub fn points(v: &Value) -> Vec<[f64; 2]> {

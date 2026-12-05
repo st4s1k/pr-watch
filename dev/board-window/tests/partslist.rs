@@ -161,7 +161,7 @@ fn an_item_with_no_parts_has_no_caret() {
 fn hand_at(hand: u32) -> PartsRow {
     let mut p = parts(20);
     p.part = hand;
-    for l in p.list.iter_mut() {
+    for l in &mut p.list {
         l.mark = match l.n {
             n if n < hand => PartMark::Done,
             n if n == hand => PartMark::Hand,

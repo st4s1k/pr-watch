@@ -30,7 +30,7 @@ impl TicketBoard {
             &plugin.join("ticketboard"),
         );
         Self::rewrite(s, &home.join(".claude/settings.json"), true, |v| {
-            Self::put_in_settings(v, &folder)
+            Self::put_in_settings(v, &folder);
         });
         Self::rewrite(
             s,

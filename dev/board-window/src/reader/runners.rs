@@ -79,7 +79,7 @@ pub fn planned(state: &Path, session: &str, now: SystemTime) -> bool {
         return false;
     };
     now.duration_since(mark)
-        .is_ok_and(|age| age < Duration::from_secs(3 * 3600))
+        .is_ok_and(|age| age < Duration::from_hours(3))
 }
 
 pub fn own_suite(table: &[Proc]) -> Option<&Proc> {

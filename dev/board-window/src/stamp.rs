@@ -28,7 +28,7 @@ impl Stamp {
         let skipped = COMMAND_ONLY.iter().map(|p| format!(":(exclude){p}"));
         BUILT_FROM
             .iter()
-            .map(|p| p.to_string())
+            .map(std::string::ToString::to_string)
             .chain(skipped)
             .collect()
     }

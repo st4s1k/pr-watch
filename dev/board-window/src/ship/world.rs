@@ -325,7 +325,7 @@ impl Real {
             &self.q,
             &words
                 .iter()
-                .map(|word| word.to_string())
+                .map(std::string::ToString::to_string)
                 .collect::<Vec<_>>(),
         )
     }

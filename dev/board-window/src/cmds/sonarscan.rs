@@ -42,7 +42,7 @@ fn flags(args: &[String]) -> Flags {
                             .map(String::from)
                             .collect()
                     })
-                    .unwrap_or_default()
+                    .unwrap_or_default();
             }
             _ => {}
         }
@@ -63,7 +63,7 @@ fn failure_lines(log: &str) -> Vec<String> {
     let tail = |n: usize| {
         lines[lines.len().saturating_sub(n)..]
             .iter()
-            .map(|l| l.to_string())
+            .map(std::string::ToString::to_string)
     };
     match lines.iter().find(|l| l.contains("ERROR")) {
         Some(first) => std::iter::once(first.to_string()).chain(tail(5)).collect(),

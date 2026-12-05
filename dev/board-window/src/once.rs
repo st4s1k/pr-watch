@@ -41,7 +41,7 @@ fn try_until(file: &File, limit: Option<Duration>) -> bool {
         match file.try_lock() {
             Ok(()) | Err(TryLockError::Error(_)) => return true,
             Err(TryLockError::WouldBlock) if limit.is_some_and(|w| began.elapsed() < w) => {
-                std::thread::sleep(TRY_EVERY)
+                std::thread::sleep(TRY_EVERY);
             }
             Err(TryLockError::WouldBlock) => return false,
         }

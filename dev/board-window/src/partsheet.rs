@@ -101,7 +101,7 @@ pub fn sheet(ui: &mut Ui, b: &mut Board) {
         });
         part(ui, b, "grid, row", NORMAL, |ui, _, _, id| {
             parts::grid(ui, id, 2, |ui| {
-                parts::row(ui, "name", |ui| drop(ui.label("value")))
+                parts::row(ui, "name", |ui| drop(ui.label("value")));
             });
         });
         part(ui, b, "action", TONED, |ui, b, l, id| {
@@ -177,7 +177,7 @@ pub fn sheet(ui: &mut Ui, b: &mut Board) {
             controls::checkbox(ui, &mut true, "A checkbox");
         });
         part(ui, b, "flip", NORMAL, |ui, b, _, id| {
-            Controls::flip(ui, b, id, false, |_| vec![])
+            Controls::flip(ui, b, id, false, |_| vec![]);
         });
         part(ui, b, "dropdown", NORMAL, |ui, _, _, id| {
             Controls::dropdown(ui, id, "one", &["one", "two"], &[]);
@@ -203,7 +203,7 @@ pub fn sheet(ui: &mut Ui, b: &mut Board) {
             );
         });
         part(ui, b, "web_link", NORMAL, |ui, _, _, _| {
-            controls::web_link(ui, "A page", "https://example.invalid")
+            controls::web_link(ui, "A page", "https://example.invalid");
         });
         part(ui, b, "dot", NORMAL, |ui, _, l, _| {
             controls::dot(ui, tone(l).colour(), true);

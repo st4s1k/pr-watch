@@ -111,7 +111,7 @@ fn borders(h: &H) -> usize {
             egui::Shape::Rect(r)
                 if r.stroke.color == ACCENT && r.stroke.width == 1.0 && r.fill.a() == 0 =>
             {
-                *n += 1
+                *n += 1;
             }
             egui::Shape::Vec(all) => all.iter().for_each(|s| walk(s, n)),
             _ => {}
@@ -256,7 +256,7 @@ fn a_table_stays_inside_its_card() {
         q.rows[0].ran = Some(16);
     });
     common::flight(&mut r, "refactor", |f| {
-        *f = prw_dev::reader::flight::InFlight::Nothing
+        *f = prw_dev::reader::flight::InFlight::Nothing;
     });
     r["later"]["refactor"] = serde_json::json!({"rows": (1..=6).map(|n| serde_json::json!({"id": format!("l{n}"), "day": "11-04 01:22", "title": format!("A later item number {n} with a long title to cut"), "valuable": long.replace("\\n", "\n")})).collect::<Vec<_>>()});
     let mut b = Board::new(r);

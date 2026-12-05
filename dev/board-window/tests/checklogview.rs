@@ -92,7 +92,7 @@ fn read_in_check() -> Value {
         x.ship = Some(ship());
     });
     common::flight(&mut r, "refactor", |x| {
-        *x = InFlight::Item(Box::new(in_check()))
+        *x = InFlight::Item(Box::new(in_check()));
     });
     r["sessions"]["runner"] = json!([]);
     r

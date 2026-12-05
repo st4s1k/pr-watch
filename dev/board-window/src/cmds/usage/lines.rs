@@ -71,7 +71,7 @@ impl Track {
         }
         let (mut low, mut high) = (0.0, Track::secs(hi - lo));
         while high - low > 0.01 {
-            let mid = (low + high) / 2.0;
+            let mid = f64::midpoint(low, high);
             if test(lo + Track::ms_of(mid)) {
                 high = mid;
             } else {

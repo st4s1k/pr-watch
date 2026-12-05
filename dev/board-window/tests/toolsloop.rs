@@ -541,7 +541,7 @@ fn another_mac_holds_the_lock() {
     let run = |locks: &[&str]| {
         let mut w = kit();
         w.items = vec![Some(small())];
-        w.locks = locks.iter().map(|why| why.to_string()).collect();
+        w.locks = locks.iter().map(std::string::ToString::to_string).collect();
         w.sessions = vec![ready_end()];
         assert_eq!(ToolsLoop::run(&mut w), LoopEnd::Stopped);
         w
@@ -705,7 +705,7 @@ fn a_shut_gate_waits() {
         w.items = vec![None, None];
         w.gates = vec![false];
         w.rooms = vec![room.to_string()];
-        w.gate_files = files.iter().map(|text| text.to_string()).collect();
+        w.gate_files = files.iter().map(std::string::ToString::to_string).collect();
         assert_eq!(ToolsLoop::run(&mut w), LoopEnd::Stopped);
         w
     };

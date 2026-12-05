@@ -55,7 +55,7 @@ fn add_words(
     let file = w.tmp.join("item.txt");
     fs::write(&file, text).unwrap();
     let mut args = vec![name.to_string(), file.display().to_string()];
-    args.extend(flags.iter().map(|f| f.to_string()));
+    args.extend(flags.iter().map(std::string::ToString::to_string));
     let said = queueadd::add_with(&w.q, &args, strings);
     (said.code, said.out, said.err)
 }
@@ -515,7 +515,7 @@ impl ProposeWorld for Asking {
 }
 
 fn asking(lines: &[&str], answer: &str, building: &[&str]) -> Asking {
-    let list = |words: &[&str]| words.iter().map(|w| w.to_string()).collect();
+    let list = |words: &[&str]| words.iter().map(std::string::ToString::to_string).collect();
     Asking {
         lines: list(lines),
         building: list(building),

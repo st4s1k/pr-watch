@@ -32,7 +32,7 @@ fn four(when: &str) -> Value {
         f.usual = Some(3.0);
     });
     released(&mut r, |x| {
-        x.rows = vec![release("v1.0.0", 2, when), release("v0.9.0", 3, when)]
+        x.rows = vec![release("v1.0.0", 2, when), release("v0.9.0", 3, when)];
     });
     r
 }

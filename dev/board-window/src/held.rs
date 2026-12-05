@@ -150,7 +150,7 @@ fn already_held(hook: &Value, dir: &Path) -> bool {
     let mark = dir.join(format!("{:016x}", h.finish()));
     let seen = mark.exists();
     if !seen {
-        let _ = std::fs::create_dir_all(dir).and_then(|_| std::fs::write(&mark, ""));
+        let _ = std::fs::create_dir_all(dir).and_then(|()| std::fs::write(&mark, ""));
     }
     seen
 }

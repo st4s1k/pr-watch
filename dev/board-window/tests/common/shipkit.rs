@@ -160,7 +160,10 @@ const LISTED: [&str; 1] = ["bugs"];
 impl Kit {
     pub fn lists(&mut self, folder: &str, freeze: Option<&[&str]>, now: Option<&[&str]>) {
         let put = |map: &mut BTreeMap<String, Vec<String>>, ids: Option<&[&str]>| match ids {
-            Some(ids) => map.insert(folder.into(), ids.iter().map(|i| i.to_string()).collect()),
+            Some(ids) => map.insert(
+                folder.into(),
+                ids.iter().map(std::string::ToString::to_string).collect(),
+            ),
             None => map.remove(folder),
         };
         put(&mut self.freeze, freeze);

@@ -54,7 +54,7 @@ fn popup_rect(h: &H) -> Rect {
         m.layer_ids()
             .filter(|l| l.order == Order::Foreground)
             .filter_map(|l| m.area_rect(l.id))
-            .fold(Rect::NOTHING, |all, r| all.union(r))
+            .fold(Rect::NOTHING, eframe::egui::Rect::union)
     })
 }
 

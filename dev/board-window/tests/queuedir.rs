@@ -15,7 +15,7 @@ use std::process::Command;
 use std::time::{Duration, Instant};
 
 fn call(q: &Queue, args: &[&str]) -> Result<String, String> {
-    let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
+    let args: Vec<String> = args.iter().map(std::string::ToString::to_string).collect();
     queuedir::run_on(q, &args).map_err(|e| e.to_string())
 }
 
@@ -1955,7 +1955,7 @@ fn done_deletes_the_specs_nothing_else_names_in_a_commit_on_main() {
     add(&w.q, "one", "One thing.");
     add(&w.q, "two", "Two things.");
     let words = |id: &str, text: &str| {
-        fs::write(w.q.pairs.root.join(format!("items/{id}.md")), text).unwrap()
+        fs::write(w.q.pairs.root.join(format!("items/{id}.md")), text).unwrap();
     };
     words("one", "Spec: dev/specs/own.md and its picture specs/own-picture.png; see specs/another-items.md, specs/named-by-code.md, specs/design-system.md, specs/gone.md.\n");
     words("two", "Reads specs/another-items.md.\n");

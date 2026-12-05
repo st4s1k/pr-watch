@@ -52,7 +52,11 @@ fn a_fold_started_in_yesterdays_archive_says_part_3_of_3() {
         "2026-11-05 22:00 [tools] start: Fold title.\n",
     )
     .unwrap();
-    let words = |args: &[&str]| args.iter().map(|a| a.to_string()).collect::<Vec<_>>();
+    let words = |args: &[&str]| {
+        args.iter()
+            .map(std::string::ToString::to_string)
+            .collect::<Vec<_>>()
+    };
     let told = PartBuilt::run_on(&w.q, "tools", "", &words(&["3", "x", "y"]), "2026-11-06");
     assert_eq!(
         told,

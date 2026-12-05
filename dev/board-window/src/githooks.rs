@@ -78,8 +78,7 @@ impl GitHooks {
             return 1;
         }
         let git_dir = git_out(&["rev-parse", "--absolute-git-dir"])
-            .map(PathBuf::from)
-            .unwrap_or_else(|| root.join(".git"));
+            .map_or_else(|| root.join(".git"), PathBuf::from);
         let flagged = DecisionsWriting::flagged(&root, &git_dir);
         if flagged.is_empty() {
             return 0;

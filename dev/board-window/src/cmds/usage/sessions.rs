@@ -107,7 +107,7 @@ impl Biggest {
                 Some(at) => {
                     *m.2.workflows
                         .entry(rel.get(at + 1).unwrap_or(&"").to_string())
-                        .or_default() += r.units
+                        .or_default() += r.units;
                 }
                 None => *m.2.agents.entry(r.path.clone()).or_default() += r.units,
             }

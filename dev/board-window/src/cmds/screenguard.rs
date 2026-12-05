@@ -92,7 +92,7 @@ impl ScreenGuard {
         let Some(hook) = hook.as_object() else {
             return String::new();
         };
-        let empty = Value::Object(Default::default());
+        let empty = Value::Object(serde_json::Map::new());
         let input = hook.get("tool_input").unwrap_or(&empty);
         let Some(input) = input.as_object() else {
             return String::new();

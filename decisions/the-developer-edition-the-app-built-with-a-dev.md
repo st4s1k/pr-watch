@@ -23,3 +23,5 @@ style, one for the app itself, usage control, another appears when running the d
 item, in the later lane.
 
 Then (2026-12-05, 03:12): the developer edition takes every devboard function, not only its cards. The runners, the chat dock, the menu bar icon and the auto-update move in. Then the devboard's own app goes, so one app is left. It comes right after the provider layer, and the UX sweep no longer holds it. Why: at 03:11 the maintainer asked for the whole devboard in one place, with fewer apps to keep up. At 03:12 they set the order. Work that never stops comes first, then the provider layer, then this.
+
+Then (2026-12-05, 09:44): the dev chat runs in the developer edition's chat, the app's own chat feature, on the provider its rule picks. So it goes on after the Claude plan ends on 2026-12-22, and the terminal session goes once the chat does all of its work. Why: the maintainer, 2026-12-05, "dev chat should be in dev edition pr watch app, it already has chat feature".

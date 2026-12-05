@@ -130,7 +130,10 @@ impl Pr {
         };
         github.files(&watched, number).is_ok_and(|files| {
             files.iter().any(|file| {
-                !(file.ends_with(".md") || file.starts_with("docs/") || file.ends_with(".txt"))
+                !(std::path::Path::new(file)
+                    .extension()
+                    .is_some_and(|e| e == "md" || e == "txt")
+                    || file.starts_with("docs/"))
             })
         })
     }

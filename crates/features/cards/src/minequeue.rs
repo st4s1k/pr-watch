@@ -29,9 +29,10 @@ impl<'a> Queue<'a> {
     pub(crate) fn words(&self) -> String {
         let queued = self.queued;
         if self.pushing() && !self.limited() {
-            return match self.by_hours() {
-                true => self.at_hours(),
-                false => self.quiet(),
+            return if self.by_hours() {
+                self.at_hours()
+            } else {
+                self.quiet()
             };
         }
         let place = queued["place"].as_i64().unwrap_or(0);
@@ -50,9 +51,10 @@ impl<'a> Queue<'a> {
         } else {
             "starts next".to_string()
         };
-        match truthy(&queued["front"]) {
-            true => format!("{said} · you sent it to the front"),
-            false => said,
+        if truthy(&queued["front"]) {
+            format!("{said} · you sent it to the front")
+        } else {
+            said
         }
     }
 

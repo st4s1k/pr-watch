@@ -46,9 +46,10 @@ fn under_another_host(all: Vec<Running>, pid: u32) -> Vec<Running> {
             ..one
         })
         .collect();
-    match found.is_empty() {
-        true => found,
-        false => found.into_iter().chain([another_host()]).collect(),
+    if found.is_empty() {
+        found
+    } else {
+        found.into_iter().chain([another_host()]).collect()
     }
 }
 
@@ -124,12 +125,15 @@ fn build_wait_skips_its_own_tree() {
     let mut seen: Vec<Running> = BuildWait::running()
         .unwrap()
         .into_iter()
-        .map(|one| match one.pid == child.0 {
-            true => Running {
-                ppid: ANOTHER_HOST,
-                ..one
-            },
-            false => one,
+        .map(|one| {
+            if one.pid == child.0 {
+                Running {
+                    ppid: ANOTHER_HOST,
+                    ..one
+                }
+            } else {
+                one
+            }
         })
         .collect();
     seen.push(another_host());

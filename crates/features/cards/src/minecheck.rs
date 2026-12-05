@@ -68,9 +68,10 @@ impl<'a> CheckBody<'a> {
             return Value::Null;
         }
         if !truthy(&rerun["ok"]) {
-            let why = match truthy(&rerun["why"]) {
-                true => text(&rerun["why"]),
-                false => "GitHub refused",
+            let why = if truthy(&rerun["why"]) {
+                text(&rerun["why"])
+            } else {
+                "GitHub refused"
             };
             return json!({"tone": "amber", "text": format!("PR Watch could not run it again: {why}")});
         }

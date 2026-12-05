@@ -3043,7 +3043,10 @@ mod session_row {
         assert_eq!(exported.code, 200, "{}", exported.body);
         let path = exported.json()["path"].as_str().unwrap().to_string();
         assert!(
-            path.contains(&format!("{}-", review_id())) && path.ends_with(".md"),
+            path.contains(&format!("{}-", review_id()))
+                && std::path::Path::new(&path)
+                    .extension()
+                    .is_some_and(|e| e == "md"),
             "{path}"
         );
         let term = server.stream("/api/terminal/open", &ask(review_id()));
@@ -3065,7 +3068,10 @@ mod session_row {
         assert_eq!(by_claude.code, 200, "{}", by_claude.body);
         let path = by_claude.json()["path"].as_str().unwrap().to_string();
         assert!(
-            path.contains(&format!("{}-", review_id())) && path.ends_with(".md"),
+            path.contains(&format!("{}-", review_id()))
+                && std::path::Path::new(&path)
+                    .extension()
+                    .is_some_and(|e| e == "md"),
             "{path}"
         );
         let none = export("no-such-session");

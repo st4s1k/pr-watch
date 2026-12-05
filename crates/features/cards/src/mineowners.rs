@@ -150,12 +150,11 @@ impl<'a> Groups<'a> {
         {
             let owner = owners[item.id.as_str()].clone();
             let group = self.group_of(&item, &owner, &c);
-            let at = match found.iter().position(|held| held.key == group.key) {
-                Some(at) => at,
-                None => {
-                    found.push(group);
-                    found.len() - 1
-                }
+            let at = if let Some(at) = found.iter().position(|held| held.key == group.key) {
+                at
+            } else {
+                found.push(group);
+                found.len() - 1
             };
             item.owner = owner;
             found[at].items.push(item);
@@ -292,20 +291,20 @@ impl<'a> Groups<'a> {
             }
             "sent" => (told(), told()),
             "holds" => {
-                let from = match truthy(since) {
-                    true => format!(", since {}", self.when(since)),
-                    false => String::new(),
+                let from = if truthy(since) {
+                    format!(", since {}", self.when(since))
+                } else {
+                    String::new()
                 };
-                let clock = match truthy(&owner["told"]) {
-                    true => {
-                        let answer = if truthy(&owner["answered"]) {
-                            ""
-                        } else {
-                            " · no answer"
-                        };
-                        format!("told {}{answer}", self.when(&owner["told"]))
-                    }
-                    false => String::new(),
+                let clock = if truthy(&owner["told"]) {
+                    let answer = if truthy(&owner["answered"]) {
+                        ""
+                    } else {
+                        " · no answer"
+                    };
+                    format!("told {}{answer}", self.when(&owner["told"]))
+                } else {
+                    String::new()
                 };
                 (format!("held by {}{from}", text(&owner["who"])), clock)
             }
@@ -351,12 +350,13 @@ impl<'a> Groups<'a> {
 
     fn told_words(&self, tell: &Value) -> String {
         if Self::untold(tell) {
-            let retry = match truthy(&tell["told"]["retryAt"]) {
-                true => format!(
+            let retry = if truthy(&tell["told"]["retryAt"]) {
+                format!(
                     "PR Watch sends again at {}",
                     self.when(&tell["told"]["retryAt"])
-                ),
-                false => String::new(),
+                )
+            } else {
+                String::new()
             };
             let said = [status(tell), retry];
             return said
@@ -401,17 +401,16 @@ impl<'a> Groups<'a> {
     }
 
     fn live_words(&self, line: &Value) -> String {
-        let busy = match truthy(&line["busy"]) {
-            true => {
-                let since = text(&line["nowSince"]);
-                let clock = (!since.is_empty()).then(|| span(since, self.now));
-                [text(&line["now"]).to_string(), clock.unwrap_or_default()]
-                    .into_iter()
-                    .filter(|part| !part.is_empty())
-                    .collect::<Vec<_>>()
-                    .join(" · ")
-            }
-            false => "idle".to_string(),
+        let busy = if truthy(&line["busy"]) {
+            let since = text(&line["nowSince"]);
+            let clock = (!since.is_empty()).then(|| span(since, self.now));
+            [text(&line["now"]).to_string(), clock.unwrap_or_default()]
+                .into_iter()
+                .filter(|part| !part.is_empty())
+                .collect::<Vec<_>>()
+                .join(" · ")
+        } else {
+            "idle".to_string()
         };
         let parts = [text(&line["doing"]).to_string(), busy];
         parts

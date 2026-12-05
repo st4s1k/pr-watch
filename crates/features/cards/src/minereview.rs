@@ -47,9 +47,10 @@ impl MineReview {
 
 fn fixed(pr: &Entry) -> Value {
     let review = &pr["review"];
-    let all = match truthy(&review["previousHead"]) {
-        true => list(&review["fixed"]),
-        false => &[],
+    let all = if truthy(&review["previousHead"]) {
+        list(&review["fixed"])
+    } else {
+        &[]
     };
     if all.is_empty() {
         return Value::Null;
@@ -110,9 +111,10 @@ fn without_line(link: &str) -> &str {
 }
 
 fn fix_json(item: &Value) -> Value {
-    let line = match truthy(&item["line"]) {
-        true => crate::mineitems::js_string(&item["line"]),
-        false => String::new(),
+    let line = if truthy(&item["line"]) {
+        crate::mineitems::js_string(&item["line"])
+    } else {
+        String::new()
     };
     json!({"line": line, "url": text(&item["link"]), "problem": text(&item["problem"])})
 }

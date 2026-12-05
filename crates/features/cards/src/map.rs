@@ -105,7 +105,7 @@ pub fn map(
     let me = cards.iter().find(|card| card.key == key);
     let ticket = match which {
         Which::Ticket => key.to_string(),
-        _ => me.map(|card| card.pic.ticket.clone()).unwrap_or_default(),
+        Which::Pr => me.map(|card| card.pic.ticket.clone()).unwrap_or_default(),
     };
     let active = match (which, owner) {
         (Which::Pr, Owner::Session(kind)) => prw_core::keep::Keep::on(conn)

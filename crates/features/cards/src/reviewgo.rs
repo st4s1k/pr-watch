@@ -110,9 +110,10 @@ impl<'a> ReviewGo<'a> {
     }
 
     fn queue_of(queued: &Value) -> &'static str {
-        match truthy(&queued["private"]) {
-            true => "mine",
-            false => "prs",
+        if truthy(&queued["private"]) {
+            "mine"
+        } else {
+            "prs"
         }
     }
 
@@ -172,18 +173,20 @@ impl<'a> ReviewGo<'a> {
         } else {
             ""
         };
-        match place > 1 {
-            true => format!("{front}{} · ", ordinal(place)),
-            false => front.to_string(),
+        if place > 1 {
+            format!("{front}{} · ", ordinal(place))
+        } else {
+            front.to_string()
         }
     }
 
     fn running(&self, queue: &str) -> Vec<String> {
         let background = &self.answer["background"];
         let runs = &background["runs"][queue];
-        let keys = match runs.is_array() {
-            true => list(runs),
-            false => list(&background["running"]),
+        let keys = if runs.is_array() {
+            list(runs)
+        } else {
+            list(&background["running"])
         };
         keys.iter().map(|key| Self::spaced(text(key))).collect()
     }
@@ -245,16 +248,18 @@ impl<'a> ReviewGo<'a> {
     }
 
     pub(crate) fn quiet(&self) -> Value {
-        match self.pr["quiet"] == "move" {
-            true => json!({"do": "quiet-move", "words": "Move to Quiet", "tip": MOVE_TIP}),
-            false => Value::Null,
+        if self.pr["quiet"] == "move" {
+            json!({"do": "quiet-move", "words": "Move to Quiet", "tip": MOVE_TIP})
+        } else {
+            Value::Null
         }
     }
 
     pub(crate) fn back(&self) -> Value {
-        match self.pr["quiet"] == "back" {
-            true => json!({"do": "quiet-back", "words": "Back to Your turn", "tip": BACK_TIP}),
-            false => Value::Null,
+        if self.pr["quiet"] == "back" {
+            json!({"do": "quiet-back", "words": "Back to Your turn", "tip": BACK_TIP})
+        } else {
+            Value::Null
         }
     }
 

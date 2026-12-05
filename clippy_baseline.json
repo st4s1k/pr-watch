@@ -1,6 +1,5 @@
 {
   "crates/core/src/action.rs": {
-    "clippy::match_same_arms": 1,
     "clippy::unnecessary_wraps": 5
   },
   "crates/core/src/action/steer.rs": {
@@ -12,23 +11,11 @@
   "crates/core/src/action/tests/pass.rs": {
     "clippy::unnecessary_wraps": 1
   },
-  "crates/core/src/changelog.rs": {
-    "clippy::match_bool": 1
-  },
   "crates/core/src/check.rs": {
     "clippy::struct_excessive_bools": 1
   },
   "crates/core/src/daily.rs": {
     "clippy::unused_self": 1
-  },
-  "crates/core/src/github/pr.rs": {
-    "clippy::nonminimal_bool": 1
-  },
-  "crates/core/src/inline.rs": {
-    "clippy::single_match_else": 2
-  },
-  "crates/core/src/plan.rs": {
-    "clippy::single_match_else": 1
   },
   "crates/core/src/session/frame.rs": {
     "clippy::trivially_copy_pass_by_ref": 1
@@ -38,9 +25,6 @@
   },
   "crates/core/src/table.rs": {
     "clippy::return_self_not_must_use": 5
-  },
-  "crates/core/src/tests/action.rs": {
-    "clippy::match_same_arms": 1
   },
   "crates/core/src/tests/changelog.rs": {
     "clippy::unnecessary_wraps": 1
@@ -54,90 +38,27 @@
   "crates/features/activity/src/bundle.rs": {
     "clippy::case_sensitive_file_extension_comparisons": 1
   },
-  "crates/features/cards/src/map.rs": {
-    "clippy::match_wildcard_for_single_variants": 1
-  },
   "crates/features/cards/src/merge_notes.rs": {
     "clippy::struct_excessive_bools": 1
   },
-  "crates/features/cards/src/minebehind.rs": {
-    "clippy::match_bool": 8
-  },
-  "crates/features/cards/src/minecheck.rs": {
-    "clippy::match_bool": 1
-  },
-  "crates/features/cards/src/minecriteria.rs": {
-    "clippy::match_bool": 4
-  },
   "crates/features/cards/src/minefacts.rs": {
     "clippy::float_cmp": 1,
-    "clippy::if_not_else": 1,
-    "clippy::match_bool": 8,
-    "clippy::single_match_else": 2,
     "clippy::unused_self": 2
   },
-  "crates/features/cards/src/minefold.rs": {
-    "clippy::match_bool": 5,
-    "clippy::nonminimal_bool": 1
-  },
-  "crates/features/cards/src/minego.rs": {
-    "clippy::match_bool": 1
-  },
-  "crates/features/cards/src/minegroups.rs": {
-    "clippy::match_bool": 1,
-    "clippy::single_match_else": 1
-  },
   "crates/features/cards/src/mineitems.rs": {
-    "clippy::match_bool": 6,
     "clippy::struct_excessive_bools": 1
   },
   "crates/features/cards/src/mineopens.rs": {
-    "clippy::match_bool": 5,
-    "clippy::single_match_else": 1,
     "clippy::unused_self": 1
-  },
-  "crates/features/cards/src/mineownerline.rs": {
-    "clippy::match_bool": 3
   },
   "crates/features/cards/src/mineowners.rs": {
-    "clippy::match_bool": 4,
-    "clippy::single_match_else": 1,
     "clippy::struct_excessive_bools": 1
   },
-  "crates/features/cards/src/minequeue.rs": {
-    "clippy::match_bool": 2
-  },
   "crates/features/cards/src/minereplies.rs": {
-    "clippy::match_bool": 1,
     "clippy::unused_self": 1
-  },
-  "crates/features/cards/src/minereview.rs": {
-    "clippy::match_bool": 2
-  },
-  "crates/features/cards/src/minerow.rs": {
-    "clippy::match_bool": 1
-  },
-  "crates/features/cards/src/minesteps.rs": {
-    "clippy::match_bool": 8
-  },
-  "crates/features/cards/src/minewait.rs": {
-    "clippy::match_bool": 3
-  },
-  "crates/features/cards/src/ready.rs": {
-    "clippy::single_match_else": 1
-  },
-  "crates/features/cards/src/reviewcard.rs": {
-    "clippy::match_bool": 8
-  },
-  "crates/features/cards/src/reviewgo.rs": {
-    "clippy::match_bool": 5
   },
   "crates/features/cards/src/reviewqueue.rs": {
-    "clippy::match_bool": 6,
     "clippy::unused_self": 1
-  },
-  "crates/features/cards/src/reviewrow.rs": {
-    "clippy::match_bool": 1
   },
   "crates/features/cards/src/stages.rs": {
     "clippy::unused_self": 1
@@ -331,17 +252,8 @@
   "crates/features/switch/src/switch.rs": {
     "clippy::needless_for_each": 1
   },
-  "crates/features/tickets/src/drafts.rs": {
-    "clippy::case_sensitive_file_extension_comparisons": 3
-  },
   "crates/features/tickets/src/flow.rs": {
     "clippy::struct_excessive_bools": 1
-  },
-  "crates/features/tickets/src/prs.rs": {
-    "clippy::case_sensitive_file_extension_comparisons": 2
-  },
-  "crates/features/tickets/src/storystart.rs": {
-    "clippy::match_same_arms": 1
   },
   "crates/features/tickets/src/view.rs": {
     "clippy::ref_option": 2
@@ -370,18 +282,8 @@
   "crates/prw/src/settingswords.rs": {
     "clippy::unnecessary_wraps": 2
   },
-  "crates/prw/src/tests/buildwords.rs": {
-    "clippy::match_bool": 2
-  },
-  "crates/prw/tests/testsuite/check_loop.rs": {
-    "clippy::case_sensitive_file_extension_comparisons": 1,
-    "clippy::needless_for_each": 1
-  },
   "crates/prw/tests/testsuite/code.rs": {
-    "clippy::case_sensitive_file_extension_comparisons": 12,
-    "clippy::comparison_chain": 1,
     "clippy::items_after_statements": 1,
-    "clippy::match_same_arms": 1,
     "clippy::ref_option_ref": 1
   },
   "crates/prw/tests/testsuite/common/server.rs": {
@@ -392,16 +294,6 @@
   },
   "crates/prw/tests/testsuite/serve.rs": {
     "clippy::used_underscore_binding": 1
-  },
-  "crates/prw/tests/testsuite/sessions.rs": {
-    "clippy::case_sensitive_file_extension_comparisons": 2
-  },
-  "crates/prw/tests/testsuite/skills.rs": {
-    "clippy::case_sensitive_file_extension_comparisons": 4,
-    "clippy::match_same_arms": 1
-  },
-  "crates/prw/tests/testsuite/switch.rs": {
-    "clippy::case_sensitive_file_extension_comparisons": 2
   },
   "crates/prw/tests/testsuite/tickets.rs": {
     "clippy::unnecessary_wraps": 1

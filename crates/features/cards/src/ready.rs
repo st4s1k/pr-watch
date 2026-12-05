@@ -249,12 +249,11 @@ impl<'a> Ready<'a> {
             } else {
                 ("behind", "Behind main".to_string())
             };
-            found.push(match &self.card.claim {
-                Some(claim) => plain(6, kind, &format!("{say} · you claimed {claim}"), "you"),
-                None => {
-                    let act = (self.card.state != Pr::ConflictsWithMain).then_some("Rebase now");
-                    point(6, kind, &say, &owner, act)
-                }
+            found.push(if let Some(claim) = &self.card.claim {
+                plain(6, kind, &format!("{say} · you claimed {claim}"), "you")
+            } else {
+                let act = (self.card.state != Pr::ConflictsWithMain).then_some("Rebase now");
+                point(6, kind, &say, &owner, act)
             });
         }
         found.extend(self.refused_point());

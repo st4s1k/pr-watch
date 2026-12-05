@@ -47,9 +47,10 @@ impl<'a> ReviewRow<'a> {
     }
 
     fn back(&self, answer: &Value) -> Value {
-        match self.quiet() {
-            true => ReviewGo::new(self.pr, answer, self.runs(), self.now).back(),
-            false => Value::Null,
+        if self.quiet() {
+            ReviewGo::new(self.pr, answer, self.runs(), self.now).back()
+        } else {
+            Value::Null
         }
     }
 

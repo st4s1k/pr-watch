@@ -175,7 +175,7 @@ impl<'a> Action<'a> {
                 _ => None,
             },
             Word::Events if args.has("--follow") => bare(rest, Action::EventsFollow),
-            Word::Events => None,
+            Word::Events | Word::Libfile => None,
             Word::Report => match rest {
                 [text] => Some(Action::Report { text, number: None }),
                 [text, number] => Some(Action::Report {
@@ -196,7 +196,6 @@ impl<'a> Action<'a> {
             Word::PowerOn => bare(rest, Action::Press(LoopButton::PowerOn)),
             Word::Reopen => bare(rest, Action::Press(LoopButton::Reopen)),
             Word::Cards => bare(rest, Action::Cards),
-            Word::Libfile => None,
             Word::Host => one(rest).map(Action::Host),
             Word::Attach => one(rest).map(Action::Attach),
             Word::Send => match rest {

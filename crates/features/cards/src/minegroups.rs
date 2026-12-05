@@ -81,9 +81,10 @@ impl<'a> Group<'a> {
             }
             Some(one) if truthy(&ticket["running"]) && truthy(card) => {
                 let word = text(&one["word"]);
-                match truthy(&one["needs"]) {
-                    true => Line::new(YOU, word, true),
-                    false => Line::new(NOT_YOU, &format!("{word}."), false),
+                if truthy(&one["needs"]) {
+                    Line::new(YOU, word, true)
+                } else {
+                    Line::new(NOT_YOU, &format!("{word}."), false)
                 }
             }
             _ => Line::new(
@@ -164,12 +165,11 @@ impl MineGroups {
             }
             let story = Some(text(&known[ticket]["story"])).filter(|story| !story.is_empty());
             let story = story.unwrap_or(ticket);
-            let at = match groups.iter().position(|group| group.key == story) {
-                Some(at) => at,
-                None => {
-                    groups.push(Group::new(story));
-                    groups.len() - 1
-                }
+            let at = if let Some(at) = groups.iter().position(|group| group.key == story) {
+                at
+            } else {
+                groups.push(Group::new(story));
+                groups.len() - 1
             };
             groups[at].add(card, (ticket != story).then_some(ticket));
         }

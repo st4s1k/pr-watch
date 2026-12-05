@@ -19,9 +19,10 @@ impl WaitBody {
 
     fn line(mark: &Value, now: i64) -> Value {
         let link = truthy(&mark["link"]).then(|| {
-            let name = match truthy(&mark["linkName"]) {
-                true => text(&mark["linkName"]),
-                false => "link",
+            let name = if truthy(&mark["linkName"]) {
+                text(&mark["linkName"])
+            } else {
+                "link"
             };
             json!({"url": text(&mark["link"]), "name": name})
         });
@@ -32,12 +33,13 @@ impl WaitBody {
     }
 
     fn holds(mark: &Value) -> String {
-        match truthy(&mark["pr"]) {
-            true => format!(
+        if truthy(&mark["pr"]) {
+            format!(
                 "{} and the PRs on it",
                 text(&mark["pr"]).replacen('#', " #", 1)
-            ),
-            false => text(&mark["ticket"]).to_string(),
+            )
+        } else {
+            text(&mark["ticket"]).to_string()
         }
     }
 
@@ -45,9 +47,10 @@ impl WaitBody {
         if !truthy(&mark["by"]) {
             return String::new();
         }
-        let at = match truthy(&mark["at"]) {
-            true => format!(", {}", said(&mark["at"], now)),
-            false => String::new(),
+        let at = if truthy(&mark["at"]) {
+            format!(", {}", said(&mark["at"], now))
+        } else {
+            String::new()
         };
         format!(" · set by {}{at}", text(&mark["by"]))
     }

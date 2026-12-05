@@ -69,9 +69,10 @@ pub struct MineFold<'a> {
 impl<'a> MineFold<'a> {
     pub fn json(pr: &'a Value, now: i64) -> Value {
         let fold = MineFold { pr: Entry(pr), now };
-        match truthy(&pr["ready"]) {
-            true => fold.draw(),
-            false => Value::Null,
+        if truthy(&pr["ready"]) {
+            fold.draw()
+        } else {
+            Value::Null
         }
     }
 
@@ -129,9 +130,10 @@ impl<'a> MineFold<'a> {
             if yours && kind == "comments" {
                 continue;
             }
-            let made = match yours && kind == "calls" {
-                true => vec![self.call_row(point)],
-                false => self.points_rows(kind, point, &own),
+            let made = if yours && kind == "calls" {
+                vec![self.call_row(point)]
+            } else {
+                self.points_rows(kind, point, &own)
             };
             for mut line in made {
                 line.point = number;
@@ -147,9 +149,10 @@ impl<'a> MineFold<'a> {
         let criterion = |item: &Item| {
             js_string(&item.criterion) == js_string(&point["ac"]) && !truthy(&item.described)
         };
-        let by = match kind == "gap" {
-            true => own(Some("finding"), &criterion),
-            false => Vec::new(),
+        let by = if kind == "gap" {
+            own(Some("finding"), &criterion)
+        } else {
+            Vec::new()
         };
         let named = !by.is_empty();
         let found: Vec<Line> = match kind {
@@ -205,9 +208,10 @@ impl<'a> MineFold<'a> {
             .find(|(own, _)| *own == kind)
             .map(|(_, said)| *said);
         let reference = label.or(named.copied()).unwrap_or(kind);
-        let id = match truthy(&point["ac"]) {
-            true => format!("{kind}-{}", js_string(&point["ac"])),
-            false => format!("{kind}-{say}"),
+        let id = if truthy(&point["ac"]) {
+            format!("{kind}-{}", js_string(&point["ac"]))
+        } else {
+            format!("{kind}-{say}")
         };
         let mark = if spin {
             "run"
@@ -298,7 +302,7 @@ impl<'a> MineFold<'a> {
         );
         let clear = NAMES.iter().enumerate().filter(|(at, _)| {
             let number = i64::try_from(*at).unwrap_or(i64::MAX) + 1;
-            !open.contains(&number) && !(*at == 5 && not_required > 0)
+            !open.contains(&number) && (*at != 5 || not_required == 0)
         });
         let names: Vec<&str> = clear.map(|(_, name)| *name).collect();
         if names.is_empty() {
@@ -382,9 +386,10 @@ impl<'a> MineFold<'a> {
         let name = group.map_or(line.owner.as_str(), |group| group.who.as_str());
         let live = group.map_or("", |group| group.live.as_str());
         let you = group.map_or(line.owner == "you", |group| group.key == "you");
-        let said = match live.is_empty() {
-            true => name.to_string(),
-            false => format!("{name} · {live}"),
+        let said = if live.is_empty() {
+            name.to_string()
+        } else {
+            format!("{name} · {live}")
         };
         let named = truthy(tell) && truthy(&tell["name"]);
         let repo = text(&self.pr["repo"]);

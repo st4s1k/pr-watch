@@ -40,9 +40,10 @@ impl MineGo {
             return Value::Null;
         }
         if go.active() {
-            return match truthy(&pr["startsByItself"]) {
-                true => Value::Null,
-                false => Self::press("Review now", NOW_TIP, false),
+            return if truthy(&pr["startsByItself"]) {
+                Value::Null
+            } else {
+                Self::press("Review now", NOW_TIP, false)
             };
         }
         let why = match text(&background["why"]) {

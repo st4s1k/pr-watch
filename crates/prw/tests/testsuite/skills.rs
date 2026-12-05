@@ -96,9 +96,8 @@ fn the_skills_name_only_words_prw_has() {
     let mut every = BTreeSet::new();
     let mut by_skill: Vec<(String, BTreeSet<(String, String)>)> = Vec::new();
     for path in files(&skills()) {
-        let name = path.file_name().unwrap().to_string_lossy().into_owned();
         assert!(
-            !name.ends_with(".sh") && !name.ends_with(".py"),
+            path.extension().is_none_or(|e| e != "sh" && e != "py"),
             "{} is a script: no script ships",
             path.display()
         );
@@ -107,8 +106,9 @@ fn the_skills_name_only_words_prw_has() {
         };
         for token in tokens(&text) {
             assert!(
-                !token.ends_with(".sh")
-                    && !token.ends_with(".py")
+                Path::new(token)
+                    .extension()
+                    .is_none_or(|e| e != "sh" && e != "py")
                     && !token.contains("$CTL")
                     && !token.contains("$PRW")
                     && !token.contains("pr-watch-ctl"),
@@ -705,7 +705,6 @@ fn as_run(line: &str) -> String {
     for c in filled.chars() {
         match (quote, c) {
             (Some(open), _) if c == open => quote = None,
-            (Some(_), _) => {}
             (None, '\'' | '"') => quote = Some(c),
             (None, '[') if gap || depth > 0 => depth += 1,
             (None, ']') if depth > 0 => {
@@ -714,7 +713,7 @@ fn as_run(line: &str) -> String {
                 continue;
             }
             (None, '#') if gap && depth == 0 => break,
-            (None, _) => {}
+            _ => {}
         }
         if depth == 0 {
             run.push(c);

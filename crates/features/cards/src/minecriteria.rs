@@ -45,9 +45,10 @@ impl<'a> Criteria<'a> {
         };
         if rows.is_empty() {
             let none = truthy(&self.review["noCriteria"]);
-            return match none {
-                true => json!({"rows": [], "source": null, "none": {"ticket": ticket}}),
-                false => Value::Null,
+            return if none {
+                json!({"rows": [], "source": null, "none": {"ticket": ticket}})
+            } else {
+                Value::Null
             };
         }
         let numbered = self.review["acs_numbered"] == true
@@ -87,13 +88,15 @@ fn row_json(row: &Value, numbered: bool, key: &str) -> Value {
     } else {
         ac.clone()
     };
-    let head = match file.is_empty() {
-        true => label,
-        false => format!("{label} · {name}{at}"),
+    let head = if file.is_empty() {
+        label
+    } else {
+        format!("{label} · {name}{at}")
     };
-    let test = match truthy(&row["test"]) {
-        true => json!({"kind": "test", "text": text(&row["test"])}),
-        false => json!({"kind": "none", "text": "no test"}),
+    let test = if truthy(&row["test"]) {
+        json!({"kind": "test", "text": text(&row["test"])})
+    } else {
+        json!({"kind": "none", "text": "no test"})
     };
     let under = if file.is_empty() {
         match (verdict.as_str(), truthy(&row["test"])) {
@@ -103,9 +106,10 @@ fn row_json(row: &Value, numbered: bool, key: &str) -> Value {
         }
     } else {
         let link = truthy(&row["link"]);
-        let title = match link {
-            true => format!("{file}: where the code meets it, on GitHub"),
-            false => file.to_string(),
+        let title = if link {
+            format!("{file}: where the code meets it, on GitHub")
+        } else {
+            file.to_string()
         };
         let place = json!({"kind": "file", "name": name, "line": line, "title": title,
             "url": link.then(|| text(&row["link"]))});

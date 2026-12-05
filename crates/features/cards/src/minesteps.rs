@@ -237,9 +237,10 @@ impl<'a> MineSteps<'a> {
         let team = pr.open_comments().len();
         let settled = (all.len() - left) + (comments - team);
         if left == 0 && team == 0 {
-            let fact = match all.is_empty() && comments == 0 {
-                true => "nothing to fix".to_string(),
-                false => format!("{settled} settled"),
+            let fact = if all.is_empty() && comments == 0 {
+                "nothing to fix".to_string()
+            } else {
+                format!("{settled} settled")
             };
             return Step::new("Fix", State::Done, fact);
         }
@@ -258,9 +259,10 @@ impl<'a> MineSteps<'a> {
             .iter()
             .filter(|check| truthy(&check["required"]));
         let names: Vec<&str> = required.map(|check| text(&check["name"])).collect();
-        match names.is_empty() {
-            true => "the check".to_string(),
-            false => names.join(", "),
+        if names.is_empty() {
+            "the check".to_string()
+        } else {
+            names.join(", ")
         }
     }
 
@@ -303,14 +305,13 @@ impl<'a> MineSteps<'a> {
             };
         }
         if self.session_runs() {
-            return match name.is_empty() {
-                true => fix(State::Run, "Auto-fix".to_string()),
-                false => {
-                    let short = short(name, text(&pr["repo"]));
-                    Step {
-                        link: Some((text(&tell["session"]).to_string(), short.clone())),
-                        ..fix(State::Run, format!("with {short}"))
-                    }
+            return if name.is_empty() {
+                fix(State::Run, "Auto-fix".to_string())
+            } else {
+                let short = short(name, text(&pr["repo"]));
+                Step {
+                    link: Some((text(&tell["session"]).to_string(), short.clone())),
+                    ..fix(State::Run, format!("with {short}"))
                 }
             };
         }
@@ -339,9 +340,10 @@ impl<'a> MineSteps<'a> {
         let pr = &self.pr;
         let unpushed = &pr["unpushed"];
         if truthy(unpushed) {
-            let ends = match truthy(&unpushed["ends"]) {
-                true => format!(", ≈ {}", self.when(&unpushed["ends"])),
-                false => String::new(),
+            let ends = if truthy(&unpushed["ends"]) {
+                format!(", ≈ {}", self.when(&unpushed["ends"]))
+            } else {
+                String::new()
             };
             let sha: String = text(&unpushed["sha"]).chars().take(7).collect();
             let fact = format!("rebased {sha} · push waits for the build{ends}");
@@ -349,9 +351,10 @@ impl<'a> MineSteps<'a> {
         }
         if !pr.fixed_locally() {
             let head: String = text(&pr["head"]).chars().take(7).collect();
-            let fact = match head.is_empty() {
-                true => "nothing to push".to_string(),
-                false => format!("pushed {head}"),
+            let fact = if head.is_empty() {
+                "nothing to push".to_string()
+            } else {
+                format!("pushed {head}")
             };
             return Step {
                 push: self.pushed(),
@@ -461,9 +464,10 @@ impl<'a> MineSteps<'a> {
 
     fn points(&self) -> Vec<Point> {
         let ready = &self.pr["ready"];
-        let items = match truthy(ready) {
-            true => list(&ready["line"]["items"]),
-            false => &[],
+        let items = if truthy(ready) {
+            list(&ready["line"]["items"])
+        } else {
+            &[]
         };
         let point = |item: &Value| {
             let (owner, say) = (text(&item["owner"]), text(&item["say"]));
@@ -519,13 +523,15 @@ impl<'a> MineSteps<'a> {
         let busy = line.is_some_and(|line| truthy(&line["busy"]));
         if step.state == State::Run && busy {
             let line = line.unwrap_or(&Value::Null);
-            let (doing, since) = match truthy(&line["now"]) {
-                true => (text(&line["now"]), text(&line["nowSince"])),
-                false => (text(&line["doing"]), ""),
+            let (doing, since) = if truthy(&line["now"]) {
+                (text(&line["now"]), text(&line["nowSince"]))
+            } else {
+                (text(&line["doing"]), "")
             };
-            let clock = match since.is_empty() {
-                true => String::new(),
-                false => span(since, self.now),
+            let clock = if since.is_empty() {
+                String::new()
+            } else {
+                span(since, self.now)
             };
             return Step {
                 life: "active",

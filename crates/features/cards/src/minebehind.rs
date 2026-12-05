@@ -88,9 +88,10 @@ impl<'a> BehindBody<'a> {
         if stale["state"] != "red" {
             return Value::Null;
         }
-        let title = match truthy(&stale["text"]) {
-            true => text(&stale["text"]),
-            false => "Stale main: update this branch",
+        let title = if truthy(&stale["text"]) {
+            text(&stale["text"])
+        } else {
+            "Stale main: update this branch"
         };
         json!({"url": text(&self.pr["url"]), "title": title})
     }
@@ -102,14 +103,16 @@ impl<'a> BehindBody<'a> {
                 .iter()
                 .map(text)
                 .collect();
-            return match files.is_empty() {
-                true => ".".to_string(),
-                false => format!(" in {}.", files.join(", ")),
+            return if files.is_empty() {
+                ".".to_string()
+            } else {
+                format!(" in {}.", files.join(", "))
             };
         }
-        let at = match truthy(&behind["main"]) {
-            true => format!(" ({})", text(&behind["main"])),
-            false => String::new(),
+        let at = if truthy(&behind["main"]) {
+            format!(" ({})", text(&behind["main"]))
+        } else {
+            String::new()
         };
         format!("{at}: {}.", lacking(behind, branch))
     }
@@ -119,11 +122,10 @@ impl<'a> BehindBody<'a> {
             return Value::Null;
         }
         let solve = &self.pr["solve"];
-        match truthy(solve) {
-            true => {
-                json!({"state": "on", "who": text(&solve["who"]), "at": said(&solve["at"], self.now)})
-            }
-            false => json!({"state": "button", "who": "", "at": ""}),
+        if truthy(solve) {
+            json!({"state": "on", "who": text(&solve["who"]), "at": said(&solve["at"], self.now)})
+        } else {
+            json!({"state": "button", "who": "", "at": ""})
         }
     }
 
@@ -138,12 +140,13 @@ impl<'a> BehindBody<'a> {
         let title = if busy {
             "Its private review runs now: rebase it once that is done".to_string()
         } else {
-            let first = match self.behind_main() {
-                true => "Rebase the branch on main".to_string(),
-                false => format!(
+            let first = if self.behind_main() {
+                "Rebase the branch on main".to_string()
+            } else {
+                format!(
                     "Move its own commits onto #{}'s rebased head",
                     js_string(&self.pr["follows"])
-                ),
+                )
             };
             format!("{first} and push it, now (asks first): CI reruns, approvals may drop")
         };
@@ -184,9 +187,10 @@ impl<'a> BehindBody<'a> {
         if truthy(&watcher["off"]) {
             "once you power on".to_string()
         } else if hours["active"] == false {
-            match truthy(&hours["from"]) {
-                true => format!("when the working hours start ({})", text(&hours["from"])),
-                false => "when the working hours start".to_string(),
+            if truthy(&hours["from"]) {
+                format!("when the working hours start ({})", text(&hours["from"]))
+            } else {
+                "when the working hours start".to_string()
             }
         } else if watcher["interval"].as_f64() == Some(0.0) {
             "at the next Check now".to_string()
@@ -197,19 +201,19 @@ impl<'a> BehindBody<'a> {
 
     fn suggested(&self) -> Value {
         let conflict = &self.pr["conflict"];
-        match truthy(&conflict["suggestions"]) {
-            true => {
-                json!({"at": said(&conflict["suggestedAt"], self.now), "text": text(&conflict["suggestions"])})
-            }
-            false => Value::Null,
+        if truthy(&conflict["suggestions"]) {
+            json!({"at": said(&conflict["suggestedAt"], self.now), "text": text(&conflict["suggestions"])})
+        } else {
+            Value::Null
         }
     }
 }
 
 fn lacking(behind: &Value, branch: &str) -> String {
-    let of = match truthy(&behind["pr"]) {
-        true => format!("{branch} (#{})", js_string(&behind["pr"])),
-        false => branch.to_string(),
+    let of = if truthy(&behind["pr"]) {
+        format!("{branch} (#{})", js_string(&behind["pr"]))
+    } else {
+        branch.to_string()
     };
     match behind["behind"].as_i64().filter(|count| *count > 0) {
         Some(1) => format!("1 commit of {of} is not in this branch"),

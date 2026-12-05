@@ -3,9 +3,15 @@ use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::End;
 use prw_dev::toolsland::checkfailed::CheckFailed;
 use prw_dev::toolsland::checkparts::CheckParts;
+use prw_dev::toolsland::clock::Clock;
+use prw_dev::toolsland::git::Git;
+use prw_dev::toolsland::queue::LandQueue;
+use prw_dev::toolsland::rebase::LandRebase;
+use prw_dev::toolsland::run::LandRun;
 use prw_dev::toolsland::taken::Taken;
 use prw_dev::toolsland::versionclash::VersionClash;
-use prw_dev::toolsland::{LandWorld, ToolsLand, CUT_WAIT};
+use prw_dev::toolsland::{ToolsLand, CUT_WAIT};
+use std::cell::RefCell;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -150,203 +156,254 @@ impl Kit {
     }
 }
 
-impl LandWorld for Kit {
-    fn t(&self) -> String {
-        T.into()
+struct Roles(RefCell<Kit>);
+
+impl std::ops::Deref for Roles {
+    type Target = RefCell<Kit>;
+    fn deref(&self) -> &Self::Target {
+        &self.0
     }
+}
+
+fn with_land<R>(w: &mut Kit, f: impl FnOnce(&Roles, ToolsLand<'_>) -> R) -> R {
+    let cell = Roles(RefCell::new(std::mem::replace(w, kit())));
+    let out = f(&cell, ToolsLand::new(&cell, &cell, &cell, &cell, &cell));
+    *w = cell.0.into_inner();
+    out
+}
+
+fn land(w: &mut Kit, item: &str, branch: &str) {
+    with_land(w, |_, t| t.land(item, branch));
+}
+
+fn settle_live(w: &mut Kit) {
+    with_land(w, |_, t| t.settle_live());
+}
+
+fn rebase_settled(w: &mut Kit) -> Option<Vec<String>> {
+    with_land(w, |c, _| VersionClash::rebase_settled(c, c))
+}
+
+impl Clock for Roles {
+    fn sleep(&self, seconds: u64) {
+        self.borrow_mut().slept.push(seconds);
+    }
+}
+
+impl Git for Roles {
     fn wt(&self) -> String {
         WT.into()
     }
-    fn say(&mut self, line: &str) {
-        self.said.push(line.into());
-    }
-    fn sleep(&mut self, seconds: u64) {
-        self.slept.push(seconds);
-    }
-    fn flight(&mut self, args: &[&str]) {
-        self.flights.push(args.join(" "));
-    }
-    fn joined(&mut self, _item: &str) -> Option<String> {
-        self.joined.clone()
-    }
-    fn close_joins(&mut self, _item: &str) -> Option<String> {
-        if self.joined.is_none() {
-            self.step("close joins".into());
-        }
-        self.joined.clone()
-    }
-    fn open_joins(&mut self, _item: &str) {
-        self.step("open joins".into());
-    }
-    fn drop_joined(&mut self, _item: &str) {
-        self.joined = None;
-    }
-    fn session(&mut self, task: &str, label: &str, item: &str, retry: bool) -> End {
-        self.step(format!("session {label}"));
-        self.tasks.push(task.into());
-        self.items.push(item.into());
-        self.retries.push(retry);
-        next(&mut self.sessions).unwrap_or_else(|| ended("", "opus"))
-    }
-    fn read(&mut self, path: &str) -> String {
-        if std::path::Path::new(path)
-            .extension()
-            .is_some_and(|e| e == "item")
-        {
-            return self.part.clone();
-        }
-        if self.passed {
-            "ok    tests\nALL BOARD CHECKS PASSED (fake)\n".into()
-        } else {
-            self.failed_log.clone()
-        }
-    }
-    fn disk_free(&mut self) -> f64 {
-        if self.slept.is_empty() {
-            3.0
-        } else {
-            40.0
-        }
-    }
-    fn head(&mut self, dir: &str) -> String {
+    fn head(&self, dir: &str) -> String {
         if dir == WT {
             "wthead0000".into()
         } else {
             "main000000".into()
         }
     }
-    fn fetch(&mut self) {}
-    fn branch_now(&mut self) -> String {
-        self.branch.clone()
+    fn fetch(&self) {}
+    fn branch_now(&self) -> String {
+        self.borrow().branch.clone()
     }
-    fn checkout_branch(&mut self, branch: &str) {
-        self.step(format!("checkout {branch}"));
-        self.branch = branch.into();
+    fn checkout_branch(&self, branch: &str) {
+        let mut w = self.borrow_mut();
+        w.step(format!("checkout {branch}"));
+        w.branch = branch.into();
     }
-    fn dirty(&mut self) -> Vec<String> {
-        self.dirty_files.clone()
+    fn dirty(&self) -> Vec<String> {
+        self.borrow().dirty_files.clone()
     }
-    fn ahead(&mut self, _branch: &str) -> u64 {
-        self.ahead_count
+    fn ahead(&self, _branch: &str) -> u64 {
+        self.borrow().ahead_count
     }
-    fn page_tests(&mut self) -> Vec<String> {
-        self.page_test_files.clone()
+    fn on_main(&self) -> bool {
+        let mut w = self.borrow_mut();
+        let on_main_now = w.on_main_now;
+        next(&mut w.mains).unwrap_or(on_main_now)
     }
-    fn on_main(&mut self) -> bool {
-        next(&mut self.mains).unwrap_or(self.on_main_now)
+    fn message(&self) -> String {
+        self.borrow().message.clone()
     }
-    fn check(&mut self, _log: &str) -> bool {
-        self.step("check".into());
-        self.passed = next(&mut self.checks).unwrap_or(true);
-        self.passed
+    fn reword(&self, message: &str) {
+        let mut w = self.borrow_mut();
+        w.step(format!("reword {}", message.replace('\n', "|")));
+        w.message = message.into();
     }
-    fn hold(&mut self) {
-        self.step("hold".into());
-    }
-    fn let_go(&mut self) {
-        self.step("let go".into());
-    }
-    fn hold_ship(&mut self) {
-        self.step("hold ship".into());
-    }
-    fn let_go_ship(&mut self) {
-        self.step("let go ship".into());
-    }
-    fn message(&mut self) -> String {
-        self.message.clone()
-    }
-    fn reword(&mut self, message: &str) {
-        self.step(format!("reword {}", message.replace('\n', "|")));
-        self.message = message.into();
-    }
-    fn push(&mut self) -> bool {
-        let went = next(&mut self.pushes).unwrap_or(true);
-        self.step(if went { "push" } else { "push failed" }.into());
-        self.landed = self.landed || went;
+    fn push(&self) -> bool {
+        let mut w = self.borrow_mut();
+        let went = next(&mut w.pushes).unwrap_or(true);
+        w.step(if went { "push" } else { "push failed" }.into());
+        w.landed = w.landed || went;
         went
     }
-    fn item_path(&mut self, _item: &str) -> String {
-        self.item_file.clone()
-    }
-    fn part_path(&mut self, _item: &str) -> String {
-        "/t/state/items/tools-x.item".into()
-    }
-    fn drop_part(&mut self, _item: &str) {
-        self.part.clear();
-    }
-    fn item_text(&mut self, _item: &str) -> String {
-        self.text.clone()
-    }
-    fn queue_done(&mut self, item: &str, sha: &str) -> bool {
-        self.step(format!("queue done {item} {sha}"));
-        self.queue.saves
-    }
-    fn queue_part(&mut self, item: &str, file: &str, sha: &str) -> bool {
-        self.step(format!("queue part {item} {file} {sha}"));
-        self.queue.saves
-    }
-    fn item_parked(&mut self, _item: &str) -> bool {
-        self.queue.parked
-    }
-    fn queue_parked(&mut self, item: &str, why: &str) -> bool {
-        self.step(format!("queue parked {item} · {why}"));
-        self.queue.saves
-    }
-    fn changed_since(&mut self, _sha: &str) -> Option<Vec<String>> {
-        if self.since.len() > 1 {
-            self.since.remove(0)
+    fn changed_since(&self, _sha: &str) -> Option<Vec<String>> {
+        let mut w = self.borrow_mut();
+        if w.since.len() > 1 {
+            w.since.remove(0)
         } else {
-            self.since[0].clone()
+            w.since[0].clone()
         }
     }
-    fn drop_tree(&mut self, branch: &str) {
-        self.step(if branch.is_empty() {
+    fn drop_tree(&self, branch: &str) {
+        self.borrow_mut().step(if branch.is_empty() {
             "drop tree".into()
         } else {
             format!("drop tree {branch}")
         });
     }
-    fn clean_tree(&mut self) {
-        self.step("clean tree".into());
+    fn clean_tree(&self) {
+        self.borrow_mut().step("clean tree".into());
     }
-    fn keep_left(&mut self) {
-        self.step("keep left".into());
+    fn delete_branch(&self, branch: &str) {
+        self.borrow_mut().step(format!("delete {branch}"));
     }
-    fn delete_branch(&mut self, branch: &str) {
-        self.step(format!("delete {branch}"));
+}
+
+impl LandQueue for Roles {
+    fn item_path(&self, _item: &str) -> String {
+        self.borrow().item_file.clone()
     }
-    fn take_main(&mut self) -> Taken {
-        let moved = if self.landed {
-            self.changed.clone()
+    fn part_path(&self, _item: &str) -> String {
+        "/t/state/items/tools-x.item".into()
+    }
+    fn item_parked(&self, _item: &str) -> bool {
+        self.borrow().queue.parked
+    }
+    fn drop_part(&self, _item: &str) {
+        self.borrow_mut().part.clear();
+    }
+    fn joined(&self, _item: &str) -> Option<String> {
+        self.borrow().joined.clone()
+    }
+    fn drop_joined(&self, _item: &str) {
+        self.borrow_mut().joined = None;
+    }
+    fn close_joins(&self, _item: &str) -> Option<String> {
+        let mut w = self.borrow_mut();
+        if w.joined.is_none() {
+            w.step("close joins".into());
+        }
+        w.joined.clone()
+    }
+    fn open_joins(&self, _item: &str) {
+        self.borrow_mut().step("open joins".into());
+    }
+    fn item_text(&self, _item: &str) -> String {
+        self.borrow().text.clone()
+    }
+    fn queue_done(&self, item: &str, sha: &str) -> bool {
+        let mut w = self.borrow_mut();
+        w.step(format!("queue done {item} {sha}"));
+        w.queue.saves
+    }
+    fn queue_part(&self, item: &str, file: &str, sha: &str) -> bool {
+        let mut w = self.borrow_mut();
+        w.step(format!("queue part {item} {file} {sha}"));
+        w.queue.saves
+    }
+    fn queue_parked(&self, item: &str, why: &str) -> bool {
+        let mut w = self.borrow_mut();
+        w.step(format!("queue parked {item} · {why}"));
+        w.queue.saves
+    }
+}
+
+impl LandRun for Roles {
+    fn t(&self) -> String {
+        T.into()
+    }
+    fn say(&self, line: &str) {
+        self.borrow_mut().said.push(line.into());
+    }
+    fn disk_free(&self) -> f64 {
+        if self.borrow().slept.is_empty() {
+            3.0
         } else {
-            vec![]
-        };
-        let take = next(&mut self.takes).unwrap_or(Taken {
+            40.0
+        }
+    }
+    fn flight(&self, args: &[&str]) {
+        self.borrow_mut().flights.push(args.join(" "));
+    }
+    fn session(&self, task: &str, label: &str, item: &str, retry: bool) -> End {
+        let mut w = self.borrow_mut();
+        w.step(format!("session {label}"));
+        w.tasks.push(task.into());
+        w.items.push(item.into());
+        w.retries.push(retry);
+        next(&mut w.sessions).unwrap_or_else(|| ended("", "opus"))
+    }
+    fn read(&self, path: &str) -> String {
+        let w = self.borrow();
+        if std::path::Path::new(path)
+            .extension()
+            .is_some_and(|e| e == "item")
+        {
+            return w.part.clone();
+        }
+        if w.passed {
+            "ok    tests\nALL BOARD CHECKS PASSED (fake)\n".into()
+        } else {
+            w.failed_log.clone()
+        }
+    }
+    fn page_tests(&self) -> Vec<String> {
+        self.borrow().page_test_files.clone()
+    }
+    fn check(&self, _log: &str) -> bool {
+        let mut w = self.borrow_mut();
+        w.step("check".into());
+        w.passed = next(&mut w.checks).unwrap_or(true);
+        w.passed
+    }
+    fn hold(&self) {
+        self.borrow_mut().step("hold".into());
+    }
+    fn let_go(&self) {
+        self.borrow_mut().step("let go".into());
+    }
+    fn hold_ship(&self) {
+        self.borrow_mut().step("hold ship".into());
+    }
+    fn let_go_ship(&self) {
+        self.borrow_mut().step("let go ship".into());
+    }
+    fn keep_left(&self) {
+        self.borrow_mut().step("keep left".into());
+    }
+}
+
+impl LandRebase for Roles {
+    fn take_main(&self) -> Taken {
+        let mut w = self.borrow_mut();
+        let moved = if w.landed { w.changed.clone() } else { vec![] };
+        let take = next(&mut w.takes).unwrap_or(Taken {
             waits: String::new(),
             moved,
             behind: 0,
         });
         if take.waits.is_empty() {
-            self.landed = false;
+            w.landed = false;
         }
-        self.step(if take.waits.is_empty() {
+        w.step(if take.waits.is_empty() {
             "take main".into()
         } else {
             format!("take main waits: {}", take.waits)
         });
         take
     }
-    fn rebase_on_main(&mut self) -> Option<Vec<String>> {
-        self.step("rebase".into());
-        if self.clash.is_none() {
-            self.on_main_now = true;
+    fn rebase_on_main(&self) -> Option<Vec<String>> {
+        let mut w = self.borrow_mut();
+        w.step("rebase".into());
+        if w.clash.is_none() {
+            w.on_main_now = true;
         }
-        self.clash.clone()
+        w.clash.clone()
     }
-    fn stages(&mut self, _path: &str) -> [String; 3] {
-        self.stages_now.clone()
+    fn stages(&self, _path: &str) -> [String; 3] {
+        self.borrow().stages_now.clone()
     }
-    fn merge(&mut self, base: &str, main: &str, item: &str) -> Option<String> {
+    fn merge(&self, base: &str, main: &str, item: &str) -> Option<String> {
         if main == base || main == item {
             Some(item.into())
         } else if item == base {
@@ -355,23 +412,25 @@ impl LandWorld for Kit {
             None
         }
     }
-    fn settle(&mut self, path: &str, text: &str) -> Option<Vec<String>> {
-        self.step(format!("settle {path}"));
-        self.settled = text.into();
-        if self.clash_after.is_none() {
-            self.on_main_now = true;
+    fn settle(&self, path: &str, text: &str) -> Option<Vec<String>> {
+        let mut w = self.borrow_mut();
+        w.step(format!("settle {path}"));
+        w.settled = text.into();
+        if w.clash_after.is_none() {
+            w.on_main_now = true;
         }
-        self.clash_after.clone()
+        w.clash_after.clone()
     }
-    fn give_up(&mut self) {
-        self.step("give up".into());
+    fn give_up(&self) {
+        self.borrow_mut().step("give up".into());
     }
-    fn settle_clash(&mut self, _branch: &str) -> Result<(), End> {
-        self.step("clash session".into());
-        let settled = next(&mut self.clash_settles).unwrap_or_else(|| Err(ended("", "sonnet")));
+    fn settle_clash(&self, _branch: &str) -> Result<(), End> {
+        let mut w = self.borrow_mut();
+        w.step("clash session".into());
+        let settled = next(&mut w.clash_settles).unwrap_or_else(|| Err(ended("", "sonnet")));
         if settled.is_ok() {
-            self.clash = None;
-            self.on_main_now = true;
+            w.clash = None;
+            w.on_main_now = true;
         }
         settled
     }
@@ -384,7 +443,7 @@ fn board(version: &str, about: &str) -> String {
 #[test]
 fn passes_and_lands() {
     let mut w = kit();
-    ToolsLand::land(&mut w, ITEM, BRANCH);
+    land(&mut w, ITEM, BRANCH);
     let steps = [
         &format!("checkout {BRANCH}"),
         "check",
@@ -421,11 +480,11 @@ fn passes_and_lands() {
 fn a_merge_is_done_at_once_and_a_waiting_row_goes_done_once_the_clone_has_it() {
     let mut w = kit();
     w.changed = names(&["runner/prompt.md"]);
-    ToolsLand::land(&mut w, ITEM, BRANCH);
+    land(&mut w, ITEM, BRANCH);
     assert_eq!(w.flights.last().unwrap(), "done --note live in the clone");
 
     let mut quiet = kit();
-    ToolsLand::settle_live(&mut quiet);
+    settle_live(&mut quiet);
     assert_eq!(
         (quiet.steps, quiet.flights),
         (
@@ -444,14 +503,14 @@ fn clone_waits_then_goes_live() {
     };
     let mut w = kit();
     w.takes = vec![waits("your edits to dev/devboard/x.ts in the clone", 1)];
-    ToolsLand::land(&mut w, ITEM, BRANCH);
+    land(&mut w, ITEM, BRANCH);
     assert!(w.says("  the clone takes it later: your edits to dev/devboard/x.ts in the clone"));
     assert_eq!(
         w.flights.last().unwrap(),
         "live --note waits: your edits to dev/devboard/x.ts in the clone"
     );
     assert!(w.has("let go"), "the land lock goes: the item is on main");
-    ToolsLand::settle_live(&mut w);
+    settle_live(&mut w);
     assert_eq!(
         w.flights.last().unwrap(),
         "done --if live --note the board reloads by itself"
@@ -463,7 +522,7 @@ fn a_check_on_a_full_disk_waits_for_room_with_no_fix_session() {
     let mut w = kit();
     w.checks = vec![false, true];
     w.failed_log = "ld: write() failed, errno=28 (No space left on device)\n".into();
-    ToolsLand::land(&mut w, ITEM, BRANCH);
+    land(&mut w, ITEM, BRANCH);
     assert!(w.says("  disk full, main disk 3 GB free: checked again when there is room"));
     assert!(w.tasks.is_empty(), "{:?}", w.tasks);
     assert_eq!(w.slept, [120]);
@@ -475,7 +534,7 @@ fn a_new_part_after_a_passed_check_gets_a_session_then_the_check_again() {
     let mut w = kit();
     w.joined = Some("Pass a repeat too.".into());
     w.sessions = vec![ended("READY abc join", "sonnet")];
-    ToolsLand::land(&mut w, ITEM, BRANCH);
+    land(&mut w, ITEM, BRANCH);
     let [task] = w.tasks.as_slice() else {
         panic!("one session: {:?}", w.tasks)
     };
@@ -492,7 +551,7 @@ fn a_new_part_after_a_passed_check_gets_a_session_then_the_check_again() {
 #[test]
 fn no_new_yes_is_taken_from_before_the_push_until_the_queue_move() {
     let mut w = kit();
-    ToolsLand::land(&mut w, ITEM, BRANCH);
+    land(&mut w, ITEM, BRANCH);
     let at = |start: &str| {
         w.steps
             .iter()
@@ -513,7 +572,7 @@ fn failed_check_one_fix_then_lands() {
     let mut w = kit();
     w.checks = vec![false, true];
     w.sessions = vec![ended("READY abc fix", "opus")];
-    ToolsLand::land(&mut w, ITEM, BRANCH);
+    land(&mut w, ITEM, BRANCH);
     assert!(w.says("  check failed: (tests types)"));
     assert_eq!(
         w.tasks,
@@ -533,7 +592,7 @@ fn failed_check_one_fix_then_lands() {
     let mut dirty = kit();
     dirty.dirty_files = names(&["a", "b", "c", "d", "e", "f"]);
     dirty.sessions = vec![ended("PARKED cannot", "opus")];
-    ToolsLand::land(&mut dirty, ITEM, BRANCH);
+    land(&mut dirty, ITEM, BRANCH);
     assert!(dirty.tasks[0].contains(
         "check failed there: uncommitted changes in the worktree: a b c d e (its output"
     ));
@@ -543,7 +602,7 @@ fn failed_check_one_fix_then_lands() {
     none.item_file = "/t/queue/tools/first-item.json".into();
     none.ahead_count = 0;
     none.sessions = vec![ended("FAILED fix · no idea", "opus")];
-    ToolsLand::land(&mut none, ITEM, BRANCH);
+    land(&mut none, ITEM, BRANCH);
     assert!(
         none.tasks[0].contains("check failed there: nothing was committed on tools/first-item (")
     );
@@ -556,7 +615,7 @@ fn failed_check_one_fix_then_lands() {
     let mut page = kit();
     page.page_test_files = names(&["crates/prw/tests/testsuite/x.rs"]);
     page.sessions = vec![ended("PARKED cannot", "opus")];
-    ToolsLand::land(&mut page, ITEM, BRANCH);
+    land(&mut page, ITEM, BRANCH);
     assert!(page.tasks[0].contains("check failed there: a page test in a bug or tools commit: crates/prw/tests/testsuite/x.rs (its output"));
     assert!(!page.has("check"));
 }
@@ -567,7 +626,7 @@ fn still_failing_parks_with_log() {
     w.item_file = "/t/queue/tools/first-item.json".into();
     w.checks = vec![false, false];
     w.sessions = vec![ended("READY abc fix", "opus")];
-    ToolsLand::land(&mut w, ITEM, BRANCH);
+    land(&mut w, ITEM, BRANCH);
     let why = format!("{WHY} after a fix session (log: {LOG})");
     assert_eq!(
         w.steps[w.steps.len() - 4..],
@@ -596,7 +655,7 @@ fn clash_goes_to_a_short_session_then_the_check() {
     w.on_main_now = false;
     w.clash = Some(names(&["a.ts"]));
     w.clash_settles = vec![Ok(())];
-    ToolsLand::land(&mut w, ITEM, BRANCH);
+    land(&mut w, ITEM, BRANCH);
     let at = |step: &str| w.steps.iter().position(|s| s == step).unwrap();
     assert!(at("give up") < at("clash session") && at("clash session") < at("check"));
     assert!(w.landed());
@@ -610,7 +669,7 @@ fn clash_the_session_cannot_settle_parks() {
     w.item_file = "/t/queue/tools/first-item.json".into();
     w.on_main_now = false;
     w.clash = Some(names(&["a.ts", "b.ts"]));
-    ToolsLand::land(&mut w, ITEM, BRANCH);
+    land(&mut w, ITEM, BRANCH);
     assert!(w.has(&format!("queue parked {ITEM} · it clashes with main (a.ts b.ts) and the short session did not settle it: no result line; its branch: {BRANCH}")));
     assert!(w.has("clash session") && !w.has("check"));
     assert!(w.tasks.is_empty(), "no fix session");
@@ -628,7 +687,7 @@ fn clash_session_failure_names_why_and_a_cut_waits() {
         Err(cut),
         Err(ended("FAILED rebase · both sides moved a.ts", "sonnet")),
     ];
-    ToolsLand::land(&mut w, ITEM, BRANCH);
+    land(&mut w, ITEM, BRANCH);
     assert_eq!(w.slept, [1800]);
     assert_eq!(w.count("clash session"), 2);
     assert!(w.has(&format!("queue parked {ITEM} · it clashes with main (a.ts) and the short session did not settle it: rebase · both sides moved a.ts; its branch: {BRANCH}")));
@@ -641,7 +700,7 @@ fn clash_session_ready_but_not_on_main_says_so() {
     w.on_main_now = false;
     w.clash = Some(names(&["a.ts"]));
     w.clash_settles = vec![Err(ended("READY abc rebase", "sonnet"))];
-    ToolsLand::land(&mut w, ITEM, BRANCH);
+    land(&mut w, ITEM, BRANCH);
     assert!(w.has(&format!("queue parked {ITEM} · it clashes with main (a.ts) and the short session did not settle it: its result is not on main; its branch: {BRANCH}")));
 }
 
@@ -652,7 +711,7 @@ fn settled_clash_checks_again_after_words_only() {
     w.clash = Some(names(&["specs/x.md"]));
     w.since = vec![Some(names(&["specs/x.md"]))];
     w.clash_settles = vec![Ok(())];
-    ToolsLand::land(&mut w, ITEM, BRANCH);
+    land(&mut w, ITEM, BRANCH);
     assert_eq!((w.count("clash session"), w.count("check")), (1, 2));
     assert!(
         !w.says("  no new check: since it passed, main gained only words or pr-watch's own files")
@@ -664,7 +723,7 @@ fn settled_clash_checks_again_after_words_only() {
 fn clash_cases() {
     let mut moved = kit();
     moved.on_main_now = false;
-    ToolsLand::land(&mut moved, ITEM, BRANCH);
+    land(&mut moved, ITEM, BRANCH);
     assert_eq!(moved.said[0], "  rebased on main: wthead0");
 
     let mut version = kit();
@@ -675,7 +734,7 @@ fn clash_cases() {
         board("1.42.0", "The board."),
         board("1.41.0", "The board."),
     ];
-    ToolsLand::land(&mut version, ITEM, BRANCH);
+    land(&mut version, ITEM, BRANCH);
     assert_eq!(version.settled, board("1.43.0", "The board."));
     assert!(version.landed());
     assert_eq!(version.said[..2], ["  only the board's version clashed with main: 1.42.0 bumped to 1.43.0, as the item bumped its own".to_string(), "  rebased on main: wthead0".into()]);
@@ -692,7 +751,7 @@ fn clash_cases() {
         board("1.42.0", "Main."),
         board("1.41.0", "Item."),
     ];
-    ToolsLand::land(&mut about, ITEM, BRANCH);
+    land(&mut about, ITEM, BRANCH);
     assert!(about.has(&format!("queue parked {ITEM} · it clashes with main ({}) and the short session did not settle it: no result line; its branch: {BRANCH}", VersionClash::PLUGIN)));
     assert!(about.has("clash session") && !about.has(&format!("settle {}", VersionClash::PLUGIN)));
 }
@@ -701,7 +760,7 @@ fn clash_cases() {
 fn main_moved_before_push_checks_again() {
     let mut w = kit();
     w.mains = vec![true, false, false];
-    ToolsLand::land(&mut w, ITEM, BRANCH);
+    land(&mut w, ITEM, BRANCH);
     assert_eq!((w.count("check"), w.count("push")), (2, 1));
     let at = |step: &str| w.steps.iter().position(|s| s == step).unwrap();
     assert!(at("rebase") > at("check"), "rebased between the two checks");
@@ -719,7 +778,7 @@ fn main_moved_before_push_checks_again() {
     let mut blind = kit();
     blind.mains = vec![true, false];
     blind.since = vec![None];
-    ToolsLand::land(&mut blind, ITEM, BRANCH);
+    land(&mut blind, ITEM, BRANCH);
     assert_eq!(blind.count("check"), 2);
 }
 
@@ -735,7 +794,7 @@ fn words_only_no_new_check() {
     let mut w = kit();
     w.mains = vec![true, false];
     w.since = vec![Some(words.clone())];
-    ToolsLand::land(&mut w, ITEM, BRANCH);
+    land(&mut w, ITEM, BRANCH);
     assert_eq!(w.count("check"), 1);
     assert!(w.landed());
     assert!(
@@ -757,7 +816,7 @@ fn words_only_no_new_check() {
     let mut first = kit();
     first.on_main_now = false;
     first.since = vec![Some(names(&["work.md"]))];
-    ToolsLand::land(&mut first, ITEM, BRANCH);
+    land(&mut first, ITEM, BRANCH);
     assert_eq!(first.count("check"), 1);
 
     let mut fixed = kit();
@@ -765,7 +824,7 @@ fn words_only_no_new_check() {
     fixed.mains = vec![true, false];
     fixed.sessions = vec![ended("READY abc fix", "opus")];
     fixed.since = vec![Some(names(&["runner/x.ts"])), Some(vec![])];
-    ToolsLand::land(&mut fixed, ITEM, BRANCH);
+    land(&mut fixed, ITEM, BRANCH);
     assert_eq!((fixed.count("check"), fixed.tasks.len()), (3, 1));
 }
 
@@ -773,7 +832,7 @@ fn words_only_no_new_check() {
 fn push_waits_for_github() {
     let mut w = kit();
     w.pushes = vec![false, false, true];
-    ToolsLand::land(&mut w, ITEM, BRANCH);
+    land(&mut w, ITEM, BRANCH);
     assert_eq!(
         w.said
             .iter()
@@ -801,7 +860,7 @@ fn opus_fix_then_no_third() {
             vec![false, true]
         };
         w.sessions = vec![first, ended("READY abd fix", "opus")];
-        ToolsLand::land(&mut w, ITEM, BRANCH);
+        land(&mut w, ITEM, BRANCH);
         assert_eq!(w.retries, [false, true], "{said}");
         assert!(w.has("push"), "{said}");
         assert!(
@@ -824,20 +883,20 @@ fn opus_fix_then_no_third() {
         ended("READY abc fix", "sonnet"),
         ended("READY abd fix", "opus"),
     ];
-    ToolsLand::land(&mut w, ITEM, BRANCH);
+    land(&mut w, ITEM, BRANCH);
     assert_eq!(w.retries.len(), 2);
     assert!(w.steps.iter().any(|s| s.starts_with("queue parked")) && !w.has("push"));
 
     let mut opus = kit();
     opus.checks = vec![false, false];
     opus.sessions = vec![ended("READY abc fix", "opus")];
-    ToolsLand::land(&mut opus, ITEM, BRANCH);
+    land(&mut opus, ITEM, BRANCH);
     assert_eq!(opus.retries, [false]);
 
     let mut silent = kit();
     silent.item_file = "/t/queue/tools/first-item.json".into();
     silent.checks = vec![false];
-    ToolsLand::land(&mut silent, ITEM, BRANCH);
+    land(&mut silent, ITEM, BRANCH);
     assert_eq!(silent.said.last().unwrap(), &format!("  parked \"{ITEM}\": the fix session did not finish (no result line) (its branch: {BRANCH})"));
 }
 
@@ -849,7 +908,7 @@ fn fix_cut_off_checks_again() {
         change(&mut end);
         w.checks = vec![false, false];
         w.sessions = vec![end, ended("READY abc fix", "opus")];
-        ToolsLand::land(&mut w, ITEM, BRANCH);
+        land(&mut w, ITEM, BRANCH);
         assert!(w.landed(), "the second session's fix passed: {:?}", w.steps);
         assert_eq!(w.retries, [false, false], "no Opus retry after a cut");
         assert!(
@@ -882,12 +941,12 @@ fn fix_cut_off_checks_again() {
 #[test]
 fn queue_done_or_part() {
     let mut done = kit();
-    ToolsLand::land(&mut done, ITEM, BRANCH);
+    land(&mut done, ITEM, BRANCH);
     assert!(done.has(&format!("queue done {ITEM} wthead0")));
 
     let mut part = kit();
     part.part = format!("**{ITEM}** *(S · bug)* Part 1 built.");
-    ToolsLand::land(&mut part, ITEM, BRANCH);
+    land(&mut part, ITEM, BRANCH);
     assert!(part.has(&format!(
         "queue part {ITEM} /t/state/items/tools-x.item wthead0"
     )));
@@ -897,7 +956,7 @@ fn queue_done_or_part() {
     let mut full = kit();
     full.part =
         "**New name** *(S · bug)* Built in 2 parts.\nPart 1 built: a.\nPart 2 built: b.\n".into();
-    ToolsLand::land(&mut full, ITEM, BRANCH);
+    land(&mut full, ITEM, BRANCH);
     let at = |s: String| full.steps.iter().position(|x| *x == s);
     let replaced = at(format!(
         "queue part {ITEM} /t/state/items/tools-x.item wthead0"
@@ -907,7 +966,7 @@ fn queue_done_or_part() {
 
     let mut open = kit();
     open.part = format!("**{ITEM}** *(S · bug)* Built in 2 parts.\nPart 1 built: a.\n");
-    ToolsLand::land(&mut open, ITEM, BRANCH);
+    land(&mut open, ITEM, BRANCH);
     assert!(open.has(&format!(
         "queue part {ITEM} /t/state/items/tools-x.item wthead0"
     )));
@@ -915,7 +974,7 @@ fn queue_done_or_part() {
 
     let mut stay = kit();
     stay.text = "**X** *(S · bug)* Built in 3 parts.\nPart 1 built 2026-11-03: a.\n".into();
-    ToolsLand::land(&mut stay, ITEM, BRANCH);
+    land(&mut stay, ITEM, BRANCH);
     assert!(!stay.steps.iter().any(|s| s.starts_with("queue ")));
     assert!(stay.says(&format!(
         "  \"{ITEM}\" has parts left and its build wrote no part text: it stays queued"
@@ -926,13 +985,13 @@ fn queue_done_or_part() {
     closes.text =
         "**X** *(S · bug)* Built in 3 parts.\nPart 1 built 2026-11-03: a.\nPart 2 built: b.\n"
             .into();
-    ToolsLand::land(&mut closes, ITEM, BRANCH);
+    land(&mut closes, ITEM, BRANCH);
     assert!(closes.has(&format!("queue done {ITEM} wthead0")));
     assert!(!closes.said.iter().any(|line| line.contains("stays queued")));
 
     let mut last = kit();
     last.text = "**X** *(S · bug)* Built in 2 parts.\nPart 1 built: a.\nPart 2 built: b.\n".into();
-    ToolsLand::land(&mut last, ITEM, BRANCH);
+    land(&mut last, ITEM, BRANCH);
     assert!(last.has(&format!("queue done {ITEM} wthead0")));
 
     let mut on_main = kit();
@@ -940,7 +999,7 @@ fn queue_done_or_part() {
     on_main.text = "**X** *(M · bug)* Built in 2 parts.\n".into();
     on_main.part =
         format!("**{ITEM}** *(M · bug)* Built in 2 parts.\nPart 1 built: a.\nPart 2 built: b.\n");
-    ToolsLand::land(&mut on_main, ITEM, BRANCH);
+    land(&mut on_main, ITEM, BRANCH);
     assert_eq!(
         on_main.steps,
         [
@@ -960,12 +1019,12 @@ fn queue_done_or_part() {
     half.ahead_count = 0;
     half.part = format!("**{ITEM}** *(M · bug)* Built in 2 parts.\nPart 1 built: a.\n");
     half.sessions = vec![ended("FAILED fix · no idea", "opus")];
-    ToolsLand::land(&mut half, ITEM, BRANCH);
+    land(&mut half, ITEM, BRANCH);
     assert!(half.tasks[0].contains("nothing was committed on tools/first-item ("));
 
     let mut refused = kit();
     refused.queue.saves = false;
-    ToolsLand::land(&mut refused, ITEM, BRANCH);
+    land(&mut refused, ITEM, BRANCH);
     assert!(refused.says(&format!(
         "  the queue folder did not take \"{ITEM}\" (see queue.log): it stays queued"
     )));
@@ -978,7 +1037,7 @@ fn a_part_commit_gets_its_subject_and_body() {
     let mut part = kit();
     part.message = "First item: more\n\nChanged it.".into();
     part.part = text.into();
-    ToolsLand::land(&mut part, ITEM, BRANCH);
+    land(&mut part, ITEM, BRANCH);
     let said = "reword First item, part 2: the second thing||Part 2 of 4.||Changed it.";
     assert!(part.has(said), "{:?}", part.steps);
     let at = |s: &str| part.steps.iter().position(|x| x == s).unwrap();
@@ -987,17 +1046,17 @@ fn a_part_commit_gets_its_subject_and_body() {
     let mut again = kit();
     again.message = "First item, part 2: the second thing\n\nPart 2 of 4.\n\nChanged it.".into();
     again.part = text.into();
-    ToolsLand::land(&mut again, ITEM, BRANCH);
+    land(&mut again, ITEM, BRANCH);
     assert!(!again.steps.iter().any(|s| s.starts_with("reword")));
 
     let mut none = kit();
     none.message = "First item\n\nChanged it.".into();
     none.part = "**First item** *(S · bug)* Done.".into();
-    ToolsLand::land(&mut none, ITEM, BRANCH);
+    land(&mut none, ITEM, BRANCH);
     let mut bare = kit();
     bare.message = "First item: more\n\nChanged it.".into();
     bare.part = "**First item: more** *(S · bug)* Built in 4 parts.\nPart 1 built.\n".into();
-    ToolsLand::land(&mut bare, ITEM, BRANCH);
+    land(&mut bare, ITEM, BRANCH);
     assert!(![&none, &bare]
         .iter()
         .any(|k| k.steps.iter().any(|s| s.starts_with("reword"))));
@@ -1010,7 +1069,7 @@ fn park_with_and_without_file() {
         w.checks = vec![false];
         w.sessions = vec![ended("PARKED not now", "opus")];
         change(&mut w);
-        ToolsLand::land(&mut w, ITEM, BRANCH);
+        land(&mut w, ITEM, BRANCH);
         assert!(
             !w.has("push") && !w.has("hold"),
             "nothing pushed: {:?}",
@@ -1073,10 +1132,7 @@ fn version_settles_at_most_50() {
         board("1.42.0", "The board."),
         board("1.41.0", "The board."),
     ];
-    assert_eq!(
-        VersionClash::rebase_settled(&mut w),
-        Some(names(&[VersionClash::PLUGIN]))
-    );
+    assert_eq!(rebase_settled(&mut w), Some(names(&[VersionClash::PLUGIN])));
     assert_eq!(
         w.count(&format!("settle {}", VersionClash::PLUGIN)),
         VersionClash::SETTLES
@@ -1198,7 +1254,7 @@ fn a_stopped_fix_session_does_not_retry_or_park_again() {
     w.item_file = "/t/queue/tools/first-item.json".into();
     w.checks = vec![false];
     w.sessions = vec![End::stopped("/t/sessions/a.txt".into())];
-    ToolsLand::land(&mut w, ITEM, BRANCH);
+    land(&mut w, ITEM, BRANCH);
     assert_eq!(w.items, [ITEM]);
     assert_eq!(w.retries, [false]);
     assert!(
@@ -1221,7 +1277,7 @@ fn a_stopped_fix_session_of_an_item_still_queued_parks_it_with_its_branch() {
     w.item_file = "/t/queue/tools/first-item.json".into();
     w.checks = vec![false];
     w.sessions = vec![End::stopped("/t/sessions/a.txt".into())];
-    ToolsLand::land(&mut w, ITEM, BRANCH);
+    land(&mut w, ITEM, BRANCH);
     assert!(w.steps.iter().any(|s| s.starts_with("queue parked") && s.ends_with(&format!("its branch: {BRANCH}"))), "{:?}", w.steps);
     assert!(
         !w.has(&format!("delete {BRANCH}")) && !w.has("push"),

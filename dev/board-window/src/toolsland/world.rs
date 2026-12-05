@@ -1,7 +1,11 @@
 use super::checkparts::CheckParts;
+use super::clock::Clock;
+use super::git::Git;
 use super::notes::Notes;
+use super::queue::LandQueue;
+use super::rebase::LandRebase;
+use super::run::LandRun;
 use super::taken::Taken;
-use super::LandWorld;
 use crate::cmds::{queuedir, toolsflight};
 use crate::control;
 use crate::control::worker::tools_flight;
@@ -12,13 +16,17 @@ use crate::queue::text::slug_of;
 use crate::session::cmd::SessionCmd;
 use crate::session::{End, Opts};
 use crate::ship::clash::Clash;
+use crate::ship::clock::Clock as _;
 use crate::ship::covered::Covered;
+use crate::ship::git::Git as _;
 use crate::ship::lane::tree_of;
 use crate::ship::process::Process;
 use crate::ship::queueby::QueueBy;
 use crate::ship::rebase::Rebase;
+use crate::ship::release::ShipRelease as _;
 use crate::ship::world::{Real as Ship, LOCK as SHIP_LOCK};
-use crate::ship::{ShipWorld as _, World as _, MAIN};
+use crate::ship::{ShipJoins as _, MAIN};
+use std::cell::RefCell;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -29,7 +37,7 @@ const LAND_LOCK: &str = ".tools-land.lock";
 const FIRST_RUN: [&str; 5] = ["tests", "types", "plugin", "readers", "strings"];
 
 pub struct Real {
-    pub ship: Ship,
+    pub ship: RefCell<Ship>,
     pub cargo_lock: PathBuf,
     pub check: fn(&Path) -> Command,
     pub start: fn(&Path, &Path, &str, &str, Opts) -> End,
@@ -52,7 +60,7 @@ impl Real {
     pub fn at(tools: &Path) -> Real {
         let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
         Real {
-            ship: Ship::at(tools, ""),
+            ship: RefCell::new(Ship::at(tools, "")),
             cargo_lock: home.join(".cargo/prw-test.lock"),
             check: Program::cargo_run,
             start: SessionCmd::start,
@@ -60,18 +68,19 @@ impl Real {
     }
 
     fn tree_name(&self) -> String {
-        match self.ship.lane.worker {
+        match self.ship.borrow().lane.worker {
             n if n >= 2 => tree_of(&format!("tools{n}")),
             _ => tree_of("tools"),
         }
     }
 
     pub(crate) fn tree(&self) -> PathBuf {
-        self.ship.work.join(self.tree_name())
+        self.ship.borrow().work.join(self.tree_name())
     }
 
     fn own(&self) -> String {
-        let q = &self.ship.q;
+        let ship = self.ship.borrow();
+        let q = &ship.q;
         let sub = q
             .tools
             .strip_prefix(&q.branch.repo)
@@ -89,7 +98,7 @@ impl Real {
     }
 
     pub(crate) fn git(&self, dir: &Path, args: &[&str]) -> Ran {
-        self.ship.q.branch.run(dir, args, "")
+        self.ship.borrow().q.branch.run(dir, args, "")
     }
 
     pub(crate) fn ok(&self, dir: &Path, args: &[&str]) -> bool {
@@ -105,7 +114,7 @@ impl Real {
             let log = fs::OpenOptions::new()
                 .create(true)
                 .append(true)
-                .open(self.ship.state("queue.log"));
+                .open(self.ship.borrow().state("queue.log"));
             let _ = log.map(|mut log| log.write_all(said.as_bytes()));
         }
     }
@@ -117,8 +126,9 @@ impl Real {
     }
 
     pub fn branch_exists(&self, branch: &str) -> bool {
+        let repo = self.ship.borrow().q.branch.repo.clone();
         self.ok(
-            &self.ship.q.branch.repo,
+            &repo,
             &[
                 "rev-parse",
                 "-q",
@@ -128,9 +138,9 @@ impl Real {
         )
     }
 
-    pub fn fresh_tree(&mut self, branch: &str) -> bool {
-        let (repo, tree) = (self.ship.q.branch.repo.clone(), self.tree());
-        self.ship.fetch();
+    pub fn fresh_tree(&self, branch: &str) -> bool {
+        let (repo, tree) = (self.ship.borrow().q.branch.repo.clone(), self.tree());
+        self.ship.borrow_mut().fetch();
         self.drop_tree("");
         let _ = tree.parent().map(fs::create_dir_all);
         if !self.logged(
@@ -168,12 +178,12 @@ impl Real {
         files
     }
 
-    fn in_queue(&mut self, item: &str, words: &dyn Fn(&str) -> Vec<String>) -> bool {
-        let Some(name) = self.ship.q.exact("tools", item).into_iter().next() else {
+    fn in_queue(&self, item: &str, words: &dyn Fn(&str) -> Vec<String>) -> bool {
+        let Some(name) = self.ship.borrow().q.exact("tools", item).into_iter().next() else {
             self.say(&format!("  no file for \"{item}\" in the queue folder"));
             return false;
         };
-        let went = QueueBy::as_runner(|| queuedir::run_on(&self.ship.q, &words(&name)));
+        let went = QueueBy::as_runner(|| queuedir::run_on(&self.ship.borrow().q, &words(&name)));
         match went {
             Ok(_) => true,
             Err(refused) => {
@@ -183,7 +193,7 @@ impl Real {
         }
     }
 
-    fn flaky(&mut self, parts: &mut Vec<String>) {
+    fn flaky(&self, parts: &mut Vec<String>) {
         if parts.is_empty() {
             return;
         }
@@ -191,11 +201,8 @@ impl Real {
             crate::queue::Queue::now(),
             self.out(&self.tree(), &["rev-parse", "--short=7", "HEAD"]),
         );
-        if let Ok(mut log) = fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(self.ship.state("flaky.log"))
-        {
+        let path = self.ship.borrow().state("flaky.log");
+        if let Ok(mut log) = fs::OpenOptions::new().create(true).append(true).open(path) {
             for part in parts.iter() {
                 drop(writeln!(log, "{at} {sha} check-part:{part}"));
             }
@@ -208,78 +215,234 @@ impl Real {
     }
 }
 
-impl LandWorld for Real {
-    fn t(&self) -> String {
-        self.ship.q.tools.display().to_string()
+impl Clock for Real {
+    fn sleep(&self, seconds: u64) {
+        self.ship.borrow_mut().sleep(seconds);
     }
+}
 
+impl Git for Real {
     fn wt(&self) -> String {
         self.tree().display().to_string()
     }
 
-    fn say(&mut self, line: &str) {
-        self.ship.say(line);
-    }
-
-    fn sleep(&mut self, seconds: u64) {
-        self.ship.sleep(seconds);
-    }
-
-    fn flight(&mut self, args: &[&str]) {
-        let file = self
-            .ship
-            .state(&tools_flight(self.ship.lane.worker))
-            .display()
-            .to_string();
-        let mut all: Vec<String> = args.iter().map(std::string::ToString::to_string).collect();
-        all.extend(["--to".to_string(), file]);
-        toolsflight::main(&self.ship.q.tools, &all);
-    }
-
-    fn session(&mut self, task: &str, label: &str, item: &str, retry: bool) -> End {
-        let opts = Opts {
-            retry,
-            ends: control::id_of("tools"),
-            item: item.to_string(),
-            ..Opts::default()
-        };
-        (self.start)(&self.ship.q.tools, &self.in_tree(), task, label, opts)
-    }
-
-    fn read(&mut self, path: &str) -> String {
-        fs::read_to_string(path).unwrap_or_default()
-    }
-
-    fn head(&mut self, dir: &str) -> String {
+    fn head(&self, dir: &str) -> String {
         self.out(Path::new(dir), &["rev-parse", "HEAD"])
     }
 
-    fn fetch(&mut self) {
-        self.ship.fetch();
+    fn fetch(&self) {
+        self.ship.borrow_mut().fetch();
     }
 
-    fn branch_now(&mut self) -> String {
+    fn branch_now(&self) -> String {
         self.out(&self.tree(), &["symbolic-ref", "-q", "--short", "HEAD"])
     }
 
-    fn checkout_branch(&mut self, branch: &str) {
+    fn checkout_branch(&self, branch: &str) {
         self.logged(&self.tree(), &["checkout", "-q", "-B", branch]);
     }
 
-    fn dirty(&mut self) -> Vec<String> {
+    fn dirty(&self) -> Vec<String> {
         Self::paths(&self.git(&self.tree(), &["status", "--porcelain"]).stdout)
     }
 
-    fn ahead(&mut self, branch: &str) -> u64 {
+    fn ahead(&self, branch: &str) -> u64 {
+        let repo = self.ship.borrow().q.branch.repo.clone();
         self.out(
-            &self.ship.q.branch.repo,
+            &repo,
             &["rev-list", "--count", &format!("{MAIN}..{branch}")],
         )
         .parse()
         .unwrap_or(0)
     }
 
-    fn page_tests(&mut self) -> Vec<String> {
+    fn on_main(&self) -> bool {
+        self.ok(&self.tree(), &["merge-base", "--is-ancestor", MAIN, "HEAD"])
+    }
+
+    fn message(&self) -> String {
+        self.out(&self.tree(), &["log", "-1", "--format=%B"])
+    }
+
+    fn reword(&self, message: &str) {
+        self.logged(&self.tree(), &["commit", "--amend", "-q", "-m", message]);
+    }
+
+    fn push(&self) -> bool {
+        let ship = self.ship.borrow();
+        ship.q.branch.quiet(
+            &self.tree(),
+            &["push", "-q", "origin", "HEAD:main"],
+            ship.loud,
+        )
+    }
+
+    fn changed_since(&self, sha: &str) -> Option<Vec<String>> {
+        let diff = self.git(
+            &self.tree(),
+            &[
+                "diff",
+                "--name-only",
+                "--no-renames",
+                &format!("--relative={}", self.own()),
+                sha,
+                "HEAD",
+            ],
+        );
+        diff.ok().then(|| Self::lines(&diff.stdout))
+    }
+
+    fn drop_tree(&self, branch: &str) {
+        let (repo, tree) = (self.ship.borrow().q.branch.repo.clone(), self.tree());
+        if tree.is_dir()
+            && !self.ok(
+                &repo,
+                &["worktree", "remove", "--force", &tree.display().to_string()],
+            )
+        {
+            let _ = fs::remove_dir_all(&tree);
+        }
+        self.git(&repo, &["worktree", "prune"]);
+        if !branch.is_empty() {
+            self.delete_branch(branch);
+        }
+    }
+
+    fn clean_tree(&self) {
+        let tree = self.tree();
+        if tree.is_dir() {
+            self.git(&tree, &["rebase", "--abort"]);
+            self.git(&tree, &["reset", "-q", "--hard"]);
+            self.git(&tree, &["clean", "-fdq"]);
+        }
+    }
+
+    fn delete_branch(&self, branch: &str) {
+        let repo = self.ship.borrow().q.branch.repo.clone();
+        self.git(&repo, &["branch", "-q", "-D", branch]);
+    }
+}
+
+impl LandQueue for Real {
+    fn item_path(&self, item: &str) -> String {
+        let ship = self.ship.borrow();
+        let q = &ship.q;
+        q.exact("tools", item)
+            .first()
+            .map_or(String::new(), |name| {
+                q.pairs
+                    .root
+                    .join(Pairs::rel_of("queued", "tools", name))
+                    .display()
+                    .to_string()
+            })
+    }
+
+    fn part_path(&self, item: &str) -> String {
+        let items = self.ship.borrow().state("items");
+        let _ = fs::create_dir_all(&items);
+        items
+            .join(format!("tools-{}.item", slug_of(item)))
+            .display()
+            .to_string()
+    }
+
+    fn drop_part(&self, item: &str) {
+        let _ = fs::remove_file(self.part_path(item));
+    }
+
+    fn item_text(&self, item: &str) -> String {
+        let ship = self.ship.borrow_mut();
+        let name = ship.q.exact("tools", item).into_iter().next();
+        name.and_then(|name| ship.words("tools", &name))
+            .unwrap_or_default()
+    }
+
+    fn queue_done(&self, item: &str, sha: &str) -> bool {
+        self.in_queue(item, &|name| {
+            ["done", "tools", name, sha].map(String::from).to_vec()
+        })
+    }
+
+    fn queue_part(&self, item: &str, file: &str, sha: &str) -> bool {
+        self.in_queue(item, &|name| {
+            ["replace", "tools", name, file, sha]
+                .map(String::from)
+                .to_vec()
+        })
+    }
+
+    fn joined(&self, item: &str) -> Option<String> {
+        self.ship.borrow_mut().joined(item)
+    }
+
+    fn drop_joined(&self, item: &str) {
+        self.ship.borrow_mut().drop_joined(item);
+    }
+
+    fn close_joins(&self, item: &str) -> Option<String> {
+        self.ship.borrow_mut().close_joins(item)
+    }
+
+    fn open_joins(&self, item: &str) {
+        self.ship.borrow_mut().open_joins(item);
+    }
+
+    fn item_parked(&self, item: &str) -> bool {
+        self.ship
+            .borrow()
+            .q
+            .find("tools", item, "parked", true)
+            .is_some()
+    }
+
+    fn queue_parked(&self, item: &str, why: &str) -> bool {
+        self.in_queue(item, &|name| {
+            ["park", "tools", name, why].map(String::from).to_vec()
+        })
+    }
+}
+
+impl LandRun for Real {
+    fn t(&self) -> String {
+        self.ship.borrow().q.tools.display().to_string()
+    }
+
+    fn say(&self, line: &str) {
+        self.ship.borrow_mut().say(line);
+    }
+
+    fn flight(&self, args: &[&str]) {
+        let (tools, file) = {
+            let ship = self.ship.borrow();
+            (
+                ship.q.tools.clone(),
+                ship.state(&tools_flight(ship.lane.worker))
+                    .display()
+                    .to_string(),
+            )
+        };
+        let mut all: Vec<String> = args.iter().map(std::string::ToString::to_string).collect();
+        all.extend(["--to".to_string(), file]);
+        toolsflight::main(&tools, &all);
+    }
+
+    fn session(&self, task: &str, label: &str, item: &str, retry: bool) -> End {
+        let tools = self.ship.borrow().q.tools.clone();
+        let opts = Opts {
+            retry,
+            ends: control::id_of("tools"),
+            item: item.to_string(),
+            ..Opts::default()
+        };
+        (self.start)(&tools, &self.in_tree(), task, label, opts)
+    }
+
+    fn read(&self, path: &str) -> String {
+        fs::read_to_string(path).unwrap_or_default()
+    }
+
+    fn page_tests(&self) -> Vec<String> {
         let tree = self.tree();
         let files = Self::lines(
             &self
@@ -302,11 +465,7 @@ impl LandWorld for Real {
         })
     }
 
-    fn on_main(&mut self) -> bool {
-        self.ok(&self.tree(), &["merge-base", "--is-ancestor", MAIN, "HEAD"])
-    }
-
-    fn check(&mut self, log: &str) -> bool {
+    fn check(&self, log: &str) -> bool {
         let (log, dir, make) = (Path::new(log), self.in_tree(), self.check);
         self.flight(&[
             "check",
@@ -315,7 +474,7 @@ impl LandWorld for Real {
             "--note",
             "waits for the cargo lock",
         ]);
-        let _slot = self.ship.take_slot(
+        let _slot = self.ship.borrow().take_slot(
             &self.cargo_lock,
             "devboard check",
             "runs the devboard check",
@@ -360,157 +519,32 @@ impl LandWorld for Real {
         window && first
     }
 
-    fn hold(&mut self) {
-        self.ship.take_lock(
-            &self.ship.state(LAND_LOCK),
+    fn hold(&self) {
+        let ship = self.ship.borrow();
+        ship.take_lock(
+            &ship.state(LAND_LOCK),
             "tools item onto main",
             "puts its item on main",
             None,
         );
     }
 
-    fn let_go(&mut self) {
-        let _ = fs::remove_dir_all(self.ship.state(LAND_LOCK));
+    fn let_go(&self) {
+        let path = self.ship.borrow().state(LAND_LOCK);
+        let _ = fs::remove_dir_all(path);
     }
 
-    fn hold_ship(&mut self) {
+    fn hold_ship(&self) {
         self.ship
+            .borrow_mut()
             .hold("push of a tools change", "pushes a tools change");
     }
 
-    fn let_go_ship(&mut self) {
-        self.ship.let_go();
+    fn let_go_ship(&self) {
+        self.ship.borrow_mut().let_go();
     }
 
-    fn message(&mut self) -> String {
-        self.out(&self.tree(), &["log", "-1", "--format=%B"])
-    }
-
-    fn reword(&mut self, message: &str) {
-        self.logged(&self.tree(), &["commit", "--amend", "-q", "-m", message]);
-    }
-
-    fn push(&mut self) -> bool {
-        self.ship.q.branch.quiet(
-            &self.tree(),
-            &["push", "-q", "origin", "HEAD:main"],
-            self.ship.loud,
-        )
-    }
-
-    fn item_path(&mut self, item: &str) -> String {
-        let q = &self.ship.q;
-        q.exact("tools", item)
-            .first()
-            .map_or(String::new(), |name| {
-                q.pairs
-                    .root
-                    .join(Pairs::rel_of("queued", "tools", name))
-                    .display()
-                    .to_string()
-            })
-    }
-
-    fn part_path(&mut self, item: &str) -> String {
-        let items = self.ship.state("items");
-        let _ = fs::create_dir_all(&items);
-        items
-            .join(format!("tools-{}.item", slug_of(item)))
-            .display()
-            .to_string()
-    }
-
-    fn drop_part(&mut self, item: &str) {
-        let _ = fs::remove_file(self.part_path(item));
-    }
-
-    fn item_text(&mut self, item: &str) -> String {
-        let name = self.ship.q.exact("tools", item).into_iter().next();
-        name.and_then(|name| self.ship.words("tools", &name))
-            .unwrap_or_default()
-    }
-
-    fn queue_done(&mut self, item: &str, sha: &str) -> bool {
-        self.in_queue(item, &|name| {
-            ["done", "tools", name, sha].map(String::from).to_vec()
-        })
-    }
-
-    fn queue_part(&mut self, item: &str, file: &str, sha: &str) -> bool {
-        self.in_queue(item, &|name| {
-            ["replace", "tools", name, file, sha]
-                .map(String::from)
-                .to_vec()
-        })
-    }
-
-    fn joined(&mut self, item: &str) -> Option<String> {
-        self.ship.joined(item)
-    }
-
-    fn drop_joined(&mut self, item: &str) {
-        self.ship.drop_joined(item);
-    }
-
-    fn close_joins(&mut self, item: &str) -> Option<String> {
-        self.ship.close_joins(item)
-    }
-
-    fn open_joins(&mut self, item: &str) {
-        self.ship.open_joins(item);
-    }
-
-    fn item_parked(&mut self, item: &str) -> bool {
-        self.ship.q.find("tools", item, "parked", true).is_some()
-    }
-
-    fn queue_parked(&mut self, item: &str, why: &str) -> bool {
-        self.in_queue(item, &|name| {
-            ["park", "tools", name, why].map(String::from).to_vec()
-        })
-    }
-
-    fn changed_since(&mut self, sha: &str) -> Option<Vec<String>> {
-        let diff = self.git(
-            &self.tree(),
-            &[
-                "diff",
-                "--name-only",
-                "--no-renames",
-                &format!("--relative={}", self.own()),
-                sha,
-                "HEAD",
-            ],
-        );
-        diff.ok().then(|| Self::lines(&diff.stdout))
-    }
-
-    fn drop_tree(&mut self, branch: &str) {
-        let (repo, tree) = (self.ship.q.branch.repo.clone(), self.tree());
-        if tree.is_dir()
-            && !self.ok(
-                &repo,
-                &["worktree", "remove", "--force", &tree.display().to_string()],
-            )
-        {
-            let _ = fs::remove_dir_all(&tree);
-        }
-        self.git(&repo, &["worktree", "prune"]);
-        if !branch.is_empty() {
-            self.delete_branch(branch);
-        }
-    }
-
-    fn clean_tree(&mut self) {
-        let tree = self.tree();
-        if tree.is_dir() {
-            self.git(&tree, &["rebase", "--abort"]);
-            self.git(&tree, &["reset", "-q", "--hard"]);
-            self.git(&tree, &["clean", "-fdq"]);
-        }
-    }
-
-    fn keep_left(&mut self) {
+    fn keep_left(&self) {
         let tree = self.tree();
         if !tree.is_dir() {
             return;
@@ -533,13 +567,18 @@ impl LandWorld for Real {
             );
         }
     }
+}
 
-    fn delete_branch(&mut self, branch: &str) {
-        self.git(&self.ship.q.branch.repo, &["branch", "-q", "-D", branch]);
-    }
-
-    fn take_main(&mut self) -> Taken {
-        let repo = self.ship.q.branch.repo.clone();
+impl LandRebase for Real {
+    fn take_main(&self) -> Taken {
+        let (repo, work, lock_exists) = {
+            let ship = self.ship.borrow();
+            (
+                ship.q.branch.repo.clone(),
+                ship.work.clone(),
+                ship.state(SHIP_LOCK).exists(),
+            )
+        };
         let behind = self
             .out(&repo, &["rev-list", "--count", &format!("HEAD..{MAIN}")])
             .parse()
@@ -559,14 +598,14 @@ impl LandWorld for Real {
             return waits("the clone has commits of its own not on GitHub".to_string());
         }
         let before = self.out(&repo, &["rev-parse", "HEAD"]);
-        if !self.ship.state(SHIP_LOCK).exists() {
+        if !lock_exists {
             let own = self.own();
             self.hold_ship();
             let why = Notes {
-                q: &self.ship.q,
+                q: &self.ship.borrow().q,
                 dirs: &[format!("{own}/memory")],
                 main: MAIN,
-                tree: &self.ship.work.join(NOTES_TREE),
+                tree: &work.join(NOTES_TREE),
             }
             .to_main();
             self.let_go_ship();
@@ -619,18 +658,18 @@ impl LandWorld for Real {
         }
     }
 
-    fn rebase_on_main(&mut self) -> Option<Vec<String>> {
+    fn rebase_on_main(&self) -> Option<Vec<String>> {
         (!self.ok(&self.tree(), &["rebase", "-q", MAIN])).then(|| self.conflicts())
     }
 
-    fn stages(&mut self, path: &str) -> [String; 3] {
+    fn stages(&self, path: &str) -> [String; 3] {
         [1, 2, 3].map(|stage| {
             self.git(&self.in_tree(), &["show", &format!(":{stage}:./{path}")])
                 .stdout
         })
     }
 
-    fn merge(&mut self, base: &str, main: &str, item: &str) -> Option<String> {
+    fn merge(&self, base: &str, main: &str, item: &str) -> Option<String> {
         let dir = Process::temp_dir("pr-watch-clash");
         let files: Vec<String> = [main, base, item]
             .iter()
@@ -649,12 +688,13 @@ impl LandWorld for Real {
         ran.ok().then_some(ran.stdout)
     }
 
-    fn settle(&mut self, path: &str, text: &str) -> Option<Vec<String>> {
+    fn settle(&self, path: &str, text: &str) -> Option<Vec<String>> {
         let tools = self.in_tree();
         let _ = fs::write(tools.join(path), text);
         let on = self.ok(&tools, &["add", "--", path])
             && self
                 .ship
+                .borrow()
                 .q
                 .branch
                 .run_env(
@@ -667,21 +707,20 @@ impl LandWorld for Real {
         (!on).then(|| self.conflicts())
     }
 
-    fn give_up(&mut self) {
+    fn give_up(&self) {
         self.git(&self.tree(), &["rebase", "--abort"]);
     }
 
-    fn settle_clash(&mut self, branch: &str) -> Result<(), End> {
+    fn settle_clash(&self, branch: &str) -> Result<(), End> {
         let tree = self.tree();
-        let (start, tools, repo) = (
-            self.start,
-            self.ship.q.tools.clone(),
-            self.ship.q.branch.repo.clone(),
-        );
+        let (start, tools, repo) = {
+            let ship = self.ship.borrow();
+            (self.start, ship.q.tools.clone(), ship.q.branch.repo.clone())
+        };
         let sha = self.head(&tree.display().to_string());
         let fork = self.out(&tree, &["merge-base", MAIN, "HEAD"]);
         let name = self.tree_name();
-        let own = std::mem::replace(&mut self.ship.lane.fix, name);
+        let own = std::mem::replace(&mut self.ship.borrow_mut().lane.fix, name);
         let mut last = End::default();
         let mut session = |task: &str, label: &str| {
             last = start(
@@ -696,16 +735,18 @@ impl LandWorld for Real {
             );
             last.clone()
         };
+        let mut ship = self.ship.borrow_mut();
         let moved = Rebase::fix(
             &mut Clash {
-                w: &mut self.ship,
+                w: &mut ship,
                 session: &mut session,
             },
             &sha,
             MAIN,
             &fork,
         );
-        self.ship.lane.fix = own;
+        ship.lane.fix = own;
+        drop(ship);
         if !moved.is_empty() && self.logged(&tree, &["checkout", "-q", "-B", branch, &moved]) {
             return Ok(());
         }

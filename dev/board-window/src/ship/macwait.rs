@@ -1,4 +1,5 @@
-use super::World;
+use super::clock::Clock;
+use super::release::ShipRelease;
 use crate::progress::lines::Lines;
 use crate::whole::Whole;
 use crate::Error;
@@ -81,8 +82,8 @@ impl MacWait {
         )
     }
 
-    pub fn waiting(w: &mut dyn World, h: &mut Hold) -> Vec<MacWait> {
-        match w.mac_waits() {
+    pub fn waiting(release: &dyn ShipRelease, h: &mut Hold) -> Vec<MacWait> {
+        match release.mac_waits() {
             Ok(list) => {
                 h.told.clear();
                 list
@@ -90,7 +91,7 @@ impl MacWait {
             Err(why) => {
                 let why = why.to_string();
                 if h.told != why {
-                    w.say(&format!("  mac-waits: {why}: the runners go on as before"));
+                    release.say(&format!("  mac-waits: {why}: the runners go on as before"));
                 }
                 h.told = why;
                 vec![]
@@ -98,26 +99,26 @@ impl MacWait {
         }
     }
 
-    pub fn holds(w: &mut dyn World, h: &mut Hold, prefix: &str) -> bool {
-        let list = Self::waiting(w, h);
+    pub fn holds(release: &dyn ShipRelease, h: &mut Hold, prefix: &str) -> bool {
+        let list = Self::waiting(release, h);
         if !list.is_empty() {
             let line = Self::hold_line(&list, prefix);
             if line != h.said {
-                w.say(&line);
+                release.say(&line);
             }
             h.said = line;
             return true;
         }
         if !h.said.is_empty() {
-            w.say(&format!("{prefix}{GOES_ON}"));
+            release.say(&format!("{prefix}{GOES_ON}"));
             h.said.clear();
         }
         false
     }
 
-    pub fn hold_while(w: &mut dyn World, h: &mut Hold) {
-        while Self::holds(w, h, "  ") {
-            w.sleep(POLL);
+    pub fn hold_while(clock: &dyn Clock, release: &dyn ShipRelease, h: &mut Hold) {
+        while Self::holds(release, h, "  ") {
+            clock.sleep(POLL);
         }
     }
 }

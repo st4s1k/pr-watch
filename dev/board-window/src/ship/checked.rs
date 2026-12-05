@@ -1,3 +1,4 @@
+use super::release::ShipRelease;
 use super::{short, ShipWorld};
 
 #[derive(Debug, PartialEq)]
@@ -8,7 +9,7 @@ pub struct Checked {
 }
 
 impl Checked {
-    pub fn of(w: &mut dyn ShipWorld, sha: &str) -> Checked {
+    pub fn of(w: &dyn ShipWorld, release: &dyn ShipRelease, sha: &str) -> Checked {
         let log = w.log_of("syntax", sha);
         let mut bad = vec![];
         let mut said = String::new();
@@ -22,7 +23,7 @@ impl Checked {
             };
             let mut parsed = w.parse(&path, &text);
             if parsed.timed_out {
-                w.say(&format!(
+                release.say(&format!(
                     "  the parse check timed out on {path}: checking it once more"
                 ));
                 parsed = w.parse(&path, &text);
@@ -42,7 +43,7 @@ impl Checked {
         }
         w.write(&log, &said);
         let build = short(sha);
-        w.say(&if bad.is_empty() {
+        release.say(&if bad.is_empty() {
             format!("  {build} parses (the tests job tests its release)")
         } else {
             format!("  {build} does not parse: {}", bad.join(" "))

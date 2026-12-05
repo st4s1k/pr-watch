@@ -349,6 +349,10 @@ fn the_real_world_reads_head_seen_and_changed_on_a_real_git() {
             .display()
             .to_string()
     );
+
+    day.w.loud = false;
+    day.say("hello systems");
+    assert_eq!(day.w.said.borrow().as_slice(), ["hello systems"]);
 }
 
 #[test]

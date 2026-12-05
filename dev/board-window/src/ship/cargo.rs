@@ -1,5 +1,7 @@
+use super::clock::Clock;
 use super::lints::Lints;
 use super::process::Process;
+use super::release::ShipRelease;
 use super::{short, wait_for_room, ShipWorld};
 use crate::diskfull::DiskFull;
 use crate::program::Program;
@@ -251,7 +253,12 @@ impl Cargo<'_> {
             .collect()
     }
 
-    pub fn check(w: &mut dyn ShipWorld, sha: &str) -> Option<(Vec<String>, String)> {
+    pub fn check(
+        w: &dyn ShipWorld,
+        clock: &dyn Clock,
+        release: &dyn ShipRelease,
+        sha: &str,
+    ) -> Option<(Vec<String>, String)> {
         let files = w.changed(sha);
         let checks = Checks::of(&files);
         if checks.is_empty() {
@@ -259,29 +266,29 @@ impl Cargo<'_> {
         }
         let build = short(sha);
         if !w.fix_tree(sha) {
-            w.say(&format!(
+            release.say(&format!(
                 "  the fix folder could not be put at {build} for cargo: stopping"
             ));
             return None;
         }
         let log = w.log_of("cargo", sha);
         let bad = loop {
-            w.say(&format!("  {build} runs cargo"));
+            release.say(&format!("  {build} runs cargo"));
             let bad = w.cargo(sha, &log, &checks);
             if !Self::no_room(&bad) {
                 break bad;
             }
-            wait_for_room(w, sha);
+            wait_for_room(clock, release, sha);
         };
         if bad.first().is_some_and(|step| step == CARGO_MISSING) {
-            w.say(&format!("  cargo is not installed for {build}: stopping"));
+            release.say(&format!("  cargo is not installed for {build}: stopping"));
             return None;
         }
         if bad.is_empty() {
-            w.say(&format!("  {build} passes cargo"));
+            release.say(&format!("  {build} passes cargo"));
             return Some((vec![], String::new()));
         }
-        w.say(&format!("  {build} fails cargo: {}", bad.join(" ")));
+        release.say(&format!("  {build} fails cargo: {}", bad.join(" ")));
         Some((bad, log))
     }
 

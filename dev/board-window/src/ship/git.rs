@@ -1,0 +1,15 @@
+use super::Replayed;
+
+pub trait Git {
+    fn fetch(&self);
+    fn main_head(&self) -> String;
+    fn subject(&self, sha: &str) -> String;
+    fn newest_tag(&self) -> String;
+    fn changelog_at(&self, sha: &str) -> String;
+    fn shipped_since(&self, sha: &str) -> Vec<String>;
+    fn is_ancestor(&self, a: &str, b: &str) -> bool;
+    fn replay(&self, sha: &str) -> Replayed;
+    fn changed_in(&self, range: &str) -> Vec<String>;
+    fn push(&self, sha: &str) -> bool;
+    fn cut(&self, version: &str, sha: &str, behind: bool) -> bool;
+}

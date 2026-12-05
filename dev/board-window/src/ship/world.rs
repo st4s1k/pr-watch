@@ -1,7 +1,9 @@
 use super::cargo::{Cargo, Checks, Run};
 use super::clash::Clash;
+use super::clock::Clock;
 use super::flight::Flight;
 use super::freeze::Freeze;
+use super::git::Git;
 use super::hold::{LockWorld, Slot, Step};
 use super::lane::Lane;
 use super::leftovers::Leftovers;
@@ -9,12 +11,13 @@ use super::macwait::MacWait;
 use super::parsed::{Parsed, PARSE_SECONDS};
 use super::process::Process;
 use super::prw::Prw;
+use super::queue::ShipQueue;
 use super::queueby::QueueBy;
 use super::rebase::Rebase;
-use super::release::ReleaseCut;
+use super::release::{ReleaseCut, ShipRelease};
 use super::sessionend::SessionEnd;
 use super::suite::Suite;
-use super::{short, Commit, Replayed, ShipWorld, World, MAIN};
+use super::{short, Commit, Replayed, ShipJoins, ShipWorld, MAIN};
 use crate::buildsdisk::BuildsDisk;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::lanemark::LaneMark;
@@ -51,6 +54,7 @@ use crate::testsjob::bugworld::Bugs;
 use crate::Error;
 use jiff::{Timestamp, Zoned};
 use serde_json::Value;
+use std::cell::RefCell;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -70,9 +74,9 @@ pub struct Real {
     pub home: PathBuf,
     pub draw: fn(&Real, &str, &str) -> bool,
     pub loud: bool,
-    pub said: Vec<String>,
+    pub said: RefCell<Vec<String>>,
     pub answer: String,
-    locked: Option<(String, String)>,
+    locked: RefCell<Option<(String, String)>>,
 }
 
 impl Real {
@@ -96,9 +100,23 @@ impl Real {
             home,
             draw: Real::draw_again,
             loud: true,
-            said: vec![],
+            said: RefCell::new(vec![]),
             answer: String::new(),
-            locked: None,
+            locked: RefCell::new(None),
+        }
+    }
+
+    fn shell(&self) -> Real {
+        Real {
+            q: self.q.clone(),
+            lane: self.lane.clone(),
+            work: self.work.clone(),
+            home: self.home.clone(),
+            draw: self.draw,
+            loud: self.loud,
+            said: RefCell::new(vec![]),
+            answer: self.answer.clone(),
+            locked: RefCell::new(None),
         }
     }
 
@@ -292,7 +310,7 @@ impl Real {
             self.clash_flags(held),
         );
         let folder = self.lane.folder.clone();
-        let title = Flight::record_of(self, &folder, sha)
+        let title = Flight::record_of(self, self, &folder, sha)
             .and_then(|record| record.titles.into_iter().next())
             .unwrap_or_default();
         let mut waits = false;
@@ -358,7 +376,7 @@ impl Real {
         .ok()
     }
 
-    fn flaky(&mut self, sha: &str, tests: &[String]) {
+    fn flaky(&self, sha: &str, tests: &[String]) {
         let lines: Vec<String> = tests
             .iter()
             .map(|test| {
@@ -392,96 +410,58 @@ impl Real {
     }
 }
 
-impl World for Real {
-    fn hold(&mut self, what: &str, next: &str) {
-        self.take_lock(&self.state(LOCK), what, next, None);
-        self.locked = Some((what.to_string(), next.to_string()));
-    }
-
-    fn let_go(&mut self) {
-        if self.locked.take().is_some() {
-            let _ = fs::remove_dir_all(self.state(LOCK));
-        }
-    }
-
-    fn fetch(&mut self) {
-        self.quiet(&["fetch", "-q", "origin"]);
-    }
-
-    fn main_head(&mut self) -> String {
-        self.out(&["rev-parse", MAIN])
-    }
-
-    fn say(&mut self, line: &str) {
-        Self::line_out(&self.q.tools, &self.lane.tag, line, self.loud);
-        self.said.push(line.to_string());
-    }
-
-    fn sleep(&mut self, seconds: u64) {
+impl Clock for Real {
+    fn sleep(&self, seconds: u64) {
         std::thread::sleep(Duration::from_secs(seconds));
     }
 
-    fn subject(&mut self, sha: &str) -> String {
+    fn seconds(&self) -> i64 {
+        Timestamp::now().as_second()
+    }
+
+    fn tag_at(&self) -> i64 {
+        let tag = self.newest_tag();
+        if tag.is_empty() {
+            0
+        } else {
+            self.git(&["log", "-1", "--format=%ct", &tag])
+                .stdout
+                .trim()
+                .parse()
+                .unwrap_or(0)
+        }
+    }
+
+    fn gate_wait(&self) -> Option<i64> {
+        let held: Option<serde_json::Value> = fs::read_to_string(self.state("gate-held.json"))
+            .ok()
+            .and_then(|t| serde_json::from_str(&t).ok());
+        Freeze::gate_wait_in(held.as_ref(), &Zoned::now())
+    }
+}
+
+impl Git for Real {
+    fn fetch(&self) {
+        self.quiet(&["fetch", "-q", "origin"]);
+    }
+
+    fn main_head(&self) -> String {
+        self.out(&["rev-parse", MAIN])
+    }
+
+    fn subject(&self, sha: &str) -> String {
         self.out(&["log", "-1", "--format=%s", sha])
     }
 
-    fn queue_parked(
-        &mut self,
-        names: &[String],
-        why: &str,
-        build: &str,
-    ) -> Option<(String, String)> {
-        let folder = self.lane.folder.clone();
-        let name = names
-            .iter()
-            .find_map(|n| self.q.find(&folder, n, "queued", false))?;
-        let title = self.q.title_in(&folder, &name, "queued");
-        let slug = slug_of(&title);
-        let note = if build == "-" {
-            why.to_string()
-        } else {
-            format!("{why}; its build is refs/parked/{slug} ({build})")
-        };
-        let note = if folder == "tests" {
-            format!("{note}; the maintainer decides")
-        } else {
-            note
-        };
-        match queuedir::run_on(&self.q, &["park".to_string(), folder, name, note]) {
-            Ok(_) => Some((title, slug)),
-            Err(refused) => {
-                self.say(&format!("  {refused}"));
-                None
-            }
-        }
-    }
-
-    fn mark_parked(&mut self, slug: &str, sha: &str) {
-        self.git(&["update-ref", &format!("refs/parked/{slug}"), sha]);
-    }
-
-    fn shipped(&mut self, sha: &str) {
-        if let Err(why) = LaneMark::run(
-            &self.q.tools,
-            &[
-                self.lane.marks.clone(),
-                "shipped".to_string(),
-                sha.to_string(),
-            ],
-        ) {
-            self.say(&format!("  the last shipped sha was not kept: {why}"));
-        }
-    }
-
-    fn newest_tag(&mut self) -> String {
+    fn newest_tag(&self) -> String {
         newest_release(&self.q.branch.repo)
     }
 
-    fn changelog_at(&mut self, sha: &str) -> String {
+    fn changelog_at(&self, sha: &str) -> String {
         self.git(&["show", &format!("{sha}:CHANGELOG.md")]).stdout
     }
 
-    fn shipped_since(&mut self, sha: &str) -> Vec<String> {
+    fn shipped_since(&self, sha: &str) -> Vec<String> {
         let tag = self.newest_tag();
         let files = if tag.is_empty() {
             self.out(&["ls-tree", "-r", "--name-only", sha])
@@ -495,22 +475,33 @@ impl World for Real {
             .collect()
     }
 
-    fn kind_left(&mut self) -> String {
-        fs::read_to_string(self.state(KIND))
-            .unwrap_or_default()
-            .trim()
-            .to_string()
+    fn is_ancestor(&self, a: &str, b: &str) -> bool {
+        self.git(&["merge-base", "--is-ancestor", a, b]).ok()
     }
 
-    fn keep_kind(&mut self, kind: &str) {
-        let _ = if kind.is_empty() {
-            fs::remove_file(self.state(KIND))
-        } else {
-            fs::write(self.state(KIND), format!("{kind}\n"))
-        };
+    fn replay(&self, sha: &str) -> Replayed {
+        let ship = self.ship_tree();
+        {
+            let mut tmp = self.shell();
+            let out = tmp.replay_in(&ship, sha, MAIN, "", true);
+            self.said.borrow_mut().extend(tmp.said.into_inner());
+            out
+        }
     }
 
-    fn cut(&mut self, version: &str, sha: &str, behind: bool) -> bool {
+    fn changed_in(&self, range: &str) -> Vec<String> {
+        self.out(&["diff", "--name-only", range])
+            .lines()
+            .filter(|l| !l.is_empty())
+            .map(String::from)
+            .collect()
+    }
+
+    fn push(&self, sha: &str) -> bool {
+        self.quiet(&["push", "-q", "origin", &format!("{sha}:main")])
+    }
+
+    fn cut(&self, version: &str, sha: &str, behind: bool) -> bool {
         let lock = self.state(LOCK);
         if fs::read_to_string(lock.join("pid"))
             .is_ok_and(|pid| pid.trim() == std::process::id().to_string())
@@ -583,103 +574,44 @@ impl World for Real {
             );
         script.status().is_ok_and(|s| s.success())
     }
+}
 
-    fn keep_failed(&mut self, version: &str) -> String {
-        ReleaseCut::keep_failed(&self.release_log(version), jiff::Timestamp::now())
-            .display()
-            .to_string()
-    }
-
-    fn mac_waits(&mut self) -> Result<Vec<MacWait>, Error> {
-        MacWait::list_of(&Prw::ask(
-            &Prw::path(&self.q.tools),
-            &["mac-waits", "--json"],
-            ASK_LIMIT,
-        )?)
-    }
-
-    fn is_ancestor(&mut self, a: &str, b: &str) -> bool {
-        self.git(&["merge-base", "--is-ancestor", a, b]).ok()
-    }
-
-    fn replay(&mut self, sha: &str) -> Replayed {
-        let ship = self.ship_tree();
-        self.replay_in(&ship, sha, MAIN, "", true)
-    }
-
-    fn wait_for_source(&mut self) -> bool {
-        let Some((what, next)) = self.locked.clone() else {
-            return true;
+impl ShipQueue for Real {
+    fn queue_parked(&self, names: &[String], why: &str, build: &str) -> Option<(String, String)> {
+        let folder = self.lane.folder.clone();
+        let name = names
+            .iter()
+            .find_map(|n| self.q.find(&folder, n, "queued", false))?;
+        let title = self.q.title_in(&folder, &name, "queued");
+        let slug = slug_of(&title);
+        let note = if build == "-" {
+            why.to_string()
+        } else {
+            format!("{why}; its build is refs/parked/{slug} ({build})")
         };
-        self.let_go();
-        loop {
-            World::sleep(self, ROOM_LOOK);
-            if StopAll::stops_now(&fs::read_to_string(self.state(STOPPED)).unwrap_or_default()) {
-                return false;
-            }
-            let (tools, lane) = (
-                self.q.tools.clone(),
-                Lane::state_of(&self.lane.env).to_string(),
-            );
-            if GateAsk::has_room_at(&tools, &lane, &mut |line| World::say(self, line)) {
-                break;
+        let note = if folder == "tests" {
+            format!("{note}; the maintainer decides")
+        } else {
+            note
+        };
+        match queuedir::run_on(&self.q, &["park".to_string(), folder, name, note]) {
+            Ok(_) => Some((title, slug)),
+            Err(refused) => {
+                self.say(&format!("  {refused}"));
+                None
             }
         }
-        self.hold(&what, &next);
-        true
     }
 
-    fn changed_in(&mut self, range: &str) -> Vec<String> {
-        self.out(&["diff", "--name-only", range])
-            .lines()
-            .filter(|l| !l.is_empty())
-            .map(String::from)
-            .collect()
+    fn mark_parked(&self, slug: &str, sha: &str) {
+        self.git(&["update-ref", &format!("refs/parked/{slug}"), sha]);
     }
 
-    fn free_cargo(&mut self, sha: &str, checks: &Checks) -> (Vec<String>, String) {
-        let log = DevHome::of(&self.q.tools)
-            .join("sessions")
-            .join(format!("cargo-{}.log", short(sha)));
-        let first = Cargo::slots_in(&Cargo::home())[0].clone();
-        self.say(&format!("  {} waits for the cargo lock", short(sha)));
-        let _slot = self.take_slot(
-            &first,
-            &format!("cargo checks of {}", short(sha)),
-            "runs its cargo checks",
-            Some(&log),
-        );
-        self.say(&format!("  {} runs cargo (fmt, clippy)", short(sha)));
-        let bad = Cargo {
-            root: &Cargo::rust_root(&self.work.join("ship")),
-            log: &log,
-            program: &Program::cargo(),
-        }
-        .free(checks);
-        (bad, log.display().to_string())
-    }
-
-    fn push(&mut self, sha: &str) -> bool {
-        self.quiet(&["push", "-q", "origin", &format!("{sha}:main")])
-    }
-
-    fn flight(&mut self, folder: &str) -> Option<Flight> {
-        serde_json::from_str(&fs::read_to_string(self.flight_file(folder)).ok()?).ok()
-    }
-
-    fn set_flight(&mut self, folder: &str, record: Option<&Flight>) {
-        let file = self.flight_file(folder);
-        let _ = match record.and_then(|r| serde_json::to_string(r).ok()) {
-            Some(line) => fs::write(file, format!("{line}\n")),
-            None => fs::remove_file(file),
-        };
-    }
-
-    fn queued_as(&mut self, folder: &str, title: &str) -> bool {
+    fn queued_as(&self, folder: &str, title: &str) -> bool {
         self.q.exact(folder, title).len() == 1
     }
 
-    fn not_last_part(&mut self, folder: &str, title: &str, ahead: u32) -> bool {
+    fn not_last_part(&self, folder: &str, title: &str, ahead: u32) -> bool {
         let names = self.q.exact(folder, title);
         let [name] = names.as_slice() else {
             return false;
@@ -693,214 +625,7 @@ impl World for Real {
         }
     }
 
-    fn queued_now(&mut self, folder: &str) -> Option<Vec<String>> {
-        let _ = files::with_lock(&self.state("queue-folder.lock.d"), || {
-            self.q.branch.git(&["fetch", "-q", "origin", BRANCH])
-        });
-        let listed = self.q.branch.git(&[
-            "ls-tree",
-            "--name-only",
-            &format!("origin/{BRANCH}"),
-            &format!("{folder}/"),
-        ]);
-        if !listed.ok() {
-            return None;
-        }
-        let pushed: Vec<String> = self
-            .flight(folder)
-            .filter(|f| f.pushed)
-            .map_or(vec![], |f| {
-                f.titles
-                    .iter()
-                    .flat_map(|t| self.q.exact(folder, t))
-                    .collect()
-            });
-        let stems = listed
-            .stdout
-            .lines()
-            .filter(|name| {
-                Path::new(name)
-                    .extension()
-                    .is_some_and(|e| e == "item" || e == "json")
-            })
-            .filter_map(|name| {
-                let file = name.rsplit('/').next()?;
-                Some(file.rsplit_once('.')?.0.to_string())
-            });
-        Some(stems.filter(|id| !pushed.contains(id)).collect())
-    }
-
-    fn unmet_needs(&mut self, folder: &str) -> Vec<String> {
-        let queue = &self.q.pairs.root;
-        let mut kept = Kept::default();
-        let found: Vec<_> = items::folder(&mut kept, queue, folder)
-            .rows
-            .into_iter()
-            .map(|(item, ..)| item)
-            .collect();
-        if !found.iter().any(|item| !item.needs.is_empty()) {
-            return vec![];
-        }
-        let known = known(&mut kept, queue);
-        let done = |id: &str| known.get(id).is_some_and(|(_, at)| *at == At::Done);
-        found
-            .into_iter()
-            .filter(|item| {
-                !parts::unmet(&item.needs, done, |id| {
-                    text_in(&mut kept, queue, &known, id)
-                })
-                .is_empty()
-            })
-            .map(|item| item.id)
-            .collect()
-    }
-
-    fn held_by_hand(&mut self, folder: &str) -> Vec<String> {
-        let state = DevHome::of(&self.q.tools).join("state");
-        let mut kept = Kept::default();
-        let found: Vec<_> = items::folder(&mut kept, &self.q.pairs.root, folder)
-            .rows
-            .into_iter()
-            .map(|(item, ..)| item)
-            .collect();
-        let paused = Holds::read(&state).paused;
-        if paused.contains_key(ALL) || paused.contains_key(&id_of(folder)) {
-            return found.into_iter().map(|item| item.id).collect();
-        }
-        let mark = LaneMark::pause_here(&state, folder);
-        let mark = mark.trim();
-        let lane = Lane::state_of(folder);
-        let turn = Order::saved_turn(&mut kept, &state, folder, lane);
-        let picks = Order {
-            items: &found,
-            turn,
-            now: Timestamp::now(),
-        }
-        .picks();
-        let at = picks
-            .iter()
-            .position(|&i| !mark.is_empty() && found[i].id == mark);
-        at.map_or(vec![], |at| {
-            picks[at..].iter().map(|&i| found[i].id.clone()).collect()
-        })
-    }
-
-    fn freeze(&mut self, folder: &str) -> Option<Vec<String>> {
-        let record: Value =
-            serde_json::from_str(&fs::read_to_string(self.freeze_file(folder)).ok()?).ok()?;
-        record.get("freeze")?.as_array().map(|ids| {
-            ids.iter()
-                .filter_map(|id| id.as_str().map(String::from))
-                .collect()
-        })
-    }
-
-    fn keep_freeze(&mut self, folder: &str, ids: &[String]) {
-        let _ = files::update_record(&self.freeze_file(folder), |record| {
-            record.insert("freeze".into(), ids.into());
-        });
-    }
-
-    fn suite(&mut self, sha: &str) -> Suite {
-        testsjob::world::Real::at(&self.q.tools).release_suite(sha)
-    }
-
-    fn queue_failures(&mut self, sha: &str, log: &str, failed: &[String]) -> Vec<String> {
-        let tag = format!("main {}", short(sha));
-        Failed::queue_bugs(
-            &mut testsjob::world::Real::at(&self.q.tools),
-            &tag,
-            log,
-            failed,
-        );
-        let tests: Vec<String> = failed.iter().map(|line| Failed::of(line).test).collect();
-        self.q
-            .pairs
-            .in_dir("tests")
-            .into_iter()
-            .filter(|item| {
-                let text = text_of(item, &self.q.pairs.md(item));
-                tests.iter().any(|test| Failed::matches_text(test, &text))
-            })
-            .map(|item| item.id)
-            .collect()
-    }
-
-    fn mark_high(&mut self, folder: &str, ids: &[String]) {
-        let q = &self.q;
-        let priorities = Priorities::of(q);
-        let _ = priorities.locked(|| {
-            for id in ids {
-                if let Ok(title) = priorities.put(Priority::High, folder, id, "release") {
-                    priorities.say(Priority::High, folder, &title, "the release");
-                }
-            }
-            q.branch.save("priority high: the release's fixes")
-        });
-    }
-
-    fn parked_text(&mut self, folder: &str, id: &str) -> Option<(String, String)> {
-        let item = self
-            .q
-            .pairs
-            .in_dir(&format!("parked/{folder}"))
-            .into_iter()
-            .find(|item| item.id == id)?;
-        Some((item.title.clone(), text_of(&item, &self.q.pairs.md(&item))))
-    }
-
-    fn queued_text(&mut self, folder: &str, id: &str) -> Option<(String, String)> {
-        let item = self
-            .q
-            .pairs
-            .in_dir(folder)
-            .into_iter()
-            .find(|item| item.id == id)?;
-        Some((item.title.clone(), text_of(&item, &self.q.pairs.md(&item))))
-    }
-
-    fn test_passes(&mut self, sha: &str, tests: &[String]) -> bool {
-        testsjob::world::Real::at(&self.q.tools).test_passes(sha, tests)
-    }
-
-    fn write_topic(&mut self, name: &str, text: &str) -> bool {
-        let file = DevHome::of(&self.q.tools)
-            .join("topics")
-            .join(format!("{name}.md"));
-        let _ = fs::create_dir_all(DevHome::of(&self.q.tools).join("topics"));
-        let made = fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(file);
-        made.and_then(|mut file| file.write_all(text.as_bytes()))
-            .is_ok()
-    }
-
-    fn gate_wait(&mut self) -> Option<i64> {
-        let held: Option<serde_json::Value> = fs::read_to_string(self.state("gate-held.json"))
-            .ok()
-            .and_then(|t| serde_json::from_str(&t).ok());
-        Freeze::gate_wait_in(held.as_ref(), &Zoned::now())
-    }
-
-    fn tag_at(&mut self) -> i64 {
-        let tag = self.newest_tag();
-        if tag.is_empty() {
-            0
-        } else {
-            self.git(&["log", "-1", "--format=%ct", &tag])
-                .stdout
-                .trim()
-                .parse()
-                .unwrap_or(0)
-        }
-    }
-
-    fn seconds(&mut self) -> i64 {
-        Timestamp::now().as_second()
-    }
-
-    fn queue_done(&mut self, folder: &str, title: &str, sha: &str) -> String {
+    fn queue_done(&self, folder: &str, title: &str, sha: &str) -> String {
         let names = self.q.exact(folder, title);
         let [name] = names.as_slice() else {
             let why = if names.is_empty() {
@@ -941,10 +666,326 @@ impl World for Real {
             }
         }
     }
+    fn queued_now(&self, folder: &str) -> Option<Vec<String>> {
+        let _ = files::with_lock(&self.state("queue-folder.lock.d"), || {
+            self.q.branch.git(&["fetch", "-q", "origin", BRANCH])
+        });
+        let listed = self.q.branch.git(&[
+            "ls-tree",
+            "--name-only",
+            &format!("origin/{BRANCH}"),
+            &format!("{folder}/"),
+        ]);
+        if !listed.ok() {
+            return None;
+        }
+        let pushed: Vec<String> = self
+            .flight(folder)
+            .filter(|f| f.pushed)
+            .map_or(vec![], |f| {
+                f.titles
+                    .iter()
+                    .flat_map(|t| self.q.exact(folder, t))
+                    .collect()
+            });
+        let stems = listed
+            .stdout
+            .lines()
+            .filter(|name| {
+                Path::new(name)
+                    .extension()
+                    .is_some_and(|e| e == "item" || e == "json")
+            })
+            .filter_map(|name| {
+                let file = name.rsplit('/').next()?;
+                Some(file.rsplit_once('.')?.0.to_string())
+            });
+        Some(stems.filter(|id| !pushed.contains(id)).collect())
+    }
+
+    fn unmet_needs(&self, folder: &str) -> Vec<String> {
+        let queue = &self.q.pairs.root;
+        let mut kept = Kept::default();
+        let found: Vec<_> = items::folder(&mut kept, queue, folder)
+            .rows
+            .into_iter()
+            .map(|(item, ..)| item)
+            .collect();
+        if !found.iter().any(|item| !item.needs.is_empty()) {
+            return vec![];
+        }
+        let known = known(&mut kept, queue);
+        let done = |id: &str| known.get(id).is_some_and(|(_, at)| *at == At::Done);
+        found
+            .into_iter()
+            .filter(|item| {
+                !parts::unmet(&item.needs, done, |id| {
+                    text_in(&mut kept, queue, &known, id)
+                })
+                .is_empty()
+            })
+            .map(|item| item.id)
+            .collect()
+    }
+
+    fn held_by_hand(&self, folder: &str) -> Vec<String> {
+        let state = DevHome::of(&self.q.tools).join("state");
+        let mut kept = Kept::default();
+        let found: Vec<_> = items::folder(&mut kept, &self.q.pairs.root, folder)
+            .rows
+            .into_iter()
+            .map(|(item, ..)| item)
+            .collect();
+        let paused = Holds::read(&state).paused;
+        if paused.contains_key(ALL) || paused.contains_key(&id_of(folder)) {
+            return found.into_iter().map(|item| item.id).collect();
+        }
+        let mark = LaneMark::pause_here(&state, folder);
+        let mark = mark.trim();
+        let lane = Lane::state_of(folder);
+        let turn = Order::saved_turn(&mut kept, &state, folder, lane);
+        let picks = Order {
+            items: &found,
+            turn,
+            now: Timestamp::now(),
+        }
+        .picks();
+        let at = picks
+            .iter()
+            .position(|&i| !mark.is_empty() && found[i].id == mark);
+        at.map_or(vec![], |at| {
+            picks[at..].iter().map(|&i| found[i].id.clone()).collect()
+        })
+    }
+
+    fn freeze(&self, folder: &str) -> Option<Vec<String>> {
+        let record: Value =
+            serde_json::from_str(&fs::read_to_string(self.freeze_file(folder)).ok()?).ok()?;
+        record.get("freeze")?.as_array().map(|ids| {
+            ids.iter()
+                .filter_map(|id| id.as_str().map(String::from))
+                .collect()
+        })
+    }
+
+    fn keep_freeze(&self, folder: &str, ids: &[String]) {
+        let _ = files::update_record(&self.freeze_file(folder), |record| {
+            record.insert("freeze".into(), ids.into());
+        });
+    }
+
+    fn mark_high(&self, folder: &str, ids: &[String]) {
+        let q = &self.q;
+        let priorities = Priorities::of(q);
+        let _ = priorities.locked(|| {
+            for id in ids {
+                if let Ok(title) = priorities.put(Priority::High, folder, id, "release") {
+                    priorities.say(Priority::High, folder, &title, "the release");
+                }
+            }
+            q.branch.save("priority high: the release's fixes")
+        });
+    }
+
+    fn queue_failures(&self, sha: &str, log: &str, failed: &[String]) -> Vec<String> {
+        let tag = format!("main {}", short(sha));
+        Failed::queue_bugs(
+            &mut testsjob::world::Real::at(&self.q.tools),
+            &tag,
+            log,
+            failed,
+        );
+        let tests: Vec<String> = failed.iter().map(|line| Failed::of(line).test).collect();
+        self.q
+            .pairs
+            .in_dir("tests")
+            .into_iter()
+            .filter(|item| {
+                let text = text_of(item, &self.q.pairs.md(item));
+                tests.iter().any(|test| Failed::matches_text(test, &text))
+            })
+            .map(|item| item.id)
+            .collect()
+    }
+
+    fn parked_text(&self, folder: &str, id: &str) -> Option<(String, String)> {
+        let item = self
+            .q
+            .pairs
+            .in_dir(&format!("parked/{folder}"))
+            .into_iter()
+            .find(|item| item.id == id)?;
+        Some((item.title.clone(), text_of(&item, &self.q.pairs.md(&item))))
+    }
+
+    fn queued_text(&self, folder: &str, id: &str) -> Option<(String, String)> {
+        let item = self
+            .q
+            .pairs
+            .in_dir(folder)
+            .into_iter()
+            .find(|item| item.id == id)?;
+        Some((item.title.clone(), text_of(&item, &self.q.pairs.md(&item))))
+    }
+
+    fn write_topic(&self, name: &str, text: &str) -> bool {
+        let file = DevHome::of(&self.q.tools)
+            .join("topics")
+            .join(format!("{name}.md"));
+        let _ = fs::create_dir_all(DevHome::of(&self.q.tools).join("topics"));
+        let made = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(file);
+        made.and_then(|mut file| file.write_all(text.as_bytes()))
+            .is_ok()
+    }
+}
+
+impl ShipRelease for Real {
+    fn hold(&self, what: &str, next: &str) {
+        self.take_lock(&self.state(LOCK), what, next, None);
+        *self.locked.borrow_mut() = Some((what.to_string(), next.to_string()));
+    }
+
+    fn let_go(&self) {
+        if self.locked.borrow_mut().take().is_some() {
+            let _ = fs::remove_dir_all(self.state(LOCK));
+        }
+    }
+
+    fn say(&self, line: &str) {
+        Self::line_out(&self.q.tools, &self.lane.tag, line, self.loud);
+        self.said.borrow_mut().push(line.to_string());
+    }
+
+    fn shipped(&self, sha: &str) {
+        if let Err(why) = LaneMark::run(
+            &self.q.tools,
+            &[
+                self.lane.marks.clone(),
+                "shipped".to_string(),
+                sha.to_string(),
+            ],
+        ) {
+            self.say(&format!("  the last shipped sha was not kept: {why}"));
+        }
+    }
+
+    fn kind_left(&self) -> String {
+        fs::read_to_string(self.state(KIND))
+            .unwrap_or_default()
+            .trim()
+            .to_string()
+    }
+
+    fn keep_kind(&self, kind: &str) {
+        let _ = if kind.is_empty() {
+            fs::remove_file(self.state(KIND))
+        } else {
+            fs::write(self.state(KIND), format!("{kind}\n"))
+        };
+    }
+
+    fn keep_failed(&self, version: &str) -> String {
+        ReleaseCut::keep_failed(&self.release_log(version), jiff::Timestamp::now())
+            .display()
+            .to_string()
+    }
+
+    fn mac_waits(&self) -> Result<Vec<MacWait>, Error> {
+        MacWait::list_of(&Prw::ask(
+            &Prw::path(&self.q.tools),
+            &["mac-waits", "--json"],
+            ASK_LIMIT,
+        )?)
+    }
+
+    fn wait_for_source(&self) -> bool {
+        let Some((what, next)) = self.locked.borrow().clone() else {
+            return true;
+        };
+        self.let_go();
+        loop {
+            Clock::sleep(self, ROOM_LOOK);
+            if StopAll::stops_now(&fs::read_to_string(self.state(STOPPED)).unwrap_or_default()) {
+                return false;
+            }
+            let (tools, lane) = (
+                self.q.tools.clone(),
+                Lane::state_of(&self.lane.env).to_string(),
+            );
+            if GateAsk::has_room_at(&tools, &lane, &mut |line| ShipRelease::say(self, line)) {
+                break;
+            }
+        }
+        self.hold(&what, &next);
+        true
+    }
+
+    fn free_cargo(&self, sha: &str, checks: &Checks) -> (Vec<String>, String) {
+        let log = DevHome::of(&self.q.tools)
+            .join("sessions")
+            .join(format!("cargo-{}.log", short(sha)));
+        let first = Cargo::slots_in(&Cargo::home())[0].clone();
+        self.say(&format!("  {} waits for the cargo lock", short(sha)));
+        let _slot = self.take_slot(
+            &first,
+            &format!("cargo checks of {}", short(sha)),
+            "runs its cargo checks",
+            Some(&log),
+        );
+        self.say(&format!("  {} runs cargo (fmt, clippy)", short(sha)));
+        let bad = Cargo {
+            root: &Cargo::rust_root(&self.work.join("ship")),
+            log: &log,
+            program: &Program::cargo(),
+        }
+        .free(checks);
+        (bad, log.display().to_string())
+    }
+
+    fn flight(&self, folder: &str) -> Option<Flight> {
+        serde_json::from_str(&fs::read_to_string(self.flight_file(folder)).ok()?).ok()
+    }
+
+    fn set_flight(&self, folder: &str, record: Option<&Flight>) {
+        let file = self.flight_file(folder);
+        let _ = match record.and_then(|r| serde_json::to_string(r).ok()) {
+            Some(line) => fs::write(file, format!("{line}\n")),
+            None => fs::remove_file(file),
+        };
+    }
+
+    fn suite(&self, sha: &str) -> Suite {
+        testsjob::world::Real::at(&self.q.tools).release_suite(sha)
+    }
+
+    fn test_passes(&self, sha: &str, tests: &[String]) -> bool {
+        testsjob::world::Real::at(&self.q.tools).test_passes(sha, tests)
+    }
+}
+
+impl ShipJoins for Real {
+    fn joined(&self, title: &str) -> Option<String> {
+        Joined::of(&DevHome::of(&self.q.tools).join("state"), title)
+    }
+
+    fn drop_joined(&self, title: &str) {
+        Joined::drop(&DevHome::of(&self.q.tools).join("state"), title);
+    }
+
+    fn close_joins(&self, title: &str) -> Option<String> {
+        Joined::close(&DevHome::of(&self.q.tools).join("state"), title)
+    }
+
+    fn open_joins(&self, title: &str) {
+        Joined::open(&DevHome::of(&self.q.tools).join("state"), title);
+    }
 }
 
 impl ShipWorld for Real {
-    fn is_commit(&mut self, sha: &str) -> bool {
+    fn is_commit(&self, sha: &str) -> bool {
         (4..=40).contains(&sha.len())
             && sha.bytes().all(|b| b.is_ascii_hexdigit())
             && self
@@ -952,7 +993,7 @@ impl ShipWorld for Real {
                 .ok()
     }
 
-    fn changed(&mut self, sha: &str) -> Vec<String> {
+    fn changed(&self, sha: &str) -> Vec<String> {
         self.out(&["diff", "--name-only", &format!("{MAIN}...{sha}")])
             .lines()
             .filter(|l| !l.is_empty())
@@ -960,21 +1001,21 @@ impl ShipWorld for Real {
             .collect()
     }
 
-    fn file_at(&mut self, sha: &str, path: &str) -> Option<String> {
+    fn file_at(&self, sha: &str, path: &str) -> Option<String> {
         let shown = self.git(&["show", &format!("{sha}:{path}")]);
         shown.ok().then_some(shown.stdout)
     }
 
-    fn parse(&mut self, path: &str, text: &str) -> Parsed {
+    fn parse(&self, path: &str, text: &str) -> Parsed {
         Parsed::of_file(path, text, Duration::from_secs(PARSE_SECONDS))
     }
 
-    fn write(&mut self, path: &str, text: &str) {
+    fn write(&self, path: &str, text: &str) {
         let _ = Path::new(path).parent().map(fs::create_dir_all);
         let _ = fs::write(path, text);
     }
 
-    fn log_of(&mut self, kind: &str, sha: &str) -> String {
+    fn log_of(&self, kind: &str, sha: &str) -> String {
         DevHome::of(&self.q.tools)
             .join("sessions")
             .join(format!("{kind}-{}.log", short(sha)))
@@ -982,7 +1023,7 @@ impl ShipWorld for Real {
             .to_string()
     }
 
-    fn fix_tree(&mut self, sha: &str) -> bool {
+    fn fix_tree(&self, sha: &str) -> bool {
         let fix = self.fix();
         if let Some((branch, _)) = self
             .q
@@ -996,7 +1037,7 @@ impl ShipWorld for Real {
         self.tree_at(&fix, sha) && self.q.branch.run(&fix, &["clean", "-fdq"], "").ok()
     }
 
-    fn cargo(&mut self, sha: &str, log: &str, checks: &Checks) -> Vec<String> {
+    fn cargo(&self, sha: &str, log: &str, checks: &Checks) -> Vec<String> {
         let (fix, tools, build) = (self.fix(), self.q.tools.clone(), short(sha));
         let lock = Cargo::slots_in(&Cargo::home())[0].clone();
         let (sweeper, builds) = (Cargo::home(), BuildsDisk::here().mount().to_path_buf());
@@ -1034,7 +1075,7 @@ impl ShipWorld for Real {
         bad
     }
 
-    fn base_commits(&mut self, sha: &str) -> Vec<Commit> {
+    fn base_commits(&self, sha: &str) -> Vec<Commit> {
         let log = self.out(&[
             "log",
             "--reverse",
@@ -1050,14 +1091,14 @@ impl ShipWorld for Real {
         log.lines().filter_map(commit).collect()
     }
 
-    fn names_item(&mut self, subject: &str) -> bool {
+    fn names_item(&self, subject: &str) -> bool {
         self.q
             .items_in("queued", &self.lane.folder)
             .iter()
             .any(|item| same_title(&item.title, subject))
     }
 
-    fn item_text(&mut self, title: &str) -> Option<String> {
+    fn item_text(&self, title: &str) -> Option<String> {
         let names = self.q.exact(&self.lane.folder, title);
         let [name] = names.as_slice() else {
             return None;
@@ -1065,7 +1106,7 @@ impl ShipWorld for Real {
         self.words(&self.lane.folder, name)
     }
 
-    fn item_done(&mut self, title: &str, sha: &str) -> bool {
+    fn item_done(&self, title: &str, sha: &str) -> bool {
         let shas = self.q.shipped_shas(&self.lane.folder, title);
         if shas.is_empty() {
             return false;
@@ -1075,13 +1116,13 @@ impl ShipWorld for Real {
             || (!cherry.is_empty() && !cherry.contains('+'))
     }
 
-    fn parked_slug(&mut self, title: &str) -> Option<String> {
+    fn parked_slug(&self, title: &str) -> Option<String> {
         self.q
             .find(&self.lane.folder, title, "parked", true)
             .map(|_| slug_of(title))
     }
 
-    fn bugs_queued(&mut self) -> usize {
+    fn bugs_queued(&self) -> usize {
         if std::env::var("LIFTED").is_ok_and(|lifted| lifted == "1") {
             return 0;
         }
@@ -1098,24 +1139,8 @@ impl ShipWorld for Real {
         count
     }
 
-    fn joined(&mut self, title: &str) -> Option<String> {
-        Joined::of(&DevHome::of(&self.q.tools).join("state"), title)
-    }
-
-    fn drop_joined(&mut self, title: &str) {
-        Joined::drop(&DevHome::of(&self.q.tools).join("state"), title);
-    }
-
-    fn close_joins(&mut self, title: &str) -> Option<String> {
-        Joined::close(&DevHome::of(&self.q.tools).join("state"), title)
-    }
-
-    fn open_joins(&mut self, title: &str) {
-        Joined::open(&DevHome::of(&self.q.tools).join("state"), title);
-    }
-
     fn fix_session(
-        &mut self,
+        &self,
         prompt: &str,
         retry: bool,
         sha: &str,
@@ -1138,16 +1163,16 @@ impl ShipWorld for Real {
             part.args(["--started", &self.answer]);
         }
         part.env("PRW_SESSION_LOOP", std::process::id().to_string());
-        let look = |w: &mut Real| {
-            if !over.exists() && Flight::item_ended(w, sha, title, seen).is_some() {
+        let look = || {
+            if !over.exists() && Flight::item_ended(self, sha, title, seen).is_some() {
                 let _ = fs::write(&over, "");
             }
         };
-        look(self);
+        look();
         let status = part.spawn().ok().and_then(|mut child| loop {
             match Process::ended_within(&mut child, LOOK) {
                 super::process::WaitEnd::Ended(ended) => break ended,
-                super::process::WaitEnd::Running => look(self),
+                super::process::WaitEnd::Running => look(),
             }
         });
         let json = fs::read_to_string(&end)

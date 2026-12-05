@@ -1,13 +1,26 @@
 #![allow(dead_code)]
 
-use prw_dev::ship::cargo::Checks;
+use prw_dev::ship::cargo::{Cargo, Checks};
+use prw_dev::ship::checked::Checked;
+use prw_dev::ship::clock::Clock;
+use prw_dev::ship::covered::Covered;
 use prw_dev::ship::flight::Flight;
-use prw_dev::ship::macwait::MacWait;
+use prw_dev::ship::freeze::Freeze;
+use prw_dev::ship::git::Git;
+use prw_dev::ship::lane::Lane;
+use prw_dev::ship::macwait::{Hold, MacWait};
+use prw_dev::ship::park::Park;
 use prw_dev::ship::parsed::Parsed;
+use prw_dev::ship::push::{Landing, Push};
+use prw_dev::ship::queue::ShipQueue;
+use prw_dev::ship::release::{ReleaseCut, ShipRelease};
 use prw_dev::ship::sessionend::SessionEnd;
-use prw_dev::ship::suite::Suite;
-use prw_dev::ship::{Commit, Replayed, ShipWorld, World};
+use prw_dev::ship::shipped::Shipped;
+use prw_dev::ship::shipping::Shipping;
+use prw_dev::ship::suite::{Outcome, Suite};
+use prw_dev::ship::{Commit, Replayed, ShipJoins, ShipWorld};
 use prw_dev::Error;
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
@@ -182,310 +195,547 @@ impl Kit {
     }
 }
 
-impl World for Kit {
-    fn hold(&mut self, what: &str, next: &str) {
-        self.step("hold".into());
-        self.holds.push((what.into(), next.into()));
-        self.locked = true;
+pub struct Roles(pub RefCell<Kit>);
+
+impl std::ops::Deref for Roles {
+    type Target = RefCell<Kit>;
+    fn deref(&self) -> &Self::Target {
+        &self.0
     }
-    fn let_go(&mut self) {
-        if std::mem::take(&mut self.locked) {
-            self.step("let go".into());
-        }
+}
+
+pub fn with_kit<R>(w: &mut Kit, f: impl FnOnce(&Roles) -> R) -> R {
+    let cell = Roles(RefCell::new(std::mem::replace(w, kit())));
+    let out = f(&cell);
+    *w = cell.0.into_inner();
+    out
+}
+
+pub fn ship(w: &mut Kit, lane: &Lane, sha: &str, given: &str) -> Shipped {
+    with_kit(w, |c| {
+        Shipping::new(c, c, c, c, c, c).ship(lane, sha, given)
+    })
+}
+
+pub fn cargo_check(w: &mut Kit, sha: &str) -> Option<(Vec<String>, String)> {
+    with_kit(w, |c| Cargo::check(c, c, c, sha))
+}
+
+pub fn checked_of(w: &mut Kit, sha: &str) -> Checked {
+    with_kit(w, |c| Checked::of(c, c, sha))
+}
+
+pub fn covered_check(w: &mut Kit, lane: &str, sha: &str) -> Vec<String> {
+    with_kit(w, |c| Covered::check(c, c, lane, sha))
+}
+
+pub fn park_run(w: &mut Kit, sha: &str, why: &str, title: &str) -> bool {
+    with_kit(w, |c| Park::run(c, c, c, sha, why, title))
+}
+
+pub fn push_only(w: &mut Kit, sha: &str) -> Option<String> {
+    with_kit(w, |c| Push::only(c, c, c, sha))
+}
+
+pub fn push_land(w: &mut Kit, lane: &str, sha: &str, noted: Option<&str>) -> Landing {
+    with_kit(w, |c| Push::land(c, c, c, c, lane, sha, noted))
+}
+
+pub fn push_and_note(w: &mut Kit, lane: &str, sha: &str, noted: Option<&str>) -> Option<String> {
+    with_kit(w, |c| Push::and_note(c, c, c, c, lane, sha, noted))
+}
+
+pub fn push_and_mark(w: &mut Kit, lane: &str, own: &str, sha: &str) -> bool {
+    with_kit(w, |c| Push::and_mark(c, c, c, c, lane, own, sha))
+}
+
+pub fn release_waits(w: &mut Kit, look: bool) -> Option<String> {
+    with_kit(w, |c| ReleaseCut::waits(c, c, c, c, look))
+}
+
+pub fn release_cut(w: &mut Kit) {
+    with_kit(w, |c| ReleaseCut::cut(c, c, c, c));
+}
+
+pub fn release_decided(w: &mut Kit) {
+    with_kit(w, |c| ReleaseCut::decided(c, c, c, c));
+}
+
+pub fn release_again(w: &mut Kit) {
+    with_kit(w, |c| ReleaseCut::again(c, c, c, c));
+}
+
+pub fn release_after_hand_done(w: &mut Kit, lane: &str) {
+    with_kit(w, |c| ReleaseCut::after_hand_done(c, c, c, c, lane));
+}
+
+pub fn release_left(w: &mut Kit) {
+    with_kit(w, |c| ReleaseCut::left(c, c, c, c));
+}
+
+pub fn freeze_left(w: &mut Kit, folder: &str) -> Option<Vec<String>> {
+    with_kit(w, |c| Freeze::left(c, folder))
+}
+
+pub fn freeze_hold(w: &mut Kit, look: bool) -> Option<String> {
+    with_kit(w, |c| Freeze::hold(c, c, c, look))
+}
+
+pub fn freeze_reset(w: &mut Kit) {
+    with_kit(w, |c| Freeze::reset(c));
+}
+
+pub fn suite_waits(w: &mut Kit, look: bool) -> Option<String> {
+    with_kit(w, |c| Suite::waits(c, c, c, c, look))
+}
+
+pub fn suite_run(w: &mut Kit, head: &str) -> Outcome {
+    with_kit(w, |c| Suite::run(c, c, head))
+}
+
+pub fn macwait_holds(w: &mut Kit, h: &mut Hold, prefix: &str) -> bool {
+    with_kit(w, |c| MacWait::holds(c, h, prefix))
+}
+
+pub fn macwait_hold_while(w: &mut Kit, h: &mut Hold) {
+    with_kit(w, |c| MacWait::hold_while(c, c, h));
+}
+
+pub fn flight_resumable(w: &mut Kit, folder: &str) -> Option<Flight> {
+    with_kit(w, |c| Flight::resumable(c, c, c, folder))
+}
+
+pub fn flight_note_ship(
+    w: &mut Kit,
+    folder: &str,
+    sha: &str,
+    title: &str,
+    seen: Option<String>,
+) -> Option<String> {
+    with_kit(w, |c| Flight::note_ship(c, c, folder, sha, title, seen))
+}
+
+pub fn flight_mark_shipped(w: &mut Kit, folder: &str, titles: &[String], sha: &str) {
+    with_kit(w, |c| Flight::mark_shipped(c, c, c, folder, titles, sha));
+}
+
+pub fn flight_mark_pushed_in(w: &mut Kit, own: &str, folders: &[&str], sha: &str) {
+    with_kit(w, |c| Flight::mark_pushed_in(c, c, c, own, folders, sha));
+}
+
+pub fn flight_follow(w: &mut Kit, folder: &str, sha: &str, title: &str) {
+    with_kit(w, |c| {
+        Flight::follow(c, c, c, folder, sha, title);
+    });
+}
+
+pub fn flight_later_changed(w: &mut Kit, folder: &str, sha: &str) -> bool {
+    with_kit(w, |c| Flight::later_changed(c, c, folder, sha))
+}
+
+pub fn flight_item_changed(w: &mut Kit, sha: &str, title: &str, seen: Option<&str>) -> bool {
+    with_kit(w, |c| Flight::item_changed(c, c, sha, title, seen))
+}
+
+pub fn flight_note_held(w: &mut Kit, folder: &str, sha: &str) {
+    with_kit(w, |c| Flight::note_held(c, c, folder, sha));
+}
+
+pub fn flight_note_pushed(w: &mut Kit, folder: &str, sha: &str) {
+    with_kit(w, |c| Flight::note_pushed(c, c, folder, sha));
+}
+
+pub fn flight_is_checked(w: &mut Kit, folder: &str, sha: &str) -> bool {
+    with_kit(w, |c| Flight::is_checked(c, folder, sha))
+}
+
+pub fn flight_held_behind(w: &mut Kit, folder: &str) -> bool {
+    with_kit(w, |c| Flight::held_behind(c, folder))
+}
+
+pub fn flight_settle_left(w: &mut Kit, folder: &str) {
+    with_kit(w, |c| Flight::settle_left(c, c, c, folder));
+}
+
+pub fn flight_forget(w: &mut Kit, folder: &str, word: &str) {
+    with_kit(w, |c| Flight::forget(c, folder, word));
+}
+
+pub fn flight_title_for(w: &mut Kit, folder: &str, sha: &str, given: &str) -> String {
+    with_kit(w, |c| Flight::title_for(c, c, folder, sha, given))
+}
+
+pub fn flight_record_of(w: &mut Kit, folder: &str, sha: &str) -> Option<Flight> {
+    with_kit(w, |c| Flight::record_of(c, c, folder, sha))
+}
+
+impl Clock for Roles {
+    fn sleep(&self, seconds: u64) {
+        self.borrow_mut().slept.push(seconds);
     }
-    fn fetch(&mut self) {
-        self.step("fetch".into());
+    fn seconds(&self) -> i64 {
+        self.borrow().seconds
     }
-    fn main_head(&mut self) -> String {
-        if self.heads.is_empty() {
+    fn tag_at(&self) -> i64 {
+        self.borrow().tag_at
+    }
+    fn gate_wait(&self) -> Option<i64> {
+        self.borrow().gate
+    }
+}
+
+impl Git for Roles {
+    fn fetch(&self) {
+        self.borrow_mut().step("fetch".into());
+    }
+    fn main_head(&self) -> String {
+        let mut w = self.borrow_mut();
+        if w.heads.is_empty() {
             "main0".into()
         } else {
-            self.heads.remove(0)
+            w.heads.remove(0)
         }
     }
-    fn say(&mut self, line: &str) {
-        self.trail.push(format!("said: {line}"));
-        self.said.push(line.into());
+    fn subject(&self, _sha: &str) -> String {
+        self.borrow().subject.clone()
     }
-    fn sleep(&mut self, seconds: u64) {
-        self.slept.push(seconds);
+    fn newest_tag(&self) -> String {
+        self.borrow().tag.clone()
     }
-    fn disk_free(&mut self) -> f64 {
-        if self.slept.is_empty() {
-            3.0
-        } else {
-            40.0
-        }
-    }
-    fn subject(&mut self, _sha: &str) -> String {
-        self.subject.clone()
-    }
-    fn queue_parked(
-        &mut self,
-        names: &[String],
-        why: &str,
-        build: &str,
-    ) -> Option<(String, String)> {
-        for name in names {
-            self.step(format!("park {name} · {why} · {build}"));
-            if (self.matches)(name) {
-                return Some(self.item.clone());
-            }
-        }
-        None
-    }
-    fn mark_parked(&mut self, slug: &str, sha: &str) {
-        self.step(format!("refs/parked/{slug} {sha}"));
-    }
-    fn shipped(&mut self, sha: &str) {
-        self.step(format!("shipped {sha}"));
-    }
-    fn newest_tag(&mut self) -> String {
-        self.tag.clone()
-    }
-    fn changelog_at(&mut self, sha: &str) -> String {
-        self.changelogs
+    fn changelog_at(&self, sha: &str) -> String {
+        let w = self.borrow();
+        w.changelogs
             .iter()
             .find(|(at, _)| at == sha)
-            .map_or(&self.changelog, |(_, text)| text)
+            .map_or(&w.changelog, |(_, text)| text)
             .clone()
     }
-    fn shipped_since(&mut self, _sha: &str) -> Vec<String> {
-        self.shipped_files.clone()
+    fn shipped_since(&self, _sha: &str) -> Vec<String> {
+        self.borrow().shipped_files.clone()
     }
-    fn kind_left(&mut self) -> String {
-        self.kind.clone()
-    }
-    fn keep_kind(&mut self, kind: &str) {
-        self.kind = kind.into();
-    }
-    fn cut(&mut self, version: &str, sha: &str, behind: bool) -> bool {
-        let suffix = if behind { " (behind)" } else { "" };
-        self.step(format!("cut {version} at {sha}{suffix}"));
-        if self.tag_out {
-            self.tag = version.into();
-        }
-        if self.cuts.is_empty() {
+    fn is_ancestor(&self, _a: &str, _b: &str) -> bool {
+        let mut w = self.borrow_mut();
+        if w.ancestors.is_empty() {
             true
         } else {
-            self.cuts.remove(0)
+            w.ancestors.remove(0)
         }
     }
-    fn keep_failed(&mut self, version: &str) -> String {
-        self.step(format!("keep the log of {version}"));
-        format!("/t/sessions/release-{version}-failed-1146.log")
-    }
-    fn mac_waits(&mut self) -> Result<Vec<MacWait>, Error> {
-        let at = if self.macs.len() > 1 {
-            self.macs.remove(0)
-        } else {
-            self.macs.first().cloned().unwrap_or(Ok(vec![]))
-        };
-        at.map_err(Error::Failed)
-    }
-    fn is_ancestor(&mut self, _a: &str, _b: &str) -> bool {
-        if self.ancestors.is_empty() {
-            true
-        } else {
-            self.ancestors.remove(0)
-        }
-    }
-    fn replay(&mut self, sha: &str) -> Replayed {
-        self.step(format!("replay {sha}"));
-        if !self.waits.is_empty() && self.waits.remove(0) {
+    fn replay(&self, sha: &str) -> Replayed {
+        let mut w = self.borrow_mut();
+        w.step(format!("replay {sha}"));
+        if !w.waits.is_empty() && w.waits.remove(0) {
             return Replayed::WaitsForSource;
         }
-        match if self.replays.is_empty() {
+        match if w.replays.is_empty() {
             format!("{sha}'")
         } else {
-            self.replays.remove(0)
+            w.replays.remove(0)
         } {
             moved if moved.is_empty() => Replayed::Failed,
             moved => Replayed::On(moved),
         }
     }
-    fn wait_for_source(&mut self) -> bool {
-        let (what, next) = self.holds.last().cloned().unwrap_or_default();
-        self.let_go();
-        self.step("wait for source".into());
-        let room = if self.rooms.is_empty() {
+    fn changed_in(&self, _range: &str) -> Vec<String> {
+        self.borrow().changed.clone()
+    }
+    fn push(&self, sha: &str) -> bool {
+        let mut w = self.borrow_mut();
+        w.step(format!("push {sha}"));
+        if w.pushes.is_empty() {
             true
         } else {
-            self.rooms.remove(0)
-        };
-        if room {
-            self.hold(&what, &next);
+            w.pushes.remove(0)
         }
-        room
     }
-    fn changed_in(&mut self, _range: &str) -> Vec<String> {
-        self.changed.clone()
-    }
-    fn free_cargo(&mut self, sha: &str, checks: &Checks) -> (Vec<String>, String) {
-        let crates: String = checks.crates.iter().fold(String::new(), |mut out, c| {
-            let _ = write!(out, " {c}");
-            out
-        });
-        self.step(format!("cargo free{crates} {sha}"));
-        (
-            if self.cargos.is_empty() {
-                vec![]
-            } else {
-                self.cargos.remove(0)
-            },
-            "/t/sessions/cargo.log".into(),
-        )
-    }
-    fn push(&mut self, sha: &str) -> bool {
-        self.step(format!("push {sha}"));
-        if self.pushes.is_empty() {
+    fn cut(&self, version: &str, sha: &str, behind: bool) -> bool {
+        let mut w = self.borrow_mut();
+        let suffix = if behind { " (behind)" } else { "" };
+        w.step(format!("cut {version} at {sha}{suffix}"));
+        if w.tag_out {
+            w.tag = version.into();
+        }
+        if w.cuts.is_empty() {
             true
         } else {
-            self.pushes.remove(0)
+            w.cuts.remove(0)
         }
     }
-    fn flight(&mut self, folder: &str) -> Option<Flight> {
-        self.flights
+}
+
+impl ShipQueue for Roles {
+    fn queue_parked(&self, names: &[String], why: &str, build: &str) -> Option<(String, String)> {
+        let mut w = self.borrow_mut();
+        for name in names {
+            w.step(format!("park {name} · {why} · {build}"));
+            if (w.matches)(name) {
+                return Some(w.item.clone());
+            }
+        }
+        None
+    }
+    fn mark_parked(&self, slug: &str, sha: &str) {
+        self.borrow_mut().step(format!("refs/parked/{slug} {sha}"));
+    }
+    fn queued_as(&self, folder: &str, title: &str) -> bool {
+        self.borrow()
+            .queued
             .iter()
-            .find(|(f, _)| f == folder)
-            .map(|(_, record)| record.clone())
+            .any(|(f, t)| f == folder && t == title)
     }
-    fn set_flight(&mut self, folder: &str, record: Option<&Flight>) {
-        let pushed = if record.is_some_and(|r| r.pushed) {
-            " pushed"
-        } else {
-            ""
-        };
-        self.step(format!(
-            "flight {folder} {}{pushed}",
-            record.map_or("none".to_string(), |r| r.titles.join(" · "))
-        ));
-        self.flights.retain(|(f, _)| f != folder);
-        self.flights
-            .extend(record.map(|r| (folder.to_string(), r.clone())));
+    fn not_last_part(&self, _folder: &str, title: &str, _ahead: u32) -> bool {
+        self.borrow().not_last.iter().any(|t| t == title)
     }
-    fn queued_as(&mut self, folder: &str, title: &str) -> bool {
-        self.queued.iter().any(|(f, t)| f == folder && t == title)
-    }
-    fn not_last_part(&mut self, _folder: &str, title: &str, _ahead: u32) -> bool {
-        self.not_last.iter().any(|t| t == title)
-    }
-    fn queue_done(&mut self, folder: &str, title: &str, sha: &str) -> String {
-        self.step(format!("done {folder} {title} {sha}"));
-        if self.done_whys.is_empty() {
+    fn queue_done(&self, folder: &str, title: &str, sha: &str) -> String {
+        let mut w = self.borrow_mut();
+        w.step(format!("done {folder} {title} {sha}"));
+        if w.done_whys.is_empty() {
             String::new()
         } else {
-            self.done_whys.remove(0)
+            w.done_whys.remove(0)
         }
     }
-    fn queued_now(&mut self, folder: &str) -> Option<Vec<String>> {
-        self.bugs_now.get(folder).cloned()
+    fn queued_now(&self, folder: &str) -> Option<Vec<String>> {
+        self.borrow().bugs_now.get(folder).cloned()
     }
-    fn unmet_needs(&mut self, folder: &str) -> Vec<String> {
-        self.blocked.get(folder).cloned().unwrap_or_default()
+    fn unmet_needs(&self, folder: &str) -> Vec<String> {
+        self.borrow()
+            .blocked
+            .get(folder)
+            .cloned()
+            .unwrap_or_default()
     }
-    fn held_by_hand(&mut self, folder: &str) -> Vec<String> {
-        self.by_hand.get(folder).cloned().unwrap_or_default()
+    fn held_by_hand(&self, folder: &str) -> Vec<String> {
+        self.borrow()
+            .by_hand
+            .get(folder)
+            .cloned()
+            .unwrap_or_default()
     }
-    fn freeze(&mut self, folder: &str) -> Option<Vec<String>> {
-        self.freeze.get(folder).cloned()
+    fn freeze(&self, folder: &str) -> Option<Vec<String>> {
+        self.borrow().freeze.get(folder).cloned()
     }
-    fn keep_freeze(&mut self, folder: &str, ids: &[String]) {
-        self.freeze.insert(folder.into(), ids.to_vec());
+    fn keep_freeze(&self, folder: &str, ids: &[String]) {
+        self.borrow_mut().freeze.insert(folder.into(), ids.to_vec());
     }
-    fn suite(&mut self, sha: &str) -> Suite {
-        self.step(format!("suite at {sha}"));
-        if self.suites.is_empty() {
-            Suite::Green
-        } else {
-            self.suites.remove(0)
+    fn mark_high(&self, folder: &str, ids: &[String]) {
+        if !ids.is_empty() {
+            self.borrow_mut()
+                .step(format!("high {folder} {}", ids.join(" ")));
         }
     }
-    fn queue_failures(&mut self, sha: &str, _log: &str, failed: &[String]) -> Vec<String> {
-        self.step(format!("queue {} failures of {sha} in tests", failed.len()));
-        self.bugs_now
+    fn queue_failures(&self, sha: &str, _log: &str, failed: &[String]) -> Vec<String> {
+        let mut w = self.borrow_mut();
+        w.step(format!("queue {} failures of {sha} in tests", failed.len()));
+        let adds = w.adds.clone();
+        w.bugs_now
             .entry("tests".into())
             .or_default()
-            .extend(self.adds.clone());
-        let mut ids = self.adds.clone();
-        for id in &self.matched {
+            .extend(adds.clone());
+        let mut ids = adds;
+        for id in &w.matched {
             if !ids.contains(id) {
                 ids.push(id.clone());
             }
         }
         ids
     }
-    fn mark_high(&mut self, folder: &str, ids: &[String]) {
-        if !ids.is_empty() {
-            self.step(format!("high {folder} {}", ids.join(" ")));
-        }
+    fn parked_text(&self, _folder: &str, id: &str) -> Option<(String, String)> {
+        self.borrow().parked.get(id).cloned()
     }
-    fn parked_text(&mut self, _folder: &str, id: &str) -> Option<(String, String)> {
-        self.parked.get(id).cloned()
+    fn queued_text(&self, _folder: &str, id: &str) -> Option<(String, String)> {
+        self.borrow().queued_items.get(id).cloned()
     }
-    fn queued_text(&mut self, _folder: &str, id: &str) -> Option<(String, String)> {
-        self.queued_items.get(id).cloned()
-    }
-    fn test_passes(&mut self, _sha: &str, tests: &[String]) -> bool {
-        !tests.is_empty() && tests.iter().all(|t| self.passing_tests.contains(t))
-    }
-    fn write_topic(&mut self, name: &str, text: &str) -> bool {
-        let new = !self.topics.iter().any(|(n, _)| n == name);
+    fn write_topic(&self, name: &str, text: &str) -> bool {
+        let mut w = self.borrow_mut();
+        let new = !w.topics.iter().any(|(n, _)| n == name);
         if new {
-            self.topics.push((name.into(), text.into()));
+            w.topics.push((name.into(), text.into()));
         }
         new
     }
-    fn gate_wait(&mut self) -> Option<i64> {
-        self.gate
+}
+
+impl ShipRelease for Roles {
+    fn hold(&self, what: &str, next: &str) {
+        let mut w = self.borrow_mut();
+        w.step("hold".into());
+        w.holds.push((what.into(), next.into()));
+        w.locked = true;
     }
-    fn tag_at(&mut self) -> i64 {
-        self.tag_at
+    fn let_go(&self) {
+        let mut w = self.borrow_mut();
+        if std::mem::take(&mut w.locked) {
+            w.step("let go".into());
+        }
     }
-    fn seconds(&mut self) -> i64 {
-        self.seconds
+    fn say(&self, line: &str) {
+        let mut w = self.borrow_mut();
+        w.trail.push(format!("said: {line}"));
+        w.said.push(line.into());
+    }
+    fn disk_free(&self) -> f64 {
+        if self.borrow().slept.is_empty() {
+            3.0
+        } else {
+            40.0
+        }
+    }
+    fn shipped(&self, sha: &str) {
+        self.borrow_mut().step(format!("shipped {sha}"));
+    }
+    fn kind_left(&self) -> String {
+        self.borrow().kind.clone()
+    }
+    fn keep_kind(&self, kind: &str) {
+        self.borrow_mut().kind = kind.into();
+    }
+    fn keep_failed(&self, version: &str) -> String {
+        self.borrow_mut().step(format!("keep the log of {version}"));
+        format!("/t/sessions/release-{version}-failed-1146.log")
+    }
+    fn mac_waits(&self) -> Result<Vec<MacWait>, Error> {
+        let mut w = self.borrow_mut();
+        let at = if w.macs.len() > 1 {
+            w.macs.remove(0)
+        } else {
+            w.macs.first().cloned().unwrap_or(Ok(vec![]))
+        };
+        at.map_err(Error::Failed)
+    }
+    fn wait_for_source(&self) -> bool {
+        let (what, next) = self.borrow().holds.last().cloned().unwrap_or_default();
+        self.let_go();
+        let room = {
+            let mut w = self.borrow_mut();
+            w.step("wait for source".into());
+            if w.rooms.is_empty() {
+                true
+            } else {
+                w.rooms.remove(0)
+            }
+        };
+        if room {
+            self.hold(&what, &next);
+        }
+        room
+    }
+    fn free_cargo(&self, sha: &str, checks: &Checks) -> (Vec<String>, String) {
+        let crates: String = checks.crates.iter().fold(String::new(), |mut out, c| {
+            let _ = write!(out, " {c}");
+            out
+        });
+        let mut w = self.borrow_mut();
+        w.step(format!("cargo free{crates} {sha}"));
+        (
+            if w.cargos.is_empty() {
+                vec![]
+            } else {
+                w.cargos.remove(0)
+            },
+            "/t/sessions/cargo.log".into(),
+        )
+    }
+    fn flight(&self, folder: &str) -> Option<Flight> {
+        self.borrow()
+            .flights
+            .iter()
+            .find(|(f, _)| f == folder)
+            .map(|(_, record)| record.clone())
+    }
+    fn set_flight(&self, folder: &str, record: Option<&Flight>) {
+        let mut w = self.borrow_mut();
+        let pushed = if record.is_some_and(|r| r.pushed) {
+            " pushed"
+        } else {
+            ""
+        };
+        w.step(format!(
+            "flight {folder} {}{pushed}",
+            record.map_or("none".to_string(), |r| r.titles.join(" · "))
+        ));
+        w.flights.retain(|(f, _)| f != folder);
+        w.flights
+            .extend(record.map(|r| (folder.to_string(), r.clone())));
+    }
+    fn suite(&self, sha: &str) -> Suite {
+        let mut w = self.borrow_mut();
+        w.step(format!("suite at {sha}"));
+        if w.suites.is_empty() {
+            Suite::Green
+        } else {
+            w.suites.remove(0)
+        }
+    }
+    fn test_passes(&self, _sha: &str, tests: &[String]) -> bool {
+        let w = self.borrow();
+        !tests.is_empty() && tests.iter().all(|t| w.passing_tests.contains(t))
     }
 }
 
-impl ShipWorld for Kit {
-    fn is_commit(&mut self, sha: &str) -> bool {
-        !self.not_commits.iter().any(|word| word == sha)
+impl ShipJoins for Roles {
+    fn joined(&self, _title: &str) -> Option<String> {
+        self.borrow().joined.clone()
     }
-    fn changed(&mut self, _sha: &str) -> Vec<String> {
-        self.changed.clone()
+    fn close_joins(&self, _title: &str) -> Option<String> {
+        let mut w = self.borrow_mut();
+        if w.joined.is_none() {
+            w.step("close joins".into());
+        }
+        w.joined.clone()
     }
-    fn file_at(&mut self, _sha: &str, path: &str) -> Option<String> {
-        self.files
+    fn open_joins(&self, _title: &str) {
+        self.borrow_mut().step("open joins".into());
+    }
+    fn drop_joined(&self, _title: &str) {
+        let mut w = self.borrow_mut();
+        w.joined = None;
+        w.dropped_joined = true;
+    }
+}
+
+impl ShipWorld for Roles {
+    fn is_commit(&self, sha: &str) -> bool {
+        !self.borrow().not_commits.iter().any(|word| word == sha)
+    }
+    fn changed(&self, _sha: &str) -> Vec<String> {
+        self.borrow().changed.clone()
+    }
+    fn file_at(&self, _sha: &str, path: &str) -> Option<String> {
+        self.borrow()
+            .files
             .iter()
             .find(|(file, _)| file == path)
             .map(|(_, text)| text.clone())
     }
-    fn parse(&mut self, path: &str, _text: &str) -> Parsed {
-        self.step(format!("parse {path}"));
-        if self.parses.is_empty() {
+    fn parse(&self, path: &str, _text: &str) -> Parsed {
+        let mut w = self.borrow_mut();
+        w.step(format!("parse {path}"));
+        if w.parses.is_empty() {
             Parsed {
                 ok: true,
                 ..Parsed::default()
             }
         } else {
-            self.parses.remove(0)
+            w.parses.remove(0)
         }
     }
-    fn write(&mut self, path: &str, text: &str) {
-        self.written.push((path.into(), text.into()));
+    fn write(&self, path: &str, text: &str) {
+        self.borrow_mut().written.push((path.into(), text.into()));
     }
-    fn log_of(&mut self, kind: &str, sha: &str) -> String {
+    fn log_of(&self, kind: &str, sha: &str) -> String {
         format!("/t/sessions/{kind}-{}.log", &sha[..sha.len().min(7)])
     }
-    fn fix_tree(&mut self, sha: &str) -> bool {
-        self.step(format!("fix tree {sha}"));
-        if self.fix_trees.is_empty() {
+    fn fix_tree(&self, sha: &str) -> bool {
+        let mut w = self.borrow_mut();
+        w.step(format!("fix tree {sha}"));
+        if w.fix_trees.is_empty() {
             true
         } else {
-            self.fix_trees.remove(0)
+            w.fix_trees.remove(0)
         }
     }
-    fn cargo(&mut self, sha: &str, _log: &str, checks: &Checks) -> Vec<String> {
+    fn cargo(&self, sha: &str, _log: &str, checks: &Checks) -> Vec<String> {
         let guard = if !checks.app && checks.guard {
             " guard"
         } else {
@@ -495,64 +745,50 @@ impl ShipWorld for Kit {
             let _ = write!(out, " {c}");
             out
         });
-        self.step(format!("cargo{guard}{crates} {sha}"));
-        if self.cargos.is_empty() {
+        let mut w = self.borrow_mut();
+        w.step(format!("cargo{guard}{crates} {sha}"));
+        if w.cargos.is_empty() {
             vec![]
         } else {
-            self.cargos.remove(0)
+            w.cargos.remove(0)
         }
     }
-    fn base_commits(&mut self, _sha: &str) -> Vec<Commit> {
-        self.commits.clone()
+    fn base_commits(&self, _sha: &str) -> Vec<Commit> {
+        self.borrow().commits.clone()
     }
-    fn names_item(&mut self, subject: &str) -> bool {
-        (self.names)(subject)
+    fn names_item(&self, subject: &str) -> bool {
+        (self.borrow().names)(subject)
     }
-    fn item_text(&mut self, _title: &str) -> Option<String> {
-        look(&mut self.texts, None)
+    fn item_text(&self, _title: &str) -> Option<String> {
+        look(&mut self.borrow_mut().texts, None)
     }
-    fn item_done(&mut self, _title: &str, _sha: &str) -> bool {
-        look(&mut self.dones, false)
+    fn item_done(&self, _title: &str, _sha: &str) -> bool {
+        look(&mut self.borrow_mut().dones, false)
     }
-    fn joined(&mut self, _title: &str) -> Option<String> {
-        self.joined.clone()
+    fn parked_slug(&self, _title: &str) -> Option<String> {
+        self.borrow().parked_as.clone()
     }
-    fn close_joins(&mut self, _title: &str) -> Option<String> {
-        if self.joined.is_none() {
-            self.step("close joins".into());
-        }
-        self.joined.clone()
-    }
-    fn open_joins(&mut self, _title: &str) {
-        self.step("open joins".into());
-    }
-    fn drop_joined(&mut self, _title: &str) {
-        self.joined = None;
-        self.dropped_joined = true;
-    }
-    fn parked_slug(&mut self, _title: &str) -> Option<String> {
-        self.parked_as.clone()
-    }
-    fn bugs_queued(&mut self) -> usize {
-        self.bugs
+    fn bugs_queued(&self) -> usize {
+        self.borrow().bugs
     }
     fn fix_session(
-        &mut self,
+        &self,
         prompt: &str,
         retry: bool,
         sha: &str,
         _title: &str,
         _seen: Option<&str>,
     ) -> SessionEnd {
-        self.step(format!(
+        let mut w = self.borrow_mut();
+        w.step(format!(
             "{} session on {sha}",
             if retry { "retry" } else { "fix" }
         ));
-        self.prompts.push(prompt.into());
-        if self.ends.is_empty() {
+        w.prompts.push(prompt.into());
+        if w.ends.is_empty() {
             ended("", "")
         } else {
-            self.ends.remove(0)
+            w.ends.remove(0)
         }
     }
 }

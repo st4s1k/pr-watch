@@ -1,7 +1,6 @@
 use crate::queueworld;
 use crate::shipkit;
 use num_traits::ToPrimitive;
-use prw_dev::ship::freeze::Freeze;
 use prw_dev::ship::lane::Lane;
 use prw_dev::ship::macwait::{MacWait, POLL};
 use prw_dev::ship::release::{ReleaseCut, RECUTS};
@@ -57,7 +56,7 @@ fn next_version_is_nothing_with_no_unreleased_section_and_counts_from_zero_with_
 #[test]
 fn a_cut_is_fetched_cut_and_said() {
     let mut w = kit();
-    ReleaseCut::cut(&mut w);
+    shipkit::release_cut(&mut w);
     assert_eq!(w.steps, ["fetch", "suite at main0", "cut v1.3.0 at main0"]);
     assert_eq!(told(&w), ["  released v1.3.0"]);
 }
@@ -66,7 +65,7 @@ fn a_cut_is_fetched_cut_and_said() {
 fn a_failed_cut_with_main_in_place_is_not_cut_again_and_names_the_kept_log() {
     let mut w = kit();
     w.cuts = vec![false];
-    ReleaseCut::cut(&mut w);
+    shipkit::release_cut(&mut w);
     assert_eq!(
         w.steps,
         [
@@ -81,7 +80,7 @@ fn a_failed_cut_with_main_in_place_is_not_cut_again_and_names_the_kept_log() {
 
     let mut none = kit();
     none.changelog = "## v1.2.3\n".into();
-    ReleaseCut::cut(&mut none);
+    shipkit::release_cut(&mut none);
     assert_eq!(none.steps, ["fetch"]);
     assert_eq!(told(&none), ["  nothing to release: CHANGELOG.md has no Unreleased section (it ships with the next release)"]);
 }
@@ -91,7 +90,7 @@ fn only_dev_and_tests_changed_so_nothing_is_cut_and_the_kind_is_dropped() {
     let mut w = kit();
     w.kind = "minor".into();
     w.shipped_files = vec![];
-    ReleaseCut::cut(&mut w);
+    shipkit::release_cut(&mut w);
     assert_eq!(w.steps, ["fetch"]);
     assert_eq!(
         told(&w),
@@ -104,14 +103,14 @@ fn only_dev_and_tests_changed_so_nothing_is_cut_and_the_kind_is_dropped() {
 fn a_cut_that_works_clears_the_kind_and_a_failed_one_keeps_it() {
     let mut w = kit();
     w.kind = "patch".into();
-    ReleaseCut::cut(&mut w);
+    shipkit::release_cut(&mut w);
     assert_eq!(w.said.last().map(String::as_str), Some("  released v1.2.4"));
     assert_eq!(w.kind, "");
 
     let mut failed = kit();
     failed.kind = "minor".into();
     failed.cuts = vec![false];
-    ReleaseCut::cut(&mut failed);
+    shipkit::release_cut(&mut failed);
     assert_eq!(failed.kind, "minor");
 }
 
@@ -121,7 +120,7 @@ fn a_failed_cut_whose_tag_is_out_spends_the_kind() {
     w.kind = "minor".into();
     w.cuts = vec![false];
     w.tag_out = true;
-    ReleaseCut::cut(&mut w);
+    shipkit::release_cut(&mut w);
     assert_eq!(w.kind, "");
     assert_eq!(told(&w), [FAILED]);
 }
@@ -133,7 +132,7 @@ fn main_moved_by_dev_only_cuts_new_head_with_one_suite() {
     w.cuts = vec![false];
     w.changed = vec!["dev/a.rs".into()];
     w.kind = "patch".into();
-    ReleaseCut::cut(&mut w);
+    shipkit::release_cut(&mut w);
     assert_eq!(w.steps_of("suite"), ["suite at main0"]);
     assert_eq!(
         w.steps,
@@ -162,7 +161,7 @@ fn main_moved_by_shipped_file_cuts_passed_commit_with_one_suite() {
     w.cuts = vec![false];
     w.changed = vec!["crates/prw/src/lib.rs".into()];
     w.kind = "patch".into();
-    ReleaseCut::cut(&mut w);
+    shipkit::release_cut(&mut w);
     assert_eq!(w.steps_of("suite"), ["suite at main0"]);
     assert_eq!(
         w.steps,
@@ -191,7 +190,7 @@ fn main_moves_every_time_so_the_cut_runs_again_three_times_at_most() {
         .map(String::from)
         .to_vec();
     w.cuts = vec![false; 4];
-    ReleaseCut::cut(&mut w);
+    shipkit::release_cut(&mut w);
     assert_eq!(w.steps_of("suite").len(), 1);
     assert_eq!(w.steps_of("cut ").len(), RECUTS + 1);
     let again = |sha: &str| format!("  main moved during the cut: cut again at {sha}");
@@ -222,7 +221,7 @@ fn a_ticket_session_waits_for_the_mac_so_no_cut_starts_and_the_hold_is_said_once
     };
     let mut w = kit();
     w.macs = vec![Ok(vec![waits.clone()]), Ok(vec![waits]), Ok(vec![])];
-    ReleaseCut::cut(&mut w);
+    shipkit::release_cut(&mut w);
     assert_eq!(w.steps, ["fetch", "suite at main0", "cut v1.3.0 at main0"]);
     assert_eq!(w.slept, [POLL, POLL]);
     assert_eq!(
@@ -236,7 +235,7 @@ fn a_ticket_session_waits_for_the_mac_so_no_cut_starts_and_the_hold_is_said_once
 
     let mut failed = kit();
     failed.macs = vec![Err("prw is not found".into())];
-    ReleaseCut::cut(&mut failed);
+    shipkit::release_cut(&mut failed);
     assert_eq!(
         told(&failed),
         [
@@ -249,7 +248,7 @@ fn a_ticket_session_waits_for_the_mac_so_no_cut_starts_and_the_hold_is_said_once
 #[test]
 fn release_again_holds_the_lock_as_release_again_and_lets_go() {
     let mut w = kit();
-    ReleaseCut::again(&mut w);
+    shipkit::release_again(&mut w);
     assert_eq!(
         w.steps,
         [
@@ -279,7 +278,7 @@ fn release_does_not_hold_the_lock_while_waiting_on_mac_suite() {
     };
     let mut w = kit();
     w.macs = vec![Ok(vec![waits]), Ok(vec![])];
-    ReleaseCut::again(&mut w);
+    shipkit::release_again(&mut w);
     assert_eq!(w.slept, [POLL]);
     assert_eq!(
         w.steps,
@@ -297,7 +296,7 @@ fn release_does_not_hold_the_lock_while_waiting_on_mac_suite() {
         log: "/tmp/s.log".into(),
         failed: vec!["x".into()],
     }];
-    ReleaseCut::left(&mut red);
+    shipkit::release_left(&mut red);
     assert!(red.holds.is_empty(), "{:?}", red.holds);
     assert!(
         red.said.iter().any(|l| l.contains("release waits:")),
@@ -310,7 +309,7 @@ fn release_does_not_hold_the_lock_while_waiting_on_mac_suite() {
 fn hand_done_of_bugs_or_app_cuts_at_once_while_tools_does_not() {
     let mut bugs = kit();
     bugs.changelog = log("**Fixed**\n\n- A bug.\n");
-    ReleaseCut::after_hand_done(&mut bugs, "bugs");
+    shipkit::release_after_hand_done(&mut bugs, "bugs");
     assert_eq!(told(&bugs), ["  released v1.2.4"]);
     assert_eq!(
         bugs.steps,
@@ -325,7 +324,7 @@ fn hand_done_of_bugs_or_app_cuts_at_once_while_tools_does_not() {
 
     let mut held = kit();
     held.lists("bugs", Some(&["a"]), Some(&["a"]));
-    ReleaseCut::after_hand_done(&mut held, "bugs");
+    shipkit::release_after_hand_done(&mut held, "bugs");
     assert_eq!(held.holds, []);
     assert_eq!(
         told(&held),
@@ -333,7 +332,7 @@ fn hand_done_of_bugs_or_app_cuts_at_once_while_tools_does_not() {
     );
 
     let mut tools = kit();
-    ReleaseCut::after_hand_done(&mut tools, "tools");
+    shipkit::release_after_hand_done(&mut tools, "tools");
     assert!(tools.steps.is_empty() && tools.said.is_empty());
 }
 
@@ -397,7 +396,7 @@ const SCRIPT: &str = "#!/bin/sh\necho \"cut $1 on $(git rev-parse --abbrev-ref H
 
 #[test]
 fn the_real_cut_runs_release_sh_in_the_release_folder_and_keeps_what_it_says() {
-    use prw_dev::ship::World;
+    use prw_dev::ship::{Git, ShipRelease};
     use std::os::unix::fs::PermissionsExt;
     let queueworld::World {
         tmp,
@@ -475,7 +474,7 @@ fn a_frozen_tests_item_whose_test_passes_on_main_closes_and_runs_the_suite() {
         ),
     );
     w.passing_tests.push("prw-window::profile::all".into());
-    ReleaseCut::cut(&mut w);
+    shipkit::release_cut(&mut w);
     assert!(w
         .steps
         .iter()
@@ -496,7 +495,7 @@ fn a_frozen_tests_item_whose_test_still_fails_holds_the_release() {
             "Alone: cargo nextest run -E 'package(=prw-window) & (test(=profile::all))'".into(),
         ),
     );
-    ReleaseCut::cut(&mut w);
+    shipkit::release_cut(&mut w);
     assert_eq!(w.steps, ["fetch"]);
     assert_eq!(
         told(&w),
@@ -508,14 +507,14 @@ fn a_frozen_tests_item_whose_test_still_fails_holds_the_release() {
 fn a_cut_waits_for_the_bugs_listed_at_the_last_release() {
     let mut w = kit();
     w.lists("bugs", Some(&["a", "b"]), Some(&["a", "c"]));
-    ReleaseCut::cut(&mut w);
+    shipkit::release_cut(&mut w);
     assert_eq!(w.steps, ["fetch"]);
     assert_eq!(
         told(&w),
         ["  release waits for 1 bug queued at the last release"]
     );
     w.kind = "patch".into();
-    ReleaseCut::cut(&mut w);
+    shipkit::release_cut(&mut w);
     assert_eq!(w.kind, "patch", "the kind stays kept while it waits");
 }
 
@@ -523,7 +522,7 @@ fn a_cut_waits_for_the_bugs_listed_at_the_last_release() {
 fn a_cut_with_its_listed_bugs_done_goes_out_and_lists_the_bugs_queued_now() {
     let mut w = kit();
     w.lists("bugs", Some(&["a"]), Some(&["c"]));
-    ReleaseCut::cut(&mut w);
+    shipkit::release_cut(&mut w);
     assert_eq!(told(&w), ["  released v1.3.0"]);
     assert_eq!(listed(&w, "bugs"), Some(ids(&["c"])));
 }
@@ -532,7 +531,7 @@ fn a_cut_with_its_listed_bugs_done_goes_out_and_lists_the_bugs_queued_now() {
 fn no_list_yet_takes_the_bugs_queued_now_and_holds_nothing() {
     let mut w = kit();
     w.lists("bugs", None, Some(&["a"]));
-    ReleaseCut::cut(&mut w);
+    shipkit::release_cut(&mut w);
     assert_eq!(told(&w), ["  released v1.3.0"]);
     assert_eq!(listed(&w, "bugs"), Some(ids(&["a"])));
 }
@@ -541,7 +540,7 @@ fn no_list_yet_takes_the_bugs_queued_now_and_holds_nothing() {
 fn release_again_goes_past_the_list() {
     let mut w = kit();
     w.lists("bugs", Some(&["a"]), Some(&["a", "d"]));
-    ReleaseCut::again(&mut w);
+    shipkit::release_again(&mut w);
     assert_eq!(told(&w), ["  released v1.3.0"]);
     assert_eq!(listed(&w, "bugs"), Some(ids(&["a", "d"])));
 }
@@ -552,7 +551,7 @@ fn bugs_held_by_a_pause_of_the_lane_do_not_hold_the_cut() {
     w.lists("bugs", Some(&["a", "b"]), Some(&["a", "b"]));
     w.by_hand
         .insert("bugs".into(), vec!["a".into(), "b".into()]);
-    ReleaseCut::cut(&mut w);
+    shipkit::release_cut(&mut w);
     assert_eq!(told(&w), ["  released v1.3.0"]);
 }
 
@@ -562,7 +561,7 @@ fn only_the_bugs_above_the_pause_mark_hold_the_cut() {
     w.lists("bugs", Some(&["a", "b", "c"]), Some(&["a", "b", "c"]));
     w.by_hand
         .insert("bugs".into(), vec!["b".into(), "c".into()]);
-    ReleaseCut::cut(&mut w);
+    shipkit::release_cut(&mut w);
     assert_eq!(
         told(&w),
         ["  release waits for 1 bug queued at the last release"]
@@ -574,7 +573,7 @@ fn a_gate_wait_is_no_pause_by_hand() {
     let mut w = kit();
     w.lists("bugs", Some(&["a"]), Some(&["a"]));
     w.gate = Some(600);
-    ReleaseCut::cut(&mut w);
+    shipkit::release_cut(&mut w);
     assert_eq!(
         told(&w),
         ["  release waits for 1 bug queued at the last release"]
@@ -586,7 +585,7 @@ fn a_cut_does_not_wait_for_refactor_items() {
     let mut w = kit();
     w.lists("refactor", Some(&["a"]), Some(&["a", "b"]));
     w.bugs_now.insert("bugs".into(), vec!["x".into()]);
-    ReleaseCut::cut(&mut w);
+    shipkit::release_cut(&mut w);
     assert_eq!(told(&w), ["  released v1.3.0"]);
     assert_eq!(
         listed(&w, "refactor"),
@@ -606,7 +605,7 @@ fn a_gate_wait_over_3_hours_releases_at_once() {
     };
     let mut long = waiting();
     long.gate = Some(H3 + 60);
-    ReleaseCut::cut(&mut long);
+    shipkit::release_cut(&mut long);
     assert_eq!(
         told(&long),
         [
@@ -617,7 +616,7 @@ fn a_gate_wait_over_3_hours_releases_at_once() {
 
     let mut short = waiting();
     (short.gate, short.seconds, short.tag_at) = (Some(600), 10 * H3, 10 * H3 - 2 * 3600);
-    ReleaseCut::cut(&mut short);
+    shipkit::release_cut(&mut short);
     assert_eq!(
         told(&short),
         ["  release waits for 1 bug queued at the last release"]
@@ -625,7 +624,7 @@ fn a_gate_wait_over_3_hours_releases_at_once() {
 
     let mut old = waiting();
     (old.gate, old.seconds, old.tag_at) = (Some(600), 10 * H3, 10 * H3 - H3);
-    ReleaseCut::cut(&mut old);
+    shipkit::release_cut(&mut old);
     assert_eq!(told(&old), ["  release goes out: the usage gate holds the builds and the last release is 3 hours old", "  released v1.3.0"]);
 }
 
@@ -635,7 +634,7 @@ fn a_release_ignores_a_blocked_item_and_waits_only_for_buildable_ones() {
     w.lists("bugs", Some(&["a", "r"]), Some(&["a", "r"]));
     w.blocked.insert("bugs".into(), vec!["r".into()]);
     assert_eq!(
-        Freeze::hold(&mut w, false),
+        shipkit::freeze_hold(&mut w, false),
         Some("  release waits for 1 bug queued at the last release".into())
     );
 }
@@ -645,8 +644,8 @@ fn a_release_goes_out_when_only_blocked_items_are_left() {
     let mut w = kit();
     w.lists("bugs", Some(&["r"]), Some(&["r"]));
     w.blocked.insert("bugs".into(), vec!["r".into()]);
-    assert_eq!(Freeze::hold(&mut w, false), None);
-    ReleaseCut::cut(&mut w);
+    assert_eq!(shipkit::freeze_hold(&mut w, false), None);
+    shipkit::release_cut(&mut w);
     assert_eq!(told(&w), ["  released v1.3.0"]);
 }
 
@@ -655,10 +654,10 @@ fn reset_leaves_out_a_blocked_item_so_it_waits_for_the_next_release() {
     let mut w = kit();
     w.lists("bugs", None, Some(&["r"]));
     w.blocked.insert("bugs".into(), vec!["r".into()]);
-    Freeze::reset(&mut w);
+    shipkit::freeze_reset(&mut w);
     assert_eq!(listed(&w, "bugs"), Some(vec![]));
     w.blocked.clear();
-    assert_eq!(Freeze::hold(&mut w, false), None);
+    assert_eq!(shipkit::freeze_hold(&mut w, false), None);
 }
 
 #[test]
@@ -701,13 +700,13 @@ fn red(test: &str) -> Suite {
 fn bugs_above_the_mark_hold_the_chain_and_no_suite_runs() {
     let mut w = kit();
     w.lists("bugs", Some(&["a"]), Some(&["a"]));
-    ReleaseCut::cut(&mut w);
+    shipkit::release_cut(&mut w);
     assert!(w.steps_of("suite").is_empty(), "{:?}", w.steps);
     assert_eq!(w.steps_of("cut "), Vec::<&str>::new());
 
     let mut after = kit();
     after.lists("bugs", Some(&["a"]), Some(&["b"]));
-    ReleaseCut::cut(&mut after);
+    shipkit::release_cut(&mut after);
     assert_eq!(after.steps_of("suite"), ["suite at main0"]);
     assert_eq!(after.steps_of("cut "), ["cut v1.3.0 at main0"]);
 }
@@ -715,7 +714,7 @@ fn bugs_above_the_mark_hold_the_chain_and_no_suite_runs() {
 #[test]
 fn a_green_suite_cuts_and_the_tag_follows_its_pass_line() {
     let mut w = kit();
-    ReleaseCut::cut(&mut w);
+    shipkit::release_cut(&mut w);
     assert_eq!(
         w.trail,
         [
@@ -735,7 +734,7 @@ fn a_red_suite_cuts_nothing_queues_its_failures_and_the_suite_runs_again_once_th
     w.suites = vec![red("prw::a::b")];
     w.adds = vec!["bug-x".into()];
     w.freeze.insert("tests".into(), vec![]);
-    ReleaseCut::cut(&mut w);
+    shipkit::release_cut(&mut w);
     assert_eq!(w.steps_of("queue "), ["queue 1 failures of main0 in tests"]);
     assert_eq!(w.steps_of("cut "), Vec::<&str>::new());
     assert_eq!(listed(&w, "tests"), Some(ids(&["bug-x"])));
@@ -744,7 +743,7 @@ fn a_red_suite_cuts_nothing_queues_its_failures_and_the_suite_runs_again_once_th
         "  release waits: the suite on main0 is red: 1 failure, queued in the tests lane"
     );
 
-    ReleaseCut::cut(&mut w);
+    shipkit::release_cut(&mut w);
     assert_eq!(w.steps_of("suite").len(), 1);
     assert_eq!(
         w.said.last().unwrap(),
@@ -752,7 +751,7 @@ fn a_red_suite_cuts_nothing_queues_its_failures_and_the_suite_runs_again_once_th
     );
 
     w.bugs_now.insert("tests".into(), vec![]);
-    ReleaseCut::cut(&mut w);
+    shipkit::release_cut(&mut w);
     assert_eq!(w.steps_of("suite").len(), 2);
     assert!(
         w.said
@@ -772,13 +771,13 @@ fn a_red_suite_freezes_only_its_own_failures_not_unrelated_tests_items() {
         .insert("tests".into(), vec!["item-unrelated".into()]);
     w.adds = vec!["bug-x".into()];
     w.freeze.insert("tests".into(), vec![]);
-    ReleaseCut::cut(&mut w);
+    shipkit::release_cut(&mut w);
     assert_eq!(w.steps_of("cut "), Vec::<&str>::new());
     assert_eq!(listed(&w, "tests"), Some(ids(&["bug-x"])));
 
     w.bugs_now
         .insert("tests".into(), vec!["item-unrelated".into()]);
-    ReleaseCut::cut(&mut w);
+    shipkit::release_cut(&mut w);
     assert_eq!(w.steps_of("suite").len(), 2);
     assert_eq!(w.steps_of("cut "), ["cut v1.3.0 at main0"]);
 
@@ -790,7 +789,7 @@ fn a_red_suite_freezes_only_its_own_failures_not_unrelated_tests_items() {
     );
     again.matched = vec!["bug-x".into()];
     again.freeze.insert("tests".into(), vec![]);
-    ReleaseCut::cut(&mut again);
+    shipkit::release_cut(&mut again);
     assert_eq!(again.steps_of("cut "), Vec::<&str>::new());
     assert_eq!(listed(&again, "tests"), Some(ids(&["bug-x"])));
 }
@@ -835,7 +834,7 @@ fn a_test_parked_after_two_fixes_holds_the_release_names_the_maintainer_and_writ
         "bug-x".into(),
         ("prw::a::b fails on main abc1234.".into(), text.into()),
     );
-    ReleaseCut::cut(&mut w);
+    shipkit::release_cut(&mut w);
     assert!(
         w.steps_of("suite").is_empty() && w.steps_of("cut ").is_empty(),
         "{:?}",
@@ -855,7 +854,7 @@ fn a_test_parked_after_two_fixes_holds_the_release_names_the_maintainer_and_writ
         assert!(topic.contains(part), "{part}: {topic}");
     }
     let first = topic.clone();
-    ReleaseCut::cut(&mut w);
+    shipkit::release_cut(&mut w);
     assert_eq!(w.topics.len(), 1);
     assert_eq!(w.topics[0].1, first);
 }
@@ -865,7 +864,7 @@ fn a_suite_the_mac_slept_through_cuts_nothing_and_says_why() {
     let mut w = kit();
     w.kind = "minor".into();
     w.suites = vec![Suite::Stopped("the Mac slept during it".into())];
-    ReleaseCut::cut(&mut w);
+    shipkit::release_cut(&mut w);
     assert_eq!(w.steps_of("cut "), Vec::<&str>::new());
     assert_eq!(w.said.last().unwrap(), "  release waits: the suite on main0 did not count (the Mac slept during it); the next cut runs it again");
     assert_eq!(w.kind, "minor");
@@ -888,7 +887,7 @@ fn a_suite_that_yielded_to_a_job_session_waits_for_the_mac_and_runs_again() {
         }]),
         Ok(vec![]),
     ];
-    ReleaseCut::cut(&mut w);
+    shipkit::release_cut(&mut w);
     assert_eq!(w.steps_of("suite"), ["suite at main0", "suite at main0"]);
     assert_eq!(w.steps_of("cut "), ["cut v1.3.0 at main0"]);
     assert_eq!(w.slept, [POLL]);
@@ -905,7 +904,7 @@ fn a_suite_that_yielded_to_a_job_session_waits_for_the_mac_and_runs_again() {
         Suite::Yielded("PRJ-1 waits for the Mac".into()),
         Suite::Green,
     ];
-    ReleaseCut::cut(&mut moved);
+    shipkit::release_cut(&mut moved);
     assert_eq!(
         moved.steps_of("suite"),
         ["suite at main0", "suite at main1"]
@@ -917,12 +916,12 @@ fn a_suite_that_yielded_to_a_job_session_waits_for_the_mac_and_runs_again() {
 fn a_red_suite_of_page_tests_only_releases() {
     let mut w = kit();
     w.suites = vec![red("serve::a")];
-    ReleaseCut::cut(&mut w);
+    shipkit::release_cut(&mut w);
     assert_eq!(w.steps_of("queue ").len(), 1);
 
     let mut pages = kit();
     pages.suites = vec![red("test_pages::a")];
-    ReleaseCut::cut(&mut pages);
+    shipkit::release_cut(&mut pages);
     assert_eq!(pages.steps_of("queue "), Vec::<&str>::new());
     assert_eq!(pages.steps_of("cut "), ["cut v1.3.0 at main0"]);
 
@@ -930,30 +929,29 @@ fn a_red_suite_of_page_tests_only_releases() {
     gallery.suites = vec![red(
         "prw::testsuite::chrome::ui_kit::the_ui_kit_renders_clean_in_every_theme",
     )];
-    ReleaseCut::cut(&mut gallery);
+    shipkit::release_cut(&mut gallery);
     assert_eq!(gallery.steps_of("queue "), Vec::<&str>::new());
     assert_eq!(gallery.steps_of("cut "), ["cut v1.3.0 at main0"]);
 }
 
 #[test]
 fn two_lanes_pushed_since_the_last_release_get_one_suite() {
-    use prw_dev::ship::push::Push;
     let mut w = kit();
-    Push::and_note(&mut w, "", "item", None);
-    Push::and_note(&mut w, "bugs", "item2", None);
+    shipkit::push_and_note(&mut w, "", "item", None);
+    shipkit::push_and_note(&mut w, "bugs", "item2", None);
     assert!(
         w.steps_of("suite").is_empty() && w.steps_of("cut ").is_empty(),
         "{:?}",
         w.steps
     );
-    ReleaseCut::cut(&mut w);
+    shipkit::release_cut(&mut w);
     assert_eq!(w.steps_of("suite"), ["suite at main0"]);
     assert_eq!(w.steps_of("cut "), ["cut v1.3.0 at main0"]);
 }
 
 #[test]
 fn the_real_world_reads_a_parked_item_and_never_overwrites_a_topic() {
-    use prw_dev::ship::World;
+    use prw_dev::ship::ShipQueue;
     let queueworld::World {
         tmp: _tmp,
         origin: _origin,
@@ -970,7 +968,7 @@ fn the_real_world_reads_a_parked_item_and_never_overwrites_a_topic() {
         false,
     );
     let tools = q.tools.clone();
-    let mut w = Real::on(q, Lane::of("testfix", "", "", ""));
+    let w = Real::on(q, Lane::of("testfix", "", "", ""));
     let (title, text) = w.parked_text("tests", "bug-x").unwrap();
     assert_eq!(title, "prw::a::b fails on main abc1234.");
     assert!(
@@ -995,7 +993,7 @@ fn a_red_suite_makes_its_new_fixes_high() {
         log: "/t/s.log".into(),
         failed: vec!["prw::a::b".into()],
     }];
-    ReleaseCut::cut(&mut w);
+    shipkit::release_cut(&mut w);
     assert_eq!(w.steps_of("high "), ["high tests bug-new"], "{:?}", w.steps);
 }
 
@@ -1008,7 +1006,7 @@ fn a_red_suite_marks_none_high_when_the_lane_could_not_be_read_before() {
         log: "/t/s.log".into(),
         failed: vec!["prw::a::b".into()],
     }];
-    ReleaseCut::cut(&mut w);
+    shipkit::release_cut(&mut w);
     assert!(w.steps_of("high ").is_empty(), "{:?}", w.steps);
 }
 
@@ -1016,13 +1014,13 @@ fn a_red_suite_marks_none_high_when_the_lane_could_not_be_read_before() {
 fn the_watchdogs_look_at_the_chain_writes_no_list_and_says_nothing() {
     let mut w = kit();
     w.lists("bugs", Some(&["bug-a"]), Some(&["bug-a"]));
-    assert!(ReleaseCut::waits(&mut w, true).is_some());
+    assert!(shipkit::release_waits(&mut w, true).is_some());
     assert_eq!(w.said, Vec::<String>::new());
     assert_eq!(listed(&w, "bugs"), Some(ids(&["bug-a"])));
 
     let mut fresh = kit();
     fresh.lists("bugs", None, Some(&["bug-a"]));
-    assert_eq!(ReleaseCut::waits(&mut fresh, true), None);
+    assert_eq!(shipkit::release_waits(&mut fresh, true), None);
     assert!(!fresh.freeze.contains_key("bugs"));
 
     let mut parked = kit();
@@ -1033,20 +1031,20 @@ fn the_watchdogs_look_at_the_chain_writes_no_list_and_says_nothing() {
         ("prw::a::b fails".into(), "Parked: 2026-11-13\n".into()),
     );
     assert_eq!(
-        ReleaseCut::waits(&mut parked, true).as_deref(),
+        shipkit::release_waits(&mut parked, true).as_deref(),
         Some("  release waits on \"prw::a::b fails\", parked: the maintainer decides (dev/topics/red-prw-a-b.md)")
     );
     assert_eq!(parked.said, Vec::<String>::new());
     assert_eq!(parked.topics.len(), 1);
     assert_eq!(parked.topics[0].0, "red-prw-a-b");
-    assert!(ReleaseCut::waits(&mut parked, true).is_some());
+    assert!(shipkit::release_waits(&mut parked, true).is_some());
     assert_eq!(parked.topics.len(), 1, "the topic is written once");
 }
 
 #[test]
 fn a_green_suite_cuts_the_tag() {
     let mut w = kit();
-    ReleaseCut::cut(&mut w);
+    shipkit::release_cut(&mut w);
     assert_eq!(w.steps, ["fetch", "suite at main0", "cut v1.3.0 at main0"]);
     assert_eq!(w.said[w.said.len() - 1..], ["  released v1.3.0"]);
 }
@@ -1055,6 +1053,6 @@ fn a_green_suite_cuts_the_tag() {
 fn a_release_clears_the_frozen_list() {
     let mut w = kit();
     w.freeze.insert("app".into(), vec!["old".into()]);
-    ReleaseCut::cut(&mut w);
+    shipkit::release_cut(&mut w);
     assert_eq!(listed(&w, "app"), Some(ids(&[])));
 }

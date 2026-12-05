@@ -23,7 +23,7 @@ pub struct Each {
 }
 
 impl Each {
-    pub fn of(w: &mut dyn ShipWorld, lane: &str, sha: &str) -> Each {
+    pub fn of(w: &dyn ShipWorld, lane: &str, sha: &str) -> Each {
         let same = Each {
             sha: sha.to_string(),
             parks: vec![],

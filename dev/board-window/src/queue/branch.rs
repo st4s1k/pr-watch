@@ -8,6 +8,7 @@ use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
+#[derive(Clone)]
 pub struct Branch {
     pub tools: PathBuf,
     pub repo: PathBuf,

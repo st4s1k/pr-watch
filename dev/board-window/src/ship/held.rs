@@ -1,15 +1,15 @@
-use super::World;
+use super::release::ShipRelease;
 
-pub(crate) struct Held<'a, W: World + ?Sized = dyn World>(pub &'a mut W);
+pub(crate) struct Held<'a>(pub &'a dyn ShipRelease);
 
-impl<'a, W: World + ?Sized> Held<'a, W> {
-    pub(crate) fn take(w: &'a mut W, what: &str, next: &str) -> Held<'a, W> {
-        w.hold(what, next);
-        Held(w)
+impl<'a> Held<'a> {
+    pub(crate) fn take(release: &'a dyn ShipRelease, what: &str, next: &str) -> Held<'a> {
+        release.hold(what, next);
+        Held(release)
     }
 }
 
-impl<W: World + ?Sized> Drop for Held<'_, W> {
+impl Drop for Held<'_> {
     fn drop(&mut self) {
         self.0.let_go();
     }

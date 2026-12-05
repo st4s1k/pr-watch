@@ -1,8 +1,8 @@
 use super::cmd::LoopCmd;
 use crate::cmds::devhome::DevHome;
 use crate::reader::gaterule::{Gate, Mode};
+use crate::ship::release::ShipRelease as _;
 use crate::ship::world::Real as Ship;
-use crate::ship::World as _;
 use crate::Error;
 use jiff::Timestamp;
 use serde::Serialize;
@@ -204,7 +204,7 @@ impl GateAsk {
 
     pub fn main(tools: &Path) -> i32 {
         let lane = std::env::var("LANE").unwrap_or_default();
-        let mut ship = Ship::at(tools, "");
+        let ship = Ship::at(tools, "");
         i32::from(!Self::ask_at(
             tools,
             crate::ship::lane::Lane::state_of(&lane),

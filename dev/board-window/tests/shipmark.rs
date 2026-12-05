@@ -4,7 +4,7 @@ use prw_dev::reader::parts::Parts;
 use prw_dev::ship::flight::Flight;
 use prw_dev::ship::lane::Lane;
 use prw_dev::ship::world::Real;
-use prw_dev::ship::World;
+use prw_dev::ship::ShipQueue as _;
 use serde_json::json;
 use shipkit::{kit, Kit};
 use std::fs;
@@ -31,7 +31,7 @@ fn marked(flights: Vec<(String, Flight)>, sha: &str, change: impl FnOnce(&mut Ki
     let mut w = kit();
     w.flights = flights;
     change(&mut w);
-    Flight::mark_pushed_in(&mut w, "app", &FOLDERS, sha);
+    shipkit::flight_mark_pushed_in(&mut w, "app", &FOLDERS, sha);
     w
 }
 
@@ -135,11 +135,11 @@ fn the_real_mark_of_a_part_puts_its_new_words_in_and_the_item_stays_queued() {
     .unwrap();
     assert!(q.branch.save("added"));
     let part = q.tools.join("state/items/tools-big-item.item");
-    let mut w = Real::on(q, Lane::of("tools", "", "", ""));
+    let w = Real::on(q, Lane::of("tools", "", "", ""));
 
     assert_eq!(w.queue_done("tools", "Big item", "abcdef0123"), "");
     assert_eq!(
-        w.said,
+        *w.said.borrow(),
         ["  'Big item' has parts left and its build wrote no part text: it stays queued"]
     );
     assert_eq!(queueworld::files(&w.q, "tools"), ["big.json"]);
@@ -190,7 +190,7 @@ fn the_real_mark_of_a_part_puts_its_new_words_in_and_the_item_stays_queued() {
 
     assert_eq!(w.queue_done("tools", "No such item.", "abcdef0123"), "");
     assert_eq!(
-        w.said.last().unwrap(),
+        w.said.borrow().last().unwrap(),
         "  could not mark No such item. done: no queued item has that title"
     );
     assert!(
@@ -235,7 +235,7 @@ fn the_mark_of_a_part_takes_its_own_file_and_leaves_the_next_parts() {
         "**Big item.** *(S · bug)* Words.\nBuilt in 3 parts.\nPart 1 built.\nPart 2 built.\n",
     )
     .unwrap();
-    let mut w = Real::on(q, Lane::of("app", "", "", ""));
+    let w = Real::on(q, Lane::of("app", "", "", ""));
 
     assert_eq!(w.queue_done("app", "Big item", "abcdef0123"), "");
     assert_eq!(
@@ -263,7 +263,7 @@ fn a_record_whose_commit_is_gone_or_whose_item_left_is_dropped_with_one_line() {
     gone.flights[0].1.checked = true;
     queued(&mut gone);
     gone.subject = String::new();
-    assert!(Flight::resumable(&mut gone, "app").is_none() && gone.flights.is_empty());
+    assert!(shipkit::flight_resumable(&mut gone, "app").is_none() && gone.flights.is_empty());
     assert_eq!(
         gone.said,
         ["  built00 dropped from the shipping record: its commit is gone"]
@@ -272,7 +272,7 @@ fn a_record_whose_commit_is_gone_or_whose_item_left_is_dropped_with_one_line() {
     left.flights = in_flight("Another item.");
     left.flights[0].1.checked = true;
     queued(&mut left);
-    assert!(Flight::resumable(&mut left, "app").is_none() && left.flights.is_empty());
+    assert!(shipkit::flight_resumable(&mut left, "app").is_none() && left.flights.is_empty());
     assert_eq!(
         left.said,
         ["  built00 dropped from the shipping record: its item left the queue"]
@@ -280,15 +280,13 @@ fn a_record_whose_commit_is_gone_or_whose_item_left_is_dropped_with_one_line() {
     let mut stopped = kit();
     stopped.flights = in_flight("First item.");
     queued(&mut stopped);
-    assert!(Flight::resumable(&mut stopped, "app").is_none() && stopped.said.is_empty());
+    assert!(shipkit::flight_resumable(&mut stopped, "app").is_none() && stopped.said.is_empty());
     let mut good = kit();
     good.flights = in_flight("First item.");
     good.flights[0].1.checked = true;
     queued(&mut good);
-    assert_eq!(
-        Flight::resumable(&mut good, "app"),
-        good.flights.pop().map(|(_, record)| record)
-    );
+    let resumable = shipkit::flight_resumable(&mut good, "app");
+    assert_eq!(resumable, good.flights.pop().map(|(_, record)| record));
     assert_eq!(good.said, Vec::<String>::new());
 }
 
@@ -297,7 +295,7 @@ fn a_kept_commit_follows_a_held_record_built_on_it() {
     let mut w = kit();
     w.flights = in_flight("First item.");
     w.texts = vec![Some("Second text.".into())];
-    Flight::follow(&mut w, "app", "kept00bbb", "Second item.");
+    shipkit::flight_follow(&mut w, "app", "kept00bbb", "Second item.");
     let record = &w.flights[0].1;
     assert_eq!(
         record.later,
@@ -314,7 +312,7 @@ fn a_kept_commit_follows_a_held_record_built_on_it() {
     let mut no = kit();
     no.flights = in_flight("First item.");
     no.ancestors = vec![false];
-    Flight::follow(&mut no, "app", "kept00bbb", "Second item.");
+    shipkit::flight_follow(&mut no, "app", "kept00bbb", "Second item.");
     assert_eq!(no.flights, in_flight("First item."));
 }
 
@@ -324,8 +322,8 @@ fn a_high_ship_over_a_held_record_keeps_it_behind_and_it_is_the_record_again_whe
     let mut w = kit();
     w.flights = in_flight("Held item.");
     w.flights[0].1.checked = true;
-    Flight::note_ship(&mut w, "app", "hi000bbb", "High item.", None);
-    assert!(Flight::held_behind(&mut w, "app"));
+    shipkit::flight_note_ship(&mut w, "app", "hi000bbb", "High item.", None);
+    assert!(shipkit::flight_held_behind(&mut w, "app"));
     let mut record = w.flights[0].1.clone();
     assert_eq!(
         (
@@ -336,7 +334,7 @@ fn a_high_ship_over_a_held_record_keeps_it_behind_and_it_is_the_record_again_whe
     );
     record.pushed = true;
     w.flights = vec![("app".into(), record)];
-    Flight::mark_pushed_in(&mut w, "app", &FOLDERS, "hi000bbb");
+    shipkit::flight_mark_pushed_in(&mut w, "app", &FOLDERS, "hi000bbb");
     let now = &w.flights[0].1;
     assert_eq!(
         (now.sha.as_str(), now.titles.as_slice(), now.pushed),
@@ -359,10 +357,10 @@ fn an_item_with_its_parts_in_words_stays_until_its_last_part() {
     )
     .unwrap();
     assert!(q.branch.save("added"));
-    let mut w = Real::on(q, Lane::of("tools", "", "", ""));
+    let w = Real::on(q, Lane::of("tools", "", "", ""));
     assert_eq!(w.queue_done("tools", "Big item", "abcdef0123"), "");
     assert_eq!(
-        w.said,
+        *w.said.borrow(),
         ["  'Big item' has parts left and its build wrote no part text: it stays queued"]
     );
     assert_eq!(queueworld::files(&w.q, "tools"), ["big.json"]);
@@ -405,7 +403,7 @@ fn a_part_held_with_the_last_part_after_it_is_asked_part_by_part() {
         "Words.\nBuilt in 3 parts.\nPart 1 built.\nPart 2 built.\nPart 3 built.\n",
     )
     .unwrap();
-    let mut w = Real::on(q, Lane::of("app", "", "", ""));
+    let w = Real::on(q, Lane::of("app", "", "", ""));
     assert!(
         w.not_last_part("app", "Big item", 0),
         "part 2 has part 3 after it"

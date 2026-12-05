@@ -1,7 +1,6 @@
 use crate::queueworld;
 use crate::shipkit;
 use prw_dev::ship::cargo::{Cargo, Checks};
-use prw_dev::ship::covered::Covered;
 use prw_dev::ship::flight::Flight;
 use prw_dev::ship::lane::Lane;
 use prw_dev::ship::macwait::{MacWait, POLL};
@@ -10,7 +9,7 @@ use prw_dev::ship::sessionend::SessionEnd;
 use prw_dev::ship::shipped::Shipped;
 use prw_dev::ship::shipping::Shipping;
 use prw_dev::ship::world::Real;
-use prw_dev::ship::{Commit, ShipWorld, World};
+use prw_dev::ship::{Commit, ShipRelease, ShipWorld};
 use serde_json::json;
 use shipkit::{ended, kit, Kit};
 use std::fs;
@@ -53,7 +52,7 @@ fn said(w: &Kit, line: &str) -> bool {
 fn a_clean_commit_is_pushed_and_marked_done() {
     let mut w = changed(&[("run.sh", "echo hi\n")]);
     assert_eq!(
-        Shipping::ship(&mut w, &lane(""), SHA, TITLE),
+        shipkit::ship(&mut w, &lane(""), SHA, TITLE),
         Shipped::Shipped
     );
     let steps = [
@@ -90,7 +89,7 @@ fn a_failing_cargo_check_gets_one_fix_session_and_the_fixed_sha_ships() {
     let mut w = cargo_fails(&[&["test", "prw::jobs a_job_fails"]]);
     w.ends = vec![ended("READY fixed00 fix", "sonnet")];
     assert_eq!(
-        Shipping::ship(&mut w, &lane("bugs"), SHA, TITLE),
+        shipkit::ship(&mut w, &lane("bugs"), SHA, TITLE),
         Shipped::Shipped
     );
     assert_eq!(w.steps_of("cargo"), ["cargo abc1234def", "cargo fixed00"]);
@@ -141,7 +140,7 @@ fn a_new_part_in_the_check_gets_a_session_then_the_check_again() {
     ];
     w.ends = vec![ended("READY fixed00 fix", "sonnet")];
     assert_eq!(
-        Shipping::ship(&mut w, &lane("bugs"), SHA, TITLE),
+        shipkit::ship(&mut w, &lane("bugs"), SHA, TITLE),
         Shipped::Shipped
     );
     let at = |step: &str| {
@@ -172,7 +171,7 @@ fn a_new_part_in_the_check_gets_a_session_then_the_check_again() {
 fn a_full_disk_waits_for_room_and_checks_again_with_no_fix_session() {
     let mut w = cargo_fails(&[&["disk full"]]);
     assert_eq!(
-        Shipping::ship(&mut w, &lane("bugs"), SHA, TITLE),
+        shipkit::ship(&mut w, &lane("bugs"), SHA, TITLE),
         Shipped::Shipped
     );
     assert_eq!(
@@ -274,7 +273,7 @@ fn a_devboard_fmt_failures_fix_session_is_told_to_check_that_crate() {
     w.cargos = vec![vec!["fmt".to_string()]];
     w.ends = vec![ended("READY fixed00 fix", "sonnet")];
     assert_eq!(
-        Shipping::ship(&mut w, &lane("tools"), SHA, TITLE),
+        shipkit::ship(&mut w, &lane("tools"), SHA, TITLE),
         Shipped::Shipped
     );
     let prompt = &w.prompts[0];
@@ -291,7 +290,7 @@ fn cargo_steps(files: &[&str]) -> Vec<String> {
     let files: Vec<(&str, &str)> = files.iter().map(|path| (*path, "fn main() {}\n")).collect();
     let mut w = changed(&files);
     assert_eq!(
-        Shipping::ship(&mut w, &lane("tools"), SHA, TITLE),
+        shipkit::ship(&mut w, &lane("tools"), SHA, TITLE),
         Shipped::Shipped
     );
     w.steps_of("cargo")
@@ -385,7 +384,7 @@ fn still_failing_after_the_fix_parks_with_the_checks_words() {
         ended("READY fixed02 fix", "opus"),
     ];
     assert_eq!(
-        Shipping::ship(&mut w, &lane(""), SHA, TITLE),
+        shipkit::ship(&mut w, &lane(""), SHA, TITLE),
         Shipped::Parked
     );
     assert_eq!(
@@ -400,7 +399,7 @@ fn still_failing_after_the_fix_parks_with_the_checks_words() {
     let mut opus = cargo_fails(&[&["clippy"], &["clippy"]]);
     opus.ends = vec![ended("READY fixed01 fix", "claude-opus-5-5")];
     assert_eq!(
-        Shipping::ship(&mut opus, &lane(""), SHA, TITLE),
+        shipkit::ship(&mut opus, &lane(""), SHA, TITLE),
         Shipped::Parked
     );
     assert_eq!(
@@ -416,7 +415,7 @@ fn a_fix_session_with_no_ready_twice_parks() {
     let mut w = cargo_fails(&[&["fmt"]]);
     w.ends = vec![ended("", "sonnet"), ended("FAILED fix · could not", "opus")];
     assert_eq!(
-        Shipping::ship(&mut w, &lane(""), SHA, TITLE),
+        shipkit::ship(&mut w, &lane(""), SHA, TITLE),
         Shipped::Parked
     );
     assert_eq!(
@@ -448,7 +447,7 @@ fn a_second_fix_prompt_holds_the_first_tries_fail_line() {
         ended("FAILED fix · could not", "sonnet"),
         ended("FAILED fix · again", "opus"),
     ];
-    Shipping::ship(&mut w, &lane(""), SHA, TITLE);
+    shipkit::ship(&mut w, &lane(""), SHA, TITLE);
     assert!(
         !w.prompts[0].contains("Tried and dropped"),
         "{}",
@@ -472,7 +471,7 @@ fn a_usage_limit_waits_and_never_parks() {
     };
     w.ends = vec![limited, ended("READY fixed00 fix", "sonnet")];
     assert_eq!(
-        Shipping::ship(&mut w, &lane(""), SHA, TITLE),
+        shipkit::ship(&mut w, &lane(""), SHA, TITLE),
         Shipped::Shipped
     );
     assert_eq!(w.slept, [900]);
@@ -498,7 +497,7 @@ fn a_usage_limit_waits_and_never_parks() {
         ended("READY fixed00 fix", "sonnet"),
     ];
     assert_eq!(
-        Shipping::ship(&mut credit, &lane(""), SHA, TITLE),
+        shipkit::ship(&mut credit, &lane(""), SHA, TITLE),
         Shipped::Shipped
     );
     assert_eq!(credit.slept, [1800]);
@@ -522,7 +521,7 @@ fn a_login_cut_checks_again_with_no_wait_and_a_network_cut_parks() {
         ended("READY fixed00 fix", "sonnet"),
     ];
     assert_eq!(
-        Shipping::ship(&mut login, &lane(""), SHA, TITLE),
+        shipkit::ship(&mut login, &lane(""), SHA, TITLE),
         Shipped::Shipped
     );
     assert!(
@@ -542,7 +541,7 @@ fn a_login_cut_checks_again_with_no_wait_and_a_network_cut_parks() {
         ..ended("", "sonnet")
     }];
     assert_eq!(
-        Shipping::ship(&mut offline, &lane(""), SHA, TITLE),
+        shipkit::ship(&mut offline, &lane(""), SHA, TITLE),
         Shipped::Parked
     );
     assert_eq!(
@@ -563,7 +562,7 @@ fn a_park_that_finds_no_item_stops() {
     w.ends = vec![ended("", "opus")];
     w.matches = |_| false;
     assert_eq!(
-        Shipping::ship(&mut w, &lane(""), SHA, TITLE),
+        shipkit::ship(&mut w, &lane(""), SHA, TITLE),
         Shipped::Stopping
     );
     assert_eq!(
@@ -587,7 +586,7 @@ fn a_restart_with_no_title_takes_the_recorded_one_and_an_earlier_push_is_marked_
             ..Default::default()
         },
     )];
-    assert_eq!(Shipping::ship(&mut w, &lane(""), SHA, ""), Shipped::Shipped);
+    assert_eq!(shipkit::ship(&mut w, &lane(""), SHA, ""), Shipped::Shipped);
     assert_eq!(w.steps_of("done"), ["done app Recorded item. abc1234def"]);
 
     let mut left = kit();
@@ -603,7 +602,7 @@ fn a_restart_with_no_title_takes_the_recorded_one_and_an_earlier_push_is_marked_
         },
     )];
     assert_eq!(
-        Shipping::ship(&mut left, &lane(""), SHA, TITLE),
+        shipkit::ship(&mut left, &lane(""), SHA, TITLE),
         Shipped::Shipped
     );
     assert_eq!(
@@ -624,7 +623,7 @@ fn a_ticket_session_that_waits_for_the_mac_holds_the_check() {
     let mut w = changed(&[("run.sh", "echo hi\n")]);
     w.macs = vec![Ok(vec![waits.clone()]), Ok(vec![waits]), Ok(vec![])];
     assert_eq!(
-        Shipping::ship(&mut w, &lane("testfix"), SHA, TITLE),
+        shipkit::ship(&mut w, &lane("testfix"), SHA, TITLE),
         Shipped::Shipped
     );
     assert_eq!(w.slept, [POLL, POLL]);
@@ -644,7 +643,7 @@ fn an_item_parked_during_the_build_is_not_checked_or_pushed() {
     w.texts = vec![None];
     w.parked_as = Some("first-item".into());
     assert_eq!(
-        Shipping::ship(&mut w, &lane(""), SHA, TITLE),
+        shipkit::ship(&mut w, &lane(""), SHA, TITLE),
         Shipped::Parked
     );
     assert_eq!(
@@ -665,7 +664,7 @@ fn an_item_changed_since_the_build_began_is_held() {
         Some("The words at the start.".into()),
         Some("New words.".into()),
     ];
-    assert_eq!(Shipping::ship(&mut w, &lane(""), SHA, TITLE), Shipped::Held);
+    assert_eq!(shipkit::ship(&mut w, &lane(""), SHA, TITLE), Shipped::Held);
     assert_eq!(
         w.said.last().unwrap(),
         "  abc1234 not pushed: its item changed since the build began"
@@ -695,7 +694,7 @@ fn a_resumed_ship_keeps_its_record_and_judges_an_edit_by_the_recorded_text() {
     };
     w.flights = vec![("app".into(), record)];
     w.texts = vec![Some("New.".into())];
-    assert_eq!(Shipping::ship(&mut w, &lane(""), SHA, TITLE), Shipped::Held);
+    assert_eq!(shipkit::ship(&mut w, &lane(""), SHA, TITLE), Shipped::Held);
     assert!(w.flights.is_empty(), "{:?}", w.flights);
     assert_eq!(w.steps_of("push"), Vec::<&str>::new());
 }
@@ -705,7 +704,7 @@ fn an_item_done_with_this_commit_is_not_checked() {
     let mut w = changed(&[("run.sh", "echo hi\n")]);
     w.dones = vec![true];
     assert_eq!(
-        Shipping::ship(&mut w, &lane(""), SHA, TITLE),
+        shipkit::ship(&mut w, &lane(""), SHA, TITLE),
         Shipped::Shipped
     );
     assert!(w.steps.is_empty(), "{:?}", w.steps);
@@ -727,7 +726,7 @@ fn the_item_ended_while_a_fix_session_waited() {
     shipped.ends = stopped();
     shipped.dones = vec![false, true];
     assert_eq!(
-        Shipping::ship(&mut shipped, &lane(""), SHA, TITLE),
+        shipkit::ship(&mut shipped, &lane(""), SHA, TITLE),
         Shipped::Shipped
     );
     assert_eq!(
@@ -740,7 +739,7 @@ fn the_item_ended_while_a_fix_session_waited() {
     gone.ends = stopped();
     gone.texts = vec![Some("The item's words.".into()), None];
     assert_eq!(
-        Shipping::ship(&mut gone, &lane(""), SHA, TITLE),
+        shipkit::ship(&mut gone, &lane(""), SHA, TITLE),
         Shipped::Held
     );
     assert_eq!(
@@ -754,7 +753,7 @@ fn the_item_ended_while_a_fix_session_waited() {
 fn bugs_queued_hold_the_feature_runners_push() {
     let mut w = kit();
     w.bugs = 8;
-    assert_eq!(Shipping::ship(&mut w, &lane(""), SHA, TITLE), Shipped::Held);
+    assert_eq!(shipkit::ship(&mut w, &lane(""), SHA, TITLE), Shipped::Held);
     assert_eq!(
         w.said.last().unwrap(),
         "  abc1234 not pushed: 8 bugs queued"
@@ -769,7 +768,7 @@ fn bugs_queued_hold_the_feature_runners_push() {
         let mut w = kit();
         w.bugs = 8;
         assert_eq!(
-            Shipping::ship(&mut w, &lane(other), SHA, TITLE),
+            shipkit::ship(&mut w, &lane(other), SHA, TITLE),
             Shipped::Shipped,
             "{other}"
         );
@@ -783,7 +782,7 @@ fn a_push_that_cannot_land_is_unpushed() {
     w.ancestors = vec![false];
     w.replays = vec![String::new()];
     assert_eq!(
-        Shipping::ship(&mut w, &lane(""), SHA, TITLE),
+        shipkit::ship(&mut w, &lane(""), SHA, TITLE),
         Shipped::Unpushed
     );
     assert_eq!(w.steps[w.steps.len() - 2..], ["let go", "open joins"]);
@@ -804,7 +803,7 @@ fn a_parser_timed_out_twice_stops_with_no_fix_session() {
         },
     ];
     assert_eq!(
-        Shipping::ship(&mut w, &lane(""), SHA, TITLE),
+        shipkit::ship(&mut w, &lane(""), SHA, TITLE),
         Shipped::Stopping
     );
     assert_eq!(
@@ -834,7 +833,7 @@ fn a_parser_timed_out_twice_stops_with_no_fix_session() {
     ];
     once.ends = vec![ended("", "opus")];
     assert_eq!(
-        Shipping::ship(&mut once, &lane(""), SHA, TITLE),
+        shipkit::ship(&mut once, &lane(""), SHA, TITLE),
         Shipped::Parked
     );
     assert!(
@@ -863,7 +862,7 @@ fn a_tests_batch_marks_every_commits_item() {
         commit("bbb2222", "Fix test two."),
     ];
     assert_eq!(
-        Shipping::ship(&mut w, &lane("testfix"), SHA, "Fix test one."),
+        shipkit::ship(&mut w, &lane("testfix"), SHA, "Fix test one."),
         Shipped::Shipped
     );
     assert_eq!(
@@ -878,7 +877,7 @@ fn a_tests_batch_marks_every_commits_item() {
     let mut feature = kit();
     feature.commits = w.commits.clone();
     assert_eq!(
-        Shipping::ship(&mut feature, &lane(""), SHA, TITLE),
+        shipkit::ship(&mut feature, &lane(""), SHA, TITLE),
         Shipped::Shipped
     );
     assert_eq!(
@@ -898,7 +897,7 @@ fn a_commit_no_item_names_parks_the_batch() {
         commit("bbb2222", "Fix test two."),
     ];
     assert_eq!(
-        Shipping::ship(&mut w, &lane("testfix"), SHA, "Fix test one."),
+        shipkit::ship(&mut w, &lane("testfix"), SHA, "Fix test one."),
         Shipped::Parked
     );
     let why = "no item of the queue names the commit \"A stray commit\": its tests cannot be run";
@@ -920,22 +919,25 @@ fn a_feature_that_changes_a_ui_file_needs_a_test_that_names_it() {
     const TEST: &str = "crates/prw/tests/testsuite/chat_look.rs";
     let mut none = changed(&[(UI, "export {}\n")]);
     assert_eq!(
-        Covered::check(&mut none, "", SHA),
+        shipkit::covered_check(&mut none, "", SHA),
         ["no test file changed or added"]
     );
     assert_eq!(none.said, ["  abc1234 changes code and no test file"]);
 
     let mut other = changed(&[(UI, "export {}\n"), (TEST, "// draws sidechat.js\n")]);
     assert_eq!(
-        Covered::check(&mut other, "", SHA),
+        shipkit::covered_check(&mut other, "", SHA),
         ["dashboard/ui/chat/chat.js (no changed test names it)"]
     );
     let mut named = changed(&[(UI, "export {}\n"), (TEST, "// draws ui/chat/chat.js\n")]);
-    assert_eq!(Covered::check(&mut named, "", SHA), Vec::<String>::new());
+    assert_eq!(
+        shipkit::covered_check(&mut named, "", SHA),
+        Vec::<String>::new()
+    );
     assert_eq!(named.said, ["  abc1234 is covered by its own tests"]);
     for lane in ["bugs", "testfix", "tools", "refactor"] {
         assert!(
-            Covered::check(&mut changed(&[(UI, "export {}\n")]), lane, SHA).is_empty(),
+            shipkit::covered_check(&mut changed(&[(UI, "export {}\n")]), lane, SHA).is_empty(),
             "{lane}: only a feature is checked"
         );
     }
@@ -943,7 +945,7 @@ fn a_feature_that_changes_a_ui_file_needs_a_test_that_names_it() {
     let mut w = changed(&[(UI, "export {}\n")]);
     w.ends = vec![ended("", "opus")];
     assert_eq!(
-        Shipping::ship(&mut w, &lane(""), SHA, TITLE),
+        shipkit::ship(&mut w, &lane(""), SHA, TITLE),
         Shipped::Parked
     );
     assert!(w.prompts[0].starts_with("Commit abc1234def is not fully covered by its own tests (no test file changed or added). You are"), "{}", w.prompts[0]);
@@ -960,22 +962,22 @@ fn a_bug_commit_is_refused_a_page_test() {
         ),
     ];
     assert_eq!(
-        Covered::check(&mut changed(&page), "bugs", SHA),
+        shipkit::covered_check(&mut changed(&page), "bugs", SHA),
         ["crates/prw/tests/testsuite/chat_page.rs (a page test in a bug or tools commit)"]
     );
     assert!(
-        Covered::check(&mut changed(&page), "", SHA).is_empty(),
+        shipkit::covered_check(&mut changed(&page), "", SHA).is_empty(),
         "a feature may add one"
     );
     assert_eq!(
-        Covered::check(&mut changed(&[(PAGE, "fn plain() {}\n")]), "bugs", SHA),
+        shipkit::covered_check(&mut changed(&[(PAGE, "fn plain() {}\n")]), "bugs", SHA),
         Vec::<String>::new()
     );
 
     let mut w = changed(&page);
     w.ends = vec![ended("", "opus")];
     assert_eq!(
-        Shipping::ship(&mut w, &lane("bugs"), SHA, TITLE),
+        shipkit::ship(&mut w, &lane("bugs"), SHA, TITLE),
         Shipped::Parked
     );
     assert!(w.prompts[0].starts_with("Commit abc1234def adds or changes a page test (crates/prw/tests/testsuite/chat_page.rs (a page test in a bug or tools commit))."), "{}", w.prompts[0]);
@@ -1388,7 +1390,7 @@ fn a_clean_ship_lands_on_a_real_origin() {
         "{log}"
     );
 
-    let mut w = Real::on(queueworld::queue_of(&clone), lane("testfix"));
+    let w = Real::on(queueworld::queue_of(&clone), lane("testfix"));
     assert!(
         w.item_done("Fix the test.", &sha),
         "done with this commit: a second ship checks nothing"
@@ -1453,7 +1455,7 @@ fn an_edit_of_a_later_item_on_a_resumed_record_holds_it_and_a_checked_record_ski
     };
     w.flights = vec![("app".into(), record)];
     w.texts = vec![Some("T.".into()), Some("T.".into()), Some("New.".into())];
-    assert_eq!(Shipping::ship(&mut w, &lane(""), SHA, TITLE), Shipped::Held);
+    assert_eq!(shipkit::ship(&mut w, &lane(""), SHA, TITLE), Shipped::Held);
     assert!(w.flights.is_empty(), "{:?}", w.flights);
     assert_eq!(w.steps_of("push"), Vec::<&str>::new());
     assert!(
@@ -1471,7 +1473,7 @@ fn a_stopped_fix_session_on_empty_model_does_not_retry_on_opus() {
         ..ended("", "")
     }];
     w.texts = vec![Some("The item's words.".into()), None];
-    assert_eq!(Shipping::ship(&mut w, &lane(""), SHA, TITLE), Shipped::Held);
+    assert_eq!(shipkit::ship(&mut w, &lane(""), SHA, TITLE), Shipped::Held);
     assert_eq!(w.prompts.len(), 1, "{:?}", w.steps);
     assert!(w.steps_of("retry session").is_empty(), "{:?}", w.steps);
     assert!(
@@ -1492,13 +1494,13 @@ fn a_stopped_fix_session_on_empty_model_does_not_retry_on_opus() {
 fn a_ship_of_a_word_that_is_no_commit_takes_no_lock_and_drops_its_record() {
     let mut w = changed(&[("run.sh", "echo hi\n")]);
     w.not_commits = vec!["/t/plan.md".into()];
-    Flight::note_ship(&mut w, "bugs", "/t/plan.md", TITLE, None);
+    shipkit::flight_note_ship(&mut w, "bugs", "/t/plan.md", TITLE, None);
     w.steps.clear();
     assert_eq!(
-        Shipping::ship(&mut w, &lane("bugs"), "/t/plan.md", TITLE),
+        shipkit::ship(&mut w, &lane("bugs"), "/t/plan.md", TITLE),
         Shipped::Held
     );
-    assert_eq!(w.flight("bugs"), None);
+    assert_eq!(shipkit::with_kit(&mut w, |c| c.flight("bugs")), None);
     assert!(w.holds.is_empty() && w.prompts.is_empty(), "{:?}", w.steps);
     assert_eq!(w.said, ["  /t/plan.md is not a commit: nothing shipped"]);
 }
@@ -1513,7 +1515,7 @@ fn a_failing_cargo_check_on_a_stale_base_is_replayed_and_checked_again() {
     w.ancestors = vec![false];
     w.replays = vec!["moved00".into()];
     assert_eq!(
-        Shipping::ship(&mut w, &lane("bugs"), SHA, TITLE),
+        shipkit::ship(&mut w, &lane("bugs"), SHA, TITLE),
         Shipped::Shipped
     );
     assert_eq!(w.steps_of("cargo"), ["cargo abc1234def", "cargo moved00"]);
@@ -1541,7 +1543,7 @@ fn a_replayed_commit_that_still_fails_gets_its_fix_session() {
     w.replays = vec!["moved00".into()];
     w.ends = vec![ended("READY fixed00 fix", "sonnet")];
     assert_eq!(
-        Shipping::ship(&mut w, &lane("bugs"), SHA, TITLE),
+        shipkit::ship(&mut w, &lane("bugs"), SHA, TITLE),
         Shipped::Shipped
     );
     assert_eq!(replay_steps(&w), 1);
@@ -1555,7 +1557,7 @@ fn a_clashing_replay_goes_to_the_fix_session_once() {
     w.ancestors = vec![false];
     w.replays = vec![String::new()];
     w.ends = vec![ended("READY fixed00 fix", "sonnet")];
-    Shipping::ship(&mut w, &lane("bugs"), SHA, TITLE);
+    shipkit::ship(&mut w, &lane("bugs"), SHA, TITLE);
     assert_eq!(replay_steps(&w), 1);
     assert!(w.steps.iter().any(|s| s == "fix session on abc1234def"));
 }
@@ -1566,7 +1568,7 @@ fn a_replay_that_waits_for_a_source_goes_to_the_fix_session() {
     w.ancestors = vec![false];
     w.waits = vec![true];
     w.ends = vec![ended("READY fixed00 fix", "sonnet")];
-    Shipping::ship(&mut w, &lane("bugs"), SHA, TITLE);
+    shipkit::ship(&mut w, &lane("bugs"), SHA, TITLE);
     assert!(w.steps.iter().any(|s| s == "fix session on abc1234def"));
     assert_eq!(
         w.steps.iter().filter(|s| *s == "hold").count(),

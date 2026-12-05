@@ -11,8 +11,8 @@ use crate::pictures::pngdpi::PngDpi;
 use crate::queue::pairs::Pairs;
 use crate::queue::text::text_of;
 use crate::queue::Queue;
+use crate::ship::release::ShipRelease as _;
 use crate::ship::world::Real as Ship;
-use crate::ship::World as _;
 use crate::Error;
 use item::{
     bullets, is_sweep, lane_of, picture_links, still_queued, summary, sweep_pages, swept, Drift,
@@ -445,7 +445,7 @@ pub fn run_on(q: &Queue, args: &[String]) -> Told {
         ("stopped", 2) => stopped(q, word(1)),
         ("start", 1 | 2) => {
             let full = word(1) == "--full";
-            let mut world = Ship::at(&q.tools, "");
+            let world = Ship::at(&q.tools, "");
             Told::said(format!(
                 "{}\n",
                 sweep::start(&q.tools, &RealTmux, &mut |line| world.say(line), full)

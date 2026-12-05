@@ -53,7 +53,7 @@ use sessions::Sessions;
 use sourcefile::SourceFile;
 use sources::SessionSources;
 use state::SessionState;
-use waits::Waits;
+use waits::{Wait, Waits};
 
 pub const MOST_CUTS: u32 = 6;
 pub const AFTER_DROP: u64 = 60;
@@ -241,10 +241,12 @@ impl<'a> Session<'a> {
                 self.clock,
                 self.state,
                 self.config,
-                &opts.ends,
-                &held,
-                &opts.item,
-                true,
+                &Wait {
+                    file: &opts.ends,
+                    held: &held,
+                    item: &opts.item,
+                    wait_only: true,
+                },
                 &mut *over,
             ) {
                 let why = if !opts.item.is_empty() && self.state.item_parked(&opts.item) {

@@ -12,6 +12,13 @@ pub const STOP_WHY: &str = "Stop now pressed: no Claude session starts";
 
 pub struct Waits;
 
+pub struct Wait<'a> {
+    pub file: &'a str,
+    pub held: &'a str,
+    pub item: &'a str,
+    pub wait_only: bool,
+}
+
 impl Waits {
     pub fn login_failed(clock: &dyn Clock, state: &dyn SessionState) {
         if state.login_read().is_empty() {
@@ -71,17 +78,19 @@ impl Waits {
         Self::login_why(clock, state, config)
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub fn ready(
         clock: &dyn Clock,
         state: &dyn SessionState,
         config: &dyn SessionConfig,
-        file: &str,
-        held: &str,
-        item: &str,
-        wait_only: bool,
+        wait: &Wait,
         over: &mut dyn FnMut() -> bool,
     ) -> bool {
+        let Wait {
+            file,
+            held,
+            item,
+            wait_only,
+        } = *wait;
         let mut said = String::new();
         let mut h = Hold::default();
         loop {

@@ -28,7 +28,7 @@ use crate::ship::cargo::Cargo;
 use crate::ship::macwait::{Hold, MacWait, POLL};
 use crate::ship::suite::Suite;
 use crate::ship::world::Real as Ship;
-use crate::ship::{short, World as _};
+use crate::ship::{release::ShipRelease, short};
 use crate::Error;
 use jiff::Zoned;
 use serde_json::{json, Value};
@@ -112,7 +112,7 @@ impl Real {
             log,
             root,
             command,
-            &mut || MacWait::waiting(ship, asked),
+            &mut || MacWait::waiting(&*ship, asked),
             Duration::from_secs(POLL),
             append,
         )
@@ -226,7 +226,7 @@ impl TestsWorld for Real {
 
     fn holds(&mut self, hold: &mut Hold) -> bool {
         hold.told.clone_from(&self.asked.told);
-        let held = MacWait::holds(&mut self.ship, hold, "tests: ");
+        let held = MacWait::holds(&self.ship, hold, "tests: ");
         self.asked.told.clone_from(&hold.told);
         held
     }

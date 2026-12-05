@@ -12,7 +12,7 @@ use prw_dev::session::masters::Masters;
 use prw_dev::session::sessions::Sessions;
 use prw_dev::session::sources::SessionSources;
 use prw_dev::session::state::SessionState;
-use prw_dev::session::waits::Waits;
+use prw_dev::session::waits::{Wait, Waits};
 use prw_dev::session::{End, Opts, Session, Settings};
 use prw_dev::ship::macwait::Hold;
 use std::cell::RefCell;
@@ -218,7 +218,18 @@ pub fn waits_ready(
     over: &mut dyn FnMut() -> bool,
 ) -> bool {
     with_fake(w, |c| {
-        Waits::ready(c, c, c, file, held, item, wait_only, over)
+        Waits::ready(
+            c,
+            c,
+            c,
+            &Wait {
+                file,
+                held,
+                item,
+                wait_only,
+            },
+            over,
+        )
     })
 }
 

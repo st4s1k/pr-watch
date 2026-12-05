@@ -172,17 +172,18 @@ impl UpdateSpot<'_> {
             Show::Button => ("Update", None),
         };
         let t = theme::tokens(ui.ctx());
+        let green = t.on_chrome_tone(prw_ui::theme::Tone::Green);
         let said = self.line.said();
         let inner = theme::UPDATE_WIDTH - theme::ICON - theme::SMALL_GAP * 2.0;
         let named = ui
             .painter()
-            .layout_no_wrap(words.to_owned(), semibold(theme::BODY), t.green);
+            .layout_no_wrap(words.to_owned(), semibold(theme::BODY), green);
         let reason = why.map(|why| {
             let room = (inner - named.size().x - theme::SMALL_GAP).max(theme::NO_GAP);
             let mut job = LayoutJob::simple(
                 format!("\u{b7} {why}"),
                 theme::regular(theme::BODY),
-                t.muted,
+                t.on_chrome_muted,
                 room,
             );
             job.wrap.max_rows = 1;
@@ -203,27 +204,25 @@ impl UpdateSpot<'_> {
         };
         response.widget_info(|| WidgetInfo::labeled(Role::Button, true, name));
         if response.hovered() || theme::forced_hover(ui.ctx()) {
-            ui.painter().rect_filled(rect, theme::corner(), t.hover);
+            ui.painter()
+                .rect_filled(rect, theme::corner(), t.chrome_hover);
         }
         let middle = rect.center().y;
         let icon_box = egui::Rect::from_center_size(
             egui::pos2(rect.left() + theme::SMALL_GAP + theme::ICON / 2.0, middle),
             egui::Vec2::splat(theme::ICON),
         );
-        Icon::Download.paint(ui, icon_box, t.green);
+        Icon::Download.paint(ui, icon_box, green);
         let mut at = icon_box.right() + theme::SMALL_GAP;
         let after = at + named.size().x + theme::SMALL_GAP;
-        ui.painter().galley(
-            egui::pos2(at, middle - named.size().y / 2.0),
-            named,
-            t.green,
-        );
+        ui.painter()
+            .galley(egui::pos2(at, middle - named.size().y / 2.0), named, green);
         if let Some(galley) = reason {
             at = after;
             ui.painter().galley(
                 egui::pos2(at, middle - galley.size().y / 2.0),
                 galley,
-                t.muted,
+                t.on_chrome_muted,
             );
         }
         response

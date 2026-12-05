@@ -13,8 +13,8 @@ use crate::thememenu::ThemeMenu;
 use crate::tool::Tool;
 use crate::updateline::UpdateSpot;
 use eframe::egui::{
-    self, Align, Frame, Layout, Margin, Panel, Popup, Pos2, Rect, Response, RichText, Role, Sense,
-    Stroke, Ui, Vec2,
+    self, Align, Color32, Frame, Layout, Margin, Panel, Popup, Pos2, Rect, Response, RichText,
+    Role, Sense, Stroke, Ui, Vec2,
 };
 use prw_core::clock;
 use prw_ui::controls::{self, Barred};
@@ -29,6 +29,24 @@ pub struct Bars<'a> {
 }
 
 impl Bars<'_> {
+    fn scope_chrome(ui: &mut Ui) {
+        let t = theme::tokens(ui.ctx());
+        let v = ui.visuals_mut();
+        v.override_text_color = Some(t.on_chrome);
+        v.weak_text_color = Some(t.on_chrome_muted);
+        v.widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
+        v.widgets.inactive.bg_stroke = Stroke::NONE;
+        v.widgets.hovered.bg_fill = t.chrome_hover;
+        v.widgets.hovered.weak_bg_fill = t.chrome_hover;
+        v.widgets.hovered.bg_stroke = Stroke::NONE;
+        v.widgets.active.bg_fill = t.chrome_active;
+        v.widgets.active.weak_bg_fill = t.chrome_active;
+        v.widgets.active.bg_stroke = Stroke::NONE;
+        v.widgets.open.bg_fill = t.chrome_active;
+        v.widgets.open.weak_bg_fill = t.chrome_active;
+        v.widgets.open.bg_stroke = Stroke::NONE;
+    }
+
     pub fn top(&mut self, ui: &mut Ui) {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
@@ -40,6 +58,7 @@ impl Bars<'_> {
             .frame(frame)
             .show_separator_line(false)
             .show(ui, |ui| {
+                Self::scope_chrome(ui);
                 ui.horizontal_centered(|ui| {
                     self.status_chip(ui);
                     self.interval(ui);
@@ -67,13 +86,15 @@ impl Bars<'_> {
         let (text, colour) = match (&panel.answer, &panel.lost) {
             (Some(answer), _) => (
                 Self::chip_words(answer, now),
-                answer.state.tone.tone().colour(t),
+                t.on_chrome_tone(answer.state.tone.tone()),
             ),
-            (None, Some(why)) => (why.clone(), t.red),
-            (None, None) => ("Starting\u{2026}".to_string(), t.muted),
+            (None, Some(why)) => (why.clone(), t.on_chrome_tone(Tone::Red)),
+            (None, None) => ("Starting\u{2026}".to_string(), t.on_chrome_muted),
         };
         controls::dot(ui, colour, true);
-        let words = RichText::new(text).font(theme::semibold(theme::BODY));
+        let words = RichText::new(text)
+            .font(theme::semibold(theme::BODY))
+            .color(t.on_chrome);
         let checking = self.app.is_checking();
         let menu = ui.menu_button(words, |ui| {
             let answer = self.app.state.panel.answer.as_ref()?;
@@ -144,7 +165,7 @@ impl Bars<'_> {
         else {
             return;
         };
-        let button = egui::Button::new(RichText::new(version).color(t.muted).monospace())
+        let button = egui::Button::new(RichText::new(version).color(t.on_chrome_muted).monospace())
             .frame(false)
             .min_size(egui::vec2(theme::NO_GAP, theme::STATUS));
         let response = ui.add(button);
@@ -483,6 +504,7 @@ impl Bars<'_> {
             .frame(frame)
             .show_separator_line(true)
             .show(ui, |ui| {
+                Self::scope_chrome(ui);
                 ui.horizontal_centered(|ui| {
                     ui.spacing_mut().item_spacing.x = theme::STATUS_GAP;
                     self.failure(ui);
@@ -505,19 +527,20 @@ impl Bars<'_> {
 
     fn failure(&mut self, ui: &mut Ui) {
         let t = theme::tokens(ui.ctx());
+        let red = t.on_chrome_tone(Tone::Red);
         let Some(words) = self.app.said.words() else {
             if let Some(waiting) = self.app.said.waiting() {
                 ui.label(
                     RichText::new(waiting)
                         .size(theme::STATUS_TEXT)
-                        .color(t.muted),
+                        .color(t.on_chrome_muted),
                 );
             }
             return;
         };
-        let words = RichText::new(words).size(theme::STATUS_TEXT).color(t.red);
+        let words = RichText::new(words).size(theme::STATUS_TEXT).color(red);
         ui.label(words);
-        let close = egui::Button::new(RichText::new("\u{d7}").color(t.red))
+        let close = egui::Button::new(RichText::new("\u{d7}").color(red))
             .frame(false)
             .min_size(egui::vec2(theme::NO_GAP, theme::STATUS));
         let response = ui.add(close);
@@ -532,17 +555,21 @@ impl Bars<'_> {
         let font = theme::regular(theme::STATUS_TEXT);
         let galley = ui
             .painter()
-            .layout_no_wrap(bar.words.clone(), font, t.muted);
+            .layout_no_wrap(bar.words.clone(), font, t.on_chrome_muted);
         let dot_box = theme::MARK_BOX / 2.0;
         let width = galley.size().x + theme::SMALL_GAP + dot_box;
         let (rect, response) =
             ui.allocate_exact_size(egui::vec2(width, theme::STATUS), Sense::click());
         response.widget_info(|| egui::WidgetInfo::labeled(Role::Button, true, &bar.words));
-        let words = if response.hovered() { t.text } else { t.muted };
+        let words = if response.hovered() {
+            t.on_chrome
+        } else {
+            t.on_chrome_muted
+        };
         let at = Pos2::new(rect.left(), rect.center().y - galley.size().y / 2.0);
         ui.painter().galley(at, galley, words);
         let dot = Pos2::new(rect.right() - dot_box / 2.0, rect.center().y);
-        widgets::dot(ui, dot, bar.tone.tone().colour(t));
+        widgets::dot(ui, dot, t.on_chrome_tone(bar.tone.tone()));
         response.on_hover_cursor(egui::CursorIcon::PointingHand)
     }
 }

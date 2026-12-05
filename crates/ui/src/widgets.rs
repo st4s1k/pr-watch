@@ -13,7 +13,6 @@ pub enum Mark {
 }
 
 pub fn caret(ui: &Ui, c: Pos2, open: bool) {
-    let t = theme::tokens(ui.ctx());
     let pts = if open {
         [
             c + egui::vec2(-3.5, -1.5),
@@ -27,8 +26,10 @@ pub fn caret(ui: &Ui, c: Pos2, open: bool) {
             c + egui::vec2(-1.5, 3.5),
         ]
     };
-    ui.painter()
-        .add(Shape::line(pts.to_vec(), Stroke::new(1.4, t.muted)));
+    ui.painter().add(Shape::line(
+        pts.to_vec(),
+        Stroke::new(1.4, ui.visuals().weak_text_color()),
+    ));
 }
 
 pub fn mark(ui: &Ui, c: Pos2, mark: Mark) {
@@ -62,7 +63,7 @@ pub fn dot(ui: &Ui, c: Pos2, colour: Color32) {
 
 fn badge_colours(t: &Palette, tone: Tone) -> (Color32, Color32) {
     match tone {
-        Tone::Red => (t.red, t.chrome),
+        Tone::Red => (t.red, theme::ink_on(t.red)),
         Tone::Muted => (t.raised, t.muted),
         Tone::Plain | Tone::Blue | Tone::Amber | Tone::Green => {
             (t.amber.gamma_multiply(0.22), t.amber)
@@ -137,10 +138,18 @@ pub fn icon_button_sized(
     response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), name));
     let hovered = response.hovered() || theme::forced_hover(ui.ctx());
     if on || hovered {
-        ui.painter()
-            .rect_filled(rect, theme::corner(), if on { t.raised } else { t.hover });
+        let fill = if on {
+            ui.visuals().widgets.open.bg_fill
+        } else {
+            ui.visuals().widgets.hovered.bg_fill
+        };
+        ui.painter().rect_filled(rect, theme::corner(), fill);
     }
-    let colour = if on { t.text } else { t.muted };
+    let colour = if on {
+        ui.visuals().override_text_color.unwrap_or(t.text)
+    } else {
+        ui.visuals().weak_text_color()
+    };
     icon.paint(
         ui,
         Rect::from_center_size(rect.center(), egui::Vec2::splat(theme::ICON)),

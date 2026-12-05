@@ -444,3 +444,101 @@ fn a_look_is_kept_as_the_three_words_prw_checks() {
         serde_json::json!({"mode": "system", "darkTheme": "mocha", "lightTheme": "latte"})
     );
 }
+
+fn shape_fill(shape: &egui::Shape, inner: egui::Rect, width: f32) -> Option<egui::Color32> {
+    match shape {
+        egui::Shape::Vec(items) => items
+            .iter()
+            .rev()
+            .find_map(|item| shape_fill(item, inner, width)),
+        egui::Shape::Rect(rect)
+            if rect.fill.a() == 255
+                && rect.rect.contains_rect(inner)
+                && (rect.rect.width() - width).abs() <= 2.0 =>
+        {
+            Some(rect.fill)
+        }
+        _ => None,
+    }
+}
+
+fn panel_fill(harness: &Harness<'static, App>, pane: Pane) -> egui::Color32 {
+    let rect = harness
+        .state()
+        .pane_rect(pane)
+        .unwrap_or_else(|| panic!("{pane:?} is not open"));
+    let inner = rect.shrink(2.0);
+    harness
+        .output()
+        .shapes
+        .iter()
+        .rev()
+        .find_map(|clipped| shape_fill(&clipped.shape, inner, rect.width()))
+        .unwrap_or_else(|| panic!("no fill rect for {pane:?} ({rect:?})"))
+}
+
+#[test]
+fn repos_list_and_detail_paint_distinct_surfaces_in_light_and_dark_themes() {
+    for (id, mode, dark) in [
+        ("light", Mode::Light, false),
+        ("oceanbreezelight", Mode::Light, false),
+        ("darcula", Mode::Dark, true),
+    ] {
+        let scheme = Scheme::pick(id, dark);
+        let palette = scheme.palette;
+        let mut window = open(
+            &format!("surfaces-{id}.json"),
+            Some(look(mode, id, id)),
+            Ok(ok()),
+            false,
+        );
+        window.harness.state_mut().frame.move_tool(
+            prw_window::tool::Tool::Repos,
+            prw_window::slot::Slot::LeftTop,
+            0,
+        );
+        window
+            .harness
+            .state_mut()
+            .frame
+            .open_tool(prw_window::tool::Tool::Repos);
+        window.harness.run_steps(4);
+        assert_eq!(
+            panel_fill(&window.harness, Pane::Sidebar),
+            palette.side,
+            "{}: Repos uses side",
+            scheme.name
+        );
+        assert_eq!(
+            panel_fill(&window.harness, Pane::List),
+            palette.bg,
+            "{}: My PRs list uses bg",
+            scheme.name
+        );
+        assert_eq!(
+            panel_fill(&window.harness, Pane::Detail),
+            palette.panel,
+            "{}: Detail uses panel",
+            scheme.name
+        );
+        if !dark {
+            assert_ne!(palette.side, palette.bg);
+            assert_ne!(palette.bg, palette.panel);
+            assert_ne!(palette.side, palette.panel);
+        }
+        if id == "oceanbreezelight" {
+            assert_eq!(palette.bg, egui::Color32::from_rgb(0xee, 0xf6, 0xfb));
+            window.harness.state_mut().state.jira_signed_in = true;
+            window
+                .harness
+                .state_mut()
+                .set_view(prw_window::mainview::MainView::MyTickets);
+            window.harness.run_steps(4);
+            assert_eq!(
+                panel_fill(&window.harness, Pane::Tickets),
+                palette.bg,
+                "Ocean Breeze Light My tickets uses #eef6fb page ground"
+            );
+        }
+    }
+}

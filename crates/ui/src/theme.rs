@@ -43,6 +43,10 @@ pub struct Palette {
     pub active_fill: Color32,
     pub active_weak: Color32,
     pub knob: Color32,
+    pub on_chrome: Color32,
+    pub on_chrome_muted: Color32,
+    pub chrome_hover: Color32,
+    pub chrome_active: Color32,
 }
 
 pub const SPRING_NIGHT: Palette = Palette {
@@ -58,20 +62,20 @@ pub const SPRING_NIGHT: Palette = Palette {
     well: Color32::from_rgb(0x16, 0x1a, 0x1e),
     edge: Color32::from_rgb(0x2c, 0x33, 0x37),
     hair: Color32::from_rgb(0x30, 0x38, 0x3c),
-    raised_edge: Color32::from_rgb(0x3a, 0x43, 0x48),
+    raised_edge: Color32::from_rgb(0x7c, 0x87, 0x8c),
     window_edge: Color32::from_rgb(0x30, 0x38, 0x3c),
     selected: Color32::from_rgb(0x2d, 0x3e, 0x2f),
     hover: Color32::from_rgb(0x26, 0x2b, 0x2f),
     text: Color32::from_rgb(0xe8, 0xed, 0xed),
-    muted: Color32::from_rgb(0xa2, 0xad, 0xb0),
-    faint: Color32::from_rgb(0x7c, 0x86, 0x89),
+    muted: Color32::from_rgb(0xad, 0xb8, 0xbb),
+    faint: Color32::from_rgb(0xa2, 0xad, 0xaf),
     dim: Color32::from_rgb(0x5e, 0x67, 0x6a),
     blue: Color32::from_rgb(0x6c, 0xb8, 0xff),
     amber: Color32::from_rgb(0xf0, 0xb9, 0x5a),
     green: Color32::from_rgb(0x86, 0xd6, 0x6a),
     red: Color32::from_rgb(0xff, 0x8a, 0x80),
-    violet: Color32::from_rgb(0xa8, 0x8c, 0xff),
-    builds: Color32::from_rgb(0x5a, 0x9b, 0xf2),
+    violet: Color32::from_rgb(0xb4, 0x9a, 0xff),
+    builds: Color32::from_rgb(0x6c, 0xa9, 0xf8),
     prwatch: Color32::from_rgb(0x46, 0xc4, 0xd8),
     sessions: Color32::from_rgb(0xf0, 0x89, 0x61),
     on_green: Color32::from_rgb(0x0d, 0x1a, 0x08),
@@ -85,6 +89,10 @@ pub const SPRING_NIGHT: Palette = Palette {
     active_fill: Color32::from_rgb(0x3c, 0x45, 0x4b),
     active_weak: Color32::from_rgb(0x3c, 0x45, 0x4b),
     knob: Color32::from_rgb(0xff, 0xff, 0xff),
+    on_chrome: Color32::from_rgb(0xe8, 0xed, 0xed),
+    on_chrome_muted: Color32::from_rgb(0xad, 0xb8, 0xbb),
+    chrome_hover: Color32::from_rgb(0x26, 0x2b, 0x2f),
+    chrome_active: Color32::from_rgb(0x2b, 0x32, 0x37),
 };
 
 pub const DEVBOARD: Palette = Palette {
@@ -127,6 +135,10 @@ pub const DEVBOARD: Palette = Palette {
     active_fill: Color32::from_rgb(0x38, 0x40, 0x52),
     active_weak: Color32::from_rgb(0x44, 0x4c, 0x5e),
     knob: Color32::from_rgb(0xff, 0xff, 0xff),
+    on_chrome: Color32::from_rgb(0xe7, 0xe9, 0xee),
+    on_chrome_muted: Color32::from_rgb(0xa3, 0xa9, 0xb6),
+    chrome_hover: Color32::from_rgb(0x30, 0x37, 0x47),
+    chrome_active: Color32::from_rgb(0x38, 0x40, 0x52),
 };
 
 pub const DAY_HOVER: Color32 = Color32::from_rgba_premultiplied(22, 22, 22, 22);
@@ -176,6 +188,10 @@ impl Palette {
             ("active_fill", self.active_fill),
             ("active_weak", self.active_weak),
             ("knob", self.knob),
+            ("on_chrome", self.on_chrome),
+            ("on_chrome_muted", self.on_chrome_muted),
+            ("chrome_hover", self.chrome_hover),
+            ("chrome_active", self.chrome_active),
         ]
     }
 }
@@ -206,6 +222,115 @@ pub const fn hex(v: u32) -> Color32 {
     Color32::from_rgb(r, g, b)
 }
 
+const LINEAR_MILLIONTHS: [u32; 256] = [
+    0, 304, 607, 911, 1214, 1518, 1821, 2125, 2428, 2732, 3035, 3347, 3677, 4025, 4391, 4777, 5182,
+    5605, 6049, 6512, 6995, 7499, 8023, 8568, 9134, 9721, 10330, 10960, 11612, 12286, 12983, 13702,
+    14444, 15209, 15996, 16807, 17642, 18500, 19382, 20289, 21219, 22174, 23153, 24158, 25187,
+    26241, 27321, 28426, 29557, 30713, 31896, 33105, 34340, 35601, 36889, 38204, 39546, 40915,
+    42311, 43735, 45186, 46665, 48172, 49707, 51269, 52861, 54480, 56128, 57805, 59511, 61246,
+    63010, 64803, 66626, 68478, 70360, 72272, 74214, 76185, 78187, 80220, 82283, 84376, 86500,
+    88656, 90842, 93059, 95307, 97587, 99899, 102242, 104616, 107023, 109462, 111932, 114435,
+    116971, 119538, 122139, 124772, 127438, 130136, 132868, 135633, 138432, 141263, 144128, 147027,
+    149960, 152926, 155926, 158961, 162029, 165132, 168269, 171441, 174647, 177888, 181164, 184475,
+    187821, 191202, 194618, 198069, 201556, 205079, 208637, 212231, 215861, 219526, 223228, 226966,
+    230740, 234551, 238398, 242281, 246201, 250158, 254152, 258183, 262251, 266356, 270498, 274677,
+    278894, 283149, 287441, 291771, 296138, 300544, 304987, 309469, 313989, 318547, 323143, 327778,
+    332452, 337164, 341914, 346704, 351533, 356400, 361307, 366253, 371238, 376262, 381326, 386429,
+    391572, 396755, 401978, 407240, 412543, 417885, 423268, 428690, 434154, 439657, 445201, 450786,
+    456411, 462077, 467784, 473531, 479320, 485150, 491021, 496933, 502886, 508881, 514918, 520996,
+    527115, 533276, 539479, 545724, 552011, 558340, 564712, 571125, 577580, 584078, 590619, 597202,
+    603827, 610496, 617207, 623960, 630757, 637597, 644480, 651406, 658375, 665387, 672443, 679542,
+    686685, 693872, 701102, 708376, 715694, 723055, 730461, 737910, 745404, 752942, 760525, 768151,
+    775822, 783538, 791298, 799103, 806952, 814847, 822786, 830770, 838799, 846873, 854993, 863157,
+    871367, 879622, 887923, 896269, 904661, 913099, 921582, 930111, 938686, 947307, 955973, 964686,
+    973445, 982251, 991102, 1000000,
+];
+
+const fn lum_millionths(c: Color32) -> u64 {
+    (2126 * LINEAR_MILLIONTHS[c.r() as usize] as u64
+        + 7152 * LINEAR_MILLIONTHS[c.g() as usize] as u64
+        + 722 * LINEAR_MILLIONTHS[c.b() as usize] as u64)
+        / 10_000
+}
+
+const fn contrast_at_least(a: Color32, b: Color32, min_hundredths: u64) -> bool {
+    let la = lum_millionths(a);
+    let lb = lum_millionths(b);
+    let (hi, lo) = if la >= lb { (la, lb) } else { (lb, la) };
+    100 * (hi + 50_000) >= min_hundredths * (lo + 50_000)
+}
+
+const fn on_const(fill: Color32) -> Color32 {
+    let dark = hex(0x0b_14_1d);
+    let light = hex(0xff_ff_ff);
+    let lf = lum_millionths(fill);
+    let ld = lum_millionths(dark);
+    let ll = lum_millionths(light);
+    let (hi_d, lo_d) = if lf >= ld { (lf, ld) } else { (ld, lf) };
+    let (hi_l, lo_l) = if ll >= lf { (ll, lf) } else { (lf, ll) };
+    if (hi_d + 50_000) * (lo_l + 50_000) >= (hi_l + 50_000) * (lo_d + 50_000) {
+        dark
+    } else {
+        light
+    }
+}
+
+const fn derive_raised_edge(
+    line: Color32,
+    text: Color32,
+    bg: Color32,
+    panel: Color32,
+    side: Color32,
+    raised: Color32,
+    selected: Color32,
+) -> Color32 {
+    let mut step = 1;
+    while step <= 20 {
+        let cand = mix(line, text, step * 5);
+        if contrast_at_least(cand, bg, 305)
+            && contrast_at_least(cand, panel, 305)
+            && contrast_at_least(cand, side, 305)
+            && contrast_at_least(cand, raised, 305)
+            && contrast_at_least(cand, selected, 305)
+        {
+            return cand;
+        }
+        step += 1;
+    }
+    text
+}
+
+pub fn contrast(a: Color32, b: Color32) -> f32 {
+    let la = lum_millionths(a) as f64 / 1_000_000.0;
+    let lb = lum_millionths(b) as f64 / 1_000_000.0;
+    let (hi, lo) = if la >= lb { (la, lb) } else { (lb, la) };
+    ((hi + 0.05) / (lo + 0.05)) as f32
+}
+
+pub fn over(fg: Color32, bg: Color32) -> Color32 {
+    if fg.a() == 255 {
+        return fg;
+    }
+    if fg.a() == 0 {
+        return bg;
+    }
+    let inv = 1.0 - f32::from(fg.a()) / 255.0;
+    let r = (f32::from(fg.r()) + f32::from(bg.r()) * inv)
+        .round()
+        .clamp(0.0, 255.0) as u8;
+    let g = (f32::from(fg.g()) + f32::from(bg.g()) * inv)
+        .round()
+        .clamp(0.0, 255.0) as u8;
+    let b = (f32::from(fg.b()) + f32::from(bg.b()) * inv)
+        .round()
+        .clamp(0.0, 255.0) as u8;
+    Color32::from_rgb(r, g, b)
+}
+
+pub fn ink_on(bg: Color32) -> Color32 {
+    on_const(bg)
+}
+
 const fn mix(a: Color32, b: Color32, pct: u32) -> Color32 {
     Color32::from_rgb(
         part(a.r(), b.r(), pct),
@@ -223,20 +348,13 @@ const fn luma(c: Color32) -> u32 {
     c.r() as u32 * 299 + c.g() as u32 * 587 + c.b() as u32 * 114
 }
 
-const fn on(fill: Color32) -> Color32 {
-    let light = luma(fill) > 140_000;
-    if light {
-        hex(0x10_14_10)
-    } else {
-        hex(0xff_ff_ff)
-    }
-}
-
 impl Palette {
     pub const fn from_roles(r: Roles) -> Palette {
-        let fill = mix(r.raised, r.text, 10);
-        let press = mix(r.raised, r.text, 16);
         let dark = luma(r.bg) < 128_000;
+        let chrome_dark = luma(r.chrome) < 128_000;
+        let inverted_chrome = !dark && chrome_dark;
+        let fill = mix(r.raised, r.text, if dark { 6 } else { 10 });
+        let press = mix(r.raised, r.text, if dark { 11 } else { 16 });
         let code_bg = if dark {
             mix(r.bg, hex(0x00_00_00), 28)
         } else {
@@ -247,12 +365,34 @@ impl Palette {
         } else {
             mix(r.bg, r.text, 7)
         };
+        let raised_edge =
+            derive_raised_edge(r.line, r.text, r.bg, r.panel, r.side, r.raised, r.selected);
+        let on_chrome = if inverted_chrome {
+            hex(0xff_ff_ff)
+        } else {
+            r.text
+        };
+        let on_chrome_muted = if inverted_chrome {
+            hex(0xf0_f7_fb)
+        } else {
+            r.muted
+        };
+        let chrome_hover = if inverted_chrome {
+            mix(r.chrome, hex(0x00_00_00), 10)
+        } else {
+            mix(r.chrome, r.text, 6)
+        };
+        let chrome_active = if inverted_chrome {
+            mix(r.chrome, hex(0x00_00_00), 18)
+        } else {
+            mix(r.chrome, r.text, 12)
+        };
         Palette {
             chrome: r.chrome,
             side: r.side,
             bg: r.bg,
-            head: mix(r.bg, r.text, 5),
-            story_band: mix(r.bg, r.text, 8),
+            head: mix(r.bg, r.text, if dark { 5 } else { 9 }),
+            story_band: mix(r.bg, r.text, if dark { 8 } else { 13 }),
             stripe: mix(r.bg, r.text, 3),
             panel: r.panel,
             raised: r.raised,
@@ -260,10 +400,10 @@ impl Palette {
             well,
             edge: r.line,
             hair: r.line,
-            raised_edge: mix(r.line, r.text, 15),
+            raised_edge,
             window_edge: r.line,
             selected: r.selected,
-            hover: mix(r.bg, r.text, 6),
+            hover: fill,
             text: r.text,
             muted: r.muted,
             faint: r.faint,
@@ -276,17 +416,21 @@ impl Palette {
             builds: r.blue,
             prwatch: r.teal,
             sessions: r.orange,
-            on_green: on(r.green),
-            green_wash: mix(r.bg, r.green, 20),
+            on_green: on_const(r.green),
+            green_wash: mix(r.bg, r.green, 16),
             green_edge: mix(r.bg, r.green, 42),
-            blue_wash: mix(r.bg, r.blue, 20),
+            blue_wash: mix(r.bg, r.blue, 16),
             blue_edge: mix(r.bg, r.blue, 42),
-            red_wash: mix(r.bg, r.red, 20),
+            red_wash: mix(r.bg, r.red, 16),
             red_edge: mix(r.bg, r.red, 42),
             hovered_fill: fill,
             active_fill: press,
             active_weak: press,
             knob: hex(0xff_ff_ff),
+            on_chrome,
+            on_chrome_muted,
+            chrome_hover,
+            chrome_active,
         }
     }
 }
@@ -354,6 +498,8 @@ pub const ROW_PAD: f32 = 2.0;
 pub const BAR: f32 = 34.0;
 pub const STATUS: f32 = 24.0;
 pub const STATUS_TEXT: f32 = 12.0;
+pub const STATUS_DOT_BOX: f32 = 8.0;
+pub const STATUS_DOT_GAP: f32 = 5.0;
 pub const ACTS: f32 = 40.0;
 pub const SIDE_LEFT: f32 = 220.0;
 pub const SIDE_RIGHT: f32 = 380.0;
@@ -552,6 +698,22 @@ impl Tone {
     }
 }
 
+impl Palette {
+    pub fn on_chrome_tone(&self, tone: Tone) -> Color32 {
+        if self.on_chrome == self.text {
+            return tone.colour(self);
+        }
+        match tone {
+            Tone::Plain => hex(0xff_ff_ff),
+            Tone::Muted => hex(0xf0_f7_fb),
+            Tone::Blue => hex(0xe8_f6_ff),
+            Tone::Green => hex(0xd4_ff_de),
+            Tone::Amber => hex(0xff_f5_cc),
+            Tone::Red => hex(0xff_f0_f0),
+        }
+    }
+}
+
 pub fn corner() -> CornerRadius {
     CornerRadius::same(RADIUS)
 }
@@ -626,7 +788,8 @@ pub fn install(ctx: &Context, palette: &'static Palette) {
         };
         v.panel_fill = p.bg;
         v.window_fill = p.panel;
-        v.extreme_bg_color = p.chrome;
+        v.extreme_bg_color = p.well;
+        v.text_edit_bg_color = Some(p.panel);
         v.faint_bg_color = p.head;
         v.code_bg_color = p.code_bg;
         v.window_stroke = Stroke::new(1.0, p.hair);
@@ -650,10 +813,10 @@ pub fn install(ctx: &Context, palette: &'static Palette) {
         };
         let w = &mut v.widgets;
         w.noninteractive = state(p.bg, p.hair);
-        w.inactive = state(p.raised, Color32::TRANSPARENT);
-        w.hovered = state(p.hovered_fill, p.hair);
-        w.active = state(p.active_fill, p.hair);
-        w.open = state(p.raised, p.hair);
+        w.inactive = state(p.raised, p.raised_edge);
+        w.hovered = state(p.hovered_fill, p.muted);
+        w.active = state(p.active_fill, p.raised_edge);
+        w.open = state(p.raised, p.raised_edge);
     });
 }
 

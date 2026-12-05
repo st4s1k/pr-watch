@@ -67,7 +67,12 @@ impl Part for SurfacesPart {
                 let font = theme::regular(theme::BODY);
                 let row = rect.height() / 3.0;
                 let mut y = rect.top() + row / 2.0;
-                for (words, ink) in [(name, t.text), ("muted", t.muted), ("faint", t.faint)] {
+                let (ink, muted, faint) = if name == "chrome" {
+                    (t.on_chrome, t.on_chrome_muted, t.on_chrome_muted)
+                } else {
+                    (t.text, t.muted, t.faint)
+                };
+                for (words, ink) in [(name, ink), ("muted", muted), ("faint", faint)] {
                     p.text(
                         egui::pos2(rect.left() + theme::SMALL_GAP, y),
                         Align2::LEFT_CENTER,

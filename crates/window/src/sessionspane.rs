@@ -36,7 +36,7 @@ impl SessionsPane<'_> {
         let t = theme::tokens(ui.ctx());
         let mut go = None;
         Frame::new()
-            .fill(t.bg)
+            .fill(t.panel)
             .inner_margin(Margin::same(theme::KIT_MARGIN))
             .show(ui, |ui| {
                 ScrollArea::vertical()

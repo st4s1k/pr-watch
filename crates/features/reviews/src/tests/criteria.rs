@@ -18,10 +18,14 @@ fn lines_of(name: &str, table: &Value) -> Vec<String> {
         state_dir: &state_dir,
         reg: &reg,
         now: 1_000_000,
-        auto_fix: true,
-        auto_push: true,
-        auto_merge: false,
-        auto_rebase: false,
+        auto_work: prw_core::check::AutoWork {
+            fix: true,
+            push: true,
+        },
+        auto_branch: prw_core::check::AutoBranch {
+            merge: false,
+            rebase: false,
+        },
     };
     Criteria::keep_table(&mut ctx, PR_KEY, table).unwrap();
     let lines = Criteria::start_lines(&ctx, PR_KEY, "ORD-5", false);

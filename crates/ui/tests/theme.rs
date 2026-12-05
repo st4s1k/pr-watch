@@ -28,17 +28,17 @@ fn devboard_gives_every_token() {
 
 #[test]
 fn a_context_reads_the_palette_installed_in_it() {
+    static OTHER: Palette = {
+        let mut p = SPRING_NIGHT;
+        p.bg = egui::Color32::from_rgb(1, 2, 3);
+        p
+    };
     let ctx = egui::Context::default();
     assert_eq!(
         tokens(&ctx).bg,
         SPRING_NIGHT.bg,
         "Spring Night until one is installed"
     );
-    static OTHER: Palette = {
-        let mut p = SPRING_NIGHT;
-        p.bg = egui::Color32::from_rgb(1, 2, 3);
-        p
-    };
     prw_ui::theme::install(&ctx, &OTHER);
     assert_eq!(tokens(&ctx).bg, OTHER.bg);
 }

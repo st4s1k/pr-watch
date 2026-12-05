@@ -25,8 +25,8 @@ impl SettledFold {
             let part = format!("settled {}", item.id);
             json!({
                 "id": item.id, "kind": item.kind, "ref": item.reference, "mark": "ok", "glyph": "", "title": item.title,
-                "who": item.who, "words": item.words, "link": Value::Null, "fresh": item.fresh,
-                "existing": item.existing, "call": item.call, "tip": "", "body": true,
+                "who": item.who, "words": item.words, "link": Value::Null, "fresh": item.age.fresh,
+                "existing": item.age.existing, "call": item.call, "tip": "", "body": true,
                 "part": part, "owner": Value::Null, "word": item.word,
                 "opens": settled_body(pr, now, &item.kind, &item.id),
             })

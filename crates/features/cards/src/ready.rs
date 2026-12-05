@@ -73,7 +73,7 @@ impl<'a> Ready<'a> {
 
     fn wait_points(&self) -> Vec<Value> {
         let mut found = Vec::new();
-        if self.card.pic.draft {
+        if self.card.pic.flags.draft {
             let mut item = point(4, "draft", "It is a draft", "you", Some(MARK_READY));
             item["again"] = press(
                 "pr-ready",
@@ -238,8 +238,8 @@ impl<'a> Ready<'a> {
                 pic.checks.pending,
             ));
         }
-        if pic.conflicts || pic.behind_main {
-            let (kind, say) = if pic.conflicts {
+        if pic.main_diff.conflicts || pic.main_diff.behind_main {
+            let (kind, say) = if pic.main_diff.conflicts {
                 let base = if pic.base.is_empty() {
                     "main"
                 } else {

@@ -1671,7 +1671,10 @@ mod push_moved_mergeable {
         let mut conn = store::open(&s.state().join("pr-watch.db")).unwrap();
         let before = Picture {
             head: "old".into(),
-            conflicts: true,
+            main_diff: prw_pr::picture::MainDiff {
+                conflicts: true,
+                ..Default::default()
+            },
             merge_state: "DIRTY".into(),
             ..Picture::default()
         };
@@ -1685,10 +1688,14 @@ mod push_moved_mergeable {
             state_dir: &state_dir,
             reg: &reg,
             now: 0,
-            auto_fix: true,
-            auto_push: true,
-            auto_merge: false,
-            auto_rebase: false,
+            auto_work: prw_core::check::AutoWork {
+                fix: true,
+                push: true,
+            },
+            auto_branch: prw_core::check::AutoBranch {
+                merge: false,
+                rebase: false,
+            },
         };
         Picture::moved(&mut ctx, KEY, "new", level).unwrap();
         let kept = keep::Keep::on(&conn).picture(PR, KEY).unwrap().unwrap();

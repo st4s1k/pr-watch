@@ -61,8 +61,8 @@ fn the_trial_merge_finds_a_conflict_github_has_not_seen() {
     git.expect_rebasing_from().returning(|_| None);
     let mut seen = card();
     filled(&world, &git, &mut seen);
-    assert!(seen.conflicts);
-    assert!(!seen.behind_main);
+    assert!(seen.main_diff.conflicts);
+    assert!(!seen.main_diff.behind_main);
 }
 
 #[test]
@@ -84,7 +84,7 @@ fn a_pr_behind_main_gets_the_base_head_how_far_and_the_fork() {
     git.expect_rebasing_from().returning(|_| None);
     let mut seen = card();
     filled(&world, &git, &mut seen);
-    assert!(seen.behind_main);
+    assert!(seen.main_diff.behind_main);
     assert_eq!(
         (seen.tip.as_str(), seen.behind_by, seen.forked.as_str()),
         ("1234567", 3, "abcdef0")
@@ -105,7 +105,7 @@ fn a_head_not_fetched_is_named() {
             .any(|line| line.contains("its head is not fetched")),
         "{lines:?}"
     );
-    assert!(!seen.conflicts);
+    assert!(!seen.main_diff.conflicts);
 }
 
 #[test]
@@ -113,7 +113,7 @@ fn a_stopped_rebase_keeps_the_pr_in_conflicts_with_main_when_main_moves() {
     let world = world("stopped");
     let mut seen = card();
     filled(&world, &stopped("old"), &mut seen);
-    assert!(seen.conflicts);
+    assert!(seen.main_diff.conflicts);
 }
 
 #[test]
@@ -121,7 +121,7 @@ fn a_stopped_rebase_of_an_older_head_does_not_keep_the_pr_in_conflicts_with_main
     let world = world("stopped-older");
     let mut seen = card();
     filled(&world, &stopped("older"), &mut seen);
-    assert!(!seen.conflicts);
+    assert!(!seen.main_diff.conflicts);
 }
 
 #[test]
@@ -132,9 +132,9 @@ fn a_rebase_that_still_runs_in_the_folder_is_no_clash_to_a_check() {
     turn.lock().unwrap();
     let mut seen = card();
     filled(&world, &git, &mut seen);
-    assert!(!seen.conflicts);
+    assert!(!seen.main_diff.conflicts);
 
     drop(turn);
     filled(&world, &git, &mut seen);
-    assert!(seen.conflicts);
+    assert!(seen.main_diff.conflicts);
 }

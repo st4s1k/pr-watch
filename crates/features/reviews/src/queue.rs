@@ -10,6 +10,13 @@ const ASKS: &str = "asks";
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
+pub struct Waiting {
+    pub pushes: bool,
+    pub unanswered: bool,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Entry {
     pub at: i64,
     pub lines: u32,
@@ -20,9 +27,9 @@ pub struct Entry {
     pub head: String,
     pub said: String,
     pub event_at: i64,
-    pub pushes: bool,
     pub mine: bool,
-    pub unanswered: bool,
+    #[serde(flatten)]
+    pub waiting: Waiting,
 }
 
 impl Entry {
@@ -55,10 +62,12 @@ impl Entry {
             said: Self::latest_said(picture),
             event_at: at,
             mine: picture.mine,
-            pushes: picture.mine
-                && !picture.private_head.is_empty()
-                && picture.private_head != picture.head,
-            unanswered: picture.unanswered > 0,
+            waiting: Waiting {
+                pushes: picture.mine
+                    && !picture.private_head.is_empty()
+                    && picture.private_head != picture.head,
+                unanswered: picture.unanswered > 0,
+            },
             ..Entry::default()
         }
     }
@@ -70,7 +79,7 @@ impl Entry {
         }
         self.head.clone_from(&picture.head);
         self.said = said;
-        self.unanswered = picture.unanswered > 0;
+        self.waiting.unanswered = picture.unanswered > 0;
     }
 
     pub fn late(&self, now: i64, max_wait: i64) -> bool {
@@ -78,7 +87,8 @@ impl Entry {
     }
 
     pub fn quiet_until(&self, quiet: i64) -> Option<i64> {
-        let waits = self.asked.is_none() && !self.retry && (self.pushes || self.unanswered);
+        let waits =
+            self.asked.is_none() && !self.retry && (self.waiting.pushes || self.waiting.unanswered);
         (waits && quiet > 0).then(|| (self.event_at + quiet).min(self.at + 3 * quiet))
     }
 

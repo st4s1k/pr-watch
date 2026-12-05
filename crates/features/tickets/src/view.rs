@@ -440,22 +440,18 @@ fn sprints_of(
 
 fn active_groups(
     id: &str,
-    sprint: &Option<Value>,
+    sprint: Option<&Value>,
     held: &[&Unit],
     lines: &HashMap<String, Value>,
     folds: &Folds,
 ) -> Vec<Value> {
-    let name = sprint
-        .as_ref()
-        .and_then(|one| one["name"].as_str())
-        .unwrap_or("");
+    let name = sprint.and_then(|one| one["name"].as_str()).unwrap_or("");
     let open: Vec<&Unit> = held
         .iter()
         .copied()
         .filter(|unit| !read::done(unit.head))
         .collect();
     let when = sprint
-        .as_ref()
         .and_then(|one| day(&one["end"]))
         .map_or(String::new(), |d| format!("ends {d} · "));
     let mut out = vec![group(
@@ -505,21 +501,17 @@ fn active_groups(
 fn dated_group(
     kind: &str,
     id: &str,
-    sprint: &Option<Value>,
+    sprint: Option<&Value>,
     held: &[&Unit],
     lines: &HashMap<String, Value>,
 ) -> Value {
-    let name = sprint
-        .as_ref()
-        .and_then(|one| one["name"].as_str())
-        .unwrap_or("");
+    let name = sprint.and_then(|one| one["name"].as_str()).unwrap_or("");
     let (word, by) = if kind == "future" {
         ("starts", "start")
     } else {
         ("ended", "end")
     };
     let when = sprint
-        .as_ref()
         .and_then(|one| day(&one[by]))
         .map_or(String::new(), |d| format!("{word} {d} · "));
     group(
@@ -579,8 +571,10 @@ fn sprint_groups<'a>(
                 continue;
             }
             match kind {
-                "active" => out.extend(active_groups(&id, &sprint, &held, lines, folds)),
-                "future" | "past" => out.push(dated_group(kind, &id, &sprint, &held, lines)),
+                "active" => out.extend(active_groups(&id, sprint.as_ref(), &held, lines, folds)),
+                "future" | "past" => {
+                    out.push(dated_group(kind, &id, sprint.as_ref(), &held, lines));
+                }
                 _ => out.push(unsprinted_group(kind, &held, lines)),
             }
         }

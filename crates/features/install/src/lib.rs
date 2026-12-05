@@ -17,6 +17,6 @@ pub mod uninstall;
 
 pub use error::Error;
 pub use hookerror::HookError;
-pub use install::Install;
+pub use install::{Install, SkillChoice};
 pub use releaseerror::ReleaseError;
 pub use skillserror::SkillsError;

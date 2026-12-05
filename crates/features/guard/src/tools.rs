@@ -93,7 +93,7 @@ impl<'a> ToolCall<'a> {
             .or(self.input["path"].as_str())
             .unwrap_or(".");
         let (limits, cwd) = (self.limits, &self.cwd);
-        if limits.may_read(path, cwd) || limits.is_own_tool_output(path, cwd, self.session) {
+        if limits.may_read(path, cwd) || Limits::is_own_tool_output(path, cwd, self.session) {
             Ok(())
         } else {
             Err(limits.outside_read(path, cwd))
@@ -108,7 +108,7 @@ impl<'a> ToolCall<'a> {
         let (limits, cwd) = (self.limits, &self.cwd);
         if !path.is_empty()
             && (limits.may_write(path, cwd)
-                || limits.is_own_scratchpad(path, cwd, self.session)
+                || Limits::is_own_scratchpad(path, cwd, self.session)
                 || limits.is_own_memory(path, cwd))
         {
             Ok(())

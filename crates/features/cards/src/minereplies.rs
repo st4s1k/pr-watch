@@ -35,7 +35,7 @@ impl<'a> Replies<'a> {
 
     fn line(&self, said_line: &Value, n: usize) -> Value {
         let key = format!("{} {n}", self.place);
-        let parts: Vec<Value> = self.parts(said_line, &key);
+        let parts: Vec<Value> = Self::parts(said_line, &key);
         let (who, at) = if truthy(&said_line["who"]) {
             (text(&said_line["who"]), &said_line["at"])
         } else {
@@ -44,7 +44,7 @@ impl<'a> Replies<'a> {
         json!({"who": who, "at": said(at, self.now), "key": key, "parts": parts})
     }
 
-    fn parts(&self, said_line: &Value, key: &str) -> Vec<Value> {
+    fn parts(said_line: &Value, key: &str) -> Vec<Value> {
         if !truthy(&said_line["parts"]) && said_line["text"].is_string() {
             return vec![json!({"kind": "text", "pieces": inline(text(&said_line["text"]))})];
         }

@@ -43,7 +43,7 @@ impl MergedSubtask<'_> {
                 let text = prw_core::jira::adf::plain(node);
                 names(&text, key) && !open.iter().any(|other| names(&text, other))
             };
-            let places = section.places(&nodes, bounds.clone(), named);
+            let places = Section::places(&nodes, bounds.clone(), named);
             if !places.is_empty() {
                 nodes = Section::without(nodes, &places, bounds);
             }

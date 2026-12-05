@@ -131,19 +131,26 @@ impl Say {
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(default)]
+pub struct ThreadFlags {
+    pub outdated: bool,
+    pub approved: bool,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(default)]
 pub struct Thread {
     pub id: String,
     pub by: String,
     pub name: String,
     pub path: String,
     pub line: u32,
-    pub outdated: bool,
+    #[serde(flatten)]
+    pub flags: ThreadFlags,
     pub body: String,
     pub url: String,
     pub at: String,
     pub answered: bool,
     pub kind: String,
-    pub approved: bool,
     pub closed: bool,
     #[serde(skip)]
     pub marked: String,
@@ -239,15 +246,71 @@ impl Thread {
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(default)]
+pub struct PrFlags {
+    pub review_requested: bool,
+    pub draft: bool,
+    pub unsure: bool,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct BranchState {
+    pub fork: bool,
+    pub branch_there: bool,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct MainDiff {
+    pub behind_main: bool,
+    pub conflicts: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PassFlags {
+    pub active: bool,
+    pub coming: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct StagedFlags {
+    pub fixes: bool,
+    pub unread: bool,
+    pub hold_push: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TalkFlags {
+    pub change_asked: bool,
+    pub debate_unread: bool,
+    pub owner_gone: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CheckFlags {
+    pub called: bool,
+    pub rerun_due: bool,
+    pub main_red: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct MergeFlags {
+    pub retry: bool,
+    pub hold: bool,
+    pub rebase_lifts: bool,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(default)]
 pub struct Picture {
     pub key: String,
     pub author: String,
     pub mine: bool,
     pub size: u32,
-    pub review_requested: bool,
+    #[serde(flatten)]
+    pub flags: PrFlags,
     pub merged: bool,
     pub closed: bool,
-    pub draft: bool,
     pub head: String,
     pub base: String,
     pub main: String,
@@ -259,10 +322,10 @@ pub struct Picture {
     pub merged_by: String,
     pub merge_commit: String,
     pub merged_at: String,
-    pub fork: bool,
-    pub branch_there: bool,
-    pub behind_main: bool,
-    pub conflicts: bool,
+    #[serde(flatten)]
+    pub branch_state: BranchState,
+    #[serde(flatten)]
+    pub main_diff: MainDiff,
     pub checks: Checks,
     pub reviews: Vec<Review>,
     pub findings: u32,
@@ -289,39 +352,22 @@ pub struct Picture {
     pub tip: String,
     pub base_pr: u64,
     pub ticket_status: String,
-    pub unsure: bool,
-    #[serde(skip)]
-    pub change_asked: bool,
     #[serde(skip)]
     pub handed: u32,
     #[serde(skip)]
-    pub staged_fixes: bool,
-    #[serde(skip)]
-    pub staged_unread: bool,
-    #[serde(skip)]
     pub debating: u32,
     #[serde(skip)]
-    pub debate_unread: bool,
+    pub talk: TalkFlags,
     #[serde(skip)]
-    pub hold_push: bool,
+    pub staged: StagedFlags,
     #[serde(skip)]
-    pub check_called: bool,
+    pub check_flags: CheckFlags,
     #[serde(skip)]
     pub last_fact: Option<Fact>,
     #[serde(skip)]
-    pub owner_gone: bool,
-    #[serde(skip)]
     pub called_for: Option<Fact>,
     #[serde(skip)]
-    pub retry_merge: bool,
-    #[serde(skip)]
-    pub rerun_due: bool,
-    #[serde(skip)]
-    pub main_red: bool,
-    #[serde(skip)]
-    pub hold_merge: bool,
-    #[serde(skip)]
-    pub rebase_lifts: bool,
+    pub merge_flags: MergeFlags,
     #[serde(skip)]
     pub held: Option<String>,
     #[serde(skip)]
@@ -329,9 +375,7 @@ pub struct Picture {
     #[serde(skip)]
     pub private_head: String,
     #[serde(skip)]
-    pub pass_active: bool,
-    #[serde(skip)]
-    pub pass_coming: bool,
+    pub pass: PassFlags,
     #[serde(skip)]
     pub ended_head: String,
     #[serde(skip)]
@@ -411,8 +455,8 @@ impl Picture {
             picture.head = head.into();
             picture.unread_head();
             if level {
-                picture.behind_main = false;
-                picture.conflicts = false;
+                picture.main_diff.behind_main = false;
+                picture.main_diff.conflicts = false;
                 picture.merge_state.clear();
             }
             Ok(true)
@@ -421,7 +465,7 @@ impl Picture {
 
     pub fn clear_draft(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
         Self::rewrite(ctx, key, |_, picture| {
-            Ok(std::mem::take(&mut picture.draft))
+            Ok(std::mem::take(&mut picture.flags.draft))
         })
     }
 
@@ -573,7 +617,7 @@ impl Picture {
             && self.checks.pending == 0
             && self.waits.is_empty()
             && self.held.is_none()
-            && !self.change_asked
+            && !self.talk.change_asked
             && self.debating == 0
     }
 
@@ -582,7 +626,7 @@ impl Picture {
     }
 
     pub fn sure(&self) -> bool {
-        !self.unsure || self.merged || self.closed || !self.mine || self.staged_fixes
+        !self.flags.unsure || self.merged || self.closed || !self.mine || self.staged.fixes
     }
 
     pub fn pick(&self) -> Pr {
@@ -608,10 +652,10 @@ impl Picture {
             }
             Outcome::ReviewNothing => p.reviewed_now = Some(true),
             Outcome::FixStaged | Outcome::CheckFixStaged | Outcome::BuildStaged => {
-                p.staged_fixes = true;
+                p.staged.fixes = true;
             }
             Outcome::Pushed => {
-                p.staged_fixes = false;
+                p.staged.fixes = false;
                 if p.head.is_empty() || p.private_head != p.head {
                     p.findings = 0;
                     p.teammate_comments = 0;
@@ -622,18 +666,18 @@ impl Picture {
                 }
             }
             Outcome::LeaseLost => {
-                p.staged_fixes = false;
+                p.staged.fixes = false;
                 p.reviewed_now = Some(false);
             }
             Outcome::RebaseLeaseLost | Outcome::ConflictLeaseLost => p.reviewed_now = Some(false),
             Outcome::Rebased => {
-                p.conflicts = false;
-                p.behind_main = false;
+                p.main_diff.conflicts = false;
+                p.main_diff.behind_main = false;
                 p.reviewed_now = None;
             }
             Outcome::Solved => {
-                p.conflicts = false;
-                p.behind_main = false;
+                p.main_diff.conflicts = false;
+                p.main_diff.behind_main = false;
                 p.reviewed_now = Some(false);
             }
             Outcome::PushRefused

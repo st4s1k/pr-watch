@@ -6,11 +6,15 @@ use serde_json::Value;
 
 pub const LEVELS: [&str; 4] = ["full", "comments", "ask", "none"];
 
+pub struct LevelExtras {
+    pub suggest_conflicts: bool,
+    pub investigate_checks: bool,
+}
+
 pub struct Level {
     pub level: &'static str,
     pub auto_approve: bool,
-    pub suggest_conflicts: bool,
-    pub investigate_checks: bool,
+    pub extras: LevelExtras,
     pub why: String,
     pub by_rule: bool,
 }
@@ -165,8 +169,10 @@ impl Level {
         Level {
             level,
             auto_approve: switch("auto_approve", false),
-            suggest_conflicts: switch("suggest_conflicts", true),
-            investigate_checks: switch("investigate_checks", true),
+            extras: LevelExtras {
+                suggest_conflicts: switch("suggest_conflicts", true),
+                investigate_checks: switch("investigate_checks", true),
+            },
             why,
             by_rule,
         }

@@ -9345,8 +9345,8 @@ mod tickets_waiting {
     const IN: &str = "2026-11-02T09:01:00Z";
     const NIGHT: &str = "2026-11-02T22:30:00Z";
 
-    fn hours() -> Option<Value> {
-        Some(json!({"on": true, "from": "08:00", "to": "19:00"}))
+    fn hours() -> Value {
+        json!({"on": true, "from": "08:00", "to": "19:00"})
     }
 
     fn blocked(key: &str, by: &str) -> Value {
@@ -9364,12 +9364,17 @@ mod tickets_waiting {
             blocked("PRJ-12", "PRJ-9"),
             ticket("PRJ-13", "Add the totals to orders"),
         ];
-        let (w, jira) = setup_with(&tickets, json!({"auto_plan": false}), hours());
+        let (w, jira) = setup_with(&tickets, json!({"auto_plan": false}), Some(hours()));
 
         check_with(&w, IN, "queue");
         assert_eq!(row(&w, "PRJ-11")["now"], Value::Null);
 
-        save_tickets(&w, &jira, json!({"auto_plan": true, "at_once": 1}), hours());
+        save_tickets(
+            &w,
+            &jira,
+            json!({"auto_plan": true, "at_once": 1}),
+            Some(hours()),
+        );
         check_with(&w, IN, "queue");
         assert_eq!(row(&w, "PRJ-10")["stage"]["state"], "read", "it started");
         let said = |key: &str| row(&w, key)["now"]["text"].clone();
@@ -9392,7 +9397,7 @@ mod tickets_waiting {
         let (w, jira) = setup_with(
             &[ticket("PRJ-10", "Add the void flag to orders")],
             json!({"auto_build": true}),
-            hours(),
+            Some(hours()),
         );
         let server = serve(&w, "waiting");
         assert_eq!(
@@ -9415,7 +9420,7 @@ mod tickets_waiting {
             "HH:MM: {text}"
         );
 
-        save_tickets(&w, &jira, json!({"auto_build": false}), hours());
+        save_tickets(&w, &jira, json!({"auto_build": false}), Some(hours()));
         assert_eq!(stage(&w, "PRJ-10")["text"], "Plan ready · yours");
         server.stop();
     }

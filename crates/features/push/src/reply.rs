@@ -44,7 +44,7 @@ impl ReplyDraft {
     }
 
     fn push_due(ctx: &Ctx, key: &str, picture: &Picture) -> Result<bool, Failure> {
-        let mut push_due = picture.staged_fixes;
+        let mut push_due = picture.staged.fixes;
         for open in picture.threads.iter().filter(|thread| !thread.answered) {
             push_due |=
                 Self::said(ctx, key, &open.id)?.is_some_and(|word| word.starts_with("fixed"));

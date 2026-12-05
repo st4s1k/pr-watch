@@ -46,7 +46,7 @@ impl<'a> Checks<'a> {
 
     fn red(picture: &Picture) -> bool {
         picture.mine
-            && !picture.draft
+            && !picture.flags.draft
             && !picture.merged
             && !picture.closed
             && picture.checks.failing > 0
@@ -96,9 +96,11 @@ impl<'a> Checks<'a> {
     pub fn rerun(&self, ctx: &mut Ctx) -> Result<(), Failure> {
         for key in PullRequest::open_keys(ctx)? {
             let picture = ctx.picture(&key)?;
-            let Some(repo) = Self::repo_of(ctx.state_dir, &key)
-                .filter(|_| Self::red(&picture) && picture.rerun_due && !picture.main_red)
-            else {
+            let Some(repo) = Self::repo_of(ctx.state_dir, &key).filter(|_| {
+                Self::red(&picture)
+                    && picture.check_flags.rerun_due
+                    && !picture.check_flags.main_red
+            }) else {
                 continue;
             };
             let runs = match self.reads.failed_runs(&repo, &picture.head) {
@@ -300,7 +302,10 @@ impl CheckSession<'_> {
         let toast = key
             .parse::<PrKey>()
             .map_or(key.to_string(), |pr| pr.shown());
-        if !ctx.picture(key).is_ok_and(|picture| picture.check_called) {
+        if !ctx
+            .picture(key)
+            .is_ok_and(|picture| picture.check_flags.called)
+        {
             return (
                 false,
                 format!("{toast}: no check session's call waits for you"),

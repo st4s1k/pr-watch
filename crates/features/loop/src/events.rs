@@ -71,7 +71,9 @@ fn named(key: &str) -> String {
 }
 
 fn yours(picture: &Picture) -> bool {
-    picture.mine || picture.review_requested || picture.reviews.iter().any(|review| review.mine)
+    picture.mine
+        || picture.flags.review_requested
+        || picture.reviews.iter().any(|review| review.mine)
 }
 
 pub fn of(report: &Report) -> Vec<Event> {

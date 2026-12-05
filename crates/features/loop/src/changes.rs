@@ -68,7 +68,7 @@ impl Changes<'_> {
 
     fn conflict(&self) -> Vec<Said> {
         let (old, new) = (self.old, self.new);
-        if new.conflicts && !old.conflicts {
+        if new.main_diff.conflicts && !old.main_diff.conflicts {
             vec![("conflict with its base".to_string(), true)]
         } else {
             Vec::new()

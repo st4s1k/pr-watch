@@ -177,38 +177,41 @@ pub fn swatch(ui: &mut Ui, s: &Swatch) {
     paint(ui, s, r);
 }
 
-fn paint(ui: &Ui, s: &Swatch, r: egui::Rect) {
-    let (y, p) = (r.center().y, ui.painter());
-    match s.kind {
+fn paint(ui: &Ui, swatch: &Swatch, rect: egui::Rect) {
+    let (y, painter) = (rect.center().y, ui.painter());
+    match swatch.kind {
         Mark::Line => {
-            p.line_segment(
-                [egui::pos2(r.left(), y), egui::pos2(r.right(), y)],
-                (2.0, s.colour),
+            painter.line_segment(
+                [egui::pos2(rect.left(), y), egui::pos2(rect.right(), y)],
+                (2.0, swatch.colour),
             );
         }
         Mark::Dashed => {
             for i in 0..3u8 {
-                let x = r.left() + f32::from(i) * 5.0;
-                p.line_segment([egui::pos2(x, y), egui::pos2(x + 3.0, y)], (2.0, s.colour));
+                let x = rect.left() + f32::from(i) * 5.0;
+                painter.line_segment(
+                    [egui::pos2(x, y), egui::pos2(x + 3.0, y)],
+                    (2.0, swatch.colour),
+                );
             }
         }
         Mark::Dotted => {
             for i in 0..5u8 {
-                p.circle_filled(
-                    egui::pos2(r.left() + 1.0 + f32::from(i) * 3.0, y),
+                painter.circle_filled(
+                    egui::pos2(rect.left() + 1.0 + f32::from(i) * 3.0, y),
                     0.5,
-                    s.colour,
+                    swatch.colour,
                 );
             }
         }
         Mark::Ring => {
-            p.circle_stroke(r.center(), 4.0, (1.5, s.colour));
+            painter.circle_stroke(rect.center(), 4.0, (1.5, swatch.colour));
         }
         Mark::Band => {
-            p.rect_filled(
-                egui::Rect::from_center_size(r.center(), vec2(10.0, 10.0)),
+            painter.rect_filled(
+                egui::Rect::from_center_size(rect.center(), vec2(10.0, 10.0)),
                 2.0,
-                s.colour,
+                swatch.colour,
             );
         }
     }

@@ -27,7 +27,7 @@ fn a_stacked_pr_waits_for_its_base() {
 fn a_pr_whose_parent_squash_merged_moves_only_its_own_commits() {
     let mut world = World::new("squashed-run");
     let mut conflicted = picture("old");
-    conflicted.conflicts = true;
+    conflicted.main_diff.conflicts = true;
     world.pr(KEY, Pr::BehindMain, conflicted);
     let place = world.worktree();
     let mut mocks = Mocks::default();

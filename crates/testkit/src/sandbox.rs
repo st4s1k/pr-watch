@@ -242,13 +242,13 @@ impl Sandbox {
     }
 
     pub fn prw(&self, args: &[&str]) -> Run {
-        self.run(self.prw_command(args))
+        Self::run(self.prw_command(args))
     }
 
     pub fn prw_at(&self, now: &str, args: &[&str]) -> Run {
         let mut command = self.prw_command(args);
         command.env("PRW_NOW", now);
-        self.run(command)
+        Self::run(command)
     }
 
     pub fn prw_with(&self, env: &[(&str, &str)], input: &str, args: &[&str]) -> Run {
@@ -280,7 +280,7 @@ impl Sandbox {
     pub fn gh(&self, args: &[&str]) -> Run {
         let mut command = self.command(&self.bin().join(exe("gh")));
         command.args(args);
-        self.run(command)
+        Self::run(command)
     }
 
     pub fn claude(&self, script: &str) -> Run {
@@ -288,7 +288,7 @@ impl Sandbox {
         fs::write(&file, script).unwrap_or_else(|why| panic!("a script: {why}"));
         let mut command = self.command(&self.fake("fake-claude"));
         command.arg(file);
-        self.run(command)
+        Self::run(command)
     }
 
     fn prw_command(&self, args: &[&str]) -> Command {
@@ -297,7 +297,7 @@ impl Sandbox {
         command
     }
 
-    fn run(&self, mut command: Command) -> Run {
+    fn run(mut command: Command) -> Run {
         let output = command
             .output()
             .unwrap_or_else(|why| panic!("the program runs: {why}"));

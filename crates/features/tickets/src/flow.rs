@@ -22,6 +22,17 @@ use crate::ticket::Ticket;
 pub const TABLE: &str = "step";
 const BY: Who = Who::Check;
 
+pub struct WorkFlags {
+    pub fixing: bool,
+    pub finishes: bool,
+    pub hand: bool,
+}
+
+pub struct TicketFlags {
+    pub strayed: bool,
+    pub parts: bool,
+}
+
 pub struct Facts<'a> {
     pub mine: bool,
     pub done: bool,
@@ -30,11 +41,8 @@ pub struct Facts<'a> {
     pub claimed: bool,
     pub on_it: Option<String>,
     pub reopened: Option<String>,
-    pub fixing: bool,
-    pub finishes: bool,
-    pub hand: bool,
-    pub strayed: bool,
-    pub parts: bool,
+    pub work: WorkFlags,
+    pub flags: TicketFlags,
 }
 
 impl Facts<'_> {
@@ -47,7 +55,7 @@ impl Facts<'_> {
                 .map(|why| (StepEvent::Reopened, why.to_string()));
         }
         let ended = !self.prs.is_empty() && self.prs.iter().all(|pr| !pr.open());
-        if self.done && !self.fixing && step != Step::Done && !Step::AFTER_PR.contains(&step) {
+        if self.done && !self.work.fixing && step != Step::Done && !Step::AFTER_PR.contains(&step) {
             return Some((StepEvent::AllMerged, "Jira says Done".into()));
         }
         if Step::AFTER_PR.contains(&step)
@@ -69,8 +77,8 @@ impl Facts<'_> {
                 _ => {}
             }
         }
-        if step == Step::Finishing && !self.finishes {
-            return Some(if self.hand {
+        if step == Step::Finishing && !self.work.finishes {
+            return Some(if self.work.hand {
                 (StepEvent::ByHand, "a part by hand is left".into())
             } else {
                 (
@@ -79,7 +87,7 @@ impl Facts<'_> {
                 )
             });
         }
-        if self.mine && !self.claimed && !self.parts && Step::HAND_PR.contains(&step) {
+        if self.mine && !self.claimed && !self.flags.parts && Step::HAND_PR.contains(&step) {
             if let Some(pr) = prs::open(self.prs) {
                 return Some((
                     StepEvent::PrOpened,
@@ -87,7 +95,7 @@ impl Facts<'_> {
                 ));
             }
         }
-        if !self.mine && self.strayed && Step::WORKING.contains(&step) {
+        if !self.mine && self.flags.strayed && Step::WORKING.contains(&step) {
             return Some((
                 StepEvent::Reassigned,
                 "it is not yours in Jira any more".into(),
@@ -152,18 +160,22 @@ impl Flow<'_> {
                 claimed: Claims::held(conn, key).is_some(),
                 on_it: None,
                 reopened: Self::reopened(row),
-                fixing: false,
-                finishes,
-                hand: Plan::of(state_dir, key).hand.is_some(),
-                strayed: strayed.contains(key),
-                parts: Parts::has(conn, key),
+                work: WorkFlags {
+                    fixing: false,
+                    finishes,
+                    hand: Plan::of(state_dir, key).hand.is_some(),
+                },
+                flags: TicketFlags {
+                    strayed: strayed.contains(key),
+                    parts: Parts::has(conn, key),
+                },
             };
             let Some(step) = ticket.step() else {
                 continue;
             };
             if step != Step::Done {
                 let fixing = Reopen::fixing(conn, key);
-                facts.fixing = fixing && !Reopen { state_dir, key }.waits(conn);
+                facts.work.fixing = fixing && !Reopen { state_dir, key }.waits(conn);
             }
             let free = step == Step::NotYours || (step == Step::Waits && facts.blocker.is_none());
             if free && facts.mine && !facts.claimed && !facts.done {

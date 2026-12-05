@@ -173,7 +173,8 @@ impl Items {
             .findings()
             .filter_map(|item| Some((item.id.clone(), line(item)?)))
             .collect();
-        let elsewhere = pic.teammate_comments > 0 || pic.conflicts || self.iter().any(open_change);
+        let elsewhere =
+            pic.teammate_comments > 0 || pic.main_diff.conflicts || self.iter().any(open_change);
         let fixed = self
             .findings()
             .filter(|item| item.state == "fixed_locally")
@@ -184,9 +185,9 @@ impl Items {
                 .any(|item| mark_of(&item.state) == "fixed locally");
         let top = if !agreed || elsewhere {
             String::new()
-        } else if !pic.staged_fixes && fixed > 0 {
+        } else if !pic.staged.fixes && fixed > 0 {
             format!("Not ready · {fixed} left")
-        } else if !pic.hold_push {
+        } else if !pic.staged.hold_push {
             "all agreed · PR Watch pushes it".to_string()
         } else {
             "all agreed · ready to push".to_string()

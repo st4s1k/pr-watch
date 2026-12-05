@@ -139,7 +139,7 @@ impl<'a> Opens<'a> {
             "owner": OwnerLine::of(self.pr.0, self.now).json(id),
             "thread": Replies::of_finding(self.pr.0, &self.key, id, self.now).thread(0),
             "place": self.finding_place(f), "send": !call && !truthy(&f["mark"]) && !told,
-            "mark": self.finding_mark(call, name, ""), "fix": self.fix(f, id),
+            "mark": Self::finding_mark(call, name, ""), "fix": self.fix(f, id),
             "asked": self.asked(id),
         })
     }
@@ -170,7 +170,7 @@ impl<'a> Opens<'a> {
             "kind": "settledfinding", "id": id, "dom": self.dom("finding", id), "side": self.dom("fside", id),
             "problem": text(&f["problem"]), "how": how, "fixed": FIXED.contains(&mark),
             "place": self.finding_place(f), "replies": replies,
-            "mark": self.finding_mark(settle["kind"] == "call", name, mark),
+            "mark": Self::finding_mark(settle["kind"] == "call", name, mark),
         })
     }
 
@@ -201,7 +201,7 @@ impl<'a> Opens<'a> {
         json!({"url": text(link), "title": title, "text": format!("{file}{}", at(":"))})
     }
 
-    fn finding_mark(&self, call: bool, name: &str, held: &str) -> Value {
+    fn finding_mark(call: bool, name: &str, held: &str) -> Value {
         let first = if call { "Your call" } else { "Open" };
         let mut list = vec![("", first.to_string())];
         if call {

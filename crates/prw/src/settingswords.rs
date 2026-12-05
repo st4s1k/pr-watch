@@ -50,13 +50,13 @@ impl SettingsWords<'_> {
         .map_err(refused)
     }
 
-    pub fn notify_test() -> Reply {
+    pub fn notify_test() -> String {
         notify::send(
             "PR Watch",
             "Notifications work: one for each new PR event.",
             "",
         );
-        Ok("test notification sent\n".into())
+        "test notification sent\n".into()
     }
 
     pub fn pr_switches(&self, repo: &str, number: &str) -> Reply {
@@ -79,16 +79,16 @@ impl SettingsWords<'_> {
         ConfigFile::of(self.state_dir).get(key).map_err(refused)
     }
 
-    pub fn rules(&self) -> Reply {
+    pub fn rules(&self) -> String {
         let rules = Permissions::rules();
-        Ok(if self.args.json() {
+        if self.args.json() {
             prw_core::wire::json(serde_json::json!({"rules": rules}))
         } else {
             rules.iter().fold(String::new(), |mut out, rule| {
                 let _ = writeln!(out, "{rule}");
                 out
             })
-        })
+        }
     }
 
     pub fn read_refs(&self, said: Parsed<Refs>) -> Reply {

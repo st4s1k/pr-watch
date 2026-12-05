@@ -13,7 +13,7 @@ fn stacked(name: &str, state: Pr) -> World {
     let mut world = World::new(name);
     let mut above = picture("old");
     above.base = PARENT.into();
-    above.conflicts = state == Pr::ConflictsWithMain;
+    above.main_diff.conflicts = state == Pr::ConflictsWithMain;
     world.pr(KEY, state, above);
     world
 }

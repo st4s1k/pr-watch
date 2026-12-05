@@ -194,10 +194,10 @@ impl Pressed<'_> {
         match state {
             Pr::BehindMain => leftovers(),
             Pr::Staged | Pr::Pushing => Some(staged.into()),
-            Pr::YourCall if picture.staged_fixes => Some(staged.into()),
-            Pr::YourCall | Pr::MergeRefused if picture.behind_main => leftovers(),
+            Pr::YourCall if picture.staged.fixes => Some(staged.into()),
+            Pr::YourCall | Pr::MergeRefused if picture.main_diff.behind_main => leftovers(),
             Pr::ConflictsWithMain if merged_under => leftovers(),
-            other if picture.behind_main => Some(format!(
+            other if picture.main_diff.behind_main => Some(format!(
                 "its card is {}, so no rebase can start now: {}",
                 ctx.word(other.id()),
                 match other {

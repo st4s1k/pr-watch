@@ -76,10 +76,14 @@ impl World {
             state_dir: &state_dir,
             reg: &self.ctx_reg,
             now: BEGAN + minutes * 60,
-            auto_fix: true,
-            auto_push: true,
-            auto_merge: false,
-            auto_rebase: false,
+            auto_work: prw_core::check::AutoWork {
+                fix: true,
+                push: true,
+            },
+            auto_branch: prw_core::check::AutoBranch {
+                merge: false,
+                rebase: false,
+            },
         };
         let settings = Settings::of(&state_dir);
         Reread::each(&mut ctx, &settings, tbl, key).unwrap();

@@ -76,10 +76,6 @@ impl Rows {
             }
     }
 
-    fn problem(field: String, text: String) -> Option<Problem> {
-        Some((field, text))
-    }
-
     pub fn review_rules(raw: &Value) -> (Value, Value, Option<Problem>) {
         let (mut groups, mut rules) = (Map::new(), Vec::new());
         let empty = |value: &Value| Defaults::empty(value);
@@ -87,14 +83,14 @@ impl Rows {
             return (
                 json!({}),
                 json!([]),
-                Self::problem("groups".into(), "groups: a name and its logins each".into()),
+                Some(("groups".into(), "groups: a name and its logins each".into())),
             );
         }
         if !empty(&raw["rules"]) && !raw["rules"].is_array() {
             return (
                 json!({}),
                 json!([]),
-                Self::problem("rules".into(), "rules: a list".into()),
+                Some(("rules".into(), "rules: a list".into())),
             );
         }
         let given = raw["groups"].as_object().cloned().unwrap_or_default();
@@ -111,7 +107,7 @@ impl Rows {
                 return (
                     Value::Object(groups),
                     json!(rules),
-                    Self::problem(field, Self::say("group_name", &[&name])),
+                    Some((field, Self::say("group_name", &[&name]))),
                 );
             }
             let bad = logins.iter().find(|login| !pattern::LOGIN.fits(login));
@@ -120,11 +116,7 @@ impl Rows {
                     || Self::say("group_empty", &[&name]),
                     |bad| Self::say("group_login", &[&name, bad]),
                 );
-                return (
-                    Value::Object(groups),
-                    json!(rules),
-                    Self::problem(field, text),
-                );
+                return (Value::Object(groups), json!(rules), Some((field, text)));
             }
             let mut seen = Vec::new();
             for login in logins {
@@ -150,7 +142,7 @@ impl Rows {
                 (
                     Value::Object(groups.clone()),
                     json!(rules.clone()),
-                    Self::problem(field.clone(), text),
+                    Some((field.clone(), text)),
                 )
             };
             if cleaned.contains_key("author") && cleaned.contains_key("group") {

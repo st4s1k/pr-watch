@@ -38,10 +38,14 @@ fn a_word_for_an_item_another_pr_names_too_moves_only_this_prs() {
         state_dir: &state_dir,
         reg: &reg,
         now: 2,
-        auto_fix: false,
-        auto_push: false,
-        auto_merge: false,
-        auto_rebase: false,
+        auto_work: prw_core::check::AutoWork {
+            fix: false,
+            push: false,
+        },
+        auto_branch: prw_core::check::AutoBranch {
+            merge: false,
+            rebase: false,
+        },
     };
     PrItem::close_all(&mut ctx, merged).unwrap();
     let state = |ctx: &Ctx, pr, item| PrItem::of(pr, item).machine(ctx.conn).unwrap().state();

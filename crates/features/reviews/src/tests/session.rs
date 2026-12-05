@@ -116,10 +116,14 @@ impl World {
             state_dir: &state_dir,
             reg: &self.reg,
             now: NOW,
-            auto_fix: false,
-            auto_push: false,
-            auto_merge: false,
-            auto_rebase: false,
+            auto_work: prw_core::check::AutoWork {
+                fix: false,
+                push: false,
+            },
+            auto_branch: prw_core::check::AutoBranch {
+                merge: false,
+                rebase: false,
+            },
         };
         act(&words, &mut ctx)
     }

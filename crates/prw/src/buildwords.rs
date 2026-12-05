@@ -66,7 +66,7 @@ impl BuildWait {
         })
     }
 
-    fn others(&self, all: Vec<Running>) -> Vec<Running> {
+    fn others(all: Vec<Running>) -> Vec<Running> {
         let own = std::process::id();
         let processes = Processes(all);
         let ancestors = processes.ancestors(own);
@@ -108,7 +108,7 @@ impl BuildWait {
         let began = Instant::now();
         let mut last: Option<Running> = None;
         loop {
-            let Some(build) = self.others(list()?).into_iter().next() else {
+            let Some(build) = Self::others(list()?).into_iter().next() else {
                 return Ok(match last {
                     None => "no other build\n".into(),
                     Some(one) => format!(

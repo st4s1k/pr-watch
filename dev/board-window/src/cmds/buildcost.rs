@@ -10,6 +10,11 @@ use std::path::{Path, PathBuf};
 
 pub struct BuildCost;
 
+struct SessionReplies {
+    rows: Vec<(String, f64, Value)>,
+    subs: Vec<PathBuf>,
+}
+
 impl BuildCost {
     fn cut(text: &str, n: usize) -> String {
         text.chars().take(n).collect()
@@ -43,17 +48,19 @@ impl BuildCost {
         (project.join(format!("{sid}.jsonl")), agents)
     }
 
-    fn session_replies(
-        project: &Path,
-        brain: &Path,
-        sid: &str,
-    ) -> Option<(Vec<(String, f64, Value)>, Vec<PathBuf>)> {
+    fn session_replies(project: &Path, brain: &Path, sid: &str) -> Option<SessionReplies> {
         let (main_log, subs) = Self::logs_of(project, sid);
         if main_log.exists() {
-            return Some((Self::replies_of(&main_log), subs));
+            return Some(SessionReplies {
+                rows: Self::replies_of(&main_log),
+                subs,
+            });
         }
         let agy_log = agy_log_of(brain, sid)?;
-        Some((Self::agy_replies_of(&agy_log), Vec::new()))
+        Some(SessionReplies {
+            rows: Self::agy_replies_of(&agy_log),
+            subs: Vec::new(),
+        })
     }
 
     pub fn lines(tools: &Path, project: &Path, since: &str) -> Vec<String> {
@@ -77,7 +84,10 @@ impl BuildCost {
             let Some(sid) = Self::last_sid(&sessions.join(&name)) else {
                 continue;
             };
-            let Some((mut main_rows, mut subs)) = Self::session_replies(project, &brain, &sid)
+            let Some(SessionReplies {
+                rows: mut main_rows,
+                mut subs,
+            }) = Self::session_replies(project, &brain, &sid)
             else {
                 continue;
             };
@@ -103,7 +113,11 @@ impl BuildCost {
                 let Some(osid) = Self::last_sid(&file) else {
                     continue;
                 };
-                if let Some((orows, osubs)) = Self::session_replies(project, &brain, &osid) {
+                if let Some(SessionReplies {
+                    rows: orows,
+                    subs: osubs,
+                }) = Self::session_replies(project, &brain, &osid)
+                {
                     main_rows.extend(orows);
                     sub_rows.extend(osubs.iter().flat_map(|p| Self::replies_of(p)));
                     subs.extend(osubs);

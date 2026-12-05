@@ -4,8 +4,8 @@ use super::procs::{self, Proc};
 use super::ship::ShipTimes;
 use super::{
     buildcosts, building, doctors, done, errors, flight, holds, itemcosts, items, jobrows, lanes,
-    later, originlock, parked, queue, releases, runner, sessions, settings, shares, stuck, systems,
-    testsjob, tools, transcripts, usage, waiting, watchdog, Kept,
+    later, originlock, parked, queue, quota, releases, runner, sessions, settings, shares, stuck,
+    systems, testsjob, tools, transcripts, usage, waiting, watchdog, Kept,
 };
 use crate::cmds::devhome::DevHome;
 use crate::control::worker::{tools_flight, LaneWorker};
@@ -222,7 +222,8 @@ impl Moment {
         }
         let built = buildcosts::read_at(kept, tools, claude, now);
         let usual = ShipTimes::usual(&apart);
-        let spent = itemcosts::read(kept, tools);
+        let mut spent = itemcosts::read(kept, tools);
+        itemcosts::backfill_quota_now(kept, tools, &mut spent);
         let still = table.as_ref().map_or(&[][..], Vec::as_slice);
         let test_dir = sessions::work_of(tools).join("test");
         let with = flight::Inputs {
@@ -443,6 +444,7 @@ impl Moment {
         read.insert("releases".into(), json!(released));
         read.insert("systems".into(), json!(red));
         read.insert("usage".into(), json!(used));
+        read.insert("quota".into(), json!(quota::read(kept, &state)));
         read.insert("shares".into(), json!(shares));
         read.remove("web");
         read.insert("queues".into(), Self::by_key(&queues));

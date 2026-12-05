@@ -16,6 +16,7 @@ pub mod limitwait;
 pub mod masters;
 pub mod opts;
 pub mod pool;
+pub mod quota;
 pub mod rampeak;
 pub mod redact;
 pub mod reset;
@@ -36,6 +37,7 @@ pub use texts::{Texts, BACKGROUND_PROMPT, NO_WAKEUPS, SCREEN_RULE, WORKFLOWS_NOT
 
 use crate::reader::agy::Keys;
 use crate::reader::cloudcompare::Compare;
+use crate::reader::quota::Quota;
 use crate::reader::settings::{JOBS, JOB_SETTINGS};
 use crate::reader::sources::{Pool, Step};
 use agy::{Agy, AGY_GOES_ON};
@@ -46,6 +48,7 @@ use config::SessionConfig;
 use ends::Ends;
 use goeson::GoesOn;
 use limitwait::LimitWait;
+use quota::PoolQuota;
 use rampeak::RamPeak;
 use serde_json::Value;
 use sessions::Sessions;
@@ -71,6 +74,12 @@ pub struct Session<'a> {
 struct Walk {
     late: bool,
     urgent: bool,
+}
+
+struct QuotaPick {
+    last: Option<Quota>,
+    checked: bool,
+    rested: Vec<bool>,
 }
 
 impl<'a> Session<'a> {
@@ -208,6 +217,11 @@ impl<'a> Session<'a> {
         let mut at = 0;
         let mut tried = vec![false; steps.len()];
         let mut told = false;
+        let mut quota = QuotaPick {
+            last: None,
+            checked: false,
+            rested: vec![false; steps.len()],
+        };
         let job_waits = label != "doctor" && JOBS.iter().any(|(key, ..)| *key == label);
         let mut step;
         let mut step_s;
@@ -253,7 +267,10 @@ impl<'a> Session<'a> {
             }
             walk.urgent = self.config.urgent(&opts.item);
             let mut sub_passed = false;
-            while at < steps.len() && !self.can_take(&steps, steps[at], walk) {
+            while at < steps.len() {
+                if self.take_step(&steps, at, walk, &mut quota) {
+                    break;
+                }
                 sub_passed |= steps[at] == Step::Subscription;
                 at += 1;
             }
@@ -407,7 +424,7 @@ impl<'a> Session<'a> {
             }
             if step == Step::Api && Ends::credit_gone(&text, &err) {
                 tried[at] = true;
-                let next_at = self.next_ready(&steps, &tried, walk);
+                let next_at = self.next_ready(&steps, &tried, walk, &mut quota);
                 if next_at.is_none() && self.no_source_yet(&steps, walk) {
                     self.sessions.credit_used_up("on a source once it opens");
                     self.state.say(&format!("  {label} session: the API credit ran out: it waits for a source with room"));
@@ -444,7 +461,7 @@ impl<'a> Session<'a> {
                 && !Settings::is_fable(&step_s.model)
             {
                 tried[at] = true;
-                if let Some(next_at) = self.next_ready(&steps, &tried, walk) {
+                if let Some(next_at) = self.next_ready(&steps, &tried, walk, &mut quota) {
                     at = next_at;
                     self.state.say(&format!("  {label} session: the Claude week's limit is reached: it goes on at once {}", Self::where_next(steps[next_at])));
                     if !sid_text.is_empty() {
@@ -488,10 +505,24 @@ impl<'a> Session<'a> {
                     .filter(|line| !line.is_empty())
                     .unwrap_or_else(|| "two sessions in a row ended with no result".to_string());
                 out_till = Agy::refusal_until(&line, self.clock.now());
-                self.sources.agy_refused(&step, &line, out_till);
+                if step.is_agy_signin() {
+                    quota.last = self.sources.read_quota(true);
+                    quota.checked = true;
+                    quota.rested[at] = true;
+                }
+                if let Some(until) = quota
+                    .last
+                    .as_ref()
+                    .and_then(|q| PoolQuota::step_refill_at(q, step, self.clock.now()))
+                {
+                    out_till = out_till.max(until);
+                    self.sources.agy_exhausted(&step, out_till);
+                } else {
+                    self.sources.agy_refused(&step, &line, out_till);
+                }
             }
             tried[at] = true;
-            let Some(next_at) = self.next_ready(&steps, &tried, walk) else {
+            let Some(next_at) = self.next_ready(&steps, &tried, walk, &mut quota) else {
                 if self.no_source_yet(&steps, walk) {
                     prompt = format!("{AGY_GOES_ON}\n\n{base}");
                     sid.clear();
@@ -744,8 +775,48 @@ impl<'a> Session<'a> {
         serde_json::json!({ "mcpServers": kept }).to_string()
     }
 
-    fn next_ready(&self, steps: &[Step], tried: &[bool], walk: Walk) -> Option<usize> {
-        (0..steps.len()).find(|at| !tried[*at] && self.can_take(steps, steps[*at], walk))
+    fn next_ready(
+        &self,
+        steps: &[Step],
+        tried: &[bool],
+        walk: Walk,
+        quota: &mut QuotaPick,
+    ) -> Option<usize> {
+        for (at, &was_tried) in tried.iter().enumerate().take(steps.len()) {
+            if was_tried {
+                continue;
+            }
+            if self.take_step(steps, at, walk, quota) {
+                return Some(at);
+            }
+        }
+        None
+    }
+
+    fn take_step(&self, steps: &[Step], idx: usize, walk: Walk, quota: &mut QuotaPick) -> bool {
+        let step = steps[idx];
+        if !step.is_agy_signin() {
+            return self.can_take(steps, step, walk);
+        }
+        if !self.sources.ready(&step) {
+            quota.rested[idx] = true;
+            return false;
+        }
+        if !quota.checked || quota.rested[idx] {
+            quota.last = self.sources.read_quota(false);
+            quota.checked = true;
+            quota.rested[idx] = false;
+        }
+        if let Some(until) = quota
+            .last
+            .as_ref()
+            .and_then(|q| PoolQuota::step_refill_at(q, step, self.clock.now()))
+        {
+            self.sources.agy_exhausted(&step, until);
+            quota.rested[idx] = true;
+            return false;
+        }
+        true
     }
 
     fn can_take(&self, steps: &[Step], step: Step, walk: Walk) -> bool {

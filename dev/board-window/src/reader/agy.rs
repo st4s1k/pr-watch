@@ -443,16 +443,20 @@ impl Drop for AcpConfig {
     }
 }
 
-pub fn agy_program() -> String {
-    let own = std::env::var_os("HOME")
-        .map(PathBuf::from)
-        .unwrap_or_default()
-        .join(".local/bin/agy");
+pub fn agy_program_in(home: &Path) -> String {
+    let own = home.join(".local/bin/agy");
     if own.exists() {
         own.display().to_string()
     } else {
         "agy".to_string()
     }
+}
+
+pub fn agy_program() -> String {
+    let home = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_default();
+    agy_program_in(&home)
 }
 
 pub fn read_live(dir: &Path) -> Result<AgyCatalog, Error> {

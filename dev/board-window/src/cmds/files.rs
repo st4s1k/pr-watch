@@ -5,9 +5,11 @@ use serde_json::{ser::PrettyFormatter, Map, Serializer, Value};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime};
 
 const STALE: Duration = Duration::from_secs(120);
+static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
 pub fn claude_dir() -> PathBuf {
     std::env::var_os("CLAUDE_CONFIG_DIR")
@@ -116,6 +118,16 @@ pub fn put_beside(path: &Path, text: &str) -> Result<(), Error> {
         &PathBuf::from(format!("{}.tmp", path.display())),
         text,
     )
+}
+
+pub fn put_unique(path: &Path, text: &str) -> Result<(), Error> {
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_default();
+    let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    let tmp = path.with_file_name(format!(".{name}.{}.{seq}.tmp", std::process::id()));
+    put(path, &tmp, text)
 }
 
 pub fn object(path: &Path) -> Map<String, Value> {

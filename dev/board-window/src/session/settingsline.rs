@@ -176,7 +176,7 @@ impl SettingsLine {
                         .ok()
                         .as_deref(),
                 ),
-                keys: Keys::in_keychain(),
+                keys: Keys::ALL,
             },
         )
     }

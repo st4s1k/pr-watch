@@ -557,8 +557,33 @@ impl SessionSources for Real {
         ));
     }
 
+    fn agy_exhausted(&self, step: &Step, until: i64) {
+        KeyRest::rest(
+            &self.state(),
+            *step,
+            until,
+            KeyRest::QUOTA_WHY,
+            Timestamp::now(),
+        );
+        let back = Self::back_at(until);
+        self.say(&format!("  {}: 0 % quota left · back {back}", step.label()));
+    }
+
     fn agy_until(&self, steps: &[Step]) -> Option<i64> {
-        KeyRest::earliest(&self.state(), steps, Timestamp::now())
+        let now = Timestamp::now();
+        let state = self.state();
+        let rested = KeyRest::earliest(&state, steps, now);
+        let from_quota = crate::reader::quota::read_file(&state).and_then(|q| {
+            steps
+                .iter()
+                .filter(|step| super::quota::PoolQuota::step_exhausted_at(&q, **step, now))
+                .filter_map(|step| super::quota::PoolQuota::step_refill_at(&q, *step, now))
+                .min()
+        });
+        match (rested, from_quota) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (a, b) => a.or(b),
+        }
     }
 
     fn no_room(&self) -> bool {
@@ -591,6 +616,14 @@ impl SessionSources for Real {
 
     fn agy_ok(&self, step: &Step) {
         KeyRest::no_miss(&self.state(), *step);
+    }
+
+    fn read_quota(&self, force: bool) -> Option<crate::reader::quota::Quota> {
+        Some(crate::quota_read::QuotaRead::refresh(
+            &self.state(),
+            force,
+            Timestamp::now(),
+        ))
     }
 }
 

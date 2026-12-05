@@ -15,6 +15,9 @@ pub fn git_runs() -> usize {
 pub fn plain_calls() -> usize {
     crate::room::plains()
 }
+pub fn quota_span_reads() -> usize {
+    buildcosts::quota_span_reads()
+}
 pub mod checklog;
 pub mod credit;
 pub mod errors;
@@ -49,6 +52,7 @@ pub mod planstep;
 pub mod priorityneeds;
 pub mod procs;
 pub mod queue;
+pub mod quota;
 pub mod releases;
 pub mod runner;
 pub mod runners;

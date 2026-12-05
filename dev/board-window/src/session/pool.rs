@@ -7,12 +7,19 @@ use std::path::Path;
 pub struct KeyRest;
 
 impl KeyRest {
+    pub const QUOTA_WHY: &'static str = "quota";
+
     pub fn until_file(step: Step) -> String {
         format!("antigravity-{}-until", Self::part(step))
     }
 
     pub fn why_file(step: Step) -> String {
         format!("antigravity-{}-why", Self::part(step))
+    }
+
+    pub fn why(state: &Path, step: Step) -> String {
+        fs::read_to_string(state.join(Self::why_file(step)))
+            .map_or_else(|_| String::new(), |text| text.trim().to_string())
     }
 
     fn misses_file(step: Step) -> String {
@@ -77,5 +84,11 @@ impl KeyRest {
 
     pub fn no_miss(state: &Path, step: Step) {
         let _ = fs::remove_file(state.join(Self::misses_file(step)));
+    }
+
+    pub fn clear(state: &Path, step: Step) {
+        let _ = fs::remove_file(state.join(Self::until_file(step)));
+        let _ = fs::remove_file(state.join(Self::why_file(step)));
+        Self::no_miss(state, step);
     }
 }

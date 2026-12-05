@@ -511,7 +511,7 @@ fn gate_claims_room_only_for_claude_subscription_builds() {
         {"id": "q1", "title": "On Agy", "building": false, "cost": 3.0, "source": agy_gemini}
     ]);
     let (figs, claim) = GateAsk::room(&agy_board, "queue", &json!({}), now());
-    assert!(figs.is_empty());
+    assert_eq!(figs, Vec::<String>::new());
     assert!(claim.is_none());
 
     let state = state("only-claude");

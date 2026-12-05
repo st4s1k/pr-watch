@@ -182,7 +182,11 @@ impl Chain {
     pub fn ready(step: &Step, state: &Path, now: Timestamp) -> bool {
         match step {
             Step::Api => state.join("api-key.on").exists() && !Switches::credit_rests(state, now),
-            Step::Agy(..) => KeyRest::ready(state, *step, now),
+            Step::Agy(..) => {
+                KeyRest::ready(state, *step, now)
+                    && !crate::reader::quota::read_file(state)
+                        .is_some_and(|q| super::quota::PoolQuota::step_exhausted_at(&q, *step, now))
+            }
             Step::Subscription => true,
         }
     }

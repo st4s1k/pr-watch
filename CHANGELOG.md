@@ -9,6 +9,13 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### Fixed an empty row after a long code piece
+
+- **Fixed** A line break after a long code piece or word no longer leaves an empty row. The next line now follows
+  right below it.
+
 ## 2026-12
 
 - [v1.397.0](changelog/v1.397.0.md) · 2026-12-05 · A subtask with a part by hand is offered Close on merge; A Jira list keeps its items and numbers around a code block; A ticket session may build kustomize with a flag and remove tracked files; Fixed missing session-only skill links and local work retries; PR Watch's window restarts into a new version by itself, also while hidden; One odd Jira read no longer moves a ticket to Not yours; A ticket folder that moves onto its base keeps its own commits; `prw pr-staged` refuses a base branch that is gone or whose PR merged; `prw pr-staged` refuses a base branch that is gone or whose PR merged

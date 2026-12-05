@@ -1,10 +1,14 @@
+use std::path::Path;
+
 use crate::Error;
+use prw_core::cli::log::SessionLog;
+use prw_core::cli::Cli;
 use prw_core::jirarest::JiraRest;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
-use prw_core::{clock, store};
-use serde_json::Value;
+use prw_core::{clock, keep, store};
+use serde_json::{json, Value};
 
 use crate::did::Done;
 use crate::images::Images;
@@ -17,6 +21,7 @@ use crate::worked::Worked;
 use crate::{end::End, unanswered, Session};
 
 const LINE: usize = 160;
+pub const ASKING: &str = "asking";
 
 pub struct Event<'a> {
     state_dir: &'a StateDir,
@@ -55,12 +60,22 @@ impl<'a> Event<'a> {
         Self::cut(text, LINE)
     }
 
+    fn tool_parts(hook: &Value) -> (&str, &Value) {
+        if let Some(name) = hook["tool_name"].as_str() {
+            (name, &hook["tool_input"])
+        } else if let Some(name) = hook["toolCall"]["name"].as_str() {
+            (name, &hook["toolCall"]["args"])
+        } else {
+            ("", &Value::Null)
+        }
+    }
+
     fn tool_line(hook: &Value) -> String {
-        let (tool, input) = (
-            hook["tool_name"].as_str().unwrap_or_default(),
-            &hook["tool_input"],
-        );
-        let described = input["description"].as_str().unwrap_or_default();
+        let (tool, input) = Self::tool_parts(hook);
+        let described = input["description"]
+            .as_str()
+            .or_else(|| input["toolSummary"].as_str())
+            .unwrap_or_default();
         if described.is_empty() {
             Self::one_line(&crate::doing::Call::words_of(tool, input))
         } else {
@@ -68,17 +83,53 @@ impl<'a> Event<'a> {
         }
     }
 
-    fn answer(hook: &Value) -> Option<String> {
+    fn answer(session: &Record, hook: &Value) -> Option<String> {
+        let transcript = match session.cli {
+            Cli::Claude => hook["transcript_path"].as_str(),
+            Cli::Agy => hook["transcriptPath"]
+                .as_str()
+                .or_else(|| hook["transcript_path"].as_str()),
+        };
         hook["last_assistant_message"]
             .as_str()
             .map(String::from)
-            .or_else(|| Transcript::at(hook["transcript_path"].as_str()?).last_answer())
+            .or_else(|| {
+                transcript.and_then(|path| Transcript::for_cli(session.cli, path).last_answer())
+            })
+            .or_else(|| {
+                SessionLog::of(session.cli, Path::new(&session.folder), &session.claude)
+                    .and_then(|log| log.last_answer())
+            })
+    }
+
+    fn ok_line(cli: Cli, id: &str, word: &str) -> String {
+        match cli {
+            Cli::Claude => format!("{id}: {word}\n"),
+            Cli::Agy => "{}\n".into(),
+        }
+    }
+
+    fn remember_conversation(
+        conn: &mut store::Connection,
+        session: &Record,
+        hook: &Value,
+    ) -> Result<(), Error> {
+        if session.cli == Cli::Agy && session.claude.is_empty() {
+            if let Some(conv) = hook["conversationId"].as_str().filter(|id| !id.is_empty()) {
+                Record::set_claude_id(conn, &session.id, conv)?;
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn clear_asking(conn: &store::Connection, id: &str) {
+        let _ = keep::Keep::on(conn).note_del(ASKING, id);
     }
 
     pub fn apply(&self, word: &str, input: &str) -> Result<String, Error> {
         let (state_dir, id) = (self.state_dir, self.id);
         if ![
-            "stop", "approval", "idle", "end", "tool", "status", "prompt",
+            "stop", "approval", "idle", "end", "tool", "status", "prompt", "start", "ask",
         ]
         .contains(&word)
         {
@@ -96,30 +147,89 @@ impl<'a> Event<'a> {
             });
         }
         if session.state == "ended" {
-            return Ok(if word == "prompt" {
-                StoryLine::of(state_dir).block(&session)
-            } else {
-                format!("{id} has ended\n")
+            return Ok(match (session.cli, word) {
+                (Cli::Agy, "ask") => "{\"decision\":\"allow\"}\n".into(),
+                (Cli::Agy, _) => "{}\n".into(),
+                (Cli::Claude, "prompt") => StoryLine::of(state_dir).block(&session),
+                (Cli::Claude, _) => format!("{id} has ended\n"),
             });
         }
-        if word == "stop" && !Transcript::owed(&session, &hook).is_empty() {
-            return Err(Error::SayFirst);
+        let at = clock::now();
+        if word == "start" {
+            Self::clear_asking(&conn, id);
+            if let Some(conv) = hook["conversationId"].as_str().filter(|id| !id.is_empty()) {
+                Record::set_claude_id(&mut conn, id, conv)?;
+            }
+            let started = Change {
+                state: Some(Session::Working),
+                event: "start",
+                heard: true,
+                ..Change::default()
+            };
+            Record::change(&mut conn, id, &started, at)?;
+            if session.cli == Cli::Agy {
+                let block = StoryLine::of(state_dir).block(&session);
+                if !block.trim().is_empty() {
+                    return Ok(format!(
+                        "{}\n",
+                        json!({"injectSteps": [{"systemMessage": {"systemMessage": block}}]})
+                    ));
+                }
+                return Ok("{}\n".into());
+            }
+            return Ok(format!("{id}: start\n"));
+        }
+        if word == "ask" {
+            Self::remember_conversation(&mut conn, &session, &hook)?;
+            let ask_id = hook["toolCall"]["id"]
+                .as_str()
+                .filter(|s| !s.is_empty())
+                .map_or_else(|| format!("ask-{at}"), String::from);
+            let note = json!({"id": ask_id, "args": hook["toolCall"]["args"]});
+            keep::Keep::on(&mut conn).note_put(ASKING, id, &note.to_string())?;
+            return Ok(match session.cli {
+                Cli::Agy => "{\"decision\":\"allow\"}\n".into(),
+                Cli::Claude => format!("{id}: ask\n"),
+            });
+        }
+        if word == "stop" && session.cli == Cli::Agy && hook["fullyIdle"] == false {
+            return Ok("{}\n".into());
         }
         if word == "stop" {
-            if let Some(chat) = unanswered::Unanswered::new(&conn, &session, &hook).owed() {
-                return Err(Error::SayInChat(chat));
+            let owed = if !Transcript::owed(&session, &hook).is_empty() {
+                Some(Error::SayFirst)
+            } else {
+                unanswered::Unanswered::new(&conn, &session, &hook)
+                    .owed()
+                    .map(Error::SayInChat)
+            };
+            if let Some(why) = owed {
+                return match session.cli {
+                    Cli::Claude => Err(why),
+                    Cli::Agy => Ok(format!(
+                        "{}\n",
+                        json!({"decision": "continue", "reason": why.to_string()})
+                    )),
+                };
             }
         }
-        let at = clock::now();
+        Self::remember_conversation(&mut conn, &session, &hook)?;
+        let (tool_name, _) = Self::tool_parts(&hook);
+        if matches!(word, "prompt" | "stop" | "end")
+            || (word == "tool" && matches!(tool_name, "ask_question" | "AskUserQuestion"))
+        {
+            Self::clear_asking(&conn, id);
+        }
         let base = || Change {
             event: word,
             heard: true,
             ..Change::default()
         };
-        let (said, line) = (
-            hook["last_assistant_message"].as_str().map(Self::one_line),
-            Self::tool_line(&hook),
-        );
+        let answer = matches!(word, "idle" | "stop")
+            .then(|| Self::answer(&session, &hook))
+            .flatten();
+        let said = answer.as_deref().map(Self::one_line);
+        let line = Self::tool_line(&hook);
         let change = match word {
             "prompt" => Change {
                 state: Some(Session::Working),
@@ -146,16 +256,18 @@ impl<'a> Event<'a> {
             },
             _ => {
                 self.ended(&mut conn, &session, at)?;
-                return Ok(format!("{id}: end\n"));
+                return Ok(Self::ok_line(session.cli, id, "end"));
             }
         };
         Record::change(&mut conn, id, &change, at)?;
         if word == "idle" || word == "stop" {
-            let answer = Self::answer(&hook);
             NetStop::of(&conn, id).turn_ended(answer.as_deref())?;
         }
         if word == "prompt" {
-            return Ok(StoryLine::of(state_dir).block(&session));
+            return Ok(match session.cli {
+                Cli::Claude => StoryLine::of(state_dir).block(&session),
+                Cli::Agy => "{}\n".into(),
+            });
         }
         if word == "tool" {
             Done::keep(&mut conn, id, session.kind, &hook, at)?;
@@ -164,7 +276,7 @@ impl<'a> Event<'a> {
             End::of(state_dir, self.sessions, self.programs, self.jira)
                 .close(&mut conn, &session)?;
         }
-        Ok(format!("{id}: {word}\n"))
+        Ok(Self::ok_line(session.cli, id, word))
     }
 
     fn ended(&self, conn: &mut store::Connection, session: &Record, at: i64) -> Result<(), Error> {
@@ -197,3 +309,7 @@ impl<'a> Event<'a> {
         .inspect_err(|_| drop(Record::set_state(conn, &session.id, Session::Ended)))
     }
 }
+
+#[cfg(test)]
+#[path = "tests/event.rs"]
+mod tests;

@@ -109,6 +109,8 @@ impl Page {
         let has_job = !record.pr.is_empty() || !record.key.is_empty();
         json!({
             "id": record.id, "tmux": record.host, "pid": null, "session": record.claude, "kind": record.kind,
+            "cli": record.cli.word(), "cliName": record.cli.name(), "cliWhy": record.cli_why,
+            "continuedFrom": record.continued_from,
             "repo": repo, "pr": number, "job": Self::words(record.kind).0, "head": null, "key": record.key,
             "startedAt": clock::stamp(record.began), "endedAt": if ended { View::stamp(record.event_at) } else { Value::Null },
             "why": "", "detail": Self::doing(record), "state": state, "until": closed.map_or(Value::Null, View::stamp), "owes": false,
@@ -379,6 +381,7 @@ impl Page {
             .join(" · ");
         json!({
             "fix": record.kind != Kind::Review, "who": record.id, "name": role, "doing": said_short, "waits": record.line.waits, "on": record.line.on,
+            "cli": record.cli.word(), "cliName": record.cli.name(), "cliWhy": record.cli_why, "continuedFrom": record.continued_from,
             "busy": busy, "now": Event::cut(&record.tool, SHOWN), "nowSince": View::stamp(record.tool_at), "text": text, "title": Self::doing(record),
         })
     }
@@ -387,8 +390,47 @@ impl Page {
         json!({
             "at": View::stamp(if record.event == "end" { record.event_at } else { record.since }),
             "startedAt": View::stamp(record.since), "queuedAt": null, "head": null, "session": record.claude, "open": false,
+            "cli": record.cli.word(), "cliName": record.cli.name(), "cliWhy": record.cli_why, "continuedFrom": record.continued_from,
             "why": null, "ended": null, "reviewed": null,
         })
+    }
+
+    fn chain_of(records: &[Record], leaf: &Record) -> Vec<Value> {
+        let mut chain = Vec::new();
+        let mut seen = Vec::new();
+        let mut current = Some(leaf);
+        while let Some(record) = current {
+            if seen.iter().any(|id| *id == record.id.as_str()) {
+                break;
+            }
+            seen.push(record.id.as_str());
+            chain.push(json!({
+                "id": record.id,
+                "cli": record.cli.word(),
+                "cliName": record.cli.name(),
+                "cliWhy": record.cli_why,
+                "state": record.state,
+            }));
+            current = (!record.continued_from.is_empty())
+                .then(|| records.iter().find(|r| r.id == record.continued_from))
+                .flatten();
+        }
+        chain.reverse();
+        chain
+    }
+
+    fn put_provider(target: &mut Value, records: &[Record], record: &Record) {
+        let Some(fields) = target.as_object_mut() else {
+            return;
+        };
+        fields.insert("cli".into(), json!(record.cli.word()));
+        fields.insert("cliName".into(), json!(record.cli.name()));
+        fields.insert("cliWhy".into(), json!(record.cli_why));
+        fields.insert("continuedFrom".into(), json!(record.continued_from));
+        let chain = Self::chain_of(records, record);
+        if chain.len() > 1 {
+            fields.insert("sessions".into(), json!(chain));
+        }
     }
 
     pub fn solving(conn: &Connection) -> Result<HashMap<String, (String, i64)>, Error> {
@@ -419,20 +461,37 @@ impl Page {
 
     pub fn on_cards(conn: &Connection, state: &mut Value) -> Result<(), Error> {
         let solving = Self::solving(conn)?;
-        let mut lines: HashMap<String, Vec<Value>> = HashMap::new();
+        let records = Record::all(conn)?;
+        let mut lines: HashMap<String, Vec<(i64, Value)>> = HashMap::new();
         let mut past: HashMap<String, Value> = HashMap::new();
-        for record in Record::all(conn)? {
+        for record in &records {
             if record.pr.is_empty() || matches!(record.kind, Kind::Chat | Kind::Mine) {
                 continue;
             }
             if record.state != "ended" {
-                let mut one = Self::line(&record);
+                let mut one = Self::line(record);
                 one["watch"] = json!(WatchLog::read(conn, &record.id).newest(clock::now()));
-                lines.entry(record.pr.clone()).or_default().push(one);
+                let chain = Self::chain_of(&records, record);
+                if chain.len() > 1 {
+                    one["sessions"] = json!(chain);
+                }
+                lines
+                    .entry(record.pr.clone())
+                    .or_default()
+                    .push((record.began, one));
             } else if record.kind == Kind::Review {
-                past.entry(record.pr.clone())
-                    .or_insert_with(|| Self::closed(&record));
+                past.entry(record.pr.clone()).or_insert_with(|| {
+                    let mut closed = Self::closed(record);
+                    let chain = Self::chain_of(&records, record);
+                    if chain.len() > 1 {
+                        closed["sessions"] = json!(chain);
+                    }
+                    closed
+                });
             }
+        }
+        for group in lines.values_mut() {
+            group.sort_by_key(|(began, _)| *began);
         }
         let put = |card: &mut Value| {
             let key = PrKey::new(
@@ -440,13 +499,32 @@ impl Page {
                 card["number"].as_u64().unwrap_or(0),
             )
             .to_string();
-            let held = lines.get(&key).cloned().unwrap_or_default();
+            let held: Vec<Value> = lines
+                .get(&key)
+                .map(|list| list.iter().map(|(_, one)| one.clone()).collect())
+                .unwrap_or_default();
             card["past"] = past
                 .get(&key)
                 .filter(|_| held.iter().all(|one| one["fix"] == true))
                 .cloned()
                 .unwrap_or(Value::Null);
             card["live"] = json!(held);
+            if card["background"].is_object() {
+                let session_id = card["background"]["session"].as_str().unwrap_or_default();
+                let found = records
+                    .iter()
+                    .find(|record| !session_id.is_empty() && record.id == session_id)
+                    .or_else(|| {
+                        records.iter().find(|record| {
+                            record.pr == key
+                                && record.kind == Kind::Review
+                                && record.state != "ended"
+                        })
+                    });
+                if let Some(record) = found {
+                    Self::put_provider(&mut card["background"], &records, record);
+                }
+            }
             if let Some((who, began)) = solving.get(&key) {
                 card["solve"] = json!({"who": who, "at": View::stamp(*began)});
                 Self::name_solver(card, who);

@@ -14,7 +14,7 @@ The states a ticket goes through, and who owns each: [A ticket's states](ticket-
  watcher  (`prw serve`: checks by itself, no LaunchAgent)
    ├── notifications ─────────── macOS (a click opens the PR)
    ├── events.log · actions.log ─ state folder, health.json (what the last check found), errors.log
-   ├── background reviews ─────── Claude Code in tmux, one per queue by default, up to 8 at once (automatic review on)
+   ├── background reviews ─────── Claude Code or Antigravity in tmux, one per queue by default, up to 8 at once (automatic review on)
    └── update check ──────────── this repo's releases (git fetch; the app: GitHub's release list), every 6 h;
                                  a quick look at the release list every 5 min
         ▲
@@ -54,6 +54,7 @@ The states a ticket goes through, and who owns each: [A ticket's states](ticket-
 - `skills/` and `skills-base/`: your copy of the skills, and the release's copy they merge against.
 - `checkouts/`: the clones background reviews run in, for repos without a `folder`.
 - `background/`: the background sessions' own folders.
+- `session-agents/`: the per-session folders of Antigravity sessions (`.agents/skills/`, `.agents/hooks.json`, `.agents/AGENTS.md`).
 - `backups/`: copies of the files pr-watch edits outside it, such as `~/.claude/settings.json`.
 - `gh-etags/`: the last answer of each REST read and its ETag, one file each; one not read for a week goes.
 - `pr-watchd.out`: the watcher's own output, for when it will not start.

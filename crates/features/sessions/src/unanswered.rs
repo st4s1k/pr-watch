@@ -21,7 +21,10 @@ impl<'a> Unanswered<'a> {
     }
 
     pub fn owed(&self) -> Option<String> {
-        if self.session.kind != Kind::Chat || self.hook["stop_hook_active"] == true {
+        if self.session.kind != Kind::Chat
+            || self.hook["stop_hook_active"] == true
+            || self.hook["continuationActive"] == true
+        {
             return None;
         }
         let chat = Chat::for_session(self.conn, &self.session.id)?;

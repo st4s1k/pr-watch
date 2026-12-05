@@ -1,7 +1,9 @@
+use prw_core::claudenet::ClaudeNet;
 use prw_core::inline::inline;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Who;
+use prw_sessions::record::Record;
 use serde_json::{json, Value};
 
 use crate::autofix::AutoFix;
@@ -150,18 +152,56 @@ impl Card<'_> {
             .unwrap_or_default();
         let ticket = Ticket::of(conn, key);
         let merged = merged_of(prs, ticket.step());
-        let term =
-            ticket.sessions(conn).into_iter().next().map(
-                |one| json!({"id": one.id, "name": format!("{key}: PR Watch's session on it")}),
-            );
+        let live = ticket.sessions(conn);
+        let term = live
+            .first()
+            .map(|one| json!({"id": one.id, "name": format!("{key}: PR Watch's session on it")}));
+        let sessions = Self::session_chain(conn, key, live.first(), ticket.last_session(conn));
+        let both_providers = ClaudeNet::new(state_dir).both_signed_in();
         let stop = family
             .keys()
             .iter()
             .any(|one| stoppable(Ticket::of(conn, one).id()));
         json!({"say": said["say"], "owner": said["owner"], "tone": said["tone"],
             "questions": questions, "dialog": Dialog::of(conn, key), "stop": stop, "term": term,
+            "sessions": sessions, "bothProviders": both_providers,
             "merged": merged, "prs": {"full": AutoFix { state_dir }.chosen(conn, key)}, "repo": repo, "untested": untested,
             "criteria": criteria, "empty": empty})
+    }
+
+    fn session_chain(
+        conn: &Connection,
+        key: &str,
+        live: Option<&Record>,
+        last: Option<Record>,
+    ) -> Vec<Value> {
+        let Some(leaf) = live.cloned().or(last) else {
+            return Vec::new();
+        };
+        let mut chain = Vec::new();
+        let mut seen = Vec::new();
+        let mut current = Some(leaf);
+        while let Some(record) = current {
+            if seen.iter().any(|id| id == &record.id) {
+                break;
+            }
+            seen.push(record.id.clone());
+            let prev = record.continued_from.clone();
+            chain.push(json!({
+                "id": record.id,
+                "name": format!("{key}: PR Watch's session on it"),
+                "cli": record.cli.word(),
+                "cliName": record.cli.name(),
+                "cliWhy": record.cli_why,
+                "continuedFrom": record.continued_from,
+                "state": record.state,
+            }));
+            current = (!prev.is_empty())
+                .then(|| Record::get(conn, &prev).ok().flatten())
+                .flatten();
+        }
+        chain.reverse();
+        chain
     }
 }
 

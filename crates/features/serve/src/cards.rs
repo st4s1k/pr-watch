@@ -239,6 +239,8 @@ impl CardRoutes {
         let ui = Routes::look_on(conn);
         answer["whatsNewSeen"] = ui["whatsNewSeen"].clone();
         answer["ui"] = ui;
+        answer["bothProviders"] =
+            json!(prw_core::claudenet::ClaudeNet::new(state_dir).both_signed_in());
     }
 
     pub async fn put_state(app: &App, answer: &mut Value) {

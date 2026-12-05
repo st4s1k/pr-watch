@@ -170,9 +170,22 @@ impl TicketCardView<'_> {
     fn foot(&self, ui: &mut Ui, asking: &mut Option<Ask>) -> Option<Pressed> {
         let stop = self.row.stop && self.row.stop_ask.is_some();
         let session = self.session();
-        if !stop && session.is_none() && self.actions.is_empty() {
+        let providers: Vec<_> = self
+            .row
+            .card
+            .as_ref()
+            .filter(|card| card.both_providers)
+            .map(|card| {
+                card.sessions
+                    .iter()
+                    .filter(|s| !s.cli_name.is_empty())
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+        if !stop && session.is_none() && self.actions.is_empty() && providers.is_empty() {
             return None;
         }
+        let t = theme::tokens(ui.ctx());
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = theme::WIDE_GAP;
             let mut pressed = None;
@@ -186,6 +199,23 @@ impl TicketCardView<'_> {
                 if action.worded().show(ui, self.pending) {
                     pressed = Some(Pressed::Action(n));
                 }
+            }
+            if !providers.is_empty() {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = theme::NO_GAP;
+                    for (idx, chip) in providers.iter().enumerate() {
+                        if idx > 0 {
+                            ui.label(RichText::new(" → ").color(t.faint));
+                        }
+                        let tip = if chip.cli_why.is_empty() {
+                            &chip.cli_name
+                        } else {
+                            &chip.cli_why
+                        };
+                        ui.label(RichText::new(&chip.cli_name).color(t.muted))
+                            .on_hover_text(tip);
+                    }
+                });
             }
             pressed
         })

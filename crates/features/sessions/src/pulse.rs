@@ -1,4 +1,7 @@
+use std::path::{Path, PathBuf};
+
 use prw_core::claudelink::ClaudeLink;
+use prw_core::cli::Cli;
 use prw_core::door;
 use prw_core::jirarest::JiraRest;
 use prw_core::macwait::Macwait;
@@ -147,27 +150,46 @@ impl<'a> Pulse<'a> {
         .sent(self.conn, session.began)
     }
 
-    fn held(session: &Record, calls: &[Call], transcript: Option<&std::path::PathBuf>) -> bool {
-        let asking = calls
-            .last()
-            .is_some_and(|call| call.what.starts_with("AskUserQuestion") && call.result.is_empty());
+    fn log_of(logs: &[PathBuf], session: &Record) -> Option<PathBuf> {
+        match session.cli {
+            Cli::Claude => units::log_in(logs, &session.claude).cloned(),
+            Cli::Agy => Cli::Agy.conversation_log(Path::new(&session.folder), &session.claude),
+        }
+    }
+
+    fn is_asking(conn: &Connection, id: &str) -> bool {
+        keep::Keep::on(conn)
+            .note_get(crate::event::ASKING, id)
+            .ok()
+            .flatten()
+            .is_some()
+    }
+
+    fn held(session: &Record, calls: &[Call], transcript: Option<&PathBuf>) -> bool {
+        let asking = calls.last().is_some_and(|call| {
+            (call.what.starts_with("AskUserQuestion") || call.what.starts_with("ask_question"))
+                && call.result.is_empty()
+        });
         session.event == "approval"
             || asking
             || transcript.is_some_and(|path| {
-                Transcript::at(&path.to_string_lossy()).runs_in_background(session.began)
+                Transcript::for_cli(session.cli, &path.to_string_lossy())
+                    .runs_in_background(session.began)
             })
     }
 
     pub fn holds(conn: &Connection, session: &Record, now: i64) -> bool {
         let logs = units::all_logs();
-        let transcript = units::log_in(&logs, &session.claude);
-        let calls =
-            transcript.map_or_else(Vec::new, |path| Call::calls(path, CALLS, session.began));
+        let transcript = Self::log_of(&logs, session);
+        let calls = transcript.as_deref().map_or_else(Vec::new, |path| {
+            Call::calls_for(session.cli, path, CALLS, session.began)
+        });
         session.state == "idle"
             && uncounted::awake(session.event_at, now) < HOLD_LIMIT
             && Owed::of(session).items(conn).is_some()
             && !Tell::of(&session.id, &session.pr).stopped(conn)
-            && !Pulse::held(session, &calls, transcript)
+            && !Pulse::is_asking(conn, &session.id)
+            && !Pulse::held(session, &calls, transcript.as_ref())
             && Pulse::told(conn, session).is_none_or(|told| told.step == Step::Told)
     }
 
@@ -187,8 +209,11 @@ impl<'a> Pulse<'a> {
             })
             .collect();
         let seen_at = |session: &Record| {
-            let transcript = units::log_in(&logs, &session.claude);
-            uncounted::awake(Pulse::beat(session, Pulse::changed(transcript)), now)
+            let transcript = Self::log_of(&logs, session);
+            uncounted::awake(
+                Pulse::beat(session, Pulse::changed(transcript.as_ref())),
+                now,
+            )
         };
         let working: Vec<&&Record> = watched
             .iter()
@@ -199,17 +224,19 @@ impl<'a> Pulse<'a> {
                 .iter()
                 .all(|session| seen_at(session) > signs::SILENT);
         for session in watched {
-            let transcript = units::log_in(&logs, &session.claude);
-            let latest = Pulse::beat(session, Pulse::changed(transcript));
+            let transcript = Self::log_of(&logs, session);
+            let latest = Pulse::beat(session, Pulse::changed(transcript.as_ref()));
             let silent = uncounted::awake(latest, now);
-            let calls =
-                transcript.map_or_else(Vec::new, |path| Call::calls(path, CALLS, session.began));
+            let calls = transcript.as_deref().map_or_else(Vec::new, |path| {
+                Call::calls_for(session.cli, path, CALLS, session.began)
+            });
             let items = Owed::of(session).items(self.conn);
             let seen = Seen {
                 session,
                 silent,
                 idle: uncounted::awake(session.event_at, now),
-                held: Pulse::held(session, &calls, transcript),
+                held: Pulse::is_asking(self.conn, &session.id)
+                    || Pulse::held(session, &calls, transcript.as_ref()),
                 open: items.is_some(),
                 over_for: Owed::over_for(self.conn, session, now),
                 calls: &calls,

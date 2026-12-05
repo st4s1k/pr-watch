@@ -14,21 +14,57 @@ type Holds = fn(&Call) -> bool;
 
 const ROWS: [(&[&str], Option<Holds>, &str); 7] = [
     (
-        &["Bash"],
+        &["Bash", "run_command"],
         Some(|call: &Call| call.waits_for_a_slot()),
         "waits for a build slot",
     ),
-    (&["Bash"], Some(|call: &Call| call.pushes()), "pushing"),
-    (&["Bash"], Some(|call: &Call| call.rebases()), "rebasing"),
-    (&["Bash"], Some(|call: &Call| call.tests()), "running tests"),
     (
-        &["Edit", "Write", "MultiEdit", "NotebookEdit"],
+        &["Bash", "run_command"],
+        Some(|call: &Call| call.pushes()),
+        "pushing",
+    ),
+    (
+        &["Bash", "run_command"],
+        Some(|call: &Call| call.rebases()),
+        "rebasing",
+    ),
+    (
+        &["Bash", "run_command"],
+        Some(|call: &Call| call.tests()),
+        "running tests",
+    ),
+    (
+        &[
+            "Edit",
+            "Write",
+            "MultiEdit",
+            "NotebookEdit",
+            "edit_file",
+            "write_file",
+            "replace_file_content",
+            "multi_replace_file_content",
+            "write_to_file",
+            "sed_file",
+        ],
         None,
         "editing {name}",
     ),
-    (&["Read", "Grep", "Glob"], None, "reading the code"),
     (
-        &["Agent", "Task"],
+        &[
+            "Read",
+            "Grep",
+            "Glob",
+            "read_file",
+            "view_file",
+            "list_dir",
+            "grep_search",
+            "find_by_name",
+        ],
+        None,
+        "reading the code",
+    ),
+    (
+        &["Agent", "Task", "invoke_subagent"],
         Some(|call: &Call| call.asked()),
         "waiting for a helper: {what}",
     ),
@@ -107,9 +143,17 @@ impl Call<'_> {
         };
         let call = Call {
             tool,
-            command: text(&["command"]),
-            file: text(&["file_path", "notebook_path", "path"]),
-            what: text(&["description", "prompt"]),
+            command: text(&["command", "CommandLine"]),
+            file: text(&[
+                "file_path",
+                "notebook_path",
+                "path",
+                "Path",
+                "AbsolutePath",
+                "TargetFile",
+                "File",
+            ]),
+            what: text(&["description", "prompt", "Role", "Prompt"]),
         };
         let name = Path::new(call.file)
             .file_name()

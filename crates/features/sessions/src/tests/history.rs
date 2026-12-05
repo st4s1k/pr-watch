@@ -1,5 +1,7 @@
 use super::*;
+use prw_core::cli::Cli;
 use serde_json::json;
+use std::path::PathBuf;
 
 fn log_in(name: &str, entries: &[serde_json::Value]) -> (PathBuf, PathBuf) {
     let dir = std::env::temp_dir().join(format!("prw-history-{}-{name}", std::process::id()));
@@ -27,7 +29,7 @@ fn the_history_gives_the_last_prompts_and_answers_and_no_tool_output() {
     );
     let history = History {
         name: "s-1".into(),
-        log: Some(path),
+        log: Some(SessionLog::at(Cli::Claude, path)),
     };
     assert_eq!(
         history.read(Some(2)),

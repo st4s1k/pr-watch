@@ -1,7 +1,9 @@
 use crate::Error;
+use prw_core::cli::hooks::Hooks;
 use prw_core::cli::launch::Launch;
 use prw_core::cli::models::Models;
 use prw_core::cli::pick::Pick;
+use prw_core::cli::Cli;
 use prw_core::config::Settings;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -25,6 +27,7 @@ use crate::end::End;
 use crate::keys::Keys;
 use crate::options::{Job, Options};
 use crate::record::{Claim, Record};
+use crate::sessionfolder::SessionFolder;
 use crate::skillcheck;
 use crate::usage::SessionUsage;
 use crate::watchlog::WatchLog;
@@ -128,6 +131,7 @@ impl<'a> Launcher<'a> {
         let state_dir = self.state_dir;
         let mut conn = store::open(&state_dir.db())?;
         self.end().reap(&mut conn)?;
+        SessionFolder::sweep(state_dir, &conn);
         let settings = Settings::of(state_dir);
         let pick = match from {
             Some(conv) => match Record::of_conversation(&conn, conv)? {
@@ -391,6 +395,9 @@ impl<'a> Launcher<'a> {
         for dir in &added {
             session.cli.trusts(dir)?;
         }
+        if session.cli.provider().needs_session_folder() {
+            self.prepare_agy(&prw, job, session, options)?;
+        }
         let command = self.build_command(args, options, &prw);
         let setup = start::Setup {
             dir: Some(options.folder.clone()),
@@ -406,6 +413,30 @@ impl<'a> Launcher<'a> {
         Ok(())
     }
 
+    fn prepare_agy(
+        &self,
+        prw: &Path,
+        job: &Job,
+        session: &Record,
+        options: &Options,
+    ) -> Result<SessionFolder, Error> {
+        let guard = (options.words != Kind::Chat)
+            .then(|| self.guard_command(prw, options, job, &session.id, session.cli));
+        let folder = SessionFolder::build(self.state_dir, session, options, prw, guard.as_deref())?;
+        if let Some(skill) = skillcheck::first_of(job.kind) {
+            if !folder.has(skill) {
+                let name = prw_guard::KindWords::skill_name(skill, session.cli);
+                log::action(&format!(
+                    "{}: unknown skill {name}, no session started",
+                    session.id
+                ));
+                skillcheck::Plugin::of(self.state_dir).report(session, &name, "no session started");
+                return Err(Error::SkillMissing(name));
+            }
+        }
+        Ok(folder)
+    }
+
     fn build_command(&self, args: &RunArgs, options: &Options, prw: &Path) -> Vec<String> {
         let state_dir = self.state_dir;
         let (job, session, resume) = (args.job, args.session, args.resume);
@@ -414,13 +445,15 @@ impl<'a> Launcher<'a> {
         let tickets_setting = Settings::of(state_dir).setting("tickets_dir");
         let tickets = Self::tickets_folder(tickets_setting.as_str().unwrap_or(""), options.words);
         let work = self.ticket_work(options.words, job.ticket);
-        let added: Vec<PathBuf> = tickets.iter().chain(work.iter()).cloned().collect();
+        let mut added: Vec<PathBuf> = tickets.iter().chain(work.iter()).cloned().collect();
         let launch = if session.cli.provider().needs_session_folder() {
             let flags = session
                 .cli
                 .provider()
                 .models(state_dir)
                 .flags(&options.model.name, &options.model.effort);
+            let session_dir = state_dir.session_agents(id);
+            added.push(session_dir.clone());
             let mut settings = serde_json::Map::new();
             let trusted = Self::trusted_workspaces(&options.folder, &added);
             if !trusted.is_empty() {
@@ -448,7 +481,7 @@ impl<'a> Launcher<'a> {
                 effort: flags.effort,
                 system: None,
                 tickets,
-                skills: None,
+                skills: Some(session_dir),
                 work,
                 settings: Value::Object(settings),
                 prompt: prompt.to_string(),
@@ -466,7 +499,7 @@ impl<'a> Launcher<'a> {
                 tickets,
                 skills: self.session_skills(options.words),
                 work,
-                settings: self.settings_json(prw, options, job, id),
+                settings: self.settings_json(prw, options, job, id, session.cli),
                 prompt: prompt.to_string(),
             }
         };
@@ -499,9 +532,6 @@ impl<'a> Launcher<'a> {
     }
 
     fn first_skill_loads(&self, kind: Kind, session: &Record) -> Result<(), Error> {
-        if session.cli.provider().needs_session_folder() {
-            return Ok(());
-        }
         let Some(skill) = skillcheck::first_of(kind) else {
             return Ok(());
         };
@@ -510,10 +540,13 @@ impl<'a> Launcher<'a> {
                 let _ = prw_core::sessionskills::SessionSkills::new(self.state_dir).link(&release);
             }
         }
+        if session.cli.provider().needs_session_folder() {
+            return Ok(());
+        }
         if skillcheck::Plugin::of(self.state_dir).has(skill) {
             return Ok(());
         }
-        let name = prw_guard::KindWords::skill_name(skill);
+        let name = prw_guard::KindWords::skill_name(skill, session.cli);
         log::action(&format!(
             "{}: unknown skill {name}, no session started",
             session.id
@@ -613,19 +646,11 @@ impl<'a> Launcher<'a> {
         folders
     }
 
-    fn settings_json(&self, prw: &Path, options: &Options, job: &Job, id: &str) -> Value {
-        let event = |word: &str| json!([{"type": "command", "command": format!("\"{}\" event {id} {word}", prw.display())}]);
+    fn settings_json(&self, prw: &Path, options: &Options, job: &Job, id: &str, cli: Cli) -> Value {
         let story = |word: &str| format!("\"{}\" event {id} {word}", prw.display());
-        let mut hooks = json!({
-            "UserPromptSubmit": [{"hooks": [{"type": "command", "command": story("prompt")}]}],
-            "Stop": [{"hooks": event("stop")}],
-            "Notification": [
-                {"matcher": "permission_prompt", "hooks": event("approval")},
-                {"matcher": "idle_prompt", "hooks": event("idle")},
-            ],
-            "SessionEnd": [{"hooks": event("end")}],
-            "PostToolUse": [{"matcher": "*", "hooks": event("tool")}],
-        });
+        let guard =
+            (options.words != Kind::Chat).then(|| self.guard_command(prw, options, job, id, cli));
+        let hooks = Hooks::claude_events(prw, id, guard.as_deref());
         let mut settings = if options.words == Kind::Chat {
             json!({
                 "hooks": hooks,
@@ -633,9 +658,6 @@ impl<'a> Launcher<'a> {
                 "skipDangerousModePermissionPrompt": true,
             })
         } else {
-            let guard = self.guard_command(prw, options, job, id);
-            hooks["PreToolUse"] =
-                json!([{"matcher": "*", "hooks": [{"type": "command", "command": guard}]}]);
             json!({
                 "hooks": hooks,
                 "permissions": {"allow": Self::allowed(options.words)},
@@ -649,16 +671,27 @@ impl<'a> Launcher<'a> {
         settings
     }
 
-    fn guard_command(&self, prw: &Path, options: &Options, job: &Job, id: &str) -> String {
+    fn guard_command(
+        &self,
+        prw: &Path,
+        options: &Options,
+        job: &Job,
+        id: &str,
+        cli: Cli,
+    ) -> String {
         let state_dir = self.state_dir;
         let on_ticket = options.words.on_ticket() && !job.ticket.is_empty();
         let mut folders = vec![options.folder.clone()];
         folders.extend(self.ticket_work(options.words, job.ticket));
+        let mut read = self.read_folders(options.words, on_ticket);
+        if cli.provider().guard_reads_session_agents() {
+            read.push(state_dir.session_agents(id).display().to_string());
+        }
         let handed = matches!(options.words, Kind::Review);
         let limits = json!({
             "kind": options.words.word(),
             "folders": folders,
-            "read": self.read_folders(options.words, on_ticket),
+            "read": read,
             "jira_keys": [job.ticket],
             "keys_file": if on_ticket { state_dir.session_keys(id) } else { PathBuf::new() },
             "reads_file": if handed { state_dir.session_reads(id) } else { PathBuf::new() },

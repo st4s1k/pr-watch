@@ -79,6 +79,16 @@ impl<'a> Uninstall<'a> {
                 .map(|id| format!("session {id}: it did not end"))
                 .collect()
         };
+        let agents = state_dir.session_agents_root();
+        if agents.exists() {
+            if ask.dry {
+                lines.push(format!("would remove {}", agents.display()));
+            } else if let Err(why) = fs::remove_dir_all(&agents) {
+                lines.push(format!("session-agents was not removed: {why}"));
+            } else {
+                lines.push("session-agents: removed".into());
+            }
+        }
         if !ask.keep {
             lines.push(self.purge()?);
         }

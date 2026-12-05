@@ -60,6 +60,14 @@ impl StateDir {
         self.join("session-skills")
     }
 
+    pub fn session_agents_root(&self) -> PathBuf {
+        self.join("session-agents")
+    }
+
+    pub fn session_agents(&self, id: &str) -> PathBuf {
+        self.session_agents_root().join(id)
+    }
+
     pub fn checkouts(&self) -> PathBuf {
         self.join("checkouts")
     }

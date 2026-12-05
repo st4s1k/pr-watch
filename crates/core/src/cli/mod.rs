@@ -1,6 +1,7 @@
 pub mod agy;
 pub mod claude;
 pub mod guardverdict;
+pub mod hooks;
 pub mod launch;
 pub mod model;
 pub mod modelflags;

@@ -1,4 +1,5 @@
 use crate::Error;
+use prw_core::cli::Cli;
 use prw_core::keep;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
@@ -170,15 +171,20 @@ impl Round {
             keep::Keep::on(conn).note_put(ROUND, key, &kept_round(&text, &questions, &marks))?;
             return Ok(String::new());
         }
-        let told = format!(
-            "Your user answered your round of questions on My tickets.\n{}\nGo on with {key} by the prw:prw-pr-implement skill.",
-            composed(&questions, &marks)
-        );
+        let cli = Ticket::of(conn, key).tell_cli(conn);
+        let told = answer_word(key, &composed(&questions, &marks), cli);
         run.tell(conn, key, &told)?;
         keep::Keep::on(conn).note_put(ROUND, key, &kept_round(&text, &questions, &marks))?;
         Question::answered(reg, conn, key, now)?;
         Ok(String::new())
     }
+}
+
+pub(crate) fn answer_word(key: &str, answers: &str, cli: Cli) -> String {
+    format!(
+        "Your user answered your round of questions on My tickets.\n{answers}\nGo on with {key} by the {} skill.",
+        cli.skill_name("prw-pr-implement")
+    )
 }
 
 #[cfg(test)]

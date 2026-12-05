@@ -49,8 +49,8 @@ const LOCKED: [(&str, &[&str]); 3] = [
     ("doctest", &["test", "--doc"]),
 ];
 
-static RUST: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^(rust/|crates/|Cargo\.(toml|lock)$)").expect("a fixed pattern"));
+static RUST: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^(rust/|crates/|Cargo\.(toml|lock)$)"));
 const GUARD: [(&str, &[&str]); 2] = [
     (
         "test",
@@ -77,12 +77,15 @@ const GUARD: [(&str, &[&str]); 2] = [
         ],
     ),
 ];
-static FAILED: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^ *(?:FAIL|TIMEOUT|SIGTERM|SIGKILL|SIGSEGV|SIGABRT|ABORT|EXEC-FAIL|XFAIL) +\[[^\]]*\] +(?:\( *\d+/\d+\) +)?(\S+ \S+)").expect("a fixed pattern")
+static FAILED: LazyLock<&'static Regex> = LazyLock::new(|| {
+    lazy_regex::regex!(
+        r"^ *(?:FAIL|TIMEOUT|SIGTERM|SIGKILL|SIGSEGV|SIGABRT|ABORT|EXEC-FAIL|XFAIL) +\[[^\]]*\] +(?:\( *\d+/\d+\) +)?(\S+ \S+)"
+    )
 });
-static FAIL_HEAD: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^ *(?:FAIL|TIMEOUT|SIGTERM|SIGKILL|SIGSEGV|SIGABRT|ABORT|EXEC-FAIL|XFAIL) +\[")
-        .expect("a fixed pattern")
+static FAIL_HEAD: LazyLock<&'static Regex> = LazyLock::new(|| {
+    lazy_regex::regex!(
+        r"^ *(?:FAIL|TIMEOUT|SIGTERM|SIGKILL|SIGSEGV|SIGABRT|ABORT|EXEC-FAIL|XFAIL) +\["
+    )
 });
 
 pub type Run<'a> = dyn FnMut() -> Vec<String> + 'a;
@@ -171,8 +174,8 @@ impl Cargo<'_> {
     }
 
     pub fn ran_of(log: &str) -> Option<u64> {
-        static RAN: LazyLock<Regex> =
-            LazyLock::new(|| Regex::new(r"(\d{1,9}) tests? run:").expect("a fixed pattern"));
+        static RAN: LazyLock<&'static Regex> =
+            LazyLock::new(|| lazy_regex::regex!(r"(\d{1,9}) tests? run:"));
         RAN.captures(log).and_then(|found| found[1].parse().ok())
     }
 

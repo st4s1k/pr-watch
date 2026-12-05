@@ -10,8 +10,8 @@ pub struct Item {
 
 impl Item {
     pub fn name_of(start: &str, words: &str) -> String {
-        static OTHER: LazyLock<Regex> =
-            LazyLock::new(|| Regex::new("[^A-Za-z0-9]+").expect("a fixed pattern"));
+        static OTHER: LazyLock<&'static Regex> =
+            LazyLock::new(|| lazy_regex::regex!("[^A-Za-z0-9]+"));
         let name = format!("{start}-{}", OTHER.replace_all(words, "-"));
         name.chars()
             .take(40)

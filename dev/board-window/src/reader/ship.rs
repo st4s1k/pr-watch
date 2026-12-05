@@ -34,11 +34,13 @@ impl ShipTimes<'_> {
             let at = Self::stamp(l);
             if is_start(l) && at.is_some() {
                 began = at;
-            } else if l.contains("build session: ") && at.is_some() && began.is_some() {
-                if l.contains("build session: READY") {
-                    took.push((at.unwrap() - began.unwrap()).to_f64().unwrap_or_default() / 60.0);
+            } else if l.contains("build session: ") {
+                if let (Some(at), Some(started)) = (at, began) {
+                    if l.contains("build session: READY") {
+                        took.push((at - started).to_f64().unwrap_or_default() / 60.0);
+                    }
+                    began = None;
                 }
-                began = None;
             }
         }
         (!took.is_empty()).then(|| Self::middle_of_last_ten(&took))

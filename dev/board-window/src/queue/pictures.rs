@@ -7,9 +7,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
-static PATH: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"~/\.pr-watch-dev/mockups/[^\s`'"()\[\],;]+?\.png"#).expect("a fixed pattern")
-});
+static PATH: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r#"~/\.pr-watch-dev/mockups/[^\s`'"()\[\],;]+?\.png"#));
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 pub struct Wait {
@@ -61,7 +60,7 @@ impl Waits {
     }
 
     pub fn put(state: &Path, id: &str, wait: Wait) -> Result<(), Error> {
-        let value = serde_json::to_value(wait).expect("a Wait serializes");
+        let value = serde_json::to_value(wait)?;
         files::update_record(&Self::file(state), |record| {
             record.insert(id.to_string(), value);
         })

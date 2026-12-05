@@ -11,8 +11,8 @@ pub struct GateWait;
 
 impl GateWait {
     pub fn room_end(room: &str, now: &Zoned) -> Option<Zoned> {
-        static ROOM: LazyLock<Regex> =
-            LazyLock::new(|| Regex::new(r"^(?:(\w+) )?(\d\d):(\d\d)$").expect("a fixed pattern"));
+        static ROOM: LazyLock<&'static Regex> =
+            LazyLock::new(|| lazy_regex::regex!(r"^(?:(\w+) )?(\d\d):(\d\d)$"));
         const DAYS: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
         let found = ROOM.captures(room)?;
         let number = |i: usize| found[i].parse::<i8>().unwrap_or(-1);

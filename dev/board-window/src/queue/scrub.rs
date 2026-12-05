@@ -8,8 +8,8 @@ impl Scrub {
     const EDGE: &'static str = "()[]{},;:. '\"/-";
 
     pub fn text(text: &str, pattern: Option<&str>) -> Result<(String, usize), Error> {
-        static HOME: LazyLock<Regex> =
-            LazyLock::new(|| Regex::new(r#"/Users/[^/\s`'"]+"#).expect("a fixed pattern"));
+        static HOME: LazyLock<&'static Regex> =
+            LazyLock::new(|| lazy_regex::regex!(r#"/Users/[^/\s`'"]+"#));
         let Some(pattern) = pattern else {
             return Ok((text.to_string(), 0));
         };

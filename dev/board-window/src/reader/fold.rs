@@ -5,8 +5,8 @@ use super::shipping::{Ship, StageState};
 use regex::Regex;
 use std::sync::LazyLock;
 
-static BUILT: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"  part (\d+) of \d+ built: ").expect("a fixed pattern"));
+static BUILT: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"  part (\d+) of \d+ built: "));
 const CUT: usize = 60;
 
 pub struct Fold<'a> {

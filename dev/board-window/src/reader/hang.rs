@@ -13,40 +13,44 @@ const LEAST: f64 = 10.0;
 const AHEAD: i64 = 5 * 60;
 const SYSTEMS_MINUTES: f64 = 70.0;
 
-fn re(pattern: &str) -> Regex {
-    Regex::new(pattern).expect("a fixed pattern")
-}
-
-static NOT_A_LANE: LazyLock<Regex> = LazyLock::new(|| re(r"^.{17}(watchdog|groom|docs sweep): "));
-static CHECK_FAILED: LazyLock<Regex> = LazyLock::new(|| {
-    re(
-        r"  \w{7} (?:does not parse|fails test_docs|fails cargo|fails on \w|fails its changed files' tests)",
+static NOT_A_LANE: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^.{17}(watchdog|groom|docs sweep): "));
+static CHECK_FAILED: LazyLock<&'static Regex> = LazyLock::new(|| {
+    lazy_regex::regex!(
+        r"  \w{7} (?:does not parse|fails test_docs|fails cargo|fails on \w|fails its changed files' tests)"
     )
 });
-static ONE_MORE: LazyLock<Regex> =
-    LazyLock::new(|| re(r"  the fix session did not finish: one more"));
-static CLASHES: LazyLock<Regex> = LazyLock::new(|| re(r"  \w{7} clashes with main"));
-static TESTS_RUN: LazyLock<Regex> = LazyLock::new(|| re(r"  \w{7} runs its changed files' tests"));
-static SYSTEMS: LazyLock<Regex> = LazyLock::new(|| re(r"  \w{7} runs on the three systems"));
-static CARGO_RUN: LazyLock<Regex> = LazyLock::new(|| re(r"  \w{7} runs cargo"));
-static JOB_WAIT: LazyLock<Regex> =
-    LazyLock::new(|| re(r"  waits for the runner's tests job run of"));
-static ROOM_WAIT: LazyLock<Regex> = LazyLock::new(|| {
-    re(
-        r"  \w+ session: (?:the Claude week is at 100 %: it waits for the reset|the Claude week is full: no session takes the subscription|the usage gate has no room: the session waits|the API credit ran out: it waits for a source)",
+static ONE_MORE: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"  the fix session did not finish: one more"));
+static CLASHES: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"  \w{7} clashes with main"));
+static TESTS_RUN: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"  \w{7} runs its changed files' tests"));
+static SYSTEMS: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"  \w{7} runs on the three systems"));
+static CARGO_RUN: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"  \w{7} runs cargo"));
+static JOB_WAIT: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"  waits for the runner's tests job run of"));
+static ROOM_WAIT: LazyLock<&'static Regex> = LazyLock::new(|| {
+    lazy_regex::regex!(
+        r"  \w+ session: (?:the Claude week is at 100 %: it waits for the reset|the Claude week is full: no session takes the subscription|the usage gate has no room: the session waits|the API credit ran out: it waits for a source)"
     )
 });
-static CHECKED_ON: LazyLock<Regex> = LazyLock::new(|| {
-    re(
-        r"  \w{7} parses|  \w{7} passes cargo|  \w{7} on windows, linux, macos: green|  \w{7} passes its changed files' tests|  \w{7} replayed over main",
+static CHECKED_ON: LazyLock<&'static Regex> = LazyLock::new(|| {
+    lazy_regex::regex!(
+        r"  \w{7} parses|  \w{7} passes cargo|  \w{7} on windows, linux, macos: green|  \w{7} passes its changed files' tests|  \w{7} replayed over main"
     )
 });
-static PUSH_WAIT: LazyLock<Regex> =
-    LazyLock::new(|| re(r"  push failed \(GitHub|the usage limit stopped the fix session"));
-static READY: LazyLock<Regex> = LazyLock::new(|| re(r"build session: READY (\w{7})"));
-static PARSED: LazyLock<Regex> = LazyLock::new(|| re(r"  (\w{7}) (?:parses|does not parse)"));
-static TESTED: LazyLock<Regex> =
-    LazyLock::new(|| re(r"  (\w{7}) (runs|passes|fails) its changed files' tests"));
+static PUSH_WAIT: LazyLock<&'static Regex> = LazyLock::new(|| {
+    lazy_regex::regex!(r"  push failed \(GitHub|the usage limit stopped the fix session")
+});
+static READY: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"build session: READY (\w{7})"));
+static PARSED: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"  (\w{7}) (?:parses|does not parse)"));
+static TESTED: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"  (\w{7}) (runs|passes|fails) its changed files' tests"));
 
 fn secs(milliseconds: i64) -> f64 {
     milliseconds.to_f64().unwrap_or_default() / 1000.0
@@ -179,9 +183,11 @@ fn middle(xs: &[f64], none: f64) -> f64 {
 }
 
 pub(crate) fn session_minutes(lines: &[String], label: &str, none: f64) -> f64 {
-    let said = re(&format!(
+    let Ok(said) = Regex::new(&format!(
         r"  {label} session: .* since (\d{{4}}-\d\d-\d\dT[\d:]+Z)"
-    ));
+    )) else {
+        return none;
+    };
     let took: Vec<f64> = lines
         .iter()
         .filter_map(|l| {
@@ -210,8 +216,8 @@ fn check_minutes(lines: &[String]) -> f64 {
 
 fn cargo_minutes(lines: &[String]) -> f64 {
     let (runs, ends) = (
-        re(r"  (\w{7}) runs cargo"),
-        re(r"  (\w{7}) (?:passes|fails) cargo"),
+        lazy_regex::regex!(r"  (\w{7}) runs cargo"),
+        lazy_regex::regex!(r"  (\w{7}) (?:passes|fails) cargo"),
     );
     let mut began: Vec<(String, Timestamp)> = vec![];
     let mut took = vec![];
@@ -393,10 +399,12 @@ pub fn lock_waits(r: &Running, theirs: bool, cargo: bool) -> bool {
 }
 
 pub fn gave_up(log: &[String], name: &str) -> bool {
-    let said = re(&format!(
+    let Ok(said) = Regex::new(&format!(
         r"watchdog: {} \w+ (un)?stuck",
         regex::escape(name)
-    ));
+    )) else {
+        return false;
+    };
     log.iter()
         .rev()
         .find(|l| said.is_match(text(l)) || said.is_match(l))

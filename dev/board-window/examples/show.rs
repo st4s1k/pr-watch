@@ -2,49 +2,40 @@ use prw_dev::reader::moment::fill;
 use prw_dev::reader::{Kept, Moment};
 use prw_dev::Board;
 use serde_json::json;
+use std::error::Error;
 use std::fs;
 use std::path::Path;
 
-fn copy(from: &Path, to: &Path) {
-    fs::create_dir_all(to).unwrap();
-    for entry in fs::read_dir(from).unwrap().flatten() {
+fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
+    fs::create_dir_all(to)?;
+    for entry in fs::read_dir(from)?.flatten() {
         let at = to.join(entry.file_name());
-        if entry.file_type().unwrap().is_dir() {
-            copy(&entry.path(), &at);
+        if entry.file_type()?.is_dir() {
+            copy(&entry.path(), &at)?;
         } else {
-            fs::copy(entry.path(), at).unwrap();
+            fs::copy(entry.path(), at)?;
         }
     }
+    Ok(())
 }
 
-fn main() -> eframe::Result {
+fn main() -> Result<(), Box<dyn Error>> {
     let day = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/progress/day");
-    let tools = std::env::temp_dir()
-        .join(format!("board-window-show-{}", std::process::id()))
-        .join("dev");
-    copy(&day, &tools);
+    let root = std::env::temp_dir().join(format!("board-window-show-{}", std::process::id()));
+    let tools = root.join("dev");
+    copy(&day, &tools)?;
     let moment = Moment::made_up(&tools, &day);
-    let (clone, now) = (
-        tools.parent().unwrap().to_path_buf(),
-        moment.zoned.timestamp().as_second(),
-    );
-    for record in fs::read_dir(tools.join("home/.claude/sessions"))
-        .unwrap()
-        .flatten()
-    {
+    let now = moment.zoned.timestamp().as_second();
+    for record in fs::read_dir(tools.join("home/.claude/sessions"))?.flatten() {
         fs::write(
             record.path(),
-            fill(&fs::read_to_string(record.path()).unwrap(), &clone, now),
-        )
-        .unwrap();
+            fill(&fs::read_to_string(record.path())?, &root, now),
+        )?;
     }
     let mut read = json!({});
     moment.overlay(&mut Kept::default(), &mut read);
-    prw_dev::chart::Chart::fill_in(
-        &mut read,
-        &jiff::tz::TimeZone::get("Europe/Chisinau").expect("the zone"),
-    );
-    let _ = fs::remove_dir_all(tools.parent().unwrap());
+    prw_dev::chart::Chart::fill_in(&mut read, &jiff::tz::TimeZone::get("Europe/Chisinau")?);
+    let _ = fs::remove_dir_all(&root);
     let options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
             .with_title("pr-watch dev")
@@ -55,5 +46,6 @@ fn main() -> eframe::Result {
         "pr-watch dev",
         options,
         Box::new(|_| Ok(Box::new(Board::new(read)))),
-    )
+    )?;
+    Ok(())
 }

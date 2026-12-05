@@ -256,11 +256,10 @@ pub fn to_come(push: f64, release: f64) -> Vec<Stage> {
     ]
 }
 
-static SUITE_MIN: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"suite \w{7}: ALL CHECKS PASSED.*· (\d+) min$").expect("a fixed pattern")
-});
-static NOT_PARSED: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"does not parse: ?(.*)").expect("a fixed pattern"));
+static SUITE_MIN: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"suite \w{7}: ALL CHECKS PASSED.*· (\d+) min$"));
+static NOT_PARSED: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"does not parse: ?(.*)"));
 
 fn step_words(step: &str) -> &str {
     match step {

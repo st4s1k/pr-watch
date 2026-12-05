@@ -21,12 +21,10 @@ const PLUGINS: [&str; 2] = [
 ];
 const NAME: &str = "Ticket board";
 
-static SKIP: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^(work\.md:|WORK\.md:|Merge |Release )").expect("a fixed pattern")
-});
-static NAMED: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)^ticket ?board( mod)? \d+\.\d+\.\d+: ").expect("a fixed pattern")
-});
+static SKIP: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^(work\.md:|WORK\.md:|Merge |Release )"));
+static NAMED: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"(?i)^ticket ?board( mod)? \d+\.\d+\.\d+: "));
 
 pub(super) struct Boards<'a> {
     pub(super) tools: &'a Path,

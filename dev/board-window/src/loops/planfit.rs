@@ -4,10 +4,10 @@ use crate::ship::short;
 use regex::Regex;
 use std::sync::LazyLock;
 
-static PART: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?m)^#{2,3} Part (\d+)\b").expect("a fixed pattern"));
-static PATH: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"`([\w.-]+(?:/[\w.-]+)+\.\w+)").expect("a fixed pattern"));
+static PART: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"(?m)^#{2,3} Part (\d+)\b"));
+static PATH: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"`([\w.-]+(?:/[\w.-]+)+\.\w+)"));
 
 pub struct PlanFit {
     pub n: u32,

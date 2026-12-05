@@ -43,13 +43,13 @@ pub const BRANCH: &str = "queue";
 const REPEAT_SECS: i64 = 12 * 3600;
 const MAX_STRAYS: usize = 5;
 
-static REPLACED: LazyLock<fancy_regex::Regex> = LazyLock::new(|| {
+static REPLACED: LazyLock<Option<fancy_regex::Regex>> = LazyLock::new(|| {
     fancy_regex::Regex::new(r"(?i)queued in the same commit|merged in the|merged into|folded into|split into|^split\b|move-out items dropped|re-planned|^unparked\b|passes on main|passes in|done, no session|^done\b|^fixed\b|\bbuilt (?:as|in [0-9a-f])\b|^built\b|(?<!drops a |\(|never |not )\bshipped\b|^in [0-9a-f]{7,40}\b")
-        .expect("a fixed pattern")
+        .ok()
 });
 
-static TITLED: LazyLock<regex::Regex> =
-    LazyLock::new(|| regex::Regex::new(r"^\s*(?:- |\d+\. )?\*\*").expect("a fixed pattern"));
+static TITLED: LazyLock<&'static regex::Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^\s*(?:- |\d+\. )?\*\*"));
 
 pub struct Queue {
     pub tools: PathBuf,
@@ -124,7 +124,9 @@ impl Queue {
     }
 
     pub fn is_replaced(why: &str) -> bool {
-        REPLACED.is_match(why).unwrap_or(false)
+        REPLACED
+            .as_ref()
+            .is_some_and(|re| re.is_match(why).unwrap_or(false))
     }
 
     fn dir_of(state: &str, lane: &str) -> String {

@@ -1,7 +1,6 @@
 use jiff::civil::{Date, DateTime};
 use regex::Regex;
 use serde_json::Value;
-use std::sync::OnceLock;
 
 pub const RULES: &[(&str, &str)] = &[
     ("stash", "git stash without a message, and stash pop: the stash is shared by every worktree and session"),
@@ -74,17 +73,14 @@ fn bash(cmd: &str) -> Option<String> {
 }
 
 fn rm_glob(cmd: &str) -> bool {
-    let rm = Regex::new(r"(^|[;&|(\s])rm\s[^;&|\n]*\*").expect("regex");
-    rm.is_match(cmd) && !cmd.contains("nullglob") && !cmd.contains("(N)")
+    lazy_regex::regex!(r"(^|[;&|(\s])rm\s[^;&|\n]*\*").is_match(cmd)
+        && !cmd.contains("nullglob")
+        && !cmd.contains("(N)")
 }
 
 fn pipe_exit(cmd: &str) -> bool {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    let re = RE.get_or_init(|| {
-        Regex::new(r"\|\s*(?:tail|head)\b(?:[^;&|\n]|\d?>&\d)*(?:&&|\|\||[\s\S]*\$\?)")
-            .expect("regex")
-    });
-    re.is_match(cmd)
+    lazy_regex::regex!(r"\|\s*(?:tail|head)\b(?:[^;&|\n]|\d?>&\d)*(?:&&|\|\||[\s\S]*\$\?)")
+        .is_match(cmd)
 }
 
 fn wide_glob_message() -> String {
@@ -238,29 +234,25 @@ fn segments(cmd: &str) -> Vec<Vec<String>> {
 }
 
 fn stdin_script(cmd: &str) -> bool {
-    let re = Regex::new(r"(?m)(?:^|[;&(])\s*(?:python3?|node|perl|ruby)\s+-(?:\s|$)(.*)$").unwrap();
+    let re = lazy_regex::regex!(r"(?m)(?:^|[;&(])\s*(?:python3?|node|perl|ruby)\s+-(?:\s|$)(.*)$");
     let fed = re.captures_iter(cmd).all(|c| c[1].contains('<'));
     !fed
 }
 
 const SLACK_MINUTES: i32 = 5;
 const SLACK: jiff::SignedDuration = jiff::SignedDuration::from_mins(SLACK_MINUTES as i64);
-const DATE: &str = r"(?P<d>\d{4}-\d{2}-\d{2})";
-const TIME: &str = r"(?P<h>\d{2}):(?P<m>\d{2})";
 
-fn heads() -> &'static [Regex] {
-    static HEADS: OnceLock<Vec<Regex>> = OnceLock::new();
-    HEADS.get_or_init(|| {
-        [
-            format!(r"^- {TIME}(?: \({DATE}\))?(?:[.,\s]|$)"),
-            format!(r"^##.*\({DATE} {TIME}\)"),
-            format!(r"Opened: {DATE} {TIME}"),
-            format!(r"^(?:- )?\w[^()>]{{0,60}}?\({DATE} {TIME}\)"),
-        ]
-        .iter()
-        .map(|p| Regex::new(p).expect("note-time pattern"))
-        .collect()
-    })
+fn heads() -> [&'static Regex; 4] {
+    [
+        lazy_regex::regex!(
+            r"^- (?P<h>\d{2}):(?P<m>\d{2})(?: \((?P<d>\d{4}-\d{2}-\d{2})\))?(?:[.,\s]|$)"
+        ),
+        lazy_regex::regex!(r"^##.*\((?P<d>\d{4}-\d{2}-\d{2}) (?P<h>\d{2}):(?P<m>\d{2})\)"),
+        lazy_regex::regex!(r"Opened: (?P<d>\d{4}-\d{2}-\d{2}) (?P<h>\d{2}):(?P<m>\d{2})"),
+        lazy_regex::regex!(
+            r"^(?:- )?\w[^()>]{0,60}?\((?P<d>\d{4}-\d{2}-\d{2}) (?P<h>\d{2}):(?P<m>\d{2})\)"
+        ),
+    ]
 }
 
 fn note_time(tool: &str, input: &Value, now: DateTime) -> Option<String> {

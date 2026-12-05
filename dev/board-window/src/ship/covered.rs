@@ -2,11 +2,10 @@ use super::{short, ShipWorld};
 use regex::Regex;
 use std::sync::LazyLock;
 
-static UI_CODE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^dashboard/ui/.*\.js$").expect("a fixed pattern"));
-static TEST_FILE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^(crates/[^/]+|dev/board-window)/tests/.*\.rs$").expect("a fixed pattern")
-});
+static UI_CODE: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^dashboard/ui/.*\.js$"));
+static TEST_FILE: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^(crates/[^/]+|dev/board-window)/tests/.*\.rs$"));
 
 pub struct Covered;
 

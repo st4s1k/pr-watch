@@ -104,7 +104,7 @@ impl Company {
                 .map(|entry| entry.file_name().to_string_lossy().into_owned())
                 .collect::<Vec<_>>()
         };
-        let key = Regex::new(r"^([A-Za-z][A-Za-z0-9]*)-\d+$").expect("a fixed pattern");
+        let key = lazy_regex::regex!(r"^([A-Za-z][A-Za-z0-9]*)-\d+$");
         folders(tickets)
             .iter()
             .flat_map(|repo| folders(&tickets.join(repo)))

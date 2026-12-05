@@ -34,21 +34,21 @@ fn no_empty_status_fold() {
     assert_eq!(waiting(&shown), 0);
 }
 
-fn ticket(key: &str, sprint: Value) -> Value {
+fn ticket(key: &str, sprint: &Value) -> Value {
     json!({"key": key, "status": "Pending", "category": "new", "mine": true, "sprint": sprint})
 }
 
 fn active(key: &str) -> Value {
     ticket(
         key,
-        json!({"id": 42, "name": "Sprint 42", "state": "active"}),
+        &json!({"id": 42, "name": "Sprint 42", "state": "active"}),
     )
 }
 
 fn future(key: &str) -> Value {
     ticket(
         key,
-        json!({"id": 43, "name": "Sprint 43", "state": "future"}),
+        &json!({"id": 43, "name": "Sprint 43", "state": "future"}),
     )
 }
 
@@ -119,7 +119,7 @@ fn a_sprint_whose_rows_all_wait_is_not_drawn() {
 
 #[test]
 fn a_project_without_sprints_has_the_band_first() {
-    let rows = [ticket("API-1", Value::Null), ticket("API-2", Value::Null)];
+    let rows = [ticket("API-1", &Value::Null), ticket("API-2", &Value::Null)];
     let shown = shown_with(&rows, &["API-2"], false);
     assert_eq!(ids(&shown), ["waiting", "open"]);
     assert_eq!(keys_of(&shown[0]), ["API-2"]);

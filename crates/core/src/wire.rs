@@ -139,6 +139,12 @@ impl From<Fault> for Failure {
     }
 }
 
+impl From<rusqlite::Error> for Failure {
+    fn from(why: rusqlite::Error) -> Failure {
+        usage(format!("pr-watch.db: {why}"))
+    }
+}
+
 pub fn finish(reply: Reply) -> ExitCode {
     match reply {
         Ok(text) => {

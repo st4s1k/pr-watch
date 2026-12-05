@@ -33,14 +33,7 @@ pub fn line(text: &str, amber: bool) -> Value {
     json!({"text": text, "amber": amber})
 }
 
-fn step(
-    key: &str,
-    name: &str,
-    state: &str,
-    seconds: f64,
-    summary: &str,
-    lines: Vec<Value>,
-) -> Value {
+fn step(key: &str, name: &str, state: &str, seconds: f64, summary: &str, lines: &[Value]) -> Value {
     json!({"key": key, "name": name, "state": state, "seconds": seconds, "summary": summary, "lines": lines})
 }
 
@@ -95,7 +88,7 @@ impl<'a> Steps<'a> {
             .enumerate()
             .map(|(at_step, (key, name))| {
                 let state = if at_step == 0 { "running" } else { "waiting" };
-                step(key, name, state, 0.0, "", Vec::new())
+                step(key, name, state, 0.0, "", &[])
             })
             .collect();
         let mut round =
@@ -111,8 +104,8 @@ impl<'a> Steps<'a> {
         round: &mut Value,
         state: &str,
         summary: &str,
-        lines: Vec<Value>,
-        more: Value,
+        lines: &[Value],
+        more: &Value,
         next: Option<&str>,
     ) {
         let now = clock::wall_ms();
@@ -125,7 +118,7 @@ impl<'a> Steps<'a> {
                 one["state"] = json!(state);
                 one["seconds"] = json!(took(from, now));
                 one["summary"] = json!(summary);
-                one["lines"] = Value::Array(lines.clone());
+                one["lines"] = Value::Array(lines.to_vec());
                 for (key, value) in more.as_object().into_iter().flatten() {
                     one[key] = value.clone();
                 }
@@ -149,15 +142,15 @@ impl<'a> Steps<'a> {
                 } else {
                     "done"
                 };
-                Self::advance(&mut round, state, &summary, lines, more, Some("cards"));
+                Self::advance(&mut round, state, &summary, &lines, &more, Some("cards"));
             }
             Progress::Cards { cards } => {
                 Self::advance(
                     &mut round,
                     "done",
                     &format!("{cards} cards"),
-                    Vec::new(),
-                    json!({}),
+                    &[],
+                    &json!({}),
                     Some("act"),
                 );
             }
@@ -173,11 +166,18 @@ impl<'a> Steps<'a> {
                 } else {
                     format!("{did} done")
                 };
-                let lines = lines
+                let lines: Vec<Value> = lines
                     .iter()
                     .map(|(text, amber)| line(text, *amber))
                     .collect();
-                Self::advance(&mut round, "done", &summary, lines, json!({}), Some("jira"));
+                Self::advance(
+                    &mut round,
+                    "done",
+                    &summary,
+                    &lines,
+                    &json!({}),
+                    Some("jira"),
+                );
             }
         }
         self.save(&round);
@@ -186,7 +186,7 @@ impl<'a> Steps<'a> {
     pub(crate) fn finish(&self, report: &Report, events: &[Event], ended: i64) {
         let mut round = self.shown();
         let jira = &report.jira;
-        let lines = jira
+        let lines: Vec<Value> = jira
             .lines
             .iter()
             .map(|(text, amber)| line(text, *amber))
@@ -195,8 +195,8 @@ impl<'a> Steps<'a> {
             &mut round,
             jira.state,
             &jira.summary,
-            lines,
-            json!({}),
+            &lines,
+            &json!({}),
             None,
         );
         round["prs"] = Changes::of(report, events);

@@ -5,7 +5,7 @@ use prw_core::session::Kind as SessionKind;
 const ID: &str = "orders-301-review";
 
 fn claimed(w: &mut World) {
-    Claim::take(&mut w.conn, KEY, Claim::new(ID, "h301", "ann", NOW), false).unwrap();
+    Claim::take(&mut w.conn, KEY, &Claim::new(ID, "h301", "ann", NOW), false).unwrap();
 }
 
 #[test]

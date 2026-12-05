@@ -17,8 +17,8 @@ fn saved(state_dir: &StateDir) -> Value {
     serde_json::from_str(&fs::read_to_string(state_dir.config()).unwrap()).expect("config.json")
 }
 
-fn press(state_dir: &StateDir, request: Value) -> (u16, Value) {
-    ReposTool::of(state_dir, None).press(&request)
+fn press(state_dir: &StateDir, request: &Value) -> (u16, Value) {
+    ReposTool::of(state_dir, None).press(request)
 }
 
 fn team() -> Value {
@@ -127,14 +127,14 @@ fn a_repos_switch_is_saved_at_once_and_a_taken_short_name_is_refused_under_the_r
     let state_dir = world("repo", &team());
     let (code, answer) = press(
         &state_dir,
-        json!({"do": "repo.set", "repo": "acme/api", "key": "auto_review", "value": "false"}),
+        &json!({"do": "repo.set", "repo": "acme/api", "key": "auto_review", "value": "false"}),
     );
     assert_eq!((code, answer["ok"].clone()), (200, json!(true)), "{answer}");
     assert_eq!(saved(&state_dir)["repos"][0]["auto_review"], json!(false));
     assert_eq!(answer["view"]["repos"][0]["on"], json!(false));
     let (code, answer) = press(
         &state_dir,
-        json!({"do": "repo.set", "repo": "acme/api", "key": "name", "value": "web"}),
+        &json!({"do": "repo.set", "repo": "acme/api", "key": "name", "value": "web"}),
     );
     assert_eq!(code, 400);
     assert!(
@@ -151,7 +151,7 @@ fn a_repos_switch_is_saved_at_once_and_a_taken_short_name_is_refused_under_the_r
 #[test]
 fn stop_watching_takes_the_repo_out_and_keeps_the_others() {
     let state_dir = world("stop", &team());
-    let (code, answer) = press(&state_dir, json!({"do": "repo.stop", "repo": "acme/web"}));
+    let (code, answer) = press(&state_dir, &json!({"do": "repo.stop", "repo": "acme/web"}));
     assert_eq!(code, 200, "{answer}");
     let repos: Vec<_> = saved(&state_dir)["repos"]
         .as_array()
@@ -167,14 +167,14 @@ fn a_new_rule_goes_on_top_of_its_kind_and_one_that_says_nothing_is_refused_under
     let state_dir = world("rule-new", &team());
     let (code, answer) = press(
         &state_dir,
-        json!({"do": "rule.save", "who": "erin", "level": "comments"}),
+        &json!({"do": "rule.save", "who": "erin", "level": "comments"}),
     );
     assert_eq!((code, answer["ok"].clone()), (200, json!(true)), "{answer}");
     assert_eq!(
         rows(&answer["view"], "authors")[0],
         ("erin".to_string(), "comments".to_string())
     );
-    let (code, answer) = press(&state_dir, json!({"do": "rule.save", "who": "frank"}));
+    let (code, answer) = press(&state_dir, &json!({"do": "rule.save", "who": "frank"}));
     assert_eq!(code, 400);
     assert!(
         answer["errors"]["rules.0"]
@@ -189,7 +189,7 @@ fn a_new_rule_goes_on_top_of_its_kind_and_one_that_says_nothing_is_refused_under
 #[test]
 fn a_blank_new_rule_is_nothing_to_save_yet() {
     let state_dir = world("rule-blank", &json!({"me": "me"}));
-    let (code, answer) = press(&state_dir, json!({"do": "rule.save"}));
+    let (code, answer) = press(&state_dir, &json!({"do": "rule.save"}));
     assert_eq!((code, answer["ok"].clone()), (200, json!(true)), "{answer}");
     assert!(saved(&state_dir)
         .get("rules")
@@ -201,14 +201,14 @@ fn a_rule_is_changed_where_it_stands_and_dropped() {
     let state_dir = world("rule-edit", &team());
     let (_, answer) = press(
         &state_dir,
-        json!({"do": "rule.save", "n": 0, "who": "dora", "level": "comments"}),
+        &json!({"do": "rule.save", "n": 0, "who": "dora", "level": "comments"}),
     );
     assert_eq!(answer["ok"], json!(true), "{answer}");
     assert_eq!(
         rows(&answer["view"], "authors")[0],
         ("dora".into(), "comments".into())
     );
-    let (_, answer) = press(&state_dir, json!({"do": "rule.drop", "n": 0}));
+    let (_, answer) = press(&state_dir, &json!({"do": "rule.drop", "n": 0}));
     assert_eq!(
         rows(&answer["view"], "authors"),
         [("carl".into(), "none".into())]
@@ -218,7 +218,7 @@ fn a_rule_is_changed_where_it_stands_and_dropped() {
 #[test]
 fn a_rule_moves_up_and_down_among_its_kind_and_never_past_it() {
     let state_dir = world("rule-move", &team());
-    let (_, answer) = press(&state_dir, json!({"do": "rule.move", "n": 1, "dir": "up"}));
+    let (_, answer) = press(&state_dir, &json!({"do": "rule.move", "n": 1, "dir": "up"}));
     assert_eq!(
         rows(&answer["view"], "authors"),
         [
@@ -226,7 +226,7 @@ fn a_rule_moves_up_and_down_among_its_kind_and_never_past_it() {
             ("dora".into(), "full".into())
         ]
     );
-    let (code, answer) = press(&state_dir, json!({"do": "rule.move", "n": 0, "dir": "up"}));
+    let (code, answer) = press(&state_dir, &json!({"do": "rule.move", "n": 0, "dir": "up"}));
     assert_eq!(code, 400);
     assert_eq!(answer["message"], json!("it stands at the end of its kind"));
 }
@@ -238,13 +238,13 @@ fn a_group_renamed_takes_its_rules_with_it_and_one_a_rule_names_cannot_be_droppe
     let state_dir = world("group", &config);
     let (code, answer) = press(
         &state_dir,
-        json!({"do": "group.save", "was": "core", "name": "team", "logins": ["ann", "@bob", ""]}),
+        &json!({"do": "group.save", "was": "core", "name": "team", "logins": ["ann", "@bob", ""]}),
     );
     assert_eq!(code, 200, "{answer}");
     let now = saved(&state_dir);
     assert_eq!(now["groups"], json!({"team": ["ann", "bob"]}));
     assert_eq!(now["rules"][0]["group"], json!("team"));
-    let (code, answer) = press(&state_dir, json!({"do": "group.drop", "name": "team"}));
+    let (code, answer) = press(&state_dir, &json!({"do": "group.drop", "name": "team"}));
     assert_eq!(code, 400);
     assert!(
         answer["message"]
@@ -261,7 +261,7 @@ fn a_group_with_a_name_a_login_cannot_be_is_refused_under_its_key() {
     let state_dir = world("group-bad", &team());
     let (code, answer) = press(
         &state_dir,
-        json!({"do": "group.save", "was": "", "name": "new", "logins": ["not a login!"]}),
+        &json!({"do": "group.save", "was": "", "name": "new", "logins": ["not a login!"]}),
     );
     assert_eq!(code, 400);
     assert!(answer["errors"]["groups.new"].is_string(), "{answer}");
@@ -274,7 +274,7 @@ fn reference_repos_are_kept_one_folder_a_line() {
     fs::create_dir_all(&folder).unwrap();
     let (code, answer) = press(
         &state_dir,
-        json!({"do": "refs.save", "text": format!("  {} \n\n", folder.display())}),
+        &json!({"do": "refs.save", "text": format!("  {} \n\n", folder.display())}),
     );
     assert_eq!(code, 200, "{answer}");
     assert_eq!(
@@ -284,7 +284,7 @@ fn reference_repos_are_kept_one_folder_a_line() {
     assert_eq!(answer["view"]["refs"]["rows"].as_array().unwrap().len(), 1);
     let (code, answer) = press(
         &state_dir,
-        json!({"do": "refs.save", "text": "/nowhere/at/all"}),
+        &json!({"do": "refs.save", "text": "/nowhere/at/all"}),
     );
     assert_eq!(code, 400);
     assert!(answer["errors"]["reference_repos"].is_string(), "{answer}");
@@ -293,13 +293,13 @@ fn reference_repos_are_kept_one_folder_a_line() {
 #[test]
 fn a_team_preset_is_opened_saved_listed_and_deleted() {
     let state_dir = world("preset", &team());
-    let (code, opened) = press(&state_dir, json!({"do": "preset.open", "how": "blank"}));
+    let (code, opened) = press(&state_dir, &json!({"do": "preset.open", "how": "blank"}));
     assert_eq!(code, 200, "{opened}");
     let mut editor = opened["editor"].clone();
     assert_eq!(editor["heading"], json!("New preset"));
     editor["title"] = json!("Core");
     editor["repos"] = json!("acme/api | api");
-    let (code, answer) = press(&state_dir, json!({"do": "preset.save", "editor": editor}));
+    let (code, answer) = press(&state_dir, &json!({"do": "preset.save", "editor": editor}));
     assert_eq!(code, 200, "{answer}");
     assert_eq!(
         answer["view"]["presets"]["items"][0]["title"],
@@ -311,12 +311,12 @@ fn a_team_preset_is_opened_saved_listed_and_deleted() {
         .starts_with("1 repo: api"));
     let (_, copy) = press(
         &state_dir,
-        json!({"do": "preset.open", "how": "copy", "title": "Core"}),
+        &json!({"do": "preset.open", "how": "copy", "title": "Core"}),
     );
     assert_eq!(copy["editor"]["title"], json!("Core copy"));
     let (code, refused) = press(
         &state_dir,
-        json!({"do": "preset.save", "editor": {"title": "Core", "repos": "acme/api"}}),
+        &json!({"do": "preset.save", "editor": {"title": "Core", "repos": "acme/api"}}),
     );
     assert_eq!(code, 400);
     assert!(
@@ -328,7 +328,7 @@ fn a_team_preset_is_opened_saved_listed_and_deleted() {
         json!("Core"),
         "the editor keeps what was typed"
     );
-    let (code, answer) = press(&state_dir, json!({"do": "preset.delete", "title": "Core"}));
+    let (code, answer) = press(&state_dir, &json!({"do": "preset.delete", "title": "Core"}));
     assert_eq!(code, 200, "{answer}");
     assert_eq!(answer["view"]["presets"]["items"], json!([]));
 }
@@ -336,7 +336,7 @@ fn a_team_preset_is_opened_saved_listed_and_deleted() {
 #[test]
 fn a_press_that_is_not_one_is_refused() {
     let state_dir = world("nope", &team());
-    let (code, answer) = press(&state_dir, json!({"do": "repo.fly"}));
+    let (code, answer) = press(&state_dir, &json!({"do": "repo.fly"}));
     assert_eq!((code, answer["ok"].clone()), (400, json!(false)));
 }
 
@@ -365,7 +365,7 @@ fn a_detail_press_writes_only_that_key_of_that_repo() {
     let state_dir = world("detail", &bare());
     let (code, answer) = press(
         &state_dir,
-        json!({"do": "repo.set", "repo": "acme/web", "key": "rebase_check", "value": "make test"}),
+        &json!({"do": "repo.set", "repo": "acme/web", "key": "rebase_check", "value": "make test"}),
     );
     assert_eq!(code, 200, "{answer}");
     let repos = saved(&state_dir)["repos"].clone();
@@ -386,7 +386,7 @@ fn a_press_after_the_sidebar_keeps_its_switch_and_writes_no_name() {
     assert!(sidebar.switch("repo-auto-review-off", "acme/api").is_some());
     let (code, answer) = press(
         &state_dir,
-        json!({"do": "repo.set", "repo": "acme/api", "key": "rebase_check", "value": "make"}),
+        &json!({"do": "repo.set", "repo": "acme/api", "key": "rebase_check", "value": "make"}),
     );
     assert_eq!(code, 200, "{answer}");
     let entry = saved(&state_dir)["repos"][0].clone();
@@ -400,7 +400,7 @@ fn stop_watching_leaves_the_other_entries_as_they_were() {
     let last = json!({"repo": "acme/ops", "auto_rebase": {"check": "make"}});
     let config = json!({"me": "me", "repos": [first, {"repo": "acme/web"}, last]});
     let state_dir = world("stop-others", &config);
-    let (code, answer) = press(&state_dir, json!({"do": "repo.stop", "repo": "acme/web"}));
+    let (code, answer) = press(&state_dir, &json!({"do": "repo.stop", "repo": "acme/web"}));
     assert_eq!(code, 200, "{answer}");
     assert_eq!(saved(&state_dir)["repos"], json!([first, last]));
 }

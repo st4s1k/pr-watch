@@ -41,8 +41,8 @@ pub(super) fn said(failed: &Failed) -> String {
     }
 }
 
-pub(super) fn classify(failed: Failed) -> Wrote {
-    let why = Why(said(&failed));
+pub(super) fn classify(failed: &Failed) -> Wrote {
+    let why = Why(said(failed));
     match failed.reach() {
         Reach::Lost => Wrote::Unsure(why),
         Reach::Offline | Reach::Turned => Wrote::Unreached(why),

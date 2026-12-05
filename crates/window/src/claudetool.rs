@@ -203,7 +203,7 @@ impl ClaudeState {
         });
     }
 
-    pub fn save_instruction(&mut self, editor: Editor, prw: &dyn Prw) {
+    pub fn save_instruction(&mut self, editor: &Editor, prw: &dyn Prw) {
         let (path, body) = match editor.id {
             Some(id) => (
                 "/api/tickets/instructions/edit",

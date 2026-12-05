@@ -187,7 +187,7 @@ impl Apply<'_> {
         ];
         steps.push(self.skills_by_new_app(release));
         let _ = std::fs::remove_dir_all(old);
-        self.finished("app", from, release, steps)
+        self.finished("app", from, release, &steps)
     }
 
     fn fast_forward(&self, info: &Value) -> Value {
@@ -229,7 +229,7 @@ impl Apply<'_> {
         }
         steps.push(format!("fast-forwarded to {release}"));
         steps.push(Self::merge_skills(state_dir, self.git, &here.dir, release));
-        self.finished("checkout", from, release, steps)
+        self.finished("checkout", from, release, &steps)
     }
 
     fn skills_by_new_app(&self, release: &str) -> String {
@@ -302,7 +302,7 @@ impl Apply<'_> {
         }
     }
 
-    fn finished(&self, what: &str, from: &str, to: &str, steps: Vec<String>) -> Value {
+    fn finished(&self, what: &str, from: &str, to: &str, steps: &[String]) -> Value {
         let how = self.how.word();
         log::action(&format!(
             "{how} {from} -> {to} ({what}): {}",

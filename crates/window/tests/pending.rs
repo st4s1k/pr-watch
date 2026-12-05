@@ -215,7 +215,7 @@ fn rebase_all_with_one_refused_marks_only_that_pr() {
 
 fn holds_until_listed(
     action: CardAction,
-    control: Control,
+    control: &Control,
     target: &str,
     words: &'static str,
     list: Listed,
@@ -226,12 +226,12 @@ fn holds_until_listed(
     pending.poll();
     pending.listed(Listed::MyPrs);
     assert_eq!(
-        pending.intent(&control, target),
+        pending.intent(control, target),
         Some(Intent::Words(words)),
         "My PRs does not clear it"
     );
     pending.listed(list);
-    assert_eq!(pending.intent(&control, target), None);
+    assert_eq!(pending.intent(control, target), None);
 }
 
 #[test]
@@ -244,7 +244,7 @@ fn a_review_press_holds_until_pr_reviews_is_read() {
     };
     holds_until_listed(
         approve,
-        Control::Review("approve".into()),
+        &Control::Review("approve".into()),
         "api#220",
         "Approving\u{2026}",
         Listed::Reviews,
@@ -261,7 +261,7 @@ fn a_session_press_holds_until_sessions_is_read() {
     };
     holds_until_listed(
         end,
-        Control::Session("review-close".into()),
+        &Control::Session("review-close".into()),
         "s1",
         "Ending\u{2026}",
         Listed::Sessions,
@@ -280,7 +280,7 @@ fn ticket_press(key: &str, press: TicketPress) -> CardAction {
 fn a_ticket_press_holds_until_my_tickets_is_read() {
     holds_until_listed(
         ticket_press("API-203", TicketPress::Unclaim),
-        Control::Ticket("unclaim".into()),
+        &Control::Ticket("unclaim".into()),
         "API-203",
         "Giving back\u{2026}",
         Listed::Tickets,

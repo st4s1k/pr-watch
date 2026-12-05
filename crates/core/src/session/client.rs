@@ -16,7 +16,7 @@ impl<'a> Client<'a> {
         Self { state }
     }
 
-    fn ask(&self, id: &str, request: Frame) -> Result<Value, ClientError> {
+    fn ask(&self, id: &str, request: &Frame) -> Result<Value, ClientError> {
         let mut conn = Connector::new(self.state)
             .connect(id)
             .map_err(|why| match why.kind() {
@@ -52,19 +52,19 @@ impl<'a> Client<'a> {
     }
 
     pub fn info(&self, id: &str) -> Result<Value, ClientError> {
-        self.ask(id, Frame::new(Kind::Info, Vec::new()))
+        self.ask(id, &Frame::new(Kind::Info, Vec::new()))
     }
 
     pub fn screen(&self, id: &str) -> Result<Value, ClientError> {
-        self.ask(id, Frame::new(Kind::Screen, Vec::new()))
+        self.ask(id, &Frame::new(Kind::Screen, Vec::new()))
     }
 
     pub fn screen_with_history(&self, id: &str, since: &str) -> Result<Value, ClientError> {
-        self.ask(id, Frame::new(Kind::Screen, format!("since:{since}")))
+        self.ask(id, &Frame::new(Kind::Screen, format!("since:{since}")))
     }
 
     pub fn resize(&self, id: &str, cols: u16, rows: u16) -> Result<(u16, u16), ClientError> {
-        let was = self.ask(id, Frame::size(Kind::Resize, cols, rows))?;
+        let was = self.ask(id, &Frame::size(Kind::Resize, cols, rows))?;
         let part = |name: &str| was[name].as_u64().and_then(|n| u16::try_from(n).ok());
         match (part("cols"), part("rows")) {
             (Some(cols), Some(rows)) => Ok((cols, rows)),
@@ -73,15 +73,15 @@ impl<'a> Client<'a> {
     }
 
     pub fn send(&self, id: &str, text: &str) -> Result<(), ClientError> {
-        self.ask(id, Frame::new(Kind::Send, text)).map(|_| ())
+        self.ask(id, &Frame::new(Kind::Send, text)).map(|_| ())
     }
 
     pub fn press(&self, id: &str, keys: &[u8]) -> Result<(), ClientError> {
-        self.ask(id, Frame::new(Kind::Press, keys)).map(|_| ())
+        self.ask(id, &Frame::new(Kind::Press, keys)).map(|_| ())
     }
 
     pub fn end(&self, id: &str) -> Result<(), ClientError> {
-        self.ask(id, Frame::new(Kind::End, Vec::new())).map(|_| ())
+        self.ask(id, &Frame::new(Kind::End, Vec::new())).map(|_| ())
     }
 
     pub fn list(&self) -> Vec<Value> {

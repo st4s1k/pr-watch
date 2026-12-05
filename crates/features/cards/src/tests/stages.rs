@@ -16,7 +16,7 @@ fn at() -> i64 {
     clock::parse("2026-11-23T12:00:00Z").unwrap_or(0)
 }
 
-fn answer(map: &Value, part: Part) -> Value {
+fn answer(map: &Value, part: &Part) -> Value {
     let scene = part.scene(&registry()).unwrap_or(Value::Null);
     Stages {
         map,
@@ -106,7 +106,7 @@ fn review() -> Value {
         "toGo": [{"part": "review", "state": "Queued", "label": "Queued", "who": "the app, on a new push"}, {"part": "review", "state": "Approved", "label": "Approved", "who": "you"}]})
 }
 
-fn lit(map: &Value, part: Part, id: &str) -> String {
+fn lit(map: &Value, part: &Part, id: &str) -> String {
     let said = answer(map, part);
     said["picture"]["boxes"]
         .as_array()
@@ -120,7 +120,7 @@ fn lit(map: &Value, part: Part, id: &str) -> String {
 
 #[test]
 fn a_storys_map_has_no_faint_part() {
-    let said = answer(&story(), Part::Step);
+    let said = answer(&story(), &Part::Step);
     let faint = |list: &str| {
         marks(&said, list)
             .into_iter()
@@ -136,7 +136,7 @@ fn a_storys_map_has_no_faint_part() {
 
 #[test]
 fn a_box_that_holds_a_subtask_is_lit_with_its_keys_under_it_one_to_a_line() {
-    let said = answer(&story(), Part::Step);
+    let said = answer(&story(), &Part::Step);
     let boxes = said["picture"]["boxes"]
         .as_array()
         .cloned()
@@ -166,7 +166,7 @@ fn a_storys_picture_grows_tall_enough_for_every_key() {
         .map(|n| json!({"key": format!("API-3{n}"), "title": "x", "state": "Done", "label": "Done", "since": null, "running": false}))
         .collect();
     map["subtasks"] = json!(more);
-    let said = answer(&map, Part::Step);
+    let said = answer(&map, &Part::Step);
     let done = said["picture"]["boxes"]
         .as_array()
         .and_then(|boxes| boxes.iter().find(|one| one["id"] == "step:Done"))
@@ -187,7 +187,7 @@ fn a_storys_picture_grows_tall_enough_for_every_key() {
 
 #[test]
 fn a_storys_legend_has_no_done_and_no_faint_and_says_what_a_key_means() {
-    let said = answer(&story(), Part::Step);
+    let said = answer(&story(), &Part::Step);
     assert_eq!(
         said["legend"],
         json!([{"mark": "holds", "text": "a key under a box: that subtask is there now"}])
@@ -196,7 +196,7 @@ fn a_storys_legend_has_no_done_and_no_faint_and_says_what_a_key_means() {
 
 #[test]
 fn a_storys_subtasks_are_rows_with_their_step_since_when_and_a_mark() {
-    let said = answer(&story(), Part::Step);
+    let said = answer(&story(), &Part::Step);
     let rows: Vec<(String, String, String)> = said["subtasks"]
         .as_array()
         .into_iter()
@@ -234,12 +234,12 @@ fn a_storys_subtasks_are_rows_with_their_step_since_when_and_a_mark() {
 #[test]
 fn a_tickets_map_lights_what_it_went_through_where_it_is_and_the_way_to_go() {
     let (map, name) = (ticket(), Part::Step);
-    let go = |id: &str| lit(&map, Part::Step, id);
+    let go = |id: &str| lit(&map, &Part::Step, id);
     assert_eq!(go("step:Reading"), "done");
     assert_eq!(go("step:Building"), "now");
     assert_eq!(go("step:Testing"), "go");
     assert_eq!(go("step:Stopped"), "off");
-    let said = answer(&map, name);
+    let said = answer(&map, &name);
     assert_eq!(said["picture"]["tone"], "run");
     assert_eq!(said["legend"].as_array().map(Vec::len), Some(5));
     let arrow = said["picture"]["arrows"]
@@ -253,7 +253,7 @@ fn a_tickets_map_lights_what_it_went_through_where_it_is_and_the_way_to_go() {
 
 #[test]
 fn a_hovered_box_says_when_by_whom_and_why_what_is_next_or_who_owns_it() {
-    let said = answer(&ticket(), Part::Step);
+    let said = answer(&ticket(), &Part::Step);
     let says = |name: &str| {
         said["picture"]["boxes"]
             .as_array()
@@ -275,7 +275,7 @@ fn a_hovered_box_says_when_by_whom_and_why_what_is_next_or_who_owns_it() {
 
 #[test]
 fn a_tickets_list_shows_the_ticket_s_prs_on_its_pr_open_row() {
-    let said = answer(&pr_open_ticket(), Part::Step);
+    let said = answer(&pr_open_ticket(), &Part::Step);
     assert_eq!(
         said["now"]["links"],
         json!([{"pr": "api#195", "label": "Waits for GitHub"}])
@@ -285,7 +285,7 @@ fn a_tickets_list_shows_the_ticket_s_prs_on_its_pr_open_row() {
 
 #[test]
 fn a_prs_list_joins_the_states_the_app_moved_itself_and_counts_rounds() {
-    let said = answer(&pr(), Part::Pr);
+    let said = answer(&pr(), &Part::Pr);
     let labels: Vec<&str> = said["done"]
         .as_array()
         .into_iter()
@@ -305,7 +305,7 @@ fn a_prs_list_joins_the_states_the_app_moved_itself_and_counts_rounds() {
 
 #[test]
 fn a_prs_line_says_what_is_done_where_it_is_and_what_is_left_and_its_map_keeps_its_faint_marks() {
-    let said = answer(&pr(), Part::Pr);
+    let said = answer(&pr(), &Part::Pr);
     let words: String = said["line"]
         .as_array()
         .into_iter()
@@ -333,7 +333,7 @@ fn a_pr_with_no_ticket_says_its_steps_are_not_kept_and_a_late_history_says_where
     let mut map = pr();
     map["ticket"] = Value::Null;
     map["partial"] = json!(true);
-    let said = answer(&map, Part::Pr);
+    let said = answer(&map, &Part::Pr);
     assert_eq!(said["note"], "No PR Watch session: its steps are not kept");
     assert_eq!(said["kept"], "Kept from 09:00");
 }
@@ -343,7 +343,7 @@ fn a_merged_pr_and_a_done_ticket_say_so_in_green() {
     let mut map = pr();
     map["now"] = json!({"part": "pr", "state": "Merged", "label": "Merged", "since": "2026-11-23T11:00:00Z", "words": "", "running": false});
     map["toGo"] = json!([]);
-    let said = answer(&map, Part::Pr);
+    let said = answer(&map, &Part::Pr);
     assert_eq!(said["tone"], "merged");
     assert_eq!(said["line"][1]["t"], " done · merged");
 }
@@ -357,7 +357,7 @@ fn the_windows_worlds_are_what_stages_answers() {
         ("stages-pr.json", pr(), Part::Pr),
         ("stages-review.json", review(), Part::Review),
     ] {
-        let want = format!("{}\n", answer(&map, part));
+        let want = format!("{}\n", answer(&map, &part));
         let file = dir.join(name);
         if std::env::var_os("PRW_WORLD_WRITE").is_some() {
             std::fs::write(&file, &want).unwrap_or_else(|why| panic!("{name}: {why}"));
@@ -372,7 +372,7 @@ fn the_windows_worlds_are_what_stages_answers() {
 
 #[test]
 fn a_reviewed_prs_map_says_whose_it_is_and_what_kind_it_is() {
-    let said = answer(&review(), Part::Review);
+    let said = answer(&review(), &Part::Review);
     assert_eq!(said["kind"], "review");
     assert_eq!(said["sub"], "web #78 \u{b7} by Ines Ramos");
     assert_eq!(said["key"], "web#78");
@@ -384,7 +384,7 @@ fn a_reviewed_prs_map_says_whose_it_is_and_what_kind_it_is() {
 
 #[test]
 fn a_reviewed_prs_reviewing_now_row_lists_its_rounds_one_line_each() {
-    let said = answer(&review(), Part::Review);
+    let said = answer(&review(), &Part::Review);
     let done = said["done"].as_array().unwrap();
     let reviewing = done
         .iter()
@@ -408,7 +408,7 @@ fn a_reviewed_prs_reviewing_now_row_lists_its_rounds_one_line_each() {
 
 #[test]
 fn a_reviewed_prs_line_says_since_when_it_is_in_its_state() {
-    let said = answer(&review(), Part::Review);
+    let said = answer(&review(), &Part::Review);
     let line: Vec<String> = said["line"]
         .as_array()
         .unwrap()
@@ -423,7 +423,7 @@ fn a_reviewed_prs_line_says_since_when_it_is_in_its_state() {
 
 #[test]
 fn a_reviewed_prs_picture_is_the_review_part_lit_as_a_prs_is() {
-    assert_eq!(lit(&review(), Part::Review, "review:Author's turn"), "now");
-    assert_eq!(lit(&review(), Part::Review, "review:Queued"), "done");
-    assert_eq!(lit(&review(), Part::Review, "review:Approved"), "go");
+    assert_eq!(lit(&review(), &Part::Review, "review:Author's turn"), "now");
+    assert_eq!(lit(&review(), &Part::Review, "review:Queued"), "done");
+    assert_eq!(lit(&review(), &Part::Review, "review:Approved"), "go");
 }

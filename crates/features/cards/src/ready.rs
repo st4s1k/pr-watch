@@ -43,7 +43,7 @@ fn plain(number: u32, kind: &str, say: &str, owner: &str) -> Value {
     json!({"point": number, "kind": kind, "say": say, "owner": owner})
 }
 
-fn line(items: Vec<Value>) -> Value {
+fn line(items: &[Value]) -> Value {
     let kind = |item: &Value| item["kind"].as_str().unwrap_or_default().to_string();
     let only_approval = items
         .iter()
@@ -409,7 +409,7 @@ impl<'a> Ready<'a> {
         if !approved {
             items.push(json!({"point": 0, "kind": "approval", "say": "a teammate's approval", "owner": "a teammate"}));
         }
-        json!({"ready": missing.is_empty(), "approval": approved, "missing": missing, "line": line(items)})
+        json!({"ready": missing.is_empty(), "approval": approved, "missing": missing, "line": line(&items)})
     }
 }
 

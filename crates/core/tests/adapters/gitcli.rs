@@ -15,7 +15,7 @@ struct Repos {
 
 impl Repos {
     fn new() -> Repos {
-        let s = sandbox(json!([]));
+        let s = sandbox(&json!([]));
         std::fs::write(
             s.home().join(".gitconfig"),
             "[user]\n\tname = me\n\temail = me@example.test\n",

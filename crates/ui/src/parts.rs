@@ -19,7 +19,7 @@ pub struct Fact {
     pub lit: bool,
 }
 
-pub fn fact(value: impl ToString, what: impl Into<String>, tone: Tone) -> Fact {
+pub fn fact(value: impl std::fmt::Display, what: impl Into<String>, tone: Tone) -> Fact {
     Fact {
         value: value.to_string(),
         what: what.into(),
@@ -198,20 +198,23 @@ fn pieces(words: &str) -> Vec<(&str, bool)> {
 
 pub fn code_job(words: &str, font: FontId, colour: Color32, ui: &Ui) -> LayoutJob {
     let mut job = LayoutJob::default();
+    let code_format = TextFormat {
+        font_id: FontId::monospace(font.size),
+        color: colour,
+        background: ui.visuals().code_bg_color,
+        ..Default::default()
+    };
+    let plain_format = TextFormat {
+        font_id: font,
+        color: colour,
+        background: Color32::TRANSPARENT,
+        ..Default::default()
+    };
     for (piece, code) in pieces(words) {
-        let format = TextFormat {
-            font_id: if code {
-                FontId::monospace(font.size)
-            } else {
-                font.clone()
-            },
-            color: colour,
-            background: if code {
-                ui.visuals().code_bg_color
-            } else {
-                Color32::TRANSPARENT
-            },
-            ..Default::default()
+        let format = if code {
+            code_format.clone()
+        } else {
+            plain_format.clone()
         };
         job.append(piece, 0.0, format);
     }
@@ -223,19 +226,24 @@ fn plain(words: &str) -> String {
 }
 
 pub fn cut(ui: &mut Ui, words: &str, font: FontId, colour: Color32) -> (Response, bool) {
-    let label = |ui: &Ui, w: &str| Label::new(code_job(w, font.clone(), colour, ui));
-    let width = |ui: &Ui, w: &str| {
-        ui.fonts_mut(|f| f.layout_job(code_job(w, font.clone(), colour, ui)).size().x)
+    let width = |ui: &Ui, w: &str, font: FontId| {
+        ui.fonts_mut(|f| f.layout_job(code_job(w, font, colour, ui)).size().x)
     };
     let room = ui.available_width();
-    let fits = width(ui, words) <= room;
+    let fits = width(ui, words, font.clone()) <= room;
     let Some(at) = time_tail(words).filter(|_| !fits) else {
-        return (ui.add(label(ui, words).truncate()), !fits);
+        return (
+            ui.add(Label::new(code_job(words, font, colour, ui)).truncate()),
+            !fits,
+        );
     };
     let (head, tail) = words.split_at(at);
-    let left = room - width(ui, tail) - AIR;
+    let left = room - width(ui, tail, font.clone()) - AIR;
     if left < 0.0 {
-        return (ui.add(label(ui, words).truncate()), true);
+        return (
+            ui.add(Label::new(code_job(words, font, colour, ui)).truncate()),
+            true,
+        );
     }
     let layout = egui::Layout::left_to_right(egui::Align::Center);
     let high = ui.fonts_mut(|f| f.row_height(&font));
@@ -243,12 +251,17 @@ pub fn cut(ui: &mut Ui, words: &str, font: FontId, colour: Color32) -> (Response
         .allocate_ui_with_layout(vec2(room, high), layout, |ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
             if left >= text_width(ui.ctx(), "…", font.clone()) {
+                let head_job = code_job(head, font.clone(), colour, ui);
                 ui.allocate_ui_with_layout(vec2(left, high), layout, |ui| {
-                    ui.add(label(ui, head).truncate().show_tooltip_when_elided(false))
+                    ui.add(
+                        Label::new(head_job)
+                            .truncate()
+                            .show_tooltip_when_elided(false),
+                    )
                 });
                 ui.add_space(AIR);
             }
-            ui.add(label(ui, tail).extend())
+            ui.add(Label::new(code_job(tail, font, colour, ui)).extend())
         })
         .response
         .on_hover_text(plain(words));

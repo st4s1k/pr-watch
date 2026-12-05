@@ -15,14 +15,14 @@ impl CardView<'_> {
         self.0[name].as_array().map_or(&[][..], Vec::as_slice)
     }
 
-    fn joined(first: String, then: String) -> String {
+    fn joined(first: String, then: &str) -> String {
         match then.is_empty() {
             true => first,
             false => format!("{first} · {then}"),
         }
     }
 
-    fn titled(title: &str, lines: Vec<String>) -> Option<String> {
+    fn titled(title: &str, lines: &[String]) -> Option<String> {
         (!lines.is_empty()).then(|| format!("{title}\n{}", lines.join("\n")))
     }
 
@@ -37,13 +37,13 @@ impl CardView<'_> {
             };
             format!(
                 "ready: {}",
-                Self::joined(Self::text_of(&line["state"]), left)
+                Self::joined(Self::text_of(&line["state"]), &left)
             )
         })
     }
 
     fn steps(&self) -> Option<String> {
-        let lines = self
+        let lines: Vec<String> = self
             .rows("steps")
             .iter()
             .map(|step| {
@@ -52,23 +52,23 @@ impl CardView<'_> {
                     Self::text_of(&step["name"]),
                     Self::text_of(&step["word"])
                 );
-                Self::joined(said, Self::text_of(&step["doing"]))
+                Self::joined(said, &Self::text_of(&step["doing"]))
             })
             .collect();
-        Self::titled("steps:", lines)
+        Self::titled("steps:", &lines)
     }
 
     fn not_ready(&self) -> Option<String> {
-        let lines = self.0["fold"]["rows"]
+        let lines: Vec<String> = self.0["fold"]["rows"]
             .as_array()
             .map_or(&[][..], Vec::as_slice)
             .iter()
             .map(|row| {
                 let title = format!("  {}", Self::text_of(&row["title"]));
-                Self::joined(title, Self::text_of(&row["owner"]["said"]))
+                Self::joined(title, &Self::text_of(&row["owner"]["said"]))
             })
             .collect();
-        Self::titled("not ready:", lines)
+        Self::titled("not ready:", &lines)
     }
 
     fn review(&self) -> Option<String> {
@@ -93,22 +93,22 @@ impl CardView<'_> {
     }
 
     fn plan(&self) -> Option<String> {
-        let lines = self
+        let lines: Vec<String> = self
             .rows("plan")
             .iter()
             .map(|one| {
                 let text = format!("  {}", Self::text_of(&one["text"]));
-                Self::joined(text, Self::text_of(&one["status"]))
+                Self::joined(text, &Self::text_of(&one["status"]))
             })
             .collect();
-        Self::titled("plan criteria:", lines)
+        Self::titled("plan criteria:", &lines)
     }
 
     pub fn text(&self) -> String {
         let card = self.0;
         let head = format!(
             "PR Watch: {}",
-            Self::joined(Self::text_of(&card["word"]), Self::text_of(&card["mark"]))
+            Self::joined(Self::text_of(&card["word"]), &Self::text_of(&card["mark"]))
         );
         let fact = Self::text_of(&card["fact"]["text"]);
         let parts = [

@@ -35,7 +35,7 @@ fn bare(cards: Vec<Value>, actions: Vec<String>) -> MockCardParts {
     parts
 }
 
-fn queue_of(rows: Value, notes: Value) -> Value {
+fn queue_of(rows: &Value, notes: &Value) -> Value {
     json!({"queues": [{"name": "mine", "rows": rows}], "notes": notes, "placed": false})
 }
 
@@ -136,7 +136,7 @@ fn the_sessions_are_asked_for_by_the_tickets_and_prs_of_the_cards() {
     parts.expect_actions().returning(Vec::new);
     parts
         .expect_queue()
-        .returning(|| Ok(queue_of(json!([]), json!([]))));
+        .returning(|| Ok(queue_of(&json!([]), &json!([]))));
     parts
         .expect_sessions()
         .withf(|keys, prs| keys == ["API-5111", "API-5110"] && prs == ["orders#186", "orders#187"])
@@ -223,7 +223,7 @@ fn a_story_takes_the_cards_of_its_subtasks() {
     parts.expect_actions().returning(Vec::new);
     parts
         .expect_queue()
-        .returning(|| Ok(queue_of(json!([]), json!([]))));
+        .returning(|| Ok(queue_of(&json!([]), &json!([]))));
     with_texts(&mut parts, &[("orders", "186")]);
     let text = CardText::of(&parts).text("API-5110", NOW).unwrap();
     assert!(text.contains("PR orders#186\n"), "{text}");
@@ -367,12 +367,12 @@ fn a_review_that_waits_says_why_from_the_queue_and_the_notes_stand_under_it() {
     parts.expect_sessions().returning(|_, _| Ok(vec![]));
     parts.expect_queue().returning(|| {
         Ok(queue_of(
-            json!([
+            &json!([
                 {"key": "orders#186", "mark": "place", "why": "Queued · starts after api #90 · private"},
                 {"key": "orders#187", "mark": "running", "why": "Reviewing now · step 2 of 5"},
                 {"key": "orders#1860", "mark": "place", "why": "Queued · another PR"},
             ]),
-            json!(["Can't start yet: no Claude login"]),
+            &json!(["Can't start yet: no Claude login"]),
         ))
     });
     with_texts(

@@ -196,8 +196,8 @@ impl Press<'_> {
         Ok(format!("{repo} added"))
     }
 
-    pub fn hours_said(&self, said: Hours) -> Result<String, Error> {
-        match said {
+    pub fn hours_said(&self, said: &Hours<'_>) -> Result<String, Error> {
+        match *said {
             Hours::On => self.put_hours(("", ""), Some(true)),
             Hours::Off => self.put_hours(("", ""), Some(false)),
             Hours::Window { from, to } => self.put_hours((from, to), Some(true)),

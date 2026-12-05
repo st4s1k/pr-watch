@@ -100,7 +100,7 @@ impl Criteria {
         ctx: &Ctx,
         key: &str,
         ticket: &str,
-        draft: Draft,
+        draft: &Draft,
         found: &mut [Found],
     ) -> Result<Option<Value>, Failure> {
         if ticket.is_empty() {

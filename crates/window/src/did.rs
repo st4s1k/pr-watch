@@ -255,9 +255,9 @@ impl DidView {
         match receiver.try_recv() {
             Ok(told) => Some(told),
             Err(TryRecvError::Empty) => None,
-            Err(TryRecvError::Disconnected) => Some(Told::failed(
-                "Reading the run ended without an answer".into(),
-            )),
+            Err(TryRecvError::Disconnected) => {
+                Some(Told::failed("Reading the run ended without an answer"))
+            }
         }
     }
 }

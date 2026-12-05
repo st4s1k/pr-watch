@@ -70,7 +70,7 @@ impl TicketChats {
             let told = match receiver.try_recv() {
                 Ok(told) => Some(told),
                 Err(TryRecvError::Empty) => None,
-                Err(TryRecvError::Disconnected) => Some(Told::failed(String::new())),
+                Err(TryRecvError::Disconnected) => Some(Told::failed("")),
             };
             if let Some(told) = told {
                 self.reading = None;

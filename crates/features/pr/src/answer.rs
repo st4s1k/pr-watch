@@ -5,8 +5,15 @@ use serde_json::Value;
 
 pub const AUTHOR: &str = "author { login __typename ... on User { name } }";
 
-fn some<'de, D: Deserializer<'de>, T: Deserialize<'de>>(given: D) -> Result<Option<T>, D::Error> {
-    T::deserialize(given).map(Some)
+#[derive(Default)]
+enum MaybeName {
+    #[default]
+    Absent,
+    Present(Option<String>),
+}
+
+fn present<'de, D: Deserializer<'de>>(given: D) -> Result<MaybeName, D::Error> {
+    Option::<String>::deserialize(given).map(MaybeName::Present)
 }
 
 #[derive(Deserialize)]
@@ -14,8 +21,8 @@ struct AuthorAnswer {
     login: String,
     #[serde(rename = "__typename")]
     kind: String,
-    #[serde(default, deserialize_with = "some")]
-    name: Option<Option<String>>,
+    #[serde(default, deserialize_with = "present")]
+    name: MaybeName,
 }
 
 #[derive(Debug)]
@@ -28,16 +35,20 @@ pub struct Author {
 impl<'de> Deserialize<'de> for Author {
     fn deserialize<D: Deserializer<'de>>(given: D) -> Result<Author, D::Error> {
         let answer = AuthorAnswer::deserialize(given)?;
-        if answer.kind == "User" && answer.name.is_none() {
-            return Err(D::Error::custom(format!(
-                "the user {} has no name key",
-                answer.login
-            )));
-        }
+        let name = match answer.name {
+            MaybeName::Present(name) => name,
+            MaybeName::Absent if answer.kind == "User" => {
+                return Err(D::Error::custom(format!(
+                    "the user {} has no name key",
+                    answer.login
+                )));
+            }
+            MaybeName::Absent => None,
+        };
         Ok(Author {
             login: answer.login,
             kind: answer.kind,
-            name: answer.name.flatten(),
+            name,
         })
     }
 }
@@ -106,8 +117,8 @@ pub enum Context {
     },
 }
 
-fn word(given: &Option<String>) -> &str {
-    given.as_deref().unwrap_or_default()
+fn word(given: Option<&str>) -> &str {
+    given.unwrap_or_default()
 }
 
 impl Context {
@@ -127,7 +138,7 @@ impl Context {
 
     pub fn conclusion(&self) -> &str {
         match self {
-            Context::CheckRun { conclusion, .. } => word(conclusion),
+            Context::CheckRun { conclusion, .. } => word(conclusion.as_deref()),
             Context::StatusContext { .. } => "",
         }
     }
@@ -141,29 +152,29 @@ impl Context {
 
     pub fn url(&self) -> &str {
         match self {
-            Context::CheckRun { details_url, .. } => word(details_url),
-            Context::StatusContext { target_url, .. } => word(target_url),
+            Context::CheckRun { details_url, .. } => word(details_url.as_deref()),
+            Context::StatusContext { target_url, .. } => word(target_url.as_deref()),
         }
     }
 
     pub fn started(&self) -> &str {
         match self {
-            Context::CheckRun { started_at, .. } => word(started_at),
+            Context::CheckRun { started_at, .. } => word(started_at.as_deref()),
             Context::StatusContext { .. } => "",
         }
     }
 
     pub fn at(&self) -> &str {
         match self {
-            Context::CheckRun { completed_at, .. } => word(completed_at),
-            Context::StatusContext { created_at, .. } => word(created_at),
+            Context::CheckRun { completed_at, .. } => word(completed_at.as_deref()),
+            Context::StatusContext { created_at, .. } => word(created_at.as_deref()),
         }
     }
 
     pub fn description(&self) -> &str {
         match self {
             Context::CheckRun { .. } => "",
-            Context::StatusContext { description, .. } => word(description),
+            Context::StatusContext { description, .. } => word(description.as_deref()),
         }
     }
 
@@ -311,6 +322,13 @@ pub struct HeadCommit {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct PullFlags {
+    pub is_draft: bool,
+    pub is_cross_repository: bool,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Pull {
     pub number: u64,
     pub title: String,
@@ -320,7 +338,8 @@ pub struct Pull {
     pub head_ref_name: String,
     pub base_ref_name: String,
     pub head_ref_oid: String,
-    pub is_draft: bool,
+    #[serde(flatten)]
+    pub flags: PullFlags,
     pub merged: bool,
     #[serde(deserialize_with = "Option::deserialize")]
     pub merged_at: Option<String>,
@@ -328,7 +347,6 @@ pub struct Pull {
     pub merge_commit: Option<Commit>,
     #[serde(deserialize_with = "Option::deserialize")]
     pub merged_by: Option<Login>,
-    pub is_cross_repository: bool,
     #[serde(deserialize_with = "Option::deserialize")]
     pub head_ref: Option<Branch>,
     pub closed: bool,

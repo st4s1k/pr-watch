@@ -257,7 +257,7 @@ impl Watcher {
 
     pub async fn check_now(&self) -> Value {
         if self.off.load(Ordering::SeqCst) {
-            return self.answer(false, "shut down: Power on first");
+            return Self::answer(false, "shut down: Power on first");
         }
         let mut ended = self.ended.subscribe();
         let target = self.mark().begun + 1;
@@ -265,8 +265,8 @@ impl Watcher {
         self.wake.notify_one();
         match tokio::time::timeout(answer_within(), ended.wait_for(|count| *count >= target)).await
         {
-            Err(_) => return self.answer(true, "Check still running: its result shows in Recent"),
-            Ok(Err(_)) => return self.answer(false, "PR Watch is stopping"),
+            Err(_) => return Self::answer(true, "Check still running: its result shows in Recent"),
+            Ok(Err(_)) => return Self::answer(false, "PR Watch is stopping"),
             Ok(Ok(_)) => {}
         }
         let (said, ok) = self
@@ -274,7 +274,7 @@ impl Watcher {
             .last
             .as_ref()
             .map_or((String::new(), false), |(_, said, ok)| (said.clone(), *ok));
-        self.answer(ok, &said)
+        Self::answer(ok, &said)
     }
 
     pub async fn act(&self, button: LoopButton) -> Value {
@@ -283,13 +283,13 @@ impl Watcher {
             LoopButton::Shutdown => {
                 self.off.store(true, Ordering::SeqCst);
                 self.asked.store(false, Ordering::SeqCst);
-                self.kept(Power::of(&self.state_dir).set(false), "shut down")
+                Self::kept(Power::of(&self.state_dir).set(false), "shut down")
             }
             LoopButton::Reopen if self.off.load(Ordering::SeqCst) => {
-                self.answer(true, "stays shut down: Power on starts it")
+                Self::answer(true, "stays shut down: Power on starts it")
             }
             LoopButton::PowerOn | LoopButton::Reopen => self.power_on(),
-            LoopButton::Status => self.answer(true, "status"),
+            LoopButton::Status => Self::answer(true, "status"),
         }
     }
 
@@ -300,17 +300,17 @@ impl Watcher {
             self.asked.store(true, Ordering::SeqCst);
         }
         self.wake.notify_one();
-        self.kept(Power::of(&self.state_dir).set(true), "powered on")
+        Self::kept(Power::of(&self.state_dir).set(true), "powered on")
     }
 
-    fn kept(&self, saved: Result<(), prw_core::wire::Failure>, said: &str) -> Value {
+    fn kept(saved: Result<(), prw_core::wire::Failure>, said: &str) -> Value {
         match saved {
-            Ok(()) => self.answer(true, said),
-            Err(why) => self.answer(false, &why.line),
+            Ok(()) => Self::answer(true, said),
+            Err(why) => Self::answer(false, &why.line),
         }
     }
 
-    fn answer(&self, ok: bool, message: &str) -> Value {
+    fn answer(ok: bool, message: &str) -> Value {
         json!({"ok": ok, "message": message})
     }
 

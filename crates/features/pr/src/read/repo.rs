@@ -80,7 +80,7 @@ fn hide_old_notes(
 pub struct Repo<'a> {
     reads: &'a dyn PrReads,
     writes: &'a dyn PrWrites,
-    repo: &'a settings::Repo,
+    target: &'a settings::Repo,
     limit: Duration,
 }
 
@@ -88,13 +88,13 @@ impl<'a> Repo<'a> {
     pub fn new(
         reads: &'a dyn PrReads,
         writes: &'a dyn PrWrites,
-        repo: &'a settings::Repo,
+        target: &'a settings::Repo,
         limit: Duration,
     ) -> Repo<'a> {
         Repo {
             reads,
             writes,
-            repo,
+            target,
             limit,
         }
     }
@@ -117,7 +117,7 @@ impl<'a> Repo<'a> {
         began: Instant,
         calls: &mut Vec<Call>,
     ) -> Result<Got, Error> {
-        let (reads, repo, limit) = (self.reads, self.repo, self.limit);
+        let (reads, repo, limit) = (self.reads, self.target, self.limit);
         let mut ask = |name: String, asked: Ask| -> Result<String, Error> {
             let left = limit.saturating_sub(began.elapsed());
             let start = clock::wall_ms();

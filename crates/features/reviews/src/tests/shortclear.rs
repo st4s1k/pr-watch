@@ -2,7 +2,7 @@ use super::*;
 use crate::sessionworld::{World, KEY};
 use prw_core::github::{Why, Wrote};
 use prw_core::prwrites::MockPrWrites;
-use prw_pr::picture::{Checks, Picture};
+use prw_pr::picture::{Checks, MainDiff, Picture};
 
 const KEPT: &str = r#"{"id":"7001","run":1}"#;
 
@@ -25,7 +25,10 @@ fn shown(world: &World, picture: Picture) {
 
 fn checks(failing: u32, pending: u32) -> Picture {
     Picture {
-        conflicts: true,
+        main_diff: MainDiff {
+            conflicts: true,
+            ..MainDiff::default()
+        },
         checks: Checks {
             failing,
             pending,
@@ -64,7 +67,10 @@ fn the_conflict_comment_goes_once_the_conflict_is_gone_and_stays_while_it_holds(
     shown(
         &world,
         Picture {
-            conflicts: true,
+            main_diff: MainDiff {
+                conflicts: true,
+                ..MainDiff::default()
+            },
             ..Picture::default()
         },
     );

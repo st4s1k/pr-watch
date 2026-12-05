@@ -22,7 +22,7 @@ fn picture(mergeable: &str) -> Picture {
 fn unknown_mergeable_is_unsure() {
     let read = |answer| {
         let picture = picture(answer);
-        (picture.unsure, picture.conflicts)
+        (picture.flags.unsure, picture.main_diff.conflicts)
     };
     assert_eq!(read("UNKNOWN"), (true, false));
     assert_eq!(read("MERGEABLE"), (false, false));
@@ -44,12 +44,12 @@ fn a_node_with_no_mergeable_or_no_head_is_an_error() {
 fn conflicts_after(answer: &str) -> bool {
     let picture = picture(answer);
     let mut earlier = picture.clone();
-    earlier.conflicts = true;
+    earlier.main_diff.conflicts = true;
     let mut repos = Repos::default();
     repos.before.insert(picture.key.clone(), earlier);
     repos.found.push(picture);
     repos.keep_conflicts();
-    repos.found[0].conflicts
+    repos.found[0].main_diff.conflicts
 }
 
 #[test]

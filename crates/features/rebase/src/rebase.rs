@@ -71,7 +71,7 @@ impl Rebase<'_> {
         let under = match (under, built_on) {
             (Some(one), _) => Some(one),
             (None, None) if self.picture.base == git.default_branch(self.folder) => {
-                if self.picture.conflicts {
+                if self.picture.main_diff.conflicts {
                     Under::squashed(self)?
                 } else {
                     None

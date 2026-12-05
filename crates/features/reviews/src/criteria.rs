@@ -28,7 +28,7 @@ pub struct Row {
 }
 
 impl Row {
-    fn is_zero(line: &u32) -> bool {
+    fn is_zero<T: PartialEq<u32>>(line: &T) -> bool {
         *line == 0
     }
 

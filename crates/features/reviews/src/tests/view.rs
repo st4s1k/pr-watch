@@ -27,10 +27,14 @@ fn background(conn: &mut store::Connection, reg: &Registry, dir: &std::path::Pat
         state_dir: &state_dir,
         reg,
         now: BEGAN,
-        auto_fix: true,
-        auto_push: true,
-        auto_merge: false,
-        auto_rebase: false,
+        auto_work: prw_core::check::AutoWork {
+            fix: true,
+            push: true,
+        },
+        auto_branch: prw_core::check::AutoBranch {
+            merge: false,
+            rebase: false,
+        },
     };
     let (sessions, programs) = (
         prw_core::sessions::MockSessions::new(),

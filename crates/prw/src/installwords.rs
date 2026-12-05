@@ -67,9 +67,11 @@ impl InstallWords<'_> {
         let repos = args.all("--repo");
         let ask = Install {
             dry: args.has("--dry-run"),
-            skills: args.has("--skills"),
-            force: args.has("--force"),
-            ticket_workflow: args.has("--ticket-workflow"),
+            skills: prw_install::SkillChoice {
+                review: args.has("--skills"),
+                force: args.has("--force"),
+                ticket_workflow: args.has("--ticket-workflow"),
+            },
             session_list: args.has("--session-list"),
             host: args.flag("--host").unwrap_or(""),
             repos: &repos,

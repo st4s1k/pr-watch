@@ -20,7 +20,10 @@ fn a_clean_pr_into_main_has_no_base_pr() {
 #[test]
 fn a_conflicting_pr_says_so_before_the_merge_state() {
     let pic = Picture {
-        conflicts: true,
+        main_diff: prw_pr::picture::MainDiff {
+            conflicts: true,
+            ..Default::default()
+        },
         merge_state: "DIRTY".into(),
         ..pic()
     };
@@ -32,7 +35,10 @@ fn a_conflicting_pr_says_so_before_the_merge_state() {
 #[test]
 fn a_conflict_left_from_an_older_read_does_not_hide_githubs_clean_answer() {
     let pic = Picture {
-        conflicts: true,
+        main_diff: prw_pr::picture::MainDiff {
+            conflicts: true,
+            ..Default::default()
+        },
         merge_state: "CLEAN".into(),
         ..pic()
     };
@@ -42,7 +48,10 @@ fn a_conflict_left_from_an_older_read_does_not_hide_githubs_clean_answer() {
 #[test]
 fn a_merge_state_github_still_computes_says_unknown() {
     let pic = Picture {
-        conflicts: true,
+        main_diff: prw_pr::picture::MainDiff {
+            conflicts: true,
+            ..Default::default()
+        },
         merge_state: "UNKNOWN".into(),
         ..pic()
     };

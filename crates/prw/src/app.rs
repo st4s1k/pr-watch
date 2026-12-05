@@ -204,7 +204,7 @@ impl App {
             Action::Tickets => Words { app, args }.tickets(),
             Action::Claims => TicketWords { app, args }.claims(),
             Action::Ticket(said) => TicketWords { app, args }.run(said),
-            Action::NotifyTest => SettingsWords::notify_test(),
+            Action::NotifyTest => Ok(SettingsWords::notify_test()),
             Action::AutoReviewHours(said) => SettingsWords {
                 state_dir: app.state_dir(),
                 args,
@@ -220,11 +220,11 @@ impl App {
                 args,
             }
             .config(key),
-            Action::Rules => SettingsWords {
+            Action::Rules => Ok(SettingsWords {
                 state_dir: app.state_dir(),
                 args,
             }
-            .rules(),
+            .rules()),
             Action::InstallOldFiles => InstallWords { app, args }.old_files(),
             Action::InstallSwitch => InstallWords { app, args }.switch(),
             Action::Install => InstallWords { app, args }.install(),

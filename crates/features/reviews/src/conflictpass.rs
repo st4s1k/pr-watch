@@ -95,7 +95,7 @@ impl<'a> ConflictPass<'a> {
         "PR {number} has no conflict with main now: stop with `prw review conflict-end {} {number} --none`.\n",
         repo.name
     );
-        if !picture.conflicts {
+        if !picture.main_diff.conflicts {
             return Ok(stop);
         }
         let git = self.git;

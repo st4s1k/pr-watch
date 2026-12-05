@@ -150,7 +150,7 @@ impl PrwCall<'_> {
     fn job(&self) -> Result<(), Error> {
         let call = self.call;
         match self.args.get(4) {
-            Some(file) if call.limits.is_own_scratchpad(file, &call.cwd, call.session) => Ok(()),
+            Some(file) if crate::limits::Limits::is_own_scratchpad(file, &call.cwd, call.session) => Ok(()),
             _ => Err("prw read job writes only into your session's scratchpad: prw read job <repo> <job-id> <scratchpad>/<job-id>.log".into()),
         }
     }
@@ -158,7 +158,7 @@ impl PrwCall<'_> {
     fn save(&self) -> Result<(), Error> {
         let call = self.call;
         match self.args.get(5) {
-            Some(file) if call.limits.is_own_scratchpad(file, &call.cwd, call.session) => Ok(()),
+            Some(file) if crate::limits::Limits::is_own_scratchpad(file, &call.cwd, call.session) => Ok(()),
             _ => Err("prw read save writes only into your session's scratchpad: prw read save <repo> <pr> <path> <scratchpad>/<name>".into()),
         }
     }

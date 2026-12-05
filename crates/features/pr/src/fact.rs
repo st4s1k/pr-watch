@@ -78,35 +78,35 @@ impl Fact {
             return Fact::Closed;
         }
         if !p.mine {
-            return if p.pass_active && !p.reviewed() {
+            return if p.pass.active && !p.reviewed() {
                 Fact::Unreviewed
             } else {
                 Fact::Level
             };
         }
-        if p.conflicts {
+        if p.main_diff.conflicts {
             Fact::Conflicts
-        } else if p.staged_fixes {
-            if p.staged_unread {
+        } else if p.staged.fixes {
+            if p.staged.unread {
                 Fact::StagedUnread
-            } else if p.hold_push {
+            } else if p.staged.hold_push {
                 Fact::StagedHeld
             } else {
                 Fact::StagedPush
             }
-        } else if p.behind_main {
+        } else if p.main_diff.behind_main {
             Fact::Behind
-        } else if p.change_asked {
+        } else if p.talk.change_asked {
             Fact::ChangeAsked
-        } else if p.checks.failing > 0 && !p.rerun_due && !p.main_red {
+        } else if p.checks.failing > 0 && !p.check_flags.rerun_due && !p.check_flags.main_red {
             Fact::ChecksRed
-        } else if p.debate_unread {
+        } else if p.talk.debate_unread {
             Fact::Answered
         } else if p.findings > 0 || p.teammate_comments > 0 || p.handed > 0 {
             Fact::Findings
-        } else if !p.reviewed() && (p.pass_active || p.pass_coming) {
+        } else if !p.reviewed() && (p.pass.active || p.pass.coming) {
             Fact::Unreviewed
-        } else if p.ready_to_merge() && !p.hold_merge {
+        } else if p.ready_to_merge() && !p.merge_flags.hold {
             Fact::ReadyToMerge
         } else {
             Fact::Level

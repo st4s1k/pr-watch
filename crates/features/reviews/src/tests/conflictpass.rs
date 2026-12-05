@@ -21,7 +21,10 @@ fn orders() -> Repo {
 fn in_conflict(w: &World, conflicts: bool) {
     w.picture(&Picture {
         key: KEY.into(),
-        conflicts,
+        main_diff: prw_pr::picture::MainDiff {
+            conflicts,
+            ..Default::default()
+        },
         base: "main".into(),
         branch: "feature".into(),
         head: "h301aaaaaaaaaaaa".into(),

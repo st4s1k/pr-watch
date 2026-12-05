@@ -29,7 +29,7 @@ impl<'a> MergeLine<'a> {
         let card = self.card;
         let pic = &card.pic;
         let rows = [
-            (pic.draft, "waits: it is a draft".to_string()),
+            (pic.flags.draft, "waits: it is a draft".to_string()),
             (
                 card.review.waits(),
                 "waits for its private review".to_string(),
@@ -54,8 +54,11 @@ impl<'a> MergeLine<'a> {
                 "waits: changes requested".to_string(),
             ),
             (pic.approvals == 0, "waits for an approval".to_string()),
-            (pic.conflicts, "waits: it conflicts with main".to_string()),
-            (pic.behind_main, "waits: behind main".to_string()),
+            (
+                pic.main_diff.conflicts,
+                "waits: it conflicts with main".to_string(),
+            ),
+            (pic.main_diff.behind_main, "waits: behind main".to_string()),
             (pic.checks.failing > 0, "waits: a check failed".to_string()),
             (pic.checks.pending > 0, "waits for checks".to_string()),
             (pic.merge_state == "BLOCKED", blocked(pic)),

@@ -213,7 +213,7 @@ impl ReviewQueue<'_> {
     }
 
     fn lines<'p>(&self, prs: &[Pr<'p>]) -> Vec<Line<'p>> {
-        let waiting = self.waiting(prs);
+        let waiting = Self::waiting(prs);
         let mut top = [0_i64; 2];
         for line in &waiting {
             let at = usize::from(line.mine);
@@ -281,7 +281,7 @@ impl ReviewQueue<'_> {
         Line::new(Cow::Owned(stub), yours, true, true)
     }
 
-    fn waiting<'p>(&self, prs: &[Pr<'p>]) -> Vec<Line<'p>> {
+    fn waiting<'p>(prs: &[Pr<'p>]) -> Vec<Line<'p>> {
         let mut lines = Vec::new();
         for mine in [false, true] {
             let group: Vec<&Value> = prs

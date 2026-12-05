@@ -63,7 +63,7 @@ impl Week {
         }
     }
 
-    fn curve(&self, call: impl Fn(f64) -> f64) -> Vec<Point> {
+    fn curve(call: impl Fn(f64) -> f64) -> Vec<Point> {
         (0..=(100.0 / LOOK).to_i32().unwrap_or_default())
             .map(|step| {
                 let x = f64::from(step) * LOOK;
@@ -173,11 +173,11 @@ impl Drawn<'_> {
     fn view(&self, pick: Pick, window: (f64, f64), xticks: &[Value], texts: &[String]) -> Value {
         let (low, high) = window;
         let week = self.week;
-        let budget = scaled(&week.curve(|x| week.line(x)), low, high);
+        let budget = scaled(&Week::curve(|x| week.line(x)), low, high);
         let used = scaled(&self.series, low, high);
         let resume = week
             .resume
-            .then(|| scaled(&week.curve(|x| week.go_on(x)), low, high));
+            .then(|| scaled(&Week::curve(|x| week.go_on(x)), low, high));
         let zig = self.zig.as_ref().map(|zig| scaled(&zig.path, low, high));
         let shown: Vec<f64> = [Some(&budget), Some(&used), resume.as_ref(), zig.as_ref()]
             .into_iter()
@@ -259,7 +259,7 @@ impl Facts<'_> {
         let out = zig.as_ref().and_then(|zig| zig.out);
         let caught = (used > week.line(here.0))
             .then(|| {
-                week.curve(|x| week.line(x))
+                Week::curve(|x| week.line(x))
                     .into_iter()
                     .find(|(x, line)| *x > here.0 && *line >= used)
             })

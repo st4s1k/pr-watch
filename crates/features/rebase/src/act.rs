@@ -62,9 +62,9 @@ impl Act {
         let held =
             prw_sessions::record::Record::of_pr(ctx.conn, key).map_err(prw_core::wire::usage)?;
         if !picture.mine
-            || !picture.behind_main
-            || picture.conflicts
-            || picture.staged_fixes
+            || !picture.main_diff.behind_main
+            || picture.main_diff.conflicts
+            || picture.staged.fixes
             || held.is_some()
         {
             return Ok(None);

@@ -29,7 +29,7 @@ impl<'a> Undo<'a> {
         )
     }
 
-    fn mark(now: &Option<Vec<u8>>, back: &Option<Vec<u8>>) -> String {
+    fn mark(now: Option<&[u8]>, back: Option<&[u8]>) -> String {
         let mut hasher = DefaultHasher::new();
         (now, back).hash(&mut hasher);
         format!("{:016x}", hasher.finish())
@@ -98,7 +98,7 @@ impl<'a> Undo<'a> {
             .ok()
             .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
             .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(0));
-        let said = json!({"at": clock::stamp(at), "by": self.saved_by(at), "mark": Self::mark(&now_text, &back_text)});
+        let said = json!({"at": clock::stamp(at), "by": self.saved_by(at), "mark": Self::mark(now_text.as_deref(), back_text.as_deref())});
         let with = |more: Value| {
             let mut all = said.clone();
             all.as_object_mut()
@@ -152,7 +152,7 @@ impl<'a> Undo<'a> {
         };
         if request["mark"]
             .as_str()
-            .is_some_and(|given| given != Self::mark(&now_text, &back_text))
+            .is_some_and(|given| given != Self::mark(now_text.as_deref(), back_text.as_deref()))
         {
             return json!({"ok": false, "message": "Settings changed since Undo opened: nothing restored. Open it again."});
         }

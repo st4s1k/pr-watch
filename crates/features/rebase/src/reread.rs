@@ -85,7 +85,15 @@ impl Reread<'_> {
             return Ok(());
         }
         let settings = Settings::of(state_dir);
-        let due = Said::due(ctx.conn, ctx.reg, PR, key, ctx.auto_fix, &settings, ctx.now)?;
+        let due = Said::due(
+            ctx.conn,
+            ctx.reg,
+            PR,
+            key,
+            ctx.auto_work.fix,
+            &settings,
+            ctx.now,
+        )?;
         let Some((kept, def)) = due else {
             return Ok(());
         };

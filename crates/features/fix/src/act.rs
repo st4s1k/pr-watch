@@ -273,7 +273,7 @@ impl Act {
         let working = prw_sessions::record::Record::of_pr(ctx.conn, key)
             .map_err(usage)?
             .is_some_and(|session| session.state != "idle");
-        if working || picture.staged_fixes {
+        if working || picture.staged.fixes {
             return Ok(());
         }
         if let Some(who) = Claim::held(ctx.conn, key)? {

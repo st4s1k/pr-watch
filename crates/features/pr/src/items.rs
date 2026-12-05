@@ -50,6 +50,7 @@ impl<'a> PrItem<'a> {
         }
     }
 
+    #[must_use]
     pub fn of_kind(mut self, kind: Option<&'a str>) -> PrItem<'a> {
         self.kind = kind;
         self

@@ -31,14 +31,18 @@ pub(crate) struct Group {
     pub items: Vec<Item>,
 }
 
+struct Flags {
+    takes: bool,
+    watch: bool,
+    none: bool,
+}
+
 struct Context {
     repo: String,
     name: String,
     id: String,
-    takes: bool,
     nobody: String,
-    watch: bool,
-    none: bool,
+    flags: Flags,
     live: String,
     live_id: String,
     solver: String,
@@ -119,10 +123,12 @@ impl<'a> Groups<'a> {
                 short(name, repo)
             },
             id: text(&tell["session"]).to_string(),
-            takes,
             nobody,
-            watch: self.watch_moves(),
-            none: self.no_session() && !self.yours(),
+            flags: Flags {
+                takes,
+                watch: self.watch_moves(),
+                none: self.no_session() && !self.yours(),
+            },
             live: if fix.is_empty() {
                 String::new()
             } else {
@@ -223,15 +229,15 @@ impl<'a> Groups<'a> {
             && (works || solves || (item.kind == "check" && c.checks))
         {
             session(&c.live, &c.live_id)
-        } else if !has && c.none && (works || solves) {
+        } else if !has && c.flags.none && (works || solves) {
             nobody("amber")
-        } else if !has && c.takes && works {
+        } else if !has && c.flags.takes && works {
             session(&c.name, &c.id)
         } else if !has && solves {
             session(&c.solver, &c.solver_id)
         } else if !has && item.kind == "change" {
             nobody("amber")
-        } else if !has && item.kind == "conflict" && c.watch {
+        } else if !has && item.kind == "conflict" && c.flags.watch {
             plain("prwatch", "PR Watch", "blue")
         } else {
             plain("you", "You", "amber")

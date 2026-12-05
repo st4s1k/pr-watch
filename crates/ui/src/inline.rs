@@ -33,7 +33,7 @@ pub struct InlineText;
 
 impl InlineText {
     pub fn draw(ui: &mut Ui, pieces: &[Piece], colour: Color32) -> Response {
-        let t = theme::tokens(ui.ctx());
+        let tokens = theme::tokens(ui.ctx());
         let max_width = ui.available_width().max(theme::BODY);
         let regular_font = theme::regular(theme::BODY);
         let bold_font = theme::semibold(theme::BODY);
@@ -80,7 +80,7 @@ impl InlineText {
                         let rect = Rect::from_min_size(Pos2::new(x, y), egui::vec2(pill_w, pill_h));
                         placed.push(Placed::Pill {
                             rect,
-                            fill: t.raised,
+                            fill: tokens.raised,
                         });
                         placed.push(Placed::Galley {
                             pos: Pos2::new(x + theme::CODE_PAD_X, y + theme::CODE_PAD_Y),
@@ -107,7 +107,7 @@ impl InlineText {
                         let rect = Rect::from_min_size(Pos2::new(0.0, y), egui::vec2(box_w, box_h));
                         placed.push(Placed::Pill {
                             rect,
-                            fill: t.raised,
+                            fill: tokens.raised,
                         });
                         placed.push(Placed::Galley {
                             pos: Pos2::new(theme::CODE_PAD_X, y + theme::CODE_PAD_Y),
@@ -139,10 +139,10 @@ impl InlineText {
                             let single =
                                 ui.painter()
                                     .layout_no_wrap(token.to_owned(), font.clone(), colour);
-                            let w = single.size().x;
-                            let h = single.size().y + theme::CODE_PAD_Y + theme::CODE_PAD_Y;
+                            let width = single.size().x;
+                            let height = single.size().y + theme::CODE_PAD_Y + theme::CODE_PAD_Y;
 
-                            if x > 0.0 && x + w > max_width {
+                            if x > 0.0 && x + width > max_width {
                                 y += row_h + theme::INLINE_LINE_GAP;
                                 x = 0.0;
                                 row_h = base_line_h;
@@ -151,14 +151,14 @@ impl InlineText {
                                 }
                             }
 
-                            if w <= max_width {
+                            if width <= max_width {
                                 placed.push(Placed::Galley {
                                     pos: Pos2::new(x, y + theme::CODE_PAD_Y),
                                     galley: single,
                                     colour,
                                 });
-                                x += w;
-                                row_h = row_h.max(h);
+                                x += width;
+                                row_h = row_h.max(height);
                                 max_x = max_x.max(x);
                             } else {
                                 let mut job = LayoutJob::single_section(

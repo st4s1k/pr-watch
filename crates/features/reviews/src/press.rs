@@ -104,7 +104,7 @@ impl<'a> Press<'a> {
         let Some(picture) = ctx.picture(&key).ok().filter(|_| open) else {
             return Err(Said::no(format!("{toast} is not an open PR")));
         };
-        if picture.draft && !picture.mine {
+        if picture.flags.draft && !picture.mine {
             return Err(Said::no(format!(
                 "{toast} is a draft: nothing to review yet"
             )));

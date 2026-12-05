@@ -296,7 +296,7 @@ impl ReadCall<'_> {
                 && LOOK_ONLY.iter().any(|path| expand(path) == expand(arg));
             far && !look
                 && !limits.may_read(arg, cwd)
-                && !limits.is_own_tool_output(arg, cwd, *session)
+                && !crate::limits::Limits::is_own_tool_output(arg, cwd, *session)
         });
         match outside {
             Some(path) => Err(limits.outside_read(path, cwd)),

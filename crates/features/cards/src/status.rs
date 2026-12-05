@@ -20,13 +20,17 @@ use crate::team::Team;
 use crate::turn::Turn;
 
 fn behind_main(pic: &Picture) -> Value {
-    if !(pic.behind_main || pic.conflicts || pic.stale_main_red() || pic.behind_by > 0) {
+    if !(pic.main_diff.behind_main
+        || pic.main_diff.conflicts
+        || pic.stale_main_red()
+        || pic.behind_by > 0)
+    {
         return Value::Null;
     }
     let some = |text: &str| (!text.is_empty()).then_some(text.to_string());
     json!({
         "branch": pic.base, "main": some(&pic.tip).filter(|_| pic.base_pr == 0), "forked": some(&pic.forked),
-        "behind": pic.behind_by, "pr": (pic.base_pr > 0).then_some(pic.base_pr), "conflicts": pic.conflicts,
+        "behind": pic.behind_by, "pr": (pic.base_pr > 0).then_some(pic.base_pr), "conflicts": pic.main_diff.conflicts,
         "onMain": !pic.base.is_empty() && pic.base == pic.main,
     })
 }
@@ -139,7 +143,7 @@ impl<'a> Shown<'a> {
         };
         json!({
             "repo": card.repo, "number": card.number, "title": pic.title, "url": url, "branch": pic.branch,
-            "head": pic.head, "lines": pic.size, "draft": pic.draft, "author": pic.author, "authorName": card.author_name,
+            "head": pic.head, "lines": pic.size, "draft": pic.flags.draft, "author": pic.author, "authorName": card.author_name,
             "ticket": (!pic.ticket.is_empty()).then_some(&pic.ticket),
             "ci": {"state": ci, "failing": card.failing_checks(), "pending": pic.checks.pending, "passed": pic.checks.passed},
             "behindMain": behind_main(pic), "rebase": card.push.rebase_part(&pic.head),
@@ -178,7 +182,7 @@ impl<'a> Shown<'a> {
             "commits": (pic.commits > 0).then_some(pic.commits),
             "review": self.review_part(&card.items.listed()), "current": pic.reviewed(), "edited": false,
             "changedSince": (!card.review.changed_since.is_empty()).then_some(&card.review.changed_since), "startsByItself": by_itself, "ready": Ready::new(card).json(),
-            "thread": {"owners": [], "tell": null}, "calls": card.calls(), "handed": card.items.handed(), "unpushed": null, "staged": pic.staged_fixes,
+            "thread": {"owners": [], "tell": null}, "calls": card.calls(), "handed": card.items.handed(), "unpushed": null, "staged": pic.staged.fixes,
             "endedFix": card.ended_fixes.iter().map(|fix| json!({
                 "id": fix.id,
                 "endedAt": (fix.ended_at > 0).then(|| clock::stamp(fix.ended_at)),

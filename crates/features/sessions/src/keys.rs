@@ -15,7 +15,7 @@ pub struct Keys<'a> {
 
 impl Keys<'_> {
     fn write(&self, session: &Record, data: &Value) -> Option<PathBuf> {
-        let keys = self.keys(session, data)?;
+        let keys = Self::keys(session, data)?;
         let file = self.state_dir.session_keys(&session.id);
         let text = keys.join("\n") + "\n";
         if fs::read_to_string(&file).ok().as_deref() != Some(text.as_str()) {
@@ -25,7 +25,7 @@ impl Keys<'_> {
         Some(file)
     }
 
-    fn keys(&self, session: &Record, data: &Value) -> Option<Vec<String>> {
+    fn keys(session: &Record, data: &Value) -> Option<Vec<String>> {
         (session.kind.on_ticket() && !session.key.is_empty())
             .then(|| Keys::keys_of(&session.key, data))
     }

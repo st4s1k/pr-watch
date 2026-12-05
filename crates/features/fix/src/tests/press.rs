@@ -9,9 +9,13 @@ use crate::world::{picture, Mocks, World, KEY, NOW};
 use super::*;
 
 fn draft(name: &str) -> World {
+    let base = picture();
     let card = Picture {
-        draft: true,
-        ..picture()
+        flags: prw_pr::picture::PrFlags {
+            draft: true,
+            ..base.flags
+        },
+        ..base
     };
     World::holding(name, Pr::Draft, card)
 }
@@ -39,7 +43,7 @@ fn mark_ready_marks_the_pr_ready_once_and_clears_the_draft() {
 
     assert!(done, "{line}");
     assert_eq!(line, "orders #167: marked ready on GitHub");
-    assert!(!world.picture().draft);
+    assert!(!world.picture().flags.draft);
     assert_ne!(world.state(), Pr::Draft);
 }
 
@@ -57,7 +61,7 @@ fn a_refused_mark_ready_keeps_the_draft_and_says_why() {
 
     assert!(!done);
     assert_eq!(line, "orders #167: you may not");
-    assert!(world.picture().draft);
+    assert!(world.picture().flags.draft);
     assert_eq!(world.state(), Pr::Draft);
 }
 

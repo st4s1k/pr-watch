@@ -34,7 +34,7 @@ impl YourCall<'_> {
         PrEvent::between(table, from, Pr::YourCall.id(), Who::App).is_some()
     }
 
-    fn refused_unless_a_row(&self, ctx: &Ctx, pr: &PullRequest) -> Result<(), Failure> {
+    fn refused_unless_a_row(ctx: &Ctx, pr: &PullRequest) -> Result<(), Failure> {
         if Self::has_a_row(ctx.table()?, pr.id()) {
             return Ok(());
         }
@@ -75,7 +75,7 @@ impl YourCall<'_> {
             Some(Pr::YourCall) => {
                 let because = format!("{}; the read found: {words}", self.because);
                 let answer = if self.job.is_empty() {
-                    self.refused_unless_a_row(ctx, &pr)?;
+                    Self::refused_unless_a_row(ctx, &pr)?;
                     let mut moved = pr.enter(ctx, Pr::YourCall, Who::App, &because)?;
                     PullRequest::take_waiting(ctx, self.key, &mut moved)?;
                     Self::note_the_fact(ctx, self.key, world.unsaved > 0)?;

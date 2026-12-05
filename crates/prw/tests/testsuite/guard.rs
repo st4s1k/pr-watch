@@ -724,10 +724,10 @@ fn every_skill_a_shipped_skill_says_to_read_first_is_on_its_kinds_list() {
 
 #[test]
 fn a_fix_sessions_old_word_passes_the_guard_so_prw_names_the_new_one() {
+    const NEW: &str = "use prw settled <id> <outcome>: fixed, no-code, no-change or not-mine";
     let (s, folder) = world();
     let fix = limits("fix", &folder, &[]);
     let review = limits("review", &folder, &[]);
-    const NEW: &str = "use prw settled <id> <outcome>: fixed, no-code, no-change or not-mine";
 
     for (old, rest, says) in [
         (

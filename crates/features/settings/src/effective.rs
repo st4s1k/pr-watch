@@ -37,7 +37,7 @@ struct Layer {
 }
 
 struct Repo {
-    repo: String,
+    full: String,
     name: String,
     host: String,
     entry: Value,
@@ -64,18 +64,18 @@ fn repos(config: &Value) -> Vec<Repo> {
         .flatten()
         .filter(|entry| entry.is_object() && text(&entry["repo"]).contains('/'))
         .map(|entry| {
-            let repo = text(&entry["repo"]);
+            let full = text(&entry["repo"]);
             let named = text(&entry["name"]);
             Repo {
                 name: if named.is_empty() {
-                    repo.rsplit('/').next().unwrap_or("").to_string()
+                    full.rsplit('/').next().unwrap_or("").to_string()
                 } else {
                     named
                 },
                 host: Some(text(&entry["host"]))
                     .filter(|h| !h.is_empty())
                     .unwrap_or_else(|| host.clone()),
-                repo,
+                full,
                 entry: entry.clone(),
             }
         })
@@ -84,9 +84,9 @@ fn repos(config: &Value) -> Vec<Repo> {
 
 fn rule_repo(given: &str, repo: &Repo) -> bool {
     let given = given.trim().to_lowercase();
-    given == repo.repo.to_lowercase()
+    given == repo.full.to_lowercase()
         || given == repo.name.to_lowercase()
-        || given == format!("{}/{}", repo.host, repo.repo).to_lowercase()
+        || given == format!("{}/{}", repo.host, repo.full).to_lowercase()
 }
 
 fn groups_of(config: &Value, login: &str) -> BTreeSet<String> {

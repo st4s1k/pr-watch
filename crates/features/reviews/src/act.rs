@@ -174,7 +174,7 @@ impl Act {
         pr.is_open()
             && ctx
                 .picture(key)
-                .is_ok_and(|p| p.mine || (!p.draft && !pr.is_held()))
+                .is_ok_and(|p| p.mine || (!p.flags.draft && !pr.is_held()))
     }
 
     pub(crate) fn by_itself(ctx: &Ctx, state_dir: &StateDir, rules: &Rules, key: &str) -> bool {
@@ -266,8 +266,8 @@ impl Act {
         }
         let picture = ctx.picture(key)?;
         let out_of_date = Self::text_or_sources_changed(ctx, key)
-            || picture.staged_unread
-            || picture.debate_unread;
+            || picture.staged.unread
+            || picture.talk.debate_unread;
         let told = picture.told();
         let news = told.names();
         if !out_of_date

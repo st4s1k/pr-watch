@@ -70,10 +70,14 @@ fn read_with(
         state_dir: &state_dir,
         reg: &reg,
         now: BEGAN + 100 * 60,
-        auto_fix: true,
-        auto_push: true,
-        auto_merge: false,
-        auto_rebase: false,
+        auto_work: prw_core::check::AutoWork {
+            fix: true,
+            push: true,
+        },
+        auto_branch: prw_core::check::AutoBranch {
+            merge: false,
+            rebase: false,
+        },
     };
     let pr = PullRequest::load(&ctx, KEY).unwrap();
     let found = read(&pr, &ctx).unwrap();
@@ -140,7 +144,12 @@ fn case_2_behind_main_names_the_idle_fix_session_in_its_folder_and_moves_nothing
         in_folder: Some("fix session f-3".into()),
         ..World::default()
     };
-    let found = read_again("case2", Pr::BehindMain, |p| p.behind_main = true, &world);
+    let found = read_again(
+        "case2",
+        Pr::BehindMain,
+        |p| p.main_diff.behind_main = true,
+        &world,
+    );
     assert_eq!(found.to, None);
     assert_eq!(found.words, "fix session f-3 is in its folder");
 }
@@ -166,7 +175,12 @@ fn case_4_names_the_stopped_rebase_head_and_github_s_head() {
         unsaved: 2,
         ..World::default()
     };
-    let found = read_again("case4", Pr::BehindMain, |p| p.behind_main = true, &world);
+    let found = read_again(
+        "case4",
+        Pr::BehindMain,
+        |p| p.main_diff.behind_main = true,
+        &world,
+    );
     assert!(found
         .words
         .contains("a rebase is stopped there from abc1234, GitHub's head is def5678"));
@@ -223,7 +237,7 @@ fn before_your_call_github_s_other_state_is_taken_instead() {
     let found = before_again(
         "before-other",
         Pr::Fixing,
-        |p| p.behind_main = true,
+        |p| p.main_diff.behind_main = true,
         &died(),
     );
     assert_eq!(found.to, Some(Pr::BehindMain));
@@ -289,7 +303,7 @@ fn behind_main_on_an_unsure_read_takes_no_pick() {
         Pr::BehindMain,
         |p| {
             nothing_open(p);
-            p.unsure = true;
+            p.flags.unsure = true;
         },
         &died(),
     );

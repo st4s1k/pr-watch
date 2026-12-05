@@ -64,7 +64,7 @@ impl Branch<'_> {
         {
             return Self::said(200, true, format!("{branch} is already deleted"));
         }
-        if picture.fork {
+        if picture.branch_state.fork {
             return Self::said(
                 409,
                 false,

@@ -226,7 +226,7 @@ impl Stages<'_> {
                 text(row, "label"),
             );
             let app = text(row, "kind") == "app";
-            let mut shown = json!({"label": label, "words": self.words(row), "time": when(text(row, "last"), self.at),
+            let mut shown = json!({"label": label, "words": Self::words(row), "time": when(text(row, "last"), self.at),
                 "detail": join([when(text(row, "last"), self.at), text(row, "by").into(), text(row, "why").into()], " · "),
                 "rounds": self.rounds(row)});
             match rows.last_mut() {
@@ -276,7 +276,7 @@ impl Stages<'_> {
             .collect::<Vec<_>>())
     }
 
-    fn words(&self, row: &Value) -> String {
+    fn words(row: &Value) -> String {
         let count = row["count"].as_u64().unwrap_or(0);
         let times = if count > 1 {
             let unit = if ROUNDS.contains(&text(row, "state")) {

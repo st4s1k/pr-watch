@@ -3,8 +3,8 @@ use super::*;
 #[test]
 fn a_slot_gives_the_pictures_it_holds_to_change_and_any_other_thing_gives_none() {
     let mut read = vec![Picture::default()];
-    Pictures::found(&mut read)[0].behind_main = true;
-    assert!(read[0].behind_main);
+    Pictures::found(&mut read)[0].main_diff.behind_main = true;
+    assert!(read[0].main_diff.behind_main);
     assert_eq!(Pictures::found(&mut ()), []);
 }
 
@@ -82,7 +82,10 @@ mod your_call_rebase {
             ticket: "ORD-5".into(),
             mine: true,
             head: "h1".into(),
-            behind_main,
+            main_diff: crate::picture::MainDiff {
+                behind_main,
+                ..Default::default()
+            },
             reviews: vec![crate::picture::Review {
                 mine: true,
                 head: "h1".into(),
@@ -109,10 +112,14 @@ mod your_call_rebase {
             state_dir,
             reg,
             now,
-            auto_fix: false,
-            auto_push: false,
-            auto_merge: false,
-            auto_rebase: prw_core::config::Settings::of(state_dir).auto_rebase(),
+            auto_work: prw_core::check::AutoWork {
+                fix: false,
+                push: false,
+            },
+            auto_branch: prw_core::check::AutoBranch {
+                merge: false,
+                rebase: prw_core::config::Settings::of(state_dir).auto_rebase(),
+            },
         };
         Pictures::of(&[pic(behind_main)]).apply(&mut ctx).unwrap();
         door::Kept::read(ctx.conn, PR, KEY).unwrap().unwrap().state

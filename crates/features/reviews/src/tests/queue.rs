@@ -32,7 +32,10 @@ fn pushed(event_at: i64) -> Entry {
     Entry {
         at: 1000,
         event_at,
-        pushes: true,
+        waiting: Waiting {
+            pushes: true,
+            unanswered: false,
+        },
         ..Entry::default()
     }
 }
@@ -65,13 +68,17 @@ fn a_pass_you_asked_for_a_retry_or_a_pr_with_nothing_to_wait_for_does_not_wait()
         ..pushed(1000)
     };
     let calm = Entry {
-        pushes: false,
-        unanswered: false,
+        waiting: Waiting {
+            pushes: false,
+            unanswered: false,
+        },
         ..pushed(1000)
     };
     let threads = Entry {
-        pushes: false,
-        unanswered: true,
+        waiting: Waiting {
+            pushes: false,
+            unanswered: true,
+        },
         ..pushed(1000)
     };
     assert_eq!(asked.quiet_until(300), None);
@@ -92,18 +99,18 @@ fn picture(mine: bool, private_head: &str) -> Picture {
 
 #[test]
 fn a_push_to_a_reviewed_pr_of_yours_waits_for_the_pushes_to_stop_and_a_first_review_does_not() {
-    assert!(Entry::seen(&picture(true, "old"), 5).pushes);
+    assert!(Entry::seen(&picture(true, "old"), 5).waiting.pushes);
     assert!(
-        !Entry::seen(&picture(true, ""), 5).pushes,
+        !Entry::seen(&picture(true, ""), 5).waiting.pushes,
         "a first private review"
     );
     assert!(
-        !Entry::seen(&picture(true, "new"), 5).pushes,
+        !Entry::seen(&picture(true, "new"), 5).waiting.pushes,
         "the same head"
     );
     let theirs = Entry::seen(&picture(false, "old"), 5);
     assert!(
-        !theirs.pushes && theirs.unanswered,
+        !theirs.waiting.pushes && theirs.waiting.unanswered,
         "another's PR waits for answers, not pushes"
     );
 }

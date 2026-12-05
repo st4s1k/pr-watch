@@ -96,10 +96,18 @@ fn your_own_pr_and_a_head_never_reviewed_have_no_news() {
 #[test]
 fn the_priority_picks_the_highest() {
     let busy = Picture {
-        conflicts: true,
-        staged_fixes: true,
-        behind_main: true,
-        change_asked: true,
+        main_diff: MainDiff {
+            conflicts: true,
+            behind_main: true,
+        },
+        staged: StagedFlags {
+            fixes: true,
+            ..Default::default()
+        },
+        talk: TalkFlags {
+            change_asked: true,
+            ..Default::default()
+        },
         checks: Checks {
             failing: 1,
             pending: 0,
@@ -129,10 +137,10 @@ fn the_priority_picks_the_highest() {
     for clear in 0..7 {
         order.push(p.pick());
         match clear {
-            0 => p.conflicts = false,
-            1 => p.staged_fixes = false,
-            2 => p.behind_main = false,
-            3 => p.change_asked = false,
+            0 => p.main_diff.conflicts = false,
+            1 => p.staged.fixes = false,
+            2 => p.main_diff.behind_main = false,
+            3 => p.talk.change_asked = false,
             4 => p.checks.failing = 0,
             5 => p.findings = 0,
             _ => p.head = "h".into(),
@@ -154,7 +162,7 @@ fn the_priority_picks_the_highest() {
             Pr::Merging
         ]
     );
-    p.change_asked = true;
+    p.talk.change_asked = true;
     assert_eq!(
         p.pick(),
         Pr::Reworking,
@@ -167,7 +175,10 @@ fn an_answer_the_review_has_not_read_is_picked_before_fixing_and_a_debate_holds_
     let unread = Picture {
         findings: 1,
         debating: 1,
-        debate_unread: true,
+        talk: TalkFlags {
+            debate_unread: true,
+            ..Default::default()
+        },
         approvals: 1,
         ..mine()
     };
@@ -177,7 +188,7 @@ fn an_answer_the_review_has_not_read_is_picked_before_fixing_and_a_debate_holds_
         "the review reads the answer first"
     );
     let read = Picture {
-        debate_unread: false,
+        talk: TalkFlags::default(),
         findings: 0,
         ..unread.clone()
     };
@@ -194,7 +205,7 @@ fn an_answer_the_review_has_not_read_is_picked_before_fixing_and_a_debate_holds_
     let fix_too = Picture {
         findings: 1,
         debating: 0,
-        debate_unread: false,
+        talk: TalkFlags::default(),
         ..unread
     };
     assert_eq!(
@@ -227,7 +238,10 @@ pub(crate) fn mine() -> Picture {
         head: "h".into(),
         base: "main".into(),
         main: "main".into(),
-        pass_coming: true,
+        pass: PassFlags {
+            coming: true,
+            ..Default::default()
+        },
         reviews: vec![Review {
             mine: true,
             head: "h".into(),
@@ -324,7 +338,10 @@ fn moved_marks_the_new_heads_checks_and_approval_unread() {
             ..StaleMain::default()
         }),
         missing_checks: vec!["test".into()],
-        behind_main: true,
+        main_diff: MainDiff {
+            behind_main: true,
+            ..Default::default()
+        },
         reviews: vec![Review {
             mine: true,
             head: "old".into(),
@@ -342,10 +359,14 @@ fn moved_marks_the_new_heads_checks_and_approval_unread() {
         state_dir: &state_dir,
         reg: &reg,
         now: 1,
-        auto_fix: true,
-        auto_push: true,
-        auto_merge: true,
-        auto_rebase: false,
+        auto_work: prw_core::check::AutoWork {
+            fix: true,
+            push: true,
+        },
+        auto_branch: prw_core::check::AutoBranch {
+            merge: true,
+            rebase: false,
+        },
     };
     Picture::moved(&mut ctx, key, "new", true).unwrap();
     let after = Picture::kept(&conn, key).unwrap();

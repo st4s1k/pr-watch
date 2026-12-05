@@ -18,11 +18,15 @@ fn facts(prs: &[Pr], done: bool) -> Facts<'_> {
         claimed: false,
         on_it: None,
         reopened: None,
-        fixing: false,
-        finishes: true,
-        hand: false,
-        strayed: false,
-        parts: false,
+        work: WorkFlags {
+            fixing: false,
+            finishes: true,
+            hand: false,
+        },
+        flags: TicketFlags {
+            strayed: false,
+            parts: false,
+        },
     }
 }
 
@@ -30,7 +34,7 @@ fn facts(prs: &[Pr], done: bool) -> Facts<'_> {
 fn a_ticket_at_finishing_with_finish_in_jira_off_goes_on_to_moving_in_jira() {
     let merged = [pr(true, true)];
     let mut off = facts(&merged, false);
-    off.finishes = false;
+    off.work.finishes = false;
     assert_eq!(
         off.event(Step::Finishing).map(|(event, _)| event),
         Some(StepEvent::Delivered)
@@ -131,7 +135,7 @@ fn a_claim_holds_a_ticket_and_its_waiting_subtasks_where_they_are() {
 fn a_ticket_that_is_not_yours_is_left_and_taken_back() {
     let mut theirs = facts(&[], false);
     theirs.mine = false;
-    theirs.strayed = true;
+    theirs.flags.strayed = true;
     assert_eq!(theirs.event(Step::Build).unwrap().0, StepEvent::Reassigned);
     assert_eq!(theirs.event(Step::Done), None);
     assert_eq!(
@@ -144,13 +148,13 @@ fn a_ticket_that_is_not_yours_is_left_and_taken_back() {
 fn finishing_with_finish_in_jira_off_goes_to_local_work_when_a_part_is_by_hand() {
     let merged = [pr(true, true)];
     let mut off = facts(&merged, false);
-    off.finishes = false;
-    off.hand = true;
+    off.work.finishes = false;
+    off.work.hand = true;
     assert_eq!(
         off.event(Step::Finishing).map(|(event, _)| event),
         Some(StepEvent::ByHand)
     );
-    off.hand = false;
+    off.work.hand = false;
     assert_eq!(
         off.event(Step::Finishing).map(|(event, _)| event),
         Some(StepEvent::Delivered)
@@ -169,7 +173,7 @@ fn one_not_yours_read_moves_nothing_and_two_move_to_not_yours() {
     for step in [Step::Build, Step::Test] {
         assert_eq!(theirs.event(step), None, "{step:?}");
     }
-    theirs.strayed = true;
+    theirs.flags.strayed = true;
     for step in [Step::Build, Step::Test] {
         assert_eq!(theirs.event(step).unwrap().0, StepEvent::Reassigned);
     }
@@ -208,7 +212,7 @@ fn an_open_pr_of_yours_moves_a_working_ticket_to_pr() {
         claimed.claimed = true;
         assert_eq!(claimed.event(step), None, "{step:?} claimed");
         let mut parts = facts(&open, false);
-        parts.parts = true;
+        parts.flags.parts = true;
         assert_eq!(parts.event(step), None, "{step:?} parts");
     }
     for step in [Step::Read, Step::Waits] {

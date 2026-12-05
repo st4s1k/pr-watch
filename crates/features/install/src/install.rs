@@ -11,11 +11,16 @@ use crate::skills::{Ask, Skills, OPTIONAL};
 use crate::Error;
 
 #[derive(Default)]
-pub struct Install<'a> {
-    pub dry: bool,
-    pub skills: bool,
+pub struct SkillChoice {
+    pub review: bool,
     pub force: bool,
     pub ticket_workflow: bool,
+}
+
+#[derive(Default)]
+pub struct Install<'a> {
+    pub dry: bool,
+    pub skills: SkillChoice,
     pub session_list: bool,
     pub host: &'a str,
     pub repos: &'a [&'a str],
@@ -63,16 +68,16 @@ impl Install<'_> {
         if self.session_list && !self.dry {
             Settings::put(state_dir, &["session_list"], json!(true))?;
         }
-        let extras: Vec<&str> = if self.ticket_workflow {
+        let extras: Vec<&str> = if self.skills.ticket_workflow {
             OPTIONAL.to_vec()
         } else {
             Vec::new()
         };
-        if self.skills || !extras.is_empty() {
+        if self.skills.review || !extras.is_empty() {
             let wanted = Ask {
-                force: self.force,
+                force: self.skills.force,
                 dry: self.dry,
-                review: self.skills,
+                review: self.skills.review,
                 extras: &extras,
             };
             lines.extend(Skills::new(state_dir).install(&wanted)?);

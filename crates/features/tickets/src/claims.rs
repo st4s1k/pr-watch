@@ -197,10 +197,14 @@ impl Claims {
             reg,
             state_dir,
             now,
-            auto_fix: false,
-            auto_push: false,
-            auto_merge: false,
-            auto_rebase: false,
+            auto_work: prw_core::check::AutoWork {
+                fix: false,
+                push: false,
+            },
+            auto_branch: prw_core::check::AutoBranch {
+                merge: false,
+                rebase: false,
+            },
         };
         for pr in reached.iter().filter_map(|one| all_prs.get(one)).flatten() {
             if pr.open() {
@@ -293,10 +297,14 @@ impl GiveBack<'_> {
             reg,
             state_dir,
             now,
-            auto_fix: false,
-            auto_push: false,
-            auto_merge: false,
-            auto_rebase: false,
+            auto_work: prw_core::check::AutoWork {
+                fix: false,
+                push: false,
+            },
+            auto_branch: prw_core::check::AutoBranch {
+                merge: false,
+                rebase: false,
+            },
         };
         for one in Claims::reach(ctx.conn, key) {
             for pr in prs_of(&one).iter().filter(|pr| pr.open()) {

@@ -12,7 +12,7 @@ const LEFTOVERS: &str =
 fn behind(name: &str, state: Pr, behind_main: bool) -> World {
     let mut world = World::new(name);
     let mut card = picture("old");
-    card.behind_main = behind_main;
+    card.main_diff.behind_main = behind_main;
     world.pr(KEY, state, card);
     world.worktree();
     world
@@ -21,7 +21,7 @@ fn behind(name: &str, state: Pr, behind_main: bool) -> World {
 fn conflicted_on_main(name: &str) -> World {
     let mut world = World::new(name);
     let mut card = picture("old");
-    card.conflicts = true;
+    card.main_diff.conflicts = true;
     world.pr(KEY, Pr::ConflictsWithMain, card);
     world.worktree();
     world
@@ -48,7 +48,7 @@ fn message(body: &Value) -> &str {
 fn the_word_with_ask_says_what_a_rebase_would_do() {
     let mut world = World::new("ask");
     let mut under = picture("1234567890");
-    under.behind_main = true;
+    under.main_diff.behind_main = true;
     under.reviews = serde_json::from_value(json!([{"by": "lena", "state": "APPROVED"}])).unwrap();
     world.pr(KEY, Pr::BehindMain, under);
     let mut above = picture("stack");
@@ -144,7 +144,7 @@ fn rebase_now_asking_about_a_pr_on_a_merged_branch_writes_no_base() {
     let mut world = World::new("ask-merged-base");
     let mut above = picture("old");
     above.base = PARENT_BRANCH.into();
-    above.conflicts = true;
+    above.main_diff.conflicts = true;
     world.pr(KEY, Pr::ConflictsWithMain, above);
     world.worktree();
     let mut mocks = looks("old");

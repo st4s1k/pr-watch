@@ -110,7 +110,7 @@ impl<'a> End<'a> {
         self.reap_with(conn, &RealHost(self))
     }
 
-    fn trust_check(&self, conn: &mut Connection, session: &Record, host: &dyn Host) -> bool {
+    fn trust_check(conn: &mut Connection, session: &Record, host: &dyn Host) -> bool {
         let Ok(screen) = host.screen(&session.host) else {
             return false;
         };
@@ -182,7 +182,9 @@ impl<'a> End<'a> {
                 Record::set_state(conn, &session.id, Session::Ended)?;
                 continue;
             }
-            if session.state == "starting" && info.is_ok() && self.trust_check(conn, &session, host)
+            if session.state == "starting"
+                && info.is_ok()
+                && Self::trust_check(conn, &session, host)
             {
                 continue;
             }

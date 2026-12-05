@@ -101,7 +101,7 @@ impl Carry<'_> {
         let heads: Vec<(String, String, String)> = Pictures::found(round.found)
             .iter()
             .filter(|one| {
-                one.mine && !one.draft && !one.merged && !one.closed && !one.head.is_empty()
+                one.mine && !one.flags.draft && !one.merged && !one.closed && !one.head.is_empty()
             })
             .map(|one| (one.key.clone(), one.head.clone(), one.base.clone()))
             .collect();

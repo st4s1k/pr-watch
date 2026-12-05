@@ -195,7 +195,7 @@ impl Found {
         if read == Read::References {
             return Ok(());
         }
-        let waits = ctx.picture(key)?.staged_fixes || Self::worked_on(ctx, key)?;
+        let waits = ctx.picture(key)?.staged.fixes || Self::worked_on(ctx, key)?;
         for row in rows.iter().filter(|row| !named.contains(&row.item)) {
             if read == Read::Text && Self::detail(ctx, key, &row.item)?.area.is_empty() {
                 continue;

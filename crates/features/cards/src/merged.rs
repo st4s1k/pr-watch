@@ -13,7 +13,7 @@ fn open_on(cards: &[Card]) -> HashMap<(&str, &str), Vec<u64>> {
     let mut found: HashMap<(&str, &str), Vec<u64>> = HashMap::new();
     for card in cards.iter().filter(|card| card.open()) {
         let pic = &card.pic;
-        let from = (pic.mine && !pic.fork).then_some(pic.branch.as_str());
+        let from = (pic.mine && !pic.branch_state.fork).then_some(pic.branch.as_str());
         for branch in [Some(pic.base.as_str()), from].into_iter().flatten() {
             if !branch.is_empty() {
                 found
@@ -33,9 +33,9 @@ fn open_on(cards: &[Card]) -> HashMap<(&str, &str), Vec<u64>> {
 impl Place {
     fn row(&self, card: &Card, used: &[u64]) -> Value {
         let pic = &card.pic;
-        let state = if pic.fork {
+        let state = if pic.branch_state.fork {
             "fork"
-        } else if card.merge.branch_deleted || !pic.branch_there {
+        } else if card.merge.branch.deleted || !pic.branch_state.branch_there {
             "deleted"
         } else if used.is_empty() {
             "there"
@@ -47,7 +47,7 @@ impl Place {
             "author": pic.author, "authorName": card.author_name, "mergedAt": prw_core::clock::stamp(card.since),
             "mergedBy": (!pic.merged_by.is_empty()).then_some(&pic.merged_by),
             "byYou": !pic.merged_by.is_empty() && pic.merged_by.eq_ignore_ascii_case(&self.me),
-            "fork": pic.fork, "branchThere": pic.branch_there,
+            "fork": pic.branch_state.fork, "branchThere": pic.branch_state.branch_there,
             "newCommits": [], "moreCommits": false, "branchState": state, "usedBy": used,
             "refused": (state != "deleted" && !card.merge.branch_refused.is_empty()).then_some(&card.merge.branch_refused),
         })
@@ -62,7 +62,7 @@ pub fn list(cards: &[Card], (now, keep): (i64, i64), place: impl Fn(&Card) -> Pl
             keep > 0
                 && card.ended
                 && card.pic.merged
-                && !card.merge.gone
+                && !card.merge.branch.gone
                 && now - card.since <= keep
         })
         .collect();

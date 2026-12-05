@@ -31,7 +31,7 @@ impl<'a> Turn<'a> {
         let card = self.card;
         let pic = &card.pic;
         if pic.mine
-            || pic.draft
+            || pic.flags.draft
             || card.level == "none"
             || self.lock().is_some()
             || !card.state.takes_a_review()
@@ -61,7 +61,7 @@ impl<'a> Turn<'a> {
         let pic = &card.pic;
         if pic.mine
             || pic.checks.failing > 0
-            || pic.conflicts
+            || pic.main_diff.conflicts
             || !pic.changes_url.is_empty()
             || pic.findings > 0
             || pic.stale_main_red()
@@ -154,7 +154,7 @@ impl<'a> Turn<'a> {
             "author"
                 if card.pic.stale_main_red()
                     && card.pic.checks.failing == 0
-                    && !card.pic.conflicts =>
+                    && !card.pic.main_diff.conflicts =>
             {
                 "Author must update the branch".into()
             }

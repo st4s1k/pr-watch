@@ -1,4 +1,4 @@
-use prw_core::check::Round;
+use prw_core::check::{AutoBranch, AutoWork, Round};
 use prw_core::clock;
 use prw_core::config::Settings;
 use prw_core::door;
@@ -105,10 +105,8 @@ pub struct Ctx<'a> {
     pub state_dir: &'a StateDir,
     pub reg: &'a Registry,
     pub now: i64,
-    pub auto_fix: bool,
-    pub auto_push: bool,
-    pub auto_merge: bool,
-    pub auto_rebase: bool,
+    pub auto_work: AutoWork,
+    pub auto_branch: AutoBranch,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -180,10 +178,14 @@ impl<'a> Ctx<'a> {
             state_dir,
             reg,
             now: clock::now(),
-            auto_fix: settings.auto_fix(),
-            auto_push: settings.auto_push(),
-            auto_merge: settings.auto_merge(),
-            auto_rebase: settings.auto_rebase(),
+            auto_work: AutoWork {
+                fix: settings.auto_fix(),
+                push: settings.auto_push(),
+            },
+            auto_branch: AutoBranch {
+                merge: settings.auto_merge(),
+                rebase: settings.auto_rebase(),
+            },
         }
     }
 
@@ -193,10 +195,8 @@ impl<'a> Ctx<'a> {
             state_dir: round.state_dir,
             reg: round.registry,
             now: round.now,
-            auto_fix: round.auto_work.fix,
-            auto_push: round.auto_work.push,
-            auto_merge: round.auto_branch.merge,
-            auto_rebase: round.auto_branch.rebase,
+            auto_work: round.auto_work,
+            auto_branch: round.auto_branch,
         }
     }
 
@@ -211,14 +211,8 @@ impl<'a> Ctx<'a> {
             conn: self.conn,
             registry: self.reg,
             now: self.now,
-            auto_work: prw_core::check::AutoWork {
-                fix: self.auto_fix,
-                push: self.auto_push,
-            },
-            auto_branch: prw_core::check::AutoBranch {
-                merge: self.auto_merge,
-                rebase: self.auto_rebase,
-            },
+            auto_work: self.auto_work,
+            auto_branch: self.auto_branch,
             repos,
             failed,
             found,
@@ -248,7 +242,7 @@ impl Ctx<'_> {
                 ..Picture::default()
             },
         };
-        picture.change_asked = keep::Keep::on(self.conn).change_open(key)?;
+        picture.talk.change_asked = keep::Keep::on(self.conn).change_open(key)?;
         picture.handed = u32::try_from(
             ItemRow::list(self, key)?
                 .iter()
@@ -261,17 +255,17 @@ impl Ctx<'_> {
             .max(u32::try_from(ItemRow::open_findings(self, key)?.len()).unwrap_or(u32::MAX));
         let debating = crate::debate::Debate::of(key).debating(self)?;
         picture.debating = u32::try_from(debating.len()).unwrap_or(u32::MAX);
-        picture.debate_unread = debating.iter().any(|(_, unread)| *unread);
+        picture.talk.debate_unread = debating.iter().any(|(_, unread)| *unread);
         picture.private_head = keep::Keep::on(self.conn)
             .note_get(PRIVATE, key)?
             .unwrap_or_default();
         let settings = Settings::of(self.state_dir);
-        picture.pass_active = pass_active(self.conn, key)?;
+        picture.pass.active = pass_active(self.conn, key)?;
         let auto = settings.repo_review_on(PrKey::repo_of(key).unwrap_or(key))
             && settings
                 .review_max_lines()
                 .is_none_or(|max| picture.size <= max);
-        picture.pass_coming = picture.pass_active || (picture.mine && auto);
+        picture.pass.coming = picture.pass.active || (picture.mine && auto);
         picture.ended_head = keep::Keep::on(self.conn)
             .note_get(PASS_ENDED, key)?
             .unwrap_or_default();
@@ -280,12 +274,12 @@ impl Ctx<'_> {
             .and_then(|kept| serde_json::from_str::<Mark>(&kept).ok())
             .filter(|mark| mark.head == picture.head)
             .unwrap_or_default();
-        picture.staged_fixes = Picture::fix_staged(self.conn, key)?;
-        picture.staged_unread = picture.staged_fixes
+        picture.staged.fixes = Picture::fix_staged(self.conn, key)?;
+        picture.staged.unread = picture.staged.fixes
             && keep::Keep::on(self.conn)
                 .note_get(STAGED_UNREAD, key)?
                 .is_some();
-        picture.hold_push = !(self.auto_push
+        picture.staged.hold_push = !(self.auto_work.push
             && keep::Keep::on(self.conn)
                 .switch(key, "auto_push")?
                 .unwrap_or(false));
@@ -295,17 +289,17 @@ impl Ctx<'_> {
 
     fn merge_facts(&self, picture: &mut Picture) -> Result<(), Failure> {
         let key = picture.key.as_str();
-        picture.rerun_due = picture.checks.failing > 0
+        picture.check_flags.rerun_due = picture.checks.failing > 0
             && keep::Keep::on(self.conn).note_get(RERUN, key)?.as_deref()
                 != Some(picture.head.as_str());
-        picture.retry_merge =
+        picture.merge_flags.retry =
             Refusal::of(self.conn, key)?.is_none_or(|refusal| !refusal.yours(&picture.head));
-        picture.main_red = keep::Keep::on(self.conn)
+        picture.check_flags.main_red = keep::Keep::on(self.conn)
             .note_get(MAIN_RED, &main_key(key, &picture.base))?
             .is_some();
         picture.held = Held::of(self.conn, picture)?.map(|held| held.text);
         let kept = door::Kept::read(self.conn, PR, key)?;
-        picture.check_called = kept.as_ref().is_some_and(|kept| {
+        picture.check_flags.called = kept.as_ref().is_some_and(|kept| {
             Pr::parse(&kept.state) == Some(Pr::YourCall)
                 && Job::of_call(&kept.why) == Some(Job::Check)
         });
@@ -314,11 +308,11 @@ impl Ctx<'_> {
             let unnoted = call::for_open_work(&kept.why).then_some(Fact::Findings);
             picture.called_for = Fact::noted(self.conn, CALLED_FOR, key, kept.since)?.or(unnoted);
         }
-        let off = !(self.auto_merge
+        let off = !(self.auto_branch.merge
             && keep::Keep::on(self.conn)
                 .switch(key, "auto_merge")?
                 .unwrap_or(true));
-        picture.hold_merge = off || (picture.approvals > 0 && self.built_on_open(picture)?);
+        picture.merge_flags.hold = off || (picture.approvals > 0 && self.built_on_open(picture)?);
         let card_rebase = keep::Keep::on(self.conn)
             .switch(key, "auto_rebase")?
             .unwrap_or(true);
@@ -328,7 +322,7 @@ impl Ctx<'_> {
                 Some(Pr::BehindMain | Pr::ConflictsWithMain)
             )
         });
-        picture.rebase_lifts = self.auto_rebase
+        picture.merge_flags.rebase_lifts = self.auto_branch.rebase
             && card_rebase
             && Settings::of(self.state_dir).working_at(self.now)
             && !from_rebase;
@@ -352,7 +346,7 @@ impl Ctx<'_> {
     }
 
     pub fn fix_took(&self, key: &str, since: i64) -> bool {
-        FixOwner::of(self.conn, self.auto_fix)
+        FixOwner::of(self.conn, self.auto_work.fix)
             .noted(TAKEN, key, since)
             .is_some()
     }
@@ -379,7 +373,7 @@ impl Ctx<'_> {
                     .is_none();
             if on_the_list {
                 let picture = self.picture(&kept.key)?;
-                if picture.branch_there && !picture.fork {
+                if picture.branch_state.branch_there && !picture.branch_state.fork {
                     keys.push(kept.key);
                 }
             }
@@ -424,7 +418,7 @@ impl Ctx<'_> {
             };
             let (muted, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut picture.threads)
                 .into_iter()
-                .partition(|thread| thread.approved && settled(&thread.id));
+                .partition(|thread| thread.flags.approved && settled(&thread.id));
             picture.threads = kept;
             let counted =
                 u32::try_from(muted.iter().filter(|thread| !thread.answered).count()).unwrap_or(0);

@@ -57,10 +57,14 @@ impl World {
             state_dir: &state_dir,
             reg: &self.reg,
             now: BEGAN,
-            auto_fix: true,
-            auto_push: true,
-            auto_merge: false,
-            auto_rebase: false,
+            auto_work: prw_core::check::AutoWork {
+                fix: true,
+                push: true,
+            },
+            auto_branch: prw_core::check::AutoBranch {
+                merge: false,
+                rebase: false,
+            },
         };
         ReviewPass::of(PR_KEY).queue(&mut ctx).unwrap();
         ReviewPass::of(PR_KEY)
@@ -117,10 +121,14 @@ fn a_review_pass_whose_session_closed_before_beginning_ends_stopped_not_done() {
         state_dir: &state_dir,
         reg: &w.reg,
         now: BEGAN + 601,
-        auto_fix: true,
-        auto_push: true,
-        auto_merge: false,
-        auto_rebase: false,
+        auto_work: prw_core::check::AutoWork {
+            fix: true,
+            push: true,
+        },
+        auto_branch: prw_core::check::AutoBranch {
+            merge: false,
+            rebase: false,
+        },
     };
     Act::settle(
         &mut ctx,
@@ -147,10 +155,14 @@ fn a_review_pass_whose_session_ended_after_working_still_ends_done() {
         state_dir: &state_dir,
         reg: &w.reg,
         now: BEGAN + 60,
-        auto_fix: true,
-        auto_push: true,
-        auto_merge: false,
-        auto_rebase: false,
+        auto_work: prw_core::check::AutoWork {
+            fix: true,
+            push: true,
+        },
+        auto_branch: prw_core::check::AutoBranch {
+            merge: false,
+            rebase: false,
+        },
     };
     Act::settle(
         &mut ctx,

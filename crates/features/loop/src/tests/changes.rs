@@ -35,7 +35,10 @@ fn a_push_a_check_a_review_a_conflict_and_an_end_each_have_their_words() {
         checks: red(&["unit"]),
         approvals: 1,
         waits: vec!["changes requested".into()],
-        conflicts: true,
+        main_diff: prw_pr::picture::MainDiff {
+            conflicts: true,
+            ..Default::default()
+        },
         merged: true,
         ..Picture::default()
     };

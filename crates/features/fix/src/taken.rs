@@ -14,7 +14,7 @@ impl Taken<'_> {
         let Some(row) = PullRequest::read(ctx, &key)? else {
             return Ok(());
         };
-        if !ctx.fix_took(&key, row.kept().since) || self.by_the_fix_session(ctx) {
+        if !ctx.fix_took(&key, row.kept().since) || Self::by_the_fix_session(ctx) {
             return Ok(());
         }
         Err(refused(format!(
@@ -24,7 +24,7 @@ impl Taken<'_> {
         )))
     }
 
-    fn by_the_fix_session(&self, ctx: &Ctx) -> bool {
+    fn by_the_fix_session(ctx: &Ctx) -> bool {
         std::env::var("PR_WATCH_BACKGROUND")
             .ok()
             .and_then(|id| Record::get(ctx.conn, &id).ok().flatten())

@@ -8,6 +8,7 @@ impl<'a> IssueXml<'a> {
         Self { src }
     }
 
+    #[must_use]
     pub fn item(&self) -> IssueXml<'a> {
         let xml = self.src;
         IssueXml::of(

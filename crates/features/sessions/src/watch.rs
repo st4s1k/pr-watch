@@ -102,8 +102,8 @@ impl Watched {
                     .map(|run| {
                         let look = &run.look;
                         json!({
-                            "text": run.text, "fg": look.text.json(), "bg": look.ground.json(), "bold": look.bold,
-                            "dim": look.dim, "italic": look.italic, "under": look.under,
+                            "text": run.text, "fg": look.text.json(), "bg": look.ground.json(), "bold": look.weight.bold,
+                            "dim": look.weight.dim, "italic": look.italic, "under": look.under,
                         })
                     })
                     .collect()
@@ -219,12 +219,17 @@ impl Watched {
     }
 }
 
+#[derive(Clone, Default, PartialEq)]
+struct Weight {
+    bold: bool,
+    dim: bool,
+}
+
 #[derive(Clone, PartialEq)]
 struct Look {
     text: Hue,
     ground: Hue,
-    bold: bool,
-    dim: bool,
+    weight: Weight,
     italic: bool,
     under: bool,
 }
@@ -234,8 +239,7 @@ impl Default for Look {
         Look {
             text: Hue::Text,
             ground: Hue::Ground,
-            bold: false,
-            dim: false,
+            weight: Weight::default(),
             italic: false,
             under: false,
         }
@@ -254,8 +258,10 @@ impl Look {
         Look {
             text,
             ground,
-            bold: cell.bold(),
-            dim: cell.dim(),
+            weight: Weight {
+                bold: cell.bold(),
+                dim: cell.dim(),
+            },
             italic: cell.italic(),
             under: cell.underline(),
         }

@@ -117,6 +117,7 @@ impl Reading {
         }
     }
 
+    #[must_use]
     pub fn estimate(
         &self,
         now: i64,

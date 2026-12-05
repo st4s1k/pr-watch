@@ -207,7 +207,7 @@ pub fn stops_listening(to: &str) -> bool {
 
 pub struct Stream {
     pub head: String,
-    stream: TcpStream,
+    conn: TcpStream,
     body: Vec<u8>,
 }
 
@@ -224,7 +224,7 @@ impl Stream {
 
     pub fn sees(&mut self, text: &str, seconds: u64) -> bool {
         let ends = std::time::Instant::now() + Duration::from_secs(seconds);
-        self.stream
+        self.conn
             .set_read_timeout(Some(Duration::from_millis(100)))
             .unwrap();
         while std::time::Instant::now() < ends {
@@ -232,7 +232,7 @@ impl Stream {
                 return true;
             }
             let mut chunk = [0u8; 4096];
-            match self.stream.read(&mut chunk) {
+            match self.conn.read(&mut chunk) {
                 Ok(0) => return false,
                 Ok(n) => self.body.extend_from_slice(&chunk[..n]),
                 Err(_) => {}
@@ -273,7 +273,7 @@ impl Server {
         let head = String::from_utf8_lossy(&raw).into_owned();
         Stream {
             head,
-            stream,
+            conn: stream,
             body: Vec::new(),
         }
     }

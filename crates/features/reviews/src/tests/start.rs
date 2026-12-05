@@ -69,6 +69,7 @@ fn only_a_new_text_at_the_head_read_is_text_only() {
 
 mod parts {
     use super::*;
+    use crate::queue::Waiting;
     use crate::sessionworld::{World, KEY, NOW};
     use mockall::predicate::eq;
     use prw_core::claudelink::MockClaudeLink;
@@ -82,7 +83,10 @@ mod parts {
         Entry {
             at: NOW - 100,
             event_at: NOW - 10,
-            pushes: true,
+            waiting: Waiting {
+                pushes: true,
+                ..Waiting::default()
+            },
             ..Entry::default()
         }
     }

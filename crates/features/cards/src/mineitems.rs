@@ -4,6 +4,12 @@ use crate::mineentry::{list, text, truthy, Entry};
 
 const NO_LINE: [(&str, &str); 2] = [("conversation", "conversation"), ("review", "a review")];
 
+#[derive(Clone, Default)]
+pub(crate) struct ItemAge {
+    pub fresh: bool,
+    pub existing: bool,
+}
+
 #[derive(Clone)]
 pub(crate) struct Item {
     pub kind: String,
@@ -12,11 +18,10 @@ pub(crate) struct Item {
     pub mark: &'static str,
     pub severity: String,
     pub title: String,
-    pub fresh: bool,
+    pub age: ItemAge,
     pub place: String,
     pub call: bool,
     pub soft: bool,
-    pub existing: bool,
     pub who: String,
     pub words: String,
     pub problem: String,
@@ -36,11 +41,10 @@ impl Item {
             mark,
             severity: String::new(),
             title,
-            fresh: false,
+            age: ItemAge::default(),
             place: String::new(),
             call: false,
             soft: false,
-            existing: false,
             who: String::new(),
             words: String::new(),
             problem: String::new(),
@@ -141,10 +145,12 @@ impl<'a> MineItems<'a> {
         Item {
             reference: id.clone(),
             severity: severity.to_string(),
-            fresh: truthy(&self.pr["review"]["previousHead"]) && found["since"] == "new",
+            age: ItemAge {
+                fresh: truthy(&self.pr["review"]["previousHead"]) && found["since"] == "new",
+                existing: truthy(&found["existing"]),
+            },
             place: or_the_pr(place),
             call: self.is_call(&id),
-            existing: truthy(&found["existing"]),
             problem: problem.to_string(),
             criterion: found["ac"].clone(),
             described: found["where"].clone(),

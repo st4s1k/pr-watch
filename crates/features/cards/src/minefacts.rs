@@ -134,7 +134,7 @@ impl<'a> Facts<'a> {
         {
             let at = review.map(Fact::at_for_done);
             let after: Vec<Fact> = at.into_iter().chain(facts).collect();
-            json!({"mode": "done", "notes": each(&notes), "words": self.words(pass), "facts": each(&after)})
+            json!({"mode": "done", "notes": each(&notes), "words": Self::words(pass), "facts": each(&after)})
         } else {
             let all: Vec<Fact> = review.into_iter().chain(facts).chain(notes).collect();
             let mode = if all.is_empty() { "none" } else { "line" };
@@ -151,7 +151,7 @@ impl<'a> Facts<'a> {
         }
     }
 
-    fn words(&self, pass: &Value) -> String {
+    fn words(pass: &Value) -> String {
         let steps = list(&pass["steps"]);
         let took = pass["endedAt"].as_str().and_then(clock::parse);
         let took = took.zip(pass["startedAt"].as_str().and_then(clock::parse));
@@ -251,12 +251,12 @@ impl<'a> Facts<'a> {
             ))]);
         }
         if truthy(&review["carried"]) {
-            phrases.push(vec![Piece::plain(self.carried(&review["carried"]))]);
+            phrases.push(vec![Piece::plain(Self::carried(&review["carried"]))]);
         }
         phrases
     }
 
-    fn carried(&self, carried: &Value) -> String {
+    fn carried(carried: &Value) -> String {
         if truthy(&carried["local"]) {
             return "reviewed before the push".to_string();
         }
@@ -434,7 +434,7 @@ impl<'a> Facts<'a> {
 
 fn more(a: &Value, b: &Value, strict: bool) -> bool {
     match (a.as_f64(), b.as_f64()) {
-        (Some(a), Some(b)) => a > b || (!strict && a == b),
+        (Some(a), Some(b)) => a > b || (!strict && (a - b).abs() < f64::EPSILON),
         _ => false,
     }
 }

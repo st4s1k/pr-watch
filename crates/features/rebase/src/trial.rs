@@ -45,7 +45,7 @@ impl Trial<'_> {
         let settings = Settings::of(round.state_dir);
         for picture in Pictures::found(round.found)
             .iter_mut()
-            .filter(|one| one.mine && !one.draft && !one.merged && !one.closed)
+            .filter(|one| one.mine && !one.flags.draft && !one.merged && !one.closed)
         {
             trial.fill(&settings, picture);
         }
@@ -60,8 +60,8 @@ impl Trial<'_> {
         };
         match self.look(&repo, picture) {
             Ok(Some((behind, conflicts, base_facts))) => {
-                picture.behind_main = behind;
-                picture.conflicts = conflicts;
+                picture.main_diff.behind_main = behind;
+                picture.main_diff.conflicts = conflicts;
                 if let Some((tip, behind_by, forked)) =
                     base_facts.filter(|_| picture.tip.is_empty())
                 {
@@ -79,7 +79,7 @@ impl Trial<'_> {
         };
         let turn = Turn::take(self.state_dir, By::Check).ok().flatten();
         if turn.is_some() && tree.stopped_at(&picture.head) {
-            picture.conflicts = true;
+            picture.main_diff.conflicts = true;
         }
     }
 

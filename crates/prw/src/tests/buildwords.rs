@@ -137,11 +137,7 @@ fn build_wait_skips_its_own_tree() {
         })
         .collect();
     seen.push(another_host());
-    let pids: Vec<u32> = small(50, 300)
-        .others(seen)
-        .iter()
-        .map(|one| one.pid)
-        .collect();
+    let pids: Vec<u32> = BuildWait::others(seen).iter().map(|one| one.pid).collect();
     assert!(pids.contains(&child.0));
     assert!(!pids.contains(&own.0.id()));
     assert_eq!(
@@ -202,11 +198,7 @@ fn at(pid: u32, ppid: u32, command: &str) -> Running {
 }
 
 fn waited_on(all: Vec<Running>) -> Vec<u32> {
-    small(50, 300)
-        .others(all)
-        .iter()
-        .map(|one| one.pid)
-        .collect()
+    BuildWait::others(all).iter().map(|one| one.pid).collect()
 }
 
 #[test]

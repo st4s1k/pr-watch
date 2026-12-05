@@ -58,11 +58,11 @@ pub(crate) const CONFLICT: Kind = Kind {
     key: "conflict",
     noun: "conflict pass",
     session: session::Kind::Conflict,
-    on: |level| level.suggest_conflicts,
+    on: |level| level.extras.suggest_conflicts,
     marker: "<!-- pr-watch:conflict-suggestions -->",
-    gone: |picture| !picture.conflicts,
+    gone: |picture| !picture.main_diff.conflicts,
     out_of_date: |head| format!("Out of date: no conflict with main at `{head}`"),
-    due: |picture| picture.conflicts.then(|| picture.head.clone()),
+    due: |picture| picture.main_diff.conflicts.then(|| picture.head.clone()),
     words: |repo, number| {
         format!(
             "Suggest how to resolve the conflicts of PR {number} of {repo} with main: one short pass, then stop. No lock, no review, no approval: one comment on the PR. Each Bash call is one plain command with its values written in (no ;, &&, $(...)).\n\
@@ -77,7 +77,7 @@ pub(crate) const CHECKS: Kind = Kind {
     key: "checks",
     noun: "failing-check pass",
     session: session::Kind::Check,
-    on: |level| level.investigate_checks,
+    on: |level| level.extras.investigate_checks,
     marker: "<!-- pr-watch:failing-checks-comment -->",
     gone: |picture| {
         picture.checks.total > 0 && picture.checks.failing == 0 && picture.checks.pending == 0
@@ -121,7 +121,7 @@ impl Kind {
 
     pub fn wanted(&self, state_dir: &StateDir, rules: &Rules, picture: &Picture) -> Option<String> {
         let repo = PrKey::repo_of(&picture.key)?;
-        if picture.mine || picture.draft || picture.merged || picture.closed {
+        if picture.mine || picture.flags.draft || picture.merged || picture.closed {
             return None;
         }
         let level = Level::of(state_dir, repo, &picture.author);

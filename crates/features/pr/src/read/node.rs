@@ -98,12 +98,15 @@ impl<'a> Node<'a> {
             author: author.into(),
             mine: is_me(author),
             size: self.size(),
-            review_requested: pull.review_requests.nodes.iter().any(|request| {
-                matches!(&request.requested_reviewer, Some(Reviewer::User { login }) if is_me(login))
-            }),
+            flags: crate::picture::PrFlags {
+                review_requested: pull.review_requests.nodes.iter().any(|request| {
+                    matches!(&request.requested_reviewer, Some(Reviewer::User { login }) if is_me(login))
+                }),
+                draft: pull.flags.is_draft,
+                unsure: !matches!(pull.mergeable.as_str(), "MERGEABLE" | "CONFLICTING"),
+            },
             merged: pull.merged,
             closed: pull.closed,
-            draft: pull.is_draft,
             head: pull.head_ref_oid.clone(),
             base: pull.base_ref_name.clone(),
             title: pull.title.clone(),
@@ -122,11 +125,14 @@ impl<'a> Node<'a> {
                 .map(|commit| commit.oid.clone())
                 .unwrap_or_default(),
             merged_at: pull.merged_at.clone().unwrap_or_default(),
-            fork: pull.is_cross_repository,
-            branch_there: pull.head_ref.is_some(),
-            behind_main: pull.merge_state_status == "BEHIND",
-            conflicts: pull.mergeable == "CONFLICTING",
-            unsure: !matches!(pull.mergeable.as_str(), "MERGEABLE" | "CONFLICTING"),
+            branch_state: crate::picture::BranchState {
+                fork: pull.flags.is_cross_repository,
+                branch_there: pull.head_ref.is_some(),
+            },
+            main_diff: crate::picture::MainDiff {
+                behind_main: pull.merge_state_status == "BEHIND",
+                conflicts: pull.mergeable == "CONFLICTING",
+            },
             checks: self.checks(),
             findings,
             unanswered,
@@ -200,7 +206,10 @@ impl<'a> Node<'a> {
             name: name(author).into(),
             path: thread.path.clone(),
             line: u32::try_from(thread.line.unwrap_or(0)).unwrap_or(0),
-            outdated: thread.is_outdated,
+            flags: crate::picture::ThreadFlags {
+                outdated: thread.is_outdated,
+                ..Default::default()
+            },
             body: of_first(|one| &one.body),
             url: of_first(|one| &one.url),
             at: of_first(|one| &one.created_at),

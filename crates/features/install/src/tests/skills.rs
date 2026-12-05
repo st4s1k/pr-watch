@@ -258,3 +258,31 @@ fn a_small_skill_you_deleted_stays_gone() {
     assert!(fs::symlink_metadata(&small).is_err());
     let _ = fs::remove_dir_all(home);
 }
+
+#[test]
+fn link_session_only_links_only_missing_session_only_skills_present_in_release() {
+    let (home, state, _one) = installed("link-session-only");
+    let linked = Skills::new(&state)
+        .link_session_only(&home.join("release"))
+        .unwrap();
+    assert_eq!(linked, 1);
+    assert_eq!(
+        fs::read_link(state.join("session-skills/skills/prw-pr-fix")).unwrap(),
+        state.join("skills/prw-pr-fix")
+    );
+    assert!(
+        fs::symlink_metadata(home.join(".claude/skills/prw-pr-review")).is_err(),
+        "non-session-only skills are not linked"
+    );
+    assert!(
+        fs::symlink_metadata(state.join("session-skills/skills/prw-local-work")).is_err(),
+        "a session-only skill absent from release is skipped"
+    );
+    assert_eq!(
+        Skills::new(&state)
+            .link_session_only(&home.join("release"))
+            .unwrap(),
+        0
+    );
+    let _ = fs::remove_dir_all(home);
+}

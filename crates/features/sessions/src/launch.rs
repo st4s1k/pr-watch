@@ -321,6 +321,11 @@ impl<'a> Launcher<'a> {
         let Some(skill) = skillcheck::first_of(kind) else {
             return Ok(());
         };
+        if !skillcheck::Plugin::of(self.state_dir).has(skill) {
+            if let Ok(release) = prw_core::release::Release::folder() {
+                let _ = prw_core::sessionskills::SessionSkills::new(self.state_dir).link(&release);
+            }
+        }
         if skillcheck::Plugin::of(self.state_dir).has(skill) {
             return Ok(());
         }

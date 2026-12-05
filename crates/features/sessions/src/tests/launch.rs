@@ -240,3 +240,113 @@ fn only_a_review_s_guard_reads_the_places_its_session_is_handed() {
     assert!(guard(Kind::Review).contains("orders-chat.reads"));
     assert!(!guard(Kind::Fix).contains("orders-chat.reads"));
 }
+
+struct SessionWorld {
+    dir: PathBuf,
+    state: StateDir,
+    prev_home: Option<std::ffi::OsString>,
+    prev_release: Option<std::ffi::OsString>,
+    _lock: std::sync::MutexGuard<'static, ()>,
+}
+
+impl SessionWorld {
+    fn new(name: &str) -> Self {
+        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let lock = ENV_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let dir = std::env::temp_dir().join(format!("prw-launch-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let state = StateDir::new(dir.join("state"));
+        std::fs::create_dir_all(dir.join("home/.local/bin")).unwrap();
+        std::fs::write(dir.join("home/.local/bin/claude"), "").unwrap();
+        std::fs::create_dir_all(dir.join("release/skills")).unwrap();
+        std::fs::create_dir_all(&state).unwrap();
+        let prev_home = std::env::var_os("HOME");
+        let prev_release = std::env::var_os("PRW_RELEASE_DIR");
+        std::env::set_var("HOME", dir.join("home"));
+        std::env::set_var("PRW_RELEASE_DIR", dir.join("release"));
+        Self {
+            dir,
+            state,
+            prev_home,
+            prev_release,
+            _lock: lock,
+        }
+    }
+}
+
+impl Drop for SessionWorld {
+    fn drop(&mut self) {
+        match &self.prev_home {
+            Some(v) => std::env::set_var("HOME", v),
+            None => std::env::remove_var("HOME"),
+        }
+        match &self.prev_release {
+            Some(v) => std::env::set_var("PRW_RELEASE_DIR", v),
+            None => std::env::remove_var("PRW_RELEASE_DIR"),
+        }
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+#[test]
+fn a_session_links_a_missing_session_only_skill_from_release_and_starts() {
+    let world = SessionWorld::new("links-and-starts");
+    let release_skill = world.dir.join("release/skills/prw-local-work");
+    std::fs::create_dir_all(&release_skill).unwrap();
+    std::fs::write(
+        release_skill.join("SKILL.md"),
+        "---\nname: prw-local-work\n---\nbody\n",
+    )
+    .unwrap();
+
+    let mut sessions = MockSessions::new();
+    sessions
+        .expect_start()
+        .once()
+        .returning(|_, _, _, _| Ok(()));
+    let programs = MockPrograms::new();
+    let launcher = Launcher::of(&world.state, &sessions, &programs);
+    let work_dir = world.dir.join("work");
+    let job = Job {
+        kind: Kind::Local,
+        repo: "orders",
+        pr: "",
+        ticket: "PRJ-1",
+        folder: Some(work_dir),
+        input: "run",
+        short: false,
+        pass: Pass::Full,
+    };
+
+    let started = launcher.start(&job).unwrap();
+    assert!(matches!(started, Started::Started(_)));
+    assert!(world
+        .state
+        .session_skills()
+        .join("skills/prw-local-work")
+        .is_symlink());
+}
+
+#[test]
+fn a_session_whose_release_lacks_its_session_only_skill_still_returns_skill_missing() {
+    let world = SessionWorld::new("still-missing");
+    let sessions = MockSessions::new();
+    let programs = MockPrograms::new();
+    let launcher = Launcher::of(&world.state, &sessions, &programs);
+    let work_dir = world.dir.join("work");
+    let job = Job {
+        kind: Kind::Local,
+        repo: "orders",
+        pr: "",
+        ticket: "PRJ-1",
+        folder: Some(work_dir),
+        input: "run",
+        short: false,
+        pass: Pass::Full,
+    };
+
+    let err = launcher.start(&job).unwrap_err();
+    assert!(matches!(err, Error::SkillMissing(name) if name == "prw:prw-local-work"));
+}

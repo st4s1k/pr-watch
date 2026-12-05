@@ -13,7 +13,7 @@ impl Labels {
         ("repos", "Repos & rules"),
         ("jira", "Jira"),
         ("updates", "Updates"),
-        ("claude", "Claude Code"),
+        ("claude", "AI provider"),
         ("phone", "Phone"),
         ("advanced", "Advanced"),
     ];

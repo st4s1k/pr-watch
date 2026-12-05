@@ -1,5 +1,5 @@
 use crate::common::fixed::*;
-use prw_window::accounts::Accounts;
+use prw_window::accounts::{Accounts, Login};
 use prw_window::appearance::Appearance;
 use prw_window::busyask::{BusyQuestion, BusyWay};
 use prw_window::myprs::{Cover, MyPrs};
@@ -147,6 +147,22 @@ impl Worlds {
             .expect("valid accounts world fixture");
         accounts.github.signed_in = String::new();
         accounts.github.why = "gh is not signed in".into();
+        let mut fixed = Self::prs();
+        fixed.accounts = Some(accounts);
+        fixed
+    }
+
+    pub fn both_providers() -> Fixed {
+        let mut accounts = Accounts::parse(include_str!("../worlds/settings.json"))
+            .expect("valid accounts world fixture");
+        accounts.credentials.claude = Login {
+            signed_in: true,
+            why: String::new(),
+        };
+        accounts.credentials.agy = Some(Login {
+            signed_in: true,
+            why: String::new(),
+        });
         let mut fixed = Self::prs();
         fixed.accounts = Some(accounts);
         fixed

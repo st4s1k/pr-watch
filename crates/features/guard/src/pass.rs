@@ -3,6 +3,8 @@ use std::io::Read;
 use std::path::Path;
 use std::process::ExitCode;
 
+use prw_core::cli::guardverdict::GuardVerdict;
+use prw_core::cli::Cli;
 use prw_core::clock;
 use prw_core::macwait::Macwait;
 use prw_core::session::Kind;
@@ -21,8 +23,6 @@ pub(crate) enum Pass {
     Lent,
 }
 
-const ALLOWED: &str = r#"{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","permissionDecisionReason":"lent by a handed change"}}"#;
-
 fn of_an_old_chat(limits: &str) -> bool {
     serde_json::from_str::<Value>(limits)
         .is_ok_and(|limits| limits["kind"].as_str() == Some(Kind::Chat.word()))
@@ -34,48 +34,64 @@ pub fn hook(
     in_ref: limits::RefRepo,
     tracked: limits::Tracked,
 ) -> ExitCode {
+    hook_for(Cli::Claude, limits, in_cache, in_ref, tracked)
+}
+
+pub fn hook_for(
+    cli: Cli,
+    limits: &str,
+    in_cache: limits::CacheUsage,
+    in_ref: limits::RefRepo,
+    tracked: limits::Tracked,
+) -> ExitCode {
     let state_dir = StateDir::find(None).ok();
-    let mut input = String::new();
-    let verdict = std::io::stdin()
-        .read_to_string(&mut input)
-        .map_err(Error::from)
-        .and_then(|_| serde_json::from_str::<Value>(&input).map_err(Error::Call))
-        .and_then(|call| {
-            if of_an_old_chat(limits) {
-                return Ok((Pass::Plain, String::new()));
+    let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let mut input = String::new();
+        std::io::stdin()
+            .read_to_string(&mut input)
+            .map_err(Error::from)
+            .and_then(|_| serde_json::from_str::<Value>(&input).map_err(Error::Call))
+            .and_then(|call| {
+                if of_an_old_chat(limits) {
+                    return Ok((Pass::Plain, String::new()));
+                }
+                let limits = limits::Limits::parse(cli, limits, in_cache, in_ref, tracked)?;
+                let state_dir = state_dir.as_ref();
+                let heavy = ToolCall::of(&call, &limits, state_dir)
+                    .check()
+                    .inspect_err(|line| {
+                        Refused {
+                            kind: limits.kind.word(),
+                            call: &call,
+                            line,
+                            state_dir,
+                        }
+                        .told();
+                    })?;
+                Ok((heavy, call["cwd"].as_str().unwrap_or_default().to_string()))
+            })
+    }));
+    let mapped = outcome.map_err(|_| ()).map(|res| {
+        res.map(|(pass, cwd)| match pass {
+            Pass::Heavy => {
+                if let Some(state_dir) = &state_dir {
+                    Macwait::new(state_dir).hold(&cwd);
+                }
+                GuardVerdict::Heavy(cwd)
             }
-            let limits = limits::Limits::parse(limits, in_cache, in_ref, tracked)?;
-            let state_dir = state_dir.as_ref();
-            let heavy = ToolCall::of(&call, &limits, state_dir)
-                .check()
-                .inspect_err(|line| {
-                    Refused {
-                        kind: limits.kind.word(),
-                        call: &call,
-                        line,
-                        state_dir,
-                    }
-                    .told();
-                })?;
-            Ok((heavy, call["cwd"].as_str().unwrap_or_default().to_string()))
-        });
-    match verdict {
-        Ok((Pass::Heavy, cwd)) => {
-            if let Some(state_dir) = &state_dir {
-                Macwait::new(state_dir).hold(&cwd);
-            }
-            ExitCode::SUCCESS
-        }
-        Ok((Pass::Lent, _)) => {
-            println!("{ALLOWED}");
-            ExitCode::SUCCESS
-        }
-        Ok((Pass::Plain, _)) => ExitCode::SUCCESS,
-        Err(line) => {
-            eprintln!("PR Watch's guard: {line}.");
-            ExitCode::from(2)
-        }
+            Pass::Lent => GuardVerdict::Lent,
+            Pass::Plain => GuardVerdict::Plain,
+        })
+        .map_err(|why| why.to_string())
+    });
+    let (code, out, err) = cli.provider().guard_reply(mapped);
+    if let Some(line) = out {
+        println!("{line}");
     }
+    if let Some(line) = err {
+        eprintln!("{line}");
+    }
+    ExitCode::from(code)
 }
 
 pub fn mac_waits(state_dir: &StateDir, args: &Args) -> Reply {

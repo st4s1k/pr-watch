@@ -1479,7 +1479,7 @@ fn a_tool_post_sends_its_body_and_a_refusal_keeps_its_json_with_the_view_after()
 fn a_tool_answer_that_is_not_json_says_why_in_its_message() {
     let serving = Answering::new("tool-text", "502 Bad Gateway", "not json");
     let told = served(serving.state_dir.clone())
-        .tool_read("/api/settings/claude".into())
+        .tool_read("/api/settings/ai-provider".into())
         .recv()
         .unwrap();
     serving.finish();

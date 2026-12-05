@@ -165,7 +165,7 @@ pub struct ClaudeState {
     pub removing: Option<i64>,
 }
 
-const ADDRESS: &str = "/api/settings/claude";
+const ADDRESS: &str = "/api/settings/ai-provider";
 
 impl ClaudeState {
     pub fn ensure(&mut self, prw: &dyn Prw) {
@@ -176,7 +176,7 @@ impl ClaudeState {
         let body = json!({"which": which, "on": on});
         self.done = None;
         self.presses.send(&format!("switch {which}"), || {
-            prw.tool_post("/api/settings/claude/switch".into(), body)
+            prw.tool_post("/api/settings/ai-provider/switch".into(), body)
         });
     }
 
@@ -185,7 +185,7 @@ impl ClaudeState {
             return;
         }
         let mut feed = Feed::default();
-        let path = format!("/api/settings/claude/how?name={name}");
+        let path = format!("/api/settings/ai-provider/how?name={name}");
         feed.reread(|| prw.tool_read(path));
         self.how = Some((name.to_string(), feed));
     }
@@ -193,13 +193,13 @@ impl ClaudeState {
     pub fn reveal(&mut self, name: &str, prw: &dyn Prw) {
         let body = json!({"name": name, "file": "SKILL.md"});
         self.presses.send("reveal", || {
-            prw.tool_post("/api/settings/claude/reveal".into(), body)
+            prw.tool_post("/api/settings/ai-provider/reveal".into(), body)
         });
     }
 
     pub fn add_rules(&mut self, prw: &dyn Prw) {
         self.presses.send("rules", || {
-            prw.tool_post("/api/settings/claude/rules".into(), json!({}))
+            prw.tool_post("/api/settings/ai-provider/rules".into(), json!({}))
         });
     }
 

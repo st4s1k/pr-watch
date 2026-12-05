@@ -76,6 +76,7 @@ pub struct SignIn {
 pub struct Credentials {
     #[serde(deserialize_with = "null_default")]
     pub claude: Login,
+    pub agy: Option<Login>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]

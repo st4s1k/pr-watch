@@ -79,7 +79,7 @@ impl Section {
             Section::Advanced => "Advanced",
             Section::Appearance => "Appearance",
             Section::ReposRules => "Repos & rules",
-            Section::Claude => "Claude Code",
+            Section::Claude => "AI provider",
             Section::Phone => "Phone",
         }
     }
@@ -197,6 +197,7 @@ pub struct SettingsState {
     pub fields: FieldsState,
     pub tools: Tools,
     pub find: String,
+    provider_models: Option<(prw_core::cli::models::Models, prw_core::cli::models::Models)>,
     ensured: BTreeSet<Section>,
     editing: BTreeSet<String>,
     focused: BTreeSet<String>,
@@ -220,6 +221,7 @@ impl SettingsState {
     pub fn send(&mut self, ask: SettingsAsk, prw: &dyn Prw) {
         match ask {
             SettingsAsk::Read => {
+                self.provider_models = None;
                 self.read(prw);
                 self.fields.read(prw);
             }
@@ -464,7 +466,7 @@ impl SettingsState {
         asks.sort_by_key(|ask| !matches!(ask, SettingsAsk::Set { .. }));
     }
 
-    fn saved_value(&self, key: &str) -> &str {
+    pub(crate) fn saved_value(&self, key: &str) -> &str {
         if let Some(value) = self.fields.value(key) {
             return value;
         }
@@ -538,6 +540,21 @@ impl SettingsState {
                 value: trimmed,
             })
         }
+    }
+
+    pub(crate) fn provider_models(
+        &mut self,
+    ) -> (prw_core::cli::models::Models, prw_core::cli::models::Models) {
+        self.provider_models
+            .get_or_insert_with(|| {
+                let state_dir = prw_core::statedir::StateDir::find(None)
+                    .unwrap_or_else(|_| prw_core::statedir::StateDir::new(""));
+                (
+                    prw_core::cli::models::Models::claude(),
+                    prw_core::cli::models::Models::of(prw_core::cli::Cli::Agy, &state_dir),
+                )
+            })
+            .clone()
     }
 
     pub(crate) fn edit(
@@ -975,7 +992,33 @@ impl Settings<'_> {
         });
         if !claude.signed_in {
             ui.add_space(theme::ROW_GAP);
-            ui.label(RichText::new("Run claude auth login in a terminal.").color(t.muted));
+            ui.label(RichText::new(prw_core::cli::Cli::Claude.sign_in_hint()).color(t.muted));
+        }
+        if let Some(agy) = &accounts.credentials.agy {
+            ui.add_space(theme::ROW_GAP);
+            ui.horizontal_wrapped(|ui| {
+                let colour = if agy.signed_in { t.green } else { t.red };
+                controls::dot(ui, colour, true);
+                ui.label(
+                    RichText::new("Antigravity")
+                        .font(theme::semibold(theme::BODY))
+                        .color(t.text),
+                );
+                if agy.signed_in {
+                    ui.label(RichText::new("Signed in").color(t.text));
+                } else {
+                    let why = if agy.why.is_empty() {
+                        "agy is not signed in"
+                    } else {
+                        agy.why.as_str()
+                    };
+                    ui.label(RichText::new(why).color(t.red));
+                }
+            });
+            if !agy.signed_in {
+                ui.add_space(theme::ROW_GAP);
+                ui.label(RichText::new(prw_core::cli::Cli::Agy.sign_in_hint()).color(t.muted));
+            }
         }
     }
 

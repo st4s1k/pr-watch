@@ -1,6 +1,8 @@
 use std::path::PathBuf;
 
 use prw_core::action::Word;
+use prw_core::cli::call::Call;
+use prw_core::cli::tools::Tools;
 use prw_core::statedir::StateDir;
 use serde_json::Value;
 
@@ -10,8 +12,6 @@ use crate::pass::Pass;
 use crate::shell::Words;
 use crate::Error;
 
-const READERS: [&str; 4] = ["Read", "Glob", "Grep", "LS"];
-const WRITERS: [&str; 4] = ["Write", "Edit", "MultiEdit", "NotebookEdit"];
 const GITHUB_WRITES: [&str; 6] = [
     "merge",
     "push_files",
@@ -32,8 +32,7 @@ const JIRA_WRITES: [&str; 8] = [
 ];
 
 pub(crate) struct ToolCall<'a> {
-    tool: &'a str,
-    input: &'a Value,
+    parsed: Tools,
     pub(crate) cwd: PathBuf,
     pub(crate) session: Option<&'a str>,
     pub(crate) limits: &'a Limits,
@@ -46,32 +45,52 @@ impl<'a> ToolCall<'a> {
         limits: &'a Limits,
         state_dir: Option<&'a StateDir>,
     ) -> ToolCall<'a> {
-        let cwd = call["cwd"]
-            .as_str()
-            .map(PathBuf::from)
-            .or_else(|| std::env::current_dir().ok())
-            .unwrap_or_else(|| PathBuf::from("/"));
+        let parsed = Tools::parse(limits.cli, call);
+        let cwd = parsed.cwd.clone();
+        let session = limits.cli.provider().guard_session_id(call);
         ToolCall {
-            tool: call["tool_name"].as_str().unwrap_or_default(),
-            input: &call["tool_input"],
+            parsed,
             cwd,
-            session: call["session_id"].as_str(),
+            session,
             limits,
             state_dir,
         }
     }
 
     pub(crate) fn check(&self) -> Result<Pass, Error> {
-        match self.tool {
-            "Bash" | "Monitor" => {
-                let command = self.input["command"].as_str().unwrap_or_default();
+        match &self.parsed.call {
+            Call::Shell(command) => {
                 let words = Words::split(command).map_err(|why| self.job_log_hint(command, why))?;
                 BashCall { call: self, words }.check()
             }
-            t if READERS.contains(&t) => self.read().map(|()| Pass::Plain),
-            t if WRITERS.contains(&t) => self.write().map(|()| Pass::Plain),
-            t if t.starts_with("mcp__") => self.server().map(|()| Pass::Plain),
-            _ => Ok(Pass::Plain),
+            Call::Read(path) => self.read(path).map(|()| Pass::Plain),
+            Call::Write(path) => self.write(path).map(|()| Pass::Plain),
+            Call::Server(name) => Self::server(name).map(|()| Pass::Plain),
+            Call::Asks => Ok(Pass::Plain),
+            Call::Helper => {
+                if self
+                    .limits
+                    .cli
+                    .provider()
+                    .guard_allows_helper(self.limits.orchestrator)
+                {
+                    Ok(Pass::Plain)
+                } else {
+                    Err(Error::Refused(format!(
+                        "PR Watch's sessions do not use {}",
+                        self.parsed.name
+                    )))
+                }
+            }
+            Call::Other(name) => {
+                if self.limits.cli.provider().guard_allows_other() {
+                    Ok(Pass::Plain)
+                } else {
+                    Err(Error::Refused(format!(
+                        "PR Watch's sessions do not use {name}"
+                    )))
+                }
+            }
         }
     }
 
@@ -87,28 +106,20 @@ impl<'a> ToolCall<'a> {
         }
     }
 
-    fn read(&self) -> Result<(), Error> {
-        let path = self.input["file_path"]
-            .as_str()
-            .or(self.input["path"].as_str())
-            .unwrap_or(".");
+    fn read(&self, path: &str) -> Result<(), Error> {
         let (limits, cwd) = (self.limits, &self.cwd);
-        if limits.may_read(path, cwd) || Limits::is_own_tool_output(path, cwd, self.session) {
+        if limits.may_read(path, cwd) || limits.is_own_tool_output(path, cwd, self.session) {
             Ok(())
         } else {
             Err(limits.outside_read(path, cwd))
         }
     }
 
-    fn write(&self) -> Result<(), Error> {
-        let path = self.input["file_path"]
-            .as_str()
-            .or(self.input["notebook_path"].as_str())
-            .unwrap_or_default();
+    fn write(&self, path: &str) -> Result<(), Error> {
         let (limits, cwd) = (self.limits, &self.cwd);
         if !path.is_empty()
             && (limits.may_write(path, cwd)
-                || Limits::is_own_scratchpad(path, cwd, self.session)
+                || limits.is_own_scratchpad(path, cwd, self.session)
                 || limits.is_own_memory(path, cwd))
         {
             Ok(())
@@ -119,9 +130,13 @@ impl<'a> ToolCall<'a> {
         }
     }
 
-    fn server(&self) -> Result<(), Error> {
-        let name = self.tool.to_lowercase();
-        let verb = name.rsplit("__").next().unwrap_or_default();
+    fn server(raw: &str) -> Result<(), Error> {
+        let name = raw.to_lowercase();
+        let verb = if name.contains("__") {
+            name.rsplit("__").next().unwrap_or_default()
+        } else {
+            name.as_str()
+        };
         let github =
             name.contains("github") && GITHUB_WRITES.iter().any(|word| verb.contains(word));
         let jira = name.contains("jira") && JIRA_WRITES.iter().any(|word| verb.contains(word));

@@ -76,6 +76,32 @@ impl SettingsScenes {
                 "Automation",
                 "POST /api/settings/set auto_review.on",
             ),
+            Scene::of(
+                "Settings › Sessions run on",
+                Pane::Settings,
+                Worlds::both_providers,
+            )
+            .after(&[
+                Target::label("AI provider"),
+                Target::role(Role::ComboBox, "Sessions run on"),
+            ])
+            .pressing(Target::label("Antigravity"))
+            .sends("POST /api/settings/set sessions.cli"),
+            Scene::of(
+                "Settings › When usage runs out, go on with the other provider",
+                Pane::Settings,
+                Worlds::both_providers,
+            )
+            .after(&[Target::label("AI provider")])
+            .sends("POST /api/settings/set sessions.usage_fallback"),
+            Scene::of(
+                "Settings › + Add rule, AI provider",
+                Pane::Settings,
+                Worlds::both_providers,
+            )
+            .after(&[Target::label("AI provider")])
+            .pressing(Target::label("+ Add rule"))
+            .shows("Repo of rule 1"),
             Scene::of("Settings › Checking", Pane::Settings, Worlds::prs).shows("Check PRs every"),
             Scene::of("Settings › Uninstall", Pane::Settings, Worlds::prs)
                 .pressing(Target::label("Uninstall PR Watch"))

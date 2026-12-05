@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use prw_core::cli::Cli;
 use prw_core::statedir::StateDir;
 use prw_core::store;
 use prw_errors::Record;
@@ -71,7 +72,7 @@ pub(crate) fn limits(kind: &str, folder: &str, jira_keys: &[&str]) -> String {
 }
 
 pub(crate) fn pass(s: &World, limits: &str, folder: &str, command: &str) -> Result<Pass, Error> {
-    let limits = Limits::parse(limits, no_cache, no_ref, untracked).unwrap();
+    let limits = Limits::parse(Cli::Claude, limits, no_cache, no_ref, untracked).unwrap();
     ToolCall::of(&bash_call(folder, command), &limits, Some(&s.state_dir)).check()
 }
 
@@ -80,7 +81,7 @@ fn bash_call(folder: &str, command: &str) -> Value {
 }
 
 pub(crate) fn hook(s: &World, limits: &str, call: &Value) -> Said {
-    let limits = Limits::parse(limits, no_cache, no_ref, untracked).unwrap();
+    let limits = Limits::parse(Cli::Claude, limits, no_cache, no_ref, untracked).unwrap();
     let state_dir = Some(&s.state_dir);
     match ToolCall::of(call, &limits, state_dir).check() {
         Ok(_) => Said {

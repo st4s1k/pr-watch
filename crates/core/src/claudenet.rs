@@ -1,26 +1,24 @@
+use crate::cli::providerrule::ProviderRule;
+use crate::cli::Cli;
 use crate::config::Settings;
-use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 
-use crate::process::{self, Failed};
-use crate::session::env;
+use crate::clock;
 use crate::statedir::StateDir;
-use crate::{clock, programs};
 
-const LIMIT: Duration = Duration::from_secs(20);
 const PROBE: Duration = Duration::from_secs(10);
 const KEPT_SECONDS: i64 = 600;
 const SERVERS: &str = "https://api.anthropic.com/";
-const MISSING: &str = "claude is not installed";
-const LOGGED_OUT: &str = "claude is not logged in";
 
 pub fn is_logged_out(why: &str) -> bool {
-    why == LOGGED_OUT
+    Cli::ALL
+        .into_iter()
+        .any(|cli| cli.provider().is_logged_out_error(why))
 }
 
-static LAST: Mutex<Option<(i64, Option<String>)>> = Mutex::new(None);
+static LAST: Mutex<Vec<(Cli, i64, Option<String>)>> = Mutex::new(Vec::new());
 static WAITING: AtomicBool = AtomicBool::new(false);
 
 pub struct ClaudeNet<'a> {
@@ -32,41 +30,45 @@ impl<'a> ClaudeNet<'a> {
         Self { state }
     }
 
+    pub fn active_cli(&self) -> Cli {
+        Cli::picked(&Settings::of(self.state))
+    }
+
+    pub fn used_clis(&self) -> Vec<Cli> {
+        let settings = Settings::of(self.state);
+        let mut used = vec![Cli::picked(&settings)];
+        for rule in ProviderRule::list(&settings) {
+            if let Some(cli) = rule.provider() {
+                if !used.contains(&cli) {
+                    used.push(cli);
+                }
+            }
+        }
+        used
+    }
+
     pub fn wanted(&self) -> bool {
         Settings::of(self.state).setting("auto_review")["on"]
             .as_bool()
             .unwrap_or(true)
     }
 
-    fn ask(&self) -> Option<String> {
-        let Some(claude) = programs::find("claude") else {
-            return Some(MISSING.into());
-        };
-        let mut command = Command::new(claude);
-        env::quiet(&mut command)
-            .args(["auth", "status"])
-            .current_dir(self.state);
-        match process::run(command, "claude", LIMIT) {
-            Ok(reply) if reply.out.replace(' ', "").contains("\"loggedIn\":false") => {
-                Some(LOGGED_OUT.into())
+    pub fn login_state_for(&self, cli: Cli) -> Option<String> {
+        let now = clock::now();
+        let mut last = LAST.lock().ok()?;
+        if let Some((_, at, said)) = last.iter().find(|(c, _, _)| *c == cli) {
+            if now - at < KEPT_SECONDS {
+                return said.clone();
             }
-            Ok(_) => None,
-            Err(Failed::TimedOut) => Some("claude did not answer in time".into()),
-            Err(Failed::Said(why)) => Some(why.split_whitespace().collect::<Vec<_>>().join(" ")),
         }
+        let said = cli.provider().signed_in(self.state);
+        last.retain(|(c, _, _)| *c != cli);
+        last.push((cli, now, said.clone()));
+        said
     }
 
     pub fn login_state(&self) -> Option<String> {
-        let now = clock::now();
-        let mut last = LAST.lock().ok()?;
-        match last.as_ref() {
-            Some((at, said)) if now - at < KEPT_SECONDS => said.clone(),
-            _ => {
-                let said = self.ask();
-                *last = Some((now, said.clone()));
-                said
-            }
-        }
+        self.login_state_for(self.active_cli())
     }
 
     pub fn login_problem(&self) -> Option<String> {
@@ -105,17 +107,26 @@ pub fn servers_answer() -> bool {
 
 impl ClaudeNet<'_> {
     pub fn gone(&self) -> bool {
+        if !self
+            .used_clis()
+            .into_iter()
+            .any(|cli| cli.provider().needs_network_probe())
+        {
+            return false;
+        }
         if WAITING.load(Ordering::SeqCst) {
             if !servers_answer() {
                 return true;
             }
             WAITING.store(false, Ordering::SeqCst);
             if let Ok(mut last) = LAST.lock() {
-                *last = None;
+                last.clear();
             }
             return false;
         }
-        let failing = self.login_problem().is_some_and(|why| why != MISSING);
+        let failing = self
+            .login_problem()
+            .is_some_and(|why| !why.ends_with("is not installed"));
         let away = failing && !servers_answer();
         WAITING.store(away, Ordering::SeqCst);
         away

@@ -1051,7 +1051,9 @@ fn the_claude_code_answer_lists_the_switches_the_rules_and_your_instructions_and
     s.config(r#"{"me": "me", "repos": [{"repo": "acme/api", "name": "api"}]}"#);
     world(&s);
     let server = Server::start(&s, &[]);
-    let claude = server.api("GET", "/api/settings/claude", &json!({})).json();
+    let claude = server
+        .api("GET", "/api/settings/ai-provider", &json!({}))
+        .json();
     let which: Vec<&str> = claude["switches"]
         .as_array()
         .unwrap()
@@ -1071,7 +1073,7 @@ fn the_claude_code_answer_lists_the_switches_the_rules_and_your_instructions_and
 
     let reply = server.api(
         "POST",
-        "/api/settings/claude/switch",
+        "/api/settings/ai-provider/switch",
         &json!({"which": "nope", "on": true}),
     );
     assert_eq!(reply.code, 400, "{}", reply.body);

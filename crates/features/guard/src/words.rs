@@ -64,6 +64,10 @@ impl KindWords {
         rules
     }
 
+    pub fn denies(&self, cli: Cli) -> Vec<String> {
+        cli.provider().guard_denies(!spec(self.0).web.is_empty())
+    }
+
     pub fn block(&self) -> String {
         let mut text = String::from("Your words:\n");
         for word in spec(self.0).words {

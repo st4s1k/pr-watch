@@ -48,12 +48,25 @@ fn main() -> ExitCode {
     if first_is(&raw, Word::Libfile) {
         return prw_libfile::run(rest);
     }
-    match rest.first() {
-        Some(limits) if first_is(&raw, Word::Guard) && limits.starts_with('{') => {
-            prw_guard::hook(limits, in_cache_usage, in_ref_repo, is_tracked)
+    if first_is(&raw, Word::Guard) {
+        match rest {
+            [flag, word, limits] if flag == "--cli" => {
+                let cli = prw_core::cli::Cli::parse(word).unwrap_or(prw_core::cli::Cli::Claude);
+                return prw_guard::hook_for(cli, limits, in_cache_usage, in_ref_repo, is_tracked);
+            }
+            [limits] if limits.starts_with('{') => {
+                return prw_guard::hook_for(
+                    prw_core::cli::Cli::Claude,
+                    limits,
+                    in_cache_usage,
+                    in_ref_repo,
+                    is_tracked,
+                );
+            }
+            _ => {}
         }
-        _ => finish(run(&raw)),
     }
+    finish(run(&raw))
 }
 
 fn in_cache_usage(path: &str, home: &str, dir: &Path) -> Option<&'static str> {

@@ -3,12 +3,13 @@ use crate::fields::{FieldKind, FieldPart, FieldSetting};
 use crate::folds::Folds;
 use crate::phonesection::PhoneSection;
 use crate::presetsection::PresetsSection;
+use crate::providerrules::ProviderRulesSection;
 use crate::reposection::ReposSection;
 use crate::rulesection::RulesSection;
 use crate::settings::{SettingsAsk, SettingsState};
 use crate::statusessection::StatusesSection;
 use crate::tools::{ToolAsk, ToolKey};
-use eframe::egui::{Label, RichText, Sense, Ui};
+use eframe::egui::{Label, OpenUrl, RichText, Sense, Ui};
 use egui_extras::Column;
 use prw_ui::controls::{self, Barred};
 use prw_ui::tables::TableParts;
@@ -37,7 +38,52 @@ impl FieldsSection<'_> {
             return;
         }
         let (plain, advanced): (Vec<_>, Vec<_>) = all.iter().partition(|s| !s.advanced);
-        self.list(ui, &plain, asks);
+        let accounts = self.settings.accounts.as_ref().map(|acc| {
+            (
+                acc.credentials.claude.signed_in,
+                acc.credentials.agy.as_ref().is_some_and(|a| a.signed_in),
+            )
+        });
+        let single_provider = accounts.is_some_and(|(c, a)| !(c && a));
+        let has_rules = self.key == "claude" && ProviderRulesSection::has_rules(self.settings);
+        let plain: Vec<_> = if self.key == "claude" {
+            plain
+                .into_iter()
+                .filter(|s| {
+                    !s.parts.iter().any(|p| {
+                        p.key == "sessions.provider_rules"
+                            || (single_provider
+                                && (p.key == "sessions.cli" || p.key == "sessions.usage_fallback"))
+                    })
+                })
+                .collect()
+        } else {
+            plain
+        };
+        if self.key == "claude" {
+            if let Some((claude_in, agy_in)) = accounts {
+                if !(claude_in && agy_in) {
+                    Self::provider_status(ui, claude_in, agy_in, !has_rules);
+                }
+            }
+            let (provider_fields, other_fields): (Vec<_>, Vec<_>) =
+                plain.into_iter().partition(|s| {
+                    s.parts
+                        .iter()
+                        .any(|p| p.key == "sessions.cli" || p.key == "sessions.usage_fallback")
+                });
+            self.list(ui, &provider_fields, asks);
+            let (claude_in, agy_in) = accounts.unwrap_or((true, true));
+            ProviderRulesSection {
+                settings: self.settings,
+                claude_signed_in: claude_in,
+                agy_signed_in: agy_in,
+            }
+            .ui(ui, asks);
+            self.list(ui, &other_fields, asks);
+        } else {
+            self.list(ui, &plain, asks);
+        }
         if advanced.is_empty() {
             return;
         }
@@ -51,6 +97,48 @@ impl FieldsSection<'_> {
         }
         if open {
             self.list(ui, &advanced, asks);
+        }
+    }
+
+    fn provider_status(ui: &mut Ui, claude_in: bool, agy_in: bool, show_line: bool) {
+        let t = theme::tokens(ui.ctx());
+        for (name, signed_in, link) in [
+            (
+                "Claude Code",
+                claude_in,
+                "https://docs.anthropic.com/en/docs/claude-code/getting-started",
+            ),
+            ("Antigravity", agy_in, "https://antigravity.google/docs"),
+        ] {
+            ui.horizontal_wrapped(|ui| {
+                let colour = if signed_in { t.green } else { t.muted };
+                controls::dot(ui, colour, signed_in);
+                ui.label(
+                    RichText::new(name)
+                        .font(theme::semibold(theme::BODY))
+                        .color(t.text),
+                );
+                if signed_in {
+                    ui.label(RichText::new("signed in").color(t.muted));
+                } else {
+                    ui.label(RichText::new("not signed in").color(t.muted));
+                    if widgets::link(ui, "How to sign in ↗", false).clicked() {
+                        ui.ctx().open_url(OpenUrl::new_tab(link));
+                    }
+                }
+            });
+        }
+        if show_line {
+            let line = match (claude_in, agy_in) {
+                (true, false) => "New sessions run on Claude Code.",
+                (false, true) => "New sessions run on Antigravity.",
+                (false, false) => "Sign in to Claude Code or Antigravity to start sessions.",
+                (true, true) => "",
+            };
+            if !line.is_empty() {
+                ui.add_space(theme::ROW_GAP);
+                ui.label(RichText::new(line).color(t.muted));
+            }
         }
     }
 

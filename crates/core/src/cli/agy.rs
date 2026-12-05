@@ -2,15 +2,19 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
+use serde_json::{json, Value};
+
 use crate::computer::Computer;
 use crate::process::{self, Failed};
 use crate::programs;
 use crate::session::{attach::Attach, env, AttachError, EnvError};
 use crate::statedir::StateDir;
 
+use super::guardverdict::GuardVerdict;
 use super::launch::Launch;
 use super::models::Models;
 use super::provider::Provider;
+use super::tools::Tools;
 use super::Cli;
 
 const LIMIT: Duration = Duration::from_secs(20);
@@ -22,6 +26,11 @@ pub struct Agy;
 impl Agy {
     pub fn dir() -> Option<PathBuf> {
         Computer::user_dir().map(|home| home.join(".gemini").join("antigravity-cli"))
+    }
+
+    fn brain_root(session: Option<&str>) -> Option<PathBuf> {
+        let session = session.filter(|id| !id.is_empty())?;
+        Some(Self::dir()?.join("brain").join(session))
     }
 }
 
@@ -108,8 +117,75 @@ impl Provider for Agy {
         true
     }
 
+    fn guard_command(&self, prw: &Path, limits: &Value) -> String {
+        let escaped = limits.to_string().replace('\'', "'\\''");
+        format!(
+            "\"{}\" guard --cli {} '{escaped}'",
+            prw.display(),
+            self.word()
+        )
+    }
+
+    fn guard_session_id<'a>(&self, payload: &'a Value) -> Option<&'a str> {
+        payload["conversationId"].as_str()
+    }
+
+    fn guard_allows_helper(&self, orchestrator: bool) -> bool {
+        orchestrator
+    }
+
+    fn guard_allows_other(&self) -> bool {
+        false
+    }
+
+    fn guard_denies(&self, allow_web: bool) -> Vec<String> {
+        let mut rules = vec![
+            "command(gh pr merge *)".into(),
+            "command(git merge *)".into(),
+            "command(git push --force *)".into(),
+            "command(git push -f *)".into(),
+            "schedule".into(),
+            "generate_image".into(),
+        ];
+        if !allow_web {
+            rules.push("search_web".into());
+        }
+        rules
+    }
+
+    fn guard_reply(
+        &self,
+        outcome: Result<Result<GuardVerdict, String>, ()>,
+    ) -> (u8, Option<String>, Option<String>) {
+        match outcome {
+            Ok(Ok(GuardVerdict::Heavy(_) | GuardVerdict::Lent | GuardVerdict::Plain)) => {
+                (0, Some(json!({"decision": "allow"}).to_string()), None)
+            }
+            Ok(Err(line)) => (
+                0,
+                Some(
+                    json!({"decision": "deny", "reason": format!("PR Watch's guard: {line}.")})
+                        .to_string(),
+                ),
+                None,
+            ),
+            Err(()) => (
+                0,
+                Some(
+                    json!({"decision": "deny", "reason": "PR Watch's guard failed inside."})
+                        .to_string(),
+                ),
+                None,
+            ),
+        }
+    }
+
     fn refused_words(&self) -> &'static str {
         "A refused shell command is one command, not a shut shell. Try the `prw` word, or the read_file tool, before you stop."
+    }
+
+    fn parse_tool(&self, payload: &Value, cwd: PathBuf) -> Tools {
+        Tools::parse_agy(payload, cwd)
     }
 
     fn conversation_log(&self, folder: &Path, id: &str) -> Option<PathBuf> {
@@ -142,5 +218,29 @@ impl Provider for Agy {
 
     fn has_local_usage_hold(&self) -> bool {
         false
+    }
+
+    fn tool_output_roots(&self, _cwd: &Path, session: Option<&str>) -> Vec<PathBuf> {
+        Self::brain_root(session).into_iter().collect()
+    }
+
+    fn scratchpad_roots(&self, _cwd: &Path, session: Option<&str>) -> Vec<PathBuf> {
+        Self::brain_root(session).into_iter().collect()
+    }
+
+    fn is_own_tool_output(&self, resolved: &Path, session: Option<&str>) -> bool {
+        self.is_own_scratchpad(resolved, session)
+    }
+
+    fn is_own_scratchpad(&self, resolved: &Path, session: Option<&str>) -> bool {
+        let Some(root) = Self::brain_root(session) else {
+            return false;
+        };
+        let real = std::fs::canonicalize(&root).unwrap_or_else(|_| root.clone());
+        resolved.starts_with(&root) || resolved.starts_with(&real)
+    }
+
+    fn memory_folder(&self, _start: &Path) -> Option<PathBuf> {
+        None
     }
 }

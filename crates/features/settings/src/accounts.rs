@@ -50,7 +50,12 @@ impl<'a> Accounts<'a> {
                 (String::new(), answered, why)
             }
         };
-        let claude = match ClaudeNet::new(self.state_dir).login_state() {
+        let net = ClaudeNet::new(self.state_dir);
+        let claude = match net.login_state_for(prw_core::cli::Cli::Claude) {
+            None => json!({"signedIn": true, "why": ""}),
+            Some(why) => json!({"signedIn": false, "why": why}),
+        };
+        let agy = match net.login_state_for(prw_core::cli::Cli::Agy) {
             None => json!({"signedIn": true, "why": ""}),
             Some(why) => json!({"signedIn": false, "why": why}),
         };
@@ -87,6 +92,7 @@ impl<'a> Accounts<'a> {
             },
             "credentials": {
                 "claude": claude,
+                "agy": agy,
             },
         })
     }

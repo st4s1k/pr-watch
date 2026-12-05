@@ -462,6 +462,12 @@ impl<'a> Launcher<'a> {
             if let Some(orchestrator) = flags.orchestrator {
                 settings.insert("orchestrator".into(), orchestrator);
             }
+            if options.words != Kind::Chat {
+                let deny = prw_guard::KindWords(options.words).denies(session.cli);
+                if !deny.is_empty() {
+                    settings.insert("permissions".into(), json!({"deny": deny}));
+                }
+            }
             if !job.ticket.is_empty() {
                 settings.insert(
                     "statusLine".into(),
@@ -697,12 +703,9 @@ impl<'a> Launcher<'a> {
             "reads_file": if handed { state_dir.session_reads(id) } else { PathBuf::new() },
             "tickets_dir": Settings::of(state_dir).setting("tickets_dir").as_str().unwrap_or(""),
             "prw": prw,
+            "orchestrator": Models::is_orchestrator(&options.model.name),
         });
-        format!(
-            "\"{}\" guard '{}'",
-            prw.display(),
-            limits.to_string().replace('\'', "'\\''")
-        )
+        cli.provider().guard_command(prw, &limits)
     }
 
     fn allowed(kind: Kind) -> Vec<String> {

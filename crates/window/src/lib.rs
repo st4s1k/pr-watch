@@ -114,6 +114,7 @@ pub mod presetsection;
 pub mod profile;
 #[cfg(feature = "dev")]
 pub mod profilecost;
+pub mod providerrules;
 pub mod prw;
 pub mod query;
 pub mod questionsband;

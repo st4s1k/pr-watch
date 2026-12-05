@@ -151,7 +151,7 @@ fn the_phone_switch_sends_on_or_off_and_a_refusal_says_why_and_leaves_the_switch
 fn claude_code_lists_its_three_switches_each_with_the_line_prw_says() {
     let (prw, seen) = Watching::new();
     let harness = settings_window("tools-claude.json", Section::Claude, prw);
-    assert_eq!(reads(&seen, "/api/settings/claude"), 1);
+    assert_eq!(reads(&seen, "/api/settings/ai-provider"), 1);
     assert!(has(&harness, "Installed as your copy: your edits stay."));
     assert!(has(&harness, "Off."));
     assert_eq!(
@@ -171,7 +171,7 @@ fn a_claude_switch_sends_which_and_on_and_shows_what_prw_did_and_the_list_after_
     after["switches"][1]["on"] = json!(true);
     after["switches"][1]["status"] = json!("Claude lists your waiting PRs when it starts.");
     let prw = prw.tool_post_answers(
-        "/api/settings/claude/switch",
+        "/api/settings/ai-provider/switch",
         vec![done(
             json!({"ok": true, "message": "waiting-PRs hook: added", "view": after}),
         )],
@@ -184,7 +184,7 @@ fn a_claude_switch_sends_which_and_on_and_shows_what_prw_did_and_the_list_after_
     assert_eq!(
         posts(&seen),
         [(
-            "/api/settings/claude/switch".to_string(),
+            "/api/settings/ai-provider/switch".to_string(),
             json!({"which": "waiting_prs", "on": true})
         )]
     );
@@ -199,7 +199,7 @@ fn a_claude_switch_sends_which_and_on_and_shows_what_prw_did_and_the_list_after_
 fn a_refused_claude_switch_says_why_under_it() {
     let (prw, _) = Watching::new();
     let prw = prw.tool_post_answers(
-        "/api/settings/claude/switch",
+        "/api/settings/ai-provider/switch",
         vec![refused("~/.claude/settings.json does not read")],
     );
     let mut harness = settings_window("tools-claude-refused.json", Section::Claude, prw);
@@ -215,7 +215,7 @@ fn how_it_works_reads_the_skill_as_it_opens_and_again_for_another_one_picked() {
     let (prw, seen) = Watching::new();
     let mut harness = settings_window("tools-claude-how.json", Section::Claude, prw);
     assert_eq!(
-        reads(&seen, "/api/settings/claude/how"),
+        reads(&seen, "/api/settings/ai-provider/how"),
         0,
         "a closed fold reads nothing"
     );
@@ -225,7 +225,7 @@ fn how_it_works_reads_the_skill_as_it_opens_and_again_for_another_one_picked() {
         .lock()
         .unwrap()
         .tool_reads
-        .contains(&"/api/settings/claude/how?name=prw-pr-review".to_string()));
+        .contains(&"/api/settings/ai-provider/how?name=prw-pr-review".to_string()));
     assert!(has(
         &harness,
         "2 steps and 1 rule that apply throughout · from SKILL.md of the release"
@@ -242,7 +242,7 @@ fn how_it_works_reads_the_skill_as_it_opens_and_again_for_another_one_picked() {
         .lock()
         .unwrap()
         .tool_reads
-        .contains(&"/api/settings/claude/how?name=prw-pr-fix".to_string()));
+        .contains(&"/api/settings/ai-provider/how?name=prw-pr-fix".to_string()));
 }
 
 #[test]
@@ -255,7 +255,7 @@ fn open_skill_md_asks_prw_to_show_the_file_of_the_skill_on_screen() {
     assert_eq!(
         posts(&seen),
         [(
-            "/api/settings/claude/reveal".to_string(),
+            "/api/settings/ai-provider/reveal".to_string(),
             json!({"name": "prw-pr-review", "file": "SKILL.md"})
         )]
     );
@@ -338,7 +338,7 @@ fn removing_an_instruction_asks_first_and_cancel_sends_nothing() {
 fn permission_rules_show_the_rule_and_add_them_for_me_says_what_it_did() {
     let (prw, seen) = Watching::new();
     let prw = prw.tool_post_answers(
-        "/api/settings/claude/rules",
+        "/api/settings/ai-provider/rules",
         vec![done(
             json!({"ok": true, "message": "Added to ~/.claude/settings.json."}),
         )],
@@ -353,7 +353,7 @@ fn permission_rules_show_the_rule_and_add_them_for_me_says_what_it_did() {
     press(&mut harness, "Add them for me");
     assert_eq!(
         posts(&seen),
-        [("/api/settings/claude/rules".to_string(), json!({}))]
+        [("/api/settings/ai-provider/rules".to_string(), json!({}))]
     );
     assert!(has(&harness, "Added to ~/.claude/settings.json."));
 }
@@ -390,6 +390,12 @@ fn the_skill_of_start_in_my_session_is_picked_at_once_and_none_sends_an_empty_sk
 }
 
 fn open_advanced(harness: &mut Harness<'static, App>) {
+    harness
+        .get_all_by_label("Advanced")
+        .last()
+        .expect("the fold")
+        .scroll_to_me();
+    harness.run_steps(3);
     harness
         .get_all_by_label("Advanced")
         .last()
@@ -539,7 +545,7 @@ fn a_refused_undo_stays_open_and_says_why() {
 fn the_sections_of_tools_are_in_the_index_in_the_pages_order() {
     let (prw, _) = Watching::new();
     let harness = settings_window("tools-index.json", Section::General, prw);
-    for name in ["Repos & rules", "Claude Code", "Phone"] {
+    for name in ["Repos & rules", "AI provider", "Phone"] {
         assert!(has(&harness, name), "{name}");
     }
 }
@@ -643,4 +649,88 @@ fn jira_moves_table_picture() {
     let folder = std::path::Path::new(&folder);
     std::fs::create_dir_all(folder).unwrap();
     image.save(folder.join("jira-moves-table.png")).unwrap();
+}
+
+fn accounts_with(claude_in: bool, agy_in: bool) -> prw_window::accounts::Accounts {
+    let mut accounts =
+        prw_window::accounts::Accounts::parse(include_str!("worlds/settings.json")).unwrap();
+    accounts.credentials.claude = prw_window::accounts::Login {
+        signed_in: claude_in,
+        why: String::new(),
+    };
+    accounts.credentials.agy = Some(prw_window::accounts::Login {
+        signed_in: agy_in,
+        why: String::new(),
+    });
+    accounts
+}
+
+#[test]
+fn ai_provider_shows_no_provider_message_when_neither_is_signed_in() {
+    let (prw, _) = Watching::new();
+    let mut harness = settings_window("tools-ai-none.json", Section::Claude, prw);
+    harness.state_mut().state.settings.accounts = Some(accounts_with(false, false));
+    harness.run_steps(4);
+    assert!(
+        !has(&harness, "New sessions run on Claude Code."),
+        "must not claim Claude Code when neither provider is signed in"
+    );
+    assert!(has(
+        &harness,
+        "Sign in to Claude Code or Antigravity to start sessions."
+    ));
+}
+
+#[test]
+fn ai_provider_renders_rules_above_skill_switches() {
+    let (prw, _) = Watching::new();
+    let mut harness = settings_window("tools-ai-order.json", Section::Claude, prw);
+    harness.state_mut().state.settings.accounts = Some(accounts_with(true, true));
+    harness.run_steps(4);
+    let rules_top = harness.get_by_label("Rules").rect().top();
+    let skills_top = harness
+        .get_by_role_and_label(Role::Label, "Review skills")
+        .rect()
+        .top();
+    assert!(
+        rules_top < skills_top,
+        "Rules ({rules_top}) must render above Review skills ({skills_top})"
+    );
+}
+
+#[test]
+fn provider_rules_save_text_on_blur_and_show_model_names() {
+    let (prw, seen) = Watching::new();
+    let mut harness = settings_window("tools-ai-rules-edit.json", Section::Claude, prw);
+    harness.state_mut().state.settings.accounts = Some(accounts_with(true, true));
+    harness.state_mut().state.settings.drafts.insert(
+        "sessions.provider_rules".into(),
+        r#"[{"repo":"any","author":"any","session":"build","cli":"agy","model":"gemini-pro-orchestrator-neon","effort":""}]"#.into(),
+    );
+    harness.run_steps(4);
+    let model_box = harness.get_by_role_and_label(Role::ComboBox, "rule_model_0");
+    assert_eq!(
+        model_box.accesskit_node().value().as_deref(),
+        Some("Orchestrator (Neon)"),
+        "model dropdown must display human model name"
+    );
+    seen.lock().unwrap().settings.clear();
+    let repo_field = harness.get_by_role_and_label(Role::TextInput, "Repo of rule 1");
+    repo_field.click();
+    harness.run_steps(2);
+    harness
+        .get_by_role_and_label(Role::TextInput, "Repo of rule 1")
+        .type_text("orders");
+    harness.run_steps(2);
+    assert!(
+        seen.lock().unwrap().settings.is_empty(),
+        "typing must not save on every keystroke: {:?}",
+        seen.lock().unwrap().settings
+    );
+    harness.key_press(Key::Enter);
+    harness.run_steps(4);
+    let saved = seen.lock().unwrap().settings.clone();
+    assert_eq!(saved.len(), 1, "blur/Enter must save once: {saved:?}");
+    assert_eq!(saved[0].0, "sessions.provider_rules");
+    assert!(saved[0].1.contains("\"repo\":\"orders\""), "{saved:?}");
 }

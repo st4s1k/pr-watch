@@ -12,6 +12,11 @@ use crate::intervals::Intervals;
 use crate::table::{Kind, Lines, Part, Setting, SETTINGS};
 
 const OWN_SCREEN: [&str; 3] = ["github", "jira", "usage"];
+const CLAUDE_ONLY_ROWS: [&str; 3] = [
+    "Show waiting PRs when you start Claude",
+    "Ticket-workflow skill",
+    "Permission rules",
+];
 
 pub struct SectionView<'a> {
     state_dir: &'a StateDir,
@@ -78,8 +83,13 @@ impl<'a> SectionView<'a> {
             .iter()
             .map(|part| Self::part(part, raw, defaults, statuses, cli, models))
             .collect();
+        let help = if cli == Cli::Agy && CLAUDE_ONLY_ROWS.contains(&setting.name) {
+            format!("{} only. {}", Cli::Claude.name(), setting.help)
+        } else {
+            setting.help.to_string()
+        };
         json!({
-            "name": setting.name, "help": setting.help, "advanced": setting.advanced, "group": setting.group,
+            "name": setting.name, "help": help, "advanced": setting.advanced, "group": setting.group,
             "parts": parts,
         })
     }
@@ -114,6 +124,7 @@ impl<'a> SectionView<'a> {
             Kind::Status(none) => ("pick", Self::statuses(none, &value, statuses)),
             Kind::Repos => ("repos", vec![]),
             Kind::Rules => ("rules", vec![]),
+            Kind::ProviderRules => ("provider_rules", vec![]),
             Kind::Lines(Lines::Groups) => ("groups", vec![]),
             Kind::Lines(Lines::Plain) => ("lines", vec![]),
             Kind::Tool(_) => ("tool", vec![]),
@@ -186,6 +197,11 @@ impl<'a> SectionView<'a> {
                 .filter_map(Value::as_str)
                 .collect::<Vec<_>>()
                 .join("\n"),
+            Kind::ProviderRules => {
+                let rules: Vec<prw_core::cli::providerrule::ProviderRule> =
+                    serde_json::from_value(saved.clone()).unwrap_or_default();
+                serde_json::to_string(&rules).unwrap_or_else(|_| "[]".into())
+            }
             Kind::Repos | Kind::Rules | Kind::Lines(Lines::Groups) | Kind::Tool(_) => String::new(),
             Kind::Text
             | Kind::Number

@@ -466,6 +466,7 @@ fn signed_out() -> Accounts {
                 signed_in: true,
                 why: String::new(),
             },
+            agy: None,
         },
     }
 }
@@ -650,6 +651,7 @@ fn check_access_and_sign_in_wait_for_an_in_flight_save() {
                 signed_in: true,
                 why: String::new(),
             },
+            agy: None,
         },
     };
     let prw = Fake::new(signed_out);
@@ -1042,4 +1044,31 @@ fn esc_while_keys_records_stops_recording_and_keeps_the_modal() {
     h.run_steps(3);
     assert!(!h.state().state.settings.keys.is_recording());
     assert!(h.state().on_screen(Pane::Settings));
+}
+
+#[test]
+fn ai_provider_hides_default_and_fallback_when_one_provider_signs_out_even_with_saved_rules() {
+    let mut acc = world();
+    acc.credentials.claude.signed_in = true;
+    acc.credentials.agy = Some(Login {
+        signed_in: false,
+        why: "not signed in".into(),
+    });
+    let prw = Fake::new(acc);
+    let mut h = harness("ai-provider-signed-out-rules.json", prw);
+    h.get_by_label("Settings").click();
+    h.run_steps(4);
+    h.state_mut().state.settings.fields.patch(
+        "sessions.provider_rules",
+        r#"[{"repo":"orders","author":"any","session":"review","cli":"agy","model":"","effort":""}]"#,
+    );
+    h.get_by_role_and_label(egui::Role::Button, "AI provider")
+        .click();
+    h.run_steps(4);
+
+    assert!(h.query_by_label("Sessions run on").is_none());
+    assert!(h
+        .query_by_label("When usage runs out, go on with the other provider")
+        .is_none());
+    h.get_by_label("⚠ signed out");
 }

@@ -9,11 +9,17 @@ fn main() {
     if !prw_dev::devchat::DevChat::is(&hook) {
         return;
     }
-    let transcript = hook["transcript_path"]
-        .as_str()
+    let transcript = prw_dev::devchat::DevChat::transcript_path(&hook)
         .and_then(|p| std::fs::read_to_string(p).ok())
         .unwrap_or_default();
     if let Some(reason) = prw_dev::livestate::LiveState::block(&hook, &transcript) {
+        if prw_dev::devchat::DevChat::is_agy(&hook) {
+            println!(
+                "{}",
+                serde_json::json!({ "decision": "continue", "reason": reason })
+            );
+            return;
+        }
         eprintln!("{reason}");
         std::process::exit(2);
     }

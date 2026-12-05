@@ -27,19 +27,25 @@ impl Guard {
     }
 
     pub fn refusal_at(hook: &Value, now: DateTime) -> Option<String> {
-        let input = hook.get("tool_input")?;
+        let (tool, input) = crate::devchat::DevChat::tool_and_input(hook)?;
         let text = |k: &str| input.get(k).and_then(Value::as_str);
-        let tool = hook.get("tool_name")?.as_str()?;
         if let Some(late) = note_time(tool, input, now) {
             return Some(late);
         }
         match tool {
-            "Bash" => bash(text("command")?),
-            "Glob" => glob(text("path")?, text("pattern").unwrap_or("")),
-            "Edit" | "Write" => text("file_path").filter(|p| p.contains("/dev/queue/") || p.contains("/.pr-watch-dev/queue/")).map(|_| {
-                "queue-edit: never edit a file under dev/queue/ or ~/.pr-watch-dev/queue/. Change an item with `prw-dev run queuedir replace <lane> <item> <file>` (whole text, first part), `replace-part <lane> <item> <part> <file>` (one part) or `drop-part <lane> <item> <part> <why>` (take a part out); a new item: `prw-dev run queue-add`.".to_string()
-            }),
-            "Agent" => agent(input),
+            "Bash" | "run_command" => bash(text("command").or_else(|| text("CommandLine"))?),
+            "Glob" | "find_by_name" => glob(
+                text("path").or_else(|| text("SearchDirectory"))?,
+                text("pattern").or_else(|| text("Pattern")).unwrap_or(""),
+            ),
+            "Edit" | "Write" | "edit_file" | "write_file" => text("file_path")
+                .or_else(|| text("Path"))
+                .or_else(|| text("TargetFile"))
+                .filter(|p| p.contains("/dev/queue/") || p.contains("/.pr-watch-dev/queue/"))
+                .map(|_| {
+                    "queue-edit: never edit a file under dev/queue/ or ~/.pr-watch-dev/queue/. Change an item with `prw-dev run queuedir replace <lane> <item> <file>` (whole text, first part), `replace-part <lane> <item> <part> <file>` (one part) or `drop-part <lane> <item> <part> <why>` (take a part out); a new item: `prw-dev run queue-add`.".to_string()
+                }),
+            "Agent" | "invoke_subagent" => agent(input),
             _ => None,
         }
     }
@@ -97,19 +103,20 @@ fn glob(path: &str, pattern: &str) -> Option<String> {
 }
 
 fn agent(input: &Value) -> Option<String> {
-    let kind = input.get("subagent_type").and_then(Value::as_str);
+    let kind = input
+        .get("subagent_type")
+        .or_else(|| input.get("TypeName"))
+        .and_then(Value::as_str);
     let model = input
         .get("model")
+        .or_else(|| input.get("Model"))
         .and_then(Value::as_str)
         .unwrap_or_default();
     let max = input.get("effort").and_then(Value::as_str) == Some("max");
     if max && kind != Some("fork") && model != "fable" {
         return Some("agent-max: no agent runs at max on Sonnet or Opus. A plan or a decision that would need max runs on Fable at high. Research that would need max (a dig, a search, a review) runs on Opus at xhigh. So does any work while Fable is at its limit (DECISIONS \"The dev chat's agents run on Sonnet; a plan that needs max runs on Fable at high, and research on Opus at xhigh\").".into());
     }
-    let no_model = input
-        .get("model")
-        .and_then(Value::as_str)
-        .is_none_or(str::is_empty);
+    let no_model = model.is_empty();
     (no_model && matches!(kind, None | Some("general-purpose" | "Plan"))).then(|| {
         "agent-model: name a model. sonnet for work, opus only for a design debate or a hard bug (dev/specs/model-effort-tree.md).".into()
     })
@@ -256,10 +263,33 @@ fn heads() -> [&'static Regex; 4] {
 
 fn note_time(tool: &str, input: &Value, now: DateTime) -> Option<String> {
     let text = |k: &str| input.get(k).and_then(Value::as_str);
-    let (target, body) = match tool {
-        "Bash" => (text("command")?, text("command")?),
-        "Write" => (text("file_path")?, text("content")?),
-        "Edit" => (text("file_path")?, text("new_string")?),
+    let (target, bodies): (&str, Vec<&str>) = match tool {
+        "Bash" | "run_command" => {
+            let cmd = text("command").or_else(|| text("CommandLine"))?;
+            (cmd, vec![cmd])
+        }
+        "Write" | "write_file" => (
+            text("file_path").or_else(|| text("Path"))?,
+            vec![text("content").or_else(|| text("Content"))?],
+        ),
+        "Edit" | "edit_file" => {
+            let path = text("file_path").or_else(|| text("Path"))?;
+            let mut list: Vec<&str> = text("new_string")
+                .or_else(|| text("Replacement"))
+                .into_iter()
+                .collect();
+            if let Some(edits) = input.get("Edits").and_then(Value::as_array) {
+                list.extend(
+                    edits
+                        .iter()
+                        .filter_map(|e| e.get("Replacement").and_then(Value::as_str)),
+                );
+            }
+            if list.is_empty() {
+                return None;
+            }
+            (path, list)
+        }
         _ => return None,
     };
     if !["dev/topics/", "dev/memory/", ".pr-watch-dev/topics/"]
@@ -268,7 +298,9 @@ fn note_time(tool: &str, input: &Value, now: DateTime) -> Option<String> {
     {
         return None;
     }
-    body.lines()
+    bodies
+        .into_iter()
+        .flat_map(str::lines)
         .filter(|l| !l.trim_start().starts_with('>'))
         .find_map(|line| later_than(line, now))
 }

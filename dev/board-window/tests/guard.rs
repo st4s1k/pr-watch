@@ -229,3 +229,85 @@ fn an_edit_in_the_new_queue_place_is_refused() {
         );
     }
 }
+
+fn agy(name: &str, args: &Value) -> Value {
+    json!({"toolCall": {"name": name, "args": args}})
+}
+
+#[test]
+fn agy_payload_shape_refuses_same_calls_as_claude() {
+    let home = std::env::var("HOME").unwrap();
+    assert_eq!(
+        Guard::refusal(&bash("git stash pop")),
+        Guard::refusal(&agy(
+            "run_command",
+            &json!({"CommandLine": "git stash pop"})
+        ))
+    );
+    assert_eq!(
+        Guard::refusal(
+            &json!({"tool_name": "Glob", "tool_input": {"path": format!("{home}/Workspace/"), "pattern": "**/*"}})
+        ),
+        Guard::refusal(&agy(
+            "find_by_name",
+            &json!({"SearchDirectory": format!("{home}/Workspace/"), "Pattern": "**/*"})
+        ))
+    );
+    assert_eq!(
+        Guard::refusal(
+            &json!({"tool_name": "Edit", "tool_input": {"file_path": "/clone/dev/queue/tools/x.json"}})
+        ),
+        Guard::refusal(&agy(
+            "edit_file",
+            &json!({"Path": "/clone/dev/queue/tools/x.json"})
+        ))
+    );
+    assert_eq!(
+        Guard::refusal(
+            &json!({"tool_name": "Write", "tool_input": {"file_path": "/clone/dev/queue/tools/x.json"}})
+        ),
+        Guard::refusal(&agy(
+            "write_file",
+            &json!({"Path": "/clone/dev/queue/tools/x.json"})
+        ))
+    );
+    assert_eq!(
+        Guard::refusal(
+            &json!({"tool_name": "Agent", "tool_input": {"subagent_type": "general-purpose"}})
+        ),
+        Guard::refusal(&agy(
+            "invoke_subagent",
+            &json!({"TypeName": "general-purpose"})
+        ))
+    );
+}
+
+#[test]
+fn dev_guard_prints_json_and_exits_zero_for_agy() {
+    let bin = env!("CARGO_BIN_EXE_dev-guard");
+    let run = |payload: Value| {
+        let mut child = Command::new(bin)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child
+            .stdin
+            .as_mut()
+            .unwrap()
+            .write_all(payload.to_string().as_bytes())
+            .unwrap();
+        child.wait_with_output().unwrap()
+    };
+    let deny = run(agy("run_command", &json!({"CommandLine": "git stash pop"})));
+    assert_eq!(deny.status.code(), Some(0));
+    let out: Value = serde_json::from_slice(&deny.stdout).unwrap();
+    assert_eq!(out["decision"], "deny");
+    assert!(out["reason"].as_str().is_some_and(|r| r.contains("stash")));
+
+    let allow = run(agy("run_command", &json!({"CommandLine": "git status"})));
+    assert_eq!(allow.status.code(), Some(0));
+    let out: Value = serde_json::from_slice(&allow.stdout).unwrap();
+    assert_eq!(out["decision"], "allow");
+}

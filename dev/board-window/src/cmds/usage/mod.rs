@@ -14,7 +14,7 @@ mod report;
 mod runners;
 mod series;
 mod sessions;
-mod week;
+pub(crate) mod week;
 pub mod workday;
 
 use self::falls::Falls;

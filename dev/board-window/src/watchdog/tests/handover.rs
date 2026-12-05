@@ -61,7 +61,7 @@ impl WatchWorld for FakeWorld {
         false
     }
     fn session(&mut self, _task: &str, _label: &str) -> End {
-        End::Done
+        End::default()
     }
     fn has(&mut self, name: &str) -> bool {
         self.running_sessions.iter().any(|s| s == name)
@@ -203,7 +203,7 @@ fn normal_mode_starts_none() {
     let mut w = FakeWorld::new();
     w.away = false;
     Handover::look(&mut w);
-    assert!(w.started.is_empty());
+    assert_eq!(w.started, Vec::new());
 }
 
 #[test]
@@ -211,7 +211,7 @@ fn room_left_starts_none() {
     let mut w = FakeWorld::new();
     w.claude_room = true;
     Handover::look(&mut w);
-    assert!(w.started.is_empty());
+    assert_eq!(w.started, Vec::new());
 }
 
 #[test]
@@ -220,7 +220,7 @@ fn both_providers_out_starts_none() {
     w.claude_room = false;
     w.agy_room = false;
     Handover::look(&mut w);
-    assert!(w.started.is_empty());
+    assert_eq!(w.started, Vec::new());
 }
 
 #[test]

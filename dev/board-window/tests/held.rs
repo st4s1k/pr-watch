@@ -120,3 +120,16 @@ fn a_trial_leaves_no_errors_record_and_a_placeholder_is_not_tried() {
     assert!(!state.join("errors.log").exists());
     let _ = std::fs::remove_dir_all(&state);
 }
+
+#[test]
+fn two_distinct_agy_send_messages_are_each_held_once() {
+    let w = world("agy-distinct");
+    let first = json!({"toolCall": {"name": "send_message", "args": {"Recipient": "uds:plan-PRJ-1843", "Message": "run `prw repo PRJ-1843 a` now"}}});
+    let second = json!({"toolCall": {"name": "send_message", "args": {"Recipient": "uds:plan-PRJ-1843", "Message": "run `prw repo PRJ-1843 b` now"}}});
+    assert!(w.hold(&first).is_some(), "first agy message held");
+    assert!(w.hold(&first).is_none(), "repeat of first passes");
+    assert!(
+        w.hold(&second).is_some(),
+        "distinct second agy message held"
+    );
+}

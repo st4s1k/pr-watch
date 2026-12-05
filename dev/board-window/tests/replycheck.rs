@@ -177,3 +177,49 @@ fn a_turn_ending_in_a_tool_call_reads_the_last_text() {
     let (code, said) = World::new("tail").turn(&[Some("My pick is yes."), None]);
     assert_eq!(code, 2, "{said}");
 }
+
+#[test]
+fn agy_transcript_with_bare_pick_is_refused() {
+    let w = World::new("agy");
+    let file = w.0.join("agy.jsonl");
+    let lines = [
+        json!({"type": "USER_INPUT", "source": "USER_EXPLICIT", "content": "go"}),
+        json!({"type": "PLANNER_RESPONSE", "source": "MODEL", "content": "My pick is yes."}),
+    ];
+    fs::write(
+        &file,
+        lines
+            .iter()
+            .map(|l| l.to_string() + "\n")
+            .collect::<String>(),
+    )
+    .unwrap();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
+        .args(["run", "reply-check"])
+        .env("HOME", &w.0)
+        .env("PR_WATCH_TOOLS", w.0.join("dev"))
+        .env("PRW_DEV_CHAT", "1")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(
+            json!({"transcriptPath": file.to_string_lossy(), "conversationId": "c1"})
+                .to_string()
+                .as_bytes(),
+        )
+        .unwrap();
+    let out = child.wait_with_output().unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["decision"], "continue");
+    assert!(v["reason"]
+        .as_str()
+        .unwrap_or("")
+        .contains("My pick is yes."));
+}

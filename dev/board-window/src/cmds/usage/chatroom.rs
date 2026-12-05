@@ -5,7 +5,7 @@ use super::{World, DAY, WEEK};
 use crate::cmds::devhome::DevHome;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
-use serde_json::{json, Value};
+use serde_json::Value;
 use std::io::Read;
 use std::path::Path;
 
@@ -43,8 +43,8 @@ impl ChatRoom {
         ))
     }
 
-    fn output(note: &str) -> String {
-        json!({ "hookSpecificOutput": { "hookEventName": "UserPromptSubmit", "additionalContext": note } }).to_string()
+    fn output(note: &str, agy: bool) -> String {
+        crate::devchat::DevChat::context_output(agy, "UserPromptSubmit", note).to_string()
     }
 
     fn said(tools: &Path) -> Option<String> {
@@ -57,7 +57,8 @@ impl ChatRoom {
         let usage = Self::words(&World::real(tools), Timestamp::now().as_millisecond());
         let mode = Self::mode(tools);
         let notes: Vec<String> = [mode, usage].into_iter().flatten().collect();
-        (!notes.is_empty()).then(|| Self::output(&notes.join("\n\n")))
+        (!notes.is_empty())
+            .then(|| Self::output(&notes.join("\n\n"), crate::devchat::DevChat::is_agy(&hook)))
     }
 
     fn mode(tools: &Path) -> Option<String> {

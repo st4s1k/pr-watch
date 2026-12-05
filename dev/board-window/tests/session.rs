@@ -1345,6 +1345,11 @@ fn the_ends_words_are_read() {
     );
     assert_eq!(Session::result_of("All done.\n"), "");
     assert_eq!(
+        Session::result_of("notes\nFOLD S a b · title\n"),
+        "FOLD S a b · title"
+    );
+    assert_eq!(Session::result_of("notes\n`ALONE`\n"), "ALONE");
+    assert_eq!(
         Session::result_of("notes\n`READY abc1234 build`\n"),
         "READY abc1234 build"
     );

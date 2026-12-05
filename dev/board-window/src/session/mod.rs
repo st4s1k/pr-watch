@@ -669,9 +669,10 @@ impl<'a> Session<'a> {
             l.to_string()
         };
         let is_result = |l: &String| {
-            ["READY ", "WAITING ", "FAILED ", "PARKED "]
-                .iter()
-                .any(|word| l.starts_with(word))
+            l == "ALONE"
+                || ["READY ", "WAITING ", "FAILED ", "PARKED ", "FOLD "]
+                    .iter()
+                    .any(|word| l.starts_with(word))
         };
         answer
             .split('\n')

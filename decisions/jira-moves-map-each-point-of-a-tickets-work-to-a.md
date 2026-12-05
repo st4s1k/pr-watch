@@ -92,3 +92,12 @@ another person's step, a sign-in it lacks, or a deploy. Why: the maintainer, 202
 work doable locally, no?", then "results written in jira and a markdown locally, so that everything is documented",
 then "let's be less specific than check, otherwise we're limiting ourselves to check type work", then "don't we
 already have WORK.md for similar stuff?".
+
+Then (2026-12-04): a subtask with a part by hand is offered Close on merge, and its by-hand checks go to the story's
+For QA. The team's rule is that a subtask closes when its PR merges and only the story is tested. PR Watch asks "Close
+<key>? Its by-hand checks go to its story's For QA." with Close and Not now. Close moves the subtask as its merge row
+says and adds its `By hand:` text to the story's one status comment, under For QA, marked with the subtask's key. With
+Fully automatic, it closes and carries the checks with no ask. Not now keeps the "Yours: …" line. A story, or a ticket
+with no parent, goes to Pending as before. It applies only to a plan with a `By hand:` part: a subtask owed only by an own-task claim goes to Pending as before. Settings › Tickets › Jira moves has a row "A part by hand is left · a subtask": "Close it, checks to its story" by default, or "Move it as this row" for a team that keeps a subtask open. Why: API-5852,
+API-5853 and API-5993 stayed Pending for days after their PRs merged and the maintainer closed each by hand; the
+maintainer, 2026-12-04: "too much manual intervention".

@@ -110,9 +110,9 @@
           "ptone": "medium",
           "now": null,
           "jira": {
-            "text": "Move API-204 to In Review?",
+            "text": "Close API-204? Its by-hand checks go to its story's For QA.",
             "hover": "",
-            "ask": { "point": "review", "note": false },
+            "ask": { "point": "review", "note": false, "carry": true },
             "failed": false,
             "waits": false,
             "href": null,

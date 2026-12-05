@@ -11,6 +11,7 @@ use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
 use prw_core::{clock, keep};
 use prw_errors::Report;
+use prw_jira::JiraTracker;
 use serde_json::{json, Value};
 
 use crate::columns::Columns;
@@ -311,6 +312,8 @@ impl Moves<'_> {
                 }
             }
         }
+        let closed = hand_at.is_some() && self.carries(check.round, key);
+        let asking = holds.as_ref().is_some_and(|flag| flag["carry"] == true);
         let declined = before
             .as_ref()
             .map_or(json!([]), |flag| flag["declined"].clone());
@@ -354,8 +357,8 @@ impl Moves<'_> {
             }
             _ => None,
         };
-        if step == Some(Step::Done) || matches!(next, Some((StepEvent::InJira, _))) {
-            lines.extend(self.left(reg, conn, check, key, hand_at));
+        if step == Some(Step::Done) || asking || matches!(next, Some((StepEvent::InJira, _))) {
+            lines.extend(self.left(reg, conn, check, key, hand_at, closed));
         }
         if let Some((event, why)) = next {
             lines.extend(Self::step_on(reg, conn, key, event, &why, check.now));
@@ -370,9 +373,10 @@ impl Moves<'_> {
         check: &Check,
         key: &str,
         hand_at: Option<String>,
+        closed: bool,
     ) -> Option<String> {
         let at = Standing::of(check.round.read, key);
-        if at.category == read::DONE {
+        if closed || at.category == read::DONE {
             LeftByHand::clear(self.state_dir, reg, conn, key, check.now);
             return None;
         }
@@ -422,9 +426,12 @@ impl Moves<'_> {
             point,
             words: why,
         } = one;
-        let Some((_, (Some(status), how))) = wanted.iter().find(|(name, _)| name == point) else {
+        let carries = *point == "hand" && self.carries(round, issue);
+        let row: &str = if carries { "merge" } else { point };
+        let Some((_, (Some(status), how))) = wanted.iter().find(|(name, _)| *name == row) else {
             return (Turn::Passed, None);
         };
+        let how = if carries { "ask" } else { how };
         let slot = Slot { key: issue, point };
         let mine = before.filter(|flag| flag["issue"] == issue.as_str() && flag["point"] == *point);
         let id = format!("{issue}:{point}");
@@ -493,6 +500,12 @@ impl Moves<'_> {
             Err(line) => return (Turn::Blocked { wait_stands: false }, Some(line)),
         };
         if path::plain(&at.status) == path::plain(&status) {
+            if carries {
+                if let Err(fail) = self.hand_over(conn, jira, round, issue) {
+                    let line = format!("{issue}: its by-hand checks were not carried: {fail}");
+                    return (Turn::Blocked { wait_stands: false }, Some(line));
+                }
+            }
             return (Turn::At(status), None);
         }
         if passed(&status) {
@@ -513,9 +526,15 @@ impl Moves<'_> {
             return (Turn::Holds(mine.cloned().unwrap_or_default()), None);
         }
         if how == "ask" && !full {
-            let said = format!("{}. Move it to {status}?", lowered(why));
+            let said = if carries {
+                format!("Close {issue}? Its by-hand checks go to its story's For QA.")
+            } else {
+                format!("{}. Move it to {status}?", lowered(why))
+            };
+            let mut asked = flag("asked", &status, &said);
+            asked["carry"] = json!(carries);
             return (
-                Turn::Holds(flag("asked", &status, &said)),
+                Turn::Holds(asked),
                 Some(format!("{issue}: asks to move to {status}")),
             );
         }
@@ -526,6 +545,36 @@ impl Moves<'_> {
             columns: columns.as_ref(),
         };
         self.make(conn, check, &made, flag)
+    }
+
+    fn carries(&self, round: &Round, key: &str) -> bool {
+        let block = Settings::of(self.state_dir).setting("tickets");
+        round.story_of(key).is_some()
+            && block["jira_moves"]["hand"]["subtask"] != "row"
+            && LeftByHand::left(self.state_dir, key).is_some()
+    }
+
+    fn hand_over(
+        &self,
+        conn: &Connection,
+        jira: &dyn JiraRest,
+        round: &Round,
+        key: &str,
+    ) -> Result<(), Fail> {
+        let (Some(story), Some(text)) =
+            (round.story_of(key), LeftByHand::left(self.state_dir, key))
+        else {
+            return Ok(());
+        };
+        prw_jira::ByHand {
+            tracker: &JiraTracker::of(jira),
+            conn,
+        }
+        .carry(story, key, &text)
+        .map_err(|failure| Fail::Failed {
+            status: None,
+            line: failure.line,
+        })
     }
 
     fn waits(
@@ -573,7 +622,13 @@ impl Moves<'_> {
         if point == "pr" || point == "hand" {
             prw_sessions::worked::Worked::of(self.state_dir).log_live(conn, jira, key);
         }
-        match (Mover { jira }).to_status(slot, status, why, columns) {
+        let moved = if point == "hand" && self.carries(round, key) {
+            self.hand_over(conn, jira, round, key)
+        } else {
+            Ok(())
+        }
+        .and_then(|()| (Mover { jira }).to_status(slot, status, why, columns));
+        match moved {
             Ok(said) if said.starts_with(STUCK) => {
                 let from = Standing::of(round.read, key).status;
                 (
@@ -673,13 +728,29 @@ impl Moves<'_> {
         let read = Read::kept(conn);
         let columns = Columns::for_key(self.state_dir, conn, jira, &read, &issue, clock::now());
         let slot = Slot { key: &issue, point };
-        match (Mover { jira }).to_status(slot, &target, "you said move", columns.as_ref()) {
+        let moved = if flag["carry"] == true {
+            let round = Round {
+                rows: read::all(&read),
+                read: &read,
+                prs: Pr::by_ticket_as(conn, false),
+            };
+            self.hand_over(conn, jira, &round, &issue)
+        } else {
+            Ok(())
+        }
+        .and_then(|()| {
+            (Mover { jira }).to_status(slot, &target, "you said move", columns.as_ref())
+        });
+        match moved {
             Ok(said) if said.starts_with(STUCK) => {
                 let from = Standing::of(&read, &issue).status;
                 Self::put(conn, key, &stuck(flag, &said, &from));
                 (true, String::new())
             }
             Ok(said) => {
+                if flag["carry"] == true {
+                    LeftByHand::clear(self.state_dir, reg, conn, key, clock::now());
+                }
                 let declined = flag["declined"].clone();
                 if declined.as_array().is_some_and(|list| !list.is_empty()) {
                     flag = json!({"column": flag["column"], "step": flag["step"], "state": "declined", "declined": declined});
@@ -720,7 +791,7 @@ impl Moves<'_> {
         let asked =
             flag["state"] == "asked" || (flag["state"] == "stuck" && step == Some(Step::YourCall));
         Some(json!({"text": text, "hover": hover,
-            "ask": if asked { json!({"point": flag["point"], "note": flag["note"] == true}) } else { Value::Null },
+            "ask": if asked { json!({"point": flag["point"], "note": flag["note"] == true, "carry": flag["carry"] == true}) } else { Value::Null },
             "failed": text.starts_with("Move to"), "waits": flag["state"] == "waits",
             "href": flag["url"].as_str().filter(|url| !url.is_empty()), "stuck": text.starts_with(STUCK)}))
     }

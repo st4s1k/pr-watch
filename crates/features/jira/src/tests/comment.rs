@@ -4,7 +4,7 @@ use mockall::predicate::eq;
 use serde_json::json;
 
 use super::*;
-use crate::docs::{doc, kept, paragraph};
+use crate::docs::{doc, heading, kept, paragraph};
 use crate::MockTracker;
 
 fn state() -> (StateDir, std::path::PathBuf) {
@@ -102,6 +102,9 @@ fn a_comment_with_a_mention_posted_already_is_not_posted_again() {
 fn an_edit_changes_the_comment_in_place_and_asks_nothing_first() {
     let mut tracker = MockTracker::new();
     tracker
+        .expect_comment_by_id()
+        .returning(|_, _| Ok(json!({"id": "77", "body": doc(&[paragraph("old")])})));
+    tracker
         .expect_site()
         .returning(|| "https://jira.test".into());
     tracker
@@ -176,4 +179,33 @@ fn a_first_post_says_not_yet_under_for_qa_and_an_edit_keeps_the_sessions_words()
     assert!(!first.contains("until deploy"), "{first}");
     let edit = adf::plain(&Comment::draft(markdown, None, false));
     assert!(edit.contains("No: nothing until deploy"), "{edit}");
+}
+
+#[test]
+fn an_edit_keeps_the_by_hand_lines_the_comment_already_has_under_for_qa() {
+    let mut tracker = MockTracker::new();
+    tracker
+        .expect_site()
+        .returning(|| "https://jira.test".into());
+    tracker.expect_comment_by_id().returning(|_, _| {
+        Ok(json!({"id": "77", "body": doc(&[
+            heading("For QA"),
+            paragraph("By hand (PRJ-2): run the nightly job"),
+        ])}))
+    });
+    let sent = doc(&[
+        heading("For QA"),
+        paragraph("Open the page."),
+        paragraph("By hand (PRJ-2): run the nightly job"),
+    ]);
+    tracker
+        .expect_edit_comment()
+        .with(eq("PRJ-1"), eq("77"), eq(json!({"body": sent})))
+        .times(1)
+        .returning(|_, _, _| Ok(json!({})));
+    let (state_dir, _) = state();
+    let mut edit = comment(&tracker, &state_dir);
+    edit.update = Some("77");
+    edit.send(doc(&[heading("For QA"), paragraph("Open the page.")]))
+        .unwrap();
 }

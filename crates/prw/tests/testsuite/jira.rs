@@ -1130,6 +1130,10 @@ mod act_jira_comment {
             ),
             ("POST /rest/api/3/issue/PRJ-1/comment", r#"{"id": "77"}"#),
             ("PUT /rest/api/3/issue/PRJ-1/comment/77", r#"{"id": "77"}"#),
+            (
+                "GET /rest/api/3/issue/PRJ-1/comment/77",
+                r#"{"id": "77", "body": {"type": "doc", "version": 1, "content": []}}"#,
+            ),
         ]);
         let s = Sandbox::new(PRW);
         s.config(&json!({"jira_site": jira.url}).to_string());

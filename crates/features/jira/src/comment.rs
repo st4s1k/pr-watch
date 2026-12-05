@@ -6,6 +6,7 @@ use prw_core::wire::{usage, Failure, Reply};
 use prw_core::{keep, store};
 use serde_json::{json, Value};
 
+use crate::byhand::ByHand;
 use crate::mention::Mentions;
 use crate::qa::Qa;
 use crate::states::StatusTable;
@@ -107,6 +108,10 @@ impl Comment<'_> {
                     self.tracker.site()
                 ));
             }
+        }
+        if let Some(id) = update {
+            let old = self.tracker.comment_by_id(key, id).map_err(failure)?;
+            ByHand::kept(&old["body"], &mut payload["body"]);
         }
         let said = match update {
             Some(id) => self.tracker.edit_comment(key, id, &payload),

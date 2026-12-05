@@ -185,7 +185,11 @@ impl<'a> Of<'a> {
             ]
         } else {
             [
-                self.action("Move", Weight::Main, answer(true)),
+                self.action(
+                    if ask.carry { "Close" } else { "Move" },
+                    Weight::Main,
+                    answer(true),
+                ),
                 self.action("Not now", Weight::Word, answer(false)),
             ]
         }

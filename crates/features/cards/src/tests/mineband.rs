@@ -135,3 +135,60 @@ fn detail_names_one_owner_when_fixing_and_when_your_call() {
     assert_eq!(card["steps"][1]["fact"], "1 of 2 · your call");
     assert_eq!(card["fold"]["rows"][0]["owner"]["kind"], "call");
 }
+
+#[test]
+fn a_stopped_pr_counts_under_stopped_and_carries_stays_and_left() {
+    let pr = json!({
+        "repo": "orders", "number": 14, "title": "Retry on bank timeout",
+        "state": "stopped", "current": true,
+        "stopped": {"left": "conflicts_with_main", "leftWord": "Conflicts with main"},
+        "queued": null, "background": null, "behindMain": null,
+        "thread": {"tell": {"state": "ended"}, "told": {}},
+        "review": {"findings": [{"id": "f1", "severity": "major", "state": "open"}]}
+    });
+    let mut world = json!({"myPrs": [pr], "background": {"active": true}});
+    crate::minestate::on_cards(&mut world, 0);
+    let band = MineBand::band(&world, 0);
+    assert_eq!(
+        band["counts"],
+        json!([{"count": 1, "word": "stopped", "strong": false}])
+    );
+    assert_eq!(
+        band["cards"][0]["stopped"],
+        json!({
+            "left": "Conflicts with main",
+            "stays": "Its rebase stays where it stopped, with the files solved so far."
+        })
+    );
+}
+
+#[test]
+fn a_stopped_pr_shows_where_it_left_even_with_ready_and_wait_mark() {
+    let pr = json!({
+        "repo": "orders", "number": 14, "title": "Retry on bank timeout",
+        "state": "stopped", "current": true,
+        "stopped": {"left": "conflicts_with_main", "leftWord": "Conflicts with main"},
+        "queued": null, "background": null, "behindMain": null,
+        "thread": {"tell": {"state": "ended"}, "told": {}},
+        "review": {"findings": [{"id": "f1", "severity": "major", "state": "open"}]},
+        "wait": {"mark": {"who": "Lena", "what": "Waiting note"}},
+        "ready": {
+            "ready": false,
+            "missing": [{"point": 1, "kind": "findings", "say": "1 finding", "owner": "you", "n": 1}],
+            "line": {
+                "state": "not",
+                "left": 1,
+                "checks": false,
+                "items": [{"point": 1, "kind": "findings", "say": "1 finding", "owner": "you", "n": 1}]
+            }
+        }
+    });
+    let mut world = json!({"myPrs": [pr], "background": {"active": true}});
+    crate::minestate::on_cards(&mut world, 0);
+    let band = MineBand::band(&world, 0);
+    assert_eq!(
+        band["cards"][0]["fact"]["text"],
+        "left at Conflicts with main · 1 finding open"
+    );
+    assert!(band["cards"][0]["fact"]["ready"].is_null());
+}

@@ -109,6 +109,13 @@ impl<'a> Row<'a> {
 
     fn fact(&self, answer: &Value, now: i64) -> Option<Fact> {
         let (state, ready) = (self.state(), &self.pr["ready"]);
+        if self.kind() == "stopped" {
+            let when = text(&state["when"]);
+            return (!when.is_empty()).then(|| Fact {
+                text: when.to_string(),
+                ..Fact::default()
+            });
+        }
         let line = &state["line"];
         if truthy(line) {
             return Some(Fact {
@@ -151,6 +158,26 @@ impl<'a> Row<'a> {
         let steps = list(&pr["mineSteps"]);
         let fold = mineopens::opened(pr["mineFold"].clone(), pr.0, answer, now);
         let review = MineReview::json(pr.0, answer, now);
+        let stopped = (self.kind() == "stopped").then(|| {
+            let left_id = text(&pr["stopped"]["left"]);
+            let left = match text(&pr["stopped"]["leftWord"]) {
+                "" => match left_id {
+                    "conflicts_with_main" => "Conflicts with main",
+                    "check_failing" => "Check failing",
+                    "reworking" => "Reworking",
+                    _ => "Fixing",
+                },
+                word => word,
+            };
+            let stays = match left_id {
+                "conflicts_with_main" => {
+                    "Its rebase stays where it stopped, with the files solved so far."
+                }
+                "reworking" => "Its branch, worktree and plan stay.",
+                _ => "Its staged and unsaved files stay in your checkout.",
+            };
+            json!({"left": left, "stays": stays})
+        });
         json!({
             "key": self.key(), "id": format!("mine-{repo}-{number}"), "repo": repo, "number": number,
             "title": pr["title"], "url": pr["url"], "lines": pr["lines"], "draft": truthy(&pr["draft"]),
@@ -159,6 +186,7 @@ impl<'a> Row<'a> {
             "activeAt": pr["activeAt"], "age": age.map(clock::span),
             "old": age.is_some_and(|age| age > limit.unwrap_or(clock::AGE_OLD)),
             "fact": fact.map(Fact::json), "steps": steps, "fold": fold, "review": review,
+            "stopped": stopped,
             "hand": pr["hand"], "autoFix": truthy(&pr["autoFix"]["on"]), "autoPush": truthy(&pr["fixPush"]["on"]),
             "ticket": pr["ticket"], "plan": [], "needs": self.needs(),
         })

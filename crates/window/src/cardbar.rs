@@ -65,6 +65,13 @@ impl CardBar {
                         });
                     }
                 });
+                if card.stopped.is_some() {
+                    ui.add_space(theme::BAR_GAP);
+                    ui.label(
+                        RichText::new("Nothing starts by itself, with Auto-fix on too.")
+                            .color(t.muted),
+                    );
+                }
             });
             for control in [Control::AutoFix, Control::AutoPush] {
                 if let Some(why) = pending.reason(&control, &card.key) {
@@ -81,6 +88,9 @@ impl CardBar {
         let mut action = None;
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = egui::vec2(theme::WIDE_GAP, theme::ROW_GAP);
+            if let Some(pressed) = Self::resume(ui, card, outs.pending) {
+                action = Some(pressed);
+            }
             let chat = ChatButton {
                 about: &card.key,
                 words: true,
@@ -89,7 +99,9 @@ impl CardBar {
             if chat.show(ui).clicked() {
                 *outs.show = Some(Show::Chat(ChatUse::pr(&card.key, card.ticket.as_deref())));
             }
-            action = Self::go(ui, card, outs.pending);
+            if card.stopped.is_none() {
+                action = Self::go(ui, card, outs.pending).or(action.take());
+            }
             if card.send_all {
                 let tip = "The open findings not told yet, to the PR's ticket's session in one message";
                 let all = Self::press(card, MinePress::Send { id: None });
@@ -160,6 +172,20 @@ impl CardBar {
                 .inner
                 .clicked();
         place.reason(ui);
+        pressed.then_some(action)
+    }
+
+    fn resume(ui: &mut Ui, card: &Card, pending: &Pending) -> Option<CardAction> {
+        let stopped = card.stopped.as_ref()?;
+        let action = CardAction::Press {
+            key: card.key.clone(),
+            repo: card.repo.clone(),
+            number: card.number,
+            word: "pr-resume".into(),
+        };
+        let place = InPlace::of(pending, &action);
+        let tip = format!("Resumes from {} and starts its session again", stopped.left);
+        let pressed = !place.draw(ui) && Self::words(ui, "Resume", &tip).clicked();
         pressed.then_some(action)
     }
 

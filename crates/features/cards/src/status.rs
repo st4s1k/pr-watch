@@ -6,6 +6,7 @@ use prw_core::table::{Owner, Registry};
 use prw_core::wire::Failure;
 use prw_core::{clock, door};
 use prw_pr::picture::Picture;
+use prw_pr::pr::def;
 use prw_settings::actions::interval_text;
 use prw_settings::file::ConfigFile;
 use serde_json::{json, Value};
@@ -156,6 +157,7 @@ impl<'a> Shown<'a> {
             "stale": false, "queued": card.review.note["queued"], "background": card.review.note["background"], "notStarted": card.review.note["notStarted"],
             "claim": null, "past": null, "live": [], "changesUrl": (!pic.changes_url.is_empty()).then_some(&pic.changes_url),
             "staleMain": pic.stale_main,
+            "stopped": card.stopped_left.map(|left| json!({"left": left.id(), "leftWord": def(left).word})),
             "pass": card.review.pass_state.as_ref().map(|(state, since)| json!({"state": state, "since": since})),
         })
     }

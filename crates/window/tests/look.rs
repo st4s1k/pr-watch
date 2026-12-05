@@ -14,7 +14,7 @@ use prw_window::busyask::{BusyAsk, BusyQuestion, BusyWay};
 use prw_window::draftbody::DraftBody;
 use prw_window::folds::Folds;
 use prw_window::icon::AppIcon;
-use prw_window::myprs::{Cover, MyPrs};
+use prw_window::myprs::{CardColour, Count, Cover, Fact, MyPrs, StoppedInfo};
 use prw_window::pane::Pane;
 use prw_window::panelsizes::PanelSizes;
 
@@ -1398,6 +1398,84 @@ fn sessions_under_tickets_picture() {
     tickets_shot(TICKETS_WORLD, "sessions-under-tickets.png", |app| {
         app.focus_pane(Pane::Sessions);
     });
+}
+
+#[test]
+fn myprs_stopped_picture() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let folder = Path::new(&folder);
+    let stopped_world = || {
+        let mut prs = world();
+        let card = &mut prs.band.cards[0];
+        card.colour = CardColour::Amber;
+        card.word = "Stopped by you".into();
+        card.icon = None;
+        card.tip = None;
+        card.fact = Some(Fact {
+            text: "left at Fixing · 2 findings open".into(),
+            ..Fact::default()
+        });
+        card.go = None;
+        card.auto.auto_fix = true;
+        card.stopped = Some(StoppedInfo {
+            left: "Fixing".into(),
+            stays: "Its staged and unsaved files stay in your checkout.".into(),
+        });
+        prs.band.counts = vec![Count {
+            count: 1,
+            word: "stopped".into(),
+            strong: false,
+        }];
+        prs
+    };
+    let selected = stopped_world().band.cards[0].key.clone();
+    render_window(
+        "myprs-stopped",
+        stopped_world(),
+        true,
+        folder,
+        "myprs-stopped.png",
+    );
+
+    let key_narrow = selected.clone();
+    let feed_narrow = served(stopped_world(), TICKETS_WORLD, REVIEWS_WORLD);
+    let mut narrow = pane_window_with(
+        "myprs-stopped-narrow.png",
+        Pane::Detail,
+        eframe::egui::vec2(520.0, 900.0),
+        feed_narrow,
+        move |app| {
+            app.state.selected = Some(key_narrow);
+            app.close_pane(Pane::List);
+            app.close_pane(Pane::Sessions);
+        },
+    );
+    narrow.run_steps(4);
+    save_picture(&mut narrow, folder, "myprs-stopped-narrow.png");
+
+    let (feed_refused, held) = served(stopped_world(), TICKETS_WORLD, REVIEWS_WORLD).holding();
+    let mut refused = pane_window_with(
+        "myprs-stopped-refused.png",
+        Pane::Detail,
+        eframe::egui::vec2(1600.0, 900.0),
+        feed_refused,
+        move |app| {
+            app.state.selected = Some(selected);
+        },
+    );
+    refused
+        .get_by_role_and_label(eframe::egui::Role::Link, "Resume")
+        .click();
+    refused.run_steps(2);
+    if let Some(reply) = held.lock().unwrap().pop() {
+        let _ = reply.send(Err(
+            "Cannot resume: a teammate claimed this PR, Sam Reed.".into()
+        ));
+    }
+    refused.run_steps(4);
+    save_picture(&mut refused, folder, "myprs-stopped-refused.png");
 }
 
 #[test]

@@ -1,7 +1,7 @@
 use crate::common::fixed::*;
 use crate::worlds::Worlds;
 use prw_window::did::DidPanel;
-use prw_window::myprs::{Card, FoldRow, Go, Tell, TellMove, TicketStop};
+use prw_window::myprs::{Card, CardColour, FoldRow, Go, StoppedInfo, Tell, TellMove, TicketStop};
 use serde_json::{json, Value};
 
 const MARKS: &str = r#"[{"value":"","label":"Open"},{"value":"done","label":"Done"},{"value":"not relevant","label":"Not relevant"},{"value":"left as is","label":"Left as is"}]"#;
@@ -158,5 +158,18 @@ impl Worlds {
 
     pub fn reviewed() -> Fixed {
         Self::mine(|card| card.did = Some(panel()))
+    }
+
+    pub fn stopped_pr() -> Fixed {
+        Self::mine(|card| {
+            card.colour = CardColour::Amber;
+            card.word = "Stopped by you".into();
+            card.tip = None;
+            card.go = None;
+            card.stopped = Some(StoppedInfo {
+                left: "Fixing".into(),
+                stays: "Its staged and unsaved files stay in your checkout.".into(),
+            });
+        })
     }
 }

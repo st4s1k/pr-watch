@@ -49,11 +49,17 @@ impl MineBand {
             let counted = |row: &&Row| !row.needs() && kinds.contains(&row.kind());
             rows.iter().filter(counted).count()
         };
-        let needing = rows.iter().filter(|row| row.needs()).count();
+        let needing = rows
+            .iter()
+            .filter(|row| row.needs() && row.kind() != "stopped")
+            .count();
+        let stopped = rows.iter().filter(|row| row.kind() == "stopped").count();
         let rest = COUNTS
             .iter()
             .map(|(kinds, word)| said(calm(kinds), word, false));
-        let all = std::iter::once(said(needing, "need you", true)).chain(rest);
+        let all = std::iter::once(said(needing, "need you", true))
+            .chain(std::iter::once(said(stopped, "stopped", false)))
+            .chain(rest);
         all.filter(|part| part["count"] != 0).collect()
     }
 }

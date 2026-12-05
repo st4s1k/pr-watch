@@ -34,6 +34,9 @@ impl MineScenes {
             })
             .after(&[ROW])
             .sends("POST /api/action review-mine"),
+            Scene::of("My PRs › Resume", Pane::List, Worlds::stopped_pr)
+                .after(&[ROW])
+                .sends("POST /api/action pr-resume"),
             Scene::of(
                 "My PRs › Send all to my session",
                 Pane::List,

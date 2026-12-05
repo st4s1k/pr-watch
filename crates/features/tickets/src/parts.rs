@@ -190,7 +190,6 @@ impl Parts<'_> {
             kind: Kind::Build,
             repo,
             pr: "",
-            author: "",
             ticket: &unit,
             folder: Some(folder.into()),
             input: &input,

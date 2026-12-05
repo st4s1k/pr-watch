@@ -61,7 +61,6 @@ pub struct Job<'a> {
     pub kind: Kind,
     pub repo: &'a str,
     pub pr: &'a str,
-    pub author: &'a str,
     pub ticket: &'a str,
     pub folder: Option<PathBuf>,
     pub input: &'a str,

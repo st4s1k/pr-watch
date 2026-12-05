@@ -15,9 +15,11 @@ Key `sessions.cli`, default `claude` (`claude` or `agy`).
 
 ### Rules
 
-Shown when both providers are signed in (or once a rule exists). Each rule names a repo, an author, and a session
-kind, plus the provider, model, and effort to use. The most specific rule wins; ties break by repo, then author, then
-session.
+Shown when both providers are signed in, or once a rule exists. Each rule picks one session kind, then the provider,
+model, and effort to use.
+
+The nine kinds PR Watch starts are `review`, `fix`, `conflict`, `check`, `plan`, `build`, `local`, `chat`, and `watch`.
+Each kind has at most one rule. Any kind without a rule runs on the default provider.
 
 Key `sessions.provider_rules`.
 

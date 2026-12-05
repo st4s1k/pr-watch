@@ -289,13 +289,8 @@ impl Triage {
     ) -> Vec<String> {
         let mut lines = Vec::new();
         let mut failure = None;
-        let pick = prw_core::cli::pick::Pick::for_state(
-            state_dir,
-            &Settings::of(state_dir),
-            "",
-            "",
-            Kind::Plan,
-        );
+        let pick =
+            prw_core::cli::pick::Pick::for_state(state_dir, &Settings::of(state_dir), Kind::Plan);
         let active = prw_sessions::handover::Handover::before_start(
             conn,
             state_dir,

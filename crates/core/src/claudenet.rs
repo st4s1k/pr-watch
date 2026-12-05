@@ -40,6 +40,9 @@ impl<'a> ClaudeNet<'a> {
         let settings = Settings::of(self.state);
         let mut used = vec![self.active_cli()];
         for rule in ProviderRule::list(&settings) {
+            if rule.kind().is_none() {
+                continue;
+            }
             if let Some(cli) = rule.provider() {
                 if !used.contains(&cli) {
                     used.push(cli);

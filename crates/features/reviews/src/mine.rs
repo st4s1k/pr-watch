@@ -374,7 +374,7 @@ impl<'a> PrivateReview<'a> {
                 ctx,
                 key,
                 &ticket,
-                criteria::Draft {
+                &criteria::Draft {
                     acs: written.acs,
                     from: written.acs_from,
                     key: written.acs_key,

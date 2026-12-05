@@ -65,7 +65,7 @@ impl<'a> Asked<'a> {
             .map_err(|why| {
                 refuse(
                     StatusCode::INTERNAL_SERVER_ERROR,
-                    format!("The session did not reopen: {why}"),
+                    &format!("The session did not reopen: {why}"),
                 )
             })?;
         Ok((session, true))

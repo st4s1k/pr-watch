@@ -26,6 +26,7 @@ pub enum Lines {
     Groups,
 }
 
+#[derive(Clone, Copy)]
 pub struct Part {
     pub label: &'static str,
     pub key: &'static str,
@@ -33,6 +34,7 @@ pub struct Part {
     pub gate: &'static str,
 }
 
+#[derive(Clone, Copy)]
 pub struct Setting {
     pub name: &'static str,
     pub section: &'static str,

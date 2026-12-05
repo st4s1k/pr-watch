@@ -3,12 +3,12 @@ use crate::gh::Failed;
 use crate::process::STOPPED;
 
 fn said(words: &str) -> Wrote {
-    classify(Failed::Said(words.into()))
+    classify(&Failed::Said(words.into()))
 }
 
 #[test]
 fn a_killed_call_may_have_landed() {
-    assert!(matches!(classify(Failed::TimedOut), Wrote::Unsure(_)));
+    assert!(matches!(classify(&Failed::TimedOut), Wrote::Unsure(_)));
     assert!(matches!(said(&format!("gh {STOPPED}")), Wrote::Unsure(_)));
     assert!(matches!(said("read tcp: i/o timeout"), Wrote::Unsure(_)));
 }
@@ -54,7 +54,7 @@ fn a_time_out_has_one_set_of_words() {
 #[test]
 fn a_failed_write_is_sorted_as_a_failed_read_is() {
     use crate::GithubError as Error;
-    let landed = |failed| classify(failed).landed().unwrap_err();
+    let landed = |failed| classify(&failed).landed().unwrap_err();
     assert!(matches!(landed(Failed::TimedOut), Error::GhTimedOut));
     assert!(matches!(
         landed(Failed::Said("HTTP 404: Not Found".into())),

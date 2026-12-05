@@ -26,7 +26,7 @@ fn mine(number: u32, needs: bool) -> Value {
     })
 }
 
-fn state(prs: Vec<Value>, my: Vec<Value>) -> Value {
+fn state(prs: &[Value], my: &[Value]) -> Value {
     json!({
         "configured": true, "loading": false,
         "repos": [{"name": "api", "prs": prs}], "myPrs": my,
@@ -50,7 +50,7 @@ fn tile<'a>(panel: &'a Value, id: &str) -> &'a Value {
 #[test]
 fn the_count_is_your_turn_and_what_needs_your_call() {
     let prs = vec![pr(1, "me"), pr(2, "me"), pr(3, "ready"), pr(4, "author")];
-    let panel = Panel::of(&state(prs, vec![mine(9, true), mine(10, false)]), now());
+    let panel = Panel::of(&state(&prs, &[mine(9, true), mine(10, false)]), now());
     assert_eq!(panel["yourTurn"], 2, "Ready is not your turn");
     assert_eq!(panel["needsYou"], 1);
     assert_eq!(panel["count"], 3);
@@ -63,16 +63,16 @@ fn the_count_is_your_turn_and_what_needs_your_call() {
 
 #[test]
 fn the_line_says_when_nothing_waits_or_it_is_not_set_up() {
-    let panel = Panel::of(&state(vec![pr(1, "author")], vec![]), now());
+    let panel = Panel::of(&state(&[pr(1, "author")], &[]), now());
     assert_eq!(panel["count"], 0);
     assert_eq!(panel["line"], "Nothing waits for you");
 
-    let mut fresh = state(vec![], vec![]);
+    let mut fresh = state(&[], &[]);
     fresh["configured"] = json!(false);
     assert_eq!(Panel::of(&fresh, now())["line"], "Not set up yet");
 
     let one = Panel::of(
-        &state(vec![pr(1, "me")], vec![mine(2, true), mine(3, true)]),
+        &state(&[pr(1, "me")], &[mine(2, true), mine(3, true)]),
         now(),
     );
     assert_eq!(one["line"], "2 need your call · 1 PR: your turn");
@@ -80,47 +80,47 @@ fn the_line_says_when_nothing_waits_or_it_is_not_set_up() {
 
 #[test]
 fn the_icon_look_is_a_badge_a_dot_and_grey() {
-    let quiet = Panel::of(&state(vec![], vec![]), now());
+    let quiet = Panel::of(&state(&[], &[]), now());
     assert_eq!(
         quiet["look"],
         json!({"badge": null, "dot": false, "grey": false})
     );
 
-    let mut off = state(vec![], vec![]);
+    let mut off = state(&[], &[]);
     off["watcher"]["off"] = json!({"since": "2026-11-23T10:00:00Z"});
     let look = &Panel::of(&off, now())["look"];
     assert_eq!(look["badge"], "off", "shut down: the red power badge");
     assert_eq!(look["grey"], true);
 
-    let mut manual = state(vec![], vec![]);
+    let mut manual = state(&[], &[]);
     manual["watcher"]["interval"] = json!(0);
     let look = &Panel::of(&manual, now())["look"];
     assert_eq!(look["grey"], true, "Manual only greys it");
     assert!(look["badge"].is_null());
 
-    let mut paused = state(vec![], vec![]);
+    let mut paused = state(&[], &[]);
     paused["watcher"]["paused"] = json!({"since": "2026-11-23T10:00:00Z", "text": "no network"});
     assert_eq!(Panel::of(&paused, now())["look"]["grey"], true);
 
-    let mut critical = state(vec![], vec![]);
+    let mut critical = state(&[], &[]);
     critical["errors"] = json!({"open": 1, "worst": "critical"});
     let look = &Panel::of(&critical, now())["look"];
     assert_eq!(look["dot"], true, "a critical error: the red mark");
     assert_eq!(look["grey"], false);
 
-    let mut minor = state(vec![], vec![]);
+    let mut minor = state(&[], &[]);
     minor["errors"] = json!({"open": 2, "worst": "warning"});
     assert_eq!(Panel::of(&minor, now())["look"]["dot"], false);
 }
 
 #[test]
 fn the_tip_names_the_state_in_full() {
-    let mut off = state(vec![], vec![]);
+    let mut off = state(&[], &[]);
     off["watcher"]["off"] = json!({"since": "2026-11-23T10:00:00Z"});
     let tip = Panel::of(&off, now())["tip"].as_str().unwrap().to_string();
     assert!(tip.starts_with("PR Watch: shut down since "), "{tip}");
 
-    let mut manual = state(vec![pr(1, "me")], vec![]);
+    let mut manual = state(&[pr(1, "me")], &[]);
     manual["watcher"]["interval"] = json!(0);
     manual["errors"] = json!({"open": 1, "worst": "critical"});
     assert_eq!(
@@ -132,26 +132,23 @@ fn the_tip_names_the_state_in_full() {
 #[test]
 fn the_state_words_are_short() {
     let words = |panel: &Value| panel["state"]["text"].as_str().unwrap().to_string();
-    assert_eq!(
-        words(&Panel::of(&state(vec![], vec![]), now())),
-        "2 min ago"
-    );
+    assert_eq!(words(&Panel::of(&state(&[], &[]), now())), "2 min ago");
 
-    let mut never = state(vec![], vec![]);
+    let mut never = state(&[], &[]);
     never["watcher"]["lastFinished"] = Value::Null;
     assert_eq!(words(&Panel::of(&never, now())), "no check yet");
 
-    let mut checking = state(vec![], vec![]);
+    let mut checking = state(&[], &[]);
     checking["watcher"]["checking"] = json!(true);
     assert_eq!(words(&Panel::of(&checking, now())), "Checking");
 
-    let mut down = state(vec![], vec![]);
+    let mut down = state(&[], &[]);
     down["health"] = json!({"level": "amber", "kind": "down", "text": "Can't reach GitHub · VPN?"});
     let panel = Panel::of(&down, now());
     assert_eq!(words(&panel), "Can't reach GitHub · VPN?");
     assert_eq!(panel["state"]["tone"], "amber");
 
-    let mut off = state(vec![], vec![]);
+    let mut off = state(&[], &[]);
     off["watcher"]["off"] = json!({"since": "2026-11-23T10:00:00Z"});
     let panel = Panel::of(&off, now());
     assert_eq!(words(&panel), "Shut down");
@@ -168,7 +165,7 @@ fn four_tiles_count_and_list_their_rows() {
         pr(4, "queued"),
         pr(5, "queued"),
     ];
-    let panel = Panel::of(&state(prs, vec![mine(9, false)]), now());
+    let panel = Panel::of(&state(&prs, &[mine(9, false)]), now());
     let ids: Vec<&str> = panel["tiles"]
         .as_array()
         .unwrap()
@@ -197,7 +194,7 @@ fn four_tiles_count_and_list_their_rows() {
 #[test]
 fn a_list_stops_at_five_and_counts_the_rest() {
     let prs: Vec<Value> = (1..=8).map(|n| pr(n, "me")).collect();
-    let panel = Panel::of(&state(prs, vec![]), now());
+    let panel = Panel::of(&state(&prs, &[]), now());
     let me = tile(&panel, "me");
     assert_eq!(me["count"], 8);
     assert_eq!(me["rows"].as_array().unwrap().len(), 5);
@@ -206,7 +203,7 @@ fn a_list_stops_at_five_and_counts_the_rest() {
 
 #[test]
 fn the_switches_follow_the_state() {
-    let mut on = state(vec![], vec![]);
+    let mut on = state(&[], &[]);
     on["autoReview"] = json!({"enabled": false});
     on["autoRebase"] = json!({"on": true, "running": []});
     let panel = Panel::of(&on, now());
@@ -222,7 +219,7 @@ fn the_switches_follow_the_state() {
 
 #[test]
 fn the_picker_has_the_page_presets_and_the_one_in_force() {
-    let panel = Panel::of(&state(vec![], vec![]), now());
+    let panel = Panel::of(&state(&[], &[]), now());
     assert_eq!(panel["interval"], 60);
     let seconds: Vec<i64> = panel["presets"]
         .as_array()
@@ -236,13 +233,10 @@ fn the_picker_has_the_page_presets_and_the_one_in_force() {
 
 #[test]
 fn a_review_that_runs_is_named_for_quit() {
-    let mut running = state(vec![pr(3, "reviewing")], vec![]);
+    let mut running = state(&[pr(3, "reviewing")], &[]);
     running["background"] = json!({"running": ["api#3"]});
     assert_eq!(Panel::of(&running, now())["running"], json!(["api #3"]));
-    assert_eq!(
-        Panel::of(&state(vec![], vec![]), now())["running"],
-        json!([])
-    );
+    assert_eq!(Panel::of(&state(&[], &[]), now())["running"], json!([]));
 }
 
 fn theirs(repo: &str, number: u32, title: &str, turn: &str, lines: u32, reason: &str) -> Value {
@@ -265,7 +259,7 @@ fn yours(repo: &str, number: u32, title: &str, needs: bool, word: &str, colour: 
 
 fn working_day() -> Value {
     let mut answer = state(
-        vec![
+        &[
             theirs("api", 212, "Void a market", "me", 40, "waits for you"),
             theirs(
                 "web",
@@ -309,7 +303,7 @@ fn working_day() -> Value {
             ),
             theirs("orders", 305, "Drop the old export", "queued", 20, "waits"),
         ],
-        vec![
+        &[
             yours(
                 "api",
                 230,
@@ -379,31 +373,28 @@ fn the_windows_worlds_are_what_the_panel_answers() {
 fn the_state_carries_the_time_of_the_last_check_for_the_window_to_count_from() {
     let at = |panel: &Value| panel["state"]["at"].clone();
     let finished = clock::parse("2026-11-23T11:58:00Z").unwrap();
-    assert_eq!(
-        at(&Panel::of(&state(vec![], vec![]), now())),
-        json!(finished)
-    );
+    assert_eq!(at(&Panel::of(&state(&[], &[]), now())), json!(finished));
 
-    let mut checking = state(vec![], vec![]);
+    let mut checking = state(&[], &[]);
     checking["watcher"]["checking"] = json!(true);
     assert_eq!(at(&Panel::of(&checking, now())), Value::Null);
 
-    let mut never = state(vec![], vec![]);
+    let mut never = state(&[], &[]);
     never["watcher"]["lastFinished"] = Value::Null;
     assert_eq!(at(&Panel::of(&never, now())), Value::Null);
 
-    let mut down = state(vec![], vec![]);
+    let mut down = state(&[], &[]);
     down["health"] = json!({"level": "amber", "kind": "down", "text": "Can't reach GitHub · VPN?"});
     assert_eq!(at(&Panel::of(&down, now())), Value::Null);
 }
 
 #[test]
 fn the_panel_line_leaves_your_turn_to_its_tile() {
-    let panel = Panel::of(&state(vec![pr(1, "me"), pr(2, "me")], vec![]), now());
+    let panel = Panel::of(&state(&[pr(1, "me"), pr(2, "me")], &[]), now());
     assert_eq!(panel["panelLine"], "", "the tile already says 2 your turn");
     assert_eq!(panel["line"], "2 PRs: your turn", "the menu has no tiles");
     assert_eq!(panel["tip"], "PR Watch: 2 PRs: your turn");
 
-    let quiet = Panel::of(&state(vec![pr(1, "author")], vec![]), now());
+    let quiet = Panel::of(&state(&[pr(1, "author")], &[]), now());
     assert_eq!(quiet["panelLine"], "Nothing waits for you");
 }

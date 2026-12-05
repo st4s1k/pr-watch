@@ -18,7 +18,7 @@ fn panel() -> DidPanel {
     serde_json::from_value(world["panel"].clone()).expect("a pass's panel")
 }
 
-fn row(id: &str, kind: &str, title: &str, opens: Value) -> FoldRow {
+fn row(id: &str, kind: &str, title: &str, opens: &Value) -> FoldRow {
     serde_json::from_value(json!({
         "id": id, "kind": kind, "mark": "act", "title": title, "body": true, "open": false,
         "part": format!("row {id}"), "owner": {"kind": "plain", "name": "", "said": ""}, "opens": opens,
@@ -67,7 +67,7 @@ fn world() -> MyPrs {
         "t1",
         "comment",
         "Lena: run it in the transaction",
-        json!({"kind": "comment", "id": "PRRT_1", "first": null, "thread": null,
+        &json!({"kind": "comment", "id": "PRRT_1", "first": null, "thread": null,
             "place": {"text": "src/upload.rs:42", "url": "https://github.example/acme/api/pull/221#discussion_r1"},
             "mark": {"choices": MARKS, "label": "Open", "value": ""},
             "draft": {"head": "reply to post", "text": "Good catch: the save is inside the transaction now.",
@@ -77,14 +77,14 @@ fn world() -> MyPrs {
         "check:test",
         "check",
         "test",
-        json!({"kind": "check", "name": "test", "required": true, "url": "https://github.example/runs/1", "at": "11:02",
+        &json!({"kind": "check", "name": "test", "required": true, "url": "https://github.example/runs/1", "at": "11:02",
             "rerun": {"state": "button", "started": ""}}),
     ));
     fold.rows.push(row(
         "behind-1",
         "behind",
         "Behind main",
-        json!({"kind": "behind", "what": "Conflicts with main", "tail": " in src/upload.rs.", "quiet": false,
+        &json!({"kind": "behind", "what": "Conflicts with main", "tail": " in src/upload.rs.", "quiet": false,
             "solve": {"state": "button", "who": "", "at": ""},
             "now": {"state": "button", "disabled": false, "title": "Rebase the branch on main and push it, now (asks first)"}}),
     ));
@@ -92,7 +92,7 @@ fn world() -> MyPrs {
         "wait-1",
         "wait",
         "Waits for Lena",
-        json!({"kind": "wait", "key": "api#221", "after": {"pr": "api #220"},
+        &json!({"kind": "wait", "key": "api#221", "after": {"pr": "api #220"},
             "mark": {"yours": false, "ticket": "API-12", "who": "Lena", "what": "which markets count as void?",
                 "link": null, "by": "API-12 and the PRs on it \u{b7} set by you, 11:40"}}),
     ));

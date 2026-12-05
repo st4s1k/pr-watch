@@ -4,11 +4,11 @@ use serde_json::json;
 const NINE: u32 = 9 * 60;
 const TEN_PM: u32 = 22 * 60;
 
-fn timing(interval: u64, after_hours: u64, hours: serde_json::Value) -> Timing {
+fn timing(interval: u64, after_hours: u64, hours: &serde_json::Value) -> Timing {
     Timing {
         interval,
         after_hours,
-        hours: settings::hours_of(&hours),
+        hours: settings::hours_of(hours),
     }
 }
 
@@ -17,29 +17,29 @@ fn the_hours_hold_in_local_time() {
     let day = timing(
         60,
         3600,
-        json!({"on": true, "from": "08:00", "to": "19:00"}),
+        &json!({"on": true, "from": "08:00", "to": "19:00"}),
     );
     assert!(day.working(NINE) && !day.working(TEN_PM));
     assert!(!day.working(7 * 60 + 59) && day.working(8 * 60) && !day.working(19 * 60));
     let night = timing(
         60,
         3600,
-        json!({"on": true, "from": "22:00", "to": "06:00"}),
+        &json!({"on": true, "from": "22:00", "to": "06:00"}),
     );
     assert!(night.working(23 * 60) && night.working(5 * 60) && !night.working(NINE));
     let all_day = timing(
         60,
         3600,
-        json!({"on": true, "from": "08:00", "to": "08:00"}),
+        &json!({"on": true, "from": "08:00", "to": "08:00"}),
     );
     assert!(all_day.working(3 * 60));
     let off = timing(
         60,
         3600,
-        json!({"on": false, "from": "08:00", "to": "19:00"}),
+        &json!({"on": false, "from": "08:00", "to": "19:00"}),
     );
     assert!(off.working(TEN_PM), "off: always working");
-    let old = timing(60, 3600, json!({"from": "08:00", "to": "19:00"}));
+    let old = timing(60, 3600, &json!({"from": "08:00", "to": "19:00"}));
     assert!(!old.working(TEN_PM), "hours with no on have them on");
 }
 
@@ -48,13 +48,13 @@ fn the_interval_follows_the_hours() {
     let t = timing(
         60,
         3600,
-        json!({"on": true, "from": "08:00", "to": "19:00"}),
+        &json!({"on": true, "from": "08:00", "to": "19:00"}),
     );
     assert_eq!(t.mode(NINE), Mode::Every(60));
     assert_eq!(t.mode(TEN_PM), Mode::Every(3600));
     assert_eq!(t.words(TEN_PM), "after hours · every 1 h");
     assert_eq!(t.words(NINE), "every 1 min");
-    let manual = timing(0, 0, json!({"on": true, "from": "08:00", "to": "19:00"}));
+    let manual = timing(0, 0, &json!({"on": true, "from": "08:00", "to": "19:00"}));
     assert_eq!(
         (manual.mode(NINE), manual.mode(TEN_PM)),
         (Mode::Manual, Mode::Manual)

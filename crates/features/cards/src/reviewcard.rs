@@ -42,7 +42,7 @@ fn item(words: impl Into<String>, tone: &str, tip: impl Into<String>) -> Value {
     json!({"words": words.into(), "tone": tone, "tip": tip.into()})
 }
 
-fn pill(words: &str, tone: &str, url: Value, tip: &str) -> Value {
+fn pill(words: &str, tone: &str, url: &Value, tip: &str) -> Value {
     json!({"words": words, "tone": tone, "url": url, "tip": tip, "busy": false, "folded": false})
 }
 
@@ -104,19 +104,14 @@ impl<'a> ReviewCard<'a> {
                 "" => "Stale main: update this branch",
                 said => said,
             };
-            pills.push(pill("Stale main", "red", pr["url"].clone(), tip));
+            pills.push(pill("Stale main", "red", &pr["url"], tip));
         }
         if pr["reviewDecision"] == "CHANGES_REQUESTED" {
             let tip = "The change request, on GitHub";
-            pills.push(pill(
-                "Changes requested",
-                "plain",
-                pr["changesUrl"].clone(),
-                tip,
-            ));
+            pills.push(pill("Changes requested", "plain", &pr["changesUrl"], tip));
         }
         if truthy(&pr["behindMain"]["conflicts"]) {
-            pills.push(pill("Conflicts", "red", Value::Null, ""));
+            pills.push(pill("Conflicts", "red", &Value::Null, ""));
         }
         let failing = list(&pr["ci"]["failing"]);
         for (at, check) in failing.iter().enumerate() {
@@ -127,22 +122,27 @@ impl<'a> ReviewCard<'a> {
                 text(&check["name"]),
                 Self::needed(required)
             );
-            let mut one = pill(text(&check["name"]), tone, check["url"].clone(), &tip);
+            let mut one = pill(text(&check["name"]), tone, &check["url"], &tip);
             one["folded"] = json!(at >= SHOWN);
             pills.push(one);
         }
         if pr["ci"]["state"] == "running" {
             let url = json!(format!("{}/checks", text(&pr["url"])));
-            let mut one = pill("Checks running", "plain", url, "The PR's checks, on GitHub");
+            let mut one = pill(
+                "Checks running",
+                "plain",
+                &url,
+                "The PR's checks, on GitHub",
+            );
             one["busy"] = json!(true);
             pills.push(one);
         }
         let (base, main) = (text(&pr["base"]), text(&pr["defaultBranch"]));
         if !base.is_empty() && !main.is_empty() && base != main {
-            pills.push(pill(&format!("→ {base}"), "plain", Value::Null, ""));
+            pills.push(pill(&format!("→ {base}"), "plain", &Value::Null, ""));
         }
         if let Some(words) = self.level_words().filter(|_| !self.says_comments_only()) {
-            pills.push(pill(words, "plain", Value::Null, &self.level_tip()));
+            pills.push(pill(words, "plain", &Value::Null, &self.level_tip()));
         }
         (pills, Self::more(failing))
     }

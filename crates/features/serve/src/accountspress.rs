@@ -40,7 +40,10 @@ impl AccountRoutes {
                     .as_ref()
                     .filter(|login| login.host() == host)
                     .map(DeviceLogin::state);
-                (200, Accounts::of(&shared.state_dir).answer(sign_in))
+                (
+                    200,
+                    Accounts::of(&shared.state_dir).answer(sign_in.as_ref()),
+                )
             })
             .await
     }

@@ -170,7 +170,7 @@ enum Pick {
 }
 
 impl Drawn<'_> {
-    fn view(&self, pick: Pick, window: (f64, f64), xticks: Vec<Value>, texts: &[String]) -> Value {
+    fn view(&self, pick: Pick, window: (f64, f64), xticks: &[Value], texts: &[String]) -> Value {
         let (low, high) = window;
         let week = self.week;
         let budget = scaled(&week.curve(|x| week.line(x)), low, high);
@@ -300,8 +300,8 @@ impl Facts<'_> {
         let midnight = (now + offset).div_euclid(DAY) * DAY - offset;
         let window = (week.x(midnight).max(0.0), week.x(midnight + DAY).min(100.0));
         Some(json!({
-            "week": drawn.view(Pick::Week, (0.0, 100.0), week.days(), &week_texts),
-            "day": drawn.view(Pick::Day, window, hours_of_day(), &day_texts),
+            "week": drawn.view(Pick::Week, (0.0, 100.0), &week.days(), &week_texts),
+            "day": drawn.view(Pick::Day, window, &hours_of_day(), &day_texts),
         }))
     }
 }

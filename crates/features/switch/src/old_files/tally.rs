@@ -32,11 +32,11 @@ impl Tally {
                 self.bytes += bytes;
                 true
             }
-            Err(why) => self.fail(path, why),
+            Err(why) => self.fail(path, &why),
         }
     }
 
-    pub fn fail(&mut self, path: &Path, why: std::io::Error) -> bool {
+    pub fn fail(&mut self, path: &Path, why: &std::io::Error) -> bool {
         self.failed.push((path.to_path_buf(), why.to_string()));
         false
     }

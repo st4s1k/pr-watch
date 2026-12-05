@@ -126,8 +126,8 @@ pub fn build(raw: &Value, rows: &[Row], errors: &Map<String, Value>) -> View {
                     n: place(posted),
                     zone: rules::zone(row, groups),
                 },
-                levels,
-                switches,
+                &levels,
+                &switches,
                 found,
                 &error,
             )
@@ -235,6 +235,7 @@ fn fixed(config: &Value) -> Value {
         "source": "Automatic review switch · Settings › Automation"}})
 }
 
+#[derive(Clone, Copy)]
 struct Place {
     n: usize,
     zone: usize,
@@ -244,8 +245,8 @@ fn card(
     row: &Row,
     groups: &Value,
     place: Place,
-    levels: Vec<Value>,
-    switches: Vec<Value>,
+    levels: &[Value],
+    switches: &[Value],
     found: &Value,
     error: &str,
 ) -> Value {

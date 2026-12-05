@@ -66,7 +66,7 @@ pub(crate) fn said(code: StatusCode, message: &str) -> Response {
 
 pub(crate) type Refused = (StatusCode, String);
 
-pub(crate) fn refuse(code: StatusCode, message: impl ToString) -> Refused {
+pub(crate) fn refuse(code: StatusCode, message: &(impl ToString + ?Sized)) -> Refused {
     (code, message.to_string())
 }
 

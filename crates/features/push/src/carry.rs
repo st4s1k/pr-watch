@@ -127,7 +127,7 @@ impl Carry<'_> {
                 &git,
                 &repo,
                 pr.number(),
-                Heads {
+                &Heads {
                     key: &key,
                     base: &base,
                     old: &old,
@@ -165,7 +165,7 @@ impl Carry<'_> {
             old: &old,
             new,
         };
-        if let Err(why) = Self::check_in(ctx, git, folder, heads) {
+        if let Err(why) = Self::check_in(ctx, git, folder, &heads) {
             log::action(&format!("{key}: no carry of its private review: {why}"));
         }
     }
@@ -191,7 +191,7 @@ impl Carry<'_> {
         git: &dyn Git,
         repo: &prw_core::settings::Repo,
         number: u64,
-        heads: Heads<'_>,
+        heads: &Heads<'_>,
     ) -> Result<(), Error> {
         let clone = checkouts
             .clone_fetch(repo, &[heads.base])
@@ -203,7 +203,7 @@ impl Carry<'_> {
         ctx: &mut Ctx,
         git: &dyn Git,
         folder: &Path,
-        heads: Heads<'_>,
+        heads: &Heads<'_>,
     ) -> Result<(), Error> {
         let (key, new) = (heads.key, heads.new);
         let carried = Self::compare_in(ctx, git, folder, heads);
@@ -215,14 +215,14 @@ impl Carry<'_> {
         ctx: &mut Ctx,
         git: &dyn Git,
         folder: &Path,
-        heads: Heads<'_>,
+        heads: &Heads<'_>,
     ) -> Result<(), Error> {
         let Heads {
             key,
             base,
             old,
             new,
-        } = heads;
+        } = *heads;
         if !git.has_commit(folder, old) {
             let _ = git.fetch(folder, &[old.to_string()]);
         }

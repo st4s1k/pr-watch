@@ -170,7 +170,7 @@ impl<'a> Shown<'a> {
         shown
     }
 
-    fn mine(&self, steps: Vec<Value>, auto: bool, by_itself: bool) -> Value {
+    fn mine(&self, steps: &[Value], auto: bool, by_itself: bool) -> Value {
         let card = self.card;
         let pic = &card.pic;
         let mut card_json = self.facts();
@@ -249,7 +249,7 @@ pub fn status(
             mine_cards.push((
                 (card.pic.updated_at.clone(), card.since),
                 Shown::new(card, host, &repo.repo).mine(
-                    steps,
+                    &steps,
                     auto_merge,
                     starts_by_itself(&setup, &repo.repo, card),
                 ),
@@ -350,7 +350,7 @@ pub fn public(
             });
             let mut one = if card.pic.mine {
                 Shown::new(card, host, name).mine(
-                    Shown::steps(conn, reg, &card.pic.ticket)?,
+                    &Shown::steps(conn, reg, &card.pic.ticket)?,
                     auto_merge,
                     starts_by_itself(&setup, name, card),
                 )

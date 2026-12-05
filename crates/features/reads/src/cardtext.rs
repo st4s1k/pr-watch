@@ -103,7 +103,7 @@ impl<'a> CardText<'a> {
         let sessions = self
             .parts
             .sessions(&Self::tickets(&cards, ticket), &keys)
-            .map(Self::sessions);
+            .map(|lines| Self::sessions(&lines));
         out.push_str(&Self::section("Sessions", sessions));
         Ok(out)
     }
@@ -122,7 +122,7 @@ impl<'a> CardText<'a> {
         tickets
     }
 
-    fn sessions(lines: Vec<String>) -> String {
+    fn sessions(lines: &[String]) -> String {
         if lines.is_empty() {
             return NO_SESSION.to_string();
         }

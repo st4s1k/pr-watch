@@ -38,7 +38,7 @@ impl Waits {
         Ok(PrKey::said(repo, word)?.to_string())
     }
 
-    pub fn set(ctx: &mut Ctx, key: &str, said: Said, story: bool) -> Result<String, Failure> {
+    pub fn set(ctx: &mut Ctx, key: &str, said: &Said<'_>, story: bool) -> Result<String, Failure> {
         let at = Self::place(ctx, key, story)?;
         let mark = Mark {
             who: said.who.into(),
@@ -87,7 +87,7 @@ impl Waits {
             what,
             link: link.unwrap_or_default(),
         };
-        Self::set(ctx, &key, said, story)
+        Self::set(ctx, &key, &said, story)
     }
 
     pub fn clear(ctx: &mut Ctx, key: &str, ticket: &str) -> Result<String, Failure> {
@@ -144,7 +144,12 @@ impl Waits {
             link: request["link"].as_str().unwrap_or_default(),
         };
         let key = PrKey::new(&repo, number).to_string();
-        match Self::set(ctx, &key, said, request["story"].as_bool().unwrap_or(false)) {
+        match Self::set(
+            ctx,
+            &key,
+            &said,
+            request["story"].as_bool().unwrap_or(false),
+        ) {
             Ok(said) => (200, json!({"ok": true, "message": said.trim_end()})),
             Err(why) => (400, json!({"ok": false, "message": why.line})),
         }

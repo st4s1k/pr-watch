@@ -95,7 +95,7 @@ impl Changes<'_> {
         .concat()
     }
 
-    fn pr(repo: &str, number: u64, said: Vec<Said>) -> Value {
+    fn pr(repo: &str, number: u64, said: &[Said]) -> Value {
         let said: Vec<Value> = said
             .iter()
             .map(|(text, amber)| line(text, *amber))
@@ -126,11 +126,11 @@ impl Changes<'_> {
                             )
                         },
                     ));
-                    Self::pr(repo, number, said)
+                    Self::pr(repo, number, &said)
                 })
                 .collect();
         found.extend(report.unread.iter().map(|(repo, number, why)| {
-            Self::pr(repo, *number, vec![(format!("not read: {why}"), true)])
+            Self::pr(repo, *number, &[(format!("not read: {why}"), true)])
         }));
         Value::Array(found)
     }

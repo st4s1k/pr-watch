@@ -7,7 +7,7 @@ use prw_core::clock;
 use prw_ui::theme;
 use std::borrow::Cow;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RecentGo {
     Page(usize),
     Update,

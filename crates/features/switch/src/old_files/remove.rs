@@ -97,7 +97,7 @@ impl<'a> Remove<'a> {
             }
             return match fs::remove_dir(path) {
                 Ok(()) => true,
-                Err(why) => tally.fail(path, why),
+                Err(why) => tally.fail(path, &why),
             };
         }
         tally.file(path)

@@ -209,7 +209,7 @@ impl World {
         Claim::take(
             &mut self.conn,
             KEY,
-            Claim::new("s1", "h301", "ann", NOW),
+            &Claim::new("s1", "h301", "ann", NOW),
             false,
         )
         .unwrap();

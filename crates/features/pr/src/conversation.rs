@@ -64,7 +64,7 @@ struct Words<'a> {
     url: &'a str,
 }
 
-fn say(words: Words, place: Place, approved: bool) -> Thread {
+fn say(words: &Words<'_>, place: &Place<'_>, approved: bool) -> Thread {
     Thread {
         id: words.id.into(),
         by: login(words.author).into(),
@@ -138,7 +138,7 @@ impl<'a> Conversation<'a> {
                     kind: "conversation",
                     at: &c.created_at,
                 };
-                say(words, place, false)
+                say(&words, &place, false)
             })
             .collect();
         for review in &self.talk.reviews.nodes {
@@ -163,7 +163,7 @@ impl<'a> Conversation<'a> {
                 kind: "review",
                 at: given(review),
             };
-            found.push(say(words, place, review.state == "APPROVED"));
+            found.push(say(&words, &place, review.state == "APPROVED"));
         }
         found.sort_by(|a, b| a.at.cmp(&b.at));
         for reply in self

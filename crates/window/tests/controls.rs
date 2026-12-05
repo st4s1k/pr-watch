@@ -174,17 +174,17 @@ mod walk {
     use crate::worlds::Worlds;
     use prw_window::pane::Pane;
 
-    fn walked(line: &str, scene: Scene) -> Result<(), String> {
+    fn walked(line: &str, scene: &Scene) -> Result<(), String> {
         let listed = Listed::of(line);
         let control = listed.controls().remove(0);
-        Stage::walk(&scene, &listed, &control)
+        Stage::walk(scene, &listed, &control)
     }
 
     #[test]
     fn a_line_whose_pane_has_no_control_of_its_label_fails_with_the_line() {
         let why = walked(
             "- A button the pane lost (button) · `POST /api/action run` · window: My PRs › A button the pane lost",
-            Scene::of("My PRs › A button the pane lost", Pane::List, Worlds::prs)
+            &Scene::of("My PRs › A button the pane lost", Pane::List, Worlds::prs)
                 .sends("POST /api/action run"),
         )
         .expect_err("the pane has no such button");
@@ -214,7 +214,7 @@ mod walk {
     fn a_line_marked_asks_first_whose_button_sends_at_once_fails() {
         let why = walked(
             "- Check now (button) · `POST /api/action run` · window: Top bar › Check now · asks first",
-            Scene::of("Top bar › Check now", Pane::List, Worlds::prs)
+            &Scene::of("Top bar › Check now", Pane::List, Worlds::prs)
                 .sends("POST /api/action run")
                 .asks(Target::last("Check now")),
         )
@@ -226,7 +226,7 @@ mod walk {
     fn a_line_that_does_not_say_asks_first_fails_when_the_window_asks() {
         let why = walked(
             "- Stop (button) · `POST /api/action review-stop` · window: My PRs › Stop",
-            Scene::of("My PRs › Stop", Pane::List, Worlds::running_prs)
+            &Scene::of("My PRs › Stop", Pane::List, Worlds::running_prs)
                 .after(&[Target::row("Cache the ledger totals")])
                 .sends("POST /api/action review-stop")
                 .asks(Target::last("Stop")),
@@ -239,7 +239,7 @@ mod walk {
     fn a_line_marked_asks_first_shows_its_question_and_sends_only_after_its_yes() {
         walked(
             "- Stop (button) · `POST /api/action review-stop` · window: My PRs › Stop · asks first",
-            Scene::of("My PRs › Stop", Pane::List, Worlds::running_prs)
+            &Scene::of("My PRs › Stop", Pane::List, Worlds::running_prs)
                 .after(&[Target::row("Cache the ledger totals")])
                 .sends("POST /api/action review-stop")
                 .asks(Target::last("Stop")),
@@ -252,12 +252,13 @@ mod walk {
         let line = "- Check now (button) · `POST /api/action run` · window: Top bar › Check now";
         walked(
             line,
-            Scene::of("Top bar › Check now", Pane::List, Worlds::prs).sends("POST /api/action run"),
+            &Scene::of("Top bar › Check now", Pane::List, Worlds::prs)
+                .sends("POST /api/action run"),
         )
         .expect("it sends run");
         let why = walked(
             line,
-            Scene::of("Top bar › Check now", Pane::List, Worlds::prs)
+            &Scene::of("Top bar › Check now", Pane::List, Worlds::prs)
                 .sends("POST /api/action review-now"),
         )
         .expect_err("the line does not name review-now");
@@ -278,7 +279,7 @@ mod walk {
 
     #[test]
     fn a_listed_control_drawn_disabled_fails_and_is_named() {
-        let why = walked(NEWER, newer()).expect_err("page 1 has no newer page");
+        let why = walked(NEWER, &newer()).expect_err("page 1 has no newer page");
         assert!(
             why.contains("Newer") && why.contains("drawn disabled"),
             "{why}"
@@ -289,7 +290,7 @@ mod walk {
     fn a_disabled_control_whose_line_says_why_passes() {
         walked(
             &format!("{NEWER} · locked: page 1 has no newer page"),
-            newer(),
+            &newer(),
         )
         .expect("the line says why");
     }
@@ -298,7 +299,7 @@ mod walk {
     fn a_line_that_says_locked_fails_when_the_control_can_be_pressed() {
         let why = walked(
             "- Check now (button) · `POST /api/action run` · window: Top bar › Check now · locked: x",
-            Scene::of("Top bar › Check now", Pane::List, Worlds::prs).sends("POST /api/action run"),
+            &Scene::of("Top bar › Check now", Pane::List, Worlds::prs).sends("POST /api/action run"),
         )
         .expect_err("Check now can be pressed");
         assert!(why.contains("draws it enabled"), "{why}");
@@ -336,7 +337,7 @@ mod walk {
     fn a_line_marked_at_once_fails_when_the_next_frame_does_not_show_its_words() {
         let why = walked(
             "- Check now (button) · `POST /api/action run` · window: Top bar › Check now · at once: Checking\u{2026}",
-            Scene::of("Top bar › Check now", Pane::List, Worlds::prs).sends("POST /api/action run"),
+            &Scene::of("Top bar › Check now", Pane::List, Worlds::prs).sends("POST /api/action run"),
         )
         .expect_err("Check now shows no pending words");
         assert!(why.contains("before any answer"), "{why}");
@@ -346,7 +347,7 @@ mod walk {
     fn a_line_marked_at_once_passes_when_the_next_frame_shows_its_pending_words() {
         walked(
             "- Chat, End chat session (button) · `POST /api/chat/close` · window: Chat › End chat session · at once: Ending\u{2026}",
-            Scene::of("Chat › End chat session", Pane::Chat, Worlds::prs)
+            &Scene::of("Chat › End chat session", Pane::Chat, Worlds::prs)
                 .after(&[Target::label("New chat")])
                 .sends("POST /api/chat/close"),
         )
@@ -357,7 +358,7 @@ mod walk {
     fn a_switch_marked_at_once_flipped_checks_flip_and_pending() {
         walked(
             "- Auto-fix of one PR (switch) · `POST /api/action thread-autofix` · window: My PRs › Auto-fix · at once: flipped",
-            Scene::of("My PRs › Auto-fix", Pane::List, Worlds::prs)
+            &Scene::of("My PRs › Auto-fix", Pane::List, Worlds::prs)
                 .after(&[Target::row("Retry upload on timeout")])
                 .sends("POST /api/action thread-autofix"),
         )

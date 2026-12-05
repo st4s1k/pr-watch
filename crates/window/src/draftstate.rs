@@ -68,7 +68,7 @@ impl DraftState {
         self.again = true;
     }
 
-    fn press(&mut self, prw: &dyn Prw, chat: &str, what: &str, doing: Doing, extra: Value) {
+    fn press(&mut self, prw: &dyn Prw, chat: &str, what: &str, doing: Doing, extra: &Value) {
         let Some(shown) = self.shown.as_ref().filter(|_| self.pressing.is_none()) else {
             return;
         };
@@ -86,15 +86,15 @@ impl DraftState {
         } else {
             json!({})
         };
-        self.press(prw, chat, "create", Doing::Write, extra);
+        self.press(prw, chat, "create", Doing::Write, &extra);
     }
 
     pub fn update(&mut self, prw: &dyn Prw, chat: &str) {
-        self.press(prw, chat, "update", Doing::Write, json!({}));
+        self.press(prw, chat, "update", Doing::Write, &json!({}));
     }
 
     pub fn unlink(&mut self, prw: &dyn Prw, chat: &str, key: &str) {
-        self.press(prw, chat, "unlink", Doing::Unlink, json!({"key": key}));
+        self.press(prw, chat, "unlink", Doing::Unlink, &json!({"key": key}));
     }
 
     pub fn retitle(&mut self, prw: &dyn Prw, chat: &str, typed: &str) {
@@ -109,7 +109,7 @@ impl DraftState {
             return;
         }
         let doing = Doing::Title(summary.to_string());
-        self.press(prw, chat, "title", doing, json!({"summary": summary}));
+        self.press(prw, chat, "title", doing, &json!({"summary": summary}));
     }
 
     pub fn poll(&mut self, prw: &dyn Prw, chat: Option<&str>, now: f64, shown: bool) {
@@ -117,7 +117,7 @@ impl DraftState {
             let told = match receiver.try_recv() {
                 Ok(told) => Some(told),
                 Err(TryRecvError::Empty) => None,
-                Err(TryRecvError::Disconnected) => Some(Told::failed(String::new())),
+                Err(TryRecvError::Disconnected) => Some(Told::failed("")),
             };
             if let Some(told) = told {
                 self.reading = None;
@@ -129,7 +129,7 @@ impl DraftState {
             let told = match receiver.try_recv() {
                 Ok(told) => Some(told),
                 Err(TryRecvError::Empty) => None,
-                Err(TryRecvError::Disconnected) => Some(Told::failed("Jira did not answer".into())),
+                Err(TryRecvError::Disconnected) => Some(Told::failed("Jira did not answer")),
             };
             if let Some(told) = told {
                 if let Some((doing, _)) = self.pressing.take() {

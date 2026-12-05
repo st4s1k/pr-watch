@@ -2126,7 +2126,7 @@ fn an_opened_ended_row_lists_its_ended_session_link_and_your_call_comment() {
             {
                 "kind": "comment",
                 "id": "PRRT_1",
-                "first": reply("lena", "17:40", serde_json::json!([text_part("Did anyone set it up?")])),
+                "first": reply("lena", "17:40", &serde_json::json!([text_part("Did anyone set it up?")])),
                 "thread": {"label": "", "part": "", "older": 0, "newest": []},
                 "place": {"text": "src/a.rs:12", "url": "https://github.com/acme/api/pull/191#discussion_r1"},
                 "state": {"said": {"look": "call", "text": "your call · Did anyone change it?"}},
@@ -2165,7 +2165,7 @@ fn text_piece(text: &str) -> serde_json::Value {
     serde_json::json!({"kind": "text", "text": text})
 }
 
-fn reply(who: &str, at: &str, parts: serde_json::Value) -> serde_json::Value {
+fn reply(who: &str, at: &str, parts: &serde_json::Value) -> serde_json::Value {
     serde_json::json!({"who": who, "at": at, "key": format!("api#221 {who}"), "parts": parts})
 }
 
@@ -2192,7 +2192,7 @@ fn an_opened_comment_draws_its_replies_and_each_part_of_a_line() {
     let newest = reply(
         "you",
         "11:05",
-        serde_json::json!([
+        &serde_json::json!([
             {"kind": "text", "pieces": [text_piece("Because of the "),
                 {"kind": "code", "text": "retry"}, text_piece(" cap")]},
             {"kind": "list", "start": null, "items": [[text_piece("first point")], [text_piece("second point")]]},
@@ -2204,9 +2204,9 @@ fn an_opened_comment_draws_its_replies_and_each_part_of_a_line() {
         "comment",
         serde_json::json!({
             "kind": "comment",
-            "first": reply("lena", "11:00", serde_json::json!([text_part("Why not reuse it?")])),
+            "first": reply("lena", "11:00", &serde_json::json!([text_part("Why not reuse it?")])),
             "thread": {
-                "older": [reply("bo", "10:00", serde_json::json!([text_part("An old reply")]))],
+                "older": [reply("bo", "10:00", &serde_json::json!([text_part("An old reply")]))],
                 "earlier": "1 earlier reply",
                 "newest": [newest],
                 "wait": {"since": "11:10", "why": "it reads the reply"},
@@ -2266,7 +2266,7 @@ fn an_opened_finding_draws_its_replies() {
             "place": {"text": "src/upload.rs:42", "url": ""},
             "thread": {
                 "older": [], "earlier": "",
-                "newest": [reply("lena", "11:20", serde_json::json!([text_part("Fixed in the next push")]))],
+                "newest": [reply("lena", "11:20", &serde_json::json!([text_part("Fixed in the next push")]))],
                 "wait": null,
             },
         }),
@@ -2569,7 +2569,7 @@ fn card_world(open: bool) -> MyPrs {
     let reply_line = reply(
         "lena",
         "11:20",
-        serde_json::json!([text_part("Thanks, merged it")]),
+        &serde_json::json!([text_part("Thanks, merged it")]),
     );
     let json = serde_json::json!({"band": {"count": 1, "cards": [{
         "key": "api#221", "repo": "api", "number": 221, "title": "Retry upload on timeout",

@@ -49,14 +49,10 @@ fn default_label(given: &Value, key: &str) -> String {
                 .map_or(level.as_str(), |(_, l)| l)
         ),
         on => {
-            let word = WORDS
-                .iter()
-                .find(|w| w.0 == key)
-                .expect("a switch of a rule");
-            format!(
-                "default ({})",
-                if on == &json!(true) { word.2 } else { word.3 }
-            )
+            let Some((_, _, yes, no)) = WORDS.iter().find(|w| w.0 == key) else {
+                return "default".into();
+            };
+            format!("default ({})", if on == &json!(true) { yes } else { no })
         }
     }
 }

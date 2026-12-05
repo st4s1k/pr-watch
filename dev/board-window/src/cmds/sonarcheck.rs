@@ -3,7 +3,7 @@ use super::sonar::{self, Up};
 use super::sonarscan::{json_from, sonar_cli, sonar_text};
 use crate::error::IoAt;
 use crate::Error;
-use regex::Regex;
+use lazy_regex::regex;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -47,8 +47,7 @@ pub trait CheckWorld {
 }
 
 pub(super) fn dashes(text: &str) -> String {
-    Regex::new("[^A-Za-z0-9_.-]+")
-        .expect("a fixed pattern")
+    regex!("[^A-Za-z0-9_.-]+")
         .replace_all(text, "-")
         .to_string()
 }
@@ -121,12 +120,9 @@ fn scanned(w: &mut dyn CheckWorld, key: &str, code: &[String]) -> Result<String,
 }
 
 pub fn scan_error(text: &str) -> String {
-    let fixed = |pattern: &str| Regex::new(pattern).expect("a fixed pattern");
-    let (error, stack, note) = (
-        fixed(r"(^|\s|\[)ERROR(\s|\])"),
-        fixed(r"^at\s"),
-        fixed(r"^(\S+\s+)?\[?(WARN|INFO)\b"),
-    );
+    let error = regex!(r"(^|\s|\[)ERROR(\s|\])");
+    let stack = regex!(r"^at\s");
+    let note = regex!(r"^(\S+\s+)?\[?(WARN|INFO)\b");
     let all: Vec<&str> = text
         .lines()
         .map(str::trim)

@@ -3,10 +3,9 @@ use crate::cmds::devhome::DevHome;
 use crate::cmds::overlap::files;
 use crate::reader::items::dots_off;
 use crate::reader::parts;
-use regex::Regex;
+use lazy_regex::regex;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
-use std::sync::LazyLock;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Flag {
@@ -14,9 +13,6 @@ pub struct Flag {
     pub title: String,
     pub why: String,
 }
-
-static QUOTE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r#"DECISIONS(?:\.md)? "([^"\n]+)""#).expect("a regex"));
 
 fn flag(e: &Entry, why: String) -> Flag {
     Flag {
@@ -132,7 +128,7 @@ fn quotes(w: &World, e: &Entry, out: &mut Vec<Flag>) {
     };
     let titles: Vec<String> = w.decisions.iter().map(|t| norm(t)).collect();
     let mut seen = HashSet::new();
-    for c in QUOTE.captures_iter(&e.text) {
+    for c in regex!(r#"DECISIONS(?:\.md)? "([^"\n]+)""#).captures_iter(&e.text) {
         let q = norm(c[1].trim_end_matches(['.', '\u{2026}']));
         if seen.insert(q.clone()) && !titles.iter().any(|t| t.contains(&q)) {
             out.push(flag(

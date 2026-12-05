@@ -54,7 +54,7 @@ pub struct Kind {
     pub out_of_date: fn(&str) -> String,
 }
 
-const CONFLICT: Kind = Kind {
+pub(crate) const CONFLICT: Kind = Kind {
     key: "conflict",
     noun: "conflict pass",
     session: session::Kind::Conflict,
@@ -73,7 +73,7 @@ const CONFLICT: Kind = Kind {
     },
 };
 
-const CHECKS: Kind = Kind {
+pub(crate) const CHECKS: Kind = Kind {
     key: "checks",
     noun: "failing-check pass",
     session: session::Kind::Check,

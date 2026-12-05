@@ -4,20 +4,16 @@ use crate::queue::ran::Ran;
 use crate::ship::cargo::Cargo;
 use crate::ship::world::Real as Ship;
 use crate::ship::{short, World};
-use regex::Regex;
+use lazy_regex::regex;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
-use std::sync::LazyLock;
 
 pub const SYSTEMS: [&str; 3] = ["windows", "linux", "macos"];
 pub const WAIT_MINUTES: u64 = 60;
 const SILENT: [&str; 2] = ["cancelled", "timed_out"];
 pub const QUEUE_FIX_ITEMS: bool = false;
 const SEEN: &str = ".systems-day";
-
-static SHA: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^[0-9a-f]{7,64}$").expect("a fixed pattern"));
 
 pub trait DayWorld {
     fn head(&mut self) -> String;
@@ -145,7 +141,7 @@ impl DayWorld for Real {
     fn changed(&mut self, sha: &str) -> Vec<String> {
         let since = self.seen();
         let diff = Some(&since)
-            .filter(|s| SHA.is_match(s))
+            .filter(|s| regex!(r"^[0-9a-f]{7,64}$").is_match(s))
             .map(|s| self.w.git(&["diff", "--name-only", s, sha]))
             .filter(Ran::ok);
         let all = || {

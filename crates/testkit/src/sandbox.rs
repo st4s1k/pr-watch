@@ -51,9 +51,10 @@ impl Sandbox {
             prw: PathBuf::from(prw),
         };
         for folder in [sandbox.state(), sandbox.home(), sandbox.bin()] {
-            fs::create_dir_all(folder).expect("a sandbox folder");
+            fs::create_dir_all(folder).unwrap_or_else(|why| panic!("a sandbox folder: {why}"));
         }
-        fs::write(sandbox.state().join("config.json"), "{}\n").expect("config.json");
+        fs::write(sandbox.state().join("config.json"), "{}\n")
+            .unwrap_or_else(|why| panic!("config.json: {why}"));
         put(&sandbox.fake("fake-gh"), &sandbox.bin().join(exe("gh")));
         sandbox.install("fake-tty", "claude");
         sandbox.world(r#"{"answers": []}"#);
@@ -63,9 +64,14 @@ impl Sandbox {
     pub fn alone(prw: &str) -> Sandbox {
         let mut sandbox = Sandbox::new(prw);
         let folder = sandbox.root.join("alone");
-        fs::create_dir_all(&folder).expect("the alone folder");
-        let built = Path::new(prw).parent().expect("prw has a folder");
-        for one in fs::read_dir(built).expect("the built folder").flatten() {
+        fs::create_dir_all(&folder).unwrap_or_else(|why| panic!("the alone folder: {why}"));
+        let Some(built) = Path::new(prw).parent() else {
+            panic!("prw has a folder: {prw}");
+        };
+        for one in fs::read_dir(built)
+            .unwrap_or_else(|why| panic!("the built folder: {why}"))
+            .flatten()
+        {
             let name = one.file_name();
             let text = name.to_string_lossy();
             if one.path().is_file() && !text.starts_with("pr-watch-session") && !text.contains('.')
@@ -90,7 +96,8 @@ impl Sandbox {
             _ => json.to_string(),
         };
         let json = json.as_str();
-        fs::write(self.state().join("config.json"), json).expect("config.json");
+        fs::write(self.state().join("config.json"), json)
+            .unwrap_or_else(|why| panic!("config.json: {why}"));
         let repos: Vec<String> = serde_json::from_str::<Value>(json)
             .ok()
             .and_then(|config| config["repos"].as_array().cloned())
@@ -99,8 +106,10 @@ impl Sandbox {
             .filter_map(|repo| repo["name"].as_str().map(String::from))
             .collect();
         let repos = serde_json::to_string(&repos).unwrap_or_default();
-        fs::write(self.state().join("looked-repos.json"), &repos).expect("looked-repos.json");
-        fs::write(self.state().join("tidied-repos.json"), &repos).expect("tidied-repos.json");
+        fs::write(self.state().join("looked-repos.json"), &repos)
+            .unwrap_or_else(|why| panic!("looked-repos.json: {why}"));
+        fs::write(self.state().join("tidied-repos.json"), &repos)
+            .unwrap_or_else(|why| panic!("tidied-repos.json: {why}"));
     }
 
     pub fn unswept(&self) {
@@ -113,12 +122,12 @@ impl Sandbox {
 
     pub fn jira_login(&self) {
         let folder = self.home().join(".config").join("jira");
-        fs::create_dir_all(&folder).expect("the jira folder");
+        fs::create_dir_all(&folder).unwrap_or_else(|why| panic!("the jira folder: {why}"));
         fs::write(
             folder.join("credentials"),
             "JIRA_EMAIL=me@example.test\nJIRA_TOKEN=secret-token\n",
         )
-        .expect("credentials");
+        .unwrap_or_else(|why| panic!("credentials: {why}"));
     }
 
     pub fn state(&self) -> PathBuf {
@@ -142,7 +151,7 @@ impl Sandbox {
     }
 
     pub fn world(&self, json: &str) {
-        fs::write(self.world_file(), json).expect("the world file");
+        fs::write(self.world_file(), json).unwrap_or_else(|why| panic!("the world file: {why}"));
     }
 
     fn open_log(&self) -> PathBuf {
@@ -153,7 +162,9 @@ impl Sandbox {
         fs::read_to_string(self.open_log())
             .unwrap_or_default()
             .lines()
-            .map(|line| serde_json::from_str(line).expect("an open line"))
+            .map(|line| {
+                serde_json::from_str(line).unwrap_or_else(|why| panic!("an open line: {why}"))
+            })
             .collect()
     }
 
@@ -165,7 +176,9 @@ impl Sandbox {
         fs::read_to_string(self.installer_log())
             .unwrap_or_default()
             .lines()
-            .map(|line| serde_json::from_str(line).expect("a call line"))
+            .map(|line| {
+                serde_json::from_str(line).unwrap_or_else(|why| panic!("a call line: {why}"))
+            })
             .collect()
     }
 
@@ -179,7 +192,9 @@ impl Sandbox {
         fs::read_to_string(self.gh_log())
             .unwrap_or_default()
             .lines()
-            .map(|line| serde_json::from_str(line).expect("a call line"))
+            .map(|line| {
+                serde_json::from_str(line).unwrap_or_else(|why| panic!("a call line: {why}"))
+            })
             .collect()
     }
 
@@ -201,7 +216,7 @@ impl Sandbox {
             std::iter::once(self.bin())
                 .chain(env::split_paths(&env::var_os("PATH").unwrap_or_default())),
         )
-        .expect("a PATH");
+        .unwrap_or_else(|why| panic!("a PATH: {why}"));
         command
             .current_dir(&self.root)
             .env("PATH", path)
@@ -244,14 +259,17 @@ impl Sandbox {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
-            .expect("the program runs");
-        child
-            .stdin
-            .take()
-            .expect("a stdin")
+            .unwrap_or_else(|why| panic!("the program runs: {why}"));
+        let Some(mut stdin) = child.stdin.take() else {
+            panic!("a stdin");
+        };
+        stdin
             .write_all(input.as_bytes())
-            .expect("the input goes in");
-        let output = child.wait_with_output().expect("the program ends");
+            .unwrap_or_else(|why| panic!("the input goes in: {why}"));
+        drop(stdin);
+        let output = child
+            .wait_with_output()
+            .unwrap_or_else(|why| panic!("the program ends: {why}"));
         Run {
             code: output.status.code().unwrap_or(-1),
             out: String::from_utf8_lossy(&output.stdout).into_owned(),
@@ -267,7 +285,7 @@ impl Sandbox {
 
     pub fn claude(&self, script: &str) -> Run {
         let file = self.root.join("claude-script.txt");
-        fs::write(&file, script).expect("a script");
+        fs::write(&file, script).unwrap_or_else(|why| panic!("a script: {why}"));
         let mut command = self.command(&self.fake("fake-claude"));
         command.arg(file);
         self.run(command)
@@ -280,7 +298,9 @@ impl Sandbox {
     }
 
     fn run(&self, mut command: Command) -> Run {
-        let output = command.output().expect("the program runs");
+        let output = command
+            .output()
+            .unwrap_or_else(|why| panic!("the program runs: {why}"));
         Run {
             code: output.status.code().unwrap_or(-1),
             out: String::from_utf8_lossy(&output.stdout).into_owned(),
@@ -305,7 +325,7 @@ impl Sandbox {
             _ => env::current_exe()
                 .ok()
                 .and_then(|test| test.parent()?.parent().map(Path::to_path_buf))
-                .expect("the test program sits in the target folder"),
+                .unwrap_or_else(|| panic!("the test program sits in the target folder")),
         }
     }
 }
@@ -370,12 +390,19 @@ pub fn build_fakes(cargo: &Path, manifest: &Path, target: &Path, under_nextest: 
         ])
         .arg(manifest)
         .arg("--target-dir")
-        .arg(target.parent().expect("a target folder"));
+        .arg(
+            target
+                .parent()
+                .unwrap_or_else(|| panic!("a target folder: {}", target.display())),
+        );
     if target.ends_with("release") {
         build.arg("--release");
     }
     assert!(
-        build.status().expect("cargo runs").success(),
+        build
+            .status()
+            .unwrap_or_else(|why| panic!("cargo runs: {why}"))
+            .success(),
         "the fakes build"
     );
     true
@@ -384,10 +411,10 @@ pub fn build_fakes(cargo: &Path, manifest: &Path, target: &Path, under_nextest: 
 fn put(fake: &Path, to: &Path) {
     let _ = fs::remove_file(to);
     #[cfg(unix)]
-    std::os::unix::fs::symlink(fake, to).expect("a fake in bin");
+    std::os::unix::fs::symlink(fake, to).unwrap_or_else(|why| panic!("a fake in bin: {why}"));
     #[cfg(not(unix))]
     if fs::hard_link(fake, to).is_err() {
-        fs::copy(fake, to).expect("a fake in bin");
+        fs::copy(fake, to).unwrap_or_else(|why| panic!("a fake in bin: {why}"));
     }
 }
 
@@ -397,7 +424,7 @@ pub fn git_remote(folder: &Path) -> PathBuf {
         .args(["init", "--quiet", "--bare", "--initial-branch=main"])
         .arg(&remote)
         .status()
-        .expect("git runs");
+        .unwrap_or_else(|why| panic!("git runs: {why}"));
     assert!(status.success(), "git init --bare");
     remote
 }

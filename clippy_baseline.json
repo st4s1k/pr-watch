@@ -18,9 +18,6 @@
   "crates/core/src/check.rs": {
     "clippy::struct_excessive_bools": 1
   },
-  "crates/core/src/checkouts.rs": {
-    "clippy::expect_used": 1
-  },
   "crates/core/src/daily.rs": {
     "clippy::unused_self": 1
   },
@@ -87,7 +84,6 @@
     "clippy::match_bool": 1
   },
   "crates/features/cards/src/minegroups.rs": {
-    "clippy::expect_used": 1,
     "clippy::match_bool": 1,
     "clippy::single_match_else": 1
   },
@@ -158,9 +154,6 @@
   },
   "crates/features/fix/src/taken.rs": {
     "clippy::unused_self": 1
-  },
-  "crates/features/guard/src/bash.rs": {
-    "clippy::expect_used": 2
   },
   "crates/features/guard/src/kinds.rs": {
     "clippy::match_same_arms": 1
@@ -238,9 +231,6 @@
   "crates/features/pr/src/read/tests/behind.rs": {
     "clippy::match_bool": 2
   },
-  "crates/features/pr/src/request.rs": {
-    "clippy::expect_used": 2
-  },
   "crates/features/push/src/yourcall.rs": {
     "clippy::unused_self": 1
   },
@@ -250,17 +240,8 @@
   "crates/features/rebase/src/conflict.rs": {
     "clippy::if_not_else": 1
   },
-  "crates/features/rebase/src/unsaved.rs": {
-    "clippy::unwrap_used": 1
-  },
-  "crates/features/reviews/src/checkspass.rs": {
-    "clippy::expect_used": 1
-  },
   "crates/features/reviews/src/claim.rs": {
     "clippy::single_match_else": 1
-  },
-  "crates/features/reviews/src/conflictpass.rs": {
-    "clippy::expect_used": 1
   },
   "crates/features/reviews/src/criteria.rs": {
     "clippy::trivially_copy_pass_by_ref": 1
@@ -279,9 +260,6 @@
   },
   "crates/features/reviews/src/queue.rs": {
     "clippy::struct_excessive_bools": 1
-  },
-  "crates/features/reviews/src/view.rs": {
-    "clippy::expect_used": 1
   },
   "crates/features/serve/src/action.rs": {
     "clippy::unused_async": 1,
@@ -320,9 +298,6 @@
   "crates/features/serve/src/tests/appwatch.rs": {
     "clippy::unchecked_time_subtraction": 1
   },
-  "crates/features/sessions/src/doing.rs": {
-    "clippy::expect_used": 1
-  },
   "crates/features/sessions/src/end.rs": {
     "clippy::unused_self": 1
   },
@@ -334,7 +309,6 @@
     "clippy::struct_excessive_bools": 1
   },
   "crates/features/settings/src/effective.rs": {
-    "clippy::expect_used": 3,
     "clippy::struct_field_names": 1
   },
   "crates/features/settings/src/level.rs": {
@@ -347,9 +321,6 @@
   },
   "crates/features/settings/src/rows.rs": {
     "clippy::unnecessary_wraps": 1
-  },
-  "crates/features/settings/src/rulesview.rs": {
-    "clippy::expect_used": 1
   },
   "crates/features/settings/src/undo.rs": {
     "clippy::ref_option": 1
@@ -388,14 +359,10 @@
     "clippy::return_self_not_must_use": 1
   },
   "crates/features/usage/src/share.rs": {
-    "clippy::expect_used": 1,
     "clippy::single_match_else": 1
   },
   "crates/features/writing/src/json.rs": {
     "clippy::case_sensitive_file_extension_comparisons": 1
-  },
-  "crates/features/writing/src/plain.rs": {
-    "clippy::unwrap_used": 1
   },
   "crates/prw/src/buildwords.rs": {
     "clippy::unused_self": 1
@@ -439,33 +406,11 @@
   "crates/prw/tests/testsuite/tickets.rs": {
     "clippy::unnecessary_wraps": 1
   },
-  "crates/testkit/src/bin/fake-claude.rs": {
-    "clippy::expect_used": 1
-  },
-  "crates/testkit/src/bin/fake-docker.rs": {
-    "clippy::expect_used": 2
-  },
-  "crates/testkit/src/bin/fake-tty.rs": {
-    "clippy::expect_used": 2
-  },
-  "crates/testkit/src/bin/warm-fakes.rs": {
-    "clippy::expect_used": 3
-  },
-  "crates/testkit/src/jira.rs": {
-    "clippy::expect_used": 4
-  },
   "crates/testkit/src/sandbox.rs": {
-    "clippy::expect_used": 25,
     "clippy::unused_self": 1
   },
   "crates/ui/src/inline.rs": {
     "clippy::many_single_char_names": 1
-  },
-  "crates/ui/src/kit.rs": {
-    "clippy::expect_used": 1
-  },
-  "crates/ui/src/themes.rs": {
-    "clippy::expect_used": 1
   },
   "crates/ui/src/usage.rs": {
     "clippy::many_single_char_names": 1,
@@ -500,7 +445,6 @@
     "clippy::unnecessary_wraps": 2
   },
   "crates/window/src/dock.rs": {
-    "clippy::expect_used": 2,
     "clippy::items_after_statements": 2
   },
   "crates/window/src/draftfold.rs": {
@@ -508,12 +452,6 @@
   },
   "crates/window/src/draftpane.rs": {
     "clippy::unused_self": 1
-  },
-  "crates/window/src/fonts.rs": {
-    "clippy::unwrap_used": 2
-  },
-  "crates/window/src/icon.rs": {
-    "clippy::expect_used": 1
   },
   "crates/window/src/keys.rs": {
     "clippy::return_self_not_must_use": 2

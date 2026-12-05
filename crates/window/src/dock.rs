@@ -21,10 +21,13 @@ impl Dock {
         let Some(class) = AnyClass::get(DELEGATE) else {
             return false;
         };
-        let reopen_types = CString::new(format!("{}@:@{}", Bool::ENCODING, Bool::ENCODING))
-            .expect("an encoding has no zero byte");
-        let terminate_types =
-            CString::new(format!("{}@:@", usize::ENCODING)).expect("an encoding has no zero byte");
+        let Ok(reopen_types) = CString::new(format!("{}@:@{}", Bool::ENCODING, Bool::ENCODING))
+        else {
+            return false;
+        };
+        let Ok(terminate_types) = CString::new(format!("{}@:@", usize::ENCODING)) else {
+            return false;
+        };
         type Reopen = extern "C-unwind" fn(&AnyObject, Sel, &AnyObject, Bool) -> Bool;
         type Terminate = extern "C-unwind" fn(&AnyObject, Sel, &AnyObject) -> usize;
         let (reopen, terminate): (Imp, Imp) = unsafe {

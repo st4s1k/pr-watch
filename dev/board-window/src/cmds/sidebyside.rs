@@ -205,7 +205,7 @@ fn quote(path: &str) -> String {
 
 fn with_base(text: &str, folder: &str) -> String {
     let base = format!("<base href=\"file://{}/\">", quote(folder));
-    match regex::Regex::new(r"(?i)<head\b[^>]*>").unwrap().find(text) {
+    match lazy_regex::regex!(r"(?i)<head\b[^>]*>").find(text) {
         Some(head) => format!("{}{base}{}", &text[..head.end()], &text[head.end()..]),
         None => base + text,
     }

@@ -7,7 +7,7 @@ use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
 use std::fmt::Write as _;
 
-use crate::short::Kind;
+use crate::short::{Kind, CHECKS};
 use crate::shortpost::ShortPost;
 
 const FILE: &str = "checks.md";
@@ -19,7 +19,7 @@ pub struct ChecksPass;
 
 impl ChecksPass {
     fn kind() -> &'static Kind {
-        Kind::find("checks").expect("the checks kind")
+        &CHECKS
     }
 
     fn escape(text: &str) -> String {

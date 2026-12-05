@@ -29,11 +29,14 @@ const STEPS: [KeptOff; 5] = [
     },
     KeptOff {
         step: "sed -i",
-        line: "sed -i stays off. Change a file with the Edit tool",
+        line: KeptOff::SED_IN_PLACE,
     },
 ];
 
 impl KeptOff {
+    pub(crate) const SED_IN_PLACE: &'static str =
+        "sed -i stays off. Change a file with the Edit tool";
+
     pub(crate) fn line(step: &str) -> Option<&'static str> {
         STEPS
             .iter()

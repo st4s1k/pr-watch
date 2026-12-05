@@ -1,5 +1,5 @@
 use super::Setup;
-use regex::Regex;
+use lazy_regex::regex;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -32,8 +32,8 @@ impl Mirror {
     }
 
     fn host_of(address: &str) -> String {
-        let host = Regex::new(r"^(git@|https://)([^:/]+)[:/].*").expect("a pattern");
-        host.captures(address)
+        regex!(r"^(git@|https://)([^:/]+)[:/].*")
+            .captures(address)
             .map_or_else(|| address.to_string(), |c| c[2].to_string())
     }
 
@@ -47,8 +47,7 @@ impl Mirror {
     }
 
     fn repo_of(address: &str) -> String {
-        let rest = Regex::new(r"^(git@|https://)[^:/]+[:/]")
-            .expect("a pattern")
+        let rest = regex!(r"^(git@|https://)[^:/]+[:/]")
             .replace(address, "")
             .into_owned();
         rest.strip_suffix(".git").map(String::from).unwrap_or(rest)

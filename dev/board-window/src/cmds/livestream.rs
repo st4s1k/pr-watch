@@ -62,7 +62,8 @@ pub(crate) fn words(text: &str) -> String {
 }
 
 fn splitlines(text: &str) -> Vec<String> {
-    let mut lines = vec![String::new()];
+    let mut lines = Vec::new();
+    let mut current = String::new();
     let mut chars = text.chars().peekable();
     while let Some(c) = chars.next() {
         if matches!(
@@ -72,13 +73,13 @@ fn splitlines(text: &str) -> Vec<String> {
             if c == '\r' && chars.peek() == Some(&'\n') {
                 chars.next();
             }
-            lines.push(String::new());
+            lines.push(std::mem::take(&mut current));
         } else {
-            lines.last_mut().expect("one line at least").push(c);
+            current.push(c);
         }
     }
-    if lines.last().is_some_and(String::is_empty) {
-        lines.pop();
+    if !current.is_empty() {
+        lines.push(current);
     }
     lines
 }

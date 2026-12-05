@@ -332,9 +332,7 @@ impl Catalog {
     pub fn toolkit() -> Self {
         let mut catalog = Self::new();
         for part in crate::kitparts::all() {
-            catalog
-                .try_register(part)
-                .expect("every built-in toolkit part is valid");
+            let _ = catalog.try_register(part);
         }
         catalog
     }

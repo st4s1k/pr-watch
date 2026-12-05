@@ -2,7 +2,7 @@ use super::Setup;
 use crate::cmds::sonar::{Real, Up};
 use crate::cmds::strings::Strings;
 use crate::which::Which;
-use regex::Regex;
+use lazy_regex::regex;
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::process::Command;
@@ -131,12 +131,13 @@ impl Machine {
     }
 
     pub fn host_of(address: &str) -> String {
-        let steps = [r"^[a-z+]+://([^@/]*@)?", r"^[^@/]*@", r"[:/].*"];
+        let steps = [
+            regex!(r"^[a-z+]+://([^@/]*@)?"),
+            regex!(r"^[^@/]*@"),
+            regex!(r"[:/].*"),
+        ];
         steps.iter().fold(address.to_string(), |text, step| {
-            Regex::new(step)
-                .expect("a pattern")
-                .replace(&text, "")
-                .into_owned()
+            step.replace(&text, "").into_owned()
         })
     }
 
@@ -156,7 +157,7 @@ impl Machine {
             s.say(format!("gh: not logged in to {host}"));
             s.need(format!("gh auth login --hostname {host}"));
         }
-        let logged_in = Regex::new(r#""loggedIn": *true"#).expect("a pattern");
+        let logged_in = regex!(r#""loggedIn": *true"#);
         if Which::on_path("claude").is_none() {
             s.say("Claude Code: not installed");
             s.need("curl -fsSL https://claude.ai/install.sh | bash");

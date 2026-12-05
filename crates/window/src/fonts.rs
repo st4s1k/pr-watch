@@ -46,8 +46,8 @@ impl SystemFont {
             defs.font_data
                 .insert(name.into(), Arc::new(FontData::from_static(bytes)));
             defs.families
-                .get_mut(&FontFamily::Monospace)
-                .unwrap()
+                .entry(FontFamily::Monospace)
+                .or_default()
                 .push(name.into());
         }
     }
@@ -75,8 +75,8 @@ impl SystemFont {
             defs.font_data
                 .insert("system semibold".into(), Self::face(&blob, index, 600.0));
             defs.families
-                .get_mut(&FontFamily::Proportional)
-                .unwrap()
+                .entry(FontFamily::Proportional)
+                .or_default()
                 .insert(0, "system".into());
             semibold.insert(0, "system semibold".into());
         }

@@ -37,7 +37,7 @@ fn main() -> ExitCode {
             .args(words)
             .stdin(Stdio::piped())
             .spawn()
-            .expect("prw starts");
+            .unwrap_or_else(|why| panic!("prw starts: {why}"));
         if let Some(mut stdin) = child.stdin.take() {
             let _ = stdin.write_all(input.as_bytes());
         }

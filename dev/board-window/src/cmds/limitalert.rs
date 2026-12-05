@@ -1,7 +1,7 @@
 use super::files::say;
 use super::usage::World;
 use crate::cmds::devhome::DevHome;
-use regex::Regex;
+use lazy_regex::regex;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
@@ -33,8 +33,7 @@ impl LimitAlert {
     }
 
     pub fn main(tools: &Path) -> i32 {
-        let limited =
-            Regex::new(r"(?i)usage limit|hit your .*limit|limit reached").expect("a fixed pattern");
+        let limited = regex!(r"(?i)usage limit|hit your .*limit|limit reached");
         let (world, log) = (
             World::real(tools),
             DevHome::of(tools).join("state/queue.log"),

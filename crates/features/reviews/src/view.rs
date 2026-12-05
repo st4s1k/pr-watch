@@ -54,10 +54,11 @@ impl View {
         } = card;
         let (winner, all) = Hold::card(held);
         let by_hours = entry.asked.is_none() && held.iter().any(|hold| hold.reason == "hours");
-        let mut card = json!({
-            "why": if by_hours { "hours" } else { "auto" }, "at": clock::stamp(entry.at), "held": winner, "holds": all,
-        });
-        let fields = card.as_object_mut().expect("an object");
+        let mut fields = serde_json::Map::new();
+        fields.insert("why".into(), json!(if by_hours { "hours" } else { "auto" }));
+        fields.insert("at".into(), json!(clock::stamp(entry.at)));
+        fields.insert("held".into(), json!(winner));
+        fields.insert("holds".into(), json!(all));
         if let Some(place) = place {
             fields.insert("place".into(), json!(place));
         }
@@ -111,7 +112,7 @@ impl View {
             }),
         );
         }
-        card
+        Value::Object(fields)
     }
 
     fn with_short(ctx: &Ctx, key: &str, mut note: Value) -> Value {

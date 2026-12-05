@@ -419,7 +419,7 @@ impl Scheme {
     }
 
     pub fn default_for(dark: bool) -> &'static Scheme {
-        Self::of_side(dark).next().expect("each side has a theme")
+        Self::of_side(dark).next().unwrap_or(&Self::ALL[0])
     }
 
     pub fn pick(id: &str, dark: bool) -> &'static Scheme {

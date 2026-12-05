@@ -1,13 +1,10 @@
-use regex::Regex;
+use lazy_regex::regex;
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::process::Command;
-use std::sync::LazyLock;
 
 pub type Added = (String, usize, String);
 
-static HUNK: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^@@ -[0-9]+(?:,[0-9]+)? \+([0-9]+)").expect("a fixed pattern"));
 const LOOKS: &str = "tests/looks/";
 
 pub struct Diff;
@@ -39,7 +36,7 @@ impl Diff {
         let mut found = Vec::new();
         let mut number = None;
         for line in Self::lines(diff) {
-            if let Some(start) = HUNK.captures(line) {
+            if let Some(start) = regex!(r"^@@ -[0-9]+(?:,[0-9]+)? \+([0-9]+)").captures(line) {
                 number = Some(start[1].parse::<usize>().unwrap_or(0));
             } else if let (Some(n), Some(text)) = (number, line.strip_prefix('+')) {
                 found.push((name.to_string(), n, text.to_string()));

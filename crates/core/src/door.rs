@@ -292,6 +292,7 @@ impl KeyState {
     }
 }
 
+#[derive(Clone)]
 pub struct Kept {
     pub state: String,
     pub version: i64,

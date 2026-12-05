@@ -9,7 +9,7 @@ use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
 use std::fmt::Write as _;
 
-use crate::short::Kind;
+use crate::short::{Kind, CONFLICT};
 use crate::shortpost::ShortPost;
 
 const FILE: &str = "conflicts.md";
@@ -34,7 +34,7 @@ impl<'a> ConflictPass<'a> {
     }
 
     fn kind() -> &'static Kind {
-        Kind::find("conflict").expect("the conflict kind")
+        &CONFLICT
     }
 
     fn hunks(text: &str) -> String {

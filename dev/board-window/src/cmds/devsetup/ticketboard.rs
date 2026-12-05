@@ -105,9 +105,10 @@ impl TicketBoard {
         if !settings.is_object() {
             *settings = json!({});
         }
-        let slot = settings
-            .as_object_mut()
-            .expect("an object")
+        let Some(root) = settings.as_object_mut() else {
+            return;
+        };
+        let slot = root
             .entry("extraKnownMarketplaces")
             .or_insert_with(|| json!({}));
         if !slot.is_object() {

@@ -156,9 +156,8 @@ impl Passes {
         let mut rows: Vec<(String, KindRow)> = Vec::new();
         for (pass, units) in self.used(since) {
             let key = kind_key(&pass.kind);
-            let at = rows.iter().position(|(name, _)| *name == key);
-            let row = match at {
-                Some(at) => &mut rows[at].1,
+            let at = match rows.iter().position(|(name, _)| *name == key) {
+                Some(at) => at,
                 None => {
                     rows.push((
                         key.to_string(),
@@ -169,9 +168,10 @@ impl Passes {
                             units: 0.0,
                         },
                     ));
-                    &mut rows.last_mut().expect("just pushed").1
+                    rows.len() - 1
                 }
             };
+            let row = &mut rows[at].1;
             row.passes += 1;
             row.units += units;
             if let Some(word) = self.models_of(pass).first().copied() {

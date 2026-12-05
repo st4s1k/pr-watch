@@ -46,7 +46,10 @@ fn stand_in_at(chars: &[char], at: usize) -> Option<(usize, usize)> {
         .take_while(|c| c.is_ascii_digit())
         .collect();
     let end = at + 1 + digits.len();
-    (!digits.is_empty() && chars.get(end) == Some(&'q')).then(|| (end + 1, digits.parse().unwrap()))
+    if digits.is_empty() || chars.get(end) != Some(&'q') {
+        return None;
+    }
+    Some((end + 1, digits.parse().ok()?))
 }
 
 type Find = Option<(usize, String)>;

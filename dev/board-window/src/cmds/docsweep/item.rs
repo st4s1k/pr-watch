@@ -1,7 +1,6 @@
 use crate::queue::text::title_of_text;
-use regex::Regex;
+use lazy_regex::regex;
 use serde::Deserialize;
-use std::sync::LazyLock;
 
 #[derive(Deserialize, Clone, Default)]
 #[serde(default)]
@@ -60,22 +59,16 @@ fn clean(words: &str) -> String {
 }
 
 pub fn picture_links(text: &str) -> Vec<String> {
-    static IMAGE: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(r#"!\[[^\]]*\]\(\s*<?([^)\s>]+)|<img[^>]*\ssrc=["']([^"']+)"#)
-            .expect("a fixed pattern")
-    });
-    static PICTURE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"(?i)\.(png|jpe?g|gif|svg|webp)$").expect("a fixed pattern"));
-    static WEB: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"^[a-z]+:").expect("a fixed pattern"));
-    let links = IMAGE
+    let links = regex!(r#"!\[[^\]]*\]\(\s*<?([^)\s>]+)|<img[^>]*\ssrc=["']([^"']+)"#)
         .captures_iter(text)
         .filter_map(|m| m.get(1).or(m.get(2)))
         .map(|m| m.as_str());
     let bare = links.map(|l| l.split(['#', '?']).next().unwrap_or(""));
-    bare.filter(|l| PICTURE.is_match(l) && !WEB.is_match(l))
-        .map(String::from)
-        .collect()
+    bare.filter(|l| {
+        regex!(r"(?i)\.(png|jpe?g|gif|svg|webp)$").is_match(l) && !regex!(r"^[a-z]+:").is_match(l)
+    })
+    .map(String::from)
+    .collect()
 }
 
 pub fn bullets(

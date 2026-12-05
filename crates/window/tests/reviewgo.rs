@@ -433,8 +433,7 @@ fn a_held_pass_draws_the_words_prw_gives_it() {
         .iter_mut()
         .flat_map(|band| &mut band.rows)
         .filter(|row| row.key == "api#218")
-        .filter_map(|row| row.card.as_mut()?.queued.as_mut()?.held.as_mut())
-        .next()
+        .find_map(|row| row.card.as_mut()?.queued.as_mut()?.held.as_mut())
         .expect("the held row has its line");
     held.copy.words = "Copy the line".into();
     held.mine.words = "Carry on in my session".into();

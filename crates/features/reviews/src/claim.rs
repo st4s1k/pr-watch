@@ -119,19 +119,16 @@ impl Claim {
     }
 
     pub fn offer(conn: &mut Connection, key: &str, head: Option<&str>) -> Result<(), Failure> {
-        match head {
-            Some(head) => {
-                keep::Keep::on(conn).note_put(
-                    OFFER_AT,
-                    key,
-                    &prw_core::clock::stamp(prw_core::clock::now()),
-                )?;
-                keep::Keep::on(conn).note_put(OFFER, key, head)
-            }
-            None => {
-                keep::Keep::on(conn).note_del(OFFER_AT, key)?;
-                keep::Keep::on(conn).note_del(OFFER, key)
-            }
+        if let Some(head) = head {
+            keep::Keep::on(conn).note_put(
+                OFFER_AT,
+                key,
+                &prw_core::clock::stamp(prw_core::clock::now()),
+            )?;
+            keep::Keep::on(conn).note_put(OFFER, key, head)
+        } else {
+            keep::Keep::on(conn).note_del(OFFER_AT, key)?;
+            keep::Keep::on(conn).note_del(OFFER, key)
         }
     }
 

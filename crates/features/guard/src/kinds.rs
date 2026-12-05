@@ -617,9 +617,8 @@ pub fn spec(kind: Kind) -> &'static Spec {
         Kind::Plan => &PLAN,
         Kind::Build => &BUILD,
         Kind::Local => &LOCAL,
-        Kind::Chat => &YOURS,
+        Kind::Chat | Kind::Mine => &YOURS,
         Kind::Watch => &WATCH,
-        Kind::Mine => &YOURS,
     }
 }
 

@@ -126,7 +126,7 @@ fn sources(root: &Path, dir: &Path, found: &mut Vec<PathBuf>) {
             if name != "tests" {
                 sources(root, &path, found);
             }
-        } else if name.ends_with(".rs")
+        } else if path.extension().is_some_and(|e| e == "rs")
             && name != "tables.rs"
             && rel_path(root, &path) != "crates/ui/src/theme.rs"
             && rel_path(root, &path) != "crates/ui/src/themes.rs"

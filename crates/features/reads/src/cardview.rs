@@ -16,9 +16,10 @@ impl CardView<'_> {
     }
 
     fn joined(first: String, then: &str) -> String {
-        match then.is_empty() {
-            true => first,
-            false => format!("{first} · {then}"),
+        if then.is_empty() {
+            first
+        } else {
+            format!("{first} · {then}")
         }
     }
 

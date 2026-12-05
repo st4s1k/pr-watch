@@ -250,9 +250,10 @@ impl ReviewCardView<'_> {
             Some(_) => drawn.interact(Sense::click()),
             None => drawn,
         };
-        let drawn = match pill.tip.is_empty() {
-            true => drawn,
-            false => drawn.on_hover_text(&pill.tip),
+        let drawn = if pill.tip.is_empty() {
+            drawn
+        } else {
+            drawn.on_hover_text(&pill.tip)
         };
         if let Some(url) = url.filter(|_| drawn.clicked()) {
             ui.ctx().open_url(OpenUrl::new_tab(url));
@@ -260,9 +261,10 @@ impl ReviewCardView<'_> {
     }
 
     fn more(&self, ui: &mut Ui, more: &MorePill) -> bool {
-        let (words, tip) = match self.all_checks {
-            true => (&more.less, &more.less_tip),
-            false => (&more.words, &more.tip),
+        let (words, tip) = if self.all_checks {
+            (&more.less, &more.less_tip)
+        } else {
+            (&more.words, &more.tip)
         };
         parts::pill(ui, words, more.tone.pill(), false)
             .interact(Sense::click())

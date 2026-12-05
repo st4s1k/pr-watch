@@ -70,12 +70,11 @@ impl UsageKey {
                 "false" | "off" => Ok(json!(false)),
                 _ => Err("on or off"),
             },
-            Takes::Pick(_, _) if text.is_empty() => Ok(Value::Null),
+            Takes::Pick(_, _) | Takes::Gap if text.is_empty() => Ok(Value::Null),
             Takes::Pick(list, rule) => whole(&json!(text))
                 .filter(|n| list.contains(n))
                 .map(|n| json!(n))
                 .ok_or(rule),
-            Takes::Gap if text.is_empty() => Ok(Value::Null),
             Takes::Gap => {
                 const RULE: &str =
                     "a number above 0, up to 100, in % of your week, or empty for the default";

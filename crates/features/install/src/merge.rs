@@ -36,7 +36,7 @@ impl<'a> Merge<'a> {
             let name = entry.file_name().to_string_lossy().into_owned();
             if path.is_dir() {
                 Merge::files(&path, under, into);
-            } else if name != ".DS_Store" && !name.ends_with(".new") {
+            } else if name != ".DS_Store" && path.extension().is_none_or(|e| e != "new") {
                 into.push(path.strip_prefix(under).unwrap_or(&path).to_path_buf());
             }
         }

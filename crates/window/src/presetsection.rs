@@ -247,13 +247,13 @@ impl PresetsSection<'_> {
             self.state.drafts.insert("refs".into(), text.clone());
         }
         if res.lost_focus() {
-            if text.trim() != saved.trim() {
+            if text.trim() == saved.trim() {
+                self.state.drafts.remove("refs");
+            } else {
                 asks.push(ToolAsk::Repos {
                     key: "refs".into(),
                     body: json!({"do": "refs.save", "text": text}),
                 });
-            } else {
-                self.state.drafts.remove("refs");
             }
         }
         toolparts::said(ui, self.state.presses.said("refs").filter(|said| !said.ok));

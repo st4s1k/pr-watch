@@ -39,7 +39,7 @@ impl Bundle<'_> {
             .flatten()
         {
             let log = entry.file_name().to_string_lossy().into_owned();
-            if log.ends_with(".log") {
+            if entry.path().extension().is_some_and(|e| e == "log") {
                 add(
                     &format!("logs/{log}"),
                     &fs::read_to_string(entry.path()).unwrap_or_default(),

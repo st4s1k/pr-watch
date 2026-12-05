@@ -13,6 +13,8 @@ pub enum Kind {
     Look,
     Clock,
     Pick(Choices),
+    Model,
+    Effort,
     Lines(Lines),
     Repos,
     Action(&'static str),
@@ -138,22 +140,7 @@ const SHARES: Choices = &[
     ("50", "50 %"),
 ];
 const STOPS: Choices = &[("", "Off"), ("70", "70 %"), ("80", "80 %"), ("90", "90 %")];
-const MODELS: Choices = &[
-    ("default", "Default (recommended)"),
-    ("opus", "Opus"),
-    ("fable", "Fable"),
-    ("sonnet", "Sonnet"),
-    ("haiku", "Haiku"),
-];
-const EFFORTS: Choices = &[
-    ("default", "Default (Claude Code's)"),
-    ("low", "Low"),
-    ("medium", "Medium"),
-    ("high", "High"),
-    ("xhigh", "Extra high"),
-    ("max", "Max"),
-];
-const MODEL_HELP: &str = "Each kind of session here starts with the model and effort on its row. Default: Claude Code's own.";
+const MODEL_HELP: &str = "Each kind of session here starts with the model and effort on its row. Default: the CLI's own.";
 const HOW: Choices = &[("auto", "By itself"), ("ask", "Ask me")];
 const SUBTASK_HAND: Choices = &[
     ("close", "Close it, checks to its story"),
@@ -176,12 +163,12 @@ macro_rules! model_row {
                 part(
                     "Model",
                     concat!("auto_review.models.", $kind, ".model"),
-                    Kind::Pick(MODELS),
+                    Kind::Model,
                 ),
                 part(
                     "Effort",
                     concat!("auto_review.models.", $kind, ".effort"),
-                    Kind::Pick(EFFORTS),
+                    Kind::Effort,
                 ),
             ],
         }
@@ -438,6 +425,8 @@ impl Kind {
                 | Kind::Status(_)
                 | Kind::Clock
                 | Kind::Pick(_)
+                | Kind::Model
+                | Kind::Effort
         )
     }
 

@@ -6,21 +6,16 @@ use std::process::Command;
 use serde_json::{json, Map, Value};
 
 use super::EnvError;
+use crate::cli::Cli;
 use crate::computer::Computer;
-use crate::programs;
 use crate::statedir::StateDir;
 
-const PLACES: [&str; 3] = [
-    ".local/bin/claude",
-    ".claude/local/claude",
-    ".npm-global/bin/claude",
-];
-
-pub const MARKS: [&str; 14] = [
+pub const MARKS: [&str; 15] = [
     "CLAUDECODE",
     "CLAUDE_PID",
     "CLAUDE_EFFORT",
     "AI_AGENT",
+    "ANTIGRAVITY_CONVERSATION_ID",
     "CLAUDE_CODE_CHILD_SESSION",
     "CLAUDE_CODE_ENTRYPOINT",
     "CLAUDE_CODE_EXECPATH",
@@ -72,19 +67,7 @@ pub fn new_claude_id() -> Result<String, EnvError> {
 }
 
 pub fn claude() -> Result<PathBuf, EnvError> {
-    which::which("claude")
-        .ok()
-        .or_else(|| {
-            if std::env::var_os("PRW_PLACES").is_some() {
-                return programs::find("claude");
-            }
-            let (home, brew) = (Computer::user_dir(), Path::new("/opt/homebrew/bin/claude"));
-            home.into_iter()
-                .flat_map(|home| PLACES.map(|place| home.join(place)))
-                .chain(std::iter::once(brew.to_path_buf()))
-                .find(|place| place.is_file())
-        })
-        .ok_or(EnvError::NoClaude)
+    Cli::Claude.program()
 }
 
 pub struct DockerEnv<'a> {

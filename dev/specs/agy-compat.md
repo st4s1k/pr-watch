@@ -186,6 +186,12 @@ A fact is not run unless the last column says tested.
 | The devboard's recorded agy stream names other tools than the hooks page: `view_file`, `list_dir`, `replace_file_content`, `multi_replace_file_content`, `write_to_file`, `sed_file`, `grep_search` and `find_by_name`. Its argument keys are `CommandLine`, `Path`, `AbsolutePath`, `TargetFile`, `File` and `Query`. | `dev/board-window/src/cmds/livestream.rs:26` (`AGY_KIND`, `AGY_WHAT`) | from real runs of the runners |
 | So a guard that matches only `edit_file` and `write_file` may miss a write. Check C4 records the names PreToolUse sends. Until then the guard treats both lists as writes. | this plan | no |
 | Sidecars are for the Antigravity App only. Out of scope. | sidecars | - |
+| C1: `agy` commits without any co-author or "generated with" attribution line. | build check | tested by the build, 2026-12-05 (`git log -1 --format=%B`) |
+| C3: `.agents/AGENTS.md` in an `--add-dir` folder loads as rules. | discovery, rules | tested by the build, 2026-12-05 |
+| C7: `agy -i "<prompt>" --add-dir <folder>` keeps the screen open in tmux and fires flat `SessionStart` and `Stop` hooks. `--conversation <id>` resumes the same session and fires the folder's hooks. | hooks, reference | tested by the build, 2026-12-05 |
+| C8: Without `trustedWorkspaces`, agy asks "Do you trust the contents of this project?" (`> Yes, I trust this folder` / `No, exit`). Passing `--settings '{"trustedWorkspaces":[...]}'` skips the prompt. | reference | tested by the build, 2026-12-05 |
+| M1: `agy -p "say ok" --model gemini-4-neon` with no `--effort` answers cleanly. | reference | tested by the build, 2026-12-05 |
+| Telemetry check: On agy 1.5.24, `--settings '{"telemetryEnabled":false}'` (inline or file) fails with `Error: --settings: unknown setting "telemetryEnabled"`. `telemetryEnabled` is accepted only in `~/.gemini/antigravity-cli/settings.json` (which PR Watch never writes). `--settings` overlays only the keys it passes, so the user's `telemetryEnabled: false` stays in force. | settings | tested by the build, 2026-12-05 |
 
 ## 3. The blast radius
 

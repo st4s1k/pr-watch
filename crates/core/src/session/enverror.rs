@@ -4,6 +4,8 @@ use std::path::PathBuf;
 pub enum EnvError {
     #[error("claude is not installed: PR Watch's sessions run it")]
     NoClaude,
+    #[error("agy is not installed: PR Watch's sessions run it")]
+    NoAgy,
     #[error("the home folder is not known")]
     NoUserHome,
     #[error("{} cannot be written: {why}", path.display())]

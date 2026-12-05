@@ -1,0 +1,104 @@
+use std::path::PathBuf;
+
+use serde_json::Value;
+
+use crate::cli::Cli;
+
+#[derive(Clone, Debug, Default)]
+pub struct Launch {
+    pub program: PathBuf,
+    pub resume: bool,
+    pub conversation: String,
+    pub name: String,
+    pub free: bool,
+    pub model: String,
+    pub effort: String,
+    pub system: Option<PathBuf>,
+    pub tickets: Option<PathBuf>,
+    pub skills: Option<PathBuf>,
+    pub work: Option<PathBuf>,
+    pub settings: Value,
+    pub prompt: String,
+}
+
+impl Launch {
+    pub fn command(&self, cli: Cli) -> Vec<String> {
+        match cli {
+            Cli::Claude => self.claude_command(),
+            Cli::Agy => self.agy_command(),
+        }
+    }
+
+    pub(crate) fn claude_command(&self) -> Vec<String> {
+        let mut command = vec![
+            self.program.display().to_string(),
+            if self.resume {
+                "--resume"
+            } else {
+                "--session-id"
+            }
+            .into(),
+            self.conversation.clone(),
+            "--name".into(),
+            self.name.clone(),
+            "--permission-mode".into(),
+            if self.free {
+                "bypassPermissions"
+            } else {
+                "dontAsk"
+            }
+            .into(),
+        ];
+        for (flag, value) in [("--model", &self.model), ("--effort", &self.effort)] {
+            if !value.is_empty() {
+                command.extend([flag.to_string(), value.clone()]);
+            }
+        }
+        if let Some(file) = &self.system {
+            command.extend([
+                "--append-system-prompt-file".into(),
+                file.display().to_string(),
+            ]);
+        }
+        if let Some(dir) = &self.tickets {
+            command.extend(["--add-dir".into(), dir.display().to_string()]);
+        }
+        if let Some(plugin) = &self.skills {
+            command.extend(["--plugin-dir".into(), plugin.display().to_string()]);
+        }
+        if let Some(work) = &self.work {
+            command.extend(["--add-dir".into(), work.display().to_string()]);
+        }
+        command.extend(["--settings".into(), self.settings.to_string()]);
+        if !self.prompt.is_empty() {
+            command.push(self.prompt.clone());
+        }
+        command
+    }
+
+    pub(crate) fn agy_command(&self) -> Vec<String> {
+        let mut command = vec![self.program.display().to_string()];
+        if self.resume && !self.conversation.is_empty() {
+            command.extend(["--conversation".into(), self.conversation.clone()]);
+        }
+        for (flag, value) in [("--model", &self.model), ("--effort", &self.effort)] {
+            if !value.is_empty() {
+                command.extend([flag.to_string(), value.clone()]);
+            }
+        }
+        for dir in [&self.tickets, &self.work, &self.skills]
+            .into_iter()
+            .flatten()
+        {
+            command.extend(["--add-dir".into(), dir.display().to_string()]);
+        }
+        command.push("--dangerously-skip-permissions".into());
+        if self.settings.as_object().is_some_and(|map| !map.is_empty()) {
+            command.extend(["--settings".into(), self.settings.to_string()]);
+        }
+        if !self.prompt.is_empty() {
+            command.extend(["-i".into(), self.prompt.clone()]);
+        }
+        command
+    }
+}

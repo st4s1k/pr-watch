@@ -57,6 +57,7 @@ impl Sandbox {
             .unwrap_or_else(|why| panic!("config.json: {why}"));
         put(&sandbox.fake("fake-gh"), &sandbox.bin().join(exe("gh")));
         sandbox.install("fake-tty", "claude");
+        sandbox.install("fake-agy", "agy");
         sandbox.world(r#"{"answers": []}"#);
         sandbox
     }

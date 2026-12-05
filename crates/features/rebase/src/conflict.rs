@@ -107,6 +107,7 @@ impl<'a> ConflictJob<'a> {
             kind: Kind::Conflict,
             repo: &repo.name,
             pr: &number_text,
+            author: &picture.author,
             ticket: &picture.ticket,
             folder: Some(folder),
             input: &text,

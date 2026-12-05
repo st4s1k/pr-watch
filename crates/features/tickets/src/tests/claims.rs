@@ -22,6 +22,7 @@ mod list {
             kind,
             repo: "orders",
             pr: "",
+            author: "",
             ticket,
             folder: None,
             input: "",

@@ -1,9 +1,19 @@
 use super::*;
 use crate::options::Pass;
 use prw_core::claudelink::MockClaudeLink;
+use prw_core::cli::Cli;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
+
+fn claude_pick() -> Pick {
+    Pick {
+        cli: Cli::Claude,
+        model: String::new(),
+        effort: String::new(),
+        why: String::new(),
+    }
+}
 
 #[test]
 fn a_review_adds_the_tickets_folder_when_it_exists() {
@@ -114,13 +124,19 @@ fn a_resumed_window_hears_only_the_job_s_words() {
         kind: Kind::Review,
         repo: "orders",
         pr: "201",
+        author: "",
         ticket: "",
         folder: None,
         input: "the news",
         short: false,
         pass: Pass::Full,
     };
-    let mut options = Options::of(&job, &StateDir::new("/no/such/state"), "orders-201-review");
+    let mut options = Options::of(
+        &job,
+        &StateDir::new("/no/such/state"),
+        "orders-201-review",
+        &claude_pick(),
+    );
     options.prompt = "first prompt".into();
     assert_eq!(Launcher::first_words(true, &job, &options), "the news");
     assert_eq!(Launcher::first_words(false, &job, &options), "first prompt");
@@ -134,6 +150,7 @@ fn a_session_s_environment_names_its_kind() {
         kind: Kind::Review,
         repo: "r",
         pr: "",
+        author: "",
         ticket: "",
         folder: None,
         input: "",
@@ -181,6 +198,7 @@ fn job_of(kind: Kind, ticket: &'static str, pr: &'static str) -> Job<'static> {
         kind,
         repo: "orders",
         pr,
+        author: "",
         ticket,
         folder: None,
         input: "the context",
@@ -192,7 +210,7 @@ fn job_of(kind: Kind, ticket: &'static str, pr: &'static str) -> Job<'static> {
 fn settings_of(kind: Kind, ticket: &'static str, pr: &'static str) -> Value {
     let state = StateDir::new("/no/such/state");
     let job = job_of(kind, ticket, pr);
-    let options = Options::of(&job, &state, "orders-chat");
+    let options = Options::of(&job, &state, "orders-chat", &claude_pick());
     Launcher::of(
         &state,
         &MockSessions::new(),
@@ -213,7 +231,17 @@ fn chat_launch_has_no_guard_only_prw_allow_and_bypass_mode() {
     );
     assert_eq!(chat["permissions"]["allow"], json!(["Bash(prw:*)"]));
     assert!(chat["attribution"].is_null() && chat["promptSuggestionEnabled"].is_null());
-    assert_eq!(Launcher::permission_mode(Kind::Chat), "bypassPermissions");
+    let chat_cmd = Cli::Claude.command(&Launch {
+        program: "/bin/claude".into(),
+        conversation: "id".into(),
+        name: "orders-chat".into(),
+        free: true,
+        settings: chat.clone(),
+        ..Launch::default()
+    });
+    assert!(chat_cmd
+        .windows(2)
+        .any(|w| w == ["--permission-mode", "bypassPermissions"]));
     assert_eq!(
         chat["skipDangerousModePermissionPrompt"],
         json!(true),
@@ -229,7 +257,17 @@ fn chat_launch_has_no_guard_only_prw_allow_and_bypass_mode() {
         guard.contains("guard") && guard.contains("\"kind\":\"plan\""),
         "{guard}"
     );
-    assert_eq!(Launcher::permission_mode(Kind::Plan), "dontAsk");
+    let plan_cmd = Cli::Claude.command(&Launch {
+        program: "/bin/claude".into(),
+        conversation: "id".into(),
+        name: "orders-plan".into(),
+        free: false,
+        settings: plan.clone(),
+        ..Launch::default()
+    });
+    assert!(plan_cmd
+        .windows(2)
+        .any(|w| w == ["--permission-mode", "dontAsk"]));
     assert!(plan["permissions"]["allow"].as_array().unwrap().len() > 1);
 }
 
@@ -279,9 +317,18 @@ fn a_resumed_recheck_keeps_the_recheck_row() {
     let kept = Record::get(&conn, &wanted.id).unwrap().unwrap();
     let job = Launcher::job_again(&kept, "201", "the news");
     let settings = Settings::from(json!({"auto_review": {"models": {
-        "full": {"model": "m-full"}, "recheck": {"model": "m-recheck"},
+        "full": {"model": "opus"}, "recheck": {"model": "sonnet"},
     }}}));
-    assert_eq!(Options::model(&job, &settings).name, "m-recheck");
+    assert_eq!(
+        Options::model(
+            &job,
+            &settings,
+            Cli::Claude,
+            &StateDir::new("/no/such/state")
+        )
+        .name,
+        "sonnet"
+    );
 }
 
 #[test]
@@ -403,4 +450,326 @@ fn a_session_whose_release_lacks_its_session_only_skill_still_returns_skill_miss
 
     let err = launcher.start(&job).unwrap_err();
     assert!(matches!(err, Error::SkillMissing(name) if name == "prw:prw-local-work"));
+}
+
+#[test]
+fn with_claude_code_picked_a_launch_is_todays_command() {
+    let state = StateDir::new("/no/such/state");
+    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+    let launcher = Launcher::of(&state, &sessions, &programs);
+    let job = job_of(Kind::Review, "", "201");
+    let pick = claude_pick();
+    let session = Record {
+        id: "orders-201-review".into(),
+        kind: Kind::Review,
+        pr: "orders#201".into(),
+        claude: "uuid-claude-1".into(),
+        cli: Cli::Claude,
+        ..Record::default()
+    };
+    let mut options = Options::of(&job, &state, &session.id, &pick);
+    options.model.name = "opus".into();
+    options.model.effort = "high".into();
+    let args = RunArgs {
+        job: &job,
+        session: &session,
+        program: Path::new("/bin/claude"),
+        resume: false,
+        pick: &pick,
+    };
+    let cmd = launcher.build_command(&args, &options, Path::new("/bin/prw"));
+    assert_eq!(
+        &cmd[..11],
+        &[
+            "/bin/claude",
+            "--session-id",
+            "uuid-claude-1",
+            "--name",
+            "orders-201-review",
+            "--permission-mode",
+            "dontAsk",
+            "--model",
+            "opus",
+            "--effort",
+            "high",
+        ]
+    );
+    assert!(cmd.contains(&"--settings".into()));
+    assert_eq!(cmd.last().unwrap(), &options.prompt);
+}
+
+#[test]
+fn agy_launch_uses_trusted_workspaces() {
+    let dir = std::env::temp_dir().join(format!("prw-agy-trust-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let state = StateDir::new(dir.to_str().unwrap());
+    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+    let launcher = Launcher::of(&state, &sessions, &programs);
+    let mut job = job_of(Kind::Review, "", "201");
+    job.folder = Some(dir.clone());
+    let pick = Pick {
+        cli: Cli::Agy,
+        model: "gemini-4-neon".into(),
+        effort: "high".into(),
+        why: String::new(),
+    };
+    let session = Record {
+        id: "orders-201-review".into(),
+        kind: Kind::Review,
+        pr: "orders#201".into(),
+        cli: Cli::Agy,
+        ..Record::default()
+    };
+    let options = Options::of(&job, &state, &session.id, &pick);
+    let args = RunArgs {
+        job: &job,
+        session: &session,
+        program: Path::new("/bin/agy"),
+        resume: false,
+        pick: &pick,
+    };
+    let cmd = launcher.build_command(&args, &options, Path::new("/bin/prw"));
+    assert_eq!(cmd[0], "/bin/agy");
+    assert!(cmd.contains(&"--dangerously-skip-permissions".into()));
+    let at = cmd.iter().position(|arg| arg == "--settings").unwrap();
+    let settings: Value = serde_json::from_str(&cmd[at + 1]).unwrap();
+    let trusted = settings["trustedWorkspaces"].as_array().unwrap();
+    assert!(trusted
+        .iter()
+        .any(|v| v.as_str() == Some(dir.to_str().unwrap())));
+    assert!(settings.get("telemetryEnabled").is_none());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn orchestrator_row_passes_orchestrator_settings_without_effort() {
+    let state = StateDir::new("/no/such/state");
+    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+    let launcher = Launcher::of(&state, &sessions, &programs);
+    let job = job_of(Kind::Build, "SHOP-1", "");
+    let pick = Pick {
+        cli: Cli::Agy,
+        model: "gemini-pro-orchestrator-neon".into(),
+        effort: "xhigh".into(),
+        why: String::new(),
+    };
+    let session = Record {
+        id: "SHOP-1-orders-build".into(),
+        kind: Kind::Build,
+        key: "SHOP-1".into(),
+        cli: Cli::Agy,
+        ..Record::default()
+    };
+    let options = Options::of(&job, &state, &session.id, &pick);
+    let args = RunArgs {
+        job: &job,
+        session: &session,
+        program: Path::new("/bin/agy"),
+        resume: false,
+        pick: &pick,
+    };
+    let cmd = launcher.build_command(&args, &options, Path::new("/bin/prw"));
+    assert!(cmd
+        .windows(2)
+        .any(|w| w == ["--model", "gemini-pro-orchestrator-neon"]));
+    assert!(!cmd.contains(&"--effort".into()));
+    let at = cmd.iter().position(|arg| arg == "--settings").unwrap();
+    let settings: Value = serde_json::from_str(&cmd[at + 1]).unwrap();
+    assert_eq!(
+        settings["orchestrator"],
+        json!({
+            "planner": "Gemini 4 Neon (XHigh)",
+            "executor": "Gemini 4 Hydrogen (XHigh)",
+        })
+    );
+}
+
+#[test]
+fn session_resumes_on_recorded_cli_after_pick_changes() {
+    let mut conn = prw_core::store::open(Path::new(":memory:")).unwrap();
+    let state = StateDir::new("/no/such/state");
+    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+    let launcher = Launcher::of(&state, &sessions, &programs);
+
+    let claude_settings = Settings::from(json!({"sessions": {"cli": "claude"}}));
+    let job = job_of(Kind::Review, "", "201");
+    let pick = Pick::of(&claude_settings, job.repo, job.author, job.kind);
+    let wanted = Launcher::wanted_record(&job, None, None, &pick).unwrap();
+    let Claim::Placed(id) = Record::claim(&mut conn, &wanted, true).unwrap() else {
+        panic!("expected placed");
+    };
+    Record::set_state(&mut conn, &id, Session::Ended).unwrap();
+
+    let agy_settings = Settings::from(json!({"sessions": {"cli": "agy"}}));
+    let agy_pick = Pick::of(&agy_settings, job.repo, job.author, job.kind);
+    let wanted_again = Launcher::wanted_record(&job, None, None, &agy_pick).unwrap();
+    assert_eq!(
+        Record::claim(&mut conn, &wanted_again, true).unwrap(),
+        Claim::Resumed(id.clone())
+    );
+    let kept = Record::get(&conn, &id).unwrap().unwrap();
+    assert_eq!(kept.cli, Cli::Claude);
+    let resume_pick = Pick {
+        cli: kept.cli,
+        ..claude_pick()
+    };
+    let options = Options::of(&job, &state, &kept.id, &resume_pick);
+    let args = RunArgs {
+        job: &job,
+        session: &kept,
+        program: Path::new("/bin/claude"),
+        resume: true,
+        pick: &resume_pick,
+    };
+    let cmd = launcher.build_command(&args, &options, Path::new("/bin/prw"));
+    assert_eq!(cmd[0], "/bin/claude");
+    assert_eq!(cmd[1], "--resume");
+
+    let job2 = job_of(Kind::Review, "", "202");
+    let agy_pick2 = Pick::of(&agy_settings, job2.repo, job2.author, job2.kind);
+    let mut wanted2 = Launcher::wanted_record(&job2, None, None, &agy_pick2).unwrap();
+    assert_eq!(wanted2.cli, Cli::Agy);
+    assert_eq!(wanted2.claude, "");
+    wanted2.claude = "conv-agy-1".into();
+    let Claim::Placed(id2) = Record::claim(&mut conn, &wanted2, true).unwrap() else {
+        panic!("expected placed");
+    };
+    Record::set_state(&mut conn, &id2, Session::Ended).unwrap();
+
+    let claude_pick2 = Pick::of(&claude_settings, job2.repo, job2.author, job2.kind);
+    let wanted2_again = Launcher::wanted_record(&job2, None, None, &claude_pick2).unwrap();
+    assert_eq!(
+        Record::claim(&mut conn, &wanted2_again, true).unwrap(),
+        Claim::Resumed(id2.clone())
+    );
+    let kept2 = Record::get(&conn, &id2).unwrap().unwrap();
+    assert_eq!(kept2.cli, Cli::Agy);
+    let resume_pick2 = Pick {
+        cli: kept2.cli,
+        ..claude_pick()
+    };
+    let options2 = Options::of(&job2, &state, &kept2.id, &resume_pick2);
+    let args2 = RunArgs {
+        job: &job2,
+        session: &kept2,
+        program: Path::new("/bin/agy"),
+        resume: true,
+        pick: &resume_pick2,
+    };
+    let cmd2 = launcher.build_command(&args2, &options2, Path::new("/bin/prw"));
+    assert_eq!(cmd2[0], "/bin/agy");
+    assert!(cmd2
+        .windows(2)
+        .any(|w| w == ["--conversation", "conv-agy-1"]));
+}
+
+#[test]
+fn resuming_an_orchestrator_rule_session_keeps_model_settings_and_guard_flag() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let world = SessionWorld::new("resume-orchestrator");
+    let bin = world.dir.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let fake_agy = bin.join("agy");
+    std::fs::write(
+        &fake_agy,
+        "#!/bin/sh\nif [ \"$1\" = \"usage\" ]; then\n  echo '{\"command\":{\"data\":{\"groups\":[]}}}'\nelse\n  echo 'gemini-pro-orchestrator-neon  Orchestrator (Neon)'\nfi\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&fake_agy, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let skill_dir = world.state.join("skills/prw-pr-implement");
+    std::fs::create_dir_all(&skill_dir).unwrap();
+    std::fs::write(
+        skill_dir.join("SKILL.md"),
+        "---\nname: prw-pr-implement\n---\nbody\n",
+    )
+    .unwrap();
+    let plugin_skill = world.state.session_skills().join("skills/prw-pr-implement");
+    std::fs::create_dir_all(&plugin_skill).unwrap();
+    std::fs::write(
+        plugin_skill.join("SKILL.md"),
+        "---\nname: prw-pr-implement\n---\nbody\n",
+    )
+    .unwrap();
+    std::fs::write(
+        world.state.config(),
+        r#"{"sessions":{"cli":"claude","provider_rules":[{"repo":"any","author":"alice","session":"build","cli":"agy","model":"gemini-pro-orchestrator-neon","effort":"xhigh"}]}}"#,
+    )
+    .unwrap();
+
+    let prev_path = std::env::var_os("PATH");
+    let prev_places = std::env::var_os("PRW_PLACES");
+    std::env::set_var("PATH", &bin);
+    std::env::set_var("PRW_PLACES", &bin);
+    prw_core::claudenet::ClaudeNet::clear_cache();
+
+    let work_dir = world.dir.join("work");
+    std::fs::create_dir_all(&work_dir).unwrap();
+    let job = Job {
+        kind: Kind::Build,
+        repo: "orders",
+        author: "alice",
+        pr: "",
+        ticket: "SHOP-7",
+        folder: Some(work_dir),
+        input: "build it",
+        short: false,
+        pass: Pass::Full,
+    };
+
+    let mut sessions = MockSessions::new();
+    sessions.expect_list().returning(Vec::new);
+    sessions
+        .expect_info()
+        .returning(|id| Err(prw_core::session::ClientError::NotRunning(id.to_string())));
+    let captured: std::sync::Arc<std::sync::Mutex<Vec<Vec<String>>>> =
+        std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let cap_clone = std::sync::Arc::clone(&captured);
+    sessions
+        .expect_start()
+        .times(2)
+        .returning(move |_, _, _, cmd| {
+            cap_clone.lock().unwrap().push(cmd.to_vec());
+            Ok(())
+        });
+    let programs = MockPrograms::new();
+    let launcher = Launcher::of(&world.state, &sessions, &programs);
+
+    let Started::Started(id) = launcher.start(&job).unwrap() else {
+        panic!("expected started");
+    };
+    let mut conn = store::open(&world.state.db()).unwrap();
+    Record::set_state(&mut conn, &id, Session::Ended).unwrap();
+    launcher.resume_with(&id, "continue").unwrap();
+
+    let cmds = captured.lock().unwrap();
+    let resumed_cmd = &cmds[1];
+    assert!(
+        resumed_cmd
+            .windows(2)
+            .any(|w| w == ["--model", "gemini-pro-orchestrator-neon"]),
+        "resumed cmd lost --model: {resumed_cmd:?}"
+    );
+    let at = resumed_cmd.iter().position(|a| a == "--settings").unwrap();
+    let settings: Value = serde_json::from_str(&resumed_cmd[at + 1]).unwrap();
+    assert_eq!(
+        settings["orchestrator"]["planner"],
+        json!("Gemini 4 Neon (XHigh)")
+    );
+    let hooks = std::fs::read_to_string(world.state.session_agents(&id).join(".agents/hooks.json"))
+        .unwrap();
+    assert!(
+        hooks.contains(r#"\"orchestrator\":true"#) || hooks.contains("\"orchestrator\":true"),
+        "guard lost orchestrator flag on resume: {hooks}"
+    );
+
+    match prev_path {
+        Some(v) => std::env::set_var("PATH", v),
+        None => std::env::remove_var("PATH"),
+    }
+    match prev_places {
+        Some(v) => std::env::set_var("PRW_PLACES", v),
+        None => std::env::remove_var("PRW_PLACES"),
+    }
+    prw_core::claudenet::ClaudeNet::clear_cache();
 }

@@ -1,4 +1,7 @@
 use crate::Error;
+use prw_core::cli::launch::Launch;
+use prw_core::cli::models::Models;
+use prw_core::cli::pick::Pick;
 use prw_core::config::Settings;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -26,6 +29,14 @@ use crate::skillcheck;
 use crate::usage::SessionUsage;
 use crate::watchlog::WatchLog;
 use crate::Session;
+
+struct RunArgs<'a> {
+    job: &'a Job<'a>,
+    session: &'a Record,
+    program: &'a Path,
+    resume: bool,
+    pick: &'a Pick,
+}
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Started {
@@ -117,6 +128,19 @@ impl<'a> Launcher<'a> {
         let state_dir = self.state_dir;
         let mut conn = store::open(&state_dir.db())?;
         self.end().reap(&mut conn)?;
+        let settings = Settings::of(state_dir);
+        let pick = match from {
+            Some(conv) => match Record::of_conversation(&conn, conv)? {
+                Some(existing) => Pick {
+                    cli: existing.cli,
+                    model: String::new(),
+                    effort: String::new(),
+                    why: String::new(),
+                },
+                None => Pick::of(&settings, job.repo, job.author, job.kind),
+            },
+            None => Pick::of(&settings, job.repo, job.author, job.kind),
+        };
         if from.is_none() {
             if let (Some(claude), Some(notifier)) = (self.claude, self.notifier) {
                 if let Some(why) = SessionUsage::held(
@@ -131,39 +155,60 @@ impl<'a> Launcher<'a> {
                 }
             }
         }
-        let claude = env::claude()?;
-        let wanted = Record {
-            id: named.map_or_else(|| job.name(), str::to_string),
-            kind: job.kind,
-            key: job.ticket.into(),
-            pr: job.pr_key(),
-            job: job.kind.word().into(),
-            claude: match from {
-                Some(claude) => claude.into(),
-                None => env::new_claude_id()?,
-            },
-            since: clock::now(),
-            began: clock::now(),
-            state: "starting".into(),
-            pass: job.pass,
-            folder: job
-                .folder
-                .as_ref()
-                .map_or_else(String::new, |folder| folder.display().to_string()),
-            ..Record::default()
-        };
+        let wanted = Self::wanted_record(job, from, named, &pick)?;
         let claimed = if own.is_empty() {
             Record::claim(&mut conn, &wanted, resumes)?
         } else {
             Record::claim_chat(&mut conn, &wanted, own)?
         };
-        let (id, resume) = match claimed {
+        let (id, resume, placed) = match claimed {
             Claim::Has(id) => return Ok(Started::Has(id)),
-            Claim::Placed(id) => (id, from.is_some()),
-            Claim::Resumed(id) => (id, true),
+            Claim::Placed(id) => (id, from.is_some(), true),
+            Claim::Resumed(id) => (id, true, false),
         };
         let session = Record::get(&conn, &id)?.ok_or_else(|| Error::NotKept(id.clone()))?;
-        self.go(&mut conn, job, &session, &claude, resume)?;
+        let program = match session.cli.program() {
+            Ok(program) => program,
+            Err(why) => {
+                if placed {
+                    Record::remove(&mut conn, &session.id)?;
+                } else {
+                    Record::set_state(&mut conn, &session.id, Session::Ended)?;
+                }
+                return Err(why.into());
+            }
+        };
+        let pick = if session.cli == pick.cli {
+            Pick {
+                cli: session.cli,
+                model: if pick.model.is_empty() {
+                    session.cli_model.clone()
+                } else {
+                    pick.model
+                },
+                effort: if pick.effort.is_empty() {
+                    session.cli_effort.clone()
+                } else {
+                    pick.effort
+                },
+                why: pick.why,
+            }
+        } else {
+            Pick {
+                cli: session.cli,
+                model: session.cli_model.clone(),
+                effort: session.cli_effort.clone(),
+                why: session.cli_why.clone(),
+            }
+        };
+        let args = RunArgs {
+            job,
+            session: &session,
+            program: &program,
+            resume,
+            pick: &pick,
+        };
+        self.go(&mut conn, &args)?;
         Ok(Started::Started(id))
     }
 
@@ -188,9 +233,37 @@ impl<'a> Launcher<'a> {
             .parse::<PrKey>()
             .map_or(String::new(), |pr| pr.number().to_string());
         let job = Self::job_again(&session, &pr, input);
-        let claude = env::claude()?;
+        let program = session.cli.program()?;
+        let (model, effort) = if !session.cli_model.is_empty() || !session.cli_effort.is_empty() {
+            (session.cli_model.clone(), session.cli_effort.clone())
+        } else {
+            let resolved = Pick::of(
+                &Settings::of(self.state_dir),
+                session.repo(),
+                "",
+                session.kind,
+            );
+            if resolved.cli == session.cli {
+                (resolved.model, resolved.effort)
+            } else {
+                (String::new(), String::new())
+            }
+        };
+        let pick = Pick {
+            cli: session.cli,
+            model,
+            effort,
+            why: session.cli_why.clone(),
+        };
         Record::restart(&mut conn, id, clock::now())?;
-        self.go(&mut conn, &job, &session, &claude, true)
+        let args = RunArgs {
+            job: &job,
+            session: &session,
+            program: &program,
+            resume: true,
+            pick: &pick,
+        };
+        self.go(&mut conn, &args)
     }
 
     fn job_again<'b>(session: &'b Record, pr: &'b str, input: &'b str) -> Job<'b> {
@@ -198,6 +271,7 @@ impl<'a> Launcher<'a> {
             kind: session.kind,
             repo: session.repo(),
             pr,
+            author: "",
             ticket: &session.key,
             folder: Some(session.folder.clone())
                 .filter(|folder| !folder.is_empty())
@@ -208,43 +282,75 @@ impl<'a> Launcher<'a> {
         }
     }
 
-    fn go(
-        &self,
-        conn: &mut store::Connection,
+    pub(crate) fn wanted_record(
         job: &Job,
-        session: &Record,
-        claude: &Path,
-        resume: bool,
-    ) -> Result<(), Error> {
+        from: Option<&str>,
+        named: Option<&str>,
+        pick: &Pick,
+    ) -> Result<Record, Error> {
+        Ok(Record {
+            id: named.map_or_else(|| job.name(), str::to_string),
+            kind: job.kind,
+            key: job.ticket.into(),
+            pr: job.pr_key(),
+            job: job.kind.word().into(),
+            claude: match from {
+                Some(claude) => claude.into(),
+                None => pick.cli.provider().new_session_id()?,
+            },
+            since: clock::now(),
+            began: clock::now(),
+            state: "starting".into(),
+            pass: job.pass,
+            cli: pick.cli,
+            cli_why: pick.why.clone(),
+            cli_model: pick.model.clone(),
+            cli_effort: pick.effort.clone(),
+            folder: job
+                .folder
+                .as_ref()
+                .map_or_else(String::new, |folder| folder.display().to_string()),
+            ..Record::default()
+        })
+    }
+
+    fn go(&self, conn: &mut store::Connection, args: &RunArgs) -> Result<(), Error> {
         let state_dir = self.state_dir;
-        let mut options = Options::of(job, state_dir, &session.id);
-        if let Some(effort) = Fable::fall_back(
-            conn,
-            clock::now(),
-            &options.model.name,
-            &options.model.effort,
-        ) {
-            log::action(&format!("{}: Fable limit, on Opus", session.id));
-            options.model.name = "opus".to_string();
-            options.model.effort = effort;
+        let (job, session) = (args.job, args.session);
+        if session.cli.provider().needs_session_folder() {
+            Models::refresh_if_stale(state_dir);
         }
-        options.end_standing(job);
+        let mut options = Options::of(job, state_dir, &session.id, args.pick);
+        if session.cli.claude_model_rules() {
+            if let Some(effort) = Fable::fall_back(
+                conn,
+                clock::now(),
+                &options.model.name,
+                &options.model.effort,
+            ) {
+                log::action(&format!("{}: Fable limit, on Opus", session.id));
+                options.model.name = "opus".to_string();
+                options.model.effort = effort;
+            }
+            options.end_standing(job);
+        }
         if let Err(why) = self.first_skill_loads(job.kind, session) {
             Record::set_state(conn, &session.id, Session::Ended)?;
             return Err(why);
         }
-        if resume {
+        if args.resume {
             self.end().wait_gone(&session.host, Duration::from_secs(5));
             if self.sessions.info(&session.host).is_ok() {
                 Record::set_state(conn, &session.id, Session::Ended)?;
                 return Err(Error::StillRunning(session.id.clone()));
             }
         }
-        let resume = resume && session.has_conversation(&options.folder);
+        let resume = args.resume && session.has_conversation(&options.folder);
         let first = Self::first_words(resume, job, &options);
         Record::set_first(conn, &session.id, first)?;
         Keys { state_dir, conn }.at_launch(session);
-        if let Err(why) = self.run(job, session, &options, claude, resume, first) {
+        let next = RunArgs { resume, ..*args };
+        if let Err(why) = self.run(&next, &options) {
             Record::set_state(conn, &session.id, Session::Ended)?;
             return Err(why);
         }
@@ -255,16 +361,9 @@ impl<'a> Launcher<'a> {
         Ok(())
     }
 
-    fn run(
-        &self,
-        job: &Job,
-        session: &Record,
-        options: &Options,
-        claude: &Path,
-        resume: bool,
-        prompt: &str,
-    ) -> Result<(), Error> {
+    fn run(&self, args: &RunArgs, options: &Options) -> Result<(), Error> {
         let state_dir = self.state_dir;
+        let (job, session) = (args.job, args.session);
         let (id, prw) = (
             &session.id,
             prw_core::session::start::program().map_err(|why| Error::Io {
@@ -276,57 +375,23 @@ impl<'a> Launcher<'a> {
             folder: options.folder.clone(),
             why,
         })?;
-        env::trust(&options.folder)?;
-        let mut command = vec![
-            claude.display().to_string(),
-            if resume { "--resume" } else { "--session-id" }.into(),
-            session.claude.clone(),
-            "--name".into(),
-            id.clone(),
-            "--permission-mode".into(),
-            Self::permission_mode(job.kind).into(),
-        ];
-        for (flag, value) in [
-            ("--model", &options.model.name),
-            ("--effort", &options.model.effort),
-        ] {
-            if !value.is_empty() {
-                command.extend([flag.to_string(), value.clone()]);
-            }
-        }
-        if let Some(file) = &options.system {
-            command.extend([
-                "--append-system-prompt-file".into(),
-                file.display().to_string(),
-            ]);
-        }
+        session.cli.trusts(&options.folder)?;
         let mut added: Vec<PathBuf> = Vec::new();
         let tickets = Settings::of(state_dir).setting("tickets_dir");
         if let Some(dir) = Self::tickets_folder(tickets.as_str().unwrap_or(""), options.words) {
-            command.extend(["--add-dir".into(), dir.display().to_string()]);
             added.push(dir);
-        }
-        if let Some(plugin) = self.session_skills(options.words) {
-            command.extend(["--plugin-dir".into(), plugin.display().to_string()]);
         }
         if let Some(work) = self.ticket_work(options.words, job.ticket) {
             std::fs::create_dir_all(&work).map_err(|why| Error::NotMade {
                 folder: work.clone(),
                 why,
             })?;
-            command.extend(["--add-dir".into(), work.display().to_string()]);
             added.push(work);
         }
         for dir in &added {
-            env::trust(dir)?;
+            session.cli.trusts(dir)?;
         }
-        command.extend([
-            "--settings".into(),
-            self.settings_json(&prw, options, job, id).to_string(),
-        ]);
-        if !prompt.is_empty() {
-            command.push(prompt.to_string());
-        }
+        let command = self.build_command(args, options, &prw);
         let setup = start::Setup {
             dir: Some(options.folder.clone()),
             env: self.environment(&prw, job, options.words, id),
@@ -341,12 +406,88 @@ impl<'a> Launcher<'a> {
         Ok(())
     }
 
-    fn permission_mode(kind: Kind) -> &'static str {
-        if kind == Kind::Chat {
-            "bypassPermissions"
+    fn build_command(&self, args: &RunArgs, options: &Options, prw: &Path) -> Vec<String> {
+        let state_dir = self.state_dir;
+        let (job, session, resume) = (args.job, args.session, args.resume);
+        let id = &session.id;
+        let prompt = Self::first_words(resume, job, options);
+        let tickets_setting = Settings::of(state_dir).setting("tickets_dir");
+        let tickets = Self::tickets_folder(tickets_setting.as_str().unwrap_or(""), options.words);
+        let work = self.ticket_work(options.words, job.ticket);
+        let added: Vec<PathBuf> = tickets.iter().chain(work.iter()).cloned().collect();
+        let launch = if session.cli.provider().needs_session_folder() {
+            let flags = session
+                .cli
+                .provider()
+                .models(state_dir)
+                .flags(&options.model.name, &options.model.effort);
+            let mut settings = serde_json::Map::new();
+            let trusted = Self::trusted_workspaces(&options.folder, &added);
+            if !trusted.is_empty() {
+                settings.insert("trustedWorkspaces".into(), json!(trusted));
+            }
+            if let Some(orchestrator) = flags.orchestrator {
+                settings.insert("orchestrator".into(), orchestrator);
+            }
+            if !job.ticket.is_empty() {
+                settings.insert(
+                    "statusLine".into(),
+                    json!({
+                        "type": "command",
+                        "command": format!("\"{}\" event {id} status", prw.display()),
+                    }),
+                );
+            }
+            Launch {
+                program: args.program.to_path_buf(),
+                resume,
+                conversation: session.claude.clone(),
+                name: id.clone(),
+                free: job.kind == Kind::Chat,
+                model: flags.model,
+                effort: flags.effort,
+                system: None,
+                tickets,
+                skills: None,
+                work,
+                settings: Value::Object(settings),
+                prompt: prompt.to_string(),
+            }
         } else {
-            "dontAsk"
+            Launch {
+                program: args.program.to_path_buf(),
+                resume,
+                conversation: session.claude.clone(),
+                name: id.clone(),
+                free: job.kind == Kind::Chat,
+                model: options.model.name.clone(),
+                effort: options.model.effort.clone(),
+                system: options.system.clone(),
+                tickets,
+                skills: self.session_skills(options.words),
+                work,
+                settings: self.settings_json(prw, options, job, id),
+                prompt: prompt.to_string(),
+            }
+        };
+        session.cli.command(&launch)
+    }
+
+    fn trusted_workspaces(folder: &Path, added: &[PathBuf]) -> Vec<String> {
+        let mut out = Vec::new();
+        for dir in std::iter::once(folder).chain(added.iter().map(PathBuf::as_path)) {
+            let text = dir.display().to_string();
+            if !out.contains(&text) {
+                out.push(text);
+            }
+            if let Ok(real) = std::fs::canonicalize(dir) {
+                let real_text = real.display().to_string();
+                if !out.contains(&real_text) {
+                    out.push(real_text);
+                }
+            }
         }
+        out
     }
 
     fn first_words<'b>(resume: bool, job: &'b Job, options: &'b Options) -> &'b str {
@@ -358,6 +499,9 @@ impl<'a> Launcher<'a> {
     }
 
     fn first_skill_loads(&self, kind: Kind, session: &Record) -> Result<(), Error> {
+        if session.cli.provider().needs_session_folder() {
+            return Ok(());
+        }
         let Some(skill) = skillcheck::first_of(kind) else {
             return Ok(());
         };

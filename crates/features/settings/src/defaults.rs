@@ -63,6 +63,10 @@ impl Defaults {
                 json!({"read": false, "week": null, "window": null, "stop_week": null, "stop_window": null,
                     "resume": false, "gap": null}),
             ),
+            (
+                "sessions",
+                json!({"cli": prw_core::cli::Cli::Claude.word(), "usage_fallback": true, "provider_rules": []}),
+            ),
         ]
     }
 

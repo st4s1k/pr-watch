@@ -7,6 +7,7 @@ fn a_job_with_no_pr_yet_has_no_pr_key() {
         kind: Kind::Build,
         repo: "acme-orders",
         pr,
+        author: "",
         ticket: "SHOP-12",
         folder: None,
         input: "",
@@ -22,6 +23,7 @@ fn name(kind: Kind, ticket: &str, repo: &str, pr: &str) -> String {
         kind,
         repo,
         pr,
+        author: "",
         ticket,
         folder: None,
         input: "",
@@ -136,6 +138,7 @@ fn job(kind: Kind, short: bool) -> Job<'static> {
         kind,
         repo: "orders",
         pr: "201",
+        author: "",
         ticket: "",
         folder: None,
         input: "",
@@ -195,53 +198,68 @@ fn a_chat_s_first_prompt_is_its_context_alone() {
         input: "the context",
         ..job(Kind::Chat, false)
     };
-    assert_eq!(Options::of(&chat, &state, "id").prompt, "the context");
+    let pick = Pick {
+        cli: Cli::Claude,
+        model: String::new(),
+        effort: String::new(),
+        why: String::new(),
+    };
+    assert_eq!(
+        Options::of(&chat, &state, "id", &pick).prompt,
+        "the context"
+    );
     let plan = Job {
         input: "the context",
         ..job(Kind::Plan, false)
     };
-    assert!(Options::of(&plan, &state, "id")
+    assert!(Options::of(&plan, &state, "id", &pick)
         .prompt
         .contains("Your words:"));
 }
 
-const REVIEW_PASSES: [(Pass, &str); 5] = [
-    (Pass::Full, "full"),
-    (Pass::Recheck, "recheck"),
-    (Pass::MineFirst, "mine_first"),
-    (Pass::MineRecheck, "mine_recheck"),
-    (Pass::Description, "description"),
+const REVIEW_PASSES: [(Pass, &str, &str, &str); 5] = [
+    (Pass::Full, "full", "opus", "low"),
+    (Pass::Recheck, "recheck", "fable", "medium"),
+    (Pass::MineFirst, "mine_first", "sonnet", "high"),
+    (Pass::MineRecheck, "mine_recheck", "haiku", "xhigh"),
+    (Pass::Description, "description", "opus", "max"),
 ];
 
-fn rows(names: &[&str]) -> Settings {
-    let models: serde_json::Map<_, _> = names
+fn rows(entries: &[(&str, &str, &str)]) -> Settings {
+    let models: serde_json::Map<_, _> = entries
         .iter()
-        .map(|row| {
-            let model = json!({"model": format!("m-{row}"), "effort": format!("e-{row}")});
-            (row.to_string(), model)
+        .map(|(row, model, effort)| {
+            let entry = json!({"model": model, "effort": effort});
+            ((*row).to_string(), entry)
         })
         .collect();
     Settings::from(json!({"auto_review": {"models": models}}))
 }
 
-fn model_of(kind: Kind, pass: Pass, settings: &Settings) -> (String, String) {
+fn model_of(kind: Kind, pass: Pass, settings: &Settings, cli: Cli) -> (String, String) {
     let model = Options::model(
         &Job {
             pass,
             ..job(kind, false)
         },
         settings,
+        cli,
+        &StateDir::new("/no/such/state"),
     );
     (model.name, model.effort)
 }
 
 #[test]
 fn each_review_pass_reads_its_own_row() {
-    let settings = rows(&REVIEW_PASSES.map(|(_, row)| row));
-    for (pass, row) in REVIEW_PASSES {
+    let entries: Vec<_> = REVIEW_PASSES
+        .iter()
+        .map(|(_, row, m, e)| (*row, *m, *e))
+        .collect();
+    let settings = rows(&entries);
+    for (pass, _, m, e) in REVIEW_PASSES {
         assert_eq!(
-            model_of(Kind::Review, pass, &settings),
-            (format!("m-{row}"), format!("e-{row}")),
+            model_of(Kind::Review, pass, &settings, Cli::Claude),
+            (m.to_string(), e.to_string()),
             "{pass:?}"
         );
     }
@@ -255,7 +273,7 @@ fn a_review_pass_left_at_default_has_no_model_or_effort() {
     );
     for settings in [missing, default] {
         assert_eq!(
-            model_of(Kind::Review, Pass::Recheck, &settings),
+            model_of(Kind::Review, Pass::Recheck, &settings, Cli::Claude),
             (String::new(), String::new())
         );
     }
@@ -263,16 +281,39 @@ fn a_review_pass_left_at_default_has_no_model_or_effort() {
 
 #[test]
 fn fix_chat_and_check_read_their_own_rows_whatever_the_pass() {
-    let settings = rows(&["fix", "chat", "checks", "recheck"]);
-    for (kind, row) in [
-        (Kind::Fix, "fix"),
-        (Kind::Chat, "chat"),
-        (Kind::Check, "checks"),
+    let settings = rows(&[
+        ("fix", "opus", "low"),
+        ("chat", "sonnet", "medium"),
+        ("checks", "haiku", "high"),
+        ("recheck", "fable", "max"),
+    ]);
+    for (kind, expected) in [
+        (Kind::Fix, "opus"),
+        (Kind::Chat, "sonnet"),
+        (Kind::Check, "haiku"),
     ] {
         assert_eq!(
-            model_of(kind, Pass::Recheck, &settings).0,
-            format!("m-{row}"),
+            model_of(kind, Pass::Recheck, &settings, Cli::Claude).0,
+            expected,
             "{kind:?}"
         );
     }
+}
+
+#[test]
+fn a_model_the_picked_cli_lacks_starts_as_default() {
+    let settings = rows(&[("full", "opus", "max")]);
+    assert_eq!(
+        model_of(Kind::Review, Pass::Full, &settings, Cli::Agy),
+        (String::new(), String::new())
+    );
+    let agy_row = rows(&[("full", "gemini-4-neon", "xhigh")]);
+    assert_eq!(
+        model_of(Kind::Review, Pass::Full, &agy_row, Cli::Claude),
+        (String::new(), "xhigh".into())
+    );
+    assert_eq!(
+        model_of(Kind::Review, Pass::Full, &agy_row, Cli::Agy),
+        ("gemini-4-neon".into(), "xhigh".into())
+    );
 }

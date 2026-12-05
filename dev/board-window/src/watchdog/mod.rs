@@ -3,6 +3,7 @@ pub mod daily;
 pub mod dark;
 pub mod doctor;
 pub mod flowlook;
+pub mod handover;
 pub mod healthlook;
 pub mod lane;
 pub mod look;
@@ -78,4 +79,19 @@ pub trait WatchWorld {
     fn target_net(&mut self);
     fn orphan_net(&mut self);
     fn sonar_net(&mut self);
+    fn away_mode(&mut self) -> bool {
+        false
+    }
+    fn claude_has_room(&mut self) -> bool {
+        true
+    }
+    fn agy_has_room(&mut self) -> bool {
+        false
+    }
+    fn dev_chat_provider(&mut self) -> Option<handover::Provider> {
+        None
+    }
+    fn read_topic(&mut self, _name: &str) -> String {
+        String::new()
+    }
 }

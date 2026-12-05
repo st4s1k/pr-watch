@@ -256,6 +256,7 @@ pub fn read_in(
         .join("state")
         .join(".progress-board-costs.json"));
     let mut runner = runner_sessions(kept, dirs, table, panes, models);
+    runner.extend(handover_sessions(kept, dirs, table, panes));
     runner.extend(cloud_sessions(
         dirs,
         models,
@@ -266,6 +267,7 @@ pub fn read_in(
         .iter()
         .filter(|p| is_session(&p.command))
         .map(|p| p.pid.as_str())
+        .chain(runner.iter().map(|s| s.pid.as_str()))
         .collect();
     let mut made = Claudes { dirs, table, now }.read(kept, &runner_pids);
     made.runner = runner;
@@ -344,6 +346,60 @@ fn runner_sessions(
                 step_words,
                 step_at,
                 live,
+            }
+        })
+        .collect()
+}
+
+fn is_handover_cmd(command: &str) -> bool {
+    command.starts_with("agy -i ")
+        || command.starts_with("claude ")
+        || command == "agy"
+        || command == "claude"
+}
+
+fn handover_sessions(
+    kept: &mut Kept,
+    dirs: &Dirs,
+    table: &[Proc],
+    panes: &[(String, String)],
+) -> Vec<RunnerSession> {
+    let trees = procs::trees_in(table, panes, &[crate::watchdog::handover::HANDOVER_SESSION]);
+    let Some(tree) = trees.first() else {
+        return vec![];
+    };
+    table
+        .iter()
+        .filter(|p| tree.contains(&p.pid) && is_handover_cmd(&p.command))
+        .map(|p| {
+            let is_agy = p.command.starts_with("agy");
+            let on = if is_agy { On::Antigravity } else { On::Claude };
+            let cost = if is_agy {
+                Ok(Cost::NoReply)
+            } else {
+                transcripts::cost_so_far(&dirs.claude, &p.pid, &mut kept.places)
+                    .map(|c| c.map_or(Cost::NoReply, Cost::Units))
+                    .map_err(|why| why.to_string())
+            };
+            RunnerSession {
+                label: String::new(),
+                pid: p.pid.clone(),
+                minutes: p.secs / 60,
+                lane: "handover".into(),
+                cost,
+                runs_on: Ok(RunsOn {
+                    on,
+                    model: String::new(),
+                    effort: String::new(),
+                    out_till: None,
+                    review: None,
+                    link: None,
+                    step: None,
+                }),
+                step: String::new(),
+                step_words: String::new(),
+                step_at: None,
+                live: PathBuf::new(),
             }
         })
         .collect()

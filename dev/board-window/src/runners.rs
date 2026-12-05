@@ -36,6 +36,9 @@ pub const RUNNERS: [(&str, &str); 5] = [
 ];
 
 pub fn session_name(lane: &str, label: &str) -> String {
+    if lane == "handover" {
+        return "Dev chat hand-over".to_string();
+    }
     if let Some((_, name, _)) = crate::reader::settings::JOBS
         .iter()
         .find(|(key, ..)| *key == label)

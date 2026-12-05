@@ -1,5 +1,6 @@
 use super::daily::Daily;
 use super::dark::Dark;
+use super::handover::Provider;
 use super::sonarnet::{RealSonar, SonarNet};
 use super::WatchWorld;
 use crate::cmds::devhome::DevHome;
@@ -409,4 +410,113 @@ impl WatchWorld for Real {
     fn sonar_net(&mut self) {
         SonarNet::run(&mut RealSonar::at(&self.ship.q.tools));
     }
+
+    fn away_mode(&mut self) -> bool {
+        crate::away::Away::here().mode().is_some()
+    }
+
+    fn claude_has_room(&mut self) -> bool {
+        let world = crate::cmds::usage::World::real(&self.ship.q.tools);
+        let now = self.seconds() * 1000;
+        let rows =
+            crate::cmds::usage::logs::Logs::new(&world).since(now - crate::cmds::usage::WEEK);
+        crate::cmds::usage::week::Reading::read(&world, now, &rows).is_none_or(|r| {
+            r.used < 100.0 && (r.no_window || r.window.is_none_or(|win| win < 100.0))
+        })
+    }
+
+    fn agy_has_room(&mut self) -> bool {
+        agy_has_room_in(&self.state(), jiff::Timestamp::now())
+    }
+
+    fn dev_chat_provider(&mut self) -> Option<Provider> {
+        let table = self.table();
+        let panes = self.panes();
+        let claude_sessions =
+            std::env::var_os("HOME").map(|h| Path::new(&h).join(".claude/sessions"));
+        dev_chat_provider_in(&table, &panes, claude_sessions.as_deref())
+    }
+
+    fn read_topic(&mut self, name: &str) -> String {
+        fs::read_to_string(
+            DevHome::of(&self.ship.q.tools)
+                .join("topics")
+                .join(format!("{name}.md")),
+        )
+        .unwrap_or_default()
+    }
+}
+
+fn is_cmd(command: &str, name: &str) -> bool {
+    command
+        .split_whitespace()
+        .next()
+        .is_some_and(|bin| bin == name || bin.ends_with(&format!("/{name}")))
+}
+
+fn claude_session_is_dev_chat(dir: Option<&Path>, pid: &str) -> bool {
+    let Some(dir) = dir else {
+        return false;
+    };
+    let Ok(text) = fs::read_to_string(dir.join(format!("{pid}.json"))) else {
+        return false;
+    };
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) else {
+        return false;
+    };
+    v["name"]
+        .as_str()
+        .is_some_and(crate::devchat::DevChat::is_name)
+}
+
+pub fn dev_chat_provider_in(
+    table: &[crate::reader::procs::Proc],
+    panes: &[(String, String)],
+    claude_sessions: Option<&Path>,
+) -> Option<Provider> {
+    let dev_sessions: Vec<&str> = panes
+        .iter()
+        .filter(|(s, _)| crate::devchat::DevChat::is_name(s))
+        .map(|(s, _)| s.as_str())
+        .collect();
+    if !dev_sessions.is_empty() {
+        let trees = procs::trees_in(table, panes, &dev_sessions);
+        for p in table {
+            if trees.iter().any(|tree| tree.contains(&p.pid)) {
+                if is_cmd(&p.command, "agy") {
+                    return Some(Provider::Agy);
+                }
+                if is_cmd(&p.command, "claude") {
+                    return Some(Provider::Claude);
+                }
+            }
+        }
+    }
+    for p in table {
+        if is_cmd(&p.command, "claude")
+            && (p.command.contains(crate::devchat::NAME)
+                || claude_session_is_dev_chat(claude_sessions, &p.pid))
+        {
+            return Some(Provider::Claude);
+        }
+        if is_cmd(&p.command, "agy") && p.command.contains(crate::devchat::NAME) {
+            return Some(Provider::Agy);
+        }
+    }
+    None
+}
+
+pub fn agy_has_room_in(state: &Path, now: jiff::Timestamp) -> bool {
+    [
+        crate::reader::sources::Step::Agy(
+            crate::reader::sources::Pool::Claude,
+            crate::reader::sources::Way::Subscription,
+        ),
+        crate::reader::sources::Step::Agy(
+            crate::reader::sources::Pool::Gemini,
+            crate::reader::sources::Way::Subscription,
+        ),
+    ]
+    .iter()
+    .any(|&step| crate::session::pool::KeyRest::ready(state, step, now))
 }

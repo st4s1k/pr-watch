@@ -9,61 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### A subtask with a part by hand is offered Close on merge
-
-- **Changed** A merged subtask with a `By hand:` part is no longer moved to Pending. PR Watch asks "Close
-  API-5852? Its by-hand checks go to its story's For QA." with Close and Not now. Fully automatic closes it with no
-  ask. A story, or a ticket with no parent, still goes to Pending.
-- **Added** Close moves the subtask as its merge row says and adds its by-hand text to the story's For QA, marked
-  with the subtask's key. The story's QA note keeps these lines.
-- **Added** Settings › Tickets › Jira moves has a row "A part by hand is left · a subtask". Set it to "Move it as
-  this row" to keep a subtask open as before.
-- **Fixed** `prw jira comment --update` no longer drops the `By hand (<key>)` lines from For QA. A subtask owed
-  only by an own-task claim, with no `By hand:` part, goes to Pending as before.
-
-### A Jira list keeps its items and numbers around a code block
-
-- **Fixed** Numbered and bulleted Jira lists now keep their items and numbering after code blocks.
-  List markers and inline links also align with body text.
-
-### A ticket session may build kustomize with a flag and remove tracked files
-
-- **Fixed** A ticket's plan session can now run `kubectl kustomize` and `kustomize build` with
-  `--load-restrictor LoadRestrictionsNone` on a folder of its own. It can also run `rm` on a file git tracks in its
-  checkout. Before, both steps were refused. Other flags, folders outside the checkout and untracked files stay refused.
-
-### Fixed missing session-only skill links and local work retries
-
-- **Fixed** A session-only skill added in an update now links before the next
-  session starts, with no restart needed.
-- **Fixed** A local work session refused for a missing skill now shows one card
-  line naming the skill and waits until the skill folder changes.
-
-### PR Watch's window restarts into a new version by itself, also while hidden
-- **Fixed** A hidden window stayed on the old version after an update until you quit it by hand. It now closes and reopens on the new version by itself.
-
-
-
-### One odd Jira read no longer moves a ticket to Not yours
-- **Fixed** One Jira read that showed a working ticket as not yours moved it to Not yours and stopped its session. It now moves only when two reads in a row show it. A real reassignment moves one check later.
-- **Fixed** A PR you opened by hand, with the ticket's key in its branch or title, left the ticket at Plan. The check now moves the ticket to PR open from Plan, Plan ready, Build, Test and Not yours. A ticket back from Not yours with your open PR starts no plan.
-- **Changed** Jira now moves to Pending when the check finds your PR open on a ticket, even if no PR Watch session opened it. A PR you opened by hand is yours, so Jira follows it.
-
-### A ticket folder that moves onto its base keeps its own commits
-- **Fixed** A ticket folder with commits of its own lost them when PR Watch moved it onto `origin/main`, though it said "Your changes are kept". The commits are now rebased onto the base and the folder stays on its branch. When a commit does not fit, the folder stays and the session hears why.
-
-### `prw pr-staged` refuses a base branch that is gone or whose PR merged
-- **Fixed** `prw pr-staged` pushed a branch and then failed to open the PR when the plan's base was gone from origin or its PR had merged. It now refuses first, before any commit or push. It says to change the plan's `Base:` line to `main`.
-- **Fixed** A deleted base branch looked present because `git fetch` kept its old ref. The fetch now prunes, here and when a build folder moves onto its base.
-
-### `prw pr-staged` refuses a base branch that is gone or whose PR merged
-- **Fixed** `prw pr-staged` pushed a branch and then failed to open the PR when the plan's base was gone from origin or its PR had merged. It now refuses first, before any commit or push. It says to change the plan's `Base:` line to `main`.
-- **Fixed** A deleted base branch looked present because `git fetch` kept its old ref. The fetch now prunes, here and when a build folder moves onto its base.
-
 ## 2026-12
 
+- [v1.397.0](changelog/v1.397.0.md) · 2026-12-05 · A subtask with a part by hand is offered Close on merge; A Jira list keeps its items and numbers around a code block; A ticket session may build kustomize with a flag and remove tracked files; Fixed missing session-only skill links and local work retries; PR Watch's window restarts into a new version by itself, also while hidden; One odd Jira read no longer moves a ticket to Not yours; A ticket folder that moves onto its base keeps its own commits; `prw pr-staged` refuses a base branch that is gone or whose PR merged; `prw pr-staged` refuses a base branch that is gone or whose PR merged
 - [v1.396.0](changelog/v1.396.0.md) · 2026-12-05 · `prw jira` refuses Jira wiki markup in a Markdown file; `prw jira` refuses Jira wiki markup in a Markdown file; Settings, Welcome and Usage open as a modal; Repos & rules shows each rule group as a table; My tickets shows the ticket you pick in Detail; Quitting no longer records a timer error; A solved conflict goes on whatever editor your shell names; Sessions can inspect compiled classes in Maven jars with javap; Stages arrow labels no longer overlap, and arrows cross less; The chat's message box is its bottom section again, three lines tall, growing with the text, no raw session id
 - [v1.395.0](changelog/v1.395.0.md) · 2026-12-03 · Settings writes back a repo's old Auto review and undoes the switch in Repos; A card's chat no longer lists its sessions; Sessions in two lines, My tickets as a tree; A ticket with a part by hand left says what is yours, also once it is Done; A review pass stays on the head it reviews; UX sweep of Settings and the menu-bar panel; UX sweep of My tickets, My PRs and the reports
 - [v1.394.0](changelog/v1.394.0.md) · 2026-12-02 · A fix session can reword a commit through PR Watch; A review session can view the image files a PR adds; A review session can view the image files a PR adds; A part by hand goes to Local work first; Health says when the checks stopped; A ticket left for your part by hand says what to do; Draw lag ignores a window whose frames come too far apart; A card whose owner session is gone follows the picture after two checks; A 502 from one repo skips that repo; the check reads the others; A 429 on your plan's usage is a wait, not an error; Release notes show formatted, and one cause shows once

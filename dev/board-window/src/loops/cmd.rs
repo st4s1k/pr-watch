@@ -1,11 +1,12 @@
-use super::build::{BuildLoop, BuildWorld};
-use super::buildworld;
+use super::build::ship::BuildShip as _;
+use super::build::BuildLoop;
+use super::buildworld::{self, PassRef};
 use super::passworld::LoopEnd;
 use super::tools::ToolsLoop;
 use super::toolsworld::Real;
 use crate::cmds::devhome::DevHome;
+use crate::ship::release::ShipRelease as _;
 use crate::ship::world::Real as Ship;
-use crate::ship::World as _;
 use std::any::Any;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
@@ -103,11 +104,14 @@ impl LoopCmd {
             return Self::main(tools);
         }
         let first = std::env::var("FIRST").unwrap_or_default();
-        let world = std::cell::RefCell::new(buildworld::Real::at(tools));
+        let world = buildworld::Real::at(tools);
         Self::exit_of(
             tools,
-            || BuildLoop::run(&mut *world.borrow_mut(), &first),
-            || drop(world.try_borrow_mut().map(|mut world| world.shipped())),
+            || {
+                let mut pass = PassRef(&world.pass);
+                BuildLoop::new(&mut pass, &world, &world, &world, &world, &world).run(&first)
+            },
+            || drop(world.shipped()),
         )
     }
 }

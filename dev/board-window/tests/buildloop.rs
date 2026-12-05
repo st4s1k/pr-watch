@@ -1,7 +1,12 @@
 use jiff::civil::date;
 use jiff::tz::TimeZone;
 use jiff::Zoned;
-use prw_dev::loops::build::{BuildLoop, BuildWorld};
+use prw_dev::loops::build::cloud::BuildCloud;
+use prw_dev::loops::build::git::Git;
+use prw_dev::loops::build::queue::BuildQueue;
+use prw_dev::loops::build::sessions::Sessions;
+use prw_dev::loops::build::ship::BuildShip;
+use prw_dev::loops::build::BuildLoop;
 use prw_dev::loops::passworld::{LoopEnd, PassWorld, GATE_WAIT, IDLE_WAIT};
 use prw_dev::loops::pick::Pick;
 use prw_dev::loops::plan::Ask;
@@ -11,6 +16,7 @@ use prw_dev::reader::settings::RunsWhere;
 use prw_dev::session::end::Cutoff;
 use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::End;
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
@@ -223,29 +229,32 @@ impl Kit {
     }
 }
 
-impl PassWorld for Kit {
+struct PassKit<'a>(&'a RefCell<Kit>);
+
+impl PassWorld for PassKit<'_> {
     fn say(&mut self, line: &str) {
-        self.said.push(line.into());
+        self.0.borrow_mut().said.push(line.into());
     }
     fn sleep(&mut self, seconds: u64) {
-        self.slept += seconds;
+        self.0.borrow_mut().slept += seconds;
     }
     fn came(&mut self) -> bool {
-        self.stopping
+        self.0.borrow().stopping
     }
     fn restart_held(&mut self) -> bool {
-        let held = self.restart_looks > 0;
-        self.restart_looks = self.restart_looks.saturating_sub(1);
+        let mut w = self.0.borrow_mut();
+        let held = w.restart_looks > 0;
+        w.restart_looks = w.restart_looks.saturating_sub(1);
         held
     }
     fn unstop(&mut self) {
-        self.step("unstop".into());
+        self.0.borrow_mut().step("unstop".into());
     }
     fn gate(&mut self) -> bool {
-        next(&mut self.gates).unwrap_or(true)
+        next(&mut self.0.borrow_mut().gates).unwrap_or(true)
     }
     fn week_full(&mut self) -> bool {
-        next(&mut self.weeks).unwrap_or(false)
+        next(&mut self.0.borrow_mut().weeks).unwrap_or(false)
     }
     fn room(&mut self) -> String {
         String::new()
@@ -263,136 +272,179 @@ impl PassWorld for Kit {
         String::new()
     }
     fn idle(&mut self) -> bool {
-        self.flags.idling
+        self.0.borrow().flags.idling
     }
     fn set_idle(&mut self, on: bool) {
-        self.flags.idling = on;
+        self.0.borrow_mut().flags.idling = on;
     }
     fn pause_mark(&mut self) -> String {
         String::new()
     }
     fn wait_now(&mut self) -> String {
-        self.wait.clone()
+        self.0.borrow().wait.clone()
     }
     fn waiting(&mut self, why: &str) {
-        self.wait = why.into();
+        self.0.borrow_mut().wait = why.into();
     }
     fn code(&mut self) -> String {
-        if self.flags.new_code { "b" } else { "a" }.into()
+        if self.0.borrow().flags.new_code {
+            "b"
+        } else {
+            "a"
+        }
+        .into()
     }
     fn restart_me(&mut self) {}
 }
 
-impl BuildWorld for Kit {
-    fn is_commit(&mut self, sha: &str) -> bool {
-        !self.not_commits.iter().any(|word| word == sha)
-    }
-    fn over(&mut self) -> Option<u32> {
-        self.over
-    }
-    fn leave(&mut self) {
-        self.step("leave".into());
-    }
-    fn off_subscription(&mut self) -> bool {
-        false
-    }
-    fn lane(&self) -> String {
-        self.lane.clone()
+impl Git for Roles {
+    fn is_commit(&self, sha: &str) -> bool {
+        !self.borrow().not_commits.iter().any(|word| word == sha)
     }
     fn dev(&self) -> String {
         "/w/pr-watch-work/dev".into()
     }
-    fn on_main(&mut self, sha: &str) -> bool {
-        self.on_main.iter().any(|on| on == sha)
+    fn on_main(&self, sha: &str) -> bool {
+        self.borrow().on_main.iter().any(|on| on == sha)
     }
-    fn dev_tree(&mut self) {
-        self.step("dev tree".into());
+    fn dev_tree(&self) {
+        self.borrow_mut().step("dev tree".into());
     }
-    fn fetch(&mut self) {}
-    fn main_head(&mut self) -> String {
-        if self.head.is_empty() {
+    fn fetch(&self) {}
+    fn main_head(&self) -> String {
+        let w = self.borrow();
+        if w.head.is_empty() {
             "main0".into()
         } else {
-            self.head.clone()
+            w.head.clone()
         }
     }
-    fn new_items(&mut self) -> Vec<String> {
+    fn subjects(&self, _from: &str, _to: &str) -> Vec<String> {
+        self.borrow().commit_subjects.clone()
+    }
+    fn pull(&self) {}
+    fn replay(&self, sha: &str, onto: &str, from: &str) -> String {
+        let mut w = self.borrow_mut();
+        w.step(format!("replay {sha} onto {onto} from {from}"));
+        next(&mut w.replays).unwrap_or_else(|| format!("{sha}'"))
+    }
+    fn set_aside(&self, base: &str) {
+        self.borrow_mut().step(format!("set aside {base}"));
+    }
+    fn keep(&self) {
+        self.borrow_mut().step("keep".into());
+    }
+    fn touched(&self, _from: &str, _to: &str, _paths: &[String]) -> Option<Vec<String>> {
+        let w = self.borrow();
+        (!w.worktree.lost_commit).then(|| w.touches.clone())
+    }
+    fn read(&self, path: &str) -> String {
+        let w = self.borrow();
+        let named = path
+            .strip_prefix("/t/state/items/")
+            .and_then(|s| s.strip_suffix(".item"))
+            .and_then(|s| s.rsplit_once(".part-"));
+        if let Some((title, n)) = named {
+            return w
+                .part_files
+                .iter()
+                .find(|(t, part, _)| t == title && n.parse() == Ok(*part))
+                .map_or(String::new(), |(.., text)| text.clone());
+        }
+        if let Some(text) = w.files.get(path).filter(|text| !text.is_empty()) {
+            return text.clone();
+        }
+        match (
+            std::path::Path::new(path)
+                .extension()
+                .is_some_and(|e| e == "md"),
+            w.plan.is_empty(),
+        ) {
+            (false, _) => String::new(),
+            (true, true) => "THE PLAN".into(),
+            (true, false) => w.plan.clone(),
+        }
+    }
+    fn write(&self, path: &str, text: &str) {
+        let mut w = self.borrow_mut();
+        w.writes.push((path.into(), text.into()));
+        w.files.insert(path.into(), text.into());
+    }
+}
+
+impl BuildCloud for Roles {
+    fn runs_on(&self) -> RunsWhere {
+        if self.borrow().cloud.on {
+            RunsWhere::Cloud
+        } else {
+            RunsWhere::Mac
+        }
+    }
+    fn cloud_tries(&self, _: &str) -> usize {
+        self.borrow().tries
+    }
+    fn commit_here(&self, sha: &str) -> bool {
+        self.borrow().here.iter().any(|h| h == sha)
+    }
+    fn on_origin(&self, _: &str) -> bool {
+        !self.borrow().cloud.off_origin
+    }
+    fn local_branches(&self, _: &str) -> Vec<String> {
+        self.borrow().branches.clone()
+    }
+    fn push_branch(&self, branch: &str) -> bool {
+        let mut w = self.borrow_mut();
+        w.pushed.push(branch.into());
+        !w.cloud.push_fails
+    }
+    fn cloud_prompt(&self) -> String {
+        "CLOUD PROMPT".into()
+    }
+    fn cloud_compare(&self) -> Option<String> {
+        let w = self.borrow();
+        (!w.compare.is_empty()).then(|| w.compare.clone())
+    }
+}
+
+impl BuildQueue for Roles {
+    fn lane(&self) -> String {
+        self.borrow().lane.clone()
+    }
+    fn new_items(&self) -> Vec<String> {
         vec![]
     }
-    fn groom(&mut self, _added: &[String]) {
-        self.step("groom".into());
+    fn groom(&self, _added: &[String]) {
+        self.borrow_mut().step("groom".into());
     }
-    fn turn(&mut self, _item: &str) {}
-    fn subjects(&mut self, _from: &str, _to: &str) -> Vec<String> {
-        self.commit_subjects.clone()
-    }
-    fn work_at(&mut self, sha: &str) -> Vec<Pick> {
-        self.step(format!("base {sha}"));
-        if let Some(work) = &self.raw_work {
-            let shipping = self
+    fn turn(&self, _item: &str) {}
+    fn work_at(&self, sha: &str) -> Vec<Pick> {
+        let mut w = self.borrow_mut();
+        w.step(format!("base {sha}"));
+        if let Some(raw) = w.raw_work.clone() {
+            let shipping = w
                 .flying
                 .is_some()
-                .then(|| self.titles.last().cloned())
+                .then(|| w.titles.last().cloned())
                 .flatten()
-                .filter(|_| self.hide_shipping);
-            return work
-                .iter()
-                .filter(|p| Some(&p.title) != shipping.as_ref() || self.parts_left(p))
-                .cloned()
+                .filter(|_| w.hide_shipping);
+            return raw
+                .into_iter()
+                .filter(|p| Some(&p.title) != shipping.as_ref() || w.parts_left(p))
                 .collect();
         }
-        let (title, body) = next(&mut self.items).unwrap_or_else(|| {
-            self.stopping = true;
+        let (title, body) = next(&mut w.items).unwrap_or_else(|| {
+            w.stopping = true;
             Default::default()
         });
         if title.is_empty() {
             vec![]
         } else {
-            [vec![pick(&title, &body)], self.lifted.clone()].concat()
+            [vec![pick(&title, &body)], w.lifted.clone()].concat()
         }
     }
-    fn pull(&mut self) {}
-    fn prompt(&mut self) -> String {
-        "PROMPT\n".into()
-    }
-    fn plan_prompt(&mut self) -> String {
-        "PLANPROMPT\n".into()
-    }
-    fn test_rules(&mut self, base: &str) -> String {
-        format!("RULES@{base}")
-    }
-    fn ship(&mut self, sha: &str, title: &str, past: bool) {
-        self.step(format!("ship {sha}"));
-        self.pasts.push(past);
-        self.titles.push(title.into());
-        let answer = next(&mut self.ships).unwrap_or_else(|| "shipped".into());
-        if answer == "shipped"
-            && self
-                .lifted
-                .iter()
-                .any(|p| p.title == title && !Parts::not_last(&p.text))
-        {
-            self.step("left the queue".into());
-            self.lifted.retain(|p| p.title != title);
-        }
-        match (answer.as_str(), self.mark_after) {
-            (_, Some(mark)) => self.shipped = mark(sha),
-            ("shipped", _) => self.shipped = sha.into(),
-            ("parked", _) => self.shipped = "main-after-park".into(),
-            _ => {}
-        }
-        self.record = (answer == "held").then(|| (sha.to_string(), title.to_string()));
-        self.flying = Some(answer);
-    }
-    fn resumable(&mut self) -> Option<(String, String)> {
-        let record = self.record.take();
-        if record.is_some() {
-            self.step("resumable".into());
-        }
-        record
-    }
-    fn item_text(&mut self, title: &str) -> String {
-        self.raw_work
+    fn item_text(&self, title: &str) -> String {
+        let w = self.borrow();
+        w.raw_work
             .as_ref()
             .and_then(|work| {
                 work.iter()
@@ -400,202 +452,188 @@ impl BuildWorld for Kit {
                     .map(|p| p.text.clone())
             })
             .or_else(|| {
-                self.items
+                w.items
                     .iter()
                     .find(|(t, _)| t == title)
                     .map(|(t, b)| pick(t, b).text)
             })
             .or_else(|| {
-                self.lifted
+                w.lifted
                     .iter()
                     .find(|p| p.title == title)
                     .map(|p| p.text.clone())
             })
-            .or_else(|| self.still_queued.iter().find(|t| *t == title).cloned())
+            .or_else(|| w.still_queued.iter().find(|t| *t == title).cloned())
             .unwrap_or_default()
     }
-    fn first_item(&mut self, _sha: &str) -> String {
-        self.first_title.clone()
+    fn first_item(&self, _sha: &str) -> String {
+        self.borrow().first_title.clone()
     }
-    fn held_behind(&mut self) -> bool {
-        self.worktree.behind && self.flying.is_some()
-    }
-    fn follow(&mut self, sha: &str, _from: &str, title: &str) -> String {
-        self.step(format!("follow {sha} {title}"));
-        if self.worktree.no_follow {
-            return String::new();
-        }
-        self.record = self
-            .record
-            .take()
-            .map(|(_, first)| (sha.to_string(), first));
-        sha.to_string()
-    }
-    fn shipped(&mut self) -> String {
-        let answer = self.flying.take().expect("a ship was started");
-        self.shipped_count += 1;
-        if let Some(then) = self.on_shipped {
-            then(self);
-        }
-        answer
-    }
-    fn last_shipped(&mut self) -> String {
-        self.shipped.clone()
-    }
-    fn replay(&mut self, sha: &str, onto: &str, from: &str) -> String {
-        self.step(format!("replay {sha} onto {onto} from {from}"));
-        next(&mut self.replays).unwrap_or_else(|| format!("{sha}'"))
-    }
-    fn park(&mut self, sha: &str, why: &str, title: &str) -> bool {
-        self.step(format!("park {sha}: {why}"));
-        self.titles.push(title.into());
-        if let Some(then) = self.on_park {
-            then(self);
-        }
-        !self.no_park
-    }
-    fn retry_alone(&mut self, title: &str, why: &str) -> bool {
-        self.step(format!("retry {title}: {why}"));
-        self.titles.push(title.into());
-        true
-    }
-    fn part_path(&mut self, item: &str, n: u32) -> String {
-        if self.queue.names_parts || self.part_files.iter().any(|(title, ..)| title == item) {
+    fn part_path(&self, item: &str, n: u32) -> String {
+        let w = self.borrow();
+        if w.queue.names_parts || w.part_files.iter().any(|(title, ..)| title == item) {
             format!("/t/state/items/{item}.part-{n}.item")
         } else {
             String::new()
         }
     }
-    fn drop_part(&mut self, item: &str, n: u32) {
-        self.drops += 1;
-        self.dropped.push((item.to_string(), n));
-        self.part_files
+    fn drop_part(&self, item: &str, n: u32) {
+        let mut w = self.borrow_mut();
+        w.drops += 1;
+        w.dropped.push((item.to_string(), n));
+        w.part_files
             .retain(|(title, part, _)| !(title == item && *part == n));
     }
-    fn set_aside(&mut self, base: &str) {
-        self.step(format!("set aside {base}"));
-    }
-    fn keep(&mut self) {
-        self.step("keep".into());
-    }
-    fn parts(&mut self, _item: &str) -> usize {
+    fn parts(&self, _item: &str) -> usize {
         0
     }
-    fn claim(&mut self, item: &str) -> bool {
-        item != self.refused
+    fn claim(&self, item: &str) -> bool {
+        item != self.borrow().refused
     }
-    fn first_lifted(&mut self) -> Option<Pick> {
-        let shipping = self
+    fn first_lifted(&self) -> Option<Pick> {
+        let w = self.borrow();
+        let shipping = w
             .flying
             .is_some()
-            .then(|| self.titles.last().cloned())
+            .then(|| w.titles.last().cloned())
             .flatten()
-            .filter(|_| self.hide_shipping);
-        self.lifted
+            .filter(|_| w.hide_shipping);
+        w.lifted
             .iter()
-            .find(|p| Some(&p.title) != shipping.as_ref() || self.parts_left(p))
+            .find(|p| Some(&p.title) != shipping.as_ref() || w.parts_left(p))
             .cloned()
     }
-    fn picture_ready(&mut self, pick: &Pick) -> bool {
-        self.pictured.push(pick.title.clone());
-        next(&mut self.pictures).unwrap_or(true)
+    fn picture_ready(&self, pick: &Pick) -> bool {
+        let mut w = self.borrow_mut();
+        w.pictured.push(pick.title.clone());
+        next(&mut w.pictures).unwrap_or(true)
     }
-    fn sweep(&mut self, verb: &str) {
-        self.step(format!("sweep {verb}"));
+    fn drop_item(&self, title: &str, why: &str) {
+        self.borrow_mut().step(format!("drop {title}: {why}"));
     }
-    fn recheck(&mut self, sha: &str, tests: &[String]) -> Option<Vec<String>> {
-        self.step(format!("recheck {sha} {}", tests.join(" ")));
-        Some(next(&mut self.rechecks).unwrap_or_else(|| tests.to_vec()))
+    fn later_item(&self, title: &str, why: &str) {
+        let mut w = self.borrow_mut();
+        w.step(format!("later {title}: {why}"));
+        (w.raw_work, w.stopping) = (Some(vec![]), true);
     }
-    fn drop_item(&mut self, title: &str, why: &str) {
-        self.step(format!("drop {title}: {why}"));
+}
+
+impl BuildShip for Roles {
+    fn test_rules(&self, base: &str) -> String {
+        format!("RULES@{base}")
     }
-    fn later_item(&mut self, title: &str, why: &str) {
-        self.step(format!("later {title}: {why}"));
-        (self.raw_work, self.stopping) = (Some(vec![]), true);
-    }
-    fn bugs_queued(&mut self) -> usize {
-        if self.bug_counts.len() > 1 {
-            self.bug_counts.remove(0)
-        } else {
-            self.bug_counts.first().copied().unwrap_or(0)
-        }
-    }
-    fn mark_bugs(&mut self, n: usize) {
-        self.marks.push(n);
-    }
-    fn read(&mut self, path: &str) -> String {
-        let named = path
-            .strip_prefix("/t/state/items/")
-            .and_then(|s| s.strip_suffix(".item"))
-            .and_then(|s| s.rsplit_once(".part-"));
-        if let Some((title, n)) = named {
-            return self
-                .part_files
+    fn ship(&self, sha: &str, title: &str, past: bool) {
+        let mut w = self.borrow_mut();
+        w.step(format!("ship {sha}"));
+        w.pasts.push(past);
+        w.titles.push(title.into());
+        let answer = next(&mut w.ships).unwrap_or_else(|| "shipped".into());
+        if answer == "shipped"
+            && w.lifted
                 .iter()
-                .find(|(t, part, _)| t == title && n.parse() == Ok(*part))
-                .map_or(String::new(), |(.., text)| text.clone());
+                .any(|p| p.title == title && !Parts::not_last(&p.text))
+        {
+            w.step("left the queue".into());
+            w.lifted.retain(|p| p.title != title);
         }
-        if let Some(text) = self.files.get(path).filter(|text| !text.is_empty()) {
-            return text.clone();
+        match (answer.as_str(), w.mark_after) {
+            (_, Some(mark)) => w.shipped = mark(sha),
+            ("shipped", _) => w.shipped = sha.into(),
+            ("parked", _) => w.shipped = "main-after-park".into(),
+            _ => {}
         }
-        match (
-            std::path::Path::new(path)
-                .extension()
-                .is_some_and(|e| e == "md"),
-            self.plan.is_empty(),
-        ) {
-            (false, _) => String::new(),
-            (true, true) => "THE PLAN".into(),
-            (true, false) => self.plan.clone(),
+        w.record = (answer == "held").then(|| (sha.to_string(), title.to_string()));
+        w.flying = Some(answer);
+    }
+    fn resumable(&self) -> Option<(String, String)> {
+        let mut w = self.borrow_mut();
+        let record = w.record.take();
+        if record.is_some() {
+            w.step("resumable".into());
+        }
+        record
+    }
+    fn held_behind(&self) -> bool {
+        let w = self.borrow();
+        w.worktree.behind && w.flying.is_some()
+    }
+    fn follow(&self, sha: &str, _from: &str, title: &str) -> String {
+        let mut w = self.borrow_mut();
+        w.step(format!("follow {sha} {title}"));
+        if w.worktree.no_follow {
+            return String::new();
+        }
+        w.record = w.record.take().map(|(_, first)| (sha.to_string(), first));
+        sha.to_string()
+    }
+    fn shipped(&self) -> String {
+        let (answer, then) = {
+            let mut w = self.borrow_mut();
+            let answer = w.flying.take().expect("a ship was started");
+            w.shipped_count += 1;
+            (answer, w.on_shipped)
+        };
+        if let Some(then) = then {
+            then(&mut self.borrow_mut());
+        }
+        answer
+    }
+    fn last_shipped(&self) -> String {
+        self.borrow().shipped.clone()
+    }
+    fn park(&self, sha: &str, why: &str, title: &str) -> bool {
+        let then = {
+            let mut w = self.borrow_mut();
+            w.step(format!("park {sha}: {why}"));
+            w.titles.push(title.into());
+            w.on_park
+        };
+        if let Some(then) = then {
+            then(&mut self.borrow_mut());
+        }
+        !self.borrow().no_park
+    }
+    fn retry_alone(&self, title: &str, why: &str) -> bool {
+        let mut w = self.borrow_mut();
+        w.step(format!("retry {title}: {why}"));
+        w.titles.push(title.into());
+        true
+    }
+    fn sweep(&self, verb: &str) {
+        self.borrow_mut().step(format!("sweep {verb}"));
+    }
+    fn recheck(&self, sha: &str, tests: &[String]) -> Option<Vec<String>> {
+        let mut w = self.borrow_mut();
+        w.step(format!("recheck {sha} {}", tests.join(" ")));
+        Some(next(&mut w.rechecks).unwrap_or_else(|| tests.to_vec()))
+    }
+    fn bugs_queued(&self) -> usize {
+        let mut w = self.borrow_mut();
+        if w.bug_counts.len() > 1 {
+            w.bug_counts.remove(0)
+        } else {
+            w.bug_counts.first().copied().unwrap_or(0)
         }
     }
-    fn plan_file(&mut self, slug: &str) -> String {
-        format!("/t/state/plans/x-{slug}.md")
+    fn mark_bugs(&self, n: usize) {
+        self.borrow_mut().marks.push(n);
     }
-    fn plan_path(&mut self, slug: &str) -> String {
-        self.plan_file(slug)
+}
+
+impl Sessions for Roles {
+    fn off_subscription(&self) -> bool {
+        false
     }
-    fn write(&mut self, path: &str, text: &str) {
-        self.writes.push((path.into(), text.into()));
-        self.files.insert(path.into(), text.into());
+    fn prompt(&self) -> String {
+        "PROMPT\n".into()
     }
-    fn touched(&mut self, _from: &str, _to: &str, _paths: &[String]) -> Option<Vec<String>> {
-        (!self.worktree.lost_commit).then(|| self.touches.clone())
+    fn plan_prompt(&self) -> String {
+        "PLANPROMPT\n".into()
     }
-    fn review_prompt(&mut self) -> String {
+    fn review_prompt(&self) -> String {
         "REVIEW".into()
     }
-    fn runs_on(&mut self) -> RunsWhere {
-        if self.cloud.on {
-            RunsWhere::Cloud
-        } else {
-            RunsWhere::Mac
-        }
-    }
-    fn cloud_tries(&mut self, _: &str) -> usize {
-        self.tries
-    }
-    fn commit_here(&mut self, sha: &str) -> bool {
-        self.here.iter().any(|h| h == sha)
-    }
-    fn on_origin(&mut self, _: &str) -> bool {
-        !self.cloud.off_origin
-    }
-    fn local_branches(&mut self, _: &str) -> Vec<String> {
-        self.branches.clone()
-    }
-    fn push_branch(&mut self, branch: &str) -> bool {
-        self.pushed.push(branch.into());
-        !self.cloud.push_fails
-    }
-    fn cloud_prompt(&mut self) -> String {
-        "CLOUD PROMPT".into()
-    }
-    fn cloud_compare(&mut self) -> Option<String> {
-        (!self.compare.is_empty()).then(|| self.compare.clone())
-    }
-    fn review_on(&mut self, size: &str) -> String {
+    fn review_on(&self, size: &str) -> String {
         (if size == "M" {
             "opus high off"
         } else {
@@ -603,25 +641,60 @@ impl BuildWorld for Kit {
         })
         .into()
     }
-    fn session(&mut self, task: &str, label: &str, size: &str, _item: &str, ask: &Ask) -> End {
-        self.step(format!("session {label}"));
-        self.tasks.push(task.into());
-        self.asks.push((size.into(), ask.clone()));
-        if let Some(then) = self.on_session {
-            then(self);
-        }
-        if self.stop_after == self.tasks.len() {
-            self.stopping = true;
-        }
-        next(&mut self.sessions).unwrap_or_else(|| ended("", "opus"))
+    fn plan_file(&self, slug: &str) -> String {
+        format!("/t/state/plans/x-{slug}.md")
     }
-    fn ready(&mut self) -> bool {
-        self.on_ready.is_none_or(|ready| ready(self))
+    fn plan_path(&self, slug: &str) -> String {
+        self.plan_file(slug)
+    }
+    fn session(&self, task: &str, label: &str, size: &str, _item: &str, ask: &Ask) -> End {
+        let then = {
+            let mut w = self.borrow_mut();
+            w.step(format!("session {label}"));
+            w.tasks.push(task.into());
+            w.asks.push((size.into(), ask.clone()));
+            w.on_session
+        };
+        if let Some(then) = then {
+            then(&mut self.borrow_mut());
+        }
+        let mut w = self.borrow_mut();
+        if w.stop_after == w.tasks.len() {
+            w.stopping = true;
+        }
+        next(&mut w.sessions).unwrap_or_else(|| ended("", "opus"))
+    }
+    fn ready(&self) -> bool {
+        let on_ready = self.borrow().on_ready;
+        on_ready.is_none_or(|ready| ready(&mut self.borrow_mut()))
+    }
+    fn over(&self) -> Option<u32> {
+        self.borrow().over
+    }
+    fn leave(&self) {
+        self.borrow_mut().step("leave".into());
     }
 }
 
+struct Roles(RefCell<Kit>);
+
+impl std::ops::Deref for Roles {
+    type Target = RefCell<Kit>;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+fn run_first(w: &mut Kit, first: &str) -> LoopEnd {
+    let cell = Roles(RefCell::new(std::mem::replace(w, kit("", &[], vec![]))));
+    let mut pass = PassKit(&cell.0);
+    let out = BuildLoop::new(&mut pass, &cell, &cell, &cell, &cell, &cell).run(first);
+    *w = cell.0.into_inner();
+    out
+}
+
 fn run(w: &mut Kit) -> LoopEnd {
-    BuildLoop::run(w, "")
+    run_first(w, "")
 }
 
 #[test]
@@ -819,7 +892,7 @@ fn the_ship_and_the_park_get_the_title_the_build_started_with() {
     );
     w.mark_after = Some(|_| "fixed".into());
     w.replays = vec![String::new()];
-    assert_eq!(BuildLoop::run(&mut w, "first0"), LoopEnd::Stopped);
+    assert_eq!(run_first(&mut w, "first0"), LoopEnd::Stopped);
     assert_eq!(w.titles, ["", "A.", "B."]);
 }
 
@@ -937,7 +1010,7 @@ fn the_usage_gate_holds_the_next_build() {
 #[test]
 fn a_commit_to_ship_first_is_said_and_the_first_item_builds_on_it() {
     let mut w = kit("", &["A.", ""], vec![ready("a", "x")]);
-    assert_eq!(BuildLoop::run(&mut w, "first00aaa"), LoopEnd::Stopped);
+    assert_eq!(run_first(&mut w, "first00aaa"), LoopEnd::Stopped);
     assert_eq!(
         w.steps[..4],
         ["dev tree", "ship first00aaa", "groom", "base first00aaa"]
@@ -1043,7 +1116,7 @@ fn a_build_that_cannot_check_here_parks_and_one_already_in_the_base_goes_on() {
         )
     };
     let mut there = kit("", &["First.", ""], vec![built()]);
-    assert_eq!(BuildLoop::run(&mut there, "first0"), LoopEnd::Stopped);
+    assert_eq!(run_first(&mut there, "first0"), LoopEnd::Stopped);
     assert!(
         there.says("  \"First.\" is already in the base: not a failure")
             && there.count("park") == 0
@@ -1976,7 +2049,7 @@ fn a_tests_batch_with_an_unbuilt_item_still_replays_onto_a_fixed_prior_ship() {
         }
     });
     w.stop_after = 2;
-    assert_eq!(BuildLoop::run(&mut w, "first0"), LoopEnd::Stopped);
+    assert_eq!(run_first(&mut w, "first0"), LoopEnd::Stopped);
     assert!(
         w.has("retry Item 2.: its batch build made no commit for it"),
         "{:?}",
@@ -2010,7 +2083,7 @@ fn a_first_commit_for_a_high_item_with_parts_left_waits_for_its_ship() {
             k.raw_work = Some(vec![pick("Plain.", "plain"), next]);
         }
     });
-    assert_eq!(BuildLoop::run(&mut w, "v1"), LoopEnd::Stopped);
+    assert_eq!(run_first(&mut w, "v1"), LoopEnd::Stopped);
     assert_eq!(w.built(), ["High."]);
     assert_eq!(w.said_like(&["start: "]), ["start: High."]);
     assert!(
@@ -2128,7 +2201,7 @@ fn a_first_commit_of_a_plain_item_with_parts_left_waits_for_its_ship() {
     ]);
     w.hide_shipping = true;
     w.stop_after = 1;
-    assert_eq!(BuildLoop::run(&mut w, "f1"), LoopEnd::Stopped);
+    assert_eq!(run_first(&mut w, "f1"), LoopEnd::Stopped);
     assert!(
         !w.says("start: Next. (while the item before is tested)"),
         "{:?}",

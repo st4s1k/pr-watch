@@ -1,6 +1,9 @@
 use crate::queueworld;
 use prw_dev::cmds::queuedir;
-use prw_dev::loops::build::BuildWorld;
+use prw_dev::loops::build::git::Git as _;
+use prw_dev::loops::build::queue::BuildQueue as _;
+use prw_dev::loops::build::sessions::Sessions as _;
+use prw_dev::loops::build::ship::BuildShip as _;
 use prw_dev::loops::buildworld::Real;
 use prw_dev::loops::cmd::LoopCmd;
 use prw_dev::loops::passworld::LoopEnd;
@@ -154,7 +157,7 @@ fn an_item_whose_need_is_not_done_is_left_out() {
 
 #[test]
 fn a_parts_old_file_is_taken_away_and_leftovers_go_on_a_branch() {
-    let (w, mut real) = made("part-path", "bugs");
+    let (w, real) = made("part-path", "bugs");
     let part = real.part_path("A part item.", 1);
     assert!(
         part.ends_with("/state/items/bugs-a-part-item.part-1.item"),
@@ -203,7 +206,7 @@ fn a_parts_old_file_is_taken_away_and_leftovers_go_on_a_branch() {
 
 #[test]
 fn the_feature_runner_counts_the_bugs_on_origin_for_the_board() {
-    let (w, mut real) = made("bugs-count", "");
+    let (w, real) = made("bugs-count", "");
     put(&w.q, "queued", "bugs", "bug-a", "Bug A.", json!({}), true);
     put(&w.q, "queued", "bugs", "bug-b", "Bug B.", json!({}), true);
     put(&w.q, "queued", "app", "feat", "Feat.", json!({}), true);
@@ -229,7 +232,7 @@ fn the_feature_runner_counts_the_bugs_on_origin_for_the_board() {
 
 #[test]
 fn a_bug_that_needs_an_app_item_does_not_hold_the_feature_runner() {
-    let (w, mut real) = made("bugs-need-app", "");
+    let (w, real) = made("bugs-need-app", "");
     put(&w.q, "queued", "app", "feat", "Feat.", json!({}), true);
     put(
         &w.q,
@@ -241,14 +244,14 @@ fn a_bug_that_needs_an_app_item_does_not_hold_the_feature_runner() {
         true,
     );
     assert_eq!(real.bugs_queued(), 0);
-    let (w, mut real) = made("bugs-no-need", "");
+    let (w, real) = made("bugs-no-need", "");
     put(&w.q, "queued", "bugs", "bug-a", "Bug A.", json!({}), true);
     assert_eq!(real.bugs_queued(), 1);
 }
 
 #[test]
 fn bugs_that_need_an_app_item_all_the_way_down_do_not_hold_the_feature_runner() {
-    let (w, mut real) = made("bugs-need-app-chain", "");
+    let (w, real) = made("bugs-need-app-chain", "");
     put(&w.q, "queued", "app", "feat", "Feat.", json!({}), true);
     put(&w.q, "queued", "app", "card", "Card.", json!({}), true);
     put(
@@ -302,7 +305,7 @@ fn bugs_that_need_an_app_item_all_the_way_down_do_not_hold_the_feature_runner() 
 
 #[test]
 fn the_loops_own_queue_moves_are_the_runners() {
-    let (w, mut real) = made("runner-moves", "refactor");
+    let (w, real) = made("runner-moves", "refactor");
     put(
         &w.q,
         "queued",
@@ -415,7 +418,7 @@ fn a_wrong_call_is_not_started_again_and_no_program_gives_no_answer() {
 
 #[test]
 fn a_retry_alone_puts_the_item_back_at_the_top_under_the_ship_lock() {
-    let (w, mut real) = made("retry-alone", "testfix");
+    let (w, real) = made("retry-alone", "testfix");
     put(
         &w.q,
         "queued",
@@ -525,7 +528,7 @@ fn three_workers_of_a_lane_never_take_the_same_item() {
         r#"{"bugs": {"workers": 2}}"#,
     )
     .unwrap();
-    let mut again = real_of(&w, "bugs", "");
+    let again = real_of(&w, "bugs", "");
     assert!(claims().get("3").is_none());
     assert!(again.claim("C one."));
     three.leave();
@@ -602,8 +605,8 @@ fn the_lifted_pick_keeps_own_shipping_with_parts_left_and_skips_taken_by_other()
         r#"{"bugs": {"workers": 2}}"#,
     )
     .unwrap();
-    let mut one = real_of(&w, "bugs", "");
-    let mut two = real_of(&w, "bugs", "2");
+    let one = real_of(&w, "bugs", "");
+    let two = real_of(&w, "bugs", "2");
     for (id, title) in [("high-parts", "High parts."), ("high-plain", "High plain.")] {
         let high = json!({"priority": "high"});
         put(&w.q, "queued", "bugs", id, title, high, true);
@@ -650,7 +653,7 @@ fn real_work_at_shows_an_item_with_parts_left_while_it_ships() {
     )
     .unwrap();
     let mut one = real_of(&w, "bugs", "");
-    let mut two = real_of(&w, "bugs", "2");
+    let two = real_of(&w, "bugs", "2");
     put(
         &w.q,
         "queued",
@@ -723,7 +726,7 @@ fn a_fresh_build_clears_a_stale_plain_file_but_keeps_the_one_in_its_checks() {
 
 #[test]
 fn a_lane_paused_by_hand_holds_its_queued_bugs_from_the_release() {
-    use prw_dev::ship::World;
+    use prw_dev::ship::ShipQueue;
     let w = ready("held-by-hand");
     let mut ship = Ship::on(queue_of(&w.clone), Lane::of("app", "", "", ""));
     for (id, title) in [
@@ -756,4 +759,26 @@ fn a_lane_paused_by_hand_holds_its_queued_bugs_from_the_release() {
 
     fs::write(state.join("holds.json"), r#"{"paused": {"all": "x"}}"#).unwrap();
     assert_eq!(held(&mut ship), ["a-bug", "b-bug", "c-bug"]);
+}
+
+#[test]
+fn real_replay_replays_a_commit_without_double_borrowing_ship() {
+    let w = ready("real-replay");
+    let mut ship = Ship::on(queue_of(&w.clone), Lane::of("", "", "", ""));
+    ship.work = w.clone.parent().unwrap().to_path_buf();
+    ship.lane.dev = w.clone.file_name().unwrap().to_string_lossy().into_owned();
+    ship.loud = false;
+    let real = Real::on(ship, stand_in(&w.tmp, "wait"));
+    let main = git(&w.clone, &["rev-parse", "origin/main"]);
+    let first = commit(&w, "First");
+    fs::write(w.clone.join("replayed.txt"), "hi\n").unwrap();
+    git(&w.clone, &["add", "replayed.txt"]);
+    git(&w.clone, &["commit", "-q", "-m", "Second"]);
+    let second = git(&w.clone, &["rev-parse", "HEAD"]);
+    let replayed = real.replay(&second, &main, &first);
+    assert_ne!(replayed, "");
+    assert_eq!(
+        git(&w.clone, &["log", "-1", "--format=%s", &replayed]),
+        "Second"
+    );
 }

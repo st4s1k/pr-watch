@@ -182,13 +182,10 @@ pub fn turn(place: usize, step: Option<&str>, next: bool, before: Option<&str>) 
     let after = before.unwrap_or("");
     match step {
         None if place == 1 => json!({"place": "1st", "text": "Starts first, with the story"}),
-        None => {
-            json!({"place": ordinal(place), "text": format!("Waits for {after}")})
-        }
         Some("waits") if next => {
             json!({"place": "next", "text": format!("Starts when {after}'s PR opens")})
         }
-        Some("waits") => {
+        None | Some("waits") => {
             json!({"place": ordinal(place), "text": format!("Waits for {after}")})
         }
         Some(_) => json!({"place": ordinal(place), "text": ""}),

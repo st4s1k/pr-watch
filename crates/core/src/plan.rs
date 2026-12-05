@@ -28,18 +28,17 @@ pub struct Plan {
 pub(crate) fn read() -> Result<Plan, PlanError> {
     let started = Instant::now();
     let limit = limit();
-    let (address, token, kind) = match std::env::var("PRW_PLAN_ADDRESS") {
-        Ok(address) => (
+    let (address, token, kind) = if let Ok(address) = std::env::var("PRW_PLAN_ADDRESS") {
+        (
             address,
             std::env::var("PRW_PLAN_TOKEN").unwrap_or_default(),
             std::env::var(TYPE_STAND_IN)
                 .ok()
                 .filter(|kind| !kind.is_empty()),
-        ),
-        Err(_) => {
-            let (token, kind) = login(limit)?;
-            (ADDRESS.to_string(), token, kind)
-        }
+        )
+    } else {
+        let (token, kind) = login(limit)?;
+        (ADDRESS.to_string(), token, kind)
     };
     let client = Client::builder()
         .timeout(

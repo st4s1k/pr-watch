@@ -1146,7 +1146,10 @@ mod sessions {
         );
         let path = said["path"].as_str().unwrap();
         assert!(
-            path.contains("/exports/") && path.ends_with(".md"),
+            path.contains("/exports/")
+                && std::path::Path::new(path)
+                    .extension()
+                    .is_some_and(|e| e == "md"),
             "{path}"
         );
         let md = std::fs::read_to_string(path).unwrap();
@@ -1411,7 +1414,9 @@ mod sessions {
             let presses: Vec<_> = (0..4)
                 .map(|_| scope.spawn(|| post(&server, "/api/newticket/create", &body)))
                 .collect();
-            presses.into_iter().for_each(|press| drop(press.join()));
+            for press in presses {
+                drop(press.join());
+            }
         });
         assert_eq!(jira.writes().len(), before + 1, "{:?}", jira.writes());
     }

@@ -136,8 +136,7 @@
     },
     "cards": {
       "contains_as_str": 5,
-      "match_as_str": 1,
-      "wildcard_own_enum": 1
+      "match_as_str": 1
     },
     "chat": {
       "match_as_str": 1

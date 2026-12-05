@@ -1,5 +1,6 @@
 use prw_core::statedir::StateDir;
 use std::io::Read;
+use std::path::Path;
 
 use serde_json::{json, Value};
 
@@ -10,11 +11,11 @@ const ENDINGS: [char; 9] = [',', ';', ':', '.', '?', '!', ')', '>', '"'];
 const LONGEST: u64 = 200_000;
 
 fn comment(name: &str) -> bool {
-    name.starts_with("jira-comment-") && name.ends_with(".md")
+    name.starts_with("jira-comment-") && Path::new(name).extension().is_some_and(|e| e == "md")
 }
 
 fn plain(name: &str) -> bool {
-    name.ends_with(".md")
+    Path::new(name).extension().is_some_and(|e| e == "md")
         && !name.starts_with('.')
         && !name.contains("..")
         && !name.contains(['/', '\\'])
@@ -30,11 +31,9 @@ impl Drafts<'_> {
         let (mut found, mut cut): (Vec<(String, String)>, String) = (Vec::new(), text.to_string());
         for word in text.split_whitespace() {
             let path = word.trim_start_matches(QUOTES).trim_end_matches(ENDINGS);
-            let Some(name) = path
-                .rsplit('/')
-                .next()
-                .filter(|name| name.ends_with(".md") && name.len() > 3)
-            else {
+            let Some(name) = path.rsplit('/').next().filter(|name| {
+                Path::new(name).extension().is_some_and(|e| e == "md") && name.len() > 3
+            }) else {
                 continue;
             };
             let owner = path

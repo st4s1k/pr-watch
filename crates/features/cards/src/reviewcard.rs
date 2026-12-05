@@ -148,9 +148,10 @@ impl<'a> ReviewCard<'a> {
     }
 
     fn needed(required: bool) -> &'static str {
-        match required {
-            true => "GitHub requires it: it blocks the merge",
-            false => "Not required: it does not block the merge",
+        if required {
+            "GitHub requires it: it blocks the merge"
+        } else {
+            "Not required: it does not block the merge"
         }
     }
 
@@ -260,9 +261,10 @@ impl<'a> ReviewCard<'a> {
             (_, 1) => "waits: your comment unanswered".to_string(),
             (unanswered, open) => format!("waits: {unanswered} of your {open} comments unanswered"),
         };
-        match self.answer["watcher"]["interval"].as_f64() == Some(0.0) {
-            true => format!("{what} · starts at a Check now once all are answered, or from {at}"),
-            false => format!("{what} · starts by {at} at the latest"),
+        if self.answer["watcher"]["interval"].as_f64() == Some(0.0) {
+            format!("{what} · starts at a Check now once all are answered, or from {at}")
+        } else {
+            format!("{what} · starts by {at} at the latest")
         }
     }
 
@@ -285,9 +287,10 @@ impl<'a> ReviewCard<'a> {
             return None;
         }
         if truthy(&pr["readyAt"]) || truthy(&pr["myOpenThreads"]) {
-            let open = match truthy(&pr["readyAt"]) {
-                true => 0,
-                false => pr["myOpenThreads"].as_u64().unwrap_or(0),
+            let open = if truthy(&pr["readyAt"]) {
+                0
+            } else {
+                pr["myOpenThreads"].as_u64().unwrap_or(0)
             };
             return Some(Outcome::found(open));
         }
@@ -313,9 +316,10 @@ impl<'a> ReviewCard<'a> {
             return only.map(|only| vec![said, only]).unwrap_or_default();
         };
         let (background, past) = (&pr["background"], &pr["past"]);
-        let done = match truthy(background) {
-            true => &background["reviewed"],
-            false => &past["reviewed"],
+        let done = if truthy(background) {
+            &background["reviewed"]
+        } else {
+            &past["reviewed"]
         };
         let head: String = text(first([&done["head"], &past["head"], &pr["head"]]))
             .chars()
@@ -398,9 +402,10 @@ impl<'a> ReviewCard<'a> {
             return Vec::new();
         }
         let ago = said(&past["at"], now);
-        let before = match truthy(&past["head"]) {
-            true => format!("review of {} · ", text(&past["head"])),
-            false => String::new(),
+        let before = if truthy(&past["head"]) {
+            format!("review of {} · ", text(&past["head"]))
+        } else {
+            String::new()
         };
         let why = text(&past["why"]);
         [
@@ -415,12 +420,13 @@ impl<'a> ReviewCard<'a> {
     }
 
     fn until(&self, background: &Value) -> String {
-        match truthy(&background["owes"]) {
-            true => "until it answers your session".to_string(),
-            false => format!(
+        if truthy(&background["owes"]) {
+            "until it answers your session".to_string()
+        } else {
+            format!(
                 "for questions until {}",
                 said(&background["closesAt"], self.now)
-            ),
+            )
         }
     }
 
@@ -452,9 +458,10 @@ impl<'a> ReviewCard<'a> {
     }
 
     fn session(&self) -> Vec<Value> {
-        match self.runs.shown {
-            true => Vec::new(),
-            false => self.facts(self.has_line()),
+        if self.runs.shown {
+            Vec::new()
+        } else {
+            self.facts(self.has_line())
         }
     }
 
@@ -497,9 +504,10 @@ impl<'a> ReviewCard<'a> {
             };
             json!({"key": key, "running": true, "done": {"steps": from["steps"], "did": from["did"], "title": ""}, "result": null})
         } else {
-            let done = match truthy(&pr["background"]) {
-                true => &pr["background"]["reviewed"],
-                false => &pr["past"]["reviewed"],
+            let done = if truthy(&pr["background"]) {
+                &pr["background"]["reviewed"]
+            } else {
+                &pr["past"]["reviewed"]
             };
             let Some(result) = self.result() else {
                 return Value::Null;

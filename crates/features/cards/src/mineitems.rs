@@ -124,9 +124,10 @@ impl<'a> MineItems<'a> {
         let id = js_string(&found["id"]);
         let (severity, problem) = (text(&found["severity"]), text(&found["problem"]));
         let own = text(&found["title"]);
-        let title = match own.is_empty() {
-            true => first_sentence(first_line(problem)),
-            false => own,
+        let title = if own.is_empty() {
+            first_sentence(first_line(problem))
+        } else {
+            own
         };
         let mark = match severity {
             "critical" => "crit",
@@ -193,9 +194,10 @@ impl<'a> MineItems<'a> {
             "" => "main",
             named => named,
         };
-        let title = match truthy(&self.pr["unpushed"]) {
-            true => "Conflict solved, not pushed yet".to_string(),
-            false => format!("Conflicts with {branch}"),
+        let title = if truthy(&self.pr["unpushed"]) {
+            "Conflict solved, not pushed yet".to_string()
+        } else {
+            format!("Conflicts with {branch}")
         };
         let place = match files {
             [] => String::new(),
@@ -254,11 +256,12 @@ fn comment(thread: &Value) -> Item {
     };
     let by = text(&thread["by"]);
     let said = text(&thread["words"]);
-    let words = match said.is_empty() {
-        true => first_line(text(
+    let words = if said.is_empty() {
+        first_line(text(
             &list(&thread["comments"]).first().unwrap_or(&Value::Null)["text"],
-        )),
-        false => said,
+        ))
+    } else {
+        said
     };
     let place = match NO_LINE
         .iter()
@@ -269,9 +272,10 @@ fn comment(thread: &Value) -> Item {
     };
     let asked = (&thread["said"]["state"] == "your call") && !truthy(&thread["answered"]);
     Item {
-        reference: match label.is_empty() {
-            true => "comment".to_string(),
-            false => label.to_string(),
+        reference: if label.is_empty() {
+            "comment".to_string()
+        } else {
+            label.to_string()
         },
         who: by.to_string(),
         words: words.to_string(),
@@ -296,9 +300,10 @@ fn change(handed: &Value) -> Item {
 fn check(failed: &Value) -> Item {
     let required = truthy(&failed["required"]);
     let test = text(&failed["found"]["failingTest"]);
-    let failing = match test.is_empty() {
-        true => String::new(),
-        false => format!(": {test}"),
+    let failing = if test.is_empty() {
+        String::new()
+    } else {
+        format!(": {test}")
     };
     let name = text(&failed["name"]);
     Item {
@@ -335,9 +340,10 @@ fn at(file: &str, line: &Value) -> String {
 }
 
 fn or_the_pr(place: String) -> String {
-    match place.is_empty() {
-        true => "the PR".to_string(),
-        false => place,
+    if place.is_empty() {
+        "the PR".to_string()
+    } else {
+        place
     }
 }
 

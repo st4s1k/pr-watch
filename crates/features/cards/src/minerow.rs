@@ -78,9 +78,10 @@ impl<'a> Row<'a> {
     pub(crate) fn order(&self, other: &Row) -> Ordering {
         let (mine, theirs) = (self.calls() > 0, other.calls() > 0);
         let newest = other.active().cmp(&self.active());
-        let among_calls = match mine && theirs {
-            true => newest,
-            false => Ordering::Equal,
+        let among_calls = if mine && theirs {
+            newest
+        } else {
+            Ordering::Equal
         };
         let rank = |row: &Row| row.state()["rank"].as_i64().unwrap_or(0);
         theirs

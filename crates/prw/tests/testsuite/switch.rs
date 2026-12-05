@@ -423,7 +423,11 @@ mod switch_app {
         let files: Vec<&str> = files.lines().collect();
         let scripts: Vec<&&str> = files
             .iter()
-            .filter(|file| file.ends_with(".sh") || file.ends_with(".py"))
+            .filter(|file| {
+                std::path::Path::new(file)
+                    .extension()
+                    .is_some_and(|e| e == "sh" || e == "py")
+            })
             .collect();
         assert!(
             scripts.is_empty(),

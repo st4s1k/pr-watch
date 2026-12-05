@@ -93,9 +93,10 @@ impl<'a> Facts<'a> {
 
     fn finished(&self) -> Option<&'a Value> {
         let past = &self.pr.0["past"];
-        let pass = match truthy(&self.pr["background"]) {
-            true => &self.pr.0["background"]["reviewed"],
-            false => &past["reviewed"],
+        let pass = if truthy(&self.pr["background"]) {
+            &self.pr.0["background"]["reviewed"]
+        } else {
+            &past["reviewed"]
         };
         (!self.running() && truthy(pass)).then_some(pass)
     }
@@ -127,28 +128,26 @@ impl<'a> Facts<'a> {
             notes.push(hint);
         }
         let review = self.byline();
-        match self
+        if let Some(pass) = self
             .finished()
             .filter(|pass| !list(&pass["steps"]).is_empty())
         {
-            Some(pass) => {
-                let at = review.map(Fact::at_for_done);
-                let after: Vec<Fact> = at.into_iter().chain(facts).collect();
-                json!({"mode": "done", "notes": each(&notes), "words": self.words(pass), "facts": each(&after)})
-            }
-            None => {
-                let all: Vec<Fact> = review.into_iter().chain(facts).chain(notes).collect();
-                let mode = if all.is_empty() { "none" } else { "line" };
-                json!({"mode": mode, "notes": [], "words": "", "facts": each(&all)})
-            }
+            let at = review.map(Fact::at_for_done);
+            let after: Vec<Fact> = at.into_iter().chain(facts).collect();
+            json!({"mode": "done", "notes": each(&notes), "words": self.words(pass), "facts": each(&after)})
+        } else {
+            let all: Vec<Fact> = review.into_iter().chain(facts).chain(notes).collect();
+            let mode = if all.is_empty() { "none" } else { "line" };
+            json!({"mode": mode, "notes": [], "words": "", "facts": each(&all)})
         }
     }
 
     fn head(&self) -> String {
         let review = &self.pr["review"];
-        match self.pr.current() {
-            true => short_sha(&review["head"]),
-            false => String::new(),
+        if self.pr.current() {
+            short_sha(&review["head"])
+        } else {
+            String::new()
         }
     }
 
@@ -164,9 +163,10 @@ impl<'a> Facts<'a> {
             .map(|step| step["actions"].as_i64().unwrap_or(0))
             .sum();
         let skipped = steps.iter().any(|step| step["state"] == "skipped");
-        let sum = match skipped {
-            true => text(&pass["title"]).to_string(),
-            false => format!("{} steps", steps.len()),
+        let sum = if skipped {
+            text(&pass["title"]).to_string()
+        } else {
+            format!("{} steps", steps.len())
         };
         let reviewed = match took {
             Some(secs) => format!("Reviewed in {}", clock::span(secs)),
@@ -219,10 +219,10 @@ impl<'a> Facts<'a> {
             (0, _) => ": nothing found".to_string(),
             (_, true) => String::new(),
             (n, false) => {
-                let open = if left != n {
-                    format!(", {left} open")
-                } else {
+                let open = if left == n {
                     String::new()
+                } else {
+                    format!(", {left} open")
                 };
                 let fixed = if local > 0 {
                     format!(", {local} fixed locally")
@@ -305,19 +305,18 @@ impl<'a> Facts<'a> {
         if left == 0 && !local {
             return None;
         }
-        let pieces = match left {
-            0 => vec![Piece::plain(LOCAL_ONLY)],
-            _ => {
-                let on_github = all
-                    .iter()
-                    .filter(|f| !truthy(&f["mark"]))
-                    .all(|f| truthy(&f["where"]));
-                self.next(if on_github {
-                    "an edit of the PR"
-                } else {
-                    "a push"
-                })
-            }
+        let pieces = if left == 0 {
+            vec![Piece::plain(LOCAL_ONLY)]
+        } else {
+            let on_github = all
+                .iter()
+                .filter(|f| !truthy(&f["mark"]))
+                .all(|f| truthy(&f["where"]));
+            self.next(if on_github {
+                "an edit of the PR"
+            } else {
+                "a push"
+            })
         };
         Some(Fact::new("pushhint", "", pieces))
     }
@@ -334,15 +333,16 @@ impl<'a> Facts<'a> {
             .iter()
             .find(|repo| repo["name"] == pr["repo"])
             .map_or(&Value::Null, |repo| &repo["autoReview"]);
-        match *repo == false || answer["mineReview"]["on"] == false {
-            true => vec![
+        if *repo == false || answer["mineReview"]["on"] == false {
+            vec![
                 Piece::plain(format!("After {what}, ")),
                 Piece::bold("Review now"),
                 Piece::plain(" starts the next private review."),
-            ],
-            false => vec![Piece::plain(format!(
+            ]
+        } else {
+            vec![Piece::plain(format!(
                 "The next private review starts after {what}."
-            ))],
+            ))]
         }
     }
 
@@ -368,12 +368,13 @@ impl<'a> Facts<'a> {
         if truthy(&past["ended"]) && !truthy(&past["open"]) {
             facts.push(Fact::meta(text(&past["ended"]), ""));
         }
-        let notes = match truthy(&past["why"]) {
-            true => vec![Fact::meta(
+        let notes = if truthy(&past["why"]) {
+            vec![Fact::meta(
                 format!("Nothing to reopen: {}", text(&past["why"])),
                 NOTHING,
-            )],
-            false => Vec::new(),
+            )]
+        } else {
+            Vec::new()
         };
         (facts, notes)
     }
@@ -394,19 +395,21 @@ impl<'a> Facts<'a> {
             facts.push(Fact::meta(text(&background["model"]), MODEL_TIP));
         }
         if running && truthy(&background["asking"]) {
-            let words = match local {
-                true => format!(
+            let words = if local {
+                format!(
                     "open the terminal to answer (tmux {})",
                     text(&background["name"])
-                ),
-                false => format!("open it to answer: {}", text(&background["attach"])),
+                )
+            } else {
+                format!("open it to answer: {}", text(&background["attach"]))
             };
             facts.push(Fact::meta(words, &tip));
         } else if !running {
             let owes = truthy(&background["owes"]);
-            let open = match owes {
-                true => "open until it answers your session".to_string(),
-                false => format!("questions until {closes}"),
+            let open = if owes {
+                "open until it answers your session".to_string()
+            } else {
+                format!("questions until {closes}")
             };
             facts.push(Fact::meta(open, &tip));
         }
@@ -420,9 +423,10 @@ impl<'a> Facts<'a> {
             let id: String = session.chars().take(8).collect();
             facts.push(Fact::meta(format!("by session {id}"), &title));
         }
-        let notes = match running || self.finished().is_some() {
-            true => Vec::new(),
-            false => vec![Fact::meta("review done", "")],
+        let notes = if running || self.finished().is_some() {
+            Vec::new()
+        } else {
+            vec![Fact::meta("review done", "")]
         };
         (facts, notes)
     }

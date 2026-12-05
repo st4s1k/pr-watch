@@ -13,6 +13,7 @@ use prw_core::store::Connection;
 use prw_core::table::Registry;
 use serde_json::Value;
 
+use crate::standing::Slot;
 use crate::ticketrun::TicketRun;
 use crate::{
     Answer, AutoFix, Claims, CommentSeen, Dialog, Error, Moves, MySession, Others, Round,
@@ -77,6 +78,17 @@ impl Press<'_> {
             reg,
             now,
         };
+        let claims = Claims {
+            state_dir,
+            sessions,
+            programs,
+            claude,
+            notifier,
+            jira: jira_ok,
+            git,
+            branches,
+            reads,
+        };
         match button {
             TicketButton::Start { key, full } => story.start(conn, key, version, full),
             TicketButton::Build(key) => story.build_it(conn, key, version),
@@ -94,7 +106,14 @@ impl Press<'_> {
             .start(reg, conn, key, now),
             TicketButton::Auto { key, on } => AutoFix::flip(conn, key, on),
             TicketButton::JiraMove { key, point, yes } => {
-                match (Moves { state_dir }).answer(reg, conn, jira, key, point, yes) {
+                match (Moves { state_dir }).answer(
+                    reg,
+                    conn,
+                    jira,
+                    &claims,
+                    Slot { key, point },
+                    yes,
+                ) {
                     (true, line) => Ok(line),
                     (false, line) => Err(Error::Refused(line)),
                 }
@@ -104,18 +123,7 @@ impl Press<'_> {
             }
             TicketButton::Mark { key, marks } => Round::press(reg, conn, &run, key, &marks, now),
             TicketButton::Choose { key, asked } => Dialog::choose(sessions, conn, key, &asked),
-            TicketButton::Unclaim(key) => Claims {
-                state_dir,
-                sessions,
-                programs,
-                claude,
-                notifier,
-                jira: jira_ok,
-                git,
-                branches,
-                reads,
-            }
-            .unclaim(reg, conn, key, now),
+            TicketButton::Unclaim(key) => claims.unclaim(reg, conn, key, now),
             TicketButton::Decision { key, text, link } => {
                 Others { key }.decision(conn, text, link, now)
             }

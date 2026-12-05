@@ -356,7 +356,9 @@ fn a_session_links_a_missing_session_only_skill_from_release_and_starts() {
         .once()
         .returning(|_, _, _, _| Ok(()));
     let programs = MockPrograms::new();
-    let launcher = Launcher::of(&world.state, &sessions, &programs);
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
+    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier, None);
     let work_dir = world.dir.join("work");
     let job = Job {
         kind: Kind::Local,
@@ -383,7 +385,9 @@ fn a_session_whose_release_lacks_its_session_only_skill_still_returns_skill_miss
     let world = SessionWorld::new("still-missing");
     let sessions = MockSessions::new();
     let programs = MockPrograms::new();
-    let launcher = Launcher::of(&world.state, &sessions, &programs);
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
+    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier, None);
     let work_dir = world.dir.join("work");
     let job = Job {
         kind: Kind::Local,

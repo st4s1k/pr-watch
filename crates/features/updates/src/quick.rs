@@ -60,14 +60,12 @@ pub(crate) struct Quick<'a> {
 }
 
 impl Quick<'_> {
-    #[allow(clippy::disallowed_methods)]
     pub fn mark() {
         if let Ok(mut last) = LAST.lock() {
-            *last = Some((clock::now(), Instant::now()));
+            *last = Some((clock::now(), clock::begin()));
         }
     }
 
-    #[allow(clippy::disallowed_methods)]
     pub fn run(&self, interval: i64) -> bool {
         {
             let Ok(mut last) = LAST.lock() else {
@@ -79,7 +77,7 @@ impl Quick<'_> {
             if !time::quick_due(interval, since, slept) {
                 return false;
             }
-            *last = Some((wall, Instant::now()));
+            *last = Some((wall, clock::begin()));
         }
         let Some((host, repo)) = self.here.upstream(self.git) else {
             return false;

@@ -38,7 +38,7 @@ fn github_and_git_are_retried_until_found_and_then_cached() {
         Box::new(move || {
             gh_calls_in.fetch_add(1, Ordering::SeqCst);
             if gh_ready_in.load(Ordering::SeqCst) {
-                Github::find()
+                GhCli::find()
             } else {
                 Err(GithubError::NoGh)
             }

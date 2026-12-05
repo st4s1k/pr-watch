@@ -97,7 +97,6 @@ impl Seen {
             .collect())
     }
 
-    #[allow(clippy::disallowed_methods)]
     pub fn kept(host: &str, account: &dyn Account) -> Result<Arc<Vec<Seen>>, Error> {
         let held = || {
             REMEMBERED
@@ -110,9 +109,10 @@ impl Seen {
             }
         }
         let list = Arc::new(Seen::of_host(account, host)?);
-        held()
-            .get_or_insert_with(HashMap::new)
-            .insert(host.to_string(), (Instant::now(), Arc::clone(&list)));
+        held().get_or_insert_with(HashMap::new).insert(
+            host.to_string(),
+            (prw_core::clock::begin(), Arc::clone(&list)),
+        );
         Ok(list)
     }
 

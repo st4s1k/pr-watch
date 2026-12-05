@@ -2,12 +2,15 @@
 # Each stray has an allow line, and the `reason` of its method below names the item that removes it.
 # `core` and the test kit own the outside world.
 disallowed-methods = [
-    { path = "prw_core::gh::Gh::find", reason = "GitHub is owned by the `Github` type in core" },
-    { path = "std::process::Command::new", reason = "programs start in core only (no owner item yet)" },
-    { path = "std::time::SystemTime::now", reason = "the clock is owned by `Clock` in core (item app-root)" },
-    { path = "std::time::Instant::now", reason = "the clock is owned by `Clock` in core (item app-root)" },
-    { path = "chrono::Utc::now", reason = "the clock is owned by `Clock` in core (item app-root)" },
-    { path = "chrono::Local::now", reason = "the clock is owned by `Clock` in core (item app-root)" },
+    { path = "prw_core::gh::Gh::find", reason = "GitHub is owned by the `GhCli` type in core" },
+    { path = "prw_core::github::GhCli::find", reason = "adapters are built once in App (crates/prw/src/adapters.rs) and passed through traits" },
+    { path = "prw_core::gitcli::GitCli::find", reason = "adapters are built once in App (crates/prw/src/adapters.rs) and passed through traits" },
+    { path = "prw_core::jira::Jira::open", reason = "adapters are built once in App (crates/prw/src/adapters.rs) and passed through traits" },
+    { path = "std::process::Command::new", reason = "programs start in core only" },
+    { path = "std::time::SystemTime::now", reason = "the clock is owned by `Clock` in core" },
+    { path = "std::time::Instant::now", reason = "the clock is owned by `Clock` in core" },
+    { path = "chrono::Utc::now", reason = "the clock is owned by `Clock` in core" },
+    { path = "chrono::Local::now", reason = "the clock is owned by `Clock` in core" },
 ]
 
 allow-unwrap-in-tests = true

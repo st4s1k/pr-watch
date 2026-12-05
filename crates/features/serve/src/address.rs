@@ -1,6 +1,6 @@
 use std::fmt::Write as _;
 use std::net::SocketAddr;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use prw_core::keep;
 use prw_core::store::Connection;
@@ -40,12 +40,11 @@ impl<'a> Address<'a> {
         Ok(token)
     }
 
-    #[allow(clippy::disallowed_methods)]
     pub async fn bind(&mut self) -> Result<TcpListener, Failure> {
         let saved: Option<u16> = keep::Keep::on(self.0)
             .serve_get("port")?
             .and_then(|port| port.parse().ok());
-        let ends = Instant::now() + wait();
+        let began = prw_core::clock::begin();
         loop {
             match TcpListener::bind(SocketAddr::from(([127, 0, 0, 1], saved.unwrap_or(0)))).await {
                 Ok(listener) => {
@@ -56,7 +55,7 @@ impl<'a> Address<'a> {
                     keep::Keep::on(self.0).serve_put("port", &port.to_string())?;
                     return Ok(listener);
                 }
-                Err(why) if Instant::now() >= ends => {
+                Err(why) if began.elapsed() >= wait() => {
                     let port = saved.unwrap_or(0);
                     return Err(usage(format!(
                         "port {port} is still taken after {} s ({why}): close what uses it, then start prw serve again",

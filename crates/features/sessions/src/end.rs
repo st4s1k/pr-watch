@@ -109,10 +109,9 @@ impl<'a> End<'a> {
         Images::of(self.state_dir, self.programs).prune();
     }
 
-    #[allow(clippy::disallowed_methods)]
     pub fn wait_gone(&self, id: &str, limit: Duration) {
-        let ends = std::time::Instant::now() + limit;
-        while self.sessions.info(id).is_ok() && std::time::Instant::now() < ends {
+        let began = clock::begin();
+        while self.sessions.info(id).is_ok() && began.elapsed() < limit {
             std::thread::sleep(Duration::from_millis(25));
         }
     }

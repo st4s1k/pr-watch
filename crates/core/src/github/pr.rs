@@ -3,7 +3,7 @@ use serde_json::{json, Value};
 use super::reviews::{Review, ALREADY, NODES};
 use super::threads::THREADS;
 use super::{
-    Edit, Facts, Github, Inline, MergeMethod, PrState, ReviewEvent, Standing, Thread, Why, Wrote,
+    Edit, Facts, GhCli, Inline, MergeMethod, PrState, ReviewEvent, Standing, Thread, Why, Wrote,
     REPLY,
 };
 use crate::footer::Footer;
@@ -12,7 +12,7 @@ use crate::settings::Repo;
 use crate::GithubError as Error;
 
 pub(super) struct GithubPr<'a> {
-    pub(super) github: &'a Github,
+    pub(super) github: &'a GhCli,
     pub(super) repo: &'a Repo,
     pub(super) number: u64,
 }

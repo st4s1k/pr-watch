@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use prw_core::clock;
+use prw_core::clocks::Clock;
 
 use crate::net::Place;
 
@@ -18,28 +18,27 @@ fn shown(age: f64) -> bool {
 }
 
 impl Pause {
-    #[allow(clippy::disallowed_methods)]
-    pub fn begin(since: i64, place: Place) -> Pause {
+    pub fn begin(since: i64, place: Place, clock: &dyn Clock) -> Pause {
         Pause {
             since,
             place,
-            began: Instant::now(),
+            began: clock.begin(),
             told: false,
         }
     }
 
-    pub fn shown(&self) -> bool {
-        shown(clock::elapsed(self.began))
+    pub fn shown(&self, clock: &dyn Clock) -> bool {
+        shown(clock.elapsed(self.began))
     }
 
-    pub fn tell_now(&mut self) -> bool {
-        let tell = self.shown() && !self.told;
+    pub fn tell_now(&mut self, clock: &dyn Clock) -> bool {
+        let tell = self.shown(clock) && !self.told;
         self.told |= tell;
         tell
     }
 
-    pub fn seen(&self) -> Option<(i64, Place)> {
-        self.shown().then_some((self.since, self.place))
+    pub fn seen(&self, clock: &dyn Clock) -> Option<(i64, Place)> {
+        self.shown(clock).then_some((self.since, self.place))
     }
 }
 

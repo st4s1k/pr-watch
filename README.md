@@ -1,12 +1,12 @@
 # PR Watch
 
-**A Mac app that watches your team's pull requests, shows whose move it is, and lets Claude Code review and fix
+**A Mac app that watches your team's pull requests, shows whose move it is, and lets Claude Code or Antigravity review and fix
 them.**
 
 ![PR Watch's main page in the Spring Night theme: your turn first, then a review running, then the author's turn](docs/using/dashboard-all.png)
 
 PR Watch checks your GitHub repos, every minute in the background, even with no window open. It puts your turn first.
-With Claude Code, it also reviews PRs, fixes yours and works on your Jira tickets.
+With Claude Code or Antigravity, it also reviews PRs, fixes yours and works on your Jira tickets.
 
 ## What it does
 
@@ -15,7 +15,7 @@ With Claude Code, it also reviews PRs, fixes yours and works on your Jira ticket
 - Tells you when a PR is opened, pushed or answered.
 
 **Review**
-- Reviews teammates' PRs with Claude Code in your working hours, each step shown live.
+- Reviews teammates' PRs with Claude Code or Antigravity in your working hours, each step shown live.
 - Holds the merge while it reviews, then leaves plain comments; a verdict only where a rule says full.
 
 **My PRs**

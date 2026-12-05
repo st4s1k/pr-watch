@@ -20,7 +20,7 @@ cargo test --doc                       # doctests (nextest runs none)
   `prw` in a sandbox (`crates/testkit`): a temp state folder with a `config.json`, a temp HOME, and a PATH that finds
   only the fakes.
 - **The fakes** are small Rust programs, so they run on Mac, Windows and Linux: `fake-gh` answers from a world the
-  test sets and logs every call (a write is logged, never sent), `fake-claude`, `fake-tmux`, `fake-launchctl`,
+  test sets and logs every call (a write is logged, never sent), `fake-claude`, `fake-agy`, `fake-tmux`, `fake-launchctl`,
   `fake-installer`, `fake-docker`; `FakeJira` is an HTTP server inside the test.
 - **Nothing real**: a test never reaches GitHub, Jira, launchd or the Mac's screen (`code.rs` block `nothing_real`).
 - **The release cut**: `updates.rs` block `release_cut` runs `bin/release.sh` against a local bare remote with a stub `gh`.

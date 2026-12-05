@@ -13,7 +13,7 @@ use crate::statedir::StateDir;
 
 const FILE: &str = "agy-models.json";
 const REFRESH_LIMIT: Duration = Duration::from_secs(20);
-const STALE_AFTER: Duration = Duration::from_secs(24 * 3600);
+const STALE_AFTER: Duration = Duration::from_hours(24);
 
 const CLAUDE_MODELS: [(&str, &str); 4] = [
     ("opus", "Opus"),

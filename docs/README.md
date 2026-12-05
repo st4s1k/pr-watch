@@ -17,9 +17,9 @@ One folder per doc: its text and its pictures. Back to the [README](../README.md
     [Tickets](configuration/tickets/README.md) ·
     [Repos & rules](configuration/repos-and-rules/README.md) ·
     [Jira](configuration/jira/README.md) · [Updates](configuration/updates/README.md) ·
-    [Claude Code](configuration/claude-code/README.md) · [Phone](configuration/phone/README.md) ·
+    [AI provider](configuration/ai-provider/README.md) · [Phone](configuration/phone/README.md) ·
     [Advanced](configuration/advanced/README.md)
-- [Reviews with Claude Code](reviews/README.md): automatic reviews, background sessions, limits, permissions.
+- [Reviews with Claude Code or Antigravity](reviews/README.md): automatic reviews, background sessions, limits, permissions.
 - [How it works](how-it-works/README.md): the watcher, the dashboard, where each file lives, and why it is light.
 - [Troubleshooting](troubleshooting/README.md): not logged in, no notifications, no update, a stuck lock.
 - [Development](development/README.md): the tests, code layout, building, changelog, releases.

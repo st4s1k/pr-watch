@@ -203,6 +203,7 @@ A fact is not run unless the last column says tested.
 | M2: `agy -p "<prompt>" --output-format json --print-timeout 60s --disable-slash-commands --settings '{"trustedWorkspaces":[...],"permissions":{"deny":["command(*)"]}}'` returns JSON with `"response"` and obeys the command deny list. | reference, permissions | tested by the build, 2026-12-05 |
 | `agentapi`: When `ANTIGRAVITY_LS_ADDRESS` is set and `agentapi` is on `PATH`, `Agy::send_message` runs `agentapi send-message <conversationId> <text>`, falling back to the session host otherwise. | messaging | tested by the build, 2026-12-05 |
 | C10: `agy usage --json` returns `{"command":{"data":{"groups":[{"name","description","buckets":[{"id","name","window","remaining_fraction","reset_time"}]}]}}}`. Usage reads these groups into Antigravity meter rows. | usage | tested by the build, 2026-12-05 |
+| C15: Whether a running agy session breaks on `agy update` was not tested (no agy update arrived during the build). No update restart was built for agy. | update | not tested, 2026-12-05 |
 
 ## 3. The blast radius
 
@@ -810,18 +811,18 @@ A skill's text then stays in plain words, and the table says which tool that is.
 | R1 | Rules files: the ticketboard's AGENTS.md, the word table, the memory limits | S | nothing | new, tools lane, docs | yes |
 | R2 | `.agents/skills.json` and the dev skills' frontmatter | S | C13, C14 | new, tools lane, docs | yes |
 | D1 | The six sources, with the Orchestrator and the Gemini By size table | L | nothing | six sources, in flight | no, a build agent has it |
-| A1 | The `Cli` table, the pick in Settings, the record's CLI, the agy launch | L | C3, C7, C8 | app item, part 1 | with care |
-| A2 | The session folder: skills, rules, hooks file | M | A1, C2, C3 | app item, part 2 | with care |
-| A3 | The guard on agy | M | A1, C4, C5, C6 | app item, part 3 | with care |
-| A4 | Events, card states and the agy transcript | L | A2, C9, C11, C12 | app item, part 4 | with care |
+| A1 | The `Cli` table, the pick in Settings, the record's CLI, the agy launch | L | C3, C7, C8 | app item, part 1 (done, 2026-12-05) | with care |
+| A2 | The session folder: skills, rules, hooks file | M | A1, C2, C3 | app item, part 2 (done, 2026-12-05) | with care |
+| A3 | The guard on agy | M | A1, C4, C5, C6 | app item, part 3 (done, 2026-12-05) | with care |
+| A4 | Events, card states and the agy transcript | L | A2, C9, C11, C12 | app item, part 4 (done, 2026-12-05) | with care |
 | K1 | The skills in CLI-neutral words, and the two long skills split | L | nothing | new, app lane, docs | yes |
 | K2 | The ticket skill treats the board's tools as optional | S | nothing | new, app lane, docs. Folds into K1. | yes |
 | D3 | A runner stage on agy gets a guard, no timers, and the right ends | M | C4, C5 | guard, timers, tool list and prompt note done; commit hook strip waits for C1, ends and model rules remain | with care |
-| A5 | Messages, one-shot calls, install and login checks | M | A1, question 6 | app item, part 5 | with care |
-| A6 | Usage: units from agy's transcript, the plan's meters, the limit words | M | A4, C10, question 11 | app item for units. New for the meters. | with care |
+| A5 | Messages, one-shot calls, install and login checks | M | A1, question 6 | app item, part 5 (done, 2026-12-05) | with care |
+| A6 | Usage: units from agy's transcript, the plan's meters, the limit words | M | A4, C10, question 11 | app item, part 6 (done, 2026-12-05) | with care |
 | D4 | The devboard's gate, costs and health for agy | L | C10, question 11 | new, tools lane | with care |
 | D5 | The dev chat in agy, with hooks, dev-guard, agent files and settle without the mod | L | R2, D3, question 10 | new, tools lane | no. It changes the hooks of the session that builds it. |
-| A7 | Words on screen, the update restart, the docs pages | M | A1 to A6 | app item's last part, and its docs | yes for the docs |
+| A7 | Words on screen, the update restart, the docs pages | M | A1 to A6 | app item, part 7 (done, 2026-12-05; C15 not tested, no restart) | yes for the docs |
 | D6 | The devboard's words, setup, check and `dev-tools.md` | M | D1 | new, tools lane | yes for the docs |
 | K3 | The user's own skills for their own agy sessions | S | question 7 | new, app lane | with care |
 
@@ -960,7 +961,7 @@ A split of a skill moves text between files. So K1's build must check what the m
 |---|---|
 | The ticketboard and the ticket-settle mod | A mod has no agy form. |
 | The settle mod of the dev chat | The same. |
-| "Your session" features: the list of your own live sessions, messages to them, "Show waiting PRs when you start Claude" | agy has no list of live sessions and no door for a message. |
+| "Your session" features: the list of your own live sessions, "Show waiting PRs when you start Claude" | agy has no list of live sessions. Messages use `agentapi send-message` when `ANTIGRAVITY_LS_ADDRESS` is set, with terminal typing as fallback. |
 | The cloud build (`claude --cloud`) | A Claude Code feature. |
 | Fable, the Opus keep-going rule, the retry on Opus | Claude models only. |
 | The switch "Permission rules" for your own sessions | It would write the maintainer's own agy file. |

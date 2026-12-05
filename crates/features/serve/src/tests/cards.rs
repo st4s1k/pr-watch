@@ -47,6 +47,34 @@ fn first_seen_single_provider_persists_default_cli_so_later_second_sign_in_keeps
 }
 
 #[test]
+fn first_seen_default_provider_does_not_rewrite_config_until_second_signs_in() {
+    let (state_dir, conn) = world("default-first");
+    fs::write(state_dir.config(), "{}").unwrap();
+
+    let first = CardRoutes::provider_note_for(&state_dir, &conn, &["claude"], &|value| {
+        Keep::on(&conn).serve_put("providers_seen", value).unwrap();
+    });
+    assert_eq!(first, Value::Null);
+    assert_eq!(fs::read_to_string(state_dir.config()).unwrap(), "{}");
+
+    let second = CardRoutes::provider_note_for(&state_dir, &conn, &["claude", "agy"], &|value| {
+        Keep::on(&conn).serve_put("providers_seen", value).unwrap();
+    });
+    assert_eq!(
+        second,
+        json!({"other": "Antigravity", "default": "Claude Code"})
+    );
+    assert_eq!(
+        Settings::of(&state_dir)
+            .setting("sessions")
+            .get("cli")
+            .and_then(Value::as_str),
+        Some("claude")
+    );
+    let _ = fs::remove_dir_all(&state_dir);
+}
+
+#[test]
 fn both_signed_in_on_first_run_does_not_persist_default_cli() {
     let (state_dir, conn) = world("both-first");
     fs::write(state_dir.config(), "{}").unwrap();

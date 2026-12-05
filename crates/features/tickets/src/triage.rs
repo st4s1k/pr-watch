@@ -296,9 +296,16 @@ impl Triage {
             "",
             Kind::Plan,
         );
-        let active =
-            prw_sessions::handover::Handover::before_start(conn, state_dir, pick, Kind::Plan, now)
-                .ok();
+        let active = prw_sessions::handover::Handover::before_start(
+            conn,
+            state_dir,
+            pick,
+            Kind::Plan,
+            now,
+            claude,
+            notifier,
+        )
+        .ok();
         let rows = read::all(data);
         let answers = Self::kept(conn);
         let next = active.and_then(|active_pick| {

@@ -1,7 +1,7 @@
-# Reviews with Claude Code
+# Reviews with Claude Code or Antigravity
 
 Automatic reviews (optional): the skills, background sessions, a session you open, the limits and the permission rules.
-Back to the [README](../../README.md).
+Pick Claude Code or Antigravity in **Settings → AI provider** (`Sessions run on`). Back to the [README](../../README.md).
 
 **Run `prw install` in your own terminal**, not from inside a coding-agent session: in auto mode Claude Code refuses
 to install background jobs ("Unauthorized Persistence").

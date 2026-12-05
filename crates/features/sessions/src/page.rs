@@ -1,5 +1,5 @@
 use crate::Error;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use prw_core::action::ButtonWord;
 use prw_core::clock;
@@ -397,13 +397,12 @@ impl Page {
 
     fn chain_of(records: &[Record], leaf: &Record) -> Vec<Value> {
         let mut chain = Vec::new();
-        let mut seen = Vec::new();
+        let mut seen = HashSet::new();
         let mut current = Some(leaf);
         while let Some(record) = current {
-            if seen.iter().any(|id| *id == record.id.as_str()) {
+            if !seen.insert(record.id.as_str()) {
                 break;
             }
-            seen.push(record.id.as_str());
             chain.push(json!({
                 "id": record.id,
                 "cli": record.cli.word(),

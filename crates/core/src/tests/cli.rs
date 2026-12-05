@@ -104,7 +104,7 @@ fn all_any_and_duplicate_rules_are_refused() {
         },
         ProviderRule {
             repo: "ORDERS".into(),
-            author: "".into(),
+            author: String::new(),
             session: "Review".into(),
             cli: "claude".into(),
             ..ProviderRule::default()
@@ -138,7 +138,7 @@ fn default_picks_first_signed_in_provider_and_falls_back_when_rule_signed_out() 
         cli == Cli::Claude
     });
     assert_eq!(fallback.cli, Cli::Claude);
-    assert!(fallback.model.is_empty());
+    assert_eq!(fallback.model, "");
     assert!(fallback.why.contains("Antigravity is signed out"));
 }
 

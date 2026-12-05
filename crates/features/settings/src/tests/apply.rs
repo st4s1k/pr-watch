@@ -167,10 +167,7 @@ fn a_pick_of_the_table_takes_one_of_its_choices_and_empty_clears_it() {
         json!("opus")
     );
     let done = set_part(&state_dir, key, &json!("gpt"));
-    assert_eq!(
-        done["errors"][key],
-        json!("one of default, opus, fable, sonnet or haiku")
-    );
+    assert_eq!(done["errors"][key], json!("a model from the list"));
     assert_eq!(
         saved(&state_dir)["auto_review"]["models"]["full"]["model"],
         json!("opus")

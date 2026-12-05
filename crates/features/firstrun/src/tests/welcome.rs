@@ -36,8 +36,7 @@ fn missing(items: Vec<Item>, watched: usize, jira_wants_login: bool) -> Missing 
         watched,
         jira_wants_login,
         github_gone: false,
-        provider_pick: false,
-        no_provider: false,
+        provider: crate::providerprompt::ProviderPrompt::Ready,
     }
 }
 
@@ -232,7 +231,7 @@ fn a_jira_site_has_its_row_only_while_no_login_is_saved() {
 #[test]
 fn both_signed_in_and_unset_gives_the_default_provider_pick_row() {
     let pick = Missing {
-        provider_pick: true,
+        provider: crate::providerprompt::ProviderPrompt::Pick,
         ..missing(ready(), 0, false)
     };
     let shown = rows(&pick);
@@ -245,7 +244,7 @@ fn both_signed_in_and_unset_gives_the_default_provider_pick_row() {
 #[test]
 fn neither_signed_in_gives_a_row_to_open_ai_provider_settings() {
     let none = Missing {
-        no_provider: true,
+        provider: crate::providerprompt::ProviderPrompt::None,
         ..missing(ready(), 0, false)
     };
     let shown = rows(&none);

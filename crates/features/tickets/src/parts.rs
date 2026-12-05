@@ -264,8 +264,13 @@ impl Parts<'_> {
             if now.built || !BUILDING.contains(&step.as_str()) {
                 continue;
             }
-            let text =
-                Ticket::with_base_line(self.state_dir, conn, self.git, &session.key, &build_it(session.cli));
+            let text = Ticket::with_base_line(
+                self.state_dir,
+                conn,
+                self.git,
+                &session.key,
+                &build_it(session.cli),
+            );
             match self.sessions.send(&session.host, &text) {
                 Ok(()) => {
                     now.built = true;

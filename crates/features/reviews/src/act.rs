@@ -10,7 +10,6 @@ use prw_core::prkey::PrKey;
 use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
-use prw_core::session::env;
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::table::Who;
@@ -92,7 +91,17 @@ impl Act {
         }
         let done = close
             .run(ctx)
-            .and_then(|()| Self::settle(ctx, state_dir, parts.sessions, parts.programs, parts.jira))
+            .and_then(|()| {
+                Self::settle(
+                    ctx,
+                    state_dir,
+                    parts.sessions,
+                    parts.programs,
+                    parts.claude,
+                    parts.notifier,
+                    parts.jira,
+                )
+            })
             .and_then(|()| TicketPrint::of(parts.jira).watch(ctx))
             .and_then(|()| RefsChange::watch(ctx, state_dir, parts.git))
             .and_then(|()| TextPass::watch(ctx))
@@ -146,11 +155,21 @@ impl Act {
         state_dir: &StateDir,
         sessions: &dyn Sessions,
         programs: &dyn Programs,
+        claude: &dyn ClaudeLink,
+        notifier: &dyn Notifier,
         jira: Option<&dyn JiraRest>,
     ) -> Result<(), Failure> {
         let _ = End::of(state_dir, sessions, programs, jira).reap(ctx.conn);
         let hung = Hung::of(state_dir, sessions, programs);
-        PlanLimit::run(ctx, state_dir, &Screen::of(sessions), &hung)?;
+        PlanLimit::run(
+            ctx,
+            state_dir,
+            &Screen::of(sessions),
+            &hung,
+            claude,
+            notifier,
+            jira,
+        )?;
         hung.run(ctx)?;
         for state in ["running", "paused"] {
             for key in ReviewPass::keys_in(ctx, state)? {

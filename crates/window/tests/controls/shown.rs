@@ -102,6 +102,7 @@ impl Shown {
     fn said(outside: &Outside) -> Option<String> {
         match outside {
             Outside::Pane(pane) => Some(format!("the window shows {}", pane.title())),
+            Outside::Settings(_) => Some("the window shows Settings".into()),
             Outside::Quit => Some("PR Watch quits".into()),
             Outside::Update => Some("the window shows Update available".into()),
             Outside::CheckNow | Outside::Url(_) => None,

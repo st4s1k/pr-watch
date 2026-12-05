@@ -59,7 +59,7 @@ fn agy_start_records_conversation_id_and_sets_working() {
     let state_dir = StateDir::new(&dir.0);
     insert_agy(&state_dir, "orders-1-review", Kind::Review, "", "/work");
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
-    let event = Event::of(&state_dir, &sessions, &programs, "orders-1-review");
+    let event = Event::of(&state_dir, &sessions, &programs, None, "orders-1-review");
     let out = event
         .apply("start", &json!({"conversationId": "conv-abc"}).to_string())
         .unwrap();
@@ -77,7 +77,7 @@ fn agy_stop_with_fully_idle_false_stays_working() {
     let state_dir = StateDir::new(&dir.0);
     insert_agy(&state_dir, "orders-2-review", Kind::Review, "", "/work");
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
-    let event = Event::of(&state_dir, &sessions, &programs, "orders-2-review");
+    let event = Event::of(&state_dir, &sessions, &programs, None, "orders-2-review");
     event
         .apply("start", &json!({"conversationId": "conv-2"}).to_string())
         .unwrap();
@@ -102,7 +102,7 @@ fn agy_stop_with_fully_idle_true_sets_idle_and_reads_last_answer() {
     .unwrap();
     insert_agy(&state_dir, "orders-3-review", Kind::Review, "", "/work");
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
-    let event = Event::of(&state_dir, &sessions, &programs, "orders-3-review");
+    let event = Event::of(&state_dir, &sessions, &programs, None, "orders-3-review");
     event
         .apply("start", &json!({"conversationId": "conv-3"}).to_string())
         .unwrap();
@@ -138,7 +138,7 @@ fn agy_stop_with_reply_owed_returns_continue_and_respects_continuation_active() 
     drop(conn);
 
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
-    let event = Event::of(&state_dir, &sessions, &programs, "chat-1");
+    let event = Event::of(&state_dir, &sessions, &programs, None, "chat-1");
     let out = event
         .apply(
             "stop",
@@ -169,7 +169,7 @@ fn agy_ask_stores_question_and_tool_or_prompt_clears_it() {
     let state_dir = StateDir::new(&dir.0);
     insert_agy(&state_dir, "plan-1", Kind::Plan, "T-1", "/work");
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
-    let event = Event::of(&state_dir, &sessions, &programs, "plan-1");
+    let event = Event::of(&state_dir, &sessions, &programs, None, "plan-1");
     let out = event
         .apply(
             "ask",
@@ -212,7 +212,7 @@ fn agy_tool_sets_doing_line_and_records_review_done() {
     let state_dir = StateDir::new(&dir.0);
     insert_agy(&state_dir, "orders-4-review", Kind::Review, "", "/work");
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
-    let event = Event::of(&state_dir, &sessions, &programs, "orders-4-review");
+    let event = Event::of(&state_dir, &sessions, &programs, None, "orders-4-review");
     let out = event
         .apply(
             "tool",
@@ -241,7 +241,7 @@ fn agy_start_clears_a_stale_asking_note() {
     let state_dir = StateDir::new(&dir.0);
     insert_agy(&state_dir, "plan-2", Kind::Plan, "T-2", "/work");
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
-    let event = Event::of(&state_dir, &sessions, &programs, "plan-2");
+    let event = Event::of(&state_dir, &sessions, &programs, None, "plan-2");
     event
         .apply(
             "ask",

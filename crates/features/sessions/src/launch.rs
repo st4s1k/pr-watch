@@ -94,7 +94,19 @@ impl<'a> Launcher<'a> {
         .resume_with(id, input)
     }
 
-    fn end(&self) -> End<'a> {
+    pub(crate) fn state_dir(&self) -> &'a StateDir {
+        self.state_dir
+    }
+
+    pub(crate) fn claude(&self) -> Option<&'a dyn ClaudeLink> {
+        self.claude
+    }
+
+    pub(crate) fn notifier(&self) -> Option<&'a dyn Notifier> {
+        self.notifier
+    }
+
+    pub(crate) fn end(&self) -> End<'a> {
         End::of(self.state_dir, self.sessions, self.programs, self.jira)
     }
 
@@ -134,7 +146,19 @@ impl<'a> Launcher<'a> {
         SessionFolder::sweep(state_dir, &conn);
         let settings = Settings::of(state_dir);
         let pick = Pick::for_state(state_dir, &settings, job.repo, job.author, job.kind);
-        let pick = Handover::before_start(&mut conn, state_dir, pick, job.kind, clock::now())?;
+        let pick = if let (Some(claude), Some(notifier)) = (self.claude, self.notifier) {
+            Handover::before_start(
+                &mut conn,
+                state_dir,
+                pick,
+                job.kind,
+                clock::now(),
+                claude,
+                notifier,
+            )?
+        } else {
+            pick
+        };
         let from_same = match from {
             Some(conv) => match Record::of_conversation(&conn, conv)? {
                 Some(existing) if existing.cli != pick.cli => None,

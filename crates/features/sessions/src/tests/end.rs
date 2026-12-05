@@ -352,7 +352,7 @@ fn an_agy_session_whose_window_closed_is_ended() {
         .expect_info()
         .returning(|id| Err(ClientError::NotRunning(id.to_string())));
     std::env::set_var("PRW_NOW", (began + 10).to_string());
-    End::of(&state_dir, &sessions, &quiet_docker())
+    End::of(&state_dir, &sessions, &quiet_docker(), None)
         .reap(&mut conn)
         .unwrap();
 
@@ -399,7 +399,7 @@ fn closing_or_reaping_a_session_clears_its_asking_note() {
     sessions
         .expect_info()
         .returning(|id| Err(ClientError::NotRunning(id.to_string())));
-    End::of(&state_dir, &sessions, &quiet_docker())
+    End::of(&state_dir, &sessions, &quiet_docker(), None)
         .close(&mut conn, &closed)
         .unwrap();
     assert!(keep::Keep::on(&conn)
@@ -411,7 +411,7 @@ fn closing_or_reaping_a_session_clears_its_asking_note() {
     let host_gone = FakeHost::new(&[]);
     *host_gone.running.borrow_mut() = false;
     std::env::set_var("PRW_NOW", (began + 10).to_string());
-    End::of(&state_dir, &MockSessions::new(), &quiet_docker())
+    End::of(&state_dir, &MockSessions::new(), &quiet_docker(), None)
         .reap_with(&mut conn, &host_gone)
         .unwrap();
     assert!(keep::Keep::on(&conn)
@@ -422,7 +422,7 @@ fn closing_or_reaping_a_session_clears_its_asking_note() {
     put_agy(&mut conn, "T-12-plan");
     let host_live = FakeHost::new(&[]);
     std::env::set_var("PRW_NOW", (began + 100_000).to_string());
-    End::of(&state_dir, &MockSessions::new(), &quiet_docker())
+    End::of(&state_dir, &MockSessions::new(), &quiet_docker(), None)
         .reap_with(&mut conn, &host_live)
         .unwrap();
     assert!(keep::Keep::on(&conn)

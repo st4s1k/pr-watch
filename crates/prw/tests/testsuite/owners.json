@@ -191,7 +191,7 @@
     },
     "tickets": {
       "contains_as_str": 9,
-      "match_as_str": 5
+      "match_as_str": 4
     },
     "updates": {
       "contains_as_str": 1

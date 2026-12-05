@@ -230,7 +230,14 @@ fn handover_limited_does_not_write_plan_until_when_continuation_cannot_start() {
     let prev_home = std::env::var_os("HOME");
     std::env::set_var("HOME", &home);
 
-    let lines = Check::handover_limited(&state_dir, &mut conn, 1_000_000);
+    let lines = Check::handover_limited(
+        &state_dir,
+        &mut conn,
+        &prw_core::claudelink::MockClaudeLink::new(),
+        &prw_core::notifier::MockNotifier::new(),
+        None,
+        1_000_000,
+    );
 
     match prev_home {
         Some(v) => std::env::set_var("HOME", v),

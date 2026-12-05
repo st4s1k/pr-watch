@@ -26,7 +26,7 @@ key in `config.json`, its default and its rule.
   team presets.
 - [Jira](jira/README.md): the Jira site, your login and your team.
 - [Updates](updates/README.md): automatic updates, What's new, how often it looks.
-- [Claude Code](claude-code/README.md): the review skills, the waiting PRs in your own sessions, the ticket-workflow
+- [AI provider](ai-provider/README.md): the provider, provider rules, usage fallback, the review skills, waiting PRs, the ticket-workflow
   skill, your instructions, permission rules.
 - [Phone](phone/README.md): open the dashboard on your phone, on the same Wi-Fi.
 - [Advanced](advanced/README.md): the update branch.
@@ -104,7 +104,7 @@ in seconds.
 | `repos`, `reference_repos`, `rules`, `groups` | [Repos & rules](repos-and-rules/README.md) |
 | `jira_site`, `jira_team` | [Jira](jira/README.md) |
 | `auto_update`, `update_beta`, `update_show_whats_new`, `update_check_interval` | [Updates](updates/README.md) |
-| `session_list` | [Claude Code](claude-code/README.md) |
+| `sessions`, `session_list` | [AI provider](ai-provider/README.md) |
 | `phone_access` | [Phone](phone/README.md) |
 | `update_branch` | [Advanced](advanced/README.md) |
 

@@ -186,7 +186,7 @@ impl<'a> Event<'a> {
                 .filter(|s| !s.is_empty())
                 .map_or_else(|| format!("ask-{at}"), String::from);
             let note = json!({"id": ask_id, "args": hook["toolCall"]["args"]});
-            keep::Keep::on(&mut conn).note_put(ASKING, id, &note.to_string())?;
+            keep::Keep::on(&conn).note_put(ASKING, id, &note.to_string())?;
             return Ok(match session.cli {
                 Cli::Agy => "{\"decision\":\"allow\"}\n".into(),
                 Cli::Claude => format!("{id}: ask\n"),
@@ -196,12 +196,12 @@ impl<'a> Event<'a> {
             return Ok("{}\n".into());
         }
         if word == "stop" {
-            let owed = if !Transcript::owed(&session, &hook).is_empty() {
-                Some(Error::SayFirst)
-            } else {
+            let owed = if Transcript::owed(&session, &hook).is_empty() {
                 unanswered::Unanswered::new(&conn, &session, &hook)
                     .owed()
                     .map(Error::SayInChat)
+            } else {
+                Some(Error::SayFirst)
             };
             if let Some(why) = owed {
                 return match session.cli {

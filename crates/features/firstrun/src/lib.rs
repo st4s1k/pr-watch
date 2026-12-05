@@ -2,6 +2,7 @@ pub mod before;
 pub mod checkline;
 pub mod error;
 pub mod login;
+pub mod providerprompt;
 pub mod repos;
 pub mod reviewskills;
 pub mod start;

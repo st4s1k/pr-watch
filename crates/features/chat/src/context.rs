@@ -1,6 +1,8 @@
 use prw_core::action::Steer;
 use prw_core::chat::Chat;
+use prw_core::cli::pick::Pick;
 use prw_core::config::Settings;
+use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use serde_json::Value;
 
@@ -14,8 +16,8 @@ const LONGEST_LINE: usize = 800;
 const ONLY_THE_CHAT: &str = "You talk to your user only through the chat: they read what you send with `prw chat {id} say`. \
 Nothing else shows in the chat: what you only think or print in your window is not seen.\n";
 
-const THE_CHAT: &str = "This is PR Watch's chat {id}. You are your user's own Claude session here, as in any other session: you run any command and read anything, and nothing in the chat is guarded or filtered. Your user decides with you what happens.\n\
-PR Watch is the Mac app this chat belongs to. It watches your user's GitHub repos, shows whose move each pull request is, and runs Claude Code sessions that review PRs, fix your user's own and work on their Jira tickets.\n\
+const THE_CHAT: &str = "This is PR Watch's chat {id}. You are your user's own {cli} session here, as in any other session: you run any command and read anything, and nothing in the chat is guarded or filtered. Your user decides with you what happens.\n\
+PR Watch is the Mac app this chat belongs to. It watches your user's GitHub repos, shows whose move each pull request is, and runs coding-agent sessions that review PRs, fix your user's own and work on their Jira tickets.\n\
 The chat started on {start}. That is where it began; it is not its limit, and your user may ask for anything the app knows.\n\
 Words of `prw` that help, as advice:\n\
 - `prw chat {id} say|ask|changed|working \"<text>\"`: `say` shows a message, `ask` a question your user answers in the chat, `changed` a line saying what you changed, `working` a line while you work. `prw chat {id}` alone prints its flags.\n\
@@ -37,11 +39,21 @@ Jira site: {site}; team: {team}; repos: {repos}.\n{extra}";
 pub(crate) struct Context<'a> {
     state_dir: &'a StateDir,
     chat: &'a Chat,
+    repo: &'a str,
 }
 
 impl<'a> Context<'a> {
     pub(crate) fn of(state_dir: &'a StateDir, chat: &'a Chat) -> Self {
-        Self { state_dir, chat }
+        Self {
+            state_dir,
+            chat,
+            repo: "",
+        }
+    }
+
+    #[must_use]
+    pub(crate) fn for_repo(self, repo: &'a str) -> Self {
+        Self { repo, ..self }
     }
 
     fn so_far(messages: &[Value]) -> String {
@@ -119,8 +131,22 @@ impl<'a> Context<'a> {
         let about = chat.args["about"].as_str().map_or(String::new(), |about| {
             format!("What it is about: {about}\n")
         });
+        let repo = if !self.repo.is_empty() {
+            self.repo
+        } else if let Some(repo) = chat.args["repo"].as_str() {
+            repo
+        } else {
+            chat.args["pr"]
+                .as_str()
+                .and_then(|pr| pr.split_once('#').map(|(repo, _)| repo))
+                .unwrap_or("")
+        };
+        let cli = Pick::for_state(self.state_dir, &settings, repo, "", Kind::Chat)
+            .cli
+            .name();
         let first = format!("{ONLY_THE_CHAT}{THE_CHAT}")
             .replace("{moves}", &Steer::lines())
+            .replace("{cli}", cli)
             .replace("{id}", &chat.id)
             .replace("{start}", &Self::start_of(chat))
             .replace("{site}", &value("jira_site"))

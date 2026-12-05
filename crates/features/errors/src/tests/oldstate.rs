@@ -1,20 +1,7 @@
 use super::*;
-use std::cell::RefCell;
+use prw_core::programs::MockPrograms;
 use std::fs;
-
-struct Asked {
-    said: String,
-    asks: RefCell<Vec<Vec<String>>>,
-}
-
-impl Lister for Asked {
-    fn ask(&self, program: &str, args: &[&str]) -> String {
-        let mut ask = vec![program.to_string()];
-        ask.extend(args.iter().map(ToString::to_string));
-        self.asks.borrow_mut().push(ask);
-        self.said.clone()
-    }
-}
+use std::sync::{Arc, Mutex};
 
 struct Home {
     folder: PathBuf,
@@ -58,22 +45,24 @@ impl Home {
 fn the_old_folder_check_reads_no_other_apps_open_files() {
     let home = Home::new("scan");
     home.old();
-    let asked = Asked {
-        said: String::new(),
-        asks: RefCell::new(Vec::new()),
-    };
+    let asks: Arc<Mutex<Vec<Vec<String>>>> = Arc::new(Mutex::new(Vec::new()));
+    let seen = Arc::clone(&asks);
+    let mut programs = MockPrograms::new();
+    programs.expect_ps().returning(move |args| {
+        seen.lock().unwrap().push(args.to_vec());
+        Ok(String::new())
+    });
     let old = OldState {
         state_dir: &home.state,
         home: Some(home.folder.clone()),
-        lister: &asked,
+        programs: &programs,
     };
     for folder in old.old_folders() {
         old.name(&folder);
     }
-    let asks = asked.asks.into_inner();
+    let asks = asks.lock().unwrap();
     assert!(!asks.is_empty(), "the old folder was not looked at");
-    for ask in &asks {
-        assert_ne!(ask[0], "lsof", "{ask:?} reads every app's open files");
+    for ask in asks.iter() {
         for root in home.protected() {
             assert!(
                 !ask.iter().any(|arg| Path::new(arg) == root),
@@ -89,17 +78,16 @@ fn the_old_folder_check_reads_no_other_apps_open_files() {
 fn a_program_whose_command_names_the_old_folder_still_uses_it() {
     let home = Home::new("named");
     let folder = home.old();
-    let asked = Asked {
-        said: format!(
-            "  41 /Applications/Docker.app/com.docker.backend --mount src={}\n  42 /bin/zsh\n",
-            folder.display()
-        ),
-        asks: RefCell::new(Vec::new()),
-    };
+    let said = format!(
+        "  41 /Applications/Docker.app/com.docker.backend --mount src={}\n  42 /bin/zsh\n",
+        folder.display()
+    );
+    let mut programs = MockPrograms::new();
+    programs.expect_ps().returning(move |_| Ok(said.clone()));
     let old = OldState {
         state_dir: &home.state,
         home: Some(home.folder.clone()),
-        lister: &asked,
+        programs: &programs,
     };
     assert_eq!(
         old.users(&folder.display().to_string()),

@@ -1,11 +1,11 @@
-mod act;
+pub mod act;
 mod ask;
 pub mod autofix;
 pub mod claim;
 pub mod comments;
 mod error;
 mod finding;
-mod fixes;
+pub mod fixes;
 pub mod hand;
 pub mod holder;
 pub mod items;
@@ -22,8 +22,10 @@ pub mod taken;
 pub mod thread;
 pub mod unblocked;
 
-pub use act::register;
+pub use act::Act;
 pub use error::Error;
+pub use fixes::Fixes;
+pub use holder::Held;
 
 #[cfg(test)]
 #[path = "tests/world.rs"]

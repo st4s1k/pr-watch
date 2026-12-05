@@ -3,10 +3,14 @@ use prw_core::config::Settings;
 use std::path::Path;
 
 use prw_core::git::{said, Git};
+use prw_core::jirarest::JiraRest;
 use prw_core::log;
 use prw_core::pass::Pass;
 use prw_core::prkey::PrKey;
+use prw_core::programs::Programs;
 use prw_core::session::Kind;
+use prw_core::sessions::Sessions;
+use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
 use prw_core::GitError;
 use rusqlite::{params, OptionalExtension, Row};
@@ -91,7 +95,10 @@ impl Record {
 
     pub fn go_on(
         &self,
-        launcher: &Launcher,
+        state_dir: &StateDir,
+        sessions: &dyn Sessions,
+        programs: &dyn Programs,
+        jira: Option<&dyn JiraRest>,
         git: Result<&dyn Git, &GitError>,
         text: &str,
     ) -> Result<(), Error> {
@@ -107,7 +114,7 @@ impl Record {
                 ));
             }
         }
-        launcher.resume_with(&self.id, text)
+        Launcher::resume_only(state_dir, sessions, programs, jira, &self.id, text)
     }
 
     fn repo_of_ticket_folder<'a>(folder: &'a str, key: &str) -> &'a str {

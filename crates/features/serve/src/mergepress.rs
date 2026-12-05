@@ -3,6 +3,7 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
+use prw_core::branches::Branches;
 use prw_core::config::Settings;
 use prw_core::github::Github;
 use prw_core::prwrites::PrWrites;
@@ -35,13 +36,23 @@ const PRESSES: [(&str, Press); 8] = [
         Branch::remove(ctx, request)
     }),
     ("/api/merged/branch", |ctx, _, request| {
-        Branch::branch(ctx, request)
+        let github = Github::find().map_err(|why| why.to_string());
+        let branches = github
+            .as_ref()
+            .map(|gh| gh as &dyn Branches)
+            .map_err(String::as_str);
+        Branch::branch(ctx, request, branches)
     }),
     ("/api/merged/clear", |ctx, _, request| {
         Branch::clear(ctx, request)
     }),
     ("/api/merged/branches", |ctx, _, request| {
-        Branch::branches(ctx, request)
+        let github = Github::find().map_err(|why| why.to_string());
+        let branches = github
+            .as_ref()
+            .map(|gh| gh as &dyn Branches)
+            .map_err(String::as_str);
+        Branch::branches(ctx, request, branches)
     }),
 ];
 

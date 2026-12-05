@@ -1,11 +1,6 @@
 use prw_core::action::{Parsed, Watch, WatchMove};
-use prw_core::claudecli::ClaudeCli;
-use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
-use prw_core::notify::HostNotifier;
+use prw_core::jirarest::JiraRest;
 use prw_core::prkey::PrKey;
-use prw_core::programs::HostPrograms;
-use prw_core::session::sessionhost::SessionHost;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Failure, Reply};
@@ -29,7 +24,6 @@ const PR_WORDS: &str = "log, note, your-call, unblock, give-up-rebase and review
 pub struct WatchWords<'a> {
     app: &'a App,
     state_dir: &'a StateDir,
-    sessions: SessionHost<'a>,
     conn: store::Connection,
 }
 
@@ -38,7 +32,6 @@ impl WatchWords<'_> {
         Ok(WatchWords {
             app,
             state_dir: app.state_dir(),
-            sessions: SessionHost::new(app.state_dir()),
             conn: app.open()?,
         })
     }
@@ -69,6 +62,9 @@ impl WatchWords<'_> {
             return Ok(format!("{key}: Your call\n"));
         }
         let mut ctx = self.app.ctx(&mut self.conn);
+        let adapters = self.app.adapters();
+        let git = adapters.git_or().map_err(usage)?;
+        let branches = adapters.branches_or().map_err(usage)?;
         let sent = YourCall {
             key,
             job: "",
@@ -76,7 +72,7 @@ impl WatchWords<'_> {
             because: line,
             moves: true,
         }
-        .send(&mut ctx)?;
+        .send(&mut ctx, git, branches)?;
         Ok(format!("{key}: {}\n", sent.why))
     }
 
@@ -94,11 +90,15 @@ impl WatchWords<'_> {
         }
     }
 
-    fn judge(&mut self) -> Judge<'_> {
+    fn judge<'a>(&'a mut self, jira: Option<&'a dyn JiraRest>) -> Judge<'a> {
+        let adapters = self.app.adapters();
         Judge {
             state_dir: self.state_dir,
-            sessions: &self.sessions,
-            programs: &HostPrograms,
+            sessions: adapters.sessions(),
+            programs: adapters.programs(),
+            claude: adapters.claude(),
+            notifier: adapters.notifier(),
+            jira,
             conn: &mut self.conn,
         }
     }
@@ -129,7 +129,7 @@ impl WatchWords<'_> {
     fn key_move(&mut self, table: &'static str, key: &str, asks: &WatchMove) -> Reply {
         let is_pr = table == PR;
         let done = match asks {
-            WatchMove::Log => return self.judge().log_text(key).map_err(usage),
+            WatchMove::Log => return self.judge(None).log_text(key).map_err(usage),
             WatchMove::Note(why) => {
                 let why = why.join(" ");
                 self.leave_alone(table, key)?;
@@ -171,44 +171,47 @@ impl WatchWords<'_> {
         key.parse().map_err(usage)
     }
 
-    fn tools() -> Result<(GitCli, Github), Failure> {
-        Ok((
-            GitCli::find().map_err(usage)?,
-            Github::find().map_err(usage)?,
-        ))
-    }
-
     fn unblock(&mut self, key: &str) -> Reply {
         let pr = Self::pr_key(key)?;
-        let (git, github) = Self::tools()?;
+        let adapters = self.app.adapters();
+        let git = adapters.git_or().map_err(usage)?;
+        let branches = adapters.branches_or().map_err(usage)?;
+        let jira = adapters.jira().ok();
         let mut ctx = self.app.ctx(&mut self.conn);
         let said = Worktree {
             state_dir: self.state_dir,
             pr: &pr,
-            git: &git,
-            branches: &github,
+            git,
+            branches,
         }
-        .unblock(&mut ctx)
+        .unblock(
+            &mut ctx,
+            adapters.sessions(),
+            adapters.programs(),
+            jira.as_ref().map(|jira| jira as &dyn JiraRest),
+        )
         .map_err(usage)?;
         Ok(format!("{key}: {said}\n"))
     }
 
     fn give_up_rebase(&mut self, key: &str) -> Reply {
         let pr = Self::pr_key(key)?;
-        let (git, github) = Self::tools()?;
+        let adapters = self.app.adapters();
+        let git = adapters.git_or().map_err(usage)?;
+        let branches = adapters.branches_or().map_err(usage)?;
         let mut ctx = self.app.ctx(&mut self.conn);
         let said = Worktree {
             state_dir: self.state_dir,
             pr: &pr,
-            git: &git,
-            branches: &github,
+            git,
+            branches,
         }
         .give_up_rebase(&ctx);
         let back = said == "given up"
             && (Blocked {
                 state_dir: self.state_dir,
-                git: &git,
-                branches: &github,
+                git,
+                branches,
             })
             .send_one(&mut ctx, key)?;
         let more = if back { ", back in Fixing" } else { "" };
@@ -221,13 +224,13 @@ impl WatchWords<'_> {
             return Ok(format!("{key}: a review is asked for already\n"));
         }
         let mut ctx = self.app.ctx(&mut self.conn);
-        let host = SessionHost::new(self.state_dir);
+        let adapters = self.app.adapters();
         let said = Press::of(
             self.state_dir,
-            &host,
-            &HostPrograms,
-            &ClaudeCli,
-            &HostNotifier,
+            adapters.sessions(),
+            adapters.programs(),
+            adapters.claude(),
+            adapters.notifier(),
         )
         .now(&mut ctx, &pr);
         if said.ok {
@@ -238,17 +241,23 @@ impl WatchWords<'_> {
     }
 
     fn session_move(&mut self, id: &str, asks: &WatchMove, now: i64) -> Reply {
+        let jira = self.app.adapters().jira().ok();
+        let jira = jira.as_ref().map(|jira| jira as &dyn JiraRest);
         match asks {
-            WatchMove::Log => self.judge().log_text(id).map_err(usage),
+            WatchMove::Log => self.judge(jira).log_text(id).map_err(usage),
             WatchMove::Note(why) => {
-                self.judge().note(id, &why.join(" "), now).map_err(usage)?;
+                self.judge(jira)
+                    .note(id, &why.join(" "), now)
+                    .map_err(usage)?;
                 Ok(format!("{id}: left as it is\n"))
             }
             WatchMove::Tell(text) => {
-                self.judge().tell(id, &text.join(" "), now).map_err(usage)?;
+                self.judge(jira)
+                    .tell(id, &text.join(" "), now)
+                    .map_err(usage)?;
                 Ok(format!("{id}: told\n"))
             }
-            WatchMove::Resume => match self.judge().resume(id, now).map_err(usage)? {
+            WatchMove::Resume => match self.judge(jira).resume(id, now).map_err(usage)? {
                 Resumed::Again => Ok(format!("{id}: closed, started again\n")),
                 Resumed::YourCall => {
                     let session = prw_sessions::record::Record::get(&self.conn, id)
@@ -261,7 +270,7 @@ impl WatchWords<'_> {
             },
             WatchMove::Close(why) => {
                 let why = why.join(" ");
-                let session = self.judge().close(id, &why, now).map_err(usage)?;
+                let session = self.judge(jira).close(id, &why, now).map_err(usage)?;
                 self.your_call(&session, &format!("{id} was closed by the watch: {why}"));
                 Ok(format!("{id}: closed, Your call\n"))
             }

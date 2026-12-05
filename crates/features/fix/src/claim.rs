@@ -1,3 +1,4 @@
+use prw_core::git::Git;
 use prw_core::keep;
 use prw_core::prkey::PrKey;
 use prw_core::store::Connection;
@@ -18,16 +19,15 @@ impl Claim {
         keep::Keep::on(conn).note_get(KIND, key)
     }
 
-    pub fn take(ctx: &mut Ctx, pr: &PrKey) -> Result<String, Failure> {
+    pub fn take(ctx: &mut Ctx, pr: &PrKey, git: Option<&dyn Git>) -> Result<String, Failure> {
         let key = pr.to_string();
         PullRequest::load(ctx, &key)?;
         let picture = ctx.picture(&key)?;
         let background = std::env::var("PR_WATCH_BACKGROUND").ok();
         let yours = match background {
             Some(_) => None,
-            None => {
-                Owner::of(&key, &picture.ticket, &picture.branch).holder(ctx.conn, ctx.state_dir)
-            }
+            None => Owner::of(&key, &picture.ticket, &picture.branch, git)
+                .holder(ctx.conn, ctx.state_dir),
         };
         let who = background
             .or_else(|| yours.as_ref().map(|one| Owner::called(one).to_string()))

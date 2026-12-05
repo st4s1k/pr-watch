@@ -1,5 +1,6 @@
 use prw_core::claudelink::MockClaudeLink;
 use prw_core::jirarest::MockJiraRest;
+use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
 use prw_errors::Record;
@@ -13,10 +14,14 @@ fn errors_after(name: &str, fail: &Fail) -> usize {
     let mut conn = prw_core::store::open(&state_dir.join("pr-watch.db")).unwrap();
     let sessions = MockSessions::new();
     let programs = MockPrograms::new();
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
     let check = Check {
         state_dir: &state_dir,
         sessions: &sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
         git: None,
         branches: None,
         reads: None,
@@ -66,6 +71,7 @@ fn a_search_answered_with_no_list_of_issues_is_a_failed_read_not_an_empty_one() 
     });
     jira.expect_search().returning(|_| Ok(json!({})));
     let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
     let sessions = MockSessions::new();
     let programs = MockPrograms::new();
 
@@ -73,12 +79,14 @@ fn a_search_answered_with_no_list_of_issues_is_a_failed_read_not_an_empty_one() 
         state_dir: &state_dir,
         sessions: &sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
         git: None,
         branches: None,
         reads: None,
         now: 1_000_000,
     }
-    .run(&reg, &mut conn, Ok(&jira), &claude);
+    .run(&reg, &mut conn, Ok(&jira));
     assert_eq!(step.state, "failed");
     assert!(
         step.lines[0].0.contains("no list of issues"),
@@ -103,6 +111,8 @@ fn opened_skips_a_young_read_and_read_now_reads_at_once_keeping_list_on_failure(
 
     let sessions = MockSessions::new();
     let programs = MockPrograms::new();
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
     let mut untouched = MockJiraRest::new();
     untouched.expect_get().times(0);
     untouched.expect_search().times(0);
@@ -110,6 +120,8 @@ fn opened_skips_a_young_read_and_read_now_reads_at_once_keeping_list_on_failure(
         state_dir: &state_dir,
         sessions: &sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
         git: None,
         branches: None,
         reads: None,
@@ -144,6 +156,8 @@ fn opened_skips_a_young_read_and_read_now_reads_at_once_keeping_list_on_failure(
         state_dir: &state_dir,
         sessions: &sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
         git: None,
         branches: None,
         reads: None,
@@ -161,6 +175,8 @@ fn opened_skips_a_young_read_and_read_now_reads_at_once_keeping_list_on_failure(
         state_dir: &state_dir,
         sessions: &sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
         git: None,
         branches: None,
         reads: None,

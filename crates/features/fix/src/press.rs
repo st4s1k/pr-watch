@@ -2,15 +2,14 @@ use prw_core::action::{Button, FixButton, Tell, Told};
 use prw_core::config::Settings;
 use prw_core::filelock::FileLock;
 use prw_core::prkey::PrKey;
-use prw_core::session::sessionhost::SessionHost;
+use prw_core::sessions::Sessions;
 use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_sessions::sender::Sender;
 
 use prw_core::checkouts::{FIX_STOPPED, REBASE_STOPPED, UNSAVED};
-use prw_core::gitcli::GitCli;
-use prw_core::github::{Github, Wrote};
+use prw_core::github::Wrote;
 use prw_core::keep;
 use prw_core::table::Who;
 use prw_pr::engine::Ctx;
@@ -49,7 +48,13 @@ impl Press {
         }
     }
 
-    pub fn send(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey, ids: &[&str]) -> Said {
+    pub fn send(
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        sessions: &dyn Sessions,
+        pr: &PrKey,
+        ids: &[&str],
+    ) -> Said {
         let (key, toast) = match Self::pr_of(ctx, state_dir, pr) {
             Ok(found) => found,
             Err(why) => return (false, why.to_string()),
@@ -94,7 +99,7 @@ impl Press {
                 .map(String::as_str),
         );
         let ids = open.ids();
-        match Sender::new(state_dir, &SessionHost::new(state_dir)).send(&session, &text) {
+        match Sender::new(state_dir, sessions).send(&session, &text) {
             Ok(()) => {
                 let _ = tell::Tell::of(&session.id, &key).heard(ctx.conn, &open.heard(), ctx.now);
                 (
@@ -196,13 +201,6 @@ impl Press {
         }
     }
 
-    fn tools(toast: &str) -> Result<(GitCli, Github), Said> {
-        let said = |why: String| (false, format!("{toast}: {why}"));
-        let git = GitCli::find().map_err(|why| said(why.to_string()))?;
-        let github = Github::find().map_err(|why| said(why.to_string()))?;
-        Ok((git, github))
-    }
-
     fn unsaved_press(
         ctx: &mut Ctx,
         fixes: Fixes,
@@ -218,7 +216,8 @@ impl Press {
         if let Err(why) = fixes.checkout().press(ctx, &pr_key, how) {
             return (false, format!("{toast}: {}", why.line));
         }
-        let held = Owner::of(key, &picture.ticket, &picture.branch).held(ctx.conn, state_dir);
+        let held = Owner::of(key, &picture.ticket, &picture.branch, Some(fixes.git))
+            .held(ctx.conn, state_dir);
         let (checkout::Press::Keep, None) = (how, &held) else {
             let done = match how {
                 checkout::Press::Keep => format!("{toast}: changes kept"),
@@ -295,16 +294,22 @@ impl Press {
         }
     }
 
-    pub fn tell_row(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey, how: Tell) -> Said {
+    pub fn tell_row(
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        fixes: Result<Fixes<'_>, &str>,
+        pr: &PrKey,
+        how: Tell,
+    ) -> Said {
         let (key, toast) = match Self::pr_of(ctx, state_dir, pr) {
             Ok(found) => found,
             Err(why) => return (false, why.to_string()),
         };
-        let (git, github) = match Self::tools(&toast) {
-            Ok(found) => found,
-            Err(said) => return said,
+        let fixes = match fixes {
+            Ok(fixes) => fixes,
+            Err(why) => return (false, format!("{toast}: {why}")),
         };
-        Self::told_row(ctx, Fixes::of(state_dir, &git, &github), &key, &toast, how)
+        Self::told_row(ctx, fixes, &key, &toast, how)
     }
 
     fn told_row(ctx: &mut Ctx, fixes: Fixes, key: &str, toast: &str, how: Tell) -> Said {
@@ -384,19 +389,29 @@ impl Press {
         Self::said(Comments::mark(ctx, pr, id, mark))
     }
 
-    pub fn post(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey, id: &str) -> Said {
+    pub fn post(
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        fixes: Result<Fixes<'_>, &str>,
+        pr: &PrKey,
+        id: &str,
+    ) -> Said {
         if let Err(why) = Self::pr_of(ctx, state_dir, pr) {
             return (false, why.to_string());
         }
-        let (git, github) = match Self::tools(&format!("{pr}: not posted")) {
-            Ok(found) => found,
-            Err(said) => return said,
+        let fixes = match fixes {
+            Ok(fixes) => fixes,
+            Err(why) => return (false, format!("{pr}: not posted: {why}")),
         };
-        let post = Fixes::of(state_dir, &git, &github).post();
-        Self::said(Comments::post(ctx, state_dir, post, pr, id))
+        Self::said(Comments::post(ctx, state_dir, fixes.post(), pr, id))
     }
 
-    pub fn push(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey) -> Said {
+    pub fn push(
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        fixes: Result<Fixes<'_>, &str>,
+        pr: &PrKey,
+    ) -> Said {
         let (key, toast) = match Self::pr_of(ctx, state_dir, pr) {
             Ok(found) => found,
             Err(why) => return (false, why.to_string()),
@@ -417,11 +432,10 @@ impl Press {
             Ok(pulled) => pulled,
             Err(why) => return (false, format!("{toast}: {}", why.line)),
         };
-        let (git, github) = match Self::tools(&toast) {
-            Ok(found) => found,
-            Err(said) => return said,
+        let fixes = match fixes {
+            Ok(fixes) => fixes,
+            Err(why) => return (false, format!("{toast}: {why}")),
         };
-        let fixes = Fixes::of(state_dir, &git, &github);
         Self::pushed(ctx, fixes, &key, &toast, &pulled)
     }
 
@@ -453,7 +467,12 @@ impl Press {
         }
     }
 
-    pub fn mark_ready(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey) -> Said {
+    pub fn mark_ready(
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        fixes: Result<Fixes<'_>, &str>,
+        pr: &PrKey,
+    ) -> Said {
         let (_, toast) = match Self::pr_of(ctx, state_dir, pr) {
             Ok(found) => found,
             Err(why) => return (false, why.to_string()),
@@ -461,11 +480,10 @@ impl Press {
         let Some(repo) = Settings::of(state_dir).repo(pr.repo()) else {
             return (false, Error::NoPr.to_string());
         };
-        let (git, github) = match Self::tools(&toast) {
-            Ok(found) => found,
-            Err(said) => return said,
+        let fixes = match fixes {
+            Ok(fixes) => fixes,
+            Err(why) => return (false, format!("{toast}: {why}")),
         };
-        let fixes = Fixes::of(state_dir, &git, &github);
         Self::ready(ctx, fixes, &repo, pr, &toast)
     }
 

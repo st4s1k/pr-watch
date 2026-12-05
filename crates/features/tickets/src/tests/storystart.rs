@@ -26,7 +26,9 @@ fn build_it_off_a_ready_plan_is_refused_and_moves_nothing() {
     use crate::flow::TABLE;
     use crate::step::Step;
     use prw_core::chat::Chat;
+    use prw_core::claudelink::MockClaudeLink;
     use prw_core::door::{self, Call};
+    use prw_core::notifier::MockNotifier;
     use prw_core::programs::MockPrograms;
     use prw_core::sessions::MockSessions;
     use prw_core::state::table_of;
@@ -54,10 +56,15 @@ fn build_it_off_a_ready_plan_is_refused_and_moves_nothing() {
     assert_eq!(kept(&conn, "PRJ-1").unwrap().state, "plan_ready");
     let sessions = MockSessions::new();
     let programs = MockPrograms::new();
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
     let press = StoryStart {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
         git: None,
         branches: None,
         reads: None,
@@ -100,7 +107,9 @@ fn stop_on_the_story_ends_the_chain() {
     use crate::flow::TABLE;
     use crate::step::Step;
     use mockall::predicate::eq;
+    use prw_core::claudelink::MockClaudeLink;
     use prw_core::door::{self, Call};
+    use prw_core::notifier::MockNotifier;
     use prw_core::programs::MockPrograms;
     use prw_core::session::{ClientError, Kind};
     use prw_core::sessions::MockSessions;
@@ -159,10 +168,15 @@ fn stop_on_the_story_ends_the_chain() {
         .expect_docker_prune()
         .returning(|_| Ok(String::new()));
 
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
     let said = StoryStart {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
         git: None,
         branches: None,
         reads: None,
@@ -197,8 +211,10 @@ mod start_tests {
 
     use mockall::predicate::eq;
     use prw_core::branches::MockBranches;
+    use prw_core::claudelink::MockClaudeLink;
     use prw_core::door;
     use prw_core::git::MockGit;
+    use prw_core::notifier::MockNotifier;
     use prw_core::programs::MockPrograms;
     use prw_core::session::ClientError;
     use prw_core::sessions::MockSessions;
@@ -285,10 +301,15 @@ mod start_tests {
         programs
             .expect_docker_prune()
             .returning(|_| Ok(String::new()));
+        let claude = MockClaudeLink::new();
+        let notifier = MockNotifier::new();
         let press = StoryStart {
             state_dir: &dir,
             sessions: &sessions,
             programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
             git: Some(&git),
             branches: Some(&branches),
             reads: None,
@@ -382,10 +403,15 @@ mod start_tests {
         programs
             .expect_find()
             .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
+        let claude = MockClaudeLink::new();
+        let notifier = MockNotifier::new();
         let press = StoryStart {
             state_dir: &dir,
             sessions: &sessions,
             programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
             git: Some(&git),
             branches: Some(&branches),
             reads: None,
@@ -420,10 +446,15 @@ mod start_tests {
         let (path, dir, mut conn, reg) = setup("no-open", &rows);
         let sessions = MockSessions::new();
         let programs = MockPrograms::new();
+        let claude = MockClaudeLink::new();
+        let notifier = MockNotifier::new();
         let press = StoryStart {
             state_dir: &dir,
             sessions: &sessions,
             programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
             git: None,
             branches: None,
             reads: None,

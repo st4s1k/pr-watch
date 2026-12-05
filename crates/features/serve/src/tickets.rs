@@ -6,12 +6,14 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use prw_core::action::{TicketButton, TicketWord};
 use prw_core::branches::Branches;
+use prw_core::claudecli::ClaudeCli;
 use prw_core::clock;
 use prw_core::git::Git;
 use prw_core::gitcli::GitCli;
 use prw_core::github::Github;
 use prw_core::jira::Jira;
 use prw_core::jirarest::JiraRest;
+use prw_core::notify::HostNotifier;
 use prw_core::power::Power;
 use prw_core::programs::HostPrograms;
 use prw_core::prreads::PrReads;
@@ -144,6 +146,8 @@ impl TicketRoutes {
                     state_dir: &shared.state_dir,
                     sessions: &sessions,
                     programs: &HostPrograms,
+                    claude: &ClaudeCli,
+                    notifier: &HostNotifier,
                     git: None,
                     branches: None,
                     reads: None,
@@ -230,6 +234,8 @@ impl TicketRoutes {
                         state_dir: &shared.state_dir,
                         sessions: &sessions,
                         programs: &HostPrograms,
+                        claude: &ClaudeCli,
+                        notifier: &HostNotifier,
                         git: git.as_ref().map(|git| git as &dyn Git),
                         branches: github.as_ref().map(|gh| gh as &dyn Branches),
                         reads: github.as_ref().map(|gh| gh as &dyn PrReads),

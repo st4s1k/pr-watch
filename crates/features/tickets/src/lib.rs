@@ -121,6 +121,7 @@ pub use repomove::{RepoMove, Restart};
 pub use round::{lines as round_lines, One as Asked, Round};
 pub use statuses::Statuses;
 pub use step::register;
+pub use storyline::StoryLine;
 pub use storymap::StoryMap;
 pub use storystart::StoryStart;
 pub use ticket::STALE;

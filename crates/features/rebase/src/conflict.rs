@@ -1,13 +1,9 @@
-use prw_core::session::sessionhost::SessionHost;
 use std::path::PathBuf;
 
 use prw_core::checkouts::Checkouts;
 use prw_core::git::Git;
-use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
 use prw_core::log;
 use prw_core::prkey::PrKey;
-use prw_core::programs::HostPrograms;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, usage, Failure};
@@ -26,14 +22,12 @@ use crate::start::Start;
 use crate::Error;
 
 pub struct ConflictJob<'a> {
-    pub(crate) rebases: Rebases<'a>,
+    pub rebases: Rebases<'a>,
 }
 
 impl<'a> ConflictJob<'a> {
-    pub fn of(state_dir: &'a StateDir, git: &'a GitCli, github: &'a Github) -> ConflictJob<'a> {
-        ConflictJob {
-            rebases: Rebases::of(state_dir, git, github, &HostPrograms),
-        }
+    pub fn of(rebases: Rebases<'a>) -> ConflictJob<'a> {
+        ConflictJob { rebases }
     }
 
     fn job_of(ctx: &Ctx, key: &str) -> Result<String, Failure> {
@@ -73,7 +67,7 @@ impl<'a> ConflictJob<'a> {
         let job = Self::job_of(ctx, key)?;
         let picture = ctx.picture(key)?;
         if let Some(claim) =
-            Owner::of(key, &picture.ticket, &picture.branch).held(ctx.conn, state_dir)
+            Owner::of(key, &picture.ticket, &picture.branch, Some(git)).held(ctx.conn, state_dir)
         {
             return Err(Error::Held(claim));
         }
@@ -120,16 +114,30 @@ impl<'a> ConflictJob<'a> {
             pass: Pass::Full,
         };
         let tree = self.rebases.worktree(&pr);
-        let mut started =
-            Launcher::of(state_dir, &SessionHost::new(state_dir), &HostPrograms).start(&job)?;
+        let launcher = Launcher::of(
+            state_dir,
+            self.rebases.sessions,
+            self.rebases.programs,
+            self.rebases.claude,
+            self.rebases.notifier,
+            self.rebases.jira,
+        );
+        let mut started = launcher.start(&job)?;
         let of_conflict = |ctx: &Ctx, id: &str| {
             let found = Record::get(ctx.conn, id).ok().flatten();
             found.is_some_and(|session| session.kind == Kind::Conflict)
         };
         if let Started::Has(holder) = &started {
-            if !of_conflict(ctx, holder) && tree.made_way(ctx, holder)? {
-                started = Launcher::of(state_dir, &SessionHost::new(state_dir), &HostPrograms)
-                    .start(&job)?;
+            if !of_conflict(ctx, holder)
+                && tree.made_way(
+                    ctx,
+                    holder,
+                    self.rebases.sessions,
+                    self.rebases.programs,
+                    self.rebases.jira,
+                )?
+            {
+                started = launcher.start(&job)?;
             }
         }
         match started {
@@ -142,18 +150,16 @@ impl<'a> ConflictJob<'a> {
         }
     }
 
-    fn found_and_started(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<String, Error> {
-        let (git, github) = (GitCli::find()?, Github::find()?);
-        ConflictJob::of(state_dir, &git, &github).start(ctx, key)
-    }
-
-    pub fn press(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey) -> (bool, String) {
+    pub fn press(ctx: &mut Ctx, rebases: Result<Rebases<'_>, &str>, pr: &PrKey) -> (bool, String) {
         let (key, toast) = (pr.to_string(), pr.shown());
         if !ctx.picture(&key).is_ok_and(|picture| picture.mine) {
             return (false, format!("{toast} is not one of your open PRs"));
         }
-        match Self::found_and_started(ctx, state_dir, &key) {
-            Ok(said) => (true, format!("{toast}: {said}")),
+        match rebases {
+            Ok(rebases) => match ConflictJob::of(rebases).start(ctx, &key) {
+                Ok(said) => (true, format!("{toast}: {said}")),
+                Err(why) => (false, format!("{toast}: {why}")),
+            },
             Err(why) => (false, format!("{toast}: {why}")),
         }
     }

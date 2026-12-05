@@ -70,7 +70,7 @@ impl Worklog<'_> {
         }
         let jira = word.open()?;
         Worklog {
-            tracker: &JiraTracker::of(&jira),
+            tracker: &JiraTracker::of(jira),
             key,
             seconds,
         }

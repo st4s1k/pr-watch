@@ -1,6 +1,8 @@
 use std::path::PathBuf;
 
+use prw_core::claudelink::MockClaudeLink;
 use prw_core::door::Call;
+use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::session::Kind;
 use prw_core::sessions::MockSessions;
@@ -70,11 +72,16 @@ fn read_after(
     let sessions = MockSessions::new();
     let mut programs = MockPrograms::new();
     programs.expect_find().returning(|_| None);
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
     let now = BEGAN + minutes * 60;
     let mut lines = Reread {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
         now,
     }
     .run(&reg, &mut conn);
@@ -83,6 +90,9 @@ fn read_after(
             state_dir: &dir,
             sessions: &sessions,
             programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
             now: now + 60,
         }
         .run(&reg, &mut conn);
@@ -142,6 +152,7 @@ fn a_step_before_its_limit_is_not_read() {
 #[test]
 fn a_late_step_whose_session_ended_gets_one_look() {
     let (path, dir, mut conn, reg) = setup("watch-once", Step::Build, Some("ended"));
+    std::env::set_var("HOME", &path);
     std::env::set_var("CLAUDE_CONFIG_DIR", path.join("claude"));
     let skill = dir.session_skills().join("skills/prw-session-watch");
     std::fs::create_dir_all(&skill).unwrap();
@@ -160,10 +171,15 @@ fn a_late_step_whose_session_ended_gets_one_look() {
         .expect_find()
         .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
 
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
     let first = Reread {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
         now: BEGAN + 80 * 60,
     }
     .run(&reg, &mut conn);
@@ -181,6 +197,9 @@ fn a_late_step_whose_session_ended_gets_one_look() {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
         now: BEGAN + 120 * 60,
     }
     .run(&reg, &mut conn);
@@ -200,11 +219,16 @@ fn a_step_no_session_was_ever_on_is_stopped_and_the_watch_is_not_asked() {
     let mut sessions = MockSessions::new();
     sessions.expect_start().times(0);
     let programs = MockPrograms::new();
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
 
     Reread {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
         now: BEGAN + 80 * 60,
     }
     .run(&reg, &mut conn);

@@ -2,8 +2,9 @@ use std::io::{self, BufRead, Write};
 
 use prw_core::action::{JiraWord, Parsed};
 use prw_core::git::Git;
-use prw_core::gitcli::GitCli;
-use prw_core::jira::{self, Fail, Jira};
+use prw_core::jira::{self, Fail};
+use prw_core::jirarest::JiraRest;
+use prw_core::prreads::PrReads;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, usage, Args, Failure, Reply};
 use serde_json::Value;
@@ -35,11 +36,26 @@ pub fn failure(fail: Fail) -> Failure {
 pub struct Word<'a> {
     state_dir: &'a StateDir,
     args: &'a Args,
+    jira: Result<&'a dyn JiraRest, &'a Fail>,
+    git: Option<&'a dyn Git>,
+    reads: Option<&'a dyn PrReads>,
 }
 
 impl<'a> Word<'a> {
-    pub fn new(state_dir: &'a StateDir, args: &'a Args) -> Self {
-        Self { state_dir, args }
+    pub fn new(
+        state_dir: &'a StateDir,
+        args: &'a Args,
+        jira: Result<&'a dyn JiraRest, &'a Fail>,
+        git: Option<&'a dyn Git>,
+        reads: Option<&'a dyn PrReads>,
+    ) -> Self {
+        Self {
+            state_dir,
+            args,
+            jira,
+            git,
+            reads,
+        }
     }
 
     pub(crate) fn state_dir(&self) -> &'a StateDir {
@@ -50,8 +66,15 @@ impl<'a> Word<'a> {
         self.args
     }
 
-    pub(crate) fn open(&self) -> Result<Jira, Failure> {
-        Jira::open(self.state_dir).map_err(failure)
+    pub(crate) fn reads(&self) -> Option<&'a dyn PrReads> {
+        self.reads
+    }
+
+    pub(crate) fn open(&self) -> Result<&'a dyn JiraRest, Failure> {
+        self.jira.map_err(|fail| match fail {
+            Fail::NoLogin(line) | Fail::Refused(line) => refused(line.as_str()),
+            Fail::Failed { line, .. } => usage(line.as_str()),
+        })
     }
 
     pub(crate) fn pretty(value: &Value) -> String {
@@ -60,9 +83,7 @@ impl<'a> Word<'a> {
 
     fn export(&self, said: impl FnOnce(&Export) -> Reply) -> Reply {
         let jira = self.open()?;
-        let git = GitCli::find().ok();
-        let git = git.as_ref().map(|git| git as &dyn Git);
-        said(&Export::new(&jira, git, self.state_dir))
+        said(&Export::new(jira, self.git, self.state_dir))
     }
 
     pub fn run(&self, said: Parsed<JiraWord>) -> Reply {

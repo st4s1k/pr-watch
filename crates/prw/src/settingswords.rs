@@ -1,11 +1,6 @@
 use prw_core::action::{Hours, Parsed, Refs};
-use prw_core::git::Git;
-use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
 use prw_core::notify;
 use prw_core::prkey::PrKey;
-use prw_core::prreads::PrReads;
-use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, usage, Args, Reply};
 use prw_settings::actions::Press;
 use prw_settings::file::ConfigFile;
@@ -15,8 +10,10 @@ use prw_settings::refsread::RefRead;
 use prw_settings::switches::Switch;
 use std::fmt::Write as _;
 
+use crate::app::App;
+
 pub struct SettingsWords<'a> {
-    pub(crate) state_dir: &'a StateDir,
+    pub(crate) app: &'a App,
     pub(crate) args: &'a Args,
 }
 
@@ -32,7 +29,7 @@ impl SettingsWords<'_> {
             return Err(usage(format!("{word} [<repo>]")));
         }
         Press {
-            state_dir: self.state_dir,
+            state_dir: self.app.state_dir(),
             by: ConfigFile::by(word),
         }
         .flip(found, on, rest.first().copied())
@@ -42,7 +39,7 @@ impl SettingsWords<'_> {
 
     pub fn hours(&self, said: Parsed<Hours>) -> Reply {
         Press {
-            state_dir: self.state_dir,
+            state_dir: self.app.state_dir(),
             by: ConfigFile::by("auto-review-hours"),
         }
         .hours_said(&said?)
@@ -63,9 +60,8 @@ impl SettingsWords<'_> {
         let number: u64 = number
             .parse()
             .map_err(|_| usage("switches <repo> <pr> [--json]"))?;
-        let found = Github::find();
-        let reads = found.as_ref().map(|github| github as &dyn PrReads);
-        let shown = PrSwitches::of(self.state_dir, &PrKey::new(repo, number), reads)
+        let reads = self.app.adapters().reads_or();
+        let shown = PrSwitches::of(self.app.state_dir(), &PrKey::new(repo, number), reads)
             .read()
             .map_err(refused)?;
         Ok(if self.args.json() {
@@ -76,7 +72,9 @@ impl SettingsWords<'_> {
     }
 
     pub fn config(&self, key: &str) -> Reply {
-        ConfigFile::of(self.state_dir).get(key).map_err(refused)
+        ConfigFile::of(self.app.state_dir())
+            .get(key)
+            .map_err(refused)
     }
 
     pub fn rules(&self) -> String {
@@ -92,8 +90,7 @@ impl SettingsWords<'_> {
     }
 
     pub fn read_refs(&self, said: Parsed<Refs>) -> Reply {
-        let git = GitCli::find().ok();
-        RefRead::of(self.state_dir, git.as_ref().map(|git| git as &dyn Git))
+        RefRead::of(self.app.state_dir(), self.app.adapters().git())
             .run(self.args.json(), &said?)
             .map_err(|(code, line)| prw_core::wire::Failure { code, line })
     }

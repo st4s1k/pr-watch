@@ -1,3 +1,4 @@
+use prw_core::git::Git;
 use prw_core::keep;
 use prw_core::story::Story;
 use prw_core::wire::Failure;
@@ -175,6 +176,7 @@ impl Open {
         key: &str,
         picture: &Picture,
         folder: Option<&str>,
+        git: Option<&dyn Git>,
     ) -> String {
         let mut text = self.work(ctx, key, picture, folder);
         let decisions = Story::of(ctx.conn, &picture.ticket).lines(ctx.conn);
@@ -182,18 +184,23 @@ impl Open {
             text.push_str("\nThe story's decisions: work by each, never against one:\n");
             text.push_str(&decisions.join("\n"));
         }
-        if let Some(name) = Self::answers_to(ctx, key, picture) {
+        if let Some(name) = Self::answers_to(ctx, key, picture, git) {
             let _ = write!(text, "\nYou answer to {name}.");
         }
         text
     }
 
-    fn answers_to(ctx: &Ctx, key: &str, picture: &Picture) -> Option<String> {
+    fn answers_to(
+        ctx: &Ctx,
+        key: &str,
+        picture: &Picture,
+        git: Option<&dyn Git>,
+    ) -> Option<String> {
         if picture.ticket.is_empty() {
             return None;
         }
         let yours =
-            Owner::of(key, &picture.ticket, &picture.branch).session(ctx.conn, ctx.state_dir);
+            Owner::of(key, &picture.ticket, &picture.branch, git).session(ctx.conn, ctx.state_dir);
         yours.or_else(|| {
             let story = Story::of(ctx.conn, &picture.ticket).key;
             let own = picture.ticket.clone();

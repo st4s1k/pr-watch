@@ -1,18 +1,10 @@
 use prw_core::action::{Parsed, Ticket, TicketButton, Word};
-use prw_core::branches::Branches;
 use prw_core::caller::Caller;
 use prw_core::chat::Chat;
 use prw_core::claim::Holder;
 use prw_core::computer::Computer;
-use prw_core::git::Git;
-use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
-use prw_core::jira::Jira;
 use prw_core::jirarest::JiraRest;
 use prw_core::log::{self, Logs};
-use prw_core::programs::HostPrograms;
-use prw_core::prreads::PrReads;
-use prw_core::session::sessionhost::SessionHost;
 use prw_core::wire::{self, refused, usage, Args, Failure, Reply};
 use prw_core::{clock, store};
 use prw_sessions::listed::Listed;
@@ -65,7 +57,11 @@ impl TicketWords<'_> {
 
     pub fn run(&self, said: Parsed<Ticket>) -> Reply {
         let args = self.args;
-        let (state_dir, registry) = (self.app.state_dir(), self.app.registry());
+        let (state_dir, registry, adapters) = (
+            self.app.state_dir(),
+            self.app.registry(),
+            self.app.adapters(),
+        );
         let mut conn = self.app.open()?;
         let (me, now) = (Self::session(), clock::now());
         let said = said?;
@@ -74,33 +70,34 @@ impl TicketWords<'_> {
         {
             return Err(Failure { code: 3, line });
         }
+        let jira_result = adapters.jira();
+        let jira = jira_result.as_ref().ok().map(|jira| jira as &dyn JiraRest);
         let still_here = |conn: &store::Connection, key: &str| {
-            let jira = Jira::open(state_dir).ok();
-            prw_tickets::Left {
-                state_dir,
-                jira: jira.as_ref().map(|jira| jira as &dyn JiraRest),
-            }
-            .stop(conn, key)
-            .map_or(Ok(()), |line| Err(Failure { code: 3, line }))
+            prw_tickets::Left { state_dir, jira }
+                .stop(conn, key)
+                .map_or(Ok(()), |line| Err(Failure { code: 3, line }))
         };
-        let sessions = SessionHost::new(state_dir);
-        let git = GitCli::find().ok();
-        let github = Github::find().ok();
-        let git = git.as_ref().map(|git| git as &dyn Git);
-        let branches = github.as_ref().map(|gh| gh as &dyn Branches);
-        let reads = github.as_ref().map(|gh| gh as &dyn PrReads);
+        let git = adapters.git();
+        let branches = adapters.branches();
+        let reads = adapters.reads();
         let run = TicketRun {
             state_dir,
-            sessions: &sessions,
-            programs: &HostPrograms,
+            sessions: adapters.sessions(),
+            programs: adapters.programs(),
+            claude: adapters.claude(),
+            notifier: adapters.notifier(),
+            jira,
             git,
             branches,
             reads,
         };
         let claims = prw_tickets::Claims {
             state_dir,
-            sessions: &sessions,
-            programs: &HostPrograms,
+            sessions: adapters.sessions(),
+            programs: adapters.programs(),
+            claude: adapters.claude(),
+            notifier: adapters.notifier(),
+            jira,
             git,
             branches,
             reads,
@@ -179,8 +176,9 @@ impl TicketWords<'_> {
             ),
             Ticket::Repo { key, name } => prw_tickets::RepoMove {
                 state_dir,
-                sessions: &sessions,
-                programs: &HostPrograms,
+                sessions: adapters.sessions(),
+                programs: adapters.programs(),
+                jira,
                 git,
                 branches,
             }
@@ -210,9 +208,8 @@ impl TicketWords<'_> {
             }
             Ticket::Reopen(key) => {
                 Self::own_chat(&conn, &me, Word::TicketReopen, key)?;
-                let jira = Jira::open(state_dir);
                 prw_tickets::Moves { state_dir }
-                    .reopen(jira.as_ref().map(|jira| jira as &dyn JiraRest), key)
+                    .reopen(jira_result.as_ref().map(|jira| jira as &dyn JiraRest), key)
             }
             Ticket::Start(key) => {
                 Self::own_chat(&conn, &me, Word::TicketStart, key)?;
@@ -227,24 +224,24 @@ impl TicketWords<'_> {
         let button = said?;
         let key = button.key();
         let mut conn = self.app.open()?;
-        let sessions = SessionHost::new(self.app.state_dir());
-        let git = GitCli::find().ok();
-        let github = Github::find().ok();
+        let adapters = self.app.adapters();
+        let jira_result = adapters.jira();
         let press = Press {
             state_dir: self.app.state_dir(),
-            sessions: &sessions,
-            programs: &HostPrograms,
-            git: git.as_ref().map(|git| git as &dyn Git),
-            branches: github.as_ref().map(|gh| gh as &dyn Branches),
-            reads: github.as_ref().map(|gh| gh as &dyn PrReads),
+            sessions: adapters.sessions(),
+            programs: adapters.programs(),
+            claude: adapters.claude(),
+            notifier: adapters.notifier(),
+            git: adapters.git(),
+            branches: adapters.branches(),
+            reads: adapters.reads(),
             reg: self.app.registry(),
             now: clock::now(),
         };
-        let jira = Jira::open(self.app.state_dir());
         let line = press
             .run(
                 &mut conn,
-                jira.as_ref().map(|jira| jira as &dyn JiraRest),
+                jira_result.as_ref().map(|jira| jira as &dyn JiraRest),
                 button,
                 &Value::Null,
             )

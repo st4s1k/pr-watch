@@ -2,6 +2,7 @@ use std::collections::HashSet;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use prw_core::programs::Programs;
 use prw_core::wire::{refused, Failure, Reply};
 
 use crate::processes::{Processes, Running};
@@ -28,12 +29,8 @@ impl BuildWait {
         }
     }
 
-    pub fn run(&self) -> Reply {
-        self.wait(Self::running)
-    }
-
-    fn running() -> Result<Vec<Running>, Failure> {
-        Processes::list().map(|processes| processes.0)
+    pub fn run(&self, programs: &dyn Programs) -> Reply {
+        self.wait(|| Processes::list(programs).map(|processes| processes.0))
     }
 
     fn is_build(command: &str) -> bool {

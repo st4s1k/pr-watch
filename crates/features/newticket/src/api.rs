@@ -1,8 +1,10 @@
 use prw_chat::api::Api;
 use prw_chat::session::ChatSession;
 use prw_core::chat::Chat;
-use prw_core::programs::HostPrograms;
-use prw_core::session::sessionhost::SessionHost;
+use prw_core::claudelink::ClaudeLink;
+use prw_core::notifier::Notifier;
+use prw_core::programs::Programs;
+use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use serde_json::{json, Value};
@@ -18,14 +20,30 @@ const NO_ASK: &str = "That ask is not there any more.";
 
 pub struct NewTicketApi<'a> {
     state_dir: &'a StateDir,
+    sessions: &'a dyn Sessions,
+    programs: &'a dyn Programs,
+    claude: &'a dyn ClaudeLink,
+    notifier: &'a dyn Notifier,
     conn: &'a mut Connection,
     now: i64,
 }
 
 impl<'a> NewTicketApi<'a> {
-    pub fn new(state_dir: &'a StateDir, conn: &'a mut Connection, now: i64) -> Self {
+    pub fn new(
+        state_dir: &'a StateDir,
+        sessions: &'a dyn Sessions,
+        programs: &'a dyn Programs,
+        claude: &'a dyn ClaudeLink,
+        notifier: &'a dyn Notifier,
+        conn: &'a mut Connection,
+        now: i64,
+    ) -> Self {
         Self {
             state_dir,
+            sessions,
+            programs,
+            claude,
+            notifier,
             conn,
             now,
         }
@@ -207,16 +225,36 @@ impl<'a> NewTicketApi<'a> {
 
     pub fn make(&mut self, request: &Value, jira: JiraPart) -> (u16, Value) {
         match self.chat_id(request) {
-            Some(id) => Press::new(self.state_dir, self.conn, &id, self.now, jira)
-                .create(request["anyway"] == true, Self::seen(request)),
+            Some(id) => Press {
+                state_dir: self.state_dir,
+                sessions: self.sessions,
+                programs: self.programs,
+                claude: self.claude,
+                notifier: self.notifier,
+                conn: self.conn,
+                chat: &id,
+                now: self.now,
+                jira,
+            }
+            .create(request["anyway"] == true, Self::seen(request)),
             None => Self::missing(NOT_THERE),
         }
     }
 
     pub fn change(&mut self, request: &Value, jira: JiraPart) -> (u16, Value) {
         match self.chat_id(request) {
-            Some(id) => Press::new(self.state_dir, self.conn, &id, self.now, jira)
-                .update(Self::seen(request)),
+            Some(id) => Press {
+                state_dir: self.state_dir,
+                sessions: self.sessions,
+                programs: self.programs,
+                claude: self.claude,
+                notifier: self.notifier,
+                conn: self.conn,
+                chat: &id,
+                now: self.now,
+                jira,
+            }
+            .update(Self::seen(request)),
             None => Self::missing(NOT_THERE),
         }
     }
@@ -333,8 +371,10 @@ impl<'a> NewTicketApi<'a> {
         });
         let opened = Api::new(
             state_dir,
-            &SessionHost::new(state_dir),
-            &HostPrograms,
+            self.sessions,
+            self.programs,
+            self.claude,
+            self.notifier,
             conn,
             now,
         )

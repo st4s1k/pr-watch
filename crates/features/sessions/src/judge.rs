@@ -1,4 +1,7 @@
 use crate::Error;
+use prw_core::claudelink::ClaudeLink;
+use prw_core::jirarest::JiraRest;
+use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
@@ -85,6 +88,9 @@ pub struct Judge<'a> {
     pub state_dir: &'a StateDir,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
+    pub claude: &'a dyn ClaudeLink,
+    pub notifier: &'a dyn Notifier,
+    pub jira: Option<&'a dyn JiraRest>,
     pub conn: &'a mut Connection,
 }
 
@@ -145,8 +151,15 @@ impl Judge<'_> {
             short: false,
             pass: Pass::Full,
         };
-        if let Started::Started(judge) =
-            Launcher::of(self.state_dir, self.sessions, self.programs).start(&job)?
+        if let Started::Started(judge) = Launcher::of(
+            self.state_dir,
+            self.sessions,
+            self.programs,
+            self.claude,
+            self.notifier,
+            self.jira,
+        )
+        .start(&job)?
         {
             log::action(&format!("{id}: a look at it started ({judge}): {why}"));
             kept.push(now);
@@ -185,7 +198,8 @@ impl Judge<'_> {
         let session = self.live(id)?;
         if session.restarted {
             self.moved(&session, "stuck again after a restart: Your call", now);
-            End::of(self.state_dir, self.sessions, self.programs).close(self.conn, &session)?;
+            End::of(self.state_dir, self.sessions, self.programs, self.jira)
+                .close(self.conn, &session)?;
             return Ok(Resumed::YourCall);
         }
         let again = Change {
@@ -195,16 +209,24 @@ impl Judge<'_> {
         };
         Record::change(self.conn, id, &again, now)?;
         self.moved(&session, "closed and started again", now);
-        End::of(self.state_dir, self.sessions, self.programs).close(self.conn, &session)?;
-        Launcher::of(self.state_dir, self.sessions, self.programs)
-            .resume_with(id, session.go_on_words())?;
+        End::of(self.state_dir, self.sessions, self.programs, self.jira)
+            .close(self.conn, &session)?;
+        Launcher::resume_only(
+            self.state_dir,
+            self.sessions,
+            self.programs,
+            self.jira,
+            id,
+            session.go_on_words(),
+        )?;
         Ok(Resumed::Again)
     }
 
     pub fn close(&mut self, id: &str, why: &str, now: i64) -> Result<Record, Error> {
         let session = self.live(id)?;
         self.moved(&session, &format!("closed: {why}"), now);
-        End::of(self.state_dir, self.sessions, self.programs).close(self.conn, &session)?;
+        End::of(self.state_dir, self.sessions, self.programs, self.jira)
+            .close(self.conn, &session)?;
         Ok(session)
     }
 

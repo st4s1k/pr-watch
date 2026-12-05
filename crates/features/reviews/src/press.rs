@@ -438,12 +438,14 @@ impl<'a> Press<'a> {
             .flatten()
             .filter(|session| session.kind == Kind::Review);
         match session {
-            Some(session) => match End::of(state_dir, self.start.sessions, self.start.programs)
-                .close(ctx.conn, &session)
-            {
-                Ok(()) => Said::new(true, format!("{toast}: its session is closed")),
-                Err(why) => Self::failed(&toast, why),
-            },
+            Some(session) => {
+                match End::of(state_dir, self.start.sessions, self.start.programs, None)
+                    .close(ctx.conn, &session)
+                {
+                    Ok(()) => Said::new(true, format!("{toast}: its session is closed")),
+                    Err(why) => Self::failed(&toast, why),
+                }
+            }
             None => Self::failed(&toast, "no session is open"),
         }
     }

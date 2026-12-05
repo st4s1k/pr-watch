@@ -1,4 +1,5 @@
 mod acts;
+mod adapters;
 mod app;
 mod appshell;
 mod buildwords;
@@ -29,8 +30,6 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use prw_core::action::Word;
-use prw_core::git::Git;
-use prw_core::gitcli::GitCli;
 use prw_core::here::Here;
 use prw_core::log::Logs;
 use prw_core::statedir::StateDir;
@@ -79,7 +78,7 @@ fn is_tracked(script: &Path) -> bool {
         return false;
     };
     let name = name.to_string_lossy();
-    GitCli::find().is_ok_and(|git| git.tracks(folder, &name))
+    adapters::Adapters::git_tracks(folder, &name)
 }
 
 fn first_is(raw: &[String], word: Word) -> bool {

@@ -25,7 +25,7 @@ pub mod page;
 pub mod pulled;
 pub mod pulse;
 pub mod record;
-mod rogue;
+pub mod rogue;
 pub mod sender;
 pub mod signs;
 pub mod skillcheck;

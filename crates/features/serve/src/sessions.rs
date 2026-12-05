@@ -1,4 +1,8 @@
+use prw_core::claudecli::ClaudeCli;
+use prw_core::jira::Jira;
+use prw_core::jirarest::JiraRest;
 use prw_core::log;
+use prw_core::notify::HostNotifier;
 use prw_core::programs::HostPrograms;
 use prw_core::session::client::Client;
 use prw_core::session::sessionhost::SessionHost;
@@ -182,8 +186,19 @@ impl SessionRoutes {
                 looking.with_db(|db| {
                     let state_dir = &looking.state_dir;
                     let sessions = SessionHost::new(state_dir);
-                    let reaped = End::of(state_dir, &sessions, &HostPrograms).reap(db);
-                    Pulse::new(db, state_dir, &sessions, &HostPrograms).run();
+                    let jira = Jira::open(state_dir).ok();
+                    let jira = jira.as_ref().map(|jira| jira as &dyn JiraRest);
+                    let reaped = End::of(state_dir, &sessions, &HostPrograms, jira).reap(db);
+                    Pulse::new(
+                        db,
+                        state_dir,
+                        &sessions,
+                        &HostPrograms,
+                        &ClaudeCli,
+                        &HostNotifier,
+                        jira,
+                    )
+                    .run();
                     reaped
                 })
             })

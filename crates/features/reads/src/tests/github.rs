@@ -16,6 +16,9 @@ fn a_repo_settings_do_not_list_is_a_usage_error_naming_the_watched_repos() {
     let found = GitHubRead {
         state_dir: &state_dir,
         name: "billing",
+        reads: Err("no gh"),
+        branches: Err("no gh"),
+        git: Err("no git"),
     }
     .repo();
     let _ = std::fs::remove_dir_all(&folder);

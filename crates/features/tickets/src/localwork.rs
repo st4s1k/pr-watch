@@ -1,9 +1,13 @@
+use prw_core::claudelink::ClaudeLink;
+use prw_core::jirarest::JiraRest;
 use prw_core::keep;
 use prw_core::log;
+use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
+use prw_sessions::launch::Launcher;
 use serde_json::{json, Value};
 
 use crate::prs::Pr;
@@ -48,6 +52,9 @@ pub(crate) trait Launches {
 pub(crate) struct LocalSessions<'a> {
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
+    pub claude: &'a dyn ClaudeLink,
+    pub notifier: &'a dyn Notifier,
+    pub jira: Option<&'a dyn JiraRest>,
 }
 
 impl Launches for LocalSessions<'_> {
@@ -59,7 +66,15 @@ impl Launches for LocalSessions<'_> {
         hand: &str,
         merged: &[String],
     ) -> Result<String, WorkError> {
-        work.launch_local(state_dir, self.sessions, self.programs, row, hand, merged)
+        let launcher = Launcher::of(
+            state_dir,
+            self.sessions,
+            self.programs,
+            self.claude,
+            self.notifier,
+            self.jira,
+        );
+        work.launch_local(&launcher, state_dir, row, hand, merged)
     }
 }
 

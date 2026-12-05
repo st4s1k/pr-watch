@@ -40,14 +40,29 @@ fn rebased(range: &'static str) -> MockGit {
 }
 
 fn stage(world: &mut World, git: &MockGit) -> Result<Staged, Failure> {
-    let (writes, reads) = (MockPrWrites::new(), MockPrReads::new());
+    let (writes, reads, branches) = (
+        MockPrWrites::new(),
+        MockPrReads::new(),
+        prw_core::branches::MockBranches::new(),
+    );
+    let (sessions, programs) = (
+        prw_core::sessions::MockSessions::new(),
+        prw_core::programs::MockPrograms::new(),
+    );
     let post = Post {
         writes: &writes,
         reads: &reads,
     };
     let stage = Stage {
         git,
-        push: Push { git, post },
+        push: Push {
+            git,
+            branches: &branches,
+            post,
+            sessions: &sessions,
+            programs: &programs,
+            jira: None,
+        },
     };
     let state_dir = world.state_dir.clone();
     let folder = world.worktree().to_string_lossy().into_owned();

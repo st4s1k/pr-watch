@@ -1,6 +1,8 @@
+use std::sync::Arc;
+
 use rusqlite::Connection;
 
-use crate::check::{Place, Step};
+use crate::check::{Place, Round, Step};
 use crate::config::Settings;
 use crate::session::Kind;
 use crate::uncounted;
@@ -475,15 +477,15 @@ impl Registry {
         self.tables.push(table);
     }
 
-    pub fn add_step(&mut self, place: Place, step: Step) {
-        self.steps.push((place, step));
+    pub fn add_step(&mut self, place: Place, step: impl Fn(&mut Round) + Send + Sync + 'static) {
+        self.steps.push((place, Arc::new(step)));
     }
 
     pub fn steps(&self, place: Place) -> impl Iterator<Item = Step> + '_ {
         self.steps
             .iter()
             .filter(move |(at, _)| *at == place)
-            .map(|(_, step)| *step)
+            .map(|(_, step)| Arc::clone(step))
     }
 
     pub fn table(&self, name: &str) -> Option<&TableDef> {

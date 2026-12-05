@@ -86,7 +86,7 @@ fn a_pr_github_did_not_read_says_why() {
 fn with_no_gh_the_pr_is_not_read_and_says_so() {
     let state_dir = world("nogh");
     let pr = PrKey::new("orders", 167);
-    let missing = GithubError::NoGh;
+    let missing = GithubError::NoGh.to_string();
     let refused = PrSwitches::of(&state_dir, &pr, Err(&missing)).read();
     assert!(matches!(
         refused,

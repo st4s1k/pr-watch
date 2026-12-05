@@ -1,9 +1,3 @@
-use prw_core::account::Account;
-use prw_core::git::Git;
-use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
-use prw_core::programs::HostPrograms;
-use prw_core::session::sessionhost::SessionHost;
 use prw_core::wire::{self, refused, Args, Reply};
 use prw_install::check::Check;
 use prw_install::uninstall::{Ask, Uninstall};
@@ -52,10 +46,10 @@ impl InstallWords<'_> {
                 .map(|line| format!("{line}\n"))
                 .map_err(|why| refused(why.to_string()));
         }
+        let adapters = self.app.adapters();
         if args.has("--check") {
-            let github = Github::find().ok();
-            let account = github.as_ref().map(|github| github as &dyn Account);
-            let (lines, missing) = Check::new(state_dir, &HostPrograms, account).report();
+            let (lines, missing) =
+                Check::new(state_dir, adapters.programs(), adapters.account()).report();
             if missing {
                 print!("{lines}");
                 return Err(refused(
@@ -76,22 +70,20 @@ impl InstallWords<'_> {
             host: args.flag("--host").unwrap_or(""),
             repos: &repos,
         };
-        let lines = ask.run(state_dir).map_err(|why| refused(why.to_string()))?;
+        let lines = ask
+            .run(state_dir, adapters.git(), adapters.account_or())
+            .map_err(|why| refused(why.to_string()))?;
         Ok(Self::finished(lines, ask.dry))
-    }
-
-    pub(crate) fn git() -> Option<GitCli> {
-        GitCli::find().ok()
     }
 
     pub fn switch(&self) -> Reply {
         let dry = self.args.has("--dry-run");
-        let git = Self::git();
+        let adapters = self.app.adapters();
         let lines = Switch::new(
             self.app.state_dir(),
             self.app.registry(),
-            &HostPrograms,
-            git.as_ref().map(|git| git as &dyn Git),
+            adapters.programs(),
+            adapters.git(),
         )
         .run(dry)
         .map_err(|why| refused(why.to_string()))?;
@@ -100,14 +92,10 @@ impl InstallWords<'_> {
 
     pub fn old_files(&self) -> Reply {
         let dry = self.args.has("--dry-run");
-        let git = Self::git();
-        let lines = OldFiles::new(
-            self.app.state_dir(),
-            &HostPrograms,
-            git.as_ref().map(|git| git as &dyn Git),
-        )
-        .run(dry)
-        .map_err(|why| refused(why.to_string()))?;
+        let adapters = self.app.adapters();
+        let lines = OldFiles::new(self.app.state_dir(), adapters.programs(), adapters.git())
+            .run(dry)
+            .map_err(|why| refused(why.to_string()))?;
         Ok(Self::finished(lines, dry))
     }
 
@@ -121,7 +109,7 @@ impl InstallWords<'_> {
         if !ask.dry {
             prw_serve::Serve::of(state_dir).quit()?;
         }
-        let done = Uninstall::new(state_dir, &SessionHost::new(state_dir), &ask)
+        let done = Uninstall::new(state_dir, self.app.adapters().sessions(), &ask)
             .run()
             .map_err(|why| refused(why.to_string()))?;
         if args.json() {

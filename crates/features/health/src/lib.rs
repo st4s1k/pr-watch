@@ -8,5 +8,5 @@ mod missed;
 mod problem;
 mod truth;
 
-pub use health::{Health, UpdateWarning};
+pub use health::Health;
 pub use problem::Problem;

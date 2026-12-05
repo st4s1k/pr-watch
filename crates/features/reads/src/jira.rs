@@ -1,15 +1,14 @@
 use prw_core::config::Settings;
-use prw_core::jira::{adf, Jira};
+use prw_core::jira::{adf, Fail};
+use prw_core::jirarest::JiraRest;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Failure};
 use serde_json::{json, Value};
 use std::fmt::Write as _;
 
-fn prw_jira_failure(fail: prw_core::jira::Fail) -> Failure {
+fn prw_jira_failure(fail: &Fail) -> Failure {
     usage(match fail {
-        prw_core::jira::Fail::NoLogin(line)
-        | prw_core::jira::Fail::Refused(line)
-        | prw_core::jira::Fail::Failed { line, .. } => line,
+        Fail::NoLogin(line) | Fail::Refused(line) | Fail::Failed { line, .. } => line.as_str(),
     })
 }
 
@@ -19,11 +18,12 @@ fn quoted(words: &str) -> String {
 
 pub struct JiraRead<'a> {
     pub state_dir: &'a StateDir,
+    pub jira: Result<&'a dyn JiraRest, &'a Fail>,
 }
 
 impl JiraRead<'_> {
-    fn open(&self) -> Result<Jira, Failure> {
-        Jira::open(self.state_dir).map_err(prw_jira_failure)
+    fn open(&self) -> Result<&dyn JiraRest, Failure> {
+        self.jira.map_err(prw_jira_failure)
     }
 
     pub fn board(&self, words: &[&str]) -> Result<String, Failure> {
@@ -47,7 +47,7 @@ impl JiraRead<'_> {
             .search(
                 &json!({"jql": jql, "fields": ["summary", "status", "assignee"], "maxResults": 50}),
             )
-            .map_err(prw_jira_failure)?;
+            .map_err(|fail| prw_jira_failure(&fail))?;
         Ok(found["issues"]
             .as_array()
             .into_iter()
@@ -122,7 +122,7 @@ impl JiraRead<'_> {
     fn issue(&self, key: &str, fields: &str) -> Result<Value, Failure> {
         self.open()?
             .get(&format!("/rest/api/3/issue/{key}?fields={fields}"))
-            .map_err(prw_jira_failure)
+            .map_err(|fail| prw_jira_failure(&fail))
     }
 
     pub fn facts(&self, key: &str) -> Result<String, Failure> {

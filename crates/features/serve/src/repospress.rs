@@ -3,6 +3,7 @@ use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use prw_core::config::Settings;
+use prw_core::github::Github;
 use prw_firstrun::repos::Seen;
 use prw_settings::actions::Press;
 use prw_settings::file::ConfigFile;
@@ -23,12 +24,15 @@ impl RepoRoutes {
         app.0
             .work(|shared| {
                 let host = Settings::of(&shared.state_dir).github_host();
-                match Seen::kept(&host) {
+                let listed = Github::find()
+                    .map_err(|why| why.to_string())
+                    .and_then(|gh| Seen::kept(&host, &gh).map_err(|why| why.to_string()));
+                match listed {
                     Ok(list) => {
                         let raw = ConfigFile::of(&shared.state_dir).read_or_empty();
                         (200, json!({"ok": true, "repos": Seen::answer(&list, &raw)}))
                     }
-                    Err(why) => (502, json!({"ok": false, "message": why.to_string()})),
+                    Err(why) => (502, json!({"ok": false, "message": why})),
                 }
             })
             .await

@@ -2,10 +2,8 @@ use prw_core::states;
 
 use crate::event::StepEvent;
 use crate::flow::TABLE;
-use crate::storyline::StoryLine;
+use crate::question;
 use crate::ticket::Ticket;
-use crate::{question, told};
-use prw_core::check::Place;
 use prw_core::session::Kind;
 use prw_core::state::{link, table_of, Link, State};
 use prw_core::table::{Limit, Owner, Registry, Rule, StateDef, TableDef, Who};
@@ -368,8 +366,6 @@ pub fn register(registry: &mut Registry) {
     registry.add(table());
     registry.add(question::table());
     registry.add(crate::newcomment::table());
-    registry.add_step(Place::Before, StoryLine::write);
-    registry.add_step(Place::After, told::sweep);
 }
 
 #[cfg(test)]

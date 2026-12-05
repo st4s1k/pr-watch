@@ -74,3 +74,13 @@ fn the_app_finds_a_watched_repo_by_name_and_gives_each_call_the_switches_of_its_
     assert!(ctx.auto_branch.merge && !ctx.auto_work.push);
     std::fs::remove_dir_all(&folder).unwrap();
 }
+
+#[test]
+fn the_app_shares_one_adapters_instance_across_its_registered_steps() {
+    let app = App::new(StateDir::new(""));
+    assert!(Arc::strong_count(&app.adapters) > 1);
+    assert!(std::ptr::eq(
+        std::ptr::from_ref(app.adapters()),
+        Arc::as_ptr(&app.adapters)
+    ));
+}

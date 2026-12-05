@@ -5,7 +5,6 @@ use std::time::{Duration, Instant};
 use crate::Error;
 use prw_core::account::Account;
 use prw_core::clock;
-use prw_core::github::Github;
 use prw_settings::github;
 use serde_json::{json, Value};
 
@@ -99,7 +98,7 @@ impl Seen {
     }
 
     #[allow(clippy::disallowed_methods)]
-    pub fn kept(host: &str) -> Result<Arc<Vec<Seen>>, Error> {
+    pub fn kept(host: &str, account: &dyn Account) -> Result<Arc<Vec<Seen>>, Error> {
         let held = || {
             REMEMBERED
                 .lock()
@@ -110,8 +109,7 @@ impl Seen {
                 return Ok(Arc::clone(list));
             }
         }
-        let github = Github::find()?;
-        let list = Arc::new(Seen::of_host(&github, host)?);
+        let list = Arc::new(Seen::of_host(account, host)?);
         held()
             .get_or_insert_with(HashMap::new)
             .insert(host.to_string(), (Instant::now(), Arc::clone(&list)));
@@ -141,12 +139,12 @@ impl Seen {
     }
 }
 
-pub fn unreadable(host: &str, repo: &str) -> Option<String> {
-    github::readable(host, repo)
+pub fn unreadable(account: Result<&dyn Account, &str>, host: &str, repo: &str) -> Option<String> {
+    github::readable(account, host, repo)
 }
 
-pub fn login(host: &str) -> Result<String, Error> {
-    Ok(github::login_of(host)?)
+pub fn login(account: Result<&dyn Account, &str>, host: &str) -> Result<String, Error> {
+    Ok(github::login_of(account, host)?)
 }
 
 #[cfg(test)]

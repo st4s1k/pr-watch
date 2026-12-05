@@ -12,7 +12,7 @@ impl Transition<'_> {
     pub(crate) fn run(word: &Word, key: &str, id: Option<&str>) -> Reply {
         let jira = word.open()?;
         Transition {
-            tracker: &JiraTracker::of(&jira),
+            tracker: &JiraTracker::of(jira),
             key,
         }
         .moves(id)

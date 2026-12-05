@@ -165,7 +165,7 @@ impl Changes<'_> {
         let jira = word.open()?;
         let filing = Filing::of(word.state_dir())?;
         Changes {
-            rest: &jira,
+            rest: jira,
             tickets: filing.dir(),
             keys: keys.iter().map(|key| key.to_uppercase()).collect(),
             mark: word.args().has("--mark"),

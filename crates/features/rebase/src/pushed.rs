@@ -81,7 +81,7 @@ impl Pushed<'_> {
                 .why
                 .session_line(key, self.base.0, &onto, &now, &compared),
         };
-        rebased.keep(ctx, state_dir)?;
+        rebased.keep(ctx, state_dir, rebase.rebases.sessions)?;
         let check = Settings::of(state_dir).rebase_check(&repo.name);
         let body = Why::text(&words, &patches, &check);
         let pr_key: PrKey = key.parse()?;

@@ -13,9 +13,13 @@ use crate::settleword::{SessionsHear, SettleWord};
 use crate::treeread::TreeRead;
 use crate::yourcall::YourCall;
 use crate::Error;
+use prw_core::branches::Branches;
 use prw_core::git::{said, Git};
+use prw_core::jirarest::JiraRest;
+use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
+use prw_core::sessions::Sessions;
 use prw_core::settings::Repo;
 use prw_core::table::Who;
 use prw_core::wire::{refused, usage, Failure};
@@ -29,7 +33,11 @@ use prw_pr::request::PullRequest;
 
 pub struct Push<'a> {
     pub(crate) git: &'a dyn Git,
+    pub(crate) branches: &'a dyn Branches,
     pub(crate) post: Post<'a>,
+    pub(crate) sessions: &'a dyn Sessions,
+    pub(crate) programs: &'a dyn Programs,
+    pub(crate) jira: Option<&'a dyn JiraRest>,
 }
 
 pub const REBASED_FROM: &str = "rebased-from";
@@ -63,10 +71,22 @@ pub const HOLD: &str = "pushhold";
 pub const LOST: &str = "pushlost";
 
 impl<'a> Push<'a> {
-    pub fn of(git: &'a dyn Git, writes: &'a dyn PrWrites, reads: &'a dyn PrReads) -> Push<'a> {
+    pub fn of(
+        git: &'a dyn Git,
+        writes: &'a dyn PrWrites,
+        reads: &'a dyn PrReads,
+        branches: &'a dyn Branches,
+        sessions: &'a dyn Sessions,
+        programs: &'a dyn Programs,
+        jira: Option<&'a dyn JiraRest>,
+    ) -> Push<'a> {
         Push {
             git,
+            branches,
             post: Post::of(writes, reads),
+            sessions,
+            programs,
+            jira,
         }
     }
 
@@ -170,7 +190,13 @@ impl<'a> Push<'a> {
                         job,
                     );
                     SettleWord {
-                        hears: &SessionsHear::of(state_dir),
+                        hears: &SessionsHear::of(
+                            state_dir,
+                            self.sessions,
+                            self.programs,
+                            self.jira,
+                            self.git,
+                        ),
                     }
                     .after_push(ctx.conn, key, head, &ids);
                 }
@@ -188,7 +214,7 @@ impl<'a> Push<'a> {
                     because: words,
                     moves: false,
                 }
-                .send(ctx)?
+                .send(ctx, self.git, self.branches)?
             }
             Outcome::Pushed | Outcome::LeaseLost => {
                 PullRequest::done_because(ctx, key, outcome.word(), job, outcome.reason())?

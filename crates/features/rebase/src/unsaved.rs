@@ -1,7 +1,8 @@
 use prw_core::branches::Branches;
 use prw_core::git::Git;
-use prw_core::programs::HostPrograms;
-use prw_core::session::sessionhost::SessionHost;
+use prw_core::jirarest::JiraRest;
+use prw_core::programs::Programs;
+use prw_core::sessions::Sessions;
 use std::path::PathBuf;
 
 use prw_core::checkouts::{Checkouts, REBASE_STOPPED};
@@ -47,7 +48,14 @@ impl Worktree<'_> {
         ctx.table().ok()?.state(pr.id())?.owner.session()
     }
 
-    pub fn made_way(&self, ctx: &mut Ctx, holder: &str) -> Result<bool, Error> {
+    pub fn made_way(
+        &self,
+        ctx: &mut Ctx,
+        holder: &str,
+        sessions: &dyn Sessions,
+        programs: &dyn Programs,
+        jira: Option<&dyn JiraRest>,
+    ) -> Result<bool, Error> {
         let owner = self.owner_kind(ctx);
         let Some(held) = Record::get(ctx.conn, holder)?.filter(|one| {
             matches!(one.kind, Kind::Fix | Kind::Conflict | Kind::Check) && Some(one.kind) != owner
@@ -57,12 +65,8 @@ impl Worktree<'_> {
         if !Stopped::at(&self.folder(), self.git).holds_no_work_of_its_own() {
             return Ok(false);
         }
-        prw_sessions::end::End::of(
-            self.state_dir,
-            &SessionHost::new(self.state_dir),
-            &HostPrograms,
-        )
-        .close(ctx.conn, &held)?;
+        prw_sessions::end::End::of(self.state_dir, sessions, programs, jira)
+            .close(ctx.conn, &held)?;
         log::action(&format!(
             "{}: {holder} closed: the state's session takes the PR",
             self.pr
@@ -70,7 +74,13 @@ impl Worktree<'_> {
         Ok(true)
     }
 
-    pub fn unblock(&self, ctx: &mut Ctx) -> Result<String, Error> {
+    pub fn unblock(
+        &self,
+        ctx: &mut Ctx,
+        sessions: &dyn Sessions,
+        programs: &dyn Programs,
+        jira: Option<&dyn JiraRest>,
+    ) -> Result<String, Error> {
         let Some(holder) = Checkout::session_in(ctx, &self.folder()) else {
             return Ok("nothing holds its folder".into());
         };
@@ -79,7 +89,7 @@ impl Worktree<'_> {
                 "your own session holds its folder: it stays".into(),
             ));
         }
-        if self.made_way(ctx, &holder.id)? {
+        if self.made_way(ctx, &holder.id, sessions, programs, jira)? {
             return Ok(format!("closed {}", holder.id));
         }
         Ok(format!(
@@ -118,7 +128,8 @@ impl Worktree<'_> {
                 .picture(&key)
                 .ok()
                 .and_then(|picture| {
-                    Owner::of(&key, &picture.ticket, &picture.branch).held(ctx.conn, self.state_dir)
+                    Owner::of(&key, &picture.ticket, &picture.branch, Some(self.git))
+                        .held(ctx.conn, self.state_dir)
                 })
                 .unwrap_or_else(|| "no conflict session runs, Solve starts one".into()),
         }
@@ -152,7 +163,7 @@ impl Worktree<'_> {
                 because: &because,
                 moves: true,
             }
-            .send(ctx);
+            .send(ctx, self.git, self.branches);
         }
         found
     }

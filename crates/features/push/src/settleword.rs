@@ -1,8 +1,7 @@
 use prw_core::git::Git;
-use prw_core::gitcli::GitCli;
-use prw_core::programs::HostPrograms;
-use prw_core::session::sessionhost::SessionHost;
-use prw_sessions::launch::Launcher;
+use prw_core::jirarest::JiraRest;
+use prw_core::programs::Programs;
+use prw_core::sessions::Sessions;
 use prw_sessions::sender::Sender;
 use std::collections::BTreeMap;
 
@@ -29,29 +28,44 @@ pub trait Hears {
 
 pub struct SessionsHear<'a> {
     state_dir: &'a StateDir,
+    sessions: &'a dyn Sessions,
+    programs: &'a dyn Programs,
+    jira: Option<&'a dyn JiraRest>,
+    git: &'a dyn Git,
 }
 
 impl<'a> SessionsHear<'a> {
-    pub fn of(state_dir: &'a StateDir) -> SessionsHear<'a> {
-        SessionsHear { state_dir }
+    pub fn of(
+        state_dir: &'a StateDir,
+        sessions: &'a dyn Sessions,
+        programs: &'a dyn Programs,
+        jira: Option<&'a dyn JiraRest>,
+        git: &'a dyn Git,
+    ) -> SessionsHear<'a> {
+        SessionsHear {
+            state_dir,
+            sessions,
+            programs,
+            jira,
+            git,
+        }
     }
 }
 
 impl Hears for SessionsHear<'_> {
     fn tell(&self, session: &Record, text: &str) -> Result<(), Error> {
-        Sender::new(self.state_dir, &SessionHost::new(self.state_dir))
+        Sender::new(self.state_dir, self.sessions)
             .send(session, text)
             .map_err(Error::from)
     }
 
     fn reopen(&self, session: &Record, text: &str) -> Result<(), Error> {
         Ok(session.go_on(
-            &Launcher::of(
-                self.state_dir,
-                &SessionHost::new(self.state_dir),
-                &HostPrograms,
-            ),
-            GitCli::find().as_ref().map(|git| git as &dyn Git),
+            self.state_dir,
+            self.sessions,
+            self.programs,
+            self.jira,
+            Ok(self.git),
             text,
         )?)
     }

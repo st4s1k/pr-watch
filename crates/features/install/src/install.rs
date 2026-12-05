@@ -1,4 +1,6 @@
+use prw_core::account::Account;
 use prw_core::config::Settings;
+use prw_core::git::Git;
 use std::fs;
 
 use prw_core::programs;
@@ -38,7 +40,12 @@ impl Install<'_> {
         })
     }
 
-    pub fn run(&self, state_dir: &StateDir) -> Result<Vec<String>, Error> {
+    pub fn run(
+        &self,
+        state_dir: &StateDir,
+        git: Option<&dyn Git>,
+        account: Result<&dyn Account, &str>,
+    ) -> Result<Vec<String>, Error> {
         Install::need(
             programs::find("gh"),
             "GitHub CLI",
@@ -63,7 +70,7 @@ impl Install<'_> {
             } else {
                 self.host
             };
-            lines.push(Config::new(state_dir).first(host, self.repos)?);
+            lines.push(Config::new(state_dir).first(host, self.repos, git, account)?);
         }
         if self.session_list && !self.dry {
             Settings::put(state_dir, &["session_list"], json!(true))?;

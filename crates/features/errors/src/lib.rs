@@ -10,7 +10,7 @@ mod text;
 pub use error::Error;
 pub use login::Login;
 pub use occurrence::Occurrence;
-pub use oldstate::register;
+pub use oldstate::look as look_old_state;
 pub use record::Record;
 pub use report::Report;
 pub use text::Message;

@@ -3,8 +3,11 @@ use crate::read::Read;
 use crate::Error;
 use prw_core::branches::Branches;
 use prw_core::claim::{Claim, Holder};
+use prw_core::claudelink::ClaudeLink;
 use prw_core::door::Moved;
 use prw_core::git::Git;
+use prw_core::jirarest::JiraRest;
+use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
 use prw_core::sessions::Sessions;
@@ -39,6 +42,9 @@ pub struct Claims<'a> {
     pub state_dir: &'a StateDir,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
+    pub claude: &'a dyn ClaudeLink,
+    pub notifier: &'a dyn Notifier,
+    pub jira: Option<&'a dyn JiraRest>,
     pub git: Option<&'a dyn Git>,
     pub branches: Option<&'a dyn Branches>,
     pub reads: Option<&'a dyn PrReads>,
@@ -199,7 +205,7 @@ impl Claims<'_> {
                 ticket.advance((conn, reg), (StepEvent::Claimed, &why), BY, now)
             {
                 for session in ticket.sessions(conn) {
-                    let _ = prw_sessions::end::End::of(state_dir, sessions, programs)
+                    let _ = prw_sessions::end::End::of(state_dir, sessions, programs, self.jira)
                         .close(conn, &session);
                 }
             }
@@ -221,7 +227,7 @@ impl Claims<'_> {
         };
         for pr in reached.iter().filter_map(|one| all_prs.get(one)).flatten() {
             if pr.open() {
-                pr.leave_fixing(&mut ctx, sessions, programs, &claimed_why(key));
+                pr.leave_fixing(&mut ctx, sessions, programs, self.jira, &claimed_why(key));
             }
         }
         Ok(format!(
@@ -240,6 +246,9 @@ impl Claims<'_> {
             state_dir: self.state_dir,
             sessions: self.sessions,
             programs: self.programs,
+            claude: self.claude,
+            notifier: self.notifier,
+            jira: self.jira,
             git: self.git,
             branches: self.branches,
             reads: self.reads,
@@ -275,6 +284,9 @@ pub(crate) struct GiveBack<'a> {
     pub state_dir: &'a StateDir,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
+    pub claude: &'a dyn ClaudeLink,
+    pub notifier: &'a dyn Notifier,
+    pub jira: Option<&'a dyn JiraRest>,
     pub git: Option<&'a dyn Git>,
     pub branches: Option<&'a dyn Branches>,
     pub reads: Option<&'a dyn PrReads>,
@@ -373,6 +385,9 @@ impl GiveBack<'_> {
                     state_dir,
                     sessions: self.sessions,
                     programs: self.programs,
+                    claude: self.claude,
+                    notifier: self.notifier,
+                    jira: self.jira,
                     git: self.git,
                     branches: self.branches,
                     reads: self.reads,

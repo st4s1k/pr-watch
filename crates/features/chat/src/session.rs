@@ -1,16 +1,16 @@
 use crate::Error;
 use prw_core::a2ui::UserAction;
 use prw_core::chat::{Chat, ENDED};
-use prw_core::check::{Place, Round};
+use prw_core::check::Round;
+use prw_core::claudelink::ClaudeLink;
 use prw_core::log;
-use prw_core::programs::{HostPrograms, Programs};
-use prw_core::session::sessionhost::SessionHost;
+use prw_core::notifier::Notifier;
+use prw_core::programs::Programs;
 use prw_core::session::ClientError;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
-use prw_core::table::Registry;
 use prw_sessions::end::End;
 use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::{Job, Pass};
@@ -31,6 +31,8 @@ pub struct ChatSession<'a> {
     state_dir: &'a StateDir,
     sessions: &'a dyn Sessions,
     programs: &'a dyn Programs,
+    claude: Option<&'a dyn ClaudeLink>,
+    notifier: Option<&'a dyn Notifier>,
     chat: &'a Chat,
     card: &'a str,
 }
@@ -40,12 +42,33 @@ impl<'a> ChatSession<'a> {
         state_dir: &'a StateDir,
         sessions: &'a dyn Sessions,
         programs: &'a dyn Programs,
+        claude: &'a dyn ClaudeLink,
+        notifier: &'a dyn Notifier,
         chat: &'a Chat,
     ) -> Self {
         Self {
             state_dir,
             sessions,
             programs,
+            claude: Some(claude),
+            notifier: Some(notifier),
+            chat,
+            card: "",
+        }
+    }
+
+    fn for_sweep(
+        state_dir: &'a StateDir,
+        sessions: &'a dyn Sessions,
+        programs: &'a dyn Programs,
+        chat: &'a Chat,
+    ) -> Self {
+        Self {
+            state_dir,
+            sessions,
+            programs,
+            claude: None,
+            notifier: None,
             chat,
             card: "",
         }
@@ -112,11 +135,19 @@ impl<'a> ChatSession<'a> {
         let resumed = self
             .own_ended(conn)
             .map_or_else(String::new, |record| record.id);
-        match Launcher::of(state_dir, self.sessions, self.programs).start_chat(
-            &job,
-            &resumed,
-            Self::named(chat),
-        ) {
+        let (Some(claude), Some(notifier)) = (self.claude, self.notifier) else {
+            return Err(Error::NotStarted);
+        };
+        match Launcher::of(
+            state_dir,
+            self.sessions,
+            self.programs,
+            claude,
+            notifier,
+            None,
+        )
+        .start_chat(&job, &resumed, Self::named(chat))
+        {
             Ok(started) => {
                 let (Started::Started(id) | Started::Has(id)) = &started;
                 Chat::set(conn, &chat.id, Some(id), "started", "")?;
@@ -183,7 +214,7 @@ impl<'a> ChatSession<'a> {
                 return;
             }
         };
-        End::of(state_dir, sessions, programs).finish(&mut conn, record);
+        End::of(state_dir, sessions, programs, None).finish(&mut conn, record);
         let still_ended = Record::get(&conn, &record.id)
             .ok()
             .flatten()
@@ -352,13 +383,13 @@ impl<'a> ChatSession<'a> {
             if chat.state != "started" {
                 continue;
             }
-            let session = ChatSession::of(state_dir, sessions, programs, &chat);
+            let session = ChatSession::for_sweep(state_dir, sessions, programs, &chat);
             let outcome = if Self::live(conn, &chat).is_none() {
                 session.end(conn, "its window went", now)
             } else if Self::idle_over(chat.last, now) {
                 session.end(conn, IDLE_WHY, now).map(|()| {
                     if let Some(record) = session.unfinished(conn) {
-                        End::of(state_dir, sessions, programs).finish(conn, &record);
+                        End::of(state_dir, sessions, programs, None).finish(conn, &record);
                     }
                 })
             } else {
@@ -374,19 +405,8 @@ impl<'a> ChatSession<'a> {
     }
 }
 
-fn sweep(round: &mut Round) {
-    let state_dir = round.state_dir;
-    ChatSession::sweep(
-        state_dir,
-        &SessionHost::new(state_dir),
-        &HostPrograms,
-        round.conn,
-        round.now,
-    );
-}
-
-pub fn register(registry: &mut Registry) {
-    registry.add_step(Place::After, sweep);
+pub fn sweep(round: &mut Round, sessions: &dyn Sessions, programs: &dyn Programs) {
+    ChatSession::sweep(round.state_dir, sessions, programs, round.conn, round.now);
 }
 
 #[cfg(test)]

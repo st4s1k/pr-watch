@@ -3,6 +3,8 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use prw_core::claudecli::ClaudeCli;
 use prw_core::config::Settings;
+use prw_core::jira::Jira;
+use prw_core::jirarest::JiraRest;
 use prw_core::prkey::PrKey;
 use prw_core::programs::HostPrograms;
 use prw_core::session::sessionhost::SessionHost;
@@ -58,10 +60,12 @@ impl UsagePress {
             Ok(folder) => folder,
             Err(why) => return refuse(409, why.to_string()),
         };
+        let jira = Jira::open(&shared.state_dir).ok();
         match Mine::of(
             &shared.state_dir,
             &SessionHost::new(&shared.state_dir),
             &HostPrograms,
+            jira.as_ref().map(|jira| jira as &dyn JiraRest),
             &folder,
             &prompt,
         )

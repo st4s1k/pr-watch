@@ -1,4 +1,6 @@
 use super::*;
+use prw_core::claudelink::MockClaudeLink;
+use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
 use prw_core::store;
@@ -23,8 +25,16 @@ fn clear_ends_the_session_and_opens_a_clean_chat_and_the_old_thread_stays_kept()
     )
     .unwrap();
 
-    let (status, answer) =
-        Api::new(&state_dir, &sessions, &programs, &mut conn, 200).clear(&json!({"id": old.id}));
+    let (status, answer) = Api::new(
+        &state_dir,
+        &sessions,
+        &programs,
+        &MockClaudeLink::new(),
+        &MockNotifier::new(),
+        &mut conn,
+        200,
+    )
+    .clear(&json!({"id": old.id}));
 
     assert_eq!(status, 200, "{answer}");
     let clean = answer["chat"]["id"].as_str().unwrap();
@@ -66,14 +76,30 @@ fn a_refused_undo_keeps_its_button_and_a_gone_one_loses_it() {
         .map(|one| one["n"].as_i64().unwrap())
         .collect();
 
-    let (refused, _) = Api::new(&state_dir, &sessions, &programs, &mut conn, 200)
-        .undo(&json!({"id": chat.id, "n": ns[0]}), |_, _, _| {
-            Err(Undo::Refused("not now".to_string()))
-        });
-    let (gone, _) = Api::new(&state_dir, &sessions, &programs, &mut conn, 200)
-        .undo(&json!({"id": chat.id, "n": ns[1]}), |_, _, _| {
-            Err(Undo::Gone)
-        });
+    let (refused, _) = Api::new(
+        &state_dir,
+        &sessions,
+        &programs,
+        &MockClaudeLink::new(),
+        &MockNotifier::new(),
+        &mut conn,
+        200,
+    )
+    .undo(&json!({"id": chat.id, "n": ns[0]}), |_, _, _| {
+        Err(Undo::Refused("not now".to_string()))
+    });
+    let (gone, _) = Api::new(
+        &state_dir,
+        &sessions,
+        &programs,
+        &MockClaudeLink::new(),
+        &MockNotifier::new(),
+        &mut conn,
+        200,
+    )
+    .undo(&json!({"id": chat.id, "n": ns[1]}), |_, _, _| {
+        Err(Undo::Gone)
+    });
 
     assert_eq!((refused, gone), (409, 409));
     let messages = Chat::messages(&conn, &chat.id, 0);

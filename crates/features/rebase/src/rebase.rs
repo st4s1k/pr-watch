@@ -98,7 +98,13 @@ impl Rebase<'_> {
 
     pub(crate) fn skipped(&self, ctx: &mut Ctx, skip: &Skip) -> Result<Ran, Failure> {
         log::action(&format!("{}: not rebased: {}", self.picture.key, skip.text));
-        Last::skipped(ctx, self.rebases.state_dir, self.picture, skip)?;
+        Last::skipped(
+            ctx,
+            self.rebases.state_dir,
+            self.rebases.sessions,
+            self.picture,
+            skip,
+        )?;
         Ok(Ran::Skipped(skip.text.clone()))
     }
 
@@ -183,6 +189,7 @@ impl Rebase<'_> {
             Last::skipped(
                 ctx,
                 state_dir,
+                rebases.sessions,
                 picture,
                 &Skip::new("lease", meanwhile.into()),
             )?;

@@ -55,7 +55,7 @@ impl StoryLine {
             .collect()
     }
 
-    pub(crate) fn write(round: &mut Round) {
+    pub fn write(round: &mut Round) {
         let ctx = Ctx::of(round);
         let (state_dir, conn) = (ctx.state_dir, &*ctx.conn);
         let all = Pr::by_ticket(conn);

@@ -1,5 +1,8 @@
 use prw_core::branches::Branches;
+use prw_core::claudelink::ClaudeLink;
 use prw_core::git::Git;
+use prw_core::jirarest::JiraRest;
+use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
 use prw_core::sessions::Sessions;
@@ -19,6 +22,9 @@ pub(crate) struct OwnDone<'a> {
     pub state_dir: &'a StateDir,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
+    pub claude: &'a dyn ClaudeLink,
+    pub notifier: &'a dyn Notifier,
+    pub jira: Option<&'a dyn JiraRest>,
     pub git: Option<&'a dyn Git>,
     pub branches: Option<&'a dyn Branches>,
     pub reads: Option<&'a dyn PrReads>,
@@ -47,6 +53,9 @@ impl OwnDone<'_> {
             state_dir: self.state_dir,
             sessions: self.sessions,
             programs: self.programs,
+            claude: self.claude,
+            notifier: self.notifier,
+            jira: self.jira,
             git: self.git,
             branches: self.branches,
             reads: self.reads,

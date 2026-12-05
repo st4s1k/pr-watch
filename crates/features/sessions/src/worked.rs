@@ -1,7 +1,7 @@
 use crate::Error;
 use serde_json::{json, Value};
 
-use prw_core::jira::{Fail, Jira, Worklog, Wrote};
+use prw_core::jira::{Fail, Worklog, Wrote};
 use prw_core::jirarest::JiraRest;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
@@ -208,12 +208,18 @@ impl<'a> Worked<'a> {
         }
     }
 
-    pub fn log(&self, conn: &mut Connection, session: &Record, only: Option<&str>) {
+    pub fn log(
+        &self,
+        conn: &mut Connection,
+        jira: Option<&dyn JiraRest>,
+        session: &Record,
+        only: Option<&str>,
+    ) {
         if Self::tickets_of(conn, session).is_empty() {
             return;
         }
-        if let Ok(jira) = Jira::open(self.state_dir) {
-            self.log_with(conn, &jira, session, only);
+        if let Some(jira) = jira {
+            self.log_with(conn, jira, session, only);
         }
     }
 

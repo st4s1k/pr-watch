@@ -1,6 +1,11 @@
 use prw_core::branches::MockBranches;
+use prw_core::claudelink::MockClaudeLink;
 use prw_core::door::{Kept, ParkedLine};
 use prw_core::git::MockGit;
+use prw_core::notifier::MockNotifier;
+use prw_core::programs::MockPrograms;
+use prw_core::prreads::MockPrReads;
+use prw_core::sessions::MockSessions;
 use prw_pr::engine::PR;
 use prw_pr::pr::Pr;
 
@@ -20,12 +25,24 @@ fn an_old_parked_line_is_unparked() {
     }
     .park(&mut world.conn)
     .unwrap();
-    let (git, branches) = (MockGit::new(), MockBranches::new());
+    let (git, branches, reads) = (MockGit::new(), MockBranches::new(), MockPrReads::new());
+    let (sessions, programs, claude, notifier) = (
+        MockSessions::new(),
+        MockPrograms::new(),
+        MockClaudeLink::new(),
+        MockNotifier::new(),
+    );
     let state_dir = world.state_dir.clone();
     let reread = Reread {
         state_dir: &state_dir,
         git: &git,
         branches: &branches,
+        reads: &reads,
+        sessions: &sessions,
+        programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
     };
     reread.each(&mut world.ctx(NOW), KEY).unwrap();
     assert!(!Kept::read(&world.conn, PR, KEY).unwrap().unwrap().parked);

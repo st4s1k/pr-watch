@@ -1,9 +1,12 @@
 use prw_core::branches::Branches;
+use prw_core::claudelink::ClaudeLink;
 use prw_core::git::Git;
-use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
+use prw_core::jirarest::JiraRest;
+use prw_core::notifier::Notifier;
+use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
+use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_push::checkout::Checkout;
 use prw_push::post::Post;
@@ -11,30 +14,33 @@ use prw_push::push::Push;
 
 #[derive(Clone, Copy)]
 pub struct Fixes<'a> {
-    pub(crate) state_dir: &'a StateDir,
-    pub(crate) git: &'a dyn Git,
-    pub(crate) reads: &'a dyn PrReads,
-    pub(crate) writes: &'a dyn PrWrites,
-    pub(crate) branches: &'a dyn Branches,
+    pub state_dir: &'a StateDir,
+    pub git: &'a dyn Git,
+    pub reads: &'a dyn PrReads,
+    pub writes: &'a dyn PrWrites,
+    pub branches: &'a dyn Branches,
+    pub sessions: &'a dyn Sessions,
+    pub programs: &'a dyn Programs,
+    pub claude: &'a dyn ClaudeLink,
+    pub notifier: &'a dyn Notifier,
+    pub jira: Option<&'a dyn JiraRest>,
 }
 
 impl<'a> Fixes<'a> {
-    pub fn of(state_dir: &'a StateDir, git: &'a GitCli, github: &'a Github) -> Fixes<'a> {
-        Fixes {
-            state_dir,
-            git,
-            reads: github,
-            writes: github,
-            branches: github,
-        }
-    }
-
     pub(crate) fn post(&self) -> Post<'a> {
         Post::of(self.writes, self.reads)
     }
 
     pub(crate) fn push(&self) -> Push<'a> {
-        Push::of(self.git, self.writes, self.reads)
+        Push::of(
+            self.git,
+            self.writes,
+            self.reads,
+            self.branches,
+            self.sessions,
+            self.programs,
+            self.jira,
+        )
     }
 
     pub(crate) fn checkout(&self) -> Checkout<'a> {

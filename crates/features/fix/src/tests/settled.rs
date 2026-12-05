@@ -23,16 +23,13 @@ fn with_f2(name: &str) -> World {
 
 fn hand(world: &mut World, what: &str) {
     let state_dir = world.state_dir.clone();
+    let sessions = prw_core::sessions::MockSessions::new();
     let pr: PrKey = KEY.parse().unwrap();
-    Hand::change(
-        &mut world.ctx(NOW),
-        &state_dir,
-        &pr,
-        what,
-        None,
-        None,
-        "a terminal",
-    )
+    Hand {
+        state_dir: &state_dir,
+        sessions: &sessions,
+    }
+    .change(&mut world.ctx(NOW), &pr, what, None, None, "a terminal")
     .unwrap();
 }
 

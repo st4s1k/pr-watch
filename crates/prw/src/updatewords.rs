@@ -1,16 +1,24 @@
 use prw_core::action::{Parsed, Update};
-use prw_core::statedir::StateDir;
 use prw_core::wire::{self, refused, Args, Reply};
 use serde_json::json;
 
+use crate::app::App;
+
 pub struct UpdateWords<'a> {
-    pub(crate) state_dir: &'a StateDir,
+    pub(crate) app: &'a App,
     pub(crate) args: &'a Args,
 }
 
 impl UpdateWords<'_> {
     pub fn run(&self, said: Parsed<Update>) -> Reply {
-        let updates = prw_updates::Updates::of(self.state_dir);
+        let adapters = self.app.adapters();
+        let updates = prw_updates::Updates::of(
+            self.app.state_dir(),
+            adapters.git(),
+            adapters.branches(),
+            adapters.programs(),
+            adapters.notifier(),
+        );
         let answer = match said? {
             Update::Check => updates.look_now(),
             Update::Apply => updates.apply(prw_updates::How::Update),

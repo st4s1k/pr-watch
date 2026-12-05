@@ -2,7 +2,7 @@ use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
 use prw_core::prreads::PrReads;
 use prw_core::statedir::StateDir;
-use prw_core::{clock, keep, settings, store, GithubError};
+use prw_core::{clock, keep, settings, store};
 use serde_json::{json, Value};
 use std::fmt::Write as _;
 
@@ -13,14 +13,14 @@ use crate::Error;
 pub struct PrSwitches<'a> {
     state_dir: &'a StateDir,
     pr: &'a PrKey,
-    reads: Result<&'a dyn PrReads, &'a GithubError>,
+    reads: Result<&'a dyn PrReads, &'a str>,
 }
 
 impl<'a> PrSwitches<'a> {
     pub fn of(
         state_dir: &'a StateDir,
         pr: &'a PrKey,
-        reads: Result<&'a dyn PrReads, &'a GithubError>,
+        reads: Result<&'a dyn PrReads, &'a str>,
     ) -> Self {
         Self {
             state_dir,

@@ -2,10 +2,8 @@ use prw_chat::card_words::CardWords;
 use prw_chat::words::{ChatWord, Flags};
 use prw_core::action::{CardTalk, ChatPost, Parsed, Read, TicketDraft, Word, REFS_USAGE};
 use prw_core::clock;
-use prw_core::jira::Jira;
 use prw_core::jirarest::JiraRest;
 use prw_core::prkey::PrKey;
-use prw_core::session::sessionhost::SessionHost;
 use prw_core::wire::{usage, Args, Reply};
 use prw_reads::addresses::Address;
 use prw_reads::cardtext::CardText;
@@ -68,7 +66,7 @@ impl ChatWords<'_> {
 
     pub fn sessions(&self, said: CardTalk) -> Reply {
         let me = Self::session();
-        CardWords::new(&SessionHost::new(self.app.state_dir()), &me, clock::now()).run(
+        CardWords::new(self.app.adapters().sessions(), &me, clock::now()).run(
             &mut self.app.open()?,
             said,
             prw_newticket::card::ChatCard::of,
@@ -76,13 +74,18 @@ impl ChatWords<'_> {
     }
 
     pub fn ticket_draft(&self, said: Parsed<TicketDraft>) -> Reply {
-        let jira = Jira::open(self.app.state_dir());
-        prw_newticket::words::DraftWords::new(
-            self.app.state_dir(),
-            &mut self.app.open()?,
-            clock::now(),
-            jira.as_ref().map(|jira| jira as &dyn JiraRest),
-        )
+        let adapters = self.app.adapters();
+        let jira = adapters.jira();
+        prw_newticket::words::DraftWords {
+            state_dir: self.app.state_dir(),
+            sessions: adapters.sessions(),
+            programs: adapters.programs(),
+            claude: adapters.claude(),
+            notifier: adapters.notifier(),
+            conn: &mut self.app.open()?,
+            now: clock::now(),
+            jira: jira.as_ref().map(|jira| jira as &dyn JiraRest),
+        }
         .run(said, &Self::session())
     }
 
@@ -152,74 +155,62 @@ impl ChatWords<'_> {
 
     pub fn read(&self, said: Option<Read>) -> Reply {
         let state_dir = self.app.state_dir();
+        let adapters = self.app.adapters();
         let Some(said) = said else {
             return Err(usage(Self::read_usage(self.guarded_kind())));
+        };
+        let github = |name| GitHubRead {
+            state_dir,
+            name,
+            reads: adapters.reads_or(),
+            branches: adapters.branches_or(),
+            git: adapters.git_or(),
         };
         match said {
             Read::List => Ok(Address::list()),
             Read::Address(at) => self.address(at),
-            Read::Pr { repo, n } => GitHubRead {
-                state_dir,
-                name: repo,
+            Read::Pr { repo, n } => github(repo).pr(n),
+            Read::PrDiff { repo, n, from } => github(repo).pr_diff(n, from),
+            Read::PrRange { repo, n, old, new } => github(repo).pr_range(n, old, new),
+            Read::PrFile { repo, n, path } => {
+                github(repo).pr_file(n, path, self.pass_head(repo, n).as_deref())
             }
-            .pr(n),
-            Read::PrDiff { repo, n, from } => GitHubRead {
-                state_dir,
-                name: repo,
-            }
-            .pr_diff(n, from),
-            Read::PrRange { repo, n, old, new } => GitHubRead {
-                state_dir,
-                name: repo,
-            }
-            .pr_range(n, old, new),
-            Read::PrFile { repo, n, path } => GitHubRead {
-                state_dir,
-                name: repo,
-            }
-            .pr_file(n, path, self.pass_head(repo, n).as_deref()),
             Read::PrSave {
                 repo,
                 n,
                 path,
                 file,
-            } => GitHubRead {
-                state_dir,
-                name: repo,
+            } => github(repo).pr_save(n, path, file),
+            Read::PrGrep { repo, n, pattern } => {
+                github(repo).pr_grep(n, pattern, self.pass_head(repo, n).as_deref())
             }
-            .pr_save(n, path, file),
-            Read::PrGrep { repo, n, pattern } => GitHubRead {
-                state_dir,
-                name: repo,
+            Read::Prs(which) => {
+                GitHubRead::prs(state_dir, which.unwrap_or("all"), adapters.branches_or())
             }
-            .pr_grep(n, pattern, self.pass_head(repo, n).as_deref()),
-            Read::Prs(which) => GitHubRead::prs(state_dir, which.unwrap_or("all")),
-            Read::Ticket(key) => JiraRead { state_dir }.ticket(key),
-            Read::Board(words) => JiraRead { state_dir }.board(words),
-            Read::Log { repo, path } => GitHubRead {
-                state_dir,
-                name: repo,
+            Read::Ticket(key) => {
+                let jira = adapters.jira();
+                JiraRead {
+                    state_dir,
+                    jira: jira.as_ref().map(|jira| jira as &dyn JiraRest),
+                }
+                .ticket(key)
             }
-            .log(path),
+            Read::Board(words) => {
+                let jira = adapters.jira();
+                JiraRead {
+                    state_dir,
+                    jira: jira.as_ref().map(|jira| jira as &dyn JiraRest),
+                }
+                .board(words)
+            }
+            Read::Log { repo, path } => github(repo).log(path),
             Read::Code {
                 repo,
                 pattern,
                 path,
-            } => GitHubRead {
-                state_dir,
-                name: repo,
-            }
-            .code(pattern, path),
-            Read::CodeShow { repo, path } => GitHubRead {
-                state_dir,
-                name: repo,
-            }
-            .show(path),
-            Read::Job { repo, id, file } => GitHubRead {
-                state_dir,
-                name: repo,
-            }
-            .job(id, file),
+            } => github(repo).code(pattern, path),
+            Read::CodeShow { repo, path } => github(repo).show(path),
+            Read::Job { repo, id, file } => github(repo).job(id, file),
             Read::Session { id, last } => self.history(id, last),
             Read::Card(target) => {
                 CardText::of(&CardSources::of(state_dir)).text(target, clock::now())

@@ -1,4 +1,4 @@
-mod act;
+pub mod act;
 mod attempt;
 pub mod conflict;
 mod error;
@@ -7,18 +7,21 @@ mod note;
 pub mod now;
 mod pushed;
 pub mod rebase;
-mod rebases;
-mod reread;
+pub mod rebases;
+pub mod reread;
 pub mod result;
 mod retarget;
 mod start;
 mod told;
-mod trial;
+pub mod trial;
 mod turn;
 mod unsaved;
 
-pub use act::register;
+pub use act::Act;
 pub use error::Error;
+pub use rebases::Rebases;
+pub use reread::Reread;
+pub use trial::Trial;
 pub use unsaved::Worktree;
 
 #[cfg(test)]

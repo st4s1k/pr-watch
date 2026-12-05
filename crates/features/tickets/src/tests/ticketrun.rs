@@ -1,8 +1,10 @@
 use std::path::PathBuf;
 
 use mockall::predicate::{eq, function};
+use prw_core::claudelink::MockClaudeLink;
 use prw_core::door::Call;
 use prw_core::keep;
+use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
 use prw_core::state::table_of;
@@ -108,10 +110,15 @@ fn the_merge_tells_the_running_session_to_finish_once() {
         )
         .returning(|_, _| Ok(()));
     let programs = MockPrograms::new();
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
     let flow = Flow {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
         git: None,
         branches: None,
         reads: None,
@@ -128,6 +135,9 @@ fn the_merge_tells_the_running_session_to_finish_once() {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
         git: None,
         branches: None,
         reads: None,
@@ -151,10 +161,15 @@ fn with_finish_in_jira_off_the_merge_tells_no_session() {
     let mut sessions = MockSessions::new();
     sessions.expect_send().times(0);
     let programs = MockPrograms::new();
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
     let flow = Flow {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
         git: None,
         branches: None,
         reads: None,
@@ -199,10 +214,15 @@ fn a_message_pr_watch_sends_the_session_carries_the_lines_under_it() {
         )
         .returning(|_, _| Ok(()));
     let programs = MockPrograms::new();
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
     let run = TicketRun {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
         git: None,
         branches: None,
         reads: None,
@@ -226,6 +246,7 @@ fn resume_fetches_origin_in_the_tickets_folder_before_its_session_goes_on() {
 
     let path = std::env::temp_dir().join(format!("prw-ticketrun-fetch-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);
+    std::env::set_var("HOME", &path);
     std::env::set_var("CLAUDE_CONFIG_DIR", path.join("claude"));
     let folder = path.join("checkout");
     std::fs::create_dir_all(&folder).unwrap();
@@ -295,11 +316,16 @@ fn resume_fetches_origin_in_the_tickets_folder_before_its_session_goes_on() {
         .expect_docker_prune()
         .returning(|_| Ok(String::new()));
     let branches = prw_core::branches::MockBranches::new();
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
 
     let run = TicketRun {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
         git: Some(&git),
         branches: Some(&branches),
         reads: None,
@@ -355,10 +381,15 @@ fn resume_on_a_stopped_ticket_with_an_open_pr_refuses_and_starts_no_session() {
     let mut sessions = MockSessions::new();
     sessions.expect_start().times(0);
     let programs = MockPrograms::new();
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
     let run = TicketRun {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
         git: None,
         branches: None,
         reads: None,
@@ -463,10 +494,15 @@ fn resume_on_a_stopped_ticket_with_no_conversation_starts_fresh_on_the_same_reco
     programs
         .expect_find()
         .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
     let run = TicketRun {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
         git: Some(&git),
         branches: Some(&branches),
         reads: None,
@@ -549,10 +585,15 @@ fn resume_on_a_stopped_ticket_with_no_session_starts_fresh_plan() {
     programs
         .expect_find()
         .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
     let run = TicketRun {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
         git: Some(&git),
         branches: Some(&branches),
         reads: None,

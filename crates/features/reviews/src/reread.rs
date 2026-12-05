@@ -17,10 +17,10 @@ use crate::holds::Hold;
 use crate::netcut::REASON as NETWORK;
 use crate::pass::ReviewPass;
 
-pub(crate) struct Reread;
+pub struct Reread;
 
 impl Reread {
-    pub(crate) fn run(round: &mut Round) {
+    pub fn run(round: &mut Round) {
         let state_dir = round.state_dir;
         let ctx = &mut Ctx::of(round);
         let settings = Settings::of(state_dir);

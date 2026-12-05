@@ -73,7 +73,7 @@ impl Qa<'_> {
         let jira = word.open()?;
         let conn = store::open(&word.state_dir().db()).map_err(usage)?;
         Qa {
-            tracker: &JiraTracker::of(&jira),
+            tracker: &JiraTracker::of(jira),
             conn: &conn,
             key,
             dry_run: word.args().has("--dry-run"),

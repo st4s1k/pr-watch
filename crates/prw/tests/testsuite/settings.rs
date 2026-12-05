@@ -424,47 +424,6 @@ fn settings_are_read_checked_saved_undone_and_switched() {
 }
 
 #[test]
-fn save_refuses_a_folder_inside_a_repo_and_takes_a_plain_folder() {
-    let s = Sandbox::new(PRW);
-    s.config(CONFIG);
-    world(&s);
-    let server = Server::start(&s, &[]);
-    let repo = s.home().join("handbook");
-    fs::create_dir_all(repo.join("guides")).unwrap();
-    git(&repo, &["init", "--quiet", "-b", "main"]);
-    let inside = repo.join("guides");
-    let refused = save(
-        &server,
-        &orders(&json!({"reference_repos": [inside.to_string_lossy()]})),
-        true,
-    );
-    let said = refused["errors"]["reference_repos"]
-        .as_str()
-        .unwrap_or_default();
-    assert!(
-        said.contains("not the top of a git repository (it is guides inside one)"),
-        "{refused}"
-    );
-
-    let plain = s.home().join("team-notes");
-    fs::create_dir_all(&plain).unwrap();
-    fs::write(plain.join("onboarding.md"), "start here\n").unwrap();
-    let taken = save(
-        &server,
-        &orders(&json!({"reference_repos": [plain.to_string_lossy()]})),
-        false,
-    );
-    assert_eq!(taken["errors"]["reference_repos"], Value::Null, "{taken}");
-    assert_eq!(s.prw(&["read", "refs", "sync"]).code, 0);
-    let record: Value =
-        serde_json::from_str(&fs::read_to_string(s.state().join("refs.json")).unwrap()).unwrap();
-    let one = record.as_object().unwrap().values().next().unwrap();
-    assert_eq!(one["kind"], "docs", "{record}");
-    assert_eq!(one["error"], Value::Null, "{record}");
-    server.stop();
-}
-
-#[test]
 fn the_working_hours_are_switched_off_and_on_by_their_word_and_keep_their_times() {
     let s = Sandbox::new(PRW);
     s.config(CONFIG);

@@ -4,15 +4,18 @@ use std::sync::Arc;
 
 use prw_core::account::MockAccount;
 use prw_core::branches::MockBranches;
+use prw_core::claudelink::MockClaudeLink;
 use prw_core::config::Settings;
 use prw_core::git::{Failed, MockGit};
 use prw_core::github::Wrote;
 use prw_core::keep;
+use prw_core::notifier::MockNotifier;
 use prw_core::prkey::PrKey;
 use prw_core::programs::MockPrograms;
 use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;
 use prw_core::session::Kind;
+use prw_core::sessions::MockSessions;
 use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
@@ -50,7 +53,10 @@ pub(crate) struct Mocks {
     pub writes: MockPrWrites,
     pub branches: MockBranches,
     pub account: MockAccount,
+    pub sessions: MockSessions,
     pub programs: MockPrograms,
+    pub claude: MockClaudeLink,
+    pub notifier: MockNotifier,
 }
 
 impl Mocks {
@@ -62,7 +68,11 @@ impl Mocks {
             writes: &self.writes,
             branches: &self.branches,
             account: &self.account,
+            sessions: &self.sessions,
             programs: &self.programs,
+            claude: &self.claude,
+            notifier: &self.notifier,
+            jira: None,
         }
     }
 

@@ -6,6 +6,7 @@ use prw_core::claudelink::MockClaudeLink;
 use prw_core::jira::Fail;
 use prw_core::jirarest::MockJiraRest;
 use prw_core::keep;
+use prw_core::notifier::MockNotifier;
 use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
 use prw_pr::engine::PR;
@@ -101,11 +102,20 @@ fn an_untouched_storys_unassigned_subtasks_are_sorted_once_and_yours_is_assigned
         .times(1)
         .returning(|_, _| Ok(Value::Null));
 
-    Triage::follow(&state_dir, &mut conn, &jira, &claude, &read, NOW);
+    let notifier = MockNotifier::new();
+    Triage::follow(&state_dir, &mut conn, &jira, &claude, &notifier, &read, NOW);
     assert_eq!(Triage::words(&conn, &read)["PRJ-12"], "For devops");
     assert_eq!(Triage::after(&conn)["PRJ-12"], vec!["PRJ-11".to_string()]);
 
-    Triage::follow(&state_dir, &mut conn, &jira, &claude, &read, NOW + 60);
+    Triage::follow(
+        &state_dir,
+        &mut conn,
+        &jira,
+        &claude,
+        &notifier,
+        &read,
+        NOW + 60,
+    );
     let _ = fs::remove_dir_all(&state_dir);
 }
 
@@ -124,7 +134,8 @@ fn a_subtask_jira_says_someone_has_by_now_is_not_assigned_and_a_story_with_a_pr_
         .returning(|_| Ok(json!({"fields": {"assignee": {"accountId": "ana-id"}}})));
     jira.expect_put().times(0);
 
-    Triage::follow(&state_dir, &mut conn, &jira, &claude, &read, NOW);
+    let notifier = MockNotifier::new();
+    Triage::follow(&state_dir, &mut conn, &jira, &claude, &notifier, &read, NOW);
     let _ = fs::remove_dir_all(&state_dir);
 
     let (state_dir, mut conn) = world("with-pr");
@@ -146,7 +157,10 @@ fn a_subtask_jira_says_someone_has_by_now_is_not_assigned_and_a_story_with_a_pr_
     let mut no_jira = MockJiraRest::new();
     no_jira.expect_put().times(0);
 
-    Triage::follow(&state_dir, &mut conn, &no_jira, &no_claude, &read, NOW);
+    let notifier = MockNotifier::new();
+    Triage::follow(
+        &state_dir, &mut conn, &no_jira, &no_claude, &notifier, &read, NOW,
+    );
     let _ = fs::remove_dir_all(&state_dir);
 }
 
@@ -176,7 +190,8 @@ fn an_answer_that_does_not_read_is_unsure_and_a_failed_write_is_in_errors_and_tr
             })
         });
 
-    Triage::follow(&state_dir, &mut conn, &jira, &claude, &read, NOW);
+    let notifier = MockNotifier::new();
+    Triage::follow(&state_dir, &mut conn, &jira, &claude, &notifier, &read, NOW);
     assert_eq!(
         Triage::words(&conn, &read)["PRJ-12"],
         "Unsure if yours: assign it in Jira if it is"
@@ -188,6 +203,14 @@ fn an_answer_that_does_not_read_is_unsure_and_a_failed_write_is_in_errors_and_tr
         "My tickets' sorting of a story's subtasks failed"
     );
 
-    Triage::follow(&state_dir, &mut conn, &jira, &claude, &read, NOW + 60);
+    Triage::follow(
+        &state_dir,
+        &mut conn,
+        &jira,
+        &claude,
+        &notifier,
+        &read,
+        NOW + 60,
+    );
     let _ = fs::remove_dir_all(&state_dir);
 }

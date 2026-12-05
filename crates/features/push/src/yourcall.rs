@@ -1,6 +1,6 @@
+use prw_core::branches::Branches;
 use prw_core::checkouts::Checkouts;
-use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
+use prw_core::git::Git;
 use prw_core::log;
 use prw_core::prkey::PrKey;
 use prw_core::table::{TableDef, Who};
@@ -54,19 +54,22 @@ impl YourCall<'_> {
         Ok(())
     }
 
-    pub fn send(&self, ctx: &mut Ctx) -> Result<Answer, Failure> {
+    pub fn send(
+        &self,
+        ctx: &mut Ctx,
+        git: &dyn Git,
+        branches: &dyn Branches,
+    ) -> Result<Answer, Failure> {
         let pr = PullRequest::load(ctx, self.key)?;
         let pr_key: PrKey = self.key.parse()?;
         let owner = ctx
             .table()?
             .state(pr.id())
             .and_then(|def| def.owner.session());
-        let git = GitCli::find().map_err(usage)?;
-        let github = Github::find().map_err(usage)?;
         let world = WorldOf {
             pr: &pr_key,
-            git: &git,
-            checkouts: Checkouts::new(ctx.state_dir, &git, &github),
+            git,
+            checkouts: Checkouts::new(ctx.state_dir, git, branches),
         }
         .read(ctx, owner, pr.kept().since);
         let found = world.before_your_call(&pr, ctx)?;

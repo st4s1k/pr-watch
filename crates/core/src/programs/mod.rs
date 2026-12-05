@@ -31,4 +31,5 @@ pub trait Programs: Send + Sync {
     fn gh_login(&self, host: &str) -> io::Result<Child>;
     fn docker_prune(&self, env: &[(String, String)]) -> Result<String, Failed>;
     fn prw(&self, args: &[String]) -> io::Result<Child>;
+    fn ps(&self, args: &[String]) -> Result<String, Failed>;
 }

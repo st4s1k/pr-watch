@@ -5,6 +5,7 @@ use prw_core::checkouts::Checkouts;
 use prw_core::config::Settings;
 use prw_core::git::{said, Git};
 use prw_core::prkey::PrKey;
+use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, Failure};
 use prw_core::{keep, log};
@@ -25,6 +26,7 @@ pub struct MessageAsks<'a> {
     pub state_dir: &'a StateDir,
     pub git: &'a dyn Git,
     pub branches: &'a dyn Branches,
+    pub sessions: &'a dyn Sessions,
 }
 
 impl MessageAsks<'_> {
@@ -127,7 +129,12 @@ impl MessageAsks<'_> {
             thread.by
         );
         let by = "PR Watch";
-        Hand::change(ctx, self.state_dir, &pr, &what, Some(&thread.url), None, by).map(drop)
+        Hand {
+            state_dir: self.state_dir,
+            sessions: self.sessions,
+        }
+        .change(ctx, &pr, &what, Some(&thread.url), None, by)
+        .map(drop)
     }
 }
 

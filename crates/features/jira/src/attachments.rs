@@ -29,7 +29,7 @@ impl Attachments<'_> {
     pub(crate) fn run(word: &Word, key: &str, dir: &str) -> Reply {
         let jira = word.open()?;
         Attachments {
-            rest: &jira,
+            rest: jira,
             key,
             dir,
         }

@@ -225,11 +225,13 @@ impl Of<'_, '_> {
             return Ok(kept.job);
         }
         let held = ctx.picture(self.key).ok().and_then(|picture| {
-            Owner::of(self.key, &picture.ticket, &picture.branch).nothing_to(
-                ctx.conn,
-                self.state_dir,
-                "settle",
+            Owner::of(
+                self.key,
+                &picture.ticket,
+                &picture.branch,
+                Some(self.close.git),
             )
+            .nothing_to(ctx.conn, self.state_dir, "settle")
         });
         Err(refused(held.unwrap_or_else(|| {
             format!(

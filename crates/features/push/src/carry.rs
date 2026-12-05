@@ -1,11 +1,10 @@
 use std::path::Path;
 
+use prw_core::branches::Branches;
 use prw_core::check::Round;
 use prw_core::checkouts::Checkouts;
 use prw_core::config::Settings;
 use prw_core::git::{said, Git};
-use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
 use prw_core::prkey::PrKey;
 use prw_core::wire::Failure;
 use prw_core::{keep, log};
@@ -83,20 +82,15 @@ impl Carry<'_> {
         Ok(true)
     }
 
-    pub(crate) fn run(round: &mut Round) {
+    pub fn run(round: &mut Round, git: Option<&dyn Git>, branches: Option<&dyn Branches>) {
         if round.offline() {
             return;
         }
-        let Ok(git) = GitCli::find() else { return };
-        let github = match Github::find() {
-            Ok(github) => github,
-            Err(why) => {
-                log::action(&format!("carry: {why}"));
-                return;
-            }
+        let (Some(git), Some(branches)) = (git, branches) else {
+            return;
         };
         let state_dir = round.state_dir;
-        let checkouts = Checkouts::new(state_dir, &git, &github);
+        let checkouts = Checkouts::new(state_dir, git, branches);
         let settings = Settings::of(state_dir);
         let heads: Vec<(String, String, String)> = Pictures::found(round.found)
             .iter()
@@ -124,7 +118,7 @@ impl Carry<'_> {
             let looked = Self::look(
                 ctx,
                 &checkouts,
-                &git,
+                git,
                 &repo,
                 pr.number(),
                 &Heads {

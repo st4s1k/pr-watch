@@ -1,7 +1,6 @@
 use prw_core::action::{Button, Parsed};
 use prw_core::caller::Caller;
-use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
+use prw_core::jirarest::JiraRest;
 use prw_core::keep;
 use prw_core::prkey::PrKey;
 use prw_core::wire::{self, refused, usage, Args, Reply};
@@ -35,9 +34,10 @@ impl PushWords<'_> {
         let mut conn = self.app.open()?;
         let ctx = self.app.ctx(&mut conn);
         let pr = pr?;
-        let git = GitCli::find().map_err(refused)?;
-        let github = Github::find().map_err(refused)?;
-        let folder = Checkout::of(self.app.state_dir(), &git, &github).run(&ctx, &pr)?;
+        let adapters = self.app.adapters();
+        let git = adapters.git_or().map_err(refused)?;
+        let branches = adapters.branches_or().map_err(refused)?;
+        let folder = Checkout::of(self.app.state_dir(), git, branches).run(&ctx, &pr)?;
         Ok(format!("{}\n", folder.display()))
     }
 
@@ -45,9 +45,10 @@ impl PushWords<'_> {
         let mut conn = self.app.open()?;
         let ctx = self.app.ctx(&mut conn);
         let pr = pr?;
-        let git = GitCli::find().map_err(usage)?;
-        let github = Github::find().map_err(usage)?;
-        let checkout = Checkout::of(self.app.state_dir(), &git, &github);
+        let adapters = self.app.adapters();
+        let git = adapters.git_or().map_err(usage)?;
+        let branches = adapters.branches_or().map_err(usage)?;
+        let checkout = Checkout::of(self.app.state_dir(), git, branches);
         let folder = checkout.press(&ctx, &pr, how)?;
         Ok(format!("{}\n", folder.display()))
     }
@@ -59,9 +60,22 @@ impl PushWords<'_> {
         let mut ctx = self.app.ctx(&mut conn);
         let state_dir = self.app.state_dir();
         let pr = pr?;
-        let git = GitCli::find().map_err(usage)?;
-        let github = Github::find().map_err(usage)?;
-        let staged = Stage::of(&git, &github).run(
+        let adapters = self.app.adapters();
+        let git = adapters.git_or().map_err(usage)?;
+        let writes = adapters.writes_or().map_err(usage)?;
+        let reads = adapters.reads_or().map_err(usage)?;
+        let branches = adapters.branches_or().map_err(usage)?;
+        let jira = adapters.jira().ok();
+        let staged = Stage::of(
+            git,
+            writes,
+            reads,
+            branches,
+            adapters.sessions(),
+            adapters.programs(),
+            jira.as_ref().map(|jira| jira as &dyn JiraRest),
+        )
+        .run(
             &mut ctx,
             state_dir,
             &pr,
@@ -113,15 +127,16 @@ impl PushWords<'_> {
         let mut conn = self.app.open()?;
         let caller = Caller::of(&conn);
         let mut ctx = self.app.ctx(&mut conn);
-        let github = Github::find().map_err(usage)?;
+        let adapters = self.app.adapters();
         let done = Ask {
             ctx: &mut ctx,
             state_dir: self.app.state_dir(),
             pr: &pr,
             caller: &caller,
-            branches: &github,
-            writes: &github,
-            reads: &github,
+            branches: adapters.branches_or().map_err(usage)?,
+            writes: adapters.writes_or().map_err(usage)?,
+            reads: adapters.reads_or().map_err(usage)?,
+            git: adapters.git(),
         }
         .run(&edit, &reviewers)?;
         for changed in done.changes {
@@ -141,14 +156,14 @@ impl PushWords<'_> {
         let repo = self.app.watched(pr.repo())?;
         let mut conn = self.app.open()?;
         let caller = Caller::of(&conn);
-        let github = Github::find().map_err(usage)?;
+        let adapters = self.app.adapters();
         let done = CommentEdit {
             conn: &mut conn,
             repo: &repo,
             pr: &pr,
             id,
-            reads: &github,
-            writes: &github,
+            reads: adapters.reads_or().map_err(usage)?,
+            writes: adapters.writes_or().map_err(usage)?,
         }
         .edit(&body)?;
         done.show(&mut conn, self.app.state_dir(), &caller)

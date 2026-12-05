@@ -3,10 +3,19 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
+use prw_core::claudecli::ClaudeCli;
 use prw_core::config::Settings;
+use prw_core::gitcli::GitCli;
+use prw_core::github::Github;
+use prw_core::jira::Jira;
+use prw_core::jirarest::JiraRest;
+use prw_core::notify::HostNotifier;
 use prw_core::prkey::PrKey;
+use prw_core::programs::HostPrograms;
+use prw_core::session::sessionhost::SessionHost;
 use prw_core::statedir::StateDir;
 use prw_fix::press::{Press, Said};
+use prw_fix::Fixes;
 use prw_pr::engine::Ctx;
 use serde_json::{json, Value};
 
@@ -22,7 +31,27 @@ impl FixPress {
                 post(
                     |State(app): State<App>, Json(request): Json<Value>| async move {
                         let (pr, id) = (PrKey::pressed(&request), Self::text(&request, "id"));
-                        Self::run(&app, |ctx, dir| Press::post(ctx, dir, &pr, id))
+                        Self::run(&app, |ctx, dir| {
+                            let git = GitCli::find().map_err(|why| why.to_string());
+                            let github = Github::find().map_err(|why| why.to_string());
+                            let host = SessionHost::new(dir);
+                            let jira = Jira::open(dir).ok();
+                            let fixes = git.as_ref().map_err(String::as_str).and_then(|git| {
+                                github.as_ref().map_err(String::as_str).map(|gh| Fixes {
+                                    state_dir: dir,
+                                    git,
+                                    reads: gh,
+                                    writes: gh,
+                                    branches: gh,
+                                    sessions: &host,
+                                    programs: &HostPrograms,
+                                    claude: &ClaudeCli,
+                                    notifier: &HostNotifier,
+                                    jira: jira.as_ref().map(|jira| jira as &dyn JiraRest),
+                                })
+                            });
+                            Press::post(ctx, dir, fixes, &pr, id)
+                        })
                     },
                 ),
             )

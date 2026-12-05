@@ -3,9 +3,11 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
 use mockall::predicate::eq;
+use prw_core::claudelink::MockClaudeLink;
 use prw_core::jira::Fail;
 use prw_core::jirarest::{JiraRest, MockJiraRest};
 use prw_core::keep;
+use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
 use prw_core::statedir::StateDir;
@@ -32,10 +34,15 @@ fn follow(
 ) -> Vec<String> {
     let sessions = MockSessions::new();
     let programs = MockPrograms::new();
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
     let claims = Claims {
         state_dir: moves.state_dir,
         sessions: &sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: Some(jira),
         git: None,
         branches: None,
         reads: None,

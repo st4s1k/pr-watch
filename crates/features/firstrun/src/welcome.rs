@@ -2,9 +2,8 @@ use serde_json::{json, Value};
 
 use prw_core::account::Account;
 use prw_core::config::Settings;
-use prw_core::github::Github;
 use prw_core::jira::Jira;
-use prw_core::programs::{HostPrograms, Programs};
+use prw_core::programs::Programs;
 use prw_core::statedir::StateDir;
 use prw_install::check::{Check, Item, State};
 
@@ -18,10 +17,12 @@ pub struct Missing {
 }
 
 impl Missing {
-    pub fn read(state_dir: &StateDir) -> Missing {
-        let github = Github::find().ok();
-        let account = github.as_ref().map(|github| github as &dyn Account);
-        Missing::of(state_dir, &HostPrograms, account)
+    pub fn read(
+        state_dir: &StateDir,
+        programs: &dyn Programs,
+        account: Option<&dyn Account>,
+    ) -> Missing {
+        Missing::of(state_dir, programs, account)
     }
 
     fn of(state_dir: &StateDir, programs: &dyn Programs, account: Option<&dyn Account>) -> Missing {

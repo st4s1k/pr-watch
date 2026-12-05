@@ -1,19 +1,19 @@
-use prw_core::programs::HostPrograms;
-use prw_core::session::sessionhost::SessionHost;
-use prw_sessions::sender::Sender;
-use std::fmt::Display;
-
-use prw_core::prkey::PrKey;
-use prw_core::statedir::StateDir;
-
-use prw_core::check::{Place, Round};
+use prw_core::branches::Branches;
+use prw_core::check::Round;
 use prw_core::checkouts::{FIX_STARTED as STARTED, FIX_STOPPED};
+use prw_core::claudelink::ClaudeLink;
 use prw_core::door::{self, Kept};
-use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
+use prw_core::git::Git;
+use prw_core::jirarest::JiraRest;
+use prw_core::notifier::Notifier;
+use prw_core::prkey::PrKey;
+use prw_core::programs::Programs;
+use prw_core::prreads::PrReads;
+use prw_core::prwrites::PrWrites;
 use prw_core::session::Kind;
+use prw_core::sessions::Sessions;
 use prw_core::state::State;
-use prw_core::table::Registry;
+use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Failure};
 use prw_core::{keep, log};
 use prw_pr::call::{ENDED_FIXES, WAITS_FOR_CALL};
@@ -27,6 +27,7 @@ use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::{Job, Pass};
 use prw_sessions::owner::Owner;
 use prw_sessions::record::Record;
+use prw_sessions::sender::Sender;
 
 use crate::autofix::Wait;
 use crate::claim::Claim;
@@ -46,23 +47,40 @@ const STARTS: u32 = 2;
 const FAILS: u32 = 3;
 const FAILED: &str = "fixfails";
 
-pub struct Act;
+pub struct Act<'a> {
+    pub git: Option<&'a dyn Git>,
+    pub reads: Option<&'a dyn PrReads>,
+    pub writes: Option<&'a dyn PrWrites>,
+    pub branches: Option<&'a dyn Branches>,
+    pub sessions: &'a dyn Sessions,
+    pub programs: &'a dyn Programs,
+    pub claude: &'a dyn ClaudeLink,
+    pub notifier: &'a dyn Notifier,
+    pub jira: Option<&'a dyn JiraRest>,
+}
 
-impl Act {
-    fn found<T>(tool: Result<T, impl Display>) -> Option<T> {
-        tool.map_err(|why| log::action(&format!("fix: {why}"))).ok()
-    }
-
-    pub(crate) fn run(round: &mut Round) {
+impl Act<'_> {
+    pub fn run(&self, round: &mut Round) {
         let state_dir = round.state_dir;
         let ctx = &mut Ctx::of(round);
-        let Some(git) = Self::found(GitCli::find()) else {
+        let (Some(git), Some(reads), Some(writes), Some(branches)) =
+            (self.git, self.reads, self.writes, self.branches)
+        else {
             return;
         };
-        let Some(github) = Self::found(Github::find()) else {
-            return;
+        let fixes = Fixes {
+            state_dir,
+            git,
+            reads,
+            writes,
+            branches,
+            sessions: self.sessions,
+            programs: self.programs,
+            claude: self.claude,
+            notifier: self.notifier,
+            jira: self.jira,
         };
-        if let Err(why) = Self::each(ctx, Fixes::of(state_dir, &git, &github)) {
+        if let Err(why) = Self::each(ctx, fixes) {
             log::action(&format!("fix: {}", why.line));
         }
     }
@@ -77,14 +95,15 @@ impl Act {
             state_dir: fixes.state_dir,
             git: fixes.git,
             branches: fixes.branches,
+            sessions: fixes.sessions,
         };
         blocked
             .send_on(ctx)
             .and_then(|()| asks.run(ctx))
             .and_then(|()| Self::fixing(ctx, fixes))
-            .and_then(|()| Self::merged(ctx, fixes.state_dir))
-            .and_then(|()| Self::network(ctx, fixes.state_dir))
-            .and_then(|()| Stalled::run(ctx, fixes.state_dir))
+            .and_then(|()| Self::merged(ctx, fixes.state_dir, fixes.sessions))
+            .and_then(|()| Self::network(ctx, fixes.state_dir, fixes.sessions))
+            .and_then(|()| Stalled::run(ctx, fixes.state_dir, fixes.sessions))
     }
 
     fn in_fixing(ctx: &mut Ctx) -> Result<Vec<(String, Kept)>, Failure> {
@@ -100,32 +119,40 @@ impl Act {
     fn fixing(ctx: &mut Ctx, fixes: Fixes) -> Result<(), Failure> {
         let state_dir = fixes.state_dir;
         let fixing = Self::in_fixing(ctx)?;
-        let _ = End::of(state_dir, &SessionHost::new(state_dir), &HostPrograms).reap(ctx.conn);
+        let _ = End::of(state_dir, fixes.sessions, fixes.programs, fixes.jira).reap(ctx.conn);
         Claim::clear_gone(ctx.conn, &PullRequest::open_keys(ctx)?)?;
         for (key, kept) in fixing {
             let picture = ctx.picture(&key)?;
             let open = Open::read(ctx, &key, &picture)?.unsaid(ctx, &key);
             if open.is_empty() {
                 let stay = Wait::of(ctx.conn, &kept, &key)?.since;
-                let held = Owner::of(&key, &picture.ticket, &picture.branch)
+                let held = Owner::of(&key, &picture.ticket, &picture.branch, Some(fixes.git))
                     .held(ctx.conn, state_dir)
                     .is_some();
                 Held::hold(ctx, &key, held, stay)?;
-                Self::nothing_to_fix(ctx, &key, &kept, &picture)?;
+                Self::nothing_to_fix(ctx, fixes, &key, &kept, &picture)?;
                 continue;
             }
             if !Wait::on(ctx.conn, state_dir, &key)? {
                 Self::off_once(ctx, &key, &kept.job)?;
                 continue;
             }
-            let place = Owner::of(&key, &picture.ticket, &picture.branch);
+            let place = Owner::of(&key, &picture.ticket, &picture.branch, Some(fixes.git));
             let held = place.held(ctx.conn, state_dir);
             let yours = place.holder(ctx.conn, state_dir);
             let stay = Wait::of(ctx.conn, &kept, &key)?.since;
             Held::hold(ctx, &key, held.is_some(), stay)?;
             if let Some(one) = &yours {
-                Held::tell(ctx, state_dir, &key, &picture, &open, one);
-                Held::remind(ctx, state_dir, &key, &picture.ticket, &open.marks(), one);
+                Held::tell(ctx, state_dir, &key, &picture, &open, one, fixes.claude);
+                Held::remind(
+                    ctx,
+                    state_dir,
+                    &key,
+                    &picture.ticket,
+                    &open.marks(),
+                    one,
+                    fixes.claude,
+                );
             }
             let silent = yours.is_some()
                 && Held {
@@ -138,7 +165,7 @@ impl Act {
             if let Some(session) = Tell::holder(ctx.conn, &key).filter(|session| !beside(session)) {
                 let folder = Some(session.folder.as_str()).filter(|folder| !folder.is_empty());
                 let text = open.work(ctx, &key, &picture, folder);
-                let told = Sender::new(state_dir, &SessionHost::new(state_dir)).once(
+                let told = Sender::new(state_dir, fixes.sessions).once(
                     ctx.conn,
                     ctx.now,
                     &session,
@@ -149,8 +176,15 @@ impl Act {
                 if let Err(why) = told {
                     log::action(&format!("{key}: {} was not told: {why}", session.id));
                 }
-                let reminded =
-                    Nudge::run(ctx.conn, state_dir, ctx.now, &key, &session, &open.heard());
+                let reminded = Nudge::run(
+                    ctx.conn,
+                    state_dir,
+                    fixes.sessions,
+                    ctx.now,
+                    &key,
+                    &session,
+                    &open.heard(),
+                );
                 if let Err(why) = reminded {
                     log::action(&format!("{key}: {} was not reminded: {why}", session.id));
                 }
@@ -222,7 +256,7 @@ impl Act {
                 because: &because,
                 moves: true,
             }
-            .send(ctx)?;
+            .send(ctx, fixes.git, fixes.branches)?;
             return Ok(());
         }
         match Self::start(ctx, fixes, key, picture, open) {
@@ -235,12 +269,18 @@ impl Act {
                 keep::Keep::on(ctx.conn).note_del(FAILED, &kept.job)?;
                 log::action(&format!("{key}: {said}"));
             }
-            Err(why) => Self::failed_start(ctx, key, &kept.job, &why.to_string())?,
+            Err(why) => Self::failed_start(ctx, fixes, key, &kept.job, &why.to_string())?,
         }
         Ok(())
     }
 
-    fn failed_start(ctx: &mut Ctx, key: &str, job: &str, why: &str) -> Result<(), Failure> {
+    fn failed_start(
+        ctx: &mut Ctx,
+        fixes: Fixes,
+        key: &str,
+        job: &str,
+        why: &str,
+    ) -> Result<(), Failure> {
         let failed: u32 = keep::Keep::on(ctx.conn)
             .note_get(FAILED, job)?
             .and_then(|count| count.parse().ok())
@@ -260,12 +300,13 @@ impl Act {
             because: &because,
             moves: true,
         }
-        .send(ctx)?;
+        .send(ctx, fixes.git, fixes.branches)?;
         Ok(())
     }
 
     fn nothing_to_fix(
         ctx: &mut Ctx,
+        fixes: Fixes,
         key: &str,
         kept: &Kept,
         picture: &Picture,
@@ -307,7 +348,7 @@ impl Act {
             because,
             moves: true,
         }
-        .send(ctx)?;
+        .send(ctx, fixes.git, fixes.branches)?;
         Ok(())
     }
 
@@ -321,7 +362,13 @@ impl Act {
         let pr_key = key.parse::<PrKey>()?;
         let (repo, number) = (pr_key.repo(), pr_key.number());
         let folder = fixes.checkout().run(ctx, &pr_key)?;
-        let text = open.first_prompt(ctx, key, picture, Some(&folder.display().to_string()));
+        let text = open.first_prompt(
+            ctx,
+            key,
+            picture,
+            Some(&folder.display().to_string()),
+            Some(fixes.git),
+        );
         let number = number.to_string();
         let job = Job {
             kind: Kind::Fix,
@@ -335,8 +382,11 @@ impl Act {
         };
         match Launcher::of(
             fixes.state_dir,
-            &SessionHost::new(fixes.state_dir),
-            &HostPrograms,
+            fixes.sessions,
+            fixes.programs,
+            fixes.claude,
+            fixes.notifier,
+            fixes.jira,
         )
         .start(&job)?
         {
@@ -348,7 +398,7 @@ impl Act {
         }
     }
 
-    fn merged(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
+    fn merged(ctx: &mut Ctx, state_dir: &StateDir, sessions: &dyn Sessions) -> Result<(), Failure> {
         for kept in door::KeyState::list(ctx.conn, ctx.reg, Some(PR))? {
             if Pr::parse(&kept.state) != Some(Pr::Merged) {
                 continue;
@@ -363,14 +413,18 @@ impl Act {
                 continue;
             };
             let text = Open::merged(&kept.key, &picture);
-            Sender::new(state_dir, &SessionHost::new(state_dir))
+            Sender::new(state_dir, sessions)
                 .once(ctx.conn, ctx.now, &session, &kept.key, &open.heard(), &text)
                 .map_err(usage)?;
         }
         Ok(())
     }
 
-    fn network(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
+    fn network(
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        sessions: &dyn Sessions,
+    ) -> Result<(), Failure> {
         for (name, error) in keep::Keep::on(ctx.conn).notes("net")? {
             let (key, step) = name.rsplit_once('/').unwrap_or((&name, ""));
             let seen = keep::Keep::on(ctx.conn).picture_at(PR, key)?;
@@ -379,17 +433,12 @@ impl Act {
             }
             if let Some(session) = Tell::holder(ctx.conn, key) {
                 let text = format!("PR Watch: GitHub answers again. Finish the {step} of {key}, it failed with: {error}");
-                let _ = Sender::new(state_dir, &SessionHost::new(state_dir)).send(&session, &text);
+                let _ = Sender::new(state_dir, sessions).send(&session, &text);
             }
             keep::Keep::on(ctx.conn).note_del("net", &name)?;
         }
         Ok(())
     }
-}
-
-pub fn register(registry: &mut Registry) {
-    registry.add_step(Place::Cards, Held::mark);
-    registry.add_step(Place::Fix, Act::run);
 }
 
 #[cfg(test)]

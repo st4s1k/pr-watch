@@ -2,7 +2,11 @@ use axum::extract::{Query, State};
 use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use prw_core::account::Account;
 use prw_core::config::Settings;
+use prw_core::git::Git;
+use prw_core::gitcli::GitCli;
+use prw_core::github::Github;
 use prw_core::jira::Jira;
 use prw_core::programs::HostPrograms;
 use prw_firstrun::login::DeviceLogin;
@@ -40,9 +44,19 @@ impl AccountRoutes {
                     .as_ref()
                     .filter(|login| login.host() == host)
                     .map(DeviceLogin::state);
+                let git = GitCli::find().ok();
+                let github = Github::find().map_err(|why| why.to_string());
                 (
                     200,
-                    Accounts::of(&shared.state_dir).answer(sign_in.as_ref()),
+                    Accounts::of(
+                        &shared.state_dir,
+                        git.as_ref().map(|git| git as &dyn Git),
+                        github
+                            .as_ref()
+                            .map(|gh| gh as &dyn Account)
+                            .map_err(String::as_str),
+                    )
+                    .answer(sign_in.as_ref()),
                 )
             })
             .await
@@ -121,7 +135,22 @@ impl AccountRoutes {
 
     async fn access(app: State<App>) -> Response {
         app.0
-            .work(|shared| (200, Accounts::of(&shared.state_dir).access()))
+            .work(|shared| {
+                let git = GitCli::find().ok();
+                let github = Github::find().map_err(|why| why.to_string());
+                (
+                    200,
+                    Accounts::of(
+                        &shared.state_dir,
+                        git.as_ref().map(|git| git as &dyn Git),
+                        github
+                            .as_ref()
+                            .map(|gh| gh as &dyn Account)
+                            .map_err(String::as_str),
+                    )
+                    .access(),
+                )
+            })
             .await
     }
 

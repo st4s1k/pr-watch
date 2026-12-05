@@ -3,7 +3,7 @@ use prw_core::config::Settings;
 use prw_core::prwrites::PrWrites;
 use std::collections::HashSet;
 
-use prw_core::github::{Github, Wrote};
+use prw_core::github::Wrote;
 use prw_core::log;
 use prw_core::prkey::PrKey;
 use prw_core::table::Who;
@@ -24,11 +24,8 @@ pub struct Merge<'a> {
 }
 
 impl<'a> Merge<'a> {
-    pub(crate) fn of(github: &'a Github) -> Merge<'a> {
-        Merge {
-            writes: github,
-            account: github,
-        }
+    pub(crate) fn of(writes: &'a dyn PrWrites, account: &'a dyn Account) -> Merge<'a> {
+        Merge { writes, account }
     }
 
     pub fn run(&self, ctx: &mut Ctx, unread: &[String]) -> Result<(), Failure> {

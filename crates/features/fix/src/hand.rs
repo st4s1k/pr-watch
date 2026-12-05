@@ -1,5 +1,5 @@
 use prw_core::prkey::PrKey;
-use prw_core::session::sessionhost::SessionHost;
+use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_sessions::sender::Sender;
 
@@ -19,18 +19,22 @@ use prw_pr::items::ItemRow;
 
 pub(crate) const RIDES: &str = "rides";
 
-pub struct Hand;
+pub struct Hand<'a> {
+    pub state_dir: &'a StateDir,
+    pub sessions: &'a dyn Sessions,
+}
 
-impl Hand {
+impl Hand<'_> {
     pub fn change(
+        &self,
         ctx: &mut Ctx,
-        state_dir: &StateDir,
         pr_key: &PrKey,
         what: &str,
         why: Option<&str>,
         finding: Option<&str>,
         by: &str,
     ) -> Result<String, Failure> {
+        let state_dir = self.state_dir;
         let key = pr_key.to_string();
         let pr = PullRequest::load(ctx, &key)?;
         if !pr.is_open() {
@@ -90,7 +94,7 @@ impl Hand {
             let why = why.as_deref().filter(|why| !why.is_empty());
             let why = why.map_or(String::new(), |why| format!(" ({why})"));
             let text = format!("PR Watch: {key}: a change is handed to you, {id}{with}{why}: {what}. Make it, then run `prw settled <repo> <pr> {id} fixed` (staged), or `no-code` when nothing is staged.");
-            let _ = Sender::new(state_dir, &SessionHost::new(state_dir)).send(&session, &text);
+            let _ = Sender::new(state_dir, self.sessions).send(&session, &text);
         }
         let with = finding.map_or(String::new(), |finding| format!(" · with {finding}"));
         Ok(format!("{key}: {id} handed to the fix session{with}\n"))

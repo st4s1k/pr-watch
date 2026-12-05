@@ -2,9 +2,12 @@ use crate::read::Read;
 use crate::Error;
 use prw_core::branches::Branches;
 use prw_core::claim::Holder;
+use prw_core::claudelink::ClaudeLink;
 use prw_core::config::Settings;
 use prw_core::git::Git;
+use prw_core::jirarest::JiraRest;
 use prw_core::log;
+use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
 use prw_core::session::Kind;
@@ -30,6 +33,9 @@ pub struct MySession<'a> {
     pub state_dir: &'a StateDir,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
+    pub claude: &'a dyn ClaudeLink,
+    pub notifier: &'a dyn Notifier,
+    pub jira: Option<&'a dyn JiraRest>,
     pub git: Option<&'a dyn Git>,
     pub branches: Option<&'a dyn Branches>,
     pub reads: Option<&'a dyn PrReads>,
@@ -108,14 +114,24 @@ impl MySession<'_> {
             state_dir,
             sessions: self.sessions,
             programs: self.programs,
+            claude: self.claude,
+            notifier: self.notifier,
+            jira: self.jira,
             git: self.git,
             branches: self.branches,
             reads: self.reads,
         };
         claims.claim(reg, conn, key, Holder::Session(BY.into()), now)?;
         let prompt = format!("Use the {skill} skill: let's work on {key}");
-        match Mine::of(state_dir, self.sessions, self.programs, &folder, &prompt)
-            .open_ticket(key, &named)
+        match Mine::of(
+            state_dir,
+            self.sessions,
+            self.programs,
+            self.jira,
+            &folder,
+            &prompt,
+        )
+        .open_ticket(key, &named)
         {
             Ok(id) => {
                 log::action(&format!(

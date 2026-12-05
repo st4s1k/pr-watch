@@ -1,23 +1,14 @@
 use std::sync::Arc;
 
+use crate::adapters::Adapters;
 use crate::buildwords::BuildWait;
 use crate::buttonwords::ButtonWords;
 use prw_core::action::Action;
-use prw_core::branches::Branches;
 use prw_core::check::{Place, Round};
-use prw_core::claudecli::ClaudeCli;
 use prw_core::config::Settings;
 use prw_core::daily::Daily;
-use prw_core::git::Git;
-use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
-use prw_core::jira::Jira;
 use prw_core::jirarest::JiraRest;
 use prw_core::prkey::PrKey;
-use prw_core::programs::HostPrograms;
-use prw_core::prreads::PrReads;
-use prw_core::prwrites::PrWrites;
-use prw_core::session::sessionhost::SessionHost;
 use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
 use prw_core::store::{Connection, Store};
@@ -58,6 +49,7 @@ pub struct App {
     state_dir: StateDir,
     store: Store,
     registry: Arc<Registry>,
+    adapters: Arc<Adapters>,
 }
 
 impl App {
@@ -71,26 +63,179 @@ impl App {
                 return Err(refused(line));
             }
         }
-        prw_jira::Word::new(self.state_dir(), args).run(said)
+        let jira = self.adapters.jira();
+        prw_jira::Word::new(
+            self.state_dir(),
+            args,
+            jira.as_ref().map(|jira| jira as &dyn JiraRest),
+            self.adapters.git(),
+            self.adapters.reads(),
+        )
+        .run(said)
     }
 
     pub fn new(state_dir: StateDir) -> App {
+        let adapters = Arc::new(Adapters::new(&state_dir));
         let mut registry = Registry::default();
         prw_pr::register(&mut registry);
         prw_tickets::register(&mut registry);
-        prw_chat::register(&mut registry);
-        prw_errors::register(&mut registry);
         prw_sessions::register(&mut registry);
-        prw_push::register(&mut registry);
-        prw_rebase::register(&mut registry);
-        prw_fix::register(&mut registry);
         prw_reviews::register(&mut registry);
-        prw_merge::register(&mut registry);
+        Self::register_steps(&mut registry, &adapters);
         App {
             store: Store::of(&state_dir),
             state_dir,
             registry: Arc::new(registry),
+            adapters,
         }
+    }
+
+    fn register_steps(registry: &mut Registry, adapters: &Arc<Adapters>) {
+        let a = Arc::clone(adapters);
+        registry.add_step(Place::Read, move |round| {
+            prw_push::carry::Carry::run(round, a.git(), a.branches());
+        });
+        let a = Arc::clone(adapters);
+        registry.add_step(Place::Read, move |round| {
+            prw_rebase::Trial::run(round, a.git(), a.branches());
+        });
+        let a = Arc::clone(adapters);
+        registry.add_step(Place::Base, move |round| {
+            prw_merge::Act::base(round, a.reads(), a.writes());
+        });
+        let a = Arc::clone(adapters);
+        registry.add_step(Place::Cards, move |round| {
+            prw_fix::Held::mark(round, a.git());
+        });
+        let a = Arc::clone(adapters);
+        registry.add_step(Place::Cards, move |round| {
+            prw_reviews::Act::sweep_old_guard(round, a.reads(), a.writes());
+        });
+        registry.add_step(Place::Cards, prw_reviews::Reread::run);
+        registry.add_step(Place::Before, prw_tickets::StoryLine::write);
+        let a = Arc::clone(adapters);
+        registry.add_step(Place::Push, move |round| {
+            let jira = a.jira().ok();
+            prw_push::Act {
+                git: a.git(),
+                reads: a.reads(),
+                writes: a.writes(),
+                branches: a.branches(),
+                sessions: a.sessions(),
+                programs: a.programs(),
+                jira: jira.as_ref().map(|jira| jira as &dyn JiraRest),
+            }
+            .run(round);
+        });
+        let a = Arc::clone(adapters);
+        registry.add_step(Place::Rebase, move |round| {
+            let jira = a.jira().ok();
+            prw_rebase::Act {
+                git: a.git(),
+                reads: a.reads(),
+                writes: a.writes(),
+                branches: a.branches(),
+                account: a.account(),
+                sessions: a.sessions(),
+                programs: a.programs(),
+                claude: a.claude(),
+                notifier: a.notifier(),
+                jira: jira.as_ref().map(|jira| jira as &dyn JiraRest),
+            }
+            .run(round);
+        });
+        let a = Arc::clone(adapters);
+        registry.add_step(Place::Fix, move |round| {
+            let jira = a.jira().ok();
+            prw_fix::Act {
+                git: a.git(),
+                reads: a.reads(),
+                writes: a.writes(),
+                branches: a.branches(),
+                sessions: a.sessions(),
+                programs: a.programs(),
+                claude: a.claude(),
+                notifier: a.notifier(),
+                jira: jira.as_ref().map(|jira| jira as &dyn JiraRest),
+            }
+            .run(round);
+        });
+        let a = Arc::clone(adapters);
+        registry.add_step(Place::Reviews, move |round| {
+            let jira = a.jira().ok();
+            prw_reviews::Act::run(
+                round,
+                &prw_reviews::RunParts {
+                    reads: a.reads(),
+                    writes: a.writes(),
+                    branches: a.branches(),
+                    git: a.git(),
+                    jira: jira.as_ref().map(|jira| jira as &dyn JiraRest),
+                    sessions: a.sessions(),
+                    programs: a.programs(),
+                    claude: a.claude(),
+                    notifier: a.notifier(),
+                },
+            );
+        });
+        let a = Arc::clone(adapters);
+        registry.add_step(Place::Merge, move |round| {
+            let jira = a.jira().ok();
+            prw_merge::Act {
+                reads: a.reads(),
+                writes: a.writes(),
+                branches: a.branches(),
+                account: a.account(),
+                git: a.git(),
+                sessions: a.sessions(),
+                programs: a.programs(),
+                claude: a.claude(),
+                notifier: a.notifier(),
+                jira: jira.as_ref().map(|jira| jira as &dyn JiraRest),
+            }
+            .run(round);
+        });
+        let a = Arc::clone(adapters);
+        registry.add_step(Place::After, move |round| {
+            prw_tickets::told::sweep(round, a.sessions());
+        });
+        let a = Arc::clone(adapters);
+        registry.add_step(Place::After, move |round| {
+            prw_chat::sweep(round, a.sessions(), a.programs());
+        });
+        let a = Arc::clone(adapters);
+        registry.add_step(Place::After, move |round| {
+            prw_errors::look_old_state(round, a.programs());
+        });
+        let a = Arc::clone(adapters);
+        registry.add_step(Place::After, move |round| {
+            prw_sessions::rogue::Rogue::check(round, a.sessions());
+        });
+        registry.add_step(Place::After, prw_sessions::usage::SessionUsage::keep_series);
+        let a = Arc::clone(adapters);
+        registry.add_step(Place::After, move |round| {
+            let (Some(git), Some(branches), Some(reads)) = (a.git(), a.branches(), a.reads())
+            else {
+                return;
+            };
+            let jira = a.jira().ok();
+            prw_rebase::Reread {
+                state_dir: round.state_dir,
+                git,
+                branches,
+                reads,
+                sessions: a.sessions(),
+                programs: a.programs(),
+                claude: a.claude(),
+                notifier: a.notifier(),
+                jira: jira.as_ref().map(|jira| jira as &dyn JiraRest),
+            }
+            .run(round);
+        });
+    }
+
+    pub fn adapters(&self) -> &Adapters {
+        &self.adapters
     }
 
     pub fn state_dir(&self) -> &StateDir {
@@ -127,11 +272,9 @@ impl App {
         }
         match (Action::parse(&words, args), words.as_slice()) {
             (Some(action), _) => self.act(args, command, action),
-            (None, [word, rest @ ..]) if SettingsWords::is_switch(word) => SettingsWords {
-                state_dir: self.state_dir(),
-                args,
+            (None, [word, rest @ ..]) if SettingsWords::is_switch(word) => {
+                SettingsWords { app: &self, args }.switch(word, rest)
             }
-            .switch(word, rest),
             (None, _) => Err(usage(Help { words: &words }.unknown())),
         }
     }
@@ -174,17 +317,13 @@ impl App {
             }
             Action::Chat(said) => ChatWords { app, args }.chat(said),
             Action::TicketDraft(said) => ChatWords { app, args }.ticket_draft(said),
-            Action::ReadRefs(said) => SettingsWords {
-                state_dir: app.state_dir(),
-                args,
-            }
-            .read_refs(said),
+            Action::ReadRefs(said) => SettingsWords { app, args }.read_refs(said),
             Action::Read(said) => ChatWords { app, args }.read(said),
             Action::Event { id, word } => SessionsWords { app, args }.event(id, word),
             Action::SessionStart => SessionsWords { app, args }.session_start(),
             Action::GuardWords(kind) => prw_guard::KindWords::kind_words(args, kind),
             Action::MacWaits => prw_guard::mac_waits(state_dir, args),
-            Action::WaitBuild => BuildWait::word().run(),
+            Action::WaitBuild => BuildWait::word().run(self.adapters.programs()),
             Action::Checkout(pr) => PushWords { app, args }.checkout(pr),
             Action::CheckoutKeep(pr) => PushWords { app, args }.checkout_press(pr, Press::Keep),
             Action::CheckoutThrow(pr) => PushWords { app, args }.checkout_press(pr, Press::Throw),
@@ -208,26 +347,12 @@ impl App {
             Action::Claims => TicketWords { app, args }.claims(),
             Action::Ticket(said) => TicketWords { app, args }.run(said),
             Action::NotifyTest => Ok(SettingsWords::notify_test()),
-            Action::AutoReviewHours(said) => SettingsWords {
-                state_dir: app.state_dir(),
-                args,
+            Action::AutoReviewHours(said) => SettingsWords { app, args }.hours(said),
+            Action::Switches { repo, number } => {
+                SettingsWords { app, args }.pr_switches(repo, number)
             }
-            .hours(said),
-            Action::Switches { repo, number } => SettingsWords {
-                state_dir: app.state_dir(),
-                args,
-            }
-            .pr_switches(repo, number),
-            Action::Config(key) => SettingsWords {
-                state_dir: app.state_dir(),
-                args,
-            }
-            .config(key),
-            Action::Rules => Ok(SettingsWords {
-                state_dir: app.state_dir(),
-                args,
-            }
-            .rules()),
+            Action::Config(key) => SettingsWords { app, args }.config(key),
+            Action::Rules => Ok(SettingsWords { app, args }.rules()),
             Action::InstallOldFiles => InstallWords { app, args }.old_files(),
             Action::InstallSwitch => InstallWords { app, args }.switch(),
             Action::Install => InstallWords { app, args }.install(),
@@ -239,34 +364,29 @@ impl App {
             Action::WindowNotify(json) => WindowWords::notify(json),
             Action::WindowIcon { path, size } => WindowWords::icon(path, size),
             Action::Watch(said) => WatchWords::of(app)?.run(said),
-            Action::Update(said) => UpdateWords {
-                state_dir: app.state_dir(),
-                args,
-            }
-            .run(said),
+            Action::Update(said) => UpdateWords { app, args }.run(said),
             Action::WritingCheck(paths) => prw_writing::Check::run(paths),
         }
     }
 
     fn serve(self, args: &Args) -> Reply {
-        let git = InstallWords::git();
         Switch::new(
             &self.state_dir,
             &self.registry,
-            &HostPrograms,
-            git.as_ref().map(|git| git as &dyn Git),
+            self.adapters.programs(),
+            self.adapters.git(),
         )
         .on_start();
         let app = Arc::new(self);
         let kept = app.state_dir.clone();
+        let adapters = Arc::clone(&app.adapters);
         prw_serve::run(
             &app.state_dir,
             args,
             Arc::clone(&app.registry),
             Arc::<App>::clone(&app),
             Box::new(move || {
-                let git = git.as_ref().map(|git| git as &dyn Git);
-                OldFiles::new(&kept, &HostPrograms, git).on_listen();
+                OldFiles::new(&kept, adapters.programs(), adapters.git()).on_listen();
             }),
         )
     }
@@ -283,15 +403,12 @@ impl App {
         })
     }
 
-    fn read(
-        &self,
-        ctx: &mut Ctx,
-        repos: &[Repo],
-        github: Option<&Github>,
-    ) -> Result<Repos, Failure> {
+    fn read(&self, ctx: &mut Ctx, repos: &[Repo]) -> Result<Repos, Failure> {
         ctx.fold_old_rows(repos)?;
         Ticket::unpark_claimed(ctx.conn)?;
-        let parts = github.map(|github| (github as &dyn PrReads, github as &dyn PrWrites));
+        let parts = (!repos.is_empty())
+            .then(|| self.adapters.reads().zip(self.adapters.writes()))
+            .flatten();
         Repos::read(ctx, &self.state_dir, repos, parts)
     }
 
@@ -300,9 +417,9 @@ impl App {
         ctx: &mut Ctx,
         repos: &[Repo],
         read: &mut Repos,
-        github: Option<&Github>,
     ) -> Result<(usize, Vec<Answer>), Failure> {
-        read.finish(ctx, repos, github.map(|github| github as &dyn PrReads));
+        let reads = (!repos.is_empty()).then(|| self.adapters.reads()).flatten();
+        read.finish(ctx, repos, reads);
         let names = keep::Keep::on(ctx.conn).put_names(&read.names, ctx.now)?;
         let answers = Pictures::of(&read.found).apply(ctx)?;
         let unread = read.unread_repos();
@@ -350,13 +467,12 @@ impl Check for App {
         let settings = Settings::of(&self.state_dir);
         let repos = settings.watched();
         let mut ctx = Ctx::new(&mut conn, &self.registry, &self.state_dir, &settings);
-        let github = (!repos.is_empty())
-            .then(Github::find)
-            .transpose()
-            .map_err(|e| usage(e.to_string()))?;
-        let mut read = self.read(&mut ctx, &repos, github.as_ref())?;
+        if !repos.is_empty() {
+            self.adapters.reads_or().map_err(usage)?;
+        }
+        let mut read = self.read(&mut ctx, &repos)?;
         progress(Progress::Read { repos: &read.timed });
-        let (names, answers) = self.cards(&mut ctx, &repos, &mut read, github.as_ref())?;
+        let (names, answers) = self.cards(&mut ctx, &repos, &mut read)?;
         progress(Progress::Cards {
             cards: read.found.len(),
         });
@@ -364,23 +480,22 @@ impl Check for App {
         let mut round = ctx.round(&repos, &unread, &mut read.found);
         let lines = Self::acted(&mut round, &answers);
         progress(Progress::Act { lines });
-        let jira_client = Jira::open(round.state_dir);
-        let sessions = SessionHost::new(round.state_dir);
-        let git = GitCli::find().ok();
+        let jira_client = self.adapters.jira();
         let jira = prw_tickets::Check {
             state_dir: round.state_dir,
-            sessions: &sessions,
-            programs: &HostPrograms,
-            git: git.as_ref().map(|git| git as &dyn Git),
-            branches: github.as_ref().map(|gh| gh as &dyn Branches),
-            reads: github.as_ref().map(|gh| gh as &dyn PrReads),
+            sessions: self.adapters.sessions(),
+            programs: self.adapters.programs(),
+            claude: self.adapters.claude(),
+            notifier: self.adapters.notifier(),
+            git: self.adapters.git(),
+            branches: self.adapters.branches(),
+            reads: self.adapters.reads(),
             now: round.now,
         }
         .run(
             round.registry,
             round.conn,
             jira_client.as_ref().map(|jira| jira as &dyn JiraRest),
-            &ClaudeCli,
         );
         round.run(Place::After);
         let report = read.report(repos.len(), names, answers, jira);
@@ -391,7 +506,12 @@ impl Check for App {
     fn offline(&self) {
         if let Ok(mut conn) = self.open() {
             let mut ctx = self.ctx(&mut conn);
-            prw_reviews::Act::offline(&mut ctx, &self.state_dir);
+            prw_reviews::Act::offline(
+                &mut ctx,
+                &self.state_dir,
+                self.adapters.sessions(),
+                self.adapters.programs(),
+            );
         }
     }
 }

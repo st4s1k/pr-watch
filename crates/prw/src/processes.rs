@@ -1,10 +1,5 @@
-use std::process::Command;
-use std::time::Duration;
-
-use prw_core::process;
+use prw_core::programs::Programs;
 use prw_core::wire::{usage, Failure};
-
-const ASK: Duration = Duration::from_secs(5);
 
 #[derive(Clone)]
 pub(crate) struct Running {
@@ -16,13 +11,10 @@ pub(crate) struct Running {
 pub(crate) struct Processes(pub Vec<Running>);
 
 impl Processes {
-    #[allow(clippy::disallowed_methods)]
-    pub fn list() -> Result<Self, Failure> {
-        let mut command = Command::new("ps");
-        command.args(["-axwwo", "pid=,ppid=,command="]);
-        let said = process::run(command, "ps", ASK)
-            .map_err(|_| usage("ps did not answer"))?
-            .out;
+    pub fn list(programs: &dyn Programs) -> Result<Self, Failure> {
+        let said = programs
+            .ps(&["-axwwo".into(), "pid=,ppid=,command=".into()])
+            .map_err(|_| usage("ps did not answer"))?;
         Ok(Self(said.lines().filter_map(Self::line).collect()))
     }
 

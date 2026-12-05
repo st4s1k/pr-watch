@@ -1,7 +1,7 @@
 use prw_core::claudenet;
 use prw_core::keep::Keep;
 use prw_core::log;
-use prw_core::session::sessionhost::SessionHost;
+use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::table::Who;
 use prw_core::wire::{usage, Failure};
@@ -18,13 +18,19 @@ const WHY: &str = "waits for the network";
 
 pub(crate) struct Stalled<'a> {
     state_dir: &'a StateDir,
+    sessions: &'a dyn Sessions,
     answers: Option<bool>,
 }
 
 impl<'a> Stalled<'a> {
-    pub(crate) fn run(ctx: &mut Ctx, state_dir: &'a StateDir) -> Result<(), Failure> {
+    pub(crate) fn run(
+        ctx: &mut Ctx,
+        state_dir: &'a StateDir,
+        sessions: &'a dyn Sessions,
+    ) -> Result<(), Failure> {
         let mut stalled = Self {
             state_dir,
+            sessions,
             answers: None,
         };
         for (id, note) in Keep::on(ctx.conn).notes(NetStop::NOTE)? {
@@ -69,8 +75,7 @@ impl<'a> Stalled<'a> {
         if !*self.answers.get_or_insert_with(claudenet::servers_answer) {
             return Ok(());
         }
-        match Sender::new(self.state_dir, &SessionHost::new(self.state_dir)).send(session, "go on")
-        {
+        match Sender::new(self.state_dir, self.sessions).send(session, "go on") {
             Ok(()) => {
                 NetStop::of(ctx.conn, id).put(NetStop::TOLD)?;
                 log::action(&format!(

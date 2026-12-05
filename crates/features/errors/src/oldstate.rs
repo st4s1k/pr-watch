@@ -1,43 +1,23 @@
-use prw_core::config::Settings;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::process::Command;
-use std::time::Duration;
 
-use prw_core::check::{Place, Round};
+use prw_core::check::Round;
+use prw_core::config::Settings;
+use prw_core::keep;
+use prw_core::programs::Programs;
 use prw_core::statedir::StateDir;
-use prw_core::table::Registry;
-use prw_core::{keep, process};
 
 use crate::{Record, Report};
 
 const SOURCE: &str = "state folder";
 const EVERY: i64 = 15 * 60;
-const LOOK: Duration = Duration::from_secs(20);
 const DOCKER: &str = "Docker Desktop";
 const LISTER: &str = "ps";
-
-trait Lister {
-    fn ask(&self, program: &str, args: &[&str]) -> String;
-}
-
-struct Listers;
-
-impl Lister for Listers {
-    #[allow(clippy::disallowed_methods)]
-    fn ask(&self, program: &str, args: &[&str]) -> String {
-        let mut command = Command::new(program);
-        command.args(args);
-        process::run(command, program, LOOK)
-            .map(|reply| reply.out)
-            .unwrap_or_default()
-    }
-}
 
 struct OldState<'a> {
     state_dir: &'a StateDir,
     home: Option<PathBuf>,
-    lister: &'a dyn Lister,
+    programs: &'a dyn Programs,
 }
 
 impl OldState<'_> {
@@ -77,11 +57,12 @@ impl OldState<'_> {
     fn users(&self, folder: &str) -> Vec<(u32, String)> {
         let mut found = Vec::new();
         let held = format!("={folder}");
-        for line in self
-            .lister
-            .ask(LISTER, &["-Ewwx", "-o", "pid=,command="])
-            .lines()
-        {
+        let args = [
+            "-Ewwx".to_string(),
+            "-o".to_string(),
+            "pid=,command=".to_string(),
+        ];
+        for line in self.programs.ps(&args).unwrap_or_default().lines() {
             let mut words = line.split_whitespace();
             let (Some(number), Some(command)) = (words.next(), words.next()) else {
                 continue;
@@ -141,7 +122,7 @@ impl OldState<'_> {
     }
 }
 
-pub(crate) fn look(round: &mut Round) {
+pub fn look(round: &mut Round, programs: &dyn Programs) {
     let (state_dir, conn, now) = (round.state_dir, &mut *round.conn, round.now);
     let last = keep::Keep::on(conn)
         .note_get("oldstate", "at")
@@ -154,7 +135,7 @@ pub(crate) fn look(round: &mut Round) {
     let old = OldState {
         state_dir,
         home: std::env::var_os("HOME").map(PathBuf::from),
-        lister: &Listers,
+        programs,
     };
     let folders = old.old_folders();
     for folder in &folders {
@@ -164,10 +145,6 @@ pub(crate) fn look(round: &mut Round) {
         Record::recovered(state_dir, SOURCE);
     }
     let _ = keep::Keep::on(conn).note_put("oldstate", "at", &now.to_string());
-}
-
-pub fn register(registry: &mut Registry) {
-    registry.add_step(Place::After, look);
 }
 
 #[cfg(test)]

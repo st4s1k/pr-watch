@@ -257,7 +257,14 @@ impl<'a> Start<'a> {
             short: short.is_some(),
             pass,
         };
-        let launcher = Launcher::of(state_dir, self.sessions, self.programs);
+        let launcher = Launcher::of(
+            state_dir,
+            self.sessions,
+            self.programs,
+            self.link,
+            self.notifier,
+            None,
+        );
         let go = || {
             if picture.mine {
                 launcher.start_resuming(&job)

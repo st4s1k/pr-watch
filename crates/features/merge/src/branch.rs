@@ -1,6 +1,6 @@
 use prw_core::branches::Branches;
 use prw_core::config::Settings;
-use prw_core::github::{Github, Wrote};
+use prw_core::github::Wrote;
 use prw_core::prkey::PrKey;
 use prw_core::{keep, log};
 use prw_pr::engine::{Ctx, BRANCH_DELETED, MERGED_GONE};
@@ -169,21 +169,17 @@ impl Branch<'_> {
         )
     }
 
-    fn found() -> Result<Github, Answer> {
-        Github::find().map_err(|why| Self::said(502, false, format!("not deleted: {why}")))
-    }
-
     pub fn remove(ctx: &mut Ctx, request: &Value) -> Answer {
         Self::one(request, &mut |key| Self::remove_one(ctx, key))
     }
 
-    pub fn branch(ctx: &mut Ctx, request: &Value) -> Answer {
-        match Self::found() {
-            Ok(github) => {
-                let branch = Branch { branches: &github };
+    pub fn branch(ctx: &mut Ctx, request: &Value, branches: Result<&dyn Branches, &str>) -> Answer {
+        match branches {
+            Ok(branches) => {
+                let branch = Branch { branches };
                 Self::one(request, &mut |key| branch.delete_one(ctx, key))
             }
-            Err(answer) => answer,
+            Err(why) => Self::said(502, false, format!("not deleted: {why}")),
         }
     }
 
@@ -196,10 +192,14 @@ impl Branch<'_> {
         )
     }
 
-    pub fn branches(ctx: &mut Ctx, request: &Value) -> Answer {
-        match Self::found() {
-            Ok(github) => {
-                let branch = Branch { branches: &github };
+    pub fn branches(
+        ctx: &mut Ctx,
+        request: &Value,
+        branches: Result<&dyn Branches, &str>,
+    ) -> Answer {
+        match branches {
+            Ok(branches) => {
+                let branch = Branch { branches };
                 Self::many(
                     request,
                     "Deleted",
@@ -207,7 +207,7 @@ impl Branch<'_> {
                     &mut |key| branch.delete_one(ctx, key),
                 )
             }
-            Err(answer) => answer,
+            Err(why) => Self::said(502, false, format!("not deleted: {why}")),
         }
     }
 }

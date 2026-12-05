@@ -1,6 +1,8 @@
 use std::path::PathBuf;
 
 use mockall::predicate::{eq, function};
+use prw_core::claudelink::MockClaudeLink;
+use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::session::Kind;
 use prw_core::sessions::MockSessions;
@@ -91,10 +93,15 @@ fn a_round_shows_as_questions_and_goes_to_the_session_as_one_message() {
         )
         .returning(|_, _| Ok(()));
     let programs = MockPrograms::new();
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
     let run = TicketRun {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
         git: None,
         branches: None,
         reads: None,
@@ -177,10 +184,15 @@ fn a_refused_send_keeps_the_last_answer_unkept_so_the_next_press_sends_again() {
     let mut sessions = MockSessions::new();
     sessions.expect_send().times(0);
     let programs = MockPrograms::new();
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
     let run = TicketRun {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
         git: None,
         branches: None,
         reads: None,

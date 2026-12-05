@@ -1,5 +1,5 @@
+use prw_core::account::Account;
 use prw_core::git::Git;
-use prw_core::gitcli::GitCli;
 use serde_json::{json, Map, Value};
 
 use crate::defaults::Defaults;
@@ -262,9 +262,7 @@ fn creatable(path: &str) -> bool {
     at.is_dir() && std::fs::metadata(&at).is_ok_and(|meta| !meta.permissions().readonly())
 }
 
-fn reference_problem(refs: &[String]) -> Option<String> {
-    let git = GitCli::find().ok();
-    let git = git.as_ref().map(|git| git as &dyn Git);
+fn reference_problem(refs: &[String], git: Option<&dyn Git>) -> Option<String> {
     let unreadable: Vec<String> = refs
         .iter()
         .filter_map(|path| {
@@ -288,19 +286,28 @@ fn reference_problem(refs: &[String]) -> Option<String> {
     (!twice.is_empty()).then(|| format!("listed twice: {}", twice.join(", ")))
 }
 
-pub fn validate(raw: &Value, remote: bool) -> (Errors, Value) {
-    if remote {
-        let (asked, clean) = asked(raw);
-        (asked.errors, clean)
-    } else {
-        shape(raw)
+pub fn validate(
+    raw: &Value,
+    git: Option<&dyn Git>,
+    account: Option<Result<&dyn Account, &str>>,
+) -> (Errors, Value) {
+    match account {
+        Some(account) => {
+            let (asked, clean) = asked(raw, git, account);
+            (asked.errors, clean)
+        }
+        None => shape(raw, git),
     }
 }
 
-pub fn asked(raw: &Value) -> (github::Asked, Value) {
-    let (errors, clean) = shape(raw);
+pub fn asked(
+    raw: &Value,
+    git: Option<&dyn Git>,
+    account: Result<&dyn Account, &str>,
+) -> (github::Asked, Value) {
+    let (errors, clean) = shape(raw, git);
     let asked = if errors.is_empty() {
-        github::checks(&clean)
+        github::checks(account, &clean)
     } else {
         github::Asked {
             errors,
@@ -310,7 +317,7 @@ pub fn asked(raw: &Value) -> (github::Asked, Value) {
     (asked, clean)
 }
 
-fn shape(raw: &Value) -> (Errors, Value) {
+fn shape(raw: &Value, git: Option<&dyn Git>) -> (Errors, Value) {
     let raw = ConfigFile::moved(raw);
     let clean = raw
         .as_object()
@@ -354,7 +361,7 @@ fn shape(raw: &Value) -> (Errors, Value) {
     form.check("jira_site", &json!(site));
     form.text("jira_team");
     let refs = form.list("reference_repos");
-    if let Some(text) = reference_problem(&refs) {
+    if let Some(text) = reference_problem(&refs, git) {
         form.errors.insert("reference_repos".into(), json!(text));
     }
     form.clean.insert("reference_repos".into(), json!(refs));

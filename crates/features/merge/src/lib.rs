@@ -6,7 +6,7 @@ mod error;
 pub mod merge;
 pub mod waits;
 
-pub use act::register;
+pub use act::Act;
 pub use error::Error;
 
 #[cfg(test)]

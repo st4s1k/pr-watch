@@ -3,7 +3,10 @@ use prw_core::config::Settings;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use prw_core::claudelink::ClaudeLink;
 use prw_core::fable::Fable;
+use prw_core::jirarest::JiraRest;
+use prw_core::notifier::Notifier;
 use prw_core::prkey::PrKey;
 use prw_core::programs::Programs;
 use prw_core::session::env::DockerEnv;
@@ -34,6 +37,9 @@ pub struct Launcher<'a> {
     state_dir: &'a StateDir,
     sessions: &'a dyn Sessions,
     programs: &'a dyn Programs,
+    claude: Option<&'a dyn ClaudeLink>,
+    notifier: Option<&'a dyn Notifier>,
+    jira: Option<&'a dyn JiraRest>,
 }
 
 impl<'a> Launcher<'a> {
@@ -41,16 +47,41 @@ impl<'a> Launcher<'a> {
         state_dir: &'a StateDir,
         sessions: &'a dyn Sessions,
         programs: &'a dyn Programs,
+        claude: &'a dyn ClaudeLink,
+        notifier: &'a dyn Notifier,
+        jira: Option<&'a dyn JiraRest>,
     ) -> Self {
         Self {
             state_dir,
             sessions,
             programs,
+            claude: Some(claude),
+            notifier: Some(notifier),
+            jira,
         }
     }
 
+    pub fn resume_only(
+        state_dir: &'a StateDir,
+        sessions: &'a dyn Sessions,
+        programs: &'a dyn Programs,
+        jira: Option<&'a dyn JiraRest>,
+        id: &str,
+        input: &str,
+    ) -> Result<(), Error> {
+        Self {
+            state_dir,
+            sessions,
+            programs,
+            claude: None,
+            notifier: None,
+            jira,
+        }
+        .resume_with(id, input)
+    }
+
     fn end(&self) -> End<'a> {
-        End::of(self.state_dir, self.sessions, self.programs)
+        End::of(self.state_dir, self.sessions, self.programs, self.jira)
     }
 
     pub fn start(&self, job: &Job) -> Result<Started, Error> {
@@ -87,8 +118,17 @@ impl<'a> Launcher<'a> {
         let mut conn = store::open(&state_dir.db())?;
         self.end().reap(&mut conn)?;
         if from.is_none() {
-            if let Some(why) = SessionUsage::held(&mut conn, state_dir, job.kind, clock::now())? {
-                return Err(Error::Held(why));
+            if let (Some(claude), Some(notifier)) = (self.claude, self.notifier) {
+                if let Some(why) = SessionUsage::held(
+                    &mut conn,
+                    state_dir,
+                    job.kind,
+                    clock::now(),
+                    claude,
+                    notifier,
+                )? {
+                    return Err(Error::Held(why));
+                }
             }
         }
         let claude = env::claude()?;

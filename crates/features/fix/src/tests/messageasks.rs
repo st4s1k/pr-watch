@@ -66,6 +66,7 @@ fn checked(world: &mut World, mocks: &Mocks) {
         state_dir: &state_dir,
         git: &mocks.git,
         branches: &mocks.branches,
+        sessions: &mocks.sessions,
     };
     asks.run(&mut world.ctx(NOW)).unwrap();
 }

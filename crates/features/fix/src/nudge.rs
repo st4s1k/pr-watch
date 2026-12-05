@@ -1,4 +1,4 @@
-use prw_core::session::sessionhost::SessionHost;
+use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{clock::stamp, keep};
@@ -49,6 +49,7 @@ impl Nudge {
     pub fn run(
         conn: &mut Connection,
         state_dir: &StateDir,
+        sessions: &dyn Sessions,
         now: i64,
         key: &str,
         session: &Record,
@@ -72,7 +73,7 @@ impl Nudge {
             return Ok(());
         }
         let text = Self::words(&due, told) + " At 20 minutes the card turns red.";
-        Sender::new(state_dir, &SessionHost::new(state_dir)).send(session, &text)?;
+        Sender::new(state_dir, sessions).send(session, &text)?;
         for id in due {
             keep::Keep::on(conn).note_put(
                 NUDGED,

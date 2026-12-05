@@ -1,7 +1,11 @@
 use prw_core::action::{DraftWord, Parsed, TicketDraft};
 use prw_core::chat::{Chat, ENDED};
+use prw_core::claudelink::ClaudeLink;
 use prw_core::jira::adf;
 use prw_core::jirarest::JiraRest;
+use prw_core::notifier::Notifier;
+use prw_core::programs::Programs;
+use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::wire::{usage, Failure};
@@ -18,27 +22,17 @@ const MAX_BODY: usize = 1 << 20;
 const NO_DRAFT: &str = "no draft to show: none is open in this chat\n";
 
 pub struct DraftWords<'a> {
-    state_dir: &'a StateDir,
-    conn: &'a mut Connection,
-    now: i64,
-    jira: JiraPart<'a>,
+    pub state_dir: &'a StateDir,
+    pub sessions: &'a dyn Sessions,
+    pub programs: &'a dyn Programs,
+    pub claude: &'a dyn ClaudeLink,
+    pub notifier: &'a dyn Notifier,
+    pub conn: &'a mut Connection,
+    pub now: i64,
+    pub jira: JiraPart<'a>,
 }
 
 impl<'a> DraftWords<'a> {
-    pub fn new(
-        state_dir: &'a StateDir,
-        conn: &'a mut Connection,
-        now: i64,
-        jira: JiraPart<'a>,
-    ) -> Self {
-        Self {
-            state_dir,
-            conn,
-            now,
-            jira,
-        }
-    }
-
     fn jira(&self) -> Result<&'a dyn JiraRest, Failure> {
         self.jira.map_err(|fail| usage(fail.to_string()))
     }
@@ -270,7 +264,15 @@ impl<'a> DraftWords<'a> {
         let request = json!({"chat": id, "anyway": anyway});
         let found = Draft::new(self.conn, id).load();
         let jira = self.jira;
-        let mut api = NewTicketApi::new(self.state_dir, self.conn, self.now);
+        let mut api = NewTicketApi::new(
+            self.state_dir,
+            self.sessions,
+            self.programs,
+            self.claude,
+            self.notifier,
+            self.conn,
+            self.now,
+        );
         let (status, answer) = match (found, update) {
             (None, _) => {
                 let (_, gone) = api.read(&request);

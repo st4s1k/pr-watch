@@ -5,8 +5,6 @@ use prw_core::check::Round;
 use prw_core::checkouts::Checkouts;
 use prw_core::config::Settings;
 use prw_core::git::Git;
-use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
 use prw_core::log;
 use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
@@ -21,26 +19,21 @@ use crate::Error;
 
 type BaseFacts = (String, u32, String);
 
-pub(crate) struct Trial<'a> {
-    pub(crate) state_dir: &'a StateDir,
-    pub(crate) git: &'a dyn Git,
-    pub(crate) branches: &'a dyn Branches,
+pub struct Trial<'a> {
+    pub state_dir: &'a StateDir,
+    pub git: &'a dyn Git,
+    pub branches: &'a dyn Branches,
 }
 
 impl Trial<'_> {
-    pub(crate) fn run(round: &mut Round) {
-        let Ok(git) = GitCli::find() else { return };
-        let github = match Github::find() {
-            Ok(github) => github,
-            Err(why) => {
-                log::action(&format!("no trial merge: {why}"));
-                return;
-            }
+    pub fn run(round: &mut Round, git: Option<&dyn Git>, branches: Option<&dyn Branches>) {
+        let (Some(git), Some(branches)) = (git, branches) else {
+            return;
         };
         let trial = Trial {
             state_dir: round.state_dir,
-            git: &git,
-            branches: &github,
+            git,
+            branches,
         };
         let settings = Settings::of(round.state_dir);
         for picture in Pictures::found(round.found)

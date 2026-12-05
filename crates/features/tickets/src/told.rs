@@ -1,5 +1,4 @@
 use prw_core::check::Round;
-use prw_core::session::sessionhost::SessionHost;
 use prw_core::sessions::Sessions;
 use prw_core::store::{self, Connection};
 use prw_sessions::record::Record;
@@ -82,9 +81,8 @@ impl<'a> Told<'a> {
     }
 }
 
-pub(crate) fn sweep(round: &mut Round) {
-    let sessions = SessionHost::new(round.state_dir);
-    let mut told = Told::of(&sessions, &mut *round.conn);
+pub fn sweep(round: &mut Round, sessions: &dyn Sessions) {
+    let mut told = Told::of(sessions, &mut *round.conn);
     let all = Asks::all(told.conn);
     for ask in all {
         if ask["state"] == "created"

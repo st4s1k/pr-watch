@@ -69,6 +69,7 @@ impl Answer<'_> {
                 state_dir,
                 sessions: run.sessions,
                 programs: run.programs,
+                jira: run.jira,
                 git: run.git,
                 branches: run.branches,
             }

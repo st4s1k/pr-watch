@@ -9,9 +9,11 @@ use prw_chat::api::Api;
 use prw_chat::session::ChatSession;
 use prw_chat::view::View;
 use prw_core::chat::Chat;
+use prw_core::claudecli::ClaudeCli;
 use prw_core::clock;
 use prw_core::jira::Jira;
 use prw_core::jirarest::JiraRest;
+use prw_core::notify::HostNotifier;
 use prw_core::programs::HostPrograms;
 use prw_core::session::sessionhost::SessionHost;
 use prw_core::store::Connection;
@@ -88,6 +90,8 @@ impl ChatRoutes {
                     &shared.state_dir,
                     &SessionHost::new(&shared.state_dir),
                     &HostPrograms,
+                    &ClaudeCli,
+                    &HostNotifier,
                     conn,
                     now,
                 )
@@ -154,6 +158,8 @@ impl ChatRoutes {
                     &shared.state_dir,
                     &SessionHost::new(&shared.state_dir),
                     &HostPrograms,
+                    &ClaudeCli,
+                    &HostNotifier,
                     conn,
                     now,
                 )
@@ -171,6 +177,8 @@ impl ChatRoutes {
                     &shared.state_dir,
                     &SessionHost::new(&shared.state_dir),
                     &HostPrograms,
+                    &ClaudeCli,
+                    &HostNotifier,
                     conn,
                     clock::now(),
                 )
@@ -187,6 +195,8 @@ impl ChatRoutes {
                     &shared.state_dir,
                     &SessionHost::new(&shared.state_dir),
                     &HostPrograms,
+                    &ClaudeCli,
+                    &HostNotifier,
                     conn,
                     clock::now(),
                 )
@@ -200,9 +210,15 @@ impl ChatRoutes {
             return;
         };
         let sessions = SessionHost::new(&shared.state_dir);
-        let Some(record) =
-            ChatSession::of(&shared.state_dir, &sessions, &HostPrograms, &chat).unfinished(conn)
-        else {
+        let Some(record) = ChatSession::of(
+            &shared.state_dir,
+            &sessions,
+            &HostPrograms,
+            &ClaudeCli,
+            &HostNotifier,
+            &chat,
+        )
+        .unfinished(conn) else {
             return;
         };
         let state_dir = shared.state_dir.clone();
@@ -223,6 +239,8 @@ impl ChatRoutes {
                     &shared.state_dir,
                     &SessionHost::new(&shared.state_dir),
                     &HostPrograms,
+                    &ClaudeCli,
+                    &HostNotifier,
                     conn,
                     clock::now(),
                 )
@@ -240,6 +258,8 @@ impl ChatRoutes {
                     &shared.state_dir,
                     &SessionHost::new(&shared.state_dir),
                     &HostPrograms,
+                    &ClaudeCli,
+                    &HostNotifier,
                     conn,
                     clock::now(),
                 )
@@ -257,6 +277,8 @@ impl ChatRoutes {
                     &shared.state_dir,
                     &SessionHost::new(&shared.state_dir),
                     &HostPrograms,
+                    &ClaudeCli,
+                    &HostNotifier,
                     conn,
                     clock::now(),
                 )
@@ -274,6 +296,8 @@ impl ChatRoutes {
                     &shared.state_dir,
                     &SessionHost::new(&shared.state_dir),
                     &HostPrograms,
+                    &ClaudeCli,
+                    &HostNotifier,
                     conn,
                     clock::now(),
                 )
@@ -291,6 +315,8 @@ impl ChatRoutes {
                     &shared.state_dir,
                     &SessionHost::new(&shared.state_dir),
                     &HostPrograms,
+                    &ClaudeCli,
+                    &HostNotifier,
                     conn,
                     clock::now(),
                 )
@@ -316,8 +342,17 @@ impl ChatRoutes {
     async fn draft(app: State<App>, Query(ask): Ask) -> Response {
         app.0
             .on_db(move |shared, conn| {
-                NewTicketApi::new(&shared.state_dir, conn, clock::now())
-                    .read(&json!({"chat": ask.get("chat")}))
+                let sessions = SessionHost::new(&shared.state_dir);
+                NewTicketApi::new(
+                    &shared.state_dir,
+                    &sessions,
+                    &HostPrograms,
+                    &ClaudeCli,
+                    &HostNotifier,
+                    conn,
+                    clock::now(),
+                )
+                .read(&json!({"chat": ask.get("chat")}))
             })
             .await
     }
@@ -326,8 +361,17 @@ impl ChatRoutes {
         app.0
             .on_db(move |shared, conn| {
                 let jira = Jira::open(&shared.state_dir);
-                NewTicketApi::new(&shared.state_dir, conn, clock::now())
-                    .make(&request, jira.as_ref().map(|jira| jira as &dyn JiraRest))
+                let sessions = SessionHost::new(&shared.state_dir);
+                NewTicketApi::new(
+                    &shared.state_dir,
+                    &sessions,
+                    &HostPrograms,
+                    &ClaudeCli,
+                    &HostNotifier,
+                    conn,
+                    clock::now(),
+                )
+                .make(&request, jira.as_ref().map(|jira| jira as &dyn JiraRest))
             })
             .await
     }
@@ -336,8 +380,17 @@ impl ChatRoutes {
         app.0
             .on_db(move |shared, conn| {
                 let jira = Jira::open(&shared.state_dir);
-                NewTicketApi::new(&shared.state_dir, conn, clock::now())
-                    .change(&request, jira.as_ref().map(|jira| jira as &dyn JiraRest))
+                let sessions = SessionHost::new(&shared.state_dir);
+                NewTicketApi::new(
+                    &shared.state_dir,
+                    &sessions,
+                    &HostPrograms,
+                    &ClaudeCli,
+                    &HostNotifier,
+                    conn,
+                    clock::now(),
+                )
+                .change(&request, jira.as_ref().map(|jira| jira as &dyn JiraRest))
             })
             .await
     }
@@ -345,7 +398,17 @@ impl ChatRoutes {
     async fn unlink(app: State<App>, Json(request): Json<Value>) -> Response {
         app.0
             .on_db(move |shared, conn| {
-                NewTicketApi::new(&shared.state_dir, conn, clock::now()).unlink(&request)
+                let sessions = SessionHost::new(&shared.state_dir);
+                NewTicketApi::new(
+                    &shared.state_dir,
+                    &sessions,
+                    &HostPrograms,
+                    &ClaudeCli,
+                    &HostNotifier,
+                    conn,
+                    clock::now(),
+                )
+                .unlink(&request)
             })
             .await
     }
@@ -353,21 +416,53 @@ impl ChatRoutes {
     async fn title(app: State<App>, Json(request): Json<Value>) -> Response {
         app.0
             .on_db(move |shared, conn| {
-                NewTicketApi::new(&shared.state_dir, conn, clock::now()).title(&request)
+                let sessions = SessionHost::new(&shared.state_dir);
+                NewTicketApi::new(
+                    &shared.state_dir,
+                    &sessions,
+                    &HostPrograms,
+                    &ClaudeCli,
+                    &HostNotifier,
+                    conn,
+                    clock::now(),
+                )
+                .title(&request)
             })
             .await
     }
 
     async fn needed(app: State<App>) -> Response {
         app.0
-            .on_db(|shared, conn| NewTicketApi::new(&shared.state_dir, conn, clock::now()).needed())
+            .on_db(|shared, conn| {
+                let sessions = SessionHost::new(&shared.state_dir);
+                NewTicketApi::new(
+                    &shared.state_dir,
+                    &sessions,
+                    &HostPrograms,
+                    &ClaudeCli,
+                    &HostNotifier,
+                    conn,
+                    clock::now(),
+                )
+                .needed()
+            })
             .await
     }
 
     async fn needed_open(app: State<App>, Json(request): Json<Value>) -> Response {
         app.0
             .on_db(move |shared, conn| {
-                NewTicketApi::new(&shared.state_dir, conn, clock::now()).needed_open(&request)
+                let sessions = SessionHost::new(&shared.state_dir);
+                NewTicketApi::new(
+                    &shared.state_dir,
+                    &sessions,
+                    &HostPrograms,
+                    &ClaudeCli,
+                    &HostNotifier,
+                    conn,
+                    clock::now(),
+                )
+                .needed_open(&request)
             })
             .await
     }
@@ -375,7 +470,17 @@ impl ChatRoutes {
     async fn needed_dismiss(app: State<App>, Json(request): Json<Value>) -> Response {
         app.0
             .on_db(move |shared, conn| {
-                NewTicketApi::new(&shared.state_dir, conn, clock::now()).dismiss(&request)
+                let sessions = SessionHost::new(&shared.state_dir);
+                NewTicketApi::new(
+                    &shared.state_dir,
+                    &sessions,
+                    &HostPrograms,
+                    &ClaudeCli,
+                    &HostNotifier,
+                    conn,
+                    clock::now(),
+                )
+                .dismiss(&request)
             })
             .await
     }

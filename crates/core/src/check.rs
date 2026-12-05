@@ -1,4 +1,5 @@
 use std::any::Any;
+use std::sync::Arc;
 
 use crate::reach::says_network;
 use crate::settings::Repo;
@@ -20,7 +21,7 @@ pub enum Place {
     After,
 }
 
-pub type Step = fn(&mut Round);
+pub type Step = Arc<dyn Fn(&mut Round) + Send + Sync>;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct AutoWork {
@@ -48,8 +49,8 @@ pub struct Round<'a> {
 
 impl<'a> Round<'a> {
     pub fn run(&mut self, place: Place) {
-        let registry = self.registry;
-        for step in registry.steps(place) {
+        let steps: Vec<Step> = self.registry.steps(place).collect();
+        for step in steps {
             step(self);
         }
     }

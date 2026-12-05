@@ -1,7 +1,9 @@
 use std::path::PathBuf;
 
 use mockall::predicate::{eq, function};
+use prw_core::claudelink::MockClaudeLink;
 use prw_core::door::Call;
+use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::session::{ClientError, Kind};
 use prw_core::sessions::MockSessions;
@@ -62,10 +64,15 @@ fn tell_parts_sends_build_it_once_when_the_ticket_is_building() {
         )
         .returning(|_, _| Ok(()));
     let programs = MockPrograms::new();
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
     let parts = Parts {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
         git: None,
         branches: None,
     };
@@ -95,10 +102,15 @@ fn end_parts_closes_a_part_session_when_its_ticket_stopped() {
     programs
         .expect_docker_prune()
         .returning(|_| Ok(String::new()));
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
     let parts = Parts {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
         git: None,
         branches: None,
     };
@@ -126,6 +138,7 @@ fn begin_parts_checks_out_second_repo_and_starts_its_part_session() {
     use prw_core::git::MockGit;
 
     let (path, dir, mut conn, _reg) = setup("begin", &["plan", "written"]);
+    std::env::set_var("HOME", &path);
     let clone = dir.checkouts().join(".repos").join("payments");
     std::fs::create_dir_all(clone.join(".git")).unwrap();
     std::fs::write(
@@ -197,11 +210,16 @@ fn begin_parts_checks_out_second_repo_and_starts_its_part_session() {
         .expect_docker_prune()
         .returning(|_| Ok(String::new()));
 
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
     let data = json!({"rows": [{"key": "PRJ-1"}]});
     let lines = Parts {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
         git: Some(&git),
         branches: Some(&branches),
     }
@@ -239,10 +257,15 @@ fn order_marks_second_pr_to_merge_after_the_first() {
     }
     let sessions = MockSessions::new();
     let programs = MockPrograms::new();
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
     let parts = Parts {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
         git: None,
         branches: None,
     };

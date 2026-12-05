@@ -1,8 +1,9 @@
 use std::fmt::Write as _;
 use std::sync::Mutex;
 
+use prw_core::account::Account;
 use prw_core::clock;
-use prw_core::github::Github;
+use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::table::Registry;
 use serde_json::{json, Value};
@@ -149,7 +150,9 @@ impl Health {
     pub fn check(
         state_dir: &StateDir,
         registry: &Registry,
-        update_warning: UpdateWarning,
+        account: Result<&dyn Account, &str>,
+        sessions: &dyn Sessions,
+        update_warning: impl FnOnce(&StateDir) -> Option<String>,
     ) -> Health {
         let at = clock::now();
         let here = Local { state_dir };
@@ -160,20 +163,15 @@ impl Health {
                 listed: Vec::new(),
             };
         }
-        let github = Github::find();
         let (mut problems, local) = std::thread::scope(|scope| {
-            let remote = scope.spawn(move || match github {
-                Ok(github) => Remote {
-                    state_dir,
-                    account: &github,
-                }
-                .problems(),
+            let remote = scope.spawn(move || match account {
+                Ok(account) => Remote { state_dir, account }.problems(),
                 Err(why) => vec![Problem::new("gh", why.to_string())],
             });
             let mut local: Vec<Problem> = here.folder().into_iter().collect();
             local.extend(here.last_check());
             local.extend(here.checks_stopped());
-            local.extend(here.sessions());
+            local.extend(here.sessions(sessions));
             local.extend(here.waits());
             local.extend(here.errors());
             local.extend(here.claude());
@@ -213,14 +211,16 @@ impl Health {
     pub fn answer(
         state_dir: &StateDir,
         registry: &Registry,
-        update_warning: UpdateWarning,
+        account: Result<&dyn Account, &str>,
+        sessions: &dyn Sessions,
+        update_warning: impl FnOnce(&StateDir) -> Option<String>,
         fresh: bool,
     ) -> Value {
         let before = LAST.lock().ok().and_then(|last| last.clone());
         if let (false, Some(last)) = (fresh, &before) {
             return last.clone();
         }
-        let mut found = Self::check(state_dir, registry, update_warning).json();
+        let mut found = Self::check(state_dir, registry, account, sessions, update_warning).json();
         if let Ok(mut last) = LAST.lock() {
             *last = Some(found.clone());
         }
@@ -230,7 +230,5 @@ impl Health {
         found
     }
 }
-
-pub type UpdateWarning = fn(&StateDir) -> Option<String>;
 
 static LAST: Mutex<Option<Value>> = Mutex::new(None);

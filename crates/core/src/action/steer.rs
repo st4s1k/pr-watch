@@ -171,6 +171,9 @@ impl Steer {
             TicketWord::CommentSeen => Err(
                 "it marks a new comment as seen by your user, and opening the ticket's chat does the same",
             ),
+            TicketWord::Steps => Err(
+                "it ticks a step, hands a step to the other owner or presses Done, and only your user does that in the window",
+            ),
             TicketWord::Question => Ok(Steer::new(
                 "`prw press question <KEY> <id> \"<answer>\" [<link>]`",
                 "Your user's answer to the ticket's question `<id>`, decided in the chat: the asking session hears it. The link to where it was decided is optional.",

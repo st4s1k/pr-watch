@@ -503,3 +503,109 @@ fn list_and_blockquote_followed_by_paragraph_keep_blank_line() {
         "- outer\n\n  - inner\n\n  still outer\n\nAfter list\n\n> Quoted\n\nAfter quote\n"
     );
 }
+
+const PICKED: &str = "Answer the bank";
+
+fn step(by: &str, words: &str, state: &str) -> prw_window::tickets::StepView {
+    prw_window::tickets::StepView {
+        by: by.into(),
+        words: words.into(),
+        state: state.into(),
+    }
+}
+
+fn mixed_steps() -> prw_window::tickets::StepsView {
+    prw_window::tickets::StepsView {
+        list: vec![
+            step("agent", "Build the cap", "done"),
+            step("you", "Check the cap on staging", "open"),
+        ],
+        mixed: true,
+        pr: Some(prw_window::tickets::StepsPr {
+            text: "orders#412".into(),
+            url: "https://github.com/acme/orders/pull/412".into(),
+        }),
+        done: String::new(),
+    }
+}
+
+fn with_steps(steps: prw_window::tickets::StepsView) -> prw_window::tickets::Tickets {
+    let mut world = stages_world();
+    let row = world
+        .groups
+        .iter_mut()
+        .flat_map(|group| group.rows.iter_mut())
+        .find(|row| row.title == PICKED)
+        .expect("the picked ticket is a row");
+    row.steps = Some(steps);
+    world
+}
+
+#[test]
+fn owner_words_show_only_on_a_mixed_ticket() {
+    let (mut harness, _, _) =
+        window_answering("td-mixed.json", vec![Ok(with_steps(mixed_steps()))]);
+    pick(&mut harness, PICKED);
+    let rect = detail(&harness);
+    assert!(in_rect(&harness, "Agent", rect));
+    assert!(in_rect(&harness, "You", rect));
+
+    let yours = prw_window::tickets::StepsView {
+        list: vec![step("you", "Check the cap on staging", "open")],
+        ..Default::default()
+    };
+    let (mut harness, _, _) = window_answering("td-yours.json", vec![Ok(with_steps(yours))]);
+    pick(&mut harness, PICKED);
+    let rect = detail(&harness);
+    assert!(in_rect(&harness, "Check the cap on staging", rect));
+    assert!(!in_rect(&harness, "You", rect));
+    assert!(!in_rect(&harness, "Agent", rect));
+}
+
+#[test]
+fn one_pr_link_and_none_on_a_step() {
+    let (mut harness, _, _) = window_answering("td-link.json", vec![Ok(with_steps(mixed_steps()))]);
+    pick(&mut harness, PICKED);
+    let links: Vec<Rect> = harness
+        .query_all_by_role_and_label(egui::Role::Link, "orders#412")
+        .map(|node| node.rect())
+        .collect();
+    assert_eq!(links.len(), 1);
+    let head = harness.get_by_label("Expand ticket").rect();
+    assert!((links[0].center().y - head.center().y).abs() < theme::ROW);
+}
+
+#[test]
+fn a_tick_and_an_owner_word_send_their_step() {
+    let (mut harness, _, handles) =
+        window_answering("td-press.json", vec![Ok(with_steps(mixed_steps()))]);
+    pick(&mut harness, PICKED);
+    harness
+        .get_by_role_and_label(egui::Role::CheckBox, "Check the cap on staging")
+        .click();
+    harness.run_steps(4);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Agent")
+        .click();
+    harness.run_steps(4);
+    let sent: Vec<_> = handles
+        .actions
+        .lock()
+        .unwrap()
+        .iter()
+        .filter_map(|action| match action {
+            prw_window::prw::CardAction::Ticket {
+                press: prw_window::prw::TicketPress::Steps { does, step },
+                ..
+            } => Some((does.clone(), step.clone())),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        sent,
+        [
+            ("tick".to_string(), "Check the cap on staging".to_string()),
+            ("give".to_string(), "Build the cap".to_string())
+        ]
+    );
+}

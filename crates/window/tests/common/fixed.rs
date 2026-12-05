@@ -40,6 +40,7 @@ pub const ASKS_WORLD: &str = include_str!("../worlds/my-tickets-asks.json");
 pub const NEEDED_WORLD: &str = include_str!("../worlds/needed.json");
 pub const CLAIMED_WORLD: &str = include_str!("../worlds/my-tickets-claimed.json");
 pub const STAGES_TICKETS_WORLD: &str = include_str!("../worlds/my-tickets-stages.json");
+pub const STEPS_TICKETS_WORLD: &str = include_str!("../worlds/my-tickets-steps.json");
 pub const STAGES_STORY: &str = include_str!("../worlds/stages-story.json");
 pub const STAGES_TICKET: &str = include_str!("../worlds/stages-ticket.json");
 pub const STAGES_PR: &str = include_str!("../worlds/stages-pr.json");
@@ -225,6 +226,7 @@ impl Fixed {
                     TicketPress::Build => "build",
                     TicketPress::Answer { .. } => "answer",
                     TicketPress::Choose { .. } => "choose",
+                    TicketPress::Steps { .. } => "steps",
                 };
                 format!("POST /api/tickets/{act}")
             }

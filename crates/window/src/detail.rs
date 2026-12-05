@@ -54,12 +54,14 @@ impl Detail<'_> {
     pub fn ui(&mut self, ui: &mut Ui) -> Option<CardAction> {
         crate::profile_fn!();
         if self.view == MainView::MyTickets {
+            let mut pressed = None;
             TicketDetail {
                 tickets: &mut self.state.tickets,
                 show: &mut self.state.show,
+                pressed: &mut pressed,
             }
             .ui(ui);
-            return None;
+            return pressed;
         }
         let t = theme::tokens(ui.ctx());
         let (card, mut outs) = Outs::of(&mut *self.state);

@@ -29,10 +29,13 @@ use crate::prs::Pr;
 use crate::read::{self, Read};
 use crate::reopen::Reopen;
 use crate::step::Step;
+use crate::steps::Steps;
 use crate::ticket::{merged_word, Hearer, Ticket};
 use crate::who::OnTicket;
 use crate::work::Work;
 use crate::Error;
+
+const BUILD_IT: &str = "Build it: your user said yes to the plan. Go on with the build, as the prw:prw-pr-implement skill says.";
 
 pub struct TicketRun<'a> {
     pub state_dir: &'a StateDir,
@@ -140,7 +143,7 @@ impl TicketRun<'_> {
         work.keep(conn, key)?;
         Left::keep_sprint(conn, row);
         let launcher = self.launcher();
-        match work.launch_plan(&launcher, state_dir, row, false) {
+        match work.launch_plan(&launcher, state_dir, conn, row, false) {
             Ok(said) => {
                 log::action(&format!("tickets: {key} started in {}", work.repo));
                 Ok(said)
@@ -177,7 +180,7 @@ impl TicketRun<'_> {
         }
         let work = self.work_for(conn, key, row)?;
         let launcher = self.launcher();
-        Ok(work.launch_plan(&launcher, state_dir, row, true)?)
+        Ok(work.launch_plan(&launcher, state_dir, conn, row, true)?)
     }
 
     fn work_for(&self, conn: &mut Connection, key: &str, row: &Value) -> Result<Work, Error> {
@@ -214,7 +217,7 @@ impl TicketRun<'_> {
             self.notifier,
             self.jira,
         );
-        Ok(work.launch_plan(&launcher, state_dir, row, at_plan)?)
+        Ok(work.launch_plan(&launcher, state_dir, conn, row, at_plan)?)
     }
 
     pub(crate) fn go_on(
@@ -304,19 +307,17 @@ impl TicketRun<'_> {
 
     pub fn build_session(&self, conn: &mut Connection, key: &str) -> Result<String, Error> {
         let state_dir = self.state_dir;
+        let steps = Steps::of(state_dir, conn, key);
         let ticket = Ticket::of(conn, key);
         let Some(session) = ticket.last_session(conn) else {
             return Ok(format!(
                 "{key}: building; no session of PR Watch's is on it to go on"
             ));
         };
-        let input = Ticket::with_base_line(
-            state_dir,
-            conn,
-            self.git,
-            key,
-            "Build it: your user said yes to the plan. Go on with the build, as the prw:prw-pr-implement skill says.",
-        );
+        let ask: Vec<String> = std::iter::once(BUILD_IT.to_string())
+            .chain(steps.told())
+            .collect();
+        let input = Ticket::with_base_line(state_dir, conn, self.git, key, &ask.join("\n"));
         let input = input.as_str();
         for live in ticket.sessions(conn) {
             End::of(state_dir, self.sessions, self.programs, self.jira).close(conn, &live)?;

@@ -3102,9 +3102,10 @@ mod no_adapter_finds {
 mod step_words {
     use super::code_shape::root;
 
-    const SOURCES: [&str; 2] = [
+    const SOURCES: [&str; 3] = [
         "crates/features/tickets/src/plan.rs",
         "crates/features/tickets/src/steps.rs",
+        "crates/window/src/ticketsteps.rs",
     ];
 
     fn ticket_keys(text: &str) -> Vec<&str> {

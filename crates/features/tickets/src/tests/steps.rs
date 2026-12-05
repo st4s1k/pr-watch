@@ -169,3 +169,186 @@ fn an_own_task_with_steps_says_yours() {
     .unwrap();
     assert_eq!(stage["text"], "Yours · 3 of 3 steps left");
 }
+
+const MIXED: &str = "## Steps\n\n- Agent: Build the cap\n- You: Check the cap on staging\n";
+const CHECKED: &str =
+    "## Steps\n\n- Agent: Build the cap\n- You: Check the cap on staging\n\n- [planned] The cap holds\n";
+
+fn pr(merged: bool) -> Pr {
+    Pr {
+        repo: "orders".into(),
+        number: "412".into(),
+        merged,
+        closed: merged,
+    }
+}
+
+#[test]
+fn owner_words_show_only_on_a_mixed_ticket() {
+    let mixed = World::new("mixed", MIXED);
+    assert_eq!(
+        mixed.steps().shown(&mixed.dir, &mixed.conn, KEY, &[])["mixed"],
+        true
+    );
+    let yours = World::new("yours-only", THREE);
+    assert_eq!(
+        yours.steps().shown(&yours.dir, &yours.conn, KEY, &[])["mixed"],
+        false
+    );
+}
+
+#[test]
+fn an_agent_step_is_done_or_working_and_a_you_step_has_a_tick() {
+    let mut world = World::new("states", MIXED);
+    let states = |world: &World, prs: &[Pr]| -> Vec<Value> {
+        let shown = world.steps().shown(&world.dir, &world.conn, KEY, prs);
+        shown["list"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|one| one["state"].clone())
+            .collect()
+    };
+    assert_eq!(states(&world, &[]), [json!(""), json!("open")]);
+    assert_eq!(states(&world, &[pr(true)]), [json!("done"), json!("open")]);
+    let live = prw_sessions::record::Record {
+        id: "PRJ-7-orders-build".into(),
+        kind: prw_core::session::Kind::Build,
+        key: KEY.into(),
+        host: "PRJ-7-orders-build".into(),
+        ..Default::default()
+    };
+    prw_sessions::record::Record::claim(&mut world.conn, &live, false).unwrap();
+    Steps::tick(&world.conn, KEY, "Check the cap on staging", true).unwrap();
+    assert_eq!(
+        states(&world, &[pr(false)]),
+        [json!("working"), json!("ticked")]
+    );
+}
+
+#[test]
+fn a_tick_is_kept_and_follows_the_words() {
+    let world = World::new("kept", THREE);
+    Steps::tick(&world.conn, KEY, "Sign the form", true).unwrap();
+    Steps::tick(&world.conn, KEY, "Tell support", true).unwrap();
+    let again = store::open(&world.dir.db()).unwrap();
+    let ticked = |conn: &Connection| -> Vec<bool> {
+        Steps::of(&world.dir, conn, KEY)
+            .list
+            .iter()
+            .map(|step| step.ticked)
+            .collect()
+    };
+    assert_eq!(ticked(&again), [true, false, true]);
+
+    world.plan(
+        "- You: Sign the form\n- You: Check the refund flow\n- You: Tell support and sales\n",
+    );
+    assert_eq!(ticked(&again), [true, false, false]);
+    Steps::tick(&again, KEY, "Sign the form", false).unwrap();
+    assert_eq!(ticked(&world.conn), [false, false, false]);
+}
+
+fn an_open_pr(conn: &Connection) {
+    let picture = prw_pr::picture::Picture {
+        mine: true,
+        author: "me".into(),
+        ticket: KEY.into(),
+        ..Default::default()
+    };
+    keep::Keep::on(conn)
+        .put_picture(
+            prw_pr::engine::PR,
+            "orders#412",
+            T0,
+            &serde_json::to_string(&picture).unwrap(),
+        )
+        .unwrap();
+}
+
+#[test]
+fn giving_the_last_agent_step_makes_an_own_task() {
+    let mut world = World::new("give", CHECKED);
+    let mocks = Mocks::new();
+    let claims = mocks.claims(&world.dir);
+    Steps::give(
+        &claims,
+        &world.reg,
+        &mut world.conn,
+        KEY,
+        "Build the cap",
+        T0 + 60,
+    )
+    .unwrap();
+    assert_eq!(world.steps().list[0].by, By::You);
+    assert!(world.steps().yours_only());
+    assert_eq!(Claims::own_task(&world.conn, KEY).as_deref(), Some(WHY));
+    assert_eq!(
+        world.steps().told().as_deref(),
+        Some("Your user set these steps' owners: Build the cap is You. Keep them so in plan.md.")
+    );
+
+    an_open_pr(&world.conn);
+    let said = Steps::give(
+        &claims,
+        &world.reg,
+        &mut world.conn,
+        KEY,
+        "Build the cap",
+        T0 + 120,
+    )
+    .unwrap();
+    assert_eq!(said, "PRJ-7: Build the cap · Agent");
+    assert_eq!(world.steps().list[0].by, By::Agent);
+    assert_eq!(Claims::own_task(&world.conn, KEY), None);
+    assert_eq!(world.steps().told(), None);
+}
+
+#[test]
+fn a_press_hands_over_a_step_the_new_plan_already_gives_you() {
+    let mut world = World::new("give-kept", MIXED);
+    let mocks = Mocks::new();
+    let claims = mocks.claims(&world.dir);
+    Steps::give(
+        &claims,
+        &world.reg,
+        &mut world.conn,
+        KEY,
+        "Build the cap",
+        T0 + 60,
+    )
+    .unwrap();
+    world.plan("## Steps\n\n- You: Build the cap\n- You: Check the cap on staging\n");
+    an_open_pr(&world.conn);
+
+    let said = Steps::give(
+        &claims,
+        &world.reg,
+        &mut world.conn,
+        KEY,
+        "Build the cap",
+        T0 + 120,
+    )
+    .unwrap();
+
+    assert_eq!(said, "PRJ-7: Build the cap · Agent");
+    assert_eq!(world.steps().list[0].by, By::Agent);
+    assert_eq!(Claims::own_task(&world.conn, KEY), None);
+}
+
+#[test]
+fn one_pr_link_and_none_on_a_step() {
+    let world = World::new("link", MIXED);
+    let shown = world
+        .steps()
+        .shown(&world.dir, &world.conn, KEY, &[pr(true), pr(false)]);
+    assert_eq!(shown["pr"]["text"], "orders#412");
+    assert_eq!(
+        shown["pr"]["url"],
+        "https://github.com/acme/orders/pull/412"
+    );
+    for step in shown["list"].as_array().unwrap() {
+        assert_eq!(step.as_object().unwrap().len(), 3, "{step}");
+        assert!(step.get("pr").is_none() && step.get("url").is_none());
+    }
+}

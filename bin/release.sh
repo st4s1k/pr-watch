@@ -26,13 +26,14 @@
 # PR_WATCH_LOCAL_REMOTES_ONLY=1 refuses a remote that is not a local folder (the test sandbox).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VERSION=""; DRY=0; DMG=1; PRE=0; PROMOTE=0
+VERSION=""; DRY=0; DMG=1; PRE=0; PROMOTE=0; AT_HEAD=0
 for arg in "$@"; do
   case "$arg" in
     --dry-run) DRY=1 ;;
     --no-dmg) DMG=0 ;;
     --prerelease) PRE=1 ;;
     --promote) PROMOTE=1 ;;
+    --at-head) AT_HEAD=1 ;;
     -h|--help) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 0 ;;
     -*) echo "unknown option $arg (see bin/release.sh --help)"; exit 2 ;;
     *) VERSION=$arg ;;
@@ -134,7 +135,8 @@ level() {   # fetches the upstream branch and the release tags; true when this c
     || fail "could not fetch $upstream"
   [ "$(git rev-parse HEAD)" = "$(git rev-parse "$upstream")" ]
 }
-level || fail "this copy is not level with $upstream: a release is cut from what is pushed (push, or git pull --ff-only)"
+level || { [ $AT_HEAD = 1 ] && git merge-base --is-ancestor HEAD "$upstream"; } \
+  || fail "this copy is not level with $upstream: a release is cut from what is pushed (push, or git pull --ff-only)"
 
 NOTES=$(mktemp -t pr-watch-release)
 trap 'rm -f "$NOTES"' EXIT
@@ -175,7 +177,7 @@ cargo=${CARGO:-$HOME/.cargo/bin/cargo}
 tests=${RELEASE_TESTS:-"\"$cargo\" nextest run && \"$cargo\" test --doc"}
 say "running the tests: $tests"
 bash -c "$tests" || fail "the tests failed: no release"
-if ! level; then   # main moved during the tests: by notes only (files that never ship), the release goes on
+if [ $AT_HEAD = 0 ] && ! level; then   # main moved during the tests: by notes only (files that never ship), the release goes on
   moved=$(git diff --name-only HEAD "$upstream")
   git merge-base --is-ancestor HEAD "$upstream" && [ -n "$moved" ] \
     && ! grep -qvE '^(DECISIONS\.md|WORK\.md|dev/)' <<< "$moved" \
@@ -197,16 +199,31 @@ if [ $DRY = 1 ]; then
   [ $DMG = 0 ] || echo "  attach the DMG, bin/prw (prw-$VERSION) and their .sha256 (gh release upload), then publish it (gh release edit)"
   exit 0
 fi
+BASE=$(git rev-parse HEAD)
 unreleased > "$NOTES"
 cut_section
 git add -- CHANGELOG.md "changelog/$VERSION.md"
 git commit --quiet -m "Release $VERSION" -- CHANGELOG.md "changelog/$VERSION.md"
 git tag -a "$VERSION" -m "Release $VERSION"
 take_back() {
+  git merge --abort >/dev/null 2>&1 || true
   git tag -d "$VERSION" >/dev/null
-  git reset --quiet --keep HEAD~1
+  git reset --quiet --hard "$BASE"
   fail "$1, so nothing is released; the commit and the tag $VERSION are taken back here.
 $2"
+}
+push_release() {
+  local try=0
+  while ! git push --quiet --atomic "$remote" "HEAD:refs/heads/$branch" "refs/tags/$VERSION"; do
+    [ $AT_HEAD = 1 ] && [ $try -lt 5 ] || return 1
+    try=$((try + 1))
+    git fetch --quiet --no-tags "$remote" "+refs/heads/$branch:refs/remotes/$upstream" || return 1
+    ! git merge-base --is-ancestor "$upstream" HEAD \
+      && git merge-base --is-ancestor "$BASE" "$upstream" \
+      || return 1
+    git reset --quiet --hard "$upstream" || return 1
+    git merge --quiet --no-edit -m "Merge release $VERSION into $upstream" "$VERSION^{commit}" || return 1
+  done
 }
 if [ $DMG = 1 ]; then
   dmg=$(build) || take_back "the desktop app did not build (the lines above)" "Fix it, or release with --no-dmg"
@@ -214,7 +231,7 @@ if [ $DMG = 1 ]; then
   symbols=(); [ ! -s "$prw.dSYM.zip" ] || symbols=("$prw.dSYM.zip")   # prw's symbols, for a `sample` of the installed app
   say "built $(basename "$dmg") and $(basename "$prw")"
 fi
-git push --quiet --atomic "$remote" "HEAD:refs/heads/$branch" "refs/tags/$VERSION" \
+push_release \
   || take_back "the push failed" "If $upstream moved meanwhile: git pull --ff-only, then run it again"
 say "pushed $VERSION to $upstream"
 create=(--title "$VERSION" --notes-file "$NOTES" --verify-tag)

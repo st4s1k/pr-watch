@@ -127,13 +127,14 @@ fn a_failed_cut_whose_tag_is_out_spends_the_kind() {
 }
 
 #[test]
-fn main_moved_once_so_the_cut_runs_again_at_the_new_head() {
+fn main_moved_by_dev_only_cuts_new_head_with_one_suite() {
     let mut w = kit();
     w.heads = vec!["main0".into(), "main1abcdef".into()];
     w.cuts = vec![false];
-    w.changelog = log("**Added**\n");
-    w.changelogs = vec![("main0".into(), log("**Fixed**\n"))];
+    w.changed = vec!["dev/a.rs".into()];
+    w.kind = "patch".into();
     ReleaseCut::cut(&mut w);
+    assert_eq!(w.steps_of("suite"), ["suite at main0"]);
     assert_eq!(
         w.steps,
         [
@@ -142,15 +143,43 @@ fn main_moved_once_so_the_cut_runs_again_at_the_new_head() {
             "cut v1.2.4 at main0",
             "keep the log of v1.2.4",
             "fetch",
-            "suite at main1abcdef",
-            "cut v1.3.0 at main1abcdef"
+            "cut v1.2.4 at main1abcdef"
         ]
     );
     assert_eq!(
         told(&w),
         [
             "  main moved during the cut: cut again at main1ab",
-            "  released v1.3.0"
+            "  released v1.2.4"
+        ]
+    );
+}
+
+#[test]
+fn main_moved_by_shipped_file_cuts_passed_commit_with_one_suite() {
+    let mut w = kit();
+    w.heads = vec!["main0".into(), "main1abcdef".into()];
+    w.cuts = vec![false];
+    w.changed = vec!["crates/prw/src/lib.rs".into()];
+    w.kind = "patch".into();
+    ReleaseCut::cut(&mut w);
+    assert_eq!(w.steps_of("suite"), ["suite at main0"]);
+    assert_eq!(
+        w.steps,
+        [
+            "fetch",
+            "suite at main0",
+            "cut v1.2.4 at main0",
+            "keep the log of v1.2.4",
+            "fetch",
+            "cut v1.2.4 at main0 (behind)"
+        ]
+    );
+    assert_eq!(
+        told(&w),
+        [
+            "  main moved during the cut: cut v1.2.4 at main0",
+            "  released v1.2.4"
         ]
     );
 }
@@ -163,6 +192,7 @@ fn main_moves_every_time_so_the_cut_runs_again_three_times_at_most() {
         .to_vec();
     w.cuts = vec![false; 4];
     ReleaseCut::cut(&mut w);
+    assert_eq!(w.steps_of("suite").len(), 1);
     assert_eq!(w.steps_of("cut ").len(), RECUTS + 1);
     let again = |sha: &str| format!("  main moved during the cut: cut again at {sha}");
     assert_eq!(
@@ -395,7 +425,7 @@ fn the_real_cut_runs_release_sh_in_the_release_folder_and_keeps_what_it_says() {
     fs::create_dir_all(&w.work).unwrap();
 
     w.hold("release again", "releases main again");
-    assert!(w.cut("v1.3.0", &sha));
+    assert!(w.cut("v1.3.0", &sha, false));
     assert_eq!(
         fs::read_to_string(tools.join("state/.ship.lock/for")).unwrap(),
         "the bug runner: release v1.3.0\n"
@@ -409,7 +439,7 @@ fn the_real_cut_runs_release_sh_in_the_release_folder_and_keeps_what_it_says() {
         sha
     );
 
-    assert!(!w.cut("v9.9.9", &sha));
+    assert!(!w.cut("v9.9.9", &sha, false));
     let kept = w.keep_failed("v9.9.9");
     assert!(
         kept.contains("/sessions/release-v9.9.9-failed-") && Path::new(&kept).exists(),

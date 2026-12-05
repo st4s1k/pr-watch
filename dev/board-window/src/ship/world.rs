@@ -510,7 +510,7 @@ impl World for Real {
         };
     }
 
-    fn cut(&mut self, version: &str, sha: &str) -> bool {
+    fn cut(&mut self, version: &str, sha: &str, behind: bool) -> bool {
         let lock = self.state(LOCK);
         if fs::read_to_string(lock.join("pid"))
             .is_ok_and(|pid| pid.trim() == std::process::id().to_string())
@@ -554,17 +554,33 @@ impl World for Real {
             None,
         );
         let mut script = Command::new(rel.join("bin/release.sh"));
+        script.arg(version);
+        if behind {
+            script.arg("--at-head");
+        }
         script
-            .arg(version)
             .current_dir(&rel)
             .stdin(Stdio::null())
             .stdout(file)
             .stderr(errors);
         Process::own_env(&mut script);
-        script.env(
-            "RELEASE_TESTS",
-            format!("test \"$(git rev-parse HEAD)\" = {sha}"),
-        );
+        let (tools, run) = (self.q.tools.display(), Program::run_line(&self.q.tools));
+        script
+            .env(
+                "RELEASE_TESTS",
+                format!("test \"$(git rev-parse HEAD)\" = {sha}"),
+            )
+            .env("GIT_CONFIG_COUNT", "2")
+            .env("GIT_CONFIG_KEY_0", "core.attributesFile")
+            .env(
+                "GIT_CONFIG_VALUE_0",
+                format!("{tools}/runner/changelog.attributes"),
+            )
+            .env("GIT_CONFIG_KEY_1", "merge.changelog.driver")
+            .env(
+                "GIT_CONFIG_VALUE_1",
+                format!("{run} changelog-merge %O %A %B"),
+            );
         script.status().is_ok_and(|s| s.success())
     }
 

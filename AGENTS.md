@@ -47,7 +47,6 @@ How to build, commit, push and release: BUILDING.md's Rules for building.
   - Per item: plan, build with tests first, review your own diff, check, push. Do all of it in this session. Start no
     `agy -p` session of your own. Google's terms bar a script or agent that drives `agy` on the maintainer's sign-in.
     So only the maintainer starts `agy`, by hand (2026-12-04).
-  - Company data never goes to you. Skip an item that names a company ticket, repo, org or host, and say so.
   - The plan is `prw-dev run plan <id> <your folder>`, never your own. Wait for it, then build from what it prints
     (an S item has no plan). If a plan step cannot work, run it once more with `--wrong "<why>"`.
     The plan holds the item for your folder, so no runner builds it. `done`, `park`, a failed plan or a removed folder

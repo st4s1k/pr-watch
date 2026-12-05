@@ -3,7 +3,7 @@ use crate::controls::{Controls, Kind};
 use crate::icons::Icon;
 use crate::lane::Lanes;
 use crate::links::Links;
-use crate::nosession::NoSession;
+use crate::nosession::{ActionFace, NoSession};
 use crate::parts::{cut, fact};
 use crate::read::{log as log_of, released as released_of, sessions as sessions_of};
 use crate::reader::releases::Made;
@@ -52,10 +52,12 @@ impl Side {
                     NoSession::action_why(
                         ui,
                         b,
-                        Icon::CleanUp,
-                        "Clean up",
+                        &ActionFace {
+                            icon: Icon::CleanUp,
+                            words: "Clean up",
+                            kind: Kind::Plain,
+                        },
                         "",
-                        Kind::Plain,
                         Some("No idle session to clean up."),
                         vec![],
                     );

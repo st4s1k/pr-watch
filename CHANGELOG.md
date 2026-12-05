@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Cleared the board window's shape strays
+
+- **Changed** Nothing changes for you. Six `#[allow(clippy::too_many_arguments)]` lines in the dev board are gone.
+  The shape guard counts 1 stray in `board-window` now, down from 7.
+
 ### Skills read the same on Claude Code and Antigravity
 
 - **Added** Skills read the same on Claude Code and Antigravity. `prw writing check` now also checks a `SKILL.md`'s

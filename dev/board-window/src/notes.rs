@@ -3,7 +3,7 @@ use crate::controls::{dot, Controls, Kind};
 use crate::icons::Icon;
 use crate::lane::Lanes;
 use crate::links::Links;
-use crate::nosession::NoSession;
+use crate::nosession::{ActionFace, NoSession};
 use crate::parts::fact;
 use crate::read::{errors as errors_of, lanes, released, systems, tests_job};
 use crate::reader::errors::{ErrorRow, Errors, Kind as Decided, Outcome};
@@ -323,10 +323,12 @@ pub fn errors(ui: &mut Ui, b: &mut Board) {
                 NoSession::action_why(
                     ui,
                     b,
-                    Icon::CleanUp,
-                    "Clear done",
+                    &ActionFace {
+                        icon: Icon::CleanUp,
+                        words: "Clear done",
+                        kind: Kind::Plain,
+                    },
                     "",
-                    Kind::Plain,
                     why,
                     command,
                 );

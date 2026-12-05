@@ -1,4 +1,4 @@
-use crate::controls::{self, Barred, Controls, Kind};
+use crate::controls::{self, Barred, Controls, Kind, QuietTip};
 use crate::icons::Icon;
 use crate::parts::{self, fact};
 use crate::tables::{col, nothing, table, Cell, Row, Table};
@@ -162,10 +162,12 @@ pub fn sheet(ui: &mut Ui, b: &mut Board) {
             Controls::quiet_tip(
                 ui,
                 b,
-                Icon::Restart,
-                "Run now",
-                id,
-                "Starts it",
+                &QuietTip {
+                    icon: Icon::Restart,
+                    name: "Run now",
+                    owner: id,
+                    tip: "Starts it",
+                },
                 None,
                 vec![],
             );
@@ -183,7 +185,7 @@ pub fn sheet(ui: &mut Ui, b: &mut Board) {
             Controls::dropdown(ui, id, "one", &["one", "two"], &[]);
         });
         part(ui, b, "pick", NORMAL, |ui, b, _, id| {
-            Controls::pick(ui, b, id, "one", &["one", "two"], &[], None, |_| vec![]);
+            Controls::pick(ui, b, id, "one", &["one", "two"], None, |_| vec![]);
         });
         part(ui, b, "pick_barred", NORMAL, |ui, b, _, id| {
             let barred = ["two".to_string()];
@@ -193,8 +195,6 @@ pub fn sheet(ui: &mut Ui, b: &mut Board) {
                 id,
                 "one",
                 &["one", "two"],
-                &[],
-                None,
                 &Barred {
                     options: &barred,
                     note: "never",

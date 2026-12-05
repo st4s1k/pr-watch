@@ -219,7 +219,7 @@ fn job_pick(ui: &mut Ui, b: &mut Board, s: &Settings, key: &str, what: &str) {
         effort_face(s, key)
     } {
         Face::Pick { shown, options } => {
-            Controls::pick(ui, b, &id, &shown, &options, &[], fallback.as_deref(), run);
+            Controls::pick(ui, b, &id, &shown, &options, fallback.as_deref(), run);
         }
         Face::Red { why, options } => red_pick(ui, b, &id, &why, &options, run),
         Face::None => {

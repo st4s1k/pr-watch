@@ -816,3 +816,26 @@ fn runs_on_reads_mac_cloud_and_red() {
         .iter()
         .any(|line| line.starts_with("Settings: ") && line.contains("is not a place")));
 }
+
+#[test]
+fn the_runs_on_column_says_this_machine_not_mac() {
+    let rec = prw_dev::Recorder::new();
+    let mut h = common::running(saved(), &rec, WIDE);
+    fold(&mut h, "Settings");
+    assert_eq!(
+        h.get_by_label("runs on tools").value().as_deref(),
+        Some("This machine")
+    );
+    common::choose(&mut h, "runs on tools", "Cloud");
+    common::choose(&mut h, "runs on tools", "This machine");
+    common::wait_for(&mut h, &rec, 2);
+    assert_eq!(
+        rec.calls(),
+        [
+            "set-setting tools runs_on cloud",
+            "set-setting tools runs_on mac"
+        ]
+    );
+    let (texts, _) = texts_and_dots(&h);
+    assert!(!texts.iter().any(|t| t.words == "Mac"), "no Mac face");
+}

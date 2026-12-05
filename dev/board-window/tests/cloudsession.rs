@@ -115,7 +115,7 @@ fn a_prompt_that_names_a_company_runs_on_the_mac_and_says_why() {
     assert!(
         said(
             &w,
-            "build session: runs on the Mac, the prompt names a company or the config is unread"
+            "build session: runs on this machine, the prompt names a company or the config is unread"
         ),
         "{:?}",
         w.said

@@ -60,8 +60,9 @@ running session runs on.
   `sessions.json`: `bySize` is `{<source word>: {plan, build, review}}` for the six words (`antigravity-claude-subscription`,
   `antigravity-gemini-subscription`, `subscription`, `api`, `antigravity-claude-api`, `antigravity-gemini-api`), and a
   step runs the cell of its own source. The four Claude sources start from the Claude defaults. The Gemini subscription
-  starts from Plan M `gemini-4-neon` medium, L neon high, XL neon xhigh (S neon low); Build S `gemini-4-neon` low (Hydrogen is excluded on every Antigravity source),
-  M neon medium, L `gemini-pro-orchestrator-neon` high, XL neon high; Review M neon medium, L neon high, XL neon xhigh. The
+  starts from these cells (Hydrogen is excluded on every Antigravity source). Plan: M `gemini-4-neon` medium, L neon high, XL neon xhigh, S neon low.
+  Build: S `gemini-4-neon` low, M neon medium, L `gemini-pro-orchestrator-neon` high, XL neon high.
+  Review: M neon medium, L neon high, XL neon xhigh. The
   Gemini API starts from the Claude defaults mapped through `DEFAULT_EQUAL`, and offers no Orchestrator. A lane that pins
   its Plan or Build model pins the four Claude sources only, never the Gemini ones, and never the review. A `bySize` of the
   old shape (`plan`, `build`, `review` on top) reads as the Subscription table, and the first start moves it to six

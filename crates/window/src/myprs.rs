@@ -470,8 +470,18 @@ pub struct Card {
     #[serde(deserialize_with = "null_default")]
     pub wait_ticket: String,
     pub ticket_stop: Option<TicketStop>,
+    pub stopped: Option<StoppedInfo>,
     pub did: Option<DidPanel>,
     pub hand: Option<HandSteps>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct StoppedInfo {
+    #[serde(deserialize_with = "null_default")]
+    pub left: String,
+    #[serde(deserialize_with = "null_default")]
+    pub stays: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]

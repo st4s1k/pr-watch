@@ -193,20 +193,20 @@ impl Triage {
         claude: &dyn ClaudeLink,
         story: &Story,
         due: &[&Value],
+        pick: &prw_core::cli::pick::Pick,
         now: i64,
     ) -> Result<String, Error> {
         let settings = Settings::of(state_dir);
-        let cli = prw_core::cli::pick::Pick::for_state(
-            state_dir,
-            &settings,
-            "",
-            "",
-            prw_core::session::Kind::Plan,
-        )
-        .cli;
+        let cli = pick.cli;
         let rules = Instructions { state_dir }.for_triage(cli)?;
         let text = prompt(story, due, &rules);
-        let (raw_model, raw_effort) = settings.model_of("planning");
+        let (mut raw_model, mut raw_effort) = settings.model_of("planning");
+        if !pick.model.is_empty() {
+            raw_model.clone_from(&pick.model);
+        }
+        if !pick.effort.is_empty() {
+            raw_effort.clone_from(&pick.effort);
+        }
         let flags =
             prw_core::cli::models::Models::of(cli, state_dir).flags(&raw_model, &raw_effort);
         let reply = claude.turn(&Turn {
@@ -289,27 +289,26 @@ impl Triage {
     ) -> Vec<String> {
         let mut lines = Vec::new();
         let mut failure = None;
-        let waiting = prw_sessions::usage::SessionUsage::held(
-            conn,
+        let pick = prw_core::cli::pick::Pick::for_state(
             state_dir,
+            &Settings::of(state_dir),
+            "",
+            "",
             Kind::Plan,
-            now,
-            claude,
-            notifier,
-        )
-        .map_or(true, |held| held.is_some());
+        );
+        let active =
+            prw_sessions::handover::Handover::before_start(conn, state_dir, pick, Kind::Plan, now)
+                .ok();
         let rows = read::all(data);
         let answers = Self::kept(conn);
-        let next = if waiting {
-            None
-        } else {
+        let next = active.and_then(|active_pick| {
             Self::untouched(conn, &rows).into_iter().find_map(|story| {
                 let left = due(&story, &answers);
-                (!left.is_empty()).then_some((story, left))
+                (!left.is_empty()).then_some((story, left, active_pick.clone()))
             })
-        };
-        if let Some((story, left)) = next {
-            match Self::sort(state_dir, conn, claude, &story, &left, now) {
+        });
+        if let Some((story, left, active_pick)) = next {
+            match Self::sort(state_dir, conn, claude, &story, &left, &active_pick, now) {
                 Ok(line) => lines.push(line),
                 Err(why) => failure = Some(why.to_string()),
             }

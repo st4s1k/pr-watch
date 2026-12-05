@@ -106,6 +106,23 @@ pub struct UsageChart {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct AgyMeter {
+    #[serde(deserialize_with = "null_default")]
+    pub group: String,
+    #[serde(deserialize_with = "null_default")]
+    pub id: String,
+    #[serde(deserialize_with = "null_default")]
+    pub name: String,
+    #[serde(deserialize_with = "null_default")]
+    pub window: String,
+    pub remaining_percent: f64,
+    pub used_percent: f64,
+    #[serde(deserialize_with = "null_default")]
+    pub reset_time: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 #[serde(default)]
 pub struct UsageAnswer {
     #[serde(deserialize_with = "null_default")]
@@ -127,6 +144,10 @@ pub struct UsageAnswer {
     pub head: String,
     #[serde(deserialize_with = "null_default")]
     pub waits: String,
+    #[serde(rename = "agyLine", deserialize_with = "null_default")]
+    pub agy_line: String,
+    #[serde(rename = "agyMeters", deserialize_with = "null_default")]
+    pub agy_meters: Vec<AgyMeter>,
     pub chart: Option<UsageChart>,
 }
 

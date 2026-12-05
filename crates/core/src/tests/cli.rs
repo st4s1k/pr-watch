@@ -280,3 +280,14 @@ fn claude_net_uses_only_signed_in_provider_when_cli_is_unset() {
     assert_eq!(active, Cli::Agy);
     assert_eq!(used, vec![Cli::Agy]);
 }
+
+#[test]
+fn agy_usage_json_parses_groups_and_bucket_percentages() {
+    let raw = r#"{"command":{"data":{"groups":[{"name":"Gemini Pro","description":"Pro pool","buckets":[{"id":"b1","name":"5-hour","window":"5h","remaining_fraction":0.75,"reset_time":"2026-12-05T10:00:00Z"}]}]}}}"#;
+    let groups = super::agy::Agy::parse_usage_json(raw).expect("usage groups");
+    assert_eq!(groups.len(), 1);
+    assert_eq!(groups[0].name, "Gemini Pro");
+    assert_eq!(groups[0].buckets.len(), 1);
+    assert_eq!(groups[0].buckets[0].remaining_percent(), 75.0);
+    assert_eq!(groups[0].buckets[0].used_percent(), 25.0);
+}

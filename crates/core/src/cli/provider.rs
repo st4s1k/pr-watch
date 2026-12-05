@@ -13,6 +13,7 @@ use super::logentry::LogEntry;
 use super::models::Models;
 use super::providererror::ProviderError;
 use super::tools::Tools;
+use super::usagegroup::UsageGroup;
 use super::Cli;
 
 pub trait Provider: Sync {
@@ -56,6 +57,11 @@ pub trait Provider: Sync {
     ) -> Result<(), ProviderError>;
     fn ask(&self, turn: &Turn) -> Result<String, TurnError>;
     fn has_local_usage_hold(&self) -> bool;
+    fn usage_groups(&self, state: &StateDir) -> Result<Vec<UsageGroup>, ProviderError>;
+    fn is_plan_limit_error(&self, entry: &LogEntry, says_limit: bool) -> bool;
+    fn is_limit_text(&self, text: &str) -> bool;
+    fn log_source(&self, base: &str) -> String;
+    fn log_includes_other_api_error(&self) -> bool;
     fn tool_output_roots(&self, cwd: &Path, session: Option<&str>) -> Vec<PathBuf>;
     fn scratchpad_roots(&self, cwd: &Path, session: Option<&str>) -> Vec<PathBuf>;
     fn is_own_tool_output(&self, resolved: &Path, session: Option<&str>) -> bool;

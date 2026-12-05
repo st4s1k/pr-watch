@@ -1,11 +1,15 @@
 use super::batch::BatchItem;
 use super::bugslook::BugsLook;
-use super::build::BuildWorld;
+use super::build::cloud::BuildCloud;
+use super::build::git::Git;
+use super::build::queue::BuildQueue;
+use super::build::sessions::Sessions;
+use super::build::ship::BuildShip;
 use super::builditem::{OneItem, Rechecker};
 use super::endwords::EndWords;
 use super::gatewait::GateWait;
 use super::nap::Nap;
-use super::passworld::{LockGate, LoopEnd, Tries, IDLE_WAIT};
+use super::passworld::{LockGate, LoopEnd, PassWorld, Tries, IDLE_WAIT};
 use super::pick::Pick;
 use super::plan::PlanBuild;
 use super::prompts::On;
@@ -25,7 +29,12 @@ struct BatchFlags {
 }
 
 pub(super) struct Run<'a> {
-    pub w: &'a mut dyn BuildWorld,
+    pub pass: &'a mut dyn PassWorld,
+    pub git: &'a dyn Git,
+    pub cloud: &'a dyn BuildCloud,
+    pub queue: &'a dyn BuildQueue,
+    pub ship: &'a dyn BuildShip,
+    pub sessions: &'a dyn Sessions,
     pub built: Tries,
     pub net_wait: u64,
     pub base: String,
@@ -40,9 +49,22 @@ pub(super) struct Run<'a> {
 }
 
 impl<'a> Run<'a> {
-    pub fn new(w: &'a mut dyn BuildWorld, first: &str) -> Run<'a> {
+    pub fn new(
+        pass: &'a mut dyn PassWorld,
+        git: &'a dyn Git,
+        cloud: &'a dyn BuildCloud,
+        queue: &'a dyn BuildQueue,
+        ship: &'a dyn BuildShip,
+        sessions: &'a dyn Sessions,
+        first: &str,
+    ) -> Run<'a> {
         let mut run = Run {
-            w,
+            pass,
+            git,
+            cloud,
+            queue,
+            ship,
+            sessions,
             built: Tries::default(),
             net_wait: NET_WAIT,
             base: first.to_string(),
@@ -66,12 +88,12 @@ impl<'a> Run<'a> {
         let item = if first.is_empty() {
             String::new()
         } else {
-            self.w.first_item(first)
+            self.queue.first_item(first)
         };
         if item.is_empty() {
             return;
         }
-        let text = self.w.item_text(&item);
+        let text = self.queue.item_text(&item);
         let (more, newest) = self.parts_of_ship(&item, &text);
         self.shipping_title.clone_from(&item);
         self.batch.parts_left = more;
@@ -94,11 +116,11 @@ impl<'a> Run<'a> {
     }
 
     fn part_text(&mut self, item: &str, text: &str) -> String {
-        let path = self.w.part_path(item, Parts::hand(text));
+        let path = self.queue.part_path(item, Parts::hand(text));
         if path.is_empty() {
             String::new()
         } else {
-            self.w.read(&path)
+            self.git.read(&path)
         }
     }
 
@@ -119,9 +141,9 @@ impl<'a> Run<'a> {
 
     fn drop_next(&mut self, built: &str, item: &str, text: &str, why: &str) {
         if !built.is_empty() {
-            self.w.say(&format!("  {} dropped: {why}", short(built)));
+            self.pass.say(&format!("  {} dropped: {why}", short(built)));
         }
-        self.w.drop_part(item, Parts::hand(text));
+        self.queue.drop_part(item, Parts::hand(text));
         self.built.again();
     }
 
@@ -137,7 +159,7 @@ impl<'a> Run<'a> {
         if self.parks < MOST_PARKS {
             return true;
         }
-        self.w.say("stopping: two items parked in a row");
+        self.pass.say("stopping: two items parked in a row");
         false
     }
 
@@ -145,7 +167,7 @@ impl<'a> Run<'a> {
         if !self.shipping {
             return true;
         }
-        let shipped = self.w.shipped();
+        let shipped = self.ship.shipped();
         self.shipping = false;
         self.batch.parts_left = false;
         self.newest.clear();
@@ -153,8 +175,8 @@ impl<'a> Run<'a> {
         match shipped.as_str() {
             "shipped" => {
                 self.parks = 0;
-                if let Some(line) = self.w.cloud_compare() {
-                    self.w.say(&line);
+                if let Some(line) = self.cloud.cloud_compare() {
+                    self.pass.say(&line);
                 }
                 if !on_it {
                     self.base.clear();
@@ -183,7 +205,7 @@ impl<'a> Run<'a> {
                 } else {
                     "the item being tested failed"
                 };
-                self.w.say(&format!("stopping: {why}"));
+                self.pass.say(&format!("stopping: {why}"));
                 return false;
             }
         }
@@ -191,8 +213,8 @@ impl<'a> Run<'a> {
     }
 
     pub fn park_it(&mut self, sha: &str, why: &str, item: &str, cannot: &str) -> bool {
-        if !self.w.park(sha, why, item) {
-            self.w.say(cannot);
+        if !self.ship.park(sha, why, item) {
+            self.pass.say(cannot);
             return false;
         }
         if !self.parked() {
@@ -204,7 +226,7 @@ impl<'a> Run<'a> {
     }
 
     pub fn retry_unbuilt(&mut self, batch: &[BatchItem], from: &str, to: &str) -> bool {
-        let made = self.w.subjects(from, to);
+        let made = self.git.subjects(from, to);
         let none: Vec<&BatchItem> = batch
             .iter()
             .filter(|item| !made.iter().any(|subject| same_title(subject, &item.title)))
@@ -213,7 +235,7 @@ impl<'a> Run<'a> {
             return false;
         }
         for item in none {
-            self.w
+            self.ship
                 .retry_alone(&item.title, "its batch build made no commit for it");
         }
         true
@@ -233,7 +255,7 @@ impl<'a> Run<'a> {
             return true;
         }
         if self.held {
-            if same && self.w.item_text(item).is_empty() {
+            if same && self.queue.item_text(item).is_empty() {
                 self.held = false;
                 self.forget_next(built, item, text, "the part before it was parked by hand");
                 return true;
@@ -242,25 +264,25 @@ impl<'a> Run<'a> {
             let kept = if lifted {
                 built.to_string()
             } else {
-                self.w.follow(built, &before, item)
+                self.ship.follow(built, &before, item)
             };
             if kept.is_empty() {
-                self.w.say(&format!(
+                self.pass.say(&format!(
                     "  {} dropped: it does not rebase onto the held item, built again",
                     short(built)
                 ));
                 return true;
             }
-            self.w.say(&format!(
+            self.pass.say(&format!(
                 "  {} kept, not shipped: the item before it waits for the App bugs queue",
                 short(built)
             ));
             return true;
         }
         let mut sha = built.to_string();
-        let shipped = self.w.last_shipped();
+        let shipped = self.ship.last_shipped();
         if !self.base.is_empty() && shipped != self.base {
-            let moved = self.w.replay(&sha, &shipped, &self.base.clone());
+            let moved = self.git.replay(&sha, &shipped, &self.base.clone());
             if moved.is_empty() && same {
                 self.drop_next(
                     built,
@@ -287,7 +309,7 @@ impl<'a> Run<'a> {
             sha = moved;
         }
         let (more, newest) = self.parts_of_ship(item, text);
-        self.w.ship(&sha, item, lifted);
+        self.ship.ship(&sha, item, lifted);
         self.shipping = true;
         self.shipping_title = item.to_string();
         self.batch.parts_left = more;
@@ -304,18 +326,18 @@ impl<'a> Run<'a> {
         bugs: &mut BugsLook,
         code: &str,
     ) -> Result<(Option<Pick>, Vec<Pick>, String), Next> {
-        let off = self.w.off_subscription();
-        if self.w.came() {
+        let off = self.sessions.off_subscription();
+        if self.pass.came() {
             return Err(if self.finish(false) {
-                Next::End(LoopEnd::stopped(self.w, "stopped (STOP file)"))
+                Next::End(LoopEnd::stopped(self.pass, "stopped (STOP file)"))
             } else {
                 STOPPING
             });
         }
-        if let Some(count) = self.w.over() {
+        if let Some(count) = self.sessions.over() {
             return Err(if self.finish(false) {
-                self.w.leave();
-                self.w.say(&format!(
+                self.sessions.leave();
+                self.pass.say(&format!(
                     "stopped: the lane's workers went down to {count}; this one ends"
                 ));
                 Next::End(LoopEnd::Stopped)
@@ -323,11 +345,11 @@ impl<'a> Run<'a> {
                 STOPPING
             });
         }
-        if self.w.code() != code {
+        if self.pass.code() != code {
             if !self.finish(false) {
                 return Err(STOPPING);
             }
-            if Nap::new_code(self.w, code) {
+            if Nap::new_code(self.pass, code) {
                 return Err(Next::End(LoopEnd::Stopped));
             }
         }
@@ -338,7 +360,7 @@ impl<'a> Run<'a> {
         {
             return Err(STOPPING);
         }
-        let mut lifted = self.w.first_lifted();
+        let mut lifted = self.queue.first_lifted();
         if self.shipping
             && lifted.as_ref().is_some_and(|v| {
                 self.shipping_title.is_empty() && self.has_parts_left(&v.title, &v.text)
@@ -347,43 +369,47 @@ impl<'a> Run<'a> {
             if !self.wait_for_parts() {
                 return Err(STOPPING);
             }
-            lifted = self.w.first_lifted();
+            lifted = self.queue.first_lifted();
         }
-        let shut = !off && GateWait::shut(self.w, lifted.as_ref());
+        let shut = !off && GateWait::shut(self.pass, lifted.as_ref());
         if shut && self.shipping && !self.finish(false) {
             return Err(STOPPING);
         }
-        if !lock.take(self.w) {
-            return Err(self.wait(|w| lock.wait(w)));
+        if !lock.take(self.pass) {
+            return Err(self.wait(|pass| lock.wait(pass)));
         }
-        if self.w.lane().is_empty() {
+        if self.queue.lane().is_empty() {
             let queued = if lifted.is_some() {
-                self.w.mark_bugs(0);
+                self.ship.mark_bugs(0);
                 0
             } else {
-                bugs.look(self.w)
+                bugs.look(self.pass, self.ship)
             };
             self.held = false;
             if queued > 0 {
-                return Err(
-                    self.wait(|w| Nap::stop(w, IDLE_WAIT, &mut |w| w.first_lifted().is_some()))
-                );
+                let queue = self.queue;
+                return Err(self.wait(|pass| {
+                    Nap::stop(pass, IDLE_WAIT, &mut |_| queue.first_lifted().is_some());
+                }));
             }
         }
-        self.w.fetch();
-        if self.shipping && lifted.is_none() && self.w.held_behind() && !self.finish(false) {
+        self.git.fetch();
+        if self.shipping && lifted.is_none() && self.ship.held_behind() && !self.finish(false) {
             return Err(STOPPING);
         }
         if !self.shipping && lifted.is_none() {
-            if let Some((sha, title)) = self.w.resumable().filter(|(_, title)| self.w.claim(title))
+            if let Some((sha, title)) = self
+                .ship
+                .resumable()
+                .filter(|(_, title)| self.queue.claim(title))
             {
-                let text = self.w.item_text(&title);
+                let text = self.queue.item_text(&title);
                 let more = self.has_parts_left(&title, &text);
-                self.w.say(&format!(
+                self.pass.say(&format!(
                     "shipping {} again, checked and waiting for its push",
                     short(&sha)
                 ));
-                self.w.ship(&sha, &title, false);
+                self.ship.ship(&sha, &title, false);
                 (self.shipping, self.shipping_title, self.base) = (true, title.clone(), sha);
                 self.batch.parts_left = more;
                 self.keep(&title, more);
@@ -397,18 +423,18 @@ impl<'a> Run<'a> {
             }
         }
         if shut {
-            return Err(self.wait(|w| GateWait::run(w)));
+            return Err(self.wait(|pass| GateWait::run(pass)));
         }
-        if !self.base.is_empty() && self.start.is_empty() && self.w.on_main(&self.base.clone()) {
+        if !self.base.is_empty() && self.start.is_empty() && self.git.on_main(&self.base.clone()) {
             self.base.clear();
         }
         let from = [std::mem::take(&mut self.start), self.base.clone()]
             .into_iter()
             .find(|sha| !sha.is_empty())
-            .unwrap_or_else(|| self.w.main_head());
-        let added = self.w.new_items();
-        self.w.groom(&added);
-        let mut work = self.w.work_at(&from);
+            .unwrap_or_else(|| self.git.main_head());
+        let added = self.queue.new_items();
+        self.queue.groom(&added);
+        let mut work = self.queue.work_at(&from);
         if self.shipping && !self.newest.is_empty() {
             let (title, newest) = (self.shipping_title.clone(), self.newest.clone());
             for pick in lifted
@@ -433,22 +459,22 @@ impl<'a> Run<'a> {
                 return Err(STOPPING);
             }
             self.base.clear();
-            let lane = self.w.lane();
-            return Err(if Nap::idle(self.w, On::idle_words(&lane), code) {
+            let lane = self.queue.lane();
+            return Err(if Nap::idle(self.pass, On::idle_words(&lane), code) {
                 Next::End(LoopEnd::Stopped)
             } else {
                 Next::Again
             });
         }
-        self.w.set_idle(false);
+        self.pass.set_idle(false);
         Ok((lifted, work, from))
     }
 
-    fn wait(&mut self, wait: impl FnOnce(&mut dyn BuildWorld)) -> Next {
+    fn wait(&mut self, wait: impl FnOnce(&mut dyn PassWorld)) -> Next {
         if !self.finish(false) {
             return STOPPING;
         }
-        wait(self.w);
+        wait(self.pass);
         Next::Again
     }
 
@@ -486,45 +512,54 @@ impl<'a> Run<'a> {
             if self.held {
                 return Next::Again;
             }
-            self.w.say(&format!(
+            self.pass.say(&format!(
                 "no progress on \"{}\" twice: stopping",
                 pick.title
             ));
             return STOPPING;
         }
-        self.w.pull();
-        if Nap::pause_here(self.w, &pick) {
+        self.git.pull();
+        if Nap::pause_here(self.pass, &pick) {
             self.built.again();
             return self.again_on(from);
         }
-        if !self.w.ready() {
+        if !self.sessions.ready() {
             return self.again_on(from);
         }
-        if self.w.first_lifted().map(|now| now.name) != lifted.as_ref().map(|p| p.name.clone()) {
+        if self.queue.first_lifted().map(|now| now.name) != lifted.as_ref().map(|p| p.name.clone())
+        {
             return self.again_on(from);
         }
-        if !self.w.claim(&pick.title) {
+        if !self.queue.claim(&pick.title) {
             if same_title(&pick.title, &self.keep_item) {
                 self.keep_item.clear();
             }
             self.built.again();
             return self.again_on(from);
         }
-        if !self.w.picture_ready(&pick) {
+        if !self.queue.picture_ready(&pick) {
             if same_title(&pick.title, &self.keep_item) {
                 self.keep_item.clear();
             }
             self.built.again();
             return self.again_on(from);
         }
-        let picked = if self.w.lane() == "testfix" && lifted.is_none() {
+        let picked = if self.queue.lane() == "testfix" && lifted.is_none() {
             BatchItem::pick(&work)
         } else {
             vec![]
         };
-        let (count, head) = (picked.len(), self.w.main_head());
-        let batch = BatchItem::recheck(&mut Rechecker(self.w), picked, &head);
-        if batch.len() < count || (count > 0 && self.w.came()) {
+        let (count, head) = (picked.len(), self.git.main_head());
+        let batch = BatchItem::recheck(
+            &mut Rechecker {
+                pass: self.pass,
+                queue: self.queue,
+                ship: self.ship,
+            },
+            picked,
+            &head,
+        );
+        if batch.len() < count || (count > 0 && self.pass.came()) {
             self.built.again();
             return if self.finish(false) {
                 Next::Again
@@ -532,9 +567,9 @@ impl<'a> Run<'a> {
                 STOPPING
             };
         }
-        self.w.keep();
-        self.w.sweep("stamp");
-        self.w.say(&format!(
+        self.git.keep();
+        self.ship.sweep("stamp");
+        self.pass.say(&format!(
             "start: {}{}",
             pick.title,
             if self.shipping {
@@ -543,16 +578,21 @@ impl<'a> Run<'a> {
                 ""
             }
         ));
-        self.w.turn(&pick.title);
+        self.queue.turn(&pick.title);
         let Some(end) = PlanBuild::run(&mut OneItem {
-            w: self.w,
+            pass: self.pass,
+            git: self.git,
+            cloud: self.cloud,
+            queue: self.queue,
+            ship: self.ship,
+            sessions: self.sessions,
             pick: &pick,
             base: &from,
             batch: &batch,
         }) else {
             return Next::Again;
         };
-        self.w.sweep("used");
+        self.ship.sweep("used");
         self.ended(&end, &pick, from, &batch, lifted.is_some())
     }
 
@@ -571,7 +611,7 @@ impl<'a> Run<'a> {
         );
         let cycle = EndWords(&end.result).crate_cycle();
         let could_not = format!("stopping: could not park {item}");
-        let lane = self.w.lane();
+        let lane = self.queue.lane();
         if let Some(next) = self.end_in_checks(end, pick) {
             return next;
         }
@@ -582,8 +622,8 @@ impl<'a> Run<'a> {
             return self.cut_off(end, from);
         }
         if end.result.starts_with("READY") {
-            if !self.w.is_commit(sha) {
-                self.w.say(&format!(
+            if !self.git.is_commit(sha) {
+                self.pass.say(&format!(
                     "  \"{item}\": the READY word {sha} is not a commit: nothing shipped, built again"
                 ));
                 return self.again_on(from);
@@ -609,10 +649,10 @@ impl<'a> Run<'a> {
                 return STOPPING;
             }
             if !self
-                .w
+                .ship
                 .park("-", &format!("waits for the maintainer: {why}"), item)
             {
-                self.w.say(&could_not);
+                self.pass.say(&could_not);
                 return STOPPING;
             }
             self.base.clear();
@@ -638,7 +678,7 @@ impl<'a> Run<'a> {
             self.base.clear();
             self.keep_item.clear();
         } else if EndWords(&end.result).already_built() && self.shipping {
-            self.w.say(&format!(
+            self.pass.say(&format!(
                 "  \"{item}\" is already in the base: not a failure"
             ));
             self.newest.clear();
@@ -650,7 +690,7 @@ impl<'a> Run<'a> {
             if !self.finish(false) {
                 return STOPPING;
             }
-            self.w
+            self.queue
                 .drop_item(item, &format!("already green at base: {}", end.result));
             self.base.clear();
             self.keep_item.clear();
@@ -685,7 +725,7 @@ impl<'a> Run<'a> {
             }
         } else {
             if self.finish(false) {
-                self.w.say("stopping: the build session did not finish");
+                self.pass.say("stopping: the build session did not finish");
             }
             self.keep_item.clear();
             return STOPPING;
@@ -694,10 +734,10 @@ impl<'a> Run<'a> {
     }
 
     fn park_built(&mut self, why: &str, item: &str, cannot: &str) -> bool {
-        if !self.w.item_text(item).is_empty() {
+        if !self.queue.item_text(item).is_empty() {
             return self.park_it("-", why, item, cannot);
         }
-        self.w.say(&format!(
+        self.pass.say(&format!(
             "  \"{item}\" is already done and left the queue: not a failure"
         ));
         self.base.clear();
@@ -720,7 +760,7 @@ impl<'a> Run<'a> {
         if !cut && !self.finish(false) {
             return Some(STOPPING);
         }
-        let queued = !self.w.item_text(item).is_empty();
+        let queued = !self.queue.item_text(item).is_empty();
         if self.held && !cut && self.parks == parks && queued {
             self.held = false;
             self.forget_next("", item, &pick.text, "");
@@ -734,7 +774,7 @@ impl<'a> Run<'a> {
         }
         self.held = false;
         self.forget_next("", item, &pick.text, "");
-        self.w.say(&format!(
+        self.pass.say(&format!(
             "  \"{item}\" was parked while its next part built: that part is dropped"
         ));
         Some(Next::Nap)
@@ -742,7 +782,7 @@ impl<'a> Run<'a> {
 
     fn no_flake(&mut self, item: &str, from: &str, proof: &str) {
         let why = format!("no flake: {}", proof.trim());
-        let queued = self.w.work_at(from);
+        let queued = self.queue.work_at(from);
         let run = queued
             .iter()
             .find(|pick| same_title(&pick.title, item))
@@ -757,11 +797,11 @@ impl<'a> Run<'a> {
             })
             .map(|pick| pick.title)
             .collect();
-        self.w.later_item(item, &why);
+        self.queue.later_item(item, &why);
         for title in &same {
-            self.w.later_item(title, &why);
+            self.queue.later_item(title, &why);
         }
-        self.w.say(&format!(
+        self.pass.say(&format!(
             "  \"{item}\": {why}; {} more of its run to Later",
             same.len()
         ));
@@ -769,7 +809,7 @@ impl<'a> Run<'a> {
 
     fn cut_off(&mut self, end: &End, from: String) -> Next {
         if !end.stopped {
-            self.w.say(&if end.limited {
+            self.pass.say(&if end.limited {
                 format!(
                     "  the account's usage limit: the same item {}",
                     end.limit_wait.again
@@ -785,12 +825,12 @@ impl<'a> Run<'a> {
                 )
             });
         }
-        self.w.set_aside(&from);
+        self.git.set_aside(&from);
         self.start = from;
         self.built.again();
         if !end.stopped {
             Nap::of(
-                self.w,
+                self.pass,
                 if end.limited {
                     end.limit_wait.seconds
                 } else if end.cutoff.login {

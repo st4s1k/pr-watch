@@ -1,18 +1,14 @@
 use super::files::{say, who, with_lock};
 use crate::cmds::devhome::DevHome;
-use crate::reader::sources::{Orders, Step, SOURCE_KEYS};
+use crate::reader::sources::{Orders, Step};
 use crate::Error;
 use std::path::Path;
 
-pub const USAGE: &str = "usage: set-order <plan|build> add <api|antigravity-claude-subscription|antigravity-gemini-subscription|subscription|antigravity-claude-api|antigravity-gemini-api> | <plan|build> remove|up|down <n> | <plan|build> source <n> <the same six words> | exclude <api|antigravity|subscription> add|remove <model>";
+pub const USAGE: &str = "usage: set-order <plan|build> add <api|antigravity-claude-subscription|antigravity-gemini-subscription|subscription|antigravity-claude-api|antigravity-gemini-api> | <plan|build> remove|up|down <n> | <plan|build> source <n> <the same six words>";
 
 pub struct SetOrder;
 
 impl SetOrder {
-    fn valid_word(word: &str) -> bool {
-        !word.is_empty() && !word.chars().any(char::is_whitespace)
-    }
-
     fn step_of(word: &str) -> Option<Step> {
         Step::ALL.into_iter().find(|step| step.word() == word)
     }
@@ -72,68 +68,9 @@ impl SetOrder {
         }
     }
 
-    fn change_exclude(
-        orders: &mut Orders,
-        source: &str,
-        action: &str,
-        model: &str,
-    ) -> Result<Option<String>, Error> {
-        if !SOURCE_KEYS.contains(&source) || !Self::valid_word(model) {
-            return Err(Error::Usage(USAGE.into()));
-        }
-        match action {
-            "add" => {
-                let list = orders.excluded.entry(source.to_string()).or_default();
-                if list.iter().any(|m| m == model) {
-                    return Ok(None);
-                }
-                list.push(model.to_string());
-                Ok(Some(format!("added {model}")))
-            }
-            "remove" => {
-                let Some(list) = orders.excluded.get_mut(source) else {
-                    return Ok(None);
-                };
-                let Some(at) = list.iter().position(|m| m == model) else {
-                    return Ok(None);
-                };
-                list.remove(at);
-                if list.is_empty() {
-                    orders.excluded.remove(source);
-                }
-                Ok(Some(format!("removed {model}")))
-            }
-            _ => Err(Error::Usage(USAGE.into())),
-        }
-    }
-
     pub fn run(tools: &Path, args: &[String], board: bool) -> Result<String, Error> {
         let words: Vec<&str> = args.iter().map(String::as_str).collect();
         let state = DevHome::of(tools).join("state");
-        if let ["exclude", rest @ ..] = words.as_slice() {
-            let [source, action, model] = rest else {
-                return Err(Error::Usage(USAGE.into()));
-            };
-            let said = with_lock(
-                &state.join("sources.json.lock"),
-                || -> Result<Option<String>, Error> {
-                    let (mut orders, _) = Orders::read(&state);
-                    let Some(said) = Self::change_exclude(&mut orders, source, action, model)?
-                    else {
-                        return Ok(None);
-                    };
-                    orders.write(&state)?;
-                    Ok(Some(said))
-                },
-            )??;
-            if let Some(said) = said {
-                say(
-                    tools,
-                    &format!("setting: excluded {source}: {said}, {}", who(board)),
-                );
-            }
-            return Ok(String::new());
-        }
         let [stage @ ("plan" | "build"), rest @ ..] = words.as_slice() else {
             return Err(Error::Usage(USAGE.into()));
         };

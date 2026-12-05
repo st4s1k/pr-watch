@@ -1861,10 +1861,7 @@ fn an_urgent_items_session_takes_the_subscription_past_the_gate_with_no_room() {
         },
         no_room: true,
         refill: 3,
-        item: ItemFlags {
-            urgent: true,
-            ..ItemFlags::default()
-        },
+        item: ItemFlags { urgent: true },
         ..world(&[answered(READY)])
     };
     let end = run(&mut w, "Do it.", "build");
@@ -1986,15 +1983,16 @@ fn with_room_in_the_claude_week_a_resting_neon_goes_to_the_subscription() {
 }
 
 #[test]
-fn an_excluded_step_logs_a_skip_line_and_falls_through() {
-    let neon_out = std::collections::BTreeMap::from([(
-        "antigravity".to_string(),
-        vec!["gemini-4-neon".to_string()],
-    )]);
+fn an_unlisted_cell_model_logs_a_skip_line_with_no_excluded_word_and_falls_through() {
+    let list = r#"{"at":1,"err":"","models":[{"value":"gemini-4-neon","name":"Gemini 4 Neon","efforts":["low","medium","high"]}]}"#;
     let mut w = Fake {
         pick: Some(Source::Order),
-        order: Some(sessionkit::neon_order()),
-        excluded: Some(neon_out),
+        order: Some(vec![GEMINI_SUB, Step::Subscription]),
+        cells: vec![
+            (GEMINI_SUB, "gemini-9-gone high off"),
+            (Step::Subscription, "sonnet medium off"),
+        ],
+        catalog: Some(prw_dev::reader::agy::cached(Some(list))),
         agy: true,
         ..world(&[answered(READY)])
     };
@@ -2004,28 +2002,80 @@ fn an_excluded_step_logs_a_skip_line_and_falls_through() {
         ("READY abc1234 build", vec!["claude"])
     );
     assert!(
-        w.said.iter().any(|line| line
-            .contains("build session: skipped Antigravity Gemini subscription gemini-4-neon")
-            && line.contains("excluded")),
+        w.said.iter().any(|line| {
+            line.contains("build session")
+                && line.contains("Antigravity Gemini subscription")
+                && line.contains("gemini-9-gone")
+                && line.contains("not in agy's model list")
+        }),
         "{:?}",
         w.said
     );
-    let mut sweep = Fake {
-        pick: Some(Source::Antigravity),
-        order: Some(vec![Step::Subscription]),
-        settings: "gemini-4-hydrogen high off",
-        agy: true,
-        ..world(&[answered("READY x\n")])
-    };
-    run(&mut sweep, "Sweep.", "docsweep");
-    assert_eq!(bins(&sweep), ["claude"]);
     assert!(
-        sweep.said.iter().any(|line| line.contains(
-            "docsweep session: skipped Antigravity Gemini subscription gemini-4-hydrogen"
-        ) && line.contains("excluded")),
+        w.said.iter().all(|line| !line.contains("excluded")),
         "{:?}",
-        sweep.said
+        w.said
     );
+}
+
+#[test]
+fn a_job_fix_retry_and_queue_add_each_run_the_active_sources_cell() {
+    let mut groom = Fake {
+        pick: Some(Source::Order),
+        order: Some(vec![GEMINI_SUB, Step::Subscription]),
+        cells: vec![(GEMINI_SUB, "gemini-4-neon high off")],
+        agy: true,
+        ..world(&[answered("READY groom\n")])
+    };
+    run(&mut groom, "Groom.", "groom");
+    assert_eq!(bins(&groom), ["agy"]);
+    assert_eq!(after(&groom.calls[0], "--model"), Some("gemini-4-neon"));
+    assert_eq!(after(&groom.calls[0], "--effort"), Some("high"));
+
+    let mut fix = Fake {
+        pick: Some(Source::Order),
+        order: Some(vec![GEMINI_SUB, Step::Subscription]),
+        cells: vec![(GEMINI_SUB, "gemini-4-neon medium off")],
+        agy: true,
+        ..world(&[answered("READY abc1234 fix\n")])
+    };
+    run(&mut fix, "Fix it.", "fix");
+    assert_eq!(bins(&fix), ["agy"]);
+    assert_eq!(after(&fix.calls[0], "--model"), Some("gemini-4-neon"));
+    assert_eq!(after(&fix.calls[0], "--effort"), Some("medium"));
+    assert_ne!(after(&fix.calls[0], "--model"), Some("gemini-4-hydrogen"));
+
+    let mut retry = Fake {
+        pick: Some(Source::Order),
+        order: Some(vec![GEMINI_SUB, Step::Subscription]),
+        cells: vec![(GEMINI_SUB, "gemini-4-neon low off")],
+        agy: true,
+        ..world(&[answered("READY abc1234 retry\n")])
+    };
+    run_session(
+        &mut retry,
+        "Retry it.",
+        "build",
+        Opts {
+            retry: true,
+            ..Opts::default()
+        },
+    );
+    assert_eq!(bins(&retry), ["agy"]);
+    assert_eq!(after(&retry.calls[0], "--model"), Some("gemini-4-neon"));
+    assert_eq!(after(&retry.calls[0], "--effort"), Some("low"));
+
+    let mut propose = Fake {
+        pick: Some(Source::Order),
+        order: Some(vec![Step::Subscription]),
+        settings: "sonnet low off",
+        cells: vec![(Step::Subscription, "haiku low off")],
+        ..world(&[answered("READY propose\n")])
+    };
+    run(&mut propose, "Propose.", "queue-add");
+    assert_eq!(bins(&propose), ["claude"]);
+    assert_eq!(after(&propose.calls[0], "--model"), Some("haiku"));
+    assert_eq!(after(&propose.calls[0], "--effort"), Some("low"));
 }
 
 #[test]
@@ -2085,7 +2135,6 @@ fn each_antigravity_step_runs_the_cell_of_its_own_source_at_its_own_effort() {
         settings: "sonnet medium off",
         cells: cells.clone(),
         agy: true,
-        excluded: Some(std::collections::BTreeMap::new()),
         ..world(&[answered(READY)])
     };
     run(&mut claude, "Do it.", "build");
@@ -2097,7 +2146,6 @@ fn each_antigravity_step_runs_the_cell_of_its_own_source_at_its_own_effort() {
         settings: "sonnet medium off",
         cells,
         agy: true,
-        excluded: Some(std::collections::BTreeMap::new()),
         ..world(&[answered(READY)])
     };
     run(&mut gemini, "Do it.", "build");
@@ -2115,7 +2163,6 @@ fn a_refusal_rests_its_own_source_and_the_next_ready_source_runs() {
             Step::Subscription,
         ]),
         agy: true,
-        excluded: Some(std::collections::BTreeMap::new()),
         ..world(&[failed(QUOTA, ""), answered(READY)])
     };
     run(&mut refused, "Do it.", "build");
@@ -2137,7 +2184,6 @@ fn a_refusal_rests_its_own_source_and_the_next_ready_source_runs() {
             Step::Subscription,
         ]),
         agy: true,
-        excluded: Some(std::collections::BTreeMap::new()),
         ..world(&[failed(QUOTA, ""), answered(READY)])
     };
     run(&mut other, "Do it.", "build");
@@ -2148,108 +2194,6 @@ fn a_refusal_rests_its_own_source_and_the_next_ready_source_runs() {
         other.rested,
         [GEMINI_SUB],
         "a Gemini subscription refusal does not rest the Claude one"
-    );
-}
-
-#[test]
-fn an_excluded_subscription_is_skipped_and_never_runs() {
-    let sub_ex = std::collections::BTreeMap::from([(
-        "subscription".to_string(),
-        vec!["sonnet".to_string()],
-    )]);
-    let mut held = Fake {
-        pick: Some(Source::Subscription),
-        settings: "sonnet high off",
-        excluded: Some(sub_ex.clone()),
-        ..world(&[answered(READY)])
-    };
-    let end = run(&mut held, "Do it.", "build");
-    assert!(
-        held.calls.is_empty(),
-        "excluded Claude subscription must not run"
-    );
-    assert!(end.result.starts_with("FAILED "), "{end:?}");
-    assert!(
-        held.said
-            .iter()
-            .any(|line| line.contains("skipped Claude subscription sonnet, it is excluded")),
-        "{:?}",
-        held.said
-    );
-
-    let gone = Run {
-        answer: "Credit balance is too low\n",
-        sid: "sid-1\n",
-        ..Run::default()
-    };
-    let mut after_api = Fake {
-        pick: Some(Source::Order),
-        order: Some(vec![Step::Api, Step::Subscription]),
-        api_ready: true,
-        settings: "sonnet high off",
-        excluded: Some(sub_ex),
-        ..world(&[gone, answered(READY)])
-    };
-    let end = run(&mut after_api, "Do it.", "build");
-    assert_eq!(bins(&after_api), ["api"]);
-    assert!(end.cutoff.credit && end.result.is_empty());
-}
-
-#[test]
-fn credit_running_out_with_excluded_subscription_waits_for_antigravity_when_no_room() {
-    let sub_ex = std::collections::BTreeMap::from([(
-        "subscription".to_string(),
-        vec!["sonnet".to_string()],
-    )]);
-    let gone = Run {
-        answer: "Credit balance is too low\n",
-        sid: "sid-1\n",
-        ..Run::default()
-    };
-    let mut w = Fake {
-        pick: Some(Source::Order),
-        order: Some(vec![Step::Api, GEMINI_SUB, Step::Subscription]),
-        api_ready: true,
-        agy: true,
-        hold: HoldFlags {
-            resting: true,
-            ..HoldFlags::default()
-        },
-        no_room: true,
-        refill: 2,
-        settings: "sonnet high off",
-        excluded: Some(sub_ex),
-        ..world(&[
-            gone,
-            Run {
-                answer: READY,
-                tokens: 4,
-                ..Run::default()
-            },
-        ])
-    };
-    let end = run(&mut w, "Do it.", "build");
-    assert_eq!(
-        (end.result.as_str(), bins(&w)),
-        ("READY abc1234 build", vec!["api", "agy"])
-    );
-    assert_eq!(after(&w.calls[1], "--model"), Some("gemini-4-neon"));
-    assert!(
-        w.calls[1].args[1].starts_with(AGY_GOES_ON),
-        "it goes on with the task again"
-    );
-    assert_eq!(w.slept.len(), 2, "it waited until Neon refilled");
-    assert_eq!(
-        w.room_waits,
-        [Some(1793000000)],
-        "waited for room with Neon's refill"
-    );
-    assert_eq!(
-        w.said
-            .iter()
-            .filter(|line| *line == "credit flag off")
-            .count(),
-        1
     );
 }
 
@@ -2390,66 +2334,6 @@ fn a_gemini_base_never_falls_to_fable() {
     assert_eq!(after(&w.calls[1], "--model"), Some("opus"));
 }
 
-#[test]
-fn a_claude_step_on_a_gemini_base_runs_the_stage_model_and_exclusions_check_it() {
-    for excluded_name in ["opus", "claude-opus-5-5"] {
-        let sub_ex = std::collections::BTreeMap::from([(
-            "subscription".to_string(),
-            vec![excluded_name.to_string()],
-        )]);
-        let mut w = Fake {
-            pick: Some(Source::Order),
-            order: Some(vec![Step::Subscription]),
-            agy: true,
-            settings: "gemini-4-neon high off",
-            excluded: Some(sub_ex),
-            ..world(&[failed(QUOTA, ""), answered("READY x\n")])
-        };
-        let end = run(&mut w, "Sweep.", "triage");
-        assert_eq!(
-            bins(&w),
-            ["agy"],
-            "Claude subscription running mapped opus must be dropped when {excluded_name} is excluded"
-        );
-        assert_eq!(end.result, "");
-        assert!(
-            w.said
-                .iter()
-                .any(|l| l.contains("skipped Claude subscription opus, it is excluded")),
-            "{:?}",
-            w.said
-        );
-    }
-
-    let sonnet_ex = std::collections::BTreeMap::from([
-        ("api".to_string(), vec!["sonnet".to_string()]),
-        ("subscription".to_string(), vec!["sonnet".to_string()]),
-    ]);
-    let mut kept = Fake {
-        pick: Some(Source::Order),
-        order: Some(vec![Step::Subscription]),
-        agy: true,
-        settings: "gemini-4-neon high off",
-        excluded: Some(sonnet_ex),
-        ..world(&[failed(QUOTA, ""), answered("READY x\n")])
-    };
-    let end = run(&mut kept, "Sweep.", "triage");
-    assert_eq!(end.result, "READY x");
-    assert_eq!(bins(&kept), ["agy", "claude"]);
-    assert_eq!(
-        (
-            after(&kept.calls[1], "--model"),
-            after(&kept.calls[1], "--effort")
-        ),
-        (Some("opus"), Some("high"))
-    );
-    assert!(
-        kept.said.iter().all(|l| !l.contains("is excluded")),
-        "{:?}",
-        kept.said
-    );
-}
-
 fn neon_sub_api() -> Vec<Step> {
     vec![
         GEMINI_SUB,
@@ -2585,31 +2469,6 @@ fn a_gate_wait_with_a_pool_that_becomes_ready_starts_on_the_pool() {
     };
     run(&mut w, "Do it.", "build");
     assert_eq!(bins(&w), ["agy"]);
-}
-
-#[test]
-fn a_gate_wait_with_the_subscription_excluded_never_takes_a_late_api_credit() {
-    let mut w = Fake {
-        pick: Some(Source::Order),
-        order: Some(neon_sub_api()),
-        api_ready: true,
-        agy: true,
-        hold: HoldFlags {
-            resting: true,
-            ..HoldFlags::default()
-        },
-        no_room: true,
-        refill: 3,
-        settings: "sonnet high off",
-        excluded: Some(std::collections::BTreeMap::from([(
-            "subscription".to_string(),
-            vec!["sonnet".to_string()],
-        )])),
-        ..world(&[answered(READY)])
-    };
-    run(&mut w, "Do it.", "build");
-    assert_eq!(bins(&w), ["agy"]);
-    assert_eq!(w.slept.len(), 3);
 }
 
 #[test]

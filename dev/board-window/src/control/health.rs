@@ -20,6 +20,30 @@ use std::sync::LazyLock;
 
 const DAY: u64 = 24 * 3600;
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum AgyTelemetry {
+    Off,
+    NotOff,
+}
+
+impl AgyTelemetry {
+    pub fn read(home: &std::path::Path) -> AgyTelemetry {
+        let path = home.join(".gemini/antigravity-cli/settings.json");
+        let Ok(text) = std::fs::read_to_string(path) else {
+            return AgyTelemetry::NotOff;
+        };
+        if serde_json::from_str::<Value>(&text)
+            .ok()
+            .and_then(|v| v.get("telemetryEnabled").and_then(Value::as_bool))
+            == Some(false)
+        {
+            AgyTelemetry::Off
+        } else {
+            AgyTelemetry::NotOff
+        }
+    }
+}
+
 pub struct Facts {
     pub now: Zoned,
     pub watchdog_look: Option<Timestamp>,
@@ -42,6 +66,7 @@ pub struct Facts {
     pub free_gb: f64,
     pub parked: Vec<(String, String)>,
     pub clone_behind: bool,
+    pub agy_telemetry: AgyTelemetry,
 }
 
 #[derive(Serialize, Clone)]
@@ -543,6 +568,18 @@ impl Facts {
         )]
     }
 
+    pub fn agy_telemetry(&self) -> Vec<Problem> {
+        if self.agy_telemetry == AgyTelemetry::Off {
+            return vec![];
+        }
+        vec![Problem::new(
+            "telemetry",
+            "Antigravity telemetry is not off: set \"telemetryEnabled\": false in ~/.gemini/antigravity-cli/settings.json by hand".into(),
+            "maintainer",
+            String::new(),
+        )]
+    }
+
     pub fn problems(&self) -> Vec<Problem> {
         let rules = [
             Facts::watchdog_looks,
@@ -553,6 +590,7 @@ impl Facts {
             Facts::logs_clean,
             Facts::builds_disk,
             Facts::disk_room,
+            Facts::agy_telemetry,
         ];
         rules.iter().flat_map(|rule| rule(self)).collect()
     }
@@ -664,6 +702,11 @@ impl Facts {
             free_gb: DiskFull::main_free_gb(),
             parked: Self::parked_items(w),
             clone_behind: Self::clone_behind(w),
+            agy_telemetry: AgyTelemetry::read(
+                &std::env::var_os("HOME")
+                    .map(std::path::PathBuf::from)
+                    .unwrap_or_default(),
+            ),
         }
     }
 

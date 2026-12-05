@@ -3,7 +3,6 @@ use super::agylog::AgyLog;
 use super::chain::Chain;
 use super::clock::Clock;
 use super::cloudstart::CloudStart;
-use super::company::Company;
 use super::config::SessionConfig;
 use super::ends::Ends;
 use super::flags::Flags;
@@ -38,7 +37,7 @@ use crate::reader::agy::{AgyCatalog, AGY_TAKES_CLAUDE_KEY};
 use crate::reader::doctors::LANES;
 use crate::reader::itemcosts;
 use crate::reader::log::PastLog;
-use crate::reader::settings::{job, LaneSet, Source, JOBS};
+use crate::reader::settings::{job, LaneSet, Source, JOB_SETTINGS};
 use crate::reader::sources::{Orders, Pool, Step, Way};
 use crate::reader::when::When;
 use crate::ship::lane::Lane;
@@ -50,7 +49,6 @@ use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use serde_json::Value;
 use std::cell::RefCell;
-use std::collections::BTreeMap;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -191,7 +189,7 @@ impl Real {
     }
 
     fn asked(&self, stage: &str, more: &[&str]) -> Vec<String> {
-        let whose = if JOBS.iter().any(|(key, ..)| *key == stage) {
+        let whose = if JOB_SETTINGS.iter().any(|(key, ..)| *key == stage) {
             vec!["--job", stage]
         } else {
             vec![self.ship.lane.env.as_str()]
@@ -428,7 +426,7 @@ impl SessionConfig for Real {
 
     fn settings(&self, stage: &str, size: &str) -> Settings {
         let mut more = vec![];
-        if !JOBS.iter().any(|(key, ..)| *key == stage) {
+        if !JOB_SETTINGS.iter().any(|(key, ..)| *key == stage) {
             more.extend(["--stage", stage]);
             if !size.is_empty() {
                 more.extend(["--size", size]);
@@ -495,17 +493,13 @@ impl SessionSources for Real {
             .to_vec()
     }
 
-    fn excluded(&self) -> BTreeMap<String, Vec<String>> {
-        Orders::read(&self.state()).0.excluded
-    }
-
     fn settings_of(&self, step: &Step, stage: &str, size: &str) -> Option<Settings> {
-        if JOBS.iter().any(|(key, ..)| *key == stage) {
-            return None;
-        }
-        let mut more = vec!["--stage", stage, "--table", step.word()];
-        if !size.is_empty() {
-            more.extend(["--size", size]);
+        let mut more = vec!["--table", step.word()];
+        if !JOB_SETTINGS.iter().any(|(key, ..)| *key == stage) {
+            more.extend(["--stage", stage]);
+            if !size.is_empty() {
+                more.extend(["--size", size]);
+            }
         }
         more.push("--says-default");
         Some(Settings::of(&SettingsLine::at(
@@ -516,7 +510,7 @@ impl SessionSources for Real {
 
     fn pick(&self, stage: &str) -> Source {
         let all = object(&self.state().join("sessions.json"));
-        if JOBS.iter().any(|(key, ..)| *key == stage) {
+        if JOB_SETTINGS.iter().any(|(key, ..)| *key == stage) {
             return job(&all, stage).source.unwrap_or_default();
         }
         LaneSet::in_file(&self.state().join("sessions.json"), &self.ship.lane.env)
@@ -711,10 +705,6 @@ impl Sessions for Real {
         let said = "Antigravity ran on the Google sign-in, so it is off now";
         self.say(&format!("  {said} (agy log {log})"));
         true
-    }
-
-    fn company(&self, text: &str) -> bool {
-        Company::read(&Self::home()).names(text)
     }
 
     fn agy_note(&self) -> String {

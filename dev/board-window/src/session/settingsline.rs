@@ -5,7 +5,7 @@ use super::Settings as SessionSettings;
 use crate::cmds::devhome::DevHome;
 use crate::reader::agy::{self, AgyCatalog, Keys};
 use crate::reader::record;
-use crate::reader::settings::{by_size, job, lane, Source, JOBS, LANES};
+use crate::reader::settings::{by_size, job, lane, Source, JOB_SETTINGS, LANES};
 use crate::reader::sources::{Orders, Step};
 use serde_json::{Map, Value};
 use std::path::Path;
@@ -46,9 +46,7 @@ impl SettingsLine {
         let src = ChainSources {
             order: chains.orders.of(stage),
             cat: chains.cat,
-            excluded: &chains.orders.excluded,
             cells,
-            company: false,
             keys: chains.keys,
         };
         let steps = Chain::of(&src, pick, chains.masters, row, label);
@@ -65,15 +63,14 @@ impl SettingsLine {
         let mut without = all.clone();
         without.remove(key);
         let base = job(&without, key);
-        let model = own
-            .model
-            .or(base.model)
-            .unwrap_or_else(|_| "opus".to_string());
-        let effort = own
-            .effort
-            .or(base.effort)
-            .unwrap_or_else(|_| "high".to_string());
+        let words: Vec<&str> = Step::ALL.iter().map(Step::word).collect();
+        let table = Self::option(args, "--table", &words, Step::Subscription.word());
+        let (own_m, own_e) = own.cell(table);
+        let (base_m, base_e) = base.cell(table);
+        let model = if own_m.is_empty() { base_m } else { own_m };
+        let effort = if own_e.is_empty() { base_e } else { own_e };
         if args.iter().any(|a| a == "--source") {
+            let cells = own.cells();
             let row = SessionSettings {
                 model,
                 effort,
@@ -84,7 +81,7 @@ impl SettingsLine {
                 own.source.unwrap_or_default(),
                 Chain::stage(key),
                 &row,
-                &[],
+                &cells,
                 key,
             );
         }
@@ -112,7 +109,7 @@ impl SettingsLine {
 
     pub fn line_in(args: &[String], json: Option<&Value>, chains: &Chains) -> String {
         let all = record(json);
-        let job_keys: Vec<&str> = JOBS.iter().map(|(key, ..)| *key).collect();
+        let job_keys: Vec<&str> = JOB_SETTINGS.iter().map(|(key, ..)| *key).collect();
         let key = Self::option(args, "--job", &job_keys, "");
         if !key.is_empty() {
             return Self::job_line(args, &all, key, chains);

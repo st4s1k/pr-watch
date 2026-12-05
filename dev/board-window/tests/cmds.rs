@@ -1488,76 +1488,117 @@ fn set_order_adds_moves_changes_and_removes_steps() {
 }
 
 #[test]
-fn set_order_exclude_adds_and_removes_models_idempotently() {
-    use prw_dev::reader::sources::Orders;
-    let t = tools("setorder-exclude");
-    let state = t.join("state");
-    let orders = || Orders::read(&state).0;
-    let lines = || {
-        log(&t)
-            .lines()
-            .filter(|l| l.contains("setting: excluded "))
-            .count()
-    };
-    press(&t, &["set-order", "exclude", "api", "add", "haiku"]).unwrap();
-    assert_eq!(orders().excluded_of("api"), ["haiku"]);
-    assert_eq!(orders().excluded_of("antigravity"), ["gemini-4-hydrogen"]);
-    assert_eq!(lines(), 1);
-    assert!(
-        log(&t).contains("setting: excluded api: added haiku, by you, on the board"),
-        "{}",
-        log(&t)
-    );
-    press(&t, &["set-order", "exclude", "api", "add", "haiku"]).unwrap();
-    assert_eq!(orders().excluded_of("api"), ["haiku"]);
-    assert_eq!(lines(), 1);
-    press(
-        &t,
-        &[
-            "set-order",
-            "exclude",
-            "antigravity",
-            "remove",
-            "gemini-4-hydrogen",
-        ],
-    )
-    .unwrap();
-    assert_eq!(orders().excluded_of("antigravity"), Vec::<String>::new());
-    assert_eq!(lines(), 2);
-    assert!(
-        log(&t).contains(
-            "setting: excluded antigravity: removed gemini-4-hydrogen, by you, on the board"
-        ),
-        "{}",
-        log(&t)
-    );
-    press(
-        &t,
-        &[
-            "set-order",
-            "exclude",
-            "antigravity",
-            "remove",
-            "gemini-4-hydrogen",
-        ],
-    )
-    .unwrap();
-    assert_eq!(lines(), 2);
-    let before = fs::read_to_string(state.join("sources.json")).unwrap();
+fn set_order_exclude_returns_usage() {
+    let t = tools("setorder-no-exclude");
     for bad in [
-        &["set-order", "exclude", "moon", "add", "sonnet"][..],
-        &["set-order", "exclude", "api", "toggle", "sonnet"],
-        &["set-order", "exclude", "api", "add", ""],
-        &["set-order", "exclude", "api", "add", "a b"],
-        &["set-order", "exclude", "api", "add"],
+        &["set-order", "exclude", "api", "add", "haiku"][..],
+        &[
+            "set-order",
+            "exclude",
+            "antigravity",
+            "remove",
+            "gemini-4-hydrogen",
+        ],
     ] {
-        assert!(press(&t, bad).is_err(), "{bad:?}");
+        let said = why(&t, bad).to_string();
+        assert!(said.starts_with("usage: set-order"), "{bad:?}: {said}");
+        assert!(!said.contains("exclude"), "{said}");
     }
+}
+
+#[test]
+fn set_setting_writes_per_source_job_cells_and_refuses_unknown_source_or_unlisted_model() {
+    let t = tools("setsetting-job-cells");
+    let state = t.join("state");
+    fs::write(
+        state.join("agy-models.json"),
+        json!({
+            "at": 1_800_000_000,
+            "err": "",
+            "models": [
+                {"value": "gemini-4-neon", "name": "Gemini 4 Neon", "efforts": ["low", "medium", "high", "xhigh"]},
+                {"value": "claude-sonnet-5-5", "name": "Claude Sonnet 5.5", "efforts": ["low", "medium", "high"]}
+            ]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    press(
+        &t,
+        &[
+            "set-setting",
+            "groom",
+            "antigravity-gemini-subscription",
+            "model",
+            "gemini-4-neon",
+        ],
+    )
+    .unwrap();
+    press(
+        &t,
+        &[
+            "set-setting",
+            "groom",
+            "antigravity-gemini-subscription",
+            "effort",
+            "high",
+        ],
+    )
+    .unwrap();
+    press(
+        &t,
+        &["set-setting", "retry", "subscription", "model", "sonnet"],
+    )
+    .unwrap();
+    press(&t, &["set-setting", "queue-add", "api", "effort", "medium"]).unwrap();
+    let file = json_of(&state.join("sessions.json"));
     assert_eq!(
-        fs::read_to_string(state.join("sources.json")).unwrap(),
-        before
+        file["groom"]["sources"]["antigravity-gemini-subscription"],
+        json!({"model": "gemini-4-neon", "effort": "high"})
     );
-    assert_eq!(lines(), 2);
+    assert_eq!(
+        file["retry"]["sources"]["subscription"],
+        json!({"model": "sonnet", "effort": "high"})
+    );
+    assert_eq!(
+        file["queue-add"]["sources"]["api"],
+        json!({"model": "sonnet", "effort": "medium"})
+    );
+    let bad_source = why(&t, &["set-setting", "groom", "moon", "model", "opus"]);
+    assert!(
+        matches!(bad_source, prw_dev::Error::Refused(_)),
+        "{bad_source:?}"
+    );
+    let unlisted = why(
+        &t,
+        &[
+            "set-setting",
+            "groom",
+            "antigravity-gemini-subscription",
+            "model",
+            "gemini-9-gone",
+        ],
+    );
+    assert!(
+        matches!(unlisted, prw_dev::Error::Refused(_)),
+        "{unlisted:?}"
+    );
+    let wrong_pool = why(
+        &t,
+        &[
+            "set-setting",
+            "groom",
+            "subscription",
+            "model",
+            "gemini-4-neon",
+        ],
+    );
+    assert!(
+        matches!(wrong_pool, prw_dev::Error::Refused(_)),
+        "{wrong_pool:?}"
+    );
+    assert!(press(&t, &["set-setting", "retry", "source", "api"]).is_err());
+    assert!(press(&t, &["set-setting", "queue-add", "source", "api"]).is_err());
 }
 
 #[test]

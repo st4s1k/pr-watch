@@ -35,7 +35,6 @@ mod cloudsession;
 mod cloudstart;
 mod cmds;
 mod commit_msg_hook;
-mod company;
 mod control;
 mod costly;
 mod costtable;

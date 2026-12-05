@@ -24,14 +24,6 @@ impl Settings {
         model.to_lowercase().contains("fable")
     }
 
-    pub fn retry() -> Settings {
-        Settings {
-            model: "opus".into(),
-            effort: "high".into(),
-            flows: String::new(),
-        }
-    }
-
     pub fn of(said: &str) -> Settings {
         let mut words = said.split_whitespace();
         let mut own = || {

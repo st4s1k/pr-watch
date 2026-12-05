@@ -148,21 +148,6 @@ impl AgyCatalog {
         self.models.iter().map(|m| m.name.clone()).collect()
     }
 
-    pub fn names_of_without(&self, pool: Pool, excluded: &[String]) -> Vec<String> {
-        self.of_pool(pool)
-            .filter(|m| !excluded.iter().any(|x| x == &m.value))
-            .map(|m| m.name.clone())
-            .collect()
-    }
-
-    pub fn names_without(&self, excluded: &[String]) -> Vec<String> {
-        self.models
-            .iter()
-            .filter(|m| !excluded.iter().any(|x| x == &m.value))
-            .map(|m| m.name.clone())
-            .collect()
-    }
-
     pub fn read(config: &mut impl AgyConfig) -> Result<AgyCatalog, Error> {
         let mut models: Vec<AgyModel> = vec![];
         for (value, name) in config.options(None)?.models {

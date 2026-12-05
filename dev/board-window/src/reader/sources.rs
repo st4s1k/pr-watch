@@ -2,13 +2,11 @@ use crate::session::chain::Chain;
 use crate::Error;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::collections::BTreeMap;
 use std::path::Path;
 
 pub const FILE: &str = "sources.json";
 const ORDER_VERSION: u64 = 2;
 pub const NEON: &str = "gemini-4-neon";
-const DEFAULT_EXCLUDED_AGY: [&str; 1] = ["gemini-4-hydrogen"];
 const DEFAULT_EQUAL: [(&str, &str, &str, &str); 10] = [
     ("sonnet", "low", NEON, "low"),
     ("sonnet", "medium", NEON, "low"),
@@ -21,7 +19,6 @@ const DEFAULT_EQUAL: [(&str, &str, &str, &str); 10] = [
     ("opus", "max", NEON, "high"),
     ("fable", "high", NEON, "xhigh"),
 ];
-pub const SOURCE_KEYS: [&str; 3] = ["api", "antigravity", "subscription"];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EqualPair {
@@ -176,23 +173,13 @@ impl Step {
 pub struct Orders {
     pub plan: Vec<Step>,
     pub build: Vec<Step>,
-    #[serde(default = "Orders::default_excluded")]
-    pub excluded: BTreeMap<String, Vec<String>>,
 }
 
 impl Orders {
-    pub fn default_excluded() -> BTreeMap<String, Vec<String>> {
-        BTreeMap::from([(
-            "antigravity".to_string(),
-            DEFAULT_EXCLUDED_AGY.map(String::from).to_vec(),
-        )])
-    }
-
     pub fn defaults() -> Orders {
         Orders {
             plan: Step::ALL.to_vec(),
             build: Step::ALL.to_vec(),
-            excluded: Self::default_excluded(),
         }
     }
 
@@ -212,61 +199,9 @@ impl Orders {
         }
     }
 
-    pub fn excluded_of(&self, source: &str) -> &[String] {
-        self.excluded.get(source).map_or(&[], Vec::as_slice)
-    }
-
-    pub fn is_excluded(&self, source: &str, model: &str) -> bool {
-        Self::excluded_for(&self.excluded, source, model)
-    }
-
-    pub fn excluded_for(
-        excluded: &BTreeMap<String, Vec<String>>,
-        source: &str,
-        model: &str,
-    ) -> bool {
-        excluded
-            .get(source)
-            .is_some_and(|list| list.iter().any(|m| m == model))
-    }
-
     fn json(&self) -> Value {
         let texts = |steps: &[Step]| steps.iter().map(Step::text).collect::<Vec<_>>();
-        json!({"order_version": ORDER_VERSION, "plan": texts(&self.plan), "build": texts(&self.build), "excluded": self.excluded})
-    }
-
-    fn parse_excluded(raw: Option<&Value>) -> Result<BTreeMap<String, Vec<String>>, Error> {
-        let Some(raw) = raw else {
-            return Ok(Self::default_excluded());
-        };
-        let map = raw
-            .as_object()
-            .ok_or_else(|| Error::Unread("excluded is not an object".into()))?;
-        let mut out = BTreeMap::new();
-        for (source, value) in map {
-            if !SOURCE_KEYS.contains(&source.as_str()) {
-                return Err(Error::Unread(format!(
-                    "excluded source \"{source}\" is not a source"
-                )));
-            }
-            let list = value
-                .as_array()
-                .ok_or_else(|| Error::Unread(format!("excluded.{source} is not a list")))?;
-            let mut models = Vec::with_capacity(list.len());
-            for item in list {
-                let model = item
-                    .as_str()
-                    .filter(|m| !m.is_empty() && !m.chars().any(char::is_whitespace))
-                    .ok_or_else(|| {
-                        Error::Unread(format!("excluded.{source} model {item} is not a model"))
-                    })?;
-                models.push(model.to_string());
-            }
-            if !models.is_empty() {
-                out.insert(source.clone(), models);
-            }
-        }
-        Ok(out)
+        json!({"order_version": ORDER_VERSION, "plan": texts(&self.plan), "build": texts(&self.build)})
     }
 
     pub fn of_text(text: Option<&str>) -> (Orders, Option<String>) {
@@ -291,20 +226,9 @@ impl Orders {
                 })
                 .collect()
         };
-        match (
-            order("plan"),
-            order("build"),
-            Self::parse_excluded(all.get("excluded")),
-        ) {
-            (Ok(plan), Ok(build), Ok(excluded)) => (
-                Orders {
-                    plan,
-                    build,
-                    excluded,
-                },
-                None,
-            ),
-            (Err(why), _, _) | (_, Err(why), _) | (_, _, Err(why)) => bad(why.to_string()),
+        match (order("plan"), order("build")) {
+            (Ok(plan), Ok(build)) => (Orders { plan, build }, None),
+            (Err(why), _) | (_, Err(why)) => bad(why.to_string()),
         }
     }
 
@@ -335,14 +259,7 @@ fn move_to_six(state: &Path) {
     if all.get("order_version").and_then(Value::as_u64) == Some(ORDER_VERSION) {
         return;
     }
-    let Ok(excluded) = Orders::parse_excluded(all.get("excluded")) else {
-        return;
-    };
-    let moved = Orders {
-        excluded,
-        ..Orders::defaults()
-    };
-    let _ = moved.write(state);
+    let _ = Orders::defaults().write(state);
 }
 
 fn equal_of_file(state: &Path) -> Vec<EqualPair> {

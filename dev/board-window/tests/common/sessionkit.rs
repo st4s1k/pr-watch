@@ -3,7 +3,7 @@
 use jiff::Timestamp;
 use prw_dev::reader::agy::AgyCatalog;
 use prw_dev::reader::settings::Source;
-use prw_dev::reader::sources::{Orders, Pool, Step, Way};
+use prw_dev::reader::sources::{Pool, Step, Way};
 use prw_dev::session::chain::Chain;
 use prw_dev::session::clock::Clock;
 use prw_dev::session::cloudstart::{CloudStart, StartEnd};
@@ -16,7 +16,7 @@ use prw_dev::session::waits::{Wait, Waits};
 use prw_dev::session::{End, Opts, Session, Settings};
 use prw_dev::ship::macwait::Hold;
 use std::cell::RefCell;
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::{HashMap, VecDeque};
 
 pub const ANSWER: &str = "/t/sessions/20261007-104100-build.txt";
 pub const MCP: &str = r#"{"mcpServers":{"idea":{}}}"#;
@@ -62,7 +62,6 @@ pub struct HoldFlags {
 
 #[derive(Default)]
 pub struct ItemFlags {
-    pub company: bool,
     pub urgent: bool,
 }
 
@@ -98,7 +97,6 @@ pub struct Fake {
     pub macs: VecDeque<bool>,
     pub waits: Vec<String>,
     pub order: Option<Vec<Step>>,
-    pub excluded: Option<BTreeMap<String, Vec<String>>>,
     pub cells: Vec<(Step, &'static str)>,
     pub catalog: Option<AgyCatalog>,
     pub no_room: bool,
@@ -153,7 +151,6 @@ pub fn world(runs: &[Run]) -> Fake {
         macs: VecDeque::new(),
         waits: vec![],
         order: None,
-        excluded: None,
         cells: vec![],
         catalog: None,
         no_room: false,
@@ -372,18 +369,25 @@ impl SessionSources for Roles {
             }
         })
     }
-    fn excluded(&self) -> BTreeMap<String, Vec<String>> {
-        self.borrow()
-            .excluded
-            .clone()
-            .unwrap_or_else(Orders::default_excluded)
-    }
     fn settings_of(&self, step: &Step, _: &str, _: &str) -> Option<Settings> {
-        self.borrow()
-            .cells
-            .iter()
-            .find(|(own, _)| own == step)
-            .map(|(_, line)| Settings::of(line))
+        let w = self.borrow();
+        if let Some((_, line)) = w.cells.iter().find(|(own, _)| own == step) {
+            return Some(Settings::of(line));
+        }
+        if matches!(step, Step::Agy(Pool::Gemini, _)) {
+            let base = Settings::of(w.settings);
+            let model = if base.model.starts_with("gemini-") {
+                base.model
+            } else {
+                "gemini-4-neon".into()
+            };
+            return Some(Settings {
+                model,
+                effort: base.effort,
+                flows: String::new(),
+            });
+        }
+        None
     }
     fn pick(&self, _: &str) -> Source {
         let w = self.borrow();
@@ -472,9 +476,6 @@ impl Sessions for Roles {
     }
     fn agy_signed_in(&self, _: &str) -> bool {
         self.borrow_mut().signed_in.pop_front().unwrap_or(false)
-    }
-    fn company(&self, _: &str) -> bool {
-        self.borrow().item.company
     }
     fn agy_note(&self) -> String {
         "AGY NOTE".into()

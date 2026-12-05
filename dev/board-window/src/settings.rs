@@ -1,7 +1,7 @@
 use crate::controls::{sized, widest_face, Barred, Controls};
 use crate::read::settings as settings_of;
 use crate::reader::settings::{
-    review_model, Known, LaneSet, RunsWhere, Settings, Source, BY_SIZE, SIZE_EFFORTS,
+    review_model, Known, LaneSet, RunsWhere, Settings, BY_SIZE, SIZE_EFFORTS,
 };
 use crate::reader::sources::Step;
 use crate::run::{cmd, Cmd};
@@ -191,7 +191,7 @@ fn plan_pick(ui: &mut Ui, b: &mut Board, s: &Settings, key: &str, part: &str, wh
     let hover = matches!(got, Ok(v) if b.picks.get(&id).map_or(v == BY_SIZE, |p| p == "By size"))
         .then(|| by_size_hover(s, part));
     if what == "model" {
-        let mut list = models_for_source(s, lane.source.as_ref().ok());
+        let mut list = models(s);
         list.insert(0, effort(BY_SIZE));
         match got {
             Ok(alias) => Controls::pick(
@@ -240,28 +240,33 @@ const BY_SIZE_GAP: f32 = 10.0;
 
 pub const BY_SIZE_SOURCE: &str = "by size source";
 
-fn picked_source(b: &Board) -> Step {
+pub(crate) fn picked_source(b: &Board, id: &str) -> Step {
     b.picks
-        .get(BY_SIZE_SOURCE)
+        .get(id)
         .and_then(|label| Step::ALL.into_iter().find(|step| step.label() == label))
         .unwrap_or(Step::Subscription)
 }
 
-fn source_pick(ui: &mut Ui, b: &mut Board, step: Step) {
+pub(crate) fn source_pick(ui: &mut Ui, b: &mut Board, id: &str, prefix: &str, step: Step) -> bool {
     ui.horizontal(|ui| {
         ui.label(RichText::new("Source").color(TEXT2));
         let labels = Step::ALL.map(|step| step.label());
-        if let Some(label) = Controls::dropdown(ui, BY_SIZE_SOURCE, step.label(), &labels, &[]) {
-            b.picks.retain(|id, _| !id.starts_with("by size "));
-            b.picks.insert(BY_SIZE_SOURCE.into(), label);
+        if let Some(label) = Controls::dropdown(ui, id, step.label(), &labels, &[]) {
+            if !prefix.is_empty() {
+                b.picks.retain(|key, _| !key.starts_with(prefix));
+            }
+            b.picks.insert(id.into(), label);
+            return true;
         }
-    });
+        false
+    })
+    .inner
 }
 
 fn by_size(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>, one: bool) {
     ui.add_space(BY_SIZE_GAP);
-    let step = picked_source(b);
-    source_pick(ui, b, step);
+    let step = picked_source(b, BY_SIZE_SOURCE);
+    source_pick(ui, b, BY_SIZE_SOURCE, "by size ", step);
     let (first, cols, faces) = match w {
         None => (60.0, [60.0; 3], [0.0; 4]),
         Some(w) if one => {
@@ -339,7 +344,7 @@ fn cell_picks(
     });
 }
 
-fn source_models(s: &Settings, step: Step) -> Vec<(String, String)> {
+pub(crate) fn source_models(s: &Settings, step: Step) -> Vec<(String, String)> {
     match step {
         Step::Agy(pool, _) => s
             .agy
@@ -631,22 +636,6 @@ pub(crate) fn model(s: &Settings, key: &str) -> String {
 
 pub(crate) fn models(s: &Settings) -> Vec<String> {
     s.models.iter().map(|m| m.version.clone()).collect()
-}
-
-pub(crate) fn models_for(s: &Settings, source: &str) -> Vec<String> {
-    s.models
-        .iter()
-        .filter(|m| !s.orders.is_excluded(source, &m.alias))
-        .map(|m| m.version.clone())
-        .collect()
-}
-
-fn models_for_source(s: &Settings, source: Option<&Source>) -> Vec<String> {
-    match source {
-        Some(Source::Api) => models_for(s, "api"),
-        Some(Source::Subscription) => models_for(s, "subscription"),
-        _ => models(s),
-    }
 }
 
 pub(crate) fn effort(e: &str) -> String {

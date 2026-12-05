@@ -1342,6 +1342,93 @@ fn the_source_dropdown_has_the_six_sources_and_the_table_follows_the_pick() {
 }
 
 #[test]
+fn the_jobs_source_dropdown_has_six_sources_nine_rows_and_no_excluded_table() {
+    let rec = Recorder::new();
+    let mut h = running(read(), &rec, WIDE);
+    fold(&mut h, "Jobs settings");
+    for _ in 0..3 {
+        settle(&mut h);
+    }
+    assert_eq!(
+        h.get_by_label("jobs source").value().as_deref(),
+        Some("Claude subscription")
+    );
+    for key in [
+        "groom",
+        "dig",
+        "docsweep",
+        "docsfull",
+        "doctor",
+        "triage",
+        "finder",
+        "retry",
+        "queue-add",
+    ] {
+        h.get_by_label(&format!("{key} model"));
+        h.get_by_label(&format!("{key} effort"));
+    }
+    assert_eq!(h.query_all_by_label("source retry").count(), 0);
+    assert_eq!(h.query_all_by_label("source queue-add").count(), 0);
+    let jobs_frame = common::card(&h, "JOBS").frame;
+    common::picture(&mut h, "jobs-settings-claude", Some(jobs_frame));
+
+    h.get_by_label("jobs source").click();
+    settle(&mut h);
+    let labels = [
+        "Antigravity Claude subscription",
+        "Antigravity Gemini subscription",
+        "Claude subscription",
+        "Claude API credit",
+        "Antigravity Claude API",
+        "Antigravity Gemini API",
+    ];
+    let heights: Vec<f32> = labels
+        .iter()
+        .map(|label| {
+            h.query_all(By::new().label(label))
+                .find(|n| n.accesskit_node().role() != Role::Label)
+                .unwrap_or_else(|| panic!("no {label} in the Jobs Source dropdown"))
+                .rect()
+                .center()
+                .y
+        })
+        .collect();
+    assert!(
+        heights.windows(2).all(|pair| pair[0] < pair[1]),
+        "the six sources stand in order: {heights:?}"
+    );
+    h.get_by_label("jobs source").click();
+    settle(&mut h);
+    choose(&mut h, "jobs source", "Antigravity Gemini subscription");
+    assert_eq!(
+        h.get_by_label("jobs source").value().as_deref(),
+        Some("Antigravity Gemini subscription")
+    );
+    assert_eq!(
+        h.get_by_label("groom model").value().as_deref(),
+        Some("gemini-4-neon")
+    );
+    let gemini_frame = common::card(&h, "JOBS").frame;
+    common::picture(&mut h, "jobs-settings-gemini", Some(gemini_frame));
+    choose(&mut h, "retry effort", "high");
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(
+        rec.calls(),
+        ["set-setting retry antigravity-gemini-subscription effort high"]
+    );
+
+    let sources = common::card(&h, "SOURCES").frame;
+    let (texts, _) = texts_and_dots(&h);
+    assert!(
+        texts
+            .iter()
+            .filter(|t| sources.contains(t.rect.center()))
+            .all(|t| t.words != "Excluded" && !t.words.contains("is excluded")),
+        "no Excluded table or skip lines in Sources"
+    );
+}
+
+#[test]
 fn the_by_size_hover_says_the_saved_values() {
     let mut r = read();
     set(&mut r, |s| {

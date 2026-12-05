@@ -62,6 +62,10 @@ pub struct QueueRow {
 }
 
 impl QueueRow {
+    pub fn on_subscription(&self) -> bool {
+        self.source.is_none_or(|s| s == Step::Subscription)
+    }
+
     pub fn left_cost(&self) -> f64 {
         if self.building {
             0.0

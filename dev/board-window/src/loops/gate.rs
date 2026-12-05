@@ -1,6 +1,9 @@
 use super::cmd::LoopCmd;
 use crate::cmds::devhome::DevHome;
 use crate::reader::gaterule::{Gate, Mode};
+use crate::reader::items::Size;
+use crate::reader::queue::QueueRow;
+use crate::reader::sources::Step;
 use crate::ship::release::ShipRelease as _;
 use crate::ship::world::Real as Ship;
 use crate::Error;
@@ -46,6 +49,38 @@ impl Drop for Turn {
 pub struct GateAsk;
 
 impl GateAsk {
+    fn pct(units: f64, unit: f64) -> String {
+        format!("{}", (units / unit * 1000.0).round() / 1000.0 + 0.0)
+    }
+
+    fn stages_off_subscription(board: &Value, lane: &str, row: &QueueRow, now: Timestamp) -> bool {
+        if row.on_subscription() || board["settings"].is_null() {
+            return false;
+        }
+        let set = crate::read::settings(board);
+        let size = row.size.map_or("", Size::word);
+        ["plan", "build", "review"]
+            .iter()
+            .all(|stage| set.first_step(lane, stage, size, now).0 != Step::Subscription)
+    }
+
+    fn running_figures(read: &Value, lane: &str, claims: &Value, now: Timestamp) -> Vec<String> {
+        let Some(unit) = crate::read::usage(read)
+            .week_unit
+            .filter(|unit| *unit != 0.0)
+        else {
+            return vec![];
+        };
+        let running = crate::room::Room::running(read, Some(lane), claims, now);
+        [
+            "--cost".to_string(),
+            "0".to_string(),
+            "--running".to_string(),
+            Self::pct(running, unit),
+        ]
+        .to_vec()
+    }
+
     pub fn room(
         read: &Value,
         lane: &str,
@@ -58,9 +93,11 @@ impl GateAsk {
         else {
             return (vec![], None);
         };
-        let running = crate::room::Room::running(read, Some(lane), claims, now);
-        let pct = |units: f64| format!("{}", (units / unit * 1000.0).round() / 1000.0 + 0.0);
         let next = crate::room::Room::claimable(read, lane);
+        if next.as_ref().is_some_and(|(row, _)| !row.on_subscription()) {
+            return (vec![], None);
+        }
+        let running = crate::room::Room::running(read, Some(lane), claims, now);
         let cost = next.as_ref().map_or(0.0, |(i, _)| i.claim_cost());
         let claim = next.map(|(i, part)| Claim {
             title: i.title,
@@ -71,9 +108,9 @@ impl GateAsk {
         (
             [
                 "--cost".to_string(),
-                pct(cost),
+                Self::pct(cost, unit),
                 "--running".to_string(),
-                pct(running),
+                Self::pct(running, unit),
             ]
             .to_vec(),
             claim,
@@ -143,12 +180,19 @@ impl GateAsk {
         }
         let _turn = Self::turn(state, w);
         let (figures, claim) = match w.board() {
-            Ok(board) => Self::room(
-                &board,
-                lane,
-                &Value::Object(Self::record(state, CLAIMS)),
-                w.now(),
-            ),
+            Ok(board) => {
+                let now = w.now();
+                let recorded = Value::Object(Self::record(state, CLAIMS));
+                let next = crate::room::Room::claimable(&board, lane);
+                if let Some((row, _)) = next.as_ref().filter(|(row, _)| !row.on_subscription()) {
+                    if claims && Self::stages_off_subscription(&board, lane, row, now) {
+                        return settle(true, None);
+                    }
+                    (Self::running_figures(&board, lane, &recorded, now), None)
+                } else {
+                    Self::room(&board, lane, &recorded, now)
+                }
+            }
             Err(why) => {
                 w.say(&format!("the usage gate could not read the dev board ({why}): it looks at the week alone this time"));
                 (vec![], None)

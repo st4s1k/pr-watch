@@ -32,6 +32,9 @@ pub trait ToolsWorld: PassWorld {
     fn park_item(&mut self, item: &str, branch: &str, why: &str);
     fn settle_live(&mut self);
     fn off_subscription(&mut self) -> bool;
+    fn off_subscription_for(&mut self, _size: &str) -> bool {
+        self.off_subscription()
+    }
     fn groom(&mut self, added: &[String]);
     fn turn(&mut self, item: &str);
     fn first_item(&mut self) -> Option<Pick>;
@@ -280,7 +283,11 @@ impl ToolsLoop {
                 return LoopEnd::Stopped;
             }
             let lifted = w.first_lifted();
-            if !w.off_subscription() && GateWait::shut(w, lifted.as_ref()) {
+            let off = match lifted.as_ref().filter(|p| !p.size.is_empty()) {
+                Some(p) => w.off_subscription_for(&p.size),
+                None => w.off_subscription(),
+            };
+            if !off && GateWait::shut(w, lifted.as_ref()) {
                 GateWait::run(w);
                 continue;
             }

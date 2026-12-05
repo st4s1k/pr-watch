@@ -1,13 +1,9 @@
 use crate::common;
 use common::{at, tagged_repo, Tools};
-use prw_dev::reader::shipping::{self, Ship, StageState};
+use prw_dev::reader::shipping::{self, Ship, ShipRun, StageState};
 use prw_dev::reader::Kept;
 
-fn read(
-    t: &Tools,
-    lines: &[String],
-    run: Option<&(String, u64, String)>,
-) -> Result<Option<Ship>, String> {
+fn read(t: &Tools, lines: &[String], run: Option<&ShipRun>) -> Result<Option<Ship>, String> {
     shipping::read(
         &mut Kept::default(),
         t.path().parent().unwrap(),
@@ -69,7 +65,11 @@ fn a_failed_check_and_a_failed_push_read_failed() {
 fn a_ship_that_runs_and_wrote_no_line_yet_is_checking() {
     let t = Tools::new("checking");
     let sha = tagged_repo(&t, ("a.txt", "The item. More words"), &[]).remove(0);
-    let run = (sha.clone(), 120, "9".to_string());
+    let run = ShipRun {
+        sha: sha.clone(),
+        secs: 120,
+        pid: "9".to_string(),
+    };
     let none = read(&t, &[], Some(&run)).unwrap().unwrap();
     assert_eq!(
         (
@@ -115,7 +115,11 @@ fn a_commit_git_cannot_find_is_an_error_not_a_guess() {
             .is_err_and(|why| why.contains("git log of the shipped commit failed")),
         "{said:?}"
     );
-    let run = ("deadbeef".to_string(), 30, "9".to_string());
+    let run = ShipRun {
+        sha: "deadbeef".to_string(),
+        secs: 30,
+        pid: "9".to_string(),
+    };
     assert!(
         read(&t, &[], Some(&run)).is_err(),
         "a ship that runs on a commit git does not have"

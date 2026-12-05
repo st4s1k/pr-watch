@@ -21,7 +21,7 @@ pub struct Place {
 pub const fn place(id: &'static str, x: f64, y: f64, w: f64, h: f64) -> Place {
     Place {
         id,
-        rect: (x, y, w, h),
+        rect: Rect { x, y, w, h },
         owner: None,
         notes: &[],
         end: false,
@@ -40,7 +40,7 @@ impl Place {
         let Some(state) = table.state(self.id) else {
             return;
         };
-        let (x, y, w, h) = self.rect;
+        let Rect { x, y, w, h } = self.rect;
         let owner = self.owner_line(state);
         let name = Html::escape(state.word);
         let mut classes = format!("b {}", class(state.owner));
@@ -95,7 +95,7 @@ impl Place {
 
     pub fn scene(&self, part: &str, table: &TableDef) -> Option<Value> {
         let state = table.state(self.id)?;
-        let (x, y, w, h) = self.rect;
+        let Rect { x, y, w, h } = self.rect;
         Some(json!({
             "id": format!("{part}:{}", state.word), "x": x, "y": y, "w": w, "h": h, "title": state.word,
             "owner": self.owner_line(state), "notes": self.notes, "kind": kind(state.owner),

@@ -174,12 +174,12 @@ impl<'a> SectionView<'a> {
     fn times(kind: &str, value: &str) -> Vec<Value> {
         let mut all: Vec<Value> = Intervals::presets(kind)
             .iter()
-            .map(|(at, name, _)| json!([at.to_string(), name]))
+            .map(|one| json!([one.secs.to_string(), one.label]))
             .collect();
         if let Ok(seconds) = value.parse::<i64>() {
             if !Intervals::presets(kind)
                 .iter()
-                .any(|(at, ..)| *at == seconds)
+                .any(|one| one.secs == seconds)
             {
                 all.push(json!([value, Self::say(seconds)]));
             }

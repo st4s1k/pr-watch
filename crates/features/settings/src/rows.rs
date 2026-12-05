@@ -14,7 +14,11 @@ pub const RULE_KEYS: [&str; 4] = [
     "investigate_checks",
 ];
 
-pub type Problem = (String, String);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Problem {
+    pub field: String,
+    pub text: String,
+}
 
 pub struct Rows;
 
@@ -83,14 +87,20 @@ impl Rows {
             return (
                 json!({}),
                 json!([]),
-                Some(("groups".into(), "groups: a name and its logins each".into())),
+                Some(Problem {
+                    field: "groups".into(),
+                    text: "groups: a name and its logins each".into(),
+                }),
             );
         }
         if !empty(&raw["rules"]) && !raw["rules"].is_array() {
             return (
                 json!({}),
                 json!([]),
-                Some(("rules".into(), "rules: a list".into())),
+                Some(Problem {
+                    field: "rules".into(),
+                    text: "rules: a list".into(),
+                }),
             );
         }
         let given = raw["groups"].as_object().cloned().unwrap_or_default();
@@ -107,7 +117,10 @@ impl Rows {
                 return (
                     Value::Object(groups),
                     json!(rules),
-                    Some((field, Self::say("group_name", &[&name]))),
+                    Some(Problem {
+                        field,
+                        text: Self::say("group_name", &[&name]),
+                    }),
                 );
             }
             let bad = logins.iter().find(|login| !pattern::LOGIN.fits(login));
@@ -116,7 +129,11 @@ impl Rows {
                     || Self::say("group_empty", &[&name]),
                     |bad| Self::say("group_login", &[&name, bad]),
                 );
-                return (Value::Object(groups), json!(rules), Some((field, text)));
+                return (
+                    Value::Object(groups),
+                    json!(rules),
+                    Some(Problem { field, text }),
+                );
             }
             let mut seen = Vec::new();
             for login in logins {
@@ -142,7 +159,10 @@ impl Rows {
                 (
                     Value::Object(groups.clone()),
                     json!(rules.clone()),
-                    Some((field.clone(), text)),
+                    Some(Problem {
+                        field: field.clone(),
+                        text,
+                    }),
                 )
             };
             if cleaned.contains_key("author") && cleaned.contains_key("group") {
@@ -208,7 +228,7 @@ impl Rows {
         let mut answer = table(&Defaults::expanded(&form));
         answer["ok"] = json!(true);
         answer["problem"] =
-            json!(problem.map(|(field, text)| json!({"field": field, "text": text})));
+            json!(problem.map(|problem| json!({"field": problem.field, "text": problem.text})));
         answer["builtins"] = json!({"repos": {}, "everyone": {"note": ""}});
         (200, answer)
     }

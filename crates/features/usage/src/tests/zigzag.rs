@@ -2,10 +2,13 @@ use super::*;
 
 fn steps(rates: &[f64]) -> Vec<Point> {
     let quarter = HOUR / 4.0;
-    let mut points = vec![(0.0, 0.0)];
+    let mut points = vec![Point { x: 0.0, y: 0.0 }];
     for rate in rates {
         let last = *points.last().unwrap();
-        points.push((last.0 + quarter, last.1 + rate / 4.0));
+        points.push(Point {
+            x: last.x + quarter,
+            y: last.y + rate / 4.0,
+        });
     }
     points
 }
@@ -15,14 +18,17 @@ fn the_usual_pace_is_the_median_of_the_steps_with_use() {
     let pace = usual_pace(&steps(&[2.0, 0.0, 4.0, 8.0, 0.0]));
     assert!((pace.unwrap() - 4.0).abs() < 1e-9, "{pace:?}");
     assert_eq!(usual_pace(&steps(&[0.0, 0.0])), None, "no use, no pace");
-    assert_eq!(usual_pace(&[(0.0, 0.0)]), None);
+    assert_eq!(usual_pace(&[Point { x: 0.0, y: 0.0 }]), None);
 }
 
 #[test]
 fn the_last_short_step_to_now_is_left_out() {
     let mut points = steps(&[4.0, 4.0, 4.0]);
     let last = *points.last().unwrap();
-    points.push((last.0 + HOUR / 60.0, last.1 + 40.0));
+    points.push(Point {
+        x: last.x + HOUR / 60.0,
+        y: last.y + 40.0,
+    });
     let pace = usual_pace(&points).unwrap();
     assert!((pace - 4.0).abs() < 1e-9, "{pace}");
 }
@@ -41,7 +47,7 @@ fn climbing(start: &Start, budget: f64) -> Zig {
 
 fn start(held: bool, rides: bool) -> Start {
     Start {
-        at: (0.0, 0.0),
+        at: Point { x: 0.0, y: 0.0 },
         rate: HOUR,
         held,
         rides,
@@ -63,7 +69,7 @@ fn in_the_last_hours_nothing_holds_it_and_it_climbs_to_the_budget() {
     let zig = climbing(&start(false, false), 25.0);
     let out = zig.out.expect("the week runs out");
     assert!(out >= 90.0, "{out}");
-    assert_eq!(zig.path.last().copied(), Some((out, 25.0)));
+    assert_eq!(zig.path.last().copied(), Some(Point { x: out, y: 25.0 }));
     assert!(zig.turns.iter().all(|turn| turn.1 < 90.0));
 }
 
@@ -75,12 +81,12 @@ fn with_the_resume_row_off_it_rides_the_pause_line_with_no_turn() {
     let after: Vec<&Point> = zig
         .path
         .iter()
-        .filter(|p| p.0 > 12.0 && p.0 < 80.0)
+        .filter(|p| p.x > 12.0 && p.x < 80.0)
         .collect();
     assert!(
         after
             .iter()
-            .all(|p| (p.1 - (10.0 + p.0 * 0.1)).abs() < 1e-6),
+            .all(|p| (p.y - (10.0 + p.x * 0.1)).abs() < 1e-6),
         "{after:?}"
     );
     assert!(after.len() > 100, "{}", after.len());
@@ -90,7 +96,7 @@ fn with_the_resume_row_off_it_rides_the_pause_line_with_no_turn() {
 fn a_path_held_now_waits_until_the_go_on_line_reaches_it() {
     let held = Zig::of(
         &Start {
-            at: (0.0, 12.0),
+            at: Point { x: 0.0, y: 12.0 },
             rate: HOUR,
             held: true,
             rides: false,

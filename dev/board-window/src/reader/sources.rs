@@ -23,18 +23,22 @@ const DEFAULT_EQUAL: [(&str, &str, &str, &str); 10] = [
 ];
 pub const SOURCE_KEYS: [&str; 3] = ["api", "antigravity", "subscription"];
 
-pub type EqualPair = (String, String, String, String);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EqualPair {
+    pub from_model: String,
+    pub from_effort: String,
+    pub to_model: String,
+    pub to_effort: String,
+}
 
 pub fn default_equal() -> Vec<EqualPair> {
     DEFAULT_EQUAL
         .iter()
-        .map(|(fm, fe, tm, te)| {
-            (
-                (*fm).to_string(),
-                (*fe).to_string(),
-                (*tm).to_string(),
-                (*te).to_string(),
-            )
+        .map(|(fm, fe, tm, te)| EqualPair {
+            from_model: (*fm).to_string(),
+            from_effort: (*fe).to_string(),
+            to_model: (*tm).to_string(),
+            to_effort: (*te).to_string(),
         })
         .collect()
 }
@@ -47,12 +51,12 @@ fn saved_equal(all: &Value) -> Vec<EqualPair> {
     list.iter()
         .filter_map(|row| {
             let (from, to) = (row.get("from")?, row.get("to")?);
-            Some((
-                word(from, "model")?,
-                word(from, "effort")?,
-                word(to, "model")?,
-                word(to, "effort")?,
-            ))
+            Some(EqualPair {
+                from_model: word(from, "model")?,
+                from_effort: word(from, "effort")?,
+                to_model: word(to, "model")?,
+                to_effort: word(to, "effort")?,
+            })
         })
         .collect()
 }
@@ -61,10 +65,10 @@ pub fn through_equal(rows: &[EqualPair], model: &str, effort: &str) -> (String, 
     let alias = |m: &str| Chain::claude_alias(m).unwrap_or(m).to_string();
     let want = alias(model);
     rows.iter()
-        .find(|(from_model, from_effort, ..)| alias(from_model) == want && from_effort == effort)
+        .find(|row| alias(&row.from_model) == want && row.from_effort == effort)
         .map_or_else(
             || (NEON.to_string(), effort.to_string()),
-            |(_, _, to_model, to_effort)| (to_model.clone(), to_effort.clone()),
+            |row| (row.to_model.clone(), row.to_effort.clone()),
         )
 }
 

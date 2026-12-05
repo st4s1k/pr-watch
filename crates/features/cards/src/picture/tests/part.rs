@@ -2,7 +2,7 @@ use prw_core::table::{Registry, TableDef};
 
 use crate::picture::arrows::moves;
 use crate::picture::check::Check;
-use crate::picture::geometry::Pt;
+use crate::picture::geometry::{Pt, Rect};
 use crate::picture::layout::{Layout, Route};
 use crate::picture::{Map, Part};
 use crate::reviewed::Reviewed;
@@ -118,7 +118,11 @@ const OLD_PR_PLACES: [(&str, f64, f64, f64, f64); 16] = [
 #[test]
 fn the_prs_boxes_are_where_the_old_picture_had_them() {
     for (id, x, y, w, h) in OLD_PR_PLACES {
-        assert_eq!(Part::Pr.layout().rect_of(id), Some((x, y, w, h)), "{id}");
+        assert_eq!(
+            Part::Pr.layout().rect_of(id),
+            Some(Rect { x, y, w, h }),
+            "{id}"
+        );
     }
     assert_eq!(Part::Pr.layout().boxes.len(), OLD_PR_PLACES.len());
 }
@@ -190,7 +194,7 @@ fn words_over_other_words_are_refused() {
 
 #[test]
 fn two_arrows_on_one_line_are_refused() {
-    const LINE: &[Pt] = &[(110.0, 691.0), (110.0, 634.0)];
+    const LINE: &[Pt] = &[Pt { x: 110.0, y: 691.0 }, Pt { x: 110.0, y: 634.0 }];
     let found = changed(|layout| {
         layout.routes = &[
             Route {

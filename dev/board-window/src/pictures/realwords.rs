@@ -14,7 +14,11 @@ pub const ROUNDS: usize = 3;
 
 pub type Swift<'a> = &'a dyn Fn(&str, &[String], &str) -> Result<String, Error>;
 
-pub type Shown = (String, String);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Shown {
+    pub word: String,
+    pub half: String,
+}
 
 pub struct RealWords;
 
@@ -32,8 +36,8 @@ impl RealWords {
         )];
         let mut reals: Vec<String> = pairs
             .iter()
-            .filter(|(real, made)| real.to_lowercase() != made.to_lowercase())
-            .map(|(real, _)| real.to_lowercase())
+            .filter(|pair| pair.real.to_lowercase() != pair.neutral.to_lowercase())
+            .map(|pair| pair.real.to_lowercase())
             .collect::<BTreeSet<_>>()
             .into_iter()
             .collect();
@@ -105,11 +109,13 @@ impl RealWords {
         }
         let mut shown: Vec<Shown> = Vec::new();
         for w in &words {
-            let entry = (w.word.clone(), w.half(at).to_string());
-            if !shown
-                .iter()
-                .any(|(s, h)| s.to_lowercase() == entry.0.to_lowercase() && *h == entry.1)
-            {
+            let entry = Shown {
+                word: w.word.clone(),
+                half: w.half(at).to_string(),
+            };
+            if !shown.iter().any(|one| {
+                one.word.to_lowercase() == entry.word.to_lowercase() && one.half == entry.half
+            }) {
                 shown.push(entry);
             }
         }
@@ -119,7 +125,7 @@ impl RealWords {
     pub fn said(shown: &[Shown], picture: &str) -> String {
         let lines: Vec<String> = shown
             .iter()
-            .map(|(word, half)| format!("  {word}, in {half}"))
+            .map(|one| format!("  {}, in {}", one.word, one.half))
             .collect();
         format!(
             "{picture} still shows real words, and PR Watch's tracked files keep none:\n{}",

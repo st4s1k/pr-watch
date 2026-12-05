@@ -84,7 +84,19 @@ impl Drop for World {
 }
 
 #[derive(Default)]
-struct Mock(RefCell<Vec<(String, String, Vec<String>)>>);
+struct Mock {
+    calls: RefCell<Vec<(String, String, Vec<String>)>>,
+    refuse: RefCell<Option<String>>,
+}
+
+impl Mock {
+    fn refusing(skill: &str) -> Self {
+        Self {
+            calls: RefCell::new(Vec::new()),
+            refuse: RefCell::new(Some(skill.to_string())),
+        }
+    }
+}
 
 impl Launches for Mock {
     fn launch(
@@ -96,9 +108,14 @@ impl Launches for Mock {
         merged: &[String],
     ) -> Result<String, WorkError> {
         let key = row["key"].as_str().unwrap_or("").to_string();
-        self.0
+        self.calls
             .borrow_mut()
             .push((key, hand.to_string(), merged.to_vec()));
+        if let Some(skill) = self.refuse.borrow().as_ref() {
+            return Err(WorkError::Sessions(prw_sessions::Error::SkillMissing(
+                skill.clone(),
+            )));
+        }
         Ok("started".into())
     }
 }
@@ -119,7 +136,7 @@ fn a_ticket_at_local_work_starts_one_session_and_the_next_check_none() {
     let mock = Mock::default();
     assert_eq!(check(&mut world, &mock), ["started"]);
     assert!(check(&mut world, &mock).is_empty(), "a second check");
-    let started = mock.0.borrow();
+    let started = mock.calls.borrow();
     assert_eq!(started.len(), 1);
     assert_eq!(started[0].0, KEY);
     assert_eq!(started[0].1, "sign in as an admin");
@@ -130,7 +147,7 @@ fn a_ticket_not_at_local_work_starts_no_session() {
     let mut world = World::at("not-at", Some("sign in"), &[]);
     let mock = Mock::default();
     assert_eq!(check(&mut world, &mock), Vec::<String>::new());
-    assert_eq!(mock.0.borrow().len(), 0);
+    assert_eq!(mock.calls.borrow().len(), 0);
     assert_eq!(world.state(), "finishing");
 }
 
@@ -339,5 +356,36 @@ fn a_reopened_ticket_gets_a_second_local_work_session() {
     assert!(!LocalWork::file(&world.dir, KEY).exists(), "the old result");
     assert!(LocalWork::of(&world.dir, KEY).is_none());
     assert_eq!(check(&mut world, &mock), ["started"]);
-    assert_eq!(mock.0.borrow().len(), 2);
+    assert_eq!(mock.calls.borrow().len(), 2);
+}
+
+#[test]
+fn a_skill_refusal_is_logged_once_and_waits_until_the_skill_folder_changes() {
+    let mut world = World::at("skill-wait", Some("sign in"), &[("by_hand", "check")]);
+    let mock = Mock::refusing("prw:prw-local-work");
+
+    let first = check(&mut world, &mock);
+    assert_eq!(first.len(), 1);
+    assert!(first[0].contains("prw-local-work"), "{first:?}");
+    assert!(check(&mut world, &mock).is_empty(), "second check");
+    assert!(check(&mut world, &mock).is_empty(), "third check");
+    assert_eq!(mock.calls.borrow().len(), 1);
+
+    let (said, _) = card(&world);
+    assert!(said.contains("prw-local-work"), "{said}");
+    assert_eq!(said.matches("prw-local-work").count(), 1, "{said}");
+
+    let skill = world.dir.session_skills().join("skills/prw-local-work");
+    std::fs::create_dir_all(&skill).unwrap();
+    std::fs::write(skill.join("SKILL.md"), "---\nname: prw-local-work\n---\n").unwrap();
+    *mock.refuse.borrow_mut() = None;
+
+    assert_eq!(check(&mut world, &mock), ["started"]);
+    assert_eq!(mock.calls.borrow().len(), 2);
+
+    let (said, _) = card(&world);
+    assert_eq!(
+        said,
+        "its local work session does the part by hand on this Mac."
+    );
 }

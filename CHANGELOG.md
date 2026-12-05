@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fixed missing session-only skill links and local work retries
+
+- **Fixed** A session-only skill added in an update now links before the next
+  session starts, with no restart needed.
+- **Fixed** A local work session refused for a missing skill now shows one card
+  line naming the skill and waits until the skill folder changes.
+
 ### PR Watch's window restarts into a new version by itself, also while hidden
 - **Fixed** A hidden window stayed on the old version after an update until you quit it by hand. It now closes and reopens on the new version by itself.
 

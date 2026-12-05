@@ -93,7 +93,7 @@ impl Running {
         let mut stream = TcpStream::connect_timeout(&self.to, Duration::from_secs(2))
             .map_err(|why| usage(why.to_string()))?;
         stream
-            .set_read_timeout(Some(Duration::from_secs(660)))
+            .set_read_timeout(Some(Duration::from_mins(11)))
             .map_err(|why| usage(why.to_string()))?;
         let (port, token) = (self.port, &self.token);
         let join = if path.contains('?') { '&' } else { '?' };

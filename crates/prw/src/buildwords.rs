@@ -19,7 +19,7 @@ pub struct BuildWait {
 
 impl BuildWait {
     const POLL: Duration = Duration::from_secs(5);
-    const CAP: Duration = Duration::from_secs(30 * 60);
+    const CAP: Duration = Duration::from_mins(30);
 
     pub fn word() -> Self {
         Self {

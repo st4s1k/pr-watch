@@ -119,7 +119,7 @@ impl App {
 
     pub fn run(self, args: &Args, command: &[String]) -> Reply {
         let words = args.words();
-        if args.has("--help") || matches!(words.as_slice(), ["help"] | ["-h"]) {
+        if args.has("--help") || matches!(words.as_slice(), ["help" | "-h"]) {
             return Help { words: &words }.answer();
         }
         match (Action::parse(&words, args), words.as_slice()) {

@@ -46,7 +46,7 @@ impl Bars<'_> {
                     self.check_now(ui);
                     self.update_spot(ui);
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        self.top_icons(ui)
+                        self.top_icons(ui);
                     });
                 });
             });

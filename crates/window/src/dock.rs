@@ -33,7 +33,7 @@ impl Dock {
                 std::mem::transmute::<Terminate, Imp>(terminate),
             )
         };
-        let class = class as *const AnyClass as *mut AnyClass;
+        let class = std::ptr::from_ref::<AnyClass>(class).cast_mut();
         unsafe {
             class_addMethod(
                 class,

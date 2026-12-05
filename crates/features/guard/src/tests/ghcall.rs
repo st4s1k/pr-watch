@@ -2,7 +2,7 @@ use super::opens_page;
 use crate::world::{bash, limits, refused, world, KINDS};
 
 fn rest(words: &[&str]) -> Vec<String> {
-    words.iter().map(|word| word.to_string()).collect()
+    words.iter().map(std::string::ToString::to_string).collect()
 }
 
 #[test]

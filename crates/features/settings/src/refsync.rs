@@ -37,7 +37,7 @@ impl<'a> RefSync<'a> {
             ["main", "master"]
                 .iter()
                 .find(|b| names.contains(&format!("refs/heads/{b}")))
-                .map(|b| b.to_string())
+                .map(std::string::ToString::to_string)
         })
         .ok_or_else(|| Error::from("default branch unknown: origin has no HEAD, main or master"))
     }

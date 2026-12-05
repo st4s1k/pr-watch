@@ -161,7 +161,7 @@ fn every_word_parses_into_an_action_and_no_two_share_a_text() {
         let (rest, flags) = call(*word);
         let mut words = vec![word.as_str()];
         words.extend(rest);
-        let flags: Vec<String> = flags.iter().map(|flag| flag.to_string()).collect();
+        let flags: Vec<String> = flags.iter().map(std::string::ToString::to_string).collect();
         let action = Action::parse(&words, &Args::parse(&flags).expect("the flags"));
         assert_eq!(action.is_some(), *word != Word::Libfile, "prw {word}");
         let line = action.as_ref().and_then(wrong);
@@ -251,7 +251,7 @@ fn a_call_parses_once_into_its_action_and_a_shape_no_action_takes_into_none() {
 #[test]
 fn the_window_runs_as_the_app_and_says_how_it_was_opened_again() {
     let args = |flags: &[&str]| {
-        let flags: Vec<String> = flags.iter().map(|flag| flag.to_string()).collect();
+        let flags: Vec<String> = flags.iter().map(std::string::ToString::to_string).collect();
         Args::parse(&flags).expect("flags")
     };
     let window = |flags: &[&str]| {

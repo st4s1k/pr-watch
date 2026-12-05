@@ -21,7 +21,10 @@ impl Remote<'_> {
     pub(crate) fn problems(&self) -> Vec<Problem> {
         let account = self.account;
         let repos = Settings::of(self.state_dir).watched();
-        let mut hosts: Vec<&str> = repos.iter().map(|repo| repo.host_or_default()).collect();
+        let mut hosts: Vec<&str> = repos
+            .iter()
+            .map(prw_core::settings::Repo::host_or_default)
+            .collect();
         if hosts.is_empty() {
             hosts.push("github.com");
         }

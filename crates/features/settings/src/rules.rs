@@ -117,7 +117,7 @@ pub fn posted(pairs: &[(String, String)]) -> Vec<Row> {
 }
 
 pub fn to_text(rows: &[Row]) -> String {
-    Value::Array(rows.iter().map(|row| row.to_value()).collect()).to_string()
+    Value::Array(rows.iter().map(Row::to_value).collect()).to_string()
 }
 
 pub fn from_text(text: &str) -> Vec<Row> {

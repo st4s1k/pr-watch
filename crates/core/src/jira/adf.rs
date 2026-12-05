@@ -218,7 +218,7 @@ impl Markdown<'_> {
                 }
                 match parts.last_mut() {
                     Some(last) if !last.ends_with("  ") => {
-                        *last = format!("{} {more}", last.trim_end())
+                        *last = format!("{} {more}", last.trim_end());
                     }
                     _ => parts.push(more.to_string()),
                 }

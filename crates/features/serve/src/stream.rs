@@ -39,7 +39,7 @@ impl Events {
         loop {
             tokio::select! {
                 _ = stop.changed() => return,
-                _ = tokio::time::sleep(clock::real(LOOK)) => {}
+                () = tokio::time::sleep(clock::real(LOOK)) => {}
             }
             let now = db.now();
             if now != seen {

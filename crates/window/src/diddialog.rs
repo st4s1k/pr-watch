@@ -98,7 +98,7 @@ impl DidDialog {
                 },
                 |ui| {
                     close =
-                        widgets::icon_button(ui, Icon::Cross, "Close What it did", false).clicked()
+                        widgets::icon_button(ui, Icon::Cross, "Close What it did", false).clicked();
                 },
             );
         close.then_some(Go::Close)

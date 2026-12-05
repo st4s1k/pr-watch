@@ -654,7 +654,7 @@ impl Prw for Fixed {
         let _ = send.send(Ok(Access {
             ok: true,
             message: "GitHub access is fine. gh is logged in as me, and 2 repos read.".into(),
-            fields: Default::default(),
+            fields: std::collections::BTreeMap::new(),
             lines: Vec::new(),
         }));
         receive

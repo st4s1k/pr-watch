@@ -88,8 +88,7 @@ impl Routes {
         shared
             .reader()
             .ok()
-            .map(|conn| Self::look_on(&conn))
-            .unwrap_or_else(|| json!({}))
+            .map_or_else(|| json!({}), |conn| Self::look_on(&conn))
     }
 
     async fn events(

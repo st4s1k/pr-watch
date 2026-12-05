@@ -630,7 +630,7 @@ mod act_merge {
         github(
             &s,
             |node| {
-                node["reviews"]["nodes"].as_array_mut().unwrap().push(json!({"author": {"login": "bob"}, "state": "CHANGES_REQUESTED", "commit": {"oid": "h167"}}))
+                node["reviews"]["nodes"].as_array_mut().unwrap().push(json!({"author": {"login": "bob"}, "state": "CHANGES_REQUESTED", "commit": {"oid": "h167"}}));
             },
             ("", 0),
         );

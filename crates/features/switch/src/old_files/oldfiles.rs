@@ -86,7 +86,7 @@ impl<'a> OldFiles<'a> {
                 entry
                     .metadata()
                     .ok()
-                    .filter(|meta| meta.is_file())
+                    .filter(std::fs::Metadata::is_file)
                     .and_then(|meta| meta.modified().ok())
                     .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
                     .is_some_and(|age| now - age.as_secs().cast_signed() >= KEPT_SECS)

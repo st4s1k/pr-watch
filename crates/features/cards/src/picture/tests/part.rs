@@ -203,7 +203,7 @@ fn two_arrows_on_one_line_are_refused() {
                 to: "waits_for_github",
                 points: LINE,
             },
-        ]
+        ];
     });
     assert!(
         found.iter().any(|fault| fault.contains("run on one line")),

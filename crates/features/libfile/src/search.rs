@@ -23,7 +23,7 @@ pub enum Query {
 
 pub fn parse(flags: &[String]) -> Result<Query, Failure> {
     let usage = || fail(2, USAGE.into());
-    if flags.get(1).is_some_and(|word| word.is_empty()) {
+    if flags.get(1).is_some_and(std::string::String::is_empty) {
         return Err(usage());
     }
     match flags {

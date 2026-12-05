@@ -2649,7 +2649,7 @@ mod reviews_out_of_date {
         );
 
         goes_out_of_date(&w, &remote.head, "architecture", &|path, text| {
-            push_ref(&writer, path, text)
+            push_ref(&writer, path, text);
         });
     }
 
@@ -2670,7 +2670,7 @@ mod reviews_out_of_date {
             .to_string(),
         );
         goes_out_of_date(&w, &remote.head, "team-notes", &|path, text| {
-            std::fs::write(notes.join(path), text).unwrap()
+            std::fs::write(notes.join(path), text).unwrap();
         });
     }
 

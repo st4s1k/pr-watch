@@ -3,7 +3,7 @@ use super::*;
 const CHAT: &str = "0a1b2c3d";
 
 fn flags(raw: &[&str]) -> Args {
-    let raw: Vec<String> = raw.iter().map(|one| one.to_string()).collect();
+    let raw: Vec<String> = raw.iter().map(std::string::ToString::to_string).collect();
     Args::parse(&raw).expect("the flags")
 }
 

@@ -277,7 +277,9 @@ impl Instructions<'_> {
         &self,
         how: impl FnOnce(&mut Vec<Value>) -> Result<String, InstructionsError>,
     ) -> Result<(), InstructionsError> {
-        let _one = LOCK.lock().unwrap_or_else(|held| held.into_inner());
+        let _one = LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         std::fs::create_dir_all(self.folder()).map_err(|why| InstructionsError::Io {
             step: "your instructions are not saved",
             why,

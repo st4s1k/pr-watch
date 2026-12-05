@@ -127,7 +127,7 @@ pub fn map(
         "now": {
             "part": part, "state": word(table, &kept.state), "label": word(table, &kept.state),
             "since": clock::stamp(kept.since),
-            "words": me.map_or(String::new(), |card| card.say()),
+            "words": me.map_or(String::new(), Card::say),
             "running": !ended && !kept.parked && !stopped && active,
         },
         "keptFrom": moves.first().map(|row| row.at.clone()),

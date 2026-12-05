@@ -3,8 +3,8 @@ use super::*;
 #[test]
 fn a_mark_names_the_newest_teammate_comment() {
     let say = |id, mine| Say {
-        id,
         mine,
+        id,
         ..Say::default()
     };
     let mut thread = Thread {

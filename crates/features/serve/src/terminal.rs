@@ -28,7 +28,7 @@ impl Terminals {
     fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, Relay>> {
         self.open
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     fn with<T>(&self, id: &str, act: impl FnOnce(&Relay) -> T) -> Option<T> {
@@ -177,7 +177,7 @@ async fn resize(State(app): State<App>, Json(request): Json<Value>) -> Response 
         .shared
         .terminals
         .with(request["id"].as_str().unwrap_or_default(), |relay| {
-            relay.resize(cols, rows)
+            relay.resize(cols, rows);
         }) {
         Some(()) => ok(),
         None => said(

@@ -34,7 +34,8 @@ impl Listed {
 
     pub fn read() -> Vec<Listed> {
         let file = Self::root().join("dev/specs/controls-list.md");
-        let list = std::fs::read_to_string(&file).unwrap_or_else(|err| panic!("{file:?}: {err}"));
+        let list = std::fs::read_to_string(&file)
+            .unwrap_or_else(|err| panic!("{}: {err}", file.display()));
         let mut inside = false;
         let mut lines = Vec::new();
         for line in list.lines() {
@@ -171,7 +172,8 @@ impl Listed {
 
     pub fn decision_titles() -> Vec<String> {
         let file = Self::root().join("DECISIONS.md");
-        let text = std::fs::read_to_string(&file).unwrap_or_else(|err| panic!("{file:?}: {err}"));
+        let text = std::fs::read_to_string(&file)
+            .unwrap_or_else(|err| panic!("{}: {err}", file.display()));
         text.lines()
             .filter_map(|line| line.strip_prefix("- **["))
             .filter_map(|rest| rest.split("](").next())

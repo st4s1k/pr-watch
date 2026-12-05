@@ -93,7 +93,7 @@ impl Check for TwoChecks {
             worked: Vec::new(),
             prs: Vec::new(),
             found: Vec::new(),
-            before: Default::default(),
+            before: std::collections::HashMap::new(),
             jira: JiraStep::skipped(""),
             main: Vec::new(),
         })

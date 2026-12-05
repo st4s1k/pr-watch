@@ -33,16 +33,21 @@ impl Part {
     }
 
     pub fn diagram(&self, reg: &Registry) -> Option<(String, String)> {
-        self.with_map(reg, |map| (map.svg(), Map::rules()))
+        let mut review = None;
+        Some((self.build_map(reg, &mut review)?.svg(), Map::rules()))
     }
 
     pub fn scene(&self, reg: &Registry) -> Option<Value> {
-        self.with_map(reg, |map| map.scene())
+        let mut review = None;
+        Some(self.build_map(reg, &mut review)?.scene())
     }
 
-    fn with_map<T>(&self, reg: &Registry, draw: impl FnOnce(&Map) -> T) -> Option<T> {
-        let review;
-        let map = match self {
+    fn build_map<'a>(
+        &self,
+        reg: &'a Registry,
+        review: &'a mut Option<prw_core::table::TableDef>,
+    ) -> Option<Map<'a>> {
+        Some(match self {
             Part::Pr => Map::from_config("pr", "A PR's states", reg.table("pr")?, self.layout()),
             Part::Step => Map::from_config(
                 "step",
@@ -51,11 +56,10 @@ impl Part {
                 self.layout(),
             ),
             Part::Review => {
-                review = Reviewed::table();
-                Map::from_config("review", "A reviewed PR's states", &review, self.layout())
+                let table = review.insert(Reviewed::table());
+                Map::from_config("review", "A reviewed PR's states", table, self.layout())
             }
-        };
-        Some(draw(&map))
+        })
     }
 }
 

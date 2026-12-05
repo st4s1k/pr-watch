@@ -74,7 +74,7 @@ impl Back<'_> {
             if !new.is_empty() {
                 match ticket.tell(state_dir, conn, &told(&key, &new)) {
                     Ok(id) => {
-                        lines.push(format!("{key}: a teammate's comment told to session {id}"))
+                        lines.push(format!("{key}: a teammate's comment told to session {id}"));
                     }
                     Err(why) => {
                         lines.push(format!("{key}: a teammate's comment was not told: {why}"));

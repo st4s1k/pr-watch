@@ -85,7 +85,7 @@ impl World {
         .unwrap();
         let world = World {
             s,
-            now: Default::default(),
+            now: std::cell::RefCell::new(String::new()),
         };
         world.install_session_skills();
         world

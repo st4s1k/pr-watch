@@ -724,7 +724,7 @@ impl App {
             Choice::CheckNow => self.panel_outside(Outside::CheckNow, ctx, now),
             Choice::PowerOn => self.panel_go(PanelGo::Power, ctx, now),
             Choice::Settings | Choice::Uninstall => {
-                self.panel_outside(Outside::Pane(Pane::Settings), ctx, now)
+                self.panel_outside(Outside::Pane(Pane::Settings), ctx, now);
             }
             Choice::Update => self.panel_outside(Outside::Update, ctx, now),
             Choice::ToggleLogin => {
@@ -1353,7 +1353,7 @@ impl App {
             self.state
                 .draw_lag
                 .record(reviews, prw_core::clock::now(), |key, state, gap| {
-                    prw.draw_lag(key, state, gap)
+                    prw.draw_lag(key, state, gap);
                 });
         }
     }

@@ -8,7 +8,7 @@ use prw_push::local::Local;
 use crate::rebase::Rebase;
 use crate::Error;
 
-const CHECK_LIMIT: Duration = Duration::from_secs(1800);
+const CHECK_LIMIT: Duration = Duration::from_mins(30);
 const TAIL: usize = 20;
 
 pub struct Skip {

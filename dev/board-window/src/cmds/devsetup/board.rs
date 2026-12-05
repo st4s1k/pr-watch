@@ -18,11 +18,7 @@ impl BoardTools {
             return;
         }
         if link.exists() && !link.is_symlink() {
-            if !target.exists() {
-                if fs::rename(&link, target).is_ok() {
-                    s.say(format!("skill: {l} moved into {t}"));
-                }
-            } else {
+            if target.exists() {
                 let (from, to) = (format!("{l}/"), format!("{t}/"));
                 if Setup::quiet(Command::new("rsync").args(["-au", &from, &to]))
                     && fs::remove_dir_all(&link).is_ok()
@@ -33,6 +29,8 @@ impl BoardTools {
                     s.say(format!("skill: {l} not merged: left as it is"));
                     return;
                 }
+            } else if fs::rename(&link, target).is_ok() {
+                s.say(format!("skill: {l} moved into {t}"));
             }
         }
         let _ = fs::create_dir_all(link.parent().unwrap_or(&link));
@@ -57,7 +55,7 @@ impl BoardTools {
         let mut names: Vec<String> = found
             .flatten()
             .map(|e| e.file_name().to_string_lossy().into_owned())
-            .filter(|n| n.ends_with(".md"))
+            .filter(|n| Path::new(n).extension().is_some_and(|e| e == "md"))
             .collect();
         names.sort();
         let dir = s.repo.join(".claude/agents");
@@ -99,26 +97,24 @@ impl BoardTools {
 
     pub fn board(s: &mut Setup) {
         println!("Dev board");
-        match Node::find() {
-            Some(n) => s.say(format!(
+        if let Some(n) = Node::find() {
+            s.say(format!(
                 "node: {} ({})",
                 n.display(),
                 Setup::output(Command::new(&n).arg("--version")).unwrap_or_default()
-            )),
-            None => {
-                s.say("node: none that runs .ts files (22.18 or newer)");
-                s.need("brew install node");
-            }
+            ));
+        } else {
+            s.say("node: none that runs .ts files (22.18 or newer)");
+            s.need("brew install node");
         }
-        match Which::on_path("tsc") {
-            Some(tsc) => s.say(format!(
+        if let Some(tsc) = Which::on_path("tsc") {
+            s.say(format!(
                 "tsc: {}",
                 Setup::output(Command::new(tsc).arg("--version")).unwrap_or_default()
-            )),
-            None => {
-                s.say("tsc: none (the board's type check needs it)");
-                s.need("npm install -g typescript");
-            }
+            ));
+        } else {
+            s.say("tsc: none (the board's type check needs it)");
+            s.need("npm install -g typescript");
         }
         for old in [
             Setup::home().join(".claude/skills/devboard"),

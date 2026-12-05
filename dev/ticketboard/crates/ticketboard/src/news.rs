@@ -291,12 +291,13 @@ pub fn json(subtasks: &[Subtask], me: &Option<Me>) -> Value {
         .as_ref()
         .is_some_and(|m| m.name.starts_with("plan-") || m.name.starts_with("build-"));
     let (open, told) = merged(subtasks);
-    let (ci, comments) = match own {
-        true => (Value::Null, Value::Null),
-        false => (
+    let (ci, comments) = if own {
+        (Value::Null, Value::Null)
+    } else {
+        (
             ci(subtasks).map_or(Value::Null, |i| items(&i)),
             items(&comments(subtasks)),
-        ),
+        )
     };
     json!({"ci": ci, "comments": comments, "open": open, "merged": items(&told)})
 }

@@ -74,7 +74,7 @@ impl<'a> Logs<'a> {
             }
             if path.is_dir() {
                 Logs::under(&path, found);
-            } else if name.ends_with(".jsonl") {
+            } else if path.extension().is_some_and(|e| e == "jsonl") {
                 found.push(path);
             }
         }
@@ -93,7 +93,10 @@ impl<'a> Logs<'a> {
             let old = entry.metadata().and_then(|m| m.modified()).is_ok_and(|t| {
                 SystemTime::now().duration_since(t).unwrap_or_default() > Duration::from_secs(3600)
             });
-            if found.starts_with(&mine) && found.ends_with(".tmp") && old {
+            if found.starts_with(&mine)
+                && entry.path().extension().is_some_and(|e| e == "tmp")
+                && old
+            {
                 let _ = fs::remove_file(entry.path());
             }
         }

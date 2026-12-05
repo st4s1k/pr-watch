@@ -182,7 +182,8 @@ fn rlib(ws: &Path, name: &str) -> bool {
         .flatten()
         .any(|e| {
             let file = e.file_name().to_string_lossy().into_owned();
-            file.starts_with(&format!("lib{name}-")) && file.ends_with(".rlib")
+            file.starts_with(&format!("lib{name}-"))
+                && e.path().extension().is_some_and(|ext| ext == "rlib")
         })
 }
 

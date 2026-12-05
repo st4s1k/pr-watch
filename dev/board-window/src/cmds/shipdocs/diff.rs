@@ -11,7 +11,7 @@ pub struct Diff;
 
 impl Diff {
     pub fn is_look(name: &str) -> bool {
-        name.starts_with(LOOKS) && name.ends_with(".png")
+        name.starts_with(LOOKS) && Path::new(name).extension().is_some_and(|e| e == "png")
     }
 
     fn names(text: &str) -> Vec<String> {

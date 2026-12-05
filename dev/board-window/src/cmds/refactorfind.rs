@@ -246,12 +246,11 @@ pub fn model_read(w: &mut dyn FinderWorld, measures: &[Measure]) {
     w.read_done(started);
     let decisions = w.decisions();
     for (lane, name, text) in items_of(&answer).into_iter().take(MOST_ITEMS) {
-        match refusal(&lane, &text, &decisions) {
-            Some(why) => w.say(&format!("finder: {name} not queued: {why}")),
-            None => {
-                let said = w.add(&name, &text, &lane).1;
-                w.say(&format!("finder: {name} {said}"));
-            }
+        if let Some(why) = refusal(&lane, &text, &decisions) {
+            w.say(&format!("finder: {name} not queued: {why}"));
+        } else {
+            let said = w.add(&name, &text, &lane).1;
+            w.say(&format!("finder: {name} {said}"));
         }
     }
 }

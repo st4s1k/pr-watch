@@ -22,7 +22,7 @@ impl Series {
             .collect();
         rs.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
         let total: f64 = rs.iter().map(|r| r.1).sum();
-        let scale = if total != 0.0 { used / total } else { 0.0 };
+        let scale = if total == 0.0 { 0.0 } else { used / total };
         let (mut points, mut spent, mut i, mut at) = (Vec::new(), 0.0, 0, begin);
         while at < now {
             while i < rs.len() && rs[i].0 <= at {
@@ -70,10 +70,10 @@ impl Series {
                 + 0.0
         };
         let total = units(&mut rows.iter());
-        if total != 0.0 {
-            used * units(&mut part.iter().copied()) / total
-        } else {
+        if total == 0.0 {
             0.0
+        } else {
+            used * units(&mut part.iter().copied()) / total
         }
     }
 

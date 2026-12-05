@@ -175,7 +175,7 @@ impl Story {
             .get(&folder)
             .into_iter()
             .flatten()
-            .filter(|n| n.ends_with(".xml"))
+            .filter(|n| Path::new(n).extension().is_some_and(|e| e == "xml"))
             .collect();
         names.sort();
         let read: Vec<Xml> = names

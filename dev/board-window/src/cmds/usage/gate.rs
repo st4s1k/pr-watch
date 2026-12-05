@@ -89,14 +89,14 @@ impl GateRun {
         if !gt.waits {
             return None;
         }
-        let slack = (if points != 0.0 {
+        let slack = (if points == 0.0 {
+            String::new()
+        } else {
             format!(", {points:.0} % allowed")
-        } else {
+        }) + &(if drop == 0.0 {
             String::new()
-        }) + &(if drop != 0.0 {
+        } else {
             format!(", {:.0} % to go on after a pause", points - drop)
-        } else {
-            String::new()
         });
         let words = format!(
             "{WAITS}{used:.1} % of the week is used, the calendar is at {:.1} % ({}{slack}).{}{}",

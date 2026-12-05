@@ -63,9 +63,10 @@ pub fn wording(e: &JiraEvent) -> String {
         return format!("{} changed", e.field);
     }
     if e.field == "assignee" {
-        return match e.to.is_empty() {
-            true => "unassigned".into(),
-            false => format!("assigned to {}", e.to),
+        return if e.to.is_empty() {
+            "unassigned".into()
+        } else {
+            format!("assigned to {}", e.to)
         };
     }
     let mut path = vec![e.from.as_str()];
@@ -82,7 +83,9 @@ pub fn wording(e: &JiraEvent) -> String {
 
 fn walk(node: &Value, parts: &mut String) {
     if let Some(list) = node.as_array() {
-        list.iter().for_each(|n| walk(n, parts));
+        for n in list {
+            walk(n, parts);
+        }
         return;
     }
     if !node.is_object() {
@@ -241,9 +244,10 @@ impl Card {
             .cloned()
             .collect();
         let linked: Vec<String> = linked.into_iter().take(MOST_LINKED).collect();
-        let others = match linked.is_empty() {
-            true => Vec::new(),
-            false => facts.jira_issues(&linked)?,
+        let others = if linked.is_empty() {
+            Vec::new()
+        } else {
+            facts.jira_issues(&linked)?
         };
         let rel = |i: &JiraIssue| rel_of(&i.key, story, subs);
         let order = |i: &JiraIssue| {

@@ -178,11 +178,7 @@ impl EguiVersion {
             .collect::<Vec<_>>()
             .join(", ");
         let mut lines = Vec::new();
-        if !offline.is_empty() {
-            lines.push(format!(
-                "egui skill: crates.io not reached ({offline}); references are for {refs}."
-            ));
-        } else {
+        if offline.is_empty() {
             let stale: Vec<String> = CRATES
                 .iter()
                 .filter(|c| Some(&now_minor(c)) != had.get(**c))
@@ -204,6 +200,10 @@ impl EguiVersion {
     rewrite {}/references/ and the Versions line of SKILL.md, run dev/{PROGRAM} run egui-version --accept, and commit the skill.",
                     stale.join("; "), skill.display()));
             }
+        } else {
+            lines.push(format!(
+                "egui skill: crates.io not reached ({offline}); references are for {refs}."
+            ));
         }
         let behind: Vec<String> = Self::used(&skill)
             .into_iter()

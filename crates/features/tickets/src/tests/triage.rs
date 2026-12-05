@@ -255,3 +255,70 @@ fn triage_sort_uses_only_signed_in_provider_when_cli_is_unset() {
     prw_core::claudenet::ClaudeNet::clear_cache();
     let _ = fs::remove_dir_all(&state_dir);
 }
+
+#[test]
+fn triage_applies_plan_rule_model_effort_and_falls_back_on_usage_hold() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let (state_dir, mut conn) = world("rule-and-fallback");
+    let bin = state_dir.join("bin");
+    fs::create_dir_all(&bin).unwrap();
+    let fake_agy = bin.join("agy");
+    fs::write(
+        &fake_agy,
+        "#!/bin/sh\nif [ \"$1\" = \"usage\" ]; then\n  echo '{\"command\":{\"data\":{\"groups\":[{\"name\":\"Gemini Models\",\"description\":\"\",\"buckets\":[{\"id\":\"g-5h\",\"name\":\"5h\",\"window\":\"5h\",\"remaining_fraction\":0.9,\"reset_time\":\"\"}]}]}}}'\nelse\n  echo 'gemini-4-neon  Gemini 4 Neon'\nfi\n",
+    )
+    .unwrap();
+    fs::set_permissions(&fake_agy, fs::Permissions::from_mode(0o755)).unwrap();
+    let fake_claude = bin.join("claude");
+    fs::write(&fake_claude, "#!/bin/sh\necho '{\"loggedIn\":true}'\n").unwrap();
+    fs::set_permissions(&fake_claude, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let prev_path = std::env::var_os("PATH");
+    let prev_places = std::env::var_os("PRW_PLACES");
+    std::env::set_var("PATH", &bin);
+    std::env::set_var("PRW_PLACES", &bin);
+    prw_core::claudenet::ClaudeNet::clear_cache();
+
+    fs::write(
+        state_dir.config(),
+        r#"{"sessions":{"cli":"claude","usage_fallback":true,"provider_rules":[{"repo":"any","author":"any","session":"plan","cli":"claude","model":"fable","effort":"high"}]}}"#,
+    )
+    .unwrap();
+    let read = data(&[sub("PRJ-21", "")]);
+    let mut claude = MockClaudeLink::new();
+    claude
+        .expect_turn()
+        .times(1)
+        .withf(|turn| {
+            turn.cli == prw_core::cli::Cli::Claude
+                && turn.flags.model == "fable"
+                && turn.flags.effort == "high"
+        })
+        .returning(|_| Ok(r#"{"PRJ-21": {"for": "unsure", "who": "", "after": []}}"#.into()));
+    let jira = MockJiraRest::new();
+    Triage::follow(&state_dir, &mut conn, &jira, &claude, &read, NOW);
+
+    keep::Keep::on(&conn)
+        .note_put("plan-until", "claude", &(NOW + 3600).to_string())
+        .unwrap();
+    let read2 = data(&[sub("PRJ-22", "")]);
+    let mut claude2 = MockClaudeLink::new();
+    claude2
+        .expect_turn()
+        .times(1)
+        .withf(|turn| turn.cli == prw_core::cli::Cli::Agy)
+        .returning(|_| Ok(r#"{"PRJ-22": {"for": "unsure", "who": "", "after": []}}"#.into()));
+    Triage::follow(&state_dir, &mut conn, &jira, &claude2, &read2, NOW);
+
+    match prev_path {
+        Some(v) => std::env::set_var("PATH", v),
+        None => std::env::remove_var("PATH"),
+    }
+    match prev_places {
+        Some(v) => std::env::set_var("PRW_PLACES", v),
+        None => std::env::remove_var("PRW_PLACES"),
+    }
+    prw_core::claudenet::ClaudeNet::clear_cache();
+    let _ = fs::remove_dir_all(&state_dir);
+}

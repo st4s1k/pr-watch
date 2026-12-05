@@ -188,3 +188,61 @@ fn opened_skips_a_young_read_and_read_now_reads_at_once_keeping_list_on_failure(
     assert_eq!(kept["failedAt"], json!(clock::stamp(now + 5)));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn handover_limited_does_not_write_plan_until_when_continuation_cannot_start() {
+    let dir = std::env::temp_dir().join(format!("prw-check-handover-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let home = dir.join("home");
+    let conv_id = "conv-agy-limit-1";
+    let log_dir = home
+        .join(".gemini/antigravity-cli/brain")
+        .join(conv_id)
+        .join(".system_generated/logs");
+    std::fs::create_dir_all(&log_dir).unwrap();
+    std::fs::write(
+        log_dir.join("transcript_full.jsonl"),
+        r#"{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"ERROR","error":"RESOURCE_EXHAUSTED: quota exceeded","created_at":"2026-12-04T23:26:51Z","content":""}"#,
+    )
+    .unwrap();
+
+    let state_dir = StateDir::new(dir.join("state"));
+    std::fs::create_dir_all(&state_dir).unwrap();
+    std::fs::write(
+        state_dir.config(),
+        r#"{"sessions":{"cli":"agy","usage_fallback":false}}"#,
+    )
+    .unwrap();
+    let mut conn = prw_core::store::open(&state_dir.db()).unwrap();
+    let session = prw_sessions::record::Record {
+        id: "PRJ-7-build".into(),
+        kind: prw_core::session::Kind::Build,
+        key: "PRJ-7".into(),
+        job: "build".into(),
+        claude: conv_id.into(),
+        state: "working".into(),
+        cli: prw_core::cli::Cli::Agy,
+        folder: dir.display().to_string(),
+        ..prw_sessions::record::Record::default()
+    };
+    prw_sessions::record::Record::claim(&mut conn, &session, false).unwrap();
+
+    let prev_home = std::env::var_os("HOME");
+    std::env::set_var("HOME", &home);
+
+    let lines = Check::handover_limited(&state_dir, &mut conn, 1_000_000);
+
+    match prev_home {
+        Some(v) => std::env::set_var("HOME", v),
+        None => std::env::remove_var("HOME"),
+    }
+
+    assert!(lines.is_empty(), "{lines:?}");
+    assert_eq!(
+        prw_core::keep::Keep::on(&conn)
+            .note_get("plan-until", "agy")
+            .unwrap(),
+        None
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

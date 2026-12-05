@@ -1,4 +1,5 @@
 use prw_core::claudelink::ClaudeLink;
+use prw_core::config::Settings;
 use prw_core::notifier::Notifier;
 use prw_core::prkey::PrKey;
 use prw_core::programs::Programs;
@@ -133,22 +134,97 @@ impl<'a> Start<'a> {
             .replace("{number}", number)
     }
 
+    #[cfg(test)]
     pub fn holds_for(
         &self,
         ctx: &mut Ctx,
         rules: &Rules,
         entry: &Entry,
     ) -> Result<Vec<Hold>, Failure> {
+        self.holds_for_pr(ctx, rules, entry, "", "")
+    }
+
+    pub fn holds_for_pr(
+        &self,
+        ctx: &mut Ctx,
+        rules: &Rules,
+        entry: &Entry,
+        repo: &str,
+        author: &str,
+    ) -> Result<Vec<Hold>, Failure> {
         let mut holds = Vec::new();
         let now = ctx.now;
+        let settings = Settings::of(self.state_dir);
+        let pick = prw_core::cli::pick::Pick::for_state(
+            self.state_dir,
+            &settings,
+            repo,
+            author,
+            Kind::Review,
+        );
+        let cli = pick.cli;
+        let model = if pick.model.is_empty() {
+            settings.model_of("full").0
+        } else {
+            pick.model
+        };
         let hold = |reason: &str, until| Hold {
             reason: reason.into(),
             since: now,
             until: Some(until),
             limit: None,
         };
-        if let Some(reset) = PlanLimit::until(ctx.conn, now)? {
-            holds.push(hold("plan", reset));
+        let other_ready = |ctx: &mut Ctx, passes: &[prw_usage::Pass]| -> Result<bool, Failure> {
+            if !prw_core::cli::Cli::usage_fallback(&settings) {
+                return Ok(false);
+            }
+            let other = cli.other();
+            if prw_core::claudenet::ClaudeNet::new(self.state_dir)
+                .login_state_for(other)
+                .is_some()
+            {
+                return Ok(false);
+            }
+            if PlanLimit::until(ctx.conn, other, now)?.is_some() {
+                return Ok(false);
+            }
+            if other.provider().has_local_usage_hold() {
+                if prw_usage::hold::Hold::new(self.state_dir, self.link, self.notifier)
+                    .check(ctx.conn, "review", ctx.now, passes)?
+                    .is_some()
+                {
+                    return Ok(false);
+                }
+            } else {
+                let fallback_model = settings.model_of("full").0;
+                if prw_sessions::handover::Handover::agy_out_until(
+                    self.state_dir,
+                    &fallback_model,
+                    now,
+                )
+                .is_some()
+                {
+                    return Ok(false);
+                }
+            }
+            Ok(true)
+        };
+        let passes = prw_sessions::usage::SessionUsage::passes(ctx.conn)?;
+        let mut plan_held = false;
+        if let Some(reset) = PlanLimit::until(ctx.conn, cli, now)? {
+            if !other_ready(ctx, &passes)? {
+                holds.push(hold("plan", reset));
+                plan_held = true;
+            }
+        }
+        if !plan_held && !cli.provider().has_local_usage_hold() {
+            if let Some(reset) =
+                prw_sessions::handover::Handover::agy_out_until(self.state_dir, &model, now)
+            {
+                if !other_ready(ctx, &passes)? {
+                    holds.push(hold("plan", reset));
+                }
+            }
         }
         if entry.asked.is_none() {
             if let Some(begins) = Day::hours_begin(rules.hours, ctx.now) {
@@ -163,14 +239,17 @@ impl<'a> Start<'a> {
                 holds.push(hold("limit", Day::midnight(ctx.now)));
             }
         }
-        let passes = prw_sessions::usage::SessionUsage::passes(ctx.conn)?;
-        if let Some(held) = prw_usage::hold::Hold::new(self.state_dir, self.link, self.notifier)
-            .check(ctx.conn, "review", ctx.now, &passes)?
-        {
-            holds.push(Hold {
-                limit: Some(held.limit.into()),
-                ..hold("usage", held.until)
-            });
+        if cli.provider().has_local_usage_hold() {
+            if let Some(held) = prw_usage::hold::Hold::new(self.state_dir, self.link, self.notifier)
+                .check(ctx.conn, "review", ctx.now, &passes)?
+            {
+                if !other_ready(ctx, &passes)? {
+                    holds.push(Hold {
+                        limit: Some(held.limit.into()),
+                        ..hold("usage", held.until)
+                    });
+                }
+            }
         }
         Ok(holds)
     }
@@ -358,7 +437,12 @@ impl<'a> Start<'a> {
             if !rules.background && entry.asked.is_none() {
                 continue;
             }
-            let holds = self.holds_for(ctx, &rules, entry)?;
+            let repo = key
+                .parse::<PrKey>()
+                .map(|pr_key| pr_key.repo().to_string())
+                .unwrap_or_default();
+            let author = ctx.picture(&key).map(|p| p.author).unwrap_or_default();
+            let holds = self.holds_for_pr(ctx, &rules, entry, &repo, &author)?;
             Hold::put(ctx.conn, &key, holds.clone())?;
             let workers = free.entry(Self::queue_of(ctx, &key)).or_default();
             let has = working.contains(&key);

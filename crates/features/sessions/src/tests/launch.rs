@@ -171,10 +171,7 @@ fn a_session_s_environment_names_its_kind() {
 
 #[test]
 fn a_launch_whose_plugin_folder_lacks_its_first_skill_fails_and_starts_no_session() {
-    std::env::set_var("PRW_RELEASE_DIR", "/prw-no-such-release-folder");
-    let dir = std::env::temp_dir().join(format!("prw-skill-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let state = StateDir::new(dir.to_str().unwrap());
+    let world = SessionWorld::new("no-first-skill");
     let session = Record::default();
     let (sessions, programs, claude, notifier) = (
         MockSessions::new(),
@@ -182,15 +179,14 @@ fn a_launch_whose_plugin_folder_lacks_its_first_skill_fails_and_starts_no_sessio
         MockClaudeLink::new(),
         MockNotifier::new(),
     );
-    let launcher = Launcher::of(&state, &sessions, &programs, &claude, &notifier, None);
+    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier, None);
     let missing = launcher.first_skill_loads(Kind::Fix, &session);
     assert!(matches!(missing, Err(Error::SkillMissing(name)) if name == "prw:prw-pr-fix"));
-    let skill = state.session_skills().join("skills/prw-pr-fix");
+    let skill = world.state.session_skills().join("skills/prw-pr-fix");
     std::fs::create_dir_all(&skill).unwrap();
     std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-fix\n---\nbody\n").unwrap();
     assert!(launcher.first_skill_loads(Kind::Fix, &session).is_ok());
     assert!(launcher.first_skill_loads(Kind::Review, &session).is_ok());
-    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 fn job_of(kind: Kind, ticket: &'static str, pr: &'static str) -> Job<'static> {
@@ -411,6 +407,7 @@ fn a_session_links_a_missing_session_only_skill_from_release_and_starts() {
     let job = Job {
         kind: Kind::Local,
         repo: "orders",
+        author: "",
         pr: "",
         ticket: "PRJ-1",
         folder: Some(work_dir),
@@ -440,6 +437,7 @@ fn a_session_whose_release_lacks_its_session_only_skill_still_returns_skill_miss
     let job = Job {
         kind: Kind::Local,
         repo: "orders",
+        author: "",
         pr: "",
         ticket: "PRJ-1",
         folder: Some(work_dir),
@@ -713,6 +711,157 @@ fn session_resumes_on_recorded_cli_after_pick_changes() {
 }
 
 #[test]
+fn start_resolves_provider_from_signed_in_state_and_records_signed_out_rule_reason() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let world = SessionWorld::new("signed-in-resolve");
+    let bin = world.dir.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let fake_agy = bin.join("agy");
+    std::fs::write(&fake_agy, "#!/bin/sh\necho 'Gemini 4 Neon'\n").unwrap();
+    std::fs::set_permissions(&fake_agy, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    let prev_path = std::env::var_os("PATH");
+    let prev_places = std::env::var_os("PRW_PLACES");
+    std::env::set_var("PATH", &bin);
+    std::env::set_var("PRW_PLACES", &bin);
+    prw_core::claudenet::ClaudeNet::clear_cache();
+
+    let mut sessions = MockSessions::new();
+    sessions
+        .expect_start()
+        .times(2)
+        .returning(|_, _, _, _| Ok(()));
+    let programs = MockPrograms::new();
+    let launcher = Launcher::of(&world.state, &sessions, &programs);
+
+    let work_dir = world.dir.join("work");
+    let job = Job {
+        kind: Kind::Review,
+        repo: "orders",
+        author: "alice",
+        pr: "301",
+        ticket: "",
+        folder: Some(work_dir.clone()),
+        input: "review",
+        short: false,
+        pass: Pass::Full,
+    };
+    let Started::Started(id) = launcher.start(&job).unwrap() else {
+        panic!("expected started");
+    };
+    let mut conn = store::open(&world.state.db()).unwrap();
+    let rec = Record::get(&conn, &id).unwrap().unwrap();
+    assert_eq!(rec.cli, Cli::Agy);
+    Record::set_state(&mut conn, &id, Session::Ended).unwrap();
+
+    let fake_claude = bin.join("claude");
+    std::fs::write(&fake_claude, "#!/bin/sh\necho '{\"loggedIn\":true}'\n").unwrap();
+    std::fs::set_permissions(&fake_claude, std::fs::Permissions::from_mode(0o755)).unwrap();
+    std::fs::write(&fake_agy, "#!/bin/sh\necho 'unauthenticated' >&2\nexit 1\n").unwrap();
+    std::fs::write(
+        world.state.config(),
+        r#"{"sessions":{"cli":"claude","provider_rules":[{"repo":"orders","author":"any","session":"any","cli":"agy","model":"","effort":""}]}}"#,
+    )
+    .unwrap();
+    prw_core::claudenet::ClaudeNet::clear_cache();
+
+    let job2 = Job {
+        kind: Kind::Review,
+        repo: "orders",
+        author: "alice",
+        pr: "302",
+        ticket: "",
+        folder: Some(work_dir),
+        input: "review",
+        short: false,
+        pass: Pass::Full,
+    };
+    let Started::Started(id2) = launcher.start(&job2).unwrap() else {
+        panic!("expected started");
+    };
+    let rec2 = Record::get(&conn, &id2).unwrap().unwrap();
+    assert_eq!(rec2.cli, Cli::Claude);
+    assert!(
+        rec2.cli_why.contains("Antigravity is signed out"),
+        "{}",
+        rec2.cli_why
+    );
+
+    match prev_path {
+        Some(v) => std::env::set_var("PATH", v),
+        None => std::env::remove_var("PATH"),
+    }
+    match prev_places {
+        Some(v) => std::env::set_var("PRW_PLACES", v),
+        None => std::env::remove_var("PRW_PLACES"),
+    }
+    prw_core::claudenet::ClaudeNet::clear_cache();
+}
+
+#[test]
+fn continue_from_returns_existing_live_session_without_relaunching_or_removing() {
+    let world = SessionWorld::new("continue-idempotent");
+    let mut conn = store::open(&world.state.db()).unwrap();
+    let prior = Record {
+        id: "PRJ-9-build".into(),
+        kind: Kind::Build,
+        key: "PRJ-9".into(),
+        job: "build".into(),
+        state: "ended".into(),
+        cli: Cli::Claude,
+        folder: world.dir.join("work").display().to_string(),
+        ..Record::default()
+    };
+    let existing = Record {
+        id: "PRJ-9-build-agy".into(),
+        kind: Kind::Build,
+        key: "PRJ-9".into(),
+        job: "build".into(),
+        state: "working".into(),
+        cli: Cli::Agy,
+        continued_from: prior.id.clone(),
+        folder: prior.folder.clone(),
+        ..Record::default()
+    };
+    assert_eq!(
+        Record::claim(&mut conn, &existing, false).unwrap(),
+        Claim::Placed(existing.id.clone())
+    );
+    Record::set_state(&mut conn, &existing.id, Session::Working).unwrap();
+
+    let empty_bin = world.dir.join("empty-bin");
+    std::fs::create_dir_all(&empty_bin).unwrap();
+    let prev_path = std::env::var_os("PATH");
+    let prev_places = std::env::var_os("PRW_PLACES");
+    std::env::set_var("PATH", &empty_bin);
+    std::env::set_var("PRW_PLACES", &empty_bin);
+
+    let mut sessions = MockSessions::new();
+    sessions.expect_start().times(0);
+    let programs = MockPrograms::new();
+    let launcher = Launcher::of(&world.state, &sessions, &programs);
+
+    let returned = launcher
+        .continue_from(&mut conn, &prior, Cli::Agy, "go on")
+        .expect("idempotent return of live continuation");
+    assert_eq!(returned, existing.id);
+    let still_there = Record::get(&conn, &existing.id)
+        .unwrap()
+        .expect("live session record preserved");
+    assert_eq!(still_there.state, "working");
+
+    match prev_path {
+        Some(v) => std::env::set_var("PATH", v),
+        None => std::env::remove_var("PATH"),
+    }
+    match prev_places {
+        Some(v) => std::env::set_var("PRW_PLACES", v),
+        None => std::env::remove_var("PRW_PLACES"),
+    }
+}
+
+#[test]
 fn resuming_an_orchestrator_rule_session_keeps_model_settings_and_guard_flag() {
     use std::os::unix::fs::PermissionsExt;
 
@@ -810,6 +959,151 @@ fn resuming_an_orchestrator_rule_session_keeps_model_settings_and_guard_flag() {
     assert!(
         hooks.contains(r#"\"orchestrator\":true"#) || hooks.contains("\"orchestrator\":true"),
         "guard lost orchestrator flag on resume: {hooks}"
+    );
+
+    match prev_path {
+        Some(v) => std::env::set_var("PATH", v),
+        None => std::env::remove_var("PATH"),
+    }
+    match prev_places {
+        Some(v) => std::env::set_var("PRW_PLACES", v),
+        None => std::env::remove_var("PRW_PLACES"),
+    }
+    prw_core::claudenet::ClaudeNet::clear_cache();
+}
+
+#[test]
+fn start_from_applies_build_provider_rule_model_effort_and_fallback() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let world = SessionWorld::new("start-from-rules");
+    let bin = world.dir.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let fake_agy = bin.join("agy");
+    std::fs::write(
+        &fake_agy,
+        "#!/bin/sh\nif [ \"$1\" = \"usage\" ]; then\n  echo '{\"command\":{\"data\":{\"groups\":[{\"name\":\"Gemini Models\",\"description\":\"\",\"buckets\":[{\"id\":\"g-5h\",\"name\":\"5h\",\"window\":\"5h\",\"remaining_fraction\":0.9,\"reset_time\":\"\"}]}]}}}'\nelse\n  echo 'gemini-pro-orchestrator-neon  Orchestrator (Neon)'\nfi\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&fake_agy, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let fake_claude = bin.join("claude");
+    std::fs::write(&fake_claude, "#!/bin/sh\necho '{\"loggedIn\":true}'\n").unwrap();
+    std::fs::set_permissions(&fake_claude, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    for path in [
+        world.state.join("skills/prw-pr-implement"),
+        world.state.session_skills().join("skills/prw-pr-implement"),
+    ] {
+        std::fs::create_dir_all(&path).unwrap();
+        std::fs::write(
+            path.join("SKILL.md"),
+            "---\nname: prw-pr-implement\n---\nbody\n",
+        )
+        .unwrap();
+    }
+
+    let prev_path = std::env::var_os("PATH");
+    let prev_places = std::env::var_os("PRW_PLACES");
+    std::env::set_var("PATH", &bin);
+    std::env::set_var("PRW_PLACES", &bin);
+    prw_core::claudenet::ClaudeNet::clear_cache();
+
+    let mut conn = store::open(&world.state.db()).unwrap();
+    let plan = Record {
+        id: "SHOP-10-orders-plan".into(),
+        kind: Kind::Plan,
+        key: "SHOP-10".into(),
+        job: "plan".into(),
+        claude: "plan-conv-1".into(),
+        state: "ended".into(),
+        cli: Cli::Claude,
+        folder: world.dir.join("work").display().to_string(),
+        ..Record::default()
+    };
+    Record::claim(&mut conn, &plan, false).unwrap();
+    Record::set_state(&mut conn, &plan.id, Session::Ended).unwrap();
+
+    std::fs::write(
+        world.state.config(),
+        r#"{"sessions":{"cli":"claude","provider_rules":[{"repo":"any","author":"any","session":"build","cli":"agy","model":"gemini-pro-orchestrator-neon","effort":"xhigh"}]}}"#,
+    )
+    .unwrap();
+
+    let captured: std::sync::Arc<std::sync::Mutex<Vec<Vec<String>>>> =
+        std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let cap_clone = std::sync::Arc::clone(&captured);
+    let mut sessions = MockSessions::new();
+    sessions.expect_list().returning(Vec::new);
+    sessions
+        .expect_start()
+        .times(2)
+        .returning(move |_, _, _, cmd| {
+            cap_clone.lock().unwrap().push(cmd.to_vec());
+            Ok(())
+        });
+    let programs = MockPrograms::new();
+    let launcher = Launcher::of(&world.state, &sessions, &programs);
+
+    let work_dir = world.dir.join("work");
+    std::fs::create_dir_all(&work_dir).unwrap();
+    let job = Job {
+        kind: Kind::Build,
+        repo: "orders",
+        author: "",
+        pr: "",
+        ticket: "SHOP-10",
+        folder: Some(work_dir.clone()),
+        input: "build it",
+        short: false,
+        pass: Pass::Full,
+    };
+    let Started::Started(build_id) = launcher.start_from(&job, &plan.claude).unwrap() else {
+        panic!("expected started");
+    };
+    let build_rec = Record::get(&conn, &build_id).unwrap().unwrap();
+    assert_eq!(build_rec.cli, Cli::Agy);
+    assert_ne!(build_rec.claude, plan.claude);
+    Record::set_state(&mut conn, &build_id, Session::Ended).unwrap();
+
+    std::fs::write(
+        world.state.config(),
+        r#"{"sessions":{"cli":"claude","usage_fallback":true}}"#,
+    )
+    .unwrap();
+    prw_core::keep::Keep::on(&conn)
+        .note_put("plan-until", "claude", &(clock::now() + 3600).to_string())
+        .unwrap();
+    let job2 = Job {
+        kind: Kind::Build,
+        repo: "orders",
+        author: "",
+        pr: "",
+        ticket: "SHOP-11",
+        folder: Some(work_dir),
+        input: "build it",
+        short: false,
+        pass: Pass::Full,
+    };
+    let Started::Started(fallback_id) = launcher.start_from(&job2, &plan.claude).unwrap() else {
+        panic!("expected fallback started");
+    };
+    let fallback_rec = Record::get(&conn, &fallback_id).unwrap().unwrap();
+    assert_eq!(fallback_rec.cli, Cli::Agy);
+    assert!(
+        fallback_rec
+            .cli_why
+            .contains("Claude Code reached its usage limit"),
+        "{}",
+        fallback_rec.cli_why
+    );
+
+    let cmds = captured.lock().unwrap();
+    assert!(
+        cmds[0]
+            .windows(2)
+            .any(|w| w == ["--model", "gemini-pro-orchestrator-neon"]),
+        "{:?}",
+        cmds[0]
     );
 
     match prev_path {

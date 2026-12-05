@@ -1,6 +1,7 @@
 use crate::Error;
 use prw_core::check::Round;
 use prw_core::claudelink::ClaudeLink;
+use prw_core::cli::Cli;
 use prw_core::notifier::Notifier;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
@@ -22,6 +23,7 @@ impl SessionUsage {
             .map(|session| Pass {
                 kind: session.kind.word().into(),
                 claude: session.claude,
+                cli: session.cli,
                 began: session.since,
                 live: session.state != "ended",
                 ended: (session.state == "ended" && session.event == "end")
@@ -42,11 +44,15 @@ impl SessionUsage {
     pub fn held(
         conn: &mut Connection,
         state_dir: &StateDir,
+        cli: Cli,
         kind: Kind,
         now: i64,
         claude: &dyn ClaudeLink,
         notifier: &dyn Notifier,
     ) -> Result<Option<String>, Error> {
+        if !cli.provider().has_local_usage_hold() {
+            return Ok(None);
+        }
         let passes = Self::passes(conn)?;
         let held = Hold::new(state_dir, claude, notifier).check(conn, kind.word(), now, &passes)?;
         Ok(held.map(|held| held.refusal(now)))

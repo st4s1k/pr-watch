@@ -1,5 +1,7 @@
 use num_traits::ToPrimitive;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+
+use prw_core::cli::Cli;
 
 use prw_core::keep;
 use prw_core::store::Connection;
@@ -39,6 +41,7 @@ impl Span {
 pub struct Pass {
     pub kind: String,
     pub claude: String,
+    pub cli: Cli,
     pub began: i64,
     pub live: bool,
     pub ended: Option<i64>,
@@ -105,11 +108,21 @@ impl Passes {
         Passes(
             passes
                 .iter()
+                .filter(|pass| pass.cli == Cli::Claude)
                 .filter_map(|pass| {
                     Some((pass.clone(), units::log_in(&logs, &pass.claude)?.clone()))
                 })
                 .collect(),
         )
+    }
+
+    pub fn agy_units_since(passes: &[Pass], since: i64) -> f64 {
+        passes
+            .iter()
+            .filter(|pass| pass.cli == Cli::Agy)
+            .filter_map(|pass| Cli::Agy.conversation_log(Path::new(""), &pass.claude))
+            .map(|path| units::since_for(Cli::Agy, &path, since))
+            .sum()
     }
 
     fn used(&self, since: i64) -> impl Iterator<Item = (&Pass, f64)> {

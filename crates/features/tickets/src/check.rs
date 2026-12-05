@@ -6,17 +6,21 @@ use prw_core::git::Git;
 use prw_core::jira::Fail;
 use prw_core::jirarest::JiraRest;
 use prw_core::notifier::Notifier;
-use prw_core::programs::Programs;
+use prw_core::programs::{HostPrograms, Programs};
 use prw_core::prreads::PrReads;
 use prw_core::reach::says_network;
+use prw_core::session::sessionhost::SessionHost;
+use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
-use prw_core::{clock, log};
+use prw_core::{clock, keep, log};
 use prw_errors::Report;
 use prw_pr::check::JiraStep;
+use prw_sessions::handover::Handover;
 use prw_sessions::keys::Keys;
+use prw_sessions::record::Record;
 use serde_json::Value;
 
 use crate::auto::Auto;
@@ -160,6 +164,7 @@ impl Check<'_> {
         lines.extend(Moves { state_dir }.follow(reg, conn, jira, &claims, &data, now));
         lines.extend(Auto { state_dir }.follow(reg, conn, &run, &data, now));
         lines.extend(Ended { state_dir }.follow(conn, &run, &data, now));
+        lines.extend(Self::handover_limited(state_dir, conn, now));
         lines.extend(
             Parts {
                 state_dir,
@@ -228,6 +233,39 @@ impl Check<'_> {
             lines: lines.into_iter().map(|line| (line, false)).collect(),
             seconds: clock::elapsed(began),
         }
+    }
+
+    fn handover_limited(state_dir: &StateDir, conn: &mut Connection, now: i64) -> Vec<String> {
+        let mut lines = Vec::new();
+        let live: Vec<Record> = Record::live(conn)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|one| matches!(one.kind, Kind::Plan | Kind::Build | Kind::Local))
+            .collect();
+        let host = SessionHost::new(state_dir);
+        for session in live {
+            let Some(said) = Handover::log_hit_limit(&session) else {
+                continue;
+            };
+            if let Ok(Some(next_id)) =
+                Handover::continue_on_other(state_dir, &host, &HostPrograms, conn, &session, now)
+            {
+                let reset = now + 3600;
+                let _ = keep::Keep::on(conn).note_put(
+                    "plan-until",
+                    session.cli.word(),
+                    &reset.to_string(),
+                );
+                let line = format!(
+                    "{}: {} hit its limit ({said}), continued as {next_id}",
+                    session.key,
+                    session.cli.name()
+                );
+                log::action(&line);
+                lines.push(line);
+            }
+        }
+        lines
     }
 
     pub fn opened(&self, conn: &mut Connection, jira: Result<&dyn JiraRest, &Fail>) {

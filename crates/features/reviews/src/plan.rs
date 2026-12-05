@@ -6,13 +6,16 @@ use prw_core::cli::Cli;
 use prw_core::clock::{self, Civil};
 use prw_core::fable::{self, Fable};
 use prw_core::pass::PassEvent;
+use prw_core::programs::HostPrograms;
+use prw_core::session::sessionhost::SessionHost;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Who;
 use prw_core::wire::Failure;
-use prw_core::{door, keep};
+use prw_core::{door, keep, log};
 use prw_errors::Report;
 use prw_pr::engine::Ctx;
+use prw_sessions::handover::Handover;
 use prw_sessions::record::Record;
 
 use crate::holds::Hold;
@@ -38,9 +41,19 @@ const MONTHS: [&str; 12] = [
 pub struct PlanLimit;
 
 impl PlanLimit {
-    pub fn until(conn: &Connection, now: i64) -> Result<Option<i64>, Failure> {
-        Ok(keep::Keep::on(conn)
-            .note_get(HOLD, "all")?
+    fn source(cli: Cli) -> String {
+        cli.provider().log_source(SOURCE)
+    }
+
+    pub fn until(conn: &Connection, cli: Cli, now: i64) -> Result<Option<i64>, Failure> {
+        let keep = keep::Keep::on(conn);
+        let kept = keep.note_get(HOLD, cli.word())?.or_else(|| {
+            cli.provider()
+                .has_local_usage_hold()
+                .then(|| keep.note_get(HOLD, "all").ok().flatten())
+                .flatten()
+        });
+        Ok(kept
             .and_then(|text| text.parse::<i64>().ok())
             .filter(|until| *until > now))
     }
@@ -85,40 +98,37 @@ impl PlanLimit {
         })
     }
 
-    fn agy_limit(text: &str) -> bool {
-        let lower = text.to_lowercase();
-        lower.contains("resource_exhausted")
-            || lower.contains("quota exceeded")
-            || lower.contains("rate limit")
-    }
-
-    #[cfg(test)]
-    pub fn in_log(path: &Path) -> Option<(String, Option<i64>)> {
-        Self::in_log_for(Cli::Claude, path)
+    pub fn on_screen_for(cli: Cli, lines: &[String]) -> Option<String> {
+        if let Some(said) = Self::on_screen(lines) {
+            return Some(said);
+        }
+        let shown: Vec<&str> = lines
+            .iter()
+            .map(|line| line.trim())
+            .filter(|line| !line.is_empty())
+            .collect();
+        let from = shown.len().saturating_sub(LAST_LINES);
+        shown[from..].iter().rev().find_map(|line| {
+            let said = line.trim_start_matches('⎿').trim().replace('’', "'");
+            cli.provider().is_limit_text(&said).then_some(said)
+        })
     }
 
     pub fn in_log_for(cli: Cli, path: &Path) -> Option<(String, Option<i64>)> {
         let entries = SessionLog::at(cli, path).tail_entries(TAIL);
+        let provider = cli.provider();
         for entry in entries.into_iter().rev() {
-            if !matches!(entry.who, LogWho::Model | LogWho::User) {
+            if entry.who == LogWho::Other
+                && !(provider.log_includes_other_api_error() && entry.api_error)
+            {
                 continue;
             }
             let said = if entry.text.is_empty() {
-                entry.error_code.clone()
+                entry.error_code.trim().to_string()
             } else {
-                entry.text
+                entry.text.trim().to_string()
             };
-            let limit = match cli {
-                Cli::Claude => {
-                    entry.api_error && (entry.error_code == "rate_limit" || Self::says(&said))
-                }
-                Cli::Agy => {
-                    entry.api_error
-                        && (entry.error_code == "rate_limit"
-                            || Self::says(&said)
-                            || Self::agy_limit(&said))
-                }
-            };
+            let limit = provider.is_plan_limit_error(&entry, Self::says(&said));
             return limit.then_some((said, entry.at));
         }
         None
@@ -203,7 +213,7 @@ impl PlanLimit {
         ctx: &Ctx,
         screen: &Screen,
         key: &str,
-    ) -> Result<Option<(String, Option<i64>)>, Failure> {
+    ) -> Result<Option<(Record, String, Option<i64>)>, Failure> {
         let Some(session) = ReviewPass::of(key)
             .session(ctx)?
             .and_then(|id| Record::get(ctx.conn, &id).ok().flatten())
@@ -213,10 +223,11 @@ impl PlanLimit {
         };
         if let Some(log) = SessionLog::of(session.cli, Path::new(&session.folder), &session.claude)
         {
-            return Ok(Self::in_log_for(session.cli, log.path()));
+            return Ok(Self::in_log_for(session.cli, log.path())
+                .map(|(said, written)| (session, said, written)));
         }
         let lines = screen.lines(&session.id);
-        Ok(Self::on_screen(&lines).map(|said| (said, None)))
+        Ok(Self::on_screen_for(session.cli, &lines).map(|said| (session, said, None)))
     }
 
     pub fn run(
@@ -225,32 +236,67 @@ impl PlanLimit {
         screen: &Screen,
         hung: &Hung,
     ) -> Result<(), Failure> {
-        if keep::Keep::on(ctx.conn).note_get(HOLD, "all")?.is_some()
-            && Self::until(ctx.conn, ctx.now)?.is_none()
-        {
-            keep::Keep::on(ctx.conn).note_del(HOLD, "all")?;
-            prw_errors::Record::recovered(state_dir, SOURCE);
+        for cli in Cli::ALL {
+            let legacy = cli.provider().has_local_usage_hold()
+                && keep::Keep::on(ctx.conn).note_get(HOLD, "all")?.is_some();
+            let has_own = keep::Keep::on(ctx.conn)
+                .note_get(HOLD, cli.word())?
+                .is_some();
+            if (has_own || legacy) && Self::until(ctx.conn, cli, ctx.now)?.is_none() {
+                keep::Keep::on(ctx.conn).note_del(HOLD, cli.word())?;
+                if legacy {
+                    keep::Keep::on(ctx.conn).note_del(HOLD, "all")?;
+                }
+                prw_errors::Record::recovered(state_dir, &Self::source(cli));
+            }
         }
         for key in ReviewPass::keys_in(ctx, "running")? {
-            let Some((said, written)) = Self::met(ctx, screen, &key)? else {
+            let Some((session, said, written)) = Self::met(ctx, screen, &key)? else {
                 continue;
             };
             let reset = Self::reset_at(&said, written.unwrap_or(ctx.now));
-            if fable::is_fable(&said) {
+            if session.cli.claude_model_rules() && fable::is_fable(&said) {
                 Fable::mark(ctx.conn, reset)?;
             } else {
-                Self::hold(ctx, state_dir, &said, reset)?;
+                Self::hold(ctx, state_dir, session.cli, &said, reset)?;
+            }
+            let host = SessionHost::new(state_dir);
+            if let Ok(Some(next_id)) = Handover::continue_on_other(
+                state_dir,
+                &host,
+                &HostPrograms,
+                ctx.conn,
+                &session,
+                ctx.now,
+            ) {
+                ReviewPass::of(&key).set_session(ctx, &next_id)?;
+                log::action(&format!(
+                    "{key}: {} hit its limit, continued as {next_id}",
+                    session.cli.name()
+                ));
+                continue;
             }
             Self::stop(ctx, hung, &key, reset)?;
         }
         Ok(())
     }
 
-    fn hold(ctx: &mut Ctx, state_dir: &StateDir, said: &str, reset: i64) -> Result<(), Failure> {
-        let kept = keep::Keep::on(ctx.conn).note_get(HOLD, "all")?;
+    fn hold(
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        cli: Cli,
+        said: &str,
+        reset: i64,
+    ) -> Result<(), Failure> {
+        let kept = keep::Keep::on(ctx.conn).note_get(HOLD, cli.word())?;
         if reset > ctx.now && kept.as_deref() != Some(reset.to_string().as_str()) {
-            keep::Keep::on(ctx.conn).note_put(HOLD, "all", &reset.to_string())?;
-            let mut error = Report::new(SOURCE, "warning", "Claude's plan limit is reached");
+            keep::Keep::on(ctx.conn).note_put(HOLD, cli.word(), &reset.to_string())?;
+            let source = Self::source(cli);
+            let mut error = Report::new(
+                &source,
+                "warning",
+                &format!("{}'s plan limit is reached", cli.name()),
+            );
             error.detail = Some(said.into());
             error.fix_hint = Some(format!(
                 "Reviews go on by themselves after {}.",

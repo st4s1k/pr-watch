@@ -134,34 +134,16 @@ impl<'a> Start<'a> {
             .replace("{number}", number)
     }
 
-    #[cfg(test)]
     pub fn holds_for(
         &self,
         ctx: &mut Ctx,
         rules: &Rules,
         entry: &Entry,
     ) -> Result<Vec<Hold>, Failure> {
-        self.holds_for_pr(ctx, rules, entry, "", "")
-    }
-
-    pub fn holds_for_pr(
-        &self,
-        ctx: &mut Ctx,
-        rules: &Rules,
-        entry: &Entry,
-        repo: &str,
-        author: &str,
-    ) -> Result<Vec<Hold>, Failure> {
         let mut holds = Vec::new();
         let now = ctx.now;
         let settings = Settings::of(self.state_dir);
-        let pick = prw_core::cli::pick::Pick::for_state(
-            self.state_dir,
-            &settings,
-            repo,
-            author,
-            Kind::Review,
-        );
+        let pick = prw_core::cli::pick::Pick::for_state(self.state_dir, &settings, Kind::Review);
         let cli = pick.cli;
         let model = if pick.model.is_empty() {
             settings.model_of("full").0
@@ -330,7 +312,6 @@ impl<'a> Start<'a> {
             kind: Kind::Review,
             repo,
             pr: &number,
-            author: &picture.author,
             ticket: if picture.mine { &picture.ticket } else { "" },
             folder: None,
             input: &words,
@@ -437,12 +418,7 @@ impl<'a> Start<'a> {
             if !rules.background && entry.asked.is_none() {
                 continue;
             }
-            let repo = key
-                .parse::<PrKey>()
-                .map(|pr_key| pr_key.repo().to_string())
-                .unwrap_or_default();
-            let author = ctx.picture(&key).map(|p| p.author).unwrap_or_default();
-            let holds = self.holds_for_pr(ctx, &rules, entry, &repo, &author)?;
+            let holds = self.holds_for(ctx, &rules, entry)?;
             Hold::put(ctx.conn, &key, holds.clone())?;
             let workers = free.entry(Self::queue_of(ctx, &key)).or_default();
             let has = working.contains(&key);

@@ -39,21 +39,11 @@ Jira site: {site}; team: {team}; repos: {repos}.\n{extra}";
 pub(crate) struct Context<'a> {
     state_dir: &'a StateDir,
     chat: &'a Chat,
-    repo: &'a str,
 }
 
 impl<'a> Context<'a> {
     pub(crate) fn of(state_dir: &'a StateDir, chat: &'a Chat) -> Self {
-        Self {
-            state_dir,
-            chat,
-            repo: "",
-        }
-    }
-
-    #[must_use]
-    pub(crate) fn for_repo(self, repo: &'a str) -> Self {
-        Self { repo, ..self }
+        Self { state_dir, chat }
     }
 
     fn so_far(messages: &[Value]) -> String {
@@ -131,17 +121,7 @@ impl<'a> Context<'a> {
         let about = chat.args["about"].as_str().map_or(String::new(), |about| {
             format!("What it is about: {about}\n")
         });
-        let repo = if !self.repo.is_empty() {
-            self.repo
-        } else if let Some(repo) = chat.args["repo"].as_str() {
-            repo
-        } else {
-            chat.args["pr"]
-                .as_str()
-                .and_then(|pr| pr.split_once('#').map(|(repo, _)| repo))
-                .unwrap_or("")
-        };
-        let cli = Pick::for_state(self.state_dir, &settings, repo, "", Kind::Chat)
+        let cli = Pick::for_state(self.state_dir, &settings, Kind::Chat)
             .cli
             .name();
         let first = format!("{ONLY_THE_CHAT}{THE_CHAT}")

@@ -11,7 +11,6 @@ fn session_id(kind: Kind, ticket: &str, repo: &str, pr: &str) -> String {
         kind,
         repo,
         pr,
-        author: "",
         ticket,
         folder: None,
         input: "",

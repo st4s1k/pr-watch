@@ -40,7 +40,6 @@ fn review_job() -> Job<'static> {
         kind: Kind::Review,
         repo: "orders",
         pr: "12",
-        author: "",
         ticket: "",
         folder: None,
         input: "review this",

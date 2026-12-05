@@ -290,7 +290,7 @@ fn triage_applies_plan_rule_model_effort_and_falls_back_on_usage_hold() {
 
     fs::write(
         state_dir.config(),
-        r#"{"sessions":{"cli":"claude","usage_fallback":true,"provider_rules":[{"repo":"any","author":"any","session":"plan","cli":"claude","model":"fable","effort":"high"}]}}"#,
+        r#"{"sessions":{"cli":"claude","usage_fallback":true,"provider_rules":[{"session":"plan","cli":"claude","model":"fable","effort":"high"}]}}"#,
     )
     .unwrap();
     let read = data(&[sub("PRJ-21", "")]);

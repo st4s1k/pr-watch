@@ -99,9 +99,12 @@ impl SettingsScenes {
                 Pane::Settings,
                 Worlds::both_providers,
             )
-            .after(&[Target::label("AI provider")])
-            .pressing(Target::label("+ Add rule"))
-            .shows("Repo of rule 1"),
+            .after(&[
+                Target::label("AI provider"),
+                Target::role(Role::ComboBox, "+ Add rule"),
+            ])
+            .pressing(Target::label("Review"))
+            .sends("POST /api/settings/set sessions.provider_rules"),
             Scene::of("Settings › Checking", Pane::Settings, Worlds::prs).shows("Check PRs every"),
             Scene::of("Settings › Uninstall", Pane::Settings, Worlds::prs)
                 .pressing(Target::label("Uninstall PR Watch"))

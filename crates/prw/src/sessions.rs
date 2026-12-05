@@ -107,11 +107,10 @@ impl SessionsWords<'_> {
 
     pub fn start_job(&self, kind: &str) -> Reply {
         let args = self.args;
-        let jobs = Kind::ALL.into_iter().filter(|kind| *kind != Kind::Mine);
         let kind = Kind::parse(kind)
             .filter(|kind| *kind != Kind::Mine)
             .ok_or_else(|| {
-                let names: Vec<&str> = jobs.map(Kind::word).collect();
+                let names: Vec<&str> = Kind::STARTED.into_iter().map(Kind::word).collect();
                 usage(format!(
                     "{kind} is no kind of session: {}",
                     names.join(", ")
@@ -122,7 +121,6 @@ impl SessionsWords<'_> {
             kind,
             repo: flag("--repo"),
             pr: flag("--pr"),
-            author: flag("--author"),
             ticket: flag("--ticket"),
             folder: args.flag("--folder").map(PathBuf::from),
             input: flag("--input"),

@@ -33,7 +33,6 @@ pub fn session_id(
         kind,
         repo,
         pr,
-        author: "",
         ticket,
         folder: None,
         input: "",

@@ -124,7 +124,6 @@ fn a_resumed_window_hears_only_the_job_s_words() {
         kind: Kind::Review,
         repo: "orders",
         pr: "201",
-        author: "",
         ticket: "",
         folder: None,
         input: "the news",
@@ -150,7 +149,6 @@ fn a_session_s_environment_names_its_kind() {
         kind: Kind::Review,
         repo: "r",
         pr: "",
-        author: "",
         ticket: "",
         folder: None,
         input: "",
@@ -194,7 +192,6 @@ fn job_of(kind: Kind, ticket: &'static str, pr: &'static str) -> Job<'static> {
         kind,
         repo: "orders",
         pr,
-        author: "",
         ticket,
         folder: None,
         input: "the context",
@@ -413,7 +410,6 @@ fn a_session_links_a_missing_session_only_skill_from_release_and_starts() {
     let job = Job {
         kind: Kind::Local,
         repo: "orders",
-        author: "",
         pr: "",
         ticket: "PRJ-1",
         folder: Some(work_dir),
@@ -443,7 +439,6 @@ fn a_session_whose_release_lacks_its_session_only_skill_still_returns_skill_miss
     let job = Job {
         kind: Kind::Local,
         repo: "orders",
-        author: "",
         pr: "",
         ticket: "PRJ-1",
         folder: Some(work_dir),
@@ -481,7 +476,6 @@ fn an_agy_session_links_a_missing_session_only_skill_from_release_and_starts() {
     let job = Job {
         kind: Kind::Local,
         repo: "orders",
-        author: "",
         pr: "",
         ticket: "PRJ-1",
         folder: Some(work_dir),
@@ -651,7 +645,7 @@ fn session_resumes_on_recorded_cli_after_pick_changes() {
 
     let claude_settings = Settings::from(json!({"sessions": {"cli": "claude"}}));
     let job = job_of(Kind::Review, "", "201");
-    let pick = Pick::of(&claude_settings, job.repo, job.author, job.kind);
+    let pick = Pick::of(&claude_settings, job.kind);
     let wanted = Launcher::wanted_record(&job, None, None, &pick).unwrap();
     let Claim::Placed(id) = Record::claim(&mut conn, &wanted, true).unwrap() else {
         panic!("expected placed");
@@ -659,7 +653,7 @@ fn session_resumes_on_recorded_cli_after_pick_changes() {
     Record::set_state(&mut conn, &id, Session::Ended).unwrap();
 
     let agy_settings = Settings::from(json!({"sessions": {"cli": "agy"}}));
-    let agy_pick = Pick::of(&agy_settings, job.repo, job.author, job.kind);
+    let agy_pick = Pick::of(&agy_settings, job.kind);
     let wanted_again = Launcher::wanted_record(&job, None, None, &agy_pick).unwrap();
     assert_eq!(
         Record::claim(&mut conn, &wanted_again, true).unwrap(),
@@ -684,7 +678,7 @@ fn session_resumes_on_recorded_cli_after_pick_changes() {
     assert_eq!(cmd[1], "--resume");
 
     let job2 = job_of(Kind::Review, "", "202");
-    let agy_pick2 = Pick::of(&agy_settings, job2.repo, job2.author, job2.kind);
+    let agy_pick2 = Pick::of(&agy_settings, job2.kind);
     let mut wanted2 = Launcher::wanted_record(&job2, None, None, &agy_pick2).unwrap();
     assert_eq!(wanted2.cli, Cli::Agy);
     assert_eq!(wanted2.claude, "");
@@ -694,7 +688,7 @@ fn session_resumes_on_recorded_cli_after_pick_changes() {
     };
     Record::set_state(&mut conn, &id2, Session::Ended).unwrap();
 
-    let claude_pick2 = Pick::of(&claude_settings, job2.repo, job2.author, job2.kind);
+    let claude_pick2 = Pick::of(&claude_settings, job2.kind);
     let wanted2_again = Launcher::wanted_record(&job2, None, None, &claude_pick2).unwrap();
     assert_eq!(
         Record::claim(&mut conn, &wanted2_again, true).unwrap(),
@@ -751,7 +745,6 @@ fn start_resolves_provider_from_signed_in_state_and_records_signed_out_rule_reas
     let job = Job {
         kind: Kind::Review,
         repo: "orders",
-        author: "alice",
         pr: "301",
         ticket: "",
         folder: Some(work_dir.clone()),
@@ -773,7 +766,7 @@ fn start_resolves_provider_from_signed_in_state_and_records_signed_out_rule_reas
     std::fs::write(&fake_agy, "#!/bin/sh\necho 'unauthenticated' >&2\nexit 1\n").unwrap();
     std::fs::write(
         world.state.config(),
-        r#"{"sessions":{"cli":"claude","provider_rules":[{"repo":"orders","author":"any","session":"any","cli":"agy","model":"","effort":""}]}}"#,
+        r#"{"sessions":{"cli":"claude","provider_rules":[{"session":"review","cli":"agy","model":"","effort":""}]}}"#,
     )
     .unwrap();
     prw_core::claudenet::ClaudeNet::clear_cache();
@@ -781,7 +774,6 @@ fn start_resolves_provider_from_signed_in_state_and_records_signed_out_rule_reas
     let job2 = Job {
         kind: Kind::Review,
         repo: "orders",
-        author: "alice",
         pr: "302",
         ticket: "",
         folder: Some(work_dir),
@@ -904,7 +896,7 @@ fn resuming_an_orchestrator_rule_session_keeps_model_settings_and_guard_flag() {
     .unwrap();
     std::fs::write(
         world.state.config(),
-        r#"{"sessions":{"cli":"claude","provider_rules":[{"repo":"any","author":"alice","session":"build","cli":"agy","model":"gemini-pro-orchestrator-neon","effort":"xhigh"}]}}"#,
+        r#"{"sessions":{"cli":"claude","provider_rules":[{"session":"build","cli":"agy","model":"gemini-pro-orchestrator-neon","effort":"xhigh"}]}}"#,
     )
     .unwrap();
 
@@ -919,7 +911,6 @@ fn resuming_an_orchestrator_rule_session_keeps_model_settings_and_guard_flag() {
     let job = Job {
         kind: Kind::Build,
         repo: "orders",
-        author: "alice",
         pr: "",
         ticket: "SHOP-7",
         folder: Some(work_dir),
@@ -1039,7 +1030,7 @@ fn start_from_applies_build_provider_rule_model_effort_and_fallback() {
 
     std::fs::write(
         world.state.config(),
-        r#"{"sessions":{"cli":"claude","provider_rules":[{"repo":"any","author":"any","session":"build","cli":"agy","model":"gemini-pro-orchestrator-neon","effort":"xhigh"}]}}"#,
+        r#"{"sessions":{"cli":"claude","provider_rules":[{"session":"build","cli":"agy","model":"gemini-pro-orchestrator-neon","effort":"xhigh"}]}}"#,
     )
     .unwrap();
 
@@ -1064,7 +1055,6 @@ fn start_from_applies_build_provider_rule_model_effort_and_fallback() {
     let job = Job {
         kind: Kind::Build,
         repo: "orders",
-        author: "",
         pr: "",
         ticket: "SHOP-10",
         folder: Some(work_dir.clone()),
@@ -1091,7 +1081,6 @@ fn start_from_applies_build_provider_rule_model_effort_and_fallback() {
     let job2 = Job {
         kind: Kind::Build,
         repo: "orders",
-        author: "",
         pr: "",
         ticket: "SHOP-11",
         folder: Some(work_dir),

@@ -104,7 +104,6 @@ impl RepoMove<'_> {
             kind: session.kind,
             repo,
             pr: &pr,
-            author: "",
             ticket: &session.key,
             folder: None,
             input: "",

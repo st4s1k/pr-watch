@@ -30,8 +30,14 @@ pub struct FakeJira {
 
 impl FakeJira {
     pub fn start(routes: &[(&str, &str)]) -> FakeJira {
-        let listener = TcpListener::bind("127.0.0.1:0").expect("a free port");
-        let url = format!("http://{}", listener.local_addr().expect("an address"));
+        let listener =
+            TcpListener::bind("127.0.0.1:0").unwrap_or_else(|why| panic!("a free port: {why}"));
+        let url = format!(
+            "http://{}",
+            listener
+                .local_addr()
+                .unwrap_or_else(|why| panic!("an address: {why}"))
+        );
         let routes: Vec<(String, String)> = routes
             .iter()
             .map(|(key, body)| (key.to_string(), body.to_string()))
@@ -58,7 +64,10 @@ impl FakeJira {
     }
 
     pub fn seen(&self) -> Vec<Seen> {
-        self.seen.lock().expect("seen").clone()
+        self.seen
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
     }
 
     pub fn writes(&self) -> Vec<Seen> {
@@ -141,7 +150,9 @@ fn answer(mut stream: TcpStream, routes: &[(String, String)], seen: &Mutex<Vec<S
         return;
     };
     let key = route_of(routes, &request);
-    let mut log = seen.lock().expect("seen");
+    let mut log = seen
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let listed: Vec<&String> = routes
         .iter()
         .filter(|(route, _)| *route == key)

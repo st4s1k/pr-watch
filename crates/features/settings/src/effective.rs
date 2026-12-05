@@ -587,32 +587,32 @@ fn defaults(world: &World, index: usize, grid: &Grid) -> Value {
 }
 
 fn cell(world: &World, repo: &Repo, column: &Column, layers: &[Layer]) -> Value {
-    let decider = setters(layers, "review_level")
-        .pop()
-        .expect("Everyone sets the level");
-    let approver = setters(layers, "auto_approve")
-        .pop()
-        .expect("Everyone sets the approval");
-    let level = decider.values["review_level"]
-        .as_str()
+    let mut level_setters = setters(layers, "review_level");
+    let decider = level_setters.pop();
+    let approver = setters(layers, "auto_approve").pop();
+    let level = decider
+        .and_then(|layer| layer.values["review_level"].as_str())
         .unwrap_or("comments");
-    let lower: Vec<&Layer> = setters(layers, "review_level")
+    let lower = level_setters
         .into_iter()
         .rev()
-        .skip(1)
-        .filter(|l| l.values["review_level"] != json!(level))
-        .take(1)
-        .collect();
-    let over = lower.first().map(|l| {
+        .find(|l| l.values["review_level"] != json!(level));
+    let over = decider.zip(lower).map(|(decider, l)| {
         format!(
             "it wins over \"{}\": {}",
             world.said(l),
             won(decider.rank, l.rank)
         )
     });
-    json!({"level": level, "approve": approver.values["auto_approve"] == json!(true), "auto": REVIEWED.contains(&level),
-        "text": level_name(level), "where": format!("for {} in {}", column.name, repo.name),
-        "decided": format!("decided by: {}", world.said(decider)), "over": over})
+    json!({
+        "level": level,
+        "approve": approver.is_some_and(|layer| layer.values["auto_approve"] == json!(true)),
+        "auto": REVIEWED.contains(&level),
+        "text": level_name(level),
+        "where": format!("for {} in {}", column.name, repo.name),
+        "decided": format!("decided by: {}", decider.map_or(String::new(), |layer| world.said(layer))),
+        "over": over,
+    })
 }
 
 pub fn built_in(config: &Value) -> Value {
@@ -670,11 +670,10 @@ pub fn table(config: &Value) -> Value {
             every
                 .iter()
                 .map(|column| {
-                    let layers = &grid
+                    let layers = grid
                         .iter()
                         .find(|(at, _)| *at == (repo.name.clone(), column.name.clone()))
-                        .expect("every pair is in the grid")
-                        .1;
+                        .map_or(&[][..], |(_, layers)| layers.as_slice());
                     cell(&world, repo, column, layers)
                 })
                 .collect()

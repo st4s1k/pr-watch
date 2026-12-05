@@ -4,11 +4,7 @@ use crate::pictures::realwords::{RealWords, Shown};
 use crate::program::PROGRAM;
 use crate::reader::log::PastLog;
 use crate::Error;
-use regex::Regex;
-use std::sync::LazyLock;
-
-static HAND: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)cursor\s*:\s*pointer").expect("a fixed pattern"));
+use lazy_regex::regex;
 const VENDOR: &str = "dashboard/vendor/";
 const HAND_RULES: &str = "ship-docs: this build sets the hand cursor (`cursor: pointer`). PR Watch feels like a Mac app: a plain control
 has the arrow (DECISIONS.md), and tests/test_native.py fails on the hand after the release. A link has the hand
@@ -35,7 +31,9 @@ impl Refusal {
         added.sort();
         let lines: Vec<String> = added
             .iter()
-            .filter(|(name, _, text)| !name.starts_with(VENDOR) && HAND.is_match(text))
+            .filter(|(name, _, text)| {
+                !name.starts_with(VENDOR) && regex!(r"(?i)cursor\s*:\s*pointer").is_match(text)
+            })
             .map(|(name, number, text)| format!("{name}:{number}: {}", text.trim()))
             .collect();
         (!lines.is_empty()).then(|| format!("{HAND_RULES}{}", lines.join("\n  ")))

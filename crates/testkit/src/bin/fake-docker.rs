@@ -9,7 +9,7 @@ fn main() {
         let call = format!("{} host={host}", args.join(" "));
         testkit::LineLog::at(log)
             .append(call)
-            .expect("the call log is written");
+            .unwrap_or_else(|why| panic!("the call log is written: {why}"));
     }
     if args.first().map(String::as_str) == Some("image") {
         prune();
@@ -45,7 +45,8 @@ fn prune() {
             _ => kept.push(line),
         }
     }
-    std::fs::write(&file, kept.join("\n")).expect("the images are kept");
+    std::fs::write(&file, kept.join("\n"))
+        .unwrap_or_else(|why| panic!("the images are kept: {why}"));
     if gone.is_empty() {
         println!("Total reclaimed space: 0B");
         return;

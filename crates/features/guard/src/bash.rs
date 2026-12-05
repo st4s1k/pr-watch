@@ -45,7 +45,9 @@ impl BashCall<'_> {
     pub(crate) fn check(&self) -> Result<Pass, Error> {
         let call = self.call;
         let limits = call.limits;
-        let (program, args) = self.words.split_first().expect("a command has a program");
+        let Some((program, args)) = self.words.split_first() else {
+            return Ok(Pass::Plain);
+        };
         let name = program.rsplit(['/', '\\']).next().unwrap_or(program);
         if name.strip_suffix(".exe").unwrap_or(name) == "prw" {
             return PrwCall {
@@ -95,9 +97,7 @@ impl BashCall<'_> {
                         || arg == "--in-place"
                         || arg.starts_with("--in-place=")
                 }) {
-                    return Err(Error::KeptOff(
-                        KeptOff::line("sed -i").expect("sed -i is kept off"),
-                    ));
+                    return Err(Error::KeptOff(KeptOff::SED_IN_PLACE));
                 }
                 let files = ReadCall::sed_files(args).ok_or_else(|| reads::SED_ONLY.to_string())?;
                 reading("sed", files).check().map(|()| Pass::Plain)

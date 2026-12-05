@@ -127,10 +127,10 @@ fn end_word_on_hangup() -> Option<std::thread::JoinHandle<()>> {
         let waits = tokio::runtime::Builder::new_current_thread()
             .enable_io()
             .build()
-            .expect("a runtime for the hangup");
+            .unwrap_or_else(|why| panic!("a runtime for the hangup: {why}"));
         waits.block_on(async {
             signal(SignalKind::hangup())
-                .expect("the hangup signal")
+                .unwrap_or_else(|why| panic!("the hangup signal: {why}"))
                 .recv()
                 .await;
         });

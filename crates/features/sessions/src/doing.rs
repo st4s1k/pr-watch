@@ -82,7 +82,9 @@ impl Call<'_> {
 
     fn tests(&self) -> bool {
         self.any_part(|words| {
-            let (program, args) = words.split_first().expect("a part has a word");
+            let Some((program, args)) = words.split_first() else {
+                return false;
+            };
             let name = if program.starts_with("./") {
                 program
             } else {

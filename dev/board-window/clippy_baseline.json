@@ -31,34 +31,14 @@
     "clippy::if_not_else": 1,
     "clippy::single_match_else": 2
   },
-  "src/cmds/devsetup/hooks.rs": {
-    "clippy::expect_used": 4
-  },
   "src/cmds/devsetup/machine.rs": {
-    "clippy::expect_used": 2,
     "clippy::if_not_else": 1
   },
   "src/cmds/devsetup/macos.rs": {
     "clippy::single_match_else": 2
   },
-  "src/cmds/devsetup/mirror.rs": {
-    "clippy::expect_used": 2
-  },
-  "src/cmds/devsetup/ticketboard.rs": {
-    "clippy::expect_used": 1
-  },
-  "src/cmds/docsweep/item.rs": {
-    "clippy::expect_used": 3
-  },
   "src/cmds/eguiversion.rs": {
-    "clippy::expect_used": 2,
     "clippy::if_not_else": 1
-  },
-  "src/cmds/files.rs": {
-    "clippy::expect_used": 2
-  },
-  "src/cmds/groomcheck/checks.rs": {
-    "clippy::expect_used": 1
   },
   "src/cmds/groomcheck/mod.rs": {
     "clippy::implicit_hasher": 1
@@ -73,59 +53,23 @@
   "src/cmds/groomcheck/world.rs": {
     "clippy::case_sensitive_file_extension_comparisons": 2
   },
-  "src/cmds/limitalert.rs": {
-    "clippy::expect_used": 1
-  },
-  "src/cmds/livestream.rs": {
-    "clippy::expect_used": 1
-  },
   "src/cmds/mode.rs": {
     "clippy::needless_for_each": 1
   },
-  "src/cmds/queuepropose.rs": {
-    "clippy::expect_used": 2
-  },
   "src/cmds/refactorfind.rs": {
-    "clippy::expect_used": 1,
     "clippy::single_match_else": 1
   },
-  "src/cmds/screenguard.rs": {
-    "clippy::expect_used": 1
-  },
-  "src/cmds/shipdocs/checks.rs": {
-    "clippy::expect_used": 1
-  },
   "src/cmds/shipdocs/diff.rs": {
-    "clippy::case_sensitive_file_extension_comparisons": 1,
-    "clippy::expect_used": 1
-  },
-  "src/cmds/shipdocs/mod.rs": {
-    "clippy::expect_used": 4
+    "clippy::case_sensitive_file_extension_comparisons": 1
   },
   "src/cmds/sidebyside.rs": {
-    "clippy::single_match_else": 1,
-    "clippy::unwrap_used": 1
-  },
-  "src/cmds/sonarcheck.rs": {
-    "clippy::expect_used": 2
+    "clippy::single_match_else": 1
   },
   "src/cmds/sonarscan.rs": {
     "clippy::needless_for_each": 2
   },
-  "src/cmds/splitchangelog.rs": {
-    "clippy::expect_used": 4
-  },
-  "src/cmds/splitdecisions.rs": {
-    "clippy::expect_used": 5
-  },
   "src/cmds/strings.rs": {
     "clippy::needless_for_each": 1
-  },
-  "src/cmds/systemsday.rs": {
-    "clippy::expect_used": 1
-  },
-  "src/cmds/systemsrun.rs": {
-    "clippy::expect_used": 3
   },
   "src/cmds/targetsweep/mod.rs": {
     "clippy::needless_for_each": 1

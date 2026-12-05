@@ -164,15 +164,14 @@ impl MineGroups {
             }
             let story = Some(text(&known[ticket]["story"])).filter(|story| !story.is_empty());
             let story = story.unwrap_or(ticket);
-            let at = groups.iter().position(|group| group.key == story);
-            let group = match at {
-                Some(at) => &mut groups[at],
+            let at = match groups.iter().position(|group| group.key == story) {
+                Some(at) => at,
                 None => {
                     groups.push(Group::new(story));
-                    groups.last_mut().expect("just pushed")
+                    groups.len() - 1
                 }
             };
-            group.add(card, (ticket != story).then_some(ticket));
+            groups[at].add(card, (ticket != story).then_some(ticket));
         }
         if !none.all.is_empty() {
             groups.push(none);

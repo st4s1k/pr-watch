@@ -1,24 +1,17 @@
 use super::systemsday::{SYSTEMS, WAIT_MINUTES};
 use crate::queue::Queue;
-use regex::Regex;
+use lazy_regex::regex;
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::LazyLock;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 pub const COPY: &str = "st4s1k/pr-watch";
 const WAIT: u64 = WAIT_MINUTES * 60;
 const FIND: u64 = 120;
 const EVERY: u64 = 30;
-
-static STAMP: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\S+Z\s+").expect("a fixed pattern"));
-static ERROR: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^error(\[\w+\])?:\s*").expect("a fixed pattern"));
-static COLUMN: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(:\d+):\d+$").expect("a fixed pattern"));
 
 pub struct Step {
     pub name: String,
@@ -32,7 +25,7 @@ pub fn first_error(steps: &[Step], log: &str) -> String {
         .map_or("", |s| s.name.as_str());
     let lines: Vec<String> = log
         .split('\n')
-        .map(|l| STAMP.replace(l, "").trim_end().to_string())
+        .map(|l| regex!(r"^\S+Z\s+").replace(l, "").trim_end().to_string())
         .collect();
     let what = match lines.iter().position(|l| l.starts_with("error")) {
         Some(at) => {
@@ -42,11 +35,13 @@ pub fn first_error(steps: &[Step], log: &str) -> String {
                 .take(5)
                 .find(|l| l.trim_start().starts_with("-->"));
             let file = place.map(|l| {
-                COLUMN
+                regex!(r"(:\d+):\d+$")
                     .replace(l.trim_start().trim_start_matches("-->").trim_start(), "$1")
                     .to_string()
             });
-            let error = ERROR.replace(&lines[at], "").to_string();
+            let error = regex!(r"^error(\[\w+\])?:\s*")
+                .replace(&lines[at], "")
+                .to_string();
             file.filter(|f| !f.is_empty())
                 .map_or(error.clone(), |f| format!("{error}, {f}"))
         }

@@ -139,15 +139,12 @@ impl Worktree<'_> {
         let found = Checkout::of(self.state_dir, self.git, self.branches)
             .ensure(ctx, repo, self.pr, picture)
             .map_err(Error::Push);
-        if !Self::unsaved(&found) {
+        let Err(err @ Error::Push(prw_push::Error::Unsaved(_))) = &found else {
             return found;
-        }
+        };
         let key = picture.key.as_str();
         if let Ok(kept) = PullRequest::load(ctx, key).map(PullRequest::into_kept) {
-            let because = format!(
-                "{REBASE_STOPPED}: {}. Keep or Throw away",
-                found.as_ref().unwrap_err()
-            );
+            let because = format!("{REBASE_STOPPED}: {err}. Keep or Throw away");
             let _ = YourCall {
                 key,
                 job: &kept.job,
@@ -158,10 +155,6 @@ impl Worktree<'_> {
             .send(ctx);
         }
         found
-    }
-
-    fn unsaved(found: &Result<PathBuf, Error>) -> bool {
-        matches!(found, Err(Error::Push(prw_push::Error::Unsaved(_))))
     }
 }
 

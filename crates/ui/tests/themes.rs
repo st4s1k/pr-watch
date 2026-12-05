@@ -1,23 +1,7 @@
 use egui::{Color32, Theme};
-use prw_ui::theme::{self, Palette, SPRING_NIGHT};
+use prw_ui::theme::{self, Palette, Tone, SPRING_NIGHT};
 use prw_ui::themes::{Mode, Scheme};
 use std::collections::BTreeSet;
-
-fn contrast(a: Color32, b: Color32) -> f32 {
-    let lum = |c: Color32| {
-        let channel = |v: u8| {
-            let v = f32::from(v) / 255.0;
-            if v <= 0.03928 {
-                v / 12.92
-            } else {
-                ((v + 0.055) / 1.055).powf(2.4)
-            }
-        };
-        0.2126 * channel(c.r()) + 0.7152 * channel(c.g()) + 0.0722 * channel(c.b())
-    };
-    let (hi, lo) = (lum(a).max(lum(b)), lum(a).min(lum(b)));
-    (hi + 0.05) / (lo + 0.05)
-}
 
 fn check_palette(name: &str, palette: &Palette) {
     let named = palette.named();
@@ -104,7 +88,8 @@ fn each_theme_has_its_own_short_id_and_name() {
 fn a_theme_is_dark_when_its_ground_is() {
     for scheme in Scheme::ALL {
         let ground = scheme.palette.bg;
-        let dark = contrast(ground, Color32::BLACK) < contrast(ground, Color32::WHITE);
+        let dark =
+            theme::contrast(ground, Color32::BLACK) < theme::contrast(ground, Color32::WHITE);
         assert_eq!(scheme.dark, dark, "{}", scheme.name);
     }
     assert!(Scheme::ALL.iter().any(|s| s.dark));
@@ -114,26 +99,149 @@ fn a_theme_is_dark_when_its_ground_is() {
 #[test]
 fn each_palettes_text_reads_on_its_ground() {
     let mut short = vec![];
+    let check =
+        |short: &mut Vec<String>, theme: &str, pair: &str, fg: Color32, bg: Color32, least: f32| {
+            let got = theme::contrast(fg, bg);
+            if got < least {
+                short.push(format!("{theme}: {pair} is {got:.2}:1 (< {least}:1)"));
+            }
+        };
     for scheme in Scheme::ALL {
         let p = scheme.palette;
-        for (ground_name, ground, wants) in [
-            ("bg", p.bg, [7.0, 4.5, 3.0]),
-            ("side", p.side, [4.5, 3.0, 2.5]),
-            ("chrome", p.chrome, [4.5, 3.0, 2.5]),
-            ("panel", p.panel, [4.5, 3.0, 2.5]),
+        check(&mut short, scheme.name, "text on bg", p.text, p.bg, 7.0);
+        for (ground_name, ground) in [
+            ("bg", p.bg),
+            ("panel", p.panel),
+            ("side", p.side),
+            ("raised", p.raised),
+            ("selected", p.selected),
         ] {
-            for ((token, ink), least) in [("text", p.text), ("muted", p.muted), ("faint", p.faint)]
-                .into_iter()
-                .zip(wants)
-            {
-                let got = contrast(ink, ground);
-                if got < least {
-                    short.push(format!(
-                        "{}: {token} on {ground_name} is {got:.2}:1, {least}:1 is promised",
-                        scheme.name
-                    ));
-                }
+            for (token, ink) in [
+                ("text", p.text),
+                ("muted", p.muted),
+                ("faint", p.faint),
+                ("blue", p.blue),
+                ("amber", p.amber),
+                ("green", p.green),
+                ("red", p.red),
+                ("violet", p.violet),
+                ("builds", p.builds),
+                ("prwatch", p.prwatch),
+                ("sessions", p.sessions),
+            ] {
+                check(
+                    &mut short,
+                    scheme.name,
+                    &format!("{token} on {ground_name}"),
+                    ink,
+                    ground,
+                    4.5,
+                );
             }
+            check(
+                &mut short,
+                scheme.name,
+                &format!("raised_edge on {ground_name}"),
+                p.raised_edge,
+                ground,
+                3.0,
+            );
+        }
+        for (ground_name, ground) in [
+            ("chrome", p.chrome),
+            ("chrome_hover", p.chrome_hover),
+            ("chrome_active", p.chrome_active),
+        ] {
+            check(
+                &mut short,
+                scheme.name,
+                &format!("on_chrome on {ground_name}"),
+                p.on_chrome,
+                ground,
+                4.5,
+            );
+            check(
+                &mut short,
+                scheme.name,
+                &format!("on_chrome_muted on {ground_name}"),
+                p.on_chrome_muted,
+                ground,
+                4.5,
+            );
+        }
+        for (tone_name, tone) in [
+            ("Plain", Tone::Plain),
+            ("Muted", Tone::Muted),
+            ("Blue", Tone::Blue),
+            ("Amber", Tone::Amber),
+            ("Green", Tone::Green),
+            ("Red", Tone::Red),
+        ] {
+            check(
+                &mut short,
+                scheme.name,
+                &format!("on_chrome_tone({tone_name}) on chrome"),
+                p.on_chrome_tone(tone),
+                p.chrome,
+                4.5,
+            );
+        }
+        check(
+            &mut short,
+            scheme.name,
+            "on_green on green",
+            p.on_green,
+            p.green,
+            4.5,
+        );
+        check(
+            &mut short,
+            scheme.name,
+            "ink_on(red) on red",
+            theme::ink_on(p.red),
+            p.red,
+            4.5,
+        );
+        if p.selected == p.raised {
+            short.push(format!("{}: selected == raised", scheme.name));
+        }
+        if p.selected == p.edge {
+            short.push(format!("{}: selected == edge", scheme.name));
+        }
+        if !scheme.dark {
+            let panel_lum = theme::contrast(p.panel, Color32::BLACK);
+            let bg_lum = theme::contrast(p.bg, Color32::BLACK);
+            let side_lum = theme::contrast(p.side, Color32::BLACK);
+            if !(panel_lum > bg_lum && bg_lum > side_lum) {
+                short.push(format!(
+                    "{}: light surfaces must satisfy panel > bg > side",
+                    scheme.name
+                ));
+            }
+            check(
+                &mut short,
+                scheme.name,
+                "panel vs bg step",
+                p.panel,
+                p.bg,
+                1.05,
+            );
+            check(
+                &mut short,
+                scheme.name,
+                "bg vs side step",
+                p.bg,
+                p.side,
+                1.05,
+            );
+            check(
+                &mut short,
+                scheme.name,
+                "panel vs side step",
+                p.panel,
+                p.side,
+                1.12,
+            );
         }
     }
     assert!(short.is_empty(), "{}", short.join("\n"));
@@ -153,13 +261,13 @@ fn each_palette_code_bg_differs_and_reads() {
         assert_ne!(p.well, p.bg, "{}: well != bg", scheme.name);
         assert_ne!(p.well, p.raised, "{}: well != raised", scheme.name);
         assert_ne!(p.well, p.code_bg, "{}: well != code_bg", scheme.name);
-        let got = contrast(p.text, p.code_bg);
+        let got = theme::contrast(p.text, p.code_bg);
         assert!(
             got >= 4.5,
             "{}: text on code_bg is {got:.2}:1 (< 4.5:1)",
             scheme.name
         );
-        let well_contrast = contrast(p.text, p.well);
+        let well_contrast = theme::contrast(p.text, p.well);
         assert!(
             well_contrast >= 4.5,
             "{}: text on well is {well_contrast:.2}:1 (< 4.5:1)",
@@ -176,7 +284,7 @@ fn each_palette_story_band_differs_and_reads() {
         .chain(std::iter::once(("Devboard", &theme::DEVBOARD)))
     {
         assert_ne!(p.story_band, p.bg, "{name}: story_band != bg");
-        let got = contrast(p.text, p.story_band);
+        let got = theme::contrast(p.text, p.story_band);
         assert!(
             got >= 4.5,
             "{name}: text on story_band is {got:.2}:1 (< 4.5:1)"

@@ -9,11 +9,11 @@ use crate::claims::Claims;
 use crate::columns::Columns;
 use crate::localwork::LocalWork;
 use crate::path;
-use crate::plan::Plan;
 use crate::points::{self, Story};
 use crate::prs::Pr;
 use crate::read;
 use crate::step::{Column, Step};
+use crate::steps::Steps;
 
 pub(crate) const KIND: &str = "jira-move";
 const WORDS: [(&str, &str); 5] = [
@@ -150,7 +150,7 @@ impl Round<'_> {
         let story = self.story_of(key);
         let mut out = Vec::new();
         let local = LocalWork::of(state_dir, key);
-        let unfinished = Plan::of(state_dir, key).hand.is_some() && local.is_none();
+        let unfinished = Steps::of(state_dir, conn, key).hand().is_some() && local.is_none();
         if own || unfinished || local.and_then(|local| local.yours()).is_some() {
             out.push(owed(key, "hand", words("hand")));
         } else if story.is_some() {

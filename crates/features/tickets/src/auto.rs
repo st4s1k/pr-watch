@@ -13,6 +13,7 @@ use crate::button::Button;
 use crate::claims::Claims;
 use crate::event::StepEvent;
 use crate::order::Needs;
+use crate::steps::Steps;
 use crate::ticket::Ticket;
 use crate::ticketrun::TicketRun;
 use crate::who::OnTicket;
@@ -192,13 +193,15 @@ impl Auto<'_> {
             if Claims::held(conn, key).is_some() {
                 continue;
             }
-            let built = ticket
-                .advance(
-                    (conn, reg),
-                    (StepEvent::BuildIt, "Build by itself"),
-                    Who::App,
-                    now,
-                )
+            let built = Steps::builds(run.state_dir, conn, key)
+                .and_then(|()| {
+                    ticket.advance(
+                        (conn, reg),
+                        (StepEvent::BuildIt, "Build by itself"),
+                        Who::App,
+                        now,
+                    )
+                })
                 .and_then(|_| run.build_session(conn, key));
             lines.push(match built {
                 Ok(said) => format!("{key}: Build by itself: {said}"),

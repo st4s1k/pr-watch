@@ -21,6 +21,7 @@ use crate::autofix::AutoFix;
 use crate::button::Button;
 use crate::order::{Needs, ENDED};
 use crate::prs::Pr;
+use crate::steps::Steps;
 use crate::ticket::Ticket;
 use crate::ticketrun::TicketRun;
 use crate::{event, read};
@@ -158,6 +159,7 @@ impl StoryStart<'_> {
                 "{key} is {at}: Build it takes a plan that is ready"
             )));
         }
+        Steps::builds(self.state_dir, conn, key)?;
         ticket.press((conn, reg), event::StepEvent::BuildIt, version, now)?;
         self.runner().build_session(conn, key)
     }

@@ -47,6 +47,20 @@ pub struct TicketRun<'a> {
 }
 
 impl TicketRun<'_> {
+    pub(crate) fn claims(&self) -> Claims<'_> {
+        Claims {
+            state_dir: self.state_dir,
+            sessions: self.sessions,
+            programs: self.programs,
+            claude: self.claude,
+            notifier: self.notifier,
+            jira: self.jira,
+            git: self.git,
+            branches: self.branches,
+            reads: self.reads,
+        }
+    }
+
     pub(crate) fn launcher(&self) -> Launcher<'_> {
         Launcher::of(
             self.state_dir,
@@ -338,15 +352,8 @@ impl TicketRun<'_> {
             short: false,
             pass: Pass::Full,
         };
-        let (Started::Started(id) | Started::Has(id)) = Launcher::of(
-            self.state_dir,
-            self.sessions,
-            self.programs,
-            self.claude,
-            self.notifier,
-            self.jira,
-        )
-        .start_from(&job, &plan.claude)?;
+        let (Started::Started(id) | Started::Has(id)) =
+            self.launcher().start_from(&job, &plan.claude)?;
         Ok(id)
     }
 

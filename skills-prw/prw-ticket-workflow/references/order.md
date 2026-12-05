@@ -23,9 +23,9 @@ Sort them by what each one needs to already exist:
   **"Released" means published and registered.** A schema or a library counts as released only when it is published
   in the package registry and registered in the schema registry (the dev environment part of `TEAM.md` names both). A
   merged PR is not enough: check both at the source before you pin it or tell anyone it is released.
-- **A subtask with no code is your user's own task** (a walk or a check by hand): PR Watch's session hands it back with
-  `prw yield <KEY> "<why>"`, last, and builds nothing. A subtask with code and a part by hand is planned with the line
-  `By hand: <what>`: it is built as always. After its merge a Local work session does each part it can on this Mac and
+- **A subtask with no Agent step is your user's own task** (a walk or a check by hand): its plan lists only
+  `- You: <what>` steps, and PR Watch hands it back at `prw step <KEY> planned`; nothing is built. A subtask with code
+  and a part by hand lists both `- Agent:` and `- You:` steps: it is built as always. After its merge a Local work session does each part it can on this Mac and
   records it in Jira and WORK.md; only a part it cannot do goes to Pending as your user's own task.
 - **A blocked subtask does not stop the others.** Look for the parts that are unblocked whatever the
   answer turns out to be, and do those now.

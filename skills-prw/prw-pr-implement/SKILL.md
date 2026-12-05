@@ -54,13 +54,16 @@ folder.
 4. **Say where you are.** `prw step $KEY <step>` at the start of each step below: `read`, `plan`, `planned`,
    `build`, `test`, `done`. PR Watch's row and card show it. `pr-staged` (step 6) opens the PR and moves the step to `pr`
    itself: `step $KEY pr` is refused while no PR is open, so never say it before.
-   A ticket with nothing to code (a walk or a check by hand): write plan.md, `prw now`, then `prw yield $KEY "<why>"`
-   last; it ends this session.
-   A ticket with code and a part by hand (a walk in staging no session can run): write `By hand: <what>` in plan.md,
-   build the code as always, and ask your user nothing about the hand part. After the merge, once you say `step $KEY done`,
-   a Local work session does each part it can on this Mac and records it in Jira and WORK.md. Only a part it cannot do
-   is your user's own task, in Pending. No code at all stays `prw yield`.
-   Why: the maintainer, 2026-12-02: "can't a session do it? still work doable locally, no?".
+   **The plan is a list of steps**, the `## Steps` section of plan.md, one line each: `- Agent: <what>` or
+   `- You: <what>`. Read the ticket's text first. Open code only when a step needs it, so a ticket with nothing to
+   code costs a short plan. Mark each step Agent (a session can do it; it ends in a PR) or You (only your user can do
+   it, such as a walk in staging no session can reach). Never write the plan itself as a step.
+   A plan with no Agent step: write plan.md, `prw now`, then `prw step $KEY planned` last. PR Watch makes the
+   ticket your user's own task and ends this session. A plan with both: build the Agent steps as always, and ask your
+   user nothing about the You steps. After the merge, once you say `step $KEY done`, a Local work session does each
+   You step it can on this Mac and records it in Jira and WORK.md. Your user ticks the rest in PR Watch. `prw yield`
+   stays for a build session that finds nothing to code.
+   Why: on 2026-12-04 the maintainer chose one plan of steps over a sort into kinds, for any board, code host and model.
    **A step or ask that answers "Stop:" (exit 3) means your user claimed the ticket, or it is no longer theirs to
    push** (reassigned, Done or out of its sprint: `step $KEY pr` asks Jira first). Run nothing more for it, push
    nothing. Leave your branch, your folder and the plan as they are.

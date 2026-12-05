@@ -20,11 +20,11 @@ use crate::localwork::{LocalSessions, LocalWork};
 use crate::notmine::NotMine;
 use crate::order::Needs;
 use crate::parts::Parts;
-use crate::plan::Plan;
 use crate::prs::{self, Pr};
 use crate::read;
 use crate::reopen::Reopen;
 use crate::step::{Step, DELIVERED_FACTS};
+use crate::steps::Steps;
 use crate::ticket::Ticket;
 use crate::ticketrun::TicketRun;
 
@@ -199,7 +199,7 @@ impl Flow<'_> {
                 work: WorkFlags {
                     fixing: false,
                     finishes,
-                    hand: Plan::of(state_dir, key).hand.is_some(),
+                    hand: Steps::of(state_dir, conn, key).hand().is_some(),
                 },
                 flags: TicketFlags {
                     strayed: strayed.contains(key),

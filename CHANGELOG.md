@@ -11,6 +11,9 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### PR Watch's window restarts into a new version by itself, also while hidden
+- **Fixed** A hidden window stayed on the old version after an update until you quit it by hand. It now closes and reopens on the new version by itself.
+
 
 
 ### One odd Jira read no longer moves a ticket to Not yours

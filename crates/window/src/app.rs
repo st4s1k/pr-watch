@@ -675,9 +675,19 @@ impl App {
         }
     }
 
+    fn poll_swap(&mut self, ctx: &Context) {
+        let shown = !self.presence.is_hidden();
+        if self
+            .shell
+            .as_mut()
+            .is_some_and(|shell| shell.swapped(shown))
+        {
+            self.presence.quit(ctx);
+        }
+    }
+
     fn poll_shell(&mut self, ctx: &Context) {
         let now = ctx.input(|i| i.time);
-        let shown = !self.presence.is_hidden();
         if self.shell.is_none() {
             return;
         }
@@ -687,7 +697,7 @@ impl App {
         let Some(shell) = &mut self.shell else {
             return;
         };
-        let told = shell.poll(now, shown);
+        let told = shell.poll(now);
         if shell.is_stopping() {
             ctx.request_repaint_after(POLL_EVERY);
         }
@@ -1458,6 +1468,14 @@ impl App {
         }
     }
 
+    pub fn run_logic(&mut self, ctx: &Context) {
+        self.sync_app_menu(ctx);
+        self.run_menu_actions(ctx);
+        self.poll_swap(ctx);
+        self.presence.keep_running(ctx);
+        self.look_away_from_reviews(ctx);
+    }
+
     fn list_action(&mut self, action: Option<ListAction>) {
         match action {
             Some(ListAction::Refresh) => self.read_my_prs(),
@@ -1470,10 +1488,7 @@ impl App {
 
 impl eframe::App for App {
     fn logic(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
-        self.sync_app_menu(ctx);
-        self.run_menu_actions(ctx);
-        self.presence.keep_running(ctx);
-        self.look_away_from_reviews(ctx);
+        self.run_logic(ctx);
     }
 
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {

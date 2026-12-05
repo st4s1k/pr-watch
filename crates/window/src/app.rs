@@ -798,6 +798,7 @@ impl App {
             MergedGo::Clear(which) => merged.clear(prw, which),
             MergedGo::Branch(key) => merged.ask_branch(&key),
             MergedGo::Branches(which) => merged.ask_branches(which),
+            MergedGo::Hand(key, step, ticked) => merged.tick(prw, &key, step, ticked),
         }
     }
 

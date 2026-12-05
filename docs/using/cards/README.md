@@ -123,6 +123,13 @@ under *"2 more from yesterday"*. No Review now, no queue, no channel: a merged P
 notifies. The same repos as the open cards; your own go to the same list instead, as the last part of My PRs, under a
 thin line. Each list's buttons act on its own lines only.
 
+A merged PR of yours whose description holds steps to check by hand gets a second line, *"Left for you · 3 steps"*,
+with a fold of tick boxes, one line each, in the order of the description. A tick is kept across a restart. With every
+step ticked the line reads *"Checked by hand"* and the fold closes. A PR still open shows the same steps in its Detail,
+under *"After the merge"*, with no tick boxes. PR Watch reads three forms in the description, a heading with *"by hand"*
+and a list under it, a line starting *"By hand:"* with the list right under it, and a list item that says *"checked by
+hand"* or *"check by hand"*. A step that the ticket's Local work step did is left out. Nothing is written to GitHub.
+
 Each line ends in ×; pointing at it (or tabbing to it) shows Delete branch too:
 
 - **×** takes it off this page at once and for good, also after a restart. Nothing changes on GitHub.

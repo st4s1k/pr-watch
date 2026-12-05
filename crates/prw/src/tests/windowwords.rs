@@ -1366,6 +1366,11 @@ fn every_merged_press_posts_the_pages_own_body_to_its_address() {
             "POST /api/merged/branches?t=",
             r#"{"prs":[{"pr":75,"repo":"web"}]}"#,
         ),
+        (
+            MergedPress::Hand(pr(75), "Press Reload".into(), true),
+            "POST /api/merged/hand?t=",
+            r#"{"pr":75,"repo":"web","step":"Press Reload","ticked":true}"#,
+        ),
     ];
     for (at, (press, line, body)) in presses.into_iter().enumerate() {
         let serving = Answering::new(

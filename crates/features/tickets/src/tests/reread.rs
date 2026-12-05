@@ -21,6 +21,7 @@ fn setup(
     state: Step,
     session: Option<&str>,
 ) -> (PathBuf, StateDir, Connection, Registry) {
+    std::env::set_var("PRW_RELEASE_DIR", "/prw-no-such-release-folder");
     let path = std::env::temp_dir().join(format!("prw-step-reread-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);
     std::fs::create_dir_all(&path).unwrap();

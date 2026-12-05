@@ -3,6 +3,7 @@ pub mod cover;
 mod did;
 mod filenames;
 mod github;
+mod handsteps;
 mod items;
 mod map;
 mod merge_notes;

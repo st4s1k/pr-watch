@@ -36,6 +36,7 @@ pub use instructionserror::InstructionsError;
 mod left;
 mod lefthand;
 mod localwork;
+pub use localwork::LocalWork;
 mod localworkerror;
 pub use localworkerror::LocalWorkError;
 mod mergedlines;

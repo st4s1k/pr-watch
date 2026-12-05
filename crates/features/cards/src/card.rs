@@ -15,6 +15,7 @@ use prw_pr::picture::{Mark, Picture, Thread};
 use prw_pr::pr::Pr;
 use serde_json::{json, Map, Value};
 
+use crate::handsteps::HandSteps;
 use crate::items::Items;
 use crate::merge_notes::MergeNotes;
 use crate::push_notes::PushNotes;
@@ -56,9 +57,14 @@ pub struct Card {
     pub fix_starts: Option<u32>,
     pub ended_fixes: Vec<EndedFix>,
     pub claim: Option<String>,
+    pub hand: Value,
 }
 
 impl Card {
+    pub fn hand_with(&mut self, passed: &[String]) {
+        self.hand = HandSteps::of(&self.pic, passed, &self.merge.hand_ticked);
+    }
+
     pub fn session_call(&self) -> Option<(Job, &Call)> {
         let job = Job::of_call(&self.why)?;
         let call = self
@@ -181,6 +187,7 @@ impl Card {
                 .then_some(tally(ended_fixes.len()))
                 .or(Self::fix_starts(conn, &kept.key)?);
             cards.push(Card {
+                hand: Value::Null,
                 claim: claimed::Claims(conn).holder(&pic.ticket),
                 questions: Self::blocking_questions(conn, &pic.ticket),
                 said: Self::said(conn, &kept.key, &pic.threads, &push.pushed)?,

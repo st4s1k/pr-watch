@@ -105,7 +105,12 @@
       {
         "key": "api#89", "repo": "api", "number": 89, "title": "Fix the login",
         "url": "https://github.com/acme/api/pull/89", "branch": "feature/login",
-        "meta": "#89 · you · 12:39", "by": "merged by me", "gone": true, "refused": null, "delete": null
+        "meta": "#89 · you · 12:39", "by": "merged by me", "gone": true, "refused": null, "delete": null,
+        "hand": {"word": "Left for you \u00b7 3 steps", "done": false, "tickable": true, "steps": [
+          {"text": "Open the orders page", "ticked": false},
+          {"text": "Press Reload", "ticked": false},
+          {"text": "Check the totals match", "ticked": false}
+        ]}
       }
     ],
     "older": [],

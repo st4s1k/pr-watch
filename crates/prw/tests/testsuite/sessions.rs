@@ -1853,7 +1853,7 @@ mod session_skills {
 
         std::fs::remove_dir_all(&plugin).unwrap();
         let run = w.run(
-            &[],
+            &[("PRW_RELEASE_DIR", "/prw-no-such-release-folder")],
             "",
             &[
                 "sessions", "start", "fix", "--repo", "orders", "--pr", "121", "--folder", at,

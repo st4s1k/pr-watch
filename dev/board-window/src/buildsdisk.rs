@@ -71,6 +71,10 @@ impl BuildsDisk {
         &self.mount
     }
 
+    pub fn image(&self) -> &Path {
+        &self.image
+    }
+
     pub fn mounted(&self) -> bool {
         let device = |path: &Path| fs::metadata(path).map(|m| m.dev()).ok();
         let above = self.mount.parent().and_then(device);

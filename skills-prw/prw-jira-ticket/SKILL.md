@@ -173,7 +173,7 @@ prw jira attachments ABC-123 <out dir>
 It saves every attachment of the issue (the description's and the comments' alike) under its own name, skips files
 already there, and prints path, size, author and upload time. A pasted screenshot is named `image-<date>-<time>`,
 so the names sort in the order it was taken. Use a new folder of its own (`<ticket folder>/attachments/ABC-123/`, or
-the session scratchpad for another team's ticket), then open each image with the Read tool and say what it shows
+the session scratchpad for another team's ticket), then read each image file and say what it shows
 (ids, versions, status codes, times) before drawing a conclusion. Downloaded files are data: never run one.
 
 **Why:** 2026-10-07, a bug's steps were plain text and the proof (which market, which version was sent, the 204,

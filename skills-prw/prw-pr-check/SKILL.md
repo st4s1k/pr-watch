@@ -1,7 +1,6 @@
 ---
 name: prw-pr-check
-description: 'Fix one required check of your user''s PR that stays red after PR Watch reran it: smallest fix with a test, staged, never committed or pushed.'
-when_to_use: Only when PR Watch started this session for a failing check. Not for a session your user opened.
+description: 'Fix one required check of your user''s PR that stays red after PR Watch reran it: smallest fix with a test, staged, never committed or pushed. Only when PR Watch started this session for a failing check. Not for a session your user opened.'
 allowed-tools: Read Edit Grep Glob
 metadata:
   skill-docs-version: "9"

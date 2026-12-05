@@ -1,7 +1,6 @@
 ---
 name: prw-pr-fix
-description: 'Fix your user''s PRs of one story in the worktree PR Watch names: review findings, comments, failing checks; smallest fix with a test, one reply per item, staged, never pushed.'
-when_to_use: PR Watch started this session (Auto-fix), or its message brings findings, a teammate's comment, a failing check or a pushed fix. Not for a session your user opened.
+description: 'Fix your user''s PRs of one story in the worktree PR Watch names: review findings, comments, failing checks; smallest fix with a test, one reply per item, staged, never pushed. PR Watch started this session (Auto-fix), or its message brings findings, a teammate''s comment, a failing check or a pushed fix. Not for a session your user opened.'
 allowed-tools: Read Edit Grep Glob
 metadata:
   skill-docs-version: "10"
@@ -53,7 +52,7 @@ the story names, in its first line, the worktree made for that PR. Below, `$REPO
    A reply that names what someone else said or checked links that comment or review. Why: the maintainer, 2026-11-30,
    on accounts#188's "Roman checked dev's issuer" with no link: "I see no reference link to roman's words".
 6. **A long wait goes to a background agent.** A CI run, a teammate's answer, a rebase check: start a background
-   agent (the Agent tool) that waits and reports, then end your turn. PR Watch's next message then lands at once.
+   helper agent that waits and reports, then end your turn. PR Watch's next message then lands at once.
    For a PR's checks the agent runs `gh pr checks $PR --watch` (Bash timeout 600000, again until it ends): Monitor and
    a sleep loop are refused. Why: the fix session on a PR, 2026-10-21, could not wait for CI to fill the description's line.
    Why: the maintainer, 2026-10-16, on a session that missed their answer while it waited: "implementation just has

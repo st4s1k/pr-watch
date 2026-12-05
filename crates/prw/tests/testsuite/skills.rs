@@ -185,6 +185,23 @@ fn trees() -> [PathBuf; 1] {
     [skills()]
 }
 
+fn whole(tree: &Path, skill: &str) -> String {
+    let folder = tree.join(skill);
+    let mut text = fs::read_to_string(folder.join("SKILL.md")).unwrap();
+    if let Ok(entries) = fs::read_dir(folder.join("references")) {
+        let mut paths: Vec<PathBuf> = entries.map(|entry| entry.unwrap().path()).collect();
+        paths.sort();
+        for path in paths
+            .into_iter()
+            .filter(|path| path.file_name().is_some_and(|name| name != "rules.md"))
+        {
+            text.push('\n');
+            text.push_str(&fs::read_to_string(path).unwrap());
+        }
+    }
+    text
+}
+
 fn body(text: &str) -> &str {
     text.strip_prefix("---\n")
         .and_then(|rest| rest.split_once("\n---\n"))
@@ -196,7 +213,7 @@ fn the_ticket_workflow_sends_a_no_for_qa_ticket_to_closed() {
     let line = "A ticket whose For QA says \"Can QA test it: No\"\n  goes to the closed status (TEAM.md names its move), never to Ready to Test.";
     for tree in trees() {
         let path = tree.join("prw-ticket-workflow/SKILL.md");
-        let text = fs::read_to_string(&path).unwrap();
+        let text = whole(&tree, "prw-ticket-workflow");
         assert!(
             text.contains(line),
             "{} lacks the Can QA test it: No rule",
@@ -211,14 +228,8 @@ fn the_settle_section_lives_in_the_ticket_workflow_and_ships_no_skill_of_its_own
         !skills().join("ticket-settle").exists(),
         "ticket-settle is a section of prw-ticket-workflow"
     );
-    let text = fs::read_to_string(skills().join("prw-ticket-workflow/SKILL.md")).unwrap();
-    let section = text
-        .split("\n## Settle\n")
-        .nth(1)
-        .expect("a Settle section")
-        .split("\n## ")
-        .next()
-        .unwrap();
+    let section =
+        fs::read_to_string(skills().join("prw-ticket-workflow/references/settle.md")).unwrap();
     for needed in [
         "mcp__ticket-settle__clear",
         "## Hand-over <name>",
@@ -278,8 +289,8 @@ fn pr_implement_and_pr_fix_read_one_rules_file() {
     for tree in trees() {
         let rules = tree.join("prw-pr-implement/references/rules.md");
         let shared = fs::read_to_string(&rules).expect("the shared rules file");
-        let fix = fs::read_to_string(tree.join("prw-pr-fix/SKILL.md")).unwrap();
-        let implement = fs::read_to_string(tree.join("prw-pr-implement/SKILL.md")).unwrap();
+        let fix = whole(&tree, "prw-pr-fix");
+        let implement = whole(&tree, "prw-pr-implement");
         assert!(
             fix.contains("../prw-pr-implement/references/rules.md"),
             "{}",
@@ -327,7 +338,7 @@ fn the_shared_rules_file_holds_the_optional_comment_rule() {
 #[test]
 fn the_fix_skill_keeps_a_public_reply_free_of_sessions_and_hands_a_comment_back_by_its_id() {
     for tree in trees() {
-        let text = fs::read_to_string(tree.join("prw-pr-fix/SKILL.md")).unwrap();
+        let text = whole(&tree, "prw-pr-fix");
         let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
         for phrase in [
             "A reply on GitHub is public: it never names a session",
@@ -778,7 +789,7 @@ fn a_session_can_run_every_command_its_skill_teaches() {
 #[test]
 fn the_implement_skill_writes_the_words_the_empty_note_check_reads() {
     for tree in trees() {
-        let text = fs::read_to_string(tree.join("prw-pr-implement/SKILL.md")).unwrap();
+        let text = whole(&tree, "prw-pr-implement");
         assert!(
             text.contains(&format!("exactly \"{}\"", prw_tickets::QA_NOT_YET)),
             "the skill does not name {:?} as the first PR's For QA",

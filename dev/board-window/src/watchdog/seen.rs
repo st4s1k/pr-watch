@@ -1,6 +1,10 @@
+use super::clock::Clock;
+use super::health::Health;
 use super::lane::Lane;
+use super::releases::Releases;
+use super::sessions::Sessions;
 use super::sleep::Sleep;
-use super::WatchWorld;
+use super::state::WatchState;
 use crate::reader::hang::Note;
 use crate::reader::procs::Proc;
 use jiff::Timestamp;
@@ -31,9 +35,15 @@ pub struct Seen {
 }
 
 impl Seen {
-    pub(crate) fn now(w: &mut dyn WatchWorld) -> Seen {
-        let (log, table) = (w.lines(), w.table());
-        let pid = w.read(".ship.lock/pid").trim().to_string();
+    pub(crate) fn now(
+        clock: &dyn Clock,
+        state: &dyn WatchState,
+        sessions: &dyn Sessions,
+        releases: &dyn Releases,
+        health: &dyn Health,
+    ) -> Seen {
+        let (log, table) = (state.lines(), health.table());
+        let pid = state.read(".ship.lock/pid").trim().to_string();
         let holder =
             table
                 .iter()
@@ -47,13 +57,13 @@ impl Seen {
                         .take(160)
                         .collect()
                 });
-        let note = w.read(".ship.lock/for").trim().to_string();
-        let seconds = w.seconds();
-        let held = w.held();
+        let note = state.read(".ship.lock/for").trim().to_string();
+        let seconds = clock.seconds();
+        let held = releases.held();
         if held {
-            w.write(HELD_FILE, &format!("{seconds}\n"));
+            state.write(HELD_FILE, &format!("{seconds}\n"));
         }
-        let held_at = w
+        let held_at = state
             .read(HELD_FILE)
             .trim()
             .parse::<i64>()
@@ -72,19 +82,19 @@ impl Seen {
                 }
             )
         };
-        let (net_down, net_at) = Seen::net(w, seconds);
+        let (net_down, net_at) = Seen::net(state, seconds);
         let pids: Vec<String> = table.iter().map(|p| p.pid.clone()).collect();
         Seen {
             own: Lane::lines_by_key(&log),
             log,
-            panes: w.panes(),
+            panes: sessions.panes(),
             held,
             now: Timestamp::from_second(seconds).unwrap_or_default(),
             lock,
-            cargo: w.cargo_lock(),
-            first_seen: Seen::first_seen(w, &pids),
-            asleep: Sleep::note(w),
-            yields: w.yields(),
+            cargo: health.cargo_lock(),
+            first_seen: Seen::first_seen(clock, state, &pids),
+            asleep: Sleep::note(clock, state, health),
+            yields: health.yields(),
             held_at,
             net_down,
             net_at,
@@ -93,9 +103,9 @@ impl Seen {
         }
     }
 
-    fn net(w: &mut dyn WatchWorld, now: i64) -> (bool, Option<Timestamp>) {
+    fn net(state: &dyn WatchState, now: i64) -> (bool, Option<Timestamp>) {
         let health: serde_json::Value =
-            serde_json::from_str(&w.read("health.json")).unwrap_or_default();
+            serde_json::from_str(&state.read("health.json")).unwrap_or_default();
         let fresh = health["at"]
             .as_str()
             .and_then(crate::reader::holds::iso)
@@ -104,9 +114,9 @@ impl Seen {
             && health["failing"].as_array().is_some_and(|f| !f.is_empty())
             && health["green"] != true;
         if down {
-            w.write(NET_FILE, &format!("{now}\n"));
+            state.write(NET_FILE, &format!("{now}\n"));
         }
-        let at = w
+        let at = state
             .read(NET_FILE)
             .trim()
             .parse::<i64>()
@@ -115,19 +125,23 @@ impl Seen {
         (down, at)
     }
 
-    pub fn first_seen(w: &mut dyn WatchWorld, pids: &[String]) -> HashMap<String, i64> {
-        let text = w.read(PIDS_FILE);
+    pub fn first_seen(
+        clock: &dyn Clock,
+        state: &dyn WatchState,
+        pids: &[String],
+    ) -> HashMap<String, i64> {
+        let text = state.read(PIDS_FILE);
         let old: HashMap<&str, i64> = text
             .lines()
             .filter_map(|l| l.split_once(' '))
             .filter_map(|(pid, at)| Some((pid, at.parse().ok()?)))
             .collect();
-        let first = if old.is_empty() { 0 } else { w.seconds() };
+        let first = if old.is_empty() { 0 } else { clock.seconds() };
         let now: BTreeMap<&String, i64> = pids
             .iter()
             .map(|pid| (pid, old.get(pid.as_str()).copied().unwrap_or(first)))
             .collect();
-        w.write(
+        state.write(
             PIDS_FILE,
             &now.iter().fold(String::new(), |mut out, (pid, at)| {
                 let _ = writeln!(out, "{pid} {at}");

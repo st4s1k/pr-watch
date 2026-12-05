@@ -1,5 +1,7 @@
+use super::clock::Clock;
 use super::dark::{Dark, DARK_FILE};
-use super::WatchWorld;
+use super::health::Health;
+use super::state::WatchState;
 use crate::reader::hang::{notes, Note};
 use std::fmt::Write as _;
 
@@ -36,12 +38,14 @@ impl Sleep {
         })
     }
 
-    pub fn note(w: &mut dyn WatchWorld) -> Vec<Note> {
-        let old = notes(&w.read(SLEEP_FILE));
-        let Some(slept) = w.asleep() else { return old };
-        let (now, is_dark) = (w.seconds(), w.dark());
-        let dark = Dark::next(Dark::of(&w.read(DARK_FILE)), now, slept, is_dark);
-        w.write(DARK_FILE, &dark.text());
+    pub fn note(clock: &dyn Clock, state: &dyn WatchState, health: &dyn Health) -> Vec<Note> {
+        let old = notes(&state.read(SLEEP_FILE));
+        let Some(slept) = health.asleep() else {
+            return old;
+        };
+        let (now, is_dark) = (clock.seconds(), health.dark());
+        let dark = Dark::next(Dark::of(&state.read(DARK_FILE)), now, slept, is_dark);
+        state.write(DARK_FILE, &dark.text());
         let asleep = Sleep::noted(
             &old,
             Note {
@@ -49,7 +53,7 @@ impl Sleep {
                 slept: slept + dark.dark,
             },
         );
-        w.write(SLEEP_FILE, &Sleep::text(&asleep));
+        state.write(SLEEP_FILE, &Sleep::text(&asleep));
         asleep
     }
 }

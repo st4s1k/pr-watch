@@ -1,8 +1,12 @@
+use super::clock::Clock;
 use super::daily::Daily;
 use super::dark::Dark;
 use super::handover::Provider;
+use super::health::Health;
+use super::releases::Releases;
+use super::sessions::Sessions;
 use super::sonarnet::{RealSonar, SonarNet};
-use super::WatchWorld;
+use super::state::WatchState;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::lanemark::LaneMark;
 use crate::cmds::survived::Survived;
@@ -23,16 +27,19 @@ use crate::session::cmd::SessionCmd;
 use crate::session::flags::Flags;
 use crate::session::{End, Opts};
 use crate::ship::cargo::Cargo;
+use crate::ship::clock::Clock as _;
+use crate::ship::git::Git as _;
 use crate::ship::leftovers::Leftovers;
 use crate::ship::prw::Prw;
 use crate::ship::release::ReleaseCut;
+use crate::ship::release::ShipRelease as _;
 use crate::ship::world::Real as Ship;
-use crate::ship::World as _;
 use crate::testsjob::slept::Slept;
 use crate::whole::Whole;
 use crate::Error;
 use num_traits::ToPrimitive;
 use serde_json::{json, Value};
+use std::cell::RefCell;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -41,11 +48,12 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 const PRW_LIMIT: Duration = Duration::from_secs(60);
 
 pub struct Real {
-    pub ship: Ship,
+    pub ship: RefCell<Ship>,
+    tools: PathBuf,
     pub ps: fn() -> Vec<Proc>,
     pub panes: fn() -> Vec<(String, String)>,
     tmux: Box<dyn Tmux>,
-    kept: Kept,
+    kept: RefCell<Kept>,
 }
 
 impl Real {
@@ -84,42 +92,60 @@ impl Real {
     pub fn with(tools: &Path, tmux: Box<dyn Tmux>) -> Real {
         let tools: PathBuf = tools.components().collect();
         Real {
-            ship: Ship::at(&tools, ""),
+            ship: RefCell::new(Ship::at(&tools, "")),
+            tools,
             ps: || procs::ps().unwrap_or_default(),
             panes: procs::panes,
             tmux,
-            kept: Kept::default(),
+            kept: RefCell::new(Kept::default()),
         }
     }
 
     fn state(&self) -> PathBuf {
-        DevHome::of(&self.ship.q.tools).join("state")
+        DevHome::of(&self.tools).join("state")
     }
 
     fn control<T>(&self, run: impl FnOnce(&crate::control::World) -> T) -> T {
-        World::real_on(&self.ship.q.tools, self.tmux.as_ref(), false, run)
+        World::real_on(&self.tools, self.tmux.as_ref(), false, run)
     }
 }
 
-impl WatchWorld for Real {
+impl Clock for Real {
+    fn seconds(&self) -> i64 {
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |at| at.as_secs().cast_signed())
+    }
+
+    fn sleep(&self, seconds: u64) {
+        std::thread::sleep(Duration::from_secs(seconds));
+    }
+
+    fn nap(&self, seconds: u64) {
+        LoopCmd::nap(&self.tools, seconds);
+    }
+}
+
+impl WatchState for Real {
     fn tools(&self) -> String {
-        self.ship.q.tools.display().to_string()
+        self.tools.display().to_string()
     }
 
-    fn read(&mut self, name: &str) -> String {
-        fs::read_to_string(self.ship.state(name)).unwrap_or_default()
+    fn read(&self, name: &str) -> String {
+        let path = self.ship.borrow().state(name);
+        fs::read_to_string(path).unwrap_or_default()
     }
 
-    fn write(&mut self, name: &str, text: &str) {
-        fs::write(self.ship.state(name), text)
-            .unwrap_or_else(|why| panic!("state/{name} was not written: {why}"));
+    fn write(&self, name: &str, text: &str) {
+        let path = self.ship.borrow().state(name);
+        fs::write(path, text).unwrap_or_else(|why| panic!("state/{name} was not written: {why}"));
     }
 
-    fn there(&mut self, name: &str) -> bool {
-        self.ship.state(name).exists()
+    fn there(&self, name: &str) -> bool {
+        self.ship.borrow().state(name).exists()
     }
 
-    fn lane_mark(&mut self, key: &str, kind: &str) -> String {
+    fn lane_mark(&self, key: &str, kind: &str) -> String {
         let state = self.state();
         files::object(&state.join(LaneMark::file_name(&state, key)))
             .get(kind)
@@ -128,88 +154,34 @@ impl WatchWorld for Real {
             .to_string()
     }
 
-    fn set_lane_mark(&mut self, key: &str, kind: &str, text: &str) {
+    fn set_lane_mark(&self, key: &str, kind: &str, text: &str) {
         let kept = LaneMark::run(
-            &self.ship.q.tools,
+            &self.tools,
             &[key.to_string(), kind.to_string(), text.to_string()],
         );
         kept.unwrap_or_else(|why| panic!("the {kind} mark of {key} was not kept: {why}"));
     }
 
-    fn say(&mut self, line: &str) {
-        Ship::line_out(&self.ship.q.tools, "", line, true);
+    fn say(&self, line: &str) {
+        Ship::line_out(&self.tools, "", line, true);
     }
 
-    fn lines(&mut self) -> Vec<String> {
+    fn lines(&self) -> Vec<String> {
         let today = jiff::Zoned::now().strftime("%Y-%m-%d").to_string();
-        PastLog {
-            path: &self.ship.state("queue.log"),
-        }
-        .lines(&mut self.kept, &today)
+        let path = self.ship.borrow().state("queue.log");
+        let mut kept = self.kept.borrow_mut();
+        PastLog { path: &path }.lines(&mut kept, &today)
     }
 
-    fn seconds(&mut self) -> i64 {
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |at| at.as_secs().cast_signed())
+    fn stopped(&self) -> bool {
+        LoopCmd::stopped(&self.tools)
     }
 
-    fn sleep(&mut self, seconds: u64) {
-        std::thread::sleep(Duration::from_secs(seconds));
-    }
-
-    fn nap(&mut self, seconds: u64) {
-        LoopCmd::nap(&self.ship.q.tools, seconds);
-    }
-
-    fn stopped(&mut self) -> bool {
-        LoopCmd::stopped(&self.ship.q.tools)
-    }
-
-    fn session(&mut self, task: &str, label: &str) -> End {
-        let flags = Flags {
-            tag: Some("watchdog: ".to_string()),
-            pauses: Some(String::new()),
-            who: Some("a doctor".to_string()),
-            ..Flags::default()
-        };
-        SessionCmd::start_as(
-            &self.ship.q.tools,
-            &self.ship.q.branch.repo,
-            task,
-            label,
-            Opts::default(),
-            flags,
-        )
-    }
-
-    fn has(&mut self, name: &str) -> bool {
-        self.tmux.has(name)
-    }
-
-    fn start(&mut self, name: &str, command: &str) {
-        self.tmux.start(name, command);
-    }
-
-    fn kill(&mut self, name: &str) {
-        self.tmux.kill(name);
-    }
-
-    fn start_runner(&mut self, name: &str, first: &str) {
-        self.control(|w| {
-            LoopSessions { w }.start_runner(name, first);
-        });
-    }
-
-    fn start_loop(&mut self, name: &str) {
-        self.control(|w| LoopSessions { w }.start_named(name));
-    }
-
-    fn holds(&mut self) -> Holds {
+    fn holds(&self) -> Holds {
         Holds::read(&self.state())
     }
 
-    fn keep_stop(&mut self, id: &str, stop: &Stop) {
+    fn keep_stop(&self, id: &str, stop: &Stop) {
         Holds::set(
             &self.state(),
             Kind::Stopped,
@@ -218,43 +190,121 @@ impl WatchWorld for Real {
         );
     }
 
-    fn running(&mut self, pattern: &str) -> bool {
+    fn read_topic(&self, name: &str) -> String {
+        fs::read_to_string(
+            DevHome::of(&self.tools)
+                .join("topics")
+                .join(format!("{name}.md")),
+        )
+        .unwrap_or_default()
+    }
+}
+
+impl Sessions for Real {
+    fn session(&self, task: &str, label: &str) -> End {
+        let repo = self.ship.borrow().q.branch.repo.clone();
+        let flags = Flags {
+            tag: Some("watchdog: ".to_string()),
+            pauses: Some(String::new()),
+            who: Some("a doctor".to_string()),
+            ..Flags::default()
+        };
+        SessionCmd::start_as(&self.tools, &repo, task, label, Opts::default(), flags)
+    }
+
+    fn has(&self, name: &str) -> bool {
+        self.tmux.has(name)
+    }
+
+    fn start(&self, name: &str, command: &str) {
+        self.tmux.start(name, command);
+    }
+
+    fn kill(&self, name: &str) {
+        self.tmux.kill(name);
+    }
+
+    fn start_runner(&self, name: &str, first: &str) {
+        self.control(|w| {
+            LoopSessions { w }.start_runner(name, first);
+        });
+    }
+
+    fn start_loop(&self, name: &str) {
+        self.control(|w| LoopSessions { w }.start_named(name));
+    }
+
+    fn running(&self, pattern: &str) -> bool {
         self.control(|w| (w.running)(pattern))
     }
 
-    fn end(&mut self, pid: &str) {
+    fn end(&self, pid: &str) {
         if let Ok(pid) = pid.parse::<i32>() {
             self.control(|w| (w.end)(pid));
         }
     }
 
-    fn tag_at(&mut self) -> i64 {
-        self.ship.tag_at()
+    fn panes(&self) -> Vec<(String, String)> {
+        (self.panes)()
     }
 
-    fn tagged(&mut self, version: &str) -> bool {
+    fn away_mode(&self) -> bool {
+        crate::away::Away::here().mode().is_some()
+    }
+
+    fn claude_has_room(&self) -> bool {
+        let world = crate::cmds::usage::World::real(&self.tools);
+        let now = self.seconds() * 1000;
+        let rows =
+            crate::cmds::usage::logs::Logs::new(&world).since(now - crate::cmds::usage::WEEK);
+        crate::cmds::usage::week::Reading::read(&world, now, &rows).is_none_or(|r| {
+            r.used < 100.0 && (r.no_window || r.window.is_none_or(|win| win < 100.0))
+        })
+    }
+
+    fn agy_has_room(&self) -> bool {
+        agy_has_room_in(&self.state(), jiff::Timestamp::now())
+    }
+
+    fn dev_chat_provider(&self) -> Option<Provider> {
+        let table = self.table();
+        let panes = self.panes();
+        let claude_sessions =
+            std::env::var_os("HOME").map(|h| Path::new(&h).join(".claude/sessions"));
+        dev_chat_provider_in(&table, &panes, claude_sessions.as_deref())
+    }
+}
+
+impl Releases for Real {
+    fn tag_at(&self) -> i64 {
+        self.ship.borrow_mut().tag_at()
+    }
+
+    fn tagged(&self, version: &str) -> bool {
         !self
             .ship
+            .borrow_mut()
             .git(&["ls-remote", "--tags", "origin", version])
             .stdout
             .trim()
             .is_empty()
     }
 
-    fn unreleased(&mut self) -> bool {
-        Daily::app_unreleased(&mut self.ship, "origin/main")
+    fn unreleased(&self) -> bool {
+        let ship = self.ship.borrow();
+        Daily::app_unreleased(&*ship, "origin/main")
     }
 
-    fn fix_at(&mut self) -> Option<i64> {
-        let tag = self.ship.newest_tag();
+    fn fix_at(&self) -> Option<i64> {
+        let ship = self.ship.borrow_mut();
+        let tag = ship.newest_tag();
         let range = if tag.is_empty() {
             "origin/main".to_string()
         } else {
             format!("{tag}..origin/main")
         };
         Daily::oldest_fix(
-            &self
-                .ship
+            &ship
                 .git(&[
                     "log",
                     "--reverse",
@@ -266,56 +316,77 @@ impl WatchWorld for Real {
         )
     }
 
-    fn cut_waits(&mut self) -> Option<String> {
-        ReleaseCut::waits(&mut self.ship, true)
+    fn cut_waits(&self) -> Option<String> {
+        let ship = self.ship.borrow();
+        ReleaseCut::waits(&*ship, &*ship, &*ship, &*ship, true)
     }
 
-    fn table(&mut self) -> Vec<Proc> {
-        (self.ps)()
+    fn held(&self) -> bool {
+        self.holds().paused.contains_key(ALL) || !healthcheck::look(&self.tools, Some(90.0)).green
     }
 
-    fn panes(&mut self) -> Vec<(String, String)> {
-        (self.panes)()
-    }
-
-    fn held(&mut self) -> bool {
-        self.holds().paused.contains_key(ALL)
-            || !healthcheck::look(&self.ship.q.tools, Some(90.0)).green
-    }
-
-    fn dig_queued(&mut self) -> bool {
-        digs::Real::at(&self.ship.q.tools)
+    fn dig_queued(&self) -> bool {
+        digs::Real::at(&self.tools)
             .digs()
             .iter()
             .any(|d| d.state != digs::Dig::PARKED)
     }
 
-    fn dig_room(&mut self) -> bool {
-        let tools = self.ship.q.tools.clone();
-        GateAsk::has_room_quiet_at(&tools, "dig", &mut |line| self.ship.say(line))
+    fn dig_room(&self) -> bool {
+        let tools = self.tools.clone();
+        GateAsk::has_room_quiet_at(&tools, "dig", &mut |line| self.say(line))
     }
 
-    fn yields(&mut self) -> bool {
-        self.ship.mac_waits().is_ok_and(|waits| !waits.is_empty())
+    fn groom_tick(&self) -> String {
+        Survived::of(|| groomcheck::run(&self.tools, &["tick".to_string()]))
+            .and_then(Result::ok)
+            .unwrap_or_default()
     }
 
-    fn cargo_lock(&mut self) -> Vec<String> {
+    fn code(&self) -> String {
+        Pass::own_code()
+    }
+
+    fn again(&self) {
+        let command = LoopSessions::retried(&LoopSessions::watchdog_command(&self.tools()));
+        let _ = Command::new("tmux")
+            .args(["respawn-pane", "-k", "-t", WATCHDOG, &command])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+
+    fn mtime(&self, path: &str) -> Option<i64> {
+        Real::file_mtime(path)
+    }
+}
+
+impl Health for Real {
+    fn table(&self) -> Vec<Proc> {
+        (self.ps)()
+    }
+
+    fn yields(&self) -> bool {
+        self.ship
+            .borrow_mut()
+            .mac_waits()
+            .is_ok_and(|waits| !waits.is_empty())
+    }
+
+    fn cargo_lock(&self) -> Vec<String> {
         Cargo::holders(&Cargo::home(), &mut |path| fs::read_to_string(path).ok())
     }
 
-    fn steps(&mut self, answer: &str) -> String {
+    fn steps(&self, answer: &str) -> String {
         fs::read_to_string(format!("{answer}.live")).unwrap_or_default()
     }
 
-    fn mtime(&mut self, path: &str) -> Option<i64> {
-        Real::file_mtime(path)
-    }
-
-    fn asleep(&mut self) -> Option<i64> {
+    fn asleep(&self) -> Option<i64> {
         Some(Whole::of(Slept::clocks()))
     }
 
-    fn claude_at(&mut self) -> Option<f64> {
+    fn claude_at(&self) -> Option<f64> {
         let projects = fs::read_dir(files::claude_dir().join("projects")).ok()?;
         let logs = projects
             .flatten()
@@ -328,7 +399,7 @@ impl WatchWorld for Real {
         Some(newest.to_f64()? / 1000.0)
     }
 
-    fn dark(&mut self) -> bool {
+    fn dark(&self) -> bool {
         let said = Command::new("/usr/bin/pmset")
             .args(["-g", "systemstate"])
             .stdin(Stdio::null())
@@ -337,21 +408,7 @@ impl WatchWorld for Real {
         said.is_ok_and(|out| Dark::in_pmset(&String::from_utf8_lossy(&out.stdout)))
     }
 
-    fn code(&mut self) -> String {
-        Pass::own_code()
-    }
-
-    fn again(&mut self) {
-        let command = LoopSessions::retried(&LoopSessions::watchdog_command(&self.tools()));
-        let _ = Command::new("tmux")
-            .args(["respawn-pane", "-k", "-t", WATCHDOG, &command])
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status();
-    }
-
-    fn manual_checks(&mut self) -> bool {
+    fn manual_checks(&self) -> bool {
         let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
         let config: Option<Value> =
             fs::read_to_string(home.join("Library/Application Support/PR Watch/config.json"))
@@ -360,90 +417,45 @@ impl WatchWorld for Real {
         config.is_some_and(|config| config["check_interval"] == 0)
     }
 
-    fn tables(&mut self) -> Result<Value, Error> {
-        Prw::ask(
-            &Prw::path(&self.ship.q.tools),
-            &["tables", "--json"],
-            PRW_LIMIT,
-        )
+    fn tables(&self) -> Result<Value, Error> {
+        Prw::ask(&Prw::path(&self.tools), &["tables", "--json"], PRW_LIMIT)
     }
 
-    fn moves(&mut self, since: &str) -> Result<Value, Error> {
+    fn moves(&self, since: &str) -> Result<Value, Error> {
         Prw::ask(
-            &Prw::path(&self.ship.q.tools),
+            &Prw::path(&self.tools),
             &["state", "moves", "--since", since, "--json"],
             PRW_LIMIT,
         )
     }
 
-    fn dev_problems(&mut self) -> Vec<crate::control::health::Problem> {
+    fn dev_problems(&self) -> Vec<crate::control::health::Problem> {
         self.control(|w| crate::control::health::Facts::read(w).problems())
     }
 
-    fn app_health(&mut self) -> Result<Value, Error> {
+    fn app_health(&self) -> Result<Value, Error> {
         Prw::ask_ok(
-            &Prw::path(&self.ship.q.tools),
+            &Prw::path(&self.tools),
             &["health", "--json"],
             PRW_LIMIT,
             &[0, 1],
         )
     }
 
-    fn groom_tick(&mut self) -> String {
-        Survived::of(|| groomcheck::run(&self.ship.q.tools, &["tick".to_string()]))
-            .and_then(Result::ok)
-            .unwrap_or_default()
-    }
-
-    fn target_net(&mut self) {
-        let tools = self.ship.q.tools.clone();
+    fn target_net(&self) {
+        let tools = self.tools.clone();
         TargetSweep::net_kept(&tools, || TargetSweep::run(&tools, &["net".to_string()]));
     }
 
-    fn orphan_net(&mut self) {
-        let line = Leftovers::end_orphans(&work_of(&self.ship.q.tools));
+    fn orphan_net(&self) {
+        let line = Leftovers::end_orphans(&work_of(&self.tools));
         if !line.is_empty() {
             self.say(&line);
         }
     }
 
-    fn sonar_net(&mut self) {
-        SonarNet::run(&mut RealSonar::at(&self.ship.q.tools));
-    }
-
-    fn away_mode(&mut self) -> bool {
-        crate::away::Away::here().mode().is_some()
-    }
-
-    fn claude_has_room(&mut self) -> bool {
-        let world = crate::cmds::usage::World::real(&self.ship.q.tools);
-        let now = self.seconds() * 1000;
-        let rows =
-            crate::cmds::usage::logs::Logs::new(&world).since(now - crate::cmds::usage::WEEK);
-        crate::cmds::usage::week::Reading::read(&world, now, &rows).is_none_or(|r| {
-            r.used < 100.0 && (r.no_window || r.window.is_none_or(|win| win < 100.0))
-        })
-    }
-
-    fn agy_has_room(&mut self) -> bool {
-        agy_has_room_in(&self.state(), jiff::Timestamp::now())
-    }
-
-    fn dev_chat_provider(&mut self) -> Option<Provider> {
-        let table = self.table();
-        let panes = self.panes();
-        let claude_sessions =
-            std::env::var_os("HOME").map(|h| Path::new(&h).join(".claude/sessions"));
-        dev_chat_provider_in(&table, &panes, claude_sessions.as_deref())
-    }
-
-    fn read_topic(&mut self, name: &str) -> String {
-        fs::read_to_string(
-            DevHome::of(&self.ship.q.tools)
-                .join("topics")
-                .join(format!("{name}.md")),
-        )
-        .unwrap_or_default()
+    fn sonar_net(&self) {
+        SonarNet::run(&mut RealSonar::at(&self.tools));
     }
 }
 

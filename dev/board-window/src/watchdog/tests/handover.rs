@@ -2,8 +2,9 @@ use super::*;
 use crate::control::holds::{Holds, Stop};
 use crate::reader::procs::Proc;
 use crate::session::End;
-use crate::Error;
-use serde_json::Value;
+use crate::watchdog::sessions::Sessions;
+use crate::watchdog::state::WatchState;
+use std::cell::RefCell;
 
 struct FakeWorld {
     away: bool,
@@ -31,196 +32,135 @@ impl FakeWorld {
     }
 }
 
-impl WatchWorld for FakeWorld {
+impl WatchState for RefCell<FakeWorld> {
     fn tools(&self) -> String {
         "/tmp/repo/dev".into()
     }
-    fn read(&mut self, _name: &str) -> String {
+    fn read(&self, _name: &str) -> String {
         String::new()
     }
-    fn write(&mut self, _name: &str, _text: &str) {}
-    fn there(&mut self, _name: &str) -> bool {
+    fn write(&self, _name: &str, _text: &str) {}
+    fn there(&self, _name: &str) -> bool {
         false
     }
-    fn lane_mark(&mut self, _key: &str, _kind: &str) -> String {
+    fn lane_mark(&self, _key: &str, _kind: &str) -> String {
         String::new()
     }
-    fn set_lane_mark(&mut self, _key: &str, _kind: &str, _text: &str) {}
-    fn say(&mut self, line: &str) {
-        self.said.push(line.to_string());
+    fn set_lane_mark(&self, _key: &str, _kind: &str, _text: &str) {}
+    fn say(&self, line: &str) {
+        self.borrow_mut().said.push(line.to_string());
     }
-    fn lines(&mut self) -> Vec<String> {
+    fn lines(&self) -> Vec<String> {
         vec![]
     }
-    fn seconds(&mut self) -> i64 {
-        0
-    }
-    fn sleep(&mut self, _seconds: u64) {}
-    fn nap(&mut self, _seconds: u64) {}
-    fn stopped(&mut self) -> bool {
+    fn stopped(&self) -> bool {
         false
     }
-    fn session(&mut self, _task: &str, _label: &str) -> End {
-        End::default()
-    }
-    fn has(&mut self, name: &str) -> bool {
-        self.running_sessions.iter().any(|s| s == name)
-    }
-    fn start(&mut self, name: &str, command: &str) {
-        self.running_sessions.push(name.to_string());
-        self.started.push((name.to_string(), command.to_string()));
-    }
-    fn kill(&mut self, _name: &str) {}
-    fn start_runner(&mut self, _name: &str, _first: &str) {}
-    fn start_loop(&mut self, _name: &str) {}
-    fn holds(&mut self) -> Holds {
+    fn holds(&self) -> Holds {
         Holds::default()
     }
-    fn keep_stop(&mut self, _id: &str, _stop: &Stop) {}
-    fn running(&mut self, _pattern: &str) -> bool {
+    fn keep_stop(&self, _id: &str, _stop: &Stop) {}
+    fn read_topic(&self, _name: &str) -> String {
+        self.borrow().topic.clone()
+    }
+}
+
+impl Sessions for RefCell<FakeWorld> {
+    fn session(&self, _task: &str, _label: &str) -> End {
+        End::default()
+    }
+    fn has(&self, name: &str) -> bool {
+        self.borrow().running_sessions.iter().any(|s| s == name)
+    }
+    fn start(&self, name: &str, command: &str) {
+        let mut w = self.borrow_mut();
+        w.running_sessions.push(name.to_string());
+        w.started.push((name.to_string(), command.to_string()));
+    }
+    fn kill(&self, _name: &str) {}
+    fn start_runner(&self, _name: &str, _first: &str) {}
+    fn start_loop(&self, _name: &str) {}
+    fn running(&self, _pattern: &str) -> bool {
         false
     }
-    fn end(&mut self, _pid: &str) {}
-    fn tag_at(&mut self) -> i64 {
-        0
-    }
-    fn tagged(&mut self, _version: &str) -> bool {
-        false
-    }
-    fn unreleased(&mut self) -> bool {
-        false
-    }
-    fn fix_at(&mut self) -> Option<i64> {
-        None
-    }
-    fn cut_waits(&mut self) -> Option<String> {
-        None
-    }
-    fn table(&mut self) -> Vec<Proc> {
+    fn end(&self, _pid: &str) {}
+    fn panes(&self) -> Vec<(String, String)> {
         vec![]
     }
-    fn panes(&mut self) -> Vec<(String, String)> {
-        vec![]
+    fn away_mode(&self) -> bool {
+        self.borrow().away
     }
-    fn held(&mut self) -> bool {
-        false
+    fn claude_has_room(&self) -> bool {
+        self.borrow().claude_room
     }
-    fn yields(&mut self) -> bool {
-        false
+    fn agy_has_room(&self) -> bool {
+        self.borrow().agy_room
     }
-    fn cargo_lock(&mut self) -> Vec<String> {
-        vec![]
-    }
-    fn steps(&mut self, _answer: &str) -> String {
-        String::new()
-    }
-    fn mtime(&mut self, _path: &str) -> Option<i64> {
-        None
-    }
-    fn asleep(&mut self) -> Option<i64> {
-        None
-    }
-    fn claude_at(&mut self) -> Option<f64> {
-        None
-    }
-    fn dark(&mut self) -> bool {
-        false
-    }
-    fn code(&mut self) -> String {
-        String::new()
-    }
-    fn again(&mut self) {}
-    fn manual_checks(&mut self) -> bool {
-        false
-    }
-    fn tables(&mut self) -> Result<Value, Error> {
-        Ok(Value::Null)
-    }
-    fn moves(&mut self, _since: &str) -> Result<Value, Error> {
-        Ok(Value::Null)
-    }
-    fn dev_problems(&mut self) -> Vec<crate::control::health::Problem> {
-        vec![]
-    }
-    fn app_health(&mut self) -> Result<Value, Error> {
-        Ok(Value::Null)
-    }
-    fn groom_tick(&mut self) -> String {
-        String::new()
-    }
-    fn target_net(&mut self) {}
-    fn orphan_net(&mut self) {}
-    fn sonar_net(&mut self) {}
-    fn away_mode(&mut self) -> bool {
-        self.away
-    }
-    fn claude_has_room(&mut self) -> bool {
-        self.claude_room
-    }
-    fn agy_has_room(&mut self) -> bool {
-        self.agy_room
-    }
-    fn dev_chat_provider(&mut self) -> Option<Provider> {
-        self.provider
-    }
-    fn read_topic(&mut self, _name: &str) -> String {
-        self.topic.clone()
+    fn dev_chat_provider(&self) -> Option<Provider> {
+        self.borrow().provider
     }
 }
 
 #[test]
 fn away_claude_limited_starts_one_agy_session_and_skips_second() {
-    let mut w = FakeWorld::new();
-    w.topic =
+    let mut inner = FakeWorld::new();
+    inner.topic =
         "## Start\n\n```sh\ncd ~/Workspace/pr-watch && agy -i \"Custom start prompt.\"\n```\n"
             .into();
-    Handover::look(&mut w);
-    assert_eq!(w.started.len(), 1);
-    assert_eq!(w.started[0].0, HANDOVER_SESSION);
-    assert!(w.started[0].1.contains("PRW_DEV_CHAT=1"));
-    assert!(w.started[0].1.contains("agy -i 'Custom start prompt.'"));
+    let w = RefCell::new(inner);
+    Handover::look(&w, &w);
+    assert_eq!(w.borrow().started.len(), 1);
+    assert_eq!(w.borrow().started[0].0, HANDOVER_SESSION);
+    assert!(w.borrow().started[0].1.contains("PRW_DEV_CHAT=1"));
+    assert!(w.borrow().started[0]
+        .1
+        .contains("agy -i 'Custom start prompt.'"));
 
-    Handover::look(&mut w);
-    assert_eq!(w.started.len(), 1);
+    Handover::look(&w, &w);
+    assert_eq!(w.borrow().started.len(), 1);
 }
 
 #[test]
 fn away_agy_limited_starts_claude_session() {
-    let mut w = FakeWorld::new();
-    w.provider = Some(Provider::Agy);
-    w.agy_room = false;
-    w.claude_room = true;
-    Handover::look(&mut w);
-    assert_eq!(w.started.len(), 1);
-    assert_eq!(w.started[0].0, HANDOVER_SESSION);
-    assert!(w.started[0].1.contains("PRW_DEV_CHAT=1"));
-    assert!(w.started[0].1.contains("claude "));
-    assert!(w.started[0].1.contains(DEFAULT_PROMPT));
+    let mut inner = FakeWorld::new();
+    inner.provider = Some(Provider::Agy);
+    inner.agy_room = false;
+    inner.claude_room = true;
+    let w = RefCell::new(inner);
+    Handover::look(&w, &w);
+    assert_eq!(w.borrow().started.len(), 1);
+    assert_eq!(w.borrow().started[0].0, HANDOVER_SESSION);
+    assert!(w.borrow().started[0].1.contains("PRW_DEV_CHAT=1"));
+    assert!(w.borrow().started[0].1.contains("claude "));
+    assert!(w.borrow().started[0].1.contains(DEFAULT_PROMPT));
 }
 
 #[test]
 fn normal_mode_starts_none() {
-    let mut w = FakeWorld::new();
-    w.away = false;
-    Handover::look(&mut w);
-    assert_eq!(w.started, Vec::new());
+    let mut inner = FakeWorld::new();
+    inner.away = false;
+    let w = RefCell::new(inner);
+    Handover::look(&w, &w);
+    assert_eq!(w.borrow().started, Vec::new());
 }
 
 #[test]
 fn room_left_starts_none() {
-    let mut w = FakeWorld::new();
-    w.claude_room = true;
-    Handover::look(&mut w);
-    assert_eq!(w.started, Vec::new());
+    let mut inner = FakeWorld::new();
+    inner.claude_room = true;
+    let w = RefCell::new(inner);
+    Handover::look(&w, &w);
+    assert_eq!(w.borrow().started, Vec::new());
 }
 
 #[test]
 fn both_providers_out_starts_none() {
-    let mut w = FakeWorld::new();
-    w.claude_room = false;
-    w.agy_room = false;
-    Handover::look(&mut w);
-    assert_eq!(w.started, Vec::new());
+    let mut inner = FakeWorld::new();
+    inner.claude_room = false;
+    inner.agy_room = false;
+    let w = RefCell::new(inner);
+    Handover::look(&w, &w);
+    assert_eq!(w.borrow().started, Vec::new());
 }
 
 #[test]

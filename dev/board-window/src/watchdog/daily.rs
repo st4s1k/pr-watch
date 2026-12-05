@@ -1,5 +1,8 @@
+use super::clock::Clock;
+use super::releases::Releases;
+use super::sessions::Sessions;
+use super::state::WatchState;
 use super::trouble::CUT;
-use super::WatchWorld;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::docsweep::sweep::DOCS_SWEEP;
 pub use crate::cmds::groomcheck::SWEEP;
@@ -7,9 +10,9 @@ use crate::loops::digs::DIG;
 use crate::program::Program;
 use crate::reader::holds::pause_id;
 use crate::reader::jobclock::DAY;
+use crate::ship::git::Git as Ship;
 use crate::ship::release::ReleaseCut;
 use crate::ship::world::KIND;
-use crate::ship::World as Ship;
 use std::path::Path;
 
 const CUT_TRIED: &str = ".watchdog-cut";
@@ -23,7 +26,7 @@ pub const FINDER_TRIED: &str = ".watchdog-finder";
 pub struct Daily;
 
 impl Daily {
-    pub fn app_unreleased(w: &mut dyn Ship, sha: &str) -> bool {
+    pub fn app_unreleased(w: &dyn Ship, sha: &str) -> bool {
         !w.shipped_since(sha).is_empty()
             && !ReleaseCut::next_version(&w.newest_tag(), &w.changelog_at(sha), "").is_empty()
     }
@@ -52,153 +55,209 @@ impl Daily {
         None
     }
 
-    fn tried(w: &mut dyn WatchWorld, name: &str) -> i64 {
-        w.read(name).trim().parse().unwrap_or(0)
+    fn tried(state: &dyn WatchState, name: &str) -> i64 {
+        state.read(name).trim().parse().unwrap_or(0)
     }
 
-    fn say_wait_once(w: &mut dyn WatchWorld, line: &str) {
-        if w.read(CUT_WAIT).trim() != line {
-            w.write(CUT_WAIT, &format!("{line}\n"));
-            w.say(line);
-        }
-    }
-
-    fn clear_wait(w: &mut dyn WatchWorld) {
-        if !w.read(CUT_WAIT).is_empty() {
-            w.write(CUT_WAIT, "");
+    fn say_wait_once(state: &dyn WatchState, line: &str) {
+        if state.read(CUT_WAIT).trim() != line {
+            state.write(CUT_WAIT, &format!("{line}\n"));
+            state.say(line);
         }
     }
 
-    pub fn cut_left(w: &mut dyn WatchWorld) {
-        let now = w.seconds();
-        if w.has(CUT) || Daily::paused(w, "release") || Daily::tried(w, CUT_TRIED) + GAP > now {
+    fn clear_wait(state: &dyn WatchState) {
+        if !state.read(CUT_WAIT).is_empty() {
+            state.write(CUT_WAIT, "");
+        }
+    }
+
+    pub fn cut_left(
+        clock: &dyn Clock,
+        state: &dyn WatchState,
+        sessions: &dyn Sessions,
+        releases: &dyn Releases,
+    ) {
+        let now = clock.seconds();
+        if sessions.has(CUT)
+            || Daily::paused(state, "release")
+            || Daily::tried(state, CUT_TRIED) + GAP > now
+        {
             return;
         }
-        if !w.unreleased() {
-            Self::clear_wait(w);
+        if !releases.unreleased() {
+            Self::clear_wait(state);
             return;
         }
-        if w.tag_at() + GAP > now {
+        if releases.tag_at() + GAP > now {
             return;
         }
-        let feature = w.read(KIND).trim() == "minor";
+        let feature = state.read(KIND).trim() == "minor";
         if !feature {
-            let fix = w.fix_at();
-            if !Daily::cut_due(now, w.tag_at(), false, fix) {
+            let fix = releases.fix_at();
+            if !Daily::cut_due(now, releases.tag_at(), false, fix) {
                 if fix.is_some() {
                     Self::say_wait_once(
-                        w,
+                        state,
                         "watchdog: release waits: a fix waits until it is 24 h old",
                     );
                 }
                 return;
             }
         }
-        if let Some(why) = w.cut_waits() {
-            Self::say_wait_once(w, &format!("watchdog: {}", why.trim()));
+        if let Some(why) = releases.cut_waits() {
+            Self::say_wait_once(state, &format!("watchdog: {}", why.trim()));
             return;
         }
-        Self::clear_wait(w);
-        w.write(CUT_TRIED, &format!("{now}\n"));
-        w.start(
+        Self::clear_wait(state);
+        state.write(CUT_TRIED, &format!("{now}\n"));
+        sessions.start(
             CUT,
-            &format!("LANE= {} release", Program::run_line(Path::new(&w.tools()))),
+            &format!(
+                "LANE= {} release",
+                Program::run_line(Path::new(&state.tools()))
+            ),
         );
-        w.say("watchdog: unreleased commits on main: release cut");
+        state.say("watchdog: unreleased commits on main: release cut");
     }
 
-    fn start_refactor(w: &mut dyn WatchWorld, session: &str, file: &str, command: &str) {
-        let now = w.seconds();
-        w.write(file, &format!("{now}\n"));
-        w.start(
+    fn start_refactor(
+        clock: &dyn Clock,
+        state: &dyn WatchState,
+        sessions: &dyn Sessions,
+        session: &str,
+        file: &str,
+        command: &str,
+    ) {
+        let now = clock.seconds();
+        state.write(file, &format!("{now}\n"));
+        sessions.start(
             session,
             &format!(
                 "LANE=refactor {} {command}",
-                Program::run_line(Path::new(&w.tools()))
+                Program::run_line(Path::new(&state.tools()))
             ),
         );
     }
 
-    pub fn systems_due(w: &mut dyn WatchWorld) {
-        if w.has(SYSTEMS)
-            || Daily::paused(w, "systems")
-            || w.tag_at() <= Daily::tried(w, SYSTEMS_TRIED)
+    pub fn systems_due(
+        clock: &dyn Clock,
+        state: &dyn WatchState,
+        sessions: &dyn Sessions,
+        releases: &dyn Releases,
+    ) {
+        if sessions.has(SYSTEMS)
+            || Daily::paused(state, "systems")
+            || releases.tag_at() <= Daily::tried(state, SYSTEMS_TRIED)
         {
             return;
         }
-        Daily::start_refactor(w, SYSTEMS, SYSTEMS_TRIED, "systems-day");
+        Daily::start_refactor(
+            clock,
+            state,
+            sessions,
+            SYSTEMS,
+            SYSTEMS_TRIED,
+            "systems-day",
+        );
     }
 
-    pub fn finder_due(w: &mut dyn WatchWorld) {
-        if w.has(FINDER)
-            || Daily::paused(w, "finder")
-            || w.held()
-            || Daily::tried(w, FINDER_TRIED) + DAY > w.seconds()
+    pub fn finder_due(
+        clock: &dyn Clock,
+        state: &dyn WatchState,
+        sessions: &dyn Sessions,
+        releases: &dyn Releases,
+    ) {
+        if sessions.has(FINDER)
+            || Daily::paused(state, "finder")
+            || releases.held()
+            || Daily::tried(state, FINDER_TRIED) + DAY > clock.seconds()
         {
             return;
         }
-        Daily::start_refactor(w, FINDER, FINDER_TRIED, "refactor-find");
+        Daily::start_refactor(
+            clock,
+            state,
+            sessions,
+            FINDER,
+            FINDER_TRIED,
+            "refactor-find",
+        );
     }
 
-    pub fn docs_due(w: &mut dyn WatchWorld) {
-        if w.has(DOCS_SWEEP) || w.held() {
+    pub fn docs_due(
+        clock: &dyn Clock,
+        state: &dyn WatchState,
+        sessions: &dyn Sessions,
+        releases: &dyn Releases,
+    ) {
+        if sessions.has(DOCS_SWEEP) || releases.held() {
             return;
         }
-        let state = DevHome::of(Path::new(&w.tools())).join("state");
-        let mark = |name: &str| state.join(name).display().to_string();
-        let (tag, now) = (w.tag_at(), w.seconds());
+        let state_dir = DevHome::of(Path::new(&state.tools())).join("state");
+        let mark = |name: &str| state_dir.join(name).display().to_string();
+        let (tag, now) = (releases.tag_at(), clock.seconds());
         let seconds_of = |ms: i64| ms / 1000;
-        let release = w
+        let release = releases
             .mtime(&mark(".docswept"))
             .map_or(tag > 0, |at| tag > seconds_of(at));
-        let (kind, command) = if release && !Daily::paused(w, "docsweep") {
+        let (kind, command) = if release && !Daily::paused(state, "docsweep") {
             ("release", "docsweep run")
-        } else if !Daily::paused(w, "docsfull")
-            && w.mtime(&mark(".docswept-all"))
+        } else if !Daily::paused(state, "docsfull")
+            && releases
+                .mtime(&mark(".docswept-all"))
                 .is_none_or(|at| seconds_of(at) + DAY <= now)
         {
             ("full", "docsweep run --full")
         } else {
             return;
         };
-        w.start(
+        sessions.start(
             DOCS_SWEEP,
-            &format!("{} {command}", Program::run_line(Path::new(&w.tools()))),
+            &format!("{} {command}", Program::run_line(Path::new(&state.tools()))),
         );
-        w.say(&format!("watchdog: docs sweep: {kind} started"));
+        state.say(&format!("watchdog: docs sweep: {kind} started"));
     }
 
-    pub(super) fn paused(w: &mut dyn WatchWorld, job_key: &str) -> bool {
-        w.holds().paused.contains_key(pause_id(job_key))
+    pub(super) fn paused(state: &dyn WatchState, job_key: &str) -> bool {
+        state.holds().paused.contains_key(pause_id(job_key))
     }
 
-    pub fn dig_look(w: &mut dyn WatchWorld) {
-        if Daily::paused(w, "dig") || w.has(DIG) || w.held() || !w.dig_queued() || !w.dig_room() {
+    pub fn dig_look(state: &dyn WatchState, sessions: &dyn Sessions, releases: &dyn Releases) {
+        if Daily::paused(state, "dig")
+            || sessions.has(DIG)
+            || releases.held()
+            || !releases.dig_queued()
+            || !releases.dig_room()
+        {
             return;
         }
-        w.start(
+        sessions.start(
             DIG,
-            &format!("{} dig", Program::run_line(Path::new(&w.tools()))),
+            &format!("{} dig", Program::run_line(Path::new(&state.tools()))),
         );
-        w.say("watchdog: dig: a topic waits, started");
+        state.say("watchdog: dig: a topic waits, started");
     }
 
-    pub fn groom_look(w: &mut dyn WatchWorld) {
-        if Daily::paused(w, "groom") {
+    pub fn groom_look(state: &dyn WatchState, sessions: &dyn Sessions, releases: &dyn Releases) {
+        if Daily::paused(state, "groom") {
             return;
         }
-        let said = w.groom_tick();
+        let said = releases.groom_tick();
         let due = said.lines().find_map(|line| {
             line.strip_prefix("sweep due: ")
                 .filter(|kind| matches!(*kind, "daily" | "weekly" | "refill"))
         });
-        let Some(kind) = due.filter(|_| !w.has(SWEEP) && !w.held()) else {
+        let Some(kind) = due.filter(|_| !sessions.has(SWEEP) && !releases.held()) else {
             return;
         };
-        w.start(
+        sessions.start(
             SWEEP,
-            &format!("{} groom sweep", Program::run_line(Path::new(&w.tools()))),
+            &format!(
+                "{} groom sweep",
+                Program::run_line(Path::new(&state.tools()))
+            ),
         );
-        w.say(&format!("watchdog: groom: a {kind} sweep is due, started"));
+        state.say(&format!("watchdog: groom: a {kind} sweep is due, started"));
     }
 }

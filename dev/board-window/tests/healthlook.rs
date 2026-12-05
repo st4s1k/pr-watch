@@ -32,14 +32,14 @@ fn a_new_problem_is_saved_with_its_first_time_and_keeps_it() {
         dev: vec![problem("left", "x: parked", "maintainer")],
         ..world()
     };
-    HealthLook::run(&mut w);
+    watchkit::health_look(&mut w);
     let first = problems(&w);
     assert_eq!(first.len(), 1);
     assert_eq!(first[0]["source"], "Dev");
     assert_eq!(first[0]["what"], "x: parked");
     assert_eq!(first[0]["clears"], false);
     w.now += 600;
-    HealthLook::run(&mut w);
+    watchkit::health_look(&mut w);
     assert_eq!(problems(&w), first);
     assert!(w.started.is_empty(), "a look starts no session");
 }
@@ -50,7 +50,7 @@ fn a_dev_session_problem_is_a_fault_because_it_waits_for_someone() {
         dev: vec![problem("disk", "disk is 91 % full", "dev session")],
         ..world()
     };
-    HealthLook::run(&mut w);
+    watchkit::health_look(&mut w);
     assert_eq!(problems(&w)[0]["clears"], false);
 }
 
@@ -60,7 +60,7 @@ fn watchdog_and_tools_problems_are_not_saved() {
         dev: vec![problem("a", "x", "watchdog"), problem("b", "y", "tools")],
         ..world()
     };
-    HealthLook::run(&mut w);
+    watchkit::health_look(&mut w);
     assert_eq!(problems(&w), Vec::<serde_json::Value>::new());
 }
 
@@ -70,29 +70,29 @@ fn a_cleared_problem_leaves_the_file_and_comes_back_with_a_new_time() {
         dev: vec![problem("left", "x", "maintainer")],
         ..world()
     };
-    HealthLook::run(&mut w);
+    watchkit::health_look(&mut w);
     let first = problems(&w)[0]["since"].clone();
     w.now += 600;
     w.dev = vec![];
-    HealthLook::run(&mut w);
+    watchkit::health_look(&mut w);
     assert_eq!(problems(&w), Vec::<serde_json::Value>::new());
     w.now += 600;
     w.dev = vec![Problem {
         at: None,
         ..problem("left", "x", "maintainer")
     }];
-    HealthLook::run(&mut w);
+    watchkit::health_look(&mut w);
     assert_ne!(problems(&w)[0]["since"], first);
 }
 
 #[test]
 fn a_look_within_10_min_does_nothing() {
     let mut w = world();
-    HealthLook::run(&mut w);
+    watchkit::health_look(&mut w);
     let first = w.healthlook()["at"].clone();
     w.dev = vec![problem("left", "x", "maintainer")];
     w.now += 300;
-    HealthLook::run(&mut w);
+    watchkit::health_look(&mut w);
     assert_eq!(problems(&w), Vec::<serde_json::Value>::new());
     assert_eq!(w.healthlook()["at"], first);
 }
@@ -105,7 +105,7 @@ fn app_checks_amber_and_red_are_saved_and_green_is_not() {
         app: Ok(app),
         ..world()
     };
-    HealthLook::run(&mut w);
+    watchkit::health_look(&mut w);
     let saved = problems(&w);
     assert_eq!(saved.len(), 2);
     assert_eq!(saved[0]["source"], "App");
@@ -128,9 +128,9 @@ fn a_failed_read_says_one_line_and_changes_nothing() {
         app: Err("prw is not found".into()),
         ..world()
     };
-    HealthLook::run(&mut w);
+    watchkit::health_look(&mut w);
     w.now += 600;
-    HealthLook::run(&mut w);
+    watchkit::health_look(&mut w);
     assert_eq!(
         w.said
             .iter()
@@ -148,17 +148,17 @@ fn a_failed_read_keeps_the_app_problems_already_saved() {
         app: Ok(app),
         ..world()
     };
-    HealthLook::run(&mut w);
+    watchkit::health_look(&mut w);
     let first = problems(&w);
     w.app = Err("prw is not found".into());
     w.now += 600;
-    HealthLook::run(&mut w);
+    watchkit::health_look(&mut w);
     assert_eq!(problems(&w), first);
     w.app = Ok(
         json!({"version": 1, "green": false, "checks": [{"id": "b:a", "name": "b", "level": "amber", "text": "b is amber since 20:09"}]}),
     );
     w.now += 600;
-    HealthLook::run(&mut w);
+    watchkit::health_look(&mut w);
     assert_eq!(problems(&w)[0]["since"], first[0]["since"]);
 }
 
@@ -171,7 +171,7 @@ fn two_problems_with_one_key_give_one_row() {
         ],
         ..world()
     };
-    HealthLook::run(&mut w);
+    watchkit::health_look(&mut w);
     assert_eq!(problems(&w).len(), 1);
 }
 
@@ -181,11 +181,11 @@ fn a_new_key_takes_the_problems_own_time() {
         dev: vec![problem("left", "x", "maintainer")],
         ..world()
     };
-    HealthLook::run(&mut w);
+    watchkit::health_look(&mut w);
     let first = problems(&w);
     assert_eq!(first[0]["since"], BEGAN);
     w.now += 600;
-    HealthLook::run(&mut w);
+    watchkit::health_look(&mut w);
     assert_eq!(problems(&w), first);
 }
 
@@ -195,13 +195,13 @@ fn a_restart_changes_no_time() {
         dev: vec![problem("left", "x", "maintainer")],
         ..world()
     };
-    HealthLook::run(&mut w);
+    watchkit::health_look(&mut w);
     w.now += 600;
     w.dev = vec![Problem {
         at: Some(Timestamp::from_second(NOW + 300).unwrap()),
         ..problem("left", "x", "maintainer")
     }];
-    HealthLook::run(&mut w);
+    watchkit::health_look(&mut w);
     assert_eq!(problems(&w)[0]["since"], BEGAN);
 }
 
@@ -211,10 +211,10 @@ fn a_key_no_longer_found_leaves() {
         dev: vec![problem("left", "x", "maintainer")],
         ..world()
     };
-    HealthLook::run(&mut w);
+    watchkit::health_look(&mut w);
     w.now += 600;
     w.dev = vec![];
-    HealthLook::run(&mut w);
+    watchkit::health_look(&mut w);
     assert_eq!(problems(&w), Vec::<serde_json::Value>::new());
 }
 
@@ -227,7 +227,7 @@ fn a_clearing_problem_is_saved_amber_with_no_who() {
         }],
         ..world()
     };
-    HealthLook::run(&mut w);
+    watchkit::health_look(&mut w);
     let saved = problems(&w);
     assert_eq!(saved.len(), 1);
     assert_eq!(saved[0]["clears"], true);

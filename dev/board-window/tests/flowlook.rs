@@ -1,9 +1,7 @@
 use crate::watchkit;
-use prw_dev::watchdog::flowlook::FlowLook;
 use prw_dev::watchdog::moves::Move;
 use prw_dev::watchdog::signal::Signal;
 use prw_dev::watchdog::table::Table;
-use prw_dev::watchdog::watch::Watch;
 use serde_json::{json, Value};
 use watchkit::*;
 
@@ -253,11 +251,11 @@ fn manual_raises_nothing_for_a_pr_state_and_when_it_ends_the_whole_time_in_the_s
         },
         ..flow_world(&conflict())
     };
-    FlowLook::run(&mut w);
+    watchkit::flow_look(&mut w);
     assert_eq!(signals(&w), Vec::<Value>::new());
     w.now += 600;
     w.mode.manual = false;
-    FlowLook::run(&mut w);
+    watchkit::flow_look(&mut w);
     assert_eq!(
         signals(&w)[0]["line"],
         "Flow: shop#110 Conflicts with main 15 min (limit 3), owner you"
@@ -268,7 +266,7 @@ fn manual_raises_nothing_for_a_pr_state_and_when_it_ends_the_whole_time_in_the_s
 fn a_quiet_flow_gives_none() {
     assert_eq!(lines(&quiet()), Vec::<String>::new());
     let mut w = flow_world(&quiet());
-    FlowLook::run(&mut w);
+    watchkit::flow_look(&mut w);
     assert_eq!(signals(&w), Vec::<Value>::new());
 }
 
@@ -345,10 +343,10 @@ fn a_refused_move_is_no_state_its_key_is_in_and_an_old_one_is_no_signal() {
 #[test]
 fn a_signal_is_saved_and_starts_no_session() {
     let mut w = flow_world(&pass_waits());
-    FlowLook::run(&mut w);
+    watchkit::flow_look(&mut w);
     assert_eq!(signals(&w)[0]["line"], LATE_30);
     w.now += 600;
-    FlowLook::run(&mut w);
+    watchkit::flow_look(&mut w);
     assert_eq!(w.started, Vec::<String>::new());
     let saved = signals(&w);
     assert_eq!(
@@ -372,14 +370,14 @@ fn a_signal_is_saved_and_starts_no_session() {
 #[test]
 fn moves_are_asked_from_yesterdays_utc_day() {
     let mut w = flow_world(&[]);
-    FlowLook::run(&mut w);
+    watchkit::flow_look(&mut w);
     assert_eq!(w.sinces, ["2027-01-14"]);
 }
 
 #[test]
 fn a_key_that_moves_on_closes_its_signal() {
     let mut w = flow_world(&conflict());
-    FlowLook::run(&mut w);
+    watchkit::flow_look(&mut w);
     assert_eq!(signals(&w)[0]["kind"], "late");
     w.now += 600;
     let mut more = conflict();
@@ -393,22 +391,22 @@ fn a_key_that_moves_on_closes_its_signal() {
         json!({"by": "pr-watch"}),
     ));
     w.moves = Ok(moves(&more));
-    FlowLook::run(&mut w);
+    watchkit::flow_look(&mut w);
     assert_eq!(signals(&w), Vec::<serde_json::Value>::new());
 }
 
 #[test]
 fn at_most_once_per_10_min() {
     let mut w = flow_world(&[]);
-    FlowLook::run(&mut w);
+    watchkit::flow_look(&mut w);
     assert_eq!(w.sinces.len(), 1);
     w.now += 300;
     w.moves = Ok(moves(&refused()));
-    FlowLook::run(&mut w);
+    watchkit::flow_look(&mut w);
     assert_eq!(w.sinces.len(), 1);
     assert_eq!(signals(&w), Vec::<Value>::new());
     w.now += 300;
-    FlowLook::run(&mut w);
+    watchkit::flow_look(&mut w);
     assert_eq!((w.sinces.len(), signals(&w).len()), (2, 1));
 }
 
@@ -419,7 +417,7 @@ fn the_macs_sleep_is_no_time_in_a_state() {
         ".mac-sleep",
         &format!("{} 0\n{NOW} {}\n", NOW - 1800, 28 * 60),
     );
-    FlowLook::run(&mut w);
+    watchkit::flow_look(&mut w);
     assert_eq!(signals(&w), Vec::<Value>::new());
 }
 
@@ -427,27 +425,27 @@ fn the_macs_sleep_is_no_time_in_a_state() {
 fn a_failed_prw_read_is_said_once_with_its_reason_the_open_signals_stay_and_the_next_good_read_clears_it(
 ) {
     let mut w = flow_world(&pass_waits());
-    FlowLook::run(&mut w);
+    watchkit::flow_look(&mut w);
     assert_eq!(signals(&w).len(), 1);
     w.now += 600;
     w.tables = Err("prw tables failed (exit 2): boom".into());
-    FlowLook::run(&mut w);
+    watchkit::flow_look(&mut w);
     w.now += 600;
-    FlowLook::run(&mut w);
+    watchkit::flow_look(&mut w);
     assert_eq!(w.said, ["watchdog: flow: prw tables failed (exit 2): boom"]);
     assert_eq!(signals(&w)[0]["kind"], "late");
     assert_eq!(w.flow()["failed"], "prw tables failed (exit 2): boom");
     w.now += 600;
     w.tables = Ok(tables());
     w.moves = Err("prw state moves printed no JSON".into());
-    FlowLook::run(&mut w);
+    watchkit::flow_look(&mut w);
     assert_eq!(
         w.said.last().unwrap(),
         "watchdog: flow: prw state moves printed no JSON"
     );
     w.now += 600;
     w.moves = Ok(moves(&pass_waits()));
-    FlowLook::run(&mut w);
+    watchkit::flow_look(&mut w);
     assert_eq!(w.flow()["failed"], "");
     assert_eq!(signals(&w).len(), 1);
 }
@@ -458,13 +456,13 @@ fn a_read_with_no_list_is_a_failed_read_too() {
         tables: Ok(json!({"version": 1})),
         ..world()
     };
-    FlowLook::run(&mut w);
+    watchkit::flow_look(&mut w);
     assert_eq!(w.said, ["watchdog: flow: prw tables gave no tables list"]);
     let mut none = Made {
         moves: Ok(json!({"version": 1})),
         ..flow_world(&[])
     };
-    FlowLook::run(&mut none);
+    watchkit::flow_look(&mut none);
     assert_eq!(
         none.said,
         ["watchdog: flow: prw state moves gave no moves list"]
@@ -474,7 +472,7 @@ fn a_read_with_no_list_is_a_failed_read_too() {
 #[test]
 fn the_file_keeps_its_names_and_ends_with_a_newline() {
     let mut w = flow_world(&refused());
-    FlowLook::run(&mut w);
+    watchkit::flow_look(&mut w);
     let text = w.file("flow.json");
     assert!(
         text.starts_with(
@@ -507,7 +505,7 @@ fn the_watchdog_looks_at_the_flow_in_its_loop_and_saves_what_it_finds() {
         stop_at: 2,
         ..flow_world(&refused())
     };
-    Watch::run(&mut w);
+    watchkit::run_watch(&mut w);
     assert_eq!(signals(&w)[0]["line"], REFUSED);
 }
 
@@ -521,6 +519,6 @@ fn the_watchdog_survives_a_look_that_fails_and_says_so() {
         },
         ..world()
     };
-    Watch::run(&mut w);
+    watchkit::run_watch(&mut w);
     assert_eq!(w.said, ["watchdog: cut or flow look failed (boom)"]);
 }

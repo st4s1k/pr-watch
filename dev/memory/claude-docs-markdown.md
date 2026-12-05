@@ -12,7 +12,7 @@ Known to work:
 - https://aistudio.google.com/docs, e.g. https://aistudio.google.com/docs/pricing.md (the maintainer, 2026-11-26: "I happen to know what aistudio pricing supports .md suffix").
 - https://antigravity.google/docs, e.g. antigravity.google/docs/faq.md (used in topic agy-terms).
 
-The two indexes to keep at hand (the maintainer, 2026-12-05 03:15). Fetch the index first to find a page's real address, then that page with `.md`:
+The two indexes to keep at hand (the maintainer, 2026-12-05 02:47). Fetch the index first to find a page's real address, then that page with `.md`:
 - https://antigravity.google/llms.txt (Antigravity and agy). Its pages sit at `antigravity.google/docs/<name>`, for example `docs/subagents.md` and `docs/sidecars.md`, not under `docs/cli/`.
 - https://platform.claude.com/llms.txt (Claude, the API and the Agent SDK).
 

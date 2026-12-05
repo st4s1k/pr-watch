@@ -113,3 +113,40 @@ fn a_skill_with_no_copy_is_not_reported() {
     assert_eq!(done.kept, Vec::<String>::new());
     let _ = fs::remove_dir_all(home);
 }
+
+#[test]
+fn a_users_edit_in_text_that_moved_to_references_survives_the_update() {
+    let (state, release, home) = world("merge-moved");
+    let skill = "prw-ticket-workflow";
+    let base = "name: a\nsection A\nsection B\n";
+    write(state.join(format!("skills-base/{skill}/SKILL.md")), base);
+    write(
+        state.join(format!("skills/{skill}/SKILL.md")),
+        &base.replace("section B", "section B of mine"),
+    );
+    write(
+        release.join(format!("skills-prw/{skill}/SKILL.md")),
+        "name: a\nsection A\nRead `references/b.md` when you need B.\n",
+    );
+    write(
+        release.join(format!("skills-prw/{skill}/references/b.md")),
+        "section B\n",
+    );
+    let mut git = MockGit::new();
+    git.expect_merge_file()
+        .returning(|_, _, _| Err(Failed::Said("conflicts".into())));
+
+    let done = Merge::new(&state, Some(&git)).update(&release).unwrap();
+
+    let copy = state.join(format!("skills/{skill}"));
+    assert!(fs::read_to_string(copy.join("SKILL.md"))
+        .unwrap()
+        .contains("section B of mine"));
+    assert_eq!(
+        fs::read_to_string(copy.join("references/b.md")).unwrap(),
+        "section B\n"
+    );
+    assert_eq!(done.clashes.len(), 1);
+    assert!(copy.join("SKILL.md.new").exists());
+    let _ = fs::remove_dir_all(home);
+}

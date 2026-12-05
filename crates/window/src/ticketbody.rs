@@ -57,7 +57,10 @@ impl TicketBody<'_> {
     }
 
     fn markdown(ui: &mut Ui, salt: &str, cache: &mut CommonMarkCache, markdown: &str) {
-        ui.push_id(salt, |ui| CommonMarkViewer::new().show(ui, cache, markdown));
+        ui.push_id(salt, |ui| {
+            ui.spacing_mut().interact_size.y = ui.text_style_height(&egui::TextStyle::Body);
+            CommonMarkViewer::new().show(ui, cache, markdown);
+        });
     }
 
     fn heading(ui: &mut Ui, t: &Palette, words: &str) {

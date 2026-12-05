@@ -43,7 +43,7 @@ impl Said {
             "GitHub",
             Said {
                 words: facts.iter().map(says).collect::<Vec<_>>().join(" and "),
-                facts: facts.iter().map(|fact| fact.to_string()).collect(),
+                facts: facts.iter().map(std::string::ToString::to_string).collect(),
             },
         ))
     }

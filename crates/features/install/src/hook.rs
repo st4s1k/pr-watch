@@ -107,7 +107,7 @@ impl<'a> Hook<'a> {
         }
         if settings["hooks"]
             .as_object()
-            .is_some_and(|hooks| hooks.is_empty())
+            .is_some_and(serde_json::Map::is_empty)
         {
             settings.as_object_mut().map(|map| map.remove("hooks"));
         }
@@ -171,7 +171,7 @@ impl<'a> Hook<'a> {
                     *groups = json!([]);
                 }
                 groups.as_array_mut().into_iter().for_each(|list| {
-                    list.push(json!({"hooks": [{"type": "command", "command": wanted}]}))
+                    list.push(json!({"hooks": [{"type": "command", "command": wanted}]}));
                 });
             }
         }

@@ -24,9 +24,7 @@ impl Tally {
     }
 
     pub fn file(&mut self, path: &Path) -> bool {
-        let bytes = std::fs::symlink_metadata(path)
-            .map(|meta| meta.len())
-            .unwrap_or(0);
+        let bytes = std::fs::symlink_metadata(path).map_or(0, |meta| meta.len());
         match std::fs::remove_file(path) {
             Ok(()) => {
                 self.bytes += bytes;

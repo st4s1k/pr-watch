@@ -14,7 +14,7 @@ fn a_subtask_reads_its_storys_sprint_and_a_story_its_own() {
 fn board(columns: &[&[&str]]) -> Columns {
     columns
         .iter()
-        .map(|one| one.iter().map(|name| name.to_string()).collect())
+        .map(|one| one.iter().map(std::string::ToString::to_string).collect())
         .collect()
 }
 

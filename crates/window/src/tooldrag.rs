@@ -42,7 +42,7 @@ impl ToolDrag {
         let bottom_edge = of(bottom)
             .map(|(_, _, rect)| rect.top())
             .fold(bar.bottom(), f32::min);
-        let slot = if pointer.y < (top_edge + bottom_edge) / 2.0 {
+        let slot = if pointer.y < f32::midpoint(top_edge, bottom_edge) {
             top
         } else {
             bottom

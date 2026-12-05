@@ -110,7 +110,10 @@ impl Shared {
     }
 
     fn start_serve(&self) {
-        let mut running = self.serve.lock().unwrap_or_else(|p| p.into_inner());
+        let mut running = self
+            .serve
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(child) = running.as_mut() {
             if child.try_wait().ok().flatten().is_none() {
                 return;
@@ -162,7 +165,10 @@ impl Around for AppAround {
                 Err(failure) => failure.line,
             };
             shared.log(&format!("Quit: {said}"));
-            let mut running = shared.serve.lock().unwrap_or_else(|p| p.into_inner());
+            let mut running = shared
+                .serve
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             if let Some(mut child) = running.take() {
                 if child.try_wait().ok().flatten().is_none() {
                     let _ = child.kill();

@@ -13,8 +13,9 @@ impl<'a> IssueXml<'a> {
         IssueXml::of(
             xml.find("<item>")
                 .map(|start| &xml[start + 6..])
-                .map(|rest| rest.find("</item>").map_or(rest, |end| &rest[..end]))
-                .unwrap_or(xml),
+                .map_or(xml, |rest| {
+                    rest.find("</item>").map_or(rest, |end| &rest[..end])
+                }),
         )
     }
 

@@ -228,7 +228,7 @@ impl<'a> RefRead<'a> {
                 .map(|(_, name)| name)
                 .collect()
         } else {
-            args.iter().map(|a| a.to_string()).collect()
+            args.iter().map(std::string::ToString::to_string).collect()
         };
         let (mut out, mut matched) = (String::new(), false);
         for key in &keys {

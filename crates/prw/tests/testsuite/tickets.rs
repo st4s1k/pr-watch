@@ -8406,8 +8406,10 @@ mod tickets_parts {
                 .unwrap()
                 .iter()
                 .find(|card| card["key"] == key)
-                .map(|card| card["merge"]["text"].clone())
-                .unwrap_or_else(|| panic!("{key} is on My PRs: {cards}"))
+                .map_or_else(
+                    || panic!("{key} is on My PRs: {cards}"),
+                    |card| card["merge"]["text"].clone(),
+                )
         };
         assert_eq!(held("ops#168"), "held: waits for orders #167 to merge");
         assert_ne!(held("orders#167"), "held: waits for orders #167 to merge");
@@ -8630,7 +8632,7 @@ mod tickets_round {
         words.extend_from_slice(extra);
         let asked = say(w, the_id(), &words);
         assert_eq!(asked.code, 0, "{}", asked.err);
-        words.iter().map(|word| word.to_string()).collect()
+        words.iter().map(std::string::ToString::to_string).collect()
     }
 
     fn card(w: &common::World) -> Value {

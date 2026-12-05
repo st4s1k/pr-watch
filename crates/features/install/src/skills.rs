@@ -253,7 +253,7 @@ impl<'a> Skills<'a> {
                 match Skill::unlink(&entry.path()) {
                     Ok(()) => lines.push(format!("removed the link of skill {name}")),
                     Err(why) => {
-                        lines.push(format!("the link of skill {name} was not removed: {why}"))
+                        lines.push(format!("the link of skill {name} was not removed: {why}"));
                     }
                 }
             }

@@ -5,7 +5,10 @@ fn log_in(name: &str, entries: &[serde_json::Value]) -> (PathBuf, PathBuf) {
     let dir = std::env::temp_dir().join(format!("prw-history-{}-{name}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("claude-1.jsonl");
-    let lines: Vec<String> = entries.iter().map(|entry| entry.to_string()).collect();
+    let lines: Vec<String> = entries
+        .iter()
+        .map(std::string::ToString::to_string)
+        .collect();
     std::fs::write(&path, lines.join("\n")).unwrap();
     (dir, path)
 }

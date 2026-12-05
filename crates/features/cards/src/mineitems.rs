@@ -342,7 +342,7 @@ fn or_the_pr(place: String) -> String {
 }
 
 pub(crate) fn first_line(words: &str) -> &str {
-    words.trim().split('\n').next().unwrap_or("").trim()
+    words.trim().lines().next().unwrap_or("").trim()
 }
 
 fn first_sentence(line: &str) -> &str {

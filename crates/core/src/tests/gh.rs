@@ -2,7 +2,7 @@ use super::Gh;
 use std::ffi::OsStr;
 
 fn said(host: &str, args: &[&str]) -> (Vec<String>, Option<String>) {
-    let args: Vec<String> = args.iter().map(|arg| arg.to_string()).collect();
+    let args: Vec<String> = args.iter().map(std::string::ToString::to_string).collect();
     let command = Gh {
         program: "gh".into(),
     }

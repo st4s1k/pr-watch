@@ -74,7 +74,7 @@ impl Seen {
         let conn = app.open()?;
         let mut seen = Seen::of(&conn);
         let mut out = std::io::stdout().lock();
-        let mut say = |value: &Value| writeln!(out, "{value}").and_then(|_| out.flush()).is_ok();
+        let mut say = |value: &Value| writeln!(out, "{value}").and_then(|()| out.flush()).is_ok();
         if !say(&Self::line("follow", json!({}))) {
             return Ok(String::new());
         }

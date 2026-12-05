@@ -98,7 +98,7 @@ fn start_key(prompt: &str) -> Option<String> {
 }
 
 pub fn named(names: &Value, prompt: &str, source: Option<&str>) -> (String, bool) {
-    let by_person = matches!(source, None | Some("") | Some("user"));
+    let by_person = matches!(source, None | Some("" | "user"));
     let started = start_key(prompt);
     let typed = typed_key(prompt).filter(|_| by_person);
     let began = started.is_some();

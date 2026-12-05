@@ -36,7 +36,7 @@ impl AccountRoutes {
                 let sign_in = shared
                     .sign_in
                     .lock()
-                    .unwrap_or_else(|poisoned| poisoned.into_inner())
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
                     .as_ref()
                     .filter(|login| login.host() == host)
                     .map(DeviceLogin::state);
@@ -100,7 +100,7 @@ impl AccountRoutes {
                 let mut slot = shared
                     .sign_in
                     .lock()
-                    .unwrap_or_else(|poisoned| poisoned.into_inner());
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
                 if let Some(running) = slot.as_ref().filter(|login| login.host() == host) {
                     let state = running.state();
                     if state["done"] != json!(true) {

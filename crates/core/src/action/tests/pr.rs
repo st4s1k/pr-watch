@@ -3,7 +3,7 @@ use crate::action::Action;
 use crate::wire::refused;
 
 fn parsed<'a>(words: &'a [&'a str], flags: &[&str]) -> Action<'a> {
-    let flags: Vec<String> = flags.iter().map(|flag| flag.to_string()).collect();
+    let flags: Vec<String> = flags.iter().map(std::string::ToString::to_string).collect();
     Action::parse(words, &Args::parse(&flags).expect("the flags")).expect("a word of prw")
 }
 

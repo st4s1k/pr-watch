@@ -649,7 +649,7 @@ impl Settings<'_> {
                     };
                     if ui.selectable_label(active, name).clicked() && self.state.section != section
                     {
-                        if let Some(id) = ui.ctx().memory(|m| m.focused()) {
+                        if let Some(id) = ui.ctx().memory(eframe::egui::Memory::focused) {
                             ui.ctx().memory_mut(|m| m.surrender_focus(id));
                         }
                         self.state.section = section;

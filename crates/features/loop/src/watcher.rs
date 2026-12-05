@@ -110,7 +110,7 @@ impl Watcher {
     fn mark(&self) -> MutexGuard<'_, Mark> {
         self.mark
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     fn timing(&self) -> (Timing, u32) {
@@ -134,8 +134,8 @@ impl Watcher {
             }
             tokio::select! {
                 changed = stop.changed() => if changed.is_err() { return },
-                _ = self.wake.notified() => {}
-                _ = self.clock.sleep(SLICE) => {}
+                () = self.wake.notified() => {}
+                () = self.clock.sleep(SLICE) => {}
             }
         }
     }

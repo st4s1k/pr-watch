@@ -39,7 +39,7 @@ fn overdue_counts_awake_time() {
 fn a_limit_in_a_setting_reads_the_settings_minutes() {
     let state = StateDef {
         limit: Some(Limit::After {
-            minutes: Minutes::Setting(|settings| settings.session_minutes()),
+            minutes: Minutes::Setting(super::super::config::Settings::session_minutes),
             then: Then::Send("hung"),
         }),
         ..STATE

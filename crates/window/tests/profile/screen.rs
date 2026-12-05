@@ -56,7 +56,7 @@ impl Shown {
         match self {
             Shown::Window(harness) => harness.step(),
             Shown::Panel(harness) => harness.step(),
-        };
+        }
         clock.elapsed()
     }
 
@@ -83,7 +83,7 @@ impl Screen {
                 |app| only(app, Pane::Reviews),
             ),
             Screen::pane("My tickets", &[("RowView::show", ROWS)], tickets, |app| {
-                only(app, Pane::Tickets)
+                only(app, Pane::Tickets);
             }),
             Screen::pane("Stages", &[("List::entry", ROWS)], stages, |app| {
                 only(app, Pane::Tickets);
@@ -109,10 +109,10 @@ impl Screen {
             ),
             Screen::pane("Usage", &[], usage, |app| only(app, Pane::Usage)),
             Screen::pane("Errors", &[("ErrorsPane::row", ROWS)], errors, |app| {
-                only(app, Pane::Errors)
+                only(app, Pane::Errors);
             }),
             Screen::pane("Health", &[("ErrorsPane::check", ROWS)], health, |app| {
-                only(app, Pane::Errors)
+                only(app, Pane::Errors);
             }),
             Screen::pane(
                 "Activity",
@@ -121,7 +121,7 @@ impl Screen {
                 |app| only(app, Pane::Activity),
             ),
             Screen::pane("Logs", &[("LogRow::show", ROWS)], logs, |app| {
-                only(app, Pane::Logs)
+                only(app, Pane::Logs);
             }),
             Screen::pane(
                 "Settings",

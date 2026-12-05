@@ -70,7 +70,7 @@ pub fn first_note(owner_line: bool) -> f64 {
 
 fn overlap(a1: f64, a2: f64, b1: f64, b2: f64) -> Option<f64> {
     let (low, high) = (a1.max(b1), a2.min(b2));
-    (high - low >= 24.0).then(|| (low + high) / 2.0)
+    (high - low >= 24.0).then(|| f64::midpoint(low, high))
 }
 
 pub fn center(rect: Rect) -> Pt {
@@ -171,7 +171,7 @@ pub fn label(points: &[Pt], words: &str, sign: Option<i32>, routed: bool) -> Opt
         .zip(points.iter().skip(1))
         .map(|(a, b)| (*a, *b))
         .reduce(|best, one| if run(one) > run(best) { one } else { best })?;
-    let (mx, my) = ((p1.0 + p2.0) / 2.0, (p1.1 + p2.1) / 2.0);
+    let (mx, my) = (f64::midpoint(p1.0, p2.0), f64::midpoint(p1.1, p2.1));
     let toward_sign = f64::from(sign.unwrap_or(1));
     if (p1.0 - p2.0).abs() < 1.0 {
         if routed {

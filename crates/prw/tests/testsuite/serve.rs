@@ -1737,7 +1737,7 @@ mod status_runs {
         assert_eq!(
             get(&server, "/api/status")["repos"][0]["prs"][0]
                 .get("past")
-                .map(|past| past.is_null()),
+                .map(serde_json::Value::is_null),
             Some(true),
             "its session still stands open"
         );
@@ -3206,7 +3206,7 @@ mod json_answers {
 
     #[test]
     fn the_walk_lists_every_post_the_server_registers() {
-        let mut listed: Vec<String> = POSTS.iter().map(|path| path.to_string()).collect();
+        let mut listed: Vec<String> = POSTS.iter().map(std::string::ToString::to_string).collect();
         listed.extend(SKIPPED.iter().map(|(path, _)| path.to_string()));
         listed.sort();
         assert_eq!(

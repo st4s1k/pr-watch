@@ -710,7 +710,7 @@ fn drag_edge(harness: &mut Harness<'static, App>, from: f32, to: f32, y: f32) {
     harness.step();
     harness.drag_at(eframe::egui::pos2(from, y));
     harness.step();
-    harness.hover_at(eframe::egui::pos2((from + to) / 2.0, y));
+    harness.hover_at(eframe::egui::pos2(f32::midpoint(from, to), y));
     harness.step();
     harness.hover_at(eframe::egui::pos2(to, y));
     harness.step();
@@ -730,7 +730,7 @@ fn a_dragged_panel_edge_is_written_when_it_is_let_go() {
     harness.step();
     harness.drag_at(eframe::egui::pos2(from, y));
     harness.step();
-    harness.hover_at(eframe::egui::pos2((from + to) / 2.0, y));
+    harness.hover_at(eframe::egui::pos2(f32::midpoint(from, to), y));
     harness.step();
     harness.hover_at(eframe::egui::pos2(to, y));
     harness.step();

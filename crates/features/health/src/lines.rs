@@ -35,7 +35,10 @@ impl Line {
         )];
         if !problems.iter().any(|p| p.rule() == "gh") {
             let repos = settings.watched();
-            let mut hosts: Vec<&str> = repos.iter().map(|repo| repo.host_or_default()).collect();
+            let mut hosts: Vec<&str> = repos
+                .iter()
+                .map(prw_core::settings::Repo::host_or_default)
+                .collect();
             if hosts.is_empty() {
                 hosts.push("github.com");
             }

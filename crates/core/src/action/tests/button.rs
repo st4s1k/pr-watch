@@ -422,7 +422,7 @@ fn each_button_of_the_header_says_its_own_word() {
 }
 
 fn flags(raw: &[&str]) -> Args {
-    let raw: Vec<String> = raw.iter().map(|one| one.to_string()).collect();
+    let raw: Vec<String> = raw.iter().map(std::string::ToString::to_string).collect();
     Args::parse(&raw).expect("the flags")
 }
 

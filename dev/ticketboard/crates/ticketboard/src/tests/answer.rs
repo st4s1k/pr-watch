@@ -260,7 +260,7 @@ fn a_key_with_no_story_gives_the_repos_stories_to_pick_from() {
     }
     assert_eq!(got["no_story"], json!(["feature/ABC-99", "feature/ABC-98"]));
     assert_eq!(got["me"], json!({"name": "ABC-100", "sessionId": "s-own"}));
-    assert_eq!(got.as_object().map(|o| o.len()), Some(9));
+    assert_eq!(got.as_object().map(serde_json::Map::len), Some(9));
     assert_eq!(got["names"]["own"], "");
     assert_eq!(got["names"]["keys"]["ABC-110"], "INV-8-invoices");
     let on_main = Fake::new().with(
@@ -294,7 +294,7 @@ fn outside_git_says_only_why() {
     let mut fake = Fake::new();
     fake.outside_git = true;
     let got = answer(&fake, "/tmp", &ask());
-    assert_eq!(got.as_object().map(|o| o.len()), Some(3));
+    assert_eq!(got.as_object().map(serde_json::Map::len), Some(3));
     assert_eq!(got["ok"], false);
     assert!(got["why"]
         .as_str()
@@ -308,7 +308,7 @@ fn away_gives_only_who_this_session_is() {
     assert_eq!(got["ok"], false);
     assert!(got["why"].is_string());
     assert_eq!(got["me"], json!({"name": "ABC-100", "sessionId": "s-own"}));
-    assert_eq!(got.as_object().map(|o| o.len()), Some(4));
+    assert_eq!(got.as_object().map(serde_json::Map::len), Some(4));
 }
 
 #[test]

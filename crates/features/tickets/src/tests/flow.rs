@@ -9,7 +9,7 @@ fn pr(merged: bool, closed: bool) -> Pr {
     }
 }
 
-fn facts<'a>(prs: &'a [Pr], done: bool) -> Facts<'a> {
+fn facts(prs: &[Pr], done: bool) -> Facts<'_> {
     Facts {
         mine: true,
         done,

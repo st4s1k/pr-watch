@@ -9,18 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### A ticket's plan is a list of steps, each Agent or You, with ticks and Done in Detail
-- **Added** A ticket's Detail lists its plan's steps under one PR link. An Agent step shows a check mark or a spinner,
-  and a You step a tick box. On a mixed ticket, **Agent** or **You** hands a step to the other owner.
-- **Added** **Done** turns on once every You step of your own task is ticked. It moves the ticket by its Jira moves row.
-- **Changed** A plan with no Agent step makes the ticket your own task at once, and nothing is built. Its row says
-  "Yours · 2 of 3 steps left". A plan's `By hand:` line reads as one You step.
-- **Fixed** A long "You:" line under a ticket row wraps and is no longer cut.
-
 ## 2026-12
 
+- [v1.401.0](changelog/v1.401.0.md) · 2026-12-05 · A ticket's plan is a list of steps, each Agent or You, with ticks and Done in Detail
 - [v1.400.0](changelog/v1.400.0.md) · 2026-12-05 · My PRs gets the rounded tree and taller story heads; A merged PR shows where it is deployed
 - [v1.399.0](changelog/v1.399.0.md) · 2026-12-05 · Update check no longer fails with a work tree error; Named fields replace same-type tuples; A merged PR lists the steps left to check by hand; Cleared the board window's shape strays
 - [v1.398.0](changelog/v1.398.0.md) · 2026-12-05 · Skills read the same on Claude Code and Antigravity; Fixed an empty row after a long code piece

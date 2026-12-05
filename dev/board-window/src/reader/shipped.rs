@@ -337,6 +337,8 @@ pub(super) fn shipped(
         size.map_or("", Size::word),
         kind.as_ref().map_or("", Kind::word),
     );
+    let source = super::flight::finished(c, &commit, &item)
+        .map_or(super::sources::Step::Subscription, |b| b.source);
     Ok(Flight {
         item: Fold {
             title: &dots_off(&item),
@@ -349,14 +351,18 @@ pub(super) fn shipped(
         size,
         kind: kind.clone(),
         units: units(c, None, &commit, &item),
-        usual: itemcosts::estimate(
-            c.with.items,
-            c.with.built,
-            super::sources::Step::Subscription,
-            sized.0,
-            sized.1,
-            ("", ""),
-        ),
+        usual: (source == super::sources::Step::Subscription)
+            .then(|| {
+                itemcosts::estimate(
+                    c.with.items,
+                    c.with.built,
+                    source,
+                    sized.0,
+                    sized.1,
+                    ("", ""),
+                )
+            })
+            .flatten(),
         stages: all,
         since: String::new(),
         by: None,

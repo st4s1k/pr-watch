@@ -6,8 +6,7 @@ use crate::reader::settings::{Settings, Source, JOBS};
 use crate::reader::sources::Step;
 use crate::reader::when::When;
 use crate::run::{cmd, Cmd};
-use crate::session::chain::{Chain, ChainSources};
-use crate::session::masters::Masters;
+use crate::session::chain::Chain;
 use crate::settings::{owner, red_pick};
 use crate::theme::{Tone, RED, TEXT2, TEXT3};
 use crate::Board;
@@ -104,37 +103,18 @@ impl Sources {
     }
 
     pub fn off_subscription(s: &Settings, settings_key: &str) -> bool {
-        let on = |orders: &[Step], pick: Source, base: &Base, label: &str| {
-            Self::runs_on(s, orders, pick, base, label) != Source::Subscription
-        };
-        let Some(pick) = Self::picked(s, settings_key) else {
+        if Self::picked(s, settings_key).is_none() {
             return false;
-        };
-        if JOBS.iter().any(|(k, ..)| *k == settings_key) {
-            let stage = Chain::stage(settings_key);
-            return on(
-                s.orders.of(stage),
-                pick,
-                &Self::stage_settings(s, settings_key, stage),
-                settings_key,
-            );
         }
-        on(
-            &s.orders.plan,
-            pick,
-            &Self::stage_settings(s, settings_key, "plan"),
-            "plan",
-        ) && on(
-            &s.orders.build,
-            pick,
-            &Self::stage_settings(s, settings_key, "build"),
-            "build",
-        )
-    }
-
-    fn api_runs(s: &Settings) -> bool {
-        s.api_credit
-            && !matches!(s.used_up, Ok(Some(at)) if Timestamp::now().as_second() < at + 3600)
+        let now = Timestamp::now();
+        if JOBS.iter().any(|(k, ..)| *k == settings_key) {
+            return s
+                .first_step(settings_key, Chain::stage(settings_key), "M", now)
+                .0
+                != Step::Subscription;
+        }
+        s.first_step(settings_key, "plan", "M", now).0 != Step::Subscription
+            && s.first_step(settings_key, "build", "M", now).0 != Step::Subscription
     }
 
     fn picked(s: &Settings, key: &str) -> Option<Source> {
@@ -144,26 +124,14 @@ impl Sources {
         s.lanes.get(key)?.source.clone().ok()
     }
 
-    fn runs_on(s: &Settings, orders: &[Step], pick: Source, base: &Base, label: &str) -> Source {
-        let masters = Masters {
-            api: s.api_credit,
-            agy: s.antigravity_on,
-        };
-        let src = ChainSources {
-            order: orders,
-            cat: &s.agy,
-            cells: &base.1,
-            keys: s.agy.keys,
-        };
-        let steps = Chain::of(&src, pick, masters, &base.0, label);
-        match Chain::first_ready(&steps, |step| match step {
-            Step::Api => Self::api_runs(s),
-            Step::Agy(..) => s.antigravity_on && Self::step_back(s, *step, "").is_none(),
-            Step::Subscription => true,
-        }) {
-            Some(Step::Api) => Source::Api,
-            Some(Step::Agy(..)) => Source::Antigravity,
-            _ => Source::Subscription,
+    fn runs_on(s: &Settings, stage: &str, pick: Source, base: &Base, label: &str) -> Source {
+        match s
+            .first_step_for(pick, stage, &base.0, &base.1, label, Timestamp::now())
+            .0
+        {
+            Step::Api => Source::Api,
+            Step::Agy(..) => Source::Antigravity,
+            Step::Subscription => Source::Subscription,
         }
     }
 
@@ -211,7 +179,7 @@ impl Sources {
                 } else {
                     Self::runs_on(
                         s,
-                        s.orders.of(stage),
+                        stage,
                         source,
                         &Self::stage_settings(s, key, stage),
                         label,

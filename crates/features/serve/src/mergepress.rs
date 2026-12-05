@@ -6,6 +6,7 @@ use axum::{Json, Router};
 use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
 use prw_merge::branch::Branch;
+use prw_merge::hand::Hand;
 use prw_merge::waits::Waits;
 use prw_pr::engine::Ctx;
 use serde_json::Value;
@@ -15,7 +16,7 @@ use crate::parts::ServeParts;
 
 type Press = fn(&mut Ctx, &StateDir, &dyn ServeParts, &Value) -> (u16, Value);
 
-const PRESSES: [(&str, Press); 8] = [
+const PRESSES: [(&str, Press); 9] = [
     ("/api/approve", |ctx, dir, parts, request| {
         prw_reviews::Approve::of(dir, parts.writes_or()).press(ctx, request)
     }),
@@ -39,6 +40,9 @@ const PRESSES: [(&str, Press); 8] = [
     }),
     ("/api/merged/branches", |ctx, _, parts, request| {
         Branch::branches(ctx, request, parts.branches_or())
+    }),
+    ("/api/merged/hand", |ctx, _, _, request| {
+        Hand::tick(ctx, request)
     }),
 ];
 

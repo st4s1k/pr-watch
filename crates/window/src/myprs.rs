@@ -1,4 +1,5 @@
 use crate::did::DidPanel;
+use crate::handsteps::HandSteps;
 use crate::sessions::Watch;
 use prw_ui::theme::Tone;
 use prw_ui::widgets::Mark;
@@ -470,6 +471,7 @@ pub struct Card {
     pub wait_ticket: String,
     pub ticket_stop: Option<TicketStop>,
     pub did: Option<DidPanel>,
+    pub hand: Option<HandSteps>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]

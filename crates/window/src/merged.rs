@@ -1,3 +1,4 @@
+use crate::handsteps::HandSteps;
 use crate::myprs::null_default;
 use serde::Deserialize;
 
@@ -71,6 +72,7 @@ pub struct MergedRow {
     pub gone: bool,
     pub refused: Option<String>,
     pub delete: Option<Delete>,
+    pub hand: Option<HandSteps>,
 }
 
 impl MergedRow {
@@ -148,4 +150,5 @@ pub enum MergedPress {
     Branch(MergedPr),
     Clear(Vec<MergedPr>),
     Branches(Vec<MergedPr>),
+    Hand(MergedPr, String, bool),
 }

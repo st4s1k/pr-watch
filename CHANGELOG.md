@@ -11,6 +11,16 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A merged PR lists the steps left to check by hand
+
+- **Added** A merged PR of yours shows "Left for you · 3 steps" under its line when its description lists steps to
+  check by hand. A fold lists them as tick boxes, in the order of the description. Ticks are kept across a restart.
+- **Added** With every step ticked the line reads "Checked by hand" and the fold closes. A PR still open shows the
+  steps in its Detail, labelled "After the merge".
+- **Changed** PR Watch reads the steps from the description it already reads. It takes a heading with "by hand" and
+  a list under it, a `By hand:` line, or a list item saying "checked by hand". A step the ticket's Local work step
+  did is left out. Nothing is written to GitHub or Jira.
+
 ### Cleared the board window's shape strays
 
 - **Changed** Nothing changes for you. Six `#[allow(clippy::too_many_arguments)]` lines in the dev board are gone.

@@ -17,11 +17,11 @@ pub struct Branch<'a> {
 }
 
 impl Branch<'_> {
-    fn said(status: u16, ok: bool, message: impl Into<String>) -> Answer {
+    pub(crate) fn said(status: u16, ok: bool, message: impl Into<String>) -> Answer {
         (status, json!({"ok": ok, "message": message.into()}))
     }
 
-    fn merged(ctx: &Ctx, key: &str) -> Result<String, Answer> {
+    pub(crate) fn merged(ctx: &Ctx, key: &str) -> Result<String, Answer> {
         match PullRequest::read(ctx, key) {
             Ok(Some(pr)) if pr.state() == Pr::Merged => Ok(key.to_string()),
             _ => Err(Self::said(
@@ -113,7 +113,7 @@ impl Branch<'_> {
         Self::said(200, true, told)
     }
 
-    fn asked(request: &Value) -> Option<String> {
+    pub(crate) fn asked(request: &Value) -> Option<String> {
         Some(PrKey::new(request["repo"].as_str()?, request["pr"].as_u64()?).to_string())
     }
 

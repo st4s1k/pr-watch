@@ -420,3 +420,27 @@ fn a_failed_read_keeps_the_lists() {
     harness.run_steps(8);
     harness.get_by_label(CART);
 }
+
+#[test]
+fn a_merged_line_lists_its_steps_and_a_tick_sends_it() {
+    let (prw, seen) = Watching::new();
+    let mut harness = mine_window("merged-hand.json", prw.holding_merged_presses());
+    harness.get_by_role_and_label(egui::Role::Button, "Left for you \u{b7} 3 steps");
+    for step in [
+        "Open the orders page",
+        "Press Reload",
+        "Check the totals match",
+    ] {
+        assert!(shown(&harness, step), "{step}");
+    }
+    harness.get_by_label("Press Reload").click();
+    harness.run_steps(4);
+    assert_eq!(
+        presses(&seen),
+        [MergedPress::Hand(
+            pr("api", 89),
+            "Press Reload".into(),
+            true
+        )]
+    );
+}

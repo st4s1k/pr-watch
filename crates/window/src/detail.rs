@@ -4,6 +4,7 @@ use crate::chatstate::ChatUse;
 use crate::fold::Fold;
 use crate::foldbody::FoldBody;
 use crate::folds::Folds;
+use crate::handsteps::HandView;
 use crate::inplace::InPlace;
 use crate::mainview::MainView;
 use crate::myprs::{parts, Card, CardFold, CardReview, CardStep, FoldRow, Piece, PlanCriterion};
@@ -87,6 +88,11 @@ impl Detail<'_> {
                         if !card.steps.is_empty() {
                             ui.add_space(theme::SECTION_GAP);
                             Self::steps(ui, &card.steps);
+                        }
+                        if let Some(hand) = &card.hand {
+                            ui.add_space(theme::SECTION_GAP);
+                            let key = &card.key;
+                            HandView { key, hand }.ui(ui, outs.folds);
                         }
                         if let Some(fold) = &card.fold {
                             ui.add_space(theme::SECTION_GAP);

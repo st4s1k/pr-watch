@@ -67,6 +67,8 @@ impl PaneScenes {
             )
             .sends("POST /api/merged/branches")
             .asks(Target::last("Delete 3 branches")),
+            Scene::of("My PRs › Press Reload", Pane::List, Worlds::prs)
+                .sends("POST /api/merged/hand"),
         ]
     }
 }

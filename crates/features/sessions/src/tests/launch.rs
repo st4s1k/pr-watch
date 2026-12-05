@@ -154,6 +154,7 @@ fn a_session_s_environment_names_its_kind() {
 
 #[test]
 fn a_launch_whose_plugin_folder_lacks_its_first_skill_fails_and_starts_no_session() {
+    std::env::set_var("PRW_RELEASE_DIR", "/prw-no-such-release-folder");
     let dir = std::env::temp_dir().join(format!("prw-skill-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let state = StateDir::new(dir.to_str().unwrap());

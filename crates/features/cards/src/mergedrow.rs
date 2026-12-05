@@ -145,6 +145,7 @@ impl MergedRow<'_> {
             "gone": self.state() == "deleted",
             "refused": (!refused.is_empty()).then(|| format!("{} not deleted: {refused}", self.branch())),
             "delete": self.delete(),
+            "hand": self.0["hand"],
         })
     }
 }

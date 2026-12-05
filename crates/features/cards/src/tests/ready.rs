@@ -40,6 +40,7 @@ fn card(state: Pr, why: &str, pic: Picture) -> Card {
         fix_starts: None,
         ended_fixes: Vec::new(),
         claim: None,
+        hand: Value::Null,
         pic,
     }
 }

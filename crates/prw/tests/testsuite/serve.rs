@@ -3067,6 +3067,7 @@ mod json_answers {
         "/api/merged/branch",
         "/api/merged/branches",
         "/api/merged/clear",
+        "/api/merged/hand",
         "/api/merged/remove",
         "/api/newticket/create",
         "/api/newticket/needed/dismiss",

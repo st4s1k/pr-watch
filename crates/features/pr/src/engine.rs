@@ -94,6 +94,7 @@ pub const QUESTIONS: &str = "ticket-questions";
 pub const RERUN: &str = "rerun";
 pub const MAIN_RED: &str = "mainred";
 pub const MERGED_GONE: &str = "merged-gone";
+pub const HAND_TICKED: &str = "hand-ticked";
 pub const BRANCH_DELETED: &str = "branch-deleted";
 
 pub fn main_key(pr_key: &str, base: &str) -> String {

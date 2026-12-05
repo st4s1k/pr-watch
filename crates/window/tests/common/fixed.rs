@@ -253,6 +253,7 @@ impl Fixed {
             MergedPress::Branch(_) => "POST /api/merged/branch",
             MergedPress::Clear(_) => "POST /api/merged/clear",
             MergedPress::Branches(_) => "POST /api/merged/branches",
+            MergedPress::Hand(..) => "POST /api/merged/hand",
         }
     }
 

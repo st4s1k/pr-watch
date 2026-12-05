@@ -58,6 +58,7 @@ pub mod foldbody;
 pub mod folds;
 pub mod fonts;
 pub mod framelayout;
+pub mod handsteps;
 pub mod health;
 pub mod heard;
 pub mod icon;

@@ -281,6 +281,8 @@ never before.
 - Your PRs merged within the last day wait in **Merged today**, the band's last part under a thin line: the same
   one-line list as on All ([a merged PR](../cards/README.md#a-merged-pr)), the title, then *"api #89 · you · 17:39"*,
   with its own **Clear all** and **Delete merged branches…**. No private review.
+  A PR with steps to check by hand in its description adds *"Left for you · 3 steps"* and a fold of tick boxes under its
+  line ([the steps](../cards/README.md#a-merged-pr)).
 
 ## Stages
 

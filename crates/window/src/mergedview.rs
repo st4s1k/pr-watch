@@ -1,4 +1,5 @@
 use crate::folds::Folds;
+use crate::handsteps::HandView;
 use crate::merged::{Can, MergedList, MergedRow, Which};
 use crate::mergedstate::MergedState;
 use eframe::egui::{
@@ -15,6 +16,7 @@ pub enum MergedGo {
     Clear(Which),
     Branch(String),
     Branches(Which),
+    Hand(String, String, bool),
 }
 
 pub struct MergedView<'a> {
@@ -46,7 +48,7 @@ impl MergedView<'_> {
         }
         let mut go = self.heading(ui, count);
         for row in &rows {
-            go = self.row(ui, row).or(go);
+            go = self.entry(ui, row).or(go);
         }
         if let Some(word) = self.list.older_word.as_ref().filter(|_| !older.is_empty()) {
             let key = Folds::merged(self.which.key());
@@ -64,15 +66,31 @@ impl MergedView<'_> {
             }
             if open {
                 for row in &older {
-                    go = self.row(ui, row).or(go);
+                    go = self.entry(ui, row).or(go);
                 }
             }
         } else {
             for row in &older {
-                go = self.row(ui, row).or(go);
+                go = self.entry(ui, row).or(go);
             }
         }
         go
+    }
+
+    fn entry(&mut self, ui: &mut Ui, row: &MergedRow) -> Option<MergedGo> {
+        let go = self.row(ui, row);
+        let Some(hand) = row.hand.as_ref() else {
+            return go;
+        };
+        let ticked = HandView {
+            key: &row.key,
+            hand,
+        }
+        .ui(ui, self.folds);
+        match ticked {
+            Some((step, on)) => Some(MergedGo::Hand(row.key.clone(), step, on)),
+            None => go,
+        }
     }
 
     fn heading(&self, ui: &mut Ui, count: usize) -> Option<MergedGo> {
@@ -176,34 +194,7 @@ impl MergedView<'_> {
         let left = rect.left() + theme::PAD;
         let top = rect.top() + theme::TIGHT_GAP;
         let title_room = (rect.width() - theme::PAD * 2.0 - acts_width).max(theme::NO_GAP);
-        let hovered_title = ui.rect_contains_pointer(Rect::from_min_size(
-            Pos2::new(left, top),
-            Vec2::new(title_room, theme::ROW - theme::TIGHT_GAP),
-        ));
-        let ink = if hovered_title { t.blue } else { t.text };
-        let title =
-            widgets::truncated(ui, &row.title, theme::regular(theme::BODY), ink, title_room);
-        let title_rect = Rect::from_min_size(
-            Pos2::new(left, top),
-            Vec2::new(title.size().x, theme::ROW - theme::TIGHT_GAP),
-        );
-        let id = ui.make_persistent_id(("merged-title", &row.key));
-        let link = ui.interact(title_rect, id, Sense::click());
-        link.widget_info(|| WidgetInfo::labeled(Role::Link, true, &row.title));
-        let cut = title.elided;
-        ui.painter().galley(
-            Pos2::new(left, title_rect.center().y - title.size().y / 2.0),
-            title,
-            ink,
-        );
-        let link = if cut {
-            link.on_hover_text(&row.title)
-        } else {
-            link
-        };
-        if link.on_hover_cursor(CursorIcon::PointingHand).clicked() {
-            ui.ctx().open_url(OpenUrl::new_tab(&row.url));
-        }
+        Self::title(ui, row, Pos2::new(left, top), title_room);
         let meta = Self::meta(ui, row, rect.width() - theme::PAD * 2.0);
         let meta_rect = Rect::from_min_size(
             Pos2::new(left, top + theme::ROW - theme::TIGHT_GAP),
@@ -241,6 +232,39 @@ impl MergedView<'_> {
             });
         }
         go
+    }
+
+    fn title(ui: &mut Ui, row: &MergedRow, at: Pos2, title_room: f32) {
+        let t = theme::tokens(ui.ctx());
+        let (left, top) = (at.x, at.y);
+        let hovered_title = ui.rect_contains_pointer(Rect::from_min_size(
+            Pos2::new(left, top),
+            Vec2::new(title_room, theme::ROW - theme::TIGHT_GAP),
+        ));
+        let ink = if hovered_title { t.blue } else { t.text };
+        let title =
+            widgets::truncated(ui, &row.title, theme::regular(theme::BODY), ink, title_room);
+        let title_rect = Rect::from_min_size(
+            Pos2::new(left, top),
+            Vec2::new(title.size().x, theme::ROW - theme::TIGHT_GAP),
+        );
+        let id = ui.make_persistent_id(("merged-title", &row.key));
+        let link = ui.interact(title_rect, id, Sense::click());
+        link.widget_info(|| WidgetInfo::labeled(Role::Link, true, &row.title));
+        let cut = title.elided;
+        ui.painter().galley(
+            Pos2::new(left, title_rect.center().y - title.size().y / 2.0),
+            title,
+            ink,
+        );
+        let link = if cut {
+            link.on_hover_text(&row.title)
+        } else {
+            link
+        };
+        if link.on_hover_cursor(CursorIcon::PointingHand).clicked() {
+            ui.ctx().open_url(OpenUrl::new_tab(&row.url));
+        }
     }
 
     fn delete_label(row: &MergedRow, deleting: bool) -> Option<String> {

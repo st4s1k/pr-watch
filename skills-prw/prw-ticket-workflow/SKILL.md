@@ -36,11 +36,11 @@ environment, and how to create a ticket (the write-ticket skill reads it). The J
   use what TEAM.md says, and ask when it says nothing.
 - `TEAM.md` is the user's. A release of this skill never ships or replaces it.
 
-**Open the ticket board when work on a ticket starts or resumes.** Call the `mcp__ticketboard__open` tool with the
+**Open the ticket board when work on a ticket starts or resumes.** When you have the `mcp__ticketboard__open` tool, call it with the
 story or subtask key: at once on a resumed ticket, and on a new one as soon as step 1 has put its Jira export in the
 tickets folder. It opens a pane with the story's subtasks, their steps 7 to 11, the ACs, what is next and what waits.
 If it answers that the pane is not shown (a narrow terminal), tell the user to type `/ticketboard`. No such tool (the
-board is not installed, a repo with no tickets folder, a `claude -p` run): skip it. The board only reads, and it reads
+board is not installed, a session on Antigravity, a repo with no tickets folder, a `claude -p` run): skip it. The board only reads, and it reads
 `WORK.md`, so keep the shape step 6 gives: `## In progress` names the active subtasks, one `### <KEY>` block per
 subtask under `## Todo`, an AC item starts with `AC <n>`, a code blocker sits only in the blocker section.
 
@@ -60,7 +60,7 @@ reopened after its PR merged had no way back, and the chat answered "I have no w
 
 **Started from the board.** The board can start a ticket (a Stories row with no branch yet, a typed key, or
 `/ticketboard KEY` for such a story): after the person confirms in the pane, it runs `/ticket-workflow start KEY` and
-already shows KEY. Still call `mcp__ticketboard__open` once the export is in the
+already shows KEY. When you have it, still call `mcp__ticketboard__open` once the export is in the
 folder: it only reads the board again. The board never starts this skill by itself, so the two never call each other
 in a loop.
 
@@ -84,8 +84,8 @@ nothing left to build: TEAM.md says how the team moves such a ticket.
 | "The ticket and the ADR disagree" | **step 8** — ticket wins, write it down, keep going |
 | "This needs something another ticket owns" | **step 8** — placeholder + TODO naming that ticket |
 | "I found a bug that is not mine" | **step 8** — TODO naming the owner, do not fix it |
-| "The ticket changes a contract another repo owns" | **step 6** — tell that repo's session directly (`SendMessage`); it builds it |
-| "Another repo has to do something" | **step 6** — find that repo's session (`ListAgents`) and tell it directly |
+| "The ticket changes a contract another repo owns" | **step 6** — tell that repo's session directly (when you have a way to message a session); it builds it |
+| "Another repo has to do something" | **step 6** — find that repo's session (when you can list sessions; else ask the person) and tell it directly |
 | "Which branch does this file go on?" | **step 7** — one branch per subtask, all layers |
 | "My change spilled into three layers" | **step 7** — fine, it is still one branch and one commit |
 | "Another session needs this folder" | **step 7** — take turns, park uncommitted work |
@@ -141,7 +141,7 @@ the right folder, and `prw jira render` turns the XML into readable text.
 - **The XMLs go stale.** If anything looks contradictory or thin, re-run `prw jira sync` before
   building — no need to ask anyone for a re-export.
 - Pull out: the goal in one sentence, the acceptance criteria, and the named integration tests.
-- Once the export is in the folder, open the ticket board (`mcp__ticketboard__open`, see the top of this skill).
+- Once the export is in the folder, open the ticket board, when you have it (`mcp__ticketboard__open`, see the top of this skill).
 - **Quote the Jira text, never our local rewrite of it.** Files like `<KEY>-story.md`, `BRIEFING.md` or
   `REFINEMENT.md` are our own versions. When telling anyone what "the ticket says", read the Jira export
   (re-sync first) and name the section the way Jira names it. A section that exists only in our rewrite sends the

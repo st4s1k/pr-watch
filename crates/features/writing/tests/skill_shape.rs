@@ -37,5 +37,5 @@ fn a_load_time_command_fails() {
 
 #[test]
 fn a_small_skill_with_the_four_keys_passes() {
-    assert!(faults(SMALL).is_empty());
+    assert_eq!(faults(SMALL), Vec::<String>::new());
 }

@@ -112,8 +112,8 @@ prw jira fetch <ticket-key>
 Reading and finding (§3, §4): the diff and its `@@` anchors, the repo's history of review comments (page by page),
 a job's attempts; then the findings, a JSON file you wrote (`{"body": "", "comments": [...]}`); then main and the
 checks (only to read why one is red; never to wait for one). A job's log too big to print: save it with `prw read job`,
-then read parts with `sed -n`. A picture the PR adds (a screenshot): save it with `prw read save`, then open it with
-the Read tool; `curl` and `gh api --output` are refused.
+then read parts with `sed -n`. A picture the PR adds (a screenshot): save it with `prw read save`, then read the
+file; `curl` and `gh api --output` are refused.
 <!-- one plain command per Bash call -->
 ```bash
 prw read job <repo> <job-id> <scratchpad>/<job-id>.log

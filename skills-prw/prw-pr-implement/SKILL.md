@@ -1,7 +1,6 @@
 ---
 name: prw-pr-implement
-description: 'Implement one Jira ticket your user started in PR Watch: plan per criterion, wait for Build it, test first, smallest change, PR on your own branch.'
-when_to_use: Only when PR Watch started this session for a ticket (Start on My tickets), or its message brings an answer, Build it or a finding. Not for a session your user opened.
+description: 'Implement one Jira ticket your user started in PR Watch: plan per criterion, wait for Build it, test first, smallest change, PR on your own branch. Only when PR Watch started this session for a ticket (Start on My tickets), or its message brings an answer, Build it or a finding. Not for a session your user opened.'
 allowed-tools: Bash(gh *) Bash(git *) Read Edit Write Grep Glob
 metadata:
   skill-docs-version: "10"

@@ -1,7 +1,6 @@
 ---
 name: prw-local-work
-description: 'Use when PR Watch starts a Local work session: do the By hand part of a merged ticket on this Mac, record it in WORK.md and Jira.'
-when_to_use: Only when PR Watch started this session as a Local work session for a merged ticket. Not for a session your user opened.
+description: 'Use when PR Watch starts a Local work session: do the By hand part of a merged ticket on this Mac, record it in WORK.md and Jira. Only when PR Watch started this session as a Local work session for a merged ticket. Not for a session your user opened.'
 metadata:
   skill-docs-version: "12"
 ---

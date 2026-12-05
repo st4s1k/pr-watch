@@ -3,13 +3,14 @@
 *Hand this chat over and start fresh. The ticket goes on; only the chat is cleared.*
 
 A long ticket chat gets heavy: every reply rereads all of it. Settle writes a note in the ticket's `WORK.md`, clears the
-chat, and starts a fresh one from that note. The user can also type `/settle` in a ticket session. Your team skill may
+chat, and starts a fresh one from that note. When you have `/settle`, the user can also type it in a ticket session. Your team skill may
 change this section, as it changes any other step.
 
 ### Can this session clear?
 
-Clear only when the tool `mcp__ticket-settle__clear` exists. No such tool (the mod is not installed, a `claude -p` run,
-a session PR Watch started): do not hand over. Work as before and say so in one line. The tool refuses by itself in a
+Clear only when you have the tool `mcp__ticket-settle__clear`. Without it (no mod, a `claude -p` run, a session on
+Antigravity, a session PR Watch started): still write the hand-over note, then ask the person to clear the chat and
+resume from the note. Work as before until then, and say so in one line. The tool refuses by itself in a
 session PR Watch started.
 
 ### When
@@ -28,7 +29,7 @@ Do not clear on your own:
 - With edits that are not committed and not recorded, a test or build still running, or a lock held on a folder.
   Finish or record them first.
 
-When the user types `/settle`, do it now, whatever the moment. Put anything uncommitted in the note instead of
+When the user asks to settle (or types `/settle`, when you have it), do it now, whatever the moment. Put anything uncommitted in the note instead of
 refusing.
 
 ### How
@@ -46,7 +47,8 @@ refusing.
      so a question only on the screen is lost.
    - **Do not redo:** what is done and checked, so the fresh chat trusts it.
 4. Read the section back. Is `Next` enough for a reader who saw nothing of this chat? If not, fix it.
-5. Call `mcp__ticket-settle__clear` with the story or subtask `key` and the hand-over `name`.
+5. Call `mcp__ticket-settle__clear` with the story or subtask `key` and the hand-over `name`, when you have it. Else
+   ask the person to clear the chat.
 6. End the turn with exactly this line and nothing after it: `Handed over: <KEY>. Clearing.`
 
 The chat clears at the end of that turn and a fresh chat starts with a prompt that begins `Resume` and the key.
@@ -58,7 +60,7 @@ A prompt that begins with the word Resume and a ticket key means you are the fre
 1. Load `ticket-workflow` (the team skill) as for any ticket, then read `WORK.md` top to bottom.
 2. Find the `## Hand-over <name>` the prompt names. Not there: list the hand-over sections, take the one for this repo,
    and say which. None: say so and go on from `## In progress`.
-3. Call `mcp__ticketboard__open` with the key.
+3. Call `mcp__ticketboard__open` with the key, when you have it.
 4. Check what moved while the chat was gone: `git status`, the branch, the PR and its CI, new review comments, the
    `WORK.md` time.
 5. Do `Next`. Do not redo what `Do not redo` lists.

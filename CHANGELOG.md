@@ -11,6 +11,16 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Skills read the same on Claude Code and Antigravity
+
+- **Added** Skills read the same on Claude Code and Antigravity. `prw writing check` now also checks a `SKILL.md`'s
+  size (500 lines, 24 KB) and its frontmatter keys.
+- **Changed** The four long skills (`prw-ticket-workflow`, `prw-pr-implement`, `prw-pr-fix`, `prw-writing-std`) keep
+  their run steps in `SKILL.md` and move the rest to `references/`. An edit of yours in moved text keeps your copy
+  and puts the release's beside it as `SKILL.md.new`.
+- **Changed** Six skills fold `when_to_use` into `description`. Skills name actions, not tools. A session without
+  `ListAgents`, `SendMessage` or `/settle` asks the person or writes the hand-over note.
+
 ### Fixed an empty row after a long code piece
 
 - **Fixed** A line break after a long code piece or word no longer leaves an empty row. The next line now follows

@@ -35,6 +35,12 @@ fn log(tools: &Path) -> Vec<String> {
         .collect()
 }
 
+enum Attach {
+    Missing,
+    Ok,
+    Err(&'static str),
+}
+
 struct Fake {
     procs: Result<Vec<Proc>, String>,
     cwds: Result<Vec<(String, PathBuf)>, String>,
@@ -52,9 +58,9 @@ struct Fake {
     rebuilt: std::cell::Cell<u32>,
     want_at_recreate: std::cell::Cell<bool>,
     image_path: PathBuf,
-    image_exists: bool,
-    attach_err: Option<&'static str>,
+    attach: Attach,
     attached: std::cell::Cell<u32>,
+    builds_free: Option<f64>,
 }
 
 impl World for Fake {
@@ -65,14 +71,14 @@ impl World for Fake {
         self.image_path.clone()
     }
     fn builds_image_exists(&self) -> bool {
-        self.image_exists
+        !matches!(self.attach, Attach::Missing)
     }
     fn builds_mounted(&self) -> bool {
         self.builds.is_dir()
     }
     fn attach_builds(&self) -> Result<CompactReport, Error> {
         self.attached.set(self.attached.get() + 1);
-        if let Some(why) = self.attach_err {
+        if let Attach::Err(why) = self.attach {
             return Err(Error::Failed(why.into()));
         }
         Ok(CompactReport::default())
@@ -111,6 +117,9 @@ impl World for Fake {
     }
     fn builds_used_gb(&self) -> f64 {
         self.used
+    }
+    fn builds_free_gb(&self) -> Option<f64> {
+        self.builds_free
     }
     fn builds_waste_gb(&self) -> f64 {
         if !self.builds_mounted() {
@@ -156,9 +165,9 @@ fn idle(hours: u64) -> Fake {
         rebuilt: std::cell::Cell::default(),
         want_at_recreate: std::cell::Cell::default(),
         image_path: PathBuf::from("/var/empty/prw-builds.sparseimage"),
-        image_exists: false,
-        attach_err: None,
+        attach: Attach::Missing,
         attached: std::cell::Cell::default(),
+        builds_free: Some(50.0),
     }
 }
 
@@ -765,7 +774,7 @@ fn a_disk_not_mounted_with_190_gb_says_so_once_an_hour() {
     let w = Fake {
         builds: PathBuf::from("/var/empty/no-builds-disk"),
         image: std::cell::Cell::new(199.0),
-        image_exists: true,
+        attach: Attach::Ok,
         ..idle(0)
     };
     TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
@@ -787,7 +796,7 @@ fn a_detached_disk_with_an_image_attaches_again() {
     let w = Fake {
         builds: PathBuf::from("/var/empty/no-builds-disk"),
         image: std::cell::Cell::new(116.0),
-        image_exists: true,
+        attach: Attach::Ok,
         ..idle(0)
     };
     TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
@@ -808,8 +817,7 @@ fn a_detached_disk_whose_attach_fails_logs_the_error() {
     let w = Fake {
         builds: PathBuf::from("/var/empty/no-builds-disk"),
         image: std::cell::Cell::new(116.0),
-        image_exists: true,
-        attach_err: Some("hdiutil attach: resource busy"),
+        attach: Attach::Err("hdiutil attach: resource busy"),
         ..idle(0)
     };
     TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
@@ -829,7 +837,7 @@ fn a_detached_disk_with_no_image_does_not_attach() {
     let tools = dir.join("clone/dev");
     let w = Fake {
         builds: PathBuf::from("/var/empty/no-builds-disk"),
-        image_exists: false,
+        attach: Attach::Missing,
         ..idle(0)
     };
     TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
@@ -841,6 +849,109 @@ fn a_detached_disk_with_no_image_does_not_attach() {
             .contains("builds disk: not attached: no image at /var/empty/prw-builds.sparseimage"),
         "{said:?}"
     );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_full_builds_disk_deletes_idle_targets_even_when_main_disk_has_room() {
+    let dir = temp("builds-full");
+    let tools = dir.join("clone/dev");
+    let work = dir.join("pr-watch-work");
+    let builds = dir.join("builds");
+    let one = folder(&work.join("one"));
+    let twin = folder(&builds.join("one"));
+    TargetSweep::net_at(
+        &Fake {
+            free: 32.0,
+            builds,
+            builds_free: Some(2.0),
+            ..idle(0)
+        },
+        &tools,
+        &[work],
+    );
+    assert!(!one.join("target").exists(), "main-disk twin deleted");
+    assert!(!twin.join("target").exists(), "builds-disk target deleted");
+    let said = log(&tools);
+    assert!(
+        said.iter().any(|l| l.contains("builds disk 2 GB free")),
+        "{said:?}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_full_builds_disk_keeps_a_target_held_by_a_running_build() {
+    let dir = temp("builds-full-busy");
+    let tools = dir.join("clone/dev");
+    let work = dir.join("pr-watch-work");
+    let builds = dir.join("builds");
+    let one = folder(&work.join("one"));
+    let twin = folder(&builds.join("one"));
+    TargetSweep::net_at(
+        &Fake {
+            free: 32.0,
+            builds,
+            builds_free: Some(2.0),
+            cwds: Ok(vec![("41".into(), one.join("target/debug"))]),
+            ..idle(0)
+        },
+        &tools,
+        &[work],
+    );
+    assert!(one.join("target").exists(), "held target kept");
+    assert!(twin.join("target").exists(), "held twin kept");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_failed_stamp_write_does_not_stop_the_deletion() {
+    let dir = temp("builds-full-stamp");
+    let tools = dir.join("clone/dev");
+    let work = dir.join("pr-watch-work");
+    let builds = dir.join("builds");
+    let one = folder(&work.join("one"));
+    fs::create_dir_all(tools.join("state/target-sweep.at")).unwrap();
+    TargetSweep::net_at(
+        &Fake {
+            free: 32.0,
+            builds,
+            builds_free: Some(2.0),
+            ..idle(0)
+        },
+        &tools,
+        &[work],
+    );
+    assert!(
+        !one.join("target").exists(),
+        "deleted despite stamp write failure"
+    );
+    let said = log(&tools);
+    assert!(
+        said.iter().any(|l| l.contains("target-sweep.at")),
+        "{said:?}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_builds_disk_with_room_acts_as_before() {
+    let dir = temp("builds-room");
+    let tools = dir.join("clone/dev");
+    let work = dir.join("pr-watch-work");
+    let builds = dir.join("builds");
+    let one = folder(&work.join("one"));
+    TargetSweep::net_at(
+        &Fake {
+            free: 32.0,
+            builds,
+            builds_free: Some(50.0),
+            ..idle(0)
+        },
+        &tools,
+        &[work],
+    );
+    assert!(one.join("target").exists(), "recent target kept");
     let _ = fs::remove_dir_all(&dir);
 }
 

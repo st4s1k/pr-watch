@@ -31,7 +31,7 @@ fn the_app_registers_two_steps_where_the_pictures_are_read_the_trial_rebase_and_
 fn the_app_registers_three_steps_on_the_written_cards_who_holds_each_pr_the_old_guard_sweep_and_the_reviews_read_again(
 ) {
     let app = App::new(StateDir::new(""));
-    assert_eq!(app.registry.steps(Place::Cards).count(), 3);
+    assert_eq!(app.registry.steps(Place::Cards).count(), 4);
 }
 
 #[test]

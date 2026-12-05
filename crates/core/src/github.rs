@@ -16,6 +16,7 @@ use threads::{RESOLVE, STARTER};
 
 mod account;
 mod edit;
+mod etagged;
 mod mergemethod;
 mod page;
 mod pr;
@@ -27,6 +28,7 @@ mod wrote;
 
 pub use account::Unread;
 pub use edit::Edit;
+use etagged::Etagged;
 pub use mergemethod::MergeMethod;
 pub use page::Page;
 pub use pr::outdated;
@@ -618,7 +620,31 @@ impl Branches for GhCli {
             args.extend(["-H", condition]);
         }
         let out = self.read_on(host, &args)?;
-        let (etag, body) = ReleaseList::split(&out);
+        let (etag, body) = Etagged::split(&out);
+        Ok((etag, body.to_string()))
+    }
+
+    fn file_since(
+        &self,
+        host: &str,
+        repo: &str,
+        path: &str,
+        etag: Option<String>,
+    ) -> Result<(Option<String>, String), Error> {
+        let address = format!("repos/{repo}/contents/{path}");
+        let condition = etag.map(|etag| format!("If-None-Match: {etag}"));
+        let mut args = vec![
+            "api",
+            &address,
+            "-i",
+            "-H",
+            "Accept: application/vnd.github.raw",
+        ];
+        if let Some(condition) = &condition {
+            args.extend(["-H", condition]);
+        }
+        let out = self.read_on(host, &args)?;
+        let (etag, body) = Etagged::split(&out);
         Ok((etag, body.to_string()))
     }
 

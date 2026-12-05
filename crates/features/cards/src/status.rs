@@ -11,6 +11,7 @@ use prw_settings::file::ConfigFile;
 use serde_json::{json, Value};
 
 use crate::card::Card;
+use crate::deploys::Deploys;
 use crate::github::{self, Failing};
 use crate::merged;
 use crate::mergeline::MergeLine;
@@ -279,6 +280,7 @@ pub fn status(
         }));
     }
     mine_cards.sort_by(|(a, _), (b, _)| b.cmp(a));
+    let deploys = Deploys::of(conn);
     let merged_prs = merged::list(&cards, (now, settings.merged_keep()), |card| {
         let repo = watched.iter().find(|repo| repo.name == card.repo);
         let (host, name) = repo.map_or(("github.com", card.repo.as_str()), |repo| {
@@ -287,6 +289,11 @@ pub fn status(
         merged::Place {
             url: format!("https://{host}/{name}/pull/{}", card.number),
             me: repo.map(|repo| repo.me.clone()).unwrap_or_default(),
+            deploys: if card.pic.mine {
+                deploys.chips(&card.key)
+            } else {
+                Value::Null
+            },
         }
     });
     let github = github::block(&repos, tried);

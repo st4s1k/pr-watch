@@ -24,7 +24,7 @@
     "groups": "Named lists of GitHub logins, used in rules: {\"Other team\": [\"login-1\", \"login-2\"]}.",
     "rules": "Settings per repo and author, most specific wins (repo and author, then author, then repo, then the keys above; of two at the same level, the later): [{\"repo\": owner/name or its short name, \"author\": a login, or \"group\": a group's name, \"review_level\": ..., \"auto_approve\": true/false}].",
     "approval_skip_checks": "Checks the review's approval does not wait for (a workflow or job name each), e.g. a deploy job: a red one blocks the merge anyway. Empty: wait for every check.",
-    "repos": "One entry per repo. 'host' and 'me' only when that repo lives on another GitHub host; 'auto_review': false keeps one repo notify-only; 'folder': your local clone, where its background reviews run (optional; without it, a clone pr-watch keeps in the state folder)."
+    "repos": "One entry per repo. 'host' and 'me' only when that repo lives on another GitHub host; 'auto_review': false keeps one repo notify-only; 'folder': your local clone, where its background reviews run (optional; without it, a clone pr-watch keeps in the state folder); 'environments': where its merged PRs are deployed, each {name, repo (GitOps), file, pattern with one capture for the deployed tag or commit}."
   },
   "title": "Team Rocket PR watch",
   "github_host": "github.com",
@@ -52,7 +52,7 @@
   "groups": {"Web team": ["web-dev-1", "web-dev-2"]},
   "rules": [{"repo": "team-rocket/launch-api", "group": "Web team", "review_level": "full"}],
   "repos": [
-    {"repo": "team-rocket/launch-api", "name": "api", "folder": "~/code/launch-api"},
+    {"repo": "team-rocket/launch-api", "name": "api", "folder": "~/code/launch-api", "environments": [{"name": "dev", "repo": "team-rocket/deploys", "file": "launch-api/dev.yaml", "pattern": "tag: *\"?([\\w.-]+)"}]},
     {"repo": "team-rocket/launch-web", "name": "web"},
     {"repo": "rocket-labs/telemetry", "name": "telemetry", "host": "github.example-corp.com", "me": "your-corp-login"}
   ]

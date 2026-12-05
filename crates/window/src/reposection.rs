@@ -9,6 +9,10 @@ use prw_ui::widgets;
 use serde_json::json;
 use std::sync::Arc;
 
+const ENVIRONMENTS_LABEL: &str =
+    "Environments, one a line: name | GitOps repo | file | pattern with one capture for the deployed tag or commit";
+const ENVIRONMENTS_HINT: &str = "dev | acme/deploys | shop/dev.yaml | tag: (\\S+)";
+
 pub struct ReposSection<'a> {
     pub state: &'a mut ReposState,
     pub folds: &'a mut Folds,
@@ -133,6 +137,24 @@ impl ReposSection<'_> {
                     ui.end_row();
                 }
             });
+        ui.add_space(theme::ROW_GAP);
+        toolparts::muted(ui, ENVIRONMENTS_LABEL);
+        let draft = format!("{key} environments");
+        let name = format!("Environments of {}", repo.repo);
+        let said = toolparts::typed_lines(
+            ui,
+            &mut self.state.drafts,
+            &draft,
+            &repo.environments,
+            ENVIRONMENTS_HINT,
+            &name,
+        );
+        if let Some(value) = said {
+            asks.push(ToolAsk::Repos {
+                key: key.clone(),
+                body: json!({"do": "repo.set", "repo": repo.repo, "key": "environments", "value": value}),
+            });
+        }
         ui.add_space(theme::ROW_GAP);
         if self.state.stopping.as_deref() == Some(repo.repo.as_str()) {
             let question = format!("Stop watching {}? Its PRs leave PR Watch.", repo.repo);

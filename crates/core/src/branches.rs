@@ -34,6 +34,13 @@ pub trait Branches: Send + Sync {
         repo: &str,
         etag: Option<String>,
     ) -> Result<(Option<String>, String), GithubError>;
+    fn file_since(
+        &self,
+        host: &str,
+        repo: &str,
+        path: &str,
+        etag: Option<String>,
+    ) -> Result<(Option<String>, String), GithubError>;
     fn download(
         &self,
         host: &str,

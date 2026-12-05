@@ -301,3 +301,14 @@ fn an_older_line_says_the_day_with_its_time() {
         "#60 \u{b7} sam \u{b7} Fri 09:00"
     );
 }
+
+#[test]
+fn mine_rows_carry_their_deploy_chips() {
+    let chips = json!([{"name": "dev", "state": "yes", "why": ""}]);
+    let row = with(
+        line("web", 75, "2026-11-23T14:41:00Z", "me"),
+        &json!({"deploys": chips}),
+    );
+    let lists = lists(&answer(&[], &[row]));
+    assert_eq!(lists["mine"]["rows"][0]["deploys"], chips, "{lists}");
+}

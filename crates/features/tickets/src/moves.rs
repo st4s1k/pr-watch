@@ -167,7 +167,7 @@ impl Moves<'_> {
                             });
                         let by_hand = owes
                             && finished(key)
-                            && LeftByHand::left(self.state_dir, key).is_some();
+                            && LeftByHand::left(self.state_dir, conn, key).is_some();
                         (last || by_hand).then_some(Due {
                             key,
                             step,
@@ -316,7 +316,7 @@ impl Moves<'_> {
                 }
             }
         }
-        let closed = hand_at.is_some() && self.carries(check.round, key);
+        let closed = hand_at.is_some() && self.carries(conn, check.round, key);
         let asking = holds.as_ref().is_some_and(|flag| flag["carry"] == true);
         let declined = before
             .as_ref()
@@ -437,7 +437,7 @@ impl Moves<'_> {
             point,
             words: why,
         } = one;
-        let carries = *point == "hand" && self.carries(round, issue);
+        let carries = *point == "hand" && self.carries(conn, round, issue);
         let row: &str = if carries { "merge" } else { point };
         let Some((_, (Some(status), how))) = wanted.iter().find(|(name, _)| *name == row) else {
             return (Turn::Passed, None);
@@ -558,11 +558,11 @@ impl Moves<'_> {
         self.make(conn, check, &made, flag)
     }
 
-    fn carries(&self, round: &Round, key: &str) -> bool {
+    fn carries(&self, conn: &Connection, round: &Round, key: &str) -> bool {
         let block = Settings::of(self.state_dir).setting("tickets");
         round.story_of(key).is_some()
             && block["jira_moves"]["hand"]["subtask"] != "row"
-            && LeftByHand::left(self.state_dir, key).is_some()
+            && LeftByHand::left(self.state_dir, conn, key).is_some()
     }
 
     fn hand_over(
@@ -572,9 +572,10 @@ impl Moves<'_> {
         round: &Round,
         key: &str,
     ) -> Result<(), Fail> {
-        let (Some(story), Some(text)) =
-            (round.story_of(key), LeftByHand::left(self.state_dir, key))
-        else {
+        let (Some(story), Some(text)) = (
+            round.story_of(key),
+            LeftByHand::left(self.state_dir, conn, key),
+        ) else {
             return Ok(());
         };
         prw_jira::ByHand {
@@ -633,7 +634,7 @@ impl Moves<'_> {
         if point == "pr" || point == "hand" {
             prw_sessions::worked::Worked::of(self.state_dir).log_live(conn, jira, key);
         }
-        let moved = if point == "hand" && self.carries(round, key) {
+        let moved = if point == "hand" && self.carries(conn, round, key) {
             self.hand_over(conn, jira, round, key)
         } else {
             Ok(())

@@ -8,14 +8,13 @@ use prw_core::table::{Registry, Who};
 use serde_json::{json, Value};
 
 use crate::asks::Asks;
-use crate::claims::Claims;
 use crate::event::StepEvent;
 use crate::firstpr::FirstPr;
 use crate::localwork::LocalWork;
 use crate::mirror::Mirror;
-use crate::plan::Plan;
 use crate::prs::Pr;
 use crate::question::{NewQuestion, Question, QuestionEvent};
+use crate::steps::Steps;
 use crate::ticket::Ticket;
 use crate::ticketrun::TicketRun;
 use crate::work::Work;
@@ -73,9 +72,13 @@ impl Words<'_> {
         }
         let by_hand = word == "done"
             && Ticket::of(conn, key).kept_state() == Some("finishing")
-            && Plan::of(run.state_dir, key).hand.is_some();
+            && Steps::of(run.state_dir, conn, key).hand().is_some();
         if !by_hand {
-            return self.reached(reg, conn, word, now);
+            let line = self.reached(reg, conn, word, now)?;
+            let own = (word == "planned")
+                .then(|| Steps::own_if_yours(&run.claims(), reg, conn, key, now))
+                .flatten();
+            return Ok(own.unwrap_or(line));
         }
         self.reached(reg, conn, "local", now)?;
         Ok(format!(
@@ -101,19 +104,10 @@ impl Words<'_> {
             return Ok(line);
         };
         let by = if session.is_empty() { "cli" } else { session };
-        let own = Claims {
-            state_dir: run.state_dir,
-            sessions: run.sessions,
-            programs: run.programs,
-            claude: run.claude,
-            notifier: run.notifier,
-            jira: run.jira,
-            git: run.git,
-            branches: run.branches,
-            reads: run.reads,
-        }
-        .own(reg, conn, key, by, &yours, now)
-        .unwrap_or_else(|refused| refused.to_string());
+        let own = run
+            .claims()
+            .own(reg, conn, key, by, &yours, now)
+            .unwrap_or_else(|refused| refused.to_string());
         Ok(format!("{line}\n{own}"))
     }
 

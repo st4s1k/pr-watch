@@ -5,8 +5,8 @@ use prw_core::{keep, log};
 
 use crate::claims::Claims;
 use crate::localwork::LocalWork;
-use crate::plan::Plan;
 use crate::prs::Pr;
+use crate::steps::Steps;
 
 const KIND: &str = prw_core::door::LEFT_BY_HAND;
 const BY: &str = "PR Watch";
@@ -27,10 +27,10 @@ impl LeftByHand<'_> {
         Some(format!("Yours: {what}. Then close {key} in Jira."))
     }
 
-    pub(crate) fn left(state_dir: &StateDir, key: &str) -> Option<String> {
+    pub(crate) fn left(state_dir: &StateDir, conn: &Connection, key: &str) -> Option<String> {
         match LocalWork::of(state_dir, key) {
             Some(local) => local.yours(),
-            None => Plan::of(state_dir, key).hand,
+            None => Steps::of(state_dir, conn, key).hand(),
         }
     }
 
@@ -61,7 +61,7 @@ impl LeftByHand<'_> {
             key,
             prs,
         } = *self;
-        let what = Self::left(state_dir, key)?;
+        let what = Self::left(state_dir, conn, key)?;
         let merged: Vec<&str> = prs
             .iter()
             .filter(|pr| pr.merged)

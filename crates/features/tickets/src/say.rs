@@ -13,10 +13,12 @@ use crate::plan::Plan;
 use crate::prs::Pr;
 use crate::question::Question;
 use crate::step::Step;
+use crate::steps::Steps;
 use crate::ticket::Ticket;
 
 const YOU: &str = "You:";
 const NOT_YOU: &str = "Nothing for you now:";
+const YOURS: &str = "Yours ·";
 
 pub struct OwnerLine<'a> {
     pub state_dir: &'a StateDir,
@@ -104,6 +106,14 @@ impl OwnerLine<'_> {
         } = *self;
         let step = Ticket::of(conn, key).step_word();
         let step = step.as_deref();
+        let own = LeftByHand::task(conn, key, step).is_some()
+            || Self::own_task_of(conn, key, step).is_some();
+        if let Some(line) = own
+            .then(|| Steps::left_line(state_dir, conn, key))
+            .flatten()
+        {
+            return json!({"say": line, "owner": YOURS, "tone": "you"});
+        }
         let ended = Ended { state_dir };
         let (say, yours) = if let Some(task) = LeftByHand::task(conn, key, step) {
             (lowered(&task), true)

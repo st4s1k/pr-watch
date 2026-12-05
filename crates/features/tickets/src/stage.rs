@@ -14,6 +14,7 @@ use crate::prs::Pr;
 use crate::question::Question;
 use crate::remind::Remind;
 use crate::step;
+use crate::steps::Steps;
 use crate::ticket::Ticket;
 use crate::work::Work;
 
@@ -57,7 +58,13 @@ impl Stage<'_> {
         let own = matches!(state.as_str(), "not_yours" | "moving_jira" | "done")
             .then(|| Claims::own_task(conn, key))
             .flatten();
-        let text = if let Some(task) = LeftByHand::task(conn, key, Some(&state)) {
+        let task = LeftByHand::task(conn, key, Some(&state));
+        let steps_left = (task.is_some() || own.is_some())
+            .then(|| Steps::left_line(state_dir, conn, key))
+            .flatten();
+        let text = if let Some(left) = steps_left {
+            format!("Yours · {left}")
+        } else if let Some(task) = task {
             task
         } else if let Some(why) = own {
             format!("Your own task · {why}")

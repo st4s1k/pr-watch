@@ -3068,7 +3068,7 @@ fn a_commit_no_branch_can_push_sends_the_build_to_the_mac_with_one_line() {
         assert!(!cloud_asked(&w));
         assert!(
             w.says(
-                "  the plan names 4d3f7fd1b, which is not on origin, so this build runs on the Mac"
+                "  the plan names 4d3f7fd1b, which is not on origin, so this build runs on this machine"
             ),
             "{:?}",
             w.said

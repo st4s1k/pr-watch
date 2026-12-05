@@ -190,10 +190,10 @@ fn a_failed_move_has_a_line_of_its_own_under_the_row() {
     let failed = only(&["API-211"]);
     let mut quiet = only(&["API-211"]);
     quiet.groups[0].rows[0].jira = None;
-    assert_eq!(high(quiet, "action-quiet.json"), theme::ROW);
+    assert_eq!(high(quiet, "action-quiet.json"), theme::STORY_HEAD);
     assert_eq!(
         high(failed, "action-failed.json"),
-        theme::ROW * 2.0,
+        theme::STORY_HEAD + theme::ROW,
         "the first line, and the words of the failure under it"
     );
 }

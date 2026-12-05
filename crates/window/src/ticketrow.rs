@@ -74,16 +74,44 @@ impl RowView<'_> {
         let t = theme::tokens(ui.ctx());
         let row = self.row;
         let under = self.under(t);
-        let high = theme::ROW * (1 + under.len()).to_f32().unwrap_or_default();
+        let under_high = theme::ROW * under.len().to_f32().unwrap_or_default();
+        let (high, first, under_top) = if self.look.indent {
+            (
+                theme::ROW + 2.0 * theme::ROW_PAD + under_high,
+                theme::ROW_PAD + theme::ROW / 2.0,
+                theme::ROW_PAD + theme::ROW,
+            )
+        } else {
+            (
+                theme::STORY_HEAD + under_high,
+                theme::STORY_HEAD / 2.0,
+                theme::STORY_HEAD,
+            )
+        };
         let (rect, response) =
             ui.allocate_exact_size(egui::vec2(ui.available_width(), high), Sense::click());
         response.widget_info(|| {
             WidgetInfo::selected(Role::Button, true, self.look.flags.open, row.title.as_str())
         });
+        let hovered = response.hovered() || theme::forced_hover(ui.ctx());
         if self.look.flags.picked {
-            ui.painter().rect_filled(rect, 0.0, t.selected);
-        } else if response.hovered() {
-            ui.painter().rect_filled(rect, 0.0, t.hover);
+            ui.painter().rect_filled(rect, theme::NO_GAP, t.selected);
+            if !self.look.indent {
+                ui.painter().hline(
+                    rect.x_range(),
+                    rect.top(),
+                    Stroke::new(theme::KIT_STROKE, t.hair),
+                );
+            }
+        } else {
+            if hovered {
+                ui.painter().rect_filled(rect, theme::NO_GAP, t.hover);
+            }
+            if !self.look.indent {
+                let band =
+                    Rect::from_min_size(rect.min, egui::vec2(rect.width(), theme::STORY_HEAD));
+                widgets::story_band(ui, band, hovered);
+            }
         }
         ui.painter().hline(
             rect.x_range(),
@@ -97,7 +125,7 @@ impl RowView<'_> {
         };
         let caret = rect.left() + theme::PAD + indent;
         let left = caret + theme::CARET + theme::TIGHT_GAP;
-        let first = rect.top() + theme::ROW / 2.0;
+        let first = rect.top() + first;
         if row.opens() {
             widgets::caret(
                 ui,
@@ -106,9 +134,8 @@ impl RowView<'_> {
             );
         }
         let (pressed, cut) = self.first_line(ui, rect, left, first);
-        let mut cy = first;
-        for line in under {
-            cy += theme::ROW;
+        for (n, line) in under.into_iter().enumerate() {
+            let cy = rect.top() + under_top + theme::ROW * (n.to_f32().unwrap_or_default() + 0.5);
             line.paint(ui, rect, left, cy, &row.key);
         }
         let response = if cut {
@@ -398,8 +425,10 @@ pub struct PrRow<'a> {
 impl PrRow<'_> {
     pub fn show(&self, ui: &mut Ui) -> Rect {
         let t = theme::tokens(ui.ctx());
-        let (rect, response) =
-            ui.allocate_exact_size(egui::vec2(ui.available_width(), theme::ROW), Sense::hover());
+        let (rect, response) = ui.allocate_exact_size(
+            egui::vec2(ui.available_width(), theme::ROW + 2.0 * theme::ROW_PAD),
+            Sense::hover(),
+        );
         response.widget_info(|| WidgetInfo::labeled(Role::Label, true, self.line.text.as_str()));
         ui.painter().hline(
             rect.x_range(),

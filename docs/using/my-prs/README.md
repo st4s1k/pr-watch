@@ -29,17 +29,16 @@ or title names.
 - A ticket's PRs in two repos (its plan's `Also in:`, each built by a session of PR Watch's) are one group. When the
   plan says one merges first (`Merges first:`), the other's card says *"Waits for web #45 to merge"*, and the wait
   goes by itself once #45 merges ([Merge](#merge)).
-- A ticket with one PR is that PR's card: its title line is the ticket's (*"[ABC-12] Void a market"*, with *"ABC-12 ↗"*
-  in the line under it), with no group line and no **PRs** row above it. There is no **Open in Jira**: the key's link
-  opens Jira.
-- A story groups its subtasks' PRs under its one title line. Each subtask is a muted line, *"ABC-13 ↗ · Settle its
-  bets"*, with its PRs' cards under it.
+- A ticket with one PR has a story head like any other ticket, with its one PR under it. The PR keeps the ticket key
+  on its second line. There is no **Open in Jira**, because the key's link opens Jira.
+- A story groups its PRs and subtasks in a tree joined by faint lines with round corners at the last child. Each
+  subtask folds to its own PRs.
 - A ticket has its group from **Start** until it is Done, before any PR: the card's
   status line, and *"No PR yet"* at the right. After the last merge it stays at *"Moving in Jira"* and says what it
   waits for. One that waits for you comes first; one that works comes after the
   groups that need you. Its count includes the merged PRs: *"1 open · 2 merged"*.
 - A story built as itself leaves My PRs when it is Done, and shows on My tickets only, with *"3 PRs merged"*.
-- PRs that name no ticket are the last group, **No ticket**. With no ticket in sight the cards stay one list.
+- PRs that name no ticket stay flat at the bottom, with no story head. Each row says *"no subtask"* on its second line.
 
 ### A ticket in progress
 

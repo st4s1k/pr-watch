@@ -790,7 +790,7 @@ fn the_step_line_hides_while_the_row_is_open() {
     let closed = high(&harness);
     assert_eq!(
         closed,
-        theme::ROW * 3.0,
+        theme::STORY_HEAD + theme::ROW * 2.0,
         "first line, owner line, step line"
     );
     harness
@@ -799,7 +799,7 @@ fn the_step_line_hides_while_the_row_is_open() {
     harness.run_steps(3);
     assert_eq!(
         high(&harness),
-        theme::ROW * 2.0,
+        theme::STORY_HEAD + theme::ROW,
         "the bar under the row says the step: its line goes"
     );
     harness
@@ -964,7 +964,7 @@ fn an_open_row_leaves_its_pr_line_to_its_pr_rows() {
     let mut harness = story_open("subtask-pr-line.json");
     assert_eq!(
         height(&harness, SUBTASK),
-        theme::ROW * 2.0,
+        theme::ROW * 2.0 + 2.0 * theme::ROW_PAD,
         "first line, PR line"
     );
     harness
@@ -973,7 +973,7 @@ fn an_open_row_leaves_its_pr_line_to_its_pr_rows() {
     harness.run_steps(3);
     assert_eq!(
         height(&harness, SUBTASK),
-        theme::ROW,
+        theme::ROW + 2.0 * theme::ROW_PAD,
         "the PR rows under it say it"
     );
 }
@@ -983,7 +983,7 @@ fn a_yours_stage_joins_the_you_line() {
     let (harness, _) = tickets_window("yours-stage.json", vec![]);
     assert_eq!(
         height(&harness, STORY),
-        theme::ROW * 2.0,
+        theme::STORY_HEAD + theme::ROW,
         "first line, then the You: line with its reminder"
     );
 }

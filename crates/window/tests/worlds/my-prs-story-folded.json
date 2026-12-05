@@ -1,6 +1,6 @@
 {
   "band": {
-    "count": 7,
+    "count": 9,
     "counts": [
       {
         "count": 1,
@@ -13,12 +13,12 @@
         "strong": false
       },
       {
-        "count": 2,
+        "count": 3,
         "word": "not reviewed",
         "strong": false
       },
       {
-        "count": 2,
+        "count": 3,
         "word": "clean",
         "strong": false
       }
@@ -53,6 +53,66 @@
         "autoPush": false,
         "ticket": "API-8",
         "needs": true
+      },
+      {
+        "key": "api#244",
+        "repo": "api",
+        "number": 244,
+        "title": "Refund the open bets",
+        "url": "https://github.example/acme/api/pull/244",
+        "lines": 77,
+        "draft": false,
+        "colour": "grey",
+        "word": "Not reviewed yet",
+        "icon": null,
+        "tip": "",
+        "mark": "idle",
+        "calls": 0,
+        "age": "4 h",
+        "old": false,
+        "fact": {
+          "text": "",
+          "link": null,
+          "linkName": null,
+          "ready": "review",
+          "left": null,
+          "checks": false,
+          "quiet": null
+        },
+        "autoFix": false,
+        "autoPush": false,
+        "ticket": "API-8",
+        "needs": false
+      },
+      {
+        "key": "api#245",
+        "repo": "api",
+        "number": 245,
+        "title": "Add the retry window",
+        "url": "https://github.example/acme/api/pull/245",
+        "lines": 31,
+        "draft": false,
+        "colour": "green",
+        "word": "Clean",
+        "icon": null,
+        "tip": "",
+        "mark": "idle",
+        "calls": 0,
+        "age": "6 h",
+        "old": false,
+        "fact": {
+          "text": "",
+          "link": null,
+          "linkName": null,
+          "ready": "review",
+          "left": null,
+          "checks": false,
+          "quiet": null
+        },
+        "autoFix": false,
+        "autoPush": false,
+        "ticket": "API-10",
+        "needs": false
       },
       {
         "key": "api#242",
@@ -240,7 +300,7 @@
         "key": "API-5",
         "title": "[API-5] Void a market",
         "url": "https://acme.example/browse/API-5",
-        "count": "3 PRs",
+        "count": "5 PRs",
         "owner": "You:",
         "say": "2 findings",
         "needs": true,
@@ -255,7 +315,8 @@
             "title": "Settle its bets",
             "url": "https://acme.example/browse/API-8",
             "cards": [
-              "api#241"
+              "api#241",
+              "api#244"
             ]
           },
           {
@@ -264,6 +325,14 @@
             "url": "https://acme.example/browse/API-9",
             "cards": [
               "api#242"
+            ]
+          },
+          {
+            "key": "API-10",
+            "title": "Add the retry window",
+            "url": "https://acme.example/browse/API-10",
+            "cards": [
+              "api#245"
             ]
           }
         ]
@@ -292,7 +361,7 @@
         "owner": "",
         "say": "",
         "needs": false,
-        "fold": false,
+        "fold": true,
         "open": true,
         "cards": [
           "api#230"
@@ -307,7 +376,7 @@
         "owner": "",
         "say": "",
         "needs": false,
-        "fold": true,
+        "fold": false,
         "open": true,
         "cards": [
           "api#219"

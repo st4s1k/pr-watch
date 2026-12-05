@@ -1,5 +1,6 @@
 mod assign;
 mod attachments;
+mod byhand;
 mod changes;
 mod comment;
 mod create;
@@ -27,6 +28,7 @@ mod word;
 mod worklog;
 mod xml;
 
+pub use byhand::ByHand;
 pub use comment::OWN;
 pub use create::{copy_fields, create_value, markdown_to_adf};
 pub use filing::Filing;

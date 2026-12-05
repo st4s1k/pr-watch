@@ -11,6 +11,18 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A subtask with a part by hand is offered Close on merge
+
+- **Changed** A merged subtask with a `By hand:` part is no longer moved to Pending. PR Watch asks "Close
+  API-5852? Its by-hand checks go to its story's For QA." with Close and Not now. Fully automatic closes it with no
+  ask. A story, or a ticket with no parent, still goes to Pending.
+- **Added** Close moves the subtask as its merge row says and adds its by-hand text to the story's For QA, marked
+  with the subtask's key. The story's QA note keeps these lines.
+- **Added** Settings › Tickets › Jira moves has a row "A part by hand is left · a subtask". Set it to "Move it as
+  this row" to keep a subtask open as before.
+- **Fixed** `prw jira comment --update` no longer drops the `By hand (<key>)` lines from For QA. A subtask owed
+  only by an own-task claim, with no `By hand:` part, goes to Pending as before.
+
 ### A Jira list keeps its items and numbers around a code block
 
 - **Fixed** Numbered and bulleted Jira lists now keep their items and numbering after code blocks.

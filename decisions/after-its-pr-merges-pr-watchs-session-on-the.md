@@ -45,3 +45,10 @@ Why: the maintainer, 2026-10-13, after a test-code-only PR merged and its ticket
 for qa? shouldn't the automatic flow decide that?", "ticket workflow handles this type of stuff, shouldn't app's
 sibling skill do the same", then "yes" to the session doing it under the guard; and "consistency and congruency is
 key, take from ticket workflow the inspiration and make it automated".
+
+Then (2026-12-04): the by-hand checks of a closed subtask are a separate block in the story's For QA part: one
+paragraph per subtask, `By hand (<key>): <the plan's By hand text>`. PR Watch's own code writes it, never a session
+(`carry_by_hand` in `crates/features/jira/src/byhand.rs`). The story's QA note, written by the session of its last
+merge, replaces the rest of For QA and keeps these paragraphs; `prw jira comment --update` keeps them too. Adding the same subtask's line twice adds it once.
+Why: the story has one QA note written by one session, and the checks of earlier subtasks must not be lost when it
+is written; the maintainer, 2026-12-04: "too much manual intervention".

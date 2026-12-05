@@ -16,23 +16,9 @@ no line, or a file whose first heading differs from its line.
 - **Changed** Nothing changes for you. Six `#[allow(clippy::too_many_arguments)]` lines in the dev board are gone.
   The shape guard counts 1 stray in `board-window` now, down from 7.
 
-### Skills read the same on Claude Code and Antigravity
-
-- **Added** Skills read the same on Claude Code and Antigravity. `prw writing check` now also checks a `SKILL.md`'s
-  size (500 lines, 24 KB) and its frontmatter keys.
-- **Changed** The four long skills (`prw-ticket-workflow`, `prw-pr-implement`, `prw-pr-fix`, `prw-writing-std`) keep
-  their run steps in `SKILL.md` and move the rest to `references/`. An edit of yours in moved text keeps your copy
-  and puts the release's beside it as `SKILL.md.new`.
-- **Changed** Six skills fold `when_to_use` into `description`. Skills name actions, not tools. A session without
-  `ListAgents`, `SendMessage` or `/settle` asks the person or writes the hand-over note.
-
-### Fixed an empty row after a long code piece
-
-- **Fixed** A line break after a long code piece or word no longer leaves an empty row. The next line now follows
-  right below it.
-
 ## 2026-12
 
+- [v1.398.0](changelog/v1.398.0.md) · 2026-12-05 · Skills read the same on Claude Code and Antigravity; Fixed an empty row after a long code piece
 - [v1.397.0](changelog/v1.397.0.md) · 2026-12-05 · A subtask with a part by hand is offered Close on merge; A Jira list keeps its items and numbers around a code block; A ticket session may build kustomize with a flag and remove tracked files; Fixed missing session-only skill links and local work retries; PR Watch's window restarts into a new version by itself, also while hidden; One odd Jira read no longer moves a ticket to Not yours; A ticket folder that moves onto its base keeps its own commits; `prw pr-staged` refuses a base branch that is gone or whose PR merged; `prw pr-staged` refuses a base branch that is gone or whose PR merged
 - [v1.396.0](changelog/v1.396.0.md) · 2026-12-05 · `prw jira` refuses Jira wiki markup in a Markdown file; `prw jira` refuses Jira wiki markup in a Markdown file; Settings, Welcome and Usage open as a modal; Repos & rules shows each rule group as a table; My tickets shows the ticket you pick in Detail; Quitting no longer records a timer error; A solved conflict goes on whatever editor your shell names; Sessions can inspect compiled classes in Maven jars with javap; Stages arrow labels no longer overlap, and arrows cross less; The chat's message box is its bottom section again, three lines tall, growing with the text, no raw session id
 - [v1.395.0](changelog/v1.395.0.md) · 2026-12-03 · Settings writes back a repo's old Auto review and undoes the switch in Repos; A card's chat no longer lists its sessions; Sessions in two lines, My tickets as a tree; A ticket with a part by hand left says what is yours, also once it is Done; A review pass stays on the head it reviews; UX sweep of Settings and the menu-bar panel; UX sweep of My tickets, My PRs and the reports

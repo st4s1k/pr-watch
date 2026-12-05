@@ -75,7 +75,7 @@ impl StartFiles<'_> {
             _ => Instructions {
                 state_dir: self.state_dir,
             }
-            .words_of(item)
+            .words_of(item, prw_core::cli::Cli::Claude)
             .trim()
             .to_string(),
         }

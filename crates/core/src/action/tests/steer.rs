@@ -7,7 +7,7 @@ fn every_button_has_a_word_or_a_reason() {
         .map(|button| (*button, Steer::of(*button)))
         .partition(|(_, said)| said.is_ok());
     assert_eq!(rows.len(), 22);
-    assert_eq!(reasons.len(), 16);
+    assert_eq!(reasons.len(), 17);
     for (button, said) in &rows {
         let steer = said.expect("a row");
         assert!(!steer.does.is_empty(), "{button:?}");

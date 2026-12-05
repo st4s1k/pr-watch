@@ -1,7 +1,7 @@
 use prw_install::check::{Check, Item, State};
 use serde_json::{json, Value};
 
-const WORDS: [(&str, &str, &str, &str); 5] = [
+const WORDS: [(&str, &str, &str, &str); 6] = [
     ("git", "git is not installed", "Install git", ""),
     (
         "gh",
@@ -15,6 +15,12 @@ const WORDS: [(&str, &str, &str, &str); 5] = [
         "Claude Code is not installed",
         "Install Claude Code",
         "Optional: without it PR Watch watches and notifies, and Claude does not review.",
+    ),
+    (
+        "agy",
+        "Antigravity is not installed",
+        "Install Antigravity",
+        "Optional: needed when Sessions run on is Antigravity.",
     ),
     (
         "docker",
@@ -67,14 +73,14 @@ impl Before {
         let optional: Vec<&Item> = items
             .iter()
             .filter(|item| {
-                item.state == State::Optional && ["claude", "docker"].contains(&item.key)
+                item.state == State::Optional && ["claude", "agy", "docker"].contains(&item.key)
             })
             .collect();
         let ready: Vec<&Item> = items
             .iter()
             .filter(|item| {
                 item.state == State::Ok
-                    && ["git", "gh", "login", "docker", "claude"].contains(&item.key)
+                    && ["git", "gh", "login", "docker", "claude", "agy"].contains(&item.key)
             })
             .collect();
         let names: Vec<&str> = ready
@@ -84,6 +90,7 @@ impl Before {
                 "login" => "GitHub sign-in",
                 "docker" => "Docker",
                 "claude" => "Claude Code",
+                "agy" => "Antigravity",
                 other => other,
             })
             .collect();

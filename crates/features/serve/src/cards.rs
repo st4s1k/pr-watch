@@ -241,6 +241,89 @@ impl CardRoutes {
         answer["ui"] = ui;
         answer["bothProviders"] =
             json!(prw_core::claudenet::ClaudeNet::new(state_dir).both_signed_in());
+        answer["providerNote"] = Self::provider_note(shared, conn);
+    }
+
+    pub(crate) fn provider_note(shared: &Shared, conn: &Connection) -> Value {
+        let state_dir = &shared.state_dir;
+        let net = prw_core::claudenet::ClaudeNet::new(state_dir);
+        let signed: Vec<&str> = prw_core::cli::Cli::ALL
+            .into_iter()
+            .filter(|cli| net.login_state_for(*cli).is_none())
+            .map(prw_core::cli::Cli::word)
+            .collect();
+        Self::provider_note_for(state_dir, conn, &signed, &|value| {
+            let _ =
+                shared.with_db(|w| prw_core::keep::Keep::on(w).serve_put("providers_seen", value));
+        })
+    }
+
+    fn persist_first_cli(state_dir: &StateDir, word: &str) {
+        let unset = Settings::of(state_dir)
+            .setting("sessions")
+            .get("cli")
+            .and_then(Value::as_str)
+            .and_then(prw_core::cli::Cli::parse)
+            .is_none();
+        if unset && prw_core::cli::Cli::parse(word).is_some() {
+            let _ = prw_settings::apply::Apply::of(state_dir).set(
+                "sessions.cli",
+                &json!(word),
+                "first signed-in provider",
+            );
+        }
+    }
+
+    pub(crate) fn provider_note_for(
+        state_dir: &StateDir,
+        conn: &Connection,
+        signed: &[&str],
+        save_seen: &dyn Fn(&str),
+    ) -> Value {
+        let kept = prw_core::keep::Keep::on(conn)
+            .serve_get("providers_seen")
+            .ok()
+            .flatten()
+            .and_then(|raw| serde_json::from_str::<Value>(&raw).ok());
+        match kept {
+            None => {
+                if !signed.is_empty() {
+                    if let [first] = signed {
+                        Self::persist_first_cli(state_dir, first);
+                    }
+                    let note = json!({"seen": signed, "dismissed": signed.len() > 1});
+                    save_seen(&note.to_string());
+                }
+                Value::Null
+            }
+            Some(note) => {
+                if note["dismissed"] == true || signed.len() < 2 {
+                    return Value::Null;
+                }
+                let seen: Vec<&str> = note["seen"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                    .collect();
+                if let [first] = seen.as_slice() {
+                    Self::persist_first_cli(state_dir, first);
+                }
+                let new_cli = prw_core::cli::Cli::ALL
+                    .into_iter()
+                    .find(|cli| !seen.contains(&cli.word()));
+                let Some(other) = new_cli else {
+                    return Value::Null;
+                };
+                let default_cli = prw_core::cli::Cli::picked(&Settings::of(state_dir));
+                let default = if default_cli == other {
+                    other.other()
+                } else {
+                    default_cli
+                };
+                json!({"other": other.name(), "default": default.name()})
+            }
+        }
     }
 
     pub async fn put_state(app: &App, answer: &mut Value) {
@@ -410,3 +493,7 @@ impl CardRoutes {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/cards.rs"]
+mod tests;

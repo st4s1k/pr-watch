@@ -226,6 +226,7 @@ fn link(tool: &str) -> &'static str {
         "git" => "https://git-scm.com/downloads",
         "gh" => "https://cli.github.com",
         "claude" => "https://docs.claude.com/en/docs/claude-code/setup",
+        "agy" => "https://antigravity.google/docs/cli",
         _ => "https://www.docker.com/get-started",
     }
 }

@@ -157,6 +157,13 @@ pub struct PanelPauseNote {
     pub back: Option<PanelBack>,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct PanelProviderNote {
+    #[serde(deserialize_with = "null_default")]
+    pub text: String,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum BannerButton {
@@ -267,6 +274,7 @@ pub struct PanelAnswer {
     #[serde(deserialize_with = "null_default")]
     pub version: String,
     pub pause_note: Option<PanelPauseNote>,
+    pub provider_note: Option<PanelProviderNote>,
     pub banner: Option<PanelBanner>,
     #[serde(deserialize_with = "null_default")]
     pub check: PanelCheck,
@@ -307,5 +315,6 @@ pub enum PanelPress {
     Interval { seconds: i64 },
     Switch { id: String, on: bool },
     PauseNoteSeen,
+    ProviderNoteSeen,
     TakeWatcher,
 }

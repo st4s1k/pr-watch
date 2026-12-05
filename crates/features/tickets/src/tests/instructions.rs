@@ -119,3 +119,23 @@ fn the_pick_of_start_in_my_session_lists_none_first_and_a_skill_that_is_gone_say
         .unwrap()
         .starts_with(|c: char| c.is_uppercase()));
 }
+
+#[test]
+fn skill_instruction_words_follow_the_sessions_resolved_cli_not_global_picked() {
+    let (path, state_dir) = folder("skill-cli");
+    std::fs::write(state_dir.config(), r#"{"sessions":{"cli":"claude"}}"#).unwrap();
+    let instructions = Instructions {
+        state_dir: &state_dir,
+    };
+    let item = json!({"kind": "skill", "where": "", "value": "code-style-rules"});
+    assert_eq!(
+        instructions.words_of(&item, Cli::Agy),
+        "- Read the skill code-style-rules's file: its rules apply."
+    );
+    std::fs::write(state_dir.config(), r#"{"sessions":{"cli":"agy"}}"#).unwrap();
+    assert_eq!(
+        instructions.words_of(&item, Cli::Claude),
+        "- Open the skill code-style-rules with the Skill tool: its rules apply."
+    );
+    let _ = std::fs::remove_dir_all(&path);
+}

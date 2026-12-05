@@ -205,3 +205,14 @@ fn each_repo_line_of_the_read_step_carries_its_bar_on_the_time_axis() {
         json!({"from": 0.5, "to": 1.0, "slow": true})
     );
 }
+
+#[test]
+fn provider_note_says_the_new_provider_is_signed_in_and_names_the_default() {
+    let mut with_note = quiet();
+    with_note["providerNote"] = json!({"other": "Antigravity", "default": "Claude Code"});
+    assert_eq!(
+        bar(&with_note)["providerNote"],
+        json!({"text": "Antigravity is signed in too. New sessions still run on Claude Code."})
+    );
+    assert!(bar(&quiet())["providerNote"].is_null());
+}

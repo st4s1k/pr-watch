@@ -5,7 +5,7 @@ use crate::worlds::Worlds;
 use eframe::egui::Role;
 use prw_window::pane::Pane;
 use prw_window::panel::{
-    BannerButton, PanelAnswer, PanelBack, PanelBanner, PanelPauseNote, PanelTone,
+    BannerButton, PanelAnswer, PanelBack, PanelBanner, PanelPauseNote, PanelProviderNote, PanelTone,
 };
 
 pub struct BarScenes;
@@ -25,6 +25,12 @@ impl BarScenes {
                 seconds: 300,
                 text: "Back to 5 min".into(),
             }),
+        });
+    }
+
+    fn provider_note(answer: &mut PanelAnswer) {
+        answer.provider_note = Some(PanelProviderNote {
+            text: "Antigravity is signed in too. New sessions still run on Claude Code.".into(),
         });
     }
 
@@ -89,6 +95,15 @@ impl BarScenes {
                 Self::over(|answer| Self::banner(answer, BannerButton::Settings))
             })
             .shows("Credentials"),
+            Scene::of("Top bar › OK, provider note", Pane::List, || {
+                Self::over(Self::provider_note)
+            })
+            .pressing(Target::label("OK"))
+            .sends("POST /api/action provider-note-seen"),
+            Scene::of("Top bar › AI provider settings", Pane::List, || {
+                Self::over(Self::provider_note)
+            })
+            .sends("POST /api/action provider-note-seen"),
             Scene::of("Settings › Check for updates", Pane::Settings, Worlds::prs)
                 .after(&[Target::label("Updates")])
                 .sends("POST /api/update/check"),

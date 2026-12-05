@@ -182,4 +182,45 @@ impl Worlds {
         fixed.update = Some(line);
         fixed
     }
+
+    pub fn welcome_pick_provider() -> Fixed {
+        let mut fixed = Self::prs();
+        fixed.welcome = Some(prw_window::welcome::Welcome {
+            rows: vec![prw_window::welcome::MissingRow {
+                key: "provider-pick".into(),
+                title: "Pick the default provider".into(),
+                say: "Claude Code and Antigravity are both signed in.".into(),
+                button: String::new(),
+                link: String::new(),
+                after: String::new(),
+                choices: vec![
+                    prw_window::welcome::Choice {
+                        value: "claude".into(),
+                        label: "Use Claude Code".into(),
+                    },
+                    prw_window::welcome::Choice {
+                        value: "agy".into(),
+                        label: "Use Antigravity".into(),
+                    },
+                ],
+            }],
+        });
+        fixed
+    }
+
+    pub fn welcome_no_provider() -> Fixed {
+        let mut fixed = Self::prs();
+        fixed.welcome = Some(prw_window::welcome::Welcome {
+            rows: vec![prw_window::welcome::MissingRow {
+                key: "provider-none".into(),
+                title: "No AI provider signed in".into(),
+                say: "Sign in to Claude Code or Antigravity to run PR Watch's sessions.".into(),
+                button: "Open Settings › AI provider".into(),
+                link: String::new(),
+                after: String::new(),
+                choices: Vec::new(),
+            }],
+        });
+        fixed
+    }
 }

@@ -36,6 +36,8 @@ fn missing(items: Vec<Item>, watched: usize, jira_wants_login: bool) -> Missing 
         watched,
         jira_wants_login,
         github_gone: false,
+        provider_pick: false,
+        no_provider: false,
     }
 }
 
@@ -225,4 +227,29 @@ fn a_jira_site_has_its_row_only_while_no_login_is_saved() {
         let found = Missing::of(&state_dir, &programs, Some(&account));
         assert_eq!(keys(&found), rows);
     }
+}
+
+#[test]
+fn both_signed_in_and_unset_gives_the_default_provider_pick_row() {
+    let pick = Missing {
+        provider_pick: true,
+        ..missing(ready(), 0, false)
+    };
+    let shown = rows(&pick);
+    assert_eq!(keys(&pick), ["provider-pick", "repo"]);
+    assert_eq!(shown[0]["title"], json!("Pick the default provider"));
+    assert_eq!(shown[0]["choices"][0]["label"], json!("Use Claude Code"));
+    assert_eq!(shown[0]["choices"][1]["label"], json!("Use Antigravity"));
+}
+
+#[test]
+fn neither_signed_in_gives_a_row_to_open_ai_provider_settings() {
+    let none = Missing {
+        no_provider: true,
+        ..missing(ready(), 0, false)
+    };
+    let shown = rows(&none);
+    assert_eq!(keys(&none), ["provider-none", "repo"]);
+    assert_eq!(shown[0]["title"], json!("No AI provider signed in"));
+    assert_eq!(shown[0]["button"], json!("Open Settings › AI provider"));
 }

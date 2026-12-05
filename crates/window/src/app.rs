@@ -647,6 +647,11 @@ impl App {
                 self.presence.show(ctx);
                 self.close_panel(now);
             }
+            Outside::Settings(section) => {
+                self.open_setting(section);
+                self.presence.show(ctx);
+                self.close_panel(now);
+            }
             Outside::Update => {
                 self.state.update.open();
                 self.presence.show(ctx);
@@ -1254,6 +1259,16 @@ impl App {
             Some(Go::Settings(section)) => self.open_setting(section),
             Some(Go::AddRepo) => {
                 self.state.add_repo.get_or_insert_with(AddRepo::new);
+            }
+            Some(Go::PickProvider(cli)) => {
+                self.state.settings.send(
+                    SettingsAsk::Set {
+                        key: "sessions.cli".into(),
+                        value: cli,
+                    },
+                    &*self.prw,
+                );
+                self.state.welcome.read(&*self.prw);
             }
             None => {}
         }

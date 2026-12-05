@@ -2,6 +2,7 @@ use crate::record::Record;
 use crate::story::StoryLine;
 use crate::tell::{Tell, TOLD};
 use crate::Error;
+use prw_core::cli::providererror::ProviderError;
 use prw_core::keep;
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
@@ -21,10 +22,16 @@ impl<'a> Sender<'a> {
     }
 
     pub fn send(&self, session: &Record, text: &str) -> Result<(), Error> {
-        self.sessions.send(
-            &session.host,
-            &StoryLine::of(self.state_dir).added(session, text),
-        )?;
+        let body = StoryLine::of(self.state_dir).added(session, text);
+        session
+            .cli
+            .provider()
+            .send_message(&session.claude, &body, &|line| {
+                self.sessions
+                    .send(&session.host, line)
+                    .map_err(|why| ProviderError::Failed(why.to_string()))
+            })
+            .map_err(|why| Error::Stored(why.to_string()))?;
         Ok(())
     }
 

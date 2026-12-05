@@ -195,14 +195,26 @@ impl Triage {
         due: &[&Value],
         now: i64,
     ) -> Result<String, Error> {
-        let rules = Instructions { state_dir }.for_triage()?;
+        let settings = Settings::of(state_dir);
+        let cli = prw_core::cli::pick::Pick::for_state(
+            state_dir,
+            &settings,
+            "",
+            "",
+            prw_core::session::Kind::Plan,
+        )
+        .cli;
+        let rules = Instructions { state_dir }.for_triage(cli)?;
         let text = prompt(story, due, &rules);
-        let (model, effort) = Settings::of(state_dir).model_of("planning");
+        let (raw_model, raw_effort) = settings.model_of("planning");
+        let flags =
+            prw_core::cli::models::Models::of(cli, state_dir).flags(&raw_model, &raw_effort);
         let reply = claude.turn(&Turn {
+            cli,
             name: "PR Watch · sorting subtasks",
             prompt: &text,
             folder: state_dir,
-            model: (&model, &effort),
+            flags: &flags,
             limit: LIMIT,
         })?;
         if reply.trim().is_empty() {

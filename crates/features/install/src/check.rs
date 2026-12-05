@@ -134,6 +134,18 @@ impl<'a> Check<'a> {
             " (automatic reviews)",
             false,
         ));
+        if prw_core::claudenet::ClaudeNet::new(self.state_dir)
+            .used_clis()
+            .contains(&prw_core::cli::Cli::Agy)
+        {
+            found.push(Item::tool(
+                self.programs,
+                "agy",
+                "Antigravity",
+                " (automatic reviews)",
+                false,
+            ));
+        }
         found.push(Item::tool(
             self.programs,
             "docker",

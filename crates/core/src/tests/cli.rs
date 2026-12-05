@@ -235,3 +235,48 @@ fn an_agy_transcript_gives_its_turns_calls_and_results() {
     assert_eq!(entries[5].who, LogWho::Model);
     assert_eq!(entries[5].text, "Done reviewing a.txt.");
 }
+
+#[test]
+fn claude_net_uses_only_signed_in_provider_when_cli_is_unset() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = std::env::temp_dir().join(format!("prw-claudenet-agy-only-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let bin = dir.join("bin");
+    let state_path = dir.join("state");
+    std::fs::create_dir_all(&bin).unwrap();
+    std::fs::create_dir_all(&state_path).unwrap();
+    let fake_agy = bin.join("agy");
+    std::fs::write(
+        &fake_agy,
+        "#!/bin/sh\necho 'gemini-4-neon  Gemini 4 Neon'\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&fake_agy, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    let prev_path = std::env::var_os("PATH");
+    let prev_places = std::env::var_os("PRW_PLACES");
+    std::env::set_var("PATH", &bin);
+    std::env::set_var("PRW_PLACES", &bin);
+    crate::claudenet::ClaudeNet::clear_cache();
+
+    let state = StateDir::new(&state_path);
+    std::fs::write(state.config(), "{}").unwrap();
+    let net = crate::claudenet::ClaudeNet::new(&state);
+    let active = net.active_cli();
+    let used = net.used_clis();
+
+    match prev_path {
+        Some(v) => std::env::set_var("PATH", v),
+        None => std::env::remove_var("PATH"),
+    }
+    match prev_places {
+        Some(v) => std::env::set_var("PRW_PLACES", v),
+        None => std::env::remove_var("PRW_PLACES"),
+    }
+    crate::claudenet::ClaudeNet::clear_cache();
+    let _ = std::fs::remove_dir_all(&dir);
+
+    assert_eq!(active, Cli::Agy);
+    assert_eq!(used, vec![Cli::Agy]);
+}

@@ -1,7 +1,9 @@
+use crate::claudenet::ClaudeNet;
 use crate::cli::providerrule::ProviderRule;
 use crate::cli::Cli;
 use crate::config::Settings;
 use crate::session::Kind;
+use crate::statedir::StateDir;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pick {
@@ -14,6 +16,19 @@ pub struct Pick {
 impl Pick {
     pub fn of(settings: &Settings, repo: &str, author: &str, kind: Kind) -> Pick {
         Self::resolve(settings, repo, author, kind, &|_| true)
+    }
+
+    pub fn for_state(
+        state_dir: &StateDir,
+        settings: &Settings,
+        repo: &str,
+        author: &str,
+        kind: Kind,
+    ) -> Pick {
+        let net = ClaudeNet::new(state_dir);
+        Self::resolve(settings, repo, author, kind, &|cli| {
+            net.login_state_for(cli).is_none()
+        })
     }
 
     pub fn resolve(

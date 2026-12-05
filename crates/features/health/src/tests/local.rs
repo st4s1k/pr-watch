@@ -82,3 +82,40 @@ fn a_round_past_two_after_hours_waits_says_stopped() {
     let config = after_hours_config("");
     assert!(round_ended_minutes_ago("after-late", 150, &config).is_some());
 }
+
+#[test]
+fn background_problem_names_antigravity_and_its_sign_in_hint() {
+    let problem = Local::background_problem(Cli::Agy, "agy is not logged in");
+    assert_eq!(problem.id, "background:agy");
+    assert_eq!(
+        problem.text,
+        "Antigravity cannot be used: agy is not logged in"
+    );
+    assert_eq!(problem.fix, Some("Run agy in a terminal and sign in."));
+}
+
+#[test]
+fn agy_telemetry_is_red_unless_settings_json_turns_it_off() {
+    let folder = std::env::temp_dir().join(format!("prw-health-tel-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&folder);
+    fs::create_dir_all(&folder).unwrap();
+
+    let missing = Local::agy_telemetry_problem(Some(&folder)).expect("missing file is red");
+    assert_eq!(missing.id, "telemetry");
+
+    fs::write(
+        folder.join("settings.json"),
+        r#"{"telemetryEnabled": true}"#,
+    )
+    .unwrap();
+    assert!(Local::agy_telemetry_problem(Some(&folder)).is_some());
+
+    fs::write(
+        folder.join("settings.json"),
+        r#"{"telemetryEnabled": false}"#,
+    )
+    .unwrap();
+    assert!(Local::agy_telemetry_problem(Some(&folder)).is_none());
+
+    let _ = fs::remove_dir_all(&folder);
+}

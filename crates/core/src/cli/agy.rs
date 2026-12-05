@@ -10,6 +10,8 @@ use crate::process::{self, Failed};
 use crate::programs;
 use crate::session::{attach::Attach, env, AttachError, EnvError};
 use crate::statedir::StateDir;
+use crate::turn::{agy_args, agy_response, Turn};
+use crate::TurnError;
 
 use super::guardverdict::GuardVerdict;
 use super::launch::Launch;
@@ -21,6 +23,7 @@ use super::logtokens::LogTokens;
 use super::logwho::LogWho;
 use super::models::Models;
 use super::provider::Provider;
+use super::providererror::ProviderError;
 use super::tools::Tools;
 use super::Cli;
 
@@ -230,6 +233,38 @@ impl Provider for Agy {
 
     fn show_session(&self, state: &StateDir, session_id: &str) -> Result<Option<i32>, AttachError> {
         Attach::new(state).run(session_id)
+    }
+
+    fn send_message(
+        &self,
+        conversation_id: &str,
+        text: &str,
+        terminal_fallback: &dyn Fn(&str) -> Result<(), ProviderError>,
+    ) -> Result<(), ProviderError> {
+        let has_ls = std::env::var_os("ANTIGRAVITY_LS_ADDRESS").is_some_and(|val| !val.is_empty());
+        if has_ls && !conversation_id.is_empty() {
+            if let Some(bin) = programs::find("agentapi") {
+                let mut command = Command::new(bin);
+                command.args(["send-message", conversation_id, text]);
+                if process::run(command, "agentapi", LIMIT).is_ok() {
+                    return Ok(());
+                }
+            }
+        }
+        terminal_fallback(text)
+    }
+
+    fn ask(&self, turn: &Turn) -> Result<String, TurnError> {
+        let agy = programs::find("agy").ok_or(TurnError::NoAgy)?;
+        let mut command = Command::new(agy);
+        env::quiet(&mut command)
+            .args(agy_args(turn))
+            .current_dir(turn.folder);
+        match process::run(command, "agy", turn.limit) {
+            Ok(reply) => Ok(agy_response(&reply.out)),
+            Err(Failed::TimedOut) => Err(TurnError::TurnTimedOut(turn.name.to_string())),
+            Err(Failed::Said(why)) => Err(TurnError::Said(why)),
+        }
     }
 
     fn has_local_usage_hold(&self) -> bool {

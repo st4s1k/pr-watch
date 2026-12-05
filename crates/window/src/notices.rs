@@ -11,7 +11,9 @@ pub struct Notices<'a> {
 
 impl Notices<'_> {
     pub fn any(&self) -> bool {
-        self.answer.pause_note.is_some() || self.answer.banner.is_some()
+        self.answer.pause_note.is_some()
+            || self.answer.provider_note.is_some()
+            || self.answer.banner.is_some()
     }
 
     pub fn ui(&self, ui: &mut Ui) -> Option<PanelGo> {
@@ -29,6 +31,19 @@ impl Notices<'_> {
                         if ui.button(&back.text).clicked() {
                             go = Some(PanelGo::Back(back.seconds));
                         }
+                    }
+                });
+            });
+        }
+        if let Some(note) = &self.answer.provider_note {
+            Self::strip(ui, t.raised, |ui| {
+                ui.label(RichText::new(&note.text).color(t.text));
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if ui.button("OK").clicked() {
+                        go = Some(PanelGo::ProviderNoteSeen);
+                    }
+                    if widgets::link(ui, "AI provider settings", false).clicked() {
+                        go = Some(PanelGo::ProviderSettings);
                     }
                 });
             });

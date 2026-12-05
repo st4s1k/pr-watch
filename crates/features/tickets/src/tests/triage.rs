@@ -214,3 +214,44 @@ fn an_answer_that_does_not_read_is_unsure_and_a_failed_write_is_in_errors_and_tr
     );
     let _ = fs::remove_dir_all(&state_dir);
 }
+
+#[test]
+fn triage_sort_uses_only_signed_in_provider_when_cli_is_unset() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let (state_dir, mut conn) = world("agy-only-sort");
+    let bin = state_dir.join("bin");
+    fs::create_dir_all(&bin).unwrap();
+    let fake_agy = bin.join("agy");
+    fs::write(&fake_agy, "#!/bin/sh\necho 'Gemini 4 Neon'\n").unwrap();
+    fs::set_permissions(&fake_agy, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let prev_path = std::env::var_os("PATH");
+    let prev_places = std::env::var_os("PRW_PLACES");
+    std::env::set_var("PATH", &bin);
+    std::env::set_var("PRW_PLACES", &bin);
+    prw_core::claudenet::ClaudeNet::clear_cache();
+
+    let read = data(&[sub("PRJ-11", "")]);
+    let mut claude = MockClaudeLink::new();
+    claude.expect_turn().times(1).returning(|turn| {
+        assert_eq!(turn.cli, prw_core::cli::Cli::Agy);
+        Ok(r#"{"PRJ-11": {"for": "you"}}"#.into())
+    });
+    let mut jira = MockJiraRest::new();
+    jira.expect_get()
+        .returning(|_| Ok(json!({"fields": {"assignee": {"accountId": "me-id"}}})));
+
+    Triage::follow(&state_dir, &mut conn, &jira, &claude, &read, NOW);
+
+    match prev_path {
+        Some(v) => std::env::set_var("PATH", v),
+        None => std::env::remove_var("PATH"),
+    }
+    match prev_places {
+        Some(v) => std::env::set_var("PRW_PLACES", v),
+        None => std::env::remove_var("PRW_PLACES"),
+    }
+    prw_core::claudenet::ClaudeNet::clear_cache();
+    let _ = fs::remove_dir_all(&state_dir);
+}

@@ -113,6 +113,7 @@ pub struct Fixed {
     pub panel: Option<PanelAnswer>,
     pub pressed: Pressed,
     pub accounts: Option<Accounts>,
+    pub welcome: Option<Welcome>,
     pub look: Option<Appearance>,
     pub needed: Option<&'static str>,
     pub health: Option<Health>,
@@ -135,6 +136,7 @@ impl Fixed {
             panel: None,
             pressed: Pressed::default(),
             accounts: None,
+            welcome: None,
             look: None,
             needed: None,
             health: None,
@@ -268,6 +270,7 @@ impl Fixed {
                 format!("POST /api/action {id}-{}", if *on { "on" } else { "off" })
             }
             PanelPress::PauseNoteSeen => "POST /api/action pause-note-seen".into(),
+            PanelPress::ProviderNoteSeen => "POST /api/action provider-note-seen".into(),
             PanelPress::TakeWatcher => "POST /api/action take-watcher".into(),
         }
     }
@@ -563,7 +566,11 @@ impl Prw for Fixed {
 
     fn welcome(&self) -> Receiver<Result<Welcome, String>> {
         let (send, receive) = mpsc::channel();
-        std::mem::forget(send);
+        if let Some(answer) = &self.welcome {
+            let _ = send.send(Ok(answer.clone()));
+        } else {
+            std::mem::forget(send);
+        }
         receive
     }
 

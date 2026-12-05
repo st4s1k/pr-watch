@@ -4,6 +4,8 @@ use std::time::Duration;
 
 use prw_core::claudecli::ClaudeCli;
 use prw_core::claudelink::ClaudeLink;
+use prw_core::cli::modelflags::ModelFlags;
+use prw_core::cli::Cli;
 use prw_core::turn::Turn;
 
 #[test]
@@ -16,12 +18,18 @@ fn the_sorting_turn_starts_claude_with_telemetry_off() {
     let folder = s.root().join("state");
     std::fs::create_dir_all(&folder).unwrap();
 
+    let flags = ModelFlags {
+        model: "sonnet".into(),
+        effort: "low".into(),
+        orchestrator: None,
+    };
     let said = ClaudeCli
         .turn(&Turn {
+            cli: Cli::Claude,
             name: "PR Watch · sorting subtasks",
             prompt: "sort PRJ-11",
             folder: &folder,
-            model: ("sonnet", "low"),
+            flags: &flags,
             limit: Duration::from_secs(30),
         })
         .expect("a turn");

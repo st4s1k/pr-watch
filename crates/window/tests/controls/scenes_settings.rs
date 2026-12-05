@@ -143,6 +143,24 @@ impl SettingsScenes {
                 .sends("POST /api/repos/add"),
             Scene::of("Sidebar › Auto review, api", Pane::Sidebar, Worlds::prs)
                 .sends("POST /api/action repo-auto-review-off"),
+            Scene::of(
+                "Welcome › Use Claude Code",
+                Pane::Welcome,
+                Worlds::welcome_pick_provider,
+            )
+            .sends("POST /api/settings/set sessions.cli"),
+            Scene::of(
+                "Welcome › Use Antigravity",
+                Pane::Welcome,
+                Worlds::welcome_pick_provider,
+            )
+            .sends("POST /api/settings/set sessions.cli"),
+            Scene::of(
+                "Welcome › Open Settings › AI provider",
+                Pane::Welcome,
+                Worlds::welcome_no_provider,
+            )
+            .shows("Review skills"),
         ]
     }
 }

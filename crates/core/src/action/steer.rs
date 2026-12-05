@@ -113,6 +113,7 @@ impl Steer {
                 Err("it shows a file on your user's screen")
             }
             ButtonWord::TakeWatcher | ButtonWord::PauseNoteSeen => Err("it does nothing any more"),
+            ButtonWord::ProviderNoteSeen => Err("a notice, not a card's move"),
             ButtonWord::EndRogue => Err(
                 "it ends a session's window, and Stop and Resume wait for the topic session-no-end",
             ),

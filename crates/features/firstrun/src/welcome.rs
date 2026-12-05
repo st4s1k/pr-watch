@@ -1,6 +1,8 @@
 use serde_json::{json, Value};
 
 use prw_core::account::Account;
+use prw_core::claudenet::ClaudeNet;
+use prw_core::cli::Cli;
 use prw_core::config::Settings;
 use prw_core::jira::Jira;
 use prw_core::programs::Programs;
@@ -14,6 +16,8 @@ pub struct Missing {
     pub watched: usize,
     pub jira_wants_login: bool,
     pub github_gone: bool,
+    pub provider_pick: bool,
+    pub no_provider: bool,
 }
 
 impl Missing {
@@ -22,7 +26,15 @@ impl Missing {
         programs: &dyn Programs,
         account: Option<&dyn Account>,
     ) -> Missing {
-        Missing::of(state_dir, programs, account)
+        let mut found = Missing::of(state_dir, programs, account);
+        let net = ClaudeNet::new(state_dir);
+        let claude_in = net.login_state_for(Cli::Claude).is_none();
+        let agy_in = net.login_state_for(Cli::Agy).is_none();
+        let settings = Settings::of(state_dir);
+        let unset = settings.setting("sessions").get("cli").is_none();
+        found.provider_pick = claude_in && agy_in && unset;
+        found.no_provider = !claude_in && !agy_in && net.wanted() && found.watched == 0;
+        found
     }
 
     fn of(state_dir: &StateDir, programs: &dyn Programs, account: Option<&dyn Account>) -> Missing {
@@ -38,6 +50,8 @@ impl Missing {
             watched: settings.watched().len(),
             jira_wants_login: Jira::wants_login(state_dir),
             github_gone,
+            provider_pick: false,
+            no_provider: false,
         }
     }
 
@@ -81,6 +95,29 @@ impl Missing {
                 signin,
                 "",
                 "After the GitHub CLI is installed.",
+            ));
+        }
+        if self.provider_pick {
+            rows.push(json!({
+                "key": "provider-pick",
+                "title": "Pick the default provider",
+                "say": "Claude Code and Antigravity are both signed in. Sessions run on the default unless a rule says otherwise.",
+                "button": "",
+                "link": "",
+                "after": "",
+                "choices": [
+                    {"value": "claude", "label": "Use Claude Code"},
+                    {"value": "agy", "label": "Use Antigravity"},
+                ],
+            }));
+        } else if self.no_provider {
+            rows.push(Self::row(
+                "provider-none",
+                "No AI provider signed in",
+                "Sign in to Claude Code or Antigravity to run PR Watch's sessions.",
+                "Open Settings › AI provider",
+                "",
+                "",
             ));
         }
         if self.watched == 0 {

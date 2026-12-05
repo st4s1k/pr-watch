@@ -4,11 +4,14 @@ use serde_json::Value;
 
 use crate::session::{AttachError, EnvError};
 use crate::statedir::StateDir;
+use crate::turn::Turn;
+use crate::TurnError;
 
 use super::guardverdict::GuardVerdict;
 use super::launch::Launch;
 use super::logentry::LogEntry;
 use super::models::Models;
+use super::providererror::ProviderError;
 use super::tools::Tools;
 use super::Cli;
 
@@ -45,6 +48,13 @@ pub trait Provider: Sync {
     fn models(&self, state: &StateDir) -> Models;
     fn default_model_label(&self) -> &'static str;
     fn show_session(&self, state: &StateDir, session_id: &str) -> Result<Option<i32>, AttachError>;
+    fn send_message(
+        &self,
+        conversation_id: &str,
+        text: &str,
+        terminal_fallback: &dyn Fn(&str) -> Result<(), ProviderError>,
+    ) -> Result<(), ProviderError>;
+    fn ask(&self, turn: &Turn) -> Result<String, TurnError>;
     fn has_local_usage_hold(&self) -> bool;
     fn tool_output_roots(&self, cwd: &Path, session: Option<&str>) -> Vec<PathBuf>;
     fn scratchpad_roots(&self, cwd: &Path, session: Option<&str>) -> Vec<PathBuf>;

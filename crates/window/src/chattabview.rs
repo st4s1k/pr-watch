@@ -103,7 +103,7 @@ impl ChatTabView<'_> {
                 .inner_margin(theme::PANE_TIGHT_PAD)
                 .show(ui, |ui| {
                     if self.state.away && ui.button("\u{2193} new").clicked() {
-                        self.state.scroll_down = true;
+                        self.state.scroll.down = true;
                     }
                     if self.state.drafts() && self.state.draft.is_shown() {
                         if let Some(draft) = (DraftRow {
@@ -159,7 +159,7 @@ impl ChatTabView<'_> {
         };
         let card = self.state.using.as_ref().is_some_and(ChatUse::is_card);
         let divider = self.state.divider();
-        let down = std::mem::take(&mut self.state.scroll_down);
+        let down = std::mem::take(&mut self.state.scroll.down);
         let shown = ScrollArea::vertical()
             .id_salt("chat_thread")
             .auto_shrink([false, false])

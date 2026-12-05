@@ -323,8 +323,8 @@ impl ScreenDialog {
             font_id: font.clone(),
             color: ink,
             background: t.term_fill(run.bg.into()).unwrap_or(Color32::TRANSPARENT),
-            italics: run.italic,
-            underline: if run.under {
+            italics: run.style.italic,
+            underline: if run.style.under {
                 Stroke::new(theme::KIT_STROKE, ink)
             } else {
                 Stroke::NONE

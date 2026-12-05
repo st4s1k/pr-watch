@@ -149,6 +149,13 @@ impl From<ScreenHue> for TermHue {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct RunStyle {
+    pub italic: bool,
+    pub under: bool,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 pub struct ScreenRun {
     pub text: String,
@@ -158,10 +165,8 @@ pub struct ScreenRun {
     pub bold: bool,
     #[serde(default)]
     pub dim: bool,
-    #[serde(default)]
-    pub italic: bool,
-    #[serde(default)]
-    pub under: bool,
+    #[serde(flatten)]
+    pub style: RunStyle,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]

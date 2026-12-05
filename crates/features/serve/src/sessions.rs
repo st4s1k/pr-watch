@@ -32,7 +32,7 @@ pub struct SessionRoutes;
 impl SessionRoutes {
     pub fn routes() -> Router<App> {
         Router::new()
-            .route("/api/sessions", get(Self::list))
+            .route("/api/sessions", get(|s, q| async move { Self::list(s, q) }))
             .route("/api/sessions/screen", get(Self::screen))
             .route("/api/sessions/size", post(Self::size))
             .route("/api/sessions/keys", post(Self::keys))
@@ -42,7 +42,7 @@ impl SessionRoutes {
         (code, Json(json!({"ok": false, "message": message}))).into_response()
     }
 
-    async fn list(State(app): State<App>, Query(ask): Query<HashMap<String, String>>) -> Response {
+    fn list(State(app): State<App>, Query(ask): Query<HashMap<String, String>>) -> Response {
         let page = ask
             .get("page")
             .and_then(|page| page.parse().ok())
@@ -143,7 +143,7 @@ impl SessionRoutes {
         }
     }
 
-    pub async fn end_rogue(app: &App, id: &str) -> Response {
+    pub fn end_rogue(app: &App, id: &str) -> Response {
         let sheet = app.shared.reader().and_then(|conn| {
             View::of(&SessionHost::new(&app.shared.state_dir), &conn)
                 .sheet()

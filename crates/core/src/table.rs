@@ -172,6 +172,7 @@ impl Limit {
         Limit::after(minutes, Then::Send(event))
     }
 
+    #[must_use]
     pub fn later(self, extra: u32) -> Limit {
         match self {
             Limit::After {
@@ -310,6 +311,7 @@ pub fn build<S: Copy>(
 }
 
 impl TableDef {
+    #[must_use]
     pub fn quiet<S: Copy>(mut self, def: fn(S) -> StateDef, moves: &[Move<S>]) -> TableDef {
         self.rows
             .extend(moves.iter().map(|&(from, event, to, by)| Row {
@@ -322,11 +324,13 @@ impl TableDef {
         self
     }
 
+    #[must_use]
     pub fn expecting(mut self, state: &'static str, expect: Expect) -> TableDef {
         self.expects.push((state, expect));
         self
     }
 
+    #[must_use]
     pub fn true_while(
         mut self,
         states: &[&'static str],
@@ -337,6 +341,7 @@ impl TableDef {
         self
     }
 
+    #[must_use]
     pub fn rule(mut self, states: &[&'static str], rule: Rule) -> TableDef {
         self.rules.extend(states.iter().map(|&state| (state, rule)));
         self

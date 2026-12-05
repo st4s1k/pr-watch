@@ -416,6 +416,15 @@ pub struct RunStep {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
+pub struct CardAuto {
+    #[serde(deserialize_with = "null_default")]
+    pub auto_fix: bool,
+    #[serde(deserialize_with = "null_default")]
+    pub auto_push: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
 pub struct Card {
     #[serde(deserialize_with = "null_default")]
     pub key: String,
@@ -448,10 +457,8 @@ pub struct Card {
     pub steps: Vec<CardStep>,
     pub fold: Option<CardFold>,
     pub review: Option<CardReview>,
-    #[serde(deserialize_with = "null_default")]
-    pub auto_fix: bool,
-    #[serde(deserialize_with = "null_default")]
-    pub auto_push: bool,
+    #[serde(flatten)]
+    pub auto: CardAuto,
     pub ticket: Option<String>,
     #[serde(deserialize_with = "null_default")]
     pub plan: Vec<PlanCriterion>,

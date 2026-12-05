@@ -43,11 +43,16 @@ pub fn status_ink(kind: &str, t: &Palette) -> Color32 {
 }
 
 #[derive(Clone, Copy, Default)]
+pub struct RowFlags {
+    pub open: bool,
+    pub picked: bool,
+}
+
+#[derive(Clone, Copy, Default)]
 pub struct RowLook {
     pub columns: Columns,
     pub indent: bool,
-    pub open: bool,
-    pub picked: bool,
+    pub flags: RowFlags,
     pub stale: bool,
 }
 
@@ -73,9 +78,9 @@ impl RowView<'_> {
         let (rect, response) =
             ui.allocate_exact_size(egui::vec2(ui.available_width(), high), Sense::click());
         response.widget_info(|| {
-            WidgetInfo::selected(Role::Button, true, self.look.open, row.title.as_str())
+            WidgetInfo::selected(Role::Button, true, self.look.flags.open, row.title.as_str())
         });
-        if self.look.picked {
+        if self.look.flags.picked {
             ui.painter().rect_filled(rect, 0.0, t.selected);
         } else if response.hovered() {
             ui.painter().rect_filled(rect, 0.0, t.hover);
@@ -97,7 +102,7 @@ impl RowView<'_> {
             widgets::caret(
                 ui,
                 Pos2::new(caret + theme::CARET / 2.0, first),
-                self.look.open,
+                self.look.flags.open,
             );
         }
         let (pressed, cut) = self.first_line(ui, rect, left, first);
@@ -201,7 +206,7 @@ impl RowView<'_> {
     }
 
     fn buttons(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) -> (Option<usize>, f32) {
-        if self.actions.is_empty() || (self.look.open && self.row.has_card()) {
+        if self.actions.is_empty() || (self.look.flags.open && self.row.has_card()) {
             return (None, right);
         }
         let half = theme::ROW / 2.0;
@@ -236,7 +241,7 @@ impl RowView<'_> {
     fn under(&self, t: &Palette) -> Vec<Under<'_>> {
         let row = self.row;
         let mut lines = Vec::new();
-        let listed = self.look.open && !row.prs.is_empty();
+        let listed = self.look.flags.open && !row.prs.is_empty();
         let owner = row
             .owner()
             .filter(|now| !now.text.is_empty() && (!listed || now.kind != PR_LINE));
@@ -250,7 +255,7 @@ impl RowView<'_> {
             }
             lines.push(under);
         }
-        let barred = self.look.open && row.work.is_some();
+        let barred = self.look.flags.open && row.work.is_some();
         if let Some(stage) = stage.filter(|_| !barred && joined.is_none()) {
             lines.push(Under::step(stage, t));
         }

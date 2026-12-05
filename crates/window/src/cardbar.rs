@@ -28,7 +28,7 @@ impl CardBar {
             Some(Intent::On(on)) => on,
             _ => now,
         };
-        let fix_on = shown(&Control::AutoFix, card.auto_fix);
+        let fix_on = shown(&Control::AutoFix, card.auto.auto_fix);
         let mut action = None;
         ui.vertical(|ui| {
             ui.horizontal_wrapped(|ui| {
@@ -50,7 +50,7 @@ impl CardBar {
                 ui.add_space(theme::BAR_GAP);
                 let push_colour = if fix_on { t.muted } else { t.dim };
                 ui.add_enabled_ui(fix_on, |ui| {
-                    let mut auto_push = shown(&Control::AutoPush, card.auto_push);
+                    let mut auto_push = shown(&Control::AutoPush, card.auto.auto_push);
                     let waits = pending.waits(&Control::AutoPush, &card.key);
                     let push_label = ui.label(RichText::new("Auto-push").color(push_colour));
                     let push_switch = widgets::pending(ui, waits, |ui| {

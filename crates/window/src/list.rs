@@ -110,7 +110,14 @@ impl List<'_> {
                     .and_then(|answer| answer.list(Which::Mine));
                 let go = ui
                     .scope(|ui| {
-                        Self::cards(ui, my_prs, read_failed, &mut picks, folds, pending);
+                        Self::cards(
+                            ui,
+                            my_prs.as_ref(),
+                            read_failed.as_deref(),
+                            &mut picks,
+                            folds,
+                            pending,
+                        );
                         yours.and_then(|list| {
                             MergedView {
                                 which: Which::Mine,
@@ -192,14 +199,14 @@ impl List<'_> {
 
     fn cards(
         ui: &mut Ui,
-        my_prs: &Option<MyPrs>,
-        read_failed: &Option<String>,
+        my_prs: Option<&MyPrs>,
+        read_failed: Option<&str>,
         picks: &mut Picks,
         folds: &mut Folds,
         pending: &Pending,
     ) {
         crate::profile_fn!();
-        match my_prs.as_ref() {
+        match my_prs {
             Some(data) if data.band.cards.is_empty() => {
                 if data.cover.is_none() && read_failed.is_none() {
                     Self::empty(ui, "No open PRs of yours in the watched repos");

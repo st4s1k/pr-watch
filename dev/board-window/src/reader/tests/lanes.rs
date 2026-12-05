@@ -1,4 +1,4 @@
-use super::{room_note, split, watched};
+use super::{room_note, since_resume, split, stamp_at, watched};
 
 #[test]
 fn watched_keys_every_worker_by_its_mark() {
@@ -106,4 +106,65 @@ fn a_line_after_the_room_note_ends_the_wait() {
     ];
     assert!(room_note(&log).is_none());
     assert!(room_note(&[]).is_none());
+}
+
+fn since(lines: &[&str], queue: bool, log: &[&str]) -> Option<String> {
+    let own = lines.iter().map(ToString::to_string).collect::<Vec<_>>();
+    let all = log.iter().map(ToString::to_string).collect::<Vec<_>>();
+    since_resume(&own, queue, &all).map(|t| t.to_string())
+}
+
+fn at(line: &str) -> Option<String> {
+    stamp_at(line).map(|t| t.to_string())
+}
+
+#[test]
+fn since_counts_from_the_resume_after_a_pause() {
+    let lines = [
+        "2026-12-03 15:36 start: X",
+        "2026-12-03 16:12 paused by you: no Claude session starts until Resume",
+        "2026-12-04 11:05 resumed: nothing paused, the health check is green",
+    ];
+    assert_eq!(since(&lines, true, &lines), at("2026-12-04 11:05"));
+}
+
+#[test]
+fn since_is_the_start_without_a_pause_or_after_a_new_start() {
+    let plain = ["2026-12-03 15:36 start: X"];
+    assert_eq!(since(&plain, true, &plain), at(plain[0]));
+    let again = [
+        "2026-12-03 15:36 start: X",
+        "2026-12-03 16:12 paused by you",
+        "2026-12-04 11:05 resumed: ok",
+        "2026-12-04 12:00 start: X",
+    ];
+    assert_eq!(since(&again, true, &again), at("2026-12-04 12:00"));
+}
+
+#[test]
+fn since_ignores_an_open_pause_and_the_usage_gate() {
+    let open = [
+        "2026-12-03 15:36 start: X",
+        "2026-12-03 16:12 paused by you",
+    ];
+    assert_eq!(since(&open, true, &open), at(open[0]));
+    let gate = [
+        "2026-12-03 15:36 start: X",
+        "2026-12-03 16:12 paused by the usage gate",
+        "2026-12-03 16:30 resumed: ok",
+    ];
+    assert_eq!(since(&gate, true, &gate), at(gate[0]));
+}
+
+#[test]
+fn since_takes_the_top_line_pause_for_every_lane() {
+    let own = ["2026-12-03 15:36 start: X"];
+    let log = [
+        "2026-12-03 15:36 [bugs] start: X",
+        "2026-12-03 16:12 paused every runner, by Claude",
+        "2026-12-04 11:05 resumed every runner, by Claude",
+        "2026-12-04 11:30 [tools] paused the runner, by Claude",
+        "2026-12-04 11:40 [tools] resumed the runner, by Claude",
+    ];
+    assert_eq!(since(&own, false, &log), at("2026-12-04 11:05"));
 }

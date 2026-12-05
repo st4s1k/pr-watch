@@ -18,6 +18,7 @@ pub fn plain_calls() -> usize {
 pub mod checklog;
 pub mod credit;
 pub mod errors;
+pub mod estimate;
 pub mod flight;
 pub mod fold;
 pub mod followline;

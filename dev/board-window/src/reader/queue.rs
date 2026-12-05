@@ -1,4 +1,5 @@
-use super::buildcosts::{price, Built};
+use super::buildcosts::{price_on, Built, PriceOn};
+use super::estimate::Estimate;
 use super::handorder::HandOrder;
 use super::holds::{PAUSE_ROWS, RUNNERS};
 use super::itemcosts::Costs;
@@ -9,8 +10,9 @@ use super::parts::{self, Parts};
 use super::partsrow::{self, PartsRow, Where};
 use super::priorityneeds::{self, Lift, Lifter};
 use super::runner::Runner;
-use super::settings::{self, BySizes, LaneSet, Settings};
+use super::settings::{self, Settings};
 use super::shipping::StageState;
+use super::sources::Step;
 use super::stages::StageName;
 use super::tools::Record;
 use super::Kept;
@@ -55,6 +57,8 @@ pub struct QueueRow {
     pub minutes: Option<f64>,
     pub spent: Option<f64>,
     pub ran: Option<u64>,
+    pub source: Option<Step>,
+    pub estimate: Option<Estimate>,
 }
 
 impl QueueRow {
@@ -92,17 +96,20 @@ impl QueueRow {
         let min = self
             .minutes
             .map(|m| format!("about {}\u{a0}min", m.round()));
-        let pct = self.window_pct.map(|p| {
-            if p < 0.1 {
-                "under 0.1\u{a0}%".to_string()
-            } else {
-                format!("about {p:.1}\u{a0}%")
-            }
-        });
-        match (min, pct) {
-            (Some(m), Some(p)) => format!("Its build takes {m} and {p} of the 5-hour window."),
+        let (est, has_value) = match &self.estimate {
+            Some(e) => (Some(e.short()), e.value.is_some()),
+            None => match self.window_pct {
+                Some(p) if p < 0.1 => (Some("under 0.1 % Claude week".to_string()), true),
+                Some(p) => (Some(format!("~{p:.1} % Claude week")), true),
+                None => (None, false),
+            },
+        };
+        match (min, est) {
+            (Some(m), Some(e)) if has_value => format!("Its build takes {m} and {e}."),
+            (Some(m), Some(e)) => format!("Its build takes {m} ({e})."),
             (Some(m), None) => format!("Its build takes {m}."),
-            (None, Some(p)) => format!("Its build takes {p} of the 5-hour window."),
+            (None, Some(e)) if has_value => format!("Its build takes {e}."),
+            (None, Some(e)) => format!("{e}."),
             (None, None) => "No build to go by yet.".into(),
         }
     }
@@ -153,12 +160,11 @@ pub struct Prices<'a> {
     pub settings: Option<&'a Settings>,
 }
 
-fn lane_set(settings: Option<&Settings>, id: &str) -> (LaneSet, BySizes) {
-    let set = settings.and_then(|s| {
-        let (key, _) = settings::LANES.iter().find(|(_, own)| *own == id)?;
-        Some((s.lanes.get(*key)?.clone(), s.by_size.clone()))
-    });
-    set.unwrap_or_default()
+fn lane_key(id: &str) -> &'static str {
+    settings::LANES
+        .iter()
+        .find(|(_, own)| *own == id)
+        .map_or("", |(key, _)| *key)
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -469,7 +475,7 @@ pub fn read(
             .iter()
             .find(|(key, _)| key == name)
             .and_then(|(_, m)| *m);
-        let (set, sizes) = lane_set(prices.settings, id);
+        let key = lane_key(id);
         let listed = if *name == "tools" {
             let (building, out) = match record {
                 Ok(Some(r)) if matches!(r.stage, StageName::Build | StageName::Check) => {
@@ -487,14 +493,18 @@ pub fn read(
                 &lifts,
                 now,
             );
-            price(
+            price_on(
                 &mut listed.rows,
-                prices.built,
-                prices.items,
-                usual,
-                prices.unit,
-                None,
-                (&set, &sizes),
+                &PriceOn {
+                    built: prices.built,
+                    items: prices.items,
+                    usual,
+                    unit: prices.unit,
+                    building: None,
+                    settings: prices.settings,
+                    lane_key: key,
+                    now,
+                },
             );
             let in_check = prices.tools_ran.is_none()
                 && matches!(record, Ok(Some(r)) if r.stage == StageName::Check);
@@ -546,14 +556,18 @@ pub fn read(
             }) {
                 r.part = next_part(&r.title, &r.md);
             }
-            price(
+            price_on(
                 &mut listed.rows,
-                prices.built,
-                prices.items,
-                usual,
-                prices.unit,
-                building,
-                (&set, &sizes),
+                &PriceOn {
+                    built: prices.built,
+                    items: prices.items,
+                    usual,
+                    unit: prices.unit,
+                    building,
+                    settings: prices.settings,
+                    lane_key: key,
+                    now,
+                },
             );
             listed
         };

@@ -396,7 +396,7 @@ mod saved_lanes {
 
     fn week_sum(costs: &[(Option<f64>, bool)]) -> String {
         let all = facts(&costing(costs), &json!({"usage": {"week_unit": 10.0}}));
-        assert_eq!(all[1].1, "of the week");
+        assert_eq!(all[1].1, "Claude week");
         all[1].0.clone()
     }
 
@@ -414,7 +414,7 @@ mod saved_lanes {
         let all = facts(&l, &json!({"usage": {"week_unit": 10.0}}));
         assert_eq!(all[1].0, "≈ 0.1\u{a0}%");
         let words: Vec<&str> = all.iter().map(|f| f.1.as_str()).collect();
-        assert_eq!(words, ["waiting", "of the week", "done", "parked", "later"]);
+        assert_eq!(words, ["waiting", "Claude week", "done", "parked", "later"]);
     }
 
     #[test]
@@ -443,7 +443,7 @@ mod saved_lanes {
 
     fn week_of(l: &Lane) -> String {
         let all = facts(l, &json!({"usage": {"week_unit": 10.0}}));
-        assert_eq!(all[1].1, "of the week");
+        assert_eq!(all[1].1, "Claude week");
         all[1].0.clone()
     }
 
@@ -754,4 +754,65 @@ mod short_workers {
         let (r, l) = read([true, false, false], true);
         assert_eq!(LaneHead::short_workers(&r, &l), None);
     }
+}
+
+#[test]
+fn lane_totals_with_two_sources_show_two_lines_never_one_sum() {
+    use prw_dev::reader::estimate::{CostUnit, Estimate};
+    use prw_dev::reader::queue::QueueRow;
+    use prw_dev::reader::sources::{Pool, Step, Way};
+
+    let agy_gemini = Step::Agy(Pool::Gemini, Way::Subscription);
+    let rows = vec![
+        QueueRow {
+            id: "a".into(),
+            source: Some(agy_gemini),
+            estimate: Some(Estimate {
+                source: agy_gemini,
+                unit: CostUnit::QuotaPct,
+                value: Some(4.0),
+                has_fallback: true,
+            }),
+            ..QueueRow::default()
+        },
+        QueueRow {
+            id: "b".into(),
+            source: Some(Step::Subscription),
+            cost: Some(3.0),
+            estimate: Some(Estimate {
+                source: Step::Subscription,
+                unit: CostUnit::ClaudeWeekPct,
+                value: Some(0.3),
+                has_fallback: false,
+            }),
+            ..QueueRow::default()
+        },
+        QueueRow {
+            id: "c".into(),
+            source: Some(Step::Api),
+            estimate: Some(Estimate {
+                source: Step::Api,
+                unit: CostUnit::Dollars,
+                value: Some(0.40),
+                has_fallback: false,
+            }),
+            ..QueueRow::default()
+        },
+    ];
+    let totals = LaneHead::source_totals(&rows, Some(10.0));
+    assert_eq!(totals.len(), 3);
+    assert_eq!(totals[0].source, agy_gemini);
+    assert_eq!(totals[0].what, "Gemini quota");
+    assert_eq!(totals[0].value, "≈ 4\u{a0}%");
+    assert_eq!(totals[1].source, Step::Subscription);
+    assert_eq!(totals[1].what, "Claude week");
+    assert_eq!(totals[1].value, "≈ 0.3\u{a0}%");
+    assert_eq!(totals[2].source, Step::Api);
+    assert_eq!(totals[2].what, "Claude API credit");
+    assert_eq!(totals[2].value, "≈ $0.40");
+    let lines = LaneHead::total_lines(&rows, Some(10.0));
+    assert_eq!(lines.len(), 3);
+    assert!(lines[0].contains("Gemini quota"));
+    assert!(lines[1].contains("Claude week"));
+    assert!(lines[2].contains("$0.40"));
 }

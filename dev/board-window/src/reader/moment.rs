@@ -338,7 +338,7 @@ impl Moment {
         read.insert("health".into(), json!(health));
         read.insert("sessions".into(), json!(people));
         read.insert("log".into(), json!(lines));
-        let unit = used.window_unit;
+        let unit = used.week_unit;
         let tools_build = people
             .runner
             .iter()

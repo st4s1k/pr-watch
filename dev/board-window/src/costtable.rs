@@ -18,16 +18,37 @@ const COLUMNS: [Col; 4] = [
     col("Real", Cell::Number),
 ];
 
+const COLUMNS_WITH_SOURCE: [Col; 5] = [
+    col("Source", Cell::Quiet),
+    col("Size", Cell::Size),
+    col("Shipped, 14 days", Cell::Number),
+    col("Estimate", Cell::Number),
+    col("Real", Cell::Number),
+];
+
 pub struct CostTable;
 
 impl CostTable {
     pub fn summary(rows: &[SizeRow]) -> Vec<Fact> {
+        let mut distinct: Vec<&str> = rows
+            .iter()
+            .filter(|x| x.items > 0 && !x.source.is_empty())
+            .map(|x| x.source.as_str())
+            .collect();
+        distinct.sort_unstable();
+        distinct.dedup();
+        let show_source = distinct.len() > 1;
         let sizes: Vec<Fact> = rows
             .iter()
             .filter(|x| x.items > 0)
             .map(|x| {
+                let lead = if show_source && !x.source.is_empty() {
+                    format!("{} {}", x.source, x.size)
+                } else {
+                    x.size.clone()
+                };
                 fact(
-                    &x.size,
+                    lead,
                     format!("est {} · real {}", x.estimate, x.real),
                     Tone::Plain,
                 )
@@ -61,21 +82,37 @@ impl CostTable {
             ui.label(RichText::new(NONE).color(TEXT3));
             return;
         }
+        let show_source = rows.iter().any(|x| !x.source.is_empty());
         let rows = rows
             .iter()
             .map(|x| Row {
-                cells: vec![
-                    x.size.clone(),
-                    x.items.to_string(),
-                    x.estimate.clone(),
-                    x.real.clone(),
-                ],
+                cells: if show_source {
+                    vec![
+                        x.source.clone(),
+                        x.size.clone(),
+                        x.items.to_string(),
+                        x.estimate.clone(),
+                        x.real.clone(),
+                    ]
+                } else {
+                    vec![
+                        x.size.clone(),
+                        x.items.to_string(),
+                        x.estimate.clone(),
+                        x.real.clone(),
+                    ]
+                },
                 ..Row::default()
             })
             .collect();
+        let columns: &[Col] = if show_source {
+            &COLUMNS_WITH_SOURCE
+        } else {
+            &COLUMNS
+        };
         let t = Table {
             key: KEY,
-            columns: &COLUMNS,
+            columns,
             actions: &[],
             menu: &[],
             act: &nothing,

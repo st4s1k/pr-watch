@@ -21,7 +21,7 @@ fn a_lane_header_counts_its_later_items_after_parked_in_teal_while_any() {
         .facts
         .iter()
         .map(|f| f.what.as_str())
-        .filter(|w| *w != "of the week")
+        .filter(|w| *w != "Claude week")
         .collect();
     assert_eq!(words, ["waiting", "done", "parked", "later"]);
     let later = by(&head, "later");
@@ -128,13 +128,13 @@ fn words(total: &[prw_dev::parts::Fact]) -> Vec<&str> {
 fn the_lanes_title_adds_the_lanes_sums_before_it_rounds() {
     let read = json!({"usage": {"week_unit": 10.0}});
     let all = costed(&read, &[3.4, 3.4]);
-    let one = |l: &prw_dev::read::Lane| by(&LaneHead::of(l, &read), "of the week").value.clone();
+    let one = |l: &prw_dev::read::Lane| by(&LaneHead::of(l, &read), "Claude week").value.clone();
     assert_eq!(one(&all[0]), "≈ 0.3\u{a0}%");
     assert_eq!(one(&all[1]), "≈ 0.3\u{a0}%");
     let total = LaneHead::totals(&all, &read);
     assert_eq!(
         words(&total),
-        ["waiting", "of the week", "done", "parked", "later"]
+        ["waiting", "Claude week", "done", "parked", "later"]
     );
     assert_eq!(total[1].value, "≈ 0.7\u{a0}%");
 }
@@ -210,7 +210,7 @@ fn the_urgent_count_sits_after_the_week_and_skips_a_building_item() {
         words(&head.facts),
         [
             "waiting",
-            "of the week",
+            "Claude week",
             "urgent",
             "done",
             "parked",

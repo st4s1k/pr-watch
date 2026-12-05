@@ -9,6 +9,7 @@ const NONE: &str = "No item shipped since the record began.";
 
 fn row(size: &str, items: usize, estimate: &str, real: &str) -> SizeRow {
     SizeRow {
+        source: String::new(),
         size: size.into(),
         items,
         estimate: estimate.into(),

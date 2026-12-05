@@ -396,6 +396,32 @@ fn with_no_shipped_item_history_is_empty() {
 }
 
 #[test]
+fn history_keeps_only_claude_subscription_items() {
+    let rec = with(vec![
+        ("sub".into(), units("S", 1, Some(1.0), Some(2.0))),
+        (
+            "agy".into(),
+            ItemCost {
+                source: "antigravity-gemini-subscription".into(),
+                ..units("S", 2, Some(120_000.0), Some(150_000.0))
+            },
+        ),
+        (
+            "api".into(),
+            ItemCost {
+                source: "api".into(),
+                ..units("S", 3, Some(5.0), Some(6.0))
+            },
+        ),
+    ]);
+    let h = history(&rec, Some(10.0));
+    assert_eq!(h.rows.len(), 1);
+    assert_eq!(h.rows[0].id, "sub");
+    assert_eq!(h.rows[0].estimate, Some(0.1));
+    assert_eq!(h.rows[0].real, Some(0.2));
+}
+
+#[test]
 fn a_ship_with_no_session_id_leaves_real_none() {
     let mut rec = with(vec![(
         "a".into(),

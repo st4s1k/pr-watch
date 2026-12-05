@@ -1,6 +1,5 @@
 use crate::cards::{part, Head};
 use crate::markdown::Markdown;
-use crate::parts::quiet;
 use crate::read::Lane;
 use crate::reader::items::{Priority, Size};
 use crate::reader::parts::{head_of, same_item};
@@ -57,7 +56,14 @@ impl FlightFacts {
     }
 
     pub fn takes(ui: &mut Ui, x: &QueueRow) {
-        quiet(ui, x.takes(), TEXT3);
+        let label = ui.label(eframe::egui::RichText::new(x.takes()).color(TEXT3));
+        if let Some(hover) = x
+            .estimate
+            .as_ref()
+            .and_then(crate::reader::estimate::Estimate::hover)
+        {
+            label.on_hover_text(hover);
+        }
     }
 
     pub fn text(ui: &mut Ui, b: &mut Board, lane: &str, x: &QueueRow) {

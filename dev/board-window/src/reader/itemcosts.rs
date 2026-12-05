@@ -59,6 +59,8 @@ impl ItemCost {
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 pub struct SizeRow {
+    #[serde(default)]
+    pub source: String,
     pub size: String,
     pub items: usize,
     pub estimate: String,
@@ -260,11 +262,16 @@ fn pct(units: Option<f64>, stored: Option<f64>, unit: Option<f64>) -> Option<f64
     }
 }
 
-fn middle_text(xs: &[f64]) -> String {
+fn format_source_middle(source: Step, xs: &[f64], is_quota: bool) -> String {
     if xs.is_empty() {
-        NONE.into()
-    } else {
-        format!("{} %", buildcosts::round(ShipTimes::median(xs), 2))
+        return NONE.into();
+    }
+    let m = ShipTimes::median(xs);
+    match source {
+        Step::Subscription => format!("{} %", buildcosts::round(m, 2)),
+        s if s.is_api() => format!("${:.2}", buildcosts::round(m, 2)),
+        _ if is_quota => format!("{} %", super::estimate::Estimate::whole_or_tenth(m)),
+        _ => super::estimate::Estimate::format_tokens(m),
     }
 }
 
@@ -291,8 +298,10 @@ fn middle_of(rows: &[ChartRow]) -> Option<f64> {
 }
 
 pub fn history(rec: &Costs, unit: Option<f64>) -> History {
-    let mut done: Vec<(&String, &ItemCost)> =
-        rec.iter().filter(|(_, r)| !r.shipped.is_empty()).collect();
+    let mut done: Vec<(&String, &ItemCost)> = rec
+        .iter()
+        .filter(|(_, r)| !r.shipped.is_empty() && r.step() == Step::Subscription)
+        .collect();
     done.sort_by(|a, b| a.1.shipped.cmp(&b.1.shipped));
     let rows: Vec<ChartRow> = done[done.len().saturating_sub(SHOWN)..]
         .iter()
@@ -321,32 +330,59 @@ pub fn table(rec: &Costs, now: Timestamp, unit: Option<f64>) -> Vec<SizeRow> {
     if !rec.values().any(|r| !r.shipped.is_empty()) {
         return vec![];
     }
-    SIZES
-        .iter()
-        .map(|size| {
+    let mut sources: Vec<Step> = Step::ALL
+        .into_iter()
+        .filter(|step| {
+            rec.values()
+                .any(|r| !r.shipped.is_empty() && r.step() == *step)
+        })
+        .collect();
+    if sources.is_empty() {
+        sources.push(Step::Subscription);
+    }
+    let mut out = Vec::new();
+    for source in sources {
+        let has_quota = source.is_agy_signin()
+            && rec.values().any(|r| {
+                r.step() == source
+                    && recent(&r)
+                    && (measured(r.real_quota_pct).is_some()
+                        || measured(r.estimate_quota_pct).is_some())
+            });
+        for size in SIZES {
             let rows: Vec<&ItemCost> = rec
                 .values()
                 .filter(recent)
-                .filter(|r| r.size == *size)
+                .filter(|r| r.step() == source && r.size == size)
                 .collect();
-            SizeRow {
-                size: (*size).into(),
+            let est_vals: Vec<f64> = rows
+                .iter()
+                .filter_map(|r| match source {
+                    Step::Subscription => pct(r.estimate_units, r.estimate_pct, unit),
+                    s if s.is_api() => measured(r.estimate_usd),
+                    _ if has_quota => measured(r.estimate_quota_pct),
+                    _ => measured(r.estimate_units),
+                })
+                .collect();
+            let real_vals: Vec<f64> = rows
+                .iter()
+                .filter_map(|r| match source {
+                    Step::Subscription => pct(r.real_units, r.real_pct, unit),
+                    s if s.is_api() => measured(r.real_usd),
+                    _ if has_quota => measured(r.real_quota_pct),
+                    _ => measured(r.real_units),
+                })
+                .collect();
+            out.push(SizeRow {
+                source: source.short_name().into(),
+                size: size.into(),
                 items: rows.len(),
-                estimate: middle_text(
-                    &rows
-                        .iter()
-                        .filter_map(|r| pct(r.estimate_units, r.estimate_pct, unit))
-                        .collect::<Vec<_>>(),
-                ),
-                real: middle_text(
-                    &rows
-                        .iter()
-                        .filter_map(|r| pct(r.real_units, r.real_pct, unit))
-                        .collect::<Vec<_>>(),
-                ),
-            }
-        })
-        .collect()
+                estimate: format_source_middle(source, &est_vals, has_quota),
+                real: format_source_middle(source, &real_vals, has_quota),
+            });
+        }
+    }
+    out
 }
 
 fn file(tools: &Path) -> PathBuf {

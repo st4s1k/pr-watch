@@ -204,7 +204,12 @@ impl FlightPart {
         )
     }
 
-    fn this_build(f: &Flight, unit: Option<f64>) -> String {
+    fn this_build(f: &Flight, row: Option<&QueueRow>, unit: Option<f64>) -> String {
+        if let Some(est) = row.and_then(|r| r.estimate.as_ref()) {
+            if est.source != crate::reader::sources::Step::Subscription {
+                return est.short();
+            }
+        }
         Self::this_build_line(f.units, f.usual, unit)
     }
 
@@ -273,6 +278,7 @@ impl FlightPart {
     fn rest_rows(
         ui: &mut Ui,
         f: &Flight,
+        shipped: Option<&QueueRow>,
         unit: Option<f64>,
         web: &str,
         session: Option<RunnerSession>,
@@ -304,7 +310,13 @@ impl FlightPart {
             });
         }
         row(ui, "This build", |ui| {
-            ui.label(RichText::new(Self::this_build(f, unit)).color(TEXT3));
+            let label = ui.label(RichText::new(Self::this_build(f, shipped, unit)).color(TEXT3));
+            if let Some(hover) = shipped
+                .and_then(|r| r.estimate.as_ref())
+                .and_then(crate::reader::estimate::Estimate::hover)
+            {
+                label.on_hover_text(hover);
+            }
         });
     }
 
@@ -334,13 +346,13 @@ impl FlightPart {
         match &f.parts {
             None => grid_least(ui, &id, 2, labels, |ui| {
                 Self::size_row(ui, f, shipped);
-                Self::rest_rows(ui, f, unit, web, session);
+                Self::rest_rows(ui, f, shipped, unit, web, session);
             }),
             Some(p) => {
                 grid_least(ui, &id, 2, labels, |ui| Self::size_row(ui, f, shipped));
                 Self::parts_list(ui, b, p, web, labels);
                 grid_least(ui, &format!("{id} more"), 2, labels, |ui| {
-                    Self::rest_rows(ui, f, unit, web, session);
+                    Self::rest_rows(ui, f, shipped, unit, web, session);
                 });
             }
         }

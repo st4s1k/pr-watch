@@ -9,23 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### Run PR Watch sessions on Claude Code or Antigravity
-
-- **Added** Pick Claude Code or Antigravity in **Settings › AI provider** (`Sessions run on`).
-  When only one provider is signed in, PR Watch picks it automatically.
-- **Added** Provider rules in **Settings › AI provider** pick the provider, model and effort per repo, author or group, and session kind.
-  A rule whose provider is signed out falls back to the default and shows why on the card.
-- **Added** Usage fallback (`When usage runs out, go on with the other provider`) starts new sessions on the other signed-in provider.
-  A running session that hits a usage limit hands over to a new session on the other provider.
-- **Added** Antigravity sessions get their own folder with skills, rules, hooks and a fail-closed guard.
-  Model lists load from `agy models`, including `Orchestrator (Neon)` and `Orchestrator (Carbon)`, without touching saved models from Claude Code.
-- **Changed** Events, transcripts, question dialogs, one-shot sorting, health checks and Usage now support Antigravity.
-  The Usage tab shows Antigravity meters and units apart from your Claude week.
-
 ## 2026-12
 
+- [v1.402.0](changelog/v1.402.0.md) · 2026-12-06 · Run PR Watch sessions on Claude Code or Antigravity
 - [v1.401.0](changelog/v1.401.0.md) · 2026-12-05 · A ticket's plan is a list of steps, each Agent or You, with ticks and Done in Detail
 - [v1.400.0](changelog/v1.400.0.md) · 2026-12-05 · My PRs gets the rounded tree and taller story heads; A merged PR shows where it is deployed
 - [v1.399.0](changelog/v1.399.0.md) · 2026-12-05 · Update check no longer fails with a work tree error; Named fields replace same-type tuples; A merged PR lists the steps left to check by hand; Cleared the board window's shape strays

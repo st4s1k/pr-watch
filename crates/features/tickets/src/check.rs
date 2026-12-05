@@ -5,6 +5,7 @@ use prw_core::claudelink::ClaudeLink;
 use prw_core::git::Git;
 use prw_core::jira::Fail;
 use prw_core::jirarest::JiraRest;
+use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
 use prw_core::reach::says_network;
@@ -45,6 +46,8 @@ pub struct Check<'a> {
     pub state_dir: &'a StateDir,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
+    pub claude: &'a dyn ClaudeLink,
+    pub notifier: &'a dyn Notifier,
     pub git: Option<&'a dyn Git>,
     pub branches: Option<&'a dyn CoreBranches>,
     pub reads: Option<&'a dyn PrReads>,
@@ -77,25 +80,18 @@ impl Check<'_> {
         reg: &Registry,
         conn: &mut Connection,
         jira: Result<&dyn JiraRest, &Fail>,
-        claude: &dyn ClaudeLink,
     ) -> JiraStep {
         let Self {
             state_dir,
             sessions,
             programs,
+            claude,
+            notifier,
             git,
             branches,
             reads,
             now,
         } = *self;
-        let run = TicketRun {
-            state_dir,
-            sessions,
-            programs,
-            git,
-            branches,
-            reads,
-        };
         let began = clock::begin();
         let jira = match jira {
             Ok(jira) => jira,
@@ -107,6 +103,17 @@ impl Check<'_> {
                 })
             }
             Err(fail) => return self.failed_read(conn, fail, began),
+        };
+        let run = TicketRun {
+            state_dir,
+            sessions,
+            programs,
+            claude,
+            notifier,
+            jira: Some(jira),
+            git,
+            branches,
+            reads,
         };
         let testing = Testing::read(state_dir, conn, jira);
         let data = match Read::fetch(jira, &Read::kept(conn), now, &testing) {
@@ -128,6 +135,9 @@ impl Check<'_> {
                 state_dir,
                 sessions,
                 programs,
+                claude,
+                notifier,
+                jira: Some(jira),
                 git,
                 branches,
                 reads,
@@ -140,6 +150,9 @@ impl Check<'_> {
             state_dir,
             sessions,
             programs,
+            claude,
+            notifier,
+            jira: Some(jira),
             git,
             branches,
             reads,
@@ -152,6 +165,9 @@ impl Check<'_> {
                 state_dir,
                 sessions,
                 programs,
+                claude,
+                notifier,
+                jira: Some(jira),
                 git,
                 branches,
             }
@@ -159,12 +175,15 @@ impl Check<'_> {
         );
         lines.extend(OnBase::follow(conn, &run));
         lines.extend(Back { jira, data: &data }.follow(conn, &run));
-        lines.extend(Triage::follow(state_dir, conn, jira, claude, &data, now));
+        lines.extend(Triage::follow(
+            state_dir, conn, jira, claude, notifier, &data, now,
+        ));
         lines.extend(
             FinishLate {
                 state_dir,
                 sessions,
                 programs,
+                jira: Some(jira),
                 now,
             }
             .run(reg, conn),
@@ -174,6 +193,9 @@ impl Check<'_> {
                 state_dir,
                 sessions,
                 programs,
+                claude,
+                notifier,
+                jira: Some(jira),
                 now,
             }
             .run(reg, conn),

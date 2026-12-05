@@ -1,7 +1,7 @@
 use crate::Error;
 use prw_core::check::Round;
-use prw_core::claudecli::ClaudeCli;
-use prw_core::notify::HostNotifier;
+use prw_core::claudelink::ClaudeLink;
+use prw_core::notifier::Notifier;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -30,7 +30,7 @@ impl SessionUsage {
             .collect())
     }
 
-    pub(crate) fn keep_series(round: &mut Round) {
+    pub fn keep_series(round: &mut Round) {
         let kept = Self::passes(round.conn).and_then(|passes| {
             prw_usage::series::Series::keep(round.conn, round.state_dir, round.now, &passes)
         });
@@ -44,14 +44,11 @@ impl SessionUsage {
         state_dir: &StateDir,
         kind: Kind,
         now: i64,
+        claude: &dyn ClaudeLink,
+        notifier: &dyn Notifier,
     ) -> Result<Option<String>, Error> {
         let passes = Self::passes(conn)?;
-        let held = Hold::new(state_dir, &ClaudeCli, &HostNotifier).check(
-            conn,
-            kind.word(),
-            now,
-            &passes,
-        )?;
+        let held = Hold::new(state_dir, claude, notifier).check(conn, kind.word(), now, &passes)?;
         Ok(held.map(|held| held.refusal(now)))
     }
 }

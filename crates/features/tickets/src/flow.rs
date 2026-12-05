@@ -1,7 +1,10 @@
 use prw_core::branches::Branches;
+use prw_core::claudelink::ClaudeLink;
 use prw_core::door::Moved;
 use prw_core::git::Git;
+use prw_core::jirarest::JiraRest;
 use prw_core::log;
+use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
 use prw_core::sessions::Sessions;
@@ -124,6 +127,9 @@ pub struct Flow<'a> {
     pub state_dir: &'a StateDir,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
+    pub claude: &'a dyn ClaudeLink,
+    pub notifier: &'a dyn Notifier,
+    pub jira: Option<&'a dyn JiraRest>,
     pub git: Option<&'a dyn Git>,
     pub branches: Option<&'a dyn Branches>,
     pub reads: Option<&'a dyn PrReads>,
@@ -147,6 +153,9 @@ impl Flow<'_> {
             state_dir,
             sessions,
             programs,
+            claude,
+            notifier,
+            jira,
             git,
             branches,
             reads,
@@ -157,6 +166,9 @@ impl Flow<'_> {
             state_dir,
             sessions,
             programs,
+            claude,
+            notifier,
+            jira,
             git,
             branches,
             reads,
@@ -250,6 +262,9 @@ impl Flow<'_> {
             state_dir,
             sessions,
             programs,
+            claude,
+            notifier,
+            jira,
             git,
             branches,
             reads,
@@ -261,6 +276,9 @@ impl Flow<'_> {
             state_dir,
             sessions,
             programs,
+            claude,
+            notifier,
+            jira,
             git,
             branches,
             reads,
@@ -275,13 +293,20 @@ impl Flow<'_> {
             state_dir,
             conn,
             &rows,
-            &LocalSessions { sessions, programs },
+            &LocalSessions {
+                sessions,
+                programs,
+                claude,
+                notifier,
+                jira,
+            },
         ));
         lines.extend(
             crate::stay::Stay {
                 state_dir,
                 sessions,
                 programs,
+                jira,
                 now,
             }
             .run(conn, &rows),

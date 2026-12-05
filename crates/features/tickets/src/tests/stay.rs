@@ -115,6 +115,7 @@ fn a_session_ends_once_its_pr_merged_and_the_stay_open_time_passed() {
         state_dir: &dir,
         sessions: &early_sessions,
         programs: &programs,
+        jira: None,
         now: MERGED_AT + 29 * 60,
     }
     .run(&mut conn, &rows);
@@ -139,6 +140,7 @@ fn a_session_ends_once_its_pr_merged_and_the_stay_open_time_passed() {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        jira: None,
         now: MERGED_AT + 31 * 60,
     }
     .run(&mut conn, &rows);
@@ -161,6 +163,7 @@ fn a_session_that_owes_its_delivery_runs_on_after_the_stay_open_time_until_it_sa
         state_dir: &dir,
         sessions: &early_sessions,
         programs: &programs,
+        jira: None,
         now: MERGED_AT + 40 * 60,
     }
     .run(&mut conn, &rows);
@@ -197,6 +200,7 @@ fn a_session_that_owes_its_delivery_runs_on_after_the_stay_open_time_until_it_sa
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        jira: None,
         now: MERGED_AT + 41 * 60,
     }
     .run(&mut conn, &rows);

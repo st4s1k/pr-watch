@@ -1,14 +1,16 @@
 use prw_core::account::Account;
 use prw_core::branches::Branches;
 use prw_core::checkouts::Checkouts;
+use prw_core::claudelink::ClaudeLink;
 use prw_core::git::Git;
-use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
+use prw_core::jirarest::JiraRest;
 use prw_core::log;
+use prw_core::notifier::Notifier;
 use prw_core::prkey::PrKey;
-use prw_core::programs::{HostPrograms, Programs};
+use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
+use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, usage, Failure};
 use prw_pr::engine::Ctx;
@@ -27,33 +29,20 @@ use crate::unsaved::Worktree;
 
 #[derive(Clone, Copy)]
 pub struct Rebases<'a> {
-    pub(crate) state_dir: &'a StateDir,
-    pub(crate) git: &'a dyn Git,
-    pub(crate) reads: &'a dyn PrReads,
-    pub(crate) writes: &'a dyn PrWrites,
-    pub(crate) branches: &'a dyn Branches,
-    pub(crate) account: &'a dyn Account,
-    pub(crate) programs: &'a dyn Programs,
+    pub state_dir: &'a StateDir,
+    pub git: &'a dyn Git,
+    pub reads: &'a dyn PrReads,
+    pub writes: &'a dyn PrWrites,
+    pub branches: &'a dyn Branches,
+    pub account: &'a dyn Account,
+    pub sessions: &'a dyn Sessions,
+    pub programs: &'a dyn Programs,
+    pub claude: &'a dyn ClaudeLink,
+    pub notifier: &'a dyn Notifier,
+    pub jira: Option<&'a dyn JiraRest>,
 }
 
 impl<'a> Rebases<'a> {
-    pub fn of(
-        state_dir: &'a StateDir,
-        git: &'a GitCli,
-        github: &'a Github,
-        programs: &'a HostPrograms,
-    ) -> Rebases<'a> {
-        Rebases {
-            state_dir,
-            git,
-            reads: github,
-            writes: github,
-            branches: github,
-            account: github,
-            programs,
-        }
-    }
-
     pub(crate) fn worktree<'p>(&self, pr: &'p PrKey) -> Worktree<'p>
     where
         'a: 'p,

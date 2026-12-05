@@ -1,5 +1,6 @@
 use prw_core::config::Settings;
 use prw_core::door::{self, Moved};
+use prw_core::jirarest::JiraRest;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
@@ -27,6 +28,7 @@ pub(crate) struct FinishLate<'a> {
     pub state_dir: &'a StateDir,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
+    pub jira: Option<&'a dyn JiraRest>,
     pub now: i64,
 }
 
@@ -60,6 +62,7 @@ impl FinishLate<'_> {
             state_dir,
             sessions,
             programs,
+            jira,
             now,
         } = *self;
         let mut lines = Vec::new();
@@ -85,7 +88,9 @@ impl FinishLate<'_> {
                     lines.push(self.report_late(conn, &one.key, since, limit));
                 }
                 for session in ticket.sessions(conn) {
-                    if let Err(why) = End::of(state_dir, sessions, programs).close(conn, &session) {
+                    if let Err(why) =
+                        End::of(state_dir, sessions, programs, jira).close(conn, &session)
+                    {
                         lines.push(format!(
                             "{}: session {} did not end: {why}",
                             one.key, session.id

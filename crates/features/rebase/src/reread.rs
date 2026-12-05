@@ -1,18 +1,19 @@
-use std::fmt::Display;
 use std::fmt::Write as _;
 
 use prw_core::branches::Branches;
 use prw_core::check::Round;
 use prw_core::checkouts::Checkouts;
+use prw_core::claudelink::ClaudeLink;
 use prw_core::config::Settings;
 use prw_core::door;
 use prw_core::git::Git;
-use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
+use prw_core::jirarest::JiraRest;
 use prw_core::log;
+use prw_core::notifier::Notifier;
 use prw_core::prkey::PrKey;
-use prw_core::programs::HostPrograms;
-use prw_core::session::sessionhost::SessionHost;
+use prw_core::programs::Programs;
+use prw_core::prreads::PrReads;
+use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::table::Who;
 use prw_core::wire::Failure;
@@ -28,38 +29,27 @@ use prw_sessions::judge::{Judge, KeyLook};
 
 const OLD_PARK: &str = " minutes: parked";
 
-pub(crate) struct Reread<'a> {
-    pub(crate) state_dir: &'a StateDir,
-    pub(crate) git: &'a dyn Git,
-    pub(crate) branches: &'a dyn Branches,
+pub struct Reread<'a> {
+    pub state_dir: &'a StateDir,
+    pub git: &'a dyn Git,
+    pub branches: &'a dyn Branches,
+    pub reads: &'a dyn PrReads,
+    pub sessions: &'a dyn Sessions,
+    pub programs: &'a dyn Programs,
+    pub claude: &'a dyn ClaudeLink,
+    pub notifier: &'a dyn Notifier,
+    pub jira: Option<&'a dyn JiraRest>,
 }
 
 impl Reread<'_> {
-    fn no_tool(why: impl Display) {
-        log::action(&format!("read again at its limit: {why}"));
-    }
-
-    pub(crate) fn run(round: &mut Round) {
-        let git = match GitCli::find() {
-            Ok(git) => git,
-            Err(why) => return Self::no_tool(why),
-        };
-        let github = match Github::find() {
-            Ok(github) => github,
-            Err(why) => return Self::no_tool(why),
-        };
-        let reread = Reread {
-            state_dir: round.state_dir,
-            git: &git,
-            branches: &github,
-        };
+    pub fn run(&self, round: &mut Round) {
         let keys: Vec<String> = Pictures::found(round.found)
             .iter()
             .map(|picture| picture.key.clone())
             .collect();
         let ctx = &mut Ctx::of(round);
         for key in keys {
-            if let Err(why) = reread.each(ctx, &key) {
+            if let Err(why) = self.each(ctx, &key) {
                 log::action(&format!(
                     "{}: read again at its limit: {}",
                     PrKey::shown_of(&key),
@@ -144,8 +134,11 @@ impl Reread<'_> {
         };
         let started = Judge {
             state_dir: self.state_dir,
-            sessions: &SessionHost::new(self.state_dir),
-            programs: &HostPrograms,
+            sessions: self.sessions,
+            programs: self.programs,
+            claude: self.claude,
+            notifier: self.notifier,
+            jira: self.jira,
             conn: &mut *ctx.conn,
         }
         .wake_key(&look, ctx.now);
@@ -160,7 +153,7 @@ impl Reread<'_> {
                     because: &because,
                     moves: true,
                 }
-                .send(ctx);
+                .send(ctx, self.git, self.branches);
                 let said = match sent {
                     Ok(_) => format!(", Your call: {because}"),
                     Err(why) => format!(", not sent to Your call: {}", why.line),

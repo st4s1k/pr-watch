@@ -1,5 +1,7 @@
 use super::*;
 use crate::world::{hears, refuses, World, MINE, NOW};
+use prw_core::claudelink::MockClaudeLink;
+use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
 
@@ -70,9 +72,16 @@ fn a_message_is_typed_once_into_the_chats_live_session_and_marks_it_working() {
     let (sessions, programs) = (hears(MINE, "Add the void flag", 1), MockPrograms::new());
     let chat = w.chat.clone();
 
-    ChatSession::of(&w.state_dir, &sessions, &programs, &chat)
-        .send(&mut w.conn, "Add the void flag", &nothing(), NOW)
-        .unwrap();
+    ChatSession::of(
+        &w.state_dir,
+        &sessions,
+        &programs,
+        &MockClaudeLink::new(),
+        &MockNotifier::new(),
+        &chat,
+    )
+    .send(&mut w.conn, "Add the void flag", &nothing(), NOW)
+    .unwrap();
 
     assert_eq!(w.record(MINE).state, "working");
     assert_eq!(w.thread()[0]["fields"]["sent"], true);
@@ -85,12 +94,15 @@ fn a_message_the_session_did_not_take_says_so_in_the_thread() {
     let (sessions, programs) = (refuses(MINE), MockPrograms::new());
     let chat = w.chat.clone();
 
-    let sent = ChatSession::of(&w.state_dir, &sessions, &programs, &chat).send(
-        &mut w.conn,
-        "Add the void flag",
-        &nothing(),
-        NOW,
-    );
+    let sent = ChatSession::of(
+        &w.state_dir,
+        &sessions,
+        &programs,
+        &MockClaudeLink::new(),
+        &MockNotifier::new(),
+        &chat,
+    )
+    .send(&mut w.conn, "Add the void flag", &nothing(), NOW);
 
     assert!(sent.is_err());
     assert_eq!(
@@ -117,13 +129,15 @@ fn a_key_the_session_did_not_take_is_said_in_the_chat_and_sent_once_later() {
     let programs = MockPrograms::new();
     let chat = w.chat.clone();
 
-    ChatSession::of(&w.state_dir, &refuses(MINE), &programs, &chat).hear(
-        &mut w.conn,
-        "PRJ-9",
-        n,
-        line,
-        NOW,
-    );
+    ChatSession::of(
+        &w.state_dir,
+        &refuses(MINE),
+        &programs,
+        &MockClaudeLink::new(),
+        &MockNotifier::new(),
+        &chat,
+    )
+    .hear(&mut w.conn, "PRJ-9", n, line, NOW);
     ChatSession::sweep(
         &w.state_dir,
         &hears(MINE, line, 1),
@@ -153,13 +167,15 @@ fn hear_with_no_live_session_sends_nothing() {
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
     let chat = w.chat.clone();
 
-    ChatSession::of(&w.state_dir, &sessions, &programs, &chat).hear(
-        &mut w.conn,
-        "PRJ-9",
-        1,
-        "PR Watch: PRJ-9",
-        NOW,
-    );
+    ChatSession::of(
+        &w.state_dir,
+        &sessions,
+        &programs,
+        &MockClaudeLink::new(),
+        &MockNotifier::new(),
+        &chat,
+    )
+    .hear(&mut w.conn, "PRJ-9", 1, "PR Watch: PRJ-9", NOW);
 
     assert_eq!(w.thread(), [] as [Value; 0]);
 }
@@ -182,9 +198,16 @@ fn your_message_while_an_ask_waits_goes_to_the_told_session_with_the_ask_mark() 
     let (sessions, programs) = (hears("PRJ-1-plan", &mark, 1), MockPrograms::new());
     let chat = w.chat.clone();
 
-    ChatSession::of(&w.state_dir, &sessions, &programs, &chat)
-        .send(&mut w.conn, "The second one", &nothing(), NOW)
-        .unwrap();
+    ChatSession::of(
+        &w.state_dir,
+        &sessions,
+        &programs,
+        &MockClaudeLink::new(),
+        &MockNotifier::new(),
+        &chat,
+    )
+    .send(&mut w.conn, "The second one", &nothing(), NOW)
+    .unwrap();
 
     assert_eq!(w.record(MINE).state, "idle");
 }

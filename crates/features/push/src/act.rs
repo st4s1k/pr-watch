@@ -1,46 +1,58 @@
+use prw_core::branches::Branches;
 use prw_core::checkouts::Checkouts;
 use prw_core::config::Settings;
 use prw_core::filelock::FileLock;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
-use std::fmt::Display;
 use std::path::Path;
 
-use prw_core::check::{Place, Round};
-use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
-use prw_core::table::Registry;
+use prw_core::check::Round;
+use prw_core::git::Git;
+use prw_core::jirarest::JiraRest;
+use prw_core::programs::Programs;
+use prw_core::prreads::PrReads;
+use prw_core::prwrites::PrWrites;
+use prw_core::sessions::Sessions;
 use prw_core::wire::usage;
 use prw_core::{keep, log};
 use prw_pr::engine::{Ctx, PUSH_NOTE_DUE};
 use prw_pr::request::PullRequest;
 use prw_sessions::record::Record;
 
-use crate::carry::Carry;
 use crate::note::PushNote;
 use crate::post::Post;
 use crate::push::Push;
 use crate::reply::ReplyDraft;
 
-pub(crate) struct Act;
+pub struct Act<'a> {
+    pub git: Option<&'a dyn Git>,
+    pub reads: Option<&'a dyn PrReads>,
+    pub writes: Option<&'a dyn PrWrites>,
+    pub branches: Option<&'a dyn Branches>,
+    pub sessions: &'a dyn Sessions,
+    pub programs: &'a dyn Programs,
+    pub jira: Option<&'a dyn JiraRest>,
+}
 
-impl Act {
-    fn found<T>(tool: Result<T, impl Display>) -> Option<T> {
-        tool.map_err(|why| log::action(&format!("push: {why}")))
-            .ok()
-    }
-
-    pub(crate) fn run(round: &mut Round) {
-        let Some(git) = Self::found(GitCli::find()) else {
+impl Act<'_> {
+    pub fn run(&self, round: &mut Round) {
+        let (Some(git), Some(reads), Some(writes), Some(branches)) =
+            (self.git, self.reads, self.writes, self.branches)
+        else {
             return;
         };
-        let Some(github) = Self::found(Github::find()) else {
-            return;
-        };
-        let post = Post::of(&github, &github);
-        let push = Push::of(&git, &github, &github);
+        let post = Post::of(writes, reads);
+        let push = Push::of(
+            git,
+            writes,
+            reads,
+            branches,
+            self.sessions,
+            self.programs,
+            self.jira,
+        );
         let state_dir = round.state_dir;
-        let checkouts = Checkouts::new(state_dir, &git, &github);
+        let checkouts = Checkouts::new(state_dir, git, branches);
         let ctx = &mut Ctx::of(round);
         if let Err(why) = PullRequest::sweep_unsent(ctx)
             .and_then(|()| Self::pushes(ctx, state_dir, &push))
@@ -152,11 +164,6 @@ impl Act {
             }
         }
     }
-}
-
-pub fn register(registry: &mut Registry) {
-    registry.add_step(Place::Read, Carry::run);
-    registry.add_step(Place::Push, Act::run);
 }
 
 #[cfg(test)]

@@ -34,6 +34,7 @@ fn a_click_on_a_choice_of_the_dialog_presses_its_keys_in_the_window() {
     let _ = std::fs::remove_dir_all(&path);
     let projects = path.join("claude/projects/acme");
     std::fs::create_dir_all(&projects).unwrap();
+    std::env::set_var("HOME", &path);
     std::env::set_var("CLAUDE_CONFIG_DIR", path.join("claude"));
     let dir = StateDir::new(&path);
     let mut conn = store::open(&dir.db()).unwrap();

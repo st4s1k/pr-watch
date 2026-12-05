@@ -17,7 +17,7 @@ pub mod widget;
 pub mod words;
 
 pub use error::Error;
-pub use session::register;
+pub use session::sweep;
 
 #[cfg(test)]
 #[path = "tests/world.rs"]

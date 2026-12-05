@@ -25,5 +25,5 @@ pub mod waiting;
 pub mod world;
 pub mod yourcall;
 
-pub use act::register;
+pub use act::Act;
 pub use error::Error;

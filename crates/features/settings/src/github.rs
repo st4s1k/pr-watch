@@ -1,5 +1,5 @@
 use prw_core::account::Account;
-use prw_core::github::{Github, Unread};
+use prw_core::github::Unread;
 use prw_core::reach::Reach;
 use serde_json::{Map, Value};
 
@@ -15,24 +15,22 @@ pub struct Asked {
     pub notes: Map<String, Value>,
 }
 
-fn asked<T>(ask: impl FnOnce(&GithubChecks) -> T) -> T {
-    let found = Github::find().map_err(|why| Unread {
+fn asked<T>(account: Result<&dyn Account, &str>, ask: impl FnOnce(&GithubChecks) -> T) -> T {
+    let found = account.map_err(|why| Unread {
         why: why.to_string(),
         reach: Reach::Turned,
     });
-    ask(&GithubChecks::of(
-        found.as_ref().map(|github| github as &dyn Account),
-    ))
+    ask(&GithubChecks::of(found.as_ref().copied()))
 }
 
-pub fn login_of(host: &str) -> Result<String, Error> {
-    asked(|checks| checks.login_of(host))
+pub fn login_of(account: Result<&dyn Account, &str>, host: &str) -> Result<String, Error> {
+    asked(account, |checks| checks.login_of(host))
 }
 
-pub fn readable(host: &str, repo: &str) -> Option<String> {
-    asked(|checks| checks.readable(host, repo))
+pub fn readable(account: Result<&dyn Account, &str>, host: &str, repo: &str) -> Option<String> {
+    asked(account, |checks| checks.readable(host, repo))
 }
 
-pub fn checks(clean: &Value) -> Asked {
-    asked(|checks| checks.checks(clean))
+pub fn checks(account: Result<&dyn Account, &str>, clean: &Value) -> Asked {
+    asked(account, |checks| checks.checks(clean))
 }

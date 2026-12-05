@@ -1,5 +1,8 @@
+use prw_core::claudelink::ClaudeLink;
 use prw_core::door;
+use prw_core::jirarest::JiraRest;
 use prw_core::macwait::Macwait;
+use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
@@ -81,6 +84,9 @@ pub struct Pulse<'a> {
     state_dir: &'a StateDir,
     sessions: &'a dyn Sessions,
     programs: &'a dyn Programs,
+    claude: &'a dyn ClaudeLink,
+    notifier: &'a dyn Notifier,
+    jira: Option<&'a dyn JiraRest>,
 }
 
 impl<'a> Pulse<'a> {
@@ -89,17 +95,23 @@ impl<'a> Pulse<'a> {
         state_dir: &'a StateDir,
         sessions: &'a dyn Sessions,
         programs: &'a dyn Programs,
+        claude: &'a dyn ClaudeLink,
+        notifier: &'a dyn Notifier,
+        jira: Option<&'a dyn JiraRest>,
     ) -> Self {
         Pulse {
             conn,
             state_dir,
             sessions,
             programs,
+            claude,
+            notifier,
+            jira,
         }
     }
 
     fn end(&self) -> End<'a> {
-        End::of(self.state_dir, self.sessions, self.programs)
+        End::of(self.state_dir, self.sessions, self.programs, self.jira)
     }
 
     fn told(conn: &Connection, session: &Record) -> Option<Told> {
@@ -335,6 +347,9 @@ impl<'a> Pulse<'a> {
                     state_dir: self.state_dir,
                     sessions: self.sessions,
                     programs: self.programs,
+                    claude: self.claude,
+                    notifier: self.notifier,
+                    jira: self.jira,
                     conn: self.conn,
                 };
                 let step = match judge.wake(&session, sign, now) {
@@ -403,9 +418,14 @@ impl<'a> Pulse<'a> {
             session.id
         ));
         let hear = format!("Use the {name} skill.");
-        if let Err(why) = Launcher::of(self.state_dir, self.sessions, self.programs)
-            .resume_with(&session.id, &hear)
-        {
+        if let Err(why) = Launcher::resume_only(
+            self.state_dir,
+            self.sessions,
+            self.programs,
+            self.jira,
+            &session.id,
+            &hear,
+        ) {
             log::action(&format!("{}: starting again broke: {why}", session.id));
         }
     }

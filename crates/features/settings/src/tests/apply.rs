@@ -1,4 +1,7 @@
 use super::{Apply, READ_STARTS_WITH};
+use crate::refcommits::RefCommits;
+use prw_core::account::MockAccount;
+use prw_core::git::{Failed, MockGit};
 use prw_core::statedir::StateDir;
 use serde_json::{json, Value};
 use std::fs;
@@ -209,4 +212,58 @@ fn a_jira_status_is_saved_as_the_name_picked_and_no_move_as_its_dash() {
         saved(&state_dir)["tickets"]["jira_moves"]["pr"]["status"],
         json!("—")
     );
+}
+
+#[test]
+fn save_refuses_a_folder_inside_a_repo_and_takes_a_plain_folder() {
+    let state_dir = world("ref-folder", &json!({"me": "me"}));
+    let inside = state_dir.join("handbook/guides");
+    let plain = state_dir.join("team-notes");
+    fs::create_dir_all(&inside).unwrap();
+    fs::create_dir_all(&plain).unwrap();
+    fs::write(plain.join("onboarding.md"), "start here\n").unwrap();
+
+    let inside_path = inside.clone();
+    let mut git = MockGit::new();
+    git.expect_prefix().returning(move |folder| {
+        if folder == inside_path {
+            Ok("guides/".into())
+        } else {
+            Err(Failed::Said("not a git repository".into()))
+        }
+    });
+    let mut account = MockAccount::new();
+    account.expect_login().returning(|_| Ok("me".into()));
+    account.expect_unreadable().returning(|_, _| None);
+
+    let form = |folder: &std::path::Path| {
+        json!({
+            "me": "me",
+            "github_host": "github.com",
+            "repos": [{"repo": "acme/orders", "name": "orders"}],
+            "reference_repos": [folder.to_string_lossy()],
+        })
+    };
+
+    let refused =
+        Apply::of(&state_dir).apply(&form(&inside), true, false, None, Some(&git), Ok(&account));
+    let said = refused["errors"]["reference_repos"]
+        .as_str()
+        .unwrap_or_default();
+    assert!(
+        said.contains("not the top of a git repository (it is guides inside one)"),
+        "{refused}"
+    );
+
+    let taken =
+        Apply::of(&state_dir).apply(&form(&plain), false, false, None, Some(&git), Ok(&account));
+    assert_eq!(taken["errors"]["reference_repos"], Value::Null, "{taken}");
+    let synced = RefCommits::of(&state_dir, Some(&git)).fetch_now();
+    assert_eq!(synced["ok"], json!(true), "{synced}");
+    let record: Value =
+        serde_json::from_str(&fs::read_to_string(state_dir.join("refs.json")).unwrap()).unwrap();
+    let one = record.as_object().unwrap().values().next().unwrap();
+    assert_eq!(one["kind"], "docs", "{record}");
+    assert_eq!(one["error"], Value::Null, "{record}");
+    let _ = fs::remove_dir_all(&*state_dir);
 }

@@ -1,4 +1,3 @@
-use prw_core::check::Place;
 use prw_core::config::Settings;
 use prw_core::events;
 use prw_core::state::{link, table_of, Link, State};
@@ -154,8 +153,6 @@ impl Session {
 
 pub fn register(registry: &mut Registry) {
     registry.add(Session::table());
-    registry.add_step(Place::After, crate::rogue::Rogue::check);
-    registry.add_step(Place::After, crate::usage::SessionUsage::keep_series);
 }
 
 #[cfg(test)]

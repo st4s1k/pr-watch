@@ -19,7 +19,7 @@ impl Search<'_> {
 
     pub(crate) fn run(word: &Word, text: &str) -> Reply {
         let jira = word.open()?;
-        Search { rest: &jira, text }.found()
+        Search { rest: jira, text }.found()
     }
 
     fn found(&self) -> Reply {

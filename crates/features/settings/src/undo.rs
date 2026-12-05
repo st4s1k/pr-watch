@@ -3,6 +3,8 @@ use std::fs;
 use std::hash::{Hash, Hasher};
 use std::time::UNIX_EPOCH;
 
+use prw_core::account::Account;
+use prw_core::git::Git;
 use prw_core::statedir::StateDir;
 use prw_core::{clock, log};
 use serde_json::{json, Value};
@@ -84,7 +86,7 @@ impl<'a> Undo<'a> {
         (only(&one, &two), only(&two, &one))
     }
 
-    pub fn preview(&self) -> Value {
+    pub fn preview(&self, git: Option<&dyn Git>) -> Value {
         let (now_text, back_text) = self.files();
         let backup = self.state_dir.config().with_extension("json.bak");
         let previous = back_text
@@ -106,7 +108,7 @@ impl<'a> Undo<'a> {
                 .for_each(|map| map.extend(more.as_object().cloned().unwrap_or_default()));
             all
         };
-        let (errors, back) = validate(&previous, false);
+        let (errors, back) = validate(&previous, git, None);
         if let Some((field, problem)) = errors.iter().next() {
             return with(
                 json!({"changes": [], "why": format!("The version before the last save no longer saves: {field}: {}.", problem.as_str().unwrap_or(""))}),
@@ -145,7 +147,12 @@ impl<'a> Undo<'a> {
         with(json!({"changes": listed, "why": why}))
     }
 
-    pub fn rollback(&self, request: &Value) -> Value {
+    pub fn rollback(
+        &self,
+        request: &Value,
+        git: Option<&dyn Git>,
+        account: Result<&dyn Account, &str>,
+    ) -> Value {
         let (now_text, back_text) = self.files();
         let Some(back) = back_text.as_ref() else {
             return json!({"ok": false, "message": "no previous version to restore"});
@@ -159,7 +166,8 @@ impl<'a> Undo<'a> {
         let Ok(previous) = serde_json::from_slice::<Value>(back) else {
             return json!({"ok": false, "message": "the previous config no longer validates"});
         };
-        let mut result = Apply::of(self.state_dir).apply(&previous, false, false, Some(UNDO_BY));
+        let mut result =
+            Apply::of(self.state_dir).apply(&previous, false, false, Some(UNDO_BY), git, account);
         let said = if result["ok"] == json!(true) {
             "previous config restored"
         } else {

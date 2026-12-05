@@ -159,6 +159,12 @@ impl Programs for HostPrograms {
         std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0000_0208);
         command.spawn()
     }
+
+    fn ps(&self, args: &[String]) -> Result<String, Failed> {
+        let mut command = Command::new("ps");
+        command.args(args);
+        process::run(command, "ps", LOOK).map(|reply| reply.out)
+    }
 }
 
 pub fn find(name: &str) -> Option<PathBuf> {

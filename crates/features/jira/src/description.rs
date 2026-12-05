@@ -14,7 +14,7 @@ pub(crate) struct Description<'a> {
 impl Description<'_> {
     pub(crate) fn get(word: &Word, key: &str, file: &str) -> Reply {
         let jira = word.open()?;
-        Description { rest: &jira, key }.save(file)
+        Description { rest: jira, key }.save(file)
     }
 
     pub(crate) fn put(word: &Word, key: &str, file: &str) -> Reply {
@@ -30,7 +30,7 @@ impl Description<'_> {
             return Ok(format!("{}\n", Word::pretty(&description)));
         }
         let jira = word.open()?;
-        Description { rest: &jira, key }.replace(&description)
+        Description { rest: jira, key }.replace(&description)
     }
 
     fn save(&self, file: &str) -> Reply {

@@ -1,7 +1,10 @@
 use std::path::{Path, PathBuf};
 
 use prw_core::branches::Branches;
+use prw_core::claudelink::ClaudeLink;
 use prw_core::git::Git;
+use prw_core::jirarest::JiraRest;
+use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
 use prw_core::session::Kind;
@@ -35,12 +38,26 @@ pub struct TicketRun<'a> {
     pub state_dir: &'a StateDir,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
+    pub claude: &'a dyn ClaudeLink,
+    pub notifier: &'a dyn Notifier,
+    pub jira: Option<&'a dyn JiraRest>,
     pub git: Option<&'a dyn Git>,
     pub branches: Option<&'a dyn Branches>,
     pub reads: Option<&'a dyn PrReads>,
 }
 
 impl TicketRun<'_> {
+    pub(crate) fn launcher(&self) -> Launcher<'_> {
+        Launcher::of(
+            self.state_dir,
+            self.sessions,
+            self.programs,
+            self.claude,
+            self.notifier,
+            self.jira,
+        )
+    }
+
     pub fn start(
         &self,
         reg: &Registry,
@@ -108,7 +125,8 @@ impl TicketRun<'_> {
         ticket.move_as((conn, reg), (StepEvent::Read, who), pinned, now)?;
         work.keep(conn, key)?;
         Left::keep_sprint(conn, row);
-        match work.launch_plan(state_dir, self.sessions, self.programs, row, false) {
+        let launcher = self.launcher();
+        match work.launch_plan(&launcher, state_dir, row, false) {
             Ok(said) => {
                 log::action(&format!("tickets: {key} started in {}", work.repo));
                 Ok(said)
@@ -144,7 +162,8 @@ impl TicketRun<'_> {
             return Ok(format!("{key}: session {} goes on", session.id));
         }
         let work = self.work_for(conn, key, row)?;
-        Ok(work.launch_plan(state_dir, self.sessions, self.programs, row, true)?)
+        let launcher = self.launcher();
+        Ok(work.launch_plan(&launcher, state_dir, row, true)?)
     }
 
     fn work_for(&self, conn: &mut Connection, key: &str, row: &Value) -> Result<Work, Error> {
@@ -173,7 +192,15 @@ impl TicketRun<'_> {
             .ok_or_else(|| Error::NotAmongYours(key.to_string()))?;
         let work = self.work_for(conn, key, row)?;
         let at_plan = Ticket::of(conn, key).step() == Some(Step::Plan);
-        Ok(work.launch_plan(state_dir, self.sessions, self.programs, row, at_plan)?)
+        let launcher = Launcher::of(
+            state_dir,
+            self.sessions,
+            self.programs,
+            self.claude,
+            self.notifier,
+            self.jira,
+        );
+        Ok(work.launch_plan(&launcher, state_dir, row, at_plan)?)
     }
 
     pub(crate) fn go_on(
@@ -184,14 +211,27 @@ impl TicketRun<'_> {
         text: &str,
     ) -> Result<(), Error> {
         let state_dir = self.state_dir;
-        let launcher = Launcher::of(state_dir, self.sessions, self.programs);
         let git = self.git.ok_or(&GitError::NoGit);
         if session.has_conversation(Path::new(&session.folder)) {
             if session.kind == Kind::Build && ticket.is_working() {
                 let text = Ticket::with_base_line(state_dir, conn, self.git, &session.key, text);
-                return Ok(session.go_on(&launcher, git, &text)?);
+                return Ok(session.go_on(
+                    state_dir,
+                    self.sessions,
+                    self.programs,
+                    self.jira,
+                    git,
+                    &text,
+                )?);
             }
-            Ok(session.go_on(&launcher, git, text)?)
+            Ok(session.go_on(
+                state_dir,
+                self.sessions,
+                self.programs,
+                self.jira,
+                git,
+                text,
+            )?)
         } else {
             self.fresh_plan(conn, ticket.key()).map(drop)
         }
@@ -212,7 +252,7 @@ impl TicketRun<'_> {
             .sessions(conn)
             .iter()
             .filter_map(|session| {
-                End::of(self.state_dir, self.sessions, self.programs)
+                End::of(self.state_dir, self.sessions, self.programs, self.jira)
                     .close(conn, session)
                     .ok()
                     .map(|()| session.id.clone())
@@ -265,11 +305,17 @@ impl TicketRun<'_> {
         );
         let input = input.as_str();
         for live in ticket.sessions(conn) {
-            End::of(state_dir, self.sessions, self.programs).close(conn, &live)?;
+            End::of(state_dir, self.sessions, self.programs, self.jira).close(conn, &live)?;
         }
         if session.kind == Kind::Build {
-            Launcher::of(state_dir, self.sessions, self.programs)
-                .resume_with(&session.id, input)?;
+            Launcher::resume_only(
+                state_dir,
+                self.sessions,
+                self.programs,
+                self.jira,
+                &session.id,
+                input,
+            )?;
             return Ok(format!("{key}: building, session {} goes on", session.id));
         }
         let id = self.build_from(&session, input)?;
@@ -292,9 +338,15 @@ impl TicketRun<'_> {
             short: false,
             pass: Pass::Full,
         };
-        let (Started::Started(id) | Started::Has(id)) =
-            Launcher::of(self.state_dir, self.sessions, self.programs)
-                .start_from(&job, &plan.claude)?;
+        let (Started::Started(id) | Started::Has(id)) = Launcher::of(
+            self.state_dir,
+            self.sessions,
+            self.programs,
+            self.claude,
+            self.notifier,
+            self.jira,
+        )
+        .start_from(&job, &plan.claude)?;
         Ok(id)
     }
 
@@ -341,7 +393,10 @@ impl TicketRun<'_> {
             self.sessions.send(&session.host, text)?;
         } else {
             session.go_on(
-                &Launcher::of(self.state_dir, self.sessions, self.programs),
+                self.state_dir,
+                self.sessions,
+                self.programs,
+                self.jira,
                 self.git.ok_or(&GitError::NoGit),
                 text,
             )?;

@@ -2,11 +2,9 @@ use std::collections::HashMap;
 
 use prw_core::branches::Branches;
 use prw_core::git::Git;
-use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
 use prw_core::here::Here;
-use prw_core::notify::HostNotifier;
-use prw_core::programs::HostPrograms;
+use prw_core::notifier::Notifier;
+use prw_core::programs::Programs;
 use prw_core::statedir::StateDir;
 use serde_json::{json, Value};
 
@@ -15,83 +13,67 @@ use crate::auto::Auto;
 use crate::look::{self, Cfg, Look};
 use crate::rebuild::Rebuild;
 use crate::whatsnew::WhatsNew;
-use crate::{Error, How};
-
-struct Found {
-    here: Here,
-    git: Option<GitCli>,
-    github: Option<Github>,
-}
-
-impl Found {
-    fn git_cli() -> Option<GitCli> {
-        GitCli::find().ok()
-    }
-
-    fn as_git(git: Option<&GitCli>) -> Option<&dyn Git> {
-        git.map(|git| git as &dyn Git)
-    }
-
-    fn tools() -> Result<Found, Error> {
-        Ok(Found {
-            here: Here::find()?,
-            git: Found::git_cli(),
-            github: Github::find().ok(),
-        })
-    }
-
-    fn git(&self) -> Option<&dyn Git> {
-        Found::as_git(self.git.as_ref())
-    }
-
-    fn branches(&self) -> Option<&dyn Branches> {
-        self.github.as_ref().map(|github| github as &dyn Branches)
-    }
-
-    fn look<'a>(&'a self, state_dir: &'a StateDir) -> Look<'a> {
-        Look::of(state_dir, &self.here, self.git(), self.branches())
-    }
-
-    fn apply<'a>(&'a self, state_dir: &'a StateDir, how: How) -> Apply<'a> {
-        Apply {
-            state_dir,
-            how,
-            here: &self.here,
-            git: self.git(),
-            branches: self.branches(),
-            programs: &HostPrograms,
-            notifier: &HostNotifier,
-        }
-    }
-
-    fn auto<'a>(&'a self, state_dir: &'a StateDir) -> Auto<'a> {
-        Auto {
-            apply: self.apply(state_dir, How::Auto),
-        }
-    }
-
-    fn rebuild<'a>(&'a self, state_dir: &'a StateDir) -> Option<Rebuild<'a>> {
-        Some(Rebuild {
-            state_dir,
-            here: &self.here,
-            git: self.git()?,
-        })
-    }
-}
+use crate::How;
 
 pub struct Updates<'a> {
     state_dir: &'a StateDir,
+    git: Option<&'a dyn Git>,
+    branches: Option<&'a dyn Branches>,
+    programs: &'a dyn Programs,
+    notifier: &'a dyn Notifier,
 }
 
 impl<'a> Updates<'a> {
-    pub fn of(state_dir: &'a StateDir) -> Updates<'a> {
-        Updates { state_dir }
+    pub fn of(
+        state_dir: &'a StateDir,
+        git: Option<&'a dyn Git>,
+        branches: Option<&'a dyn Branches>,
+        programs: &'a dyn Programs,
+        notifier: &'a dyn Notifier,
+    ) -> Updates<'a> {
+        Updates {
+            state_dir,
+            git,
+            branches,
+            programs,
+            notifier,
+        }
+    }
+
+    fn look<'b>(&'b self, here: &'b Here) -> Look<'b> {
+        Look::of(self.state_dir, here, self.git, self.branches)
+    }
+
+    fn apply_with<'b>(&'b self, here: &'b Here, how: How) -> Apply<'b> {
+        Apply {
+            state_dir: self.state_dir,
+            how,
+            here,
+            git: self.git,
+            branches: self.branches,
+            programs: self.programs,
+            notifier: self.notifier,
+        }
+    }
+
+    fn auto_with<'b>(&'b self, here: &'b Here) -> Auto<'b> {
+        Auto {
+            apply: self.apply_with(here, How::Auto),
+        }
+    }
+
+    fn rebuild<'b>(&'b self, here: &'b Here) -> Option<Rebuild<'b>> {
+        Some(Rebuild {
+            state_dir: self.state_dir,
+            here,
+            git: self.git?,
+        })
     }
 
     pub fn status(&self) -> Value {
-        match Found::tools() {
-            Ok(found) => found.look(self.state_dir).status(),
-            Err(why) => Look::shown(self.state_dir, &Cfg::of(self.state_dir), Err(why)),
+        match Here::find() {
+            Ok(here) => self.look(&here).status(),
+            Err(why) => Look::shown(self.state_dir, &Cfg::of(self.state_dir), Err(why.into())),
         }
     }
 
@@ -104,8 +86,8 @@ impl<'a> Updates<'a> {
     }
 
     pub fn look_now(&self) -> Value {
-        match Found::tools() {
-            Ok(found) => found.look(self.state_dir).look_now(),
+        match Here::find() {
+            Ok(here) => self.look(&here).look_now(),
             Err(why) => {
                 json!({"ok": false, "message": look::cut(&why), "install": false, "notNow": null, "update": self.status()})
             }
@@ -113,36 +95,32 @@ impl<'a> Updates<'a> {
     }
 
     pub fn apply(&self, how: How) -> Value {
-        match Found::tools() {
-            Ok(found) => found.apply(self.state_dir, how).run(),
+        match Here::find() {
+            Ok(here) => self.apply_with(&here, how).run(),
             Err(why) => Apply::failed(why.to_string()),
         }
     }
 
     pub fn merge_installed(&self) -> Value {
-        let git = Found::git_cli();
-        Apply::merge_installed(self.state_dir, Found::as_git(git.as_ref()))
+        Apply::merge_installed(self.state_dir, self.git)
     }
 
     pub fn auto(&self) -> Value {
-        match Found::tools() {
-            Ok(found) => found.auto(self.state_dir).run(),
-            Err(why) => Auto::unable(&Cfg::of(self.state_dir), &why),
+        match Here::find() {
+            Ok(here) => self.auto_with(&here).run(),
+            Err(why) => Auto::unable(&Cfg::of(self.state_dir), &why.into()),
         }
     }
 
     pub fn tick(&self) -> bool {
-        Found::tools().is_ok_and(|found| {
-            found.auto(self.state_dir).tick()
-                || found
-                    .rebuild(self.state_dir)
-                    .is_some_and(|rebuild| rebuild.run())
+        Here::find().is_ok_and(|here| {
+            self.auto_with(&here).tick() || self.rebuild(&here).is_some_and(|rebuild| rebuild.run())
         })
     }
 
-    pub fn whats_new(query: &HashMap<String, String>) -> Value {
-        match Found::tools() {
-            Ok(found) => WhatsNew::answer(query, &found.here, found.git()),
+    pub fn whats_new(query: &HashMap<String, String>, git: Option<&dyn Git>) -> Value {
+        match Here::find() {
+            Ok(here) => WhatsNew::answer(query, &here, git),
             Err(why) => WhatsNew::refused(why.to_string()),
         }
     }

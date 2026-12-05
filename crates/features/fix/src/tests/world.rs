@@ -1,11 +1,15 @@
 use std::path::PathBuf;
 
 use prw_core::branches::MockBranches;
+use prw_core::claudelink::MockClaudeLink;
 use prw_core::config::Settings;
 use prw_core::git::MockGit;
 use prw_core::keep;
+use prw_core::notifier::MockNotifier;
+use prw_core::programs::MockPrograms;
 use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;
+use prw_core::sessions::MockSessions;
 use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
@@ -54,6 +58,10 @@ pub(crate) struct Mocks {
     pub reads: MockPrReads,
     pub writes: MockPrWrites,
     pub branches: MockBranches,
+    pub sessions: MockSessions,
+    pub programs: MockPrograms,
+    pub claude: MockClaudeLink,
+    pub notifier: MockNotifier,
 }
 
 impl Mocks {
@@ -64,6 +72,11 @@ impl Mocks {
             reads: &self.reads,
             writes: &self.writes,
             branches: &self.branches,
+            sessions: &self.sessions,
+            programs: &self.programs,
+            claude: &self.claude,
+            notifier: &self.notifier,
+            jira: None,
         }
     }
 }

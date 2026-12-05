@@ -1,6 +1,8 @@
 use super::*;
 use crate::question::NewQuestion;
 use mockall::predicate::{eq, function};
+use prw_core::claudelink::MockClaudeLink;
+use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::session::Kind;
 use prw_core::sessions::MockSessions;
@@ -111,10 +113,15 @@ fn an_answer_to_a_question_for_others_goes_to_the_session_and_becomes_a_decision
         )
         .returning(|_, _| Ok(()));
     let programs = MockPrograms::new();
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
     let run = TicketRun {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
         git: None,
         branches: None,
         reads: None,

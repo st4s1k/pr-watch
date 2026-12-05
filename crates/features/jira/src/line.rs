@@ -125,7 +125,7 @@ impl<'a> Line<'a> {
         let jira = word.open()?;
         let conn = store::open(&word.state_dir().db()).map_err(usage)?;
         let line = Line {
-            tracker: &JiraTracker::of(&jira),
+            tracker: &JiraTracker::of(jira),
             conn: &conn,
             key,
             section,

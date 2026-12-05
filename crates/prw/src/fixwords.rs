@@ -1,9 +1,5 @@
 use prw_core::action::{Fix, Parsed, Word};
-use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
 use prw_core::prkey::PrKey;
-use prw_core::programs::HostPrograms;
-use prw_core::session::sessionhost::SessionHost;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, usage, Args, Reply};
 use prw_fix::claim::Claim;
@@ -34,8 +30,9 @@ impl FixWords<'_> {
         let mut conn = self.app.open()?;
         let mut ctx = self.app.ctx(&mut conn);
         let state_dir = self.app.state_dir();
-        let host = SessionHost::new(state_dir);
-        let pass_close = prw_reviews::Close::of(state_dir, &host, &HostPrograms);
+        let adapters = self.app.adapters();
+        let pass_close =
+            prw_reviews::Close::of(state_dir, adapters.sessions(), adapters.programs());
         let said = said?;
         if let Fix::Ack { pr, .. } | Fix::Settled { pr, .. } | Fix::Claim(pr) = &said {
             taken::Taken(pr).refuse_yours(&ctx)?;
@@ -52,46 +49,47 @@ impl FixWords<'_> {
             Fix::YourCall { pr, id, why } => {
                 Comments::your_call(&mut ctx, state_dir, &pr, id, why, args.flag("--reply"))
             }
-            Fix::Change { pr, what } => Hand::change(
-                &mut ctx,
+            Fix::Change { pr, what } => Hand {
                 state_dir,
+                sessions: adapters.sessions(),
+            }
+            .change(
+                &mut ctx,
                 &pr,
                 what,
                 args.flag("--why"),
                 args.flag("--finding"),
                 &std::env::var("PR_WATCH_BACKGROUND").unwrap_or_else(|_| "a terminal".into()),
             ),
-            Fix::Claim(pr) => Claim::take(&mut ctx, &pr),
+            Fix::Claim(pr) => Claim::take(&mut ctx, &pr, adapters.git()),
             Fix::Unclaim(pr) => Claim::give_back(&mut ctx, &pr),
             Fix::NetFailed { pr, step, error } => Report::net_failed(&mut ctx, &pr, step, error),
             Fix::PostReplies(pr) => {
-                let github = Github::find().map_err(usage)?;
-                let post = Post::of(&github, &github);
+                let post = Post::of(
+                    adapters.writes_or().map_err(usage)?,
+                    adapters.reads_or().map_err(usage)?,
+                );
                 Report::post_replies(&mut ctx, state_dir, &pr, post)
             }
             Fix::Waiting(pr) => Self::waiting(&ctx, state_dir, &pr.to_string()),
-            Fix::Threads(pr) => {
-                let github = Github::find().map_err(|e| refused(e.to_string()))?;
-                SessionWords::new(
-                    state_dir,
-                    &github,
-                    &github,
-                    &github,
-                    None,
-                    &HostPrograms,
-                    &pass_close,
-                )
-                .threads(&self.app.watched(pr.repo())?, &pr)
-            }
+            Fix::Threads(pr) => SessionWords::new(
+                state_dir,
+                adapters.reads_or().map_err(refused)?,
+                adapters.writes_or().map_err(refused)?,
+                adapters.branches_or().map_err(refused)?,
+                None,
+                adapters.programs(),
+                &pass_close,
+            )
+            .threads(&self.app.watched(pr.repo())?, &pr),
             Fix::Resolve { repo, thread } => {
-                let github = Github::find().map_err(|e| refused(e.to_string()))?;
                 let said = SessionWords::new(
                     state_dir,
-                    &github,
-                    &github,
-                    &github,
+                    adapters.reads_or().map_err(refused)?,
+                    adapters.writes_or().map_err(refused)?,
+                    adapters.branches_or().map_err(refused)?,
                     None,
-                    &HostPrograms,
+                    adapters.programs(),
                     &pass_close,
                 )
                 .resolve(&self.app.watched(repo)?, thread)?;
@@ -124,14 +122,14 @@ impl FixWords<'_> {
         };
         let outcome = Outcome::parse(outcome)?;
         let message = args.flag("--message-file").map(Reword::read).transpose()?;
-        let git = GitCli::find().map_err(usage)?;
+        let git = self.app.adapters().git_or().map_err(usage)?;
         let close = Close {
             outcome,
             why,
             reply: args.flag("--reply"),
             message: message.as_deref(),
             place,
-            git: &git,
+            git,
         };
         close.settle(ctx, self.app.state_dir(), pr, ids)
     }

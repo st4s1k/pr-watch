@@ -134,6 +134,8 @@ fn a_review_pass_whose_session_closed_before_beginning_ends_stopped_not_done() {
         &mut ctx,
         &state_dir,
         &prw_core::sessions::MockSessions::new(),
+        &prw_core::programs::MockPrograms::new(),
+        None,
     )
     .unwrap();
 
@@ -168,6 +170,8 @@ fn a_review_pass_whose_session_ended_after_working_still_ends_done() {
         &mut ctx,
         &state_dir,
         &prw_core::sessions::MockSessions::new(),
+        &prw_core::programs::MockPrograms::new(),
+        None,
     )
     .unwrap();
 

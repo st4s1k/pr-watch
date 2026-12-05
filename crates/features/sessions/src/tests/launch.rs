@@ -1,5 +1,7 @@
 use super::*;
 use crate::options::Pass;
+use prw_core::claudelink::MockClaudeLink;
+use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
 
@@ -20,8 +22,15 @@ fn a_review_adds_the_tickets_folder_when_it_exists() {
 fn every_kind_reads_the_folder_of_each_skill_it_lists_and_a_fix_session_a_few_more() {
     let state = StateDir::new("/s");
     for kind in Kind::ALL {
-        let folders = Launcher::of(&state, &MockSessions::new(), &MockPrograms::new())
-            .read_folders(kind, false);
+        let folders = Launcher::of(
+            &state,
+            &MockSessions::new(),
+            &MockPrograms::new(),
+            &MockClaudeLink::new(),
+            &MockNotifier::new(),
+            None,
+        )
+        .read_folders(kind, false);
         for skill in prw_guard::spec(kind).skills {
             assert!(
                 folders.contains(&format!("~/.claude/skills/{skill}")),
@@ -33,8 +42,15 @@ fn every_kind_reads_the_folder_of_each_skill_it_lists_and_a_fix_session_a_few_mo
             );
         }
     }
-    let fix = Launcher::of(&state, &MockSessions::new(), &MockPrograms::new())
-        .read_folders(Kind::Fix, false);
+    let fix = Launcher::of(
+        &state,
+        &MockSessions::new(),
+        &MockPrograms::new(),
+        &MockClaudeLink::new(),
+        &MockNotifier::new(),
+        None,
+    )
+    .read_folders(Kind::Fix, false);
     for extra in [
         "/s/skills/prw-pr-implement/references",
         "~/.claude/skills/code-style-rules",
@@ -43,24 +59,43 @@ fn every_kind_reads_the_folder_of_each_skill_it_lists_and_a_fix_session_a_few_mo
         assert!(fix.contains(&extra.to_string()), "{extra}");
     }
     assert_eq!(
-        Launcher::of(&state, &MockSessions::new(), &MockPrograms::new())
-            .read_folders(Kind::Build, true),
+        Launcher::of(
+            &state,
+            &MockSessions::new(),
+            &MockPrograms::new(),
+            &MockClaudeLink::new(),
+            &MockNotifier::new(),
+            None,
+        )
+        .read_folders(Kind::Build, true),
         ["~/.claude/skills", "/s/skills", "/s/session-skills"]
     );
-    assert!(
-        !Launcher::of(&state, &MockSessions::new(), &MockPrograms::new())
-            .read_folders(Kind::Review, false)
-            .iter()
-            .any(|folder| folder == "~/.claude" || folder.ends_with("skills"))
-    );
+    assert!(!Launcher::of(
+        &state,
+        &MockSessions::new(),
+        &MockPrograms::new(),
+        &MockClaudeLink::new(),
+        &MockNotifier::new(),
+        None,
+    )
+    .read_folders(Kind::Review, false)
+    .iter()
+    .any(|folder| folder == "~/.claude" || folder.ends_with("skills")));
 }
 
 #[test]
 fn a_session_reads_the_plugin_folder_of_the_session_only_skills_it_lists() {
     let state = StateDir::new("/s");
     let plugin = state.session_skills().display().to_string();
-    let review = Launcher::of(&state, &MockSessions::new(), &MockPrograms::new())
-        .read_folders(Kind::Review, false);
+    let review = Launcher::of(
+        &state,
+        &MockSessions::new(),
+        &MockPrograms::new(),
+        &MockClaudeLink::new(),
+        &MockNotifier::new(),
+        None,
+    )
+    .read_folders(Kind::Review, false);
     for skill in prw_guard::spec(Kind::Review).skills {
         let own = format!("{plugin}/skills/{skill}");
         assert_eq!(
@@ -105,12 +140,15 @@ fn a_session_s_environment_names_its_kind() {
         short: false,
         pass: Pass::Full,
     };
-    let env = Launcher::of(&state, &MockSessions::new(), &MockPrograms::new()).environment(
-        Path::new("/bin/prw"),
-        &job,
-        Kind::Review,
-        "id",
-    );
+    let env = Launcher::of(
+        &state,
+        &MockSessions::new(),
+        &MockPrograms::new(),
+        &MockClaudeLink::new(),
+        &MockNotifier::new(),
+        None,
+    )
+    .environment(Path::new("/bin/prw"), &job, Kind::Review, "id");
     assert!(env.contains(&("PRW_SESSION_KIND".to_string(), "review".to_string())));
 }
 
@@ -120,8 +158,13 @@ fn a_launch_whose_plugin_folder_lacks_its_first_skill_fails_and_starts_no_sessio
     std::fs::create_dir_all(&dir).unwrap();
     let state = StateDir::new(dir.to_str().unwrap());
     let session = Record::default();
-    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
-    let launcher = Launcher::of(&state, &sessions, &programs);
+    let (sessions, programs, claude, notifier) = (
+        MockSessions::new(),
+        MockPrograms::new(),
+        MockClaudeLink::new(),
+        MockNotifier::new(),
+    );
+    let launcher = Launcher::of(&state, &sessions, &programs, &claude, &notifier, None);
     let missing = launcher.first_skill_loads(Kind::Fix, &session);
     assert!(matches!(missing, Err(Error::SkillMissing(name)) if name == "prw:prw-pr-fix"));
     let skill = state.session_skills().join("skills/prw-pr-fix");
@@ -149,12 +192,15 @@ fn settings_of(kind: Kind, ticket: &'static str, pr: &'static str) -> Value {
     let state = StateDir::new("/no/such/state");
     let job = job_of(kind, ticket, pr);
     let options = Options::of(&job, &state, "orders-chat");
-    Launcher::of(&state, &MockSessions::new(), &MockPrograms::new()).settings_json(
-        Path::new("/bin/prw"),
-        &options,
-        &job,
-        "orders-chat",
+    Launcher::of(
+        &state,
+        &MockSessions::new(),
+        &MockPrograms::new(),
+        &MockClaudeLink::new(),
+        &MockNotifier::new(),
+        None,
     )
+    .settings_json(Path::new("/bin/prw"), &options, &job, "orders-chat")
 }
 
 #[test]
@@ -206,12 +252,15 @@ fn chat_launch_keeps_the_event_hooks_and_the_mark() {
         .contains("event orders-chat approval"));
     let state = StateDir::new("/no/such/state");
     let job = job_of(Kind::Chat, "", "");
-    let env = Launcher::of(&state, &MockSessions::new(), &MockPrograms::new()).environment(
-        Path::new("/bin/prw"),
-        &job,
-        Kind::Chat,
-        "orders-chat",
-    );
+    let env = Launcher::of(
+        &state,
+        &MockSessions::new(),
+        &MockPrograms::new(),
+        &MockClaudeLink::new(),
+        &MockNotifier::new(),
+        None,
+    )
+    .environment(Path::new("/bin/prw"), &job, Kind::Chat, "orders-chat");
     assert!(env.contains(&("PR_WATCH_BACKGROUND".to_string(), "orders-chat".to_string())));
 }
 

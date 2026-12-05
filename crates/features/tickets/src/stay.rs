@@ -1,4 +1,5 @@
 use prw_core::config::Settings;
+use prw_core::jirarest::JiraRest;
 use prw_core::log;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
@@ -14,6 +15,7 @@ pub struct Stay<'a> {
     pub state_dir: &'a StateDir,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
+    pub jira: Option<&'a dyn JiraRest>,
     pub now: i64,
 }
 
@@ -43,11 +45,12 @@ impl Stay<'_> {
                 continue;
             }
             for session in Ticket::of(conn, &key).sessions(conn) {
-                let line =
-                    match End::of(state_dir, self.sessions, self.programs).close(conn, &session) {
-                        Ok(()) => format!("{key}: its PR merged: session {} ended", session.id),
-                        Err(why) => format!("{key}: session {} did not end: {why}", session.id),
-                    };
+                let line = match End::of(state_dir, self.sessions, self.programs, self.jira)
+                    .close(conn, &session)
+                {
+                    Ok(()) => format!("{key}: its PR merged: session {} ended", session.id),
+                    Err(why) => format!("{key}: session {} did not end: {why}", session.id),
+                };
                 log::action(&line);
                 lines.push(line);
             }

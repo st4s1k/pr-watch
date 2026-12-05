@@ -1,13 +1,16 @@
+use prw_core::branches::Branches;
 use prw_core::check::Round;
+use prw_core::claudelink::ClaudeLink;
 use prw_core::config::Settings;
-use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
+use prw_core::git::Git;
+use prw_core::jirarest::JiraRest;
+use prw_core::notifier::Notifier;
 use prw_core::prkey::PrKey;
-use prw_core::programs::HostPrograms;
+use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
-use prw_core::session::sessionhost::SessionHost;
 use prw_core::session::Kind;
+use prw_core::sessions::Sessions;
 use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
 use prw_core::table::Who;
@@ -25,17 +28,24 @@ use prw_sessions::owner::Owner;
 
 use crate::Error;
 
+pub struct CheckParts<'a> {
+    pub git: Option<&'a dyn Git>,
+    pub branches: Option<&'a dyn Branches>,
+    pub sessions: &'a dyn Sessions,
+    pub programs: &'a dyn Programs,
+    pub claude: &'a dyn ClaudeLink,
+    pub notifier: &'a dyn Notifier,
+    pub jira: Option<&'a dyn JiraRest>,
+}
+
 pub struct Checks<'a> {
     reads: &'a dyn PrReads,
     writes: &'a dyn PrWrites,
 }
 
 impl<'a> Checks<'a> {
-    pub fn of(github: &'a Github) -> Checks<'a> {
-        Checks {
-            reads: github,
-            writes: github,
-        }
+    pub fn of(reads: &'a dyn PrReads, writes: &'a dyn PrWrites) -> Checks<'a> {
+        Checks { reads, writes }
     }
 
     fn repo_of(state_dir: &StateDir, key: &str) -> Option<Repo> {
@@ -143,10 +153,20 @@ impl<'a> Checks<'a> {
         Ok(())
     }
 
-    pub fn press(ctx: &mut Ctx, pr: &PrKey, check: &str) -> (bool, String) {
-        match Github::find() {
-            Ok(github) => Checks::of(&github).rerun_one(ctx, pr, check),
-            Err(why) => (false, format!("{}: {check} not re-run: {why}", pr.shown())),
+    pub fn press(
+        ctx: &mut Ctx,
+        pr: &PrKey,
+        check: &str,
+        reads: Option<&dyn PrReads>,
+        writes: Result<&dyn PrWrites, &str>,
+    ) -> (bool, String) {
+        match (reads, writes) {
+            (Some(reads), Ok(writes)) => Checks::of(reads, writes).rerun_one(ctx, pr, check),
+            (_, Err(why)) => (false, format!("{}: {check} not re-run: {why}", pr.shown())),
+            (None, Ok(_)) => (
+                false,
+                format!("{}: {check} not re-run: gh not found", pr.shown()),
+            ),
         }
     }
 
@@ -212,19 +232,24 @@ impl<'a> Checks<'a> {
         )
     }
 
-    pub fn sessions(ctx: &mut Ctx) -> Result<(), Failure> {
+    pub fn sessions(ctx: &mut Ctx, parts: &CheckParts) -> Result<(), Failure> {
         for key in PullRequest::open_keys(ctx)? {
-            CheckSession { key: &key }.start(ctx)?;
+            CheckSession { key: &key }.start(ctx, parts)?;
         }
         Ok(())
     }
 
-    fn start(ctx: &mut Ctx, key: &str, picture: &Picture) -> Result<String, Error> {
+    fn start(
+        ctx: &mut Ctx,
+        key: &str,
+        picture: &Picture,
+        parts: &CheckParts,
+    ) -> Result<String, Error> {
         let pr_key = key.parse::<PrKey>()?;
         let (repo, number) = (pr_key.repo(), pr_key.number());
-        let git = GitCli::find().map_err(usage)?;
-        let github = Github::find()?;
-        let folder = Checkout::of(ctx.state_dir, &git, &github).run(ctx, &pr_key)?;
+        let git = parts.git.ok_or_else(|| usage("git is not installed"))?;
+        let branches = parts.branches.ok_or_else(|| usage("gh is not installed"))?;
+        let folder = Checkout::of(ctx.state_dir, git, branches).run(ctx, &pr_key)?;
         let (number, text) = (number.to_string(), Self::brief(&pr_key));
         let job = Job {
             kind: Kind::Check,
@@ -238,8 +263,11 @@ impl<'a> Checks<'a> {
         };
         match Launcher::of(
             ctx.state_dir,
-            &SessionHost::new(ctx.state_dir),
-            &HostPrograms,
+            parts.sessions,
+            parts.programs,
+            parts.claude,
+            parts.notifier,
+            parts.jira,
         )
         .start(&job)?
         {
@@ -270,14 +298,18 @@ pub struct CheckSession<'a> {
 }
 
 impl CheckSession<'_> {
-    fn start(&self, ctx: &mut Ctx) -> Result<(), Failure> {
-        if let Some(said) = self.begin(ctx)? {
+    fn start(&self, ctx: &mut Ctx, parts: &CheckParts) -> Result<(), Failure> {
+        if let Some(said) = self.begin(ctx, parts)? {
             log::action(&format!("{}: {}", self.key, said.unwrap_or_else(|why| why)));
         }
         Ok(())
     }
 
-    fn begin(&self, ctx: &mut Ctx) -> Result<Option<Result<String, String>>, Failure> {
+    fn begin(
+        &self,
+        ctx: &mut Ctx,
+        parts: &CheckParts,
+    ) -> Result<Option<Result<String, String>>, Failure> {
         let key = self.key;
         let Some(kept) = PullRequest::read(ctx, key)?
             .filter(PullRequest::is_checking)
@@ -286,18 +318,18 @@ impl CheckSession<'_> {
             return Ok(None);
         };
         let picture = ctx.picture(key)?;
-        if let Some(claim) =
-            Owner::of(key, &picture.ticket, &picture.branch).held(ctx.conn, ctx.state_dir)
+        if let Some(claim) = Owner::of(key, &picture.ticket, &picture.branch, parts.git)
+            .held(ctx.conn, ctx.state_dir)
         {
             return Ok(Some(Err(format!("left alone: {claim}"))));
         }
-        Ok(Some(match Checks::start(ctx, key, &picture) {
+        Ok(Some(match Checks::start(ctx, key, &picture, parts) {
             Ok(said) => Ok(said),
             Err(why) => Err(format!("no check session ({}): {why}", kept.job)),
         }))
     }
 
-    pub fn again(&self, ctx: &mut Ctx) -> (bool, String) {
+    pub fn again(&self, ctx: &mut Ctx, parts: &CheckParts) -> (bool, String) {
         let key = self.key;
         let toast = key
             .parse::<PrKey>()
@@ -313,7 +345,7 @@ impl CheckSession<'_> {
         }
         let moved = PullRequest::load(ctx, key)
             .and_then(|pr| pr.check_again(ctx, Who::You, "Try the fix again"))
-            .and_then(|_| self.begin(ctx));
+            .and_then(|_| self.begin(ctx, parts));
         match moved {
             Ok(Some(Ok(_))) => (true, format!("{toast}: the check session tries again")),
             Ok(Some(Err(why))) => (

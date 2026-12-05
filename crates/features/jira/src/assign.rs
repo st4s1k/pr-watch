@@ -1,4 +1,4 @@
-use prw_core::jira::Jira;
+use prw_core::jirarest::JiraRest;
 use prw_core::wire::{refused, Failure, Reply};
 use serde_json::json;
 
@@ -12,7 +12,7 @@ pub(crate) struct Assign<'a> {
 impl Assign<'_> {
     pub(crate) fn run(self, word: &Word) -> Reply {
         let jira = word.open()?;
-        let (id, name) = self.account(&jira)?;
+        let (id, name) = self.account(jira)?;
         jira.put(
             &format!("/rest/api/3/issue/{}/assignee", self.key),
             &json!({ "accountId": id }),
@@ -21,7 +21,7 @@ impl Assign<'_> {
         Ok(format!("{} assignee: {name}\n", self.key))
     }
 
-    fn account(&self, jira: &Jira) -> Result<(String, String), Failure> {
+    fn account(&self, jira: &dyn JiraRest) -> Result<(String, String), Failure> {
         if self.who == "me" {
             let me = jira.get("/rest/api/3/myself").map_err(failure)?;
             let field = |name: &str| me[name].as_str().unwrap_or_default().to_string();

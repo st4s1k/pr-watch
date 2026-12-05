@@ -213,12 +213,12 @@ impl<'a> ConfigFile<'a> {
         })
     }
 
-    pub fn answer(&self) -> Value {
+    pub fn answer(&self, git: Option<&dyn prw_core::git::Git>) -> Value {
         let (broke, raw) = (self.broken(), self.read_raw().ok().flatten());
         let file = self.state_dir.config();
         let errors = raw.as_ref().map_or_else(
             || json!({}),
-            |raw| Value::Object(crate::check::validate(raw, false).0),
+            |raw| Value::Object(crate::check::validate(raw, git, None).0),
         );
         json!({
             "config": raw.as_ref().map(Self::moved), "broken": broke, "path": file,

@@ -223,7 +223,9 @@ fn an_open_pr_of_yours_moves_a_working_ticket_to_pr() {
 
 mod reads {
     use super::*;
+    use prw_core::claudelink::MockClaudeLink;
     use prw_core::door::Call;
+    use prw_core::notifier::MockNotifier;
     use prw_core::programs::MockPrograms;
     use prw_core::sessions::MockSessions;
     use prw_core::state::table_of;
@@ -277,10 +279,15 @@ mod reads {
         go(&mut conn, &reg, "API-6206", &["plan"]);
         let sessions = MockSessions::new();
         let programs = MockPrograms::new();
+        let claude = MockClaudeLink::new();
+        let notifier = MockNotifier::new();
         let flow = Flow {
             state_dir: &state_dir,
             sessions: &sessions,
             programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
             git: None,
             branches: None,
             reads: None,
@@ -393,10 +400,15 @@ mod reads {
         let refs: Vec<&Value> = rows.iter().collect();
         let sessions = MockSessions::new();
         let programs = MockPrograms::new();
+        let claude = MockClaudeLink::new();
+        let notifier = MockNotifier::new();
         let flow = Flow {
             state_dir: &state_dir,
             sessions: &sessions,
             programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
             git: None,
             branches: None,
             reads: None,

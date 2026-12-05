@@ -11,7 +11,11 @@ fn a_look_refused_here_leaves_the_saved_status_as_it_was() {
     Saved(&world.state_dir).write(&before);
     std::env::set_var("PRW_RELEASE_DIR", "/prw-no-such-release-folder");
 
-    let said = Updates::of(&world.state_dir).look_now();
+    let (programs, notifier) = (
+        prw_core::programs::MockPrograms::new(),
+        prw_core::notifier::MockNotifier::new(),
+    );
+    let said = Updates::of(&world.state_dir, None, None, &programs, &notifier).look_now();
 
     assert_eq!(said["ok"], false);
     assert!(said["message"]

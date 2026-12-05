@@ -1,8 +1,11 @@
 use std::collections::BTreeSet;
 
 use prw_core::branches::Branches;
+use prw_core::claudelink::ClaudeLink;
 use prw_core::config::Settings;
 use prw_core::git::Git;
+use prw_core::jirarest::JiraRest;
+use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
@@ -62,6 +65,9 @@ pub struct Parts<'a> {
     pub state_dir: &'a StateDir,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
+    pub claude: &'a dyn ClaudeLink,
+    pub notifier: &'a dyn Notifier,
+    pub jira: Option<&'a dyn JiraRest>,
     pub git: Option<&'a dyn Git>,
     pub branches: Option<&'a dyn Branches>,
 }
@@ -127,7 +133,7 @@ impl Parts<'_> {
             if why.is_empty() {
                 continue;
             }
-            if End::of(self.state_dir, self.sessions, self.programs)
+            if End::of(self.state_dir, self.sessions, self.programs, self.jira)
                 .close(conn, &session)
                 .is_ok()
             {
@@ -185,7 +191,16 @@ impl Parts<'_> {
             short: false,
             pass: Pass::Full,
         };
-        match Launcher::of(state_dir, self.sessions, self.programs).start(&job) {
+        match Launcher::of(
+            state_dir,
+            self.sessions,
+            self.programs,
+            self.claude,
+            self.notifier,
+            self.jira,
+        )
+        .start(&job)
+        {
             Ok(launch::Started::Started(id)) => {
                 Self::keep_it(
                     conn,

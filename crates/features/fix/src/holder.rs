@@ -1,6 +1,7 @@
 use prw_core::check::Round;
 use prw_core::claimed;
-use prw_core::claudecli::ClaudeCli;
+use prw_core::claudelink::ClaudeLink;
+use prw_core::git::Git;
 use prw_core::keep;
 use prw_core::log;
 use prw_core::statedir::StateDir;
@@ -82,20 +83,21 @@ impl Held<'_> {
         }
     }
 
-    pub(crate) fn mark(round: &mut Round) {
+    pub fn mark(round: &mut Round, git: Option<&dyn Git>) {
         let state_dir = round.state_dir;
         let ctx = &mut Ctx::of(round);
-        if let Err(why) = Self::marked(ctx, state_dir) {
+        if let Err(why) = Self::marked(ctx, state_dir, git) {
             log::action(&format!("fix: {}", why.line));
         }
     }
 
-    fn marked(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
+    fn marked(ctx: &mut Ctx, state_dir: &StateDir, git: Option<&dyn Git>) -> Result<(), Failure> {
         let open = PullRequest::open_keys(ctx)?;
         Claim::clear_gone(ctx.conn, &open)?;
         for key in &open {
             let picture = ctx.picture(key)?;
-            let holder = Owner::of(key, &picture.ticket, &picture.branch).by(ctx.conn, state_dir);
+            let holder =
+                Owner::of(key, &picture.ticket, &picture.branch, git).by(ctx.conn, state_dir);
             match holder {
                 Some(name) => keep::Keep::on(ctx.conn).note_put(autofix::HELD_BY, key, &name)?,
                 None => keep::Keep::on(ctx.conn).note_del(autofix::HELD_BY, key)?,
@@ -126,6 +128,7 @@ impl Held<'_> {
         picture: &Picture,
         open: &Open,
         one: &Listed,
+        link: &dyn ClaudeLink,
     ) {
         if one.waiting {
             return;
@@ -155,7 +158,7 @@ impl Held<'_> {
             key,
             ids: &new,
             one,
-            link: &ClaudeCli,
+            link,
         }
         .send(ctx, &text);
     }
@@ -167,6 +170,7 @@ impl Held<'_> {
         ticket: &str,
         open: &[String],
         one: &Listed,
+        link: &dyn ClaudeLink,
     ) {
         let held = Held {
             conn: ctx.conn,
@@ -198,9 +202,7 @@ impl Held<'_> {
                 return;
             }
         }
-        if let Err(why) =
-            Messenger::of(state_dir, &ClaudeCli).send(one, &Nudge::words(&ids, earliest))
-        {
+        if let Err(why) = Messenger::of(state_dir, link).send(one, &Nudge::words(&ids, earliest)) {
             log::action(&format!("{key}: {} was not reminded: {why}", one.name));
             for (id, _) in due {
                 let _ = keep::Keep::on(ctx.conn).note_del(NUDGED, &format!("{key}/{id}"));

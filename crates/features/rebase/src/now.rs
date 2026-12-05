@@ -1,10 +1,6 @@
 use prw_core::checkouts::{self, Checkouts};
 use prw_core::git;
-use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
 use prw_core::prkey::PrKey;
-use prw_core::programs::HostPrograms;
-use prw_core::statedir::StateDir;
 use prw_core::table::Who;
 use prw_core::wire::Failure;
 use prw_pr::engine::Ctx;
@@ -33,20 +29,19 @@ impl Pressed<'_> {
         (false, json!({"ok": false, "message": message}))
     }
 
-    pub fn press(ctx: &mut Ctx, state_dir: &StateDir, keys: &[&str], ask: bool) -> (bool, Value) {
+    pub fn press(
+        ctx: &mut Ctx,
+        rebases: Result<Rebases<'_>, &str>,
+        keys: &[&str],
+        ask: bool,
+    ) -> (bool, Value) {
         if keys.is_empty() {
             return Self::no_press("which PR?");
         }
-        let git = match GitCli::find() {
-            Ok(git) => git,
-            Err(why) => return Self::no_press(&why.to_string()),
-        };
-        let github = match Github::find() {
-            Ok(github) => github,
-            Err(why) => return Self::no_press(&why.to_string()),
-        };
-        let rebases = Rebases::of(state_dir, &git, &github, &HostPrograms);
-        Self::all(ctx, rebases, keys, ask)
+        match rebases {
+            Ok(rebases) => Self::all(ctx, rebases, keys, ask),
+            Err(why) => Self::no_press(why),
+        }
     }
 
     fn all(ctx: &mut Ctx, rebases: Rebases, keys: &[&str], ask: bool) -> (bool, Value) {

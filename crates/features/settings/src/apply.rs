@@ -1,3 +1,5 @@
+use prw_core::account::Account;
+use prw_core::git::Git;
 use prw_core::statedir::StateDir;
 
 use serde_json::{json, Map, Value};
@@ -66,11 +68,11 @@ impl<'a> Apply<'a> {
             .collect()
     }
 
-    fn phone_errors(&self, clean: &Value) -> Map<String, Value> {
+    fn phone_errors(&self, clean: &Value, git: Option<&dyn Git>) -> Map<String, Value> {
         let Ok(Some(saved)) = self.file().read_raw() else {
             return Map::new();
         };
-        let (_, now) = validate(&saved, false);
+        let (_, now) = validate(&saved, git, None);
         let mut errors: Map<String, Value> = RISKY
             .iter()
             .filter(|key| clean[**key] != now[**key])
@@ -106,12 +108,20 @@ impl<'a> Apply<'a> {
         }
     }
 
-    pub fn apply(&self, raw: &Value, check_only: bool, remote: bool, by: Option<&str>) -> Value {
-        self.run(raw, check_only, remote, by, true)
+    pub fn apply(
+        &self,
+        raw: &Value,
+        check_only: bool,
+        remote: bool,
+        by: Option<&str>,
+        git: Option<&dyn Git>,
+        account: Result<&dyn Account, &str>,
+    ) -> Value {
+        self.run(raw, check_only, remote, by, git, Some(account))
     }
 
-    pub fn keep(&self, raw: &Value, by: &str) -> Value {
-        self.run(raw, false, false, Some(by), false)
+    pub fn keep(&self, raw: &Value, by: &str, git: Option<&dyn Git>) -> Value {
+        self.run(raw, false, false, Some(by), git, None)
     }
 
     fn run(
@@ -120,7 +130,8 @@ impl<'a> Apply<'a> {
         check_only: bool,
         remote: bool,
         by: Option<&str>,
-        github: bool,
+        git: Option<&dyn Git>,
+        account: Option<Result<&dyn Account, &str>>,
     ) -> Value {
         if let Some(why) = self.file().broken().filter(|_| by != Some(UNDO_BY)) {
             return json!({"ok": false, "errors": {"_": format!("{why}: Undo last save, or fix it by hand first")}, "config": raw});
@@ -130,10 +141,10 @@ impl<'a> Apply<'a> {
             Some(saved) => Self::omitted(saved, raw),
             None => raw.clone(),
         };
-        let (found, mut clean) = if github {
-            asked(raw)
+        let (found, mut clean) = if let Some(account) = account {
+            asked(raw, git, account)
         } else {
-            let (errors, clean) = validate(raw, false);
+            let (errors, clean) = validate(raw, git, None);
             (
                 crate::github::Asked {
                     errors,
@@ -144,7 +155,7 @@ impl<'a> Apply<'a> {
         };
         let (mut errors, notes) = (found.errors, found.notes);
         if remote && errors.is_empty() {
-            errors = self.phone_errors(&clean);
+            errors = self.phone_errors(&clean, git);
         }
         if !errors.is_empty() || check_only {
             return json!({"ok": errors.is_empty(), "errors": errors, "notes": notes, "config": clean});

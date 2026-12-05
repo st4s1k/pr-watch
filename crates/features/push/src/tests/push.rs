@@ -1,10 +1,13 @@
 use std::path::PathBuf;
 
+use prw_core::branches::MockBranches;
 use prw_core::footer::Footer;
 use prw_core::git::{Failed, MockGit};
 use prw_core::github::Wrote;
+use prw_core::programs::MockPrograms;
 use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;
+use prw_core::sessions::MockSessions;
 use prw_pr::engine::{PRIVATE, PUSH_NOTE};
 use prw_pr::item::ItemEvent;
 use prw_pr::pr::Pr;
@@ -74,9 +77,18 @@ fn run(
 ) -> Result<(Outcome, Answer), Failure> {
     let job = world.job(KEY);
     let state_dir = world.state_dir.clone();
+    let (sessions, programs, branches) = (
+        MockSessions::new(),
+        MockPrograms::new(),
+        MockBranches::new(),
+    );
     let push = Push {
         git,
+        branches: &branches,
         post: Post { writes, reads },
+        sessions: &sessions,
+        programs: &programs,
+        jira: None,
     };
     push.run(&mut world.ctx(NOW), &state_dir, KEY, &job)
 }
@@ -228,13 +240,21 @@ fn checkout(clean: bool) -> MockGit {
 }
 
 fn held(world: &mut World, git: &MockGit) -> Option<String> {
-    let (writes, reads) = (MockPrWrites::new(), MockPrReads::new());
+    let (writes, reads, branches) = (MockPrWrites::new(), MockPrReads::new(), MockBranches::new());
+    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
     let post = Post {
         writes: &writes,
         reads: &reads,
     };
     let state_dir = world.state_dir.clone();
-    let push = Push { git, post };
+    let push = Push {
+        git,
+        branches: &branches,
+        post,
+        sessions: &sessions,
+        programs: &programs,
+        jira: None,
+    };
     push.held(&mut world.ctx(NOW), &state_dir, KEY).unwrap()
 }
 

@@ -1,6 +1,8 @@
 use super::*;
 use crate::record::{Change, Line};
 use crate::Session;
+use prw_core::claudelink::MockClaudeLink;
+use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
 use prw_core::store;
@@ -98,6 +100,9 @@ fn look_at(w: &mut World, now: i64) -> Vec<Act> {
         &w.dir,
         &MockSessions::new(),
         &MockPrograms::new(),
+        &MockClaudeLink::new(),
+        &MockNotifier::new(),
+        None,
     )
     .look(now)
 }
@@ -142,6 +147,9 @@ fn the_look_comes_only_10_minutes_after_the_message() {
         &w.dir,
         &MockSessions::new(),
         &MockPrograms::new(),
+        &MockClaudeLink::new(),
+        &MockNotifier::new(),
+        None,
     )
     .put_told(&session, told);
     let mut at = |minutes| look_at(&mut w, T0 + minutes * MINUTE);
@@ -167,6 +175,9 @@ fn a_sign_that_went_is_forgotten_and_a_given_up_one_is_not_looked_at_again() {
         &w.dir,
         &MockSessions::new(),
         &MockPrograms::new(),
+        &MockClaudeLink::new(),
+        &MockNotifier::new(),
+        None,
     )
     .put_told(&session, told);
     let acts = look_at(&mut w, T0 + 40 * MINUTE);
@@ -297,6 +308,9 @@ fn a_sign_gets_one_look_and_the_watch_sends_two_messages_a_start() {
         &w.dir,
         &MockSessions::new(),
         &MockPrograms::new(),
+        &MockClaudeLink::new(),
+        &MockNotifier::new(),
+        None,
     )
     .put_told(&session, looked);
     let acts = look_at(&mut w, T0 + 60 * MINUTE);
@@ -331,7 +345,16 @@ fn a_session_you_stopped_telling_gets_no_message() {
 fn a_session_beat_is_kept_under_its_own_id() {
     let mut w = world("session-beat");
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
-    let mut pulse = Pulse::new(&mut w.conn, &w.dir, &sessions, &programs);
+    let (claude, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+    let mut pulse = Pulse::new(
+        &mut w.conn,
+        &w.dir,
+        &sessions,
+        &programs,
+        &claude,
+        &notifier,
+        None,
+    );
     pulse.do_act(Act::SessionBeat("fix-1".into(), 100), 0);
     let kept = keep::Keep::on(&w.conn)
         .note_get(SESSION_BEAT, "fix-1")
@@ -343,7 +366,16 @@ fn a_session_beat_is_kept_under_its_own_id() {
 fn the_later_beat_of_two_sessions_on_one_pr_stays() {
     let mut w = world("beats");
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
-    let mut pulse = Pulse::new(&mut w.conn, &w.dir, &sessions, &programs);
+    let (claude, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+    let mut pulse = Pulse::new(
+        &mut w.conn,
+        &w.dir,
+        &sessions,
+        &programs,
+        &claude,
+        &notifier,
+        None,
+    );
     pulse.do_act(Act::Beat("acme-orders#171".into(), 100), 0);
     pulse.do_act(Act::Beat("acme-orders#171".into(), 50), 0);
     let kept = keep::Keep::on(&w.conn)
@@ -408,6 +440,9 @@ fn the_watch_looks_10_awake_minutes_after_the_message_and_holds_the_session_till
         &w.dir,
         &MockSessions::new(),
         &MockPrograms::new(),
+        &MockClaudeLink::new(),
+        &MockNotifier::new(),
+        None,
     )
     .put_told(&session, told);
     assert!(
@@ -426,6 +461,9 @@ fn the_watch_looks_10_awake_minutes_after_the_message_and_holds_the_session_till
         &w.dir,
         &MockSessions::new(),
         &MockPrograms::new(),
+        &MockClaudeLink::new(),
+        &MockNotifier::new(),
+        None,
     )
     .put_told(&session, looked);
     assert!(
@@ -449,6 +487,9 @@ fn a_look_that_keeps_breaking_lets_the_idle_session_go_at_30_minutes() {
         &w.dir,
         &MockSessions::new(),
         &MockPrograms::new(),
+        &MockClaudeLink::new(),
+        &MockNotifier::new(),
+        None,
     )
     .put_told(&session, told);
     assert!(Pulse::holds(&w.conn, &session, T0 + 30 * MINUTE - 1));
@@ -591,6 +632,9 @@ fn an_idle_review_gets_one_message_however_many_checks_look() {
         &w.dir,
         &MockSessions::new(),
         &MockPrograms::new(),
+        &MockClaudeLink::new(),
+        &MockNotifier::new(),
+        None,
     )
     .put_told(&session, told);
     let after_check = look_at(&mut w, now + MINUTE);
@@ -765,7 +809,16 @@ fn an_unknown_skill_starts_the_session_again_once_and_the_second_ends_it_for_goo
     let session = working(&mut w, "fix-1", Kind::Fix);
     assert_eq!(Pulse::skill_tried(&w.conn, &session), None);
     let (sessions, programs) = closing();
-    let mut pulse = Pulse::new(&mut w.conn, &w.dir, &sessions, &programs);
+    let (claude, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+    let mut pulse = Pulse::new(
+        &mut w.conn,
+        &w.dir,
+        &sessions,
+        &programs,
+        &claude,
+        &notifier,
+        None,
+    );
     pulse.do_act(Act::UnknownSkill(session.clone(), 1), T0);
     assert_eq!(
         Pulse::skill_tried(&w.conn, &session),
@@ -774,7 +827,16 @@ fn an_unknown_skill_starts_the_session_again_once_and_the_second_ends_it_for_goo
     );
     let state = |w: &World| Record::get(&w.conn, "fix-1").unwrap().unwrap().state;
     let (sessions, programs) = closing();
-    let mut pulse = Pulse::new(&mut w.conn, &w.dir, &sessions, &programs);
+    let (claude, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+    let mut pulse = Pulse::new(
+        &mut w.conn,
+        &w.dir,
+        &sessions,
+        &programs,
+        &claude,
+        &notifier,
+        None,
+    );
     pulse.do_act(Act::UnknownSkill(session.clone(), 2), T0 + MINUTE);
     assert_eq!(state(&w), "ended", "the second answer ends it");
     assert_eq!(

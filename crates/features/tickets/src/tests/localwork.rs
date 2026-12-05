@@ -2,7 +2,9 @@ use super::*;
 use crate::flow::TABLE;
 use crate::ticketrun::TicketRun;
 use crate::words::Words;
+use prw_core::claudelink::MockClaudeLink;
 use prw_core::door::Call;
+use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
 use prw_core::state::table_of;
@@ -74,10 +76,15 @@ impl World {
     fn say(&mut self, word: &str) -> Result<String, crate::Error> {
         let sessions = MockSessions::new();
         let programs = MockPrograms::new();
+        let claude = MockClaudeLink::new();
+        let notifier = MockNotifier::new();
         let run = TicketRun {
             state_dir: &self.dir,
             sessions: &sessions,
             programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
             git: None,
             branches: None,
             reads: None,
@@ -274,10 +281,15 @@ fn only_the_yours_parts_are_left_to_the_user() {
     };
     let sessions = MockSessions::new();
     let programs = MockPrograms::new();
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
     let claims = crate::claims::Claims {
         state_dir: &world.dir,
         sessions: &sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
         git: None,
         branches: None,
         reads: None,
@@ -301,10 +313,15 @@ fn a_passed_ticket_leaves_nothing_to_the_user() {
     };
     let sessions = MockSessions::new();
     let programs = MockPrograms::new();
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
     let claims = crate::claims::Claims {
         state_dir: &world.dir,
         sessions: &sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
         git: None,
         branches: None,
         reads: None,

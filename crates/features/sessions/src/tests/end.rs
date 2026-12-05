@@ -157,7 +157,7 @@ fn reap_answers_trust_question_writes_trust_and_keeps_session_open() {
     std::env::set_var("PRW_NOW", (began + 100).to_string());
 
     let host = FakeHost::new(&TRUST_SCREEN);
-    End::of(&state_dir, &MockSessions::new(), &quiet_docker())
+    End::of(&state_dir, &MockSessions::new(), &quiet_docker(), None)
         .reap_with(&mut conn, &host)
         .unwrap();
 
@@ -184,14 +184,14 @@ fn reap_restarts_once_when_trust_question_stays_then_closes_at_limit() {
 
     let host = FakeHost::new(&TRUST_SCREEN);
     std::env::set_var("PRW_NOW", (began + 60).to_string());
-    End::of(&state_dir, &MockSessions::new(), &quiet_docker())
+    End::of(&state_dir, &MockSessions::new(), &quiet_docker(), None)
         .reap_with(&mut conn, &host)
         .unwrap();
     assert_eq!(host.pressed.borrow().len(), 1);
     assert_eq!(*host.restarted.borrow(), 0);
 
     std::env::set_var("PRW_NOW", (began + 120).to_string());
-    End::of(&state_dir, &MockSessions::new(), &quiet_docker())
+    End::of(&state_dir, &MockSessions::new(), &quiet_docker(), None)
         .reap_with(&mut conn, &host)
         .unwrap();
     assert_eq!(host.pressed.borrow().len(), 1);
@@ -205,7 +205,7 @@ fn reap_restarts_once_when_trust_question_stays_then_closes_at_limit() {
     );
 
     std::env::set_var("PRW_NOW", (began + 601).to_string());
-    End::of(&state_dir, &MockSessions::new(), &quiet_docker())
+    End::of(&state_dir, &MockSessions::new(), &quiet_docker(), None)
         .reap_with(&mut conn, &host)
         .unwrap();
     assert_eq!(*host.restarted.borrow(), 1);
@@ -229,7 +229,7 @@ fn reap_closes_starting_session_without_trust_question_at_limit() {
 
     let host = FakeHost::new(&["Claude Code v1", "Loading..."]);
     std::env::set_var("PRW_NOW", (began + 601).to_string());
-    End::of(&state_dir, &MockSessions::new(), &quiet_docker())
+    End::of(&state_dir, &MockSessions::new(), &quiet_docker(), None)
         .reap_with(&mut conn, &host)
         .unwrap();
 
@@ -281,7 +281,7 @@ fn a_closed_session_is_ended_once_and_its_unnamed_images_are_pruned() {
         .returning(|_| Ok("deleted: sha256:a\nTotal reclaimed space: 1.2GB\n".into()));
 
     let ((), said) = prw_core::log::captured(|| {
-        End::of(&state_dir, &sessions, &programs)
+        End::of(&state_dir, &sessions, &programs, None)
             .close(&mut conn, &session)
             .unwrap();
     });
@@ -310,7 +310,7 @@ fn a_prune_that_fails_ends_the_session_all_the_same_and_says_nothing() {
         .returning(|id| Err(ClientError::NotRunning(id.to_string())));
 
     let ((), said) = prw_core::log::captured(|| {
-        End::of(&state_dir, &sessions, &quiet_docker())
+        End::of(&state_dir, &sessions, &quiet_docker(), None)
             .close(&mut conn, &session)
             .unwrap();
     });

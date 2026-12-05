@@ -1,6 +1,7 @@
 use crate::Error;
 use prw_core::branches::Branches;
 use prw_core::git::Git;
+use prw_core::jirarest::JiraRest;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
@@ -27,6 +28,7 @@ impl Restart {
         state_dir: &StateDir,
         sessions: &dyn Sessions,
         programs: &dyn Programs,
+        jira: Option<&dyn JiraRest>,
         id: &str,
         text: &str,
     ) -> Result<(), Error> {
@@ -35,9 +37,8 @@ impl Restart {
                 let mut conn = prw_core::store::open(&state_dir.db())?;
                 let session = Record::get(&conn, id)?
                     .ok_or_else(|| Error::Refused(format!("no session {id} is kept")))?;
-                End::of(state_dir, sessions, programs).close(&mut conn, &session)?;
-                Launcher::of(state_dir, sessions, programs)
-                    .resume_with(id, text)
+                End::of(state_dir, sessions, programs, jira).close(&mut conn, &session)?;
+                Launcher::resume_only(state_dir, sessions, programs, jira, id, text)
                     .map_err(Error::from)
             }
             Restart::Detached => programs
@@ -52,6 +53,7 @@ pub struct RepoMove<'a> {
     pub state_dir: &'a StateDir,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
+    pub jira: Option<&'a dyn JiraRest>,
     pub git: Option<&'a dyn Git>,
     pub branches: Option<&'a dyn Branches>,
 }
@@ -86,6 +88,7 @@ impl RepoMove<'_> {
             state_dir,
             self.sessions,
             self.programs,
+            self.jira,
             &id,
             &format!("{line} Your folder is now {folder}: go on there."),
         )?;

@@ -3,8 +3,12 @@ use std::sync::{Arc, Mutex};
 
 use prw_core::action::{DraftWord, TicketDraft};
 use prw_core::chat::Chat;
+use prw_core::claudelink::MockClaudeLink;
 use prw_core::jira::Fail;
 use prw_core::jirarest::{JiraRest, MockJiraRest};
+use prw_core::notifier::MockNotifier;
+use prw_core::programs::MockPrograms;
+use prw_core::sessions::MockSessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
 use prw_core::wire::Failure;
@@ -26,6 +30,10 @@ pub(crate) struct World {
     pub state_dir: StateDir,
     pub conn: Connection,
     pub chat: Chat,
+    pub sessions: MockSessions,
+    pub programs: MockPrograms,
+    pub claude: MockClaudeLink,
+    pub notifier: MockNotifier,
 }
 
 impl World {
@@ -47,6 +55,10 @@ impl World {
             state_dir,
             conn,
             chat,
+            sessions: MockSessions::new(),
+            programs: MockPrograms::new(),
+            claude: MockClaudeLink::new(),
+            notifier: MockNotifier::new(),
         }
     }
 
@@ -64,7 +76,17 @@ impl World {
             chat,
             asks: Ok(word),
         };
-        DraftWords::new(&self.state_dir, &mut self.conn, NOW, jira).run(Ok(said), "")
+        DraftWords {
+            state_dir: &self.state_dir,
+            sessions: &self.sessions,
+            programs: &self.programs,
+            claude: &self.claude,
+            notifier: &self.notifier,
+            conn: &mut self.conn,
+            now: NOW,
+            jira,
+        }
+        .run(Ok(said), "")
     }
 
     pub fn say(&mut self, jira: &dyn JiraRest, word: DraftWord) -> Result<String, Failure> {
@@ -96,7 +118,15 @@ impl World {
     }
 
     pub fn api(&mut self) -> NewTicketApi<'_> {
-        NewTicketApi::new(&self.state_dir, &mut self.conn, NOW)
+        NewTicketApi::new(
+            &self.state_dir,
+            &self.sessions,
+            &self.programs,
+            &self.claude,
+            &self.notifier,
+            &mut self.conn,
+            NOW,
+        )
     }
 
     pub fn press(&mut self, jira: &dyn JiraRest) -> Value {

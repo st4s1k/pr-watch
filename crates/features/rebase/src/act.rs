@@ -1,13 +1,17 @@
-use prw_core::session::sessionhost::SessionHost;
-use std::fmt::Display;
-
-use prw_core::check::{Place, Round};
+use prw_core::account::Account;
+use prw_core::branches::Branches;
+use prw_core::check::Round;
 use prw_core::checkouts::Refused;
+use prw_core::claudelink::ClaudeLink;
 use prw_core::config::Settings;
-use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
-use prw_core::programs::HostPrograms;
-use prw_core::table::{Registry, Who};
+use prw_core::git::Git;
+use prw_core::jirarest::JiraRest;
+use prw_core::notifier::Notifier;
+use prw_core::programs::Programs;
+use prw_core::prreads::PrReads;
+use prw_core::prwrites::PrWrites;
+use prw_core::sessions::Sessions;
+use prw_core::table::Who;
 use prw_core::wire::Failure;
 use prw_core::{keep, log};
 use prw_pr::engine::Ctx;
@@ -17,33 +21,52 @@ use prw_sessions::owner::Owner;
 use crate::conflict::ConflictJob;
 use crate::rebase::{By, Ran, Rebase};
 use crate::rebases::Rebases;
-use crate::reread::Reread;
 use crate::result::Last;
 use crate::retarget::Under;
 use crate::told::Told;
-use crate::trial::Trial;
 use crate::Error;
 
-pub(crate) struct Act;
+pub struct Act<'a> {
+    pub git: Option<&'a dyn Git>,
+    pub reads: Option<&'a dyn PrReads>,
+    pub writes: Option<&'a dyn PrWrites>,
+    pub branches: Option<&'a dyn Branches>,
+    pub account: Option<&'a dyn Account>,
+    pub sessions: &'a dyn Sessions,
+    pub programs: &'a dyn Programs,
+    pub claude: &'a dyn ClaudeLink,
+    pub notifier: &'a dyn Notifier,
+    pub jira: Option<&'a dyn JiraRest>,
+}
 
-impl Act {
-    fn found<T>(tool: Result<T, impl Display>) -> Option<T> {
-        tool.map_err(|why| log::action(&format!("rebase: {why}")))
-            .ok()
-    }
-
-    pub(crate) fn run(round: &mut Round) {
+impl Act<'_> {
+    pub fn run(&self, round: &mut Round) {
         let state_dir = round.state_dir;
         let ctx = &mut Ctx::of(round);
-        let _ = prw_sessions::end::End::of(state_dir, &SessionHost::new(state_dir), &HostPrograms)
+        let _ = prw_sessions::end::End::of(state_dir, self.sessions, self.programs, self.jira)
             .reap(ctx.conn);
-        let Some(git) = Self::found(GitCli::find()) else {
+        let (Some(git), Some(reads), Some(writes), Some(branches), Some(account)) = (
+            self.git,
+            self.reads,
+            self.writes,
+            self.branches,
+            self.account,
+        ) else {
             return;
         };
-        let Some(github) = Self::found(Github::find()) else {
-            return;
+        let rebases = Rebases {
+            state_dir,
+            git,
+            reads,
+            writes,
+            branches,
+            account,
+            sessions: self.sessions,
+            programs: self.programs,
+            claude: self.claude,
+            notifier: self.notifier,
+            jira: self.jira,
         };
-        let rebases = Rebases::of(state_dir, &git, &github, &HostPrograms);
         if let Err(why) = Self::each(ctx, rebases) {
             log::action(&format!("rebase: {}", why.line));
         }
@@ -133,13 +156,16 @@ impl Act {
             if behind || conflict {
                 let picture = ctx.picture(&key)?;
                 if let Some(claim) =
-                    Owner::of(&key, &picture.ticket, &picture.branch).held(ctx.conn, state_dir)
+                    Owner::of(&key, &picture.ticket, &picture.branch, Some(rebases.git))
+                        .held(ctx.conn, state_dir)
                 {
                     Refused::clear(ctx.conn, &key);
                     let told = Told {
                         state_dir,
                         key: &key,
                         picture: &picture,
+                        git: Some(rebases.git),
+                        claude: rebases.claude,
                     };
                     let told = if conflict {
                         told.conflict(ctx)
@@ -209,12 +235,6 @@ impl Did<'_> {
 
 const REBASE_SWITCH: &str = "auto_rebase";
 const SOLVE_SWITCH: &str = "solve_conflicts";
-
-pub fn register(registry: &mut Registry) {
-    registry.add_step(Place::Read, Trial::run);
-    registry.add_step(Place::After, Reread::run);
-    registry.add_step(Place::Rebase, Act::run);
-}
 
 #[cfg(test)]
 #[path = "tests/act.rs"]

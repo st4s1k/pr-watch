@@ -1,3 +1,9 @@
+use prw_core::branches::Branches;
+use prw_core::git::Git;
+use prw_core::gitcli::GitCli;
+use prw_core::github::Github;
+use prw_core::notify::HostNotifier;
+use prw_core::programs::HostPrograms;
 use prw_core::session::sessionhost::SessionHost;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -194,7 +200,16 @@ impl CardRoutes {
         Self::add_header(shared, &conn, &mut answer);
         prw_sessions::page::Page::on_cards(&conn, &mut answer)?;
         prw_reviews::Runs::on_cards(&conn, &mut answer)?;
-        prw_fix::thread::Lines::on_cards(&conn, &shared.state_dir, clock::now(), &mut answer)?;
+        let git = GitCli::find().ok();
+        let github = Github::find().ok();
+        prw_fix::thread::Lines::on_cards(
+            &conn,
+            &shared.state_dir,
+            git.as_ref().map(|git| git as &dyn Git),
+            github.as_ref().map(|gh| gh as &dyn Branches),
+            clock::now(),
+            &mut answer,
+        )?;
         prw_cards::minestate::on_cards(&mut answer, clock::now());
         shared.last.keep(started, &answer);
         Ok(answer)
@@ -242,8 +257,19 @@ impl CardRoutes {
 
     async fn add_update(app: &App, read: Result<Value, Read>) -> Result<Value, Read> {
         let dir = app.shared.state_dir.clone();
-        let update =
-            tokio::task::spawn_blocking(move || prw_updates::Updates::of(&dir).status()).await;
+        let update = tokio::task::spawn_blocking(move || {
+            let git = GitCli::find().ok();
+            let github = Github::find().ok();
+            prw_updates::Updates::of(
+                &dir,
+                git.as_ref().map(|git| git as &dyn Git),
+                github.as_ref().map(|gh| gh as &dyn Branches),
+                &HostPrograms,
+                &HostNotifier,
+            )
+            .status()
+        })
+        .await;
         read.map(|mut answer| {
             answer["update"] = update.unwrap_or(Value::Null);
             answer
@@ -252,8 +278,19 @@ impl CardRoutes {
 
     async fn add_offer(app: &App, read: Result<Value, Read>) -> Result<Value, Read> {
         let dir = app.shared.state_dir.clone();
-        let update =
-            tokio::task::spawn_blocking(move || prw_updates::Updates::of(&dir).status()).await;
+        let update = tokio::task::spawn_blocking(move || {
+            let git = GitCli::find().ok();
+            let github = Github::find().ok();
+            prw_updates::Updates::of(
+                &dir,
+                git.as_ref().map(|git| git as &dyn Git),
+                github.as_ref().map(|gh| gh as &dyn Branches),
+                &HostPrograms,
+                &HostNotifier,
+            )
+            .status()
+        })
+        .await;
         read.map(|mut answer| {
             let offered = update
                 .ok()

@@ -33,6 +33,7 @@ fn detached_restart_calls_prw_sessions_restart_with_exact_args() {
             &dir,
             &sessions,
             &programs,
+            None,
             "PRJ-1-billing-plan",
             "Moved to billing.",
         )
@@ -47,6 +48,7 @@ fn immediate_restart_closes_and_resumes_the_session_through_its_parts() {
     let path = std::env::temp_dir().join(format!("prw-repomove-now-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);
     std::fs::create_dir_all(&path).unwrap();
+    std::env::set_var("HOME", &path);
     std::env::set_var("CLAUDE_CONFIG_DIR", path.join("claude"));
     let folder = path.join("checkout");
     std::fs::create_dir_all(&folder).unwrap();
@@ -107,6 +109,7 @@ fn immediate_restart_closes_and_resumes_the_session_through_its_parts() {
             &dir,
             &sessions,
             &programs,
+            None,
             "PRJ-1-billing-plan",
             "Moved to billing.",
         )
@@ -122,6 +125,7 @@ fn repomove_run_checks_out_the_new_repo_renames_the_session_and_restarts() {
 
     let path = std::env::temp_dir().join(format!("prw-repomove-run-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);
+    std::env::set_var("HOME", &path);
     std::env::set_var("CLAUDE_CONFIG_DIR", path.join("claude"));
     let dir = StateDir::new(&path);
     let clone = dir.checkouts().join(".repos").join("billing");
@@ -205,6 +209,7 @@ fn repomove_run_checks_out_the_new_repo_renames_the_session_and_restarts() {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        jira: None,
         git: Some(&git),
         branches: Some(&branches),
     }

@@ -1,6 +1,8 @@
 use std::path::PathBuf;
 
+use prw_core::claudelink::MockClaudeLink;
 use prw_core::door::Call;
+use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::session::{ClientError, Kind};
 use prw_core::sessions::MockSessions;
@@ -37,6 +39,7 @@ impl Env {
         let _ = std::fs::remove_dir_all(&path);
         let folder = path.join("checkout");
         std::fs::create_dir_all(&folder).unwrap();
+        std::env::set_var("HOME", &path);
         std::env::set_var("CLAUDE_CONFIG_DIR", path.join("claude"));
         let dir = StateDir::new(&path);
         let skill = dir.session_skills().join("skills/prw-pr-implement");
@@ -180,10 +183,15 @@ fn a_session_that_ended_with_no_stop_is_started_again_once_and_the_second_end_is
         })
         .returning(|_, _, _, _| Ok(()));
     let programs = programs_with_claude();
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
     let run = TicketRun {
         state_dir: &env.dir,
         sessions: &sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
         git: None,
         branches: None,
         reads: None,
@@ -204,6 +212,9 @@ fn a_session_that_ended_with_no_stop_is_started_again_once_and_the_second_end_is
         state_dir: &env.dir,
         sessions: &no_start,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
         git: None,
         branches: None,
         reads: None,
@@ -238,6 +249,9 @@ fn a_session_that_ended_with_no_stop_is_started_again_once_and_the_second_end_is
         state_dir: &env.dir,
         sessions: &resume_sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
         git: None,
         branches: None,
         reads: None,
@@ -282,10 +296,15 @@ fn a_session_closed_in_starting_starts_again_once_with_its_first_prompt() {
         })
         .returning(|_, _, _, _| Ok(()));
     let programs = programs_with_claude();
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
     let run = TicketRun {
         state_dir: &env.dir,
         sessions: &sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
         git: None,
         branches: None,
         reads: None,
@@ -304,6 +323,9 @@ fn a_session_closed_in_starting_starts_again_once_with_its_first_prompt() {
         state_dir: &env.dir,
         sessions: &no_start,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
         git: None,
         branches: None,
         reads: None,
@@ -341,10 +363,15 @@ fn a_session_that_wrote_no_conversation_starts_fresh_with_its_brief_and_restarts
         })
         .returning(|_, _, _, _| Ok(()));
     let programs = programs_with_claude();
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
     let run = TicketRun {
         state_dir: &env.dir,
         sessions: &sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
         git: None,
         branches: None,
         reads: None,
@@ -367,6 +394,9 @@ fn a_session_that_wrote_no_conversation_starts_fresh_with_its_brief_and_restarts
         state_dir: &env.dir,
         sessions: &no_start,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
         git: None,
         branches: None,
         reads: None,
@@ -396,6 +426,9 @@ fn a_session_that_wrote_no_conversation_starts_fresh_with_its_brief_and_restarts
         state_dir: &env.dir,
         sessions: &third_sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
         git: None,
         branches: None,
         reads: None,
@@ -422,10 +455,15 @@ fn a_session_whose_end_word_came_twice_is_yours_to_resume_at_once() {
         .times(1)
         .returning(|_, _, _, _| Ok(()));
     let programs = programs_with_claude();
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
     let run = TicketRun {
         state_dir: &env.dir,
         sessions: &sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
         git: None,
         branches: None,
         reads: None,
@@ -443,6 +481,9 @@ fn a_session_whose_end_word_came_twice_is_yours_to_resume_at_once() {
         state_dir: &env.dir,
         sessions: &no_start,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
         git: None,
         branches: None,
         reads: None,
@@ -474,10 +515,15 @@ fn a_session_closed_idle_with_its_question_open_goes_on_asking_you_with_no_start
     sessions.expect_list().returning(Vec::new);
     sessions.expect_start().times(0);
     let programs = MockPrograms::new();
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
     let run = TicketRun {
         state_dir: &env.dir,
         sessions: &sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
         git: None,
         branches: None,
         reads: None,
@@ -524,10 +570,15 @@ fn an_ended_session_on_a_ticket_in_testing_or_with_a_merged_pr_stays_quiet() {
     sessions.expect_list().returning(Vec::new);
     sessions.expect_start().times(0);
     let programs = MockPrograms::new();
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
     let run = TicketRun {
         state_dir: &env.dir,
         sessions: &sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
         git: None,
         branches: None,
         reads: None,
@@ -562,10 +613,15 @@ fn an_ended_session_on_a_delivered_ticket_stays_quiet_with_no_merged_pr_kept() {
     sessions.expect_list().returning(Vec::new);
     sessions.expect_start().times(0);
     let programs = MockPrograms::new();
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
     let run = TicketRun {
         state_dir: &env.dir,
         sessions: &sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
         git: None,
         branches: None,
         reads: None,
@@ -598,10 +654,15 @@ fn an_ended_session_on_a_ticket_whose_merged_pr_is_no_longer_kept_stays_quiet() 
     sessions.expect_list().returning(Vec::new);
     sessions.expect_start().times(0);
     let programs = MockPrograms::new();
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
     let run = TicketRun {
         state_dir: &env.dir,
         sessions: &sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
         git: None,
         branches: None,
         reads: None,
@@ -637,10 +698,15 @@ fn a_session_the_watch_closed_is_not_started_again_by_the_check() {
         .expect_info()
         .returning(|id| Err(ClientError::NotRunning(id.into())));
     let programs = MockPrograms::new();
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
     let run = TicketRun {
         state_dir: &env.dir,
         sessions: &sessions,
         programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
         git: None,
         branches: None,
         reads: None,

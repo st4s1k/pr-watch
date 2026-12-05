@@ -189,7 +189,7 @@ pub fn notifications(ui: &mut Ui, b: &mut Board) {
         ui,
         b,
         false,
-        head,
+        &head,
         |ui, b| {
             if open
                 && Controls::action(
@@ -313,7 +313,7 @@ pub fn errors(ui: &mut Ui, b: &mut Board) {
         ui,
         b,
         false,
-        head,
+        &head,
         |ui, b| {
             if open {
                 let mut clear = vec!["errorwatch", "--clear-shown"];

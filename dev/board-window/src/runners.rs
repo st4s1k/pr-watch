@@ -65,14 +65,14 @@ pub fn runners(ui: &mut Ui, b: &mut Board) {
         ui,
         b,
         true,
-        Head::new("RUNNERS", "Runners").facts(RowState::counts(&b.read)),
+        &Head::new("RUNNERS", "Runners").facts(RowState::counts(&b.read)),
         |ui, b| {
             if holds(&b.read).stop.is_none() {
-                let ways = vec![
+                let ways = [
                     ("Stop now", cmd(&["stop-all", "now"])),
                     ("After the current items", cmd(&["stop-all", "after"])),
                 ];
-                match Controls::pick_way(ui, Icon::Stop, "Stop all", Kind::Danger, ways) {
+                match Controls::pick_way(ui, Icon::Stop, "Stop all", Kind::Danger, &ways) {
                     Some((way, cmd)) if way == "Stop now" => {
                         confirm::ask(ui.ctx(), stop_now(b, cmd))
                     }
@@ -118,7 +118,7 @@ pub fn runners(ui: &mut Ui, b: &mut Board) {
                 ui,
                 b,
                 false,
-                Head::new("SETTINGS", "Settings"),
+                &Head::new("SETTINGS", "Settings"),
                 |_, _| {},
                 settings,
             );

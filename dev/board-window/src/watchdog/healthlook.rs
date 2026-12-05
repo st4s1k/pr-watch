@@ -58,7 +58,7 @@ impl HealthLook {
         );
     }
 
-    fn cut(line: String) -> String {
+    fn cut(line: &str) -> String {
         line.chars().take(CUT).collect()
     }
 
@@ -66,7 +66,7 @@ impl HealthLook {
         at.strftime("%Y-%m-%dT%H:%M:%S.000Z").to_string()
     }
 
-    fn found(key: String, source: &str, what: String, clears: bool, who: &str) -> Found {
+    fn found(key: String, source: &str, what: &str, clears: bool, who: &str) -> Found {
         Found {
             key,
             source: source.to_string(),
@@ -101,7 +101,7 @@ impl HealthLook {
                     let mut f = HealthLook::found(
                         key,
                         "Dev",
-                        p.what.clone(),
+                        &p.what,
                         p.clears,
                         HealthLook::who_of(&p.owner),
                     );
@@ -125,7 +125,7 @@ impl HealthLook {
                 HealthLook::found(
                     format!("app: {}: {}", text(c, "id"), text(c, "level")),
                     "App",
-                    format!("{}: {}", text(c, "name"), text(c, "text")),
+                    &format!("{}: {}", text(c, "name"), text(c, "text")),
                     c["level"].as_str() != Some("red"),
                     "the dev chat",
                 )

@@ -47,7 +47,7 @@ impl LaterPart {
             ui,
             b,
             false,
-            head,
+            &head,
             |_, _| {},
             |ui, b| {
                 let id_of = |title: &str| {

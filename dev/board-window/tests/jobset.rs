@@ -307,7 +307,7 @@ fn the_jobs_card_draws_a_paused_job_and_the_antigravity_pickers() {
     common::picture(&mut h, "jobs-card-antigravity", Some(frame));
 }
 
-fn jobs_card(sessions: Value) -> Harness<'static, Board> {
+fn jobs_card(sessions: &Value) -> Harness<'static, Board> {
     let rec = Recorder::new();
     let t = Tools::new("jobset-when");
     t.file("state/sessions.json", &sessions.to_string());
@@ -322,7 +322,7 @@ fn jobs_card(sessions: Value) -> Harness<'static, Board> {
 
 #[test]
 fn the_jobs_settings_have_no_when_field() {
-    let mut h = jobs_card(json!({}));
+    let mut h = jobs_card(&json!({}));
     let frame = common::card(&h, "JOBS").frame;
     let inputs: Vec<_> = h
         .query_all(egui_kittest::kittest::By::new().role(eframe::egui::accesskit::Role::TextInput))

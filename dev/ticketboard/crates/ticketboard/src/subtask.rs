@@ -387,18 +387,18 @@ impl Job {
 }
 
 impl Pr {
-    fn of(p: &GhPr, rv: Review, ci: Option<Ci>, deploy: Option<Deploy>, follow: bool) -> Pr {
-        let standing = PrStatus::of(&p.state, ci.as_ref(), &rv);
+    fn of(p: &GhPr, rv: Review, ci: Option<&Ci>, deploy: Option<Deploy>, follow: bool) -> Pr {
+        let standing = PrStatus::of(&p.state, ci, &rv);
         Pr {
             number: p.number,
             url: p.url.clone(),
             state: p.state.clone(),
             title: Words::plain(without_key_tag(&p.title)),
             follow,
-            ci: ci.as_ref().map_or(String::new(), |c| c.text.clone()),
-            ci_state: ci.as_ref().map_or("", |c| c.state.word()).into(),
-            ci_failed: ci.as_ref().map_or_else(Vec::new, |c| c.failed.clone()),
-            ci_optional: ci.as_ref().map_or(0, |c| c.optional),
+            ci: ci.map_or(String::new(), |c| c.text.clone()),
+            ci_state: ci.map_or("", |c| c.state.word()).into(),
+            ci_failed: ci.map_or_else(Vec::new, |c| c.failed.clone()),
+            ci_optional: ci.map_or(0, |c| c.optional),
             branch: p.head.clone(),
             base: p.base.clone(),
             status: standing.word(),

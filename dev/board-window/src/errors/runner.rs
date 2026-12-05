@@ -31,7 +31,7 @@ impl RunnerErrors {
                 "error",
                 Self::source_of(&text(n, "lane")),
                 &words,
-                Self::since(&time, now),
+                &Self::since(&time, now),
             ));
         }
         if let Some(n) = data["cloud_blocked"]
@@ -44,7 +44,7 @@ impl RunnerErrors {
                 "error",
                 Self::source_of(&text(n, "lane")),
                 &format!("Cloud build blocked: {words}"),
-                Self::since(&time, now),
+                &Self::since(&time, now),
             ));
         }
         for x in data["stuck"].as_array().into_iter().flatten() {
@@ -57,7 +57,7 @@ impl RunnerErrors {
                 if down { "error" } else { "warning" },
                 "Stuck",
                 &text(x, "what"),
-                Self::since(&text(x, "since"), now),
+                &Self::since(&text(x, "since"), now),
             ));
         }
         out
@@ -100,7 +100,7 @@ impl RunnerErrors {
         severity: &str,
         source: &str,
         message: &str,
-        failing_since: Value,
+        failing_since: &Value,
     ) -> Value {
         let id = format!("runner-{}", Self::hash(key));
         json!({"id": id, "severity": severity, "source": source, "message": message, "detail": null, "link": null, "failingSince": failing_since, "firstSeen": key, "count": 1, "lane": "tools"})
@@ -127,7 +127,7 @@ impl RunnerErrors {
             "error",
             source,
             &format!("stopped: {why}"),
-            Self::since(text("time"), now),
+            &Self::since(text("time"), now),
         ))
     }
 }

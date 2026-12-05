@@ -17,7 +17,7 @@ impl World {
     fn file(&self) -> PathBuf {
         self.0.join(".pr-watch/dev-mode.json")
     }
-    fn write(&self, v: Value) {
+    fn write(&self, v: &Value) {
         fs::write(self.file(), v.to_string()).unwrap();
     }
     fn read(&self) -> Option<Value> {
@@ -47,7 +47,7 @@ fn said(out: &Output) -> String {
 #[test]
 fn mode_away_writes_away_and_drops_the_backpack_keys() {
     let w = World::new("away");
-    w.write(json!({"mode": "backpack", "paused": "queue bugs", "hotspot_routers": "10.0.0.1", "other": 1}));
+    w.write(&json!({"mode": "backpack", "paused": "queue bugs", "hotspot_routers": "10.0.0.1", "other": 1}));
     let out = w.mode(&["away"]);
     assert_eq!(
         out.status.code(),
@@ -68,7 +68,7 @@ fn mode_normal_writes_normal_and_makes_the_file_when_there_is_none() {
 #[test]
 fn a_mode_that_is_none_exits_2_with_the_usage_and_writes_nothing() {
     let w = World::new("night");
-    w.write(json!({"mode": "normal"}));
+    w.write(&json!({"mode": "normal"}));
     for word in ["night", "remote", "backpack", "off"] {
         let out = w.mode(&[word]);
         assert_eq!(out.status.code(), Some(2), "{word}");
@@ -87,7 +87,7 @@ fn a_mode_that_is_none_exits_2_with_the_usage_and_writes_nothing() {
 fn no_word_prints_the_mode_and_while_away_the_notes_file_and_its_lines() {
     let w = World::new("show");
     assert_eq!(said(&w.mode(&[])).trim(), "mode: normal");
-    w.write(json!({"mode": "off"}));
+    w.write(&json!({"mode": "off"}));
     assert_eq!(said(&w.mode(&[])).trim(), "mode: normal");
     fs::write(
         w.0.join("dev/topics/away.md"),
@@ -95,7 +95,7 @@ fn no_word_prints_the_mode_and_while_away_the_notes_file_and_its_lines() {
     )
     .unwrap();
     for old in ["away", "night", "remote", "backpack"] {
-        w.write(json!({"mode": old}));
+        w.write(&json!({"mode": old}));
         let text = said(&w.mode(&[]));
         assert!(text.starts_with("mode: away"), "{old}: {text}");
         assert!(

@@ -38,7 +38,7 @@ impl Side {
             ui,
             b,
             false,
-            head,
+            &head,
             |ui, b| {
                 let words = if b.log { "Close log" } else { "Log" };
                 if Controls::action(ui, b, Icon::Log, words, "", Kind::Plain, vec![]) {
@@ -68,7 +68,7 @@ impl Side {
                         Icon::CleanUp,
                         "Clean up",
                         Kind::Plain,
-                        vec![(way.as_str(), cmd(&ends))],
+                        &[(way.as_str(), cmd(&ends))],
                     );
                 }
             },
@@ -127,7 +127,7 @@ impl Side {
                 ui,
                 b,
                 false,
-                Head::new("LOG", "Log"),
+                &Head::new("LOG", "Log"),
                 |_, _| {},
                 |ui, b| match log_of(&b.read) {
                     Ok(lines) => {
@@ -155,7 +155,7 @@ impl Side {
             ui,
             b,
             true,
-            Head::new(AWAY, &words).column(Column::Full),
+            &Head::new(AWAY, &words).column(Column::Full),
             |_, _| {},
             |ui, b| {
                 egui::ScrollArea::vertical()
@@ -233,7 +233,7 @@ impl Side {
             ui,
             b,
             false,
-            head,
+            &head,
             |_, _| {},
             |ui, b| {
                 let t = Table {

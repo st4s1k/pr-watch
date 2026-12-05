@@ -383,7 +383,7 @@ fn begin(q: &Queue, upto: &str, full: bool) -> Told {
     }
 }
 
-fn noted(q: &Queue, kind: &str, entry: Value, line: String) -> Told {
+fn noted(q: &Queue, kind: &str, entry: Value, line: &str) -> Told {
     let wrote = update_record(&record_of(q), |r| {
         for k in ["drifts", "pictures"] {
             r.entry(k).or_insert(json!([]));
@@ -426,7 +426,7 @@ pub fn run_on(q: &Queue, args: &[String]) -> Told {
                 q,
                 "drifts",
                 json!({"page": page, "old": word(2), "new": word(3), "version": word(4)}),
-                format!("drift on {page}"),
+                &format!("drift on {page}"),
             )
         }
         ("picture", 4) => {
@@ -435,7 +435,7 @@ pub fn run_on(q: &Queue, args: &[String]) -> Told {
                 q,
                 "pictures",
                 json!({"page": page, "picture": picture, "version": word(3)}),
-                format!("picture to re-shoot on {page}: {picture}"),
+                &format!("picture to re-shoot on {page}: {picture}"),
             )
         }
         ("queue", 1) => queue(q, true),

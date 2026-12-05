@@ -102,7 +102,7 @@ pub fn runs(file: &Value, proc: Option<&Proc>) -> bool {
     apart % 900 == 0 && apart <= 26 * 3600
 }
 
-pub fn told(list: Vec<Session>) -> Vec<Session> {
+pub fn told(list: &[Session]) -> Vec<Session> {
     let folder = |s: &Session| Words::basename(Path::new(&s.cwd));
     let tell = |s: &Session| {
         let same: Vec<&Session> = list.iter().filter(|x| x.name == s.name).collect();
@@ -247,8 +247,11 @@ impl Sessions {
                 || (s.session_id != mine && newest.get(s.session_id.as_str()) == Some(at))
         };
         let kept = found.iter().enumerate();
-        let kept = kept.filter(|(at, s)| latest(at, s)).map(|(_, s)| s.clone());
-        let mut kept = told(kept.collect());
+        let kept: Vec<Session> = kept
+            .filter(|(at, s)| latest(at, s))
+            .map(|(_, s)| s.clone())
+            .collect();
+        let mut kept = told(&kept);
         kept.sort_by_key(|s| (!s.story, s.for_s));
         (kept, me, closed)
     }

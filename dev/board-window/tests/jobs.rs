@@ -20,7 +20,7 @@ fn jobs_of(t: &Tools, now: &str, panes: Vec<(String, String)>) -> Vec<Job> {
     serde_json::from_value(r["jobs"].clone()).unwrap()
 }
 
-fn board_with_jobs(jobs: Vec<Job>) -> Value {
+fn board_with_jobs(jobs: &[Job]) -> Value {
     let mut r = saved();
     r["jobs"] = json!(jobs);
     r
@@ -49,7 +49,7 @@ fn there_is_a_row_for_each_job() {
             ("systems", "Windows and Linux check"),
         ]
     );
-    let h = drawn_from(Board::new(board_with_jobs(rows)), WIDE);
+    let h = drawn_from(Board::new(board_with_jobs(&rows)), WIDE);
     let jobs = card(&h, "JOBS").frame;
     for name in [
         "Groom",
@@ -104,7 +104,7 @@ fn the_doctors_and_the_triage_run_next_on_trouble() {
     );
     assert_eq!(tri.last, "12:15");
     assert_eq!(tri.next, "on new errors · one batch per 10 min");
-    let mut h = drawn_from(Board::new(board_with_jobs(rows)), WIDE);
+    let mut h = drawn_from(Board::new(board_with_jobs(&rows)), WIDE);
     assert_eq!(h.query_all_by_label_contains("on trouble").count(), 1);
     assert_eq!(h.query_all_by_label_contains("on new errors").count(), 1);
     let next = h
@@ -143,7 +143,7 @@ fn run_now_is_on_every_row_and_a_greyed_one_says_why() {
     let t = Tools::new("jobs-run-now");
     let rows = jobs_of(&t, "2026-11-06T14:00:00", vec![]);
     let rec = Recorder::new();
-    let mut h = running(board_with_jobs(rows.clone()), &rec, WIDE);
+    let mut h = running(board_with_jobs(&rows), &rec, WIDE);
     for job in &rows {
         let button = run_now_of(&h, &job.name);
         assert!(
@@ -195,7 +195,7 @@ fn a_paused_job_says_so_and_waits_for_resume() {
         assert_eq!(row(&rows), row(&free), "{key} is not paused");
     }
     let rec = Recorder::new();
-    let mut h = running(board_with_jobs(rows.clone()), &rec, WIDE);
+    let mut h = running(board_with_jobs(&rows), &rec, WIDE);
     let (texts, _) = common::texts_and_dots(&h);
     let state = texts
         .iter()
@@ -279,7 +279,7 @@ fn an_unreadable_clock_is_a_reason_in_red_never_a_time() {
         docs.why.as_deref(),
         Some("state/docsweep.json: at \"not-a-time\" is not a time")
     );
-    let h = drawn_from(Board::new(board_with_jobs(rows)), WIDE);
+    let h = drawn_from(Board::new(board_with_jobs(&rows)), WIDE);
     let (texts, _) = common::texts_and_dots(&h);
     for prefix in [
         "state/groom-check.json does not parse",
@@ -304,7 +304,7 @@ fn on_a_narrow_window_run_now_and_the_share_stay_inside_the_table_and_a_long_las
     let long = "10:05 sweep · moved 0 · asked 10 new · 0.35 M units";
     rows.iter_mut().find(|j| j.key == "groom").unwrap().last = long.into();
     let rec = Recorder::new();
-    let h = running(board_with_jobs(rows), &rec, 700.0);
+    let h = running(board_with_jobs(&rows), &rec, 700.0);
     let runners = card(&h, "JOBS").frame;
     let run = h
         .query_all(By::new().label("Run now").role(Role::Button))
@@ -469,7 +469,7 @@ fn groom_next_run_fits_its_column_at_960_points() {
     let rows = jobs_of(&t, "2026-11-06T14:00:00", vec![]);
     let words = row(&rows, "groom").next.clone();
     let rec = Recorder::new();
-    let h = running(board_with_jobs(rows), &rec, 960.0);
+    let h = running(board_with_jobs(&rows), &rec, 960.0);
     let shown = h
         .query_all_by_label(&words)
         .last()

@@ -33,7 +33,7 @@ fn todays_legend_has_week_from_now_a_past_day_not() {
     assert!(!DayView::has_week_from_now(&day(false)));
 }
 
-fn with_days(days: Value) -> Usage {
+fn with_days(days: &Value) -> Usage {
     Usage {
         chart: json!({ "days": days }),
         ..Usage::default()
@@ -43,7 +43,7 @@ fn with_days(days: Value) -> Usage {
 #[test]
 fn the_week_allows_piece_11_to_25_8() {
     let day = json!({"today": true, "base": 11.0, "allowed": [[14.2857, 0.0], [28.5714, 14.8333]]});
-    let [a, b] = WeekChart::allowed_piece(&with_days(json!([day]))).unwrap();
+    let [a, b] = WeekChart::allowed_piece(&with_days(&json!([day]))).unwrap();
     assert_eq!((a[1], (b[1] * 10.0).round() / 10.0), (11.0, 25.8));
     assert_eq!((a[0], b[0]), (14.2857, 28.5714));
 }
@@ -51,7 +51,7 @@ fn the_week_allows_piece_11_to_25_8() {
 #[test]
 fn a_past_day_has_no_piece() {
     let day = json!({"today": false, "base": 11.0, "allowed": [[0.0, 0.0], [14.0, 14.8]]});
-    assert_eq!(WeekChart::allowed_piece(&with_days(json!([day]))), None);
+    assert_eq!(WeekChart::allowed_piece(&with_days(&json!([day]))), None);
 }
 
 #[test]

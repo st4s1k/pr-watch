@@ -31,7 +31,7 @@ fn output(warnings: &[(&str, &str, u64)]) -> String {
         .collect()
 }
 
-fn baseline(folder: &Path, counts: serde_json::Value) {
+fn baseline(folder: &Path, counts: &serde_json::Value) {
     fs::write(folder.join(Lints::BASELINE), counts.to_string()).unwrap();
 }
 
@@ -91,9 +91,9 @@ fn a_warning_not_in_the_baseline_fails_and_names_its_lint_file_and_line() {
 fn a_baseline_count_above_todays_fails_and_todays_counts_pass() {
     let dir = temp("above");
     let said = output(&[("clippy::a", "src/a.rs", 1)]);
-    baseline(&dir, json!({"src/a.rs": {"clippy::a": 1}}));
+    baseline(&dir, &json!({"src/a.rs": {"clippy::a": 1}}));
     assert_eq!(Lints::of(&dir).verdict(&said, true), Vec::<String>::new());
-    baseline(&dir, json!({"src/a.rs": {"clippy::a": 2}}));
+    baseline(&dir, &json!({"src/a.rs": {"clippy::a": 2}}));
     let bad = Lints::of(&dir).verdict(&said, true);
     assert_eq!(bad.len(), 1, "{bad:?}");
     assert!(
@@ -107,7 +107,7 @@ fn one_warning_fewer_in_one_file_and_one_more_in_another_still_fails() {
     let dir = temp("moved");
     baseline(
         &dir,
-        json!({"src/a.rs": {"clippy::a": 1}, "src/b.rs": {"clippy::a": 1}}),
+        &json!({"src/a.rs": {"clippy::a": 1}, "src/b.rs": {"clippy::a": 1}}),
     );
     let said = output(&[("clippy::a", "src/b.rs", 3), ("clippy::a", "src/b.rs", 9)]);
     let bad = Lints::of(&dir).verdict(&said, true);
@@ -122,12 +122,12 @@ fn one_warning_fewer_in_one_file_and_one_more_in_another_still_fails() {
 #[test]
 fn a_baseline_that_grew_past_origin_mains_fails() {
     let dir = temp("grew");
-    baseline(&dir, json!({"src/a.rs": {"clippy::a": 1}}));
+    baseline(&dir, &json!({"src/a.rs": {"clippy::a": 1}}));
     git(&dir, &["init", "-q"]);
     git(&dir, &["add", Lints::BASELINE]);
     git(&dir, &["commit", "-qm", "base"]);
     git(&dir, &["update-ref", "refs/remotes/origin/main", "HEAD"]);
-    baseline(&dir, json!({"src/a.rs": {"clippy::a": 2}}));
+    baseline(&dir, &json!({"src/a.rs": {"clippy::a": 2}}));
     let said = output(&[("clippy::a", "src/a.rs", 1), ("clippy::a", "src/a.rs", 2)]);
     let bad = Lints::of(&dir).verdict(&said, true);
     assert_eq!(bad.len(), 1, "{bad:?}");
@@ -140,7 +140,7 @@ fn a_baseline_that_grew_past_origin_mains_fails() {
 #[test]
 fn a_clippy_that_fails_says_its_error_and_no_counts() {
     let dir = temp("broken");
-    baseline(&dir, json!({"src/a.rs": {"clippy::a": 1}}));
+    baseline(&dir, &json!({"src/a.rs": {"clippy::a": 1}}));
     let error = json!({"reason": "compiler-message", "message": {
         "level": "error", "rendered": "error: no such field", "spans": []}});
     let said = format!("{error}\nerror: could not compile\n");
@@ -187,7 +187,7 @@ fn the_ships_clippy_step_keeps_no_copy_of_clippys_json_when_it_fails_or_passes()
     };
     assert_eq!(ship.free(&app), ["clippy"]);
     assert!(!copy.exists(), "kept after a failing step");
-    baseline(&dir, json!({"src/a.rs": {"clippy::needless_return": 1}}));
+    baseline(&dir, &json!({"src/a.rs": {"clippy::needless_return": 1}}));
     assert_eq!(ship.free(&app), Vec::<String>::new());
     assert!(!copy.exists(), "kept after a passing step");
 }
@@ -272,7 +272,7 @@ fn every_crate_takes_the_one_lint_table() {
 #[test]
 fn unwrap_and_expect_under_a_tests_folder_are_allowed_found_or_still_in_the_baseline() {
     let dir = temp("allowed");
-    baseline(&dir, json!({"tests/a.rs": {"clippy::unwrap_used": 3}}));
+    baseline(&dir, &json!({"tests/a.rs": {"clippy::unwrap_used": 3}}));
     let said = output(&[
         ("clippy::unwrap_used", "crates/a/tests/suite/b.rs", 1),
         ("clippy::expect_used", "tests/a.rs", 2),
@@ -325,7 +325,7 @@ fn scoped(dir: &Path) -> Lints {
 #[test]
 fn a_scoped_run_does_not_call_a_count_in_a_file_it_did_not_see_stale() {
     let dir = temp("scoped-quiet");
-    baseline(&dir, json!({"crates/core/src/a.rs": {"clippy::a": 1}}));
+    baseline(&dir, &json!({"crates/core/src/a.rs": {"clippy::a": 1}}));
     assert_eq!(scoped(&dir).verdict("", true), Vec::<String>::new());
 }
 
@@ -334,7 +334,7 @@ fn a_scoped_run_fails_on_a_new_warning_and_on_a_seen_file_that_shrank() {
     let dir = temp("scoped-new");
     baseline(
         &dir,
-        json!({"crates/core/src/a.rs": {"clippy::a": 1}, "crates/window/src/b.rs": {"clippy::b": 2}}),
+        &json!({"crates/core/src/a.rs": {"clippy::a": 1}, "crates/window/src/b.rs": {"clippy::b": 2}}),
     );
     let new = output(&[("clippy::c", "crates/window/src/c.rs", 7)]);
     assert_eq!(
@@ -353,7 +353,7 @@ fn a_scoped_run_fails_on_a_new_warning_and_on_a_seen_file_that_shrank() {
 #[test]
 fn a_run_of_the_whole_workspace_still_calls_a_count_it_did_not_see_stale() {
     let dir = temp("whole-stale");
-    baseline(&dir, json!({"crates/core/src/a.rs": {"clippy::a": 1}}));
+    baseline(&dir, &json!({"crates/core/src/a.rs": {"clippy::a": 1}}));
     let args: Vec<String> = Lints::ARGS.map(String::from).to_vec();
     assert_eq!(Lints::beside(&dir, &args).verdict("", true).len(), 1);
 }

@@ -65,7 +65,7 @@ impl Controls {
         icon: Icon,
         words: &str,
         kind: Kind,
-        ways: Vec<(&str, Cmd)>,
+        ways: &[(&str, Cmd)],
     ) {
         if let Some((way, cmd)) = Self::pick_way(ui, icon, words, kind, ways) {
             b.press(way, cmd);
@@ -77,7 +77,7 @@ impl Controls {
         icon: Icon,
         words: &str,
         kind: Kind,
-        ways: Vec<(&str, Cmd)>,
+        ways: &[(&str, Cmd)],
     ) -> Option<(String, Cmd)> {
         let res = Self::action_button(ui, icon, words, "", kind);
         egui::Popup::menu(&res)

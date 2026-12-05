@@ -21,7 +21,7 @@ fn proc(stat: &str) -> Proc {
     }
 }
 
-fn session_file(fake: &Fake, pid: i64, name: &str, more: Value) -> (String, Value) {
+fn session_file(fake: &Fake, pid: i64, name: &str, more: &Value) -> (String, Value) {
     let mut file = json!({"pid": pid, "sessionId": format!("s-{pid}"), "cwd": CWD, "kind": "interactive",
         "entrypoint": "cli", "name": name, "status": "idle"});
     for (key, value) in more.as_object().into_iter().flatten() {
@@ -86,7 +86,7 @@ fn a_name_that_repeats_gets_its_folders_part_and_with_the_folder_too_when_each_o
         started,
         ..Session::default()
     };
-    let named = told(vec![
+    let named = told(&[
         at("BIL-013", "/work/acme-svc-billing", opened(2, 17)),
         at("BIL-013", "/work/acme-platform", opened(3, 5)),
         at("PRC-023", "/work/acme-pricing", opened(2, 17)),
@@ -117,9 +117,9 @@ fn the_sessions_card_leaves_out_a_session_stuck_exiting_and_one_whose_pid_now_ru
         .extend([json!(401), json!(403)]);
     let reused = json!({"procStart": "Thu Oct  8 11:00:00 2026"});
     let files: serde_json::Map<String, Value> = [
-        session_file(&fake, 401, "acme-live", json!({})),
-        session_file(&fake, 402, "acme-live", json!({})),
-        session_file(&fake, 403, "acme-reused", reused),
+        session_file(&fake, 401, "acme-live", &json!({})),
+        session_file(&fake, 402, "acme-live", &json!({})),
+        session_file(&fake, 403, "acme-reused", &reused),
     ]
     .into_iter()
     .collect();

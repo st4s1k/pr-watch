@@ -97,7 +97,7 @@ fn the_last_reading_says_when_it_was_read() {
     let c = Case::new("report-anchor");
     c.calibrate(1000.0);
     let anchor = json!({"at": iso(now() - 10 * 60_000), "window": 5.0, "window_reset": iso(now() - HOUR), "week": 37.0, "week_reset": iso(now() + 3 * DAY)});
-    c.write("usage", "usage-anchor.json", anchor);
+    c.write("usage", "usage-anchor.json", &anchor);
     let line = c.report(none)[1].clone();
     assert!(
         line.starts_with("  the 5 h window of the last reading has ended · ≈ 37 % of the week"),
@@ -119,7 +119,7 @@ fn two_falls_add_up_in_the_calibration_and_the_calendar_stays() {
         &[(now() - DAY, 100000.0), (now() - HOUR, 10000.0)],
     );
     let fall = |ago: i64, before: f64, after: f64| json!({"at": iso(now() - ago), "before": before, "after": after});
-    c.write("state", "usage-refill.json", json!({"week_reset": iso(reset), "falls": [fall(2 * DAY, 30.0, 10.0), fall(12 * HOUR, 25.0, 5.0)]}));
+    c.write("state", "usage-refill.json", &json!({"week_reset": iso(reset), "falls": [fall(2 * DAY, 30.0, 10.0), fall(12 * HOUR, 25.0, 5.0)]}));
     c.reading(10.0, reset, Value::Null);
     let line = c.report(none)[1].clone();
     assert!(!line.contains("since the refill of"), "{line}");
@@ -145,7 +145,7 @@ fn an_old_form_refill_file_never_starts_the_week_again() {
     c.write(
         "state",
         "usage-refill.json",
-        json!({"at": iso(now() - 12 * HOUR), "week_reset": iso(reset)}),
+        &json!({"at": iso(now() - 12 * HOUR), "week_reset": iso(reset)}),
     );
     c.reading(10.0, reset, Value::Null);
     let line = c.report(none)[1].clone();
@@ -162,7 +162,7 @@ fn an_estimate_on_a_plan_with_no_5_hour_window_says_the_week_only() {
     let c = Case::new("report-estimate-ultra");
     c.calibrate(1000.0);
     let anchor = json!({"at": iso(now() - 10 * 60_000), "window": null, "window_reset": null, "week": 37.0, "week_reset": iso(now() + 3 * DAY), "plan": "ultra", "five_hour": false});
-    c.write("usage", "usage-anchor.json", anchor);
+    c.write("usage", "usage-anchor.json", &anchor);
     let line = c.report_as(None, none)[1].clone();
     assert!(line.starts_with("  Ultra · ≈ 37 % of the week"), "{line}");
     assert!(!line.contains("5 h"), "{line}");

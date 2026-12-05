@@ -330,12 +330,12 @@ impl AcpConfig {
         };
         config.ask(
             "initialize",
-            json!({"protocolVersion": 1, "clientCapabilities": {}}),
+            &json!({"protocolVersion": 1, "clientCapabilities": {}}),
         )?;
         Ok(config)
     }
 
-    fn ask(&mut self, method: &str, params: Value) -> Result<Value, Error> {
+    fn ask(&mut self, method: &str, params: &Value) -> Result<Value, Error> {
         self.asked += 1;
         let request =
             json!({"jsonrpc": "2.0", "id": self.asked, "method": method, "params": params});
@@ -365,7 +365,7 @@ impl AgyConfig for AcpConfig {
     fn options(&mut self, model: Option<&str>) -> Result<ConfigOptions, Error> {
         let reply = match model {
             None => {
-                let reply = self.ask("session/new", json!({"cwd": self.cwd, "mcpServers": []}))?;
+                let reply = self.ask("session/new", &json!({"cwd": self.cwd, "mcpServers": []}))?;
                 self.session = reply
                     .pointer("/result/sessionId")
                     .and_then(Value::as_str)
@@ -375,7 +375,7 @@ impl AgyConfig for AcpConfig {
             }
             Some(value) => self.ask(
                 "session/set_config_option",
-                json!({"sessionId": self.session, "configId": "model", "value": value}),
+                &json!({"sessionId": self.session, "configId": "model", "value": value}),
             )?,
         };
         ConfigOptions::from_reply(&reply)

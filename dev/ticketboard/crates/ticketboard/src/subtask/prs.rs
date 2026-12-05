@@ -193,7 +193,7 @@ impl<'a> Prs<'a> {
         prs.into_iter()
             .map(|p| {
                 let rv = self.info.get(&p.number).cloned().unwrap_or_default();
-                let ci = cis.get(&p.number).cloned().flatten();
+                let ci = cis.get(&p.number).and_then(Option::as_ref);
                 let runs = if followed(&p.state, &p.merged_at, now) {
                     pushes
                         .get(&format!("{} {}", host_repo(&p.url), p.base))

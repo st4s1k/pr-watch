@@ -74,7 +74,7 @@ impl LaneCmd {
             ui,
             b,
             false,
-            Head::new("TESTS SUITE LOG", "Suite log"),
+            &Head::new("TESTS SUITE LOG", "Suite log"),
             |ui, b| {
                 if Controls::quiet(ui, b, Icon::Close, "Close log", "tests job", true, vec![]) {
                     b.suite = None;

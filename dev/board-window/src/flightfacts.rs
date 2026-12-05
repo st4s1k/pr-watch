@@ -70,7 +70,7 @@ impl FlightFacts {
             ui,
             b,
             true,
-            Head::new(&key, "Text"),
+            &Head::new(&key, "Text"),
             |_, _| {},
             |ui, b| {
                 Markdown::show(ui, &mut b.marks, &x.md);

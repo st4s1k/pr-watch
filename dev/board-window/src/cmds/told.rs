@@ -16,11 +16,12 @@ impl Told {
         }
     }
 
-    pub fn failed(code: i32, line: String) -> Told {
+    pub fn failed(code: i32, mut line: String) -> Told {
+        line.push('\n');
         Told {
             code,
             out: String::new(),
-            err: format!("{line}\n"),
+            err: line,
         }
     }
 

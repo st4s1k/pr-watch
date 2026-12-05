@@ -22,7 +22,6 @@ use crate::queue::joined::Joined;
 use crate::queue::pairs::Pairs;
 use crate::queue::partfiles::PartFiles;
 use crate::queue::ran::Ran;
-use crate::queue::text::slug_of;
 use crate::reader::cloudcompare::Compare;
 use crate::reader::doctors::LANES;
 use crate::reader::hang;
@@ -183,21 +182,6 @@ impl Real {
 
     fn git(&self, dir: &Path, args: &[&str]) -> Ran {
         self.ship.borrow().q.branch.run(dir, args, "")
-    }
-
-    fn words_changed_at(&self, title: &str) -> Option<u64> {
-        let (folder, q) = {
-            let ship = self.ship.borrow();
-            (ship.lane.folder.clone(), ship.q.clone())
-        };
-        let name = q.exact(&folder, title).into_iter().next()?;
-        let item = q
-            .pairs
-            .read(&Pairs::rel_of("queued", &folder, &name))
-            .ok()?;
-        let file = q.pairs.root.join(item.content.first()?);
-        let at = fs::metadata(file).ok()?.modified().ok()?;
-        Some(at.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs())
     }
 
     fn out(&self, args: &[&str]) -> String {
@@ -650,34 +634,11 @@ impl BuildShip for Real {
     }
 
     fn parked_build(&self, title: &str) -> Option<String> {
-        let slug = slug_of(title);
-        let repo = self.ship.borrow().q.branch.repo.clone();
-        let ran = self.git(
-            &repo,
-            &[
-                "rev-parse",
-                "--verify",
-                "--quiet",
-                &format!("refs/parked/{slug}^{{commit}}"),
-            ],
-        );
-        let sha = ran.stdout.trim().to_string();
-        if !ran.ok() || sha.is_empty() {
-            return None;
-        }
-        let built: u64 = self
-            .out(&["log", "-1", "--format=%ct", &sha])
-            .parse()
-            .ok()?;
-        self.words_changed_at(title)
-            .is_none_or(|changed| changed <= built)
-            .then_some(sha)
+        self.ship.borrow().parked_build(title)
     }
 
     fn drop_parked(&self, title: &str) {
-        let slug = slug_of(title);
-        let repo = self.ship.borrow().q.branch.repo.clone();
-        self.git(&repo, &["update-ref", "-d", &format!("refs/parked/{slug}")]);
+        self.ship.borrow().drop_parked_ref(title);
     }
 }
 

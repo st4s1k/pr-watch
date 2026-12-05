@@ -37,6 +37,14 @@ struct Env {
 }
 
 #[derive(Default)]
+enum Parked {
+    #[default]
+    None,
+    Rebases(String),
+    Clashes(String),
+}
+
+#[derive(Default)]
 struct Kit {
     steps: Vec<String>,
     said: Vec<String>,
@@ -73,6 +81,7 @@ struct Kit {
     shared: Option<(Claims, u32)>,
     over: Option<u32>,
     left: bool,
+    parked: Parked,
 }
 
 type Claims = Rc<RefCell<BTreeMap<u32, String>>>;
@@ -401,6 +410,16 @@ impl ToolsWorld for Kit {
     }
     fn leave(&mut self) {
         self.left = true;
+    }
+    fn parked_build(&mut self, _item: &str) -> Option<String> {
+        match &self.parked {
+            Parked::None => None,
+            Parked::Rebases(sha) | Parked::Clashes(sha) => Some(sha.clone()),
+        }
+    }
+    fn rebase_parked(&mut self, branch: &str, sha: &str) -> bool {
+        self.step(format!("rebase parked {branch} {sha}"));
+        matches!(self.parked, Parked::Rebases(_))
     }
 }
 
@@ -1208,4 +1227,30 @@ fn a_restart_hold_turned_into_a_hand_stop_ends_the_waiting_worker() {
             "stopped (STOP-tools file)"
         ]
     );
+}
+
+#[test]
+fn unparked_item_with_parked_build_ships_without_session() {
+    let mut w = kit();
+    w.parked = Parked::Rebases("abcdef123456".into());
+    assert_eq!(ToolsLoop::build_item(&mut w, &small()), Built::Built);
+    assert!(w.asks.is_empty(), "no plan or build session");
+    assert_eq!(w.count(&format!("rebase parked {BRANCH} abcdef123456")), 1);
+    assert_eq!(w.count(&format!("land {ITEM} {BRANCH}")), 1);
+    assert!(w.says(&format!("start: {ITEM} (from its parked build abcdef1)")));
+}
+
+#[test]
+fn parked_build_that_does_not_rebase_falls_back_to_plan() {
+    let mut w = kit();
+    w.parked = Parked::Clashes("abcdef123456".into());
+    w.sessions = vec![ended("READY 1234567 ok", "sonnet")];
+    assert_eq!(ToolsLoop::build_item(&mut w, &small()), Built::Built);
+    assert_eq!(w.count(&format!("rebase parked {BRANCH} abcdef123456")), 1);
+    assert!(w.says(&format!(
+        "  parked build abcdef1 for \"{ITEM}\" does not rebase onto main, building again from its plan"
+    )));
+    assert_eq!(w.asks.len(), 1);
+    assert_eq!(w.count(&format!("fresh tree {BRANCH}")), 1);
+    assert_eq!(w.count(&format!("land {ITEM} {BRANCH}")), 1);
 }

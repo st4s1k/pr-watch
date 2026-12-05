@@ -18,4 +18,6 @@ pub trait LandQueue {
     fn queue_done(&self, item: &str, sha: &str) -> bool;
     fn queue_part(&self, item: &str, file: &str, sha: &str) -> bool;
     fn queue_parked(&self, item: &str, why: &str) -> bool;
+    fn keep_parked(&self, _item: &str, _branch: &str) {}
+    fn drop_parked(&self, _item: &str) {}
 }

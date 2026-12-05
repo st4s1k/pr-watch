@@ -160,6 +160,42 @@ impl Real {
         true
     }
 
+    pub fn parked_build(&self, item: &str) -> Option<String> {
+        self.ship.borrow().parked_build(item)
+    }
+
+    pub fn commit_on_main(&self, sha: &str) -> bool {
+        let repo = self.ship.borrow().q.branch.repo.clone();
+        self.ok(&repo, &["merge-base", "--is-ancestor", sha, MAIN])
+    }
+
+    pub fn rebase_parked(&self, branch: &str, sha: &str) -> bool {
+        let (repo, tree) = (self.ship.borrow().q.branch.repo.clone(), self.tree());
+        self.ship.borrow_mut().fetch();
+        self.drop_tree("");
+        let _ = tree.parent().map(fs::create_dir_all);
+        if !self.logged(
+            &repo,
+            &[
+                "worktree",
+                "add",
+                "-q",
+                "-b",
+                branch,
+                &tree.display().to_string(),
+                sha,
+            ],
+        ) {
+            return false;
+        }
+        if self.ok(&tree, &["rebase", "-q", MAIN]) {
+            return true;
+        }
+        self.git(&tree, &["rebase", "--abort"]);
+        self.drop_tree(branch);
+        false
+    }
+
     fn conflicts(&self) -> Vec<String> {
         let mut files: Vec<String> = vec![];
         for line in Self::lines(
@@ -400,6 +436,14 @@ impl LandQueue for Real {
         self.in_queue(item, &|name| {
             ["park", "tools", name, why].map(String::from).to_vec()
         })
+    }
+
+    fn keep_parked(&self, item: &str, branch: &str) {
+        self.ship.borrow().keep_parked_ref(item, branch);
+    }
+
+    fn drop_parked(&self, item: &str) {
+        self.ship.borrow().drop_parked_ref(item);
     }
 }
 

@@ -81,8 +81,8 @@ const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
     ("stepbar.rs::step_bar", "step-bar"),
     ("surfaceview.rs::show", "widget-buttons"),
     ("widgets.rs::fold_header", "fold-header"),
-    ("widgets.rs::story_band", "fold-header"),
-    ("widgets.rs::story_header", "fold-header"),
+    ("widgets.rs::story_band", "story-head"),
+    ("widgets.rs::story_header", "story-head"),
     ("widgets.rs::selectable", "selectable-text"),
 ];
 
@@ -467,5 +467,52 @@ fn each_widget_part_shows_its_five_states() {
         for (state, entry) in part.states().entries() {
             assert_eq!(entry, StateEntry::Shown, "{id} {state:?}");
         }
+    }
+}
+
+fn collect_visible_rects(shapes: &[egui::epaint::ClippedShape]) -> usize {
+    fn count(shape: &egui::Shape) -> usize {
+        match shape {
+            egui::Shape::Rect(rect) => usize::from(rect.fill.a() > 0),
+            egui::Shape::Vec(list) => list.iter().map(count).sum(),
+            _ => 0,
+        }
+    }
+    shapes.iter().map(|clipped| count(&clipped.shape)).sum()
+}
+
+#[test]
+fn scroll_bar_part_paints_a_visible_bar() {
+    let catalog = Catalog::toolkit();
+    let part = catalog.by_id("scroll-bar").expect("scroll-bar exists");
+    for (state, entry) in part.states().entries() {
+        if entry != StateEntry::Shown {
+            continue;
+        }
+        let mut fixture = Fixture::from_settings(&part.settings());
+        let ctx = Context::default();
+        set_up(&ctx);
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                vec2(460.0, 260.0),
+            )),
+            ..Default::default()
+        };
+        let mut visible = 0;
+        let area_id = egui::Id::unique(("scroll-bar-test", state));
+        for _ in 0..3 {
+            let mut output = ctx.run_ui(input.clone(), |ui| {
+                egui::Area::new(area_id).show(ui.ctx(), |ui| {
+                    Catalog::draw_state(part, ui, state, &mut fixture);
+                });
+            });
+            visible = collect_visible_rects(&output.shapes);
+            output.textures_delta.clear();
+        }
+        assert!(
+            visible >= 2,
+            "scroll-bar ({state:?}) must paint a visible track and handle, got {visible} filled rects"
+        );
     }
 }

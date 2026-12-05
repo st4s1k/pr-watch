@@ -1,0 +1,83 @@
+use crate::kit::{Fixture, Part, PartKind, PartState, PartStates, StateEntry};
+use crate::theme::{self, Palette};
+use egui::{Align2, Color32, Sense, Stroke, StrokeKind, Ui};
+
+pub(crate) fn all() -> Vec<Box<dyn Part>> {
+    vec![Box::new(SurfacesPart)]
+}
+
+type Ground = (&'static str, fn(&Palette) -> Color32);
+
+const GROUNDS: [Ground; 11] = [
+    ("chrome", |t| t.chrome),
+    ("side", |t| t.side),
+    ("bg", |t| t.bg),
+    ("panel", |t| t.panel),
+    ("head", |t| t.head),
+    ("story_band", |t| t.story_band),
+    ("raised", |t| t.raised),
+    ("selected", |t| t.selected),
+    ("hover", |t| t.hover),
+    ("well", |t| t.well),
+    ("code_bg", |t| t.code_bg),
+];
+
+pub struct SurfacesPart;
+
+impl Part for SurfacesPart {
+    fn id(&self) -> &'static str {
+        "surfaces"
+    }
+
+    fn title(&self) -> &'static str {
+        "Surfaces"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Card
+    }
+
+    fn note(&self) -> &'static str {
+        "Every ground of the theme side by side, each with its name in text, muted and faint ink."
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Lacks("None. A ground is not a control."),
+            disabled: StateEntry::Lacks("None. A ground is not a control."),
+            busy: StateEntry::Lacks("None. A ground is not a control."),
+            error: StateEntry::Lacks("None. A ground is not a control."),
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, _state: PartState, _fixture: &mut Fixture) {
+        let t = theme::tokens(ui.ctx());
+        ui.horizontal_wrapped(|ui| {
+            for (name, ground) in GROUNDS {
+                let (rect, _) = ui.allocate_exact_size(theme::KIT_SURFACE, Sense::hover());
+                let p = ui.painter();
+                p.rect(
+                    rect,
+                    theme::corner(),
+                    ground(t),
+                    Stroke::new(theme::KIT_STROKE, t.hair),
+                    StrokeKind::Inside,
+                );
+                let font = theme::regular(theme::BODY);
+                let row = rect.height() / 3.0;
+                let mut y = rect.top() + row / 2.0;
+                for (words, ink) in [(name, t.text), ("muted", t.muted), ("faint", t.faint)] {
+                    p.text(
+                        egui::pos2(rect.left() + theme::SMALL_GAP, y),
+                        Align2::LEFT_CENTER,
+                        words,
+                        font.clone(),
+                        ink,
+                    );
+                    y += row;
+                }
+            }
+        });
+    }
+}

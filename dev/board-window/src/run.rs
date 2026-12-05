@@ -1,7 +1,7 @@
 use crate::Error;
 use std::path::PathBuf;
 use std::process::Command;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
 pub type Cmd = Vec<Vec<String>>;
@@ -83,6 +83,19 @@ pub struct Recorder {
     calls: Arc<Mutex<Vec<Vec<String>>>>,
     answer: Arc<Mutex<Result<String, String>>>,
     slow: Arc<Mutex<Duration>>,
+    held: Arc<(Mutex<bool>, Condvar)>,
+}
+
+pub struct Hold(Arc<(Mutex<bool>, Condvar)>);
+
+impl Drop for Hold {
+    fn drop(&mut self) {
+        let (lock, wake) = &*self.0;
+        *lock
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = false;
+        wake.notify_all();
+    }
 }
 
 impl Recorder {
@@ -91,7 +104,17 @@ impl Recorder {
             calls: Arc::default(),
             answer: Arc::new(Mutex::new(Ok(String::new()))),
             slow: Arc::default(),
+            held: Arc::new((Mutex::new(false), Condvar::new())),
         }
+    }
+
+    pub fn hold(&self) -> Hold {
+        *self
+            .held
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = true;
+        Hold(Arc::clone(&self.held))
     }
 
     pub fn answers(&self, answer: Result<&str, &str>) {
@@ -130,6 +153,19 @@ impl Runner for Recorder {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .push(args.to_vec());
+        let mut held = self
+            .held
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        while *held {
+            held = self
+                .held
+                .1
+                .wait(held)
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+        }
+        drop(held);
         std::thread::sleep(
             *self
                 .slow

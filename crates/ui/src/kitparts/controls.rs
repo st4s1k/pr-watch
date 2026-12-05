@@ -1,9 +1,11 @@
 use super::choices::Choices;
 use crate::controls::{self, Barred};
-use crate::kit::{Fixture, Part, PartKind, PartState, PartStates, Setting, StateEntry};
+use crate::kit::{
+    Fixture, Part, PartKind, PartState, PartStates, Setting, SettingValue, StateEntry,
+};
 use crate::theme;
 use crate::widgets;
-use egui::{Sense, Ui};
+use egui::{Role, Sense, Ui};
 
 pub(crate) fn all() -> Vec<Box<dyn Part>> {
     vec![
@@ -13,6 +15,11 @@ pub(crate) fn all() -> Vec<Box<dyn Part>> {
         Box::new(SwitchPart),
         Box::new(BoardSwitchPart),
         Box::new(CheckboxPart),
+        Box::new(StoryHeadPart),
+        Box::new(TextFieldPart),
+        Box::new(MenuPart),
+        Box::new(TooltipPart),
+        Box::new(ScrollBarPart),
     ]
 }
 
@@ -239,9 +246,9 @@ impl Part for SwitchPart {
 
     fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
         let label = fixture.text("label").to_string();
-        let mut on = fixture.bool("on");
-        let _ = widgets::switch(ui, &mut on, &label);
-        fixture.set_bool("on", on);
+        both_ways(ui, fixture, &label, |ui, on, name| {
+            let _ = widgets::switch(ui, on, name);
+        });
     }
 }
 
@@ -283,9 +290,9 @@ impl Part for BoardSwitchPart {
 
     fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
         let name = fixture.text("name").to_string();
-        let mut on = fixture.bool("on");
-        let _ = controls::switch(ui, &mut on, &name, "Turns background watchers on or off");
-        fixture.set_bool("on", on);
+        both_ways(ui, fixture, &name, |ui, on, name| {
+            let _ = controls::switch(ui, on, name, "Turns background watchers on or off");
+        });
     }
 }
 
@@ -329,8 +336,297 @@ impl Part for CheckboxPart {
 
     fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
         let words = fixture.text("words").to_string();
-        let mut on = fixture.bool("on");
-        let _ = controls::checkbox(ui, &mut on, &words);
-        fixture.set_bool("on", on);
+        both_ways(ui, fixture, &words, |ui, on, words| {
+            let _ = controls::checkbox(ui, on, words);
+        });
+    }
+}
+
+fn both_ways(
+    ui: &mut Ui,
+    fixture: &mut Fixture,
+    name: &str,
+    mut draw: impl FnMut(&mut Ui, &mut bool, &str),
+) {
+    let before = fixture.bool("on");
+    let mut on = before;
+    let mut other = !before;
+    let other_name = format!("{name}, the other way");
+    ui.horizontal(|ui| {
+        draw(ui, &mut on, name);
+        draw(ui, &mut other, &other_name);
+    });
+    let flipped = on != before || other == before;
+    fixture.set_bool("on", before != flipped);
+}
+
+pub struct StoryHeadPart;
+
+impl Part for StoryHeadPart {
+    fn id(&self) -> &'static str {
+        "story-head"
+    }
+
+    fn title(&self) -> &'static str {
+        "Story head"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Fold
+    }
+
+    fn note(&self) -> &'static str {
+        "A story's fold on My tickets and My PRs: the story band, its caret, its title and count."
+    }
+
+    fn made_of(&self) -> &'static [&'static str] {
+        &["caret"]
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![
+            Setting::text("title", "API-12 Billing export", "Story title."),
+            Setting::text("count", "3", "Count shown after the title."),
+            Setting::bool("open", true, "Whether the fold arrow points down."),
+        ]
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Shown,
+            disabled: StateEntry::Shown,
+            busy: StateEntry::Lacks("None. A story head only opens or closes its story."),
+            error: StateEntry::Lacks("None. A story head carries no error colour."),
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
+        let title = fixture.text("title").to_string();
+        let count = fixture.text("count").to_string();
+        let mut open = fixture.bool("open");
+        let _ = widgets::story_header(
+            ui,
+            &title,
+            &count,
+            widgets::FoldNote::default(),
+            None,
+            &mut open,
+        );
+        fixture.set_bool("open", open);
+    }
+}
+
+pub struct TextFieldPart;
+
+impl Part for TextFieldPart {
+    fn id(&self) -> &'static str {
+        "text-field"
+    }
+
+    fn title(&self) -> &'static str {
+        "Text field"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Other
+    }
+
+    fn note(&self) -> &'static str {
+        "A one-line text field with its hint, as Settings and the chat's forms draw it."
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![
+            Setting::text("text", "acme/api", "Words in the field."),
+            Setting::text("hint", "owner/repo", "Hint shown while the field is empty."),
+        ]
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Shown,
+            disabled: StateEntry::Shown,
+            busy: StateEntry::Lacks("None. A text field has no busy state."),
+            error: StateEntry::Lacks("None. A refused value says why beside the field."),
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
+        let mut text = fixture.text("text").to_string();
+        let hint = fixture.text("hint").to_string();
+        let mut empty = String::new();
+        ui.horizontal(|ui| {
+            for (words, name) in [(&mut text, "Repo"), (&mut empty, "Repo, empty")] {
+                let field = egui::TextEdit::singleline(words)
+                    .hint_text(hint.as_str())
+                    .desired_width(theme::KIT_FIELD_WIDTH);
+                let response = ui.add(field);
+                let value = words.clone();
+                response.widget_info(|| {
+                    let mut info = egui::WidgetInfo::labeled(Role::TextInput, true, name);
+                    info.current_text_value = Some(value.clone());
+                    info
+                });
+            }
+        });
+        fixture.set("text", SettingValue::Text(text));
+    }
+}
+
+pub struct MenuPart;
+
+impl Part for MenuPart {
+    fn id(&self) -> &'static str {
+        "menu"
+    }
+
+    fn title(&self) -> &'static str {
+        "Menu"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Menu
+    }
+
+    fn note(&self) -> &'static str {
+        "An open menu or combo list: its frame and its rows, the chosen one lit."
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![Setting::choice(
+            "selected",
+            0,
+            Choices::INTERVALS,
+            "The lit row.",
+        )]
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Shown,
+            disabled: StateEntry::Shown,
+            busy: StateEntry::Lacks("None. A menu closes when a row is picked."),
+            error: StateEntry::Lacks("None. A barred row is greyed, the menu has no error."),
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
+        let chosen = fixture.choice("selected").to_string();
+        egui::Frame::menu(ui.style()).show(ui, |ui| {
+            ui.set_width(theme::KIT_FIELD_WIDTH);
+            for option in Choices::INTERVALS {
+                if ui.selectable_label(*option == chosen, *option).clicked() {
+                    fixture.set_choice("selected", option);
+                }
+            }
+        });
+    }
+}
+
+pub struct TooltipPart;
+
+impl Part for TooltipPart {
+    fn id(&self) -> &'static str {
+        "tooltip"
+    }
+
+    fn title(&self) -> &'static str {
+        "Tooltip"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Other
+    }
+
+    fn note(&self) -> &'static str {
+        "The hover text's frame and words, as a control's tooltip draws them."
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![Setting::text(
+            "words",
+            "Signed in to GitHub",
+            "Words of the tooltip.",
+        )]
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Lacks("None. A tooltip is the hover itself."),
+            disabled: StateEntry::Lacks("None. A tooltip has no disabled look."),
+            busy: StateEntry::Lacks("None. A tooltip is static words."),
+            error: StateEntry::Lacks("None. A tooltip carries no error colour."),
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
+        let words = fixture.text("words").to_string();
+        egui::Frame::popup(ui.style()).show(ui, |ui| {
+            ui.label(words);
+        });
+    }
+}
+
+pub struct ScrollBarPart;
+
+impl Part for ScrollBarPart {
+    fn id(&self) -> &'static str {
+        "scroll-bar"
+    }
+
+    fn title(&self) -> &'static str {
+        "Scroll bar"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Other
+    }
+
+    fn note(&self) -> &'static str {
+        "A list taller than its pane, with its scroll bar always shown."
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![Setting::text("row", "Row", "Words of each row.")]
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Shown,
+            disabled: StateEntry::Lacks("None. A scroll bar scrolls in every state."),
+            busy: StateEntry::Lacks("None. A scroll bar has no busy state."),
+            error: StateEntry::Lacks("None. A scroll bar carries no error colour."),
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, state: PartState, fixture: &mut Fixture) {
+        let row = fixture.text("row").to_string();
+        let hovered = state == PartState::Hover || theme::forced_hover(ui.ctx());
+        ui.scope(|ui| {
+            let scroll = &mut ui.spacing_mut().scroll;
+            if hovered {
+                scroll.dormant_background_opacity = scroll.interact_background_opacity;
+                scroll.dormant_handle_opacity = scroll.interact_handle_opacity;
+                scroll.floating_width = scroll.bar_width;
+            } else {
+                scroll.dormant_background_opacity = scroll.active_background_opacity;
+                scroll.dormant_handle_opacity = scroll.active_handle_opacity;
+            }
+            egui::ScrollArea::vertical()
+                .id_salt(("kit-scroll", state))
+                .max_height(theme::KIT_PLOT_HEIGHT)
+                .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible)
+                .show(ui, |ui| {
+                    ui.set_width(theme::KIT_FIELD_WIDTH);
+                    for n in 1..=theme::KIT_SCROLL_ROWS {
+                        ui.label(format!("{row} {n}"));
+                    }
+                });
+        });
     }
 }

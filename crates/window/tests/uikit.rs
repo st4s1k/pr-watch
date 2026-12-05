@@ -269,6 +269,10 @@ fn full_width_parts_keep_setting_fields_inside_pane() {
     ] {
         harness
             .get_by_role_and_label(eframe::egui::Role::Button, part_title)
+            .scroll_to_me();
+        harness.run();
+        harness
+            .get_by_role_and_label(eframe::egui::Role::Button, part_title)
             .click();
         harness.run();
         let rect = harness.get_by_label(field_label).rect();

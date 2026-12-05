@@ -243,7 +243,7 @@ impl Board {
         }
     }
 
-    fn take(&mut self) {
+    pub fn take(&mut self) {
         while let Ok(log) = self.logs.1.try_recv() {
             self.suite = Some(log);
         }

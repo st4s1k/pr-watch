@@ -1,9 +1,13 @@
+use super::clock::Clock;
 use super::cure::Cure;
 use super::doctor::Doctor;
+use super::health::Health;
 use super::lane::Lane;
 use super::look::Look;
+use super::releases::Releases;
 use super::seen::Seen;
-use super::WatchWorld;
+use super::sessions::Sessions;
+use super::state::WatchState;
 use crate::control::holds::OFF_WHY;
 use crate::control::runners::{LoopSessions, TESTS};
 use crate::program::Program;
@@ -34,15 +38,22 @@ impl Trouble {
         }
     }
 
-    pub fn release(w: &mut dyn WatchWorld, l: &Lane, k: &Look) -> bool {
-        let from = l.seen(w, k.lines);
+    pub fn release(
+        clock: &dyn Clock,
+        state: &dyn WatchState,
+        sessions: &dyn Sessions,
+        releases: &dyn Releases,
+        l: &Lane,
+        k: &Look,
+    ) -> bool {
+        let from = l.seen(state, k.lines);
         let Some((n, line, version)) = Look::release_in(k.lines, from) else {
             return false;
         };
-        l.mark(w, k.lines, n + 1);
+        l.mark(state, k.lines, n + 1);
         let what = format!("release {version} failed");
-        if w.tagged(&version) {
-            w.say(&format!("watchdog: {} {what}, since released", l.name));
+        if releases.tagged(&version) {
+            state.say(&format!("watchdog: {} {what}, since released", l.name));
             return true;
         }
         let task = format!(
@@ -50,9 +61,9 @@ impl Trouble {
             l.name,
             Look::said(&line).trim()
         );
-        let cure = Doctor::run(w, l, &what, &task);
+        let cure = Doctor::run(clock, state, sessions, l, &what, &task);
         if matches!(cure, Cure::Again | Cure::Held) {
-            l.mark(w, k.lines, n);
+            l.mark(state, k.lines, n);
         }
         if cure == Cure::Held {
             return false;
@@ -60,15 +71,15 @@ impl Trouble {
         let Cure::Done { words, sha } = cure else {
             return true;
         };
-        let busy = w.has(CUT);
+        let busy = sessions.has(CUT);
         if !busy {
             let run = format!(
                 "LANE={} {}",
                 l.env(),
-                Program::run_line(Path::new(&w.tools()))
+                Program::run_line(Path::new(&state.tools()))
             );
             let again = format!("{run} release again");
-            w.start(
+            sessions.start(
                 CUT,
                 &if sha.is_empty() {
                     again
@@ -82,7 +93,7 @@ impl Trouble {
             (false, true) => "cut again".to_string(),
             (false, false) => format!("the doctor's {} pushed, cut again", short(&sha)),
         };
-        w.say(&format!(
+        state.say(&format!(
             "watchdog: {} {what}: {}",
             l.name,
             Trouble::after(&words, &then)
@@ -90,25 +101,34 @@ impl Trouble {
         true
     }
 
-    pub fn down(w: &mut dyn WatchWorld, l: &Lane, k: &Look, was_up: bool) -> bool {
-        let from = l.seen(w, k.lines);
+    pub fn down(
+        clock: &dyn Clock,
+        state: &dyn WatchState,
+        sessions: &dyn Sessions,
+        l: &Lane,
+        k: &Look,
+        was_up: bool,
+    ) -> bool {
+        let from = l.seen(state, k.lines);
         if let Some((n, line)) = Look::stop_in(k.lines, from).filter(|_| l.runner) {
-            l.mark(w, k.lines, n + 1);
+            l.mark(state, k.lines, n + 1);
             let word = Look::said(&line).trim();
             let what = format!("stopped ({word})");
-            if !w.read(LOGIN_FAILED).is_empty() {
-                l.start(w, "");
-                w.say(&format!("watchdog: {} {what}: the login fails, no doctor; started again, it waits for the login", l.name));
+            if !state.read(LOGIN_FAILED).is_empty() {
+                l.start(sessions, "");
+                state.say(&format!("watchdog: {} {what}: the login fails, no doctor; started again, it waits for the login", l.name));
                 return true;
             }
             let cure = Doctor::run(
-                w,
+                clock,
+                state,
+                sessions,
                 l,
                 &what,
                 &format!("{} stopped; its last word: \"{word}\"", l.name),
             );
             if matches!(cure, Cure::Again | Cure::Held) {
-                l.mark(w, k.lines, n);
+                l.mark(state, k.lines, n);
             }
             if cure == Cure::Held {
                 return false;
@@ -116,20 +136,20 @@ impl Trouble {
             let Cure::Done { words, sha } = cure else {
                 return true;
             };
-            l.start(w, &sha);
+            l.start(sessions, &sha);
             let first = if sha.is_empty() {
                 String::new()
             } else {
                 format!(", {} first", short(&sha))
             };
-            w.say(&format!(
+            state.say(&format!(
                 "watchdog: {} {what}: {}",
                 l.name,
                 Trouble::after(&words, &format!("started again{first}"))
             ));
             return true;
         }
-        let off = w
+        let off = state
             .holds()
             .waiting
             .get(LoopSessions::key_of(l.tmux))
@@ -143,42 +163,56 @@ impl Trouble {
             .map(|line| format!(" (last: {})", Look::said(line).trim()))
             .unwrap_or_default();
         let what = format!("stopped with no word of its own{last}");
-        if Doctor::one_more(w, l, &what) {
-            l.start(w, "");
-            w.say(&format!("watchdog: {} {what}: started it again", l.name));
+        if Doctor::one_more(clock, state, l, &what) {
+            l.start(sessions, "");
+            state.say(&format!("watchdog: {} {what}: started it again", l.name));
         }
         true
     }
 
-    pub fn forget(w: &mut dyn WatchWorld, key: &str) {
-        let kept = w.read(SEEN_STUCK).replacen(&format!("{key}\n"), "", 1);
-        w.write(SEEN_STUCK, &kept);
+    pub fn forget(state: &dyn WatchState, key: &str) {
+        let kept = state.read(SEEN_STUCK).replacen(&format!("{key}\n"), "", 1);
+        state.write(SEEN_STUCK, &kept);
     }
 
-    pub fn claude_silent(w: &mut dyn WatchWorld, key: &str, quiet: Timestamp, what: &str) -> bool {
-        let said = w.read(CLAUDE_QUIET);
-        if !w
+    pub fn claude_silent(
+        state: &dyn WatchState,
+        health: &dyn Health,
+        key: &str,
+        quiet: Timestamp,
+        what: &str,
+    ) -> bool {
+        let said = state.read(CLAUDE_QUIET);
+        if !health
             .claude_at()
             .is_some_and(|at| at <= quiet.as_millisecond().to_f64().unwrap_or_default() / 1000.0)
         {
             if !said.is_empty() {
-                w.write(CLAUDE_QUIET, "");
+                state.write(CLAUDE_QUIET, "");
             }
             return false;
         }
         if said.trim() != key {
-            w.write(CLAUDE_QUIET, &format!("{key}\n"));
-            w.say(&format!(
+            state.write(CLAUDE_QUIET, &format!("{key}\n"));
+            state.say(&format!(
                 "watchdog: Claude is not answering, waiting ({what})"
             ));
         }
         true
     }
 
-    pub fn stuck(w: &mut dyn WatchWorld, l: &Lane, k: &Look) -> bool {
+    pub fn stuck(
+        clock: &dyn Clock,
+        state: &dyn WatchState,
+        sessions: &dyn Sessions,
+        releases: &dyn Releases,
+        health: &dyn Health,
+        l: &Lane,
+        k: &Look,
+    ) -> bool {
         let Some(s) = k.stuck_in(l) else { return false };
         let key = format!("{} {} {}", l.key, s.stage, s.id);
-        if w.read(SEEN_STUCK).lines().any(|had| had == key) {
+        if state.read(SEEN_STUCK).lines().any(|had| had == key) {
             return false;
         }
         let named = labels(k.table);
@@ -187,8 +221,8 @@ impl Trouble {
             k.tree.contains(&p.pid) && named.contains_key(&p.ppid) && agy.is_match(&p.command)
         });
         if let Some(session) = own_agy.filter(|_| matches!(s.stage, "Build" | "triage")) {
-            w.end(&session.pid);
-            w.say(&format!(
+            sessions.end(&session.pid);
+            state.say(&format!(
                 "watchdog: {} {} Antigravity session stuck: ended, it goes on as Claude",
                 l.name, s.stage
             ));
@@ -198,10 +232,16 @@ impl Trouble {
             .life_of(&s)
             .filter(|life| *life > s.since)
             .unwrap_or(s.since);
-        if Trouble::claude_silent(w, &key, quiet, &format!("{} {}", l.name, s.stage)) {
+        if Trouble::claude_silent(
+            state,
+            health,
+            &key,
+            quiet,
+            &format!("{} {}", l.name, s.stage),
+        ) {
             return false;
         }
-        let had: Vec<String> = w
+        let had: Vec<String> = state
             .read(SEEN_STUCK)
             .lines()
             .filter(|line| !line.is_empty())
@@ -214,7 +254,7 @@ impl Trouble {
                 let _ = writeln!(out, "{line}");
                 out
             });
-        w.write(SEEN_STUCK, &kept);
+        state.write(SEEN_STUCK, &kept);
         let ran = |at: &Look| hours_minutes(awake(s.since, at.now, at.asleep));
         let what = format!("{} stuck {} ({})", s.stage, ran(k), usually(s.usual));
         let lock = if k.lock.is_empty() {
@@ -232,9 +272,9 @@ impl Trouble {
             name = l.name,
             stage = s.stage
         );
-        let cure = Doctor::run(w, l, &what, &task);
+        let cure = Doctor::run(clock, state, sessions, l, &what, &task);
         if matches!(cure, Cure::Again | Cure::Held) {
-            Trouble::forget(w, &key);
+            Trouble::forget(state, &key);
         }
         if cure == Cure::Held {
             return false;
@@ -242,24 +282,24 @@ impl Trouble {
         let Cure::Done { words, sha } = cure else {
             return true;
         };
-        let now = Seen::now(w);
-        let later = Look::at(w, l, &now);
+        let now = Seen::now(clock, state, sessions, releases, health);
+        let later = Look::at(state, releases, health, l, &now);
         let same = later
             .stuck_in(l)
             .is_some_and(|again| again.stage == s.stage && again.id == s.id);
         let healthy = words.contains(NOT_STUCK) && sha.is_empty();
         let still = same && !healthy;
         if still {
-            l.restart(w, if sha.is_empty() { &s.sha } else { &sha });
+            l.restart(state, sessions, if sha.is_empty() { &s.sha } else { &sha });
         } else {
-            Trouble::forget(w, &key);
+            Trouble::forget(state, &key);
         }
         let then = if still {
             format!("{} restarted", l.name)
         } else {
             String::new()
         };
-        w.say(&format!(
+        state.say(&format!(
             "watchdog: {} {} unstuck (it ran {}): {}",
             l.name,
             s.stage,

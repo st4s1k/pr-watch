@@ -1,7 +1,9 @@
+use super::health::Health;
 use super::lane::Lane;
+use super::releases::Releases;
 use super::seen::Seen;
+use super::state::WatchState;
 use super::stuck::Stuck;
-use super::WatchWorld;
 use crate::cmds::devhome::DevHome;
 use crate::program::PROGRAM;
 use crate::reader::hang::{self, Note, Running, Step};
@@ -11,7 +13,6 @@ use crate::reader::procs::{self, Proc};
 use jiff::Timestamp;
 use num_traits::ToPrimitive;
 use regex::Regex;
-use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 
@@ -61,22 +62,23 @@ pub struct Look<'a> {
 }
 
 impl<'a> Look<'a> {
-    pub(crate) fn at(w: &mut dyn WatchWorld, l: &Lane, s: &'a Seen) -> Look<'a> {
-        let world = RefCell::new(w);
-        let mut look = Look::of(
-            l,
-            s,
-            &mut |answer| world.borrow_mut().steps(answer),
-            &mut |path| world.borrow_mut().mtime(path),
-        );
-        let w = world.into_inner();
+    pub(crate) fn at(
+        state: &dyn WatchState,
+        releases: &dyn Releases,
+        health: &dyn Health,
+        l: &Lane,
+        s: &'a Seen,
+    ) -> Look<'a> {
+        let mut look = Look::of(l, s, &mut |answer| health.steps(answer), &mut |path| {
+            releases.mtime(path)
+        });
         let in_line = look
             .ship_now(l)
             .is_some_and(|(_, _, r)| hang::lock_waits(&r, look.locks.lock, look.locks.cargo));
         if in_line {
-            w.set_lane_mark(l.key, "waited", &s.now.as_second().to_string());
+            state.set_lane_mark(l.key, "waited", &s.now.as_second().to_string());
         }
-        look.waited_at = hang::waited_at(&w.lane_mark(l.key, "waited"));
+        look.waited_at = hang::waited_at(&state.lane_mark(l.key, "waited"));
         look
     }
 

@@ -1,13 +1,17 @@
+use super::clock::Clock;
 use super::daily::Daily;
 use super::flowlook::FlowLook;
 use super::handover::Handover;
+use super::health::Health;
 use super::healthlook::HealthLook;
 use super::lane::{Lane, HAND};
 use super::look::Look;
+use super::releases::Releases;
 use super::seen::Seen;
+use super::sessions::Sessions;
+use super::state::WatchState;
 use super::trouble::Trouble;
 use super::world::Real;
-use super::WatchWorld;
 use crate::loops::cmd::{LoopCmd, UntilStop};
 use std::fmt::Write as _;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -17,9 +21,31 @@ pub const LOOK: u64 = 60;
 const UP: &str = ".watchdog-up";
 const NAP: u64 = 120;
 
-pub struct Watch;
+pub struct Watch<'a> {
+    clock: &'a dyn Clock,
+    state: &'a dyn WatchState,
+    sessions: &'a dyn Sessions,
+    releases: &'a dyn Releases,
+    health: &'a dyn Health,
+}
 
-impl Watch {
+impl<'a> Watch<'a> {
+    pub fn new(
+        clock: &'a dyn Clock,
+        state: &'a dyn WatchState,
+        sessions: &'a dyn Sessions,
+        releases: &'a dyn Releases,
+        health: &'a dyn Health,
+    ) -> Self {
+        Self {
+            clock,
+            state,
+            sessions,
+            releases,
+            health,
+        }
+    }
+
     pub fn main(tools: &Path) -> i32 {
         let rest = |w: &mut Real| {
             w.nap(NAP);
@@ -31,66 +57,82 @@ impl Watch {
         }
         .run(
             || Real::at(tools),
-            |w| Watch::run(w),
-            super::WatchWorld::say,
+            |w| Watch::new(w, w, w, w, w).run(),
+            |w, line| w.say(line),
             rest,
         )
     }
 
-    pub fn run(w: &mut dyn WatchWorld) {
-        let code = w.code();
-        Watch::first_marks(w);
+    pub fn run(&self) {
+        let code = self.releases.code();
+        self.first_marks();
         loop {
-            w.sleep(LOOK);
-            if w.stopped() {
+            self.clock.sleep(LOOK);
+            if self.state.stopped() {
                 return;
             }
-            if w.code() != code {
-                w.say("watchdog: its code changed: it starts again on the new files");
-                return w.again();
+            if self.releases.code() != code {
+                self.state
+                    .say("watchdog: its code changed: it starts again on the new files");
+                return self.releases.again();
             }
-            Watch::look_once(w);
-            Watch::guarded(w, "cut or flow look", |w| {
-                Daily::cut_left(w);
-                FlowLook::run(w);
+            self.look_once();
+            self.guarded("cut or flow look", || {
+                Daily::cut_left(self.clock, self.state, self.sessions, self.releases);
+                FlowLook::run(self.clock, self.state, self.health);
             });
-            Watch::guarded(w, "health look", HealthLook::run);
-            Watch::guarded(w, "systems look", |w| {
-                Daily::systems_due(w);
-                Daily::finder_due(w);
-                Daily::docs_due(w);
+            self.guarded("health look", || {
+                HealthLook::run(self.clock, self.state, self.health);
             });
-            Watch::guarded(w, "groom look", Daily::groom_look);
-            Watch::guarded(w, "dig look", Daily::dig_look);
-            Watch::guarded(w, "dev chat handover", Handover::look);
-            Watch::guarded(w, "orphan net", |w| w.orphan_net());
-            Watch::guarded(w, "target net", |w| w.target_net());
-            Watch::guarded(w, "sonar net", |w| w.sonar_net());
-            Watch::guarded(w, "spend now", |w| {
-                let now = w.seconds() * 1000;
-                crate::spend::tick(Path::new(&w.tools()), now);
+            self.guarded("systems look", || {
+                Daily::systems_due(self.clock, self.state, self.sessions, self.releases);
+                Daily::finder_due(self.clock, self.state, self.sessions, self.releases);
+                Daily::docs_due(self.clock, self.state, self.sessions, self.releases);
+            });
+            self.guarded("groom look", || {
+                Daily::groom_look(self.state, self.sessions, self.releases);
+            });
+            self.guarded("dig look", || {
+                Daily::dig_look(self.state, self.sessions, self.releases);
+            });
+            self.guarded("dev chat handover", || {
+                Handover::look(self.state, self.sessions);
+            });
+            self.guarded("orphan net", || self.health.orphan_net());
+            self.guarded("target net", || self.health.target_net());
+            self.guarded("sonar net", || self.health.sonar_net());
+            self.guarded("spend now", || {
+                let now = self.clock.seconds() * 1000;
+                crate::spend::tick(Path::new(&self.state.tools()), now);
             });
         }
     }
 
-    pub fn look_once(w: &mut dyn WatchWorld) -> bool {
-        let now = Seen::now(w);
-        let mut up: Vec<String> = w
+    pub fn look_once(&self) -> bool {
+        let now = Seen::now(
+            self.clock,
+            self.state,
+            self.sessions,
+            self.releases,
+            self.health,
+        );
+        let mut up: Vec<String> = self
+            .state
             .read(UP)
             .lines()
             .filter(|name| !name.is_empty())
             .map(String::from)
             .collect();
-        for l in Watch::watched(w, &now.panes) {
-            if w.stopped() {
+        for l in self.watched(&now.panes) {
+            if self.state.stopped() {
                 return false;
             }
-            if w.there(&format!(".restart-{}", l.tmux)) || l.paused_by_you(w) {
+            if self.state.there(&format!(".restart-{}", l.tmux)) || l.paused_by_you(self.state) {
                 continue;
             }
-            let k = Look::at(w, &l, &now);
-            let running = w.has(l.tmux);
-            if !running && l.runner && w.running(HAND) {
+            let k = Look::at(self.state, self.releases, self.health, &l, &now);
+            let running = self.sessions.has(l.tmux);
+            if !running && l.runner && self.sessions.running(HAND) {
                 continue;
             }
             let was_up = up.iter().any(|name| name == l.tmux);
@@ -98,16 +140,28 @@ impl Watch {
             if running && !was_up {
                 up.push(l.tmux.to_string());
             }
-            w.write(
+            self.state.write(
                 UP,
                 &up.iter().fold(String::new(), |mut out, name| {
                     let _ = writeln!(out, "{name}");
                     out
                 }),
             );
-            let acted = (l.runner && l.key != "tools" && Trouble::release(w, &l, &k))
-                || (!running && Trouble::down(w, &l, &k, was_up))
-                || (running && Trouble::stuck(w, &l, &k));
+            let acted = (l.runner
+                && l.key != "tools"
+                && Trouble::release(self.clock, self.state, self.sessions, self.releases, &l, &k))
+                || (!running
+                    && Trouble::down(self.clock, self.state, self.sessions, &l, &k, was_up))
+                || (running
+                    && Trouble::stuck(
+                        self.clock,
+                        self.state,
+                        self.sessions,
+                        self.releases,
+                        self.health,
+                        &l,
+                        &k,
+                    ));
             if acted {
                 return true;
             }
@@ -115,34 +169,34 @@ impl Watch {
         false
     }
 
-    pub fn first_marks(w: &mut dyn WatchWorld) {
-        let log = Lane::lines_by_key(&w.lines());
-        let panes = w.panes();
-        for l in Watch::watched(w, &panes) {
+    pub fn first_marks(&self) {
+        let log = Lane::lines_by_key(&self.state.lines());
+        let panes = self.sessions.panes();
+        for l in self.watched(&panes) {
             let mine = Lane::lines_of(&log, l.key);
-            let saved = w.lane_mark(l.key, "seen");
+            let saved = self.state.lane_mark(l.key, "seen");
             let body = saved.strip_suffix('\n').unwrap_or(&saved);
             if saved.is_empty() || (!body.is_empty() && body.bytes().all(|b| b.is_ascii_digit())) {
                 let upto = if saved.is_empty() {
                     mine.len()
                 } else {
-                    l.seen(w, mine)
+                    l.seen(self.state, mine)
                 };
-                l.mark(w, mine, upto);
+                l.mark(self.state, mine, upto);
             }
         }
     }
 
-    fn watched(w: &mut dyn WatchWorld, panes: &[(String, String)]) -> Vec<Lane> {
+    fn watched(&self, panes: &[(String, String)]) -> Vec<Lane> {
         let mut all = Lane::all();
-        let sessions = w.read("sessions.json");
+        let sessions = self.state.read("sessions.json");
         all.extend(Lane::workers(&sessions, panes));
         all
     }
 
-    fn guarded(w: &mut dyn WatchWorld, what: &str, look: impl FnOnce(&mut dyn WatchWorld)) {
-        if let Err(panic) = catch_unwind(AssertUnwindSafe(|| look(&mut *w))) {
-            w.say(&format!(
+    fn guarded(&self, what: &str, look: impl FnOnce()) {
+        if let Err(panic) = catch_unwind(AssertUnwindSafe(look)) {
+            self.state.say(&format!(
                 "watchdog: {what} failed ({})",
                 LoopCmd::panic_line(panic.as_ref())
             ));

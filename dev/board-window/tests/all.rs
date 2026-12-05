@@ -208,6 +208,7 @@ mod watchstuck;
 mod whatsnew;
 mod wheel;
 mod workertab;
+mod world_roles;
 
 #[test]
 fn every_test_file_is_listed_here() {

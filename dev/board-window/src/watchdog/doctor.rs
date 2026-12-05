@@ -1,7 +1,9 @@
+use super::clock::Clock;
 use super::cure::Cure;
 use super::daily::Daily;
 use super::lane::Lane;
-use super::WatchWorld;
+use super::sessions::Sessions;
+use super::state::WatchState;
 use crate::cmds::devhome::DevHome;
 use crate::program::PROGRAM;
 use crate::reader::doctors::{recent_tries, tries_in, MOST};
@@ -18,12 +20,12 @@ impl Doctor {
             .join("\n")
     }
 
-    pub fn one_more(w: &mut dyn WatchWorld, lane: &Lane, what: &str) -> bool {
-        let now = w.seconds();
-        let mark = w.lane_mark(lane.key, "tries");
+    pub fn one_more(clock: &dyn Clock, state: &dyn WatchState, lane: &Lane, what: &str) -> bool {
+        let now = clock.seconds();
+        let mark = state.lane_mark(lane.key, "tries");
         let mut tries = tries_in(&mark);
         if recent_tries(&mark, now).len() >= MOST {
-            w.say(&format!(
+            state.say(&format!(
                 "watchdog: {} {what}: left for the maintainer (the {}th in 12 h)",
                 lane.name,
                 MOST + 1
@@ -31,14 +33,14 @@ impl Doctor {
             return false;
         }
         tries.push(now);
-        w.set_lane_mark(lane.key, "tries", &Doctor::tries_text(&tries));
+        state.set_lane_mark(lane.key, "tries", &Doctor::tries_text(&tries));
         true
     }
 
-    pub fn give_back(w: &mut dyn WatchWorld, lane: &Lane) {
-        let mut kept = tries_in(&w.lane_mark(lane.key, "tries"));
+    pub fn give_back(state: &dyn WatchState, lane: &Lane) {
+        let mut kept = tries_in(&state.lane_mark(lane.key, "tries"));
         kept.pop();
-        w.set_lane_mark(lane.key, "tries", &Doctor::tries_text(&kept));
+        state.set_lane_mark(lane.key, "tries", &Doctor::tries_text(&kept));
     }
 
     pub fn prompt(t: &str, log: &str, said: &str, tail: &[String]) -> String {
@@ -77,18 +79,25 @@ impl Doctor {
         result.split_once(" · ").map_or(result, |(_, words)| words)
     }
 
-    pub fn run(w: &mut dyn WatchWorld, lane: &Lane, what: &str, said: &str) -> Cure {
-        if Daily::paused(w, "doctor") {
+    pub fn run(
+        clock: &dyn Clock,
+        state: &dyn WatchState,
+        sessions: &dyn Sessions,
+        lane: &Lane,
+        what: &str,
+        said: &str,
+    ) -> Cure {
+        if Daily::paused(state, "doctor") {
             return Cure::Held;
         }
-        if !Doctor::one_more(w, lane, what) {
+        if !Doctor::one_more(clock, state, lane, what) {
             return Cure::Left;
         }
         let trouble = format!("watchdog: {} {what}", lane.name);
-        w.say(&format!("{trouble}: a doctor session is on it"));
-        let (lines, tools) = (w.lines(), w.tools());
+        state.say(&format!("{trouble}: a doctor session is on it"));
+        let (lines, tools) = (state.lines(), state.tools());
         let tail = &lines[lines.len().saturating_sub(40)..];
-        let end = w.session(
+        let end = sessions.session(
             &Doctor::prompt(
                 &tools,
                 &DevHome::of(&tools)
@@ -100,7 +109,7 @@ impl Doctor {
             ),
             "doctor",
         );
-        if w.stopped() {
+        if state.stopped() {
             return Cure::Stopped;
         }
         if end.result.starts_with("READY") {
@@ -121,22 +130,22 @@ impl Doctor {
             } else {
                 LimitWait::none()
             };
-            w.say(&format!(
+            state.say(&format!(
                 "{trouble}: the usage limit stopped the doctor: {}",
                 wait.again
             ));
-            Doctor::give_back(w, lane);
-            w.nap(wait.seconds);
+            Doctor::give_back(state, lane);
+            clock.nap(wait.seconds);
             return Cure::Again;
         }
         if end.cutoff.login {
-            w.say(&format!(
+            state.say(&format!(
                 "{trouble}: the login failed in the doctor: again once it works"
             ));
-            Doctor::give_back(w, lane);
+            Doctor::give_back(state, lane);
             return Cure::Again;
         }
-        w.say(&format!(
+        state.say(&format!(
             "{trouble}: left for the maintainer ({})",
             if end.result.is_empty() {
                 "no result line"

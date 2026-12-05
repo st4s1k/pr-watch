@@ -374,6 +374,7 @@ impl Act<'_> {
             kind: Kind::Fix,
             repo,
             pr: &number,
+            author: &picture.author,
             ticket: &picture.ticket,
             folder: Some(folder),
             input: &text,

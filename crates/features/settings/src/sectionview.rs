@@ -1,3 +1,6 @@
+use prw_core::cli::models::Models;
+use prw_core::cli::Cli;
+use prw_core::config::Settings;
 use prw_core::jira::Jira;
 use prw_core::statedir::StateDir;
 use serde_json::{json, Value};
@@ -42,13 +45,15 @@ impl<'a> SectionView<'a> {
     pub fn answer_found(&self, jira: bool, statuses: &[String], find: &str) -> Value {
         let raw = ConfigFile::of(self.state_dir).read_or_empty();
         let defaults = Defaults::page();
+        let cli = Cli::picked(&Settings::from(raw.clone()));
+        let models = Models::of(cli, self.state_dir);
         let find = find.trim();
         let mut sections: BTreeMap<&str, Vec<Value>> = BTreeMap::new();
         for setting in SETTINGS
             .iter()
             .filter(|s| Self::shown(s, jira) && (find.is_empty() || s.matches(find)))
         {
-            let one = Self::setting(setting, &raw, &defaults, statuses);
+            let one = Self::setting(setting, &raw, &defaults, statuses, cli, &models);
             sections.entry(setting.section).or_default().push(one);
         }
         json!({"sections": sections})
@@ -60,11 +65,18 @@ impl<'a> SectionView<'a> {
             && setting.parts.iter().all(|part| part.kind.in_window())
     }
 
-    fn setting(setting: &Setting, raw: &Value, defaults: &Value, statuses: &[String]) -> Value {
+    fn setting(
+        setting: &Setting,
+        raw: &Value,
+        defaults: &Value,
+        statuses: &[String],
+        cli: Cli,
+        models: &Models,
+    ) -> Value {
         let parts: Vec<Value> = setting
             .parts
             .iter()
-            .map(|part| Self::part(part, raw, defaults, statuses))
+            .map(|part| Self::part(part, raw, defaults, statuses, cli, models))
             .collect();
         json!({
             "name": setting.name, "help": setting.help, "advanced": setting.advanced, "group": setting.group,
@@ -72,7 +84,14 @@ impl<'a> SectionView<'a> {
         })
     }
 
-    fn part(part: &Part, raw: &Value, defaults: &Value, statuses: &[String]) -> Value {
+    fn part(
+        part: &Part,
+        raw: &Value,
+        defaults: &Value,
+        statuses: &[String],
+        cli: Cli,
+        models: &Models,
+    ) -> Value {
         let saved = at(raw, part.key);
         let default = at(defaults, part.key);
         let value = Self::value(part, saved, default);
@@ -83,6 +102,14 @@ impl<'a> SectionView<'a> {
             Kind::Number => ("number", vec![]),
             Kind::Clock => ("clock", vec![]),
             Kind::Pick(choices) => ("pick", Self::pairs(choices)),
+            Kind::Model => (
+                "pick",
+                Self::cli_choices(models.model_choices(), &value, cli),
+            ),
+            Kind::Effort => (
+                "pick",
+                Self::cli_choices(models.effort_choices(), &value, cli),
+            ),
             Kind::Time(name) => ("time", Self::times(name, &value)),
             Kind::Status(none) => ("pick", Self::statuses(none, &value, statuses)),
             Kind::Repos => ("repos", vec![]),
@@ -96,6 +123,18 @@ impl<'a> SectionView<'a> {
             "key": part.key, "label": part.label, "kind": kind, "value": value, "default": text_of(default),
             "live": live, "choices": choices,
         })
+    }
+
+    fn cli_choices(choices: Vec<(String, String)>, value: &str, cli: Cli) -> Vec<Value> {
+        let has = choices.iter().any(|(id, _)| id == value);
+        let mut all: Vec<Value> = choices
+            .into_iter()
+            .map(|(id, label)| json!([id, label]))
+            .collect();
+        if !value.is_empty() && value != "default" && !has {
+            all.push(json!([value, format!("{value} · not on {}", cli.name())]));
+        }
+        all
     }
 
     fn statuses(none: &str, value: &str, names: &[String]) -> Vec<Value> {
@@ -139,6 +178,7 @@ impl<'a> SectionView<'a> {
             Kind::Pick(choices) if Defaults::empty(saved) => Some(text_of(default))
                 .filter(|d| !d.is_empty())
                 .unwrap_or_else(|| choices.first().map_or(String::new(), |c| c.0.to_string())),
+            Kind::Model | Kind::Effort if Defaults::empty(saved) => "default".into(),
             Kind::Lines(Lines::Plain) => saved
                 .as_array()
                 .into_iter()
@@ -154,6 +194,8 @@ impl<'a> SectionView<'a> {
             | Kind::Look
             | Kind::Clock
             | Kind::Pick(_)
+            | Kind::Model
+            | Kind::Effort
             | Kind::Action(_) => text_of(saved),
         }
     }

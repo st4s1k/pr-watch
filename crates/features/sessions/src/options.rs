@@ -1,4 +1,7 @@
 use prw_core::chat::Chat;
+use prw_core::cli::models::Models;
+use prw_core::cli::pick::Pick;
+use prw_core::cli::Cli;
 use prw_core::config::Settings;
 use std::path::PathBuf;
 
@@ -53,10 +56,12 @@ impl FromSql for Pass {
     }
 }
 
+#[derive(Default)]
 pub struct Job<'a> {
     pub kind: Kind,
     pub repo: &'a str,
     pub pr: &'a str,
+    pub author: &'a str,
     pub ticket: &'a str,
     pub folder: Option<PathBuf>,
     pub input: &'a str,
@@ -98,8 +103,7 @@ impl Job<'_> {
     }
 }
 
-const REFUSED: &str = "A refused shell command is one command, not a shut shell. Try the `prw` word, or the Read and Glob tools, before you stop.";
-
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Model {
     pub name: String,
     pub effort: String,
@@ -144,12 +148,12 @@ impl Options {
         (on_ticket && !job.ticket.is_empty() && file.is_file()).then_some(file)
     }
 
-    fn first_prompt(job: &Job, task: &str) -> String {
+    fn first_prompt(job: &Job, task: &str, cli: Cli) -> String {
         let subject = [job.pr_key(), job.ticket.to_string(), job.repo.to_string()]
             .into_iter()
             .find(|subject| !subject.is_empty())
             .unwrap_or_else(|| "the work PR Watch names".into());
-        let skill = prw_guard::KindWords::skill_name(
+        let skill = cli.provider().skill_name(
             prw_guard::spec(job.kind)
                 .skills
                 .first()
@@ -165,32 +169,48 @@ impl Options {
         prompt.push('\n');
         prompt.push_str(&prw_guard::KindWords(job.kind).block());
         if job.kind.on_ticket() {
-            prompt.push_str(REFUSED);
+            prompt.push_str(cli.provider().refused_words());
             prompt.push('\n');
         }
         prompt
     }
 
-    pub fn model(job: &Job, settings: &Settings) -> Model {
+    pub fn model(job: &Job, settings: &Settings, cli: Cli, state_dir: &StateDir) -> Model {
         let (row, _) = Self::row_and_task(job.kind, job.pass);
-        let (mut name, effort) = settings.model_of(row);
-        if job.kind == Kind::Watch && name.is_empty() {
+        let (mut name, mut effort) = settings.model_of(row);
+        if job.kind == Kind::Watch && name.is_empty() && cli.claude_model_rules() {
             name = "sonnet".into();
         }
+        (name, effort) = Models::of(cli, state_dir).kept(&name, &effort);
         Model { name, effort }
     }
 
-    pub fn of(job: &Job, state_dir: &StateDir, id: &str) -> Options {
+    pub fn of(job: &Job, state_dir: &StateDir, id: &str, pick: &Pick) -> Options {
         let (_, task) = Self::row_and_task(job.kind, job.pass);
         let prompt = if job.kind == Kind::Chat {
             job.input.to_string()
         } else {
-            Self::first_prompt(job, task)
+            Self::first_prompt(job, task, pick.cli)
         };
+        let mut model = Self::model(job, &Settings::of(state_dir), pick.cli, state_dir);
+        if !pick.model.is_empty() {
+            let (name, effort) = Models::of(pick.cli, state_dir).kept(&pick.model, &pick.effort);
+            if !name.is_empty() {
+                model.name = name;
+            }
+            if !effort.is_empty() {
+                model.effort = effort;
+            }
+        } else if !pick.effort.is_empty() {
+            let (_, effort) = Models::of(pick.cli, state_dir).kept(&model.name, &pick.effort);
+            if !effort.is_empty() {
+                model.effort = effort;
+            }
+        }
         Options {
             prompt,
             system: Self::skills_file(job, state_dir),
-            model: Self::model(job, &Settings::of(state_dir)),
+            model,
             words: job.kind,
             folder: job
                 .folder

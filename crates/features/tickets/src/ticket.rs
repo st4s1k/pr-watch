@@ -389,6 +389,7 @@ impl Ticket {
         }
     }
 
+
     pub(crate) fn merged_hearer(&self, conn: &Connection) -> Option<Hearer> {
         let story = Ticket::of(conn, &Story::of(conn, self.key()).key);
         match self.build_record(conn).or_else(|| story.build_record(conn)) {

@@ -1,4 +1,5 @@
 use prw_core::account::Account;
+use prw_core::cli::models::Models;
 use prw_core::git::Git;
 use prw_core::statedir::StateDir;
 
@@ -246,7 +247,7 @@ impl<'a> Apply<'a> {
         if let Some(why) = self.file().broken() {
             return json!({"ok": false, "errors": {"_": format!("{why}: Undo last save, or fix it by hand first")}});
         }
-        let kept = match Self::typed(part.kind, value) {
+        let kept = match self.typed(part.kind, value) {
             Ok(kept) => kept,
             Err(rule) => return json!({"ok": false, "errors": {key: rule}}),
         };
@@ -265,7 +266,7 @@ impl<'a> Apply<'a> {
         self.written(&merged, by)
     }
 
-    fn typed(kind: Kind, value: &Value) -> Result<Value, Cow<'static, str>> {
+    fn typed(&self, kind: Kind, value: &Value) -> Result<Value, Cow<'static, str>> {
         let text = match value {
             Value::Null => String::new(),
             Value::String(text) => text.trim().to_string(),
@@ -290,6 +291,12 @@ impl<'a> Apply<'a> {
                     _ => format!("one of {}", names.join(", ")),
                 }))
             }
+            Kind::Model if !Models::any_accepts_model(self.state_dir, &text) => {
+                Err("a model from the list".into())
+            }
+            Kind::Effort if !Models::any_accepts_effort(self.state_dir, &text) => {
+                Err("an effort from the list".into())
+            }
             Kind::Text
             | Kind::Number
             | Kind::Time(_)
@@ -297,6 +304,8 @@ impl<'a> Apply<'a> {
             | Kind::Look
             | Kind::Clock
             | Kind::Pick(_)
+            | Kind::Model
+            | Kind::Effort
             | Kind::Lines(_)
             | Kind::Repos
             | Kind::Action(_)

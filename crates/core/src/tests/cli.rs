@@ -1,0 +1,198 @@
+use serde_json::json;
+
+use crate::cli::launch::Launch;
+use crate::cli::models::Models;
+use crate::cli::pick::Pick;
+use crate::cli::providerrule::ProviderRule;
+use crate::cli::Cli;
+use crate::config::Settings;
+use crate::session::Kind;
+use crate::statedir::StateDir;
+
+#[test]
+fn rule_specificity_and_tie_breaking_pick_repo_then_author_then_session() {
+    let settings = Settings::from(json!({
+        "sessions": {
+            "cli": "claude",
+            "provider_rules": [
+                {"repo": "any", "author": "any", "session": "review", "cli": "agy", "model": "gemini-4-carbon"},
+                {"repo": "any", "author": "alice", "session": "any", "cli": "agy", "model": "gemini-4-hydrogen"},
+                {"repo": "orders", "author": "any", "session": "any", "cli": "agy", "model": "gemini-4-neon"},
+            ]
+        }
+    }));
+    let repo_wins = Pick::resolve(&settings, "orders", "alice", Kind::Review, &|_| true);
+    assert_eq!(repo_wins.cli, Cli::Agy);
+    assert_eq!(repo_wins.model, "gemini-4-neon");
+
+    let author_wins = Pick::resolve(&settings, "billing", "alice", Kind::Review, &|_| true);
+    assert_eq!(author_wins.cli, Cli::Agy);
+    assert_eq!(author_wins.model, "gemini-4-hydrogen");
+
+    let session_wins = Pick::resolve(&settings, "billing", "bob", Kind::Review, &|_| true);
+    assert_eq!(session_wins.cli, Cli::Agy);
+    assert_eq!(session_wins.model, "gemini-4-carbon");
+}
+
+#[test]
+fn more_specific_rule_beats_less_specific_rule() {
+    let settings = Settings::from(json!({
+        "sessions": {
+            "cli": "claude",
+            "provider_rules": [
+                {"repo": "orders", "author": "any", "session": "any", "cli": "claude", "model": "opus"},
+                {"repo": "any", "author": "alice", "session": "review", "cli": "agy", "model": "gemini-4-neon", "effort": "high"},
+            ]
+        }
+    }));
+    let picked = Pick::resolve(&settings, "orders", "alice", Kind::Review, &|_| true);
+    assert_eq!(picked.cli, Cli::Agy);
+    assert_eq!(picked.model, "gemini-4-neon");
+    assert_eq!(picked.effort, "high");
+}
+
+#[test]
+fn author_rule_matches_named_group_and_reviewer_group() {
+    let settings = Settings::from(json!({
+        "groups": {
+            "team-ops": ["alice", "bob"],
+            "core-reviewers": ["carol"]
+        },
+        "repos": [
+            {"repo": "acme/orders", "name": "orders", "reviewer_group": "core-reviewers"}
+        ],
+        "sessions": {
+            "cli": "claude",
+            "provider_rules": [
+                {"repo": "any", "author": "team-ops", "session": "any", "cli": "agy", "model": "gemini-4-neon"},
+                {"repo": "any", "author": "core-reviewers", "session": "review", "cli": "agy", "model": "gemini-4-carbon"}
+            ]
+        }
+    }));
+    let ops = Pick::resolve(&settings, "billing", "alice", Kind::Fix, &|_| true);
+    assert_eq!(ops.cli, Cli::Agy);
+    assert_eq!(ops.model, "gemini-4-neon");
+
+    let reviewer = Pick::resolve(&settings, "orders", "carol", Kind::Review, &|_| true);
+    assert_eq!(reviewer.cli, Cli::Agy);
+    assert_eq!(reviewer.model, "gemini-4-carbon");
+
+    let other = Pick::resolve(&settings, "billing", "dave", Kind::Review, &|_| true);
+    assert_eq!(other.cli, Cli::Claude);
+}
+
+#[test]
+fn all_any_and_duplicate_rules_are_refused() {
+    let all_any = vec![ProviderRule {
+        repo: "any".into(),
+        author: "any".into(),
+        session: "any".into(),
+        cli: "agy".into(),
+        ..ProviderRule::default()
+    }];
+    let err = ProviderRule::validate(&all_any).unwrap_err();
+    assert_eq!(err.0, 0);
+    assert!(err.1.contains("default"));
+
+    let dup = vec![
+        ProviderRule {
+            repo: "orders".into(),
+            author: "any".into(),
+            session: "review".into(),
+            cli: "agy".into(),
+            ..ProviderRule::default()
+        },
+        ProviderRule {
+            repo: "ORDERS".into(),
+            author: "".into(),
+            session: "Review".into(),
+            cli: "claude".into(),
+            ..ProviderRule::default()
+        },
+    ];
+    let err = ProviderRule::validate(&dup).unwrap_err();
+    assert_eq!(err.0, 0);
+    assert!(err.1.contains("already exists"));
+}
+
+#[test]
+fn default_picks_first_signed_in_provider_and_falls_back_when_rule_signed_out() {
+    let empty = Settings::from(json!({}));
+    assert_eq!(Cli::default_for(&empty, &|cli| cli == Cli::Agy), Cli::Agy);
+    assert_eq!(
+        Cli::default_for(&empty, &|cli| cli == Cli::Claude),
+        Cli::Claude
+    );
+    assert_eq!(Cli::default_for(&empty, &|_| true), Cli::Claude);
+    assert_eq!(Cli::default_for(&empty, &|_| false), Cli::Claude);
+
+    let with_rule = Settings::from(json!({
+        "sessions": {
+            "cli": "claude",
+            "provider_rules": [
+                {"repo": "any", "author": "any", "session": "build", "cli": "agy", "model": "gemini-pro-orchestrator-neon"}
+            ]
+        }
+    }));
+    let fallback = Pick::resolve(&with_rule, "orders", "", Kind::Build, &|cli| {
+        cli == Cli::Claude
+    });
+    assert_eq!(fallback.cli, Cli::Claude);
+    assert!(fallback.model.is_empty());
+    assert!(fallback.why.contains("Antigravity is signed out"));
+}
+
+#[test]
+fn orchestrator_flags_pass_model_and_planner_executor_without_effort() {
+    let state = StateDir::new("/no/such/state");
+    let models = Models::of(Cli::Agy, &state);
+    let flags = models.flags("gemini-pro-orchestrator-neon", "xhigh");
+    assert_eq!(flags.model, "gemini-pro-orchestrator-neon");
+    assert_eq!(flags.effort, "");
+    assert_eq!(
+        flags.orchestrator,
+        Some(json!({
+            "planner": "Gemini 4 Neon (XHigh)",
+            "executor": "Gemini 4 Hydrogen (XHigh)",
+        }))
+    );
+}
+
+#[test]
+fn launch_builds_cli_specific_commands() {
+    let claude = Launch {
+        program: "/bin/claude".into(),
+        resume: false,
+        conversation: "uuid-1".into(),
+        name: "orders-1-review".into(),
+        free: false,
+        model: "opus".into(),
+        effort: "high".into(),
+        settings: json!({"hooks": {}}),
+        prompt: "hi".into(),
+        ..Launch::default()
+    };
+    let cmd = Cli::Claude.command(&claude);
+    assert_eq!(cmd[0], "/bin/claude");
+    assert!(cmd.contains(&"--session-id".into()));
+    assert!(cmd.contains(&"uuid-1".into()));
+    assert!(cmd.contains(&"--permission-mode".into()));
+    assert!(cmd.contains(&"dontAsk".into()));
+
+    let agy = Launch {
+        program: "/bin/agy".into(),
+        resume: true,
+        conversation: "conv-1".into(),
+        model: "gemini-4-neon".into(),
+        settings: json!({"trustedWorkspaces": ["/work"]}),
+        prompt: "hi".into(),
+        ..Launch::default()
+    };
+    let agy_cmd = Cli::Agy.command(&agy);
+    assert_eq!(agy_cmd[0], "/bin/agy");
+    assert!(agy_cmd.contains(&"--conversation".into()));
+    assert!(agy_cmd.contains(&"conv-1".into()));
+    assert!(agy_cmd.contains(&"--dangerously-skip-permissions".into()));
+    assert!(agy_cmd.contains(&"-i".into()));
+    assert!(!agy_cmd.contains(&"--session-id".into()));
+}

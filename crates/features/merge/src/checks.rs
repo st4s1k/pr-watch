@@ -255,6 +255,7 @@ impl<'a> Checks<'a> {
             kind: Kind::Check,
             repo,
             pr: &number,
+            author: &picture.author,
             ticket: &picture.ticket,
             folder: Some(folder),
             input: &text,

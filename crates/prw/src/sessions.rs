@@ -122,6 +122,7 @@ impl SessionsWords<'_> {
             kind,
             repo: flag("--repo"),
             pr: flag("--pr"),
+            author: flag("--author"),
             ticket: flag("--ticket"),
             folder: args.flag("--folder").map(PathBuf::from),
             input: flag("--input"),

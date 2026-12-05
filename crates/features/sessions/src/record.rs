@@ -2,6 +2,7 @@ use crate::Error;
 use prw_core::config::Settings;
 use std::path::Path;
 
+use prw_core::cli::Cli;
 use prw_core::git::{said, Git};
 use prw_core::jirarest::JiraRest;
 use prw_core::log;
@@ -41,6 +42,11 @@ pub struct Record {
     pub line: Line,
     pub first: String,
     pub pass: options::Pass,
+    pub cli: Cli,
+    pub cli_why: String,
+    pub cli_model: String,
+    pub cli_effort: String,
+    pub continued_from: String,
 }
 
 pub const GO_ON: &str = "Go on where you stopped.";
@@ -90,7 +96,27 @@ impl Record {
     }
 
     pub fn has_conversation(&self, folder: &Path) -> bool {
-        !self.claude.is_empty() && prw_usage::units::log_in_project(folder, &self.claude).is_some()
+        !self.claude.is_empty()
+            && self
+                .cli
+                .provider()
+                .conversation_log(folder, &self.claude)
+                .is_some()
+    }
+
+    pub fn of_conversation(conn: &Connection, id: &str) -> Result<Option<Record>, Error> {
+        if id.is_empty() {
+            return Ok(None);
+        }
+        conn.query_row(
+            &format!(
+                "SELECT {COLUMNS} FROM sessions WHERE claude = ?1 ORDER BY began DESC LIMIT 1"
+            ),
+            [id],
+            Self::read,
+        )
+        .optional()
+        .map_err(Error::Db)
     }
 
     pub fn go_on(
@@ -152,6 +178,11 @@ impl Record {
             },
             first: row.get(21)?,
             pass: row.get(22)?,
+            cli: row.get(23)?,
+            cli_why: row.get(24)?,
+            cli_model: row.get(25)?,
+            cli_effort: row.get(26)?,
+            continued_from: row.get(27)?,
         })
     }
 
@@ -234,8 +265,8 @@ impl Record {
             id = format!("{}-{round}", wanted.id);
         }
         tx.execute(
-            "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, folder, began, pass)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?1, ?6, ?7, 'starting', ?8, ?7, ?9)",
+            "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, folder, began, pass, cli, cli_why, cli_model, cli_effort, continued_from)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?1, ?6, ?7, 'starting', ?8, ?7, ?9, ?10, ?11, ?12, ?13, ?14)",
             params![
                 id,
                 wanted.kind,
@@ -245,7 +276,12 @@ impl Record {
                 wanted.claude,
                 wanted.since,
                 wanted.folder,
-                wanted.pass
+                wanted.pass,
+                wanted.cli,
+                wanted.cli_why,
+                wanted.cli_model,
+                wanted.cli_effort,
+                wanted.continued_from
             ],
         )?;
         tx.commit()?;
@@ -257,6 +293,24 @@ impl Record {
         tx.execute(
             "UPDATE sessions SET state = ?2 WHERE id = ?1",
             params![id, state.id()],
+        )?;
+        tx.commit().map_err(Error::Db)
+    }
+
+    pub fn remove(conn: &mut Connection, id: &str) -> Result<(), Error> {
+        let tx = store::Store::write(conn)?;
+        tx.execute("DELETE FROM sessions WHERE id = ?1", [id])?;
+        tx.commit().map_err(Error::Db)
+    }
+
+    pub fn set_claude_id(conn: &mut Connection, id: &str, conversation: &str) -> Result<(), Error> {
+        if conversation.is_empty() {
+            return Ok(());
+        }
+        let tx = store::Store::write(conn)?;
+        tx.execute(
+            "UPDATE sessions SET claude = ?2 WHERE id = ?1",
+            params![id, conversation],
         )?;
         tx.commit().map_err(Error::Db)
     }
@@ -516,7 +570,7 @@ pub enum Claim {
     Has(String),
 }
 
-const COLUMNS: &str = "id, kind, key, pr, job, host, claude, since, state, folder, began, event, event_at, now, tool, tool_at, restarted, doing, waits, waits_on, line_at, first_prompt, pass";
+const COLUMNS: &str = "id, kind, key, pr, job, host, claude, since, state, folder, began, event, event_at, now, tool, tool_at, restarted, doing, waits, waits_on, line_at, first_prompt, pass, cli, cli_why, cli_model, cli_effort, continued_from";
 
 const HOLDS: &str = "((?1 != '' AND pr = ?1) OR (?1 = '' AND pr = '' AND ?2 != '' AND key = ?2))";
 

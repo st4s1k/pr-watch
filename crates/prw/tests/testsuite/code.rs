@@ -1452,6 +1452,25 @@ mod nothing_real {
         );
     }
 
+    #[test]
+    fn the_only_agy_a_sandbox_finds_is_the_fake_one() {
+        let s = Sandbox::new(PRW);
+        assert!(s
+            .bin()
+            .join(format!("agy{}", std::env::consts::EXE_SUFFIX))
+            .is_file());
+        let command = s.command(std::path::Path::new(PRW));
+        let places = command
+            .get_envs()
+            .find(|(name, _)| *name == "PRW_PLACES")
+            .and_then(|(_, value)| value)
+            .expect("PRW_PLACES is set");
+        assert!(
+            std::path::Path::new(places).starts_with(s.root()),
+            "{places:?}"
+        );
+    }
+
     #[cfg(unix)]
     #[test]
     fn a_session_host_a_test_left_ends_with_its_sandbox() {

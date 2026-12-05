@@ -1,4 +1,5 @@
 use crate::fields::{LEVELS, METHODS, WHEN_BUSY};
+use prw_core::cli::Cli;
 use serde_json::Value;
 
 pub type Choices = &'static [(&'static str, &'static str)];
@@ -19,6 +20,7 @@ pub enum Kind {
     Repos,
     Action(&'static str),
     Rules,
+    ProviderRules,
     Tool(&'static str),
 }
 
@@ -368,6 +370,9 @@ pub static SETTINGS: &[Setting] = &[
     switch!("Beta updates", "updates", true, "update_beta", "Get each version as soon as it is built, before its full tests have run."),
     switch!("Show What's new", "updates", true, "update_show_whats_new", "Opens the list of changes once after each update."),
     one!("Look for updates every", "updates", true, "update_check_interval", Kind::Time("update"), "How often the watcher looks for a new release. Off: only Check for updates."),
+    one!("Sessions run on", "claude", false, "sessions.cli", Kind::Pick(Cli::CHOICES), "Every session PR Watch starts runs on this program. A running session keeps the one it started on."),
+    switch!("When usage runs out, go on with the other provider", "claude", false, "sessions.usage_fallback", "On: a session whose provider runs out of usage starts or continues on the other signed-in provider."),
+    one!("Provider rules", "claude", false, "sessions.provider_rules", Kind::ProviderRules, ""),
     one!("Review skills", "claude", false, "tools.review_skills", Kind::Tool("review_skills"), "The skills Claude reviews, fixes and rebases with. Your copy: your edits stay and an update merges them. PR Watch's own sessions load them too, so keep this on while it reviews, fixes or builds for you."),
     one!("Show waiting PRs when you start Claude", "claude", false, "tools.waiting_prs", Kind::Tool("waiting_prs"), "A Claude session you open in a watched repo's folder starts with that repo's PRs that wait for you. On adds one hook to ~/.claude/settings.json after a backup, and off removes it."),
     one!("Ticket-workflow skill", "claude", false, "tools.ticket_workflow", Kind::Tool("ticket_workflow"), "Claude takes a Jira ticket from plan to merge in your own session. Installs PR Watch's prw-ticket-workflow. Your own ticket-workflow skill holds the team rules (TEAM.md); PR Watch writes a small one when you have none, then never changes it."),
@@ -427,6 +432,7 @@ impl Kind {
                 | Kind::Pick(_)
                 | Kind::Model
                 | Kind::Effort
+                | Kind::ProviderRules
         )
     }
 

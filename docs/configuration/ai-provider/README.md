@@ -1,10 +1,34 @@
-# Settings → Claude Code
+# Settings → AI provider
 
-The skills Claude works with, what a session you open yourself gets, and your instructions for PR Watch's sessions on
-your tickets. PR Watch's own sessions need only Review skills. Back to [Configuration](../README.md) or the
-[README](../../../README.md).
+Which assistant runs PR Watch's sessions, which one each kind of work goes to, the skills it works with, and your
+instructions for PR Watch's sessions on your tickets. PR Watch's own sessions need only Review skills. Back to
+[Configuration](../README.md) or the [README](../../../README.md).
 
-Open it with ⚙, or the link `#settings/claude`.
+Open it with ⚙, or the link `#settings/ai-provider`.
+
+### Sessions run on
+
+Picks the default CLI for new sessions: **Claude Code** or **Antigravity**. When only one provider is signed in,
+that provider runs new sessions without a pick. A running session keeps the program it started on.
+
+Key `sessions.cli`, default `claude` (`claude` or `agy`).
+
+### Rules
+
+Shown when both providers are signed in (or once a rule exists). Each rule names a repo, an author, and a session
+kind, plus the provider, model, and effort to use. The most specific rule wins; ties break by repo, then author, then
+session.
+
+Key `sessions.provider_rules`.
+
+### When usage runs out, go on with the other provider
+
+Shown when both providers are signed in, on by default. When one provider hits a usage limit, new sessions start on the
+other signed-in provider and running sessions hand over with the task, where the work stands, and the last turns.
+
+Key `sessions.usage_fallback`, default `true`.
+
+With Antigravity picked, **Show waiting PRs when you start Claude**, **Ticket-workflow skill**, and **Permission rules** are marked Claude Code only because they act on `~/.claude/`.
 
 ### Review skills
 

@@ -1,4 +1,5 @@
 pub mod agy;
+pub mod call;
 pub mod claude;
 pub mod guardverdict;
 pub mod hooks;
@@ -10,6 +11,7 @@ pub mod pick;
 pub mod provider;
 pub mod providererror;
 pub mod providerrule;
+pub mod tools;
 pub mod usagebucket;
 pub mod usagegroup;
 

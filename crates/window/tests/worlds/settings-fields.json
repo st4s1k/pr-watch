@@ -2148,6 +2148,66 @@
       {
         "advanced": false,
         "group": "",
+        "help": "Every session PR Watch starts runs on this program. A running session keeps the one it started on.",
+        "name": "Sessions run on",
+        "parts": [
+          {
+            "choices": [
+              [
+                "claude",
+                "Claude Code"
+              ],
+              [
+                "agy",
+                "Antigravity"
+              ]
+            ],
+            "default": "claude",
+            "key": "sessions.cli",
+            "kind": "pick",
+            "label": "",
+            "live": true,
+            "value": "claude"
+          }
+        ]
+      },
+      {
+        "advanced": false,
+        "group": "",
+        "help": "On: a session whose provider runs out of usage starts or continues on the other signed-in provider.",
+        "name": "When usage runs out, go on with the other provider",
+        "parts": [
+          {
+            "choices": [],
+            "default": "true",
+            "key": "sessions.usage_fallback",
+            "kind": "switch",
+            "label": "",
+            "live": true,
+            "value": "true"
+          }
+        ]
+      },
+      {
+        "advanced": false,
+        "group": "",
+        "help": "",
+        "name": "Provider rules",
+        "parts": [
+          {
+            "choices": [],
+            "default": "[]",
+            "key": "sessions.provider_rules",
+            "kind": "provider_rules",
+            "label": "",
+            "live": true,
+            "value": "[]"
+          }
+        ]
+      },
+      {
+        "advanced": false,
+        "group": "",
         "help": "The skills Claude reviews, fixes and rebases with. Your copy: your edits stay and an update merges them. PR Watch's own sessions load them too, so keep this on while it reviews, fixes or builds for you.",
         "name": "Review skills",
         "parts": [

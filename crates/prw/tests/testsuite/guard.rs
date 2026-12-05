@@ -1493,3 +1493,228 @@ fn build_rm_in_ticket_folder_names_scratchpad_and_is_info() {
     let rm_target = bash(&s, &build, &folder, "rm -rf target/debug");
     assert_eq!(rm_target.code, 0, "{}", rm_target.err);
 }
+
+#[test]
+fn on_claude_code_an_unknown_tool_still_passes() {
+    let (s, folder) = world();
+    let fix = limits("fix", &folder, &[]);
+    let other = hook(
+        &s,
+        &fix,
+        &json!({"tool_name": "WebSearch", "tool_input": {"query": "x"}, "cwd": folder}),
+    );
+    assert_eq!(other.code, 0, "{}", other.err);
+}
+
+mod agy {
+    use serde_json::{json, Value};
+    use testkit::{Run, Sandbox};
+
+    use crate::common::guardworld::{limits, world};
+
+    fn agy_hook(s: &Sandbox, limits: &str, call: &Value) -> Run {
+        s.prw_with(
+            &[("TMPDIR", "/var/empty")],
+            &call.to_string(),
+            &["guard", "--cli", "agy", limits],
+        )
+    }
+
+    fn agy_run(s: &Sandbox, limits: &str, folder: &str, command: &str) -> Run {
+        agy_hook(
+            s,
+            limits,
+            &json!({
+                "cwd": folder,
+                "conversationId": "conv-1",
+                "toolCall": {"name": "run_command", "args": {"CommandLine": command}},
+            }),
+        )
+    }
+
+    fn allowed(run: &Run) -> bool {
+        run.code == 0
+            && serde_json::from_str::<Value>(&run.out).is_ok_and(|v| v["decision"] == "allow")
+    }
+
+    fn denied(run: &Run) -> Option<String> {
+        if run.code != 0 {
+            return None;
+        }
+        let parsed = serde_json::from_str::<Value>(&run.out).ok()?;
+        (parsed["decision"] == "deny")
+            .then(|| parsed["reason"].as_str().unwrap_or_default().to_string())
+    }
+
+    #[test]
+    fn the_guard_keeps_an_agy_session_inside_its_kind() {
+        let (s, folder) = world();
+        let fix = limits("fix", &folder, &[]);
+        let review = limits("review", &folder, &[]);
+
+        let push = agy_run(&s, &fix, &folder, "git push origin HEAD");
+        let why = denied(&push).expect("push denied");
+        assert!(why.contains("prw fixes-staged"), "{why}");
+        assert!(allowed(&agy_run(&s, &fix, &folder, "git diff HEAD")));
+        assert!(allowed(&agy_run(&s, &fix, &folder, "git add a.txt")));
+        assert!(denied(&agy_run(&s, &review, &folder, "git add a.txt")).is_some());
+        assert!(denied(&agy_run(&s, &fix, &folder, "git commit -m x")).is_some());
+        assert!(denied(&agy_run(&s, &fix, &folder, "git -C /etc status")).is_some());
+        assert!(allowed(&agy_run(&s, &fix, &folder, "prw fixes-staged")));
+        assert!(denied(&agy_run(&s, &review, &folder, "prw fixes-staged")).is_some());
+        assert!(denied(&agy_run(&s, &fix, &folder, "prw serve")).is_some());
+        assert!(allowed(&agy_run(
+            &s,
+            &review,
+            &folder,
+            "prw read pr orders 12"
+        )));
+        assert!(denied(&agy_run(&s, &review, &folder, "prw read nothing orders 12")).is_some());
+        assert!(denied(&agy_run(&s, &fix, &folder, "gh pr merge 12")).is_some());
+        assert!(allowed(&agy_run(&s, &fix, &folder, "gh pr view 12")));
+        for bad in ["cat a | grep b", "ls && ls", "ls; ls", "echo $(ls)"] {
+            assert!(denied(&agy_run(&s, &fix, &folder, bad)).is_some(), "{bad}");
+        }
+
+        let inside = format!("{folder}/a.txt");
+        let read = |path: &str| {
+            agy_hook(
+                &s,
+                &fix,
+                &json!({"cwd": folder, "conversationId": "conv-1", "toolCall": {"name": "read_file", "args": {"Path": path}}}),
+            )
+        };
+        assert!(allowed(&read(&inside)));
+        assert!(denied(&read("/etc/hosts")).is_some());
+
+        let write = |path: &str| {
+            agy_hook(
+                &s,
+                &fix,
+                &json!({"cwd": folder, "conversationId": "conv-1", "toolCall": {"name": "write_file", "args": {"Path": path}}}),
+            )
+        };
+        assert!(allowed(&write(&format!("{folder}/new.txt"))));
+        assert!(denied(&write("/etc/hosts")).is_some());
+        assert!(denied(&write("")).is_some());
+
+        let session_agents = format!("{folder}/session-agents/s1/.agents/hooks.json");
+        assert!(denied(&write(&session_agents)).is_some());
+
+        let brain = s
+            .home()
+            .join(".gemini/antigravity-cli/brain/conv-1/scratch/note.txt");
+        assert!(allowed(&write(&brain.to_string_lossy())));
+        let other_brain = s
+            .home()
+            .join(".gemini/antigravity-cli/brain/other-conv/scratch/note.txt");
+        assert!(denied(&write(&other_brain.to_string_lossy())).is_some());
+
+        let mcp = agy_hook(
+            &s,
+            &fix,
+            &json!({
+                "cwd": folder,
+                "conversationId": "conv-1",
+                "toolCall": {"name": "call_mcp_tool", "args": {"ServerName": "github", "ToolName": "merge_pull_request"}},
+            }),
+        );
+        assert!(denied(&mcp).is_some());
+
+        let ask = agy_hook(
+            &s,
+            &fix,
+            &json!({"cwd": folder, "conversationId": "conv-1", "toolCall": {"name": "ask_question", "args": {}}}),
+        );
+        assert!(allowed(&ask));
+    }
+
+    #[test]
+    fn on_agy_a_tool_off_the_list_is_refused() {
+        let (s, folder) = world();
+        let fix = limits("fix", &folder, &[]);
+        let run = agy_hook(
+            &s,
+            &fix,
+            &json!({"cwd": folder, "conversationId": "conv-1", "toolCall": {"name": "schedule", "args": {}}}),
+        );
+        let why = denied(&run).expect("off-list tool denied");
+        assert!(
+            why.contains("PR Watch's sessions do not use schedule"),
+            "{why}"
+        );
+    }
+
+    #[test]
+    fn on_agy_a_helper_tool_passes_only_for_an_orchestrator_row() {
+        let (s, folder) = world();
+        let plain = limits("fix", &folder, &[]);
+        let orch =
+            json!({"kind": "fix", "folders": [folder], "jira_keys": [], "orchestrator": true})
+                .to_string();
+        for tool in ["invoke_subagent", "exit_plan_mode", "enter_plan_mode"] {
+            let call = json!({"cwd": folder, "conversationId": "conv-1", "toolCall": {"name": tool, "args": {}}});
+            assert!(
+                denied(&agy_hook(&s, &plain, &call)).is_some(),
+                "{tool} refused on plain"
+            );
+            assert!(
+                allowed(&agy_hook(&s, &orch, &call)),
+                "{tool} allowed on orchestrator"
+            );
+        }
+    }
+
+    #[test]
+    fn a_guard_that_fails_inside_answers_deny_and_exits_0() {
+        let (s, folder) = world();
+        let fix = limits("fix", &folder, &[]);
+        let bad_stdin = s.prw_with(&[], "not json", &["guard", "--cli", "agy", &fix]);
+        assert!(
+            denied(&bad_stdin).is_some(),
+            "out={} err={}",
+            bad_stdin.out,
+            bad_stdin.err
+        );
+
+        let bad_limits = s.prw_with(&[], "{}", &["guard", "--cli", "agy", "not json"]);
+        assert!(
+            denied(&bad_limits).is_some(),
+            "out={} err={}",
+            bad_limits.out,
+            bad_limits.err
+        );
+
+        let bad_kind = s.prw_with(
+            &[],
+            "{}",
+            &["guard", "--cli", "agy", "{\"kind\": \"nothing\"}"],
+        );
+        assert!(
+            denied(&bad_kind).is_some(),
+            "out={} err={}",
+            bad_kind.out,
+            bad_kind.err
+        );
+    }
+
+    #[test]
+    fn a_lent_pass_on_agy_answers_allow() {
+        let (s, folder) = world();
+        let fix = limits("fix", &folder, &[]);
+        let rebase = "git rebase --onto 1111111 2222222";
+        assert!(denied(&agy_run(&s, &fix, &folder, rebase)).is_some());
+        let state = prw_core::statedir::StateDir::new(s.state());
+        let commands = prw_core::lent::wanted(rebase);
+        prw_core::lent::Lent::new(&state)
+            .set("orders#1", std::path::Path::new(&folder), &commands)
+            .unwrap();
+        let run = agy_run(&s, &fix, &folder, rebase);
+        assert!(allowed(&run), "out={} err={}", run.out, run.err);
+        assert!(
+            !run.out.contains("hookSpecificOutput"),
+            "agy uses decision allow, not Claude hookSpecificOutput: {}",
+            run.out
+        );
+    }
+}

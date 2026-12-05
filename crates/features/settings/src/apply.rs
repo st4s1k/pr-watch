@@ -1,5 +1,6 @@
 use prw_core::account::Account;
 use prw_core::cli::models::Models;
+use prw_core::cli::providerrule::ProviderRule;
 use prw_core::git::Git;
 use prw_core::statedir::StateDir;
 
@@ -267,6 +268,9 @@ impl<'a> Apply<'a> {
     }
 
     fn typed(&self, kind: Kind, value: &Value) -> Result<Value, Cow<'static, str>> {
+        if matches!(kind, Kind::ProviderRules) {
+            return Self::typed_provider_rules(value);
+        }
         let text = match value {
             Value::Null => String::new(),
             Value::String(text) => text.trim().to_string(),
@@ -310,8 +314,28 @@ impl<'a> Apply<'a> {
             | Kind::Repos
             | Kind::Action(_)
             | Kind::Rules
+            | Kind::ProviderRules
             | Kind::Tool(_) => Ok(json!(text)),
         }
+    }
+
+    fn typed_provider_rules(value: &Value) -> Result<Value, Cow<'static, str>> {
+        let rules: Vec<ProviderRule> = match value {
+            Value::Null => Vec::new(),
+            Value::String(text) if text.trim().is_empty() => Vec::new(),
+            Value::String(text) => serde_json::from_str(text.trim())
+                .map_err(|_| Cow::Borrowed("a JSON list of provider rules"))?,
+            Value::Array(_) => serde_json::from_value(value.clone())
+                .map_err(|_| Cow::Borrowed("a JSON list of provider rules"))?,
+            _ => return Err(Cow::Borrowed("a JSON list of provider rules")),
+        };
+        if rules.iter().any(|rule| rule.provider().is_none()) {
+            return Err(Cow::Borrowed("each rule must name a provider"));
+        }
+        if let Err((_, message)) = ProviderRule::validate(&rules) {
+            return Err(Cow::Owned(message));
+        }
+        serde_json::to_value(&rules).map_err(|_| Cow::Borrowed("a JSON list of provider rules"))
     }
 
     fn set_usage(&self, key: &str, usage: &UsageKey, value: &Value, by: &str) -> Value {

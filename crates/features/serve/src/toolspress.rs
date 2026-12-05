@@ -25,11 +25,11 @@ impl ToolRoutes {
                 "/api/settings/repos",
                 get(Self::repos).post(Self::repos_press),
             )
-            .route("/api/settings/claude", get(Self::claude))
-            .route("/api/settings/claude/switch", post(Self::switch))
-            .route("/api/settings/claude/how", get(Self::how))
-            .route("/api/settings/claude/reveal", post(Self::reveal))
-            .route("/api/settings/claude/rules", post(Self::rules))
+            .route("/api/settings/ai-provider", get(Self::claude))
+            .route("/api/settings/ai-provider/switch", post(Self::switch))
+            .route("/api/settings/ai-provider/how", get(Self::how))
+            .route("/api/settings/ai-provider/reveal", post(Self::reveal))
+            .route("/api/settings/ai-provider/rules", post(Self::rules))
             .route("/api/settings/undo", get(Self::undo))
     }
 

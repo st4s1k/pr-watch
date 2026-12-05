@@ -1,10 +1,14 @@
 use std::path::{Path, PathBuf};
 
+use serde_json::Value;
+
 use crate::session::{AttachError, EnvError};
 use crate::statedir::StateDir;
 
+use super::guardverdict::GuardVerdict;
 use super::launch::Launch;
 use super::models::Models;
+use super::tools::Tools;
 use super::Cli;
 
 pub trait Provider: Sync {
@@ -21,7 +25,17 @@ pub trait Provider: Sync {
     fn new_session_id(&self) -> Result<String, EnvError>;
     fn needs_session_folder(&self) -> bool;
     fn guard_reads_session_agents(&self) -> bool;
+    fn guard_command(&self, prw: &Path, limits: &Value) -> String;
+    fn guard_session_id<'a>(&self, payload: &'a Value) -> Option<&'a str>;
+    fn guard_allows_helper(&self, orchestrator: bool) -> bool;
+    fn guard_allows_other(&self) -> bool;
+    fn guard_denies(&self, allow_web: bool) -> Vec<String>;
+    fn guard_reply(
+        &self,
+        outcome: Result<Result<GuardVerdict, String>, ()>,
+    ) -> (u8, Option<String>, Option<String>);
     fn refused_words(&self) -> &'static str;
+    fn parse_tool(&self, payload: &Value, cwd: PathBuf) -> Tools;
     fn conversation_log(&self, folder: &Path, id: &str) -> Option<PathBuf>;
     fn skill_name(&self, skill: &str) -> String;
     fn has_skill_tool(&self) -> bool;
@@ -30,4 +44,9 @@ pub trait Provider: Sync {
     fn default_model_label(&self) -> &'static str;
     fn show_session(&self, state: &StateDir, session_id: &str) -> Result<Option<i32>, AttachError>;
     fn has_local_usage_hold(&self) -> bool;
+    fn tool_output_roots(&self, cwd: &Path, session: Option<&str>) -> Vec<PathBuf>;
+    fn scratchpad_roots(&self, cwd: &Path, session: Option<&str>) -> Vec<PathBuf>;
+    fn is_own_tool_output(&self, resolved: &Path, session: Option<&str>) -> bool;
+    fn is_own_scratchpad(&self, resolved: &Path, session: Option<&str>) -> bool;
+    fn memory_folder(&self, start: &Path) -> Option<PathBuf>;
 }

@@ -1,4 +1,4 @@
-use prw_writing::Check;
+use prw_writing::{Check, SkillShape};
 
 fn skills_dir() -> String {
     format!("{}/../../../skills-prw", env!("CARGO_MANIFEST_DIR"))
@@ -66,4 +66,25 @@ fn a_review_looks_for_work_md_with_find() {
     let text = unwrapped(&skill());
     assert!(text.contains("`find <tickets_dir>/<service> -name WORK.md`"));
     assert!(text.contains("files found with `find` (or the Glob tool), never `ls`"));
+}
+
+#[test]
+fn every_shipped_skill_has_the_shape() {
+    let mut faults = Vec::new();
+    for folder in std::fs::read_dir(skills_dir()).expect("the skills folder is readable") {
+        let path = folder.expect("a folder").path().join("SKILL.md");
+        let Ok(text) = std::fs::read_to_string(&path) else {
+            continue;
+        };
+        let name = path.display().to_string();
+        for fault in (SkillShape {
+            path: &name,
+            text: &text,
+        })
+        .faults()
+        {
+            faults.push(format!("{name}: {fault}"));
+        }
+    }
+    assert!(faults.is_empty(), "{faults:#?}");
 }

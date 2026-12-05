@@ -23,7 +23,7 @@ impl<'a> Widths<'a> {
         prw_ui::parts::text_width(ctx, words, font)
     }
 
-    fn widest(&self, i: usize, font: FontId, extra: f32) -> f32 {
+    fn widest(&self, i: usize, font: &FontId, extra: f32) -> f32 {
         self.rows
             .iter()
             .filter_map(|r| r.cells.get(i))
@@ -64,10 +64,10 @@ impl<'a> Widths<'a> {
                 MARK_BOX
                     + GAP.x
                     + self
-                        .widest(i, font.clone(), 0.0)
+                        .widest(i, &font, 0.0)
                         .max(Self::text(self.ctx, "00", font))
             }
-            _ => self.widest(i, font, extra),
+            _ => self.widest(i, &font, extra),
         };
         let name = Self::text(self.ctx, c.name, semibold(SMALL)) + SORT;
         cells.max(name) + SIDES
@@ -80,7 +80,7 @@ impl<'a> Widths<'a> {
             .map(|(i, c)| match c.cell {
                 Cell::Title => 0.0,
                 Cell::Number => NUMBER
-                    .max(self.widest(i, regular(BODY), SIDES))
+                    .max(self.widest(i, &regular(BODY), SIDES))
                     .max(Self::text(self.ctx, c.name, regular(SMALL)) + SIDES),
                 Cell::Name | Cell::Quiet => self.fit(c, i).min(CAP),
                 _ => self.fit(c, i),

@@ -279,7 +279,7 @@ fn a_number_gate_json_holds_wrongly_is_red_at_its_control_and_a_mode_it_does_not
 fn the_status_line_and_the_devboard_say_the_same_reserve() {
     let c = Case::new("gatebox-reserve");
     let reset = now() + 7 * DAY / 2;
-    c.write("state", "gate.json", json!({"mode": "workdays"}));
+    c.write("state", "gate.json", &json!({"mode": "workdays"}));
     c.reading(60.0, reset, Value::Null);
     let (code, words) = c.gate(&[]);
     assert_eq!(code, 2);

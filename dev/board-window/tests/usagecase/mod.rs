@@ -64,7 +64,7 @@ impl Case {
         self.dir.join(part).join(name)
     }
 
-    pub fn write(&self, part: &str, name: &str, value: Value) {
+    pub fn write(&self, part: &str, name: &str, value: &Value) {
         fs::write(self.at(part, name), value.to_string()).unwrap();
     }
 
@@ -142,11 +142,11 @@ impl Case {
         if !rose.is_null() {
             reading["rose"] = rose;
         }
-        self.write("usage", "usage-live.json", reading);
+        self.write("usage", "usage-live.json", &reading);
     }
 
     pub fn calibrate(&self, per_pct: f64) {
-        self.write("usage", "usage-calibration.json", json!({"at": iso(now()), "week_reset": iso(now() + DAY), "window_reset": iso(now() + HOUR),
+        self.write("usage", "usage-calibration.json", &json!({"at": iso(now()), "week_reset": iso(now() + DAY), "window_reset": iso(now() + HOUR),
             "week_per_pct": per_pct, "window_per_pct": per_pct}));
     }
 

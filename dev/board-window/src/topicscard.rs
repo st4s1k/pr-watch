@@ -63,7 +63,7 @@ impl TopicsCard {
             ui,
             b,
             false,
-            head,
+            &head,
             |_, _| {},
             |ui, b| {
                 ui.add_space(6.0);
@@ -92,7 +92,7 @@ impl TopicsCard {
                         ui,
                         b,
                         live.is_empty(),
-                        head,
+                        &head,
                         |_, _| {},
                         |ui, b| {
                             for t in &closed {

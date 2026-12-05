@@ -123,7 +123,7 @@ impl Open {
             ui,
             b,
             false,
-            Head::new(
+            &Head::new(
                 &format!("{} CHECK LOG", at.to_uppercase()),
                 &format!("{word} log"),
             ),

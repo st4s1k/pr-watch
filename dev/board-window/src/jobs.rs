@@ -28,7 +28,7 @@ impl Jobs {
             ui,
             b,
             false,
-            Head::new("JOBS", "Jobs").facts(Self::counts(&jobs_of(&b.read))),
+            &Head::new("JOBS", "Jobs").facts(Self::counts(&jobs_of(&b.read))),
             |_, _| {},
             |ui, b| {
                 Self::table(ui, b);
@@ -36,7 +36,7 @@ impl Jobs {
                     ui,
                     b,
                     false,
-                    Head::new("JOBSET", "Settings").named("Jobs settings"),
+                    &Head::new("JOBSET", "Settings").named("Jobs settings"),
                     |_, _| {},
                     crate::jobset::settings,
                 );

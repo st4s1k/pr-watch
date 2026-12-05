@@ -16,7 +16,7 @@ impl TestRuns {
             ui,
             b,
             false,
-            Head::new("TESTS TEST RUNS", "Test runs"),
+            &Head::new("TESTS TEST RUNS", "Test runs"),
             LaneCmd::tests_job,
             |ui, b| Self::tests_rows(ui, &tests_job(&b.read)),
         );

@@ -201,8 +201,8 @@ fn three() -> Value {
     })
 }
 
-fn args(board: &Value, lane: &str, claims: Value) -> Vec<String> {
-    GateAsk::room(board, lane, &claims, now()).0
+fn args(board: &Value, lane: &str, claims: &Value) -> Vec<String> {
+    GateAsk::room(board, lane, claims, now()).0
 }
 
 #[test]
@@ -234,29 +234,29 @@ fn antigravity_adds_nothing_while_it_runs() {
         read["settings"] = json!(set);
         read
     };
-    assert_eq!(args(&d, "tools", json!({})), figures("0.3", "0.15"));
+    assert_eq!(args(&d, "tools", &json!({})), figures("0.3", "0.15"));
     assert_eq!(
-        args(&with(true, None, false), "tools", json!({})),
+        args(&with(true, None, false), "tools", &json!({})),
         figures("0.3", "0.05")
     );
     assert_eq!(
-        args(&with(false, None, false), "tools", json!({})),
+        args(&with(false, None, false), "tools", &json!({})),
         figures("0.3", "0.15"),
         "the switch is off"
     );
     let rest = Timestamp::now().as_second();
     assert_eq!(
-        args(&with(true, Some(rest + 600), false), "tools", json!({})),
+        args(&with(true, Some(rest + 600), false), "tools", &json!({})),
         figures("0.3", "0.15"),
         "a wait ahead"
     );
     assert_eq!(
-        args(&with(true, Some(rest - 600), false), "tools", json!({})),
+        args(&with(true, Some(rest - 600), false), "tools", &json!({})),
         figures("0.3", "0.05"),
         "it passed"
     );
     assert_eq!(
-        args(&with(true, Some(rest - 600), true), "tools", json!({})),
+        args(&with(true, Some(rest - 600), true), "tools", &json!({})),
         figures("0.3", "0"),
         "no build spends the week: 0, never -0"
     );
@@ -267,34 +267,34 @@ fn a_claim_counts_until_its_item_builds_or_an_hour() {
     let d = three();
     let claim = |title: &str, minutes: i64| json!({"title": title, "cost": 1, "at": (now() - jiff::SignedDuration::from_mins(minutes)).to_string()});
     assert_eq!(
-        args(&d, "tools", json!({"bugs": claim("x", 5)})),
+        args(&d, "tools", &json!({"bugs": claim("x", 5)})),
         figures("0.3", "0.15")
     );
     assert_eq!(
-        args(&d, "tools", json!({"bugs": claim("gone", 5)})),
+        args(&d, "tools", &json!({"bugs": claim("gone", 5)})),
         figures("0.3", "0.05")
     );
     assert_eq!(
-        args(&d, "tools", json!({"bugs": claim("x", 61)})),
+        args(&d, "tools", &json!({"bugs": claim("x", 61)})),
         figures("0.3", "0.05")
     );
     assert_eq!(
-        args(&d, "tools", json!({"queue": claim("a", 5)})),
+        args(&d, "tools", &json!({"queue": claim("a", 5)})),
         figures("0.3", "0.05")
     );
     assert_eq!(
-        args(&d, "bugs", json!({"bugs": claim("x", 5)})),
+        args(&d, "bugs", &json!({"bugs": claim("x", 5)})),
         figures("0.1", "0.05")
     );
     let mut unread = d.clone();
     unread["runners"] = json!({"bugs": Err::<(), _>("ps failed")});
     assert_eq!(
-        args(&unread, "tools", json!({"bugs": claim("x", 5)})),
+        args(&unread, "tools", &json!({"bugs": claim("x", 5)})),
         figures("0.3", "0.15"),
         "its claim"
     );
     assert_eq!(
-        args(&unread, "bugs", json!({})),
+        args(&unread, "bugs", &json!({})),
         figures("0.1", "0.05"),
         "its own next build's cost"
     );

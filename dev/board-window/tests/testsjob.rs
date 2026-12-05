@@ -390,7 +390,7 @@ fn log_opens_the_lines_under_the_card_and_runs_no_command() {
     );
 }
 
-fn job_at(t: &Tools, file: serde_json::Value, latest: &str) -> TestsJob {
+fn job_at(t: &Tools, file: &serde_json::Value, latest: &str) -> TestsJob {
     t.file("state/tests-job.json", &file.to_string());
     let table: Result<Vec<Proc>, Error> = Ok(ps_lines(JOB));
     let now = jiff::civil::date(2026, 10, 7)
@@ -419,7 +419,7 @@ fn what_the_runner_writes_for_a_failed_run_is_read_back_with_its_minutes_and_whe
     let t = Tools::new("readback");
     let file = json!({"state": "idle", "at": "2026-10-07T10:45:00", "tag": "v1.0.1", "failed": ["a.A.test_one"], "queued": ["a.A.test_one"], "minutes": 41,
         "lastDone": {"tag": "v1.0.1", "state": "failed", "at": "2026-10-07T10:41:00"}});
-    let got = job_at(&t, file, "v1.0.1");
+    let got = job_at(&t, &file, "v1.0.1");
     assert_eq!(
         (
             got.state,
@@ -444,7 +444,7 @@ fn what_the_runner_writes_for_a_failed_run_is_read_back_with_its_minutes_and_whe
 fn an_idle_job_after_a_cut_suite_names_the_last_one_that_ended_and_the_newer_release_is_next() {
     let t = Tools::new("cutsuite");
     let file = json!({"state": "idle", "at": "2026-10-07T05:21:00", "tag": "v1.125.1", "lastDone": {"tag": "v1.125.1", "state": "passed", "at": "2026-10-07T04:38:00"}});
-    let got = job_at(&t, file, "v1.126.0");
+    let got = job_at(&t, &file, "v1.126.0");
     assert_eq!(
         (got.tag.as_str(), got.result, got.next.as_str()),
         ("v1.125.1", Some(Outcome::Passed), "v1.126.0")
@@ -455,9 +455,9 @@ fn an_idle_job_after_a_cut_suite_names_the_last_one_that_ended_and_the_newer_rel
 fn an_idle_job_shows_the_kind_of_the_run_it_names() {
     let t = Tools::new("kinds");
     let file = json!({"state": "idle", "kind": "nightly", "tag": "v1.0.1", "lastDone": {"tag": "v1.0.1", "state": "passed", "at": "2026-10-07T10:03:00", "kind": "changed"}});
-    assert_eq!(job_at(&t, file, "").kind, "changed");
+    assert_eq!(job_at(&t, &file, "").kind, "changed");
     let running = json!({"state": "running", "kind": "nightly", "tag": "v1.0.2", "since": "2026-10-07T10:40:00", "lastDone": {"tag": "v1.0.1", "state": "passed", "at": "2026-10-07T10:03:00", "kind": "changed"}});
-    let got = job_at(&t, running, "");
+    let got = job_at(&t, &running, "");
     assert_eq!(
         (
             got.kind.as_str(),
@@ -473,7 +473,7 @@ fn an_idle_job_shows_the_kind_of_the_run_it_names() {
 fn a_paused_job_reads_paused_with_no_result_and_no_tag() {
     let t = Tools::new("pausedjob");
     let file = json!({"state": "paused", "tag": "v1.291.2", "failed": [], "lastDone": {"tag": "v1.278.0", "state": "failed", "at": "2026-10-07T10:00:00"}});
-    let got = job_at(&t, file.clone(), "");
+    let got = job_at(&t, &file, "");
     assert_eq!(
         (got.state, got.result, got.tag.as_str(), got.failed.len()),
         (JobState::Paused, None, "", 0)
@@ -507,7 +507,7 @@ fn a_paused_job_sends_no_tests_job_note() {
     let t = Tools::new("pausednote");
     let file = json!({"state": "paused", "tag": "v1.291.2", "failed": [], "lastDone": {"tag": "v1.278.0", "state": "failed", "at": "2026-10-07T10:00:00"}});
     let mut r = common::quiet();
-    r["tests_job"] = json!(Ok::<_, String>(job_at(&t, file, "")));
+    r["tests_job"] = json!(Ok::<_, String>(job_at(&t, &file, "")));
     let h = drawn_from(Board::new(r.clone()), WIDE);
     assert!(
         h.query_by_label("fold Notifications").is_none(),
@@ -553,7 +553,7 @@ fn a_run_where_only_page_tests_failed_names_them_and_says_so() {
         (&file["state"], &file["failed"], &file["pages"]),
         (&json!("failed"), &json!([page]), &json!(true))
     );
-    let got = job_at(&Tools::new("pagesonly"), file.clone(), "");
+    let got = job_at(&Tools::new("pagesonly"), &file, "");
     assert_eq!(
         (got.result, got.pages, got.failed),
         (
@@ -571,5 +571,5 @@ fn a_run_where_only_page_tests_failed_names_them_and_says_so() {
         "prw::testsuite::status::the_x",
         &now,
     );
-    assert!(!job_at(&Tools::new("realfail"), real, "").pages);
+    assert!(!job_at(&Tools::new("realfail"), &real, "").pages);
 }

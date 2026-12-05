@@ -51,7 +51,7 @@ fn held(c: &Case) -> std::path::PathBuf {
 fn over_the_pause_line_builds_wait_and_only_the_gate_writes_the_file() {
     let c = Case::new("figures-held");
     let build = [(30.0, 20.0), (33.0, 20.0), (36.0, 17.0)];
-    c.write("state", "gate.json", json!({"points": 10, "gap": 5}));
+    c.write("state", "gate.json", &json!({"points": 10, "gap": 5}));
     let reset = week(&c, 50.0, &build);
     let got = ok(&c, now());
     let back = reset - 7 * DAY + Whole::of(7.0 * day_ms() * 0.52);
@@ -87,7 +87,7 @@ fn over_the_pause_line_builds_wait_and_only_the_gate_writes_the_file() {
 fn the_resume_line_is_5_under_by_default() {
     let c = Case::new("figures-resume");
     let build = [(30.0, 20.0), (33.0, 20.0), (36.0, 17.0)];
-    c.write("state", "gate.json", json!({"points": 10}));
+    c.write("state", "gate.json", &json!({"points": 10}));
     week(&c, 51.5, &build);
     c.gate(&[]);
     assert!(held(&c).exists(), "over 56.5 %: it waits");
@@ -97,7 +97,7 @@ fn the_resume_line_is_5_under_by_default() {
     c.write(
         "state",
         "gate.json",
-        json!({"points": 10, "gap": 5, "resume": false}),
+        &json!({"points": 10, "gap": 5, "resume": false}),
     );
     week(&c, 46.0, &build);
     c.gate(&[]);
@@ -113,9 +113,9 @@ fn the_work_day_is_learned_once_a_day() {
     c.write(
         "usage",
         "usage-calibration.json",
-        json!({"week_per_pct": 10000.0}),
+        &json!({"week_per_pct": 10000.0}),
     );
-    c.write("state", "gate.json", json!({"mode": "workdays"}));
+    c.write("state", "gate.json", &json!({"mode": "workdays"}));
     let noon = |back: i64| now() - 2 * HOUR - back * DAY;
     let weekend = |back: i64| matches!(said(noon(back), "%a").as_str(), "Sat" | "Sun");
     let own: Vec<(i64, f64)> = (1..=28)
@@ -141,7 +141,7 @@ fn the_work_day_is_learned_once_a_day() {
     c.write(
         "usage",
         "usage-workday.json",
-        json!({"date": "2000-01-01", "day": 9.0, "weekend": 9.0}),
+        &json!({"date": "2000-01-01", "day": 9.0, "weekend": 9.0}),
     );
     c.gate(&[]);
     assert!(
@@ -256,7 +256,7 @@ fn a_live_reading_with_no_5_hour_window_still_calibrates_the_week() {
         "s",
         &[(now() - DAY, 100000.0), (now() - HOUR, 50000.0)],
     );
-    c.write("usage", "usage-calibration.json", json!({"at": iso(now() - DAY), "week_reset": iso(now() + DAY), "window_reset": iso(now() - HOUR), "week_per_pct": 1.0, "window_per_pct": 1.0}));
+    c.write("usage", "usage-calibration.json", &json!({"at": iso(now() - DAY), "week_reset": iso(now() + DAY), "window_reset": iso(now() - HOUR), "week_per_pct": 1.0, "window_per_pct": 1.0}));
     let answer = json!({"seven_day": {"utilization": 40.0, "resets_at": iso(now() + 7 * DAY / 2)}});
     c.figures_as(now(), Some("ultra"), move || Ok(answer.clone()));
     let cal = c.read("usage", "usage-calibration.json");
@@ -322,7 +322,7 @@ fn builds_do_not_count_as_own_use() {
     let reset = now() + 7 * DAY / 2;
     let c = Case::new("figures-reserve");
     week_with_builds(&c, reset, 60.0);
-    c.write("state", "gate.json", json!({"mode": "workdays"}));
+    c.write("state", "gate.json", &json!({"mode": "workdays"}));
     let got = ok(&c, now());
     near(&got["reserve"]["kept"], 36.0);
     assert_eq!(got["reserve"]["measured"], json!(true));
@@ -334,6 +334,6 @@ fn builds_do_not_count_as_own_use() {
     c.reading(72.0, reset, Value::Null);
     let more = ok(&c, now());
     near(&more["reserve"]["kept"], 36.0);
-    c.write("state", "gate.json", json!({"mode": "calendar"}));
+    c.write("state", "gate.json", &json!({"mode": "calendar"}));
     assert!(ok(&c, now())["reserve"].is_null(), "only workdays has one");
 }

@@ -87,7 +87,7 @@ impl RowMenu {
         });
     }
 
-    pub fn menu(res: Response, b: &mut Board, t: &Table, r: &Row) {
+    pub fn menu(res: &Response, b: &mut Board, t: &Table, r: &Row) {
         let own = r.building && r.pause == PauseMark::Yours;
         if t.menu.is_empty() || !(own || Self::has_action(t.menu, t.act, r)) {
             return;

@@ -110,7 +110,7 @@ impl DigsCard {
             ui,
             b,
             false,
-            head,
+            &head,
             |_, _| {},
             |ui, b| {
                 ui.add_space(SMALL_GAP);

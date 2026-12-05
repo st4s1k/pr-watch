@@ -4,7 +4,6 @@
     "clippy::default_trait_access": 1
   },
   "src/answer.rs": {
-    "clippy::needless_pass_by_value": 1,
     "clippy::ref_option": 2
   },
   "src/board.rs": {
@@ -25,7 +24,6 @@
   },
   "src/fake.rs": {
     "clippy::match_bool": 3,
-    "clippy::needless_pass_by_value": 2,
     "clippy::return_self_not_must_use": 2,
     "clippy::unused_self": 1
   },
@@ -40,7 +38,6 @@
     "clippy::case_sensitive_file_extension_comparisons": 1
   },
   "src/names.rs": {
-    "clippy::needless_pass_by_value": 1,
     "clippy::unnested_or_patterns": 1
   },
   "src/news.rs": {
@@ -48,43 +45,22 @@
   },
   "src/real.rs": {
     "clippy::match_bool": 1,
-    "clippy::needless_pass_by_value": 1,
     "clippy::return_self_not_must_use": 2
   },
   "src/sessions.rs": {
     "clippy::case_sensitive_file_extension_comparisons": 2,
     "clippy::match_bool": 2,
-    "clippy::needless_pass_by_value": 1,
     "clippy::struct_field_names": 1
   },
   "src/subtask.rs": {
-    "clippy::needless_pass_by_value": 1,
     "clippy::struct_excessive_bools": 2
   },
   "src/tests/answer.rs": {
     "clippy::redundant_closure_for_method_calls": 3
   },
-  "src/tests/board.rs": {
-    "clippy::needless_pass_by_value": 1
-  },
-  "src/tests/checks.rs": {},
-  "src/tests/jirasync.rs": {
-    "clippy::needless_pass_by_value": 3
-  },
-  "src/tests/moves.rs": {},
   "src/tests/news.rs": {
-    "clippy::needless_pass_by_value": 2,
     "clippy::unnecessary_wraps": 1
   },
-  "src/tests/real.rs": {},
-  "src/tests/says.rs": {
-    "clippy::needless_pass_by_value": 5
-  },
-  "src/tests/sessions.rs": {
-    "clippy::needless_pass_by_value": 1
-  },
-  "src/tests/subtask.rs": {},
-  "src/tests/words.rs": {},
   "src/work.rs": {
     "clippy::needless_for_each": 1
   },

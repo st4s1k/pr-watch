@@ -247,10 +247,11 @@ pub(crate) fn lines(said: &[String]) -> Told {
     }))
 }
 
-pub(crate) fn refused(line: String) -> Told {
+pub(crate) fn refused(mut line: String) -> Told {
+    line.push('\n');
     Told {
         code: 2,
-        out: format!("{line}\n"),
+        out: line,
         err: String::new(),
     }
 }

@@ -405,8 +405,11 @@ impl Tools {
         let lane = sub.rsplit('/').next().unwrap();
         let mut item = serde_json::json!({"id": id, "title": format!("Title of {id}."), "size": "S", "kind": "feature",
             "lane": lane, "content": [format!("items/{id}.md")], "queued": "2026-10-20 10:00"});
-        for (key, value) in extra.as_object().unwrap() {
-            item[key] = value.clone();
+        let Value::Object(map) = extra else {
+            panic!("extra is not an object");
+        };
+        for (key, value) in map {
+            item[key] = value;
         }
         self.file(&format!("queue/{sub}/{id}.json"), &item.to_string());
         self.file(

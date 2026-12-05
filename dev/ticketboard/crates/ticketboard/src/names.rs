@@ -25,7 +25,7 @@ pub struct Names {
 impl Names {
     pub fn of(
         repo: &str,
-        shown: Option<(&str, Vec<&str>)>,
+        shown: Option<(&str, &[&str])>,
         listed: &[(&str, &str)],
         me: Option<&str>,
     ) -> Names {
@@ -50,7 +50,7 @@ impl Names {
         let own = shown
             .as_ref()
             .map_or(String::new(), |(id, _)| session_name(id, repo));
-        for key in shown.iter().flat_map(|(_, keys)| keys) {
+        for key in shown.iter().flat_map(|(_, keys)| *keys) {
             keys.insert(key.to_string(), own.clone());
         }
         let known = shown

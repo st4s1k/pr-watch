@@ -28,14 +28,14 @@ fn sub(s: &Settings) -> settings::BySize {
     s.by_size.table("subscription")
 }
 
-fn put(t: &Tools, sessions: serde_json::Value) {
+fn put(t: &Tools, sessions: &serde_json::Value) {
     t.file("state/sessions.json", &sessions.to_string());
 }
 
 #[test]
 fn antigravity_source_shows_antigravity() {
     let t = Tools::new("set-agy");
-    put(&t, json!({"tools": {"source": "antigravity"}}));
+    put(&t, &json!({"tools": {"source": "antigravity"}}));
     assert_eq!(read_in(&t).lanes["tools"].source, Ok(Source::Antigravity));
     t.file("state/antigravity.on", "");
     let mut r = saved();
@@ -52,7 +52,7 @@ fn antigravity_source_shows_antigravity() {
 #[test]
 fn an_unknown_source_is_red_not_api_credit() {
     let t = Tools::new("set-banana");
-    put(&t, json!({"tools": {"source": "banana"}}));
+    put(&t, &json!({"tools": {"source": "banana"}}));
     let why = read_in(&t).lanes["tools"].source.clone().unwrap_err();
     assert!(why.starts_with("state/sessions.json"), "{why}");
     assert!(why.contains("\"banana\""), "{why}");
@@ -88,7 +88,7 @@ fn a_bad_model_and_effort_are_red() {
     let t = Tools::new("set-bad");
     put(
         &t,
-        json!({"tools": {"build": {"model": "bad model", "effort": "x"}, "plan": {"model": "opus", "effort": "max"}},
+        &json!({"tools": {"build": {"model": "bad model", "effort": "x"}, "plan": {"model": "opus", "effort": "max"}},
         "bySize": {"plan": {"M": "x"}}}),
     );
     let s = read_in(&t);
@@ -142,7 +142,7 @@ fn a_job_reads_its_own_key_and_a_missing_one_is_what_it_used_before() {
     let t = Tools::new("set-jobs");
     put(
         &t,
-        json!({"groom": {"model": "sonnet", "effort": "low", "source": "subscription"}}),
+        &json!({"groom": {"model": "sonnet", "effort": "low", "source": "subscription"}}),
     );
     let s = read_in(&t);
     assert_eq!(s.jobs.len(), 7);
@@ -187,7 +187,7 @@ fn a_job_reads_its_own_key_and_a_missing_one_is_what_it_used_before() {
     );
     put(
         &t,
-        json!({
+        &json!({
             "app": {"plan": {"model": "fable", "effort": "by-size"}, "source": "antigravity"},
             "bySize": {"plan": {"M": "max"}},
             "triage": {"effort": "by-size"}
@@ -266,7 +266,7 @@ fn a_source_set_to_antigravity_marks_the_list_stale() {
 #[test]
 fn an_old_flat_by_size_is_the_plan_row() {
     let t = Tools::new("set-flat");
-    put(&t, json!({"bySize": {"XL": "low"}}));
+    put(&t, &json!({"bySize": {"XL": "low"}}));
     let s = read_in(&t);
     assert_eq!(sub(&s).plan["XL"].effort, Ok("low".to_string()));
     assert_eq!(sub(&s).build["XL"].effort, Ok("high".to_string()));
@@ -384,7 +384,7 @@ fn a_saved_cell_changes_only_the_table_of_its_source() {
     let t = Tools::new("set-per-source");
     put(
         &t,
-        json!({"bySize": {
+        &json!({"bySize": {
             "antigravity-gemini-subscription": {"build": {"L": {"model": "gemini-4-neon", "effort": "xhigh"}}},
             "antigravity-claude-subscription": {"plan": {"S": {"model": "opus", "effort": "low"}}},
             "api": {"review": {"M": {"model": "sonnet", "effort": "high"}}}
@@ -647,7 +647,7 @@ fn a_saved_sonnet_review_reads_as_unknown() {
     assert!(!sub(&s).review.contains_key("S"));
     put(
         &t,
-        json!({"bySize": {"review": {"M": {"model": "claude-sonnet-5-5", "effort": "high"}, "L": {"model": "Haiku"}, "XL": {"effort": "huge"}}}}),
+        &json!({"bySize": {"review": {"M": {"model": "claude-sonnet-5-5", "effort": "high"}, "L": {"model": "Haiku"}, "XL": {"effort": "huge"}}}}),
     );
     let s = read_in(&t);
     assert!(sub(&s).review["M"]
@@ -665,7 +665,7 @@ fn no_source_key_reads_order() {
     let t = Tools::new("set-order");
     put(
         &t,
-        json!({"tools": {"source": "antigravity"}, "groom": {"model": "sonnet"}, "app": {"source": "api"}}),
+        &json!({"tools": {"source": "antigravity"}, "groom": {"model": "sonnet"}, "app": {"source": "api"}}),
     );
     let s = read_in(&t);
     assert_eq!(s.lanes["bugs"].source, Ok(Source::Order));
@@ -683,7 +683,7 @@ fn set_setting_order_removes_the_key() {
     let t = Tools::new("set-order-set");
     put(
         &t,
-        json!({"tools": {"source": "antigravity", "workflows": true}, "docsweep": {"model": "sonnet", "source": "api"}}),
+        &json!({"tools": {"source": "antigravity", "workflows": true}, "docsweep": {"model": "sonnet", "source": "api"}}),
     );
     let args = |list: &[&str]| list.iter().map(|w| w.to_string()).collect::<Vec<_>>();
     SetSetting::run(t.path(), &args(&["tools", "source", "order"]), false).unwrap();
@@ -768,7 +768,7 @@ fn an_old_by_size_without_models_takes_the_default_models() {
     let t = Tools::new("set-old-by-size");
     put(
         &t,
-        json!({"bySize": {"plan": {"S": "low"}, "build": {"XL": "max"}}}),
+        &json!({"bySize": {"plan": {"S": "low"}, "build": {"XL": "max"}}}),
     );
     let s = read_in(&t);
     let cell = |stage: &str, size: &str| {
@@ -800,7 +800,7 @@ fn runs_on_reads_mac_cloud_and_red() {
     assert_eq!(read_in(&t).lanes["tools"].runs_on, Ok(RunsWhere::Mac));
     put(
         &t,
-        json!({"tools": {"runs_on": "cloud"}, "bugs": {"runs_on": "mac"}, "tests": {"runs_on": "moon"}}),
+        &json!({"tools": {"runs_on": "cloud"}, "bugs": {"runs_on": "mac"}, "tests": {"runs_on": "moon"}}),
     );
     let read = read_in(&t);
     assert_eq!(read.lanes["tools"].runs_on, Ok(RunsWhere::Cloud));

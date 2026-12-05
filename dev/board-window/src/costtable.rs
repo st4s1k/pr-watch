@@ -50,7 +50,7 @@ impl CostTable {
             ui,
             b,
             true,
-            Head::new(FOLD, "Estimates").facts(facts),
+            &Head::new(FOLD, "Estimates").facts(facts),
             |_, _| {},
             |ui, b| Self::body(ui, b, rows, history),
         );

@@ -14,7 +14,7 @@ use prw_dev::reader::{tools, Kept};
 use prw_dev::Error;
 use serde_json::{json, Value};
 
-fn world(name: &str, record: Value) -> Tools {
+fn world(name: &str, record: &Value) -> Tools {
     let t = Tools::new(name);
     t.item(
         "tools",
@@ -120,7 +120,7 @@ fn queue_of(t: &Tools) -> Vec<(String, bool)> {
 fn a_high_item_in_flight_is_high() {
     let t = world(
         "high",
-        json!({"item": "The tool.", "size": "S", "kind": "behaviour", "stage": "build", "since": "2026-10-30T10:00:00", "by": "runner"}),
+        &json!({"item": "The tool.", "size": "S", "kind": "behaviour", "stage": "build", "since": "2026-10-30T10:00:00", "by": "runner"}),
     );
     assert_eq!(item_of(&t).priority, Priority::Medium);
     t.priority("tools", "the-tool", "high");
@@ -131,7 +131,7 @@ fn a_high_item_in_flight_is_high() {
 fn a_record_at_build_shows_build_running_and_the_item_first_in_the_queue_marked() {
     let t = world(
         "build",
-        json!({"item": "The tool.", "size": "S", "kind": "behaviour", "stage": "build", "since": "2026-10-30T10:00:00", "note": "building again", "by": "runner"}),
+        &json!({"item": "The tool.", "size": "S", "kind": "behaviour", "stage": "build", "since": "2026-10-30T10:00:00", "note": "building again", "by": "runner"}),
     );
     let f = item_of(&t);
     assert_eq!(
@@ -181,7 +181,7 @@ fn a_record_at_build_shows_build_running_and_the_item_first_in_the_queue_marked(
 fn a_record_at_merge_shows_merge_held_with_no_counter_and_the_item_out_of_the_queue() {
     let record = json!({"item": "The tool.", "size": "S", "kind": "behaviour", "stage": "merge", "since": "2026-10-30T10:00:00",
         "at": {"build": "2026-10-30T10:00:00", "check": "2026-10-30T10:20:00", "merge": "2026-10-30T10:25:00"}});
-    let t = world("merge", record);
+    let t = world("merge", &record);
     let f = item_of(&t);
     assert_eq!(words(&f.stages[0]), (Done, "20", "min", "built"));
     assert_eq!(words(&f.stages[1]), (Done, "5", "min", "passed"));
@@ -208,7 +208,7 @@ fn a_record_at_merge_shows_merge_held_with_no_counter_and_the_item_out_of_the_qu
 fn times_of_the_part_before_do_not_end_this_build() {
     let record = json!({"item": "The tool.", "stage": "build", "since": "2026-10-30T10:04:00",
         "at": {"build": "2026-10-30T10:04:00", "check": "2026-10-30T09:40:00", "merge": "2026-10-30T09:48:00", "live": "2026-10-30T09:48:00"}});
-    let f = item_of(&world("part", record));
+    let f = item_of(&world("part", &record));
     assert_eq!(
         words(&f.stages[0]),
         (Running, "26", "min", "being built"),
@@ -238,7 +238,7 @@ fn parts_of(t: &Tools) -> String {
 
 #[test]
 fn a_part_is_in_hand_since_only_while_it_builds_or_checks() {
-    let t = world("hand-since", json!({}));
+    let t = world("hand-since", &json!({}));
     assert_eq!(hand_since(&t, "build"), "10:04");
     assert_eq!(hand_since(&t, "check"), "10:04");
     assert_eq!(hand_since(&t, "merge"), "");
@@ -249,7 +249,7 @@ fn a_part_is_in_hand_since_only_while_it_builds_or_checks() {
 fn an_item_built_in_parts_has_a_parts_row_with_its_pushes_of_today() {
     let t = world(
         "parts",
-        json!({"item": "The tool.", "stage": "build", "since": "2026-10-30T10:04:00"}),
+        &json!({"item": "The tool.", "stage": "build", "since": "2026-10-30T10:04:00"}),
     );
     assert_eq!(parts_row(&t, &[]), None, "an item with no parts has no row");
     t.file("queue/items/the-tool.md", "Built in 8 parts.\nPart 1 built 2026-10-27: the ash.\nPart 2 built 2026-10-28: the elm.\nPart 3 built 2026-10-29: the oak.\n");
@@ -324,7 +324,7 @@ fn an_item_built_in_parts_has_a_parts_row_with_its_pushes_of_today() {
 fn build_says_its_sessions_last_step_and_how_long_ago_it_came() {
     let t = world(
         "step",
-        json!({"item": "The tool.", "stage": "build", "since": "2026-10-30T10:04:00", "note": "building"}),
+        &json!({"item": "The tool.", "stage": "build", "since": "2026-10-30T10:04:00", "note": "building"}),
     );
     let step_of = |sessions: &Sessions| match flight_of(&t, sessions, &[]) {
         Ok(InFlight::Item(f)) => f.step,
@@ -371,7 +371,7 @@ fn build_says_its_sessions_last_step_and_how_long_ago_it_came() {
 #[test]
 fn a_pause_takes_its_minutes_off_and_a_paused_stage_stops_at_the_pause() {
     let held = json!({"item": "The tool.", "stage": "build", "since": "2026-10-30T10:00:00", "held": {"build": 1200}});
-    let t = world("held", held);
+    let t = world("held", &held);
     assert_eq!(
         item_of(&t).stages[0].value,
         "10",
@@ -393,7 +393,7 @@ fn a_pause_takes_its_minutes_off_and_a_paused_stage_stops_at_the_pause() {
 fn a_failed_check_says_what_when_and_for_how_long_a_fix_session_works() {
     let record = json!({"item": "The tool.", "stage": "check", "since": "2026-10-30T10:00:00",
         "at": {"build": "2026-10-30T10:00:00", "check": "2026-10-30T10:05:00"}, "failed": {"what": "the type check", "at": "2026-10-30T10:10:00"}});
-    let f = item_of(&world("failed", record));
+    let f = item_of(&world("failed", &record));
     assert_eq!(
         words(&f.stages[1]),
         (
@@ -409,7 +409,7 @@ fn a_failed_check_says_what_when_and_for_how_long_a_fix_session_works() {
 #[test]
 fn live_waits_for_the_runner_once_the_clone_has_main_and_keeps_its_note_before() {
     let record = json!({"item": "The tool.", "stage": "live", "since": "2026-10-30T10:00:00", "note": "waits: the runners restart"});
-    let t = world("clone", record);
+    let t = world("clone", &record);
     let first = commit_files(&t, "First", &[("a.txt", "x")]);
     let second = commit_files(&t, "Second", &[("b.txt", "y")]);
     let repo = t.path().parent().unwrap();
@@ -441,7 +441,7 @@ fn live_waits_for_the_runner_once_the_clone_has_main_and_keeps_its_note_before()
 fn by_hand_says_by_hand_and_has_no_cost() {
     let t = world(
         "hand",
-        json!({"item": "The tool.", "size": "S", "kind": "behaviour", "stage": "build", "since": "2026-10-30T10:00:00", "by": "hand"}),
+        &json!({"item": "The tool.", "size": "S", "kind": "behaviour", "stage": "build", "since": "2026-10-30T10:00:00", "by": "hand"}),
     );
     let built = [Built {
         units: 2.0,
@@ -465,7 +465,7 @@ fn by_hand_says_by_hand_and_has_no_cost() {
 fn what_the_build_cost_is_its_session_while_it_builds_then_the_finished_build_that_names_it() {
     let t = world(
         "cost",
-        json!({"item": "The tool.", "size": "S", "kind": "behaviour", "stage": "build", "since": "2026-10-30T10:00:00"}),
+        &json!({"item": "The tool.", "size": "S", "kind": "behaviour", "stage": "build", "since": "2026-10-30T10:00:00"}),
     );
     let running = Sessions {
         runner: vec![session("tools", "build", "401", 9, "")],
@@ -520,7 +520,7 @@ fn what_the_build_cost_is_its_session_while_it_builds_then_the_finished_build_th
 
 #[test]
 fn a_record_that_is_no_json_or_has_a_word_the_window_does_not_know_is_red() {
-    let t = world("bad", json!({}));
+    let t = world("bad", &json!({}));
     for (text, why) in [
         ("{ not json", "state/tools-flight.json is not JSON"),
         ("[1, 2]", "state/tools-flight.json is not a record"),
@@ -551,22 +551,22 @@ fn a_record_that_is_no_json_or_has_a_word_the_window_does_not_know_is_red() {
 
 #[test]
 fn a_time_or_a_count_it_cannot_read_is_red_and_one_it_is_not_given_is_not_known() {
-    let t = world("strict", json!({}));
+    let t = world("strict", &json!({}));
     for (record, why) in [
         (
-            json!({"item": "X", "since": "yesterday"}),
+            &json!({"item": "X", "since": "yesterday"}),
             "since \"yesterday\" is not a time",
         ),
         (
-            json!({"item": "X", "at": {"build": "2026-10-30T09:00:00", "check": 5}}),
+            &json!({"item": "X", "at": {"build": "2026-10-30T09:00:00", "check": 5}}),
             "at check 5 is not a time",
         ),
         (
-            json!({"item": "X", "held": {"build": "a lot"}}),
+            &json!({"item": "X", "held": {"build": "a lot"}}),
             "held build \"a lot\" is not a number of seconds",
         ),
         (
-            json!({"item": "X", "stage": "check", "failed": {"what": "tests", "at": "never"}}),
+            &json!({"item": "X", "stage": "check", "failed": {"what": "tests", "at": "never"}}),
             "failed.at \"never\" is not a time",
         ),
     ] {
@@ -597,7 +597,7 @@ fn a_time_or_a_count_it_cannot_read_is_red_and_one_it_is_not_given_is_not_known(
 
 #[test]
 fn no_record_or_one_that_says_done_is_no_item_in_flight() {
-    let t = world("none", json!({"item": "The tool.", "stage": "done"}));
+    let t = world("none", &json!({"item": "The tool.", "stage": "done"}));
     assert_eq!(
         flight_of(&t, &Sessions::default(), &[]),
         Ok(InFlight::Nothing)
@@ -614,7 +614,7 @@ fn no_record_or_one_that_says_done_is_no_item_in_flight() {
 fn the_tools_record_names_its_check_log_by_its_branch() {
     let t = world(
         "branch",
-        json!({"item": "The tool.", "stage": "check", "since": "2026-10-30T10:00:00", "branch": "tools/oak-and-elm"}),
+        &json!({"item": "The tool.", "stage": "check", "since": "2026-10-30T10:00:00", "branch": "tools/oak-and-elm"}),
     );
     assert_eq!(
         item_of(&t).check_logs,
@@ -625,7 +625,7 @@ fn the_tools_record_names_its_check_log_by_its_branch() {
     );
     let t = world(
         "nobranch",
-        json!({"item": "The tool.", "stage": "check", "since": "2026-10-30T10:00:00"}),
+        &json!({"item": "The tool.", "stage": "check", "since": "2026-10-30T10:00:00"}),
     );
     assert_eq!(item_of(&t).check_logs, []);
 }
@@ -634,7 +634,7 @@ fn the_tools_record_names_its_check_log_by_its_branch() {
 fn the_build_stage_after_the_build_names_the_session_of_the_build_that_names_its_title() {
     let t = world(
         "sid",
-        json!({"item": "The tool.", "size": "S", "kind": "behaviour", "stage": "check", "since": "2026-10-30T10:00:00", "at": {"build": "2026-10-30T09:00:00", "check": "2026-10-30T10:00:00"}}),
+        &json!({"item": "The tool.", "size": "S", "kind": "behaviour", "stage": "check", "since": "2026-10-30T10:00:00", "at": {"build": "2026-10-30T09:00:00", "check": "2026-10-30T10:00:00"}}),
     );
     let build = |built: &[Built]| match flight_of(&t, &Sessions::default(), built) {
         Ok(InFlight::Item(f)) => f.stages[0].session.clone(),
@@ -666,7 +666,7 @@ fn the_build_stage_after_the_build_names_the_session_of_the_build_that_names_its
 fn at_build(t_name: &str, item: &str, size: &str, stage: &str) -> Tools {
     world(
         t_name,
-        json!({"item": item, "size": size, "stage": stage, "since": "2026-10-30T10:00:00", "by": "runner"}),
+        &json!({"item": item, "size": size, "stage": stage, "since": "2026-10-30T10:00:00", "by": "runner"}),
     )
 }
 

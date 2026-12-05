@@ -31,18 +31,20 @@ fn record(id: &str, more: Value) -> Value {
     let failing = "2026-10-06T17:00:00Z";
     let mut r = json!({"id": id, "version": "v1.156.3", "severity": "warning", "source": "background reviews", "message": format!("record {id}"), "detail": "d",
         "failingSince": failing, "firstSeen": failing, "recoveredAt": null, "acknowledged": false});
-    r.as_object_mut()
-        .unwrap()
-        .extend(more.as_object().unwrap().clone());
+    let Value::Object(map) = more else {
+        panic!("more is not an object");
+    };
+    r.as_object_mut().unwrap().extend(map);
     r
 }
 
 fn runner(more: Value) -> Value {
     let mut r = json!({"id": RUNNER, "severity": "error", "source": "Tests runner", "message": "not queued: x", "detail": null, "link": null,
         "failingSince": "2026-10-06T20:00:00", "firstSeen": "k", "count": 1, "lane": "tools"});
-    r.as_object_mut()
-        .unwrap()
-        .extend(more.as_object().unwrap().clone());
+    let Value::Object(map) = more else {
+        panic!("more is not an object");
+    };
+    r.as_object_mut().unwrap().extend(map);
     r
 }
 

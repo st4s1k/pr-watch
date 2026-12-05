@@ -119,12 +119,12 @@ pub fn estimate(
     done.sort_by(|a, b| a.shipped.cmp(&b.shipped));
     let est = (0..3)
         .find_map(|level| {
-            buildcosts::middle(
-                done.iter()
-                    .filter(|r| buildcosts::like((&r.size, &r.kind), size, kind, level))
-                    .filter_map(|r| r.real_units)
-                    .collect(),
-            )
+            let xs: Vec<f64> = done
+                .iter()
+                .filter(|r| buildcosts::like((&r.size, &r.kind), size, kind, level))
+                .filter_map(|r| r.real_units)
+                .collect();
+            buildcosts::middle(&xs)
         })
         .map(|m| buildcosts::round(m, 2))
         .or_else(|| buildcosts::expected(built, size, kind, by));
@@ -150,7 +150,7 @@ fn size_floor(done: &[&ItemCost], size: &str) -> Option<f64> {
     if of_size.len() >= MIN_SHIPPED {
         return None;
     }
-    buildcosts::middle(of_size).map(|m| buildcosts::round(m, 2))
+    buildcosts::middle(&of_size).map(|m| buildcosts::round(m, 2))
 }
 
 fn measured(x: Option<f64>) -> Option<f64> {

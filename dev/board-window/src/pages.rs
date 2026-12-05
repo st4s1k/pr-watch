@@ -6,6 +6,7 @@ use eframe::egui::{Align, Layout, RichText, Ui};
 
 const PICKS: [&str; 5] = ["4", "6", "8", "10", "all"];
 
+#[derive(Clone, Copy)]
 pub struct Page {
     pub from: usize,
     pub count: usize,

@@ -24,7 +24,7 @@ fn card() -> Value {
     }
 }
 
-fn ask(stamps: Value, kept: Value, tried: Value) -> Ask {
+fn ask(stamps: &Value, kept: &Value, tried: &Value) -> Ask {
     let said = json!({"card": card(), "stamps": stamps, "kept": kept, "tried": tried});
     Ask::of(&said).expect("a card with a story row")
 }
@@ -37,7 +37,7 @@ fn probe(fake: &Fake, ask: &Ask) -> Value {
 fn a_changed_subtask_is_a_change_and_one_sync() {
     let said = probe(
         &moved("ABC-102", LATER),
-        &ask(Value::Null, Value::Null, Value::Null),
+        &ask(&Value::Null, &Value::Null, &Value::Null),
     );
     assert_eq!(
         (&said["changed"], &said["sync"]),
@@ -49,7 +49,7 @@ fn a_changed_subtask_is_a_change_and_one_sync() {
 
 #[test]
 fn nothing_changed_is_no_change_and_no_sync() {
-    let said = probe(&Fake::new(), &ask(Value::Null, Value::Null, Value::Null));
+    let said = probe(&Fake::new(), &ask(&Value::Null, &Value::Null, &Value::Null));
     assert_eq!(
         (&said["changed"], &said["sync"]),
         (&json!(false), &json!("none"))
@@ -65,15 +65,12 @@ fn a_new_subtask_key_or_one_gone_is_a_change_once() {
         jira["issues"]["ABC-104"] = extra;
         jira["children"] = json!({"ABC-100": ["ABC-104"]});
     });
-    let said = probe(&added, &ask(Value::Null, Value::Null, Value::Null));
+    let said = probe(&added, &ask(&Value::Null, &Value::Null, &Value::Null));
     assert_eq!(
         (&said["changed"], &said["sync"]),
         (&json!(true), &json!("saved"))
     );
-    let again = probe(
-        &added,
-        &ask(said["seen"].clone(), said["own"].clone(), Value::Null),
-    );
+    let again = probe(&added, &ask(&said["seen"], &said["own"], &Value::Null));
     assert_eq!(
         (&again["changed"], &again["sync"]),
         (&json!(false), &json!("none"))
@@ -84,7 +81,7 @@ fn a_new_subtask_key_or_one_gone_is_a_change_once() {
             .expect("issues")
             .remove("ABC-103");
     });
-    let said = probe(&gone, &ask(Value::Null, Value::Null, Value::Null));
+    let said = probe(&gone, &ask(&Value::Null, &Value::Null, &Value::Null));
     assert_eq!(said["changed"], true);
 }
 
@@ -92,7 +89,7 @@ fn a_new_subtask_key_or_one_gone_is_a_change_once() {
 fn a_linked_ticket_that_changed_is_a_change_but_no_sync() {
     let said = probe(
         &moved("ABC-200", LATER),
-        &ask(Value::Null, Value::Null, Value::Null),
+        &ask(&Value::Null, &Value::Null, &Value::Null),
     );
     assert_eq!(
         (&said["changed"], &said["sync"]),
@@ -102,10 +99,10 @@ fn a_linked_ticket_that_changed_is_a_change_but_no_sync() {
 
 #[test]
 fn a_kept_time_that_differs_runs_one_sync() {
-    let own = probe(&Fake::new(), &ask(Value::Null, Value::Null, Value::Null))["own"].clone();
+    let own = probe(&Fake::new(), &ask(&Value::Null, &Value::Null, &Value::Null))["own"].clone();
     let mut kept = own;
     kept["ABC-101"] = json!("2026-01-01T00:00:00+0000");
-    let said = probe(&Fake::new(), &ask(Value::Null, kept, Value::Null));
+    let said = probe(&Fake::new(), &ask(&Value::Null, &kept, &Value::Null));
     assert_eq!(said["sync"], "saved");
 }
 
@@ -113,12 +110,12 @@ fn a_kept_time_that_differs_runs_one_sync() {
 fn a_failed_sync_waits_for_the_next_change() {
     let fails = |fake: Fake| fake.with(json!({"sync_fails": true}), Value::Null);
     let first = fails(moved("ABC-102", LATER));
-    let said = probe(&first, &ask(Value::Null, Value::Null, Value::Null));
+    let said = probe(&first, &ask(&Value::Null, &Value::Null, &Value::Null));
     assert_eq!(said["sync"], "failed");
-    let again = probe(&first, &ask(Value::Null, Value::Null, said["own"].clone()));
+    let again = probe(&first, &ask(&Value::Null, &Value::Null, &said["own"]));
     assert_eq!(again["sync"], "none");
     let later = fails(moved("ABC-102", "2026-11-05T12:40:00+0000"));
-    let said = probe(&later, &ask(Value::Null, Value::Null, said["own"].clone()));
+    let said = probe(&later, &ask(&Value::Null, &Value::Null, &said["own"]));
     assert_eq!(said["sync"], "failed");
 }
 
@@ -128,7 +125,7 @@ fn jira_not_answering_is_its_why_and_a_card_with_no_story_is_no_ask() {
     let why = probed(
         &none,
         Path::new(CWD),
-        &ask(Value::Null, Value::Null, Value::Null),
+        &ask(&Value::Null, &Value::Null, &Value::Null),
     );
     assert_eq!(
         why.expect_err("no Jira").to_string(),

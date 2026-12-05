@@ -53,7 +53,7 @@ impl Lanes {
             ui,
             b,
             false,
-            Head::new("QUEUES", "Lanes")
+            &Head::new("QUEUES", "Lanes")
                 .facts(LaneHead::totals(&lanes(&r), &r))
                 .column(Column::Half),
             |_, _| {},
@@ -77,7 +77,7 @@ impl Lanes {
             ui,
             b,
             first,
-            LaneHead::of(l, &b.read),
+            &LaneHead::of(l, &b.read),
             |ui, b| LaneCmd::worker_buttons(ui, b, l),
             |ui, b| {
                 ui.add_space(6.0);
@@ -161,7 +161,7 @@ impl Lanes {
             ui,
             b,
             false,
-            head,
+            &head,
             |ui, b| {
                 if Controls::action(
                     ui,
@@ -196,7 +196,7 @@ impl Lanes {
             ui,
             b,
             false,
-            head,
+            &head,
             |_, _| {},
             |ui, _| Self::unread_lines(ui, &[why.to_string()]),
         );
@@ -253,7 +253,7 @@ impl Lanes {
             ui,
             b,
             false,
-            head,
+            &head,
             |_, _| {},
             |ui, b| {
                 let t = Table {

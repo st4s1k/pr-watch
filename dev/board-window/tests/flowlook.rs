@@ -18,8 +18,11 @@ fn move_at(
 ) -> Value {
     let mut m = json!({"id": 1, "at": at(now - minutes * 60).strftime("%Y-%m-%dT%H:%M:%SZ").to_string(), "tbl": tbl, "key": key, "event": "e", "from": from, "to": to,
         "by": "app", "version": 1, "refused": false, "why": ""});
-    for (name, value) in more.as_object().unwrap() {
-        m[name] = value.clone();
+    let Value::Object(map) = more else {
+        panic!("more is not an object");
+    };
+    for (name, value) in map {
+        m[name] = value;
     }
     m
 }

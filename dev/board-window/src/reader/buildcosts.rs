@@ -150,7 +150,7 @@ pub(super) fn plan_minutes(kept: &mut Kept, tools: &Path, size: &str) -> f64 {
     if changed {
         keep(&file, &sizes);
     }
-    middle(took_each).map_or(PLAN_MINUTES, |m| round(m, 0))
+    middle(&took_each).map_or(PLAN_MINUTES, |m| round(m, 0))
 }
 
 pub(super) fn logs(claude: &Path, sid: &str) -> Vec<PathBuf> {
@@ -420,7 +420,7 @@ pub(super) fn like(of: (&str, &str), size: &str, kind: &str, level: usize) -> bo
     }
 }
 
-pub(super) fn middle(xs: Vec<f64>) -> Option<f64> {
+pub(super) fn middle(xs: &[f64]) -> Option<f64> {
     let last = &xs[xs.len().saturating_sub(LAST)..];
     (!last.is_empty()).then(|| ShipTimes::median(last))
 }
@@ -442,22 +442,20 @@ pub fn expected(builds: &[Built], size: &str, kind: &str, by: (&str, &str)) -> O
     let same = |b: &Built| !model.is_empty() && b.model == model;
     let exact = |b: &Built| same(b) && b.effort == effort;
     let units = |level, of: &dyn Fn(&Built) -> bool| {
-        middle(
-            builds
-                .iter()
-                .filter(|b| like((&b.size, &b.kind), size, kind, level) && of(b))
-                .map(|b| b.units)
-                .collect(),
-        )
+        let xs: Vec<f64> = builds
+            .iter()
+            .filter(|b| like((&b.size, &b.kind), size, kind, level) && of(b))
+            .map(|b| b.units)
+            .collect();
+        middle(&xs)
     };
     let others = |level| {
-        middle(
-            builds
-                .iter()
-                .filter(|b| like((&b.size, &b.kind), size, kind, level) && !same(b))
-                .map(|b| b.units * ratio(model, &b.model))
-                .collect(),
-        )
+        let xs: Vec<f64> = builds
+            .iter()
+            .filter(|b| like((&b.size, &b.kind), size, kind, level) && !same(b))
+            .map(|b| b.units * ratio(model, &b.model))
+            .collect();
+        middle(&xs)
     };
     units(0, &exact)
         .or_else(|| units(1, &exact))
@@ -472,13 +470,12 @@ pub fn expected(builds: &[Built], size: &str, kind: &str, by: (&str, &str)) -> O
 
 pub fn minutes_of(builds: &[Built], size: &str, kind: &str) -> Option<f64> {
     let timed = |level| {
-        middle(
-            builds
-                .iter()
-                .filter(|b| like((&b.size, &b.kind), size, kind, level))
-                .filter_map(|b| b.minutes)
-                .collect(),
-        )
+        let xs: Vec<f64> = builds
+            .iter()
+            .filter(|b| like((&b.size, &b.kind), size, kind, level))
+            .filter_map(|b| b.minutes)
+            .collect();
+        middle(&xs)
     };
     (0..2).find_map(timed).map(|m| round(m, 0))
 }

@@ -312,7 +312,7 @@ impl View {
             ui,
             b,
             false,
-            Head::new(KEY, &title),
+            &Head::new(KEY, &title),
             |ui, b| {
                 if Controls::quiet(ui, b, Icon::Close, "Close", "session", true, vec![]) {
                     b.session = None;

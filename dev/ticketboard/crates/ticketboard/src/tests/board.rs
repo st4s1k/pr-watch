@@ -9,7 +9,7 @@ fn prs() -> Value {
     Fake::new().fact("prs")
 }
 
-fn with_reviews(reviews: Value) -> Board {
+fn with_reviews(reviews: &Value) -> Board {
     let mut all = json!({"353": {"decision": "APPROVED", "approvals": 1}});
     for (n, review) in reviews.as_object().into_iter().flatten() {
         all[n] = review.clone();
@@ -38,7 +38,7 @@ fn the_story_comes_from_the_checked_out_branch_planning_collapses_once_work_md_h
 
 #[test]
 fn comments_change_requests_and_approvals() {
-    let b = with_reviews(json!({"152": {"comments": 2, "threads": 3}}));
+    let b = with_reviews(&json!({"152": {"comments": 2, "threads": 3}}));
     let s = sub(&b, "ABC-102");
     assert_eq!(
         (s.state.as_str(), s.tone, s.group.as_str(), s.next.as_str()),
@@ -60,7 +60,7 @@ fn comments_change_requests_and_approvals() {
         b.approved.iter().map(|p| p.number).collect::<Vec<_>>(),
         [353]
     );
-    let b = with_reviews(json!({"152": {"changes": 1, "comments": 2}}));
+    let b = with_reviews(&json!({"152": {"changes": 1, "comments": 2}}));
     let s = sub(&b, "ABC-102");
     assert_eq!(
         (s.state.as_str(), s.next.as_str()),
@@ -69,7 +69,7 @@ fn comments_change_requests_and_approvals() {
             "Make the changes asked for on PR #152"
         )
     );
-    let b = with_reviews(json!({"152": {"decision": "APPROVED", "approvals": 2}}));
+    let b = with_reviews(&json!({"152": {"decision": "APPROVED", "approvals": 2}}));
     let s = sub(&b, "ABC-102");
     assert_eq!(
         (s.state.as_str(), s.tone, s.next.as_str()),

@@ -103,7 +103,7 @@ fn a_fall_inside_the_week_keeps_the_monday_start_and_shows_the_fall() {
         &[(now() - 2 * DAY, 20000.0), (now() - HOUR, 50000.0)],
     );
     c.reading(40.0, reset, Value::Null);
-    c.write("state", "usage-refill.json", json!({"week_reset": iso(reset), "falls": [{"at": iso(now() - DAY), "before": 25.0, "after": 5.0}]}));
+    c.write("state", "usage-refill.json", &json!({"week_reset": iso(reset), "falls": [{"at": iso(now() - DAY), "before": 25.0, "after": 5.0}]}));
     let got = c.series();
     let ys = |course: &Value, x: f64| -> Vec<f64> {
         course
@@ -212,7 +212,7 @@ fn the_live_week_gets_its_tenths() {
     c.write(
         "usage",
         "usage-anchor.json",
-        json!({"at": iso(now() - 10 * MIN), "window": 5.0, "window_reset": iso(now()), "week": 37.0,
+        &json!({"at": iso(now() - 10 * MIN), "window": 5.0, "window_reset": iso(now()), "week": 37.0,
         "week_reset": iso(now() + 3 * DAY), "rose": {"at": iso(now() - HOUR), "to": 37}}),
     );
     near(last(&c.series()["points"]).1, 37.5);
@@ -230,7 +230,7 @@ fn a_stale_reading_is_fetched_kept_and_a_fall_noted() {
         }
     };
     let anchor = |week: f64, ago: i64| json!({"at": iso(now() - ago), "window": 5.0, "window_reset": iso(now()), "week": week, "week_reset": iso(reset)});
-    c.write("usage", "usage-anchor.json", anchor(36.0, 4 * MIN));
+    c.write("usage", "usage-anchor.json", &anchor(36.0, 4 * MIN));
     near(last(&c.series_with(says(37.0))["points"]).1, 37.0);
     let rose = json!({"at": iso(now() - 2 * MIN), "to": 37});
     assert_eq!(c.read("usage", "usage-live.json")["rose"], rose);
@@ -241,7 +241,7 @@ fn a_stale_reading_is_fetched_kept_and_a_fall_noted() {
         "37 after 36 is no fall"
     );
     fs::remove_file(c.at("usage", "usage-live.json")).unwrap();
-    c.write("usage", "usage-anchor.json", anchor(80.0, 10 * MIN));
+    c.write("usage", "usage-anchor.json", &anchor(80.0, 10 * MIN));
     near(last(&c.series_with(says(30.0))["points"]).1, 30.0);
     let kept = c.read("state", "usage-refill.json");
     assert_eq!(
@@ -251,7 +251,7 @@ fn a_stale_reading_is_fetched_kept_and_a_fall_noted() {
     assert_eq!(c.read("usage", "usage-anchor.json")["week"], json!(30.0));
     let again = |was: f64, week: f64| {
         fs::remove_file(c.at("usage", "usage-live.json")).unwrap();
-        c.write("usage", "usage-anchor.json", anchor(was, 10 * MIN));
+        c.write("usage", "usage-anchor.json", &anchor(was, 10 * MIN));
         c.series_with(says(week));
         c.read("state", "usage-refill.json")["falls"].clone()
     };
@@ -342,7 +342,7 @@ fn a_week_past_100_draws_the_extra_line() {
         got.get("extra_cap").is_none(),
         "no readings of the account: the log's guess"
     );
-    c.write("state", "usage-refill.json", json!({"week_reset": iso(reset), "falls": [{"at": iso(now() - 3 * DAY), "before": 30.0, "after": 10.0}]}));
+    c.write("state", "usage-refill.json", &json!({"week_reset": iso(reset), "falls": [{"at": iso(now() - 3 * DAY), "before": 30.0, "after": 10.0}]}));
     let end = last(&c.series()["extra"]);
     assert!((end.1 - 114.4).abs() < 0.01, "extra ends at {}", end.1);
     fs::remove_file(c.at("state", "usage-refill.json")).unwrap();
@@ -361,7 +361,7 @@ fn the_extra_line_follows_the_month_s_readings() {
         .iter()
         .map(|(h, used)| json!({"at": iso(now() - h * HOUR), "used": used, "limit": 50.0}))
         .collect();
-    c.write("usage", "usage-extra.json", Value::Array(list));
+    c.write("usage", "usage-extra.json", &Value::Array(list));
     let got = c.series();
     near(got["extra"][0][1].as_f64().unwrap(), 100.0);
     let top = got["extra"]
@@ -389,7 +389,7 @@ fn kept_full_week(c: &Case, reset: i64) {
     c.write(
         "usage",
         "usage-live.json",
-        json!({"at": iso(now() - 2 * MIN), "window": 10.0, "window_reset": iso(now() + 2 * HOUR),
+        &json!({"at": iso(now() - 2 * MIN), "window": 10.0, "window_reset": iso(now() + 2 * HOUR),
             "week": 100.0, "week_reset": iso(reset)}),
     );
 }

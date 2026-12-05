@@ -265,7 +265,7 @@ pub fn section(
     ui: &mut Ui,
     b: &mut Board,
     first: bool,
-    head: Head,
+    head: &Head,
     actions: impl FnOnce(&mut Ui, &mut Board),
     body: impl FnOnce(&mut Ui, &mut Board),
 ) {
@@ -278,7 +278,7 @@ pub fn section(
     }
     let card = ui.scope(|ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
-        fold(ui, b, Level::Section, &head, actions, |ui, b| {
+        fold(ui, b, Level::Section, head, actions, |ui, b| {
             ui.spacing_mut().item_spacing.y = 3.0;
             ui.set_width(ui.available_width());
             body(ui, b);
@@ -291,7 +291,7 @@ pub fn part(
     ui: &mut Ui,
     b: &mut Board,
     first: bool,
-    head: Head,
+    head: &Head,
     actions: impl FnOnce(&mut Ui, &mut Board),
     body: impl FnOnce(&mut Ui, &mut Board),
 ) {
@@ -299,8 +299,8 @@ pub fn part(
         split(ui);
     }
     let top_y = ui.cursor().top();
-    crate::pin::note_part(ui.ctx(), &head);
-    let (top, content) = fold(ui, b, Level::Part, &head, actions, body);
+    crate::pin::note_part(ui.ctx(), head);
+    let (top, content) = fold(ui, b, Level::Part, head, actions, body);
     let frame = Rect::from_min_max(
         egui::pos2(top.left(), top_y),
         egui::pos2(top.right(), ui.min_rect().bottom().max(top.bottom())),

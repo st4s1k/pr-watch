@@ -254,7 +254,7 @@ impl Sources {
             ui,
             b,
             false,
-            Head::new("SOURCES", "Sources"),
+            &Head::new("SOURCES", "Sources"),
             |_, _| {},
             |ui, b| {
                 let s = crate::read::settings(&b.read);

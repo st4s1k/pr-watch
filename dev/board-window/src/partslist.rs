@@ -96,7 +96,7 @@ impl PartsList<'_> {
             ui,
             b,
             true,
-            Head::new(&key, &head).after(&rest),
+            &Head::new(&key, &head).after(&rest),
             |_, _| {},
             |ui, b| {
                 let list = format!("{key} LIST");

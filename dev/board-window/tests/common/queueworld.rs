@@ -95,8 +95,11 @@ pub fn second(w: &World) -> Queue {
 
 pub fn put(q: &Queue, state: &str, lane: &str, id: &str, title: &str, extra: Value, commit: bool) {
     let mut json = json!({"id": id, "title": title, "size": "S", "kind": "bug", "lane": lane, "content": [format!("items/{id}.md")], "queued": "2026-11-08 10:00"});
-    for (key, value) in extra.as_object().unwrap() {
-        json[key] = value.clone();
+    let Value::Object(map) = extra else {
+        panic!("extra is not an object");
+    };
+    for (key, value) in map {
+        json[key] = value;
     }
     let item: Item = serde_json::from_value(json).unwrap();
     q.pairs.write(state, &item).unwrap();

@@ -43,7 +43,7 @@ fn run_on(
     (screen, spent)
 }
 
-fn said(blocks: Value) -> String {
+fn said(blocks: &Value) -> String {
     json!({"type": "assistant", "session_id": "s1", "message": {"content": blocks}}).to_string()
 }
 
@@ -68,11 +68,11 @@ fn each_step_is_one_line_and_the_answer_sid_model_and_effort_are_kept() {
     let stream = vec![
         json!({"type": "system", "subtype": "init", "session_id": "s1", "model": "claude-opus-5-5", "effort": "xhigh"}).to_string(),
         "not json".to_string(),
-        said(json!([{"type": "text", "text": "  I will   fix\n the read. "}, {"type": "tool_use", "name": "Read", "input": {"file_path": "/w/pr-watch/dev/a.py"}}])),
-        said(json!([{"type": "tool_use", "name": "Bash", "input": {"command": "ls -la", "description": "List files"}},
+        said(&json!([{"type": "text", "text": "  I will   fix\n the read. "}, {"type": "tool_use", "name": "Read", "input": {"file_path": "/w/pr-watch/dev/a.py"}}])),
+        said(&json!([{"type": "tool_use", "name": "Bash", "input": {"command": "ls -la", "description": "List files"}},
             {"type": "tool_use", "name": "Grep", "input": {"pattern": "foo", "path": "/x"}},
             {"type": "tool_use", "name": "NotebookEditor", "input": {"a": 1}}])),
-        said(json!([{"type": "text", "text": "x".repeat(200)}])),
+        said(&json!([{"type": "text", "text": "x".repeat(200)}])),
         "[1, 2]".to_string(),
         json!({"type": "assistant", "message": 5}).to_string(),
         json!({"type": "result", "result": "Done.\n\nREADY abc build\n", "session_id": "s1"}).to_string(),
@@ -234,7 +234,7 @@ fn a_thinking_block_is_a_think_line() {
     let (screen, _) = run(
         &d,
         vec![said(
-            json!([{"type": "thinking", "thinking": "Which file  holds it?"}, {"type": "thinking", "thinking": " "}]),
+            &json!([{"type": "thinking", "thinking": "Which file  holds it?"}, {"type": "thinking", "thinking": " "}]),
         )],
         "/w",
         "item",

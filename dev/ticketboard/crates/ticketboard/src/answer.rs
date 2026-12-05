@@ -134,18 +134,16 @@ pub fn story_repos(board: &Board) -> BTreeSet<String> {
     found
 }
 
-fn names(paths: Vec<PathBuf>) -> Vec<String> {
+fn names(paths: &[PathBuf]) -> Vec<String> {
     paths.iter().map(|p| Words::basename(p)).collect()
 }
 
 fn names_json(
     repo: &str,
-    shown: Option<(&String, Vec<&String>)>,
+    shown: Option<(&str, &[&str])>,
     stories: &[StoryRow],
     who: &Option<Me>,
 ) -> Value {
-    let shown =
-        shown.map(|(id, keys)| (id.as_str(), keys.into_iter().map(String::as_str).collect()));
     let listed: Vec<(&str, &str)> = stories
         .iter()
         .map(|s| (s.key.as_str(), s.title.as_str()))
@@ -188,16 +186,18 @@ fn found(facts: &dyn Facts, at: &Story, ask: &Value) -> Value {
         &local,
         &sessions,
     );
-    let beside = names(facts.siblings(&at.own));
+    let beside = names(&facts.siblings(&at.own));
     let repo = Words::repo_part(&Words::basename(&at.own), &beside);
     let story = &board.story;
     let id = if story.code.is_empty() {
-        &story.key
+        story.key.as_str()
     } else {
-        &story.code
+        story.code.as_str()
     };
-    let keys = std::iter::once(&story.key).chain(board.subtasks.iter().map(|s| &s.key));
-    let sessions_names = names_json(&repo, Some((id, keys.collect())), &stories, &who);
+    let keys: Vec<&str> = std::iter::once(story.key.as_str())
+        .chain(board.subtasks.iter().map(|s| s.key.as_str()))
+        .collect();
+    let sessions_names = names_json(&repo, Some((id, &keys)), &stories, &who);
     let mut said = json!({"ok": true, "now": now_of(facts, ask), "service": board.service,
         "branch": board.branch, "pinned": board.pinned, "repo": repo,
         "story": story_head(&board.story), "planning": planning(&board.planning),
@@ -233,7 +233,7 @@ fn not_found(facts: &dyn Facts, not: &NotFound) -> Value {
     let (sessions, who, _) = Sessions::list(facts, &BTreeSet::from([service.clone()]));
     let local = facts.local(root);
     let (stories, no_story) = story_list(facts, tickets, service, head, "", &local, &sessions);
-    let repo = Words::repo_part(service, &names(facts.siblings(root)));
+    let repo = Words::repo_part(service, &names(&facts.siblings(root)));
     let names = names_json(&repo, None, &stories, &who);
     json!({"ok": false, "why": not.why, "service": service, "repo": repo,
         "stories": list(&stories, story_row), "no_story": no_story, "me": me(&who), "names": names})

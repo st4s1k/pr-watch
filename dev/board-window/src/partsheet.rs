@@ -126,7 +126,7 @@ pub fn sheet(ui: &mut Ui, b: &mut Board) {
                 Icon::Stop,
                 "Stop all",
                 Kind::Danger,
-                vec![("Stop now", vec![])],
+                &[("Stop now", vec![])],
             );
         });
         part(ui, b, "pick_way", NORMAL, |ui, _, _, _| {
@@ -135,7 +135,7 @@ pub fn sheet(ui: &mut Ui, b: &mut Board) {
                 Icon::Pause,
                 "Pause",
                 Kind::Plain,
-                vec![("Pause here", vec![])],
+                &[("Pause here", vec![])],
             );
         });
         part(ui, b, "row_action", NORMAL, |ui, b, _, id| {

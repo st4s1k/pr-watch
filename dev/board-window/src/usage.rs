@@ -29,7 +29,7 @@ impl UsageCard {
             ui,
             b,
             true,
-            crate::cards::Head::new("USAGE", "Usage").facts(Self::plan_fact(&usage_of(&b.read))),
+            &crate::cards::Head::new("USAGE", "Usage").facts(Self::plan_fact(&usage_of(&b.read))),
             |_, _| {},
             |ui, b| {
                 let u = usage_of(&b.read);

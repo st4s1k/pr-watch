@@ -170,7 +170,7 @@ impl Acceptance {
                 } else if main.is_some() {
                     let passed = if ci == "passed" { ", CI passed" } else { "" };
                     group_of("tested", &format!("tested in {}{pr}{passed}", s.key), "")
-                } else if s.drafted {
+                } else if s.branch_state.drafted {
                     group_of("drafted", &format!("tests drafted in {}", s.key), "")
                 } else {
                     group_of("open", &format!("to do in {}", s.key), "")
@@ -232,7 +232,7 @@ impl Acceptance {
                         need = format!("needs {}", s.version);
                     }
                     group_of("waits", &text, &need)
-                } else if s.drafted {
+                } else if s.branch_state.drafted {
                     group_of("drafted", &format!("tests drafted in {}", s.key), "")
                 } else {
                     group_of("open", &format!("to do in {}", s.key), "")
@@ -294,7 +294,7 @@ fn covered(s: &Subtask) -> (&'static str, String) {
             format!("in review in {} (#{})", s.key, main.number),
         );
     }
-    if s.drafted {
+    if s.branch_state.drafted {
         ("drafted", format!("tests drafted in {}", s.key))
     } else {
         ("open", format!("to do in {}", s.key))

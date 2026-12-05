@@ -58,46 +58,55 @@ impl<'a> Head<'a> {
         }
     }
 
+    #[must_use]
     pub fn named(mut self, name: &'a str) -> Self {
         self.name = Some(name);
         self
     }
 
+    #[must_use]
     pub fn after(mut self, f: &'a dyn Fn(&mut Ui)) -> Self {
         self.after = Some(f);
         self
     }
 
+    #[must_use]
     pub fn icon(mut self, icon: Option<Icon>) -> Self {
         self.icon = icon;
         self
     }
 
+    #[must_use]
     pub fn column(mut self, c: Column) -> Self {
         self.column = Some(c);
         self
     }
 
+    #[must_use]
     pub fn nested(mut self) -> Self {
         self.nested = true;
         self
     }
 
+    #[must_use]
     pub fn pinned(mut self) -> Self {
         self.pinned = true;
         self
     }
 
+    #[must_use]
     pub fn pill(mut self, words: impl Into<String>, tone: Tone, busy: bool) -> Self {
         self.pill = Some((words.into(), tone, busy));
         self
     }
 
+    #[must_use]
     pub fn pill_tip(mut self, tip: impl Into<String>) -> Self {
         self.pill_tip = tip.into();
         self
     }
 
+    #[must_use]
     pub fn facts(mut self, all: Vec<Fact>) -> Self {
         self.facts = all;
         self

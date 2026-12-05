@@ -120,9 +120,10 @@ impl Figures {
             },
             week: Figures::whole(r.week),
             week_resets: w.said(r.week_reset, "%a %d %H:%M"),
-            week_used: (r.source == Source::Live && r.used != r.week).then(|| Pace::r1(r.used)),
+            week_used: (r.source == Source::Live && (r.used - r.week).abs() >= f64::EPSILON)
+                .then(|| Pace::r1(r.used)),
             calendar: Some(pace.calendar),
-            pace: pace.pace,
+            pace: pace.words,
             back: time(pace.back),
             opens: time(pace.opens),
             free: pace.free,

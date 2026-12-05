@@ -113,7 +113,7 @@ pub fn stack(facts: &dyn Facts, subs: &[Subtask]) -> Vec<Chain> {
         let open: Vec<_> = s.prs.iter().filter(|p| p.state == "OPEN").collect();
         let starts: Vec<Option<_>> = if !open.is_empty() {
             open.into_iter().map(Some).collect()
-        } else if s.has_branch {
+        } else if s.branch_state.has_branch {
             vec![None]
         } else {
             Vec::new()

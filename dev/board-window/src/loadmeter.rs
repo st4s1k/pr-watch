@@ -43,7 +43,7 @@ impl Meter {
     }
 
     pub fn tip(&self, top: Option<&str>) -> String {
-        let twice = if self.limit == 2.0 * self.cores_f32() {
+        let twice = if (self.limit - 2.0 * self.cores_f32()).abs() < f32::EPSILON {
             " (twice the cores)"
         } else {
             ""

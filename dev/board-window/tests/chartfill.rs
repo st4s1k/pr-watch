@@ -18,16 +18,16 @@ fn board() -> H {
     h
 }
 
-fn strip(h: &mut H, chart: Rect, lift: f32) -> Vec<u8> {
-    let ppp = h.ctx.pixels_per_point();
-    let img = h.render().expect("render");
-    let r = Rect::from_min_max(
+fn strip(harness: &mut H, chart: Rect, lift: f32) -> Vec<u8> {
+    let ppp = harness.ctx.pixels_per_point();
+    let img = harness.render().expect("render");
+    let rect = Rect::from_min_max(
         egui::pos2(chart.min.x + 60.0, chart.max.y - lift - 20.0),
         egui::pos2(chart.max.x - 20.0, chart.max.y - lift),
     );
-    let (x, y) = (pixels(r.min.x * ppp), pixels(r.min.y * ppp));
-    let (w, high) = (pixels(r.width() * ppp), pixels(r.height() * ppp));
-    image::imageops::crop_imm(&img, x, y, w, high)
+    let (x, y) = (pixels(rect.min.x * ppp), pixels(rect.min.y * ppp));
+    let (wide, high) = (pixels(rect.width() * ppp), pixels(rect.height() * ppp));
+    image::imageops::crop_imm(&img, x, y, wide, high)
         .to_image()
         .into_raw()
 }

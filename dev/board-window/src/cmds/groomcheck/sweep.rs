@@ -6,6 +6,7 @@ use crate::reader::items::{dots_off, lanes};
 use crate::reader::jobclock::{DAY, WEEK};
 use std::collections::HashSet;
 use std::fmt::Write;
+use std::hash::BuildHasher;
 use std::path::Path;
 
 const SHORT: usize = 15;
@@ -106,10 +107,10 @@ fn long_words(s: &str) -> HashSet<String> {
         .collect()
 }
 
-pub fn short<'a>(
+pub fn short<'a, S: BuildHasher>(
     w: &'a World,
     since: i64,
-    flagged: &HashSet<String>,
+    flagged: &HashSet<String, S>,
     new_titles: &[&String],
     queued_at: impl Fn(&Entry) -> i64,
 ) -> Vec<&'a Entry> {
@@ -184,27 +185,27 @@ fn lane_counts(w: &World) -> String {
 
 pub fn prompt(
     tools: &Path,
-    w: &World,
+    world: &World,
     now: i64,
     kind: Sweep,
     list: &[&Entry],
     new_titles: &[&String],
     flags: &[Flag],
 ) -> String {
-    let (t, r) = (tools.display(), w.repo.display());
+    let (tools_dir, repo_dir) = (tools.display(), world.repo.display());
     let home = DevHome::of(tools);
     let home = home.display();
-    let g = format!("{t}/{PROGRAM} run groom");
-    let mut p = format!(
+    let groom = format!("{tools_dir}/{PROGRAM} run groom");
+    let mut text = format!(
         "A sweep of the pr-watch queues, {} ones, started by the watchdog; you are that session, nobody is watching. ",
         kind.word()
     );
-    p.push_str("The items to read (a queued one: its lane, where it stands, its title and its file; a later or parked one: ");
-    let _ = writeln!(p, "its lane, place, title, size and kind, age, needs with their fates, why it waits and its file, under {home}/queue/):");
+    text.push_str("The items to read (a queued one: its lane, where it stands, its title and its file; a later or parked one: ");
+    let _ = writeln!(text, "its lane, place, title, size and kind, age, needs with their fates, why it waits and its file, under {home}/queue/):");
     for e in list {
         if e.place == Place::Queued {
             let _ = writeln!(
-                p,
+                text,
                 "- {} · {} · {} · {}",
                 e.state,
                 e.place.word(),
@@ -212,47 +213,47 @@ pub fn prompt(
                 e.item.content.first().map_or("", String::as_str)
             );
         } else {
-            let _ = writeln!(p, "{}", digest(e, w, now));
+            let _ = writeln!(text, "{}", digest(e, world, now));
         }
     }
-    let _ = writeln!(p, "\nLanes now: {}", lane_counts(w));
+    let _ = writeln!(text, "\nLanes now: {}", lane_counts(world));
     if !new_titles.is_empty() {
-        p.push_str("\nDecisions added since the last sweep (the titles in DECISIONS.md):\n");
-        for t in new_titles {
-            let _ = writeln!(p, "- {t}");
+        text.push_str("\nDecisions added since the last sweep (the titles in DECISIONS.md):\n");
+        for title in new_titles {
+            let _ = writeln!(text, "- {title}");
         }
     }
     if !flags.is_empty() {
-        p.push_str(
+        text.push_str(
             "\nThe code check flagged these (the short list to settle; decide each yourself):\n",
         );
         for f in flags {
-            let _ = writeln!(p, "- {} · {}: {}", f.state, f.title, f.why);
+            let _ = writeln!(text, "- {} · {}: {}", f.state, f.title, f.why);
         }
     }
-    let free = crate::cmds::groomrun::freedom(&t.to_string(), "<list>");
+    let free = crate::cmds::groomrun::freedom(&tools_dir.to_string(), "<list>");
     let (fold, parts) = (
         crate::cmds::groomrun::FOLD_BY_FEATURE,
         crate::cmds::groomrun::FOLD_PARTS,
     );
     let _ = write!(
-        p,
-        "\nCheck each item against DECISIONS.md (git -C {r} show origin/main:DECISIONS.md, its lines starting \"- **\"; a decision is a file in decisions/, open the ones an item touches) and \
+        text,
+        "\nCheck each item against DECISIONS.md (git -C {repo_dir} show origin/main:DECISIONS.md, its lines starting \"- **\"; a decision is a file in decisions/, open the ones an item touches) and \
          against every other item: does it still agree with the decisions' meaning, does another item ask the same in other words, \
          is a later item still worth doing, is an item's Needs the real reason it waits. Open an item's file only to decide it. \
-         You move items yourself, with {g} (<list> is queue, bugs, refactor or tools). \
+         You move items yourself, with {groom} (<list> is queue, bugs, refactor or tools). \
          {free} \
          (c) A lane under 3 items: fill it to 5 from later, bugs first, then the runner's order. \
-         (d) {fold} {parts} A merged item with a new title: queue-add it ({t}/{PROGRAM} run queue-add <name> <file> --lane <bugs|refactor|tools>, none for queue, --force). \
-         One that keeps a part's title: write it into that part with {g} words, as in (e). Then {g} drop <list> each other part \"folded into <the merged title>\". The merged item keeps every part's facts, its Confirmed, Spec and Placed lines, and the oldest Queued line. \
-         (e) A path the code check flags as deleted: {g} words <list> \"<title start>\" <file>; the file holds the item's words as its file has them, with no bold title line (title, tag, needs and Confirmed stay); \
+         (d) {fold} {parts} A merged item with a new title: queue-add it ({tools_dir}/{PROGRAM} run queue-add <name> <file> --lane <bugs|refactor|tools>, none for queue, --force). \
+         One that keeps a part's title: write it into that part with {groom} words, as in (e). Then {groom} drop <list> each other part \"folded into <the merged title>\". The merged item keeps every part's facts, its Confirmed, Spec and Placed lines, and the oldest Queued line. \
+         (e) A path the code check flags as deleted: {groom} words <list> \"<title start>\" <file>; the file holds the item's words as its file has them, with no bold title line (title, tag, needs and Confirmed stay); \
          the path becomes the file that does that job now, or goes; the meaning stays. \
-         (h) You decide every case yourself and ask nobody; report what you did, never a question. A wrong kind: {g} words, the item's text with the right kind (BUILDING.md's Kinds line). \
+         (h) You decide every case yourself and ask nobody; report what you did, never a question. A wrong kind: {groom} words, the item's text with the right kind (BUILDING.md's Kinds line). \
          When two decisions disagree, the newer decision wins. A Needs loop is broken by the DECISIONS order. \
          An item held for a reason in the maintainer's words, such as \"not now (the maintainer)\", or a look change with no mockup, stays where it is. What no decision settles stays as it is. \
          Never end your reply while something of yours runs. End with exactly one last line: READY groom, or FAILED groom · <why>."
     );
-    p
+    text
 }
 
 pub fn all_live(w: &World) -> Vec<&Entry> {

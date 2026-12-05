@@ -644,7 +644,7 @@ pub fn grid(ui: &mut Ui, b: &mut Board, u: &Usage, tz: &TimeZone) {
 
 pub(crate) fn write(b: &mut Board, s: &Spec, n: f64) {
     let n = snap(n, s.step).clamp(s.lo, s.hi);
-    if n == s.value {
+    if (n - s.value).abs() < f64::EPSILON {
         return;
     }
     let value = if n.fract() == 0.0 {

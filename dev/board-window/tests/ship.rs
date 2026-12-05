@@ -489,7 +489,10 @@ fn a_usage_limit_waits_and_never_parks() {
     let mut credit = cargo_fails(&[&["fmt"], &["fmt"]]);
     credit.ends = vec![
         SessionEnd {
-            credit: true,
+            auth: prw_dev::ship::sessionend::AuthEnd {
+                credit: true,
+                login: false,
+            },
             ..ended("", "sonnet")
         },
         ended("READY fixed00 fix", "sonnet"),
@@ -510,7 +513,10 @@ fn a_login_cut_checks_again_with_no_wait_and_a_network_cut_parks() {
     let mut login = cargo_fails(&[&["fmt"], &["fmt"]]);
     login.ends = vec![
         SessionEnd {
-            login: true,
+            auth: prw_dev::ship::sessionend::AuthEnd {
+                login: true,
+                credit: false,
+            },
             ..ended("", "sonnet")
         },
         ended("READY fixed00 fix", "sonnet"),

@@ -146,7 +146,10 @@ impl QueueCard {
                     } else {
                         PauseMark::None
                     },
-                    release: left_out == Some(i),
+                    flags: crate::tables::RowFlags {
+                        release: left_out == Some(i),
+                        fixed: false,
+                    },
                     ..Row::default()
                 }
             })

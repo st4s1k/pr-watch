@@ -247,13 +247,16 @@ fn while_checks_are_manual_a_pr_state_is_never_late_and_other_tables_still_are()
 #[test]
 fn manual_raises_nothing_for_a_pr_state_and_when_it_ends_the_whole_time_in_the_state_counts() {
     let mut w = Made {
-        manual: true,
+        mode: Mode {
+            manual: true,
+            ..Mode::default()
+        },
         ..flow_world(&conflict())
     };
     FlowLook::run(&mut w);
     assert_eq!(signals(&w), Vec::<Value>::new());
     w.now += 600;
-    w.manual = false;
+    w.mode.manual = false;
     FlowLook::run(&mut w);
     assert_eq!(
         signals(&w)[0]["line"],
@@ -512,7 +515,10 @@ fn the_watchdog_looks_at_the_flow_in_its_loop_and_saves_what_it_finds() {
 fn the_watchdog_survives_a_look_that_fails_and_says_so() {
     let mut w = Made {
         stop_at: 2,
-        tables_fail: true,
+        fails: Fails {
+            tables: true,
+            ..Fails::default()
+        },
         ..world()
     };
     Watch::run(&mut w);

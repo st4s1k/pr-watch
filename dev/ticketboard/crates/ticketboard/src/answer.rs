@@ -60,8 +60,8 @@ fn subtask(s: &Subtask) -> Value {
     json!({"id": s.id, "part": s.part, "key": s.key, "title": s.title, "where": s.place, "repo": repo,
         "current": s.current, "active": s.active, "group": s.group.as_str(), "tone": s.tone.word(),
         "state": s.state, "brief": s.brief, "steps": list(&s.steps, step), "done": s.done, "now": s.now,
-        "pr": pr_link, "prs": list(&s.prs, pr), "branch": s.branch, "has_branch": s.has_branch,
-        "base": s.base, "drafted": s.drafted, "waits": s.waits, "next": s.next, "blocker": s.blocker,
+        "pr": pr_link, "prs": list(&s.prs, pr), "branch": s.branch, "has_branch": s.branch_state.has_branch,
+        "base": s.base, "drafted": s.branch_state.drafted, "waits": s.waits, "next": s.next, "blocker": s.blocker,
         "acs": acs, "version": s.version})
 }
 
@@ -107,8 +107,8 @@ fn session(s: &Session) -> Value {
         "branch": s.branch, "status": s.status, "for_s": s.for_s, "socket": s.socket, "story": s.story})
 }
 
-fn me(me: &Option<Me>) -> Value {
-    me.as_ref().map_or(
+fn me(me: Option<&Me>) -> Value {
+    me.map_or(
         Value::Null,
         |m| json!({"name": m.name, "sessionId": m.session_id}),
     )
@@ -142,13 +142,13 @@ fn names_json(
     repo: &str,
     shown: Option<(&str, &[&str])>,
     stories: &[StoryRow],
-    who: &Option<Me>,
+    who: Option<&Me>,
 ) -> Value {
     let listed: Vec<(&str, &str)> = stories
         .iter()
         .map(|s| (s.key.as_str(), s.title.as_str()))
         .collect();
-    let me = who.as_ref().map(|m| m.name.as_str());
+    let me = who.map(|m| m.name.as_str());
     Names::of(repo, shown, &listed, me).to_json()
 }
 
@@ -197,7 +197,7 @@ fn found(facts: &dyn Facts, at: &Story, ask: &Value) -> Value {
     let keys: Vec<&str> = std::iter::once(story.key.as_str())
         .chain(board.subtasks.iter().map(|s| s.key.as_str()))
         .collect();
-    let sessions_names = names_json(&repo, Some((id, &keys)), &stories, &who);
+    let sessions_names = names_json(&repo, Some((id, &keys)), &stories, who.as_ref());
     let mut said = json!({"ok": true, "now": now_of(facts, ask), "service": board.service,
         "branch": board.branch, "pinned": board.pinned, "repo": repo,
         "story": story_head(&board.story), "planning": planning(&board.planning),
@@ -206,7 +206,7 @@ fn found(facts: &dyn Facts, at: &Story, ask: &Value) -> Value {
         "acceptance": acceptance(&board.acceptance),
         "stack": list(&board.stack, chain), "next": board.next, "waits": board.waits,
         "attention": list(&board.attention, pr_ref), "approved": list(&board.approved, pr_ref),
-        "sessions": list(&sessions, session), "me": me(&who), "news": news::json(&board.subtasks, &who),
+        "sessions": list(&sessions, session), "me": me(who.as_ref()), "news": news::json(&board.subtasks, &who),
         "stories": list(&stories, story_row), "no_story": no_story,
         "jira": jira_of(facts, at, ask), "slack": list(&slack_links(facts, &at.folder), slack_link),
         "checks": list(&board.checks, url_check), "buttons": {"work": board.story.work},
@@ -223,7 +223,7 @@ fn found(facts: &dyn Facts, at: &Story, ask: &Value) -> Value {
 fn not_found(facts: &dyn Facts, not: &NotFound) -> Value {
     if not.away == Some(true) {
         let (_, who, _) = Sessions::list(facts, &BTreeSet::new());
-        return json!({"ok": false, "why": not.why, "me": me(&who)});
+        return json!({"ok": false, "why": not.why, "me": me(who.as_ref())});
     }
     let (Some(root), Some(service), Some(head), Some(tickets)) =
         (&not.root, &not.service, &not.head, &not.tickets)
@@ -234,9 +234,9 @@ fn not_found(facts: &dyn Facts, not: &NotFound) -> Value {
     let local = facts.local(root);
     let (stories, no_story) = story_list(facts, tickets, service, head, "", &local, &sessions);
     let repo = Words::repo_part(service, &names(&facts.siblings(root)));
-    let names = names_json(&repo, None, &stories, &who);
+    let names = names_json(&repo, None, &stories, who.as_ref());
     json!({"ok": false, "why": not.why, "service": service, "repo": repo,
-        "stories": list(&stories, story_row), "no_story": no_story, "me": me(&who), "names": names})
+        "stories": list(&stories, story_row), "no_story": no_story, "me": me(who.as_ref()), "names": names})
 }
 
 pub fn signature(said: &Value) -> String {

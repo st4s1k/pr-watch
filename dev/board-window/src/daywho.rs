@@ -62,7 +62,7 @@ impl Courses {
 
 fn level(path: &[At], x: f64, after: bool) -> f64 {
     match path.iter().rev().find(|p| p[0] <= x) {
-        Some(p) if after && p[0] == x => p[1],
+        Some(p) if after && (p[0] - x).abs() < f64::EPSILON => p[1],
         _ => Paths(path).height_at(x),
     }
 }
@@ -107,7 +107,7 @@ pub fn day_who(s: &WeekSeries, from: f64, to: f64, floor: f64) -> Value {
         xs.iter()
             .enumerate()
             .map(|(i, &x)| {
-                let r = w.at(x, i > 0 && x == xs[i - 1]);
+                let r = w.at(x, i > 0 && (x - xs[i - 1]).abs() < f64::EPSILON);
                 let share = if r.all > 0.0 {
                     top(r.builds, r.prwatch, r.all) / r.all
                 } else {

@@ -1072,7 +1072,8 @@ fn a_box_press_shows_at_once_and_a_failed_one_puts_the_number_back() {
     let end = std::time::Instant::now() + Duration::from_secs(30);
     loop {
         settle(&mut h);
-        if common::usage_of(&h.state().read).gate.keep_day == 8.0 || std::time::Instant::now() > end
+        if (common::usage_of(&h.state().read).gate.keep_day - 8.0).abs() < 1e-9
+            || std::time::Instant::now() > end
         {
             break;
         }

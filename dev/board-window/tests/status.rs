@@ -241,10 +241,11 @@ fn right_to_left_the_header_reads_live_the_load_then_status() {
         number.rect.max.x <= cores.rect.min.x,
         "the cores are left of the number"
     );
-    let cells = common::painted(&h)
-        .0
-        .into_iter()
-        .filter(|(r, filled, _)| *filled && r.width() == 3.0 && r.height() == 10.0);
+    let cells = common::painted(&h).0.into_iter().filter(|(r, filled, _)| {
+        *filled
+            && (r.width() - 3.0).abs() < f32::EPSILON
+            && (r.height() - 10.0).abs() < f32::EPSILON
+    });
     let first = cells.map(|(r, ..)| r.min.x).fold(f32::INFINITY, f32::min);
     assert!(first >= cores.rect.max.x, "the cells are left of the cores");
 }
@@ -292,7 +293,7 @@ fn the_header_drops_its_parts_in_order() {
         for i in 0..4 {
             assert!(!now[i] || before[i], "part {i} is back at {w}");
         }
-        if w == 1100.0 {
+        if (w - 1100.0).abs() < f32::EPSILON {
             assert!(
                 now[..2].iter().all(|k| *k),
                 "1100 pt drops more than the subtitle and follows changes: {now:?}"

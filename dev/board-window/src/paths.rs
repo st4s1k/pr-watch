@@ -12,7 +12,7 @@ impl Paths<'_> {
             return path[0][1];
         }
         let ([x0, y0], [x1, y1]) = (path[after - 1], path[after]);
-        if x1 == x0 {
+        if (x1 - x0).abs() < f64::EPSILON {
             y1
         } else {
             y0 + (y1 - y0) * (x - x0) / (x1 - x0)

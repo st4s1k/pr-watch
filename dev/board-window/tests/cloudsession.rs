@@ -4,7 +4,7 @@ use prw_dev::reader::sources::{Pool, Step, Way};
 use prw_dev::session::cloud::{CloudTask, BLOCKER};
 use prw_dev::session::{End, Opts, Session};
 use serde_json::Value;
-use sessionkit::{answered, world, Fake};
+use sessionkit::{answered, world, Fake, HoldFlags, ItemFlags};
 
 const READY: &str = "READY abc1234 build\n";
 const STARTED: &str =
@@ -77,7 +77,10 @@ fn a_cloud_lane_with_no_room_at_the_usage_gate_starts_nothing_in_the_cloud() {
             Step::Subscription,
         ]),
         agy: true,
-        resting: true,
+        hold: HoldFlags {
+            resting: true,
+            ..HoldFlags::default()
+        },
         no_room: true,
         refill: 3,
         ..world(&[answered(READY)])
@@ -105,7 +108,10 @@ fn a_cloud_lane_whose_order_picks_the_api_credit_runs_the_local_session() {
 #[test]
 fn a_prompt_that_names_a_company_runs_on_the_mac_and_says_why() {
     let mut w = Fake {
-        company: true,
+        item: ItemFlags {
+            company: true,
+            ..ItemFlags::default()
+        },
         ..mac_only()
     };
     let end = run(&mut w);

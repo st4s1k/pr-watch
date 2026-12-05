@@ -391,7 +391,7 @@ fn with_no_branch_yet_the_tickets_row_is_to_do_and_planning_goes_on() {
     let rows: Vec<_> = b
         .subtasks
         .iter()
-        .map(|s| (s.key.as_str(), s.has_branch, s.state.as_str()))
+        .map(|s| (s.key.as_str(), s.branch_state.has_branch, s.state.as_str()))
         .collect();
     assert_eq!(rows, [("ABC-140", false, "to do")]);
     assert_eq!(

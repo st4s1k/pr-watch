@@ -415,7 +415,7 @@ fn not_selected_the_wheel_moves_the_devboard_and_not_the_steps() {
     wheel(&mut h, 60.0);
     assert_eq!(h.state().selected, None);
     assert!(
-        steps_at(&h) - steps == board_at(&h) - board,
+        ((steps_at(&h) - steps) - (board_at(&h) - board)).abs() < f32::EPSILON,
         "the steps moved inside their area"
     );
     assert_ne!(board_at(&h), board, "the devboard stayed");

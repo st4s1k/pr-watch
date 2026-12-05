@@ -154,8 +154,8 @@ fn every_folds_line_sits_under_its_chevrons_centre() {
     for title in ["Lanes", "Tests", away.as_str()] {
         let gx = h.get_by_label(&format!("fold {title}")).rect().center().x;
         assert!(
-            lines.iter().any(|(p, w)| *w == 1.0
-                && p[0].x == p[1].x
+            lines.iter().any(|(p, w)| (*w - 1.0).abs() < f32::EPSILON
+                && (p[0].x - p[1].x).abs() < f32::EPSILON
                 && (p[0].x - gx).abs() < 0.5
                 && p[0].y < p[1].y),
             "no guide line under {title}'s chevron centre at {gx}"
@@ -187,13 +187,18 @@ fn no_line_inside_a_tree_touches_its_guide_line() {
         let guide = lines
             .iter()
             .find(|(p, w)| {
-                *w == 1.0 && p[0].x == p[1].x && (p[0].x - gx).abs() < 0.5 && p[0].y < p[1].y
+                (*w - 1.0).abs() < f32::EPSILON
+                    && (p[0].x - p[1].x).abs() < f32::EPSILON
+                    && (p[0].x - gx).abs() < 0.5
+                    && p[0].y < p[1].y
             })
             .unwrap_or_else(|| panic!("no guide line under {title}"))
             .0;
         let inside: Vec<_> = lines
             .iter()
-            .filter(|(p, _)| p[0].y == p[1].y && p[0].y > guide[0].y && p[0].y < guide[1].y)
+            .filter(|(p, _)| {
+                (p[0].y - p[1].y).abs() < f32::EPSILON && p[0].y > guide[0].y && p[0].y < guide[1].y
+            })
             .collect();
         assert!(!inside.is_empty(), "no line inside {title}");
         for (p, _) in inside {
@@ -209,7 +214,11 @@ fn no_line_inside_a_tree_touches_its_guide_line() {
     let chevron = h.get_by_label("fold Tests").rect().min.x;
     let above = lines
         .iter()
-        .find(|(p, _)| p[0].y == p[1].y && p[0].y < tests.min.y && p[0].y > tests.min.y - 4.0)
+        .find(|(p, _)| {
+            (p[0].y - p[1].y).abs() < f32::EPSILON
+                && p[0].y < tests.min.y
+                && p[0].y > tests.min.y - 4.0
+        })
         .expect("no line above Tests")
         .0;
     assert!(
@@ -933,7 +942,7 @@ fn an_open_rows_markdown_draws_formatted() {
         "single line breaks run together"
     );
     assert!(
-        two.min.y > one.min.y && two.min.x == one.min.x,
+        two.min.y > one.min.y && (two.min.x - one.min.x).abs() < f32::EPSILON,
         "the list items are not one under the other"
     );
     assert_eq!(

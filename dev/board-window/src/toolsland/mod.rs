@@ -205,7 +205,7 @@ impl ToolsLand {
                     "a short session settles a clash with main",
                 ]);
                 while let Err(end) = w.settle_clash(branch) {
-                    if !(end.limited || end.credit) {
+                    if !(end.limited || end.cutoff.credit) {
                         let reason = if end.result.is_empty() {
                             "no result line"
                         } else if end.result.starts_with("READY") {
@@ -448,14 +448,14 @@ impl ToolsLand {
                 "  the usage limit stopped the fix session: the check {}",
                 end.limit_wait.again
             )
-        } else if end.credit {
+        } else if end.cutoff.credit {
             "  the API credit ran out in the fix session: the check again in 30 min".to_string()
-        } else if end.login {
+        } else if end.cutoff.login {
             "  the fix session was cut off (the login): the check again once it works".to_string()
         } else {
             "  the fix session was cut off (the network): the check again in 30 min".to_string()
         });
-        if !end.login {
+        if !end.cutoff.login {
             w.sleep(if end.limited {
                 end.limit_wait.seconds
             } else {

@@ -31,7 +31,11 @@ impl CameBack {
         let (Some(have), Some(need)) = (Self::numbers(version), Self::numbers(fix)) else {
             return false;
         };
-        match have.iter().zip(&need).find(|(h, n)| h != n) {
+        match have
+            .iter()
+            .zip(&need)
+            .find(|(h, n)| (**h - **n).abs() >= f64::EPSILON)
+        {
             Some((h, n)) => h > n,
             None => have.len() >= need.len(),
         }

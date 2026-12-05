@@ -56,9 +56,9 @@ impl Extra {
 
     pub fn keep(w: &World, now_extra: &Extra, now: i64) {
         let mut all = Extra::readings(w);
-        let same = all
-            .last()
-            .is_some_and(|(at, used, _)| *used == now_extra.used && now - at <= Extra::SAME);
+        let same = all.last().is_some_and(|(at, used, _)| {
+            (*used - now_extra.used).abs() < f64::EPSILON && now - at <= Extra::SAME
+        });
         if !same {
             all.push((now, now_extra.used, now_extra.limit));
         }

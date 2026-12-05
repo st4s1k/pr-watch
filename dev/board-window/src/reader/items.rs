@@ -254,8 +254,8 @@ fn paths(name: &str, v: &[String]) -> Option<String> {
         .map(|x| format!("{name} \"{x}\" is not a path items/….md"))
 }
 
-fn why_fault(name: &str, w: &Option<Why>) -> Option<String> {
-    let w = w.as_ref()?;
+fn why_fault(name: &str, w: Option<&Why>) -> Option<String> {
+    let w = w?;
     at(&format!("{name}.at"), &w.at).or_else(|| line(&format!("{name}.why"), &w.why))
 }
 
@@ -306,8 +306,8 @@ fn fault(item: &Item) -> Option<String> {
         })
         .or_else(|| item.steps.iter().find_map(step_fault))
         .or_else(|| item.valuable.as_deref().and_then(|v| line("valuable", v)))
-        .or_else(|| why_fault("parked", &item.parked))
-        .or_else(|| why_fault("cut", &item.cut))
+        .or_else(|| why_fault("parked", item.parked.as_ref()))
+        .or_else(|| why_fault("cut", item.cut.as_ref()))
         .or_else(|| item.done.as_ref().and_then(done_fault))
 }
 

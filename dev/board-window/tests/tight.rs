@@ -46,38 +46,39 @@ fn notifications_goes_when_all_are_seen() {
 
 #[test]
 fn a_table_row_is_one_control_high_and_a_pill_is_smaller_than_its_row() {
-    let h = board(WIDE);
-    let runners = card(&h, "RUNNERS").frame;
+    let harness = board(WIDE);
+    let runners = card(&harness, "RUNNERS").frame;
     let named = |n: &str| {
-        h.query_all_by_label(n)
+        harness
+            .query_all_by_label(n)
             .map(|x| x.rect())
             .find(|r| runners.contains(r.center()))
             .unwrap()
     };
-    let (a, b) = (named("App bugs"), named("Tests"));
+    let (first_row, second_row) = (named("App bugs"), named("Tests"));
     assert!(
-        (b.center().y - a.center().y - (ROW + GAP)).abs() <= 0.5,
+        (second_row.center().y - first_row.center().y - (ROW + GAP)).abs() <= 0.5,
         "a runner's row is not {ROW} high: {}",
-        b.center().y - a.center().y - GAP
+        second_row.center().y - first_row.center().y - GAP
     );
     let read = saved();
     let next = read["queues"]["queue"]["rows"].as_array().unwrap();
-    let (x, y) = (
-        h.get_by_label_contains(&first(&next[0])).rect(),
-        h.get_by_label_contains(&first(&next[1])).rect(),
+    let (row_a, row_b) = (
+        harness.get_by_label_contains(&first(&next[0])).rect(),
+        harness.get_by_label_contains(&first(&next[1])).rect(),
     );
     assert!(
-        (y.center().y - x.center().y - (ROW + GAP)).abs() <= 0.5,
+        (row_b.center().y - row_a.center().y - (ROW + GAP)).abs() <= 0.5,
         "a queue row is not {ROW} high: {}",
-        y.center().y - x.center().y - GAP
+        row_b.center().y - row_a.center().y - GAP
     );
-    let marks: Vec<_> = h.query_all_by_label("M").collect();
+    let marks: Vec<_> = harness.query_all_by_label("M").collect();
     assert!(!marks.is_empty(), "no size mark");
-    for m in marks {
+    for mark in marks {
         assert!(
-            m.rect().height() < ROW - 2.0,
+            mark.rect().height() < ROW - 2.0,
             "a size mark is as high as its row: {:?}",
-            m.rect()
+            mark.rect()
         );
     }
 }

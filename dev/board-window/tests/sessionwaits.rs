@@ -1,6 +1,6 @@
 use crate::sessionkit;
 use prw_dev::session::waits::{Waits, PAUSED_WHY, STOP_WHY};
-use sessionkit::{world, Fake};
+use sessionkit::{world, Fake, HoldFlags};
 
 const RESUMED: &str = "resumed: nothing paused, the health check is green";
 
@@ -35,7 +35,10 @@ fn a_pause_holds_a_start_and_is_said_once() {
 fn stop_now_holds_unless_a_lock_is_held() {
     let mut now = Fake {
         stopped: "2026-10-09T21:04:00 now\n",
-        paused: true,
+        hold: HoldFlags {
+            paused: true,
+            ..HoldFlags::default()
+        },
         ..world(&[])
     };
     assert_eq!(Waits::why_not(&mut now, ""), STOP_WHY);
@@ -66,7 +69,10 @@ fn stop_now_holds_unless_a_lock_is_held() {
 #[test]
 fn the_over_and_the_stop_end_a_wait() {
     let mut w = Fake {
-        paused: true,
+        hold: HoldFlags {
+            paused: true,
+            ..HoldFlags::default()
+        },
         came: |stop, slept| stop == "bugs" && slept > 0,
         ..world(&[])
     };
@@ -92,7 +98,10 @@ fn the_over_and_the_stop_end_a_wait() {
         looks > 1
     };
     let mut held = Fake {
-        paused: true,
+        hold: HoldFlags {
+            paused: true,
+            ..HoldFlags::default()
+        },
         ..world(&[])
     };
     assert!(!Waits::ready(&mut held, "", "", "", true, &mut over));

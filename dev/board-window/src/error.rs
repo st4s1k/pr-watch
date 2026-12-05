@@ -37,6 +37,7 @@ pub enum Error {
 }
 
 impl Error {
+    #[must_use]
     pub fn again(&self) -> Error {
         use serde::de::Error as _;
         let io = |e: &std::io::Error| std::io::Error::new(e.kind(), e.to_string());

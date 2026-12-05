@@ -67,7 +67,7 @@ impl Clock {
             return None;
         }
         let (day, rest) = body.split_at(10);
-        let (y, mo, d) = (
+        let (year_n, month, day_n) = (
             Self::digits(&day[..4], 4)?,
             Self::digits(&day[5..7], 2)?,
             Self::digits(&day[8..], 2)?,
@@ -75,20 +75,20 @@ impl Clock {
         if &day[4..5] != "-" || &day[7..8] != "-" {
             return None;
         }
-        let (mut h, mut mi, mut s, mut ms) = (0, 0, 0, 0);
+        let (mut hour, mut min, mut sec, mut ms) = (0, 0, 0, 0);
         if !rest.is_empty() {
-            let t = rest.strip_prefix(['T', ' '])?;
-            if t.len() < 5 || &t[2..3] != ":" {
+            let time = rest.strip_prefix(['T', ' '])?;
+            if time.len() < 5 || &time[2..3] != ":" {
                 return None;
             }
-            (h, mi) = (Self::digits(&t[..2], 2)?, Self::digits(&t[3..5], 2)?);
-            if t.len() > 5 {
-                if t.len() < 8 || &t[5..6] != ":" {
+            (hour, min) = (Self::digits(&time[..2], 2)?, Self::digits(&time[3..5], 2)?);
+            if time.len() > 5 {
+                if time.len() < 8 || &time[5..6] != ":" {
                     return None;
                 }
-                s = Self::digits(&t[6..8], 2)?;
-                if t.len() > 8 {
-                    let frac = t[8..].strip_prefix('.')?;
+                sec = Self::digits(&time[6..8], 2)?;
+                if time.len() > 8 {
+                    let frac = time[8..].strip_prefix('.')?;
                     if frac.is_empty() || !frac.bytes().all(|b| b.is_ascii_digit()) {
                         return None;
                     }
@@ -99,14 +99,14 @@ impl Clock {
             return None;
         }
         let small = |n: i64| i8::try_from(n).ok();
-        let year = i16::try_from(y).ok()?;
+        let year = i16::try_from(year_n).ok()?;
         let dt = DateTime::new(
             year,
-            small(mo)?,
-            small(d)?,
-            small(h)?,
-            small(mi)?,
-            small(s)?,
+            small(month)?,
+            small(day_n)?,
+            small(hour)?,
+            small(min)?,
+            small(sec)?,
             0,
         )
         .ok()?;

@@ -29,6 +29,11 @@ const TAKEN: [&str; 19] = [
 
 pub struct Process;
 
+pub(crate) enum WaitEnd {
+    Running,
+    Ended(Option<ExitStatus>),
+}
+
 impl Process {
     pub const SLOT_HELD: &'static str = "PRW_CARGO_SLOT_HELD";
 
@@ -65,15 +70,15 @@ impl Process {
         }
     }
 
-    pub(crate) fn ended_within(child: &mut Child, limit: Duration) -> Option<Option<ExitStatus>> {
+    pub(crate) fn ended_within(child: &mut Child, limit: Duration) -> WaitEnd {
         let began = Instant::now();
         while began.elapsed() < limit {
             match child.try_wait() {
                 Ok(None) => std::thread::sleep(Duration::from_millis(10)),
-                ended => return Some(ended.ok().flatten()),
+                ended => return WaitEnd::Ended(ended.ok().flatten()),
             }
         }
-        None
+        WaitEnd::Running
     }
 
     pub(crate) fn temp_dir(name: &str) -> PathBuf {

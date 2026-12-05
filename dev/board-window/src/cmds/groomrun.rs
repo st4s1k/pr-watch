@@ -217,7 +217,7 @@ fn taken(w: &mut dyn GroomWorld, ran: &mut usize) -> bool {
     let task = groom_prompt(&w.tools(), &w.repo(), &w.scope(), &titles);
     let end = w.session(&task, "groom");
     report(w);
-    if end.limited || end.offline || end.login {
+    if end.limited || end.offline || end.cutoff.login {
         w.want(&lines);
         return false;
     }

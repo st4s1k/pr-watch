@@ -479,28 +479,28 @@ impl DayView {
         }
     }
 
-    fn room_bar(p: &mut egui_plot::PlotUi<'_>, d: &Value, now: [f64; 2], week: egui::Color32) {
-        let r = &d["room"];
-        if !r.is_object() {
+    fn room_bar(plot: &mut egui_plot::PlotUi<'_>, day: &Value, now: [f64; 2], week: egui::Color32) {
+        let room = &day["room"];
+        if !room.is_object() {
             return;
         }
-        let ([x, y], running, cost) = (now, num(r, "running"), num(r, "cost"));
-        let fits = r["fits"].as_bool() == Some(true);
+        let ([x, y], running, cost) = (now, num(room, "running"), num(room, "cost"));
+        let fits = room["fits"].as_bool() == Some(true);
         let bar = |a: f64, b: f64| {
             Line::new("", PlotPoints::from(vec![[x, a], [x, b]]))
                 .width(8.0)
                 .allow_hover(false)
         };
-        p.line(bar(y, y + running).color(week.gamma_multiply(0.7)));
-        p.line(bar(y + running, y + running + cost).color(if fits { GREEN } else { RED }));
-        if let Some(ring) = point(&d["ring"]) {
-            p.line(
+        plot.line(bar(y, y + running).color(week.gamma_multiply(0.7)));
+        plot.line(bar(y + running, y + running + cost).color(if fits { GREEN } else { RED }));
+        if let Some(ring) = point(&day["ring"]) {
+            plot.line(
                 Line::new("", PlotPoints::from(vec![[x, y + running + cost], ring]))
                     .color(RED)
                     .width(1.0)
                     .style(LineStyle::Dotted { spacing: 4.0 }),
             );
-            p.points(
+            plot.points(
                 Points::new("", vec![ring])
                     .shape(MarkerShape::Circle)
                     .radius(5.0)

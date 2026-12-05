@@ -20,11 +20,18 @@ const EVERY: Duration = Duration::from_secs(2);
 const KEY: &str = "CHECK LOG";
 const HIGH: f32 = 264.0;
 
+#[derive(Clone)]
+enum Got {
+    Pending,
+    Empty,
+    Ready(CheckLog),
+}
+
 pub struct Open {
     at: String,
     want: Want,
     live: Arc<AtomicBool>,
-    got: Option<Option<CheckLog>>,
+    got: Got,
     rx: Receiver<Option<CheckLog>>,
 }
 
@@ -51,6 +58,7 @@ impl Open {
         self.want.stage == want.stage && self.want.commit == want.commit
     }
 
+    #[must_use]
     pub fn renewed(self, b: &Board, want: &Want) -> Open {
         let got = self.got.clone();
         Open {
@@ -91,7 +99,7 @@ impl Open {
             at: at.into(),
             want: want.clone(),
             live,
-            got: None,
+            got: Got::Pending,
             rx,
         }
     }
@@ -101,7 +109,7 @@ impl Open {
             at: at.into(),
             want,
             live: Arc::new(AtomicBool::new(false)),
-            got: Some(Some(log)),
+            got: Got::Ready(log),
             rx: channel().1,
         }
     }
@@ -111,7 +119,10 @@ impl Open {
             return;
         };
         while let Ok(got) = open.rx.try_recv() {
-            open.got = Some(got);
+            open.got = match got {
+                Some(log) => Got::Ready(log),
+                None => Got::Empty,
+            };
         }
         let live = open.live.load(Ordering::Relaxed);
         let (got, want, word) = (
@@ -135,23 +146,25 @@ impl Open {
                 if live {
                     pill(ui, "live", Tone::Accent, true);
                 }
-                if let Some(log) = got.clone().flatten().filter(|l| l.steps.len() > 1) {
-                    picked = Controls::dropdown(
-                        ui,
-                        &format!("{word} log step"),
-                        &log.step,
-                        &log.steps,
-                        &[],
-                    );
+                if let Got::Ready(log) = &got {
+                    if log.steps.len() > 1 {
+                        picked = Controls::dropdown(
+                            ui,
+                            &format!("{word} log step"),
+                            &log.step,
+                            &log.steps,
+                            &[],
+                        );
+                    }
                 }
                 if Controls::quiet(ui, b, Icon::Close, "Close log", "check", true, vec![]) {
                     b.check = None;
                 }
             },
             |ui, b| match &got {
-                None => quiet(ui, "loading", TEXT3),
-                Some(None) => quiet(ui, "log removed", TEXT3),
-                Some(Some(log)) => {
+                Got::Pending => quiet(ui, "loading", TEXT3),
+                Got::Empty => quiet(ui, "log removed", TEXT3),
+                Got::Ready(log) => {
                     let area = body(ui, log, b.selected.as_deref() == Some(KEY));
                     if Wheel::select(ui, b, KEY, area) {
                         Wheel::keep(ui, area);

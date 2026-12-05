@@ -91,6 +91,7 @@ impl Fake {
         }
     }
 
+    #[must_use]
     pub fn with(&self, facts: Value, files: Value) -> Fake {
         let mut copy = self.clone();
         if let Value::Object(facts) = facts {
@@ -110,6 +111,7 @@ impl Fake {
         copy
     }
 
+    #[must_use]
     pub fn edit(&self, path: &str, change: impl Fn(&str) -> String) -> Fake {
         let text = change(self.files.get(path).map_or("", String::as_str));
         self.with(Value::Null, serde_json::json!({ path: text }))
@@ -145,7 +147,7 @@ impl Fake {
         }
     }
 
-    fn runs_of(&self, list: &Value) -> Vec<Run> {
+    fn runs_of(list: &Value) -> Vec<Run> {
         list.as_array()
             .into_iter()
             .flatten()
@@ -321,7 +323,7 @@ impl Facts for Fake {
     }
 
     fn runs(&self, _repo: &Path, branch: &str) -> Vec<Run> {
-        self.runs_of(&self.facts["runs"][branch])
+        Self::runs_of(&self.facts["runs"][branch])
     }
 
     fn push_runs(&self, host_repo: &str, branch: &str) -> Option<Vec<Run>> {
@@ -329,7 +331,7 @@ impl Facts for Fake {
             asked.push(format!("{host_repo} {branch}"));
         }
         let none = self.facts.get("key_prs") == Some(&Value::Null);
-        (!none).then(|| self.runs_of(&self.facts["push_runs"][host_repo]))
+        (!none).then(|| Self::runs_of(&self.facts["push_runs"][host_repo]))
     }
 
     fn key_prs(&self, _repo: &Path, key: &str) -> Option<Vec<GhPr>> {

@@ -90,7 +90,10 @@ impl Reading {
         let Some(per_pct) = per_pct.filter(|p| *p != 0.0) else {
             return week;
         };
-        if week >= 100.0 || week != whole || !rose.is_object() || rose["to"].as_f64() != Some(whole)
+        if week >= 100.0
+            || (week - whole).abs() >= f64::EPSILON
+            || !rose.is_object()
+            || rose["to"].as_f64() != Some(whole)
         {
             return week;
         }

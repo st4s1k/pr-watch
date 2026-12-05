@@ -150,8 +150,8 @@ fn sections_sit_one_step_in_with_a_guide() {
         .1
         .into_iter()
         .find(|(p, w)| {
-            *w == 1.0
-                && p[0].x == p[1].x
+            (*w - 1.0).abs() < f32::EPSILON
+                && (p[0].x - p[1].x).abs() < f32::EPSILON
                 && (p[0].x - chevron.center().x).abs() < 0.5
                 && p[0].y < p[1].y
         })

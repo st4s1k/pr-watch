@@ -29,7 +29,7 @@ impl World {
         }
         let input = hook.get("tool_input")?;
         let to = input.get("to")?.as_str()?.trim_start_matches("uds:");
-        let guard = session_guard(&self.sessions, to)??;
+        let guard = session_guard(&self.sessions, to)?;
         let lines = session_refusals(input.get("message")?.as_str()?, &guard);
         if lines.is_empty() || already_held(hook, &self.held_dir) {
             return None;
@@ -41,7 +41,7 @@ impl World {
     }
 }
 
-fn session_guard(sessions: &str, id: &str) -> Option<Option<String>> {
+fn session_guard(sessions: &str, id: &str) -> Option<String> {
     let all: Value = serde_json::from_str(sessions).ok()?;
     let session = all
         .get("sessions")?
@@ -61,17 +61,15 @@ fn session_guard(sessions: &str, id: &str) -> Option<Option<String>> {
         .as_array()
         .cloned()
         .unwrap_or_default();
-    Some(
-        hooks
-            .iter()
-            .flat_map(|e| e["hooks"].as_array().into_iter().flatten())
-            .find_map(|h| {
-                h["command"]
-                    .as_str()
-                    .filter(|c| c.contains(" guard "))
-                    .map(String::from)
-            }),
-    )
+    hooks
+        .iter()
+        .flat_map(|e| e["hooks"].as_array().into_iter().flatten())
+        .find_map(|h| {
+            h["command"]
+                .as_str()
+                .filter(|c| c.contains(" guard "))
+                .map(String::from)
+        })
 }
 
 fn session_refusals(message: &str, guard: &str) -> Vec<String> {

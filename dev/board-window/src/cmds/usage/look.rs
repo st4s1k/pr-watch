@@ -7,7 +7,7 @@ use crate::reader::gaterule::{Gate, Mode};
 #[derive(Default, Debug)]
 pub struct Pace {
     pub calendar: f64,
-    pub pace: String,
+    pub words: String,
     pub back: Option<i64>,
     pub opens: Option<i64>,
     pub free: bool,
@@ -36,7 +36,7 @@ impl Pace {
         let gt = Pause::of(g, at, points, drop, 0.0, follow);
         Pace {
             calendar: Pace::r1(gt.calendar),
-            pace: Pace::side(used, gt.calendar),
+            words: Pace::side(used, gt.calendar),
             back: gt.back,
             opens: Some(gt.opens),
             free: gt.free,

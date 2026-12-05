@@ -222,8 +222,6 @@ fn a_plan_names_its_base_its_file_and_what_was_wrong() {
 
 #[test]
 fn the_tests_rules_come_from_building_md_and_from_work_md_on_an_older_base() {
-    let building = "### Tests\n\n- building's rule\n\n### Release\n";
-    let work = "### Tests\n\n- work's rule\n\n### Release\n";
     fn at(files: &[(&str, &str)]) -> String {
         On::tests_rules(&mut |name| {
             files
@@ -232,6 +230,8 @@ fn the_tests_rules_come_from_building_md_and_from_work_md_on_an_older_base() {
                 .map(|(_, text)| text.to_string())
         })
     }
+    let building = "### Tests\n\n- building's rule\n\n### Release\n";
+    let work = "### Tests\n\n- work's rule\n\n### Release\n";
     let both = [("BUILDING.md", building), ("WORK.md", work)];
     assert_eq!(at(&both), "### Tests\n\n- building's rule");
     assert_eq!(at(&[("WORK.md", work)][..]), "### Tests\n\n- work's rule");

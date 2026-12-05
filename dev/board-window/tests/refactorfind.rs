@@ -546,7 +546,10 @@ fn a_read_gives_the_answer_files_text_and_a_cut_one_gives_none() {
     );
     for cut in [
         End {
-            credit: true,
+            cutoff: prw_dev::session::end::Cutoff {
+                credit: true,
+                ..Default::default()
+            },
             ..end.clone()
         },
         End {

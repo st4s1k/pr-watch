@@ -1,14 +1,19 @@
 use crate::whole::Whole;
 use serde_json::Value;
 
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct AuthEnd {
+    pub login: bool,
+    pub credit: bool,
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SessionEnd {
     pub result: String,
     pub model: String,
     pub limited: bool,
     pub offline: bool,
-    pub login: bool,
-    pub credit: bool,
+    pub auth: AuthEnd,
     pub stopped: bool,
     pub limit_seconds: u64,
     pub limit_again: String,
@@ -23,8 +28,10 @@ impl SessionEnd {
             model: text(&json["model"]),
             limited: flag("limited"),
             offline: flag("offline"),
-            login: flag("login"),
-            credit: flag("credit"),
+            auth: AuthEnd {
+                login: flag("login"),
+                credit: flag("credit"),
+            },
             stopped: flag("stopped"),
             limit_seconds: json["limitWait"]["seconds"]
                 .as_f64()
@@ -34,6 +41,6 @@ impl SessionEnd {
     }
 
     pub fn cut_off(&self) -> bool {
-        self.limited || self.offline || self.login || self.credit
+        self.limited || self.offline || self.auth.login || self.auth.credit
     }
 }

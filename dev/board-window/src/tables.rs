@@ -48,6 +48,12 @@ pub const fn col(name: &str, cell: Cell) -> Col<'_> {
     Col { name, cell }
 }
 
+#[derive(Clone, Copy, Default)]
+pub struct RowFlags {
+    pub release: bool,
+    pub fixed: bool,
+}
+
 #[derive(Default)]
 pub struct Row {
     pub name: String,
@@ -64,12 +70,11 @@ pub struct Row {
     pub priority: Priority,
     pub lifter: Option<Lifter>,
     pub pause: PauseMark,
-    pub release: bool,
+    pub flags: RowFlags,
     pub hold: String,
     pub mark: Option<PartMark>,
     pub url: String,
     pub parts: Option<PartsRow>,
-    pub fixed: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
@@ -201,7 +206,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
     let mut all = b.sorts.sorted(t.key, rows);
     if sorted_now {
         for r in &mut all {
-            r.release = false;
+            r.flags.release = false;
         }
     }
     let jump = take_jump(ui.ctx(), &all);
@@ -377,7 +382,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                     {
                         now = Some(i);
                     }
-                    if res.clicked() && armed && !r.fixed {
+                    if res.clicked() && armed && !r.flags.fixed {
                         b.opened = (!open).then(|| (t.key.to_string(), r.title.clone()));
                     }
                 });

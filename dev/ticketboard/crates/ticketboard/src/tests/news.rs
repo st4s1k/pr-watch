@@ -460,22 +460,22 @@ fn a_jira_comment_with_no_id_in_its_link_is_keyed_by_its_time_and_a_failed_card_
     assert_eq!(jira_comments(&card), []);
 }
 
-fn me(name: &str) -> Option<Me> {
-    Some(Me {
+fn me(name: &str) -> Me {
+    Me {
         name: name.to_string(),
         session_id: "s-own".to_string(),
-    })
+    }
 }
 
 #[test]
 fn an_own_session_gives_no_ci_and_no_comments() {
     let subtasks = checks(&[red()], &head());
     for name in ["plan-ABC-100-invoices", "build-ABC-100"] {
-        let got = json(&subtasks, &me(name));
+        let got = json(&subtasks, &Some(me(name)));
         assert_eq!((&got["ci"], &got["comments"]), (&json!(null), &json!(null)));
         assert_eq!(got["open"].as_array().map(Vec::len), Some(2));
     }
-    let planning = json(&subtasks, &me("ABC-100-planning"));
+    let planning = json(&subtasks, &Some(me("ABC-100-planning")));
     assert_eq!(planning["ci"].as_array().map(Vec::len), Some(1));
     assert_eq!(planning["comments"], json!([]));
     assert_eq!(
@@ -486,7 +486,7 @@ fn an_own_session_gives_no_ci_and_no_comments() {
 
 #[test]
 fn no_pr_with_a_head_or_a_deploy_gives_no_ci() {
-    let got = json(&board(&Fake::new(), "").subtasks, &me("ABC-100"));
+    let got = json(&board(&Fake::new(), "").subtasks, &Some(me("ABC-100")));
     assert_eq!(got["ci"], json!(null));
     assert_eq!(got["comments"], json!([]));
     assert_eq!(got["merged"], json!([]));
@@ -499,7 +499,7 @@ fn no_pr_with_a_head_or_a_deploy_gives_no_ci() {
 #[test]
 fn an_item_is_its_key_and_line_and_quiet_only_when_it_is() {
     let subtasks = checks(&[red(), check("build", "pass", true)], &head());
-    let got = json(&subtasks, &me("ABC-100"));
+    let got = json(&subtasks, &Some(me("ABC-100")));
     assert_eq!(
         got["ci"],
         json!([

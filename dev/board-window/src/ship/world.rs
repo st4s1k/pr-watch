@@ -1146,8 +1146,8 @@ impl ShipWorld for Real {
         look(self);
         let status = part.spawn().ok().and_then(|mut child| loop {
             match Process::ended_within(&mut child, LOOK) {
-                Some(ended) => break ended,
-                None => look(self),
+                super::process::WaitEnd::Ended(ended) => break ended,
+                super::process::WaitEnd::Running => look(self),
             }
         });
         let json = fs::read_to_string(&end)

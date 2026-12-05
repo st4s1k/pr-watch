@@ -109,7 +109,9 @@ fn borders(h: &H) -> usize {
     fn walk(s: &egui::Shape, n: &mut usize) {
         match s {
             egui::Shape::Rect(r)
-                if r.stroke.color == ACCENT && r.stroke.width == 1.0 && r.fill.a() == 0 =>
+                if r.stroke.color == ACCENT
+                    && (r.stroke.width - 1.0).abs() < f32::EPSILON
+                    && r.fill.a() == 0 =>
             {
                 *n += 1;
             }

@@ -166,25 +166,25 @@ pub fn card(h: &Harness<'static, Board>, key: &str) -> Drawn {
         .unwrap_or_else(|| panic!("no {key} card"))
 }
 
-pub fn picture(h: &mut Harness<'static, Board>, name: &str, around: Option<Rect>) {
+pub fn picture(harness: &mut Harness<'static, Board>, name: &str, around: Option<Rect>) {
     let Ok(folder) = std::env::var("BOARD_PICTURES") else {
         return;
     };
     let ppp = 2.0;
-    let was = h.ctx.content_rect().size();
+    let was = harness.ctx.content_rect().size();
     let high = around
         .map_or(was.y, |r| r.max.y + 24.0)
         .min(8192.0 / ppp - 8.0);
-    h.set_size(egui::vec2(was.x, high));
-    settle(h);
-    let img = h.render().expect("render");
-    h.set_size(was);
-    settle(h);
-    let r = around.map_or(h.ctx.content_rect(), |r| r.expand(24.0));
-    let (x, y) = (pixels(r.min.x * ppp), pixels(r.min.y * ppp));
-    let w = pixels(r.width() * ppp).min(img.width() - x);
-    let high = pixels(r.height() * ppp).min(img.height() - y);
-    let cut = image::imageops::crop_imm(&img, x, y, w, high).to_image();
+    harness.set_size(egui::vec2(was.x, high));
+    settle(harness);
+    let img = harness.render().expect("render");
+    harness.set_size(was);
+    settle(harness);
+    let rect = around.map_or(harness.ctx.content_rect(), |r| r.expand(24.0));
+    let (x, y) = (pixels(rect.min.x * ppp), pixels(rect.min.y * ppp));
+    let wide = pixels(rect.width() * ppp).min(img.width() - x);
+    let high = pixels(rect.height() * ppp).min(img.height() - y);
+    let cut = image::imageops::crop_imm(&img, x, y, wide, high).to_image();
     cut.save(format!("{folder}/{name}.png")).expect("save");
 }
 

@@ -3,6 +3,7 @@ use prw_dev::cmds::groomrun::{
     groom_on, groom_prompt, real, started_by, sweep_on, sweep_then, GroomWorld,
 };
 use prw_dev::reader::procs::run_of;
+use prw_dev::session::end::Cutoff;
 use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::End;
 use regex::Regex;
@@ -12,6 +13,12 @@ use std::time::{Duration, SystemTime};
 
 const DID: &str = "1 dropped: Old (tools: shipped in abc1234)";
 
+#[derive(Default)]
+struct Cut {
+    limited: bool,
+    offline: bool,
+}
+
 struct Fake {
     scope: &'static str,
     steps: Vec<String>,
@@ -20,8 +27,7 @@ struct Fake {
     tasks: Vec<String>,
     asked: Vec<String>,
     during: Vec<String>,
-    limited: bool,
-    offline: bool,
+    cut: Cut,
     clean: bool,
     sweep: Option<String>,
     summary: &'static str,
@@ -38,8 +44,7 @@ fn world(scope: &'static str) -> Fake {
         tasks: vec![],
         asked: vec![],
         during: vec![],
-        limited: false,
-        offline: false,
+        cut: Cut::default(),
         clean: false,
         sweep: None,
         summary: DID,
@@ -109,11 +114,9 @@ impl GroomWorld for Fake {
         End {
             result: "READY groom".into(),
             answer: "/t/sessions/x-groom.txt".into(),
-            limited: self.limited,
-            fable_limit: false,
-            offline: self.offline,
-            login: false,
-            credit: false,
+            limited: self.cut.limited,
+            offline: self.cut.offline,
+            cutoff: Cutoff::default(),
             limit_wait: LimitWait {
                 seconds: 1800,
                 again: "again in 30 min".into(),
@@ -214,7 +217,7 @@ fn an_add_during_the_session_runs_one_more_session() {
 fn a_session_cut_by_the_limit_wants_its_lines_again_and_ends() {
     for (limited, offline) in [(true, false), (false, true)] {
         let mut w = world("queues");
-        (w.limited, w.offline) = (limited, offline);
+        (w.cut.limited, w.cut.offline) = (limited, offline);
         assert_eq!(groom_on(&mut w, "Bugs", &titles(&["A bug."])), 0);
         assert_eq!(sessions(&w), 1);
         assert_eq!(

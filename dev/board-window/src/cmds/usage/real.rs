@@ -79,7 +79,7 @@ impl Real {
             return Value::Null;
         };
         let (was, week) = (was.floor(), week.floor());
-        if week == was {
+        if (week - was).abs() < f64::EPSILON {
             return last.get("rose").cloned().unwrap_or(Value::Null);
         }
         if week < was {

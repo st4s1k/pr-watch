@@ -59,6 +59,12 @@ fn writing(text: &str, path: &str) -> Ran {
     }
 }
 
+#[derive(Clone)]
+enum WritingCheck {
+    Real,
+    Stub(Option<Ran>),
+}
+
 struct Made {
     folder: String,
     files: BTreeMap<String, String>,
@@ -66,7 +72,7 @@ struct Made {
     added: Vec<Added>,
     pictures: Vec<String>,
     shows: BTreeMap<String, Result<Vec<Shown>, String>>,
-    check: Option<Option<Ran>>,
+    check: WritingCheck,
 }
 
 impl Made {
@@ -79,7 +85,7 @@ impl Made {
             added: Vec::new(),
             pictures: Vec::new(),
             shows: BTreeMap::new(),
-            check: None,
+            check: WritingCheck::Real,
         }
     }
 
@@ -145,9 +151,10 @@ impl World for Made {
             .map_err(Error::Failed)
     }
     fn writing(&mut self, section: &str) -> Option<Ran> {
-        self.check
-            .clone()
-            .unwrap_or_else(|| Some(writing(&self.files[section], section)))
+        match &self.check {
+            WritingCheck::Stub(stub) => stub.clone(),
+            WritingCheck::Real => Some(writing(&self.files[section], section)),
+        }
     }
 }
 
@@ -259,7 +266,7 @@ fn a_long_sentence_an_untagged_line_and_the_hand_are_named_together_and_nothing_
 fn a_writing_check_that_did_not_run_or_failed_is_a_refusal() {
     let ran = |check: Option<Ran>| {
         let mut w = Made::at(WT);
-        w.check = Some(check);
+        w.check = WritingCheck::Stub(check);
         let said = w.ship(Some(&section(3, "**Fixed**"))).unwrap_err();
         assert!(w.written.is_empty(), "{said}");
         said

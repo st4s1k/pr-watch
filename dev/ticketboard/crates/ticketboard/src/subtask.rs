@@ -61,6 +61,12 @@ pub struct PrLink {
     pub state: String,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BranchState {
+    pub has_branch: bool,
+    pub drafted: bool,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Subtask {
     pub id: String,
@@ -81,9 +87,8 @@ pub struct Subtask {
     pub pr: Option<PrLink>,
     pub prs: Vec<Pr>,
     pub branch: String,
-    pub has_branch: bool,
+    pub branch_state: BranchState,
     pub base: String,
-    pub drafted: bool,
     pub waits: String,
     pub next: String,
     pub blocker: String,
@@ -346,10 +351,12 @@ impl Subtask {
             }),
             prs: pr_list,
             branch: branches.branch.clone(),
-            has_branch: branches.has_branch,
+            branch_state: BranchState {
+                has_branch: branches.has_branch,
+                drafted: row.drafted,
+            },
             base: row.todo.base.clone(),
-            drafted: row.drafted,
-            waits: if row.waiting {
+            waits: if row.state.waiting {
                 row.waits.text.clone()
             } else {
                 String::new()
@@ -415,6 +422,11 @@ impl Pr {
     }
 }
 
+struct RowState {
+    closed: bool,
+    waiting: bool,
+}
+
 struct Row<'a> {
     job: &'a Job,
     work: Option<&'a Work>,
@@ -425,10 +437,9 @@ struct Row<'a> {
     branches: &'a Branches,
     prs: &'a Prs<'a>,
     live: Option<&'a GhPr>,
-    closed: bool,
+    state: RowState,
     active: bool,
     drafted: bool,
-    waiting: bool,
     waits: Waits,
     blocker_of: Option<&'a Blocker>,
 }
@@ -473,10 +484,9 @@ impl<'a> Row<'a> {
             branches,
             prs,
             live: prs.live(head),
-            closed,
+            state: RowState { closed, waiting },
             active,
             drafted,
-            waiting,
             waits,
             blocker_of,
         }
@@ -531,10 +541,10 @@ impl<'a> Row<'a> {
         st[VERIFY] = yes(pr.is_some() || ticked(&by("verify")));
         st[HAND_OVER] = self.prs.hand_over();
         st[MERGED] = yes(merged);
-        if merged || self.closed {
+        if merged || self.state.closed {
             st = [StepState::Done; 6];
         }
-        if self.active && pr.is_none() && !self.waiting {
+        if self.active && pr.is_none() && !self.state.waiting {
             if let Some(first) = st.iter().position(|s| *s == StepState::Todo) {
                 st[first] = StepState::Now;
             }
@@ -573,7 +583,7 @@ impl<'a> Row<'a> {
             }
         } else if self.drafted {
             format!("no branch yet, draft in draft-{}/", self.job.key)
-        } else if self.closed {
+        } else if self.state.closed {
             "no branch".into()
         } else {
             "no branch yet".into()
@@ -601,7 +611,7 @@ impl<'a> Row<'a> {
                 let day: String = p.merged_at.chars().take(10).collect();
                 format!("#{} merged {day}{}", p.number, self.prs.follow_note())
             }
-            _ if self.closed => "closed in Jira".into(),
+            _ if self.state.closed => "closed in Jira".into(),
             _ if !base.is_empty() && base != "main" => match stack_pr(self.work, base) {
                 s if !s.is_empty() => format!("after {s} merges"),
                 _ => format!("after {base} merges"),
@@ -653,12 +663,12 @@ impl<'a> Row<'a> {
                 &format!("merged · PR #{}", p.number),
                 "merged",
             )
-        } else if self.closed {
+        } else if self.state.closed {
             s(Group::Merged, "closed in Jira", "closed")
         } else if let Some(b) = self.blocker_of {
             let why = b.why.get(&self.job.key).map_or("", String::as_str);
             s(Group::Blocked, &format!("blocked · {why}"), "blocked")
-        } else if self.waiting {
+        } else if self.state.waiting {
             let lead = if self.drafted {
                 "drafted · waits for "
             } else {
@@ -684,7 +694,7 @@ impl<'a> Row<'a> {
             next = status.todo(p.number);
         } else if let Some(w) = prs.worst() {
             next = w.standing.todo(w.pr.number);
-        } else if !prs.merged() && !self.closed {
+        } else if !prs.merged() && !self.state.closed {
             next = self
                 .items
                 .iter()

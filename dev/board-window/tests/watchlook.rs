@@ -1094,7 +1094,10 @@ fn a_suite_slowed_by_47_min_of_dark_wake_gets_no_doctor_and_the_same_47_min_awak
     let looks = |dark: bool| {
         let mut w = Made {
             asleep: Some(600),
-            dark,
+            mode: Mode {
+                dark,
+                ..Mode::default()
+            },
             results: [doc("READY - doctor · ended the hung test")].into(),
             ..suite(52)
         };
@@ -1288,7 +1291,10 @@ fn with_no_file_yet_the_first_look_starts_the_systems_run_and_after_stop_none_st
 #[test]
 fn a_systems_look_that_fails_is_one_line_never_the_watchdogs_end() {
     let mut w = Made {
-        start_fails: true,
+        fails: Fails {
+            start: true,
+            ..Fails::default()
+        },
         ..released_since_the_systems_run()
     };
     pass(&mut w);

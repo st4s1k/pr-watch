@@ -22,7 +22,7 @@ impl Key {
 }
 
 pub struct Day {
-    day: Option<i64>,
+    number: Option<i64>,
     pub name: String,
     lines: Vec<usize>,
 }
@@ -57,14 +57,14 @@ impl LogDays {
             let secs = clock::parse(&line.at);
             let day = secs.map(|secs| (secs + clock::local_offset(secs)).div_euclid(clock::DAY));
             match days.last_mut() {
-                Some(last) if last.day == day => last.lines.push(at),
+                Some(last) if last.number == day => last.lines.push(at),
                 _ => {
                     let name = secs.map_or_else(
                         || "Unknown day".to_string(),
                         |secs| clock::day_name(secs, now),
                     );
                     days.push(Day {
-                        day,
+                        number: day,
                         name,
                         lines: vec![at],
                     });

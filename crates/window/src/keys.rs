@@ -244,6 +244,7 @@ impl KeyTable {
             .map(|(act, _)| *act)
     }
 
+    #[must_use]
     pub fn with(&self, act: Act, key: Option<KeyboardShortcut>) -> KeyTable {
         let key = key.map(|key| Shortcut::held_on(self.os, key));
         KeyTable {
@@ -260,6 +261,7 @@ impl KeyTable {
         }
     }
 
+    #[must_use]
     pub fn reset(&self, act: Act) -> KeyTable {
         self.with(act, self.default_of(act))
     }

@@ -74,10 +74,14 @@ fn sweep(world: &mut World, guard: &OldGuard, found: &mut Vec<Picture>) {
         conn: &mut world.conn,
         registry: &world.reg,
         now: NOW,
-        auto_fix: false,
-        auto_push: false,
-        auto_merge: false,
-        auto_rebase: false,
+        auto_work: prw_core::check::AutoWork {
+            fix: false,
+            push: false,
+        },
+        auto_branch: prw_core::check::AutoBranch {
+            merge: false,
+            rebase: false,
+        },
         repos: &repos,
         failed: &[],
         found,

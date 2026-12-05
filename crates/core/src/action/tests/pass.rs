@@ -1,11 +1,11 @@
 use super::*;
 
-fn on_pr(step: Parsed<PassMove<'_>>) -> Parsed<Pass<'_>> {
-    Ok(Pass::OnPr {
+fn on_pr(step: Parsed<PassMove<'_>>) -> Pass<'_> {
+    Pass::OnPr {
         repo: "orders",
         pr: "7",
         step,
-    })
+    }
 }
 
 #[test]
@@ -25,22 +25,25 @@ fn a_word_of_a_pass_parses_into_its_pr_as_said_and_its_own_fields() {
             thread: "T_1"
         })
     );
-    assert_eq!(parse(&["claim", "orders", "7"]), on_pr(Ok(PassMove::Claim)));
+    assert_eq!(
+        parse(&["claim", "orders", "7"]),
+        Ok(on_pr(Ok(PassMove::Claim)))
+    );
     assert_eq!(
         parse(&["post", "orders", "7", "review.json"]),
-        on_pr(Ok(PassMove::Post("review.json")))
+        Ok(on_pr(Ok(PassMove::Post("review.json"))))
     );
     assert_eq!(
         parse(&["limit", "orders", "7", "the tests"]),
-        on_pr(Ok(PassMove::Plan(Ok(PlanWord::Limit("the tests")))))
+        Ok(on_pr(Ok(PassMove::Plan(Ok(PlanWord::Limit("the tests"))))))
     );
     assert_eq!(
         parse(&["settle", "orders", "7", "F1", "agree", "it", "is"]),
-        on_pr(Ok(PassMove::Settle {
+        Ok(on_pr(Ok(PassMove::Settle {
             finding: "F1",
             verdict: "agree",
             texts: &["it", "is"]
-        }))
+        })))
     );
 }
 
@@ -77,9 +80,9 @@ fn a_wrong_shape_parses_into_its_line_and_a_wrong_word_on_a_pr_into_one_said_aft
     ] {
         assert_eq!(
             parse(rest),
-            on_pr(Err(usage(format!(
+            Ok(on_pr(Err(usage(format!(
                 "that is not how prw review {word} is written: {USAGE}"
-            )))),
+            ))))),
             "{rest:?}"
         );
     }

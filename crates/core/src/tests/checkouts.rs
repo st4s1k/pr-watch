@@ -30,7 +30,7 @@ impl Home {
         }
     }
 
-    fn repo(&self) -> Repo {
+    fn repo() -> Repo {
         Repo {
             repo: "acme/orders".into(),
             name: "orders".into(),
@@ -40,7 +40,7 @@ impl Home {
         }
     }
 
-    fn pr(&self) -> PrKey {
+    fn pr() -> PrKey {
         PrKey::new("orders", 167)
     }
 
@@ -58,7 +58,7 @@ impl Home {
     }
 
     fn worktree_at(&self) -> PathBuf {
-        self.state.pr_worktree(&self.pr())
+        self.state.pr_worktree(&Self::pr())
     }
 
     fn worktree(&self) -> PathBuf {
@@ -104,7 +104,7 @@ fn a_missing_worktree_is_added_detached_at_the_head() {
     let branches = MockBranches::new();
     let found =
         home.checkouts(&git, &branches)
-            .ensure(&home.repo(), &home.pr(), "topic", "head", false);
+            .ensure(&Home::repo(), &Home::pr(), "topic", "head", false);
     assert_eq!(found.unwrap(), place);
 }
 
@@ -123,7 +123,7 @@ fn a_missing_clone_is_cloned_once() {
         .returning(|_, _| Ok(()));
     let found = home
         .checkouts(&git, &branches)
-        .clone_fetch(&home.repo(), &["main"]);
+        .clone_fetch(&Home::repo(), &["main"]);
     assert_eq!(found.unwrap(), clone);
 }
 
@@ -148,7 +148,7 @@ fn a_failed_https_fetch_is_tried_once_more_with_gh() {
     let branches = MockBranches::new();
     let found = home
         .checkouts(&git, &branches)
-        .clone_fetch(&home.repo(), &["main"]);
+        .clone_fetch(&Home::repo(), &["main"]);
     assert_eq!(found.unwrap(), clone);
 }
 
@@ -164,7 +164,7 @@ fn a_failed_ssh_fetch_is_not_tried_again() {
     let branches = MockBranches::new();
     let why = home
         .checkouts(&git, &branches)
-        .clone_fetch(&home.repo(), &["main"])
+        .clone_fetch(&Home::repo(), &["main"])
         .unwrap_err();
     assert_eq!(why.to_string(), "orders: permission denied");
 }
@@ -198,7 +198,7 @@ fn keep_moves_the_changes_onto_the_head_and_stages_them() {
     let branches = MockBranches::new();
     let found = home
         .checkouts(&git, &branches)
-        .keep(&home.repo(), &home.pr(), "topic", "head");
+        .keep(&Home::repo(), &Home::pr(), "topic", "head");
     assert_eq!(found.unwrap(), place);
 }
 
@@ -237,7 +237,7 @@ fn keep_that_clashes_puts_the_changes_back_on_the_old_head() {
     let branches = MockBranches::new();
     let found = home
         .checkouts(&git, &branches)
-        .keep(&home.repo(), &home.pr(), "topic", "head");
+        .keep(&Home::repo(), &Home::pr(), "topic", "head");
     assert!(matches!(found, Err(CheckoutsError::Clash(repo)) if repo == "orders"));
 }
 
@@ -264,9 +264,13 @@ fn throw_away_stashes_under_the_prs_mark_and_cleans_at_the_head() {
         .times(1)
         .returning(|_| Ok(()));
     let branches = MockBranches::new();
-    let found =
-        home.checkouts(&git, &branches)
-            .throw_away(&home.repo(), &home.pr(), "topic", "head", NOW);
+    let found = home.checkouts(&git, &branches).throw_away(
+        &Home::repo(),
+        &Home::pr(),
+        "topic",
+        "head",
+        NOW,
+    );
     assert_eq!(found.unwrap(), place);
 }
 
@@ -300,7 +304,7 @@ fn remove_drops_only_the_prs_stashes() {
         .returning(|_, _| Ok(()));
     let branches = MockBranches::new();
     home.checkouts(&git, &branches)
-        .remove(&home.repo(), &home.pr())
+        .remove(&Home::repo(), &Home::pr())
         .unwrap();
 }
 
@@ -316,8 +320,11 @@ fn the_leftovers_are_the_changed_files_off_the_head() {
     let branches = MockBranches::new();
     let checkouts = home.checkouts(&git, &branches);
     assert_eq!(
-        checkouts.leftovers(&home.pr(), "head"),
+        checkouts.leftovers(&Home::pr(), "head"),
         ["b.txt", "notes.txt"]
     );
-    assert_eq!(checkouts.leftovers(&home.pr(), "old"), Vec::<String>::new());
+    assert_eq!(
+        checkouts.leftovers(&Home::pr(), "old"),
+        Vec::<String>::new()
+    );
 }

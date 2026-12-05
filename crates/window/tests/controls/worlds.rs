@@ -35,7 +35,7 @@ impl Worlds {
 
     pub fn prs_fixing() -> Fixed {
         let mut world = Self::my_prs();
-        world.band.cards[0].auto_fix = true;
+        world.band.cards[0].auto.auto_fix = true;
         Fixed::new(world, TICKETS_WORLD, REVIEWS_WORLD)
     }
 

@@ -105,6 +105,18 @@ pub enum ChatEvent {
     Tickets,
 }
 
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ChatScroll {
+    pub at_end: bool,
+    pub down: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+struct PollFlags {
+    again: bool,
+    viewed: bool,
+}
+
 pub struct ChatState {
     pub using: Option<ChatUse>,
     pub id: Option<String>,
@@ -113,16 +125,15 @@ pub struct ChatState {
     pub note: String,
     pub input: ChatInput,
     pub draft: DraftState,
-    pub at_end: bool,
+    pub scroll: ChatScroll,
     pub away: bool,
-    pub scroll_down: bool,
     pub surfaces: BTreeMap<i64, ChatSurface>,
     pub closing: BTreeSet<i64>,
     pub picture: Option<PictureDialog>,
     pub focus: bool,
     picking: Option<Receiver<Vec<PathBuf>>>,
     reading: Option<Answer>,
-    again: bool,
+    flags: PollFlags,
     next: f64,
     pressing: Vec<Pressing>,
     told: i64,
@@ -130,7 +141,6 @@ pub struct ChatState {
     since: Option<i64>,
     seen: Option<i64>,
     last: i64,
-    viewed: bool,
 }
 
 impl Default for ChatState {
@@ -143,16 +153,18 @@ impl Default for ChatState {
             note: String::new(),
             input: ChatInput::default(),
             draft: DraftState::default(),
-            at_end: true,
+            scroll: ChatScroll {
+                at_end: true,
+                down: false,
+            },
             away: false,
-            scroll_down: false,
             surfaces: BTreeMap::new(),
             closing: BTreeSet::new(),
             picture: None,
             focus: false,
             picking: None,
             reading: None,
-            again: false,
+            flags: PollFlags::default(),
             next: 0.0,
             pressing: Vec::new(),
             told: 0,
@@ -160,7 +172,6 @@ impl Default for ChatState {
             since: None,
             seen: None,
             last: 0,
-            viewed: false,
         }
     }
 }
@@ -277,7 +288,7 @@ impl ChatState {
     pub fn read(&mut self, prw: &dyn Prw) {
         let Some(id) = &self.id else { return };
         if self.reading.is_some() {
-            self.again = true;
+            self.flags.again = true;
         } else {
             let path = format!("/api/chat?id={}", Query::encoded(id));
             self.reading = Some(prw.tool_read(path));
@@ -435,7 +446,7 @@ impl ChatState {
     }
 
     pub fn scrolled(&mut self, at_end: bool) {
-        self.at_end = at_end;
+        self.scroll.at_end = at_end;
         if at_end {
             self.away = false;
             self.seen = Some(self.last);
@@ -463,11 +474,11 @@ impl ChatState {
         }
         self.seen = match self.seen {
             None => Some(thread.seen.unwrap_or(last)),
-            Some(_) if self.at_end && self.viewed => Some(last),
+            Some(_) if self.scroll.at_end && self.flags.viewed => Some(last),
             old => old,
         };
         if last > self.last {
-            self.away = !self.at_end;
+            self.away = !self.scroll.at_end;
             self.last = last;
         }
         let mut surfaces = std::mem::take(&mut self.surfaces);
@@ -513,7 +524,7 @@ impl ChatState {
         self.picked();
         let shown = look.every().is_some();
         self.every = look.every().unwrap_or(READ_EVERY);
-        self.viewed = look == ChatLook::Viewed;
+        self.flags.viewed = look == ChatLook::Viewed;
         let mut event = None;
         if let Some(receiver) = &self.reading {
             let told = match receiver.try_recv() {
@@ -551,15 +562,15 @@ impl ChatState {
         }
         if self.id.is_some()
             && self.reading.is_none()
-            && (self.again || (shown && now >= self.next))
+            && (self.flags.again || (shown && now >= self.next))
         {
-            self.again = false;
+            self.flags.again = false;
             self.read(prw);
         }
         let drafts = self.drafts();
         let id = self.id.as_deref().filter(|_| drafts);
         self.draft.poll(prw, id, now, shown || draft_shown);
-        if self.viewed && self.at_end {
+        if self.flags.viewed && self.scroll.at_end {
             self.see(prw, self.last);
         }
         event
@@ -601,7 +612,7 @@ impl ChatState {
                     if matches!(doing, Doing::Send) {
                         self.input.clear();
                     }
-                    self.at_end = true;
+                    self.scroll.at_end = true;
                     self.since = Some(-1);
                     self.note.clear();
                     self.read(prw);

@@ -355,10 +355,7 @@ impl Bars<'_> {
     fn view_button(&mut self, ui: &mut Ui, view: MainView) {
         let picked = self.app.on_screen(view.pane());
         let (name, badge) = self.view_label_and_badge(view);
-        if self
-            .draw_icon_button(ui, view.icon(), &name, picked, badge, Sense::click())
-            .clicked()
-        {
+        if Self::draw_icon_button(ui, view.icon(), &name, picked, badge, Sense::click()).clicked() {
             self.app.set_view(view);
         }
     }
@@ -387,7 +384,7 @@ impl Bars<'_> {
     fn tool_button(&mut self, ui: &mut Ui, slot: Slot, tool: Tool) {
         let picked = self.app.on_screen(tool.pane());
         let (name, badge) = self.tool_label_and_badge(tool);
-        let response = self.draw_icon_button(
+        let response = Self::draw_icon_button(
             ui,
             tool.icon(),
             &name,
@@ -443,7 +440,6 @@ impl Bars<'_> {
     }
 
     fn draw_icon_button(
-        &self,
         ui: &mut Ui,
         icon: Icon,
         name: &str,

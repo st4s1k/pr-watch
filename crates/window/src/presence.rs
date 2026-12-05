@@ -100,7 +100,9 @@ impl Presence {
 
     pub fn keep_running(&mut self, ctx: &Context) {
         if (self.hidden || self.quitting)
-            && self.painted_at.is_none_or(|at| at == ctx.input(|i| i.time))
+            && self
+                .painted_at
+                .is_none_or(|at| (at - ctx.input(|i| i.time)).abs() < f64::EPSILON)
         {
             Self::tell(ctx, ViewportCommand::RequestPaintWhileHidden);
             ctx.request_repaint();

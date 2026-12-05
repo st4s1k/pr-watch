@@ -30,7 +30,9 @@ fn an_app_stream_held_is_never_due() {
 #[test]
 fn an_app_stream_that_comes_back_starts_the_minute_over() {
     let watch = watching();
-    *watch.since.lock().unwrap() = Instant::now() - Duration::from_secs(120);
+    *watch.since.lock().unwrap() = Instant::now()
+        .checked_sub(Duration::from_secs(120))
+        .unwrap();
     drop(watch.hold());
     let now = Instant::now();
     assert!(!watch.due(now + Duration::from_secs(59)));

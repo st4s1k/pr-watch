@@ -1095,6 +1095,31 @@ fn the_modal_has_its_fixed_size_and_does_not_move() {
 
 #[test]
 fn top_bar_drops_view_and_help_and_native_menu_carries_their_entries() {
+    struct FakeItem {
+        calls: Rc<RefCell<usize>>,
+    }
+    impl Item for FakeItem {
+        fn set_icon(&self, _rgba: Vec<u8>, _side: u32, _template: bool) {}
+        fn set_title(&self, _title: &str) {}
+        fn set_tooltip(&self, _tip: &str) {}
+        fn set_menu(&self, _entries: &[Entry]) {}
+        fn set_app_menu(&self, _menu: &AppMenu) {
+            *self.calls.borrow_mut() += 1;
+        }
+    }
+    struct FakeBar {
+        calls: Rc<RefCell<usize>>,
+        sender: Rc<RefCell<Option<mpsc::Sender<MenuAction>>>>,
+    }
+    impl Bar for FakeBar {
+        fn item(&self, _autosave_name: &str, listen: Listen) -> Option<Box<dyn Item>> {
+            *self.sender.borrow_mut() = Some(listen.menu_actions);
+            Some(Box::new(FakeItem {
+                calls: Rc::clone(&self.calls),
+            }))
+        }
+    }
+
     let (app, _) = app_at(&fresh("no-view-help.json"));
     let mut harness = harness(app);
     harness.run();
@@ -1174,31 +1199,6 @@ fn top_bar_drops_view_and_help_and_native_menu_carries_their_entries() {
         Choice::Quit,
     ] {
         assert_eq!(MenuAction::from_id(choice.name()), None);
-    }
-
-    struct FakeItem {
-        calls: Rc<RefCell<usize>>,
-    }
-    impl Item for FakeItem {
-        fn set_icon(&self, _rgba: Vec<u8>, _side: u32, _template: bool) {}
-        fn set_title(&self, _title: &str) {}
-        fn set_tooltip(&self, _tip: &str) {}
-        fn set_menu(&self, _entries: &[Entry]) {}
-        fn set_app_menu(&self, _menu: &AppMenu) {
-            *self.calls.borrow_mut() += 1;
-        }
-    }
-    struct FakeBar {
-        calls: Rc<RefCell<usize>>,
-        sender: Rc<RefCell<Option<mpsc::Sender<MenuAction>>>>,
-    }
-    impl Bar for FakeBar {
-        fn item(&self, _autosave_name: &str, listen: Listen) -> Option<Box<dyn Item>> {
-            *self.sender.borrow_mut() = Some(listen.menu_actions);
-            Some(Box::new(FakeItem {
-                calls: Rc::clone(&self.calls),
-            }))
-        }
     }
 
     let calls = Rc::new(RefCell::new(0));

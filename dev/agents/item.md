@@ -34,10 +34,12 @@ Below, `run` means `dev/board-window/target/release/prw-dev run`.
 2. Write the item in queue-add's form in `~/.pr-watch-dev/sessions/item-<id>.item`. List the titles in DECISIONS.md first (its
    lines starting `- **`), then read the files in `decisions/` that your item touches. The first line is
    `**<title>** *(<size> · <kind>)*`, where the kind is bug, parity, behaviour, feature, docs or polish, never the
-   lane. The item is a prompt for a build agent, not a text for people (DECISIONS "A queue item is a prompt for an
+   lane. A Refactor lane item is the one exception, with the kind refactor. The item is a prompt for a build agent, not a text for people (DECISIONS "A queue item is a prompt for an
    agent"). Then write its sections in the order that decision gives. Parts is a table, and only a split item has
    one. Link a decision by its title, never copy its text. Leave out how the item came to be. Add a
-   `Follows: DECISIONS <commit or quoted entry title>` line, which a bug or a refactor does not need. When the brief names a topic, add a line `Topic: ~/.pr-watch-dev/topics/<name>.md`: queue-add gives the item that topic's priority. End with the
+   `Follows: DECISIONS <commit or quoted entry title>` line, which a bug does not need. A refactor item follows
+   DECISIONS "The Refactor lane makes the code better and changes no behaviour". It also has a line of its own that
+   starts `Gain:` and holds a number (queue-add refused one three times for these, 2026-12-05). When the brief names a topic, add a line `Topic: ~/.pr-watch-dev/topics/<name>.md`, and queue-add gives the item that topic's priority. End with the
    Confirmed line, on one line, holding the maintainer's yes word for word. Put the mockup's path in What you'll see.
 3. Run `prw writing check` on the file and fix what it says.
 4. Run `run queue-add item-<id> ~/.pr-watch-dev/sessions/item-<id>.item --lane <lane>`, then `run overlap <id>`.

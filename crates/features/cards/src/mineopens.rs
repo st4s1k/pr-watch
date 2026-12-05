@@ -185,14 +185,18 @@ impl<'a> Opens<'a> {
             return json!({"url": text(url), "title": "The PR on GitHub", "text": said});
         }
         let (file, line) = (text(&f["file"]), js_string(&f["line"]));
-        let at = |sep: &str| match truthy(&f["line"]) {
-            true => format!("{sep}{line}"),
-            false => String::new(),
+        let at = |sep: &str| {
+            if truthy(&f["line"]) {
+                format!("{sep}{line}")
+            } else {
+                String::new()
+            }
         };
         let link = if truthy(&f["link"]) { &f["link"] } else { url };
-        let title = match truthy(&f["line"]) {
-            true => format!("{file}, line {line}, on GitHub at the head reviewed"),
-            false => file.to_string(),
+        let title = if truthy(&f["line"]) {
+            format!("{file}, line {line}, on GitHub at the head reviewed")
+        } else {
+            file.to_string()
         };
         json!({"url": text(link), "title": title, "text": format!("{file}{}", at(":"))})
     }
@@ -264,9 +268,10 @@ impl<'a> Opens<'a> {
 
     fn merge(&self) -> Value {
         let merge = &self.pr["merge"];
-        match truthy(&merge["text"]) {
-            true => json!({"kind": text(&merge["kind"]), "text": text(&merge["text"])}),
-            false => Value::Null,
+        if truthy(&merge["text"]) {
+            json!({"kind": text(&merge["kind"]), "text": text(&merge["text"])})
+        } else {
+            Value::Null
         }
     }
 
@@ -356,9 +361,10 @@ impl<'a> Opens<'a> {
         } else {
             "fixed".to_string()
         };
-        let why = match truthy(&word["why"]) {
-            true => format!(" · {}", text(&word["why"])),
-            false => String::new(),
+        let why = if truthy(&word["why"]) {
+            format!(" · {}", text(&word["why"]))
+        } else {
+            String::new()
         };
         let class = SAID
             .iter()
@@ -414,18 +420,18 @@ fn waits_for(thread: &Value) -> &str {
 
 fn place_of(thread: &Value) -> Value {
     let kind = text(&thread["kind"]);
-    let said = match ON_NO_LINE.iter().find(|(name, _)| *name == kind) {
-        Some((_, said)) => said.to_string(),
-        None => {
-            let path = if truthy(&thread["path"]) {
-                text(&thread["path"])
-            } else {
-                "the PR"
-            };
-            match truthy(&thread["line"]) {
-                true => format!("{path}:{}", js_string(&thread["line"])),
-                false => path.to_string(),
-            }
+    let said = if let Some((_, said)) = ON_NO_LINE.iter().find(|(name, _)| *name == kind) {
+        said.to_string()
+    } else {
+        let path = if truthy(&thread["path"]) {
+            text(&thread["path"])
+        } else {
+            "the PR"
+        };
+        if truthy(&thread["line"]) {
+            format!("{path}:{}", js_string(&thread["line"]))
+        } else {
+            path.to_string()
         }
     };
     let title = if truthy(&thread["kind"]) {

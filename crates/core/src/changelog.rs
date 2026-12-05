@@ -11,9 +11,10 @@ impl Changelog<'_> {
             .into_iter()
             .chain(lines.take_while(|l| !l.starts_with("## ")))
             .collect();
-        match section.is_empty() {
-            true => String::new(),
-            false => format!("{}\n", section.join("\n").trim_end()),
+        if section.is_empty() {
+            String::new()
+        } else {
+            format!("{}\n", section.join("\n").trim_end())
         }
     }
 

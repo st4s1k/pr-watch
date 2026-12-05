@@ -117,9 +117,10 @@ impl<'a> Line<'a> {
     }
 
     fn short(&self) -> Option<&'static Short> {
-        let note = match self.running {
-            true => &self.pr["background"],
-            false => &self.pr["queued"],
+        let note = if self.running {
+            &self.pr["background"]
+        } else {
+            &self.pr["queued"]
         };
         SHORT.iter().find(|short| truthy(&note[short.key]))
     }
@@ -165,9 +166,10 @@ impl Order {
         let mut moved = own.clone();
         moved.swap(at, to);
         let first = (moved[0] == key).then(|| key.clone());
-        let order: Vec<&String> = match line.mine {
-            true => self.theirs.iter().chain(&moved).collect(),
-            false => moved.iter().chain(&self.mine).collect(),
+        let order: Vec<&String> = if line.mine {
+            self.theirs.iter().chain(&moved).collect()
+        } else {
+            moved.iter().chain(&self.mine).collect()
         };
         json!({"order": order, "moved": first})
     }
@@ -395,9 +397,10 @@ impl ReviewQueue<'_> {
     }
 
     fn why(&self, line: &Line) -> String {
-        let mut parts = match line.running {
-            true => self.running_why(line),
-            false => self.queued_why(line),
+        let mut parts = if line.running {
+            self.running_why(line)
+        } else {
+            self.queued_why(line)
         };
         if line.mine {
             parts.push("private".to_string());
@@ -412,9 +415,10 @@ impl ReviewQueue<'_> {
         }
         let kind = line.short().map_or("Reviewing now", |short| short.running);
         let mut parts = vec![kind.to_string()];
-        let lock = match truthy(&pr["lock"]) {
-            true => &pr["lock"],
-            false => &background["progress"],
+        let lock = if truthy(&pr["lock"]) {
+            &pr["lock"]
+        } else {
+            &background["progress"]
         };
         match (lock["step"].as_i64(), lock["of"].as_i64()) {
             (Some(step), Some(of)) => parts.push(format!("step {step} of {of}")),
@@ -444,9 +448,10 @@ impl ReviewQueue<'_> {
             parts.push(limit.limit());
         } else if truthy(&queued["quietUntil"]) {
             let until = said(&queued["quietUntil"], self.now);
-            parts.push(match truthy(&queued["pushes"]) {
-                true => format!("waits until you stop pushing, until {until}"),
-                false => format!("waits for its author until {until}"),
+            parts.push(if truthy(&queued["pushes"]) {
+                format!("waits until you stop pushing, until {until}")
+            } else {
+                format!("waits for its author until {until}")
             });
         } else if !truthy(&queued["place"])
             && !truthy(&queued["asked"])
@@ -501,13 +506,14 @@ impl ReviewQueue<'_> {
             String::new()
         };
         let limit = &self.answer["autoReview"];
-        let today = match truthy(&limit["maxPerDay"]) {
-            true => format!(
+        let today = if truthy(&limit["maxPerDay"]) {
+            format!(
                 "{} of {} passes today",
                 limit["today"].as_i64().unwrap_or(0),
                 limit["maxPerDay"]
-            ),
-            false => String::new(),
+            )
+        } else {
+            String::new()
         };
         let mut notes = Vec::new();
         if rows && !note.is_empty() {

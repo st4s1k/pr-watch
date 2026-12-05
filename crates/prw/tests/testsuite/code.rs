@@ -383,12 +383,15 @@ mod code_shape {
 
     fn crate_of(path: &str) -> Option<String> {
         let parts: Vec<&str> = path.split('/').collect();
-        let (name, rest) = match parts.as_slice() {
-            ["crates", "features", name, rest @ ..] => (name, rest),
-            ["crates", name, rest @ ..] => (name, rest),
-            _ => return None,
+        let (["crates", "features", name, rest @ ..] | ["crates", name, rest @ ..]) =
+            parts.as_slice()
+        else {
+            return None;
         };
-        let in_src = rest.first() == Some(&"src") && path.ends_with(".rs");
+        let in_src = rest.first() == Some(&"src")
+            && std::path::Path::new(path)
+                .extension()
+                .is_some_and(|e| e == "rs");
         (in_src && !is_test_path(rest)).then(|| name.to_string())
     }
 
@@ -454,7 +457,12 @@ mod code_shape {
     pub(crate) fn board_sources() -> Vec<(String, String, String)> {
         tracked()
             .into_iter()
-            .filter(|path| path.starts_with("dev/board-window/src/") && path.ends_with(".rs"))
+            .filter(|path| {
+                path.starts_with("dev/board-window/src/")
+                    && std::path::Path::new(path)
+                        .extension()
+                        .is_some_and(|e| e == "rs")
+            })
             .filter(|path| !is_test_path(&path.split('/').collect::<Vec<_>>()))
             .filter_map(|path| {
                 let text = std::fs::read_to_string(root().join(&path)).ok()?;
@@ -826,18 +834,18 @@ made with thiserror, never a `String`. Nobody raises a number (DECISIONS \
         was: usize,
         places: &[String],
     ) -> Option<String> {
-        if now > was {
-            let first: Vec<&str> = places.iter().take(3).map(String::as_str).collect();
-            Some(format!(
-                "`{name}` has {now} `{what}`, baseline {was}: {}",
-                first.join(", ")
-            ))
-        } else if now < was {
-            Some(format!(
+        match now.cmp(&was) {
+            std::cmp::Ordering::Greater => {
+                let first: Vec<&str> = places.iter().take(3).map(String::as_str).collect();
+                Some(format!(
+                    "`{name}` has {now} `{what}`, baseline {was}: {}",
+                    first.join(", ")
+                ))
+            }
+            std::cmp::Ordering::Less => Some(format!(
                 "lower `{name}.{what}` to {now} in the baseline file in this change"
-            ))
-        } else {
-            None
+            )),
+            std::cmp::Ordering::Equal => None,
         }
     }
 
@@ -1047,7 +1055,11 @@ const C: char = '/';
         let found: Vec<String> = tracked()
             .iter()
             .filter(|path| path.starts_with("crates/") || path.starts_with("dev/"))
-            .filter(|path| path.ends_with(".rs"))
+            .filter(|path| {
+                std::path::Path::new(path)
+                    .extension()
+                    .is_some_and(|e| e == "rs")
+            })
             .flat_map(|path| {
                 let text = std::fs::read_to_string(root().join(path))
                     .unwrap_or_else(|error| panic!("{path}: {error}"));
@@ -1363,7 +1375,7 @@ mod one_program {
             .unwrap()
             .filter_map(std::result::Result::ok)
             .map(|e| e.file_name().to_string_lossy().into_owned())
-            .filter(|n| n.ends_with(".rs"))
+            .filter(|n| Path::new(n).extension().is_some_and(|e| e == "rs"))
             .collect();
         assert!(
             strays.is_empty(),
@@ -1383,7 +1395,7 @@ mod one_program {
             let name = entry.file_name().to_string_lossy().into_owned();
             if entry.path().is_dir() {
                 folders.push(name);
-            } else if name.ends_with(".rs") {
+            } else if Path::new(&name).extension().is_some_and(|e| e == "rs") {
                 files += 1;
             }
         }
@@ -1737,7 +1749,12 @@ mod python_gone {
     fn no_python_file_of_the_old_app_is_left() {
         let left: Vec<String> = the_app()
             .into_iter()
-            .filter(|path| path.ends_with(".py") && !KEPT_PYTHON.contains(&path.as_str()))
+            .filter(|path| {
+                std::path::Path::new(path)
+                    .extension()
+                    .is_some_and(|e| e == "py")
+                    && !KEPT_PYTHON.contains(&path.as_str())
+            })
             .collect();
         assert!(
             left.is_empty(),
@@ -1778,7 +1795,10 @@ mod python_gone {
         text.split(|c: char| !(c.is_alphanumeric() || "/._-".contains(c)))
             .map(|word| word.trim_matches('.'))
             .filter(|word| {
-                (word.ends_with(".py") && !word.starts_with("dev/"))
+                (std::path::Path::new(word)
+                    .extension()
+                    .is_some_and(|e| e == "py")
+                    && !word.starts_with("dev/"))
                     || ["tests/run.sh", "install.sh", "uninstall.sh"].contains(word)
             })
             .map(String::from)
@@ -1795,7 +1815,9 @@ mod python_gone {
                 || path == "bin/build-app.sh"
                 || path == "bin/release.sh";
             if !in_scope
-                || !(path.ends_with(".md") || path.ends_with(".sh") || path.ends_with(".yml"))
+                || !std::path::Path::new(&path)
+                    .extension()
+                    .is_some_and(|e| e == "md" || e == "sh" || e == "yml")
             {
                 continue;
             }
@@ -1830,7 +1852,12 @@ mod swift_gone {
     fn no_swift_file_of_the_app_is_left() {
         let left: Vec<String> = the_app()
             .into_iter()
-            .filter(|path| path.ends_with(".swift") || path.starts_with("app/"))
+            .filter(|path| {
+                std::path::Path::new(path)
+                    .extension()
+                    .is_some_and(|e| e == "swift")
+                    || path.starts_with("app/")
+            })
             .collect();
         assert!(
             left.is_empty(),
@@ -2851,7 +2878,11 @@ mod page_gone {
     fn no_rust_source_looks_for_the_pages_folder() {
         let page_dir = ["PRW_PAGE", "_DIR"].concat();
         let mut found = Vec::new();
-        for path in tracked().into_iter().filter(|path| path.ends_with(".rs")) {
+        for path in tracked().into_iter().filter(|path| {
+            std::path::Path::new(path)
+                .extension()
+                .is_some_and(|e| e == "rs")
+        }) {
             if path == "crates/prw/tests/testsuite/code.rs" {
                 continue;
             }

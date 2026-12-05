@@ -36,9 +36,10 @@ impl<'a> Replies<'a> {
     fn line(&self, said_line: &Value, n: usize) -> Value {
         let key = format!("{} {n}", self.place);
         let parts: Vec<Value> = self.parts(said_line, &key);
-        let (who, at) = match truthy(&said_line["who"]) {
-            true => (text(&said_line["who"]), &said_line["at"]),
-            false => (text(&said_line["by"]), &said_line["at"]),
+        let (who, at) = if truthy(&said_line["who"]) {
+            (text(&said_line["who"]), &said_line["at"])
+        } else {
+            (text(&said_line["by"]), &said_line["at"])
         };
         json!({"who": who, "at": said(at, self.now), "key": key, "parts": parts})
     }

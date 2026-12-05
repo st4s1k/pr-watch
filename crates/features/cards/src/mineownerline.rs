@@ -31,9 +31,10 @@ impl<'a> OwnerLine<'a> {
     }
 
     fn nudged(&self, owner: &Value) -> String {
-        match truthy(&owner["nudged"]) {
-            true => format!(" · nudged at {}", said(&owner["nudged"], self.now)),
-            false => String::new(),
+        if truthy(&owner["nudged"]) {
+            format!(" · nudged at {}", said(&owner["nudged"], self.now))
+        } else {
+            String::new()
         }
     }
 
@@ -71,11 +72,12 @@ impl<'a> OwnerLine<'a> {
                 "",
             ),
             "not mine" => {
-                let why = match (truthy(&owner["acts"]) || truthy(&owner["comment"]))
+                let why = if (truthy(&owner["acts"]) || truthy(&owner["comment"]))
                     && truthy(&owner["why"])
                 {
-                    true => format!(": \"{}\"", text(&owner["why"])),
-                    false => String::new(),
+                    format!(": \"{}\"", text(&owner["why"]))
+                } else {
+                    String::new()
                 };
                 (
                     vec![
@@ -131,9 +133,10 @@ impl<'a> OwnerLine<'a> {
             return Value::Null;
         };
         let act = text(&owner["acts"]);
-        let place = match act == "stuck" && self.switchable() {
-            true => WHERE_STUCK,
-            false => "",
+        let place = if act == "stuck" && self.switchable() {
+            WHERE_STUCK
+        } else {
+            ""
         };
         let ids: Vec<&str> = list(&owner["ids"]).iter().map(text).collect();
         let moves = ACTS

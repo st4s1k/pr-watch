@@ -16,18 +16,15 @@ impl Inline {
             let inner = close
                 .map(|close| &after[..close])
                 .filter(|inner| !inner.contains(['*', '\n']));
-            match (inner, close) {
-                (Some(inner), Some(close)) => {
-                    Self::plain(&rest[..open], &mut codes, &mut pieces);
-                    let mut held = Vec::new();
-                    Self::plain(inner, &mut codes, &mut held);
-                    pieces.push(json!({"kind": "b", "pieces": held}));
-                    rest = &after[close + 2..];
-                }
-                _ => {
-                    Self::plain(&rest[..=open], &mut codes, &mut pieces);
-                    rest = &rest[open + 1..];
-                }
+            if let (Some(inner), Some(close)) = (inner, close) {
+                Self::plain(&rest[..open], &mut codes, &mut pieces);
+                let mut held = Vec::new();
+                Self::plain(inner, &mut codes, &mut held);
+                pieces.push(json!({"kind": "b", "pieces": held}));
+                rest = &after[close + 2..];
+            } else {
+                Self::plain(&rest[..=open], &mut codes, &mut pieces);
+                rest = &rest[open + 1..];
             }
         }
         Self::plain(rest, &mut codes, &mut pieces);
@@ -42,17 +39,14 @@ impl Inline {
             let close = after
                 .find('`')
                 .filter(|close| *close > 0 && !after[..*close].contains('\n'));
-            match close {
-                Some(close) => {
-                    marked.push_str(&rest[..open]);
-                    marked.push(CODE);
-                    codes.push(after[..close].to_string());
-                    rest = &after[close + 1..];
-                }
-                None => {
-                    marked.push_str(&rest[..=open]);
-                    rest = after;
-                }
+            if let Some(close) = close {
+                marked.push_str(&rest[..open]);
+                marked.push(CODE);
+                codes.push(after[..close].to_string());
+                rest = &after[close + 1..];
+            } else {
+                marked.push_str(&rest[..=open]);
+                rest = after;
             }
         }
         marked.push_str(rest);

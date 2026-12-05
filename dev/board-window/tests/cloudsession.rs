@@ -2,9 +2,9 @@ use crate::sessionkit;
 use prw_dev::reader::settings::Source;
 use prw_dev::reader::sources::{Pool, Step, Way};
 use prw_dev::session::cloud::{CloudTask, BLOCKER};
-use prw_dev::session::{End, Opts, Session};
+use prw_dev::session::{End, Opts};
 use serde_json::Value;
-use sessionkit::{answered, world, Fake, HoldFlags, ItemFlags};
+use sessionkit::{answered, run_session, world, Fake, HoldFlags, ItemFlags};
 
 const READY: &str = "READY abc1234 build\n";
 const STARTED: &str =
@@ -25,7 +25,7 @@ fn opts<'a>() -> Opts<'a> {
 }
 
 fn run(w: &mut Fake) -> End {
-    Session::run(w, "Do it.", "build", opts())
+    run_session(w, "Do it.", "build", opts())
 }
 
 fn mac_only() -> Fake {
@@ -235,7 +235,7 @@ fn a_stop_while_the_cloud_session_runs_ends_the_wait() {
         came: |_, slept| slept >= 1,
         ..mac_only()
     };
-    let end = Session::run(
+    let end = run_session(
         &mut w,
         "Do it.",
         "build",
@@ -273,10 +273,10 @@ fn a_local_build_line_names_the_ram_peak_its_answer_file_holds() {
         format!("{}.ram", sessionkit::ANSWER),
         "22980000000\n".into(),
     );
-    let end = Session::run(&mut w, "Do it.", "build", Opts::default());
+    let end = run_session(&mut w, "Do it.", "build", Opts::default());
     assert_eq!(end.result, "READY abc1234 build");
     assert!(said(&w, "· RAM peak 21.4 GB"), "{:?}", w.said);
     let mut none = mac_only();
-    Session::run(&mut none, "Do it.", "build", Opts::default());
+    run_session(&mut none, "Do it.", "build", Opts::default());
     assert!(!said(&none, "RAM peak"), "{:?}", none.said);
 }

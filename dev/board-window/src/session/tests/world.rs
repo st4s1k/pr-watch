@@ -70,7 +70,7 @@ fn a_ready_cloud_tip_points_the_branch_at_the_parent_and_leaves_the_folders_bran
     git_in(&origin, &["checkout", "-q", "main"]);
     git_in(&base, &["clone", "-q", origin.to_str().unwrap(), "clone"]);
     let tools = clone.join("dev");
-    let mut w = Real::at(&tools, &clone, Flags::default());
+    let w = Real::at(&tools, &clone, Flags::default());
     let tip = w.cloud_tip("cloud/lane/item").unwrap();
     assert_eq!(tip.0, parent);
     assert_eq!(git_in(&clone, &["branch", "--show-current"]), "main");

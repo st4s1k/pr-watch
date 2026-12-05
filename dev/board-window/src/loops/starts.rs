@@ -14,6 +14,11 @@ impl LaneStart<'_> {
         SettingsLine::lane_off_subscription(&ship.q.tools, &ship.lane.env)
     }
 
+    pub fn off_subscription_for(&self, size: &str) -> bool {
+        let ship = self.0;
+        SettingsLine::lane_off_subscription_for(&ship.q.tools, &ship.lane.env, size)
+    }
+
     pub fn plan_prompt(&self) -> String {
         fs::read_to_string(self.0.q.tools.join("runner/prompt-plan.md")).unwrap_or_default()
     }

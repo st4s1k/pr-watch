@@ -109,8 +109,7 @@ impl ReleaseCut {
         w.fetch();
         let mut head = w.main_head();
         let mut checked_waits = false;
-        let mut recuts = 0;
-        loop {
+        let (passed, next) = loop {
             if w.shipped_since(&head).is_empty() {
                 w.keep_kind("");
                 return w.say("  nothing to release: no file the app ships changed");
@@ -131,27 +130,36 @@ impl ReleaseCut {
                 }
             }
             match Suite::run(w, &head) {
-                Outcome::Go => {}
+                Outcome::Go => break (head, next),
                 Outcome::Wait(why) => return w.say(&why),
                 Outcome::Yielded => {
                     MacWait::hold_while(w, &mut Hold::default());
                     w.fetch();
                     head = w.main_head();
-                    continue;
                 }
             }
+        };
+        Self::finish_cut(w, lock, &passed, &next);
+    }
+
+    fn finish_cut(w: &mut dyn World, lock: Option<(&str, &str)>, passed: &str, next: &str) {
+        let mut seen_head = passed.to_string();
+        let mut cut_at = passed.to_string();
+        let mut behind = false;
+        let mut recuts = 0;
+        loop {
             let cut_ok = if let Some((what, next_note)) = lock {
                 let held = Held::take(w, what, next_note);
-                held.0.cut(&next, &head)
+                held.0.cut(next, &cut_at, behind)
             } else {
-                w.cut(&next, &head)
+                w.cut(next, &cut_at, behind)
             };
             if cut_ok {
                 w.keep_kind("");
                 Freeze::reset(w);
                 return w.say(&format!("  released {next}"));
             }
-            let log = w.keep_failed(&next);
+            let log = w.keep_failed(next);
             w.fetch();
             let moved = w.main_head();
             let out = w.newest_tag() == next;
@@ -159,15 +167,30 @@ impl ReleaseCut {
                 w.keep_kind("");
                 Freeze::reset(w);
             }
-            if moved == head || out || recuts == RECUTS {
+            if moved == seen_head || out || recuts == RECUTS {
                 return w.say(&format!("  release {next} failed (see {log})"));
             }
             recuts += 1;
-            w.say(&format!(
-                "  main moved during the cut: cut again at {}",
-                short(&moved)
-            ));
-            head = moved;
+            let ships = w
+                .changed_in(&format!("{passed}..{moved}"))
+                .iter()
+                .any(|path| Self::ships(path));
+            if ships {
+                w.say(&format!(
+                    "  main moved during the cut: cut {next} at {}",
+                    short(passed)
+                ));
+                cut_at = passed.to_string();
+                behind = true;
+            } else {
+                w.say(&format!(
+                    "  main moved during the cut: cut again at {}",
+                    short(&moved)
+                ));
+                cut_at.clone_from(&moved);
+                behind = false;
+            }
+            seen_head = moved;
         }
     }
 

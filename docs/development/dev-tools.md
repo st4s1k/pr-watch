@@ -220,7 +220,7 @@ parks and the queue goes on. A release waits for the full suite.
   green, release is a go"). The bugs queued at the last release finish; refactor items never hold it (2026-11-30). Then the full suite runs on
   main's head (`ship/suite.rs`, in the test checkout under the cargo lock). Red: its failures are queued in the tests
   lane and nothing is cut. The next cut waits for them, then runs the suite again. A test parked after two fixes gets a
-  topic in `~/.pr-watch-dev/topics/`, and the maintainer decides. Green: the release goes. A push keeps its bump until the cut.
+  topic in `~/.pr-watch-dev/topics/`, and the maintainer decides. Green: the release goes, and a passed suite is never re-run when main moves during the cut (if only unshipped files moved, the cut moves to the new head; if shipped files moved, the cut tags the passed commit and merges onto main). A push keeps its bump until the cut.
   The cut starts on a feature, or a fix 24 h old, once the newest tag is 1 h old. It starts only when nothing it waits for is left. A bugs push keeps a patch, and a features push keeps a minor (2026-10-26: "Lane rule + cut check"). A feature build must be
   fully covered by its own tests (2026-10-26: "no feature build goes untested (fully)").
 - The tests job (`prw-dev run tests`, in `board-window/src/testsjob/`; tmux

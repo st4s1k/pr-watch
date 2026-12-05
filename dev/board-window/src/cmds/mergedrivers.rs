@@ -151,6 +151,12 @@ impl MergeDriver {
     }
 
     pub fn changelog_merge(base: &str, ours: &str, theirs: &str) -> Result<String, Error> {
+        let (ours, theirs) =
+            if Self::unreleased_head(base).is_some() && Self::unreleased_head(theirs).is_none() {
+                (theirs, ours)
+            } else {
+                (ours, theirs)
+            };
         let known: Vec<String> = Self::unreleased(base)
             .into_iter()
             .map(|(title, _)| title)

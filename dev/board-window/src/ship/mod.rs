@@ -59,7 +59,7 @@ pub trait World {
     fn shipped_since(&mut self, sha: &str) -> Vec<String>;
     fn kind_left(&mut self) -> String;
     fn keep_kind(&mut self, kind: &str);
-    fn cut(&mut self, version: &str, sha: &str) -> bool;
+    fn cut(&mut self, version: &str, sha: &str, behind: bool) -> bool;
     fn keep_failed(&mut self, version: &str) -> String;
     fn mac_waits(&mut self) -> Result<Vec<MacWait>, Error>;
     fn is_ancestor(&mut self, a: &str, b: &str) -> bool;

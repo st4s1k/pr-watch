@@ -256,8 +256,9 @@ impl World for Kit {
     fn keep_kind(&mut self, kind: &str) {
         self.kind = kind.into();
     }
-    fn cut(&mut self, version: &str, sha: &str) -> bool {
-        self.step(format!("cut {version} at {sha}"));
+    fn cut(&mut self, version: &str, sha: &str, behind: bool) -> bool {
+        let suffix = if behind { " (behind)" } else { "" };
+        self.step(format!("cut {version} at {sha}{suffix}"));
         if self.tag_out {
             self.tag = version.into();
         }

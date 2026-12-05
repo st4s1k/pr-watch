@@ -15,6 +15,9 @@ pub trait SessionSources {
         true
     }
     fn agy_refused(&self, step: &Step, words: &str, until: i64);
+    fn agy_exhausted(&self, step: &Step, until: i64) {
+        self.agy_refused(step, "quota exhausted", until);
+    }
     fn agy_until(&self, steps: &[Step]) -> Option<i64>;
     fn no_room(&self) -> bool;
     fn week_full(&self) -> bool {
@@ -23,4 +26,7 @@ pub trait SessionSources {
     fn waits_for_room(&self, label: &str, back: Option<i64>, full: bool);
     fn agy_missed(&self, step: &Step) -> u32;
     fn agy_ok(&self, step: &Step);
+    fn read_quota(&self, _force: bool) -> Option<crate::reader::quota::Quota> {
+        None
+    }
 }

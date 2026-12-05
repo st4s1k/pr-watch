@@ -534,6 +534,8 @@ pub struct Settings {
     pub orders: Orders,
     #[serde(default)]
     pub orders_unread: Option<String>,
+    #[serde(default)]
+    pub quota: Option<super::quota::Quota>,
 }
 
 impl Default for Settings {
@@ -559,6 +561,7 @@ impl Default for Settings {
             agy: AgyCatalog::default(),
             orders: Orders::defaults(),
             orders_unread: None,
+            quota: None,
         }
     }
 }
@@ -1081,6 +1084,7 @@ pub fn read(kept: &mut Kept, state: &Path, sessions: &Path, home: &Path) -> Sett
         agy: agy::cached(models_read.as_deref()),
         orders,
         orders_unread,
+        quota: super::quota::read(kept, state),
     }
 }
 
@@ -1114,7 +1118,13 @@ impl Settings {
             Step::Api => {
                 self.api_credit && !matches!(self.used_up, Ok(Some(at)) if now_sec < at + 3600)
             }
-            Step::Agy(..) => self.antigravity_on && self.rest_of(*step).ahead(now_sec).is_none(),
+            Step::Agy(..) => {
+                self.antigravity_on
+                    && self.rest_of(*step).ahead(now_sec).is_none()
+                    && !self.quota.as_ref().is_some_and(|q| {
+                        crate::session::quota::PoolQuota::step_exhausted_at(q, *step, now)
+                    })
+            }
             Step::Subscription => true,
         };
         let picked =

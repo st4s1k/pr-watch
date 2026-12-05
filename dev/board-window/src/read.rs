@@ -137,6 +137,13 @@ pub fn usage(r: &Value) -> Usage {
     }
 }
 
+pub fn quota(r: &Value) -> Option<crate::reader::quota::Quota> {
+    match &r["quota"] {
+        Value::Null => None,
+        v => serde_json::from_value(v.clone()).ok(),
+    }
+}
+
 pub fn shares(r: &Value) -> Shares {
     match &r["shares"] {
         Value::Null => Err("not read".into()),

@@ -20,3 +20,5 @@ there is the one use of ours that fits the words "unattended polling loop". Repl
 allowed on a personal plan. They are not confirmed as staff, and Google's own pages were not read. The sessions stay
 as they are, 50 in 7 days and 2 at once at most. Tools item quota-on-need.
 Then (2026-11-24) retired. The Quota link, its popup and the quota read are gone. Nothing runs `agy -p "/usage"`. Why: Antigravity runs on a paid Gemini API key, and a key has no quota to read. The maintainer said "ok" to the key at 21:27 (topic agy-terms). The rule in force is "Each runner picks one source: subscription, API credit, cloud or Antigravity".
+
+Then (2026-12-04). The `agy -p "/usage"` read returns for the two Antigravity sign-in sources on need only. It runs before a session picks a sign-in source and right after a refusal on one, never on a timer and never for API sources. The Usage card shows each family's 5-hour and week `% left` apart from the Claude week. The Sources card keeps no Quota link. The maintainer said "ok" on 2026-12-04 because Antigravity now runs on the Google sign-in.

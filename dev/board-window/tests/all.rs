@@ -123,6 +123,7 @@ mod push;
 mod queue;
 mod queueadd;
 mod queuedir;
+mod quota;
 mod readkept;
 mod rebase;
 mod refactorfind;

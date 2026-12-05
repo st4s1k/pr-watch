@@ -380,7 +380,7 @@ pub fn first_start(state: &Path) {
         .and_then(|t| serde_json::from_str(&t).ok())
     {
         let mut changed = false;
-        for (key, one) in all.iter_mut() {
+        for (key, one) in &mut all {
             let keeps = matches!(key.as_str(), "docsweep" | "docsfull" | "triage");
             if let Some(one) = one.as_object_mut().filter(|o| {
                 !keeps && o.get("source").and_then(Value::as_str) == Some("antigravity")

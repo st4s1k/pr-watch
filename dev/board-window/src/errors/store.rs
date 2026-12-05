@@ -147,7 +147,7 @@ impl Store {
 
     pub fn gone(&mut self, still_open: &[Value], now: &Zoned) -> bool {
         let mut found = false;
-        for e in self.0.iter_mut() {
+        for e in &mut self.0 {
             let open = e
                 .get("id")
                 .is_some_and(|id| still_open.iter().any(|i| Self::same(i, id)));

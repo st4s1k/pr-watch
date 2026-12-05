@@ -68,33 +68,33 @@ pub fn settings(ui: &mut Ui, b: &mut Board) {
                                     ui.label(row_name(name_of));
                                 });
                                 row.col(|ui| {
-                                    sized(ui, faces[0], |ui| job_pick(ui, b, &set, key, "model"))
+                                    sized(ui, faces[0], |ui| job_pick(ui, b, &set, key, "model"));
                                 });
                                 row.col(|ui| {
-                                    sized(ui, faces[1], |ui| job_pick(ui, b, &set, key, "effort"))
+                                    sized(ui, faces[1], |ui| job_pick(ui, b, &set, key, "effort"));
                                 });
                                 row.col(|ui| {
-                                    sized(ui, faces[2], |ui| Sources::pick(ui, b, &set, key))
+                                    sized(ui, faces[2], |ui| Sources::pick(ui, b, &set, key));
                                 });
                                 row.col(|ui| match key {
                                     "docsweep" => drop(
                                         ui.label(RichText::new("after each release").color(TEXT3)),
                                     ),
                                     "groom" => {
-                                        drop(ui.label(RichText::new("on news").color(TEXT3)))
+                                        drop(ui.label(RichText::new("on news").color(TEXT3)));
                                     }
                                     "dig" => drop(
                                         ui.label(RichText::new("on a waiting topic").color(TEXT3)),
                                     ),
                                     "docsfull" | "finder" => {
-                                        drop(ui.label(RichText::new("once a day").color(TEXT3)))
+                                        drop(ui.label(RichText::new("once a day").color(TEXT3)));
                                     }
                                     _ => drop(ui.label(RichText::new("on trouble").color(TEXT3))),
                                 });
                             });
                         }
                     });
-            })
+            });
         });
 }
 
@@ -219,7 +219,7 @@ fn job_pick(ui: &mut Ui, b: &mut Board, s: &Settings, key: &str, what: &str) {
         effort_face(s, key)
     } {
         Face::Pick { shown, options } => {
-            Controls::pick(ui, b, &id, &shown, &options, &[], fallback.as_deref(), run)
+            Controls::pick(ui, b, &id, &shown, &options, &[], fallback.as_deref(), run);
         }
         Face::Red { why, options } => red_pick(ui, b, &id, &why, &options, run),
         Face::None => {

@@ -25,7 +25,7 @@ fn ruled(task: &str) -> String {
 }
 
 fn words(list: &[&str]) -> Vec<String> {
-    list.iter().map(|word| word.to_string()).collect()
+    list.iter().map(std::string::ToString::to_string).collect()
 }
 
 fn run(w: &mut Fake, task: &str, label: &str) -> End {

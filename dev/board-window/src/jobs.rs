@@ -289,10 +289,12 @@ impl Jobs {
                                         );
                                     });
                                     row.col(|ui| {
-                                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                            share_words(ui, &s)
-                                        })
-                                        .inner
+                                        ui.with_layout(
+                                            Layout::right_to_left(Align::Center),
+                                            |ui| {
+                                                share_words(ui, &s);
+                                            },
+                                        );
                                     });
                                 });
                             }

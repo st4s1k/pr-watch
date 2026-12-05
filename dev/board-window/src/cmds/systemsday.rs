@@ -55,7 +55,7 @@ pub fn systems_check(w: &mut dyn DayWorld, sha: &str) -> Found {
         SYSTEMS
             .iter()
             .filter(|s| keep(s))
-            .map(|s| s.to_string())
+            .map(std::string::ToString::to_string)
             .collect::<Vec<_>>()
     };
     let quiet = names(&|s| of(s).is_empty() || SILENT.contains(&of(s)));
@@ -172,7 +172,7 @@ impl DayWorld for Real {
         let (q, tag, loud) = (&self.w.q, &self.w.lane.tag, self.w.loud);
         let at = format!("systems {}:", short(sha));
         systemsrun::run_systems(q, sha, Path::new(log), &mut |system, text| {
-            Ship::line_out(&q.tools, tag, &format!("{at} {system}: {text}"), loud)
+            Ship::line_out(&q.tools, tag, &format!("{at} {system}: {text}"), loud);
         })
     }
 

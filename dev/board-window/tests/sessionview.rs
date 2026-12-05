@@ -329,8 +329,7 @@ fn board_at(h: &H) -> f32 {
 fn steps_at(h: &H) -> f32 {
     h.get_all_by_value("echo 40")
         .next()
-        .map(|n| n.rect().min.y)
-        .unwrap_or(f32::MAX)
+        .map_or(f32::MAX, |n| n.rect().min.y)
 }
 
 fn pointer_in_steps(h: &mut H) -> egui::Pos2 {

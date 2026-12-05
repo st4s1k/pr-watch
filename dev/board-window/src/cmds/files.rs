@@ -12,10 +12,10 @@ const STALE: Duration = Duration::from_secs(120);
 pub fn claude_dir() -> PathBuf {
     std::env::var_os("CLAUDE_CONFIG_DIR")
         .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".claude")
-        })
+        .map_or_else(
+            || PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".claude"),
+            PathBuf::from,
+        )
 }
 
 pub fn alive(pid: i32) -> bool {

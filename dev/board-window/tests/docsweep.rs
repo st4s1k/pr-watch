@@ -60,7 +60,7 @@ fn sweeping(name: &str) -> World {
 }
 
 fn sweep(w: &World, args: &[&str]) -> String {
-    let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
+    let args: Vec<String> = args.iter().map(std::string::ToString::to_string).collect();
     let Told { code, out, err } = docsweep::run_on(&w.q, &args);
     assert_eq!(code, 0, "{args:?}: {out}{err}");
     out.trim().to_string()

@@ -241,7 +241,7 @@ fn auto_update_box(auto: bool) -> (egui::Color32, egui::Stroke) {
                     && r.rect.width() < 20.0
                     && (r.rect.width() - r.rect.height()).abs() < 0.5 =>
             {
-                out.push((r.fill, r.stroke))
+                out.push((r.fill, r.stroke));
             }
             Shape::Vec(all) => all.iter().for_each(|s| walk(s, tick, out)),
             _ => {}

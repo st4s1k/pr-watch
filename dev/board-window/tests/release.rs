@@ -456,7 +456,7 @@ fn told(w: &Kit) -> Vec<&str> {
 }
 
 fn ids(list: &[&str]) -> Option<Vec<String>> {
-    Some(list.iter().map(|id| id.to_string()).collect())
+    Some(list.iter().map(std::string::ToString::to_string).collect())
 }
 
 fn listed(w: &Kit, folder: &str) -> Option<Vec<String>> {

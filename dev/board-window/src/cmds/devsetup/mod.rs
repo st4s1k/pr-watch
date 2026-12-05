@@ -148,8 +148,10 @@ impl Setup {
         }
         let work = std::env::var_os("PR_WATCH_WORK")
             .filter(|w| !w.is_empty())
-            .map(PathBuf::from)
-            .unwrap_or_else(|| repo.parent().unwrap_or(&repo).join("pr-watch-work"));
+            .map_or_else(
+                || repo.parent().unwrap_or(&repo).join("pr-watch-work"),
+                PathBuf::from,
+            );
         let ran_before = DevHome::of(&t).join("state/queue.log").exists();
         let mut s = Setup {
             t,

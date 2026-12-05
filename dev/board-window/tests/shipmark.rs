@@ -51,7 +51,7 @@ fn no_record_marks_by_the_subject() {
 #[test]
 fn a_record_of_another_commit_stays() {
     let w = marked(in_flight("Next item."), "doctor00", |w| {
-        w.subject = "Doctor fix.".into()
+        w.subject = "Doctor fix.".into();
     });
     assert_eq!(w.steps, ["done app Doctor fix. doctor00"]);
     assert_eq!(w.flights, in_flight("Next item."));
@@ -60,7 +60,7 @@ fn a_record_of_another_commit_stays() {
 #[test]
 fn a_bugs_item_is_marked_in_bugs_not_app() {
     let w = marked(vec![], BUILT, |w| {
-        w.queued = vec![("bugs".into(), SUBJECT.into())]
+        w.queued = vec![("bugs".into(), SUBJECT.into())];
     });
     assert_eq!(
         w.steps_of("done"),
@@ -71,7 +71,7 @@ fn a_bugs_item_is_marked_in_bugs_not_app() {
 #[test]
 fn a_mark_that_fails_is_said_and_kept_in_the_record() {
     let w = marked(in_flight("First item."), "moved00bbb", |w| {
-        w.done_whys = vec!["the queue branch did not push".into()]
+        w.done_whys = vec!["the queue branch did not push".into()];
     });
     assert_eq!(
         w.said,

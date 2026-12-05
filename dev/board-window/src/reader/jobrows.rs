@@ -79,8 +79,7 @@ fn last_session(tools: &Path, label: &str, now: &Zoned) -> String {
     newest
         .as_deref()
         .and_then(stamp)
-        .map(|t| When::said(t, now))
-        .unwrap_or_else(|| "not yet".into())
+        .map_or_else(|| "not yet".into(), |t| When::said(t, now))
 }
 
 fn from_clock(key: &str, name: &str, c: JobClock, session_runs: bool) -> Job {

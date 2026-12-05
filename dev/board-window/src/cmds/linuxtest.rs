@@ -12,7 +12,7 @@ pub const IMAGE: &str = "prw-linux-test:1";
 pub const LIMIT_MINUTES: u64 = 30;
 pub const TAIL_LINES: usize = 25;
 const ASK: Duration = Duration::from_secs(30);
-const BUILD: Duration = Duration::from_secs(15 * 60);
+const BUILD: Duration = Duration::from_mins(15);
 const NEXTEST: &str = "0.9.150";
 
 static SIGNAL: AtomicI32 = AtomicI32::new(0);

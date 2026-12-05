@@ -38,7 +38,7 @@ fn rust_session(minutes: u64) -> RunnerSession {
         step: String::new(),
         step_words: String::new(),
         step_at: None,
-        live: Default::default(),
+        live: std::path::PathBuf::new(),
     }
 }
 
@@ -138,7 +138,7 @@ fn read_rust_in_check() -> Value {
         x.ship = Some(rust_ship());
     });
     common::flight(&mut r, "refactor", |f| {
-        *f = InFlight::Item(Box::new(rust_in_check()))
+        *f = InFlight::Item(Box::new(rust_in_check()));
     });
     r["sessions"]["runner"] = json!([]);
     r
@@ -164,7 +164,7 @@ fn read_rust_in_build() -> Value {
         });
     });
     common::flight(&mut r, "refactor", |f| {
-        *f = InFlight::Item(Box::new(rust_in_build()))
+        *f = InFlight::Item(Box::new(rust_in_build()));
     });
     r["sessions"]["runner"] = json!([rust_session(12)]);
     r

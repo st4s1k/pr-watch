@@ -55,7 +55,12 @@ fn ten_second_stand_ins_hold_nothing() {
     std::env::set_var("PRW_PS", w.path().join("ps.txt"));
     std::env::set_var("PRW_PANES", w.path().join("panes.txt"));
     let live = live::start_with(w.path(), None, live::read);
-    let _slow = slow::start_polling(w.path(), calls, live.wake.clone(), Default::default());
+    let _slow = slow::start_polling(
+        w.path(),
+        calls,
+        live.wake.clone(),
+        std::sync::Arc::default(),
+    );
     live.rx
         .recv_timeout(Duration::from_secs(30))
         .expect("the first reading while the calls sleep")
@@ -100,7 +105,12 @@ fn usage_figures_are_kept_whole_and_wake_the_read() {
         newer: |_| false,
     };
     let live = live::start_with(w.path(), None, counting());
-    let _slow = slow::start_polling(w.path(), calls, live.wake.clone(), Default::default());
+    let _slow = slow::start_polling(
+        w.path(),
+        calls,
+        live.wake.clone(),
+        std::sync::Arc::default(),
+    );
     let state = w.path().join("state");
     let kept = |name: &str| fs::read_to_string(state.join(name)).unwrap_or_default();
     assert!(until(3, || kept(".progress-usage") == "{\"Ok\":1}"
@@ -134,7 +144,7 @@ fn a_gate_change_runs_usage_again() {
         newer: |_| false,
     };
     let (wake, _woken) = std::sync::mpsc::channel();
-    let _slow = slow::start_polling(w.path(), calls, wake, Default::default());
+    let _slow = slow::start_polling(w.path(), calls, wake, std::sync::Arc::default());
     assert!(until(3, || lines(&w, "ran") == 1), "the first run");
     std::thread::sleep(Duration::from_millis(300));
     w.touch("gate.json");
@@ -162,7 +172,7 @@ fn a_stale_list_is_read_and_kept() {
     let now = || jiff::Timestamp::now().as_second();
     assert!(agy::stale(&state, now()), "no list is kept yet");
     let (wake, woken) = std::sync::mpsc::channel();
-    let _slow = slow::start_polling(w.path(), calls, wake, Default::default());
+    let _slow = slow::start_polling(w.path(), calls, wake, std::sync::Arc::default());
     assert!(until(5, || kept().is_some()), "the list was not kept");
     let list = agy::cached(kept().as_deref());
     assert_eq!(
@@ -202,7 +212,7 @@ fn with_the_switch_off_a_stale_list_is_not_read() {
     let state = w.path().join("state");
     let kept = || fs::read_to_string(state.join("agy-models.json")).ok();
     let (wake, woken) = std::sync::mpsc::channel();
-    let _slow = slow::start_polling(w.path(), calls, wake, Default::default());
+    let _slow = slow::start_polling(w.path(), calls, wake, std::sync::Arc::default());
     assert!(!until(2, || kept().is_some()), "the switch is off");
     fs::write(w.path().join("release"), "").unwrap();
     assert!(

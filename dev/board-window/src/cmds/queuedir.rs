@@ -141,7 +141,7 @@ fn go(q: &Queue, args: &[String]) -> Went {
         return Went::Pushed;
     }
     let lock = DevHome::of(&q.tools).join("state/queue-folder.lock.d");
-    let word = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
+    let word = |i: usize| args.get(i).map_or("", String::as_str);
     with_lock(&lock, || match how {
         "sync" => synced(q),
         "fold" => fold(q, word(1), word(2), word(3), &args[4..]),
@@ -391,7 +391,7 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
     match go(&Queue::at(tools), args) {
         Went::Pushed => {
             let by_runner = std::env::var("QUEUE_BY").is_ok_and(|v| !v.is_empty());
-            let lane = args.get(1).map(String::as_str).unwrap_or("");
+            let lane = args.get(1).map_or("", String::as_str);
             if !by_runner
                 && args.first().map(String::as_str) == Some("done")
                 && matches!(lane, "app" | "bugs" | "refactor")

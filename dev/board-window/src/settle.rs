@@ -143,7 +143,7 @@ pub fn refusals(s: &Settle, repo: &Path) -> Vec<String> {
                 s.from, s.from
             )),
             Ok(t) if !t.contains("State: waiting") => {
-                said.push(format!("from {}: not \"State: waiting\"", s.from))
+                said.push(format!("from {}: not \"State: waiting\"", s.from));
             }
             Ok(_) => {}
         }

@@ -31,7 +31,7 @@ pub struct Calls {
 
 impl Calls {
     pub fn of(tools: &Path) -> Calls {
-        let words = |args: &[&str]| args.iter().map(|a| a.to_string()).collect();
+        let words = |args: &[&str]| args.iter().map(std::string::ToString::to_string).collect();
         let prw_dev = crate::program::Program::of(tools).display().to_string();
         let repo = tools.parent().unwrap_or(tools).display().to_string();
         let home = std::env::var_os("HOME")

@@ -195,7 +195,7 @@ fn follow(entries: &[Entry], log: &[String]) -> Followed {
     let mut cur: Option<String> = None;
     let (mut shipping, mut unreleased): (BTreeSet<String>, BTreeSet<String>) = Default::default();
     for l in log {
-        let Some(at) = stamp_at(l).map(|t| t.as_second()) else {
+        let Some(at) = stamp_at(l).map(jiff::Timestamp::as_second) else {
             continue;
         };
         let line = after_stamp(l);

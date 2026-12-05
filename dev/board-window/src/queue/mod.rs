@@ -66,12 +66,11 @@ impl Queue {
             .unwrap_or(60000);
         Queue::new(
             tools,
-            env("PR_WATCH_REPO")
-                .map(PathBuf::from)
-                .unwrap_or_else(|| tools.parent().unwrap_or(tools).to_path_buf()),
-            env("QUEUE_GIT")
-                .map(PathBuf::from)
-                .unwrap_or_else(|| PathBuf::from("/usr/bin/git")),
+            env("PR_WATCH_REPO").map_or_else(
+                || tools.parent().unwrap_or(tools).to_path_buf(),
+                PathBuf::from,
+            ),
+            env("QUEUE_GIT").map_or_else(|| PathBuf::from("/usr/bin/git"), PathBuf::from),
             Duration::from_millis(ms),
         )
     }
@@ -479,12 +478,13 @@ impl Queue {
                 )
             })
             .collect();
-        let names = fs::read_dir(self.pairs.root.join(&dir))
-            .map(|e| {
+        let names = fs::read_dir(self.pairs.root.join(&dir)).map_or_else(
+            |_| vec![],
+            |e| {
                 e.filter_map(|e| e.ok()?.file_name().into_string().ok())
                     .collect()
-            })
-            .unwrap_or_else(|_| vec![]);
+            },
+        );
         for file in names
             .into_iter()
             .filter(|n| n.ends_with(".item") && !n.starts_with('.'))
@@ -857,7 +857,7 @@ impl Queue {
         if item.valuable.is_none() {
             return self
                 .delete_saved(lane, &pair, "queued", why)
-                .map(|_| "deleted");
+                .map(|()| "deleted");
         }
         self.mv(lane, name, "queued", "later", |i| i, why)
             .map(|_| "later")

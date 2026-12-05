@@ -169,13 +169,13 @@ pub fn read(tools: &Path, tag: &str) -> Result<SuiteLog, Error> {
     let ran = rerun.as_ref().is_some_and(|r| {
         r.iter().any(|l| RAN.is_match(l)) && !r.iter().any(|l| l.starts_with("ALL CHECKS PASSED"))
     });
-    let mut whole: Vec<String> = full.iter().map(|l| l.to_string()).collect();
+    let mut whole: Vec<String> = full.iter().map(std::string::ToString::to_string).collect();
     if let Some(r) = rerun.as_ref().filter(|r| !r.is_empty()) {
         whole.extend([
             String::new(),
             format!("── the rerun of the failed tests {}", "─".repeat(40)),
         ]);
-        whole.extend(r.iter().map(|l| l.to_string()));
+        whole.extend(r.iter().map(std::string::ToString::to_string));
     }
     let from = if ran {
         rerun.as_deref().unwrap_or(&[])

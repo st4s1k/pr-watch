@@ -63,7 +63,11 @@ fn reload_boots_out_and_bootstraps_when_loaded() {
     let missing = root.join("missing.plist");
     let mut missing_calls = Vec::new();
     LaunchAgent::reload_with(&missing, "gui/1", |args| {
-        missing_calls.push(args.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+        missing_calls.push(
+            args.iter()
+                .map(std::string::ToString::to_string)
+                .collect::<Vec<_>>(),
+        );
         true
     });
     assert_eq!(missing_calls, Vec::<Vec<String>>::new());
@@ -72,7 +76,11 @@ fn reload_boots_out_and_bootstraps_when_loaded() {
     std::fs::write(&file, "<plist/>").unwrap();
     let mut unloaded_calls = Vec::new();
     LaunchAgent::reload_with(&file, "gui/1", |args| {
-        unloaded_calls.push(args.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+        unloaded_calls.push(
+            args.iter()
+                .map(std::string::ToString::to_string)
+                .collect::<Vec<_>>(),
+        );
         false
     });
     assert_eq!(
@@ -82,7 +90,11 @@ fn reload_boots_out_and_bootstraps_when_loaded() {
 
     let mut calls = Vec::new();
     LaunchAgent::reload_with(&file, "gui/1", |args| {
-        calls.push(args.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+        calls.push(
+            args.iter()
+                .map(std::string::ToString::to_string)
+                .collect::<Vec<_>>(),
+        );
         true
     });
     std::fs::remove_dir_all(&root).unwrap();

@@ -26,7 +26,7 @@ fn session(lane: &str, label: &str, pid: &str, minutes: u64) -> RunnerSession {
         step: String::new(),
         step_words: String::new(),
         step_at: None,
-        live: Default::default(),
+        live: std::path::PathBuf::new(),
     }
 }
 
@@ -63,7 +63,7 @@ impl Case {
 
     fn read(&self, t: &Tools, lines: &[&str]) -> Vec<(&'static str, Result<Runner, Error>)> {
         t.file("state/queue.log", &format!("{}\n", lines.join("\n")));
-        let log: Vec<String> = lines.iter().map(|l| l.to_string()).collect();
+        let log: Vec<String> = lines.iter().map(std::string::ToString::to_string).collect();
         let with = Inputs {
             table: &self.table,
             panes: &self.panes,

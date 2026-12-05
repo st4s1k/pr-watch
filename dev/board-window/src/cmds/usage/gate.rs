@@ -23,9 +23,9 @@ impl GateRun {
             } else if (word == "--cost" || word == "--running") && i + 1 < rest.len() {
                 if let Ok(n) = rest[i + 1].parse::<f64>() {
                     if word == "--cost" {
-                        cost = n.max(0.0)
+                        cost = n.max(0.0);
                     } else {
-                        running = n.max(0.0)
+                        running = n.max(0.0);
                     }
                 }
                 i += 2;
@@ -136,7 +136,7 @@ impl GateRun {
     ) -> Option<(String, Option<i64>, i64)> {
         let (given, cost, running) = GateRun::args(rest);
         let (cost, running) = if bare { (0.0, 0.0) } else { (cost, running) };
-        let none = file.is_none_or(|v| v.as_object().is_none_or(|o| o.is_empty()));
+        let none = file.is_none_or(|v| v.as_object().is_none_or(serde_json::Map::is_empty));
         let points = if none {
             given.unwrap_or_else(|| crate::spend::effective_points(g, now))
         } else {

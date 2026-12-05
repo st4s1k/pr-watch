@@ -40,7 +40,7 @@ fn cargo_fails(runs: &[&[&str]]) -> Kit {
     let mut w = changed(&[(RUST_FILE, "fn main() {}\n")]);
     w.cargos = runs
         .iter()
-        .map(|bad| bad.iter().map(|s| s.to_string()).collect())
+        .map(|bad| bad.iter().map(std::string::ToString::to_string).collect())
         .collect();
     w
 }
@@ -296,7 +296,7 @@ fn cargo_steps(files: &[&str]) -> Vec<String> {
     );
     w.steps_of("cargo")
         .iter()
-        .map(|step| step.to_string())
+        .map(std::string::ToString::to_string)
         .collect()
 }
 

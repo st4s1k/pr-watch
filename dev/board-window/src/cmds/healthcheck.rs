@@ -49,7 +49,10 @@ pub fn next_health(failing: &[&str], old: &Map<String, Value>, now: &jiff::Zoned
     Health {
         green: failing.is_empty(),
         at,
-        failing: failing.iter().map(|f| f.to_string()).collect(),
+        failing: failing
+            .iter()
+            .map(std::string::ToString::to_string)
+            .collect(),
         red_since,
     }
 }
@@ -86,7 +89,7 @@ pub fn health_line(h: &Health) -> String {
 }
 
 fn call(words: &[&str]) -> Vec<String> {
-    words.iter().map(|w| w.to_string()).collect()
+    words.iter().map(std::string::ToString::to_string).collect()
 }
 
 fn github(repo: &Path) -> bool {
@@ -142,9 +145,10 @@ fn load(file: &Path) -> Map<String, Value> {
 }
 
 fn check(tools: &Path, file: &Path) -> Health {
-    let repo = std::env::var_os("PR_WATCH_REPO")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| tools.parent().unwrap_or(tools).to_path_buf());
+    let repo = std::env::var_os("PR_WATCH_REPO").map_or_else(
+        || tools.parent().unwrap_or(tools).to_path_buf(),
+        PathBuf::from,
+    );
     let answers = std::thread::scope(|s| {
         let (g, c, l) = (
             s.spawn(|| github(&repo)),
@@ -192,9 +196,5 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
     };
     let h = look(tools, cached);
     println!("{}", health_line(&h));
-    if h.green {
-        0
-    } else {
-        1
-    }
+    i32::from(!h.green)
 }

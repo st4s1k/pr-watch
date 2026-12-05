@@ -79,7 +79,7 @@ pub fn first_x(test: impl Fn(f64) -> bool, lo: f64, hi: f64) -> Option<f64> {
         if test(x) {
             let (mut low, mut high) = (a, x);
             while high - low > 1e-12 {
-                let mid = (low + high) / 2.0;
+                let mid = f64::midpoint(low, high);
                 if test(mid) {
                     high = mid;
                 } else {

@@ -62,11 +62,7 @@ impl Extra {
                 )
             })
             .collect();
-        let building = |key: &str| {
-            read::runner(r, key)
-                .ok()
-                .is_some_and(|x| x.building.is_some())
-        };
+        let building = |key: &str| read::runner(r, key).is_ok_and(|x| x.building.is_some());
         let waiting = ["queue", "bugs", "testfix", "refactor"]
             .into_iter()
             .map(|key| (key, ShipTimes(lines(key)).built_waiting(building(key), "")))

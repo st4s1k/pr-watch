@@ -132,7 +132,10 @@ impl Tmux for Running {
     fn start(&self, _: &str, _: &str) {}
     fn kill(&self, _: &str) {}
     fn list(&self) -> Vec<String> {
-        self.0.iter().map(|n| n.to_string()).collect()
+        self.0
+            .iter()
+            .map(std::string::ToString::to_string)
+            .collect()
     }
 }
 

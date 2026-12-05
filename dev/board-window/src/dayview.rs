@@ -226,7 +226,7 @@ impl DayView {
                 }
             });
         let (from, to) = (num(d, "from"), num(d, "to"));
-        let allowed = point(&d["allowed"][1]).map(|p| p[1]).unwrap_or(0.0);
+        let allowed = point(&d["allowed"][1]).map_or(0.0, |p| p[1]);
         let days = ((100.0 - from) / (to - from).max(1e-9)).round();
         let left = 100.0 - num(d, "base");
         ui.label(

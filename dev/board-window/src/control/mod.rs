@@ -139,13 +139,13 @@ impl World<'_> {
                     .to_string(),
             );
         }
-        let first = rest.first().map(String::as_str).unwrap_or("");
+        let first = rest.first().map_or("", String::as_str);
         let loops = runners::LoopSessions { w: self };
         match name.as_str() {
             "pause" => pause::Pauses { w: self }.pause(first),
             "resume" => pause::Pauses { w: self }.resume(first),
             "pause-at" => {
-                pause::Pauses { w: self }.at(first, rest.get(1).map(String::as_str).unwrap_or(""))
+                pause::Pauses { w: self }.at(first, rest.get(1).map_or("", String::as_str))
             }
             "status" => status::StatusLines { w: self }.lines(),
             "start" => start::Starts { w: self }.start(first),

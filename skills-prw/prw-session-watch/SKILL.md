@@ -1,7 +1,6 @@
 ---
 name: prw-session-watch
-description: 'Look at one stuck PR Watch session or key and ask for one move: leave it, tell it, start it again, close it, or free a PR.'
-when_to_use: Only when PR Watch started this session to look at a stuck session or key. Not for a session your user opened.
+description: 'Look at one stuck PR Watch session or key and ask for one move: leave it, tell it, start it again, close it, or free a PR. Only when PR Watch started this session to look at a stuck session or key. Not for a session your user opened.'
 metadata:
   skill-docs-version: "11"
 ---

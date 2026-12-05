@@ -1,7 +1,6 @@
 ---
 name: prw-pr-conflict
-description: Solve one conflict of your user's PR with main in the worktree where PR Watch's rebase stopped; stage each file, never commit or push.
-when_to_use: Only when PR Watch started this session for a conflict with main. Not for a session your user opened.
+description: 'Solve one conflict of your user''s PR with main in the worktree where PR Watch''s rebase stopped; stage each file, never commit or push. Only when PR Watch started this session for a conflict with main. Not for a session your user opened.'
 allowed-tools: Read Edit Grep Glob
 metadata:
   skill-docs-version: "9"

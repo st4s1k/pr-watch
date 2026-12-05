@@ -8,13 +8,13 @@ story, pick it in the board's stories view (`s`), or open it by key (`/ticketboa
 as at the top of this skill). The pick holds for that session until the next pick (or `c: back to branch`), whoever
 switches the folder's branch: several sessions share one folder. It is kept across a reload and a resume. Before
 switching the branch of a folder, check that no other session is working there (the board's Sessions card, or
-ListAgents): the switch changes the files under it.
+the list of sessions, when you have one): the switch changes the files under it.
 
 **Sessions in one folder take turns.** The session that needs another branch first tells every other session in
-that folder (SendMessage): which branch, why, and "no builds, no file edits here until I say it's back". It switches,
+that folder (by message, when you have a way; else ask the person): which branch, why, and "no builds, no file edits here until I say it's back". It switches,
 works, switches back to the branch it found, and says "back on `<branch>`, yours again". The others answer with an
 ack, stay out meanwhile, and run `git status -sb` before their next git or build command.
-**Who is "every other session":** ListAgents shows no folders. Every session named `<KEY>-<repo>` or `<CODE>-<repo>`
+**Who is "every other session":** A list of sessions shows no folders. Every session named `<KEY>-<repo>` or `<CODE>-<repo>`
 for this repo counts, plus any whose cwd is that folder (`lsof -a -p <pid> -d cwd`). Ask them all and wait for each
 "ok" before the switch, and tell them all when it is back. A leftover worktree can hold a branch and block the
 checkout; a clean worktree whose commit is on origin can go.

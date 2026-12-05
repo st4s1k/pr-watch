@@ -47,7 +47,7 @@ Nothing else is written anywhere.
   run of your own. Why: the maintainer, 2026-11-12: a session that ended its turn to wait for PR Watch sat idle, and PR Watch
   waited for its result.
 - **A long wait in your turn hides PR Watch's next message.** A CI run, a teammate, a rebase check: start a background
-  agent (the Agent tool) that waits and reports, then end your turn, so your user's answer lands at once. Why: the
+  helper agent that waits and reports, then end your turn, so your user's answer lands at once. Why: the
   maintainer, 2026-10-16, on a session that missed their answer while it fixed five PRs: "implementation just has to
   delegate better".
 - **PR Watch asks the repo's reviewers within about two minutes of the PR opening; you add no one.** Say

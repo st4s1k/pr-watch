@@ -114,6 +114,9 @@ impl OwnerLine<'_> {
         {
             return json!({"say": line, "owner": YOURS, "tone": "you"});
         }
+        if own && Steps::pressed(conn, key) {
+            return json!({"say": "its steps are done.", "owner": NOT_YOU, "tone": ""});
+        }
         let ended = Ended { state_dir };
         let (say, yours) = if let Some(task) = LeftByHand::task(conn, key, step) {
             (lowered(&task), true)

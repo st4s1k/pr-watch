@@ -102,6 +102,12 @@ impl TicketScenes {
             .after(&[STEPS_ROW])
             .pressing(Target::role(Role::Button, "Agent"))
             .sends("POST /api/tickets/steps"),
+            Scene::of("My tickets › Done", Pane::Tickets, || {
+                Worlds::tickets(STEPS_TICKETS_WORLD)
+            })
+            .after(&[STEPS_ROW])
+            .pressing(Target::role(Role::Button, "Done"))
+            .sends("POST /api/tickets/steps"),
         ]
     }
 }

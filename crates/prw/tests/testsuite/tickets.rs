@@ -3801,7 +3801,7 @@ mod tickets_jira {
             tab.contains("Yours: walk the staging flow. Then close PRJ-2 in Jira."),
             "{tab}"
         );
-        assert!(!tab.contains("sign in"), "{tab}");
+        assert!(!tab.contains("Yours: sign in"), "{tab}");
     }
 
     #[test]
@@ -3846,10 +3846,7 @@ mod tickets_jira {
         let log = std::fs::read_to_string(s.state().join("logs/actions.log")).unwrap();
         assert!(log.contains(LEFT), "{log}");
         let tab = tab(&s).to_string();
-        assert!(
-            tab.contains("Yours: walk the flow. Then close PRJ-2 in Jira."),
-            "{tab}"
-        );
+        assert!(tab.contains("Yours · 1 step left: walk the flow"), "{tab}");
         check(&s);
         assert_eq!(left_lines(&s), 1);
     }
@@ -3899,10 +3896,7 @@ mod tickets_jira {
         assert_eq!(jira.writes().len(), writes);
         assert_eq!(left_lines(&s), 1);
         let tab = tab(&s).to_string();
-        assert!(
-            tab.contains("Yours: walk the flow. Then close PRJ-2 in Jira."),
-            "{tab}"
-        );
+        assert!(tab.contains("Yours · 1 step left: walk the flow"), "{tab}");
         assert!(!tab.contains("Done · nobody"), "{tab}");
         let list = s.prw(&["state", "list", "step"]).out;
         assert!(list.contains("Done"), "{list}");

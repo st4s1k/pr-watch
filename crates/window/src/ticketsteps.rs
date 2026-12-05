@@ -1,11 +1,12 @@
 use crate::prw::TicketPress;
 use crate::rowactions::RowAction;
-use crate::tickets::{StepView, StepsView};
-use eframe::egui::{containers::Sides, vec2, RichText, Role, Sense, Ui, WidgetInfo};
+use crate::tickets::{StepState, StepView, StepsView};
+use eframe::egui::{containers::Sides, vec2, Align, Layout, RichText, Role, Sense, Ui, WidgetInfo};
 use prw_ui::controls;
 use prw_ui::icons::Icon;
 use prw_ui::spin::Spin;
 use prw_ui::theme;
+use prw_ui::widgets;
 
 const OWNERS: [Owner; 2] = [
     Owner {
@@ -50,7 +51,27 @@ impl TicketSteps<'_> {
             );
             pressed = pressed.or(left).or(right);
         }
-        pressed
+        pressed.or_else(|| self.done(ui))
+    }
+
+    fn done(&self, ui: &mut Ui) -> Option<TicketPress> {
+        if self.steps.done.is_empty() {
+            return None;
+        }
+        ui.add_space(theme::SECTION_GAP);
+        ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
+            ui.add_enabled_ui(self.steps.done == "on", |ui| {
+                widgets::main_button(ui, "Done")
+                    .on_hover_text("Moves the ticket to its next status on the board")
+                    .clicked()
+                    .then(|| TicketPress::Steps {
+                        does: "done".into(),
+                        step: String::new(),
+                    })
+            })
+            .inner
+        })
+        .inner
     }
 
     fn start(&self, ui: &mut Ui, step: &StepView) -> Option<TicketPress> {
@@ -62,7 +83,7 @@ impl TicketSteps<'_> {
                 .clicked()
                 .then(|| Self::press("give", step))
         });
-        let ink = if matches!(step.state.as_str(), "done" | "ticked") {
+        let ink = if matches!(step.state, StepState::Done | StepState::Ticked) {
             t.muted
         } else {
             t.text
@@ -73,19 +94,19 @@ impl TicketSteps<'_> {
 
     fn end(ui: &mut Ui, step: &StepView) -> Option<TicketPress> {
         let t = theme::tokens(ui.ctx());
-        match step.state.as_str() {
-            "done" => {
+        match step.state {
+            StepState::Done => {
                 let (rect, _) =
                     ui.allocate_exact_size(vec2(theme::ICON, theme::ICON), Sense::hover());
                 Icon::Check.paint(ui, rect, t.green);
                 None
             }
-            "working" => {
+            StepState::Working => {
                 Spin::spinner(ui, theme::SPINNER_SMALL, t.blue);
                 None
             }
-            "ticked" | "open" => {
-                let mut on = step.state == "ticked";
+            StepState::Ticked | StepState::Open => {
+                let mut on = step.state == StepState::Ticked;
                 let response = controls::checkbox(ui, &mut on, "");
                 response
                     .widget_info(|| WidgetInfo::selected(Role::CheckBox, true, on, &step.words));
@@ -93,7 +114,7 @@ impl TicketSteps<'_> {
                     .changed()
                     .then(|| Self::press(if on { "tick" } else { "untick" }, step))
             }
-            _ => None,
+            StepState::Other => None,
         }
     }
 }

@@ -352,3 +352,52 @@ fn one_pr_link_and_none_on_a_step() {
         assert!(step.get("pr").is_none() && step.get("url").is_none());
     }
 }
+
+#[test]
+fn done_is_off_until_every_you_step_is_ticked() {
+    let mut world = World::new("done", "- You: Sign the form\n- You: Tell support\n");
+    let done =
+        |world: &World| world.steps().shown(&world.dir, &world.conn, KEY, &[])["done"].clone();
+    assert_eq!(done(&world), "");
+    let mocks = Mocks::new();
+    let claims = mocks.claims(&world.dir);
+    Steps::own_if_yours(&claims, &world.reg, &mut world.conn, KEY, T0 + 60).unwrap();
+
+    Steps::tick(&world.conn, KEY, "Sign the form", true).unwrap();
+    assert_eq!(done(&world), "off");
+    let refused = Steps::press_done(&world.dir, &world.conn, KEY).unwrap_err();
+    assert_eq!(refused.to_string(), "Tick every step first.");
+    assert!(!Steps::pressed(&world.conn, KEY));
+
+    Steps::tick(&world.conn, KEY, "Tell support", true).unwrap();
+    assert_eq!(done(&world), "on");
+    Steps::press_done(&world.dir, &world.conn, KEY).unwrap();
+    assert!(Steps::pressed(&world.conn, KEY));
+    assert_eq!(done(&world), "");
+}
+
+#[test]
+fn a_new_plan_or_a_reopen_clears_done() {
+    let mut world = World::new("undone", "- You: Sign the form\n");
+    let mocks = Mocks::new();
+    let claims = mocks.claims(&world.dir);
+    Steps::own_if_yours(&claims, &world.reg, &mut world.conn, KEY, T0 + 60).unwrap();
+    Steps::tick(&world.conn, KEY, "Sign the form", true).unwrap();
+    Steps::press_done(&world.dir, &world.conn, KEY).unwrap();
+    assert!(Steps::pressed(&world.conn, KEY));
+
+    world.plan("- You: Sign the form\n- You: Call the bank\n");
+    Steps::planned(&claims, &world.reg, &mut world.conn, KEY, T0 + 120).unwrap();
+    assert!(!Steps::pressed(&world.conn, KEY));
+
+    Steps::tick(&world.conn, KEY, "Call the bank", true).unwrap();
+    Steps::press_done(&world.dir, &world.conn, KEY).unwrap();
+    assert!(Steps::pressed(&world.conn, KEY));
+    crate::reopen::Reopen {
+        state_dir: &world.dir,
+        key: KEY,
+    }
+    .restart(&mut world.conn)
+    .unwrap();
+    assert!(!Steps::pressed(&world.conn, KEY));
+}

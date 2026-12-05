@@ -59,11 +59,14 @@ impl Stage<'_> {
             .then(|| Claims::own_task(conn, key))
             .flatten();
         let task = LeftByHand::task(conn, key, Some(&state));
-        let steps_left = (task.is_some() || own.is_some())
+        let owned = task.is_some() || own.is_some();
+        let steps_left = owned
             .then(|| Steps::left_line(state_dir, conn, key))
             .flatten();
         let text = if let Some(left) = steps_left {
             format!("Yours · {left}")
+        } else if owned && Steps::pressed(conn, key) {
+            "Its steps are done".to_string()
         } else if let Some(task) = task {
             task
         } else if let Some(why) = own {

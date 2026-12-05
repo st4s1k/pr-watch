@@ -28,9 +28,10 @@ impl LeftByHand<'_> {
     }
 
     pub(crate) fn left(state_dir: &StateDir, conn: &Connection, key: &str) -> Option<String> {
+        let hand = Steps::of(state_dir, conn, key).hand()?;
         match LocalWork::of(state_dir, key) {
             Some(local) => local.yours(),
-            None => Steps::of(state_dir, conn, key).hand(),
+            None => Some(hand),
         }
     }
 

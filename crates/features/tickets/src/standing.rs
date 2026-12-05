@@ -85,6 +85,16 @@ pub(crate) struct Owed {
     pub(crate) words: &'static str,
 }
 
+impl Owed {
+    fn of(issue: &str, point: &'static str, said: &'static str) -> Self {
+        Self {
+            issue: issue.to_string(),
+            point,
+            words: said,
+        }
+    }
+}
+
 pub(crate) struct Round<'a> {
     pub(crate) read: &'a Value,
     pub(crate) rows: Vec<&'a Value>,
@@ -116,52 +126,52 @@ impl Round<'_> {
         key: &str,
         column: Column,
     ) -> Vec<Owed> {
-        let owed = |issue: &str, point: &'static str, said: &'static str| Owed {
-            issue: issue.to_string(),
-            point,
-            words: said,
-        };
         match column {
             Column::Start if self.todo(key) => std::iter::once(key)
                 .chain(self.story_of(key).filter(|story| self.todo(story)))
-                .map(|issue| owed(issue, "start", words("start")))
+                .map(|issue| Owed::of(issue, "start", words("start")))
                 .collect(),
             Column::Start => Vec::new(),
-            Column::PrOpened => vec![owed(key, "pr", words("pr"))],
+            Column::PrOpened => vec![Owed::of(key, "pr", words("pr"))],
             Column::Merged => self.merged(state_dir, conn, key),
         }
     }
 
+    fn kind_row(&self, key: &str) -> Option<Owed> {
+        if self.story_of(key).is_some() {
+            Some(Owed::of(key, "merge", words("merge")))
+        } else if Story::around(&self.rows, key, &self.prs).open().is_none() {
+            Some(Owed::of(key, "story", OWN))
+        } else {
+            None
+        }
+    }
+
     fn merged(&self, state_dir: &StateDir, conn: &Connection, key: &str) -> Vec<Owed> {
-        let owed = |issue: &str, point: &'static str, said: &'static str| Owed {
-            issue: issue.to_string(),
-            point,
-            words: said,
-        };
         let ours = self.prs.get(key).map_or(&[][..], Vec::as_slice);
         let own = Claims::own_task(conn, key).is_some();
+        let pressed = Steps::pressed(conn, key);
         if !points::finished(ours) {
-            return if ours.is_empty() && own {
-                vec![owed(key, "hand", words("hand"))]
-            } else {
-                Vec::new()
+            return match (ours.is_empty() && own, pressed) {
+                (false, _) => Vec::new(),
+                (true, false) => vec![Owed::of(key, "hand", words("hand"))],
+                (true, true) => self.kind_row(key).into_iter().collect(),
             };
         }
         let story = self.story_of(key);
         let mut out = Vec::new();
         let local = LocalWork::of(state_dir, key);
         let unfinished = Steps::of(state_dir, conn, key).hand().is_some() && local.is_none();
-        if own || unfinished || local.and_then(|local| local.yours()).is_some() {
-            out.push(owed(key, "hand", words("hand")));
-        } else if story.is_some() {
-            out.push(owed(key, "merge", words("merge")));
-        } else if Story::around(&self.rows, key, &self.prs).open().is_none() {
-            out.push(owed(key, "story", OWN));
+        let hand = own || unfinished || local.and_then(|local| local.yours()).is_some();
+        if hand && !pressed {
+            out.push(Owed::of(key, "hand", words("hand")));
+        } else {
+            out.extend(self.kind_row(key));
         }
         if let Some(story) = story
             .filter(|story| self.yours(story) && Story::of(&self.rows, story, &self.prs).ended())
         {
-            out.push(owed(story, "story", words("story")));
+            out.push(Owed::of(story, "story", words("story")));
         }
         out
     }

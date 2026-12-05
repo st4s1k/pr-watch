@@ -73,8 +73,26 @@ impl RowView<'_> {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let row = self.row;
-        let under = self.under(t);
-        let under_high = theme::ROW * under.len().to_f32().unwrap_or_default();
+        let indent = if self.look.indent {
+            theme::TREE_STEP
+        } else {
+            0.0
+        };
+        let room = ui.available_width()
+            - theme::PAD * 2.0
+            - indent
+            - theme::CARET
+            - theme::TIGHT_GAP
+            - theme::WIDE_GAP;
+        let under: Vec<(Under<'_>, f32)> = self
+            .under(t)
+            .into_iter()
+            .map(|line| {
+                let rows = line.rows(ui, room);
+                (line, rows)
+            })
+            .collect();
+        let under_high = theme::ROW * under.iter().map(|(_, rows)| rows).sum::<f32>();
         let (high, first, under_top) = if self.look.indent {
             (
                 theme::ROW + 2.0 * theme::ROW_PAD + under_high,
@@ -118,11 +136,6 @@ impl RowView<'_> {
             rect.bottom(),
             Stroke::new(theme::KIT_STROKE, t.hair),
         );
-        let indent = if self.look.indent {
-            theme::TREE_STEP
-        } else {
-            0.0
-        };
         let caret = rect.left() + theme::PAD + indent;
         let left = caret + theme::CARET + theme::TIGHT_GAP;
         let first = rect.top() + first;
@@ -134,9 +147,10 @@ impl RowView<'_> {
             );
         }
         let (pressed, cut) = self.first_line(ui, rect, left, first);
-        for (n, line) in under.into_iter().enumerate() {
-            let cy = rect.top() + under_top + theme::ROW * (n.to_f32().unwrap_or_default() + 0.5);
-            line.paint(ui, rect, left, cy, &row.key);
+        let mut top = rect.top() + under_top;
+        for (line, rows) in under {
+            line.paint(ui, rect, left, top + theme::ROW / 2.0, &row.key);
+            top += theme::ROW * rows;
         }
         let response = if cut {
             response.on_hover_text(row.title.as_str())
@@ -312,6 +326,7 @@ struct Under<'a> {
     dot: Option<Color32>,
     words: LayoutJob,
     link: Option<&'a str>,
+    wraps: bool,
 }
 
 impl<'a> Under<'a> {
@@ -331,6 +346,7 @@ impl<'a> Under<'a> {
         Under {
             dot: Some(tone.unwrap_or(t.muted)),
             link: None,
+            wraps: now.tone == YOU,
             words,
         }
     }
@@ -347,6 +363,7 @@ impl<'a> Under<'a> {
             dot: None,
             words,
             link: None,
+            wraps: false,
         }
     }
 
@@ -360,6 +377,7 @@ impl<'a> Under<'a> {
         Under {
             dot: Some(t.amber),
             link: None,
+            wraps: false,
             words,
         }
     }
@@ -375,6 +393,7 @@ impl<'a> Under<'a> {
             dot: None,
             words: job,
             link: None,
+            wraps: false,
         }
     }
 
@@ -402,10 +421,35 @@ impl<'a> Under<'a> {
             controls::web_link(&mut child, &self.words.text, url);
             return;
         }
-        let galley = Self::one_line(ui, self.words, room);
+        let galley = self.galley(ui, room);
+        let rows = galley.rows.len().max(1).to_f32().unwrap_or(1.0);
         let unset = theme::tokens(ui.ctx()).text;
-        ui.painter()
-            .galley(Pos2::new(x, cy - galley.size().y / 2.0), galley, unset);
+        ui.painter().galley(
+            Pos2::new(x, cy - galley.size().y / rows / 2.0),
+            galley,
+            unset,
+        );
+    }
+
+    fn galley(&self, ui: &Ui, room: f32) -> Arc<Galley> {
+        if !self.wraps {
+            return Self::one_line(ui, self.words.clone(), room);
+        }
+        let mut words = self.words.clone();
+        words.wrap.max_width = room.max(0.0);
+        ui.painter().layout_job(words)
+    }
+
+    fn rows(&self, ui: &Ui, room: f32) -> f32 {
+        if !self.wraps {
+            return 1.0;
+        }
+        self.galley(ui, room)
+            .rows
+            .len()
+            .max(1)
+            .to_f32()
+            .unwrap_or(1.0)
     }
 
     fn one_line(ui: &Ui, mut words: LayoutJob, room: f32) -> Arc<Galley> {

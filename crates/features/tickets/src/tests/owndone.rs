@@ -213,3 +213,44 @@ fn an_own_task_refused_by_a_teammates_pr_stays_and_keeps_the_note_once() {
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }
+
+#[test]
+fn an_own_task_with_steps_ends_when_its_pr_opens() {
+    let holder = Holder::Own {
+        by: "PR Watch".into(),
+        why: "its steps are yours".into(),
+    };
+    let (path, dir, mut conn, reg, data) =
+        setup("own-steps", holder, &[("orders#138", true, "me")]);
+    let work = dir.ticket_work(KEY);
+    std::fs::create_dir_all(&work).unwrap();
+    std::fs::write(work.join("plan.md"), "## Steps\n\n- You: Walk staging\n").unwrap();
+    let steps = crate::steps::Steps::of(&dir, &conn, KEY);
+    assert_eq!(steps.shown(&dir, &conn, KEY, &[])["done"], "off");
+    let rows = crate::read::all(&data);
+    let sessions = MockSessions::new();
+    let programs = MockPrograms::new();
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
+    OwnDone {
+        state_dir: &dir,
+        sessions: &sessions,
+        programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
+        git: None,
+        branches: None,
+        reads: None,
+        reg: &reg,
+        rows: &rows,
+        now: T0 + 300,
+    }
+    .run(&mut conn);
+
+    assert!(Claims::own_task(&conn, KEY).is_none());
+    assert_eq!(steps.shown(&dir, &conn, KEY, &[])["done"], "");
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}

@@ -12,6 +12,7 @@ use prw_window::app::App;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
 use prw_window::ticketdetail::NONE_PICKED;
+use prw_window::tickets::StepState;
 use prw_window::window::Window;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
@@ -506,19 +507,19 @@ fn list_and_blockquote_followed_by_paragraph_keep_blank_line() {
 
 const PICKED: &str = "Answer the bank";
 
-fn step(by: &str, words: &str, state: &str) -> prw_window::tickets::StepView {
+fn step(by: &str, words: &str, state: StepState) -> prw_window::tickets::StepView {
     prw_window::tickets::StepView {
         by: by.into(),
         words: words.into(),
-        state: state.into(),
+        state,
     }
 }
 
 fn mixed_steps() -> prw_window::tickets::StepsView {
     prw_window::tickets::StepsView {
         list: vec![
-            step("agent", "Build the cap", "done"),
-            step("you", "Check the cap on staging", "open"),
+            step("agent", "Build the cap", StepState::Done),
+            step("you", "Check the cap on staging", StepState::Open),
         ],
         mixed: true,
         pr: Some(prw_window::tickets::StepsPr {
@@ -551,7 +552,7 @@ fn owner_words_show_only_on_a_mixed_ticket() {
     assert!(in_rect(&harness, "You", rect));
 
     let yours = prw_window::tickets::StepsView {
-        list: vec![step("you", "Check the cap on staging", "open")],
+        list: vec![step("you", "Check the cap on staging", StepState::Open)],
         ..Default::default()
     };
     let (mut harness, _, _) = window_answering("td-yours.json", vec![Ok(with_steps(yours))]);

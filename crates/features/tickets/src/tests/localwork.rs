@@ -394,6 +394,33 @@ fn the_card_after_local_work_shows_yours_only_for_a_yours_part() {
 }
 
 #[test]
+fn the_ticks_after_local_work_turn_done_on_and_its_press_clears_the_line() {
+    let mut world = World::at("ticks", Some("sign in"), &[("by_hand", "check")]);
+    std::fs::write(
+        world.dir.ticket_work(KEY).join("plan.md"),
+        "## Steps\n\n- Agent: Add refunds\n- You: sign in\n- You: deploy\n",
+    )
+    .unwrap();
+    result(&world, &[("sign in", "pass"), ("deploy", "yours")]);
+    world.say("worked").unwrap();
+    let steps = crate::steps::Steps::of;
+
+    crate::steps::Steps::tick(&world.conn, KEY, "sign in", true).unwrap();
+    crate::steps::Steps::tick(&world.conn, KEY, "deploy", true).unwrap();
+    assert_eq!(
+        crate::lefthand::LeftByHand::left(&world.dir, &world.conn, KEY),
+        None
+    );
+    let shown = steps(&world.dir, &world.conn, KEY).shown(&world.dir, &world.conn, KEY, &[]);
+    assert_eq!(shown["done"], "on");
+
+    crate::steps::Steps::press_done(&world.dir, &world.conn, KEY).unwrap();
+    let (said, stage) = card(&world);
+    assert_eq!(said, "its steps are done.");
+    assert_eq!(stage, "Its steps are done");
+}
+
+#[test]
 fn a_reopened_ticket_gets_a_second_local_work_session() {
     let mut world = World::at("again", Some("sign in"), &[("by_hand", "check")]);
     let mock = Mock::default();

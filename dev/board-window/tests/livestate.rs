@@ -111,3 +111,18 @@ fn mode_remote_still_goes_back() {
     assert_eq!(stop_in("remote"), Some(2));
     assert_eq!(stop_in("away"), Some(2));
 }
+
+#[test]
+fn agy_transcript_blocks_when_no_live_state_and_passes_when_read() {
+    let user_in =
+        json!({"type": "USER_INPUT", "source": "USER_EXPLICIT", "content": "go"}).to_string();
+    let ran_plain = json!({"type": "PLANNER_RESPONSE", "source": "MODEL", "tool_calls": [{"name": "run_command", "args": {"CommandLine": "cat plan.md"}}]}).to_string();
+    let ran_live = json!({"type": "PLANNER_RESPONSE", "source": "MODEL", "tool_calls": [{"name": "run_command", "args": {"CommandLine": "gh pr view 195"}}]}).to_string();
+    let reply = json!({"type": "PLANNER_RESPONSE", "source": "MODEL", "content": "Press Set aside on orders #195."}).to_string();
+
+    let blocked = [user_in.clone(), ran_plain, reply.clone()].join("\n");
+    assert!(LiveState::block(&json!({}), &blocked).is_some());
+
+    let allowed = [user_in, ran_live, reply].join("\n");
+    assert!(LiveState::block(&json!({}), &allowed).is_none());
+}

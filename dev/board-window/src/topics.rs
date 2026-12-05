@@ -1,7 +1,7 @@
 use crate::cmds::devhome::DevHome;
 use crate::cmds::digadd::DigAdd;
 use crate::reader::items::Priority;
-use serde_json::{json, Value};
+use serde_json::Value;
 use std::cmp::Reverse;
 use std::fs;
 use std::io::Read;
@@ -208,11 +208,15 @@ fn start(tools: &Path) -> Option<()> {
     let hook: Value = serde_json::from_str(&input).ok()?;
     let source = hook["source"].as_str().unwrap_or("");
     let dev_chat = crate::devchat::DevChat::is(&hook);
+    let agy = crate::devchat::DevChat::is_agy(&hook);
     if source == "clear" && !dev_chat {
         return Some(());
     }
     if source == "clear" {
-        crate::settle::grant(tools, hook["session_id"].as_str().unwrap_or(""));
+        crate::settle::grant(
+            tools,
+            crate::devchat::DevChat::session_id(&hook).unwrap_or(""),
+        );
     }
     let handover_file = DevHome::of(tools).join("state/settle-handover.md");
     let handover = if dev_chat {
@@ -228,10 +232,8 @@ fn start(tools: &Path) -> Option<()> {
         &open(tools),
         &DevHome::of(tools).join("topics"),
     );
-    println!(
-        "{}",
-        json!({ "hookSpecificOutput": { "hookEventName": "SessionStart", "additionalContext": text } })
-    );
+    let out = crate::devchat::DevChat::context_output(agy, "SessionStart", &text);
+    println!("{out}");
     if dev_chat {
         let _ = fs::remove_file(&handover_file);
     }

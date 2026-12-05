@@ -79,6 +79,64 @@ impl BoardTools {
         }
     }
 
+    fn agy_tier(model: &str) -> &'static str {
+        match model.trim() {
+            "haiku" => "flash",
+            _ => "pro",
+        }
+    }
+
+    fn agy_agent_text(name: &str, raw: &str) -> String {
+        let stem = name.strip_suffix(".md").unwrap_or(name);
+        let (front, body) = if let Some(rest) = raw.strip_prefix("---\n") {
+            rest.split_once("\n---\n")
+                .map_or(("", raw), |(f, b)| (f, b))
+        } else {
+            ("", raw)
+        };
+        let mut agent_name = stem.to_string();
+        let mut desc = String::new();
+        let mut model = "pro";
+        for line in front.lines() {
+            if let Some(v) = line.strip_prefix("name:") {
+                agent_name = v.trim().to_string();
+            } else if let Some(v) = line.strip_prefix("description:") {
+                desc = v.trim().to_string();
+            } else if let Some(v) = line.strip_prefix("model:") {
+                model = Self::agy_tier(v);
+            }
+        }
+        format!(
+            "---\nname: {agent_name}\ndescription: {desc}\nmainAgent: false\nsubagent: true\nmodel: {model}\n---\n\n{}",
+            body.trim_start_matches('\n')
+        )
+    }
+
+    fn agy_agents(s: &Setup) {
+        let Ok(found) = fs::read_dir(s.t.join("agents")) else {
+            return;
+        };
+        let mut names: Vec<String> = found
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|n| Path::new(n).extension().is_some_and(|e| e == "md"))
+            .collect();
+        names.sort();
+        let dir = s.repo.join(".agents/agents");
+        let _ = fs::create_dir_all(&dir);
+        Exclude::add(&s.repo, "/.agents/agents/");
+        for name in names {
+            let Ok(raw) = fs::read_to_string(s.t.join("agents").join(&name)) else {
+                continue;
+            };
+            let out = Self::agy_agent_text(&name, &raw);
+            let dst = dir.join(&name);
+            if fs::read_to_string(&dst).ok().as_deref() != Some(out.as_str()) {
+                let _ = fs::write(&dst, out);
+            }
+        }
+    }
+
     fn skill_names(tools: &Path) -> Vec<String> {
         let mut found: Vec<String> = fs::read_dir(tools.join("skills"))
             .map(|d| {
@@ -136,6 +194,7 @@ impl BoardTools {
             }
         }
         Self::link_agents(s);
+        Self::agy_agents(s);
         Exclude::add(&s.repo, "/.claude/skills/");
         let manifest = s.t.join("board-window/Cargo.toml");
         s.build_release("board", "window", "prw-dev", &manifest);

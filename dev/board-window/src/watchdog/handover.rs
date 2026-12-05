@@ -11,6 +11,12 @@ pub enum Provider {
     Agy,
 }
 
+#[derive(Clone, Copy)]
+pub struct Room {
+    pub claude: bool,
+    pub agy: bool,
+}
+
 pub struct Handover;
 
 impl Handover {
@@ -18,15 +24,14 @@ impl Handover {
         away: bool,
         handover_running: bool,
         active: Option<Provider>,
-        claude_room: bool,
-        agy_room: bool,
+        room: Room,
     ) -> Option<Provider> {
         if !away || handover_running {
             return None;
         }
         match active? {
-            Provider::Claude => (!claude_room && agy_room).then_some(Provider::Agy),
-            Provider::Agy => (!agy_room && claude_room).then_some(Provider::Claude),
+            Provider::Claude => (!room.claude && room.agy).then_some(Provider::Agy),
+            Provider::Agy => (!room.agy && room.claude).then_some(Provider::Claude),
         }
     }
 
@@ -68,8 +73,10 @@ impl Handover {
             w.away_mode(),
             w.has(HANDOVER_SESSION),
             w.dev_chat_provider(),
-            w.claude_has_room(),
-            w.agy_has_room(),
+            Room {
+                claude: w.claude_has_room(),
+                agy: w.agy_has_room(),
+            },
         ) else {
             return;
         };

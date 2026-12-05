@@ -89,6 +89,19 @@ fn a_write_and_an_edit_into_a_topic_or_memory_file_are_read_too() {
     blocked(&write, at(2026, 11, 5, 22, 25), "22:32", "22:25");
     let edit = json!({"tool_name": "Edit", "tool_input": {"file_path": "/x/dev/topics/a.md", "old_string": "x", "new_string": "- 22:32 a note"}});
     blocked(&edit, at(2026, 11, 5, 22, 25), "22:32", "22:25");
+    let agy_edits = json!({
+        "toolCall": {
+            "name": "edit_file",
+            "args": {
+                "Path": "/x/dev/topics/a.md",
+                "Edits": [
+                    {"Target": "a", "Replacement": "ok"},
+                    {"Target": "b", "Replacement": "- 22:32 a note"}
+                ]
+            }
+        }
+    });
+    blocked(&agy_edits, at(2026, 11, 5, 22, 25), "22:32", "22:25");
     let elsewhere = json!({"tool_name": "Write", "tool_input": {"file_path": "/x/dev/README.md", "content": "- 22:32, a note"}});
     assert!(Guard::refusal_at(&elsewhere, at(2026, 11, 5, 22, 31)).is_none());
 }

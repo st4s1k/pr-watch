@@ -1,3 +1,4 @@
+use serde_json::json;
 use std::io::Read;
 
 fn main() {
@@ -13,6 +14,14 @@ fn main() {
     let reason = hook.as_ref().and_then(|h| {
         prw_dev::guard::Guard::refusal(h).or_else(|| prw_dev::held::World::live().hold(h))
     });
+    if hook.as_ref().is_some_and(prw_dev::devchat::DevChat::is_agy) {
+        let out = match reason {
+            Some(reason) => json!({"decision": "deny", "reason": reason}),
+            None => json!({"decision": "allow"}),
+        };
+        println!("{out}");
+        return;
+    }
     if let Some(reason) = reason {
         eprintln!("{reason}");
         std::process::exit(2);

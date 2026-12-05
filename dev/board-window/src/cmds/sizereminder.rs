@@ -25,8 +25,8 @@ impl SizeReminder {
         ))
     }
 
-    fn output(note: &str) -> String {
-        json!({ "hookSpecificOutput": { "hookEventName": "UserPromptSubmit", "additionalContext": note } }).to_string()
+    fn output(note: &str, agy: bool) -> String {
+        crate::devchat::DevChat::context_output(agy, "UserPromptSubmit", note).to_string()
     }
 
     fn remind(tools: &Path) -> Option<String> {
@@ -36,8 +36,8 @@ impl SizeReminder {
         if !crate::devchat::DevChat::is(&hook) {
             return None;
         }
-        let path = hook["transcript_path"].as_str().unwrap_or("");
-        let session = hook["session_id"].as_str().unwrap_or("");
+        let path = crate::devchat::DevChat::transcript_path(&hook).unwrap_or("");
+        let session = crate::devchat::DevChat::session_id(&hook).unwrap_or("");
         let size_mb = if path.is_empty() {
             0.0
         } else {
@@ -58,7 +58,7 @@ impl SizeReminder {
         )?;
         state.insert(session.to_string(), json!(size_mb));
         fs::write(&file, Value::Object(state).to_string()).ok()?;
-        Some(Self::output(&note))
+        Some(Self::output(&note, crate::devchat::DevChat::is_agy(&hook)))
     }
 
     pub fn main(tools: &Path) -> i32 {

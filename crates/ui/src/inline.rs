@@ -55,6 +55,7 @@ impl InlineText {
         let mut row_h = base_line_h;
         let mut max_x = 0.0_f32;
         let mut had_any = false;
+        let mut after_wide = false;
 
         for run in runs {
             match run {
@@ -118,13 +119,17 @@ impl InlineText {
                         y += box_h + theme::INLINE_LINE_GAP;
                         x = 0.0;
                         row_h = base_line_h;
+                        after_wide = true;
                     }
                 }
                 Run::Text { text, bold } => {
                     let font = if bold { &bold_font } else { &regular_font };
                     for (line_idx, raw_line) in text.split('\n').enumerate() {
                         if line_idx > 0 {
-                            y += row_h + theme::INLINE_LINE_GAP;
+                            if x > 0.0 || !after_wide {
+                                y += row_h + theme::INLINE_LINE_GAP;
+                            }
+                            after_wide = false;
                             x = 0.0;
                             row_h = base_line_h;
                             had_any = true;
@@ -180,6 +185,7 @@ impl InlineText {
                                 y += box_h + theme::INLINE_LINE_GAP;
                                 x = 0.0;
                                 row_h = base_line_h;
+                                after_wide = true;
                             }
                         }
                     }

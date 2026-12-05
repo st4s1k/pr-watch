@@ -197,3 +197,23 @@ fn inline_text_advances_to_a_new_line_on_newline() {
         multi.size()
     );
 }
+
+#[test]
+fn a_line_break_after_a_wrapped_wide_piece_adds_no_empty_row() {
+    use prw_ui::inline::{InlineText, Piece};
+    let measure = |pieces: Vec<Piece>| {
+        let rect = Rc::new(std::cell::Cell::new(egui::Rect::NOTHING));
+        let out = Rc::clone(&rect);
+        let mut h = Harness::builder()
+            .with_size(vec2(200.0, 300.0))
+            .build_ui(move |ui| {
+                out.set(InlineText::draw(ui, &pieces, Color32::WHITE).rect);
+            });
+        h.run();
+        rect.get()
+    };
+    let wide = "a".repeat(120);
+    let broken = measure(vec![Piece::Code(wide.clone()), Piece::Text("\nx".into())]);
+    let direct = measure(vec![Piece::Code(wide), Piece::Text("x".into())]);
+    assert_eq!(broken.height(), direct.height());
+}

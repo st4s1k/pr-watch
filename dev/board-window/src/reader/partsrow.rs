@@ -173,12 +173,26 @@ fn part_commits(kept: &mut Kept, repo: &Path, title: &str, range: &str) -> Resul
         if is_whole {
             whole.insert(n);
         }
-        out.insert(n, (sha.chars().take(7).collect(), when, at));
+        out.insert(
+            n,
+            PartCommit {
+                sha: sha.chars().take(7).collect(),
+                when,
+                at,
+            },
+        );
     }
     Ok(out)
 }
 
-type Commits = HashMap<u32, (String, String, Timestamp)>;
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct PartCommit {
+    sha: String,
+    when: String,
+    at: Timestamp,
+}
+
+type Commits = HashMap<u32, PartCommit>;
 
 fn both_commits(kept: &mut Kept, at: &Where, title: &str) -> Result<Commits, Error> {
     let mut commits = part_commits(kept, at.repo, title, "origin/main")?;
@@ -256,7 +270,12 @@ pub fn read(
             let mut newest: Option<Timestamp> = None;
             let landed = |l: &&mut PartLine| l.mark == PartMark::Done || !since.is_empty();
             for line in list.iter_mut().filter(landed) {
-                if let Some((sha, when, time)) = commits.get(&line.n) {
+                if let Some(PartCommit {
+                    sha,
+                    when,
+                    at: time,
+                }) = commits.get(&line.n)
+                {
                     line.mark = if at.checks && !at.tip.is_empty() && at.tip.starts_with(sha) {
                         PartMark::Check
                     } else {
@@ -271,7 +290,7 @@ pub fn read(
             let day = |at: Timestamp| at.to_zoned(TimeZone::system()).date();
             let ours: HashMap<&str, Timestamp> = commits
                 .values()
-                .map(|(sha, _, time)| (sha.as_str(), *time))
+                .map(|commit| (commit.sha.as_str(), commit.at))
                 .collect();
             let mut seen: HashSet<&str> = HashSet::new();
             for l in lines {

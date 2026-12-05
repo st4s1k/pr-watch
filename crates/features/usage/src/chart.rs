@@ -67,7 +67,7 @@ impl Week {
         (0..=(100.0 / LOOK).to_i32().unwrap_or_default())
             .map(|step| {
                 let x = f64::from(step) * LOOK;
-                (x, call(x))
+                Point { x, y: call(x) }
             })
             .collect()
     }
@@ -99,12 +99,15 @@ fn cut(points: &[Point], low: f64, high: f64) -> Vec<Point> {
     for pair in points.windows(2) {
         let (a, b) = (pair[0], pair[1]);
         for edge in [low, high] {
-            if a.0 < edge && edge < b.0 {
-                found.push((edge, a.1 + (b.1 - a.1) * (edge - a.0) / (b.0 - a.0)));
+            if a.x < edge && edge < b.x {
+                found.push(Point {
+                    x: edge,
+                    y: a.y + (b.y - a.y) * (edge - a.x) / (b.x - a.x),
+                });
             }
         }
         for point in [a, b] {
-            if (low..=high).contains(&point.0) && !found.contains(&point) {
+            if (low..=high).contains(&point.x) && !found.contains(&point) {
                 found.push(point);
             }
         }
@@ -117,7 +120,7 @@ fn cut(points: &[Point], low: f64, high: f64) -> Vec<Point> {
 fn scaled(points: &[Point], low: f64, high: f64) -> Vec<Value> {
     cut(points, low, high)
         .into_iter()
-        .map(|(x, y)| json!([across(x, low, high), round(y)]))
+        .map(|point| json!([across(point.x, low, high), round(point.y)]))
         .collect()
 }
 
@@ -197,13 +200,17 @@ impl Drawn<'_> {
             .chain([if pick == Pick::Week { week.budget } else { 0.0 }])
             .fold(f64::NEG_INFINITY, f64::max);
         let (bottom, ymax, step) = y_ticks(floor, top);
-        let here = self.series.last().copied().unwrap_or((0.0, 0.0));
+        let here = self
+            .series
+            .last()
+            .copied()
+            .unwrap_or(Point { x: 0.0, y: 0.0 });
         json!({
             "name": if pick == Pick::Week { "Week" } else { "Day" },
             "ymin": bottom, "ymax": ymax,
             "yticks": (bottom..=ymax).step_by(usize::try_from(step).unwrap_or(1)).collect::<Vec<_>>(),
             "xticks": xticks, "budget": budget, "used": used, "resume": resume, "zig": zig,
-            "now": (low..=high).contains(&here.0).then(|| json!([across(here.0, low, high), round(here.1)])),
+            "now": (low..=high).contains(&here.x).then(|| json!([across(here.x, low, high), round(here.y)])),
             "rings": self.rings.iter().filter(|(_, x, _)| (low..=high).contains(x))
                 .map(|(kind, x, y)| json!({"x": across(*x, low, high), "y": round(*y), "kind": kind})).collect::<Vec<_>>(),
             "out": mark_in(&self.out, low, high), "catch": mark_in(&self.catch, low, high), "texts": texts,
@@ -232,15 +239,21 @@ impl Facts<'_> {
         let mut series: Vec<Point> = self
             .points
             .iter()
-            .map(|(at, y)| (week.x(*at), *y))
+            .map(|(at, y)| Point {
+                x: week.x(*at),
+                y: *y,
+            })
             .collect();
-        series.push((week.x(now), used));
+        series.push(Point {
+            x: week.x(now),
+            y: used,
+        });
         let here = *series.last()?;
-        let fits = used + self.running + self.one <= week.line(here.0);
+        let fits = used + self.running + self.one <= week.line(here.x);
         let rate = zigzag::usual_pace(&series);
         let zig = rate.map(|rate| {
             let held =
-                self.held || (used + self.running > week.pause(here.0) && here.0 < week.free);
+                self.held || (used + self.running > week.pause(here.x) && here.x < week.free);
             Zig::of(
                 &Start {
                     at: here,
@@ -257,14 +270,14 @@ impl Facts<'_> {
             )
         });
         let out = zig.as_ref().and_then(|zig| zig.out);
-        let caught = (used > week.line(here.0))
+        let caught = (used > week.line(here.x))
             .then(|| {
                 Week::curve(|x| week.line(x))
                     .into_iter()
-                    .find(|(x, line)| *x > here.0 && *line >= used)
+                    .find(|point| point.x > here.x && point.y >= used)
             })
             .flatten()
-            .map(|(x, _)| x)
+            .map(|point| point.x)
             .filter(|caught| out.is_none_or(|out| *caught <= out));
         let said = zig
             .as_ref()

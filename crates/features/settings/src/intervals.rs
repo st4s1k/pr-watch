@@ -1,48 +1,169 @@
-pub type Preset = (i64, &'static str, &'static str);
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Preset {
+    pub secs: i64,
+    pub label: &'static str,
+    pub words: &'static str,
+}
 
 const CHECK: &[Preset] = &[
-    (0, "Manual", "Manual: checks only when you press Check now"),
-    (60, "1 min", "1 min between checks"),
-    (300, "5 min", "5 min between checks"),
-    (900, "15 min", "15 min between checks"),
-    (1800, "30 min", "30 min between checks"),
-    (3600, "1 h", "1 h between checks"),
+    Preset {
+        secs: 0,
+        label: "Manual",
+        words: "Manual: checks only when you press Check now",
+    },
+    Preset {
+        secs: 60,
+        label: "1 min",
+        words: "1 min between checks",
+    },
+    Preset {
+        secs: 300,
+        label: "5 min",
+        words: "5 min between checks",
+    },
+    Preset {
+        secs: 900,
+        label: "15 min",
+        words: "15 min between checks",
+    },
+    Preset {
+        secs: 1800,
+        label: "30 min",
+        words: "30 min between checks",
+    },
+    Preset {
+        secs: 3600,
+        label: "1 h",
+        words: "1 h between checks",
+    },
 ];
 const AFTER: &[Preset] = &[
-    (0, "Manual", "Manual: after hours only Check now checks"),
-    (60, "1 min", "1 min between checks"),
-    (300, "5 min", "5 min between checks"),
-    (900, "15 min", "15 min between checks"),
-    (1800, "30 min", "30 min between checks"),
-    (3600, "1 h", "1 h between checks"),
+    Preset {
+        secs: 0,
+        label: "Manual",
+        words: "Manual: after hours only Check now checks",
+    },
+    Preset {
+        secs: 60,
+        label: "1 min",
+        words: "1 min between checks",
+    },
+    Preset {
+        secs: 300,
+        label: "5 min",
+        words: "5 min between checks",
+    },
+    Preset {
+        secs: 900,
+        label: "15 min",
+        words: "15 min between checks",
+    },
+    Preset {
+        secs: 1800,
+        label: "30 min",
+        words: "30 min between checks",
+    },
+    Preset {
+        secs: 3600,
+        label: "1 h",
+        words: "1 h between checks",
+    },
 ];
 const WAIT: &[Preset] = &[
-    (0, "Off", "Off: always smallest first"),
-    (300, "5 min", "After 5 minutes"),
-    (900, "15 min", "After 15 minutes"),
-    (1800, "30 min", "After 30 minutes"),
-    (3600, "1 h", "After an hour"),
+    Preset {
+        secs: 0,
+        label: "Off",
+        words: "Off: always smallest first",
+    },
+    Preset {
+        secs: 300,
+        label: "5 min",
+        words: "After 5 minutes",
+    },
+    Preset {
+        secs: 900,
+        label: "15 min",
+        words: "After 15 minutes",
+    },
+    Preset {
+        secs: 1800,
+        label: "30 min",
+        words: "After 30 minutes",
+    },
+    Preset {
+        secs: 3600,
+        label: "1 h",
+        words: "After an hour",
+    },
 ];
 const UPDATE: &[Preset] = &[
-    (
-        0,
-        "Off",
-        "Off: no look by itself; Check for updates still works",
-    ),
-    (300, "5 min", "Every 5 minutes"),
-    (1800, "30 min", "Every 30 minutes"),
-    (3600, "1 h", "Every hour"),
-    (21600, "6 h", "Every 6 hours"),
-    (86400, "1 day", "Once a day"),
+    Preset {
+        secs: 0,
+        label: "Off",
+        words: "Off: no look by itself; Check for updates still works",
+    },
+    Preset {
+        secs: 300,
+        label: "5 min",
+        words: "Every 5 minutes",
+    },
+    Preset {
+        secs: 1800,
+        label: "30 min",
+        words: "Every 30 minutes",
+    },
+    Preset {
+        secs: 3600,
+        label: "1 h",
+        words: "Every hour",
+    },
+    Preset {
+        secs: 21600,
+        label: "6 h",
+        words: "Every 6 hours",
+    },
+    Preset {
+        secs: 86400,
+        label: "1 day",
+        words: "Once a day",
+    },
 ];
 const MERGED: &[Preset] = &[
-    (0, "Off", "Off: a PR leaves the page the moment it merges"),
-    (3600, "1 h", "For an hour"),
-    (21600, "6 h", "For 6 hours"),
-    (43200, "12 h", "For 12 hours"),
-    (86400, "1 day", "For a day"),
-    (259200, "3 days", "For 3 days"),
-    (604800, "1 week", "For a week"),
+    Preset {
+        secs: 0,
+        label: "Off",
+        words: "Off: a PR leaves the page the moment it merges",
+    },
+    Preset {
+        secs: 3600,
+        label: "1 h",
+        words: "For an hour",
+    },
+    Preset {
+        secs: 21600,
+        label: "6 h",
+        words: "For 6 hours",
+    },
+    Preset {
+        secs: 43200,
+        label: "12 h",
+        words: "For 12 hours",
+    },
+    Preset {
+        secs: 86400,
+        label: "1 day",
+        words: "For a day",
+    },
+    Preset {
+        secs: 259200,
+        label: "3 days",
+        words: "For 3 days",
+    },
+    Preset {
+        secs: 604800,
+        label: "1 week",
+        words: "For a week",
+    },
 ];
 
 pub struct Intervals;

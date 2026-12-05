@@ -1,22 +1,32 @@
 use super::arrows::{moves, Arrow};
-use super::geometry::{first_note, label_box, Pt, Rect, CHAR};
+use super::geometry::{first_note, label_box, Edges, Pt, Rect, CHAR};
 use super::map::Map;
 use num_traits::ToPrimitive;
 
 const TITLE: f64 = 8.0;
 
-fn ltrb(rect: Rect) -> Rect {
-    (rect.0, rect.1, rect.0 + rect.2, rect.1 + rect.3)
+fn ltrb(rect: Rect) -> Edges {
+    Edges {
+        left: rect.x,
+        top: rect.y,
+        right: rect.x + rect.w,
+        bottom: rect.y + rect.h,
+    }
 }
 
-fn meets(a: Rect, b: Rect) -> bool {
-    a.0 < b.2 && a.2 > b.0 && a.1 < b.3 && a.3 > b.1
+fn meets(a: Edges, b: Edges) -> bool {
+    a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
 }
 
-fn crosses(points: &[Pt], rect: Rect) -> bool {
-    let (left, top, right, bottom) = (rect.0 + 2.0, rect.1 + 2.0, rect.2 - 2.0, rect.3 - 2.0);
+fn crosses(points: &[Pt], edges: Edges) -> bool {
+    let (left, top, right, bottom) = (
+        edges.left + 2.0,
+        edges.top + 2.0,
+        edges.right - 2.0,
+        edges.bottom - 2.0,
+    );
     points.windows(2).any(|pair| {
-        let ((x1, y1), (x2, y2)) = (pair[0], pair[1]);
+        let (Pt { x: x1, y: y1 }, Pt { x: x2, y: y2 }) = (pair[0], pair[1]);
         let (mut low, mut high) = (0.0_f64, 1.0_f64);
         for (p, q) in [
             (-(x2 - x1), x1 - left),
@@ -38,20 +48,20 @@ fn crosses(points: &[Pt], rect: Rect) -> bool {
     })
 }
 
-fn on_edge(point: Pt, (x, y, w, h): Rect) -> bool {
-    let inside = x + 2.0 <= point.0
-        && point.0 <= x + w - 2.0
-        && y + 2.0 <= point.1
-        && point.1 <= y + h - 2.0;
-    x - 2.0 <= point.0
-        && point.0 <= x + w + 2.0
-        && y - 2.0 <= point.1
-        && point.1 <= y + h + 2.0
+fn on_edge(point: Pt, Rect { x, y, w, h }: Rect) -> bool {
+    let inside = x + 2.0 <= point.x
+        && point.x <= x + w - 2.0
+        && y + 2.0 <= point.y
+        && point.y <= y + h - 2.0;
+    x - 2.0 <= point.x
+        && point.x <= x + w + 2.0
+        && y - 2.0 <= point.y
+        && point.y <= y + h + 2.0
         && !inside
 }
 
 fn same_line(a: &[Pt], b: &[Pt]) -> bool {
-    let near = |p: Pt, q: Pt| (p.0 - q.0).abs() <= 1.0 && (p.1 - q.1).abs() <= 1.0;
+    let near = |p: Pt, q: Pt| (p.x - q.x).abs() <= 1.0 && (p.y - q.y).abs() <= 1.0;
     let (a0, a1, b0, b1) = (a[0], a[a.len() - 1], b[0], b[b.len() - 1]);
     (near(a0, b0) && near(a1, b1)) || (near(a0, b1) && near(a1, b0))
 }
@@ -59,7 +69,7 @@ fn same_line(a: &[Pt], b: &[Pt]) -> bool {
 fn slants(points: &[Pt]) -> bool {
     points
         .windows(2)
-        .any(|pair| (pair[0].0 - pair[1].0).abs() > 1.0 && (pair[0].1 - pair[1].1).abs() > 1.0)
+        .any(|pair| (pair[0].x - pair[1].x).abs() > 1.0 && (pair[0].y - pair[1].y).abs() > 1.0)
 }
 
 fn said(arrow: &Arrow) -> String {
@@ -71,23 +81,23 @@ fn said(arrow: &Arrow) -> String {
 }
 
 fn is_horizontal(a: Pt, b: Pt) -> bool {
-    (a.1 - b.1).abs() <= 0.5
+    (a.y - b.y).abs() <= 0.5
 }
 
 fn is_vertical(a: Pt, b: Pt) -> bool {
-    (a.0 - b.0).abs() <= 0.5
+    (a.x - b.x).abs() <= 0.5
 }
 
 fn outer_end(arrow: &Arrow, point: Pt) -> bool {
-    let near = |end: Pt| (end.0 - point.0).abs() <= 1.0 && (end.1 - point.1).abs() <= 1.0;
+    let near = |end: Pt| (end.x - point.x).abs() <= 1.0 && (end.y - point.y).abs() <= 1.0;
     arrow.points.first().is_some_and(|&p| near(p)) || arrow.points.last().is_some_and(|&p| near(p))
 }
 
-fn point_near_rect(point: Pt, rect: Rect, pad: f64) -> bool {
-    point.0 >= rect.0 - pad
-        && point.0 <= rect.2 + pad
-        && point.1 >= rect.1 - pad
-        && point.1 <= rect.3 + pad
+fn point_near_rect(point: Pt, edges: Edges, pad: f64) -> bool {
+    point.x >= edges.left - pad
+        && point.x <= edges.right + pad
+        && point.y >= edges.top - pad
+        && point.y <= edges.bottom + pad
 }
 
 fn seg_cross(a: &Arrow, b: &Arrow) -> Vec<(Pt, bool)> {
@@ -114,35 +124,48 @@ fn pair_cross(p0: Pt, p1: Pt, q0: Pt, q1: Pt) -> Option<(Pt, bool)> {
     if is_vertical(p0, p1) && is_horizontal(q0, q1) {
         return hv_cross(q0, q1, p0, p1);
     }
-    if is_horizontal(p0, p1) && is_horizontal(q0, q1) && (p0.1 - q0.1).abs() <= 1.5 {
-        let lo = p0.0.min(p1.0).max(q0.0.min(q1.0));
-        let hi = p0.0.max(p1.0).min(q0.0.max(q1.0));
-        return (hi - lo > 1.0).then_some(((lo.midpoint(hi), p0.1.midpoint(q0.1)), false));
+    if is_horizontal(p0, p1) && is_horizontal(q0, q1) && (p0.y - q0.y).abs() <= 1.5 {
+        let lo = p0.x.min(p1.x).max(q0.x.min(q1.x));
+        let hi = p0.x.max(p1.x).min(q0.x.max(q1.x));
+        let at = Pt {
+            x: lo.midpoint(hi),
+            y: p0.y.midpoint(q0.y),
+        };
+        return (hi - lo > 1.0).then_some((at, false));
     }
-    if is_vertical(p0, p1) && is_vertical(q0, q1) && (p0.0 - q0.0).abs() <= 1.5 {
-        let lo = p0.1.min(p1.1).max(q0.1.min(q1.1));
-        let hi = p0.1.max(p1.1).min(q0.1.max(q1.1));
-        return (hi - lo > 1.0).then_some(((p0.0.midpoint(q0.0), lo.midpoint(hi)), false));
+    if is_vertical(p0, p1) && is_vertical(q0, q1) && (p0.x - q0.x).abs() <= 1.5 {
+        let lo = p0.y.min(p1.y).max(q0.y.min(q1.y));
+        let hi = p0.y.max(p1.y).min(q0.y.max(q1.y));
+        let at = Pt {
+            x: p0.x.midpoint(q0.x),
+            y: lo.midpoint(hi),
+        };
+        return (hi - lo > 1.0).then_some((at, false));
     }
-    let (dx1, dy1) = (p1.0 - p0.0, p1.1 - p0.1);
-    let (dx2, dy2) = (q1.0 - q0.0, q1.1 - q0.1);
+    let (dx1, dy1) = (p1.x - p0.x, p1.y - p0.y);
+    let (dx2, dy2) = (q1.x - q0.x, q1.y - q0.y);
     let denom = dx1 * dy2 - dy1 * dx2;
     if denom.abs() < 1e-6 {
         return None;
     }
-    let (rx, ry) = (q0.0 - p0.0, q0.1 - p0.1);
+    let (rx, ry) = (q0.x - p0.x, q0.y - p0.y);
     let t = (rx * dy2 - ry * dx2) / denom;
     let u = (rx * dy1 - ry * dx1) / denom;
-    ((-0.01..=1.01).contains(&t) && (-0.01..=1.01).contains(&u))
-        .then_some(((p0.0 + t * dx1, p0.1 + t * dy1), false))
+    ((-0.01..=1.01).contains(&t) && (-0.01..=1.01).contains(&u)).then_some((
+        Pt {
+            x: p0.x + t * dx1,
+            y: p0.y + t * dy1,
+        },
+        false,
+    ))
 }
 
 fn hv_cross(h0: Pt, h1: Pt, v0: Pt, v1: Pt) -> Option<(Pt, bool)> {
-    let (hx_lo, hx_hi) = (h0.0.min(h1.0), h0.0.max(h1.0));
-    let (vy_lo, vy_hi) = (v0.1.min(v1.1), v0.1.max(v1.1));
-    let (vx, hy) = (v0.0, h0.1);
+    let (hx_lo, hx_hi) = (h0.x.min(h1.x), h0.x.max(h1.x));
+    let (vy_lo, vy_hi) = (v0.y.min(v1.y), v0.y.max(v1.y));
+    let (vx, hy) = (v0.x, h0.y);
     (hx_lo - 0.5 <= vx && vx <= hx_hi + 0.5 && vy_lo - 0.5 <= hy && hy <= vy_hi + 0.5)
-        .then_some(((vx, hy), true))
+        .then_some((Pt { x: vx, y: hy }, true))
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -342,7 +365,7 @@ impl Check<'_, '_> {
                 lines
                     .iter()
                     .filter(|(line, width)| {
-                        line.len().to_f64().unwrap_or_default() * width + 24.0 > one.rect.2
+                        line.len().to_f64().unwrap_or_default() * width + 24.0 > one.rect.w
                     })
                     .map(|(line, _)| Fault::WiderThanBox {
                         line: line.clone(),
@@ -352,7 +375,7 @@ impl Check<'_, '_> {
             let last = first_note(owner.is_some())
                 + 16.0 * (one.notes.len().to_f64().unwrap_or_default() - 1.0)
                 + 8.0;
-            if !one.notes.is_empty() && last > one.rect.3 {
+            if !one.notes.is_empty() && last > one.rect.h {
                 faults.push(Fault::NotesTaller(state.id.to_string()));
             }
         }
@@ -373,7 +396,10 @@ impl Check<'_, '_> {
             let frame = ltrb(group.rect);
             for member in group.members {
                 let inside = layout.rect_of(member).map(ltrb).is_some_and(|rect| {
-                    frame.0 <= rect.0 && rect.2 <= frame.2 && frame.1 <= rect.1 && rect.3 <= frame.3
+                    frame.left <= rect.left
+                        && rect.right <= frame.right
+                        && frame.top <= rect.top
+                        && rect.bottom <= frame.bottom
                 });
                 if !inside {
                     faults.push(Fault::OutsideGroup {
@@ -428,14 +454,14 @@ impl Check<'_, '_> {
 
     fn arrows_and_words(&self) -> Vec<Fault> {
         let drawn = &self.0.arrows;
-        let solid: Vec<(&str, Rect)> = self
+        let solid: Vec<(&str, Edges)> = self
             .0
             .layout
             .boxes
             .iter()
             .map(|one| (one.id, ltrb(one.rect)))
             .collect();
-        let labels: Vec<(&Arrow, Rect)> = drawn
+        let labels: Vec<(&Arrow, Edges)> = drawn
             .iter()
             .filter_map(|arrow| arrow.label.as_ref().map(|label| (arrow, label_box(label))))
             .collect();

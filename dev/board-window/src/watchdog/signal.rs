@@ -6,7 +6,11 @@ use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-type Key<'a> = (&'a str, &'a str);
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+struct Key<'a> {
+    table: &'a str,
+    key: &'a str,
+}
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Signal {
@@ -79,7 +83,10 @@ impl Signal {
         let mut order: Vec<Key> = vec![];
         let mut last: HashMap<Key, &Move> = HashMap::new();
         for m in moves.iter().filter(|m| !m.refused) {
-            let key: Key = (m.table.as_str(), m.key.as_str());
+            let key = Key {
+                table: m.table.as_str(),
+                key: m.key.as_str(),
+            };
             if last.insert(key, m).is_none() {
                 order.push(key);
             }
@@ -88,7 +95,10 @@ impl Signal {
             m.table == "pr"
                 && m.to == "in_review"
                 && last
-                    .get(&("pass", m.key.as_str()))
+                    .get(&Key {
+                        table: "pass",
+                        key: m.key.as_str(),
+                    })
                     .is_some_and(|pass| matches!(pass.to.as_str(), "queued" | "running" | "paused"))
         };
         let late = |m: &Move| {

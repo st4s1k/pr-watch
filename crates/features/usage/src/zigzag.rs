@@ -5,7 +5,11 @@ const IN_USE: f64 = 0.01;
 const STEP: f64 = 0.05;
 const ON: f64 = 1e-9;
 
-pub type Point = (f64, f64);
+#[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
+pub struct Point {
+    pub x: f64,
+    pub y: f64,
+}
 
 fn median(mut numbers: Vec<f64>) -> Option<f64> {
     numbers.sort_by(f64::total_cmp);
@@ -18,16 +22,19 @@ fn median(mut numbers: Vec<f64>) -> Option<f64> {
 }
 
 pub fn usual_pace(points: &[Point]) -> Option<f64> {
-    let steps: Vec<(f64, f64)> = points
+    let steps: Vec<Point> = points
         .windows(2)
-        .map(|pair| (pair[1].0 - pair[0].0, pair[1].1 - pair[0].1))
+        .map(|pair| Point {
+            x: pair[1].x - pair[0].x,
+            y: pair[1].y - pair[0].y,
+        })
         .collect();
-    let usual = median(steps.iter().map(|step| step.0).collect()).unwrap_or(0.0);
+    let usual = median(steps.iter().map(|step| step.x).collect()).unwrap_or(0.0);
     median(
         steps
             .iter()
-            .filter(|step| step.0 > usual / 2.0)
-            .map(|step| step.1 / (step.0 / HOUR))
+            .filter(|step| step.x > usual / 2.0)
+            .map(|step| step.y / (step.x / HOUR))
             .filter(|rate| *rate > IN_USE)
             .collect(),
     )
@@ -62,7 +69,7 @@ pub struct Zig {
 impl Zig {
     pub fn of(start: &Start, lines: &Lines) -> Zig {
         let k = start.rate / HOUR;
-        let (mut x, mut y) = start.at;
+        let (mut x, mut y) = (start.at.x, start.at.y);
         let (mut held, mut path, mut turns) = (start.held, vec![start.at], Vec::new());
         while x < 100.0 && y < lines.budget - ON {
             x = (x + STEP).min(100.0);
@@ -75,12 +82,12 @@ impl Zig {
                     if line >= y - ON {
                         y = line;
                         if Whole::of((x / STEP).round()) % 10 == 0 {
-                            path.push((x, y));
+                            path.push(Point { x, y });
                         }
                     }
                 } else if y <= (lines.go_on)(x) + ON {
                     held = false;
-                    path.push((x, y));
+                    path.push(Point { x, y });
                     turns.push((Turn::GoOn, x));
                 }
                 continue;
@@ -89,16 +96,16 @@ impl Zig {
             if x < lines.free_from && y >= (lines.pause)(x) - ON {
                 y = (lines.pause)(x);
                 held = true;
-                path.push((x, y));
+                path.push(Point { x, y });
                 turns.push((Turn::Pause, x));
             }
         }
         let out = if y >= lines.budget - ON {
-            path.push((x, lines.budget));
+            path.push(Point { x, y: lines.budget });
             Some(x)
         } else {
-            if path.last().is_some_and(|last| last.0 < x) {
-                path.push((x, y));
+            if path.last().is_some_and(|last| last.x < x) {
+                path.push(Point { x, y });
             }
             None
         };

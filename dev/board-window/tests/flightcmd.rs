@@ -1,4 +1,4 @@
-use prw_dev::cmds::toolsflight;
+use prw_dev::cmds::toolsflight::{self, Found};
 use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -62,11 +62,26 @@ fn an_item_named_by_its_start_takes_title_size_and_kind() {
     let found = toolsflight::find_item(
         "A small one.",
         &[
-            ("A small one. Part 2.".into(), "L".into(), "bug".into()),
-            ("A small one.".into(), "S".into(), "polish".into()),
+            Found {
+                title: "A small one. Part 2.".into(),
+                size: "L".into(),
+                kind: "bug".into(),
+            },
+            Found {
+                title: "A small one.".into(),
+                size: "S".into(),
+                kind: "polish".into(),
+            },
         ],
     );
-    assert_eq!(found, ("A small one.".into(), "S".into(), "polish".into()));
+    assert_eq!(
+        found,
+        Found {
+            title: "A small one.".into(),
+            size: "S".into(),
+            kind: "polish".into()
+        }
+    );
 }
 
 #[test]
@@ -130,7 +145,11 @@ fn each_stage_keeps_when_it_began_and_no_temp_file_stays() {
 
 fn after(old: &Value, words: &[&str], when: &str) -> Value {
     let args: Vec<String> = words.iter().map(std::string::ToString::to_string).collect();
-    let find = |start: &str| (start.to_string(), String::new(), String::new());
+    let find = |start: &str| Found {
+        title: start.to_string(),
+        size: String::new(),
+        kind: String::new(),
+    };
     match toolsflight::moved(
         old.as_object().cloned().unwrap_or_default(),
         &args,

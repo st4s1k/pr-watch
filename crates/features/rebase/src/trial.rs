@@ -17,7 +17,12 @@ use crate::turn::Turn;
 use crate::unsaved::Worktree;
 use crate::Error;
 
-type BaseFacts = (String, u32, String);
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct BaseFacts {
+    tip: String,
+    behind_by: u32,
+    forked: String,
+}
 
 pub struct Trial<'a> {
     pub state_dir: &'a StateDir,
@@ -55,10 +60,10 @@ impl Trial<'_> {
             Ok(Some((behind, conflicts, base_facts))) => {
                 picture.main_diff.behind_main = behind;
                 picture.main_diff.conflicts = conflicts;
-                if let Some((tip, behind_by, forked)) =
-                    base_facts.filter(|_| picture.tip.is_empty())
-                {
-                    (picture.tip, picture.behind_by, picture.forked) = (tip, behind_by, forked);
+                if let Some(facts) = base_facts.filter(|_| picture.tip.is_empty()) {
+                    picture.tip = facts.tip;
+                    picture.behind_by = facts.behind_by;
+                    picture.forked = facts.forked;
                 }
             }
             Ok(None) => {}
@@ -105,7 +110,11 @@ impl Trial<'_> {
         let tip = self.git.resolve(clone, base)?;
         let lacks = self.git.count(clone, head, base).ok()?;
         let forked = self.git.merge_base(clone, base, head).ok()?;
-        Some((short(&tip), lacks, short(&forked)))
+        Some(BaseFacts {
+            tip: short(&tip),
+            behind_by: lacks,
+            forked: short(&forked),
+        })
     }
 }
 

@@ -111,7 +111,7 @@ impl Preset<'_> {
             if problem.is_some() || !rules.is_array() {
                 add(
                     "rules",
-                    &problem.map_or_else(|| "rules: a list".into(), |(_, said)| said),
+                    &problem.map_or_else(|| "rules: a list".into(), |problem| problem.text),
                 );
             }
         }

@@ -103,7 +103,7 @@ impl OnBase {
         .run();
         let answer = match tried {
             Ok(answer) => answer,
-            Err((mark, why)) => {
+            Err(NotMoved { mark, why }) => {
                 if carry && said.as_deref() == Some(&mark) {
                     return OnBase::Stayed;
                 }
@@ -184,7 +184,13 @@ struct Try<'a> {
     carry: bool,
 }
 
-type Tried = Result<OnBase, (String, String)>;
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct NotMoved {
+    mark: String,
+    why: String,
+}
+
+type Tried = Result<OnBase, NotMoved>;
 
 impl Try<'_> {
     fn run(&self) -> Tried {
@@ -218,7 +224,12 @@ impl Try<'_> {
         if git.is_ancestor(self.folder, self.target, "HEAD") {
             return Ok(OnBase::Stayed);
         }
-        let not_moved = |why: String| Err((sha.clone(), why));
+        let not_moved = |why: String| {
+            Err(NotMoved {
+                mark: sha.clone(),
+                why,
+            })
+        };
         if git.rebasing(self.folder) {
             return not_moved("A rebase is open in it. Finish it or abort it".into());
         }
@@ -303,8 +314,11 @@ impl Try<'_> {
     }
 }
 
-fn fail(why: &str) -> (String, String) {
-    (why.to_string(), why.to_string())
+fn fail(why: &str) -> NotMoved {
+    NotMoved {
+        mark: why.to_string(),
+        why: why.to_string(),
+    }
 }
 
 #[cfg(test)]

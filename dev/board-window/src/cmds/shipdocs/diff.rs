@@ -3,7 +3,12 @@ use std::collections::BTreeSet;
 use std::path::Path;
 use std::process::Command;
 
-pub type Added = (String, usize, String);
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Added {
+    pub name: String,
+    pub line: usize,
+    pub text: String,
+}
 
 const LOOKS: &str = "tests/looks/";
 
@@ -39,7 +44,11 @@ impl Diff {
             if let Some(start) = regex!(r"^@@ -[0-9]+(?:,[0-9]+)? \+([0-9]+)").captures(line) {
                 number = Some(start[1].parse::<usize>().unwrap_or(0));
             } else if let (Some(n), Some(text)) = (number, line.strip_prefix('+')) {
-                found.push((name.to_string(), n, text.to_string()));
+                found.push(Added {
+                    name: name.to_string(),
+                    line: n,
+                    text: text.to_string(),
+                });
                 number = Some(n + 1);
             }
         }
@@ -106,7 +115,11 @@ impl Diff {
                 Self::text_lines(&wt.join(&name))
                     .into_iter()
                     .enumerate()
-                    .map(|(i, text)| (name.clone(), i + 1, text)),
+                    .map(|(i, text)| Added {
+                        name: name.clone(),
+                        line: i + 1,
+                        text,
+                    }),
             );
         }
         let touched = Self::names(&Self::git(

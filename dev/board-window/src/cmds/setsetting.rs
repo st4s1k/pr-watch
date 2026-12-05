@@ -189,7 +189,7 @@ impl SetSetting {
             return Err(Self::wrong());
         };
         if !["plan", "build", "review"].contains(&stage)
-            || !by_size_defaults(stage).iter().any(|(s, ..)| *s == size)
+            || !by_size_defaults(stage).iter().any(|row| row.size == size)
             || !["model", "effort"].contains(&part)
         {
             return Err(Self::wrong());

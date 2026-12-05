@@ -415,8 +415,8 @@ fn shape(raw: &Value, git: Option<&dyn Git>) -> (Errors, Value) {
     let (groups, rules, problem) = Rows::review_rules(&form.raw);
     form.clean.insert("groups".into(), groups);
     form.clean.insert("rules".into(), rules);
-    if let Some((field, text)) = problem {
-        form.errors.insert(field, json!(text));
+    if let Some(problem) = problem {
+        form.errors.insert(problem.field, json!(problem.text));
     }
     form.hours(&top);
     let after = form.number("after_hours_interval", &form.raw.clone(), &top);

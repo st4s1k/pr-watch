@@ -233,7 +233,8 @@ impl OrdersTable {
                     continue;
                 }
                 let owner = format!("{lane_name} {stage_name}");
-                for (size, ..) in by_size_defaults(stage_name) {
+                for default in by_size_defaults(stage_name) {
+                    let size = default.size;
                     let cells = lane.cells(&s.by_size, stage_name, size);
                     let row = cells
                         .iter()

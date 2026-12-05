@@ -1,3 +1,4 @@
+use super::shipping::ShipRun;
 use crate::error::IoAt;
 use crate::Error;
 use std::collections::{HashMap, HashSet};
@@ -200,10 +201,7 @@ pub fn sessions_in<S: BuildHasher>(
         .collect()
 }
 
-pub fn ship_run<S: BuildHasher>(
-    table: &[Proc],
-    pids: &HashSet<String, S>,
-) -> Option<(String, u64, String)> {
+pub fn ship_run<S: BuildHasher>(table: &[Proc], pids: &HashSet<String, S>) -> Option<ShipRun> {
     for p in table.iter().filter(|p| pids.contains(&p.pid)) {
         let Some((_, tail)) = p.command.split_once("prw-dev run ship ") else {
             continue;
@@ -212,7 +210,11 @@ pub fn ship_run<S: BuildHasher>(
         if (7..=40).contains(&sha.len())
             && !tail[sha.len()..].starts_with(|c: char| c.is_alphanumeric() || c == '_')
         {
-            return Some((sha, p.secs, p.pid.clone()));
+            return Some(ShipRun {
+                sha,
+                secs: p.secs,
+                pid: p.pid.clone(),
+            });
         }
     }
     None

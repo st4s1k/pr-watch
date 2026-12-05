@@ -31,10 +31,11 @@ impl Refusal {
         added.sort();
         let lines: Vec<String> = added
             .iter()
-            .filter(|(name, _, text)| {
-                !name.starts_with(VENDOR) && regex!(r"(?i)cursor\s*:\s*pointer").is_match(text)
+            .filter(|one| {
+                !one.name.starts_with(VENDOR)
+                    && regex!(r"(?i)cursor\s*:\s*pointer").is_match(&one.text)
             })
-            .map(|(name, number, text)| format!("{name}:{number}: {}", text.trim()))
+            .map(|one| format!("{}:{}: {}", one.name, one.line, one.text.trim()))
             .collect();
         (!lines.is_empty()).then(|| format!("{HAND_RULES}{}", lines.join("\n  ")))
     }

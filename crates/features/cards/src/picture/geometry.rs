@@ -3,8 +3,28 @@ use std::fmt::Write;
 
 use prw_core::html::Html;
 
-pub type Pt = (f64, f64);
-pub type Rect = (f64, f64, f64, f64);
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Pt {
+    pub x: f64,
+    pub y: f64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Rect {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
+#[cfg(test)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Edges {
+    pub left: f64,
+    pub top: f64,
+    pub right: f64,
+    pub bottom: f64,
+}
 
 pub const GAP: f64 = 7.0;
 #[cfg(test)]
@@ -24,11 +44,11 @@ pub struct Label {
 
 impl Label {
     pub fn scene(&self) -> serde_json::Value {
-        serde_json::json!({"x": self.at.0, "y": self.at.1, "anchor": self.anchor, "lines": self.lines, "rotated": self.rotated})
+        serde_json::json!({"x": self.at.x, "y": self.at.y, "anchor": self.anchor, "lines": self.lines, "rotated": self.rotated})
     }
 
     pub fn draw(&self, out: &mut String) {
-        let (x, y) = self.at;
+        let Pt { x, y } = self.at;
         let turn = if self.rotated {
             format!(" transform=\"rotate(90 {} {})\"", num(x), num(y))
         } else {
@@ -74,11 +94,14 @@ fn overlap(a1: f64, a2: f64, b1: f64, b2: f64) -> Option<f64> {
 }
 
 pub fn center(rect: Rect) -> Pt {
-    (rect.0 + rect.2 / 2.0, rect.1 + rect.3 / 2.0)
+    Pt {
+        x: rect.x + rect.w / 2.0,
+        y: rect.y + rect.h / 2.0,
+    }
 }
 
 pub fn clip(rect: Rect, inside: Pt, outside: Pt) -> Pt {
-    let (dx, dy) = (outside.0 - inside.0, outside.1 - inside.1);
+    let (dx, dy) = (outside.x - inside.x, outside.y - inside.y);
     let step = |edge_high: f64, edge_low: f64, from: f64, d: f64| {
         if d == 0.0 {
             1e9
@@ -86,29 +109,32 @@ pub fn clip(rect: Rect, inside: Pt, outside: Pt) -> Pt {
             (if d > 0.0 { edge_high } else { edge_low } - from) / d
         }
     };
-    let t = step(rect.0 + rect.2, rect.0, inside.0, dx).min(step(
-        rect.1 + rect.3,
-        rect.1,
-        inside.1,
+    let t = step(rect.x + rect.w, rect.x, inside.x, dx).min(step(
+        rect.y + rect.h,
+        rect.y,
+        inside.y,
         dy,
     ));
-    (inside.0 + dx * t, inside.1 + dy * t)
+    Pt {
+        x: inside.x + dx * t,
+        y: inside.y + dy * t,
+    }
 }
 
 pub fn toward(a: Pt, b: Pt, distance: f64) -> Pt {
-    let length = ((b.0 - a.0).powi(2) + (b.1 - a.1).powi(2)).sqrt().max(1.0);
-    (
-        a.0 + (b.0 - a.0) / length * distance,
-        a.1 + (b.1 - a.1) / length * distance,
-    )
+    let length = ((b.x - a.x).powi(2) + (b.y - a.y).powi(2)).sqrt().max(1.0);
+    Pt {
+        x: a.x + (b.x - a.x) / length * distance,
+        y: a.y + (b.y - a.y) / length * distance,
+    }
 }
 
 pub fn side(a: Rect, b: Rect) -> i32 {
-    if overlap(a.0, a.0 + a.2, b.0, b.0 + b.2).is_some() {
-        return if a.1 < b.1 { 1 } else { -1 };
+    if overlap(a.x, a.x + a.w, b.x, b.x + b.w).is_some() {
+        return if a.y < b.y { 1 } else { -1 };
     }
-    if overlap(a.1, a.1 + a.3, b.1, b.1 + b.3).is_some() {
-        return if a.0 < b.0 { -1 } else { 1 };
+    if overlap(a.y, a.y + a.h, b.y, b.y + b.h).is_some() {
+        return if a.x < b.x { -1 } else { 1 };
     }
     1
 }
@@ -119,31 +145,42 @@ pub fn straight(a: Rect, b: Rect, sign: i32, paired: bool) -> Vec<Pt> {
     } else {
         0.0
     };
-    if let Some(across) = overlap(a.0, a.0 + a.2, b.0, b.0 + b.2) {
-        let (start, end) = if a.1 < b.1 {
-            (a.1 + a.3, b.1)
+    if let Some(across) = overlap(a.x, a.x + a.w, b.x, b.x + b.w) {
+        let (start, end) = if a.y < b.y {
+            (a.y + a.h, b.y)
         } else {
-            (a.1, b.1 + b.3)
+            (a.y, b.y + b.h)
         };
-        return vec![(across + shift, start), (across + shift, end)];
+        let x = across + shift;
+        return vec![Pt { x, y: start }, Pt { x, y: end }];
     }
-    if let Some(along) = overlap(a.1, a.1 + a.3, b.1, b.1 + b.3) {
-        let (start, end) = if a.0 < b.0 {
-            (a.0 + a.2, b.0)
+    if let Some(along) = overlap(a.y, a.y + a.h, b.y, b.y + b.h) {
+        let (start, end) = if a.x < b.x {
+            (a.x + a.w, b.x)
         } else {
-            (a.0, b.0 + b.2)
+            (a.x, b.x + b.w)
         };
-        return vec![(start, along + shift), (end, along + shift)];
+        let y = along + shift;
+        return vec![Pt { x: start, y }, Pt { x: end, y }];
     }
     let (ca, cb) = (center(a), center(b));
-    let length = ((cb.0 - ca.0).powi(2) + (cb.1 - ca.1).powi(2))
+    let length = ((cb.x - ca.x).powi(2) + (cb.y - ca.y).powi(2))
         .sqrt()
         .max(1.0);
     let (nx, ny) = (
-        (cb.1 - ca.1) / length * shift,
-        -(cb.0 - ca.0) / length * shift,
+        (cb.y - ca.y) / length * shift,
+        -(cb.x - ca.x) / length * shift,
     );
-    let (ca, cb) = ((ca.0 + nx, ca.1 + ny), (cb.0 + nx, cb.1 + ny));
+    let (ca, cb) = (
+        Pt {
+            x: ca.x + nx,
+            y: ca.y + ny,
+        },
+        Pt {
+            x: cb.x + nx,
+            y: cb.y + ny,
+        },
+    );
     vec![clip(a, ca, cb), clip(b, cb, ca)]
 }
 
@@ -165,18 +202,21 @@ pub fn label(points: &[Pt], words: &str, sign: Option<i32>, routed: bool) -> Opt
     if words.is_empty() {
         return None;
     }
-    let run = |(a, b): (Pt, Pt)| (b.0 - a.0).abs() + (b.1 - a.1).abs();
+    let run = |(a, b): (Pt, Pt)| (b.x - a.x).abs() + (b.y - a.y).abs();
     let (p1, p2) = points
         .iter()
         .zip(points.iter().skip(1))
         .map(|(a, b)| (*a, *b))
         .reduce(|best, one| if run(one) > run(best) { one } else { best })?;
-    let (mx, my) = (f64::midpoint(p1.0, p2.0), f64::midpoint(p1.1, p2.1));
+    let (mx, my) = (f64::midpoint(p1.x, p2.x), f64::midpoint(p1.y, p2.y));
     let toward_sign = f64::from(sign.unwrap_or(1));
-    if (p1.0 - p2.0).abs() < 1.0 {
+    if (p1.x - p2.x).abs() < 1.0 {
         if routed {
             return Some(Label {
-                at: (mx + 14.0 * toward_sign, my),
+                at: Pt {
+                    x: mx + 14.0 * toward_sign,
+                    y: my,
+                },
                 anchor: "middle",
                 lines: vec![words.to_string()],
                 rotated: true,
@@ -185,33 +225,39 @@ pub fn label(points: &[Pt], words: &str, sign: Option<i32>, routed: bool) -> Opt
         let lines = wrap(words);
         let right = sign.unwrap_or(1) > 0;
         return Some(Label {
-            at: (
-                mx + toward_sign.signum() * 7.0,
-                my - (lines.len().to_f64().unwrap_or_default() - 1.0) * LINE / 2.0 + 4.0,
-            ),
+            at: Pt {
+                x: mx + toward_sign.signum() * 7.0,
+                y: my - (lines.len().to_f64().unwrap_or_default() - 1.0) * LINE / 2.0 + 4.0,
+            },
             anchor: if right { "start" } else { "end" },
             lines,
             rotated: false,
         });
     }
-    if (p1.1 - p2.1).abs() < 1.0 {
+    if (p1.y - p2.y).abs() < 1.0 {
         let below = sign.is_some_and(|sign| sign > 0);
         return Some(Label {
-            at: (mx, my + if below { 15.0 } else { -6.0 }),
+            at: Pt {
+                x: mx,
+                y: my + if below { 15.0 } else { -6.0 },
+            },
             anchor: "middle",
             lines: vec![words.to_string()],
             rotated: false,
         });
     }
-    let length = ((p2.0 - p1.0).powi(2) + (p2.1 - p1.1).powi(2))
+    let length = ((p2.x - p1.x).powi(2) + (p2.y - p1.y).powi(2))
         .sqrt()
         .max(1.0);
     let (nx, ny) = (
-        (p2.1 - p1.1) / length * toward_sign,
-        -(p2.0 - p1.0) / length * toward_sign,
+        (p2.y - p1.y) / length * toward_sign,
+        -(p2.x - p1.x) / length * toward_sign,
     );
     Some(Label {
-        at: (mx + nx * 10.0, my + ny * 10.0 + 4.0),
+        at: Pt {
+            x: mx + nx * 10.0,
+            y: my + ny * 10.0 + 4.0,
+        },
         anchor: if nx >= 0.0 { "start" } else { "end" },
         lines: wrap(words),
         rotated: false,
@@ -219,12 +265,17 @@ pub fn label(points: &[Pt], words: &str, sign: Option<i32>, routed: bool) -> Opt
 }
 
 #[cfg(test)]
-pub fn label_box(label: &Label) -> Rect {
+pub fn label_box(label: &Label) -> Edges {
     let width = label.lines.iter().map(String::len).max().unwrap_or(0);
     let width = width.to_f64().unwrap_or_default() * LABEL_CHAR;
-    let (x, y) = label.at;
+    let Pt { x, y } = label.at;
     if label.rotated {
-        return (x - 8.0, y - width / 2.0, x + 8.0, y + width / 2.0);
+        return Edges {
+            left: x - 8.0,
+            top: y - width / 2.0,
+            right: x + 8.0,
+            bottom: y + width / 2.0,
+        };
     }
     let height = (label.lines.len().to_f64().unwrap_or_default() - 1.0) * LINE + 13.0;
     let left = match label.anchor {
@@ -232,5 +283,10 @@ pub fn label_box(label: &Label) -> Rect {
         "end" => x - width,
         _ => x,
     };
-    (left, y - 10.0, left + width, y - 10.0 + height)
+    Edges {
+        left,
+        top: y - 10.0,
+        right: left + width,
+        bottom: y - 10.0 + height,
+    }
 }

@@ -26,7 +26,7 @@ impl Arrow {
             .map(|(from, to)| format!("{part}:{}>{}", from.map(word).unwrap_or_default(), word(to)))
             .collect();
         serde_json::json!({
-            "points": self.points.iter().map(|(x, y)| [x, y]).collect::<Vec<_>>(), "moves": moves,
+            "points": self.points.iter().map(|point| [point.x, point.y]).collect::<Vec<_>>(), "moves": moves,
             "label": self.label.as_ref().map(Label::scene),
         })
     }
@@ -35,7 +35,7 @@ impl Arrow {
         let path: Vec<String> = self
             .points
             .iter()
-            .map(|(x, y)| format!("{} {}", num(*x), num(*y)))
+            .map(|point| format!("{} {}", num(point.x), num(point.y)))
             .collect();
         let word = |id: &str| {
             table

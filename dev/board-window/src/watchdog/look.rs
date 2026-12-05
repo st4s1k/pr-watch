@@ -10,6 +10,7 @@ use crate::reader::hang::{self, Note, Running, Step};
 use crate::reader::jobs::{suite_minutes, walk};
 use crate::reader::lanes::{stamp_at, text};
 use crate::reader::procs::{self, Proc};
+use crate::reader::shipping::ShipRun;
 use jiff::Timestamp;
 use num_traits::ToPrimitive;
 use regex::Regex;
@@ -267,7 +268,7 @@ impl<'a> Look<'a> {
     }
 
     fn ship_now(&self, lane: &Lane) -> Option<(String, String, Running)> {
-        let (sha, secs, pid) =
+        let ShipRun { sha, secs, pid } =
             procs::ship_run(self.table, &self.tree).filter(|_| lane.key != "tools")?;
         let start = hang::since(self.now, secs);
         let r = hang::ship_stage(self.lines, start, &hang::usuals(self.lines, self.log))?;

@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Named fields replace same-type tuples
+
+- **Changed** Nothing changes for you. 23 type aliases of same-type tuples became structs with named fields. A swap of two
+  fields is now a compile error.
+- **Added** A code check refuses a new type alias of a tuple with two or more fields of one type.
+
 ### A merged PR lists the steps left to check by hand
 
 - **Added** A merged PR of yours shows "Left for you · 3 steps" under its line when its description lists steps to

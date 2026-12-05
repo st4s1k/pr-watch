@@ -151,7 +151,13 @@ impl Holds {
     }
 }
 
-type Paused = BTreeMap<String, (String, String)>;
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct PausedBy {
+    since: String,
+    file: String,
+}
+
+type Paused = BTreeMap<String, PausedBy>;
 
 fn paused(kept: &mut Kept, state: &Path, moved: bool, bad: &mut Vec<String>) -> Paused {
     let mut paused = Paused::new();
@@ -163,7 +169,13 @@ fn paused(kept: &mut Kept, state: &Path, moved: bool, bad: &mut Vec<String>) -> 
                 for (k, v) in record(json.get("paused")) {
                     match v.as_str() {
                         Some(v) => {
-                            paused.insert(k, (v.to_string(), "state/holds.json".into()));
+                            paused.insert(
+                                k,
+                                PausedBy {
+                                    since: v.to_string(),
+                                    file: "state/holds.json".into(),
+                                },
+                            );
                         }
                         None => bad.push(format!("state/holds.json: paused {k} {v} is not a time")),
                     }
@@ -172,16 +184,18 @@ fn paused(kept: &mut Kept, state: &Path, moved: bool, bad: &mut Vec<String>) -> 
         }
     }
     if let Some(t) = text("PAUSED") {
-        paused
-            .entry(ALL.into())
-            .or_insert((t.trim().into(), "state/PAUSED".into()));
+        paused.entry(ALL.into()).or_insert(PausedBy {
+            since: t.trim().into(),
+            file: "state/PAUSED".into(),
+        });
     }
     for (id, name) in PAUSE_ROWS {
         let file = format!("PAUSED-{}", if moved { id } else { name });
         if let Some(t) = text(&file) {
-            paused
-                .entry(id.into())
-                .or_insert((t.trim().into(), format!("state/{file}")));
+            paused.entry(id.into()).or_insert(PausedBy {
+                since: t.trim().into(),
+                file: format!("state/{file}"),
+            });
         }
     }
     paused
@@ -192,7 +206,7 @@ pub(crate) fn tools_paused_at(kept: &mut Kept, state: &Path) -> Option<jiff::Tim
     let held = paused(kept, state, moved, &mut vec![]);
     [ALL, "tools"]
         .iter()
-        .filter_map(|id| iso(&held.get(*id)?.0))
+        .filter_map(|id| iso(&held.get(*id)?.since))
         .min()
 }
 
@@ -213,7 +227,8 @@ fn day_and_hm(stamp: &str, now: &jiff::Zoned) -> String {
     }
 }
 
-fn since((value, file): &(String, String), now: &jiff::Zoned) -> Result<String, Error> {
+fn since(paused: &PausedBy, now: &jiff::Zoned) -> Result<String, Error> {
+    let PausedBy { since: value, file } = paused;
     if value.is_empty() {
         return Ok(now.strftime("%H:%M").to_string());
     }

@@ -24,6 +24,8 @@ and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
 - The item's text is the spec: its Where, its Fix steps, its Test.
 - Code reads like the code around it: its naming, its idiom. It carries no comments, neither `//` nor `///` (DECISIONS "The code carries no comments", 2026-11-24). A file holds one type with all its
   impls; over about 800 lines it splits by type (DECISIONS "The code is types with methods", 2026-11-13). Shared tokens for sizes and colours, shared components (`crates/ui`), no raw values.
+- A tuple with two or more fields of the same type is a struct with named fields, so a swap does not compile (2026-12-05).
+  The code check refuses a new type alias of such a tuple.
 - The code is a joy to read: types with methods, one job per module, each change in the place that already owns that
   job (DECISIONS "The code is types with methods"). A new side door, a widened guard or a relay to another session is
   a workaround: stop and say which owner should do it (the maintainer, 2026-11-09).

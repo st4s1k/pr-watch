@@ -5,7 +5,7 @@ use prw_core::table::TableDef;
 use serde_json::{json, Value};
 
 use super::arrows::Arrows;
-use super::geometry::num;
+use super::geometry::{num, Rect};
 use super::layout::Layout;
 
 const SCOPE: &str = ".smap svg";
@@ -69,13 +69,18 @@ impl<'a> Map<'a> {
     }
 
     pub fn scene(&self) -> Value {
-        let (left, top, width, height) = self.layout.view;
+        let Rect {
+            x: left,
+            y: top,
+            w: width,
+            h: height,
+        } = self.layout.view;
         let groups: Vec<Value> = self
             .layout
             .groups
             .iter()
             .map(|group| {
-                let (x, y, w, h) = group.rect;
+                let Rect { x, y, w, h } = group.rect;
                 json!({"name": group.name, "x": x, "y": y, "w": w, "h": h})
             })
             .collect();
@@ -83,7 +88,7 @@ impl<'a> Map<'a> {
             .layout
             .starts
             .iter()
-            .map(|(_, (x, y))| json!([x, y]))
+            .map(|(_, at)| json!([at.x, at.y]))
             .collect();
         let boxes: Vec<Value> = self
             .layout
@@ -101,7 +106,12 @@ impl<'a> Map<'a> {
     }
 
     pub fn svg(&self) -> String {
-        let (left, top, width, height) = self.layout.view;
+        let Rect {
+            x: left,
+            y: top,
+            w: width,
+            h: height,
+        } = self.layout.view;
         let mut out = format!(
             "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{} {} {} {}\" width=\"{}\" height=\"{}\" role=\"img\" aria-label=\"{}\">\
              <defs><marker id=\"a\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" \
@@ -111,19 +121,19 @@ impl<'a> Map<'a> {
             num(left), num(top), num(width), num(height)
         );
         for group in self.layout.groups {
-            let (x, y, w, h) = group.rect;
+            let Rect { x, y, w, h } = group.rect;
             let _ = write!(
                 out,
                 "<rect class=\"grp\" x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" rx=\"14\"/><text class=\"gl\" x=\"{}\" y=\"{}\">{}</text>",
                 num(x), num(y), num(w), num(h), num(x), num(y - 8.0), Html::escape(group.name)
             );
         }
-        for (_, (x, y)) in self.layout.starts {
+        for (_, at) in self.layout.starts {
             let _ = write!(
                 out,
                 "<circle class=\"dot\" cx=\"{}\" cy=\"{}\" r=\"5\"/>",
-                num(*x),
-                num(*y)
+                num(at.x),
+                num(at.y)
             );
         }
         for arrow in self.arrows.iter() {

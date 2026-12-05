@@ -480,7 +480,7 @@ mod code_shape {
         }
     }
 
-    fn is_ident(byte: u8) -> bool {
+    pub(crate) fn is_ident(byte: u8) -> bool {
         byte.is_ascii_alphanumeric() || byte == b'_'
     }
 
@@ -568,13 +568,13 @@ mod code_shape {
     }
 
     #[derive(Clone, Copy, PartialEq)]
-    enum Block {
+    pub(crate) enum Block {
         Impl,
         Module,
         Other,
     }
 
-    fn block_of(header: &str) -> Block {
+    pub(crate) fn block_of(header: &str) -> Block {
         let first = header
             .split(|c: char| !(c.is_alphanumeric() || c == '_'))
             .find(|w| {
@@ -603,25 +603,25 @@ mod code_shape {
         pub allow_lines: Vec<String>,
     }
 
-    fn starts_word(b: &[u8], i: usize, word: &str) -> bool {
+    pub(crate) fn starts_word(b: &[u8], i: usize, word: &str) -> bool {
         b[i..].starts_with(word.as_bytes())
             && (i == 0 || !is_ident(b[i - 1]))
             && b.get(i + word.len()).is_some_and(u8::is_ascii_whitespace)
     }
 
-    fn skip_space(b: &[u8], mut i: usize) -> usize {
+    pub(crate) fn skip_space(b: &[u8], mut i: usize) -> usize {
         while i < b.len() && b[i].is_ascii_whitespace() {
             i += 1;
         }
         i
     }
 
-    fn ident_at(b: &[u8], i: usize) -> &str {
+    pub(crate) fn ident_at(b: &[u8], i: usize) -> &str {
         let end = (i..b.len()).find(|k| !is_ident(b[*k])).unwrap_or(b.len());
         std::str::from_utf8(&b[i..end]).unwrap_or("")
     }
 
-    fn parens(b: &[u8], open: usize) -> (&str, usize) {
+    pub(crate) fn parens(b: &[u8], open: usize) -> (&str, usize) {
         let mut depth = 0;
         for k in open..b.len() {
             match b[k] {
@@ -638,7 +638,7 @@ mod code_shape {
         ("", b.len())
     }
 
-    fn top_level_split(text: &str, sep: u8) -> Vec<&str> {
+    pub(crate) fn top_level_split(text: &str, sep: u8) -> Vec<&str> {
         let b = text.as_bytes();
         let (mut depth, mut from, mut parts) = (0i32, 0, Vec::new());
         for k in 0..b.len() {
@@ -1071,6 +1071,141 @@ const C: char = '/';
             "{} comment(s):\n{}\nDelete each one (DECISIONS \"The code carries no comments\").",
             found.len(),
             found.join("\n")
+        );
+    }
+}
+
+mod code_tuple_aliases {
+    use super::code_shape::{
+        block_of, board_sources, code, ident_at, is_ident, parens, skip_space, sources,
+        starts_word, top_level_split, Block,
+    };
+
+    fn same_type_tuples(file: &str, text: &str) -> Vec<String> {
+        let code = code(text);
+        let b = code.as_bytes();
+        let (mut found, mut stack, mut head) = (Vec::new(), Vec::new(), 0);
+        for i in 0..b.len() {
+            match b[i] {
+                b'{' => {
+                    stack.push(block_of(&code[head..i]));
+                    head = i + 1;
+                }
+                b'}' => {
+                    stack.pop();
+                    head = i + 1;
+                }
+                b';' => head = i + 1,
+                _ if starts_word(b, i, "type") && !stack.contains(&Block::Impl) => {
+                    let name_at = skip_space(b, i + 4);
+                    let name = ident_at(b, name_at);
+                    let eq = skip_space(b, generics_end(b, name_at + name.len()));
+                    if b.get(eq) != Some(&b'=') {
+                        continue;
+                    }
+                    let end = alias_end(b, eq);
+                    if tuples_in(&b[eq..end]).any(|inside| has_equal_parts(&inside)) {
+                        found.push(format!("{file} {name}"));
+                    }
+                }
+                _ => {}
+            }
+        }
+        found
+    }
+
+    fn generics_end(b: &[u8], at: usize) -> usize {
+        if b.get(at) != Some(&b'<') {
+            return at;
+        }
+        let mut depth = 0;
+        for (k, byte) in b.iter().enumerate().skip(at) {
+            match byte {
+                b'<' => depth += 1,
+                b'>' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        return k + 1;
+                    }
+                }
+                _ => {}
+            }
+        }
+        b.len()
+    }
+
+    fn alias_end(b: &[u8], from: usize) -> usize {
+        let mut depth = 0;
+        for (k, byte) in b.iter().enumerate().skip(from) {
+            match byte {
+                b'(' | b'[' | b'{' => depth += 1,
+                b')' | b']' | b'}' => depth -= 1,
+                b';' if depth == 0 => return k,
+                _ => {}
+            }
+        }
+        b.len()
+    }
+
+    fn tuples_in(b: &[u8]) -> impl Iterator<Item = String> + '_ {
+        (0..b.len())
+            .filter(|k| b[*k] == b'(' && (*k == 0 || !is_ident(b[*k - 1])))
+            .map(|k| parens(b, k).0.to_string())
+    }
+
+    fn has_equal_parts(inside: &str) -> bool {
+        let parts: Vec<&str> = top_level_split(inside, b',')
+            .into_iter()
+            .map(str::trim)
+            .filter(|part| !part.is_empty())
+            .collect();
+        parts
+            .iter()
+            .enumerate()
+            .any(|(at, part)| parts[..at].contains(part))
+    }
+
+    const PLANTED: &str = "type A = (String, String);
+type B = Result<u8, (u8, String)>;
+type C = BTreeMap<String, (String, String)>;
+type D = Box<dyn Fn(&str, &str)>;
+type E = Box<dyn FnMut() -> (bool, bool)>;
+type F = (
+    u32,
+    u32,
+);
+impl X { type Target = (u8, u8); }
+";
+
+    const LEFT: [&str; 5] = [
+        "crates/core/src/table.rs Move",
+        "crates/features/settings/src/table.rs Choices",
+        "crates/features/settings/src/effective.rs Grid",
+        "dev/board-window/src/control/worker.rs LaneRow",
+        "dev/board-window/src/runners.rs NowRow",
+    ];
+
+    #[test]
+    fn a_planted_same_type_tuple_alias_is_found() {
+        assert_eq!(
+            same_type_tuples("x.rs", PLANTED),
+            ["x.rs A", "x.rs C", "x.rs E", "x.rs F"]
+        );
+    }
+
+    #[test]
+    fn no_new_alias_is_a_tuple_of_one_type() {
+        let mut found: Vec<String> = sources()
+            .into_iter()
+            .chain(board_sources())
+            .flat_map(|(_, path, text)| same_type_tuples(&path, &text))
+            .collect();
+        found.sort();
+        let mut left: Vec<String> = LEFT.iter().map(ToString::to_string).collect();
+        left.sort();
+        assert_eq!(
+            found, left,
+            "Make it a struct with named fields (BUILDING.md, How to build); a fixed one leaves LEFT"
         );
     }
 }

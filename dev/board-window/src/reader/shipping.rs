@@ -111,14 +111,19 @@ pub(crate) fn title(subject: &str) -> String {
         .to_string()
 }
 
-pub type ShipRun = (String, u64, String);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ShipRun {
+    pub sha: String,
+    pub secs: u64,
+    pub pid: String,
+}
 
 fn checking(kept: &mut Kept, repo: &Path, run: &ShipRun) -> Result<Ship, Error> {
-    let subject = subject_of(kept, repo, &run.0, "git log of the commit being shipped")?;
-    let commit = run.0.chars().take(7).collect();
+    let subject = subject_of(kept, repo, &run.sha, "git log of the commit being shipped")?;
+    let commit = run.sha.chars().take(7).collect();
     Ok(Ship {
         step: "scripts".into(),
-        secs: Some(run.1),
+        secs: Some(run.secs),
         ..Ship::begun(commit, title(&subject), StageState::Running)
     })
 }
@@ -267,7 +272,7 @@ pub fn read(
 ) -> Result<Option<Ship>, Error> {
     let checked = lines.iter().rposition(|l| CHECKED.is_match(l));
     if let Some(run) = run {
-        let began = now.as_millisecond() - i64::try_from(run.1).unwrap_or(0) * 1000;
+        let began = now.as_millisecond() - i64::try_from(run.secs).unwrap_or(0) * 1000;
         let older = |i: usize| {
             stamp_at(&lines[i]).map_or(0, jiff::Timestamp::as_millisecond)
                 < began.div_euclid(60_000) * 60_000
@@ -298,7 +303,7 @@ pub fn read(
     };
     let mut ship = Ship {
         checked: checked_line.to_string(),
-        secs: run.map(|r| r.1),
+        secs: run.map(|r| r.secs),
         wait,
         ..Ship::begun(sha.clone(), title(&subject), check)
     };

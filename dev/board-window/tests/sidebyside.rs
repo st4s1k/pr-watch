@@ -2,7 +2,7 @@ use fancy_regex::Regex;
 use num_traits::ToPrimitive;
 use prw_dev::cmds::sidebyside::{draw, parse, World};
 use prw_dev::error::Error;
-use prw_dev::pictures::neutral::Neutral;
+use prw_dev::pictures::neutral::{Neutral, Pair};
 use prw_dev::pictures::pngdpi::PngDpi;
 use prw_dev::pictures::realwords::RealWords;
 use serde_json::json;
@@ -136,7 +136,10 @@ fn call(
     draw(
         &options,
         &World {
-            pairs: vec![("Bruno".to_string(), "Lena".to_string())],
+            pairs: vec![Pair {
+                real: "Bruno".to_string(),
+                neutral: "Lena".to_string(),
+            }],
             shoot: &shot,
             swift: &swift,
         },
@@ -195,8 +198,14 @@ fn a_failed_shot_keeps_the_earlier_picture_and_leaves_no_files() {
 #[test]
 fn swap_and_pattern_catch_a_real_word_whole_or_as_a_camelcase_part() {
     let pairs = vec![
-        ("invoice".to_string(), "Ledger".to_string()),
-        ("orders".to_string(), "Jobs".to_string()),
+        Pair {
+            real: "invoice".to_string(),
+            neutral: "Ledger".to_string(),
+        },
+        Pair {
+            real: "orders".to_string(),
+            neutral: "Jobs".to_string(),
+        },
     ];
     assert_eq!(
         Neutral::swap(

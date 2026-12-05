@@ -9,7 +9,12 @@ pub const STAGES: [&str; 5] = ["build", "check", "merge", "live", "done"];
 pub const USAGE: &str = "tools-flight <stage> [--item TITLE] [--note WORDS] [--link URL] [--branch NAME] [--by hand|runner] [--if STAGE]";
 const SESSION: &str = "building";
 
-pub type Found = (String, String, String);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Found {
+    pub title: String,
+    pub size: String,
+    pub kind: String,
+}
 
 #[derive(Debug, PartialEq)]
 pub enum Moved {
@@ -45,10 +50,13 @@ fn truthy(v: Option<&Value>) -> bool {
 
 pub fn find_item(start: &str, items: &[Found]) -> Found {
     let want = no_dots(start);
-    let whole = items.iter().find(|(t, _, _)| no_dots(t) == want);
-    let any = whole.or_else(|| items.iter().find(|(t, _, _)| t.starts_with(want)));
-    any.cloned()
-        .unwrap_or_else(|| (start.to_string(), String::new(), String::new()))
+    let whole = items.iter().find(|one| no_dots(&one.title) == want);
+    let any = whole.or_else(|| items.iter().find(|one| one.title.starts_with(want)));
+    any.cloned().unwrap_or_else(|| Found {
+        title: start.to_string(),
+        size: String::new(),
+        kind: String::new(),
+    })
 }
 
 pub fn moved(
@@ -64,7 +72,7 @@ pub fn moved(
     }
     let item = arg(args, "--item", "");
     if !item.is_empty() {
-        let (title, size, kind) = find(&item);
+        let Found { title, size, kind } = find(&item);
         if no_dots(&title) != no_dots(text(old.get("item"))) {
             old = Map::new();
         }
@@ -157,12 +165,10 @@ fn queued(tools: &Path) -> Vec<Found> {
     listed
         .rows
         .into_iter()
-        .map(|(i, _, _)| {
-            (
-                i.title,
-                i.size.word().to_string(),
-                i.kind.word().to_string(),
-            )
+        .map(|(i, _, _)| Found {
+            title: i.title,
+            size: i.size.word().to_string(),
+            kind: i.kind.word().to_string(),
         })
         .collect()
 }

@@ -1,6 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use prw_core::sessionskills::SessionSkills;
 use prw_core::statedir::StateDir;
 use prw_core::{claude, clock, paths};
 
@@ -77,29 +78,11 @@ impl<'a> Skill<'a> {
     }
 
     pub fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
-        fs::create_dir_all(to)?;
-        for entry in fs::read_dir(from)?.flatten() {
-            let (source, target) = (entry.path(), to.join(entry.file_name()));
-            if entry.file_name().to_string_lossy() == ".DS_Store" {
-                continue;
-            }
-            if source.is_dir() {
-                Skill::copy_tree(&source, &target)?;
-            } else {
-                fs::copy(&source, &target)?;
-            }
-        }
-        Ok(())
+        SessionSkills::copy_tree(from, to)
     }
 
-    #[cfg(unix)]
     pub fn link(to: &Path, at: &Path) -> std::io::Result<()> {
-        std::os::unix::fs::symlink(to, at)
-    }
-
-    #[cfg(windows)]
-    pub fn link(to: &Path, at: &Path) -> std::io::Result<()> {
-        std::os::windows::fs::symlink_dir(to, at)
+        SessionSkills::symlink(to, at)
     }
 
     #[cfg(unix)]
@@ -200,18 +183,7 @@ impl<'a> Skill<'a> {
     }
 
     fn write_plugin(&self) -> std::io::Result<()> {
-        let manifest = self
-            .state_dir
-            .session_skills()
-            .join(".claude-plugin/plugin.json");
-        if manifest.is_file() {
-            return Ok(());
-        }
-        fs::create_dir_all(manifest.parent().unwrap_or(&manifest))?;
-        fs::write(
-            manifest,
-            "{\"name\":\"prw\",\"version\":\"1.0.0\",\"description\":\"PR Watch's session-only skills\"}\n",
-        )
+        SessionSkills::new(self.state_dir).write_plugin()
     }
 
     pub fn same_tree(a: &Path, b: &Path) -> bool {

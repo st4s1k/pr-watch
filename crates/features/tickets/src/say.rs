@@ -114,6 +114,16 @@ impl OwnerLine<'_> {
                 format!("local work failed: {part}. Fix it, then close {key} in Jira."),
                 true,
             )
+        } else if let Some(skill) = (step == Some("local"))
+            .then(|| LocalWork::waiting_skill(conn, key))
+            .flatten()
+        {
+            (
+                format!(
+                    "local work waits: skill {skill} is missing from the session-skills folder."
+                ),
+                false,
+            )
         } else if step == Some("done") {
             return json!({"say": "the delivery is done.", "owner": NOT_YOU, "tone": ""});
         } else if step == Some("stopped") {

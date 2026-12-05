@@ -1,6 +1,7 @@
 use std::fs;
 use std::path::Path;
 
+use prw_core::sessionskills::SessionSkills;
 use prw_core::statedir::StateDir;
 use prw_core::{claude, paths};
 
@@ -233,6 +234,15 @@ impl<'a> Skills<'a> {
             }
         }
         Ok(installed)
+    }
+
+    pub fn link_session_only(&self, release: &Path) -> Result<usize, SkillsError> {
+        SessionSkills::new(self.state_dir)
+            .link(release)
+            .map_err(|why| SkillsError::Io {
+                step: "session skills are not linked",
+                why,
+            })
     }
 
     pub fn remove_links(&self, dry: bool, which: Which) -> Vec<String> {

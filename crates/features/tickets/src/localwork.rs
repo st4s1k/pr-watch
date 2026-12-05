@@ -2,7 +2,7 @@ use prw_core::keep;
 use prw_core::log;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use serde_json::Value;
+use serde_json::{json, Value};
 
 use crate::prs::Pr;
 use crate::step::Step;
@@ -138,6 +138,54 @@ impl LocalWork {
         (!words.is_empty()).then(|| words.join("; "))
     }
 
+    pub(crate) fn waiting_skill(conn: &Connection, key: &str) -> Option<String> {
+        let raw = keep::Keep::on(conn).note_get(NOTE, key).ok().flatten()?;
+        let kept: Value = serde_json::from_str(&raw).ok()?;
+        kept["skill"]
+            .as_str()
+            .filter(|skill| !skill.is_empty())
+            .map(|skill| skill.strip_prefix("prw:").unwrap_or(skill).to_string())
+    }
+
+    fn skill_folder_state(state_dir: &StateDir) -> String {
+        let dir = state_dir.session_skills().join("skills");
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            return String::new();
+        };
+        let mut items: Vec<String> = entries
+            .flatten()
+            .map(|entry| {
+                let path = entry.path();
+                let name = entry.file_name().to_string_lossy().into_owned();
+                let target = std::fs::read_link(&path)
+                    .ok()
+                    .map(|to| to.display().to_string())
+                    .unwrap_or_default();
+                let has_md = path.join("SKILL.md").is_file();
+                format!("{name}:{target}:{has_md}")
+            })
+            .collect();
+        items.sort();
+        items.join("|")
+    }
+
+    fn note_blocks(conn: &Connection, key: &str, folder_state: &str) -> bool {
+        let Some(raw) = keep::Keep::on(conn).note_get(NOTE, key).ok().flatten() else {
+            return false;
+        };
+        if raw == "started" {
+            return true;
+        }
+        let Ok(kept) = serde_json::from_str::<Value>(&raw) else {
+            return true;
+        };
+        if kept["state"].as_str() == Some(folder_state) {
+            return true;
+        }
+        let _ = keep::Keep::on(conn).note_del(NOTE, key);
+        false
+    }
+
     pub(crate) fn start_all(
         state_dir: &StateDir,
         conn: &mut Connection,
@@ -146,12 +194,15 @@ impl LocalWork {
     ) -> Vec<String> {
         let steps = Ticket::with_steps(conn, rows);
         let prs = Pr::by_ticket(conn);
+        let folder_state = Self::skill_folder_state(state_dir);
         let mut lines = Vec::new();
         for row in rows {
             let key = row["key"].as_str().unwrap_or("");
             let at_local = steps.get(key).and_then(Ticket::step) == Some(Step::Local);
-            let started = keep::Keep::on(conn).note_get(NOTE, key).ok().flatten();
-            if !at_local || started.is_some() || Self::file(state_dir, key).is_file() {
+            if !at_local
+                || Self::note_blocks(conn, key, &folder_state)
+                || Self::file(state_dir, key).is_file()
+            {
                 continue;
             }
             let hand = crate::plan::Plan::of(state_dir, key)
@@ -174,7 +225,13 @@ impl LocalWork {
                     let _ = keep::Keep::on(conn).note_put(NOTE, key, "started");
                     said
                 }
-                Err(why) => format!("{key}: its local work did not start: {why}"),
+                Err(why) => {
+                    if let WorkError::Sessions(prw_sessions::Error::SkillMissing(ref skill)) = why {
+                        let note = json!({"skill": skill, "state": folder_state}).to_string();
+                        let _ = keep::Keep::on(conn).note_put(NOTE, key, &note);
+                    }
+                    format!("{key}: its local work did not start: {why}")
+                }
             };
             log::action(&line);
             lines.push(line);

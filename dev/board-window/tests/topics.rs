@@ -471,3 +471,34 @@ fn a_closed_high_topic_does_not_come_first() {
     let names: Vec<String> = open(&w.tools()).into_iter().map(|t| t.name).collect();
     assert_eq!(names, ["a", "b", "z"]);
 }
+
+#[test]
+fn agy_session_start_emits_inject_steps_objects() {
+    let w = World::new("agy-start");
+    fs::write(w.tools().join("state/settle-handover.md"), "# Closed: x\n").unwrap();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
+        .args(["topics", "start"])
+        .env("PR_WATCH_TOOLS", w.tools())
+        .arg(w.tools())
+        .env("HOME", &w.0)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(
+            br#"{"conversationId":"c1","session_title":"pr-watch-dev","hookEventName":"SessionStart"}"#,
+        )
+        .unwrap();
+    let out = child.wait_with_output().unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).expect("json output");
+    let msg = v["injectSteps"][0]["systemMessage"]["systemMessage"]
+        .as_str()
+        .expect("injectSteps[0].systemMessage.systemMessage");
+    assert!(msg.contains("# Closed: x"), "{msg}");
+    assert!(msg.contains("Open topics:"), "{msg}");
+}

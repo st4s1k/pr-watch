@@ -2,6 +2,7 @@ use crate::usagecase;
 
 use prw_dev::cmds::usage::chatroom::ChatRoom;
 use serde_json::Value;
+use std::io::Write;
 use usagecase::{now, Case};
 
 const RESET: &str = "2026-07-20T07:00:00+02:00";
@@ -46,7 +47,7 @@ mod hook {
     use std::path::{Path, PathBuf};
     use std::process::{Command, Stdio};
 
-    pub struct Home(PathBuf);
+    pub struct Home(pub PathBuf);
 
     impl Home {
         pub fn new(name: &str) -> Home {
@@ -142,4 +143,33 @@ fn the_mode_line_comes_out_with_no_usage_log() {
     let h = hook::Home::new("nolog");
     h.mode("away");
     assert!(h.prompt("pr-watch-dev").contains(MODE_WORDS));
+}
+
+#[test]
+fn agy_pre_invocation_emits_inject_steps_objects() {
+    let h = hook::Home::new("agy-mode");
+    h.mode("away");
+    let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_prw-dev"))
+        .args(["run", "chat-room"])
+        .env("HOME", h.0.as_path())
+        .env("PR_WATCH_TOOLS", h.0.join("dev"))
+        .env_remove("PR_WATCH_DEV_HOME")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(
+            br#"{"conversationId":"c1","session_title":"pr-watch-dev","hookEventName":"PreInvocation"}"#,
+        )
+        .unwrap();
+    let out = child.wait_with_output().unwrap();
+    let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let msg = v["injectSteps"][0]["systemMessage"]["systemMessage"]
+        .as_str()
+        .expect("injectSteps[0].systemMessage.systemMessage");
+    assert!(msg.contains(MODE_WORDS), "{msg}");
 }

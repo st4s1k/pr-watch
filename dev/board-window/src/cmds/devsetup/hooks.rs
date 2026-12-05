@@ -61,6 +61,28 @@ impl SessionHooks {
         entries.push(entry);
     }
 
+    fn put_flat(hooks: &mut Hooks, event: &str, scripts: &[&str], command: &str, timeout: u64) {
+        let entries = hooks.entry(event).or_insert_with(|| json!([]));
+        if !entries.is_array() {
+            *entries = json!([]);
+        }
+        let Some(entries) = entries.as_array_mut() else {
+            return;
+        };
+        entries.retain(|e| {
+            e["hooks"]
+                .as_array()
+                .is_none_or(|list| !list.iter().any(|h| Self::names(h, scripts)))
+        });
+        if let Some(mine) = entries.iter_mut().find(|h| Self::names(h, scripts)) {
+            mine["type"] = json!("command");
+            mine["command"] = json!(command);
+            mine["timeout"] = json!(timeout);
+            return;
+        }
+        entries.push(json!({"type": "command", "command": command, "timeout": timeout}));
+    }
+
     fn remove(hooks: &mut Hooks, event: &str, scripts: &[&str]) {
         let mut entries = hooks
             .get(event)
@@ -210,6 +232,60 @@ impl SessionHooks {
         }
     }
 
+    pub fn merge_agy(settings: &mut Value, tools: &str) {
+        if !settings.is_object() {
+            *settings = json!({});
+        }
+        let Some(root) = settings.as_object_mut() else {
+            return;
+        };
+        let beside = format!("{tools}/board-window/target/release");
+        let hooks = Self::object(root, "hooks");
+        Self::put(
+            hooks,
+            "PreToolUse",
+            Some("run_command|find_by_name|edit_file|write_file|invoke_subagent|send_message"),
+            &["dev-guard"],
+            &format!("{beside}/dev-guard"),
+            10,
+        );
+        Self::put_flat(
+            hooks,
+            "PreInvocation",
+            &["prw-dev run session-size-reminder"],
+            &format!("{beside}/prw-dev run session-size-reminder"),
+            10,
+        );
+        Self::put_flat(
+            hooks,
+            "PreInvocation",
+            &["prw-dev run chat-room"],
+            &format!("{beside}/prw-dev run chat-room"),
+            20,
+        );
+        Self::put_flat(
+            hooks,
+            "SessionStart",
+            &["prw-dev topics start"],
+            &format!("{beside}/prw-dev topics start {tools}"),
+            10,
+        );
+        Self::put_flat(
+            hooks,
+            "Stop",
+            &["dev-live-state"],
+            &format!("{beside}/dev-live-state"),
+            10,
+        );
+        Self::put_flat(
+            hooks,
+            "Stop",
+            &["prw-dev run reply-check"],
+            &format!("{beside}/prw-dev run reply-check"),
+            10,
+        );
+    }
+
     fn drop_watch(s: &mut Setup) {
         let mode = s.repo.join(".claude/skills/mode");
         let mut changed = false;
@@ -228,6 +304,37 @@ impl SessionHooks {
         }
     }
 
+    fn write_merged(
+        s: &mut Setup,
+        file: &std::path::Path,
+        merge: fn(&mut Value, &str),
+        what: &str,
+    ) {
+        if let Some(parent) = file.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        let mut settings: Value = fs::read_to_string(file)
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_else(|| json!({}));
+        let before = settings.clone();
+        merge(&mut settings, &s.t.to_string_lossy());
+        if settings == before {
+            s.say(format!("{what}: there"));
+            return;
+        }
+        let tmp = file.with_extension("json.tmp");
+        let text = serde_json::to_string_pretty(&settings).unwrap_or_default() + "\n";
+        if fs::write(&tmp, text)
+            .and_then(|()| fs::rename(&tmp, file))
+            .is_err()
+        {
+            s.say(format!("not written to {}", file.display()));
+            return;
+        }
+        s.say(format!("{what}: written"));
+    }
+
     pub fn ensure(s: &mut Setup) {
         let file = s.repo.join(".claude/settings.local.json");
         println!("Hooks of the dev session, in {}", file.display());
@@ -241,18 +348,21 @@ impl SessionHooks {
         Self::merge(&mut settings, &s.t.to_string_lossy());
         if settings == before {
             s.say("there");
-            return;
+        } else {
+            let tmp = file.with_extension("json.tmp");
+            let text = serde_json::to_string_pretty(&settings).unwrap_or_default() + "\n";
+            if fs::write(&tmp, text)
+                .and_then(|()| fs::rename(&tmp, &file))
+                .is_err()
+            {
+                s.say(format!("not written to {}", file.display()));
+            } else {
+                s.say("written: the usage gate, the dev guard, the session size reminder, the chat's room, the open topics at a new chat and after /clear, the settle mod, the runner's commands allowed");
+            }
         }
-        let tmp = file.with_extension("json.tmp");
-        let text = serde_json::to_string_pretty(&settings).unwrap_or_default() + "\n";
-        if fs::write(&tmp, text)
-            .and_then(|()| fs::rename(&tmp, &file))
-            .is_err()
-        {
-            s.say(format!("not written to {}", file.display()));
-            return;
-        }
-        s.say("written: the usage gate, the dev guard, the session size reminder, the chat's room, the open topics at a new chat and after /clear, the settle mod, the runner's commands allowed");
+        let agy_file = s.repo.join(".agents/hooks.json");
+        super::exclude::Exclude::add(&s.repo, "/.agents/hooks.json");
+        Self::write_merged(s, &agy_file, Self::merge_agy, "agy hooks");
     }
 }
 
@@ -303,3 +413,7 @@ pub fn unwatched(text: &str) -> String {
         .collect();
     kept.join("\n\n")
 }
+
+#[cfg(test)]
+#[path = "tests/hooks.rs"]
+mod tests;

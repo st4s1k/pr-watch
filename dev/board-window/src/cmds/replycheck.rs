@@ -7,6 +7,9 @@ pub struct ReplyCheck;
 
 impl ReplyCheck {
     fn is_user_turn(record: &Value) -> bool {
+        if record["type"] == "USER_INPUT" {
+            return true;
+        }
         if record["type"] != "user" || record["isMeta"] == true {
             return false;
         }
@@ -37,6 +40,10 @@ impl ReplyCheck {
                     .collect();
                 if !texts.is_empty() {
                     reply = texts;
+                }
+            } else if record["type"] == "PLANNER_RESPONSE" {
+                if let Some(c) = record["content"].as_str().filter(|s| !s.trim().is_empty()) {
+                    reply = vec![c.to_string()];
                 }
             }
         }
@@ -114,11 +121,13 @@ impl ReplyCheck {
         let Ok(hook) = serde_json::from_str::<Value>(&text) else {
             return 0;
         };
-        if hook["stop_hook_active"] == true || !crate::devchat::DevChat::is(&hook) {
+        if hook["stop_hook_active"] == true
+            || hook["continuationActive"] == true
+            || !crate::devchat::DevChat::is(&hook)
+        {
             return 0;
         }
-        let Some(transcript) = hook["transcript_path"]
-            .as_str()
+        let Some(transcript) = crate::devchat::DevChat::transcript_path(&hook)
             .and_then(|p| fs::read_to_string(p).ok())
         else {
             return 0;
@@ -127,7 +136,15 @@ impl ReplyCheck {
         if bare.is_empty() {
             return 0;
         }
-        eprint!("{}", Self::refusal(&bare));
+        let reason = Self::refusal(&bare);
+        if crate::devchat::DevChat::is_agy(&hook) {
+            println!(
+                "{}",
+                serde_json::json!({ "decision": "continue", "reason": reason.trim_end() })
+            );
+            return 0;
+        }
+        eprint!("{reason}");
         2
     }
 }

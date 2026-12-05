@@ -4,7 +4,9 @@ pub struct LiveState;
 
 impl LiveState {
     pub fn block(hook: &Value, transcript: &str) -> Option<String> {
-        if hook["stop_hook_active"].as_bool().unwrap_or(false) {
+        if hook["stop_hook_active"].as_bool().unwrap_or(false)
+            || hook["continuationActive"].as_bool().unwrap_or(false)
+        {
             return None;
         }
         let (last, read) = turn(transcript);
@@ -89,6 +91,9 @@ fn turn(transcript: &str) -> (String, bool) {
             Some("user") if !blocks.iter().any(|b| b["type"] == "tool_result") => {
                 (last, read) = (String::new(), false);
             }
+            Some("USER_INPUT") => {
+                (last, read) = (String::new(), false);
+            }
             Some("assistant") => {
                 for b in &blocks {
                     if b["type"] == "tool_use"
@@ -100,6 +105,18 @@ fn turn(transcript: &str) -> (String, bool) {
                     if b["type"] == "text" {
                         last = b["text"].as_str().unwrap_or("").to_string();
                     }
+                }
+            }
+            Some("PLANNER_RESPONSE") => {
+                for tc in line["tool_calls"].as_array().into_iter().flatten() {
+                    if tc["name"] == "run_command"
+                        && reads_live_state(tc["args"]["CommandLine"].as_str().unwrap_or(""))
+                    {
+                        read = true;
+                    }
+                }
+                if let Some(c) = line["content"].as_str().filter(|s| !s.is_empty()) {
+                    last = c.to_string();
                 }
             }
             _ => {}

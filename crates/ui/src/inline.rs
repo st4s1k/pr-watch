@@ -29,15 +29,182 @@ enum Placed {
     },
 }
 
+struct Flow<'u> {
+    ui: &'u Ui,
+    colour: Color32,
+    max_width: f32,
+    base_line_h: f32,
+    raised: Color32,
+    placed: Vec<Placed>,
+    x: f32,
+    y: f32,
+    row_h: f32,
+    max_x: f32,
+    had_any: bool,
+    after_wide: bool,
+}
+
+impl Flow<'_> {
+    fn next_row(&mut self) {
+        self.y += self.row_h + theme::INLINE_LINE_GAP;
+        self.x = 0.0;
+        self.row_h = self.base_line_h;
+    }
+
+    fn wrapped(&self, text: &str, font: &FontId, max_width: f32) -> Arc<Galley> {
+        let mut job = LayoutJob::single_section(
+            text.to_owned(),
+            TextFormat::simple(font.clone(), self.colour),
+        );
+        job.wrap.max_width = max_width;
+        job.wrap.break_anywhere = true;
+        self.ui.painter().layout_job(job)
+    }
+
+    fn galley_at(&mut self, pos: Pos2, galley: Arc<Galley>) {
+        self.placed.push(Placed::Galley {
+            pos,
+            galley,
+            colour: self.colour,
+        });
+    }
+
+    fn pill_at(&mut self, rect: Rect) {
+        self.placed.push(Placed::Pill {
+            rect,
+            fill: self.raised,
+        });
+    }
+
+    fn place_code(&mut self, code: &str) {
+        if code.is_empty() {
+            return;
+        }
+        self.had_any = true;
+        let code_font = FontId::monospace(theme::CODE_SIZE);
+        let single =
+            self.ui
+                .painter()
+                .layout_no_wrap(code.to_owned(), code_font.clone(), self.colour);
+        let pad_x = theme::CODE_PAD_X + theme::CODE_PAD_X;
+        let pad_y = theme::CODE_PAD_Y + theme::CODE_PAD_Y;
+        let pill_w = single.size().x + pad_x;
+        let pill_h = single.size().y + pad_y;
+
+        if pill_w <= self.max_width {
+            if self.x > 0.0 && self.x + pill_w > self.max_width {
+                self.next_row();
+            }
+            let (x, y) = (self.x, self.y);
+            self.pill_at(Rect::from_min_size(
+                Pos2::new(x, y),
+                egui::vec2(pill_w, pill_h),
+            ));
+            self.galley_at(
+                Pos2::new(x + theme::CODE_PAD_X, y + theme::CODE_PAD_Y),
+                single,
+            );
+            self.x += pill_w;
+            self.row_h = self.row_h.max(pill_h);
+            self.max_x = self.max_x.max(self.x);
+        } else {
+            if self.x > 0.0 {
+                self.y += self.row_h + theme::INLINE_LINE_GAP;
+            }
+            let inner_w = (self.max_width - pad_x).max(theme::CODE_SIZE);
+            let wrapped = self.wrapped(code, &code_font, inner_w);
+            let box_w = (wrapped.size().x + pad_x).min(self.max_width);
+            let box_h = wrapped.size().y + pad_y;
+            let y = self.y;
+            self.pill_at(Rect::from_min_size(
+                Pos2::new(0.0, y),
+                egui::vec2(box_w, box_h),
+            ));
+            self.galley_at(Pos2::new(theme::CODE_PAD_X, y + theme::CODE_PAD_Y), wrapped);
+            self.max_x = self.max_x.max(box_w);
+            self.y += box_h + theme::INLINE_LINE_GAP;
+            self.x = 0.0;
+            self.row_h = self.base_line_h;
+            self.after_wide = true;
+        }
+    }
+
+    fn place_text(&mut self, text: &str, font: &FontId) {
+        for (line_idx, raw_line) in text.split('\n').enumerate() {
+            if line_idx > 0 {
+                if self.x > 0.0 || !self.after_wide {
+                    self.y += self.row_h + theme::INLINE_LINE_GAP;
+                }
+                self.after_wide = false;
+                self.x = 0.0;
+                self.row_h = self.base_line_h;
+                self.had_any = true;
+            }
+            let line = raw_line.strip_suffix('\r').unwrap_or(raw_line);
+            for token in InlineText::tokens(line) {
+                self.place_token(token, font);
+            }
+        }
+    }
+
+    fn place_token(&mut self, token: &str, font: &FontId) {
+        let is_space = token.chars().all(char::is_whitespace);
+        if is_space && self.x == 0.0 {
+            return;
+        }
+        self.had_any = true;
+        let single = self
+            .ui
+            .painter()
+            .layout_no_wrap(token.to_owned(), font.clone(), self.colour);
+        let width = single.size().x;
+        let height = single.size().y + theme::CODE_PAD_Y + theme::CODE_PAD_Y;
+
+        if self.x > 0.0 && self.x + width > self.max_width {
+            self.next_row();
+            if is_space {
+                return;
+            }
+        }
+
+        if width <= self.max_width {
+            let pos = Pos2::new(self.x, self.y + theme::CODE_PAD_Y);
+            self.galley_at(pos, single);
+            self.x += width;
+            self.row_h = self.row_h.max(height);
+            self.max_x = self.max_x.max(self.x);
+        } else {
+            let wrapped = self.wrapped(token, font, self.max_width);
+            let box_w = wrapped.size().x.min(self.max_width);
+            let box_h = wrapped.size().y + theme::CODE_PAD_Y + theme::CODE_PAD_Y;
+            let pos = Pos2::new(0.0, self.y + theme::CODE_PAD_Y);
+            self.galley_at(pos, wrapped);
+            self.max_x = self.max_x.max(box_w);
+            self.y += box_h + theme::INLINE_LINE_GAP;
+            self.x = 0.0;
+            self.row_h = self.base_line_h;
+            self.after_wide = true;
+        }
+    }
+
+    fn finish(self) -> (Vec<Placed>, f32, f32) {
+        let total_h = if !self.had_any {
+            0.0
+        } else if self.x > 0.0 {
+            self.y + self.row_h
+        } else {
+            (self.y - theme::INLINE_LINE_GAP).max(self.base_line_h)
+        };
+        (self.placed, self.max_x.min(self.max_width), total_h)
+    }
+}
+
 pub struct InlineText;
 
 impl InlineText {
     pub fn draw(ui: &mut Ui, pieces: &[Piece], colour: Color32) -> Response {
-        let tokens = theme::tokens(ui.ctx());
         let max_width = ui.available_width().max(theme::BODY);
         let regular_font = theme::regular(theme::BODY);
-        let bold_font = theme::semibold(theme::BODY);
-        let code_font = FontId::monospace(theme::CODE_SIZE);
         let base_line_h = ui
             .painter()
             .layout_no_wrap("Ag".to_owned(), regular_font.clone(), colour)
@@ -49,158 +216,31 @@ impl InlineText {
         let mut runs = Vec::new();
         Self::collect_runs(pieces, false, &mut runs);
 
-        let mut placed = Vec::new();
-        let mut x = 0.0_f32;
-        let mut y = 0.0_f32;
-        let mut row_h = base_line_h;
-        let mut max_x = 0.0_f32;
-        let mut had_any = false;
-        let mut after_wide = false;
-
+        let mut flow = Flow {
+            ui,
+            colour,
+            max_width,
+            base_line_h,
+            raised: theme::tokens(ui.ctx()).raised,
+            placed: Vec::new(),
+            x: 0.0,
+            y: 0.0,
+            row_h: base_line_h,
+            max_x: 0.0,
+            had_any: false,
+            after_wide: false,
+        };
+        let bold_font = theme::semibold(theme::BODY);
         for run in runs {
             match run {
-                Run::Code(code) => {
-                    if code.is_empty() {
-                        continue;
-                    }
-                    had_any = true;
-                    let single =
-                        ui.painter()
-                            .layout_no_wrap(code.to_owned(), code_font.clone(), colour);
-                    let pad_x = theme::CODE_PAD_X + theme::CODE_PAD_X;
-                    let pad_y = theme::CODE_PAD_Y + theme::CODE_PAD_Y;
-                    let pill_w = single.size().x + pad_x;
-                    let pill_h = single.size().y + pad_y;
-
-                    if pill_w <= max_width {
-                        if x > 0.0 && x + pill_w > max_width {
-                            y += row_h + theme::INLINE_LINE_GAP;
-                            x = 0.0;
-                            row_h = base_line_h;
-                        }
-                        let rect = Rect::from_min_size(Pos2::new(x, y), egui::vec2(pill_w, pill_h));
-                        placed.push(Placed::Pill {
-                            rect,
-                            fill: tokens.raised,
-                        });
-                        placed.push(Placed::Galley {
-                            pos: Pos2::new(x + theme::CODE_PAD_X, y + theme::CODE_PAD_Y),
-                            galley: single,
-                            colour,
-                        });
-                        x += pill_w;
-                        row_h = row_h.max(pill_h);
-                        max_x = max_x.max(x);
-                    } else {
-                        if x > 0.0 {
-                            y += row_h + theme::INLINE_LINE_GAP;
-                        }
-                        let inner_w = (max_width - pad_x).max(theme::CODE_SIZE);
-                        let mut job = LayoutJob::single_section(
-                            code.to_owned(),
-                            TextFormat::simple(code_font.clone(), colour),
-                        );
-                        job.wrap.max_width = inner_w;
-                        job.wrap.break_anywhere = true;
-                        let wrapped = ui.painter().layout_job(job);
-                        let box_w = (wrapped.size().x + pad_x).min(max_width);
-                        let box_h = wrapped.size().y + pad_y;
-                        let rect = Rect::from_min_size(Pos2::new(0.0, y), egui::vec2(box_w, box_h));
-                        placed.push(Placed::Pill {
-                            rect,
-                            fill: tokens.raised,
-                        });
-                        placed.push(Placed::Galley {
-                            pos: Pos2::new(theme::CODE_PAD_X, y + theme::CODE_PAD_Y),
-                            galley: wrapped,
-                            colour,
-                        });
-                        max_x = max_x.max(box_w);
-                        y += box_h + theme::INLINE_LINE_GAP;
-                        x = 0.0;
-                        row_h = base_line_h;
-                        after_wide = true;
-                    }
-                }
+                Run::Code(code) => flow.place_code(code),
                 Run::Text { text, bold } => {
-                    let font = if bold { &bold_font } else { &regular_font };
-                    for (line_idx, raw_line) in text.split('\n').enumerate() {
-                        if line_idx > 0 {
-                            if x > 0.0 || !after_wide {
-                                y += row_h + theme::INLINE_LINE_GAP;
-                            }
-                            after_wide = false;
-                            x = 0.0;
-                            row_h = base_line_h;
-                            had_any = true;
-                        }
-                        let line = raw_line.strip_suffix('\r').unwrap_or(raw_line);
-                        for token in Self::tokens(line) {
-                            let is_space = token.chars().all(char::is_whitespace);
-                            if is_space && x == 0.0 {
-                                continue;
-                            }
-                            had_any = true;
-                            let single =
-                                ui.painter()
-                                    .layout_no_wrap(token.to_owned(), font.clone(), colour);
-                            let width = single.size().x;
-                            let height = single.size().y + theme::CODE_PAD_Y + theme::CODE_PAD_Y;
-
-                            if x > 0.0 && x + width > max_width {
-                                y += row_h + theme::INLINE_LINE_GAP;
-                                x = 0.0;
-                                row_h = base_line_h;
-                                if is_space {
-                                    continue;
-                                }
-                            }
-
-                            if width <= max_width {
-                                placed.push(Placed::Galley {
-                                    pos: Pos2::new(x, y + theme::CODE_PAD_Y),
-                                    galley: single,
-                                    colour,
-                                });
-                                x += width;
-                                row_h = row_h.max(height);
-                                max_x = max_x.max(x);
-                            } else {
-                                let mut job = LayoutJob::single_section(
-                                    token.to_owned(),
-                                    TextFormat::simple(font.clone(), colour),
-                                );
-                                job.wrap.max_width = max_width;
-                                job.wrap.break_anywhere = true;
-                                let wrapped = ui.painter().layout_job(job);
-                                let box_w = wrapped.size().x.min(max_width);
-                                let box_h =
-                                    wrapped.size().y + theme::CODE_PAD_Y + theme::CODE_PAD_Y;
-                                placed.push(Placed::Galley {
-                                    pos: Pos2::new(0.0, y + theme::CODE_PAD_Y),
-                                    galley: wrapped,
-                                    colour,
-                                });
-                                max_x = max_x.max(box_w);
-                                y += box_h + theme::INLINE_LINE_GAP;
-                                x = 0.0;
-                                row_h = base_line_h;
-                                after_wide = true;
-                            }
-                        }
-                    }
+                    flow.place_text(text, if bold { &bold_font } else { &regular_font });
                 }
             }
         }
+        let (placed, total_w, total_h) = flow.finish();
 
-        let total_h = if !had_any {
-            0.0
-        } else if x > 0.0 {
-            y + row_h
-        } else {
-            (y - theme::INLINE_LINE_GAP).max(base_line_h)
-        };
-        let total_w = max_x.min(max_width);
         let (rect, response) = ui.allocate_exact_size(egui::vec2(total_w, total_h), Sense::hover());
 
         let mut plain = String::new();
@@ -209,7 +249,11 @@ impl InlineText {
         }
         response.widget_info(|| WidgetInfo::labeled(Role::Label, ui.is_enabled(), plain.clone()));
 
-        let origin = rect.min.to_vec2();
+        Self::paint(ui, placed, rect.min.to_vec2());
+        response
+    }
+
+    fn paint(ui: &Ui, placed: Vec<Placed>, origin: egui::Vec2) {
         let corner = CornerRadius::same(theme::CODE_CORNER);
         for item in placed {
             match item {
@@ -225,7 +269,6 @@ impl InlineText {
                 }
             }
         }
-        response
     }
 
     fn collect_runs<'a>(pieces: &'a [Piece], bold: bool, out: &mut Vec<Run<'a>>) {

@@ -1,10 +1,13 @@
 use std::path::Path;
 
+use prw_core::claudelink::ClaudeLink;
 use prw_core::cli::log::SessionLog;
 use prw_core::cli::logwho::LogWho;
 use prw_core::cli::Cli;
 use prw_core::clock::{self, Civil};
 use prw_core::fable::{self, Fable};
+use prw_core::jirarest::JiraRest;
+use prw_core::notifier::Notifier;
 use prw_core::pass::PassEvent;
 use prw_core::programs::HostPrograms;
 use prw_core::session::sessionhost::SessionHost;
@@ -16,6 +19,7 @@ use prw_core::{door, keep, log};
 use prw_errors::Report;
 use prw_pr::engine::Ctx;
 use prw_sessions::handover::Handover;
+use prw_sessions::launch::Launcher;
 use prw_sessions::record::Record;
 
 use crate::holds::Hold;
@@ -235,6 +239,9 @@ impl PlanLimit {
         state_dir: &StateDir,
         screen: &Screen,
         hung: &Hung,
+        claude: &dyn ClaudeLink,
+        notifier: &dyn Notifier,
+        jira: Option<&dyn JiraRest>,
     ) -> Result<(), Failure> {
         for cli in Cli::ALL {
             let legacy = cli.provider().has_local_usage_hold()
@@ -261,14 +268,10 @@ impl PlanLimit {
                 Self::hold(ctx, state_dir, session.cli, &said, reset)?;
             }
             let host = SessionHost::new(state_dir);
-            if let Ok(Some(next_id)) = Handover::continue_on_other(
-                state_dir,
-                &host,
-                &HostPrograms,
-                ctx.conn,
-                &session,
-                ctx.now,
-            ) {
+            let launcher = Launcher::of(state_dir, &host, &HostPrograms, claude, notifier, jira);
+            if let Ok(Some(next_id)) =
+                Handover::continue_on_other(&launcher, ctx.conn, &session, ctx.now)
+            {
                 ReviewPass::of(&key).set_session(ctx, &next_id)?;
                 log::action(&format!(
                     "{key}: {} hit its limit, continued as {next_id}",

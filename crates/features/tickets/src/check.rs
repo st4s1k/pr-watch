@@ -20,6 +20,7 @@ use prw_errors::Report;
 use prw_pr::check::JiraStep;
 use prw_sessions::handover::Handover;
 use prw_sessions::keys::Keys;
+use prw_sessions::launch::Launcher;
 use prw_sessions::record::Record;
 use serde_json::Value;
 
@@ -164,7 +165,14 @@ impl Check<'_> {
         lines.extend(Moves { state_dir }.follow(reg, conn, jira, &claims, &data, now));
         lines.extend(Auto { state_dir }.follow(reg, conn, &run, &data, now));
         lines.extend(Ended { state_dir }.follow(conn, &run, &data, now));
-        lines.extend(Self::handover_limited(state_dir, conn, now));
+        lines.extend(Self::handover_limited(
+            state_dir,
+            conn,
+            self.claude,
+            self.notifier,
+            Some(jira),
+            now,
+        ));
         lines.extend(
             Parts {
                 state_dir,
@@ -235,7 +243,14 @@ impl Check<'_> {
         }
     }
 
-    fn handover_limited(state_dir: &StateDir, conn: &mut Connection, now: i64) -> Vec<String> {
+    fn handover_limited(
+        state_dir: &StateDir,
+        conn: &mut Connection,
+        claude: &dyn ClaudeLink,
+        notifier: &dyn Notifier,
+        jira: Option<&dyn JiraRest>,
+        now: i64,
+    ) -> Vec<String> {
         let mut lines = Vec::new();
         let live: Vec<Record> = Record::live(conn)
             .unwrap_or_default()
@@ -243,13 +258,12 @@ impl Check<'_> {
             .filter(|one| matches!(one.kind, Kind::Plan | Kind::Build | Kind::Local))
             .collect();
         let host = SessionHost::new(state_dir);
+        let launcher = Launcher::of(state_dir, &host, &HostPrograms, claude, notifier, jira);
         for session in live {
             let Some(said) = Handover::log_hit_limit(&session) else {
                 continue;
             };
-            if let Ok(Some(next_id)) =
-                Handover::continue_on_other(state_dir, &host, &HostPrograms, conn, &session, now)
-            {
+            if let Ok(Some(next_id)) = Handover::continue_on_other(&launcher, conn, &session, now) {
                 let reset = now + 3600;
                 let _ = keep::Keep::on(conn).note_put(
                     "plan-until",

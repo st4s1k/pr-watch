@@ -130,7 +130,11 @@ impl<'a> ChatSession<'a> {
         let (state_dir, chat) = (self.state_dir, self.chat);
         let origin = Origin::of(state_dir, conn, chat);
         let messages = Chat::messages(conn, &chat.id, 0);
-        let input = Context::of(state_dir, chat).text(&origin.first, self.card, &messages);
+        let input = Context::of(state_dir, chat).for_repo(&origin.repo).text(
+            &origin.first,
+            self.card,
+            &messages,
+        );
         let job = Self::job(&origin, &input);
         let resumed = self
             .own_ended(conn)

@@ -200,7 +200,7 @@ fn claude_needs_no_folder_and_end_removes_agy_folder() {
     programs
         .expect_docker_prune()
         .returning(|_| Ok(String::new()));
-    End::of(&state, &sessions, &programs)
+    End::of(&state, &sessions, &programs, None)
         .close(&mut conn, &wanted)
         .unwrap();
     assert!(!folder.exists());

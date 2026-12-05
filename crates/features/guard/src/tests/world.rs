@@ -109,7 +109,7 @@ pub(crate) fn bash(s: &World, limits: &str, folder: &str, command: &str) -> Said
 }
 
 pub(crate) fn bash_tracking(s: &World, limits: &str, folder: &str, command: &str) -> Said {
-    let limits = Limits::parse(limits, no_cache, no_ref, tracked_only).unwrap();
+    let limits = Limits::parse(Cli::Claude, limits, no_cache, no_ref, tracked_only).unwrap();
     let call = bash_call(folder, command);
     match ToolCall::of(&call, &limits, Some(&s.state_dir)).check() {
         Ok(_) => Said {

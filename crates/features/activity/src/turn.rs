@@ -146,3 +146,7 @@ fn parts_of(entry: &LogEntry) -> Vec<String> {
     }
     parts
 }
+
+#[cfg(test)]
+#[path = "tests/turn.rs"]
+mod tests;

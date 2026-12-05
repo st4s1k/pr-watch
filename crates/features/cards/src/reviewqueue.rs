@@ -330,7 +330,7 @@ impl ReviewQueue<'_> {
         };
         let number = plural(u32::try_from(most.max(0)).unwrap_or(u32::MAX), "worker");
         let tip = format!(
-            "{number}: {busy} busy, {} free. Each worker is one Claude session on the {}, side by side; each one uses usage at the same time",
+            "{number}: {busy} busy, {} free. Each worker is one session on the {}, side by side; each one uses usage at the same time",
             (most - busy).max(0),
             which.whose
         );

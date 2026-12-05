@@ -215,7 +215,13 @@ fn settings_of(kind: Kind, ticket: &'static str, pr: &'static str) -> Value {
         &MockNotifier::new(),
         None,
     )
-    .settings_json(Path::new("/bin/prw"), &options, &job, "orders-chat", Cli::Claude)
+    .settings_json(
+        Path::new("/bin/prw"),
+        &options,
+        &job,
+        "orders-chat",
+        Cli::Claude,
+    )
 }
 
 #[test]
@@ -469,7 +475,8 @@ fn an_agy_session_links_a_missing_session_only_skill_from_release_and_starts() {
         .once()
         .returning(|_, _, _, _| Ok(()));
     let programs = MockPrograms::new();
-    let launcher = Launcher::of(&world.state, &sessions, &programs);
+    let (claude, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier, None);
     let work_dir = world.dir.join("work");
     let job = Job {
         kind: Kind::Local,
@@ -503,7 +510,8 @@ fn an_agy_session_links_a_missing_session_only_skill_from_release_and_starts() {
 fn with_claude_code_picked_a_launch_is_todays_command() {
     let state = StateDir::new("/no/such/state");
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
-    let launcher = Launcher::of(&state, &sessions, &programs);
+    let (claude, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+    let launcher = Launcher::of(&state, &sessions, &programs, &claude, &notifier, None);
     let job = job_of(Kind::Review, "", "201");
     let pick = claude_pick();
     let session = Record {
@@ -551,7 +559,8 @@ fn agy_launch_uses_trusted_workspaces() {
     std::fs::create_dir_all(&dir).unwrap();
     let state = StateDir::new(dir.to_str().unwrap());
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
-    let launcher = Launcher::of(&state, &sessions, &programs);
+    let (claude, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+    let launcher = Launcher::of(&state, &sessions, &programs, &claude, &notifier, None);
     let mut job = job_of(Kind::Review, "", "201");
     job.folder = Some(dir.clone());
     let pick = Pick {
@@ -592,7 +601,8 @@ fn agy_launch_uses_trusted_workspaces() {
 fn orchestrator_row_passes_orchestrator_settings_without_effort() {
     let state = StateDir::new("/no/such/state");
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
-    let launcher = Launcher::of(&state, &sessions, &programs);
+    let (claude, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+    let launcher = Launcher::of(&state, &sessions, &programs, &claude, &notifier, None);
     let job = job_of(Kind::Build, "SHOP-1", "");
     let pick = Pick {
         cli: Cli::Agy,
@@ -636,7 +646,8 @@ fn session_resumes_on_recorded_cli_after_pick_changes() {
     let mut conn = prw_core::store::open(Path::new(":memory:")).unwrap();
     let state = StateDir::new("/no/such/state");
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
-    let launcher = Launcher::of(&state, &sessions, &programs);
+    let (claude, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+    let launcher = Launcher::of(&state, &sessions, &programs, &claude, &notifier, None);
 
     let claude_settings = Settings::from(json!({"sessions": {"cli": "claude"}}));
     let job = job_of(Kind::Review, "", "201");
@@ -733,7 +744,8 @@ fn start_resolves_provider_from_signed_in_state_and_records_signed_out_rule_reas
         .times(2)
         .returning(|_, _, _, _| Ok(()));
     let programs = MockPrograms::new();
-    let launcher = Launcher::of(&world.state, &sessions, &programs);
+    let (claude, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier, None);
 
     let work_dir = world.dir.join("work");
     let job = Job {
@@ -840,7 +852,8 @@ fn continue_from_returns_existing_live_session_without_relaunching_or_removing()
     let mut sessions = MockSessions::new();
     sessions.expect_start().times(0);
     let programs = MockPrograms::new();
-    let launcher = Launcher::of(&world.state, &sessions, &programs);
+    let (claude, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier, None);
 
     let returned = launcher
         .continue_from(&mut conn, &prior, Cli::Agy, "go on")
@@ -931,7 +944,8 @@ fn resuming_an_orchestrator_rule_session_keeps_model_settings_and_guard_flag() {
             Ok(())
         });
     let programs = MockPrograms::new();
-    let launcher = Launcher::of(&world.state, &sessions, &programs);
+    let (claude, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier, None);
 
     let Started::Started(id) = launcher.start(&job).unwrap() else {
         panic!("expected started");
@@ -1042,7 +1056,8 @@ fn start_from_applies_build_provider_rule_model_effort_and_fallback() {
             Ok(())
         });
     let programs = MockPrograms::new();
-    let launcher = Launcher::of(&world.state, &sessions, &programs);
+    let (claude, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier, None);
 
     let work_dir = world.dir.join("work");
     std::fs::create_dir_all(&work_dir).unwrap();

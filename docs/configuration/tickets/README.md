@@ -2,7 +2,7 @@
 
 The Jira moves, testing statuses and how many sessions work at once. The ticket switches are in Automation.
 Also here: **Open groups up to**, **Remind after**, the skill of **Start in my session** and the tickets folder.
-**Your instructions** are in [Settings → Claude Code](../claude-code/README.md#your-instructions).
+**Your instructions** are in [Settings → AI provider](../ai-provider/README.md#your-instructions).
 Back to [Configuration](../README.md) or the [README](../../../README.md).
 They are **Plan**, **Build**, Fully automatic, Ask for reviewers and Finish in Jira ([Automation](../automation/README.md)).
 **Plan** and **Build** are also in the flow at the top of the **My tickets** tab

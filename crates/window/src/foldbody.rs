@@ -213,7 +213,7 @@ impl FoldBody {
         ui.horizontal_wrapped(|ui| {
             Self::place_line(ui, &opens["place"]);
             if send && opens["send"].as_bool().unwrap_or(false) {
-                let tip = "Tells the PR's ticket's Claude session this finding; it answers with one pr-watch command, shown here";
+                let tip = "Tells the PR's ticket's session this finding; it answers with one pr-watch command, shown here";
                 let one = MinePress::Send {
                     id: Some(id.to_string()),
                 };

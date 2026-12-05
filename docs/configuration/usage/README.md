@@ -25,7 +25,7 @@ one line until a read works again.
 
 With the read off, the tab shows two lines: what PR Watch used this week on this Mac, with one total, and **Turn on the read**. No per-kind rows.
 
-When Antigravity is signed in, the tab also shows each Antigravity quota pool (`agy usage --json`) and weekly Antigravity M units when non-zero. When **Switch to the other provider when usage runs out** is on in **Settings › AI provider**, sessions fall back to the other signed-in provider when one reaches its limit.
+When Antigravity is signed in, the tab also shows each Antigravity pool (`agy usage --json`) and weekly Antigravity M units when non-zero. When **When usage runs out, go on with the other provider** is on, a limit switches sessions to the other provider.
 
 ### Read my plan's usage
 

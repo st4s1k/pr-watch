@@ -390,26 +390,24 @@ impl Provider for Claude {
                     }
                     Value::Array(blocks) => {
                         for block in blocks {
-                            match block["type"].as_str() {
-                                Some("tool_use") => calls.push(LogCall {
+                            if block["type"] == "tool_use" {
+                                calls.push(LogCall {
                                     id: block["id"].as_str().unwrap_or_default().to_string(),
                                     name: block["name"].as_str().unwrap_or_default().to_string(),
                                     background: block["input"]["run_in_background"] == true,
                                     input: block["input"].clone(),
-                                }),
-                                Some("tool_result") => results.push(LogResult {
+                                });
+                            } else if block["type"] == "tool_result" {
+                                results.push(LogResult {
                                     call_id: block["tool_use_id"]
                                         .as_str()
                                         .unwrap_or_default()
                                         .to_string(),
                                     text: Self::content_text(&block["content"]),
                                     error: block["is_error"] == true,
-                                }),
-                                _ => {
-                                    if let Some(t) = block["text"].as_str() {
-                                        text_parts.push(t);
-                                    }
-                                }
+                                });
+                            } else if let Some(t) = block["text"].as_str() {
+                                text_parts.push(t);
                             }
                         }
                     }

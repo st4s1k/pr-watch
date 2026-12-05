@@ -289,7 +289,11 @@ impl CardRoutes {
             None => {
                 if !signed.is_empty() {
                     if let [first] = signed {
-                        Self::persist_first_cli(state_dir, first);
+                        if prw_core::cli::Cli::parse(first).is_some_and(|cli| {
+                            cli != prw_core::cli::Cli::picked(&Settings::of(state_dir))
+                        }) {
+                            Self::persist_first_cli(state_dir, first);
+                        }
                     }
                     let note = json!({"seen": signed, "dismissed": signed.len() > 1});
                     save_seen(&note.to_string());

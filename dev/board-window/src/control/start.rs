@@ -56,7 +56,9 @@ impl Starts<'_> {
         w.tmux.kill(STOP);
         let moved = match w.ends.move_home() {
             Ok(lines) => {
-                lines.iter().for_each(|line| w.say(line));
+                for line in &lines {
+                    w.say(line);
+                }
                 !lines.is_empty()
             }
             Err(why) => {

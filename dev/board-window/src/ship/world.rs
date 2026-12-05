@@ -718,7 +718,11 @@ impl World for Real {
         let stems = listed
             .stdout
             .lines()
-            .filter(|name| name.ends_with(".item") || name.ends_with(".json"))
+            .filter(|name| {
+                Path::new(name)
+                    .extension()
+                    .is_some_and(|e| e == "item" || e == "json")
+            })
             .filter_map(|name| {
                 let file = name.rsplit('/').next()?;
                 Some(file.rsplit_once('.')?.0.to_string())

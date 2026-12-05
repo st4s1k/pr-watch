@@ -51,12 +51,11 @@ impl Tips {
     ];
 
     pub fn tip(words: &str, owner: &str) -> &'static str {
-        match Self::find(words, owner) {
-            Some(tip) => tip,
-            None => {
-                debug_assert!(false, "no hover text, or none needed, is given for the button {words:?}: add it to tips.rs");
-                ""
-            }
+        if let Some(tip) = Self::find(words, owner) {
+            tip
+        } else {
+            debug_assert!(false, "no hover text, or none needed, is given for the button {words:?}: add it to tips.rs");
+            ""
         }
     }
 

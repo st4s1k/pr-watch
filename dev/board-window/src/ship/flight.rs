@@ -48,10 +48,10 @@ impl Flight {
             behind: None,
             ..record.clone()
         };
-        let next = if !kept.titles.is_empty() {
-            Some(kept)
-        } else {
+        let next = if kept.titles.is_empty() {
             record.behind.map(|held| *held)
+        } else {
+            Some(kept)
         };
         w.set_flight(folder, next.as_ref());
     }

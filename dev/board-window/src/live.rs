@@ -36,12 +36,13 @@ pub struct Live {
 
 pub fn its_own(path: &Path) -> bool {
     let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
-    let own =
-        name.starts_with(".progress") || name.starts_with(".board-") || name.ends_with(".tmp");
+    let own = name.starts_with(".progress")
+        || name.starts_with(".board-")
+        || path.extension().is_some_and(|e| e == "tmp");
     own || matches!(
         name,
         "prw-dev.front" | "prw-dev.lock" | "prw-dev-tray.lock" | "prw-dev.ask" | "live.log"
-    ) || name.ends_with(".live")
+    ) || path.extension().is_some_and(|e| e == "live")
         || name.starts_with("suite-")
 }
 

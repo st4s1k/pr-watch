@@ -167,7 +167,7 @@ fn part_commits(kept: &mut Kept, repo: &Path, title: &str, range: &str) -> Resul
             .strftime("%m-%d %H:%M")
             .to_string();
         let is_whole = words(&said) == words(&head);
-        if out.contains_key(&n) && !(is_whole && !whole.contains(&n)) {
+        if out.contains_key(&n) && (!is_whole || whole.contains(&n)) {
             continue;
         }
         if is_whole {

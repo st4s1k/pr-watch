@@ -96,8 +96,12 @@ impl ErrorWatch {
 
     pub fn main(tools: &Path, args: &[String]) -> i32 {
         let (out, errs) = Self::call(tools, args);
-        out.iter().for_each(|line| println!("{line}"));
-        errs.iter().for_each(|line| eprintln!("{line}"));
+        for line in &out {
+            println!("{line}");
+        }
+        for line in &errs {
+            eprintln!("{line}");
+        }
         i32::from(!errs.is_empty())
     }
 

@@ -90,17 +90,7 @@ pub fn runners(ui: &mut Ui, b: &mut Board) {
                     cmd(&["start"]),
                 );
             }
-            if !RowState::all_paused(&b.read) {
-                Controls::action(
-                    ui,
-                    b,
-                    Icon::Pause,
-                    "Pause all",
-                    "",
-                    Kind::Plain,
-                    cmd(&["pause"]),
-                );
-            } else {
+            if RowState::all_paused(&b.read) {
                 Controls::action(
                     ui,
                     b,
@@ -109,6 +99,16 @@ pub fn runners(ui: &mut Ui, b: &mut Board) {
                     "",
                     Kind::Plain,
                     resume_calls(&b.read),
+                );
+            } else {
+                Controls::action(
+                    ui,
+                    b,
+                    Icon::Pause,
+                    "Pause all",
+                    "",
+                    Kind::Plain,
+                    cmd(&["pause"]),
                 );
             }
         },

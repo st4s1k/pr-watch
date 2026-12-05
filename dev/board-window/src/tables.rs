@@ -200,7 +200,9 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
     let sorted_now = b.sorts.contains_key(t.key);
     let mut all = b.sorts.sorted(t.key, rows);
     if sorted_now {
-        all.iter_mut().for_each(|r| r.release = false);
+        for r in &mut all {
+            r.release = false;
+        }
     }
     let jump = take_jump(ui.ctx(), &all);
     if let Some(at) = jump.filter(|at| !(from..from + n).contains(at)) {

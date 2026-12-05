@@ -159,7 +159,7 @@ fn from_sessions(kept: &mut Kept, sessions: &Path) -> Vec<Option<String>> {
                 .collect()
         })
         .unwrap_or_default();
-    names.retain(|n| n.ends_with(".how") && !n.starts_with('.'));
+    names.retain(|n| Path::new(n).extension().is_some_and(|e| e == "how") && !n.starts_with('.'));
     names.sort_by(|a, b| b.cmp(a));
     let mut found: Vec<Option<String>> = vec![None; ALIASES.len()];
     for file in names.into_iter().take(LOOKED) {

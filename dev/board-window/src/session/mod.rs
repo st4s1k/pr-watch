@@ -803,7 +803,7 @@ impl Session {
         match step {
             Step::Subscription => {
                 !Self::held_for_room(w, steps, walk)
-                    && !(steps.contains(&Step::Api) && w.week_full())
+                    && (!steps.contains(&Step::Api) || !w.week_full())
             }
             Step::Api if walk.late && Self::held_for_room(w, steps, walk) && !w.week_full() => {
                 false

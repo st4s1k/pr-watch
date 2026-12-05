@@ -405,7 +405,7 @@ fn answers(folder: &Path) -> HashMap<String, PathBuf> {
         .flatten()
         .filter_map(|e| e.file_name().into_string().ok())
         .collect();
-    names.retain(|n| n.ends_with(".pid") && !n.starts_with('.'));
+    names.retain(|n| Path::new(n).extension().is_some_and(|e| e == "pid") && !n.starts_with('.'));
     names.sort();
     let mut by = HashMap::new();
     for name in names {

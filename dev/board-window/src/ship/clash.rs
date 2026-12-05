@@ -64,10 +64,9 @@ impl Clash<'_> {
                 }
                 return false;
             }
-            if clashes
-                .iter()
-                .any(|(_, path)| !(path.starts_with("docs/") && path.ends_with(".png")))
-            {
+            if clashes.iter().any(|(_, path)| {
+                !path.starts_with("docs/") || Path::new(path).extension().is_none_or(|e| e != "png")
+            }) {
                 return false;
             }
             for (code, path) in clashes {

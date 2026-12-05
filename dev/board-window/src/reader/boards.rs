@@ -127,32 +127,31 @@ impl Boards<'_> {
                 continue;
             };
             let key = format!("{sha}:ticketboard");
-            let version = match versions
+            let version = if let Some(v) = versions
                 .get(&key)
                 .and_then(Value::as_str)
                 .filter(|v| !v.is_empty())
             {
-                Some(v) => v.to_string(),
-                None => {
-                    let text = Self::plugin_at(repo, sha);
-                    match text.and_then(|t| {
-                        Self::version_of(&t).ok_or_else(|| {
-                            Error::Unread(format!(
-                                "{} at {} has no version",
-                                PLUGINS[0],
-                                &sha[..7.min(sha.len())]
-                            ))
-                        })
-                    }) {
-                        Ok(v) => {
-                            versions.insert(key, Value::from(v.clone()));
-                            changed = true;
-                            v
-                        }
-                        Err(why) => {
-                            bad.push(format!("Released: {why}"));
-                            continue;
-                        }
+                v.to_string()
+            } else {
+                let text = Self::plugin_at(repo, sha);
+                match text.and_then(|t| {
+                    Self::version_of(&t).ok_or_else(|| {
+                        Error::Unread(format!(
+                            "{} at {} has no version",
+                            PLUGINS[0],
+                            &sha[..7.min(sha.len())]
+                        ))
+                    })
+                }) {
+                    Ok(v) => {
+                        versions.insert(key, Value::from(v.clone()));
+                        changed = true;
+                        v
+                    }
+                    Err(why) => {
+                        bad.push(format!("Released: {why}"));
+                        continue;
                     }
                 }
             };

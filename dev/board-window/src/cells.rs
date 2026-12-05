@@ -203,7 +203,7 @@ impl<'a> Cells<'a> {
             Cell::Commit if !r.url.is_empty() && !words.is_empty() => {
                 crate::controls::web_link(ui, words, &r.url);
             }
-            Cell::Commit => {
+            Cell::Commit | Cell::Hash => {
                 ui.add(
                     Label::new(
                         RichText::new(words)
@@ -251,16 +251,6 @@ impl<'a> Cells<'a> {
             }
             Cell::Name => {
                 Self::cut_here(ui, words, FontId::monospace(12.0), Self::fade(TEXT3, faded));
-            }
-            Cell::Hash => {
-                ui.add(
-                    Label::new(
-                        RichText::new(words)
-                            .monospace()
-                            .color(Self::fade(TEXT3, faded)),
-                    )
-                    .truncate(),
-                );
             }
         }
     }

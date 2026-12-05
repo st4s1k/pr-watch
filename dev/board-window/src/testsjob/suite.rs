@@ -140,7 +140,9 @@ impl SuiteEnd {
     }
 
     fn named(w: &mut dyn TestsWorld, failed: &[String]) {
-        failed.iter().for_each(|line| w.say(&format!("    {line}")));
+        for line in failed {
+            w.say(&format!("    {line}"));
+        }
     }
 
     fn crates_of(names: &[String]) -> Vec<&str> {

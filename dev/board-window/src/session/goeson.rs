@@ -1,6 +1,7 @@
 use super::ends::Ends;
+use super::state::SessionState;
 use super::texts::{Texts, BACKGROUND_PROMPT};
-use super::{World, AFTER_DROP};
+use super::AFTER_DROP;
 
 pub struct GoesOn {
     pub said: &'static str,
@@ -9,8 +10,8 @@ pub struct GoesOn {
 }
 
 impl GoesOn {
-    pub fn of(w: &mut dyn World, text: &str, err: &str, on_agy: bool) -> Option<GoesOn> {
-        if w.paused() {
+    pub fn of(state: &dyn SessionState, text: &str, err: &str, on_agy: bool) -> Option<GoesOn> {
+        if state.paused() {
             return Some(GoesOn {
                 said: "cut off (paused by you)",
                 prompt: Texts::cut_off(true),

@@ -1,7 +1,7 @@
 use prw_dev::errors::world::Real as ErrorsWorld;
 use prw_dev::reader::sources::{Pool, Step, Way};
+use prw_dev::session::sources::SessionSources as _;
 use prw_dev::session::world::Real as SessionWorld;
-use prw_dev::session::World as _;
 use serde_json::Value;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -1000,7 +1000,7 @@ fn an_empty_key_read_is_not_kept_the_next_look_asks_the_keychain_again() {
     std::env::set_var("OUT", &h.out);
     let cache = h.tools.join("state/agy-models.json");
     fs::write(&cache, r#"{"at":5,"err":"","models":[]}"#).unwrap();
-    let mut world = SessionWorld::at(&h.tools, &h.repo, ErrorsWorld::flags());
+    let world = SessionWorld::at(&h.tools, &h.repo, ErrorsWorld::flags());
     let step = Step::Agy(Pool::Gemini, Way::Api);
     assert!(!world.agy_key(&step), "the first read gave none");
     let marked: Value = serde_json::from_str(&text(&cache.display().to_string())).unwrap();

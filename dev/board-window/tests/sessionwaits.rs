@@ -1,11 +1,11 @@
 use crate::sessionkit;
-use prw_dev::session::waits::{Waits, PAUSED_WHY, STOP_WHY};
-use sessionkit::{world, Fake, HoldFlags};
+use prw_dev::session::waits::{PAUSED_WHY, STOP_WHY};
+use sessionkit::{waits_login_why, waits_ready, waits_why_not, world, Fake, HoldFlags};
 
 const RESUMED: &str = "resumed: nothing paused, the health check is green";
 
 fn starts(w: &mut Fake, stop: &str, wait_only: bool) -> bool {
-    Waits::ready(w, stop, "", "", wait_only, &mut || false)
+    waits_ready(w, stop, "", "", wait_only, &mut || false)
 }
 
 #[test]
@@ -41,26 +41,26 @@ fn stop_now_holds_unless_a_lock_is_held() {
         },
         ..world(&[])
     };
-    assert_eq!(Waits::why_not(&mut now, ""), STOP_WHY);
-    assert_eq!(Waits::why_not(&mut now, "/t/state/.ship.lock"), PAUSED_WHY);
+    assert_eq!(waits_why_not(&mut now, ""), STOP_WHY);
+    assert_eq!(waits_why_not(&mut now, "/t/state/.ship.lock"), PAUSED_WHY);
     let mut after = Fake {
         stopped: "2026-10-09T21:04:00 after\n",
         ..world(&[])
     };
-    assert_eq!(Waits::why_not(&mut after, ""), "");
+    assert_eq!(waits_why_not(&mut after, ""), "");
 
     let mut login = Fake {
         login: "17:32\n800\n".into(),
         ..world(&[])
     };
     assert_eq!(
-        Waits::why_not(&mut login, ""),
+        waits_why_not(&mut login, ""),
         "login failed at 17:32, waiting"
     );
     assert_eq!(login.login, "17:32\n800\n");
     login.login = "17:32\n600\n".into();
     assert_eq!(
-        Waits::login_why(&mut login),
+        waits_login_why(&mut login),
         "login failed at 17:32, waiting"
     );
     assert_eq!(login.login, "17:32\n1000\n");
@@ -104,6 +104,6 @@ fn the_over_and_the_stop_end_a_wait() {
         },
         ..world(&[])
     };
-    assert!(!Waits::ready(&mut held, "", "", "", true, &mut over));
+    assert!(!waits_ready(&mut held, "", "", "", true, &mut over));
     assert_eq!(held.slept, [30]);
 }

@@ -6,10 +6,10 @@ use crate::cmds::devhome::DevHome;
 use crate::control::holds::{Holds, Kind};
 use crate::control::originlock::Origin;
 use crate::reader::doctors::LANES;
-use crate::session::flags::Flags;
-use crate::session::waits::Waits;
-use crate::session::world::Real as SessionWorld;
-use crate::session::World as _;
+use crate::session::{
+    clock::Clock, flags::Flags, sources::SessionSources, state::SessionState, waits::Waits,
+    world::Real as SessionWorld,
+};
 use crate::ship::lane::Lane;
 use jiff::Zoned;
 use regex::Regex;
@@ -32,7 +32,16 @@ impl Pass {
 
     pub fn ready(&mut self) -> bool {
         let lane = self.id();
-        Waits::ready(&mut self.waits, &lane, "", "", false, &mut || false)
+        Waits::ready(
+            &self.waits,
+            &self.waits,
+            &self.waits,
+            &lane,
+            "",
+            "",
+            false,
+            &mut || false,
+        )
     }
 
     pub fn room_after(log: &[u8], asked: u64) -> String {

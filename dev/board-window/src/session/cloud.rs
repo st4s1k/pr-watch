@@ -1,5 +1,8 @@
+use super::clock::Clock;
+use super::config::SessionConfig;
+use super::sessions::Sessions;
 use super::sourcefile::SourceFile;
-use super::World;
+use super::state::SessionState;
 
 pub const BLOCKER: &str = "Cloud needs the Claude GitHub App on st4s1k/pr-watch (github.com/apps/claude): the maintainer installs it.";
 const LOOK: u64 = 60;
@@ -27,11 +30,14 @@ pub struct Cloud;
 
 impl Cloud {
     pub fn run(
-        w: &mut dyn World,
+        clock: &dyn Clock,
+        state: &dyn SessionState,
+        config: &dyn SessionConfig,
+        sessions: &dyn Sessions,
         t: &CloudTask,
         (answer, ends, item): (&str, &str, &str),
     ) -> CloudEnd {
-        let start = w.cloud_start(&t.task);
+        let start = sessions.cloud_start(&t.task);
         let Some(link) = Self::link_of(&start.said) else {
             return if start.names_app() {
                 CloudEnd::NeedsApp
@@ -39,30 +45,30 @@ impl Cloud {
                 CloudEnd::Blocked(start.words())
             };
         };
-        w.write(&format!("{answer}.source"), &SourceFile::cloud(&link));
-        let started = format!("{}\n", w.seconds());
-        w.write(&format!("{answer}.cloud"), &started);
-        w.say(&format!("  build session: cloud {link} on {}", t.branch));
+        state.write(&format!("{answer}.source"), &SourceFile::cloud(&link));
+        let started = format!("{}\n", clock.seconds());
+        state.write(&format!("{answer}.cloud"), &started);
+        state.say(&format!("  build session: cloud {link} on {}", t.branch));
         let (mut waited, limit) = (0.0, t.wait_minutes * 60.0);
         let mut peak = 0;
         let end = loop {
-            peak = peak.max(w.ram_used().unwrap_or(0));
-            if let Some(end) = Self::tip_end(w, &t.branch) {
+            peak = peak.max(config.ram_used().unwrap_or(0));
+            if let Some(end) = Self::tip_end(sessions, &t.branch) {
                 break end;
             }
-            if w.came(ends) || (!item.is_empty() && w.item_parked(item)) {
+            if state.came(ends) || (!item.is_empty() && state.item_parked(item)) {
                 break CloudEnd::Stopped;
             }
             if waited >= limit {
-                w.say(&format!("  build session: cloud session silent, {link}"));
+                state.say(&format!("  build session: cloud session silent, {link}"));
                 break CloudEnd::Silent;
             }
-            w.sleep(LOOK);
+            clock.sleep(LOOK);
             waited += LOOK_SECONDS;
         };
-        w.write(&format!("{answer}.cloud"), "");
+        state.write(&format!("{answer}.cloud"), "");
         if peak > 0 {
-            w.write(&format!("{answer}.ram"), &format!("{peak}\n"));
+            state.write(&format!("{answer}.ram"), &format!("{peak}\n"));
         }
         end
     }
@@ -71,8 +77,8 @@ impl Cloud {
         why.to_lowercase().contains("macos")
     }
 
-    fn tip_end(w: &mut dyn World, branch: &str) -> Option<CloudEnd> {
-        let (parent, message) = w.cloud_tip(branch)?;
+    fn tip_end(sessions: &dyn Sessions, branch: &str) -> Option<CloudEnd> {
+        let (parent, message) = sessions.cloud_tip(branch)?;
         let last = message
             .lines()
             .rev()

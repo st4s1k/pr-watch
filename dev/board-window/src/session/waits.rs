@@ -1,4 +1,6 @@
-use super::World;
+use super::clock::Clock;
+use super::config::SessionConfig;
+use super::state::SessionState;
 use crate::control::stop::StopAll;
 use crate::ship::macwait::{Hold, POLL};
 
@@ -11,15 +13,19 @@ pub const STOP_WHY: &str = "Stop now pressed: no Claude session starts";
 pub struct Waits;
 
 impl Waits {
-    pub fn login_failed(w: &mut dyn World) {
-        if w.login_read().is_empty() {
-            let text = format!("{}\n{}\n", w.clock(), w.seconds());
-            w.login_write(&text);
+    pub fn login_failed(clock: &dyn Clock, state: &dyn SessionState) {
+        if state.login_read().is_empty() {
+            let text = format!("{}\n{}\n", clock.clock(), clock.seconds());
+            state.login_write(&text);
         }
     }
 
-    pub fn login_why(w: &mut dyn World) -> String {
-        let text = w.login_read();
+    pub fn login_why(
+        clock: &dyn Clock,
+        state: &dyn SessionState,
+        config: &dyn SessionConfig,
+    ) -> String {
+        let text = state.login_read();
         let mut lines = text.split('\n');
         let at = lines.next().unwrap_or("");
         if at.is_empty() {
@@ -30,38 +36,46 @@ impl Waits {
             .and_then(|l| l.trim().parse().ok())
             .unwrap_or(0);
         let said = format!("login failed at {at}, waiting");
-        if w.seconds() - probed < PROBE_EVERY {
+        if clock.seconds() - probed < PROBE_EVERY {
             return said;
         }
-        if !w.probe() {
-            let text = format!("{at}\n{}\n", w.seconds());
-            w.login_write(&text);
+        if !config.probe() {
+            let text = format!("{at}\n{}\n", clock.seconds());
+            state.login_write(&text);
             return said;
         }
-        w.login_clear();
-        let line = format!("{said}; started again at {}", w.clock());
-        w.say(&line);
+        state.login_clear();
+        let line = format!("{said}; started again at {}", clock.clock());
+        state.say(&line);
         String::new()
     }
 
-    pub fn why_not(w: &mut dyn World, held: &str) -> String {
-        if StopAll::stops_now(&w.stopped()) && held.is_empty() {
+    pub fn why_not(
+        clock: &dyn Clock,
+        state: &dyn SessionState,
+        config: &dyn SessionConfig,
+        held: &str,
+    ) -> String {
+        if StopAll::stops_now(&state.stopped()) && held.is_empty() {
             return STOP_WHY.to_string();
         }
-        if w.paused() {
+        if state.paused() {
             return PAUSED_WHY.to_string();
         }
-        if let Some(red) = w.red() {
+        if let Some(red) = state.red() {
             return format!(
                 "paused: {}; goes on by itself when green",
                 red.strip_prefix("red: ").unwrap_or(&red)
             );
         }
-        Self::login_why(w)
+        Self::login_why(clock, state, config)
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn ready(
-        w: &mut dyn World,
+        clock: &dyn Clock,
+        state: &dyn SessionState,
+        config: &dyn SessionConfig,
         file: &str,
         held: &str,
         item: &str,
@@ -72,46 +86,46 @@ impl Waits {
         let mut h = Hold::default();
         loop {
             if over() {
-                w.waiting("");
+                state.waiting("");
                 return false;
             }
-            if !item.is_empty() && w.item_parked(item) {
-                w.waiting("");
+            if !item.is_empty() && state.item_parked(item) {
+                state.waiting("");
                 return false;
             }
-            if w.came(file) && (!said.is_empty() || !h.said.is_empty() || !wait_only) {
-                w.waiting("");
+            if state.came(file) && (!said.is_empty() || !h.said.is_empty() || !wait_only) {
+                state.waiting("");
                 return false;
             }
-            let why = Self::why_not(w, held);
+            let why = Self::why_not(clock, state, config, held);
             if why.is_empty() {
                 if !said.is_empty() {
-                    w.say("resumed: nothing paused, the health check is green");
+                    state.say("resumed: nothing paused, the health check is green");
                 }
                 said.clear();
-                if w.mac_holds(&mut h) {
-                    w.waiting(
+                if config.mac_holds(&mut h) {
+                    state.waiting(
                         h.said
                             .trim_start()
                             .strip_prefix("holds: ")
                             .unwrap_or(&h.said),
                     );
-                    w.sleep(POLL);
+                    clock.sleep(POLL);
                     continue;
                 }
-                w.waiting("");
+                state.waiting("");
                 return true;
             }
             if why != said {
-                w.say(&why);
-                w.waiting(if why == PAUSED_WHY || why == STOP_WHY {
+                state.say(&why);
+                state.waiting(if why == PAUSED_WHY || why == STOP_WHY {
                     ""
                 } else {
                     &why
                 });
             }
             said = why;
-            w.sleep(LOOK);
+            clock.sleep(LOOK);
         }
     }
 }

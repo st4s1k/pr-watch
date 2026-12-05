@@ -13,7 +13,8 @@ use prw_dev::session::{
 };
 use serde_json::{json, Value};
 use sessionkit::{
-    answered, failed, world, Call, Fake, HoldFlags, ItemFlags, Run, ANSWER, GUARD, MCP, NOW,
+    answered, failed, run_session, world, Call, Fake, HoldFlags, ItemFlags, Run, ANSWER, GUARD,
+    MCP, NOW,
 };
 use std::collections::VecDeque;
 
@@ -31,7 +32,7 @@ fn words(list: &[&str]) -> Vec<String> {
 }
 
 fn run(w: &mut Fake, task: &str, label: &str) -> End {
-    Session::run(w, task, label, Opts::default())
+    run_session(w, task, label, Opts::default())
 }
 
 fn bins(w: &Fake) -> Vec<&str> {
@@ -196,7 +197,7 @@ fn a_session_says_its_result_its_cost_and_what_it_ran_on() {
         before: words(&["b-build.txt"]),
         ..Opts::default()
     };
-    Session::run(&mut build, "Build it.", "build", opts);
+    run_session(&mut build, "Build it.", "build", opts);
     assert_eq!(
         build.calls[0].args[1],
         format!(
@@ -450,7 +451,7 @@ fn its_stop_while_it_waits_ends_it_and_a_stop_already_there_holds_no_start() {
         came: |stop, slept| stop == "app" && slept > 0,
         ..world(&[failed("", "s9")])
     };
-    let end = Session::run(
+    let end = run_session(
         &mut w,
         "Do it.",
         "build",
@@ -474,7 +475,7 @@ fn its_stop_while_it_waits_ends_it_and_a_stop_already_there_holds_no_start() {
         came: |stop, _| !stop.is_empty(),
         ..world(&[answered(READY)])
     };
-    let end = Session::run(
+    let end = run_session(
         &mut there,
         "Do it.",
         "fix",
@@ -490,7 +491,7 @@ fn its_stop_while_it_waits_ends_it_and_a_stop_already_there_holds_no_start() {
 
     let mut over = || true;
     let mut gone = world(&[answered(READY)]);
-    let end = Session::run(
+    let end = run_session(
         &mut gone,
         "Do it.",
         "fix",
@@ -813,7 +814,7 @@ fn a_retry_runs_on_opus_high_and_a_job_on_its_own_key() {
         settings: "sonnet medium on",
         ..world(&[answered(READY)])
     };
-    let end = Session::run(
+    let end = run_session(
         &mut w,
         "Build it again.",
         "build",
@@ -853,7 +854,7 @@ fn a_retry_runs_on_opus_high_and_a_job_on_its_own_key() {
         settings: "sonnet high off",
         ..world(&[answered(READY), answered(READY), answered("READY groom\n")])
     };
-    Session::run(
+    run_session(
         &mut jobs,
         "Plan it.",
         "plan",
@@ -887,7 +888,7 @@ fn a_retry_runs_on_opus_high_and_a_job_on_its_own_key() {
         effort: "low".into(),
         flows: String::new(),
     });
-    Session::run(
+    run_session(
         &mut own,
         "Fold?",
         "queue-add",
@@ -1198,7 +1199,7 @@ fn fables_own_limit_stops_the_session_with_no_switch_to_another_model() {
             settings: "fable high off",
             ..world(&[answered(answer), answered(READY)])
         };
-        let end = Session::run(
+        let end = run_session(
             &mut w,
             "do it",
             label,
@@ -1680,7 +1681,7 @@ fn a_fable_review_on_an_antigravity_runner_starts_on_claude() {
         settings: "fable high off",
         ..world(&[answered("READY 0 finds\n")])
     };
-    Session::run(
+    run_session(
         &mut w,
         "review it",
         "review",
@@ -1702,7 +1703,7 @@ fn a_build_source_names_its_review_and_an_s_build_none() {
         settings: "fable high off",
         ..world(&[answered(READY)])
     };
-    Session::run(
+    run_session(
         &mut l,
         "build it",
         "build",
@@ -1720,7 +1721,7 @@ fn a_build_source_names_its_review_and_an_s_build_none() {
         settings: "fable high off",
         ..world(&[answered(READY)])
     };
-    Session::run(
+    run_session(
         &mut s,
         "build it",
         "build",
@@ -2787,7 +2788,7 @@ fn a_parked_item_ends_without_resume_or_fallback() {
         item_parked: |item, _, slept| item == "My item." && slept > 0,
         ..world(&[failed("", "s9"), answered(READY)])
     };
-    let end = Session::run(
+    let end = run_session(
         &mut w,
         "Do it.",
         "build",
@@ -2810,7 +2811,7 @@ fn a_parked_item_ends_without_resume_or_fallback() {
         item_parked: |item, calls, _| item == "My item." && calls >= 1,
         ..world(&[failed("", "conv-1\n"), answered(READY)])
     };
-    let end = Session::run(
+    let end = run_session(
         &mut agy,
         "Do it.",
         "build",
@@ -2942,7 +2943,7 @@ fn a_session_with_no_source_wait_ends_at_once_where_it_would_wait() {
             refill: 2,
             ..world(&[answered(READY)])
         };
-        let end = Session::run(
+        let end = run_session(
             &mut w,
             "Do it.",
             "docsweep",

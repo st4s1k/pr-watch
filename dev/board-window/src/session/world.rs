@@ -1,8 +1,10 @@
 use super::agy::Agy;
 use super::agylog::AgyLog;
 use super::chain::Chain;
+use super::clock::Clock;
 use super::cloudstart::CloudStart;
 use super::company::Company;
+use super::config::SessionConfig;
 use super::ends::Ends;
 use super::flags::Flags;
 use super::keychain::Keychain;
@@ -10,9 +12,12 @@ use super::masters::Masters;
 use super::pool::KeyRest;
 use super::rampeak::RamPeak;
 use super::redact::Redact;
+use super::sessions::Sessions;
 use super::settingsline::SettingsLine;
+use super::sources::SessionSources;
+use super::state::SessionState;
 use super::texts::Texts;
-use super::{Session, Settings, World};
+use super::{Session, Settings};
 use crate::cmds::devhome::DevHome;
 use crate::cmds::files::object;
 use crate::cmds::switches::Switches;
@@ -41,10 +46,10 @@ use crate::ship::leftovers::Leftovers;
 use crate::ship::macwait::{Hold, MacWait};
 use crate::ship::process::Process;
 use crate::ship::world::Real as Ship;
-use crate::ship::World as Shipping;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use serde_json::Value;
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::Write;
@@ -63,11 +68,11 @@ pub struct Real {
     held: String,
     started: String,
     tmux: String,
-    gemini: Option<String>,
+    gemini: RefCell<Option<String>>,
 }
 
 impl Real {
-    pub fn restart_held(&mut self, lane: &str) -> bool {
+    pub fn restart_held(&self, lane: &str) -> bool {
         let state = self.state();
         if !self.tmux.is_empty() {
             let _ = std::fs::remove_file(state.join(format!(".restart-{}", self.tmux)));
@@ -102,11 +107,12 @@ impl Real {
             .map_or(String::new(), |l| LaneWorker::tmux(l.4, lane.worker))
     }
 
-    fn gemini_key(&mut self) -> &str {
-        if self.gemini.as_deref().is_none_or(str::is_empty) {
-            self.gemini = Some(Keychain::read(Keychain::GEMINI_KEY));
+    fn gemini_key(&self) -> String {
+        let mut gemini = self.gemini.borrow_mut();
+        if gemini.as_deref().is_none_or(str::is_empty) {
+            *gemini = Some(Keychain::read(Keychain::GEMINI_KEY));
         }
-        self.gemini.as_deref().unwrap_or("")
+        gemini.as_deref().unwrap_or("").to_string()
     }
 
     fn end_with_parent() {
@@ -172,7 +178,7 @@ impl Real {
             held,
             started: flags.started,
             tmux,
-            gemini: None,
+            gemini: RefCell::new(None),
         }
     }
 
@@ -277,18 +283,38 @@ impl Real {
     }
 }
 
-impl World for Real {
-    fn stopped(&mut self) -> String {
+impl Clock for Real {
+    fn seconds(&self) -> i64 {
+        Timestamp::now().as_second()
+    }
+
+    fn clock(&self) -> String {
+        Lines::hm(Timestamp::now())
+    }
+
+    fn sleep(&self, seconds: u64) {
+        Self::end_with_parent();
+        std::thread::sleep(Duration::from_secs(seconds));
+        Self::end_with_parent();
+    }
+
+    fn now(&self) -> Timestamp {
+        Timestamp::now()
+    }
+}
+
+impl SessionState for Real {
+    fn stopped(&self) -> String {
         fs::read_to_string(self.state().join(STOPPED)).unwrap_or_default()
     }
 
-    fn paused(&mut self) -> bool {
+    fn paused(&self) -> bool {
         let paused = Holds::read(&self.state()).paused;
         paused.contains_key(ALL)
             || (!self.pauses.is_empty() && paused.contains_key(&id_of(&self.pauses)))
     }
 
-    fn came(&mut self, stop: &str) -> bool {
+    fn came(&self, stop: &str) -> bool {
         let state = self.state();
         match stop {
             "" => false,
@@ -307,7 +333,7 @@ impl World for Real {
         }
     }
 
-    fn item_session(&mut self, folder: &str, title: &str, answer: &str) {
+    fn item_session(&self, folder: &str, title: &str, answer: &str) {
         let tools = self.tools().to_path_buf();
         itemcosts::started_now(&tools, folder, title, answer, |size| {
             let set = self.settings("build", size);
@@ -315,7 +341,7 @@ impl World for Real {
         });
     }
 
-    fn item_parked(&mut self, item: &str) -> bool {
+    fn item_parked(&self, item: &str) -> bool {
         !item.is_empty()
             && self
                 .ship
@@ -324,38 +350,114 @@ impl World for Real {
                 .is_some()
     }
 
-    fn waiting(&mut self, why: &str) {
+    fn waiting(&self, why: &str) {
         if !self.pauses.is_empty() {
             Holds::set_wait(&self.state(), &id_of(&self.pauses), why);
         }
     }
 
-    fn red(&mut self) -> Option<String> {
+    fn red(&self) -> Option<String> {
         let health = healthcheck::look(self.tools(), Some(90.0));
         (!health.green).then(|| healthcheck::health_line(&health))
     }
 
-    fn login_read(&mut self) -> String {
+    fn login_read(&self) -> String {
         fs::read_to_string(self.state().join("login-failed")).unwrap_or_default()
     }
 
-    fn login_write(&mut self, text: &str) {
+    fn login_write(&self, text: &str) {
         let _ = fs::write(self.state().join("login-failed"), text);
     }
 
-    fn login_clear(&mut self) {
+    fn login_clear(&self) {
         let _ = fs::remove_file(self.state().join("login-failed"));
     }
 
-    fn seconds(&mut self) -> i64 {
-        Timestamp::now().as_second()
+    fn say(&self, line: &str) {
+        Ship::line_out(
+            &self.ship.q.tools,
+            &self.ship.lane.tag,
+            line,
+            self.ship.loud,
+        );
     }
 
-    fn clock(&mut self) -> String {
-        Lines::hm(Timestamp::now())
+    fn log(&self) -> Vec<String> {
+        PastLog::of_state(&self.ship.state(""))
     }
 
-    fn probe(&mut self) -> bool {
+    fn write(&self, path: &str, text: &str) {
+        let _ = fs::write(path, text);
+    }
+
+    fn read(&self, path: &str) -> String {
+        fs::read(path)
+            .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+            .unwrap_or_default()
+    }
+}
+
+impl SessionConfig for Real {
+    fn charter(&self) -> String {
+        fs::read_to_string(self.tools().join("runner/charter.md")).unwrap_or_default()
+    }
+
+    fn lane(&self) -> String {
+        self.ship.lane.env.clone()
+    }
+
+    fn pauses(&self) -> String {
+        self.pauses.clone()
+    }
+
+    fn held(&self) -> String {
+        self.held.clone()
+    }
+
+    fn guard(&self) -> String {
+        Texts::guard_settings(&self.tools().display().to_string())
+    }
+
+    fn mcp(&self) -> String {
+        let file = Self::home().join(".claude.json");
+        let json: Option<Value> = fs::read_to_string(file)
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok());
+        Session::mcp_without(json.as_ref().map(|json| &json["mcpServers"]))
+    }
+
+    fn settings(&self, stage: &str, size: &str) -> Settings {
+        let mut more = vec![];
+        if !JOBS.iter().any(|(key, ..)| *key == stage) {
+            more.extend(["--stage", stage]);
+            if !size.is_empty() {
+                more.extend(["--size", size]);
+            }
+        }
+        more.push("--says-default");
+        Settings::of(&SettingsLine::at(self.tools(), &self.asked(stage, &more)))
+    }
+
+    fn answer_file(&self, label: &str) -> String {
+        Self::end_with_parent();
+        let sessions = DevHome::of(self.tools()).join("sessions");
+        let _ = fs::create_dir_all(&sessions);
+        sessions
+            .join(format!(
+                "{}-{label}.txt",
+                jiff::Zoned::now().strftime("%Y%m%d-%H%M%S")
+            ))
+            .display()
+            .to_string()
+    }
+
+    fn started(&self, answer: &str) {
+        if !self.started.is_empty() {
+            let _ = fs::write(&self.started, format!("{answer}\n"));
+        }
+    }
+
+    fn probe(&self) -> bool {
         let mut claude = Command::new(Self::bin("claude"));
         claude.args([
             "-p", "Say ok", "--model", "haiku", "--effort", "low", "--tools", "",
@@ -370,105 +472,141 @@ impl World for Real {
         ran.status.success() && !out.trim().is_empty() && !Ends::login_end(&out, &err)
     }
 
-    fn mac_holds(&mut self, h: &mut Hold) -> bool {
-        MacWait::holds(&mut self.ship, h, "  ")
+    fn mac_holds(&self, h: &mut Hold) -> bool {
+        let mut ship = Ship::on(self.ship.q.clone(), self.ship.lane.clone());
+        ship.loud = self.ship.loud;
+        MacWait::holds(&ship, h, "  ")
     }
 
-    fn say(&mut self, line: &str) {
-        Shipping::say(&mut self.ship, line);
+    fn ram_used(&self) -> Option<u64> {
+        Memory::now().map(|now| now.used)
     }
 
-    fn log(&mut self) -> Vec<String> {
-        PastLog::of_state(&self.ship.state(""))
+    fn urgent(&self, item: &str) -> bool {
+        LaneQueue(&self.ship).is_urgent(item)
+    }
+}
+
+impl SessionSources for Real {
+    fn order(&self, stage: &str) -> Vec<Step> {
+        Orders::read(&self.state())
+            .0
+            .of(Chain::stage(stage))
+            .to_vec()
     }
 
-    fn sleep(&mut self, seconds: u64) {
-        Self::end_with_parent();
-        std::thread::sleep(Duration::from_secs(seconds));
-        Self::end_with_parent();
+    fn excluded(&self) -> BTreeMap<String, Vec<String>> {
+        Orders::read(&self.state()).0.excluded
     }
 
-    fn charter(&mut self) -> String {
-        fs::read_to_string(self.tools().join("runner/charter.md")).unwrap_or_default()
-    }
-
-    fn lane(&mut self) -> String {
-        self.ship.lane.env.clone()
-    }
-
-    fn pauses(&mut self) -> String {
-        self.pauses.clone()
-    }
-
-    fn held(&mut self) -> String {
-        self.held.clone()
-    }
-
-    fn guard(&mut self) -> String {
-        Texts::guard_settings(&self.tools().display().to_string())
-    }
-
-    fn mcp(&mut self) -> String {
-        let file = Self::home().join(".claude.json");
-        let json: Option<Value> = fs::read_to_string(file)
-            .ok()
-            .and_then(|text| serde_json::from_str(&text).ok());
-        Session::mcp_without(json.as_ref().map(|json| &json["mcpServers"]))
-    }
-
-    fn now(&mut self) -> Timestamp {
-        Timestamp::now()
-    }
-
-    fn settings(&mut self, stage: &str, size: &str) -> Settings {
-        let mut more = vec![];
-        if !JOBS.iter().any(|(key, ..)| *key == stage) {
-            more.extend(["--stage", stage]);
-            if !size.is_empty() {
-                more.extend(["--size", size]);
-            }
+    fn settings_of(&self, step: &Step, stage: &str, size: &str) -> Option<Settings> {
+        if JOBS.iter().any(|(key, ..)| *key == stage) {
+            return None;
+        }
+        let mut more = vec!["--stage", stage, "--table", step.word()];
+        if !size.is_empty() {
+            more.extend(["--size", size]);
         }
         more.push("--says-default");
-        Settings::of(&SettingsLine::at(self.tools(), &self.asked(stage, &more)))
+        Some(Settings::of(&SettingsLine::at(
+            self.tools(),
+            &self.asked(stage, &more),
+        )))
     }
 
-    fn answer_file(&mut self, label: &str) -> String {
-        Self::end_with_parent();
-        let sessions = DevHome::of(self.tools()).join("sessions");
-        let _ = fs::create_dir_all(&sessions);
-        sessions
-            .join(format!(
-                "{}-{label}.txt",
-                jiff::Zoned::now().strftime("%Y%m%d-%H%M%S")
-            ))
-            .display()
-            .to_string()
-    }
-
-    fn started(&mut self, answer: &str) {
-        if !self.started.is_empty() {
-            let _ = fs::write(&self.started, format!("{answer}\n"));
+    fn pick(&self, stage: &str) -> Source {
+        let all = object(&self.state().join("sessions.json"));
+        if JOBS.iter().any(|(key, ..)| *key == stage) {
+            return job(&all, stage).source.unwrap_or_default();
         }
-    }
-
-    fn write(&mut self, path: &str, text: &str) {
-        let _ = fs::write(path, text);
-    }
-
-    fn read(&mut self, path: &str) -> String {
-        fs::read(path)
-            .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+        LaneSet::in_file(&self.state().join("sessions.json"), &self.ship.lane.env)
+            .source
             .unwrap_or_default()
     }
 
-    fn claude(&mut self, answer: &str, label: &str, args: &[String], bin: &str) {
+    fn masters(&self) -> Masters {
+        Masters::of(&self.state())
+    }
+
+    fn ready(&self, step: &Step) -> bool {
+        Chain::ready(step, &self.state(), Timestamp::now())
+    }
+
+    fn agy_key(&self, step: &Step) -> bool {
+        let held = match step {
+            Step::Agy(Pool::Gemini, Way::Api) => !self.gemini_key().is_empty(),
+            Step::Agy(Pool::Claude, Way::Api) => {
+                AGY_TAKES_CLAUDE_KEY && !Keychain::read(Keychain::AGY_CLAUDE_KEY).is_empty()
+            }
+            _ => return true,
+        };
+        if !held {
+            crate::reader::agy::mark_stale(&self.state());
+        }
+        held
+    }
+
+    fn agy_refused(&self, step: &Step, words: &str, until: i64) {
+        KeyRest::rest(
+            &self.state(),
+            *step,
+            until,
+            Agy::refusal_why(words),
+            Timestamp::now(),
+        );
+        let back = Self::back_at(until);
+        self.say(&format!(
+            "  {} refused: {words} · back {back}",
+            step.label()
+        ));
+    }
+
+    fn agy_until(&self, steps: &[Step]) -> Option<i64> {
+        KeyRest::earliest(&self.state(), steps, Timestamp::now())
+    }
+
+    fn no_room(&self) -> bool {
+        let tools = self.tools().to_path_buf();
+        let lane = Lane::state_of(&self.ship.lane.env).to_string();
+        !GateAsk::has_room_at(&tools, &lane, &mut |line| {
+            Ship::line_out(&tools, &self.ship.lane.tag, line, self.ship.loud);
+        })
+    }
+
+    fn week_full(&self) -> bool {
+        usage::World::real(self.tools()).week_full(Timestamp::now().as_millisecond())
+    }
+
+    fn waits_for_room(&self, label: &str, back: Option<i64>, full: bool) {
+        let when = back.map_or("no refill time is known".to_string(), |until| {
+            format!("the earliest refill is {}", Self::back_at(until))
+        });
+        let line = if full {
+            format!("  {label} session: the Claude week is full: no session takes the subscription, it waits for the API credit or Antigravity ({when})")
+        } else {
+            format!("  {label} session: the usage gate has no room: the session waits for room or another source ({when})")
+        };
+        self.say(&line);
+    }
+
+    fn agy_missed(&self, step: &Step) -> u32 {
+        KeyRest::missed(&self.state(), *step)
+    }
+
+    fn agy_ok(&self, step: &Step) {
+        KeyRest::no_miss(&self.state(), *step);
+    }
+}
+
+impl Sessions for Real {
+    fn claude(&self, answer: &str, label: &str, args: &[String], bin: &str) {
         Self::end_with_parent();
         let (err, pid) = (format!("{answer}.err"), format!("{answer}.pid"));
         let credential = Some(bin)
             .filter(|bin| *bin == "api")
             .and_then(|_| self.credential(label));
         let gemini = if bin == "agy-key" {
-            self.gemini_key().to_string()
+            self.gemini_key()
         } else {
             String::new()
         };
@@ -560,65 +698,7 @@ impl World for Real {
         let _ = TestSweep::run(self.tools(), &[self.dir.display().to_string()]);
     }
 
-    fn order(&mut self, stage: &str) -> Vec<Step> {
-        Orders::read(&self.state())
-            .0
-            .of(Chain::stage(stage))
-            .to_vec()
-    }
-
-    fn excluded(&mut self) -> BTreeMap<String, Vec<String>> {
-        Orders::read(&self.state()).0.excluded
-    }
-
-    fn settings_of(&mut self, step: &Step, stage: &str, size: &str) -> Option<Settings> {
-        if JOBS.iter().any(|(key, ..)| *key == stage) {
-            return None;
-        }
-        let mut more = vec!["--stage", stage, "--table", step.word()];
-        if !size.is_empty() {
-            more.extend(["--size", size]);
-        }
-        more.push("--says-default");
-        Some(Settings::of(&SettingsLine::at(
-            self.tools(),
-            &self.asked(stage, &more),
-        )))
-    }
-
-    fn pick(&mut self, stage: &str) -> Source {
-        let all = object(&self.state().join("sessions.json"));
-        if JOBS.iter().any(|(key, ..)| *key == stage) {
-            return job(&all, stage).source.unwrap_or_default();
-        }
-        LaneSet::in_file(&self.state().join("sessions.json"), &self.ship.lane.env)
-            .source
-            .unwrap_or_default()
-    }
-
-    fn masters(&mut self) -> Masters {
-        Masters::of(&self.state())
-    }
-
-    fn ready(&mut self, step: &Step) -> bool {
-        Chain::ready(step, &self.state(), Timestamp::now())
-    }
-
-    fn agy_key(&mut self, step: &Step) -> bool {
-        let held = match step {
-            Step::Agy(Pool::Gemini, Way::Api) => !self.gemini_key().is_empty(),
-            Step::Agy(Pool::Claude, Way::Api) => {
-                AGY_TAKES_CLAUDE_KEY && !Keychain::read(Keychain::AGY_CLAUDE_KEY).is_empty()
-            }
-            _ => return true,
-        };
-        if !held {
-            crate::reader::agy::mark_stale(&self.state());
-        }
-        held
-    }
-
-    fn agy_signed_in(&mut self, answer: &str) -> bool {
+    fn agy_signed_in(&self, answer: &str) -> bool {
         let sid = self.read(&format!("{answer}.sid"));
         let Ok(since) = fs::metadata(format!("{answer}.how")).and_then(|how| how.modified()) else {
             return false;
@@ -633,15 +713,15 @@ impl World for Real {
         true
     }
 
-    fn company(&mut self, text: &str) -> bool {
+    fn company(&self, text: &str) -> bool {
         Company::read(&Self::home()).names(text)
     }
 
-    fn agy_note(&mut self) -> String {
+    fn agy_note(&self) -> String {
         fs::read_to_string(self.tools().join("runner/prompt-agy.md")).unwrap_or_default()
     }
 
-    fn agy_guard_dir(&mut self, answer: &str) -> String {
+    fn agy_guard_dir(&self, answer: &str) -> String {
         let stem = Path::new(answer)
             .file_stem()
             .and_then(|s| s.to_str())
@@ -660,13 +740,13 @@ impl World for Real {
         dir.display().to_string()
     }
 
-    fn agy_guard_drop(&mut self, dir: &str) {
+    fn agy_guard_drop(&self, dir: &str) {
         if !dir.is_empty() {
             let _ = fs::remove_dir_all(dir);
         }
     }
 
-    fn agy_catalog(&mut self) -> AgyCatalog {
+    fn agy_catalog(&self) -> AgyCatalog {
         crate::reader::agy::cached(
             fs::read_to_string(self.state().join(crate::reader::agy::FILE))
                 .ok()
@@ -674,62 +754,7 @@ impl World for Real {
         )
     }
 
-    fn agy_refused(&mut self, step: &Step, words: &str, until: i64) {
-        KeyRest::rest(
-            &self.state(),
-            *step,
-            until,
-            Agy::refusal_why(words),
-            Timestamp::now(),
-        );
-        let back = Self::back_at(until);
-        self.say(&format!(
-            "  {} refused: {words} · back {back}",
-            step.label()
-        ));
-    }
-
-    fn week_full(&mut self) -> bool {
-        usage::World::real(self.tools()).week_full(Timestamp::now().as_millisecond())
-    }
-
-    fn urgent(&mut self, item: &str) -> bool {
-        LaneQueue(&self.ship).is_urgent(item)
-    }
-
-    fn agy_until(&mut self, steps: &[Step]) -> Option<i64> {
-        KeyRest::earliest(&self.state(), steps, Timestamp::now())
-    }
-
-    fn no_room(&mut self) -> bool {
-        let tools = self.tools().to_path_buf();
-        let lane = Lane::state_of(&self.ship.lane.env).to_string();
-        !GateAsk::has_room_at(&tools, &lane, &mut |line| {
-            Shipping::say(&mut self.ship, line);
-        })
-    }
-
-    fn waits_for_room(&mut self, label: &str, back: Option<i64>, full: bool) {
-        let when = back.map_or("no refill time is known".to_string(), |until| {
-            format!("the earliest refill is {}", Self::back_at(until))
-        });
-        let line = if full {
-            format!("  {label} session: the Claude week is full: no session takes the subscription, it waits for the API credit or Antigravity ({when})")
-        } else {
-            format!("  {label} session: the usage gate has no room: the session waits for room or another source ({when})")
-        };
-        self.say(&line);
-    }
-
-    fn agy_missed(&mut self, step: &Step) -> u32 {
-        KeyRest::missed(&self.state(), *step)
-    }
-
-    fn agy_ok(&mut self, step: &Step) {
-        KeyRest::no_miss(&self.state(), *step);
-    }
-
-    fn credit_used_up(&mut self, next: &str) {
+    fn credit_used_up(&self, next: &str) {
         if !Switches::used_up(&self.state(), Timestamp::now()) {
             return;
         }
@@ -740,7 +765,7 @@ impl World for Real {
         files::say(self.tools(), &format!("{}{line}", self.ship.lane.tag));
     }
 
-    fn commit_of(&mut self, sha: &str) -> String {
+    fn commit_of(&self, sha: &str) -> String {
         let dirs = [
             self.dir.clone(),
             self.ship.work.join(&self.ship.lane.fix),
@@ -749,7 +774,7 @@ impl World for Real {
         self.commit_in(&dirs, sha)
     }
 
-    fn cloud_start(&mut self, task: &str) -> CloudStart {
+    fn cloud_start(&self, task: &str) -> CloudStart {
         let main = self.tools().parent().unwrap_or(self.tools()).to_path_buf();
         let on = self
             .ship
@@ -762,7 +787,7 @@ impl World for Real {
         CloudStart::run(&Self::bin("claude"), task, &main, CLOUD_START_LIMIT)
     }
 
-    fn cloud_tip(&mut self, branch: &str) -> Option<(String, String)> {
+    fn cloud_tip(&self, branch: &str) -> Option<(String, String)> {
         let (git, dir) = (&self.ship.q.branch, self.dir.clone());
         let found = git.run(
             &dir,
@@ -784,18 +809,14 @@ impl World for Real {
         Some((parent, message.to_string()))
     }
 
-    fn cloud_blocked(&mut self, why: &str) {
+    fn cloud_blocked(&self, why: &str) {
         files::say(
             self.tools(),
             &format!("{}  cloud blocked: {why}", self.ship.lane.tag),
         );
     }
 
-    fn ram_used(&mut self) -> Option<u64> {
-        Memory::now().map(|now| now.used)
-    }
-
-    fn usage(&mut self, sids: &[String]) -> String {
+    fn usage(&self, sids: &[String]) -> String {
         if sids.is_empty() {
             return "0.00 M units (0 replies)".to_string();
         }

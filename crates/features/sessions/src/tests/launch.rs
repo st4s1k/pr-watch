@@ -219,7 +219,7 @@ fn settings_of(kind: Kind, ticket: &'static str, pr: &'static str) -> Value {
         &MockNotifier::new(),
         None,
     )
-    .settings_json(Path::new("/bin/prw"), &options, &job, "orders-chat")
+    .settings_json(Path::new("/bin/prw"), &options, &job, "orders-chat", Cli::Claude)
 }
 
 #[test]
@@ -450,6 +450,55 @@ fn a_session_whose_release_lacks_its_session_only_skill_still_returns_skill_miss
 
     let err = launcher.start(&job).unwrap_err();
     assert!(matches!(err, Error::SkillMissing(name) if name == "prw:prw-local-work"));
+}
+
+#[test]
+fn an_agy_session_links_a_missing_session_only_skill_from_release_and_starts() {
+    let world = SessionWorld::new("agy-links-and-starts");
+    std::fs::write(world.dir.join("home/.local/bin/agy"), "").unwrap();
+    std::fs::write(world.state.config(), r#"{"sessions":{"cli":"agy"}}"#).unwrap();
+    let release_skill = world.dir.join("release/skills/prw-local-work");
+    std::fs::create_dir_all(&release_skill).unwrap();
+    std::fs::write(
+        release_skill.join("SKILL.md"),
+        "---\nname: prw-local-work\n---\nbody\n",
+    )
+    .unwrap();
+
+    let mut sessions = MockSessions::new();
+    sessions
+        .expect_start()
+        .once()
+        .returning(|_, _, _, _| Ok(()));
+    let programs = MockPrograms::new();
+    let launcher = Launcher::of(&world.state, &sessions, &programs);
+    let work_dir = world.dir.join("work");
+    let job = Job {
+        kind: Kind::Local,
+        repo: "orders",
+        author: "",
+        pr: "",
+        ticket: "PRJ-1",
+        folder: Some(work_dir),
+        input: "run",
+        short: false,
+        pass: Pass::Full,
+    };
+
+    let started = launcher.start(&job).unwrap();
+    let Started::Started(id) = started else {
+        panic!("expected started");
+    };
+    assert!(world
+        .state
+        .session_skills()
+        .join("skills/prw-local-work")
+        .is_symlink());
+    assert!(world
+        .state
+        .session_agents(&id)
+        .join(".agents/skills/prw-local-work/SKILL.md")
+        .is_file());
 }
 
 #[test]

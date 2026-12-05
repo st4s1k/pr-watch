@@ -191,6 +191,7 @@ A fact is not run unless the last column says tested.
 | C7: `agy -i "<prompt>" --add-dir <folder>` keeps the screen open in tmux and fires flat `SessionStart` and `Stop` hooks. `--conversation <id>` resumes the same session and fires the folder's hooks. | hooks, reference | tested by the build, 2026-12-05 |
 | C8: Without `trustedWorkspaces`, agy asks "Do you trust the contents of this project?" (`> Yes, I trust this folder` / `No, exit`). Passing `--settings '{"trustedWorkspaces":[...]}'` skips the prompt. | reference | tested by the build, 2026-12-05 |
 | M1: `agy -p "say ok" --model gemini-4-neon` with no `--effort` answers cleanly. | reference | tested by the build, 2026-12-05 |
+| C2: agy does NOT discover a symlinked skill folder in `.agents/skills/`; a copied folder IS listed in Available skills. SessionFolder copies skill folders. All five hooks (`SessionStart`, `PreInvocation`, `Stop` as flat arrays; `PreToolUse`, `PostToolUse` as matcher groups) fired in one run. | discovery, hooks | tested by the build, 2026-12-05 |
 | Telemetry check: On agy 1.5.24, `--settings '{"telemetryEnabled":false}'` (inline or file) fails with `Error: --settings: unknown setting "telemetryEnabled"`. `telemetryEnabled` is accepted only in `~/.gemini/antigravity-cli/settings.json` (which PR Watch never writes). `--settings` overlays only the keys it passes, so the user's `telemetryEnabled: false` stays in force. | settings | tested by the build, 2026-12-05 |
 
 ## 3. The blast radius

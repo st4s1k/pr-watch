@@ -49,7 +49,7 @@ impl<'a> Plugin<'a> {
     }
 }
 
-fn named(file: &Path, skill: &str) -> bool {
+pub(crate) fn named(file: &Path, skill: &str) -> bool {
     std::fs::read_to_string(file).is_ok_and(|text| {
         text.lines()
             .take_while(|line| *line == "---" || !line.is_empty())

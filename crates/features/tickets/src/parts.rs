@@ -1,3 +1,4 @@
+use prw_core::cli::Cli;
 use std::collections::BTreeSet;
 
 use prw_core::branches::Branches;
@@ -29,8 +30,12 @@ const NOTE: &str = "ticket-part";
 const START: [&str; 3] = ["plan_ready", "build", "test"];
 const GO_ON: [&str; 4] = ["plan_ready", "build", "test", "pr"];
 const BUILDING: [&str; 3] = ["build", "test", "pr"];
-const BUILD_IT: &str =
-    "Build it: your user said yes to the plan. Go on with your part's build, as the prw:prw-pr-implement skill says.";
+pub(crate) fn build_it(cli: Cli) -> String {
+    format!(
+        "Build it: your user said yes to the plan. Go on with your part's build, as the {} skill says.",
+        cli.skill_name("prw-pr-implement")
+    )
+}
 
 pub fn unit(key: &str, repo: &str) -> String {
     format!("{key}@{repo}")
@@ -260,7 +265,7 @@ impl Parts<'_> {
                 continue;
             }
             let text =
-                Ticket::with_base_line(self.state_dir, conn, self.git, &session.key, BUILD_IT);
+                Ticket::with_base_line(self.state_dir, conn, self.git, &session.key, &build_it(session.cli));
             match self.sessions.send(&session.host, &text) {
                 Ok(()) => {
                     now.built = true;

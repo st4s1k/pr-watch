@@ -1,3 +1,4 @@
+use prw_core::cli::Cli;
 use prw_core::jira::adf;
 use prw_core::jirarest::JiraRest;
 use prw_core::keep;
@@ -28,12 +29,13 @@ fn line(comment: &Value) -> String {
     )
 }
 
-fn told(key: &str, comments: &[&Value]) -> String {
+pub(crate) fn told(key: &str, comments: &[&Value], cli: Cli) -> String {
     let lines: Vec<String> = comments.iter().map(|one| line(one)).collect();
     format!(
-        "PR Watch: a teammate commented on {key}.\n{}\nAnswer a question in the thread by the prw:prw-pr-implement skill's \
+        "PR Watch: a teammate commented on {key}.\n{}\nAnswer a question in the thread by the {} skill's \
          rule 6; change nothing else unless the comment asks for it.",
-        lines.join("\n")
+        lines.join("\n"),
+        cli.skill_name("prw-pr-implement")
     )
 }
 
@@ -48,9 +50,12 @@ impl Back<'_> {
         let me = data["me"].as_str().unwrap_or("");
         let mut lines = Vec::new();
         for (key, ticket) in Ticket::with_steps(conn, &read::all(data)) {
-            if !STEPS.contains(&ticket.id()) || ticket.last_session(conn).is_none() {
+            if !STEPS.contains(&ticket.id()) {
                 continue;
             }
+            let Some(session) = ticket.last_session(conn) else {
+                continue;
+            };
             let Ok(mut found) = prw_jira::Issue::of(jira, &key).comments() else {
                 continue;
             };
@@ -67,7 +72,7 @@ impl Back<'_> {
                 .filter(|one| seen.is_some_and(|seen| id_of(one) > seen))
                 .collect();
             if !new.is_empty() {
-                match run.tell(conn, &key, &told(&key, &new)) {
+                match run.tell(conn, &key, &told(&key, &new, session.cli)) {
                     Ok(id) => {
                         lines.push(format!("{key}: a teammate's comment told to session {id}"));
                     }

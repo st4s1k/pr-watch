@@ -108,6 +108,10 @@ impl Provider for Claude {
         false
     }
 
+    fn guard_reads_session_agents(&self) -> bool {
+        false
+    }
+
     fn refused_words(&self) -> &'static str {
         "A refused shell command is one command, not a shut shell. Try the `prw` word, or the Read and Glob tools, before you stop."
     }

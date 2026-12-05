@@ -20,6 +20,7 @@ use crate::now::Transcript;
 use crate::owed::Owed;
 use crate::record::Record;
 use crate::sender::Sender;
+use crate::sessionfolder::SessionFolder;
 use crate::signs::{self, Seen, Sign};
 use crate::skillcheck;
 use crate::tail::Call;
@@ -171,6 +172,7 @@ impl<'a> Pulse<'a> {
     }
 
     pub fn look(&self, now: i64) -> Vec<Act> {
+        SessionFolder::sweep(self.state_dir, self.conn);
         let live = Record::live(self.conn).unwrap_or_default();
         let logs = units::all_logs();
         let marks = Macwait::new(self.state_dir).live();
@@ -234,7 +236,11 @@ impl<'a> Pulse<'a> {
                 let entry = Entry::of_session(self.conn, session, silent, now, "");
                 acts.push(Act::Log(session.id.clone(), entry));
             }
-            let refused = skillcheck::refused_in(&calls);
+            let refused = if session.cli.has_skill_tool() {
+                skillcheck::refused_in(&calls)
+            } else {
+                0
+            };
             if refused > 0 && skillcheck::first_of(session.kind).is_some() {
                 let tried = Pulse::skill_tried(self.conn, session);
                 if tried.is_none_or(|tried| refused > tried) {
@@ -387,7 +393,7 @@ impl<'a> Pulse<'a> {
         let Some(skill) = skillcheck::first_of(session.kind) else {
             return;
         };
-        let name = prw_guard::KindWords::skill_name(skill);
+        let name = prw_guard::KindWords::skill_name(skill, session.cli);
         let again = Pulse::skill_tried(self.conn, session).is_some();
         let _ = self.end().close(self.conn, session);
         if again {

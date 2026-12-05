@@ -24,7 +24,12 @@ fn the_merged_word_tells_only_the_last_merge_to_write_the_note() {
 
     let open_rows = rows("In Progress");
     let refs: Vec<&Value> = open_rows.iter().collect();
-    let word = merged_word("PRJ-2", "167", &StoryRows::of(&refs, "PRJ-1", &prs));
+    let word = merged_word(
+        "PRJ-2",
+        "167",
+        &StoryRows::of(&refs, "PRJ-1", &prs),
+        Cli::Claude,
+    );
     assert!(
         word.contains("not yours") && word.contains("skip"),
         "{word}"
@@ -36,12 +41,22 @@ fn the_merged_word_tells_only_the_last_merge_to_write_the_note() {
         ("PRJ-2".into(), vec![pr("167", true)]),
         ("PRJ-3".into(), vec![pr("168", true)]),
     ]);
-    let word = merged_word("PRJ-3", "168", &StoryRows::of(&refs, "PRJ-1", &prs));
+    let word = merged_word(
+        "PRJ-3",
+        "168",
+        &StoryRows::of(&refs, "PRJ-1", &prs),
+        Cli::Claude,
+    );
     assert!(word.contains("- PRJ-2 Two columns (orders#167)"), "{word}");
     assert!(word.contains("- PRJ-3 Tests only (orders#168)"), "{word}");
     assert!(!word.contains("not yours"), "{word}");
 
-    let lone = merged_word("PRJ-9", "5", &StoryRows::of(&refs, "PRJ-9", &prs));
+    let lone = merged_word(
+        "PRJ-9",
+        "5",
+        &StoryRows::of(&refs, "PRJ-9", &prs),
+        Cli::Claude,
+    );
     assert!(
         lone.contains("last merge of the story")
             && !lone.contains("not yours")
@@ -218,5 +233,46 @@ mod door_guards {
             "{}",
             norow.line
         );
+    }
+}
+
+#[test]
+fn agy_ticket_prompts_omit_the_prw_skill_prefix() {
+    let comment = serde_json::json!({
+        "id": "1",
+        "author": {"displayName": "Alex"},
+        "body": "Please check this."
+    });
+    let comments = [&comment];
+    let prs: HashMap<String, Vec<Pr>> = HashMap::new();
+    let story = StoryRows::of(&[], "PRJ-9", &prs);
+    for (prompt, cli) in [
+        (build_it_word(Cli::Claude), Cli::Claude),
+        (build_it_word(Cli::Agy), Cli::Agy),
+        (merged_word("PRJ-9", "5", &story, Cli::Claude), Cli::Claude),
+        (merged_word("PRJ-9", "5", &story, Cli::Agy), Cli::Agy),
+        (
+            crate::back::told("PRJ-9", &comments, Cli::Claude),
+            Cli::Claude,
+        ),
+        (crate::back::told("PRJ-9", &comments, Cli::Agy), Cli::Agy),
+        (crate::parts::build_it(Cli::Claude), Cli::Claude),
+        (crate::parts::build_it(Cli::Agy), Cli::Agy),
+        (
+            crate::round::answer_word("PRJ-9", "Q: A", Cli::Claude),
+            Cli::Claude,
+        ),
+        (
+            crate::round::answer_word("PRJ-9", "Q: A", Cli::Agy),
+            Cli::Agy,
+        ),
+    ] {
+        match cli {
+            Cli::Claude => assert!(prompt.contains("prw:prw-pr-implement"), "{prompt}"),
+            Cli::Agy => {
+                assert!(prompt.contains("prw-pr-implement"), "{prompt}");
+                assert!(!prompt.contains("prw:prw-pr-implement"), "{prompt}");
+            }
+        }
     }
 }

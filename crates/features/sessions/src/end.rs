@@ -16,6 +16,7 @@ use crate::images::Images;
 use crate::launch::Launcher;
 use crate::pulse::Pulse;
 use crate::record::Record;
+use crate::sessionfolder::SessionFolder;
 use crate::trust::Trust;
 use crate::worked::Worked;
 use crate::Session;
@@ -106,6 +107,7 @@ impl<'a> End<'a> {
         let _ = self.sessions.end(&session.host);
         self.wait_gone(&session.host, CLOSING);
         Worked::of(self.state_dir).log(conn, self.jira, session, None);
+        SessionFolder::remove(self.state_dir, &session.id);
         Images::of(self.state_dir, self.programs).prune();
     }
 

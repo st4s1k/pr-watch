@@ -3,6 +3,7 @@ use prw_core::config::Settings;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+use prw_core::cli::Cli;
 use prw_core::computer::Computer;
 use prw_core::log::{self, Logs};
 use prw_core::statedir::StateDir;
@@ -177,7 +178,13 @@ impl Instructions<'_> {
         let value = one["value"].as_str().unwrap_or("");
         match one["kind"].as_str().unwrap_or("") {
             "file" => std::fs::read_to_string(Self::expanded(value)).unwrap_or_default(),
-            "skill" => format!("- Open the skill {value} with the Skill tool: its rules apply."),
+            "skill" => {
+                if Cli::picked(&Settings::of(self.state_dir)).has_skill_tool() {
+                    format!("- Open the skill {value} with the Skill tool: its rules apply.")
+                } else {
+                    format!("- Read the skill {value}'s file: its rules apply.")
+                }
+            }
             _ => self.text_of(value).unwrap_or_default(),
         }
     }

@@ -20,6 +20,7 @@ pub trait Provider: Sync {
     fn command(&self, launch: &Launch) -> Vec<String>;
     fn new_session_id(&self) -> Result<String, EnvError>;
     fn needs_session_folder(&self) -> bool;
+    fn guard_reads_session_agents(&self) -> bool;
     fn refused_words(&self) -> &'static str;
     fn conversation_log(&self, folder: &Path, id: &str) -> Option<PathBuf>;
     fn skill_name(&self, skill: &str) -> String;

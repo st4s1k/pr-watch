@@ -1,3 +1,4 @@
+use prw_core::cli::Cli;
 use std::collections::HashMap;
 
 use prw_core::branches::Branches as CoreBranches;
@@ -376,6 +377,7 @@ impl Ticket {
         }
     }
 
+
     pub(crate) fn with_base_line(
         state_dir: &StateDir,
         conn: &mut Connection,
@@ -389,6 +391,15 @@ impl Ticket {
         }
     }
 
+    fn hearer(&self, conn: &Connection) -> Option<Record> {
+        let key = self.key();
+        self.last_session(conn)
+            .or_else(|| Ticket::of(conn, &Story::of(conn, key).key).last_session(conn))
+    }
+
+    pub(crate) fn tell_cli(&self, conn: &Connection) -> Cli {
+        self.hearer(conn).map_or(Cli::Claude, |session| session.cli)
+    }
 
     pub(crate) fn merged_hearer(&self, conn: &Connection) -> Option<Hearer> {
         let story = Ticket::of(conn, &Story::of(conn, self.key()).key);
@@ -415,10 +426,26 @@ pub(crate) enum Hearer {
     Plan(Record),
 }
 
-pub(crate) fn merged_word(key: &str, number: &str, story: &StoryRows) -> String {
+impl Hearer {
+    pub(crate) fn cli(self) -> Cli {
+        match self {
+            Hearer::Build(session) | Hearer::Plan(session) => session.cli,
+        }
+    }
+}
+
+pub(crate) fn build_it_word(cli: Cli) -> String {
+    format!(
+        "Build it: your user said yes to the plan. Go on with the build, as the {} skill says.",
+        cli.skill_name("prw-pr-implement")
+    )
+}
+
+pub(crate) fn merged_word(key: &str, number: &str, story: &StoryRows, cli: Cli) -> String {
     let head = format!(
-        "PR Watch: {key}'s PR #{number} merged. Finish the delivery now by the prw:prw-pr-implement skill's \"After the \
-         merge\""
+        "PR Watch: {key}'s PR #{number} merged. Finish the delivery now by the {} skill's \"After the \
+         merge\"",
+        cli.skill_name("prw-pr-implement")
     );
     let then = format!("then `step {key} done`.");
     if !story.has_subtasks() {

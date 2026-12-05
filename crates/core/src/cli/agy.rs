@@ -104,6 +104,10 @@ impl Provider for Agy {
         true
     }
 
+    fn guard_reads_session_agents(&self) -> bool {
+        true
+    }
+
     fn refused_words(&self) -> &'static str {
         "A refused shell command is one command, not a shut shell. Try the `prw` word, or the read_file tool, before you stop."
     }

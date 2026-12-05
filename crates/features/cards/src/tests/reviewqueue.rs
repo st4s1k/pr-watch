@@ -19,7 +19,7 @@ fn answer() -> Value {
     })
 }
 
-fn waiting(number: u32, queued: Value) -> Value {
+fn waiting(number: u32, queued: &Value) -> Value {
     json!({"repo": "web", "number": number, "lines": 120, "reason": "a new push", "queued": queued})
 }
 
@@ -30,15 +30,15 @@ fn running(number: u32) -> Value {
     })
 }
 
-fn with_theirs(answer: &mut Value, prs: Vec<Value>) {
+fn with_theirs(answer: &mut Value, prs: &[Value]) {
     answer["repos"][0]["prs"] = json!(prs);
 }
 
-fn with_mine(answer: &mut Value, prs: Vec<Value>) {
+fn with_mine(answer: &mut Value, prs: &[Value]) {
     answer["myPrs"] = json!(prs);
 }
 
-fn mine_waiting(number: u32, queued: Value) -> Value {
+fn mine_waiting(number: u32, queued: &Value) -> Value {
     json!({"repo": "api", "number": number, "queued": queued})
 }
 
@@ -94,13 +94,13 @@ fn the_two_queues_stand_in_order_each_with_its_running_rows_before_its_queued_on
     let mut status = answer();
     with_theirs(
         &mut status,
-        vec![
-            waiting(78, json!({"place": 1})),
-            waiting(79, json!({"place": 2})),
+        &[
+            waiting(78, &json!({"place": 1})),
+            waiting(79, &json!({"place": 2})),
             running(77),
         ],
     );
-    with_mine(&mut status, vec![mine_waiting(5, json!({"place": 1}))]);
+    with_mine(&mut status, &[mine_waiting(5, &json!({"place": 1}))]);
     let all = queues(&status);
     let names: Vec<&str> = all["queues"]
         .as_array()
@@ -124,7 +124,7 @@ fn the_two_queues_stand_in_order_each_with_its_running_rows_before_its_queued_on
 #[test]
 fn a_row_says_its_pr_and_how_many_lines_it_changes() {
     let mut status = answer();
-    with_theirs(&mut status, vec![waiting(78, json!({"place": 1}))]);
+    with_theirs(&mut status, &[waiting(78, &json!({"place": 1}))]);
     let row = row_of(&status, "prs", 0);
     assert_eq!(row["what"], "web #78 · 120 lines");
     assert_eq!(
@@ -138,7 +138,7 @@ fn a_paused_review_is_amber_with_its_why_and_resume_and_stop() {
     let mut status = answer();
     let mut one = running(77);
     one["background"]["paused"] = json!(stamp(now() - 600));
-    with_theirs(&mut status, vec![one]);
+    with_theirs(&mut status, &[one]);
     let row = row_of(&status, "prs", 0);
     let at = clock::when(now() - 600, now());
     assert_eq!(
@@ -158,7 +158,7 @@ fn a_paused_review_you_sent_to_the_front_goes_on_first() {
     let mut one = running(77);
     one["background"]["paused"] = json!(stamp(now() - 600));
     one["background"]["resume"] = json!(true);
-    with_theirs(&mut status, vec![one]);
+    with_theirs(&mut status, &[one]);
     assert!(why(&row_of(&status, "prs", 0)).contains("goes on first"));
 }
 
@@ -167,7 +167,7 @@ fn a_review_that_is_pausing_says_so_and_offers_stop_only() {
     let mut status = answer();
     let mut one = running(77);
     one["background"]["pausing"] = json!(true);
-    with_theirs(&mut status, vec![one]);
+    with_theirs(&mut status, &[one]);
     let row = row_of(&status, "prs", 0);
     assert_eq!(why(&row), "pausing once its start or end step ends");
     assert_eq!(presses(&row), ["Stop"]);
@@ -176,7 +176,7 @@ fn a_review_that_is_pausing_says_so_and_offers_stop_only() {
 #[test]
 fn a_running_review_says_its_step_and_since_when_and_has_pause_and_stop() {
     let mut status = answer();
-    with_theirs(&mut status, vec![running(77)]);
+    with_theirs(&mut status, &[running(77)]);
     let row = row_of(&status, "prs", 0);
     let since = clock::local_time(clock::parse(STARTED).unwrap());
     assert_eq!(
@@ -193,7 +193,7 @@ fn a_review_that_has_not_begun_says_starting() {
     let mut one = running(77);
     one["lock"] = Value::Null;
     one["background"]["begunAt"] = Value::Null;
-    with_theirs(&mut status, vec![one]);
+    with_theirs(&mut status, &[one]);
     let since = clock::local_time(clock::parse(STARTED).unwrap());
     assert_eq!(
         why(&row_of(&status, "prs", 0)),
@@ -206,7 +206,7 @@ fn a_review_of_yours_reads_the_progress_of_its_background_and_says_private() {
     let mut status = answer();
     with_mine(
         &mut status,
-        vec![json!({
+        &[json!({
             "repo": "api", "number": 9,
             "background": {"phase": "reviewing", "startedAt": STARTED, "begunAt": STARTED, "progress": {"step": 2, "of": 6}},
         })],
@@ -227,7 +227,7 @@ fn a_short_pass_says_what_it_does_and_is_never_paused_or_stopped_as_a_review() {
     one["background"]["checks"] = json!(true);
     with_theirs(
         &mut status,
-        vec![one, waiting(78, json!({"place": 1, "conflict": true}))],
+        &[one, waiting(78, &json!({"place": 1, "conflict": true}))],
     );
     let (run, queued) = (row_of(&status, "prs", 0), row_of(&status, "prs", 1));
     assert!(why(&run).starts_with("Investigating its failing checks"));
@@ -240,9 +240,9 @@ fn a_queued_row_says_review_now_after_a_press_and_the_front_after_go_first() {
     let mut status = answer();
     with_theirs(
         &mut status,
-        vec![
-            waiting(78, json!({"place": 1, "asked": true})),
-            waiting(79, json!({"place": 2, "asked": true, "front": true})),
+        &[
+            waiting(78, &json!({"place": 1, "asked": true})),
+            waiting(79, &json!({"place": 2, "asked": true, "front": true})),
         ],
     );
     assert_eq!(why(&row_of(&status, "prs", 0)), "Review now");
@@ -255,7 +255,7 @@ fn a_queued_row_that_waited_long_says_how_long_and_that_it_goes_first() {
     let since = stamp(now() - 300);
     with_theirs(
         &mut status,
-        vec![waiting(78, json!({"place": 1, "waitingSince": since}))],
+        &[waiting(78, &json!({"place": 1, "waitingSince": since}))],
     );
     assert_eq!(
         why(&row_of(&status, "prs", 0)),
@@ -268,7 +268,7 @@ fn a_retry_says_it_was_stopped_at_its_time_limit() {
     let mut status = answer();
     with_theirs(
         &mut status,
-        vec![waiting(78, json!({"place": 1, "retried": true}))],
+        &[waiting(78, &json!({"place": 1, "retried": true}))],
     );
     assert_eq!(
         why(&row_of(&status, "prs", 0)),
@@ -283,9 +283,9 @@ fn a_row_that_waits_for_quiet_names_its_author_or_your_pushes_and_the_time() {
     let at = clock::when(now() + 600, now());
     with_theirs(
         &mut status,
-        vec![
-            waiting(78, json!({"quietUntil": until})),
-            waiting(79, json!({"quietUntil": until, "pushes": true})),
+        &[
+            waiting(78, &json!({"quietUntil": until})),
+            waiting(79, &json!({"quietUntil": until, "pushes": true})),
         ],
     );
     assert_eq!(
@@ -301,7 +301,7 @@ fn a_row_that_waits_for_quiet_names_its_author_or_your_pushes_and_the_time() {
 #[test]
 fn a_row_held_by_the_review_hours_says_when_they_start() {
     let mut status = answer();
-    with_theirs(&mut status, vec![waiting(78, json!({"why": "hours"}))]);
+    with_theirs(&mut status, &[waiting(78, &json!({"why": "hours"}))]);
     assert_eq!(why(&row_of(&status, "prs", 0)), "starts at 09:00");
 }
 
@@ -312,9 +312,9 @@ fn a_row_held_by_a_limit_or_a_folder_says_which() {
     let at = clock::when(now() + 3600, now());
     with_theirs(
         &mut status,
-        vec![
-            waiting(78, json!({"planUntil": until})),
-            waiting(79, json!({"folderBusy": "web#78"})),
+        &[
+            waiting(78, &json!({"planUntil": until})),
+            waiting(79, &json!({"folderBusy": "web#78"})),
         ],
     );
     assert_eq!(
@@ -330,9 +330,9 @@ fn a_row_held_by_a_limit_or_a_folder_says_which() {
 #[test]
 fn a_row_with_nothing_to_wait_for_says_its_reason_or_a_new_push() {
     let mut status = answer();
-    let mut bare = waiting(79, json!({"place": 2}));
+    let mut bare = waiting(79, &json!({"place": 2}));
     bare["reason"] = Value::Null;
-    with_theirs(&mut status, vec![waiting(78, json!({"place": 1})), bare]);
+    with_theirs(&mut status, &[waiting(78, &json!({"place": 1})), bare]);
     assert_eq!(why(&row_of(&status, "prs", 0)), "a new push");
     assert_eq!(why(&row_of(&status, "prs", 1)), "new push");
 }
@@ -340,7 +340,7 @@ fn a_row_with_nothing_to_wait_for_says_its_reason_or_a_new_push() {
 #[test]
 fn a_row_of_your_own_pr_says_private() {
     let mut status = answer();
-    with_mine(&mut status, vec![mine_waiting(5, json!({"place": 1}))]);
+    with_mine(&mut status, &[mine_waiting(5, &json!({"place": 1}))]);
     assert_eq!(why(&row_of(&status, "mine", 0)), "new push · private");
 }
 
@@ -349,11 +349,11 @@ fn your_own_order_stands_and_a_row_with_no_place_of_the_server_shows_a_dash() {
     let mut status = answer();
     with_theirs(
         &mut status,
-        vec![
-            waiting(78, json!({"place": 1, "order": 1, "placed": true})),
+        &[
+            waiting(78, &json!({"place": 1, "order": 1, "placed": true})),
             waiting(
                 79,
-                json!({"order": 0, "placed": true, "quietUntil": stamp(now() + 60)}),
+                &json!({"order": 0, "placed": true, "quietUntil": stamp(now() + 60)}),
             ),
         ],
     );
@@ -371,10 +371,10 @@ fn with_no_order_of_yours_a_row_has_the_server_place_else_the_next_number() {
     let mut status = answer();
     with_theirs(
         &mut status,
-        vec![
-            waiting(78, json!({"place": 2})),
-            waiting(79, json!({"place": 1})),
-            waiting(80, json!({"why": "hours"})),
+        &[
+            waiting(78, &json!({"place": 2})),
+            waiting(79, &json!({"place": 1})),
+            waiting(80, &json!({"why": "hours"})),
         ],
     );
     let theirs = queue(&status, "prs");
@@ -410,8 +410,8 @@ fn a_pass_with_no_card_is_a_stub_with_no_presses_and_nothing_to_open() {
 #[test]
 fn a_click_on_a_row_opens_its_card_where_it_lives() {
     let mut status = answer();
-    with_theirs(&mut status, vec![waiting(78, json!({"place": 1}))]);
-    with_mine(&mut status, vec![mine_waiting(5, json!({"place": 1}))]);
+    with_theirs(&mut status, &[waiting(78, &json!({"place": 1}))]);
+    with_mine(&mut status, &[mine_waiting(5, &json!({"place": 1}))]);
     assert_eq!(row_of(&status, "prs", 0)["opens"], "reviews");
     assert_eq!(row_of(&status, "mine", 0)["opens"], "mine");
 }
@@ -421,7 +421,7 @@ fn a_pr_that_runs_and_waits_again_is_one_row_with_a_next_line() {
     let mut status = answer();
     let mut one = running(77);
     one["queued"] = json!({"place": 1});
-    with_theirs(&mut status, vec![one, waiting(78, json!({"place": 2}))]);
+    with_theirs(&mut status, &[one, waiting(78, &json!({"place": 2}))]);
     let theirs = queue(&status, "prs");
     assert_eq!(keys(&theirs), ["web#77", "web#78"]);
     let first = rows(&theirs)[0].clone();
@@ -437,7 +437,7 @@ fn a_pr_that_runs_and_waits_again_is_one_row_with_a_next_line() {
 fn a_pass_that_started_after_its_card_was_read_is_a_row_that_runs_and_opens() {
     let mut status = answer();
     status["background"]["running"] = json!(["web#78"]);
-    with_theirs(&mut status, vec![waiting(78, json!({"place": 1}))]);
+    with_theirs(&mut status, &[waiting(78, &json!({"place": 1}))]);
     let theirs = queue(&status, "prs");
     assert_eq!(keys(&theirs), ["web#78"]);
     let row = rows(&theirs)[0].clone();
@@ -456,7 +456,7 @@ fn the_running_rows_stand_oldest_first_and_the_paused_ones_last() {
     let mut paused = running(75);
     paused["background"]["paused"] = json!(stamp(now() - 60));
     paused["background"]["startedAt"] = json!("2026-11-23T09:00:00Z");
-    with_theirs(&mut status, vec![paused, running(78), early]);
+    with_theirs(&mut status, &[paused, running(78), early]);
     assert_eq!(keys(&queue(&status, "prs")), ["web#77", "web#78", "web#75"]);
 }
 
@@ -467,7 +467,7 @@ fn a_queued_pass_a_limit_holds_carries_the_lines_to_carry_on_yourself() {
         json!({"limit": "week budget", "until": stamp(now() + 3600), "prompt": "Review web#78"});
     with_theirs(
         &mut status,
-        vec![waiting(78, json!({"usageWait": usage})), running(77)],
+        &[waiting(78, &json!({"usageWait": usage})), running(77)],
     );
     let theirs = queue(&status, "prs");
     let (run, held) = (rows(&theirs)[0].clone(), rows(&theirs)[1].clone());
@@ -480,7 +480,7 @@ fn a_queued_pass_a_limit_holds_carries_the_lines_to_carry_on_yourself() {
 fn a_queue_says_its_workers_and_how_many_are_busy() {
     let mut status = answer();
     status["background"]["runs"]["prs"] = json!(["web#77"]);
-    with_theirs(&mut status, vec![running(77)]);
+    with_theirs(&mut status, &[running(77)]);
     let theirs = queue(&status, "prs");
     assert_eq!(theirs["workers"]["words"], "2 workers · 1 busy");
     let tip = theirs["workers"]["tip"].as_str().unwrap();
@@ -499,7 +499,7 @@ fn a_queue_with_no_row_says_nothing_is_queued() {
     let status = answer();
     assert_eq!(queue(&status, "prs")["empty"], "Nothing queued");
     let mut busy = answer();
-    with_theirs(&mut busy, vec![waiting(78, json!({"place": 1}))]);
+    with_theirs(&mut busy, &[waiting(78, &json!({"place": 1}))]);
     assert!(queue(&busy, "prs")["empty"].is_null());
 }
 
@@ -508,13 +508,13 @@ fn the_status_bar_words_say_running_then_queued_then_idle_in_the_tone_of_the_que
     let mut status = answer();
     with_theirs(
         &mut status,
-        vec![running(77), waiting(78, json!({"place": 1}))],
+        &[running(77), waiting(78, &json!({"place": 1}))],
     );
     with_mine(
         &mut status,
-        vec![
-            mine_waiting(5, json!({"place": 1})),
-            mine_waiting(6, json!({"place": 2})),
+        &[
+            mine_waiting(5, &json!({"place": 1})),
+            mine_waiting(6, &json!({"place": 2})),
         ],
     );
     let (theirs, mine) = (queue(&status, "prs"), queue(&status, "mine"));
@@ -538,7 +538,7 @@ fn a_paused_review_is_not_counted_as_running_in_the_status_bar() {
     let mut status = answer();
     let mut one = running(77);
     one["background"]["paused"] = json!(stamp(now() - 60));
-    with_theirs(&mut status, vec![one]);
+    with_theirs(&mut status, &[one]);
     let theirs = queue(&status, "prs");
     assert_eq!(theirs["bar"]["words"], "PR reviews: idle, 2 workers");
     assert_eq!(theirs["bar"]["tone"], "muted");
@@ -557,7 +557,7 @@ fn notes(answer: &Value) -> Vec<String> {
 fn manual_says_the_next_one_starts_at_a_check_now() {
     let mut status = answer();
     status["watcher"]["interval"] = json!(0);
-    with_theirs(&mut status, vec![waiting(78, json!({"place": 1}))]);
+    with_theirs(&mut status, &[waiting(78, &json!({"place": 1}))]);
     assert_eq!(
         notes(&status),
         ["Manual: the next one starts at a Check now"]
@@ -577,7 +577,7 @@ fn nothing_to_say_gives_no_note_and_a_shut_down_watcher_says_so() {
     let mut status = answer();
     assert_eq!(notes(&status), Vec::<String>::new());
     status["watcher"]["off"] = json!(true);
-    with_theirs(&mut status, vec![waiting(78, json!({"place": 1}))]);
+    with_theirs(&mut status, &[waiting(78, &json!({"place": 1}))]);
     assert_eq!(
         notes(&status),
         ["The watcher is off: nothing starts until Power on"]
@@ -590,7 +590,7 @@ fn a_why_nothing_starts_is_said_only_while_a_row_stands() {
     status["background"]["active"] = json!(false);
     status["background"]["why"] = json!("a rule in Settings leaves it off");
     assert_eq!(notes(&status), Vec::<String>::new());
-    with_theirs(&mut status, vec![waiting(78, json!({"place": 1}))]);
+    with_theirs(&mut status, &[waiting(78, &json!({"place": 1}))]);
     assert_eq!(
         notes(&status),
         ["Nothing starts by itself: a rule in Settings leaves it off"]
@@ -605,18 +605,18 @@ fn three_waiting() -> Value {
     let mut status = answer();
     with_theirs(
         &mut status,
-        vec![
-            waiting(78, json!({"place": 1})),
-            waiting(79, json!({"place": 2})),
-            waiting(80, json!({"place": 3})),
+        &[
+            waiting(78, &json!({"place": 1})),
+            waiting(79, &json!({"place": 2})),
+            waiting(80, &json!({"place": 3})),
             running(77),
         ],
     );
     with_mine(
         &mut status,
-        vec![
-            mine_waiting(5, json!({"place": 1})),
-            mine_waiting(6, json!({"place": 2})),
+        &[
+            mine_waiting(5, &json!({"place": 1})),
+            mine_waiting(6, &json!({"place": 2})),
         ],
     );
     status
@@ -658,7 +658,7 @@ fn a_row_that_runs_or_is_alone_has_no_move() {
     let status = three_waiting();
     assert_eq!(row_of(&status, "prs", 0)["move"], Value::Null);
     let mut alone = answer();
-    with_theirs(&mut alone, vec![waiting(78, json!({"place": 1}))]);
+    with_theirs(&mut alone, &[waiting(78, &json!({"place": 1}))]);
     let row = row_of(&alone, "prs", 0);
     assert_eq!(row["move"]["up"], Value::Null);
     assert_eq!(row["move"]["down"], Value::Null);
@@ -669,10 +669,10 @@ fn a_short_pass_waits_in_the_queue_but_has_no_place_to_move_to() {
     let mut status = answer();
     with_theirs(
         &mut status,
-        vec![
-            waiting(78, json!({"place": 1})),
-            waiting(79, json!({"place": 2, "conflict": true})),
-            waiting(80, json!({"place": 3})),
+        &[
+            waiting(78, &json!({"place": 1})),
+            waiting(79, &json!({"place": 2, "conflict": true})),
+            waiting(80, &json!({"place": 3})),
         ],
     );
     assert_eq!(row_of(&status, "prs", 1)["move"], Value::Null);
@@ -720,9 +720,9 @@ fn a_queued_row_held_by_a_session_names_it_instead_of_review_now() {
         json!({"session": "orders-201-fix", "state": "waits_for_answer", "at": stamp(now() - 60)});
     with_theirs(
         &mut status,
-        vec![waiting(
+        &[waiting(
             78,
-            json!({"place": 1, "asked": true, "blockedBy": held}),
+            &json!({"place": 1, "asked": true, "blockedBy": held}),
         )],
     );
     let row = row_of(&status, "prs", 0);

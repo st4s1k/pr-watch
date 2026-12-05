@@ -75,7 +75,7 @@ impl<'a> Export<'a> {
             .ok_or_else(|| {
                 refuse(
                     StatusCode::NOT_FOUND,
-                    format!(
+                    &format!(
                         "{}: nothing to export: Claude Code no longer has its session",
                         place(&session)
                     ),
@@ -92,7 +92,7 @@ impl<'a> Export<'a> {
         .map_err(|why| {
             refuse(
                 StatusCode::INTERNAL_SERVER_ERROR,
-                format!("The export failed: {why}"),
+                &format!("The export failed: {why}"),
             )
         })
     }

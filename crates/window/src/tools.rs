@@ -80,7 +80,7 @@ impl Tools {
             ToolAsk::ClaudeHow(name) => self.claude.show_how(&name, prw),
             ToolAsk::ClaudeReveal(name) => self.claude.reveal(&name, prw),
             ToolAsk::ClaudeRules => self.claude.add_rules(prw),
-            ToolAsk::ClaudeSave(editor) => self.claude.save_instruction(editor, prw),
+            ToolAsk::ClaudeSave(editor) => self.claude.save_instruction(&editor, prw),
             ToolAsk::ClaudeRemove(id) => self.claude.remove_instruction(id, prw),
             ToolAsk::MinePick(skill) => self.claude.pick_mine(&skill, prw),
             ToolAsk::StatusesAgain => self.statuses.again(prw),

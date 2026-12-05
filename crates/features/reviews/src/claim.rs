@@ -50,7 +50,12 @@ impl Claim {
         Ok(Note::read::<Claim>(conn, CLAIM, key)?.filter(|claim| claim.at + STALE > now))
     }
 
-    pub fn take(conn: &mut Connection, key: &str, claim: Claim, full: bool) -> Result<(), Failure> {
+    pub fn take(
+        conn: &mut Connection,
+        key: &str,
+        claim: &Claim,
+        full: bool,
+    ) -> Result<(), Failure> {
         if let Some(other) =
             Self::held(conn, key, claim.at)?.filter(|other| other.session != claim.session)
         {
@@ -65,7 +70,7 @@ impl Claim {
                 claim.head
             )));
         }
-        Note::write(conn, CLAIM, key, &claim)
+        Note::write(conn, CLAIM, key, claim)
     }
 
     pub fn ask_end(

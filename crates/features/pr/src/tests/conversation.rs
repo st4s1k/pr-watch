@@ -2,7 +2,7 @@ use super::*;
 use crate::answer::Pull;
 use serde_json::{json, Value};
 
-fn pull(fields: Value) -> Pull {
+fn pull(fields: &Value) -> Pull {
     let mut node: Value =
         serde_json::from_str(include_str!("../read/tests/node.json")).expect("the node");
     for list in ["comments", "reviews", "reviewThreads"] {
@@ -15,12 +15,12 @@ fn pull(fields: Value) -> Pull {
             .iter()
             .map(|one| filled(name, one))
             .collect();
-        node[name] = counted(nodes);
+        node[name] = counted(&nodes);
     }
     Pull::read(&node).expect("a whole node")
 }
 
-fn counted(nodes: Vec<Value>) -> Value {
+fn counted(nodes: &[Value]) -> Value {
     json!({"totalCount": nodes.len(), "nodes": nodes})
 }
 
@@ -62,7 +62,7 @@ fn filled(list: &str, given: &Value) -> Value {
                     .map(said)
                     .collect();
                 says.truncate(if first { 1 } else { 3 });
-                thread[name] = counted(says);
+                thread[name] = counted(&says);
             }
             thread
         }
@@ -76,7 +76,7 @@ fn conversation(pull: &Pull) -> Conversation<'_> {
 #[test]
 fn a_say_of_yours_a_bot_or_pr_watch_is_no_teammates_and_a_short_review_is_no_say() {
     let user = |login: &str| json!({"login": login, "__typename": "User"});
-    let pull = pull(json!({
+    let pull = pull(&json!({
         "comments": {"nodes": [
             {"id": "a", "body": "Hi there", "createdAt": "1", "author": user("me")},
             {"id": "b", "body": "Hi there", "createdAt": "2", "author": {"login": "ci[bot]", "__typename": "Bot"}},
@@ -102,7 +102,7 @@ fn a_reply_pr_watch_posted_with_its_footer_answers_the_review_it_names() {
     let user = |login: &str| json!({"login": login, "__typename": "User"});
     let url = "https://h/o/r/pull/1#pullrequestreview-9";
     let pulled = |reply: &str| {
-        pull(json!({
+        pull(&json!({
             "comments": {"nodes": [
                 {"id": "c", "body": reply, "createdAt": "2026-11-05T20:37:00Z", "author": user("me")},
             ]},
@@ -126,7 +126,7 @@ fn a_reply_pr_watch_posted_with_its_footer_answers_the_review_it_names() {
 
 #[test]
 fn a_word_of_someone_else_counts_and_yours_a_bots_and_a_bare_approval_do_not() {
-    let pull = pull(json!({
+    let pull = pull(&json!({
         "comments": {"nodes": [
             {"createdAt": "2", "body": "done", "author": {"login": "eve"}},
             {"createdAt": "9", "body": "mine", "author": {"login": "me"}},
@@ -150,7 +150,7 @@ fn a_word_of_someone_else_counts_and_yours_a_bots_and_a_bare_approval_do_not() {
 
 #[test]
 fn a_thread_of_yours_someone_else_resolved_is_listed_with_who() {
-    let pull = pull(json!({"reviewThreads": {"nodes": [
+    let pull = pull(&json!({"reviewThreads": {"nodes": [
         {"id": "a", "isResolved": true, "resolvedBy": {"login": "eve"}, "comments": {"nodes": [{"author": {"login": "me"}}]}},
         {"id": "b", "isResolved": true, "resolvedBy": {"login": "me"}, "comments": {"nodes": [{"author": {"login": "me"}}]}},
         {"id": "c", "isResolved": true, "comments": {"nodes": [{"author": {"login": "me"}}]}},
@@ -173,7 +173,7 @@ fn a_thread_of_yours_someone_else_resolved_is_listed_with_who() {
 
 #[test]
 fn a_thread_a_bot_opened_is_listed_when_a_teammate_resolves_it() {
-    let pull = pull(json!({"reviewThreads": {"nodes": [
+    let pull = pull(&json!({"reviewThreads": {"nodes": [
         {"id": "a", "isResolved": true, "resolvedBy": {"login": "eve"}, "comments": {"nodes": [{"author": {"login": "bob"}}]}},
         {"id": "b", "isResolved": true, "resolvedBy": {"login": "eve"}, "comments": {"nodes": [{"author": {"login": "x[bot]", "__typename": "Bot"}}]}},
     ]}}));
@@ -187,7 +187,7 @@ fn a_thread_a_bot_opened_is_listed_when_a_teammate_resolves_it() {
 
 fn approval_with_inline(body: &str, threads: &Value) -> Vec<String> {
     let user = |login: &str| json!({"login": login, "__typename": "User"});
-    let pull = pull(json!({
+    let pull = pull(&json!({
         "reviews": {"nodes": [
             {"id": "R-1", "state": "APPROVED", "body": body, "submittedAt": "5", "author": user("ann")},
         ]},

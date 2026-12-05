@@ -17,7 +17,7 @@ impl<'a> Accounts<'a> {
         Self { state_dir }
     }
 
-    pub fn answer(&self, sign_in: Option<Value>) -> Value {
+    pub fn answer(&self, sign_in: Option<&Value>) -> Value {
         let raw = ConfigFile::of(self.state_dir).read_or_empty();
         let host = raw["github_host"].as_str().unwrap_or("").trim().to_string();
         let me = raw["me"].as_str().unwrap_or("").trim().to_string();

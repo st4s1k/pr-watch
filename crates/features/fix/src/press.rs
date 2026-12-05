@@ -228,7 +228,7 @@ impl Press {
                     )
                 }
             };
-            return Self::moved_on(ctx, fixes, key, picture, done, held);
+            return Self::moved_on(ctx, fixes, key, picture, done, held.as_deref());
         };
         let Ok(open) = Open::read(ctx, key, picture) else {
             return (false, format!("{toast}: its items are not readable"));
@@ -245,9 +245,9 @@ impl Press {
         key: &str,
         picture: &Picture,
         done: String,
-        held: Option<String>,
+        held: Option<&str>,
     ) -> Said {
-        let clean = match &held {
+        let clean = match held {
             Some(line) => format!("{done}; {line}"),
             None => done,
         };
@@ -422,10 +422,10 @@ impl Press {
             Err(said) => return said,
         };
         let fixes = Fixes::of(state_dir, &git, &github);
-        Self::pushed(ctx, fixes, &key, &toast, pulled)
+        Self::pushed(ctx, fixes, &key, &toast, &pulled)
     }
 
-    fn pushed(ctx: &mut Ctx, fixes: Fixes, key: &str, toast: &str, pulled: PullRequest) -> Said {
+    fn pushed(ctx: &mut Ctx, fixes: Fixes, key: &str, toast: &str, pulled: &PullRequest) -> Said {
         let state_dir = fixes.state_dir;
         let push = fixes.push();
         if pulled.state() == Pr::Staged || pulled.is_pushing() {

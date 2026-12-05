@@ -149,11 +149,15 @@ impl Record {
     }
 
     pub fn claim(conn: &mut Connection, wanted: &Record, resumes: bool) -> Result<Claim, Error> {
-        Self::place(conn, wanted, resumes.then_some(Ended::OfCard))
+        Self::place(conn, wanted, resumes.then_some(Ended::OfCard).as_ref())
     }
 
     pub fn claim_chat(conn: &mut Connection, wanted: &Record, own: &str) -> Result<Claim, Error> {
-        Self::place(conn, wanted, (!own.is_empty()).then_some(Ended::Own(own)))
+        Self::place(
+            conn,
+            wanted,
+            (!own.is_empty()).then_some(Ended::Own(own)).as_ref(),
+        )
     }
 
     pub fn holding(
@@ -174,7 +178,7 @@ impl Record {
     fn place(
         conn: &mut Connection,
         wanted: &Record,
-        resume: Option<Ended>,
+        resume: Option<&Ended<'_>>,
     ) -> Result<Claim, Error> {
         let tx = store::Store::write(conn)?;
         let holding = Self::holding(&tx, &wanted.pr, &wanted.key, wanted.kind)?;

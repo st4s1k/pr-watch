@@ -58,7 +58,7 @@ impl<'a> PrSwitches<'a> {
         })
     }
 
-    fn one(name: &str, on: bool, held: Option<&str>, more: &str, extra: Value) -> Value {
+    fn one(name: &str, on: bool, held: Option<&str>, more: &str, extra: &Value) -> Value {
         let held = held.filter(|_| on);
         let words = format!(
             "{name} {}{more}{}",
@@ -117,11 +117,11 @@ impl<'a> PrSwitches<'a> {
         };
         Ok(json!({
             "repo": watched.name, "pr": pr.number(),
-            "auto_review": Self::one("Private review", mine, None, "", json!({})),
-            "auto_fix": Self::one("Auto-fix", own("auto_fix"), (!fix_gate).then_some("Fix"), "", json!({})),
-            "auto_push": Self::one("Auto-push", own("auto_push"), (!push_gate).then_some("Push").or((!fix_gate).then_some("Fix")), "", json!({})),
-            "auto_merge": Self::one("Auto-merge", merge, None, &if merge { format!(" ({method})") } else { String::new() }, json!({"method": method})),
-            "auto_rebase": Self::one("Auto-rebase", rebase, None, &format!(" (all repos){}", if rebase { format!(" · {when}") } else { String::new() }), json!({"hours": {"window": window, "inside": inside}})),
+            "auto_review": Self::one("Private review", mine, None, "", &json!({})),
+            "auto_fix": Self::one("Auto-fix", own("auto_fix"), (!fix_gate).then_some("Fix"), "", &json!({})),
+            "auto_push": Self::one("Auto-push", own("auto_push"), (!push_gate).then_some("Push").or((!fix_gate).then_some("Fix")), "", &json!({})),
+            "auto_merge": Self::one("Auto-merge", merge, None, &if merge { format!(" ({method})") } else { String::new() }, &json!({"method": method})),
+            "auto_rebase": Self::one("Auto-rebase", rebase, None, &format!(" (all repos){}", if rebase { format!(" · {when}") } else { String::new() }), &json!({"hours": {"window": window, "inside": inside}})),
         }))
     }
 

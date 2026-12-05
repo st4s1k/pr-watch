@@ -91,11 +91,11 @@ impl<'a> RefRead<'a> {
             .collect()
     }
 
-    pub fn run(&self, json: bool, said: Refs) -> Said {
+    pub fn run(&self, json: bool, said: &Refs<'_>) -> Said {
         let state_dir = self.state_dir;
-        match said {
+        match *said {
             Refs::Sync | Refs::Status => {
-                let (syncing, now) = (said == Refs::Sync, clock::now());
+                let (syncing, now) = (*said == Refs::Sync, clock::now());
                 let records = if syncing {
                     RefCommits::of(state_dir, self.git).sync()
                 } else {

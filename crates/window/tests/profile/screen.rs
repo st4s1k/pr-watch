@@ -221,14 +221,14 @@ impl Screen {
                 harness.run_steps(8);
                 Shown::Window(Box::new(harness))
             }
-            Kind::Panel => Self::panel(prw),
+            Kind::Panel => Self::panel(&prw),
         }
     }
 
-    fn panel(prw: Fixed) -> Shown {
+    fn panel(prw: &Fixed) -> Shown {
         let mut state = PanelState::default();
-        state.poll(&prw, 0.0);
-        state.poll(&prw, 0.0);
+        state.poll(prw, 0.0);
+        state.poll(prw, 0.0);
         let mut harness = Harness::builder()
             .with_size(egui::vec2(300.0, 760.0))
             .with_context_setup(Window::setup)

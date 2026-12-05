@@ -11,6 +11,7 @@ use prw_ui::stepbar::{step_bar, Seg};
 use prw_ui::theme;
 use prw_ui::widgets;
 
+#[derive(Clone, Copy)]
 pub struct PrOf<'a> {
     pub key: &'a str,
     pub repo: &'a str,

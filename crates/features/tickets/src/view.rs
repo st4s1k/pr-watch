@@ -67,7 +67,7 @@ fn priority(name: &str) -> (String, &'static str) {
         })
 }
 
-fn side(row: &Value, me: &str, decisions: Vec<Value>) -> Value {
+fn side(row: &Value, me: &str, decisions: &[Value]) -> Value {
     let parent = row["parent"].as_object().map(|parent| {
         let key = parent["key"].as_str().unwrap_or("");
         let base = row["url"]
@@ -219,7 +219,7 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
     let mut drawn = json!({
         "key": row["key"], "title": row["title"], "url": row["url"], "hover": hover, "status": row["status"],
         "tone": tone(row), "points": points(&row["points"]), "priority": shown, "ptone": ptone, "now": now,
-        "button": Button { conn: kept.conn, key }.of(kept.state_dir, row, stage_state.as_deref(), kept.prs, kept.head, kept.nested && row["subtask"] == true, kept.by_itself), "card": card, "menu": MySession { state_dir: kept.state_dir }.menu(kept.conn, row, kept.nested), "jira": said.cloned().unwrap_or(Value::Null), "side": side(row, kept.me, Others { key: row["parent"]["key"].as_str().unwrap_or(key) }.shown(kept.conn)),
+        "button": Button { conn: kept.conn, key }.of(kept.state_dir, row, stage_state.as_deref(), kept.prs, kept.head, kept.nested && row["subtask"] == true, kept.by_itself), "card": card, "menu": MySession { state_dir: kept.state_dir }.menu(kept.conn, row, kept.nested), "jira": said.cloned().unwrap_or(Value::Null), "side": side(row, kept.me, &Others { key: row["parent"]["key"].as_str().unwrap_or(key) }.shown(kept.conn)),
     });
     if let Some(stage) = kept.family.stage(kept.conn, stage_line, kept.stand.clone()) {
         drawn["stage"] = stage;
@@ -346,7 +346,7 @@ struct Unit<'a> {
     subtasks: Vec<&'a Value>,
 }
 
-fn group(id: &str, title: &str, note: String, rows: Vec<Value>, fold: bool) -> Value {
+fn group(id: &str, title: &str, note: &str, rows: &[Value], fold: bool) -> Value {
     json!({"id": id, "title": title, "note": note, "rows": rows, "fold": fold, "open": false})
 }
 
@@ -400,20 +400,14 @@ fn flat_groups(units: &[&Unit], lines: &HashMap<String, Value>) -> Vec<Value> {
         .partition(|unit| !read::done(unit.head));
     let mut out = Vec::new();
     if !left.is_empty() {
-        out.push(group(
-            "open",
-            "",
-            String::new(),
-            drawn_all(&left, lines),
-            false,
-        ));
+        out.push(group("open", "", "", &drawn_all(&left, lines), false));
     }
     if !done.is_empty() {
         out.push(group(
             "done",
             "Done",
-            done.len().to_string(),
-            drawn_all(&done, lines),
+            &done.len().to_string(),
+            &drawn_all(&done, lines),
             true,
         ));
     }
@@ -467,8 +461,8 @@ fn active_groups(
     let mut out = vec![group(
         &format!("active:{id}"),
         name,
-        format!("{when}{}", count(&open, lines, false)),
-        Vec::new(),
+        &format!("{when}{}", count(&open, lines, false)),
+        &[],
         false,
     )];
     let status = |unit: &Unit| unit.head["status"].as_str().unwrap_or("").to_string();
@@ -498,8 +492,8 @@ fn active_groups(
         let mut fold = group(
             &format!("status:{id}:{}", path::plain(&name)),
             &name,
-            same.len().to_string(),
-            rows,
+            &same.len().to_string(),
+            &rows,
             true,
         );
         fold["open"] = json!(open);
@@ -531,8 +525,8 @@ fn dated_group(
     group(
         &format!("{kind}:{id}"),
         name,
-        format!("{when}{}", count(held, lines, kind == "past")),
-        drawn_all(held, lines),
+        &format!("{when}{}", count(held, lines, kind == "past")),
+        &drawn_all(held, lines),
         true,
     )
 }
@@ -546,8 +540,8 @@ fn unsprinted_group(kind: &str, held: &[&Unit], lines: &HashMap<String, Value>) 
     group(
         kind,
         title,
-        count(held, lines, kind == "done").to_string(),
-        drawn_all(held, lines),
+        &count(held, lines, kind == "done").to_string(),
+        &drawn_all(held, lines),
         fold,
     )
 }
@@ -614,8 +608,8 @@ fn groups<'a>(
             group(
                 WAITING,
                 "Waiting for you",
-                band.len().to_string(),
-                drawn_all(&band, lines),
+                &band.len().to_string(),
+                &drawn_all(&band, lines),
                 false,
             ),
         );

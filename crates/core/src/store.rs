@@ -1,5 +1,5 @@
 use crate::statedir::StateDir;
-use crate::wire::{usage, Failure};
+use crate::wire::Failure;
 use crate::StoreError;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -9,7 +9,7 @@ pub use rusqlite::Connection;
 use rusqlite::TransactionBehavior;
 
 pub(crate) fn broken(why: rusqlite::Error) -> Failure {
-    usage(format!("pr-watch.db: {why}"))
+    Failure::from(why)
 }
 
 const STEPS: [&str; 17] = ["

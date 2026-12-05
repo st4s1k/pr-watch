@@ -5,10 +5,12 @@ pub(crate) struct Reviewing(Option<BTreeSet<String>>);
 
 impl Reviewing {
     pub(crate) fn look(&mut self, now: BTreeSet<String>) -> Vec<String> {
-        let before = self.0.replace(now.clone());
-        before.map_or_else(Vec::new, |before| {
-            now.difference(&before).cloned().collect()
-        })
+        let joined = self
+            .0
+            .as_ref()
+            .map_or_else(Vec::new, |before| now.difference(before).cloned().collect());
+        self.0 = Some(now);
+        joined
     }
 }
 

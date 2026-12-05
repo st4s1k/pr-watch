@@ -10,7 +10,7 @@ use crate::error::Read;
 pub struct LogActs;
 
 impl LogActs {
-    fn said(ok: bool, message: String) -> Response {
+    fn said(ok: bool, message: &str) -> Response {
         let code = if ok {
             StatusCode::OK
         } else {
@@ -19,41 +19,35 @@ impl LogActs {
         (code, Json(json!({"ok": ok, "message": message}))).into_response()
     }
 
-    fn shown(result: Result<(), prw_core::OpenError>, ok: String) -> Response {
+    fn shown(result: Result<(), prw_core::OpenError>, ok: &str) -> Response {
         match result {
             Ok(()) => Self::said(true, ok),
-            Err(why) => Self::said(false, why.to_string()),
+            Err(why) => Self::said(false, &why.to_string()),
         }
     }
 
     pub fn reveal_log(app: &App, name: &str) -> Response {
         if app.lan {
-            return Self::said(
-                false,
-                "The logs are on the computer: open them there".into(),
-            );
+            return Self::said(false, "The logs are on the computer: open them there");
         }
         let Some(file) = prw_activity::lines::LogFile {
             state_dir: &app.shared.state_dir,
             name,
         }
         .path() else {
-            return Self::said(false, "which log? events or errors".into());
+            return Self::said(false, "which log? events or errors");
         };
-        Self::shown(open::reveal(&file), format!("Showing {}", file.display()))
+        Self::shown(open::reveal(&file), &format!("Showing {}", file.display()))
     }
 
     pub fn reveal_logs(app: &App) -> Response {
         if app.lan {
-            return Self::said(
-                false,
-                "The logs are on the computer: open them there".into(),
-            );
+            return Self::said(false, "The logs are on the computer: open them there");
         }
         let folder = app.shared.state_dir.logs();
         Self::shown(
             open::path(&folder),
-            format!("Logs folder open: {}", folder.display()),
+            &format!("Logs folder open: {}", folder.display()),
         )
     }
 
@@ -68,7 +62,7 @@ impl LogActs {
             .map_err(Read::from)
         });
         match made {
-            Err(why) => Self::said(false, why.to_string()),
+            Err(why) => Self::said(false, &why.to_string()),
             Ok(file) => {
                 let name = file
                     .file_name()
@@ -79,7 +73,7 @@ impl LogActs {
                 } else {
                     ""
                 };
-                Self::said(true, format!("Support bundle saved on the computer: {name}{shown}. It has the logs and errors, tokens blanked out: attach it to a bug report."))
+                Self::said(true, &format!("Support bundle saved on the computer: {name}{shown}. It has the logs and errors, tokens blanked out: attach it to a bug report."))
             }
         }
     }

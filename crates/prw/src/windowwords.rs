@@ -329,7 +329,7 @@ impl Served {
                 ok: status == 200 && body["ok"] != json!(false),
                 body,
             },
-            Err(_) => Told::failed(Self::why(status, raw)),
+            Err(_) => Told::failed(&Self::why(status, raw)),
         }
     }
 
@@ -729,7 +729,7 @@ impl Prw for Served {
         self.on_thread(
             move |state_dir| match prw_serve::Serve::of(state_dir).get(&path) {
                 Ok((status, raw)) => Self::told(status, &raw),
-                Err(failure) => Told::failed(failure.line),
+                Err(failure) => Told::failed(&failure.line),
             },
         )
     }
@@ -738,7 +738,7 @@ impl Prw for Served {
         self.on_thread(move |state_dir| {
             match prw_serve::Serve::of(state_dir).post(&path, &body.to_string()) {
                 Ok((status, raw)) => Self::told(status, &raw),
-                Err(failure) => Told::failed(failure.line),
+                Err(failure) => Told::failed(&failure.line),
             }
         })
     }

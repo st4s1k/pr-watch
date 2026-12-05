@@ -45,7 +45,7 @@ impl SettingsWords<'_> {
             state_dir: self.state_dir,
             by: ConfigFile::by("auto-review-hours"),
         }
-        .hours_said(said?)
+        .hours_said(&said?)
         .map(|line| format!("{line}\n"))
         .map_err(refused)
     }
@@ -94,7 +94,7 @@ impl SettingsWords<'_> {
     pub fn read_refs(&self, said: Parsed<Refs>) -> Reply {
         let git = GitCli::find().ok();
         RefRead::of(self.state_dir, git.as_ref().map(|git| git as &dyn Git))
-            .run(self.args.json(), said?)
+            .run(self.args.json(), &said?)
             .map_err(|(code, line)| prw_core::wire::Failure { code, line })
     }
 }

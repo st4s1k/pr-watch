@@ -89,7 +89,10 @@ impl<'a> Launch<'a> {
                 return Ok(());
             }
             if let Ok(Some(status)) = child.try_wait() {
-                return Err(ended_at_once(status, LastScreens::new(self.state).of(id)));
+                return Err(ended_at_once(
+                    status,
+                    LastScreens::new(self.state).of(id).as_ref(),
+                ));
             }
             std::thread::sleep(Duration::from_millis(25));
         }
@@ -97,8 +100,8 @@ impl<'a> Launch<'a> {
     }
 }
 
-fn ended_at_once(status: std::process::ExitStatus, last: Option<serde_json::Value>) -> StartError {
-    match last.as_ref().and_then(|last| last["how"].as_str()) {
+fn ended_at_once(status: std::process::ExitStatus, last: Option<&serde_json::Value>) -> StartError {
+    match last.and_then(|last| last["how"].as_str()) {
         Some(how) => StartError::EndedAtOnce(how.to_string()),
         None => StartError::HostEndedAtOnce(status.to_string()),
     }

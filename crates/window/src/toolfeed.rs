@@ -52,7 +52,7 @@ impl<T: DeserializeOwned> Feed<T> {
                 Ok(told) => Some(told),
                 Err(TryRecvError::Empty) => None,
                 Err(TryRecvError::Disconnected) => {
-                    Some(Told::failed("Reading ended without an answer".into()))
+                    Some(Told::failed("Reading ended without an answer"))
                 }
             };
             if let Some(told) = told {
@@ -130,10 +130,9 @@ impl Presses {
             match receiver.try_recv() {
                 Ok(told) => done.push((key, told)),
                 Err(TryRecvError::Empty) => flying.push((key, receiver)),
-                Err(TryRecvError::Disconnected) => done.push((
-                    key,
-                    Told::failed("The press ended without an answer".into()),
-                )),
+                Err(TryRecvError::Disconnected) => {
+                    done.push((key, Told::failed("The press ended without an answer")));
+                }
             }
         }
         self.flying = flying;

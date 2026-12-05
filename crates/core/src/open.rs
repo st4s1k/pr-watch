@@ -39,13 +39,13 @@ impl Window {
 }
 
 pub fn app(bundle: &Path, window: Window) -> Result<(), OpenError> {
-    if let Some(done) = logged(json!({"what": "app", "path": bundle, "window": window.word()})) {
+    if let Some(done) = logged(&json!({"what": "app", "path": bundle, "window": window.word()})) {
         return done;
     }
     start_app(bundle, window)
 }
 
-fn logged(line: Value) -> Option<Result<(), OpenError>> {
+fn logged(line: &Value) -> Option<Result<(), OpenError>> {
     let log = std::env::var_os("PRW_OPEN_LOG")?;
     let write = || -> Result<(), OpenError> {
         let mut file = OpenOptions::new()
@@ -106,7 +106,7 @@ fn start_app(bundle: &Path, window: Window) -> Result<(), OpenError> {
 }
 
 fn run(what: &str, target: &Path) -> Result<(), OpenError> {
-    if let Some(done) = logged(json!({"what": what, "path": target})) {
+    if let Some(done) = logged(&json!({"what": what, "path": target})) {
         return done;
     }
     let mut command = system(what == "reveal", target);

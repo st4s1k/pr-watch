@@ -43,7 +43,7 @@ fn check(name: &str, required: bool) -> Value {
     json!({"name": name, "required": required, "url": format!("https://github.com/acme/api/runs/{name}")})
 }
 
-fn failing(checks: Vec<Value>) -> Value {
+fn failing(checks: &[Value]) -> Value {
     let mut one = pr("author");
     one["ci"] = json!({"state": "red", "failing": checks});
     one
@@ -59,7 +59,7 @@ fn column<'a>(items: &'a Value, key: &str) -> Vec<&'a str> {
 
 #[test]
 fn failing_checks_past_three_fold_under_more() {
-    let one = failing(vec![
+    let one = failing(&[
         check("test", true),
         check("lint", false),
         check("build", true),
@@ -105,7 +105,7 @@ fn the_more_pill_is_red_when_a_folded_check_is_required() {
     let mut checks: Vec<Value> = ["a", "b", "c"].iter().map(|n| check(n, false)).collect();
     checks.push(check("deploy", true));
     checks.push(check("docs", false));
-    let shown = card(&failing(checks), "author");
+    let shown = card(&failing(&checks), "author");
     assert_eq!(shown["more"]["words"], "+2 more");
     assert_eq!(shown["more"]["tone"], "red");
     assert_eq!(
@@ -117,7 +117,7 @@ fn the_more_pill_is_red_when_a_folded_check_is_required() {
 #[test]
 fn three_failing_checks_or_fewer_have_no_more_pill() {
     let shown = card(
-        &failing(vec![check("test", true), check("lint", false)]),
+        &failing(&[check("test", true), check("lint", false)]),
         "author",
     );
     assert_eq!(shown["more"], Value::Null);

@@ -82,6 +82,7 @@ impl ChatUse {
     }
 }
 
+#[derive(Clone, Copy)]
 enum Doing {
     Open,
     Send,
@@ -233,7 +234,7 @@ impl ChatState {
 
     pub fn clear(&mut self, prw: &dyn Prw) {
         if !self.is_clearing() {
-            self.post(prw, "/api/chat/clear", Doing::Clear, json!({}));
+            self.post(prw, "/api/chat/clear", Doing::Clear, &json!({}));
         }
     }
 
@@ -283,7 +284,7 @@ impl ChatState {
         }
     }
 
-    fn post(&mut self, prw: &dyn Prw, path: &str, doing: Doing, extra: Value) {
+    fn post(&mut self, prw: &dyn Prw, path: &str, doing: Doing, extra: &Value) {
         let Some(id) = &self.id else { return };
         let mut body = json!({"id": id});
         if let (Some(body), Some(extra)) = (body.as_object_mut(), extra.as_object()) {
@@ -299,8 +300,8 @@ impl ChatState {
             Some(ChatGo::Send) => self.send(prw),
             Some(ChatGo::Say(text)) => self.say(prw, &text),
             Some(ChatGo::Again) => self.start_again(prw),
-            Some(ChatGo::Stop) => self.act(prw, "/api/chat/stop", serde_json::json!({})),
-            Some(ChatGo::End) => self.act(prw, "/api/chat/close", serde_json::json!({})),
+            Some(ChatGo::Stop) => self.act(prw, "/api/chat/stop", &serde_json::json!({})),
+            Some(ChatGo::End) => self.act(prw, "/api/chat/close", &serde_json::json!({})),
             Some(ChatGo::Undo(n)) => self.undo(prw, n),
             Some(ChatGo::Card(n, label)) => self.card(prw, n, &label),
             Some(ChatGo::Widget(n, id)) => return self.widget(prw, n, &id),
@@ -318,29 +319,29 @@ impl ChatState {
             return;
         }
         let body = self.input.body();
-        self.post(prw, "/api/chat/send", Doing::Send, body);
+        self.post(prw, "/api/chat/send", Doing::Send, &body);
     }
 
     pub fn say(&mut self, prw: &dyn Prw, text: &str) {
         if !self.is_sending() {
-            self.post(prw, "/api/chat/send", Doing::Say, json!({"text": text}));
+            self.post(prw, "/api/chat/send", Doing::Say, &json!({"text": text}));
         }
     }
 
     pub fn start_again(&mut self, prw: &dyn Prw) {
         if !self.is_sending() {
-            self.post(prw, "/api/chat/send", Doing::Send, json!({"start": true}));
+            self.post(prw, "/api/chat/send", Doing::Send, &json!({"start": true}));
         }
     }
 
-    pub fn act(&mut self, prw: &dyn Prw, path: &'static str, extra: Value) {
+    pub fn act(&mut self, prw: &dyn Prw, path: &'static str, extra: &Value) {
         if !self.is_acting() {
             self.post(prw, path, Doing::Act(path), extra);
         }
     }
 
     pub fn undo(&mut self, prw: &dyn Prw, n: i64) {
-        self.act(prw, "/api/chat/undo", json!({"n": n}));
+        self.act(prw, "/api/chat/undo", &json!({"n": n}));
     }
 
     pub fn card(&mut self, prw: &dyn Prw, n: i64, label: &str) {
@@ -402,7 +403,7 @@ impl ChatState {
                 shown.sending = Some(id.to_owned());
                 let body = json!({"n": n, "label": label, "key": id,
                     "action": {"name": name, "sourceComponentId": source, "context": context}});
-                self.post(prw, "/api/chat/widget", Doing::Widget(n), body);
+                self.post(prw, "/api/chat/widget", Doing::Widget(n), &body);
                 None
             }
         }
@@ -420,7 +421,7 @@ impl ChatState {
                 prw,
                 "/api/chat/widget/close",
                 Doing::Close(n),
-                json!({"n": n}),
+                &json!({"n": n}),
             );
         }
     }
@@ -430,7 +431,7 @@ impl ChatState {
             return;
         }
         self.told = n;
-        self.post(prw, "/api/chat/seen", Doing::Seen, json!({"n": n}));
+        self.post(prw, "/api/chat/seen", Doing::Seen, &json!({"n": n}));
     }
 
     pub fn scrolled(&mut self, at_end: bool) {
@@ -518,9 +519,9 @@ impl ChatState {
             let told = match receiver.try_recv() {
                 Ok(told) => Some(told),
                 Err(TryRecvError::Empty) => None,
-                Err(TryRecvError::Disconnected) => Some(Told::failed(
-                    "Reading the chat ended without an answer".into(),
-                )),
+                Err(TryRecvError::Disconnected) => {
+                    Some(Told::failed("Reading the chat ended without an answer"))
+                }
             };
             if let Some(told) = told {
                 self.reading = None;
@@ -543,7 +544,7 @@ impl ChatState {
                 Ok(told) => event = self.answered(prw, pressing.doing, &told).or(event),
                 Err(TryRecvError::Empty) => self.pressing.push(pressing),
                 Err(TryRecvError::Disconnected) => {
-                    let told = Told::failed("prw did not answer".into());
+                    let told = Told::failed("prw did not answer");
                     event = self.answered(prw, pressing.doing, &told).or(event);
                 }
             }

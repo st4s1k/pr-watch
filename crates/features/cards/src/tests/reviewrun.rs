@@ -71,7 +71,7 @@ fn presses(pr: &Value, mine: bool) -> Vec<String> {
         .collect()
 }
 
-fn with_background(extra: Value) -> Value {
+fn with_background(extra: &Value) -> Value {
     let mut pr = running();
     for (key, value) in extra.as_object().unwrap() {
         pr["background"][key] = value.clone();
@@ -128,14 +128,14 @@ fn a_step_never_entered_says_why() {
 #[test]
 fn a_paused_review_holds_its_step() {
     for held in [json!({"paused": QUEUED}), json!({"pausing": true})] {
-        let steps = ReviewRun::steps(&with_background(held), now());
+        let steps = ReviewRun::steps(&with_background(&held), now());
         assert_eq!(
             states(&steps),
             ["done", "done", "done", "done", "done", "held", "wait", "wait", "wait"]
         );
     }
     for held in [json!({"paused": QUEUED}), json!({"pausing": true})] {
-        let mut pr = with_background(held);
+        let mut pr = with_background(&held);
         pr["background"].as_object_mut().unwrap().remove("progress");
         let steps = ReviewRun::steps(&pr, now());
         assert_eq!(
@@ -168,7 +168,7 @@ fn a_stamp_it_lacks_leaves_its_words_empty_never_seen_alone() {
 #[test]
 fn pause_sits_beside_stop_and_a_paused_review_offers_resume() {
     assert_eq!(presses(&running(), true), ["Pause", "Stop"]);
-    let paused = with_background(json!({"paused": QUEUED}));
+    let paused = with_background(&json!({"paused": QUEUED}));
     assert_eq!(presses(&paused, true), ["Resume", "Stop"]);
 }
 
@@ -179,14 +179,14 @@ fn no_pause_while_it_asks_or_pauses() {
         json!({"pausing": true}),
         json!({"ending": true}),
     ] {
-        assert_eq!(presses(&with_background(held), true), ["Stop"]);
+        assert_eq!(presses(&with_background(&held), true), ["Stop"]);
     }
 }
 
 #[test]
 fn a_short_pass_has_no_steps_and_no_presses() {
     for short in [json!({"checks": true}), json!({"conflict": true})] {
-        let pr = with_background(short);
+        let pr = with_background(&short);
         assert_eq!(ReviewRun::steps(&pr, now()), json!([]));
         assert_eq!(ReviewRun::presses(&pr, true), json!([]));
     }
@@ -204,7 +204,7 @@ fn the_cards_pause_is_the_queues_press() {
     let given = ReviewRun::presses(&running(), true);
     assert_eq!(given[0]["do"], ButtonWord::ReviewPause.as_str());
     assert_eq!(given[1]["do"], ButtonWord::ReviewStop.as_str());
-    let paused = ReviewRun::presses(&with_background(json!({"paused": QUEUED})), true);
+    let paused = ReviewRun::presses(&with_background(&json!({"paused": QUEUED})), true);
     assert_eq!(paused[0]["do"], ButtonWord::ReviewResume.as_str());
 }
 

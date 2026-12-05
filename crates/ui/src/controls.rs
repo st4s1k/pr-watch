@@ -122,7 +122,7 @@ pub fn pick_response<S: AsRef<str>>(
 ) -> (Option<String>, Response) {
     dropdown_core(
         ui,
-        Dropdown {
+        &Dropdown {
             name,
             shown,
             face: None,
@@ -145,7 +145,7 @@ pub fn pick_face<S: AsRef<str>>(
 ) -> Option<String> {
     dropdown_core(
         ui,
-        Dropdown {
+        &Dropdown {
             name,
             shown,
             face: Some(face),
@@ -172,7 +172,7 @@ pub fn dropdown_with<S: AsRef<str>>(
 ) -> Option<String> {
     dropdown_core(
         ui,
-        Dropdown {
+        &Dropdown {
             name,
             shown,
             face: None,
@@ -188,7 +188,7 @@ pub fn dropdown_with<S: AsRef<str>>(
 
 fn dropdown_core<S: AsRef<str>>(
     ui: &mut Ui,
-    drop: Dropdown<'_, S>,
+    drop: &Dropdown<'_, S>,
     chevron: impl FnOnce(&Ui, Rect, bool) + 'static,
 ) -> (Option<String>, Response) {
     let Dropdown {
@@ -199,7 +199,7 @@ fn dropdown_core<S: AsRef<str>>(
         notes,
         hover,
         barred,
-    } = drop;
+    } = *drop;
     let face_text = face.unwrap_or(shown);
     let t = theme::tokens(ui.ctx());
     let mut picked = None;

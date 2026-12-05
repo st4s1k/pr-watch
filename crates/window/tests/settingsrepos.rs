@@ -45,14 +45,14 @@ fn world() -> Value {
     serde_json::from_str(common::watching::REPOS_WORLD).unwrap()
 }
 
-fn refused(words: &str, errors: Value) -> Told {
+fn refused(words: &str, errors: &Value) -> Told {
     Told {
         ok: false,
         body: json!({"ok": false, "message": words, "errors": errors, "view": world()}),
     }
 }
 
-fn kept(extra: Value) -> Told {
+fn kept(extra: &Value) -> Told {
     let mut body = json!({"ok": true, "message": "Saved.", "errors": {}, "view": world()});
     if let Some(more) = extra.as_object() {
         for (key, value) in more {
@@ -168,7 +168,7 @@ fn a_refused_detail_says_its_rule_under_the_repo_and_keeps_what_was_typed() {
         ADDRESS,
         vec![refused(
             "short name must be unique, letters/digits/dashes",
-            json!({"repos.acme/api": "short name must be unique, letters/digits/dashes"}),
+            &json!({"repos.acme/api": "short name must be unique, letters/digits/dashes"}),
         )],
     );
     let mut harness = repos_window("repos-refused.json", prw);
@@ -309,7 +309,7 @@ fn a_new_rule_is_kept_once_it_says_where_and_what_and_a_refusal_says_why_under_i
     let (prw, seen) = Watching::new();
     let prw = prw.tool_post_answers(
         ADDRESS,
-        vec![refused("rule 1: set what it changes (review level, approval or conflicts)", json!({"rules.0": "rule 1: set what it changes (review level, approval or conflicts)"})), kept(json!({}))],
+        vec![refused("rule 1: set what it changes (review level, approval or conflicts)", &json!({"rules.0": "rule 1: set what it changes (review level, approval or conflicts)"})), kept(&json!({}))],
     );
     let mut harness = repos_window("rules-new.json", prw);
     press(&mut harness, "+ Add rule");
@@ -392,7 +392,7 @@ fn a_group_is_removed_after_the_question_and_a_refusal_names_the_rule_that_holds
         ADDRESS,
         vec![refused(
             "rule 2: no group named core",
-            json!({"rules.2": "rule 2: no group named core"}),
+            &json!({"rules.2": "rule 2: no group named core"}),
         )],
     );
     let mut harness = repos_window("groups-drop.json", prw);
@@ -460,8 +460,8 @@ fn a_preset_editor_opens_with_the_fields_prw_gave_and_save_sends_them_back_with_
     let prw = prw.tool_post_answers(
         ADDRESS,
         vec![
-            kept(json!({"editor": editor})),
-            refused("a title", json!({"title": "give it a title"})),
+            kept(&json!({"editor": editor})),
+            refused("a title", &json!({"title": "give it a title"})),
         ],
     );
     let mut harness = repos_window("preset-editor.json", prw);

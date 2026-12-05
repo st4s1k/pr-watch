@@ -9,7 +9,7 @@ fn found() -> Value {
         "commits": []})
 }
 
-fn with(changes: Value) -> Value {
+fn with(changes: &Value) -> Value {
     let mut status = found();
     for (key, value) in changes.as_object().unwrap() {
         status[key] = value.clone();
@@ -49,7 +49,7 @@ fn an_update_that_waits_shows_its_reason_and_no_button() {
         ),
     ];
     for (status, reason) in waits {
-        let status = with(status);
+        let status = with(&status);
         assert_eq!(show(&status), "line", "{status}");
         assert_eq!(why(&status), reason, "{status}");
         assert_eq!(
@@ -62,10 +62,10 @@ fn an_update_that_waits_shows_its_reason_and_no_button() {
 
 #[test]
 fn auto_update_off_keeps_the_button_and_says_no_reason() {
-    let off = with(json!({"autoUpdate": false}));
+    let off = with(&json!({"autoUpdate": false}));
     assert_eq!(show(&off), "button");
     assert_eq!(why(&off), "");
-    let blocked = with(json!({"autoUpdate": false, "dirty": ["a.rs"]}));
+    let blocked = with(&json!({"autoUpdate": false, "dirty": ["a.rs"]}));
     assert_eq!(
         show(&blocked),
         "button",
@@ -82,17 +82,17 @@ fn auto_update_off_keeps_the_button_and_says_no_reason() {
 #[test]
 fn nothing_shows_when_the_update_comes_by_itself_or_there_is_none() {
     assert_eq!(show(&found()), "none", "auto-update on, nothing waits");
-    let current = with(json!({"behind": 0, "autoUpdate": false}));
+    let current = with(&json!({"behind": 0, "autoUpdate": false}));
     assert_eq!(show(&current), "none");
-    let installing = with(json!({"autoUpdate": false, "installing": {"version": "v1.261.17"}}));
+    let installing = with(&json!({"autoUpdate": false, "installing": {"version": "v1.261.17"}}));
     assert_eq!(show(&installing), "none", "an update that installs now");
-    let finished = with(json!({"autoResult": {"ok": true, "message": "PR Watch updated"}}));
+    let finished = with(&json!({"autoResult": {"ok": true, "message": "PR Watch updated"}}));
     assert_eq!(show(&finished), "none", "a try that worked is no reason");
 }
 
 #[test]
 fn the_dialog_has_the_versions_the_notes_and_every_reason() {
-    let status = with(json!({"dirty": ["a.rs"], "ahead": 1,
+    let status = with(&json!({"dirty": ["a.rs"], "ahead": 1,
         "autoWait": {"release": "v1.261.17", "why": "an update is already running"}}));
     let dialog = &Line(&status).answer()["dialog"];
     assert_eq!(
@@ -116,7 +116,7 @@ fn the_dialog_has_the_versions_the_notes_and_every_reason() {
 
 #[test]
 fn a_bold_bullet_keeps_its_marks_for_the_window() {
-    let status = with(json!({}));
+    let status = with(&json!({}));
     let mut status = status;
     status["changes"][0]["lines"] = json!(["- **Added** Press `x`."]);
     let dialog = &Line(&status).answer()["dialog"];
@@ -129,7 +129,7 @@ fn a_bold_bullet_keeps_its_marks_for_the_window() {
 #[test]
 fn a_checkout_without_notes_lists_its_commits() {
     let status =
-        with(json!({"changes": [], "commits": [{"sha": "abc1234", "title": "Fix the sweep"}]}));
+        with(&json!({"changes": [], "commits": [{"sha": "abc1234", "title": "Fix the sweep"}]}));
     let notes = &Line(&status).answer()["dialog"]["notes"];
     assert_eq!(
         *notes,
@@ -139,21 +139,21 @@ fn a_checkout_without_notes_lists_its_commits() {
 
 #[test]
 fn each_cause_shows_once() {
-    let one = |status: Value| Line(&with(status)).answer()["dialog"]["warnings"].clone();
+    let one = |status: &Value| Line(&with(status)).answer()["dialog"]["warnings"].clone();
     assert_eq!(
-        one(json!({"dirty": ["a.rs"]})),
+        one(&json!({"dirty": ["a.rs"]})),
         json!(["Uncommitted changes: commit or stash them first."])
     );
     assert_eq!(
-        one(json!({"ahead": 1})),
+        one(&json!({"ahead": 1})),
         json!(["1 local commit is not in v1.261.17: rebase or reset it first."])
     );
     assert_eq!(
-        one(json!({"autoResult": {"ok": false, "message": "the download failed"}})),
+        one(&json!({"autoResult": {"ok": false, "message": "the download failed"}})),
         json!(["the download failed"])
     );
     let both = one(
-        json!({"ahead": 1, "dirty": ["a.rs"], "autoResult": {"ok": false,
+        &json!({"ahead": 1, "dirty": ["a.rs"], "autoResult": {"ok": false,
         "message": "Update not installed: 1 local commit is not in v1.261.17: rebase or reset it first."}}),
     );
     assert_eq!(

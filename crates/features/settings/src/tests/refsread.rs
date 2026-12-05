@@ -68,7 +68,7 @@ fn show_reads_the_file_at_the_read_commit() {
     let out = RefRead::of(&world.state_dir, Some(&git))
         .run(
             false,
-            Refs::Show {
+            &Refs::Show {
                 repo: "platform",
                 path: "/docs/guide.md/",
             },
@@ -95,7 +95,7 @@ fn ls_marks_a_folder_with_a_slash_and_lists_under_a_folder() {
     assert_eq!(
         read.run(
             false,
-            Refs::Ls {
+            &Refs::Ls {
                 repo: "platform",
                 dir: None
             }
@@ -106,7 +106,7 @@ fn ls_marks_a_folder_with_a_slash_and_lists_under_a_folder() {
     assert_eq!(
         read.run(
             false,
-            Refs::Ls {
+            &Refs::Ls {
                 repo: "platform",
                 dir: Some("/docs/")
             }
@@ -135,7 +135,7 @@ fn diff_asks_for_the_named_paths_between_the_two_commits() {
     let out = RefRead::of(&world.state_dir, Some(&git))
         .run(
             false,
-            Refs::Diff {
+            &Refs::Diff {
                 repo: "platform",
                 from: "0000000",
                 paths: &["a.md", "b.md"],
@@ -160,7 +160,7 @@ fn a_diff_from_a_commit_that_is_gone_shows_the_files_whole() {
     let out = RefRead::of(&world.state_dir, Some(&git))
         .run(
             false,
-            Refs::Diff {
+            &Refs::Diff {
                 repo: "platform",
                 from: "deadbeef",
                 paths: &["a.md", "gone.md"],
@@ -187,11 +187,11 @@ fn grep_puts_the_repos_name_for_the_commit_and_no_match_is_exit_1() {
 
     let read = RefRead::of(&world.state_dir, Some(&git));
     assert_eq!(
-        read.run(false, Refs::Grep(&["hit", "platform"])).unwrap(),
+        read.run(false, &Refs::Grep(&["hit", "platform"])).unwrap(),
         "platform:docs/a.md:3:hit line\n"
     );
     assert_eq!(
-        read.run(false, Refs::Grep(&["miss", "platform"])),
+        read.run(false, &Refs::Grep(&["miss", "platform"])),
         Err((1, "no match".into()))
     );
 }
@@ -200,9 +200,9 @@ fn grep_puts_the_repos_name_for_the_commit_and_no_match_is_exit_1() {
 fn grep_with_no_pattern_or_two_repos_is_a_usage_error() {
     let (world, _) = git_world("read-grep-usage");
     let read = RefRead::of(&world.state_dir, None);
-    assert_eq!(read.run(false, Refs::Grep(&[])).unwrap_err().0, 2);
+    assert_eq!(read.run(false, &Refs::Grep(&[])).unwrap_err().0, 2);
     assert_eq!(
-        read.run(false, Refs::Grep(&["word", "one", "two"]))
+        read.run(false, &Refs::Grep(&["word", "one", "two"]))
             .unwrap_err()
             .0,
         2
@@ -233,7 +233,7 @@ fn grep_of_a_docs_folder_asks_for_no_index_the_folder_and_no_hidden_files() {
         .returning(|_, _, _, _| Ok((true, "guides/onboarding.md:1:start with the queue\n".into())));
 
     let out = RefRead::of(&world.state_dir, Some(&git))
-        .run(false, Refs::Grep(&["queue", "team-notes"]))
+        .run(false, &Refs::Grep(&["queue", "team-notes"]))
         .unwrap();
     assert_eq!(
         out,
@@ -258,7 +258,7 @@ fn a_docs_folder_is_read_from_disk_for_ls_show_diff_and_permalink() {
     assert_eq!(
         read.run(
             false,
-            Refs::Ls {
+            &Refs::Ls {
                 repo: "team-notes",
                 dir: None
             }
@@ -269,7 +269,7 @@ fn a_docs_folder_is_read_from_disk_for_ls_show_diff_and_permalink() {
     assert_eq!(
         read.run(
             false,
-            Refs::Ls {
+            &Refs::Ls {
                 repo: "team-notes",
                 dir: Some("guides")
             }
@@ -280,7 +280,7 @@ fn a_docs_folder_is_read_from_disk_for_ls_show_diff_and_permalink() {
     assert_eq!(
         read.run(
             false,
-            Refs::Show {
+            &Refs::Show {
                 repo: "team-notes",
                 path: "guides/onboarding.md"
             }
@@ -291,7 +291,7 @@ fn a_docs_folder_is_read_from_disk_for_ls_show_diff_and_permalink() {
     assert_eq!(
         read.run(
             false,
-            Refs::Diff {
+            &Refs::Diff {
                 repo: "team-notes",
                 from: "abc",
                 paths: &["guides/onboarding.md", "guides/removed.md"]
@@ -303,7 +303,7 @@ fn a_docs_folder_is_read_from_disk_for_ls_show_diff_and_permalink() {
     assert_eq!(
         read.run(
             false,
-            Refs::Permalink {
+            &Refs::Permalink {
                 repo: "team-notes",
                 path: "guides/onboarding.md",
                 lines: None
@@ -334,7 +334,7 @@ fn permalink_links_a_file_as_blob_and_a_folder_as_tree_with_its_lines() {
     assert_eq!(
         read.run(
             false,
-            Refs::Permalink {
+            &Refs::Permalink {
                 repo: "platform",
                 path: "docs/guide.md",
                 lines: Some("L10-L20"),
@@ -346,7 +346,7 @@ fn permalink_links_a_file_as_blob_and_a_folder_as_tree_with_its_lines() {
     assert_eq!(
         read.run(
             false,
-            Refs::Permalink {
+            &Refs::Permalink {
                 repo: "platform",
                 path: "docs",
                 lines: None,
@@ -368,7 +368,7 @@ fn a_permalink_with_no_github_origin_or_with_bad_lines_is_refused() {
     let err = RefRead::of(&world.state_dir, Some(&no_origin))
         .run(
             false,
-            Refs::Permalink {
+            &Refs::Permalink {
                 repo: "platform",
                 path: "docs/guide.md",
                 lines: None,
@@ -391,7 +391,7 @@ fn a_permalink_with_no_github_origin_or_with_bad_lines_is_refused() {
     let bad = RefRead::of(&world.state_dir, Some(&with_origin))
         .run(
             false,
-            Refs::Permalink {
+            &Refs::Permalink {
                 repo: "platform",
                 path: "docs/guide.md",
                 lines: Some("top"),

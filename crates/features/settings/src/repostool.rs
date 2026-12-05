@@ -189,12 +189,12 @@ impl<'a> ReposTool<'a> {
 
     fn finished(&self, done: Done) -> (u16, Value) {
         match done {
-            Ok(message) => (200, self.said(true, &message, json!({}))),
-            Err((message, errors)) => (400, self.said(false, &message, errors)),
+            Ok(message) => (200, self.said(true, &message, &json!({}))),
+            Err((message, errors)) => (400, self.said(false, &message, &errors)),
         }
     }
 
-    fn said(&self, ok: bool, message: &str, errors: Value) -> Value {
+    fn said(&self, ok: bool, message: &str, errors: &Value) -> Value {
         json!({"ok": ok, "message": message, "errors": errors, "view": self.answer()})
     }
 
@@ -424,7 +424,7 @@ impl<'a> ReposTool<'a> {
                 200,
                 json!({"ok": true, "message": "", "errors": {}, "editor": editor.json(), "view": self.answer()}),
             ),
-            None => (404, self.said(false, "No such preset.", json!({}))),
+            None => (404, self.said(false, "No such preset.", &json!({}))),
         }
     }
 
@@ -434,7 +434,7 @@ impl<'a> ReposTool<'a> {
         let done = Presets::of(self.state_dir).save(&host, &preset_request(&editing));
         let message = text(&done["message"]);
         if done["ok"] == json!(true) {
-            return (200, self.said(true, &message, json!({})));
+            return (200, self.said(true, &message, &json!({})));
         }
         let conflict = text(&done["conflict"]);
         if conflict == "changed" || conflict == "gone" {
@@ -448,7 +448,7 @@ impl<'a> ReposTool<'a> {
         } else {
             format!("{message}. Save again to keep yours.")
         };
-        let mut said = self.said(false, &words, done["errors"].clone());
+        let mut said = self.said(false, &words, &done["errors"]);
         said["editor"] = editing.json();
         (400, said)
     }
@@ -459,12 +459,12 @@ impl<'a> ReposTool<'a> {
         let preview = presets.preview(&json!({"title": title, "config": raw}));
         if preview["ok"] != json!(true) {
             let message = text(&preview["message"]);
-            return (400, self.said(false, &message, json!({})));
+            return (400, self.said(false, &message, &json!({})));
         }
         let note = Presets::said(&title, &preview["changes"]);
         match self.save(&preview["config"], true, &|_| None) {
-            Ok(_) => (200, self.said(true, &note, json!({}))),
-            Err((message, errors)) => (400, self.said(false, &message, errors)),
+            Ok(_) => (200, self.said(true, &note, &json!({}))),
+            Err((message, errors)) => (400, self.said(false, &message, &errors)),
         }
     }
 
@@ -473,7 +473,7 @@ impl<'a> ReposTool<'a> {
         let ok = done["ok"] == json!(true);
         (
             if ok { 200 } else { 400 },
-            self.said(ok, &text(&done["message"]), json!({})),
+            self.said(ok, &text(&done["message"]), &json!({})),
         )
     }
 }

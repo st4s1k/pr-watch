@@ -179,7 +179,7 @@ fn a_clean_checkout_of_yours_follows_the_pushed_head() {
     world.started();
     let yours = world.folder.join("mine");
     std::fs::create_dir_all(yours.join(".git")).unwrap();
-    world.watches(json!({"repo": "acme/orders", "name": "orders", "folder": yours}));
+    world.watches(&json!({"repo": "acme/orders", "name": "orders", "folder": yours}));
     let mut mocks = Mocks::default();
     mocks.signed_in("me");
     mocks.git.expect_head().returning(|_| Ok("newhead".into()));
@@ -208,7 +208,7 @@ fn a_clean_checkout_of_yours_follows_the_pushed_head() {
 }
 
 fn checked(world: &World, mocks: &mut Mocks, passed: bool) {
-    world.watches(json!({"repo": "acme/orders", "name": "orders",
+    world.watches(&json!({"repo": "acme/orders", "name": "orders",
         "auto_rebase": {"check": "test -f c.txt"}}));
     let place = world.worktree();
     mocks

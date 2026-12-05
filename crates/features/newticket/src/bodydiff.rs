@@ -135,22 +135,22 @@ impl BodyDiff {
                     _ => Some(found),
                 });
             let Some((at, _)) = alike else {
-                rows.push(Self::row("removed", vec![Self::piece(line, false)]));
+                rows.push(Self::row("removed", &[Self::piece(line, false)]));
                 counts.removed += 1;
                 continue;
             };
             for line in &new[next..at] {
-                rows.push(Self::row("added", vec![Self::piece(line, false)]));
+                rows.push(Self::row("added", &[Self::piece(line, false)]));
                 counts.added += 1;
             }
             let (gone, came) = Self::words(line, new[at]);
-            rows.push(Self::row("removed", gone));
-            rows.push(Self::row("added", came));
+            rows.push(Self::row("removed", &gone));
+            rows.push(Self::row("added", &came));
             counts.changed += 1;
             next = at + 1;
         }
         for line in &new[next..] {
-            rows.push(Self::row("added", vec![Self::piece(line, false)]));
+            rows.push(Self::row("added", &[Self::piece(line, false)]));
             counts.added += 1;
         }
     }
@@ -184,7 +184,7 @@ impl BodyDiff {
         json!({"text": text, "marked": marked})
     }
 
-    fn row(kind: &str, parts: Vec<Value>) -> Value {
+    fn row(kind: &str, parts: &[Value]) -> Value {
         json!({"kind": kind, "parts": parts})
     }
 }

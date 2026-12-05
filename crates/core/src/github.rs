@@ -103,7 +103,7 @@ impl Github {
     fn write_with_input(&self, repo: &Repo, args: &[&str], input: &str) -> Wrote {
         match self.run(&repo.host, args, input) {
             Ok(out) => Wrote::Done(out.trim().to_string()),
-            Err(failed) => classify(failed),
+            Err(failed) => classify(&failed),
         }
     }
 
@@ -153,7 +153,7 @@ impl Github {
     fn asked(&self, host: &str, args: &[&str]) -> Result<String, Unread> {
         self.run(host, args, "").map_err(|failed| Unread {
             reach: failed.reach(),
-            why: brief(said(&failed)),
+            why: brief(&said(&failed)),
         })
     }
 

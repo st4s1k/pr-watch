@@ -2,22 +2,22 @@ use serde_json::json;
 
 use super::KeyMap;
 
-fn refused(map: serde_json::Value) -> String {
-    KeyMap::parse(&map)
+fn refused(map: &serde_json::Value) -> String {
+    KeyMap::parse(map)
         .expect_err("the map is refused")
         .to_string()
 }
 
 #[test]
 fn a_key_on_two_actions_is_refused() {
-    let why = refused(json!({"check-now": "Cmd+R", "next-tab": "Cmd+R"}));
+    let why = refused(&json!({"check-now": "Cmd+R", "next-tab": "Cmd+R"}));
     assert_eq!(why, "`Cmd+R` is on check-now and next-tab.");
 }
 
 #[test]
 fn a_key_without_cmd_ctrl_or_alt_is_refused() {
     for key in ["K", "Shift+K", "F5"] {
-        let why = refused(json!({"next-tab": key}));
+        let why = refused(&json!({"next-tab": key}));
         assert_eq!(why, "`next-tab`: a key needs Cmd, Ctrl or Alt.", "{key}");
     }
     assert!(KeyMap::parse(&json!({"next-tab": "Alt+K"})).is_ok());
@@ -31,7 +31,7 @@ fn no_key_may_repeat() {
     assert_eq!(kept.to_value(), two_without);
 
     let three = json!({"a": "Cmd+K", "b": "Cmd+K", "c": "Cmd+K"});
-    assert_eq!(refused(three), "`Cmd+K` is on a, b and c.");
+    assert_eq!(refused(&three), "`Cmd+K` is on a, b and c.");
 }
 
 #[test]

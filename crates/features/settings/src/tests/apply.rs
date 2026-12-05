@@ -127,8 +127,8 @@ fn a_key_the_usage_block_does_not_have_is_not_a_setting() {
     assert_eq!(done["errors"]["usage.colour"], json!("not a setting"));
 }
 
-fn set_part(state_dir: &StateDir, key: &str, value: Value) -> Value {
-    Apply::of(state_dir).set(key, &value, "test: part")
+fn set_part(state_dir: &StateDir, key: &str, value: &Value) -> Value {
+    Apply::of(state_dir).set(key, value, "test: part")
 }
 
 #[test]
@@ -141,14 +141,14 @@ fn a_switch_of_the_table_is_saved_as_on_or_off_and_anything_else_is_refused() {
         (json!("off"), false),
         (json!(true), true),
     ] {
-        let done = set_part(&state_dir, "auto_fix.on", sent.clone());
+        let done = set_part(&state_dir, "auto_fix.on", &sent);
         assert_eq!(done["ok"], json!(true), "{sent}: {done}");
         assert_eq!(saved(&state_dir)["auto_fix"]["on"], json!(kept), "{sent}");
     }
-    let done = set_part(&state_dir, "auto_fix.on", json!("maybe"));
+    let done = set_part(&state_dir, "auto_fix.on", &json!("maybe"));
     assert_eq!(done["errors"]["auto_fix.on"], json!("on or off"));
     assert_eq!(saved(&state_dir)["auto_fix"]["on"], json!(true));
-    let done = set_part(&state_dir, "working_hours.on", json!("true"));
+    let done = set_part(&state_dir, "working_hours.on", &json!("true"));
     assert_eq!(done["ok"], json!(true));
     assert_eq!(saved(&state_dir)["working_hours"]["on"], json!(true));
 }
@@ -157,13 +157,13 @@ fn a_switch_of_the_table_is_saved_as_on_or_off_and_anything_else_is_refused() {
 fn a_pick_of_the_table_takes_one_of_its_choices_and_empty_clears_it() {
     let state_dir = world("pick", &json!({"me": "me"}));
     let key = "auto_review.models.full.model";
-    let done = set_part(&state_dir, key, json!("opus"));
+    let done = set_part(&state_dir, key, &json!("opus"));
     assert_eq!(done["ok"], json!(true), "{done}");
     assert_eq!(
         saved(&state_dir)["auto_review"]["models"]["full"]["model"],
         json!("opus")
     );
-    let done = set_part(&state_dir, key, json!("gpt"));
+    let done = set_part(&state_dir, key, &json!("gpt"));
     assert_eq!(
         done["errors"][key],
         json!("one of default, opus, fable, sonnet or haiku")
@@ -172,7 +172,7 @@ fn a_pick_of_the_table_takes_one_of_its_choices_and_empty_clears_it() {
         saved(&state_dir)["auto_review"]["models"]["full"]["model"],
         json!("opus")
     );
-    set_part(&state_dir, key, json!(""));
+    set_part(&state_dir, key, &json!(""));
     assert!(saved(&state_dir)["auto_review"]["models"]["full"]
         .get("model")
         .is_none());
@@ -181,16 +181,16 @@ fn a_pick_of_the_table_takes_one_of_its_choices_and_empty_clears_it() {
 #[test]
 fn a_text_of_the_table_is_saved_trimmed_and_empty_clears_it() {
     let state_dir = world("text", &json!({"me": "me"}));
-    set_part(&state_dir, "title", json!("  Our PRs "));
+    set_part(&state_dir, "title", &json!("  Our PRs "));
     assert_eq!(saved(&state_dir)["title"], json!("Our PRs"));
-    set_part(&state_dir, "title", json!(" "));
+    set_part(&state_dir, "title", &json!(" "));
     assert!(saved(&state_dir).get("title").is_none());
 }
 
 #[test]
 fn a_key_that_is_a_tool_of_the_page_is_not_a_setting_here() {
     let state_dir = world("tool", &json!({"me": "me"}));
-    let done = set_part(&state_dir, "tools.phone", json!("true"));
+    let done = set_part(&state_dir, "tools.phone", &json!("true"));
     assert_eq!(done["errors"]["tools.phone"], json!("not a setting"));
 }
 
@@ -198,13 +198,13 @@ fn a_key_that_is_a_tool_of_the_page_is_not_a_setting_here() {
 fn a_jira_status_is_saved_as_the_name_picked_and_no_move_as_its_dash() {
     let state_dir = world("status", &json!({"me": "me"}));
     let key = "tickets.jira_moves.pr.status";
-    let done = set_part(&state_dir, key, json!("Code Review"));
+    let done = set_part(&state_dir, key, &json!("Code Review"));
     assert_eq!(done["ok"], json!(true), "{done}");
     assert_eq!(
         saved(&state_dir)["tickets"]["jira_moves"]["pr"]["status"],
         json!("Code Review")
     );
-    set_part(&state_dir, key, json!("—"));
+    set_part(&state_dir, key, &json!("—"));
     assert_eq!(
         saved(&state_dir)["tickets"]["jira_moves"]["pr"]["status"],
         json!("—")

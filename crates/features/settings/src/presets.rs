@@ -181,7 +181,7 @@ impl<'a> Presets<'a> {
         json!({"ok": false, "message": format!("{what}: no team preset called {}", if title.is_empty() { "(none)" } else { title })})
     }
 
-    fn with(&self, said: Value) -> Value {
+    fn with(&self, said: &Value) -> Value {
         let mut all = self.answer();
         all.as_object_mut()
             .into_iter()
@@ -272,7 +272,7 @@ impl<'a> Presets<'a> {
             }
             json!({"ok": true, "errors": {}, "message": format!("Saved {}", Preset::text(&preset["title"])), "activity": format!("team preset saved: {}", Preset::text(&preset["title"]))})
         });
-        self.with(said)
+        self.with(&said)
     }
 
     pub fn delete(&self, request: &Value) -> Value {
@@ -292,7 +292,7 @@ impl<'a> Presets<'a> {
                 .unwrap_or_default();
             json!({"ok": true, "message": format!("Deleted {}", Preset::text(&gone["title"])), "activity": format!("team preset deleted: {}", Preset::text(&gone["title"]))})
         });
-        self.with(said)
+        self.with(&said)
     }
 
     pub fn find(&self, title: &str) -> Option<Value> {

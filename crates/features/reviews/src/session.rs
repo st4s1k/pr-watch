@@ -145,7 +145,7 @@ impl<'a> SessionWords<'a> {
         Claim::take(
             ctx.conn,
             &key,
-            Claim::new(session, head, &facts.author, ctx.now),
+            &Claim::new(session, head, &facts.author, ctx.now),
             full,
         )?;
         let _ = Runs::begin(ctx, &key, session, 1);
@@ -167,7 +167,7 @@ impl<'a> SessionWords<'a> {
         Claim::take(
             ctx.conn,
             &key,
-            Claim::new(session, &facts.head, &facts.author, ctx.now),
+            &Claim::new(session, &facts.head, &facts.author, ctx.now),
             full || news,
         )?;
         let level = Level::of(self.state_dir, &repo.name, &facts.author);

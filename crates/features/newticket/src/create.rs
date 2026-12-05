@@ -44,7 +44,7 @@ impl<'a> Press<'a> {
         }
     }
 
-    fn answer(status: u16, message: &str, more: Value) -> (u16, Value) {
+    fn answer(status: u16, message: &str, more: &Value) -> (u16, Value) {
         let mut body = json!({"ok": status == 200, "message": message});
         if let (Some(body), Some(more)) = (body.as_object_mut(), more.as_object()) {
             body.extend(more.clone());
@@ -63,7 +63,7 @@ impl<'a> Press<'a> {
                     "Jira did not accept it: {}. Ask in the chat to change it.",
                     line.trim_end_matches('.')
                 ),
-                json!({}),
+                &json!({}),
             ),
             Fail::Refused(_) | Fail::NoLogin(_) | Fail::Failed { .. } => {
                 let status = fail
@@ -80,7 +80,7 @@ impl<'a> Press<'a> {
                 Fail::Refused(_) | Fail::NoLogin(_) => "Jira refused: your login or its rights do not let you do this. Check your email and token on the setup page, then try again.".to_string(),
                 Fail::Failed { line, .. } => format!("Jira did not answer well ({line}). The draft is kept: try again in a minute."),
             };
-                Self::answer(409, &message, json!({}))
+                Self::answer(409, &message, &json!({}))
             }
         }
     }
@@ -91,7 +91,7 @@ impl<'a> Press<'a> {
             Self::answer(
                 409,
                 &format!("Jira refused the assignee {name}. Ask in the chat for another one."),
-                json!({}),
+                &json!({}),
             )
         })
     }
@@ -103,7 +103,7 @@ impl<'a> Press<'a> {
                 Self::answer(
                     409,
                     "The draft changed while you looked. Check it again, then press.",
-                    json!({"changed": true}),
+                    &json!({"changed": true}),
                 )
             })
     }
@@ -159,11 +159,11 @@ impl<'a> Press<'a> {
                 }
                 free
             })
-            .map_err(|why| Self::answer(500, &why.to_string(), json!({})))?;
+            .map_err(|why| Self::answer(500, &why.to_string(), &json!({})))?;
         if taken {
             Ok(found)
         } else {
-            Err(Self::answer(409, "It is being sent now.", json!({})))
+            Err(Self::answer(409, "It is being sent now.", &json!({})))
         }
     }
 
@@ -227,7 +227,7 @@ impl<'a> Press<'a> {
             .load()
             .filter(|one| one["mode"] == "create")
         else {
-            return Self::answer(404, NOT_THERE, json!({}));
+            return Self::answer(404, NOT_THERE, &json!({}));
         };
         if let Some(refused) = Self::stale(&found, version) {
             return refused;
@@ -239,7 +239,7 @@ impl<'a> Press<'a> {
                 return Self::answer(
                     409,
                     &format!("The draft has no {name} yet. Ask in the chat."),
-                    json!({}),
+                    &json!({}),
                 );
             }
         }
@@ -248,7 +248,7 @@ impl<'a> Press<'a> {
             return Self::answer(
                 409,
                 &format!("{like} looks close. Create anyway?"),
-                json!({"duplicate": like}),
+                &json!({"duplicate": like}),
             );
         }
         let jira = match self.jira {
@@ -285,12 +285,12 @@ impl<'a> Press<'a> {
         Self::answer(
             200,
             &said,
-            json!({"key": key, "link": link, "notLinked": undone}),
+            &json!({"key": key, "link": link, "notLinked": undone}),
         )
     }
 
     fn send(&self, jira: &dyn JiraRest, found: &Value) -> Result<(String, bool), (u16, Value)> {
-        let said = |why: Error| Self::answer(409, &why.to_string(), json!({}));
+        let said = |why: Error| Self::answer(409, &why.to_string(), &json!({}));
         let plan = Plan::new(jira);
         let given = &found["fields"];
         let project = given["project"].as_str().unwrap_or("");
@@ -333,7 +333,7 @@ impl<'a> Press<'a> {
                     "Jira needs {} for this ticket: ask in the chat.",
                     names.join(", ")
                 ),
-                json!({"missing": names}),
+                &json!({"missing": names}),
             ));
         }
         let yours = draft["fields"]["assignee"] == "me";
@@ -350,7 +350,7 @@ impl<'a> Press<'a> {
             .load()
             .filter(|one| one["mode"] == "edit")
         else {
-            return Self::answer(404, NOT_THERE, json!({}));
+            return Self::answer(404, NOT_THERE, &json!({}));
         };
         if let Some(refused) = Self::stale(&found, version) {
             return refused;
@@ -374,7 +374,7 @@ impl<'a> Press<'a> {
                 return Ok(Some(Self::answer(
                     409,
                     "Changed in Jira since it was read: check the before and after again.",
-                    json!({"changedInJira": true}),
+                    &json!({"changedInJira": true}),
                 )));
             }
             let mut fields = json!({"summary": found["fields"]["summary"]});
@@ -393,7 +393,7 @@ impl<'a> Press<'a> {
                 let link = format!("{}/browse/{key}", jira.site());
                 let said = format!("{key} updated.");
                 self.finish(&format!("{key} updated · {link}"), &link, &said);
-                Self::answer(200, &said, json!({"key": key, "link": link}))
+                Self::answer(200, &said, &json!({"key": key, "link": link}))
             }
             Ok(Some(refused)) => {
                 self.release();

@@ -258,8 +258,8 @@ Turning it on with no limit set picks Week 20 % and both stops at 90 %.",
     fn lists(
         &self,
         ui: &mut Ui,
-        window: LimitList<'_>,
-        week: LimitList<'_>,
+        window: &LimitList<'_>,
+        week: &LimitList<'_>,
         go: &mut Option<UsageGo>,
     ) {
         let t = theme::tokens(ui.ctx());
@@ -285,12 +285,12 @@ Turning it on with no limit set picks Week 20 % and both stops at 90 %.",
         };
         self.lists(
             ui,
-            list(
+            &list(
                 "PR Watch may use, 5-hour window",
                 UsageKey::Window,
                 limits.window,
             ),
-            list("PR Watch may use, week", UsageKey::Week, limits.week),
+            &list("PR Watch may use, week", UsageKey::Week, limits.week),
             go,
         );
         Self::help(
@@ -311,12 +311,12 @@ Turning it on with no limit set picks Week 20 % and both stops at 90 %.",
         };
         self.lists(
             ui,
-            stop(
+            &stop(
                 "Stop PR Watch at, 5-hour window",
                 UsageKey::StopWindow,
                 limits.stop_window,
             ),
-            stop(
+            &stop(
                 "Stop PR Watch at, week",
                 UsageKey::StopWeek,
                 limits.stop_week,

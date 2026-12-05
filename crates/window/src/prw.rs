@@ -264,7 +264,7 @@ pub struct Told {
 }
 
 impl Told {
-    pub fn failed(why: String) -> Told {
+    pub fn failed(why: &str) -> Told {
         Told {
             ok: false,
             body: serde_json::json!({"message": why}),

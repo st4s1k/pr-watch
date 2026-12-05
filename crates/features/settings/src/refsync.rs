@@ -104,7 +104,9 @@ impl<'a> RefSync<'a> {
                 Err(why) => failed(&mut record, &why.to_string(), &now),
             },
             Kind::Git => match self.fetched() {
-                Ok((sha, branch, web)) => recorded(&mut record, &sha, Some(branch), web, &now),
+                Ok((sha, branch, web)) => {
+                    recorded(&mut record, &sha, Some(&branch), web.as_deref(), &now);
+                }
                 Err(why) => {
                     failed(&mut record, &why.to_string(), &now);
                     if record["sha"].is_null() {
@@ -127,7 +129,7 @@ fn failed(record: &mut Value, why: &str, now: &str) {
     record["failedAt"] = json!(now);
 }
 
-fn recorded(record: &mut Value, sha: &str, branch: Option<String>, web: Option<String>, now: &str) {
+fn recorded(record: &mut Value, sha: &str, branch: Option<&str>, web: Option<&str>, now: &str) {
     record.as_object_mut().into_iter().for_each(|map| {
         map.extend([
             ("branch".into(), json!(branch)),
@@ -136,7 +138,7 @@ fn recorded(record: &mut Value, sha: &str, branch: Option<String>, web: Option<S
             ("fetchedAt".into(), json!(now)),
             ("error".into(), Value::Null),
             ("failedAt".into(), Value::Null),
-        ])
+        ]);
     });
 }
 

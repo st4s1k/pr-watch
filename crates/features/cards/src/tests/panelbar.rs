@@ -27,7 +27,7 @@ fn step(key: &str, name: &str, state: &str, seconds: f64, summary: &str) -> Valu
     json!({"key": key, "name": name, "state": state, "seconds": seconds, "summary": summary, "lines": [], "atOnce": null})
 }
 
-fn round(ended: Option<&str>, steps: Vec<Value>) -> Value {
+fn round(ended: Option<&str>, steps: &[Value]) -> Value {
     json!({"startedAt": "2026-11-23T11:58:02Z", "endedAt": ended, "steps": steps})
 }
 
@@ -124,7 +124,7 @@ fn the_check_says_its_last_round_its_steps_and_when_the_next_is() {
     let mut done = quiet();
     done["watcher"]["steps"] = round(
         Some("2026-11-23T11:58:40Z"),
-        vec![
+        &[
             step("github", "Read GitHub", "done", 11.0, "9 repos, 19 PRs"),
             step("cards", "Write the cards", "done", 5.0, ""),
         ],
@@ -158,10 +158,7 @@ fn the_check_says_its_last_round_its_steps_and_when_the_next_is() {
 fn a_check_that_runs_says_so_and_manual_says_only_check_now_checks() {
     let mut running = quiet();
     running["watcher"]["checking"] = json!(true);
-    running["watcher"]["steps"] = round(
-        None,
-        vec![step("github", "Read GitHub", "running", 0.0, "")],
-    );
+    running["watcher"]["steps"] = round(None, &[step("github", "Read GitHub", "running", 0.0, "")]);
     let check = &bar(&running)["check"];
     assert_eq!(check["head"][0], "This check");
     assert!(
@@ -176,7 +173,7 @@ fn a_check_that_runs_says_so_and_manual_says_only_check_now_checks() {
     manual["watcher"]["interval"] = json!(0);
     manual["watcher"]["steps"] = round(
         Some("2026-11-23T11:58:40Z"),
-        vec![step("github", "Read GitHub", "done", 11.0, "")],
+        &[step("github", "Read GitHub", "done", 11.0, "")],
     );
     assert_eq!(
         bar(&manual)["check"]["foot"],
@@ -197,7 +194,7 @@ fn each_repo_line_of_the_read_step_carries_its_bar_on_the_time_axis() {
         {"name": "api", "start": clock::stamp_ms(1_000), "end": clock::stamp_ms(3_000), "slow": false},
         {"name": "web", "start": clock::stamp_ms(3_000), "end": clock::stamp_ms(5_000), "slow": true},
     ]);
-    done["watcher"]["steps"] = round(Some("2026-11-23T11:58:40Z"), vec![read]);
+    done["watcher"]["steps"] = round(Some("2026-11-23T11:58:40Z"), &[read]);
     let lines = &bar(&done)["check"]["steps"][0]["lines"];
     assert_eq!(
         lines[0]["bar"],

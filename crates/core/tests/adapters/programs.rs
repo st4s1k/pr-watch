@@ -36,7 +36,7 @@ fn an_unsigned_app_has_no_team_and_its_signature_is_the_problem() {
 }
 
 fn faked(fake: &str, name: &str) -> testkit::Sandbox {
-    let s = crate::github::github_owner::sandbox(serde_json::json!([]));
+    let s = crate::github::github_owner::sandbox(&serde_json::json!([]));
     s.install(fake, name);
     s
 }
@@ -89,7 +89,7 @@ fn a_bootout_names_its_target_and_says_an_agent_that_is_not_loaded() {
 
 #[test]
 fn the_device_sign_in_is_gh_auth_login_for_its_host() {
-    let s = crate::github::github_owner::sandbox(serde_json::json!([
+    let s = crate::github::github_owner::sandbox(&serde_json::json!([
         {"args": ["auth", "login"], "stdout": ""}
     ]));
 

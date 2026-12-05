@@ -158,7 +158,7 @@ impl World {
             conn,
             reg,
         };
-        world.watches(json!({"repo": "acme/orders", "name": "orders"}));
+        world.watches(&json!({"repo": "acme/orders", "name": "orders"}));
         world
     }
 
@@ -182,7 +182,7 @@ impl World {
         Record::all(&self.conn).unwrap().len()
     }
 
-    pub fn watches(&self, repo: Value) {
+    pub fn watches(&self, repo: &Value) {
         let config = json!({"me": "me", "notifications": false, "repos": [repo]});
         std::fs::write(self.state_dir.config(), config.to_string()).unwrap();
     }

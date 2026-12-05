@@ -25,7 +25,7 @@ const ENV: [&str; 5] = [
     "PR_WATCH_BACKGROUND",
 ];
 
-fn log_call(arguments: &[String]) {
+fn log_agy_call(arguments: &[String]) {
     if let Ok(log) = std::env::var("FAKE_AGY_LOG") {
         let folder = std::env::current_dir().unwrap_or_default();
         let call: Vec<String> = std::iter::once(folder.display().to_string())
@@ -33,6 +33,9 @@ fn log_call(arguments: &[String]) {
             .collect();
         let _ = testkit::LineLog::at(log).append(serde_json::json!(call));
     }
+}
+
+fn log_tty_args(arguments: &[String]) {
     if let Some(file) = std::env::var_os("FAKE_TTY_ARGS") {
         let env: serde_json::Map<String, serde_json::Value> = ENV
             .iter()
@@ -48,15 +51,19 @@ fn log_call(arguments: &[String]) {
     }
 }
 
+fn logged_out() -> bool {
+    std::env::var_os("FAKE_AGY_LOGGED_OUT").is_some_and(|value| !value.is_empty())
+}
+
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
-    log_call(&arguments);
+    log_agy_call(&arguments);
     if arguments.first().is_some_and(|word| word == "--version") {
         println!("1.5.24");
         return ExitCode::SUCCESS;
     }
     if arguments.first().is_some_and(|word| word == "models") {
-        if std::env::var_os("FAKE_AGY_LOGGED_OUT").is_some() {
+        if logged_out() {
             eprintln!("Authentication required. Run agy to sign in.");
             return ExitCode::from(1);
         }
@@ -67,7 +74,7 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     if arguments.first().is_some_and(|word| word == "usage") {
-        if std::env::var_os("FAKE_AGY_LOGGED_OUT").is_some() {
+        if logged_out() {
             eprintln!("Authentication required. Run agy to sign in.");
             return ExitCode::from(1);
         }
@@ -77,6 +84,7 @@ fn main() -> ExitCode {
         print!("{text}");
         return ExitCode::SUCCESS;
     }
+    log_tty_args(&arguments);
     if arguments.first().is_some_and(|word| word == "-p") {
         let answer =
             std::env::var_os("FAKE_AGY_ANSWER").and_then(|file| std::fs::read_to_string(file).ok());

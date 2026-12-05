@@ -1,6 +1,7 @@
 use std::fmt::Write as _;
 use std::path::Path;
 
+use prw_core::claudelink::ClaudeLink;
 use prw_core::claudenet::ClaudeNet;
 use prw_core::cli::log::SessionLog;
 use prw_core::cli::logwho::LogWho;
@@ -9,13 +10,11 @@ use prw_core::cli::usagegroup::UsageGroup;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
 use prw_core::keep;
-use prw_core::programs::Programs;
+use prw_core::notifier::Notifier;
 use prw_core::session::Kind;
-use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 
-use crate::end::End;
 use crate::launch::Launcher;
 use crate::record::Record;
 use crate::usage::SessionUsage;
@@ -100,24 +99,26 @@ impl Handover {
         }
     }
 
-    pub fn exhausted(
+    fn exhausted(
         conn: &mut Connection,
         state_dir: &StateDir,
-        cli: Cli,
+        pick: &Pick,
         kind: Kind,
-        model: &str,
         now: i64,
+        claude: &dyn ClaudeLink,
+        notifier: &dyn Notifier,
     ) -> Result<Option<String>, Error> {
+        let cli = pick.cli;
         if Self::plan_until(conn, cli, now).is_some() {
             return Ok(Some(format!("{} reached its usage limit", cli.name())));
         }
         if cli.provider().has_local_usage_hold() {
-            return SessionUsage::held(conn, state_dir, cli, kind, now);
+            return SessionUsage::held(conn, state_dir, cli, kind, now, claude, notifier);
         }
-        let chosen = if model.is_empty() {
+        let chosen = if pick.model.is_empty() {
             Settings::of(state_dir).model_of(Self::model_row(kind)).0
         } else {
-            model.to_string()
+            pick.model.clone()
         };
         if Self::agy_out(state_dir, &chosen) {
             return Ok(Some(format!("{} reached its usage limit", cli.name())));
@@ -131,6 +132,8 @@ impl Handover {
         pick: Pick,
         kind: Kind,
         now: i64,
+        claude: &dyn ClaudeLink,
+        notifier: &dyn Notifier,
     ) -> Result<Pick, Error> {
         let fallback_on = Cli::usage_fallback(&Settings::of(state_dir));
         let net = ClaudeNet::new(state_dir);
@@ -140,12 +143,17 @@ impl Handover {
             pick,
             fallback_on,
             &mut |cli| {
-                let model = if cli == picked_cli {
-                    picked_model.as_str()
-                } else {
-                    ""
+                let candidate = Pick {
+                    cli,
+                    model: if cli == picked_cli {
+                        picked_model.clone()
+                    } else {
+                        String::new()
+                    },
+                    effort: String::new(),
+                    why: String::new(),
                 };
-                Self::exhausted(conn, state_dir, cli, kind, model, now)
+                Self::exhausted(conn, state_dir, &candidate, kind, now, claude, notifier)
             },
             &|cli| net.login_state_for(cli).is_none(),
         )
@@ -232,6 +240,8 @@ impl Handover {
         state_dir: &StateDir,
         record: &Record,
         now: i64,
+        claude: &dyn ClaudeLink,
+        notifier: &dyn Notifier,
     ) -> Option<Cli> {
         let fallback_on = Cli::usage_fallback(&Settings::of(state_dir));
         let net = ClaudeNet::new(state_dir);
@@ -239,10 +249,24 @@ impl Handover {
             record,
             fallback_on,
             &mut |cli| {
-                Self::exhausted(conn, state_dir, cli, record.kind, "", now)
-                    .ok()
-                    .flatten()
-                    .is_some()
+                let candidate = Pick {
+                    cli,
+                    model: String::new(),
+                    effort: String::new(),
+                    why: String::new(),
+                };
+                Self::exhausted(
+                    conn,
+                    state_dir,
+                    &candidate,
+                    record.kind,
+                    now,
+                    claude,
+                    notifier,
+                )
+                .ok()
+                .flatten()
+                .is_some()
             },
             &|cli| net.login_state_for(cli).is_none(),
         )
@@ -262,20 +286,22 @@ impl Handover {
     }
 
     pub fn continue_on_other(
-        state_dir: &StateDir,
-        sessions: &dyn Sessions,
-        programs: &dyn Programs,
+        launcher: &Launcher<'_>,
         conn: &mut Connection,
         record: &Record,
         now: i64,
     ) -> Result<Option<String>, Error> {
-        let Some(other) = Self::can_continue(conn, state_dir, record, now) else {
+        let (Some(claude), Some(notifier)) = (launcher.claude(), launcher.notifier()) else {
+            return Ok(None);
+        };
+        let Some(other) =
+            Self::can_continue(conn, launcher.state_dir(), record, now, claude, notifier)
+        else {
             return Ok(None);
         };
         let prompt = Self::prompt(record);
-        End::of(state_dir, sessions, programs).close(conn, record)?;
-        let id = Launcher::of(state_dir, sessions, programs)
-            .continue_from(conn, record, other, &prompt)?;
+        launcher.end().close(conn, record)?;
+        let id = launcher.continue_from(conn, record, other, &prompt)?;
         Ok(Some(id))
     }
 

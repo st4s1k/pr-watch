@@ -3172,3 +3172,35 @@ mod step_words {
         }
     }
 }
+
+mod provider_layer {
+    use super::code_shape::sources;
+
+    const FORBIDDEN: [&str; 6] = [
+        "--dangerously-skip-permissions",
+        "--append-system-prompt-file",
+        "--plugin-dir",
+        "--conversation",
+        "transcript_full.jsonl",
+        "agy-models.json",
+    ];
+
+    #[test]
+    fn no_code_outside_cli_names_a_providers_flag_or_file() {
+        let mut hits = Vec::new();
+        for (_crate_name, path, text) in sources() {
+            if path.starts_with("crates/core/src/cli/") {
+                continue;
+            }
+            for needle in FORBIDDEN {
+                if text.contains(needle) {
+                    hits.push(format!("{path}: {needle}"));
+                }
+            }
+        }
+        assert!(
+            hits.is_empty(),
+            "code outside crates/core/src/cli/ names a provider flag or file: {hits:?}"
+        );
+    }
+}

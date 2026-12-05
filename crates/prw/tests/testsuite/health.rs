@@ -577,7 +577,7 @@ mod health_stream {
         let sheet = get(&server, "/api/activity");
         assert_eq!(
             sheet["models"],
-            json!([{"kind": "review", "label": "Reviews", "model": "Opus", "passes": 1, "found": null,
+            json!([{"cli": "claude", "kind": "review", "label": "Reviews", "model": "Opus", "passes": 1, "found": null,
             "missed": null, "units": 3700, "share": 100,
             "facts": "1 pass · 4 K units a pass · 100 % of the use"}])
         );

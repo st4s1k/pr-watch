@@ -233,6 +233,7 @@ impl Sandbox {
             .env("PRW_PLACES", self.root.join("nowhere"))
             .env("CLAUDE_CONFIG_DIR", self.home().join(".claude"))
             .env("PRW_SECURITY_COMMAND", "/usr/bin/false")
+            .env("FAKE_AGY_LOGGED_OUT", "1")
             .env("GIT_ALLOW_PROTOCOL", "file")
             .env_remove("PRW_PLAN_ADDRESS")
             .env_remove("PRW_NOW");

@@ -91,7 +91,7 @@ impl CardBar {
             }
             action = Self::go(ui, card, outs.pending);
             if card.send_all {
-                let tip = "The open findings not told yet, to the PR's ticket's Claude session in one message";
+                let tip = "The open findings not told yet, to the PR's ticket's session in one message";
                 let all = Self::press(card, MinePress::Send { id: None });
                 let place = InPlace::of(outs.pending, &all);
                 if !place.draw(ui) && Self::words(ui, "Send all to my session", tip).clicked() {

@@ -79,7 +79,8 @@ impl<'a> Stalled<'a> {
             Ok(()) => {
                 NetStop::of(ctx.conn, id).put(NetStop::TOLD)?;
                 log::action(&format!(
-                    "{pr}: {id} stopped on Claude's network error, told to go on"
+                    "{pr}: {id} stopped on {}'s network error, told to go on",
+                    session.cli.name()
                 ));
             }
             Err(why) => log::action(&format!("{pr}: {id} was not told to go on: {why}")),

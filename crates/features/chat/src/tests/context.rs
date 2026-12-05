@@ -286,3 +286,138 @@ fn a_chat_begun_on_a_repo_names_the_repo_as_its_start() {
     assert!(first.contains("the repo orders"), "{first}");
     assert!(!first.contains("no card"), "{first}");
 }
+
+#[test]
+fn the_chat_prompt_names_the_picked_cli() {
+    let dir = std::env::temp_dir().join(format!("prw-chat-cli-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let bin = dir.join("bin");
+    let state_path = dir.join("state");
+    std::fs::create_dir_all(&bin).unwrap();
+    std::fs::create_dir_all(&state_path).unwrap();
+
+    let prev_path = std::env::var_os("PATH");
+    let prev_places = std::env::var_os("PRW_PLACES");
+    std::env::set_var("PATH", &bin);
+    std::env::set_var("PRW_PLACES", &bin);
+    prw_core::claudenet::ClaudeNet::clear_cache();
+
+    let state_dir = StateDir::new(&state_path);
+    let chat = chat_with(serde_json::json!({}));
+
+    std::fs::write(state_dir.config(), "{}").unwrap();
+    let default_text = Context::of(&state_dir, &chat).text("", "", &[]);
+
+    std::fs::write(state_dir.config(), r#"{"sessions":{"cli":"agy"}}"#).unwrap();
+    let agy_text = Context::of(&state_dir, &chat).text("", "", &[]);
+
+    match prev_path {
+        Some(v) => std::env::set_var("PATH", v),
+        None => std::env::remove_var("PATH"),
+    }
+    match prev_places {
+        Some(v) => std::env::set_var("PRW_PLACES", v),
+        None => std::env::remove_var("PRW_PLACES"),
+    }
+    prw_core::claudenet::ClaudeNet::clear_cache();
+    let _ = std::fs::remove_dir_all(&dir);
+
+    assert!(default_text.contains("your user's own Claude Code session here"));
+    assert!(agy_text.contains("your user's own Antigravity session here"));
+}
+
+#[test]
+fn the_chat_prompt_uses_only_signed_in_provider_when_cli_is_unset() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = std::env::temp_dir().join(format!("prw-chat-agy-only-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let bin = dir.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let fake_agy = bin.join("agy");
+    std::fs::write(&fake_agy, "#!/bin/sh\necho 'Gemini 4 Neon'\n").unwrap();
+    std::fs::set_permissions(&fake_agy, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    let prev_path = std::env::var_os("PATH");
+    let prev_places = std::env::var_os("PRW_PLACES");
+    std::env::set_var("PATH", &bin);
+    std::env::set_var("PRW_PLACES", &bin);
+    prw_core::claudenet::ClaudeNet::clear_cache();
+
+    let state_dir = StateDir::new(dir.join("state"));
+    std::fs::create_dir_all(&state_dir).unwrap();
+    std::fs::write(state_dir.config(), "{}").unwrap();
+    let chat = chat_with(serde_json::json!({}));
+    let text = Context::of(&state_dir, &chat).text("", "", &[]);
+
+    match prev_path {
+        Some(v) => std::env::set_var("PATH", v),
+        None => std::env::remove_var("PATH"),
+    }
+    match prev_places {
+        Some(v) => std::env::set_var("PRW_PLACES", v),
+        None => std::env::remove_var("PRW_PLACES"),
+    }
+    prw_core::claudenet::ClaudeNet::clear_cache();
+    let _ = std::fs::remove_dir_all(&dir);
+
+    assert!(
+        text.contains("your user's own Antigravity session here"),
+        "{text}"
+    );
+}
+
+#[test]
+fn the_chat_prompt_follows_a_repo_scoped_provider_rule() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = std::env::temp_dir().join(format!("prw-chat-repo-rule-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let bin = dir.join("bin");
+    let state_path = dir.join("state");
+    std::fs::create_dir_all(&bin).unwrap();
+    std::fs::create_dir_all(&state_path).unwrap();
+    let fake_agy = bin.join("agy");
+    std::fs::write(&fake_agy, "#!/bin/sh\necho 'Gemini 4 Neon'\n").unwrap();
+    std::fs::set_permissions(&fake_agy, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let fake_claude = bin.join("claude");
+    std::fs::write(&fake_claude, "#!/bin/sh\necho '{\"loggedIn\":true}'\n").unwrap();
+    std::fs::set_permissions(&fake_claude, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    let prev_path = std::env::var_os("PATH");
+    let prev_places = std::env::var_os("PRW_PLACES");
+    std::env::set_var("PATH", &bin);
+    std::env::set_var("PRW_PLACES", &bin);
+    prw_core::claudenet::ClaudeNet::clear_cache();
+
+    let state_dir = StateDir::new(&state_path);
+    std::fs::write(
+        state_dir.config(),
+        r#"{"sessions":{"cli":"claude","provider_rules":[{"repo":"orders","author":"any","session":"chat","cli":"agy","model":"","effort":""}]}}"#,
+    )
+    .unwrap();
+    let orders_chat = chat_with(serde_json::json!({"repo": "orders"}));
+    let other_chat = chat_with(serde_json::json!({"repo": "payments"}));
+    let orders_text = Context::of(&state_dir, &orders_chat).text("", "", &[]);
+    let other_text = Context::of(&state_dir, &other_chat).text("", "", &[]);
+
+    match prev_path {
+        Some(v) => std::env::set_var("PATH", v),
+        None => std::env::remove_var("PATH"),
+    }
+    match prev_places {
+        Some(v) => std::env::set_var("PRW_PLACES", v),
+        None => std::env::remove_var("PRW_PLACES"),
+    }
+    prw_core::claudenet::ClaudeNet::clear_cache();
+    let _ = std::fs::remove_dir_all(&dir);
+
+    assert!(
+        orders_text.contains("your user's own Antigravity session here"),
+        "{orders_text}"
+    );
+    assert!(
+        other_text.contains("your user's own Claude Code session here"),
+        "{other_text}"
+    );
+}

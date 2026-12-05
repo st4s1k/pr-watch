@@ -33,7 +33,7 @@ page, `prw`, a team preset saved or deleted.
 
 ## Sessions
 
-**Sessions**, next to **Activity**: every Claude session PR Watch started, live or ended, kept as long as the logs (7 days), live first.
+**Sessions**, next to **Activity**: every session PR Watch started, live or ended, kept as long as the logs (7 days), live first.
 A row takes two lines: its name, state and time, with Stop and Export at the right, then what it does in grey.
 A cut name or line shows whole on hover. Its link counts the ones that run now (red with the rogue ones); so does the menu-bar panel's **Sessions** row.
 More than a page: ‹ 1 2 › under the rows, at the right.
@@ -66,7 +66,7 @@ name closes it; another session's name switches it. The side column and the tick
 **End it** on a red row asks first and cannot be undone. A **rogue** session is one of these:
 
 - a session host that no live record holds;
-- a Claude Code process PR Watch started whose session no record holds;
+- a Claude Code or Antigravity process PR Watch started whose session no record holds;
 - a record whose host is gone;
 - a host older than its time limit plus its time open for questions (one you have open stays).
 

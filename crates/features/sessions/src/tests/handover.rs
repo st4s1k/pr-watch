@@ -26,7 +26,7 @@ fn before_start_switches_to_the_other_provider_when_picked_is_out_and_fallback_i
     )
     .expect("switches to agy");
     assert_eq!(picked.cli, Cli::Agy);
-    assert!(picked.model.is_empty());
+    assert_eq!(picked.model, "");
     assert!(picked.why.contains("Claude Code reached its usage limit"));
 }
 

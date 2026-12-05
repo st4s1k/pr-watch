@@ -84,6 +84,25 @@ impl BuildCall<'_> {
         }
     }
 
+    pub(crate) fn plan_rm(&self) -> Result<(), Error> {
+        let ToolCall { limits, cwd, .. } = self.call;
+        let paths = &self.words[1..];
+        let each_ok = |path: &String| {
+            !path.starts_with('-')
+                && !path.contains(['*', '?', '['])
+                && !path.split(['/', '\\']).any(|part| part == "..")
+                && limits.may_write(path, cwd)
+                && limits.is_tracked(path, cwd)
+        };
+        if !paths.is_empty() && paths.iter().all(each_ok) {
+            Ok(())
+        } else {
+            Err(Error::KeptOff(
+                "rm runs only on a file git tracks inside your checkout, with no flag or glob; git restore brings it back",
+            ))
+        }
+    }
+
     pub(crate) fn cloudbeaver(&self) -> Result<(), Error> {
         let script = expand(CLOUDBEAVER_SCRIPT);
         match self.words {

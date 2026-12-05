@@ -135,6 +135,8 @@ pub fn is_read(program: &str) -> bool {
     READS.contains(&program)
 }
 
+const LOAD_NONE: &str = "LoadRestrictionsNone";
+
 pub(crate) struct ReadCall<'a> {
     pub(crate) call: &'a ToolCall<'a>,
     pub(crate) name: &'a str,
@@ -196,12 +198,31 @@ impl ReadCall<'_> {
     }
 
     pub(crate) fn kustomize(&self) -> Result<(), Error> {
-        let dir = match self.args {
-            [sub] if sub == "kustomize" => ".",
-            [sub, dir] if sub == "kustomize" => dir.as_str(),
-            _ => {
-                return Err("kubectl runs only as kubectl kustomize [<dir>] in your folder".into());
-            }
+        let (sub, usage) = match self.name {
+            "kustomize" => ("build", "kustomize build"),
+            _ => ("kustomize", "kubectl kustomize"),
+        };
+        let refusal = || {
+            Error::from(format!(
+                "{} runs only as {usage} [--load-restrictor LoadRestrictionsNone] [<dir>] in your folder",
+                self.name
+            ))
+        };
+        let [first, rest @ ..] = self.args else {
+            return Err(refusal());
+        };
+        if first != sub {
+            return Err(refusal());
+        }
+        let rest = match rest {
+            [flag, value, tail @ ..] if flag == "--load-restrictor" && value == LOAD_NONE => tail,
+            [flag, tail @ ..] if flag.strip_prefix("--load-restrictor=") == Some(LOAD_NONE) => tail,
+            _ => rest,
+        };
+        let dir = match rest {
+            [] => ".",
+            [dir] => dir.as_str(),
+            _ => return Err(refusal()),
         };
         if !dir.starts_with('-')
             && !dir.contains("://")
@@ -211,7 +232,7 @@ impl ReadCall<'_> {
         {
             Ok(())
         } else {
-            Err("kubectl runs only as kubectl kustomize [<dir>] in your folder".into())
+            Err(refusal())
         }
     }
 

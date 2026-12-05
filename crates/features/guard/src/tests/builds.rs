@@ -1,4 +1,4 @@
-use crate::world::{bash, limits, refused, world};
+use crate::world::{bash, bash_tracking, limits, refused, world};
 
 #[test]
 fn a_build_session_removes_its_own_target_output_and_nothing_else() {
@@ -61,4 +61,41 @@ fn a_plan_session_runs_the_team_skills_cloudbeaver_query_and_nothing_else_of_pyt
     ] {
         assert!(refused(&run(&command)), "{command}");
     }
+}
+
+#[test]
+fn a_plan_session_removes_only_a_file_git_tracks_inside_its_checkout() {
+    let (s, folder) = world();
+    let plan = limits("plan", &folder, &[]);
+    let run = |command: &str| bash_tracking(&s, &plan, &folder, command);
+    assert_eq!(run("rm tracked.txt").code, 0);
+    assert_eq!(run(&format!("rm {folder}/sub/tracked.txt")).code, 0);
+    for command in [
+        "rm a.txt",
+        "rm ignored.log",
+        "rm /etc/tracked.txt",
+        "rm ../tracked.txt",
+        "rm sub/../../tracked.txt",
+        "rm -r tracked.txt",
+        "rm -f tracked.txt",
+        "rm tracked.txt a.txt",
+        "rm *.txt",
+        "rm",
+    ] {
+        let out = run(command);
+        assert!(
+            refused(&out) && out.err.contains("rm runs only on a file git tracks"),
+            "{command}: {}",
+            out.err
+        );
+    }
+}
+
+#[test]
+fn a_build_session_rm_of_a_tracked_file_stays_refused() {
+    let (s, folder) = world();
+    let build = limits("build", &folder, &[]);
+    let run = |command: &str| bash_tracking(&s, &build, &folder, command);
+    assert_eq!(run("rm -rf target/x").code, 0);
+    assert!(refused(&run("rm tracked.txt")));
 }

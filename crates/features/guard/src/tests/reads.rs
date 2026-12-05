@@ -116,9 +116,49 @@ fn a_session_renders_local_manifests_with_kubectl_kustomize_in_its_folder() {
             refused(&out)
                 && out
                     .err
-                    .contains("kubectl runs only as kubectl kustomize [<dir>] in your folder"),
+                    .contains("kubectl runs only as kubectl kustomize [--load-restrictor LoadRestrictionsNone] [<dir>] in your folder"),
             "{command}: code={} err={}",
             out.code,
+            out.err
+        );
+    }
+}
+
+#[test]
+fn kustomize_takes_the_one_load_restrictor_flag_for_a_dir_in_its_folder() {
+    let (s, folder) = world();
+    let plan = limits("plan", &folder, &[]);
+    let run = |command: &str| bash(&s, &plan, &folder, command);
+    for command in [
+        "kubectl kustomize --load-restrictor LoadRestrictionsNone overlays/x",
+        "kubectl kustomize --load-restrictor=LoadRestrictionsNone overlays/x",
+        "kustomize build --load-restrictor LoadRestrictionsNone overlays/x",
+        "kustomize build --load-restrictor=LoadRestrictionsNone overlays/x",
+        "kustomize build overlays/x",
+        "kustomize build",
+    ] {
+        assert_eq!(run(command).code, 0, "{command}");
+    }
+    for command in [
+        "kustomize build ../other",
+        "kustomize build /etc",
+        "kustomize build https://example.com/repo",
+        "kustomize build git::https://example.com/repo",
+        "kustomize build --load-restrictor LoadRestrictionsAll dir",
+        "kustomize build --load-restrictor=Other dir",
+        "kustomize build -o out.yaml dir",
+        "kustomize build --enable-helm dir",
+        "kustomize build --enable-alpha-plugins dir",
+        "kustomize build a b",
+        "kustomize edit set image a=b",
+        "kustomize",
+        "kubectl kustomize --load-restrictor LoadRestrictionsAll dir",
+        "kubectl kustomize --load-restrictor LoadRestrictionsNone ../other",
+    ] {
+        let out = run(command);
+        assert!(
+            refused(&out) && out.err.contains("runs only as"),
+            "{command}: {}",
             out.err
         );
     }

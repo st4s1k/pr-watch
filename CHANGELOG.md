@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket session may build kustomize with a flag and remove tracked files
+
+- **Fixed** A ticket's plan session can now run `kubectl kustomize` and `kustomize build` with
+  `--load-restrictor LoadRestrictionsNone` on a folder of its own. It can also run `rm` on a file git tracks in its
+  checkout. Before, both steps were refused. Other flags, folders outside the checkout and untracked files stay refused.
+
 ### Fixed missing session-only skill links and local work retries
 
 - **Fixed** A session-only skill added in an update now links before the next

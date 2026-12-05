@@ -287,7 +287,14 @@ impl State for Step {
                     ]
                 }
             }
-            Step::Stopped => const { &[link(StepEvent::Resume, Step::Read, RESUMERS)] },
+            Step::Stopped => {
+                const {
+                    &[
+                        link(StepEvent::Resume, Step::Read, RESUMERS),
+                        link(StepEvent::ChangeAsked, Step::Build, RESUMERS),
+                    ]
+                }
+            }
         }
     }
 

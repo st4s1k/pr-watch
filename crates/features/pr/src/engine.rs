@@ -96,6 +96,7 @@ pub const MAIN_RED: &str = "mainred";
 pub const MERGED_GONE: &str = "merged-gone";
 pub const HAND_TICKED: &str = "hand-ticked";
 pub const BRANCH_DELETED: &str = "branch-deleted";
+pub const STOPPED_FROM: &str = "stopped-from";
 
 pub fn main_key(pr_key: &str, base: &str) -> String {
     format!("{}:{base}", PrKey::repo_of(pr_key).unwrap_or(pr_key))

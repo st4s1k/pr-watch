@@ -1,6 +1,7 @@
 use prw_core::wire::{refused, usage, Failure, Reply};
 
 use crate::sentences::Sentences;
+use crate::skill::SkillShape;
 
 const LIMIT: usize = 25;
 const AIM: usize = 8;
@@ -65,10 +66,20 @@ impl Check<'_> {
             1 => " 1 pronoun.".into(),
             many => format!(" {many} pronouns."),
         };
+        let shape = if SkillShape::is_skill(path) {
+            SkillShape {
+                path,
+                text: self.text,
+            }
+            .faults()
+        } else {
+            Vec::new()
+        };
+        lines.extend(shape.iter().map(|f| format!("{path}: {f}")));
         lines.push(format!("{path}: {count}. {level}{found}{named}"));
         (
             lines,
-            !long.is_empty() || !tells.is_empty() || !pronouns.is_empty(),
+            !long.is_empty() || !tells.is_empty() || !pronouns.is_empty() || !shape.is_empty(),
         )
     }
 

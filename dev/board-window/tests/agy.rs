@@ -472,3 +472,46 @@ fn the_keychain_says_which_api_keys_are_there() {
     fs::write(t.join("key-prw-agy-claude-api-key"), "c\n").unwrap();
     assert_eq!(Keys::in_keychain(), Keys::ALL);
 }
+
+#[test]
+fn recorded_agy_models_output_gives_a_catalog_with_claude_and_gemini_and_no_err() {
+    let t = tools("models-ok");
+    let out = "\
+gemini-4-neon-high\tGemini 4 Neon (High)
+gemini-pro-orchestrator-neon\tOrchestrator (Neon)
+claude-opus-5-5-low\tClaude Opus 5.5 (Low)
+claude-opus-5-5-high\tClaude Opus 5.5 (High)
+claude-sonnet-5-5-high\tClaude Sonnet 5.5 (High)
+";
+    let got = AgyCatalog::from_models(out);
+    assert!(got.is_ok(), "{got:?}");
+    agy::keep_read(&t, got, 100);
+    let saved = fs::read_to_string(t.join("state/agy-models.json")).unwrap();
+    let parsed: Value = serde_json::from_str(&saved).unwrap();
+    assert_eq!(parsed["err"], "");
+    let cat = agy::cached(Some(&saved));
+    assert_eq!(cat.why_fallback, None);
+    assert!(cat.lists("claude-opus-5-5-high"));
+    assert!(cat.lists("gemini-4-neon-high"));
+    assert!(cat.lists("gemini-pro-orchestrator-neon"));
+}
+
+#[test]
+fn an_authentication_required_reply_gives_an_err_in_the_catalog() {
+    let t = tools("models-auth-err");
+    let got = AgyCatalog::from_models("Authentication required\n");
+    assert!(got.is_err(), "{got:?}");
+    agy::keep_read(&t, got, 100);
+    let saved = fs::read_to_string(t.join("state/agy-models.json")).unwrap();
+    let parsed: Value = serde_json::from_str(&saved).unwrap();
+    let err = parsed["err"].as_str().unwrap();
+    assert!(err.contains("Authentication required"), "{saved}");
+    let cat = agy::cached(Some(&saved));
+    assert!(
+        cat.why_fallback
+            .as_deref()
+            .is_some_and(|w| w.contains("Authentication required")),
+        "{:?}",
+        cat.why_fallback
+    );
+}

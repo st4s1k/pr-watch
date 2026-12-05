@@ -921,3 +921,63 @@ fn a_prompt_with_a_company_ticket_gives_a_build_chain_with_no_antigravity_step_a
         [CSUB, GSUB, SUB, API, GAPI]
     );
 }
+
+#[test]
+fn unlisted_claude_step_drops_and_reports_via_skipped_unlisted() {
+    let order = [CSUB, SUB];
+    let excluded = BTreeMap::new();
+    let with_claude = AgyCatalog::from_models(
+        "gemini-4-neon-high\tGemini 4 Neon (High)\nclaude-opus-5-5-high\tClaude Opus 5.5 (High)\n",
+    )
+    .unwrap();
+    let src_with = ChainSources {
+        order: &order,
+        cat: &with_claude,
+        excluded: &excluded,
+        cells: &[],
+        company: false,
+        keys: Keys::ALL,
+    };
+    let steps = Chain::of(
+        &src_with,
+        Source::Order,
+        ON,
+        &row_at("opus", "high"),
+        "plan",
+    );
+    assert_eq!(steps.first().copied(), Some(CSUB));
+    assert_eq!(
+        Chain::skipped_unlisted(
+            &src_with,
+            Source::Order,
+            ON,
+            &row_at("opus", "high"),
+            "plan"
+        ),
+        []
+    );
+    let gemini_only =
+        AgyCatalog::from_models("gemini-4-neon-high\tGemini 4 Neon (High)\n").unwrap();
+    let src_without = ChainSources {
+        cat: &gemini_only,
+        ..src_with
+    };
+    let steps_without = Chain::of(
+        &src_without,
+        Source::Order,
+        ON,
+        &row_at("opus", "high"),
+        "plan",
+    );
+    assert!(!steps_without.contains(&CSUB));
+    assert_eq!(
+        Chain::skipped_unlisted(
+            &src_without,
+            Source::Order,
+            ON,
+            &row_at("opus", "high"),
+            "plan",
+        ),
+        [(CSUB, "opus".to_string())]
+    );
+}

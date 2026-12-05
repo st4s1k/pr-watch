@@ -188,6 +188,44 @@ impl AgyCatalog {
             keys: Keys::default(),
         })
     }
+
+    pub fn from_models(output: &str) -> Result<AgyCatalog, Error> {
+        let mut models: Vec<AgyModel> = vec![];
+        for line in output.lines() {
+            let line = line.trim();
+            let Some((value, rest)) = line.split_once(char::is_whitespace) else {
+                continue;
+            };
+            let name = rest.trim();
+            if name.is_empty() || !Agy::offered(value) || models.iter().any(|m| m.value == value) {
+                continue;
+            }
+            let efforts = Agy::orchestrator(value)
+                .map(|o| o.efforts.iter().map(|e| (*e).to_string()).collect())
+                .unwrap_or_default();
+            models.push(AgyModel {
+                value: value.to_string(),
+                name: name.to_string(),
+                efforts,
+            });
+        }
+        if models.is_empty() {
+            let why = output
+                .lines()
+                .map(str::trim)
+                .find(|l| !l.is_empty())
+                .unwrap_or("");
+            if why.is_empty() {
+                return Err(Error::Unread("agy lists no model".into()));
+            }
+            return Err(Error::Failed(format!("agy models: {why}")));
+        }
+        Ok(AgyCatalog {
+            models,
+            why_fallback: None,
+            keys: Keys::default(),
+        })
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -402,11 +440,26 @@ pub fn agy_program() -> String {
 }
 
 pub fn read_live(dir: &Path) -> Result<AgyCatalog, Error> {
-    let mut list = AgyCatalog::read(&mut AcpConfig::start(
-        &[agy_program(), "acp".to_string()],
-        dir,
-        LIMIT,
-    )?)?;
+    let output = Command::new(agy_program())
+        .arg("models")
+        .current_dir(dir)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .output()
+        .at("agy models")?;
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let why = stderr
+            .lines()
+            .chain(stdout.lines())
+            .map(str::trim)
+            .rfind(|l| !l.is_empty())
+            .unwrap_or("it failed");
+        return Err(Error::Failed(format!("agy models: {why}")));
+    }
+    let mut list = AgyCatalog::from_models(&stdout)?;
     list.keys = Keys::in_keychain();
     Ok(list)
 }

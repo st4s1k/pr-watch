@@ -199,6 +199,40 @@ impl Chain {
             .collect()
     }
 
+    pub fn skipped_unlisted(
+        src: &ChainSources,
+        pick: Source,
+        masters: Masters,
+        base: &Settings,
+        label: &str,
+    ) -> Vec<(Step, String)> {
+        if !masters.agy || src.company || !matches!(pick, Source::Order | Source::Antigravity) {
+            return vec![];
+        }
+        let mut out = vec![];
+        let mut seen = vec![];
+        let mut check = |step: Step| {
+            if seen.contains(&step) {
+                return;
+            }
+            seen.push(step);
+            if matches!(step, Step::Agy(..))
+                && src.keys.holds(&step)
+                && !Self::listed(step, base, label, src)
+            {
+                let model = Self::step_level(&step, base, label, src).model;
+                out.push((step, model));
+            }
+        };
+        for step in src.order {
+            check(*step);
+        }
+        if matches!(label, "docsweep" | "docsfull" | "triage") && Agy::is_gemini(&base.model) {
+            check(Step::Agy(Pool::Gemini, Way::Subscription));
+        }
+        out
+    }
+
     pub fn credit_after_subscription(
         src: &ChainSources,
         pick: Source,

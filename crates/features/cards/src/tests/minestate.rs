@@ -796,3 +796,57 @@ fn a_wait_mark_goes_over_every_other_state() {
         "no space before the mark"
     );
 }
+
+#[test]
+fn a_stopped_pr_is_amber_and_overrides_findings_and_checks() {
+    let cases = [
+        ("fixing", "Fixing"),
+        ("conflicts_with_main", "Conflicts with main"),
+        ("reworking", "Reworking"),
+    ];
+    for (left_id, left_word) in cases {
+        let mut pr = reviewed(
+            two_open(),
+            json!({
+                "state": "stopped",
+                "stopped": {"left": left_id, "leftWord": left_word},
+                "ci": {"failing": [{"name": "test", "required": true}]},
+            }),
+        );
+        pr["behindMain"] = json!({"branch": "main", "conflicts": true});
+        let s = state(&pr);
+        assert_eq!(
+            (
+                &s["kind"],
+                &s["word"],
+                &s["colour"],
+                &s["rank"],
+                &s["needs"]
+            ),
+            (
+                &json!("stopped"),
+                &json!("Stopped by you"),
+                &json!("amber"),
+                &json!(0),
+                &json!(true)
+            ),
+            "{left_id}"
+        );
+        assert_eq!(s["when"], format!("left at {left_word} · 2 findings open"));
+    }
+}
+
+#[test]
+fn a_stopped_pr_clears_a_waiting_line() {
+    let pr = reviewed(
+        two_open(),
+        json!({
+            "state": "stopped",
+            "stopped": {"left": "fixing", "leftWord": "Fixing"},
+            "wait": {"mark": {"who": "Lena", "what": "Ask architect"}},
+        }),
+    );
+    let s = state(&pr);
+    assert_eq!(s["kind"], "stopped");
+    assert_eq!(s["line"], Value::Null);
+}

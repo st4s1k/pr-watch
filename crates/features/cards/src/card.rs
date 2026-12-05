@@ -9,7 +9,7 @@ use prw_core::wire::{refused, Failure};
 use prw_core::{claimed, clock, door, keep};
 use prw_pr::autofix::FixOwner;
 use prw_pr::call::Call;
-use prw_pr::engine::{PASS_MARK, PRIVATE, QUESTIONS, REPLY_POSTED_AT, REPLY_UNSURE};
+use prw_pr::engine::{PASS_MARK, PRIVATE, QUESTIONS, REPLY_POSTED_AT, REPLY_UNSURE, STOPPED_FROM};
 use prw_pr::jobs::Job;
 use prw_pr::picture::{Mark, Picture, Thread};
 use prw_pr::pr::Pr;
@@ -57,6 +57,7 @@ pub struct Card {
     pub fix_starts: Option<u32>,
     pub ended_fixes: Vec<EndedFix>,
     pub claim: Option<String>,
+    pub stopped_left: Option<Pr>,
     pub hand: Value,
 }
 
@@ -186,9 +187,17 @@ impl Card {
             let fix_starts = (!ended_fixes.is_empty())
                 .then_some(tally(ended_fixes.len()))
                 .or(Self::fix_starts(conn, &kept.key)?);
+            let stopped_left = if state == Pr::Stopped {
+                keep::Keep::on(conn)
+                    .note_get(STOPPED_FROM, &kept.key)?
+                    .and_then(|id| Pr::parse(&id))
+            } else {
+                None
+            };
             cards.push(Card {
                 hand: Value::Null,
                 claim: claimed::Claims(conn).holder(&pic.ticket),
+                stopped_left,
                 questions: Self::blocking_questions(conn, &pic.ticket),
                 said: Self::said(conn, &kept.key, &pic.threads, &push.pushed)?,
                 review: ReviewNotes::of(conn, &kept.key, &pic.ticket)?,

@@ -21,6 +21,7 @@ pub(crate) enum Kind {
     Clean,
     Checks,
     Waiting,
+    Stopped,
 }
 
 impl Kind {
@@ -35,6 +36,7 @@ impl Kind {
             Kind::Clean => "clean",
             Kind::Checks => "checks",
             Kind::Waiting => "waiting",
+            Kind::Stopped => "stopped",
         }
     }
 }
@@ -100,6 +102,7 @@ impl MineState {
             .stuck(&pr, now)
             .running(&pr)
             .waiting(&pr, now)
+            .stopped(&pr)
             .in_line(Queue::of(&pr, answer, now))
     }
 
@@ -385,6 +388,40 @@ impl MineState {
             self.panel = format!("waits for {who}");
             self.say = format!("Waits for {who}: {what}");
         }
+        self
+    }
+
+    fn stopped(mut self, pr: &Entry) -> Self {
+        if text(&pr["state"]) != "stopped" {
+            return self;
+        }
+        let left_word = match text(&pr["stopped"]["leftWord"]) {
+            "" => match text(&pr["stopped"]["left"]) {
+                "conflicts_with_main" => "Conflicts with main",
+                "check_failing" => "Check failing",
+                "reworking" => "Reworking",
+                _ => "Fixing",
+            },
+            word => word,
+        };
+        let open = pr.open_findings();
+        let when = match open.len() {
+            0 => format!("left at {left_word}"),
+            1 => format!("left at {left_word} · 1 finding open"),
+            n => format!("left at {left_word} · {n} findings open"),
+        };
+        self.kind = Kind::Stopped;
+        self.word = "Stopped by you".to_string();
+        self.colour = Colour::Amber;
+        self.icon = None;
+        self.rank = 0;
+        self.needs = true;
+        self.when = when;
+        self.line = None;
+        self.title = String::new();
+        self.panel = String::new();
+        self.say = String::new();
+        self.shut = false;
         self
     }
 }

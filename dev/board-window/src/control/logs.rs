@@ -158,7 +158,7 @@ impl LogDay<'_> {
             let yesterday = now.date().saturating_sub(Span::new().days(1)).to_string();
             for file in files::names(&archive)
                 .iter()
-                .filter(|f| f.ends_with(".log"))
+                .filter(|f| Path::new(f).extension().is_some_and(|e| e == "log"))
             {
                 Self::compress(&archive, file)?;
             }

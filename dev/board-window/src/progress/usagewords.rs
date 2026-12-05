@@ -69,10 +69,10 @@ impl UsageWords<'_> {
         }
         let parts = self.parts();
         let pts = crate::gate::points_of(self.u);
-        let ahead = if pts != 0.0 {
-            format!("{} points ahead", crate::gatebox::tenth(pts))
-        } else {
+        let ahead = if pts == 0.0 {
             "the calendar".to_string()
+        } else {
+            format!("{} points ahead", crate::gatebox::tenth(pts))
         };
         format!(
             "builds pause past {ahead}{}",

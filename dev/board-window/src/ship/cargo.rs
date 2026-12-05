@@ -116,7 +116,7 @@ impl Checks {
         path.strip_prefix(dir)
             .and_then(|rest| rest.strip_prefix('/'))
             .is_some_and(|rest| {
-                rest.ends_with(".rs")
+                Path::new(rest).extension().is_some_and(|e| e == "rs")
                     || ["Cargo.toml", "Cargo.lock", "clippy.toml", Lints::BASELINE].contains(&rest)
             })
     }
@@ -170,7 +170,7 @@ impl Cargo<'_> {
     }
 
     pub fn is_devboard_source(path: &str) -> bool {
-        path.starts_with("dev/") && path.ends_with(".rs")
+        path.starts_with("dev/") && Path::new(path).extension().is_some_and(|e| e == "rs")
     }
 
     pub fn ran_of(log: &str) -> Option<u64> {

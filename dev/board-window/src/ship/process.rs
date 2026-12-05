@@ -57,12 +57,11 @@ impl Process {
         let pid = child.id();
         let (tx, rx) = mpsc::channel();
         std::thread::spawn(move || drop(tx.send(child.wait_with_output())));
-        match rx.recv_timeout(limit) {
-            Ok(out) => out.map(Some),
-            Err(_) => {
-                unsafe { libc::kill(pid.cast_signed(), libc::SIGKILL) };
-                Ok(None)
-            }
+        if let Ok(out) = rx.recv_timeout(limit) {
+            out.map(Some)
+        } else {
+            unsafe { libc::kill(pid.cast_signed(), libc::SIGKILL) };
+            Ok(None)
         }
     }
 

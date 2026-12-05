@@ -36,13 +36,7 @@ impl LaneRow<'_> {
         } else {
             vec![]
         };
-        let mut lines = if !self.doing.is_empty() {
-            let mut lines = self.doing;
-            if !state.is_empty() && self.state != "waiting" {
-                lines.push(state);
-            }
-            lines
-        } else {
+        let mut lines = if self.doing.is_empty() {
             std::iter::once(if state.is_empty() {
                 "running".to_string()
             } else {
@@ -50,6 +44,12 @@ impl LaneRow<'_> {
             })
             .chain(waits)
             .collect()
+        } else {
+            let mut lines = self.doing;
+            if !state.is_empty() && self.state != "waiting" {
+                lines.push(state);
+            }
+            lines
         };
         lines.extend(self.more);
         lines

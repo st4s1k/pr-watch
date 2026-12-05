@@ -164,10 +164,10 @@ fn release_eta(
         }
         None if check.state == StageState::Done => after(
             now,
-            (if own.push != StageState::Done {
-                u.push
-            } else {
+            (if own.push == StageState::Done {
                 0.0
+            } else {
+                u.push
             }) + u.release,
         ),
         None => String::new(),

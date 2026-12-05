@@ -12,11 +12,11 @@ impl Checked {
         let log = w.log_of("syntax", sha);
         let mut bad = vec![];
         let mut said = String::new();
-        for path in w
-            .changed(sha)
-            .into_iter()
-            .filter(|path| path.ends_with(".sh"))
-        {
+        for path in w.changed(sha).into_iter().filter(|path| {
+            std::path::Path::new(path)
+                .extension()
+                .is_some_and(|e| e == "sh")
+        }) {
             let Some(text) = w.file_at(sha, &path) else {
                 continue;
             };

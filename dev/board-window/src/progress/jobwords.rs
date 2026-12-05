@@ -70,7 +70,7 @@ impl JobWords<'_> {
                 if queued > 0 {
                     notes.push(format!(
                         "{queued} queued as bug item{}",
-                        if queued != 1 { "s" } else { "" }
+                        if queued == 1 { "" } else { "s" }
                     ));
                 }
                 if already > 0 {

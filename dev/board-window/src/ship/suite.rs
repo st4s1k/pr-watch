@@ -148,7 +148,11 @@ impl Suite {
         let logs: Vec<&str> = Self::notes_of(text)
             .flat_map(str::split_whitespace)
             .map(|word| word.trim_end_matches([',', ';', ')', '.']))
-            .filter(|word| word.ends_with(".log") || word.ends_with(".txt"))
+            .filter(|word| {
+                std::path::Path::new(word)
+                    .extension()
+                    .is_some_and(|e| e == "log" || e == "txt")
+            })
             .collect();
         let logs = if logs.is_empty() {
             "unknown".to_string()

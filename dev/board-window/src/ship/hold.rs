@@ -91,7 +91,9 @@ impl LockWorld<'_> {
             });
             let gone: Vec<&PathBuf> = gone.collect();
             if !gone.is_empty() {
-                gone.iter().for_each(|lock| drop(fs::remove_dir_all(lock)));
+                for lock in &gone {
+                    drop(fs::remove_dir_all(lock));
+                }
                 continue;
             }
             let holder = Self::read(&locks[0], "pid");

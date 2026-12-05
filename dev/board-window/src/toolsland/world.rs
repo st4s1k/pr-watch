@@ -196,9 +196,9 @@ impl Real {
             .append(true)
             .open(self.ship.state("flaky.log"))
         {
-            parts
-                .iter()
-                .for_each(|part| drop(writeln!(log, "{at} {sha} check-part:{part}")));
+            for part in parts.iter() {
+                drop(writeln!(log, "{at} {sha} check-part:{part}"));
+            }
         }
         self.say(&format!(
             "  check part(s) {} failed, then passed alone: named in flaky.log",

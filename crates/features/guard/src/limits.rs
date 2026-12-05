@@ -4,6 +4,7 @@ use std::path::{Component, Path, PathBuf};
 use serde::Deserialize;
 
 use prw_core::action::Word;
+use prw_core::cli::Cli;
 use prw_core::session::Kind;
 
 use crate::kinds::{self, Spec};
@@ -26,6 +27,8 @@ struct Raw {
     tickets_dir: String,
     #[serde(default)]
     prw: String,
+    #[serde(default)]
+    orchestrator: bool,
 }
 
 const REVIEW_SKILL: &str = "~/.claude/skills/prw-pr-review";
@@ -39,6 +42,8 @@ pub type Tracked = fn(&Path) -> bool;
 pub struct Limits {
     pub kind: Kind,
     pub spec: &'static Spec,
+    pub cli: Cli,
+    pub orchestrator: bool,
     folders: Vec<PathBuf>,
     readable: Vec<PathBuf>,
     memory: Option<PathBuf>,
@@ -51,6 +56,7 @@ pub struct Limits {
 
 impl Limits {
     pub fn parse(
+        cli: Cli,
         json: &str,
         in_cache: CacheUsage,
         in_ref: RefRepo,
@@ -95,7 +101,12 @@ impl Limits {
         Ok(Limits {
             kind,
             spec: kinds::spec(kind),
-            memory: folders.first().and_then(|start| memory_folder(start)),
+            cli,
+            orchestrator: raw.orchestrator,
+            memory: folders
+                .first()
+                .and_then(|start| cli.provider().memory_folder(start))
+                .map(|path| resolve(&path, Path::new("/"))),
             folders,
             readable,
             jira_keys: each_once(raw.jira_keys.into_iter().chain(lines_of(&raw.keys_file))),
@@ -107,7 +118,14 @@ impl Limits {
     }
 
     pub fn may_write(&self, path: &str, cwd: &Path) -> bool {
-        inside(&resolve(&expand(path), cwd), &self.folders)
+        let resolved = resolve(&expand(path), cwd);
+        if resolved
+            .components()
+            .any(|part| part.as_os_str() == "session-agents")
+        {
+            return false;
+        }
+        inside(&resolved, &self.folders)
     }
 
     pub fn is_tracked(&self, path: &str, cwd: &Path) -> bool {
@@ -154,38 +172,25 @@ impl Limits {
 }
 
 impl Limits {
-    pub fn is_own_tool_output(path: &str, cwd: &Path, session: Option<&str>) -> bool {
-        in_saved_results(path, cwd, session)
-            || in_own_temp_folder(path, cwd, session, "tasks")
-            || Self::is_own_scratchpad(path, cwd, session)
+    pub fn is_own_tool_output(&self, path: &str, cwd: &Path, session: Option<&str>) -> bool {
+        let resolved = resolve(&expand(path), cwd);
+        let provider = self.cli.provider();
+        provider
+            .tool_output_roots(cwd, session)
+            .iter()
+            .any(|root| resolved.starts_with(resolve(root, cwd)))
+            || provider.is_own_tool_output(&resolved, session)
     }
 
-    pub fn is_own_scratchpad(path: &str, cwd: &Path, session: Option<&str>) -> bool {
-        in_own_temp_folder(path, cwd, session, "scratchpad")
+    pub fn is_own_scratchpad(&self, path: &str, cwd: &Path, session: Option<&str>) -> bool {
+        let resolved = resolve(&expand(path), cwd);
+        let provider = self.cli.provider();
+        provider
+            .scratchpad_roots(cwd, session)
+            .iter()
+            .any(|root| resolved.starts_with(resolve(root, cwd)))
+            || provider.is_own_scratchpad(&resolved, session)
     }
-}
-
-fn memory_folder(start: &Path) -> Option<PathBuf> {
-    let name: String = start
-        .to_string_lossy()
-        .chars()
-        .map(|sign| {
-            if sign.is_ascii_alphanumeric() {
-                sign
-            } else {
-                '-'
-            }
-        })
-        .collect();
-    let config = std::env::var_os("CLAUDE_CONFIG_DIR")
-        .map(PathBuf::from)
-        .or_else(|| dirs_home().map(|home| home.join(".claude")))?;
-    (name.len() <= 200).then(|| {
-        resolve(
-            &config.join("projects").join(name).join("memory"),
-            Path::new("/"),
-        )
-    })
 }
 
 fn lines_of(file: &str) -> Vec<String> {
@@ -209,38 +214,6 @@ fn each_once(keys: impl Iterator<Item = String>) -> Vec<String> {
         }
     }
     once
-}
-
-fn in_saved_results(path: &str, cwd: &Path, session: Option<&str>) -> bool {
-    let (Some(session), Some(home)) = (session.filter(|id| !id.is_empty()), dirs_home()) else {
-        return false;
-    };
-    let projects = resolve(&home.join(".claude/projects"), Path::new("/"));
-    let resolved = resolve(&expand(path), cwd);
-    let Ok(rest) = resolved.strip_prefix(&projects) else {
-        return false;
-    };
-    let parts: Vec<_> = rest.components().collect();
-    parts.len() > 3 && parts[1].as_os_str() == session && parts[2].as_os_str() == "tool-results"
-}
-
-fn in_own_temp_folder(path: &str, cwd: &Path, session: Option<&str>, folder: &str) -> bool {
-    let Some(session) = session.filter(|id| !id.is_empty()) else {
-        return false;
-    };
-    let root = resolve(Path::new("/tmp"), Path::new("/"));
-    let resolved = resolve(&expand(path), cwd);
-    let Ok(rest) = resolved.strip_prefix(&root) else {
-        return false;
-    };
-    let parts: Vec<_> = rest.components().collect();
-    parts.len() > 4
-        && parts[0]
-            .as_os_str()
-            .to_string_lossy()
-            .starts_with("claude-")
-        && parts[2].as_os_str() == session
-        && parts[3].as_os_str() == folder
 }
 
 fn with_links(folder: &Path) -> Vec<PathBuf> {

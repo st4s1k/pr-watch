@@ -123,11 +123,11 @@ pub const ADDRESSES: &[(&str, &str)] = &[
         "the repos you watch, as Settings lists them",
     ),
     (
-        "/api/settings/claude",
-        "Claude's switches, permission rules and your instructions",
+        "/api/settings/ai-provider",
+        "AI provider switches, permission rules and your instructions",
     ),
     (
-        "/api/settings/claude/how",
+        "/api/settings/ai-provider/how",
         "how a skill works, named in ?name=",
     ),
     (

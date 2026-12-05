@@ -105,10 +105,7 @@ fn the_model_rows_say_their_help_once() {
         .map(|s| s["help"].as_str().unwrap())
         .collect();
     assert!(helps.len() > 1, "{helps:?}");
-    assert!(
-        helps[0].contains("Default: Claude Code's own."),
-        "{helps:?}"
-    );
+    assert!(helps[0].contains("Default: the CLI's own."), "{helps:?}");
     assert!(helps[1..].iter().all(|help| help.is_empty()), "{helps:?}");
 }
 
@@ -275,4 +272,100 @@ fn a_search_keeps_the_settings_whose_name_help_or_part_labels_have_every_word() 
     );
     let none = SectionView::of(&state_dir).answer_found(false, &[], "zzzzzz");
     assert_eq!(none["sections"], json!({}));
+}
+
+#[test]
+fn with_antigravity_picked_the_model_rows_list_agys_models_and_both_orchestrators() {
+    let all = answer("agy-models", &json!({"sessions": {"cli": "agy"}}));
+    let model = &setting(&all, "reviews", "Full review of others' PRs")["parts"][0];
+    let ids: Vec<&str> = model["choices"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|one| one[0].as_str())
+        .collect();
+    assert!(ids.contains(&"gemini-4-neon"), "{ids:?}");
+    assert!(ids.contains(&"gemini-pro-orchestrator-neon"), "{ids:?}");
+    assert!(ids.contains(&"gemini-pro-orchestrator"), "{ids:?}");
+    assert!(!ids.contains(&"opus"), "{ids:?}");
+}
+
+#[test]
+fn a_saved_model_the_picked_cli_lacks_is_shown_and_kept() {
+    let all = answer(
+        "agy-kept-claude-model",
+        &json!({
+            "sessions": {"cli": "agy"},
+            "auto_review": {"models": {"full": {"model": "opus", "effort": "max"}}},
+        }),
+    );
+    let parts = &setting(&all, "reviews", "Full review of others' PRs")["parts"];
+    assert_eq!(parts[0]["value"], json!("opus"));
+    assert_eq!(
+        parts[0]["choices"].as_array().unwrap().last().unwrap(),
+        &json!(["opus", "opus · not on Antigravity"])
+    );
+    assert_eq!(parts[1]["value"], json!("max"));
+    assert_eq!(
+        parts[1]["choices"].as_array().unwrap().last().unwrap(),
+        &json!(["max", "max · not on Antigravity"])
+    );
+}
+
+#[test]
+fn the_ai_provider_section_starts_with_the_pick_and_fallback_switch() {
+    let all = answer("claude-top", &json!({}));
+    let rows = all["sections"]["claude"].as_array().unwrap();
+    assert_eq!(rows[0]["name"], json!("Sessions run on"));
+    assert_eq!(rows[0]["parts"][0]["key"], json!("sessions.cli"));
+    assert_eq!(rows[0]["parts"][0]["value"], json!("claude"));
+    assert_eq!(
+        rows[1]["name"],
+        json!("When usage runs out, go on with the other provider")
+    );
+    assert_eq!(rows[1]["parts"][0]["key"], json!("sessions.usage_fallback"));
+    assert_eq!(rows[1]["parts"][0]["value"], json!("true"));
+}
+
+#[test]
+fn with_antigravity_picked_three_rows_say_claude_code_only() {
+    let all = answer("agy-claude-only", &json!({"sessions": {"cli": "agy"}}));
+    for name in [
+        "Show waiting PRs when you start Claude",
+        "Ticket-workflow skill",
+        "Permission rules",
+    ] {
+        let row = setting(&all, "claude", name);
+        let help = row["help"].as_str().unwrap();
+        assert!(help.starts_with("Claude Code only. "), "{name}: {help}");
+    }
+    let skills = setting(&all, "claude", "Review skills");
+    let skills_help = skills["help"].as_str().unwrap();
+    assert!(!skills_help.starts_with("Claude Code only."));
+}
+
+#[test]
+fn provider_rules_load_from_saved_config_into_section_view() {
+    let all = answer(
+        "provider-rules-view",
+        &json!({
+            "sessions": {
+                "provider_rules": [
+                    {"repo": "orders", "author": "any", "session": "review", "cli": "agy", "model": "gemini-4-neon", "effort": "high"}
+                ]
+            }
+        }),
+    );
+    let part = all["sections"]["claude"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|row| row["parts"].as_array().into_iter().flatten())
+        .find(|part| part["key"] == json!("sessions.provider_rules"))
+        .expect("sessions.provider_rules part in claude section");
+    let parsed: Vec<prw_core::cli::providerrule::ProviderRule> =
+        serde_json::from_str(part["value"].as_str().unwrap()).unwrap();
+    assert_eq!(parsed.len(), 1);
+    assert_eq!(parsed[0].repo, "orders");
+    assert_eq!(parsed[0].cli, "agy");
 }

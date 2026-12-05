@@ -267,3 +267,54 @@ fn save_refuses_a_folder_inside_a_repo_and_takes_a_plain_folder() {
     assert_eq!(one["error"], Value::Null, "{record}");
     let _ = fs::remove_dir_all(&*state_dir);
 }
+
+#[test]
+fn provider_rules_save_as_json_array_and_reject_invalid_rules() {
+    let state_dir = world("provider-rules", &json!({"me": "me"}));
+    let key = "sessions.provider_rules";
+    let sent = r#"[{"repo":"orders","author":"any","session":"review","cli":"agy","model":"gemini-4-neon","effort":"high"}]"#;
+    let done = set_part(&state_dir, key, &json!(sent));
+    assert_eq!(done["ok"], json!(true), "{done}");
+    let kept = &saved(&state_dir)["sessions"]["provider_rules"];
+    assert!(kept.is_array(), "{kept}");
+    let rules = prw_core::cli::providerrule::ProviderRule::list(&prw_core::config::Settings::of(
+        &state_dir,
+    ));
+    assert_eq!(rules.len(), 1);
+    assert_eq!(rules[0].repo, "orders");
+    assert_eq!(rules[0].cli, "agy");
+
+    let as_array = set_part(
+        &state_dir,
+        key,
+        &json!([{"repo": "any", "author": "any", "session": "build", "cli": "claude", "model": "", "effort": ""}]),
+    );
+    assert_eq!(as_array["ok"], json!(true), "{as_array}");
+    let rules = prw_core::cli::providerrule::ProviderRule::list(&prw_core::config::Settings::of(
+        &state_dir,
+    ));
+    assert_eq!(rules.len(), 1);
+    assert_eq!(rules[0].session, "build");
+
+    let all_any = set_part(
+        &state_dir,
+        key,
+        &json!(
+            r#"[{"repo":"any","author":"any","session":"any","cli":"agy","model":"","effort":""}]"#
+        ),
+    );
+    assert_eq!(all_any["ok"], json!(false), "{all_any}");
+
+    let dup = set_part(
+        &state_dir,
+        key,
+        &json!(
+            r#"[{"repo":"orders","author":"any","session":"any","cli":"agy","model":"","effort":""},{"repo":"orders","author":"any","session":"any","cli":"claude","model":"","effort":""}]"#
+        ),
+    );
+    assert_eq!(dup["ok"], json!(false), "{dup}");
+
+    let cleared = set_part(&state_dir, key, &json!("[]"));
+    assert_eq!(cleared["ok"], json!(true), "{cleared}");
+    assert_eq!(saved(&state_dir)["sessions"]["provider_rules"], json!([]));
+}

@@ -416,8 +416,8 @@ impl Watching {
     pub fn tool_world(path: &str) -> Told {
         let world = match path {
             "/api/phone" => PHONE_WORLD,
-            "/api/settings/claude" => CLAUDE_WORLD,
-            "/api/settings/claude/how" => HOW_WORLD,
+            "/api/settings/ai-provider" => CLAUDE_WORLD,
+            "/api/settings/ai-provider/how" => HOW_WORLD,
             "/api/settings/repos" => REPOS_WORLD,
             "/api/tickets/jiramoves" | "/api/tickets/jiramoves/read" => STATUSES_WORLD,
             "/api/settings/undo" => UNDO_WORLD,

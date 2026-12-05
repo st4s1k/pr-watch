@@ -43,9 +43,12 @@ impl Refused<'_> {
     }
 
     fn step(&self) -> String {
-        let command = self.call["tool_input"]["command"].as_str();
+        let command = self.call["tool_input"]["command"]
+            .as_str()
+            .or_else(|| self.call["toolCall"]["args"]["CommandLine"].as_str());
         let said = command
             .or(self.call["tool_name"].as_str())
+            .or(self.call["toolCall"]["name"].as_str())
             .unwrap_or("a tool");
         said.split_whitespace()
             .collect::<Vec<_>>()

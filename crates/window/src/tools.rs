@@ -142,7 +142,7 @@ impl Tools {
         self.repos.reread(prw);
         self.claude
             .feed
-            .reread(|| prw.tool_read("/api/settings/claude".into()));
+            .reread(|| prw.tool_read("/api/settings/ai-provider".into()));
         self.phone
             .feed
             .reread(|| prw.tool_read("/api/phone".into()));

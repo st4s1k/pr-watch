@@ -4,7 +4,7 @@ use eframe::egui::Role;
 use prw_window::pane::Pane;
 
 const REPOS: Target = Target::label("Repos & rules");
-const CLAUDE: Target = Target::label("Claude Code");
+const CLAUDE: Target = Target::label("AI provider");
 const TICKETS: Target = Target::label("Tickets");
 const ADVANCED: Target = Target::last("Advanced");
 
@@ -57,13 +57,13 @@ impl ToolScenes {
                 .sends("POST /api/phone"),
             Scene::of("Settings › How it works", Pane::Settings, Worlds::prs)
                 .after(&[CLAUDE])
-                .sends("GET /api/settings/claude/how?name=prw-pr-review"),
+                .sends("GET /api/settings/ai-provider/how?name=prw-pr-review"),
             Scene::of("Settings › Open SKILL.md", Pane::Settings, Worlds::prs)
                 .after(&[CLAUDE, Target::label("How it works")])
-                .sends("POST /api/settings/claude/reveal"),
+                .sends("POST /api/settings/ai-provider/reveal"),
             Scene::of("Settings › Add them for me", Pane::Settings, Worlds::prs)
                 .after(&[CLAUDE, ADVANCED])
-                .sends("POST /api/settings/claude/rules"),
+                .sends("POST /api/settings/ai-provider/rules"),
             Scene::of("Settings › Add text", Pane::Settings, Worlds::prs)
                 .after(&[CLAUDE, ADVANCED])
                 .shows("Save"),

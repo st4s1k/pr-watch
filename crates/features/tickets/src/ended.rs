@@ -1,8 +1,6 @@
 use crate::read::Read;
 use crate::Error;
 use prw_core::keep;
-use prw_core::programs::HostPrograms;
-use prw_core::session::sessionhost::SessionHost;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{clock, log};
@@ -17,6 +15,7 @@ use crate::question::Question;
 use crate::step::Step;
 use crate::testing::Testing;
 use crate::ticket::Ticket;
+use crate::ticketrun::TicketRun;
 use crate::{prs::Pr, read};
 
 const SESSION_STEPS: [Step; 4] = [Step::Read, Step::Plan, Step::Build, Step::Test];
@@ -61,7 +60,12 @@ impl Ended<'_> {
         })
     }
 
-    pub fn resume(&self, conn: &mut Connection, key: &str) -> Result<String, Error> {
+    pub fn resume(
+        &self,
+        conn: &mut Connection,
+        run: &TicketRun<'_>,
+        key: &str,
+    ) -> Result<String, Error> {
         let session = self
             .of(conn, key)
             .ok_or_else(|| Error::Refused(format!("{key} has no ended session to resume")))?;
@@ -69,13 +73,24 @@ impl Ended<'_> {
             return Err(Error::Refused(line));
         }
         Record::set_restarted(conn, &session.id, false)?;
-        Ticket::of(conn, key).go_on(self.state_dir, conn, &session, session.go_on_words())?;
+        run.go_on(
+            conn,
+            &Ticket::of(conn, key),
+            &session,
+            session.go_on_words(),
+        )?;
         Ok(format!("{key}: resumed, session {} goes on", session.id))
     }
 
-    pub fn follow(&self, conn: &mut Connection, data: &Value, now: i64) -> Vec<String> {
+    pub fn follow(
+        &self,
+        conn: &mut Connection,
+        run: &TicketRun<'_>,
+        data: &Value,
+        now: i64,
+    ) -> Vec<String> {
         let state_dir = self.state_dir;
-        let _ = End::of(state_dir, &SessionHost::new(state_dir), &HostPrograms).reap(conn);
+        let _ = End::of(state_dir, run.sessions, run.programs).reap(conn);
         let auto = Auto { state_dir };
         let mut lines = Vec::new();
         for key in read::all(data).iter().filter_map(|row| row["key"].as_str()) {
@@ -97,22 +112,27 @@ impl Ended<'_> {
                 && auto.working(now)
                 && !Ticket::of(conn, key).is_parked()
             {
-                lines.push(self.again(conn, key, &session, now));
+                lines.push(Self::again(conn, run, key, &session, now));
             }
         }
         lines
     }
 
-    fn again(&self, conn: &mut Connection, key: &str, session: &Record, now: i64) -> String {
+    fn again(
+        conn: &mut Connection,
+        run: &TicketRun<'_>,
+        key: &str,
+        session: &Record,
+        now: i64,
+    ) -> String {
         let has = session.has_conversation(Path::new(&session.folder));
         let before = if has {
             Record::set_restarted(conn, &session.id, true).map_err(Error::from)
         } else {
             Ok(())
         };
-        let went = before.and_then(|()| {
-            Ticket::of(conn, key).go_on(self.state_dir, conn, session, session.go_on_words())
-        });
+        let went = before
+            .and_then(|()| run.go_on(conn, &Ticket::of(conn, key), session, session.go_on_words()));
         let kept = if has {
             Ok(())
         } else {
@@ -150,3 +170,7 @@ impl Ended<'_> {
         Some(what)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/ended.rs"]
+mod tests;

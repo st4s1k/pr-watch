@@ -3,9 +3,9 @@ use crate::Error;
 use prw_core::claim::Holder;
 use prw_core::config::Settings;
 use prw_core::log;
-use prw_core::programs::HostPrograms;
-use prw_core::session::sessionhost::SessionHost;
+use prw_core::programs::Programs;
 use prw_core::session::Kind;
+use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
@@ -25,6 +25,8 @@ const TERM: &str = "term";
 
 pub struct MySession<'a> {
     pub state_dir: &'a StateDir,
+    pub sessions: &'a dyn Sessions,
+    pub programs: &'a dyn Programs,
 }
 
 impl MySession<'_> {
@@ -35,7 +37,7 @@ impl MySession<'_> {
             .find(|one| one.kind == Kind::Mine && one.key == key)
     }
 
-    pub fn menu(&self, conn: &Connection, row: &Value, nested: bool) -> Value {
+    pub fn menu(state_dir: &StateDir, conn: &Connection, row: &Value, nested: bool) -> Value {
         let key = row["key"].as_str().unwrap_or("");
         if nested || read::done(row) {
             return json!([]);
@@ -45,11 +47,7 @@ impl MySession<'_> {
             return json!([{"label": "Open terminal", "act": TERM, "session": session}]);
         }
         let story = row["parent"]["key"].as_str();
-        if (Instructions {
-            state_dir: self.state_dir,
-        })
-        .mine_usable()
-        .is_ok()
+        if (Instructions { state_dir }).mine_usable().is_ok()
             && Self::refusal(conn, key, story).is_none()
         {
             return json!([{"label": BY, "act": PRESS}]);
@@ -100,16 +98,15 @@ impl MySession<'_> {
         })?;
         let folder = repo.your_folder_or_why()?;
         let made = Claims::held(conn, key).is_none();
-        Claims::claim(state_dir, reg, conn, key, Holder::Session(BY.into()), now)?;
-        let prompt = format!("Use the {skill} skill: let's work on {key}");
-        match Mine::of(
+        let claims = Claims {
             state_dir,
-            &SessionHost::new(state_dir),
-            &HostPrograms,
-            &folder,
-            &prompt,
-        )
-        .open_ticket(key, &named)
+            sessions: self.sessions,
+            programs: self.programs,
+        };
+        claims.claim(reg, conn, key, Holder::Session(BY.into()), now)?;
+        let prompt = format!("Use the {skill} skill: let's work on {key}");
+        match Mine::of(state_dir, self.sessions, self.programs, &folder, &prompt)
+            .open_ticket(key, &named)
         {
             Ok(id) => {
                 log::action(&format!(
@@ -120,10 +117,14 @@ impl MySession<'_> {
             }
             Err(why) => {
                 if made {
-                    let _ = Claims::unclaim(state_dir, reg, conn, key, now);
+                    let _ = claims.unclaim(reg, conn, key, now);
                 }
                 Err(Error::Refused(format!("Your session did not open: {why}")))
             }
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/mysession.rs"]
+mod tests;

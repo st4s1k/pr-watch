@@ -1,6 +1,6 @@
 use crate::Error;
-use prw_core::programs::HostPrograms;
-use prw_core::session::sessionhost::SessionHost;
+use prw_core::programs::Programs;
+use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_sessions::launch::Launcher;
@@ -20,53 +20,47 @@ pub enum Restart {
 }
 
 impl Restart {
-    #[allow(clippy::disallowed_methods)]
-    fn run(&self, state_dir: &StateDir, id: &str, text: &str) -> Result<(), Error> {
+    fn run(
+        &self,
+        state_dir: &StateDir,
+        sessions: &dyn Sessions,
+        programs: &dyn Programs,
+        id: &str,
+        text: &str,
+    ) -> Result<(), Error> {
         match self {
             Restart::Now => {
                 let mut conn = prw_core::store::open(&state_dir.db())?;
                 let session = Record::get(&conn, id)?
                     .ok_or_else(|| Error::Refused(format!("no session {id} is kept")))?;
-                End::of(state_dir, &SessionHost::new(state_dir), &HostPrograms)
-                    .close(&mut conn, &session)?;
-                Launcher::of(state_dir, &SessionHost::new(state_dir), &HostPrograms)
+                End::of(state_dir, sessions, programs).close(&mut conn, &session)?;
+                Launcher::of(state_dir, sessions, programs)
                     .resume_with(id, text)
                     .map_err(Error::from)
             }
-            Restart::Detached => {
-                let mut command =
-                    std::process::Command::new(std::env::current_exe().map_err(|why| {
-                        Error::Io {
-                            step: "the prw program is not found",
-                            why,
-                        }
-                    })?);
-                command
-                    .args(["sessions", "restart", id, text])
-                    .stdin(std::process::Stdio::null())
-                    .stdout(std::process::Stdio::null())
-                    .stderr(std::process::Stdio::null());
-                #[cfg(unix)]
-                std::os::unix::process::CommandExt::process_group(&mut command, 0);
-                command
-                    .spawn()
-                    .map(|_| ())
-                    .map_err(|why| Error::Refused(format!("the move cannot start: {why}")))
-            }
+            Restart::Detached => programs
+                .prw(&["sessions".into(), "restart".into(), id.into(), text.into()])
+                .map(|_| ())
+                .map_err(|why| Error::Refused(format!("the move cannot start: {why}"))),
         }
     }
 }
 
-pub struct RepoMove;
+pub struct RepoMove<'a> {
+    pub state_dir: &'a StateDir,
+    pub sessions: &'a dyn Sessions,
+    pub programs: &'a dyn Programs,
+}
 
-impl RepoMove {
+impl RepoMove<'_> {
     pub fn run(
-        state_dir: &StateDir,
+        &self,
         conn: &mut Connection,
         key: &str,
         name: &str,
         how: &Restart,
     ) -> Result<String, Error> {
+        let state_dir = self.state_dir;
         Words { session: "", key }.move_check(state_dir, conn, name)?;
         let session = Ticket::of(conn, key)
             .last_session(conn)
@@ -85,6 +79,8 @@ impl RepoMove {
         let line = Words::moved_line(name);
         how.run(
             state_dir,
+            self.sessions,
+            self.programs,
             &id,
             &format!("{line} Your folder is now {folder}: go on there."),
         )?;
@@ -111,3 +107,7 @@ impl RepoMove {
         Ok(id)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/repomove.rs"]
+mod tests;

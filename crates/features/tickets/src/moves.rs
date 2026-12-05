@@ -14,6 +14,7 @@ use prw_errors::Report;
 use prw_jira::JiraTracker;
 use serde_json::{json, Value};
 
+use crate::claims::Claims;
 use crate::columns::Columns;
 use crate::event::StepEvent;
 use crate::lefthand::LeftByHand;
@@ -79,6 +80,7 @@ pub struct Moves<'a> {
 
 struct Check<'a> {
     jira: &'a dyn JiraRest,
+    claims: &'a Claims<'a>,
     round: &'a Round<'a>,
     wanted: &'a [(&'static str, Row)],
     full: bool,
@@ -225,6 +227,7 @@ impl Moves<'_> {
         reg: &Registry,
         conn: &mut Connection,
         jira: &dyn JiraRest,
+        claims: &Claims<'_>,
         read: &Value,
         now: i64,
     ) -> Vec<String> {
@@ -237,6 +240,7 @@ impl Moves<'_> {
         let wanted = self.rows();
         let check = Check {
             jira,
+            claims,
             round: &round,
             wanted: &wanted,
             full: crate::autofix::AutoFix {
@@ -377,7 +381,7 @@ impl Moves<'_> {
     ) -> Option<String> {
         let at = Standing::of(check.round.read, key);
         if closed || at.category == read::DONE {
-            LeftByHand::clear(self.state_dir, reg, conn, key, check.now);
+            LeftByHand::clear(check.claims, reg, conn, key, check.now);
             return None;
         }
         let left = LeftByHand {
@@ -385,7 +389,13 @@ impl Moves<'_> {
             key,
             prs: check.round.prs.get(key).map_or(&[], Vec::as_slice),
         };
-        left.keep(reg, conn, &hand_at.unwrap_or(at.status), check.now)
+        left.keep(
+            check.claims,
+            reg,
+            conn,
+            &hand_at.unwrap_or(at.status),
+            check.now,
+        )
     }
 
     fn step_on(
@@ -419,6 +429,7 @@ impl Moves<'_> {
             wanted,
             full,
             now,
+            ..
         } = *check;
         let state_dir = self.state_dir;
         let Owed {

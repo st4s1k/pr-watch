@@ -199,7 +199,8 @@ impl<'a> Press<'a> {
             one["yours"] = json!(yours);
         });
         if let Some(ask) = edited {
-            prw_tickets::told::Told::of(self.state_dir, self.conn).tell(&ask);
+            let sessions = SessionHost::new(self.state_dir);
+            prw_tickets::told::Told::of(&sessions, self.conn).tell(&ask);
         }
     }
 

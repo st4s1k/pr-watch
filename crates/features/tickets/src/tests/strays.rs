@@ -1,0 +1,61 @@
+use mockall::predicate::eq;
+use prw_core::session::Kind;
+use prw_core::sessions::MockSessions;
+use prw_core::store;
+use prw_pr::engine::PR;
+use serde_json::json;
+
+use super::*;
+
+#[test]
+fn an_idle_stray_fix_session_whose_ticket_and_pr_ended_is_ended_once() {
+    let mut conn = store::open(std::path::Path::new(":memory:")).unwrap();
+    conn.execute(
+        "INSERT INTO states (tbl, key, state, version, since, by, why) VALUES (?1, ?2, 'merged', 1, 1000000, 'check', 'merged')",
+        rusqlite::params![PR, "orders#167"],
+    )
+    .unwrap();
+    let owned = Record {
+        id: "PRJ-1-orders-167-fix-owned".into(),
+        kind: Kind::Fix,
+        key: "PRJ-1".into(),
+        host: "PRJ-1-orders-167-fix-owned".into(),
+        ..Record::default()
+    };
+    Record::claim(&mut conn, &owned, false).unwrap();
+
+    let now = 1_762_080_000;
+    let old = clock::stamp(now - 7200);
+    let fresh = clock::stamp(now - 600);
+    let hosts = vec![
+        json!({"id": "PRJ-1-orders-167-fix", "job": "fix", "ticket": "PRJ-1", "pr": "167", "since": old, "attached": false}),
+        json!({"id": "PRJ-1-orders-167-fix-owned", "job": "fix", "ticket": "PRJ-1", "pr": "167", "since": old, "attached": false}),
+        json!({"id": "PRJ-1-orders-167-fix", "job": "fix", "ticket": "PRJ-1", "pr": "167", "since": old, "attached": true}),
+        json!({"id": "PRJ-1-orders-167-fix", "job": "fix", "ticket": "PRJ-1", "pr": "167", "since": fresh, "attached": false}),
+        json!({"id": "PRJ-2-orders-167-fix", "job": "fix", "ticket": "PRJ-2", "pr": "167", "since": old, "attached": false}),
+    ];
+    let mut sessions = MockSessions::new();
+    sessions.expect_list().return_const(hosts);
+    sessions
+        .expect_end()
+        .times(1)
+        .with(eq("PRJ-1-orders-167-fix"))
+        .returning(|_| Ok(()));
+
+    let data = json!({"rows": [
+        {"key": "PRJ-1", "category": "done"},
+        {"key": "PRJ-2", "category": "indeterminate"}
+    ]});
+    let lines = Strays {
+        sessions: &sessions,
+        data: &data,
+        now,
+    }
+    .end(&conn);
+
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(
+        lines[0].contains("orders#167") && lines[0].contains("idle 2 h"),
+        "{lines:?}"
+    );
+}

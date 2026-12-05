@@ -1,7 +1,7 @@
 use prw_core::config::Settings;
 use prw_core::log;
-use prw_core::programs::HostPrograms;
-use prw_core::session::sessionhost::SessionHost;
+use prw_core::programs::Programs;
+use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_sessions::end::End;
@@ -12,6 +12,8 @@ use crate::ticket::Ticket;
 
 pub struct Stay<'a> {
     pub state_dir: &'a StateDir,
+    pub sessions: &'a dyn Sessions,
+    pub programs: &'a dyn Programs,
     pub now: i64,
 }
 
@@ -41,12 +43,11 @@ impl Stay<'_> {
                 continue;
             }
             for session in Ticket::of(conn, &key).sessions(conn) {
-                let line = match End::of(state_dir, &SessionHost::new(state_dir), &HostPrograms)
-                    .close(conn, &session)
-                {
-                    Ok(()) => format!("{key}: its PR merged: session {} ended", session.id),
-                    Err(why) => format!("{key}: session {} did not end: {why}", session.id),
-                };
+                let line =
+                    match End::of(state_dir, self.sessions, self.programs).close(conn, &session) {
+                        Ok(()) => format!("{key}: its PR merged: session {} ended", session.id),
+                        Err(why) => format!("{key}: session {} did not end: {why}", session.id),
+                    };
                 log::action(&line);
                 lines.push(line);
             }

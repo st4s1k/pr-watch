@@ -1,7 +1,10 @@
 use super::*;
 use crate::flow::TABLE;
+use crate::ticketrun::TicketRun;
 use crate::words::Words;
 use prw_core::door::Call;
+use prw_core::programs::MockPrograms;
+use prw_core::sessions::MockSessions;
 use prw_core::state::table_of;
 use prw_core::store;
 use prw_core::table::Registry;
@@ -69,11 +72,18 @@ impl World {
     }
 
     fn say(&mut self, word: &str) -> Result<String, crate::Error> {
+        let sessions = MockSessions::new();
+        let programs = MockPrograms::new();
+        let run = TicketRun {
+            state_dir: &self.dir,
+            sessions: &sessions,
+            programs: &programs,
+        };
         Words {
             session: "PRJ-1-orders-build",
             key: KEY,
         }
-        .step(&self.reg, &self.dir, &mut self.conn, word, 2)
+        .step(&self.reg, &mut self.conn, &run, word, 2)
     }
 }
 
@@ -259,7 +269,14 @@ fn only_the_yours_parts_are_left_to_the_user() {
         key: KEY,
         prs: &prs,
     };
-    left.keep(&world.reg, &mut world.conn, "Pending", 3);
+    let sessions = MockSessions::new();
+    let programs = MockPrograms::new();
+    let claims = crate::claims::Claims {
+        state_dir: &world.dir,
+        sessions: &sessions,
+        programs: &programs,
+    };
+    left.keep(&claims, &world.reg, &mut world.conn, "Pending", 3);
     assert_eq!(
         crate::lefthand::LeftByHand::task(&world.conn, KEY, Some("moving_jira")).as_deref(),
         Some("Yours: walk staging; deploy. Then close PRJ-1 in Jira.")
@@ -276,7 +293,17 @@ fn a_passed_ticket_leaves_nothing_to_the_user() {
         key: KEY,
         prs: &[],
     };
-    assert_eq!(left.keep(&world.reg, &mut world.conn, "Closed", 3), None);
+    let sessions = MockSessions::new();
+    let programs = MockPrograms::new();
+    let claims = crate::claims::Claims {
+        state_dir: &world.dir,
+        sessions: &sessions,
+        programs: &programs,
+    };
+    assert_eq!(
+        left.keep(&claims, &world.reg, &mut world.conn, "Closed", 3),
+        None
+    );
 }
 
 fn card(world: &World) -> (String, String) {

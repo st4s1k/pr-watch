@@ -4,8 +4,10 @@ use std::sync::{Arc, Mutex};
 
 use mockall::predicate::eq;
 use prw_core::jira::Fail;
-use prw_core::jirarest::MockJiraRest;
+use prw_core::jirarest::{JiraRest, MockJiraRest};
 use prw_core::keep;
+use prw_core::programs::MockPrograms;
+use prw_core::sessions::MockSessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
 use prw_core::table::{Registry, Who};
@@ -19,6 +21,24 @@ use crate::event::StepEvent;
 use crate::read::Read;
 use crate::step::{self, Step};
 use crate::ticket::Ticket;
+
+fn follow(
+    moves: &Moves<'_>,
+    reg: &Registry,
+    conn: &mut Connection,
+    jira: &dyn JiraRest,
+    read: &Value,
+    now: i64,
+) -> Vec<String> {
+    let sessions = MockSessions::new();
+    let programs = MockPrograms::new();
+    let claims = Claims {
+        state_dir: moves.state_dir,
+        sessions: &sessions,
+        programs: &programs,
+    };
+    moves.follow(reg, conn, jira, &claims, read, now)
+}
 
 static RUN: AtomicU32 = AtomicU32::new(0);
 const NOW: i64 = 1_762_074_000;
@@ -181,7 +201,7 @@ fn a_ticket_whose_session_started_and_its_story_in_to_do_move_to_in_progress_onc
     let moves = Moves {
         state_dir: &state_dir,
     };
-    moves.follow(&reg, &mut conn, &jira, &read, NOW);
+    follow(&moves, &reg, &mut conn, &jira, &read, NOW);
     let mut paths = posted.lock().unwrap().clone();
     paths.sort();
     assert_eq!(
@@ -205,7 +225,7 @@ fn a_ticket_whose_session_started_and_its_story_in_to_do_move_to_in_progress_onc
         }}))
     });
     second.expect_post().times(0);
-    moves.follow(&reg, &mut conn, &second, &in_progress, NOW + 60);
+    follow(&moves, &reg, &mut conn, &second, &in_progress, NOW + 60);
     let _ = fs::remove_dir_all(&state_dir);
 }
 
@@ -238,10 +258,16 @@ fn a_story_already_in_progress_is_not_moved_by_its_subtasks_start() {
         .times(1)
         .returning(|_, _| Ok(Value::Null));
 
-    Moves {
-        state_dir: &state_dir,
-    }
-    .follow(&reg, &mut conn, &jira, &read, NOW);
+    follow(
+        &Moves {
+            state_dir: &state_dir,
+        },
+        &reg,
+        &mut conn,
+        &jira,
+        &read,
+        NOW,
+    );
     let _ = fs::remove_dir_all(&state_dir);
 }
 
@@ -256,10 +282,16 @@ fn with_the_start_row_at_a_dash_a_started_session_moves_nothing() {
     let mut jira = MockJiraRest::new();
     jira.expect_post().times(0);
 
-    Moves {
-        state_dir: &state_dir,
-    }
-    .follow(&reg, &mut conn, &jira, &read, NOW);
+    follow(
+        &Moves {
+            state_dir: &state_dir,
+        },
+        &reg,
+        &mut conn,
+        &jira,
+        &read,
+        NOW,
+    );
     let _ = fs::remove_dir_all(&state_dir);
 }
 
@@ -315,10 +347,16 @@ fn a_pr_move_walks_two_transitions_and_reaches_the_target() {
         Ok(Value::Null)
     });
 
-    Moves {
-        state_dir: &state_dir,
-    }
-    .follow(&reg, &mut conn, &jira, &read, NOW);
+    follow(
+        &Moves {
+            state_dir: &state_dir,
+        },
+        &reg,
+        &mut conn,
+        &jira,
+        &read,
+        NOW,
+    );
     assert_eq!(*calls.lock().unwrap(), vec!["11", "21"]);
     let _ = fs::remove_dir_all(&state_dir);
 }
@@ -375,7 +413,7 @@ fn no_way_goes_to_your_call_recovers_on_way_or_hand_move_and_not_now_gives_done(
     let moves = Moves {
         state_dir: &state_dir,
     };
-    moves.follow(&reg, &mut conn, &no_way, &blocked_read, NOW);
+    follow(&moves, &reg, &mut conn, &no_way, &blocked_read, NOW);
     assert_eq!(Ticket::of(&conn, "PRJ-2").step(), Some(Step::YourCall));
     let line = Moves::line(&conn, "PRJ-2", Some(Step::YourCall)).unwrap();
     assert_eq!(line["text"], "Jira has no way from Blocked to Pending.");
@@ -383,7 +421,7 @@ fn no_way_goes_to_your_call_recovers_on_way_or_hand_move_and_not_now_gives_done(
 
     let mut has_way = blocked_jira(vec![("51", "Pending", "indeterminate")]);
     has_way.expect_post().times(0);
-    moves.follow(&reg, &mut conn, &has_way, &blocked_read, NOW + 60);
+    follow(&moves, &reg, &mut conn, &has_way, &blocked_read, NOW + 60);
     assert_eq!(Ticket::of(&conn, "PRJ-2").step(), Some(Step::MovingJira));
 
     let mut moves_on_way = blocked_jira(vec![("51", "Pending", "indeterminate")]);
@@ -395,7 +433,14 @@ fn no_way_goes_to_your_call_recovers_on_way_or_hand_move_and_not_now_gives_done(
         )
         .times(1)
         .returning(|_, _| Ok(Value::Null));
-    moves.follow(&reg, &mut conn, &moves_on_way, &blocked_read, NOW + 120);
+    follow(
+        &moves,
+        &reg,
+        &mut conn,
+        &moves_on_way,
+        &blocked_read,
+        NOW + 120,
+    );
     assert_eq!(Ticket::of(&conn, "PRJ-2").step(), Some(Step::Done));
     let _ = fs::remove_dir_all(&state_dir);
 
@@ -404,7 +449,14 @@ fn no_way_goes_to_your_call_recovers_on_way_or_hand_move_and_not_now_gives_done(
     let not_now_moves = Moves {
         state_dir: &not_now_dir,
     };
-    not_now_moves.follow(&not_now_reg, &mut not_now_conn, &no_way, &not_now_read, NOW);
+    follow(
+        &not_now_moves,
+        &not_now_reg,
+        &mut not_now_conn,
+        &no_way,
+        &not_now_read,
+        NOW,
+    );
     assert_eq!(
         Ticket::of(&not_now_conn, "PRJ-2").step(),
         Some(Step::YourCall)
@@ -450,7 +502,7 @@ fn ask_me_puts_a_question_on_the_row_and_move_moves_it() {
     let moves = Moves {
         state_dir: &state_dir,
     };
-    moves.follow(&reg, &mut conn, &silent, &read, NOW);
+    follow(&moves, &reg, &mut conn, &silent, &read, NOW);
     let line = Moves::line(&conn, "PRJ-2", Some(Step::Pr)).unwrap();
     assert_eq!(line["text"], "its PR opened. Move it to Pending?");
     assert_eq!(line["ask"]["point"], "pr");
@@ -520,7 +572,7 @@ fn a_failed_move_is_one_line_in_errors_and_tried_again_at_the_next_check() {
     let moves = Moves {
         state_dir: &state_dir,
     };
-    moves.follow(&reg, &mut conn, &failing, &read, NOW);
+    follow(&moves, &reg, &mut conn, &failing, &read, NOW);
     assert_eq!(prw_errors::Record::list(&conn, false).unwrap().len(), 1);
 
     let mut good = MockJiraRest::new();
@@ -543,7 +595,7 @@ fn a_failed_move_is_one_line_in_errors_and_tried_again_at_the_next_check() {
         .times(1)
         .returning(|_, _| Ok(Value::Null));
 
-    moves.follow(&reg, &mut conn, &good, &read, NOW + 60);
+    follow(&moves, &reg, &mut conn, &good, &read, NOW + 60);
     assert!(prw_errors::Record::list(&conn, false).unwrap().is_empty());
     let _ = fs::remove_dir_all(&state_dir);
 }
@@ -596,10 +648,16 @@ fn qa_note_no_closes_a_subtask_and_steps_keep_its_merge_target() {
             .times(1)
             .returning(|_, _| Ok(Value::Null));
 
-        Moves {
-            state_dir: &state_dir,
-        }
-        .follow(&reg, &mut conn, &jira, &read, NOW);
+        follow(
+            &Moves {
+                state_dir: &state_dir,
+            },
+            &reg,
+            &mut conn,
+            &jira,
+            &read,
+            NOW,
+        );
         let _ = fs::remove_dir_all(&state_dir);
     }
 }

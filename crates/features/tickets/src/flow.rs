@@ -1,5 +1,7 @@
 use prw_core::door::Moved;
 use prw_core::log;
+use prw_core::programs::Programs;
+use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
@@ -8,7 +10,7 @@ use std::collections::HashSet;
 
 use crate::claims::Claims;
 use crate::event::StepEvent;
-use crate::localwork::{LocalWork, Sessions};
+use crate::localwork::{LocalSessions, LocalWork};
 use crate::notmine::NotMine;
 use crate::order::Needs;
 use crate::parts::Parts;
@@ -18,6 +20,7 @@ use crate::read;
 use crate::reopen::Reopen;
 use crate::step::{Step, DELIVERED_FACTS};
 use crate::ticket::Ticket;
+use crate::ticketrun::TicketRun;
 
 pub const TABLE: &str = "step";
 const BY: Who = Who::Check;
@@ -116,6 +119,8 @@ impl Facts<'_> {
 
 pub struct Flow<'a> {
     pub state_dir: &'a StateDir,
+    pub sessions: &'a dyn Sessions,
+    pub programs: &'a dyn Programs,
     pub reg: &'a Registry,
     pub now: i64,
 }
@@ -134,9 +139,16 @@ impl Flow<'_> {
     fn pass(&self, conn: &mut Connection, rows: &[&Value], siblings: bool) -> Vec<String> {
         let Self {
             state_dir,
+            sessions,
+            programs,
             reg,
             now,
         } = *self;
+        let run = TicketRun {
+            state_dir,
+            sessions,
+            programs,
+        };
         let steps = Ticket::with_steps(conn, rows);
         let strayed = if siblings {
             HashSet::new()
@@ -199,7 +211,7 @@ impl Flow<'_> {
                     log::action(&line);
                     lines.push(line);
                     match to.as_str() {
-                        "finishing" => lines.extend(Ticket::tell_to_finish(conn, state_dir, key)),
+                        "finishing" => lines.extend(run.tell_to_finish(conn, key)),
                         "plan" if event == StepEvent::Reopened => lines.extend(
                             Reopen { state_dir, key }
                                 .restart(conn)
@@ -207,9 +219,9 @@ impl Flow<'_> {
                                 .map(|why| format!("{key}: its fix branch was not kept: {why}")),
                         ),
                         "plan" => {
-                            lines.push(ticket.begin_plan(state_dir, conn, row).unwrap_or_else(
-                                |why| format!("{key}: its plan did not start: {why}"),
-                            ));
+                            lines.push(run.begin_plan(conn, key, row).unwrap_or_else(|why| {
+                                format!("{key}: its plan did not start: {why}")
+                            }));
                         }
                         _ => {}
                     }
@@ -224,12 +236,16 @@ impl Flow<'_> {
     pub fn follow(&self, conn: &mut Connection, data: &Value) -> Vec<String> {
         let Self {
             state_dir,
+            sessions,
+            programs,
             reg,
             now,
         } = *self;
         let rows = read::all(data);
         let mut lines = crate::owndone::OwnDone {
             state_dir,
+            sessions,
+            programs,
             reg,
             rows: &rows,
             now,
@@ -237,8 +253,21 @@ impl Flow<'_> {
         .run(conn);
         lines.extend(self.pass(conn, &rows, false));
         lines.extend(self.pass(conn, &rows, true));
-        lines.extend(LocalWork::start_all(state_dir, conn, &rows, &Sessions));
-        lines.extend(crate::stay::Stay { state_dir, now }.run(conn, &rows));
+        lines.extend(LocalWork::start_all(
+            state_dir,
+            conn,
+            &rows,
+            &LocalSessions { sessions, programs },
+        ));
+        lines.extend(
+            crate::stay::Stay {
+                state_dir,
+                sessions,
+                programs,
+                now,
+            }
+            .run(conn, &rows),
+        );
         lines.extend(crate::autofix::AutoFix { state_dir }.switches(conn));
         lines.extend(crate::cleanup::Cleanup { state_dir }.run(conn, &rows));
         lines

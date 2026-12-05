@@ -9,6 +9,8 @@ use prw_core::clock;
 use prw_core::jira::Jira;
 use prw_core::jirarest::JiraRest;
 use prw_core::power::Power;
+use prw_core::programs::HostPrograms;
+use prw_core::session::sessionhost::SessionHost;
 use serde_json::{json, Value};
 
 use crate::app::{App, Shared};
@@ -131,9 +133,12 @@ impl TicketRoutes {
         if let Some(at_once) = read {
             let jira = Jira::open(&shared.state_dir);
             let jira = jira.as_ref().map(|jira| jira as &dyn JiraRest);
+            let sessions = SessionHost::new(&shared.state_dir);
             shared.with_db(|conn| {
                 let check = prw_tickets::Check {
                     state_dir: &shared.state_dir,
+                    sessions: &sessions,
+                    programs: &HostPrograms,
                     now: clock::now(),
                 };
                 if at_once {
@@ -209,9 +214,12 @@ impl TicketRoutes {
                 let key = button.key();
                 let jira = Jira::open(&shared.state_dir);
                 let jira = jira.as_ref().map(|jira| jira as &dyn JiraRest);
+                let sessions = SessionHost::new(&shared.state_dir);
                 let outcome = shared.with_db(|conn| {
                     prw_tickets::Press {
                         state_dir: &shared.state_dir,
+                        sessions: &sessions,
+                        programs: &HostPrograms,
                         reg: &shared.registry,
                         now: clock::now(),
                     }

@@ -9,6 +9,7 @@ use serde_json::Value;
 use crate::question::Question;
 use crate::repomove::{RepoMove, Restart};
 use crate::ticket::Ticket;
+use crate::ticketrun::TicketRun;
 
 const YES: [&str; 4] = ["yes", "y", "ok", "yes please"];
 const FILE: &str = "answer.md";
@@ -45,13 +46,14 @@ impl Answer<'_> {
 
     pub fn send(
         &self,
-        state_dir: &StateDir,
         reg: &Registry,
         conn: &mut Connection,
+        run: &TicketRun<'_>,
         version: &Value,
         now: i64,
     ) -> Result<String, Error> {
         let Self { key, text } = *self;
+        let state_dir = run.state_dir;
         Ticket::of(conn, key).pinned(version)?;
         if text.trim().is_empty() {
             return Err(Error::Refused("Write your answer".into()));
@@ -63,7 +65,12 @@ impl Answer<'_> {
             .as_deref()
             .and_then(|target| Self::picked(state_dir, text, target));
         if let Some(name) = moved {
-            let line = RepoMove::run(state_dir, conn, key, &name, &Restart::Now)?;
+            let line = RepoMove {
+                state_dir,
+                sessions: run.sessions,
+                programs: run.programs,
+            }
+            .run(conn, key, &name, &Restart::Now)?;
             Question::answered(reg, conn, key, now)?;
             return Ok(line);
         }
@@ -79,7 +86,7 @@ impl Answer<'_> {
                 } else {
                     format!("Your user answers: {said}")
                 };
-                Ticket::of(conn, key).tell(state_dir, conn, &told)
+                run.tell(conn, key, &told)
             })
             .map_err(|why| Error::Refused(format!("Its session did not get your answer: {why}")))?;
         Question::answered(reg, conn, key, now)?;

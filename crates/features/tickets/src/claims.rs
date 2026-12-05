@@ -3,8 +3,8 @@ use crate::read::Read;
 use crate::Error;
 use prw_core::claim::{Claim, Holder};
 use prw_core::door::Moved;
-use prw_core::programs::HostPrograms;
-use prw_core::session::sessionhost::SessionHost;
+use prw_core::programs::Programs;
+use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
@@ -17,6 +17,7 @@ use crate::event::StepEvent;
 use crate::prs::{self, Pr};
 use crate::read;
 use crate::ticket::Ticket;
+use crate::ticketrun::TicketRun;
 
 const BY: Who = Who::You;
 
@@ -31,9 +32,13 @@ pub fn is_key(key: &str) -> bool {
     })
 }
 
-pub struct Claims;
+pub struct Claims<'a> {
+    pub state_dir: &'a StateDir,
+    pub sessions: &'a dyn Sessions,
+    pub programs: &'a dyn Programs,
+}
 
-impl Claims {
+impl Claims<'_> {
     pub fn held(conn: &Connection, key: &str) -> Option<String> {
         claimed::Claims(conn).held(key)
     }
@@ -51,18 +56,18 @@ impl Claims {
     }
 
     pub fn claim(
-        state_dir: &StateDir,
+        &self,
         reg: &Registry,
         conn: &mut Connection,
         key: &str,
         holder: Holder,
         now: i64,
     ) -> Result<String, Error> {
-        Self::keep_claim(state_dir, reg, conn, key, holder, now)
+        self.keep_claim(reg, conn, key, holder, now)
     }
 
     pub fn own(
-        state_dir: &StateDir,
+        &self,
         reg: &Registry,
         conn: &mut Connection,
         key: &str,
@@ -91,7 +96,7 @@ impl Claims {
             by: by.to_string(),
             why: why.to_string(),
         };
-        let said = Self::keep_claim(state_dir, reg, conn, key, holder, now)?;
+        let said = self.keep_claim(reg, conn, key, holder, now)?;
         Ok(if said.contains("claimed already") {
             said
         } else {
@@ -142,13 +147,18 @@ impl Claims {
     }
 
     fn keep_claim(
-        state_dir: &StateDir,
+        &self,
         reg: &Registry,
         conn: &mut Connection,
         key: &str,
         holder: Holder,
         now: i64,
     ) -> Result<String, Error> {
+        let Self {
+            state_dir,
+            sessions,
+            programs,
+        } = *self;
         if !is_key(key) {
             return Err(Error::NoJiraKey(key.to_string()));
         }
@@ -182,12 +192,8 @@ impl Claims {
                 ticket.advance((conn, reg), (StepEvent::Claimed, &why), BY, now)
             {
                 for session in ticket.sessions(conn) {
-                    let _ = prw_sessions::end::End::of(
-                        state_dir,
-                        &SessionHost::new(state_dir),
-                        &HostPrograms,
-                    )
-                    .close(conn, &session);
+                    let _ = prw_sessions::end::End::of(state_dir, sessions, programs)
+                        .close(conn, &session);
                 }
             }
         }
@@ -208,7 +214,7 @@ impl Claims {
         };
         for pr in reached.iter().filter_map(|one| all_prs.get(one)).flatten() {
             if pr.open() {
-                pr.leave_fixing(&mut ctx, &claimed_why(key));
+                pr.leave_fixing(&mut ctx, sessions, programs, &claimed_why(key));
             }
         }
         Ok(format!(
@@ -217,14 +223,16 @@ impl Claims {
     }
 
     pub fn unclaim(
-        state_dir: &StateDir,
+        &self,
         reg: &Registry,
         conn: &mut Connection,
         key: &str,
         now: i64,
     ) -> Result<String, Error> {
         GiveBack {
-            state_dir,
+            state_dir: self.state_dir,
+            sessions: self.sessions,
+            programs: self.programs,
             reg,
             by: BY,
             now,
@@ -255,6 +263,8 @@ impl<'a> Yours<'a> {
 
 pub(crate) struct GiveBack<'a> {
     pub state_dir: &'a StateDir,
+    pub sessions: &'a dyn Sessions,
+    pub programs: &'a dyn Programs,
     pub reg: &'a Registry,
     pub by: Who<'a>,
     pub now: i64,
@@ -344,7 +354,12 @@ impl GiveBack<'_> {
             if let Ok(Moved::Moved { .. }) =
                 ticket.advance((conn, reg), (StepEvent::BackOnIt, &why), by, now)
             {
-                let _ = ticket.begin_plan(state_dir, conn, row);
+                let _ = TicketRun {
+                    state_dir,
+                    sessions: self.sessions,
+                    programs: self.programs,
+                }
+                .begin_plan(conn, &one, row);
             }
         }
         if !kept_prs.is_empty() {

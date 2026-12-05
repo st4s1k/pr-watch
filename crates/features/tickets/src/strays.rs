@@ -1,7 +1,6 @@
 use prw_core::prkey::PrKey;
-use prw_core::session::client::Client;
+use prw_core::sessions::Sessions;
 use prw_core::state::State;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{clock, door};
 use prw_sessions::record::Record;
@@ -19,7 +18,7 @@ fn pr_of(id: &str, ticket: &str, number: &str) -> Option<String> {
 }
 
 pub struct Strays<'a> {
-    pub state_dir: &'a StateDir,
+    pub sessions: &'a dyn Sessions,
     pub data: &'a serde_json::Value,
     pub now: i64,
 }
@@ -41,7 +40,7 @@ impl Strays<'_> {
 
     pub fn end(&self, conn: &Connection) -> Vec<String> {
         let Self {
-            state_dir,
+            sessions,
             data,
             now,
         } = *self;
@@ -51,7 +50,7 @@ impl Strays<'_> {
             .map(|one| one.host)
             .collect();
         let mut lines = Vec::new();
-        for host in Client::new(state_dir).list() {
+        for host in sessions.list() {
             let (id, ticket, number) = (
                 host["id"].as_str().unwrap_or_default(),
                 host["ticket"].as_str().unwrap_or_default(),
@@ -70,7 +69,7 @@ impl Strays<'_> {
             {
                 continue;
             }
-            if Client::new(state_dir).end(id).is_ok() {
+            if sessions.end(id).is_ok() {
                 lines.push(format!(
                 "{key}: the session on {ticket} ended: ticket closed, PR merged or closed, idle {} h",
                 (now - since) / 3600
@@ -80,3 +79,7 @@ impl Strays<'_> {
         lines
     }
 }
+
+#[cfg(test)]
+#[path = "tests/strays.rs"]
+mod tests;

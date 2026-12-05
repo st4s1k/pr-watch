@@ -1,4 +1,26 @@
+use std::path::PathBuf;
+
+use mockall::predicate::eq;
+use prw_core::door::Call;
+use prw_core::keep;
+use prw_core::programs::MockPrograms;
+use prw_core::session::{ClientError, Kind};
+use prw_core::sessions::MockSessions;
+use prw_core::state::table_of;
+use prw_core::store;
+use prw_core::table::Registry;
+use prw_pr::engine::PR;
+use prw_pr::picture::Picture;
+use prw_sessions::record::Record;
+use serde_json::json;
+
 use super::*;
+use crate::flow::TABLE;
+use crate::step::Step;
+
+const MERGED_AT: i64 = 1_762_074_120;
+const KEY: &str = "PRJ-1";
+const SESSION: &str = "PRJ-1-orders-build";
 
 #[test]
 fn a_session_stays_open_the_stay_open_time_after_the_merge() {
@@ -13,4 +35,173 @@ fn only_a_ticket_nobody_owes_a_word_is_settled() {
     assert!(settled("finishing", false), "Finish in Jira off");
     assert!(!settled("finishing", true), "the session owes done");
     assert!(!settled("pr", false), "an open PR keeps its session");
+}
+
+fn world(name: &str, finish_in_jira: bool) -> (PathBuf, StateDir, Connection, Registry) {
+    let path = std::env::temp_dir().join(format!("prw-stay-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&path);
+    std::fs::create_dir_all(&path).unwrap();
+    let dir = StateDir::new(&path);
+    std::fs::write(
+        dir.config(),
+        json!({"tickets": {"finish_in_jira": finish_in_jira}}).to_string(),
+    )
+    .unwrap();
+    let mut conn = store::open(&dir.db()).unwrap();
+    let mut reg = Registry::default();
+    reg.add(table_of::<Step>());
+    reg.add(prw_pr::pr::table());
+    for (event, by) in [
+        ("plan", "session:b"),
+        ("written", "session:b"),
+        ("build_it", "you"),
+        ("test", "session:b"),
+        ("pr_opened", "session:b"),
+        ("merged", "check"),
+    ] {
+        Call {
+            tbl: TABLE,
+            key: KEY,
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut conn, &reg, MERGED_AT)
+        .unwrap();
+    }
+    let picture = Picture {
+        mine: true,
+        ticket: KEY.into(),
+        merged: true,
+        closed: true,
+        ..Picture::default()
+    };
+    keep::Keep::on(&conn)
+        .put_picture(
+            PR,
+            "orders#167",
+            MERGED_AT,
+            &serde_json::to_string(&picture).unwrap(),
+        )
+        .unwrap();
+    conn.execute(
+        "INSERT INTO states (tbl, key, state, version, since, by, why) VALUES (?1, ?2, 'merged', 1, ?3, 'check', 'merged')",
+        rusqlite::params![PR, "orders#167", MERGED_AT],
+    )
+    .unwrap();
+    let record = Record {
+        id: SESSION.into(),
+        kind: Kind::Build,
+        key: KEY.into(),
+        host: SESSION.into(),
+        ..Record::default()
+    };
+    Record::claim(&mut conn, &record, false).unwrap();
+    (path, dir, conn, reg)
+}
+
+#[test]
+fn a_session_ends_once_its_pr_merged_and_the_stay_open_time_passed() {
+    let (path, dir, mut conn, _reg) = world("passed", false);
+    let row = json!({"key": KEY, "mine": true});
+    let rows = [&row];
+
+    let mut early_sessions = MockSessions::new();
+    early_sessions.expect_end().times(0);
+    let programs = MockPrograms::new();
+    let lines = Stay {
+        state_dir: &dir,
+        sessions: &early_sessions,
+        programs: &programs,
+        now: MERGED_AT + 29 * 60,
+    }
+    .run(&mut conn, &rows);
+    assert!(lines.is_empty(), "{lines:?}");
+    assert_ne!(Record::get(&conn, SESSION).unwrap().unwrap().state, "ended");
+
+    let mut sessions = MockSessions::new();
+    sessions
+        .expect_end()
+        .times(1)
+        .with(eq(SESSION))
+        .returning(|_| Ok(()));
+    sessions
+        .expect_info()
+        .returning(|id| Err(ClientError::NotRunning(id.into())));
+    let mut programs = MockPrograms::new();
+    programs.expect_find().returning(|_| None);
+    programs
+        .expect_docker_prune()
+        .returning(|_| Ok(String::new()));
+    let lines = Stay {
+        state_dir: &dir,
+        sessions: &sessions,
+        programs: &programs,
+        now: MERGED_AT + 31 * 60,
+    }
+    .run(&mut conn, &rows);
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert_eq!(Record::get(&conn, SESSION).unwrap().unwrap().state, "ended");
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn a_session_that_owes_its_delivery_runs_on_after_the_stay_open_time_until_it_says_done() {
+    let (path, dir, mut conn, reg) = world("owes", true);
+    let row = json!({"key": KEY, "mine": true});
+    let rows = [&row];
+
+    let mut early_sessions = MockSessions::new();
+    early_sessions.expect_end().times(0);
+    let programs = MockPrograms::new();
+    let lines = Stay {
+        state_dir: &dir,
+        sessions: &early_sessions,
+        programs: &programs,
+        now: MERGED_AT + 40 * 60,
+    }
+    .run(&mut conn, &rows);
+    assert!(lines.is_empty(), "told to finish: it owes done");
+    assert_ne!(Record::get(&conn, SESSION).unwrap().unwrap().state, "ended");
+
+    Call {
+        tbl: TABLE,
+        key: KEY,
+        event: "delivered",
+        by: "session:b",
+        version: None,
+        why: Some("done"),
+        job_kind: None,
+    }
+    .send(&mut conn, &reg, MERGED_AT + 40 * 60)
+    .unwrap();
+
+    let mut sessions = MockSessions::new();
+    sessions
+        .expect_end()
+        .times(1)
+        .with(eq(SESSION))
+        .returning(|_| Ok(()));
+    sessions
+        .expect_info()
+        .returning(|id| Err(ClientError::NotRunning(id.into())));
+    let mut programs = MockPrograms::new();
+    programs.expect_find().returning(|_| None);
+    programs
+        .expect_docker_prune()
+        .returning(|_| Ok(String::new()));
+    let lines = Stay {
+        state_dir: &dir,
+        sessions: &sessions,
+        programs: &programs,
+        now: MERGED_AT + 41 * 60,
+    }
+    .run(&mut conn, &rows);
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert_eq!(Record::get(&conn, SESSION).unwrap().unwrap().state, "ended");
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
 }

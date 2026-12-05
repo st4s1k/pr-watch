@@ -6,12 +6,14 @@ use prw_core::computer::Computer;
 use prw_core::jira::Jira;
 use prw_core::jirarest::JiraRest;
 use prw_core::log::{self, Logs};
+use prw_core::programs::HostPrograms;
+use prw_core::session::sessionhost::SessionHost;
 use prw_core::wire::{self, refused, usage, Args, Failure, Reply};
 use prw_core::{clock, store};
 use prw_sessions::listed::Listed;
 use prw_sessions::owner::Owner;
 use prw_sessions::record::Record;
-use prw_tickets::{Asked, Press, Restart};
+use prw_tickets::{Asked, Press, Restart, TicketRun};
 use serde_json::{json, Value};
 
 use crate::app::App;
@@ -76,32 +78,32 @@ impl TicketWords<'_> {
             .stop(conn, key)
             .map_or(Ok(()), |line| Err(Failure { code: 3, line }))
         };
+        let sessions = SessionHost::new(state_dir);
+        let run = TicketRun {
+            state_dir,
+            sessions: &sessions,
+            programs: &HostPrograms,
+        };
+        let claims = prw_tickets::Claims {
+            state_dir,
+            sessions: &sessions,
+            programs: &HostPrograms,
+        };
         let line = match said {
             Ticket::Claim(key) => {
                 let holder = Self::claimer(&conn);
-                prw_tickets::Claims::claim(state_dir, registry, &mut conn, key, holder, now)
+                claims.claim(registry, &mut conn, key, holder, now)
             }
-            Ticket::Unclaim(key) => {
-                prw_tickets::Claims::unclaim(state_dir, registry, &mut conn, key, now)
-            }
+            Ticket::Unclaim(key) => claims.unclaim(registry, &mut conn, key, now),
             Ticket::Own { key, why } => {
                 let holder = Self::claimer(&conn);
-                prw_tickets::Claims::own(
-                    state_dir,
-                    registry,
-                    &mut conn,
-                    key,
-                    holder.name(),
-                    why,
-                    now,
-                )
+                claims.own(registry, &mut conn, key, holder.name(), why, now)
             }
             Ticket::Step { key, step } => {
                 if step == "pr" {
                     still_here(&conn, key)?;
                 }
-                prw_tickets::Words { session: &me, key }
-                    .step(registry, state_dir, &mut conn, step, now)
+                prw_tickets::Words { session: &me, key }.step(registry, &mut conn, &run, step, now)
             }
             Ticket::PrStaged(key) => {
                 still_here(&conn, key)?;
@@ -157,9 +159,12 @@ impl TicketWords<'_> {
                 args.flag("--link").unwrap_or(""),
                 now,
             ),
-            Ticket::Repo { key, name } => {
-                prw_tickets::RepoMove::run(state_dir, &mut conn, key, name, &Restart::Detached)
+            Ticket::Repo { key, name } => prw_tickets::RepoMove {
+                state_dir,
+                sessions: &sessions,
+                programs: &HostPrograms,
             }
+            .run(&mut conn, key, name, &Restart::Detached),
             Ticket::Needed(key) => prw_tickets::Words { session: &me, key }.ticket_needed(
                 &mut conn,
                 args.flag("--what").unwrap_or(""),
@@ -191,7 +196,7 @@ impl TicketWords<'_> {
             }
             Ticket::Start(key) => {
                 Self::own_chat(&conn, &me, Word::TicketStart, key)?;
-                prw_tickets::Reopen { state_dir, key }.asked(&mut conn, registry, now)
+                prw_tickets::Reopen { state_dir, key }.asked(&mut conn, registry, &run, now)
             }
             Ticket::Wrong { how, .. } => return Err(how),
         };
@@ -202,8 +207,11 @@ impl TicketWords<'_> {
         let button = said?;
         let key = button.key();
         let mut conn = self.app.open()?;
+        let sessions = SessionHost::new(self.app.state_dir());
         let press = Press {
             state_dir: self.app.state_dir(),
+            sessions: &sessions,
+            programs: &HostPrograms,
             reg: self.app.registry(),
             now: clock::now(),
         };

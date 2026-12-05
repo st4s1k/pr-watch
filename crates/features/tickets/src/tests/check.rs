@@ -1,5 +1,7 @@
 use prw_core::claudelink::MockClaudeLink;
 use prw_core::jirarest::MockJiraRest;
+use prw_core::programs::MockPrograms;
+use prw_core::sessions::MockSessions;
 use prw_errors::Record;
 use serde_json::json;
 
@@ -9,8 +11,12 @@ fn errors_after(name: &str, fail: &Fail) -> usize {
     let path = std::env::temp_dir().join(format!("prw-check-read-{}-{name}", std::process::id()));
     let state_dir = StateDir::new(&path);
     let mut conn = prw_core::store::open(&state_dir.join("pr-watch.db")).unwrap();
+    let sessions = MockSessions::new();
+    let programs = MockPrograms::new();
     let check = Check {
         state_dir: &state_dir,
+        sessions: &sessions,
+        programs: &programs,
         now: 1_000_000,
     };
     let step = check.failed_read(&mut conn, fail, clock::begin());
@@ -57,9 +63,13 @@ fn a_search_answered_with_no_list_of_issues_is_a_failed_read_not_an_empty_one() 
     });
     jira.expect_search().returning(|_| Ok(json!({})));
     let claude = MockClaudeLink::new();
+    let sessions = MockSessions::new();
+    let programs = MockPrograms::new();
 
     let step = Check {
         state_dir: &state_dir,
+        sessions: &sessions,
+        programs: &programs,
         now: 1_000_000,
     }
     .run(&reg, &mut conn, Ok(&jira), &claude);
@@ -85,11 +95,15 @@ fn opened_skips_a_young_read_and_read_now_reads_at_once_keeping_list_on_failure(
         &json!({"at": clock::stamp(now - 10), "rows": [{"key": "PRJ-1"}]}),
     );
 
+    let sessions = MockSessions::new();
+    let programs = MockPrograms::new();
     let mut untouched = MockJiraRest::new();
     untouched.expect_get().times(0);
     untouched.expect_search().times(0);
     Check {
         state_dir: &state_dir,
+        sessions: &sessions,
+        programs: &programs,
         now,
     }
     .opened(&mut conn, Ok(&untouched));
@@ -119,6 +133,8 @@ fn opened_skips_a_young_read_and_read_now_reads_at_once_keeping_list_on_failure(
     });
     Check {
         state_dir: &state_dir,
+        sessions: &sessions,
+        programs: &programs,
         now,
     }
     .read_now(&mut conn, Ok(&fresh));
@@ -131,6 +147,8 @@ fn opened_skips_a_young_read_and_read_now_reads_at_once_keeping_list_on_failure(
     failing.expect_get().returning(|_| Err(failed("down")));
     Check {
         state_dir: &state_dir,
+        sessions: &sessions,
+        programs: &programs,
         now: now + 5,
     }
     .read_now(&mut conn, Ok(&failing));

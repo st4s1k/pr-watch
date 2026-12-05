@@ -1,8 +1,8 @@
 use crate::read::Read;
 use crate::{InstructionsError, WorkError};
 use prw_core::config::Settings;
-use prw_core::programs::HostPrograms;
-use prw_core::session::sessionhost::SessionHost;
+use prw_core::programs::Programs;
+use prw_core::sessions::Sessions;
 use std::fmt::Write as _;
 use std::path::Path;
 
@@ -177,6 +177,8 @@ impl Work {
     pub fn launch_plan(
         &self,
         state_dir: &StateDir,
+        sessions: &dyn Sessions,
+        programs: &dyn Programs,
         row: &Value,
         at_plan: bool,
     ) -> Result<String, WorkError> {
@@ -205,7 +207,7 @@ impl Work {
             pass: Pass::Full,
         };
         Ok(started(
-            Launcher::of(state_dir, &SessionHost::new(state_dir), &HostPrograms).start(&job)?,
+            Launcher::of(state_dir, sessions, programs).start(&job)?,
             key,
         ))
     }
@@ -213,6 +215,8 @@ impl Work {
     pub fn launch_local(
         &self,
         state_dir: &StateDir,
+        sessions: &dyn Sessions,
+        programs: &dyn Programs,
         row: &Value,
         hand: &str,
         merged: &[String],
@@ -242,7 +246,7 @@ impl Work {
             pass: Pass::Full,
         };
         Ok(started(
-            Launcher::of(state_dir, &SessionHost::new(state_dir), &HostPrograms).start(&job)?,
+            Launcher::of(state_dir, sessions, programs).start(&job)?,
             key,
         ))
     }

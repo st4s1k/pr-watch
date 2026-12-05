@@ -1,10 +1,9 @@
-use prw_core::config::Settings;
-use prw_core::programs::HostPrograms;
-use prw_core::session::sessionhost::SessionHost;
 use std::collections::BTreeSet;
 
-use prw_core::session::client::Client;
+use prw_core::config::Settings;
+use prw_core::programs::Programs;
 use prw_core::session::Kind;
+use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{keep, log, paths};
@@ -57,9 +56,13 @@ fn brief(key: &str, repo: &str, change: &str, first: &Work, folder: &str) -> Str
     )
 }
 
-pub struct Parts;
+pub struct Parts<'a> {
+    pub state_dir: &'a StateDir,
+    pub sessions: &'a dyn Sessions,
+    pub programs: &'a dyn Programs,
+}
 
-impl Parts {
+impl Parts<'_> {
     fn kept(conn: &Connection, unit: &str) -> Option<Kept> {
         let text = keep::Keep::on(conn).note_get(NOTE, unit).ok().flatten()?;
         let value: Value = serde_json::from_str(&text).ok()?;
@@ -107,7 +110,7 @@ impl Parts {
         }
     }
 
-    fn end_parts(state_dir: &StateDir, conn: &mut Connection) -> Vec<String> {
+    fn end_parts(&self, conn: &mut Connection) -> Vec<String> {
         let all = Pr::by_ticket(conn);
         let mut lines = Vec::new();
         for (ticket, repo, session) in Self::live_parts(conn) {
@@ -120,7 +123,7 @@ impl Parts {
             if why.is_empty() {
                 continue;
             }
-            if End::of(state_dir, &SessionHost::new(state_dir), &HostPrograms)
+            if End::of(self.state_dir, self.sessions, self.programs)
                 .close(conn, &session)
                 .is_ok()
             {
@@ -136,13 +139,14 @@ impl Parts {
     }
 
     fn begin_one(
-        state_dir: &StateDir,
+        &self,
         conn: &mut Connection,
         key: &str,
         repo: &str,
         change: &str,
         first: &Work,
     ) -> Option<String> {
+        let state_dir = self.state_dir;
         let unit = unit(key, repo);
         let before = Self::kept(conn, &unit);
         if before
@@ -177,7 +181,7 @@ impl Parts {
             short: false,
             pass: Pass::Full,
         };
-        match Launcher::of(state_dir, &SessionHost::new(state_dir), &HostPrograms).start(&job) {
+        match Launcher::of(state_dir, self.sessions, self.programs).start(&job) {
             Ok(launch::Started::Started(id)) => {
                 Self::keep_it(
                     conn,
@@ -196,7 +200,8 @@ impl Parts {
         }
     }
 
-    fn begin_parts(state_dir: &StateDir, conn: &mut Connection, data: &Value) -> Vec<String> {
+    fn begin_parts(&self, conn: &mut Connection, data: &Value) -> Vec<String> {
+        let state_dir = self.state_dir;
         let all = Pr::by_ticket(conn);
         let settings = Settings::of(state_dir);
         let mut lines = Vec::new();
@@ -220,15 +225,13 @@ impl Parts {
                 {
                     continue;
                 }
-                lines.extend(Self::begin_one(
-                    state_dir, conn, key, &repo, &change, &first,
-                ));
+                lines.extend(self.begin_one(conn, key, &repo, &change, &first));
             }
         }
         lines
     }
 
-    fn tell_parts(state_dir: &StateDir, conn: &mut Connection) -> Vec<String> {
+    fn tell_parts(&self, conn: &mut Connection) -> Vec<String> {
         let mut lines = Vec::new();
         for (ticket, repo, session) in Self::live_parts(conn) {
             let mut now = Self::kept(conn, &session.key).unwrap_or_default();
@@ -236,8 +239,8 @@ impl Parts {
             if now.built || !BUILDING.contains(&step.as_str()) {
                 continue;
             }
-            let text = Ticket::with_base_line(state_dir, conn, &session.key, BUILD_IT);
-            match Client::new(state_dir).send(&session.host, &text) {
+            let text = Ticket::with_base_line(self.state_dir, conn, &session.key, BUILD_IT);
+            match self.sessions.send(&session.host, &text) {
                 Ok(()) => {
                     now.built = true;
                     Self::keep_it(conn, &session.key, &now);
@@ -251,8 +254,8 @@ impl Parts {
         lines
     }
 
-    fn order(state_dir: &StateDir, conn: &mut Connection, ticket: &str) -> Vec<String> {
-        let Some(first) = Plan::of(state_dir, ticket).first else {
+    fn order(&self, conn: &mut Connection, ticket: &str) -> Vec<String> {
+        let Some(first) = Plan::of(self.state_dir, ticket).first else {
             return Vec::new();
         };
         let all = Pr::by_ticket(conn);
@@ -291,10 +294,10 @@ impl Parts {
             .any(|(unit, _)| unit != ticket && paths::ticket_of(unit) == ticket)
     }
 
-    pub fn follow(state_dir: &StateDir, conn: &mut Connection, data: &Value) -> Vec<String> {
-        let mut lines = Self::end_parts(state_dir, conn);
-        lines.extend(Self::begin_parts(state_dir, conn, data));
-        lines.extend(Self::tell_parts(state_dir, conn));
+    pub fn follow(&self, conn: &mut Connection, data: &Value) -> Vec<String> {
+        let mut lines = self.end_parts(conn);
+        lines.extend(self.begin_parts(conn, data));
+        lines.extend(self.tell_parts(conn));
         let tickets: BTreeSet<String> = keep::Keep::on(conn)
             .notes(NOTE)
             .unwrap_or_default()
@@ -302,8 +305,12 @@ impl Parts {
             .map(|(unit, _)| paths::ticket_of(&unit).to_string())
             .collect();
         for ticket in tickets {
-            lines.extend(Self::order(state_dir, conn, &ticket));
+            lines.extend(self.order(conn, &ticket));
         }
         lines
     }
 }
+
+#[cfg(test)]
+#[path = "tests/parts.rs"]
+mod tests;

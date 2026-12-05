@@ -1,4 +1,10 @@
-use super::names;
+use super::{names, Branches};
+use prw_core::branches::MockBranches;
+use prw_core::statedir::StateDir;
+use prw_core::store;
+use prw_core::GithubError;
+use prw_errors::Record;
+use serde_json::json;
 
 #[test]
 fn a_key_stands_alone_in_any_case() {
@@ -7,4 +13,116 @@ fn a_key_stands_alone_in_any_case() {
     assert!(!names("PRJ-120-void", "PRJ-12"));
     assert!(!names("XPRJ-12", "PRJ-12"));
     assert!(names("a-PRJ-120-PRJ-12", "PRJ-12"));
+}
+
+#[test]
+fn look_records_one_branch_error_keeps_old_branches_and_recovers_when_readable() {
+    let root = std::env::temp_dir().join(format!("prw-branches-look-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let dir = StateDir::new(&root);
+    std::fs::write(
+        dir.config(),
+        json!({
+            "repos": [
+                {"repo": "acme/orders", "name": "orders"},
+                {"repo": "acme/billing", "name": "billing"}
+            ]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let mut conn = store::open(&dir.db()).unwrap();
+    let data = json!({"rows": [{"key": "PRJ-12", "category": "new"}]});
+    prw_errors::Report::new(
+        "tickets:branches:orders",
+        "warning",
+        "orders: its branches on origin cannot be read",
+    )
+    .send(&dir)
+    .unwrap();
+
+    let mut ok_branches = MockBranches::new();
+    ok_branches.expect_branches().returning(|repo| {
+        Ok(if repo.name == "orders" {
+            vec!["feat/PRJ-12".into(), "feat/PRJ-120".into()]
+        } else {
+            vec!["main".into()]
+        })
+    });
+    let lines = Branches {
+        state_dir: &dir,
+        branches: Some(&ok_branches),
+    }
+    .look(&mut conn, &data);
+    assert!(lines.is_empty(), "{lines:?}");
+    assert_eq!(
+        Branches::kept_for(&conn, "PRJ-12"),
+        vec!["orders: feat/PRJ-12"]
+    );
+
+    let mut failing = MockBranches::new();
+    failing
+        .expect_branches()
+        .returning(|_| Err(GithubError::Gh("down".into())));
+    let lines = Branches {
+        state_dir: &dir,
+        branches: Some(&failing),
+    }
+    .look(&mut conn, &data);
+    assert!(
+        lines[0].contains("origin cannot be read for 2 repos"),
+        "{lines:?}"
+    );
+    assert_eq!(
+        Branches::kept_for(&conn, "PRJ-12"),
+        vec!["orders: feat/PRJ-12"],
+        "previous branches stay on failure"
+    );
+    assert_eq!(Record::list(&conn, false).unwrap().len(), 1);
+
+    let lines = Branches {
+        state_dir: &dir,
+        branches: Some(&ok_branches),
+    }
+    .look(&mut conn, &data);
+    assert!(lines.is_empty(), "{lines:?}");
+    assert_eq!(Record::list(&conn, false).unwrap().len(), 0);
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn naming_filters_branches_by_whole_key_and_fails_without_gh() {
+    let root = std::env::temp_dir().join(format!("prw-branches-name-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let dir = StateDir::new(&root);
+    std::fs::write(
+        dir.config(),
+        json!({"repos": [{"repo": "acme/orders", "name": "orders"}]}).to_string(),
+    )
+    .unwrap();
+
+    let mut mock = MockBranches::new();
+    mock.expect_branches_named()
+        .times(1)
+        .returning(|_, _| Ok(vec!["PRJ-12-work".into(), "PRJ-120-other".into()]));
+    let found = Branches {
+        state_dir: &dir,
+        branches: Some(&mock),
+    }
+    .naming("PRJ-12")
+    .unwrap();
+    assert_eq!(found, vec!["orders: PRJ-12-work"]);
+
+    assert!(Branches {
+        state_dir: &dir,
+        branches: None,
+    }
+    .naming("PRJ-12")
+    .is_err());
+
+    let _ = std::fs::remove_dir_all(root);
 }

@@ -104,14 +104,15 @@ impl Reopen<'_> {
             Some(work) => work,
             None => Work {
                 branch: branch.unwrap_or_default(),
-                ..Work::prepare(state_dir, conn, row)?
+                ..Work::prepare(state_dir, conn, run.git, run.branches, run.reads, row)?
             },
         };
         if work.branch.is_empty() {
             work.branch = Self::next_fix(key);
         }
         if work.folder.is_empty() {
-            work.folder = Work::checkout(state_dir, &work.repo, key)?.unwrap_or_default();
+            work.folder = Work::checkout(state_dir, run.git, run.branches, &work.repo, key)?
+                .unwrap_or_default();
         }
         work.keep(conn, key)?;
         let said = work.launch_plan(state_dir, run.sessions, run.programs, row, true)?;

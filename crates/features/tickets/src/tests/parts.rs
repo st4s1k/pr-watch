@@ -66,6 +66,8 @@ fn tell_parts_sends_build_it_once_when_the_ticket_is_building() {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        git: None,
+        branches: None,
     };
 
     let first = parts.tell_parts(&mut conn);
@@ -97,6 +99,8 @@ fn end_parts_closes_a_part_session_when_its_ticket_stopped() {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        git: None,
+        branches: None,
     };
 
     let lines = parts.end_parts(&mut conn);
@@ -111,6 +115,145 @@ fn end_parts_closes_a_part_session_when_its_ticket_stopped() {
             .unwrap()
             .state,
         "ended"
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn begin_parts_checks_out_second_repo_and_starts_its_part_session() {
+    use prw_core::branches::MockBranches;
+    use prw_core::git::MockGit;
+
+    let (path, dir, mut conn, _reg) = setup("begin", &["plan", "written"]);
+    let clone = dir.checkouts().join(".repos").join("payments");
+    std::fs::create_dir_all(clone.join(".git")).unwrap();
+    std::fs::write(
+        dir.config(),
+        json!({
+            "repos": [
+                {"repo": "acme/orders", "name": "orders"},
+                {"repo": "acme/payments", "name": "payments"}
+            ]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let work_dir = dir.ticket_work("PRJ-1");
+    std::fs::create_dir_all(&work_dir).unwrap();
+    std::fs::write(
+        work_dir.join("plan.md"),
+        "Repo: orders\nAlso in: payments: update webhook\n",
+    )
+    .unwrap();
+    Work {
+        repo: "orders".into(),
+        folder: path.join("orders").display().to_string(),
+        branch: String::new(),
+    }
+    .keep(&mut conn, "PRJ-1")
+    .unwrap();
+    let main_session = Record {
+        id: "PRJ-1-orders-plan".into(),
+        kind: Kind::Plan,
+        key: "PRJ-1".into(),
+        host: "PRJ-1-orders-plan".into(),
+        ..Record::default()
+    };
+    Record::claim(&mut conn, &main_session, false).unwrap();
+    let skill = dir.session_skills().join("skills/prw-pr-implement");
+    std::fs::create_dir_all(&skill).unwrap();
+    std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
+
+    let target = dir.ticket_worktree("payments", "PRJ-1");
+    let mut git = MockGit::new();
+    git.expect_fetch()
+        .times(1)
+        .with(eq(clone.clone()), eq(Vec::<String>::new()))
+        .returning(|_, _| Ok(()));
+    git.expect_default_branch().returning(|_| "main".into());
+    git.expect_prune_worktrees().return_const(());
+    git.expect_add_worktree()
+        .times(1)
+        .with(eq(clone), eq(target), eq("origin/main"))
+        .returning(|_, _, _| Ok(()));
+    let branches = MockBranches::new();
+    let mut sessions = MockSessions::new();
+    sessions
+        .expect_info()
+        .returning(|id| Err(ClientError::NotRunning(id.into())));
+    sessions
+        .expect_start()
+        .times(1)
+        .withf(|id, _job, _setup, command| {
+            id.contains("payments") && command.iter().any(|arg| arg.contains("update webhook"))
+        })
+        .returning(|_, _, _, _| Ok(()));
+    let mut programs = MockPrograms::new();
+    programs
+        .expect_find()
+        .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
+    programs
+        .expect_docker_prune()
+        .returning(|_| Ok(String::new()));
+
+    let data = json!({"rows": [{"key": "PRJ-1"}]});
+    let lines = Parts {
+        state_dir: &dir,
+        sessions: &sessions,
+        programs: &programs,
+        git: Some(&git),
+        branches: Some(&branches),
+    }
+    .begin_parts(&mut conn, &data);
+
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(lines[0].contains("change in payments"), "{lines:?}");
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn order_marks_second_pr_to_merge_after_the_first() {
+    use prw_core::keep;
+    use prw_pr::engine::PR;
+    use prw_pr::picture::Picture;
+
+    let (path, dir, mut conn, _reg) = setup(
+        "order",
+        &["plan", "written", "build_it", "test", "pr_opened"],
+    );
+    let work_dir = dir.ticket_work("PRJ-1");
+    std::fs::create_dir_all(&work_dir).unwrap();
+    std::fs::write(work_dir.join("plan.md"), "Merges first: orders\n").unwrap();
+    for (key, ticket) in [("orders#167", "PRJ-1"), ("ops#168", "PRJ-1")] {
+        let pic = Picture {
+            key: key.into(),
+            mine: true,
+            ticket: ticket.into(),
+            ..Picture::default()
+        };
+        keep::Keep::on(&conn)
+            .put_picture(PR, key, 1_000_000, &serde_json::to_string(&pic).unwrap())
+            .unwrap();
+    }
+    let sessions = MockSessions::new();
+    let programs = MockPrograms::new();
+    let parts = Parts {
+        state_dir: &dir,
+        sessions: &sessions,
+        programs: &programs,
+        git: None,
+        branches: None,
+    };
+    let lines = parts.order(&mut conn, "PRJ-1");
+    assert_eq!(lines, vec!["ops#168: merges after orders#167"]);
+    assert_eq!(
+        keep::Keep::on(&conn)
+            .note_get("after", "ops#168")
+            .unwrap()
+            .as_deref(),
+        Some("orders#167")
     );
     drop(conn);
     let _ = std::fs::remove_dir_all(path);

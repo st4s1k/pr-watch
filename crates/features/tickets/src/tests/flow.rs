@@ -281,6 +281,9 @@ mod reads {
             state_dir: &state_dir,
             sessions: &sessions,
             programs: &programs,
+            git: None,
+            branches: None,
+            reads: None,
             reg: &reg,
             now: 1_000_000,
         };
@@ -394,6 +397,9 @@ mod reads {
             state_dir: &state_dir,
             sessions: &sessions,
             programs: &programs,
+            git: None,
+            branches: None,
+            reads: None,
             reg: &reg,
             now: 1_000_010,
         };

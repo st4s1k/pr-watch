@@ -70,6 +70,9 @@ fn start_claims_the_ticket_and_opens_your_session_once() {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        git: None,
+        branches: None,
+        reads: None,
     }
     .start(&reg, &mut conn, "PRJ-1", 1_000_000)
     .unwrap();
@@ -95,6 +98,9 @@ fn a_failed_open_unclaims_the_ticket_it_claimed() {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        git: None,
+        branches: None,
+        reads: None,
     }
     .start(&reg, &mut conn, "PRJ-1", 1_000_000)
     .unwrap_err()

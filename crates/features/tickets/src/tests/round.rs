@@ -95,6 +95,9 @@ fn a_round_shows_as_questions_and_goes_to_the_session_as_one_message() {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        git: None,
+        branches: None,
+        reads: None,
     };
 
     let shown = Round::shown(&conn, KEY).unwrap();
@@ -178,6 +181,9 @@ fn a_refused_send_keeps_the_last_answer_unkept_so_the_next_press_sends_again() {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        git: None,
+        branches: None,
+        reads: None,
     };
 
     Round::press(

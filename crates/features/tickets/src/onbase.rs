@@ -1,11 +1,10 @@
 use std::path::Path;
 
-use prw_core::git::{self, Git};
-use prw_core::gitcli::GitCli;
+use prw_core::git::{self, Files, Git};
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::{keep, log, paths};
+use prw_core::{keep, log, paths, GitError};
 use prw_sessions::now::Transcript;
 use prw_sessions::record::Record;
 use prw_usage::units;
@@ -82,7 +81,14 @@ impl OnBase {
         kept.join(" ").trim().trim_end_matches('.').to_string()
     }
 
-    pub fn put(work: &Work, conn: &mut Connection, key: &str, base: &str, carry: bool) -> OnBase {
+    pub fn put(
+        work: &Work,
+        conn: &mut Connection,
+        git: Option<&dyn Git>,
+        key: &str,
+        base: &str,
+        carry: bool,
+    ) -> OnBase {
         if work.folder.is_empty() {
             return OnBase::Stayed;
         }
@@ -90,6 +96,7 @@ impl OnBase {
         let said = keep::Keep::on(conn).note_get(NOTE, key).ok().flatten();
         let tried = Try {
             folder: Path::new(&work.folder),
+            git,
             target: &target,
             carry,
         }
@@ -119,10 +126,15 @@ impl OnBase {
         answer
     }
 
-    pub fn start_line(state_dir: &StateDir, conn: &mut Connection, key: &str) -> Option<String> {
+    pub fn start_line(
+        state_dir: &StateDir,
+        conn: &mut Connection,
+        git: Option<&dyn Git>,
+        key: &str,
+    ) -> Option<String> {
         let base = FirstPr::base_named(state_dir, key)?;
         let here = Work::of(conn, key)?;
-        Some(OnBase::put(&here, conn, key, &base, false))
+        Some(OnBase::put(&here, conn, git, key, &base, false))
             .filter(|answer| matches!(answer, OnBase::NotMoved { .. }))
             .and_then(|answer| answer.line())
     }
@@ -154,7 +166,8 @@ impl OnBase {
             ) else {
                 continue;
             };
-            let Some(line) = OnBase::put(&here, conn, &session.key, &base, true).line() else {
+            let Some(line) = OnBase::put(&here, conn, run.git, &session.key, &base, true).line()
+            else {
                 continue;
             };
             let _ = run.tell_session(conn, &session, &line);
@@ -166,6 +179,7 @@ impl OnBase {
 
 struct Try<'a> {
     folder: &'a Path,
+    git: Option<&'a dyn Git>,
     target: &'a str,
     carry: bool,
 }
@@ -174,65 +188,60 @@ type Tried = Result<OnBase, (String, String)>;
 
 impl Try<'_> {
     fn run(&self) -> Tried {
-        let git = GitCli::find().map_err(|why| fail(&why.to_string()))?;
+        let git = self.git.ok_or_else(|| fail(&GitError::NoGit.to_string()))?;
         let marked = if self.carry {
-            let run = |args: &[&str]| git.run(self.folder, args).map_err(git::said);
-            run(&["diff", "--name-only", "--diff-filter=A"]).unwrap_or_default()
+            git.intent_to_add(self.folder).unwrap_or_default()
         } else {
-            String::new()
+            Vec::new()
         };
-        let marked: Vec<&str> = marked.lines().filter(|path| !path.is_empty()).collect();
         if !marked.is_empty() {
-            let mut args = vec!["rm", "--cached", "--quiet", "--"];
-            args.extend(&marked);
-            git.run(self.folder, &args)
+            git.unstage_paths(self.folder, &marked)
                 .map_err(|said| fail(&git::said(said)))?;
         }
-        let tried = self.move_onto(&git);
+        let tried = self.move_onto(git);
         if !marked.is_empty() {
-            let mut args = vec!["add", "-N", "--"];
-            args.extend(&marked);
-            let _ = git.run(self.folder, &args);
+            let _ = git.add_intent(self.folder, &marked);
         }
         tried
     }
 
-    fn move_onto(&self, git: &GitCli) -> Tried {
-        let run = |args: &[&str]| git.run(self.folder, args).map_err(git::said);
+    fn move_onto(&self, git: &dyn Git) -> Tried {
         let base = self.target.strip_prefix("origin/").unwrap_or(self.target);
-        run(&["fetch", "--quiet", "--prune", "origin"])
-            .map_err(|said| fail(&format!("The fetch failed. {said}")))?;
-        let sha = run(&["rev-parse", "--verify", "--quiet", self.target])
-            .map_err(|_| fail(&format!("{base} is not a branch on origin")))?;
-        let head = run(&["rev-parse", "HEAD"]).map_err(|said| fail(&said))?;
-        if run(&["merge-base", "--is-ancestor", self.target, "HEAD"]).is_ok() {
+        git.fetch_prune(self.folder)
+            .map_err(|said| fail(&format!("The fetch failed. {}", git::said(said))))?;
+        let sha = git
+            .resolve(self.folder, self.target)
+            .ok_or_else(|| fail(&format!("{base} is not a branch on origin")))?;
+        let head = git
+            .head(self.folder)
+            .map_err(|said| fail(&git::said(said)))?;
+        if git.is_ancestor(self.folder, self.target, "HEAD") {
             return Ok(OnBase::Stayed);
         }
         let not_moved = |why: String| Err((sha.clone(), why));
         if git.rebasing(self.folder) {
             return not_moved("A rebase is open in it. Finish it or abort it".into());
         }
-        let dirty = !run(&["status", "--porcelain", "--untracked-files=no"])
-            .map_err(|said| fail(&said))?
+        let dirty = !git
+            .files(self.folder, Files::Tracked)
+            .map_err(|said| fail(&git::said(said)))?
             .is_empty();
         if dirty && !self.carry {
             return not_moved("It has a change that is not committed".into());
         }
-        let ahead = run(&["cherry", self.target, "HEAD"])
-            .map_err(|said| fail(&said))?
-            .lines()
-            .any(|line| line.starts_with('+'));
-        if let Err(why) = self.shift(&run, &head, ahead, dirty) {
+        let ahead = git
+            .cherry_ahead(self.folder, self.target)
+            .map_err(|said| fail(&git::said(said)))?;
+        if let Err(why) = self.shift(git, &head, ahead, dirty) {
             return not_moved(why.to_string());
         }
-        let short = run(&["rev-parse", "--short", &sha]).unwrap_or(sha.clone());
-        let range = format!("{}..HEAD", self.target);
-        let commits = run(&["rev-list", "--count", &range])
-            .ok()
-            .and_then(|count| count.parse().ok())
-            .unwrap_or(0);
-        let staged = run(&["status", "--porcelain", "--untracked-files=no"])
-            .is_ok_and(|out| !out.is_empty());
+        let short = git
+            .short_sha(self.folder, &sha)
+            .unwrap_or_else(|_| sha.clone());
+        let commits = git.count(self.folder, self.target, "HEAD").unwrap_or(0) as usize;
+        let staged = git
+            .files(self.folder, Files::Tracked)
+            .is_ok_and(|files| !files.is_empty());
         Ok(OnBase::Moved {
             base: base.into(),
             short,
@@ -243,51 +252,51 @@ impl Try<'_> {
 
     fn shift(
         &self,
-        run: &dyn Fn(&[&str]) -> Result<String, String>,
+        git: &dyn Git,
         head: &str,
         ahead: bool,
         dirty: bool,
     ) -> Result<(), crate::Error> {
         let target = self.target;
         if dirty {
-            run(&["stash", "push", "--quiet"]).map_err(crate::Error::Refused)?;
+            git.stash_tracked(self.folder)
+                .map_err(|said| crate::Error::Refused(git::said(said)))?;
         }
         let moved = if ahead {
-            run(&["rebase", "--quiet", target])
-                .map(|_| ())
-                .map_err(|said| {
-                    let stopped = run(&["rev-parse", "--short", "REBASE_HEAD"])
-                        .or_else(|_| run(&["rev-parse", "--short", head]))
-                        .unwrap_or_default();
-                    let _ = run(&["rebase", "--abort"]);
-                    if dirty {
-                        let _ = run(&["stash", "pop", "--quiet", "--index"]);
-                    }
-                    crate::Error::Refused(format!(
-                        "Its commit {stopped} does not fit on {target}: {said}"
-                    ))
-                })
+            git.rebase_onto(self.folder, target, None).map_err(|said| {
+                let stopped = git
+                    .short_sha(self.folder, "REBASE_HEAD")
+                    .or_else(|_| git.short_sha(self.folder, head))
+                    .unwrap_or_default();
+                let _ = git.rebase_abort(self.folder);
+                if dirty {
+                    let _ = git.stash_pop_index(self.folder);
+                }
+                crate::Error::Refused(format!(
+                    "Its commit {stopped} does not fit on {target}: {}",
+                    git::said(said)
+                ))
+            })
         } else {
-            run(&["checkout", "--quiet", "--detach", target])
-                .map(|_| ())
-                .map_err(|said| {
-                    if dirty {
-                        let _ = run(&["stash", "pop", "--quiet", "--index"]);
-                    }
-                    crate::Error::Refused(said)
-                })
+            git.detach(self.folder, target).map_err(|said| {
+                if dirty {
+                    let _ = git.stash_pop_index(self.folder);
+                }
+                crate::Error::Refused(git::said(said))
+            })
         };
         moved?;
         let popped = if dirty {
-            run(&["stash", "pop", "--quiet", "--index"])
+            git.stash_pop_index(self.folder)
         } else {
-            Ok(String::new())
+            Ok(())
         };
         if let Err(said) = popped {
-            let _ = run(&["reset", "--quiet", "--hard", head]);
-            let _ = run(&["stash", "pop", "--quiet", "--index"]);
+            let _ = git.reset_hard_to(self.folder, head);
+            let _ = git.stash_pop_index(self.folder);
             return Err(crate::Error::Refused(format!(
-                "Its change does not fit on {target}. {said}"
+                "Its change does not fit on {target}. {}",
+                git::said(said)
             )));
         }
         Ok(())

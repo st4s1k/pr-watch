@@ -1,12 +1,17 @@
 use prw_core::action::{Parsed, Ticket, TicketButton, Word};
+use prw_core::branches::Branches;
 use prw_core::caller::Caller;
 use prw_core::chat::Chat;
 use prw_core::claim::Holder;
 use prw_core::computer::Computer;
+use prw_core::git::Git;
+use prw_core::gitcli::GitCli;
+use prw_core::github::Github;
 use prw_core::jira::Jira;
 use prw_core::jirarest::JiraRest;
 use prw_core::log::{self, Logs};
 use prw_core::programs::HostPrograms;
+use prw_core::prreads::PrReads;
 use prw_core::session::sessionhost::SessionHost;
 use prw_core::wire::{self, refused, usage, Args, Failure, Reply};
 use prw_core::{clock, store};
@@ -79,15 +84,26 @@ impl TicketWords<'_> {
             .map_or(Ok(()), |line| Err(Failure { code: 3, line }))
         };
         let sessions = SessionHost::new(state_dir);
+        let git = GitCli::find().ok();
+        let github = Github::find().ok();
+        let git = git.as_ref().map(|git| git as &dyn Git);
+        let branches = github.as_ref().map(|gh| gh as &dyn Branches);
+        let reads = github.as_ref().map(|gh| gh as &dyn PrReads);
         let run = TicketRun {
             state_dir,
             sessions: &sessions,
             programs: &HostPrograms,
+            git,
+            branches,
+            reads,
         };
         let claims = prw_tickets::Claims {
             state_dir,
             sessions: &sessions,
             programs: &HostPrograms,
+            git,
+            branches,
+            reads,
         };
         let line = match said {
             Ticket::Claim(key) => {
@@ -112,6 +128,8 @@ impl TicketWords<'_> {
                     title: given("--title"),
                     message_file: given("--message-file"),
                     body_file: given("--body-file"),
+                    git,
+                    branches,
                 };
                 first.open(state_dir, registry, &mut conn, key, &me, now)
             }
@@ -163,6 +181,8 @@ impl TicketWords<'_> {
                 state_dir,
                 sessions: &sessions,
                 programs: &HostPrograms,
+                git,
+                branches,
             }
             .run(&mut conn, key, name, &Restart::Detached),
             Ticket::Needed(key) => prw_tickets::Words { session: &me, key }.ticket_needed(
@@ -208,10 +228,15 @@ impl TicketWords<'_> {
         let key = button.key();
         let mut conn = self.app.open()?;
         let sessions = SessionHost::new(self.app.state_dir());
+        let git = GitCli::find().ok();
+        let github = Github::find().ok();
         let press = Press {
             state_dir: self.app.state_dir(),
             sessions: &sessions,
             programs: &HostPrograms,
+            git: git.as_ref().map(|git| git as &dyn Git),
+            branches: github.as_ref().map(|gh| gh as &dyn Branches),
+            reads: github.as_ref().map(|gh| gh as &dyn PrReads),
             reg: self.app.registry(),
             now: clock::now(),
         };

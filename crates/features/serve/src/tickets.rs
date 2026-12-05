@@ -5,11 +5,16 @@ use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use prw_core::action::{TicketButton, TicketWord};
+use prw_core::branches::Branches;
 use prw_core::clock;
+use prw_core::git::Git;
+use prw_core::gitcli::GitCli;
+use prw_core::github::Github;
 use prw_core::jira::Jira;
 use prw_core::jirarest::JiraRest;
 use prw_core::power::Power;
 use prw_core::programs::HostPrograms;
+use prw_core::prreads::PrReads;
 use prw_core::session::sessionhost::SessionHost;
 use serde_json::{json, Value};
 
@@ -139,6 +144,9 @@ impl TicketRoutes {
                     state_dir: &shared.state_dir,
                     sessions: &sessions,
                     programs: &HostPrograms,
+                    git: None,
+                    branches: None,
+                    reads: None,
                     now: clock::now(),
                 };
                 if at_once {
@@ -215,11 +223,16 @@ impl TicketRoutes {
                 let jira = Jira::open(&shared.state_dir);
                 let jira = jira.as_ref().map(|jira| jira as &dyn JiraRest);
                 let sessions = SessionHost::new(&shared.state_dir);
+                let git = GitCli::find().ok();
+                let github = Github::find().ok();
                 let outcome = shared.with_db(|conn| {
                     prw_tickets::Press {
                         state_dir: &shared.state_dir,
                         sessions: &sessions,
                         programs: &HostPrograms,
+                        git: git.as_ref().map(|git| git as &dyn Git),
+                        branches: github.as_ref().map(|gh| gh as &dyn Branches),
+                        reads: github.as_ref().map(|gh| gh as &dyn PrReads),
                         reg: &shared.registry,
                         now: clock::now(),
                     }

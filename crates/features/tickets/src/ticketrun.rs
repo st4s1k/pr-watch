@@ -1,15 +1,16 @@
 use std::path::{Path, PathBuf};
 
+use prw_core::branches::Branches;
 use prw_core::git::Git;
-use prw_core::gitcli::GitCli;
-use prw_core::log;
 use prw_core::programs::Programs;
+use prw_core::prreads::PrReads;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::story::Story;
 use prw_core::table::{Registry, Who};
+use prw_core::{log, GitError};
 use prw_sessions::end::End;
 use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::{Job, Pass};
@@ -34,6 +35,9 @@ pub struct TicketRun<'a> {
     pub state_dir: &'a StateDir,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
+    pub git: Option<&'a dyn Git>,
+    pub branches: Option<&'a dyn Branches>,
+    pub reads: Option<&'a dyn PrReads>,
 }
 
 impl TicketRun<'_> {
@@ -96,11 +100,11 @@ impl TicketRun<'_> {
             return Err(Error::Refused(format!("{key} is not yours in Jira")));
         }
         if who == Who::You && row["category"] == read::PROGRESS {
-            if let Some(line) = ticket.on_origin(state_dir)? {
+            if let Some(line) = ticket.on_origin(state_dir, self.branches)? {
                 return Err(Error::Refused(line));
             }
         }
-        let work = Work::prepare(state_dir, conn, row)?;
+        let work = Work::prepare(state_dir, conn, self.git, self.branches, self.reads, row)?;
         ticket.move_as((conn, reg), (StepEvent::Read, who), pinned, now)?;
         work.keep(conn, key)?;
         Left::keep_sprint(conn, row);
@@ -127,7 +131,7 @@ impl TicketRun<'_> {
         if !ticket.sessions(conn).is_empty() {
             return Ok(format!("{key}: a session works on it"));
         }
-        if let Some(line) = ticket.on_it(state_dir, conn)? {
+        if let Some(line) = ticket.on_it(state_dir, conn, self.branches)? {
             return Err(Error::Refused(line));
         }
         if let Some(session) = ticket.last_session(conn) {
@@ -147,7 +151,14 @@ impl TicketRun<'_> {
         if let Some(work) = Work::of(conn, key) {
             return Ok(work);
         }
-        let work = Work::prepare(self.state_dir, conn, row)?;
+        let work = Work::prepare(
+            self.state_dir,
+            conn,
+            self.git,
+            self.branches,
+            self.reads,
+            row,
+        )?;
         work.keep(conn, key)?;
         Left::keep_sprint(conn, row);
         Ok(work)
@@ -174,20 +185,13 @@ impl TicketRun<'_> {
     ) -> Result<(), Error> {
         let state_dir = self.state_dir;
         let launcher = Launcher::of(state_dir, self.sessions, self.programs);
+        let git = self.git.ok_or(&GitError::NoGit);
         if session.has_conversation(Path::new(&session.folder)) {
             if session.kind == Kind::Build && ticket.is_working() {
-                let text = Ticket::with_base_line(state_dir, conn, &session.key, text);
-                return Ok(session.go_on(
-                    &launcher,
-                    GitCli::find().as_ref().map(|git| git as &dyn Git),
-                    &text,
-                )?);
+                let text = Ticket::with_base_line(state_dir, conn, self.git, &session.key, text);
+                return Ok(session.go_on(&launcher, git, &text)?);
             }
-            Ok(session.go_on(
-                &launcher,
-                GitCli::find().as_ref().map(|git| git as &dyn Git),
-                text,
-            )?)
+            Ok(session.go_on(&launcher, git, text)?)
         } else {
             self.fresh_plan(conn, ticket.key()).map(drop)
         }
@@ -228,7 +232,7 @@ impl TicketRun<'_> {
         let ticket = Ticket::of(conn, key);
         let pinned = ticket.pinned(version)?;
         let session = ticket.last_session(conn);
-        if let Some(line) = ticket.on_it(self.state_dir, conn)? {
+        if let Some(line) = ticket.on_it(self.state_dir, conn, self.branches)? {
             return Err(Error::Refused(line));
         }
         ticket.move_as((conn, reg), (StepEvent::Resume, Who::You), pinned, now)?;
@@ -255,6 +259,7 @@ impl TicketRun<'_> {
         let input = Ticket::with_base_line(
             state_dir,
             conn,
+            self.git,
             key,
             "Build it: your user said yes to the plan. Go on with the build, as the prw:prw-pr-implement skill says.",
         );
@@ -337,7 +342,7 @@ impl TicketRun<'_> {
         } else {
             session.go_on(
                 &Launcher::of(self.state_dir, self.sessions, self.programs),
-                GitCli::find().as_ref().map(|git| git as &dyn Git),
+                self.git.ok_or(&GitError::NoGit),
                 text,
             )?;
         }

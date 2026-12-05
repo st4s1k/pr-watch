@@ -1,6 +1,8 @@
 use std::collections::BTreeSet;
 
+use prw_core::branches::Branches;
 use prw_core::config::Settings;
+use prw_core::git::Git;
 use prw_core::programs::Programs;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
@@ -60,6 +62,8 @@ pub struct Parts<'a> {
     pub state_dir: &'a StateDir,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
+    pub git: Option<&'a dyn Git>,
+    pub branches: Option<&'a dyn Branches>,
 }
 
 impl Parts<'_> {
@@ -155,7 +159,7 @@ impl Parts<'_> {
         {
             return None;
         }
-        let folder = match Work::checkout(state_dir, repo, key) {
+        let folder = match Work::checkout(state_dir, self.git, self.branches, repo, key) {
             Ok(Some(folder)) => folder,
             Ok(None) => return None,
             Err(why) => return Some(format!("{key}: its part in {repo} did not start: {why}")),
@@ -239,7 +243,8 @@ impl Parts<'_> {
             if now.built || !BUILDING.contains(&step.as_str()) {
                 continue;
             }
-            let text = Ticket::with_base_line(self.state_dir, conn, &session.key, BUILD_IT);
+            let text =
+                Ticket::with_base_line(self.state_dir, conn, self.git, &session.key, BUILD_IT);
             match self.sessions.send(&session.host, &text) {
                 Ok(()) => {
                     now.built = true;

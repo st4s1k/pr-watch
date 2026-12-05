@@ -67,7 +67,7 @@ impl GitCli {
         Ok(GitCli { program })
     }
 
-    pub fn run(&self, dir: &Path, args: &[&str]) -> Result<String, Failed> {
+    fn run(&self, dir: &Path, args: &[&str]) -> Result<String, Failed> {
         self.run_env(dir, args, &[])
     }
 
@@ -825,6 +825,68 @@ impl Git for GitCli {
     fn object_kind(&self, dir: &Path, object: &str) -> Result<String, Failed> {
         let (_, out) = self.read(dir, &["cat-file", "-t", object], &[])?;
         Ok(out.trim().to_string())
+    }
+
+    fn fetch_prune(&self, dir: &Path) -> Result<(), Failed> {
+        self.done(dir, &["fetch", "--quiet", "--prune", "origin"])
+    }
+
+    fn stash_tracked(&self, dir: &Path) -> Result<(), Failed> {
+        self.done(dir, &["stash", "push", "--quiet"])
+    }
+
+    fn checkout_branch(&self, dir: &Path, branch: &str, target: &str) -> Result<(), Failed> {
+        self.done(
+            dir,
+            &["checkout", "--quiet", "--no-track", "-B", branch, target],
+        )
+    }
+
+    fn commit_file(&self, dir: &Path, message: &Path) -> Result<(), Failed> {
+        let message = message.to_string_lossy();
+        self.done(dir, &["commit", "--quiet", "-F", &message])
+    }
+
+    fn push_branch(&self, dir: &Path, branch: &str) -> Result<(), Failed> {
+        let target = format!("{branch}:{branch}");
+        self.done(dir, &["push", "--quiet", "-u", "origin", &target])
+    }
+
+    fn intent_to_add(&self, dir: &Path) -> Result<Vec<String>, Failed> {
+        self.lines(dir, &["diff", "--name-only", "--diff-filter=A"])
+    }
+
+    fn unstage_paths(&self, dir: &Path, paths: &[String]) -> Result<(), Failed> {
+        if paths.is_empty() {
+            return Ok(());
+        }
+        let mut args = vec!["rm", "--cached", "--quiet", "--"];
+        args.extend(paths.iter().map(String::as_str));
+        self.done(dir, &args)
+    }
+
+    fn add_intent(&self, dir: &Path, paths: &[String]) -> Result<(), Failed> {
+        if paths.is_empty() {
+            return Ok(());
+        }
+        let mut args = vec!["add", "-N", "--"];
+        args.extend(paths.iter().map(String::as_str));
+        self.done(dir, &args)
+    }
+
+    fn short_sha(&self, dir: &Path, rev: &str) -> Result<String, Failed> {
+        self.run(dir, &["rev-parse", "--short", rev])
+    }
+
+    fn reset_hard_to(&self, dir: &Path, rev: &str) -> Result<(), Failed> {
+        self.done(dir, &["reset", "--quiet", "--hard", rev])
+    }
+
+    fn cherry_ahead(&self, dir: &Path, upstream: &str) -> Result<bool, Failed> {
+        Ok(self
+            .lines(dir, &["cherry", upstream, "HEAD"])?
+            .iter()
+            .any(|line| line.starts_with('+')))
     }
 }
 

@@ -1,7 +1,9 @@
 use std::collections::HashMap;
 
+use prw_core::branches::Branches as CoreBranches;
 use prw_core::config::Settings;
 use prw_core::door::{self, Advance, Kept, Machine, Moved, Refused};
+use prw_core::git::Git;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -253,9 +255,18 @@ impl Ticket {
             .unwrap_or(true)
     }
 
-    pub(crate) fn on_origin(&self, state_dir: &StateDir) -> Result<Option<String>, Error> {
+    pub(crate) fn on_origin(
+        &self,
+        state_dir: &StateDir,
+        branches: Option<&dyn CoreBranches>,
+    ) -> Result<Option<String>, Error> {
         let key = self.key();
-        let found = Branches { state_dir }.naming(key).map_err(|why| {
+        let found = Branches {
+            state_dir,
+            branches,
+        }
+        .naming(key)
+        .map_err(|why| {
             Error::Refused(format!(
                 "{key}: its branches on origin cannot be read: {why}"
             ))
@@ -301,6 +312,7 @@ impl Ticket {
         &self,
         state_dir: &StateDir,
         conn: &Connection,
+        branches: Option<&dyn CoreBranches>,
         own_pr_counts: bool,
     ) -> Result<Option<String>, Error> {
         let key = self.key();
@@ -315,13 +327,18 @@ impl Ticket {
         if Pr::by_ticket(conn).contains_key(key) || !(Button { conn, key }).no_session() {
             return Ok(None);
         }
-        self.on_origin(state_dir)
+        self.on_origin(state_dir, branches)
     }
 
-    pub fn on_it(&self, state_dir: &StateDir, conn: &Connection) -> Result<Option<String>, Error> {
+    pub fn on_it(
+        &self,
+        state_dir: &StateDir,
+        conn: &Connection,
+        branches: Option<&dyn CoreBranches>,
+    ) -> Result<Option<String>, Error> {
         match Claims::held(conn, self.key()) {
             Some(line) => Ok(Some(line)),
-            None => self.found(state_dir, conn, true),
+            None => self.found(state_dir, conn, branches, true),
         }
     }
 
@@ -362,10 +379,11 @@ impl Ticket {
     pub(crate) fn with_base_line(
         state_dir: &StateDir,
         conn: &mut Connection,
+        git: Option<&dyn Git>,
         key: &str,
         text: &str,
     ) -> String {
-        match OnBase::start_line(state_dir, conn, key) {
+        match OnBase::start_line(state_dir, conn, git, key) {
             Some(line) => format!("{text}\n{line}"),
             None => text.to_string(),
         }

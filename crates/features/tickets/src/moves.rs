@@ -485,7 +485,7 @@ impl Moves<'_> {
         };
         let flag = |state: &str, target: &str, said: &str| json!({"issue": issue, "point": point, "target": target, "state": state, "said": said, "url": "", "note": false, "from": "", "error": false, "at": now});
         let waiting = if *point == "story" {
-            Wait::of(state_dir, conn, round.read, issue, now)
+            Wait::of(state_dir, conn, check.claims.reads, round.read, issue, now)
         } else {
             None
         };

@@ -129,3 +129,7 @@ impl AutoFix<'_> {
         lines
     }
 }
+
+#[cfg(test)]
+#[path = "tests/autofix.rs"]
+mod tests;

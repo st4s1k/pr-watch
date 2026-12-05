@@ -105,6 +105,9 @@ impl Words<'_> {
             state_dir: run.state_dir,
             sessions: run.sessions,
             programs: run.programs,
+            git: run.git,
+            branches: run.branches,
+            reads: run.reads,
         }
         .own(reg, conn, key, by, &yours, now)
         .unwrap_or_else(|refused| refused.to_string());

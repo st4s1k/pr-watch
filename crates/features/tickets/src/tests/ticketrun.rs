@@ -112,6 +112,9 @@ fn the_merge_tells_the_running_session_to_finish_once() {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        git: None,
+        branches: None,
+        reads: None,
         reg: &reg,
         now: T0 + 120,
     };
@@ -125,6 +128,9 @@ fn the_merge_tells_the_running_session_to_finish_once() {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        git: None,
+        branches: None,
+        reads: None,
     };
     crate::words::Words {
         session: "x",
@@ -149,6 +155,9 @@ fn with_finish_in_jira_off_the_merge_tells_no_session() {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        git: None,
+        branches: None,
+        reads: None,
         reg: &reg,
         now: T0 + 120,
     };
@@ -194,6 +203,9 @@ fn a_message_pr_watch_sends_the_session_carries_the_lines_under_it() {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        git: None,
+        branches: None,
+        reads: None,
     };
 
     run.tell(
@@ -202,6 +214,353 @@ fn a_message_pr_watch_sends_the_session_carries_the_lines_under_it() {
         "Your task still has open items: the plan. Continue with them.",
     )
     .unwrap();
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn resume_fetches_origin_in_the_tickets_folder_before_its_session_goes_on() {
+    use prw_core::git::MockGit;
+    use prw_core::session::ClientError;
+
+    let path = std::env::temp_dir().join(format!("prw-ticketrun-fetch-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&path);
+    std::env::set_var("CLAUDE_CONFIG_DIR", path.join("claude"));
+    let folder = path.join("checkout");
+    std::fs::create_dir_all(&folder).unwrap();
+    let project_name: String = folder
+        .to_string_lossy()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect();
+    let project = path.join("claude/projects").join(project_name);
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::write(project.join("claude-fetch-1.jsonl"), "{}\n").unwrap();
+    let dir = StateDir::new(&path);
+    let skill = dir.session_skills().join("skills/prw-pr-implement");
+    std::fs::create_dir_all(&skill).unwrap();
+    std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
+    let mut conn = store::open(&dir.db()).unwrap();
+    let mut reg = Registry::default();
+    reg.add(table_of::<Step>());
+    for (event, by) in [("read", "you"), ("stop", "you")] {
+        Call {
+            tbl: TABLE,
+            key: "PRJ-88",
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut conn, &reg, T0)
+        .unwrap();
+    }
+    let record = Record {
+        id: "PRJ-88-orders-plan".into(),
+        kind: Kind::Plan,
+        key: "PRJ-88".into(),
+        host: "PRJ-88-orders-plan".into(),
+        folder: folder.display().to_string(),
+        claude: "claude-fetch-1".into(),
+        state: "ended".into(),
+        ..Record::default()
+    };
+    Record::claim(&mut conn, &record, false).unwrap();
+    conn.execute(
+        "UPDATE sessions SET state = 'ended' WHERE id = ?1",
+        ["PRJ-88-orders-plan"],
+    )
+    .unwrap();
+
+    let mut git = MockGit::new();
+    git.expect_fetch()
+        .times(1)
+        .with(eq(folder.clone()), eq(Vec::<String>::new()))
+        .returning(|_, _| Ok(()));
+    let mut sessions = MockSessions::new();
+    sessions
+        .expect_info()
+        .returning(|id| Err(ClientError::NotRunning(id.into())));
+    sessions
+        .expect_start()
+        .times(1)
+        .returning(|_, _, _, _| Ok(()));
+    let mut programs = MockPrograms::new();
+    programs
+        .expect_find()
+        .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
+    programs
+        .expect_docker_prune()
+        .returning(|_| Ok(String::new()));
+    let branches = prw_core::branches::MockBranches::new();
+
+    let run = TicketRun {
+        state_dir: &dir,
+        sessions: &sessions,
+        programs: &programs,
+        git: Some(&git),
+        branches: Some(&branches),
+        reads: None,
+    };
+    let said = run
+        .resume(&reg, &mut conn, "PRJ-88", &Value::Null, T0 + 10)
+        .unwrap();
+    assert!(
+        said.contains("resumed, session PRJ-88-orders-plan goes on"),
+        "{said}"
+    );
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn resume_on_a_stopped_ticket_with_an_open_pr_refuses_and_starts_no_session() {
+    let path = std::env::temp_dir().join(format!("prw-ticketrun-openpr-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&path);
+    std::fs::create_dir_all(&path).unwrap();
+    let dir = StateDir::new(&path);
+    let mut conn = store::open(&dir.db()).unwrap();
+    let mut reg = Registry::default();
+    crate::register(&mut reg);
+    for (event, by) in [("read", "you"), ("stop", "you")] {
+        Call {
+            tbl: TABLE,
+            key: "PRJ-2121",
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut conn, &reg, T0)
+        .unwrap();
+    }
+    let picture = Picture {
+        mine: true,
+        ticket: "PRJ-2121".into(),
+        ..Picture::default()
+    };
+    keep::Keep::on(&conn)
+        .put_picture(
+            PR,
+            "orders#138",
+            T0,
+            &serde_json::to_string(&picture).unwrap(),
+        )
+        .unwrap();
+
+    let mut sessions = MockSessions::new();
+    sessions.expect_start().times(0);
+    let programs = MockPrograms::new();
+    let run = TicketRun {
+        state_dir: &dir,
+        sessions: &sessions,
+        programs: &programs,
+        git: None,
+        branches: None,
+        reads: None,
+    };
+
+    let err = run
+        .resume(&reg, &mut conn, "PRJ-2121", &Value::Null, T0 + 10)
+        .unwrap_err();
+    assert!(
+        err.to_string().contains("on it by hand: orders #138"),
+        "{err}"
+    );
+    assert_eq!(Ticket::of(&conn, "PRJ-2121").kept_state(), Some("stopped"));
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn resume_on_a_stopped_ticket_with_no_conversation_starts_fresh_on_the_same_record() {
+    use prw_core::branches::MockBranches;
+    use prw_core::git::MockGit;
+    use prw_core::session::ClientError;
+
+    let path = std::env::temp_dir().join(format!("prw-ticketrun-fresh-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&path);
+    let folder = path.join("checkout");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::env::set_var("HOME", &path);
+    std::env::set_var("CLAUDE_CONFIG_DIR", path.join("claude"));
+    let dir = StateDir::new(&path);
+    let skill = dir.session_skills().join("skills/prw-pr-implement");
+    std::fs::create_dir_all(&skill).unwrap();
+    std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
+    std::fs::write(
+        dir.config(),
+        json!({"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}).to_string(),
+    )
+    .unwrap();
+    let mut conn = store::open(&dir.db()).unwrap();
+    let mut reg = Registry::default();
+    crate::register(&mut reg);
+    Read::keep(
+        &mut conn,
+        &json!({"rows": [{"key": "PRJ-2121", "title": "Add void flag to orders", "mine": true, "category": "indeterminate", "components": []}]}),
+    );
+    for (event, by) in [("read", "you"), ("stop", "you")] {
+        Call {
+            tbl: TABLE,
+            key: "PRJ-2121",
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut conn, &reg, T0)
+        .unwrap();
+    }
+    Work {
+        repo: "orders".into(),
+        folder: folder.display().to_string(),
+        branch: String::new(),
+    }
+    .keep(&mut conn, "PRJ-2121")
+    .unwrap();
+    let record = Record {
+        id: "PRJ-2121-orders-plan".into(),
+        kind: Kind::Plan,
+        key: "PRJ-2121".into(),
+        host: "PRJ-2121-orders-plan".into(),
+        folder: folder.display().to_string(),
+        claude: "claude-fresh-2121".into(),
+        state: "ended".into(),
+        ..Record::default()
+    };
+    Record::claim(&mut conn, &record, false).unwrap();
+    conn.execute(
+        "UPDATE sessions SET state = 'ended' WHERE id = ?1",
+        ["PRJ-2121-orders-plan"],
+    )
+    .unwrap();
+
+    let git = MockGit::new();
+    let branches = MockBranches::new();
+    let mut sessions = MockSessions::new();
+    sessions
+        .expect_info()
+        .returning(|id| Err(ClientError::NotRunning(id.into())));
+    sessions
+        .expect_start()
+        .times(1)
+        .withf(|id, _job, _setup, command| {
+            id == "PRJ-2121-orders-plan"
+                && !command.iter().any(|arg| arg == "--resume")
+                && command.iter().any(|arg| arg == "--session-id")
+                && command.iter().any(|arg| arg == "claude-fresh-2121")
+                && command.iter().any(|arg| arg.contains("PRJ-2121"))
+        })
+        .returning(|_, _, _, _| Ok(()));
+    let mut programs = MockPrograms::new();
+    programs
+        .expect_find()
+        .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
+    let run = TicketRun {
+        state_dir: &dir,
+        sessions: &sessions,
+        programs: &programs,
+        git: Some(&git),
+        branches: Some(&branches),
+        reads: None,
+    };
+
+    let said = run
+        .resume(&reg, &mut conn, "PRJ-2121", &Value::Null, T0 + 10)
+        .unwrap();
+    assert!(said.contains("PRJ-2121-orders-plan"), "{said}");
+    assert_eq!(Ticket::of(&conn, "PRJ-2121").kept_state(), Some("read"));
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn resume_on_a_stopped_ticket_with_no_session_starts_fresh_plan() {
+    use prw_core::branches::MockBranches;
+    use prw_core::git::MockGit;
+
+    let path = std::env::temp_dir().join(format!("prw-ticketrun-nosess-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&path);
+    let folder = path.join("checkout");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::env::set_var("HOME", &path);
+    std::env::set_var("CLAUDE_CONFIG_DIR", path.join("claude"));
+    let dir = StateDir::new(&path);
+    let skill = dir.session_skills().join("skills/prw-pr-implement");
+    std::fs::create_dir_all(&skill).unwrap();
+    std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
+    std::fs::write(
+        dir.config(),
+        json!({"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}).to_string(),
+    )
+    .unwrap();
+    let mut conn = store::open(&dir.db()).unwrap();
+    let mut reg = Registry::default();
+    crate::register(&mut reg);
+    Read::keep(
+        &mut conn,
+        &json!({"rows": [{"key": "PRJ-2122", "title": "No prior session in orders", "mine": true, "category": "indeterminate", "components": []}]}),
+    );
+    for (event, by) in [("read", "you"), ("stop", "you")] {
+        Call {
+            tbl: TABLE,
+            key: "PRJ-2122",
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut conn, &reg, T0)
+        .unwrap();
+    }
+    Work {
+        repo: "orders".into(),
+        folder: folder.display().to_string(),
+        branch: String::new(),
+    }
+    .keep(&mut conn, "PRJ-2122")
+    .unwrap();
+
+    let git = MockGit::new();
+    let mut branches = MockBranches::new();
+    branches
+        .expect_branches_named()
+        .returning(|_, _| Ok(Vec::new()));
+    let mut sessions = MockSessions::new();
+    sessions
+        .expect_start()
+        .times(1)
+        .withf(|id, _job, _setup, command| {
+            id == "PRJ-2122-orders-plan"
+                && !command.iter().any(|arg| arg == "--resume")
+                && command.iter().any(|arg| arg.contains("PRJ-2122"))
+        })
+        .returning(|_, _, _, _| Ok(()));
+    let mut programs = MockPrograms::new();
+    programs
+        .expect_find()
+        .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
+    let run = TicketRun {
+        state_dir: &dir,
+        sessions: &sessions,
+        programs: &programs,
+        git: Some(&git),
+        branches: Some(&branches),
+        reads: None,
+    };
+
+    run.resume(&reg, &mut conn, "PRJ-2122", &Value::Null, T0 + 10)
+        .unwrap();
+    assert_eq!(Ticket::of(&conn, "PRJ-2122").kept_state(), Some("read"));
 
     drop(conn);
     let _ = std::fs::remove_dir_all(path);

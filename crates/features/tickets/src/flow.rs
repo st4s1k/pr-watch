@@ -1,6 +1,9 @@
+use prw_core::branches::Branches;
 use prw_core::door::Moved;
+use prw_core::git::Git;
 use prw_core::log;
 use prw_core::programs::Programs;
+use prw_core::prreads::PrReads;
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -121,6 +124,9 @@ pub struct Flow<'a> {
     pub state_dir: &'a StateDir,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
+    pub git: Option<&'a dyn Git>,
+    pub branches: Option<&'a dyn Branches>,
+    pub reads: Option<&'a dyn PrReads>,
     pub reg: &'a Registry,
     pub now: i64,
 }
@@ -141,6 +147,9 @@ impl Flow<'_> {
             state_dir,
             sessions,
             programs,
+            git,
+            branches,
+            reads,
             reg,
             now,
         } = *self;
@@ -148,6 +157,9 @@ impl Flow<'_> {
             state_dir,
             sessions,
             programs,
+            git,
+            branches,
+            reads,
         };
         let steps = Ticket::with_steps(conn, rows);
         let strayed = if siblings {
@@ -191,7 +203,7 @@ impl Flow<'_> {
             }
             let free = step == Step::NotYours || (step == Step::Waits && facts.blocker.is_none());
             if free && facts.mine && !facts.claimed && !facts.done {
-                match ticket.found(state_dir, conn, true) {
+                match ticket.found(state_dir, conn, branches, true) {
                     Ok(found) => facts.on_it = found,
                     Err(why) => {
                         lines.push(format!("{key}: stays where it is: {why}"));
@@ -238,6 +250,9 @@ impl Flow<'_> {
             state_dir,
             sessions,
             programs,
+            git,
+            branches,
+            reads,
             reg,
             now,
         } = *self;
@@ -246,6 +261,9 @@ impl Flow<'_> {
             state_dir,
             sessions,
             programs,
+            git,
+            branches,
+            reads,
             reg,
             rows: &rows,
             now,
@@ -269,7 +287,14 @@ impl Flow<'_> {
             .run(conn, &rows),
         );
         lines.extend(crate::autofix::AutoFix { state_dir }.switches(conn));
-        lines.extend(crate::cleanup::Cleanup { state_dir }.run(conn, &rows));
+        lines.extend(
+            crate::cleanup::Cleanup {
+                state_dir,
+                git,
+                branches,
+            }
+            .run(conn, &rows),
+        );
         lines
     }
 }

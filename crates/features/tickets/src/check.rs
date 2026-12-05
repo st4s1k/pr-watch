@@ -1,9 +1,12 @@
 use std::time::Instant;
 
+use prw_core::branches::Branches as CoreBranches;
 use prw_core::claudelink::ClaudeLink;
+use prw_core::git::Git;
 use prw_core::jira::Fail;
 use prw_core::jirarest::JiraRest;
 use prw_core::programs::Programs;
+use prw_core::prreads::PrReads;
 use prw_core::reach::says_network;
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
@@ -42,6 +45,9 @@ pub struct Check<'a> {
     pub state_dir: &'a StateDir,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
+    pub git: Option<&'a dyn Git>,
+    pub branches: Option<&'a dyn CoreBranches>,
+    pub reads: Option<&'a dyn PrReads>,
     pub now: i64,
 }
 
@@ -77,12 +83,18 @@ impl Check<'_> {
             state_dir,
             sessions,
             programs,
+            git,
+            branches,
+            reads,
             now,
         } = *self;
         let run = TicketRun {
             state_dir,
             sessions,
             programs,
+            git,
+            branches,
+            reads,
         };
         let began = clock::begin();
         let jira = match jira {
@@ -105,13 +117,20 @@ impl Check<'_> {
         Columns::follow(state_dir, conn, jira, &data, now);
         Keys { state_dir, conn }.renew(&data);
         prw_errors::Record::recovered(state_dir, SOURCE);
-        let mut lines = Branches { state_dir }.look(conn, &data);
+        let mut lines = Branches {
+            state_dir,
+            branches,
+        }
+        .look(conn, &data);
         lines.extend(MergedLines { state_dir, now }.follow(conn, jira, &data));
         lines.extend(
             flow::Flow {
                 state_dir,
                 sessions,
                 programs,
+                git,
+                branches,
+                reads,
                 reg,
                 now,
             }
@@ -121,6 +140,9 @@ impl Check<'_> {
             state_dir,
             sessions,
             programs,
+            git,
+            branches,
+            reads,
         };
         lines.extend(Moves { state_dir }.follow(reg, conn, jira, &claims, &data, now));
         lines.extend(Auto { state_dir }.follow(reg, conn, &run, &data, now));
@@ -130,6 +152,8 @@ impl Check<'_> {
                 state_dir,
                 sessions,
                 programs,
+                git,
+                branches,
             }
             .follow(conn, &data),
         );

@@ -1,10 +1,9 @@
 use crate::Error;
-use prw_core::branches::Branches as _;
+use prw_core::branches::Branches as CoreBranches;
 use prw_core::config::Settings;
-use prw_core::github::Github;
-use prw_core::keep;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
+use prw_core::{keep, GithubError};
 use prw_errors::{Message, Report};
 use serde_json::{json, Value};
 
@@ -15,6 +14,7 @@ const SOURCE: &str = "tickets:branches";
 
 pub struct Branches<'a> {
     pub state_dir: &'a StateDir,
+    pub branches: Option<&'a dyn CoreBranches>,
 }
 
 pub fn names(branch: &str, key: &str) -> bool {
@@ -29,11 +29,11 @@ pub fn names(branch: &str, key: &str) -> bool {
 
 impl Branches<'_> {
     pub fn naming(&self, key: &str) -> Result<Vec<String>, Error> {
-        let github = Github::find()?;
+        let branches = self.branches.ok_or(GithubError::NoGh)?;
         let mut found = Vec::new();
         for repo in Settings::of(self.state_dir).watched() {
             found.extend(
-                github
+                branches
                     .branches_named(&repo, key)
                     .map_err(|why| Error::Refused(format!("{}: {why}", repo.name)))?
                     .iter()
@@ -74,7 +74,10 @@ impl Branches<'_> {
         let mut found: serde_json::Map<String, Value> = serde_json::Map::new();
         let mut failed = Vec::new();
         for repo in Settings::of(state_dir).watched() {
-            let listed = Github::find().and_then(|github| github.branches(&repo));
+            let listed = self
+                .branches
+                .ok_or(GithubError::NoGh)
+                .and_then(|branches| branches.branches(&repo));
             let named = match listed {
                 Ok(listed) => naming_any(&repo.name, &listed, &keys),
                 Err(why) => {

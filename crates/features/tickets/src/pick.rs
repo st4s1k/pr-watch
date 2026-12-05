@@ -2,7 +2,6 @@ use crate::Error;
 use std::collections::HashSet;
 
 use prw_core::branches::Branches;
-use prw_core::github::Github;
 use prw_core::settings::Repo;
 
 const NAMES_MAX: usize = 12;
@@ -138,23 +137,27 @@ impl<'a> RepoPick<'a> {
         }
     }
 
-    fn holds(github: &Github, repo: &Repo, name: &str) -> Result<bool, Error> {
-        github
+    fn holds(branches: &dyn Branches, repo: &Repo, name: &str) -> Result<bool, Error> {
+        branches
             .code_holds(repo, name)
             .map_err(|_| Error::Refused(format!("gh search code failed in {}", repo.name)))
     }
 
-    pub fn by_code(watched: &[Repo], text: &str) -> Option<String> {
+    pub fn by_code(
+        branches: Option<&dyn Branches>,
+        watched: &[Repo],
+        text: &str,
+    ) -> Option<String> {
         let names = Self::names_in(text);
         if watched.len() < 2 || names.is_empty() {
             return None;
         }
-        let github = Github::find().ok()?;
+        let branches = branches?;
         let mut counts = Vec::new();
         for repo in watched {
             let found: Vec<bool> = names
                 .iter()
-                .filter_map(|name| Self::holds(&github, repo, name).ok())
+                .filter_map(|name| Self::holds(branches, repo, name).ok())
                 .collect();
             if !found.is_empty() {
                 counts.push((

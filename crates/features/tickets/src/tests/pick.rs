@@ -190,7 +190,7 @@ fn a_repo_service_line_decides_even_when_a_subtasks_title_names_another_repo() {
         &serde_json::json!({"rows": [subtask.clone(), story]}),
     );
     assert_eq!(
-        crate::work::Work::pick_repo(&state_dir, &conn, &subtask),
+        crate::work::Work::pick_repo(&state_dir, &conn, None, None, &subtask),
         "accounts"
     );
     drop(conn);
@@ -267,10 +267,41 @@ fn sibling_prs_beat_title_words_and_two_repos_or_non_code_merges_do_not_pick() {
         )
         .unwrap();
     assert_eq!(
-        crate::work::Work::pick_repo(&state_dir, &conn, &subtask),
+        crate::work::Work::pick_repo(&state_dir, &conn, None, None, &subtask),
         "platform",
         "a merged PR that changed no code is skipped so title words decide"
     );
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn by_code_picks_the_sole_winning_repo_and_returns_none_on_tie_or_missing_branches() {
+    use prw_core::branches::MockBranches;
+
+    let repo = |name: &str| {
+        let mut one = Repo::at("", &format!("acme/{name}"));
+        one.name = name.into();
+        one
+    };
+    let watched = [repo("accounts"), repo("billing")];
+    let mut winner = MockBranches::new();
+    winner
+        .expect_code_holds()
+        .returning(|repo, name| Ok(repo.name == "billing" && name == "InvoiceService"));
+    assert_eq!(
+        RepoPick::by_code(Some(&winner), &watched, "Fix InvoiceService"),
+        Some("billing".into())
+    );
+
+    let mut tied = MockBranches::new();
+    tied.expect_code_holds().returning(|_, _| Ok(true));
+    assert_eq!(
+        RepoPick::by_code(Some(&tied), &watched, "Fix InvoiceService"),
+        None
+    );
+    assert_eq!(
+        RepoPick::by_code(None, &watched, "Fix InvoiceService"),
+        None
+    );
 }

@@ -1,18 +1,19 @@
 use crate::read::Read;
 use crate::{InstructionsError, WorkError};
+use prw_core::branches::Branches;
 use prw_core::config::Settings;
+use prw_core::git::Git;
 use prw_core::programs::Programs;
+use prw_core::prreads::PrReads;
 use prw_core::sessions::Sessions;
 use std::fmt::Write as _;
 use std::path::Path;
 
-use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
 use prw_core::jira::adf;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::{checkouts, keep};
+use prw_core::{checkouts, keep, GitError, GithubError};
 use prw_jira::Filing;
 use prw_sessions::launch::{self, Launcher};
 use prw_sessions::options::{Job, Pass};
@@ -65,6 +66,8 @@ impl Work {
 
     pub fn checkout(
         state_dir: &StateDir,
+        git: Option<&dyn Git>,
+        branches: Option<&dyn Branches>,
         repo: &str,
         key: &str,
     ) -> Result<Option<String>, WorkError> {
@@ -74,16 +77,17 @@ impl Work {
         let watched = Settings::of(state_dir)
             .repo(repo)
             .ok_or_else(|| InstructionsError::NotYourRepo(repo.to_string()))?;
-        let git = GitCli::find()?;
-        let github = Github::find()?;
+        let git = git.ok_or(GitError::NoGit)?;
+        let branches = branches.ok_or(GithubError::NoGh)?;
         let folder =
-            checkouts::Checkouts::new(state_dir, &git, &github).for_ticket(&watched, key)?;
+            checkouts::Checkouts::new(state_dir, git, branches).for_ticket(&watched, key)?;
         Ok(Some(folder.display().to_string()))
     }
 
     fn parent_repos(
         state_dir: &StateDir,
         conn: &Connection,
+        reads: Option<&dyn PrReads>,
         parent: &str,
         siblings: &[&str],
     ) -> Vec<String> {
@@ -92,10 +96,16 @@ impl Work {
             .chain(siblings.iter().copied())
             .filter_map(|key| by_ticket.get(key))
             .flatten();
-        Pr::repos_of(prs, |pr| pr.changes_code(state_dir))
+        Pr::repos_of(prs, |pr| pr.changes_code(state_dir, reads))
     }
 
-    pub fn pick_repo(state_dir: &StateDir, conn: &Connection, row: &Value) -> String {
+    pub fn pick_repo(
+        state_dir: &StateDir,
+        conn: &Connection,
+        branches: Option<&dyn Branches>,
+        reads: Option<&dyn PrReads>,
+        row: &Value,
+    ) -> String {
         let watched = Settings::of(state_dir).watched();
         let names: Vec<&str> = watched.iter().map(|repo| repo.name.as_str()).collect();
         let text = adf::plain(&row["descriptionDoc"]);
@@ -111,9 +121,9 @@ impl Work {
         }
         let parent = parent_key(row);
         let siblings = sibling_keys(&rows, row);
-        let from_parent = Work::parent_repos(state_dir, conn, parent, &siblings);
+        let from_parent = Work::parent_repos(state_dir, conn, reads, parent, &siblings);
         let from_parent: Vec<&str> = from_parent.iter().map(String::as_str).collect();
-        let by_code = || RepoPick::by_code(&watched, &format!("{title} {text}"));
+        let by_code = || RepoPick::by_code(branches, &watched, &format!("{title} {text}"));
         pick.repo(&own, &story, &from_parent)
             .map(String::from)
             .or_else(by_code)
@@ -124,11 +134,14 @@ impl Work {
     pub fn prepare(
         state_dir: &StateDir,
         conn: &Connection,
+        git: Option<&dyn Git>,
+        branches: Option<&dyn Branches>,
+        reads: Option<&dyn PrReads>,
         row: &Value,
     ) -> Result<Work, WorkError> {
         let key = row["key"].as_str().unwrap_or("");
-        let picked = Work::pick_repo(state_dir, conn, row);
-        let folder = Work::checkout(state_dir, &picked, key)?;
+        let picked = Work::pick_repo(state_dir, conn, branches, reads, row);
+        let folder = Work::checkout(state_dir, git, branches, &picked, key)?;
         Ok(Work {
             repo: picked,
             folder: folder.unwrap_or_default(),
@@ -338,3 +351,7 @@ fn texts(list: &Value) -> Vec<&str> {
 fn parent_key(row: &Value) -> &str {
     row["parent"]["key"].as_str().unwrap_or("")
 }
+
+#[cfg(test)]
+#[path = "tests/work.rs"]
+mod tests;

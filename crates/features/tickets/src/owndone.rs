@@ -1,4 +1,7 @@
+use prw_core::branches::Branches;
+use prw_core::git::Git;
 use prw_core::programs::Programs;
+use prw_core::prreads::PrReads;
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -16,6 +19,9 @@ pub(crate) struct OwnDone<'a> {
     pub state_dir: &'a StateDir,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
+    pub git: Option<&'a dyn Git>,
+    pub branches: Option<&'a dyn Branches>,
+    pub reads: Option<&'a dyn PrReads>,
     pub reg: &'a Registry,
     pub rows: &'a [&'a Value],
     pub now: i64,
@@ -41,6 +47,9 @@ impl OwnDone<'_> {
             state_dir: self.state_dir,
             sessions: self.sessions,
             programs: self.programs,
+            git: self.git,
+            branches: self.branches,
+            reads: self.reads,
             reg: self.reg,
             by: Who::Check,
             now: self.now,
@@ -66,3 +75,7 @@ impl OwnDone<'_> {
         lines
     }
 }
+
+#[cfg(test)]
+#[path = "tests/owndone.rs"]
+mod tests;

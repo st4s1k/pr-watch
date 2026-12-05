@@ -1,15 +1,16 @@
-#![allow(clippy::disallowed_methods)]
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::Child;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use prw_core::action::LoopButton;
+use prw_core::clock;
 use prw_core::here::Here;
+use prw_core::programs::HostPrograms;
 use prw_core::statedir::StateDir;
 use prw_errors::Report;
 use prw_serve::Serve;
@@ -102,7 +103,7 @@ impl Shared {
                 continue;
             }
             if tried.is_none_or(|at| at.elapsed() >= RETRY) {
-                tried = Some(Instant::now());
+                tried = Some(clock::begin());
                 self.start_serve();
             }
             std::thread::sleep(Duration::from_millis(500));
@@ -124,30 +125,12 @@ impl Shared {
         if let Some(folder) = log.parent() {
             let _ = std::fs::create_dir_all(folder);
         }
-        let out = |file: std::fs::File| Stdio::from(file);
-        let Ok(file) = OpenOptions::new().create(true).append(true).open(&log) else {
-            return;
-        };
-        let Ok(more) = file.try_clone() else {
-            return;
-        };
-        let started = Command::new(&self.program)
-            .args(["serve", "--app"])
-            .envs(
-                self.checkout_app
-                    .iter()
-                    .map(|app| (prw_updates::CHECKOUT_APP, app)),
-            )
-            .env(
-                "PATH",
-                AppAround::path(&user, std::env::var("PATH").ok().as_deref()),
-            )
-            .current_dir(&self.home)
-            .stdin(Stdio::null())
-            .stdout(out(file))
-            .stderr(out(more))
-            .spawn();
-        match started {
+        let path = AppAround::path(&user, std::env::var("PATH").ok().as_deref());
+        let checkout = self
+            .checkout_app
+            .as_deref()
+            .map(|app| (prw_updates::CHECKOUT_APP, app));
+        match HostPrograms::spawn_serve(&self.program, checkout, &path, &self.home, &log) {
             Ok(child) => *running = Some(child),
             Err(why) => self.log(&format!("the dashboard did not start: {why}")),
         }

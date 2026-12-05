@@ -1,6 +1,6 @@
 use std::fs::{File, OpenOptions, TryLockError};
 use std::io::Write;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Failure};
@@ -16,7 +16,6 @@ impl<'a> Once<'a> {
         Self(state_dir)
     }
 
-    #[allow(clippy::disallowed_methods)]
     pub fn take(&self, restarted: bool) -> Result<Result<File, &'static str>, Failure> {
         std::fs::create_dir_all(self.0).map_err(|why| usage(why.to_string()))?;
         let file = OpenOptions::new()
@@ -25,7 +24,8 @@ impl<'a> Once<'a> {
             .write(true)
             .open(self.0.serve_lock())
             .map_err(|why| usage(format!("serve: no lock file: {why}")))?;
-        let ends = Instant::now() + if restarted { RESTART_WAIT } else { WAIT };
+        let began = prw_core::clock::begin();
+        let limit = if restarted { RESTART_WAIT } else { WAIT };
         loop {
             match file.try_lock() {
                 Ok(()) => return Ok(Ok(file)),
@@ -41,7 +41,7 @@ impl<'a> Once<'a> {
                 let _ = writeln!(out, "{page}").and_then(|()| out.flush());
                 return Ok(Err(SAID));
             }
-            if Instant::now() >= ends {
+            if began.elapsed() >= limit {
                 return Err(usage(
                     "another prw serve holds this settings folder and does not answer",
                 ));

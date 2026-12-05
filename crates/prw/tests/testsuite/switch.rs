@@ -381,12 +381,17 @@ mod switch_app {
             assert!(!app.contains(python), "the app still names {python}");
         }
         for arguments in [
-            r#"["serve", "--app"]"#,
+            "HostPrograms::spawn_serve(",
             "Serve::of(&shared.state_dir).quit()",
             "LoopButton::Reopen",
         ] {
             assert!(app.contains(arguments), "the app does not run {arguments}");
         }
+        let host = read("crates/core/src/programs/host.rs");
+        assert!(
+            host.contains(r#"["serve", "--app"]"#),
+            r#"HostPrograms::spawn_serve does not run ["serve", "--app"]"#
+        );
     }
 
     fn release_list() -> String {

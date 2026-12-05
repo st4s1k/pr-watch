@@ -1,5 +1,5 @@
 use std::thread::sleep;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use prw_core::clock;
 use prw_core::power::Power;
@@ -12,9 +12,8 @@ pub(crate) struct Between<'a> {
 }
 
 impl Between<'_> {
-    #[allow(clippy::disallowed_methods)]
     pub fn wait(&self) -> bool {
-        let began = Instant::now();
+        let began = clock::begin();
         let power = Power::of(self.state_dir);
         while power.checking(clock::now()) {
             if began.elapsed() >= SWAP_WAIT {

@@ -51,13 +51,13 @@ const RUNS: &str = "[.check_runs[] | {name: .name, status: .status, conclusion: 
 const FAILED: &str =
     "[.check_runs[] | select(.conclusion == \"failure\" or .conclusion == \"timed_out\")] | length";
 
-pub struct Github {
+pub struct GhCli {
     gh: Gh,
 }
 
-impl Github {
-    pub fn find() -> Result<Github, Error> {
-        Ok(Github { gh: Gh::find()? })
+impl GhCli {
+    pub fn find() -> Result<GhCli, Error> {
+        Ok(GhCli { gh: Gh::find()? })
     }
 
     fn pr<'a>(&'a self, repo: &'a Repo, number: u64) -> GithubPr<'a> {
@@ -178,7 +178,7 @@ impl Github {
     }
 }
 
-impl PrWrites for Github {
+impl PrWrites for GhCli {
     fn note(&self, repo: &Repo, number: u64, body: &str) -> Wrote {
         self.pr(repo, number).note(body)
     }
@@ -307,7 +307,7 @@ impl PrWrites for Github {
     }
 }
 
-impl PrReads for Github {
+impl PrReads for GhCli {
     fn commits(&self, repo: &Repo, number: u64) -> Result<Vec<(String, String)>, Error> {
         self.pr(repo, number).commits()
     }
@@ -522,7 +522,7 @@ impl PrReads for Github {
     }
 }
 
-impl Branches for Github {
+impl Branches for GhCli {
     fn branches_named(&self, repo: &Repo, key: &str) -> Result<Vec<String>, Error> {
         Ok(names(&self.refs(repo, NAMED, &[("key", key)])?))
     }
@@ -803,7 +803,7 @@ impl Branches for Github {
     }
 }
 
-impl Account for Github {
+impl Account for GhCli {
     fn login(&self, host: &str) -> Result<String, Unread> {
         self.asked(host, &["api", "user", "--jq", ".login"])
             .map(|out| out.trim().to_string())

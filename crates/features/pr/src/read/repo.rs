@@ -99,9 +99,8 @@ impl<'a> Repo<'a> {
         }
     }
 
-    #[allow(clippy::disallowed_methods)]
     pub fn read(&self, known: &[u64]) -> (Timed, Result<Got, Error>) {
-        let began = Instant::now();
+        let began = clock::begin();
         let mut timed = Timed {
             start: clock::wall_ms(),
             ..Timed::default()

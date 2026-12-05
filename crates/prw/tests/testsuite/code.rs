@@ -2891,3 +2891,75 @@ mod page_gone {
         );
     }
 }
+
+mod no_adapter_finds {
+    use std::path::{Path, PathBuf};
+    use std::process::Command;
+
+    const FINDS: [&str; 4] = ["GhCli::find", "Github::find", "GitCli::find", "Jira::open"];
+
+    fn root() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    }
+
+    fn tracked() -> Vec<String> {
+        let listed = Command::new("git")
+            .arg("-C")
+            .arg(root())
+            .args(["ls-files", "-z"])
+            .output()
+            .expect("git runs");
+        assert!(listed.status.success(), "git ls-files failed");
+        String::from_utf8(listed.stdout)
+            .unwrap()
+            .split('\0')
+            .filter(|path| !path.is_empty() && root().join(path).exists())
+            .map(String::from)
+            .collect()
+    }
+
+    fn hits(text: &str) -> Vec<&'static str> {
+        FINDS
+            .iter()
+            .copied()
+            .filter(|needle| text.contains(needle))
+            .collect()
+    }
+
+    #[test]
+    fn a_planted_adapter_find_is_found() {
+        assert_eq!(hits("let gh = GhCli::find()?;"), ["GhCli::find"]);
+        assert_eq!(hits("let gh = Github::find()?;"), ["Github::find"]);
+        assert_eq!(hits("let git = GitCli::find()?;"), ["GitCli::find"]);
+        assert_eq!(hits("let jira = Jira::open(dir)?;"), ["Jira::open"]);
+        assert_eq!(hits("let gh = parts.reads();"), Vec::<&str>::new());
+    }
+
+    #[test]
+    fn no_adapter_find_outside_prw_and_core() {
+        let mut found = Vec::new();
+        for path in tracked() {
+            if !Path::new(&path)
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("rs"))
+            {
+                continue;
+            }
+            let in_features = path.starts_with("crates/features/") && !path.contains("/tests/");
+            let in_prw = path.starts_with("crates/prw/src/")
+                && path != "crates/prw/src/adapters.rs"
+                && !path.contains("/tests/");
+            if !in_features && !in_prw {
+                continue;
+            }
+            let text = std::fs::read_to_string(root().join(&path)).unwrap_or_default();
+            for needle in hits(&text) {
+                found.push(format!("{path}: {needle}"));
+            }
+        }
+        assert!(
+            found.is_empty(),
+            "adapter finds belong only in core and crates/prw/src/adapters.rs: {found:?}"
+        );
+    }
+}

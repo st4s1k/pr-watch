@@ -692,15 +692,16 @@ impl Moves<'_> {
         round.owed(self.state_dir, conn, key, Column::Merged).len() <= 1
     }
 
-    pub fn answer(
+    pub(crate) fn answer(
         &self,
         reg: &Registry,
         conn: &mut Connection,
         jira: Result<&dyn JiraRest, &Fail>,
-        key: &str,
-        point: &str,
+        claims: &Claims<'_>,
+        slot: Slot<'_>,
         yes: bool,
     ) -> (bool, String) {
+        let Slot { key, point } = slot;
         let Some(mut flag) = Self::flag(conn, key).filter(|flag| {
             (flag["state"] == "asked" || flag["state"] == "stuck") && flag["point"] == point
         }) else {
@@ -760,7 +761,7 @@ impl Moves<'_> {
             }
             Ok(said) => {
                 if flag["carry"] == true {
-                    LeftByHand::clear(self.state_dir, reg, conn, key, clock::now());
+                    LeftByHand::clear(claims, reg, conn, key, clock::now());
                 }
                 let declined = flag["declined"].clone();
                 if declined.as_array().is_some_and(|list| !list.is_empty()) {

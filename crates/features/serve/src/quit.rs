@@ -1,5 +1,5 @@
 use std::net::TcpStream;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use prw_core::action::LoopButton;
 use prw_core::power::Power;
@@ -58,14 +58,13 @@ impl<'a> Serve<'a> {
         serve.watch("/api/stream", Duration::from_secs(45), on_data)
     }
 
-    #[allow(clippy::disallowed_methods)]
     pub fn quit(&self) -> Reply {
         let Some(serve) = Running::find(self.0)? else {
             return Ok("prw serve is not running\n".into());
         };
         serve.post("/api/quit", "")?;
-        let ends = Instant::now() + Duration::from_secs(10);
-        while Instant::now() < ends {
+        let began = prw_core::clock::begin();
+        while began.elapsed() < Duration::from_secs(10) {
             if TcpStream::connect_timeout(&serve.to, Duration::from_millis(200)).is_err() {
                 return Ok("prw serve stopped\n".into());
             }

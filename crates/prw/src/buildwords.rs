@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use prw_core::programs::Programs;
 use prw_core::wire::{refused, Failure, Reply};
@@ -101,8 +101,7 @@ impl BuildWait {
     }
 
     fn wait(&self, list: impl Fn() -> Result<Vec<Running>, Failure>) -> Reply {
-        #[allow(clippy::disallowed_methods)]
-        let began = Instant::now();
+        let began = prw_core::clock::begin();
         let mut last: Option<Running> = None;
         loop {
             let Some(build) = Self::others(list()?).into_iter().next() else {

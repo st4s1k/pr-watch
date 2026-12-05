@@ -45,8 +45,8 @@ How to build, commit, push and release: BUILDING.md's Rules for building.
   - The order: the items in `~/.pr-watch-dev/state/vip-<lane>.json` first, then by the `queued` time in each item's
     JSON, oldest first. The item's text is its `content` field.
   - Per item: plan, build with tests first, review your own diff, check, push. Do all of it in this session. Start no
-    `agy -p` session of your own. Google's terms bar a script or agent that drives `agy` on the maintainer's sign-in.
-    So only the maintainer starts `agy`, by hand (2026-12-04).
+    `agy -p` session of your own. Nobody watches such a run. It refuses nothing and shows no card on the dev board,
+    so its quota use goes unseen. agy's own subagents inside this session are fine (the maintainer, 2026-12-05).
   - The plan is `prw-dev run plan <id> <your folder>`, never your own. Wait for it, then build from what it prints
     (an S item has no plan). If a plan step cannot work, run it once more with `--wrong "<why>"`.
     The plan holds the item for your folder, so no runner builds it. `done`, `park`, a failed plan or a removed folder

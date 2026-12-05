@@ -32,3 +32,5 @@ the hood. The swap of an L or XL plan from Opus to Fable goes. Only
 the refactor finder runs on Fable, once a day. The maintainer, 2026-11-26: "only refactor finder runs once a day with
 fable", then "I don't want any under the hood model switching, I chose the models in UI". Why: the plans ran on Fable
 at max while Settings said Opus 5.5. They took about 65 % of the day's units.
+
+Then (2026-12-05): if the dev chat runs in agy, every agy agent file says `model: inherit`, so each agent runs on the model of its session. An agy agent file cannot name a model and an effort as a Claude Code one does. Why: the maintainer took the plan's pick on 2026-12-05, with its cost of no cheap model for searches (topic agy-compat-questions, [agy-compat-10]).

@@ -1,4 +1,4 @@
-use crate::common::fixed::{REVIEWS_CARDS_WORLD, REVIEWS_GO_WORLD};
+use crate::common::fixed::{REVIEWS_CARDS_WORLD, REVIEWS_GO_WORLD, REVIEWS_STOPPED_WORLD};
 use crate::scene::{Scene, Target};
 use crate::worlds::Worlds;
 use eframe::egui::Role;
@@ -46,6 +46,10 @@ impl ReviewScenes {
             .after(&[RUNNING_ROW])
             .sends("POST /api/action review-stop")
             .asks(Target::last("Stop")),
+            Scene::of("PR reviews › Resume", Pane::Reviews, || {
+                Worlds::reviews(REVIEWS_STOPPED_WORLD)
+            })
+            .sends("POST /api/action review-resume"),
             Scene::of("PR reviews › Stages", Pane::Reviews, || {
                 Worlds::reviews(REVIEWS_CARDS_WORLD)
             })

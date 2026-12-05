@@ -1029,7 +1029,20 @@ fn pr_world(name: &str, state: Pr) -> (std::path::PathBuf, prw_core::store::Conn
         ],
         Pr::Merged => vec![("seen_draft", "check"), ("merged", "check")],
         Pr::Closed => vec![("seen_draft", "check"), ("closed", "check")],
-        other => vec![
+        Pr::Stopped => vec![
+            ("seen_draft", "check"),
+            ("new_head", "app"),
+            ("findings", "app"),
+            ("stop", "you"),
+        ],
+        other @ (Pr::Fixing
+        | Pr::WaitsForGitHub
+        | Pr::Pushing
+        | Pr::BehindMain
+        | Pr::ConflictsWithMain
+        | Pr::CheckFailing
+        | Pr::Reworking
+        | Pr::Merging) => vec![
             ("seen_draft", "check"),
             ("new_head", "app"),
             (PrEvent::entering(other).as_str(), "app"),

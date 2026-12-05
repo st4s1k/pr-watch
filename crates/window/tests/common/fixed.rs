@@ -53,6 +53,7 @@ pub const EVENTS_WORLD: &str = include_str!("../worlds/logs-events.json");
 pub const ERRORS_LOG_WORLD: &str = include_str!("../worlds/logs-errors.json");
 pub const REVIEWS_WORLD: &str = include_str!("../worlds/reviews.json");
 pub const REVIEWS_CARDS_WORLD: &str = include_str!("../worlds/reviews-cards.json");
+pub const REVIEWS_STOPPED_WORLD: &str = include_str!("../worlds/reviews-stopped.json");
 pub const REVIEWS_GO_WORLD: &str = include_str!("../worlds/reviews-go.json");
 pub const QUEUE_WORLD: &str = include_str!("../worlds/queue.json");
 pub const DRAFT_DIFF_WORLD: &str = include_str!("../worlds/draft-diff.json");
@@ -202,6 +203,7 @@ impl Fixed {
             }),
             CardAction::HeldMine { .. } => "POST /api/usage/mine".into(),
             CardAction::ReviewNow { .. } => action_word("review-now"),
+            CardAction::ReviewResume { .. } => action_word("review-resume"),
             CardAction::Queue { .. } => action_word("queue-order"),
             CardAction::Session { word, .. } if word == "export" => {
                 "POST /api/terminal/export".into()

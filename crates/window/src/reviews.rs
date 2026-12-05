@@ -267,6 +267,7 @@ pub struct ReviewCard {
     pub run: Option<CardRun>,
     pub did: Option<DidPanel>,
     pub go: Option<CardGo>,
+    pub resume: Option<CardGo>,
     pub queued: Option<QueuedLine>,
     pub quiet: Option<CardPress>,
     #[serde(deserialize_with = "null_default")]
@@ -284,6 +285,7 @@ impl ReviewCard {
             && self.run.is_none()
             && self.did.is_none()
             && self.go.is_none()
+            && self.resume.is_none()
             && self.queued.is_none()
             && self.quiet.is_none()
     }

@@ -39,6 +39,7 @@ impl Open {
         self.items.is_empty() && self.threads.is_empty()
     }
 
+    #[must_use]
     pub fn unsaid(&self, ctx: &Ctx, key: &str) -> Open {
         Open {
             items: self.items.clone(),
@@ -70,6 +71,7 @@ impl Open {
         ids.join(",")
     }
 
+    #[must_use]
     pub fn only(mut self, ids: &[impl AsRef<str>], picture: &Picture) -> Open {
         let named = |id: &str| ids.iter().any(|named| named.as_ref() == id);
         self.items.retain(|(id, _)| named(id));

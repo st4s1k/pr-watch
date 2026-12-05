@@ -273,6 +273,7 @@ More: [Reviews → Background review sessions](../../reviews/README.md#backgroun
 - A running review shows its actions and the nine steps with a bar over them. It has **Pause** (**Resume** once paused),
   **Stop**, which asks first, and **Open terminal**, as a My PRs card does. Pause and Stop work with no network.
   A lock that only GitHub shows has its actions and who claimed it, and no steps.
+  When you **Stop** a teammate's review, its card shows **Resume**. **Resume** continues in the same conversation while the head matches, or starts fresh if it moved. If someone claimed the PR meanwhile, **Resume** asks first.
 - The card's bar is one line of blue words: **Approve**, **Review now** and **Move to Quiet**. **Review now** starts a full
   review at the front of the queue. It says *"Queuing…"* while `prw` answers, then **Queued** (grey, it only says what is so).
   While no free worker takes the PR, the word is **Go first**, which sends it to the front. A press that did not start a

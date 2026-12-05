@@ -81,6 +81,12 @@ pub enum CardAction {
         repo: String,
         number: u32,
     },
+    ReviewResume {
+        key: String,
+        repo: String,
+        number: u32,
+        force: bool,
+    },
     Ticket {
         key: String,
         version: String,
@@ -195,6 +201,9 @@ impl CardAction {
             CardAction::ReviewNow { key, .. } => {
                 (Control::Review("review-now".into()), key.clone())
             }
+            CardAction::ReviewResume { key, .. } => {
+                (Control::Review("review-resume".into()), key.clone())
+            }
             CardAction::Start { key, .. } => word("start", key),
             CardAction::Approve { key, .. } => (Control::Review("approve".into()), key.clone()),
             CardAction::Mine {
@@ -235,6 +244,7 @@ impl CardAction {
             CardAction::Busy { .. } => Some(Intent::Words(Self::pressing("review-now"))),
             CardAction::HeldMine { .. } => Some(Intent::Words("Opening\u{2026}")),
             CardAction::ReviewNow { .. } => Some(Intent::Words("Queuing\u{2026}")),
+            CardAction::ReviewResume { .. } => Some(Intent::Words("Resuming\u{2026}")),
             CardAction::Queue { press } => Some(press.intent()),
         }
     }

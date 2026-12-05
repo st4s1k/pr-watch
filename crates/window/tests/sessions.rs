@@ -845,8 +845,8 @@ fn a_rows_presses_parse_and_each_row_draws_its_own() {
         (Some("api"), Some(212)),
         "a review names its PR"
     );
-    assert!(first.presses[0].ask.is_some(), "Stop asks first");
-    assert!(first.presses[1].ask.is_none(), "Export asks nothing");
+    assert!(first.presses[0].ask.is_none(), "Export asks nothing");
+    assert!(first.presses[1].ask.is_some(), "Stop asks first");
 
     let (prw, _) = Watching::new();
     let harness = sessions_window("sessions-presses.json", prw);

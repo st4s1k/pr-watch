@@ -53,7 +53,7 @@ crate::worded! {
 
 impl ButtonWord {
     pub const REVIEW_STOP_MINE: &'static str = "Its session closes; nothing of it was on GitHub. Review now on My PRs starts a new private review.";
-    pub const REVIEW_STOP_THEIRS: &'static str = "Its session closes, its claim and its lock come off. It is not tried again by itself: its next event, or Review now on its card, starts a new pass.";
+    pub const REVIEW_STOP_THEIRS: &'static str = "Its session closes, its claim and its lock come off. Nothing starts by itself. Resume on its card goes on in the same conversation while the head is the same. A new push gets a new pass.";
     pub const TICKET_STOP_ONE: &'static str =
         "Its session ends. Its branch, worktree and plan stay.";
     pub const TICKET_STOP_MANY: &'static str =
@@ -119,7 +119,10 @@ pub enum ReviewButton<'a> {
     Stop(PrKey),
     Close(PrKey),
     Pause(PrKey),
-    Resume(PrKey),
+    Resume {
+        pr: PrKey,
+        force: bool,
+    },
     Busy {
         pr: PrKey,
         how: &'a str,
@@ -249,7 +252,10 @@ impl<'a> Button<'a> {
             ButtonWord::ReviewStop => Button::Review(ReviewButton::Stop(pr())),
             ButtonWord::ReviewClose => Button::Review(ReviewButton::Close(pr())),
             ButtonWord::ReviewPause => Button::Review(ReviewButton::Pause(pr())),
-            ButtonWord::ReviewResume => Button::Review(ReviewButton::Resume(pr())),
+            ButtonWord::ReviewResume => Button::Review(ReviewButton::Resume {
+                pr: pr(),
+                force: yes(request, "force"),
+            }),
             ButtonWord::ReviewBusy => Button::Review(ReviewButton::Busy {
                 pr: pr(),
                 how: text(request, "how"),
@@ -349,7 +355,10 @@ impl<'a> Button<'a> {
             },
             ButtonWord::ReviewClose => Ok(Button::Review(ReviewButton::Close(on_pr()?))),
             ButtonWord::ReviewPause => Ok(Button::Review(ReviewButton::Pause(on_pr()?))),
-            ButtonWord::ReviewResume => Ok(Button::Review(ReviewButton::Resume(on_pr()?))),
+            ButtonWord::ReviewResume => Ok(Button::Review(ReviewButton::Resume {
+                pr: on_pr()?,
+                force: args.has("--force"),
+            })),
             ButtonWord::ReviewBusy => match rest {
                 [repo, pr, how] => Ok(Button::Review(ReviewButton::Busy {
                     pr: PrKey::said(repo, pr)?,

@@ -620,19 +620,17 @@ fn a_ticket_stop_moves_its_reworking_pr_to_stopped() {
         &mut conn,
         &json!({"rows": [{"key": "PRJ-2123", "title": "Reworking PR", "mine": true, "category": "indeterminate", "components": []}]}),
     );
-    for (event, by) in [("read", "you")] {
-        Call {
-            tbl: TABLE,
-            key: "PRJ-2123",
-            event,
-            by,
-            version: None,
-            why: Some(event),
-            job_kind: None,
-        }
-        .send(&mut conn, &reg, T0)
-        .unwrap();
+    Call {
+        tbl: TABLE,
+        key: "PRJ-2123",
+        event: "read",
+        by: "you",
+        version: None,
+        why: Some("read"),
+        job_kind: None,
     }
+    .send(&mut conn, &reg, T0)
+    .unwrap();
     for (event, by) in [
         ("seen_draft", "check"),
         ("new_head", "app"),

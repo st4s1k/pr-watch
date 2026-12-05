@@ -1098,17 +1098,22 @@ impl App {
                     | CardAction::Press { .. }
                     | CardAction::Busy { .. }
                     | CardAction::HeldMine { .. }
+                    | CardAction::ReviewResume { .. }
             );
             queue_pressed |= matches!(
                 action,
                 CardAction::Press { .. }
                     | CardAction::Busy { .. }
                     | CardAction::HeldMine { .. }
+                    | CardAction::ReviewResume { .. }
                     | CardAction::Queue { .. }
             );
             sessions_pressed |= matches!(action, CardAction::Session { .. });
             repo_switched |= matches!(action, CardAction::RepoAutoReview { .. }) && result.is_ok();
-            review_now_pressed |= matches!(action, CardAction::ReviewNow { .. });
+            review_now_pressed |= matches!(
+                action,
+                CardAction::ReviewNow { .. } | CardAction::ReviewResume { .. }
+            );
             if result.is_ok() {
                 self.said.worked(&Press::Card(action.keys()));
             }
@@ -1123,6 +1128,24 @@ impl App {
                     None => self.state.busy = Some(BusyAsk::new(*question)),
                 },
                 Ok(pending::Heard::Raise(ask)) => self.state.queue.raising = Some(*ask),
+                Ok(pending::Heard::Ask { title, sub, yes }) => {
+                    if let CardAction::ReviewResume {
+                        key, repo, number, ..
+                    } = action
+                    {
+                        self.state.asking = Some(Ask::calm(
+                            &title,
+                            &sub,
+                            &yes,
+                            CardAction::ReviewResume {
+                                key,
+                                repo,
+                                number,
+                                force: true,
+                            },
+                        ));
+                    }
+                }
                 Err(why) => match &action {
                     CardAction::ReviewNow { key, .. } => {
                         for (control, target) in action.keys() {
@@ -1139,6 +1162,7 @@ impl App {
                     | CardAction::Session { .. }
                     | CardAction::Busy { .. }
                     | CardAction::HeldMine { .. }
+                    | CardAction::ReviewResume { .. }
                     | CardAction::Ticket { .. }
                     | CardAction::Mine { .. }
                     | CardAction::RepoAutoReview { .. } => {

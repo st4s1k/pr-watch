@@ -70,7 +70,10 @@ fn bare(word: ButtonWord) -> Button<'static> {
         ButtonWord::ReviewStop => Button::Review(ReviewButton::Stop(none())),
         ButtonWord::ReviewClose => Button::Review(ReviewButton::Close(none())),
         ButtonWord::ReviewPause => Button::Review(ReviewButton::Pause(none())),
-        ButtonWord::ReviewResume => Button::Review(ReviewButton::Resume(none())),
+        ButtonWord::ReviewResume => Button::Review(ReviewButton::Resume {
+            pr: none(),
+            force: false,
+        }),
         ButtonWord::ReviewBusy => Button::Review(ReviewButton::Busy {
             pr: none(),
             how: "",
@@ -263,7 +266,13 @@ fn a_press_of_the_review_queue_carries_its_pr_and_its_own_fields() {
         ("review-stop", ReviewButton::Stop(orders())),
         ("review-close", ReviewButton::Close(orders())),
         ("review-pause", ReviewButton::Pause(orders())),
-        ("review-resume", ReviewButton::Resume(orders())),
+        (
+            "review-resume",
+            ReviewButton::Resume {
+                pr: orders(),
+                force: false,
+            },
+        ),
     ] {
         let press = on_orders(json!({"action": word}));
         assert_eq!(Button::parse(&press), Some(review(button)), "{word}");
@@ -566,6 +575,11 @@ fn a_pressed_word_is_the_same_button_as_the_press() {
             vec!["review-resume", "orders", "7"],
             vec![],
             pr("review-resume"),
+        ),
+        (
+            vec!["review-resume", "orders", "7"],
+            vec!["--force"],
+            with("review-resume", json!({"force": true})),
         ),
         (
             vec!["review-busy", "orders", "7", "wait"],

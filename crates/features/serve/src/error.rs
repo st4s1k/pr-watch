@@ -44,3 +44,9 @@ pub enum Restart {
     #[error("{0}")]
     NotStarted(std::io::Error),
 }
+
+#[derive(Debug, Clone, thiserror::Error)]
+pub enum Hold {
+    #[error("{0}")]
+    Failed(String),
+}

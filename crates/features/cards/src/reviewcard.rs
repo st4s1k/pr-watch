@@ -84,7 +84,7 @@ impl<'a> ReviewCard<'a> {
             "pills": pills, "more": more, "notes": card.notes(), "line": card.line(),
             "session": card.session(), "gone": card.gone(), "approve": card.approve(), "run": card.run(),
             "did": card.did(),
-            "go": go.go(), "queued": go.queued(), "quiet": go.quiet(), "stamp": go.stamp(),
+            "go": go.go(), "resume": go.resume(), "queued": go.queued(), "quiet": go.quiet(), "stamp": go.stamp(),
         })
     }
 

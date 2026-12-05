@@ -54,6 +54,9 @@ impl<'a> ReviewGo<'a> {
     }
 
     pub(crate) fn go(&self) -> Value {
+        if !self.resume().is_null() {
+            return Value::Null;
+        }
         if self.asked() {
             return Self::press("Queued", QUEUED_TIP, true);
         }
@@ -80,6 +83,19 @@ impl<'a> ReviewGo<'a> {
 
     fn press(words: &str, tip: &str, off: bool) -> Value {
         json!({"do": "review-now", "words": words, "tip": tip, "off": off})
+    }
+
+    pub(crate) fn resume(&self) -> Value {
+        let stopped = text(&self.pr["stopped"]);
+        if stopped.is_empty() || self.runs.live || truthy(&self.pr["queued"]) || !self.active() {
+            return Value::Null;
+        }
+        let tip = if stopped == text(&self.pr["head"]) {
+            "Resume in the same conversation while this head is unchanged"
+        } else {
+            "The PR has a new head: Resume starts a fresh pass"
+        };
+        json!({"do": "review-resume", "words": "Resume", "tip": tip})
     }
 
     fn now_tip(&self) -> String {

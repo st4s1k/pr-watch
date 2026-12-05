@@ -11,12 +11,13 @@ use prw_pr::pr::{Pr, STOPPABLE};
 use prw_pr::request::PullRequest;
 
 use super::{PrHold, PrStarters};
+use crate::error::Hold;
 
 const KEY: &str = "acme-orders#902";
 
 struct FakeStarters {
     calls: RefCell<Vec<&'static str>>,
-    reply: Result<String, String>,
+    reply: Result<String, Hold>,
 }
 
 impl FakeStarters {
@@ -30,28 +31,28 @@ impl FakeStarters {
     fn err(msg: &str) -> Self {
         Self {
             calls: RefCell::new(Vec::new()),
-            reply: Err(msg.into()),
+            reply: Err(Hold::Failed(msg.into())),
         }
     }
 }
 
 impl PrStarters for FakeStarters {
-    fn fix(&self, _ctx: &mut Ctx, _key: &str) -> Result<String, String> {
+    fn fix(&self, _ctx: &mut Ctx, _key: &str) -> Result<String, Hold> {
         self.calls.borrow_mut().push("fix");
         self.reply.clone()
     }
 
-    fn conflicts(&self, _ctx: &mut Ctx, _key: &str) -> Result<String, String> {
+    fn conflicts(&self, _ctx: &mut Ctx, _key: &str) -> Result<String, Hold> {
         self.calls.borrow_mut().push("conflicts");
         self.reply.clone()
     }
 
-    fn checks(&self, _ctx: &mut Ctx, _key: &str) -> Result<String, String> {
+    fn checks(&self, _ctx: &mut Ctx, _key: &str) -> Result<String, Hold> {
         self.calls.borrow_mut().push("checks");
         self.reply.clone()
     }
 
-    fn rework(&self, _ctx: &mut Ctx, _key: &str) -> Result<String, String> {
+    fn rework(&self, _ctx: &mut Ctx, _key: &str) -> Result<String, Hold> {
         self.calls.borrow_mut().push("rework");
         self.reply.clone()
     }

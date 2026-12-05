@@ -702,7 +702,7 @@ mod ground_and_door {
             ["pr", "item", "step", "question", "comment", "session", "pass"]
         );
         let pr = &tables["tables"][0];
-        assert_eq!(pr["states"].as_array().unwrap().len(), 16);
+        assert_eq!(pr["states"].as_array().unwrap().len(), 17);
         let limit = |table: &serde_json::Value, id: &str| {
             let state = table["states"]
                 .as_array()
@@ -2011,7 +2011,7 @@ mod status_sessions {
         );
         assert_eq!(
             fix["can"],
-            json!({"term": true, "end": "", "export": true, "endIt": false}),
+            json!({"term": true, "end": "session-end", "export": true, "endIt": false}),
             "{fix}"
         );
         assert_eq!(review["job"], "review");

@@ -336,7 +336,7 @@ impl<'a> Session<'a> {
                     &format!("{answer}.item"),
                     &format!("{folder}\n{}\n", opts.item),
                 );
-                self.state.item_session(folder, &opts.item, &answer);
+                self.state.item_session(folder, &opts.item, &answer, step);
             }
             in_cloud = if step == Step::Subscription && label == "build" {
                 match self.in_the_cloud(&mut opts, &answer) {

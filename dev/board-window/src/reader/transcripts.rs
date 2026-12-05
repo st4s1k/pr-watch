@@ -7,6 +7,8 @@ use std::fs::{self, File};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
+pub const AGY_WEIGHT: f64 = 1.0;
+
 const CHUNK: u64 = 4 * 1024 * 1024;
 const KEYS: usize = 200;
 const ENDED: usize = 20;
@@ -112,6 +114,21 @@ pub fn units(usage: &Value, model: &str) -> f64 {
         .map_or(1.0, |(_, weight)| *weight)
 }
 
+pub fn agy_units(row: &Value) -> f64 {
+    let n = |k: &str| row[k].as_f64().unwrap_or(0.0);
+    (n("input_tokens") + n("cache_read_tokens") + n("output_tokens")) * AGY_WEIGHT
+}
+
+pub fn agy_log_of(brain: &Path, sid: &str) -> Option<PathBuf> {
+    if sid.is_empty() {
+        return None;
+    }
+    let path = brain
+        .join(sid)
+        .join(".system_generated/logs/transcript_full.jsonl");
+    path.is_file().then_some(path)
+}
+
 fn shown(v: &Value) -> String {
     match v {
         Value::Null => "undefined".into(),
@@ -152,7 +169,45 @@ pub fn add_lines(text: &str, place: &mut Place, since: Option<Timestamp>) {
     place.keys.drain(..extra);
 }
 
-pub fn chunk_on(path: &Path, place: &mut Place, since: Option<Timestamp>) -> bool {
+pub fn add_agy_lines(text: &str, place: &mut Place, since: Option<Timestamp>) {
+    let mut seen: HashSet<String> = place.keys.iter().cloned().collect();
+    for line in text.lines().filter(|l| l.contains("PLANNER_RESPONSE")) {
+        let Ok(row) = serde_json::from_str::<Value>(line) else {
+            continue;
+        };
+        if row["type"].as_str() != Some("PLANNER_RESPONSE") {
+            continue;
+        }
+        if !row["step_index"].is_null() {
+            let key = format!(
+                "{} {}",
+                shown(&row["step_index"]),
+                shown(&row["created_at"])
+            );
+            if !seen.insert(key.clone()) {
+                continue;
+            }
+            place.keys.push(key);
+        }
+        let used = agy_units(&row);
+        place.units += used;
+        let at = row["created_at"]
+            .as_str()
+            .and_then(|t| t.parse::<Timestamp>().ok());
+        if since.is_some_and(|from| at.is_some_and(|at| at >= from)) {
+            place.week += used;
+        }
+    }
+    let extra = place.keys.len().saturating_sub(KEYS);
+    place.keys.drain(..extra);
+}
+
+fn read_chunk(
+    path: &Path,
+    place: &mut Place,
+    since: Option<Timestamp>,
+    add: fn(&str, &mut Place, Option<Timestamp>),
+) -> bool {
     let Ok(mut file) = File::open(path) else {
         return false;
     };
@@ -171,7 +226,7 @@ pub fn chunk_on(path: &Path, place: &mut Place, since: Option<Timestamp>) -> boo
     }
     match chunk.iter().rposition(|b| *b == b'\n') {
         Some(end) => {
-            add_lines(&String::from_utf8_lossy(&chunk[..=end]), place, since);
+            add(&String::from_utf8_lossy(&chunk[..=end]), place, since);
             place.at += end as u64 + 1;
             true
         }
@@ -183,8 +238,16 @@ pub fn chunk_on(path: &Path, place: &mut Place, since: Option<Timestamp>) -> boo
     }
 }
 
+pub fn chunk_on(path: &Path, place: &mut Place, since: Option<Timestamp>) -> bool {
+    read_chunk(path, place, since, add_lines)
+}
+
 pub fn read_on(path: &Path, place: &mut Place) {
     while chunk_on(path, place, None) {}
+}
+
+pub fn read_agy_on(path: &Path, place: &mut Place) {
+    while read_chunk(path, place, None, add_agy_lines) {}
 }
 
 pub fn record_of(claude: &Path, pid: &str) -> Result<(String, String), Error> {

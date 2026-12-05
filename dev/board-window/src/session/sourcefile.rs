@@ -53,7 +53,7 @@ impl SourceFile<'_> {
         let source = if let Step::Agy(..) = step {
             SourceFile {
                 source: "antigravity",
-                step: "antigravity",
+                step: step.word(),
                 model: agy_model,
                 effort: Agy::effort(agy_model, s, cat),
                 out_till: 0,

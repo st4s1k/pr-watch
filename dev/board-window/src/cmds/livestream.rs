@@ -432,6 +432,7 @@ pub fn follow(lines: impl Iterator<Item = String>, answer_file: &Path, label: &s
                 if let (true, Some(usd)) =
                     (keyed, event.get("total_cost_usd").and_then(Value::as_f64))
                 {
+                    let _ = fs::write(beside(answer_file, ".usd"), format!("{usd}\n"));
                     spend(usd);
                 }
             }

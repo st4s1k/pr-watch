@@ -186,3 +186,243 @@ fn an_old_entry_reads_without_model_and_a_new_one_keeps_it() {
         (&json!("opus"), &json!("high"))
     );
 }
+
+#[test]
+fn cost_entries_record_their_source_from_ready_line_and_source_file() {
+    let t = Tools::new("costsource");
+    let claude = t.path().parent().unwrap().join("claude");
+    let brain = t.path().parent().unwrap().join("brain");
+    std::env::set_var("PRW_AGY_BRAIN", &brain);
+    let w = Answers {
+        t: &t,
+        claude: claude.clone(),
+    };
+    fs::create_dir_all(t.path().join("state")).unwrap();
+    t.item("done/bugs", "a", json!({"kind": "bug"}));
+    let agy_log = brain.join("conv-agy/.system_generated/logs");
+    fs::create_dir_all(&agy_log).unwrap();
+    fs::write(
+        agy_log.join("transcript_full.jsonl"),
+        format!(
+            "{}\n{}\n",
+            json!({
+                "step_index": 1,
+                "type": "PLANNER_RESPONSE",
+                "created_at": "2026-12-05T10:00:00Z",
+                "model": "gemini-4-neon",
+                "input_tokens": 400_000,
+                "cache_read_tokens": 500_000,
+                "output_tokens": 100_000
+            }),
+            json!({
+                "step_index": 2,
+                "type": "PLANNER_RESPONSE",
+                "created_at": "2026-12-05T10:01:00Z",
+                "model": "gemini-4-neon",
+                "input_tokens": 200_000,
+                "cache_read_tokens": 0,
+                "output_tokens": 50_000
+            })
+        ),
+    )
+    .unwrap();
+    w.build(
+        "20261205-100000-build.txt",
+        "conv-agy",
+        "build · gemini-4-neon · high · workflows off\nbugs\n",
+        "2026-12-05 10:15",
+    );
+    t.file(
+        "sessions/20261205-100000-build.txt.source",
+        r#"{"source":"antigravity","step":"antigravity-gemini-subscription","model":"gemini-4-neon","effort":"high","out_till":0}"#,
+    );
+    w.log("sid-api", 100_000);
+    w.build(
+        "20261205-110000-build.txt",
+        "sid-api",
+        "build · opus · high · workflows off\nbugs\n",
+        "2026-12-05 11:10",
+    );
+    t.file(
+        "sessions/20261205-110000-build.txt.source",
+        r#"{"source":"claude","step":"api","model":"opus","effort":"high","out_till":0}"#,
+    );
+    t.file("sessions/20261205-110000-build.txt.usd", "0.42\n");
+    w.log("sid-sub", 100_000);
+    w.build(
+        "20261205-120000-build.txt",
+        "sid-sub",
+        "build · sonnet · high · workflows off\nbugs\n",
+        "2026-12-05 12:10",
+    );
+    t.file(
+        "sessions/20261205-120000-build.txt.source",
+        r#"{"source":"claude","step":"subscription","model":"sonnet","effort":"high","out_till":0}"#,
+    );
+    t.file(
+        "sessions/20261205-130000-build.txt",
+        "READY abc1234 Title · Antigravity 200.0k tokens\n",
+    );
+    t.file("sessions/20261205-130000-build.txt.sid", "conv-ready\n");
+    t.file("sessions/20261205-130000-build.txt.how", "build\nbugs\n");
+    t.file("sessions/20261205-130000-build.txt.tokens", "200000\n");
+
+    let at_now = at("2026-12-05 14:00");
+    let _ = buildcosts::read_at(&mut Kept::default(), t.path(), &claude, at_now);
+    let all = buildcosts::read_at(&mut Kept::default(), t.path(), &claude, at_now);
+    assert_eq!(all.len(), 4);
+    let by_sid = |s: &str| all.iter().find(|b| b.sid == s).unwrap();
+    let agy = by_sid("conv-agy");
+    assert_eq!(
+        agy.source,
+        prw_dev::reader::sources::Step::Agy(
+            prw_dev::reader::sources::Pool::Gemini,
+            prw_dev::reader::sources::Way::Subscription
+        )
+    );
+    assert!((agy.units - 1.25).abs() < 1e-9, "units={}", agy.units);
+    assert_eq!(agy.model, "gemini-4-neon");
+    let api = by_sid("sid-api");
+    assert_eq!(api.source, prw_dev::reader::sources::Step::Api);
+    assert_eq!(api.usd, Some(0.42));
+    let sub = by_sid("sid-sub");
+    assert_eq!(sub.source, prw_dev::reader::sources::Step::Subscription);
+    let from_ready = by_sid("conv-ready");
+    assert_eq!(
+        from_ready.source,
+        prw_dev::reader::sources::Step::Agy(
+            prw_dev::reader::sources::Pool::Gemini,
+            prw_dev::reader::sources::Way::Subscription
+        )
+    );
+    assert!((from_ready.units - 0.2).abs() < 1e-9);
+    let kept: Value = serde_json::from_str(
+        &fs::read_to_string(t.path().join("state/.board-build-costs.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        kept["20261205-100000-build.txt"]["source"],
+        json!("antigravity-gemini-subscription")
+    );
+    assert_eq!(kept["20261205-110000-build.txt"]["source"], json!("api"));
+    assert_eq!(
+        kept["20261205-120000-build.txt"]["source"],
+        json!("subscription")
+    );
+    assert_eq!(
+        kept["20261205-130000-build.txt"]["source"],
+        json!("antigravity-gemini-subscription")
+    );
+}
+
+#[test]
+fn old_entries_before_cutoff_infer_claude_subscription_or_api_without_rewriting() {
+    let t = Tools::new("oldcutoff");
+    let claude = t.path().parent().unwrap().join("claude");
+    fs::create_dir_all(t.path().join("state")).unwrap();
+    t.file("sessions/20261204-100000-build.txt.sid", "sid-sub\n");
+    t.file("sessions/20261204-120000-build.txt.sid", "sid-api\n");
+    t.file(
+        "sessions/20261204-120000-build.txt.source",
+        r#"{"source":"claude","step":"api","model":"opus","effort":"high","out_till":0}"#,
+    );
+    let raw = r#"{"20261204-100000-build.txt":{"units":1.5,"minutes":5.0,"ready":"abc one","sid":"sid-sub","model":"sonnet","effort":"high"},"20261204-120000-build.txt":{"units":2.5,"minutes":6.0,"ready":"def two","sid":"sid-api","model":"opus","effort":"high"}}"#;
+    let costs_path = t.path().join("state/.board-build-costs.json");
+    fs::write(&costs_path, raw).unwrap();
+    let all = buildcosts::read_at(
+        &mut Kept::default(),
+        t.path(),
+        &claude,
+        at("2026-12-05 12:00"),
+    );
+    assert_eq!(all.len(), 2);
+    assert_eq!(all[0].source, prw_dev::reader::sources::Step::Subscription);
+    assert_eq!(all[1].source, prw_dev::reader::sources::Step::Api);
+    assert_eq!(fs::read_to_string(&costs_path).unwrap(), raw);
+}
+
+#[test]
+fn expected_ignores_builds_from_other_sources() {
+    use prw_dev::reader::sources::{Pool, Step, Way};
+    let agy_gemini = Step::Agy(Pool::Gemini, Way::Subscription);
+    let all = [Built {
+        source: Step::Subscription,
+        model: "gemini-4-neon".into(),
+        effort: "high".into(),
+        ..built(4.0, "S", "bug", None)
+    }];
+    assert_eq!(
+        buildcosts::expected(&all, agy_gemini, "S", "bug", ("gemini-4-neon", "high")),
+        None
+    );
+    assert_eq!(
+        buildcosts::expected(&all, Step::Api, "S", "bug", ("gemini-4-neon", "high")),
+        None
+    );
+    assert_eq!(
+        buildcosts::expected(
+            &all,
+            Step::Subscription,
+            "S",
+            "bug",
+            ("gemini-4-neon", "high")
+        ),
+        Some(4.0)
+    );
+}
+
+#[test]
+fn expected_scales_by_list_price_within_one_source() {
+    use prw_dev::reader::sources::{Pool, Step, Way};
+    let agy_gemini = Step::Agy(Pool::Gemini, Way::Subscription);
+    let all = [
+        Built {
+            source: agy_gemini,
+            model: "gemini-4-neon".into(),
+            effort: "high".into(),
+            ..built(2.0, "S", "bug", None)
+        },
+        Built {
+            source: Step::Subscription,
+            model: "sonnet".into(),
+            effort: "high".into(),
+            ..built(3.0, "S", "bug", None)
+        },
+    ];
+    assert_eq!(
+        buildcosts::expected(&all, agy_gemini, "S", "bug", ("gemini-4-argon", "high")),
+        Some(4.0)
+    );
+    assert_eq!(
+        buildcosts::expected(&all, Step::Subscription, "S", "bug", ("opus", "high")),
+        Some(6.0)
+    );
+}
+
+#[test]
+fn source_with_no_builds_returns_none_and_row_says_no_estimate_yet() {
+    use prw_dev::reader::itemcosts::{self, Costs, ItemCost};
+    use prw_dev::reader::sources::{Pool, Step, Way};
+    let agy_claude = Step::Agy(Pool::Claude, Way::Subscription);
+    let built_sub = [built(2.0, "S", "bug", None)];
+    let mut rec = Costs::new();
+    rec.insert(
+        "done-sub".into(),
+        ItemCost {
+            source: Step::Subscription.word().into(),
+            size: "S".into(),
+            kind: "bug".into(),
+            shipped: "2026-12-05T10:00:00Z".into(),
+            real_units: Some(3.0),
+            ..ItemCost::default()
+        },
+    );
+    assert_eq!(
+        buildcosts::expected(&built_sub, agy_claude, "S", "bug", ("", "")),
+        None
+    );
+    assert_eq!(
+        itemcosts::estimate(&rec, &built_sub, agy_claude, "S", "bug", ("", "")),
+        None
+    );
+}

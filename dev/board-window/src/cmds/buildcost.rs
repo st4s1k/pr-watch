@@ -1,6 +1,7 @@
 use super::usage::logs::Logs;
 use crate::clock::Clock;
 use crate::cmds::devhome::DevHome;
+use crate::reader::transcripts::agy_log_of;
 use jiff::tz::TimeZone;
 use num_traits::ToPrimitive;
 use serde_json::Value;
@@ -27,14 +28,37 @@ impl BuildCost {
         fs::read_to_string(path).map_or_else(|_| Vec::new(), |text| Logs::replies(&text))
     }
 
+    fn agy_replies_of(path: &Path) -> Vec<(String, f64, Value)> {
+        fs::read_to_string(path).map_or_else(|_| Vec::new(), |text| Logs::agy_replies(&text))
+    }
+
+    fn brain_dir() -> PathBuf {
+        let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
+        super::files::agy_brain_dir(&home)
+    }
+
     fn logs_of(project: &Path, sid: &str) -> (PathBuf, Vec<PathBuf>) {
         let mut agents = Vec::new();
         Logs::under(&project.join(sid), &mut agents);
         (project.join(format!("{sid}.jsonl")), agents)
     }
 
+    fn session_replies(
+        project: &Path,
+        brain: &Path,
+        sid: &str,
+    ) -> Option<(Vec<(String, f64, Value)>, Vec<PathBuf>)> {
+        let (main_log, subs) = Self::logs_of(project, sid);
+        if main_log.exists() {
+            return Some((Self::replies_of(&main_log), subs));
+        }
+        let agy_log = agy_log_of(brain, sid)?;
+        Some((Self::agy_replies_of(&agy_log), Vec::new()))
+    }
+
     pub fn lines(tools: &Path, project: &Path, since: &str) -> Vec<String> {
         let sessions = DevHome::of(tools).join("sessions");
+        let brain = Self::brain_dir();
         let mut names: Vec<String> = fs::read_dir(&sessions)
             .into_iter()
             .flatten()
@@ -53,11 +77,10 @@ impl BuildCost {
             let Some(sid) = Self::last_sid(&sessions.join(&name)) else {
                 continue;
             };
-            let (main_log, mut subs) = Self::logs_of(project, &sid);
-            if !main_log.exists() {
+            let Some((mut main_rows, mut subs)) = Self::session_replies(project, &brain, &sid)
+            else {
                 continue;
-            }
-            let mut main_rows = Self::replies_of(&main_log);
+            };
             let mut sub_rows: Vec<_> = subs.iter().flat_map(|p| Self::replies_of(p)).collect();
             let how: Vec<String> = fs::read_to_string(format!("{}.how", base.display()))
                 .map_or_else(
@@ -80,12 +103,11 @@ impl BuildCost {
                 let Some(osid) = Self::last_sid(&file) else {
                     continue;
                 };
-                let (om, osubs) = Self::logs_of(project, &osid);
-                if om.exists() {
-                    main_rows.extend(Self::replies_of(&om));
+                if let Some((orows, osubs)) = Self::session_replies(project, &brain, &osid) {
+                    main_rows.extend(orows);
+                    sub_rows.extend(osubs.iter().flat_map(|p| Self::replies_of(p)));
+                    subs.extend(osubs);
                 }
-                sub_rows.extend(osubs.iter().flat_map(|p| Self::replies_of(p)));
-                subs.extend(osubs);
             }
             let mut times: Vec<&String> = main_rows.iter().chain(&sub_rows).map(|r| &r.0).collect();
             times.sort();

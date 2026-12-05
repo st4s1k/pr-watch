@@ -177,7 +177,10 @@ fn the_estimate_is_the_median_of_the_last_10_shipped_of_the_size() {
         "other".into(),
         shipped("S", "behaviour", 20, Some(500.0), 1.0),
     );
-    assert_eq!(estimate(&rec, &[], "M", "behaviour", ("", "")), Some(7.5));
+    assert_eq!(
+        estimate(&rec, &[], Step::Subscription, "M", "behaviour", ("", "")),
+        Some(7.5)
+    );
 }
 
 #[test]
@@ -187,7 +190,10 @@ fn fewer_than_10_use_what_there_is() {
         ("b".into(), shipped("M", "behaviour", 2, Some(4.0), 1.0)),
         ("c".into(), shipped("M", "behaviour", 3, Some(9.0), 1.0)),
     ]);
-    assert_eq!(estimate(&rec, &[], "M", "behaviour", ("", "")), Some(4.0));
+    assert_eq!(
+        estimate(&rec, &[], Step::Subscription, "M", "behaviour", ("", "")),
+        Some(4.0)
+    );
 }
 
 #[test]
@@ -197,9 +203,18 @@ fn falls_back_size_kind_then_size_then_all_then_build_only() {
         ("b".into(), shipped("M", "behaviour", 2, Some(2.0), 1.0)),
         ("c".into(), shipped("L", "bug", 3, Some(30.0), 1.0)),
     ]);
-    assert_eq!(estimate(&rec, &[], "M", "bug", ("", "")), Some(6.0));
-    assert_eq!(estimate(&rec, &[], "M", "feature", ("", "")), Some(4.0));
-    assert_eq!(estimate(&rec, &[], "XL", "bug", ("", "")), Some(6.0));
+    assert_eq!(
+        estimate(&rec, &[], Step::Subscription, "M", "bug", ("", "")),
+        Some(6.0)
+    );
+    assert_eq!(
+        estimate(&rec, &[], Step::Subscription, "M", "feature", ("", "")),
+        Some(4.0)
+    );
+    assert_eq!(
+        estimate(&rec, &[], Step::Subscription, "XL", "bug", ("", "")),
+        Some(6.0)
+    );
     let built = [Built {
         units: 3.0,
         size: "S".into(),
@@ -207,10 +222,20 @@ fn falls_back_size_kind_then_size_then_all_then_build_only() {
         ..Built::default()
     }];
     assert_eq!(
-        estimate(&Costs::new(), &built, "S", "bug", ("", "")),
+        estimate(
+            &Costs::new(),
+            &built,
+            Step::Subscription,
+            "S",
+            "bug",
+            ("", "")
+        ),
         Some(3.0)
     );
-    assert_eq!(estimate(&Costs::new(), &[], "S", "bug", ("", "")), None);
+    assert_eq!(
+        estimate(&Costs::new(), &[], Step::Subscription, "S", "bug", ("", "")),
+        None
+    );
 }
 
 #[test]
@@ -427,7 +452,7 @@ fn four_shipped_l_items_use_at_least_their_real_median() {
         ..Built::default()
     }];
     assert_eq!(
-        estimate(&rec, &built, "L", "bug", ("", "")),
+        estimate(&rec, &built, Step::Subscription, "L", "bug", ("", "")),
         Some(buildcosts::round(3.905, 2))
     );
 }
@@ -445,7 +470,7 @@ fn one_shipped_xl_item_uses_its_real_cost_over_a_small_build_estimate() {
         ..Built::default()
     }];
     assert_eq!(
-        estimate(&rec, &built, "XL", "feature", ("", "")),
+        estimate(&rec, &built, Step::Subscription, "XL", "feature", ("", "")),
         Some(22.43)
     );
 }
@@ -471,8 +496,14 @@ fn five_shipped_l_items_keep_todays_estimate() {
         kind: "bug".into(),
         ..Built::default()
     }];
-    assert_eq!(estimate(&rec, &low, "L", "bug", ("", "")), Some(1.0));
-    assert_eq!(estimate(&rec, &high, "L", "bug", ("", "")), Some(1.0));
+    assert_eq!(
+        estimate(&rec, &low, Step::Subscription, "L", "bug", ("", "")),
+        Some(1.0)
+    );
+    assert_eq!(
+        estimate(&rec, &high, Step::Subscription, "L", "bug", ("", "")),
+        Some(1.0)
+    );
 }
 
 #[test]
@@ -484,15 +515,28 @@ fn none_shipped_for_size_or_empty_size_stays_unchanged() {
         ..Built::default()
     }];
     assert_eq!(
-        estimate(&Costs::new(), &built, "XL", "bug", ("", "")),
+        estimate(
+            &Costs::new(),
+            &built,
+            Step::Subscription,
+            "XL",
+            "bug",
+            ("", "")
+        ),
         Some(0.3)
     );
     let rec = with(vec![
         ("a".into(), shipped("S", "bug", 1, Some(0.2), 0.1)),
         ("b".into(), shipped("L", "feature", 2, Some(4.0), 0.1)),
     ]);
-    assert_eq!(estimate(&rec, &built, "XL", "bug", ("", "")), Some(2.1));
-    assert_eq!(estimate(&rec, &built, "", "bug", ("", "")), Some(2.1));
+    assert_eq!(
+        estimate(&rec, &built, Step::Subscription, "XL", "bug", ("", "")),
+        Some(2.1)
+    );
+    assert_eq!(
+        estimate(&rec, &built, Step::Subscription, "", "bug", ("", "")),
+        Some(2.1)
+    );
 }
 
 #[test]
@@ -503,7 +547,10 @@ fn an_estimate_above_the_real_median_stays() {
         ("c".into(), shipped("L", "feature", 3, Some(3.9), 0.1)),
         ("d".into(), shipped("L", "feature", 4, Some(4.2), 0.1)),
     ]);
-    assert_eq!(estimate(&rec, &[], "L", "bug", ("", "")), Some(10.0));
+    assert_eq!(
+        estimate(&rec, &[], Step::Subscription, "L", "bug", ("", "")),
+        Some(10.0)
+    );
 }
 
 #[test]
@@ -514,7 +561,7 @@ fn in_flight_text_for_l_reads_usually_about_the_real_median_in_week_pct() {
         ("c".into(), shipped("L", "feature", 3, Some(3.91), 0.1)),
         ("d".into(), shipped("L", "feature", 4, Some(4.2), 0.1)),
     ]);
-    let usual = estimate(&rec, &[], "L", "bug", ("", ""));
+    let usual = estimate(&rec, &[], Step::Subscription, "L", "bug", ("", ""));
     let text = crate::flight::FlightPart::this_build_line(Some(0.1), usual, Some(1.0));
     assert_eq!(text, "about 0.1 %, usually about 3.9 %");
 }

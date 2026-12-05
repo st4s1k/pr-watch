@@ -548,7 +548,7 @@ fn runs_on(answer: &Path, models: &[ModelRow]) -> Result<RunsOn, Error> {
         link: json["link"].as_str().map(String::from),
         step: json["step"]
             .as_str()
-            .filter(|s| matches!(*s, "subscription" | "api" | "antigravity"))
+            .filter(|s| *s == "antigravity" || super::sources::Step::parse(s).is_some())
             .map(String::from),
     })
 }

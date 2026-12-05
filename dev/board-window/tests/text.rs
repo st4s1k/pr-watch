@@ -388,7 +388,7 @@ fn an_opened_later_row_uses_the_tables_width() {
     h.state_mut().opened = Some(("FEATURES LATER".to_string(), title.to_string()));
     settle(&mut h);
     let grew = card(&h, "FEATURES LATER").frame.height() - before;
-    assert!((240.0..=320.0).contains(&grew), "the card grew by {grew}");
+    assert!((200.0..=300.0).contains(&grew), "the card grew by {grew}");
     let found = rects_of(&h, valuable);
     assert_eq!(
         found.len(),

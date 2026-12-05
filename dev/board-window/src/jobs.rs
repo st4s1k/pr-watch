@@ -223,8 +223,8 @@ impl Jobs {
                                             res.on_hover_text(&j.tip);
                                         }
                                     });
-                                    row.col(|ui| match &j.why {
-                                        Some(why) => {
+                                    row.col(|ui| {
+                                        if let Some(why) = &j.why {
                                             ui.add(
                                                 egui::Label::new(
                                                     RichText::new(why).color(Tone::Bad.colour()),
@@ -233,8 +233,7 @@ impl Jobs {
                                                 .show_tooltip_when_elided(false),
                                             )
                                             .on_hover_text(why);
-                                        }
-                                        None => {
+                                        } else {
                                             let res = ui.add(
                                                 egui::Label::new(RichText::new(&j.last).color(
                                                     match j.last_tone {

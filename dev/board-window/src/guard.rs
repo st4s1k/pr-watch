@@ -133,8 +133,7 @@ fn stash(words: &[String]) -> Option<String> {
             .any(|a| a == "-m" || a == "--message" || a.starts_with("--message="))
     };
     let bad = match rest.first().map(String::as_str) {
-        None => true,
-        Some("pop") => true,
+        None | Some("pop") => true,
         Some("push") => !has_message(&rest[1..]),
         Some(a) if a.starts_with('-') => !has_message(rest),
         Some(_) => false,

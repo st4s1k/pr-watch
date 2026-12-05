@@ -192,7 +192,10 @@ pub(super) fn is_id(t: &str) -> bool {
 }
 
 fn is_path(t: &str) -> bool {
-    t.starts_with("items/") && t.ends_with(".md") && t.len() > 9 && !t.split('/').any(|p| p == "..")
+    t.starts_with("items/")
+        && Path::new(t).extension().is_some_and(|e| e == "md")
+        && t.len() > 9
+        && !t.split('/').any(|p| p == "..")
 }
 
 fn is_at(t: &str) -> bool {
@@ -384,7 +387,7 @@ fn read_folder(
             return out;
         }
     };
-    names.retain(|n| n.ends_with(".json") && !n.starts_with('.'));
+    names.retain(|n| Path::new(n).extension().is_some_and(|e| e == "json") && !n.starts_with('.'));
     names.sort();
     let lane = sub.rsplit('/').next().unwrap_or(sub);
     for name in names {

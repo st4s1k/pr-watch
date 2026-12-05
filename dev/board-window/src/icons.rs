@@ -47,7 +47,9 @@ impl Icon {
             Icon::Plus => include_image!("../assets/icons/plus.svg"),
             Icon::Minus => include_image!("../assets/icons/minus.svg"),
             Icon::Left => include_image!("../assets/icons/chevron-left.svg"),
-            Icon::Right => include_image!("../assets/icons/chevron-right.svg"),
+            Icon::Right | Icon::Up | Icon::Down => {
+                include_image!("../assets/icons/chevron-right.svg")
+            }
             Icon::Check => include_image!("../assets/icons/check.svg"),
             Icon::AllSeen => include_image!("../assets/icons/check-check.svg"),
             Icon::Log => include_image!("../assets/icons/scroll-text.svg"),
@@ -63,7 +65,6 @@ impl Icon {
             Icon::Pending => include_image!("../assets/icons/circle-dashed.svg"),
             Icon::Failed => include_image!("../assets/icons/circle-alert.svg"),
             Icon::Restart => include_image!("../assets/icons/rotate-cw.svg"),
-            Icon::Up | Icon::Down => include_image!("../assets/icons/chevron-right.svg"),
             Icon::AppWindow => include_image!("../assets/icons/app-window.svg"),
             Icon::Bug => include_image!("../assets/icons/bug.svg"),
             Icon::Flask => include_image!("../assets/icons/flask-conical.svg"),

@@ -118,7 +118,9 @@ impl Pairs {
                     .collect()
             })
             .unwrap_or_default();
-        names.retain(|n| n.ends_with(".json") && !n.starts_with('.'));
+        names.retain(|n| {
+            Path::new(n).extension().is_some_and(|e| e == "json") && !n.starts_with('.')
+        });
         names.sort();
         names
             .iter()
@@ -235,7 +237,7 @@ impl Pairs {
                     .collect()
             })
             .unwrap_or_default();
-        names.retain(|n| n.ends_with(".json"));
+        names.retain(|n| Path::new(n).extension().is_some_and(|e| e == "json"));
         names.sort();
         names
     }

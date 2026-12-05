@@ -100,12 +100,11 @@ impl Park {
     }
 
     pub fn main(tools: &Path, args: &[String]) -> i32 {
-        match Self::words(tools, args, true) {
-            Some((parked, _)) => i32::from(!parked),
-            None => {
-                eprintln!("{USAGE}");
-                2
-            }
+        if let Some((parked, _)) = Self::words(tools, args, true) {
+            i32::from(!parked)
+        } else {
+            eprintln!("{USAGE}");
+            2
         }
     }
 

@@ -187,9 +187,9 @@ fn follow(entries: &[Entry], log: &[String]) -> Followed {
         return Followed { state, want };
     }
     let fixed = |state: &mut BTreeMap<String, Status>, titles: &BTreeSet<String>, tag: &str| {
-        titles.iter().for_each(|t| {
+        for t in titles {
             state.insert(t.clone(), Status::Fixed(tag.to_string()));
-        });
+        }
     };
     let mut cur: Option<String> = None;
     let (mut shipping, mut unreleased): (BTreeSet<String>, BTreeSet<String>) = Default::default();
@@ -232,9 +232,9 @@ fn follow(entries: &[Entry], log: &[String]) -> Followed {
             shipping.clear();
             unreleased.clear();
         } else if PUSHED.is_match(text) {
-            shipping.iter().for_each(|t| {
+            for t in &shipping {
                 state.insert(t.clone(), Status::Pushed);
-            });
+            }
             unreleased.extend(std::mem::take(&mut shipping));
         } else if let Some(c) = PARKED.captures(text) {
             let name = key(&c[1]);

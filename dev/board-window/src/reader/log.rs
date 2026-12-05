@@ -112,7 +112,7 @@ impl PastLog<'_> {
         let mut lines = Vec::new();
         for (_, name) in days {
             let file = dir.join(&name);
-            let text = if name.ends_with(".gz") {
+            let text = if file.extension().is_some_and(|e| e == "gz") {
                 kept.load(&file, Self::zipped)
             } else {
                 kept.load(&file, Self::plain)

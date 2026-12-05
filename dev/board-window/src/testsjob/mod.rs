@@ -98,7 +98,7 @@ impl TestsJob {
             match next {
                 Look::Nap => w.nap(NAP),
                 Look::Hold => w.nap(POLL),
-                _ => {}
+                Look::Stopped => {}
             }
         }
     }
@@ -173,7 +173,9 @@ impl TestsJob {
                     .map(|line| Failed::of(line).test)
                     .collect();
                 if !tests.is_empty() && tests.iter().all(|t| BatchItem::is_page_test(t)) {
-                    tests.iter().for_each(|t| w.tests_job(Step::Pages, &tag, t));
+                    for t in &tests {
+                        w.tests_job(Step::Pages, &tag, t);
+                    }
                 } else {
                     w.tests_job(Step::Failed, &tag, "");
                 }

@@ -380,9 +380,10 @@ fn titles_of(md: &str) -> Vec<String> {
     spans
         .iter()
         .enumerate()
-        .map(|(i, &(_, from))| match spans.get(i + 1) {
-            Some(&(to, _)) => trim(&after[from..to]),
-            None => {
+        .map(|(i, &(_, from))| {
+            if let Some(&(to, _)) = spans.get(i + 1) {
+                trim(&after[from..to])
+            } else {
                 let rest = &after[from..];
                 trim(&rest[..rest.find(". ").unwrap_or(rest.len())])
             }

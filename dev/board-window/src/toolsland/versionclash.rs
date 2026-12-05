@@ -46,14 +46,10 @@ impl VersionClash {
         let Some(now) = Self::numbers(version) else {
             return String::new();
         };
-        let next = [0, 1, 2].map(|at| {
-            if at < part {
-                now[at]
-            } else if at == part {
-                now[at] + 1
-            } else {
-                0
-            }
+        let next = [0, 1, 2].map(|at| match at.cmp(&part) {
+            std::cmp::Ordering::Less => now[at],
+            std::cmp::Ordering::Equal => now[at] + 1,
+            std::cmp::Ordering::Greater => 0,
         });
         next.map(|number| number.to_string()).join(".")
     }

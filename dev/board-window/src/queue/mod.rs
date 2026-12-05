@@ -487,10 +487,9 @@ impl Queue {
                     .collect()
             },
         );
-        for file in names
-            .into_iter()
-            .filter(|n| n.ends_with(".item") && !n.starts_with('.'))
-        {
+        for file in names.into_iter().filter(|n| {
+            Path::new(n).extension().is_some_and(|e| e == "item") && !n.starts_with('.')
+        }) {
             if let Ok(text) = fs::read_to_string(self.pairs.root.join(&dir).join(&file)) {
                 found.push((
                     file.clone(),
@@ -1023,16 +1022,18 @@ impl Queue {
             .orphans
             .iter()
             .filter_map(|l| l.strip_suffix(": no item names it"))
-            .filter(|md| md.starts_with("items/") && md.ends_with(".md"))
+            .filter(|md| {
+                md.starts_with("items/") && Path::new(md).extension().is_some_and(|e| e == "md")
+            })
             .filter(|md| !owned.iter().any(|o| o == md))
             .filter(|md| self.branch.git(&["ls-files", "--error-unmatch", md]).ok())
             .collect();
         if strays.is_empty() || strays.len() > MAX_STRAYS {
             return 0;
         }
-        strays
-            .iter()
-            .for_each(|md| drop(self.branch.git(&["rm", "-q", "-f", md])));
+        for md in &strays {
+            drop(self.branch.git(&["rm", "-q", "-f", md]));
+        }
         strays.len()
     }
 
@@ -1079,7 +1080,7 @@ impl Queue {
             .into_iter()
             .filter(|p| !left.contains(p.as_str()))
         {
-            if path.ends_with(".item") {
+            if Path::new(&path).extension().is_some_and(|e| e == "item") {
                 self.not_queued(&format!(
                     "queue check: {path}: an old .item file is no item; add it with queue-add"
                 ));

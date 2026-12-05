@@ -110,7 +110,7 @@ impl GateAsk {
                 .and_then(|at| at.modified())
                 .ok()
                 .map(|at| at.elapsed().unwrap_or_default());
-            if !age.is_some_and(|age| age > STALE) {
+            if age.is_none_or(|age| age <= STALE) {
                 w.sleep(LOOK);
             } else if fs::remove_dir_all(&lock)
                 .or_else(|_| fs::remove_file(&lock))

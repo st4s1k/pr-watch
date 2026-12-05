@@ -342,9 +342,9 @@ pub fn read_at(kept: &mut Kept, tools: &Path, claude: &Path, now: Timestamp) -> 
         .filter_map(|e| e.file_name().into_string().ok())
         .collect();
     names.retain(|n| n.ends_with("-build.txt.sid") && !n.starts_with('.'));
-    names
-        .iter_mut()
-        .for_each(|n| n.truncate(n.len() - ".sid".len()));
+    for n in &mut names {
+        n.truncate(n.len() - ".sid".len());
+    }
     names.sort();
     names.drain(..names.len().saturating_sub(KEPT));
     let mut changed = store.keys().any(|n| !names.contains(n));

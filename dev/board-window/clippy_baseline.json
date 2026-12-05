@@ -2,9 +2,6 @@
   "src/cards.rs": {
     "clippy::return_self_not_must_use": 9
   },
-  "src/cells.rs": {
-    "clippy::match_same_arms": 1
-  },
   "src/checklog.rs": {
     "clippy::option_option": 1,
     "clippy::return_self_not_must_use": 1
@@ -97,12 +94,6 @@
     "clippy::float_cmp": 1,
     "clippy::nonminimal_bool": 1
   },
-  "src/control/logs.rs": {
-    "clippy::case_sensitive_file_extension_comparisons": 1
-  },
-  "src/control/start.rs": {
-    "clippy::needless_for_each": 1
-  },
   "src/days.rs": {
     "clippy::float_cmp": 1
   },
@@ -118,29 +109,11 @@
   "src/errors/cameback.rs": {
     "clippy::float_cmp": 1
   },
-  "src/errors/watch.rs": {
-    "clippy::needless_for_each": 2
-  },
-  "src/flight.rs": {
-    "clippy::if_not_else": 1
-  },
   "src/gatebox.rs": {
     "clippy::float_cmp": 1
   },
-  "src/guard.rs": {
-    "clippy::match_same_arms": 1
-  },
   "src/held.rs": {
     "clippy::option_option": 1
-  },
-  "src/icons.rs": {
-    "clippy::match_same_arms": 1
-  },
-  "src/jobs.rs": {
-    "clippy::single_match_else": 1
-  },
-  "src/live.rs": {
-    "clippy::case_sensitive_file_extension_comparisons": 2
   },
   "src/loadmeter.rs": {
     "clippy::float_cmp": 1
@@ -148,83 +121,29 @@
   "src/loops/buildrun.rs": {
     "clippy::struct_excessive_bools": 1
   },
-  "src/loops/gate.rs": {
-    "clippy::nonminimal_bool": 1
-  },
   "src/loops/tests/prompts.rs": {
     "clippy::items_after_statements": 1
-  },
-  "src/loops/tools.rs": {
-    "clippy::case_sensitive_file_extension_comparisons": 1
   },
   "src/paths.rs": {
     "clippy::float_cmp": 1
   },
-  "src/progress/jobwords.rs": {
-    "clippy::if_not_else": 1
-  },
-  "src/progress/lanerow.rs": {
-    "clippy::if_not_else": 1
-  },
   "src/progress/mod.rs": {
     "clippy::ref_option": 1
-  },
-  "src/progress/usagewords.rs": {
-    "clippy::if_not_else": 1
-  },
-  "src/queue/mod.rs": {
-    "clippy::case_sensitive_file_extension_comparisons": 3,
-    "clippy::needless_for_each": 1
-  },
-  "src/queue/pairs.rs": {
-    "clippy::case_sensitive_file_extension_comparisons": 2
   },
   "src/queue/text.rs": {
     "clippy::implicit_hasher": 1
   },
-  "src/reader/boards.rs": {
-    "clippy::single_match_else": 1
-  },
-  "src/reader/buildcosts.rs": {
-    "clippy::needless_for_each": 1
-  },
-  "src/reader/donegit.rs": {
-    "clippy::case_sensitive_file_extension_comparisons": 1
-  },
-  "src/reader/errors.rs": {
-    "clippy::needless_for_each": 2
-  },
   "src/reader/flight.rs": {
-    "clippy::nonminimal_bool": 1,
     "clippy::unnecessary_wraps": 1
   },
   "src/reader/items.rs": {
-    "clippy::case_sensitive_file_extension_comparisons": 2,
     "clippy::ref_option": 1
   },
   "src/reader/jobs.rs": {
     "clippy::many_single_char_names": 1
   },
-  "src/reader/lanes.rs": {
-    "clippy::nonminimal_bool": 1
-  },
-  "src/reader/log.rs": {
-    "clippy::case_sensitive_file_extension_comparisons": 1
-  },
-  "src/reader/models.rs": {
-    "clippy::case_sensitive_file_extension_comparisons": 1
-  },
   "src/reader/moment.rs": {
     "clippy::return_self_not_must_use": 1
-  },
-  "src/reader/order.rs": {
-    "clippy::needless_for_each": 1
-  },
-  "src/reader/parts.rs": {
-    "clippy::single_match_else": 1
-  },
-  "src/reader/partsrow.rs": {
-    "clippy::nonminimal_bool": 2
   },
   "src/reader/procs.rs": {
     "clippy::implicit_hasher": 3
@@ -232,63 +151,19 @@
   "src/reader/runners.rs": {
     "clippy::implicit_hasher": 2
   },
-  "src/reader/sessions.rs": {
-    "clippy::case_sensitive_file_extension_comparisons": 1
-  },
-  "src/reader/shipped.rs": {
-    "clippy::if_not_else": 1
-  },
-  "src/reader/shipping.rs": {
-    "clippy::nonminimal_bool": 1
-  },
   "src/reader/stages.rs": {
     "clippy::return_self_not_must_use": 5
-  },
-  "src/runners.rs": {
-    "clippy::if_not_else": 1
   },
   "src/session/end.rs": {
     "clippy::struct_excessive_bools": 1
   },
-  "src/session/mod.rs": {
-    "clippy::nonminimal_bool": 1
-  },
-  "src/sessionview.rs": {
-    "clippy::needless_for_each": 1
-  },
-  "src/ship/cargo.rs": {
-    "clippy::case_sensitive_file_extension_comparisons": 2
-  },
-  "src/ship/checked.rs": {
-    "clippy::case_sensitive_file_extension_comparisons": 1
-  },
-  "src/ship/clash.rs": {
-    "clippy::case_sensitive_file_extension_comparisons": 1
-  },
-  "src/ship/flight.rs": {
-    "clippy::if_not_else": 1
-  },
-  "src/ship/hold.rs": {
-    "clippy::needless_for_each": 1
-  },
-  "src/ship/park.rs": {
-    "clippy::single_match_else": 1
-  },
   "src/ship/process.rs": {
-    "clippy::option_option": 1,
-    "clippy::single_match_else": 1
+    "clippy::option_option": 1
   },
   "src/ship/sessionend.rs": {
     "clippy::struct_excessive_bools": 1
   },
-  "src/ship/suite.rs": {
-    "clippy::case_sensitive_file_extension_comparisons": 2
-  },
-  "src/ship/world.rs": {
-    "clippy::case_sensitive_file_extension_comparisons": 2
-  },
   "src/tables.rs": {
-    "clippy::needless_for_each": 1,
     "clippy::struct_excessive_bools": 1
   },
   "src/tests/daywho.rs": {
@@ -296,22 +171,6 @@
   },
   "src/tests/room.rs": {
     "clippy::unnecessary_wraps": 1
-  },
-  "src/testsjob/mod.rs": {
-    "clippy::match_wildcard_for_single_variants": 1,
-    "clippy::needless_for_each": 1
-  },
-  "src/testsjob/suite.rs": {
-    "clippy::needless_for_each": 1
-  },
-  "src/tips.rs": {
-    "clippy::single_match_else": 1
-  },
-  "src/toolsland/versionclash.rs": {
-    "clippy::comparison_chain": 1
-  },
-  "src/toolsland/world.rs": {
-    "clippy::needless_for_each": 1
   },
   "src/watchdog/look.rs": {
     "clippy::struct_excessive_bools": 1

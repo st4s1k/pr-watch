@@ -43,7 +43,9 @@ impl Order<'_> {
                 *i,
             )
         };
-        sizes.iter_mut().for_each(|l| l.sort_by_key(key));
+        for l in &mut sizes {
+            l.sort_by_key(key);
+        }
         let mut turned = vec![];
         for slot in self.turn % CYCLE.len().. {
             if sizes.iter().all(Vec::is_empty) {

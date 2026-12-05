@@ -423,7 +423,7 @@ fn lane(kept: &mut Kept, c: &Ctx) -> Result<InFlight, Error> {
             && !went_on(c, s)
             && !released_elsewhere(s)
             && (s.shipping() || s.nothing)
-            && !(c.runner.building.is_some() && waits_only(s))
+            && (c.runner.building.is_none() || !waits_only(s))
     });
     if testing.is_some() || (ship.is_some() && (rerun.is_some() || finishing)) {
         return shipped(kept, c, &u, ship, testing.as_ref(), rerun.as_ref())

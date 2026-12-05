@@ -385,9 +385,7 @@ impl FlightPart {
                         let name = RichText::new(s.name.word())
                             .font(semibold(BODY))
                             .color(if colour == TEXT3 { TEXT2 } else { TEXT });
-                        if !linked {
-                            ui.label(name);
-                        } else {
+                        if linked {
                             let open = b.stage_open(key, s.name);
                             let button = ui.add(
                                 egui::Button::new(name)
@@ -406,6 +404,8 @@ impl FlightPart {
                             if button.clicked() {
                                 pressed = Some(s.name);
                             }
+                        } else {
+                            ui.label(name);
                         }
                     });
                     let value = format!("{} {}", s.value, s.unit);

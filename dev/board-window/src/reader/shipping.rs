@@ -52,9 +52,9 @@ pub struct Ship {
 impl Ship {
     pub fn shipping(&self) -> bool {
         !self.parked
-            && !(self.check == StageState::Done
-                && self.push == StageState::Done
-                && self.release == StageState::Done)
+            && (self.check != StageState::Done
+                || self.push != StageState::Done
+                || self.release != StageState::Done)
     }
 
     pub(crate) fn begun(commit: String, title: String, check: StageState) -> Ship {

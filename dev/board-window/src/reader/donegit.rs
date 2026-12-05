@@ -95,7 +95,11 @@ pub fn queue_commits(kept: &mut Kept, repo: &Path) -> Result<Vec<Commit>, Error>
             ))
         })?;
         let file = lines
-            .find(|l| l.ends_with(".json"))
+            .find(|l| {
+                std::path::Path::new(l)
+                    .extension()
+                    .is_some_and(|e| e == "json")
+            })
             .unwrap_or("")
             .to_string();
         out.push(Commit {

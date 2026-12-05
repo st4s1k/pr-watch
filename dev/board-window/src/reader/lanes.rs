@@ -250,7 +250,7 @@ fn matching(log: &[String], now: Timestamp, pattern: &Regex) -> Vec<NotApplied> 
     let since = now.as_second() - 24 * 3600;
     let mut out: Vec<NotApplied> = vec![];
     for l in log {
-        if !stamp_at(l).is_some_and(|at| at.as_second() > since) {
+        if stamp_at(l).is_none_or(|at| at.as_second() <= since) {
             continue;
         }
         let Some(c) = pattern.captures(text(l)) else {

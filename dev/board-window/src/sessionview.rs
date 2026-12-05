@@ -112,7 +112,9 @@ impl View {
 
     pub fn from_entries(at: &str, label: &str, entries: &[Value]) -> View {
         let mut view = View::new(at, label, channel().1);
-        entries.iter().for_each(|e| steps::add(&mut view.steps, e));
+        for e in entries {
+            steps::add(&mut view.steps, e);
+        }
         view
     }
 

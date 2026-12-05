@@ -408,6 +408,20 @@ impl Real {
             .unwrap_or_default();
         Some((json["lane"].as_str()?.to_string(), needs))
     }
+
+    fn drop_parked_ref(&self, title: &str) {
+        let slug = slug_of(title);
+        self.git(&["update-ref", "-d", &format!("refs/parked/{slug}")]);
+    }
+
+    fn all_parts_committed(&self, title: &str, sha: &str, total: u32) -> bool {
+        let head = parts::head_of(title);
+        let limit = (total + 10).to_string();
+        self.out(&["log", "-n", &limit, "--format=%s", sha])
+            .lines()
+            .filter_map(parts::part_said)
+            .any(|(said_head, part_n, _)| said_head == head && part_n >= total)
+    }
 }
 
 impl Clock for Real {
@@ -650,16 +664,25 @@ impl ShipQueue for Real {
             }
             files.remove(n);
             if Parts::more(&text) {
+                self.drop_parked_ref(title);
                 return String::new();
             }
-        } else if Parts::not_last(&words) {
+        } else if Parts::not_last(&words)
+            && !parts::parts_of(&words)
+                .and_then(|p| p.total)
+                .is_some_and(|total| self.all_parts_committed(title, sha, total))
+        {
+            self.drop_parked_ref(title);
             self.say(&format!(
                 "  '{title}' has parts left and its build wrote no part text: it stays queued"
             ));
             return String::new();
         }
         match self.queuedir(&["done", folder, name, &short(sha)]) {
-            Ok(_) => String::new(),
+            Ok(_) => {
+                self.drop_parked_ref(title);
+                String::new()
+            }
             Err(refused) => {
                 self.say(&format!("  {refused}"));
                 "the queue folder did not take it (see queue.log)".to_string()

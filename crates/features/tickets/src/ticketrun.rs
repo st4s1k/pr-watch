@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 
 use prw_core::branches::Branches;
 use prw_core::claudelink::ClaudeLink;
+use prw_core::cli::Cli;
 use prw_core::git::Git;
 use prw_core::jirarest::JiraRest;
 use prw_core::notifier::Notifier;
@@ -30,12 +31,10 @@ use crate::read::{self, Read};
 use crate::reopen::Reopen;
 use crate::step::Step;
 use crate::steps::Steps;
-use crate::ticket::{merged_word, Hearer, Ticket};
+use crate::ticket::{build_it_word, merged_word, Hearer, Ticket};
 use crate::who::OnTicket;
 use crate::work::Work;
 use crate::Error;
-
-const BUILD_IT: &str = "Build it: your user said yes to the plan. Go on with the build, as the prw:prw-pr-implement skill says.";
 
 pub struct TicketRun<'a> {
     pub state_dir: &'a StateDir,
@@ -314,7 +313,7 @@ impl TicketRun<'_> {
                 "{key}: building; no session of PR Watch's is on it to go on"
             ));
         };
-        let ask: Vec<String> = std::iter::once(BUILD_IT.to_string())
+        let ask: Vec<String> = std::iter::once(build_it_word(session.cli))
             .chain(steps.told())
             .collect();
         let input = Ticket::with_base_line(state_dir, conn, self.git, key, &ask.join("\n"));
@@ -421,7 +420,9 @@ impl TicketRun<'_> {
         let rows = read::all(&read);
         let prs = Pr::by_ticket(conn);
         let story = StoryRows::around(&rows, key, &prs);
-        let word = merged_word(key, &Pr::merged_number(conn, key), &story);
+        let ticket = Ticket::of(conn, key);
+        let cli = ticket.merged_hearer(conn).map_or(Cli::Claude, Hearer::cli);
+        let word = merged_word(key, &Pr::merged_number(conn, key), &story, cli);
         Some(match self.tell_merged(conn, key, &word) {
             Ok(id) => format!("{key}: finishing: session {id} told"),
             Err(why) => format!("{key}: the session was not told: {why}"),

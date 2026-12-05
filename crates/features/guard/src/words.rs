@@ -1,6 +1,7 @@
 use serde_json::{json, Value};
 use std::fmt::Write as _;
 
+use prw_core::cli::Cli;
 use prw_core::paths;
 
 use prw_core::session::Kind;
@@ -14,16 +15,12 @@ const ENDING: &str = "Run one plain command per call, no pipe, && or $(…).";
 pub struct KindWords(pub Kind);
 
 impl KindWords {
-    pub fn skill_name(skill: &str) -> String {
-        if paths::SESSION_ONLY.contains(&skill) {
-            format!("prw:{skill}")
-        } else {
-            skill.to_string()
-        }
+    pub fn skill_name(skill: &str, cli: Cli) -> String {
+        cli.skill_name(skill)
     }
 
     fn names(skill: &str) -> Vec<String> {
-        let mut names = vec![Self::skill_name(skill)];
+        let mut names = vec![Self::skill_name(skill, Cli::Claude)];
         if let Some(plain) = skill.strip_prefix("prw-") {
             if !paths::SESSION_ONLY.contains(&skill) {
                 names.push(plain.to_string());

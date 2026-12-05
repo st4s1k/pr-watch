@@ -27,6 +27,7 @@ pub mod pulse;
 pub mod record;
 pub mod rogue;
 pub mod sender;
+pub mod sessionfolder;
 pub mod signs;
 pub mod skillcheck;
 pub mod story;

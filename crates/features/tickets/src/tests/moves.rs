@@ -21,6 +21,7 @@ use super::Moves;
 use crate::claims::Claims;
 use crate::event::StepEvent;
 use crate::read::Read;
+use crate::standing::Slot;
 use crate::step::{self, Step};
 use crate::ticket::Ticket;
 
@@ -48,6 +49,33 @@ fn follow(
         reads: None,
     };
     moves.follow(reg, conn, jira, &claims, read, now)
+}
+
+fn answer(
+    moves: &Moves<'_>,
+    reg: &Registry,
+    conn: &mut Connection,
+    jira: Result<&dyn JiraRest, &Fail>,
+    key: &str,
+    point: &str,
+    yes: bool,
+) -> (bool, String) {
+    let sessions = MockSessions::new();
+    let programs = MockPrograms::new();
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
+    let claims = Claims {
+        state_dir: moves.state_dir,
+        sessions: &sessions,
+        programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: jira.ok(),
+        git: None,
+        branches: None,
+        reads: None,
+    };
+    moves.answer(reg, conn, jira, &claims, Slot { key, point }, yes)
 }
 
 static RUN: AtomicU32 = AtomicU32::new(0);
@@ -472,7 +500,8 @@ fn no_way_goes_to_your_call_recovers_on_way_or_hand_move_and_not_now_gives_done(
         Some(Step::YourCall)
     );
     let missing = Fail::NoLogin("unused".into());
-    let (ok, _) = not_now_moves.answer(
+    let (ok, _) = answer(
+        &not_now_moves,
         &not_now_reg,
         &mut not_now_conn,
         Err(&missing),
@@ -537,7 +566,7 @@ fn ask_me_puts_a_question_on_the_row_and_move_moves_it() {
         .times(1)
         .returning(|_, _| Ok(Value::Null));
 
-    let (ok, msg) = moves.answer(&reg, &mut conn, Ok(&jira), "PRJ-2", "pr", true);
+    let (ok, msg) = answer(&moves, &reg, &mut conn, Ok(&jira), "PRJ-2", "pr", true);
     assert!(ok, "{msg}");
     assert!(Moves::line(&conn, "PRJ-2", Some(Step::Pr)).is_none());
     let _ = fs::remove_dir_all(&state_dir);
@@ -781,7 +810,7 @@ fn a_merged_subtask_with_a_part_by_hand_is_asked_to_close_not_moved_to_pending()
     let moves = Moves {
         state_dir: &state_dir,
     };
-    moves.follow(&reg, &mut conn, &jira, &read, NOW);
+    follow(&moves, &reg, &mut conn, &jira, &read, NOW);
     let line = Moves::line(&conn, "PRJ-3", Some(Step::MovingJira)).unwrap();
     assert_eq!(line["text"], CARRY_ASK);
     assert_eq!(line["ask"]["carry"], true);
@@ -802,8 +831,8 @@ fn close_moves_the_subtask_carries_its_checks_and_clears_the_note() {
     let moves = Moves {
         state_dir: &state_dir,
     };
-    moves.follow(&reg, &mut conn, &jira, &read, NOW);
-    let (ok, msg) = moves.answer(&reg, &mut conn, Ok(&jira), "PRJ-3", "hand", true);
+    follow(&moves, &reg, &mut conn, &jira, &read, NOW);
+    let (ok, msg) = answer(&moves, &reg, &mut conn, Ok(&jira), "PRJ-3", "hand", true);
     assert!(ok, "{msg}");
     assert_eq!(
         carried(&edits),
@@ -830,10 +859,10 @@ fn not_now_moves_nothing_and_the_ask_does_not_come_back() {
     let moves = Moves {
         state_dir: &state_dir,
     };
-    moves.follow(&reg, &mut conn, &jira, &read, NOW);
-    let (ok, _) = moves.answer(&reg, &mut conn, Ok(&jira), "PRJ-3", "hand", false);
+    follow(&moves, &reg, &mut conn, &jira, &read, NOW);
+    let (ok, _) = answer(&moves, &reg, &mut conn, Ok(&jira), "PRJ-3", "hand", false);
     assert!(ok);
-    moves.follow(&reg, &mut conn, &jira, &read, NOW + 60);
+    follow(&moves, &reg, &mut conn, &jira, &read, NOW + 60);
     let asked = Moves::line(&conn, "PRJ-3", Some(Step::MovingJira));
     assert!(asked.is_none_or(|line| line["ask"]["carry"] != true));
     assert!(edits.lock().unwrap().is_empty());
@@ -852,15 +881,22 @@ fn not_now_moves_nothing_and_the_ask_does_not_come_back() {
 fn goes_to_pending(name: &str, config: &Value, plan: &str, parent: Option<&str>, own: bool) {
     let (state_dir, mut conn, reg, read) = subtask_world(name, config, plan, parent);
     if own {
-        Claims::own(
-            &state_dir,
-            &reg,
-            &mut conn,
-            "PRJ-3",
-            "PR Watch",
-            "check by hand",
-            NOW,
-        )
+        let sessions = MockSessions::new();
+        let programs = MockPrograms::new();
+        let claude = MockClaudeLink::new();
+        let notifier = MockNotifier::new();
+        Claims {
+            state_dir: &state_dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
+            git: None,
+            branches: None,
+            reads: None,
+        }
+        .own(&reg, &mut conn, "PRJ-3", "PR Watch", "check by hand", NOW)
         .unwrap();
     }
     let mut jira = closing_jira(0, Arc::new(Mutex::new(Vec::new())));
@@ -887,10 +923,16 @@ fn goes_to_pending(name: &str, config: &Value, plan: &str, parent: Option<&str>,
         .times(1)
         .returning(|_, _| Ok(Value::Null));
     jira.expect_put().times(0);
-    Moves {
-        state_dir: &state_dir,
-    }
-    .follow(&reg, &mut conn, &jira, &read, NOW);
+    follow(
+        &Moves {
+            state_dir: &state_dir,
+        },
+        &reg,
+        &mut conn,
+        &jira,
+        &read,
+        NOW,
+    );
     let _ = fs::remove_dir_all(&state_dir);
 }
 
@@ -937,10 +979,16 @@ fn fully_automatic_closes_the_subtask_and_carries_its_checks_with_no_ask() {
     );
     let edits = Arc::new(Mutex::new(Vec::new()));
     let jira = closing_jira(1, Arc::clone(&edits));
-    Moves {
-        state_dir: &state_dir,
-    }
-    .follow(&reg, &mut conn, &jira, &read, NOW);
+    follow(
+        &Moves {
+            state_dir: &state_dir,
+        },
+        &reg,
+        &mut conn,
+        &jira,
+        &read,
+        NOW,
+    );
     assert_eq!(
         carried(&edits),
         vec!["By hand (PRJ-3): run the nightly job"]
@@ -962,10 +1010,16 @@ fn a_subtask_with_no_part_by_hand_closes_by_its_merge_row_and_carries_nothing() 
     );
     let edits = Arc::new(Mutex::new(Vec::new()));
     let jira = closing_jira(1, Arc::clone(&edits));
-    Moves {
-        state_dir: &state_dir,
-    }
-    .follow(&reg, &mut conn, &jira, &read, NOW);
+    follow(
+        &Moves {
+            state_dir: &state_dir,
+        },
+        &reg,
+        &mut conn,
+        &jira,
+        &read,
+        NOW,
+    );
     assert!(edits.lock().unwrap().is_empty());
     let _ = fs::remove_dir_all(&state_dir);
 }

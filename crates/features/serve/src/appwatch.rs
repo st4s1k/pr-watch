@@ -1,4 +1,3 @@
-#![allow(clippy::disallowed_methods)]
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -34,7 +33,7 @@ pub struct AppHold(Arc<AppWatch>);
 impl Drop for AppHold {
     fn drop(&mut self) {
         self.0.held.fetch_sub(1, Ordering::SeqCst);
-        self.0.rest(Instant::now());
+        self.0.rest(prw_core::clock::begin());
     }
 }
 
@@ -44,7 +43,7 @@ impl AppWatch {
             keep: args.has("--app") || args.has("--restarted"),
             reopen: args.flag("--reopen").and_then(Window::from_word),
             held: AtomicUsize::new(0),
-            since: Mutex::new(Instant::now()),
+            since: Mutex::new(prw_core::clock::begin()),
             leaving: Mutex::new(None),
         })
     }
@@ -90,7 +89,7 @@ impl AppWatch {
     }
 
     pub async fn gone(&self, within: Duration) -> Option<Window> {
-        let ends = Instant::now() + within;
+        let began = prw_core::clock::begin();
         loop {
             if let Some(window) = self.take_gone() {
                 return Some(window);
@@ -100,7 +99,7 @@ impl AppWatch {
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .is_some();
-            if (!said && self.held.load(Ordering::SeqCst) == 0) || Instant::now() >= ends {
+            if (!said && self.held.load(Ordering::SeqCst) == 0) || began.elapsed() >= within {
                 return None;
             }
             tokio::time::sleep(LOOK).await;
@@ -152,7 +151,7 @@ pub async fn follow(shared: Arc<Shared>, mut stop: watch::Receiver<bool>) {
             () = tokio::time::sleep(prw_core::clock::real(TURN)) => {}
             _ = stop.changed() => return,
         }
-        let now = Instant::now();
+        let now = prw_core::clock::begin();
         if Power::of(&shared.state_dir).is_off() {
             watch.rest(now);
         } else if let Some(window) = watch.take_gone() {

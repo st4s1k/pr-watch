@@ -167,6 +167,34 @@ impl Programs for HostPrograms {
     }
 }
 
+impl HostPrograms {
+    pub fn spawn_serve(
+        program: &Path,
+        checkout_app: Option<(&str, &Path)>,
+        path: &str,
+        cwd: &Path,
+        log: &Path,
+    ) -> io::Result<Child> {
+        let out = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(log)?;
+        let err = out.try_clone()?;
+        let mut command = Command::new(program);
+        command
+            .args(["serve", "--app"])
+            .env("PATH", path)
+            .current_dir(cwd)
+            .stdin(Stdio::null())
+            .stdout(Stdio::from(out))
+            .stderr(Stdio::from(err));
+        if let Some((key, app)) = checkout_app {
+            command.env(key, app);
+        }
+        command.spawn()
+    }
+}
+
 pub fn find(name: &str) -> Option<PathBuf> {
     which::which(name).ok().or_else(|| {
         places()

@@ -69,7 +69,6 @@ impl Done {
         })
     }
 
-    #[allow(clippy::disallowed_methods)]
     pub fn keep(
         conn: &mut Connection,
         id: &str,
@@ -80,9 +79,7 @@ impl Done {
         let Some(done) = Self::keeps(kind).then(|| Self::row(hook, at)).flatten() else {
             return Ok(());
         };
-        let micros = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |since| since.subsec_micros());
+        let micros = prw_core::clock::subsec_micros();
         let key = format!("{id}/{at:012}{micros:06}{:07}", std::process::id());
         let note = json!({"at": done.at, "what": done.what, "why": done.why, "book": done.book});
         keep::Keep::on(conn)

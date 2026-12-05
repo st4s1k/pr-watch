@@ -8,7 +8,7 @@ use prw_core::clock::SystemClock;
 use prw_core::clocks::Clock;
 use prw_core::git::Git;
 use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
+use prw_core::github::GhCli;
 use prw_core::jira::{Fail, Jira};
 use prw_core::jirarest::JiraRest;
 use prw_core::notifier::Notifier;
@@ -22,12 +22,12 @@ use prw_core::statedir::StateDir;
 use prw_core::{GitError, GithubError};
 use prw_serve::ServeParts;
 
-type GhFinder = Box<dyn Fn() -> Result<Github, GithubError> + Send + Sync>;
+type GhFinder = Box<dyn Fn() -> Result<GhCli, GithubError> + Send + Sync>;
 type GitFinder = Box<dyn Fn() -> Result<GitCli, GitError> + Send + Sync>;
 
 pub struct Adapters {
     state_dir: StateDir,
-    github: OnceLock<Arc<Github>>,
+    github: OnceLock<Arc<GhCli>>,
     find_gh: GhFinder,
     github_why: String,
     git: OnceLock<GitCli>,
@@ -42,7 +42,7 @@ pub struct Adapters {
 
 impl Adapters {
     pub fn new(state_dir: &StateDir) -> Adapters {
-        Self::with_finders(state_dir, Box::new(Github::find), Box::new(GitCli::find))
+        Self::with_finders(state_dir, Box::new(GhCli::find), Box::new(GitCli::find))
     }
 
     fn with_finders(state_dir: &StateDir, find_gh: GhFinder, find_git: GitFinder) -> Adapters {
@@ -62,7 +62,7 @@ impl Adapters {
         }
     }
 
-    fn github(&self) -> Result<&Arc<Github>, &str> {
+    fn github(&self) -> Result<&Arc<GhCli>, &str> {
         if let Some(gh) = self.github.get() {
             return Ok(gh);
         }

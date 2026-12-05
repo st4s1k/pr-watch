@@ -201,7 +201,7 @@ impl Watcher {
             match (outcome.paused, mark.paused.take()) {
                 (Some(place), None) => {
                     log::action(&format!("no network: waiting for {}", place.name()));
-                    mark.paused = Some(Pause::begin(now, place));
+                    mark.paused = Some(Pause::begin(now, place, &*self.clock));
                     uncounted::paused(true, now);
                 }
                 (None, Some(pause)) => {
@@ -211,7 +211,7 @@ impl Watcher {
                 (_, kept) => mark.paused = kept,
             }
             if let Some(pause) = mark.paused.as_mut() {
-                if pause.tell_now() {
+                if pause.tell_now(&*self.clock) {
                     log::action(&pause.place.text());
                 }
             }
@@ -309,7 +309,10 @@ impl Watcher {
             off: self.off.load(Ordering::SeqCst),
             asked: self.asked.load(Ordering::SeqCst),
             checking: mark.running,
-            paused: mark.paused.as_ref().and_then(Pause::seen),
+            paused: mark
+                .paused
+                .as_ref()
+                .and_then(|pause| pause.seen(&*self.clock)),
             last: mark.last.clone(),
             checks: *self.ended.borrow(),
         };

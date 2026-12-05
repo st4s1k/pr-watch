@@ -127,6 +127,12 @@ pub fn wall_ms() -> i64 {
         .map_or(0, |since| i64::try_from(since.as_millis()).unwrap_or(0))
 }
 
+pub fn subsec_micros() -> u32 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.subsec_micros())
+}
+
 pub fn stamp_ms(ms: i64) -> String {
     let whole = stamp(ms.div_euclid(1000));
     format!("{}.{:03}Z", &whole[..19], ms.rem_euclid(1000))

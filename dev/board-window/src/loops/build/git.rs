@@ -1,3 +1,5 @@
+use crate::ship::Replayed;
+
 pub trait Git {
     fn is_commit(&self, sha: &str) -> bool;
     fn dev(&self) -> String;
@@ -7,7 +9,7 @@ pub trait Git {
     fn main_head(&self) -> String;
     fn subjects(&self, from: &str, to: &str) -> Vec<String>;
     fn pull(&self);
-    fn replay(&self, sha: &str, onto: &str, from: &str) -> String;
+    fn replay(&self, sha: &str, onto: &str, from: &str) -> Replayed;
     fn set_aside(&self, base: &str);
     fn keep(&self);
     fn touched(&self, from: &str, to: &str, paths: &[String]) -> Option<Vec<String>>;

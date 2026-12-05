@@ -775,10 +775,28 @@ fn real_replay_replays_a_commit_without_double_borrowing_ship() {
     git(&w.clone, &["add", "replayed.txt"]);
     git(&w.clone, &["commit", "-q", "-m", "Second"]);
     let second = git(&w.clone, &["rev-parse", "HEAD"]);
-    let replayed = real.replay(&second, &main, &first);
+    let replayed = real.replay(&second, &main, &first).sha();
     assert_ne!(replayed, "");
     assert_eq!(
         git(&w.clone, &["log", "-1", "--format=%s", &replayed]),
         "Second"
     );
+}
+
+#[test]
+fn a_parked_build_older_than_the_items_words_is_not_resumed() {
+    let (w, real) = made("parked-words", "");
+    put(&w.q, "queued", "app", "old", "Old words.", json!({}), true);
+    let sha = commit(&w, "Old words.");
+    git(&w.clone, &["update-ref", "refs/parked/old-words", &sha]);
+    assert_eq!(real.parked_build("Old words."), Some(sha));
+    let words = w.q.pairs.root.join("items/old.md");
+    let later = std::time::SystemTime::now() + Duration::from_secs(3600);
+    fs::File::options()
+        .write(true)
+        .open(words)
+        .unwrap()
+        .set_modified(later)
+        .unwrap();
+    assert_eq!(real.parked_build("Old words."), None);
 }

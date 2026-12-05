@@ -16,6 +16,7 @@ use prw_dev::reader::settings::RunsWhere;
 use prw_dev::session::end::Cutoff;
 use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::End;
+use prw_dev::ship::Replayed;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -75,7 +76,7 @@ struct Kit {
     first_title: String,
     shipped: String,
     mark_after: Option<fn(&str) -> String>,
-    replays: Vec<String>,
+    replays: Vec<Replayed>,
     no_park: bool,
     still_queued: Vec<String>,
     gates: Vec<bool>,
@@ -113,6 +114,7 @@ struct Kit {
     here: Vec<String>,
     branches: Vec<String>,
     pushed: Vec<String>,
+    parked_builds: HashMap<String, String>,
 }
 
 fn ended(result: &str, model: &str) -> End {
@@ -323,10 +325,10 @@ impl Git for Roles {
         self.borrow().commit_subjects.clone()
     }
     fn pull(&self) {}
-    fn replay(&self, sha: &str, onto: &str, from: &str) -> String {
+    fn replay(&self, sha: &str, onto: &str, from: &str) -> Replayed {
         let mut w = self.borrow_mut();
         w.step(format!("replay {sha} onto {onto} from {from}"));
-        next(&mut w.replays).unwrap_or_else(|| format!("{sha}'"))
+        next(&mut w.replays).unwrap_or_else(|| Replayed::On(format!("{sha}'")))
     }
     fn set_aside(&self, base: &str) {
         self.borrow_mut().step(format!("set aside {base}"));
@@ -618,6 +620,14 @@ impl BuildShip for Roles {
     fn mark_bugs(&self, n: usize) {
         self.borrow_mut().marks.push(n);
     }
+    fn parked_build(&self, title: &str) -> Option<String> {
+        self.borrow().parked_builds.get(title).cloned()
+    }
+    fn drop_parked(&self, title: &str) {
+        let mut w = self.borrow_mut();
+        w.step(format!("drop parked {title}"));
+        w.parked_builds.remove(title);
+    }
 }
 
 impl Sessions for Roles {
@@ -874,7 +884,7 @@ fn an_item_is_replayed_onto_a_fixed_item_before_and_parked_when_it_does_not_repl
         vec![ready("a", "x"), ready("b", "x"), ready("c", "x")],
     );
     w.mark_after = Some(|sha| if sha == "a" { "a2".into() } else { sha.into() });
-    w.replays = vec![String::new(), "c2".into()];
+    w.replays = vec![Replayed::Failed, Replayed::On("c2".into())];
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert!(w.has("replay b onto a2 from a"));
     assert!(
@@ -891,7 +901,7 @@ fn the_ship_and_the_park_get_the_title_the_build_started_with() {
         vec![ready("a", "A, renamed."), ready("b", "B, renamed.")],
     );
     w.mark_after = Some(|_| "fixed".into());
-    w.replays = vec![String::new()];
+    w.replays = vec![Replayed::Failed];
     assert_eq!(run_first(&mut w, "first0"), LoopEnd::Stopped);
     assert_eq!(w.titles, ["", "A.", "B."]);
 }
@@ -904,7 +914,7 @@ fn an_item_that_does_not_replay_and_cannot_be_parked_stops_it() {
         vec![ready("a1234567", "x"), ready("b1234567", "x")],
     );
     w.mark_after = Some(|_| "fixed".into());
-    w.replays = vec![String::new()];
+    w.replays = vec![Replayed::Failed];
     w.no_park = true;
     assert_eq!(run(&mut w), LoopEnd::Stopping);
     assert_eq!(
@@ -2373,7 +2383,7 @@ fn a_next_part_that_does_not_replay_is_built_again_with_no_park() {
         &[],
     );
     w.mark_after = Some(fixed_first);
-    w.replays = vec![String::new()];
+    w.replays = vec![Replayed::Failed];
     w.stop_after = 3;
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert_eq!(w.count("park"), 0, "{:?}", w.steps);
@@ -3183,4 +3193,56 @@ fn commits_on_origin_and_words_that_are_no_commit_here_push_nothing() {
     run(&mut none);
     assert!(on.pushed.is_empty() && none.pushed.is_empty());
     assert!(cloud_asked(&on) && cloud_asked(&none));
+}
+
+#[test]
+fn unparked_item_checks_its_parked_build_with_no_build_session() {
+    let mut w = kit("", &["First item.", ""], vec![]);
+    w.parked_builds
+        .insert("First item.".into(), "parked0123".into());
+    w.replays = vec![Replayed::On("moved0123".into())];
+    run(&mut w);
+    assert!(w.has("ship moved0123"), "{:?}", w.steps);
+    assert!(w.tasks.is_empty(), "{:?}", w.tasks);
+    assert!(
+        w.says("start: First item. (from its parked build parked0)"),
+        "{:?}",
+        w.said
+    );
+}
+
+#[test]
+fn unparked_item_whose_parked_build_fails_rebase_builds_from_plan() {
+    let mut w = kit(
+        "",
+        &["First item.", ""],
+        vec![ready("built0123", "First item.")],
+    );
+    w.parked_builds
+        .insert("First item.".into(), "parked0123".into());
+    w.replays = vec![Replayed::Failed];
+    run(&mut w);
+    assert!(!w.has("drop parked First item."), "{:?}", w.steps);
+    assert_eq!(w.parked_builds.len(), 1);
+    assert!(
+        w.said.iter().any(|line| line.contains("parked0")
+            && line.contains("does not rebase onto main")
+            && line.contains("plan")),
+        "{:?}",
+        w.said
+    );
+    assert_eq!(w.built(), ["First item."]);
+    assert!(w.has("ship built0123"), "{:?}", w.steps);
+}
+
+#[test]
+fn unparked_item_whose_rebase_waits_for_source_keeps_its_parked_build() {
+    let mut w = kit("", &["First item.", "First item.", ""], vec![]);
+    w.parked_builds
+        .insert("First item.".into(), "parked0123".into());
+    w.replays = vec![Replayed::WaitsForSource, Replayed::On("moved0123".into())];
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert!(!w.has("drop parked First item."), "{:?}", w.steps);
+    assert!(w.tasks.is_empty(), "{:?}", w.tasks);
+    assert!(w.has("ship moved0123"), "{:?}", w.steps);
 }

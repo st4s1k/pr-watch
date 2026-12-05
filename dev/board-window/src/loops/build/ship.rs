@@ -12,4 +12,8 @@ pub trait BuildShip {
     fn recheck(&self, sha: &str, tests: &[String]) -> Option<Vec<String>>;
     fn bugs_queued(&self) -> usize;
     fn mark_bugs(&self, n: usize);
+    fn parked_build(&self, _title: &str) -> Option<String> {
+        None
+    }
+    fn drop_parked(&self, _title: &str) {}
 }

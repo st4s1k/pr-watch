@@ -491,8 +491,34 @@ claude-sonnet-5-5-high\tClaude Sonnet 5.5 (High)
     assert_eq!(parsed["err"], "");
     let cat = agy::cached(Some(&saved));
     assert_eq!(cat.why_fallback, None);
-    assert!(cat.lists("claude-opus-5-5-high"));
-    assert!(cat.lists("gemini-4-neon-high"));
+    assert!(cat.lists("claude-opus-5-5"));
+    assert!(cat.has_effort("claude-opus-5-5", "low"));
+    assert!(cat.lists("gemini-4-neon"));
+    assert!(cat.lists("gemini-pro-orchestrator-neon"));
+}
+
+#[test]
+fn agy_models_lines_of_one_model_fold_into_that_model_with_its_efforts() {
+    let out = "\
+gemini-4-neon-high\tGemini 4 Neon (High)
+gemini-4-neon-low\tGemini 4 Neon (Low)
+claude-sonnet-5-5-medium\tClaude Sonnet 5.5 (Medium)
+claude-sonnet-5-5-low\tClaude Sonnet 5.5 (Low)
+gemini-pro-orchestrator-neon\tOrchestrator (Neon)
+";
+    let cat = AgyCatalog::from_models(out).unwrap();
+    let efforts = |value: &str| cat.efforts_of(value).map(<[String]>::to_vec);
+    assert_eq!(
+        efforts("gemini-4-neon"),
+        Some(vec!["low".to_string(), "high".to_string()]),
+        "the order list's cell names gemini-4-neon and an effort, as the acp list did"
+    );
+    assert_eq!(cat.name_of("gemini-4-neon"), Some("Gemini 4 Neon"));
+    assert_eq!(
+        efforts("claude-sonnet-5-5"),
+        Some(vec!["low".to_string(), "medium".to_string()])
+    );
+    assert!(!cat.lists("gemini-4-neon-high"));
     assert!(cat.lists("gemini-pro-orchestrator-neon"));
 }
 

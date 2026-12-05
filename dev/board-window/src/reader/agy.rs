@@ -189,25 +189,40 @@ impl AgyCatalog {
         })
     }
 
+    /// `agy models` lists a model once per effort, as `gemini-4-neon-high  Gemini 4 Neon (High)`.
+    /// Those lines fold into one model with its efforts, the shape the order list's cells name
+    /// and `--model <model> --effort <effort>` takes.
     pub fn from_models(output: &str) -> Result<AgyCatalog, Error> {
         let mut models: Vec<AgyModel> = vec![];
         for line in output.lines() {
             let line = line.trim();
-            let Some((value, rest)) = line.split_once(char::is_whitespace) else {
+            let Some((listed, rest)) = line.split_once(char::is_whitespace) else {
                 continue;
             };
-            let name = rest.trim();
-            if name.is_empty() || !Agy::offered(value) || models.iter().any(|m| m.value == value) {
+            let (value, effort) = Self::split_effort(listed);
+            let name = Self::without_effort(rest.trim(), effort);
+            if name.is_empty() || !Agy::offered(value) {
                 continue;
             }
-            let efforts = Agy::orchestrator(value)
-                .map(|o| o.efforts.iter().map(|e| (*e).to_string()).collect())
-                .unwrap_or_default();
+            if let Some(model) = models.iter_mut().find(|m| m.value == value) {
+                let new = effort.filter(|e| !model.efforts.iter().any(|known| known == e));
+                model.efforts.extend(new.map(str::to_string));
+                continue;
+            }
+            let efforts = Agy::orchestrator(value).map_or_else(
+                || effort.map(|e| vec![e.to_string()]).unwrap_or_default(),
+                |o| o.efforts.iter().map(|e| (*e).to_string()).collect(),
+            );
             models.push(AgyModel {
                 value: value.to_string(),
                 name: name.to_string(),
                 efforts,
             });
+        }
+        for model in &mut models {
+            model
+                .efforts
+                .sort_by_key(|e| EFFORTS.iter().position(|known| known == e));
         }
         if models.is_empty() {
             let why = output
@@ -226,7 +241,26 @@ impl AgyCatalog {
             keys: Keys::default(),
         })
     }
+
+    fn split_effort(listed: &str) -> (&str, Option<&str>) {
+        match listed.rsplit_once('-') {
+            Some((model, effort)) if EFFORTS.contains(&effort) => (model, Some(effort)),
+            _ => (listed, None),
+        }
+    }
+
+    fn without_effort<'a>(name: &'a str, effort: Option<&str>) -> &'a str {
+        match (
+            effort,
+            name.strip_suffix(')').and_then(|n| n.rsplit_once(" (")),
+        ) {
+            (Some(_), Some((model, _))) => model.trim(),
+            _ => name,
+        }
+    }
 }
+
+const EFFORTS: [&str; 4] = ["low", "medium", "high", "xhigh"];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ConfigOptions {

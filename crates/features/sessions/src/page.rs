@@ -171,7 +171,15 @@ impl Page {
         } else {
             match record.kind {
                 Kind::Review => "review-close",
-                _ => "session-end",
+                Kind::Fix
+                | Kind::Conflict
+                | Kind::Check
+                | Kind::Plan
+                | Kind::Build
+                | Kind::Local
+                | Kind::Chat
+                | Kind::Watch
+                | Kind::Mine => "session-end",
             }
         };
         json!({

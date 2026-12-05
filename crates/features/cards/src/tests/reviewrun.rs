@@ -221,7 +221,7 @@ fn stop_asks_first_with_the_private_words() {
     let theirs = ReviewRun::presses(&running(), false);
     assert_eq!(
         theirs[1]["ask"]["sub"],
-        "Its session closes, its claim and its lock come off. It is not tried again by itself: its next event, or Review now on its card, starts a new pass."
+        "Its session closes, its claim and its lock come off. Nothing starts by itself. Resume on its card goes on in the same conversation while the head is the same. A new push gets a new pass."
     );
 }
 

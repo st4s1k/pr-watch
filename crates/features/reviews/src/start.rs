@@ -274,12 +274,21 @@ impl<'a> Start<'a> {
     }
 
     pub fn begin(&self, ctx: &mut Ctx, key: &str) -> Result<Option<String>, Error> {
+        self.begin_as(ctx, key, false)
+    }
+
+    pub fn begin_resuming(&self, ctx: &mut Ctx, key: &str) -> Result<Option<String>, Error> {
+        self.begin_as(ctx, key, true)
+    }
+
+    fn begin_as(&self, ctx: &mut Ctx, key: &str, resuming: bool) -> Result<Option<String>, Error> {
         let state_dir = self.state_dir;
         let pr_key = key.parse::<PrKey>()?;
         let (repo, number) = (pr_key.repo(), pr_key.number());
         let picture = ctx.picture(key)?;
         let number = number.to_string();
-        let by_hand = Entry::get(ctx.conn, key)?.is_some_and(|entry| entry.asked.is_some());
+        let by_hand =
+            resuming || Entry::get(ctx.conn, key)?.is_some_and(|entry| entry.asked.is_some());
         let short = crate::short::Kind::of(ctx.conn, key);
         if !by_hand
             && short.is_none()
@@ -296,7 +305,9 @@ impl<'a> Start<'a> {
             return Ok(None);
         }
         let gh_repo = crate::checkspass::ChecksPass::gh_repo(state_dir, repo);
-        let words = if let Some((kind, _)) = short {
+        let words = if resuming {
+            prw_sessions::record::GO_ON.to_string()
+        } else if let Some((kind, _)) = short {
             (kind.words)(repo, &number)
         } else if picture.mine {
             PrivateReview::first_words(repo, &gh_repo, &number)
@@ -327,7 +338,7 @@ impl<'a> Start<'a> {
             None,
         );
         let go = || {
-            if picture.mine {
+            if resuming || picture.mine {
                 launcher.start_resuming(&job)
             } else {
                 launcher.start(&job)
@@ -357,6 +368,7 @@ impl<'a> Start<'a> {
                     .and_then(|()| Hold::clear(ctx.conn, key))
                     .and_then(|()| Day::count_start(ctx.conn, ctx.now));
                 kept?;
+                let _ = keep::Keep::on(ctx.conn).note_del(crate::press::REVIEW_STOPPED, key);
                 if let Some((kind, _)) = short {
                     Record::relabel(ctx.conn, &id, kind.session)?;
                 }
@@ -425,7 +437,16 @@ impl<'a> Start<'a> {
             if !holds.is_empty() || (*workers == 0 && !has) {
                 continue;
             }
-            match self.begin(ctx, &key) {
+            let resuming = !entry.resume_head.is_empty()
+                && ctx
+                    .picture(&key)
+                    .is_ok_and(|picture| picture.head == entry.resume_head);
+            let started = if resuming {
+                self.begin_resuming(ctx, &key)
+            } else {
+                self.begin(ctx, &key)
+            };
+            match started {
                 Ok(None) => {}
                 Ok(Some(id)) => {
                     if !has {

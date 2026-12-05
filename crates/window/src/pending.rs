@@ -71,13 +71,18 @@ pub enum Heard {
     Words(String),
     Busy(Box<BusyQuestion>),
     Raise(Box<Raise>),
+    Ask {
+        title: String,
+        sub: String,
+        yes: String,
+    },
 }
 
 impl Heard {
     pub fn words(&self) -> &str {
         match self {
             Heard::Words(words) => words,
-            Heard::Busy(_) | Heard::Raise(_) => "",
+            Heard::Busy(_) | Heard::Raise(_) | Heard::Ask { .. } => "",
         }
     }
 }
@@ -118,6 +123,14 @@ impl Flight for Receiver<Told> {
         match self.try_recv() {
             Ok(told) => Some(match Raise::of(&told) {
                 Some(ask) => Ok(Heard::Raise(Box::new(ask))),
+                None if told.body["ask"].is_object() => {
+                    let ask = &told.body["ask"];
+                    Ok(Heard::Ask {
+                        title: ask["title"].as_str().unwrap_or_default().into(),
+                        sub: ask["sub"].as_str().unwrap_or_default().into(),
+                        yes: ask["yes"].as_str().unwrap_or("Yes").into(),
+                    })
+                }
                 None if told.ok => Ok(Heard::Words(told.message())),
                 None => Err(told.message()),
             }),

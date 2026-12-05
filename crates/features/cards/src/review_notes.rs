@@ -15,6 +15,7 @@ const OFFERED: &str = "review-offered";
 const OFFERED_AT: &str = "review-offered-at";
 const LOCK: &str = "review-lock";
 const DROPPED: &str = "review-dropped";
+const REVIEW_STOPPED: &str = "review-stopped";
 
 #[derive(Default)]
 pub struct ReviewNotes {
@@ -24,6 +25,7 @@ pub struct ReviewNotes {
     pub offered_at: String,
     pub lock_live: bool,
     pub dropped: Option<String>,
+    pub stopped: Option<String>,
     pub reviewed_at: String,
     pub pass_head: String,
     pub pass_state: Option<(String, i64)>,
@@ -49,6 +51,15 @@ impl ReviewNotes {
                 .unwrap_or_default(),
             lock_live: keep::Keep::on(conn).note_get(LOCK, key)?.is_some(),
             dropped: keep::Keep::on(conn).note_get(DROPPED, key)?,
+            stopped: keep::Keep::on(conn)
+                .note_get(REVIEW_STOPPED, key)?
+                .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+                .and_then(|note| {
+                    note["head"]
+                        .as_str()
+                        .filter(|head| !head.is_empty())
+                        .map(str::to_string)
+                }),
             reviewed_at: keep::Keep::on(conn)
                 .note_get(PASS_ENDED_AT, key)?
                 .unwrap_or_default(),

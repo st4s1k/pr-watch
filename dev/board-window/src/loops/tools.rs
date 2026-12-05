@@ -57,6 +57,16 @@ pub trait ToolsWorld: PassWorld {
     fn claim(&mut self, item: &str) -> bool;
     fn over(&mut self) -> Option<u32>;
     fn leave(&mut self);
+    fn parked_build(&mut self, _item: &str) -> Option<String> {
+        None
+    }
+    fn on_main(&mut self, _sha: &str) -> bool {
+        false
+    }
+    fn drop_parked(&mut self, _item: &str) {}
+    fn rebase_parked(&mut self, _branch: &str, _sha: &str) -> bool {
+        false
+    }
 }
 
 pub struct Tree<'a> {
@@ -337,6 +347,34 @@ impl ToolsLoop {
         }
     }
 
+    fn resume_parked(w: &mut dyn ToolsWorld, item: &str, branch: &str) -> bool {
+        let Some(parked) = w.parked_build(item) else {
+            return false;
+        };
+        if w.on_main(&parked) {
+            w.drop_parked(item);
+            return false;
+        }
+        if !w.rebase_parked(branch, &parked) {
+            w.say(&format!(
+                "  parked build {} for \"{item}\" does not rebase onto main, building again from its plan",
+                short(&parked)
+            ));
+            return false;
+        }
+        w.flight(&[
+            "build", "--item", item, "--branch", branch, "--by", "runner",
+        ]);
+        w.say(&format!(
+            "start: {item} (from its parked build {})",
+            short(&parked)
+        ));
+        w.turn(item);
+        w.hold_while();
+        w.land(item, branch);
+        true
+    }
+
     pub fn build_item(w: &mut dyn ToolsWorld, pick: &Pick) -> Built {
         let item = pick.title.as_str();
         let branch = Tree::free_branch(item, &mut |branch| w.branch_exists(branch));
@@ -345,6 +383,9 @@ impl ToolsLoop {
             w.wt()
         );
         w.drop_part(item);
+        if Self::resume_parked(w, item, &branch) {
+            return Built::Built;
+        }
         if !w.fresh_tree(&branch) {
             w.say(&no_tree);
             return Built::Stopping;

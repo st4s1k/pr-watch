@@ -233,4 +233,20 @@ impl ToolsWorld for Real {
     fn leave(&mut self) {
         self.worker.leave();
     }
+
+    fn parked_build(&mut self, item: &str) -> Option<String> {
+        self.land.parked_build(item)
+    }
+
+    fn on_main(&mut self, sha: &str) -> bool {
+        self.land.commit_on_main(sha)
+    }
+
+    fn drop_parked(&mut self, item: &str) {
+        self.land.ship.borrow().drop_parked_ref(item);
+    }
+
+    fn rebase_parked(&mut self, branch: &str, sha: &str) -> bool {
+        self.land.rebase_parked(branch, sha)
+    }
 }

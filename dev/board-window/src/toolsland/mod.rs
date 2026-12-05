@@ -308,6 +308,7 @@ impl ToolsLand<'_> {
             "  \"{item}\": every part is already on main: it leaves the queue"
         ));
         self.queue_after(item, &sha);
+        self.queue.drop_parked(item);
         self.git.drop_tree(branch);
         self.run.let_go();
         true
@@ -335,7 +336,9 @@ impl ToolsLand<'_> {
             true
         };
         self.queue.drop_part(item);
-        if !took {
+        if took {
+            self.queue.drop_parked(item);
+        } else {
             self.run.say(&format!(
                 "  the queue folder did not take \"{item}\" (see queue.log): it stays queued"
             ));
@@ -374,7 +377,9 @@ impl ToolsLand<'_> {
         self.run.keep_left();
         self.git.drop_tree("");
         let kept = self.git.ahead(branch) != 0;
-        if !kept {
+        if kept {
+            self.queue.keep_parked(item, branch);
+        } else {
             self.git.delete_branch(branch);
         }
         self.run.say(&format!(

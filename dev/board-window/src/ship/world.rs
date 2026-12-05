@@ -409,7 +409,45 @@ impl Real {
         Some((json["lane"].as_str()?.to_string(), needs))
     }
 
-    fn drop_parked_ref(&self, title: &str) {
+    pub fn words_changed_at(&self, title: &str) -> Option<u64> {
+        let name = self.q.exact(&self.lane.folder, title).into_iter().next()?;
+        let item = self
+            .q
+            .pairs
+            .read(&Pairs::rel_of("queued", &self.lane.folder, &name))
+            .ok()?;
+        let file = self.q.pairs.root.join(item.content.first()?);
+        let at = fs::metadata(file).ok()?.modified().ok()?;
+        Some(at.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs())
+    }
+
+    pub fn parked_build(&self, title: &str) -> Option<String> {
+        let slug = slug_of(title);
+        let ran = self.git(&[
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            &format!("refs/parked/{slug}^{{commit}}"),
+        ]);
+        let sha = ran.stdout.trim().to_string();
+        if !ran.ok() || sha.is_empty() {
+            return None;
+        }
+        let built: u64 = self
+            .out(&["log", "-1", "--format=%ct", &sha])
+            .parse()
+            .ok()?;
+        self.words_changed_at(title)
+            .is_none_or(|changed| changed <= built)
+            .then_some(sha)
+    }
+
+    pub fn keep_parked_ref(&self, title: &str, rev: &str) {
+        let slug = slug_of(title);
+        self.git(&["update-ref", &format!("refs/parked/{slug}"), rev]);
+    }
+
+    pub fn drop_parked_ref(&self, title: &str) {
         let slug = slug_of(title);
         self.git(&["update-ref", "-d", &format!("refs/parked/{slug}")]);
     }

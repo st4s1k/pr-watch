@@ -5,10 +5,17 @@ use prw_dev::reader::agy::AgyCatalog;
 use prw_dev::reader::settings::Source;
 use prw_dev::reader::sources::{Orders, Pool, Step, Way};
 use prw_dev::session::chain::Chain;
+use prw_dev::session::clock::Clock;
 use prw_dev::session::cloudstart::{CloudStart, StartEnd};
+use prw_dev::session::config::SessionConfig;
 use prw_dev::session::masters::Masters;
-use prw_dev::session::{Settings, World};
+use prw_dev::session::sessions::Sessions;
+use prw_dev::session::sources::SessionSources;
+use prw_dev::session::state::SessionState;
+use prw_dev::session::waits::Waits;
+use prw_dev::session::{End, Opts, Session, Settings};
 use prw_dev::ship::macwait::Hold;
+use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, VecDeque};
 
 pub const ANSWER: &str = "/t/sessions/20261007-104100-build.txt";
@@ -182,45 +189,149 @@ impl Fake {
     }
 }
 
-impl World for Fake {
-    fn stopped(&mut self) -> String {
-        self.stopped.to_string()
+pub struct Roles(pub RefCell<Fake>);
+
+impl std::ops::Deref for Roles {
+    type Target = RefCell<Fake>;
+    fn deref(&self) -> &Self::Target {
+        &self.0
     }
-    fn paused(&mut self) -> bool {
-        self.looks.pop_front().unwrap_or(self.hold.paused)
-    }
-    fn came(&mut self, stop: &str) -> bool {
-        (self.came)(stop, self.slept.len())
-    }
-    fn item_parked(&mut self, item: &str) -> bool {
-        (self.item_parked)(item, self.calls.len(), self.slept.len())
-    }
-    fn waiting(&mut self, why: &str) {
-        self.waits.push(why.to_string());
-    }
-    fn red(&mut self) -> Option<String> {
-        self.red.pop_front().flatten().map(String::from)
-    }
-    fn login_read(&mut self) -> String {
-        self.login.clone()
-    }
-    fn login_write(&mut self, text: &str) {
-        self.login = text.to_string();
-    }
-    fn login_clear(&mut self) {
-        self.login.clear();
-    }
-    fn seconds(&mut self) -> i64 {
+}
+
+pub fn with_fake<R>(w: &mut Fake, f: impl FnOnce(&Roles) -> R) -> R {
+    let cell = Roles(RefCell::new(std::mem::replace(w, world(&[]))));
+    let out = f(&cell);
+    *w = cell.0.into_inner();
+    out
+}
+
+pub fn run_session(w: &mut Fake, task: &str, label: &str, opts: Opts) -> End {
+    with_fake(w, |c| Session::new(c, c, c, c, c).run(task, label, opts))
+}
+
+pub fn waits_ready(
+    w: &mut Fake,
+    file: &str,
+    held: &str,
+    item: &str,
+    wait_only: bool,
+    over: &mut dyn FnMut() -> bool,
+) -> bool {
+    with_fake(w, |c| {
+        Waits::ready(c, c, c, file, held, item, wait_only, over)
+    })
+}
+
+pub fn waits_why_not(w: &mut Fake, held: &str) -> String {
+    with_fake(w, |c| Waits::why_not(c, c, c, held))
+}
+
+pub fn waits_login_why(w: &mut Fake) -> String {
+    with_fake(w, |c| Waits::login_why(c, c, c))
+}
+
+impl Clock for Roles {
+    fn seconds(&self) -> i64 {
         1000
     }
-    fn clock(&mut self) -> String {
+    fn clock(&self) -> String {
         "17:32".into()
     }
-    fn probe(&mut self) -> bool {
+    fn sleep(&self, seconds: u64) {
+        let mut w = self.borrow_mut();
+        w.slept.push(seconds);
+        let len = w.slept.len();
+        w.api_ready |= len >= w.api_back;
+    }
+    fn now(&self) -> Timestamp {
+        NOW.parse().unwrap()
+    }
+}
+
+impl SessionState for Roles {
+    fn stopped(&self) -> String {
+        self.borrow().stopped.to_string()
+    }
+    fn paused(&self) -> bool {
+        let mut w = self.borrow_mut();
+        let default = w.hold.paused;
+        w.looks.pop_front().unwrap_or(default)
+    }
+    fn came(&self, stop: &str) -> bool {
+        let w = self.borrow();
+        (w.came)(stop, w.slept.len())
+    }
+    fn item_parked(&self, item: &str) -> bool {
+        let w = self.borrow();
+        (w.item_parked)(item, w.calls.len(), w.slept.len())
+    }
+    fn waiting(&self, why: &str) {
+        self.borrow_mut().waits.push(why.to_string());
+    }
+    fn red(&self) -> Option<String> {
+        self.borrow_mut()
+            .red
+            .pop_front()
+            .flatten()
+            .map(String::from)
+    }
+    fn login_read(&self) -> String {
+        self.borrow().login.clone()
+    }
+    fn login_write(&self, text: &str) {
+        self.borrow_mut().login = text.to_string();
+    }
+    fn login_clear(&self) {
+        self.borrow_mut().login.clear();
+    }
+    fn say(&self, line: &str) {
+        self.borrow_mut().said.push(line.to_string());
+    }
+    fn write(&self, path: &str, text: &str) {
+        self.borrow_mut()
+            .files
+            .insert(path.to_string(), text.to_string());
+    }
+    fn read(&self, path: &str) -> String {
+        self.borrow().files.get(path).cloned().unwrap_or_default()
+    }
+}
+
+impl SessionConfig for Roles {
+    fn charter(&self) -> String {
+        self.borrow().charter.to_string()
+    }
+    fn lane(&self) -> String {
+        self.borrow().lane.to_string()
+    }
+    fn pauses(&self) -> String {
+        self.borrow().pauses.to_string()
+    }
+    fn held(&self) -> String {
+        self.borrow().held.to_string()
+    }
+    fn guard(&self) -> String {
+        GUARD.into()
+    }
+    fn mcp(&self) -> String {
+        MCP.into()
+    }
+    fn settings(&self, stage: &str, size: &str) -> Settings {
+        let mut w = self.borrow_mut();
+        w.asked.push((stage.to_string(), size.to_string()));
+        Settings::of(w.settings)
+    }
+    fn answer_file(&self, label: &str) -> String {
+        ANSWER.replace("build", label)
+    }
+    fn started(&self, answer: &str) {
+        self.borrow_mut().begun.push(answer.to_string());
+    }
+    fn probe(&self) -> bool {
         false
     }
-    fn mac_holds(&mut self, h: &mut Hold) -> bool {
-        let waits = self.macs.pop_front().unwrap_or(false);
+    fn mac_holds(&self, h: &mut Hold) -> bool {
+        let waits = self.borrow_mut().macs.pop_front().unwrap_or(false);
         h.said = if waits {
             "  holds: PRJ-1 waits for the Mac since 13:17".to_string()
         } else {
@@ -228,70 +339,17 @@ impl World for Fake {
         };
         waits
     }
-    fn say(&mut self, line: &str) {
-        self.said.push(line.to_string());
+    fn ram_used(&self) -> Option<u64> {
+        self.borrow_mut().rams.pop_front()
     }
-    fn sleep(&mut self, seconds: u64) {
-        self.slept.push(seconds);
-        self.api_ready |= self.slept.len() >= self.api_back;
+    fn urgent(&self, _item: &str) -> bool {
+        self.borrow().item.urgent
     }
-    fn charter(&mut self) -> String {
-        self.charter.to_string()
-    }
-    fn lane(&mut self) -> String {
-        self.lane.to_string()
-    }
-    fn pauses(&mut self) -> String {
-        self.pauses.to_string()
-    }
-    fn held(&mut self) -> String {
-        self.held.to_string()
-    }
-    fn guard(&mut self) -> String {
-        GUARD.into()
-    }
-    fn mcp(&mut self) -> String {
-        MCP.into()
-    }
-    fn now(&mut self) -> Timestamp {
-        NOW.parse().unwrap()
-    }
-    fn settings(&mut self, stage: &str, size: &str) -> Settings {
-        self.asked.push((stage.to_string(), size.to_string()));
-        Settings::of(self.settings)
-    }
-    fn answer_file(&mut self, label: &str) -> String {
-        ANSWER.replace("build", label)
-    }
-    fn started(&mut self, answer: &str) {
-        self.begun.push(answer.to_string());
-    }
-    fn write(&mut self, path: &str, text: &str) {
-        self.files.insert(path.to_string(), text.to_string());
-    }
-    fn read(&mut self, path: &str) -> String {
-        self.files.get(path).cloned().unwrap_or_default()
-    }
-    fn claude(&mut self, answer: &str, label: &str, args: &[String], bin: &str) {
-        self.calls.push(Call {
-            label: label.to_string(),
-            args: args.to_vec(),
-            bin: bin.to_string(),
-        });
-        let run = self.runs.pop_front().unwrap_or_default();
-        self.write(answer, run.answer);
-        self.write(&format!("{answer}.err"), run.err);
-        self.write(&format!("{answer}.sid"), run.sid);
-        if !run.model.is_empty() {
-            self.write(&format!("{answer}.model"), &format!("{}\n", run.model));
-        }
-        self.api_ready |= run.opens_api;
-        if run.tokens > 0 {
-            self.write(&format!("{answer}.tokens"), &format!("{}\n", run.tokens));
-        }
-    }
-    fn order(&mut self, stage: &str) -> Vec<Step> {
-        self.order.clone().unwrap_or_else(|| {
+}
+
+impl SessionSources for Roles {
+    fn order(&self, stage: &str) -> Vec<Step> {
+        self.borrow().order.clone().unwrap_or_else(|| {
             if Chain::stage(stage) == "plan" {
                 vec![Step::Api, Step::Subscription]
             } else {
@@ -303,109 +361,144 @@ impl World for Fake {
             }
         })
     }
-    fn excluded(&mut self) -> BTreeMap<String, Vec<String>> {
-        self.excluded
+    fn excluded(&self) -> BTreeMap<String, Vec<String>> {
+        self.borrow()
+            .excluded
             .clone()
             .unwrap_or_else(Orders::default_excluded)
     }
-    fn settings_of(&mut self, step: &Step, _: &str, _: &str) -> Option<Settings> {
-        self.cells
+    fn settings_of(&self, step: &Step, _: &str, _: &str) -> Option<Settings> {
+        self.borrow()
+            .cells
             .iter()
             .find(|(own, _)| own == step)
             .map(|(_, line)| Settings::of(line))
     }
-    fn agy_catalog(&mut self) -> AgyCatalog {
-        self.catalog
-            .clone()
-            .unwrap_or_else(|| AgyCatalog::fallback("no list was read"))
-    }
-    fn pick(&mut self, _: &str) -> Source {
-        self.pick.unwrap_or(if self.agy {
+    fn pick(&self, _: &str) -> Source {
+        let w = self.borrow();
+        w.pick.unwrap_or(if w.agy {
             Source::Antigravity
         } else {
             Source::Subscription
         })
     }
-    fn masters(&mut self) -> Masters {
+    fn masters(&self) -> Masters {
         Masters {
             api: true,
             agy: true,
         }
     }
-    fn ready(&mut self, step: &Step) -> bool {
+    fn ready(&self, step: &Step) -> bool {
+        let w = self.borrow();
         match step {
-            Step::Api => self.api_ready,
-            Step::Agy(..) => self.agy && !self.rests(*step),
+            Step::Api => w.api_ready,
+            Step::Agy(..) => w.agy && !w.rests(*step),
             Step::Subscription => true,
         }
     }
-    fn agy_note(&mut self) -> String {
+    fn agy_key(&self, step: &Step) -> bool {
+        match step {
+            Step::Agy(_, Way::Api) => self.borrow_mut().keys.pop_front().unwrap_or(true),
+            _ => true,
+        }
+    }
+    fn agy_refused(&self, step: &Step, words: &str, until: i64) {
+        let mut w = self.borrow_mut();
+        w.refusals.push((words.to_string(), until));
+        w.rested.push(*step);
+    }
+    fn agy_until(&self, steps: &[Step]) -> Option<i64> {
+        let w = self.borrow();
+        steps
+            .iter()
+            .any(|step| matches!(step, Step::Agy(..)) && w.rests(*step))
+            .then_some(1793000000)
+    }
+    fn no_room(&self) -> bool {
+        let w = self.borrow();
+        w.no_room || w.slept.len() < w.no_room_looks
+    }
+    fn week_full(&self) -> bool {
+        let w = self.borrow();
+        w.slept.len() < w.week_full_looks
+    }
+    fn waits_for_room(&self, _label: &str, back: Option<i64>, full: bool) {
+        let mut w = self.borrow_mut();
+        w.full_waits.push(full);
+        w.room_waits.push(back);
+    }
+    fn agy_missed(&self, _: &Step) -> u32 {
+        let mut w = self.borrow_mut();
+        w.misses += 1;
+        w.misses
+    }
+    fn agy_ok(&self, _: &Step) {
+        self.borrow_mut().oks += 1;
+    }
+}
+
+impl Sessions for Roles {
+    fn claude(&self, answer: &str, label: &str, args: &[String], bin: &str) {
+        let mut w = self.borrow_mut();
+        w.calls.push(Call {
+            label: label.to_string(),
+            args: args.to_vec(),
+            bin: bin.to_string(),
+        });
+        let run = w.runs.pop_front().unwrap_or_default();
+        w.files.insert(answer.to_string(), run.answer.to_string());
+        w.files.insert(format!("{answer}.err"), run.err.to_string());
+        w.files.insert(format!("{answer}.sid"), run.sid.to_string());
+        if !run.model.is_empty() {
+            w.files
+                .insert(format!("{answer}.model"), format!("{}\n", run.model));
+        }
+        w.api_ready |= run.opens_api;
+        if run.tokens > 0 {
+            w.files
+                .insert(format!("{answer}.tokens"), format!("{}\n", run.tokens));
+        }
+    }
+    fn agy_signed_in(&self, _: &str) -> bool {
+        self.borrow_mut().signed_in.pop_front().unwrap_or(false)
+    }
+    fn company(&self, _: &str) -> bool {
+        self.borrow().item.company
+    }
+    fn agy_note(&self) -> String {
         "AGY NOTE".into()
     }
-    fn agy_guard_dir(&mut self, answer: &str) -> String {
+    fn agy_guard_dir(&self, answer: &str) -> String {
         let dir = format!(
             "/t/agy-stages/{}",
             answer.rsplit('/').next().unwrap_or("stage")
         );
-        self.guard_dirs.push(dir.clone());
+        self.borrow_mut().guard_dirs.push(dir.clone());
         dir
     }
-    fn agy_guard_drop(&mut self, dir: &str) {
-        self.guard_dropped.push(dir.to_string());
+    fn agy_guard_drop(&self, dir: &str) {
+        self.borrow_mut().guard_dropped.push(dir.to_string());
     }
-    fn agy_refused(&mut self, step: &Step, words: &str, until: i64) {
-        self.refusals.push((words.to_string(), until));
-        self.rested.push(*step);
+    fn agy_catalog(&self) -> AgyCatalog {
+        self.borrow()
+            .catalog
+            .clone()
+            .unwrap_or_else(|| AgyCatalog::fallback("no list was read"))
     }
-    fn agy_until(&mut self, steps: &[Step]) -> Option<i64> {
-        steps
-            .iter()
-            .any(|step| matches!(step, Step::Agy(..)) && self.rests(*step))
-            .then_some(1793000000)
+    fn credit_used_up(&self, _: &str) {
+        let mut w = self.borrow_mut();
+        w.api_ready = false;
+        w.said.push("credit flag off".into());
     }
-    fn week_full(&mut self) -> bool {
-        self.slept.len() < self.week_full_looks
+    fn commit_of(&self, sha: &str) -> String {
+        let commit = self.borrow().commit;
+        commit(sha)
     }
-    fn urgent(&mut self, _item: &str) -> bool {
-        self.item.urgent
-    }
-    fn no_room(&mut self) -> bool {
-        self.no_room || self.slept.len() < self.no_room_looks
-    }
-    fn waits_for_room(&mut self, _label: &str, back: Option<i64>, full: bool) {
-        self.full_waits.push(full);
-        self.room_waits.push(back);
-    }
-    fn agy_key(&mut self, step: &Step) -> bool {
-        match step {
-            Step::Agy(_, Way::Api) => self.keys.pop_front().unwrap_or(true),
-            _ => true,
-        }
-    }
-    fn agy_signed_in(&mut self, _: &str) -> bool {
-        self.signed_in.pop_front().unwrap_or(false)
-    }
-    fn agy_missed(&mut self, _: &Step) -> u32 {
-        self.misses += 1;
-        self.misses
-    }
-    fn agy_ok(&mut self, _: &Step) {
-        self.oks += 1;
-    }
-    fn credit_used_up(&mut self, _: &str) {
-        self.api_ready = false;
-        self.said.push("credit flag off".into());
-    }
-    fn commit_of(&mut self, sha: &str) -> String {
-        (self.commit)(sha)
-    }
-    fn company(&mut self, _: &str) -> bool {
-        self.item.company
-    }
-    fn cloud_start(&mut self, task: &str) -> CloudStart {
-        self.cloud_tasks.push(task.to_string());
-        let said = self.cloud_out.pop_front().unwrap_or("");
-        match self.cloud_timeout {
+    fn cloud_start(&self, task: &str) -> CloudStart {
+        let mut w = self.borrow_mut();
+        w.cloud_tasks.push(task.to_string());
+        let said = w.cloud_out.pop_front().unwrap_or("");
+        match w.cloud_timeout {
             Some(secs) => CloudStart {
                 said: said.to_string(),
                 ended: StartEnd::TimedOut(secs),
@@ -413,19 +506,17 @@ impl World for Fake {
             None => CloudStart::said(said),
         }
     }
-    fn cloud_tip(&mut self, _: &str) -> Option<(String, String)> {
-        self.cloud_tips
+    fn cloud_tip(&self, _: &str) -> Option<(String, String)> {
+        self.borrow_mut()
+            .cloud_tips
             .pop_front()
             .flatten()
             .map(|(parent, message)| (parent.to_string(), message.to_string()))
     }
-    fn cloud_blocked(&mut self, why: &str) {
-        self.cloud_blocks.push(why.to_string());
+    fn cloud_blocked(&self, why: &str) {
+        self.borrow_mut().cloud_blocks.push(why.to_string());
     }
-    fn ram_used(&mut self) -> Option<u64> {
-        self.rams.pop_front()
-    }
-    fn usage(&mut self, sids: &[String]) -> String {
+    fn usage(&self, sids: &[String]) -> String {
         format!("$0.42 of [{}]", sids.join(","))
     }
 }

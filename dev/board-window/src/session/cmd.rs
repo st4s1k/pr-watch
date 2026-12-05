@@ -17,7 +17,7 @@ impl SessionCmd {
             eprintln!("usage: prw-dev run session {ARGS}");
             return 2;
         };
-        let mut w = Real::at(tools, Path::new(folder), a.flags);
+        let w = Real::at(tools, Path::new(folder), a.flags);
         let mut second = Opts::second_look();
         let mut over = || {
             let late = second();
@@ -40,7 +40,7 @@ impl SessionCmd {
             cloud: None,
             over: Some(&mut over),
         };
-        let ended = Session::run(&mut w, prompt, label, opts);
+        let ended = Session::new(&w, &w, &w, &w, &w).run(prompt, label, opts);
         match std::fs::write(end, serde_json::to_string(&ended).unwrap_or_default()) {
             Ok(()) => 0,
             Err(why) => {
@@ -62,8 +62,8 @@ impl SessionCmd {
         opts: Opts,
         flags: Flags,
     ) -> End {
-        let mut w = Real::at(tools, dir, flags);
+        let w = Real::at(tools, dir, flags);
         let task = w.fill(task);
-        Session::run(&mut w, &task, label, opts)
+        Session::new(&w, &w, &w, &w, &w).run(&task, label, opts)
     }
 }

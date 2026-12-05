@@ -5,7 +5,12 @@ use serde_json::{json, Value};
 use crate::defaults::Defaults;
 use crate::file::ConfigFile;
 
-pub type Change = (String, Value, Value);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Change {
+    pub key: String,
+    pub old: Value,
+    pub new: Value,
+}
 
 pub struct Changes(Vec<Change>);
 
@@ -79,23 +84,23 @@ impl Changes {
                         .into_iter()
                         .filter(|key| one[key.as_str()] != two[key.as_str()])
                     {
-                        found.push((
-                            format!("repos.{}.{key}", name(two)),
-                            one[key.as_str()].clone(),
-                            two[key.as_str()].clone(),
-                        ));
+                        found.push(Change {
+                            key: format!("repos.{}.{key}", name(two)),
+                            old: one[key.as_str()].clone(),
+                            new: two[key.as_str()].clone(),
+                        });
                     }
                 }
-                (Some((_, one)), None) => found.push((
-                    format!("repos.{} removed", name(one)),
-                    Value::Null,
-                    Value::Null,
-                )),
-                (None, Some((_, two))) => found.push((
-                    format!("repos.{} added", name(two)),
-                    Value::Null,
-                    Value::Null,
-                )),
+                (Some((_, one)), None) => found.push(Change {
+                    key: format!("repos.{} removed", name(one)),
+                    old: Value::Null,
+                    new: Value::Null,
+                }),
+                (None, Some((_, two))) => found.push(Change {
+                    key: format!("repos.{} added", name(two)),
+                    old: Value::Null,
+                    new: Value::Null,
+                }),
                 (None, None) => {}
             }
         }
@@ -104,7 +109,7 @@ impl Changes {
 
     pub(crate) fn said(&self) -> String {
         self.iter()
-            .map(|(key, old, new)| Self::text_of(key, old, new))
+            .map(|change| Self::text_of(&change.key, &change.old, &change.new))
             .collect::<Vec<_>>()
             .join(", ")
     }
@@ -144,14 +149,18 @@ impl Changes {
             if a.is_object() && b.is_object() {
                 Self::walk(a, b, &format!("{path}{key}."), found);
             } else if a != b {
-                found.push((format!("{path}{key}"), a.clone(), b.clone()));
+                found.push(Change {
+                    key: format!("{path}{key}"),
+                    old: a.clone(),
+                    new: b.clone(),
+                });
             }
         }
     }
 
     pub fn rows(&self) -> Vec<Value> {
         self.iter()
-            .map(|(key, now, back)| json!({"key": key, "now": now, "back": back}))
+            .map(|change| json!({"key": change.key, "now": change.old, "back": change.new}))
             .collect()
     }
 }

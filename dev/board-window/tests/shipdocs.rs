@@ -97,7 +97,11 @@ impl Made {
     fn adds(mut self, lines: &[(&str, usize, &str)]) -> Made {
         self.added = lines
             .iter()
-            .map(|(file, n, text)| (file.to_string(), *n, text.to_string()))
+            .map(|(file, n, text)| Added {
+                name: file.to_string(),
+                line: *n,
+                text: text.to_string(),
+            })
             .collect();
         self
     }
@@ -336,8 +340,14 @@ fn a_picture_that_shows_a_real_word_or_cannot_be_read_is_refused() {
     let mut w = Made::at(WT);
     w.pictures = pictures.clone();
     let shown = vec![
-        ("XYZ-4672".to_string(), "the built half".to_string()),
-        ("Lindqvist".to_string(), "the mockup half".to_string()),
+        Shown {
+            word: "XYZ-4672".to_string(),
+            half: "the built half".to_string(),
+        },
+        Shown {
+            word: "Lindqvist".to_string(),
+            half: "the mockup half".to_string(),
+        },
     ];
     w.shows.insert("tests/looks/a.png".into(), Ok(shown));
     let want = "ship-docs: tests/looks/a.png still shows real words, and PR Watch's tracked files keep none:\n  \
@@ -471,7 +481,7 @@ fn real_git_the_lines_a_build_adds() {
     git(&wt, &["add", "-A"]);
     let mut found: Vec<String> = Diff::added(&wt, &["dashboard/"])
         .iter()
-        .map(|(name, n, _)| format!("{name}:{n}"))
+        .map(|added| format!("{}:{}", added.name, added.line))
         .collect();
     found.sort();
     assert_eq!(

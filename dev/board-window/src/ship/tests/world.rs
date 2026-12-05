@@ -15,6 +15,7 @@ fn line_of(part: &Command) -> String {
 #[test]
 fn the_readers_find_the_parts_this_program_starts_of_its_own() {
     use crate::reader::procs::{sessions_in, ship_run, Proc};
+    use crate::reader::shipping::ShipRun;
     let w = Real::on(Queue::at(Path::new("/t/dev")), Lane::of("", "", "", ""));
     let proc = |pid: &str, words: &[&str]| Proc {
         pid: pid.into(),
@@ -29,7 +30,11 @@ fn the_readers_find_the_parts_this_program_starts_of_its_own() {
     let pids = table.iter().map(|p| p.pid.clone()).collect();
     assert_eq!(
         ship_run(&table, &pids),
-        Some(("abc1234def".to_string(), 60, "7".to_string())),
+        Some(ShipRun {
+            sha: "abc1234def".to_string(),
+            secs: 60,
+            pid: "7".to_string()
+        }),
         "the board's ship"
     );
     assert_eq!(

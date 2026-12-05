@@ -6,7 +6,11 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-pub type Pair = (String, String);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Pair {
+    pub real: String,
+    pub neutral: String,
+}
 
 const REPOS: [&str; 8] = [
     "api", "web", "billing", "ledger", "jobs", "search", "auth", "reports",
@@ -40,7 +44,10 @@ impl Neutral {
             let Some(at) = kept.find('=') else { continue };
             let neutral = kept[at + 1..].trim();
             if !neutral.is_empty() {
-                pairs.push((kept[..at].trim().to_string(), neutral.to_string()));
+                pairs.push(Pair {
+                    real: kept[..at].trim().to_string(),
+                    neutral: neutral.to_string(),
+                });
             }
         }
         pairs
@@ -52,15 +59,21 @@ impl Neutral {
         let words = name
             .split('.')
             .filter(|w| !COMMON.contains(&w.to_lowercase().as_str()));
-        let mut pairs = vec![(name.clone(), neutral.to_string())];
-        pairs.extend(words.map(|w| (w.to_string(), "acme".to_string())));
+        let mut pairs = vec![Pair {
+            real: name.clone(),
+            neutral: neutral.to_string(),
+        }];
+        pairs.extend(words.map(|w| Pair {
+            real: w.to_string(),
+            neutral: "acme".to_string(),
+        }));
         pairs
     }
 
     fn words_only(pairs: Vec<Pair>) -> Vec<Pair> {
         pairs
             .into_iter()
-            .filter(|(real, _)| Self::length(real) >= 3)
+            .filter(|pair| Self::length(&pair.real) >= 3)
             .collect()
     }
 
@@ -76,7 +89,10 @@ impl Neutral {
         let Some(config) = config.as_object().filter(|c| !c.is_empty()) else {
             return Vec::new();
         };
-        let pair = |real: String, neutral: &str| (real, neutral.to_string());
+        let pair = |real: String, neutral: &str| Pair {
+            real,
+            neutral: neutral.to_string(),
+        };
         let mut pairs = Self::hosts(
             &Self::text(config.get("jira_site")),
             "example.atlassian.net",
@@ -166,8 +182,10 @@ impl Neutral {
         let logins: HashSet<String> = found.iter().map(|(l, _)| l.to_lowercase()).collect();
         let named = |login: &str, neutral: &str| -> Option<Pair> {
             let name = found.iter().find(|(l, _)| l == login)?.1.as_ref()?;
-            (!name.is_empty() && !logins.contains(&name.to_lowercase()))
-                .then(|| (name.clone(), neutral.to_string()))
+            (!name.is_empty() && !logins.contains(&name.to_lowercase())).then(|| Pair {
+                real: name.clone(),
+                neutral: neutral.to_string(),
+            })
         };
         let mut pairs: Vec<Pair> = Vec::new();
         let mut others: Vec<&str> = found
@@ -181,7 +199,10 @@ impl Neutral {
                 || format!("user-{}", at + 1),
                 std::string::ToString::to_string,
             );
-            pairs.push((login.to_string(), neutral.clone()));
+            pairs.push(Pair {
+                real: login.to_string(),
+                neutral: neutral.clone(),
+            });
             pairs.extend(named(
                 login,
                 &neutral
@@ -272,9 +293,12 @@ impl Neutral {
         };
         let mut lookup: HashMap<String, &str> = HashMap::new();
         let mut reals: Vec<String> = Vec::new();
-        for (real, neutral) in pairs {
-            if lookup.insert(real.to_lowercase(), neutral).is_none() {
-                reals.push(real.to_lowercase());
+        for pair in pairs {
+            if lookup
+                .insert(pair.real.to_lowercase(), &pair.neutral)
+                .is_none()
+            {
+                reals.push(pair.real.to_lowercase());
             }
         }
         reals.sort_by_key(|r| std::cmp::Reverse(Self::length(r)));

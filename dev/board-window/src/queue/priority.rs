@@ -18,7 +18,12 @@ use serde_json::Value;
 use std::fs;
 use std::path::Path;
 
-pub(crate) type LaneRow = (&'static str, &'static str, &'static str);
+#[derive(Clone, Copy)]
+pub(crate) struct LaneRow {
+    pub(crate) folder: &'static str,
+    pub(crate) word: &'static str,
+    pub(crate) who: &'static str,
+}
 
 pub const MAINTAINER: &str = "maintainer";
 pub const DEV_CHAT: &str = "dev-chat";
@@ -82,7 +87,11 @@ impl<'q> Priorities<'q> {
             .iter()
             .find(|l| l.1 == word)
             .or_else(|| rows.iter().find(|l| l.0 == word));
-        row.map(|l| (l.0, l.1, l.3))
+        row.map(|l| LaneRow {
+            folder: l.0,
+            word: l.1,
+            who: l.3,
+        })
     }
 
     fn plain(text: &str) -> String {
@@ -92,7 +101,7 @@ impl<'q> Priorities<'q> {
     pub(crate) fn resolve(&self, lane: LaneRow, start: &str) -> Result<Found, Told> {
         let want = Priorities::plain(start);
         let file_name = start.trim().trim_end_matches(".item");
-        let all = self.q.items_in("queued", lane.0);
+        let all = self.q.items_in("queued", lane.folder);
         let (exact, others): (Vec<Found>, Vec<Found>) = all
             .into_iter()
             .partition(|i| i.name == file_name || Priorities::plain(&i.title) == want);
@@ -107,7 +116,7 @@ impl<'q> Priorities<'q> {
         if hits.len() != 1 {
             let names: Vec<&str> = hits.iter().map(|h| h.name.as_str()).collect();
             let why = if hits.is_empty() {
-                format!("no item called \"{start}\" in {}'s queue", lane.2)
+                format!("no item called \"{start}\" in {}'s queue", lane.who)
             } else {
                 format!(
                     "more than one item starts \"{start}\": {}",
@@ -120,7 +129,7 @@ impl<'q> Priorities<'q> {
     }
 
     pub(crate) fn say(&self, level: Priority, folder: &str, title: &str, who: &str) {
-        let tag = Priorities::lane_of(folder).map_or(String::new(), |lane| tag_of(lane.1));
+        let tag = Priorities::lane_of(folder).map_or(String::new(), |lane| tag_of(lane.word));
         files::say(
             &self.q.tools,
             &format!("{tag}priority {}: {title} (by {who})", level.word()),
@@ -170,7 +179,7 @@ impl<'q> Priorities<'q> {
         let item = match self
             .q
             .pairs
-            .read(&Pairs::rel_of("queued", row.0, &hit.name))
+            .read(&Pairs::rel_of("queued", row.folder, &hit.name))
         {
             Ok(item) => item,
             Err(why) => return Told::failed(1, why.to_string()),
@@ -183,8 +192,8 @@ impl<'q> Priorities<'q> {
         }
         let wrote = self
             .locked(|| {
-                let title = self.put(level, row.0, &hit.name, setter.name())?;
-                self.say(level, row.0, &title, setter.name());
+                let title = self.put(level, row.folder, &hit.name, setter.name())?;
+                self.say(level, row.folder, &title, setter.name());
                 self.q
                     .branch
                     .save(&format!("priority {word}: {}", hit.title));
@@ -200,7 +209,7 @@ impl<'q> Priorities<'q> {
     fn shown(&self, row: LaneRow) -> Vec<(String, Priority)> {
         let state = DevHome::of(&self.q.tools).join("state");
         let mut kept = Kept::default();
-        let items: Vec<Item> = items::folder(&mut kept, &self.q.pairs.root, row.0)
+        let items: Vec<Item> = items::folder(&mut kept, &self.q.pairs.root, row.folder)
             .rows
             .into_iter()
             .map(|(item, ..)| item)
@@ -208,8 +217,8 @@ impl<'q> Priorities<'q> {
         let lifted = priorityneeds::lifted(&mut kept, &self.q.tools);
         let level =
             |at: usize| priorityneeds::level_of(&lifted, &items[at].id, items[at].priority());
-        let hand = HandOrder::read(&mut kept, &state, row.0);
-        let turn = Order::saved_turn(&mut kept, &state, row.0, row.1);
+        let hand = HandOrder::read(&mut kept, &state, row.folder);
+        let turn = Order::saved_turn(&mut kept, &state, row.folder, row.word);
         let picks = Order {
             items: &items,
             turn,
@@ -236,7 +245,7 @@ impl<'q> Priorities<'q> {
                 .iter()
                 .find(|(queued, _)| queued == id)
                 .map(|(_, level)| *level)
-                .ok_or_else(|| refused(format!("no item called \"{id}\" in {}'s queue", row.2)))
+                .ok_or_else(|| refused(format!("no item called \"{id}\" in {}'s queue", row.who)))
         };
         let (level, target) = match (level_of(id), level_of(other)) {
             (Ok(level), Ok(target)) => (level, target),
@@ -253,7 +262,7 @@ impl<'q> Priorities<'q> {
             return Told::said(format!("\"{id}\" stays where it is\n"));
         }
         let wrote = self
-            .locked(|| self.keep_drop(row.0, &order, level, (id, side, other)))
+            .locked(|| self.keep_drop(row.folder, &order, level, (id, side, other)))
             .and_then(|done| done);
         if let Err(why) = wrote {
             return Told::failed(1, why.to_string());
@@ -262,7 +271,7 @@ impl<'q> Priorities<'q> {
             &self.q.tools,
             &format!(
                 "{}priority order: {id} {side} {other} (by {})",
-                tag_of(row.1),
+                tag_of(row.word),
                 setter.name()
             ),
         );

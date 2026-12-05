@@ -201,7 +201,14 @@ fn a_missing_file_gives_the_defaults() {
     let defaults = default_equal();
     let pairs: Vec<(&str, &str, &str, &str)> = defaults
         .iter()
-        .map(|(fm, fe, tm, te)| (fm.as_str(), fe.as_str(), tm.as_str(), te.as_str()))
+        .map(|row| {
+            (
+                row.from_model.as_str(),
+                row.from_effort.as_str(),
+                row.to_model.as_str(),
+                row.to_effort.as_str(),
+            )
+        })
         .collect();
     assert_eq!(
         pairs,

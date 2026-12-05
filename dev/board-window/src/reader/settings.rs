@@ -38,23 +38,74 @@ const EFFORTS: [&str; 7] = [
 pub const JOB_EFFORTS: [&str; 6] = ["default", "low", "medium", "high", "xhigh", "max"];
 pub const SIZE_EFFORTS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
 pub const BY_SIZE: &str = "by-size";
-pub type SizeDefaults = [(&'static str, &'static str, &'static str)];
-pub const BY_SIZE_PLAN: [(&str, &str, &str); 4] = [
-    ("S", "sonnet", "medium"),
-    ("M", "opus", "medium"),
-    ("L", "opus", "high"),
-    ("XL", "fable", "high"),
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct SizeRow {
+    pub size: &'static str,
+    pub model: &'static str,
+    pub effort: &'static str,
+}
+
+pub type SizeDefaults = [SizeRow];
+pub const BY_SIZE_PLAN: [SizeRow; 4] = [
+    SizeRow {
+        size: "S",
+        model: "sonnet",
+        effort: "medium",
+    },
+    SizeRow {
+        size: "M",
+        model: "opus",
+        effort: "medium",
+    },
+    SizeRow {
+        size: "L",
+        model: "opus",
+        effort: "high",
+    },
+    SizeRow {
+        size: "XL",
+        model: "fable",
+        effort: "high",
+    },
 ];
-pub const BY_SIZE_BUILD: [(&str, &str, &str); 4] = [
-    ("S", "sonnet", "low"),
-    ("M", "sonnet", "medium"),
-    ("L", "sonnet", "high"),
-    ("XL", "opus", "high"),
+pub const BY_SIZE_BUILD: [SizeRow; 4] = [
+    SizeRow {
+        size: "S",
+        model: "sonnet",
+        effort: "low",
+    },
+    SizeRow {
+        size: "M",
+        model: "sonnet",
+        effort: "medium",
+    },
+    SizeRow {
+        size: "L",
+        model: "sonnet",
+        effort: "high",
+    },
+    SizeRow {
+        size: "XL",
+        model: "opus",
+        effort: "high",
+    },
 ];
-pub const BY_SIZE_REVIEW: [(&str, &str, &str); 3] = [
-    ("M", "opus", "medium"),
-    ("L", "opus", "high"),
-    ("XL", "fable", "high"),
+pub const BY_SIZE_REVIEW: [SizeRow; 3] = [
+    SizeRow {
+        size: "M",
+        model: "opus",
+        effort: "medium",
+    },
+    SizeRow {
+        size: "L",
+        model: "opus",
+        effort: "high",
+    },
+    SizeRow {
+        size: "XL",
+        model: "fable",
+        effort: "high",
+    },
 ];
 const LANE_DEFAULTS: [(&str, [&str; 4]); 5] = [
     ("app", [BY_SIZE, BY_SIZE, BY_SIZE, BY_SIZE]),
@@ -70,22 +121,66 @@ pub fn review_model(m: &str) -> bool {
     !m.contains("sonnet") && !m.contains("haiku")
 }
 
-const GEMINI_SUBSCRIPTION_PLAN: [(&str, &str, &str); 4] = [
-    ("S", NEON, "low"),
-    ("M", NEON, "medium"),
-    ("L", NEON, "high"),
-    ("XL", NEON, "xhigh"),
+const GEMINI_SUBSCRIPTION_PLAN: [SizeRow; 4] = [
+    SizeRow {
+        size: "S",
+        model: NEON,
+        effort: "low",
+    },
+    SizeRow {
+        size: "M",
+        model: NEON,
+        effort: "medium",
+    },
+    SizeRow {
+        size: "L",
+        model: NEON,
+        effort: "high",
+    },
+    SizeRow {
+        size: "XL",
+        model: NEON,
+        effort: "xhigh",
+    },
 ];
-const GEMINI_SUBSCRIPTION_BUILD: [(&str, &str, &str); 4] = [
-    ("S", NEON, "low"),
-    ("M", NEON, "medium"),
-    ("L", "gemini-pro-orchestrator-neon", "high"),
-    ("XL", NEON, "high"),
+const GEMINI_SUBSCRIPTION_BUILD: [SizeRow; 4] = [
+    SizeRow {
+        size: "S",
+        model: NEON,
+        effort: "low",
+    },
+    SizeRow {
+        size: "M",
+        model: NEON,
+        effort: "medium",
+    },
+    SizeRow {
+        size: "L",
+        model: "gemini-pro-orchestrator-neon",
+        effort: "high",
+    },
+    SizeRow {
+        size: "XL",
+        model: NEON,
+        effort: "high",
+    },
 ];
-const GEMINI_SUBSCRIPTION_REVIEW: [(&str, &str, &str); 3] = [
-    ("M", NEON, "medium"),
-    ("L", NEON, "high"),
-    ("XL", NEON, "xhigh"),
+const GEMINI_SUBSCRIPTION_REVIEW: [SizeRow; 3] = [
+    SizeRow {
+        size: "M",
+        model: NEON,
+        effort: "medium",
+    },
+    SizeRow {
+        size: "L",
+        model: NEON,
+        effort: "high",
+    },
+    SizeRow {
+        size: "XL",
+        model: NEON,
+        effort: "xhigh",
+    },
 ];
 
 pub fn by_size_defaults(stage: &str) -> &'static SizeDefaults {
@@ -96,12 +191,23 @@ pub fn by_size_defaults(stage: &str) -> &'static SizeDefaults {
     }
 }
 
-pub type SourceCells = Vec<(&'static str, String, String)>;
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SourceCell {
+    pub size: &'static str,
+    pub model: String,
+    pub effort: String,
+}
+
+pub type SourceCells = Vec<SourceCell>;
 
 pub fn source_defaults(word: &str, stage: &str) -> SourceCells {
     let own = |rows: &SizeDefaults| -> SourceCells {
         rows.iter()
-            .map(|(size, model, effort)| (*size, (*model).to_string(), (*effort).to_string()))
+            .map(|row| SourceCell {
+                size: row.size,
+                model: row.model.to_string(),
+                effort: row.effort.to_string(),
+            })
             .collect()
     };
     match Step::parse(word) {
@@ -112,9 +218,13 @@ pub fn source_defaults(word: &str, stage: &str) -> SourceCells {
         }),
         Some(Step::Agy(Pool::Gemini, Way::Api)) => by_size_defaults(stage)
             .iter()
-            .map(|(size, model, effort)| {
-                let (model, effort) = through_equal(&default_equal(), model, effort);
-                (*size, model, effort)
+            .map(|row| {
+                let (model, effort) = through_equal(&default_equal(), row.model, row.effort);
+                SourceCell {
+                    size: row.size,
+                    model,
+                    effort,
+                }
             })
             .collect(),
         _ => own(by_size_defaults(stage)),
@@ -282,7 +392,7 @@ impl BySize {
         let row = |name: &str| {
             source_defaults(word, name)
                 .into_iter()
-                .map(|(size, ..)| (size.to_string(), stage.clone()))
+                .map(|cell| (cell.size.to_string(), stage.clone()))
                 .collect()
         };
         BySize {
@@ -312,12 +422,20 @@ impl BySizes {
 
     pub fn cell(&self, word: &str, stage: &str, size: &str) -> (String, String) {
         let defaults = source_defaults(word, stage);
-        let of = |size: &str| defaults.iter().find(|(s, ..)| *s == size);
-        let (size, model, effort) = of(size)
+        let of = |size: &str| defaults.iter().find(|cell| cell.size == size);
+        let SourceCell {
+            size,
+            model,
+            effort,
+        } = of(size)
             .or_else(|| of("M"))
             .or_else(|| defaults.first())
             .cloned()
-            .unwrap_or(("M", String::new(), String::new()));
+            .unwrap_or(SourceCell {
+                size: "M",
+                model: String::new(),
+                effort: String::new(),
+            });
         let saved = self.stage(word, stage, size);
         let own = |got: Option<&Known>, default: String| {
             got.and_then(|k| k.as_deref().ok())
@@ -517,7 +635,12 @@ pub(crate) fn lane(got: &Map<String, Value>, id: &str) -> LaneSet {
 }
 
 fn cells(got: &Map<String, Value>, stage: &str, word: &str) -> BTreeMap<String, Stage> {
-    let one = |(size, model, effort): &(&'static str, String, String)| {
+    let one = |cell: &SourceCell| {
+        let SourceCell {
+            size,
+            model,
+            effort,
+        } = cell;
         let cell = match got.get(*size) {
             Some(Value::Object(cell)) => cell.clone(),
             Some(old) => Map::from_iter([("effort".to_string(), old.clone())]),
@@ -591,20 +714,26 @@ fn table_json(table: &BySize, word: &str) -> Value {
     let row = |stage: &str| -> Map<String, Value> {
         source_defaults(word, stage)
             .into_iter()
-            .map(|(size, model, effort)| {
-                let saved = table.row(stage).get(size);
-                let pick = |got: Option<&Known>, default: String| {
-                    got.and_then(|k| k.as_deref().ok())
-                        .map_or(default, str::to_string)
-                };
-                (
-                    size.to_string(),
-                    json!({
-                        "model": pick(saved.map(|s| &s.model), model),
-                        "effort": pick(saved.map(|s| &s.effort), effort),
-                    }),
-                )
-            })
+            .map(
+                |SourceCell {
+                     size,
+                     model,
+                     effort,
+                 }| {
+                    let saved = table.row(stage).get(size);
+                    let pick = |got: Option<&Known>, default: String| {
+                        got.and_then(|k| k.as_deref().ok())
+                            .map_or(default, str::to_string)
+                    };
+                    (
+                        size.to_string(),
+                        json!({
+                            "model": pick(saved.map(|s| &s.model), model),
+                            "effort": pick(saved.map(|s| &s.effort), effort),
+                        }),
+                    )
+                },
+            )
             .collect()
     };
     json!({"plan": row("plan"), "build": row("build"), "review": row("review")})

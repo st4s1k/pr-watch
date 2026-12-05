@@ -2,10 +2,11 @@ use super::*;
 
 #[test]
 fn a_path_is_cut_to_a_window_with_the_points_where_it_crosses_it() {
-    let path = [(0.0, 0.0), (10.0, 10.0), (20.0, 10.0)];
+    let at = |x, y| Point { x, y };
+    let path = [at(0.0, 0.0), at(10.0, 10.0), at(20.0, 10.0)];
     assert_eq!(
         cut(&path, 5.0, 15.0),
-        [(5.0, 5.0), (10.0, 10.0), (15.0, 10.0)]
+        [at(5.0, 5.0), at(10.0, 10.0), at(15.0, 10.0)]
     );
     assert_eq!(cut(&path, 30.0, 40.0), []);
     assert_eq!(cut(&path[..1], 0.0, 100.0), [], "one point is no path");

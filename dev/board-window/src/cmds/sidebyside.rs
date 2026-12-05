@@ -78,8 +78,20 @@ const REAL: &str = "side-by-side: {said}
 A word in the built half: shoot the part from the gallery's data, or --blur-built blurs it. A word in the mockup half:
 put it in ~/.pr-watch-dev/neutral-words.local.txt (\"real = neutral\"), so it is swapped. Nothing was written.";
 
-type Clip = (u32, u32, u32, u32);
-type Side = (String, u32, u32);
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Clip {
+    pub x: u32,
+    pub y: u32,
+    pub width: u32,
+    pub height: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Side {
+    pub html: String,
+    pub width: u32,
+    pub height: u32,
+}
 
 pub struct Picture {
     pub file: String,
@@ -114,7 +126,7 @@ fn shown(data: &str, width: u32, height: u32, part: Option<Clip>) -> String {
     );
     match part {
         None => picture + "\">",
-        Some((x, y, w, h)) => format!("<div style=\"width:{w}px;height:{h}px;overflow:hidden\">{picture};margin:-{y}px 0 0 -{x}px\"></div>"),
+        Some(Clip { x, y, width: w, height: h }) => format!("<div style=\"width:{w}px;height:{h}px;overflow:hidden\">{picture};margin:-{y}px 0 0 -{x}px\"></div>"),
     }
 }
 
@@ -131,7 +143,17 @@ pub struct Figure<'a> {
 
 pub fn figure(title: &str, picture: &Picture, with: &Figure) -> Result<Side, Error> {
     let (width, height) = picture.size;
-    let (x, y, w, h) = with.clip.unwrap_or((0, 0, width, height));
+    let Clip {
+        x,
+        y,
+        width: w,
+        height: h,
+    } = with.clip.unwrap_or(Clip {
+        x: 0,
+        y: 0,
+        width,
+        height,
+    });
     if w == 0 || h == 0 || x.saturating_add(w) > width || y.saturating_add(h) > height {
         return Err(Error::Refused(format!(
             "--mockup-clip {x},{y},{w},{h} is not inside the mockup ({width} x {height} px)"
@@ -147,15 +169,15 @@ pub fn figure(title: &str, picture: &Picture, with: &Figure) -> Result<Side, Err
         with.note
     );
     let wide = side_width(&name, w);
-    Ok((
-        format!(
+    Ok(Side {
+        html: format!(
             "<figure style=\"width:{wide}px\"><figcaption>{}</figcaption>{}</figure>",
             escape_html(&name),
             shown(&picture.data, width, height, with.clip)
         ),
-        wide,
-        LABEL + h,
-    ))
+        width: wide,
+        height: LABEL + h,
+    })
 }
 
 pub fn kept(picture: &Picture, width: i64, built_name: &str) -> Result<Side, Error> {
@@ -169,25 +191,35 @@ pub fn kept(picture: &Picture, width: i64, built_name: &str) -> Result<Side, Err
         )));
     }
     let h = high.saturating_sub(2 * PAD);
-    Ok((
-        format!(
+    Ok(Side {
+        html: format!(
             "<figure style=\"width:{wide}px\">{}</figure>",
-            shown(&picture.data, full, high, Some((PAD, PAD, wide, h)))
+            shown(
+                &picture.data,
+                full,
+                high,
+                Some(Clip {
+                    x: PAD,
+                    y: PAD,
+                    width: wide,
+                    height: h
+                })
+            )
         ),
-        wide,
-        h,
-    ))
+        width: wide,
+        height: h,
+    })
 }
 
 fn sheet(left: &Side, right: &Side) -> Side {
-    (
-        format!(
+    Side {
+        html: format!(
             "<!doctype html><html><head><meta charset=\"utf-8\"><title>side by side</title><style>{STYLE}</style></head><body><div class=\"pair\">{}{}</div></body></html>",
-            left.0, right.0
+            left.html, right.html
         ),
-        PAD * 2 + GAP + left.1 + right.1,
-        PAD * 2 + left.2.max(right.2),
-    )
+        width: PAD * 2 + GAP + left.width + right.width,
+        height: PAD * 2 + left.height.max(right.height),
+    }
 }
 
 fn quote(path: &str) -> String {
@@ -232,7 +264,12 @@ fn clip_of(text: &str) -> Result<Option<Clip>, Error> {
         })
         .collect();
     match parts[..] {
-        [Some(x), Some(y), Some(w), Some(h)] => Ok(Some((x, y, w, h))),
+        [Some(x), Some(y), Some(width), Some(height)] => Ok(Some(Clip {
+            x,
+            y,
+            width,
+            height,
+        })),
         _ => Err(Error::Refused(format!(
             "--mockup-clip {text}: give X,Y,W,H in CSS px, e.g. 0,60,750,1400"
         ))),
@@ -445,7 +482,11 @@ fn build(
             },
         )?,
     };
-    let (html, width, height) = sheet(&left, &right);
+    let Side {
+        html,
+        width,
+        height,
+    } = sheet(&left, &right);
     std::fs::write(format!("{temp}.html"), html).at(format!("{temp}.html"))?;
     (w.shoot)(
         Path::new(&format!("{temp}.html")),
@@ -455,7 +496,7 @@ fn build(
     )?;
     checked(
         Path::new(&format!("{temp}.png")),
-        left.1,
+        left.width,
         width,
         w,
         a.blur_built,

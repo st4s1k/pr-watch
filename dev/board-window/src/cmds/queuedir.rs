@@ -396,8 +396,8 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
                 && args.first().map(String::as_str) == Some("done")
                 && matches!(lane, "app" | "bugs" | "refactor")
             {
-                let mut ship = crate::ship::world::Real::at(tools, "");
-                crate::ship::release::ReleaseCut::after_hand_done(&mut ship, lane);
+                let ship = crate::ship::world::Real::at(tools, "");
+                crate::ship::release::ReleaseCut::after_hand_done(&ship, &ship, &ship, &ship, lane);
             }
             0
         }

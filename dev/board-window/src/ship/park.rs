@@ -1,6 +1,9 @@
+use super::git::Git;
 use super::held::Held;
+use super::queue::ShipQueue;
+use super::release::ShipRelease;
+use super::short;
 use super::world::Real;
-use super::{short, World};
 use crate::cmds::queuedir;
 use crate::Error;
 use std::path::Path;
@@ -10,20 +13,38 @@ const USAGE: &str = "usage: prw-dev run park <sha|-> <why> [title] [app|bugs|tes
 pub struct Park;
 
 impl Park {
-    pub fn run(w: &mut dyn World, sha: &str, why: &str, title: &str) -> bool {
+    pub fn run(
+        git: &dyn Git,
+        queue: &dyn ShipQueue,
+        release: &dyn ShipRelease,
+        sha: &str,
+        why: &str,
+        title: &str,
+    ) -> bool {
         let build = short(sha);
-        let held = Held::take(
-            w,
+        let _held = Held::take(
+            release,
             &format!("park of {build}"),
             &format!("pushes the park of {build}"),
         );
-        Self::held(&mut *held.0, sha, why, title)
+        Self::held(git, queue, release, sha, why, title)
     }
 
-    fn held(w: &mut dyn World, sha: &str, why: &str, title: &str) -> bool {
-        w.fetch();
+    fn held(
+        git: &dyn Git,
+        queue: &dyn ShipQueue,
+        release: &dyn ShipRelease,
+        sha: &str,
+        why: &str,
+        title: &str,
+    ) -> bool {
+        git.fetch();
         let built = sha != "-";
-        let subject = if built { w.subject(sha) } else { String::new() };
+        let subject = if built {
+            git.subject(sha)
+        } else {
+            String::new()
+        };
         let names: Vec<String> = [title.to_string(), subject]
             .into_iter()
             .filter(|n| !n.is_empty())
@@ -31,36 +52,35 @@ impl Park {
         let parked = if names.is_empty() {
             None
         } else {
-            w.queue_parked(&names, why, &short(sha))
+            queue.queue_parked(&names, why, &short(sha))
         };
         let Some((name, slug)) = parked else {
             let first: String = names
                 .first()
                 .map(|n| n.chars().take(70).collect())
                 .unwrap_or_default();
-            w.say(&format!("  park: no queue item matches \"{first}\""));
+            release.say(&format!("  park: no queue item matches \"{first}\""));
             return false;
         };
         if built {
-            w.mark_parked(&slug, sha);
+            queue.mark_parked(&slug, sha);
         }
-        let head = w.main_head();
-        w.shipped(&head);
-        w.say(&format!(
+        let head = git.main_head();
+        release.shipped(&head);
+        release.say(&format!(
             "  parked \"{name}\": {why} (dev/queue/parked; the queue goes on)"
         ));
         true
     }
 
-    pub fn retry_alone(w: &mut Real, title: &str, why: &str) -> bool {
+    pub fn retry_alone(w: &Real, title: &str, why: &str) -> bool {
         let start: String = title.chars().take(40).collect();
-        let held = Held::take(
+        let _held = Held::take(
             w,
             &format!("retry of {start}"),
             "puts the item back at the top",
         );
-        let w = &mut *held.0;
-        w.fetch();
+        Git::fetch(w);
         let folder = w.lane.folder.clone();
         let moved = w
             .q
@@ -70,21 +90,25 @@ impl Park {
             .is_some_and(|name| {
                 let went =
                     queuedir::run_on(&w.q, &["retry".to_string(), folder, name, why.to_string()]);
-                went.map_err(|refused| w.say(&format!("  {refused}")))
+                went.map_err(|refused| ShipRelease::say(w, &format!("  {refused}")))
                     .is_ok()
             });
         if !moved {
-            w.say(&format!(
-                "  retry: no queue item matches \"{}\"",
-                title.chars().take(70).collect::<String>()
-            ));
+            ShipRelease::say(
+                w,
+                &format!(
+                    "  retry: no queue item matches \"{}\"",
+                    title.chars().take(70).collect::<String>()
+                ),
+            );
             return false;
         }
-        let head = w.main_head();
-        w.shipped(&head);
-        w.say(&format!(
-            "  retry alone \"{title}\": {why} (top of the queue, built alone next)"
-        ));
+        let head = Git::main_head(w);
+        ShipRelease::shipped(w, &head);
+        ShipRelease::say(
+            w,
+            &format!("  retry alone \"{title}\": {why} (top of the queue, built alone next)"),
+        );
         true
     }
 
@@ -95,8 +119,9 @@ impl Park {
         let word = |i: usize| args.get(i).map_or("", String::as_str);
         let mut w = Real::at(tools, word(3));
         w.loud = loud;
-        let parked = Self::run(&mut w, word(0), word(1), word(2));
-        Some((parked, w.said.join("\n")))
+        let parked = Self::run(&w, &w, &w, word(0), word(1), word(2));
+        let lines = w.said.borrow().join("\n");
+        Some((parked, lines))
     }
 
     pub fn main(tools: &Path, args: &[String]) -> i32 {

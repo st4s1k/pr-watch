@@ -1,5 +1,8 @@
+use super::git::Git;
+use super::queue::ShipQueue;
+use super::release::ShipRelease;
 use super::shipped::Shipped;
-use super::{short, ShipWorld, World};
+use super::{short, ShipWorld};
 use crate::reader::shipping::ITEM_CHANGED;
 use serde::{Deserialize, Serialize};
 
@@ -22,23 +25,35 @@ pub struct Flight {
 }
 
 impl Flight {
-    pub fn record_of(w: &mut dyn World, folder: &str, sha: &str) -> Option<Flight> {
-        let record = w.flight(folder)?;
+    pub fn record_of(
+        git: &dyn Git,
+        release: &dyn ShipRelease,
+        folder: &str,
+        sha: &str,
+    ) -> Option<Flight> {
+        let record = release.flight(folder)?;
         let same =
-            record.sha == sha || (!record.subject.is_empty() && record.subject == w.subject(sha));
+            record.sha == sha || (!record.subject.is_empty() && record.subject == git.subject(sha));
         same.then_some(record)
     }
 
-    pub fn mark_shipped(w: &mut dyn World, folder: &str, titles: &[String], sha: &str) {
+    pub fn mark_shipped(
+        git: &dyn Git,
+        queue: &dyn ShipQueue,
+        release: &dyn ShipRelease,
+        folder: &str,
+        titles: &[String],
+        sha: &str,
+    ) {
         let mut left = vec![];
         for title in titles {
-            let why = w.queue_done(folder, title, sha);
+            let why = queue.queue_done(folder, title, sha);
             if !why.is_empty() {
-                w.say(&format!("  could not mark {title} done: {why}"));
+                release.say(&format!("  could not mark {title} done: {why}"));
                 left.push(title.clone());
             }
         }
-        let Some(record) = Self::record_of(w, folder, sha) else {
+        let Some(record) = Self::record_of(git, release, folder, sha) else {
             return;
         };
         let kept = Flight {
@@ -53,47 +68,59 @@ impl Flight {
         } else {
             Some(kept)
         };
-        w.set_flight(folder, next.as_ref());
+        release.set_flight(folder, next.as_ref());
     }
 
-    pub fn forget(w: &mut dyn World, folder: &str, word: &str) {
-        if let Some(record) = w.flight(folder).filter(|record| record.sha == word) {
-            w.set_flight(folder, record.behind.as_deref());
+    pub fn forget(release: &dyn ShipRelease, folder: &str, word: &str) {
+        if let Some(record) = release.flight(folder).filter(|record| record.sha == word) {
+            release.set_flight(folder, record.behind.as_deref());
         }
     }
 
-    pub fn settle_left(w: &mut dyn World, folder: &str) {
-        if let Some(record) = w.flight(folder).filter(|record| record.pushed) {
-            Self::mark_shipped(w, folder, &record.titles, &record.sha);
+    pub fn settle_left(
+        git: &dyn Git,
+        queue: &dyn ShipQueue,
+        release: &dyn ShipRelease,
+        folder: &str,
+    ) {
+        if let Some(record) = release.flight(folder).filter(|record| record.pushed) {
+            Self::mark_shipped(git, queue, release, folder, &record.titles, &record.sha);
         }
     }
 
-    pub fn title_for(w: &mut dyn World, folder: &str, sha: &str, given: &str) -> String {
+    pub fn title_for(
+        git: &dyn Git,
+        release: &dyn ShipRelease,
+        folder: &str,
+        sha: &str,
+        given: &str,
+    ) -> String {
         if !given.is_empty() {
             return given.to_string();
         }
-        let record = Self::record_of(w, folder, sha).filter(|record| !record.pushed);
+        let record = Self::record_of(git, release, folder, sha).filter(|record| !record.pushed);
         record
             .and_then(|record| record.titles.into_iter().next())
             .unwrap_or_default()
     }
 
     pub fn note_ship(
-        w: &mut dyn World,
+        git: &dyn Git,
+        release: &dyn ShipRelease,
         folder: &str,
         sha: &str,
         title: &str,
         seen: Option<String>,
     ) -> Option<String> {
-        if let Some(record) = w
+        if let Some(record) = release
             .flight(folder)
             .filter(|record| record.sha == sha && !record.pushed)
         {
-            w.set_flight(folder, Some(&record));
+            release.set_flight(folder, Some(&record));
             return Some(record.text).filter(|text| !text.is_empty()).or(seen);
         }
-        let subject = w.subject(sha);
-        let behind = w.flight(folder).and_then(|old| {
+        let subject = git.subject(sha);
+        let behind = release.flight(folder).and_then(|old| {
             if old.pushed {
                 old.behind
             } else {
@@ -106,7 +133,7 @@ impl Flight {
             title.to_string()
         };
         let text = seen.clone().unwrap_or_default();
-        w.set_flight(
+        release.set_flight(
             folder,
             Some(&Flight {
                 titles: vec![named],
@@ -121,9 +148,9 @@ impl Flight {
         seen
     }
 
-    pub fn note_held(w: &mut dyn World, folder: &str, sha: &str) {
-        if let Some(record) = Self::record_of(w, folder, sha) {
-            w.set_flight(
+    pub fn note_held(git: &dyn Git, release: &dyn ShipRelease, folder: &str, sha: &str) {
+        if let Some(record) = Self::record_of(git, release, folder, sha) {
+            release.set_flight(
                 folder,
                 Some(&Flight {
                     sha: sha.to_string(),
@@ -135,46 +162,59 @@ impl Flight {
         }
     }
 
-    pub fn resumable(w: &mut dyn World, folder: &str) -> Option<Flight> {
-        let record = w
+    pub fn resumable(
+        git: &dyn Git,
+        queue: &dyn ShipQueue,
+        release: &dyn ShipRelease,
+        folder: &str,
+    ) -> Option<Flight> {
+        let record = release
             .flight(folder)
             .filter(|record| !record.pushed && record.checked)?;
-        let why = if w.subject(&record.sha).is_empty() {
+        let why = if git.subject(&record.sha).is_empty() {
             "its commit is gone"
         } else if !record
             .titles
             .first()
-            .is_some_and(|title| w.queued_as(folder, title))
+            .is_some_and(|title| queue.queued_as(folder, title))
         {
             "its item left the queue"
         } else {
             return Some(record);
         };
-        w.say(&format!(
+        release.say(&format!(
             "  {} dropped from the shipping record: {why}",
             short(&record.sha)
         ));
-        w.set_flight(folder, None);
+        release.set_flight(folder, None);
         None
     }
 
-    pub fn held_behind(w: &mut dyn World, folder: &str) -> bool {
-        w.flight(folder)
+    pub fn held_behind(release: &dyn ShipRelease, folder: &str) -> bool {
+        release
+            .flight(folder)
             .is_some_and(|record| !record.pushed && record.behind.is_some())
     }
 
-    pub fn follow(w: &mut dyn ShipWorld, folder: &str, sha: &str, title: &str) {
-        let Some(record) = w
+    pub fn follow(
+        w: &dyn ShipWorld,
+        git: &dyn Git,
+        release: &dyn ShipRelease,
+        folder: &str,
+        sha: &str,
+        title: &str,
+    ) {
+        let Some(record) = release
             .flight(folder)
-            .filter(|record| !record.pushed && w.is_ancestor(&record.sha, sha))
+            .filter(|record| !record.pushed && git.is_ancestor(&record.sha, sha))
         else {
             return;
         };
-        let (subject, text) = (w.subject(sha), w.item_text(title).unwrap_or_default());
+        let (subject, text) = (git.subject(sha), w.item_text(title).unwrap_or_default());
         let (mut titles, mut later) = (record.titles.clone(), record.later.clone());
         titles.push(title.to_string());
         later.push((title.to_string(), text));
-        w.set_flight(
+        release.set_flight(
             folder,
             Some(&Flight {
                 titles,
@@ -187,25 +227,31 @@ impl Flight {
         );
     }
 
-    pub fn is_checked(w: &mut dyn World, folder: &str, sha: &str) -> bool {
-        w.flight(folder)
+    pub fn is_checked(release: &dyn ShipRelease, folder: &str, sha: &str) -> bool {
+        release
+            .flight(folder)
             .is_some_and(|record| record.sha == sha && !record.pushed && record.checked)
     }
 
-    pub fn later_changed(w: &mut dyn ShipWorld, folder: &str, sha: &str) -> bool {
-        let later = w
+    pub fn later_changed(
+        w: &dyn ShipWorld,
+        release: &dyn ShipRelease,
+        folder: &str,
+        sha: &str,
+    ) -> bool {
+        let later = release
             .flight(folder)
             .filter(|record| !record.pushed)
             .map(|record| record.later)
             .unwrap_or_default();
-        later
-            .iter()
-            .any(|(title, text)| !text.is_empty() && Self::item_changed(w, sha, title, Some(text)))
+        later.iter().any(|(title, text)| {
+            !text.is_empty() && Self::item_changed(w, release, sha, title, Some(text))
+        })
     }
 
-    pub fn note_pushed(w: &mut dyn World, folder: &str, sha: &str) {
-        if let Some(record) = Self::record_of(w, folder, sha) {
-            w.set_flight(
+    pub fn note_pushed(git: &dyn Git, release: &dyn ShipRelease, folder: &str, sha: &str) {
+        if let Some(record) = Self::record_of(git, release, folder, sha) {
+            release.set_flight(
                 folder,
                 Some(&Flight {
                     sha: sha.to_string(),
@@ -216,7 +262,7 @@ impl Flight {
         }
     }
 
-    pub fn item_seen(w: &mut dyn ShipWorld, title: &str) -> Option<String> {
+    pub fn item_seen(w: &dyn ShipWorld, title: &str) -> Option<String> {
         if title.is_empty() {
             None
         } else {
@@ -224,16 +270,22 @@ impl Flight {
         }
     }
 
-    pub fn item_changed(w: &mut dyn ShipWorld, sha: &str, title: &str, seen: Option<&str>) -> bool {
+    pub fn item_changed(
+        w: &dyn ShipWorld,
+        release: &dyn ShipRelease,
+        sha: &str,
+        title: &str,
+        seen: Option<&str>,
+    ) -> bool {
         if seen.is_none() || w.item_text(title).as_deref() == seen {
             return false;
         }
-        w.say(&format!("  {} not pushed: {ITEM_CHANGED}", short(sha)));
+        release.say(&format!("  {} not pushed: {ITEM_CHANGED}", short(sha)));
         true
     }
 
     pub fn item_ended(
-        w: &mut dyn ShipWorld,
+        w: &dyn ShipWorld,
         sha: &str,
         title: &str,
         seen: Option<&str>,
@@ -247,23 +299,30 @@ impl Flight {
         (seen.is_some() && w.item_text(title).is_none()).then_some(Shipped::Held)
     }
 
-    pub fn mark_pushed_in(w: &mut dyn World, own: &str, folders: &[&str], sha: &str) {
+    pub fn mark_pushed_in(
+        git: &dyn Git,
+        queue: &dyn ShipQueue,
+        release: &dyn ShipRelease,
+        own: &str,
+        folders: &[&str],
+        sha: &str,
+    ) {
         let all: Vec<&str> = std::iter::once(own)
             .chain(folders.iter().copied())
             .collect();
-        let subject = w.subject(sha);
+        let subject = git.subject(sha);
         let recorded = all
             .iter()
-            .find_map(|f| Self::record_of(w, f, sha).map(|record| (*f, record.titles)));
+            .find_map(|f| Self::record_of(git, release, f, sha).map(|record| (*f, record.titles)));
         let (folder, titles) = recorded.unwrap_or_else(|| {
             (
                 all.iter()
                     .copied()
-                    .find(|f| w.queued_as(f, &subject))
+                    .find(|f| queue.queued_as(f, &subject))
                     .unwrap_or(own),
                 vec![subject],
             )
         });
-        Self::mark_shipped(w, folder, &titles, sha);
+        Self::mark_shipped(git, queue, release, folder, &titles, sha);
     }
 }

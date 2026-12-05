@@ -13,7 +13,7 @@ fn pushed(lane: &str, change: impl FnOnce(&mut Kit)) -> Kit {
     let mut w = kit();
     change(&mut w);
     assert_eq!(
-        Push::and_note(&mut w, lane, "item", None).as_deref(),
+        shipkit::push_and_note(&mut w, lane, "item", None).as_deref(),
         Some("item")
     );
     w
@@ -68,7 +68,7 @@ fn a_part_before_the_last_keeps_a_patch_and_the_last_part_a_minor() {
     early.flights.push(("app".into(), flight.clone()));
     early.not_last.push("T".into());
     assert_eq!(
-        Push::and_note(&mut early, "", "item", Some("app")).as_deref(),
+        shipkit::push_and_note(&mut early, "", "item", Some("app")).as_deref(),
         Some("item")
     );
     assert_eq!(early.kind, "patch");
@@ -76,14 +76,14 @@ fn a_part_before_the_last_keeps_a_patch_and_the_last_part_a_minor() {
     let mut last = kit();
     last.flights.push(("app".into(), flight));
     assert_eq!(
-        Push::and_note(&mut last, "", "item", Some("app")).as_deref(),
+        shipkit::push_and_note(&mut last, "", "item", Some("app")).as_deref(),
         Some("item")
     );
     assert_eq!(last.kind, "minor");
 
     let mut none = kit();
     assert_eq!(
-        Push::and_note(&mut none, "", "item", Some("app")).as_deref(),
+        shipkit::push_and_note(&mut none, "", "item", Some("app")).as_deref(),
         Some("item")
     );
     assert_eq!(none.kind, "minor");
@@ -100,7 +100,7 @@ fn a_part_before_the_last_keeps_a_patch_and_the_last_part_a_minor() {
     ));
     other.not_last.push("T".into());
     assert_eq!(
-        Push::and_note(&mut other, "", "item", Some("app")).as_deref(),
+        shipkit::push_and_note(&mut other, "", "item", Some("app")).as_deref(),
         Some("item")
     );
     assert_eq!(other.kind, "minor");
@@ -119,7 +119,7 @@ fn a_part_before_the_last_keeps_a_patch_and_the_last_part_a_minor() {
     ));
     replayed.not_last.push("T".into());
     assert_eq!(
-        Push::and_note(&mut replayed, "", "item", Some("app")).as_deref(),
+        shipkit::push_and_note(&mut replayed, "", "item", Some("app")).as_deref(),
         Some("item'")
     );
     assert_eq!(replayed.kind, "patch");
@@ -129,7 +129,7 @@ fn a_part_before_the_last_keeps_a_patch_and_the_last_part_a_minor() {
 fn main_moved_replayed_and_that_sha_pushed() {
     let mut w = kit();
     w.ancestors = vec![false];
-    assert_eq!(Push::only(&mut w, "item").as_deref(), Some("item'"));
+    assert_eq!(shipkit::push_only(&mut w, "item").as_deref(), Some("item'"));
     assert_eq!(
         w.steps,
         ["fetch", "replay item", "push item'", "shipped item'"]
@@ -145,7 +145,7 @@ fn a_replay_that_cannot_stops_nothing_pushed_lock_let_go() {
     let mut w = kit();
     w.ancestors = vec![false];
     w.replays = vec![String::new()];
-    assert_eq!(Push::and_note(&mut w, "", "abcdef0123", None), None);
+    assert_eq!(shipkit::push_and_note(&mut w, "", "abcdef0123", None), None);
     assert_eq!(
         w.said.last().unwrap(),
         "  main moved under abcdef0: stopping (rebase by hand)"
@@ -164,7 +164,7 @@ fn a_replay_that_cannot_stops_nothing_pushed_lock_let_go() {
 fn main_moves_again_and_again_stops_at_the_third_replay() {
     let mut w = kit();
     w.ancestors = vec![false; 4];
-    assert_eq!(Push::only(&mut w, "item"), None);
+    assert_eq!(shipkit::push_only(&mut w, "item"), None);
     assert_eq!(
         w.steps,
         [
@@ -186,7 +186,7 @@ fn main_moves_again_and_again_stops_at_the_third_replay() {
 fn a_failed_push_waits_1_2_4_8_then_10_min_said_first_and_every_6th() {
     let mut w = kit();
     w.pushes = vec![false; 7];
-    assert_eq!(Push::only(&mut w, "item").as_deref(), Some("item"));
+    assert_eq!(shipkit::push_only(&mut w, "item").as_deref(), Some("item"));
     assert_eq!(w.slept, [60, 120, 240, 480, 600, 600, 600]);
     let failed =
         |min: u32| format!("  push failed (GitHub not reachable?): trying again every {min} min");
@@ -205,7 +205,7 @@ fn main_moves_while_the_push_waits_replayed_again_then_pushed() {
     let mut w = kit();
     w.pushes = vec![false];
     w.ancestors = vec![true, false];
-    assert_eq!(Push::only(&mut w, "item").as_deref(), Some("item'"));
+    assert_eq!(shipkit::push_only(&mut w, "item").as_deref(), Some("item'"));
     assert_eq!(
         w.steps,
         [
@@ -234,7 +234,7 @@ fn moved(files: &[&str]) -> Kit {
 fn main_moved_with_rust_and_the_replay_fails_clippy_nothing_pushed_and_said() {
     let mut w = moved(&["crates/prw/src/help.rs"]);
     w.cargos = vec![vec!["clippy".into()]];
-    assert_eq!(Push::and_note(&mut w, "", "item", None), None);
+    assert_eq!(shipkit::push_and_note(&mut w, "", "item", None), None);
     assert_eq!(
         w.steps,
         ["hold", "fetch", "replay item", "cargo free item'", "let go"]
@@ -245,7 +245,7 @@ fn main_moved_with_rust_and_the_replay_fails_clippy_nothing_pushed_and_said() {
 #[test]
 fn main_moved_with_rust_and_clippy_passes_pushed() {
     let mut w = moved(&["Cargo.lock"]);
-    assert_eq!(Push::only(&mut w, "item").as_deref(), Some("item'"));
+    assert_eq!(shipkit::push_only(&mut w, "item").as_deref(), Some("item'"));
     assert_eq!(
         w.steps,
         [
@@ -261,14 +261,14 @@ fn main_moved_with_rust_and_clippy_passes_pushed() {
 #[test]
 fn main_moved_with_only_docs_pushed_and_cargo_never_called() {
     let mut w = moved(&["docs/a.md"]);
-    assert_eq!(Push::only(&mut w, "item").as_deref(), Some("item'"));
+    assert_eq!(shipkit::push_only(&mut w, "item").as_deref(), Some("item'"));
     assert!(w.steps_of("cargo").is_empty(), "{:?}", w.steps);
 }
 
 #[test]
 fn main_moved_with_devboard_rust_runs_its_free_steps() {
     let mut w = moved(&["dev/board-window/src/x.rs"]);
-    assert_eq!(Push::only(&mut w, "item").as_deref(), Some("item'"));
+    assert_eq!(shipkit::push_only(&mut w, "item").as_deref(), Some("item'"));
     assert_eq!(w.steps_of("cargo"), ["cargo free dev/board-window item'"]);
 }
 
@@ -276,7 +276,7 @@ fn main_moved_with_devboard_rust_runs_its_free_steps() {
 fn main_did_not_move_pushed_and_cargo_never_called() {
     let mut w = kit();
     w.changed = vec!["crates/prw/src/help.rs".into()];
-    assert_eq!(Push::only(&mut w, "item").as_deref(), Some("item"));
+    assert_eq!(shipkit::push_only(&mut w, "item").as_deref(), Some("item"));
     assert!(w.steps_of("cargo").is_empty(), "{:?}", w.steps);
 }
 
@@ -323,7 +323,7 @@ fn a_real_push_over_a_moved_main() {
     w.work = tmp.join("work");
     fs::create_dir_all(&w.work).unwrap();
 
-    assert!(Push::and_mark(&mut w, "testfix", "tests", &sha));
+    assert!(Push::and_mark(&w, &w, &w, &w, "testfix", "tests", &sha));
 
     let landed = queueworld::git(&origin, &["rev-parse", "main"]);
     assert_eq!(
@@ -559,7 +559,7 @@ fn a_replay_that_waits_for_a_source_lets_go_of_the_lock_and_takes_it_again_befor
     w.ancestors = vec![false, false];
     w.waits = vec![true];
     assert_eq!(
-        Push::and_note(&mut w, "tools", "item", None).as_deref(),
+        shipkit::push_and_note(&mut w, "tools", "item", None).as_deref(),
         Some("item'")
     );
     let steps = [
@@ -593,7 +593,7 @@ fn main_moving_during_the_wait_is_replayed_again_and_that_sha_is_pushed() {
     w.waits = vec![true, true];
     w.replays = vec!["item-on-new-main".into()];
     assert_eq!(
-        Push::and_note(&mut w, "tools", "item", None).as_deref(),
+        shipkit::push_and_note(&mut w, "tools", "item", None).as_deref(),
         Some("item-on-new-main")
     );
     assert_eq!(
@@ -620,7 +620,7 @@ fn a_stop_during_the_wait_ends_the_push_with_no_lock_and_nothing_pushed() {
     w.ancestors = vec![false];
     w.waits = vec![true];
     w.rooms = vec![false];
-    assert_eq!(Push::and_note(&mut w, "tools", "item", None), None);
+    assert_eq!(shipkit::push_and_note(&mut w, "tools", "item", None), None);
     assert_eq!(
         w.steps,
         ["hold", "fetch", "replay item", "let go", "wait for source"]
@@ -641,7 +641,7 @@ fn a_replay_that_ends_with_a_result_keeps_the_lock_as_before() {
     let mut w = kit();
     w.ancestors = vec![false];
     w.replays = vec![String::new()];
-    assert_eq!(Push::and_note(&mut w, "tools", "item", None), None);
+    assert_eq!(shipkit::push_and_note(&mut w, "tools", "item", None), None);
     assert_eq!(w.steps, ["hold", "fetch", "replay item", "let go"]);
     assert_eq!(w.steps_of("wait for source"), Vec::<&str>::new());
 }

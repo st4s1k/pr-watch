@@ -187,6 +187,10 @@ pub fn sheet(ui: &mut Ui, b: &mut Board) {
         part(ui, b, "pick", NORMAL, |ui, b, _, id| {
             Controls::pick(ui, b, id, "one", &["one", "two"], None, |_| vec![]);
         });
+        part(ui, b, "pick_noted", NORMAL, |ui, b, _, id| {
+            let notes = ["first".to_string(), "second".to_string()];
+            Controls::pick_noted(ui, b, id, "one", &["one", "two"], &notes, |_| vec![]);
+        });
         part(ui, b, "pick_barred", NORMAL, |ui, b, _, id| {
             let barred = ["two".to_string()];
             Controls::pick_barred(

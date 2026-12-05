@@ -1,0 +1,311 @@
+use std::fmt::Write as _;
+use std::path::Path;
+
+use prw_core::claudenet::ClaudeNet;
+use prw_core::cli::log::SessionLog;
+use prw_core::cli::logwho::LogWho;
+use prw_core::cli::pick::Pick;
+use prw_core::cli::usagegroup::UsageGroup;
+use prw_core::cli::Cli;
+use prw_core::config::Settings;
+use prw_core::keep;
+use prw_core::programs::Programs;
+use prw_core::session::Kind;
+use prw_core::sessions::Sessions;
+use prw_core::statedir::StateDir;
+use prw_core::store::Connection;
+
+use crate::end::End;
+use crate::launch::Launcher;
+use crate::record::Record;
+use crate::usage::SessionUsage;
+use crate::Error;
+
+const HOLD: &str = "plan-until";
+const TURNS: usize = 6;
+const TURN_CHARS: usize = 600;
+const TAIL: u64 = 64 * 1024;
+
+pub struct Handover;
+
+impl Handover {
+    pub fn plan_until(conn: &Connection, cli: Cli, now: i64) -> Option<i64> {
+        let keep = keep::Keep::on(conn);
+        let kept = keep.note_get(HOLD, cli.word()).ok().flatten().or_else(|| {
+            cli.provider()
+                .has_local_usage_hold()
+                .then(|| keep.note_get(HOLD, "all").ok().flatten())
+                .flatten()
+        });
+        kept.and_then(|text| text.parse::<i64>().ok())
+            .filter(|until| *until > now)
+    }
+
+    pub(crate) fn agy_groups_reset(groups: &[UsageGroup], model: &str, now: i64) -> Option<i64> {
+        let lower = model.to_lowercase();
+        let wants_claude_gpt = lower.contains("claude") || lower.contains("gpt");
+        let matching: Vec<&UsageGroup> = groups
+            .iter()
+            .filter(|group| {
+                let name = group.name.to_lowercase();
+                if wants_claude_gpt {
+                    name.contains("claude") || name.contains("gpt")
+                } else {
+                    name.contains("gemini")
+                }
+            })
+            .collect();
+        let active: Vec<&UsageGroup> = if matching.is_empty() {
+            groups.iter().collect()
+        } else {
+            matching
+        };
+        let mut exhausted = false;
+        let mut reset: Option<i64> = None;
+        for group in active {
+            for bucket in &group.buckets {
+                if bucket.remaining_fraction <= f64::EPSILON {
+                    exhausted = true;
+                    if let Some(at) = SessionLog::parse_time(&bucket.reset_time) {
+                        if at > now {
+                            reset = Some(reset.map_or(at, |prev| prev.max(at)));
+                        }
+                    }
+                }
+            }
+        }
+        exhausted.then(|| reset.unwrap_or(now + 3600))
+    }
+
+    pub fn agy_out_until(state_dir: &StateDir, model: &str, now: i64) -> Option<i64> {
+        let groups = Cli::Agy.provider().usage_groups(state_dir).ok()?;
+        Self::agy_groups_reset(&groups, model, now)
+    }
+
+    pub fn agy_out(state_dir: &StateDir, model: &str) -> bool {
+        Self::agy_out_until(state_dir, model, 0).is_some()
+    }
+
+    fn model_row(kind: Kind) -> &'static str {
+        match kind {
+            Kind::Review | Kind::Mine => "full",
+            Kind::Fix => "fix",
+            Kind::Conflict => "conflict",
+            Kind::Check => "checks",
+            Kind::Plan => "planning",
+            Kind::Build => "building",
+            Kind::Local => "local",
+            Kind::Chat => "chat",
+            Kind::Watch => "watch",
+        }
+    }
+
+    pub fn exhausted(
+        conn: &mut Connection,
+        state_dir: &StateDir,
+        cli: Cli,
+        kind: Kind,
+        model: &str,
+        now: i64,
+    ) -> Result<Option<String>, Error> {
+        if Self::plan_until(conn, cli, now).is_some() {
+            return Ok(Some(format!("{} reached its usage limit", cli.name())));
+        }
+        if cli.provider().has_local_usage_hold() {
+            return SessionUsage::held(conn, state_dir, cli, kind, now);
+        }
+        let chosen = if model.is_empty() {
+            Settings::of(state_dir).model_of(Self::model_row(kind)).0
+        } else {
+            model.to_string()
+        };
+        if Self::agy_out(state_dir, &chosen) {
+            return Ok(Some(format!("{} reached its usage limit", cli.name())));
+        }
+        Ok(None)
+    }
+
+    pub fn before_start(
+        conn: &mut Connection,
+        state_dir: &StateDir,
+        pick: Pick,
+        kind: Kind,
+        now: i64,
+    ) -> Result<Pick, Error> {
+        let fallback_on = Cli::usage_fallback(&Settings::of(state_dir));
+        let net = ClaudeNet::new(state_dir);
+        let picked_cli = pick.cli;
+        let picked_model = pick.model.clone();
+        Self::before_start_with(
+            pick,
+            fallback_on,
+            &mut |cli| {
+                let model = if cli == picked_cli {
+                    picked_model.as_str()
+                } else {
+                    ""
+                };
+                Self::exhausted(conn, state_dir, cli, kind, model, now)
+            },
+            &|cli| net.login_state_for(cli).is_none(),
+        )
+    }
+
+    pub(crate) fn before_start_with(
+        pick: Pick,
+        fallback_on: bool,
+        exhausted: &mut dyn FnMut(Cli) -> Result<Option<String>, Error>,
+        signed_in: &dyn Fn(Cli) -> bool,
+    ) -> Result<Pick, Error> {
+        let Some(why) = exhausted(pick.cli)? else {
+            return Ok(pick);
+        };
+        if !fallback_on {
+            return Err(Error::Held(why));
+        }
+        let other = pick.cli.other();
+        if !signed_in(other) || exhausted(other)?.is_some() {
+            return Err(Error::Held(why));
+        }
+        Ok(Pick {
+            cli: other,
+            model: String::new(),
+            effort: String::new(),
+            why: format!(
+                "{}: {} reached its usage limit",
+                other.name(),
+                pick.cli.name()
+            ),
+        })
+    }
+
+    pub fn prompt(record: &Record) -> String {
+        let entries = SessionLog::of(record.cli, Path::new(&record.folder), &record.claude)
+            .map_or_else(Vec::new, |log| log.entries());
+        Self::prompt_from_entries(record, &entries)
+    }
+
+    pub(crate) fn prompt_from_entries(
+        record: &Record,
+        entries: &[prw_core::cli::logentry::LogEntry],
+    ) -> String {
+        let mut out = format!(
+            "Continue the work of session {} (which reached {}'s usage limit). Keep its folder and branch; do not redo finished steps.\n",
+            record.id,
+            record.cli.name()
+        );
+        if !record.first.trim().is_empty() {
+            let _ = write!(out, "\nOriginal task:\n{}\n", record.first.trim());
+        }
+        let doing = if record.line.doing.is_empty() {
+            record.now.as_str()
+        } else {
+            record.line.doing.as_str()
+        };
+        if !doing.trim().is_empty() {
+            let _ = write!(out, "\nLast progress: {}\n", doing.trim());
+        }
+        let turns: Vec<(&str, String)> = entries
+            .iter()
+            .filter_map(|entry| {
+                let who = match entry.who {
+                    LogWho::User => "User",
+                    LogWho::Model => "Assistant",
+                    LogWho::Result | LogWho::Other => return None,
+                };
+                let text = entry.text.trim();
+                (!text.is_empty()).then(|| (who, text.chars().take(TURN_CHARS).collect()))
+            })
+            .collect();
+        let start = turns.len().saturating_sub(TURNS);
+        if !turns[start..].is_empty() {
+            out.push_str("\nRecent turns:\n");
+            for (who, text) in &turns[start..] {
+                let _ = writeln!(out, "{who}: {text}");
+            }
+        }
+        out
+    }
+
+    pub fn can_continue(
+        conn: &mut Connection,
+        state_dir: &StateDir,
+        record: &Record,
+        now: i64,
+    ) -> Option<Cli> {
+        let fallback_on = Cli::usage_fallback(&Settings::of(state_dir));
+        let net = ClaudeNet::new(state_dir);
+        Self::can_continue_with(
+            record,
+            fallback_on,
+            &mut |cli| {
+                Self::exhausted(conn, state_dir, cli, record.kind, "", now)
+                    .ok()
+                    .flatten()
+                    .is_some()
+            },
+            &|cli| net.login_state_for(cli).is_none(),
+        )
+    }
+
+    pub(crate) fn can_continue_with(
+        record: &Record,
+        fallback_on: bool,
+        is_exhausted: &mut dyn FnMut(Cli) -> bool,
+        signed_in: &dyn Fn(Cli) -> bool,
+    ) -> Option<Cli> {
+        if !fallback_on || !record.continued_from.is_empty() {
+            return None;
+        }
+        let other = record.cli.other();
+        (signed_in(other) && !is_exhausted(other)).then_some(other)
+    }
+
+    pub fn continue_on_other(
+        state_dir: &StateDir,
+        sessions: &dyn Sessions,
+        programs: &dyn Programs,
+        conn: &mut Connection,
+        record: &Record,
+        now: i64,
+    ) -> Result<Option<String>, Error> {
+        let Some(other) = Self::can_continue(conn, state_dir, record, now) else {
+            return Ok(None);
+        };
+        let prompt = Self::prompt(record);
+        End::of(state_dir, sessions, programs).close(conn, record)?;
+        let id = Launcher::of(state_dir, sessions, programs)
+            .continue_from(conn, record, other, &prompt)?;
+        Ok(Some(id))
+    }
+
+    pub fn log_hit_limit(record: &Record) -> Option<String> {
+        let log = SessionLog::of(record.cli, Path::new(&record.folder), &record.claude)?;
+        let provider = record.cli.provider();
+        for entry in log.tail_entries(TAIL).into_iter().rev() {
+            if entry.who == LogWho::Other
+                && !(provider.log_includes_other_api_error() && entry.api_error)
+            {
+                continue;
+            }
+            let said = if entry.text.is_empty() {
+                entry.error_code.trim().to_string()
+            } else {
+                entry.text.trim().to_string()
+            };
+            let lower = said.to_lowercase();
+            let says = ((lower.contains("hit your") || lower.contains("reached your"))
+                && lower.contains("limit"))
+                || lower.contains("limit reached");
+            if provider.is_plan_limit_error(&entry, says) {
+                return Some(said);
+            }
+            return None;
+        }
+        None
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/handover.rs"]
+mod tests;

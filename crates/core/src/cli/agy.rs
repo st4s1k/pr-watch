@@ -25,6 +25,8 @@ use super::models::Models;
 use super::provider::Provider;
 use super::providererror::ProviderError;
 use super::tools::Tools;
+use super::usagebucket::UsageBucket;
+use super::usagegroup::UsageGroup;
 use super::Cli;
 
 const LIMIT: Duration = Duration::from_secs(20);
@@ -271,6 +273,39 @@ impl Provider for Agy {
         false
     }
 
+    fn usage_groups(&self, state: &StateDir) -> Result<Vec<UsageGroup>, ProviderError> {
+        let agy = programs::find("agy").ok_or(ProviderError::NotInstalled)?;
+        let mut command = Command::new(agy);
+        env::quiet(&mut command)
+            .args(["usage", "--json"])
+            .current_dir(state);
+        match process::run(command, "agy", LIMIT) {
+            Ok(reply) => Self::parse_usage_json(&reply.out),
+            Err(Failed::TimedOut) => Err(ProviderError::TimedOut),
+            Err(Failed::Said(why)) => Err(ProviderError::Failed(why)),
+        }
+    }
+
+    fn is_plan_limit_error(&self, entry: &LogEntry, says_limit: bool) -> bool {
+        entry.api_error
+            && (entry.error_code == "rate_limit"
+                || says_limit
+                || self.is_limit_text(&entry.text)
+                || self.is_limit_text(&entry.error_code))
+    }
+
+    fn is_limit_text(&self, text: &str) -> bool {
+        Self::limit_text(text)
+    }
+
+    fn log_source(&self, base: &str) -> String {
+        format!("{base}-agy")
+    }
+
+    fn log_includes_other_api_error(&self) -> bool {
+        true
+    }
+
     fn tool_output_roots(&self, _cwd: &Path, session: Option<&str>) -> Vec<PathBuf> {
         Self::brain_root(session).into_iter().collect()
     }
@@ -418,6 +453,49 @@ impl Provider for Agy {
 }
 
 impl Agy {
+    pub fn parse_usage_json(raw: &str) -> Result<Vec<UsageGroup>, ProviderError> {
+        let parsed: Value = serde_json::from_str(raw)
+            .map_err(|why| ProviderError::Failed(format!("bad agy usage json: {why}")))?;
+        let groups = parsed["command"]["data"]["groups"]
+            .as_array()
+            .ok_or_else(|| ProviderError::Failed("agy usage json has no groups".to_string()))?;
+        Ok(groups
+            .iter()
+            .map(|group| UsageGroup {
+                name: group["name"].as_str().unwrap_or_default().to_string(),
+                description: group["description"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_string(),
+                buckets: group["buckets"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|bucket| UsageBucket {
+                        id: bucket["id"].as_str().unwrap_or_default().to_string(),
+                        name: bucket["name"].as_str().unwrap_or_default().to_string(),
+                        window: bucket["window"].as_str().unwrap_or_default().to_string(),
+                        remaining_fraction: bucket["remaining_fraction"].as_f64().unwrap_or(1.0),
+                        reset_time: bucket["reset_time"]
+                            .as_str()
+                            .unwrap_or_default()
+                            .to_string(),
+                    })
+                    .collect(),
+            })
+            .collect())
+    }
+
+    pub fn limit_text(text: &str) -> bool {
+        let lower = text.to_lowercase();
+        lower.contains("quota")
+            || lower.contains("rate limit")
+            || lower.contains("rate_limit")
+            || lower.contains("resource_exhausted")
+            || lower.contains("too many requests")
+            || lower.contains("429")
+    }
+
     fn strip_user_request(raw: &str) -> String {
         if let Some((_, after)) = raw.split_once("<USER_REQUEST>") {
             if let Some((inside, _)) = after.split_once("</USER_REQUEST>") {

@@ -212,4 +212,151 @@ mod parts {
         assert_eq!(began, None);
         assert!(Entry::get(&w.conn, KEY).unwrap().is_none());
     }
+
+    #[test]
+    fn holds_for_pr_checks_plan_limit_for_only_signed_in_provider() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let mut w = World::new("agy-only-hold");
+        let bin = w.dir.join("bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        let fake_agy = bin.join("agy");
+        std::fs::write(&fake_agy, "#!/bin/sh\necho 'Gemini 4 Neon'\n").unwrap();
+        std::fs::set_permissions(&fake_agy, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        let prev_path = std::env::var_os("PATH");
+        let prev_places = std::env::var_os("PRW_PLACES");
+        std::env::set_var("PATH", &bin);
+        std::env::set_var("PRW_PLACES", &bin);
+        prw_core::claudenet::ClaudeNet::clear_cache();
+
+        prw_core::config::Settings::put(
+            &w.state_dir(),
+            &["sessions", "usage_fallback"],
+            serde_json::json!(false),
+        )
+        .unwrap();
+        prw_core::keep::Keep::on(&w.conn)
+            .note_put("plan-until", "agy", &(NOW + 3600).to_string())
+            .unwrap();
+
+        let (link, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+        let holds = w.ctx(|state_dir, sessions, programs, ctx| {
+            let rules = Rules::read(state_dir);
+            Start::of(state_dir, sessions, programs, &link, &notifier)
+                .holds_for_pr(ctx, &rules, &Entry::default(), "orders", "alice")
+                .unwrap()
+        });
+
+        match prev_path {
+            Some(v) => std::env::set_var("PATH", v),
+            None => std::env::remove_var("PATH"),
+        }
+        match prev_places {
+            Some(v) => std::env::set_var("PRW_PLACES", v),
+            None => std::env::remove_var("PRW_PLACES"),
+        }
+        prw_core::claudenet::ClaudeNet::clear_cache();
+
+        assert!(
+            holds.iter().any(|hold| hold.reason == "plan"),
+            "{:?}",
+            holds.iter().map(|hold| &hold.reason).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn holds_for_pr_puts_plan_hold_when_agy_5h_bucket_is_zero_and_blocks_fallback_to_exhausted_agy()
+    {
+        use std::os::unix::fs::PermissionsExt;
+
+        let mut w = World::new("agy-5h-zero-hold");
+        let bin = w.dir.join("bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        let fake_agy = bin.join("agy");
+        std::fs::write(
+            &fake_agy,
+            "#!/bin/sh\nif [ \"$1\" = \"usage\" ]; then\n  echo '{\"command\":{\"data\":{\"groups\":[{\"name\":\"Gemini Models\",\"description\":\"\",\"buckets\":[{\"id\":\"g-5h\",\"name\":\"5h\",\"window\":\"5h\",\"remaining_fraction\":0.0,\"reset_time\":\"2026-12-05T15:00:00Z\"},{\"id\":\"g-7d\",\"name\":\"Weekly\",\"window\":\"7d\",\"remaining_fraction\":0.8,\"reset_time\":\"2026-12-10T00:00:00Z\"}]},{\"name\":\"Claude and GPT models\",\"description\":\"\",\"buckets\":[{\"id\":\"c-5h\",\"name\":\"5h\",\"window\":\"5h\",\"remaining_fraction\":1.0,\"reset_time\":\"\"}]}]}}}'\nelse\n  echo 'gemini-4-neon  Gemini 4 Neon'\nfi\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&fake_agy, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let fake_claude = bin.join("claude");
+        std::fs::write(&fake_claude, "#!/bin/sh\necho '{\"loggedIn\":true}'\n").unwrap();
+        std::fs::set_permissions(&fake_claude, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        let prev_path = std::env::var_os("PATH");
+        let prev_places = std::env::var_os("PRW_PLACES");
+        std::env::set_var("PATH", &bin);
+        std::env::set_var("PRW_PLACES", &bin);
+        prw_core::claudenet::ClaudeNet::clear_cache();
+
+        prw_core::config::Settings::put(
+            &w.state_dir(),
+            &["sessions", "cli"],
+            serde_json::json!("agy"),
+        )
+        .unwrap();
+        prw_core::config::Settings::put(
+            &w.state_dir(),
+            &["sessions", "usage_fallback"],
+            serde_json::json!(false),
+        )
+        .unwrap();
+        let (link, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+        let agy_holds = w.ctx(|state_dir, sessions, programs, ctx| {
+            let rules = Rules::read(state_dir);
+            Start::of(state_dir, sessions, programs, &link, &notifier)
+                .holds_for_pr(ctx, &rules, &Entry::default(), "orders", "alice")
+                .unwrap()
+        });
+
+        prw_core::config::Settings::put(
+            &w.state_dir(),
+            &["sessions", "cli"],
+            serde_json::json!("claude"),
+        )
+        .unwrap();
+        prw_core::config::Settings::put(
+            &w.state_dir(),
+            &["sessions", "usage_fallback"],
+            serde_json::json!(true),
+        )
+        .unwrap();
+        prw_core::keep::Keep::on(&w.conn)
+            .note_put("plan-until", "claude", &(NOW + 3600).to_string())
+            .unwrap();
+        let claude_holds = w.ctx(|state_dir, sessions, programs, ctx| {
+            let rules = Rules::read(state_dir);
+            Start::of(state_dir, sessions, programs, &link, &notifier)
+                .holds_for_pr(ctx, &rules, &Entry::default(), "orders", "alice")
+                .unwrap()
+        });
+
+        match prev_path {
+            Some(v) => std::env::set_var("PATH", v),
+            None => std::env::remove_var("PATH"),
+        }
+        match prev_places {
+            Some(v) => std::env::set_var("PRW_PLACES", v),
+            None => std::env::remove_var("PRW_PLACES"),
+        }
+        prw_core::claudenet::ClaudeNet::clear_cache();
+
+        assert!(
+            agy_holds.iter().any(|hold| hold.reason == "plan"),
+            "agy 5h=0 must place a plan hold: {:?}",
+            agy_holds
+                .iter()
+                .map(|hold| &hold.reason)
+                .collect::<Vec<_>>()
+        );
+        assert!(
+            claude_holds.iter().any(|hold| hold.reason == "plan"),
+            "exhausted agy must not clear claude plan hold: {:?}",
+            claude_holds
+                .iter()
+                .map(|hold| &hold.reason)
+                .collect::<Vec<_>>()
+        );
+    }
 }

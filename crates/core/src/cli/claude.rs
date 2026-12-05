@@ -24,6 +24,7 @@ use super::models::Models;
 use super::provider::Provider;
 use super::providererror::ProviderError;
 use super::tools::Tools;
+use super::usagegroup::UsageGroup;
 use super::Cli;
 
 const PLACES: [&str; 3] = [
@@ -297,6 +298,26 @@ impl Provider for Claude {
 
     fn has_local_usage_hold(&self) -> bool {
         true
+    }
+
+    fn usage_groups(&self, _state: &StateDir) -> Result<Vec<UsageGroup>, ProviderError> {
+        Ok(Vec::new())
+    }
+
+    fn is_plan_limit_error(&self, entry: &LogEntry, says_limit: bool) -> bool {
+        entry.api_error && (entry.error_code == "rate_limit" || says_limit)
+    }
+
+    fn is_limit_text(&self, _text: &str) -> bool {
+        false
+    }
+
+    fn log_source(&self, base: &str) -> String {
+        base.to_string()
+    }
+
+    fn log_includes_other_api_error(&self) -> bool {
+        false
     }
 
     fn tool_output_roots(&self, cwd: &Path, session: Option<&str>) -> Vec<PathBuf> {

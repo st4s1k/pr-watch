@@ -128,6 +128,10 @@ impl<'a> ReviewPass<'a> {
         keep::Keep::on(conn).note_get(PASS_SESSION, self.key)
     }
 
+    pub fn set_session(&self, ctx: &mut Ctx, id: &str) -> Result<(), Failure> {
+        keep::Keep::on(ctx.conn).note_put(PASS_SESSION, self.key, id)
+    }
+
     pub fn started(&self, ctx: &mut Ctx, id: &str, by_hand: bool) -> Result<(), Failure> {
         let key = self.key;
         keep::Keep::on(ctx.conn).note_put(PASS_SESSION, key, id)?;

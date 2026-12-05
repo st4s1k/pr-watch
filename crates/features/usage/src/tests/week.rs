@@ -4,6 +4,7 @@ fn pass(kind: &str, began: i64) -> Pass {
     Pass {
         kind: kind.into(),
         claude: String::new(),
+        cli: Cli::Claude,
         began,
         live: false,
         ended: None,
@@ -51,4 +52,19 @@ fn a_week_line_carries_its_facts_without_the_nulls() {
     let now = 30 * 86_400;
     let lines = Group::lines(&[pass("review", now - 60)], &[], now);
     assert_eq!(lines[0]["facts"], "1 pass");
+    assert_eq!(lines[0]["cli"], "claude");
+}
+
+#[test]
+fn antigravity_passes_group_separately_from_claude_passes() {
+    let now = 30 * 86_400;
+    let claude = pass("review", now - 60);
+    let agy = Pass {
+        cli: Cli::Agy,
+        ..pass("review", now - 60)
+    };
+    let lines = Group::lines(&[agy, claude], &[], now);
+    assert_eq!(lines.len(), 2);
+    assert_eq!(lines[0]["cli"], "claude");
+    assert_eq!(lines[1]["cli"], "agy");
 }

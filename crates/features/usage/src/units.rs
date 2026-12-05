@@ -5,6 +5,9 @@ use std::sync::Mutex;
 use std::time::SystemTime;
 
 use chrono::DateTime;
+use num_traits::ToPrimitive;
+use prw_core::cli::log::SessionLog;
+use prw_core::cli::Cli;
 use serde_json::Value;
 
 #[derive(Clone, Debug)]
@@ -21,15 +24,25 @@ const MODELS: [(&str, &str, f64); 4] = [
     ("haiku", "Haiku", 0.2),
 ];
 
+const AGY_MODELS: [(&str, &str); 10] = [
+    ("gemini-pro-orchestrator", "Gemini Pro Orchestrator"),
+    ("gemini-4-neon", "Gemini 4 Neon"),
+    ("gemini-4-carbon", "Gemini 4 Carbon"),
+    ("gemini-4-hydrogen", "Gemini 4 Hydrogen"),
+    ("gemini-4-argon", "Gemini 4 Argon"),
+    ("gemini-3.1-pro", "Gemini 3.1 Pro"),
+    ("gemini-3-flash", "Gemini 3 Flash"),
+    ("opus", "Opus (Antigravity)"),
+    ("sonnet", "Sonnet (Antigravity)"),
+    ("haiku", "Haiku (Antigravity)"),
+];
+
 type Mark = (u64, SystemTime);
-type Kept = HashMap<PathBuf, (Mark, Vec<Reply>)>;
+type Kept = HashMap<(u8, PathBuf), (Mark, Vec<Reply>)>;
 static READ: Mutex<Option<Kept>> = Mutex::new(None);
 
 pub fn claude_dir() -> Option<PathBuf> {
-    std::env::var_os("CLAUDE_CONFIG_DIR")
-        .filter(|dir| !dir.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| prw_core::computer::Computer::user_dir().map(|home| home.join(".claude")))
+    Cli::claude_dir()
 }
 
 pub fn all_logs() -> Vec<PathBuf> {
@@ -45,25 +58,7 @@ pub fn all_logs() -> Vec<PathBuf> {
 }
 
 pub fn log_in_project(folder: &Path, id: &str) -> Option<PathBuf> {
-    let projects = claude_dir()?.join("projects");
-    let real = fs::canonicalize(folder).unwrap_or_else(|_| folder.to_path_buf());
-    [folder, real.as_path()]
-        .iter()
-        .map(|path| {
-            let name: String = path
-                .to_string_lossy()
-                .chars()
-                .map(|sign| {
-                    if sign.is_ascii_alphanumeric() {
-                        sign
-                    } else {
-                        '-'
-                    }
-                })
-                .collect();
-            projects.join(name).join(format!("{id}.jsonl"))
-        })
-        .find(|log| log.is_file())
+    Cli::Claude.conversation_log(folder, id)
 }
 
 pub fn log_of(id: &str) -> Option<PathBuf> {
@@ -77,8 +72,15 @@ pub fn log_in<'a>(logs: &'a [PathBuf], id: &str) -> Option<&'a PathBuf> {
 }
 
 pub fn models(path: &Path) -> Vec<&'static str> {
+    models_for(Cli::Claude, path)
+}
+
+pub fn models_for(cli: Cli, path: &Path) -> Vec<&'static str> {
     let mut counts: Vec<(&'static str, usize)> = Vec::new();
-    for reply in replies(path).iter().filter(|reply| !reply.model.is_empty()) {
+    for reply in replies_for(cli, path)
+        .iter()
+        .filter(|reply| !reply.model.is_empty())
+    {
         match counts.iter_mut().find(|(word, _)| *word == reply.model) {
             Some((_, count)) => *count += 1,
             None => counts.push((reply.model, 1)),
@@ -103,20 +105,58 @@ pub fn written(path: &Path) -> Option<i64> {
 }
 
 pub fn replies(path: &Path) -> Vec<Reply> {
+    replies_for(Cli::Claude, path)
+}
+
+pub fn replies_for(cli: Cli, path: &Path) -> Vec<Reply> {
     let Some(now) = mark(path) else {
         return Vec::new();
     };
+    let key = (u8::from(cli == Cli::Agy), path.to_path_buf());
     let mut kept = READ
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     let cache = kept.get_or_insert_with(HashMap::new);
-    if let Some((was, found)) = cache.get(path) {
+    if let Some((was, found)) = cache.get(&key) {
         if *was == now {
             return found.clone();
         }
     }
-    let found = read(path);
-    cache.insert(path.to_path_buf(), (now, found.clone()));
+    let found = match cli {
+        Cli::Claude => read(path),
+        Cli::Agy => read_agy(path),
+    };
+    cache.insert(key, (now, found.clone()));
+    found
+}
+
+fn agy_model_word(model: &str) -> &'static str {
+    let lower = model.to_lowercase();
+    AGY_MODELS
+        .iter()
+        .find(|(prefix, _)| lower.contains(prefix))
+        .map_or("", |(_, word)| *word)
+}
+
+fn read_agy(path: &Path) -> Vec<Reply> {
+    let mut seen = HashSet::new();
+    let mut found = Vec::new();
+    for entry in SessionLog::at(Cli::Agy, path).entries() {
+        let Some(tokens) = entry.tokens else {
+            continue;
+        };
+        if !seen.insert(tokens.message_key) {
+            continue;
+        }
+        let input = tokens.input.to_f64().unwrap_or(0.0);
+        let cache_read = tokens.cache_read.to_f64().unwrap_or(0.0);
+        let output = tokens.output.to_f64().unwrap_or(0.0);
+        found.push(Reply {
+            at: entry.at.unwrap_or(0),
+            units: input + 0.1 * cache_read + 5.0 * output,
+            model: agy_model_word(&tokens.model),
+        });
+    }
     found
 }
 
@@ -171,6 +211,14 @@ pub fn since<'a>(paths: impl IntoIterator<Item = &'a PathBuf>, since: i64) -> f6
     paths
         .into_iter()
         .flat_map(|path| replies(path))
+        .filter(|reply| reply.at >= since)
+        .map(|reply| reply.units)
+        .sum()
+}
+
+pub fn since_for(cli: Cli, path: &Path, since: i64) -> f64 {
+    replies_for(cli, path)
+        .into_iter()
         .filter(|reply| reply.at >= since)
         .map(|reply| reply.units)
         .sum()

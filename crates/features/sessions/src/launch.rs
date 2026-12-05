@@ -24,12 +24,12 @@ use serde_json::{json, Value};
 use prw_core::session::Kind;
 
 use crate::end::End;
+use crate::handover::Handover;
 use crate::keys::Keys;
 use crate::options::{Job, Options};
 use crate::record::{Claim, Record};
 use crate::sessionfolder::SessionFolder;
 use crate::skillcheck;
-use crate::usage::SessionUsage;
 use crate::watchlog::WatchLog;
 use crate::Session;
 
@@ -133,33 +133,16 @@ impl<'a> Launcher<'a> {
         self.end().reap(&mut conn)?;
         SessionFolder::sweep(state_dir, &conn);
         let settings = Settings::of(state_dir);
-        let pick = match from {
+        let pick = Pick::for_state(state_dir, &settings, job.repo, job.author, job.kind);
+        let pick = Handover::before_start(&mut conn, state_dir, pick, job.kind, clock::now())?;
+        let from_same = match from {
             Some(conv) => match Record::of_conversation(&conn, conv)? {
-                Some(existing) => Pick {
-                    cli: existing.cli,
-                    model: String::new(),
-                    effort: String::new(),
-                    why: String::new(),
-                },
-                None => Pick::of(&settings, job.repo, job.author, job.kind),
+                Some(existing) if existing.cli != pick.cli => None,
+                _ => Some(conv),
             },
-            None => Pick::of(&settings, job.repo, job.author, job.kind),
+            None => None,
         };
-        if from.is_none() {
-            if let (Some(claude), Some(notifier)) = (self.claude, self.notifier) {
-                if let Some(why) = SessionUsage::held(
-                    &mut conn,
-                    state_dir,
-                    job.kind,
-                    clock::now(),
-                    claude,
-                    notifier,
-                )? {
-                    return Err(Error::Held(why));
-                }
-            }
-        }
-        let wanted = Self::wanted_record(job, from, named, &pick)?;
+        let wanted = Self::wanted_record(job, from_same, named, &pick)?;
         let claimed = if own.is_empty() {
             Record::claim(&mut conn, &wanted, resumes)?
         } else {
@@ -167,7 +150,7 @@ impl<'a> Launcher<'a> {
         };
         let (id, resume, placed) = match claimed {
             Claim::Has(id) => return Ok(Started::Has(id)),
-            Claim::Placed(id) => (id, from.is_some(), true),
+            Claim::Placed(id) => (id, from_same.is_some(), true),
             Claim::Resumed(id) => (id, true, false),
         };
         let session = Record::get(&conn, &id)?.ok_or_else(|| Error::NotKept(id.clone()))?;
@@ -268,6 +251,59 @@ impl<'a> Launcher<'a> {
             pick: &pick,
         };
         self.go(&mut conn, &args)
+    }
+
+    pub fn continue_from(
+        &self,
+        conn: &mut store::Connection,
+        prior: &Record,
+        cli: Cli,
+        input: &str,
+    ) -> Result<String, Error> {
+        let pr = prior
+            .pr
+            .parse::<PrKey>()
+            .map_or(String::new(), |pr| pr.number().to_string());
+        let job = Self::job_again(prior, &pr, input);
+        let pick = Pick {
+            cli,
+            model: String::new(),
+            effort: String::new(),
+            why: format!(
+                "{}: {} reached its usage limit",
+                cli.name(),
+                prior.cli.name()
+            ),
+        };
+        let named = format!("{}-{}", prior.id, cli.word());
+        let mut wanted = Self::wanted_record(&job, None, Some(&named), &pick)?;
+        wanted.continued_from.clone_from(&prior.id);
+        let (id, resume, placed) = match Record::claim(conn, &wanted, false)? {
+            Claim::Has(id) => return Ok(id),
+            Claim::Placed(id) => (id, false, true),
+            Claim::Resumed(id) => (id, true, false),
+        };
+        let session = Record::get(conn, &id)?.ok_or_else(|| Error::NotKept(id.clone()))?;
+        let program = match session.cli.program() {
+            Ok(program) => program,
+            Err(why) => {
+                if placed {
+                    Record::remove(conn, &session.id)?;
+                } else {
+                    Record::set_state(conn, &session.id, Session::Ended)?;
+                }
+                return Err(why.into());
+            }
+        };
+        let args = RunArgs {
+            job: &job,
+            session: &session,
+            program: &program,
+            resume,
+            pick: &pick,
+        };
+        self.go(conn, &args)?;
+        Ok(id)
     }
 
     fn job_again<'b>(session: &'b Record, pr: &'b str, input: &'b str) -> Job<'b> {

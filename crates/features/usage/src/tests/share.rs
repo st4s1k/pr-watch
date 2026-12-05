@@ -4,6 +4,7 @@ fn pass(began: i64, ended: Option<i64>) -> (Pass, PathBuf) {
     let pass = Pass {
         kind: "review".into(),
         claude: String::new(),
+        cli: Cli::Claude,
         began,
         live: ended.is_none(),
         ended,

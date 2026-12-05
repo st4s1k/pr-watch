@@ -185,6 +185,41 @@ Turning it on with no limit set picks Week 20 % and both stops at 90 %.",
         if !answer.waits.is_empty() {
             ui.label(RichText::new(&answer.waits).color(t.amber));
         }
+        if !answer.agy_line.is_empty() {
+            ui.label(RichText::new(&answer.agy_line).color(t.muted));
+        }
+        if !answer.agy_meters.is_empty() {
+            ui.add_space(theme::ROW_GAP);
+            TableParts::inset(ui, |ui| {
+                TableParts::builder(ui, "agy meters")
+                    .column(Column::auto().at_least(theme::KIT_TABLE_COL))
+                    .column(Column::remainder().at_least(theme::KIT_TABLE_COL))
+                    .column(Column::auto().at_least(theme::KIT_TABLE_COL / 2.0))
+                    .header(TableParts::HEAD_HIGH, |mut header| {
+                        for name in ["Antigravity pool", "Window", "Remaining"] {
+                            header.col(|ui| {
+                                TableParts::head_cell(ui);
+                                ui.label(RichText::new(name).color(t.muted));
+                            });
+                        }
+                    })
+                    .body(|mut body| {
+                        for meter in &answer.agy_meters {
+                            body.row(TableParts::ROW_HIGH, |mut row| {
+                                row.col(|ui| {
+                                    ui.label(&meter.group);
+                                });
+                                row.col(|ui| {
+                                    ui.label(RichText::new(&meter.name).color(t.muted));
+                                });
+                                row.col(|ui| {
+                                    ui.label(format!("{:.0} %", meter.remaining_percent));
+                                });
+                            });
+                        }
+                    });
+            });
+        }
         if answer.kinds.is_empty() {
             return;
         }

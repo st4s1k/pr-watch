@@ -5,6 +5,7 @@ mod doing;
 pub mod end;
 mod error;
 pub mod event;
+pub mod handover;
 pub mod history;
 pub mod images;
 pub mod judge;

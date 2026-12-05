@@ -313,7 +313,19 @@ impl TicketRun<'_> {
                 "{key}: building; no session of PR Watch's is on it to go on"
             ));
         };
-        let ask: Vec<String> = std::iter::once(build_it_word(session.cli))
+        let build_cli = if session.kind == Kind::Build {
+            session.cli
+        } else {
+            prw_core::cli::pick::Pick::for_state(
+                state_dir,
+                &prw_core::config::Settings::of(state_dir),
+                session.repo(),
+                "",
+                Kind::Build,
+            )
+            .cli
+        };
+        let ask: Vec<String> = std::iter::once(build_it_word(build_cli))
             .chain(steps.told())
             .collect();
         let input = Ticket::with_base_line(state_dir, conn, self.git, key, &ask.join("\n"));

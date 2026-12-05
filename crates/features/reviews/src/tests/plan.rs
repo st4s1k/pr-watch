@@ -83,3 +83,40 @@ fn the_screen_answer_is_claude_codes_own_line_near_the_end() {
     );
     assert!(PlanLimit::on_screen(&lines(&["Usage limit reached|1760000000"])).is_some());
 }
+
+#[test]
+fn agy_plan_limit_detects_quota_errors_in_log_and_on_screen() {
+    let dir = std::env::temp_dir().join(format!("prw-plan-agy-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let log = dir.join("transcript_full.jsonl");
+    std::fs::write(
+        &log,
+        r#"{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"ERROR","error":"RESOURCE_EXHAUSTED: quota exceeded","created_at":"2026-12-04T23:26:51Z","content":""}"#,
+    )
+    .unwrap();
+    let found = PlanLimit::in_log_for(Cli::Agy, &log).expect("agy limit found");
+    assert!(found.0.contains("RESOURCE_EXHAUSTED"), "{}", found.0);
+    std::fs::remove_dir_all(&dir).unwrap();
+
+    assert!(PlanLimit::on_screen_for(
+        Cli::Agy,
+        &lines(&["Error: 429 Too Many Requests: quota exceeded"]),
+    )
+    .is_some());
+    assert!(
+        PlanLimit::on_screen_for(Cli::Claude, &lines(&["Error: 429 Too Many Requests"])).is_none()
+    );
+}
+
+#[test]
+fn plan_until_holds_each_provider_separately() {
+    let dir = std::env::temp_dir().join(format!("prw-plan-until-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let state_dir = StateDir::new(&dir);
+    let conn = prw_core::store::open(&state_dir.db()).unwrap();
+    keep::Keep::on(&conn).note_put(HOLD, "agy", "2000").unwrap();
+    assert_eq!(PlanLimit::until(&conn, Cli::Agy, 1000).unwrap(), Some(2000));
+    assert_eq!(PlanLimit::until(&conn, Cli::Claude, 1000).unwrap(), None);
+    let _ = std::fs::remove_dir_all(&dir);
+}

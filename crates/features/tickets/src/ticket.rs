@@ -378,6 +378,7 @@ impl Ticket {
     }
 
 
+
     pub(crate) fn with_base_line(
         state_dir: &StateDir,
         conn: &mut Connection,

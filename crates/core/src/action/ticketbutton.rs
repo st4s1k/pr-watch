@@ -18,6 +18,7 @@ crate::worded! {
         Stop = "stop",
         Resume = "resume",
         CommentSeen = "comment-seen",
+        Steps = "steps",
         Question = "question",
     }
 }
@@ -60,6 +61,11 @@ pub enum TicketButton<'a> {
     Stop(&'a str),
     Resume(&'a str),
     CommentSeen(&'a str),
+    Steps {
+        key: &'a str,
+        does: &'a str,
+        step: &'a str,
+    },
     Question {
         key: &'a str,
         id: &'a str,
@@ -108,6 +114,11 @@ impl<'a> TicketButton<'a> {
             TicketWord::Stop => TicketButton::Stop(key),
             TicketWord::Resume => TicketButton::Resume(key),
             TicketWord::CommentSeen => TicketButton::CommentSeen(key),
+            TicketWord::Steps => TicketButton::Steps {
+                key,
+                does: text(request, "does"),
+                step: text(request, "step"),
+            },
             TicketWord::Question => TicketButton::Question {
                 key,
                 id: text(request, "id"),
@@ -191,6 +202,7 @@ impl<'a> TicketButton<'a> {
             | TicketButton::Mark { key, .. }
             | TicketButton::Choose { key, .. }
             | TicketButton::Decision { key, .. }
+            | TicketButton::Steps { key, .. }
             | TicketButton::Question { key, .. } => key,
         }
     }

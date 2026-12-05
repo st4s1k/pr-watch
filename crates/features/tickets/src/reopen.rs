@@ -116,7 +116,7 @@ impl Reopen<'_> {
         }
         work.keep(conn, key)?;
         let launcher = run.launcher();
-        let said = work.launch_plan(&launcher, state_dir, row, true)?;
+        let said = work.launch_plan(&launcher, state_dir, conn, row, true)?;
         Ok(said)
     }
 

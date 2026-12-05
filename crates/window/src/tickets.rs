@@ -119,6 +119,39 @@ pub struct TicketRow {
     pub side: Option<Side>,
     #[serde(deserialize_with = "null_default")]
     pub subtasks: Vec<TicketRow>,
+    pub steps: Option<StepsView>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct StepsView {
+    #[serde(deserialize_with = "null_default")]
+    pub list: Vec<StepView>,
+    #[serde(deserialize_with = "null_default")]
+    pub mixed: bool,
+    pub pr: Option<StepsPr>,
+    #[serde(deserialize_with = "null_default")]
+    pub done: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct StepView {
+    #[serde(deserialize_with = "null_default")]
+    pub by: String,
+    #[serde(deserialize_with = "null_default")]
+    pub words: String,
+    #[serde(deserialize_with = "null_default")]
+    pub state: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct StepsPr {
+    #[serde(deserialize_with = "null_default")]
+    pub text: String,
+    #[serde(deserialize_with = "null_default")]
+    pub url: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]

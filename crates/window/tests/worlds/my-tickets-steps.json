@@ -1,0 +1,260 @@
+{
+  "login": true,
+  "kept": true,
+  "lastRead": "as of 14:41",
+  "note": "",
+  "stale": false,
+  "refused": false,
+  "count": 3,
+  "waiting": 0,
+  "checking": false,
+  "versions": {
+    "API-212": "1.0",
+    "API-214": "2.1",
+    "API-230": "1.0"
+  },
+  "groups": [
+    {
+      "id": "status:24:in-progress",
+      "title": "In Progress",
+      "note": "2",
+      "fold": true,
+      "open": true,
+      "rows": [
+        {
+          "key": "API-212",
+          "title": "Payouts for voided bets",
+          "url": "https://jira.example/browse/API-212",
+          "status": "In Progress",
+          "tone": "prog",
+          "points": "8 pts",
+          "priority": "↑ High",
+          "ptone": "high",
+          "now": {
+            "kind": "session",
+            "tone": "run",
+            "label": "",
+            "text": "API-214 builds"
+          },
+          "map": true,
+          "side": {
+            "type": "Story",
+            "sprint": "Sprint 24",
+            "points": "8",
+            "assignee": "Sam Ortiz",
+            "parent": null,
+            "doc": {
+              "type": "doc",
+              "version": 1,
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "As a wallet operator I can pay back a voided bet so that the balance stays right. See "
+                    },
+                    {
+                      "type": "text",
+                      "text": "the ledger rules",
+                      "marks": [
+                        {
+                          "type": "link",
+                          "attrs": {
+                            "href": "https://example.org/ledger"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": "."
+                    }
+                  ]
+                },
+                {
+                  "type": "bulletList",
+                  "content": [
+                    {
+                      "type": "listItem",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "A refund never exceeds the amount captured"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "listItem",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Every change writes a ledger entry with the "
+                            },
+                            {
+                              "type": "text",
+                              "text": "request_id",
+                              "marks": [
+                                {
+                                  "type": "code"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Out of scope: the statement export.",
+                      "marks": [
+                        {
+                          "type": "em"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            "decisions": [
+              {
+                "id": "d2",
+                "at": "2026-10-21T10:00:00Z",
+                "says": "A refund never exceeds the amount captured.",
+                "link": "https://example.org/thread/1"
+              },
+              {
+                "id": "d1",
+                "at": "2026-10-19T10:00:00Z",
+                "says": "The ledger entry carries the request id.",
+                "link": "https://example.org/browse/API-212"
+              }
+            ]
+          },
+          "subtasks": [
+            {
+              "key": "API-213",
+              "title": "Find the voided bets",
+              "url": "https://jira.example/browse/API-213",
+              "status": "In Progress",
+              "tone": "prog",
+              "points": "3 pts",
+              "priority": "= Medium",
+              "ptone": "medium",
+              "now": {
+                "kind": "session",
+                "tone": "run",
+                "label": "",
+                "text": "Its plan session is working"
+              },
+              "map": true,
+              "side": {
+                "type": "Sub-task",
+                "sprint": "Sprint 24",
+                "points": "3",
+                "assignee": "Sam Ortiz",
+                "parent": {
+                  "key": "API-212",
+                  "title": "Payouts for voided bets",
+                  "url": "https://jira.example/browse/API-212"
+                },
+                "doc": null,
+                "decisions": []
+              }
+            },
+            {
+              "key": "API-214",
+              "title": "Send the money back",
+              "url": "https://jira.example/browse/API-214",
+              "status": "In Progress",
+              "tone": "prog",
+              "points": "3 pts",
+              "priority": "= Medium",
+              "ptone": "medium",
+              "now": {
+                "kind": "pr",
+                "tone": "run",
+                "label": "",
+                "text": "PR #195"
+              },
+              "map": true,
+              "side": {
+                "type": "Sub-task",
+                "sprint": "Sprint 24",
+                "points": "3",
+                "assignee": "Sam Ortiz",
+                "parent": {
+                  "key": "API-212",
+                  "title": "Payouts for voided bets",
+                  "url": "https://jira.example/browse/API-212"
+                },
+                "doc": null,
+                "decisions": []
+              }
+            }
+          ]
+        },
+        {
+          "key": "API-230",
+          "title": "Answer the bank",
+          "url": "https://jira.example/browse/API-230",
+          "status": "In Progress",
+          "tone": "prog",
+          "points": "2 pts",
+          "priority": "= Medium",
+          "ptone": "medium",
+          "now": null,
+          "side": {
+            "type": "Task",
+            "sprint": "Sprint 24",
+            "points": "2",
+            "assignee": "Nobody",
+            "parent": null,
+            "doc": null,
+            "decisions": []
+          },
+          "subtasks": [],
+          "steps": {
+            "list": [
+              {
+                "by": "agent",
+                "words": "Build the cap",
+                "state": "done"
+              },
+              {
+                "by": "you",
+                "words": "Check the cap on staging",
+                "state": "ticked"
+              },
+              {
+                "by": "you",
+                "words": "Tell support about the cap",
+                "state": "open"
+              }
+            ],
+            "mixed": true,
+            "pr": {
+              "text": "orders#412",
+              "url": "https://github.com/acme/orders/pull/412"
+            },
+            "done": "off"
+          }
+        }
+      ]
+    }
+  ]
+}

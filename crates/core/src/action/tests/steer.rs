@@ -33,7 +33,7 @@ fn every_ticket_press_has_a_word_or_a_reason() {
         .map(|word| (*word, Steer::ticket(*word)))
         .partition(|(_, said)| said.is_ok());
     assert_eq!(rows.len(), 11);
-    assert_eq!(reasons.len(), 3);
+    assert_eq!(reasons.len(), 4);
     let presses = rows
         .iter()
         .filter(|(word, said)| {

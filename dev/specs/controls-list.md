@@ -100,6 +100,8 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Draft under a question, the fold and Copy (read) · `GET /api/tickets/draft` · rust-tickets · test: tickets_instructions · window: My tickets › Draft · sends GET /api/tickets/draft?key=API-301&name=jira-comment-API-301.md
 - Stages of a ticket, in the picked ticket's Detail (link) · `GET /api/map` · rust-serve · test: serve · window: My tickets › Stages · sends GET /api/stages
 - Open terminal of your session on a ticket (button) · `POST /api/terminal/open` · rust-sessions · test: session_page · window: My tickets › Open terminal · sends GET /api/sessions/screen
+- Tick a step, in the picked ticket's Detail (switch) · `POST /api/tickets/steps` · rust-tickets · test: steps · window: My tickets › Tick a step
+- Give a step to the other owner, its Agent or You word in the picked ticket's Detail (button) · `POST /api/tickets/steps` · rust-tickets · test: steps · window: My tickets › Give a step
 - page only: the sprint folds, the sort, Copy.
 
 ### Chats (side column)

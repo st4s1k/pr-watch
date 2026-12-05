@@ -124,6 +124,10 @@ pub enum TicketPress {
         question: usize,
         choice: usize,
     },
+    Steps {
+        does: String,
+        step: String,
+    },
 }
 
 impl TicketPress {
@@ -141,6 +145,13 @@ impl TicketPress {
             TicketPress::JiraMove { yes: false, .. } => "not-now",
             TicketPress::Build => "build",
             TicketPress::Answer { .. } => "answer",
+            TicketPress::Steps { does, step } => {
+                return Control::Ticket(match does.as_str() {
+                    "done" => "steps-done".into(),
+                    "give" => format!("step-give:{step}"),
+                    _ => format!("step-tick:{step}"),
+                })
+            }
         };
         Control::Ticket(word.to_string())
     }
@@ -154,10 +165,11 @@ impl TicketPress {
             TicketPress::Start { full: None } => "Resuming\u{2026}",
             TicketPress::Unclaim => "Giving back\u{2026}",
             TicketPress::JiraMove { yes: true, .. } => "Moving\u{2026}",
+            TicketPress::Steps { does, .. } if does == "done" => "Moving\u{2026}",
             TicketPress::Build => "Building\u{2026}",
-            TicketPress::JiraMove { yes: false, .. } | TicketPress::Choose { .. } => {
-                "Sending\u{2026}"
-            }
+            TicketPress::JiraMove { yes: false, .. }
+            | TicketPress::Choose { .. }
+            | TicketPress::Steps { .. } => "Sending\u{2026}",
         };
         Intent::Words(words)
     }

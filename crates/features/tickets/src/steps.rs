@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use prw_core::config::Settings;
 use prw_core::keep;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -10,6 +11,9 @@ use crate::claims::Claims;
 use crate::localwork::LocalWork;
 use crate::moves::lowered;
 use crate::plan::{By, Plan};
+use crate::points;
+use crate::prs::{self, Pr};
+use crate::ticket::Ticket;
 use crate::Error;
 
 const KIND: &str = "ticket-steps";
@@ -66,7 +70,7 @@ pub struct TicketStep {
     pub by: By,
     pub words: String,
     pub ticked: bool,
-    pub given: bool,
+    pub planned: By,
 }
 
 #[derive(Debug, Default, PartialEq)]
@@ -84,14 +88,11 @@ impl Steps {
         let list = plan
             .steps
             .into_iter()
-            .map(|step| {
-                let given = note.owners.get(&step.words).copied();
-                TicketStep {
-                    by: given.unwrap_or(step.by),
-                    ticked: note.ticked.contains(&step.words),
-                    given: given.is_some(),
-                    words: step.words,
-                }
+            .map(|step| TicketStep {
+                by: note.owners.get(&step.words).copied().unwrap_or(step.by),
+                ticked: note.ticked.contains(&step.words),
+                planned: step.by,
+                words: step.words,
             })
             .collect();
         Self {
@@ -159,6 +160,80 @@ impl Steps {
             note.done = false;
         }
         note.save(conn, key)
+    }
+
+    pub fn give(
+        claims: &Claims<'_>,
+        reg: &Registry,
+        conn: &mut Connection,
+        key: &str,
+        words: &str,
+        now: i64,
+    ) -> Result<String, Error> {
+        let steps = Self::of(claims.state_dir, conn, key);
+        let step = steps
+            .list
+            .iter()
+            .find(|step| step.words == words)
+            .ok_or_else(|| Error::Refused(format!("{key} has no step \"{words}\"")))?;
+        let to = step.by.other();
+        if to == By::Agent && Claims::own_task(conn, key).is_some() {
+            claims.unclaim(reg, conn, key, now)?;
+        }
+        let mut note = Note::of(conn, key);
+        if step.planned == to {
+            note.owners.remove(words);
+        } else {
+            note.owners.insert(words.to_string(), to);
+        }
+        note.save(conn, key)?;
+        let line = format!("{key}: {words} · {}", to.label());
+        Ok(Self::own_if_yours(claims, reg, conn, key, now).unwrap_or(line))
+    }
+
+    fn state(step: &TicketStep, conn: &Connection, key: &str, prs: &[Pr]) -> &'static str {
+        match step.by {
+            By::Agent if points::finished(prs) => "done",
+            By::Agent if !Ticket::of(conn, key).sessions(conn).is_empty() => "working",
+            By::Agent => "",
+            By::You if step.ticked => "ticked",
+            By::You => "open",
+        }
+    }
+
+    pub fn shown(&self, state_dir: &StateDir, conn: &Connection, key: &str, prs: &[Pr]) -> Value {
+        let list: Vec<Value> = self
+            .list
+            .iter()
+            .map(|step| json!({"by": step.by.name(), "words": step.words, "state": Self::state(step, conn, key, prs)}))
+            .collect();
+        let mixed =
+            self.list.iter().any(|step| step.by == By::Agent) && self.yours().next().is_some();
+        let pr = prs::shown(prs).map(|pr| {
+            let url = Settings::of(state_dir)
+                .watched()
+                .iter()
+                .find(|repo| repo.name == pr.repo)
+                .zip(pr.number.parse().ok())
+                .map(|(repo, number)| repo.pr_url(number));
+            json!({"text": format!("{}#{}", pr.repo, pr.number), "url": url})
+        });
+        json!({"list": list, "mixed": mixed, "pr": pr, "done": ""})
+    }
+
+    pub fn told(&self) -> Option<String> {
+        let given: Vec<String> = self
+            .list
+            .iter()
+            .filter(|step| step.by != step.planned)
+            .map(|step| format!("{} is {}", step.words, step.by.label()))
+            .collect();
+        (!given.is_empty()).then(|| {
+            format!(
+                "Your user set these steps' owners: {}. Keep them so in plan.md.",
+                given.join("; ")
+            )
+        })
     }
 
     pub fn own_if_yours(

@@ -1,11 +1,15 @@
-use crate::common::fixed::{ACTIONS_WORLD, STAGES_TICKETS_WORLD, STARTED_WORLD};
+use crate::common::fixed::{
+    ACTIONS_WORLD, STAGES_TICKETS_WORLD, STARTED_WORLD, STEPS_TICKETS_WORLD,
+};
 use crate::scene::{Scene, Target};
 use crate::worlds::Worlds;
+use eframe::egui::Role;
 use prw_window::pane::Pane;
 
 const STARTED_ROW: Target = Target::row("Void the market state");
 const ASKING_ROW: Target = Target::row("Refund after check-in");
 const STAGES_ROW: Target = Target::row("Payouts for voided bets");
+const STEPS_ROW: Target = Target::row("Answer the bank");
 
 pub struct TicketScenes;
 
@@ -86,6 +90,18 @@ impl TicketScenes {
                 .after(&[ASKING_ROW])
                 .pressing(Target::label("Draft · jira-comment-API-301.md"))
                 .sends("GET /api/tickets/draft?key=API-301&name=jira-comment-API-301.md"),
+            Scene::of("My tickets › Tick a step", Pane::Tickets, || {
+                Worlds::tickets(STEPS_TICKETS_WORLD)
+            })
+            .after(&[STEPS_ROW])
+            .pressing(Target::role(Role::CheckBox, "Tell support about the cap"))
+            .sends("POST /api/tickets/steps"),
+            Scene::of("My tickets › Give a step", Pane::Tickets, || {
+                Worlds::tickets(STEPS_TICKETS_WORLD)
+            })
+            .after(&[STEPS_ROW])
+            .pressing(Target::role(Role::Button, "Agent"))
+            .sends("POST /api/tickets/steps"),
         ]
     }
 }

@@ -279,6 +279,11 @@ impl Served {
                 body["text"] = json!(text);
                 "/api/tickets/answer"
             }
+            TicketPress::Steps { does, step } => {
+                body["does"] = json!(does);
+                body["step"] = json!(step);
+                "/api/tickets/steps"
+            }
             TicketPress::Choose {
                 id,
                 question,

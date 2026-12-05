@@ -21,6 +21,7 @@ use crate::prs::{self, Pr};
 use crate::read;
 use crate::read::Read;
 use crate::stage::Stage;
+use crate::steps::Steps;
 use crate::storystart::StoryStart;
 use crate::ticket::Ticket;
 use crate::triage::Triage;
@@ -229,6 +230,10 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
         read::done(row),
         kept.family.subtasks().is_empty(),
     );
+    let steps = Steps::of(kept.state_dir, kept.conn, key);
+    if !steps.list.is_empty() {
+        drawn["steps"] = steps.shown(kept.state_dir, kept.conn, key, kept.prs);
+    }
     let prs = PrRows {
         conn: kept.conn,
         prs: kept.prs,

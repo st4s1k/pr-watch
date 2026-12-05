@@ -27,6 +27,20 @@ impl By {
             .into_iter()
             .find(|by| by.name() == name)
     }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Agent => "Agent",
+            Self::You => "You",
+        }
+    }
+
+    pub fn other(self) -> Self {
+        match self {
+            Self::Agent => Self::You,
+            Self::You => Self::Agent,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]

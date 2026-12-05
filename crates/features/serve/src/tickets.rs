@@ -94,6 +94,12 @@ impl TicketRoutes {
                 }),
             )
             .route(
+                "/api/tickets/steps",
+                post(|app: State<App>, Json(request): Json<Value>| {
+                    Self::press(TicketWord::Steps, app, request)
+                }),
+            )
+            .route(
                 "/api/tickets/comment-seen",
                 post(|app: State<App>, Json(request): Json<Value>| {
                     Self::press(TicketWord::CommentSeen, app, request)

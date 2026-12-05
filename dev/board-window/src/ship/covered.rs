@@ -1,3 +1,4 @@
+use super::release::ShipRelease;
 use super::{short, ShipWorld};
 use regex::Regex;
 use std::sync::LazyLock;
@@ -32,7 +33,12 @@ impl Covered {
         pages
     }
 
-    pub fn check(w: &mut dyn ShipWorld, lane: &str, sha: &str) -> Vec<String> {
+    pub fn check(
+        w: &dyn ShipWorld,
+        release: &dyn ShipRelease,
+        lane: &str,
+        sha: &str,
+    ) -> Vec<String> {
         if !matches!(lane, "" | "bugs") {
             return vec![];
         }
@@ -45,7 +51,7 @@ impl Covered {
         if lane == "bugs" {
             let pages = Self::page_tests(&kept, &mut |f| w.file_at(sha, f));
             if !pages.is_empty() {
-                w.say(&format!("  {build} has a page test: {}", pages.join(" ")));
+                release.say(&format!("  {build} has a page test: {}", pages.join(" ")));
             }
             return pages
                 .iter()
@@ -58,7 +64,7 @@ impl Covered {
         }
         let tests: Vec<&String> = kept.iter().filter(|f| TEST_FILE.is_match(f)).collect();
         if tests.is_empty() {
-            w.say(&format!("  {build} changes code and no test file"));
+            release.say(&format!("  {build} changes code and no test file"));
             return vec!["no test file changed or added".to_string()];
         }
         let said: Vec<String> = tests
@@ -72,7 +78,7 @@ impl Covered {
             .filter(unnamed)
             .map(|f| format!("{f} (no changed test names it)"))
             .collect();
-        w.say(&if missing.is_empty() {
+        release.say(&if missing.is_empty() {
             format!("  {build} is covered by its own tests")
         } else {
             format!(

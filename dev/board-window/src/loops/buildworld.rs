@@ -206,7 +206,7 @@ impl Real {
 
 impl Git for Real {
     fn is_commit(&self, sha: &str) -> bool {
-        ShipWorld::is_commit(&mut *self.ship.borrow_mut(), sha)
+        ShipWorld::is_commit(&*self.ship.borrow(), sha)
     }
 
     fn dev(&self) -> String {
@@ -551,17 +551,8 @@ impl BuildShip for Real {
             self.replay(sha, &record.sha, from)
         };
         if !kept.is_empty() {
-            let ship_clone = self.ship.borrow().q.clone();
-            let lane_clone = self.ship.borrow().lane.clone();
-            let ship_roles = Ship::on(ship_clone, lane_clone);
-            Flight::follow(
-                &mut *self.ship.borrow_mut(),
-                &ship_roles,
-                &ship_roles,
-                &folder,
-                &kept,
-                title,
-            );
+            let ship = self.ship.borrow();
+            Flight::follow(&*ship, &*ship, &*ship, &folder, &kept, title);
         }
         kept
     }
@@ -626,9 +617,9 @@ impl BuildShip for Real {
     }
 
     fn bugs_queued(&self) -> usize {
-        let mut ship = self.ship.borrow_mut();
+        let ship = self.ship.borrow();
         if ship.lane.env.is_empty() {
-            ShipWorld::bugs_queued(&mut *ship)
+            ShipWorld::bugs_queued(&*ship)
         } else {
             0
         }

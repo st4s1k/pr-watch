@@ -1,4 +1,6 @@
-use super::World;
+use super::clock::Clock;
+use super::queue::ShipQueue;
+use super::release::ShipRelease;
 use crate::reader::gateheld::GateHeld;
 use jiff::Zoned;
 use serde_json::Value;
@@ -12,49 +14,56 @@ pub type NeedLook<'a> = dyn FnMut(&str) -> Option<(String, Vec<String>)> + 'a;
 pub struct Freeze;
 
 impl Freeze {
-    fn buildable(w: &mut dyn World, folder: &str) -> Option<Vec<String>> {
-        let now = w.queued_now(folder)?;
-        let blocked = w.unmet_needs(folder);
+    fn buildable(queue: &dyn ShipQueue, folder: &str) -> Option<Vec<String>> {
+        let now = queue.queued_now(folder)?;
+        let blocked = queue.unmet_needs(folder);
         Some(now.into_iter().filter(|id| !blocked.contains(id)).collect())
     }
 
-    pub fn left(w: &mut dyn World, folder: &str) -> Option<Vec<String>> {
-        let now = Self::buildable(w, folder)?;
-        let Some(listed) = w.freeze(folder) else {
-            w.keep_freeze(folder, &now);
+    pub fn left(queue: &dyn ShipQueue, folder: &str) -> Option<Vec<String>> {
+        let now = Self::buildable(queue, folder)?;
+        let Some(listed) = queue.freeze(folder) else {
+            queue.keep_freeze(folder, &now);
             return Some(now);
         };
         Some(now.into_iter().filter(|id| listed.contains(id)).collect())
     }
 
-    fn count(w: &mut dyn World, folder: &str, look: bool) -> usize {
-        if w.freeze(folder).is_none() {
+    fn count(queue: &dyn ShipQueue, folder: &str, look: bool) -> usize {
+        if queue.freeze(folder).is_none() {
             if !look {
-                if let Some(now) = Self::buildable(w, folder) {
-                    w.keep_freeze(folder, &now);
+                if let Some(now) = Self::buildable(queue, folder) {
+                    queue.keep_freeze(folder, &now);
                 }
             }
             return 0;
         }
-        let held = w.held_by_hand(folder);
-        Self::left(w, folder).map_or(0, |l| l.iter().filter(|id| !held.contains(id)).count())
+        let held = queue.held_by_hand(folder);
+        Self::left(queue, folder).map_or(0, |l| l.iter().filter(|id| !held.contains(id)).count())
     }
 
-    pub fn hold(w: &mut dyn World, look: bool) -> Option<String> {
-        let bugs = Self::count(w, "bugs", look);
+    pub fn hold(
+        clock: &dyn Clock,
+        queue: &dyn ShipQueue,
+        release: &dyn ShipRelease,
+        look: bool,
+    ) -> Option<String> {
+        let bugs = Self::count(queue, "bugs", look);
         if bugs == 0 {
             return None;
         }
-        if let Some(wait) = w.gate_wait() {
+        if let Some(wait) = clock.gate_wait() {
             if wait > THREE_HOURS {
                 if !look {
-                    w.say("  release goes out: the usage gate holds the builds for over 3 hours");
+                    release.say(
+                        "  release goes out: the usage gate holds the builds for over 3 hours",
+                    );
                 }
                 return None;
             }
-            if w.seconds() - w.tag_at() >= THREE_HOURS {
+            if clock.seconds() - clock.tag_at() >= THREE_HOURS {
                 if !look {
-                    w.say("  release goes out: the usage gate holds the builds and the last release is 3 hours old");
+                    release.say("  release goes out: the usage gate holds the builds and the last release is 3 hours old");
                 }
                 return None;
             }
@@ -65,14 +74,14 @@ impl Freeze {
         ))
     }
 
-    pub fn reset(w: &mut dyn World) {
+    pub fn reset(queue: &dyn ShipQueue) {
         for folder in LISTS {
-            if let Some(now) = Self::buildable(w, folder) {
-                w.keep_freeze(folder, &now);
+            if let Some(now) = Self::buildable(queue, folder) {
+                queue.keep_freeze(folder, &now);
             }
         }
-        w.keep_freeze("tests", &[]);
-        w.keep_freeze("app", &[]);
+        queue.keep_freeze("tests", &[]);
+        queue.keep_freeze("app", &[]);
     }
 
     pub fn gate_wait_in(held: Option<&Value>, now: &Zoned) -> Option<i64> {

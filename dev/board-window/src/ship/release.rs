@@ -1,13 +1,42 @@
+use super::cargo::Checks;
+use super::clock::Clock;
+use super::flight::Flight;
 use super::freeze::Freeze;
+use super::git::Git;
 use super::held::Held;
 use super::macwait::{Hold, MacWait};
 use super::push::Push;
+use super::queue::ShipQueue;
+use super::short;
 use super::suite::{Outcome, Suite};
 use super::world::Real;
-use super::{short, World};
+use crate::diskfull::DiskFull;
 use crate::progress::lines::Lines;
+use crate::Error;
 use std::fs;
 use std::path::{Path, PathBuf};
+
+pub trait ShipRelease {
+    fn hold(&self, what: &str, next: &str);
+    fn let_go(&self);
+    fn say(&self, line: &str);
+    fn disk_free(&self) -> f64 {
+        DiskFull::main_free_gb()
+    }
+    fn shipped(&self, sha: &str);
+    fn kind_left(&self) -> String;
+    fn keep_kind(&self, kind: &str);
+    fn keep_failed(&self, version: &str) -> String;
+    fn mac_waits(&self) -> Result<Vec<MacWait>, Error>;
+    fn wait_for_source(&self) -> bool;
+    fn free_cargo(&self, sha: &str, checks: &Checks) -> (Vec<String>, String);
+    fn flight(&self, folder: &str) -> Option<Flight>;
+    fn set_flight(&self, folder: &str, record: Option<&Flight>);
+    fn suite(&self, sha: &str) -> Suite;
+    fn test_passes(&self, _sha: &str, _tests: &[String]) -> bool {
+        false
+    }
+}
 
 pub const RECUTS: usize = 3;
 
@@ -93,98 +122,128 @@ impl ReleaseCut {
         }
     }
 
-    pub fn waits(w: &mut dyn World, look: bool) -> Option<String> {
-        Freeze::hold(w, look).or_else(|| Suite::waits(w, look))
+    pub fn waits(
+        clock: &dyn Clock,
+        git: &dyn Git,
+        queue: &dyn ShipQueue,
+        release: &dyn ShipRelease,
+        look: bool,
+    ) -> Option<String> {
+        Freeze::hold(clock, queue, release, look)
+            .or_else(|| Suite::waits(clock, git, queue, release, look))
     }
 
-    pub fn cut(w: &mut dyn World) {
-        Self::cut_main(w, true, None);
+    pub fn cut(clock: &dyn Clock, git: &dyn Git, queue: &dyn ShipQueue, release: &dyn ShipRelease) {
+        Self::cut_main(clock, git, queue, release, true, None);
     }
 
-    pub fn decided(w: &mut dyn World) {
-        Self::cut_main(w, false, None);
+    pub fn decided(
+        clock: &dyn Clock,
+        git: &dyn Git,
+        queue: &dyn ShipQueue,
+        release: &dyn ShipRelease,
+    ) {
+        Self::cut_main(clock, git, queue, release, false, None);
     }
 
-    fn cut_main(w: &mut dyn World, waits: bool, lock: Option<(&str, &str)>) {
-        MacWait::hold_while(w, &mut Hold::default());
-        w.fetch();
-        let mut head = w.main_head();
+    fn cut_main(
+        clock: &dyn Clock,
+        git: &dyn Git,
+        queue: &dyn ShipQueue,
+        release: &dyn ShipRelease,
+        waits: bool,
+        lock: Option<(&str, &str)>,
+    ) {
+        MacWait::hold_while(clock, release, &mut Hold::default());
+        git.fetch();
+        let mut head = git.main_head();
         let mut checked_waits = false;
         let (passed, next) = loop {
-            if w.shipped_since(&head).is_empty() {
-                w.keep_kind("");
-                return w.say("  nothing to release: no file the app ships changed");
+            if git.shipped_since(&head).is_empty() {
+                release.keep_kind("");
+                return release.say("  nothing to release: no file the app ships changed");
             }
-            let next = Self::next_version(&w.newest_tag(), &w.changelog_at(&head), &w.kind_left());
+            let next = Self::next_version(
+                &git.newest_tag(),
+                &git.changelog_at(&head),
+                &release.kind_left(),
+            );
             if next.is_empty() {
-                return w.say("  nothing to release: CHANGELOG.md has no Unreleased section (it ships with the next release)");
+                return release.say("  nothing to release: CHANGELOG.md has no Unreleased section (it ships with the next release)");
             }
             if !checked_waits {
                 checked_waits = true;
                 let held = if waits {
-                    Self::waits(w, false)
+                    Self::waits(clock, git, queue, release, false)
                 } else {
-                    Suite::waits(w, false)
+                    Suite::waits(clock, git, queue, release, false)
                 };
                 if let Some(why) = held {
-                    return w.say(&why);
+                    return release.say(&why);
                 }
             }
-            match Suite::run(w, &head) {
+            match Suite::run(queue, release, &head) {
                 Outcome::Go => break (head, next),
-                Outcome::Wait(why) => return w.say(&why),
+                Outcome::Wait(why) => return release.say(&why),
                 Outcome::Yielded => {
-                    MacWait::hold_while(w, &mut Hold::default());
-                    w.fetch();
-                    head = w.main_head();
+                    MacWait::hold_while(clock, release, &mut Hold::default());
+                    git.fetch();
+                    head = git.main_head();
                 }
             }
         };
-        Self::finish_cut(w, lock, &passed, &next);
+        Self::finish_cut(git, queue, release, lock, &passed, &next);
     }
 
-    fn finish_cut(w: &mut dyn World, lock: Option<(&str, &str)>, passed: &str, next: &str) {
+    fn finish_cut(
+        git: &dyn Git,
+        queue: &dyn ShipQueue,
+        release: &dyn ShipRelease,
+        lock: Option<(&str, &str)>,
+        passed: &str,
+        next: &str,
+    ) {
         let mut seen_head = passed.to_string();
         let mut cut_at = passed.to_string();
         let mut behind = false;
         let mut recuts = 0;
         loop {
             let cut_ok = if let Some((what, next_note)) = lock {
-                let held = Held::take(w, what, next_note);
-                held.0.cut(next, &cut_at, behind)
+                let _held = Held::take(release, what, next_note);
+                git.cut(next, &cut_at, behind)
             } else {
-                w.cut(next, &cut_at, behind)
+                git.cut(next, &cut_at, behind)
             };
             if cut_ok {
-                w.keep_kind("");
-                Freeze::reset(w);
-                return w.say(&format!("  released {next}"));
+                release.keep_kind("");
+                Freeze::reset(queue);
+                return release.say(&format!("  released {next}"));
             }
-            let log = w.keep_failed(next);
-            w.fetch();
-            let moved = w.main_head();
-            let out = w.newest_tag() == next;
+            let log = release.keep_failed(next);
+            git.fetch();
+            let moved = git.main_head();
+            let out = git.newest_tag() == next;
             if out {
-                w.keep_kind("");
-                Freeze::reset(w);
+                release.keep_kind("");
+                Freeze::reset(queue);
             }
             if moved == seen_head || out || recuts == RECUTS {
-                return w.say(&format!("  release {next} failed (see {log})"));
+                return release.say(&format!("  release {next} failed (see {log})"));
             }
             recuts += 1;
-            let ships = w
+            let ships = git
                 .changed_in(&format!("{passed}..{moved}"))
                 .iter()
                 .any(|path| Self::ships(path));
             if ships {
-                w.say(&format!(
+                release.say(&format!(
                     "  main moved during the cut: cut {next} at {}",
                     short(passed)
                 ));
                 cut_at = passed.to_string();
                 behind = true;
             } else {
-                w.say(&format!(
+                release.say(&format!(
                     "  main moved during the cut: cut again at {}",
                     short(&moved)
                 ));
@@ -195,25 +254,51 @@ impl ReleaseCut {
         }
     }
 
-    pub fn again(w: &mut dyn World) {
-        Self::cut_main(w, false, Some(("release again", "releases main again")));
+    pub fn again(
+        clock: &dyn Clock,
+        git: &dyn Git,
+        queue: &dyn ShipQueue,
+        release: &dyn ShipRelease,
+    ) {
+        Self::cut_main(
+            clock,
+            git,
+            queue,
+            release,
+            false,
+            Some(("release again", "releases main again")),
+        );
     }
 
-    pub fn after_hand_done(w: &mut dyn World, lane: &str) {
+    pub fn after_hand_done(
+        clock: &dyn Clock,
+        git: &dyn Git,
+        queue: &dyn ShipQueue,
+        release: &dyn ShipRelease,
+        lane: &str,
+    ) {
         let bump = match lane {
             "app" => "minor",
             "bugs" => "patch",
             "refactor" => "",
             _ => return,
         };
-        let kind = Push::bigger(&w.kind_left(), bump);
-        w.keep_kind(&kind);
-        Self::left(w);
+        let kind = Push::bigger(&release.kind_left(), bump);
+        release.keep_kind(&kind);
+        Self::left(clock, git, queue, release);
     }
 
-    pub fn left(w: &mut dyn World) {
+    pub fn left(
+        clock: &dyn Clock,
+        git: &dyn Git,
+        queue: &dyn ShipQueue,
+        release: &dyn ShipRelease,
+    ) {
         Self::cut_main(
-            w,
+            clock,
+            git,
+            queue,
+            release,
             true,
             Some(("release cut", "cuts main's head as the next release")),
         );
@@ -240,10 +325,10 @@ impl ReleaseCut {
     }
 
     pub fn main(tools: &Path, args: &[String]) -> i32 {
-        let mut w = Real::at(tools, "");
+        let w = Real::at(tools, "");
         match args {
-            [] => Self::left(&mut w),
-            [again] if again == "again" => Self::again(&mut w),
+            [] => Self::left(&w, &w, &w, &w),
+            [again] if again == "again" => Self::again(&w, &w, &w, &w),
             _ => {
                 eprintln!("usage: prw-dev run release [again]");
                 return 2;

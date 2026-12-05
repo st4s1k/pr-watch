@@ -1,6 +1,8 @@
+use super::clock::Clock;
 use super::rebase::RebaseWorld;
+use super::release::ShipRelease;
 use super::world::Real;
-use super::{ShipWorld, World};
+use super::ShipWorld;
 use crate::loops::prompts::On;
 use crate::program::Program;
 use crate::queue::Queue;
@@ -131,7 +133,7 @@ impl RebaseWorld for Clash<'_> {
     }
 
     fn fix_tree(&mut self, sha: &str) -> bool {
-        ShipWorld::fix_tree(&mut *self.w, sha)
+        ShipWorld::fix_tree(&*self.w, sha)
     }
 
     fn rebase(&mut self, dir: &Path, sha: &str, onto: &str, from: &str) -> bool {
@@ -178,11 +180,11 @@ impl RebaseWorld for Clash<'_> {
     }
 
     fn say(&mut self, line: &str) {
-        World::say(&mut *self.w, line);
+        ShipRelease::say(&*self.w, line);
     }
 
     fn sleep(&mut self, seconds: u64) {
-        World::sleep(&mut *self.w, seconds);
+        Clock::sleep(&*self.w, seconds);
     }
 }
 

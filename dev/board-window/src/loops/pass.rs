@@ -7,7 +7,11 @@ use crate::control::holds::{Holds, Kind};
 use crate::control::originlock::Origin;
 use crate::reader::doctors::LANES;
 use crate::session::{
-    clock::Clock, flags::Flags, sources::SessionSources, state::SessionState, waits::Waits,
+    clock::Clock,
+    flags::Flags,
+    sources::SessionSources,
+    state::SessionState,
+    waits::{Wait, Waits},
     world::Real as SessionWorld,
 };
 use crate::ship::lane::Lane;
@@ -36,10 +40,12 @@ impl Pass {
             &self.waits,
             &self.waits,
             &self.waits,
-            &lane,
-            "",
-            "",
-            false,
+            &Wait {
+                file: &lane,
+                held: "",
+                item: "",
+                wait_only: false,
+            },
             &mut || false,
         )
     }

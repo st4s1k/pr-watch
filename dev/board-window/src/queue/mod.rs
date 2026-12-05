@@ -51,6 +51,7 @@ static REPLACED: LazyLock<Option<fancy_regex::Regex>> = LazyLock::new(|| {
 static TITLED: LazyLock<&'static regex::Regex> =
     LazyLock::new(|| lazy_regex::regex!(r"^\s*(?:- |\d+\. )?\*\*"));
 
+#[derive(Clone)]
 pub struct Queue {
     pub tools: PathBuf,
     pub branch: Branch,

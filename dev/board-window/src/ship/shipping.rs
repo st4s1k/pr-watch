@@ -1,19 +1,23 @@
 use super::cargo::{Cargo, Checks};
 use super::checked::Checked;
+use super::clock::Clock;
 use super::covered::Covered;
 use super::each::Each;
 use super::flight::Flight;
+use super::git::Git;
 use super::held::Held;
 use super::lane::Lane;
 use super::macwait::{Hold, MacWait};
 use super::park::Park;
 use super::push::{Broke, Push};
+use super::queue::ShipQueue;
 use super::queueby::QueueBy;
+use super::release::ShipRelease;
 use super::sessionend::SessionEnd;
 use super::shipped::Shipped;
 use super::world::Real;
 use super::wrong::Wrong;
-use super::{short, Replayed, ShipWorld, MAIN};
+use super::{short, Replayed, ShipJoins, ShipWorld, MAIN};
 use crate::loops::prompts::On;
 use std::collections::HashMap;
 use std::path::Path;
@@ -21,55 +25,81 @@ use std::path::Path;
 pub const CUT_WAIT: u64 = 1800;
 const USAGE: &str = "usage: prw-dev run ship <sha> [answer file] [title]";
 
-pub struct Shipping;
+pub struct Shipping<'a> {
+    w: &'a dyn ShipWorld,
+    clock: &'a dyn Clock,
+    git: &'a dyn Git,
+    queue: &'a dyn ShipQueue,
+    release: &'a dyn ShipRelease,
+    joins: &'a dyn ShipJoins,
+}
 
-impl Shipping {
-    pub fn ship(w: &mut dyn ShipWorld, lane: &Lane, sha: &str, given: &str) -> Shipped {
+impl<'a> Shipping<'a> {
+    pub fn new(
+        w: &'a dyn ShipWorld,
+        clock: &'a dyn Clock,
+        git: &'a dyn Git,
+        queue: &'a dyn ShipQueue,
+        release: &'a dyn ShipRelease,
+        joins: &'a dyn ShipJoins,
+    ) -> Self {
+        Self {
+            w,
+            clock,
+            git,
+            queue,
+            release,
+            joins,
+        }
+    }
+
+    pub fn ship(&self, lane: &Lane, sha: &str, given: &str) -> Shipped {
         let folder = lane.folder.as_str();
-        if !w.is_commit(sha) {
-            w.say(&format!("  {sha} is not a commit: nothing shipped"));
-            Flight::forget(w, folder, sha);
+        if !self.w.is_commit(sha) {
+            self.release
+                .say(&format!("  {sha} is not a commit: nothing shipped"));
+            Flight::forget(self.release, folder, sha);
             return Shipped::Held;
         }
-        Flight::settle_left(w, folder);
-        let title = Flight::title_for(w, folder, sha, given);
-        if !title.is_empty() && w.item_done(&title, sha) {
-            w.say(&format!(
+        Flight::settle_left(self.git, self.queue, self.release, folder);
+        let title = Flight::title_for(self.git, self.release, folder, sha, given);
+        if !title.is_empty() && self.w.item_done(&title, sha) {
+            self.release.say(&format!(
                 "  {} not checked: its item is done with this commit",
                 short(sha)
             ));
             return Shipped::Shipped;
         }
-        let seen = Flight::item_seen(w, &title);
-        let skip = Flight::is_checked(w, folder, sha);
-        let seen = Flight::note_ship(w, folder, sha, &title, seen);
-        let how = if seen.is_none() && Self::parked_during_build(w, sha, &title) {
+        let seen = Flight::item_seen(self.w, &title);
+        let skip = Flight::is_checked(self.release, folder, sha);
+        let seen = Flight::note_ship(self.git, self.release, folder, sha, &title, seen);
+        let how = if seen.is_none() && self.parked_during_build(sha, &title) {
             Shipped::Parked
         } else {
-            Self::ship_checked(w, lane, sha, &title, seen.as_deref(), skip)
+            self.ship_checked(lane, sha, &title, seen.as_deref(), skip)
         };
         if how == Shipped::Parked {
-            w.set_flight(folder, None);
+            self.release.set_flight(folder, None);
         }
         how
     }
 
-    fn parked_during_build(w: &mut dyn ShipWorld, sha: &str, title: &str) -> bool {
+    fn parked_during_build(&self, sha: &str, title: &str) -> bool {
         let Some(slug) = Some(title)
             .filter(|t| !t.is_empty())
-            .and_then(|t| w.parked_slug(t))
+            .and_then(|t| self.w.parked_slug(t))
         else {
             return false;
         };
-        w.mark_parked(&slug, sha);
-        w.say(&format!("  {} not pushed: its item was parked during the build; its build is refs/parked/{slug}", short(sha)));
+        self.queue.mark_parked(&slug, sha);
+        self.release.say(&format!("  {} not pushed: its item was parked during the build; its build is refs/parked/{slug}", short(sha)));
         true
     }
 
-    fn checked(w: &mut dyn ShipWorld, lane: &Lane, sha: &str) -> Result<Option<Wrong>, Shipped> {
-        let check = Checked::of(w, sha);
+    fn checked(&self, lane: &Lane, sha: &str) -> Result<Option<Wrong>, Shipped> {
+        let check = Checked::of(self.w, self.release, sha);
         if !check.timed_out.is_empty() {
-            w.say(&format!(
+            self.release.say(&format!(
                 "  the parse check timed out on {}: stopping",
                 check.timed_out
             ));
@@ -78,12 +108,13 @@ impl Shipping {
         if !check.bad.is_empty() {
             return Ok(Some(Wrong::not_parsing(sha, &check.bad, &check.log)));
         }
-        let (bad, log) = Cargo::check(w, sha).ok_or(Shipped::Stopping)?;
+        let (bad, log) =
+            Cargo::check(self.w, self.clock, self.release, sha).ok_or(Shipped::Stopping)?;
         if !bad.is_empty() {
-            let checks = Checks::of(&w.changed(sha));
+            let checks = Checks::of(&self.w.changed(sha));
             return Ok(Some(Wrong::cargo_failing(sha, &bad, &log, &checks)));
         }
-        let missing = Covered::check(w, &lane.env, sha);
+        let missing = Covered::check(self.w, self.release, &lane.env, sha);
         Ok(match missing.is_empty() {
             true => None,
             false if lane.env.is_empty() => Some(Wrong::uncovered(sha, &missing)),
@@ -91,38 +122,38 @@ impl Shipping {
         })
     }
 
-    fn replayed_over_main(w: &mut dyn ShipWorld, sha: &str) -> Option<String> {
-        w.fetch();
-        if w.is_ancestor(MAIN, sha) {
+    fn replayed_over_main(&self, sha: &str) -> Option<String> {
+        self.git.fetch();
+        if self.git.is_ancestor(MAIN, sha) {
             return None;
         }
         let build = short(sha);
-        let held = Held::take(
-            w,
+        let _held = Held::take(
+            self.release,
             &format!("replay of {build}"),
             &format!("replays {build}"),
         );
-        let moved = match held.0.replay(sha) {
+        let moved = match self.git.replay(sha) {
             Replayed::On(moved) => moved,
             Replayed::WaitsForSource => {
-                held.0
+                self.release
                     .say("  the replay over main waits for a source: the fix session goes on");
                 return None;
             }
             Replayed::Failed => {
-                held.0.say(&format!(
+                self.release.say(&format!(
                     "  {build} did not replay over main: the fix session goes on"
                 ));
                 return None;
             }
         };
-        held.0
+        self.release
             .say(&format!("  {build} replayed over main: {}", short(&moved)));
         Some(moved)
     }
 
     fn mended(
-        w: &mut dyn ShipWorld,
+        &self,
         lane: &Lane,
         wrong: &Wrong,
         retry: bool,
@@ -130,8 +161,8 @@ impl Shipping {
     ) -> (SessionEnd, bool) {
         let (sha, title, seen) = item;
         let prompt = wrong.fix_prompt(&On::shown(&lane.fix), &On::shown(&lane.dev), None);
-        w.fix_tree(sha);
-        let end = w.fix_session(&prompt, retry, sha, title, seen);
+        self.w.fix_tree(sha);
+        let end = self.w.fix_session(&prompt, retry, sha, title, seen);
         let cut = end.cut_off();
         if retry || end.model.to_lowercase().contains("opus") {
             return (end, true);
@@ -139,18 +170,19 @@ impl Shipping {
         if cut || end.stopped || end.result.starts_with("READY") {
             return (end, false);
         }
-        w.say("  the fix session did not finish: one more, on Opus, high");
+        self.release
+            .say("  the fix session did not finish: one more, on Opus, high");
         let dropped = end
             .result
             .starts_with("FAILED fix")
             .then_some(end.result.as_str());
         let prompt = wrong.fix_prompt(&On::shown(&lane.fix), &On::shown(&lane.dev), dropped);
-        w.fix_tree(sha);
-        (w.fix_session(&prompt, true, sha, title, seen), true)
+        self.w.fix_tree(sha);
+        (self.w.fix_session(&prompt, true, sha, title, seen), true)
     }
 
     fn ship_checked(
-        w: &mut dyn ShipWorld,
+        &self,
         lane: &Lane,
         sha: &str,
         title: &str,
@@ -162,24 +194,24 @@ impl Shipping {
         let mut fixed: HashMap<&'static str, bool> = HashMap::new();
         let mut replayed = false;
         loop {
-            MacWait::hold_while(w, &mut Hold::default());
+            MacWait::hold_while(self.clock, self.release, &mut Hold::default());
             let checked = if std::mem::take(&mut skip) {
                 Ok(None)
             } else {
-                Self::checked(w, lane, &sha)
+                self.checked(lane, &sha)
             };
             let from_check = matches!(checked, Ok(Some(_)));
             let mut joined = None;
             let wrong = match checked {
                 Ok(Some(wrong)) => wrong,
                 Ok(None) => {
-                    if let Some(text) = Self::new_part(w, title) {
+                    if let Some(text) = self.new_part(title) {
                         let wrong = Wrong::joined(&sha, title, &text);
                         joined = Some(text);
                         wrong
                     } else {
-                        let landed = Self::landing(w, lane, &sha, title, seen.as_deref());
-                        w.open_joins(title);
+                        let landed = self.landing(lane, &sha, title, seen.as_deref());
+                        self.joins.open_joins(title);
                         match landed {
                             Ok(how) => return how,
                             Err(broke) => {
@@ -192,28 +224,35 @@ impl Shipping {
                 Err(stopped) => return stopped,
             };
             if from_check && wrong.check == "cargo" && !std::mem::replace(&mut replayed, true) {
-                if let Some(moved) = Self::replayed_over_main(w, &sha) {
+                if let Some(moved) = self.replayed_over_main(&sha) {
                     sha = moved;
                     continue;
                 }
             }
             let tried = fixed.get(wrong.check).copied();
             if tried == Some(true) {
-                if Park::run(w, &sha, &wrong.still, title) {
+                if Park::run(
+                    self.git,
+                    self.queue,
+                    self.release,
+                    &sha,
+                    &wrong.still,
+                    title,
+                ) {
                     return Shipped::Parked;
                 }
-                w.say("  still failing after a fix session: stopping");
+                self.release
+                    .say("  still failing after a fix session: stopping");
                 return Shipped::Stopping;
             }
-            let (end, last) = Self::mended(
-                w,
+            let (end, last) = self.mended(
                 lane,
                 &wrong,
                 tried == Some(false),
                 (&sha, title, seen.as_deref()),
             );
             let ended = if end.stopped {
-                Flight::item_ended(w, &sha, title, seen.as_deref())
+                Flight::item_ended(self.w, &sha, title, seen.as_deref())
             } else {
                 None
             };
@@ -223,7 +262,7 @@ impl Shipping {
                 } else {
                     "not shipped: its item was parked or dropped"
                 };
-                w.say(&format!(
+                self.release.say(&format!(
                     "  {} {how} while it waited for a fix session",
                     short(&sha)
                 ));
@@ -238,16 +277,16 @@ impl Shipping {
                     .unwrap_or(&sha)
                     .to_string();
                 if let Some(text) = joined {
-                    seen = Flight::item_seen(w, title);
-                    if w.joined(title) == Some(text) {
-                        w.drop_joined(title);
+                    seen = Flight::item_seen(self.w, title);
+                    if self.joins.joined(title) == Some(text) {
+                        self.joins.drop_joined(title);
                     }
                     fixed.remove(wrong.check);
                 }
                 continue;
             }
             if end.limited || end.auth.login || end.auth.credit {
-                w.say(&if end.limited {
+                self.release.say(&if end.limited {
                     format!(
                         "  the usage limit stopped the fix session: the check {}",
                         end.limit_again
@@ -260,7 +299,7 @@ impl Shipping {
                         .to_string()
                 });
                 if !end.auth.login {
-                    w.sleep(if end.limited {
+                    self.clock.sleep(if end.limited {
                         end.limit_seconds
                     } else {
                         CUT_WAIT
@@ -278,7 +317,7 @@ impl Shipping {
                 .filter(|log| !log.is_empty())
                 .map_or(String::new(), |log| format!("; log {log}"));
             let why = format!("the fix session did not finish ({result}){log}");
-            return if Park::run(w, &sha, &why, title) {
+            return if Park::run(self.git, self.queue, self.release, &sha, &why, title) {
                 Shipped::Parked
             } else {
                 Shipped::Stopping
@@ -286,55 +325,66 @@ impl Shipping {
         }
     }
 
-    fn new_part(w: &mut dyn ShipWorld, title: &str) -> Option<String> {
+    fn new_part(&self, title: &str) -> Option<String> {
         let text = Some(title)
             .filter(|t| !t.is_empty())
-            .and_then(|t| w.close_joins(t))?;
-        w.say(&format!(
+            .and_then(|t| self.joins.close_joins(t))?;
+        self.release.say(&format!(
             "  new part joins {title} in its check: a build session on its branch, then the check again"
         ));
         Some(text)
     }
 
     fn landing(
-        w: &mut dyn ShipWorld,
+        &self,
         lane: &Lane,
         sha: &str,
         title: &str,
         seen: Option<&str>,
     ) -> Result<Shipped, Broke> {
-        if Flight::item_changed(w, sha, title, seen) || Flight::later_changed(w, &lane.folder, sha)
+        if Flight::item_changed(self.w, self.release, sha, title, seen)
+            || Flight::later_changed(self.w, self.release, &lane.folder, sha)
         {
-            w.set_flight(&lane.folder, None);
+            self.release.set_flight(&lane.folder, None);
             return Ok(Shipped::Held);
         }
-        let each = Each::of(w, &lane.env, sha);
+        let each = Each::of(self.w, &lane.env, sha);
         if !each.sha.is_empty() {
             let bugs = if lane.env.is_empty() {
-                w.bugs_queued()
+                self.w.bugs_queued()
             } else {
                 0
             };
             if bugs > 0 {
-                w.say(&format!(
+                self.release.say(&format!(
                     "  {} not pushed: {bugs} bugs queued",
                     short(&each.sha)
                 ));
-                Flight::note_held(w, &lane.folder, &each.sha);
+                Flight::note_held(self.git, self.release, &lane.folder, &each.sha);
                 return Ok(Shipped::Held);
             }
-            let landed = match Push::land(w, &lane.env, &each.sha, Some(&lane.folder)) {
+            let landed = match Push::land(
+                self.clock,
+                self.git,
+                self.queue,
+                self.release,
+                &lane.env,
+                &each.sha,
+                Some(&lane.folder),
+            ) {
                 Ok(landed) => landed,
                 Err(Some(broke)) => return Err(broke),
                 Err(None) => return Ok(Shipped::Unpushed),
             };
             let own = if title.is_empty() {
-                w.subject(&landed)
+                self.git.subject(&landed)
             } else {
                 title.to_string()
             };
-            let recorded =
-                || Flight::record_of(w, &lane.folder, &landed).map(|record| record.titles);
+            let recorded = || {
+                Flight::record_of(self.git, self.release, &lane.folder, &landed)
+                    .map(|record| record.titles)
+            };
             let titles: Vec<String> = each
                 .shipped
                 .or_else(recorded)
@@ -342,10 +392,17 @@ impl Shipping {
                 .into_iter()
                 .filter(|t| !t.is_empty())
                 .collect();
-            Flight::mark_shipped(w, &lane.folder, &titles, &landed);
+            Flight::mark_shipped(
+                self.git,
+                self.queue,
+                self.release,
+                &lane.folder,
+                &titles,
+                &landed,
+            );
         }
         for p in &each.parks {
-            if !Park::run(w, &p.sha, &p.why, &p.title) {
+            if !Park::run(self.git, self.queue, self.release, &p.sha, &p.why, &p.title) {
                 return Ok(Shipped::Stopping);
             }
         }
@@ -355,7 +412,9 @@ impl Shipping {
             Shipped::Shipped
         })
     }
+}
 
+impl Shipping<'_> {
     pub fn main(tools: &Path, args: &[String]) -> i32 {
         if !(1..=3).contains(&args.len()) {
             eprintln!("{USAGE}");
@@ -363,11 +422,12 @@ impl Shipping {
         }
         let word = |i: usize| args.get(i).map_or("", String::as_str);
         QueueBy::by_runner();
-        let mut w = Real::at(tools, "");
-        w.answer = word(1).to_string();
-        w.say_disk_waits();
-        let lane = w.lane.clone();
-        let how = Self::ship(&mut w, &lane, word(0), word(2));
+        let mut real = Real::at(tools, "");
+        real.answer = word(1).to_string();
+        real.say_disk_waits();
+        let lane = real.lane.clone();
+        let how =
+            Shipping::new(&real, &real, &real, &real, &real, &real).ship(&lane, word(0), word(2));
         if !word(1).is_empty() {
             let _ = std::fs::write(word(1), format!("{}\n", how.word()));
         }

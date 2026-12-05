@@ -23,3 +23,6 @@ fails on a warning that the folder's `clippy_baseline.json` does not count, and 
 file, every warning fails. This replaces "with no config file for the devboard": the devboard may have a `clippy.toml`.
 Why: the maintainer, 2026-11-30, confirmed the item "Strict clippy lints: new code adds none, and a baseline of the old ones
 only shrinks". The strict lints need old warnings to wait in a baseline while new code is held to them.
+
+Then (2026-12-05): the last baseline warning went, and the three baseline files went with it. `prw-dev run lints` fails on
+every warning, with `unwrap_used` and `expect_used` allowed only under `tests/`.

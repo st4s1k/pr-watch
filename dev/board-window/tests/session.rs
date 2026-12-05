@@ -3019,7 +3019,7 @@ fn agy_stage_passes_add_dir_and_drops_its_guard_folder() {
     assert_eq!(w.guard_dirs.len(), 1);
     let dir = &w.guard_dirs[0];
     assert_eq!(after(&w.calls[0], "--add-dir"), Some(dir.as_str()));
-    assert_eq!(w.guard_dropped, [dir.clone()]);
+    assert_eq!(w.guard_dropped, std::slice::from_ref(dir));
     let hooks_json = Texts::agy_guard_hooks("/x/dev");
     let parsed: Value = serde_json::from_str(&hooks_json).unwrap();
     assert_eq!(parsed["prw"]["PreToolUse"][0]["matcher"], "*");

@@ -1,11 +1,13 @@
 use std::path::{Path, PathBuf};
 
 use prw_core::branches::Branches;
+use prw_core::check::{AutoBranch, AutoWork};
 use prw_core::claudelink::ClaudeLink;
 use prw_core::cli::Cli;
 use prw_core::git::Git;
 use prw_core::jirarest::JiraRest;
 use prw_core::notifier::Notifier;
+use prw_core::prkey::PrKey;
 use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
 use prw_core::session::Kind;
@@ -14,7 +16,11 @@ use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::story::Story;
 use prw_core::table::{Registry, Who};
-use prw_core::{log, GitError};
+use prw_core::{keep, log, GitError};
+use prw_pr::engine::{Ctx, PR};
+use prw_pr::picture::Picture;
+use prw_pr::pr::Pr as PrState;
+use prw_pr::request::PullRequest;
 use prw_sessions::end::End;
 use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::{Job, Pass};
@@ -274,7 +280,119 @@ impl TicketRun<'_> {
                     .map(|()| session.id.clone())
             })
             .collect();
+        let mut ctx = Self::pr_ctx(self.state_dir, reg, conn, now);
+        if let Some(prs) = Pr::by_ticket(ctx.conn).get(key) {
+            for pr in prs.iter().filter(|one| one.open()) {
+                if let Ok(Some(card)) = PullRequest::read(&ctx, &pr.key()) {
+                    if card.kept().state == PrState::Reworking.id() {
+                        let _ = card.stop(&mut ctx);
+                    }
+                }
+            }
+        }
         Ok(format!("{key}: stopped, {} session(s) ended", ended.len()))
+    }
+
+    fn pr_ctx<'a>(
+        state_dir: &'a StateDir,
+        reg: &'a Registry,
+        conn: &'a mut Connection,
+        now: i64,
+    ) -> Ctx<'a> {
+        Ctx {
+            conn,
+            reg,
+            state_dir,
+            now,
+            auto_work: AutoWork {
+                fix: false,
+                push: false,
+            },
+            auto_branch: AutoBranch {
+                merge: false,
+                rebase: false,
+            },
+        }
+    }
+
+    fn rework_session(conn: &Connection, key: &str, ticket: &str) -> Result<Option<Record>, Error> {
+        if let Some(session) = Record::last_of_pr(conn, key, Kind::Build)? {
+            return Ok(Some(session));
+        }
+        if ticket.is_empty() {
+            return Ok(None);
+        }
+        if let Some(repo) = PrKey::repo_of(key) {
+            if let Some(session) = Record::of_ticket(conn, &crate::parts::unit(ticket, repo))
+                .ok()
+                .flatten()
+            {
+                return Ok(Some(session));
+            }
+        }
+        Ok(Record::of_ticket(conn, ticket).ok().flatten())
+    }
+
+    pub fn resume_rework(&self, ctx: &mut Ctx, key: &str) -> Result<String, Error> {
+        let ticket = keep::Keep::on(ctx.conn)
+            .picture(PR, key)
+            .ok()
+            .flatten()
+            .and_then(|facts| serde_json::from_str::<Picture>(&facts).ok())
+            .map(|picture| picture.ticket)
+            .unwrap_or_default();
+        let session = Self::rework_session(ctx.conn, key, &ticket)?;
+        let was_stopped =
+            !ticket.is_empty() && Ticket::of(ctx.conn, &ticket).step() == Some(Step::Stopped);
+        if was_stopped {
+            if let Some(line) = Claims::held(ctx.conn, &ticket) {
+                return Err(Error::Refused(line));
+            }
+            if let Some(line) = Ticket::of(ctx.conn, &ticket).found(
+                self.state_dir,
+                ctx.conn,
+                self.branches,
+                false,
+            )? {
+                return Err(Error::Refused(line));
+            }
+            Ticket::of(ctx.conn, &ticket).move_as(
+                (ctx.conn, ctx.reg),
+                (StepEvent::ChangeAsked, Who::You),
+                None,
+                ctx.now,
+            )?;
+        }
+        let outcome = if let Some(session) = session {
+            if session.state == "ended" {
+                session
+                    .go_on(
+                        self.state_dir,
+                        self.sessions,
+                        self.programs,
+                        self.jira,
+                        self.git.ok_or(&GitError::NoGit),
+                        session.go_on_words(),
+                    )
+                    .map_err(Error::from)
+                    .map(|()| format!("{key}: session {} goes on", session.id))
+            } else {
+                Ok(format!("{key}: session {} goes on", session.id))
+            }
+        } else if !ticket.is_empty() {
+            self.fresh_plan(ctx.conn, &ticket)
+        } else {
+            Err(Error::Refused(format!("{key}: no build session to resume")))
+        };
+        if was_stopped && outcome.is_err() {
+            let _ = Ticket::of(ctx.conn, &ticket).move_as(
+                (ctx.conn, ctx.reg),
+                (StepEvent::Stop, Who::You),
+                None,
+                ctx.now,
+            );
+        }
+        outcome
     }
 
     pub fn resume(
@@ -300,6 +418,21 @@ impl TicketRun<'_> {
         };
         if resumed.is_err() {
             let _ = ticket.move_as((conn, reg), (StepEvent::Stop, Who::You), None, now);
+        } else {
+            let mut ctx = Self::pr_ctx(self.state_dir, reg, conn, now);
+            if let Some(prs) = Pr::by_ticket(ctx.conn).get(key) {
+                for pr in prs.iter().filter(|one| one.open()) {
+                    let pr_key = pr.key();
+                    if let Ok(Some(card)) = PullRequest::read(&ctx, &pr_key) {
+                        if card.is_stopped()
+                            && card.left(&ctx).ok().flatten() == Some(PrState::Reworking)
+                        {
+                            let _ = card.resume(&mut ctx);
+                            let _ = PullRequest::forget_stopped(&mut ctx, &pr_key);
+                        }
+                    }
+                }
+            }
         }
         resumed
     }

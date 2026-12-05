@@ -1,18 +1,19 @@
 use prw_core::checkouts;
 use prw_core::door::{self, Kept, Machine, Moved};
 use prw_core::keep::{self, Done};
+use prw_core::state::State;
 use prw_core::table::{Owner, Who};
 use prw_core::wire::{refused, usage, Failure};
 
 use crate::engine::{
-    Answer, Ctx, Start, PR, PUSH_NOTE, PUSH_NOTE_DUE, REPLY_UNSURE, STAGED_MESSAGE,
+    Answer, Ctx, Start, PR, PUSH_NOTE, PUSH_NOTE_DUE, REPLY_UNSURE, STAGED_MESSAGE, STOPPED_FROM,
 };
 use crate::event::PrEvent;
 use crate::fact::Fact;
 use crate::items::ItemRow;
 use crate::jobs::Job;
 use crate::picture::Picture;
-use crate::pr::{def, Pr};
+use crate::pr::{def, Pr, STOPPABLE};
 
 pub struct PullRequest {
     machine: Machine<Pr>,
@@ -121,6 +122,47 @@ impl PullRequest {
 
     pub fn is_your_call(&self) -> bool {
         self.state == Pr::YourCall
+    }
+
+    pub fn is_stopped(&self) -> bool {
+        self.state == Pr::Stopped
+    }
+
+    pub fn left(&self, ctx: &Ctx) -> Result<Option<Pr>, Failure> {
+        Ok(keep::Keep::on(ctx.conn)
+            .note_get(STOPPED_FROM, self.key())?
+            .and_then(|id| Pr::parse(&id)))
+    }
+
+    pub fn forget_stopped(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
+        keep::Keep::on(ctx.conn).note_del(STOPPED_FROM, key)
+    }
+
+    pub fn stop(&self, ctx: &mut Ctx) -> Result<Pr, Failure> {
+        if !STOPPABLE.contains(&self.state) {
+            return Err(refused(format!(
+                "only Fixing, Conflicts with main, Check failing and Reworking stop; it is {}",
+                def(self.state).word
+            )));
+        }
+        keep::Keep::on(ctx.conn).note_put(STOPPED_FROM, self.key(), self.state.id())?;
+        self.enter(ctx, Pr::Stopped, Who::You, "stopped by you")?;
+        Ok(Pr::Stopped)
+    }
+
+    pub fn resume(&self, ctx: &mut Ctx) -> Result<Pr, Failure> {
+        if !self.is_stopped() {
+            return Err(refused(format!(
+                "{} is {}: not stopped",
+                self.key(),
+                def(self.state).word
+            )));
+        }
+        let left = self
+            .left(ctx)?
+            .ok_or_else(|| refused(format!("{} has no state to resume to", self.key())))?;
+        self.enter(ctx, left, Who::You, "resumed by you")?;
+        Ok(left)
     }
 
     pub fn owner_gone(&self, ctx: &Ctx, ticket: &str) -> Result<bool, Failure> {
@@ -257,6 +299,7 @@ impl PullRequest {
             Pr::Reworking => keep::Keep::on(ctx.conn).clear_change(self.key()),
             Pr::Merged | Pr::Closed => {
                 crate::items::PrItem::close_all(ctx, self.key())?;
+                PullRequest::forget_stopped(ctx, self.key())?;
                 PullRequest::forget_unsent(ctx, self.key())
             }
             Pr::Draft
@@ -270,6 +313,7 @@ impl PullRequest {
             | Pr::BehindMain
             | Pr::ConflictsWithMain
             | Pr::CheckFailing
+            | Pr::Stopped
             | Pr::Merging
             | Pr::MergeRefused => Ok(()),
         }

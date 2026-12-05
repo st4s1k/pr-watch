@@ -36,5 +36,5 @@ fn giving_up_aborts_a_rebase_no_session_holds_once() {
     let mut git = MockGit::new();
     git.expect_rebasing().returning(|_| true);
     git.expect_rebase_abort().times(1).returning(|_| Ok(()));
-    Stopped::at(&folder, &git).give_up(&world.ctx(NOW));
+    Stopped::at(&folder, &git).give_up(&world.ctx(NOW), crate::pushworld::KEY);
 }

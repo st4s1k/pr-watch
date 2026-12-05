@@ -2287,11 +2287,6 @@ mod table_senders {
     ),
     (
         "step",
-        "change_asked",
-        "Pr to Build by a session: no step word and no code sends it (a PR change is asked on the PR table)",
-    ),
-    (
-        "step",
         "finished_late",
         "Over to Done by a session: nothing sends it",
     ),

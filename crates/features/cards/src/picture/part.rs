@@ -89,6 +89,7 @@ static PR: Layout = Layout {
         place(Pr::Draft.id(), 20.0, 691.0, 180.0, 70.0).notes(&["mark it ready"]),
         place(Pr::Held.id(), 20.0, 841.0, 180.0, 70.0).notes(&["a teammate's, set aside"]),
         place(Pr::Reworking.id(), 20.0, 991.0, 180.0, 70.0).notes(&["your change, from the chat"]),
+        place(Pr::Stopped.id(), 20.0, 1111.0, 180.0, 70.0).notes(&["Resume goes back"]),
         place(Pr::Closed.id(), 20.0, 1221.0, 180.0, 70.0)
             .notes(&["from any state, not merged", "its jobs end"])
             .dashed(),

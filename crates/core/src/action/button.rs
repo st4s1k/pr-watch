@@ -30,6 +30,8 @@ crate::worded! {
         ThreadTell = "thread-tell",
         PrPush = "pr-push",
         PrReady = "pr-ready",
+        PrStop = "pr-stop",
+        PrResume = "pr-resume",
         ReviewNow = "review-now",
         ReviewMine = "review-mine",
         QuietMove = "quiet-move",
@@ -162,6 +164,8 @@ pub enum Button<'a> {
     PauseNoteSeen,
     ProviderNoteSeen,
     EndRogue(&'a str),
+    PrStop(PrKey),
+    PrResume(PrKey),
     Fix(FixButton<'a>),
     Review(ReviewButton<'a>),
     Settings(SettingsButton<'a>),
@@ -222,6 +226,8 @@ impl<'a> Button<'a> {
             }),
             ButtonWord::PrPush => Button::Fix(FixButton::Push(pr())),
             ButtonWord::PrReady => Button::Fix(FixButton::MarkReady(pr())),
+            ButtonWord::PrStop => Button::PrStop(pr()),
+            ButtonWord::PrResume => Button::PrResume(pr()),
             ButtonWord::ReviewNow | ButtonWord::ReviewMine => {
                 Button::Review(ReviewButton::Now(pr()))
             }
@@ -323,6 +329,8 @@ impl<'a> Button<'a> {
             },
             ButtonWord::PrPush => Ok(Button::Fix(FixButton::Push(on_pr()?))),
             ButtonWord::PrReady => Ok(Button::Fix(FixButton::MarkReady(on_pr()?))),
+            ButtonWord::PrStop => Ok(Button::PrStop(on_pr()?)),
+            ButtonWord::PrResume => Ok(Button::PrResume(on_pr()?)),
             ButtonWord::QuietMove => Ok(Button::Review(ReviewButton::QuietMove(on_pr()?))),
             ButtonWord::QuietBack => Ok(Button::Review(ReviewButton::QuietBack(on_pr()?))),
             ButtonWord::MarkFinding => match rest {

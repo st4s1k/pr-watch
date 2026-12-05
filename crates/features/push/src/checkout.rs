@@ -10,6 +10,7 @@ use prw_core::settings::Repo;
 use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
+use prw_pr::request::PullRequest;
 use prw_sessions::record::Record;
 
 use crate::stopped::Stopped;
@@ -55,8 +56,16 @@ impl<'a> Checkout<'a> {
         pr: &PrKey,
         picture: &Picture,
     ) -> Result<PathBuf, Error> {
+        let key = pr.to_string();
+        if PullRequest::read(ctx, &key)
+            .ok()
+            .flatten()
+            .is_some_and(|one| one.is_stopped())
+        {
+            return Err(Error::Refused("stopped by you".into()));
+        }
         let place = self.state_dir.pr_worktree(pr);
-        Stopped::at(&place, self.git).give_up(ctx);
+        Stopped::at(&place, self.git).give_up(ctx, &key);
         let live = Self::session_in(ctx, &place).is_some();
         self.checkouts()
             .ensure(repo, pr, &picture.branch, &picture.head, live)
@@ -92,6 +101,14 @@ impl<'a> Checkout<'a> {
     }
 
     pub fn press(&self, ctx: &Ctx, pr: &PrKey, how: Press) -> Result<PathBuf, Failure> {
+        let key = pr.to_string();
+        if PullRequest::read(ctx, &key)
+            .ok()
+            .flatten()
+            .is_some_and(|one| one.is_stopped())
+        {
+            return Err(refused("stopped by you"));
+        }
         let (watched, picture) = self.watched(ctx, pr)?;
         if Self::session_in(ctx, &self.state_dir.pr_worktree(pr)).is_some() {
             return Err(refused(format!(

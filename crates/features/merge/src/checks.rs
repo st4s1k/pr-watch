@@ -305,7 +305,7 @@ impl CheckSession<'_> {
         Ok(())
     }
 
-    fn begin(
+    pub fn begin(
         &self,
         ctx: &mut Ctx,
         parts: &CheckParts,

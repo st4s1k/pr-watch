@@ -3,6 +3,7 @@ use std::path::Path;
 use prw_core::git::{self, Files, Git};
 use prw_core::session::Kind;
 use prw_pr::engine::Ctx;
+use prw_pr::request::PullRequest;
 
 use crate::checkout::Checkout;
 use crate::Error;
@@ -55,8 +56,15 @@ impl<'a> Stopped<'a> {
             .all(|which| self.files(which).is_ok_and(|files| files.is_empty()))
     }
 
-    pub fn give_up(&self, ctx: &Ctx) {
+    pub fn give_up(&self, ctx: &Ctx, key: &str) {
         if !self.is() {
+            return;
+        }
+        if PullRequest::read(ctx, key)
+            .ok()
+            .flatten()
+            .is_some_and(|pr| pr.is_stopped())
+        {
             return;
         }
         let ours_to_give_up = match Checkout::session_in(ctx, self.folder).map(|one| one.kind) {

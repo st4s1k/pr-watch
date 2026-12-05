@@ -105,9 +105,17 @@ impl Worktree<'_> {
         if !stopped.is() {
             return "no rebase is stopped there".into();
         }
-        stopped.give_up(ctx);
+        let key = self.pr.to_string();
+        stopped.give_up(ctx, &key);
         if !stopped.is() {
             return "given up".into();
+        }
+        if PullRequest::read(ctx, &key)
+            .ok()
+            .flatten()
+            .is_some_and(|one| one.is_stopped())
+        {
+            return "kept: stopped by you".into();
         }
         match Checkout::session_in(ctx, &folder) {
             Some(who) => format!(

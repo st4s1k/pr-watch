@@ -9,7 +9,7 @@ pub mod fixes;
 pub mod hand;
 pub mod holder;
 pub mod items;
-mod message;
+pub mod message;
 mod messageasks;
 mod nudge;
 pub mod press;

@@ -30,6 +30,7 @@ fn the_kind_of_each_state_is_what_it_was() {
         (Pr::ConflictsWithMain, Some("conflict")),
         (Pr::CheckFailing, Some("check")),
         (Pr::Reworking, Some("build")),
+        (Pr::Stopped, None),
         (Pr::Merging, Some("merge")),
         (Pr::Draft, None),
         (Pr::WaitsForGitHub, None),

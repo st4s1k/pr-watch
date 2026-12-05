@@ -994,3 +994,183 @@ fn a_gone_owner_whose_picture_says_its_own_state_stays() {
     let twice = gone(true, checked_twice(Fact::Findings, findings));
     assert_eq!(Pr::Fixing.moved_by(&twice), None);
 }
+
+fn pr_world(name: &str, state: Pr) -> (std::path::PathBuf, prw_core::store::Connection, Registry) {
+    let path = std::env::temp_dir().join(format!("prw-pr-stop-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&path);
+    let mut conn = prw_core::store::open(&path.join("pr-watch.db")).unwrap();
+    let mut reg = Registry::default();
+    crate::register(&mut reg);
+    let events: Vec<(&str, &str)> = match state {
+        Pr::Draft => vec![("seen_draft", "check")],
+        Pr::InReview => vec![("seen_draft", "check"), ("new_head", "app")],
+        Pr::Held => vec![
+            ("seen_draft", "check"),
+            ("new_head", "app"),
+            ("hold", "you"),
+        ],
+        Pr::Staged => vec![
+            ("seen_draft", "check"),
+            ("new_head", "app"),
+            ("findings", "app"),
+            ("fixes_staged", "session:fix"),
+        ],
+        Pr::YourCall => vec![
+            ("seen_draft", "check"),
+            ("new_head", "app"),
+            ("findings", "app"),
+            ("your_call", "app"),
+        ],
+        Pr::MergeRefused => vec![
+            ("seen_draft", "check"),
+            ("new_head", "app"),
+            ("approved_and_green", "app"),
+            ("refused", "app"),
+        ],
+        Pr::Merged => vec![("seen_draft", "check"), ("merged", "check")],
+        Pr::Closed => vec![("seen_draft", "check"), ("closed", "check")],
+        other => vec![
+            ("seen_draft", "check"),
+            ("new_head", "app"),
+            (PrEvent::entering(other).as_str(), "app"),
+        ],
+    };
+    for (event, by) in events {
+        prw_core::door::Call {
+            tbl: crate::engine::PR,
+            key: "acme-orders#901",
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut conn, &reg, 1_000)
+        .unwrap();
+    }
+    (path, conn, reg)
+}
+
+#[test]
+fn stop_from_each_stoppable_state_leads_to_stopped() {
+    for state in STOPPABLE {
+        let (path, mut conn, reg) = pr_world(&format!("stop-{}", state.id()), state);
+        let dir = prw_core::statedir::StateDir::new(&path);
+        let mut ctx = crate::engine::Ctx {
+            conn: &mut conn,
+            state_dir: &dir,
+            reg: &reg,
+            now: 2_000,
+            auto_work: prw_core::check::AutoWork {
+                fix: true,
+                push: true,
+            },
+            auto_branch: prw_core::check::AutoBranch {
+                merge: false,
+                rebase: false,
+            },
+        };
+        let card = crate::request::PullRequest::read(&ctx, "acme-orders#901")
+            .unwrap()
+            .unwrap();
+        let next = card.stop(&mut ctx).unwrap();
+        assert_eq!(next, Pr::Stopped);
+        let stopped = crate::request::PullRequest::read(&ctx, "acme-orders#901")
+            .unwrap()
+            .unwrap();
+        assert!(stopped.is_stopped());
+        assert_eq!(stopped.left(&ctx).unwrap(), Some(state));
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
+}
+
+#[test]
+fn stop_from_any_other_state_is_refused() {
+    for state in Pr::ALL {
+        if STOPPABLE.contains(state) || *state == Pr::Stopped {
+            continue;
+        }
+        let (path, mut conn, reg) = pr_world(&format!("refuse-{}", state.id()), *state);
+        let dir = prw_core::statedir::StateDir::new(&path);
+        let mut ctx = crate::engine::Ctx {
+            conn: &mut conn,
+            state_dir: &dir,
+            reg: &reg,
+            now: 2_000,
+            auto_work: prw_core::check::AutoWork {
+                fix: true,
+                push: true,
+            },
+            auto_branch: prw_core::check::AutoBranch {
+                merge: false,
+                rebase: false,
+            },
+        };
+        let card = crate::request::PullRequest::read(&ctx, "acme-orders#901")
+            .unwrap()
+            .unwrap();
+        let why = card.stop(&mut ctx).unwrap_err().line;
+        assert!(
+            why.contains("only Fixing, Conflicts with main, Check failing and Reworking stop"),
+            "{state:?}: {why}"
+        );
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
+}
+
+#[test]
+fn resume_leads_back_to_the_state_it_left() {
+    for state in STOPPABLE {
+        let (path, mut conn, reg) = pr_world(&format!("resume-{}", state.id()), state);
+        let dir = prw_core::statedir::StateDir::new(&path);
+        let mut ctx = crate::engine::Ctx {
+            conn: &mut conn,
+            state_dir: &dir,
+            reg: &reg,
+            now: 2_000,
+            auto_work: prw_core::check::AutoWork {
+                fix: true,
+                push: true,
+            },
+            auto_branch: prw_core::check::AutoBranch {
+                merge: false,
+                rebase: false,
+            },
+        };
+        let card = crate::request::PullRequest::read(&ctx, "acme-orders#901")
+            .unwrap()
+            .unwrap();
+        card.stop(&mut ctx).unwrap();
+        let stopped = crate::request::PullRequest::read(&ctx, "acme-orders#901")
+            .unwrap()
+            .unwrap();
+        let back = stopped.resume(&mut ctx).unwrap();
+        assert_eq!(back, state);
+        crate::request::PullRequest::forget_stopped(&mut ctx, "acme-orders#901").unwrap();
+        let active = crate::request::PullRequest::read(&ctx, "acme-orders#901")
+            .unwrap()
+            .unwrap();
+        assert_eq!(active.kept().state, state.id());
+        assert_eq!(active.left(&ctx).unwrap(), None);
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
+}
+
+#[test]
+fn a_check_a_passed_limit_and_waiting_findings_leave_stopped_alone() {
+    let findings = Picture {
+        findings: 1,
+        ..mine()
+    };
+    let twice = checked_twice(Fact::Findings, findings.clone());
+    assert_eq!(Pr::Stopped.moved_by(&findings), None);
+    assert_eq!(Pr::Stopped.moved_by(&twice), None);
+    assert!(matches!(
+        def(Pr::Stopped).limit,
+        Some(prw_core::table::Limit::Remind)
+    ));
+    assert!(!Pr::Stopped.needs_your_call());
+}

@@ -1,6 +1,6 @@
 use prw_core::check::Round;
-use prw_core::session::client::Client;
-use prw_core::statedir::StateDir;
+use prw_core::session::sessionhost::SessionHost;
+use prw_core::sessions::Sessions;
 use prw_core::store::{self, Connection};
 use prw_sessions::record::Record;
 use rusqlite::params;
@@ -26,13 +26,13 @@ fn line(ask: &Value) -> String {
 }
 
 pub struct Told<'a> {
-    state_dir: &'a StateDir,
+    sessions: &'a dyn Sessions,
     conn: &'a mut Connection,
 }
 
 impl<'a> Told<'a> {
-    pub fn of(state_dir: &'a StateDir, conn: &'a mut Connection) -> Self {
-        Self { state_dir, conn }
+    pub fn of(sessions: &'a dyn Sessions, conn: &'a mut Connection) -> Self {
+        Self { sessions, conn }
     }
 
     fn session_of(&self, ask: &Value) -> Option<Record> {
@@ -76,17 +76,15 @@ impl<'a> Told<'a> {
         if !self.take(id) {
             return;
         }
-        if Client::new(self.state_dir)
-            .send(&session.host, &line(ask))
-            .is_err()
-        {
+        if self.sessions.send(&session.host, &line(ask)).is_err() {
             Asks::edit(self.conn, id, &[], |one| one["told"] = json!(false));
         }
     }
 }
 
 pub(crate) fn sweep(round: &mut Round) {
-    let mut told = Told::of(round.state_dir, &mut *round.conn);
+    let sessions = SessionHost::new(round.state_dir);
+    let mut told = Told::of(&sessions, &mut *round.conn);
     let all = Asks::all(told.conn);
     for ask in all {
         if ask["state"] == "created"

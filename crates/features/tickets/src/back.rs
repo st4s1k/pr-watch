@@ -1,12 +1,12 @@
 use prw_core::jira::adf;
 use prw_core::jirarest::JiraRest;
 use prw_core::keep;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use serde_json::Value;
 
 use crate::read;
 use crate::ticket::Ticket;
+use crate::ticketrun::TicketRun;
 
 const NOTE: &str = "ticket-comment-seen";
 const STEPS: [&str; 4] = ["build", "test", "pr", "finishing"];
@@ -38,18 +38,13 @@ fn told(key: &str, comments: &[&Value]) -> String {
 }
 
 pub struct Back<'a> {
-    pub state_dir: &'a StateDir,
     pub jira: &'a dyn JiraRest,
     pub data: &'a Value,
 }
 
 impl Back<'_> {
-    pub fn follow(&self, conn: &mut Connection) -> Vec<String> {
-        let Self {
-            state_dir,
-            jira,
-            data,
-        } = *self;
+    pub fn follow(&self, conn: &mut Connection, run: &TicketRun<'_>) -> Vec<String> {
+        let Self { jira, data } = *self;
         let me = data["me"].as_str().unwrap_or("");
         let mut lines = Vec::new();
         for (key, ticket) in Ticket::with_steps(conn, &read::all(data)) {
@@ -72,7 +67,7 @@ impl Back<'_> {
                 .filter(|one| seen.is_some_and(|seen| id_of(one) > seen))
                 .collect();
             if !new.is_empty() {
-                match ticket.tell(state_dir, conn, &told(&key, &new)) {
+                match run.tell(conn, &key, &told(&key, &new)) {
                     Ok(id) => {
                         lines.push(format!("{key}: a teammate's comment told to session {id}"));
                     }

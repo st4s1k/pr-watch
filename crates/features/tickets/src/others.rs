@@ -1,7 +1,6 @@
 use crate::read::Read;
 use crate::Error;
 use prw_core::clock;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::story::{Decision, Story};
 use serde_json::{json, Value};
@@ -11,7 +10,7 @@ use crate::prs::Pr;
 use crate::question::Question;
 use crate::questioncopy::QuestionCopy;
 use crate::read;
-use crate::ticket::Ticket;
+use crate::ticketrun::TicketRun;
 
 const BAD_LINK: &str =
     "A link to where it was decided starts with http:// or https:// and has no spaces";
@@ -152,8 +151,8 @@ impl Others<'_> {
 
     pub fn answer(
         &self,
-        state_dir: &StateDir,
         conn: &mut Connection,
+        run: &TicketRun<'_>,
         id: &str,
         text: &str,
         link: &str,
@@ -170,7 +169,8 @@ impl Others<'_> {
                 id: id.to_string(),
             })?;
         let title = one["parts"]["title"].as_str().unwrap_or(id).to_string();
-        let said = Answer { key, text: &text }.carried(state_dir, &format!("answer-{id}.md"))?;
+        let said =
+            Answer { key, text: &text }.carried(run.state_dir, &format!("answer-{id}.md"))?;
         let place = if link.is_empty() {
             String::new()
         } else {
@@ -183,11 +183,9 @@ impl Others<'_> {
         );
         let settles = one["decision"].as_str().map(String::from);
         one["answer"] = json!({"text": text, "link": link, "at": clock::stamp(now)});
-        let sent = Ticket::of(conn, key)
-            .tell(state_dir, conn, &told)
-            .map_err(|why| {
-                Error::Refused(format!("No session of PR Watch's took your answer: {why}"))
-            })?;
+        let sent = run.tell(conn, key, &told).map_err(|why| {
+            Error::Refused(format!("No session of PR Watch's took your answer: {why}"))
+        })?;
         Question::keep_all(conn, key, &all)?;
         let from = format!("{key}/{id}");
         let said = Decision {

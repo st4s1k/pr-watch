@@ -13,6 +13,7 @@ use crate::claims::Claims;
 use crate::event::StepEvent;
 use crate::order::Needs;
 use crate::ticket::Ticket;
+use crate::ticketrun::TicketRun;
 use crate::who::OnTicket;
 use crate::{prs::Pr, read};
 
@@ -127,7 +128,14 @@ impl Auto<'_> {
             .collect()
     }
 
-    fn plan(&self, reg: &Registry, conn: &mut Connection, data: &Value, now: i64) -> Vec<String> {
+    fn plan(
+        &self,
+        reg: &Registry,
+        conn: &mut Connection,
+        run: &TicketRun<'_>,
+        data: &Value,
+        now: i64,
+    ) -> Vec<String> {
         let rows = read::all(data);
         let steps = Ticket::with_steps(conn, &rows);
         let needs = Needs::of(conn, &rows);
@@ -149,14 +157,7 @@ impl Auto<'_> {
                     lines.extend(Ticket::of(conn, key).wait(conn, reg, now));
                 }
             } else if room > 0 && (!started_by_hand || self.idle(conn, key)) {
-                match Ticket::of(conn, key).start_by(
-                    self.state_dir,
-                    reg,
-                    conn,
-                    &Value::Null,
-                    Who::App,
-                    now,
-                ) {
+                match run.start_by(reg, conn, key, &Value::Null, Who::App, now) {
                     Ok(said) => {
                         room -= 1;
                         lines.push(format!("{key}: Plan by itself: {said}"));
@@ -171,7 +172,13 @@ impl Auto<'_> {
         lines
     }
 
-    fn build(&self, reg: &Registry, conn: &mut Connection, data: &Value, now: i64) -> Vec<String> {
+    fn build(
+        reg: &Registry,
+        conn: &mut Connection,
+        run: &TicketRun<'_>,
+        data: &Value,
+        now: i64,
+    ) -> Vec<String> {
         let mut lines = Vec::new();
         let mut ready: Vec<Ticket> = Ticket::with_steps(conn, &read::all(data))
             .into_values()
@@ -190,7 +197,7 @@ impl Auto<'_> {
                     Who::App,
                     now,
                 )
-                .and_then(|_| Ticket::of(conn, key).build_session(self.state_dir, conn));
+                .and_then(|_| run.build_session(conn, key));
             lines.push(match built {
                 Ok(said) => format!("{key}: Build by itself: {said}"),
                 Err(why) => format!("{key}: Build by itself did not build it: {why}"),
@@ -203,6 +210,7 @@ impl Auto<'_> {
         &self,
         reg: &Registry,
         conn: &mut Connection,
+        run: &TicketRun<'_>,
         data: &Value,
         now: i64,
     ) -> Vec<String> {
@@ -211,10 +219,10 @@ impl Auto<'_> {
         }
         let mut lines = Vec::new();
         if self.switch("auto_plan") {
-            lines.extend(self.plan(reg, conn, data, now));
+            lines.extend(self.plan(reg, conn, run, data, now));
         }
         if self.switch("auto_build") {
-            lines.extend(self.build(reg, conn, data, now));
+            lines.extend(Self::build(reg, conn, run, data, now));
         }
         for line in &lines {
             log::action(&format!("tickets: {line}"));

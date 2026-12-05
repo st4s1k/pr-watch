@@ -1082,6 +1082,70 @@ mod release_cut {
         );
         assert_eq!(place("/some/folder/repo.git"), None);
     }
+
+    #[test]
+    fn at_head_tags_passed_commit_and_merges_onto_moved_main() {
+        let w = World::new(CHANGES);
+        let passed = said(&git(&w.work, &["rev-parse", "HEAD"]));
+        let other = w.s.root().join("other");
+        git(
+            w.s.root(),
+            &[
+                "clone",
+                "-q",
+                w.remote.to_str().unwrap(),
+                other.to_str().unwrap(),
+            ],
+        );
+        fs::write(other.join("shipped.txt"), "later\n").unwrap();
+        let later_changes = CHANGES.replace(
+            "## 2026-01",
+            "### Later fix\n\n- **Fixed** Later.\n\n## 2026-01",
+        );
+        fs::write(other.join("CHANGELOG.md"), later_changes).unwrap();
+        git(&other, &["add", "."]);
+        git(&other, &["commit", "-q", "-m", "later shipped change"]);
+        git(&other, &["push", "-q", "origin", "main"]);
+        let later_sha = said(&git(&w.remote, &["rev-parse", "main"]));
+
+        let attrs = w.s.root().join("changelog.attributes");
+        fs::write(&attrs, "CHANGELOG.md merge=changelog\n").unwrap();
+        let driver = w.s.root().join("stub/changelog-merge");
+        program(
+            &driver,
+            "set -eu\nA=$2 B=$3\ntmp=$(mktemp)\n{\n  awk '/^## /{exit} {print}' \"$B\"\n  echo '## Unreleased'\n  echo ''\n  awk 'found && /^## /{exit} found{print} /^### Later fix$/{found=1; print}' \"$A\"\n  awk '/^## /{show=1} show{print}' \"$B\"\n} > \"$tmp\"\nmv \"$tmp\" \"$A\"\n",
+        );
+        let driver_cmd = format!("{} %O %A %B", driver.display());
+        let out = w.release_with(
+            &["v1.1.0", "--no-dmg", "--at-head"],
+            &[
+                ("GIT_CONFIG_COUNT", "2"),
+                ("GIT_CONFIG_KEY_0", "core.attributesFile"),
+                ("GIT_CONFIG_VALUE_0", attrs.to_str().unwrap()),
+                ("GIT_CONFIG_KEY_1", "merge.changelog.driver"),
+                ("GIT_CONFIG_VALUE_1", &driver_cmd),
+            ],
+        );
+        let log = printed(&out);
+        assert!(out.status.success(), "{log}");
+        assert_eq!(said(&git(&w.remote, &["rev-parse", "main^1"])), later_sha);
+        assert_eq!(
+            said(&git(&w.remote, &["rev-parse", "main^2"])),
+            said(&git(&w.remote, &["rev-parse", "v1.1.0^{commit}"]))
+        );
+        assert_eq!(said(&git(&w.remote, &["rev-parse", "v1.1.0^"])), passed);
+        git(
+            &w.remote,
+            &["merge-base", "--is-ancestor", "v1.1.0", "main"],
+        );
+        let index = said(&git(&w.remote, &["show", "main:CHANGELOG.md"]));
+        assert!(
+            index.contains("## Unreleased")
+                && index.contains("### Later fix")
+                && index.contains("[v1.1.0](changelog/v1.1.0.md)"),
+            "{index}"
+        );
+    }
 }
 
 mod updates_error_words {

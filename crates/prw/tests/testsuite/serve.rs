@@ -3114,6 +3114,7 @@ mod json_answers {
         "/api/tickets/mine",
         "/api/tickets/question",
         "/api/tickets/read",
+        "/api/tickets/steps",
         "/api/tickets/stop",
         "/api/tickets/unclaim",
         "/api/ui",

@@ -14,6 +14,7 @@ use prw_core::table::Registry;
 use serde_json::Value;
 
 use crate::standing::Slot;
+use crate::steps::Steps;
 use crate::ticketrun::TicketRun;
 use crate::{
     Answer, AutoFix, Claims, CommentSeen, Dialog, Error, Moves, MySession, Others, Round,
@@ -132,6 +133,15 @@ impl Press<'_> {
             TicketButton::CommentSeen(key) => CommentSeen { reg, key, now }
                 .press(conn)
                 .map(|()| String::new()),
+            TicketButton::Steps { key, does, step } => match does {
+                "tick" | "untick" => {
+                    Steps::tick(conn, key, step, does == "tick").map(|()| String::new())
+                }
+                "give" => Steps::give(&claims, reg, conn, key, step, now),
+                other => Err(Error::Refused(format!(
+                    "{other} is no step press: tick, untick or give"
+                ))),
+            },
             TicketButton::Question {
                 key,
                 id,

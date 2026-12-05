@@ -13,7 +13,8 @@ fn pressed(w: &mut World, word: &str) -> Said {
         let press = Press::of(state_dir, sessions, programs, &link, &notifier);
         match word {
             "pause" => press.pause(ctx, &pr),
-            "resume" => press.resume(ctx, &pr),
+            "resume" => press.resume(ctx, &pr, false),
+            "resume-force" => press.resume(ctx, &pr, true),
             "stop" => press.stop(ctx, &pr),
             "close" => press.close(ctx, &pr),
             "now" => press.now(ctx, &pr),
@@ -209,4 +210,410 @@ fn a_pr_held_by_its_fix_session_waits_and_asks_nothing_while_a_worker_is_free() 
         "orders #301: queued, waits for orders-301-fix to close"
     );
     assert_eq!(state(&mut w).as_deref(), Some("queued"));
+}
+
+fn setup_stopped(w: &mut World) {
+    std::env::set_var("CLAUDE_CONFIG_DIR", w.dir.join("claude"));
+    let folder = w.state_dir().join("jobs").join(ID);
+    std::fs::create_dir_all(&folder).unwrap();
+    let real = std::fs::canonicalize(&folder).unwrap_or(folder);
+    let mangled: String = real
+        .to_string_lossy()
+        .chars()
+        .map(|sign| {
+            if sign.is_ascii_alphanumeric() {
+                sign
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    let project = w.dir.join("claude/projects").join(mangled);
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::write(project.join("claude-abc.jsonl"), "{}\n").unwrap();
+    w.watched();
+    w.running(ID);
+    w.live(ID, Kind::Review, "idle", NOW - 900);
+    w.conn
+        .execute(
+            &format!("UPDATE sessions SET claude = 'claude-abc' WHERE id = '{ID}'"),
+            [],
+        )
+        .unwrap();
+    Settings::put(
+        &w.state_dir(),
+        &["auto_review", "at_once", "prs"],
+        serde_json::json!(2),
+    )
+    .unwrap();
+    w.gone_on_end();
+    w.ends(ID, 1);
+    let stopped = pressed(w, "stop");
+    assert!(stopped.ok, "{}", stopped.message);
+}
+
+#[test]
+fn resume_after_stop_on_same_head_resumes_the_stopped_conversation() {
+    let mut w = World::new("resume-stopped-same");
+    setup_stopped(&mut w);
+    w.sessions
+        .expect_start()
+        .withf(|id, _, _, command| {
+            id == ID
+                && command
+                    .windows(2)
+                    .any(|pair| pair == ["--resume", "claude-abc"])
+        })
+        .times(1)
+        .returning(|_, _, _, _| Ok(()));
+    let said = pressed(&mut w, "resume");
+    assert!(said.ok, "{}", said.message);
+    assert!(
+        said.message.ends_with(": resumed in the same conversation"),
+        "{}",
+        said.message
+    );
+    assert_eq!(state(&mut w).as_deref(), Some("running"));
+    assert!(keep::Keep::on(&w.conn)
+        .note_get(REVIEW_STOPPED, KEY)
+        .unwrap()
+        .is_none());
+}
+
+#[test]
+fn resume_after_stop_on_moved_head_starts_a_fresh_pass() {
+    let mut w = World::new("resume-stopped-moved");
+    setup_stopped(&mut w);
+    w.picture(&Picture {
+        key: KEY.into(),
+        head: "def456".into(),
+        ..Picture::default()
+    });
+    w.sessions
+        .expect_start()
+        .withf(|_, _, _, command| !command.iter().any(|arg| arg == "--resume"))
+        .times(1)
+        .returning(|_, _, _, _| Ok(()));
+    let said = pressed(&mut w, "resume");
+    assert!(said.ok, "{}", said.message);
+    assert!(
+        said.message.ends_with(": head moved, started a new pass"),
+        "{}",
+        said.message
+    );
+    assert_eq!(state(&mut w).as_deref(), Some("running"));
+}
+
+#[test]
+fn resume_after_stop_asks_when_claimed_and_goes_on_with_force() {
+    let mut w = World::new("resume-stopped-claimed");
+    setup_stopped(&mut w);
+    keep::Keep::on(&w.conn)
+        .note_put(
+            "review-claim",
+            KEY,
+            &serde_json::to_string(&crate::claim::Claim::new(
+                "orders-301-other",
+                "abc123",
+                "ben",
+                NOW,
+            ))
+            .unwrap(),
+        )
+        .unwrap();
+    let blocked = pressed(&mut w, "resume");
+    assert!(!blocked.ok, "{}", blocked.message);
+    assert_eq!(blocked.extra["ask"]["yes"], "Resume anyway");
+    w.sessions
+        .expect_start()
+        .withf(|id, _, _, command| {
+            id == ID
+                && command
+                    .windows(2)
+                    .any(|pair| pair == ["--resume", "claude-abc"])
+        })
+        .times(1)
+        .returning(|_, _, _, _| Ok(()));
+    let forced = pressed(&mut w, "resume-force");
+    assert!(forced.ok, "{}", forced.message);
+    assert!(
+        forced
+            .message
+            .ends_with(": resumed in the same conversation"),
+        "{}",
+        forced.message
+    );
+}
+
+#[test]
+fn resume_when_no_worker_is_free_resumes_the_same_conversation_once_a_worker_frees() {
+    let mut w = World::new("resume-stopped-busy");
+    setup_stopped(&mut w);
+    Settings::put(
+        &w.state_dir(),
+        &["auto_review", "at_once", "prs"],
+        serde_json::json!(1),
+    )
+    .unwrap();
+    w.picture(&Picture {
+        key: "orders#302".into(),
+        head: "bbb222".into(),
+        ..Picture::default()
+    });
+    for (event, by) in [("seen_draft", "check"), ("new_head", "app")] {
+        prw_core::door::Call {
+            tbl: "pr",
+            key: "orders#302",
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut w.conn, &w.reg, NOW)
+        .unwrap();
+    }
+    w.ctx(|_, _, _, ctx| {
+        let pass = ReviewPass::of("orders#302");
+        pass.queue(ctx).unwrap();
+        pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
+        pass.started(ctx, "orders-302-review", false).unwrap();
+    });
+    let other = Record {
+        id: "orders-302-review".into(),
+        kind: Kind::Review,
+        pr: "orders#302".into(),
+        host: "orders-302-review".into(),
+        since: NOW - 300,
+        began: NOW - 300,
+        state: "working".into(),
+        ..Record::default()
+    };
+    Record::claim(&mut w.conn, &other, false).unwrap();
+
+    let queued = pressed(&mut w, "resume");
+    assert!(queued.ok, "{}", queued.message);
+    assert_eq!(state(&mut w).as_deref(), Some("queued"));
+
+    w.ctx(|_, _, _, ctx| {
+        ReviewPass::of("orders#302")
+            .advance(ctx, PassEvent::Stop, Who::You)
+            .unwrap();
+    });
+    w.conn
+        .execute(
+            "UPDATE sessions SET state = 'ended' WHERE id = 'orders-302-review'",
+            [],
+        )
+        .unwrap();
+
+    w.sessions
+        .expect_start()
+        .withf(|id, _, _, command| {
+            id == ID
+                && command
+                    .windows(2)
+                    .any(|pair| pair == ["--resume", "claude-abc"])
+        })
+        .times(1)
+        .returning(|_, _, _, _| Ok(()));
+    let (link, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+    w.ctx(|state_dir, sessions, programs, ctx| {
+        Start::of(state_dir, sessions, programs, &link, &notifier)
+            .next(ctx)
+            .unwrap();
+    });
+    assert_eq!(state(&mut w).as_deref(), Some("running"));
+}
+
+#[test]
+fn resume_when_queued_and_head_moves_starts_a_fresh_pass() {
+    let mut w = World::new("resume-stopped-busy-moved");
+    setup_stopped(&mut w);
+    Settings::put(
+        &w.state_dir(),
+        &["auto_review", "at_once", "prs"],
+        serde_json::json!(1),
+    )
+    .unwrap();
+    w.picture(&Picture {
+        key: "orders#302".into(),
+        head: "bbb222".into(),
+        ..Picture::default()
+    });
+    for (event, by) in [("seen_draft", "check"), ("new_head", "app")] {
+        prw_core::door::Call {
+            tbl: "pr",
+            key: "orders#302",
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut w.conn, &w.reg, NOW)
+        .unwrap();
+    }
+    w.ctx(|_, _, _, ctx| {
+        let pass = ReviewPass::of("orders#302");
+        pass.queue(ctx).unwrap();
+        pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
+        pass.started(ctx, "orders-302-review", false).unwrap();
+    });
+    let other = Record {
+        id: "orders-302-review".into(),
+        kind: Kind::Review,
+        pr: "orders#302".into(),
+        host: "orders-302-review".into(),
+        since: NOW - 300,
+        began: NOW - 300,
+        state: "working".into(),
+        ..Record::default()
+    };
+    Record::claim(&mut w.conn, &other, false).unwrap();
+
+    let queued = pressed(&mut w, "resume");
+    assert!(queued.ok, "{}", queued.message);
+
+    w.ctx(|_, _, _, ctx| {
+        ReviewPass::of("orders#302")
+            .advance(ctx, PassEvent::Stop, Who::You)
+            .unwrap();
+    });
+    w.conn
+        .execute(
+            "UPDATE sessions SET state = 'ended' WHERE id = 'orders-302-review'",
+            [],
+        )
+        .unwrap();
+    w.picture(&Picture {
+        key: KEY.into(),
+        head: "def456".into(),
+        ..Picture::default()
+    });
+
+    w.sessions
+        .expect_start()
+        .withf(|_, _, _, command| !command.iter().any(|arg| arg == "--resume"))
+        .times(1)
+        .returning(|_, _, _, _| Ok(()));
+    let (link, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+    w.ctx(|state_dir, sessions, programs, ctx| {
+        Start::of(state_dir, sessions, programs, &link, &notifier)
+            .next(ctx)
+            .unwrap();
+    });
+    assert_eq!(state(&mut w).as_deref(), Some("running"));
+}
+
+#[test]
+fn a_failed_resume_restores_stopped_note_and_rolls_back_pass_to_ended() {
+    let mut w = World::new("resume-stopped-err");
+    setup_stopped(&mut w);
+    w.sessions
+        .expect_start()
+        .times(1)
+        .returning(|_, _, _, _| Err(prw_core::session::StartError::EndedAtOnce("boom".into())));
+    let failed = pressed(&mut w, "resume");
+    assert!(!failed.ok, "{}", failed.message);
+    assert_eq!(state(&mut w).as_deref(), Some("ended"));
+    assert!(keep::Keep::on(&w.conn)
+        .note_get(REVIEW_STOPPED, KEY)
+        .unwrap()
+        .is_some());
+
+    let mut w = World::new("resume-stopped-none");
+    setup_stopped(&mut w);
+    w.sessions = prw_core::sessions::MockSessions::new();
+    w.live("orders-301-fix", Kind::Fix, "working", NOW - 30);
+    w.sessions
+        .expect_info()
+        .returning(|_| Ok(serde_json::json!({"attached": true})));
+    let blocked = pressed(&mut w, "resume");
+    assert!(!blocked.ok, "{}", blocked.message);
+    assert_eq!(state(&mut w).as_deref(), Some("ended"));
+    assert!(keep::Keep::on(&w.conn)
+        .note_get(REVIEW_STOPPED, KEY)
+        .unwrap()
+        .is_some());
+}
+
+#[test]
+fn resume_after_stop_asks_only_for_active_teammate_github_lock() {
+    let mut w = World::new("resume-stopped-dismissed-lock");
+    setup_stopped(&mut w);
+    w.picture(&Picture {
+        key: KEY.into(),
+        head: "abc123".into(),
+        reviews: vec![
+            prw_pr::picture::Review {
+                by: "alice".into(),
+                state: "DISMISSED".into(),
+                mine: false,
+                lock: Some(prw_pr::lockline::Lock {
+                    step: 2,
+                    of: 6,
+                    name: "Ticket".into(),
+                }),
+                ..prw_pr::picture::Review::default()
+            },
+            prw_pr::picture::Review {
+                by: "bob".into(),
+                state: "APPROVED".into(),
+                mine: false,
+                lock: Some(prw_pr::lockline::Lock {
+                    step: 6,
+                    of: 6,
+                    name: "Verdict".into(),
+                }),
+                ..prw_pr::picture::Review::default()
+            },
+        ],
+        ..Picture::default()
+    });
+    w.sessions
+        .expect_start()
+        .withf(|_, _, _, command| {
+            command
+                .windows(2)
+                .any(|pair| pair == ["--resume", "claude-abc"])
+        })
+        .times(1)
+        .returning(|_, _, _, _| Ok(()));
+    let said = pressed(&mut w, "resume");
+    assert!(said.ok, "{}", said.message);
+
+    let mut w = World::new("resume-stopped-active-lock");
+    setup_stopped(&mut w);
+    w.picture(&Picture {
+        key: KEY.into(),
+        head: "abc123".into(),
+        reviews: vec![prw_pr::picture::Review {
+            by: "alice".into(),
+            state: "CHANGES_REQUESTED".into(),
+            mine: false,
+            lock: Some(prw_pr::lockline::Lock {
+                step: 2,
+                of: 6,
+                name: "Ticket".into(),
+            }),
+            ..prw_pr::picture::Review::default()
+        }],
+        ..Picture::default()
+    });
+    let blocked = pressed(&mut w, "resume");
+    assert!(!blocked.ok, "{}", blocked.message);
+    assert!(blocked.message.contains("alice"), "{}", blocked.message);
+    assert_eq!(blocked.extra["ask"]["yes"], "Resume anyway");
+    w.sessions
+        .expect_start()
+        .withf(|_, _, _, command| {
+            command
+                .windows(2)
+                .any(|pair| pair == ["--resume", "claude-abc"])
+        })
+        .times(1)
+        .returning(|_, _, _, _| Ok(()));
+    let forced = pressed(&mut w, "resume-force");
+    assert!(forced.ok, "{}", forced.message);
 }

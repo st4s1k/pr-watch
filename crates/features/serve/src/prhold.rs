@@ -14,13 +14,14 @@ use prw_sessions::end::End;
 use prw_sessions::record::Record;
 use prw_tickets::TicketRun;
 
+use crate::error::Hold;
 use crate::parts::ServeParts;
 
 pub trait PrStarters {
-    fn fix(&self, ctx: &mut Ctx, key: &str) -> Result<String, String>;
-    fn conflicts(&self, ctx: &mut Ctx, key: &str) -> Result<String, String>;
-    fn checks(&self, ctx: &mut Ctx, key: &str) -> Result<String, String>;
-    fn rework(&self, ctx: &mut Ctx, key: &str) -> Result<String, String>;
+    fn fix(&self, ctx: &mut Ctx, key: &str) -> Result<String, Hold>;
+    fn conflicts(&self, ctx: &mut Ctx, key: &str) -> Result<String, Hold>;
+    fn checks(&self, ctx: &mut Ctx, key: &str) -> Result<String, Hold>;
+    fn rework(&self, ctx: &mut Ctx, key: &str) -> Result<String, Hold>;
 }
 
 pub struct LiveStarters<'a> {
@@ -29,35 +30,35 @@ pub struct LiveStarters<'a> {
 }
 
 impl PrStarters for LiveStarters<'_> {
-    fn fix(&self, ctx: &mut Ctx, key: &str) -> Result<String, String> {
+    fn fix(&self, ctx: &mut Ctx, key: &str) -> Result<String, Hold> {
         let Some(picture) = keep::Keep::on(ctx.conn)
             .picture(PR, key)
-            .map_err(|err| err.line)?
+            .map_err(|err| Hold::Failed(err.line))?
             .and_then(|facts| serde_json::from_str::<Picture>(&facts).ok())
         else {
-            return Err(format!("{key}: no PR picture kept"));
+            return Err(Hold::Failed(format!("{key}: no PR picture kept")));
         };
-        let open = Open::read(ctx, key, &picture).map_err(|err| err.line)?;
+        let open = Open::read(ctx, key, &picture).map_err(|err| Hold::Failed(err.line))?;
         let jira = self.parts.jira().ok();
         let fixes = self
             .parts
             .fixes(self.state_dir, jira.as_deref())
-            .map_err(str::to_string)?;
-        Act::start(ctx, fixes, key, &picture, &open).map_err(|err| err.to_string())
+            .map_err(|err| Hold::Failed(err.to_string()))?;
+        Act::start(ctx, fixes, key, &picture, &open).map_err(|err| Hold::Failed(err.to_string()))
     }
 
-    fn conflicts(&self, ctx: &mut Ctx, key: &str) -> Result<String, String> {
+    fn conflicts(&self, ctx: &mut Ctx, key: &str) -> Result<String, Hold> {
         let jira = self.parts.jira().ok();
         let rebases = self
             .parts
             .rebases(self.state_dir, jira.as_deref())
-            .map_err(str::to_string)?;
+            .map_err(|err| Hold::Failed(err.to_string()))?;
         ConflictJob::of(rebases)
             .start(ctx, key)
-            .map_err(|err| err.to_string())
+            .map_err(|err| Hold::Failed(err.to_string()))
     }
 
-    fn checks(&self, ctx: &mut Ctx, key: &str) -> Result<String, String> {
+    fn checks(&self, ctx: &mut Ctx, key: &str) -> Result<String, Hold> {
         let jira = self.parts.jira().ok();
         let check_parts = CheckParts {
             git: self.parts.git(),
@@ -70,13 +71,13 @@ impl PrStarters for LiveStarters<'_> {
         };
         match (CheckSession { key }).begin(ctx, &check_parts) {
             Ok(Some(Ok(message))) => Ok(message),
-            Ok(Some(Err(why))) => Err(why),
+            Ok(Some(Err(why))) => Err(Hold::Failed(why)),
             Ok(None) => Ok(format!("{key}: check session already running")),
-            Err(err) => Err(err.line),
+            Err(err) => Err(Hold::Failed(err.line)),
         }
     }
 
-    fn rework(&self, ctx: &mut Ctx, key: &str) -> Result<String, String> {
+    fn rework(&self, ctx: &mut Ctx, key: &str) -> Result<String, Hold> {
         let jira = self.parts.jira().ok();
         let run = TicketRun {
             state_dir: self.state_dir,
@@ -89,7 +90,8 @@ impl PrStarters for LiveStarters<'_> {
             branches: self.parts.branches(),
             reads: self.parts.reads(),
         };
-        run.resume_rework(ctx, key).map_err(|err| err.to_string())
+        run.resume_rework(ctx, key)
+            .map_err(|err| Hold::Failed(err.to_string()))
     }
 }
 
@@ -192,7 +194,7 @@ impl PrHold {
             Pr::ConflictsWithMain => starters.conflicts(ctx, key),
             Pr::CheckFailing => starters.checks(ctx, key),
             Pr::Reworking => starters.rework(ctx, key),
-            other => Err(format!("{key}: cannot resume {}", other.id())),
+            other => Err(Hold::Failed(format!("{key}: cannot resume {}", other.id()))),
         };
         match started {
             Ok(message) => {
@@ -205,7 +207,7 @@ impl PrHold {
                 if let Ok(Some(moved)) = PullRequest::read(ctx, key) {
                     let _ = moved.stop(ctx);
                 }
-                (false, why)
+                (false, why.to_string())
             }
         }
     }

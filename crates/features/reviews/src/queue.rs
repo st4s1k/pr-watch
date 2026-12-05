@@ -25,6 +25,8 @@ pub struct Entry {
     pub retry: bool,
     pub short: bool,
     pub head: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub resume_head: String,
     pub said: String,
     pub event_at: i64,
     pub mine: bool,

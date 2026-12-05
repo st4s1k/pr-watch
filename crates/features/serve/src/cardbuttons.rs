@@ -164,7 +164,7 @@ impl CardButtons {
             ReviewButton::Stop(pr) => press.stop(ctx, &pr),
             ReviewButton::Close(pr) => press.close(ctx, &pr),
             ReviewButton::Pause(pr) => press.pause(ctx, &pr),
-            ReviewButton::Resume(pr) => press.resume(ctx, &pr),
+            ReviewButton::Resume { pr, force } => press.resume(ctx, &pr, force),
             ReviewButton::Busy { pr, how, always } => press.busy(ctx, &pr, how, always),
             ReviewButton::Order { keys, reset, moved } => press.order(ctx, &keys, reset, moved),
             ReviewButton::AtOnce { queue, n, ack } => press.at_once(ctx, queue, n, ack),

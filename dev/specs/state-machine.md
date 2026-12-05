@@ -172,6 +172,9 @@ The maintainer, 2026-10-20: "I wanna be able to open a chat with the ticket sess
   the check session's call leaves once no required check is red or running at the head, to where the picture says (app).
 - Nothing waits forever: each state that waits for you (Plan ready, Stopped, Asks you, Not yours, Waits for GitHub,
   Your call, Held, Merge refused) reminds once after 4 hours (a setting), on the card and the phone.
+- PR Stopped (owner You, no limit, 4 hour reminder): Stop by you moves Fixing, Conflicts with main, Check failing, or
+  Reworking to Stopped and keeps its checkout, stopped rebase, and unsaved files. Only Merged or Closed leaves Stopped by
+  itself. Resume by you returns to the state it left and starts that session again in the same conversation.
 - Finishing waits for every PR of the ticket merged. A closed, unmerged PR: Over, the next subtask starts.
 - A Jira move with no way (2026-11-30): Moving in Jira goes to Your call (`no_way`, check), and the row names the
   status and the moves Jira offers. It leaves to Done when Jira is at or past the target (`in_jira`, check) or you

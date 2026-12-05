@@ -213,7 +213,8 @@ impl<'a> Shown<'a> {
         let extra = json!({
             "turn": word, "reason": turn.reason(word), "waitingForReview": turn.base() == "me", "lock": null,
             "liveLock": card.review.lock_live || turn.lock().is_some(), "readyAt": card.review.ready_at(&pic.head), "level": card.level, "levelWhy": card.level_why,
-            "approvalDropped": dropped, "quiet": turn.quiet_by_hand(), "base": pic.base, "defaultBranch": pic.main,
+            "approvalDropped": dropped, "stopped": card.review.stopped.as_ref().filter(|_| card.review.pass_state.as_ref().is_none_or(|(s, _)| s == "ended")),
+            "quiet": turn.quiet_by_hand(), "base": pic.base, "defaultBranch": pic.main,
         });
         card_json
             .as_object_mut()

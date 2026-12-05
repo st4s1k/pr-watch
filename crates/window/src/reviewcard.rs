@@ -119,6 +119,7 @@ impl ReviewCardView<'_> {
         let (card, row) = (self.card, self.row);
         let words = card.approve.is_some()
             || card.go.is_some()
+            || card.resume.is_some()
             || InPlace::of(self.pending, &self.now()).words().is_some()
             || self.busy().words().is_some()
             || card.quiet.is_some()
@@ -145,6 +146,7 @@ impl ReviewCardView<'_> {
                     *go = Some(ReviewsGo::Card(action));
                 }
             }
+            self.review_resume(ui, go);
             self.review_now(ui, go);
             self.busy().reason(ui);
             if let Some(quiet) = &card.quiet {
@@ -182,6 +184,27 @@ impl ReviewCardView<'_> {
                 }
             }
         });
+    }
+
+    fn review_resume(&self, ui: &mut Ui, go: &mut Option<ReviewsGo>) {
+        let Some(press) = &self.card.resume else {
+            return;
+        };
+        let action = CardAction::ReviewResume {
+            key: self.row.key.clone(),
+            repo: self.row.repo.clone(),
+            number: self.row.number,
+            force: false,
+        };
+        let place = InPlace::of(self.pending, &action);
+        let pressed = !place.draw(ui)
+            && widgets::link(ui, &press.words, false)
+                .on_hover_text(&press.tip)
+                .clicked();
+        place.reason(ui);
+        if pressed {
+            *go = Some(ReviewsGo::Card(action));
+        }
     }
 
     fn review_now(&self, ui: &mut Ui, go: &mut Option<ReviewsGo>) {

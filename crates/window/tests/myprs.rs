@@ -244,6 +244,7 @@ impl Prw for FakePrw {
                 | CardAction::Busy { .. }
                 | CardAction::HeldMine { .. }
                 | CardAction::ReviewNow { .. }
+                | CardAction::ReviewResume { .. }
                 | CardAction::Session { .. }
                 | CardAction::Mine { .. }
                 | CardAction::RepoAutoReview { .. }

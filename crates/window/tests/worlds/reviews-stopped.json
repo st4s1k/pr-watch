@@ -1,0 +1,44 @@
+{
+  "band": {
+    "bands": [
+      {
+        "name": "me",
+        "title": "Your turn",
+        "count": 1,
+        "said": "",
+        "empty": "Nothing needs you right now",
+        "folded": false,
+        "closed": false,
+        "rows": [
+          {
+            "key": "api#212",
+            "repo": "api",
+            "number": 212,
+            "title": "Void a market once its bets settle",
+            "url": "https://github.com/acme/api/pull/212",
+            "author": "lena",
+            "authorName": "Lena Kim",
+            "lines": 142,
+            "mark": "you",
+            "words": "Stopped",
+            "tone": "",
+            "at": "2026-11-23T14:20:00Z",
+            "old": false,
+            "checks": "green",
+            "card": {
+              "pills": [],
+              "more": null,
+              "notes": "stopped before its verdict · head unchanged",
+              "line": [],
+              "session": [],
+              "gone": "",
+              "approve": null,
+              "run": null,
+              "resume": {"do": "review-resume", "words": "Resume", "tip": "Resume in the same conversation while this head is unchanged"}
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,7 +1,8 @@
 use prw_dev::control::Tmux;
+use prw_dev::watchdog::health::Health as _;
+use prw_dev::watchdog::state::WatchState as _;
 use prw_dev::watchdog::watch::Watch;
 use prw_dev::watchdog::world::Real;
-use prw_dev::watchdog::WatchWorld;
 use serde_json::{json, Value};
 use std::cell::RefCell;
 use std::fs;
@@ -76,7 +77,7 @@ fn the_marks_land_in_the_lanes_files_by_their_ids_and_the_lanes_seen_running_in_
     let calls = Rc::new(RefCell::new(vec![]));
     let mut w = Real::with(&tools, Box::new(AllUp(Rc::clone(&calls))));
     (w.ps, w.panes) = (Vec::new, Vec::new);
-    Watch::first_marks(&mut w);
+    Watch::new(&w, &w, &w, &w, &w).first_marks();
     assert_eq!(
         json(&state.join("lane-app.json"))["seen"],
         "2026-11-12 10:00 start: A feature.\n"
@@ -95,7 +96,10 @@ fn the_marks_land_in_the_lanes_files_by_their_ids_and_the_lanes_seen_running_in_
         "0\n",
         "a lane with no line yet"
     );
-    assert!(!Watch::look_once(&mut w), "nothing is wrong");
+    assert!(
+        !Watch::new(&w, &w, &w, &w, &w).look_once(),
+        "nothing is wrong"
+    );
     assert_eq!(
         fs::read_to_string(state.join(".watchdog-up")).unwrap(),
         "pr-watch-tests\npr-watch-errors\npr-watch-health\n",
@@ -152,7 +156,7 @@ fn script(path: &Path, body: &str) {
 
 #[test]
 fn the_prw_reads_pass_their_words_and_give_their_json_and_a_failing_prw_is_a_reason() {
-    let (dir, mut w) = at_home("prw");
+    let (dir, w) = at_home("prw");
     assert_eq!(
         w.tables().map_err(|e| e.to_string()),
         Err("prw is not found".to_string())
@@ -199,7 +203,7 @@ fn the_prw_reads_pass_their_words_and_give_their_json_and_a_failing_prw_is_a_rea
 
 #[test]
 fn checks_are_manual_when_the_apps_settings_say_check_interval_0() {
-    let (dir, mut w) = at_home("manual");
+    let (dir, w) = at_home("manual");
     let app = dir.join("Library/Application Support/PR Watch");
     fs::create_dir_all(&app).unwrap();
     assert!(!w.manual_checks(), "no settings");
@@ -220,7 +224,7 @@ fn a_mark_or_a_state_file_that_cannot_be_kept_ends_the_look_before_any_doctor() 
     let dir = temp("unkept");
     fs::create_dir_all(dir.join("dev")).unwrap();
     fs::write(dir.join("dev/state"), "no folder").unwrap();
-    let mut w = Real::with(&dir.join("dev"), Box::new(AllUp(Rc::default())));
+    let w = Real::with(&dir.join("dev"), Box::new(AllUp(Rc::default())));
     let failed = |run: &mut dyn FnMut()| {
         catch_unwind(AssertUnwindSafe(run))
             .err()

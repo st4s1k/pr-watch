@@ -1,5 +1,7 @@
+use super::clock::Clock;
 use super::flowlook::EVERY;
-use super::WatchWorld;
+use super::health::Health;
+use super::state::WatchState;
 use crate::cmds::files::pretty;
 use crate::control::health::Problem;
 use crate::Error;
@@ -48,8 +50,8 @@ impl HealthLook {
         }
     }
 
-    fn save(&self, w: &mut dyn WatchWorld) {
-        w.write(
+    fn save(&self, state: &dyn WatchState) {
+        state.write(
             FILE,
             &format!(
                 "{}\n",
@@ -133,21 +135,24 @@ impl HealthLook {
             .collect())
     }
 
-    pub fn run(w: &mut dyn WatchWorld) {
-        let saved = HealthLook::of(&w.read(FILE));
-        let at = w.seconds();
+    pub fn run(clock: &dyn Clock, state: &dyn WatchState, health: &dyn Health) {
+        let saved = HealthLook::of(&state.read(FILE));
+        let at = clock.seconds();
         if at - saved.at < EVERY {
             return;
         }
         let stamp = HealthLook::stamp(Timestamp::from_second(at).unwrap_or_default());
-        let mut problems = HealthLook::dev_lines(&w.dev_problems());
+        let mut problems = HealthLook::dev_lines(&health.dev_problems());
         let mut failed = String::new();
-        match w.app_health().and_then(|json| HealthLook::app_lines(&json)) {
+        match health
+            .app_health()
+            .and_then(|json| HealthLook::app_lines(&json))
+        {
             Ok(lines) => problems.extend(lines),
             Err(why) => {
                 failed = why.to_string();
                 if failed != saved.failed {
-                    w.say(&format!("watchdog: health: {failed}"));
+                    state.say(&format!("watchdog: health: {failed}"));
                 }
                 problems.extend(saved.problems.iter().filter(|p| p.source == "App").cloned());
             }
@@ -168,6 +173,6 @@ impl HealthLook {
             failed,
             problems,
         }
-        .save(w);
+        .save(state);
     }
 }

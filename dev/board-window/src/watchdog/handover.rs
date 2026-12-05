@@ -1,4 +1,5 @@
-use super::WatchWorld;
+use super::sessions::Sessions;
+use super::state::WatchState;
 use std::path::Path;
 
 pub const HANDOVER_SESSION: &str = "pr-watch-dev-handover";
@@ -68,31 +69,31 @@ impl Handover {
         format!("cd {quoted_clone} && PRW_DEV_CHAT=1 {cli}")
     }
 
-    pub fn look(w: &mut dyn WatchWorld) {
+    pub fn look(state: &dyn WatchState, sessions: &dyn Sessions) {
         let Some(target) = Self::decide(
-            w.away_mode(),
-            w.has(HANDOVER_SESSION),
-            w.dev_chat_provider(),
+            sessions.away_mode(),
+            sessions.has(HANDOVER_SESSION),
+            sessions.dev_chat_provider(),
             Room {
-                claude: w.claude_has_room(),
-                agy: w.agy_has_room(),
+                claude: sessions.claude_has_room(),
+                agy: sessions.agy_has_room(),
             },
         ) else {
             return;
         };
-        let topic = w.read_topic("handover-agy");
+        let topic = state.read_topic("handover-agy");
         let prompt = Self::prompt(&topic);
-        let tools = w.tools();
+        let tools = state.tools();
         let clone = Path::new(&tools)
             .parent()
             .unwrap_or_else(|| Path::new(&tools));
         let cmd = Self::command(clone, target, &prompt);
-        w.start(HANDOVER_SESSION, &cmd);
+        sessions.start(HANDOVER_SESSION, &cmd);
         let label = match target {
             Provider::Agy => "agy",
             Provider::Claude => "claude",
         };
-        w.say(&format!("watchdog: started {HANDOVER_SESSION} on {label}"));
+        state.say(&format!("watchdog: started {HANDOVER_SESSION} on {label}"));
     }
 }
 

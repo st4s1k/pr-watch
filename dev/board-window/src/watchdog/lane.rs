@@ -1,4 +1,5 @@
-use super::WatchWorld;
+use super::sessions::Sessions;
+use super::state::WatchState;
 use crate::control::holds::ALL;
 use crate::control::id_of;
 use crate::control::runners::LoopSessions;
@@ -73,8 +74,8 @@ impl Lane {
             .map_or(&[], |(_, lines)| lines.as_slice())
     }
 
-    pub(crate) fn seen(&self, w: &mut dyn WatchWorld, lines: &[String]) -> usize {
-        let mark = w.lane_mark(self.key, "seen");
+    pub(crate) fn seen(&self, state: &dyn WatchState, lines: &[String]) -> usize {
+        let mark = state.lane_mark(self.key, "seen");
         let saved = mark.strip_suffix('\n').unwrap_or(&mark);
         if saved.bytes().all(|b| b.is_ascii_digit()) {
             return saved.parse().unwrap_or(0);
@@ -85,16 +86,16 @@ impl Lane {
             .map_or(lines.len(), |at| at + 1)
     }
 
-    pub(crate) fn mark(&self, w: &mut dyn WatchWorld, lines: &[String], upto: usize) {
+    pub(crate) fn mark(&self, state: &dyn WatchState, lines: &[String], upto: usize) {
         let last = upto
             .checked_sub(1)
             .and_then(|at| lines.get(at))
             .map_or("0", String::as_str);
-        w.set_lane_mark(self.key, "seen", last);
+        state.set_lane_mark(self.key, "seen", last);
     }
 
-    pub(crate) fn paused_by_you(&self, w: &mut dyn WatchWorld) -> bool {
-        let paused = w.holds().paused;
+    pub(crate) fn paused_by_you(&self, state: &dyn WatchState) -> bool {
+        let paused = state.holds().paused;
         self.left_to_you(
             paused.contains_key(ALL),
             self.pause
@@ -102,21 +103,26 @@ impl Lane {
         )
     }
 
-    pub(crate) fn start(&self, w: &mut dyn WatchWorld, first: &str) {
+    pub(crate) fn start(&self, sessions: &dyn Sessions, first: &str) {
         if self.runner {
-            w.start_runner(self.tmux, first);
+            sessions.start_runner(self.tmux, first);
         } else {
-            w.start_loop(self.tmux);
+            sessions.start_loop(self.tmux);
         }
     }
 
-    pub(crate) fn restart(&self, w: &mut dyn WatchWorld, first: &str) {
+    pub(crate) fn restart(&self, state: &dyn WatchState, sessions: &dyn Sessions, first: &str) {
         let id = LoopSessions::key_of(self.tmux);
-        let kept = w.holds().stopped.get(id).cloned().filter(|_| self.runner);
-        w.kill(self.tmux);
-        self.start(w, first);
+        let kept = state
+            .holds()
+            .stopped
+            .get(id)
+            .cloned()
+            .filter(|_| self.runner);
+        sessions.kill(self.tmux);
+        self.start(sessions, first);
         if let Some(stop) = kept {
-            w.keep_stop(id, &stop);
+            state.keep_stop(id, &stop);
         }
     }
 

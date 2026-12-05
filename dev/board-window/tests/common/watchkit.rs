@@ -8,9 +8,18 @@ use prw_dev::reader::procs::Proc;
 use prw_dev::session::end::Cutoff;
 use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::End;
-use prw_dev::watchdog::WatchWorld;
+use prw_dev::watchdog::clock::Clock;
+use prw_dev::watchdog::daily::Daily;
+use prw_dev::watchdog::flowlook::FlowLook;
+use prw_dev::watchdog::health::Health;
+use prw_dev::watchdog::healthlook::HealthLook;
+use prw_dev::watchdog::releases::Releases;
+use prw_dev::watchdog::sessions::Sessions;
+use prw_dev::watchdog::state::WatchState;
+use prw_dev::watchdog::watch::Watch;
 use prw_dev::Error;
 use serde_json::{json, Value};
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 pub const NOW: i64 = 1_800_000_000;
@@ -240,52 +249,139 @@ impl Made {
     }
 }
 
-impl WatchWorld for Made {
+pub struct Roles(pub RefCell<Made>);
+
+impl std::ops::Deref for Roles {
+    type Target = RefCell<Made>;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+pub fn with_cell<R>(w: &mut Made, f: impl FnOnce(&Roles) -> R) -> R {
+    let cell = Roles(RefCell::new(std::mem::replace(w, world())));
+    let out = f(&cell);
+    *w = cell.0.into_inner();
+    out
+}
+
+pub fn look_once(w: &mut Made) -> bool {
+    with_cell(w, |c| Watch::new(c, c, c, c, c).look_once())
+}
+
+pub fn run_watch(w: &mut Made) {
+    with_cell(w, |c| Watch::new(c, c, c, c, c).run());
+}
+
+pub fn first_marks(w: &mut Made) {
+    with_cell(w, |c| Watch::new(c, c, c, c, c).first_marks());
+}
+
+pub fn health_look(w: &mut Made) {
+    with_cell(w, |c| HealthLook::run(c, c, c));
+}
+
+pub fn flow_look(w: &mut Made) {
+    with_cell(w, |c| FlowLook::run(c, c, c));
+}
+
+pub fn cut_left(w: &mut Made) {
+    with_cell(w, |c| Daily::cut_left(c, c, c, c));
+}
+
+pub fn systems_due(w: &mut Made) {
+    with_cell(w, |c| Daily::systems_due(c, c, c, c));
+}
+
+pub fn finder_due(w: &mut Made) {
+    with_cell(w, |c| Daily::finder_due(c, c, c, c));
+}
+
+pub fn docs_due(w: &mut Made) {
+    with_cell(w, |c| Daily::docs_due(c, c, c, c));
+}
+
+pub fn dig_look(w: &mut Made) {
+    with_cell(w, |c| Daily::dig_look(c, c, c));
+}
+
+pub fn groom_look(w: &mut Made) {
+    with_cell(w, |c| Daily::groom_look(c, c, c));
+}
+
+impl Clock for Roles {
+    fn seconds(&self) -> i64 {
+        self.borrow().now
+    }
+    fn sleep(&self, _seconds: u64) {
+        let change = {
+            let mut w = self.borrow_mut();
+            w.looks += 1;
+            if w.looks == 1 {
+                w.at_first_look.take()
+            } else {
+                None
+            }
+        };
+        if let Some(change) = change {
+            change(&mut self.borrow_mut());
+        }
+    }
+    fn nap(&self, seconds: u64) {
+        self.borrow_mut().napped.push(seconds);
+    }
+}
+
+impl WatchState for Roles {
     fn tools(&self) -> String {
         "/t".into()
     }
-    fn read(&mut self, name: &str) -> String {
-        self.file(name)
+    fn read(&self, name: &str) -> String {
+        self.borrow().file(name)
     }
-    fn write(&mut self, name: &str, text: &str) {
-        self.set(name, text);
+    fn write(&self, name: &str, text: &str) {
+        self.borrow_mut().set(name, text);
     }
-    fn there(&mut self, name: &str) -> bool {
-        self.files.contains_key(name)
+    fn there(&self, name: &str) -> bool {
+        self.borrow().files.contains_key(name)
     }
-    fn lane_mark(&mut self, key: &str, kind: &str) -> String {
-        self.mark(key, kind)
+    fn lane_mark(&self, key: &str, kind: &str) -> String {
+        self.borrow().mark(key, kind)
     }
-    fn set_lane_mark(&mut self, key: &str, kind: &str, text: &str) {
-        self.set_mark(key, kind, &format!("{text}\n"));
+    fn set_lane_mark(&self, key: &str, kind: &str, text: &str) {
+        self.borrow_mut().set_mark(key, kind, &format!("{text}\n"));
     }
-    fn say(&mut self, line: &str) {
-        self.said.push(line.into());
+    fn say(&self, line: &str) {
+        self.borrow_mut().said.push(line.into());
     }
-    fn lines(&mut self) -> Vec<String> {
-        self.log.clone()
+    fn lines(&self) -> Vec<String> {
+        self.borrow().log.clone()
     }
-    fn seconds(&mut self) -> i64 {
-        self.now
+    fn stopped(&self) -> bool {
+        let w = self.borrow();
+        w.stop_at > 0 && w.looks >= w.stop_at
     }
-    fn sleep(&mut self, _seconds: u64) {
-        self.looks += 1;
-        if let Some(change) = self.at_first_look.take().filter(|_| self.looks == 1) {
-            change(self);
-        }
+    fn holds(&self) -> Holds {
+        self.borrow().holds.clone()
     }
-    fn nap(&mut self, seconds: u64) {
-        self.napped.push(seconds);
+    fn keep_stop(&self, id: &str, stop: &Stop) {
+        self.borrow_mut()
+            .holds
+            .stopped
+            .insert(id.into(), stop.clone());
     }
-    fn stopped(&mut self) -> bool {
-        self.stop_at > 0 && self.looks >= self.stop_at
-    }
-    fn session(&mut self, task: &str, label: &str) -> End {
-        self.tasks.push(label.into());
-        self.prompts.push(task.into());
-        let next = self.results.pop_front().unwrap_or_else(|| doc(""));
+}
+
+impl Sessions for Roles {
+    fn session(&self, task: &str, label: &str) -> End {
+        let next = {
+            let mut w = self.borrow_mut();
+            w.tasks.push(label.into());
+            w.prompts.push(task.into());
+            w.results.pop_front().unwrap_or_else(|| doc(""))
+        };
         if let Some(change) = &next.then {
-            change(self);
+            change(&mut self.borrow_mut());
         }
         End {
             result: next.result,
@@ -301,120 +397,128 @@ impl WatchWorld for Made {
             stopped: false,
         }
     }
-    fn has(&mut self, name: &str) -> bool {
-        self.tmux.contains(name)
+    fn has(&self, name: &str) -> bool {
+        self.borrow().tmux.contains(name)
     }
-    fn start(&mut self, name: &str, command: &str) {
-        assert!(!self.fails.start, "tmux is gone");
-        self.started.push(format!("{name} {command}"));
-        self.tmux.insert(name.into());
+    fn start(&self, name: &str, command: &str) {
+        let mut w = self.borrow_mut();
+        assert!(!w.fails.start, "tmux is gone");
+        w.started.push(format!("{name} {command}"));
+        w.tmux.insert(name.into());
     }
-    fn kill(&mut self, name: &str) {
-        self.killed.push(name.into());
-        self.tmux.remove(name);
+    fn kill(&self, name: &str) {
+        let mut w = self.borrow_mut();
+        w.killed.push(name.into());
+        w.tmux.remove(name);
     }
-    fn start_runner(&mut self, name: &str, first: &str) {
-        self.holds.stopped.remove(id_of(name));
-        self.holds.waiting.remove(id_of(name));
-        self.started.push(format!("{name} FIRST={first}"));
-        self.tmux.insert(name.into());
+    fn start_runner(&self, name: &str, first: &str) {
+        let mut w = self.borrow_mut();
+        w.holds.stopped.remove(id_of(name));
+        w.holds.waiting.remove(id_of(name));
+        w.started.push(format!("{name} FIRST={first}"));
+        w.tmux.insert(name.into());
     }
-    fn start_loop(&mut self, name: &str) {
-        self.started.push(format!("{name} loop"));
-        self.tmux.insert(name.into());
+    fn start_loop(&self, name: &str) {
+        let mut w = self.borrow_mut();
+        w.started.push(format!("{name} loop"));
+        w.tmux.insert(name.into());
     }
-    fn holds(&mut self) -> Holds {
-        self.holds.clone()
-    }
-    fn keep_stop(&mut self, id: &str, stop: &Stop) {
-        self.holds.stopped.insert(id.into(), stop.clone());
-    }
-    fn running(&mut self, pattern: &str) -> bool {
+    fn running(&self, pattern: &str) -> bool {
         assert_eq!(pattern, prw_dev::watchdog::lane::HAND);
-        (self.hand)(self)
+        let hand = self.borrow().hand;
+        hand(&self.borrow())
     }
-    fn end(&mut self, pid: &str) {
-        self.ended.push(pid.into());
+    fn end(&self, pid: &str) {
+        self.borrow_mut().ended.push(pid.into());
     }
-    fn tag_at(&mut self) -> i64 {
-        self.tag_at
+    fn panes(&self) -> Vec<(String, String)> {
+        self.borrow().panes.clone()
     }
-    fn tagged(&mut self, version: &str) -> bool {
-        self.tagged.iter().any(|tag| tag == version)
+}
+
+impl Releases for Roles {
+    fn tag_at(&self) -> i64 {
+        self.borrow().tag_at
     }
-    fn unreleased(&mut self) -> bool {
-        self.unreleased
+    fn tagged(&self, version: &str) -> bool {
+        self.borrow().tagged.iter().any(|tag| tag == version)
     }
-    fn fix_at(&mut self) -> Option<i64> {
-        self.fix_at
+    fn unreleased(&self) -> bool {
+        self.borrow().unreleased
     }
-    fn cut_waits(&mut self) -> Option<String> {
-        self.cut_waits.clone()
+    fn fix_at(&self) -> Option<i64> {
+        self.borrow().fix_at
     }
-    fn table(&mut self) -> Vec<Proc> {
-        self.procs.clone()
+    fn cut_waits(&self) -> Option<String> {
+        self.borrow().cut_waits.clone()
     }
-    fn panes(&mut self) -> Vec<(String, String)> {
-        self.panes.clone()
+    fn held(&self) -> bool {
+        self.borrow().held
     }
-    fn held(&mut self) -> bool {
-        self.held
+    fn dig_queued(&self) -> bool {
+        self.borrow().dig.queued
     }
-    fn dig_queued(&mut self) -> bool {
-        self.dig.queued
+    fn dig_room(&self) -> bool {
+        self.borrow().dig.room
     }
-    fn dig_room(&mut self) -> bool {
-        self.dig.room
+    fn groom_tick(&self) -> String {
+        let mut w = self.borrow_mut();
+        w.ticks += 1;
+        w.groom.clone()
     }
-    fn yields(&mut self) -> bool {
-        self.yields
+    fn code(&self) -> String {
+        self.borrow().code.clone()
     }
-    fn cargo_lock(&mut self) -> Vec<String> {
-        self.cargo.clone()
+    fn again(&self) {
+        self.borrow_mut().restarts += 1;
     }
-    fn steps(&mut self, answer: &str) -> String {
-        self.steps.get(answer).cloned().unwrap_or_default()
+    fn mtime(&self, path: &str) -> Option<i64> {
+        self.borrow().mtimes.get(path).copied()
     }
-    fn mtime(&mut self, path: &str) -> Option<i64> {
-        self.mtimes.get(path).copied()
+}
+
+impl Health for Roles {
+    fn table(&self) -> Vec<Proc> {
+        self.borrow().procs.clone()
     }
-    fn asleep(&mut self) -> Option<i64> {
-        self.asleep
+    fn yields(&self) -> bool {
+        self.borrow().yields
     }
-    fn claude_at(&mut self) -> Option<f64> {
-        self.claude
+    fn cargo_lock(&self) -> Vec<String> {
+        self.borrow().cargo.clone()
     }
-    fn dark(&mut self) -> bool {
-        self.mode.dark
+    fn steps(&self, answer: &str) -> String {
+        self.borrow().steps.get(answer).cloned().unwrap_or_default()
     }
-    fn code(&mut self) -> String {
-        self.code.clone()
+    fn asleep(&self) -> Option<i64> {
+        self.borrow().asleep
     }
-    fn again(&mut self) {
-        self.restarts += 1;
+    fn claude_at(&self) -> Option<f64> {
+        self.borrow().claude
     }
-    fn manual_checks(&mut self) -> bool {
-        self.mode.manual
+    fn dark(&self) -> bool {
+        self.borrow().mode.dark
     }
-    fn tables(&mut self) -> Result<Value, Error> {
-        assert!(!self.fails.tables, "boom");
-        self.tables.clone().map_err(Error::Failed)
+    fn manual_checks(&self) -> bool {
+        self.borrow().mode.manual
     }
-    fn moves(&mut self, since: &str) -> Result<Value, Error> {
-        self.sinces.push(since.into());
-        self.moves.clone().map_err(Error::Failed)
+    fn tables(&self) -> Result<Value, Error> {
+        let w = self.borrow();
+        assert!(!w.fails.tables, "boom");
+        w.tables.clone().map_err(Error::Failed)
     }
-    fn dev_problems(&mut self) -> Vec<Problem> {
-        self.dev.clone()
+    fn moves(&self, since: &str) -> Result<Value, Error> {
+        let mut w = self.borrow_mut();
+        w.sinces.push(since.into());
+        w.moves.clone().map_err(Error::Failed)
     }
-    fn app_health(&mut self) -> Result<Value, Error> {
-        self.app.clone().map_err(Error::Failed)
+    fn dev_problems(&self) -> Vec<Problem> {
+        self.borrow().dev.clone()
     }
-    fn groom_tick(&mut self) -> String {
-        self.ticks += 1;
-        self.groom.clone()
+    fn app_health(&self) -> Result<Value, Error> {
+        self.borrow().app.clone().map_err(Error::Failed)
     }
-    fn target_net(&mut self) {}
-    fn orphan_net(&mut self) {}
-    fn sonar_net(&mut self) {}
+    fn target_net(&self) {}
+    fn orphan_net(&self) {}
+    fn sonar_net(&self) {}
 }

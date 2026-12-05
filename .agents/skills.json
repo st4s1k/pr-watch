@@ -1,0 +1,14 @@
+{
+  "entries": [
+    { "path": "dev/skills" },
+    {
+      "path": "skills-prw",
+      "include_only": [
+        "prw-writing-std",
+        "prw-tests",
+        "prw-verify-changes",
+        "prw-diagnose"
+      ]
+    }
+  ]
+}

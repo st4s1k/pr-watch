@@ -1,12 +1,13 @@
 ---
 name: progress
-description: Report how the pr-watch queue runner is doing, in a few plain lines, what was released, what is being shipped and built, how the tests job does, what waits in its list, whether the runner runs, and usage against the calendar, and say why when it stopped. Use when the maintainer asks "how's the progress?", "what's the status", "is the runner running", "what shipped", or types /progress, even if they don't name the runner.
-when_to_use: 'how is the progress, progress, status of the queue, what shipped, what was released, is the runner running, is it stuck, why did it stop'
+description: Report how the pr-watch queue runner is doing, in a few plain lines, what was released, what is being shipped and built, how the tests job does, what waits in its list, whether the runner runs, and usage against the calendar, and say why when it stopped. Use when the maintainer asks "how is the progress?", "how's the progress?", "what's the status", "status of the queue", "is the runner running", "is it stuck", "why did it stop", "what shipped", "what was released", or types /progress, even if they don't name the runner.
 disable-model-invocation: true
 allowed-tools: Bash(dev/board-window/target/release/prw-dev run progress) Bash(dev/board-window/target/release/prw-dev run progress *) Bash(tail -n 12 ~/.pr-watch-dev/state/queue.log)
 metadata:
   skill-docs-version: "6"
 ---
+
+Run only when asked.
 
 Write the report by the `writing-std` skill, then run `prw writing check` on the new text and fix what it flags.
 
@@ -28,5 +29,4 @@ Write the report by the `writing-std` skill, then run `prw writing check` on the
 - "Built, next to ship" means the build is done and waits for the item before it to ship, not that it failed.
 - A failed tests job run is not a stop: each real failure is an S · bug item in the queue ("<test> fails on vX.Y.Z").
 - Usage is the whole Claude account (every session on this Mac); builds pause at 5 % ahead of the calendar, never from 95 % of the week (gate.json).
-- Paths are this Mac's (`~/Workspace/pr-watch/dev/`); the skill lives in this repo's `.claude/skills/`, which git
-  ignores, so it is not shipped with pr-watch.
+- Paths are this Mac's (`~/Workspace/pr-watch/dev/`); the skill lives in this repo's `dev/skills/`, which is not shipped with pr-watch.

@@ -1,7 +1,6 @@
 ---
 name: ux-check
-description: UX method for a PR Watch screen design before you propose or defend it.
-when_to_use: 'Before drawing a mockup, changing a screen spec, "where should X go", "is A or B better", comparing variants, a questioned layout. Jakob''s law, Fitts, heuristics, usability, use cases. Also a visual review: polish, padding, contrast, "does it look right", a screen in every theme.'
+description: 'UX method for a PR Watch screen design before you propose or defend it. Use before drawing a mockup, changing a screen spec, "where should X go", "is A or B better", comparing variants, a questioned layout, Jakob''s law, Fitts, heuristics, usability, use cases, or a visual review (polish, padding, contrast, "does it look right", a screen in every theme).'
 metadata:
   skill-docs-version: "10"
 ---
@@ -91,7 +90,7 @@ The Rule cell names the rule of `dev/specs/design-system.md` the choice follows.
 ## Measuring
 
 ```bash
-.claude/skills/ux-check/scripts/measure.py <mockup.html> --width 1600 'text:AC 9=>text:Ask ›' 'text:AC 9=>text:Chat'
+dev/skills/ux-check/scripts/measure.py <mockup.html> --width 1600 'text:AC 9=>text:Ask ›' 'text:AC 9=>text:Chat'
 ```
 
 It prints the centre-to-centre distance, the target's size, Fitts's index of difficulty in bits and whether the target

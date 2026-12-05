@@ -34,10 +34,11 @@ const APP_PATHS: [&str; 20] = [
     "config.example.json",
     "support.json",
 ];
-const NOT_SHIPPED: [&str; 9] = [
+const NOT_SHIPPED: [&str; 10] = [
     "tests/",
     "dev/",
     "plugins/",
+    ".agents/",
     ".github/",
     "AGENTS.md",
     "CLAUDE.md",
@@ -251,3 +252,7 @@ impl ReleaseCut {
         0
     }
 }
+
+#[cfg(test)]
+#[path = "tests/release.rs"]
+mod tests;

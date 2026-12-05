@@ -13,7 +13,10 @@ pub trait World {
     fn free_gb(&self, at: &Path) -> f64;
     fn now(&self) -> SystemTime;
     fn builds_disk(&self) -> PathBuf;
+    fn builds_image(&self) -> PathBuf;
+    fn builds_image_exists(&self) -> bool;
     fn builds_mounted(&self) -> bool;
+    fn attach_builds(&self) -> Result<CompactReport, Error>;
     fn builds_waste_gb(&self) -> f64;
     fn builds_image_gb(&self) -> f64;
     fn builds_want(&self) -> PathBuf;
@@ -39,8 +42,20 @@ impl World for Real {
         self.disk.mount().to_path_buf()
     }
 
+    fn builds_image(&self) -> PathBuf {
+        self.disk.image().to_path_buf()
+    }
+
+    fn builds_image_exists(&self) -> bool {
+        self.disk.image().is_file()
+    }
+
     fn builds_mounted(&self) -> bool {
         self.disk.mounted()
+    }
+
+    fn attach_builds(&self) -> Result<CompactReport, Error> {
+        self.disk.attach()
     }
 
     fn builds_waste_gb(&self) -> f64 {

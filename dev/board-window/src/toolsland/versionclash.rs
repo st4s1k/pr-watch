@@ -1,4 +1,5 @@
-use super::LandWorld;
+use super::rebase::LandRebase;
+use super::run::LandRun;
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -71,27 +72,27 @@ impl VersionClash {
         Some((text, version))
     }
 
-    pub fn rebase_settled(w: &mut dyn LandWorld) -> Option<Vec<String>> {
-        let mut clash = w.rebase_on_main();
+    pub fn rebase_settled(rebase: &dyn LandRebase, run: &dyn LandRun) -> Option<Vec<String>> {
+        let mut clash = rebase.rebase_on_main();
         for settles in 0.. {
             let files = clash?;
             let version_only =
                 files.len() == 1 && files[0] == Self::PLUGIN && settles < Self::SETTLES;
             let [base, main, item] = if version_only {
-                w.stages(Self::PLUGIN)
+                rebase.stages(Self::PLUGIN)
             } else {
                 Default::default()
             };
             let Some((text, version)) =
                 Self::settle_version(&base, &main, &item, &mut |base, main, item| {
-                    w.merge(base, main, item)
+                    rebase.merge(base, main, item)
                 })
             else {
-                w.give_up();
+                rebase.give_up();
                 return Some(files);
             };
-            w.say(&format!("  only the board's version clashed with main: {} bumped to {version}, as the item bumped its own", Self::version_of(&main)));
-            clash = w.settle(Self::PLUGIN, &text);
+            run.say(&format!("  only the board's version clashed with main: {} bumped to {version}, as the item bumped its own", Self::version_of(&main)));
+            clash = rebase.settle(Self::PLUGIN, &text);
         }
         None
     }

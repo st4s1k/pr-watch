@@ -4,12 +4,15 @@ use prw_dev::session::{End, Opts};
 use prw_dev::ship::lane::Lane;
 use prw_dev::ship::world::Real as Ship;
 use prw_dev::toolsland::notes::Notes;
+use prw_dev::toolsland::rebase::LandRebase as _;
+use prw_dev::toolsland::run::LandRun as _;
 use prw_dev::toolsland::taken::Taken;
 use prw_dev::toolsland::versionclash::VersionClash;
 use prw_dev::toolsland::world::Real;
-use prw_dev::toolsland::{LandWorld, ToolsLand};
+use prw_dev::toolsland::ToolsLand;
 use queueworld::{git, json_of, log, on_origin, put, queue_of, ready, second, World};
 use serde_json::{json, Value};
+use std::cell::RefCell;
 use std::fmt::Write as _;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -99,7 +102,7 @@ fn made(name: &str, files: &[(&str, &str)]) -> Made {
     let tree = ship.work.join("tools");
     Made {
         real: Real {
-            ship,
+            ship: RefCell::new(ship),
             cargo_lock: w.tmp.join("cargo.lock"),
             check: made_up,
             start: failing_session,
@@ -174,7 +177,7 @@ impl Made {
 fn lands_for_real() {
     let mut m = made("lands", &[]);
     m.built(&[("devboard/x.ts", "built\n")]);
-    ToolsLand::land(&mut m.real, ITEM, BRANCH);
+    ToolsLand::new(&m.real, &m.real, &m.real, &m.real, &m.real).land(ITEM, BRANCH);
     let built = m.origin(&["rev-parse", "--short=7", "main"]);
     assert_eq!(
         m.origin(&["log", "-1", "--format=%s", "main"]),
@@ -243,7 +246,11 @@ fn parks_for_real() {
     m.built(&[("devboard/y.ts", "built\n")]);
     write(&m.tree.join("dev/half.ts"), "left uncommitted\n");
     let main = m.origin(&["rev-parse", "main"]);
-    ToolsLand::park_item(&mut m.real, ITEM, BRANCH, "the build session says: not now");
+    ToolsLand::new(&m.real, &m.real, &m.real, &m.real, &m.real).park_item(
+        ITEM,
+        BRANCH,
+        "the build session says: not now",
+    );
     assert_eq!(
         m.origin(&["log", "-1", "--format=%s", "queue"]),
         format!("parked: {ITEM}"),
@@ -281,7 +288,7 @@ fn only_the_version_clashes() {
         &[(VersionClash::PLUGIN, &board("1.42.0", "The board."))],
         "Main moved",
     );
-    ToolsLand::land(&mut m.real, ITEM, BRANCH);
+    ToolsLand::new(&m.real, &m.real, &m.real, &m.real, &m.real).land(ITEM, BRANCH);
     assert_eq!(
         m.origin(&["log", "-2", "--format=%s", "main"]),
         "The item\nMain moved",
@@ -322,7 +329,7 @@ fn another_line_clashes_gives_up() {
         ],
         "Main moved",
     );
-    ToolsLand::land(&mut m.real, ITEM, BRANCH);
+    ToolsLand::new(&m.real, &m.real, &m.real, &m.real, &m.real).land(ITEM, BRANCH);
     assert_eq!(
         m.origin(&["log", "-1", "--format=%s", "main"]),
         "Main moved",
@@ -361,7 +368,7 @@ fn a_clash_the_session_settles_lands() {
     m.real.start = settling_session;
     m.built(&[("app.ts", "item\n")]);
     m.ahead(&[("app.ts", "main\n")], "Main moved");
-    ToolsLand::land(&mut m.real, ITEM, BRANCH);
+    ToolsLand::new(&m.real, &m.real, &m.real, &m.real, &m.real).land(ITEM, BRANCH);
     assert_eq!(
         m.origin(&["log", "-2", "--format=%s", "main"]),
         "The item\nMain moved",
@@ -388,7 +395,7 @@ fn a_clash_the_session_settles_lands() {
 
 #[test]
 fn notes_go_to_main() {
-    let mut m = made(
+    let m = made(
         "notes",
         &[
             ("memory/a.md", "a\n"),
@@ -460,7 +467,7 @@ fn notes_go_to_main() {
 
 #[test]
 fn same_line_keeps_the_edit() {
-    let mut m = made("sameline", &[("memory/n.md", "n\n")]);
+    let m = made("sameline", &[("memory/n.md", "n\n")]);
     m.ahead(&[("memory/n.md", "main changed\n")], "ahead");
     write(&m.w.clone.join("dev/memory/n.md"), "my edit\n");
     write(&m.w.clone.join("dev/memory/b.md"), "b\n");
@@ -488,7 +495,7 @@ fn same_line_keeps_the_edit() {
 
 #[test]
 fn checks_md_keeps_both_rows() {
-    let mut m = made(
+    let m = made(
         "checksmd",
         &[("memory/a.md", "a\n"), ("memory/n.md", "n\n")],
     );
@@ -511,7 +518,7 @@ fn checks_md_keeps_both_rows() {
 
 #[test]
 fn clone_waits_for_own_edits() {
-    let mut m = made(
+    let m = made(
         "ownedits",
         &[("devboard/x.ts", "start\n"), ("devboard/z.ts", "start\n")],
     );
@@ -659,7 +666,7 @@ fn fix_session_passes_item_and_stopped_does_not_park_again() {
     m.w.q
         .park("tools", "first-item", "the maintainer parked it")
         .unwrap();
-    ToolsLand::land(&mut m.real, ITEM, BRANCH);
+    ToolsLand::new(&m.real, &m.real, &m.real, &m.real, &m.real).land(ITEM, BRANCH);
     assert_eq!(
         fs::read_to_string(m.state("fix-opts.txt")).unwrap(),
         format!("fix|{ITEM}|tools|false\n")

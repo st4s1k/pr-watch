@@ -14,10 +14,14 @@ use crate::session::End;
 use crate::ship::macwait::{Hold, MacWait};
 use crate::ship::queueby::QueueBy;
 use crate::ship::world::Real as Ship;
+use crate::toolsland::git::Git as _;
+use crate::toolsland::queue::LandQueue as _;
+use crate::toolsland::run::LandRun as _;
 use crate::toolsland::world::Real as Land;
-use crate::toolsland::{LandWorld, ToolsLand};
+use crate::toolsland::ToolsLand;
+use std::cell::Ref;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 const LANE: &str = "tools";
 
@@ -30,11 +34,13 @@ pub struct Real {
 impl Real {
     pub fn at(tools: &Path) -> Real {
         let land = Land::at(tools);
+        let ship = land.ship.borrow();
         let claims = (
-            land.ship.state(&format!("workers-{LANE}.json")),
-            land.ship.lane.worker.to_string(),
+            ship.state(&format!("workers-{LANE}.json")),
+            ship.lane.worker.to_string(),
         );
-        let worker = Worker::new(Some(claims), Self::count(&land.ship));
+        let worker = Worker::new(Some(claims), Self::count(&ship));
+        drop(ship);
         Real {
             land,
             pass: Pass::at(tools),
@@ -49,12 +55,12 @@ impl Real {
         )
     }
 
-    fn ship(&self) -> &Ship {
-        &self.land.ship
+    fn ship(&self) -> Ref<'_, Ship> {
+        self.land.ship.borrow()
     }
 
-    fn tools(&self) -> &Path {
-        &self.land.ship.q.tools
+    fn tools(&self) -> PathBuf {
+        self.land.ship.borrow().q.tools.clone()
     }
 }
 
@@ -78,7 +84,7 @@ impl ToolsWorld for Real {
     }
 
     fn session(&mut self, task: &str, label: &str, size: &str, item: &str, ask: &Ask) -> End {
-        LaneStart(self.ship()).session(&self.land.in_tree(), task, label, size, item, ask)
+        LaneStart(&self.ship()).session(&self.land.in_tree(), task, label, size, item, ask)
     }
 
     fn read(&mut self, path: &str) -> String {
@@ -102,19 +108,21 @@ impl ToolsWorld for Real {
     }
 
     fn land(&mut self, item: &str, branch: &str) {
-        ToolsLand::land(&mut self.land, item, branch);
+        ToolsLand::new(&self.land, &self.land, &self.land, &self.land, &self.land)
+            .land(item, branch);
     }
 
     fn park_item(&mut self, item: &str, branch: &str, why: &str) {
-        ToolsLand::park_item(&mut self.land, item, branch, why);
+        ToolsLand::new(&self.land, &self.land, &self.land, &self.land, &self.land)
+            .park_item(item, branch, why);
     }
 
     fn settle_live(&mut self) {
-        ToolsLand::settle_live(&mut self.land);
+        ToolsLand::new(&self.land, &self.land, &self.land, &self.land, &self.land).settle_live();
     }
 
     fn off_subscription(&mut self) -> bool {
-        LaneStart(self.ship()).off_subscription()
+        LaneStart(&self.ship()).off_subscription()
     }
 
     fn groom(&mut self, added: &[String]) {
@@ -123,7 +131,7 @@ impl ToolsWorld for Real {
         } else {
             [&[LANE.to_string(), LANE.to_string()], added].concat()
         };
-        groom::main(self.tools(), &words);
+        groom::main(&self.tools(), &words);
     }
 
     fn turn(&mut self, item: &str) {
@@ -141,26 +149,27 @@ impl ToolsWorld for Real {
 
     fn first_item(&mut self) -> Option<Pick> {
         let mut kept = Kept::default();
-        let queue = LaneQueue(self.ship());
+        let ship = self.ship();
+        let queue = LaneQueue(&ship);
         let mut free = queue.buildable(&mut kept);
         free.retain(|item| !self.worker.taken_by_other(&item.title));
         queue.ordered(&mut kept, &free).into_iter().next()
     }
 
     fn first_lifted(&mut self) -> Option<Pick> {
-        LaneQueue(self.ship()).first_lifted(&|pick| self.worker.taken_by_other(&pick.title))
+        LaneQueue(&self.ship()).first_lifted(&|pick| self.worker.taken_by_other(&pick.title))
     }
 
     fn picture_ready(&mut self, pick: &Pick) -> bool {
-        LaneQueue(self.ship()).picture_ready(pick)
+        LaneQueue(&self.ship()).picture_ready(pick)
     }
 
     fn unread_line(&mut self) -> String {
-        LaneQueue(self.ship()).unread_line()
+        LaneQueue(&self.ship()).unread_line()
     }
 
     fn new_items(&mut self) -> Vec<String> {
-        QueueBy::as_runner(|| LaneQueue(self.ship()).new_items())
+        QueueBy::as_runner(|| LaneQueue(&self.ship()).new_items())
     }
 
     fn branch_exists(&mut self, branch: &str) -> bool {
@@ -176,31 +185,31 @@ impl ToolsWorld for Real {
     }
 
     fn plan_prompt(&mut self) -> String {
-        LaneStart(self.ship()).plan_prompt()
+        LaneStart(&self.ship()).plan_prompt()
     }
 
     fn review_prompt(&mut self) -> String {
-        LaneStart(self.ship()).review_prompt()
+        LaneStart(&self.ship()).review_prompt()
     }
 
     fn review_on(&mut self, size: &str) -> String {
-        LaneStart(self.ship()).review_on(size)
+        LaneStart(&self.ship()).review_on(size)
     }
 
     fn plan_file(&mut self, slug: &str) -> String {
-        LaneStart(self.ship()).plan_file(slug)
+        LaneStart(&self.ship()).plan_file(slug)
     }
 
     fn plan_path(&mut self, slug: &str) -> String {
-        LaneStart(self.ship()).plan_path(slug)
+        LaneStart(&self.ship()).plan_path(slug)
     }
 
     fn write(&mut self, path: &str, text: &str) {
-        LaneStart(self.ship()).write(path, text);
+        LaneStart(&self.ship()).write(path, text);
     }
 
     fn touched(&mut self, from: &str, to: &str, paths: &[String]) -> Option<Vec<String>> {
-        LaneStart(self.ship()).touched(from, to, paths)
+        LaneStart(&self.ship()).touched(from, to, paths)
     }
 
     fn ready(&mut self) -> bool {
@@ -208,7 +217,8 @@ impl ToolsWorld for Real {
     }
 
     fn hold_while(&mut self) {
-        MacWait::hold_while(&mut self.land.ship, &mut Hold::default());
+        let ship = self.land.ship.borrow();
+        MacWait::hold_while(&*ship, &*ship, &mut Hold::default());
     }
 
     fn claim(&mut self, item: &str) -> bool {
@@ -216,7 +226,7 @@ impl ToolsWorld for Real {
     }
 
     fn over(&mut self) -> Option<u32> {
-        let count = Self::count(self.ship());
+        let count = Self::count(&self.ship());
         (self.ship().lane.worker > count).then_some(count)
     }
 

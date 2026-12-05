@@ -864,7 +864,7 @@ impl Tab {
         }
         let carded: BTreeSet<String> = asked
             .iter()
-            .map(|key| key.to_string())
+            .map(std::string::ToString::to_string)
             .chain(rows.keys().cloned())
             .filter(|key| Ticket::of(conn, key).on_prs_card())
             .map(|key| {
@@ -872,7 +872,7 @@ impl Tab {
                     .map_or(key.clone(), |(_, story)| story.clone())
             })
             .collect();
-        let mut keys: Vec<String> = asked.iter().map(|key| key.to_string()).collect();
+        let mut keys: Vec<String> = asked.iter().map(std::string::ToString::to_string).collect();
         keys.extend(
             asked
                 .iter()

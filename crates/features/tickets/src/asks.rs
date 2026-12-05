@@ -139,7 +139,7 @@ impl Asks {
     pub fn dismiss(conn: &mut Connection, id: &str) -> Option<Value> {
         Self::edit(conn, id, &["created"], |one| one["hidden"] = json!(true)).or_else(|| {
             Self::edit(conn, id, &Self::LIVE, |one| {
-                one["state"] = json!("not needed")
+                one["state"] = json!("not needed");
             })
         })
     }

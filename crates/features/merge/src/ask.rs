@@ -54,7 +54,7 @@ fn last_reviews<'a>(reviews: &'a [Review], me: &str) -> Vec<&'a Review> {
     last
 }
 
-impl<'a> Ask<'a> {
+impl Ask<'_> {
     pub(crate) fn run(
         ctx: &mut Ctx,
         writes: &dyn PrWrites,

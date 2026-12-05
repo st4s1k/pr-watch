@@ -61,12 +61,13 @@ impl Here {
         if let Some(fixed) = std::env::var("PRW_VERSION").ok().filter(|v| !v.is_empty()) {
             return fixed;
         }
-        Here::find()
-            .map(|here| {
+        Here::find().map_or_else(
+            |_| "unknown".into(),
+            |here| {
                 let git = here.git().ok();
                 here.version(git.as_ref().map(|git| git as &dyn Git))
-            })
-            .unwrap_or_else(|_| "unknown".into())
+            },
+        )
     }
 
     pub fn version(&self, git: Option<&dyn Git>) -> String {

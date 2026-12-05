@@ -45,8 +45,7 @@ mod code_layout {
     fn starts_word(b: &[u8], i: usize, word: &str) -> bool {
         b[i..].starts_with(word.as_bytes())
             && (i == 0 || !is_ident(b[i - 1]))
-            && b.get(i + word.len())
-                .is_some_and(|next| next.is_ascii_whitespace())
+            && b.get(i + word.len()).is_some_and(u8::is_ascii_whitespace)
     }
 
     fn skip_space(b: &[u8], mut i: usize) -> usize {
@@ -599,8 +598,7 @@ mod code_shape {
     fn starts_word(b: &[u8], i: usize, word: &str) -> bool {
         b[i..].starts_with(word.as_bytes())
             && (i == 0 || !is_ident(b[i - 1]))
-            && b.get(i + word.len())
-                .is_some_and(|next| next.is_ascii_whitespace())
+            && b.get(i + word.len()).is_some_and(u8::is_ascii_whitespace)
     }
 
     fn skip_space(b: &[u8], mut i: usize) -> usize {
@@ -1005,7 +1003,11 @@ mod code_comments {
                 found.push(format!("{file}:{line}"));
             }
             let end = literal.unwrap_or(i + 1);
-            line += c[i..end].iter().filter(|byte| **byte == b'\n').count();
+            for &byte in &c[i..end] {
+                if byte == b'\n' {
+                    line += 1;
+                }
+            }
             i = end;
         }
         found
@@ -1359,7 +1361,7 @@ mod one_program {
         let tests = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
         let strays: Vec<String> = std::fs::read_dir(&tests)
             .unwrap()
-            .filter_map(|e| e.ok())
+            .filter_map(std::result::Result::ok)
             .map(|e| e.file_name().to_string_lossy().into_owned())
             .filter(|n| n.ends_with(".rs"))
             .collect();
@@ -1374,7 +1376,10 @@ mod one_program {
     fn the_testsuite_is_one_file_per_family() {
         let suite = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/testsuite");
         let (mut files, mut folders) = (0, vec![]);
-        for entry in std::fs::read_dir(&suite).unwrap().filter_map(|e| e.ok()) {
+        for entry in std::fs::read_dir(&suite)
+            .unwrap()
+            .filter_map(std::result::Result::ok)
+        {
             let name = entry.file_name().to_string_lossy().into_owned();
             if entry.path().is_dir() {
                 folders.push(name);
@@ -2036,8 +2041,7 @@ mod server_ends {
             .args(["-0", &pid.to_string()])
             .stderr(std::process::Stdio::null())
             .status()
-            .map(|status| status.success())
-            .unwrap_or(false)
+            .is_ok_and(|status| status.success())
     }
 
     #[test]

@@ -53,7 +53,7 @@ impl Whole {
         let edits: [(Vec<Place>, Change); 4] = [
             (keyed, Self::remove),
             (lists.clone(), |answer, place| {
-                Self::set(answer, place, json!([]))
+                Self::set(answer, place, json!([]));
             }),
             (lists, |answer, place| Self::set(answer, place, Value::Null)),
             (all, Self::retype),

@@ -45,7 +45,7 @@ pub fn wanted(what: &str) -> Vec<Vec<String>> {
         .map(|words| {
             words
                 .iter()
-                .map(|word| word.to_string())
+                .map(std::string::ToString::to_string)
                 .collect::<Vec<_>>()
         });
     let mut all = found.clone();

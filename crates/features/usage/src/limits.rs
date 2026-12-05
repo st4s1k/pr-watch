@@ -71,7 +71,7 @@ fn first(test: impl Fn(i64) -> bool, low: i64, high: i64) -> Option<i64> {
     }
     let (mut near, mut far) = (0.0_f64, (high - low).to_f64().unwrap_or_default());
     while far - near > 0.01 {
-        let mid = (near + far) / 2.0;
+        let mid = f64::midpoint(near, far);
         if test(low + Whole::of(mid)) {
             far = mid;
         } else {

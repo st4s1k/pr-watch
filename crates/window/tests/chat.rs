@@ -753,7 +753,7 @@ fn chat_dock_fits_narrow_window_and_after_drag_with_my_prs_open() {
     harness.step();
     harness.drag_at(egui::pos2(from, y));
     harness.step();
-    harness.hover_at(egui::pos2((from + to) / 2.0, y));
+    harness.hover_at(egui::pos2(f32::midpoint(from, to), y));
     harness.step();
     harness.hover_at(egui::pos2(to, y));
     harness.step();

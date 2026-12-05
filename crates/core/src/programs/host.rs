@@ -9,7 +9,7 @@ use crate::programs::{Programs, SignatureFault};
 use crate::ProgramsError;
 
 const LOOK: Duration = Duration::from_secs(15);
-const INSTALL: Duration = Duration::from_secs(900);
+const INSTALL: Duration = Duration::from_mins(15);
 const EXIT: &str = "prw-exit:";
 const TMUX_SERVER: &str = "pr-watch";
 const TMUX_LIMIT: Duration = Duration::from_secs(30);

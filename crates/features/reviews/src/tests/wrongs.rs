@@ -10,7 +10,7 @@ fn resolved(id: &str) -> Resolved {
 fn mark(head: &str, seen: &[&str]) -> Mark {
     Mark {
         head: head.into(),
-        resolved: seen.iter().map(|id| id.to_string()).collect(),
+        resolved: seen.iter().map(std::string::ToString::to_string).collect(),
         ..Default::default()
     }
 }

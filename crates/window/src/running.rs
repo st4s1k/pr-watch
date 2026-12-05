@@ -100,7 +100,7 @@ impl Running {
             if pressed {
                 match &press.ask {
                     Some(ask) => {
-                        *asking = Some(Ask::new(&ask.title, &ask.sub, &press.words, action))
+                        *asking = Some(Ask::new(&ask.title, &ask.sub, &press.words, action));
                     }
                     None => sent = Some(action),
                 }

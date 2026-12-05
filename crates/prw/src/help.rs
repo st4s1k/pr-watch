@@ -59,7 +59,7 @@ impl Help<'_> {
     }
 
     fn answer_for(&self, kind: Option<&str>) -> Reply {
-        if matches!(self.words, [] | ["help"] | ["-h"]) {
+        if matches!(self.words, [] | ["help" | "-h"]) {
             return Ok(Self::usage_for(kind));
         }
         let Some(first) = self.words.first().filter(|first| Self::known(first)) else {

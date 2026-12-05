@@ -24,7 +24,7 @@ fn rebase(keys: &[&str]) -> CardAction {
         repo: "api".into(),
         number: 221,
         press: MinePress::Rebase {
-            keys: keys.iter().map(|key| key.to_string()).collect(),
+            keys: keys.iter().map(std::string::ToString::to_string).collect(),
         },
     }
 }

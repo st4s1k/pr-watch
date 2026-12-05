@@ -37,7 +37,7 @@ impl KindWords {
         let mut rules: Vec<String> = spec
             .words
             .iter()
-            .flat_map(|word| word.commands())
+            .flat_map(super::kinds::Allowed::commands)
             .map(|command| format!("Bash({command}:*)"))
             .collect();
         rules.extend(spec.gh.iter().map(|read| format!("Bash(gh {read}:*)")));

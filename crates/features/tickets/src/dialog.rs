@@ -31,7 +31,7 @@ impl Dialog {
                 let id = |name: &str| part[name].as_str().unwrap_or("").to_string();
                 match part["type"].as_str() {
                     Some("tool_use") if part["name"] == TOOL => {
-                        open.push((id("id"), part["input"].clone()))
+                        open.push((id("id"), part["input"].clone()));
                     }
                     Some("tool_result") => open.retain(|(asked, _)| *asked != id("tool_use_id")),
                     _ => {}

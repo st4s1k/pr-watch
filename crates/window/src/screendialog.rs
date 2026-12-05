@@ -106,7 +106,7 @@ impl ScreenDialog {
                 Self::state(ui, view);
             },
             |ui| {
-                closed = widgets::icon_button(ui, Icon::Cross, "Close the screen", false).clicked()
+                closed = widgets::icon_button(ui, Icon::Cross, "Close the screen", false).clicked();
             },
         );
         ui.separator();

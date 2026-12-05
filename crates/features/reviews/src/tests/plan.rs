@@ -5,7 +5,7 @@ fn at(text: &str) -> i64 {
 }
 
 fn lines(words: &[&str]) -> Vec<String> {
-    words.iter().map(|word| word.to_string()).collect()
+    words.iter().map(std::string::ToString::to_string).collect()
 }
 
 #[test]

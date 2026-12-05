@@ -80,7 +80,7 @@ impl App {
             db: Mutex::new(conn),
             hub: hub.clone(),
             phone: Phone::default(),
-            terminals: Default::default(),
+            terminals: Terminals::default(),
             registry,
             watcher: Arc::clone(&watcher),
             last: LastStatus::default(),
@@ -124,14 +124,14 @@ impl App {
         let ended = async move {
             tokio::select! {
                 _ = quit_heard.changed() => {}
-                _ = Self::interrupted() => {}
+                () = Self::interrupted() => {}
             }
         };
         let serving = axum::serve(listener, service).with_graceful_shutdown(ended);
         let quit_again = shared.quit.clone();
         tokio::select! {
             done = serving => done.map_err(|why| usage(format!("serve: {why}")))?,
-            _ = Self::interrupted() => { let _ = quit_again.send(true); }
+            () = Self::interrupted() => { let _ = quit_again.send(true); }
         }
         tasks.stop(STOP).await;
         log::action("serve: stopped");
@@ -204,7 +204,7 @@ impl Shared {
                 &mut self
                     .db
                     .lock()
-                    .unwrap_or_else(|poisoned| poisoned.into_inner()),
+                    .unwrap_or_else(std::sync::PoisonError::into_inner),
             )
         })
     }

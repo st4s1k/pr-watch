@@ -6,7 +6,7 @@ fn home(name: &str) -> (PathBuf, StateDir, std::sync::MutexGuard<'static, ()>) {
     static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let guard = ONE_AT_A_TIME
         .lock()
-        .unwrap_or_else(|held| held.into_inner());
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let home = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join(format!("../../../target/{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&home);

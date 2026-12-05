@@ -106,7 +106,9 @@ pub fn replies(path: &Path) -> Vec<Reply> {
     let Some(now) = mark(path) else {
         return Vec::new();
     };
-    let mut kept = READ.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut kept = READ
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let cache = kept.get_or_insert_with(HashMap::new);
     if let Some((was, found)) = cache.get(path) {
         if *was == now {

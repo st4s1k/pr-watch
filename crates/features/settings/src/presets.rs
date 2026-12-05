@@ -130,7 +130,7 @@ impl<'a> Presets<'a> {
                     None if ["host", "hours", "check_interval", "rules"]
                         .contains(&field.as_str()) =>
                     {
-                        found.push(format!("{place}: {field}: {said}"))
+                        found.push(format!("{place}: {field}: {said}"));
                     }
                     None => found.push(format!("{place}: {said}")),
                 }
@@ -141,7 +141,9 @@ impl<'a> Presets<'a> {
 
     fn change_local(&self, change: impl FnOnce(&mut Value) -> Value) -> Value {
         let state_dir = self.state_dir;
-        let _lock = LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let _lock = LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let found = self.read_local();
         let broke = !found["error"].is_null();
         let mut mine = json!({"presets": if broke { json!([]) } else { found["presets"].clone() }});

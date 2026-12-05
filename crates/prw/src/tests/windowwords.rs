@@ -1510,7 +1510,7 @@ fn settings_fields_found_asks_with_the_words_encoded_and_with_none_asks_for_all(
 }
 
 fn raw(words: &[&str]) -> Vec<String> {
-    words.iter().map(|word| word.to_string()).collect()
+    words.iter().map(std::string::ToString::to_string).collect()
 }
 
 #[test]

@@ -233,7 +233,7 @@ impl Lines {
         let auto = Wait::on(conn, state_dir, &key)?;
         let state = match (&told, auto) {
             (None, true) => "none",
-            (None, false) | (Some(_), false) => "off",
+            (None | Some(_), false) => "off",
             (Some(told), true) if told.stopped => "stopped",
             (Some(told), true) if told.session.kind == Kind::Fix => "started",
             (Some(_), true) => "telling",

@@ -76,7 +76,7 @@ pub fn def(state: Pass) -> StateDef {
             "Running",
             Owner::Session(Kind::Review),
             Limit::After {
-                minutes: Minutes::Setting(|settings| settings.session_minutes()),
+                minutes: Minutes::Setting(super::config::Settings::session_minutes),
                 then: Then::Send("hung"),
             },
         ),

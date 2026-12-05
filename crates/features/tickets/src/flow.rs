@@ -197,7 +197,7 @@ impl Flow<'_> {
                         "plan" => {
                             lines.push(ticket.begin_plan(state_dir, conn, row).unwrap_or_else(
                                 |why| format!("{key}: its plan did not start: {why}"),
-                            ))
+                            ));
                         }
                         _ => {}
                     }

@@ -324,7 +324,7 @@ impl ScreenView {
                 }
                 Ok(Err(why)) => self.unsent = Some(why),
                 Err(TryRecvError::Disconnected) => {
-                    self.unsent = Some("The keys got no answer".into())
+                    self.unsent = Some("The keys got no answer".into());
                 }
             }
             self.typing = None;

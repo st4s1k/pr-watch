@@ -44,7 +44,7 @@ type Shared = Arc<Mutex<Terminal>>;
 fn lock(shared: &Shared) -> MutexGuard<'_, Terminal> {
     shared
         .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 impl Terminal {
@@ -189,7 +189,9 @@ impl<'a> Host<'a> {
             }
         }
         let status = child.wait().ok();
-        let code = status.as_ref().map_or(1, |status| status.exit_code());
+        let code = status
+            .as_ref()
+            .map_or(1, portable_pty::ExitStatus::exit_code);
         let how = status.map_or_else(
             || "its end could not be read".to_string(),
             |s| s.to_string(),

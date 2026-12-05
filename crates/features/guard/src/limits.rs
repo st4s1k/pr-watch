@@ -288,7 +288,10 @@ pub(crate) fn resolve(path: &Path, cwd: &Path) -> PathBuf {
         if let Ok(real) = head.canonicalize() {
             return rest.iter().rev().fold(real, |path, part| path.join(part));
         }
-        match (head.file_name().map(|name| name.to_owned()), head.parent()) {
+        match (
+            head.file_name().map(std::borrow::ToOwned::to_owned),
+            head.parent(),
+        ) {
             (Some(name), Some(parent)) => {
                 rest.push(name);
                 head = parent.to_path_buf();

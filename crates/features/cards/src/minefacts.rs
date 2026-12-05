@@ -132,7 +132,7 @@ impl<'a> Facts<'a> {
             .filter(|pass| !list(&pass["steps"]).is_empty())
         {
             Some(pass) => {
-                let at = review.map(|fact| fact.at_for_done());
+                let at = review.map(Fact::at_for_done);
                 let after: Vec<Fact> = at.into_iter().chain(facts).collect();
                 json!({"mode": "done", "notes": each(&notes), "words": self.words(pass), "facts": each(&after)})
             }

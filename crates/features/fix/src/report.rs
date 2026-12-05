@@ -80,7 +80,7 @@ impl Report {
             (1, Some(time)) => parts.push(format!("1 reply was posted at {time}")),
             (1, None) => parts.push("1 reply was posted".to_string()),
             (many, Some(time)) => {
-                parts.push(format!("{many} replies were posted, the last at {time}"))
+                parts.push(format!("{many} replies were posted, the last at {time}"));
             }
             (many, None) => parts.push(format!("{many} replies were posted")),
         }

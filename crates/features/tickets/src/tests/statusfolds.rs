@@ -14,7 +14,7 @@ fn folds(board: Option<&[&[&str]]>, up_to: &str) -> Folds {
             .map(|columns| {
                 let columns = columns
                     .iter()
-                    .map(|one| one.iter().map(|name| name.to_string()).collect())
+                    .map(|one| one.iter().map(std::string::ToString::to_string).collect())
                     .collect();
                 HashMap::from([("42".to_string(), columns)])
             })

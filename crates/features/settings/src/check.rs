@@ -218,10 +218,7 @@ impl Form {
                     cleaned.insert(key.into(), json!(on));
                 }
             }
-            let check = entry["auto_rebase"]["check"]
-                .as_str()
-                .map(str::trim)
-                .unwrap_or("");
+            let check = entry["auto_rebase"]["check"].as_str().map_or("", str::trim);
             if !check.is_empty() {
                 cleaned.insert("auto_rebase".into(), json!({"check": check}));
             }

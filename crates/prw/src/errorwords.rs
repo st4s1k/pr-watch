@@ -101,7 +101,7 @@ impl ErrorWords<'_> {
             return Err(usage("usage: prw errors-ack <id>... | --all"));
         }
         let mut conn = self.app.open()?;
-        let ids: Vec<String> = ids.iter().map(|id| id.to_string()).collect();
+        let ids: Vec<String> = ids.iter().map(std::string::ToString::to_string).collect();
         let wanted = if args.has("--all") {
             None
         } else {

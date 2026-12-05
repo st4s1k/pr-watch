@@ -608,7 +608,7 @@ mod act_rules_write {
     }
 
     fn backups(s: &Sandbox) -> usize {
-        fs::read_dir(s.state().join("backups")).map_or(0, |dir| dir.count())
+        fs::read_dir(s.state().join("backups")).map_or(0, std::iter::Iterator::count)
     }
 
     #[test]

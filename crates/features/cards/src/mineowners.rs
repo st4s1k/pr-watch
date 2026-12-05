@@ -109,7 +109,7 @@ impl<'a> Groups<'a> {
         let takes =
             !name.is_empty() && (TAKES.contains(&text(&tell["state"])) || Self::untold(tell));
         let nobody = "No session".to_string();
-        let fix = self.fix_line().map(|line| text(&line["who"])).unwrap_or("");
+        let fix = self.fix_line().map_or("", |line| text(&line["who"]));
         let solver = text(&self.pr["solve"]["who"]);
         Context {
             repo: repo.to_string(),

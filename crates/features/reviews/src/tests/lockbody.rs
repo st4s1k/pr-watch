@@ -58,7 +58,7 @@ fn limited() -> Plan {
     }
 }
 
-fn ended_at<'a>(skipped: &'a [(usize, String)]) -> Ended<'a> {
+fn ended_at(skipped: &[(usize, String)]) -> Ended<'_> {
     Ended {
         head: "206fde1000",
         comments: Some(0),

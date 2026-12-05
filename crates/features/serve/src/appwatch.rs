@@ -58,7 +58,10 @@ impl AppWatch {
         if self.held.load(Ordering::SeqCst) > 0 {
             return false;
         }
-        let mut since = self.since.lock().unwrap_or_else(|p| p.into_inner());
+        let mut since = self
+            .since
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if now.saturating_duration_since(*since) < prw_core::clock::real(MINUTE) {
             return false;
         }
@@ -67,11 +70,17 @@ impl AppWatch {
     }
 
     pub fn rest(&self, now: Instant) {
-        *self.since.lock().unwrap_or_else(|p| p.into_inner()) = now;
+        *self
+            .since
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = now;
     }
 
     fn take_gone(&self) -> Option<Window> {
-        let mut leaving = self.leaving.lock().unwrap_or_else(|p| p.into_inner());
+        let mut leaving = self
+            .leaving
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         match *leaving {
             Some((pid, window)) if !prw_core::computer::Computer::alive(pid) => {
                 leaving.take().map(|_| window)
@@ -89,7 +98,7 @@ impl AppWatch {
             let said = self
                 .leaving
                 .lock()
-                .unwrap_or_else(|p| p.into_inner())
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .is_some();
             if (!said && self.held.load(Ordering::SeqCst) == 0) || Instant::now() >= ends {
                 return None;
@@ -114,7 +123,7 @@ async fn leaving(State(app): State<App>, Json(body): Json<Value>) -> Response {
         .app
         .leaving
         .lock()
-        .unwrap_or_else(|p| p.into_inner()) = Some((pid, window));
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = Some((pid, window));
     Json(json!({"ok": true})).into_response()
 }
 
@@ -125,7 +134,7 @@ fn open_app(window: Window, why: &str) {
     match open::app(&bundle, window) {
         Ok(()) => prw_core::log::action(&format!("serve: opened the app ({why})")),
         Err(error) => {
-            prw_core::log::action(&format!("serve: the app did not open ({why}): {error}"))
+            prw_core::log::action(&format!("serve: the app did not open ({why}): {error}"));
         }
     }
 }
@@ -140,7 +149,7 @@ pub async fn follow(shared: Arc<Shared>, mut stop: watch::Receiver<bool>) {
     }
     loop {
         tokio::select! {
-            _ = tokio::time::sleep(prw_core::clock::real(TURN)) => {}
+            () = tokio::time::sleep(prw_core::clock::real(TURN)) => {}
             _ = stop.changed() => return,
         }
         let now = Instant::now();

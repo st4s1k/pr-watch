@@ -35,15 +35,18 @@ impl Changes {
         };
         let (olds, news) = (by_repo(old), by_repo(new));
         let name = |repo: &Value| {
-            repo["name"].as_str().map(String::from).unwrap_or_else(|| {
-                repo["repo"]
-                    .as_str()
-                    .unwrap_or("")
-                    .rsplit('/')
-                    .next()
-                    .unwrap_or("")
-                    .to_string()
-            })
+            repo["name"].as_str().map_or_else(
+                || {
+                    repo["repo"]
+                        .as_str()
+                        .unwrap_or("")
+                        .rsplit('/')
+                        .next()
+                        .unwrap_or("")
+                        .to_string()
+                },
+                String::from,
+            )
         };
         let mut all: Vec<&String> = olds.iter().chain(&news).map(|(full, _)| full).collect();
         all.sort_by_key(|full| {

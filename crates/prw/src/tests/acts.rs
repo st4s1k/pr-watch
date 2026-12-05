@@ -1,7 +1,7 @@
 use super::*;
 
 fn logs(rebase: &[&str], reviews: &[&str], merge: &[&str], push: &[&str]) -> Acts {
-    let own = |lines: &[&str]| lines.iter().map(|line| line.to_string()).collect();
+    let own = |lines: &[&str]| lines.iter().map(std::string::ToString::to_string).collect();
     Acts([own(rebase), own(reviews), own(merge), own(push)])
 }
 

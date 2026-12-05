@@ -175,7 +175,7 @@ impl SessionRoutes {
         loop {
             tokio::select! {
                 _ = stop.changed() => return,
-                _ = tokio::time::sleep(TICK) => {}
+                () = tokio::time::sleep(TICK) => {}
             }
             let looking = Arc::clone(&shared);
             let _ = tokio::task::spawn_blocking(move || {

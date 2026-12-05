@@ -900,6 +900,6 @@ fn names(refs: &Value) -> Vec<String> {
         .collect()
 }
 
-const DOWNLOAD: Duration = Duration::from_secs(900);
+const DOWNLOAD: Duration = Duration::from_mins(15);
 
 const CLONE: Duration = Duration::from_secs(600);

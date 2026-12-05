@@ -493,7 +493,7 @@ fn queue<'a>(
     )))
 }
 
-fn ticket<'a>(shape: Option<Ticket<'a>>) -> Option<Action<'a>> {
+fn ticket(shape: Option<Ticket<'_>>) -> Option<Action<'_>> {
     Some(Action::Ticket(ticket::said(shape)))
 }
 

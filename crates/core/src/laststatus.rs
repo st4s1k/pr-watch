@@ -24,7 +24,7 @@ impl LastStatus {
         let mut kept = self
             .0
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if kept.as_ref().is_none_or(|last| started >= last.started) {
             *kept = Some(Kept {
                 started,
@@ -38,7 +38,7 @@ impl LastStatus {
         let kept = self
             .0
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let last = kept.as_ref()?;
         (clock::elapsed(last.landed) < FRESH).then(|| last.answer.clone())
     }

@@ -101,7 +101,7 @@ impl Acceptance {
         match work {
             Some(w) if !w.acceptance.is_empty() => Self::from_table(facts, &w.acceptance, subs),
             Some(w) => Self::from_items(subs, w.ac_total, &w.covers, &w.order),
-            None => Self::from_items(subs, 0, &Default::default(), &[]),
+            None => Self::from_items(subs, 0, &BTreeMap::default(), &[]),
         }
     }
 

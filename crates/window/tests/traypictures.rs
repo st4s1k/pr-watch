@@ -57,9 +57,9 @@ fn menu_panel_picture() {
         panel_picture(WORLD, Some(PanelGo::Power)),
     ];
     let pad = 24u32;
-    let width = panels.iter().map(|p| p.width()).sum::<u32>()
+    let width = panels.iter().map(image::ImageBuffer::width).sum::<u32>()
         + pad * (u32::try_from(panels.len()).unwrap_or(u32::MAX) + 1);
-    let height = panels.iter().map(|p| p.height()).max().unwrap() + pad * 2;
+    let height = panels.iter().map(image::ImageBuffer::height).max().unwrap() + pad * 2;
     let mut sheet = RgbaImage::from_pixel(width, height, image::Rgba([22, 24, 30, 255]));
     let mut x = pad;
     for panel in &panels {

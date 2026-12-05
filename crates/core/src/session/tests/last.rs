@@ -18,11 +18,11 @@ fn a_last_screen_goes_after_the_keep_days_and_not_before() {
     assert_eq!(LastScreens::new(&dir).of("a").unwrap()["how"], "Success");
     let kept_now = SystemTime::now();
     assert_eq!(
-        LastScreens::new(&dir).prune(kept_now + Duration::from_secs(6 * 86_400), 7),
+        LastScreens::new(&dir).prune(kept_now + Duration::from_hours(6 * 24), 7),
         0
     );
     assert_eq!(
-        LastScreens::new(&dir).prune(kept_now + Duration::from_secs(8 * 86_400), 7),
+        LastScreens::new(&dir).prune(kept_now + Duration::from_hours(8 * 24), 7),
         1
     );
     assert!(LastScreens::new(&dir).of("a").is_none());

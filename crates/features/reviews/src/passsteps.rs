@@ -83,7 +83,7 @@ impl Pass<'_> {
         }
         let side = step.cmp(&self.step());
         match (ending, side) {
-            (Ending::Running, Ordering::Less) | (Ending::Stopped, Ordering::Less) => ("done", None),
+            (Ending::Running | Ending::Stopped, Ordering::Less) => ("done", None),
             (Ending::Running, Ordering::Equal) => ("working", None),
             (Ending::Stopped, Ordering::Equal) => ("skipped", Some(STOPPED.into())),
             (Ending::Running | Ending::Stopped, Ordering::Greater) => ("waiting", None),

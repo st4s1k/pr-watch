@@ -346,7 +346,7 @@ pub trait Facts: Sync {
 impl Review {
     pub fn of(raw: &Value) -> Review {
         let p = &raw["data"]["repository"]["pullRequest"];
-        if p.as_object().is_none_or(|o| o.is_empty()) {
+        if p.as_object().is_none_or(serde_json::Map::is_empty) {
             return Review::default();
         }
         let me = p["author"]["login"].as_str().unwrap_or_default();

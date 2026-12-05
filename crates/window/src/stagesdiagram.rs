@@ -126,7 +126,7 @@ impl Diagram<'_> {
             .filter(|at| response.hovered() && pane.contains(*at));
         let before = Self::stand(self.zoom, fit, room, [left, top, width, height]);
         let pinch = if response.hovered() {
-            ui.input(|i| i.zoom_delta())
+            ui.input(eframe::egui::InputState::zoom_delta)
         } else {
             1.0
         };

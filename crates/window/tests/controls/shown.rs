@@ -112,7 +112,7 @@ impl Shown {
         match self {
             Shown::Window(harness) => harness.run_steps(steps),
             Shown::Panel(harness) => harness.run_steps(steps),
-        };
+        }
     }
 
     pub fn bring(&mut self, target: Target) {

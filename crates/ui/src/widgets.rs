@@ -423,7 +423,7 @@ pub fn pending(ui: &mut Ui, waits: bool, draw: impl FnOnce(&mut Ui) -> Response)
         .inner;
     if waits {
         ui.ctx()
-            .accesskit_node_builder(response.id, |node| node.set_busy());
+            .accesskit_node_builder(response.id, egui::accesskit::Node::set_busy);
     }
     response
 }

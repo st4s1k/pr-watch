@@ -103,7 +103,7 @@ impl Seen {
         let held = || {
             REMEMBERED
                 .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
         };
         if let Some((at, list)) = held().get_or_insert_with(HashMap::new).get(host) {
             if at.elapsed() < KEPT {

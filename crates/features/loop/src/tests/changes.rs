@@ -111,8 +111,8 @@ fn a_pr_is_a_first_look_opened_not_read_or_no_change_and_the_news_follows() {
     assert_eq!(said(2), ["not read: took too long"]);
     assert_eq!(told[2]["said"][0]["amber"], true);
     let fresh = Report {
-        seen: Default::default(),
-        before: Default::default(),
+        seen: std::collections::HashSet::new(),
+        before: std::collections::HashMap::new(),
         unread: Vec::new(),
         ..report
     };

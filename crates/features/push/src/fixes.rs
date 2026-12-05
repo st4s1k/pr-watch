@@ -219,7 +219,7 @@ impl Branch<'_> {
         let fetched = git.fetch(folder, &[base.clone(), picture.branch.clone()]);
         let ahead = format!("refs/remotes/origin/{base}");
         let merge_base = |one: &str, two: &str| git.merge_base(folder, one, two).ok();
-        let (Ok(_), Some(new_base)) = (fetched, merge_base(local, &ahead)) else {
+        let (Ok(()), Some(new_base)) = (fetched, merge_base(local, &ahead)) else {
             return false;
         };
         let below = (picture.base_pr > 0)

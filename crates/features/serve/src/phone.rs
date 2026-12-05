@@ -134,7 +134,7 @@ impl Phone {
     fn inner(&self) -> std::sync::MutexGuard<'_, Inner> {
         self.inner
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     pub fn client_ok(&self, ip: IpAddr) -> bool {
@@ -359,7 +359,7 @@ pub async fn follow(
         shared.phone.reconcile(&shared, build).await;
         tokio::select! {
             _ = quit.changed() => break,
-            _ = tokio::time::sleep(every()) => {}
+            () = tokio::time::sleep(every()) => {}
         }
     }
     shared.phone.stop();

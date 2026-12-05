@@ -206,7 +206,7 @@ fn a_read_of_the_reference_repos_in_a_wrong_shape_parses_into_the_usage_line() {
 }
 
 fn flags(raw: &[&str]) -> Args {
-    let raw: Vec<String> = raw.iter().map(|one| one.to_string()).collect();
+    let raw: Vec<String> = raw.iter().map(std::string::ToString::to_string).collect();
     Args::parse(&raw).expect("the flags")
 }
 

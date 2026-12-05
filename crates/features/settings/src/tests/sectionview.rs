@@ -206,7 +206,10 @@ fn with_jira(config: &Value, statuses: &[&str]) -> Value {
     fs::create_dir_all(&folder).unwrap();
     let state_dir = StateDir::new(folder);
     fs::write(state_dir.config(), config.to_string()).unwrap();
-    let names: Vec<String> = statuses.iter().map(|s| s.to_string()).collect();
+    let names: Vec<String> = statuses
+        .iter()
+        .map(std::string::ToString::to_string)
+        .collect();
     SectionView::of(&state_dir).answer_with(true, &names)
 }
 

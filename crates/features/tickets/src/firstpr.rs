@@ -74,8 +74,10 @@ impl FirstPr<'_> {
             folder,
             &["symbolic-ref", "--short", "refs/remotes/origin/HEAD"],
         )
-        .map(|head| head.trim_start_matches("origin/").to_string())
-        .unwrap_or_else(|_| "main".into())
+        .map_or_else(
+            |_| "main".into(),
+            |head| head.trim_start_matches("origin/").to_string(),
+        )
     }
 
     fn commit(

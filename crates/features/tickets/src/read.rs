@@ -49,7 +49,7 @@ impl Ids {
     }
 
     fn issues(&self, jira: &dyn JiraRest, jql: &str) -> Result<Vec<Value>, Fail> {
-        let mut fields: Vec<String> = BASE.iter().map(|name| name.to_string()).collect();
+        let mut fields: Vec<String> = BASE.iter().map(std::string::ToString::to_string).collect();
         fields.extend(self.sprint.clone());
         fields.extend(self.points.clone());
         let (mut found, mut token) = (Vec::new(), None::<String>);

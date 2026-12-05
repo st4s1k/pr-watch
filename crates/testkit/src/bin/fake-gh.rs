@@ -112,11 +112,7 @@ fn clone(args: &[String], world: &Value) -> ExitCode {
         .args([&address, folder])
         .env("GIT_TERMINAL_PROMPT", "0")
         .status();
-    ExitCode::from(if done.is_ok_and(|status| status.success()) {
-        0
-    } else {
-        1
-    })
+    ExitCode::from(u8::from(!done.is_ok_and(|status| status.success())))
 }
 
 fn flatten(body: &str) -> Vec<String> {

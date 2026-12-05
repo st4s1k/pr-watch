@@ -215,7 +215,7 @@ fn checked(world: &World, mocks: &mut Mocks, passed: bool) {
         .programs
         .expect_run_check()
         .withf(move |at, command, limit| {
-            at == place && command == "test -f c.txt" && *limit == Duration::from_secs(1800)
+            at == place && command == "test -f c.txt" && *limit == Duration::from_mins(30)
         })
         .times(1)
         .returning(move |_, _, _| Ok((passed, "the tests broke".into())));

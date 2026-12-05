@@ -21,7 +21,7 @@ impl Reads<'_> {
         if found.len() % 2 == 1 {
             found[middle]
         } else {
-            (found[middle - 1] + found[middle]) / 2.0
+            f64::midpoint(found[middle - 1], found[middle])
         }
     }
 

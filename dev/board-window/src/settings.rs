@@ -152,11 +152,11 @@ pub(crate) fn red_pick<S: AsRef<str>>(
     run: impl Fn(&str) -> Cmd,
 ) {
     if b.picks.contains_key(id) {
-        return Controls::pick(ui, b, id, "", options, &[], None, run);
+        return Controls::pick(ui, b, id, "", options, None, run);
     }
     ui.scope(|ui| {
         ui.visuals_mut().override_text_color = Some(RED);
-        Controls::pick(ui, b, id, bad_value(why), options, &[], Some(why), run);
+        Controls::pick(ui, b, id, bad_value(why), options, Some(why), run);
     });
 }
 
@@ -200,7 +200,6 @@ fn plan_pick(ui: &mut Ui, b: &mut Board, s: &Settings, key: &str, part: &str, wh
                 &id,
                 &model(s, alias),
                 &list,
-                &[],
                 hover.as_deref(),
                 |label| run(&model_key(s, label)),
             ),
@@ -214,7 +213,6 @@ fn plan_pick(ui: &mut Ui, b: &mut Board, s: &Settings, key: &str, part: &str, wh
                 &id,
                 &effort(e),
                 &EFFORTS.map(effort),
-                &[],
                 hover.as_deref(),
                 |label| run(&effort_value(label)),
             ),
@@ -380,7 +378,7 @@ fn cell_pick(
     };
     if what == "effort" {
         match got {
-            Ok(e) => Controls::pick(ui, b, &id, e, &SIZE_EFFORTS, &[], None, set),
+            Ok(e) => Controls::pick(ui, b, &id, e, &SIZE_EFFORTS, None, set),
             Err(why) => red_pick(ui, b, &id, why, &SIZE_EFFORTS, set),
         }
         return;
@@ -410,8 +408,6 @@ fn cell_pick(
                 &id,
                 &shown,
                 &list,
-                &[],
-                None,
                 &Barred {
                     options: &never,
                     note: "never for a review",
@@ -452,7 +448,7 @@ fn runs_on_pick(ui: &mut Ui, b: &mut Board, s: &Settings, key: &str) {
             } else {
                 "This machine"
             };
-            Controls::pick(ui, b, &id, read, &words, &[], None, run);
+            Controls::pick(ui, b, &id, read, &words, None, run);
         }
         Err(why) => red_pick(ui, b, &id, &why, &words, run),
     }

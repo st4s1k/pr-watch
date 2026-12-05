@@ -1,5 +1,5 @@
 use crate::cards::{part, section, Head};
-use crate::controls::{dot, Controls};
+use crate::controls::{dot, Controls, QuietTip};
 use crate::icons::Icon;
 use crate::parts::Fact;
 use crate::read::{
@@ -279,10 +279,12 @@ impl Jobs {
                                         Controls::quiet_tip(
                                             ui,
                                             b,
-                                            Icon::Restart,
-                                            "Run now",
-                                            &j.key,
-                                            hover,
+                                            &QuietTip {
+                                                icon: Icon::Restart,
+                                                name: "Run now",
+                                                owner: &j.key,
+                                                tip: hover,
+                                            },
                                             why,
                                             calls,
                                         );

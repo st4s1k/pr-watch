@@ -1,5 +1,5 @@
 use crate::cards::{part, Head};
-use crate::controls::{Controls, Kind};
+use crate::controls::{Controls, Kind, QuietTip};
 use crate::icons::Icon;
 use crate::lanehead::LaneHead;
 use crate::parts::{cut, quiet};
@@ -173,10 +173,12 @@ impl LaneCmd {
         Controls::quiet_tip(
             ui,
             b,
-            Icon::Minus,
-            "Remove a worker",
-            l.name,
-            "Writes one worker less. The last worker ends after its item.",
+            &QuietTip {
+                icon: Icon::Minus,
+                name: "Remove a worker",
+                owner: l.name,
+                tip: "Writes one worker less. The last worker ends after its item.",
+            },
             (n < 2).then_some("One worker is the least."),
             set(n.saturating_sub(1).max(1)),
         );

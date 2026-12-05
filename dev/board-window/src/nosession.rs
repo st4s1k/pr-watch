@@ -11,18 +11,23 @@ use serde_json::Value;
 
 pub struct NoSession;
 
+#[derive(Clone, Copy)]
+pub struct ActionFace<'a> {
+    pub icon: Icon,
+    pub words: &'a str,
+    pub kind: Kind,
+}
+
 impl NoSession {
-    #[allow(clippy::too_many_arguments)]
     pub fn action_why(
         ui: &mut Ui,
         b: &mut Board,
-        icon: Icon,
-        words: &str,
+        face: &ActionFace,
         owner: &str,
-        kind: Kind,
         why: Option<&str>,
         cmd: Cmd,
     ) -> bool {
+        let ActionFace { icon, words, kind } = *face;
         match why {
             None => Controls::action(ui, b, icon, words, owner, kind, cmd),
             Some(why) => {

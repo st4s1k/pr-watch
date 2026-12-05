@@ -143,20 +143,28 @@ impl Controls {
         why: Option<&str>,
         cmd: Cmd,
     ) -> bool {
-        Self::quiet_tip(ui, b, icon, name, owner, name, why, cmd)
+        let tip = QuietTip {
+            icon,
+            name,
+            owner,
+            tip: name,
+        };
+        Self::quiet_tip(ui, b, &tip, why, cmd)
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub fn quiet_tip(
         ui: &mut Ui,
         b: &mut Board,
-        icon: Icon,
-        name: &str,
-        owner: &str,
-        tip: &str,
+        face: &QuietTip,
         why: Option<&str>,
         cmd: Cmd,
     ) -> bool {
+        let QuietTip {
+            icon,
+            name,
+            owner,
+            tip,
+        } = *face;
         let enabled = why.is_none() && !b.busy(ui.ctx(), format!("{name} {owner}").trim());
         let button = egui::Button::image(icon.image(ICON, TEXT2))
             .image_tint_follows_text_color(true)
@@ -227,46 +235,90 @@ impl Controls {
         )
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub fn pick<S: AsRef<str>>(
         ui: &mut Ui,
         b: &mut Board,
         id: &str,
         read: &str,
         options: &[S],
-        notes: &[String],
         hover: Option<&str>,
         cmd: impl Fn(&str) -> Cmd,
     ) {
-        Self::pick_barred(
-            ui,
-            b,
-            id,
-            read,
-            options,
-            notes,
+        let extras = PickExtras {
+            notes: &[],
             hover,
-            &Barred::default(),
-            cmd,
-        );
+            barred: &Barred::default(),
+        };
+        Self::pick_with(ui, b, id, read, options, &extras, cmd);
     }
 
-    #[allow(clippy::too_many_arguments)]
-    pub fn pick_barred<S: AsRef<str>>(
+    pub fn pick_noted<S: AsRef<str>>(
         ui: &mut Ui,
         b: &mut Board,
         id: &str,
         read: &str,
         options: &[S],
         notes: &[String],
-        hover: Option<&str>,
+        cmd: impl Fn(&str) -> Cmd,
+    ) {
+        let extras = PickExtras {
+            notes,
+            hover: None,
+            barred: &Barred::default(),
+        };
+        Self::pick_with(ui, b, id, read, options, &extras, cmd);
+    }
+
+    pub fn pick_barred<S: AsRef<str>>(
+        ui: &mut Ui,
+        b: &mut Board,
+        id: &str,
+        read: &str,
+        options: &[S],
         barred: &Barred,
         cmd: impl Fn(&str) -> Cmd,
     ) {
+        let extras = PickExtras {
+            notes: &[],
+            hover: None,
+            barred,
+        };
+        Self::pick_with(ui, b, id, read, options, &extras, cmd);
+    }
+
+    fn pick_with<S: AsRef<str>>(
+        ui: &mut Ui,
+        b: &mut Board,
+        id: &str,
+        read: &str,
+        options: &[S],
+        extras: &PickExtras,
+        cmd: impl Fn(&str) -> Cmd,
+    ) {
         let shown = b.picks.get(id).cloned().unwrap_or_else(|| read.to_string());
+        let PickExtras {
+            notes,
+            hover,
+            barred,
+        } = *extras;
         if let Some(o) = Self::face(ui, id, &shown, options, notes, hover, barred) {
             b.press(format!("{id}: {o}"), cmd(&o));
             b.picks.insert(id.to_string(), o);
         }
     }
+}
+
+#[derive(Clone, Copy)]
+struct PickExtras<'a> {
+    notes: &'a [String],
+    hover: Option<&'a str>,
+    barred: &'a Barred<'a>,
+}
+
+#[derive(Clone, Copy)]
+pub struct QuietTip<'a> {
+    pub icon: Icon,
+    pub name: &'a str,
+    pub owner: &'a str,
+    pub tip: &'a str,
 }

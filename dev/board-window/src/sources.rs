@@ -229,7 +229,6 @@ impl Sources {
                     &id,
                     read,
                     &words,
-                    &[],
                     Self::hover(s, key).as_deref(),
                     run,
                 );

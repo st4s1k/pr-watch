@@ -1,14 +1,28 @@
 use super::*;
 
 #[test]
-fn by_hand_line_first_counts_empty_is_none() {
-    let plan = parse("By hand: walk the flow\nBy hand: another\n");
-    assert_eq!(plan.hand.as_deref(), Some("walk the flow"));
-    assert_eq!(parse("By hand:\n").hand, None);
+fn steps_are_read_with_their_owners() {
+    let you = |words: &str| PlanStep {
+        by: By::You,
+        words: words.into(),
+    };
+    let plan = parse("By hand: walk the flow\nBy hand:\n- You: sign the form\nBy hand: deploy\n");
     assert_eq!(
-        parse("By hand:   \nBy hand: later\n").hand.as_deref(),
-        Some("later")
+        plan.steps,
+        [you("walk the flow"), you("sign the form"), you("deploy")]
     );
+    let plan = parse("- Agent: add the void flag\n- Agent:\n");
+    assert_eq!(
+        plan.steps,
+        [PlanStep {
+            by: By::Agent,
+            words: "add the void flag".into(),
+        }]
+    );
+    let plan = parse(
+        "Goal: the void flag ships\nRepo: api\n- [planned] A voided market settles\n\n## Steps\n\n- You: check the refund flow\n",
+    );
+    assert_eq!(plan.steps, [you("check the refund flow")]);
 }
 
 #[test]

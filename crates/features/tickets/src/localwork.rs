@@ -235,8 +235,8 @@ impl LocalWork {
             {
                 continue;
             }
-            let hand = crate::plan::Plan::of(state_dir, key)
-                .hand
+            let hand = crate::steps::Steps::of(state_dir, conn, key)
+                .hand()
                 .unwrap_or_default();
             let merged: Vec<String> = prs
                 .get(key)

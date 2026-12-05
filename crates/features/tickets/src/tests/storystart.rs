@@ -21,8 +21,8 @@ fn a_subtask_says_its_place_before_and_after_the_press() {
     assert_eq!(turn(1, Some("plan"), false, None)["text"], "");
 }
 
-#[test]
-fn build_it_off_a_ready_plan_is_refused_and_moves_nothing() {
+mod build_it {
+    use super::*;
     use crate::flow::TABLE;
     use crate::step::Step;
     use prw_core::chat::Chat;
@@ -34,72 +34,150 @@ fn build_it_off_a_ready_plan_is_refused_and_moves_nothing() {
     use prw_core::state::table_of;
     use prw_core::store;
 
-    let path = std::env::temp_dir().join(format!("prw-build-it-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&path);
-    let dir = StateDir::new(path);
-    let mut conn = store::open(&dir.join("pr-watch.db")).unwrap();
-    let mut reg = Registry::default();
-    reg.add(table_of::<Step>());
-    for event in ["plan", "written"] {
-        let call = Call {
-            tbl: TABLE,
-            key: "PRJ-1",
-            event,
-            by: "session:PRJ-1-plan",
-            version: None,
-            why: Some(event),
-            job_kind: None,
-        };
-        call.send(&mut conn, &reg, 1).unwrap();
+    struct Ready {
+        path: std::path::PathBuf,
+        dir: StateDir,
+        conn: Connection,
+        reg: Registry,
     }
-    let kept = |conn: &Connection, key: &str| door::Kept::read(conn, TABLE, key).unwrap();
-    assert_eq!(kept(&conn, "PRJ-1").unwrap().state, "plan_ready");
-    let sessions = MockSessions::new();
-    let programs = MockPrograms::new();
-    let claude = MockClaudeLink::new();
-    let notifier = MockNotifier::new();
-    let press = StoryStart {
-        state_dir: &dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
-        reads: None,
-        reg: &reg,
-        now: 2,
-    };
-    let said = |conn: &mut Connection, key: &str| {
-        press
-            .build_it(conn, key, &Value::Null)
+
+    impl Ready {
+        fn new(name: &str, keys: &[&str]) -> Self {
+            let path =
+                std::env::temp_dir().join(format!("prw-build-it-{name}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&path);
+            std::fs::create_dir_all(&path).unwrap();
+            let dir = StateDir::new(&path);
+            let mut conn = store::open(&dir.db()).unwrap();
+            let mut reg = Registry::default();
+            reg.add(table_of::<Step>());
+            for key in keys {
+                for event in ["plan", "written"] {
+                    Call {
+                        tbl: TABLE,
+                        key,
+                        event,
+                        by: "session:plan",
+                        version: None,
+                        why: Some(event),
+                        job_kind: None,
+                    }
+                    .send(&mut conn, &reg, 1)
+                    .unwrap();
+                }
+            }
+            Self {
+                path,
+                dir,
+                conn,
+                reg,
+            }
+        }
+
+        fn plan(&self, key: &str, text: &str) {
+            let work = self.dir.ticket_work(key);
+            std::fs::create_dir_all(&work).unwrap();
+            std::fs::write(work.join("plan.md"), text).unwrap();
+        }
+
+        fn kept(&self, key: &str) -> Option<door::Kept> {
+            door::Kept::read(&self.conn, TABLE, key).unwrap()
+        }
+
+        fn press(&mut self, key: &str) -> Result<String, String> {
+            let sessions = MockSessions::new();
+            let programs = MockPrograms::new();
+            let claude = MockClaudeLink::new();
+            let notifier = MockNotifier::new();
+            StoryStart {
+                state_dir: &self.dir,
+                sessions: &sessions,
+                programs: &programs,
+                claude: &claude,
+                notifier: &notifier,
+                jira: None,
+                git: None,
+                branches: None,
+                reads: None,
+                reg: &self.reg,
+                now: 2,
+            }
+            .build_it(&mut self.conn, key, &Value::Null)
             .map_err(|why| why.to_string())
-    };
+        }
+    }
 
-    assert_eq!(
-        said(&mut conn, "PRJ-1"),
-        Ok("PRJ-1: building; no session of PR Watch's is on it to go on".into())
-    );
-    let built = kept(&conn, "PRJ-1").unwrap();
-    assert_eq!(
-        said(&mut conn, "PRJ-1"),
-        Err("PRJ-1 is Building: Build it takes a plan that is ready".into())
-    );
-    let after = kept(&conn, "PRJ-1").unwrap();
-    assert_eq!(after.state, "build");
-    assert_eq!(after.version, built.version);
-    assert!(!after.parked);
-    let chat = Chat::find_open(&conn, &json!({"key": "PRJ-1"})).unwrap();
-    let lines = Chat::messages(&conn, &chat.id, 0);
-    assert_eq!(lines.len(), 1, "{lines:?}");
-    assert_eq!(lines[0]["text"], "Building it.");
+    impl Drop for Ready {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.path);
+        }
+    }
 
-    assert_eq!(
-        said(&mut conn, "PRJ-2"),
-        Err("PRJ-2 is not started: Build it takes a plan that is ready".into())
-    );
-    assert!(kept(&conn, "PRJ-2").is_none());
+    const BUILDING: &str = "PRJ-1: building; no session of PR Watch's is on it to go on";
+
+    #[test]
+    fn build_it_off_a_ready_plan_is_refused_and_moves_nothing() {
+        let mut ready = Ready::new("off", &["PRJ-1"]);
+        assert_eq!(ready.kept("PRJ-1").unwrap().state, "plan_ready");
+
+        assert_eq!(ready.press("PRJ-1"), Ok(BUILDING.into()));
+        let built = ready.kept("PRJ-1").unwrap();
+        assert_eq!(
+            ready.press("PRJ-1"),
+            Err("PRJ-1 is Building: Build it takes a plan that is ready".into())
+        );
+        let after = ready.kept("PRJ-1").unwrap();
+        assert_eq!(after.state, "build");
+        assert_eq!(after.version, built.version);
+        assert!(!after.parked);
+        let chat = Chat::find_open(&ready.conn, &json!({"key": "PRJ-1"})).unwrap();
+        let lines = Chat::messages(&ready.conn, &chat.id, 0);
+        assert_eq!(lines.len(), 1, "{lines:?}");
+        assert_eq!(lines[0]["text"], "Building it.");
+
+        assert_eq!(
+            ready.press("PRJ-2"),
+            Err("PRJ-2 is not started: Build it takes a plan that is ready".into())
+        );
+        assert!(ready.kept("PRJ-2").is_none());
+    }
+
+    #[test]
+    fn a_plan_of_only_you_steps_starts_no_build_session() {
+        let mut ready = Ready::new("you-only", &["PRJ-1"]);
+        ready.plan("PRJ-1", "## Steps\n\n- You: walk staging\n");
+
+        let refused = ready.press("PRJ-1").unwrap_err();
+
+        assert!(refused.contains("no Agent step"), "{refused}");
+        assert_eq!(ready.kept("PRJ-1").unwrap().state, "plan_ready");
+    }
+
+    #[test]
+    fn a_plan_of_only_you_steps_with_criteria_starts_no_build_session() {
+        let mut ready = Ready::new("you-only-checked", &["PRJ-1"]);
+        ready.plan(
+            "PRJ-1",
+            "## Steps\n\n- You: walk staging\n\n- [planned] Refunds reach the bank\n",
+        );
+
+        let refused = ready.press("PRJ-1").unwrap_err();
+
+        assert!(refused.contains("no Agent step"), "{refused}");
+        assert_eq!(ready.kept("PRJ-1").unwrap().state, "plan_ready");
+    }
+
+    #[test]
+    fn an_old_by_hand_plan_with_criteria_still_builds() {
+        let mut ready = Ready::new("by-hand", &["PRJ-1"]);
+        ready.plan(
+            "PRJ-1",
+            "Repo: orders\n- [planned] A voided market settles\n  Test: voids_settle\nBy hand: deploy to staging\n",
+        );
+
+        assert_eq!(ready.press("PRJ-1"), Ok(BUILDING.into()));
+        assert_eq!(ready.kept("PRJ-1").unwrap().state, "build");
+    }
 }
 
 #[test]

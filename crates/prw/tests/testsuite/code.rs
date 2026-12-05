@@ -3098,3 +3098,57 @@ mod no_adapter_finds {
         );
     }
 }
+
+mod step_words {
+    use super::code_shape::root;
+
+    const SOURCES: [&str; 2] = [
+        "crates/features/tickets/src/plan.rs",
+        "crates/features/tickets/src/steps.rs",
+    ];
+
+    fn ticket_keys(text: &str) -> Vec<&str> {
+        text.split(|one: char| !one.is_ascii_alphanumeric() && one != '-')
+            .filter(|word| {
+                word.split_once('-').is_some_and(|(project, number)| {
+                    project.starts_with(|first: char| first.is_ascii_uppercase())
+                        && project.chars().all(|one| one.is_ascii_uppercase())
+                        && !number.is_empty()
+                        && number.chars().all(|one| one.is_ascii_digit())
+                })
+            })
+            .collect()
+    }
+
+    fn sources() -> Vec<(&'static str, String)> {
+        SOURCES
+            .iter()
+            .map(|path| {
+                let text = std::fs::read_to_string(root().join(path)).expect("the source reads");
+                (*path, text)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_planted_ticket_key_is_found() {
+        assert_eq!(
+            ticket_keys("let said = \"walk ABC-12 first\"; - Agent: x-1 A- B-c"),
+            ["ABC-12"]
+        );
+    }
+
+    #[test]
+    fn the_step_code_names_no_project() {
+        for (path, text) in sources() {
+            assert_eq!(ticket_keys(&text), Vec::<&str>::new(), "{path}");
+        }
+    }
+
+    #[test]
+    fn the_step_code_runs_no_model_itself() {
+        for (path, text) in sources() {
+            assert!(!text.contains("\"claude"), "{path} runs a model itself");
+        }
+    }
+}

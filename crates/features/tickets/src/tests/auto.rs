@@ -512,3 +512,54 @@ mod plan_by_itself {
         let _ = std::fs::remove_dir_all(path);
     }
 }
+
+#[test]
+fn build_by_itself_leaves_a_plan_of_only_you_steps_at_ready() {
+    let path = std::env::temp_dir().join(format!("prw-auto-you-only-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&path);
+    std::fs::create_dir_all(&path).unwrap();
+    let dir = StateDir::new(&path);
+    let mut conn = store::open(&dir.db()).unwrap();
+    let mut reg = Registry::default();
+    reg.add(table_of::<Step>());
+    for event in ["plan", "written"] {
+        Call {
+            tbl: TABLE,
+            key: "PRJ-10",
+            event,
+            by: "session:PRJ-10-orders-plan",
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut conn, &reg, 1_000_000)
+        .unwrap();
+    }
+    let work = dir.ticket_work("PRJ-10");
+    std::fs::create_dir_all(&work).unwrap();
+    std::fs::write(work.join("plan.md"), "## Steps\n\n- You: walk staging\n").unwrap();
+    let data = json!({"rows": [{"key": "PRJ-10", "mine": true, "category": "indeterminate"}]});
+    let sessions = MockSessions::new();
+    let programs = MockPrograms::new();
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
+    let run = TicketRun {
+        state_dir: &dir,
+        sessions: &sessions,
+        programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
+        git: None,
+        branches: None,
+        reads: None,
+    };
+
+    let lines = Auto::build(&reg, &mut conn, &run, &data, 1_000_060);
+
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(lines[0].contains("no Agent step"), "{lines:?}");
+    assert_eq!(Ticket::of(&conn, "PRJ-10").kept_state(), Some("plan_ready"));
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}

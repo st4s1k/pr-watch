@@ -1,6 +1,51 @@
 use prw_core::statedir::StateDir;
 
 const STATUSES: [&str; 3] = ["planned", "test written", "done"];
+const HAND: &str = "By hand:";
+const OWNERS: [(&str, By); 3] = [
+    ("- Agent:", By::Agent),
+    ("- You:", By::You),
+    (HAND, By::You),
+];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum By {
+    Agent,
+    You,
+}
+
+impl By {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Agent => "agent",
+            Self::You => "you",
+        }
+    }
+
+    pub fn named(name: &str) -> Option<Self> {
+        [Self::Agent, Self::You]
+            .into_iter()
+            .find(|by| by.name() == name)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlanStep {
+    pub by: By,
+    pub words: String,
+}
+
+impl PlanStep {
+    fn of(line: &str) -> Option<Self> {
+        OWNERS.iter().find_map(|(mark, by)| {
+            let words = line.strip_prefix(mark)?.trim();
+            (!words.is_empty()).then(|| Self {
+                by: *by,
+                words: words.into(),
+            })
+        })
+    }
+}
 
 #[derive(Debug, Default, PartialEq)]
 pub struct Criterion {
@@ -16,7 +61,8 @@ pub struct Plan {
     pub needs: Option<String>,
     pub untested: Option<String>,
     pub not_by_ci: Option<String>,
-    pub hand: Option<String>,
+    pub steps: Vec<PlanStep>,
+    pub listed: bool,
     pub also: Vec<(String, String)>,
     pub first: Option<String>,
     pub criteria: Vec<Criterion>,
@@ -57,6 +103,11 @@ pub fn parse(text: &str) -> Plan {
             }
         }
         last = false;
+        if let Some(step) = PlanStep::of(line) {
+            plan.listed |= !line.starts_with(HAND);
+            plan.steps.push(step);
+            continue;
+        }
         let Some((name, value)) = line.split_once(':') else {
             continue;
         };
@@ -66,7 +117,6 @@ pub fn parse(text: &str) -> Plan {
             "Also needs" => once(&mut plan.needs, value),
             "Tests not run here" => once(&mut plan.untested, value),
             "Not run by CI" => once(&mut plan.not_by_ci, value),
-            "By hand" => once(&mut plan.hand, value),
             "Merges first" => once(&mut plan.first, value),
             "Also in" => {
                 if let Some((repo, change)) = value.split_once(':') {

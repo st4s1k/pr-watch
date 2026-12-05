@@ -20,6 +20,18 @@ pub const GUARD_TESTS: &str = "test(each_crate_holds_its_baseline) | test(no_fil
 pub const DISK_FULL: &str = "disk full";
 const STOPPED: &str = "Cancelling due to signal";
 const CRATES: [&str; 2] = ["dev/board-window", "dev/ticketboard/crates/ticketboard"];
+const DEVBOARD: &str = "dev/board-window";
+const DEVBOARD_CRATES: [&str; 9] = [
+    "crates/ui",
+    "crates/window",
+    "crates/core",
+    "crates/features/chat",
+    "crates/features/sessions",
+    "crates/features/errors",
+    "crates/features/guard",
+    "crates/features/pr",
+    "crates/features/usage",
+];
 const JOBS: &str = "4";
 const FREE: [(&str, &[&str]); 2] = [("fmt", &["fmt", "--check"]), (Lints::STEP, &Lints::ARGS)];
 const DEV_FREE: (&str, &[&str]) = (
@@ -50,6 +62,17 @@ const LOCKED: [(&str, &[&str]); 3] = [
     ),
     ("doctest", &["test", "--doc"]),
 ];
+
+const DEVBOARD_TEST: (&str, &[&str]) = (
+    "devboard test",
+    &[
+        "nextest",
+        "run",
+        "--no-fail-fast",
+        "--manifest-path",
+        "dev/board-window/Cargo.toml",
+    ],
+);
 
 static RUST: LazyLock<&'static Regex> =
     LazyLock::new(|| lazy_regex::regex!(r"^(rust/|crates/|Cargo\.(toml|lock)$)"));
@@ -97,6 +120,7 @@ pub type Around<'a> = dyn FnMut(&mut Run) -> Vec<String> + 'a;
 pub struct Checks {
     pub app: bool,
     pub guard: bool,
+    pub devboard: bool,
     pub crates: Vec<&'static str>,
 }
 
@@ -105,11 +129,19 @@ impl Checks {
         Checks {
             app: files.iter().any(|path| Cargo::is_rust(path)),
             guard: files.iter().any(|path| Cargo::is_devboard_source(path)),
+            devboard: files.iter().any(|path| Checks::devboard_uses(path)),
             crates: CRATES
                 .into_iter()
                 .filter(|dir| files.iter().any(|path| Checks::touches(dir, path)))
                 .collect(),
         }
+    }
+
+    fn devboard_uses(path: &str) -> bool {
+        [DEVBOARD]
+            .iter()
+            .chain(&DEVBOARD_CRATES)
+            .any(|dir| Checks::touches(dir, path))
     }
 
     fn touches(dir: &str, path: &str) -> bool {
@@ -122,7 +154,7 @@ impl Checks {
     }
 
     pub fn is_empty(&self) -> bool {
-        !self.app && !self.guard && self.crates.is_empty()
+        !self.app && !self.guard && !self.devboard && self.crates.is_empty()
     }
 
     pub fn frees(&self) -> bool {
@@ -154,6 +186,9 @@ fn steps(checks: &Checks, tests: bool) -> Vec<(&'static str, Vec<String>)> {
             &[]
         };
         all.extend(locked.iter().map(|(name, args)| (*name, owned(args))));
+    }
+    if tests && checks.devboard {
+        all.push((DEVBOARD_TEST.0, owned(DEVBOARD_TEST.1)));
     }
     all
 }

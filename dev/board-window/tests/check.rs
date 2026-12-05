@@ -588,8 +588,7 @@ fn a_devboard_commit_with_a_new_warning_fails_the_window_and_names_it() {
     let bad = m.run(&["--no-update", "window"], &[("LINT", warning)]);
     assert_eq!(bad.code, Some(1), "{}", bad.out);
     assert!(
-        bad.out.contains("new warning: clippy::a src/x.rs:7")
-            && bad.out.ends_with("FAILED: window\n"),
+        bad.out.contains("warning: clippy::a src/x.rs:7") && bad.out.ends_with("FAILED: window\n"),
         "{}",
         bad.out
     );

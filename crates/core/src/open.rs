@@ -141,8 +141,8 @@ fn system(_reveal: bool, target: &Path) -> Command {
 }
 
 #[cfg(all(not(target_os = "macos"), not(windows)))]
-fn system(_reveal: bool, target: &Path) -> Command {
+fn system(reveal: bool, target: &Path) -> Command {
     let mut command = Command::new("xdg-open");
-    command.arg(target.parent().filter(|_| _reveal).unwrap_or(target));
+    command.arg(target.parent().filter(|_| reveal).unwrap_or(target));
     command
 }

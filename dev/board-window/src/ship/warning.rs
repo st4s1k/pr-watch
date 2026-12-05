@@ -42,6 +42,17 @@ impl Warning {
                 .any(|part| part.as_os_str() == TEST_FOLDER)
     }
 
+    fn callsite(mut span: &Value) -> Option<&Value> {
+        while Path::new(span["file_name"].as_str()?).is_absolute() {
+            let outer = &span["expansion"]["span"];
+            if !outer.is_object() {
+                break;
+            }
+            span = outer;
+        }
+        Some(span)
+    }
+
     fn of(message: &Value) -> Option<Warning> {
         if message["level"] != "warning" {
             return None;
@@ -55,6 +66,7 @@ impl Warning {
                 column: 0,
             });
         };
+        let span = Self::callsite(span)?;
         let file = span["file_name"].as_str()?;
         let lint = code.or_else(|| message["message"].as_str())?;
         if Path::new(file).is_absolute() || Self::allowed(file, lint) {

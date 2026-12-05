@@ -1,5 +1,9 @@
+use std::fmt::Write as _;
+use std::path::Path;
+
 use crate::Error;
 use prw_core::claudelink::ClaudeLink;
+use prw_core::cli::log::SessionLog;
 use prw_core::jirarest::JiraRest;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
@@ -10,7 +14,6 @@ use prw_core::store::Connection;
 use prw_core::{clock, door, keep, log};
 use prw_pr::engine::PR;
 use prw_pr::reread::Reread;
-use std::fmt::Write as _;
 
 use crate::end::End;
 use crate::launch::{Launcher, Started};
@@ -245,8 +248,8 @@ impl Judge<'_> {
             let _ = writeln!(text, "{line}");
         }
         text.push_str("\nLast calls:\n");
-        let calls = prw_usage::units::log_of(&session.claude)
-            .map(|path| Call::calls(&path, CALLS, session.began))
+        let calls = SessionLog::of(session.cli, Path::new(&session.folder), &session.claude)
+            .map(|log| Call::calls_for(session.cli, log.path(), CALLS, session.began))
             .unwrap_or_default();
         if calls.is_empty() {
             let _ = writeln!(

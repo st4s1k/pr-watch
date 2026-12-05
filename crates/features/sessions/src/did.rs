@@ -8,7 +8,7 @@ use crate::event::Event;
 
 const KIND: &str = "session-did";
 const KEPT: [Kind; 1] = [Kind::Review];
-const VERBS: [(&str, &str, &str); 8] = [
+const VERBS: [(&str, &str, &str); 20] = [
     ("Read", "read", "file_path"),
     ("Grep", "searched for", "pattern"),
     ("Glob", "listed", "pattern"),
@@ -17,6 +17,18 @@ const VERBS: [(&str, &str, &str); 8] = [
     ("Write", "wrote", "file_path"),
     ("WebFetch", "fetched", "url"),
     ("Bash", "ran", "command"),
+    ("read_file", "read", "Path"),
+    ("view_file", "read", "AbsolutePath"),
+    ("grep_search", "searched for", "Query"),
+    ("find_by_name", "listed", "Pattern"),
+    ("edit_file", "edited", "Path"),
+    ("write_file", "wrote", "Path"),
+    ("replace_file_content", "edited", "TargetFile"),
+    ("multi_replace_file_content", "edited", "TargetFile"),
+    ("write_to_file", "wrote", "TargetFile"),
+    ("sed_file", "edited", "File"),
+    ("search_web", "searched for", "query"),
+    ("run_command", "ran", "CommandLine"),
 ];
 pub const BOOK_WHAT: &str = "pr-watch bookkeeping";
 pub const BOOK_WHY: &str = "to keep the lock and the status current";
@@ -42,9 +54,17 @@ impl Done {
     }
 
     fn row(hook: &Value, at: i64) -> Option<Done> {
-        let (tool, input) = (hook["tool_name"].as_str()?, &hook["tool_input"]);
+        let (tool, input) = hook["tool_name"]
+            .as_str()
+            .map(|name| (name, &hook["tool_input"]))
+            .or_else(|| {
+                hook["toolCall"]["name"]
+                    .as_str()
+                    .map(|name| (name, &hook["toolCall"]["args"]))
+            })?;
         let why = input["description"]
             .as_str()
+            .or_else(|| input["toolSummary"].as_str())
             .map(Event::one_line)
             .unwrap_or_default();
         let named = VERBS.iter().find(|(name, ..)| *name == tool);

@@ -324,3 +324,109 @@ fn a_prune_that_fails_ends_the_session_all_the_same_and_says_nothing() {
         "ended"
     );
 }
+
+#[test]
+fn an_agy_session_whose_window_closed_is_ended() {
+    let dir = Dir::new("agy-gone");
+    let state_dir = StateDir::new(&dir.0);
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    let began = 1_000_000;
+    let rec = Record {
+        id: "orders-168-review".into(),
+        kind: prw_core::session::Kind::Review,
+        pr: "orders#168".into(),
+        job: "review".into(),
+        host: "orders-168-review".into(),
+        claude: "conv-agy".into(),
+        since: began,
+        began,
+        state: "working".into(),
+        folder: dir.0.display().to_string(),
+        cli: prw_core::cli::Cli::Agy,
+        ..Record::default()
+    };
+    Record::claim(&mut conn, &rec, false).unwrap();
+
+    let mut sessions = MockSessions::new();
+    sessions
+        .expect_info()
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+    std::env::set_var("PRW_NOW", (began + 10).to_string());
+    End::of(&state_dir, &sessions, &quiet_docker())
+        .reap(&mut conn)
+        .unwrap();
+
+    assert_eq!(
+        Record::get(&conn, "orders-168-review")
+            .unwrap()
+            .unwrap()
+            .state,
+        "ended"
+    );
+}
+
+#[test]
+fn closing_or_reaping_a_session_clears_its_asking_note() {
+    let dir = Dir::new("clear-asking");
+    let state_dir = StateDir::new(&dir.0);
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    let began = 1_000_000;
+    let put_agy = |conn: &mut Connection, id: &str| {
+        let rec = Record {
+            id: id.into(),
+            kind: prw_core::session::Kind::Plan,
+            key: id.into(),
+            job: "plan".into(),
+            host: id.into(),
+            claude: "conv-agy".into(),
+            since: began,
+            began,
+            state: "working".into(),
+            folder: dir.0.display().to_string(),
+            cli: prw_core::cli::Cli::Agy,
+            ..Record::default()
+        };
+        Record::claim(conn, &rec, false).unwrap();
+        keep::Keep::on(conn)
+            .note_put(crate::event::ASKING, id, r#"{"id":"q-1"}"#)
+            .unwrap();
+        Record::get(conn, id).unwrap().unwrap()
+    };
+
+    let closed = put_agy(&mut conn, "T-10-plan");
+    let mut sessions = MockSessions::new();
+    sessions.expect_end().returning(|_| Ok(()));
+    sessions
+        .expect_info()
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+    End::of(&state_dir, &sessions, &quiet_docker())
+        .close(&mut conn, &closed)
+        .unwrap();
+    assert!(keep::Keep::on(&conn)
+        .note_get(crate::event::ASKING, "T-10-plan")
+        .unwrap()
+        .is_none());
+
+    put_agy(&mut conn, "T-11-plan");
+    let host_gone = FakeHost::new(&[]);
+    *host_gone.running.borrow_mut() = false;
+    std::env::set_var("PRW_NOW", (began + 10).to_string());
+    End::of(&state_dir, &MockSessions::new(), &quiet_docker())
+        .reap_with(&mut conn, &host_gone)
+        .unwrap();
+    assert!(keep::Keep::on(&conn)
+        .note_get(crate::event::ASKING, "T-11-plan")
+        .unwrap()
+        .is_none());
+
+    put_agy(&mut conn, "T-12-plan");
+    let host_live = FakeHost::new(&[]);
+    std::env::set_var("PRW_NOW", (began + 100_000).to_string());
+    End::of(&state_dir, &MockSessions::new(), &quiet_docker())
+        .reap_with(&mut conn, &host_live)
+        .unwrap();
+    assert!(keep::Keep::on(&conn)
+        .note_get(crate::event::ASKING, "T-12-plan")
+        .unwrap()
+        .is_none());
+}

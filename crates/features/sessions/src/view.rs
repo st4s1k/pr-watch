@@ -27,7 +27,9 @@ impl<'a> View<'a> {
     pub fn record(record: &Record) -> Value {
         json!({
             "id": record.id, "kind": record.kind, "key": record.key, "pr": record.pr, "job": record.job,
-            "claude": record.claude, "since": clock::stamp(record.since), "state": record.state,
+            "claude": record.claude, "cli": record.cli.word(), "cliName": record.cli.name(),
+            "cliWhy": record.cli_why, "continuedFrom": record.continued_from,
+            "since": clock::stamp(record.since), "state": record.state,
             "folder": record.folder, "now": record.now, "tool": record.tool, "tool_at": Self::stamp(record.tool_at),
             "event": record.event, "event_at": Self::stamp(record.event_at),
             "doing": record.line.doing, "waits": record.line.waits, "on": record.line.on,
@@ -39,8 +41,24 @@ impl<'a> View<'a> {
         let known = Self::record(record);
         if let Some(fields) = host.as_object_mut() {
             for name in [
-                "kind", "key", "claude", "state", "folder", "now", "tool", "tool_at", "event",
-                "event_at", "doing", "waits", "on", "line_at",
+                "kind",
+                "key",
+                "claude",
+                "cli",
+                "cliName",
+                "cliWhy",
+                "continuedFrom",
+                "state",
+                "folder",
+                "now",
+                "tool",
+                "tool_at",
+                "event",
+                "event_at",
+                "doing",
+                "waits",
+                "on",
+                "line_at",
             ] {
                 fields.insert(name.into(), known[name].clone());
             }

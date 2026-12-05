@@ -1,5 +1,8 @@
 use std::path::Path;
 
+use prw_core::cli::log::SessionLog;
+use prw_core::cli::logwho::LogWho;
+use prw_core::cli::Cli;
 use prw_core::clock::{self, Civil};
 use prw_core::fable::{self, Fable};
 use prw_core::pass::PassEvent;
@@ -11,8 +14,6 @@ use prw_core::{door, keep};
 use prw_errors::Report;
 use prw_pr::engine::Ctx;
 use prw_sessions::record::Record;
-use prw_usage::units;
-use serde_json::Value;
 
 use crate::holds::Hold;
 use crate::hung::Hung;
@@ -84,41 +85,41 @@ impl PlanLimit {
         })
     }
 
-    fn words_of(content: &Value) -> String {
-        match content.as_array() {
-            Some(parts) => parts
-                .iter()
-                .filter_map(|part| part["text"].as_str())
-                .collect::<Vec<_>>()
-                .join(" "),
-            None => content.as_str().unwrap_or_default().to_string(),
-        }
-        .trim()
-        .to_string()
+    fn agy_limit(text: &str) -> bool {
+        let lower = text.to_lowercase();
+        lower.contains("resource_exhausted")
+            || lower.contains("quota exceeded")
+            || lower.contains("rate limit")
     }
 
+    #[cfg(test)]
     pub fn in_log(path: &Path) -> Option<(String, Option<i64>)> {
-        use std::io::{Read, Seek, SeekFrom};
-        let mut file = std::fs::File::open(path).ok()?;
-        let size = file.metadata().ok()?.len();
-        file.seek(SeekFrom::Start(size.saturating_sub(TAIL))).ok()?;
-        let mut bytes = Vec::new();
-        file.read_to_end(&mut bytes).ok()?;
-        let text = String::from_utf8_lossy(&bytes);
-        for line in text.lines().rev() {
-            let Ok(entry) = serde_json::from_str::<Value>(line) else {
-                continue;
-            };
-            if !matches!(entry["type"].as_str(), Some("assistant" | "user")) {
+        Self::in_log_for(Cli::Claude, path)
+    }
+
+    pub fn in_log_for(cli: Cli, path: &Path) -> Option<(String, Option<i64>)> {
+        let entries = SessionLog::at(cli, path).tail_entries(TAIL);
+        for entry in entries.into_iter().rev() {
+            if !matches!(entry.who, LogWho::Model | LogWho::User) {
                 continue;
             }
-            let said = Self::words_of(&entry["message"]["content"]);
-            let limit = entry["isApiErrorMessage"] == true
-                && (entry["error"] == "rate_limit" || Self::says(&said));
-            let at = entry["timestamp"]
-                .as_str()
-                .and_then(|stamp| clock::parse(&format!("{}Z", stamp.get(..19)?)));
-            return limit.then_some((said, at));
+            let said = if entry.text.is_empty() {
+                entry.error_code.clone()
+            } else {
+                entry.text
+            };
+            let limit = match cli {
+                Cli::Claude => {
+                    entry.api_error && (entry.error_code == "rate_limit" || Self::says(&said))
+                }
+                Cli::Agy => {
+                    entry.api_error
+                        && (entry.error_code == "rate_limit"
+                            || Self::says(&said)
+                            || Self::agy_limit(&said))
+                }
+            };
+            return limit.then_some((said, entry.at));
         }
         None
     }
@@ -210,8 +211,9 @@ impl PlanLimit {
         else {
             return Ok(None);
         };
-        if let Some(path) = units::log_of(&session.claude) {
-            return Ok(Self::in_log(&path));
+        if let Some(log) = SessionLog::of(session.cli, Path::new(&session.folder), &session.claude)
+        {
+            return Ok(Self::in_log_for(session.cli, log.path()));
         }
         let lines = screen.lines(&session.id);
         Ok(Self::on_screen(&lines).map(|said| (said, None)))

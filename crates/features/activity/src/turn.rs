@@ -1,4 +1,8 @@
-use serde_json::{json, Value};
+use prw_core::cli::log::SessionLog;
+use prw_core::cli::logcall::LogCall;
+use prw_core::cli::logentry::LogEntry;
+use prw_core::cli::logwho::LogWho;
+use prw_core::cli::Cli;
 
 const RESULT_LINES: usize = 6;
 
@@ -9,69 +13,44 @@ pub struct Turn {
 }
 
 impl Turn {
-    pub fn all(log: &str) -> Vec<Self> {
+    pub fn all_for(cli: Cli, log: &str) -> Vec<Self> {
+        let agent = match cli {
+            Cli::Claude => "Claude",
+            Cli::Agy => "Antigravity",
+        };
         let mut found: Vec<Self> = Vec::new();
         let mut prompted = false;
-        for line in log.lines() {
-            let Ok(entry) = serde_json::from_str::<Value>(line) else {
-                continue;
-            };
-            let kind = entry["type"].as_str().unwrap_or("");
-            if !matches!(kind, "user" | "assistant")
-                || entry["isMeta"] == true
-                || entry["isSidechain"] == true
-            {
+        for entry in SessionLog::parse(cli, log) {
+            if entry.who == LogWho::Other || entry.meta || entry.sidechain {
                 continue;
             }
-            let content = &entry["message"]["content"];
-            let plain;
-            let blocks: &[Value] = match content {
-                Value::Array(list) => list,
-                other => {
-                    plain = [json!({"type": "text", "text": other.as_str().unwrap_or("")})];
-                    &plain
-                }
-            };
-            let parts = parts_of(blocks);
+            let parts = parts_of(&entry);
             if parts.is_empty() {
                 continue;
             }
-            let who = if kind == "assistant"
-                || blocks.iter().all(|block| block["type"] == "tool_result")
-            {
-                "Claude"
-            } else {
-                let who = if prompted { "You" } else { "pr-watch" };
-                prompted = true;
-                who
+            let who = match entry.who {
+                LogWho::Model | LogWho::Result => agent,
+                LogWho::User => {
+                    let who = if prompted { "You" } else { "pr-watch" };
+                    prompted = true;
+                    who
+                }
+                LogWho::Other => continue,
             };
             let text = parts.join("\n\n");
             match found.last_mut() {
-                Some(last) if last.who == "Claude" && who == "Claude" => {
+                Some(last) if last.who == agent && who == agent => {
                     last.text.push_str("\n\n");
                     last.text.push_str(&text);
                 }
                 _ => found.push(Self {
                     who,
-                    at: entry["timestamp"].as_str().unwrap_or("").to_string(),
+                    at: entry.at_raw,
                     text,
                 }),
             }
         }
         found
-    }
-}
-
-fn text_of(content: &Value) -> String {
-    match content {
-        Value::String(text) => text.clone(),
-        Value::Array(blocks) => blocks
-            .iter()
-            .filter(|block| block["type"] == "text")
-            .map(|block| block["text"].as_str().unwrap_or(""))
-            .collect::<Vec<_>>()
-            .join("\n"),
-        _ => String::new(),
     }
 }
 
@@ -97,27 +76,50 @@ fn folded(text: &str) -> String {
     }
 }
 
-fn tool_line(block: &Value) -> String {
-    let given = &block["input"];
+fn tool_line(call: &LogCall) -> String {
+    let given = &call.input;
     let field = |key: &str| given[key].as_str().unwrap_or("");
-    let name = block["name"]
-        .as_str()
-        .filter(|name| !name.is_empty())
-        .unwrap_or("a tool");
-    if name == "Bash" {
-        let said = field("description").trim();
+    let name = if call.name.is_empty() {
+        "a tool"
+    } else {
+        call.name.as_str()
+    };
+    if matches!(name, "Bash" | "run_command") {
+        let said = ["description", "toolSummary"]
+            .iter()
+            .map(|key| field(key).trim())
+            .find(|value| !value.is_empty())
+            .unwrap_or("");
         let note = if said.is_empty() {
             String::new()
         } else {
             format!(": {said}")
         };
-        return format!("**Command**{note}\n\n{}", fenced(field("command"), "sh"));
+        let command = ["command", "CommandLine"]
+            .iter()
+            .map(|key| field(key))
+            .find(|value| !value.is_empty())
+            .unwrap_or("");
+        return format!("**Command**{note}\n\n{}", fenced(command, "sh"));
     }
-    let what = ["file_path", "pattern", "path", "skill", "description"]
-        .iter()
-        .map(|key| field(key))
-        .find(|value| !value.is_empty())
-        .unwrap_or("");
+    let what = [
+        "file_path",
+        "pattern",
+        "path",
+        "skill",
+        "description",
+        "Path",
+        "AbsolutePath",
+        "TargetFile",
+        "File",
+        "Query",
+        "Pattern",
+        "toolSummary",
+    ]
+    .iter()
+    .map(|key| field(key))
+    .find(|value| !value.is_empty())
+    .unwrap_or("");
     if what.is_empty() {
         format!("**{name}**")
     } else {
@@ -125,27 +127,22 @@ fn tool_line(block: &Value) -> String {
     }
 }
 
-fn parts_of(blocks: &[Value]) -> Vec<String> {
+fn parts_of(entry: &LogEntry) -> Vec<String> {
     let mut parts = Vec::new();
-    for block in blocks {
-        match block["type"].as_str().unwrap_or("") {
-            "text" => {
-                let text = block["text"].as_str().unwrap_or("").trim();
-                if !text.is_empty() {
-                    parts.push(text.to_string());
-                }
-            }
-            "tool_use" => parts.push(tool_line(block)),
-            "tool_result" => {
-                let head = if block["is_error"] == true {
-                    "**Result (error)**"
-                } else {
-                    "**Result**"
-                };
-                parts.push(format!("{head}\n\n{}", folded(&text_of(&block["content"]))));
-            }
-            _ => {}
-        }
+    let text = entry.text.trim();
+    if !text.is_empty() {
+        parts.push(text.to_string());
+    }
+    for call in &entry.calls {
+        parts.push(tool_line(call));
+    }
+    for result in &entry.results {
+        let head = if result.error {
+            "**Result (error)**"
+        } else {
+            "**Result**"
+        };
+        parts.push(format!("{head}\n\n{}", folded(&result.text)));
     }
     parts
 }

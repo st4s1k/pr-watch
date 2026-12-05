@@ -1,5 +1,4 @@
-use prw_core::config::Settings;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use axum::extract::State;
 use axum::http::StatusCode;
@@ -7,11 +6,12 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
 use prw_activity::sessionlog::SessionLog;
+use prw_core::cli::log::SessionLog as CliLog;
+use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use prw_core::{clock, open, store};
 use prw_sessions::record::Record;
-use prw_usage::units;
 use serde_json::{json, Value};
 
 use crate::app::App;
@@ -69,22 +69,23 @@ impl<'a> Export<'a> {
         let conn = store::open(&self.state_dir.db())
             .map_err(|why| refuse(StatusCode::INTERNAL_SERVER_ERROR, &why))?;
         let session = Asked::of(self.request).pick(&conn)?;
-        let log = Some(&session.claude)
-            .filter(|claude| !claude.is_empty())
-            .and_then(|claude| units::log_of(claude))
-            .ok_or_else(|| {
+        let log = CliLog::of(session.cli, Path::new(&session.folder), &session.claude).ok_or_else(
+            || {
                 refuse(
                     StatusCode::NOT_FOUND,
                     &format!(
-                        "{}: nothing to export: Claude Code no longer has its session",
-                        place(&session)
+                        "{}: nothing to export: {} no longer has its session",
+                        place(&session),
+                        session.cli.name()
                     ),
                 )
-            })?;
+            },
+        )?;
         let (title, facts) = self.facts_of(&session, now);
         SessionLog {
             name: &session.id,
-            log: &log,
+            cli: session.cli,
+            log: log.path(),
             title: &title,
             facts: &facts,
         }

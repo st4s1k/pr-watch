@@ -179,11 +179,22 @@ impl View {
                 let since = clock::stamp(since_secs);
                 let (held, all) = Hold::card(&Hold::kept(ctx.conn, &key)?);
                 let review = ReviewPass::of(&key);
+                let session_name = review.session(ctx)?;
                 let mut phase = json!({
-                    "phase": "reviewing", "name": review.session(ctx)?, "session": review.session(ctx)?,
+                    "phase": "reviewing", "name": session_name, "session": session_name,
                     "startedAt": since, "since": since, "byHand": review.by_hand(ctx)?,
                     "goesOnNext": review.goes_on_next(ctx)?, "held": held, "holds": all,
                 });
+                if let Some(record) = session_name.as_deref().and_then(|id| {
+                    prw_sessions::record::Record::get(ctx.conn, id)
+                        .ok()
+                        .flatten()
+                }) {
+                    phase["cli"] = json!(record.cli.word());
+                    phase["cliName"] = json!(record.cli.name());
+                    phase["cliWhy"] = json!(record.cli_why);
+                    phase["continuedFrom"] = json!(record.continued_from);
+                }
                 if let Some((kind, _)) = Kind::of(ctx.conn, &key) {
                     phase[kind.key] = json!(true);
                 }

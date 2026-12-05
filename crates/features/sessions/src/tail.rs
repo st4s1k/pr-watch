@@ -1,10 +1,9 @@
-use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
+use prw_core::cli::log::SessionLog;
+use prw_core::cli::logentry::LogEntry;
+use prw_core::cli::Cli;
 use prw_core::clock;
-use serde_json::Value;
-
-use crate::now::Transcript;
 
 const TAIL: u64 = 512 * 1024;
 const REFUSAL: &str = "PR Watch's guard:";
@@ -24,44 +23,27 @@ impl Call {
         text.chars().take(SHOWN).collect()
     }
 
-    fn text_of(content: &Value) -> String {
-        match content {
-            Value::String(text) => text.clone(),
-            Value::Array(parts) => parts
-                .iter()
-                .filter_map(|part| part["text"].as_str())
-                .collect::<Vec<_>>()
-                .join("\n"),
-            Value::Null | Value::Bool(_) | Value::Number(_) | Value::Object(_) => String::new(),
-        }
-    }
-
-    pub fn calls_in(text: &str, count: usize, since: i64) -> Vec<Call> {
+    fn from_entries(entries: Vec<LogEntry>, count: usize, since: i64) -> Vec<Call> {
         let mut made: Vec<(String, Call)> = Vec::new();
-        for entry in text
-            .lines()
-            .filter_map(|line| serde_json::from_str::<Value>(line).ok())
-        {
-            for part in entry["message"]["content"].as_array().into_iter().flatten() {
-                let id = |name: &str| part[name].as_str().unwrap_or_default().to_string();
-                if part["type"] == "tool_use" {
-                    let what = format!("{} {}", part["name"].as_str().unwrap_or(""), part["input"]);
-                    made.push((
-                        id("id"),
-                        Call {
-                            what: Call::cut(&what),
-                            at: Transcript::time(&entry["timestamp"]).unwrap_or(0),
-                            ..Call::default()
-                        },
-                    ));
-                } else if part["type"] == "tool_result" {
-                    let wanted = id("tool_use_id");
-                    if let Some((_, call)) = made.iter_mut().rev().find(|(id, _)| *id == wanted) {
-                        let result = Call::text_of(&part["content"]);
-                        call.error = part["is_error"] == true;
-                        call.refused = call.error && result.contains(REFUSAL);
-                        call.result = Call::cut(&result);
-                    }
+        for entry in entries {
+            let at = entry.at.unwrap_or(0);
+            for call in entry.calls {
+                let what = format!("{} {}", call.name, call.input);
+                made.push((
+                    call.id,
+                    Call {
+                        what: Call::cut(&what),
+                        at,
+                        ..Call::default()
+                    },
+                ));
+            }
+            for result in entry.results {
+                if let Some((_, call)) = made.iter_mut().rev().find(|(id, _)| *id == result.call_id)
+                {
+                    call.error = result.error;
+                    call.refused = call.error && result.text.contains(REFUSAL);
+                    call.result = Call::cut(&result.text);
                 }
             }
         }
@@ -74,16 +56,20 @@ impl Call {
         kept
     }
 
+    pub fn calls_in(text: &str, count: usize, since: i64) -> Vec<Call> {
+        Self::calls_in_for(Cli::Claude, text, count, since)
+    }
+
+    pub fn calls_in_for(cli: Cli, text: &str, count: usize, since: i64) -> Vec<Call> {
+        Self::from_entries(SessionLog::parse(cli, text), count, since)
+    }
+
     pub fn calls(path: &Path, count: usize, since: i64) -> Vec<Call> {
-        let read = || -> Option<String> {
-            let mut file = std::fs::File::open(path).ok()?;
-            let end = file.metadata().ok()?.len();
-            file.seek(SeekFrom::Start(end.saturating_sub(TAIL))).ok()?;
-            let mut bytes = Vec::new();
-            file.read_to_end(&mut bytes).ok()?;
-            Some(String::from_utf8_lossy(&bytes).into_owned())
-        };
-        read().map_or_else(Vec::new, |text| Call::calls_in(&text, count, since))
+        Self::calls_for(Cli::Claude, path, count, since)
+    }
+
+    pub fn calls_for(cli: Cli, path: &Path, count: usize, since: i64) -> Vec<Call> {
+        Self::from_entries(SessionLog::at(cli, path).tail_entries(TAIL), count, since)
     }
 
     pub fn line(&self) -> String {

@@ -71,6 +71,12 @@ impl<'a> ClaudeNet<'a> {
         self.login_state_for(self.active_cli())
     }
 
+    pub fn both_signed_in(&self) -> bool {
+        Cli::ALL
+            .into_iter()
+            .all(|cli| self.login_state_for(cli).is_none())
+    }
+
     pub fn login_problem(&self) -> Option<String> {
         self.wanted().then(|| self.login_state()).flatten()
     }

@@ -7,6 +7,7 @@ use crate::statedir::StateDir;
 
 use super::guardverdict::GuardVerdict;
 use super::launch::Launch;
+use super::logentry::LogEntry;
 use super::models::Models;
 use super::tools::Tools;
 use super::Cli;
@@ -37,6 +38,7 @@ pub trait Provider: Sync {
     fn refused_words(&self) -> &'static str;
     fn parse_tool(&self, payload: &Value, cwd: PathBuf) -> Tools;
     fn conversation_log(&self, folder: &Path, id: &str) -> Option<PathBuf>;
+    fn parse_log(&self, text: &str) -> Vec<LogEntry>;
     fn skill_name(&self, skill: &str) -> String;
     fn has_skill_tool(&self) -> bool;
     fn claude_model_rules(&self) -> bool;

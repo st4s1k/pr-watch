@@ -283,6 +283,25 @@ pub struct StopAsk {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct SessionChip {
+    #[serde(deserialize_with = "null_default")]
+    pub id: String,
+    #[serde(deserialize_with = "null_default")]
+    pub name: String,
+    #[serde(deserialize_with = "null_default")]
+    pub cli: String,
+    #[serde(deserialize_with = "null_default")]
+    pub cli_name: String,
+    #[serde(deserialize_with = "null_default")]
+    pub cli_why: String,
+    #[serde(deserialize_with = "null_default")]
+    pub continued_from: String,
+    #[serde(deserialize_with = "null_default")]
+    pub state: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct TicketCard {
     #[serde(deserialize_with = "null_default")]
@@ -292,6 +311,10 @@ pub struct TicketCard {
     #[serde(deserialize_with = "null_default")]
     pub prs: CardPrs,
     pub term: Option<Watch>,
+    #[serde(deserialize_with = "null_default")]
+    pub sessions: Vec<SessionChip>,
+    #[serde(rename = "bothProviders", deserialize_with = "null_default")]
+    pub both_providers: bool,
     #[serde(deserialize_with = "null_default")]
     pub questions: Vec<CardQuestion>,
     pub dialog: Option<CardDialog>,

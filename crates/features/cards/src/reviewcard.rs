@@ -389,13 +389,15 @@ impl<'a> ReviewCard<'a> {
                 format!("review {end} · open {until}")
             };
             let model = text(&background["model"]);
+            let both = truthy(&self.answer["bothProviders"]);
             return [
                 (!what.is_empty()).then(|| item(what, "", self.tip_of(background))),
                 (!model.is_empty()).then(|| item(model, "", MODEL_TIP)),
-                self.claim(),
             ]
             .into_iter()
             .flatten()
+            .chain(provider_items(both, background))
+            .chain(self.claim())
             .collect();
         }
         if !truthy(past) {
@@ -408,14 +410,16 @@ impl<'a> ReviewCard<'a> {
             String::new()
         };
         let why = text(&past["why"]);
+        let both = truthy(&self.answer["bothProviders"]);
         [
             (!by_line).then(|| item(format!("{before}{ago}"), "", "")),
             (truthy(&past["ended"]) && !truthy(&past["open"]))
                 .then(|| item(text(&past["ended"]), "", "")),
-            (!why.is_empty()).then(|| item(format!("Nothing to reopen: {why}"), "", NOTHING)),
         ]
         .into_iter()
         .flatten()
+        .chain(provider_items(both, past))
+        .chain((!why.is_empty()).then(|| item(format!("Nothing to reopen: {why}"), "", NOTHING)))
         .collect()
     }
 
@@ -544,6 +548,32 @@ impl<'a> ReviewCard<'a> {
             "session": ReviewRun::session(pr),
         })
     }
+}
+
+fn provider_items(both: bool, holder: &Value) -> Vec<Value> {
+    if !both {
+        return Vec::new();
+    }
+    let chain = list(&holder["sessions"]);
+    if chain.len() > 1 {
+        return chain
+            .iter()
+            .filter_map(|one| {
+                let name = text(&one["cliName"]);
+                if name.is_empty() {
+                    return None;
+                }
+                let why = text(&one["cliWhy"]);
+                Some(item(name, "", if why.is_empty() { name } else { why }))
+            })
+            .collect();
+    }
+    let name = text(&holder["cliName"]);
+    if name.is_empty() {
+        return Vec::new();
+    }
+    let why = text(&holder["cliWhy"]);
+    vec![item(name, "", if why.is_empty() { name } else { why })]
 }
 
 fn first(keys: [&Value; 3]) -> &Value {

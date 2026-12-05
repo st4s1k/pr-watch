@@ -4,6 +4,12 @@ pub mod claude;
 pub mod guardverdict;
 pub mod hooks;
 pub mod launch;
+pub mod log;
+pub mod logcall;
+pub mod logentry;
+pub mod logresult;
+pub mod logtokens;
+pub mod logwho;
 pub mod model;
 pub mod modelflags;
 pub mod models;
@@ -15,7 +21,6 @@ pub mod tools;
 pub mod usagebucket;
 pub mod usagegroup;
 
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ToSql, ToSqlOutput, ValueRef};
@@ -139,41 +144,7 @@ impl Cli {
     }
 
     pub fn conversation_log(self, folder: &Path, id: &str) -> Option<PathBuf> {
-        if id.is_empty() {
-            return None;
-        }
-        match self {
-            Cli::Claude => {
-                let projects = Self::claude_dir()?.join("projects");
-                let real = fs::canonicalize(folder).unwrap_or_else(|_| folder.to_path_buf());
-                [folder, real.as_path()]
-                    .iter()
-                    .map(|path| {
-                        let name: String = path
-                            .to_string_lossy()
-                            .chars()
-                            .map(|sign| {
-                                if sign.is_ascii_alphanumeric() {
-                                    sign
-                                } else {
-                                    '-'
-                                }
-                            })
-                            .collect();
-                        projects.join(name).join(format!("{id}.jsonl"))
-                    })
-                    .find(|log| log.is_file())
-            }
-            Cli::Agy => {
-                let log = Self::agy_dir()?
-                    .join("brain")
-                    .join(id)
-                    .join(".system_generated")
-                    .join("logs")
-                    .join("transcript_full.jsonl");
-                log.is_file().then_some(log)
-            }
-        }
+        self.provider().conversation_log(folder, id)
     }
 
     pub fn command(self, launch: &launch::Launch) -> Vec<String> {

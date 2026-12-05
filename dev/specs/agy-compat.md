@@ -197,6 +197,9 @@ A fact is not run unless the last column says tested.
 | C6: `--settings '{"permissions":{"deny":["command(...)"]}}'` blocks matching shell commands even under `--dangerously-skip-permissions`. | permissions | tested by the build, 2026-12-05 |
 | Orchestrator guard run: `gemini-pro-orchestrator-neon` fired PreToolUse for `exit_plan_mode`, the executor's `write_file` (blocked), and `enter_plan_mode`. Both Orchestrator rows stay in `Models`, and `Call::Helper` allows `exit_plan_mode` and `enter_plan_mode` when `orchestrator: true`. | hooks, orchestrator | tested by the build, 2026-12-05 |
 | Telemetry check: On agy 1.5.24, `--settings '{"telemetryEnabled":false}'` (inline or file) fails with `Error: --settings: unknown setting "telemetryEnabled"`. `telemetryEnabled` is accepted only in `~/.gemini/antigravity-cli/settings.json` (which PR Watch never writes). `--settings` overlays only the keys it passes, so the user's `telemetryEnabled: false` stays in force. | settings | tested by the build, 2026-12-05 |
+| C9: `statusLine` in `--settings` receives Claude Code's payload (`cwd`, `session_id`, `conversation_id`, `transcript_path`, `model`, `workspace`, `context_window`) plus `product: "antigravity"` and `agent_state`. | settings | tested by the build, 2026-12-05 |
+| C11: `transcript_full.jsonl` writes `USER_INPUT` (`content` wrapped in `<USER_REQUEST>...</USER_REQUEST>`), `PLANNER_RESPONSE` (`model`, `input_tokens`, `cache_read_tokens`, `output_tokens`, `content`, `tool_calls: [{"name","args"}]`), and one `GENERIC` step per tool call in order (`status: "DONE"|"ERROR"`, `error`, `content`). | logs | tested by the build, 2026-12-05 |
+| C12: `ask_question` PreToolUse payload has `toolCall.name: "ask_question"` and `toolCall.args.questions: [{"question","options":[...],"is_multi_select":bool}]`. Its screen uses Down + Enter (`\x1b[B`, `\r`), the same keys as Claude Code. | hooks, tmux | tested by the build, 2026-12-05 |
 
 ## 3. The blast radius
 

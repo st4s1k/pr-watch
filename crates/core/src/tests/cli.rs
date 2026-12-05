@@ -196,3 +196,42 @@ fn launch_builds_cli_specific_commands() {
     assert!(agy_cmd.contains(&"-i".into()));
     assert!(!agy_cmd.contains(&"--session-id".into()));
 }
+
+#[test]
+fn an_agy_transcript_gives_its_turns_calls_and_results() {
+    use super::log::SessionLog;
+    use super::logwho::LogWho;
+
+    let raw = include_str!("data/agy-transcript.jsonl");
+    let entries = SessionLog::parse(Cli::Agy, raw);
+    assert_eq!(entries.len(), 6);
+    assert_eq!(entries[0].who, LogWho::User);
+    assert_eq!(entries[0].text, "Review the file and edit it.");
+    assert!(entries[0].at.is_some());
+
+    assert_eq!(entries[1].who, LogWho::Model);
+    assert_eq!(entries[1].calls.len(), 2);
+    assert_eq!(entries[1].calls[0].name, "read_file");
+    assert_eq!(entries[1].calls[0].input["Path"], "/work/repo/a.txt");
+    assert_eq!(entries[1].calls[1].name, "run_command");
+    let tokens = entries[1].tokens.as_ref().expect("planner tokens");
+    assert_eq!(tokens.model, "gemini-4-neon-high");
+    assert_eq!(tokens.input, 2101);
+    assert_eq!(tokens.cache_read, 8331);
+    assert_eq!(tokens.output, 728);
+
+    assert_eq!(entries[2].who, LogWho::Result);
+    assert_eq!(entries[2].results.len(), 1);
+    assert_eq!(entries[2].results[0].call_id, entries[1].calls[0].id);
+    assert!(!entries[2].results[0].error);
+    assert!(entries[2].results[0].text.contains("alpha beta"));
+
+    assert_eq!(entries[3].who, LogWho::Result);
+    assert_eq!(entries[3].results[0].call_id, entries[1].calls[1].id);
+    assert!(entries[3].results[0].error);
+    assert!(entries[3].results[0].text.contains("PR Watch's guard:"));
+
+    assert_eq!(entries[4].who, LogWho::Other);
+    assert_eq!(entries[5].who, LogWho::Model);
+    assert_eq!(entries[5].text, "Done reviewing a.txt.");
+}

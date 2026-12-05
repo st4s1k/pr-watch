@@ -1,5 +1,6 @@
 use std::path::Path;
 
+use prw_core::cli::log::SessionLog;
 use prw_core::git::{self, Files, Git};
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
@@ -7,7 +8,6 @@ use prw_core::store::Connection;
 use prw_core::{keep, log, paths, GitError};
 use prw_sessions::now::Transcript;
 use prw_sessions::record::Record;
-use prw_usage::units;
 
 use crate::firstpr::FirstPr;
 use crate::ticket::Ticket;
@@ -142,16 +142,18 @@ impl OnBase {
     pub fn follow(conn: &mut Connection, run: &TicketRun<'_>) -> Vec<String> {
         let state_dir = run.state_dir;
         let mut lines = Vec::new();
-        let logs = units::all_logs();
         let live: Vec<Record> = Record::live(conn)
             .unwrap_or_default()
             .into_iter()
             .filter(|one| {
                 one.kind == Kind::Build
                     && BETWEEN_TURNS.iter().any(|word| *word == one.event)
-                    && !units::log_in(&logs, &one.claude).is_some_and(|path| {
-                        Transcript::at(&path.to_string_lossy()).runs_in_background(one.began)
-                    })
+                    && !SessionLog::of(one.cli, Path::new(&one.folder), &one.claude).is_some_and(
+                        |log| {
+                            Transcript::for_cli(one.cli, &log.path().to_string_lossy())
+                                .runs_in_background(one.began)
+                        },
+                    )
             })
             .collect();
         for session in live {

@@ -58,6 +58,9 @@ fn build_it_off_a_ready_plan_is_refused_and_moves_nothing() {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        git: None,
+        branches: None,
+        reads: None,
         reg: &reg,
         now: 2,
     };
@@ -160,6 +163,9 @@ fn stop_on_the_story_ends_the_chain() {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        git: None,
+        branches: None,
+        reads: None,
         reg: &reg,
         now: 2,
     }
@@ -184,4 +190,253 @@ fn stop_on_the_story_ends_the_chain() {
     );
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
+}
+
+mod start_tests {
+    use std::path::PathBuf;
+
+    use mockall::predicate::eq;
+    use prw_core::branches::MockBranches;
+    use prw_core::door;
+    use prw_core::git::MockGit;
+    use prw_core::programs::MockPrograms;
+    use prw_core::session::ClientError;
+    use prw_core::sessions::MockSessions;
+    use prw_core::store;
+
+    use super::*;
+    use crate::flow::TABLE;
+
+    fn setup(name: &str, rows: &Value) -> (PathBuf, StateDir, Connection, Registry) {
+        let path =
+            std::env::temp_dir().join(format!("prw-story-start-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&path);
+        std::fs::create_dir_all(&path).unwrap();
+        std::env::set_var("HOME", &path);
+        std::env::set_var("CLAUDE_CONFIG_DIR", path.join("claude"));
+        let dir = StateDir::new(&path);
+        let skill = dir.session_skills().join("skills/prw-pr-implement");
+        std::fs::create_dir_all(&skill).unwrap();
+        std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
+        let clone = dir.checkouts().join(".repos").join("orders");
+        std::fs::create_dir_all(clone.join(".git")).unwrap();
+        std::fs::write(
+            dir.config(),
+            json!({
+                "me": "me",
+                "repos": [{"repo": "acme/orders", "name": "orders"}],
+                "tickets": {"auto_full": true}
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let mut conn = store::open(&dir.db()).unwrap();
+        let mut reg = Registry::default();
+        crate::register(&mut reg);
+        Read::keep(&mut conn, rows);
+        (path, dir, conn, reg)
+    }
+
+    #[test]
+    fn start_on_a_story_starts_its_first_subtask_and_waits_the_second() {
+        let rows = json!({
+            "rows": [
+                {"key": "PRJ-11", "title": "Add the void flag to orders", "mine": true, "category": "new", "sprint": {"state": "future"}, "components": []},
+                {"key": "PRJ-12", "title": "First subtask", "mine": true, "subtask": true, "category": "new", "components": [], "parent": {"key": "PRJ-11"}},
+                {"key": "PRJ-13", "title": "Second subtask", "mine": true, "subtask": true, "category": "new", "components": [], "parent": {"key": "PRJ-11"}}
+            ]
+        });
+        let (path, dir, mut conn, reg) = setup("chain", &rows);
+        let clone = dir.checkouts().join(".repos").join("orders");
+        let worktree = dir.ticket_worktree("orders", "PRJ-12");
+
+        let mut git = MockGit::new();
+        git.expect_fetch()
+            .times(1)
+            .with(eq(clone.clone()), eq(Vec::<String>::new()))
+            .returning(|_, _| Ok(()));
+        git.expect_default_branch().returning(|_| "main".into());
+        git.expect_prune_worktrees().return_const(());
+        git.expect_add_worktree()
+            .times(1)
+            .with(eq(clone), eq(worktree), eq("origin/main"))
+            .returning(|_, _, _| Ok(()));
+        let branches = MockBranches::new();
+        let mut sessions = MockSessions::new();
+        sessions
+            .expect_start()
+            .times(1)
+            .withf(|id, _job, _setup, command| {
+                id == "PRJ-12-orders-plan" && command.iter().any(|arg| arg.contains("PRJ-12"))
+            })
+            .returning(|_, _, _, _| Ok(()));
+        sessions
+            .expect_end()
+            .times(1)
+            .with(eq("PRJ-12-orders-plan"))
+            .returning(|_| Ok(()));
+        sessions
+            .expect_info()
+            .returning(|id| Err(ClientError::NotRunning(id.into())));
+        let mut programs = MockPrograms::new();
+        programs
+            .expect_find()
+            .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
+        programs
+            .expect_docker_prune()
+            .returning(|_| Ok(String::new()));
+        let press = StoryStart {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            git: Some(&git),
+            branches: Some(&branches),
+            reads: None,
+            reg: &reg,
+            now: 100,
+        };
+
+        let said = press
+            .start(&mut conn, "PRJ-11", &Value::Null, None)
+            .unwrap();
+        assert!(said.contains("PRJ-12"), "{said}");
+        assert_eq!(
+            door::Kept::read(&conn, TABLE, "PRJ-12")
+                .unwrap()
+                .unwrap()
+                .state,
+            "read"
+        );
+        assert_eq!(
+            door::Kept::read(&conn, TABLE, "PRJ-13")
+                .unwrap()
+                .unwrap()
+                .state,
+            "waits"
+        );
+        assert!(door::Kept::read(&conn, TABLE, "PRJ-11").unwrap().is_none());
+
+        let data = Read::kept(&conn);
+        let refs = read::all(&data);
+        let steps = Ticket::with_steps(&conn, &refs);
+        let needs = Needs::of(&conn, &refs);
+        let mut lines: HashMap<String, Value> = ["PRJ-11", "PRJ-12", "PRJ-13"]
+            .into_iter()
+            .map(|key| (key.into(), json!({})))
+            .collect();
+        StoryStart::shown(&conn, &refs, &steps, &needs, "PRJ-11", &mut lines);
+        assert_eq!(lines["PRJ-11"]["stop"], json!(true));
+        assert_eq!(lines["PRJ-11"]["button"], Value::Null);
+        assert_eq!(lines["PRJ-13"]["turn"]["place"], json!("next"));
+
+        press.stop(&mut conn, "PRJ-11", &Value::Null).unwrap();
+        let steps = Ticket::with_steps(&conn, &refs);
+        let mut after: HashMap<String, Value> = ["PRJ-11", "PRJ-12", "PRJ-13"]
+            .into_iter()
+            .map(|key| (key.into(), json!({})))
+            .collect();
+        StoryStart::shown(&conn, &refs, &steps, &needs, "PRJ-11", &mut after);
+        assert_eq!(after["PRJ-11"]["stop"], Value::Null);
+        assert_eq!(after["PRJ-11"]["button"], Value::Null);
+
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
+
+    #[test]
+    fn start_on_a_lone_ticket_starts_it_and_records_its_auto_choice() {
+        let rows = json!({
+            "rows": [{
+                "key": "PRJ-21",
+                "title": "A story under an epic in orders",
+                "mine": true,
+                "category": "new",
+                "sprint": {"state": "active"},
+                "components": [],
+                "parent": {"key": "PRJ-20"}
+            }]
+        });
+        let (path, dir, mut conn, reg) = setup("lone", &rows);
+        let clone = dir.checkouts().join(".repos").join("orders");
+        let worktree = dir.ticket_worktree("orders", "PRJ-21");
+
+        let mut git = MockGit::new();
+        git.expect_fetch()
+            .times(1)
+            .with(eq(clone.clone()), eq(Vec::<String>::new()))
+            .returning(|_, _| Ok(()));
+        git.expect_default_branch().returning(|_| "main".into());
+        git.expect_prune_worktrees().return_const(());
+        git.expect_add_worktree()
+            .times(1)
+            .with(eq(clone), eq(worktree), eq("origin/main"))
+            .returning(|_, _, _| Ok(()));
+        let branches = MockBranches::new();
+        let mut sessions = MockSessions::new();
+        sessions
+            .expect_start()
+            .times(1)
+            .withf(|id, _, _, _| id == "PRJ-21-orders-plan")
+            .returning(|_, _, _, _| Ok(()));
+        let mut programs = MockPrograms::new();
+        programs
+            .expect_find()
+            .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
+        let press = StoryStart {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            git: Some(&git),
+            branches: Some(&branches),
+            reads: None,
+            reg: &reg,
+            now: 100,
+        };
+
+        press
+            .start(&mut conn, "PRJ-21", &Value::Null, Some(false))
+            .unwrap();
+        assert_eq!(
+            door::Kept::read(&conn, TABLE, "PRJ-21")
+                .unwrap()
+                .unwrap()
+                .state,
+            "read"
+        );
+        assert!(!AutoFix { state_dir: &dir }.chosen(&conn, "PRJ-21"));
+
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
+
+    #[test]
+    fn start_on_a_story_with_no_open_subtask_is_refused() {
+        let rows = json!({
+            "rows": [
+                {"key": "PRJ-11", "title": "Done story", "mine": true, "category": "indeterminate", "components": []},
+                {"key": "PRJ-12", "title": "Done sub", "mine": true, "subtask": true, "category": "done", "components": [], "parent": {"key": "PRJ-11"}}
+            ]
+        });
+        let (path, dir, mut conn, reg) = setup("no-open", &rows);
+        let sessions = MockSessions::new();
+        let programs = MockPrograms::new();
+        let press = StoryStart {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            git: None,
+            branches: None,
+            reads: None,
+            reg: &reg,
+            now: 100,
+        };
+
+        let err = press
+            .start(&mut conn, "PRJ-11", &Value::Null, None)
+            .unwrap_err();
+        assert_eq!(err.to_string(), "PRJ-11: no subtask of yours is open");
+
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
 }

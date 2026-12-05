@@ -86,3 +86,137 @@ fn the_merged_word_goes_to_the_build_session_and_never_to_the_plan() {
     }
     assert!(hearer_of(&[]).is_none());
 }
+
+mod door_guards {
+    use prw_core::claim::{Claim, Holder};
+    use prw_core::door::{Call, Kept};
+    use prw_core::{claimed, keep, store};
+    use prw_pr::engine::PR;
+    use prw_pr::picture::Picture;
+
+    use super::*;
+    use crate::flow::TABLE;
+
+    const KEY: &str = "PRJ-2121";
+    const T0: i64 = 1_762_074_000;
+
+    fn setup() -> (Connection, Registry) {
+        let conn = store::open(std::path::Path::new(":memory:")).unwrap();
+        let mut reg = Registry::default();
+        crate::register(&mut reg);
+        (conn, reg)
+    }
+
+    fn send(
+        conn: &mut Connection,
+        reg: &Registry,
+        event: &str,
+        by: &str,
+    ) -> Result<prw_core::door::Moved, prw_core::wire::Failure> {
+        Call {
+            tbl: TABLE,
+            key: KEY,
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(conn, reg, T0)
+    }
+
+    fn put_open_pr(conn: &Connection) {
+        let picture = Picture {
+            mine: true,
+            ticket: KEY.into(),
+            ..Picture::default()
+        };
+        keep::Keep::on(conn)
+            .put_picture(
+                PR,
+                "orders#138",
+                T0,
+                &serde_json::to_string(&picture).unwrap(),
+            )
+            .unwrap();
+    }
+
+    fn claim_by_board(conn: &Connection) {
+        let claim = Claim {
+            holder: Holder::Tool("the board".into()),
+            at: "2026-11-02T09:00:00Z".into(),
+        };
+        keep::Keep::on(conn)
+            .note_put(claimed::NOTE, KEY, &claim.note().to_string())
+            .unwrap();
+    }
+
+    #[test]
+    fn a_ticket_with_a_pr_is_not_moved_into_plan_and_a_free_one_is() {
+        let (mut conn, reg) = setup();
+        send(&mut conn, &reg, "read", "you").unwrap();
+        send(&mut conn, &reg, "claimed", "you").unwrap();
+        send(&mut conn, &reg, "back_on_it", "you").unwrap();
+        assert_eq!(
+            Kept::read(&conn, TABLE, KEY).unwrap().unwrap().state,
+            "plan"
+        );
+
+        send(&mut conn, &reg, "claimed", "you").unwrap();
+        put_open_pr(&conn);
+        for by in ["you", "check"] {
+            let err = send(&mut conn, &reg, "back_on_it", by).unwrap_err();
+            assert!(
+                err.line
+                    .contains("no plan session while someone is on the ticket"),
+                "{by}: {}",
+                err.line
+            );
+            let kept = Kept::read(&conn, TABLE, KEY).unwrap().unwrap();
+            assert_eq!(kept.state, "not_yours");
+            assert!(kept.parked);
+        }
+    }
+
+    #[test]
+    fn the_door_refuses_a_plan_on_a_claimed_ticket() {
+        let (mut conn, reg) = setup();
+        send(&mut conn, &reg, "read", "you").unwrap();
+        send(&mut conn, &reg, "claimed", "you").unwrap();
+        claim_by_board(&conn);
+
+        let err = send(&mut conn, &reg, "back_on_it", "you").unwrap_err();
+        assert!(err.line.contains("is claimed by the board"), "{}", err.line);
+        let kept = Kept::read(&conn, TABLE, KEY).unwrap().unwrap();
+        assert_eq!(kept.state, "not_yours");
+        assert!(kept.parked);
+    }
+
+    #[test]
+    fn a_move_from_read_to_plan_with_a_pr_is_parked_and_rule_errors_differ_from_missing_rows() {
+        let (mut conn, reg) = setup();
+        send(&mut conn, &reg, "read", "you").unwrap();
+        put_open_pr(&conn);
+
+        let ruled = send(&mut conn, &reg, "plan", "session:t").unwrap_err();
+        assert!(
+            ruled.line.contains("Planning")
+                && ruled
+                    .line
+                    .contains("no plan session while someone is on the ticket")
+                && !ruled.line.contains("not a next step"),
+            "{}",
+            ruled.line
+        );
+        let kept = Kept::read(&conn, TABLE, KEY).unwrap().unwrap();
+        assert_eq!(kept.state, "read");
+        assert!(kept.parked);
+
+        let norow = send(&mut conn, &reg, "build_it", "you").unwrap_err();
+        assert!(
+            norow.line.contains("not a next step") && !norow.line.contains("no plan session"),
+            "{}",
+            norow.line
+        );
+    }
+}

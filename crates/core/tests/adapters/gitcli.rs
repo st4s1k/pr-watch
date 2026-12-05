@@ -45,9 +45,19 @@ impl Repos {
     }
 
     fn run(&self, dir: &Path, args: &[&str]) -> String {
-        self.git
-            .run(dir, args)
-            .unwrap_or_else(|why| panic!("git {args:?}: {why:?}"))
+        let out = std::process::Command::new("git")
+            .args(args)
+            .current_dir(dir)
+            .env("HOME", self.s.home())
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .output()
+            .unwrap_or_else(|why| panic!("git {args:?}: {why}"));
+        assert!(
+            out.status.success(),
+            "git {args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8_lossy(&out.stdout).trim().to_string()
     }
 
     fn commit(&self, dir: &Path, file: &str, text: &str) -> String {
@@ -734,4 +744,103 @@ fn the_kind_of_an_object_is_tree_or_blob_and_a_missing_path_is_an_error() {
     assert!(git
         .object_kind(&work, &format!("{head}:missing.md"))
         .is_err());
+}
+
+#[test]
+fn fetch_prune_drops_a_deleted_remote_branch() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    let other = repos.clone_to("other");
+    repos.run(&other, &["checkout", "--quiet", "-b", "gone"]);
+    repos.commit(&other, "a.txt", "gone");
+    repos.run(&other, &["push", "--quiet", "origin", "gone:gone"]);
+    git.fetch_prune(&work).expect("fetch");
+    assert!(git.resolve(&work, "origin/gone").is_some());
+
+    repos.run(&other, &["push", "--quiet", "origin", "--delete", "gone"]);
+    git.fetch_prune(&work).expect("prune");
+    assert_eq!(git.resolve(&work, "origin/gone"), None);
+}
+
+#[test]
+fn stash_tracked_leaves_untracked_files_in_place() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    std::fs::write(work.join("a.txt"), "edited").expect("tracked");
+    std::fs::write(work.join("extra.txt"), "kept").expect("untracked");
+    git.stash_tracked(&work).expect("stash");
+    assert_eq!(
+        std::fs::read_to_string(work.join("a.txt")).expect("read a"),
+        "one"
+    );
+    assert_eq!(
+        std::fs::read_to_string(work.join("extra.txt")).expect("read extra"),
+        "kept"
+    );
+    git.stash_pop_index(&work).expect("pop");
+    assert_eq!(
+        std::fs::read_to_string(work.join("a.txt")).expect("read a back"),
+        "edited"
+    );
+}
+
+#[test]
+fn checkout_branch_commit_file_and_push_branch_publish_a_new_branch() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    git.checkout_branch(&work, "feat/part27", "origin/main")
+        .expect("checkout");
+    assert_eq!(git.current_branch(&work).as_deref(), Some("feat/part27"));
+    assert_eq!(git.head_remote(&work), None);
+
+    std::fs::write(work.join("a.txt"), "from file").expect("edit");
+    repos.run(&work, &["add", "a.txt"]);
+    let msg = repos.s.root().join("msg.txt");
+    std::fs::write(&msg, "subject line\n\nbody text\n").expect("message");
+    git.commit_file(&work, &msg).expect("commit");
+    assert_eq!(
+        git.message(&work, "HEAD").expect("message"),
+        "subject line\n\nbody text"
+    );
+
+    git.push_branch(&work, "feat/part27").expect("push");
+    let head = git.head(&work).expect("head");
+    assert_eq!(
+        git.remote_head(&work, "feat/part27").expect("remote"),
+        Some(head)
+    );
+}
+
+#[test]
+fn intent_to_add_unstage_paths_and_add_intent_round_trip() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    std::fs::write(work.join("new.txt"), "fresh").expect("new file");
+    git.add_intent(&work, &["new.txt".into()]).expect("add -N");
+    assert_eq!(git.intent_to_add(&work).expect("list"), vec!["new.txt"]);
+
+    git.unstage_paths(&work, &["new.txt".into()])
+        .expect("rm --cached");
+    assert_eq!(
+        git.intent_to_add(&work).expect("empty"),
+        Vec::<String>::new()
+    );
+    assert!(work.join("new.txt").is_file());
+}
+
+#[test]
+fn short_sha_reset_hard_to_and_cherry_ahead_report_and_rewind() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    let base = git.head(&work).expect("base");
+    let short = git.short_sha(&work, &base).expect("short");
+    assert!(base.starts_with(&short) && short.len() < base.len());
+    assert!(!git.cherry_ahead(&work, "origin/main").expect("same"));
+
+    repos.commit(&work, "a.txt", "ahead");
+    assert!(git.cherry_ahead(&work, "origin/main").expect("ahead"));
+
+    git.reset_hard_to(&work, &base).expect("reset");
+    assert_eq!(git.head(&work).expect("rewound"), base);
+    assert!(!git.cherry_ahead(&work, "origin/main").expect("clean"));
 }

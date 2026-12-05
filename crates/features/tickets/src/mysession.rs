@@ -1,9 +1,12 @@
 use crate::read::Read;
 use crate::Error;
+use prw_core::branches::Branches;
 use prw_core::claim::Holder;
 use prw_core::config::Settings;
+use prw_core::git::Git;
 use prw_core::log;
 use prw_core::programs::Programs;
+use prw_core::prreads::PrReads;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
@@ -27,6 +30,9 @@ pub struct MySession<'a> {
     pub state_dir: &'a StateDir,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
+    pub git: Option<&'a dyn Git>,
+    pub branches: Option<&'a dyn Branches>,
+    pub reads: Option<&'a dyn PrReads>,
 }
 
 impl MySession<'_> {
@@ -90,7 +96,7 @@ impl MySession<'_> {
         let settings = Settings::of(state_dir);
         let named = kept_repo
             .filter(|repo| settings.repo(repo).is_some())
-            .unwrap_or_else(|| Work::pick_repo(state_dir, conn, row));
+            .unwrap_or_else(|| Work::pick_repo(state_dir, conn, self.branches, self.reads, row));
         let repo = settings.repo(&named).ok_or_else(|| {
             Error::Refused(format!(
                 "{key}: PR Watch cannot tell which repo it belongs to: Start asks, or name it in the ticket"
@@ -102,6 +108,9 @@ impl MySession<'_> {
             state_dir,
             sessions: self.sessions,
             programs: self.programs,
+            git: self.git,
+            branches: self.branches,
+            reads: self.reads,
         };
         claims.claim(reg, conn, key, Holder::Session(BY.into()), now)?;
         let prompt = format!("Use the {skill} skill: let's work on {key}");

@@ -52,3 +52,65 @@ fn running_wait_formats_queued_running_and_missing_started() {
 
     std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
 }
+
+#[test]
+fn wait_of_reads_main_runs_through_prreads_and_reports_missing_gh_as_unread() {
+    use prw_core::keep;
+    use prw_core::prreads::MockPrReads;
+    use prw_core::store;
+    use prw_pr::engine::PR;
+    use prw_pr::picture::Picture;
+    use serde_json::json;
+
+    let root = std::env::temp_dir().join(format!("prw-storywait-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let dir = StateDir::new(&root);
+    std::fs::write(
+        dir.config(),
+        json!({"repos": [{"repo": "acme/orders", "name": "orders"}]}).to_string(),
+    )
+    .unwrap();
+    let conn = store::open(&dir.db()).unwrap();
+    let pic = Picture {
+        key: "orders#10".into(),
+        mine: true,
+        ticket: "PRJ-1".into(),
+        merged: true,
+        closed: true,
+        merged_at: "2026-11-16T14:00:00Z".into(),
+        merge_commit: "cf2f95c0123456".into(),
+        ..Picture::default()
+    };
+    keep::Keep::on(&conn)
+        .put_picture(
+            PR,
+            "orders#10",
+            1_000_000,
+            &serde_json::to_string(&pic).unwrap(),
+        )
+        .unwrap();
+    let read = json!({"rows": [{"key": "PRJ-1"}]});
+
+    let unread = Wait::of(&dir, &conn, None, &read, "PRJ-1", 1_000_000).unwrap();
+    assert!(matches!(unread, Wait::Unread(_)));
+
+    let mut reads = MockPrReads::new();
+    reads.expect_check_runs().times(1).returning(|_, _| {
+        Ok(json!([{
+            "name": "build",
+            "status": "completed",
+            "conclusion": "failure",
+            "html_url": "https://ci.test/run/9"
+        }])
+        .to_string())
+    });
+    let red = Wait::of(&dir, &conn, Some(&reads), &read, "PRJ-1", 1_000_000).unwrap();
+    assert!(matches!(
+        red,
+        Wait::Red { ref name, ref sha, .. } if name == "build" && sha == "cf2f95c"
+    ));
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(root);
+}

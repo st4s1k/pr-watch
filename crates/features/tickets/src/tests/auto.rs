@@ -115,6 +115,9 @@ fn build_by_itself_builds_a_ready_plan_inside_the_working_hours_only() {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        git: None,
+        branches: None,
+        reads: None,
     };
     let auto = Auto { state_dir: &dir };
 
@@ -132,4 +135,350 @@ fn build_by_itself_builds_a_ready_plan_inside_the_working_hours_only() {
     std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn plan_by_itself_skips_in_progress_ticket_when_origin_has_a_branch_naming_it() {
+    use prw_core::branches::MockBranches;
+
+    let path = std::env::temp_dir().join(format!("prw-auto-branch-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&path);
+    std::fs::create_dir_all(&path).unwrap();
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    let dir = StateDir::new(&path);
+    std::fs::write(
+        dir.config(),
+        json!({
+            "repos": [{"repo": "acme/orders", "name": "orders"}],
+            "working_hours": {"on": true, "from": "08:00", "to": "19:00"},
+            "tickets": {"auto_plan": true}
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let mut conn = store::open(&dir.db()).unwrap();
+    let mut reg = Registry::default();
+    reg.add(table_of::<Step>());
+    let data = json!({
+        "rows": [{
+            "key": "PRJ-20",
+            "title": "Orders task",
+            "mine": true,
+            "category": "indeterminate",
+            "sprint": {"state": "active"},
+            "components": []
+        }]
+    });
+    let morning = clock::parse("2026-11-02T09:00:00Z").unwrap();
+    let sessions = MockSessions::new();
+    let programs = MockPrograms::new();
+    let mut branches = MockBranches::new();
+    branches
+        .expect_branches_named()
+        .times(1)
+        .returning(|_, _| Ok(vec!["feat/PRJ-20".into()]));
+
+    let run = TicketRun {
+        state_dir: &dir,
+        sessions: &sessions,
+        programs: &programs,
+        git: None,
+        branches: Some(&branches),
+        reads: None,
+    };
+    let lines = Auto { state_dir: &dir }.follow(&reg, &mut conn, &run, &data, morning);
+    assert!(lines.is_empty(), "{lines:?}");
+    assert_eq!(Ticket::of(&conn, "PRJ-20").kept_state(), None);
+
+    std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+mod plan_by_itself {
+    use std::path::PathBuf;
+
+    use prw_core::branches::MockBranches;
+    use prw_core::door::Call;
+    use prw_core::git::MockGit;
+    use prw_core::keep;
+    use prw_core::programs::MockPrograms;
+    use prw_core::sessions::MockSessions;
+    use prw_core::store;
+    use prw_pr::engine::PR;
+    use prw_pr::picture::Picture;
+    use serde_json::{json, Value};
+
+    use super::*;
+    use crate::flow::TABLE;
+    use crate::read::Read;
+
+    fn setup(
+        name: &str,
+        at_once: u64,
+        hours: bool,
+        data: &Value,
+    ) -> (PathBuf, StateDir, Connection, Registry) {
+        let path =
+            std::env::temp_dir().join(format!("prw-auto-plan-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&path);
+        std::fs::create_dir_all(&path).unwrap();
+        std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+        std::env::set_var("HOME", &path);
+        std::env::set_var("CLAUDE_CONFIG_DIR", path.join("claude"));
+        let dir = StateDir::new(&path);
+        let skill = dir.session_skills().join("skills/prw-pr-implement");
+        std::fs::create_dir_all(&skill).unwrap();
+        std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
+        let clone = dir.checkouts().join(".repos").join("orders");
+        std::fs::create_dir_all(clone.join(".git")).unwrap();
+        std::fs::write(
+            dir.config(),
+            json!({
+                "me": "me",
+                "repos": [{"repo": "acme/orders", "name": "orders"}],
+                "working_hours": {"on": hours, "from": "08:00", "to": "19:00"},
+                "tickets": {"auto_plan": true, "at_once": at_once}
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let mut conn = store::open(&dir.db()).unwrap();
+        let mut reg = Registry::default();
+        crate::register(&mut reg);
+        Read::keep(&mut conn, data);
+        (path, dir, conn, reg)
+    }
+
+    fn git_for_worktrees() -> MockGit {
+        let mut git = MockGit::new();
+        git.expect_fetch().returning(|_, _| Ok(()));
+        git.expect_default_branch().returning(|_| "main".into());
+        git.expect_prune_worktrees().return_const(());
+        git.expect_add_worktree().returning(|_, _, _| Ok(()));
+        git
+    }
+
+    fn put_pr(conn: &Connection, pr_key: &str, ticket: &str, merged: bool, closed: bool) {
+        let picture = Picture {
+            mine: true,
+            ticket: ticket.into(),
+            merged,
+            closed,
+            ..Picture::default()
+        };
+        keep::Keep::on(conn)
+            .put_picture(PR, pr_key, 1_000, &serde_json::to_string(&picture).unwrap())
+            .unwrap();
+    }
+
+    #[test]
+    fn plan_by_itself_starts_to_do_tickets_inside_the_working_hours_up_to_sessions_at_once() {
+        let data = json!({
+            "rows": [
+                {"key": "PRJ-10", "title": "Add the void flag to orders", "mine": true, "category": "new", "sprint": {"state": "active"}, "components": []},
+                {"key": "PRJ-11", "title": "Add the audit line to orders", "mine": true, "category": "new", "sprint": {"state": "active"}, "components": []},
+                {"key": "PRJ-12", "title": "Add the export to orders", "mine": true, "category": "new", "sprint": {"state": "active"}, "components": [], "blockedBy": ["PRJ-9"]},
+                {"key": "PRJ-13", "title": "Already moving, orders", "mine": true, "category": "indeterminate", "sprint": {"state": "active"}, "components": []}
+            ]
+        });
+        let (path, dir, mut conn, reg) = setup("hours", 1, true, &data);
+        let night = clock::parse("2026-11-02T22:30:00Z").unwrap();
+        let morning = clock::parse("2026-11-02T09:01:00Z").unwrap();
+
+        let git = git_for_worktrees();
+        let branches = MockBranches::new();
+        let mut sessions = MockSessions::new();
+        sessions
+            .expect_info()
+            .returning(|id| Err(prw_core::session::ClientError::NotRunning(id.into())));
+        sessions
+            .expect_start()
+            .times(2)
+            .withf(|id, _, _, _| id == "PRJ-10-orders-plan" || id == "PRJ-11-orders-plan")
+            .returning(|_, _, _, _| Ok(()));
+        let mut programs = MockPrograms::new();
+        programs
+            .expect_find()
+            .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
+        let run = TicketRun {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            git: Some(&git),
+            branches: Some(&branches),
+            reads: None,
+        };
+        let auto = Auto { state_dir: &dir };
+
+        assert_eq!(
+            auto.follow(&reg, &mut conn, &run, &data, night),
+            Vec::<String>::new()
+        );
+        assert_eq!(Ticket::of(&conn, "PRJ-10").kept_state(), None);
+
+        let lines = auto.follow(&reg, &mut conn, &run, &data, morning);
+        assert_eq!(lines.len(), 1, "{lines:?}");
+        assert_eq!(Ticket::of(&conn, "PRJ-10").kept_state(), Some("read"));
+        for key in ["PRJ-11", "PRJ-12", "PRJ-13"] {
+            assert_eq!(Ticket::of(&conn, key).kept_state(), None, "{key}");
+        }
+
+        assert_eq!(
+            auto.follow(&reg, &mut conn, &run, &data, morning + 60),
+            Vec::<String>::new()
+        );
+        assert_eq!(Ticket::of(&conn, "PRJ-11").kept_state(), None);
+
+        for (event, by) in [
+            ("plan", "session:auto"),
+            ("written", "session:auto"),
+            ("build_it", "you"),
+            ("test", "session:auto"),
+            ("pr_opened", "session:auto"),
+        ] {
+            Call {
+                tbl: TABLE,
+                key: "PRJ-10",
+                event,
+                by,
+                version: None,
+                why: Some(event),
+                job_kind: None,
+            }
+            .send(&mut conn, &reg, morning + 90)
+            .unwrap();
+        }
+
+        let next = auto.follow(&reg, &mut conn, &run, &data, morning + 120);
+        assert_eq!(next.len(), 1, "{next:?}");
+        assert_eq!(Ticket::of(&conn, "PRJ-11").kept_state(), Some("read"));
+        assert_eq!(Ticket::of(&conn, "PRJ-12").kept_state(), None);
+
+        std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
+
+    #[test]
+    fn plan_by_itself_also_starts_an_in_progress_ticket_with_nothing_on_it() {
+        let data = json!({
+            "rows": [
+                {"key": "PRJ-20", "title": "Working on orders PRJ-20", "mine": true, "category": "indeterminate", "sprint": {"state": "active"}, "components": []},
+                {"key": "PRJ-21", "title": "Working on orders PRJ-21", "mine": true, "category": "indeterminate", "sprint": {"state": "active"}, "components": []},
+                {"key": "PRJ-22", "title": "Working on orders PRJ-22", "mine": true, "category": "indeterminate", "sprint": {"state": "active"}, "components": []},
+                {"key": "PRJ-23", "title": "Working on orders PRJ-23", "mine": true, "category": "indeterminate", "sprint": {"state": "active"}, "components": []}
+            ]
+        });
+        let (path, dir, mut conn, reg) = setup("in-progress", 4, false, &data);
+        put_pr(&conn, "orders#22", "PRJ-22", false, false);
+        let now = clock::parse("2026-11-02T09:02:00Z").unwrap();
+
+        let git = git_for_worktrees();
+        let mut branches = MockBranches::new();
+        branches.expect_branches_named().returning(|_, key| {
+            Ok(match key {
+                "PRJ-21" => vec!["feature/prj-21-void".into()],
+                "PRJ-23" => vec!["PRJ-230-other".into()],
+                _ => Vec::new(),
+            })
+        });
+        let mut sessions = MockSessions::new();
+        sessions
+            .expect_info()
+            .returning(|id| Err(prw_core::session::ClientError::NotRunning(id.into())));
+        sessions
+            .expect_start()
+            .times(2)
+            .withf(|id, _, _, _| id == "PRJ-20-orders-plan" || id == "PRJ-23-orders-plan")
+            .returning(|_, _, _, _| Ok(()));
+        let mut programs = MockPrograms::new();
+        programs
+            .expect_find()
+            .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
+        let run = TicketRun {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            git: Some(&git),
+            branches: Some(&branches),
+            reads: None,
+        };
+        let auto = Auto { state_dir: &dir };
+
+        let lines = auto.follow(&reg, &mut conn, &run, &data, now);
+        assert_eq!(lines.len(), 2, "{lines:?}");
+        assert_eq!(Ticket::of(&conn, "PRJ-20").kept_state(), Some("read"));
+        assert_eq!(Ticket::of(&conn, "PRJ-23").kept_state(), Some("read"));
+        assert_eq!(Ticket::of(&conn, "PRJ-21").kept_state(), None);
+        assert_eq!(Ticket::of(&conn, "PRJ-22").kept_state(), None);
+
+        assert_eq!(
+            auto.follow(&reg, &mut conn, &run, &data, now + 60),
+            Vec::<String>::new()
+        );
+
+        std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
+
+    #[test]
+    fn a_ticket_with_a_pr_in_any_state_is_skipped_by_plan_by_itself_and_refused_by_start() {
+        let data = json!({
+            "rows": [
+                {"key": "PRJ-30", "title": "Merged one in orders", "mine": true, "category": "new", "sprint": {"state": "active"}, "components": []},
+                {"key": "PRJ-31", "title": "Closed one in orders", "mine": true, "category": "new", "sprint": {"state": "active"}, "components": []},
+                {"key": "PRJ-32", "title": "Open one in orders", "mine": true, "category": "new", "sprint": {"state": "active"}, "components": []},
+                {"key": "PRJ-33", "title": "Free one in orders", "mine": true, "category": "new", "sprint": {"state": "active"}, "components": []}
+            ]
+        });
+        let (path, dir, mut conn, reg) = setup("pr-any", 4, false, &data);
+        put_pr(&conn, "orders#30", "PRJ-30", true, true);
+        put_pr(&conn, "orders#31", "PRJ-31", false, true);
+        put_pr(&conn, "orders#32", "PRJ-32", false, false);
+        let now = clock::parse("2026-11-02T09:02:00Z").unwrap();
+
+        let git = git_for_worktrees();
+        let branches = MockBranches::new();
+        let mut sessions = MockSessions::new();
+        sessions
+            .expect_start()
+            .times(1)
+            .withf(|id, _, _, _| id == "PRJ-33-orders-plan")
+            .returning(|_, _, _, _| Ok(()));
+        let mut programs = MockPrograms::new();
+        programs
+            .expect_find()
+            .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
+        let run = TicketRun {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            git: Some(&git),
+            branches: Some(&branches),
+            reads: None,
+        };
+        let auto = Auto { state_dir: &dir };
+
+        let lines = auto.follow(&reg, &mut conn, &run, &data, now);
+        assert_eq!(lines.len(), 1, "{lines:?}");
+        assert_eq!(Ticket::of(&conn, "PRJ-33").kept_state(), Some("read"));
+        for key in ["PRJ-30", "PRJ-31", "PRJ-32"] {
+            assert_eq!(Ticket::of(&conn, key).kept_state(), None, "{key}");
+            let err = run
+                .start(&reg, &mut conn, key, &Value::Null, now + 10)
+                .unwrap_err();
+            assert!(
+                err.to_string()
+                    .starts_with(&format!("{key} already has a PR: ")),
+                "{key}: {err}"
+            );
+            assert_eq!(Ticket::of(&conn, key).kept_state(), None, "{key}");
+        }
+
+        std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
 }

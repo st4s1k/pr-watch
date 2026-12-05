@@ -104,6 +104,9 @@ fn step_pr_at_pr_after_the_checks_move_is_no_error() {
         state_dir: &state_dir,
         sessions: &sessions,
         programs: &programs,
+        git: None,
+        branches: None,
+        reads: None,
     };
     let words = Words {
         session: "",
@@ -160,6 +163,8 @@ fn pr_staged_at_pr_after_the_checks_move_says_the_pr_is_open() {
         title: "",
         message_file: "",
         body_file: "",
+        git: None,
+        branches: None,
     }
     .open(&state_dir, &reg, &mut conn, "API-6205", "", 1_000_000)
     .unwrap();

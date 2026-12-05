@@ -138,6 +138,17 @@ pub trait Git: Send + Sync {
         paths: &[String],
     ) -> Result<(bool, String), Failed>;
     fn object_kind(&self, dir: &Path, object: &str) -> Result<String, Failed>;
+    fn fetch_prune(&self, dir: &Path) -> Result<(), Failed>;
+    fn stash_tracked(&self, dir: &Path) -> Result<(), Failed>;
+    fn checkout_branch(&self, dir: &Path, branch: &str, target: &str) -> Result<(), Failed>;
+    fn commit_file(&self, dir: &Path, message: &Path) -> Result<(), Failed>;
+    fn push_branch(&self, dir: &Path, branch: &str) -> Result<(), Failed>;
+    fn intent_to_add(&self, dir: &Path) -> Result<Vec<String>, Failed>;
+    fn unstage_paths(&self, dir: &Path, paths: &[String]) -> Result<(), Failed>;
+    fn add_intent(&self, dir: &Path, paths: &[String]) -> Result<(), Failed>;
+    fn short_sha(&self, dir: &Path, rev: &str) -> Result<String, Failed>;
+    fn reset_hard_to(&self, dir: &Path, rev: &str) -> Result<(), Failed>;
+    fn cherry_ahead(&self, dir: &Path, upstream: &str) -> Result<bool, Failed>;
 }
 
 pub fn said(failed: Failed) -> String {

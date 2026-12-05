@@ -4,7 +4,6 @@ use prw_core::prreads::PrReads;
 use prw_core::sessions::Sessions;
 use std::collections::HashMap;
 
-use prw_core::github::Github;
 use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
@@ -120,15 +119,15 @@ impl Pr {
         PrKey::new(&self.repo, self.number.parse().unwrap_or(0)).to_string()
     }
 
-    pub fn changes_code(&self, state_dir: &StateDir) -> bool {
-        let (Some(watched), Ok(github), Ok(number)) = (
+    pub fn changes_code(&self, state_dir: &StateDir, reads: Option<&dyn PrReads>) -> bool {
+        let (Some(watched), Some(reads), Ok(number)) = (
             Settings::of(state_dir).repo(&self.repo),
-            Github::find(),
+            reads,
             self.number.parse::<u64>(),
         ) else {
             return false;
         };
-        github.files(&watched, number).is_ok_and(|files| {
+        reads.files(&watched, number).is_ok_and(|files| {
             files.iter().any(|file| {
                 !(std::path::Path::new(file)
                     .extension()

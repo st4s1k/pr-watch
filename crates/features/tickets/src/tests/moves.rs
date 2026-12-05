@@ -36,6 +36,9 @@ fn follow(
         state_dir: moves.state_dir,
         sessions: &sessions,
         programs: &programs,
+        git: None,
+        branches: None,
+        reads: None,
     };
     moves.follow(reg, conn, jira, &claims, read, now)
 }

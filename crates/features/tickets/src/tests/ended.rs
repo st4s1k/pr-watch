@@ -184,6 +184,9 @@ fn a_session_that_ended_with_no_stop_is_started_again_once_and_the_second_end_is
         state_dir: &env.dir,
         sessions: &sessions,
         programs: &programs,
+        git: None,
+        branches: None,
+        reads: None,
     };
     let ended = Ended {
         state_dir: &env.dir,
@@ -201,6 +204,9 @@ fn a_session_that_ended_with_no_stop_is_started_again_once_and_the_second_end_is
         state_dir: &env.dir,
         sessions: &no_start,
         programs: &programs,
+        git: None,
+        branches: None,
+        reads: None,
     };
     let lines = ended.follow(&mut env.conn, &run_second, &data, T0 + 360);
     assert_eq!(lines.len(), 1, "{lines:?}");
@@ -232,6 +238,9 @@ fn a_session_that_ended_with_no_stop_is_started_again_once_and_the_second_end_is
         state_dir: &env.dir,
         sessions: &resume_sessions,
         programs: &programs,
+        git: None,
+        branches: None,
+        reads: None,
     };
     let resumed = ended.resume(&mut env.conn, &run_resume, KEY).unwrap();
     assert!(resumed.contains("resumed"), "{resumed}");
@@ -277,6 +286,9 @@ fn a_session_closed_in_starting_starts_again_once_with_its_first_prompt() {
         state_dir: &env.dir,
         sessions: &sessions,
         programs: &programs,
+        git: None,
+        branches: None,
+        reads: None,
     };
     let ended = Ended {
         state_dir: &env.dir,
@@ -292,6 +304,9 @@ fn a_session_closed_in_starting_starts_again_once_with_its_first_prompt() {
         state_dir: &env.dir,
         sessions: &no_start,
         programs: &programs,
+        git: None,
+        branches: None,
+        reads: None,
     };
     let second = ended.follow(&mut env.conn, &run_second, &data, T0 + 1320);
     assert!(second[0].contains("ended a second time"), "{second:?}");
@@ -330,6 +345,9 @@ fn a_session_that_wrote_no_conversation_starts_fresh_with_its_brief_and_restarts
         state_dir: &env.dir,
         sessions: &sessions,
         programs: &programs,
+        git: None,
+        branches: None,
+        reads: None,
     };
     let ended = Ended {
         state_dir: &env.dir,
@@ -349,6 +367,9 @@ fn a_session_that_wrote_no_conversation_starts_fresh_with_its_brief_and_restarts
         state_dir: &env.dir,
         sessions: &no_start,
         programs: &programs,
+        git: None,
+        branches: None,
+        reads: None,
     };
     let second = ended.follow(&mut env.conn, &run_second, &data, T0 + 360);
     assert!(second[0].contains("ended a second time"), "{second:?}");
@@ -375,6 +396,9 @@ fn a_session_that_wrote_no_conversation_starts_fresh_with_its_brief_and_restarts
         state_dir: &env.dir,
         sessions: &third_sessions,
         programs: &programs,
+        git: None,
+        branches: None,
+        reads: None,
     };
     ended.resume(&mut env.conn, &run_third, KEY).unwrap();
     ended.follow(&mut env.conn, &run_third, &data, T0 + 960);
@@ -402,6 +426,9 @@ fn a_session_whose_end_word_came_twice_is_yours_to_resume_at_once() {
         state_dir: &env.dir,
         sessions: &sessions,
         programs: &programs,
+        git: None,
+        branches: None,
+        reads: None,
     };
     let ended = Ended {
         state_dir: &env.dir,
@@ -416,6 +443,9 @@ fn a_session_whose_end_word_came_twice_is_yours_to_resume_at_once() {
         state_dir: &env.dir,
         sessions: &no_start,
         programs: &programs,
+        git: None,
+        branches: None,
+        reads: None,
     };
     ended.follow(&mut env.conn, &run_second, &data, T0 + 120);
     assert_eq!(
@@ -448,6 +478,9 @@ fn a_session_closed_idle_with_its_question_open_goes_on_asking_you_with_no_start
         state_dir: &env.dir,
         sessions: &sessions,
         programs: &programs,
+        git: None,
+        branches: None,
+        reads: None,
     };
     let ended = Ended {
         state_dir: &env.dir,
@@ -495,6 +528,9 @@ fn an_ended_session_on_a_ticket_in_testing_or_with_a_merged_pr_stays_quiet() {
         state_dir: &env.dir,
         sessions: &sessions,
         programs: &programs,
+        git: None,
+        branches: None,
+        reads: None,
     };
     let ended = Ended {
         state_dir: &env.dir,
@@ -530,6 +566,9 @@ fn an_ended_session_on_a_delivered_ticket_stays_quiet_with_no_merged_pr_kept() {
         state_dir: &env.dir,
         sessions: &sessions,
         programs: &programs,
+        git: None,
+        branches: None,
+        reads: None,
     };
     let ended = Ended {
         state_dir: &env.dir,
@@ -563,6 +602,9 @@ fn an_ended_session_on_a_ticket_whose_merged_pr_is_no_longer_kept_stays_quiet() 
         state_dir: &env.dir,
         sessions: &sessions,
         programs: &programs,
+        git: None,
+        branches: None,
+        reads: None,
     };
     let ended = Ended {
         state_dir: &env.dir,
@@ -599,6 +641,9 @@ fn a_session_the_watch_closed_is_not_started_again_by_the_check() {
         state_dir: &env.dir,
         sessions: &sessions,
         programs: &programs,
+        git: None,
+        branches: None,
+        reads: None,
     };
     let ended = Ended {
         state_dir: &env.dir,

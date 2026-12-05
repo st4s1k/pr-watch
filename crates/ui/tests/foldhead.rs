@@ -2,7 +2,7 @@ use egui::epaint::Shape;
 use egui::{vec2, Context, FontDefinitions, FontFamily, Rect};
 use egui_kittest::Harness;
 use prw_ui::theme::{self, SEMIBOLD, SPRING_NIGHT};
-use prw_ui::widgets::{fold_header, FoldNote};
+use prw_ui::widgets::{fold_header, story_header, FoldNote};
 use std::sync::{Arc, Mutex};
 
 const TITLE: &str = "[API-7] Void a market when the event is cancelled before kickoff";
@@ -178,4 +178,49 @@ fn the_link_stands_left_of_the_room_kept_for_a_control() {
         kept.left()
     );
     assert!(with(&texts, "2 PRs").rect.right() <= link.rect.left());
+}
+
+#[test]
+fn story_header_is_story_head_tall_and_fold_header_keeps_head_row() {
+    let seen = Arc::new(Mutex::new((Rect::NOTHING, Rect::NOTHING, Vec::new())));
+    let out = Arc::clone(&seen);
+    let mut harness = Harness::builder()
+        .with_size(vec2(400.0, 100.0))
+        .with_context_setup(set_up)
+        .build_ui(move |ui| {
+            let mut open_story = true;
+            let mut open_fold = true;
+            let story = story_header(
+                ui,
+                "[API-5] Void a market",
+                "3 PRs",
+                FoldNote::default(),
+                None,
+                &mut open_story,
+            );
+            let fold_room = fold_header(
+                ui,
+                "In Progress",
+                "3",
+                FoldNote::default(),
+                None,
+                &mut open_fold,
+            );
+            let layer = ui.layer_id();
+            let mut fills = Vec::new();
+            ui.ctx().graphics(|graphics| {
+                for clipped in graphics.get(layer).unwrap().all_entries() {
+                    if let Shape::Rect(rect) = &clipped.shape {
+                        fills.push(rect.fill);
+                    }
+                }
+            });
+            *out.lock().unwrap() = (story.row, fold_room, fills);
+        });
+    harness.run();
+    let (story_row, fold_room, fills) = seen.lock().unwrap().clone();
+    assert_eq!(story_row.height(), theme::STORY_HEAD);
+    assert_eq!(fold_room.height(), theme::HEAD_ROW);
+    assert!(fills.contains(&SPRING_NIGHT.story_band));
+    assert!(fills.contains(&SPRING_NIGHT.head));
 }

@@ -60,7 +60,7 @@ impl<'a> Group<'a> {
     }
 
     fn folds(&self) -> bool {
-        self.key == NONE || !self.subs.is_empty() || self.all.len() > 1
+        self.key != NONE
     }
 
     fn needs(&self) -> bool {

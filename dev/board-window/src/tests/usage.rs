@@ -2,7 +2,7 @@ use super::*;
 use crate::cmds::usage::figures::Figures as Line;
 use crate::reader::gateheld::GatePause;
 use crate::reader::series::WeekSeries;
-use crate::theme::{regular, BODY, RED, TEXT2, VIOLET};
+use crate::theme::{regular, BODY, RED, VIOLET};
 use eframe::egui::vec2;
 
 #[test]
@@ -333,7 +333,7 @@ fn the_source_rows_draw_with_all_rows_and_none_with_none() {
             vec![]
         };
         if rows {
-            shown.extend(UsageCard::agy_rows(true));
+            shown.extend(UsageCard::agy_rows(true, None));
         }
         let mut h = egui_kittest::Harness::builder()
             .with_size(vec2(600.0, 160.0))
@@ -354,12 +354,12 @@ fn the_source_rows_draw_with_all_rows_and_none_with_none() {
 }
 
 #[test]
-fn the_antigravity_row_shows_the_switch_only() {
-    let rows = UsageCard::agy_rows(true);
+fn the_antigravity_row_shows_not_read_yet_before_the_first_read() {
+    let rows = UsageCard::agy_rows(true, None);
     let said: Vec<_> = rows
         .iter()
         .map(|r| (r.name.as_str(), r.words.as_str(), r.colour))
         .collect();
-    assert_eq!(said, [("Antigravity", "on", TEXT2)]);
-    assert!(UsageCard::agy_rows(false).is_empty());
+    assert_eq!(said, [("Antigravity", "not read yet", TEXT3)]);
+    assert!(UsageCard::agy_rows(false, None).is_empty());
 }

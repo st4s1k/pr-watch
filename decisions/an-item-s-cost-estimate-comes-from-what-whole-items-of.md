@@ -16,3 +16,5 @@ Estimate and Real. A split item in a lane's sum counts once. One being built cou
 The maintainer, 2026-12-01, said: "gotta check if it's right somehow afterwards and improve estimations somehow if wrong".
 
 Then (2026-12-04). Under 5 shipped items of a size, the estimate is the larger of its old value and the real middle of the size. A build alone costs less than a whole item, and the code has no size step.
+
+Then (2026-12-04). Every build cost and item estimate belongs to one source in that source's own unit. A Claude subscription row uses `%` of the Claude week, and an API row uses dollars. An Antigravity sign-in row uses `%` of its family quota or tokens. Estimates never borrow builds from another provider, and totals never add across units. Any new provider follows the same rule with its own unit and builds. The maintainer, 2026-12-04, said: "I assume esimates should be tied to a source, cause if, hypothetically, I'm gonna run a different model provider, there are a ton of them out there, and each has their own usage individuality".

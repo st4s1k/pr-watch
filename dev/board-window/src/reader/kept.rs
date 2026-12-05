@@ -7,6 +7,12 @@ use super::transcripts::Places;
 
 pub(crate) type Mark = Option<(SystemTime, u64)>;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) struct BackfillMark {
+    pub history: Mark,
+    pub costs: Mark,
+}
+
 #[derive(Default)]
 pub struct Kept {
     files: HashMap<PathBuf, (Mark, Option<String>)>,
@@ -16,6 +22,7 @@ pub struct Kept {
     pub(crate) tags: HashMap<String, String>,
     pub(crate) shown: HashMap<String, Option<String>>,
     pub(crate) said: HashMap<Vec<String>, (Vec<Mark>, String)>,
+    pub(crate) quota_backfill: Option<BackfillMark>,
 }
 
 impl Kept {

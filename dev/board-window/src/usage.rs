@@ -2,8 +2,10 @@ use crate::cards::split;
 use crate::cmds::usage::gate::GateRun;
 use crate::controls::Controls;
 use crate::gatewords::GateWords;
-use crate::read::{next_build, usage as usage_of};
+use crate::read::{next_build, quota as quota_of, usage as usage_of};
 use crate::reader::gaterule::{Mode, MODES};
+use crate::reader::quota::{Quota, Span};
+use crate::reader::sources::Pool;
 use crate::reader::usage::Usage;
 use crate::run::cmd;
 use crate::theme::{Tone, RED, TEXT2, TEXT3, VIOLET};
@@ -50,8 +52,9 @@ impl UsageCard {
                     WeekChart::week(ui, b, &u);
                 }
                 let s = crate::read::settings(&b.read);
+                let q = quota_of(&b.read);
                 let mut rows = Self::source_rows(&u, s.api_credit);
-                rows.extend(Self::agy_rows(s.antigravity_on));
+                rows.extend(Self::agy_rows(s.antigravity_on, q.as_ref()));
                 Self::sources(ui, &rows);
                 split(ui);
                 Self::gate(ui, b, &u);
@@ -95,14 +98,81 @@ impl UsageCard {
         rows
     }
 
-    pub fn agy_rows(on: bool) -> Vec<SourceRow> {
-        on.then(|| SourceRow {
-            name: "Antigravity".into(),
-            words: "on".into(),
-            colour: TEXT2,
-        })
-        .into_iter()
-        .collect()
+    pub fn agy_rows(on: bool, quota: Option<&Quota>) -> Vec<SourceRow> {
+        if !on {
+            return vec![];
+        }
+        let Some(q) = quota else {
+            return vec![SourceRow {
+                name: "Antigravity".into(),
+                words: "not read yet".into(),
+                colour: TEXT3,
+            }];
+        };
+        if let Some(err) = &q.error {
+            return vec![SourceRow {
+                name: "Antigravity".into(),
+                words: err.clone(),
+                colour: RED,
+            }];
+        }
+        if q.limits.is_empty() {
+            return vec![SourceRow {
+                name: "Antigravity".into(),
+                words: "not read yet".into(),
+                colour: TEXT3,
+            }];
+        }
+        let read_hm = jiff::Timestamp::from_second(q.at).map_or_else(
+            |_| String::new(),
+            |t| {
+                t.to_zoned(TimeZone::system())
+                    .strftime("read %H:%M")
+                    .to_string()
+            },
+        );
+        let mut rows = Vec::new();
+        for (pool, label) in [
+            (Pool::Claude, "Antigravity Claude"),
+            (Pool::Gemini, "Antigravity Gemini"),
+        ] {
+            let matching: Vec<_> = q.limits.iter().filter(|l| l.matches_pool(pool)).collect();
+            if matching.is_empty() {
+                continue;
+            }
+            let five_h = matching
+                .iter()
+                .find(|l| l.span == Span::FiveHours)
+                .and_then(|l| l.left)
+                .map(|n| format!("{n} % 5h left"));
+            let week = matching
+                .iter()
+                .find(|l| l.span == Span::Week)
+                .and_then(|l| l.left)
+                .map(|n| format!("{n} % week left"));
+            let parts: Vec<String> = [five_h, week]
+                .into_iter()
+                .flatten()
+                .chain((!read_hm.is_empty()).then(|| read_hm.clone()))
+                .collect();
+            if parts.is_empty() {
+                continue;
+            }
+            let empty = matching.iter().any(|l| l.left == Some(0));
+            rows.push(SourceRow {
+                name: label.into(),
+                words: parts.join(" · "),
+                colour: if empty { RED } else { TEXT2 },
+            });
+        }
+        if rows.is_empty() {
+            rows.push(SourceRow {
+                name: "Antigravity".into(),
+                words: "not read yet".into(),
+                colour: TEXT3,
+            });
+        }
+        rows
     }
 
     pub fn sources(ui: &mut Ui, rows: &[SourceRow]) {

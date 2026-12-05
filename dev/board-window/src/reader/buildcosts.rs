@@ -24,6 +24,18 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
+thread_local! {
+    static SPAN_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+pub(crate) fn count_quota_span_read() {
+    SPAN_READS.with(|c| c.set(c.get() + 1));
+}
+
+pub(crate) fn quota_span_reads() -> usize {
+    SPAN_READS.with(std::cell::Cell::get)
+}
+
 pub const OLD_CUTOFF: &str = "20261204-141500";
 const KEPT: usize = 60;
 const NEW: usize = 2;
@@ -157,6 +169,34 @@ struct Entry {
     usd: Option<f64>,
     #[serde(default)]
     quota_pct: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    quota_checked_at: Option<i64>,
+}
+
+pub(super) struct SessionSpan {
+    pub name: String,
+    pub began: i64,
+    pub ended: i64,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct TimeWindow {
+    pub start: i64,
+    pub end: i64,
+}
+
+impl TimeWindow {
+    pub(super) fn from_bracket(b: super::quota::Bracket) -> Self {
+        Self {
+            start: b.before,
+            end: b.after,
+        }
+    }
+
+    pub(super) fn include(&mut self, other: Self) {
+        self.start = self.start.min(other.start);
+        self.end = self.end.max(other.end);
+    }
 }
 
 pub fn usd_of(model: &str, input: f64, cache_read: f64, output: f64) -> Option<f64> {
@@ -180,30 +220,24 @@ fn source_json(answer: &Path) -> Option<Value> {
         .and_then(|t| serde_json::from_str(&t).ok())
 }
 
-pub fn infer_source(
+fn infer_source_with(
     name: &str,
     answer: &Path,
+    src: Option<&Value>,
     ready: &str,
-    saved_source: &str,
     saved_model: &str,
 ) -> Step {
-    if let Some(step) = Step::parse(saved_source) {
-        return step;
-    }
-    let src = source_json(answer);
     let stamp = name.get(..15).unwrap_or(name);
     if stamp < OLD_CUTOFF {
-        let is_api = src
-            .as_ref()
-            .and_then(|j| j["step"].as_str().or_else(|| j["source"].as_str()))
-            == Some("api");
+        let is_api =
+            src.and_then(|j| j["step"].as_str().or_else(|| j["source"].as_str())) == Some("api");
         return if is_api {
             Step::Api
         } else {
             Step::Subscription
         };
     }
-    if let Some(j) = &src {
+    if let Some(j) = src {
         if let Some(step) = j["step"].as_str().and_then(Step::parse) {
             return step;
         }
@@ -253,6 +287,44 @@ pub fn infer_source(
     Step::Subscription
 }
 
+pub fn infer_source(
+    name: &str,
+    answer: &Path,
+    ready: &str,
+    saved_source: &str,
+    saved_model: &str,
+) -> Step {
+    if let Some(step) = Step::parse(saved_source) {
+        return step;
+    }
+    infer_source_with(
+        name,
+        answer,
+        source_json(answer).as_ref(),
+        ready,
+        saved_model,
+    )
+}
+
+fn infer_source_kept(
+    kept: &mut Kept,
+    name: &str,
+    answer: &Path,
+    ready: &str,
+    saved_source: &str,
+    saved_model: &str,
+) -> Step {
+    if let Some(step) = Step::parse(saved_source) {
+        return step;
+    }
+    let src = kept.json(&beside(answer, ".source"));
+    infer_source_with(name, answer, src.as_ref(), ready, saved_model)
+}
+
+pub(super) fn infer_source_of(kept: &mut Kept, name: &str, answer: &Path) -> Step {
+    infer_source_kept(kept, name, answer, "", "", "")
+}
+
 pub(super) fn last_line(text: &str) -> String {
     text.lines()
         .map(str::trim)
@@ -270,19 +342,123 @@ pub(crate) fn window_pct(cost: f64, unit: f64) -> f64 {
     round(cost / unit, 1)
 }
 
-pub(super) fn span(answer: &Path) -> Option<(Timestamp, Timestamp)> {
-    let c = STAMP.captures(answer.file_name()?.to_str()?)?;
+pub(super) fn began_of(name: &str) -> Option<Timestamp> {
+    let c = STAMP.captures(name)?;
     let n = |i: usize| {
         c.get(i)
             .map_or(0, |m| m.as_str().parse::<i8>().unwrap_or(0))
     };
     let date = jiff::civil::Date::new(c[1].parse().ok()?, n(2), n(3)).ok()?;
-    let began = date
-        .to_datetime(jiff::civil::Time::new(n(4), n(5), n(6), 0).ok()?)
+    date.to_datetime(jiff::civil::Time::new(n(4), n(5), n(6), 0).ok()?)
         .to_zoned(TimeZone::system())
-        .ok()?;
+        .ok()
+        .map(|z| z.timestamp())
+}
+
+pub(super) fn span(answer: &Path) -> Option<(Timestamp, Timestamp)> {
+    let began = began_of(answer.file_name()?.to_str()?)?;
     let written = Timestamp::try_from(fs::metadata(answer).ok()?.modified().ok()?).ok()?;
-    Some((began.timestamp(), written))
+    Some((began, written))
+}
+
+fn file_meta(path: &Path) -> Option<(i64, u64)> {
+    let meta = fs::metadata(path).ok()?;
+    let modified = Timestamp::try_from(meta.modified().ok()?).ok()?;
+    Some((modified.as_second(), meta.len()))
+}
+
+fn session_ended(answer: &Path) -> Option<i64> {
+    let txt = file_meta(answer);
+    if let Some((sec, _)) = txt.filter(|(_, len)| *len > 0) {
+        return Some(sec);
+    }
+    if let Some((sec, _)) = file_meta(&beside(answer, ".err")).filter(|(_, len)| *len > 0) {
+        return Some(sec);
+    }
+    txt.or_else(|| file_meta(&beside(answer, ".source")))
+        .map(|(sec, _)| sec)
+}
+
+fn session_alive(answer: &Path) -> bool {
+    fs::read_to_string(beside(answer, ".pid"))
+        .ok()
+        .and_then(|t| t.trim().parse::<i32>().ok())
+        .is_some_and(|pid| pid > 0 && crate::cmds::files::alive(pid))
+}
+
+fn is_txt(name: &str) -> bool {
+    Path::new(name)
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("txt"))
+}
+
+fn session_base(file: &str) -> Option<&str> {
+    if file.starts_with('.') {
+        return None;
+    }
+    if is_txt(file) {
+        Some(file)
+    } else {
+        file.strip_suffix(".source").filter(|b| is_txt(b))
+    }
+}
+
+fn collect_session_candidates(answers: &Path, window: TimeWindow) -> BTreeMap<String, i64> {
+    let mut out = BTreeMap::new();
+    let lower = window.start - ENDED * 2;
+    for entry in fs::read_dir(answers).into_iter().flatten().flatten() {
+        let Ok(file) = entry.file_name().into_string() else {
+            continue;
+        };
+        let Some(base) = session_base(&file) else {
+            continue;
+        };
+        if base.get(..15).is_none_or(|s| s < OLD_CUTOFF) {
+            continue;
+        }
+        let Some(began_sec) = began_of(base).map(Timestamp::as_second) else {
+            continue;
+        };
+        if began_sec >= window.end || began_sec < lower {
+            continue;
+        }
+        out.entry(base.to_string()).or_insert(began_sec);
+    }
+    out
+}
+
+fn bounded_ended(answer: &Path, window: TimeWindow) -> Option<i64> {
+    let ended = session_ended(answer)?;
+    if ended > window.start {
+        Some(ended)
+    } else {
+        session_alive(answer).then_some(window.end)
+    }
+}
+
+pub(super) fn pool_spans_in(
+    kept: &mut Kept,
+    answers: &Path,
+    source: Step,
+    window: TimeWindow,
+) -> Vec<SessionSpan> {
+    if window.end < window.start {
+        return Vec::new();
+    }
+    let candidates = collect_session_candidates(answers, window);
+    let mut out = Vec::new();
+    for (name, began) in candidates {
+        let answer = answers.join(&name);
+        let Some(ended) = bounded_ended(&answer, window) else {
+            continue;
+        };
+        count_quota_span_read();
+        if infer_source_of(kept, &name, &answer) != source {
+            continue;
+        }
+        out.push(SessionSpan { name, began, ended });
+    }
+    out
 }
 
 fn took(answer: &Path) -> Option<f64> {
@@ -641,7 +817,144 @@ fn read_build(
         source: source.word().into(),
         usd,
         quota_pct: None,
+        quota_checked_at: None,
     })
+}
+
+struct PoolBuildBackfill {
+    window: TimeWindow,
+    items: Vec<SessionSpan>,
+}
+
+fn collect_build_brackets(
+    kept: &mut Kept,
+    answers: &Path,
+    names: &[String],
+    history: &[super::quota::QuotaReading],
+    max_hist: i64,
+    store: &mut BTreeMap<String, Entry>,
+) -> (BTreeMap<Pool, PoolBuildBackfill>, bool) {
+    let mut by_pool: BTreeMap<Pool, PoolBuildBackfill> = BTreeMap::new();
+    let mut changed = false;
+    for name in names {
+        let Some((pool, checked_at)) = store
+            .get(name)
+            .filter(|e| {
+                e.units.is_some()
+                    && e.quota_pct.is_none()
+                    && e.quota_checked_at.is_none_or(|t| t < max_hist)
+            })
+            .and_then(|e| {
+                let source = infer_source_kept(
+                    kept,
+                    name,
+                    &answers.join(name),
+                    &e.ready,
+                    &e.source,
+                    &e.model,
+                );
+                match source {
+                    Step::Agy(pool, Way::Subscription) => Some((pool, e.quota_checked_at)),
+                    _ => None,
+                }
+            })
+        else {
+            continue;
+        };
+        let bounds = span(&answers.join(name)).and_then(|(began, ended)| {
+            let (b, e) = (began.as_second(), ended.as_second());
+            super::quota::bracket_bounds(history, b, e).map(|br| (b, e, br))
+        });
+        let Some((began, ended, br)) = bounds else {
+            if let Some(entry) = store.get_mut(name) {
+                entry.quota_checked_at = Some(max_hist);
+                changed = true;
+            }
+            continue;
+        };
+        if br.after <= checked_at.unwrap_or(i64::MIN) {
+            if let Some(entry) = store.get_mut(name) {
+                entry.quota_checked_at = Some(max_hist);
+                changed = true;
+            }
+            continue;
+        }
+        let tw = TimeWindow::from_bracket(br);
+        let entry = by_pool.entry(pool).or_insert_with(|| PoolBuildBackfill {
+            window: tw,
+            items: Vec::new(),
+        });
+        entry.window.include(tw);
+        entry.items.push(SessionSpan {
+            name: name.clone(),
+            began,
+            ended,
+        });
+    }
+    (by_pool, changed)
+}
+
+fn backfill_build_quota(
+    kept: &mut Kept,
+    state: &Path,
+    answers: &Path,
+    names: &[String],
+    store: &mut BTreeMap<String, Entry>,
+) -> bool {
+    let any_signin = names.iter().any(|name| {
+        store
+            .get(name)
+            .filter(|e| e.units.is_some() && e.quota_pct.is_none())
+            .is_some_and(|e| {
+                infer_source_kept(
+                    kept,
+                    name,
+                    &answers.join(name),
+                    &e.ready,
+                    &e.source,
+                    &e.model,
+                )
+                .is_agy_signin()
+            })
+    });
+    if !any_signin {
+        return false;
+    }
+    let history = super::quota::read_history_kept(kept, state);
+    let Some(max_hist) = history
+        .iter()
+        .filter(|r| !r.limits.is_empty())
+        .map(|r| r.at)
+        .max()
+    else {
+        return false;
+    };
+    let (by_pool, mut changed) =
+        collect_build_brackets(kept, answers, names, &history, max_hist, store);
+    for (pool, group) in by_pool {
+        let all = pool_spans_in(
+            kept,
+            answers,
+            Step::Agy(pool, Way::Subscription),
+            group.window,
+        );
+        for cand in &group.items {
+            let others: Vec<(i64, i64)> = all
+                .iter()
+                .filter(|s| s.name != cand.name)
+                .map(|s| (s.began, s.ended))
+                .collect();
+            let pct = super::quota::bracket_pct(&history, pool, cand.began, cand.ended, &others);
+            if let Some(entry) = store.get_mut(&cand.name) {
+                if let Some(p) = pct {
+                    entry.quota_pct = Some(p);
+                }
+                entry.quota_checked_at = Some(max_hist);
+                changed = true;
+            }
+        }
+    }
+    changed
 }
 
 fn lane_of<'a>(how: &[&'a str]) -> &'a str {
@@ -739,6 +1052,9 @@ pub fn read_at(kept: &mut Kept, tools: &Path, claude: &Path, now: Timestamp) -> 
         };
         read += usize::from(entry.units.is_some());
         store.insert(name.clone(), entry);
+        changed = true;
+    }
+    if backfill_build_quota(kept, &state, &answers, &names, &mut store) {
         changed = true;
     }
     if changed {
@@ -907,13 +1223,23 @@ fn price_row(
         _ => {
             row.cost = None;
             row.window_pct = None;
-            let tokens = itemcosts::estimate(on.items, on.built, step, size, kind, by);
-            row.estimate = Some(Estimate {
-                source: step,
-                unit: CostUnit::Tokens,
-                value: tokens,
-                has_fallback,
-            });
+            let pct = itemcosts::estimate_quota_pct(on.items, on.built, step, size, kind, by);
+            if pct.is_some() {
+                row.estimate = Some(Estimate {
+                    source: step,
+                    unit: CostUnit::QuotaPct,
+                    value: pct,
+                    has_fallback,
+                });
+            } else {
+                let tokens = itemcosts::estimate(on.items, on.built, step, size, kind, by);
+                row.estimate = Some(Estimate {
+                    source: step,
+                    unit: CostUnit::Tokens,
+                    value: tokens,
+                    has_fallback,
+                });
+            }
         }
     }
     row.minutes = minutes_of(on.built, size, kind)
@@ -931,22 +1257,19 @@ fn price_row(
 pub fn price_on(rows: &mut [QueueRow], on: &PriceOn) {
     for row in rows.iter_mut() {
         let size = row.size.map_or("", Size::word);
-        let (step, has_fallback, by, record_source) = match on.settings {
-            Some(s) => {
-                let (step, has_fallback) = s.first_step(on.lane_key, "build", size, on.now);
-                let lane = s.lanes.get(on.lane_key).cloned().unwrap_or_default();
-                let by = lane.resolved(&s.by_size, step.word(), "build", size);
-                (step, has_fallback, by, true)
-            }
-            None => {
-                let by = LaneSet::default().resolved(
-                    &BySizes::default(),
-                    Step::Subscription.word(),
-                    "build",
-                    size,
-                );
-                (Step::Subscription, false, by, false)
-            }
+        let (step, has_fallback, by, record_source) = if let Some(s) = on.settings {
+            let (step, has_fallback) = s.first_step(on.lane_key, "build", size, on.now);
+            let lane = s.lanes.get(on.lane_key).cloned().unwrap_or_default();
+            let by = lane.resolved(&s.by_size, step.word(), "build", size);
+            (step, has_fallback, by, true)
+        } else {
+            let by = LaneSet::default().resolved(
+                &BySizes::default(),
+                Step::Subscription.word(),
+                "build",
+                size,
+            );
+            (Step::Subscription, false, by, false)
         };
         price_row(row, on, step, has_fallback, (&by.0, &by.1), record_source);
     }

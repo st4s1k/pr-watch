@@ -683,3 +683,59 @@ fn spend_now_lifts_progress_usage_words() {
         "unlifted pause points leaked into progress output: {text}"
     );
 }
+
+fn followed(c: &Case, follow: bool) -> String {
+    let reset = now() + 7 * DAY / 2;
+    c.write(
+        "state",
+        "gate.json",
+        &json!({"mode": "calendar", "follow_line": follow, "points": 17}),
+    );
+    c.reading(77.9, reset, Value::Null);
+    let (code, words) = c.gate(&[]);
+    assert_eq!(code, 2, "{words}");
+    words
+}
+
+#[test]
+fn a_followed_line_names_the_line_and_its_room_not_the_share() {
+    let words = followed(&Case::new("gate-follow-words"), true);
+    assert!(!words.contains("allowed"), "{words}");
+    has(&words, "the week's line is at 77.9 %, room ");
+}
+
+#[test]
+fn a_fixed_share_still_says_allowed_when_the_line_is_not_followed() {
+    let words = followed(&Case::new("gate-fixed-words"), false);
+    has(&words, "17 % allowed");
+}
+
+fn progress_words(follow: bool) -> String {
+    let mut u = prw_dev::reader::usage::Usage::default();
+    u.gate.mode = prw_dev::reader::gaterule::Mode::Calendar;
+    u.gate.points = 17.0;
+    u.gate.follow_line = follow;
+    u.room = follow.then_some([77.9, 5.0]);
+    u.line = Ok(prw_dev::cmds::usage::figures::Figures {
+        week: 77.9,
+        calendar: Some(63.1),
+        pace: "14.8 % ahead".into(),
+        ..Default::default()
+    });
+    prw_dev::progress::usagewords::UsageWords::lines(&u).join("\n")
+}
+
+#[test]
+fn a_followed_line_names_the_line_and_room_in_the_progress_words() {
+    let text = progress_words(true);
+    has(&text, "the week's line at 77.9 %, room 5.0 %");
+    assert!(
+        !text.contains("17 points ahead") && !text.contains("allowed"),
+        "{text}"
+    );
+}
+
+#[test]
+fn the_progress_words_keep_the_share_when_the_line_is_not_followed() {
+    has(&progress_words(false), "builds pause past 17 points ahead");
+}

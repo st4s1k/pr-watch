@@ -278,15 +278,21 @@ impl TargetSweep {
         let wanted = want.exists();
         if !w.builds_mounted() {
             let _ = fs::remove_file(&want);
-            let image = w.builds_image_gb();
-            let home = std::env::var("HOME").unwrap_or_else(|_| "unset".into());
-            let line = format!(
-                "builds disk: not compacted: not mounted at {} (HOME {home}), image {image:.0} GB",
-                w.builds_disk().display()
-            );
-            return (image > WASTE_GB)
-                .then(|| Self::skipped(w, tools, line))
-                .flatten();
+            let line = if !w.builds_image_exists() {
+                format!(
+                    "builds disk: not attached: no image at {}",
+                    w.builds_image().display()
+                )
+            } else {
+                match w.attach_builds() {
+                    Ok(_) => format!(
+                        "builds disk: attached again, it was detached (image {:.0} GB)",
+                        w.builds_image_gb()
+                    ),
+                    Err(e) => format!("builds disk: not attached: {e}"),
+                }
+            };
+            return Self::skipped(w, tools, line);
         }
         let mark = DevHome::of(tools).join("state/builds-compact.at");
         let waste = w.builds_waste_gb();

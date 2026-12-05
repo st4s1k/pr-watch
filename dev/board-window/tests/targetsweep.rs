@@ -51,14 +51,31 @@ struct Fake {
     recreate_err: Option<&'static str>,
     rebuilt: std::cell::Cell<u32>,
     want_at_recreate: std::cell::Cell<bool>,
+    image_path: PathBuf,
+    image_exists: bool,
+    attach_err: Option<&'static str>,
+    attached: std::cell::Cell<u32>,
 }
 
 impl World for Fake {
     fn builds_disk(&self) -> PathBuf {
         self.builds.clone()
     }
+    fn builds_image(&self) -> PathBuf {
+        self.image_path.clone()
+    }
+    fn builds_image_exists(&self) -> bool {
+        self.image_exists
+    }
     fn builds_mounted(&self) -> bool {
         self.builds.is_dir()
+    }
+    fn attach_builds(&self) -> Result<CompactReport, Error> {
+        self.attached.set(self.attached.get() + 1);
+        if let Some(why) = self.attach_err {
+            return Err(Error::Failed(why.into()));
+        }
+        Ok(CompactReport::default())
     }
     fn compact_builds(&self) -> Result<CompactReport, Error> {
         self.compacted.set(self.compacted.get() + 1);
@@ -127,7 +144,7 @@ fn idle(hours: u64) -> Fake {
         cwds: Ok(vec![]),
         free: 100.0,
         now: SystemTime::now() + Duration::from_secs(hours * HOUR),
-        builds: PathBuf::from("/var/empty/no-builds-disk"),
+        builds: PathBuf::from("/var/empty"),
         compacted: std::cell::Cell::default(),
         image: std::cell::Cell::default(),
         used: 0.0,
@@ -138,6 +155,10 @@ fn idle(hours: u64) -> Fake {
         recreate_err: None,
         rebuilt: std::cell::Cell::default(),
         want_at_recreate: std::cell::Cell::default(),
+        image_path: PathBuf::from("/var/empty/prw-builds.sparseimage"),
+        image_exists: false,
+        attach_err: None,
+        attached: std::cell::Cell::default(),
     }
 }
 
@@ -742,7 +763,9 @@ fn a_disk_not_mounted_with_190_gb_says_so_once_an_hour() {
     let dir = temp("waste-unmounted");
     let tools = dir.join("clone/dev");
     let w = Fake {
+        builds: PathBuf::from("/var/empty/no-builds-disk"),
         image: std::cell::Cell::new(199.0),
+        image_exists: true,
         ..idle(0)
     };
     TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
@@ -750,10 +773,74 @@ fn a_disk_not_mounted_with_190_gb_says_so_once_an_hour() {
     let said = log(&tools);
     assert_eq!(said.len(), 1, "{said:?}");
     assert!(
-        said[0].contains("not mounted at /var/empty/no-builds-disk") && said[0].contains("199 GB"),
+        said[0].contains("builds disk: attached again, it was detached (image 199 GB)"),
         "{said:?}"
     );
     assert_eq!(w.compacted.get(), 0);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_detached_disk_with_an_image_attaches_again() {
+    let dir = temp("attach-again");
+    let tools = dir.join("clone/dev");
+    let w = Fake {
+        builds: PathBuf::from("/var/empty/no-builds-disk"),
+        image: std::cell::Cell::new(116.0),
+        image_exists: true,
+        ..idle(0)
+    };
+    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
+    assert_eq!(w.attached.get(), 1);
+    let said = log(&tools);
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(
+        said[0].contains("builds disk: attached again, it was detached (image 116 GB)"),
+        "{said:?}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_detached_disk_whose_attach_fails_logs_the_error() {
+    let dir = temp("attach-failed");
+    let tools = dir.join("clone/dev");
+    let w = Fake {
+        builds: PathBuf::from("/var/empty/no-builds-disk"),
+        image: std::cell::Cell::new(116.0),
+        image_exists: true,
+        attach_err: Some("hdiutil attach: resource busy"),
+        ..idle(0)
+    };
+    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
+    assert_eq!(w.attached.get(), 1);
+    let said = log(&tools);
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(
+        said[0].contains("builds disk: not attached: hdiutil attach: resource busy"),
+        "{said:?}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_detached_disk_with_no_image_does_not_attach() {
+    let dir = temp("attach-no-image");
+    let tools = dir.join("clone/dev");
+    let w = Fake {
+        builds: PathBuf::from("/var/empty/no-builds-disk"),
+        image_exists: false,
+        ..idle(0)
+    };
+    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
+    assert_eq!(w.attached.get(), 0);
+    let said = log(&tools);
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(
+        said[0]
+            .contains("builds disk: not attached: no image at /var/empty/prw-builds.sparseimage"),
+        "{said:?}"
+    );
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -782,11 +869,6 @@ fn a_look_under_50_gb_writes_no_line() {
     let w = wasting(&dir, 40.0, 15.0);
     aged(&tools.join("state/builds-compact.at"), 0);
     TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
-    let unmounted = Fake {
-        image: std::cell::Cell::new(40.0),
-        ..idle(0)
-    };
-    TargetSweep::net_at(&unmounted, &tools, &[dir.join("work")]);
     assert!(log(&tools).is_empty(), "{:?}", log(&tools));
     let _ = fs::remove_dir_all(&dir);
 }

@@ -79,3 +79,22 @@ fn a_dirty_checkout_with_a_live_session_keeps_its_owner_is_working_there() {
         "{why}"
     );
 }
+
+#[test]
+fn a_stopped_rebase_stays_for_another_asker() {
+    let mut world = World::new("stopped-stays");
+    let place = checked_out(&world);
+    world.pr(KEY, prw_pr::pr::Pr::ConflictsWithMain, picture("head"));
+    let mut ctx = world.ctx(NOW);
+    prw_pr::request::PullRequest::read(&ctx, KEY)
+        .unwrap()
+        .unwrap()
+        .stop(&mut ctx)
+        .unwrap();
+    let why = ensure(&mut world).unwrap_err();
+    assert!(
+        matches!(&why, Error::Refused(said) if said == "stopped by you"),
+        "{why}"
+    );
+    assert!(place.exists());
+}

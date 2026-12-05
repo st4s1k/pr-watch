@@ -22,6 +22,7 @@ states!(Pr {
     ConflictsWithMain,
     CheckFailing,
     Reworking,
+    Stopped,
     Merging,
     MergeRefused,
     Merged,
@@ -107,6 +108,7 @@ pub const fn def(state: Pr) -> StateDef {
             Owner::Session(Kind::Build),
             Limit::reread(60, "your_call"),
         ),
+        Pr::Stopped => waits("stopped", "Stopped", Owner::You, Limit::Remind),
         Pr::Merging => waits(
             "merging",
             "Merging",
@@ -120,6 +122,13 @@ pub const fn def(state: Pr) -> StateDef {
 }
 
 const QUIET_FROM: [Pr; 2] = [Pr::InReview, Pr::WaitsForGitHub];
+
+pub const STOPPABLE: [Pr; 4] = [
+    Pr::Fixing,
+    Pr::ConflictsWithMain,
+    Pr::CheckFailing,
+    Pr::Reworking,
+];
 
 const DRAWN_PICKS: [(Pr, Pr); 5] = [
     (Pr::WaitsForGitHub, Pr::Fixing),
@@ -244,6 +253,16 @@ impl State for Pr {
                     ]
                 }
             }
+            Pr::Stopped => {
+                const {
+                    &[
+                        link(PrEvent::ResumeFixing, Pr::Fixing, YOU).quiet(),
+                        link(PrEvent::ResumeConflicts, Pr::ConflictsWithMain, YOU).quiet(),
+                        link(PrEvent::ResumeCheck, Pr::CheckFailing, YOU).quiet(),
+                        link(PrEvent::ResumeRework, Pr::Reworking, YOU).quiet(),
+                    ]
+                }
+            }
             Pr::Merging => {
                 const {
                     &[
@@ -284,6 +303,7 @@ impl State for Pr {
 
     fn shared() -> Vec<(Pr, Link<Pr>)> {
         let holds = QUIET_FROM.map(|from| (from, link(PrEvent::Hold, Pr::Held, YOU)));
+        let stops = STOPPABLE.map(|from| (from, link(PrEvent::Stop, Pr::Stopped, YOU).quiet()));
         let picks = Pr::ALL.iter().copied().flat_map(|from| {
             let mut tos: Vec<Pr> = Vec::new();
             for fact in Fact::ALL {
@@ -316,7 +336,12 @@ impl State for Pr {
                     (from, link(PrEvent::Closed, Pr::Closed, CHECK).quiet()),
                 ]
             });
-        holds.into_iter().chain(picks).chain(ends).collect()
+        holds
+            .into_iter()
+            .chain(stops)
+            .chain(picks)
+            .chain(ends)
+            .collect()
     }
 }
 
@@ -343,6 +368,7 @@ impl Pr {
             | Pr::ConflictsWithMain
             | Pr::CheckFailing
             | Pr::Reworking
+            | Pr::Stopped
             | Pr::Merging
             | Pr::MergeRefused
             | Pr::Merged
@@ -360,7 +386,7 @@ impl Pr {
 
     pub fn holds_the_branch(self) -> bool {
         match self {
-            Pr::BehindMain | Pr::ConflictsWithMain | Pr::Pushing | Pr::Staged => true,
+            Pr::BehindMain | Pr::ConflictsWithMain | Pr::Pushing | Pr::Staged | Pr::Stopped => true,
             Pr::Draft
             | Pr::InReview
             | Pr::Fixing
@@ -381,7 +407,7 @@ impl Pr {
             Pr::Fixing | Pr::Pushing | Pr::CheckFailing | Pr::Reworking => {
                 Self::answer_unless_unsure(fact, Answer::Owner)
             }
-            Pr::Draft | Pr::Held => Self::answer_unless_unsure(fact, Answer::Yours),
+            Pr::Draft | Pr::Held | Pr::Stopped => Self::answer_unless_unsure(fact, Answer::Yours),
             Pr::Merged | Pr::Closed => Self::answer_unless_unsure(fact, Answer::Wait),
             Pr::WaitsForGitHub => Self::answer_waiting(fact),
             Pr::Merging => Self::answer_merging(fact),
@@ -565,6 +591,7 @@ impl Pr {
             | Pr::Held
             | Pr::CheckFailing
             | Pr::Reworking
+            | Pr::Stopped
             | Pr::Merging
             | Pr::Merged
             | Pr::Closed => false,

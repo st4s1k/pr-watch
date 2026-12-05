@@ -59,6 +59,14 @@ impl Steer {
                 "`prw press pr-ready <repo> <pr>`",
                 "Mark a draft PR ready for review on GitHub.",
             ),),
+            ButtonWord::PrStop => Ok(Steer::new(
+                "`prw press pr-stop <repo> <pr>`",
+                "Stop a PR's running fix, conflict, check or rework session and hold the PR in Stopped.",
+            ),),
+            ButtonWord::PrResume => Ok(Steer::new(
+                "`prw press pr-resume <repo> <pr>`",
+                "Resume a Stopped PR back to the state it left and restart its session.",
+            ),),
             ButtonWord::ReviewNow => Ok(Steer::new(
                 "`prw review-now <repo> <pr>`",
                 "Review now on a teammate's PR: it is queued first, at any hour.",

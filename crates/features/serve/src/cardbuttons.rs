@@ -85,6 +85,12 @@ impl CardButtons {
                 ))
             }
             Button::MergeAgain(pr) => Some(said(Merge::again(ctx, &pr.to_string()))),
+            Button::PrStop(pr) => Some(said(crate::prhold::PrHold::stop(
+                ctx, state_dir, parts, &pr,
+            ))),
+            Button::PrResume(pr) => Some(said(crate::prhold::PrHold::resume(
+                ctx, state_dir, parts, &pr,
+            ))),
             Button::Fix(button) => Some(said(Self::fix(ctx, state_dir, parts, button))),
             Button::Review(button) => Some(Self::review(ctx, state_dir, parts, button)),
             Button::Loop(_)

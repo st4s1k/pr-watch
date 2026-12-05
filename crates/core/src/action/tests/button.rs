@@ -55,6 +55,8 @@ fn bare(word: ButtonWord) -> Button<'static> {
         }),
         ButtonWord::PrPush => Button::Fix(FixButton::Push(none())),
         ButtonWord::PrReady => Button::Fix(FixButton::MarkReady(none())),
+        ButtonWord::PrStop => Button::PrStop(none()),
+        ButtonWord::PrResume => Button::PrResume(none()),
         ButtonWord::ReviewNow | ButtonWord::ReviewMine => Button::Review(ReviewButton::Now(none())),
         ButtonWord::QuietMove => Button::Review(ReviewButton::QuietMove(none())),
         ButtonWord::QuietBack => Button::Review(ReviewButton::QuietBack(none())),
@@ -525,6 +527,8 @@ fn a_pressed_word_is_the_same_button_as_the_press() {
         ),
         (vec!["pr-push", "orders", "7"], vec![], pr("pr-push")),
         (vec!["pr-ready", "orders", "7"], vec![], pr("pr-ready")),
+        (vec!["pr-stop", "orders", "7"], vec![], pr("pr-stop")),
+        (vec!["pr-resume", "orders", "7"], vec![], pr("pr-resume")),
         (vec!["quiet-move", "orders", "7"], vec![], pr("quiet-move")),
         (vec!["quiet-back", "orders", "7"], vec![], pr("quiet-back")),
         (
@@ -601,7 +605,7 @@ fn a_word_in_a_wrong_shape_says_how_it_is_written() {
     assert!(said(&["reveal-log"]).contains("it shows a file"));
     assert!(said(&["thread-autofix", "orders", "7", "maybe"]).contains("on|off"));
     let all = said(&[]);
-    assert_eq!(all.lines().count(), 34, "{all}");
+    assert_eq!(all.lines().count(), 36, "{all}");
     assert_eq!(said(&["no-such-button"]), all);
 }
 

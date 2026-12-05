@@ -1,0 +1,216 @@
+use prw_core::keep;
+use prw_core::prkey::PrKey;
+use prw_core::statedir::StateDir;
+use prw_core::table::{Owner, Who};
+use prw_fix::message::Open;
+use prw_fix::Act;
+use prw_merge::checks::{CheckParts, CheckSession};
+use prw_pr::engine::{Ctx, PR};
+use prw_pr::picture::Picture;
+use prw_pr::pr::Pr;
+use prw_pr::request::PullRequest;
+use prw_rebase::conflict::ConflictJob;
+use prw_sessions::end::End;
+use prw_sessions::record::Record;
+use prw_tickets::TicketRun;
+
+use crate::parts::ServeParts;
+
+pub trait PrStarters {
+    fn fix(&self, ctx: &mut Ctx, key: &str) -> Result<String, String>;
+    fn conflicts(&self, ctx: &mut Ctx, key: &str) -> Result<String, String>;
+    fn checks(&self, ctx: &mut Ctx, key: &str) -> Result<String, String>;
+    fn rework(&self, ctx: &mut Ctx, key: &str) -> Result<String, String>;
+}
+
+pub struct LiveStarters<'a> {
+    pub state_dir: &'a StateDir,
+    pub parts: &'a dyn ServeParts,
+}
+
+impl PrStarters for LiveStarters<'_> {
+    fn fix(&self, ctx: &mut Ctx, key: &str) -> Result<String, String> {
+        let Some(picture) = keep::Keep::on(ctx.conn)
+            .picture(PR, key)
+            .map_err(|err| err.line)?
+            .and_then(|facts| serde_json::from_str::<Picture>(&facts).ok())
+        else {
+            return Err(format!("{key}: no PR picture kept"));
+        };
+        let open = Open::read(ctx, key, &picture).map_err(|err| err.line)?;
+        let jira = self.parts.jira().ok();
+        let fixes = self
+            .parts
+            .fixes(self.state_dir, jira.as_deref())
+            .map_err(str::to_string)?;
+        Act::start(ctx, fixes, key, &picture, &open).map_err(|err| err.to_string())
+    }
+
+    fn conflicts(&self, ctx: &mut Ctx, key: &str) -> Result<String, String> {
+        let jira = self.parts.jira().ok();
+        let rebases = self
+            .parts
+            .rebases(self.state_dir, jira.as_deref())
+            .map_err(str::to_string)?;
+        ConflictJob::of(rebases)
+            .start(ctx, key)
+            .map_err(|err| err.to_string())
+    }
+
+    fn checks(&self, ctx: &mut Ctx, key: &str) -> Result<String, String> {
+        let jira = self.parts.jira().ok();
+        let check_parts = CheckParts {
+            git: self.parts.git(),
+            branches: self.parts.branches(),
+            sessions: self.parts.sessions(),
+            programs: self.parts.programs(),
+            claude: self.parts.claude(),
+            notifier: self.parts.notifier(),
+            jira: jira.as_deref(),
+        };
+        match (CheckSession { key }).begin(ctx, &check_parts) {
+            Ok(Some(Ok(message))) => Ok(message),
+            Ok(Some(Err(why))) => Err(why),
+            Ok(None) => Ok(format!("{key}: check session already running")),
+            Err(err) => Err(err.line),
+        }
+    }
+
+    fn rework(&self, ctx: &mut Ctx, key: &str) -> Result<String, String> {
+        let jira = self.parts.jira().ok();
+        let run = TicketRun {
+            state_dir: self.state_dir,
+            sessions: self.parts.sessions(),
+            programs: self.parts.programs(),
+            claude: self.parts.claude(),
+            notifier: self.parts.notifier(),
+            jira: jira.as_deref(),
+            git: self.parts.git(),
+            branches: self.parts.branches(),
+            reads: self.parts.reads(),
+        };
+        run.resume_rework(ctx, key).map_err(|err| err.to_string())
+    }
+}
+
+pub struct PrHold;
+
+impl PrHold {
+    pub fn stop(
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        parts: &dyn ServeParts,
+        pr: &PrKey,
+    ) -> (bool, String) {
+        let jira = parts.jira().ok();
+        let end = End::of(
+            state_dir,
+            parts.sessions(),
+            parts.programs(),
+            jira.as_deref(),
+        );
+        Self::stop_with(ctx, pr, &end)
+    }
+
+    fn matches_stop(left: Pr, key: &str, repo: &str, ticket: &str, session: &Record) -> bool {
+        let Owner::Session(kind) = prw_pr::pr::def(left).owner else {
+            return false;
+        };
+        if session.kind != kind {
+            return false;
+        }
+        if session.pr == key {
+            return true;
+        }
+        left == Pr::Reworking
+            && !ticket.is_empty()
+            && (session.key == ticket || session.key == format!("{ticket}@{repo}"))
+    }
+
+    pub fn stop_with(ctx: &mut Ctx, pr: &PrKey, end: &End<'_>) -> (bool, String) {
+        let key = pr.to_string();
+        let card = match PullRequest::read(ctx, &key) {
+            Ok(Some(card)) => card,
+            Ok(None) => return (false, format!("{key}: not tracked")),
+            Err(err) => return (false, err.line),
+        };
+        let left = card.state();
+        if let Err(err) = card.stop(ctx) {
+            return (false, err.line);
+        }
+        let ticket = keep::Keep::on(ctx.conn)
+            .picture(PR, &key)
+            .ok()
+            .flatten()
+            .and_then(|facts| serde_json::from_str::<Picture>(&facts).ok())
+            .map(|picture| picture.ticket)
+            .unwrap_or_default();
+        if left == Pr::Reworking && !ticket.is_empty() {
+            let work = prw_tickets::ticket::Ticket::of(ctx.conn, &ticket);
+            if work.takes(ctx.reg, prw_tickets::event::StepEvent::Stop, Who::You) {
+                let _ = work.move_as(
+                    (ctx.conn, ctx.reg),
+                    (prw_tickets::event::StepEvent::Stop, Who::You),
+                    None,
+                    ctx.now,
+                );
+            }
+        }
+        let mut ended = 0usize;
+        for session in Record::live(ctx.conn).unwrap_or_default() {
+            if Self::matches_stop(left, &key, pr.repo(), &ticket, &session)
+                && end.close(ctx.conn, &session).is_ok()
+            {
+                ended += 1;
+            }
+        }
+        (true, format!("{key}: stopped ({ended} session(s) ended)"))
+    }
+
+    pub fn resume(
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        parts: &dyn ServeParts,
+        pr: &PrKey,
+    ) -> (bool, String) {
+        let starters = LiveStarters { state_dir, parts };
+        Self::resume_with(ctx, &pr.to_string(), &starters)
+    }
+
+    pub fn resume_with(ctx: &mut Ctx, key: &str, starters: &dyn PrStarters) -> (bool, String) {
+        let card = match PullRequest::read(ctx, key) {
+            Ok(Some(card)) => card,
+            Ok(None) => return (false, format!("{key}: not tracked")),
+            Err(err) => return (false, err.line),
+        };
+        let left = match card.resume(ctx) {
+            Ok(left) => left,
+            Err(err) => return (false, err.line),
+        };
+        let started = match left {
+            Pr::Fixing => starters.fix(ctx, key),
+            Pr::ConflictsWithMain => starters.conflicts(ctx, key),
+            Pr::CheckFailing => starters.checks(ctx, key),
+            Pr::Reworking => starters.rework(ctx, key),
+            other => Err(format!("{key}: cannot resume {}", other.id())),
+        };
+        match started {
+            Ok(message) => {
+                if let Err(err) = PullRequest::forget_stopped(ctx, key) {
+                    return (false, err.line);
+                }
+                (true, message)
+            }
+            Err(why) => {
+                if let Ok(Some(moved)) = PullRequest::read(ctx, key) {
+                    let _ = moved.stop(ctx);
+                }
+                (false, why)
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/prhold.rs"]
+mod tests;

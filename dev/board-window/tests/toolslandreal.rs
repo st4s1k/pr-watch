@@ -679,3 +679,76 @@ fn fix_session_passes_item_and_stopped_does_not_park_again() {
     assert_eq!(m.flight(), Value::Null);
     assert!(!m.tree.exists());
 }
+
+#[test]
+fn parked_build_resumes_and_deletes_ref_when_shipped() {
+    let mut m = made("park-resume", &[]);
+    m.built(&[("a.txt", "built\n")]);
+    ToolsLand::new(&m.real, &m.real, &m.real, &m.real, &m.real).park_item(ITEM, BRANCH, "red main");
+    let parked = m.clone(&["rev-parse", "--verify", "refs/parked/first-item"]);
+    assert!(!parked.is_empty(), "park wrote refs/parked/<slug>");
+    m.w.q.unpark("tools", "first-item", "fixed").unwrap();
+    assert_eq!(m.real.parked_build(ITEM).as_deref(), Some(parked.as_str()));
+    assert!(m.real.rebase_parked("tools/first-item-2", &parked));
+    ToolsLand::new(&m.real, &m.real, &m.real, &m.real, &m.real).land(ITEM, "tools/first-item-2");
+    assert_eq!(
+        m.real.parked_build(ITEM),
+        None,
+        "shipping deleted refs/parked/<slug>"
+    );
+}
+
+#[test]
+fn parked_build_ignored_when_words_changed_after_build() {
+    let mut m = made("park-words", &[]);
+    m.built(&[("a.txt", "built\n")]);
+    ToolsLand::new(&m.real, &m.real, &m.real, &m.real, &m.real).park_item(ITEM, BRANCH, "red main");
+    m.w.q.unpark("tools", "first-item", "fixed").unwrap();
+    let words = m.w.q.pairs.root.join("items/first-item.md");
+    let future = std::time::SystemTime::now() + std::time::Duration::from_secs(60);
+    fs::File::options()
+        .write(true)
+        .open(&words)
+        .unwrap()
+        .set_modified(future)
+        .unwrap();
+    assert_eq!(m.real.parked_build(ITEM), None);
+}
+
+#[test]
+fn parked_build_that_clashes_with_main_keeps_ref() {
+    let mut m = made("park-clash", &[("a.txt", "base\n")]);
+    m.built(&[("a.txt", "from branch\n")]);
+    ToolsLand::new(&m.real, &m.real, &m.real, &m.real, &m.real).park_item(ITEM, BRANCH, "red main");
+    let parked = m.clone(&["rev-parse", "--verify", "refs/parked/first-item"]);
+    m.w.q.unpark("tools", "first-item", "fixed").unwrap();
+    fs::write(m.other.join("dev/a.txt"), "from main\n").unwrap();
+    std::process::Command::new("git")
+        .args([
+            "-C",
+            m.other.to_str().unwrap(),
+            "commit",
+            "-q",
+            "-am",
+            "main moved",
+        ])
+        .status()
+        .unwrap();
+    std::process::Command::new("git")
+        .args([
+            "-C",
+            m.other.to_str().unwrap(),
+            "push",
+            "-q",
+            "origin",
+            "HEAD:main",
+        ])
+        .status()
+        .unwrap();
+    assert!(!m.real.rebase_parked("tools/first-item-2", &parked));
+    assert_eq!(
+        m.clone(&["rev-parse", "--verify", "refs/parked/first-item"]),
+        parked,
+        "parked ref stays when rebase fails"
+    );
+}

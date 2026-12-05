@@ -215,7 +215,7 @@ harm, because the read takes only the keys it lists.
 headless session builds and commits the first item and ends with `READY <sha>`. What an earlier build left uncommitted
 goes on a branch `stopped/dev-<time>` (found 2026-10-09: an earlier build's leftovers stop the next one). The
 runner (no tokens) then checks the item and pushes it; each failed check gets one fix session, then the item
-parks and the queue goes on. An unparked item resumes from `refs/parked/<slug>`, or builds again from its plan if it no longer rebases onto main. A release waits for the full suite.
+parks and the queue goes on. An unparked item (the tools runner too) resumes from `refs/parked/<slug>`, or builds again from its plan if it no longer rebases onto main. A release waits for the full suite.
 - A picked item with a missing `~/.pr-watch-dev/mockups/...png` path waits in `state/picture-waits.json` while a mockup session draws it again, until Yes (`queuedir picture-yes <lane> <id>`).
 - A release is one chain (the maintainer, 2026-11-13 03:18: "existing bugs finish, tests run, failed tests are fixed, tests
   green, release is a go"). The bugs queued at the last release finish; refactor items never hold it (2026-11-30). Then the full suite runs on

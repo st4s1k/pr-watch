@@ -66,3 +66,4 @@ A tools item parked "clashes with main, rebase it by hand" is landed by hand, ne
 - Start the watchdog only in its tmux session `pr-watch-watchdog`, the way the devboard does (`control/runners.rs`). Never run `prw-dev run watch` as a chat's background job: it then lives only as long as the chat (2026-11-14 18:31).
 
 - Code Mode stays off: it needs telemetry on, and the maintainer said "no telemetry" (2026-11-18 11:17).
+- A plain shell has no `prw-dev` on its PATH. Call it as `"/Applications/PR Watch (Devboard).app/Contents/MacOS/prw-dev"` (2026-12-05).

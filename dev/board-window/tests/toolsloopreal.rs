@@ -8,10 +8,11 @@ use prw_dev::loops::tools::{ToolsWorld, Tree};
 use prw_dev::loops::toolsworld::Real as ToolsReal;
 use prw_dev::ship::lane::Lane;
 use prw_dev::ship::world::Real as Ship;
+use prw_dev::toolsland::git::Git as _;
 use prw_dev::toolsland::world::Real;
-use prw_dev::toolsland::LandWorld;
 use queueworld::{git, log, put, queue_of, ready, second, World};
 use serde_json::{json, Value};
+use std::cell::RefCell;
 use std::fmt::Write as _;
 use std::fs;
 
@@ -23,7 +24,7 @@ fn made(name: &str) -> (World, Real) {
     ship.work = w.tmp.join("work");
     ship.loud = false;
     let real = Real {
-        ship,
+        ship: RefCell::new(ship),
         cargo_lock: w.tmp.join("cargo.lock"),
         check: prw_dev::program::Program::cargo_run,
         start: prw_dev::session::cmd::SessionCmd::start,
@@ -41,7 +42,7 @@ fn queued(w: &World, id: &str, title: &str, extra: Value) {
 
 #[test]
 fn a_fresh_tree_is_at_origin_main_on_its_branch() {
-    let (w, mut real) = made("fresh-tree");
+    let (w, real) = made("fresh-tree");
     let other = second(&w).branch.repo;
     fs::write(other.join("dev/new.txt"), "new\n").unwrap();
     git(&other, &["add", "-A"]);
@@ -51,7 +52,7 @@ fn a_fresh_tree_is_at_origin_main_on_its_branch() {
     assert_ne!(git(&w.clone, &["rev-parse", "HEAD"]), main);
 
     assert!(real.fresh_tree(BRANCH));
-    let tree = real.ship.work.join("tools");
+    let tree = real.ship.borrow().work.join("tools");
     assert_eq!(git(&tree, &["rev-parse", "HEAD"]), main);
     assert_eq!(real.branch_now(), BRANCH);
 
@@ -77,13 +78,13 @@ fn a_fresh_tree_is_at_origin_main_on_its_branch() {
 #[test]
 fn the_first_item_follows_the_queue_rule() {
     let (w, real) = made("first-item");
-    let ship = &real.ship;
-    assert_eq!(LaneQueue(ship).first_item(), None);
-    assert_eq!(LaneQueue(ship).unread_line(), "");
+    let ship = real.ship.borrow();
+    assert_eq!(LaneQueue(&ship).first_item(), None);
+    assert_eq!(LaneQueue(&ship).unread_line(), "");
 
     queued(&w, "a-waits", "A waits.", json!({"needs": ["never-built"]}));
     queued(&w, "b-plain", "B plain.", json!({"size": "M"}));
-    let first = LaneQueue(ship).first_item().unwrap();
+    let first = LaneQueue(&ship).first_item().unwrap();
     assert_eq!(
         first,
         Pick {
@@ -102,24 +103,27 @@ fn the_first_item_follows_the_queue_rule() {
     );
 
     queued(&w, "a-waits", "A waits.", json!({}));
-    assert_eq!(LaneQueue(ship).first_item().unwrap().name, "a-waits.json");
+    assert_eq!(LaneQueue(&ship).first_item().unwrap().name, "a-waits.json");
 
     fs::write(w.q.pairs.root.join("tools/broken.json"), "{").unwrap();
     assert!(
-        LaneQueue(ship)
+        LaneQueue(&ship)
             .unread_line()
             .starts_with("tools/broken.json: "),
         "{}",
-        LaneQueue(ship).unread_line()
+        LaneQueue(&ship).unread_line()
     );
-    assert_eq!(LaneQueue(ship).first_item().unwrap().name, "a-waits.json");
+    assert_eq!(LaneQueue(&ship).first_item().unwrap().name, "a-waits.json");
 }
 
 #[test]
 fn new_items_are_the_files_added_since_the_last_look() {
     let (w, real) = made("new-items");
     queued(&w, "old-one", "Old one.", json!({}));
-    assert_eq!(LaneQueue(&real.ship).new_items(), Vec::<String>::new());
+    assert_eq!(
+        LaneQueue(&real.ship.borrow()).new_items(),
+        Vec::<String>::new()
+    );
     put(
         &w.q,
         "queued",
@@ -129,29 +133,32 @@ fn new_items_are_the_files_added_since_the_last_look() {
         json!({}),
         false,
     );
-    assert_eq!(LaneQueue(&real.ship).new_items(), ["New one."]);
+    assert_eq!(LaneQueue(&real.ship.borrow()).new_items(), ["New one."]);
     assert!(
         git(&w.origin, &["ls-tree", "-r", "--name-only", "queue"]).contains("tools/new-one.json")
     );
-    assert_eq!(LaneQueue(&real.ship).new_items(), Vec::<String>::new());
+    assert_eq!(
+        LaneQueue(&real.ship.borrow()).new_items(),
+        Vec::<String>::new()
+    );
     fs::write(
         w.q.tools.join("state/queue-seen-tools.json"),
         "[\"old-one.item\"]",
     )
     .unwrap();
-    assert_eq!(LaneQueue(&real.ship).new_items(), ["New one."]);
+    assert_eq!(LaneQueue(&real.ship.borrow()).new_items(), ["New one."]);
 }
 
 #[test]
 fn the_lifted_pick_is_the_first_high_item_and_its_need_goes_first() {
     let (w, real) = made("lifted-pick");
-    let ship = &real.ship;
+    let ship = real.ship.borrow();
     queued(&w, "other", "Other.", json!({}));
     queued(&w, "here", "Here.", json!({}));
-    assert_eq!(lifted(ship), None);
+    assert_eq!(lifted(&ship), None);
 
     queued(&w, "here", "Here.", json!({"priority": "high"}));
-    assert_eq!(lifted(ship).unwrap().name, "here.json");
+    assert_eq!(lifted(&ship).unwrap().name, "here.json");
 
     queued(&w, "needed", "Needed.", json!({}));
     queued(
@@ -160,13 +167,13 @@ fn the_lifted_pick_is_the_first_high_item_and_its_need_goes_first() {
         "Here.",
         json!({"priority": "high", "needs": ["needed"]}),
     );
-    assert_eq!(lifted(ship).unwrap().name, "needed.json");
+    assert_eq!(lifted(&ship).unwrap().name, "needed.json");
 }
 
 #[test]
 fn pause_here_is_the_lanes_own_mark() {
     let (w, real) = made("pause-mark");
-    let pause_mark = || LaneQueue(&real.ship).pause_mark();
+    let pause_mark = || LaneQueue(&real.ship.borrow()).pause_mark();
     assert_eq!(pause_mark(), "");
     LaneMark::run(
         &w.q.tools,
@@ -239,17 +246,17 @@ fn draw_line(ship: &Ship, id: &str, brief: &str) -> bool {
 }
 
 fn with_pictures(name: &str) -> (World, Real) {
-    let (w, mut real) = made(name);
-    real.ship.home = w.tmp.join("home");
-    fs::create_dir_all(&real.ship.home).unwrap();
-    real.ship.draw = draw_line;
+    let (w, real) = made(name);
+    real.ship.borrow_mut().home = w.tmp.join("home");
+    fs::create_dir_all(&real.ship.borrow().home).unwrap();
+    real.ship.borrow_mut().draw = draw_line;
     (w, real)
 }
 
 #[test]
 fn a_missing_picture_holds_its_item_and_the_next_builds() {
     let (w, real) = with_pictures("missing-picture");
-    let ship = &real.ship;
+    let ship = real.ship.borrow();
     queued(&w, "needs-pic", "Needs picture.", json!({}));
     fs::write(
         w.q.pairs.root.join("items/needs-pic.md"),
@@ -258,7 +265,7 @@ fn a_missing_picture_holds_its_item_and_the_next_builds() {
     .unwrap();
     queued(&w, "plain-next", "Plain next.", json!({}));
 
-    let first = picked(ship).unwrap();
+    let first = picked(&ship).unwrap();
     assert_eq!(first.name, "plain-next.json");
     let waits = prw_dev::queue::pictures::Waits::read(&w.q.tools.join("state"));
     assert_eq!(
@@ -276,7 +283,7 @@ fn a_missing_picture_holds_its_item_and_the_next_builds() {
 #[test]
 fn an_item_whose_picture_is_there_builds() {
     let (w, real) = with_pictures("picture-there");
-    let ship = &real.ship;
+    let ship = real.ship.borrow();
     let pic = ship.home.join(".pr-watch-dev/mockups/card/after.png");
     fs::create_dir_all(pic.parent().unwrap()).unwrap();
     fs::write(&pic, "png").unwrap();
@@ -287,14 +294,14 @@ fn an_item_whose_picture_is_there_builds() {
     )
     .unwrap();
 
-    assert_eq!(picked(ship).unwrap().name, "has-pic.json");
+    assert_eq!(picked(&ship).unwrap().name, "has-pic.json");
     assert!(prw_dev::queue::pictures::Waits::read(&w.q.tools.join("state")).is_empty());
 }
 
 #[test]
 fn a_high_pick_with_a_missing_picture_is_held() {
     let (w, real) = with_pictures("high-missing-picture");
-    let ship = &real.ship;
+    let ship = real.ship.borrow();
     let high = || json!({"priority": "high"});
     queued(&w, "high-one", "High one.", high());
     fs::write(
@@ -305,16 +312,16 @@ fn a_high_pick_with_a_missing_picture_is_held() {
     queued(&w, "high-two", "High two.", high());
     queued(&w, "plain", "Plain.", json!({}));
 
-    assert_eq!(lifted_picked(ship).unwrap().name, "high-two.json");
+    assert_eq!(lifted_picked(&ship).unwrap().name, "high-two.json");
     fs::remove_file(w.q.pairs.root.join("tools/high-two.json")).unwrap();
-    assert_eq!(lifted_picked(ship), None);
-    assert_eq!(picked(ship).unwrap().name, "plain.json");
+    assert_eq!(lifted_picked(&ship), None);
+    assert_eq!(picked(&ship).unwrap().name, "plain.json");
 }
 
 #[test]
 fn a_drawn_picture_holds_until_the_yes() {
     let (w, real) = with_pictures("drawn-until-yes");
-    let ship = &real.ship;
+    let ship = real.ship.borrow();
     queued(&w, "held-pic", "Held picture.", json!({}));
     fs::write(
         w.q.pairs.root.join("items/held-pic.md"),
@@ -322,11 +329,11 @@ fn a_drawn_picture_holds_until_the_yes() {
     )
     .unwrap();
 
-    assert_eq!(picked(ship), None);
+    assert_eq!(picked(&ship), None);
     let pic = ship.home.join(".pr-watch-dev/mockups/held/pic.png");
     fs::create_dir_all(pic.parent().unwrap()).unwrap();
     fs::write(&pic, "png").unwrap();
-    assert_eq!(picked(ship), None, "drawn, still waiting for yes");
+    assert_eq!(picked(&ship), None, "drawn, still waiting for yes");
 
     prw_dev::cmds::queuedir::run_on(
         &w.q,
@@ -340,13 +347,13 @@ fn a_drawn_picture_holds_until_the_yes() {
             && md.contains(", yes to the redrawn ~/.pr-watch-dev/mockups/held/pic.png."),
         "{md}"
     );
-    assert_eq!(picked(ship).unwrap().name, "held-pic.json");
+    assert_eq!(picked(&ship).unwrap().name, "held-pic.json");
 }
 
 #[test]
 fn the_mockup_agent_starts_once_per_wait() {
     let (w, real) = with_pictures("mockup-once");
-    let ship = &real.ship;
+    let ship = real.ship.borrow();
     queued(&w, "once-pic", "Once picture.", json!({}));
     fs::write(
         w.q.pairs.root.join("items/once-pic.md"),
@@ -355,7 +362,7 @@ fn the_mockup_agent_starts_once_per_wait() {
     .unwrap();
 
     for _ in 0..3 {
-        assert_eq!(picked(ship), None);
+        assert_eq!(picked(&ship), None);
     }
     let draws = fs::read_to_string(ship.home.join("draws.txt")).unwrap();
     assert_eq!(draws.lines().count(), 1, "{draws}");
@@ -364,7 +371,7 @@ fn the_mockup_agent_starts_once_per_wait() {
 #[test]
 fn two_missing_pictures_in_a_row_start_one_mockup_per_pass() {
     let (w, real) = with_pictures("two-missing");
-    let ship = &real.ship;
+    let ship = real.ship.borrow();
     queued(&w, "pic-one", "Pic one.", json!({}));
     fs::write(
         w.q.pairs.root.join("items/pic-one.md"),
@@ -379,12 +386,12 @@ fn two_missing_pictures_in_a_row_start_one_mockup_per_pass() {
     .unwrap();
     queued(&w, "plain", "Plain.", json!({}));
 
-    assert_eq!(pass(ship), None);
+    assert_eq!(pass(&ship), None);
     let draws = fs::read_to_string(ship.home.join("draws.txt")).unwrap();
     assert_eq!(draws.lines().count(), 1, "one mockup per pass: {draws}");
     assert!(draws.starts_with("pic-one:"), "{draws}");
 
-    assert_eq!(pass(ship), None);
+    assert_eq!(pass(&ship), None);
     assert_eq!(
         fs::read_to_string(ship.home.join("draws.txt"))
             .unwrap()
@@ -392,20 +399,20 @@ fn two_missing_pictures_in_a_row_start_one_mockup_per_pass() {
             .count(),
         2
     );
-    assert_eq!(pass(ship).unwrap().name, "plain.json");
+    assert_eq!(pass(&ship).unwrap().name, "plain.json");
 }
 
 #[test]
 fn a_mockup_session_that_ended_with_no_picture_is_said_once() {
     let (w, real) = with_pictures("ended-no-picture");
-    let ship = &real.ship;
+    let ship = real.ship.borrow();
     queued(&w, "lost-pic", "Lost picture.", json!({}));
     fs::write(
         w.q.pairs.root.join("items/lost-pic.md"),
         "See ~/.pr-watch-dev/mockups/lost/pic.png.\n",
     )
     .unwrap();
-    assert_eq!(picked(ship), None);
+    assert_eq!(picked(&ship), None);
     let state = w.q.tools.join("state");
     assert!(prw_dev::queue::pictures::Waits::read(&state)["lost-pic"].agent);
 
@@ -414,9 +421,9 @@ fn a_mockup_session_that_ended_with_no_picture_is_said_once() {
         "{}",
     )
     .unwrap();
-    assert_eq!(picked(ship), None);
+    assert_eq!(picked(&ship), None);
     assert!(!prw_dev::queue::pictures::Waits::read(&state)["lost-pic"].agent);
-    assert_eq!(picked(ship), None);
+    assert_eq!(picked(&ship), None);
     let said = log(&w.q)
         .matches("the mockup agent ended and ~/.pr-watch-dev/mockups/lost/pic.png is still missing")
         .count();
@@ -426,7 +433,7 @@ fn a_mockup_session_that_ended_with_no_picture_is_said_once() {
 #[test]
 fn pause_here_on_a_held_item_stops_the_items_under_it() {
     let (w, real) = with_pictures("pause-held");
-    let ship = &real.ship;
+    let ship = real.ship.borrow();
     queued(&w, "held-pic", "Held picture.", json!({}));
     fs::write(
         w.q.pairs.root.join("items/held-pic.md"),
@@ -435,7 +442,7 @@ fn pause_here_on_a_held_item_stops_the_items_under_it() {
     .unwrap();
     queued(&w, "under-pause", "Under pause.", json!({}));
 
-    assert_eq!(picked(ship).unwrap().name, "under-pause.json");
+    assert_eq!(picked(&ship).unwrap().name, "under-pause.json");
     LaneMark::run(
         &w.q.tools,
         &[
@@ -445,7 +452,7 @@ fn pause_here_on_a_held_item_stops_the_items_under_it() {
         ],
     )
     .unwrap();
-    assert_eq!(LaneQueue(ship).first_item().unwrap().name, "held-pic.json");
+    assert_eq!(LaneQueue(&ship).first_item().unwrap().name, "held-pic.json");
 }
 
 #[test]

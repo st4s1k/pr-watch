@@ -8,6 +8,7 @@ use crate::localwork::LocalWork;
 use crate::prs::{self, Pr};
 use crate::read::{self, Read};
 use crate::step::Step;
+use crate::steps::Steps;
 use crate::ticket::Ticket;
 use crate::ticketrun::TicketRun;
 use crate::work::Work;
@@ -52,6 +53,7 @@ impl Reopen<'_> {
     pub fn restart(&self, conn: &mut Connection) -> Result<(), Error> {
         let key = self.key;
         LocalWork::clear(self.state_dir, conn, key);
+        Steps::undone(conn, key)?;
         let mut work = Work::of(conn, key).unwrap_or(Work {
             repo: String::new(),
             folder: String::new(),

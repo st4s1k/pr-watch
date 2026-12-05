@@ -218,7 +218,59 @@ impl Steps {
                 .map(|(repo, number)| repo.pr_url(number));
             json!({"text": format!("{}#{}", pr.repo, pr.number), "url": url})
         });
-        json!({"list": list, "mixed": mixed, "pr": pr, "done": ""})
+        json!({"list": list, "mixed": mixed, "pr": pr, "done": self.done_word(conn, key)})
+    }
+
+    fn done_asked(&self, conn: &Connection, key: &str) -> bool {
+        Claims::own_task(conn, key).is_some() && self.yours().next().is_some()
+    }
+
+    fn done_word(&self, conn: &Connection, key: &str) -> &'static str {
+        match (
+            self.done_asked(conn, key) && !self.done,
+            self.left().is_empty(),
+        ) {
+            (false, _) => "",
+            (true, true) => "on",
+            (true, false) => "off",
+        }
+    }
+
+    pub fn press_done(state_dir: &StateDir, conn: &Connection, key: &str) -> Result<String, Error> {
+        let steps = Self::of(state_dir, conn, key);
+        if !steps.done_asked(conn, key) || !steps.left().is_empty() {
+            return Err(Error::Refused("Tick every step first.".into()));
+        }
+        let mut note = Note::of(conn, key);
+        note.done = true;
+        note.save(conn, key)?;
+        Ok(format!(
+            "{key}: its steps are done; it moves to its next status"
+        ))
+    }
+
+    pub fn pressed(conn: &Connection, key: &str) -> bool {
+        Note::of(conn, key).done
+    }
+
+    pub fn undone(conn: &Connection, key: &str) -> Result<(), Error> {
+        let mut note = Note::of(conn, key);
+        if !note.done {
+            return Ok(());
+        }
+        note.done = false;
+        note.save(conn, key)
+    }
+
+    pub fn planned(
+        claims: &Claims<'_>,
+        reg: &Registry,
+        conn: &mut Connection,
+        key: &str,
+        now: i64,
+    ) -> Result<Option<String>, Error> {
+        Self::undone(conn, key)?;
+        Ok(Self::own_if_yours(claims, reg, conn, key, now))
     }
 
     pub fn told(&self) -> Option<String> {

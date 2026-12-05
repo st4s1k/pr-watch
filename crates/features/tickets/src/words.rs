@@ -75,9 +75,10 @@ impl Words<'_> {
             && Steps::of(run.state_dir, conn, key).hand().is_some();
         if !by_hand {
             let line = self.reached(reg, conn, word, now)?;
-            let own = (word == "planned")
-                .then(|| Steps::own_if_yours(&run.claims(), reg, conn, key, now))
-                .flatten();
+            let own = match word {
+                "planned" => Steps::planned(&run.claims(), reg, conn, key, now)?,
+                _ => None,
+            };
             return Ok(own.unwrap_or(line));
         }
         self.reached(reg, conn, "local", now)?;

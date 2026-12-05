@@ -142,7 +142,19 @@ pub struct StepView {
     #[serde(deserialize_with = "null_default")]
     pub words: String,
     #[serde(deserialize_with = "null_default")]
-    pub state: String,
+    pub state: StepState,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum StepState {
+    Done,
+    Working,
+    Ticked,
+    Open,
+    #[default]
+    #[serde(other)]
+    Other,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]

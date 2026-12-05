@@ -138,8 +138,9 @@ impl Press<'_> {
                     Steps::tick(conn, key, step, does == "tick").map(|()| String::new())
                 }
                 "give" => Steps::give(&claims, reg, conn, key, step, now),
+                "done" => Steps::press_done(state_dir, conn, key),
                 other => Err(Error::Refused(format!(
-                    "{other} is no step press: tick, untick or give"
+                    "{other} is no step press: tick, untick, give or done"
                 ))),
             },
             TicketButton::Question {

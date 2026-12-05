@@ -1,4 +1,5 @@
 use crate::claims::Claims;
+use crate::steps::Steps;
 use prw_core::config::Settings;
 use prw_core::door;
 use prw_core::statedir::StateDir;
@@ -91,7 +92,8 @@ impl Remind<'_> {
                 .is_some_and(|def| fix.lived(&one.tbl, &one.key, since, def).reminds());
             let own_done = one.tbl == "step"
                 && matches!(one.state.as_str(), "moving_jira" | "done")
-                && Claims::own_task(conn, &one.key).is_some();
+                && Claims::own_task(conn, &one.key).is_some()
+                && !Steps::pressed(conn, &one.key);
             if reminds || own_done {
                 let pr = pr_of(&one.tbl, &one.key);
                 waiting.push(Waiting {

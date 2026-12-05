@@ -293,9 +293,9 @@
     "tuple_args": 0
   },
   "tickets": {
-    "allow_lines": 2,
+    "allow_lines": 1,
     "collection_aliases": 0,
-    "context_first": 1,
+    "context_first": 0,
     "fat_libs": 0,
     "files_without_type": 0,
     "impls_outside_type_file": 0,

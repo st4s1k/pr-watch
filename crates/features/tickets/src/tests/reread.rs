@@ -1,5 +1,9 @@
+use std::path::PathBuf;
+
 use prw_core::door::Call;
+use prw_core::programs::MockPrograms;
 use prw_core::session::Kind;
+use prw_core::sessions::MockSessions;
 use prw_core::state::table_of;
 use prw_core::store;
 use prw_sessions::record::Record;
@@ -10,14 +14,14 @@ use crate::step::Step;
 const BEGAN: i64 = 1_000_000;
 const KEY: &str = "PRJ-1";
 
-fn read_after(
+fn setup(
     name: &str,
     state: Step,
     session: Option<&str>,
-    minutes: i64,
-    twice: bool,
-) -> (Vec<String>, String, String) {
+) -> (PathBuf, StateDir, Connection, Registry) {
     let path = std::env::temp_dir().join(format!("prw-step-reread-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&path);
+    std::fs::create_dir_all(&path).unwrap();
     let dir = StateDir::new(&path);
     let mut conn = store::open(&dir.join("pr-watch.db")).unwrap();
     let mut reg = Registry::default();
@@ -52,21 +56,40 @@ fn read_after(
         };
         call.send(&mut conn, &reg, BEGAN).unwrap();
     }
+    (path, dir, conn, reg)
+}
+
+fn read_after(
+    name: &str,
+    state: Step,
+    session: Option<&str>,
+    minutes: i64,
+    twice: bool,
+) -> (Vec<String>, String, String) {
+    let (path, dir, mut conn, reg) = setup(name, state, session);
+    let sessions = MockSessions::new();
+    let mut programs = MockPrograms::new();
+    programs.expect_find().returning(|_| None);
     let now = BEGAN + minutes * 60;
     let mut lines = Reread {
         state_dir: &dir,
+        sessions: &sessions,
+        programs: &programs,
         now,
     }
     .run(&reg, &mut conn);
     if twice {
         lines = Reread {
             state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
             now: now + 60,
         }
         .run(&reg, &mut conn);
     }
     let kept = door::Kept::read(&conn, TABLE, KEY).unwrap().unwrap();
-    drop(std::fs::remove_dir_all(path));
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
     (lines, kept.state, kept.why)
 }
 
@@ -114,4 +137,88 @@ fn a_step_before_its_limit_is_not_read() {
     let (lines, state, _) = read_after("early", Step::Plan, None, 59, false);
     assert_eq!(state, "plan");
     assert!(lines.is_empty(), "{lines:?}");
+}
+
+#[test]
+fn a_late_step_whose_session_ended_gets_one_look() {
+    let (path, dir, mut conn, reg) = setup("watch-once", Step::Build, Some("ended"));
+    std::env::set_var("CLAUDE_CONFIG_DIR", path.join("claude"));
+    let skill = dir.session_skills().join("skills/prw-session-watch");
+    std::fs::create_dir_all(&skill).unwrap();
+    std::fs::write(
+        skill.join("SKILL.md"),
+        "---\nname: prw-session-watch\n---\n",
+    )
+    .unwrap();
+    let mut sessions = MockSessions::new();
+    sessions
+        .expect_start()
+        .times(1)
+        .returning(|_, _, _, _| Ok(()));
+    let mut programs = MockPrograms::new();
+    programs
+        .expect_find()
+        .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
+
+    let first = Reread {
+        state_dir: &dir,
+        sessions: &sessions,
+        programs: &programs,
+        now: BEGAN + 80 * 60,
+    }
+    .run(&reg, &mut conn);
+    assert!(first[0].contains("the watch looks at it"), "{first:?}");
+    let watches = |conn: &Connection| {
+        Record::all(conn)
+            .unwrap()
+            .into_iter()
+            .filter(|one| one.kind == Kind::Watch)
+            .count()
+    };
+    assert_eq!(watches(&conn), 1);
+
+    let second = Reread {
+        state_dir: &dir,
+        sessions: &sessions,
+        programs: &programs,
+        now: BEGAN + 120 * 60,
+    }
+    .run(&reg, &mut conn);
+    assert!(second.is_empty(), "one look a stay: {second:?}");
+    assert_eq!(watches(&conn), 1);
+    assert_ne!(
+        door::Kept::read(&conn, TABLE, KEY).unwrap().unwrap().state,
+        "stopped"
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn a_step_no_session_was_ever_on_is_stopped_and_the_watch_is_not_asked() {
+    let (path, dir, mut conn, reg) = setup("no-watch", Step::Build, None);
+    let mut sessions = MockSessions::new();
+    sessions.expect_start().times(0);
+    let programs = MockPrograms::new();
+
+    Reread {
+        state_dir: &dir,
+        sessions: &sessions,
+        programs: &programs,
+        now: BEGAN + 80 * 60,
+    }
+    .run(&reg, &mut conn);
+
+    assert_eq!(
+        door::Kept::read(&conn, TABLE, KEY).unwrap().unwrap().state,
+        "stopped"
+    );
+    let watches = Record::all(&conn)
+        .unwrap()
+        .into_iter()
+        .filter(|one| one.kind == Kind::Watch)
+        .count();
+    assert_eq!(watches, 0);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
 }

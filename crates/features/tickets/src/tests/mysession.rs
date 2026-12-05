@@ -1,0 +1,107 @@
+use std::path::PathBuf;
+
+use prw_core::programs::MockPrograms;
+use prw_core::session::StartError;
+use prw_core::sessions::MockSessions;
+use prw_core::state::table_of;
+use prw_core::store;
+use serde_json::json;
+
+use super::*;
+use crate::step::Step;
+
+fn world(name: &str) -> (PathBuf, StateDir, Connection, Registry) {
+    let path = std::env::temp_dir().join(format!("prw-mysess-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&path);
+    let repo_dir = path.join("Workspace/orders");
+    std::fs::create_dir_all(&repo_dir).unwrap();
+    let claude = path.join(".claude");
+    std::fs::create_dir_all(claude.join("skills/my-skill")).unwrap();
+    std::fs::write(
+        claude.join("skills/my-skill/SKILL.md"),
+        "---\nname: my-skill\n---\n",
+    )
+    .unwrap();
+    std::env::set_var("HOME", &path);
+    std::env::set_var("CLAUDE_CONFIG_DIR", &claude);
+    let dir = StateDir::new(&path);
+    std::fs::create_dir_all(dir.join("instructions")).unwrap();
+    std::fs::write(
+        dir.join("instructions/mine.json"),
+        json!({"skill": "my-skill"}).to_string(),
+    )
+    .unwrap();
+    std::fs::write(
+        dir.config(),
+        json!({
+            "repos": [{"repo": "acme/orders", "name": "orders", "path": repo_dir}]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let mut conn = store::open(&dir.db()).unwrap();
+    let mut reg = Registry::default();
+    reg.add(table_of::<Step>());
+    Read::keep(
+        &mut conn,
+        &json!({"rows": [{"key": "PRJ-1", "title": "Orders task", "mine": true, "category": "new", "components": []}]}),
+    );
+    (path, dir, conn, reg)
+}
+
+#[test]
+fn start_claims_the_ticket_and_opens_your_session_once() {
+    let (path, dir, mut conn, reg) = world("ok");
+    let mut sessions = MockSessions::new();
+    sessions.expect_list().returning(Vec::new);
+    sessions
+        .expect_start()
+        .times(1)
+        .withf(|id, _job, _setup, command| {
+            id == "PRJ-1-orders-mine"
+                && command
+                    .iter()
+                    .any(|arg| arg == "Use the my-skill skill: let's work on PRJ-1")
+        })
+        .returning(|_, _, _, _| Ok(()));
+    let programs = MockPrograms::new();
+
+    let said = MySession {
+        state_dir: &dir,
+        sessions: &sessions,
+        programs: &programs,
+    }
+    .start(&reg, &mut conn, "PRJ-1", 1_000_000)
+    .unwrap();
+
+    assert_eq!(said, "PRJ-1: your session PRJ-1-orders-mine is open");
+    assert!(Claims::held(&conn, "PRJ-1").is_some());
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn a_failed_open_unclaims_the_ticket_it_claimed() {
+    let (path, dir, mut conn, reg) = world("fail");
+    let mut sessions = MockSessions::new();
+    sessions.expect_list().returning(Vec::new);
+    sessions
+        .expect_start()
+        .times(1)
+        .returning(|_, _, _, _| Err(StartError::EndedAtOnce("host busy".into())));
+    let programs = MockPrograms::new();
+
+    let err = MySession {
+        state_dir: &dir,
+        sessions: &sessions,
+        programs: &programs,
+    }
+    .start(&reg, &mut conn, "PRJ-1", 1_000_000)
+    .unwrap_err()
+    .to_string();
+
+    assert!(err.contains("Your session did not open"), "{err}");
+    assert!(Claims::held(&conn, "PRJ-1").is_none());
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}

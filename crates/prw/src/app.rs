@@ -15,6 +15,7 @@ use prw_core::prkey::PrKey;
 use prw_core::programs::HostPrograms;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
+use prw_core::session::sessionhost::SessionHost;
 use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
 use prw_core::store::{Connection, Store};
@@ -362,8 +363,11 @@ impl Check for App {
         let lines = Self::acted(&mut round, &answers);
         progress(Progress::Act { lines });
         let jira_client = Jira::open(round.state_dir);
+        let sessions = SessionHost::new(round.state_dir);
         let jira = prw_tickets::Check {
             state_dir: round.state_dir,
+            sessions: &sessions,
+            programs: &HostPrograms,
             now: round.now,
         }
         .run(

@@ -1,5 +1,7 @@
 use prw_core::keep;
 use prw_core::log;
+use prw_core::programs::Programs;
+use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use serde_json::{json, Value};
@@ -43,9 +45,12 @@ pub(crate) trait Launches {
     ) -> Result<String, WorkError>;
 }
 
-pub(crate) struct Sessions;
+pub(crate) struct LocalSessions<'a> {
+    pub sessions: &'a dyn Sessions,
+    pub programs: &'a dyn Programs,
+}
 
-impl Launches for Sessions {
+impl Launches for LocalSessions<'_> {
     fn launch(
         &self,
         work: &Work,
@@ -54,7 +59,7 @@ impl Launches for Sessions {
         hand: &str,
         merged: &[String],
     ) -> Result<String, WorkError> {
-        work.launch_local(state_dir, row, hand, merged)
+        work.launch_local(state_dir, self.sessions, self.programs, row, hand, merged)
     }
 }
 

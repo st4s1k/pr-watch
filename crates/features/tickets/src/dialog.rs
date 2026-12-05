@@ -1,8 +1,7 @@
 use crate::Error;
 use std::io::{Read, Seek, SeekFrom};
 
-use prw_core::session::client::Client;
-use prw_core::statedir::StateDir;
+use prw_core::sessions::Sessions;
 use prw_core::store::Connection;
 use prw_core::{keep, log};
 use serde_json::{json, Value};
@@ -101,7 +100,7 @@ impl Dialog {
     }
 
     pub fn choose(
-        state_dir: &StateDir,
+        sessions: &dyn Sessions,
         conn: &mut Connection,
         key: &str,
         asked: &Value,
@@ -134,7 +133,7 @@ impl Dialog {
         let session = Ticket::of(conn, key)
             .last_session(conn)
             .ok_or_else(|| Error::Refused("no session".into()))?;
-        Client::new(state_dir)
+        sessions
             .press(&session.id, &Self::keys_of(choice, of > 1 && at + 1 == of))
             .map_err(|why| Error::Refused(format!("Its window did not take the keys: {why}")))?;
         let id = opened["id"].as_str().unwrap_or("");
@@ -146,3 +145,7 @@ impl Dialog {
         Ok(format!("{key}: {label}"))
     }
 }
+
+#[cfg(test)]
+#[path = "tests/dialog.rs"]
+mod tests;

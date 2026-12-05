@@ -1,0 +1,365 @@
+use std::path::{Path, PathBuf};
+
+use prw_core::git::Git;
+use prw_core::gitcli::GitCli;
+use prw_core::log;
+use prw_core::programs::Programs;
+use prw_core::session::Kind;
+use prw_core::sessions::Sessions;
+use prw_core::statedir::StateDir;
+use prw_core::store::Connection;
+use prw_core::story::Story;
+use prw_core::table::{Registry, Who};
+use prw_sessions::end::End;
+use prw_sessions::launch::{Launcher, Started};
+use prw_sessions::options::{Job, Pass};
+use prw_sessions::record::Record;
+use serde_json::Value;
+
+use crate::claims::Claims;
+use crate::ended::Ended;
+use crate::event::StepEvent;
+use crate::left::Left;
+use crate::points::Story as StoryRows;
+use crate::prs::Pr;
+use crate::read::{self, Read};
+use crate::reopen::Reopen;
+use crate::step::Step;
+use crate::ticket::{merged_word, Hearer, Ticket};
+use crate::who::OnTicket;
+use crate::work::Work;
+use crate::Error;
+
+pub struct TicketRun<'a> {
+    pub state_dir: &'a StateDir,
+    pub sessions: &'a dyn Sessions,
+    pub programs: &'a dyn Programs,
+}
+
+impl TicketRun<'_> {
+    pub fn start(
+        &self,
+        reg: &Registry,
+        conn: &mut Connection,
+        key: &str,
+        version: &Value,
+        now: i64,
+    ) -> Result<String, Error> {
+        self.start_by(reg, conn, key, version, Who::You, now)
+    }
+
+    pub fn start_by(
+        &self,
+        reg: &Registry,
+        conn: &mut Connection,
+        key: &str,
+        version: &Value,
+        who: Who,
+        now: i64,
+    ) -> Result<String, Error> {
+        let state_dir = self.state_dir;
+        let ticket = Ticket::of(conn, key);
+        let pinned = ticket.pinned(version)?;
+        match ticket.step_word().as_deref() {
+            None => {}
+            Some("stopped") if who == Who::You => return self.resume(reg, conn, key, version, now),
+            Some("plan") if (Reopen { state_dir, key }).waits(conn) => {
+                return (Reopen { state_dir, key }).start(conn, self)
+            }
+            Some(_) if who == Who::You && (Ended { state_dir }).of(conn, key).is_some() => {
+                return (Ended { state_dir }).resume(conn, self, key)
+            }
+            Some(state) => {
+                return Err(Error::Refused(format!(
+                    "{key} is already {}",
+                    state.replace('_', " ")
+                )))
+            }
+        }
+        if let Some(line) = Claims::held(conn, key) {
+            return Err(Error::Refused(line));
+        }
+        if let Some(line) = ticket.pr_hold(conn) {
+            return Err(Error::Refused(line));
+        }
+        let on_ticket = OnTicket { conn, key };
+        if let Some(line) = on_ticket.teammate_pr() {
+            return Err(Error::Refused(line));
+        }
+        let data = Read::kept(conn);
+        let rows = read::all(&data);
+        let row = rows
+            .iter()
+            .find(|row| row["key"] == key)
+            .ok_or_else(|| Error::NotAmongYours(key.to_string()))?;
+        if row["mine"] != true {
+            return Err(Error::Refused(format!("{key} is not yours in Jira")));
+        }
+        if who == Who::You && row["category"] == read::PROGRESS {
+            if let Some(line) = ticket.on_origin(state_dir)? {
+                return Err(Error::Refused(line));
+            }
+        }
+        let work = Work::prepare(state_dir, conn, row)?;
+        ticket.move_as((conn, reg), (StepEvent::Read, who), pinned, now)?;
+        work.keep(conn, key)?;
+        Left::keep_sprint(conn, row);
+        match work.launch_plan(state_dir, self.sessions, self.programs, row, false) {
+            Ok(said) => {
+                log::action(&format!("tickets: {key} started in {}", work.repo));
+                Ok(said)
+            }
+            Err(why) => {
+                let _ = ticket.forget(conn);
+                Err(why.into())
+            }
+        }
+    }
+
+    pub fn begin_plan(
+        &self,
+        conn: &mut Connection,
+        key: &str,
+        row: &Value,
+    ) -> Result<String, Error> {
+        let state_dir = self.state_dir;
+        let ticket = Ticket::of(conn, key);
+        if !ticket.sessions(conn).is_empty() {
+            return Ok(format!("{key}: a session works on it"));
+        }
+        if let Some(line) = ticket.on_it(state_dir, conn)? {
+            return Err(Error::Refused(line));
+        }
+        if let Some(session) = ticket.last_session(conn) {
+            self.go_on(
+                conn,
+                &ticket,
+                &session,
+                "Go on with the plan: the ticket is yours to work on again.",
+            )?;
+            return Ok(format!("{key}: session {} goes on", session.id));
+        }
+        let work = self.work_for(conn, key, row)?;
+        Ok(work.launch_plan(state_dir, self.sessions, self.programs, row, true)?)
+    }
+
+    fn work_for(&self, conn: &mut Connection, key: &str, row: &Value) -> Result<Work, Error> {
+        if let Some(work) = Work::of(conn, key) {
+            return Ok(work);
+        }
+        let work = Work::prepare(self.state_dir, conn, row)?;
+        work.keep(conn, key)?;
+        Left::keep_sprint(conn, row);
+        Ok(work)
+    }
+
+    pub(crate) fn fresh_plan(&self, conn: &mut Connection, key: &str) -> Result<String, Error> {
+        let state_dir = self.state_dir;
+        let data = Read::kept(conn);
+        let row = read::all(&data)
+            .into_iter()
+            .find(|row| row["key"] == key)
+            .ok_or_else(|| Error::NotAmongYours(key.to_string()))?;
+        let work = self.work_for(conn, key, row)?;
+        let at_plan = Ticket::of(conn, key).step() == Some(Step::Plan);
+        Ok(work.launch_plan(state_dir, self.sessions, self.programs, row, at_plan)?)
+    }
+
+    pub(crate) fn go_on(
+        &self,
+        conn: &mut Connection,
+        ticket: &Ticket,
+        session: &Record,
+        text: &str,
+    ) -> Result<(), Error> {
+        let state_dir = self.state_dir;
+        let launcher = Launcher::of(state_dir, self.sessions, self.programs);
+        if session.has_conversation(Path::new(&session.folder)) {
+            if session.kind == Kind::Build && ticket.is_working() {
+                let text = Ticket::with_base_line(state_dir, conn, &session.key, text);
+                return Ok(session.go_on(
+                    &launcher,
+                    GitCli::find().as_ref().map(|git| git as &dyn Git),
+                    &text,
+                )?);
+            }
+            Ok(session.go_on(
+                &launcher,
+                GitCli::find().as_ref().map(|git| git as &dyn Git),
+                text,
+            )?)
+        } else {
+            self.fresh_plan(conn, ticket.key()).map(drop)
+        }
+    }
+
+    pub fn stop(
+        &self,
+        reg: &Registry,
+        conn: &mut Connection,
+        key: &str,
+        version: &Value,
+        now: i64,
+    ) -> Result<String, Error> {
+        let ticket = Ticket::of(conn, key);
+        let pinned = ticket.pinned(version)?;
+        ticket.move_as((conn, reg), (StepEvent::Stop, Who::You), pinned, now)?;
+        let ended: Vec<String> = ticket
+            .sessions(conn)
+            .iter()
+            .filter_map(|session| {
+                End::of(self.state_dir, self.sessions, self.programs)
+                    .close(conn, session)
+                    .ok()
+                    .map(|()| session.id.clone())
+            })
+            .collect();
+        Ok(format!("{key}: stopped, {} session(s) ended", ended.len()))
+    }
+
+    pub fn resume(
+        &self,
+        reg: &Registry,
+        conn: &mut Connection,
+        key: &str,
+        version: &Value,
+        now: i64,
+    ) -> Result<String, Error> {
+        let ticket = Ticket::of(conn, key);
+        let pinned = ticket.pinned(version)?;
+        let session = ticket.last_session(conn);
+        if let Some(line) = ticket.on_it(self.state_dir, conn)? {
+            return Err(Error::Refused(line));
+        }
+        ticket.move_as((conn, reg), (StepEvent::Resume, Who::You), pinned, now)?;
+        let resumed = match &session {
+            Some(session) => self
+                .go_on(conn, &ticket, session, session.go_on_words())
+                .map(|()| format!("{key}: resumed, session {} goes on", session.id)),
+            None => self.fresh_plan(conn, key),
+        };
+        if resumed.is_err() {
+            let _ = ticket.move_as((conn, reg), (StepEvent::Stop, Who::You), None, now);
+        }
+        resumed
+    }
+
+    pub fn build_session(&self, conn: &mut Connection, key: &str) -> Result<String, Error> {
+        let state_dir = self.state_dir;
+        let ticket = Ticket::of(conn, key);
+        let Some(session) = ticket.last_session(conn) else {
+            return Ok(format!(
+                "{key}: building; no session of PR Watch's is on it to go on"
+            ));
+        };
+        let input = Ticket::with_base_line(
+            state_dir,
+            conn,
+            key,
+            "Build it: your user said yes to the plan. Go on with the build, as the prw:prw-pr-implement skill says.",
+        );
+        let input = input.as_str();
+        for live in ticket.sessions(conn) {
+            End::of(state_dir, self.sessions, self.programs).close(conn, &live)?;
+        }
+        if session.kind == Kind::Build {
+            Launcher::of(state_dir, self.sessions, self.programs)
+                .resume_with(&session.id, input)?;
+            return Ok(format!("{key}: building, session {} goes on", session.id));
+        }
+        let id = self.build_from(&session, input)?;
+        Ok(format!(
+            "{key}: building, session {id} goes on from {}",
+            session.id
+        ))
+    }
+
+    fn build_from(&self, plan: &Record, input: &str) -> Result<String, Error> {
+        let job = Job {
+            kind: Kind::Build,
+            repo: plan.repo(),
+            pr: "",
+            ticket: &plan.key,
+            folder: Some(plan.folder.clone())
+                .filter(|folder| !folder.is_empty())
+                .map(PathBuf::from),
+            input,
+            short: false,
+            pass: Pass::Full,
+        };
+        let (Started::Started(id) | Started::Has(id)) =
+            Launcher::of(self.state_dir, self.sessions, self.programs)
+                .start_from(&job, &plan.claude)?;
+        Ok(id)
+    }
+
+    pub fn tell(&self, conn: &mut Connection, key: &str, text: &str) -> Result<String, Error> {
+        let ticket = Ticket::of(conn, key);
+        let session = ticket
+            .last_session(conn)
+            .or_else(|| Ticket::of(conn, &Story::of(conn, key).key).last_session(conn))
+            .ok_or_else(|| Error::Refused(format!("{key} has no session")))?;
+        self.tell_session(conn, &session, text)
+    }
+
+    pub fn tell_merged(
+        &self,
+        conn: &mut Connection,
+        key: &str,
+        text: &str,
+    ) -> Result<String, Error> {
+        let ticket = Ticket::of(conn, key);
+        match ticket
+            .merged_hearer(conn)
+            .ok_or_else(|| Error::Refused(format!("{key} has no session")))?
+        {
+            Hearer::Build(build) => self.tell_session(conn, &build, text),
+            Hearer::Plan(plan) => {
+                let text = prw_sessions::story::StoryLine::of(self.state_dir).added(&plan, text);
+                self.build_from(&plan, &text)
+            }
+        }
+    }
+
+    pub(crate) fn tell_session(
+        &self,
+        conn: &Connection,
+        session: &Record,
+        text: &str,
+    ) -> Result<String, Error> {
+        let text = &prw_sessions::story::StoryLine::of(self.state_dir).added(session, text);
+        if Ticket::of(conn, &session.key)
+            .sessions(conn)
+            .iter()
+            .any(|one| one.id == session.id)
+        {
+            self.sessions.send(&session.host, text)?;
+        } else {
+            session.go_on(
+                &Launcher::of(self.state_dir, self.sessions, self.programs),
+                GitCli::find().as_ref().map(|git| git as &dyn Git),
+                text,
+            )?;
+        }
+        Ok(session.id.clone())
+    }
+
+    pub(crate) fn tell_to_finish(&self, conn: &mut Connection, key: &str) -> Option<String> {
+        if !Ticket::of(conn, key).told(conn, self.state_dir) {
+            return None;
+        }
+        let read = Read::kept(conn);
+        let rows = read::all(&read);
+        let prs = Pr::by_ticket(conn);
+        let story = StoryRows::around(&rows, key, &prs);
+        let word = merged_word(key, &Pr::merged_number(conn, key), &story);
+        Some(match self.tell_merged(conn, key, &word) {
+            Ok(id) => format!("{key}: finishing: session {id} told"),
+            Err(why) => format!("{key}: the session was not told: {why}"),
+        })
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/ticketrun.rs"]
+mod tests;

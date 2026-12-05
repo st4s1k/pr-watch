@@ -1,4 +1,42 @@
+use std::path::PathBuf;
+
+use mockall::predicate::{eq, function};
+use prw_core::programs::MockPrograms;
+use prw_core::session::{ClientError, Kind};
+use prw_core::sessions::MockSessions;
+use prw_core::store;
+use prw_sessions::record::Record;
+
 use super::*;
+use crate::words::Words;
+
+const KEY: &str = "PRJ-3002";
+const SESSION: &str = "PRJ-3002-plan";
+
+fn world(name: &str) -> (PathBuf, StateDir, Connection, Registry) {
+    let path = std::env::temp_dir().join(format!("prw-answer-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&path);
+    std::fs::create_dir_all(&path).unwrap();
+    let dir = StateDir::new(&path);
+    let mut conn = store::open(&dir.db()).unwrap();
+    let mut reg = Registry::default();
+    crate::register(&mut reg);
+    let record = Record {
+        id: SESSION.into(),
+        kind: Kind::Plan,
+        key: KEY.into(),
+        host: SESSION.into(),
+        ..Record::default()
+    };
+    Record::claim(&mut conn, &record, false).unwrap();
+    Words {
+        session: SESSION,
+        key: KEY,
+    }
+    .ask(&reg, &mut conn, "Which flag?", &[], 100)
+    .unwrap();
+    (path, dir, conn, reg)
+}
 
 #[test]
 fn a_move_question_names_its_repo() {
@@ -7,4 +45,74 @@ fn a_move_question_names_its_repo() {
         Some("orders".into())
     );
     assert_eq!(Answer::move_target("Which repo?"), None);
+}
+
+#[test]
+fn an_answer_the_session_did_not_get_leaves_the_question_open_and_keeps_no_hidden_copy() {
+    let (path, dir, mut conn, reg) = world("unsent");
+    let mut sessions = MockSessions::new();
+    sessions
+        .expect_send()
+        .times(1)
+        .with(eq(SESSION), eq("Your user answers: the nullable one"))
+        .returning(|_, _| Err(ClientError::NotRunning(SESSION.into())));
+    let programs = MockPrograms::new();
+    let run = TicketRun {
+        state_dir: &dir,
+        sessions: &sessions,
+        programs: &programs,
+    };
+
+    let refused = Answer {
+        key: KEY,
+        text: "the nullable one",
+    }
+    .send(&reg, &mut conn, &run, &Value::Null, 200)
+    .unwrap_err()
+    .to_string();
+
+    assert!(refused.contains("did not get your answer"), "{refused}");
+    assert_eq!(
+        Question::asked(&conn, KEY).as_deref(),
+        Some("Which flag?"),
+        "the question stays open"
+    );
+    assert!(
+        !dir.ticket_work(KEY).join("answer.md").exists(),
+        "no hidden copy"
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn an_answer_reaches_the_session_once_and_closes_the_question() {
+    let (path, dir, mut conn, reg) = world("sent");
+    let mut sessions = MockSessions::new();
+    sessions
+        .expect_send()
+        .times(1)
+        .with(
+            eq(SESSION),
+            function(|text: &str| text == "Your user answers: the nullable one"),
+        )
+        .returning(|_, _| Ok(()));
+    let programs = MockPrograms::new();
+    let run = TicketRun {
+        state_dir: &dir,
+        sessions: &sessions,
+        programs: &programs,
+    };
+
+    let said = Answer {
+        key: KEY,
+        text: "the nullable one",
+    }
+    .send(&reg, &mut conn, &run, &Value::Null, 200)
+    .unwrap();
+
+    assert_eq!(said, format!("Sent to {SESSION}"));
+    assert_eq!(Question::asked(&conn, KEY), None);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
 }

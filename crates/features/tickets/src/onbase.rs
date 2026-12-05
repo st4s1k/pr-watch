@@ -12,6 +12,7 @@ use prw_usage::units;
 
 use crate::firstpr::FirstPr;
 use crate::ticket::Ticket;
+use crate::ticketrun::TicketRun;
 use crate::work::Work;
 
 const NOTE: &str = "ticket-base";
@@ -126,7 +127,8 @@ impl OnBase {
             .and_then(|answer| answer.line())
     }
 
-    pub fn follow(state_dir: &StateDir, conn: &mut Connection) -> Vec<String> {
+    pub fn follow(conn: &mut Connection, run: &TicketRun<'_>) -> Vec<String> {
+        let state_dir = run.state_dir;
         let mut lines = Vec::new();
         let logs = units::all_logs();
         let live: Vec<Record> = Record::live(conn)
@@ -155,7 +157,7 @@ impl OnBase {
             let Some(line) = OnBase::put(&here, conn, &session.key, &base, true).line() else {
                 continue;
             };
-            let _ = Ticket::tell_session(state_dir, conn, &session, &line);
+            let _ = run.tell_session(conn, &session, &line);
             lines.push(format!("{}: {line}", session.key));
         }
         lines

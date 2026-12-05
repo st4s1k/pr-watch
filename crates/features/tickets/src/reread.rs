@@ -1,8 +1,8 @@
 use prw_core::config::Settings;
 use prw_core::door::{self, Moved};
 use prw_core::log;
-use prw_core::programs::HostPrograms;
-use prw_core::session::sessionhost::SessionHost;
+use prw_core::programs::Programs;
+use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
@@ -16,12 +16,14 @@ use crate::ticket::Ticket;
 
 pub(crate) struct Reread<'a> {
     pub state_dir: &'a StateDir,
+    pub sessions: &'a dyn Sessions,
+    pub programs: &'a dyn Programs,
     pub now: i64,
 }
 
 impl Reread<'_> {
     pub(crate) fn run(&self, reg: &Registry, conn: &mut Connection) -> Vec<String> {
-        let Self { state_dir, now } = *self;
+        let Self { state_dir, now, .. } = *self;
         let settings = Settings::of(state_dir);
         let mut lines = Vec::new();
         for one in door::KeyState::list(conn, reg, Some(TABLE)).unwrap_or_default() {
@@ -74,7 +76,7 @@ impl Reread<'_> {
                     state: def.word,
                     found: &found.words,
                 };
-                let (said, again) = Self::look(state_dir, conn, &look, now);
+                let (said, again) = self.look(conn, &look);
                 line.push_str(&said);
                 looking = again;
             }
@@ -94,19 +96,14 @@ impl Reread<'_> {
 }
 
 impl Reread<'_> {
-    fn look(
-        state_dir: &StateDir,
-        conn: &mut Connection,
-        look: &KeyLook,
-        now: i64,
-    ) -> (String, bool) {
+    fn look(&self, conn: &mut Connection, look: &KeyLook) -> (String, bool) {
         let started = Judge {
-            state_dir,
-            sessions: &SessionHost::new(state_dir),
-            programs: &HostPrograms,
+            state_dir: self.state_dir,
+            sessions: self.sessions,
+            programs: self.programs,
             conn: &mut *conn,
         }
-        .wake_key(look, now);
+        .wake_key(look, self.now);
         match started {
             Ok(true) => (", the watch looks at it".into(), true),
             Ok(false) => {

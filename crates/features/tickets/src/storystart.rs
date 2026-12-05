@@ -2,6 +2,8 @@ use crate::read::Read;
 use crate::Error;
 use std::collections::HashMap;
 
+use prw_core::programs::Programs;
+use prw_core::sessions::Sessions;
 use prw_core::state::State;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -14,6 +16,7 @@ use crate::button::Button;
 use crate::order::{Needs, ENDED};
 use crate::prs::Pr;
 use crate::ticket::Ticket;
+use crate::ticketrun::TicketRun;
 use crate::{event, read};
 
 const RUNNING: [&str; 4] = ["read", "plan", "build", "test"];
@@ -43,11 +46,21 @@ fn step_of<'a>(steps: &'a HashMap<String, Ticket>, key: &str) -> Option<&'a str>
 
 pub struct StoryStart<'a> {
     pub state_dir: &'a StateDir,
+    pub sessions: &'a dyn Sessions,
+    pub programs: &'a dyn Programs,
     pub reg: &'a Registry,
     pub now: i64,
 }
 
 impl StoryStart<'_> {
+    fn runner(&self) -> TicketRun<'_> {
+        TicketRun {
+            state_dir: self.state_dir,
+            sessions: self.sessions,
+            programs: self.programs,
+        }
+    }
+
     pub fn start(
         &self,
         conn: &mut Connection,
@@ -59,12 +72,14 @@ impl StoryStart<'_> {
             state_dir,
             reg,
             now,
+            ..
         } = *self;
+        let run = self.runner();
         let auto = AutoFix { state_dir };
         let data = Read::kept(conn);
         let rows = read::all(&data);
         if !rows.iter().any(|row| row["parent"]["key"] == key) {
-            let said = Ticket::of(conn, key).start(state_dir, reg, conn, version, now)?;
+            let said = run.start(reg, conn, key, version, now)?;
             auto.start_choice(conn, key, full)?;
             return Ok(said);
         }
@@ -76,8 +91,7 @@ impl StoryStart<'_> {
                 "{key}: no subtask of yours is open"
             )));
         };
-        let said =
-            Ticket::of(conn, first).start_by(state_dir, reg, conn, &Value::Null, Who::You, now)?;
+        let said = run.start_by(reg, conn, first, &Value::Null, Who::You, now)?;
         auto.start_choice(conn, first, full)?;
         for later in open.iter().skip(1).filter(|one| !steps.contains_key(**one)) {
             Ticket::of(conn, later).wait(conn, reg, now);
@@ -86,22 +100,19 @@ impl StoryStart<'_> {
     }
 
     pub fn stop(&self, conn: &mut Connection, key: &str, version: &Value) -> Result<String, Error> {
-        let Self {
-            state_dir,
-            reg,
-            now,
-        } = *self;
+        let Self { reg, now, .. } = *self;
+        let run = self.runner();
         let data = Read::kept(conn);
         let rows = read::all(&data);
         let turns = Needs::of(conn, &rows).turns(&rows, key);
         if turns.is_empty() {
-            return Ticket::of(conn, key).stop(state_dir, reg, conn, version, now);
+            return run.stop(reg, conn, key, version, now);
         }
         let mut stopped = 0;
         for sub in turns {
             let ticket = Ticket::of(conn, sub);
             if RUNNING.contains(&ticket.id()) {
-                ticket.stop(state_dir, reg, conn, &Value::Null, now)?;
+                run.stop(reg, conn, sub, &Value::Null, now)?;
             } else if ticket.id() == "waits" {
                 ticket.forget(conn)?;
             } else {
@@ -121,11 +132,7 @@ impl StoryStart<'_> {
         key: &str,
         version: &Value,
     ) -> Result<String, Error> {
-        let Self {
-            state_dir,
-            reg,
-            now,
-        } = *self;
+        let Self { reg, now, .. } = *self;
         let ticket = Ticket::of(conn, key);
         if !ticket.takes(reg, event::StepEvent::BuildIt, Who::You) {
             let at = ticket.step().map_or("not started", |step| step.def().word);
@@ -134,7 +141,7 @@ impl StoryStart<'_> {
             )));
         }
         ticket.press((conn, reg), event::StepEvent::BuildIt, version, now)?;
-        Ticket::of(conn, key).build_session(state_dir, conn)
+        self.runner().build_session(conn, key)
     }
 
     pub(crate) fn shown(

@@ -3,7 +3,9 @@ use std::time::Instant;
 use prw_core::claudelink::ClaudeLink;
 use prw_core::jira::Fail;
 use prw_core::jirarest::JiraRest;
+use prw_core::programs::Programs;
 use prw_core::reach::says_network;
+use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
@@ -16,8 +18,11 @@ use serde_json::Value;
 use crate::auto::Auto;
 use crate::back::Back;
 use crate::branches::Branches;
+use crate::claims::Claims;
 use crate::columns::Columns;
 use crate::ended::Ended;
+use crate::finishlate::FinishLate;
+use crate::flow;
 use crate::mergedlines::MergedLines;
 use crate::moves::Moves;
 use crate::newcomments::NewComments;
@@ -28,19 +33,21 @@ use crate::remind::Remind;
 use crate::reread::Reread;
 use crate::strays::Strays;
 use crate::testing::Testing;
+use crate::ticketrun::TicketRun;
 use crate::triage::Triage;
-use crate::{flow, ticket};
 
 const SOURCE: &str = "tickets";
 
 pub struct Check<'a> {
     pub state_dir: &'a StateDir,
+    pub sessions: &'a dyn Sessions,
+    pub programs: &'a dyn Programs,
     pub now: i64,
 }
 
 impl Check<'_> {
     fn failed_read(&self, conn: &mut Connection, fail: &Fail, began: Instant) -> JiraStep {
-        let Self { state_dir, now } = *self;
+        let Self { state_dir, now, .. } = *self;
         let mut data = Read::kept(conn);
         data["failedAt"] = Value::String(clock::stamp(now));
         data["refused"] = Value::Bool(matches!(fail, Fail::Refused(_)));
@@ -66,7 +73,17 @@ impl Check<'_> {
         jira: Result<&dyn JiraRest, &Fail>,
         claude: &dyn ClaudeLink,
     ) -> JiraStep {
-        let Self { state_dir, now } = *self;
+        let Self {
+            state_dir,
+            sessions,
+            programs,
+            now,
+        } = *self;
+        let run = TicketRun {
+            state_dir,
+            sessions,
+            programs,
+        };
         let began = clock::begin();
         let jira = match jira {
             Ok(jira) => jira,
@@ -93,30 +110,53 @@ impl Check<'_> {
         lines.extend(
             flow::Flow {
                 state_dir,
+                sessions,
+                programs,
                 reg,
                 now,
             }
             .follow(conn, &data),
         );
-        lines.extend(Moves { state_dir }.follow(reg, conn, jira, &data, now));
-        lines.extend(Auto { state_dir }.follow(reg, conn, &data, now));
-        lines.extend(Ended { state_dir }.follow(conn, &data, now));
-        lines.extend(Parts::follow(state_dir, conn, &data));
-        lines.extend(OnBase::follow(state_dir, conn));
+        let claims = Claims {
+            state_dir,
+            sessions,
+            programs,
+        };
+        lines.extend(Moves { state_dir }.follow(reg, conn, jira, &claims, &data, now));
+        lines.extend(Auto { state_dir }.follow(reg, conn, &run, &data, now));
+        lines.extend(Ended { state_dir }.follow(conn, &run, &data, now));
         lines.extend(
-            Back {
+            Parts {
                 state_dir,
-                jira,
-                data: &data,
+                sessions,
+                programs,
             }
-            .follow(conn),
+            .follow(conn, &data),
         );
+        lines.extend(OnBase::follow(conn, &run));
+        lines.extend(Back { jira, data: &data }.follow(conn, &run));
         lines.extend(Triage::follow(state_dir, conn, jira, claude, &data, now));
-        lines.extend(ticket::finish_late(state_dir, reg, conn, now));
-        lines.extend(Reread { state_dir, now }.run(reg, conn));
+        lines.extend(
+            FinishLate {
+                state_dir,
+                sessions,
+                programs,
+                now,
+            }
+            .run(reg, conn),
+        );
+        lines.extend(
+            Reread {
+                state_dir,
+                sessions,
+                programs,
+                now,
+            }
+            .run(reg, conn),
+        );
         lines.extend(
             Strays {
-                state_dir,
+                sessions,
                 data: &data,
                 now,
             }
@@ -158,7 +198,7 @@ impl Check<'_> {
     }
 
     pub fn read_now(&self, conn: &mut Connection, jira: Result<&dyn JiraRest, &Fail>) {
-        let Self { state_dir, now } = *self;
+        let Self { state_dir, now, .. } = *self;
         let began = clock::begin();
         if let Ok(jira) = jira {
             let testing = Testing::read(state_dir, conn, jira);

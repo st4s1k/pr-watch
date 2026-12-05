@@ -17,6 +17,7 @@ use crate::plan::Plan;
 use crate::prs::Pr;
 use crate::question::{NewQuestion, Question, QuestionEvent};
 use crate::ticket::Ticket;
+use crate::ticketrun::TicketRun;
 use crate::work::Work;
 
 const STEPS: [(&str, StepEvent, &str); 9] = [
@@ -51,8 +52,8 @@ impl Words<'_> {
     pub fn step(
         &self,
         reg: &Registry,
-        state_dir: &StateDir,
         conn: &mut Connection,
+        run: &TicketRun<'_>,
         word: &str,
         now: i64,
     ) -> Result<String, Error> {
@@ -68,11 +69,11 @@ impl Words<'_> {
             }
         }
         if word == "worked" {
-            return self.worked(reg, state_dir, conn, now);
+            return self.worked(reg, conn, run, now);
         }
         let by_hand = word == "done"
             && Ticket::of(conn, key).kept_state() == Some("finishing")
-            && Plan::of(state_dir, key).hand.is_some();
+            && Plan::of(run.state_dir, key).hand.is_some();
         if !by_hand {
             return self.reached(reg, conn, word, now);
         }
@@ -85,12 +86,12 @@ impl Words<'_> {
     fn worked(
         &self,
         reg: &Registry,
-        state_dir: &StateDir,
         conn: &mut Connection,
+        run: &TicketRun<'_>,
         now: i64,
     ) -> Result<String, Error> {
         let Self { session, key } = *self;
-        let local = LocalWork::read(state_dir, key)
+        let local = LocalWork::read(run.state_dir, key)
             .map_err(|why| Error::Refused(format!("{key}: write $WORK/local.json first: {why}")))?;
         if let Some(part) = local.failed() {
             return Ok(format!("{key}: stays at Local work: {} failed", part.what));
@@ -100,8 +101,13 @@ impl Words<'_> {
             return Ok(line);
         };
         let by = if session.is_empty() { "cli" } else { session };
-        let own = Claims::own(state_dir, reg, conn, key, by, &yours, now)
-            .unwrap_or_else(|refused| refused.to_string());
+        let own = Claims {
+            state_dir: run.state_dir,
+            sessions: run.sessions,
+            programs: run.programs,
+        }
+        .own(reg, conn, key, by, &yours, now)
+        .unwrap_or_else(|refused| refused.to_string());
         Ok(format!("{line}\n{own}"))
     }
 

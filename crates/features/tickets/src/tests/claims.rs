@@ -188,7 +188,11 @@ mod own_task {
 
 mod siblings {
     use super::*;
+    use mockall::predicate::eq;
     use prw_core::door::Call;
+    use prw_core::programs::MockPrograms;
+    use prw_core::session::ClientError;
+    use prw_core::sessions::MockSessions;
     use prw_core::state::table_of;
     use serde_json::json;
 
@@ -198,10 +202,10 @@ mod siblings {
                 tbl: crate::flow::TABLE,
                 key,
                 event,
-                by: if *event == "build_it" {
-                    "you"
-                } else {
-                    "session:S-build"
+                by: match *event {
+                    "build_it" => "you",
+                    "in_jira" | "merged" => "check",
+                    _ => "session:S-build",
                 },
                 version: None,
                 why: Some(event),
@@ -245,14 +249,14 @@ mod siblings {
     #[test]
     fn a_claim_on_one_subtask_leaves_its_sibling_at_its_step() {
         let (path, state_dir, mut conn, reg) = world();
-        Claims::claim(
-            &state_dir,
-            &reg,
-            &mut conn,
-            "API-6162",
-            Holder::Terminal,
-            1_000_000,
-        )
+        let sessions = MockSessions::new();
+        let programs = MockPrograms::new();
+        Claims {
+            state_dir: &state_dir,
+            sessions: &sessions,
+            programs: &programs,
+        }
+        .claim(&reg, &mut conn, "API-6162", Holder::Terminal, 1_000_000)
         .unwrap();
         assert_eq!(Ticket::of(&conn, "API-6205").kept_state(), Some("test"));
         assert!(Claims::held(&conn, "API-6205").is_none());
@@ -266,14 +270,14 @@ mod siblings {
     #[test]
     fn a_claim_on_the_story_moves_its_own_subtasks() {
         let (path, state_dir, mut conn, reg) = world();
-        Claims::claim(
-            &state_dir,
-            &reg,
-            &mut conn,
-            "API-5742",
-            Holder::Terminal,
-            1_000_000,
-        )
+        let sessions = MockSessions::new();
+        let programs = MockPrograms::new();
+        Claims {
+            state_dir: &state_dir,
+            sessions: &sessions,
+            programs: &programs,
+        }
+        .claim(&reg, &mut conn, "API-5742", Holder::Terminal, 1_000_000)
         .unwrap();
         for key in ["API-6162", "API-6205"] {
             assert_eq!(
@@ -282,6 +286,140 @@ mod siblings {
                 "{key}"
             );
         }
+        let _ = std::fs::remove_dir_all(path);
+    }
+
+    #[test]
+    fn a_claim_on_a_story_moves_its_build_subtask_and_leaves_its_done_subtask_as_it_is() {
+        let path = std::env::temp_dir().join(format!("prw-claims-done-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&path);
+        std::fs::create_dir_all(&path).unwrap();
+        let state_dir = StateDir::new(&path);
+        let mut conn = prw_core::store::open(&state_dir.db()).unwrap();
+        let mut reg = Registry::default();
+        reg.add(table_of::<crate::step::Step>());
+        Read::keep(
+            &mut conn,
+            &json!({"rows": [row("PRJ-1", None), row("PRJ-2", Some("PRJ-1")), row("PRJ-3", Some("PRJ-1"))]}),
+        );
+        go(
+            &mut conn,
+            &reg,
+            "PRJ-2",
+            &[
+                "plan",
+                "written",
+                "build_it",
+                "test",
+                "pr_opened",
+                "merged",
+                "delivered",
+                "in_jira",
+            ],
+        );
+        go(&mut conn, &reg, "PRJ-3", &["plan", "written", "build_it"]);
+        let live = Record {
+            id: "PRJ-3-build".into(),
+            kind: Kind::Build,
+            key: "PRJ-3".into(),
+            host: "PRJ-3-build".into(),
+            ..Record::default()
+        };
+        Record::claim(&mut conn, &live, false).unwrap();
+        let done_before = prw_core::door::Kept::read(&conn, crate::flow::TABLE, "PRJ-2")
+            .unwrap()
+            .unwrap();
+        assert_eq!(done_before.state, "done");
+
+        let mut sessions = MockSessions::new();
+        sessions
+            .expect_end()
+            .times(1)
+            .with(eq("PRJ-3-build"))
+            .returning(|_| Ok(()));
+        sessions
+            .expect_info()
+            .returning(|id| Err(ClientError::NotRunning(id.into())));
+        let mut programs = MockPrograms::new();
+        programs.expect_find().returning(|_| None);
+        programs
+            .expect_docker_prune()
+            .returning(|_| Ok(String::new()));
+
+        Claims {
+            state_dir: &state_dir,
+            sessions: &sessions,
+            programs: &programs,
+        }
+        .claim(&reg, &mut conn, "PRJ-1", Holder::Terminal, 1_000_000)
+        .unwrap();
+
+        assert_eq!(Ticket::of(&conn, "PRJ-3").kept_state(), Some("not_yours"));
+        assert_eq!(
+            Record::get(&conn, "PRJ-3-build").unwrap().unwrap().state,
+            "ended"
+        );
+        let done_after = prw_core::door::Kept::read(&conn, crate::flow::TABLE, "PRJ-2")
+            .unwrap()
+            .unwrap();
+        assert_eq!(done_after.state, done_before.state);
+        assert_eq!(done_after.version, done_before.version);
+        assert!(!done_after.parked);
+        let refused: i64 = conn
+            .query_row("SELECT count(*) FROM moves WHERE refused = 1", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(refused, 0);
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
+
+    #[test]
+    fn a_claim_moves_a_card_out_of_fixing_when_its_fix_session_is_gone() {
+        let path = std::env::temp_dir().join(format!("prw-claims-fix-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&path);
+        std::fs::create_dir_all(&path).unwrap();
+        let state_dir = StateDir::new(&path);
+        let mut conn = prw_core::store::open(&state_dir.db()).unwrap();
+        let mut reg = Registry::default();
+        reg.add(table_of::<crate::step::Step>());
+        reg.add(prw_pr::pr::table());
+        let picture = prw_pr::picture::Picture {
+            mine: true,
+            ticket: "ORD-5".into(),
+            ..prw_pr::picture::Picture::default()
+        };
+        keep::Keep::on(&conn)
+            .put_picture(
+                prw_pr::engine::PR,
+                "orders#167",
+                1_000_000,
+                &serde_json::to_string(&picture).unwrap(),
+            )
+            .unwrap();
+        conn.execute(
+            "INSERT INTO states (tbl, key, state, version, since, by, why, owner_job) VALUES (?1, ?2, 'fixing', 1, 1000000, 'app', 'finding', 'fix-1')",
+            rusqlite::params![prw_pr::engine::PR, "orders#167"],
+        )
+        .unwrap();
+
+        let sessions = MockSessions::new();
+        let programs = MockPrograms::new();
+        Claims {
+            state_dir: &state_dir,
+            sessions: &sessions,
+            programs: &programs,
+        }
+        .claim(&reg, &mut conn, "ORD-5", Holder::Terminal, 1_000_010)
+        .unwrap();
+
+        let kept = prw_core::door::Kept::read(&conn, prw_pr::engine::PR, "orders#167")
+            .unwrap()
+            .unwrap();
+        assert_eq!(kept.state, "your_call");
+        assert!(kept.why.contains("you claimed ORD-5"), "{}", kept.why);
+        drop(conn);
         let _ = std::fs::remove_dir_all(path);
     }
 }

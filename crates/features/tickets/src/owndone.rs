@@ -1,3 +1,5 @@
+use prw_core::programs::Programs;
+use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
@@ -12,6 +14,8 @@ const REFUSED: &str = "own-task-kept";
 
 pub(crate) struct OwnDone<'a> {
     pub state_dir: &'a StateDir,
+    pub sessions: &'a dyn Sessions,
+    pub programs: &'a dyn Programs,
     pub reg: &'a Registry,
     pub rows: &'a [&'a Value],
     pub now: i64,
@@ -35,6 +39,8 @@ impl OwnDone<'_> {
     pub(crate) fn run(&self, conn: &mut Connection) -> Vec<String> {
         let back = GiveBack {
             state_dir: self.state_dir,
+            sessions: self.sessions,
+            programs: self.programs,
             reg: self.reg,
             by: Who::Check,
             now: self.now,

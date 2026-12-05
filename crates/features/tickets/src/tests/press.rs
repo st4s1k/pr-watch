@@ -1,4 +1,6 @@
 use super::*;
+use prw_core::programs::MockPrograms;
+use prw_core::sessions::MockSessions;
 use prw_core::store;
 
 #[test]
@@ -6,8 +8,12 @@ fn each_press_calls_its_own_owner() {
     let dir = StateDir::new(std::env::temp_dir().join(format!("prw-press-{}", std::process::id())));
     let mut conn = store::open(&dir.join("pr-watch.db")).unwrap();
     let reg = Registry::default();
+    let sessions = MockSessions::new();
+    let programs = MockPrograms::new();
     let press = Press {
         state_dir: &dir,
+        sessions: &sessions,
+        programs: &programs,
         reg: &reg,
         now: 1,
     };

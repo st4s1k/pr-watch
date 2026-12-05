@@ -1,13 +1,12 @@
 use crate::Error;
 use prw_core::keep;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
 use serde_json::{json, Value};
 
 use crate::others::Others;
 use crate::question::Question;
-use crate::ticket::Ticket;
+use crate::ticketrun::TicketRun;
 
 const ROUND: &str = "ticket-round";
 const LONGEST_QUESTION: usize = 500;
@@ -156,9 +155,9 @@ impl Round {
     }
 
     pub fn press(
-        state_dir: &StateDir,
         reg: &Registry,
         conn: &mut Connection,
+        run: &TicketRun<'_>,
         key: &str,
         asked: &[Value],
         now: i64,
@@ -175,7 +174,7 @@ impl Round {
             "Your user answered your round of questions on My tickets.\n{}\nGo on with {key} by the prw:prw-pr-implement skill.",
             composed(&questions, &marks)
         );
-        Ticket::of(conn, key).tell(state_dir, conn, &told)?;
+        run.tell(conn, key, &told)?;
         keep::Keep::on(conn).note_put(ROUND, key, &kept_round(&text, &questions, &marks))?;
         Question::answered(reg, conn, key, now)?;
         Ok(String::new())

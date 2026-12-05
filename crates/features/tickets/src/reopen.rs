@@ -9,6 +9,7 @@ use crate::prs::{self, Pr};
 use crate::read::{self, Read};
 use crate::step::Step;
 use crate::ticket::Ticket;
+use crate::ticketrun::TicketRun;
 use crate::work::Work;
 use crate::Error;
 
@@ -85,7 +86,7 @@ impl Reopen<'_> {
         on_it.map_or(Ok(()), |line| Err(Error::Refused(line)))
     }
 
-    pub fn start(&self, conn: &mut Connection) -> Result<String, Error> {
+    pub fn start(&self, conn: &mut Connection, run: &TicketRun<'_>) -> Result<String, Error> {
         let (state_dir, key) = (self.state_dir, self.key);
         self.free(conn)?;
         let ticket = Ticket::of(conn, key);
@@ -113,16 +114,22 @@ impl Reopen<'_> {
             work.folder = Work::checkout(state_dir, &work.repo, key)?.unwrap_or_default();
         }
         work.keep(conn, key)?;
-        let said = work.launch_plan(state_dir, row, true)?;
+        let said = work.launch_plan(state_dir, run.sessions, run.programs, row, true)?;
         Ok(said)
     }
 
-    pub fn asked(&self, conn: &mut Connection, reg: &Registry, now: i64) -> Result<String, Error> {
+    pub fn asked(
+        &self,
+        conn: &mut Connection,
+        reg: &Registry,
+        run: &TicketRun<'_>,
+        now: i64,
+    ) -> Result<String, Error> {
         if !self.waits(conn) {
             self.free(conn)?;
             self.back(conn, reg, Who::You, "you asked for its fix", now)?;
         }
-        self.start(conn)
+        self.start(conn, run)
     }
 
     pub(crate) fn delivered(conn: &Connection, ticket: &Ticket) -> bool {

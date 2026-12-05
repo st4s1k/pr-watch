@@ -98,14 +98,19 @@ fn step_pr_at_pr_after_the_checks_move_is_no_error() {
         .send(&mut conn, &reg, 1_000_000)
         .unwrap();
     }
+    let sessions = prw_core::sessions::MockSessions::new();
+    let programs = prw_core::programs::MockPrograms::new();
+    let run = TicketRun {
+        state_dir: &state_dir,
+        sessions: &sessions,
+        programs: &programs,
+    };
     let words = Words {
         session: "",
         key: "API-6205",
     };
     assert_eq!(
-        words
-            .step(&reg, &state_dir, &mut conn, "pr", 1_000_000)
-            .unwrap(),
+        words.step(&reg, &mut conn, &run, "pr", 1_000_000).unwrap(),
         "API-6205: step pr"
     );
     drop(conn);

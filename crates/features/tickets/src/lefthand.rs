@@ -35,7 +35,7 @@ impl LeftByHand<'_> {
     }
 
     pub(crate) fn clear(
-        state_dir: &StateDir,
+        claims: &Claims<'_>,
         reg: &Registry,
         conn: &mut Connection,
         key: &str,
@@ -44,12 +44,13 @@ impl LeftByHand<'_> {
         let kept = keep::Keep::on(conn).note_get(KIND, key).ok().flatten();
         if kept.is_some() {
             let _ = keep::Keep::on(conn).note_del(KIND, key);
-            let _ = Claims::unclaim(state_dir, reg, conn, key, now);
+            let _ = claims.unclaim(reg, conn, key, now);
         }
     }
 
     pub(crate) fn keep(
         &self,
+        claims: &Claims<'_>,
         reg: &Registry,
         conn: &mut Connection,
         status: &str,
@@ -71,7 +72,7 @@ impl LeftByHand<'_> {
         if kept.as_deref() == Some(said.as_str()) {
             return None;
         }
-        let _ = Claims::own(state_dir, reg, conn, key, BY, &what, now);
+        let _ = claims.own(reg, conn, key, BY, &what, now);
         let _ = keep::Keep::on(conn).note_put(KIND, key, &said);
         let line = format!("{key}: left in {status}, a part by hand is left: {what}");
         log::action(&line);

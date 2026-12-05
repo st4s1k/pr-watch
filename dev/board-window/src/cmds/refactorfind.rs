@@ -428,7 +428,9 @@ pub fn unused_of(printed: &str) -> Vec<Measure> {
                 in_crate = true;
             }
             _ if in_crate && line.starts_with(char::is_whitespace) && !line.trim().is_empty() => {
-                crates.last_mut().expect("in a crate").number += 1;
+                if let Some(last) = crates.last_mut() {
+                    last.number += 1;
+                }
             }
             _ => in_crate = false,
         }

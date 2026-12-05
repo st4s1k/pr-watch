@@ -14,11 +14,10 @@ use crate::jobs::Job;
 use crate::picture::Picture;
 use crate::pr::{def, Pr};
 
-const HAS_A_ROW: &str = "a PullRequest is built from its row";
-
 pub struct PullRequest {
     machine: Machine<Pr>,
     state: Pr,
+    kept: Kept,
 }
 
 impl PullRequest {
@@ -34,12 +33,16 @@ impl PullRequest {
     }
 
     fn of(key: &str, kept: Kept) -> Result<PullRequest, Failure> {
-        let machine = Machine::of(key, Some(kept));
+        let machine = Machine::of(key, Some(kept.clone()));
         match machine.state() {
-            Some(state) => Ok(PullRequest { machine, state }),
+            Some(state) => Ok(PullRequest {
+                machine,
+                state,
+                kept,
+            }),
             None => Err(refused(format!(
                 "{key} is in {}, no state of the PR table",
-                machine.row().map_or("", |kept| kept.state.as_str())
+                kept.state.as_str()
             ))),
         }
     }
@@ -57,11 +60,11 @@ impl PullRequest {
     }
 
     pub fn kept(&self) -> &Kept {
-        self.machine.row().expect(HAS_A_ROW)
+        &self.kept
     }
 
     pub fn into_kept(self) -> Kept {
-        self.machine.into_row().expect(HAS_A_ROW)
+        self.kept
     }
 
     pub fn id(&self) -> &'static str {

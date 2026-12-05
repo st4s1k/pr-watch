@@ -12,7 +12,10 @@ impl SessionHooks {
         if !slot.is_object() {
             *slot = json!({});
         }
-        slot.as_object_mut().expect("an object")
+        match slot {
+            Value::Object(map) => map,
+            _ => unreachable!(),
+        }
     }
 
     fn names(hook: &Value, scripts: &[&str]) -> bool {
@@ -32,7 +35,9 @@ impl SessionHooks {
         if !entries.is_array() {
             *entries = json!([]);
         }
-        let entries = entries.as_array_mut().expect("an array");
+        let Some(entries) = entries.as_array_mut() else {
+            return;
+        };
         for entry in entries.iter_mut() {
             let Some(mine) = entry["hooks"]
                 .as_array_mut()
@@ -82,7 +87,9 @@ impl SessionHooks {
         if !settings.is_object() {
             *settings = json!({});
         }
-        let root = settings.as_object_mut().expect("an object");
+        let Some(root) = settings.as_object_mut() else {
+            return;
+        };
         let beside = format!("{tools}/board-window/target/release");
         let hooks = Self::object(root, "hooks");
         Self::remove(hooks, "SessionStart", &["mode/watch-check.sh"]);
@@ -191,13 +198,14 @@ impl SessionHooks {
         if !allow.is_array() {
             *allow = json!([]);
         }
-        let allow = allow.as_array_mut().expect("an array");
-        for rule in [
-            format!("Edit({tools}/**)"),
-            format!("Bash({beside}/prw-dev:*)"),
-        ] {
-            if !allow.contains(&json!(rule)) {
-                allow.push(json!(rule));
+        if let Some(allow) = allow.as_array_mut() {
+            for rule in [
+                format!("Edit({tools}/**)"),
+                format!("Bash({beside}/prw-dev:*)"),
+            ] {
+                if !allow.contains(&json!(rule)) {
+                    allow.push(json!(rule));
+                }
             }
         }
     }

@@ -1,10 +1,9 @@
 use crate::error::Error;
-use regex::Regex;
+use lazy_regex::regex;
 use std::collections::HashSet;
 use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
-use std::sync::LazyLock;
 
 pub const ARGS: &str = "";
 pub const HELP: &str = "CHANGELOG.md split once into changelog/<release>.md, one file per release (changelog/<date>.md for the days before the first release), and CHANGELOG.md made the index of that folder.\nRefuses when changelog/ already holds files.";
@@ -19,16 +18,6 @@ release's notes on GitHub, and the dashboard shows it before an update and in \"
 the first release (\"## <date> · <title>\") are in `changelog/<date>.md`, one file per day. Each entry follows the
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.";
-
-static RELEASE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^## (v\d+\.\d+\.\d+) · (\d{4}-\d\d-\d\d)$").expect("a regex"));
-static DATED: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^## (\d{4}-\d\d-\d\d) · (.*)$").expect("a regex"));
-static SHA: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[0-9a-f]{7,40} · ").expect("a regex"));
-static LINE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^- \[([^\]]+)\]\(changelog/([^)]+)\.md\) · (\d{4}-\d\d-\d\d)(?: · (.*))?$")
-        .expect("a regex")
-});
 
 pub struct Entry {
     pub name: String,
@@ -80,7 +69,9 @@ impl Split {
             let section = part.join("\n");
             if part[0].trim_end() == "## Unreleased" && unreleased.is_empty() {
                 unreleased = section;
-            } else if let Some(c) = RELEASE.captures(part[0]) {
+            } else if let Some(c) =
+                regex!(r"^## (v\d+\.\d+\.\d+) · (\d{4}-\d\d-\d\d)$").captures(part[0])
+            {
                 let titles = part
                     .iter()
                     .filter_map(|l| l.strip_prefix("### "))
@@ -96,8 +87,8 @@ impl Split {
                 } else {
                     unsplit.extend(part.iter().map(std::string::ToString::to_string));
                 }
-            } else if let Some(c) = DATED.captures(part[0]) {
-                let title = SHA.replace(&c[2], "").to_string();
+            } else if let Some(c) = regex!(r"^## (\d{4}-\d\d-\d\d) · (.*)$").captures(part[0]) {
+                let title = regex!(r"^[0-9a-f]{7,40} · ").replace(&c[2], "").to_string();
                 match entries.last_mut().filter(|e| e.name == c[1]) {
                     Some(day) => {
                         day.titles.push(title);
@@ -174,7 +165,10 @@ impl Split {
         let index = fs::read_to_string(repo.join("CHANGELOG.md")).unwrap_or_default();
         let (mut out, mut listed) = (vec![], HashSet::new());
         for l in index.lines().filter(|l| l.starts_with("- [")) {
-            let Some(c) = LINE.captures(l) else {
+            let Some(c) = regex!(
+                r"^- \[([^\]]+)\]\(changelog/([^)]+)\.md\) · (\d{4}-\d\d-\d\d)(?: · (.*))?$"
+            )
+            .captures(l) else {
                 out.push(format!(
                     "CHANGELOG.md: a line that links to no changelog/ file: {}",
                     l.chars().take(80).collect::<String>()
@@ -187,11 +181,11 @@ impl Split {
                 Err(_) => out.push(format!("CHANGELOG.md: {name}: no file changelog/{name}.md")),
                 Ok(file) => {
                     let heading = file.lines().next().unwrap_or_default();
-                    let said = RELEASE
+                    let said = regex!(r"^## (v\d+\.\d+\.\d+) · (\d{4}-\d\d-\d\d)$")
                         .captures(heading)
                         .map(|h| (h[1].to_string(), h[2].to_string()))
                         .or_else(|| {
-                            DATED
+                            regex!(r"^## (\d{4}-\d\d-\d\d) · (.*)$")
                                 .captures(heading)
                                 .map(|h| (h[1].to_string(), h[1].to_string()))
                         });

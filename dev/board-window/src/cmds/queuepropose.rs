@@ -6,10 +6,10 @@ use crate::queue::text::text_of;
 use crate::queue::Queue;
 use crate::session::cmd::SessionCmd;
 use crate::session::{Opts, Settings};
+use lazy_regex::regex;
 use regex::Regex;
 use std::fs;
 use std::path::Path;
-use std::sync::LazyLock;
 
 pub const ARGS: &str = "<lane> <id>";
 pub const HELP: &str = "the fold question for an item queue-add just wrote: a short session says whether it folds with queued items that name the same files.";
@@ -27,8 +27,9 @@ struct Same {
 }
 
 fn sharing(w: &mut dyn ProposeWorld, lane: &str, id: &str) -> Vec<Same> {
-    let line = Regex::new(&format!(r"^{}/(\S+) \((.*)\): ", regex::escape(lane)))
-        .expect("a lane's name is plain words");
+    let Ok(line) = Regex::new(&format!(r"^{}/(\S+) \((.*)\): ", regex::escape(lane))) else {
+        return Vec::new();
+    };
     let named: Vec<Same> = w
         .overlap(id)
         .iter()
@@ -62,9 +63,6 @@ folds with) or `ALONE`."
 }
 
 pub fn propose(w: &mut dyn ProposeWorld, lane: &str, id: &str, text: &str) {
-    static FOLD: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(r"^FOLD (S|M|L|XL) ((?:\S+ )+)· (.+)$").expect("a fixed pattern")
-    });
     let same = sharing(w, lane, id);
     if same.is_empty() {
         return;
@@ -75,7 +73,7 @@ pub fn propose(w: &mut dyn ProposeWorld, lane: &str, id: &str, text: &str) {
         .map(|l| l.trim().trim_matches('`'))
         .rfind(|l| l.starts_with("FOLD ") || *l == "ALONE")
         .unwrap_or("");
-    let Some(fold) = FOLD.captures(last) else {
+    let Some(fold) = regex!(r"^FOLD (S|M|L|XL) ((?:\S+ )+)· (.+)$").captures(last) else {
         return w.print("queued alone");
     };
     let ids: Vec<&str> = fold[2].trim().split(' ').collect();

@@ -124,12 +124,13 @@ impl AppIcon {
     }
 
     pub fn window_icon() -> egui::IconData {
-        let rgba =
-            Self::render_rgba(Self::SVG, WINDOW_ICON_SIZE).expect("bundled app icon SVG renders");
-        egui::IconData {
-            rgba,
-            width: WINDOW_ICON_SIZE,
-            height: WINDOW_ICON_SIZE,
+        match Self::render_rgba(Self::SVG, WINDOW_ICON_SIZE) {
+            Ok(rgba) => egui::IconData {
+                rgba,
+                width: WINDOW_ICON_SIZE,
+                height: WINDOW_ICON_SIZE,
+            },
+            Err(_) => egui::IconData::default(),
         }
     }
 

@@ -56,11 +56,12 @@ impl<'a> Checkouts<'a> {
         let clone = self.clone_dir(repo);
         let broken = |why| repo_said(&repo.name, why);
         if !clone.join(".git").exists() {
-            let folder = clone.parent().expect("the clones' folder");
-            fs::create_dir_all(folder).map_err(|why| CheckoutsError::NotMade {
-                folder: folder.to_path_buf(),
-                why,
-            })?;
+            if let Some(folder) = clone.parent() {
+                fs::create_dir_all(folder).map_err(|why| CheckoutsError::NotMade {
+                    folder: folder.to_path_buf(),
+                    why,
+                })?;
+            }
             let _ = fs::remove_dir_all(&clone);
             let target = clone.to_string_lossy().into_owned();
             self.branches.clone_repo(repo, &target).map_err(broken)?;

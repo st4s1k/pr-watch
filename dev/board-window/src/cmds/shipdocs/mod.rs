@@ -6,10 +6,9 @@ use crate::pictures::realwords::Shown;
 use crate::reader::log::PastLog;
 use crate::Error;
 use checks::Refusal;
-use regex::Regex;
+use lazy_regex::regex;
 use std::collections::HashMap;
 use std::path::Path;
-use std::sync::LazyLock;
 
 pub const ARGS: &str = "<worktree> [--changelog FILE]";
 pub const HELP: &str = "a queue item's changelog section applied at push time, in its build folder. Exit 0 when it went; 1 with what it refuses on stderr.";
@@ -26,16 +25,6 @@ minor on Added). For example:
 
 Not allowed: a plain paragraph, a bullet without a tag, a \"#### \" heading. These lines break it:
   ";
-static TAGGED: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^[-*] \*\*(Added|Changed|Fixed)\*\* ").expect("a fixed pattern"));
-static RELEASE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^## (Unreleased|v[0-9]+\.[0-9]+\.[0-9]+)(?-u:\b)").expect("a fixed pattern")
-});
-static UNRELEASED: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^## Unreleased\s*\n+").expect("a fixed pattern"));
-static TITLE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^## (?:[0-9]{4}-[0-9]{2}-[0-9]{2} · )?").expect("a fixed pattern")
-});
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Ran {
@@ -63,12 +52,13 @@ impl ShipDocs {
         let mut release = everywhere;
         for line in PastLog::split_lines(text) {
             if line.starts_with("## ") {
-                release = everywhere || RELEASE.is_match(&line);
+                release = everywhere
+                    || regex!(r"^## (Unreleased|v[0-9]+\.[0-9]+\.[0-9]+)(?-u:\b)").is_match(&line);
             } else if release
                 && !line.trim().is_empty()
                 && !line.starts_with(char::is_whitespace)
                 && !line.starts_with("### ")
-                && !TAGGED.is_match(&line)
+                && !regex!(r"^[-*] \*\*(Added|Changed|Fixed)\*\* ").is_match(&line)
             {
                 found.push(line);
             }
@@ -81,8 +71,8 @@ impl ShipDocs {
             return Err(Error::Refused("CHANGELOG.md has no \"## \" section".into()));
         };
         let (intro, rest) = text.split_at(first + 1);
-        let section = UNRELEASED.replace(section, "");
-        let section = TITLE.replace(&section, "### ");
+        let section = regex!(r"^## Unreleased\s*\n+").replace(section, "");
+        let section = regex!(r"^## (?:[0-9]{4}-[0-9]{2}-[0-9]{2} · )?").replace(&section, "### ");
         let rest = rest.strip_prefix("## Unreleased\n").unwrap_or(rest);
         let rest = rest.strip_prefix('\n').unwrap_or(rest);
         Ok(format!("{intro}## Unreleased\n\n{section}\n\n{rest}"))

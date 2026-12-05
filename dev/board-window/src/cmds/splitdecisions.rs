@@ -1,12 +1,9 @@
 use crate::error::Error;
-use regex::Regex;
+use lazy_regex::regex;
 use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::io::BufRead;
-use std::io::BufReader;
 use std::path::Path;
-use std::process::{Command, Stdio};
-use std::sync::LazyLock;
+use std::process::Command;
 
 pub const ARGS: &str = "";
 pub const HELP: &str = "DECISIONS.md split once into decisions/<name>.md, one file per decision, and DECISIONS.md made the index of that folder.\nRefuses when decisions/ already holds files.";
@@ -30,15 +27,6 @@ goes into the decision's file. When a Then changes the rule, its title is rewrit
 this list, in the same commit, and the old wording stays in the body as `Was: …`. A rule gone entirely moves its line to
 `## Retired`, keeps its title as **(Retired <date>) …**, sets `state: retired` and says what replaced it. The name stays.
 A check (`prw-dev run check`) fails on a line with no file, a file with no line, or two titles that differ.";
-
-static DATE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\d{4}-\d\d-\d\d").expect("a regex"));
-static TITLE_DATE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"\((\d{4}-\d\d-\d\d)\)").expect("a regex"));
-static NAME_DATE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"\((?:Retired )?\d{4}-\d\d-\d\d\)").expect("a regex"));
-static LINE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^- \*\*\[(.+)\]\(decisions/([^/)]+)\.md\)\*\*").expect("a regex")
-});
 
 pub struct Entry {
     pub title: String,
@@ -69,7 +57,9 @@ impl Entry {
 
     fn slug_of(title: &str) -> String {
         let plain = title.replace(['\'', '’'], "");
-        let plain = NAME_DATE.replace_all(&plain, "").to_lowercase();
+        let plain = regex!(r"\((?:Retired )?\d{4}-\d\d-\d\d\)")
+            .replace_all(&plain, "")
+            .to_lowercase();
         let words: Vec<String> = plain
             .split(|c: char| !c.is_ascii_alphanumeric())
             .filter(|w| !w.is_empty())
@@ -91,10 +81,13 @@ impl Entry {
     }
 
     fn date_of(title: &str, text: &str) -> Option<String> {
-        if let Some(c) = TITLE_DATE.captures(title) {
+        if let Some(c) = regex!(r"\((\d{4}-\d\d-\d\d)\)").captures(title) {
             return Some(c[1].to_string());
         }
-        DATE.find_iter(text).map(|m| m.as_str().to_string()).min()
+        regex!(r"\d{4}-\d\d-\d\d")
+            .find_iter(text)
+            .map(|m| m.as_str().to_string())
+            .min()
     }
 }
 
@@ -182,7 +175,7 @@ impl Split {
         if want.is_empty() {
             return Ok(());
         }
-        let mut log = Command::new("git")
+        let out = Command::new("git")
             .arg("-C")
             .arg(repo)
             .args([
@@ -194,14 +187,10 @@ impl Split {
                 "--",
                 "DECISIONS.md",
             ])
-            .stdout(Stdio::piped())
-            .spawn()?;
-        let (mut day, out) = (
-            String::new(),
-            BufReader::new(log.stdout.take().expect("a piped stdout")),
-        );
-        for l in out.split(b'\n') {
-            let l = String::from_utf8_lossy(&l?).into_owned();
+            .output()?;
+        let mut day = String::new();
+        for l in out.stdout.split(|b| *b == b'\n') {
+            let l = String::from_utf8_lossy(l);
             if let Some(d) = l.strip_prefix("DAY ") {
                 day = d.to_string();
             } else if let Some(added) = l.strip_prefix("+") {
@@ -213,7 +202,6 @@ impl Split {
                 }
             }
         }
-        log.wait()?;
         for e in self.entries.iter_mut().filter(|e| e.date.is_empty()) {
             e.date = want[&e.key].clone();
         }
@@ -288,7 +276,8 @@ impl Split {
         let index = fs::read_to_string(repo.join("DECISIONS.md")).unwrap_or_default();
         let (mut out, mut listed) = (vec![], HashSet::new());
         for l in index.lines().filter(|l| l.starts_with("- **")) {
-            let Some(c) = LINE.captures(l) else {
+            let Some(c) = regex!(r"^- \*\*\[(.+)\]\(decisions/([^/)]+)\.md\)\*\*").captures(l)
+            else {
                 out.push(format!(
                     "DECISIONS.md: a line that links to no decisions/ file: {}",
                     l.chars().take(80).collect::<String>()

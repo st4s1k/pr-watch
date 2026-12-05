@@ -93,8 +93,10 @@ pub fn with_lock<T>(lock: &Path, f: impl FnOnce() -> T) -> Result<T, Error> {
 pub fn pretty(value: &Value) -> String {
     let mut out = Vec::new();
     let mut ser = Serializer::with_formatter(&mut out, PrettyFormatter::with_indent(b" "));
-    value.serialize(&mut ser).expect("a JSON value writes");
-    String::from_utf8(out).expect("JSON is text")
+    if value.serialize(&mut ser).is_err() {
+        return String::new();
+    }
+    String::from_utf8(out).unwrap_or_default()
 }
 
 pub fn put(path: &Path, tmp: &Path, text: &str) -> Result<(), Error> {

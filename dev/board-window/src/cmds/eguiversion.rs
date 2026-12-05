@@ -1,6 +1,6 @@
 use crate::error::Error;
 use crate::program::PROGRAM;
-use regex::Regex;
+use lazy_regex::regex;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::fs;
@@ -15,7 +15,7 @@ pub struct EguiVersion;
 
 impl EguiVersion {
     fn minor(version: &str) -> Option<String> {
-        let m = Regex::new(r"^\D*(\d+)\.(\d+)").ok()?.captures(version)?;
+        let m = regex!(r"^\D*(\d+)\.(\d+)").captures(version)?;
         Some(format!("{}.{}", &m[1], &m[2]))
     }
 
@@ -87,12 +87,10 @@ impl EguiVersion {
         ) else {
             return BTreeMap::new();
         };
-        let lock =
-            Regex::new(r#"name = "([\w-]+)"\nversion = "([^"]+)""#).expect("a fixed pattern");
-        let toml = Regex::new(
-            r#"(?m)^[ \t]*([\w-]+)[ \t]*=[ \t]*(?:"([^"]+)"|\{[^}]*version[ \t]*=[ \t]*"([^"]+)")"#,
-        )
-        .expect("a fixed pattern");
+        let lock = regex!(r#"name = "([\w-]+)"\nversion = "([^"]+)""#);
+        let toml = regex!(
+            r#"(?m)^[ \t]*([\w-]+)[ \t]*=[ \t]*(?:"([^"]+)"|\{[^}]*version[ \t]*=[ \t]*"([^"]+)")"#
+        );
         let mut found: BTreeMap<String, Vec<String>> = BTreeMap::new();
         for rel in files.lines().filter(|l| !l.is_empty()) {
             let file = Path::new(top.trim()).join(rel);

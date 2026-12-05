@@ -65,7 +65,6 @@ impl<'a> Mine<'a> {
             kind: Kind::Mine,
             repo,
             pr: "",
-            author: "",
             ticket: key,
             folder: None,
             input: "",

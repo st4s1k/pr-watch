@@ -10,101 +10,65 @@ use crate::session::Kind;
 use crate::statedir::StateDir;
 
 #[test]
-fn rule_specificity_and_tie_breaking_pick_repo_then_author_then_session() {
+fn provider_rule_matches_session_kind_and_leaves_other_kinds_on_default() {
     let settings = Settings::from(json!({
         "sessions": {
             "cli": "claude",
             "provider_rules": [
-                {"repo": "any", "author": "any", "session": "review", "cli": "agy", "model": "gemini-4-carbon"},
-                {"repo": "any", "author": "alice", "session": "any", "cli": "agy", "model": "gemini-4-hydrogen"},
-                {"repo": "orders", "author": "any", "session": "any", "cli": "agy", "model": "gemini-4-neon"},
+                {"session": "review", "cli": "agy", "model": "gemini-4-neon", "effort": "high"}
             ]
         }
     }));
-    let repo_wins = Pick::resolve(&settings, "orders", "alice", Kind::Review, &|_| true);
-    assert_eq!(repo_wins.cli, Cli::Agy);
-    assert_eq!(repo_wins.model, "gemini-4-neon");
+    let review = Pick::resolve(&settings, Kind::Review, &|_| true);
+    assert_eq!(review.cli, Cli::Agy);
+    assert_eq!(review.model, "gemini-4-neon");
+    assert_eq!(review.effort, "high");
+    assert_eq!(
+        review.why,
+        "Antigravity · gemini-4-neon, by a rule for Review"
+    );
 
-    let author_wins = Pick::resolve(&settings, "billing", "alice", Kind::Review, &|_| true);
-    assert_eq!(author_wins.cli, Cli::Agy);
-    assert_eq!(author_wins.model, "gemini-4-hydrogen");
+    let fix = Pick::resolve(&settings, Kind::Fix, &|_| true);
+    assert_eq!(fix.cli, Cli::Claude);
+    assert_eq!(fix.model, "");
+    assert_eq!(fix.effort, "");
+    assert_eq!(fix.why, "");
 
-    let session_wins = Pick::resolve(&settings, "billing", "bob", Kind::Review, &|_| true);
-    assert_eq!(session_wins.cli, Cli::Agy);
-    assert_eq!(session_wins.model, "gemini-4-carbon");
-}
-
-#[test]
-fn more_specific_rule_beats_less_specific_rule() {
-    let settings = Settings::from(json!({
+    let legacy = Settings::from(json!({
         "sessions": {
             "cli": "claude",
             "provider_rules": [
-                {"repo": "orders", "author": "any", "session": "any", "cli": "claude", "model": "opus"},
-                {"repo": "any", "author": "alice", "session": "review", "cli": "agy", "model": "gemini-4-neon", "effort": "high"},
+                {"repo": "orders", "author": "alice", "session": "any", "cli": "agy"},
+                {"repo": "orders", "author": "alice", "session": "build", "cli": "agy", "model": "gemini-4-neon"}
             ]
         }
     }));
-    let picked = Pick::resolve(&settings, "orders", "alice", Kind::Review, &|_| true);
-    assert_eq!(picked.cli, Cli::Agy);
-    assert_eq!(picked.model, "gemini-4-neon");
-    assert_eq!(picked.effort, "high");
+    let review_legacy = Pick::resolve(&legacy, Kind::Review, &|_| true);
+    assert_eq!(review_legacy.cli, Cli::Claude);
+    let build_legacy = Pick::resolve(&legacy, Kind::Build, &|_| true);
+    assert_eq!(build_legacy.cli, Cli::Agy);
+    assert_eq!(build_legacy.model, "gemini-4-neon");
 }
 
 #[test]
-fn author_rule_matches_named_group_and_reviewer_group() {
-    let settings = Settings::from(json!({
-        "groups": {
-            "team-ops": ["alice", "bob"],
-            "core-reviewers": ["carol"]
-        },
-        "repos": [
-            {"repo": "acme/orders", "name": "orders", "reviewer_group": "core-reviewers"}
-        ],
-        "sessions": {
-            "cli": "claude",
-            "provider_rules": [
-                {"repo": "any", "author": "team-ops", "session": "any", "cli": "agy", "model": "gemini-4-neon"},
-                {"repo": "any", "author": "core-reviewers", "session": "review", "cli": "agy", "model": "gemini-4-carbon"}
-            ]
-        }
-    }));
-    let ops = Pick::resolve(&settings, "billing", "alice", Kind::Fix, &|_| true);
-    assert_eq!(ops.cli, Cli::Agy);
-    assert_eq!(ops.model, "gemini-4-neon");
-
-    let reviewer = Pick::resolve(&settings, "orders", "carol", Kind::Review, &|_| true);
-    assert_eq!(reviewer.cli, Cli::Agy);
-    assert_eq!(reviewer.model, "gemini-4-carbon");
-
-    let other = Pick::resolve(&settings, "billing", "dave", Kind::Review, &|_| true);
-    assert_eq!(other.cli, Cli::Claude);
-}
-
-#[test]
-fn all_any_and_duplicate_rules_are_refused() {
-    let all_any = vec![ProviderRule {
-        repo: "any".into(),
-        author: "any".into(),
-        session: "any".into(),
-        cli: "agy".into(),
-        ..ProviderRule::default()
-    }];
-    let err = ProviderRule::validate(&all_any).unwrap_err();
-    assert_eq!(err.0, 0);
-    assert!(err.1.contains("default"));
+fn provider_rule_validation_rejects_unknown_mine_and_duplicate_kinds() {
+    for bad in ["", "any", "mine", "bogus"] {
+        let rules = vec![ProviderRule {
+            session: bad.into(),
+            cli: "agy".into(),
+            ..ProviderRule::default()
+        }];
+        let err = ProviderRule::validate(&rules).unwrap_err();
+        assert_eq!(err.0, 0, "bad session {bad}");
+    }
 
     let dup = vec![
         ProviderRule {
-            repo: "orders".into(),
-            author: "any".into(),
             session: "review".into(),
             cli: "agy".into(),
             ..ProviderRule::default()
         },
         ProviderRule {
-            repo: "ORDERS".into(),
-            author: String::new(),
             session: "Review".into(),
             cli: "claude".into(),
             ..ProviderRule::default()
@@ -113,6 +77,41 @@ fn all_any_and_duplicate_rules_are_refused() {
     let err = ProviderRule::validate(&dup).unwrap_err();
     assert_eq!(err.0, 0);
     assert!(err.1.contains("already exists"));
+
+    assert_eq!(Kind::STARTED.len(), 9);
+    assert!(!Kind::STARTED.contains(&Kind::Mine));
+
+    let review_rule = ProviderRule {
+        session: "review".into(),
+        cli: "agy".into(),
+        ..ProviderRule::default()
+    };
+    let build_rule = ProviderRule {
+        session: "build".into(),
+        cli: "agy".into(),
+        ..ProviderRule::default()
+    };
+    let rules = [review_rule, build_rule];
+    let available = ProviderRule::available_kinds(&rules);
+    assert!(!available.contains(&Kind::Review));
+    assert!(!available.contains(&Kind::Build));
+    assert!(!available.contains(&Kind::Mine));
+    for expected in [
+        Kind::Fix,
+        Kind::Conflict,
+        Kind::Check,
+        Kind::Plan,
+        Kind::Local,
+        Kind::Chat,
+        Kind::Watch,
+    ] {
+        assert!(available.contains(&expected), "missing {expected:?}");
+    }
+
+    let choices = ProviderRule::choices_for(&rules, 0);
+    assert!(choices.contains(&Kind::Review));
+    assert!(!choices.contains(&Kind::Build));
+    assert!(!choices.contains(&Kind::Mine));
 }
 
 #[test]
@@ -130,13 +129,11 @@ fn default_picks_first_signed_in_provider_and_falls_back_when_rule_signed_out() 
         "sessions": {
             "cli": "claude",
             "provider_rules": [
-                {"repo": "any", "author": "any", "session": "build", "cli": "agy", "model": "gemini-pro-orchestrator-neon"}
+                {"session": "build", "cli": "agy", "model": "gemini-pro-orchestrator-neon"}
             ]
         }
     }));
-    let fallback = Pick::resolve(&with_rule, "orders", "", Kind::Build, &|cli| {
-        cli == Cli::Claude
-    });
+    let fallback = Pick::resolve(&with_rule, Kind::Build, &|cli| cli == Cli::Claude);
     assert_eq!(fallback.cli, Cli::Claude);
     assert_eq!(fallback.model, "");
     assert!(fallback.why.contains("Antigravity is signed out"));

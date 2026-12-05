@@ -220,7 +220,6 @@ impl Work {
             kind: Kind::Plan,
             repo: &self.repo,
             pr: "",
-            author: "",
             ticket: key,
             folder: Some(self.folder.clone())
                 .filter(|folder| !folder.is_empty())
@@ -258,7 +257,6 @@ impl Work {
             kind: Kind::Local,
             repo: &self.repo,
             pr: "",
-            author: "",
             ticket: key,
             folder: Some(folder),
             input: &input,

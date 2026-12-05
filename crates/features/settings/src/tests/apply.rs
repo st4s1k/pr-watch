@@ -274,17 +274,19 @@ fn provider_rules_save_as_json_array_and_reject_invalid_rules() {
     assert_eq!(done["ok"], json!(true), "{done}");
     let kept = &saved(&state_dir)["sessions"]["provider_rules"];
     assert!(kept.is_array(), "{kept}");
+    assert!(kept[0].get("repo").is_none(), "{kept}");
+    assert!(kept[0].get("author").is_none(), "{kept}");
     let rules = prw_core::cli::providerrule::ProviderRule::list(&prw_core::config::Settings::of(
         &state_dir,
     ));
     assert_eq!(rules.len(), 1);
-    assert_eq!(rules[0].repo, "orders");
+    assert_eq!(rules[0].session, "review");
     assert_eq!(rules[0].cli, "agy");
 
     let as_array = set_part(
         &state_dir,
         key,
-        &json!([{"repo": "any", "author": "any", "session": "build", "cli": "claude", "model": "", "effort": ""}]),
+        &json!([{"session": "build", "cli": "claude", "model": "", "effort": ""}]),
     );
     assert_eq!(as_array["ok"], json!(true), "{as_array}");
     let rules = prw_core::cli::providerrule::ProviderRule::list(&prw_core::config::Settings::of(
@@ -293,20 +295,25 @@ fn provider_rules_save_as_json_array_and_reject_invalid_rules() {
     assert_eq!(rules.len(), 1);
     assert_eq!(rules[0].session, "build");
 
-    let all_any = set_part(
+    let any_kind = set_part(
         &state_dir,
         key,
-        &json!(
-            r#"[{"repo":"any","author":"any","session":"any","cli":"agy","model":"","effort":""}]"#
-        ),
+        &json!(r#"[{"session":"any","cli":"agy","model":"","effort":""}]"#),
     );
-    assert_eq!(all_any["ok"], json!(false), "{all_any}");
+    assert_eq!(any_kind["ok"], json!(false), "{any_kind}");
+
+    let mine_kind = set_part(
+        &state_dir,
+        key,
+        &json!(r#"[{"session":"mine","cli":"agy","model":"","effort":""}]"#),
+    );
+    assert_eq!(mine_kind["ok"], json!(false), "{mine_kind}");
 
     let dup = set_part(
         &state_dir,
         key,
         &json!(
-            r#"[{"repo":"orders","author":"any","session":"any","cli":"agy","model":"","effort":""},{"repo":"orders","author":"any","session":"any","cli":"claude","model":"","effort":""}]"#
+            r#"[{"session":"review","cli":"agy","model":"","effort":""},{"session":"Review","cli":"claude","model":"","effort":""}]"#
         ),
     );
     assert_eq!(dup["ok"], json!(false), "{dup}");

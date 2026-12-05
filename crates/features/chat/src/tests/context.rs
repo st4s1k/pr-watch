@@ -368,10 +368,10 @@ fn the_chat_prompt_uses_only_signed_in_provider_when_cli_is_unset() {
 }
 
 #[test]
-fn the_chat_prompt_follows_a_repo_scoped_provider_rule() {
+fn the_chat_prompt_follows_a_chat_provider_rule() {
     use std::os::unix::fs::PermissionsExt;
 
-    let dir = std::env::temp_dir().join(format!("prw-chat-repo-rule-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("prw-chat-kind-rule-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let bin = dir.join("bin");
     let state_path = dir.join("state");
@@ -393,13 +393,18 @@ fn the_chat_prompt_follows_a_repo_scoped_provider_rule() {
     let state_dir = StateDir::new(&state_path);
     std::fs::write(
         state_dir.config(),
-        r#"{"sessions":{"cli":"claude","provider_rules":[{"repo":"orders","author":"any","session":"chat","cli":"agy","model":"","effort":""}]}}"#,
+        r#"{"sessions":{"cli":"claude","provider_rules":[{"session":"chat","cli":"agy","model":"","effort":""}]}}"#,
     )
     .unwrap();
-    let orders_chat = chat_with(serde_json::json!({"repo": "orders"}));
-    let other_chat = chat_with(serde_json::json!({"repo": "payments"}));
-    let orders_text = Context::of(&state_dir, &orders_chat).text("", "", &[]);
-    let other_text = Context::of(&state_dir, &other_chat).text("", "", &[]);
+    let chat = chat_with(serde_json::json!({"repo": "orders"}));
+    let agy_text = Context::of(&state_dir, &chat).text("", "", &[]);
+
+    std::fs::write(
+        state_dir.config(),
+        r#"{"sessions":{"cli":"claude","provider_rules":[{"session":"review","cli":"agy","model":"","effort":""}]}}"#,
+    )
+    .unwrap();
+    let claude_text = Context::of(&state_dir, &chat).text("", "", &[]);
 
     match prev_path {
         Some(v) => std::env::set_var("PATH", v),
@@ -413,11 +418,11 @@ fn the_chat_prompt_follows_a_repo_scoped_provider_rule() {
     let _ = std::fs::remove_dir_all(&dir);
 
     assert!(
-        orders_text.contains("your user's own Antigravity session here"),
-        "{orders_text}"
+        agy_text.contains("your user's own Antigravity session here"),
+        "{agy_text}"
     );
     assert!(
-        other_text.contains("your user's own Claude Code session here"),
-        "{other_text}"
+        claude_text.contains("your user's own Claude Code session here"),
+        "{claude_text}"
     );
 }

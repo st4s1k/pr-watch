@@ -148,7 +148,6 @@ impl Judge<'_> {
             kind: Kind::Watch,
             repo: "",
             pr: "",
-            author: "",
             ticket: id,
             folder: None,
             input: text,

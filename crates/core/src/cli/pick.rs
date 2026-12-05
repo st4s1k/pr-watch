@@ -14,36 +14,19 @@ pub struct Pick {
 }
 
 impl Pick {
-    pub fn of(settings: &Settings, repo: &str, author: &str, kind: Kind) -> Pick {
-        Self::resolve(settings, repo, author, kind, &|_| true)
+    pub fn of(settings: &Settings, kind: Kind) -> Pick {
+        Self::resolve(settings, kind, &|_| true)
     }
 
-    pub fn for_state(
-        state_dir: &StateDir,
-        settings: &Settings,
-        repo: &str,
-        author: &str,
-        kind: Kind,
-    ) -> Pick {
+    pub fn for_state(state_dir: &StateDir, settings: &Settings, kind: Kind) -> Pick {
         let net = ClaudeNet::new(state_dir);
-        Self::resolve(settings, repo, author, kind, &|cli| {
-            net.login_state_for(cli).is_none()
-        })
+        Self::resolve(settings, kind, &|cli| net.login_state_for(cli).is_none())
     }
 
-    pub fn resolve(
-        settings: &Settings,
-        repo: &str,
-        author: &str,
-        kind: Kind,
-        signed_in: &dyn Fn(Cli) -> bool,
-    ) -> Pick {
+    pub fn resolve(settings: &Settings, kind: Kind, signed_in: &dyn Fn(Cli) -> bool) -> Pick {
         let default_cli = Cli::default_for(settings, signed_in);
         let rules = ProviderRule::list(settings);
-        let best = rules
-            .into_iter()
-            .filter(|rule| !rule.all_any() && rule.matches(settings, repo, author, kind))
-            .max_by_key(ProviderRule::specificity);
+        let best = rules.into_iter().find(|rule| rule.matches(kind));
         let Some(rule) = best else {
             return Pick {
                 cli: default_cli,

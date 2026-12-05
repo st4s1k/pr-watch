@@ -699,38 +699,76 @@ fn ai_provider_renders_rules_above_skill_switches() {
 }
 
 #[test]
-fn provider_rules_save_text_on_blur_and_show_model_names() {
+fn provider_rules_show_kind_and_model_and_add_rule_omits_used_kinds() {
     let (prw, seen) = Watching::new();
     let mut harness = settings_window("tools-ai-rules-edit.json", Section::Claude, prw);
     harness.state_mut().state.settings.accounts = Some(accounts_with(true, true));
     harness.state_mut().state.settings.drafts.insert(
         "sessions.provider_rules".into(),
-        r#"[{"repo":"any","author":"any","session":"build","cli":"agy","model":"gemini-pro-orchestrator-neon","effort":""}]"#.into(),
+        r#"[{"session":"build","cli":"agy","model":"gemini-pro-orchestrator-neon","effort":""}]"#
+            .into(),
     );
     harness.run_steps(4);
+    let session_box = harness.get_by_role_and_label(Role::ComboBox, "rule_session_0");
+    assert_eq!(
+        session_box.accesskit_node().value().as_deref(),
+        Some("Build"),
+        "session dropdown must display capitalized kind label"
+    );
     let model_box = harness.get_by_role_and_label(Role::ComboBox, "rule_model_0");
     assert_eq!(
         model_box.accesskit_node().value().as_deref(),
         Some("Orchestrator (Neon)"),
         "model dropdown must display human model name"
     );
-    seen.lock().unwrap().settings.clear();
-    let repo_field = harness.get_by_role_and_label(Role::TextInput, "Repo of rule 1");
-    repo_field.click();
-    harness.run_steps(2);
-    harness
-        .get_by_role_and_label(Role::TextInput, "Repo of rule 1")
-        .type_text("orders");
-    harness.run_steps(2);
     assert!(
-        seen.lock().unwrap().settings.is_empty(),
-        "typing must not save on every keystroke: {:?}",
-        seen.lock().unwrap().settings
+        harness
+            .query_by_role_and_label(Role::TextInput, "Repo of rule 1")
+            .is_none(),
+        "Repo input must not be shown"
     );
-    harness.key_press(Key::Enter);
+
+    harness.state_mut().state.settings.drafts.insert(
+        "sessions.provider_rules".into(),
+        r#"[{"session":"review","cli":"agy","model":"","effort":""}]"#.into(),
+    );
+    harness.run_steps(4);
+    seen.lock().unwrap().settings.clear();
+    harness
+        .get_by_role_and_label(Role::ComboBox, "+ Add rule")
+        .scroll_to_me();
+    harness.run_steps(4);
+    harness
+        .get_by_role_and_label(Role::ComboBox, "+ Add rule")
+        .click();
+    harness.run_steps(4);
+    assert!(
+        harness.query_by_label("Review").is_none(),
+        "+ Add rule must omit kinds that already have a rule"
+    );
+    harness.get_by_label("Fix").click();
     harness.run_steps(4);
     let saved = seen.lock().unwrap().settings.clone();
-    assert_eq!(saved.len(), 1, "blur/Enter must save once: {saved:?}");
+    assert_eq!(saved.len(), 1, "picking a kind must save once: {saved:?}");
     assert_eq!(saved[0].0, "sessions.provider_rules");
-    assert!(saved[0].1.contains("\"repo\":\"orders\""), "{saved:?}");
+    let rules: Vec<prw_core::cli::providerrule::ProviderRule> =
+        serde_json::from_str(&saved[0].1).unwrap();
+    let kinds: Vec<&str> = rules.iter().map(|rule| rule.session.as_str()).collect();
+    assert_eq!(kinds, ["review", "fix"]);
+
+    let all_nine: Vec<Value> = prw_core::session::Kind::STARTED
+        .iter()
+        .map(|kind| json!({"session": kind.word(), "cli": "agy", "model": "", "effort": ""}))
+        .collect();
+    harness.state_mut().state.settings.drafts.insert(
+        "sessions.provider_rules".into(),
+        serde_json::to_string(&all_nine).unwrap(),
+    );
+    harness.run_steps(4);
+    assert!(
+        harness
+            .query_by_role_and_label(Role::ComboBox, "+ Add rule")
+            .is_none(),
+        "+ Add rule must hide once all nine kinds have rules"
+    );
 }

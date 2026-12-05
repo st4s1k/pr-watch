@@ -145,7 +145,7 @@ impl<'a> Launcher<'a> {
         self.end().reap(&mut conn)?;
         SessionFolder::sweep(state_dir, &conn);
         let settings = Settings::of(state_dir);
-        let pick = Pick::for_state(state_dir, &settings, job.repo, job.author, job.kind);
+        let pick = Pick::for_state(state_dir, &settings, job.kind);
         let pick = if let (Some(claude), Some(notifier)) = (self.claude, self.notifier) {
             Handover::before_start(
                 &mut conn,
@@ -248,12 +248,7 @@ impl<'a> Launcher<'a> {
         let (model, effort) = if !session.cli_model.is_empty() || !session.cli_effort.is_empty() {
             (session.cli_model.clone(), session.cli_effort.clone())
         } else {
-            let resolved = Pick::of(
-                &Settings::of(self.state_dir),
-                session.repo(),
-                "",
-                session.kind,
-            );
+            let resolved = Pick::of(&Settings::of(self.state_dir), session.kind);
             if resolved.cli == session.cli {
                 (resolved.model, resolved.effort)
             } else {
@@ -335,7 +330,6 @@ impl<'a> Launcher<'a> {
             kind: session.kind,
             repo: session.repo(),
             pr,
-            author: "",
             ticket: &session.key,
             folder: Some(session.folder.clone())
                 .filter(|folder| !folder.is_empty())

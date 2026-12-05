@@ -199,8 +199,6 @@ impl PassWords<'_> {
                             prw_core::cli::pick::Pick::for_state(
                                 state_dir,
                                 &prw_core::config::Settings::of(state_dir),
-                                repo,
-                                "",
                                 prw_core::session::Kind::Review,
                             )
                             .cli

@@ -363,9 +363,11 @@ fn provider_rules_load_from_saved_config_into_section_view() {
         .flat_map(|row| row["parts"].as_array().into_iter().flatten())
         .find(|part| part["key"] == json!("sessions.provider_rules"))
         .expect("sessions.provider_rules part in claude section");
-    let parsed: Vec<prw_core::cli::providerrule::ProviderRule> =
-        serde_json::from_str(part["value"].as_str().unwrap()).unwrap();
+    let raw = part["value"].as_str().unwrap();
+    assert!(!raw.contains("\"repo\""), "{raw}");
+    assert!(!raw.contains("\"author\""), "{raw}");
+    let parsed: Vec<prw_core::cli::providerrule::ProviderRule> = serde_json::from_str(raw).unwrap();
     assert_eq!(parsed.len(), 1);
-    assert_eq!(parsed[0].repo, "orders");
+    assert_eq!(parsed[0].session, "review");
     assert_eq!(parsed[0].cli, "agy");
 }

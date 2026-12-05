@@ -15,7 +15,9 @@ no line, or a file whose first heading differs from its line.
 
 - **Added** Pick Claude Code or Antigravity in **Settings › AI provider** (`Sessions run on`).
   When only one provider is signed in, PR Watch picks it automatically.
-- **Added** Provider rules in **Settings › AI provider** pick the provider, model and effort per repo, author or group, and session kind.
+- **Added** Provider rules in **Settings › AI provider** pick the provider, model and effort by session kind.
+  Each started kind has at most one rule.
+  `+ Add rule` lists only kinds with no rule, and those kinds run on the default.
   A rule whose provider is signed out falls back to the default and shows why on the card.
 - **Added** Usage fallback (`When usage runs out, go on with the other provider`) starts new sessions on the other signed-in provider.
   A running session that hits a usage limit hands over to a new session on the other provider.

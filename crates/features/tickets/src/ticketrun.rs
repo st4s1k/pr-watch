@@ -319,8 +319,6 @@ impl TicketRun<'_> {
             prw_core::cli::pick::Pick::for_state(
                 state_dir,
                 &prw_core::config::Settings::of(state_dir),
-                session.repo(),
-                "",
                 Kind::Build,
             )
             .cli
@@ -356,7 +354,6 @@ impl TicketRun<'_> {
             kind: Kind::Build,
             repo: plan.repo(),
             pr: "",
-            author: "",
             ticket: &plan.key,
             folder: Some(plan.folder.clone())
                 .filter(|folder| !folder.is_empty())

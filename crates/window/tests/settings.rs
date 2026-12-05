@@ -1060,7 +1060,7 @@ fn ai_provider_hides_default_and_fallback_when_one_provider_signs_out_even_with_
     h.run_steps(4);
     h.state_mut().state.settings.fields.patch(
         "sessions.provider_rules",
-        r#"[{"repo":"orders","author":"any","session":"review","cli":"agy","model":"","effort":""}]"#,
+        r#"[{"session":"review","cli":"agy","model":"","effort":""}]"#,
     );
     h.get_by_role_and_label(egui::Role::Button, "AI provider")
         .click();

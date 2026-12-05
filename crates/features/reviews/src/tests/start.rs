@@ -214,7 +214,7 @@ mod parts {
     }
 
     #[test]
-    fn holds_for_pr_checks_plan_limit_for_only_signed_in_provider() {
+    fn holds_for_checks_plan_limit_for_only_signed_in_provider() {
         use std::os::unix::fs::PermissionsExt;
 
         let mut w = World::new("agy-only-hold");
@@ -244,7 +244,7 @@ mod parts {
         let holds = w.ctx(|state_dir, sessions, programs, ctx| {
             let rules = Rules::read(state_dir);
             Start::of(state_dir, sessions, programs, &link, &notifier)
-                .holds_for_pr(ctx, &rules, &Entry::default(), "orders", "alice")
+                .holds_for(ctx, &rules, &Entry::default())
                 .unwrap()
         });
 
@@ -266,8 +266,7 @@ mod parts {
     }
 
     #[test]
-    fn holds_for_pr_puts_plan_hold_when_agy_5h_bucket_is_zero_and_blocks_fallback_to_exhausted_agy()
-    {
+    fn holds_for_puts_plan_hold_when_agy_5h_bucket_is_zero_and_blocks_fallback_to_exhausted_agy() {
         use std::os::unix::fs::PermissionsExt;
 
         let mut w = World::new("agy-5h-zero-hold");
@@ -306,7 +305,7 @@ mod parts {
         let agy_holds = w.ctx(|state_dir, sessions, programs, ctx| {
             let rules = Rules::read(state_dir);
             Start::of(state_dir, sessions, programs, &link, &notifier)
-                .holds_for_pr(ctx, &rules, &Entry::default(), "orders", "alice")
+                .holds_for(ctx, &rules, &Entry::default())
                 .unwrap()
         });
 
@@ -328,7 +327,7 @@ mod parts {
         let claude_holds = w.ctx(|state_dir, sessions, programs, ctx| {
             let rules = Rules::read(state_dir);
             Start::of(state_dir, sessions, programs, &link, &notifier)
-                .holds_for_pr(ctx, &rules, &Entry::default(), "orders", "alice")
+                .holds_for(ctx, &rules, &Entry::default())
                 .unwrap()
         });
 

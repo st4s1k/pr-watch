@@ -29,6 +29,33 @@ impl Kind {
         Kind::Mine,
     ];
 
+    pub const STARTED: [Kind; 9] = [
+        Kind::Review,
+        Kind::Fix,
+        Kind::Conflict,
+        Kind::Check,
+        Kind::Plan,
+        Kind::Build,
+        Kind::Local,
+        Kind::Chat,
+        Kind::Watch,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Kind::Review => "Review",
+            Kind::Fix => "Fix",
+            Kind::Conflict => "Conflict",
+            Kind::Check => "Check",
+            Kind::Plan => "Plan",
+            Kind::Build => "Build",
+            Kind::Local => "Local",
+            Kind::Chat => "Chat",
+            Kind::Watch => "Watch",
+            Kind::Mine => "Mine",
+        }
+    }
+
     pub fn word(self) -> &'static str {
         match self {
             Kind::Review => "review",

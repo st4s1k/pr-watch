@@ -27,6 +27,7 @@ const STAMP: &str = "sweep.timestamp";
 const HOUR: u64 = 3600;
 const IDLE: u64 = 24 * HOUR;
 const LOW_GB: f64 = 30.0;
+pub const BUILDS_LOW_GB: f64 = 10.0;
 const GB: u64 = 1_000_000_000;
 const GONE: &str = ".gone";
 const SKIP_SAID: &str = "state/builds-skip-said.at";
@@ -160,7 +161,9 @@ impl TargetSweep {
             for f in &Disk::fingerprints(&target) {
                 Disk::unread(f);
             }
-            Self::sweep(&program, "--stamp", &target, &target)?;
+            if let Err(why) = Self::sweep(&program, "--stamp", &target, &target) {
+                say(tools, &format!("target-sweep: {why}"));
+            }
         }
         Ok(String::new())
     }
@@ -278,12 +281,7 @@ impl TargetSweep {
         let wanted = want.exists();
         if !w.builds_mounted() {
             let _ = fs::remove_file(&want);
-            let line = if !w.builds_image_exists() {
-                format!(
-                    "builds disk: not attached: no image at {}",
-                    w.builds_image().display()
-                )
-            } else {
+            let line = if w.builds_image_exists() {
                 match w.attach_builds() {
                     Ok(_) => format!(
                         "builds disk: attached again, it was detached (image {:.0} GB)",
@@ -291,6 +289,11 @@ impl TargetSweep {
                     ),
                     Err(e) => format!("builds disk: not attached: {e}"),
                 }
+            } else {
+                format!(
+                    "builds disk: not attached: no image at {}",
+                    w.builds_image().display()
+                )
             };
             return Self::skipped(w, tools, line);
         }
@@ -442,12 +445,16 @@ impl TargetSweep {
     pub fn net_at(w: &dyn World, tools: &Path, places: &[PathBuf]) -> String {
         let now = w.now();
         let free = places.first().map_or(100.0, |p| w.free_gb(p));
+        let builds_free = w.builds_free_gb();
+        let low_builds = builds_free.is_some_and(|gb| gb < BUILDS_LOW_GB);
         let mark = DevHome::of(tools).join("state/target-sweep.at");
         let mut said: Vec<String> = Self::compact(w, tools).into_iter().collect();
-        if Self::within_the_hour(&mark, now) && free >= LOW_GB {
+        if Self::within_the_hour(&mark, now) && free >= LOW_GB && !low_builds {
             return said.join("\n");
         }
-        let _ = fs::write(&mark, "");
+        if let Err(why) = fs::write(&mark, "") {
+            say(tools, &format!("target-sweep: {}: {why}", mark.display()));
+        }
         let mut seen: Option<Busy> = None;
         let disk = w.builds_disk();
         let folders: Vec<PathBuf> = places.iter().flat_map(|p| Disk::folders(p)).collect();
@@ -463,6 +470,7 @@ impl TargetSweep {
                 .into_iter()
                 .map(|twin| (twin.clone(), Self::targets_in(&twin), LOW_GB)),
         );
+        let mut candidates: Vec<(Option<SystemTime>, PathBuf, String)> = vec![];
         for (folder, targets, free) in each {
             if targets.is_empty() {
                 continue;
@@ -470,11 +478,14 @@ impl TargetSweep {
             if seen.get_or_insert_with(|| Busy::of(w)).holds(&folder) {
                 continue;
             }
-            for target in &targets {
+            for target in targets {
+                let newest = Disk::newest(&target);
                 let why = if free < LOW_GB {
                     format!("free disk {free:.0} GB")
+                } else if let Some(gb) = builds_free.filter(|gb| *gb < BUILDS_LOW_GB) {
+                    format!("builds disk {gb:.0} GB free")
                 } else {
-                    let Some(idle) = Disk::newest(target)
+                    let Some(idle) = newest
                         .map(|n| now.duration_since(n).map_or(0, |d| d.as_secs()))
                         .filter(|i| *i >= IDLE)
                     else {
@@ -482,8 +493,12 @@ impl TargetSweep {
                     };
                     format!("idle {} h", idle / HOUR)
                 };
-                said.extend(Self::delete(tools, target, &why));
+                candidates.push((newest, target, why));
             }
+        }
+        candidates.sort_by_key(|(newest, _, _)| *newest);
+        for (_, target, why) in candidates {
+            said.extend(Self::delete(tools, &target, &why));
         }
         said.join("\n")
     }

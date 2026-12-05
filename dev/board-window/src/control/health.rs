@@ -59,6 +59,7 @@ pub struct Facts {
     pub sessions: String,
     pub board: Value,
     pub builds_mounted: bool,
+    pub builds_free_gb: Option<f64>,
     pub builds_waste_gb: f64,
     pub builds_compacted: Option<u64>,
     pub builds_compact_failed: Option<String>,
@@ -526,6 +527,17 @@ impl Facts {
             )];
         }
         let mut out = vec![];
+        if let Some(gb) = self
+            .builds_free_gb
+            .filter(|gb| *gb < crate::cmds::targetsweep::BUILDS_LOW_GB)
+        {
+            out.push(Problem::new(
+                "builds",
+                format!("builds disk low: {gb:.0} GB free"),
+                "dev session",
+                String::new(),
+            ));
+        }
         if let Some(err) = &self.builds_compact_failed {
             out.push(Problem::new(
                 "builds",
@@ -687,6 +699,7 @@ impl Facts {
             sessions,
             board,
             builds_mounted: builds.mounted(),
+            builds_free_gb: builds.free_gb(),
             builds_waste_gb: builds.waste_gb(),
             builds_compacted: BuildsDisk::age_of(&w.state(COMPACTED_MARK)),
             builds_compact_failed: {

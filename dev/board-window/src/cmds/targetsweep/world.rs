@@ -21,6 +21,7 @@ pub trait World {
     fn builds_image_gb(&self) -> f64;
     fn builds_want(&self) -> PathBuf;
     fn builds_used_gb(&self) -> f64;
+    fn builds_free_gb(&self) -> Option<f64>;
     fn compact_builds(&self) -> Result<CompactReport, Error>;
     fn recreate_builds(&self) -> Result<CompactReport, Error>;
 }
@@ -72,6 +73,10 @@ impl World for Real {
 
     fn builds_used_gb(&self) -> f64 {
         DiskFull::used_gb(self.disk.mount())
+    }
+
+    fn builds_free_gb(&self) -> Option<f64> {
+        self.disk.free_gb()
     }
 
     fn compact_builds(&self) -> Result<CompactReport, Error> {

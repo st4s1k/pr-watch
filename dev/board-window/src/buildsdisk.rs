@@ -102,6 +102,10 @@ impl BuildsDisk {
         (self.image_gb() - DiskFull::used_gb(&self.mount)).max(0.0)
     }
 
+    pub fn free_gb(&self) -> Option<f64> {
+        self.mounted().then(|| DiskFull::free_gb(&self.mount))
+    }
+
     pub fn say_waits_through(say: impl Fn(&str) + Send + Sync + 'static) {
         let _ = SAY.set(Box::new(say));
     }

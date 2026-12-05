@@ -14,6 +14,7 @@ use crate::Error;
 use jiff::Timestamp;
 use num_traits::ToPrimitive;
 use std::collections::HashSet;
+use std::hash::BuildHasher;
 use std::path::Path;
 use std::time::SystemTime;
 
@@ -47,10 +48,10 @@ fn freed(w: &World, e: &Entry) -> bool {
         && w.unmet(&e.item.needs).is_empty()
 }
 
-fn plan(
+fn plan<S: BuildHasher>(
     w: &World,
     holds: &Holds,
-    up: &HashSet<String>,
+    up: &HashSet<String, S>,
     planned: impl Fn(&str) -> bool,
     now: Timestamp,
     lifted: &[String],
@@ -222,7 +223,11 @@ fn run_queue(tools: &Path, args: &[&str]) -> Result<(), Error> {
     Err(Error::Failed(first.to_string()))
 }
 
-pub fn tend_at(tools: &Path, up: &HashSet<String>, now: i64) -> Result<String, Error> {
+pub fn tend_at<S: BuildHasher>(
+    tools: &Path,
+    up: &HashSet<String, S>,
+    now: i64,
+) -> Result<String, Error> {
     let state = DevHome::of(tools).join("state");
     let w = load(tools);
     let holds = holds::read(&mut Kept::default(), &state);

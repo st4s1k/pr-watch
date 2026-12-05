@@ -455,8 +455,8 @@ fn told(w: &Kit) -> Vec<&str> {
         .collect()
 }
 
-fn ids(list: &[&str]) -> Option<Vec<String>> {
-    Some(list.iter().map(std::string::ToString::to_string).collect())
+fn ids(list: &[&str]) -> Vec<String> {
+    list.iter().map(std::string::ToString::to_string).collect()
 }
 
 fn listed(w: &Kit, folder: &str) -> Option<Vec<String>> {
@@ -525,7 +525,7 @@ fn a_cut_with_its_listed_bugs_done_goes_out_and_lists_the_bugs_queued_now() {
     w.lists("bugs", Some(&["a"]), Some(&["c"]));
     ReleaseCut::cut(&mut w);
     assert_eq!(told(&w), ["  released v1.3.0"]);
-    assert_eq!(listed(&w, "bugs"), ids(&["c"]));
+    assert_eq!(listed(&w, "bugs"), Some(ids(&["c"])));
 }
 
 #[test]
@@ -534,7 +534,7 @@ fn no_list_yet_takes_the_bugs_queued_now_and_holds_nothing() {
     w.lists("bugs", None, Some(&["a"]));
     ReleaseCut::cut(&mut w);
     assert_eq!(told(&w), ["  released v1.3.0"]);
-    assert_eq!(listed(&w, "bugs"), ids(&["a"]));
+    assert_eq!(listed(&w, "bugs"), Some(ids(&["a"])));
 }
 
 #[test]
@@ -543,7 +543,7 @@ fn release_again_goes_past_the_list() {
     w.lists("bugs", Some(&["a"]), Some(&["a", "d"]));
     ReleaseCut::again(&mut w);
     assert_eq!(told(&w), ["  released v1.3.0"]);
-    assert_eq!(listed(&w, "bugs"), ids(&["a", "d"]));
+    assert_eq!(listed(&w, "bugs"), Some(ids(&["a", "d"])));
 }
 
 #[test]
@@ -590,10 +590,10 @@ fn a_cut_does_not_wait_for_refactor_items() {
     assert_eq!(told(&w), ["  released v1.3.0"]);
     assert_eq!(
         listed(&w, "refactor"),
-        ids(&["a"]),
+        Some(ids(&["a"])),
         "the cut keeps no refactor list"
     );
-    assert_eq!(listed(&w, "bugs"), ids(&["x"]));
+    assert_eq!(listed(&w, "bugs"), Some(ids(&["x"])));
 }
 
 #[test]
@@ -738,7 +738,7 @@ fn a_red_suite_cuts_nothing_queues_its_failures_and_the_suite_runs_again_once_th
     ReleaseCut::cut(&mut w);
     assert_eq!(w.steps_of("queue "), ["queue 1 failures of main0 in tests"]);
     assert_eq!(w.steps_of("cut "), Vec::<&str>::new());
-    assert_eq!(listed(&w, "tests"), ids(&["bug-x"]));
+    assert_eq!(listed(&w, "tests"), Some(ids(&["bug-x"])));
     assert_eq!(
         w.said.last().unwrap(),
         "  release waits: the suite on main0 is red: 1 failure, queued in the tests lane"
@@ -761,7 +761,7 @@ fn a_red_suite_cuts_nothing_queues_its_failures_and_the_suite_runs_again_once_th
         w.said
     );
     assert_eq!(w.steps_of("cut "), ["cut v1.3.0 at main0"]);
-    assert_eq!(listed(&w, "tests"), ids(&[]));
+    assert_eq!(listed(&w, "tests"), Some(ids(&[])));
 }
 
 #[test]
@@ -774,7 +774,7 @@ fn a_red_suite_freezes_only_its_own_failures_not_unrelated_tests_items() {
     w.freeze.insert("tests".into(), vec![]);
     ReleaseCut::cut(&mut w);
     assert_eq!(w.steps_of("cut "), Vec::<&str>::new());
-    assert_eq!(listed(&w, "tests"), ids(&["bug-x"]));
+    assert_eq!(listed(&w, "tests"), Some(ids(&["bug-x"])));
 
     w.bugs_now
         .insert("tests".into(), vec!["item-unrelated".into()]);
@@ -792,7 +792,7 @@ fn a_red_suite_freezes_only_its_own_failures_not_unrelated_tests_items() {
     again.freeze.insert("tests".into(), vec![]);
     ReleaseCut::cut(&mut again);
     assert_eq!(again.steps_of("cut "), Vec::<&str>::new());
-    assert_eq!(listed(&again, "tests"), ids(&["bug-x"]));
+    assert_eq!(listed(&again, "tests"), Some(ids(&["bug-x"])));
 }
 
 #[test]
@@ -1018,7 +1018,7 @@ fn the_watchdogs_look_at_the_chain_writes_no_list_and_says_nothing() {
     w.lists("bugs", Some(&["bug-a"]), Some(&["bug-a"]));
     assert!(ReleaseCut::waits(&mut w, true).is_some());
     assert_eq!(w.said, Vec::<String>::new());
-    assert_eq!(listed(&w, "bugs"), ids(&["bug-a"]));
+    assert_eq!(listed(&w, "bugs"), Some(ids(&["bug-a"])));
 
     let mut fresh = kit();
     fresh.lists("bugs", None, Some(&["bug-a"]));
@@ -1056,5 +1056,5 @@ fn a_release_clears_the_frozen_list() {
     let mut w = kit();
     w.freeze.insert("app".into(), vec!["old".into()]);
     ReleaseCut::cut(&mut w);
-    assert_eq!(listed(&w, "app"), ids(&[]));
+    assert_eq!(listed(&w, "app"), Some(ids(&[])));
 }

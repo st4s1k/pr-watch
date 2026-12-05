@@ -19,6 +19,11 @@ pub const NET_WAIT: u64 = 300;
 pub const LONGEST_NET_WAIT: u64 = 3600;
 pub const MOST_PARKS: u32 = 2;
 
+struct BatchFlags {
+    parts_left: bool,
+    seeded: bool,
+}
+
 pub(super) struct Run<'a> {
     pub w: &'a mut dyn BuildWorld,
     pub built: Tries,
@@ -28,10 +33,9 @@ pub(super) struct Run<'a> {
     parks: u32,
     pub shipping: bool,
     pub shipping_title: String,
-    pub parts_left: bool,
+    batch: BatchFlags,
     newest: String,
     pub keep_item: String,
-    seeded: bool,
     pub held: bool,
 }
 
@@ -46,10 +50,12 @@ impl<'a> Run<'a> {
             parks: 0,
             shipping: !first.is_empty(),
             shipping_title: String::new(),
-            parts_left: false,
+            batch: BatchFlags {
+                parts_left: false,
+                seeded: false,
+            },
             newest: String::new(),
             keep_item: String::new(),
-            seeded: false,
             held: false,
         };
         run.first_item(first);
@@ -68,7 +74,7 @@ impl<'a> Run<'a> {
         let text = self.w.item_text(&item);
         let (more, newest) = self.parts_of_ship(&item, &text);
         self.shipping_title.clone_from(&item);
-        self.parts_left = more;
+        self.batch.parts_left = more;
         self.newest = newest;
         self.keep(&item, more);
     }
@@ -141,7 +147,7 @@ impl<'a> Run<'a> {
         }
         let shipped = self.w.shipped();
         self.shipping = false;
-        self.parts_left = false;
+        self.batch.parts_left = false;
         self.newest.clear();
         self.shipping_title.clear();
         match shipped.as_str() {
@@ -284,7 +290,7 @@ impl<'a> Run<'a> {
         self.w.ship(&sha, item, lifted);
         self.shipping = true;
         self.shipping_title = item.to_string();
-        self.parts_left = more;
+        self.batch.parts_left = more;
         self.newest = newest;
         self.keep(item, more);
         self.base = sha;
@@ -325,7 +331,11 @@ impl<'a> Run<'a> {
                 return Err(Next::End(LoopEnd::Stopped));
             }
         }
-        if self.shipping && self.parts_left && self.newest.is_empty() && !self.wait_for_parts() {
+        if self.shipping
+            && self.batch.parts_left
+            && self.newest.is_empty()
+            && !self.wait_for_parts()
+        {
             return Err(STOPPING);
         }
         let mut lifted = self.w.first_lifted();
@@ -375,7 +385,7 @@ impl<'a> Run<'a> {
                 ));
                 self.w.ship(&sha, &title, false);
                 (self.shipping, self.shipping_title, self.base) = (true, title.clone(), sha);
-                self.parts_left = more;
+                self.batch.parts_left = more;
                 self.keep(&title, more);
                 self.start.clear();
                 if more && !shut {
@@ -409,7 +419,7 @@ impl<'a> Run<'a> {
                 pick.text.clone_from(&newest);
             }
         }
-        if !std::mem::replace(&mut self.seeded, true)
+        if !std::mem::replace(&mut self.batch.seeded, true)
             && self.keep_item.is_empty()
             && lifted.is_none()
         {
@@ -633,7 +643,7 @@ impl<'a> Run<'a> {
             ));
             self.newest.clear();
             self.start = from;
-            if !(self.parts_left && same_title(&self.shipping_title, item)) {
+            if !(self.batch.parts_left && same_title(&self.shipping_title, item)) {
                 self.keep_item.clear();
             }
         } else if EndWords(&end.result).already_built() && lane == "tests" {
@@ -764,9 +774,9 @@ impl<'a> Run<'a> {
                     "  the account's usage limit: the same item {}",
                     end.limit_wait.again
                 )
-            } else if end.credit {
+            } else if end.cutoff.credit {
                 "  the API credit ran out: the same item again".to_string()
-            } else if end.login {
+            } else if end.cutoff.login {
                 "  the login failed: the same item again once it works".to_string()
             } else {
                 format!(
@@ -783,13 +793,13 @@ impl<'a> Run<'a> {
                 self.w,
                 if end.limited {
                     end.limit_wait.seconds
-                } else if end.login {
+                } else if end.cutoff.login {
                     0
                 } else {
                     self.net_wait
                 },
             );
-            if !end.limited && !end.login {
+            if !end.limited && !end.cutoff.login {
                 self.net_wait = (self.net_wait * 2).min(LONGEST_NET_WAIT);
             }
         }

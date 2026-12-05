@@ -115,10 +115,12 @@ fn day_of(w: &Week, pick: i64) -> Option<Value> {
     let over = today && w.over;
     let used = Paths(&Paths(&w.pts).in_day(from)).up_to(to);
     let met = z.filter(|_| !over).and_then(|z| z.meets.or(z.out));
-    let cross = z
-        .zip(met)
-        .filter(|(_, m)| *m <= to)
-        .and_then(|(z, m)| z.path.iter().find(|p| p[0] == m).copied());
+    let cross = z.zip(met).filter(|(_, m)| *m <= to).and_then(|(z, m)| {
+        z.path
+            .iter()
+            .find(|p| (p[0] - m).abs() < f64::EPSILON)
+            .copied()
+    });
     let a = from.max(0.0);
     let zig = if today {
         Paths(&z.map_or_else(|| vec![now], |z| z.path.clone())).up_to(to)

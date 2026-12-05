@@ -352,8 +352,10 @@ fn a_run_going_starts_no_second() {
 
 fn dig_world() -> Made {
     Made {
-        dig_queued: true,
-        dig_room: true,
+        dig: Dig {
+            queued: true,
+            room: true,
+        },
         ..world()
     }
 }
@@ -389,12 +391,18 @@ fn a_paused_dig_job_starts_none() {
 #[test]
 fn a_shut_gate_or_no_dig_starts_none() {
     let mut shut = Made {
-        dig_room: false,
+        dig: Dig {
+            queued: true,
+            room: false,
+        },
         ..dig_world()
     };
     Daily::dig_look(&mut shut);
     let mut none = Made {
-        dig_queued: false,
+        dig: Dig {
+            queued: false,
+            room: true,
+        },
         ..dig_world()
     };
     Daily::dig_look(&mut none);

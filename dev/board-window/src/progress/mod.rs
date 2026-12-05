@@ -157,8 +157,8 @@ impl Progress {
         })
     }
 
-    fn stopped(s: &Option<Stopped>) -> Value {
-        s.as_ref().map_or(
+    fn stopped(s: Option<&Stopped>) -> Value {
+        s.map_or(
             Value::Null,
             |s| json!({"time": s.time, "item": s.item, "why": s.why, "said": s.said}),
         )
@@ -176,7 +176,7 @@ impl Progress {
                 building,
                 ..
             }) => json!({
-                "runner": {"running": running, "stopped": Progress::stopped(&s)},
+                "runner": {"running": running, "stopped": Progress::stopped(s.as_ref())},
                 "building": building.map(|b| json!({"item": b.item})),
                 "queue": self.queue(key),
             }),
@@ -194,7 +194,7 @@ impl Progress {
         let runner = read::runner(&self.board, "tools").ok().map(|run| {
             let state = format!("{:?}", run.state).to_lowercase();
             let item = if run.state == State::Building { record.map_or(String::new(), |f| f.item.clone()) } else { String::new() };
-            json!({"running": run.running, "state": state, "item": item, "stopped": Progress::stopped(&run.stopped)})
+            json!({"running": run.running, "state": state, "item": item, "stopped": Progress::stopped(run.stopped.as_ref())})
         });
         json!({
             "queue": self.queue("tools"),

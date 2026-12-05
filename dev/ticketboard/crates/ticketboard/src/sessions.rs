@@ -302,7 +302,7 @@ fn last_number(key: &str) -> u64 {
 }
 
 struct Row {
-    row: StoryRow,
+    story: StoryRow,
     keys: BTreeSet<String>,
     names: BTreeSet<String>,
     rank: usize,
@@ -391,7 +391,7 @@ pub fn story_list(
             rows.len()
         };
         rows.push(Row {
-            row: StoryRow {
+            story: StoryRow {
                 this: keys.iter().any(|k| head_keys.contains(k)),
                 shown: key == shown,
                 closed: CLOSED.contains(&x.status.to_lowercase().as_str()),
@@ -419,13 +419,13 @@ pub fn story_list(
             .iter_mut()
             .filter(|r| if by_name { named(r) } else { on_branch(r) })
         {
-            if !r.row.sessions.contains(&session.name) {
-                r.row.sessions.push(session.name.clone());
+            if !r.story.sessions.contains(&session.name) {
+                r.story.sessions.push(session.name.clone());
             }
         }
     }
     let order = |a: &Row, b: &Row| {
-        let (a, b) = ((&a.row, a.rank), (&b.row, b.rank));
+        let (a, b) = ((&a.story, a.rank), (&b.story, b.rank));
         let by_this = b.0.this.cmp(&a.0.this);
         let by_number = last_number(&b.0.key).cmp(&last_number(&a.0.key));
         a.0.closed
@@ -435,7 +435,7 @@ pub fn story_list(
             .then(by_number)
     };
     rows.sort_by(order);
-    (rows.into_iter().map(|r| r.row).collect(), no_folder)
+    (rows.into_iter().map(|r| r.story).collect(), no_folder)
 }
 
 fn slack_len(link: &str) -> Option<usize> {

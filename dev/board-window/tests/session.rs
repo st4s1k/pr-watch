@@ -12,7 +12,9 @@ use prw_dev::session::{
     End, Opts, Session, Settings, Texts, BACKGROUND_PROMPT, NO_WAKEUPS, SCREEN_RULE, WORKFLOWS_NOTE,
 };
 use serde_json::{json, Value};
-use sessionkit::{answered, failed, world, Call, Fake, Run, ANSWER, GUARD, MCP, NOW};
+use sessionkit::{
+    answered, failed, world, Call, Fake, HoldFlags, ItemFlags, Run, ANSWER, GUARD, MCP, NOW,
+};
 use std::collections::VecDeque;
 
 const QUOTA: &str = "error: Individual quota reached. Resets in 2h49m28s.\nAGY_ERROR: {\"short_error\":\"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Resets in 2h49m28s.\"}\n";
@@ -121,10 +123,8 @@ fn a_session_says_its_result_its_cost_and_what_it_ran_on() {
         result: "READY abc1234 build".into(),
         answer: ANSWER.into(),
         limited: false,
-        fable_limit: false,
         offline: false,
-        login: false,
-        credit: false,
+        cutoff: prw_dev::session::end::Cutoff::default(),
         limit_wait: LimitWait::none(),
         model: "opus".into(),
         stopped: false,
@@ -415,7 +415,7 @@ fn at_most_six_times_on_and_never_with_no_session_id() {
             end.result.as_str(),
             end.offline,
             end.limited,
-            end.login,
+            end.cutoff.login,
             end.stopped
         ),
         ("", true, false, false, false)
@@ -443,7 +443,10 @@ fn at_most_six_times_on_and_never_with_no_session_id() {
 fn its_stop_while_it_waits_ends_it_and_a_stop_already_there_holds_no_start() {
     let mut w = Fake {
         looks: [false, true, true].into(),
-        paused: true,
+        hold: HoldFlags {
+            paused: true,
+            ..HoldFlags::default()
+        },
         came: |stop, slept| stop == "app" && slept > 0,
         ..world(&[failed("", "s9")])
     };
@@ -517,12 +520,17 @@ fn the_login_gone_writes_login_failed_and_a_result_line_wins() {
     let end = run(&mut w, "x", "build");
     assert_eq!(w.calls.len(), 1);
     assert_eq!(
-        (end.result.as_str(), end.login, end.offline, end.limited),
+        (
+            end.result.as_str(),
+            end.cutoff.login,
+            end.offline,
+            end.limited
+        ),
         ("", true, false, false)
     );
     assert_eq!(w.login, "17:32\n1000\n");
     let mut done = world(&[answered("Invalid API key\nREADY abc1234 build\n")]);
-    assert!(!run(&mut done, "x", "build").login);
+    assert!(!run(&mut done, "x", "build").cutoff.login);
     assert_eq!(done.login, "");
 }
 
@@ -570,7 +578,7 @@ fn the_credit_gone_goes_on_at_once_once_with_no_cut_counted() {
     assert_eq!(afresh.calls.len(), 2);
     assert_eq!(after(&afresh.calls[1], "--resume"), None);
     assert_eq!(afresh.calls[1].args[1], ruled("do it"));
-    assert!(end.credit);
+    assert!(end.cutoff.credit);
     assert_eq!(
         afresh
             .said
@@ -1789,7 +1797,10 @@ fn the_credit_running_out_names_the_step_that_runs_not_a_resting_key() {
         pick: Some(Source::Order),
         api_ready: true,
         agy: true,
-        resting: true,
+        hold: HoldFlags {
+            resting: true,
+            ..HoldFlags::default()
+        },
         ..world(&[gone, answered(READY)])
     };
     run(&mut w, "Do it.", "build");
@@ -1810,7 +1821,10 @@ fn with_no_room_in_the_claude_week_a_session_waits_for_neon_and_never_takes_the_
         pick: Some(Source::Order),
         order: Some(sessionkit::neon_order()),
         agy: true,
-        resting: true,
+        hold: HoldFlags {
+            resting: true,
+            ..HoldFlags::default()
+        },
         no_room: true,
         refill: 3,
         ..world(&[answered(READY)])
@@ -1835,10 +1849,16 @@ fn an_urgent_items_session_takes_the_subscription_past_the_gate_with_no_room() {
         pick: Some(Source::Order),
         order: Some(sessionkit::neon_order()),
         agy: true,
-        resting: true,
+        hold: HoldFlags {
+            resting: true,
+            ..HoldFlags::default()
+        },
         no_room: true,
         refill: 3,
-        urgent: true,
+        item: ItemFlags {
+            urgent: true,
+            ..ItemFlags::default()
+        },
         ..world(&[answered(READY)])
     };
     let end = run(&mut w, "Do it.", "build");
@@ -1939,7 +1959,10 @@ fn with_room_in_the_claude_week_a_resting_neon_goes_to_the_subscription() {
         pick: Some(Source::Order),
         order: Some(sessionkit::neon_order()),
         agy: true,
-        resting: true,
+        hold: HoldFlags {
+            resting: true,
+            ..HoldFlags::default()
+        },
         no_room: false,
         ..world(&[answered(READY)])
     };
@@ -2154,7 +2177,7 @@ fn an_excluded_subscription_is_skipped_and_never_runs() {
     };
     let end = run(&mut after_api, "Do it.", "build");
     assert_eq!(bins(&after_api), ["api"]);
-    assert!(end.credit && end.result.is_empty());
+    assert!(end.cutoff.credit && end.result.is_empty());
 }
 
 #[test]
@@ -2173,7 +2196,10 @@ fn credit_running_out_with_excluded_subscription_waits_for_antigravity_when_no_r
         order: Some(vec![Step::Api, GEMINI_SUB, Step::Subscription]),
         api_ready: true,
         agy: true,
-        resting: true,
+        hold: HoldFlags {
+            resting: true,
+            ..HoldFlags::default()
+        },
         no_room: true,
         refill: 2,
         settings: "sonnet high off",
@@ -2425,7 +2451,10 @@ fn a_subscription_in_the_middle_of_the_order_runs_when_the_week_has_room() {
         order: Some(neon_sub_api()),
         api_ready: true,
         agy: true,
-        resting: true,
+        hold: HoldFlags {
+            resting: true,
+            ..HoldFlags::default()
+        },
         no_room: false,
         ..world(&[answered(READY)])
     };
@@ -2445,7 +2474,10 @@ fn with_no_room_and_a_full_week_the_session_goes_on_to_the_api_credit() {
         order: Some(neon_sub_api()),
         api_ready: true,
         agy: true,
-        resting: true,
+        hold: HoldFlags {
+            resting: true,
+            ..HoldFlags::default()
+        },
         no_room: true,
         week_full_looks: 99,
         ..world(&[answered(READY)])
@@ -2475,7 +2507,10 @@ fn with_no_room_and_nothing_after_the_subscription_able_to_run_the_session_waits
         order: Some(neon_sub_api()),
         api_ready: false,
         agy: true,
-        resting: true,
+        hold: HoldFlags {
+            resting: true,
+            ..HoldFlags::default()
+        },
         no_room_looks: 2,
         ..world(&[answered(READY)])
     };
@@ -2498,7 +2533,10 @@ fn a_gate_wait_with_the_week_not_full_waits_and_never_takes_the_api_credit() {
         order: Some(neon_sub_api()),
         api_ready: true,
         agy: true,
-        resting: true,
+        hold: HoldFlags {
+            resting: true,
+            ..HoldFlags::default()
+        },
         no_room_looks: 2,
         ..world(&[answered(READY)])
     };
@@ -2522,7 +2560,10 @@ fn a_gate_wait_with_a_pool_that_becomes_ready_starts_on_the_pool() {
         order: Some(neon_sub_api()),
         api_ready: true,
         agy: true,
-        resting: true,
+        hold: HoldFlags {
+            resting: true,
+            ..HoldFlags::default()
+        },
         no_room: true,
         refill: 2,
         ..world(&[answered(READY)])
@@ -2538,7 +2579,10 @@ fn a_gate_wait_with_the_subscription_excluded_never_takes_a_late_api_credit() {
         order: Some(neon_sub_api()),
         api_ready: true,
         agy: true,
-        resting: true,
+        hold: HoldFlags {
+            resting: true,
+            ..HoldFlags::default()
+        },
         no_room: true,
         refill: 3,
         settings: "sonnet high off",
@@ -2561,7 +2605,10 @@ fn the_old_order_with_the_subscription_last_tries_the_credit_first_and_ends_on_t
         order: Some(old.clone()),
         api_ready: true,
         agy: true,
-        resting: true,
+        hold: HoldFlags {
+            resting: true,
+            ..HoldFlags::default()
+        },
         no_room: true,
         ..world(&[answered(READY)])
     };
@@ -2580,7 +2627,10 @@ fn the_old_order_with_the_subscription_last_tries_the_credit_first_and_ends_on_t
         order: Some(old),
         api_ready: false,
         agy: true,
-        resting: true,
+        hold: HoldFlags {
+            resting: true,
+            ..HoldFlags::default()
+        },
         no_room: false,
         ..world(&[answered(READY)])
     };
@@ -2628,7 +2678,10 @@ fn a_full_claude_week_goes_to_the_api_credit_though_the_gate_has_room() {
         order: Some(neon_sub_api()),
         api_ready: true,
         agy: true,
-        resting: true,
+        hold: HoldFlags {
+            resting: true,
+            ..HoldFlags::default()
+        },
         no_room: false,
         week_full_looks: 99,
         ..world(&[answered(READY)])
@@ -2652,7 +2705,10 @@ fn the_claude_weeks_limit_on_the_subscription_goes_on_at_once_on_the_api_credit(
         order: Some(neon_sub_api()),
         api_ready: true,
         agy: true,
-        resting: true,
+        hold: HoldFlags {
+            resting: true,
+            ..HoldFlags::default()
+        },
         no_room: false,
         ..world(&[limit, answered(READY)])
     };
@@ -2840,7 +2896,10 @@ fn a_session_started_with_the_ship_lock_held_ends_at_once_where_it_would_wait_fo
             pick: Some(Source::Order),
             order: Some(order),
             agy: true,
-            resting: true,
+            hold: HoldFlags {
+                resting: true,
+                ..HoldFlags::default()
+            },
             api_ready: false,
             no_room: true,
             held: "/state/.ship.lock",
@@ -2864,7 +2923,10 @@ fn a_session_with_no_source_wait_ends_at_once_where_it_would_wait() {
             pick: Some(Source::Order),
             order: Some(sessionkit::neon_order()),
             agy: true,
-            resting: true,
+            hold: HoldFlags {
+                resting: true,
+                ..HoldFlags::default()
+            },
             week_full_looks,
             api_ready,
             no_room: true,
@@ -2897,7 +2959,10 @@ fn a_session_with_no_source_wait_ends_at_once_where_it_would_wait() {
         pick: Some(Source::Order),
         order: Some(sessionkit::neon_order()),
         agy: true,
-        resting: true,
+        hold: HoldFlags {
+            resting: true,
+            ..HoldFlags::default()
+        },
         api_ready: false,
         no_room: true,
         refill: 2,
@@ -2921,7 +2986,7 @@ fn an_answer_with_a_result_line_is_not_cut_off_by_its_words() {
     )]);
     let end = run(&mut w, "x", "build");
     assert_eq!(
-        (end.limited, end.fable_limit, end.credit),
+        (end.limited, end.cutoff.fable_limit, end.cutoff.credit),
         (false, false, false)
     );
 }

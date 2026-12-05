@@ -1,6 +1,7 @@
 use crate::error::IoAt;
 use crate::Error;
 use std::collections::{HashMap, HashSet};
+use std::hash::BuildHasher;
 use std::process::Command;
 
 const PS: [&str; 3] = ["-ax", "-o", "pid=,ppid=,etime=,command="];
@@ -114,7 +115,11 @@ pub fn trees_in(
         .collect()
 }
 
-pub fn holds_elsewhere(table: &[Proc], own: &HashSet<String>, pid: &str) -> bool {
+pub fn holds_elsewhere<S: BuildHasher>(
+    table: &[Proc],
+    own: &HashSet<String, S>,
+    pid: &str,
+) -> bool {
     !pid.is_empty() && !own.contains(pid) && table.iter().any(|p| p.pid == pid)
 }
 
@@ -185,14 +190,20 @@ pub fn labels(table: &[Proc]) -> HashMap<String, String> {
     named
 }
 
-pub fn sessions_in(table: &[Proc], pids: &HashSet<String>) -> Vec<(String, String)> {
+pub fn sessions_in<S: BuildHasher>(
+    table: &[Proc],
+    pids: &HashSet<String, S>,
+) -> Vec<(String, String)> {
     let mine = table.iter().filter(|p| pids.contains(&p.pid));
     mine.filter_map(|p| live_of(&p.command))
         .map(|(answer, label)| (answer.to_string(), label.to_string()))
         .collect()
 }
 
-pub fn ship_run(table: &[Proc], pids: &HashSet<String>) -> Option<(String, u64, String)> {
+pub fn ship_run<S: BuildHasher>(
+    table: &[Proc],
+    pids: &HashSet<String, S>,
+) -> Option<(String, u64, String)> {
     for p in table.iter().filter(|p| pids.contains(&p.pid)) {
         let Some((_, tail)) = p.command.split_once("prw-dev run ship ") else {
             continue;

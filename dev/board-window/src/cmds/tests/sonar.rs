@@ -1,9 +1,13 @@
 use super::*;
 use std::cell::{Cell, RefCell};
 
-struct Made {
+struct Env {
     docker: bool,
     oom: bool,
+}
+
+struct Made {
+    env: Env,
     container: Option<bool>,
     starts: bool,
     up_at_start: bool,
@@ -15,8 +19,10 @@ struct Made {
 
 fn made() -> Made {
     Made {
-        docker: true,
-        oom: false,
+        env: Env {
+            docker: true,
+            oom: false,
+        },
         container: Some(false),
         starts: true,
         up_at_start: false,
@@ -29,7 +35,7 @@ fn made() -> Made {
 
 impl Up for Made {
     fn docker_up(&self) -> bool {
-        self.docker
+        self.env.docker
     }
     fn status_up(&self) -> bool {
         self.up_at_start
@@ -48,7 +54,7 @@ impl Up for Made {
         self.calls.borrow_mut().push("used");
     }
     fn killed(&self) -> bool {
-        self.oom
+        self.env.oom
     }
     fn sleep(&self, _: u64) {
         self.waits.set(self.waits.get() + 1);
@@ -70,7 +76,10 @@ fn a_stopped_container_is_started_and_waited_for() {
 fn a_killed_container_that_never_comes_up_says_docker_memory() {
     let w = Made {
         after: None,
-        oom: true,
+        env: Env {
+            oom: true,
+            ..made().env
+        },
         ..made()
     };
     assert_eq!(
@@ -131,7 +140,10 @@ fn no_container_a_failed_start_docker_down_and_never_up_each_say_their_line() {
     assert_eq!(
         up(
             &Made {
-                docker: false,
+                env: Env {
+                    docker: false,
+                    ..made().env
+                },
                 ..made()
             },
             2,

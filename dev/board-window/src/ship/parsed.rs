@@ -31,7 +31,7 @@ impl Parsed {
         });
         let ended = child.ok().map(|mut child| {
             let ended = Process::ended_within(&mut child, limit);
-            if ended.is_none() {
+            if matches!(ended, super::process::WaitEnd::Running) {
                 let _ = child.kill();
                 let _ = child.wait();
             }
@@ -42,12 +42,12 @@ impl Parsed {
             .replace(&file.display().to_string(), path);
         let _ = fs::remove_dir_all(&dir);
         Parsed {
-            ok: ended
-                .flatten()
-                .flatten()
-                .is_some_and(|status| status.success()),
+            ok: matches!(
+                ended,
+                Some(super::process::WaitEnd::Ended(Some(status))) if status.success()
+            ),
             said: words,
-            timed_out: ended == Some(None),
+            timed_out: matches!(ended, Some(super::process::WaitEnd::Running)),
         }
     }
 }

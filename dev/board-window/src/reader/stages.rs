@@ -81,10 +81,12 @@ impl Stage {
         }
     }
 
+    #[must_use]
     pub fn opens(self, opens: Opens) -> Stage {
         Stage { opens, ..self }
     }
 
+    #[must_use]
     pub fn session(self, sid: &str) -> Stage {
         Stage {
             session: sid.into(),
@@ -96,6 +98,7 @@ impl Stage {
         Stage::new(name, StageState::Waits, "–", "", detail, weight)
     }
 
+    #[must_use]
     pub fn fraction(self, fraction: f64) -> Stage {
         Stage {
             fraction: Some(fraction),
@@ -103,6 +106,7 @@ impl Stage {
         }
     }
 
+    #[must_use]
     pub fn step(self, step: &str) -> Stage {
         Stage {
             step: step.into(),
@@ -110,6 +114,7 @@ impl Stage {
         }
     }
 
+    #[must_use]
     pub fn stuck(self, ran: f64, usual: f64, watchdog: &str) -> Stage {
         let detail = format!("({}) · {watchdog}", usually(usual));
         Stage {

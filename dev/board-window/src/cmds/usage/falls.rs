@@ -80,11 +80,11 @@ impl Falls {
             return;
         };
         let mut falls = Falls::read(w, week_reset);
-        if falls
-            .0
-            .last()
-            .is_some_and(|f| f.before == was && f.after == week && now - f.at < SAME)
-        {
+        if falls.0.last().is_some_and(|f| {
+            (f.before - was).abs() < f64::EPSILON
+                && (f.after - week).abs() < f64::EPSILON
+                && now - f.at < SAME
+        }) {
             return;
         }
         falls.0.push(Fall {

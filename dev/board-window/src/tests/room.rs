@@ -4,8 +4,8 @@ use crate::reader::gateheld::GatePause;
 use crate::reader::runner::{Runner, State};
 use crate::reader::settings::{Settings, Source};
 
-fn runner() -> Result<Runner, String> {
-    Ok(Runner {
+fn runner() -> Runner {
+    Runner {
         running: true,
         state: State::Waiting,
         paused: None::<GatePause>,
@@ -14,7 +14,7 @@ fn runner() -> Result<Runner, String> {
         building: None,
         ship: None,
         mac_held: String::new(),
-    })
+    }
 }
 
 fn world(features_on_agy: bool, switch: bool) -> Value {
@@ -37,7 +37,7 @@ fn world(features_on_agy: bool, switch: bool) -> Value {
     });
     set.lanes.get_mut("bugs").unwrap().source = Ok(Source::Subscription);
     json!({
-        "runners": {"queue": runner(), "bugs": runner()},
+        "runners": {"queue": Ok::<_, String>(runner()), "bugs": Ok::<_, String>(runner())},
         "queues": {"queue": {"rows": [item("a", true), item("b", false)]}, "bugs": {"rows": [item("x", true)]}},
         "settings": set,
     })

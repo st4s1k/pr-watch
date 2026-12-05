@@ -431,11 +431,11 @@ fn lane(kept: &mut Kept, c: &Ctx) -> Result<InFlight, Error> {
             .map(InFlight::Item);
     }
     if let Some(b) = &c.runner.building {
-        return building(kept, c, &u, b).map(Box::new).map(InFlight::Item);
+        return Ok(InFlight::Item(Box::new(building(kept, c, &u, b))));
     }
     if let Some((item, start, next)) = building::held_item(c.lines).filter(|_| c.runner.held()) {
         let b = building::since(item, Some(start), c.now);
-        let mut flight = building(kept, c, &u, &b)?;
+        let mut flight = building(kept, c, &u, &b);
         for stage in flight
             .stages
             .iter_mut()
@@ -543,7 +543,7 @@ pub(super) fn finished<'a>(c: &Ctx<'a>, commit: &str, item: &str) -> Option<&'a 
         .or_else(|| mine.clone().find(|b| titled(b)))
 }
 
-fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Result<Flight, Error> {
+fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Flight {
     let item = dots_off(&b.item);
     let ItemFile {
         id,
@@ -612,7 +612,7 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Result<F
     all.push(build);
     all.extend(stages::to_come(u.push, u.release));
     c.mark(&mut all, c.stuck_build(marked.0, marked.1));
-    Ok(Flight {
+    Flight {
         item: Fold {
             title: &item,
             parts: &parts,
@@ -634,5 +634,5 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Result<F
         parts: row,
         step: None,
         earlier: earlier_try(c, &item),
-    })
+    }
 }

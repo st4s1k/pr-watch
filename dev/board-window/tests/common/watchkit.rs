@@ -5,6 +5,7 @@ use jiff::Timestamp;
 use prw_dev::control::health::Problem;
 use prw_dev::control::holds::{Holds, Stop};
 use prw_dev::reader::procs::Proc;
+use prw_dev::session::end::Cutoff;
 use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::End;
 use prw_dev::watchdog::WatchWorld;
@@ -86,6 +87,24 @@ fn id_of(tmux: &str) -> &'static str {
     }
 }
 
+#[derive(Default)]
+pub struct Dig {
+    pub queued: bool,
+    pub room: bool,
+}
+
+#[derive(Default)]
+pub struct Fails {
+    pub start: bool,
+    pub tables: bool,
+}
+
+#[derive(Default)]
+pub struct Mode {
+    pub dark: bool,
+    pub manual: bool,
+}
+
 pub struct Made {
     pub files: BTreeMap<String, String>,
     pub marks: BTreeMap<(String, String), String>,
@@ -107,23 +126,20 @@ pub struct Made {
     pub mtimes: BTreeMap<String, i64>,
     pub asleep: Option<i64>,
     pub claude: Option<f64>,
-    pub dark: bool,
+    pub mode: Mode,
     pub code: String,
     pub tag_at: i64,
     pub unreleased: bool,
     pub fix_at: Option<i64>,
     pub cut_waits: Option<String>,
     pub tagged: Vec<String>,
-    pub manual: bool,
     pub tables: Result<Value, String>,
     pub moves: Result<Value, String>,
     pub dev: Vec<Problem>,
     pub app: Result<Value, String>,
     pub groom: String,
-    pub dig_queued: bool,
-    pub dig_room: bool,
-    pub start_fails: bool,
-    pub tables_fail: bool,
+    pub dig: Dig,
+    pub fails: Fails,
     pub started: Vec<String>,
     pub killed: Vec<String>,
     pub ended: Vec<String>,
@@ -167,23 +183,20 @@ pub fn world() -> Made {
         .into(),
         asleep: Some(0),
         claude: None,
-        dark: false,
+        mode: Mode::default(),
         code: "v1".into(),
         tag_at: 0,
         unreleased: false,
         fix_at: None,
         cut_waits: None,
         tagged: vec![],
-        manual: false,
         tables: Ok(json!({"version": 1, "tables": []})),
         moves: Ok(json!({"version": 1, "moves": []})),
         dev: vec![],
         app: Ok(json!({"version": 1, "green": true, "checks": []})),
         groom: String::new(),
-        dig_queued: false,
-        dig_room: false,
-        start_fails: false,
-        tables_fail: false,
+        dig: Dig::default(),
+        fails: Fails::default(),
         started: vec![],
         killed: vec![],
         ended: vec![],
@@ -278,10 +291,11 @@ impl WatchWorld for Made {
             result: next.result,
             answer: "/a".into(),
             limited: next.limited,
-            fable_limit: false,
             offline: false,
-            login: next.login,
-            credit: false,
+            cutoff: Cutoff {
+                login: next.login,
+                ..Cutoff::default()
+            },
             limit_wait: next.wait,
             model: String::new(),
             stopped: false,
@@ -291,7 +305,7 @@ impl WatchWorld for Made {
         self.tmux.contains(name)
     }
     fn start(&mut self, name: &str, command: &str) {
-        assert!(!self.start_fails, "tmux is gone");
+        assert!(!self.fails.start, "tmux is gone");
         self.started.push(format!("{name} {command}"));
         self.tmux.insert(name.into());
     }
@@ -347,10 +361,10 @@ impl WatchWorld for Made {
         self.held
     }
     fn dig_queued(&mut self) -> bool {
-        self.dig_queued
+        self.dig.queued
     }
     fn dig_room(&mut self) -> bool {
-        self.dig_room
+        self.dig.room
     }
     fn yields(&mut self) -> bool {
         self.yields
@@ -371,7 +385,7 @@ impl WatchWorld for Made {
         self.claude
     }
     fn dark(&mut self) -> bool {
-        self.dark
+        self.mode.dark
     }
     fn code(&mut self) -> String {
         self.code.clone()
@@ -380,10 +394,10 @@ impl WatchWorld for Made {
         self.restarts += 1;
     }
     fn manual_checks(&mut self) -> bool {
-        self.manual
+        self.mode.manual
     }
     fn tables(&mut self) -> Result<Value, Error> {
-        assert!(!self.tables_fail, "boom");
+        assert!(!self.fails.tables, "boom");
         self.tables.clone().map_err(Error::Failed)
     }
     fn moves(&mut self, since: &str) -> Result<Value, Error> {

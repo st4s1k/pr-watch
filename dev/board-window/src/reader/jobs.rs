@@ -204,7 +204,7 @@ pub(super) fn tests_run(log: &[String]) -> Option<u64> {
         .and_then(|c| c[1].parse().ok())
 }
 
-pub(super) fn newer(a: &str, b: &str) -> bool {
+pub(super) fn newer(left: &str, right: &str) -> bool {
     let key = |t: &str| {
         t.split(|c: char| !c.is_ascii_digit())
             .filter(|n| !n.is_empty())
@@ -212,17 +212,17 @@ pub(super) fn newer(a: &str, b: &str) -> bool {
             .map(|n| n.parse::<u64>().unwrap_or(0))
             .collect::<Vec<_>>()
     };
-    if a.is_empty() || b.is_empty() {
+    if left.is_empty() || right.is_empty() {
         return false;
     }
-    let (x, y) = (key(a), key(b));
-    for i in 0..x.len().max(y.len()) {
-        let (p, q) = (
-            x.get(i).copied().map_or(-1, u64::cast_signed),
-            y.get(i).copied().map_or(-1, u64::cast_signed),
+    let (lhs, rhs) = (key(left), key(right));
+    for i in 0..lhs.len().max(rhs.len()) {
+        let (lv, rv) = (
+            lhs.get(i).copied().map_or(-1, u64::cast_signed),
+            rhs.get(i).copied().map_or(-1, u64::cast_signed),
         );
-        if p != q {
-            return p > q;
+        if lv != rv {
+            return lv > rv;
         }
     }
     false

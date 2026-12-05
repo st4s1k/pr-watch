@@ -24,10 +24,8 @@ fn end(result: &str) -> End {
         result: result.into(),
         answer: "/t/sessions/a.txt".into(),
         limited: false,
-        fable_limit: false,
         offline: false,
-        login: false,
-        credit: false,
+        cutoff: prw_dev::session::end::Cutoff::default(),
         limit_wait: LimitWait::none(),
         model: "opus".into(),
         stopped: false,
@@ -242,7 +240,10 @@ fn a_failed_login_tries_again_at_once() {
     let mut w = Made {
         rebases: vec![false],
         sessions: vec![End {
-            login: true,
+            cutoff: prw_dev::session::end::Cutoff {
+                login: true,
+                ..Default::default()
+            },
             ..end("")
         }],
         ..Made::default()

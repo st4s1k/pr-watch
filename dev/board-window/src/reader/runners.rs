@@ -1,6 +1,7 @@
 use super::procs::Proc;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
+use std::hash::BuildHasher;
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
@@ -11,11 +12,11 @@ pub struct Releasing {
     pub seconds: u64,
 }
 
-pub fn releasing(
+pub fn releasing<S: BuildHasher, T: BuildHasher>(
     table: &[Proc],
-    tree: &HashSet<String>,
+    tree: &HashSet<String, S>,
     bugs: bool,
-    not: &HashSet<String>,
+    not: &HashSet<String, T>,
 ) -> Option<Releasing> {
     let found = table.iter().find(|p| {
         tree.contains(&p.pid) == bugs

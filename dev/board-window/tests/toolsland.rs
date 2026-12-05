@@ -1,3 +1,4 @@
+use prw_dev::session::end::Cutoff;
 use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::End;
 use prw_dev::toolsland::checkfailed::CheckFailed;
@@ -15,17 +16,21 @@ const BRANCH: &str = "tools/first-item";
 const LOG: &str = "/c/pr-watch/dev/sessions/tools-check-first-item.log";
 const WHY: &str = "the check failed (tests types)";
 
+struct QueueState {
+    parked: bool,
+    saves: bool,
+}
+
 struct Kit {
     steps: Vec<String>,
     said: Vec<String>,
     flights: Vec<String>,
     tasks: Vec<String>,
     items: Vec<String>,
-    parked: bool,
     retries: Vec<bool>,
     slept: Vec<u64>,
     part: String,
-    queue_saves: bool,
+    queue: QueueState,
     text: String,
     item_file: String,
     sessions: Vec<End>,
@@ -59,11 +64,13 @@ fn kit() -> Kit {
         flights: vec![],
         tasks: vec![],
         items: vec![],
-        parked: false,
         retries: vec![],
         slept: vec![],
         part: String::new(),
-        queue_saves: true,
+        queue: QueueState {
+            parked: false,
+            saves: true,
+        },
         text: String::new(),
         item_file: String::new(),
         sessions: vec![],
@@ -100,10 +107,8 @@ fn ended(result: &str, model: &str) -> End {
         result: result.into(),
         answer: "/t/sessions/a.txt".into(),
         limited: false,
-        fable_limit: false,
         offline: false,
-        login: false,
-        credit: false,
+        cutoff: Cutoff::default(),
         limit_wait: none,
         model: model.into(),
         stopped: false,
@@ -274,18 +279,18 @@ impl LandWorld for Kit {
     }
     fn queue_done(&mut self, item: &str, sha: &str) -> bool {
         self.step(format!("queue done {item} {sha}"));
-        self.queue_saves
+        self.queue.saves
     }
     fn queue_part(&mut self, item: &str, file: &str, sha: &str) -> bool {
         self.step(format!("queue part {item} {file} {sha}"));
-        self.queue_saves
+        self.queue.saves
     }
     fn item_parked(&mut self, _item: &str) -> bool {
-        self.parked
+        self.queue.parked
     }
     fn queue_parked(&mut self, item: &str, why: &str) -> bool {
         self.step(format!("queue parked {item} · {why}"));
-        self.queue_saves
+        self.queue.saves
     }
     fn changed_since(&mut self, _sha: &str) -> Option<Vec<String>> {
         if self.since.len() > 1 {
@@ -866,10 +871,10 @@ fn fix_cut_off_checks_again() {
     let offline = cut(|end| end.offline = true);
     assert!(offline.says("  the fix session was cut off (the network): the check again in 30 min"));
     assert_eq!((offline.slept, CUT_WAIT), (vec![1800], 1800));
-    let credit = cut(|end| end.credit = true);
+    let credit = cut(|end| end.cutoff.credit = true);
     assert!(credit.says("  the API credit ran out in the fix session: the check again in 30 min"));
     assert_eq!(credit.slept, [1800]);
-    let login = cut(|end| end.login = true);
+    let login = cut(|end| end.cutoff.login = true);
     assert!(login.says("  the fix session was cut off (the login): the check again once it works"));
     assert!(login.slept.is_empty(), "the login wait holds its start");
 }
@@ -959,7 +964,7 @@ fn queue_done_or_part() {
     assert!(half.tasks[0].contains("nothing was committed on tools/first-item ("));
 
     let mut refused = kit();
-    refused.queue_saves = false;
+    refused.queue.saves = false;
     ToolsLand::land(&mut refused, ITEM, BRANCH);
     assert!(refused.says(&format!(
         "  the queue folder did not take \"{ITEM}\" (see queue.log): it stays queued"
@@ -1029,7 +1034,7 @@ fn park_with_and_without_file() {
 
     let refused = parked(|w| {
         w.item_file = "/t/queue/tools/first-item.json".into();
-        w.queue_saves = false;
+        w.queue.saves = false;
     });
     assert!(refused.says(&format!(
         "  the queue folder did not park \"{ITEM}\" (see queue.log): it stays queued"
@@ -1083,7 +1088,7 @@ struct Runs {
     log: PathBuf,
     results: Vec<i32>,
     failing: &'static str,
-    runs: Vec<String>,
+    ran: Vec<String>,
     flakes: Vec<String>,
 }
 
@@ -1097,14 +1102,14 @@ impl Runs {
             log: dir.join("check.log"),
             results: results.to_vec(),
             failing,
-            runs: vec![],
+            ran: vec![],
             flakes: vec![],
         }
     }
 
     fn go(&mut self, parts: &[&str]) -> bool {
         let (log, failing) = (self.log.clone(), self.failing);
-        let (results, runs, flakes) = (&mut self.results, &mut self.runs, &mut self.flakes);
+        let (results, runs, flakes) = (&mut self.results, &mut self.ran, &mut self.flakes);
         let mut run = |parts: &[String], to: &Path, append: bool| {
             let status = next(results).unwrap_or(0);
             runs.push(parts.join(" "));
@@ -1134,12 +1139,12 @@ impl Runs {
 fn rerun_passes_alone_is_flaky() {
     let mut once = Runs::of("once", &[0], "tests strings");
     assert!(once.go(&["tests", "strings"]));
-    assert_eq!(once.runs, ["tests strings"]);
+    assert_eq!(once.ran, ["tests strings"]);
     assert_eq!(once.flakes, Vec::<String>::new());
 
     let mut w = Runs::of("flaky", &[1, 0], "tests strings");
     assert!(w.go(&["tests", "types", "strings"]));
-    assert_eq!(w.runs, ["tests types strings", "tests strings"]);
+    assert_eq!(w.ran, ["tests types strings", "tests strings"]);
     assert_eq!(w.flakes, ["tests strings"]);
     let log = fs::read_to_string(&w.log).unwrap();
     assert_eq!(
@@ -1156,7 +1161,7 @@ fn rerun_passes_alone_is_flaky() {
 
     let mut window = Runs::of("window", &[1, 0], "nothing it names");
     assert!(!window.go(&["window"]));
-    assert_eq!(window.runs, ["window"]);
+    assert_eq!(window.ran, ["window"]);
     assert_eq!(window.flakes, Vec::<String>::new());
     assert!(!Path::new(&format!("{}.rerun", window.log.display())).exists());
 }
@@ -1175,7 +1180,7 @@ fn rerun_fails_twice_fails() {
 
     let mut left = Runs::of("left", &[1], "tests-left-behind");
     assert!(!left.go(&["tests", "strings"]));
-    assert_eq!(left.runs.len(), 1);
+    assert_eq!(left.ran.len(), 1);
     assert_eq!(
         CheckParts::failed("FAILED: tests-left-behind"),
         Vec::<String>::new()
@@ -1189,7 +1194,7 @@ fn rerun_fails_twice_fails() {
 #[test]
 fn a_stopped_fix_session_does_not_retry_or_park_again() {
     let mut w = kit();
-    w.parked = true;
+    w.queue.parked = true;
     w.item_file = "/t/queue/tools/first-item.json".into();
     w.checks = vec![false];
     w.sessions = vec![End::stopped("/t/sessions/a.txt".into())];

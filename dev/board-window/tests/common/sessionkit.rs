@@ -47,6 +47,18 @@ pub struct Call {
     pub bin: String,
 }
 
+#[derive(Default)]
+pub struct HoldFlags {
+    pub paused: bool,
+    pub resting: bool,
+}
+
+#[derive(Default)]
+pub struct ItemFlags {
+    pub company: bool,
+    pub urgent: bool,
+}
+
 pub struct Fake {
     pub runs: VecDeque<Run>,
     pub settings: &'static str,
@@ -54,12 +66,11 @@ pub struct Fake {
     pub pauses: &'static str,
     pub charter: &'static str,
     pub looks: VecDeque<bool>,
-    pub paused: bool,
+    pub hold: HoldFlags,
     pub agy: bool,
     pub pick: Option<Source>,
     pub api_ready: bool,
     pub api_back: usize,
-    pub resting: bool,
     pub commit: fn(&str) -> String,
     pub came: fn(&str, usize) -> bool,
     pub misses: u32,
@@ -91,14 +102,13 @@ pub struct Fake {
     pub refill: usize,
     pub room_waits: Vec<Option<i64>>,
     pub item_parked: fn(&str, usize, usize) -> bool,
-    pub company: bool,
+    pub item: ItemFlags,
     pub cloud_out: VecDeque<&'static str>,
     pub cloud_timeout: Option<u64>,
     pub cloud_tips: VecDeque<Option<(&'static str, &'static str)>>,
     pub cloud_tasks: Vec<String>,
     pub cloud_blocks: Vec<String>,
     pub rams: VecDeque<u64>,
-    pub urgent: bool,
     pub guard_dirs: Vec<String>,
     pub guard_dropped: Vec<String>,
 }
@@ -111,12 +121,11 @@ pub fn world(runs: &[Run]) -> Fake {
         pauses: "queue",
         charter: "",
         looks: VecDeque::new(),
-        paused: false,
+        hold: HoldFlags::default(),
         agy: false,
         pick: None,
         api_ready: false,
         api_back: usize::MAX,
-        resting: false,
         commit: |sha| sha.to_string(),
         came: |_, _| false,
         misses: 0,
@@ -148,14 +157,13 @@ pub fn world(runs: &[Run]) -> Fake {
         refill: usize::MAX,
         room_waits: vec![],
         item_parked: |_, _, _| false,
-        company: false,
+        item: ItemFlags::default(),
         cloud_out: VecDeque::new(),
         cloud_timeout: None,
         cloud_tips: VecDeque::new(),
         cloud_tasks: vec![],
         cloud_blocks: vec![],
         rams: VecDeque::new(),
-        urgent: false,
         guard_dirs: vec![],
         guard_dropped: vec![],
     }
@@ -170,7 +178,7 @@ pub fn neon_order() -> Vec<Step> {
 
 impl Fake {
     fn rests(&self, step: Step) -> bool {
-        self.slept.len() < self.refill && (self.resting || self.rested.contains(&step))
+        self.slept.len() < self.refill && (self.hold.resting || self.rested.contains(&step))
     }
 }
 
@@ -179,7 +187,7 @@ impl World for Fake {
         self.stopped.to_string()
     }
     fn paused(&mut self) -> bool {
-        self.looks.pop_front().unwrap_or(self.paused)
+        self.looks.pop_front().unwrap_or(self.hold.paused)
     }
     fn came(&mut self, stop: &str) -> bool {
         (self.came)(stop, self.slept.len())
@@ -359,7 +367,7 @@ impl World for Fake {
         self.slept.len() < self.week_full_looks
     }
     fn urgent(&mut self, _item: &str) -> bool {
-        self.urgent
+        self.item.urgent
     }
     fn no_room(&mut self) -> bool {
         self.no_room || self.slept.len() < self.no_room_looks
@@ -392,7 +400,7 @@ impl World for Fake {
         (self.commit)(sha)
     }
     fn company(&mut self, _: &str) -> bool {
-        self.company
+        self.item.company
     }
     fn cloud_start(&mut self, task: &str) -> CloudStart {
         self.cloud_tasks.push(task.to_string());

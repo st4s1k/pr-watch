@@ -129,7 +129,7 @@ impl Doctor {
             w.nap(wait.seconds);
             return Cure::Again;
         }
-        if end.login {
+        if end.cutoff.login {
             w.say(&format!(
                 "{trouble}: the login failed in the doctor: again once it works"
             ));

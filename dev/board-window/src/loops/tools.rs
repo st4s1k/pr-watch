@@ -381,7 +381,7 @@ impl ToolsLoop {
                     "  the account's usage limit: the same item {}",
                     end.limit_wait.again
                 )
-            } else if end.login {
+            } else if end.cutoff.login {
                 "  the login failed: the same item again once it works".to_string()
             } else {
                 "  the network or the API is down: the same item again in 30 min".to_string()
@@ -392,7 +392,7 @@ impl ToolsLoop {
                 w,
                 if end.limited {
                     end.limit_wait.seconds
-                } else if end.login {
+                } else if end.cutoff.login {
                     0
                 } else {
                     AGAIN_WAIT

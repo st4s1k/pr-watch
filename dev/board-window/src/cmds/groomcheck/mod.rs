@@ -19,6 +19,7 @@ use crate::Error;
 use serde_json::{json, Map, Value};
 use std::collections::HashSet;
 use std::fs;
+use std::hash::BuildHasher;
 use std::path::Path;
 
 const USAGE: &str = "usage: groom-check [tick | tend | add <title>... | sweep [--now] | start]";
@@ -144,7 +145,11 @@ fn news<'a>(w: &'a World, flags: &[Flag], seen: &Seen) -> (Vec<&'a String>, Hash
     (gained, fresh)
 }
 
-pub fn tick_at(tools: &Path, up: &HashSet<String>, now: i64) -> Result<String, Error> {
+pub fn tick_at<S: BuildHasher>(
+    tools: &Path,
+    up: &HashSet<String, S>,
+    now: i64,
+) -> Result<String, Error> {
     let said = tick_body(tools, up, now)?;
     let moved = said.lines().rev().find(|line| {
         ["groom moved: ", "groom started: ", "groom could not: "]
@@ -159,7 +164,11 @@ pub fn tick_at(tools: &Path, up: &HashSet<String>, now: i64) -> Result<String, E
     Ok(said)
 }
 
-fn tick_body(tools: &Path, up: &HashSet<String>, now: i64) -> Result<String, Error> {
+fn tick_body<S: BuildHasher>(
+    tools: &Path,
+    up: &HashSet<String, S>,
+    now: i64,
+) -> Result<String, Error> {
     let state = object(&state_file(tools));
     let failed = state
         .get("tend_failed")

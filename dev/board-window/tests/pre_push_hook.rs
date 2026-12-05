@@ -20,6 +20,7 @@ fn lock_for(pid: u32, note: &str, n: u32) -> PathBuf {
 }
 
 fn hook(lock: &PathBuf, reference: &str) -> Child {
+    use std::io::Write;
     let mut child = Command::new(env!("CARGO_BIN_EXE_dev-git-hook"))
         .arg0("pre-push")
         .env("SHIP_LOCK", lock)
@@ -28,7 +29,6 @@ fn hook(lock: &PathBuf, reference: &str) -> Child {
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    use std::io::Write;
     writeln!(
         child.stdin.take().unwrap(),
         "refs/heads/x abc {reference} def"

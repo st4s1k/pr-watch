@@ -59,7 +59,10 @@ impl PartsList<'_> {
                     l.mark
                 }),
                 url: Links::commit(self.web, &l.commit).unwrap_or_default(),
-                fixed: self.in_row,
+                flags: crate::tables::RowFlags {
+                    fixed: self.in_row,
+                    release: false,
+                },
                 ..Row::default()
             })
             .collect()

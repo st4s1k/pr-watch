@@ -8,6 +8,7 @@ use prw_dev::loops::passworld::{
 use prw_dev::loops::pick::Pick;
 use prw_dev::loops::plan::{Ask, PlanBuild};
 use prw_dev::loops::tools::{Built, ToolsLoop, ToolsWorld, Tree, AGAIN_WAIT};
+use prw_dev::session::end::Cutoff;
 use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::End;
 use std::cell::RefCell;
@@ -30,6 +31,12 @@ const SECOND: &str = "Second item.";
 const EMPTY: &str = "the tools' queue is empty: waiting for an item";
 
 #[derive(Default)]
+struct Env {
+    no_tree: bool,
+    agy: bool,
+}
+
+#[derive(Default)]
 struct Kit {
     steps: Vec<String>,
     said: Vec<String>,
@@ -50,12 +57,11 @@ struct Kit {
     locks: Vec<String>,
     rooms: Vec<String>,
     gate_files: Vec<String>,
-    no_tree: bool,
+    env: Env,
     branches: Vec<String>,
     stopping: bool,
     restart_looks: u32,
     idling: bool,
-    agy: bool,
     codes: Vec<String>,
     restarts: u32,
     pause_at: String,
@@ -87,10 +93,8 @@ fn ended(result: &str, model: &str) -> End {
         result: result.into(),
         answer: "/t/sessions/a.txt".into(),
         limited: false,
-        fable_limit: false,
         offline: false,
-        login: false,
-        credit: false,
+        cutoff: Cutoff::default(),
         limit_wait: none,
         model: model.into(),
         stopped: false,
@@ -315,7 +319,7 @@ impl ToolsWorld for Kit {
         self.step("settle live".into());
     }
     fn off_subscription(&mut self) -> bool {
-        self.agy
+        self.env.agy
     }
     fn groom(&mut self, added: &[String]) {
         self.step("groom".into());
@@ -354,7 +358,7 @@ impl ToolsWorld for Kit {
     }
     fn fresh_tree(&mut self, branch: &str) -> bool {
         self.step(format!("fresh tree {branch}"));
-        !self.no_tree
+        !self.env.no_tree
     }
     fn prompt(&mut self) -> String {
         "PROMPT\n".into()
@@ -516,7 +520,10 @@ fn a_cut_off_build_keeps_nothing() {
     login.items = vec![Some(small()), Some(small())];
     login.sessions = vec![
         End {
-            login: true,
+            cutoff: Cutoff {
+                login: true,
+                ..Cutoff::default()
+            },
             ..ended("", "opus")
         },
         ready_end(),
@@ -614,7 +621,7 @@ fn a_high_item_waits_at_a_shut_gate_and_starts_when_it_opens() {
     assert!(open.said.iter().any(|said| said == "start: Asked."));
 
     let mut agy = kit();
-    (agy.agy, agy.gates, agy.req) = (true, vec![false], Some(asked()));
+    (agy.env.agy, agy.gates, agy.req) = (true, vec![false], Some(asked()));
     agy.sessions = vec![ended("READY abc Asked.", "opus")];
     assert_eq!(ToolsLoop::run(&mut agy), LoopEnd::Stopped);
     assert!(
@@ -680,7 +687,7 @@ fn a_mark_made_during_the_wait_goes_first() {
 fn no_worktree_stops_the_loop() {
     let mut w = kit();
     w.items = vec![Some(small())];
-    w.no_tree = true;
+    w.env.no_tree = true;
     assert_eq!(ToolsLoop::run(&mut w), LoopEnd::Stopping);
     assert_eq!(
         w.said.last().unwrap(),
@@ -692,7 +699,7 @@ fn no_worktree_stops_the_loop() {
 #[test]
 fn antigravity_asks_no_gate() {
     let mut w = kit();
-    w.agy = true;
+    w.env.agy = true;
     w.items = vec![None, None];
     w.gates = vec![false, false];
     assert_eq!(ToolsLoop::run(&mut w), LoopEnd::Stopped);

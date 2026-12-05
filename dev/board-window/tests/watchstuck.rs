@@ -33,8 +33,7 @@ fn look<'a>(c: &'a Case, key: &str) -> Look<'a> {
         table: &c.procs,
         tree: c.procs.iter().map(|p| p.pid.clone()).collect(),
         held: false,
-        their_lock: false,
-        their_cargo: false,
+        locks: prw_dev::watchdog::look::TheirLocks::default(),
         lock: "",
         steps: HashMap::new(),
         report: None,
@@ -209,7 +208,10 @@ fn a_release_within_its_usual_time_is_not_stuck_one_far_past_it_is_and_a_push_wa
         stage(
             "runner",
             &Look {
-                their_lock: true,
+                locks: prw_dev::watchdog::look::TheirLocks {
+                    lock: true,
+                    cargo: false,
+                },
                 ..look(&late, "runner")
             }
         ),

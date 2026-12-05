@@ -139,8 +139,8 @@ impl VendorWorld for Made {
     }
 }
 
-fn keys(seen: &Option<Seen>) -> Vec<&str> {
-    seen.as_ref().map_or(vec![], |seen| {
+fn keys(seen: Option<&Seen>) -> Vec<&str> {
+    seen.map_or(vec![], |seen| {
         seen.keys.iter().map(String::as_str).collect()
     })
 }
@@ -220,7 +220,7 @@ fn a_key_is_queued_once_one_item_per_lane() {
             "  sonar v1.2.3: tools: 2 findings: tools place 1 of 1"
         ]
     );
-    assert_eq!(keys(&w.saved), ["k1", "k4", "k3", "k2", "k5"]);
+    assert_eq!(keys(w.saved.as_ref()), ["k1", "k4", "k3", "k2", "k5"]);
     assert_eq!(
         (w.saved.as_ref().unwrap().commit.as_str(), w.line.as_str()),
         ("new", "3 new queued, 5 maintainability")
@@ -229,7 +229,7 @@ fn a_key_is_queued_once_one_item_per_lane() {
     let mut refused = made(Some(&["k1"]), open);
     refused.refuse = vec!["tools"];
     SonarLook::run(&mut refused, "v1.2.3");
-    assert_eq!(keys(&refused.saved), ["k1", "k4", "k3"]);
+    assert_eq!(keys(refused.saved.as_ref()), ["k1", "k4", "k3"]);
     assert_eq!(refused.line, "1 new queued, 5 maintainability");
     assert_eq!(
         (
@@ -290,7 +290,7 @@ fn a_false_positive_is_marked_and_not_queued() {
         ]
     );
     assert!(!w.added[0].2.contains("ts:S1") && w.added[0].2.contains("ts:S2"));
-    assert_eq!(keys(&w.saved), ["k2", "k3"]);
+    assert_eq!(keys(w.saved.as_ref()), ["k2", "k3"]);
 
     let mut w = made(Some(&[]), open);
     (w.messages, w.no_mark) = (vec![message], true);

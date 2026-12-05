@@ -6,7 +6,7 @@ pub mod cloud;
 pub mod cloudstart;
 pub mod cmd;
 pub mod company;
-mod end;
+pub mod end;
 pub mod ends;
 pub mod flags;
 mod goeson;
@@ -625,10 +625,12 @@ impl Session {
         let silent = result.is_empty();
         End {
             limited: silent && Ends::limited(&text, &err),
-            fable_limit: silent && Ends::fable_limited(&text, &err),
             offline: silent && Ends::offline(&text, &err),
-            login: silent && Ends::login_end(&text, &err),
-            credit: silent && Ends::credit_gone(&text, &err),
+            cutoff: end::Cutoff {
+                fable_limit: silent && Ends::fable_limited(&text, &err),
+                login: silent && Ends::login_end(&text, &err),
+                credit: silent && Ends::credit_gone(&text, &err),
+            },
             limit_wait: LimitWait::after(&Ends::limit_line(&text, &err), w.now()),
             result,
             answer,

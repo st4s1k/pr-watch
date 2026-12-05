@@ -64,6 +64,41 @@ pub(crate) fn is_start(line: &str) -> bool {
     words.starts_with("start: ")
 }
 
+pub(crate) fn since_resume(
+    lines: &[String],
+    lane_is_queue: bool,
+    log: &[String],
+) -> Option<Timestamp> {
+    let at = lines.iter().rposition(|l| is_start(l))?;
+    let began = stamp_at(&lines[at])?;
+    let top = log.iter().filter(|l| {
+        let t = text(l);
+        !lane_is_queue
+            && stamped(l)
+            && (t.starts_with("paused") || t.starts_with("resumed"))
+            && t.contains("every runner")
+    });
+    let mut moves: Vec<&String> = lines[at..].iter().chain(top).collect();
+    moves.sort_by(|a, b| a[..16].cmp(&b[..16]));
+    let mut since = began;
+    let mut paused = false;
+    for l in moves {
+        let (t, Some(when)) = (text(l), stamp_at(l)) else {
+            continue;
+        };
+        if when < began {
+            continue;
+        }
+        if t.starts_with("paused") && !t.starts_with("paused by the usage gate") {
+            paused = true;
+        } else if t.starts_with("resumed") && paused {
+            paused = false;
+            since = when;
+        }
+    }
+    Some(since)
+}
+
 pub fn start_item(line: &str) -> String {
     let item = line.split_once("start: ").map_or("", |(_, rest)| rest);
     item.split(" (while").next().unwrap_or("").to_string()

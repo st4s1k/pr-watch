@@ -1,5 +1,7 @@
 mod card;
 pub mod cover;
+mod deployread;
+mod deploys;
 mod did;
 mod filenames;
 mod github;
@@ -59,6 +61,7 @@ mod turn;
 pub mod watched;
 
 pub use card::Card;
+pub use deployread::DeployRead;
 pub use did::Did;
 pub use map::{map, Which};
 pub use picture::Part;

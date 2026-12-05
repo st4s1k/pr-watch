@@ -65,13 +65,35 @@ pub fn typed(
     name: &str,
     width: f32,
 ) -> Option<String> {
+    typed_edit(ui, drafts, [key, saved, hint, name], Some(width))
+}
+
+pub fn typed_lines(
+    ui: &mut Ui,
+    drafts: &mut std::collections::BTreeMap<String, String>,
+    key: &str,
+    saved: &str,
+    hint: &str,
+    name: &str,
+) -> Option<String> {
+    typed_edit(ui, drafts, [key, saved, hint, name], None)
+}
+
+fn typed_edit(
+    ui: &mut Ui,
+    drafts: &mut std::collections::BTreeMap<String, String>,
+    [key, saved, hint, name]: [&str; 4],
+    width: Option<f32>,
+) -> Option<String> {
     use eframe::egui::{accesskit::Role, TextEdit, WidgetInfo};
     let mut text = Cow::Borrowed(drafts.get(key).map_or(saved, String::as_str));
-    let res = ui.add(
-        TextEdit::singleline(&mut text)
-            .hint_text(hint)
-            .desired_width(width),
-    );
+    let edit = match width {
+        Some(width) => TextEdit::singleline(&mut text).desired_width(width),
+        None => TextEdit::multiline(&mut text)
+            .desired_rows(3)
+            .desired_width(f32::INFINITY),
+    };
+    let res = ui.add(edit.hint_text(hint));
     res.widget_info(|| {
         let mut info = WidgetInfo::labeled(Role::TextInput, true, name);
         info.current_text_value = Some(text.to_string());

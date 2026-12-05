@@ -50,6 +50,41 @@ pub struct Delete {
     pub ask: Option<Sure>,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Deployed {
+    Yes,
+    No,
+    #[default]
+    #[serde(other)]
+    Unknown,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct DeployChip {
+    #[serde(deserialize_with = "null_default")]
+    pub name: String,
+    #[serde(deserialize_with = "null_default")]
+    pub state: Deployed,
+    #[serde(deserialize_with = "null_default")]
+    pub why: String,
+}
+
+impl DeployChip {
+    pub fn mark(&self) -> &'static str {
+        match self.state {
+            Deployed::Yes => "\u{2713}",
+            Deployed::No => "\u{b7}",
+            Deployed::Unknown => "?",
+        }
+    }
+
+    pub fn words(&self) -> String {
+        format!(" \u{b7} {} {}", self.name, self.mark())
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct MergedRow {
@@ -68,6 +103,8 @@ pub struct MergedRow {
     #[serde(deserialize_with = "null_default")]
     pub meta: String,
     pub by: Option<String>,
+    #[serde(deserialize_with = "null_default")]
+    pub deploys: Vec<DeployChip>,
     #[serde(deserialize_with = "null_default")]
     pub gone: bool,
     pub refused: Option<String>,

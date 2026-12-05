@@ -7,6 +7,7 @@ use crate::card::Card;
 pub struct Place {
     pub url: String,
     pub me: String,
+    pub deploys: Value,
 }
 
 fn open_on(cards: &[Card]) -> HashMap<(&str, &str), Vec<u64>> {
@@ -49,14 +50,13 @@ impl Place {
             "byYou": !pic.merged_by.is_empty() && pic.merged_by.eq_ignore_ascii_case(&self.me),
             "fork": pic.branch_state.fork, "branchThere": pic.branch_state.branch_there,
             "newCommits": [], "moreCommits": false, "branchState": state, "usedBy": used,
-            "hand": card.hand,
+            "hand": card.hand, "deploys": self.deploys,
             "refused": (state != "deleted" && !card.merge.branch_refused.is_empty()).then_some(&card.merge.branch_refused),
         })
     }
 }
 
-pub fn list(cards: &[Card], (now, keep): (i64, i64), place: impl Fn(&Card) -> Place) -> Value {
-    let used = open_on(cards);
+pub(crate) fn shown(cards: &[Card], now: i64, keep: i64) -> Vec<&Card> {
     let mut merged: Vec<&Card> = cards
         .iter()
         .filter(|card| {
@@ -68,6 +68,12 @@ pub fn list(cards: &[Card], (now, keep): (i64, i64), place: impl Fn(&Card) -> Pl
         })
         .collect();
     merged.sort_by_key(|card| -card.since);
+    merged
+}
+
+pub fn list(cards: &[Card], (now, keep): (i64, i64), place: impl Fn(&Card) -> Place) -> Value {
+    let used = open_on(cards);
+    let merged = shown(cards, now, keep);
     let (mine, others): (Vec<&Card>, Vec<&Card>) = merged.into_iter().partition(|c| c.pic.mine);
     let shown = |list: Vec<&Card>| -> Vec<Value> {
         list.iter()

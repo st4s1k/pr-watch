@@ -23,6 +23,8 @@ pub struct RepoRow {
     pub folder: String,
     #[serde(deserialize_with = "null_default")]
     pub rebase_check: String,
+    #[serde(deserialize_with = "null_default")]
+    pub environments: String,
     #[serde(skip)]
     pub names: RepoNames,
 }

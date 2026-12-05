@@ -1,11 +1,13 @@
 use prw_core::account::Account;
 use prw_core::clock;
 use prw_core::config::Settings;
+use prw_core::environment::Environment;
 use prw_core::git::Git;
 use prw_core::statedir::StateDir;
 use serde_json::{json, Map, Value};
 
 use crate::apply::Apply;
+use crate::error::Error;
 use crate::file::ConfigFile;
 use crate::presetform::{facts, request as preset_request, Editing};
 use crate::presets::Presets;
@@ -67,7 +69,7 @@ impl<'a> ReposTool<'a> {
 
     fn repo(row: &repos::Row) -> Value {
         json!({"repo": row.repo, "on": row.review, "name": row.short(), "host": row.host,
-            "folder": row.folder, "rebase_check": row.rebase_check})
+            "folder": row.folder, "rebase_check": row.rebase_check, "environments": row.environments})
     }
 
     fn groups(raw: &Value) -> Value {
@@ -250,7 +252,9 @@ impl<'a> ReposTool<'a> {
         };
         let mut form = raw.clone();
         if let Some(entry) = form["repos"][at].as_object_mut() {
-            detail.put(entry, &value);
+            if let Err(why) = detail.put(entry, &value) {
+                return refused(why.to_string());
+            }
         }
         let names: Vec<String> = raw["repos"]
             .as_array()
@@ -533,6 +537,7 @@ enum Detail {
     Host,
     Folder,
     RebaseCheck,
+    Environments,
 }
 
 impl Detail {
@@ -543,12 +548,14 @@ impl Detail {
             "host" => Detail::Host,
             "folder" => Detail::Folder,
             "rebase_check" => Detail::RebaseCheck,
+            "environments" => Detail::Environments,
             _ => return None,
         })
     }
 
-    fn put(&self, entry: &mut Map<String, Value>, value: &str) {
+    fn put(&self, entry: &mut Map<String, Value>, value: &str) -> Result<(), Error> {
         match self {
+            Detail::Environments => return Self::put_environments(entry, value),
             Detail::AutoReview => entry.insert("auto_review".into(), json!(value == "true")),
             Detail::Name => entry.insert("name".into(), json!(value)),
             Detail::Host => entry.insert("host".into(), json!(value)),
@@ -563,6 +570,25 @@ impl Detail {
                 entry.insert("auto_rebase".into(), Value::Object(rebase))
             }
         };
+        Ok(())
+    }
+
+    fn put_environments(entry: &mut Map<String, Value>, value: &str) -> Result<(), Error> {
+        let mut found = Vec::new();
+        for (at, line) in value.lines().enumerate() {
+            if line.trim().is_empty() {
+                continue;
+            }
+            let one = Environment::of_line(line)
+                .map_err(|why| Error::Refused(format!("line {}: {why}", at + 1)))?;
+            found.push(one.json());
+        }
+        if found.is_empty() {
+            entry.remove("environments");
+        } else {
+            entry.insert("environments".into(), Value::Array(found));
+        }
+        Ok(())
     }
 }
 

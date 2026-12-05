@@ -51,3 +51,21 @@ fn the_merge_method_is_the_one_chosen_and_squash_otherwise() {
         MergeMethod::Squash
     );
 }
+
+#[test]
+fn a_repos_environments_come_in_order_and_one_with_a_problem_is_left_out() {
+    let good = |name: &str| json!({"name": name, "repo": "acme/deploys", "file": format!("{name}.yaml"), "pattern": "tag: (\\S+)"});
+    let settings = Settings::from(json!({"repos": [
+        {"repo": "acme/shop", "environments": [good("dev"), {"name": "bad", "repo": "acme/deploys", "file": "x", "pattern": "no capture"}, good("stage")]},
+        {"repo": "acme/other"},
+    ]}));
+    let names = |repo: &str| -> Vec<String> {
+        settings
+            .environments(repo)
+            .into_iter()
+            .map(|one| one.name)
+            .collect()
+    };
+    assert_eq!(names("shop"), ["dev", "stage"]);
+    assert_eq!(names("other"), Vec::<String>::new());
+}

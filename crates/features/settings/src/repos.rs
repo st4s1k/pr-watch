@@ -1,3 +1,4 @@
+use prw_core::environment::Environment;
 use serde_json::{json, Value};
 
 #[derive(Clone, Default, PartialEq)]
@@ -8,6 +9,7 @@ pub struct Row {
     pub host: String,
     pub folder: String,
     pub rebase_check: String,
+    pub environments: String,
 }
 
 fn text(value: &Value) -> String {
@@ -37,6 +39,14 @@ pub fn listed(raw: &Value) -> Vec<Row> {
             host: text(&entry["host"]),
             folder: text(&entry["folder"]),
             rebase_check: text(&entry["auto_rebase"]["check"]),
+            environments: entry["environments"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Environment::of)
+                .map(|one| one.line())
+                .collect::<Vec<_>>()
+                .join("\n"),
         })
         .collect()
 }

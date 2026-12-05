@@ -20,6 +20,18 @@ impl ToolScenes {
             )
             .after(&[REPOS])
             .sends("POST /api/settings/repos repo.set"),
+            Scene::of(
+                "Settings › Environments of acme/api",
+                Pane::Settings,
+                Worlds::prs,
+            )
+            .after(&[REPOS, Target::label("Details")])
+            .typing(
+                "Environments of acme/api",
+                "dev | acme/deploys | shop/dev.yaml | tag: (\\S+)",
+            )
+            .pressing(Target::label("Hide details"))
+            .sends("POST /api/settings/repos repo.set"),
             Scene::of("Settings › Use", Pane::Settings, Worlds::prs)
                 .after(&[REPOS])
                 .sends("POST /api/settings/repos preset.use"),

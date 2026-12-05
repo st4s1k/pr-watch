@@ -44,6 +44,10 @@ fn untracked(_: &Path) -> bool {
     false
 }
 
+fn tracked_only(path: &Path) -> bool {
+    path.file_name().is_some_and(|name| name == "tracked.txt")
+}
+
 pub(crate) fn world() -> (World, String) {
     let n = WORLDS.fetch_add(1, Ordering::Relaxed);
     let root = std::env::temp_dir().join(format!("prw-guard-{}-{n}", std::process::id()));
@@ -101,6 +105,21 @@ pub(crate) fn hook(s: &World, limits: &str, call: &Value) -> Said {
 
 pub(crate) fn bash(s: &World, limits: &str, folder: &str, command: &str) -> Said {
     hook(s, limits, &bash_call(folder, command))
+}
+
+pub(crate) fn bash_tracking(s: &World, limits: &str, folder: &str, command: &str) -> Said {
+    let limits = Limits::parse(limits, no_cache, no_ref, tracked_only).unwrap();
+    let call = bash_call(folder, command);
+    match ToolCall::of(&call, &limits, Some(&s.state_dir)).check() {
+        Ok(_) => Said {
+            code: 0,
+            err: String::new(),
+        },
+        Err(line) => Said {
+            code: 2,
+            err: format!("PR Watch's guard: {line}.\n"),
+        },
+    }
 }
 
 pub(crate) fn refused(said: &Said) -> bool {

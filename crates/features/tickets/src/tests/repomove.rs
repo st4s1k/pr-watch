@@ -113,3 +113,110 @@ fn immediate_restart_closes_and_resumes_the_session_through_its_parts() {
         .unwrap();
     let _ = std::fs::remove_dir_all(path);
 }
+
+#[test]
+fn repomove_run_checks_out_the_new_repo_renames_the_session_and_restarts() {
+    use prw_core::branches::MockBranches;
+    use prw_core::git::MockGit;
+    use serde_json::json;
+
+    let path = std::env::temp_dir().join(format!("prw-repomove-run-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&path);
+    std::env::set_var("CLAUDE_CONFIG_DIR", path.join("claude"));
+    let dir = StateDir::new(&path);
+    let clone = dir.checkouts().join(".repos").join("billing");
+    std::fs::create_dir_all(clone.join(".git")).unwrap();
+    let target = dir.ticket_worktree("billing", "PRJ-1");
+    std::fs::create_dir_all(&target).unwrap();
+    let project_name: String = target
+        .to_string_lossy()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect();
+    let project = path.join("claude/projects").join(project_name);
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::write(project.join("claude-run-1.jsonl"), "{}\n").unwrap();
+    let skill = dir.session_skills().join("skills/prw-pr-implement");
+    std::fs::create_dir_all(&skill).unwrap();
+    std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
+    std::fs::write(
+        dir.config(),
+        json!({
+            "repos": [
+                {"repo": "acme/orders", "name": "orders"},
+                {"repo": "acme/billing", "name": "billing"}
+            ]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let mut conn = store::open(&dir.db()).unwrap();
+    Work {
+        repo: "orders".into(),
+        folder: path.join("old").display().to_string(),
+        branch: String::new(),
+    }
+    .keep(&mut conn, "PRJ-1")
+    .unwrap();
+    let record = Record {
+        id: "PRJ-1-orders-plan".into(),
+        kind: Kind::Plan,
+        key: "PRJ-1".into(),
+        host: "PRJ-1-orders-plan".into(),
+        folder: path.join("old").display().to_string(),
+        claude: "claude-run-1".into(),
+        ..Record::default()
+    };
+    Record::claim(&mut conn, &record, false).unwrap();
+
+    let mut git = MockGit::new();
+    git.expect_fetch()
+        .times(1)
+        .with(eq(clone.clone()), eq(Vec::<String>::new()))
+        .returning(|_, _| Ok(()));
+    git.expect_default_branch().returning(|_| "main".into());
+    git.expect_prune_worktrees().return_const(());
+    git.expect_add_worktree()
+        .times(1)
+        .with(eq(clone), eq(target.clone()), eq("origin/main"))
+        .returning(|_, _, _| Ok(()));
+    let branches = MockBranches::new();
+    let mut sessions = MockSessions::new();
+    sessions.expect_end().times(1).returning(|_| Ok(()));
+    sessions
+        .expect_info()
+        .returning(|id| Err(ClientError::NotRunning(id.into())));
+    sessions
+        .expect_start()
+        .times(1)
+        .withf(|id, _job, _setup, command| {
+            id == "PRJ-1-billing-plan" && command.iter().any(|arg| arg.contains("Moved to billing"))
+        })
+        .returning(|_, _, _, _| Ok(()));
+    let mut programs = MockPrograms::new();
+    programs
+        .expect_find()
+        .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
+    programs
+        .expect_docker_prune()
+        .returning(|_| Ok(String::new()));
+
+    let line = RepoMove {
+        state_dir: &dir,
+        sessions: &sessions,
+        programs: &programs,
+        git: Some(&git),
+        branches: Some(&branches),
+    }
+    .run(&mut conn, "PRJ-1", "billing", &Restart::Now)
+    .unwrap();
+
+    assert_eq!(line, "Moved to billing: its session starts there.");
+    assert_eq!(Work::of(&conn, "PRJ-1").unwrap().repo, "billing");
+    assert_eq!(
+        Work::of(&conn, "PRJ-1").unwrap().folder,
+        target.display().to_string()
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}

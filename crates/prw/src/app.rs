@@ -3,11 +3,13 @@ use std::sync::Arc;
 use crate::buildwords::BuildWait;
 use crate::buttonwords::ButtonWords;
 use prw_core::action::Action;
+use prw_core::branches::Branches;
 use prw_core::check::{Place, Round};
 use prw_core::claudecli::ClaudeCli;
 use prw_core::config::Settings;
 use prw_core::daily::Daily;
 use prw_core::git::Git;
+use prw_core::gitcli::GitCli;
 use prw_core::github::Github;
 use prw_core::jira::Jira;
 use prw_core::jirarest::JiraRest;
@@ -364,10 +366,14 @@ impl Check for App {
         progress(Progress::Act { lines });
         let jira_client = Jira::open(round.state_dir);
         let sessions = SessionHost::new(round.state_dir);
+        let git = GitCli::find().ok();
         let jira = prw_tickets::Check {
             state_dir: round.state_dir,
             sessions: &sessions,
             programs: &HostPrograms,
+            git: git.as_ref().map(|git| git as &dyn Git),
+            branches: github.as_ref().map(|gh| gh as &dyn Branches),
+            reads: github.as_ref().map(|gh| gh as &dyn PrReads),
             now: round.now,
         }
         .run(

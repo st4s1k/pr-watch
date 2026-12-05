@@ -14,6 +14,9 @@ fn each_press_calls_its_own_owner() {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        git: None,
+        branches: None,
+        reads: None,
         reg: &reg,
         now: 1,
     };

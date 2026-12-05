@@ -1,9 +1,12 @@
 use crate::claimer::Claimer;
 use crate::read::Read;
 use crate::Error;
+use prw_core::branches::Branches;
 use prw_core::claim::{Claim, Holder};
 use prw_core::door::Moved;
+use prw_core::git::Git;
 use prw_core::programs::Programs;
+use prw_core::prreads::PrReads;
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -36,6 +39,9 @@ pub struct Claims<'a> {
     pub state_dir: &'a StateDir,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
+    pub git: Option<&'a dyn Git>,
+    pub branches: Option<&'a dyn Branches>,
+    pub reads: Option<&'a dyn PrReads>,
 }
 
 impl Claims<'_> {
@@ -158,6 +164,7 @@ impl Claims<'_> {
             state_dir,
             sessions,
             programs,
+            ..
         } = *self;
         if !is_key(key) {
             return Err(Error::NoJiraKey(key.to_string()));
@@ -233,6 +240,9 @@ impl Claims<'_> {
             state_dir: self.state_dir,
             sessions: self.sessions,
             programs: self.programs,
+            git: self.git,
+            branches: self.branches,
+            reads: self.reads,
             reg,
             by: BY,
             now,
@@ -265,6 +275,9 @@ pub(crate) struct GiveBack<'a> {
     pub state_dir: &'a StateDir,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
+    pub git: Option<&'a dyn Git>,
+    pub branches: Option<&'a dyn Branches>,
+    pub reads: Option<&'a dyn PrReads>,
     pub reg: &'a Registry,
     pub by: Who<'a>,
     pub now: i64,
@@ -296,7 +309,9 @@ impl GiveBack<'_> {
         }
         for one in Claims::reach(conn, key) {
             if at_not_yours(&one) {
-                if let Some(line) = Ticket::of(conn, &one).found(state_dir, conn, false)? {
+                if let Some(line) =
+                    Ticket::of(conn, &one).found(state_dir, conn, self.branches, false)?
+                {
                     return Err(Error::Refused(line));
                 }
             }
@@ -358,6 +373,9 @@ impl GiveBack<'_> {
                     state_dir,
                     sessions: self.sessions,
                     programs: self.programs,
+                    git: self.git,
+                    branches: self.branches,
+                    reads: self.reads,
                 }
                 .begin_plan(conn, &one, row);
             }

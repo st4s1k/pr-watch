@@ -1,7 +1,10 @@
 use prw_core::action::TicketButton;
+use prw_core::branches::Branches;
+use prw_core::git::Git;
 use prw_core::jira::Fail;
 use prw_core::jirarest::JiraRest;
 use prw_core::programs::Programs;
+use prw_core::prreads::PrReads;
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -18,6 +21,9 @@ pub struct Press<'a> {
     pub state_dir: &'a StateDir,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
+    pub git: Option<&'a dyn Git>,
+    pub branches: Option<&'a dyn Branches>,
+    pub reads: Option<&'a dyn PrReads>,
     pub reg: &'a Registry,
     pub now: i64,
 }
@@ -34,6 +40,9 @@ impl Press<'_> {
             state_dir,
             sessions,
             programs,
+            git,
+            branches,
+            reads,
             reg,
             now,
         } = *self;
@@ -41,11 +50,17 @@ impl Press<'_> {
             state_dir,
             sessions,
             programs,
+            git,
+            branches,
+            reads,
         };
         let story = StoryStart {
             state_dir,
             sessions,
             programs,
+            git,
+            branches,
+            reads,
             reg,
             now,
         };
@@ -56,6 +71,9 @@ impl Press<'_> {
                 state_dir,
                 sessions,
                 programs,
+                git,
+                branches,
+                reads,
             }
             .start(reg, conn, key, now),
             TicketButton::Auto { key, on } => AutoFix::flip(conn, key, on),
@@ -74,6 +92,9 @@ impl Press<'_> {
                 state_dir,
                 sessions,
                 programs,
+                git,
+                branches,
+                reads,
             }
             .unclaim(reg, conn, key, now),
             TicketButton::Decision { key, text, link } => {

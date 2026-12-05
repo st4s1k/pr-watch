@@ -255,6 +255,9 @@ mod siblings {
             state_dir: &state_dir,
             sessions: &sessions,
             programs: &programs,
+            git: None,
+            branches: None,
+            reads: None,
         }
         .claim(&reg, &mut conn, "API-6162", Holder::Terminal, 1_000_000)
         .unwrap();
@@ -276,6 +279,9 @@ mod siblings {
             state_dir: &state_dir,
             sessions: &sessions,
             programs: &programs,
+            git: None,
+            branches: None,
+            reads: None,
         }
         .claim(&reg, &mut conn, "API-5742", Holder::Terminal, 1_000_000)
         .unwrap();
@@ -350,6 +356,9 @@ mod siblings {
             state_dir: &state_dir,
             sessions: &sessions,
             programs: &programs,
+            git: None,
+            branches: None,
+            reads: None,
         }
         .claim(&reg, &mut conn, "PRJ-1", Holder::Terminal, 1_000_000)
         .unwrap();
@@ -410,6 +419,9 @@ mod siblings {
             state_dir: &state_dir,
             sessions: &sessions,
             programs: &programs,
+            git: None,
+            branches: None,
+            reads: None,
         }
         .claim(&reg, &mut conn, "ORD-5", Holder::Terminal, 1_000_010)
         .unwrap();
@@ -419,6 +431,473 @@ mod siblings {
             .unwrap();
         assert_eq!(kept.state, "your_call");
         assert!(kept.why.contains("you claimed ORD-5"), "{}", kept.why);
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
+}
+
+mod own_and_give_back {
+    use std::path::PathBuf;
+
+    use mockall::predicate::eq;
+    use prw_core::branches::MockBranches;
+    use prw_core::door::{Call, Kept};
+    use prw_core::git::MockGit;
+    use prw_core::programs::MockPrograms;
+    use prw_core::session::{ClientError, Kind};
+    use prw_core::sessions::MockSessions;
+    use prw_core::store;
+    use prw_pr::engine::PR;
+    use prw_pr::picture::Picture;
+    use serde_json::{json, Value};
+
+    use super::*;
+    use crate::flow::TABLE;
+    use crate::work::Work;
+
+    const T0: i64 = 1_762_074_000;
+
+    fn env(name: &str, rows: &Value) -> (PathBuf, StateDir, Connection, Registry) {
+        let path =
+            std::env::temp_dir().join(format!("prw-claims-gb-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&path);
+        std::fs::create_dir_all(&path).unwrap();
+        let dir = StateDir::new(&path);
+        std::fs::write(
+            dir.config(),
+            json!({
+                "me": "me",
+                "repos": [{"repo": "acme/orders", "name": "orders"}]
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let mut conn = store::open(&dir.db()).unwrap();
+        let mut reg = Registry::default();
+        crate::register(&mut reg);
+        Read::keep(&mut conn, rows);
+        (path, dir, conn, reg)
+    }
+
+    fn plan_ticket(conn: &mut Connection, reg: &Registry, key: &str) {
+        for (event, by) in [("read", "you"), ("plan", "session:p")] {
+            Call {
+                tbl: TABLE,
+                key,
+                event,
+                by,
+                version: None,
+                why: Some(event),
+                job_kind: None,
+            }
+            .send(conn, reg, T0)
+            .unwrap();
+        }
+    }
+
+    fn put_pr(
+        conn: &Connection,
+        pr_key: &str,
+        ticket: &str,
+        mine: bool,
+        author: &str,
+        merged: bool,
+    ) {
+        let picture = Picture {
+            mine,
+            author: author.into(),
+            ticket: ticket.into(),
+            merged,
+            closed: merged,
+            ..Picture::default()
+        };
+        keep::Keep::on(conn)
+            .put_picture(PR, pr_key, T0, &serde_json::to_string(&picture).unwrap())
+            .unwrap();
+    }
+
+    #[test]
+    fn own_hands_a_ticket_back_ends_its_session_and_keeps_it_from_plan() {
+        let rows = json!({
+            "rows": [{
+                "key": "PRJ-2121",
+                "title": "Add the void flag to orders",
+                "mine": true,
+                "category": "indeterminate",
+                "components": []
+            }]
+        });
+        let (path, dir, mut conn, reg) = env("own-end", &rows);
+        plan_ticket(&mut conn, &reg, "PRJ-2121");
+        let live = Record {
+            id: "PRJ-2121-orders-plan".into(),
+            kind: Kind::Plan,
+            key: "PRJ-2121".into(),
+            host: "PRJ-2121-orders-plan".into(),
+            ..Record::default()
+        };
+        Record::claim(&mut conn, &live, false).unwrap();
+
+        let mut sessions = MockSessions::new();
+        sessions
+            .expect_end()
+            .times(1)
+            .with(eq("PRJ-2121-orders-plan"))
+            .returning(|_| Ok(()));
+        sessions
+            .expect_info()
+            .returning(|id| Err(ClientError::NotRunning(id.into())));
+        let mut programs = MockPrograms::new();
+        programs.expect_find().returning(|_| None);
+        programs
+            .expect_docker_prune()
+            .returning(|_| Ok(String::new()));
+        let claims = Claims {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            git: None,
+            branches: None,
+            reads: None,
+        };
+
+        let said = claims
+            .own(
+                &reg,
+                &mut conn,
+                "PRJ-2121",
+                "PRJ-2121-orders-plan",
+                "staging walk, by hand",
+                T0 + 60,
+            )
+            .unwrap();
+        assert!(said.contains("your own task"), "{said}");
+        assert_eq!(
+            Claims::own_task(&conn, "PRJ-2121").as_deref(),
+            Some("staging walk, by hand")
+        );
+        assert_eq!(
+            Ticket::of(&conn, "PRJ-2121").kept_state(),
+            Some("not_yours")
+        );
+        assert_eq!(
+            Record::get(&conn, "PRJ-2121-orders-plan")
+                .unwrap()
+                .unwrap()
+                .state,
+            "ended"
+        );
+        let again = claims
+            .own(&reg, &mut conn, "PRJ-2121", "other", "again", T0 + 120)
+            .unwrap();
+        assert!(again.contains("claimed already"), "{again}");
+
+        let run = TicketRun {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            git: None,
+            branches: None,
+            reads: None,
+        };
+        let refused = run
+            .start(&reg, &mut conn, "PRJ-2121", &Value::Null, T0 + 180)
+            .unwrap_err();
+        assert!(refused.to_string().contains("not yours"), "{refused}");
+
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
+
+    #[test]
+    fn own_on_a_subtask_works_and_on_a_story_is_refused() {
+        let rows = json!({
+            "rows": [
+                {"key": "PRJ-1", "title": "The story", "mine": true, "category": "indeterminate", "components": []},
+                {"key": "PRJ-3", "title": "The sub", "mine": true, "subtask": true, "category": "new", "components": [], "parent": {"key": "PRJ-1"}}
+            ]
+        });
+        let (path, dir, mut conn, reg) = env("own-story", &rows);
+        plan_ticket(&mut conn, &reg, "PRJ-3");
+        let sessions = MockSessions::new();
+        let programs = MockPrograms::new();
+        let claims = Claims {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            git: None,
+            branches: None,
+            reads: None,
+        };
+
+        let bad_key = claims
+            .own(&reg, &mut conn, "nonsense", "s", "x", T0)
+            .unwrap_err();
+        assert!(matches!(bad_key, Error::NoJiraKey(_)));
+
+        let empty = claims
+            .own(&reg, &mut conn, "PRJ-3", "s", "  ", T0)
+            .unwrap_err();
+        assert!(
+            empty.to_string().contains("yield needs the reason"),
+            "{empty}"
+        );
+
+        let story = claims
+            .own(&reg, &mut conn, "PRJ-1", "s", "x", T0)
+            .unwrap_err();
+        assert!(
+            story
+                .to_string()
+                .contains("yield takes a subtask or a lone ticket"),
+            "{story}"
+        );
+        assert!(Claims::own_task(&conn, "PRJ-3").is_none());
+
+        claims.own(&reg, &mut conn, "PRJ-3", "s", "x", T0).unwrap();
+        assert_eq!(Claims::own_task(&conn, "PRJ-3").as_deref(), Some("x"));
+        assert_eq!(Ticket::of(&conn, "PRJ-3").kept_state(), Some("not_yours"));
+
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
+
+    #[test]
+    fn an_unclaim_with_a_teammates_pr_refuses_and_the_claim_stays() {
+        let rows = json!({
+            "rows": [{"key": "PRJ-2121", "title": "Fix", "mine": true, "category": "indeterminate", "components": []}]
+        });
+        let (path, dir, mut conn, reg) = env("unclaim-teammate", &rows);
+        plan_ticket(&mut conn, &reg, "PRJ-2121");
+        let sessions = MockSessions::new();
+        let programs = MockPrograms::new();
+        let claims = Claims {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            git: None,
+            branches: None,
+            reads: None,
+        };
+        claims
+            .claim(
+                &reg,
+                &mut conn,
+                "PRJ-2121",
+                Holder::Tool("the board".into()),
+                T0,
+            )
+            .unwrap();
+        put_pr(&conn, "orders#40", "PRJ-2121", false, "ana", false);
+
+        let refused = claims
+            .unclaim(&reg, &mut conn, "PRJ-2121", T0 + 60)
+            .unwrap_err();
+        assert!(refused.to_string().contains("PR #40 by ana"), "{refused}");
+        assert!(Claims::held(&conn, "PRJ-2121").is_some());
+        assert_eq!(
+            Ticket::of(&conn, "PRJ-2121").kept_state(),
+            Some("not_yours")
+        );
+
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
+
+    #[test]
+    fn giving_back_a_ticket_with_your_own_pr_goes_to_pr_open_and_starts_no_plan() {
+        let rows = json!({
+            "rows": [{"key": "PRJ-2121", "title": "Fix", "mine": true, "category": "indeterminate", "components": []}]
+        });
+        let (path, dir, mut conn, reg) = env("giveback-pr", &rows);
+        plan_ticket(&mut conn, &reg, "PRJ-2121");
+        let mut sessions = MockSessions::new();
+        sessions.expect_start().times(0);
+        let programs = MockPrograms::new();
+        let claims = Claims {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            git: None,
+            branches: None,
+            reads: None,
+        };
+        claims
+            .claim(
+                &reg,
+                &mut conn,
+                "PRJ-2121",
+                Holder::Tool("the board".into()),
+                T0,
+            )
+            .unwrap();
+        put_pr(&conn, "orders#138", "PRJ-2121", true, "me", false);
+
+        let gave = claims
+            .unclaim(&reg, &mut conn, "PRJ-2121", T0 + 60)
+            .unwrap();
+        assert!(
+            gave.contains("given back") && gave.contains("#138"),
+            "{gave}"
+        );
+        let state = Kept::read(&conn, TABLE, "PRJ-2121").unwrap().unwrap();
+        assert_eq!(state.state, "pr");
+        let by: String = conn
+            .query_row(
+                "SELECT by FROM moves WHERE tbl = ?1 AND key = ?2 AND event = 'pr_opened' AND refused = 0",
+                rusqlite::params![TABLE, "PRJ-2121"],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(by, "you");
+        assert!(Claims::held(&conn, "PRJ-2121").is_none());
+
+        let again = claims
+            .unclaim(&reg, &mut conn, "PRJ-2121", T0 + 120)
+            .unwrap();
+        assert!(again.contains("nobody claimed it"), "{again}");
+
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
+
+    #[test]
+    fn a_claimed_ticket_whose_only_pr_merged_refuses_give_back_and_stays_not_yours() {
+        let rows = json!({
+            "rows": [{"key": "PRJ-2121", "title": "Fix", "mine": true, "category": "indeterminate", "components": []}]
+        });
+        let (path, dir, mut conn, reg) = env("giveback-merged", &rows);
+        plan_ticket(&mut conn, &reg, "PRJ-2121");
+        let sessions = MockSessions::new();
+        let programs = MockPrograms::new();
+        let claims = Claims {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            git: None,
+            branches: None,
+            reads: None,
+        };
+        claims
+            .claim(
+                &reg,
+                &mut conn,
+                "PRJ-2121",
+                Holder::Tool("the board".into()),
+                T0,
+            )
+            .unwrap();
+        put_pr(&conn, "orders#138", "PRJ-2121", true, "me", true);
+
+        let refused = claims
+            .unclaim(&reg, &mut conn, "PRJ-2121", T0 + 60)
+            .unwrap_err();
+        assert!(
+            refused.to_string().contains("until Jira shows Done"),
+            "{refused}"
+        );
+        assert!(Claims::held(&conn, "PRJ-2121").is_some());
+        assert_eq!(
+            Ticket::of(&conn, "PRJ-2121").kept_state(),
+            Some("not_yours")
+        );
+
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
+
+    #[test]
+    fn giving_back_a_ticket_with_no_pr_goes_to_plan_and_starts_fresh_without_conversation() {
+        let rows = json!({
+            "rows": [{"key": "PRJ-2121", "title": "Add the void flag to orders", "mine": true, "category": "indeterminate", "components": []}]
+        });
+        let (path, dir, mut conn, reg) = env("giveback-plan", &rows);
+        let folder = path.join("checkout");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::env::set_var("HOME", &path);
+        std::env::set_var("CLAUDE_CONFIG_DIR", path.join("claude"));
+        let skill = dir.session_skills().join("skills/prw-pr-implement");
+        std::fs::create_dir_all(&skill).unwrap();
+        std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
+        plan_ticket(&mut conn, &reg, "PRJ-2121");
+        Work {
+            repo: "orders".into(),
+            folder: folder.display().to_string(),
+            branch: String::new(),
+        }
+        .keep(&mut conn, "PRJ-2121")
+        .unwrap();
+        let ended = Record {
+            id: "PRJ-2121-orders-plan".into(),
+            kind: Kind::Plan,
+            key: "PRJ-2121".into(),
+            host: "PRJ-2121-orders-plan".into(),
+            folder: folder.display().to_string(),
+            claude: "claude-plan-2121".into(),
+            state: "ended".into(),
+            ..Record::default()
+        };
+        Record::claim(&mut conn, &ended, false).unwrap();
+        conn.execute(
+            "UPDATE sessions SET state = 'ended' WHERE id = ?1",
+            ["PRJ-2121-orders-plan"],
+        )
+        .unwrap();
+
+        let mut sessions = MockSessions::new();
+        sessions
+            .expect_info()
+            .returning(|id| Err(ClientError::NotRunning(id.into())));
+        sessions
+            .expect_start()
+            .times(1)
+            .withf(|id, _job, _setup, command| {
+                id == "PRJ-2121-orders-plan"
+                    && !command.iter().any(|arg| arg == "--resume")
+                    && command.iter().any(|arg| arg == "--session-id")
+                    && command
+                        .iter()
+                        .any(|arg| arg.contains("is already at Planning"))
+            })
+            .returning(|_, _, _, _| Ok(()));
+        let mut programs = MockPrograms::new();
+        programs
+            .expect_find()
+            .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
+        programs
+            .expect_docker_prune()
+            .returning(|_| Ok(String::new()));
+        let git = MockGit::new();
+        let branches = MockBranches::new();
+        let claims = Claims {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            git: Some(&git),
+            branches: Some(&branches),
+            reads: None,
+        };
+        claims
+            .claim(
+                &reg,
+                &mut conn,
+                "PRJ-2121",
+                Holder::Tool("the board".into()),
+                T0,
+            )
+            .unwrap();
+        assert_eq!(
+            Ticket::of(&conn, "PRJ-2121").kept_state(),
+            Some("not_yours")
+        );
+
+        let gave = claims
+            .unclaim(&reg, &mut conn, "PRJ-2121", T0 + 60)
+            .unwrap();
+        assert!(gave.contains("let go"), "{gave}");
+        assert_eq!(Ticket::of(&conn, "PRJ-2121").kept_state(), Some("plan"));
+        assert!(Claims::held(&conn, "PRJ-2121").is_none());
+
         drop(conn);
         let _ = std::fs::remove_dir_all(path);
     }

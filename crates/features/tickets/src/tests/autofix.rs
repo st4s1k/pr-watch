@@ -1,0 +1,160 @@
+use std::path::PathBuf;
+
+use prw_core::store;
+use prw_pr::engine::PR;
+use prw_pr::picture::Picture;
+use serde_json::json;
+
+use super::*;
+
+fn setup(name: &str, auto_full: bool) -> (PathBuf, StateDir, Connection) {
+    let path = std::env::temp_dir().join(format!("prw-autofix-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&path);
+    std::fs::create_dir_all(&path).unwrap();
+    let dir = StateDir::new(&path);
+    write_top(&dir, auto_full);
+    let conn = store::open(&dir.db()).unwrap();
+    (path, dir, conn)
+}
+
+fn write_top(dir: &StateDir, auto_full: bool) {
+    std::fs::write(
+        dir.config(),
+        json!({"tickets": {"auto_full": auto_full}}).to_string(),
+    )
+    .unwrap();
+}
+
+fn keep_work(conn: &mut Connection, key: &str) {
+    Work {
+        repo: "orders".into(),
+        folder: String::new(),
+        branch: String::new(),
+    }
+    .keep(conn, key)
+    .unwrap();
+}
+
+fn put_open_pr(conn: &Connection, pr_key: &str, ticket: &str) {
+    let picture = Picture {
+        mine: true,
+        ticket: ticket.into(),
+        ..Picture::default()
+    };
+    keep::Keep::on(conn)
+        .put_picture(PR, pr_key, 1_000, &serde_json::to_string(&picture).unwrap())
+        .unwrap();
+}
+
+fn switch_of(conn: &Connection, pr_key: &str, name: &str) -> Option<bool> {
+    keep::Keep::on(conn).switch(pr_key, name).unwrap()
+}
+
+#[test]
+fn the_cards_fully_automatic_switch_sets_auto_fix_and_auto_push_of_its_prs() {
+    let (path, dir, mut conn) = setup("card-switch", false);
+    let auto = AutoFix { state_dir: &dir };
+
+    let refused = AutoFix::flip(&mut conn, "PRJ-10", false).unwrap_err();
+    assert!(
+        refused
+            .to_string()
+            .contains("no session of PR Watch's is on PRJ-10"),
+        "{refused}"
+    );
+
+    keep_work(&mut conn, "PRJ-10");
+    auto.start_choice(&mut conn, "PRJ-10", Some(false)).unwrap();
+    put_open_pr(&conn, "orders#167", "PRJ-10");
+    auto.switches(&mut conn);
+    assert_eq!(switch_of(&conn, "orders#167", "auto_fix"), Some(false));
+    assert_eq!(switch_of(&conn, "orders#167", "auto_push"), Some(false));
+
+    let flipped = AutoFix::flip(&mut conn, "PRJ-10", true).unwrap();
+    assert!(flipped.contains("Fully automatic on"), "{flipped}");
+    assert_eq!(switch_of(&conn, "orders#167", "auto_fix"), Some(true));
+    assert_eq!(switch_of(&conn, "orders#167", "auto_push"), Some(true));
+
+    AutoFix::flip(&mut conn, "PRJ-10", false).unwrap();
+    auto.switches(&mut conn);
+    assert_eq!(switch_of(&conn, "orders#167", "auto_fix"), Some(false));
+    assert_eq!(switch_of(&conn, "orders#167", "auto_push"), Some(false));
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn a_ticket_follows_the_top_fully_automatic_switch_until_its_own_choice_is_set() {
+    let (path, dir, mut conn) = setup("follow-top", true);
+    let auto = AutoFix { state_dir: &dir };
+
+    for key in ["PRJ-10", "PRJ-11", "PRJ-12"] {
+        keep_work(&mut conn, key);
+    }
+    auto.start_choice(&mut conn, "PRJ-10", None).unwrap();
+    auto.start_choice(&mut conn, "PRJ-11", Some(false)).unwrap();
+    auto.start_choice(&mut conn, "PRJ-12", Some(true)).unwrap();
+    AutoFix::flip(&mut conn, "PRJ-12", true).unwrap();
+
+    for (pr, key) in [
+        ("orders#10", "PRJ-10"),
+        ("orders#11", "PRJ-11"),
+        ("orders#12", "PRJ-12"),
+        ("orders#9", "PRJ-9"),
+    ] {
+        put_open_pr(&conn, pr, key);
+    }
+
+    auto.switches(&mut conn);
+    for (pr, want) in [
+        ("orders#10", Some(true)),
+        ("orders#11", Some(false)),
+        ("orders#12", Some(true)),
+        ("orders#9", None),
+    ] {
+        for name in ["auto_fix", "auto_push"] {
+            assert_eq!(switch_of(&conn, pr, name), want, "{pr} {name}");
+        }
+    }
+
+    for (top, want_follow) in [(false, false), (true, true)] {
+        write_top(&dir, top);
+        auto.switches(&mut conn);
+        for (pr, want) in [
+            ("orders#10", Some(want_follow)),
+            ("orders#11", Some(false)),
+            ("orders#12", Some(true)),
+            ("orders#9", None),
+        ] {
+            assert_eq!(
+                switch_of(&conn, pr, "auto_fix"),
+                want,
+                "{pr} with top {top}"
+            );
+            assert_eq!(
+                switch_of(&conn, pr, "auto_push"),
+                want,
+                "{pr} with top {top}"
+            );
+        }
+    }
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn a_ticket_follows_the_top_switch_when_it_is_off_too() {
+    let (path, dir, mut conn) = setup("top-off", false);
+    let auto = AutoFix { state_dir: &dir };
+    keep_work(&mut conn, "PRJ-10");
+    put_open_pr(&conn, "orders#10", "PRJ-10");
+
+    auto.switches(&mut conn);
+    assert_eq!(switch_of(&conn, "orders#10", "auto_fix"), Some(false));
+    assert_eq!(switch_of(&conn, "orders#10", "auto_push"), Some(false));
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}

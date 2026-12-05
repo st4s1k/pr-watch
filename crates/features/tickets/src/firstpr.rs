@@ -3,14 +3,13 @@ use prw_core::branches::Branches;
 use prw_core::config::Settings;
 use std::path::{Path, PathBuf};
 
-use prw_core::git::said;
-use prw_core::gitcli::GitCli;
-use prw_core::github::{Github, Wrote};
+use prw_core::git::{said, Git};
+use prw_core::github::Wrote;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
-use prw_core::{log, paths, settings};
+use prw_core::{log, paths, settings, GitError, GithubError};
 use prw_pr::picture::Picture;
 
 use crate::prs::Pr;
@@ -22,6 +21,8 @@ pub struct FirstPr<'a> {
     pub title: &'a str,
     pub message_file: &'a str,
     pub body_file: &'a str,
+    pub git: Option<&'a dyn Git>,
+    pub branches: Option<&'a dyn Branches>,
 }
 
 impl FirstPr<'_> {
@@ -69,89 +70,74 @@ impl FirstPr<'_> {
             .map(Pr::key)
     }
 
-    fn default_branch(git: &GitCli, folder: &Path) -> String {
-        git.run(
-            folder,
-            &["symbolic-ref", "--short", "refs/remotes/origin/HEAD"],
-        )
-        .map_or_else(
-            |_| "main".into(),
-            |head| head.trim_start_matches("origin/").to_string(),
-        )
-    }
-
     fn commit(
+        &self,
         watched: &settings::Repo,
-        git: &GitCli,
+        git: &dyn Git,
         folder: &Path,
         branch: &str,
         base: &str,
         message: &Path,
     ) -> Result<(), FirstPrError> {
-        git.run(folder, &["fetch", "--quiet", "--prune", "origin"])?;
+        git.fetch_prune(folder)?;
         let target = format!("origin/{base}");
-        let to = git
-            .run(folder, &["rev-parse", "--verify", "--quiet", &target])
-            .map_err(|_| {
-                FirstPrError::Refused(format!(
-                    "the base {base} is not on origin. Change the plan's `Base:` line to main and say the word again."
-                ))
-            })?;
-        if base != Self::default_branch(git, folder)
-            && Github::find()?.base_merged(watched, base)?
+        let to = git.resolve(folder, &target).ok_or_else(|| {
+            FirstPrError::Refused(format!(
+                "the base {base} is not on origin. Change the plan's `Base:` line to main and say the word again."
+            ))
+        })?;
+        if base != git.default_branch(folder)
+            && self
+                .branches
+                .ok_or(GithubError::NoGh)?
+                .base_merged(watched, base)?
         {
             return Err(FirstPrError::Refused(format!(
                 "the base {base} has a merged PR. Change the plan's `Base:` line to main and say the word again."
             )));
         }
-        let staged = git.run(folder, &["diff", "--cached", "--quiet"]).is_err();
-        let ahead = git
-            .run(folder, &["rev-list", "--count", &format!("{target}..HEAD")])
-            .map_or(0, |count| count.parse::<u32>().unwrap_or(0));
+        let staged = git.staged(folder);
+        let ahead = git.count(folder, &target, "HEAD").unwrap_or(0);
         if !staged && ahead == 0 {
             return Err(FirstPrError::Refused(format!(
                 "nothing is staged in {}: `git add` the change first",
                 folder.display()
             )));
         }
-        let on = git
-            .run(folder, &["rev-parse", "--abbrev-ref", "HEAD"])
-            .unwrap_or_default();
-        if on != branch {
-            let head = git.run(folder, &["rev-parse", "HEAD"])?;
+        if git.current_branch(folder).as_deref() != Some(branch) {
+            let head = git.head(folder)?;
             let carry = staged && head != to;
             if carry {
-                git.run(folder, &["stash", "push", "--quiet"])?;
+                git.stash_tracked(folder)?;
             }
-            git.run(
-                folder,
-                &["checkout", "--quiet", "--no-track", "-B", branch, &target],
-            )?;
+            git.checkout_branch(folder, branch, &target)?;
             if carry {
-                git.run(folder, &["stash", "pop", "--quiet", "--index"])
-                    .map_err(|why| {
-                        FirstPrError::Refused(format!(
-                            "the staged change does not fit on {base}: {}",
-                            said(why)
-                        ))
-                    })?;
+                git.stash_pop_index(folder).map_err(|why| {
+                    FirstPrError::Refused(format!(
+                        "the staged change does not fit on {base}: {}",
+                        said(why)
+                    ))
+                })?;
             }
         }
         if staged {
-            let message = message.to_string_lossy();
-            git.run(folder, &["commit", "--quiet", "-F", &message])?;
+            git.commit_file(folder, message)?;
         }
         Ok(())
     }
 
     fn create(
+        &self,
         watched: &settings::Repo,
         branch: &str,
         base: &str,
         title: &str,
         body: &Path,
     ) -> Result<String, FirstPrError> {
-        let wrote = Github::find()?.create_pr(watched, branch, base, title, body);
+        let wrote = self
+            .branches
+            .ok_or(GithubError::NoGh)?
+            .create_pr(watched, branch, base, title, body);
         let again = matches!(wrote, Wrote::Unsure(_) | Wrote::Unreached(_));
         wrote.landed().map_err(|why| {
             if again {
@@ -162,8 +148,15 @@ impl FirstPr<'_> {
         })
     }
 
-    fn listed(watched: &settings::Repo, branch: &str) -> Result<Option<String>, FirstPrError> {
-        Ok(Github::find()?.open_pr_on(watched, branch)?)
+    fn listed(
+        &self,
+        watched: &settings::Repo,
+        branch: &str,
+    ) -> Result<Option<String>, FirstPrError> {
+        Ok(self
+            .branches
+            .ok_or(GithubError::NoGh)?
+            .open_pr_on(watched, branch)?)
     }
 
     fn keep_opened(
@@ -181,32 +174,23 @@ impl FirstPr<'_> {
     }
 
     fn pushed(
+        &self,
         watched: &settings::Repo,
         folder: &Path,
         named: Option<String>,
         branch: &str,
         message: &Path,
-    ) -> Result<(GitCli, String), FirstPrError> {
-        let git = GitCli::find()?;
-        let base = named.unwrap_or_else(|| Self::default_branch(&git, folder));
-        Self::commit(watched, &git, folder, branch, &base, message)?;
-        git.run(
-            folder,
-            &[
-                "push",
-                "--quiet",
-                "-u",
-                "origin",
-                &format!("{branch}:{branch}"),
-            ],
-        )
-        .map_err(|why| {
+    ) -> Result<String, FirstPrError> {
+        let git = self.git.ok_or(GitError::NoGit)?;
+        let base = named.unwrap_or_else(|| git.default_branch(folder));
+        self.commit(watched, git, folder, branch, &base, message)?;
+        git.push_branch(folder, branch).map_err(|why| {
             FirstPrError::Refused(format!(
                 "the push of {branch} failed, say the word again: {}",
                 said(why)
             ))
         })?;
-        Ok((git, base))
+        Ok(base)
     }
 
     pub fn open(
@@ -261,7 +245,7 @@ impl FirstPr<'_> {
             .repo(&here.repo)
             .ok_or_else(|| InstructionsError::NotYourRepo(here.repo.clone()))?;
         if step.as_deref() == Some("pr") {
-            if let Some(url) = Self::listed(&watched, here.branch_or(ticket))? {
+            if let Some(url) = self.listed(&watched, here.branch_or(ticket))? {
                 Self::keep_opened(conn, &here.repo, &url, ticket, now)?;
                 return Ok(format!("{key}: {url} is open, no second PR"));
             }
@@ -275,14 +259,14 @@ impl FirstPr<'_> {
             )));
         }
         let branch = here.branch_or(ticket);
-        let (git, base) = Self::pushed(
+        let base = self.pushed(
             &watched,
             &folder,
             Self::base_named(state_dir, key),
             branch,
             &message,
         )?;
-        let address = Self::create(
+        let address = self.create(
             &watched,
             branch,
             &base,
@@ -290,7 +274,9 @@ impl FirstPr<'_> {
             &body,
         )?;
         Self::keep_opened(conn, &here.repo, &address, ticket, now)?;
-        let _ = git.run(&folder, &["checkout", "--quiet", "--detach"]);
+        if let Some(git) = self.git {
+            let _ = git.detach(&folder, "HEAD");
+        }
         if !part && step.as_deref() != Some("pr") {
             Words { session, key }.reached(reg, conn, "pr", now)?;
         }
@@ -298,3 +284,7 @@ impl FirstPr<'_> {
         Ok(format!("{key}: PR opened {address}"))
     }
 }
+
+#[cfg(test)]
+#[path = "tests/firstpr.rs"]
+mod tests;

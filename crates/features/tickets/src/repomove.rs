@@ -1,4 +1,6 @@
 use crate::Error;
+use prw_core::branches::Branches;
+use prw_core::git::Git;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
@@ -50,6 +52,8 @@ pub struct RepoMove<'a> {
     pub state_dir: &'a StateDir,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
+    pub git: Option<&'a dyn Git>,
+    pub branches: Option<&'a dyn Branches>,
 }
 
 impl RepoMove<'_> {
@@ -65,7 +69,8 @@ impl RepoMove<'_> {
         let session = Ticket::of(conn, key)
             .last_session(conn)
             .ok_or_else(|| Error::NoSessionWorks(key.to_string()))?;
-        let folder = Work::checkout(state_dir, name, key)?.unwrap_or_default();
+        let folder =
+            Work::checkout(state_dir, self.git, self.branches, name, key)?.unwrap_or_default();
         let id = Self::renamed(conn, &session, name)?;
         Work {
             repo: name.into(),

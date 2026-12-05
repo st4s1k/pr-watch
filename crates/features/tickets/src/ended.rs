@@ -69,7 +69,7 @@ impl Ended<'_> {
         let session = self
             .of(conn, key)
             .ok_or_else(|| Error::Refused(format!("{key} has no ended session to resume")))?;
-        if let Some(line) = Ticket::of(conn, key).on_it(self.state_dir, conn)? {
+        if let Some(line) = Ticket::of(conn, key).on_it(self.state_dir, conn, run.branches)? {
             return Err(Error::Refused(line));
         }
         Record::set_restarted(conn, &session.id, false)?;

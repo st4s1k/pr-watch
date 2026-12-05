@@ -78,6 +78,9 @@ impl World {
             state_dir: &self.dir,
             sessions: &sessions,
             programs: &programs,
+            git: None,
+            branches: None,
+            reads: None,
         };
         Words {
             session: "PRJ-1-orders-build",
@@ -275,6 +278,9 @@ fn only_the_yours_parts_are_left_to_the_user() {
         state_dir: &world.dir,
         sessions: &sessions,
         programs: &programs,
+        git: None,
+        branches: None,
+        reads: None,
     };
     left.keep(&claims, &world.reg, &mut world.conn, "Pending", 3);
     assert_eq!(
@@ -299,6 +305,9 @@ fn a_passed_ticket_leaves_nothing_to_the_user() {
         state_dir: &world.dir,
         sessions: &sessions,
         programs: &programs,
+        git: None,
+        branches: None,
+        reads: None,
     };
     assert_eq!(
         left.keep(&claims, &world.reg, &mut world.conn, "Closed", 3),

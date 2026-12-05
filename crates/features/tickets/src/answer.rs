@@ -69,6 +69,8 @@ impl Answer<'_> {
                 state_dir,
                 sessions: run.sessions,
                 programs: run.programs,
+                git: run.git,
+                branches: run.branches,
             }
             .run(conn, key, &name, &Restart::Now)?;
             Question::answered(reg, conn, key, now)?;

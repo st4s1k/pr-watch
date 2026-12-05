@@ -115,6 +115,9 @@ fn an_answer_to_a_question_for_others_goes_to_the_session_and_becomes_a_decision
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        git: None,
+        branches: None,
+        reads: None,
     };
     let others = Others { key: "PRJ-2121" };
 

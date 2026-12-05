@@ -1,12 +1,12 @@
 use crate::{InstructionsError, WorkError};
+use prw_core::branches::Branches;
 use prw_core::config::Settings;
 use std::path::Path;
 
-use prw_core::gitcli::GitCli;
-use prw_core::github::Github;
+use prw_core::git::{Files, Git};
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::{checkouts, log};
+use prw_core::{checkouts, log, GitError, GithubError};
 use prw_sessions::record::Record;
 use serde_json::Value;
 
@@ -25,6 +25,8 @@ const OVER: [&str; 6] = [
 
 pub struct Cleanup<'a> {
     pub state_dir: &'a StateDir,
+    pub git: Option<&'a dyn Git>,
+    pub branches: Option<&'a dyn Branches>,
 }
 
 impl Cleanup<'_> {
@@ -68,16 +70,19 @@ impl Cleanup<'_> {
         if !folder.exists() {
             return Ok(true);
         }
-        let git = GitCli::find()?;
-        let status = git.run(folder, &["status", "--porcelain"])?;
-        if !status.trim().is_empty() {
+        let git = self.git.ok_or(GitError::NoGit)?;
+        if !git.files(folder, Files::Changed)?.is_empty() {
             return Ok(false);
         }
         let watched = Settings::of(self.state_dir)
             .repo(&work.repo)
             .ok_or_else(|| InstructionsError::NotYourRepo(work.repo.clone()))?;
-        let github = Github::find()?;
-        checkouts::Checkouts::new(self.state_dir, &git, &github).remove_ticket(&watched, key)?;
+        let branches = self.branches.ok_or(GithubError::NoGh)?;
+        checkouts::Checkouts::new(self.state_dir, git, branches).remove_ticket(&watched, key)?;
         Ok(true)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/cleanup.rs"]
+mod tests;

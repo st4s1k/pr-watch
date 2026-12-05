@@ -17,6 +17,9 @@ fn errors_after(name: &str, fail: &Fail) -> usize {
         state_dir: &state_dir,
         sessions: &sessions,
         programs: &programs,
+        git: None,
+        branches: None,
+        reads: None,
         now: 1_000_000,
     };
     let step = check.failed_read(&mut conn, fail, clock::begin());
@@ -70,6 +73,9 @@ fn a_search_answered_with_no_list_of_issues_is_a_failed_read_not_an_empty_one() 
         state_dir: &state_dir,
         sessions: &sessions,
         programs: &programs,
+        git: None,
+        branches: None,
+        reads: None,
         now: 1_000_000,
     }
     .run(&reg, &mut conn, Ok(&jira), &claude);
@@ -104,6 +110,9 @@ fn opened_skips_a_young_read_and_read_now_reads_at_once_keeping_list_on_failure(
         state_dir: &state_dir,
         sessions: &sessions,
         programs: &programs,
+        git: None,
+        branches: None,
+        reads: None,
         now,
     }
     .opened(&mut conn, Ok(&untouched));
@@ -135,6 +144,9 @@ fn opened_skips_a_young_read_and_read_now_reads_at_once_keeping_list_on_failure(
         state_dir: &state_dir,
         sessions: &sessions,
         programs: &programs,
+        git: None,
+        branches: None,
+        reads: None,
         now,
     }
     .read_now(&mut conn, Ok(&fresh));
@@ -149,6 +161,9 @@ fn opened_skips_a_young_read_and_read_now_reads_at_once_keeping_list_on_failure(
         state_dir: &state_dir,
         sessions: &sessions,
         programs: &programs,
+        git: None,
+        branches: None,
+        reads: None,
         now: now + 5,
     }
     .read_now(&mut conn, Ok(&failing));

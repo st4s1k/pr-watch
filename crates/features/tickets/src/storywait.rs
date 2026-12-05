@@ -1,9 +1,9 @@
-use prw_core::clock;
 use prw_core::config::Settings;
-use prw_core::github::Github;
 use prw_core::prkey::PrKey;
+use prw_core::prreads::PrReads;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
+use prw_core::{clock, GithubError};
 use serde_json::Value;
 
 use crate::points::Points;
@@ -36,6 +36,7 @@ impl Wait {
     pub(crate) fn of(
         state_dir: &StateDir,
         conn: &Connection,
+        reads: Option<&dyn PrReads>,
         read: &Value,
         key: &str,
         now: i64,
@@ -68,11 +69,10 @@ impl Wait {
             .parse::<PrKey>()
             .ok()
             .and_then(|pr| Settings::of(state_dir).repo(pr.repo()))?;
-        let github = match Github::find() {
-            Ok(github) => github,
-            Err(why) => return Some(Wait::Unread(why.to_string())),
+        let Some(reads) = reads else {
+            return Some(Wait::Unread(GithubError::NoGh.to_string()));
         };
-        let run = prw_pr::mainred::run_of(&github, &repo, commit, &clock::stamp(now));
+        let run = prw_pr::mainred::run_of(reads, &repo, commit, &clock::stamp(now));
         let sha = short(commit).to_string();
         let state = run["state"].as_str();
         match state {

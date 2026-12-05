@@ -61,6 +61,9 @@ fn an_answer_the_session_did_not_get_leaves_the_question_open_and_keeps_no_hidde
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        git: None,
+        branches: None,
+        reads: None,
     };
 
     let refused = Answer {
@@ -102,6 +105,9 @@ fn an_answer_reaches_the_session_once_and_closes_the_question() {
         state_dir: &dir,
         sessions: &sessions,
         programs: &programs,
+        git: None,
+        branches: None,
+        reads: None,
     };
 
     let said = Answer {

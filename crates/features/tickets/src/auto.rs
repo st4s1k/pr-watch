@@ -1,3 +1,4 @@
+use prw_core::branches::Branches as CoreBranches;
 use prw_core::config::Settings;
 use std::collections::HashMap;
 
@@ -97,12 +98,13 @@ impl Auto<'_> {
             .clamp(1, 4) as usize
     }
 
-    fn idle(&self, conn: &Connection, key: &str) -> bool {
+    fn idle(&self, conn: &Connection, branches: Option<&dyn CoreBranches>, key: &str) -> bool {
         !Pr::has_any(conn, key)
             && OnTicket { conn, key }.teammate_pr().is_none()
             && Button { conn, key }.no_session()
             && Branches {
                 state_dir: self.state_dir,
+                branches,
             }
             .naming(key)
             .is_ok_and(|found| found.is_empty())
@@ -156,7 +158,7 @@ impl Auto<'_> {
                 if !started_by_hand {
                     lines.extend(Ticket::of(conn, key).wait(conn, reg, now));
                 }
-            } else if room > 0 && (!started_by_hand || self.idle(conn, key)) {
+            } else if room > 0 && (!started_by_hand || self.idle(conn, run.branches, key)) {
                 match run.start_by(reg, conn, key, &Value::Null, Who::App, now) {
                     Ok(said) => {
                         room -= 1;

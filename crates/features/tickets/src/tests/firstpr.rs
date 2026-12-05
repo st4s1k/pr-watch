@@ -1,0 +1,352 @@
+use std::path::PathBuf;
+
+use mockall::predicate::eq;
+use prw_core::branches::MockBranches;
+use prw_core::door::Call;
+use prw_core::git::{Failed, MockGit};
+use prw_core::github::{Why, Wrote};
+use prw_core::state::table_of;
+use prw_core::store;
+use prw_core::table::Registry;
+use serde_json::json;
+
+use super::*;
+use crate::flow::TABLE;
+use crate::step::Step;
+
+struct Env {
+    root: PathBuf,
+    dir: StateDir,
+    conn: Connection,
+    reg: Registry,
+    folder: PathBuf,
+    message: PathBuf,
+    body: PathBuf,
+}
+
+impl Env {
+    fn new(name: &str, step_events: &[&str]) -> Env {
+        let root = std::env::temp_dir().join(format!("prw-firstpr-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let folder = root.join("worktree");
+        std::fs::create_dir_all(folder.join(".git")).unwrap();
+        let message = root.join("commit.md");
+        let body = root.join("body.md");
+        std::fs::write(&message, "PRJ-1: add check\n").unwrap();
+        std::fs::write(&body, "## Summary\n\nDetails\n").unwrap();
+        let dir = StateDir::new(&root);
+        std::fs::write(
+            dir.config(),
+            json!({"repos": [{"repo": "acme/orders", "name": "orders"}]}).to_string(),
+        )
+        .unwrap();
+        let mut conn = store::open(&dir.db()).unwrap();
+        let mut reg = Registry::default();
+        reg.add(table_of::<Step>());
+        for event in step_events {
+            Call {
+                tbl: TABLE,
+                key: "PRJ-1",
+                event,
+                by: if *event == "build_it" {
+                    "you"
+                } else {
+                    "session:p"
+                },
+                version: None,
+                why: Some(event),
+                job_kind: None,
+            }
+            .send(&mut conn, &reg, 1_000_000)
+            .unwrap();
+        }
+        Work {
+            repo: "orders".into(),
+            folder: folder.display().to_string(),
+            branch: String::new(),
+        }
+        .keep(&mut conn, "PRJ-1")
+        .unwrap();
+        Env {
+            root,
+            dir,
+            conn,
+            reg,
+            folder,
+            message,
+            body,
+        }
+    }
+
+    fn open(
+        &mut self,
+        title: &str,
+        git: Option<&dyn Git>,
+        branches: Option<&dyn Branches>,
+        session: &str,
+    ) -> Result<String, Error> {
+        let message = self.message.to_str().unwrap();
+        let body = self.body.to_str().unwrap();
+        FirstPr {
+            title,
+            message_file: message,
+            body_file: body,
+            git,
+            branches,
+        }
+        .open(
+            &self.dir,
+            &self.reg,
+            &mut self.conn,
+            "PRJ-1",
+            session,
+            1_000_050,
+        )
+    }
+}
+
+impl Drop for Env {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
+}
+
+#[test]
+fn opening_a_first_pr_commits_pushes_creates_detaches_and_moves_step_to_pr() {
+    let mut env = Env::new("ok", &["plan", "written", "build_it", "test"]);
+    let mut git = MockGit::new();
+    git.expect_default_branch().returning(|_| "main".into());
+    git.expect_fetch_prune().times(1).returning(|_| Ok(()));
+    git.expect_resolve()
+        .with(eq(env.folder.clone()), eq("origin/main"))
+        .returning(|_, _| Some("abc123".into()));
+    git.expect_staged().returning(|_| true);
+    git.expect_count().returning(|_, _, _| Ok(0));
+    git.expect_current_branch().returning(|_| None);
+    git.expect_head().returning(|_| Ok("abc123".into()));
+    git.expect_checkout_branch()
+        .times(1)
+        .with(eq(env.folder.clone()), eq("PRJ-1"), eq("origin/main"))
+        .returning(|_, _, _| Ok(()));
+    git.expect_commit_file()
+        .times(1)
+        .with(eq(env.folder.clone()), eq(env.message.clone()))
+        .returning(|_, _| Ok(()));
+    git.expect_push_branch()
+        .times(1)
+        .with(eq(env.folder.clone()), eq("PRJ-1"))
+        .returning(|_, _| Ok(()));
+    git.expect_detach()
+        .times(1)
+        .with(eq(env.folder.clone()), eq("HEAD"))
+        .returning(|_, _| Ok(()));
+
+    let mut branches = MockBranches::new();
+    branches
+        .expect_create_pr()
+        .times(1)
+        .withf(|repo, branch, base, title, _| {
+            repo.name == "orders"
+                && branch == "PRJ-1"
+                && base == "main"
+                && title == "[PRJ-1] Add check"
+        })
+        .returning(|_, _, _, _, _| Wrote::Done("https://github.com/acme/orders/pull/42".into()));
+
+    let said = env
+        .open("Add check", Some(&git), Some(&branches), "PRJ-1-build")
+        .unwrap();
+
+    assert_eq!(
+        said,
+        "PRJ-1: PR opened https://github.com/acme/orders/pull/42"
+    );
+    assert_eq!(Ticket::of(&env.conn, "PRJ-1").kept_state(), Some("pr"));
+    assert_eq!(
+        FirstPr::open_one(&env.conn, "PRJ-1", "orders").as_deref(),
+        Some("orders#42")
+    );
+}
+
+#[test]
+fn nothing_staged_and_no_commits_ahead_refuses_before_push() {
+    let mut env = Env::new("empty", &["plan", "written", "build_it", "test"]);
+    let mut git = MockGit::new();
+    git.expect_default_branch().returning(|_| "main".into());
+    git.expect_fetch_prune().times(1).returning(|_| Ok(()));
+    git.expect_resolve().returning(|_, _| Some("abc123".into()));
+    git.expect_staged().returning(|_| false);
+    git.expect_count().returning(|_, _, _| Ok(0));
+    let branches = MockBranches::new();
+
+    let err = env
+        .open("Add check", Some(&git), Some(&branches), "")
+        .unwrap_err()
+        .to_string();
+
+    assert!(err.contains("nothing is staged"), "{err}");
+    assert_eq!(Ticket::of(&env.conn, "PRJ-1").kept_state(), Some("test"));
+}
+
+#[test]
+fn a_merged_plan_base_branch_is_refused_with_fix_words() {
+    let mut env = Env::new("merged-base", &["plan", "written", "build_it", "test"]);
+    let work_dir = env.dir.ticket_work("PRJ-1");
+    std::fs::create_dir_all(&work_dir).unwrap();
+    std::fs::write(work_dir.join("plan.md"), "Base: origin/PRJ-0\n").unwrap();
+
+    let mut git = MockGit::new();
+    git.expect_fetch_prune().times(1).returning(|_| Ok(()));
+    git.expect_resolve()
+        .with(eq(env.folder.clone()), eq("origin/PRJ-0"))
+        .returning(|_, _| Some("old123".into()));
+    git.expect_default_branch().returning(|_| "main".into());
+
+    let mut branches = MockBranches::new();
+    branches
+        .expect_base_merged()
+        .times(1)
+        .withf(|repo, base| repo.name == "orders" && base == "PRJ-0")
+        .returning(|_, _| Ok(true));
+
+    let err = env
+        .open("PRJ-1: Add check", Some(&git), Some(&branches), "")
+        .unwrap_err()
+        .to_string();
+
+    assert!(err.contains("the base PRJ-0 has a merged PR"), "{err}");
+}
+
+#[test]
+fn staged_changes_off_target_carry_over_stash_and_pop() {
+    let mut env = Env::new("carry", &["plan", "written", "build_it", "test"]);
+    let mut git = MockGit::new();
+    git.expect_default_branch().returning(|_| "main".into());
+    git.expect_fetch_prune().returning(|_| Ok(()));
+    git.expect_resolve()
+        .returning(|_, _| Some("target123".into()));
+    git.expect_staged().returning(|_| true);
+    git.expect_count().returning(|_, _, _| Ok(0));
+    git.expect_current_branch()
+        .returning(|_| Some("other".into()));
+    git.expect_head().returning(|_| Ok("older000".into()));
+    git.expect_stash_tracked().times(1).returning(|_| Ok(()));
+    git.expect_checkout_branch()
+        .times(1)
+        .returning(|_, _, _| Ok(()));
+    git.expect_stash_pop_index()
+        .times(1)
+        .returning(|_| Err(Failed::Said("conflict in a.txt".into())));
+    let branches = MockBranches::new();
+
+    let err = env
+        .open("Add check", Some(&git), Some(&branches), "")
+        .unwrap_err()
+        .to_string();
+
+    assert!(
+        err.contains("the staged change does not fit on main: conflict in a.txt"),
+        "{err}"
+    );
+}
+
+#[test]
+fn retry_in_step_pr_reuses_an_already_open_pr_and_unsure_create_asks_to_try_again() {
+    let mut env = Env::new(
+        "retry",
+        &["plan", "written", "build_it", "test", "pr_opened"],
+    );
+    let git = MockGit::new();
+    let mut branches = MockBranches::new();
+    branches
+        .expect_open_pr_on()
+        .times(1)
+        .withf(|repo, branch| repo.name == "orders" && branch == "PRJ-1")
+        .returning(|_, _| Ok(Some("https://github.com/acme/orders/pull/99".into())));
+
+    let said = env
+        .open("Add check", Some(&git), Some(&branches), "")
+        .unwrap();
+    assert_eq!(
+        said,
+        "PRJ-1: https://github.com/acme/orders/pull/99 is open, no second PR"
+    );
+
+    let mut env2 = Env::new("unsure", &["plan", "written", "build_it", "test"]);
+    let mut git2 = MockGit::new();
+    git2.expect_default_branch().returning(|_| "main".into());
+    git2.expect_fetch_prune().returning(|_| Ok(()));
+    git2.expect_resolve()
+        .returning(|_, _| Some("abc123".into()));
+    git2.expect_staged().returning(|_| false);
+    git2.expect_count().returning(|_, _, _| Ok(1));
+    git2.expect_current_branch()
+        .returning(|_| Some("PRJ-1".into()));
+    git2.expect_push_branch().returning(|_, _| Ok(()));
+    let mut branches2 = MockBranches::new();
+    branches2
+        .expect_create_pr()
+        .returning(|_, _, _, _, _| Wrote::Unsure(Why("timeout".into())));
+
+    let err = env2
+        .open("Add check", Some(&git2), Some(&branches2), "")
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("say the word again"), "{err}");
+}
+
+#[test]
+fn missing_base_refuses_and_open_non_main_base_or_lost_pr_opens_the_pr() {
+    let mut missing = Env::new("missing-base", &["plan", "written", "build_it", "test"]);
+    let work_dir = missing.dir.ticket_work("PRJ-1");
+    std::fs::create_dir_all(&work_dir).unwrap();
+    std::fs::write(work_dir.join("plan.md"), "Base: PRJ-0\n").unwrap();
+    let mut git = MockGit::new();
+    git.expect_fetch_prune().times(1).returning(|_| Ok(()));
+    git.expect_resolve().returning(|_, _| None);
+    let branches = MockBranches::new();
+    let err = missing
+        .open("Add check", Some(&git), Some(&branches), "")
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("the base PRJ-0 is not on origin"), "{err}");
+
+    let mut stacked = Env::new(
+        "stacked",
+        &["plan", "written", "build_it", "test", "pr_opened"],
+    );
+    let work_dir = stacked.dir.ticket_work("PRJ-1");
+    std::fs::create_dir_all(&work_dir).unwrap();
+    std::fs::write(work_dir.join("plan.md"), "Base: PRJ-0\n").unwrap();
+    let mut git2 = MockGit::new();
+    git2.expect_fetch_prune().returning(|_| Ok(()));
+    git2.expect_resolve()
+        .with(eq(stacked.folder.clone()), eq("origin/PRJ-0"))
+        .returning(|_, _| Some("base123".into()));
+    git2.expect_default_branch().returning(|_| "main".into());
+    git2.expect_staged().returning(|_| true);
+    git2.expect_count().returning(|_, _, _| Ok(0));
+    git2.expect_current_branch().returning(|_| None);
+    git2.expect_head().returning(|_| Ok("base123".into()));
+    git2.expect_checkout_branch()
+        .with(eq(stacked.folder.clone()), eq("PRJ-1"), eq("origin/PRJ-0"))
+        .returning(|_, _, _| Ok(()));
+    git2.expect_commit_file().returning(|_, _| Ok(()));
+    git2.expect_push_branch().returning(|_, _| Ok(()));
+    git2.expect_detach().returning(|_, _| Ok(()));
+    let mut branches2 = MockBranches::new();
+    branches2.expect_open_pr_on().returning(|_, _| Ok(None));
+    branches2.expect_base_merged().returning(|_, _| Ok(false));
+    branches2
+        .expect_create_pr()
+        .withf(|_, branch, base, _, _| branch == "PRJ-1" && base == "PRJ-0")
+        .returning(|_, _, _, _, _| Wrote::Done("https://github.com/acme/orders/pull/77".into()));
+
+    let said = stacked
+        .open("Add check", Some(&git2), Some(&branches2), "")
+        .unwrap();
+    assert_eq!(
+        said,
+        "PRJ-1: PR opened https://github.com/acme/orders/pull/77"
+    );
+}

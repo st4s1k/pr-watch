@@ -1,0 +1,22 @@
+---
+name: the-app-and-the-devboard-call-one-provider-trait
+date: 2026-12-05
+section: how-we-build
+state: in force
+---
+
+# The app and the devboard call one provider trait, and each model provider implements it.
+
+The trait lives in `crates/core/src/cli/`. Its signatures say what the app needs, in the app's words. Examples are
+start a session, resume it and send it a message. Others ask a one-shot question, read events and the transcript, list
+models and read usage. Claude Code and agy each implement the trait in a file of their own. The app and the devboard
+call only the trait and never ask which provider runs. A new provider is one new implementation plus its choice in
+Settings. A test fails when code outside the folder names a provider's program, flag or file.
+
+The AI SDK's providers for ACP and for Claude Code were weighed on 2026-12-05. They are TypeScript, and the host draws
+the chat, so a session would lose its terminal. They cover no hooks and no skills.
+
+Why: the maintainer, 2026-12-05, "there should be an abstraction layer, allowing for easy switching from one model
+provider to another", then "abstraction contains app oriented signatures, any model provider can have their own
+implementation of those signatures, but the app doesn't care about it" (topic agy-compat-questions). The app item
+`item-pr-watchs-sessions-run-on` builds the trait, and a tools item moves the devboard onto it.

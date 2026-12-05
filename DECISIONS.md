@@ -564,6 +564,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[An item built in parts is built in one session and reviewed once, at the item's size](decisions/a-part-of-an-item-builds-and-reviews-at-its-own.md)** — 2026-12-01
 - **[The second review round runs one size down, never below M](decisions/the-second-review-round-runs-one-size-down.md)** — 2026-12-01
 - **[Every state moves towards something. A card that waits names who moves it next, and a wait with no mover is an app bug.](decisions/every-state-moves-towards-something.md)** — 2026-12-04
+- **[The app and the devboard call one provider trait, and each model provider implements it.](decisions/the-app-and-the-devboard-call-one-provider-trait.md)** — 2026-12-05
 
 ## Retired
 

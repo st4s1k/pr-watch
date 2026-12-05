@@ -122,10 +122,10 @@ impl Reading {
     }
 
     fn live_week(w: &World, real: &Real, now: i64, rows: &[Row]) -> f64 {
-        if !real
+        if real
             .raw
             .get("rose")
-            .is_some_and(|r| r.as_object().is_some_and(|o| !o.is_empty()))
+            .is_none_or(|r| r.as_object().is_none_or(serde_json::Map::is_empty))
         {
             return real.week;
         }

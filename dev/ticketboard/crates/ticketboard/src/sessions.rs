@@ -187,7 +187,12 @@ impl Sessions {
             .list(&dir)
             .into_iter()
             .flatten()
-            .filter(|e| !e.dir && e.name.ends_with(".json"))
+            .filter(|e| {
+                !e.dir
+                    && Path::new(&e.name)
+                        .extension()
+                        .is_some_and(|ext| ext == "json")
+            })
             .map(|e| e.name)
             .collect();
         names.sort();
@@ -358,14 +363,16 @@ pub fn story_list(
             .then(|| Xml::read(facts.read(&folder.join(&export)).as_deref()));
         let x = x.flatten().unwrap_or_default();
         let h1 = heading(facts, tickets, &folder);
-        let key = match Words::is_key(&name) {
-            true => name.clone(),
-            false => Words::keys_in(&h1).into_iter().next().unwrap_or(name),
+        let key = if Words::is_key(&name) {
+            name.clone()
+        } else {
+            Words::keys_in(&h1).into_iter().next().unwrap_or(name)
         };
         let title = Words::plain(&x.summary);
-        let title = match title.is_empty() {
-            true => Words::plain(without_key(&h1)),
-            false => title,
+        let title = if title.is_empty() {
+            Words::plain(without_key(&h1))
+        } else {
+            title
         };
         let exports = tickets.files.get(&folder).into_iter().flatten();
         let exports = exports.filter_map(|f| f.strip_suffix(".xml").filter(|k| Words::is_key(k)));
@@ -482,7 +489,7 @@ fn unlinked(line: &str) -> String {
 pub fn slack_links(facts: &dyn Facts, folder: &Path) -> Vec<SlackLink> {
     let notes = |name: &str| {
         let own = name.starts_with("SLACK-") || name.starts_with("JIRA-");
-        name == "WORK.md" || (own && name.ends_with(".md"))
+        name == "WORK.md" || (own && Path::new(name).extension().is_some_and(|e| e == "md"))
     };
     let entries = facts.list(folder).into_iter().flatten();
     let mut files: Vec<String> = entries.map(|e| e.name).filter(|n| notes(n)).collect();

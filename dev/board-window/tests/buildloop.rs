@@ -520,7 +520,12 @@ impl BuildWorld for Kit {
         if let Some(text) = self.files.get(path).filter(|text| !text.is_empty()) {
             return text.clone();
         }
-        match (path.ends_with(".md"), self.plan.is_empty()) {
+        match (
+            std::path::Path::new(path)
+                .extension()
+                .is_some_and(|e| e == "md"),
+            self.plan.is_empty(),
+        ) {
             (false, _) => String::new(),
             (true, true) => "THE PLAN".into(),
             (true, false) => self.plan.clone(),

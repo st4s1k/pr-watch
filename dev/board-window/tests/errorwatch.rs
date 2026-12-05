@@ -663,7 +663,11 @@ fn the_real_world_keeps_both_files_as_node_wrote_them_and_the_newest_200() {
     let left: Vec<String> = fs::read_dir(tools.join("state"))
         .unwrap()
         .map(|f| f.unwrap().file_name().to_string_lossy().to_string())
-        .filter(|n| n.ends_with(".tmp"))
+        .filter(|n| {
+            std::path::Path::new(n)
+                .extension()
+                .is_some_and(|e| e == "tmp")
+        })
         .collect();
     assert!(left.is_empty(), "{left:?}");
     fs::write(tools.join("state/errors.json"), "not json").unwrap();

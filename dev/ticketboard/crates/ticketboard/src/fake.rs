@@ -138,9 +138,10 @@ impl Fake {
 
     fn prs_in(&self, repo: &Path) -> Value {
         let own = &self.facts["repo_prs"][Words::basename(repo)];
-        match own.is_null() {
-            true => self.facts["prs"].clone(),
-            false => own.clone(),
+        if own.is_null() {
+            self.facts["prs"].clone()
+        } else {
+            own.clone()
         }
     }
 
@@ -154,9 +155,10 @@ impl Fake {
 
     fn jira(&self) -> Result<&Value, Error> {
         let jira = &self.facts["jira"];
-        match jira.is_null() {
-            true => Err(Error::JiraLogin("No Jira credentials.".into())),
-            false => Ok(jira),
+        if jira.is_null() {
+            Err(Error::JiraLogin("No Jira credentials.".into()))
+        } else {
+            Ok(jira)
         }
     }
 
@@ -257,9 +259,10 @@ impl Facts for Fake {
     }
 
     fn head(&self, repo: &Path) -> String {
-        match self.facts["repo"].as_str() == Some(&Words::basename(repo)) {
-            true => self.facts["head"].as_str().unwrap_or("").to_string(),
-            false => String::new(),
+        if self.facts["repo"].as_str() == Some(&Words::basename(repo)) {
+            self.facts["head"].as_str().unwrap_or("").to_string()
+        } else {
+            String::new()
         }
     }
 

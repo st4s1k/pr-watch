@@ -244,11 +244,14 @@ impl JiraEvent {
         site: &str,
         key: &str,
     ) -> Vec<JiraEvent> {
-        let who = |a: &Value| match !me.is_empty() && str_of(a, "accountId") == me {
-            true => "you".to_string(),
-            false => Some(text(a, "displayName"))
-                .filter(|n| !n.is_empty())
-                .unwrap_or("?".into()),
+        let who = |a: &Value| {
+            if !me.is_empty() && str_of(a, "accountId") == me {
+                "you".to_string()
+            } else {
+                Some(text(a, "displayName"))
+                    .filter(|n| !n.is_empty())
+                    .unwrap_or("?".into())
+            }
         };
         let page_url = format!("{site}/browse/{key}");
         let mut events = Vec::new();
@@ -258,9 +261,10 @@ impl JiraEvent {
         {
             for item in entry["items"].as_array().into_iter().flatten() {
                 let field = text(item, "field");
-                let to = match field == "assignee" && !me.is_empty() && str_of(item, "to") == me {
-                    true => "you".to_string(),
-                    false => text(item, "toString"),
+                let to = if field == "assignee" && !me.is_empty() && str_of(item, "to") == me {
+                    "you".to_string()
+                } else {
+                    text(item, "toString")
                 };
                 events.push(JiraEvent {
                     at: text(entry, "created"),

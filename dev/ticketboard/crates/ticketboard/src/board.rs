@@ -339,10 +339,10 @@ impl Board {
                 subs.iter()
                     .filter(|s| s.group != Group::Merged && s.group != Group::ToDo)
                     .map(|s| {
-                        let part = if s.id != s.key {
-                            format!(" {}", s.part)
-                        } else {
+                        let part = if s.id == s.key {
                             String::new()
+                        } else {
+                            format!(" {}", s.part)
                         };
                         format!("{}{part} {}", Words::short(&s.key), s.brief)
                     }),

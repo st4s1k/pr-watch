@@ -300,14 +300,13 @@ pub fn parse(args: &[String], config: &str) -> Result<Options, Error> {
                 | "--redraw" | "--built-name" | "--config",
                 _,
             ) => {
-                let value = match inline {
-                    Some(v) => v,
-                    None => {
-                        at += 1;
-                        args.get(at - 1).map(String::as_str).ok_or_else(|| {
-                            wrong(&format!("argument {flag}: expected one argument"))
-                        })?
-                    }
+                let value = if let Some(v) = inline {
+                    v
+                } else {
+                    at += 1;
+                    args.get(at - 1)
+                        .map(String::as_str)
+                        .ok_or_else(|| wrong(&format!("argument {flag}: expected one argument")))?
                 };
                 match flag {
                     "--out" => (o.out, out) = (value.to_string(), true),

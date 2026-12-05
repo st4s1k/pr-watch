@@ -24,9 +24,9 @@ impl<'a> Mode<'a> {
             [mode] if MODES.contains(&mode.as_str()) => {
                 update_record(&away.file, |record| {
                     record.insert("mode".into(), mode.clone().into());
-                    BACKPACK_KEYS.iter().for_each(|key| {
-                        record.remove(*key);
-                    });
+                    for key in BACKPACK_KEYS {
+                        record.remove(key);
+                    }
                 })?;
                 Ok(format!("mode: {mode}"))
             }

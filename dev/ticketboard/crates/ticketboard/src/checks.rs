@@ -22,16 +22,13 @@ fn urls_in(line: &str) -> (Vec<String>, String) {
                 .find(|c: char| c.is_whitespace() || ",;<>`'\"()".contains(c))
                 .unwrap_or(tail.len() - s.len())
         });
-        match scheme.filter(|_| body > 0) {
-            Some(s) => {
-                urls.push(tail[..s.len() + body].to_string());
-                at += s.len() + body;
-            }
-            None => {
-                let c = tail.chars().next().unwrap_or(' ');
-                rest.push(c);
-                at += c.len_utf8();
-            }
+        if let Some(s) = scheme.filter(|_| body > 0) {
+            urls.push(tail[..s.len() + body].to_string());
+            at += s.len() + body;
+        } else {
+            let c = tail.chars().next().unwrap_or(' ');
+            rest.push(c);
+            at += c.len_utf8();
         }
     }
     (urls, rest)

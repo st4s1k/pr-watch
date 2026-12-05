@@ -157,9 +157,9 @@ impl TargetSweep {
             return Ok(String::new());
         };
         for (_, target) in Self::roots(tools, folder, disk) {
-            Disk::fingerprints(&target)
-                .iter()
-                .for_each(|f| Disk::unread(f));
+            for f in &Disk::fingerprints(&target) {
+                Disk::unread(f);
+            }
             Self::sweep(&program, "--stamp", &target, &target)?;
         }
         Ok(String::new())

@@ -329,9 +329,10 @@ impl Facts for Real {
     }
 
     fn processes(&self, pids: &[i64]) -> BTreeMap<i64, Proc> {
-        match pids.is_empty() {
-            true => BTreeMap::new(),
-            false => ps_of(pids),
+        if pids.is_empty() {
+            BTreeMap::new()
+        } else {
+            ps_of(pids)
         }
     }
 

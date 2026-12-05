@@ -30,15 +30,15 @@ pub(crate) fn check_of(c: &Value) -> Check {
             note: text(c, "description"),
         };
     }
-    let bucket = if c["status"] != "COMPLETED" {
-        "pending"
-    } else {
+    let bucket = if c["status"] == "COMPLETED" {
         match c["conclusion"].as_str().unwrap_or_default() {
             "SKIPPED" => "skipping",
             "SUCCESS" | "NEUTRAL" => "pass",
             "CANCELLED" | "STALE" => "cancel",
             _ => "fail",
         }
+    } else {
+        "pending"
     };
     Check {
         name: text(c, "name"),

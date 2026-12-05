@@ -83,9 +83,10 @@ fn read_key(facts: &dyn Facts, repo: &Path, key: &str, now_ms: i64) -> Option<Ve
     let mut read = Vec::new();
     for pr in facts.key_prs(repo, key)? {
         let place = host_repo(&pr.url);
-        let runs = match followed(&pr.state, &pr.merged_at, now_ms) && !place.is_empty() {
-            true => facts.push_runs(&place, &pr.base)?,
-            false => Vec::new(),
+        let runs = if followed(&pr.state, &pr.merged_at, now_ms) && !place.is_empty() {
+            facts.push_runs(&place, &pr.base)?
+        } else {
+            Vec::new()
         };
         let deploy = pr_state(&pr.state, &pr.merged_at, &runs);
         read.push(LinkedPr {

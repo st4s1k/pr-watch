@@ -1,50 +1,15 @@
 {
-  "src/acceptance.rs": {
-    "clippy::case_sensitive_file_extension_comparisons": 1
-  },
   "src/answer.rs": {
     "clippy::ref_option": 2
   },
-  "src/board.rs": {
-    "clippy::if_not_else": 1
-  },
-  "src/checks.rs": {
-    "clippy::single_match_else": 1
-  },
-  "src/ci.rs": {
-    "clippy::if_not_else": 1
-  },
-  "src/counts.rs": {
-    "clippy::match_bool": 2
-  },
-  "src/facts.rs": {
-    "clippy::match_bool": 2
-  },
   "src/fake.rs": {
-    "clippy::match_bool": 3,
     "clippy::return_self_not_must_use": 2,
     "clippy::unused_self": 1
   },
-  "src/jira.rs": {
-    "clippy::match_bool": 2,
-    "clippy::needless_for_each": 1
-  },
-  "src/linked.rs": {
-    "clippy::match_bool": 1
-  },
-  "src/locate.rs": {
-    "clippy::case_sensitive_file_extension_comparisons": 1
-  },
-  "src/news.rs": {
-    "clippy::match_bool": 1
-  },
   "src/real.rs": {
-    "clippy::match_bool": 1,
     "clippy::return_self_not_must_use": 2
   },
   "src/sessions.rs": {
-    "clippy::case_sensitive_file_extension_comparisons": 2,
-    "clippy::match_bool": 2,
     "clippy::struct_field_names": 1
   },
   "src/subtask.rs": {
@@ -53,11 +18,7 @@
   "src/tests/news.rs": {
     "clippy::unnecessary_wraps": 1
   },
-  "src/work.rs": {
-    "clippy::needless_for_each": 1
-  },
   "src/xml.rs": {
-    "clippy::return_self_not_must_use": 1,
-    "clippy::single_match_else": 1
+    "clippy::return_self_not_must_use": 1
   }
 }

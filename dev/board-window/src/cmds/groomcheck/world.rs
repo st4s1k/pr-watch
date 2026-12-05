@@ -113,7 +113,7 @@ fn stray(queue: &Path, sub: &str, notes: &mut Vec<String>) {
     };
     for name in names.filter_map(|e| e.ok()?.file_name().into_string().ok()) {
         if !name.starts_with('.')
-            && !name.ends_with(".json")
+            && Path::new(&name).extension().is_none_or(|e| e != "json")
             && !queue.join(sub).join(&name).is_dir()
         {
             notes.push(format!(
@@ -183,7 +183,10 @@ pub fn load(tools: &Path) -> World {
     if let Ok(names) = fs::read_dir(queue.join("items")) {
         let mut orphans: Vec<String> = names
             .filter_map(|e| e.ok()?.file_name().into_string().ok())
-            .filter(|n| n.ends_with(".md") && !listed.contains(&format!("items/{n}")))
+            .filter(|n| {
+                Path::new(n).extension().is_some_and(|e| e == "md")
+                    && !listed.contains(&format!("items/{n}"))
+            })
             .collect();
         orphans.sort();
         notes.extend(

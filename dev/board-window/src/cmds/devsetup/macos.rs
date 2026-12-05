@@ -52,20 +52,19 @@ impl FirstStart {
 
     pub fn ensure(s: &mut Setup) {
         println!("macOS first-start check");
-        let ms = match Self::from_env("PRW_FIRST_START_MS") {
-            Some(ms) => ms,
-            None => {
-                if Which::on_path("cc").is_none() {
-                    s.say("no compiler: not timed");
-                    return;
-                }
-                let Some(ms) = Self::with_new_program(|program| Self::timed(Command::new(program)))
-                else {
-                    s.say("not timed");
-                    return;
-                };
-                ms
+        let ms = if let Some(ms) = Self::from_env("PRW_FIRST_START_MS") {
+            ms
+        } else {
+            if Which::on_path("cc").is_none() {
+                s.say("no compiler: not timed");
+                return;
             }
+            let Some(ms) = Self::with_new_program(|program| Self::timed(Command::new(program)))
+            else {
+                s.say("not timed");
+                return;
+            };
+            ms
         };
         if ms > 1000 {
             s.say(format!("macOS checks each new program before it starts ({} s): add your terminal under System Settings › Privacy & Security › Developer Tools", ms / 1000));
@@ -76,23 +75,22 @@ impl FirstStart {
     }
 
     fn tmux(s: &Setup) {
-        let ms = match Self::from_env("PRW_FIRST_START_TMUX_MS") {
-            Some(ms) => ms,
-            None => {
-                if Which::on_path("cc").is_none()
-                    || !Setup::quiet(Command::new("tmux").arg("has-session"))
-                {
-                    return;
-                }
-                let Some(ms) = Self::with_new_program(|program| {
-                    let mut cmd = Command::new("tmux");
-                    cmd.arg("run-shell").arg(program);
-                    Self::timed(cmd)
-                }) else {
-                    return;
-                };
-                ms
+        let ms = if let Some(ms) = Self::from_env("PRW_FIRST_START_TMUX_MS") {
+            ms
+        } else {
+            if Which::on_path("cc").is_none()
+                || !Setup::quiet(Command::new("tmux").arg("has-session"))
+            {
+                return;
             }
+            let Some(ms) = Self::with_new_program(|program| {
+                let mut cmd = Command::new("tmux");
+                cmd.arg("run-shell").arg(program);
+                Self::timed(cmd)
+            }) else {
+                return;
+            };
+            ms
         };
         if ms > 1000 {
             s.say(format!("the runners' tmux waits {} s for a new program: list /bin/bash and the tmux program under System Settings › Privacy & Security › Developer Tools (your choice)", ms / 1000));

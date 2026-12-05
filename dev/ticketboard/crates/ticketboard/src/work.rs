@@ -433,9 +433,9 @@ impl Work {
         while i < chars.len() {
             match ac_group(&chars, i) {
                 Some((group, end)) => {
-                    ac_parts(&group)
-                        .iter()
-                        .for_each(|part| ac_part(part, &mut out));
+                    for part in ac_parts(&group) {
+                        ac_part(&part, &mut out);
+                    }
                     i = end;
                 }
                 None => i += 1,

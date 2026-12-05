@@ -348,10 +348,10 @@ fn a_failed_ps_says_its_error() {
     assert!(row.1);
     point_at(&mut h, row.0.center());
     assert!(says(&h, "ps: exit 1"));
-    assert!(!h
+    assert!(h
         .query_all_by_label_contains("No session runs")
         .next()
-        .is_some());
+        .is_none());
 }
 
 fn read_rust_in_build_on_antigravity() -> Value {

@@ -372,7 +372,10 @@ impl Planning {
             w.sections.iter().map(|s| s.to_lowercase()).collect()
         });
         let has = |p: &str| secs.iter().any(|s| s.starts_with(p));
-        let xmls = names.iter().filter(|f| f.ends_with(".xml")).count();
+        let xmls = names
+            .iter()
+            .filter(|f| Path::new(f).extension().is_some_and(|e| e == "xml"))
+            .count();
         let story_xml = format!("{story_key}.xml");
         let mut synced = synced_in(work_text).unwrap_or_default();
         if synced.is_empty() && have(&story_xml) {

@@ -299,8 +299,12 @@ impl Check {
             .map(with_inside)
             .collect();
         let lines = Self::left_lines(part, &commands, &entries);
-        lines.iter().for_each(|line| println!("{line}"));
-        left.iter().for_each(|p| RunFolder::kill(p.pid));
+        for line in &lines {
+            println!("{line}");
+        }
+        for p in &left {
+            RunFolder::kill(p.pid);
+        }
         !lines.is_empty()
     }
 

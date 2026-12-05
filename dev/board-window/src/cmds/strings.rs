@@ -74,9 +74,9 @@ impl Strings {
         if staged {
             grep.arg("--cached");
         }
-        words.iter().for_each(|w| {
+        for w in &words {
             grep.args(["-e", w]);
-        });
+        }
         grep.args(["--", "."]).args(EXEMPT);
         match grep.output() {
             Ok(out) if out.status.code() == Some(1) => (true, String::new()),

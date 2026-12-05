@@ -372,11 +372,15 @@ pub fn rescan(tools: &Path, args: &[String]) -> i32 {
     };
     let text = std::fs::read_to_string(&log).unwrap_or_default();
     if !passed && !text.contains("QUALITY GATE STATUS") {
-        failure_lines(&text).iter().for_each(|l| println!("{l}"));
+        for l in failure_lines(&text) {
+            println!("{l}");
+        }
         return 1;
     }
     if !flags.quiet {
-        report(&sonar).iter().for_each(|l| println!("{l}"));
+        for l in report(&sonar) {
+            println!("{l}");
+        }
     }
     0
 }

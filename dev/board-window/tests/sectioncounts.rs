@@ -46,8 +46,9 @@ fn one_paused_and_one_stopped_runner_read_two_working_one_paused_one_not_running
 #[test]
 fn jobs_with_one_running_and_one_paused_read_one_running_one_paused() {
     let mut rows = jobs(&saved());
-    rows.iter_mut()
-        .for_each(|j| (j.running, j.paused) = (false, false));
+    for j in &mut rows {
+        (j.running, j.paused) = (false, false);
+    }
     assert_eq!(say(&Jobs::counts(&rows)), "0 running", "no job running");
     (rows[0].running, rows[1].paused) = (true, true);
     assert_eq!(say(&Jobs::counts(&rows)), "1 running 1 paused");

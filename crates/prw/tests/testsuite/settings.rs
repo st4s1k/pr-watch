@@ -405,6 +405,14 @@ fn settings_are_read_checked_saved_undone_and_switched() {
         server.api("POST", "/api/phone", &json!({"on": true})).code,
         200
     );
+    let ends = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    while server.api("GET", "/api/phone", &json!({})).json()["status"] != "listening" {
+        assert!(
+            std::time::Instant::now() < ends,
+            "the phone listener never came up"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
     let to = format!("[::1]:{}", server.port);
     let origin = format!("http://{to}");
     let phone = |config: &Value| {

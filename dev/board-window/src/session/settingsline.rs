@@ -176,22 +176,27 @@ impl SettingsLine {
                         .ok()
                         .as_deref(),
                 ),
-                keys: Keys::ALL,
+                keys: Keys::in_keychain(),
             },
         )
     }
 
     pub fn lane_off_subscription(tools: &Path, lane: &str) -> bool {
+        Self::lane_off_subscription_for(tools, lane, "")
+    }
+
+    pub fn lane_off_subscription_for(tools: &Path, lane: &str, size: &str) -> bool {
         ["plan", "build", "review"].iter().all(|stage| {
-            Self::at(
-                tools,
-                &[
-                    lane.to_string(),
-                    "--stage".to_string(),
-                    stage.to_string(),
-                    "--source".to_string(),
-                ],
-            ) != "subscription"
+            let mut args = vec![
+                lane.to_string(),
+                "--stage".to_string(),
+                (*stage).to_string(),
+                "--source".to_string(),
+            ];
+            if !size.is_empty() {
+                args.extend(["--size".to_string(), size.to_string()]);
+            }
+            Self::at(tools, &args) != "subscription"
         })
     }
 }

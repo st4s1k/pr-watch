@@ -79,7 +79,8 @@ impl Room {
             .and_then(|at| at.parse::<Timestamp>().ok())
             .is_some_and(|at| now.duration_since(at).as_mins() < CLAIM_MINUTES);
         let listed = Self::claimable(read, lane).is_some_and(|(row, part)| {
-            claim["title"].as_str() == Some(row.title.as_str())
+            row.on_subscription()
+                && claim["title"].as_str() == Some(row.title.as_str())
                 && claim["part"].as_u64().and_then(|n| u32::try_from(n).ok()) == part
         });
         if fresh && listed {
@@ -97,7 +98,7 @@ impl Room {
             .map(|key| {
                 let rows = queue(read, key).rows;
                 rows.iter()
-                    .filter(|i| i.building)
+                    .filter(|i| i.building && i.on_subscription())
                     .map(Self::still_spends)
                     .sum::<f64>()
                     + Self::waiting(&claims[*key], read, key, now)
@@ -115,7 +116,10 @@ impl Room {
             .map(|l| {
                 let items = Self::open_rows(&own, l.key, &l.queue.rows);
                 (
-                    items.iter().find(|i| !i.building).cloned(),
+                    items
+                        .iter()
+                        .find(|i| !i.building && i.on_subscription())
+                        .cloned(),
                     !items.iter().any(|i| i.building),
                 )
             })

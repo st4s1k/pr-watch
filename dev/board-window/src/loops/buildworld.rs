@@ -647,6 +647,10 @@ impl Sessions for Real {
         LaneStart(&self.ship.borrow()).off_subscription()
     }
 
+    fn off_subscription_for(&self, size: &str) -> bool {
+        LaneStart(&self.ship.borrow()).off_subscription_for(size)
+    }
+
     fn prompt(&self) -> String {
         let path = self
             .ship

@@ -500,3 +500,98 @@ fn a_lane_with_no_parts_left_claims_its_first_waiting_row() {
     let claim = GateAsk::room(&d, "queue", &json!({}), now()).1.unwrap();
     assert_eq!((claim.title.as_str(), claim.part), ("Other", None));
 }
+
+#[test]
+fn gate_claims_room_only_for_claude_subscription_builds() {
+    use prw_dev::reader::sources::{Pool, Way};
+
+    let agy_gemini = Step::Agy(Pool::Gemini, Way::Subscription);
+    let mut agy_board = held_board();
+    agy_board["queues"]["queue"]["rows"] = json!([
+        {"id": "q1", "title": "On Agy", "building": false, "cost": 3.0, "source": agy_gemini}
+    ]);
+    let (figs, claim) = GateAsk::room(&agy_board, "queue", &json!({}), now());
+    assert!(figs.is_empty());
+    assert!(claim.is_none());
+
+    let state = state("only-claude");
+    let mut set = Settings {
+        antigravity_on: true,
+        ..Settings::default()
+    };
+    set.orders.plan = vec![agy_gemini, Step::Subscription];
+    set.orders.build = vec![agy_gemini, Step::Subscription];
+    agy_board["settings"] = json!(set);
+    let mut w = Fake::new(Ok(agy_board), false);
+    assert!(GateAsk::ask(&state, "queue", &mut w));
+    assert!(
+        w.asked.is_empty(),
+        "Antigravity build does not ask the Claude usage gate"
+    );
+    assert_eq!(claims(&state), json!({}));
+
+    let mut claude_board = held_board();
+    claude_board["queues"]["queue"]["rows"] = json!([
+        {"id": "q2", "title": "On Claude", "building": false, "cost": 3.0, "source": Step::Subscription}
+    ]);
+    let (figs, claim) = GateAsk::room(&claude_board, "queue", &json!({}), now());
+    assert_eq!(figs, figures("0.3", "0"));
+    assert_eq!(claim.unwrap().title, "On Claude");
+
+    let mut w2 = Fake::new(Ok(claude_board), true);
+    assert!(GateAsk::ask(&state, "queue", &mut w2));
+    assert_eq!(w2.asked, [figures("0.3", "0")]);
+    assert_eq!(claims(&state)["queue"]["title"], json!("On Claude"));
+}
+
+#[test]
+fn has_room_and_mixed_stage_ask_still_check_claude_gate() {
+    use prw_dev::reader::sources::{Pool, Way};
+
+    let agy_gemini = Step::Agy(Pool::Gemini, Way::Subscription);
+    let mut set_all_agy = Settings {
+        antigravity_on: true,
+        ..Settings::default()
+    };
+    set_all_agy.orders.plan = vec![agy_gemini, Step::Subscription];
+    set_all_agy.orders.build = vec![agy_gemini, Step::Subscription];
+    set_all_agy.lanes.get_mut("bugs").unwrap().source = Ok(Source::Subscription);
+
+    let mut has_room_board = held_board();
+    has_room_board["queues"]["queue"]["rows"] = json!([
+        {"id": "q1", "title": "On Agy", "building": false, "cost": 3.0, "source": agy_gemini}
+    ]);
+    has_room_board["queues"]["bugs"] = json!({"rows": [item("b", 2.0, Some(0.5))]});
+    has_room_board["settings"] = json!(set_all_agy);
+
+    let state = state("has-room-and-mixed");
+    let mut w_room = Fake::new(Ok(has_room_board), false);
+    assert!(!GateAsk::has_room(&state, "queue", &mut w_room));
+    assert_eq!(w_room.asked, [figures("0", "0.15")]);
+    assert!(!state.join(".gate-claims.json").exists());
+
+    let mut set_mixed = Settings {
+        antigravity_on: true,
+        ..Settings::default()
+    };
+    set_mixed.orders.plan = vec![Step::Subscription];
+    set_mixed.orders.build = vec![agy_gemini, Step::Subscription];
+    set_mixed.lanes.get_mut("bugs").unwrap().source = Ok(Source::Subscription);
+
+    let mut mixed_board = held_board();
+    mixed_board["queues"]["queue"]["rows"] = json!([
+        {"id": "q1", "title": "Mixed", "size": "M", "building": false, "cost": 3.0, "source": agy_gemini}
+    ]);
+    mixed_board["queues"]["bugs"] = json!({"rows": [item("b", 2.0, Some(0.5))]});
+    mixed_board["settings"] = json!(set_mixed);
+
+    let mut w_closed = Fake::new(Ok(mixed_board.clone()), false);
+    assert!(!GateAsk::ask(&state, "queue", &mut w_closed));
+    assert_eq!(w_closed.asked, [figures("0", "0.15")]);
+    assert_eq!(claims(&state), json!({}));
+
+    let mut w_open = Fake::new(Ok(mixed_board), true);
+    assert!(GateAsk::ask(&state, "queue", &mut w_open));
+    assert_eq!(w_open.asked, [figures("0", "0.15")]);
+    assert_eq!(claims(&state), json!({}));
+}

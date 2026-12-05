@@ -135,6 +135,7 @@ pub fn lane_eta(read: &Value, u: &Usage, lane: &str, tz: &TimeZone) -> (usize, O
     }
     let cost: f64 = rows
         .iter()
+        .filter(|r| r.on_subscription())
         .map(crate::reader::queue::QueueRow::claim_cost)
         .sum();
     let rate = u.series().and_then(|s| climb_rate(&s.points));

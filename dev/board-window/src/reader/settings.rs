@@ -1150,7 +1150,7 @@ impl Settings {
         let stage_key = if is_job {
             crate::session::chain::Chain::stage(key)
         } else {
-            stage
+            crate::session::chain::Chain::stage(stage)
         };
         let label = if is_job { key } else { stage };
         let (base, cells) = if is_job {

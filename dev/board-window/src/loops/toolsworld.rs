@@ -125,6 +125,10 @@ impl ToolsWorld for Real {
         LaneStart(&self.ship()).off_subscription()
     }
 
+    fn off_subscription_for(&mut self, size: &str) -> bool {
+        LaneStart(&self.ship()).off_subscription_for(size)
+    }
+
     fn groom(&mut self, added: &[String]) {
         let words = if added.is_empty() {
             vec![LANE.to_string()]

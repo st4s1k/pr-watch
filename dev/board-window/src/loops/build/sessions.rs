@@ -3,6 +3,9 @@ use crate::session::End;
 
 pub trait Sessions {
     fn off_subscription(&self) -> bool;
+    fn off_subscription_for(&self, _size: &str) -> bool {
+        self.off_subscription()
+    }
     fn prompt(&self) -> String;
     fn plan_prompt(&self) -> String;
     fn review_prompt(&self) -> String;

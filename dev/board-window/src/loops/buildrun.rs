@@ -326,7 +326,6 @@ impl<'a> Run<'a> {
         bugs: &mut BugsLook,
         code: &str,
     ) -> Result<(Option<Pick>, Vec<Pick>, String), Next> {
-        let off = self.sessions.off_subscription();
         if self.pass.came() {
             return Err(if self.finish(false) {
                 Next::End(LoopEnd::stopped(self.pass, "stopped (STOP file)"))
@@ -371,6 +370,10 @@ impl<'a> Run<'a> {
             }
             lifted = self.queue.first_lifted();
         }
+        let off = match lifted.as_ref().filter(|p| !p.size.is_empty()) {
+            Some(p) => self.sessions.off_subscription_for(&p.size),
+            None => self.sessions.off_subscription(),
+        };
         let shut = !off && GateWait::shut(self.pass, lifted.as_ref());
         if shut && self.shipping && !self.finish(false) {
             return Err(STOPPING);

@@ -31,6 +31,7 @@ use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
 
 pub const WORLD: &str = include_str!("../worlds/my-prs.json");
+pub const RUNNING_WORLD: &str = include_str!("../worlds/my-prs-review-running.json");
 pub const ADD_REPO_WORLD: &str = include_str!("../worlds/add-repo.json");
 pub const TICKETS_WORLD: &str = include_str!("../worlds/my-tickets.json");
 pub const WAITING_WORLD: &str = include_str!("../worlds/my-tickets-waiting.json");

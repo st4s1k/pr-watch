@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Every component has a style sheet in all 14 themes
+- **Added** Nothing changes for you, only the developer edition and the tests.
+  `PRW_PICTURES=<folder> cargo nextest run -p prw-window sheets` draws one picture per component.
+  Each picture has a cell per theme, dark first, with every state at real size.
+- **Added** The UI kit shows eight more parts. They are the small button, the close mark, the story head
+  and the text field. The menu, the tooltip, the scroll bar and the theme's surfaces join them.
+  Switches and tick boxes show on and off side by side.
+
 ### Run PR Watch sessions on Claude Code or Antigravity
 
 - **Added** Pick Claude Code or Antigravity in **Settings › AI provider** (`Sessions run on`).

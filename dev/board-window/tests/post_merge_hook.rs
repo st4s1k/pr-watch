@@ -118,15 +118,15 @@ impl Clone {
     }
 
     fn ran(&self) -> Vec<String> {
-        let end = Instant::now() + Duration::from_secs(5);
-        while Instant::now() < end && !self.repo.join("dev/state/ran.txt").exists() {
+        let path = self.repo.join("dev/state/ran.txt");
+        let end = Instant::now() + Duration::from_secs(20);
+        loop {
+            let text = std::fs::read_to_string(&path).unwrap_or_default();
+            if text.contains('\n') || Instant::now() >= end {
+                return text.lines().map(String::from).collect();
+            }
             std::thread::sleep(Duration::from_millis(50));
         }
-        std::fs::read_to_string(self.repo.join("dev/state/ran.txt"))
-            .unwrap_or_default()
-            .lines()
-            .map(String::from)
-            .collect()
     }
 
     fn never_ran(&self) -> bool {

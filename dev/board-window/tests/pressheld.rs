@@ -25,7 +25,7 @@ fn a_read_that_began_before_a_press_does_not_paint_the_old_state_back() {
 #[test]
 fn a_running_press_is_busy_after_200_ms_and_not_before() {
     let rec = Recorder::new();
-    rec.takes(Duration::from_secs(2));
+    let _hold = rec.hold();
     let mut h = running(saved(), &rec, WIDE);
     let before = Instant::now();
     click(&mut h, "Pause all", 0);

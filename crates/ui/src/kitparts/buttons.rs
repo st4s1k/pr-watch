@@ -16,6 +16,8 @@ pub(crate) fn all() -> Vec<Box<dyn Part>> {
         Box::new(MainButtonPart),
         Box::new(LinkPart),
         Box::new(WebLinkPart),
+        Box::new(SmallButtonPart),
+        Box::new(CloseMarkPart),
     ]
 }
 
@@ -256,6 +258,99 @@ impl Part for ChipPart {
         let text = fixture.text("text").to_string();
         let (rect, _) = ui.allocate_exact_size(theme::KIT_CHIP_SIZE, Sense::hover());
         let _ = widgets::chip(ui, rect, &text);
+    }
+}
+
+pub struct SmallButtonPart;
+
+impl Part for SmallButtonPart {
+    fn id(&self) -> &'static str {
+        "small-button"
+    }
+
+    fn title(&self) -> &'static str {
+        "Small button"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Button
+    }
+
+    fn note(&self) -> &'static str {
+        "The framed egui button and its small form, as dialogs and settings rows draw them."
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![
+            Setting::text("words", "Save", "Label of the framed button."),
+            Setting::text("small", "Copy", "Label of the small button."),
+        ]
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Shown,
+            disabled: StateEntry::Shown,
+            busy: StateEntry::Lacks("None. A framed button has no spinner of its own."),
+            error: StateEntry::Lacks("None. A framed button carries no error style."),
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
+        let words = fixture.text("words").to_string();
+        let small = fixture.text("small").to_string();
+        ui.horizontal(|ui| {
+            let _ = ui.button(words);
+            let _ = ui.small_button(small);
+        });
+    }
+}
+
+pub struct CloseMarkPart;
+
+impl Part for CloseMarkPart {
+    fn id(&self) -> &'static str {
+        "close-mark"
+    }
+
+    fn title(&self) -> &'static str {
+        "Close mark"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Button
+    }
+
+    fn note(&self) -> &'static str {
+        "The one X that closes a tab, a note or a refused word, drawn as an icon button."
+    }
+
+    fn made_of(&self) -> &'static [&'static str] {
+        &["icon-button"]
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![Setting::text(
+            "name",
+            "Close",
+            "Tooltip and accessible name.",
+        )]
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Shown,
+            disabled: StateEntry::Shown,
+            busy: StateEntry::Lacks("None. A close mark closes at once."),
+            error: StateEntry::Lacks("None. A close mark always uses muted ink."),
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
+        let name = fixture.text("name").to_string();
+        let _ = widgets::icon_button(ui, Icon::Cross, &name, false);
     }
 }
 

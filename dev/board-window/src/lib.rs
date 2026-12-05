@@ -135,6 +135,6 @@ pub use hold::BUSY_AFTER;
 pub use links::Links;
 pub use parts::{drawn, Drawn};
 pub use pin::heads;
-pub use run::{cmd, Cmd, Recorder, Runner, Shell};
+pub use run::{cmd, Cmd, Hold, Recorder, Runner, Shell};
 pub use status::{summary, watchdog_words};
 pub use tables::hovered_row;

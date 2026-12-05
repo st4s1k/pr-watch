@@ -25,22 +25,22 @@ Parts
 - "The dashboard is built from components": one part, one folder.
 - "CSS: plain modern CSS, no Sass": how the CSS is written.
 - "A UI kit": where each part is shown in each state. It was the parts page at `/ui-kit`; it is now the UI kit pane of the developer edition.
-- "Every close mark is one SVG X": the close mark. See `/ui-kit?only=button-close`.
+- "Every close mark is one SVG X": the close mark. See the sheet `close-mark`.
 - "A tooltip sits at the end of the page": the hover text.
 
 Cards and rows
 
 - "Cards are calm": each thing once on a card.
 - "A PR card's controls are in one bar": a card's controls.
-- "Others' PRs are two-line rows like GitHub's": a teammate's PR row. See `/ui-kit?only=rowstate`.
+- "Others' PRs are two-line rows like GitHub's": a teammate's PR row. See the sheet `row-states`.
 - "Each PR band folds at its heading": a band's fold.
 - "Every row of a list is shown": no hidden rows.
-- "A folded row lights up a little under the mouse": a row's hover. See `/ui-kit?only=rowstate`.
+- "A folded row lights up a little under the mouse": a row's hover. See the sheet `row-states`.
 
 Folds
 
-- "One caret for every fold": the fold's mark. See `/ui-kit?only=rowstate`.
-- "A fold's content starts after its chevron": a fold's indent. See `/ui-kit?only=draftfold`.
+- "One caret for every fold": the fold's mark. See the sheet `caret`.
+- "A fold's content starts after its chevron": a fold's indent. See the sheet `widget-draft-row`.
 - "A band has no line under its chevron": a band's edge.
 
 State
@@ -76,7 +76,7 @@ Their source is "The app's look has one page of rules".
 - **What opens.** A card that waits for you opens by itself, a stopped PR's card too, and a fold you press holds.
 - **A button's look follows its weight**, on every screen. A view has one main action, and it is a filled box.
   Lesser actions are plain blue words. Danger is red. A dialog's foot uses boxes, the main one at the right.
-  See `/ui-kit?only=button-main`, `button-word`, `button-red` and `button-small`.
+  See the sheets `main-button`, `link`, `plain-button` and `small-button`.
   My tickets keeps Start as its green box. In the window a row's one green box is Start, Resume, Move or Write the
   note; its lesser buttons are blue words, and Stop is the red word that asks first.
 - **Who rules which area.** GitHub Primer's rules for PR rows and cards. Jira for a ticket's status colours.
@@ -93,6 +93,98 @@ Their source is "The app's look has one page of rules".
   colour, with a 5 px round corner at the last child. A story head is `STORY_HEAD` (28 px) tall on `story_band`,
   with 1 px hair lines between stories and no gap above them. Rows pad 2 px (`ROW_PAD`) at top and bottom. The UX
   sweep, part 6, 2026-12-03.
+
+## Components
+
+Each line is one component with a style sheet: one picture with a cell per theme, dark first, each state at its real size.
+`crates/window/tests/sheets.rs` reads this list and fails when a component here has no sheet. A component the UI kit
+draws keeps its kit id; one only a screen draws is cut out of that screen's window. Draw them all with
+`PRW_PICTURES=<folder> cargo nextest run -p prw-window sheets`.
+
+Buttons and links
+
+- `main-button`: the one filled green box of a view.
+- `plain-button`: an icon and words, red for danger.
+- `small-button`: the framed button and its small form.
+- `walk-button`: a borderless page step.
+- `icon-button`: an icon alone, lit when on or hovered.
+- `close-mark`: the one X.
+- `chat-button`: the button that opens a chat.
+- `chip`: the small boxed press, such as Stages.
+- `link`: blue words that act.
+- `web-link`: blue words that open a page.
+
+Controls
+
+- `switch`: the window's on and off switch.
+- `board-switch`: the switch with a hover outline.
+- `checkbox`: the tick box.
+- `dropdown`: the flat combo face.
+- `menu`: an open menu or combo list.
+- `text-field`: a one-line field with its hint.
+- `tooltip`: the hover text.
+- `scroll-bar`: a list taller than its pane.
+
+Folds and rows
+
+- `fold-header`: a group's fold.
+- `story-head`: a story's fold on its band.
+- `caret`: the fold's mark.
+- `tree-lines`: the faint lines that join a tree's levels.
+- `row-states`: a selected, a hovered and an open row, and the amber and red row edges.
+- `table-parts`: a table's head, rows and hover bar.
+
+State
+
+- `status`: a Jira status as a dot and a word, in each kind's colour.
+- `status-dot`: a filled or ringed dot.
+- `dot`: a small dot in a tone.
+- `row-mark`: a row's ring, diamond or hollow mark.
+- `badge`: a count on an icon.
+- `pill`: a check's or state's pill.
+- `spinner`: the busy mark.
+- `working-step`: a step whose session works.
+- `step-bar`: a run's steps.
+- `callout`: a note with an icon.
+
+Text
+
+- `icon`: each icon.
+- `cut-text`: words cut to their room.
+- `quiet-text`: muted words.
+- `selectable-text`: words you can copy.
+- `inline-pieces`: words with code and links inline.
+- `code-block`: a block of code.
+- `facts`: a row of facts.
+- `facts-grid`: a grid of names and values.
+
+Charts
+
+- `figures`: the usage numbers.
+- `week-chart`: the week's chart.
+- `legend`: a chart's legend.
+- `swatch`: a legend's mark.
+- `area-under`: the area under a line.
+
+Chat
+
+- `chat-tab`: a chat's tab.
+- `chat-bubble`: a message bubble.
+- `chat-box`: the box you write in.
+
+Surfaces and panels
+
+- `surfaces`: every ground of the theme side by side.
+- `question`: a question with its answers.
+- `widget-buttons`: a session's button set.
+- `widget-dialog`: a session's dialog.
+- `widget-switch`: a session's switch line.
+- `widget-jira-comment`: a Jira comment.
+- `widget-draft-row`: a draft's row.
+- `sessions-row`: a Sessions row with its presses, and an ended one.
+- `card-bar`: an open PR card's bar of controls.
+- `detail-panel`: the Detail pane of a picked ticket.
+- `tooltip-over-detail`: a top bar icon's tooltip beside the Detail pane.
 
 ## The devboard
 

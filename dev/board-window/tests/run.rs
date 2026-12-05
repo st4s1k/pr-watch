@@ -1091,8 +1091,12 @@ fn a_box_press_shows_at_once_and_a_failed_one_puts_the_number_back() {
 #[test]
 fn a_read_within_the_hold_does_not_move_the_box_back() {
     let rec = Recorder::new();
+    let hold = rec.hold();
     let mut h = running(gate_read("workdays", |_| {}), &rec, WIDE);
     step(&mut h, "Kept for each work day left up", 0);
+    drop(hold);
+    std::thread::sleep(Duration::from_millis(20));
+    h.state_mut().take();
     h.state_mut().reading(Ok(read()));
     settle(&mut h);
     assert_eq!(

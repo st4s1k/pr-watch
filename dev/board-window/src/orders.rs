@@ -35,6 +35,13 @@ struct Cols {
 
 pub struct OrdersTable;
 
+#[derive(Clone, Copy)]
+struct SourceRow<'a> {
+    word: &'a str,
+    excluded: &'a [String],
+    choices: &'a [String],
+}
+
 impl OrdersTable {
     fn labels() -> [&'static str; 6] {
         Step::ALL.map(|step| step.label())
@@ -280,17 +287,19 @@ impl OrdersTable {
         lines
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn draw_excluded_line(
         ui: &mut Ui,
         b: &mut Board,
         s: &Settings,
-        word: &str,
-        excluded: &[String],
-        choices: &[String],
+        source: &SourceRow,
         cols: &Cols,
         range: Range<usize>,
     ) {
+        let SourceRow {
+            word,
+            excluded,
+            choices,
+        } = *source;
         ui.spacing_mut().item_spacing.x = ICON_GAP;
         for idx in range {
             if let Some(m) = excluded.get(idx) {
@@ -360,6 +369,11 @@ impl OrdersTable {
                         })
                         .collect();
                     widths.push(cols.exclude);
+                    let source = SourceRow {
+                        word,
+                        excluded,
+                        choices: &choices,
+                    };
                     let lines = Self::wrap_ranges(&widths, ICON_GAP, models_wide);
                     let count = |n: usize| n.to_f32().unwrap_or_default();
                     let row_high = count(lines.len()) * CONTROL_HIGH
@@ -370,16 +384,7 @@ impl OrdersTable {
                         });
                         row.col(|ui| {
                             if lines.len() == 1 {
-                                Self::draw_excluded_line(
-                                    ui,
-                                    b,
-                                    s,
-                                    word,
-                                    excluded,
-                                    &choices,
-                                    cols,
-                                    lines[0].clone(),
-                                );
+                                Self::draw_excluded_line(ui, b, s, &source, cols, lines[0].clone());
                             } else {
                                 ui.vertical(|ui| {
                                     ui.spacing_mut().item_spacing.y = theme::GAP.y;
@@ -389,9 +394,7 @@ impl OrdersTable {
                                                 ui,
                                                 b,
                                                 s,
-                                                word,
-                                                excluded,
-                                                &choices,
+                                                &source,
                                                 cols,
                                                 range.clone(),
                                             );

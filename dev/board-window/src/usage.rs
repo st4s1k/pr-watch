@@ -120,16 +120,7 @@ impl UsageCard {
     }
 
     pub fn chart_pick(ui: &mut Ui, b: &mut Board) {
-        Controls::pick(
-            ui,
-            b,
-            "chart",
-            "Week",
-            &["Week", "Day"],
-            &[],
-            None,
-            |_| vec![],
-        );
+        Controls::pick(ui, b, "chart", "Week", &["Week", "Day"], None, |_| vec![]);
         if b.picks.get("chart").is_some_and(|p| p == "Week") {
             b.day = None;
         }
@@ -276,14 +267,13 @@ impl UsageCard {
         let labels: Vec<&str> = MODES.iter().map(|m| GateWords::label(*m)).collect();
         let notes: Vec<String> = MODES.iter().map(|m| GateWords::note(*m, u, &tz)).collect();
         ui.label(RichText::new("Builds may use").color(TEXT2));
-        Controls::pick(
+        Controls::pick_noted(
             ui,
             b,
             "builds may use",
             GateWords::label(u.gate.mode),
             &labels,
             &notes,
-            None,
             |picked| {
                 let key = MODES
                     .iter()

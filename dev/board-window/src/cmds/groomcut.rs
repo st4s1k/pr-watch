@@ -10,6 +10,18 @@ use std::fs;
 
 const KEYS: [&str; 4] = ["Why:", "Replaced by:", "Proof:", "Lost if deleted:"];
 
+#[derive(Clone, Copy)]
+pub struct CutItem<'a> {
+    pub title: &'a str,
+    pub list: &'a str,
+    pub id: &'a str,
+    pub size: &'a str,
+    pub kind: &'a str,
+    pub was: &'a str,
+    pub at: &'a str,
+    pub restore: &'a str,
+}
+
 pub struct Cut {
     pub why: String,
     pub replaced: String,
@@ -35,18 +47,17 @@ impl Cut {
         })
     }
 
-    #[allow(clippy::too_many_arguments)]
-    pub fn topic(
-        &self,
-        title: &str,
-        list: &str,
-        id: &str,
-        size: &str,
-        kind: &str,
-        was: &str,
-        at: &str,
-        restore: &str,
-    ) -> String {
+    pub fn topic(&self, item: &CutItem) -> String {
+        let CutItem {
+            title,
+            list,
+            id,
+            size,
+            kind,
+            was,
+            at,
+            restore,
+        } = *item;
         let title = chop(title);
         let Cut {
             why,
@@ -134,16 +145,16 @@ pub fn cut(q: &Queue, list: &str, start: &str, file: &str) -> Told {
             hit.state,
             hit.name
         ));
-        let body = lines.topic(
-            &hit.title,
+        let body = lines.topic(&CutItem {
+            title: &hit.title,
             list,
-            &hit.name,
-            item.size.word(),
-            item.kind.word(),
-            &was,
-            &Queue::now(),
-            &restore,
-        );
+            id: &hit.name,
+            size: item.size.word(),
+            kind: item.kind.word(),
+            was: &was,
+            at: &Queue::now(),
+            restore: &restore,
+        });
         Pairs::write_whole(&path, &body)?;
         Ok(())
     });

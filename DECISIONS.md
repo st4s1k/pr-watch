@@ -438,7 +438,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[A band has no line under its chevron (2026-10-25).](decisions/a-band-has-no-line-under-its-chevron.md)** — 2026-10-25
 - **[A question leaves Questions for others once its session read the answer (2026-10-25).](decisions/a-question-leaves-questions-for-others-once-its.md)** — 2026-10-25
 - **[A shipped or done item is deleted, never parked (2026-10-25).](decisions/a-shipped-or-done-item-is-deleted-never-parked.md)** — 2026-10-25
-- **[While a source's master switch is off, a runner's source dot sits on what really runs (2026-10-25).](decisions/while-a-sources-master-switch-is-off-a-runners.md)** — 2026-10-25
+- **[While a source is out or off, an Order runner's dot sits on what runs, and a held runner waits (2026-10-25, updated 2026-12-05).](decisions/while-a-sources-master-switch-is-off-a-runners.md)** — 2026-10-25
 - **[A teammate's PR row has Stages at the right end of its second line, right under "…" (2026-10-25).](decisions/a-teammates-pr-row-has-stages-at-the-right-end-of.md)** — 2026-10-25
 - **[The Tests heading says what every lane says; the test run's words sit in its In flight (2026-10-25).](decisions/the-tests-heading-says-what-every-lane-says-the.md)** — 2026-10-25
 - **[A dev board lane is a card like the others: its name and counts on its title line inside the box (2026-10-25).](decisions/a-dev-board-lane-is-a-card-like-the-others-its.md)** — 2026-10-25

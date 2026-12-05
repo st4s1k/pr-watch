@@ -189,9 +189,6 @@ impl AgyCatalog {
         })
     }
 
-    /// `agy models` lists a model once per effort, as `gemini-4-neon-high  Gemini 4 Neon (High)`.
-    /// Those lines fold into one model with its efforts, the shape the order list's cells name
-    /// and `--model <model> --effort <effort>` takes.
     pub fn from_models(output: &str) -> Result<AgyCatalog, Error> {
         let mut models: Vec<AgyModel> = vec![];
         for line in output.lines() {

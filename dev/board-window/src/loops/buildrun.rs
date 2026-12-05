@@ -17,7 +17,7 @@ use crate::queue::text::title_of_text;
 use crate::reader::items::same_title;
 use crate::reader::parts::Parts;
 use crate::session::End;
-use crate::ship::short;
+use crate::ship::{short, Replayed};
 
 pub const NET_WAIT: u64 = 300;
 pub const LONGEST_NET_WAIT: u64 = 3600;
@@ -282,7 +282,7 @@ impl<'a> Run<'a> {
         let mut sha = built.to_string();
         let shipped = self.ship.last_shipped();
         if !self.base.is_empty() && shipped != self.base {
-            let moved = self.git.replay(&sha, &shipped, &self.base.clone());
+            let moved = self.git.replay(&sha, &shipped, &self.base.clone()).sha();
             if moved.is_empty() && same {
                 self.drop_next(
                     built,
@@ -483,8 +483,57 @@ impl<'a> Run<'a> {
         Next::Again
     }
 
+    fn resume_parked(&mut self, pick: &Pick, from: &mut String, lifted: bool) -> Option<Next> {
+        if self.shipping && same_title(&self.shipping_title, &pick.title) {
+            return None;
+        }
+        let parked = self.ship.parked_build(&pick.title)?;
+        if self.git.on_main(&parked) {
+            self.ship.drop_parked(&pick.title);
+            return None;
+        }
+        if self.shipping {
+            if !self.finish(false) {
+                return Some(STOPPING);
+            }
+            *from = self.git.main_head();
+        }
+        self.git.keep();
+        self.git.dev_tree();
+        let moved = match self.git.replay(&parked, from, "") {
+            Replayed::On(moved) => moved,
+            Replayed::WaitsForSource => {
+                self.built.again();
+                self.pass.say(&format!(
+                    "  parked build {} for \"{}\" waits for a source: kept for the next pass",
+                    short(&parked),
+                    pick.title
+                ));
+                return Some(Next::Nap);
+            }
+            Replayed::Failed => {
+                self.pass.say(&format!(
+                    "  parked build {} for \"{}\" does not rebase onto main, building again from its plan",
+                    short(&parked),
+                    pick.title
+                ));
+                return None;
+            }
+        };
+        self.pass.say(&format!(
+            "start: {} (from its parked build {})",
+            pick.title,
+            short(&parked)
+        ));
+        self.queue.turn(&pick.title);
+        if !self.ship_ready(&moved, &pick.title, &pick.text, lifted) {
+            return Some(STOPPING);
+        }
+        Some(Next::Nap)
+    }
+
     pub fn pass(&mut self, lock: &mut LockGate, bugs: &mut BugsLook, code: &str) -> Next {
-        let (lifted, work, from) = match self.pick(lock, bugs, code) {
+        let (lifted, work, mut from) = match self.pick(lock, bugs, code) {
             Ok(picked) => picked,
             Err(next) => return next,
         };
@@ -543,6 +592,9 @@ impl<'a> Run<'a> {
             }
             self.built.again();
             return self.again_on(from);
+        }
+        if let Some(next) = self.resume_parked(&pick, &mut from, lifted.is_some()) {
+            return next;
         }
         let picked = if self.queue.lane() == "testfix" && lifted.is_none() {
             BatchItem::pick(&work)

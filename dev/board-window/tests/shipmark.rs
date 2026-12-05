@@ -410,3 +410,106 @@ fn a_part_held_with_the_last_part_after_it_is_asked_part_by_part() {
     );
     assert!(!w.not_last_part("app", "Big item", 1), "part 3 is the last");
 }
+
+#[test]
+fn queue_done_closes_multi_part_item_when_all_parts_are_in_commits() {
+    let queueworld::World {
+        tmp: _tmp,
+        origin: _origin,
+        clone,
+        q,
+    } = queueworld::ready("mark-all-parts-commits");
+    queueworld::put(&q, "queued", "app", "big", "Big item.", json!({}), false);
+    fs::write(
+        q.pairs.root.join("items/big.md"),
+        "Words.\nBuilt in 2 parts.\n",
+    )
+    .unwrap();
+    assert!(q.branch.save("added"));
+    queueworld::git(
+        &clone,
+        &[
+            "commit",
+            "--allow-empty",
+            "-q",
+            "-m",
+            "Big item, part 1: first",
+        ],
+    );
+    queueworld::git(
+        &clone,
+        &[
+            "commit",
+            "--allow-empty",
+            "-q",
+            "-m",
+            "Big item, part 2: done",
+        ],
+    );
+    let sha = queueworld::git(&clone, &["rev-parse", "HEAD"]);
+    queueworld::git(&clone, &["update-ref", "refs/parked/big-item", &sha]);
+    let w = Real::on(q, Lane::of("app", "", "", ""));
+
+    assert_eq!(w.queue_done("app", "Big item", &sha), "");
+    assert!(
+        queueworld::files(&w.q, "app").is_empty(),
+        "all parts committed closes the item even without a part file"
+    );
+    let ref_check = std::process::Command::new("git")
+        .arg("-C")
+        .arg(&clone)
+        .args(["rev-parse", "--verify", "--quiet", "refs/parked/big-item"])
+        .status()
+        .unwrap();
+    assert!(
+        !ref_check.success(),
+        "refs/parked/big-item should be deleted"
+    );
+}
+
+#[test]
+fn queue_done_drops_parked_ref_when_multi_part_item_stays_queued() {
+    let queueworld::World {
+        tmp: _tmp,
+        origin: _origin,
+        clone,
+        q,
+    } = queueworld::ready("mark-parked-stays-queued");
+    queueworld::put(&q, "queued", "app", "big", "Big item.", json!({}), false);
+    fs::write(
+        q.pairs.root.join("items/big.md"),
+        "Words.\nBuilt in 3 parts.\n",
+    )
+    .unwrap();
+    assert!(q.branch.save("added"));
+    queueworld::git(
+        &clone,
+        &[
+            "commit",
+            "--allow-empty",
+            "-q",
+            "-m",
+            "Big item, part 1: first",
+        ],
+    );
+    let sha = queueworld::git(&clone, &["rev-parse", "HEAD"]);
+    queueworld::git(&clone, &["update-ref", "refs/parked/big-item", &sha]);
+    let w = Real::on(q, Lane::of("app", "", "", ""));
+
+    assert_eq!(w.queue_done("app", "Big item", &sha), "");
+    assert_eq!(
+        queueworld::files(&w.q, "app"),
+        ["big.json"],
+        "item with parts left stays queued"
+    );
+    let ref_check = std::process::Command::new("git")
+        .arg("-C")
+        .arg(&clone)
+        .args(["rev-parse", "--verify", "--quiet", "refs/parked/big-item"])
+        .status()
+        .unwrap();
+    assert!(
+        !ref_check.success(),
+        "refs/parked/big-item should be deleted when a part ships"
+    );
+}

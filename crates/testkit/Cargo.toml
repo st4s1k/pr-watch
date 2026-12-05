@@ -34,6 +34,11 @@ path = "src/bin/fake-claude.rs"
 test = false
 
 [[bin]]
+name = "fake-agy"
+path = "src/bin/fake-agy.rs"
+test = false
+
+[[bin]]
 name = "fake-docker"
 path = "src/bin/fake-docker.rs"
 test = false

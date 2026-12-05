@@ -57,6 +57,14 @@ impl UndoView {
                 return (*label).into();
             }
         }
+        if let Some(Part {
+            kind: Kind::Effort, ..
+        }) = part
+        {
+            if let Some(label) = prw_core::cli::models::Models::label_of_effort(&text) {
+                return label.into();
+            }
+        }
         match value {
             Value::Bool(on) => if *on { "on" } else { "off" }.into(),
             Value::Number(number)

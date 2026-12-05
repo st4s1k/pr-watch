@@ -170,6 +170,7 @@ impl<'a> ChatSession<'a> {
             kind: Kind::Chat,
             repo: &origin.repo,
             pr: &origin.pr,
+            author: "",
             ticket: &origin.ticket,
             folder: Some(origin.folder.clone()),
             input,

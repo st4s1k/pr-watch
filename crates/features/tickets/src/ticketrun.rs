@@ -345,6 +345,7 @@ impl TicketRun<'_> {
             kind: Kind::Build,
             repo: plan.repo(),
             pr: "",
+            author: "",
             ticket: &plan.key,
             folder: Some(plan.folder.clone())
                 .filter(|folder| !folder.is_empty())

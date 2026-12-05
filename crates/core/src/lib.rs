@@ -17,6 +17,7 @@ pub mod claudecli;
 mod claudeerror;
 pub mod claudelink;
 pub mod claudenet;
+pub mod cli;
 pub mod clock;
 pub mod clocks;
 pub mod computer;

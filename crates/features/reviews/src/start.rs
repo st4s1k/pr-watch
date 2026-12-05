@@ -251,6 +251,7 @@ impl<'a> Start<'a> {
             kind: Kind::Review,
             repo,
             pr: &number,
+            author: &picture.author,
             ticket: if picture.mine { &picture.ticket } else { "" },
             folder: None,
             input: &words,

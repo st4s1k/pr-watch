@@ -642,7 +642,7 @@ impl Session {
             return Ok(false);
         };
         if w.company(&cloud.task) {
-            w.say("  build session: runs on the Mac, the prompt names a company or the config is unread");
+            w.say("  build session: runs on this machine, the prompt names a company or the config is unread");
             return Ok(false);
         }
         let item = opts.item.as_str();
@@ -650,7 +650,7 @@ impl Session {
             CloudEnd::Built(sha) => w.write(answer, &format!("READY {sha} {item}\n")),
             CloudEnd::Failed(why) if Cloud::names_macos(&why) => {
                 w.say(&format!(
-                    "  build session: the cloud build needs macOS ({why}): it builds on the Mac"
+                    "  build session: the cloud build needs macOS ({why}): it builds on this machine"
                 ));
                 return Ok(false);
             }

@@ -147,7 +147,7 @@ impl Build for OneItem<'_> {
         }
         if let Some(sha) = self.unreachable_commit(plan) {
             let line = format!(
-                "  the plan names {sha}, which is not on origin, so this build runs on the Mac"
+                "  the plan names {sha}, which is not on origin, so this build runs on this machine"
             );
             self.w.say(&line);
             return None;

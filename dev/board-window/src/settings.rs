@@ -444,13 +444,13 @@ fn runs_on_pick(ui: &mut Ui, b: &mut Board, s: &Settings, key: &str) {
             if label == "Cloud" { "cloud" } else { "mac" },
         ])
     };
-    let words = ["Mac", "Cloud"];
+    let words = ["This machine", "Cloud"];
     match lane_of(s, key).runs_on.clone() {
         Ok(place) => {
             let read = if place == RunsWhere::Cloud {
                 "Cloud"
             } else {
-                "Mac"
+                "This machine"
             };
             Controls::pick(ui, b, &id, read, &words, &[], None, run);
         }

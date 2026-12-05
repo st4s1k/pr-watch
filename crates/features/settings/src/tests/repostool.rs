@@ -444,3 +444,37 @@ fn fetch_now_answers_500_with_the_failure_and_200_when_all_fetched() {
     assert_eq!(answer["ok"], json!(true));
     assert_eq!(answer["message"], json!("fetched 1 reference repo"));
 }
+
+#[test]
+fn environments_lines_save_as_a_list_and_a_bad_line_is_refused() {
+    let state_dir = world("environments", &bare());
+    let lines = "dev | acme/deploys | shop/dev.yaml | tag: (\\S+)\n\nstage | acme/deploys | shop/stage.yaml | tag: (\\S+)";
+    let (code, answer) = press(
+        &state_dir,
+        &json!({"do": "repo.set", "repo": "acme/web", "key": "environments", "value": lines}),
+    );
+    assert_eq!(code, 200, "{answer}");
+    let kept = saved(&state_dir)["repos"][1]["environments"].clone();
+    assert_eq!(kept[0]["name"], "dev", "{kept}");
+    assert_eq!(kept[1]["file"], "shop/stage.yaml", "{kept}");
+    assert_eq!(
+        answer["view"]["repos"][1]["environments"],
+        lines.replace("\n\n", "\n"),
+        "{answer}"
+    );
+
+    let (code, answer) = press(
+        &state_dir,
+        &json!({"do": "repo.set", "repo": "acme/web", "key": "environments", "value": "dev | acme/deploys | f.yaml | tag: \\S+"}),
+    );
+    assert_eq!(code, 400, "{answer}");
+    assert!(answer.to_string().contains("line 1"), "{answer}");
+    assert_eq!(saved(&state_dir)["repos"][1]["environments"], kept);
+
+    let (code, _) = press(
+        &state_dir,
+        &json!({"do": "repo.set", "repo": "acme/web", "key": "environments", "value": ""}),
+    );
+    assert_eq!(code, 200);
+    assert!(saved(&state_dir)["repos"][1].get("environments").is_none());
+}

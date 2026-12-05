@@ -112,6 +112,10 @@ impl App {
             prw_reviews::Act::sweep_old_guard(round, a.reads(), a.writes());
         });
         registry.add_step(Place::Cards, prw_reviews::Reread::run);
+        let a = Arc::clone(adapters);
+        registry.add_step(Place::Cards, move |round| {
+            prw_cards::DeployRead::run(round, a.reads(), a.branches());
+        });
         registry.add_step(Place::Before, prw_tickets::StoryLine::write);
         let a = Arc::clone(adapters);
         registry.add_step(Place::Push, move |round| {

@@ -4,6 +4,7 @@ use std::sync::Mutex;
 
 use serde::Deserialize;
 
+use crate::environment::Environment;
 use crate::github::MergeMethod;
 use crate::settings::{hours_of, within, Repo};
 use crate::statedir::StateDir;
@@ -272,6 +273,26 @@ impl Settings {
 
     pub fn repo(&self, name: &str) -> Option<Repo> {
         self.watched().into_iter().find(|repo| repo.name == name)
+    }
+
+    pub fn environments(&self, repo: &str) -> Vec<Environment> {
+        let entry = self.0["repos"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|one| {
+                one["name"].as_str() == Some(repo)
+                    || one["repo"]
+                        .as_str()
+                        .is_some_and(|full| full == repo || full.rsplit('/').next() == Some(repo))
+            });
+        entry
+            .and_then(|one| one["environments"].as_array())
+            .into_iter()
+            .flatten()
+            .filter_map(Environment::of)
+            .filter(|one| one.problem().is_none())
+            .collect()
     }
 
     pub fn repo_called(&self, name: &str) -> Option<Repo> {

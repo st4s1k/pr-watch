@@ -1,6 +1,6 @@
 use crate::folds::Folds;
 use crate::handsteps::HandView;
-use crate::merged::{Can, MergedList, MergedRow, Which};
+use crate::merged::{Can, DeployChip, Deployed, MergedList, MergedRow, Which};
 use crate::mergedstate::MergedState;
 use eframe::egui::{
     self, text::LayoutJob, Align, CursorIcon, Layout, OpenUrl, Pos2, Rect, RichText, Role, Sense,
@@ -208,15 +208,22 @@ impl MergedView<'_> {
             } else {
                 ""
             };
+            let chips: String = row.deploys.iter().map(DeployChip::words).collect();
             WidgetInfo::labeled(
                 Role::Label,
                 true,
-                format!("{} {}{gone}", row.repo, row.meta),
+                format!("{} {}{chips}{gone}", row.repo, row.meta),
             )
         });
         ui.painter().galley(meta_rect.min, meta, t.muted);
-        if let Some(by) = &row.by {
-            said.on_hover_text(by);
+        let unread = row
+            .deploys
+            .iter()
+            .filter(|chip| chip.state == Deployed::Unknown)
+            .map(|chip| format!("{}: {}", chip.name, chip.why));
+        let hover: Vec<String> = row.by.iter().cloned().chain(unread).collect();
+        if !hover.is_empty() {
+            said.on_hover_text(hover.join("\n"));
         }
         if hot || deleting {
             let acts = Rect::from_min_max(
@@ -288,6 +295,18 @@ impl MergedView<'_> {
             0.0,
             TextFormat::simple(theme::regular(theme::BODY), t.muted),
         );
+        for chip in &row.deploys {
+            let color = match chip.state {
+                Deployed::Yes => t.green,
+                Deployed::No => t.faint,
+                Deployed::Unknown => t.muted,
+            };
+            job.append(
+                &chip.words(),
+                0.0,
+                TextFormat::simple(theme::regular(theme::BODY), color),
+            );
+        }
         if row.gone {
             job.append(
                 " \u{b7} branch deleted",

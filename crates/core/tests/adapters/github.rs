@@ -1206,4 +1206,27 @@ mod github_owner_reviews {
             ["release download v1.1.0 -R git.example.com/acme/pr-watch -p PR-Watch-v1.1.0.zip -D work --clobber"]
         );
     }
+
+    #[test]
+    fn a_conditional_read_of_a_file_asks_for_its_raw_text_and_sends_the_etag_kept() {
+        let said = "HTTP/2.0 200 OK\r\nEtag: \"f2\"\r\n\r\ntag: v7\n";
+        let s = sandbox(&json!([{"args": ["api"], "stdout": said}]));
+        let github = GhCli::find().expect("the fake gh");
+        let (etag, body) = github
+            .file_since(
+                "github.com",
+                "acme/deploys",
+                "shop/dev.yaml",
+                Some("\"f1\"".into()),
+            )
+            .expect("the file");
+        assert_eq!(
+            (etag.as_deref(), body.as_str()),
+            (Some("\"f2\""), "tag: v7\n")
+        );
+        assert_eq!(
+        seen(&s),
+        ["api repos/acme/deploys/contents/shop/dev.yaml -i -H Accept: application/vnd.github.raw -H If-None-Match: \"f1\""]
+    );
+    }
 }

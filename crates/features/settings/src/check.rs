@@ -1,4 +1,5 @@
 use prw_core::account::Account;
+use prw_core::environment::Environment;
 use prw_core::git::Git;
 use serde_json::{json, Map, Value};
 
@@ -182,6 +183,30 @@ impl Form {
         self.check("auto_merge.method", &method);
     }
 
+    fn environments(&mut self, entry: &Value, field: &str, cleaned: &mut Map<String, Value>) {
+        let listed = entry["environments"].as_array().into_iter().flatten();
+        let mut kept = Vec::new();
+        for one in listed {
+            let Some(found) = Environment::of(one) else {
+                self.errors.entry(field.to_string()).or_insert_with(|| {
+                    json!("environments: each needs a name, repo, file and pattern")
+                });
+                continue;
+            };
+            match found.problem() {
+                Some(problem) => {
+                    self.errors.entry(field.to_string()).or_insert_with(|| {
+                        json!(format!("environments: {}: {problem}", found.name))
+                    });
+                }
+                None => kept.push(found.json()),
+            }
+        }
+        if !kept.is_empty() {
+            cleaned.insert("environments".into(), Value::Array(kept));
+        }
+    }
+
     pub(crate) fn repos(&mut self, github_host: &str) -> Vec<Value> {
         let (mut found, mut names): (Vec<Value>, Vec<String>) = (Vec::new(), Vec::new());
         let me = self.clean["me"].as_str().unwrap_or("").to_string();
@@ -222,6 +247,7 @@ impl Form {
             if !check.is_empty() {
                 cleaned.insert("auto_rebase".into(), json!({"check": check}));
             }
+            self.environments(entry, &field, &mut cleaned);
             let folder = text("folder");
             if !folder.is_empty() {
                 cleaned.insert("folder".into(), json!(folder));

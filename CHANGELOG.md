@@ -11,6 +11,16 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A merged PR shows where it is deployed
+
+- **Added** Your merged PR shows one mark per environment you name on its repo. `dev ✓` means it runs the merge
+  commit or a later one. `dev ·` means an older one. `dev ?` means PR Watch could not read it.
+- **Added** Settings › Repos & rules › Details has an Environments box, one line each:
+  `name | GitOps repo | file | pattern`. The pattern has one capture, the deployed tag or commit. A repo with no
+  environments shows nothing new and makes no extra reads.
+- **Changed** Each check reads the named file once per environment while a merged PR of that repo is on the page.
+  Nothing is written to GitHub or Jira.
+
 ### Update check no longer fails with a work tree error
 
 - **Fixed** Update checks no longer fail with `fatal: this operation must be run in a work tree` after a git hook restarts `prw`. `GitCli` now clears `GIT_DIR`, `GIT_WORK_TREE`, and `GIT_INDEX_FILE` before it runs `git`.

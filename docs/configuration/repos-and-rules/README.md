@@ -23,11 +23,17 @@ it. A search that finds nothing says so. Type `owner/name` in full and press **A
     Empty: a copy pr-watch keeps in its state folder.
   - **Auto-rebase check**: a command Auto-rebase runs in the rebased branch before it pushes (`make test`); if it
     fails, nothing is pushed. Empty: none. Set only on the Mac, never from the phone.
+  - **Environments**: one a line, `name | GitOps repo | file | pattern`, where the merged PRs of that repo are deployed.
+    The pattern is a regular expression with exactly one capture: the deployed tag or commit in that file. PR Watch
+    reads each file on GitHub at every check, while a merged PR of yours of that repo is on the page, and compares
+    its merge commit with the revision. Your merged PR then reads `dev ✓` (deployed), `dev ·` (an older revision runs)
+    or `dev ?` (not readable; hover for the reason), in the order of the lines. Empty: no marks, no reads. A line
+    that does not parse is refused with its number.
   - **Stop watching <name>**: the red button under the fields. It asks nothing and takes the repo off the list at the next
     Save; **Undo** brings it back.
 
-Key `repos`, default `[]`. Each repo is `{repo, name, host?, folder?, auto_review?, auto_rebase?}`; `"auto_review": false` keeps
-it notify-only; `"auto_rebase": {"check": "make test"}` is its Auto-rebase check (Auto-rebase itself is **Auto-rebase**, one switch in
+Key `repos`, default `[]`. Each repo is `{repo, name, host?, folder?, auto_review?, auto_rebase?, environments?}`; `"auto_review": false` keeps
+it notify-only; `"environments": [{"name": "dev", "repo": "team-rocket/deploys", "file": "launch-api/dev.yaml", "pattern": "tag: *\"?([\\w.-]+)"}]` names where its merged PRs are deployed (a GitOps repo on the same host); `"auto_rebase": {"check": "make test"}` is its Auto-rebase check (Auto-rebase itself is **Auto-rebase**, one switch in
 Settings › Automation; an `"on"` there from an earlier version is ignored and dropped on the next Save). Also by hand: `me` for a repo on another host with another login. A `blocker` key (from the Stale-main
 guard pr-watch had before) is ignored and dropped on the next Save. Your login and at least one repo are required.
 

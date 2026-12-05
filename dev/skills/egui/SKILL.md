@@ -1,7 +1,6 @@
 ---
 name: egui
-description: Rust egui and eframe code, pinned to 0.37 (egui_plot 0.38), with egui_kittest tests and pictures.
-when_to_use: 'egui, eframe, egui_plot, egui_extras, egui_kittest, the board window, dev/board-window, an egui mockup, "draw it in egui", TableBuilder, Plot, Harness, snapshot pictures, an egui call that does not compile.'
+description: 'Rust egui and eframe code, pinned to 0.37 (egui_plot 0.38), with egui_kittest tests and pictures. Use for egui, eframe, egui_plot, egui_extras, egui_kittest, the board window, dev/board-window, an egui mockup, "draw it in egui", TableBuilder, Plot, Harness, snapshot pictures, or an egui call that does not compile.'
 allowed-tools: Bash(*/dev/board-window/target/release/prw-dev run egui-version*)
 metadata:
   skill-docs-version: "11"
@@ -19,7 +18,11 @@ egui, eframe, egui_extras, egui_kittest 0.37 · egui_plot 0.38 (dev/board-window
 
 The check, against every Cargo file in the repo:
 
-!`$(git rev-parse --path-format=absolute --git-common-dir)/../dev/board-window/target/release/prw-dev run egui-version`
+Run this command first.
+
+```sh
+$(git rev-parse --path-format=absolute --git-common-dir)/../dev/board-window/target/release/prw-dev run egui-version
+```
 
 On STALE you refresh it yourself, then go on with your task; it never waits for the maintainer (the maintainer,
 2026-10-29, asking that the skill update itself: "maybe not with that gate, cause you can't run it autonomously"). Read each changed

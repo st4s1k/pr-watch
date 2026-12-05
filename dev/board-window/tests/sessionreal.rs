@@ -869,56 +869,91 @@ fn with_no_key_in_the_keychain_the_antigravity_step_is_dropped_and_one_line_says
 }
 
 #[test]
-fn a_session_that_names_company_data_never_starts_on_antigravity_nor_reads_the_key() {
-    let h = home("agy-company");
-    on_the_key(&h);
+fn job_fix_retry_and_queue_add_read_their_per_source_cells() {
+    let h = home("per-source-cells");
+    order_of(&h, &ON_THE_SIGN_IN);
     let (repo, end) = (
         h.repo.display().to_string(),
         h.top.join("end.json").display().to_string(),
     );
-    fs::write(
-        h.tools.join("state/sessions.json"),
-        r#"{"":{"source":"antigravity"}}"#,
-    )
-    .unwrap();
     fs::write(h.tools.join("state/antigravity.on"), "x").unwrap();
     fs::write(h.tools.join("state/gate.json"), r#"{"mode":"whole"}"#).unwrap();
-    let ran = h.run_with(
-        &[
-            "session",
-            "build",
-            &repo,
-            &end,
-            "Fix KEY-1234 in acme-orders.",
-        ],
-        &[("GEMINI_KEYCHAIN", "gem-made-up")],
-    );
+    fs::write(
+        h.tools.join("state/sessions.json"),
+        serde_json::json!({
+            "groom": {"sources": {"antigravity-gemini-subscription": {"model": "gemini-4-neon", "effort": "high"}}},
+            "retry": {"sources": {"antigravity-gemini-subscription": {"model": "gemini-4-neon", "effort": "high"}}},
+            "queue-add": {"sources": {"antigravity-gemini-subscription": {"model": "gemini-4-neon", "effort": "low"}}},
+            "bySize": {
+                "antigravity-gemini-subscription": {
+                    "build": {"M": {"model": "gemini-4-neon", "effort": "medium"}}
+                }
+            }
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let ok_agy = r#"#!/bin/sh
+model=""
+effort=""
+last=""
+for word; do
+  [ "$last" = "--model" ] && model=$word
+  [ "$last" = "--effort" ] && effort=$word
+  last=$word
+done
+printf '%s %s\n' "$model" "$effort" > "$OUT/agy"
+echo '{"event":"init","conversation_id":"c-ok"}'
+echo '{"event":"result","result":{"response":"READY - ok","usage":{"total_tokens":10}}}'
+"#;
+    program(&h.top.join("bin/agy"), ok_agy);
+    let ran = h.run(&["session", "groom", &repo, &end, "Groom the queue."]);
     assert!(
         ran.status.success(),
         "{}{}",
         String::from_utf8_lossy(&ran.stderr),
         h.log()
     );
-    assert_eq!(
-        (h.out("agy"), h.out("security")),
-        (String::new(), String::new())
-    );
-    assert!(
-        h.out("args").contains("Fix KEY-1234 in acme-orders."),
-        "{}",
-        h.out("args")
-    );
-    let ran = h.run_with(
-        &["session", "build", &repo, &end, "Rename a helper."],
-        &[("GEMINI_KEYCHAIN", "gem-made-up")],
-    );
+    assert_eq!(h.out("agy").trim(), "gemini-4-neon high");
+    let ran = h.run(&[
+        "session",
+        "fix",
+        &repo,
+        &end,
+        "Fix the build.",
+        "--size",
+        "M",
+    ]);
     assert!(
         ran.status.success(),
         "{}{}",
         String::from_utf8_lossy(&ran.stderr),
         h.log()
     );
-    assert!(h.out("agy").contains("gemini-4-neon"), "{}", h.out("agy"));
+    assert_eq!(h.out("agy").trim(), "gemini-4-neon medium");
+    let ran = h.run(&[
+        "session",
+        "build",
+        &repo,
+        &end,
+        "Retry the build.",
+        "--retry",
+    ]);
+    assert!(
+        ran.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&ran.stderr),
+        h.log()
+    );
+    assert_eq!(h.out("agy").trim(), "gemini-4-neon high");
+    let ran = h.run(&["session", "queue-add", &repo, &end, "Check overlap."]);
+    assert!(
+        ran.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&ran.stderr),
+        h.log()
+    );
+    assert_eq!(h.out("agy").trim(), "gemini-4-neon low");
 }
 
 #[test]

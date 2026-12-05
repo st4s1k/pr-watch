@@ -27,6 +27,17 @@ pub const JOBS: [(&str, &str, &str); 7] = [
     ("triage", "Errors triage", "plan"),
     ("finder", "Refactor finder", "plan"),
 ];
+pub const JOB_SETTINGS: [(&str, &str, &str); 9] = [
+    ("groom", "Groom", "plan"),
+    ("dig", "Dig", "plan"),
+    ("docsweep", "Docs sweep, release", "build"),
+    ("docsfull", "Docs sweep, full", "build"),
+    ("doctor", "Doctors", "plan"),
+    ("triage", "Errors triage", "plan"),
+    ("finder", "Refactor finder", "plan"),
+    ("retry", "Retry", "build"),
+    ("queue-add", "Queue proposal", "plan"),
+];
 pub const TIMERS: [(&str, &str); 3] = [
     ("release", "Release cut"),
     ("tests", "Full suite"),
@@ -303,6 +314,40 @@ pub struct JobSet {
     pub model: Known,
     pub effort: Known,
     pub source: Result<Source, String>,
+    #[serde(default)]
+    pub cells: BTreeMap<String, Stage>,
+}
+
+impl JobSet {
+    pub fn cell(&self, word: &str) -> (String, String) {
+        let Some(stage) = self.cells.get(word) else {
+            return (
+                self.model.as_deref().unwrap_or("").to_string(),
+                self.effort.as_deref().unwrap_or("").to_string(),
+            );
+        };
+        (
+            stage.model.as_deref().unwrap_or("").to_string(),
+            stage.effort.as_deref().unwrap_or("").to_string(),
+        )
+    }
+
+    pub fn cells(&self) -> Vec<(Step, SessionSettings)> {
+        Step::ALL
+            .iter()
+            .map(|step| {
+                let (model, effort) = self.cell(step.word());
+                (
+                    *step,
+                    SessionSettings {
+                        model,
+                        effort,
+                        flows: String::new(),
+                    },
+                )
+            })
+            .collect()
+    }
 }
 
 impl Default for LaneSet {
@@ -499,7 +544,7 @@ impl Default for Settings {
                 .iter()
                 .map(|(key, id)| ((*key).to_string(), lane(&empty, id)))
                 .collect(),
-            jobs: JOBS
+            jobs: JOB_SETTINGS
                 .iter()
                 .map(|(key, ..)| ((*key).to_string(), job(&empty, key)))
                 .collect(),
@@ -803,42 +848,81 @@ pub fn move_tables(state: &Path, equal: &[EqualPair]) {
 
 pub(crate) fn job(all: &Map<String, Value>, key: &str) -> JobSet {
     const FABLE_HIGH: (&str, &str) = ("fable", "high");
+    let sizes = by_size(all);
     let app = lane(&record(all.get("app").or_else(|| all.get(""))), "app");
-    let stage_name = JOBS
+    let stage_name = JOB_SETTINGS
         .iter()
         .find(|(k, ..)| *k == key)
         .map_or("plan", |(.., s)| *s);
     let (stage_model, stage_effort) =
-        app.resolved(&by_size(all), Step::Subscription.word(), stage_name, "M");
+        app.resolved(&sizes, Step::Subscription.word(), stage_name, "M");
     let (default_model, default_effort) = match key {
         "groom" | "finder" => FABLE_HIGH,
-        "dig" => ("opus", "high"),
+        "dig" | "retry" => ("opus", "high"),
+        "queue-add" => ("sonnet", "low"),
         _ => (stage_model.as_str(), stage_effort.as_str()),
     };
     let got = record(all.get(key));
-    let src = if field(&got, "source").is_some() {
+    let src = if JOBS.iter().any(|(k, ..)| *k == key) && field(&got, "source").is_some() {
         source(&got, key).map_err(|why| why.to_string())
     } else {
         Ok(Source::Order)
     };
+    let model = known(
+        &got,
+        "model",
+        &format!("{key} model"),
+        model_ok,
+        default_model,
+    )
+    .map_err(|why| why.to_string());
+    let effort = known(
+        &got,
+        "effort",
+        &format!("{key} effort"),
+        |e| JOB_EFFORTS.contains(&e),
+        default_effort,
+    )
+    .map_err(|why| why.to_string());
+    let saved_sources = record(got.get("sources"));
+    let claude_model = model.as_deref().unwrap_or(default_model);
+    let claude_effort = effort.as_deref().unwrap_or(default_effort);
+    let cells = Step::ALL
+        .iter()
+        .map(|step| {
+            let word = step.word();
+            let (def_m, def_e) = if is_gemini(word) {
+                sizes.cell(word, stage_name, "M")
+            } else {
+                (claude_model.to_string(), claude_effort.to_string())
+            };
+            let cell = record(saved_sources.get(word));
+            let read = Stage {
+                model: known(
+                    &cell,
+                    "model",
+                    &format!("{key} {word} model"),
+                    model_ok,
+                    &def_m,
+                )
+                .map_err(|why| why.to_string()),
+                effort: known(
+                    &cell,
+                    "effort",
+                    &format!("{key} {word} effort"),
+                    |e| JOB_EFFORTS.contains(&e),
+                    &def_e,
+                )
+                .map_err(|why| why.to_string()),
+            };
+            (word.to_string(), read)
+        })
+        .collect();
     JobSet {
-        model: known(
-            &got,
-            "model",
-            &format!("{key} model"),
-            model_ok,
-            default_model,
-        )
-        .map_err(|why| why.to_string()),
-        effort: known(
-            &got,
-            "effort",
-            &format!("{key} effort"),
-            |e| JOB_EFFORTS.contains(&e),
-            default_effort,
-        )
-        .map_err(|why| why.to_string()),
+        model,
+        effort,
         source: src,
+        cells,
     }
 }
 
@@ -863,12 +947,17 @@ fn sessions_json(
             .iter()
             .map(|(key, _)| ((*key).to_string(), lane.clone()))
             .collect();
+        let bad_cells = Step::ALL
+            .iter()
+            .map(|step| (step.word().to_string(), stage.clone()))
+            .collect();
         let bad_job = JobSet {
             model: Err(why.clone()),
             effort: Err(why.clone()),
             source: Err(why.clone()),
+            cells: bad_cells,
         };
-        let jobs = JOBS
+        let jobs = JOB_SETTINGS
             .iter()
             .map(|(key, ..)| ((*key).to_string(), bad_job.clone()))
             .collect();
@@ -884,7 +973,7 @@ fn sessions_json(
                 let got = record(all.get(*id).or_else(|| all.get(*key)));
                 ((*key).to_string(), lane(&got, id))
             });
-            let jobs = JOBS
+            let jobs = JOB_SETTINGS
                 .iter()
                 .map(|(key, ..)| ((*key).to_string(), job(&all, key)));
             (lanes.collect(), jobs.collect(), by_size(&all))
@@ -1020,6 +1109,13 @@ impl Settings {
                     .filter_map(|k| k.as_ref().err()),
             );
             bad.extend(j.source.as_ref().err());
+            for cell in j.cells.values() {
+                bad.extend(
+                    [&cell.model, &cell.effort]
+                        .into_iter()
+                        .filter_map(|k| k.as_ref().err()),
+                );
+            }
         }
         let sizes = self
             .by_size

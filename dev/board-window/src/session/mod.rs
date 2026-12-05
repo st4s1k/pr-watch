@@ -6,7 +6,6 @@ pub mod clock;
 pub mod cloud;
 pub mod cloudstart;
 pub mod cmd;
-pub mod company;
 pub mod config;
 pub mod end;
 pub mod ends;
@@ -37,7 +36,7 @@ pub use texts::{Texts, BACKGROUND_PROMPT, NO_WAKEUPS, SCREEN_RULE, WORKFLOWS_NOT
 
 use crate::reader::agy::Keys;
 use crate::reader::cloudcompare::Compare;
-use crate::reader::settings::JOBS;
+use crate::reader::settings::{JOBS, JOB_SETTINGS};
 use crate::reader::sources::{Pool, Step};
 use agy::{Agy, AGY_GOES_ON};
 use chain::{Chain, ChainSources};
@@ -97,11 +96,9 @@ impl<'a> Session<'a> {
         } else {
             Self::stage_of(label)
         };
-        let own_settings = opts.settings.is_some();
-        let s = match (opts.retry, opts.settings.take()) {
-            (true, _) => Settings::retry(),
-            (false, Some(own)) => own,
-            (false, None) => self.config.settings(stage, &opts.size),
+        let s = match opts.settings.take() {
+            Some(own) => own,
+            None => self.config.settings(stage, &opts.size),
         };
         let ran_of = |model: &str, effort: &str| {
             format!(
@@ -158,31 +155,22 @@ impl<'a> Session<'a> {
         let mut on_agy;
         let mut in_cloud;
         let mut out_till = 0;
-        let (order, pick, masters, excluded) = (
+        let (order, pick, masters) = (
             self.sources.order(stage),
             self.sources.pick(stage),
             self.sources.masters(),
-            self.sources.excluded(),
         );
-        let cells: Vec<(Step, Settings)> = if own_settings || opts.retry {
-            vec![]
-        } else {
-            order
-                .iter()
-                .filter_map(|step| {
-                    Some((*step, self.sources.settings_of(step, stage, &opts.size)?))
-                })
-                .collect()
-        };
+        let cells: Vec<(Step, Settings)> = order
+            .iter()
+            .filter_map(|step| Some((*step, self.sources.settings_of(step, stage, &opts.size)?)))
+            .collect();
         let mut src = ChainSources {
             order: &order,
             cat: &listed,
-            excluded: &excluded,
             cells: &cells,
-            company: self.sessions.company(task),
             keys: Keys::ALL,
         };
-        if masters.agy && !src.company {
+        if masters.agy {
             for step in Chain::api_agy(&src, pick) {
                 let held = self.sources.agy_key(&step);
                 match step {
@@ -203,28 +191,16 @@ impl<'a> Session<'a> {
                 ));
             }
         }
-        for skipped in Chain::skipped_excluded(&src, pick, masters, &base_set, label) {
-            let mapped = Chain::step_level(&skipped, &base_set, stage, &src);
-            let what = if mapped.model.is_empty() {
-                skipped.label().to_string()
-            } else {
-                format!("{} {}", skipped.label(), mapped.model)
-            };
-            self.state.say(&format!(
-                "  {label} session: skipped {what}, it is excluded"
-            ));
-        }
         let steps = Chain::of(&src, pick, masters, &base_set, label);
         let mut walk = Walk {
             late: Chain::credit_after_subscription(&src, pick, masters, &base_set, label),
             urgent: false,
         };
         if steps.is_empty() {
-            self.state.say(&format!(
-                "  {label} session: no step left to run, every step is excluded"
-            ));
+            self.state
+                .say(&format!("  {label} session: no step left to run"));
             return End {
-                result: format!("FAILED {label} · no step left to run, every step is excluded"),
+                result: format!("FAILED {label} · no step left to run"),
                 limit_wait: LimitWait::none(),
                 ..End::default()
             };
@@ -607,10 +583,6 @@ impl<'a> Session<'a> {
         let Some(cloud) = opts.cloud.take() else {
             return Ok(false);
         };
-        if self.sessions.company(&cloud.task) {
-            self.state.say("  build session: runs on this machine, the prompt names a company or the config is unread");
-            return Ok(false);
-        }
         let item = opts.item.as_str();
         match Cloud::run(
             self.clock,
@@ -650,7 +622,7 @@ impl<'a> Session<'a> {
 
     pub fn stage_of(label: &str) -> &str {
         match label {
-            job if JOBS.iter().any(|(key, ..)| *key == job) => job,
+            job if JOB_SETTINGS.iter().any(|(key, ..)| *key == job) => job,
             "plan" => "plan",
             "review" => "review",
             _ => "build",

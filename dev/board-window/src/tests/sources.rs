@@ -204,31 +204,6 @@ fn a_step_whose_pool_agy_does_not_list_is_never_on_antigravity() {
 }
 
 #[test]
-fn on_agy_respects_excluded_api_and_antigravity_models() {
-    let mut s = Settings {
-        antigravity_on: true,
-        api_credit: true,
-        ..Settings::default()
-    };
-    with_orders(&mut s, &[Step::Api, GEMINI, Step::Subscription]);
-    s.orders
-        .excluded
-        .insert("api".into(), vec!["opus".into(), "sonnet".into()]);
-    assert!(
-        Sources::off_subscription(&s, "bugs"),
-        "opus and sonnet are excluded on the credit: both stages land on Antigravity"
-    );
-    s.api_credit = false;
-    s.orders
-        .excluded
-        .insert("antigravity".into(), vec!["gemini-4-neon".into()]);
-    assert!(
-        !Sources::off_subscription(&s, "bugs"),
-        "Antigravity excludes Neon: both stages fall to the subscription"
-    );
-}
-
-#[test]
 fn the_antigravity_row_says_which_sources_rest_one_line_each_and_why() {
     let ahead = Timestamp::now().as_second() + 3600;
     let mut s = Settings {

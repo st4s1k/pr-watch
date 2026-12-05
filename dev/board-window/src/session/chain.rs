@@ -4,18 +4,15 @@ use super::pool::KeyRest;
 use super::Settings;
 use crate::cmds::switches::Switches;
 use crate::reader::agy::{AgyCatalog, Keys};
-use crate::reader::settings::{Source, JOBS};
-use crate::reader::sources::{Orders, Pool, Step, Way, NEON};
+use crate::reader::settings::{Source, JOB_SETTINGS};
+use crate::reader::sources::{Pool, Step, Way};
 use jiff::Timestamp;
-use std::collections::BTreeMap;
 use std::path::Path;
 
 pub struct ChainSources<'a> {
     pub order: &'a [Step],
     pub cat: &'a AgyCatalog,
-    pub excluded: &'a BTreeMap<String, Vec<String>>,
     pub cells: &'a [(Step, Settings)],
-    pub company: bool,
     pub keys: Keys,
 }
 
@@ -48,48 +45,16 @@ impl Chain {
             .unwrap_or(base)
     }
 
-    pub fn step_level(step: &Step, base: &Settings, stage: &str, src: &ChainSources) -> Settings {
+    pub fn step_level(step: &Step, base: &Settings, _stage: &str, src: &ChainSources) -> Settings {
         let cell = Self::cell(*step, base, src);
-        let with_flows = |model: String| Settings {
+        let model = match step {
+            Step::Agy(Pool::Claude, _) => Self::agy_claude(&cell.model, src.cat),
+            _ => cell.model.clone(),
+        };
+        Settings {
             model,
             effort: cell.effort.clone(),
             flows: base.flows.clone(),
-        };
-        match step {
-            Step::Agy(Pool::Claude, _) => {
-                let from = if Agy::is_gemini(&cell.model) {
-                    Self::claude_model(stage)
-                } else {
-                    &cell.model
-                };
-                with_flows(Self::agy_claude(from, src.cat))
-            }
-            Step::Agy(Pool::Gemini, _) => with_flows(if Agy::is_gemini(&cell.model) {
-                cell.model.clone()
-            } else {
-                NEON.to_string()
-            }),
-            _ if Agy::is_gemini(&cell.model) => with_flows(Self::claude_model(stage).to_string()),
-            _ => with_flows(cell.model.clone()),
-        }
-    }
-
-    fn step_excluded(step: Step, base: &Settings, label: &str, src: &ChainSources) -> bool {
-        match step {
-            Step::Api | Step::Subscription => {
-                let mapped = Self::step_level(&step, base, label, src);
-                let claude = mapped.model.as_str();
-                let alias = if claude.is_empty() { "default" } else { claude };
-                let canon = Self::canonical_model(alias);
-                src.excluded.get(step.source()).is_some_and(|list| {
-                    list.iter()
-                        .any(|m| m == alias || Self::canonical_model(m) == canon)
-                })
-            }
-            Step::Agy(..) => {
-                let level = Self::step_level(&step, base, label, src);
-                Orders::excluded_for(src.excluded, "antigravity", &level.model)
-            }
         }
     }
 
@@ -138,21 +103,10 @@ impl Chain {
             Source::Antigravity => keep(|s| matches!(s, Step::Agy(..)), Step::Subscription),
             Source::Subscription => vec![],
         };
-        let own = Step::Agy(Pool::Gemini, Way::Subscription);
-        if matches!(label, "docsweep" | "docsfull" | "triage")
-            && Agy::is_gemini(&base.model)
-            && matches!(pick, Source::Order | Source::Antigravity)
-        {
-            steps.retain(|step| *step != own);
-            steps.insert(0, own);
-        }
         steps.retain(|step| match step {
             Step::Api => masters.api,
             Step::Agy(..) => {
-                masters.agy
-                    && src.keys.holds(step)
-                    && !src.company
-                    && Self::listed(*step, base, label, src)
+                masters.agy && src.keys.holds(step) && Self::listed(*step, base, label, src)
             }
             Step::Subscription => true,
         });
@@ -181,22 +135,7 @@ impl Chain {
         base: &Settings,
         label: &str,
     ) -> Vec<Step> {
-        let mut steps = Self::candidates(src, pick, masters, base, label);
-        steps.retain(|step| !Self::step_excluded(*step, base, label, src));
-        steps
-    }
-
-    pub fn skipped_excluded(
-        src: &ChainSources,
-        pick: Source,
-        masters: Masters,
-        base: &Settings,
-        label: &str,
-    ) -> Vec<Step> {
         Self::candidates(src, pick, masters, base, label)
-            .into_iter()
-            .filter(|step| Self::step_excluded(*step, base, label, src))
-            .collect()
     }
 
     pub fn skipped_unlisted(
@@ -206,29 +145,23 @@ impl Chain {
         base: &Settings,
         label: &str,
     ) -> Vec<(Step, String)> {
-        if !masters.agy || src.company || !matches!(pick, Source::Order | Source::Antigravity) {
+        if !masters.agy || !matches!(pick, Source::Order | Source::Antigravity) {
             return vec![];
         }
         let mut out = vec![];
         let mut seen = vec![];
-        let mut check = |step: Step| {
-            if seen.contains(&step) {
-                return;
-            }
-            seen.push(step);
-            if matches!(step, Step::Agy(..))
-                && src.keys.holds(&step)
-                && !Self::listed(step, base, label, src)
-            {
-                let model = Self::step_level(&step, base, label, src).model;
-                out.push((step, model));
-            }
-        };
         for step in src.order {
-            check(*step);
-        }
-        if matches!(label, "docsweep" | "docsfull" | "triage") && Agy::is_gemini(&base.model) {
-            check(Step::Agy(Pool::Gemini, Way::Subscription));
+            if seen.contains(step) {
+                continue;
+            }
+            seen.push(*step);
+            if matches!(step, Step::Agy(..))
+                && src.keys.holds(step)
+                && !Self::listed(*step, base, label, src)
+            {
+                let model = Self::step_level(step, base, label, src).model;
+                out.push((*step, model));
+            }
         }
         out
     }
@@ -265,21 +198,13 @@ impl Chain {
     pub fn stage(key: &str) -> &'static str {
         match key {
             "plan" | "review" => "plan",
-            job if JOBS
+            job if JOB_SETTINGS
                 .iter()
                 .any(|(k, _, stage)| *k == job && *stage == "plan") =>
             {
                 "plan"
             }
             _ => "build",
-        }
-    }
-
-    pub fn claude_model(key: &str) -> &'static str {
-        if Self::stage(key) == "plan" {
-            "opus"
-        } else {
-            "sonnet"
         }
     }
 }

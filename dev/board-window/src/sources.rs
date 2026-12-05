@@ -82,15 +82,15 @@ impl Sources {
 
     fn stage_settings(s: &Settings, key: &str, stage: &str) -> Base {
         if JOBS.iter().any(|(k, ..)| *k == key) {
-            let row = match s.jobs.get(key) {
-                Some(j) => crate::session::Settings {
-                    model: j.model.as_deref().unwrap_or("").to_string(),
-                    effort: j.effort.as_deref().unwrap_or("").to_string(),
-                    flows: String::new(),
-                },
-                None => crate::session::Settings::default(),
+            let Some(j) = s.jobs.get(key) else {
+                return (crate::session::Settings::default(), vec![]);
             };
-            return (row, vec![]);
+            let cells = j.cells();
+            let row = cells
+                .iter()
+                .find_map(|(step, cell)| (*step == Step::Subscription).then(|| cell.clone()))
+                .unwrap_or_default();
+            return (row, cells);
         }
         let Some(lane) = s.lanes.get(key) else {
             return (crate::session::Settings::default(), vec![]);
@@ -152,9 +152,7 @@ impl Sources {
         let src = ChainSources {
             order: orders,
             cat: &s.agy,
-            excluded: &s.orders.excluded,
             cells: &base.1,
-            company: false,
             keys: s.agy.keys,
         };
         let steps = Chain::of(&src, pick, masters, &base.0, label);

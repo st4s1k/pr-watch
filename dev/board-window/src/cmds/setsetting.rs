@@ -4,9 +4,10 @@ use crate::error::Error;
 use crate::reader::agy;
 use crate::reader::settings::{
     by_size, by_size_defaults, cell_model, job, lane, model_ok, review_model, sizes_json, LaneSet,
-    RunsWhere, Source, Stage, JOBS, JOB_EFFORTS, LANES, SIZE_EFFORTS,
+    RunsWhere, Source, Stage, JOBS, JOB_EFFORTS, JOB_SETTINGS, LANES, SIZE_EFFORTS,
 };
 use crate::reader::sources::Step;
+use crate::session::agy::Agy;
 use crate::session::chain::Chain;
 use serde_json::{json, Map, Value};
 use std::path::Path;
@@ -28,7 +29,8 @@ const MAX_DAYS: i64 = 365;
 pub const USAGE: &str = "usage: set-setting <runner|bugs|testfix|tools|refactor> \
 <plan.model|plan.effort|build.model|build.effort|workflows|source|runs_on> [value] | \
 <runner|bugs|testfix|tools|refactor> workers <1 or more> | \
-<groom|docsweep|docsfull|doctor|triage> <model|effort|source> <value> | \
+<groom|dig|docsweep|docsfull|doctor|triage|finder> <model|effort|source> <value> | \
+<groom|dig|docsweep|docsfull|doctor|triage|finder|retry|queue-add> <source word> <model|effort> <value> | \
 keep-logs-days <7 to 365> | \
 by-size <api|antigravity-claude-subscription|antigravity-gemini-subscription|subscription|antigravity-claude-api|antigravity-gemini-api> \
 <plan|build|review> <S|M|L|XL> <model|effort> <value> | auto-update <on|off>";
@@ -334,6 +336,74 @@ impl SetSetting {
         })
     }
 
+    fn job_source_part(
+        tools: &Path,
+        key: &str,
+        word: &str,
+        part: &str,
+        value: &str,
+    ) -> Result<Option<(String, String, String)>, Error> {
+        let Some(step) = Step::ALL.into_iter().find(|step| step.word() == word) else {
+            return Err(Error::Refused(format!("{key} {word}: unknown source")));
+        };
+        let ok = match part {
+            "model" => model_ok(value),
+            "effort" => JOB_EFFORTS.contains(&value),
+            _ => false,
+        };
+        if !ok {
+            return Err(Self::wrong());
+        }
+        if part == "model" {
+            let listed = match step {
+                Step::Agy(..) => {
+                    let state = DevHome::of(tools).join("state");
+                    let cat = agy::cached(
+                        std::fs::read_to_string(state.join(agy::FILE))
+                            .ok()
+                            .as_deref(),
+                    );
+                    Chain::offers(&step, value, &cat)
+                }
+                _ => !Agy::is_gemini(value),
+            };
+            if !listed {
+                return Err(Error::Refused(format!(
+                    "{key} {word} model \"{value}\": {} does not list this model",
+                    step.label()
+                )));
+            }
+        }
+        Self::edit(tools, |all| {
+            let current = job(all, key);
+            let (was_m, was_e) = current.cell(word);
+            let was = if part == "model" {
+                was_m.clone()
+            } else {
+                was_e.clone()
+            };
+            let mut now = all
+                .get(key)
+                .and_then(Value::as_object)
+                .cloned()
+                .unwrap_or_default();
+            let mut sources = now
+                .get("sources")
+                .and_then(Value::as_object)
+                .cloned()
+                .unwrap_or_default();
+            let mut cell = json!({
+                "model": was_m,
+                "effort": was_e,
+            });
+            cell[part] = json!(value);
+            sources.insert(word.into(), cell);
+            now.insert("sources".into(), Value::Object(sources));
+            all.insert(key.into(), Value::Object(now));
+            Some((format!("{key} {word} {part}"), was, value.into()))
+        })
+    }
+
     pub fn run(tools: &Path, args: &[String], board: bool) -> Result<String, Error> {
         let at = |i: usize| args.get(i).map(String::as_str);
         let said = match at(0).unwrap_or("") {
@@ -347,8 +417,18 @@ impl SetSetting {
                 at(4).unwrap_or(""),
                 at(5).unwrap_or(""),
             )?,
-            job if JOBS.iter().any(|(k, ..)| *k == job) => {
-                Self::job_part(tools, job, at(1).unwrap_or(""), at(2).unwrap_or(""))?
+            job if JOB_SETTINGS.iter().any(|(k, ..)| *k == job) => {
+                if let Some(value) = at(3) {
+                    Self::job_source_part(
+                        tools,
+                        job,
+                        at(1).unwrap_or(""),
+                        at(2).unwrap_or(""),
+                        value,
+                    )?
+                } else {
+                    Self::job_part(tools, job, at(1).unwrap_or(""), at(2).unwrap_or(""))?
+                }
             }
             runner => Self::lane_part(tools, runner, at(1).unwrap_or(""), at(2))?,
         };

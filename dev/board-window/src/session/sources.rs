@@ -1,14 +1,10 @@
 use super::masters::Masters;
 use super::settings::Settings;
 use crate::reader::settings::Source;
-use crate::reader::sources::{Orders, Step};
-use std::collections::BTreeMap;
+use crate::reader::sources::Step;
 
 pub trait SessionSources {
     fn order(&self, stage: &str) -> Vec<Step>;
-    fn excluded(&self) -> BTreeMap<String, Vec<String>> {
-        Orders::default_excluded()
-    }
     fn settings_of(&self, _step: &Step, _stage: &str, _size: &str) -> Option<Settings> {
         None
     }

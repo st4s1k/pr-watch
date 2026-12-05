@@ -5,7 +5,7 @@ use crate::queue::checks::Checks;
 use crate::queue::text::text_of;
 use crate::queue::Queue;
 use crate::session::cmd::SessionCmd;
-use crate::session::{Opts, Settings};
+use crate::session::Opts;
 use lazy_regex::regex;
 use regex::Regex;
 use std::fs;
@@ -118,18 +118,12 @@ impl ProposeWorld for Real<'_> {
 
     fn session(&mut self, prompt: &str) -> String {
         let mut over = Opts::second_look();
-        let settings = Settings {
-            model: "sonnet".into(),
-            effort: "low".into(),
-            flows: String::new(),
-        };
         let end = SessionCmd::start(
             &self.q.tools,
             &self.q.branch.repo,
             prompt,
             "queue-add",
             Opts {
-                settings: Some(settings),
                 over: Some(&mut over),
                 ..Opts::default()
             },

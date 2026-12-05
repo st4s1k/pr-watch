@@ -234,6 +234,7 @@ impl Board {
                     self.picks.retain(|k, _| {
                         k == "chart"
                             || k == crate::settings::BY_SIZE_SOURCE
+                            || k == crate::jobset::JOBS_SOURCE
                             || (draft_spend && matches!(k.as_str(), "spend until" | "spend at"))
                     });
                 }

@@ -1,28 +1,19 @@
 use crate::controls::{sized, Controls};
 use crate::icons::Icon;
-use crate::reader::agy::Keys;
-use crate::reader::settings::{by_size_defaults, Settings, Source, JOBS};
-use crate::reader::sources::{Pool, Step, NEON};
+use crate::reader::settings::Settings;
+use crate::reader::sources::Step;
 use crate::run::cmd;
-use crate::runners::RUNNERS;
-use crate::session::chain::{Chain, ChainSources};
-use crate::session::masters::Masters;
-use crate::settings::{head_name, model, model_key, models_for, row_name};
+use crate::settings::head_name;
 use crate::sources::Sources;
 use crate::tables::{head_cell, inset, Table, HEAD_HIGH};
-use crate::theme::{self, regular, semibold, BODY, CONTROL_HIGH, TEXT, TEXT2, TEXT3};
+use crate::theme::{self, regular, semibold, BODY, CONTROL_HIGH, TEXT2, TEXT3};
 use crate::widths::Widths;
 use crate::Board;
 use eframe::egui::{Label, RichText, Ui};
 use egui_extras::Column;
-use num_traits::ToPrimitive;
-use std::ops::Range;
 
-const SOURCES: [&str; 3] = ["Claude API credit", "Antigravity", "Claude subscription"];
-const WORDS: [&str; 3] = ["api", "antigravity", "subscription"];
 const STEP_WIDE: f32 = 34.0;
 const ICON_GAP: f32 = 4.0;
-const EXCLUDE_PAD: f32 = 4.0;
 const ACTIONS_WIDE: f32 = CONTROL_HIGH * 3.0 + ICON_GAP * 2.0;
 const TABLE_GAP: f32 = 10.0;
 const FOOT_GAP: f32 = 4.0;
@@ -30,17 +21,9 @@ const CHEVRON_WIDE: f32 = 20.0;
 
 struct Cols {
     source: f32,
-    exclude: f32,
 }
 
 pub struct OrdersTable;
-
-#[derive(Clone, Copy)]
-struct SourceRow<'a> {
-    word: &'a str,
-    excluded: &'a [String],
-    choices: &'a [String],
-}
 
 impl OrdersTable {
     fn labels() -> [&'static str; 6] {
@@ -64,15 +47,6 @@ impl OrdersTable {
             Self::table(ui, b, "plan", &cols, s);
             ui.add_space(TABLE_GAP);
             Self::table(ui, b, "build", &cols, s);
-            let skips = Self::skip_lines(s);
-            if !skips.is_empty() {
-                ui.add_space(FOOT_GAP);
-                for line in skips {
-                    ui.add(Label::new(RichText::new(line).color(TEXT3)).wrap());
-                }
-            }
-            ui.add_space(TABLE_GAP);
-            Self::excluded_table(ui, b, s, &cols);
         });
         ui.add_space(FOOT_GAP);
         ui.horizontal_wrapped(|ui| {
@@ -94,319 +68,9 @@ impl OrdersTable {
         let text = |w: &str| Widths::text(ui.ctx(), w, regular(BODY)) + pad;
         let source = Self::labels()
             .iter()
-            .chain(&SOURCES)
             .map(|w| text(w))
             .fold(text("Source"), f32::max);
-        Cols {
-            source,
-            exclude: text("Exclude"),
-        }
-    }
-
-    fn excluded_label(s: &Settings, source: &str, model_id: &str) -> String {
-        if source == "antigravity" {
-            s.agy.name_of(model_id).unwrap_or(model_id).to_string()
-        } else {
-            model(s, model_id)
-        }
-    }
-
-    fn skip_line(
-        s: &Settings,
-        owner: &str,
-        source_name: &str,
-        source_key: &str,
-        model_id: &str,
-    ) -> String {
-        format!(
-            "{owner}: {source_name} {} is skipped, it is excluded",
-            Self::excluded_label(s, source_key, model_id)
-        )
-    }
-
-    fn skip_orders(s: &Settings, out: &mut Vec<String>) {
-        for (title, steps) in [("Plan", &s.orders.plan), ("Build", &s.orders.build)] {
-            for step in steps {
-                if matches!(step, Step::Agy(Pool::Gemini, _))
-                    && s.orders.is_excluded("antigravity", NEON)
-                {
-                    Self::push_unique(
-                        out,
-                        format!("{title}: {} is skipped, it is excluded", step.label()),
-                    );
-                }
-            }
-        }
-    }
-
-    fn skip_row(
-        s: &Settings,
-        owner: &str,
-        stage: &str,
-        pick: Source,
-        base: (
-            &crate::session::Settings,
-            &[(Step, crate::session::Settings)],
-        ),
-        label: &str,
-        out: &mut Vec<String>,
-    ) {
-        let (row, cells) = base;
-        let masters = Masters {
-            api: true,
-            agy: true,
-        };
-        let src = ChainSources {
-            order: s.orders.of(stage),
-            cat: &s.agy,
-            excluded: &s.orders.excluded,
-            cells,
-            company: false,
-            keys: Keys::ALL,
-        };
-        let claude_id = |source: &str, claude: &str| {
-            let alias = if claude.is_empty() { "default" } else { claude };
-            if s.orders.is_excluded(source, alias) {
-                alias.to_string()
-            } else if let Some(f) =
-                Chain::claude_alias(claude).filter(|f| s.orders.is_excluded(source, f))
-            {
-                f.to_string()
-            } else {
-                let canon = Chain::claude_alias(alias).unwrap_or(alias);
-                s.orders
-                    .excluded_of(source)
-                    .iter()
-                    .find(|m| Chain::claude_alias(m).unwrap_or(m.as_str()) == canon)
-                    .cloned()
-                    .unwrap_or_else(|| alias.to_string())
-            }
-        };
-        for step in Chain::skipped_excluded(&src, pick, masters, row, label) {
-            let mapped = Chain::step_level(&step, row, label, &src);
-            let line = match &step {
-                Step::Api => Self::skip_line(
-                    s,
-                    owner,
-                    "Claude API credit",
-                    "api",
-                    &claude_id("api", &mapped.model),
-                ),
-                Step::Subscription => Self::skip_line(
-                    s,
-                    owner,
-                    "Claude subscription",
-                    "subscription",
-                    &claude_id("subscription", &mapped.model),
-                ),
-                Step::Agy(..) => {
-                    Self::skip_line(s, owner, step.label(), "antigravity", &mapped.model)
-                }
-            };
-            Self::push_unique(out, line);
-        }
-    }
-
-    fn skip_jobs(s: &Settings, out: &mut Vec<String>) {
-        for (key, name, _) in JOBS {
-            let Some(j) = s.jobs.get(key) else { continue };
-            let (Ok(source), Ok(m)) = (&j.source, &j.model) else {
-                continue;
-            };
-            let row = crate::session::Settings {
-                model: m.clone(),
-                effort: j.effort.as_deref().unwrap_or("").to_string(),
-                flows: String::new(),
-            };
-            Self::skip_row(s, name, Chain::stage(key), *source, (&row, &[]), key, out);
-        }
-    }
-
-    fn skip_runners(s: &Settings, out: &mut Vec<String>) {
-        for (key, lane_name) in &RUNNERS {
-            let Some(lane) = s.lanes.get(*key) else {
-                continue;
-            };
-            let Ok(source) = &lane.source else { continue };
-            for (stage_name, stage) in [("plan", &lane.plan), ("build", &lane.build)] {
-                if stage.model.is_err() {
-                    continue;
-                }
-                let owner = format!("{lane_name} {stage_name}");
-                for default in by_size_defaults(stage_name) {
-                    let size = default.size;
-                    let cells = lane.cells(&s.by_size, stage_name, size);
-                    let row = cells
-                        .iter()
-                        .find_map(|(step, cell)| {
-                            (*step == Step::Subscription).then(|| cell.clone())
-                        })
-                        .unwrap_or_default();
-                    Self::skip_row(
-                        s,
-                        &owner,
-                        stage_name,
-                        *source,
-                        (&row, &cells),
-                        stage_name,
-                        out,
-                    );
-                }
-            }
-        }
-    }
-
-    fn push_unique(out: &mut Vec<String>, line: String) {
-        if !out.contains(&line) {
-            out.push(line);
-        }
-    }
-
-    fn skip_lines(s: &Settings) -> Vec<String> {
-        let mut lines = vec![];
-        Self::skip_orders(s, &mut lines);
-        Self::skip_jobs(s, &mut lines);
-        Self::skip_runners(s, &mut lines);
-        lines
-    }
-
-    fn wrap_ranges(widths: &[f32], gap: f32, room: f32) -> Vec<Range<usize>> {
-        let mut lines = vec![];
-        let mut start = 0;
-        let mut used = 0.0_f32;
-        for (i, &w) in widths.iter().enumerate() {
-            let need = if used == 0.0 { w } else { used + gap + w };
-            if used > 0.0 && need > room {
-                lines.push(start..i);
-                start = i;
-                used = w;
-            } else {
-                used = need;
-            }
-        }
-        lines.push(start..widths.len());
-        lines
-    }
-
-    fn draw_excluded_line(
-        ui: &mut Ui,
-        b: &mut Board,
-        s: &Settings,
-        source: &SourceRow,
-        cols: &Cols,
-        range: Range<usize>,
-    ) {
-        let SourceRow {
-            word,
-            excluded,
-            choices,
-        } = *source;
-        ui.spacing_mut().item_spacing.x = ICON_GAP;
-        for idx in range {
-            if let Some(m) = excluded.get(idx) {
-                let label = Self::excluded_label(s, word, m);
-                ui.label(RichText::new(&label).color(TEXT));
-                Controls::quiet(
-                    ui,
-                    b,
-                    Icon::Close,
-                    &format!("Remove {label}"),
-                    word,
-                    true,
-                    cmd(&["set-order", "exclude", word, "remove", m]),
-                );
-            } else {
-                let name = format!("Exclude {word}");
-                let picked = ui
-                    .add_enabled_ui(!choices.is_empty(), |ui| {
-                        sized(ui, cols.exclude, |ui| {
-                            Controls::dropdown(ui, &name, "Exclude", choices, &[])
-                        })
-                    })
-                    .inner;
-                if let Some(o) = picked {
-                    let value = if word == "antigravity" {
-                        s.agy.value_of(&o).unwrap_or(&o).to_string()
-                    } else {
-                        model_key(s, &o)
-                    };
-                    b.press(
-                        format!("{name}: {o}"),
-                        cmd(&["set-order", "exclude", word, "add", &value]),
-                    );
-                }
-            }
-        }
-    }
-
-    fn excluded_table(ui: &mut Ui, b: &mut Board, s: &Settings, cols: &Cols) {
-        let models_wide = (ui.available_width() - cols.source - theme::GAP.x).max(cols.exclude);
-        let ctx = ui.ctx().clone();
-        Table::striped(ui, "excluded")
-            .column(Column::exact(cols.source))
-            .column(Column::remainder().clip(true))
-            .header(HEAD_HIGH, |mut h| {
-                h.col(|ui| {
-                    head_cell(ui);
-                    ui.label(RichText::new("Excluded").font(semibold(BODY)).color(TEXT2));
-                });
-                h.col(|ui| head_name(ui, "Models", false));
-            })
-            .body(|mut body| {
-                for (source_name, word) in SOURCES.iter().zip(WORDS) {
-                    let excluded = s.orders.excluded_of(word);
-                    let choices = if word == "antigravity" {
-                        s.agy.names_without(excluded)
-                    } else {
-                        models_for(s, word)
-                    };
-                    let mut widths: Vec<f32> = excluded
-                        .iter()
-                        .map(|m| {
-                            Widths::text(&ctx, &Self::excluded_label(s, word, m), regular(BODY))
-                                + ICON_GAP
-                                + CONTROL_HIGH
-                                + EXCLUDE_PAD
-                        })
-                        .collect();
-                    widths.push(cols.exclude);
-                    let source = SourceRow {
-                        word,
-                        excluded,
-                        choices: &choices,
-                    };
-                    let lines = Self::wrap_ranges(&widths, ICON_GAP, models_wide);
-                    let count = |n: usize| n.to_f32().unwrap_or_default();
-                    let row_high = count(lines.len()) * CONTROL_HIGH
-                        + count(lines.len().saturating_sub(1)) * theme::GAP.y;
-                    body.row(row_high, |mut row| {
-                        row.col(|ui| {
-                            ui.label(row_name(source_name));
-                        });
-                        row.col(|ui| {
-                            if lines.len() == 1 {
-                                Self::draw_excluded_line(ui, b, s, &source, cols, lines[0].clone());
-                            } else {
-                                ui.vertical(|ui| {
-                                    ui.spacing_mut().item_spacing.y = theme::GAP.y;
-                                    for range in &lines {
-                                        ui.horizontal(|ui| {
-                                            Self::draw_excluded_line(
-                                                ui,
-                                                b,
-                                                s,
-                                                &source,
-                                                cols,
-                                                range.clone(),
-                                            );
-                                        });
-                                    }
-                                });
-                            }
-                        });
-                    });
-                }
-            });
+        Cols { source }
     }
 
     fn table(ui: &mut Ui, b: &mut Board, stage: &str, cols: &Cols, s: &Settings) {

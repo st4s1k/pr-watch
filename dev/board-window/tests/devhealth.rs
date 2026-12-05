@@ -1,7 +1,7 @@
 use jiff::civil::date;
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp, Zoned};
-use prw_dev::control::health::{Facts, Problem};
+use prw_dev::control::health::{AgyTelemetry, Facts, Problem};
 use prw_dev::control::holds::Holds;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -82,6 +82,7 @@ fn world() -> Facts {
         free_gb: 100.0,
         parked: vec![],
         clone_behind: false,
+        agy_telemetry: AgyTelemetry::Off,
     }
 }
 fn without(mut f: Facts, name: &str) -> Facts {
@@ -720,4 +721,34 @@ fn two_clone_lines_give_one_row() {
         ..world()
     };
     assert_eq!(f.left_for_you().len(), 1);
+}
+
+#[test]
+fn agy_telemetry_not_off_is_a_maintainer_problem() {
+    let mut f = world();
+    assert_eq!(lines(Facts::agy_telemetry, &f), none());
+    f.agy_telemetry = AgyTelemetry::NotOff;
+    let found = f.agy_telemetry();
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].owner, "maintainer");
+    assert!(
+        found[0].what.contains("telemetryEnabled"),
+        "{}",
+        found[0].what
+    );
+    assert!(f.problems().iter().any(|p| p.rule == "telemetry"));
+
+    let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("devhealth-agy-telemetry-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let agy = dir.join(".gemini/antigravity-cli");
+    std::fs::create_dir_all(&agy).unwrap();
+    assert_eq!(AgyTelemetry::read(&dir), AgyTelemetry::NotOff);
+    std::fs::write(agy.join("settings.json"), r#"{"telemetryEnabled": true}"#).unwrap();
+    assert_eq!(AgyTelemetry::read(&dir), AgyTelemetry::NotOff);
+    std::fs::write(agy.join("settings.json"), "{}").unwrap();
+    assert_eq!(AgyTelemetry::read(&dir), AgyTelemetry::NotOff);
+    std::fs::write(agy.join("settings.json"), r#"{"telemetryEnabled": false}"#).unwrap();
+    assert_eq!(AgyTelemetry::read(&dir), AgyTelemetry::Off);
+    let _ = std::fs::remove_dir_all(&dir);
 }

@@ -219,11 +219,11 @@ fn a_lane_is_off_the_gate_when_the_first_source_that_runs_is_not_the_subscriptio
 }
 
 #[test]
-fn review_source_follows_the_plan_order_and_its_exclusions() {
-    let t = tools("review-source-excluded");
+fn review_source_follows_the_plan_order() {
+    let t = tools("review-source");
     let state = t.join("state");
     fs::write(state.join("antigravity.on"), "x").unwrap();
-    let neon = json!({"plan": ["antigravity gemini-4-neon", "subscription"], "build": ["antigravity gemini-4-neon", "subscription"], "excluded": {}});
+    let neon = json!({"plan": ["antigravity gemini-4-neon", "subscription"], "build": ["antigravity gemini-4-neon", "subscription"]});
     fs::write(state.join("sources.json"), neon.to_string()).unwrap();
     let sessions = json!({
         "tools": {"plan": {"model": "sonnet"}, "build": {"model": "sonnet"}},
@@ -235,14 +235,6 @@ fn review_source_follows_the_plan_order_and_its_exclusions() {
         "antigravity"
     );
     assert!(SettingsLine::lane_off_subscription(&t, "tools"));
-    let excluded = json!({"plan": ["antigravity gemini-4-neon", "subscription"], "build": ["antigravity gemini-4-neon", "subscription"], "excluded": {"antigravity": ["gemini-4-neon"]}});
-    fs::write(state.join("sources.json"), excluded.to_string()).unwrap();
-    assert_eq!(
-        SettingsLine::at(&t, &words(&["tools", "--stage", "review", "--source"])),
-        "subscription"
-    );
-    assert!(!SettingsLine::lane_off_subscription(&t, "tools"));
-    fs::write(state.join("sources.json"), neon.to_string()).unwrap();
     for size in ["M", "L"] {
         assert_eq!(
             SettingsLine::at(
@@ -745,4 +737,79 @@ fn a_pinned_lane_model_pins_the_four_claude_sources_and_not_the_gemini_ones() {
         "the lane's pin never reaches the review"
     );
     assert_eq!(line("review", GEMINI_SUB.word()), "gemini-4-neon xhigh off");
+}
+
+#[test]
+fn a_job_retry_and_queue_proposal_read_per_source_cells_with_defaults() {
+    let empty = Value::Null;
+    assert_eq!(said(&["--job", "retry"], &empty), "opus high off");
+    assert_eq!(said(&["--job", "queue-add"], &empty), "sonnet low off");
+    assert_eq!(
+        said(&["--job", "groom", "--table", GEMINI_SUB.word()], &empty),
+        "gemini-4-neon medium off"
+    );
+    assert_eq!(
+        said(&["--job", "docsweep", "--table", GEMINI_API.word()], &empty),
+        "gemini-4-neon low off"
+    );
+    assert_eq!(
+        said(&["--job", "retry", "--table", GEMINI_SUB.word()], &empty),
+        "gemini-4-neon medium off"
+    );
+    assert_eq!(
+        said(
+            &["--job", "queue-add", "--table", GEMINI_SUB.word()],
+            &empty
+        ),
+        "gemini-4-neon medium off"
+    );
+    let saved = json!({
+        "groom": {
+            "model": "opus",
+            "effort": "medium",
+            "sources": {
+                "antigravity-gemini-subscription": {"model": "gemini-4-neon", "effort": "high"}
+            }
+        },
+        "retry": {
+            "sources": {
+                "subscription": {"model": "sonnet", "effort": "medium"},
+                "antigravity-gemini-subscription": {"model": "gemini-4-neon", "effort": "xhigh"}
+            }
+        },
+        "queue-add": {
+            "sources": {
+                "subscription": {"model": "haiku", "effort": "low"}
+            }
+        }
+    });
+    assert_eq!(
+        said(
+            &["--job", "groom", "--table", Step::Subscription.word()],
+            &saved
+        ),
+        "opus medium off"
+    );
+    assert_eq!(
+        said(&["--job", "groom", "--table", GEMINI_SUB.word()], &saved),
+        "gemini-4-neon high off"
+    );
+    assert_eq!(
+        said(
+            &["--job", "retry", "--table", Step::Subscription.word()],
+            &saved
+        ),
+        "sonnet medium off"
+    );
+    assert_eq!(
+        said(&["--job", "retry", "--table", GEMINI_SUB.word()], &saved),
+        "gemini-4-neon xhigh off"
+    );
+    assert_eq!(
+        said(
+            &["--job", "queue-add", "--table", Step::Subscription.word()],
+            &saved
+        ),
+        "haiku low off"
+    );
 }

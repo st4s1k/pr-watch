@@ -6,9 +6,6 @@ pub trait Sessions {
     fn agy_signed_in(&self, _answer: &str) -> bool {
         false
     }
-    fn company(&self, _text: &str) -> bool {
-        false
-    }
     fn agy_note(&self) -> String;
     fn agy_guard_dir(&self, answer: &str) -> String;
     fn agy_guard_drop(&self, dir: &str);

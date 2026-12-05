@@ -4,7 +4,7 @@ use prw_dev::reader::sources::{Pool, Step, Way};
 use prw_dev::session::cloud::{CloudTask, BLOCKER};
 use prw_dev::session::{End, Opts};
 use serde_json::Value;
-use sessionkit::{answered, run_session, world, Fake, HoldFlags, ItemFlags};
+use sessionkit::{answered, run_session, world, Fake, HoldFlags};
 
 const READY: &str = "READY abc1234 build\n";
 const STARTED: &str =
@@ -103,29 +103,6 @@ fn a_cloud_lane_whose_order_picks_the_api_credit_runs_the_local_session() {
     assert_eq!(end.result, "READY abc1234 build");
     assert_eq!(w.cloud_tasks.len(), 0);
     assert_eq!(bins(&w), ["api"]);
-}
-
-#[test]
-fn a_prompt_that_names_a_company_runs_on_the_mac_and_says_why() {
-    let mut w = Fake {
-        item: ItemFlags {
-            company: true,
-            ..ItemFlags::default()
-        },
-        ..mac_only()
-    };
-    let end = run(&mut w);
-    assert_eq!(end.result, "READY abc1234 build");
-    assert_eq!(w.cloud_tasks.len(), 0);
-    assert_eq!(bins(&w), ["claude"]);
-    assert!(
-        said(
-            &w,
-            "build session: runs on this machine, the prompt names a company or the config is unread"
-        ),
-        "{:?}",
-        w.said
-    );
 }
 
 #[test]

@@ -4,7 +4,6 @@ use prw_dev::reader::sources::{
     default_equal, first_start, through_equal, Orders, Pool, Step, Way,
 };
 use serde_json::{json, Value};
-use std::collections::BTreeMap;
 
 const SIX: [&str; 6] = [
     "antigravity-claude-subscription",
@@ -105,7 +104,7 @@ fn a_saved_old_order_moves_to_the_six_once_and_a_custom_new_one_stays() {
     assert_eq!(saved["order_version"], 2);
     assert_eq!(saved["plan"], json!(SIX));
     assert_eq!(saved["build"], json!(SIX));
-    assert_eq!(saved["excluded"], json!({"api": ["haiku"]}));
+    assert!(saved.get("excluded").is_none());
     let (orders, why) = Orders::read(&state);
     assert_eq!((orders.plan, orders.build, why), (six(), six(), None));
     let again = std::fs::read_to_string(state.join("sources.json")).unwrap();
@@ -191,13 +190,6 @@ fn a_missing_file_gives_the_defaults() {
         Orders::read(&t.path().join("state")),
         (Orders::defaults(), None)
     );
-    assert_eq!(
-        Orders::defaults().excluded_of("antigravity"),
-        ["gemini-4-hydrogen"]
-    );
-    assert!(!Orders::defaults().is_excluded("antigravity", "gemini-4-argon"));
-    assert!(Orders::defaults().is_excluded("antigravity", "gemini-4-hydrogen"));
-    assert!(!Orders::defaults().is_excluded("antigravity", "gemini-4-neon"));
     let defaults = default_equal();
     let pairs: Vec<(&str, &str, &str, &str)> = defaults
         .iter()
@@ -242,18 +234,6 @@ fn a_bad_file_gives_the_defaults_and_its_reason() {
     );
     let why = Orders::read(&t.path().join("state")).1.unwrap();
     assert!(why.contains("plan step \"banana\" is not a step"), "{why}");
-    for bad in [
-        r#"{"plan":["api"],"build":[],"excluded":[]}"#,
-        r#"{"plan":["api"],"build":[],"excluded":{"moon":["a"]}}"#,
-        r#"{"plan":["api"],"build":[],"excluded":{"api":"sonnet"}}"#,
-        r#"{"plan":["api"],"build":[],"excluded":{"api":["bad model"]}}"#,
-        r#"{"plan":["api"],"build":[],"excluded":{"api":[""]}}"#,
-    ] {
-        t.file("state/sources.json", bad);
-        let (orders, why) = Orders::read(&t.path().join("state"));
-        assert_eq!(orders, Orders::defaults(), "{bad}");
-        assert!(why.is_some(), "expected error for {bad}");
-    }
 }
 
 #[test]
@@ -261,13 +241,6 @@ fn written_orders_read_back() {
     let t = Tools::new("src-back");
     let state = t.path().join("state");
     std::fs::create_dir_all(&state).unwrap();
-    let excluded = BTreeMap::from([
-        (
-            "antigravity".to_string(),
-            vec!["gemini-4-argon".to_string()],
-        ),
-        ("api".to_string(), vec!["haiku".to_string()]),
-    ]);
     let own = Orders {
         plan: vec![Step::Subscription],
         build: vec![
@@ -275,7 +248,6 @@ fn written_orders_read_back() {
             Step::Agy(Pool::Gemini, Way::Api),
             Step::Api,
         ],
-        excluded,
     };
     own.write(&state).unwrap();
     let text: Value =
@@ -286,25 +258,23 @@ fn written_orders_read_back() {
         json!({
             "plan": ["subscription"],
             "order_version": 2,
-            "build": ["antigravity-gemini-subscription", "antigravity-gemini-api", "api"],
-            "excluded": {"antigravity": ["gemini-4-argon"], "api": ["haiku"]}
+            "build": ["antigravity-gemini-subscription", "antigravity-gemini-api", "api"]
         })
     );
     assert_eq!(Orders::read(&state), (own, None));
     t.file(
         "state/sources.json",
-        r#"{"plan":["api"],"build":["subscription"]}"#,
+        r#"{"plan":["api"],"build":["subscription"],"excluded":{"antigravity":["gemini-4-argon"]}}"#,
     );
-    let (seeded, why) = Orders::read(&state);
+    let (ignored, why) = Orders::read(&state);
     assert_eq!(why, None);
-    assert_eq!(seeded.excluded, Orders::default_excluded());
-    t.file(
-        "state/sources.json",
-        r#"{"plan":["api"],"build":["subscription"],"excluded":{}}"#,
-    );
-    let (empty, why) = Orders::read(&state);
-    assert_eq!(why, None);
-    assert!(empty.excluded.is_empty());
+    assert_eq!(ignored.plan, [Step::Api]);
+    assert_eq!(ignored.build, [Step::Subscription]);
+    ignored.write(&state).unwrap();
+    let rewritten: Value =
+        serde_json::from_str(&std::fs::read_to_string(state.join("sources.json")).unwrap())
+            .unwrap();
+    assert!(rewritten.get("excluded").is_none());
 }
 
 #[test]

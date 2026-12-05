@@ -213,7 +213,7 @@ impl ChatWords<'_> {
             Read::Job { repo, id, file } => github(repo).job(id, file),
             Read::Session { id, last } => self.history(id, last),
             Read::Card(target) => {
-                CardText::of(&CardSources::of(state_dir)).text(target, clock::now())
+                CardText::of(&CardSources::of(state_dir, adapters)).text(target, clock::now())
             }
         }
     }

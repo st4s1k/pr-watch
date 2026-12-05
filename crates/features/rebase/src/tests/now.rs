@@ -57,6 +57,10 @@ fn the_word_with_ask_says_what_a_rebase_would_do() {
     world.pr("orders#168", Pr::InReview, above);
     world.worktree();
     let mut mocks = Mocks::default();
+    mocks
+        .git
+        .expect_default_branch()
+        .returning(|_| "main".into());
     mocks.git.expect_rebasing().returning(|_| false);
     mocks.git.expect_fetch().returning(|_, _| Ok(()));
     mocks
@@ -191,6 +195,10 @@ fn a_failed_list_of_merged_prs_is_named_not_called_not_behind_main() {
 fn rebase_now_on_real_leftover_files_refuses_at_its_question_and_its_press_and_moves_nothing() {
     let mut world = behind("leftovers", Pr::YourCall, true);
     let mut mocks = Mocks::default();
+    mocks
+        .git
+        .expect_default_branch()
+        .returning(|_| "main".into());
     mocks.git.expect_rebasing().returning(|_| false);
     mocks.git.expect_head().returning(|_| Ok("theirs".into()));
     mocks
@@ -206,4 +214,129 @@ fn rebase_now_on_real_leftover_files_refuses_at_its_question_and_its_press_and_m
     }
     assert_eq!(world.state(KEY), Pr::YourCall);
     assert_eq!(world.moved_by_you("rebase_again"), 0);
+}
+
+#[test]
+fn a_rebase_stopped_in_the_folder_is_run_again_by_the_press_never_read_as_unsaved_changes() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+
+    let mut world = behind("stopped-press", Pr::BehindMain, true);
+    let mut mocks = Mocks::default();
+    let rebasing = Arc::new(AtomicBool::new(true));
+    let seen = Arc::clone(&rebasing);
+    let on_abort = Arc::clone(&rebasing);
+    let on_clash = Arc::clone(&rebasing);
+    mocks
+        .git
+        .expect_rebasing()
+        .returning(move |_| seen.load(Ordering::SeqCst));
+    mocks
+        .git
+        .expect_rebase_abort()
+        .times(1)
+        .returning(move |_| {
+            on_abort.store(false, Ordering::SeqCst);
+            Ok(())
+        });
+    mocks
+        .git
+        .expect_default_branch()
+        .returning(|_| "main".into());
+    mocks.git.expect_fetch().returning(|_, _| Ok(()));
+    mocks.git.expect_has_commit().returning(|_, _| true);
+    mocks.git.expect_head().returning(|_| Ok("old".into()));
+    mocks.git.expect_resolve().returning(|_, name| match name {
+        UPSTREAM => Some("mainsha".into()),
+        _ => Some("old".into()),
+    });
+    mocks.signed_in("me");
+    mocks
+        .reads
+        .expect_commits()
+        .returning(|_, _| Ok(vec![("me".into(), "me@example.test".into())]));
+    mocks
+        .git
+        .expect_is_ancestor()
+        .returning(|_, old, new| old == "parent" && new == "old");
+    mocks
+        .git
+        .expect_merge_base()
+        .returning(|_, _, _| Ok("parent".into()));
+    mocks
+        .git
+        .expect_rebase_onto()
+        .times(1)
+        .returning(move |_, _, _| {
+            on_clash.store(true, Ordering::SeqCst);
+            Err(prw_core::git::Failed::Said("conflict".into()))
+        });
+    mocks
+        .git
+        .expect_files()
+        .withf(|_, which| *which == Files::Unmerged)
+        .returning(|_, _| Ok(vec!["b.txt".into()]));
+    mocks
+        .sessions
+        .expect_start()
+        .times(1)
+        .returning(|_, _, _, _| Ok(()));
+    mocks.sessions.expect_list().returning(Vec::new);
+    mocks.git.expect_push_leased().never();
+
+    let (ok, done) = press(&mut world, &mocks, &[KEY], false);
+
+    assert!(ok, "{done}");
+    assert!(!message(&done).contains("Unsaved changes"), "{done}");
+    assert_eq!(world.state(KEY), Pr::ConflictsWithMain);
+    assert_eq!(world.sessions(), 1);
+}
+
+#[test]
+fn a_press_refused_in_conflicts_with_main_names_who_holds_the_pr() {
+    let mut world = behind("conflicts-holder", Pr::ConflictsWithMain, true);
+    let folder = world.worktree().display().to_string();
+    let mut mocks = Mocks::default();
+    mocks
+        .git
+        .expect_default_branch()
+        .returning(|_| "main".into());
+    mocks.git.expect_rebasing().returning(|_| false);
+    mocks.git.expect_fetch().returning(|_, _| Ok(()));
+    mocks.git.expect_has_commit().returning(|_, _| true);
+    mocks.git.expect_head().returning(|_| Ok("old".into()));
+    mocks.git.expect_resolve().returning(|_, name| match name {
+        UPSTREAM => Some("mainsha".into()),
+        _ => Some("old".into()),
+    });
+    mocks
+        .branches
+        .expect_merged_into()
+        .returning(|_, _| Ok(Vec::new()));
+    mocks.sessions.expect_list().returning(Vec::new);
+
+    let refusal = "orders #167: its card is Conflicts with main, so no rebase can start now: ";
+    let (ok, got) = press(&mut world, &mocks, &[KEY], false);
+    assert!(!ok, "{got}");
+    assert_eq!(
+        message(&got),
+        format!("{refusal}no conflict session runs, Solve starts one")
+    );
+
+    world.session(&folder);
+    let mut mocks = Mocks::default();
+    mocks
+        .git
+        .expect_default_branch()
+        .returning(|_| "main".into());
+    mocks.git.expect_rebasing().returning(|_| false);
+    mocks
+        .sessions
+        .expect_info()
+        .returning(|_| Ok(json!({"alive": true})));
+    mocks.sessions.expect_list().returning(Vec::new);
+
+    let (ok, got) = press(&mut world, &mocks, &[KEY], false);
+    assert!(!ok, "{got}");
+    assert_eq!(message(&got), format!("{refusal}fix167 holds it"));
 }

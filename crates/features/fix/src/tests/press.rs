@@ -129,3 +129,56 @@ fn the_throw_away_button_leaves_a_clean_checkout_at_the_head() {
     );
     assert_eq!(world.sessions(), []);
 }
+
+#[test]
+fn the_keep_button_moves_the_changes_onto_the_head_and_starts_a_fix_session_there() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+
+    let mut world = dirty("keep-starts");
+    world.found("f1");
+    world.auto_fix();
+    let moved = Arc::new(AtomicBool::new(false));
+    let seen = Arc::clone(&moved);
+    let mut mocks = Mocks::default();
+    mocks.git.expect_fetch().returning(|_, _| Ok(()));
+    mocks.git.expect_has_commit().returning(|_, _| true);
+    mocks.git.expect_rebasing().returning(|_| false);
+    mocks
+        .git
+        .expect_resolve()
+        .returning(|_, _| Some("head".into()));
+    mocks.git.expect_head().returning(move |_| {
+        Ok(if seen.load(Ordering::SeqCst) {
+            "head"
+        } else {
+            "old"
+        }
+        .into())
+    });
+    mocks.git.expect_stash().times(1).returning(|_| Ok(()));
+    mocks
+        .git
+        .expect_detach()
+        .withf(|_, head| head == "head")
+        .times(1)
+        .returning(move |_, _| {
+            moved.store(true, Ordering::SeqCst);
+            Ok(())
+        });
+    mocks.git.expect_stash_pop().times(1).returning(|_| Ok(()));
+    mocks.git.expect_add_all().times(1).returning(|_| Ok(()));
+    mocks
+        .sessions
+        .expect_start()
+        .times(1)
+        .returning(|_, _, _, _| Ok(()));
+    mocks.sessions.expect_list().returning(Vec::new);
+
+    let (done, line) = pressed_row(&mut world, &mocks, Tell::Keep);
+
+    assert!(done, "{line}");
+    let sessions = world.sessions();
+    assert_eq!(sessions.len(), 1);
+    assert_eq!(sessions[0].kind, prw_core::session::Kind::Fix);
+}

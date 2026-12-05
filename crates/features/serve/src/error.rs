@@ -42,7 +42,5 @@ pub enum Uninstall {
 #[derive(Debug, thiserror::Error)]
 pub enum Restart {
     #[error("{0}")]
-    NoOwnPlace(std::io::Error),
-    #[error("{0}")]
     NotStarted(std::io::Error),
 }

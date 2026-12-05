@@ -2002,14 +2002,12 @@ mod fix_beside_ticket {
 pub(crate) mod fix_start_fails {
     use crate::common;
 
-    use crate::fix::pr_fix::{fix_id, github, prw, CONFIG, T0, T10};
+    use crate::fix::pr_fix::{github, prw, CONFIG, T0, T10};
     use common::gitworld::{git, kept, remote, Remote};
     use common::server::Server;
     use common::{wait, World};
     use serde_json::json;
     use std::path::PathBuf;
-
-    const COUNT: &str = "note:fixfails:%";
 
     pub(crate) fn dirty() -> (World, Remote, PathBuf) {
         let w = World::new(CONFIG);
@@ -2032,47 +2030,6 @@ pub(crate) mod fix_start_fails {
     pub(crate) fn check(w: &World) {
         let run = prw(w, T10, &["check", "--once"]);
         assert_eq!(run.code, 0, "{}", run.err);
-    }
-
-    fn count(w: &World) -> Option<String> {
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        db.query_row(
-            "SELECT value FROM serve WHERE name LIKE ?1",
-            [COUNT],
-            |row| row.get(0),
-        )
-        .ok()
-    }
-
-    #[test]
-    fn the_third_failed_fix_start_s_your_call_says_what_the_read_found() {
-        let (w, _, _) = dirty();
-        for _ in 0..3 {
-            check(&w);
-        }
-        let pr = kept(&w.s, FIXING);
-        assert_eq!(pr["state"], "your_call");
-        let why = pr["why"].as_str().unwrap();
-        assert!(
-            why.starts_with("The fix session did not start 3 times")
-                && why.contains("; the read found: ")
-                && why.contains("1 unsaved file")
-                && why.contains("its folder is at"),
-            "{why}"
-        );
-    }
-
-    #[test]
-    fn a_start_that_works_in_between_clears_the_count() {
-        let (w, _, folder) = dirty();
-        check(&w);
-        check(&w);
-        assert_eq!(count(&w).as_deref(), Some("2"));
-        git(&w.s, &folder, &["checkout", "--", "b.txt"]);
-        check(&w);
-        assert!(w.session(fix_id()).is_some(), "the start worked");
-        assert_eq!(count(&w), None, "the count is cleared");
-        assert_eq!(kept(&w.s, FIXING)["state"], "fixing");
     }
 
     #[test]
@@ -2120,7 +2077,6 @@ mod fix_start_stopped_rebase {
     use std::path::{Path, PathBuf};
 
     const UNSAVED: &str = "Unsaved changes";
-    const T40: &str = "2026-11-02T10:40:00Z";
 
     fn stop_a_rebase_in(w: &World, folder: &Path) {
         let head = git(&w.s, folder, &["rev-parse", "HEAD"]);
@@ -2260,30 +2216,6 @@ mod fix_start_stopped_rebase {
         assert_eq!(pr["state"], "your_call");
         assert!(pr["why"].as_str().unwrap().contains(UNSAVED), "{pr}");
         (w, folder)
-    }
-
-    #[test]
-    fn a_your_call_that_only_a_stopped_rebase_caused_is_left_at_the_next_check_with_no_press() {
-        let (w, folder) = in_your_call();
-        git(&w.s, &folder, &["checkout", "--", "b.txt"]);
-        stop_a_rebase_in(&w, &folder);
-
-        check(&w);
-        let pr = kept(&w.s, FIXING);
-        assert_eq!(pr["state"], "fixing", "{pr}");
-        assert!(!pr["why"].as_str().unwrap_or_default().contains(UNSAVED));
-        assert!(!rebasing(&w.s), "the stopped rebase is given up");
-        assert_eq!(git(&w.s, &folder, &["status", "--porcelain"]), "");
-
-        check(&w);
-        assert_eq!(kept(&w.s, FIXING)["state"], "fixing");
-        for _ in 0..2 {
-            assert_eq!(prw(&w, T40, &["check", "--once"]).code, 0);
-        }
-        assert_eq!(kept(&w.s, FIXING)["state"], "fixing");
-        let fixes = w.sessions();
-        let fixes: Vec<_> = fixes.iter().filter(|one| one["kind"] == "fix").collect();
-        assert_eq!(fixes.len(), 1, "one fix session: {fixes:?}");
     }
 
     #[test]

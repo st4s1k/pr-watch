@@ -1575,3 +1575,59 @@ fn a_replay_that_waits_for_a_source_goes_to_the_fix_session() {
         w.steps.iter().filter(|s| *s == "let go").count()
     );
 }
+
+fn devboard_of(files: &[&str]) -> bool {
+    let files: Vec<String> = files.iter().map(ToString::to_string).collect();
+    Checks::of(&files).devboard
+}
+
+#[test]
+fn a_change_the_devboard_uses_makes_the_check_build_and_test_it() {
+    assert!(devboard_of(&["dev/board-window/src/markdown.rs"]));
+    assert!(devboard_of(&["dev/board-window/Cargo.toml"]));
+    assert!(devboard_of(&["crates/features/chat/src/api.rs"]));
+    assert!(devboard_of(&["crates/ui/src/lib.rs"]));
+    assert!(devboard_of(&["crates/features/errors/Cargo.toml"]));
+}
+
+#[test]
+fn a_change_the_devboard_does_not_use_leaves_its_tests_out() {
+    assert!(!devboard_of(&["crates/features/jira/src/lib.rs"]));
+    assert!(!devboard_of(&[
+        "dev/ticketboard/crates/ticketboard/src/y.rs"
+    ]));
+    assert!(!devboard_of(&["dev/scripts/x.sh"]));
+}
+
+#[test]
+fn the_devboard_tests_run_after_the_other_steps() {
+    let dir = temp("devboardtest");
+    let (cargo, log, calls) = (
+        dir.join("cargo"),
+        dir.join("sessions/cargo-abc1234.log"),
+        dir.join("calls.txt"),
+    );
+    program(&cargo, "#!/bin/sh\necho \"$*\" >> \"$CALLS\"\necho ok\n");
+    std::env::set_var("CALLS", &calls);
+    let bad = Cargo {
+        root: &dir,
+        log: &log,
+        program: &cargo,
+    }
+    .run(
+        &Checks {
+            devboard: true,
+            ..Default::default()
+        },
+        &mut |run| run(),
+        &mut |_| {},
+    );
+    assert_eq!(bad, Vec::<String>::new());
+    assert_eq!(
+        fs::read_to_string(&calls)
+            .unwrap()
+            .lines()
+            .collect::<Vec<_>>(),
+        ["nextest run --no-fail-fast --manifest-path dev/board-window/Cargo.toml"]
+    );
+}

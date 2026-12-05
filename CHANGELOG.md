@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Update check no longer fails with a work tree error
+
+- **Fixed** Update checks no longer fail with `fatal: this operation must be run in a work tree` after a git hook restarts `prw`. `GitCli` now clears `GIT_DIR`, `GIT_WORK_TREE`, and `GIT_INDEX_FILE` before it runs `git`.
+
 ### Named fields replace same-type tuples
 
 - **Changed** Nothing changes for you. 23 type aliases of same-type tuples became structs with named fields. A swap of two

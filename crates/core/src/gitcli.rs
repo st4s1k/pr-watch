@@ -20,6 +20,8 @@ const REBASE_STATES: [&str; 2] = ["rebase-merge", "rebase-apply"];
 
 const NO_EDITOR: (&str, &str) = ("GIT_EDITOR", "true");
 
+const CLEAR_ENV: [&str; 3] = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"];
+
 const FETCH: [&str; 6] = [
     "fetch",
     "--quiet",
@@ -67,25 +69,31 @@ impl GitCli {
         Ok(GitCli { program })
     }
 
+    fn command(&self, dir: &Path, args: &[&str]) -> Command {
+        let mut command = Command::new(&self.program);
+        command
+            .args(args)
+            .current_dir(dir)
+            .env("GIT_TERMINAL_PROMPT", "0");
+        for name in CLEAR_ENV {
+            command.env_remove(name);
+        }
+        command
+    }
+
     fn run(&self, dir: &Path, args: &[&str]) -> Result<String, Failed> {
         self.run_env(dir, args, &[])
     }
 
     fn run_env(&self, dir: &Path, args: &[&str], env: &[(&str, &str)]) -> Result<String, Failed> {
-        let mut command = Command::new(&self.program);
-        command
-            .args(args)
-            .current_dir(dir)
-            .envs(env.iter().copied())
-            .env("GIT_TERMINAL_PROMPT", "0");
+        let mut command = self.command(dir, args);
+        command.envs(env.iter().copied());
         crate::process::run(command, "git", LIMIT).map(|reply| reply.out.trim().to_string())
     }
 
     fn read(&self, dir: &Path, args: &[&str], also: &[i32]) -> Result<(i32, String), Failed> {
-        let out = Command::new(&self.program)
-            .args(args)
-            .current_dir(dir)
-            .env("GIT_TERMINAL_PROMPT", "0")
+        let out = self
+            .command(dir, args)
             .output()
             .map_err(|why| Failed::Said(format!("git cannot run: {why}")))?;
         let code = out.status.code().unwrap_or(-1);
@@ -332,10 +340,8 @@ impl Git for GitCli {
     }
 
     fn save(&self, dir: &Path, rev: &str, path: &str, file: &Path) -> Result<(), Failed> {
-        let out = Command::new(&self.program)
-            .args(["show", &format!("{rev}:{path}")])
-            .current_dir(dir)
-            .env("GIT_TERMINAL_PROMPT", "0")
+        let out = self
+            .command(dir, &["show", &format!("{rev}:{path}")])
             .output()
             .map_err(|why| Failed::Said(format!("git cannot run: {why}")))?;
         if !out.status.success() {
@@ -447,10 +453,8 @@ impl Git for GitCli {
     }
 
     fn merges(&self, dir: &Path, base: &str, head: &str) -> Result<bool, GitError> {
-        let out = Command::new(&self.program)
-            .args(["merge-tree", "--write-tree", "--quiet", base, head])
-            .current_dir(dir)
-            .env("GIT_TERMINAL_PROMPT", "0")
+        let out = self
+            .command(dir, &["merge-tree", "--write-tree", "--quiet", base, head])
             .output()
             .map_err(GitError::GitNotRun)?;
         match out.status.code() {

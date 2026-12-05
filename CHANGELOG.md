@@ -9,29 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### My PRs gets the rounded tree and taller story heads
-
-- **Changed** **My PRs** now draws stories as a tree with faint lines and round corners. Subtasks fold to their PRs
-  under them.
-- **Changed** A ticket with one PR and no subtasks now has a story head on **My PRs**, with its PR under it. PRs with no
-  ticket stay flat at the bottom without a head.
-- **Changed** Story heads on **My PRs** and **My tickets** are 28 px tall on a light grey band. Thin lines sit between
-  stories, and rows keep 2 px of padding. **Merged today** keeps a small gap above its heading.
-
-### A merged PR shows where it is deployed
-
-- **Added** Your merged PR shows one mark per environment you name on its repo. `dev ✓` means it runs the merge
-  commit or a later one. `dev ·` means an older one. `dev ?` means PR Watch could not read it.
-- **Added** Settings › Repos & rules › Details has an Environments box, one line each:
-  `name | GitOps repo | file | pattern`. The pattern has one capture, the deployed tag or commit. A repo with no
-  environments shows nothing new and makes no extra reads.
-- **Changed** Each check reads the named file once per environment while a merged PR of that repo is on the page.
-  Nothing is written to GitHub or Jira.
-
 ## 2026-12
 
+- [v1.400.0](changelog/v1.400.0.md) · 2026-12-05 · My PRs gets the rounded tree and taller story heads; A merged PR shows where it is deployed
 - [v1.399.0](changelog/v1.399.0.md) · 2026-12-05 · Update check no longer fails with a work tree error; Named fields replace same-type tuples; A merged PR lists the steps left to check by hand; Cleared the board window's shape strays
 - [v1.398.0](changelog/v1.398.0.md) · 2026-12-05 · Skills read the same on Claude Code and Antigravity; Fixed an empty row after a long code piece
 - [v1.397.0](changelog/v1.397.0.md) · 2026-12-05 · A subtask with a part by hand is offered Close on merge; A Jira list keeps its items and numbers around a code block; A ticket session may build kustomize with a flag and remove tracked files; Fixed missing session-only skill links and local work retries; PR Watch's window restarts into a new version by itself, also while hidden; One odd Jira read no longer moves a ticket to Not yours; A ticket folder that moves onto its base keeps its own commits; `prw pr-staged` refuses a base branch that is gone or whose PR merged; `prw pr-staged` refuses a base branch that is gone or whose PR merged

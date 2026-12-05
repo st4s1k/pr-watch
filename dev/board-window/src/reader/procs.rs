@@ -134,7 +134,7 @@ pub fn under(table: &[Proc], roots: Vec<String>) -> HashSet<String> {
                 .get(pid.as_str())
                 .into_iter()
                 .flatten()
-                .map(|s| s.to_string()),
+                .map(std::string::ToString::to_string),
         );
     }
     found

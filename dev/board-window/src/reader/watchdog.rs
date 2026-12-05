@@ -52,7 +52,7 @@ pub fn read(
     let running = table
         .as_ref()
         .map(|t| t.iter().any(|p| runs(&p.command, "watch")))
-        .map_err(|why| why.to_string());
+        .map_err(std::string::ToString::to_string);
     Watchdog {
         running,
         doctors,

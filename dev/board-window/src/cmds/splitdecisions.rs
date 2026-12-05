@@ -133,7 +133,7 @@ impl Split {
             }
             let joined = lines.join("\n");
             let Some(end) = joined[4..].find("**").map(|i| i + 4) else {
-                unsplit.extend(lines.iter().map(|l| l.to_string()));
+                unsplit.extend(lines.iter().map(std::string::ToString::to_string));
                 continue;
             };
             let title = joined[4..end]

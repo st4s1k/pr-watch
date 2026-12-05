@@ -64,7 +64,7 @@ fn a_stale_index_lock_that_no_git_holds_is_removed() {
         .write(true)
         .open(&lock)
         .unwrap()
-        .set_modified(SystemTime::now() - Duration::from_secs(11 * 60))
+        .set_modified(SystemTime::now() - Duration::from_mins(11))
         .unwrap();
     assert_eq!(real.index_lock().unwrap().minutes, 11);
     assert_eq!(TestsJob::checkout(&mut real, &second, "v1.0.1"), "");
@@ -278,7 +278,7 @@ fn alive(pid: i32) -> bool {
 }
 
 fn words(list: &[&str]) -> Vec<String> {
-    list.iter().map(|word| word.to_string()).collect()
+    list.iter().map(std::string::ToString::to_string).collect()
 }
 
 #[test]

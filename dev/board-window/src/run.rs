@@ -7,7 +7,7 @@ use std::time::Duration;
 pub type Cmd = Vec<Vec<String>>;
 
 pub fn cmd(words: &[&str]) -> Cmd {
-    vec![words.iter().map(|w| w.to_string()).collect()]
+    vec![words.iter().map(std::string::ToString::to_string).collect()]
 }
 
 pub fn run_steps(runner: &dyn Runner, steps: &[Vec<String>]) -> Result<String, Error> {

@@ -371,7 +371,7 @@ fn newer_code_restarts_the_window_after_its_popup_was_opened_and_closed_by_a_cli
             pos: outside,
             button: eframe::egui::PointerButton::Primary,
             pressed,
-            modifiers: Default::default(),
+            modifiers: eframe::egui::Modifiers::default(),
         });
         h.run_steps(1);
     }
@@ -488,7 +488,7 @@ fn a_fetch_that_changes_newer_wakes_the_idle_window() {
         1,
         "the same answer woke the window again"
     );
-    ctx.run_ui(Default::default(), |_| {})
+    ctx.run_ui(eframe::egui::RawInput::default(), |_| {})
         .textures_delta
         .clear();
     newer.set(false);
@@ -497,7 +497,7 @@ fn a_fetch_that_changes_newer_wakes_the_idle_window() {
 
 #[test]
 fn a_newer_with_no_window_yet_wakes_nobody() {
-    let newer = Newer::waking(Default::default());
+    let newer = Newer::waking(std::sync::Arc::default());
     newer.set(true);
     assert_eq!(newer.get(), Some(true));
 }

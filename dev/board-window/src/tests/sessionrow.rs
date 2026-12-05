@@ -4,7 +4,7 @@ use super::*;
 fn middle_gives_the_whole_path_when_it_fits_then_first_and_last_then_nothing() {
     let path = "~/.pr-watch/checkouts/.dev/web-API-5127";
     let ctx = Context::default();
-    ctx.run_pass(Default::default(), |ctx| {
+    ctx.run_pass(egui::RawInput::default(), |ctx| {
         let font = FontId::proportional(14.0);
         let w = |s: &str| width(ctx, s, &font);
         assert_eq!(middle(ctx, path, &font, w(path)), path);

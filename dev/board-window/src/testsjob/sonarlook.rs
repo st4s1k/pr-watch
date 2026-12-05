@@ -194,7 +194,7 @@ impl SonarLook {
             if list.len() == 1 { "" } else { "s" }
         );
         let mut files: Vec<&str> = list.iter().map(|i| i.file.as_str()).collect();
-        files.sort();
+        files.sort_unstable();
         files.dedup();
         let group = |file: &&str| {
             let lines: Vec<String> = list

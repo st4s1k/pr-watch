@@ -193,7 +193,7 @@ fn sheet(left: &Side, right: &Side) -> Side {
 fn quote(path: &str) -> String {
     path.bytes().fold(String::new(), |mut out, b| {
         if b.is_ascii_alphanumeric() || b"/_.-~".contains(&b) {
-            out.push(b as char)
+            out.push(b as char);
         } else {
             {
                 let _ = write!(out, "%{b:02X}");
@@ -222,7 +222,7 @@ fn clip_of(text: &str) -> Result<Option<Clip>, Error> {
     }
     let parts: Vec<Option<u32>> = text
         .split(',')
-        .map(|p| p.trim())
+        .map(str::trim)
         .map(|p| {
             if p.bytes().all(|b| b.is_ascii_digit()) {
                 p.parse().ok()

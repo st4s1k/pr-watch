@@ -127,9 +127,9 @@ fn call(
         w.out.to_str().unwrap(),
     ]
     .iter()
-    .map(|s| s.to_string())
+    .map(std::string::ToString::to_string)
     .collect();
-    args.extend(extra.iter().map(|s| s.to_string()));
+    args.extend(extra.iter().map(std::string::ToString::to_string));
     let options = parse(&args, "").unwrap();
     let swift = |name: &str, args: &[String], given: &str| made.swift(name, args, given);
     let shot = shoot(fail);

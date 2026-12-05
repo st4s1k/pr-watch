@@ -31,7 +31,7 @@ impl Watch {
         .run(
             || Real::at(tools),
             |w| Watch::run(w),
-            |w, line| w.say(line),
+            super::WatchWorld::say,
             rest,
         )
     }

@@ -25,7 +25,7 @@ impl DiskFull {
     fn stat(at: &Path) -> Option<libc::statvfs> {
         let path = CString::new(at.as_os_str().as_bytes()).ok()?;
         let mut disk: libc::statvfs = unsafe { std::mem::zeroed() };
-        (unsafe { libc::statvfs(path.as_ptr(), &mut disk) } == 0).then_some(disk)
+        (unsafe { libc::statvfs(path.as_ptr(), &raw mut disk) } == 0).then_some(disk)
     }
 
     pub fn gb(bytes: u64) -> f64 {

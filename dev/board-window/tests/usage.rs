@@ -121,7 +121,9 @@ fn day_opens_the_day_that_holds_now_and_steps_to_the_one_before() {
 }
 
 fn middle(from: f64, to: f64) -> f32 {
-    ((from + to) / 2.0 / 100.0).to_f32().unwrap_or_default()
+    (f64::midpoint(from, to) / 100.0)
+        .to_f32()
+        .unwrap_or_default()
 }
 
 #[test]
@@ -151,7 +153,7 @@ fn a_day_on_the_week_chart_shows_who_used_it_and_opens_on_a_click() {
             pos: at,
             button: PointerButton::Primary,
             pressed,
-            modifiers: Default::default(),
+            modifiers: eframe::egui::Modifiers::default(),
         });
         h.step();
     }

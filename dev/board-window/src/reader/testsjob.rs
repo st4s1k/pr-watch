@@ -373,7 +373,9 @@ pub fn read_at(
         pages,
         minutes,
         at,
-        ended: ended.filter(|_| result.is_some()).map(|t| t.as_second()),
+        ended: ended
+            .filter(|_| result.is_some())
+            .map(jiff::Timestamp::as_second),
         ..base
     })
 }

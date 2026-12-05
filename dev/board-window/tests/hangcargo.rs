@@ -62,7 +62,7 @@ fn a_lane_with_no_release_takes_the_usual_release_time_of_every_lane() {
         "2026-11-06 12:18 [refactor 2]   pushed bbbbbbb to main",
     ]
     .iter()
-    .map(|l| l.to_string())
+    .map(std::string::ToString::to_string)
     .collect();
     let own = &all[2..];
     let u = hang::usuals(own, &all);
@@ -76,7 +76,7 @@ fn a_lane_with_no_release_takes_the_usual_release_time_of_every_lane() {
         "2026-11-06 12:16 [bugs]   released v1.0.2",
     ]
     .iter()
-    .map(|l| l.to_string())
+    .map(std::string::ToString::to_string)
     .collect();
     assert_eq!(
         hang::usuals(&moved, &moved).release,

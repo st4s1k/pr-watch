@@ -147,6 +147,6 @@ pub fn in_row(ui: &mut Ui, b: &mut Board, p: &PartsRow) {
             web: &web,
             in_row: true,
         }
-        .show(ui, b)
+        .show(ui, b);
     });
 }

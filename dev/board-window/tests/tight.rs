@@ -104,7 +104,7 @@ fn the_share_of_the_week_fills_the_runners_card() {
         .map(|n| n.rect().max.x)
         .collect();
     assert!(ends.len() >= 5, "no % beside each runner's bar: {ends:?}");
-    let far = ends.iter().cloned().fold(f32::MIN, f32::max);
+    let far = ends.iter().copied().fold(f32::MIN, f32::max);
     assert!(
         card.max.x - far < 24.0,
         "the % is {} from the card's edge: the bar does not fill the card",

@@ -80,12 +80,7 @@ impl TestsJob {
             failed: "  the tests job failed in prw-dev",
             bye: "tests: stopped by you",
         }
-        .run(
-            || Real::at(tools),
-            |w| Self::run(w),
-            |w, line| w.say(line),
-            rest,
-        )
+        .run(|| Real::at(tools), |w| Self::run(w), JobWorld::say, rest)
     }
 
     pub fn run(w: &mut dyn TestsWorld) {

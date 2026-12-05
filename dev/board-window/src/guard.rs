@@ -114,7 +114,7 @@ fn agent(input: &Value) -> Option<String> {
         .get("model")
         .and_then(Value::as_str)
         .is_none_or(str::is_empty);
-    (no_model && matches!(kind, None | Some("general-purpose") | Some("Plan"))).then(|| {
+    (no_model && matches!(kind, None | Some("general-purpose" | "Plan"))).then(|| {
         "agent-model: name a model. sonnet for work, opus only for a design debate or a hard bug (dev/specs/model-effort-tree.md).".into()
     })
 }

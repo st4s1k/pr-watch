@@ -60,7 +60,10 @@ fn settle(points: &[&str], carried: &str, lessons: Vec<Lesson>) -> Settle {
     Settle {
         topic: "build-rows".into(),
         done: false,
-        points: points.iter().map(|p| p.to_string()).collect(),
+        points: points
+            .iter()
+            .map(std::string::ToString::to_string)
+            .collect(),
         carried: carried.into(),
         from: String::new(),
         lessons,

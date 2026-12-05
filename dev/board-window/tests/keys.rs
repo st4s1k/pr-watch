@@ -58,7 +58,7 @@ fn home_and_end_go_to_the_ends() {
 fn no_key_scrolls_while_a_box_has_the_keyboard() {
     let mut r = saved();
     common::usage(&mut r, |u| {
-        u.gate.mode = prw_dev::reader::gaterule::Mode::Calendar
+        u.gate.mode = prw_dev::reader::gaterule::Mode::Calendar;
     });
     let mut h = running(r, &Recorder::new(), 1100.0);
     h.set_size(egui::vec2(1100.0, HIGH));

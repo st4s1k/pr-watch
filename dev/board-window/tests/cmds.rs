@@ -16,7 +16,7 @@ fn tools(name: &str) -> PathBuf {
 }
 
 fn words(w: &[&str]) -> Vec<String> {
-    w.iter().map(|s| s.to_string()).collect()
+    w.iter().map(std::string::ToString::to_string).collect()
 }
 
 fn press(tools: &Path, w: &[&str]) -> Result<String, String> {
@@ -887,7 +887,7 @@ fn overlap_names_the_queued_items_that_share_files() {
             .args(a)
             .status()
             .unwrap()
-            .success())
+            .success());
     };
     git(&["init", "-q"]);
     git(&["add", "-A"]);

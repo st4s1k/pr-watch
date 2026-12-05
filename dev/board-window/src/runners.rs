@@ -74,7 +74,7 @@ pub fn runners(ui: &mut Ui, b: &mut Board) {
                 ];
                 match Controls::pick_way(ui, Icon::Stop, "Stop all", Kind::Danger, &ways) {
                     Some((way, cmd)) if way == "Stop now" => {
-                        confirm::ask(ui.ctx(), stop_now(b, cmd))
+                        confirm::ask(ui.ctx(), stop_now(b, cmd));
                     }
                     Some((way, cmd)) => b.press(way, cmd),
                     None => {}

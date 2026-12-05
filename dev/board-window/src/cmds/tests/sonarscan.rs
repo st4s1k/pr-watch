@@ -2,7 +2,7 @@ use super::*;
 use std::fmt::Write as _;
 
 fn words(list: &[&str]) -> Vec<String> {
-    list.iter().map(|s| s.to_string()).collect()
+    list.iter().map(std::string::ToString::to_string).collect()
 }
 
 #[test]

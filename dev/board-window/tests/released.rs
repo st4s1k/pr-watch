@@ -342,7 +342,7 @@ fn two_systems_in_one_line_are_two_notes_the_same_twice_one() {
         "2026-10-31 09:15 systems abc12345: fails on mac",
     ]
     .iter()
-    .map(|l| l.to_string())
+    .map(std::string::ToString::to_string)
     .collect();
     let got = systems::read(&lines, &now());
     let pairs: Vec<(&str, &str)> = got

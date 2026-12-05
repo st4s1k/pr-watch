@@ -302,7 +302,7 @@ impl Branch {
         for entry in fs::read_dir(from).into_iter().flatten().flatten() {
             let (src, dst) = (entry.path(), to.join(entry.file_name()));
             if src.is_dir() {
-                Branch::copy_dir(&src, &dst)
+                Branch::copy_dir(&src, &dst);
             } else {
                 let _ = fs::copy(&src, &dst);
             }

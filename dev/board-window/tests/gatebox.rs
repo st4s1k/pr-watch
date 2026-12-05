@@ -17,7 +17,7 @@ use std::sync::Arc;
 fn read_in(mode: &str) -> Value {
     let mut r = saved();
     common::usage(&mut r, |u| {
-        u.gate.mode = Mode::of(mode).expect("a choice of the gate")
+        u.gate.mode = Mode::of(mode).expect("a choice of the gate");
     });
     r
 }
@@ -184,7 +184,7 @@ fn a_press_on_a_rows_note_picks_it() {
             pos: at,
             button: eframe::egui::PointerButton::Primary,
             pressed,
-            modifiers: Default::default(),
+            modifiers: eframe::egui::Modifiers::default(),
         });
         h.step();
     }

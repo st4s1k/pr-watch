@@ -15,7 +15,7 @@ const DAY: i64 = 86_400;
 const WEEK: i64 = 7 * DAY;
 
 fn args(w: &[&str]) -> Vec<String> {
-    w.iter().map(|s| s.to_string()).collect()
+    w.iter().map(std::string::ToString::to_string).collect()
 }
 
 fn check(t: &Tools, w: &[&str], now: i64) -> String {

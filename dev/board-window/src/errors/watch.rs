@@ -61,7 +61,7 @@ impl ErrorWatch {
                 w.print(&py_json(&Value::Array(taken)));
             }
             "--outcome" if args.len() >= 3 => {
-                Self::outcome(w, &args[0], &args[1], &args[2..].join(" "))
+                Self::outcome(w, &args[0], &args[1], &args[2..].join(" "));
             }
             "--back" if args.len() >= 5 => CameBack::back(
                 w,

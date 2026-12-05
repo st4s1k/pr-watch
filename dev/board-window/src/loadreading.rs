@@ -67,7 +67,7 @@ impl Reading {
     pub fn now() -> Reading {
         let mut avg = [0f64; 3];
         unsafe { libc::getloadavg(avg.as_mut_ptr(), 3) };
-        let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
+        let cores = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
         let limit = loadmeter::limit_from(&loadmeter::config(), cores);
         let avg = avg.map(|n| n.to_f32().unwrap_or_default());
         Self::parse(avg, cores, limit, &Texts::now())

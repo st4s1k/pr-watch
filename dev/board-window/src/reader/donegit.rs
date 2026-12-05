@@ -249,7 +249,7 @@ pub(crate) fn kept_git(
         return git(repo, args, what);
     };
     let key: Vec<String> = std::iter::once(repo.to_string_lossy().into_owned())
-        .chain(args.iter().map(|a| a.to_string()))
+        .chain(args.iter().map(std::string::ToString::to_string))
         .collect();
     if let Some((was, text)) = kept.said.get(&key) {
         if *was == stamp {

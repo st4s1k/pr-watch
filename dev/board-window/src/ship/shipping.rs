@@ -361,7 +361,7 @@ impl Shipping {
             eprintln!("{USAGE}");
             return 2;
         }
-        let word = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
+        let word = |i: usize| args.get(i).map_or("", String::as_str);
         QueueBy::by_runner();
         let mut w = Real::at(tools, "");
         w.answer = word(1).to_string();

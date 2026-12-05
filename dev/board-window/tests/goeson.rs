@@ -48,7 +48,7 @@ fn the_lane_header_says_waits_for_room() {
         x.paused = Some(GatePause {
             until: String::new(),
             next_look: "07:07".into(),
-        })
+        });
     });
     assert!(shows(&drawn(r), "Waits for room · gate looks again 07:07"));
     let mut r = read();
@@ -94,7 +94,7 @@ fn a_runner_asleep_with_no_gate_file_shows_no_wait_on_the_lane_cards() {
     let mut r = read();
     unheld(&mut r);
     runner(&mut r, "bugs", |x| {
-        (x.paused, x.state) = (Some(GatePause::default()), State::Paused)
+        (x.paused, x.state) = (Some(GatePause::default()), State::Paused);
     });
     let h = drawn(r);
     assert!(
@@ -154,7 +154,7 @@ fn the_held_row_says_why_in_grey_after_its_title() {
         x.paused = Some(GatePause {
             until: String::new(),
             next_look: "07:07".into(),
-        })
+        });
     });
     assert!(shows(&drawn(r), "Waits for room · gate looks again 07:07"));
     let mut r = read();

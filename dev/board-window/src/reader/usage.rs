@@ -71,7 +71,7 @@ impl Usage {
     }
 
     pub fn week_from(&self) -> Option<i64> {
-        iso(&self.pace_line.as_ref()?.from).map(|t| t.as_second())
+        iso(&self.pace_line.as_ref()?.from).map(jiff::Timestamp::as_second)
     }
 
     pub fn unread(&self) -> Vec<String> {
@@ -96,7 +96,7 @@ fn written(at: i64, tz: &TimeZone) -> String {
 }
 
 fn moment(v: &Value) -> Option<i64> {
-    iso(v.as_str()?).map(|t| t.as_second())
+    iso(v.as_str()?).map(jiff::Timestamp::as_second)
 }
 
 fn pace_line(cal: &Value, now: &Zoned) -> Option<(i64, i64)> {

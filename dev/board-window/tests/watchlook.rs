@@ -41,7 +41,7 @@ fn a_stop_of_its_own_gets_one_doctor_and_ready_with_a_commit_starts_the_runner_a
         ..world()
     };
     watching(&mut w, |w| {
-        w.log = vec![ago(1, "stopping: the build session did not finish")]
+        w.log = vec![ago(1, "stopping: the build session did not finish")];
     });
     assert_eq!(w.tasks, ["doctor"]);
     assert_eq!(w.started, ["pr-watch-queue FIRST=1234567890abc"]);
@@ -67,7 +67,7 @@ fn the_bug_runners_stop_gets_its_own_doctor_and_the_maintainers_stop_is_no_troub
             ago(3, "stopped (STOP file)"),
             ago(2, "the queue is empty: nothing to build"),
             ago(1, "[bugs] stopping: x"),
-        ]
+        ];
     });
     assert_eq!(w.tasks, ["doctor"]);
     assert_eq!(
@@ -172,7 +172,7 @@ fn a_handled_trouble_is_remembered_by_its_line_so_the_same_log_split_another_way
             ago(6, "  pushed abc1234 to main"),
             more.clone(),
             ago(1, "next item"),
-        ]
+        ];
     });
     assert!(w.tasks.is_empty() && w.started.is_empty());
     let mut old = Made {
@@ -206,7 +206,7 @@ fn a_failed_release_gets_a_doctor_and_is_cut_again_in_its_own_lane_and_its_own_t
                 "  release v1.80.0 failed (see /t/sessions/release-v1.80.0.log)",
             ),
             ago(1, "[bugs]   release v1.80.1 failed (see x)"),
-        ]
+        ];
     });
     assert_eq!(w.tasks, ["doctor", "doctor"]);
     assert_eq!(
@@ -571,7 +571,7 @@ fn a_lane_that_stopped_while_the_login_fails_gets_no_doctor_and_starts_again_to_
     };
     w.set("login-failed", "17:32\n1000\n");
     watching(&mut w, |w| {
-        w.log = vec![ago(1, "stopping: the build session did not finish")]
+        w.log = vec![ago(1, "stopping: the build session did not finish")];
     });
     assert_eq!(w.tasks, Vec::<String>::new());
     assert_eq!(w.started, ["pr-watch-queue FIRST="]);
@@ -1216,7 +1216,7 @@ fn a_release_that_failed_and_is_tagged_on_origin_since_gets_no_doctor_and_no_cut
     };
     w.alive(&["pr-watch-tests", "pr-watch-queue"]);
     watching(&mut w, |w| {
-        w.log = vec![ago(1, "  release v1.80.0 failed (see x)")]
+        w.log = vec![ago(1, "  release v1.80.0 failed (see x)")];
     });
     assert!(w.tasks.is_empty() && w.started.is_empty());
     assert_eq!(

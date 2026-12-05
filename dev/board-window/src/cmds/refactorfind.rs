@@ -428,7 +428,7 @@ pub fn unused_of(printed: &str) -> Vec<Measure> {
                 in_crate = true;
             }
             _ if in_crate && line.starts_with(char::is_whitespace) && !line.trim().is_empty() => {
-                crates.last_mut().expect("in a crate").number += 1
+                crates.last_mut().expect("in a crate").number += 1;
             }
             _ => in_crate = false,
         }
@@ -545,12 +545,13 @@ impl FinderWorld for Real {
         let (complex, functions): (Vec<_>, Vec<_>) = functions_of(&clippy)
             .into_iter()
             .partition(|m| m.kind == Kind::Complex);
-        let shape = fs::read_to_string(self.w.q.branch.repo.join(SHAPE))
-            .map(|json| shape_of(&json))
-            .unwrap_or_else(|e| {
+        let shape = fs::read_to_string(self.w.q.branch.repo.join(SHAPE)).map_or_else(
+            |e| {
                 self.unread.push(format!("{SHAPE}: {e}"));
                 vec![]
-            });
+            },
+            |json| shape_of(&json),
+        );
         let unused = self.unused();
         worst_first(vec![
             functions,

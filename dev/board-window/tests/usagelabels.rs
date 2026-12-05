@@ -69,7 +69,7 @@ fn the_week_tooltip_names_stay_whole_at_a_wide_and_a_narrow_width() {
                     .map(|x| x.rect())
                     .filter(|r| r.min.y < top)
             })
-            .fold(Rect::NOTHING, |all, r| all.union(r));
+            .fold(Rect::NOTHING, eframe::egui::Rect::union);
         picture(
             &mut h,
             &format!("usage-labels-tip-{what}"),

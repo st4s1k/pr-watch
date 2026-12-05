@@ -45,7 +45,7 @@ fn flight_with(
         &t.path().join("state"),
         "tools-flight.json",
     );
-    let lines: Vec<String> = log.iter().map(|l| l.to_string()).collect();
+    let lines: Vec<String> = log.iter().map(std::string::ToString::to_string).collect();
     tools::read(
         &mut Kept::default(),
         t.path(),
@@ -498,7 +498,7 @@ fn what_the_build_cost_is_its_session_while_it_builds_then_the_finished_build_th
         None
     );
     let record = |stage: &str| {
-        t.file("state/tools-flight.json", &json!({"item": "The tool.", "size": "S", "kind": "behaviour", "stage": stage, "since": "2026-10-30T10:00:00", "at": {"build": "2026-10-30T09:00:00", "check": "2026-10-30T10:00:00"}}).to_string())
+        t.file("state/tools-flight.json", &json!({"item": "The tool.", "size": "S", "kind": "behaviour", "stage": stage, "since": "2026-10-30T10:00:00", "at": {"build": "2026-10-30T09:00:00", "check": "2026-10-30T10:00:00"}}).to_string());
     };
     record("check");
     assert_eq!(

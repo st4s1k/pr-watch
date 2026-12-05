@@ -12,7 +12,7 @@ use serde_json::{json, Value};
 const NAMES: [&str; 2] = ["Gemini 4 Argon", "Gemini 3.8 Flash"];
 
 fn words(list: &[&str]) -> Vec<String> {
-    list.iter().map(|w| w.to_string()).collect()
+    list.iter().map(std::string::ToString::to_string).collect()
 }
 
 fn recorded() -> AgyCatalog {

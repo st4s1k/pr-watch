@@ -266,7 +266,7 @@ fn tsc_is_updated_once_a_day_and_never_offline() {
     let r = m.run(&["types"], &[("LATEST", "7.2.0")]);
     assert!(!npm(&r, "npm"), "{:?}", r.calls);
 
-    let old = SystemTime::now() - Duration::from_secs(2 * 86400);
+    let old = SystemTime::now() - Duration::from_hours(48);
     fs::File::options()
         .append(true)
         .open(&m.mark)
@@ -285,7 +285,7 @@ fn tsc_is_updated_once_a_day_and_never_offline() {
     );
     assert!(!npm(&r, "npm install"), "{:?}", r.calls);
     assert!(
-        fs::metadata(&m.mark).unwrap().modified().unwrap() > old + Duration::from_secs(86400),
+        fs::metadata(&m.mark).unwrap().modified().unwrap() > old + Duration::from_hours(24),
         "the mark is new again"
     );
 }

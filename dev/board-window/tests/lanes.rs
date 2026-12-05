@@ -20,7 +20,7 @@ fn item(id: &str, n: usize, after: &[&str]) -> QueueRow {
         size: Some(Size::M),
         kind: Some(Kind::Feature),
         n,
-        after: after.iter().map(|a| a.to_string()).collect(),
+        after: after.iter().map(std::string::ToString::to_string).collect(),
         window_pct: Some(0.5),
         minutes: Some(10.0),
         ..QueueRow::default()
@@ -89,7 +89,7 @@ fn pictures(h: &H) -> Vec<(Rect, egui::TextureId)> {
         match shape {
             egui::Shape::Mesh(m) => out.push((m.calc_bounds(), m.texture_id)),
             egui::Shape::Rect(r) if r.fill_texture_id() != egui::TextureId::default() => {
-                out.push((r.rect, r.fill_texture_id()))
+                out.push((r.rect, r.fill_texture_id()));
             }
             egui::Shape::Vec(all) => all.iter().for_each(|s| walk(s, out)),
             _ => {}
@@ -368,7 +368,7 @@ fn the_lane_line_is_below_the_top_bar() {
         step: String::new(),
         stuck: false,
         session: String::new(),
-        opens: Default::default(),
+        opens: prw_dev::reader::stagelog::Opens::default(),
     };
     let flight = Flight {
         item: "Running".into(),
@@ -392,7 +392,7 @@ fn the_lane_line_is_below_the_top_bar() {
         earlier: String::new(),
     };
     common::flight(&mut r, "refactor", |f| {
-        *f = InFlight::Item(Box::new(flight))
+        *f = InFlight::Item(Box::new(flight));
     });
     let mut h = board(r, 400.0);
     scroll_past(&mut h, "REFACTOR QUEUE", 20.0 + 26.0 + 3.0 * 22.0 - 40.0);
@@ -443,7 +443,7 @@ fn urgent_and_high_rows_have_a_bar_and_a_tint() {
         q.rows
             .iter_mut()
             .take(2)
-            .for_each(|x| x.priority = Priority::High)
+            .for_each(|x| x.priority = Priority::High);
     });
     let mut h = board(r, 2200.0);
     let frame = card(&h, "REFACTOR QUEUE").frame;
@@ -517,7 +517,7 @@ fn running(priority: Priority) -> H {
         step: String::new(),
         stuck: false,
         session: String::new(),
-        opens: Default::default(),
+        opens: prw_dev::reader::stagelog::Opens::default(),
     };
     let flight = Flight {
         item: "Running".into(),
@@ -541,7 +541,7 @@ fn running(priority: Priority) -> H {
         earlier: String::new(),
     };
     common::flight(&mut r, "refactor", |f| {
-        *f = InFlight::Item(Box::new(flight))
+        *f = InFlight::Item(Box::new(flight));
     });
     board(r, 2200.0)
 }
@@ -682,7 +682,7 @@ fn every_kind_shows() {
     let mut bug = item("rust-bug", 1, &[]);
     bug.kind = Some(Kind::Bug);
     common::queue(&mut r, "refactor", |q| {
-        q.rows = vec![bug, item("rust-feat", 2, &[])]
+        q.rows = vec![bug, item("rust-feat", 2, &[])];
     });
     let h = board(r, 2200.0);
     let frame = card(&h, "REFACTOR QUEUE").frame;
@@ -701,7 +701,7 @@ fn all_five_lanes_show_the_same_four_headings() {
     let mut r = saved();
     for key in ["queue", "bugs", "testfix", "tools", "refactor"] {
         common::queue(&mut r, key, |q| {
-            q.rows = vec![item(&format!("{key}-one"), 1, &[])]
+            q.rows = vec![item(&format!("{key}-one"), 1, &[])];
         });
         r["done"][key] = json!({"Ok": [{"day": "10-30 12:00", "title": format!("{key} done"), "sha": "abc1234"}]});
         r["parked"][key] = json!({"rows": [{"id": "p", "day": "10-30 00:32", "title": format!("{key} parked"), "why": "waits"}]});

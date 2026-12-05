@@ -31,7 +31,7 @@ impl CheckParts {
         append: bool,
         flaky: &mut dyn FnMut(&[String]),
     ) -> bool {
-        let parts: Vec<String> = parts.iter().map(|part| part.to_string()).collect();
+        let parts: Vec<String> = parts.iter().map(std::string::ToString::to_string).collect();
         if run(&parts, log, append) == 0 {
             return true;
         }

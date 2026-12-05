@@ -2054,6 +2054,15 @@ fn a_claude_subscription_step_starts_agy_on_the_claude_model_of_the_row_with_no_
         Some(prw_dev::reader::agy::cached(Some(gemini_only))),
     );
     assert_eq!(bins(&none), ["claude"], "agy lists no Claude model");
+    assert!(
+        none.said.iter().any(|line| {
+            line.contains("build session")
+                && line.contains("Antigravity Claude subscription")
+                && line.contains("opus")
+        }),
+        "{:?}",
+        none.said
+    );
 }
 
 #[test]

@@ -18,7 +18,7 @@ impl LintTests {
                 .arg("--manifest-path")
                 .arg(folder.join("Cargo.toml"));
             let (passed, output) = Check::command(&mut cargo, tmp);
-            bad.extend(Lints::of(&folder).verdict(&output, passed));
+            bad.extend(Lints::verdict(&output, passed));
         }
         (bad.is_empty(), bad.join("\n"))
     }

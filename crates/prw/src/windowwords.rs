@@ -6,7 +6,9 @@ use prw_core::action::{ButtonWord, LoopButton, Word};
 use prw_core::here::Here;
 use prw_core::open;
 use prw_core::statedir::StateDir;
-use prw_core::wire::{refused, usage, Failure, Reply};
+#[cfg(target_os = "macos")]
+use prw_core::wire::refused;
+use prw_core::wire::{usage, Failure, Reply};
 use prw_sessions::page::Page;
 use prw_window::accounts::{Access, Accounts};
 use prw_window::activity::{ActivityAnswer, ActivityAsk};

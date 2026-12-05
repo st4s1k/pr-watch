@@ -101,9 +101,7 @@ pub struct Checks {
 impl Checks {
     pub fn of(files: &[String]) -> Checks {
         Checks {
-            app: files
-                .iter()
-                .any(|path| Cargo::is_rust(path) || path == Lints::BASELINE),
+            app: files.iter().any(|path| Cargo::is_rust(path)),
             guard: files.iter().any(|path| Cargo::is_devboard_source(path)),
             crates: CRATES
                 .into_iter()
@@ -117,7 +115,7 @@ impl Checks {
             .and_then(|rest| rest.strip_prefix('/'))
             .is_some_and(|rest| {
                 Path::new(rest).extension().is_some_and(|e| e == "rs")
-                    || ["Cargo.toml", "Cargo.lock", "clippy.toml", Lints::BASELINE].contains(&rest)
+                    || ["Cargo.toml", "Cargo.lock", "clippy.toml"].contains(&rest)
             })
     }
 
@@ -433,7 +431,7 @@ impl Cargo<'_> {
         let (status, why) = self.spawn(args, &into, true);
         let output = fs::read_to_string(&into).unwrap_or_default();
         let _ = fs::remove_file(&into);
-        let bad = Lints::beside(self.root, args).verdict(&output, status == 0);
+        let bad = Lints::verdict(&output, status == 0);
         for line in &bad {
             Self::add(self.log, &format!("{line}\n"));
         }

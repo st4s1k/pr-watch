@@ -1,4 +1,3 @@
-pub mod baseline;
 pub mod cargo;
 pub mod checked;
 pub mod clash;

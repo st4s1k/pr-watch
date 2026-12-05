@@ -39,8 +39,11 @@ impl<'a> Connector<'a> {
             .open(self.pipe_name(id))
     }
 
-    pub async fn connect_async(&self, id: &str) -> io::Result<Box<dyn Duplex>> {
-        Ok(Box::new(ClientOptions::new().open(self.pipe_name(id))?))
+    pub fn connect_async(&self, id: &str) -> std::future::Ready<io::Result<Box<dyn Duplex>>> {
+        std::future::ready(ClientOptions::new().open(self.pipe_name(id)).map(|pipe| {
+            let duplex: Box<dyn Duplex> = Box::new(pipe);
+            duplex
+        }))
     }
 }
 
@@ -87,7 +90,7 @@ fn server(name: &str, first: bool) -> io::Result<NamedPipeServer> {
         return Err(io::Error::last_os_error());
     }
     let mut attributes = SECURITY_ATTRIBUTES {
-        nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32,
+        nLength: u32::try_from(std::mem::size_of::<SECURITY_ATTRIBUTES>()).unwrap_or(u32::MAX),
         lpSecurityDescriptor: descriptor,
         bInheritHandle: 0,
     };
@@ -95,9 +98,6 @@ fn server(name: &str, first: bool) -> io::Result<NamedPipeServer> {
         ServerOptions::new()
             .first_pipe_instance(first)
             .reject_remote_clients(true)
-            .create_with_security_attributes_raw(
-                name,
-                (&mut attributes as *mut SECURITY_ATTRIBUTES).cast(),
-            )
+            .create_with_security_attributes_raw(name, std::ptr::from_mut(&mut attributes).cast())
     }
 }

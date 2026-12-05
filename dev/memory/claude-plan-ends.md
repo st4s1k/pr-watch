@@ -10,6 +10,7 @@ On 2026-12-04 the maintainer took a Google plan for Antigravity: first Google AI
 **Why:** they want to try Gemini (Neon and the other new models) through agy as PR Watch's CLI, "asap" (DECISIONS Thens of 2026-12-04, commit 9a27beb2b).
 
 **How to apply:**
-- Build for both CLIs, Claude Code and agy, never a move away from Claude Code. Do not plan a migration of the dev runners or this chat to agy unless they say so.
+- Build for both CLIs, Claude Code and agy, never a move away from Claude Code.
+- This chat moves into the developer edition's chat, on the provider its rule picks (the maintainer, 2026-12-05 09:44, [agy-compat-12]; a Then on the developer edition decision). So no question on 2026-12-18 about where the dev chat runs.
 - Near 2026-12-22, ask once whether the Claude plan goes on. The monthly API credit came with it ([[usage]]).
 - Until then the Claude week still paces as the gate says ([[source-order]]).

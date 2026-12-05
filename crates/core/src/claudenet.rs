@@ -31,12 +31,14 @@ impl<'a> ClaudeNet<'a> {
     }
 
     pub fn active_cli(&self) -> Cli {
-        Cli::picked(&Settings::of(self.state))
+        Cli::default_for(&Settings::of(self.state), &|cli| {
+            self.login_state_for(cli).is_none()
+        })
     }
 
     pub fn used_clis(&self) -> Vec<Cli> {
         let settings = Settings::of(self.state);
-        let mut used = vec![Cli::picked(&settings)];
+        let mut used = vec![self.active_cli()];
         for rule in ProviderRule::list(&settings) {
             if let Some(cli) = rule.provider() {
                 if !used.contains(&cli) {
@@ -51,6 +53,12 @@ impl<'a> ClaudeNet<'a> {
         Settings::of(self.state).setting("auto_review")["on"]
             .as_bool()
             .unwrap_or(true)
+    }
+
+    pub fn clear_cache() {
+        if let Ok(mut last) = LAST.lock() {
+            last.clear();
+        }
     }
 
     pub fn login_state_for(&self, cli: Cli) -> Option<String> {
@@ -125,9 +133,7 @@ impl ClaudeNet<'_> {
                 return true;
             }
             WAITING.store(false, Ordering::SeqCst);
-            if let Ok(mut last) = LAST.lock() {
-                last.clear();
-            }
+            Self::clear_cache();
             return false;
         }
         let failing = self

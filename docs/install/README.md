@@ -16,7 +16,7 @@ A small native Mac app: the dashboard in its own window, and the number of PRs w
 The setup checks what a DMG cannot hold, each with a button (**Install GitHub CLI**, **Sign in to GitHub**, **Install Claude Code**):
 
 - `gh` and its login.
-- Claude Code (optional, for automatic reviews).
+- Claude Code or Antigravity (optional, for automatic reviews and sessions).
 
 ### Its menus and keys
 

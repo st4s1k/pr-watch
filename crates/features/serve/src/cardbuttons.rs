@@ -94,6 +94,7 @@ impl CardButtons {
             | Button::SupportBundle
             | Button::TakeWatcher
             | Button::PauseNoteSeen
+            | Button::ProviderNoteSeen
             | Button::EndRogue(_)
             | Button::Settings(_) => None,
         }

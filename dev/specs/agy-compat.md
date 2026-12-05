@@ -200,6 +200,8 @@ A fact is not run unless the last column says tested.
 | C9: `statusLine` in `--settings` receives Claude Code's payload (`cwd`, `session_id`, `conversation_id`, `transcript_path`, `model`, `workspace`, `context_window`) plus `product: "antigravity"` and `agent_state`. | settings | tested by the build, 2026-12-05 |
 | C11: `transcript_full.jsonl` writes `USER_INPUT` (`content` wrapped in `<USER_REQUEST>...</USER_REQUEST>`), `PLANNER_RESPONSE` (`model`, `input_tokens`, `cache_read_tokens`, `output_tokens`, `content`, `tool_calls: [{"name","args"}]`), and one `GENERIC` step per tool call in order (`status: "DONE"|"ERROR"`, `error`, `content`). | logs | tested by the build, 2026-12-05 |
 | C12: `ask_question` PreToolUse payload has `toolCall.name: "ask_question"` and `toolCall.args.questions: [{"question","options":[...],"is_multi_select":bool}]`. Its screen uses Down + Enter (`\x1b[B`, `\r`), the same keys as Claude Code. | hooks, tmux | tested by the build, 2026-12-05 |
+| M2: `agy -p "<prompt>" --output-format json --print-timeout 60s --disable-slash-commands --settings '{"trustedWorkspaces":[...],"permissions":{"deny":["command(*)"]}}'` returns JSON with `"response"` and obeys the command deny list. | reference, permissions | tested by the build, 2026-12-05 |
+| `agentapi`: When `ANTIGRAVITY_LS_ADDRESS` is set and `agentapi` is on `PATH`, `Agy::send_message` runs `agentapi send-message <conversationId> <text>`, falling back to the session host otherwise. | messaging | tested by the build, 2026-12-05 |
 
 ## 3. The blast radius
 

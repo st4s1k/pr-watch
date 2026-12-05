@@ -226,6 +226,9 @@ impl Served {
                 json!({"action": format!("{id}-{}", if on { "on" } else { "off" })})
             }
             PanelPress::PauseNoteSeen => json!({"action": ButtonWord::PauseNoteSeen.as_str()}),
+            PanelPress::ProviderNoteSeen => {
+                json!({"action": ButtonWord::ProviderNoteSeen.as_str()})
+            }
             PanelPress::TakeWatcher => json!({"action": ButtonWord::TakeWatcher.as_str()}),
         };
         ("/api/action", body)

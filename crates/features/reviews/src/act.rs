@@ -1,6 +1,7 @@
 use prw_core::branches::Branches;
 use prw_core::check::Round;
 use prw_core::claudelink::ClaudeLink;
+use prw_core::claudenet::ClaudeNet;
 use prw_core::git::Git;
 use prw_core::jirarest::JiraRest;
 use prw_core::notifier::Notifier;
@@ -317,16 +318,27 @@ impl Act {
 
     fn lacking(state_dir: &StateDir) {
         let rules = Rules::read(state_dir);
-        if rules.on && rules.background && env::claude().is_err() {
+        let missing = (rules.on && rules.background)
+            .then(|| {
+                ClaudeNet::new(state_dir)
+                    .used_clis()
+                    .into_iter()
+                    .find(|cli| cli.program().is_err())
+            })
+            .flatten();
+        if let Some(cli) = missing {
             let mut error = Report::new(
                 LACKING_SOURCE,
                 "warning",
-                "Background reviews cannot start: Claude Code is not installed",
+                &format!(
+                    "Background reviews cannot start: {} is not installed",
+                    cli.name()
+                ),
             );
-            error.fix_hint = Some(
-            "Install it: ⚙ Settings → Re-run setup → Check, Fix next to Claude Code. Or turn Automatic review off."
-                .into(),
-        );
+            error.fix_hint = Some(format!(
+                "Install it: ⚙ Settings → Re-run setup → Check, Fix next to {}. Or turn Automatic review off.",
+                cli.name()
+            ));
             error.recovers = true;
             error.send(state_dir);
         } else {

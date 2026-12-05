@@ -19,6 +19,13 @@ impl Welcome {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
+pub struct Choice {
+    pub value: String,
+    pub label: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
 pub struct MissingRow {
     pub key: String,
     pub title: String,
@@ -26,24 +33,25 @@ pub struct MissingRow {
     pub button: String,
     pub link: String,
     pub after: String,
+    pub choices: Vec<Choice>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Go {
     Settings(Section),
     AddRepo,
+    PickProvider(String),
 }
 
 impl MissingRow {
     pub fn go(&self) -> Option<Go> {
-        [
-            ("login", Go::Settings(Section::Github)),
-            ("jira", Go::Settings(Section::Jira)),
-            ("repo", Go::AddRepo),
-        ]
-        .into_iter()
-        .find(|(key, _)| *key == self.key)
-        .map(|(_, go)| go)
+        match self.key.as_str() {
+            "login" => Some(Go::Settings(Section::Github)),
+            "jira" => Some(Go::Settings(Section::Jira)),
+            "provider-none" => Some(Go::Settings(Section::Claude)),
+            "repo" => Some(Go::AddRepo),
+            _ => None,
+        }
     }
 }
 
@@ -175,6 +183,18 @@ impl WelcomePane<'_> {
         if !row.after.is_empty() {
             ui.label(RichText::new(&row.after).color(t.muted));
             return None;
+        }
+        if !row.choices.is_empty() {
+            let mut picked = None;
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = theme::WIDE_GAP;
+                for choice in &row.choices {
+                    if widgets::link(ui, &choice.label, false).clicked() {
+                        picked = Some(Go::PickProvider(choice.value.clone()));
+                    }
+                }
+            });
+            return picked;
         }
         if let Some(go) = row.go() {
             widgets::link(ui, &row.button, false)

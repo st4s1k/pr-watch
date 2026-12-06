@@ -38,3 +38,7 @@ maintainer said "yes to all your picks" (topic test-isolation, [test-isolation-1
 disk answer, and said to wait for egui ("I want only egui to be building", 2026-11-21).
 
 Was: prw-tests said "Mock only at a boundary". That meant what crosses to another service, the clock, the network or the disk.
+
+Then (2026-12-06, topic provider-ports-shape). A pure decision function takes a plain snapshot, so its test passes
+plain values and mocks nothing. A shell and the three ports keep their trait mocks. See "PR Watch moves to a pure core
+one flow at a time, the ticket flow first, behind three ports shaped by its needs".

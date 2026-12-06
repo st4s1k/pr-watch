@@ -47,3 +47,9 @@ with the adapter mocked. Was: "Each has its own test: `prw` run as a program wit
 was an outside test, since a type's only seam was the program's edge. See "Each type is tested alone: its parts come in
 through traits, and its test mocks them".
 Then (2026-12-06). Outside systems sit behind interfaces shaped by PR Watch's needs, and ids that cross them are newtypes. The first three refactor items are queued (topic provider-ports). A rule that needs the time takes it as an argument. The other clock reads stay.
+
+Then (2026-12-06, topic provider-ports-shape), rules 1 and 3. The concrete outside code moves out of `core` into one leaf
+crate, `prw-adapters`, which only `prw` uses. A feature crate reaches the outside world through a port in `core`. The
+`owners` block in `code.rs` takes the new crates. A flow's rule returns a `Decision` of table changes and outside
+actions. See "PR Watch moves to a pure core one flow at a time, the ticket flow first, behind three ports shaped by its
+needs".

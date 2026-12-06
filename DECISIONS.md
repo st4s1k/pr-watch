@@ -566,6 +566,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[Every state moves towards something. A card that waits names who moves it next, and a wait with no mover is an app bug.](decisions/every-state-moves-towards-something.md)** — 2026-12-04
 - **[The app and the devboard call one provider trait, and each model provider implements it.](decisions/the-app-and-the-devboard-call-one-provider-trait.md)** — 2026-12-05
 - **[Every visual component has a style sheet in every theme, and a test holds its contrast (2026-12-03).](decisions/every-visual-component-has-a-style-sheet-in-every.md)** — 2026-12-03
+- **[PR Watch moves to a pure core one flow at a time, the ticket flow first, behind three ports shaped by its needs (2026-12-06).](decisions/pr-watch-moves-to-a-pure-core-one-flow-at-a-time.md)** — 2026-12-06
 
 ## Retired
 

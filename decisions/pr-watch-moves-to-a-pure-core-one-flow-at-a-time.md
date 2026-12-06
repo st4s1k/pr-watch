@@ -1,0 +1,34 @@
+---
+name: pr-watch-moves-to-a-pure-core-one-flow-at-a-time
+date: 2026-12-06
+section: how-we-build
+state: in force
+---
+
+# PR Watch moves to a pure core one flow at a time, the ticket flow first, behind three ports shaped by its needs (2026-12-06).
+
+A flow decides in a pure function. The function takes a plain snapshot and returns a `Decision`, which holds the
+database changes and the outside actions. The changes commit in one short transaction, with the state's version pinned.
+The actions run after the commit, outside the transaction.
+
+- The ticket flow moves first. Another flow follows only when the ticket flow shows that its tests got simpler. Then the
+  flows move one at a time.
+- `prw-core` splits by how often its parts change. `prw-types` holds the ids and plain values. `prw-store` holds the
+  database. `prw-action` holds the command words and the wire. One leaf crate, `prw-adapters`, holds the GitHub, git,
+  Jira, Claude, agy and host code. Build times are measured before and after the split.
+- Three ports sit in the shell. They are the model provider, the ticket board and the git host. Each port has the
+  methods PR Watch needs. A read of many keys runs 4 at once, and an adapter that can batch does it in one call.
+- The git host port names no host. Only the GitHub adapter is built.
+- Skills and prompts read GitHub through `prw` commands, never through `gh`.
+- There is no outbox, no shared lock manager, no workflow engine and no shared runner of actions. File locks, the
+  `prw host` sockets, the reply machine and the pinned version cover each race that the dig found.
+
+Why (2026-12-06, topics provider-ports and provider-ports-shape). The maintainer asked for a core that knows only itself
+and holds the ports. One edit to `github.rs` in `prw-core` rebuilt 30 crates, and that file changed 19 times since
+2026-11-22. The ticket tests built 8 kinds of mocks. A pure decision is tested with plain values. The flows already keep
+their state machines as tables, so the step is small. The dev chat picked later for the skills, because no second git
+host is planned. The maintainer picked now, so the port rule holds in the skills and prompts too. "No outbox: the door is
+the outbox, and a write that waits is a state of its owner's machine" stays in force.
+
+The downside is that two styles live side by side while the flows move. The ticket flow is pure, and the fix flow still
+mocks its parts. The skills, the prompts and the guard change 24 files now, for a host that is not planned.

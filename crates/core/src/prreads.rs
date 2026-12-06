@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use serde_json::Value;
 
+use crate::commitsha::CommitSha;
 use crate::gh::Failed;
 use crate::github::{Facts, MergedReview, PrState, Standing, Thread};
 use crate::prkey::PrNumber;
@@ -20,8 +21,8 @@ pub trait PrReads: Send + Sync {
         &self,
         repo: &Repo,
         number: PrNumber,
-        from: &str,
-        to: &str,
+        from: &CommitSha,
+        to: &CommitSha,
     ) -> Result<String, GithubError>;
     fn state(&self, repo: &Repo, number: PrNumber) -> PrState;
     fn threads(&self, repo: &Repo, number: PrNumber) -> Result<Vec<Thread>, GithubError>;
@@ -35,7 +36,7 @@ pub trait PrReads: Send + Sync {
     fn review_thread(&self, repo: &Repo, thread: &str) -> Result<Value, GithubError>;
     fn pr_fields(&self, repo: &Repo, number: PrNumber, fields: &str) -> Result<Value, GithubError>;
     fn job_log(&self, repo: &Repo, id: &str) -> Result<String, GithubError>;
-    fn failed_runs(&self, repo: &Repo, head: &str) -> Result<Vec<String>, GithubError>;
+    fn failed_runs(&self, repo: &Repo, head: &CommitSha) -> Result<Vec<String>, GithubError>;
     fn merged_reviews(&self, repo: &Repo, since: &str) -> Result<Vec<MergedReview>, GithubError>;
     fn failed_checks(&self, repo: &Repo, commit: &str) -> Result<u64, GithubError>;
     fn check_runs(&self, repo: &Repo, commit: &str) -> Result<String, GithubError>;

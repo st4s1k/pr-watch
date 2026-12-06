@@ -27,7 +27,7 @@ fn send(wrote: Wrote, reads: &MockPrReads) -> Result<String, String> {
     .send(
         &repo,
         &PrKey::new("orders".parse().unwrap(), prw_core::PrNumber::new(7)),
-        HEAD,
+        &HEAD.parse().unwrap(),
         "a finding",
         &[],
     )
@@ -39,7 +39,7 @@ fn moved_to(head: &str, status: &str) -> MockPrReads {
     let mut reads = now_at(head);
     reads
         .expect_compare()
-        .withf(|_, _, from, _| from == HEAD)
+        .withf(|_, _, from, _| from.as_str() == HEAD)
         .times(1)
         .return_once(move |_, _, _, _| Ok(status));
     reads
@@ -48,7 +48,7 @@ fn moved_to(head: &str, status: &str) -> MockPrReads {
 fn now_at(head: &str) -> MockPrReads {
     let facts = Facts {
         open: true,
-        head: head.into(),
+        head: head.parse().unwrap(),
         author: "them".into(),
         base: "main".into(),
         default_branch: "main".into(),

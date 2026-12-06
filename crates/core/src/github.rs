@@ -5,6 +5,7 @@ use serde_json::Value;
 
 use crate::account::Account;
 use crate::branches::Branches;
+use crate::commitsha::CommitSha;
 use crate::gh::{Failed, Gh};
 use crate::githuberror::says_gone;
 use crate::prkey::PrNumber;
@@ -212,7 +213,7 @@ impl PrWrites for GhCli {
         self.pr(repo, number).set_base(base)
     }
 
-    fn approve(&self, repo: &Repo, number: PrNumber, head: &str) -> Wrote {
+    fn approve(&self, repo: &Repo, number: PrNumber, head: &CommitSha) -> Wrote {
         self.pr(repo, number).approve(head)
     }
 
@@ -221,7 +222,7 @@ impl PrWrites for GhCli {
         repo: &Repo,
         number: PrNumber,
         event: ReviewEvent,
-        head: &str,
+        head: &CommitSha,
         body: &str,
         inline: &[Inline],
     ) -> Wrote {
@@ -252,7 +253,7 @@ impl PrWrites for GhCli {
         self.pr(repo, number).ready()
     }
 
-    fn merge(&self, repo: &Repo, number: PrNumber, method: MergeMethod, head: &str) -> Wrote {
+    fn merge(&self, repo: &Repo, number: PrNumber, method: MergeMethod, head: &CommitSha) -> Wrote {
         self.pr(repo, number).merge(method, head)
     }
 
@@ -344,8 +345,8 @@ impl PrReads for GhCli {
         &self,
         repo: &Repo,
         number: PrNumber,
-        from: &str,
-        to: &str,
+        from: &CommitSha,
+        to: &CommitSha,
     ) -> Result<String, Error> {
         self.pr(repo, number).compare(from, to)
     }
@@ -435,7 +436,7 @@ impl PrReads for GhCli {
         self.read(repo, &["api", &path, "--allow-escape-sequences"])
     }
 
-    fn failed_runs(&self, repo: &Repo, head: &str) -> Result<Vec<String>, Error> {
+    fn failed_runs(&self, repo: &Repo, head: &CommitSha) -> Result<Vec<String>, Error> {
         let out = self.read(
             repo,
             &[
@@ -444,7 +445,7 @@ impl PrReads for GhCli {
                 "-R",
                 repo.repo.as_str(),
                 "--commit",
-                head,
+                head.as_str(),
                 "--status",
                 "failure",
                 "--json",
@@ -792,7 +793,7 @@ impl Branches for GhCli {
         repo: &Repo,
         branch: &str,
         default: &str,
-    ) -> Result<Option<(PrNumber, String)>, Error> {
+    ) -> Result<Option<(PrNumber, CommitSha)>, Error> {
         let fields = "number,state,author,headRefOid,baseRefName,isCrossRepository";
         let own = self.listed(
             repo,
@@ -810,18 +811,17 @@ impl Branches for GhCli {
         let by_you = newest["state"] == "MERGED"
             && newest["baseRefName"] == default
             && newest["author"]["login"] == repo.me.as_str();
-        Ok(by_you.then(|| {
-            (
-                PrNumber::new(newest["number"].as_u64().unwrap_or(0)),
-                newest["headRefOid"]
-                    .as_str()
-                    .unwrap_or_default()
-                    .to_string(),
-            )
-        }))
+        Ok(by_you
+            .then(|| {
+                Some((
+                    PrNumber::new(newest["number"].as_u64().unwrap_or(0)),
+                    newest["headRefOid"].as_str()?.parse().ok()?,
+                ))
+            })
+            .flatten())
     }
 
-    fn merged_into(&self, repo: &Repo, default: &str) -> Result<Vec<(PrNumber, String)>, Error> {
+    fn merged_into(&self, repo: &Repo, default: &str) -> Result<Vec<(PrNumber, CommitSha)>, Error> {
         let listed = self.listed(
             repo,
             &[
@@ -839,11 +839,11 @@ impl Branches for GhCli {
         )?;
         Ok(listed
             .iter()
-            .map(|one| {
-                (
+            .filter_map(|one| {
+                Some((
                     PrNumber::new(one["number"].as_u64().unwrap_or(0)),
-                    one["headRefOid"].as_str().unwrap_or_default().to_string(),
-                )
+                    one["headRefOid"].as_str()?.parse().ok()?,
+                ))
             })
             .collect())
     }

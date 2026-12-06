@@ -26,7 +26,7 @@ fn approved(head: &str) -> Picture {
 
 fn merging(name: &str) -> World {
     let mut world = World::new(name);
-    world.pr(KEY, Pr::Merging, approved("h167"));
+    world.pr(KEY, Pr::Merging, approved("a000167"));
     world
 }
 
@@ -64,7 +64,7 @@ fn a_merging_pr_is_merged_once_with_the_head_it_read() {
             repo.repo.as_str() == "acme/orders"
                 && *number == prw_core::PrNumber::new(167)
                 && *method == MergeMethod::Squash
-                && head == "h167"
+                && head.as_str() == "a000167"
         })
         .times(1)
         .returning(|_, _, _, _| Wrote::Done(String::new()));

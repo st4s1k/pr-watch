@@ -514,7 +514,11 @@ impl<'a> PrivateReview<'a> {
         let pass = format!("pass: a recheck since {}", Self::short_sha(since));
         let ahead = self
             .reads
-            .and_then(|reads| reads.compare(repo, pr.number(), since, head).ok())
+            .and_then(|reads| {
+                reads
+                    .compare(repo, pr.number(), &since.parse().ok()?, &head.parse().ok()?)
+                    .ok()
+            })
             .is_some_and(|status| status == "ahead" || status == "identical");
         let range = if ahead {
             format!(

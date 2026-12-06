@@ -1,3 +1,4 @@
+use prw_core::commitsha::CommitSha;
 use prw_core::github::{Inline, ReviewEvent, Wrote};
 use prw_core::prkey::PrKey;
 use prw_core::prreads::PrReads;
@@ -15,7 +16,7 @@ impl Posting<'_> {
         &self,
         repo: &Repo,
         pr: &PrKey,
-        head: &str,
+        head: &CommitSha,
         body: &str,
         inline: &[Inline],
     ) -> Result<String, Failure> {
@@ -30,30 +31,23 @@ impl Posting<'_> {
         wrote.landed().map_err(|why| refused(why.to_string()))
     }
 
-    fn moved(&self, repo: &Repo, pr: &PrKey, head: &str) -> Option<String> {
+    fn moved(&self, repo: &Repo, pr: &PrKey, head: &CommitSha) -> Option<String> {
         let new = self.reads.facts(repo, pr.number()).ok()?.head;
-        if new.starts_with(head) || !self.dropped(repo, pr, head, &new) {
+        if new.as_str().starts_with(head.as_str()) || !self.dropped(repo, pr, head, &new) {
             return None;
         }
         let (name, number) = (&repo.name, pr.number());
+        let (short_old, short_new) = (head.short(), new.short());
         Some(format!(
-            "{pr}: nothing posted. The PR moved from {} to {} during this pass, and GitHub takes no \
-             comments at {}. End this pass with `prw review end-pass {name} {number} --head {head} \
-             --no-mark`. The next pass reviews {}.",
-            Self::short(head),
-            Self::short(&new),
-            Self::short(head),
-            Self::short(&new),
+            "{pr}: nothing posted. The PR moved from {short_old} to {short_new} during this pass, and GitHub takes no \
+             comments at {short_old}. End this pass with `prw review end-pass {name} {number} --head {head} \
+             --no-mark`. The next pass reviews {short_new}."
         ))
     }
 
-    fn dropped(&self, repo: &Repo, pr: &PrKey, old: &str, new: &str) -> bool {
+    fn dropped(&self, repo: &Repo, pr: &PrKey, old: &CommitSha, new: &CommitSha) -> bool {
         let status = self.reads.compare(repo, pr.number(), old, new);
         matches!(status.as_deref(), Ok("diverged" | "behind"))
-    }
-
-    fn short(sha: &str) -> &str {
-        sha.get(..7).unwrap_or(sha)
     }
 }
 

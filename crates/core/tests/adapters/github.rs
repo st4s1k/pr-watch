@@ -133,14 +133,14 @@ pub(crate) mod github_owner {
 
     #[test]
     fn the_merged_pr_under_a_branch_is_one_pr_list() {
-        let listed = json!([{"number": 160, "state": "MERGED", "baseRefName": "main", "headRefOid": "abc",
+        let listed = json!([{"number": 160, "state": "MERGED", "baseRefName": "main", "headRefOid": "abcdef0",
         "author": {"login": "me"}, "isCrossRepository": false}]);
         let s = sandbox(&json!([{"args": ["pr", "list"], "stdout": listed.to_string()}]));
         let github = GhCli::find().expect("the fake gh");
         let found = github.merged_under(&repo(), "feature/x", "main");
         assert_eq!(
             found.unwrap(),
-            Some((prw_core::PrNumber::new(160), "abc".into()))
+            Some((prw_core::PrNumber::new(160), "abcdef0".parse().unwrap()))
         );
         assert!(seen(&s)[0]
             .starts_with("pr list -R acme/orders --head feature/x --state all --limit 10 --json"));
@@ -149,7 +149,7 @@ pub(crate) mod github_owner {
     #[test]
     fn a_branch_with_an_open_pr_or_one_someone_else_merged_has_none_under_it() {
         let one = |state: &str, author: &str| {
-            json!({"number": 160, "state": state, "baseRefName": "main", "headRefOid": "abc",
+            json!({"number": 160, "state": state, "baseRefName": "main", "headRefOid": "abcdef0",
             "author": {"login": author}, "isCrossRepository": false})
         };
         for listed in [json!([one("OPEN", "me")]), json!([one("MERGED", "ann")])] {
@@ -334,21 +334,21 @@ mod github_owner_first {
 
     #[test]
     fn a_review_dismissed_by_hand_is_not_dismissed_again() {
-        let (wrote, calls) = dismissed("DISMISSED\n", &facts("open", "abc"));
+        let (wrote, calls) = dismissed("DISMISSED\n", &facts("open", "abcdef0"));
         assert_eq!(wrote, Wrote::Already);
         assert!(calls.iter().all(|call| !call.contains("dismissals")));
     }
 
     #[test]
     fn a_review_on_a_closed_pr_is_not_dismissed() {
-        let (wrote, calls) = dismissed("CHANGES_REQUESTED\n", &facts("closed", "abc"));
+        let (wrote, calls) = dismissed("CHANGES_REQUESTED\n", &facts("closed", "abcdef0"));
         assert_eq!(wrote, Wrote::Already);
         assert!(calls.iter().all(|call| !call.contains("dismissals")));
     }
 
     #[test]
     fn an_active_review_on_an_open_pr_is_dismissed_once() {
-        let (wrote, calls) = dismissed("CHANGES_REQUESTED\n", &facts("open", "abc"));
+        let (wrote, calls) = dismissed("CHANGES_REQUESTED\n", &facts("open", "abcdef0"));
         assert!(matches!(wrote, Wrote::Done(_)));
         assert_eq!(
             calls
@@ -364,7 +364,7 @@ mod github_owner_first {
         let s = sandbox(&json!([
             {"args": ["api", "repos/acme/orders/pulls/167/reviews/55", "--jq", ".state"], "stdout": "",
              "stderr": "gh: Not Found (HTTP 404)", "code": 1},
-            {"args": ["api", "repos/acme/orders/pulls/167"], "stdout": facts("open", "abc")},
+            {"args": ["api", "repos/acme/orders/pulls/167"], "stdout": facts("open", "abcdef0")},
             {"args": ["api", "repos/acme/orders/pulls/167/reviews/55/dismissals"], "stdout": "{}"}
         ]));
         let github = GhCli::find().expect("the fake gh");
@@ -388,15 +388,17 @@ mod github_owner_first {
             {"args": ["api", "repos/acme/orders/pulls/167/reviews", "--jq", ".id"], "stdout": "81\n"}
         ]));
         let github = GhCli::find().expect("the fake gh");
-        let wrote = github.approve(&repo(), prw_core::PrNumber::new(167), "abc");
+        let head = "abcdef0".parse().unwrap();
+        let wrote = github.approve(&repo(), prw_core::PrNumber::new(167), &head);
         (wrote, posts(&s))
     }
 
     #[test]
     fn an_approval_at_the_head_is_not_given_twice() {
-        let reviews = json!([{"user": {"login": "me"}, "state": "APPROVED", "commit_id": "abc"}]);
+        let reviews =
+            json!([{"user": {"login": "me"}, "state": "APPROVED", "commit_id": "abcdef0"}]);
         assert_eq!(
-            approved(&facts("open", "abc"), &reviews),
+            approved(&facts("open", "abcdef0"), &reviews),
             (Wrote::Already, 0)
         );
     }
@@ -404,15 +406,15 @@ mod github_owner_first {
     #[test]
     fn an_approval_is_not_given_on_a_head_that_moved_or_a_pr_that_ended() {
         let none = json!([]);
-        let (moved, posted) = approved(&facts("open", "def"), &none);
+        let (moved, posted) = approved(&facts("open", "def0123"), &none);
         assert!(matches!(moved, Wrote::Refused(_)) && posted == 0);
-        let (ended, posted) = approved(&facts("closed", "abc"), &none);
+        let (ended, posted) = approved(&facts("closed", "abcdef0"), &none);
         assert!(matches!(ended, Wrote::Refused(_)) && posted == 0);
     }
 
     #[test]
     fn an_approval_is_not_given_when_the_facts_answer_is_cut() {
-        let whole = facts("open", "abc");
+        let whole = facts("open", "abcdef0");
         let (wrote, posted) = approved(&whole[..whole.len() - 1], &json!([]));
         assert!(matches!(wrote, Wrote::Refused(_)) && posted == 0);
     }
@@ -420,10 +422,10 @@ mod github_owner_first {
     #[test]
     fn an_approval_is_given_at_the_head_when_none_of_yours_is_there() {
         let reviews = json!([
-            {"user": {"login": "me"}, "state": "APPROVED", "commit_id": "old"},
-            {"user": {"login": "ann"}, "state": "APPROVED", "commit_id": "abc"}
+            {"user": {"login": "me"}, "state": "APPROVED", "commit_id": "0123456"},
+            {"user": {"login": "ann"}, "state": "APPROVED", "commit_id": "abcdef0"}
         ]);
-        let (wrote, posted) = approved(&facts("open", "abc"), &reviews);
+        let (wrote, posted) = approved(&facts("open", "abcdef0"), &reviews);
         assert_eq!(wrote, Wrote::Done("81".into()));
         assert_eq!(posted, 1);
     }
@@ -461,7 +463,11 @@ mod github_owner_first {
         ]));
         let github = GhCli::find().expect("the fake gh");
         assert_eq!(
-            github.approve(&repo(), prw_core::PrNumber::new(167), "abc"),
+            github.approve(
+                &repo(),
+                prw_core::PrNumber::new(167),
+                &"abcdef0".parse().unwrap()
+            ),
             Wrote::Done("82".into())
         );
         assert_eq!(posts(&s), 1);
@@ -485,12 +491,12 @@ mod github_owner_merge {
             &repo(),
             prw_core::PrNumber::new(167),
             MergeMethod::Squash,
-            "h167",
+            &"a000167".parse().unwrap(),
         );
         assert_eq!(wrote, Wrote::Done(String::new()));
         assert_eq!(
             seen(&s),
-            ["pr merge 167 -R acme/orders --squash --match-head-commit h167"]
+            ["pr merge 167 -R acme/orders --squash --match-head-commit a000167"]
         );
     }
 
@@ -561,7 +567,9 @@ mod github_owner_merge {
         ]));
         let github = GhCli::find().expect("the fake gh");
         assert_eq!(
-            github.failed_runs(&repo(), "h167").unwrap(),
+            github
+                .failed_runs(&repo(), &"a000167".parse().unwrap())
+                .unwrap(),
             vec!["11".to_string(), "12".to_string()]
         );
         assert_eq!(
@@ -571,7 +579,7 @@ mod github_owner_merge {
         assert_eq!(
         seen(&s),
         [
-            "run list -R acme/orders --commit h167 --status failure --json databaseId --jq .[].databaseId",
+            "run list -R acme/orders --commit a000167 --status failure --json databaseId --jq .[].databaseId",
             "run rerun 11 -R acme/orders --failed"
         ]
     );
@@ -845,7 +853,7 @@ mod github_owner_reviews {
 
     #[test]
     fn the_facts_of_a_pr_are_one_rest_read() {
-        let s = sandbox(&json!([{"args": ["api"], "stdout": &facts("open", "abc")}]));
+        let s = sandbox(&json!([{"args": ["api"], "stdout": &facts("open", "abcdef0")}]));
         let github = GhCli::find().expect("the fake gh");
         let facts = github
             .facts(&repo(), prw_core::PrNumber::new(167))
@@ -857,7 +865,7 @@ mod github_owner_reviews {
                 facts.author.as_str(),
                 facts.base.as_str()
             ),
-            ("abc", "ann", "main")
+            ("abcdef0", "ann", "main")
         );
         assert_eq!(
         seen(&s),
@@ -878,7 +886,7 @@ mod github_owner_reviews {
             &repo(),
             prw_core::PrNumber::new(167),
             ReviewEvent::RequestChanges,
-            "abc",
+            &"abcdef0".parse().unwrap(),
             "words",
             &inline,
         );
@@ -890,7 +898,7 @@ mod github_owner_reviews {
         );
         for part in [
             "event=REQUEST_CHANGES",
-            "commit_id=abc",
+            "commit_id=abcdef0",
             "comments[0][path]=a.rs",
         ] {
             assert!(call.contains(part), "{part} in {call}");
@@ -975,7 +983,12 @@ mod github_owner_reviews {
         let repo = repo();
         assert_eq!(
             github
-                .compare(&repo, prw_core::PrNumber::new(167), "aaa", "bbb")
+                .compare(
+                    &repo,
+                    prw_core::PrNumber::new(167),
+                    &"aaaaaaa".parse().unwrap(),
+                    &"bbbbbbb".parse().unwrap(),
+                )
                 .unwrap(),
             "ahead"
         );
@@ -989,7 +1002,7 @@ mod github_owner_reviews {
         assert_eq!(
             seen(&s),
             [
-                "api repos/acme/orders/compare/aaa...bbb?per_page=1 --jq .status",
+                "api repos/acme/orders/compare/aaaaaaa...bbbbbbb?per_page=1 --jq .status",
                 "api repos/acme/orders/pulls/167/reviews?per_page=100"
             ]
         );

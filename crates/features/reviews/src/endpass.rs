@@ -9,6 +9,7 @@ use std::process::Child;
 use std::time::Duration;
 
 use prw_core::clock;
+use prw_core::commitsha::CommitSha;
 use prw_core::github::{ReviewEvent, Thread, Wrote};
 use prw_core::log;
 use prw_core::pass::PassEvent;
@@ -298,7 +299,7 @@ impl<'a> EndPass<'a> {
                         StopCause::NewCommits
                     })
                 } else {
-                    let current = facts.open && facts.head == claim.head;
+                    let current = facts.open && facts.head.as_str() == claim.head;
                     Off::Reviewed(
                         current
                             .then(|| Self::no_approval(&level, ask, facts.to_default()))
@@ -314,8 +315,9 @@ impl<'a> EndPass<'a> {
         if !ending.has(PassEvent::Verdict) {
             let mut why = "none";
             if facts.open {
-                if facts.head == claim.head {
-                    carried = self.verdict(ctx, repo, pr, claim, ask, facts.to_default())?;
+                if facts.head.as_str() == claim.head {
+                    carried =
+                        self.verdict(ctx, repo, pr, &facts.head, claim, ask, facts.to_default())?;
                     why = if carried { CARRIED } else { "posted" };
                 } else {
                     log::action(&format!(
@@ -385,18 +387,18 @@ impl<'a> EndPass<'a> {
         ctx: &mut Ctx,
         repo: &Repo,
         pr: &PrKey,
+        head: &CommitSha,
         claim: &Claim,
         ask: &EndAsk,
         to_default: bool,
     ) -> Result<bool, Error> {
         let key = &pr.to_string();
         let level = Level::of(self.state_dir, repo.name.as_str(), &claim.author);
-        let head = claim.head.as_str();
         let (event, body) = match ask.verdict.as_str() {
             "comment" => (
                 ReviewEvent::Comment,
                 Self::note_body(
-                    head,
+                    head.as_str(),
                     &self.reads.threads(repo, pr.number())?,
                     &repo.me,
                     ask.note.as_deref().unwrap_or(""),
@@ -422,7 +424,7 @@ impl<'a> EndPass<'a> {
             let reviews = self.reads.reviews(repo, pr.number()).ok()?;
             Self::newest(&reviews, &repo.me, |one| {
                 one["state"] == "COMMENTED"
-                    && one["commit_id"] == head
+                    && one["commit_id"] == head.as_str()
                     && one["body"]
                         .as_str()
                         .is_some_and(|text| text.starts_with(first))
@@ -438,7 +440,7 @@ impl<'a> EndPass<'a> {
             && !level.comments_only()
             && to_default
             && !Self::holds_approval(ask.note.as_deref(), &self.threads_or_none(repo, pr)))
-        .then_some(head);
+        .then_some(head.as_str());
         if offer.is_some() || event == ReviewEvent::Approve {
             Claim::drop_approval(ctx.conn, key, None)?;
         }

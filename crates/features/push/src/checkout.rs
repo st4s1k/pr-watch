@@ -67,8 +67,9 @@ impl<'a> Checkout<'a> {
         let place = self.state_dir.pr_worktree(pr);
         Stopped::at(&place, self.git).give_up(ctx, &key);
         let live = Self::session_in(ctx, &place).is_some();
+        let head = picture.head.parse().ok();
         self.checkouts()
-            .ensure(repo, pr, &picture.branch, &picture.head, live)
+            .ensure(repo, pr, &picture.branch, head.as_ref(), live)
             .map_err(|why| match why {
                 prw_core::CheckoutsError::Unsaved(_) => Error::Unsaved(why.to_string()),
                 why @ (prw_core::CheckoutsError::OwnerWorking(_)
@@ -118,10 +119,10 @@ impl<'a> Checkout<'a> {
             )));
         }
         let checkouts = self.checkouts();
-        let (branch, head) = (&picture.branch, &picture.head);
+        let (branch, head) = (&picture.branch, picture.head.parse().ok());
         match how {
-            Press::Keep => checkouts.keep(&watched, pr, branch, head),
-            Press::Throw => checkouts.throw_away(&watched, pr, branch, head, ctx.now),
+            Press::Keep => checkouts.keep(&watched, pr, branch, head.as_ref()),
+            Press::Throw => checkouts.throw_away(&watched, pr, branch, head.as_ref(), ctx.now),
         }
         .map_err(refused)
     }

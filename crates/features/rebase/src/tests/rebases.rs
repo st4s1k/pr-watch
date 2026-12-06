@@ -43,23 +43,25 @@ fn a_pr_whose_parent_squash_merged_moves_only_its_own_commits() {
         .reads
         .expect_commits()
         .returning(|_, _| Ok(vec![("me".into(), "me@example.test".into())]));
-    mocks
-        .branches
-        .expect_merged_into()
-        .returning(|_, _| Ok(vec![(prw_core::PrNumber::new(166), "parent".into())]));
+    mocks.branches.expect_merged_into().returning(|_, _| {
+        Ok(vec![(
+            prw_core::PrNumber::new(166),
+            "aaaa166".parse().unwrap(),
+        )])
+    });
     mocks
         .git
         .expect_is_ancestor()
-        .returning(|_, old, new| old == "parent" && new == "old");
+        .returning(|_, old, new| old == "aaaa166" && new == "old");
     mocks
         .git
         .expect_merge_base()
-        .returning(|_, _, _| Ok("parent".into()));
+        .returning(|_, _, _| Ok("aaaa166".into()));
     mocks
         .git
         .expect_rebase_onto()
         .withf(move |at, upstream, since| {
-            at == place && upstream == UPSTREAM && since.as_deref() == Some("parent")
+            at == place && upstream == UPSTREAM && since.as_deref() == Some("aaaa166")
         })
         .times(1)
         .returning(|_, _, _| Ok(()));

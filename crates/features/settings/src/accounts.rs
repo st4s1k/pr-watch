@@ -90,7 +90,7 @@ impl<'a> Accounts<'a> {
                 "tokenSaved": token_saved,
                 "signedIn": jira_signed_in,
             },
-            "credentials": {
+            "provider": {
                 "claude": claude,
                 "agy": agy,
             },

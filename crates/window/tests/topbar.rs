@@ -224,7 +224,7 @@ fn a_banner_runs_the_watcher_from_here_or_opens_settings() {
     harness.get_by_label("Open Settings").click();
     harness.run_steps(6);
     assert!(presses(&asked).is_empty(), "Open Settings sends nothing");
-    harness.get_by_label("Credentials");
+    harness.get_by_label("AI provider");
 }
 
 #[test]

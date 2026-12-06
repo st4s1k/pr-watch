@@ -86,16 +86,16 @@ fn everything(jira_signed_in: bool) -> Findable {
 #[test]
 fn a_setting_is_found_by_a_word_of_its_label() {
     let findable = everything(false);
-    assert_eq!(
-        found(&findable, "cred", Scope::All),
-        vec![(FoundKind::Settings, vec!["Credentials".to_string()])]
-    );
-    let all = findable.find("CRED", Scope::All);
-    assert_eq!(
-        all[0].1,
-        vec![&Found::Setting(Section::Credentials)],
-        "the case of the typed word does not matter"
-    );
+    assert!(found(&findable, "cred", Scope::All).is_empty());
+    for query in ["Claude", "CLAUDE", "Antigravity", "sign"] {
+        assert_eq!(
+            found(&findable, query, Scope::Settings),
+            vec![(FoundKind::Settings, vec!["AI provider".to_string()])],
+            "{query}"
+        );
+        let all = findable.find(query, Scope::Settings);
+        assert_eq!(all[0].1, vec![&Found::Setting(Section::Claude)], "{query}");
+    }
 }
 
 #[test]
@@ -683,10 +683,10 @@ fn enter_on_a_pr_opens_it_in_detail() {
 fn enter_on_a_setting_opens_settings_on_it() {
     let mut world = window("setting.json", false);
     world.open_popup();
-    world.type_in_the_field("cred");
+    world.type_in_the_field("claude");
     world.press(Key::Enter);
     let app = world.harness.state();
-    assert_eq!(app.state.settings.section, Section::Credentials);
+    assert_eq!(app.state.settings.section, Section::Claude);
     assert!(app.on_screen(Pane::Settings));
 }
 

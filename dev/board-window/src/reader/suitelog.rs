@@ -9,7 +9,6 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
-const LINES: usize = 4000;
 const SHOWN: usize = 6;
 const PLACES: usize = 6;
 const NOT_THE_ERROR: [&str; 3] = ["Traceback", "During handling", "The above exception"];
@@ -34,7 +33,6 @@ pub struct SuiteLog {
     pub tag: String,
     pub failed: Vec<Failure>,
     pub log: Vec<String>,
-    pub cut: usize,
 }
 
 pub(crate) fn is_error(line: &str) -> bool {
@@ -186,11 +184,9 @@ pub fn read(tools: &Path, tag: &str) -> Result<SuiteLog, Error> {
         .into_iter()
         .chain(checks(from))
         .collect();
-    let cut = whole.len().saturating_sub(LINES);
     Ok(SuiteLog {
         tag: tag.into(),
         failed,
-        log: whole.split_off(cut),
-        cut,
+        log: whole,
     })
 }

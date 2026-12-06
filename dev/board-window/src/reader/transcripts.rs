@@ -1,6 +1,5 @@
 use crate::Error;
 use jiff::Timestamp;
-use num_traits::ToPrimitive;
 use prw_core::cli::{log::SessionLog, logtokens::LogTokens, logwho::LogWho, Cli};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -102,16 +101,13 @@ fn key(log: &Path) -> String {
 }
 
 pub fn token_units(tokens: &LogTokens) -> f64 {
-    let f = |n: u64| n.to_f64().unwrap_or_default();
-    let written_1h = f(tokens.cache_creation_1h);
-    let written_5m = f(tokens
-        .cache_creation
-        .saturating_sub(tokens.cache_creation_1h));
-    let raw = f(tokens.input)
+    let written_1h = tokens.cache_creation_1h;
+    let written_5m = tokens.cache_creation - written_1h;
+    let raw = tokens.input
         + 1.25 * written_5m
         + 2.0 * written_1h
-        + 0.1 * f(tokens.cache_read)
-        + 5.0 * f(tokens.output);
+        + 0.1 * tokens.cache_read
+        + 5.0 * tokens.output;
     raw * MODEL
         .iter()
         .find(|(name, _)| tokens.model.contains(name))
@@ -119,10 +115,7 @@ pub fn token_units(tokens: &LogTokens) -> f64 {
 }
 
 pub fn agy_token_units(tokens: &LogTokens) -> f64 {
-    (tokens.input + tokens.cache_read + tokens.output)
-        .to_f64()
-        .unwrap_or_default()
-        * AGY_WEIGHT
+    (tokens.input + tokens.cache_read + tokens.output) * AGY_WEIGHT
 }
 
 pub fn agy_log_of(brain: &Path, sid: &str) -> Option<PathBuf> {

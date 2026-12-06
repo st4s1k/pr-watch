@@ -550,8 +550,6 @@ fn read_usd(kept: &mut Kept, answer: &Path) -> Option<f64> {
 }
 
 fn claude_log_usd(logs: &[PathBuf]) -> Option<f64> {
-    use num_traits::ToPrimitive;
-    let f = |n: u64| n.to_f64().unwrap_or_default();
     let mut total = 0.0;
     let mut found = false;
     let mut seen = HashSet::new();
@@ -566,10 +564,10 @@ fn claude_log_usd(logs: &[PathBuf]) -> Option<f64> {
             if !seen.insert(t.message_key) {
                 continue;
             }
-            let written_1h = f(t.cache_creation_1h);
-            let written_5m = f(t.cache_creation.saturating_sub(t.cache_creation_1h));
-            let input = f(t.input) + 1.25 * written_5m + 2.0 * written_1h;
-            if let Some(usd) = usd_of(&t.model, input, f(t.cache_read), f(t.output)) {
+            let written_1h = t.cache_creation_1h;
+            let written_5m = (t.cache_creation - written_1h).max(0.0);
+            let input = t.input + 1.25 * written_5m + 2.0 * written_1h;
+            if let Some(usd) = usd_of(&t.model, input, t.cache_read, t.output) {
                 total += usd;
                 found = true;
             }
@@ -579,8 +577,6 @@ fn claude_log_usd(logs: &[PathBuf]) -> Option<f64> {
 }
 
 fn agy_log_usd(log: &Path, fallback_model: &str) -> Option<f64> {
-    use num_traits::ToPrimitive;
-    let f = |n: u64| n.to_f64().unwrap_or_default();
     let text = fs::read_to_string(log).ok()?;
     let mut total = 0.0;
     let mut found = false;
@@ -600,7 +596,7 @@ fn agy_log_usd(log: &Path, fallback_model: &str) -> Option<f64> {
         } else {
             t.model.as_str()
         };
-        if let Some(usd) = usd_of(model, f(t.input), f(t.cache_read), f(t.output)) {
+        if let Some(usd) = usd_of(model, t.input, t.cache_read, t.output) {
             total += usd;
             found = true;
         }

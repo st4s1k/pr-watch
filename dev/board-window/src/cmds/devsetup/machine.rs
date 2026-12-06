@@ -1,8 +1,11 @@
 use super::Setup;
+use crate::cmds::devhome::DevHome;
 use crate::cmds::sonar::{Real, Up};
 use crate::cmds::strings::Strings;
 use crate::which::Which;
 use lazy_regex::regex;
+use prw_core::cli::Cli;
+use prw_core::statedir::StateDir;
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::process::Command;
@@ -157,17 +160,47 @@ impl Machine {
             s.say(format!("gh: not logged in to {host}"));
             s.need(format!("gh auth login --hostname {host}"));
         }
-        let logged_in = regex!(r#""loggedIn": *true"#);
-        if Which::on_path("claude").is_none() {
-            s.say("Claude Code: not installed");
-            s.need("curl -fsSL https://claude.ai/install.sh | bash");
-        } else if Setup::output(Command::new("claude").args(["auth", "status"]))
-            .is_some_and(|text| logged_in.is_match(&text))
-        {
-            s.say("Claude Code: logged in");
+        let state_dir = DevHome::of(&s.t).join("state");
+        let state = if state_dir.is_dir() {
+            StateDir::new(state_dir)
         } else {
-            s.say("Claude Code: not logged in");
-            s.need("claude auth login");
+            StateDir::new(s.repo.clone())
+        };
+        let mut installed = 0usize;
+        let mut logged_in = 0usize;
+        let mut missing_install = Vec::new();
+        let mut missing_login = Vec::new();
+        for cli in Cli::ALL {
+            if cli.program().is_err() {
+                s.say(format!("{}: not installed", cli.name()));
+                let install = if cli == Cli::Claude {
+                    "curl -fsSL https://claude.ai/install.sh | bash"
+                } else {
+                    "install Antigravity (agy)"
+                };
+                missing_install.push(install);
+                continue;
+            }
+            installed += 1;
+            match cli.provider().signed_in(&state) {
+                None => {
+                    logged_in += 1;
+                    s.say(format!("{}: logged in", cli.name()));
+                }
+                Some(why) => {
+                    s.say(format!("{}: {why}", cli.name()));
+                    missing_login.push(cli.provider().sign_in_hint());
+                }
+            }
+        }
+        if installed == 0 {
+            for install in missing_install {
+                s.need(install);
+            }
+        } else if logged_in == 0 {
+            for hint in missing_login {
+                s.need(hint);
+            }
         }
         let words = Strings::here();
         if words.file().is_file() {

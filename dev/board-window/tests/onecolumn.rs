@@ -46,7 +46,7 @@ fn the_three_parts_stand_one_under_the_other() {
     let (runners, yours, other) = (
         y("Runners"),
         y("Your pr-watch sessions"),
-        y("other Claude session"),
+        y("other session"),
     );
     assert!(
         runners.max.y <= yours.min.y && yours.max.y <= other.min.y,
@@ -60,7 +60,7 @@ fn an_other_session_row_has_no_red_square_and_its_menu_ends_it() {
     let rec = Recorder::new();
     let mut h = running(with_away(1), &rec, WIDE);
     fold(&mut h, "Sessions");
-    fold(&mut h, "1 other Claude session on this Mac");
+    fold(&mut h, "1 other session on this Mac");
     let ends = h
         .query_all(By::new().label("End").role(Role::Button))
         .count();
@@ -79,8 +79,8 @@ fn an_other_session_row_has_no_red_square_and_its_menu_ends_it() {
 #[test]
 fn the_fold_says_session_for_one_and_sessions_for_more() {
     for (n, words) in [
-        (1, "1 other Claude session on this Mac"),
-        (2, "2 other Claude sessions on this Mac"),
+        (1, "1 other session on this Mac"),
+        (2, "2 other sessions on this Mac"),
     ] {
         let rec = Recorder::new();
         let mut h = running(with_away(n), &rec, WIDE);
@@ -94,7 +94,7 @@ fn the_fold_has_the_cards_chevron_and_the_subheadings_grey() {
     let rec = Recorder::new();
     let mut h = running(with_away(1), &rec, WIDE);
     fold(&mut h, "Sessions");
-    let words = "1 other Claude session on this Mac";
+    let words = "1 other session on this Mac";
     let colour = |h: &H| {
         let (texts, _) = texts_and_dots(h);
         texts
@@ -119,7 +119,7 @@ fn the_fold_opens_on_its_words_and_shuts_on_a_second_press() {
     let rec = Recorder::new();
     let mut h = running(with_away(1), &rec, WIDE);
     fold(&mut h, "Sessions");
-    let words = "1 other Claude session on this Mac";
+    let words = "1 other session on this Mac";
     let press_words = |h: &mut H| {
         let hit = h
             .query_all_by_label_contains(words)

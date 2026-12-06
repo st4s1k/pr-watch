@@ -188,7 +188,7 @@ fn the_watchdog_row_says_what_the_watchdog_is_on_hover() {
     for _ in 0..6 {
         settle(&mut h);
     }
-    h.get_by_label_contains("The watchdog starts a doctor, a Claude session that fixes things");
+    h.get_by_label_contains("The watchdog starts a doctor, a session that fixes things");
 }
 
 #[test]

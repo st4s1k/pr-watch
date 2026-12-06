@@ -34,7 +34,7 @@ const ROOM: f32 = 120.0;
 const GRIP: f32 = 6.0;
 const IDLE: f64 = 3.0;
 const NO_LIVE: &str = "No log for this session: the runner kept none.";
-const NONE: &str = "No transcript for this session: it ended, or it is no Claude session.";
+const NONE: &str = "No transcript for this session: it ended, or it kept no log.";
 
 pub struct Target {
     pub pid: String,

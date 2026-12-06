@@ -1597,8 +1597,9 @@ fn set_setting_writes_per_source_job_cells_and_refuses_unknown_source_or_unliste
         matches!(wrong_pool, prw_dev::Error::Refused(_)),
         "{wrong_pool:?}"
     );
-    assert!(press(&t, &["set-setting", "retry", "source", "api"]).is_err());
-    assert!(press(&t, &["set-setting", "queue-add", "source", "api"]).is_err());
+    assert!(press(&t, &["set-setting", "retry", "source", "api"]).is_ok());
+    assert!(press(&t, &["set-setting", "queue-add", "source", "api"]).is_ok());
+    assert!(press(&t, &["set-setting", "retry", "source", "moon"]).is_err());
 }
 
 #[test]
@@ -1679,4 +1680,69 @@ fn gate_set_writes_follow_line_as_a_bool_and_refuses_other_words() {
     assert_eq!(log(&t).lines().count(), 1);
     let why = press(&t, &["gate-set", r#"{"follow_line":"yes"}"#]).unwrap_err();
     assert!(why.starts_with("follow_line is true or false"), "{why}");
+}
+
+#[test]
+fn limit_alert_reports_exhausted_agy_pool() {
+    use jiff::Timestamp;
+    use prw_dev::cmds::limitalert::LimitAlert;
+    use prw_dev::reader::quota::{Limit, Quota, Span};
+
+    let now = Timestamp::from_second(1_760_000_000).unwrap();
+    let future = Timestamp::from_second(1_760_003_600).unwrap().to_string();
+    let past = Timestamp::from_second(1_759_999_000).unwrap().to_string();
+    let exhausted = Quota {
+        at: 1_759_999_900,
+        limits: vec![Limit {
+            family: "Claude 4.5".into(),
+            span: Span::FiveHours,
+            left: Some(0),
+            refill: future,
+        }],
+        error: None,
+    };
+    let alert = LimitAlert::check(None, "", Some(&exhausted), now).unwrap();
+    assert!(alert.contains("Antigravity Claude"), "{alert}");
+
+    let recovered = Quota {
+        at: 1_759_999_900,
+        limits: vec![Limit {
+            family: "Claude 4.5".into(),
+            span: Span::FiveHours,
+            left: Some(0),
+            refill: past,
+        }],
+        error: None,
+    };
+    assert_eq!(LimitAlert::check(None, "", Some(&recovered), now), None);
+
+    let room = Quota {
+        at: 1_759_999_900,
+        limits: vec![Limit {
+            family: "Claude 4.5".into(),
+            span: Span::FiveHours,
+            left: Some(40),
+            refill: Timestamp::from_second(1_760_003_600).unwrap().to_string(),
+        }],
+        error: None,
+    };
+    assert_eq!(LimitAlert::check(None, "", Some(&room), now), None);
+
+    let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("limitalert-agy-on-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    prw_dev::reader::quota::write_file(&dir, &exhausted);
+    assert!(LimitAlert::read_quota(&dir).is_none());
+    assert_eq!(
+        LimitAlert::check(None, "", LimitAlert::read_quota(&dir).as_ref(), now),
+        None
+    );
+    std::fs::write(dir.join("antigravity.on"), "").unwrap();
+    let loaded = LimitAlert::read_quota(&dir);
+    assert!(loaded.is_some());
+    assert!(LimitAlert::check(None, "", loaded.as_ref(), now)
+        .unwrap()
+        .contains("Antigravity Claude"));
+    let _ = std::fs::remove_dir_all(&dir);
 }

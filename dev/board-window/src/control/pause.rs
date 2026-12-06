@@ -101,13 +101,13 @@ impl Pauses<'_> {
         }
         if lane.is_empty() {
             w.say(&format!(
-                "paused {}: the Claude sessions stop now and go on at Resume",
+                "paused {}: the sessions stop now and go on at Resume",
                 w.who()
             ));
             lines(&["paused".into()])
         } else {
             w.say(&format!(
-                "{}paused {}: {}'s Claude session stops now and goes on at Resume",
+                "{}paused {}: {}'s session stops now and goes on at Resume",
                 tag_of(lane),
                 w.who(),
                 Self::runner_of(lane)

@@ -220,9 +220,8 @@ fn pause_writes_when_ends_each_session_and_resume_takes_it_away() {
     assert_eq!(lab.holds()["paused"]["all"], "2026-10-07T18:02:00");
     assert_eq!(*lab.ended.borrow(), vec![111, 222]);
     assert!(
-        lab.log().contains(
-            "paused by you, on the board: the Claude sessions stop now and go on at Resume"
-        ),
+        lab.log()
+            .contains("paused by you, on the board: the sessions stop now and go on at Resume"),
         "{}",
         lab.log()
     );
@@ -257,7 +256,13 @@ fn a_runners_pause_ends_only_its_own_session() {
     assert_eq!((code, out.as_str()), (0, "the bug runner paused\n"));
     assert_eq!(*lab.ended.borrow(), vec![111]);
     assert_eq!(lab.holds()["paused"]["bugs"], "2026-10-07T18:02:00");
-    assert!(lab.log().contains("[bugs] paused by Claude, from the command line: the bug runner's Claude session stops now"), "{}", lab.log());
+    assert!(
+        lab.log().contains(
+            "[bugs] paused by Claude, from the command line: the bug runner's session stops now"
+        ),
+        "{}",
+        lab.log()
+    );
     lab.run(&["pause", "tools"]);
     let Told { out, .. } = lab.run(&["resume", "bugs"]);
     assert!(

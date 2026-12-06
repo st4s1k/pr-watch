@@ -43,7 +43,7 @@ impl BoardTools {
         }
         if symlink(target, &link).is_ok() {
             s.say(format!(
-                "skill: {l} -> {t} (a new Claude Code session in the clone loads it)"
+                "skill: {l} -> {t} (a new session in the clone loads it)"
             ));
         }
     }
@@ -72,7 +72,7 @@ impl BoardTools {
                 let _ = fs::remove_file(&link);
                 if symlink(&target, &link).is_ok() {
                     s.say(format!(
-                        "agent: {l} -> {t} (a new Claude Code session in the clone loads it)"
+                        "agent: {l} -> {t} (a new session in the clone loads it)"
                     ));
                 }
             }

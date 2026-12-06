@@ -159,11 +159,11 @@ fn two_replies_with_the_same_message_id_count_once() {
 fn output_cache_and_sonnet_weights_add_up() {
     let tokens = |model: &str| prw_core::cli::logtokens::LogTokens {
         model: model.into(),
-        input: 1000,
-        cache_read: 10000,
-        cache_creation: 2000,
-        cache_creation_1h: 1000,
-        output: 100,
+        input: 1000.0,
+        cache_read: 10000.0,
+        cache_creation: 2000.0,
+        cache_creation_1h: 1000.0,
+        output: 100.0,
         message_key: String::new(),
     };
     assert_eq!(transcripts::token_units(&tokens("claude-opus-5-5")), 5750.0);

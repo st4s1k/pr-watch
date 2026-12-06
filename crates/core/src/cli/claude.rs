@@ -529,13 +529,15 @@ impl Provider for Claude {
                             .as_str()
                             .unwrap_or_default()
                             .to_string(),
-                        input: usage["input_tokens"].as_u64().unwrap_or(0),
-                        cache_read: usage["cache_read_input_tokens"].as_u64().unwrap_or(0),
-                        cache_creation: usage["cache_creation_input_tokens"].as_u64().unwrap_or(0),
+                        input: usage["input_tokens"].as_f64().unwrap_or(0.0),
+                        cache_read: usage["cache_read_input_tokens"].as_f64().unwrap_or(0.0),
+                        cache_creation: usage["cache_creation_input_tokens"]
+                            .as_f64()
+                            .unwrap_or(0.0),
                         cache_creation_1h: usage["cache_creation"]["ephemeral_1h_input_tokens"]
-                            .as_u64()
-                            .unwrap_or(0),
-                        output: usage["output_tokens"].as_u64().unwrap_or(0),
+                            .as_f64()
+                            .unwrap_or(0.0),
+                        output: usage["output_tokens"].as_f64().unwrap_or(0.0),
                         message_key: format!("{}:{}", entry["message"]["id"], entry["requestId"]),
                     }
                 });

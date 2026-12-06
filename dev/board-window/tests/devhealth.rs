@@ -1,7 +1,7 @@
 use jiff::civil::date;
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp, Zoned};
-use prw_dev::control::health::{AgyTelemetry, Facts, Problem};
+use prw_dev::control::health::{AgyTelemetry, Facts, PoolIssue, Problem};
 use prw_dev::control::holds::Holds;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -84,6 +84,7 @@ fn world() -> Facts {
         parked: vec![],
         clone_behind: false,
         agy_telemetry: AgyTelemetry::Off,
+        agy_pools: vec![],
     }
 }
 fn without(mut f: Facts, name: &str) -> Facts {
@@ -768,5 +769,53 @@ fn agy_telemetry_not_off_is_a_maintainer_problem() {
     assert_eq!(AgyTelemetry::read(&dir), AgyTelemetry::NotOff);
     std::fs::write(agy.join("settings.json"), r#"{"telemetryEnabled": false}"#).unwrap();
     assert_eq!(AgyTelemetry::read(&dir), AgyTelemetry::Off);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn exhausted_agy_pool_is_a_maintainer_problem() {
+    let mut f = world();
+    assert_eq!(lines(Facts::agy_pools, &f), none());
+    f.agy_pools = vec![PoolIssue {
+        label: "Antigravity Claude".into(),
+        refill: "20:00".into(),
+    }];
+    let found = f.agy_pools();
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].rule, "usage");
+    assert_eq!(found[0].owner, "maintainer");
+    assert!(
+        found[0].what.contains("Antigravity Claude") && found[0].what.contains("20:00"),
+        "{}",
+        found[0].what
+    );
+    assert!(f.problems().iter().any(|p| p.rule == "usage"));
+
+    let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("devhealth-agy-pools-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let now = jiff::Timestamp::from_second(1_760_000_000).unwrap();
+    let future = jiff::Timestamp::from_second(1_760_003_600)
+        .unwrap()
+        .to_string();
+    prw_dev::reader::quota::write_file(
+        &dir,
+        &prw_dev::reader::quota::Quota {
+            at: 1_759_999_900,
+            limits: vec![prw_dev::reader::quota::Limit {
+                family: "Claude 4.5".into(),
+                span: prw_dev::reader::quota::Span::FiveHours,
+                left: Some(0),
+                refill: future,
+            }],
+            error: None,
+        },
+    );
+    assert!(Facts::read_agy_pools(&dir, now).is_empty());
+    std::fs::write(dir.join("antigravity.on"), "").unwrap();
+    let pools = Facts::read_agy_pools(&dir, now);
+    assert_eq!(pools.len(), 1);
+    assert_eq!(pools[0].label, "Antigravity Claude");
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -351,7 +351,7 @@ fn cut_off_by_a_pause_it_goes_on_at_resume() {
         words(&["-p", &Texts::cut_off(true), "--resume", "s9"])
     );
     assert!(Texts::cut_off(true).contains("(the maintainer paused the runners)"));
-    assert_eq!(w.said[..3], ["  build session cut off (paused by you): it goes on in the same session when it is green", "paused by you: no Claude session starts until Resume", "resumed: nothing paused, the health check is green"]);
+    assert_eq!(w.said[..3], ["  build session cut off (paused by you): it goes on in the same session when it is green", "paused by you: no session starts until Resume", "resumed: nothing paused, the health check is green"]);
     assert_eq!(w.slept, [30]);
     assert_eq!(end.result, "WAITING for the maintainer");
 }

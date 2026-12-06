@@ -5,6 +5,7 @@ use std::time::Duration;
 use serde_json::Value;
 
 use crate::computer::Computer;
+use crate::conversationid::ConversationId;
 use crate::plan::{self, Plan};
 use crate::process::{self, Failed};
 use crate::programs;
@@ -161,24 +162,24 @@ impl Claude {
             .collect()
     }
 
-    fn temp_root(cwd: &Path, session: Option<&str>, sub: &str) -> Option<PathBuf> {
-        let session = session.filter(|id| !id.is_empty())?;
+    fn temp_root(cwd: &Path, session: Option<&ConversationId>, sub: &str) -> Option<PathBuf> {
+        let session = session?;
         let base = std::env::temp_dir().join("claude");
-        Some(base.join(Self::slug(cwd)).join(session).join(sub))
+        Some(base.join(Self::slug(cwd)).join(session.as_str()).join(sub))
     }
 
-    fn saved_results_root(cwd: &Path, session: Option<&str>) -> Option<PathBuf> {
-        let session = session.filter(|id| !id.is_empty())?;
+    fn saved_results_root(cwd: &Path, session: Option<&ConversationId>) -> Option<PathBuf> {
+        let session = session?;
         let projects = Self::dir()?.join("projects");
         Some(
             projects
                 .join(Self::slug(cwd))
-                .join(session)
+                .join(session.as_str())
                 .join("tool-results"),
         )
     }
 
-    fn in_claude_temp(resolved: &Path, session: &str, folder: &str) -> bool {
+    fn in_claude_temp(resolved: &Path, session: &ConversationId, folder: &str) -> bool {
         let raw = PathBuf::from("/tmp");
         let real = std::fs::canonicalize(&raw).unwrap_or_else(|_| raw.clone());
         [raw, real].into_iter().any(|root| {
@@ -189,7 +190,7 @@ impl Claude {
                         .as_os_str()
                         .to_string_lossy()
                         .starts_with("claude-")
-                    && parts[2].as_os_str() == session
+                    && parts[2].as_os_str() == session.as_str()
                     && parts[3].as_os_str() == folder
             })
         })
@@ -239,7 +240,7 @@ impl Claude {
         }
     }
 
-    fn is_own_scratchpad(resolved: &Path, cwd: &Path, session: &str) -> bool {
+    fn is_own_scratchpad(resolved: &Path, cwd: &Path, session: &ConversationId) -> bool {
         let roots: Vec<PathBuf> = Self::temp_root(cwd, Some(session), "scratchpad")
             .into_iter()
             .collect();
@@ -298,8 +299,8 @@ impl Provider for Claude {
         env::trust(folder)
     }
 
-    fn new_session_id(&self) -> Result<String, EnvError> {
-        env::new_claude_id()
+    fn new_session_id(&self) -> Result<Option<ConversationId>, EnvError> {
+        env::new_claude_id().map(Some)
     }
 
     fn command<'a>(&self, run: &'a RunCommand<'a>) -> Vec<String> {
@@ -317,7 +318,7 @@ impl Provider for Claude {
         }
     }
 
-    fn deliver_message(&self, _conversation_id: &str, _text: &str) -> bool {
+    fn deliver_message(&self, _conversation_id: Option<&ConversationId>, _text: &str) -> bool {
         false
     }
 
@@ -377,7 +378,9 @@ impl Provider for Claude {
                 || payload.get("hook_event_name").is_some());
         HookPayload {
             detected,
-            session_id: payload["session_id"].as_str().map(String::from),
+            session_id: payload["session_id"]
+                .as_str()
+                .and_then(|id| id.parse().ok()),
             conversation_id: None,
             transcript_path: payload["transcript_path"].as_str().map(String::from),
             tool_name: payload
@@ -462,10 +465,16 @@ impl Provider for Claude {
         Tools::parse_claude(payload, cwd)
     }
 
-    fn owns_path(&self, kind: OwnPath, resolved: &Path, cwd: &Path, session: &str) -> bool {
-        if session.is_empty() {
+    fn owns_path(
+        &self,
+        kind: OwnPath,
+        resolved: &Path,
+        cwd: &Path,
+        session: Option<&ConversationId>,
+    ) -> bool {
+        let Some(session) = session else {
             return false;
-        }
+        };
         match kind {
             OwnPath::Scratchpad => Self::is_own_scratchpad(resolved, cwd, session),
             OwnPath::ToolOutput => {
@@ -484,7 +493,7 @@ impl Provider for Claude {
                         resolved.strip_prefix(&root).is_ok_and(|rest| {
                             let parts: Vec<_> = rest.components().collect();
                             parts.len() > 3
-                                && parts[1].as_os_str() == session
+                                && parts[1].as_os_str() == session.as_str()
                                 && parts[2].as_os_str() == "tool-results"
                         })
                     })
@@ -497,14 +506,15 @@ impl Provider for Claude {
         }
     }
 
-    fn scratchpad_folder(&self, cwd: &Path, session: &str) -> Option<PathBuf> {
-        Self::temp_root(cwd, Some(session), "scratchpad")
+    fn scratchpad_folder(
+        &self,
+        cwd: &Path,
+        session: Option<&ConversationId>,
+    ) -> Option<PathBuf> {
+        Self::temp_root(cwd, session, "scratchpad")
     }
 
-    fn conversation_log(&self, folder: &Path, id: &str) -> Option<PathBuf> {
-        if id.is_empty() {
-            return None;
-        }
+    fn conversation_log(&self, folder: &Path, id: &ConversationId) -> Option<PathBuf> {
         let projects = Self::dir()?.join("projects");
         let real = std::fs::canonicalize(folder).unwrap_or_else(|_| folder.to_path_buf());
         [folder, real.as_path()]

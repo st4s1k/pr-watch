@@ -103,7 +103,7 @@ impl Env {
             key: prw_sessions::SessionKey::parse(key),
             host: session_id.into(),
             folder: self.folder.display().to_string(),
-            claude: claude.into(),
+            conversation: claude.parse().ok(),
             first: first_prompt.into(),
             state: state.into(),
             began: T0,
@@ -382,8 +382,11 @@ fn a_session_that_wrote_no_conversation_starts_fresh_with_its_brief_and_restarts
     let first = ended.follow(&mut env.conn, &run, &data, T0 + 60);
     assert!(first[0].contains("started again"), "{first:?}");
     assert_eq!(
-        Record::get(&env.conn, SESSION).unwrap().unwrap().claude,
-        CLAUDE
+        Record::get(&env.conn, SESSION)
+            .unwrap()
+            .unwrap()
+            .conversation,
+        CLAUDE.parse().ok()
     );
 
     Record::set_state(&mut env.conn, SESSION, prw_sessions::Session::Ended).unwrap();

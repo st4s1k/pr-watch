@@ -36,7 +36,12 @@ impl<'a> Asked<'a> {
             Record::all(conn).map_err(|why| refuse(StatusCode::INTERNAL_SERVER_ERROR, &why))?;
         all.into_iter()
             .find(|one| {
-                (!session.is_empty() && (one.id == session || one.claude == session))
+                (!session.is_empty()
+                    && (one.id == session
+                        || one
+                            .conversation
+                            .as_ref()
+                            .is_some_and(|conv| conv.as_str() == session)))
                     || (session.is_empty() && !pr.is_empty() && one.pr == pr)
                     || (session.is_empty()
                         && pr.is_empty()

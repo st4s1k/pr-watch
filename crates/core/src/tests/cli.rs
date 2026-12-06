@@ -160,7 +160,7 @@ fn launch_builds_cli_specific_commands() {
     let claude = Launch {
         program: "/bin/claude".into(),
         resume: false,
-        conversation: "uuid-1".into(),
+        conversation: "uuid-1".parse().ok(),
         name: "orders-1-review".into(),
         free: false,
         model: "opus".into(),
@@ -179,7 +179,7 @@ fn launch_builds_cli_specific_commands() {
     let agy = Launch {
         program: "/bin/agy".into(),
         resume: true,
-        conversation: "conv-1".into(),
+        conversation: "conv-1".parse().ok(),
         model: "gemini-4-neon".into(),
         settings: json!({"trustedWorkspaces": ["/work"]}),
         prompt: "hi".into(),

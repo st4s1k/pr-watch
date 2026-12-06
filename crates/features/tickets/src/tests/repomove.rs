@@ -68,7 +68,7 @@ fn immediate_restart_closes_and_resumes_the_session_through_its_parts() {
         key: prw_sessions::SessionKey::parse("PRJ-1"),
         host: "PRJ-1-billing-plan".into(),
         folder: folder.display().to_string(),
-        claude: "claude-move-1".into(),
+        conversation: "claude-move-1".parse().ok(),
         ..Record::default()
     };
     Record::claim(&mut conn, &record, false).unwrap();
@@ -168,7 +168,7 @@ fn repomove_run_checks_out_the_new_repo_renames_the_session_and_restarts() {
         key: prw_sessions::SessionKey::parse("PRJ-1"),
         host: "PRJ-1-orders-plan".into(),
         folder: path.join("old").display().to_string(),
-        claude: "claude-run-1".into(),
+        conversation: "claude-run-1".parse().ok(),
         ..Record::default()
     };
     Record::claim(&mut conn, &record, false).unwrap();

@@ -172,7 +172,11 @@ impl Cli {
         agy::Agy::dir()
     }
 
-    pub fn conversation_log(self, folder: &Path, id: &str) -> Option<PathBuf> {
+    pub fn conversation_log(
+        self,
+        folder: &Path,
+        id: &crate::conversationid::ConversationId,
+    ) -> Option<PathBuf> {
         self.provider().conversation_log(folder, id)
     }
 

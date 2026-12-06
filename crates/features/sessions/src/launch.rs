@@ -20,7 +20,7 @@ use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::ticketboard::TicketBoard;
 use prw_core::ticketkey::TicketKey;
-use prw_core::{clock, log, paths, store};
+use prw_core::{clock, log, paths, store, ConversationId};
 use serde_json::{json, Value};
 
 use prw_core::session::Kind;
@@ -129,8 +129,12 @@ impl<'a> Launcher<'a> {
         self.start_as(job, true, None, "", None)
     }
 
-    pub fn start_from(&self, job: &Job, claude: &str) -> Result<Started, Error> {
-        self.start_as(job, false, Some(claude), "", None)
+    pub fn start_from(
+        &self,
+        job: &Job,
+        conversation: Option<&ConversationId>,
+    ) -> Result<Started, Error> {
+        self.start_as(job, false, conversation, "", None)
     }
 
     pub fn start_chat(&self, job: &Job, own: &str, name: &str) -> Result<Started, Error> {
@@ -147,7 +151,7 @@ impl<'a> Launcher<'a> {
         &self,
         job: &Job,
         resumes: bool,
-        from: Option<&str>,
+        from: Option<&ConversationId>,
         own: &str,
         named: Option<&str>,
     ) -> Result<Started, Error> {
@@ -377,7 +381,7 @@ impl<'a> Launcher<'a> {
 
     pub(crate) fn wanted_record(
         job: &Job,
-        from: Option<&str>,
+        from: Option<&ConversationId>,
         named: Option<&str>,
         pick: &Pick,
     ) -> Result<Record, Error> {
@@ -387,8 +391,8 @@ impl<'a> Launcher<'a> {
             key: crate::sessionkey::SessionKey::parse(job.ticket),
             pr: job.pr_key(),
             job: job.kind.word().into(),
-            claude: match from {
-                Some(claude) => claude.into(),
+            conversation: match from {
+                Some(conv) => Some(conv.clone()),
                 None => pick.cli.provider().new_session_id()?,
             },
             since: clock::now(),
@@ -574,7 +578,7 @@ impl<'a> Launcher<'a> {
             Launch {
                 program: args.program.to_path_buf(),
                 resume,
-                conversation: session.claude.clone(),
+                conversation: session.conversation.clone(),
                 name: id.clone(),
                 free: job.kind == Kind::Chat,
                 model: flags.model,
@@ -590,7 +594,7 @@ impl<'a> Launcher<'a> {
             Launch {
                 program: args.program.to_path_buf(),
                 resume,
-                conversation: session.claude.clone(),
+                conversation: session.conversation.clone(),
                 name: id.clone(),
                 free: job.kind == Kind::Chat,
                 model: options.model.name.clone(),

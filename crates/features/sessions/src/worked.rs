@@ -39,8 +39,10 @@ impl<'a> Worked<'a> {
     }
 
     fn times_of(session: &Record) -> Vec<i64> {
-        let Some(log) = SessionLog::of(session.cli, Path::new(&session.folder), &session.claude)
-        else {
+        let Some(conv) = session.conversation.as_ref() else {
+            return Vec::new();
+        };
+        let Some(log) = SessionLog::of(session.cli, Path::new(&session.folder), conv) else {
             return Vec::new();
         };
         log.entries().into_iter().filter_map(|e| e.at).collect()

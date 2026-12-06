@@ -51,7 +51,7 @@ impl DevChat {
             .find_map(|cli| cli.provider().read_hook(hook).transcript_path)
     }
 
-    pub fn session_id(hook: &Value) -> Option<String> {
+    pub fn session_id(hook: &Value) -> Option<prw_core::ConversationId> {
         Cli::ALL
             .into_iter()
             .find_map(|cli| cli.provider().read_hook(hook).session_id)
@@ -269,7 +269,7 @@ fn transcript_of(hook: &Value) -> Option<PathBuf> {
         .provider()
         .read_hook(hook)
         .session_id
-        .filter(|i| !i.is_empty() && !i.contains(['/', '.']))
+        .filter(|i| !i.as_str().contains('.'))
     {
         let projects = Cli::claude_dir()?.join("projects");
         if let Some(found) = std::fs::read_dir(projects)
@@ -287,7 +287,7 @@ fn transcript_of(hook: &Value) -> Option<PathBuf> {
         .provider()
         .read_hook(hook)
         .session_id
-        .filter(|i| !i.is_empty() && !i.contains(['/', '.']))?;
+        .filter(|i| !i.as_str().contains('.'))?;
     let info = Cli::Agy.provider().info();
     let brain = info.brain_dir_in(&home)?;
     info.brain_log_in(&brain, &id)

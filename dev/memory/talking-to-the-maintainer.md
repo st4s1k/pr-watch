@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: feedback
   originSessionId: f4f49258-bade-40db-a645-b0a2c5d9ee6a
-  modified: 2026-11-24T20:07:57.355Z
+  modified: 2026-12-06T20:24:27.537Z
 ---
 
 ## Debate, then a quiz
@@ -23,6 +23,7 @@ Dialogue, not yes. Debate first, then a quiz.
 - A pick between tools or terms they may not know gets a text above the quiz. Plain words, a Java peer, plus and minus, why my pick (2026-10-30 minijinja or askama).
 - A rare case gets the cheapest path. Count how often it comes before recommending a lasting change (2026-11-05, SSH push for one workflow-file PR).
 - An open choice at the end of a reply is a quiz, never prose. A quiz needs a real doubt, with a strong argument, act and say the cons ([[initiative]]).
+- No quiz while the maintainer thinks a design through in dialogue ("let's think about it", "start from square one"). Ask in prose, one point at a time, until they say to settle. Why: 2026-12-06 topic review-bands, three quizzes in a row were rejected to clarify, then "please continue the dialogue temporarily without quizes", "it disrupts the conversation format I am trying to have".
 - Mid-workday, take every pick that can be undone myself and say "Went with <pick>". A question that must wait goes to the topic file with a picture or one real case, asked after work (2026-11-10 12:44, "I can't think right now, you don't give me enough data to make a decision").
 - No quiz while they drive, in away mode, or on a turn the settle mod's "resume" started. Take my Recommended pick if it can be undone and say "Went with <pick>, <why>". What cannot be undone waits in the topic file and hand-over. A hook refused these quizzes from 2026-11-06 to 2026-11-19; no hook does now (hooks only stop damage), so the rule is mine to keep (2026-11-02, 2026-11-06 night lost until 09:20).
 

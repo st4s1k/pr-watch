@@ -109,6 +109,14 @@ impl Procs {
         Self::top(self.grouped(|p| Some(p.name.clone())), n, Group::by_cpu)
     }
 
+    pub fn rest_by_cpu(&self, n: usize) -> Vec<Group> {
+        Self::top(
+            self.grouped(|p| p.ours().is_none().then(|| p.name.clone())),
+            n,
+            Group::by_cpu,
+        )
+    }
+
     pub fn by_memory(&self, n: usize) -> Vec<Group> {
         Self::top(self.grouped(|p| Some(p.name.clone())), n, Group::by_memory)
     }

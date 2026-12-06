@@ -1,73 +1,82 @@
 use crate::loadreading::{Reading, GB};
 use crate::memory::Pressure;
 use crate::procs::Group;
-use crate::theme::{regular, semibold, AMBER, BODY, RED, TEXT, TEXT2, TEXT3};
 use eframe::egui::{
-    Align, Color32, Context, Frame, Layout, Popup, PopupCloseBehavior, Response, RichText, Sense,
-    Ui,
+    pos2, vec2, Align, Color32, Context, CornerRadius, Frame, Layout, Popup, PopupCloseBehavior,
+    Rect, Response, RichText, Sense, Stroke, Ui,
 };
 use egui_extras::Column;
 use num_traits::ToPrimitive;
 use prw_ui::spin::Spin;
 use prw_ui::tables::TableParts;
+use prw_ui::theme::{
+    regular, semibold, tokens, Palette, BODY, HEADING, NO_GAP, PAD_MARGIN, RADIUS, ROW_GAP,
+    RULE_BAR_INDENT, SECTION_GAP, SPINNER_SMALL, STEP_BAR_HIGH,
+};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 const EVERY: Duration = Duration::from_secs(2);
 const WIDTH: f32 = 440.0;
-const VALUE: f32 = 84.0;
+const BAR_WIDTH: f32 = 56.0;
+const COUNT_WIDTH: f32 = 36.0;
+const CPU_WIDTH: f32 = 54.0;
 const TOP: usize = 8;
 const MB: u64 = 1024 * 1024;
+const ALL_OF_OURS: &str = "All of ours";
 
-#[derive(PartialEq)]
 enum Kind {
     Head,
-    Line,
+    Program { share: f32, accent: Color32 },
+    Note,
+    Total,
 }
 
 struct Row {
     kind: Kind,
     name: String,
-    values: Vec<String>,
-    colour: Color32,
+    count: String,
+    cpu: String,
 }
 
 impl Row {
-    fn head(name: &str, values: &[&str]) -> Row {
+    fn head(name: &str) -> Row {
         Row {
             kind: Kind::Head,
             name: name.into(),
-            values: values
-                .iter()
-                .map(std::string::ToString::to_string)
-                .collect(),
-            colour: TEXT3,
+            count: "count".into(),
+            cpu: "cpu".into(),
         }
     }
 
-    fn line(name: &str, values: Vec<String>) -> Row {
+    fn program(g: &Group, max_cpu: f32, accent: Color32) -> Row {
         Row {
-            kind: Kind::Line,
+            kind: Kind::Program {
+                share: (g.cpu / max_cpu).clamp(0.0, 1.0),
+                accent,
+            },
+            name: g.name.clone(),
+            count: format!("\u{d7}{}", g.count),
+            cpu: LoadPanel::percent(g.cpu),
+        }
+    }
+
+    fn note(text: &str) -> Row {
+        Row {
+            kind: Kind::Note,
+            name: text.into(),
+            count: String::new(),
+            cpu: String::new(),
+        }
+    }
+
+    fn total(name: &str, count: Option<usize>, cpu: f32) -> Row {
+        Row {
+            kind: Kind::Total,
             name: name.into(),
-            values,
-            colour: TEXT2,
+            count: count.map_or_else(String::new, |c| format!("\u{d7}{c}")),
+            cpu: LoadPanel::percent(cpu),
         }
-    }
-
-    fn tinted(mut self, colour: Color32) -> Row {
-        self.colour = colour;
-        self
-    }
-
-    fn of_group(g: &Group, with_cpu: bool, with_memory: bool) -> Row {
-        let mut values = vec![format!("\u{d7}{}", g.count)];
-        if with_cpu {
-            values.push(LoadPanel::percent(g.cpu));
-        }
-        if with_memory {
-            values.push(LoadPanel::size(g.rss));
-        }
-        Row::line(&g.name, values)
     }
 }
 
@@ -93,13 +102,19 @@ impl LoadPanel {
     }
 
     pub fn show(&self, anchor: &Response) {
+        let t = tokens(&anchor.ctx);
         Popup::from_toggle_button_response(anchor)
             .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
-            .gap(3.0)
-            .frame(Frame::popup(&anchor.ctx.global_style()).inner_margin(8))
+            .gap(f32::from(RADIUS))
+            .frame(
+                Frame::popup(&anchor.ctx.global_style())
+                    .fill(t.panel)
+                    .stroke(Stroke::new(1.0, t.hair))
+                    .inner_margin(PAD_MARGIN),
+            )
             .show(|ui| {
                 ui.set_width(WIDTH);
-                ui.spacing_mut().item_spacing.y = prw_ui::theme::NO_GAP;
+                ui.spacing_mut().item_spacing.y = NO_GAP;
                 self.refresh(ui.ctx());
                 let reading = self
                     .shared
@@ -135,137 +150,232 @@ impl LoadPanel {
     }
 
     fn reading(ui: &mut Ui) {
+        let t = tokens(ui.ctx());
         ui.horizontal(|ui| {
-            Spin::spinner(ui, prw_ui::theme::SPINNER_SMALL, TEXT3);
+            Spin::spinner(ui, SPINNER_SMALL, t.faint);
             ui.label(
                 RichText::new("Reading\u{2026}")
                     .font(regular(BODY))
-                    .color(TEXT3),
+                    .color(t.faint),
             );
         });
     }
 
     fn draw(ui: &mut Ui, r: &Reading) {
-        Self::table(ui, &Self::rows(r));
+        let t = tokens(ui.ctx());
+        let ours = r.procs.ours();
+        Self::summary(ui, r, &ours, t);
+        ui.add_space(SECTION_GAP);
+        Self::table(ui, &Self::rows(r, &ours, t), t);
+        ui.add_space(SECTION_GAP);
+        Self::footer(ui, r, t);
     }
 
-    fn rows(r: &Reading) -> Vec<Row> {
-        let mut rows = vec![
-            Row::head("Load", &["1 min", "5 min", "15 min"]),
-            Row::line(
-                "Average",
-                r.load.iter().map(|l| format!("{l:.1}")).collect(),
-            ),
-            Row::line("Cores", vec![r.cores.to_string()]),
-            Row::line("Runners' limit", vec![format!("{:.0}", r.limit)]),
-            Row::head("CPU", &["count", "cpu"]),
-            Row::line(
-                "All cores",
-                vec![String::new(), Self::percent(r.cpu_of_all())],
-            ),
-        ];
-        rows.extend(
-            r.procs
-                .by_cpu(TOP)
-                .iter()
-                .map(|g| Row::of_group(g, true, false)),
+    fn summary(ui: &mut Ui, r: &Reading, ours: &[Group], t: &Palette) {
+        let (answer, colour) = Self::answer(r, t);
+        let tip = format!(
+            "1 min {:.1} \u{b7} 5 min {:.1} \u{b7} 15 min {:.1}",
+            r.load[0], r.load[1], r.load[2]
         );
-        rows.push(Row::head("Memory", &["count", "memory"]));
-        match &r.memory {
-            Some(m) => {
-                let pressure = match m.pressure {
-                    Pressure::Normal => TEXT2,
-                    Pressure::Warning => AMBER,
-                    Pressure::Critical => RED,
-                };
-                rows.push(Row::line("RAM used", vec![Self::size(m.used)]));
-                rows.push(Row::line("RAM free", vec![Self::size(m.free())]));
-                rows.push(Row::line("Pressure", vec![m.pressure.words().into()]).tinted(pressure));
-                rows.push(Row::line("Swap used", vec![Self::size(m.swap_used)]));
-                rows.push(Row::line("Swap total", vec![Self::size(m.swap_total)]));
+        ui.label(RichText::new(answer).font(semibold(HEADING)).color(colour))
+            .on_hover_text(tip);
+        ui.add_space(ROW_GAP);
+        ui.label(
+            RichText::new(format!(
+                "Load {:.0} on {} cores. Runners wait above {:.0}.",
+                r.load[0], r.cores, r.limit
+            ))
+            .font(regular(BODY))
+            .color(t.muted),
+        );
+        let top_two: Vec<&str> = ours
+            .iter()
+            .filter(|g| g.name != ALL_OF_OURS)
+            .take(2)
+            .map(|g| g.name.as_str())
+            .collect();
+        if !top_two.is_empty() {
+            ui.label(
+                RichText::new(format!("Mostly: {}", top_two.join(", ")))
+                    .font(regular(BODY))
+                    .color(t.muted),
+            );
+        }
+    }
+
+    fn answer(r: &Reading, t: &Palette) -> (&'static str, Color32) {
+        let load = r.load[0];
+        if load > r.limit {
+            ("Busy \u{b7} runners hold new work", t.red)
+        } else if load > r.cores.to_f32().unwrap_or_default() {
+            ("Fine", t.amber)
+        } else {
+            ("Quiet", t.green)
+        }
+    }
+
+    fn rows(r: &Reading, ours: &[Group], t: &Palette) -> Vec<Row> {
+        let max_cpu = (r.cores.max(1).to_f32().unwrap_or(1.0) * 100.0).max(1.0);
+        let mut rows = vec![Row::head("What we run")];
+        let our_programs: Vec<&Group> = ours.iter().filter(|g| g.name != ALL_OF_OURS).collect();
+        if our_programs.is_empty() {
+            rows.push(Row::note("Nothing of ours runs"));
+        } else {
+            rows.extend(
+                our_programs
+                    .iter()
+                    .map(|g| Row::program(g, max_cpu, t.builds)),
+            );
+            if let Some(all) = ours.iter().find(|g| g.name == ALL_OF_OURS) {
+                rows.push(Row::total(ALL_OF_OURS, Some(all.count), all.cpu));
             }
-            None => rows.push(Row::line("RAM and swap", vec!["not read".into()]).tinted(AMBER)),
         }
-        rows.push(
-            Row::line("fseventsd memory", vec![Self::size(r.fseventsd())])
-                .tinted(r.fseventsd_colour()),
-        );
+        rows.push(Row::head("Rest of the Mac"));
         rows.extend(
             r.procs
-                .by_memory(TOP)
+                .rest_by_cpu(TOP)
                 .iter()
-                .map(|g| Row::of_group(g, false, true)),
+                .map(|g| Row::program(g, max_cpu, t.muted)),
         );
-        rows.push(Row::head("What we run", &["count", "cpu", "memory"]));
-        let ours = r.procs.ours();
-        if ours.is_empty() {
-            rows.push(Row::line("Nothing of ours runs", vec![]));
-        }
-        rows.extend(ours.iter().map(|g| Row::of_group(g, true, true)));
-        rows.push(Row::head("Disks", &["used", "free"]));
-        rows.push(match r.main {
-            Some(s) => Row::line("Main disk", vec![Self::size(s.used()), Self::size(s.free)]),
-            None => Row::line("Main disk", vec!["not read".into()]).tinted(AMBER),
-        });
-        rows.push(match r.builds {
-            Some(s) => Row::line(
-                "Builds disk",
-                vec![Self::size(s.used()), Self::size(s.free)],
-            ),
-            None => Row::line("Builds disk", vec!["not mounted".into()]).tinted(AMBER),
-        });
+        rows.push(Row::total("All cores", None, r.cpu_of_all()));
         rows
     }
 
-    fn table(ui: &mut Ui, rows: &[Row]) {
-        let cols = rows.iter().map(|r| r.values.len()).max().unwrap_or(0);
-        let high = (ui.ctx().content_rect().height() - 80.0).max(200.0);
-        let mut table = TableParts::builder(ui, "load panel")
-            .sense(Sense::hover())
-            .striped(false);
+    fn table(ui: &mut Ui, rows: &[Row], t: &Palette) {
+        let high = (ui.ctx().content_rect().height() - 160.0).max(160.0);
         let own = rows.len().to_f32().unwrap_or_default() * TableParts::ROW_HIGH;
-        table = table
+        TableParts::builder(ui, "load panel")
+            .sense(Sense::hover())
+            .striped(false)
             .vscroll(true)
             .min_scrolled_height(own.min(high))
-            .max_scroll_height(high);
-        table = table.column(Column::remainder().clip(true));
-        for _ in 0..cols {
-            table = table.column(Column::exact(VALUE));
-        }
-        table.body(|mut body| {
-            for r in rows {
-                body.row(TableParts::ROW_HIGH, |mut row| {
-                    let font = if r.kind == Kind::Head {
-                        semibold(BODY)
-                    } else {
-                        regular(BODY)
-                    };
-                    let name = if r.kind == Kind::Head { TEXT } else { r.colour };
-                    row.col(|ui| {
-                        ui.label(RichText::new(&r.name).font(font.clone()).color(name));
+            .max_scroll_height(high)
+            .column(Column::remainder().clip(true))
+            .column(Column::exact(BAR_WIDTH))
+            .column(Column::exact(COUNT_WIDTH))
+            .column(Column::exact(CPU_WIDTH))
+            .body(|mut body| {
+                for r in rows {
+                    body.row(TableParts::ROW_HIGH, |mut row| {
+                        Self::draw_row(&mut row, r, t);
                     });
-                    let skip = cols - r.values.len();
-                    for c in 0..cols {
-                        row.col(|ui| {
-                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                if let Some(v) = c
-                                    .checked_sub(skip)
-                                    .and_then(|i| r.values.get(i))
-                                    .filter(|v| !v.is_empty())
-                                {
-                                    let font = if r.kind == Kind::Head {
-                                        regular(BODY)
-                                    } else {
-                                        font.clone()
-                                    };
-                                    ui.label(RichText::new(v).font(font).color(r.colour));
-                                }
-                            });
-                        });
-                    }
-                });
+                }
+            });
+    }
+
+    fn draw_row(row: &mut egui_extras::TableRow<'_, '_>, r: &Row, t: &Palette) {
+        let (font, name_colour, value_colour, indent) = match r.kind {
+            Kind::Head => (semibold(BODY), t.text, t.faint, 0.0),
+            Kind::Program { .. } | Kind::Note => (regular(BODY), t.muted, t.muted, RULE_BAR_INDENT),
+            Kind::Total => (semibold(BODY), t.text, t.text, 0.0),
+        };
+        row.col(|ui| {
+            ui.horizontal(|ui| {
+                if indent > 0.0 {
+                    ui.add_space(indent);
+                }
+                ui.label(RichText::new(&r.name).font(font.clone()).color(name_colour));
+            });
+        });
+        row.col(|ui| {
+            if let Kind::Program { share, accent } = r.kind {
+                Self::bar(ui, share, accent, t.well);
             }
         });
+        let value_font = if matches!(r.kind, Kind::Head) {
+            regular(BODY)
+        } else {
+            font
+        };
+        row.col(|ui| {
+            Self::right_value(ui, &r.count, &value_font, value_colour);
+        });
+        row.col(|ui| {
+            Self::right_value(ui, &r.cpu, &value_font, value_colour);
+        });
+    }
+
+    fn right_value(ui: &mut Ui, text: &str, font: &eframe::egui::FontId, colour: Color32) {
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            if !text.is_empty() {
+                ui.label(RichText::new(text).font(font.clone()).color(colour));
+            }
+        });
+    }
+
+    fn bar(ui: &mut Ui, share: f32, fill: Color32, track: Color32) {
+        let (rect, _) =
+            ui.allocate_exact_size(vec2(BAR_WIDTH, TableParts::ROW_HIGH), Sense::hover());
+        let y = rect.center().y - STEP_BAR_HIGH / 2.0;
+        let full = Rect::from_min_size(pos2(rect.min.x, y), vec2(rect.width(), STEP_BAR_HIGH));
+        let corner = CornerRadius::same(RADIUS);
+        ui.painter().rect_filled(full, corner, track);
+        let filled = (rect.width() * share).max(0.0);
+        if filled > 0.0 {
+            let part = Rect::from_min_size(full.min, vec2(filled, STEP_BAR_HIGH));
+            ui.painter().rect_filled(part, corner, fill);
+        }
+    }
+
+    fn footer(ui: &mut Ui, r: &Reading, t: &Palette) {
+        let (mem_text, mem_colour) = Self::memory_line(r, t);
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new("Memory").font(semibold(BODY)).color(t.text));
+            ui.label(
+                RichText::new(mem_text)
+                    .font(regular(BODY))
+                    .color(mem_colour),
+            );
+        });
+        ui.add_space(ROW_GAP);
+        let (disk_text, disk_colour) = Self::disks_line(r, t);
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new("Disks").font(semibold(BODY)).color(t.text));
+            ui.label(
+                RichText::new(disk_text)
+                    .font(regular(BODY))
+                    .color(disk_colour),
+            );
+        });
+    }
+
+    fn memory_line(r: &Reading, t: &Palette) -> (String, Color32) {
+        match &r.memory {
+            Some(m) => {
+                let colour = match m.pressure {
+                    Pressure::Normal => t.muted,
+                    Pressure::Warning => t.amber,
+                    Pressure::Critical => t.red,
+                };
+                let text = format!(
+                    "{} of {} used \u{b7} pressure {} \u{b7} swap {} of {}",
+                    Self::size(m.used),
+                    Self::size(m.total),
+                    m.pressure.words(),
+                    Self::size(m.swap_used),
+                    Self::size(m.swap_total),
+                );
+                (text, colour)
+            }
+            None => ("not read".into(), t.amber),
+        }
+    }
+
+    fn disks_line(r: &Reading, t: &Palette) -> (String, Color32) {
+        let main = match r.main {
+            Some(s) => format!("Main {} free", Self::size(s.free)),
+            None => "Main not read".into(),
+        };
+        let builds = match r.builds {
+            Some(s) => format!("Builds {} free", Self::size(s.free)),
+            None => "Builds not mounted".into(),
+        };
+        let colour = if r.main.is_none() || r.builds.is_none() {
+            t.amber
+        } else {
+            t.muted
+        };
+        (format!("{main} \u{b7} {builds}"), colour)
     }
 
     fn percent(n: f32) -> String {

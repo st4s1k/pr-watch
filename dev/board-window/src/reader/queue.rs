@@ -40,6 +40,7 @@ pub struct QueueRow {
     pub kind: Option<Kind>,
     pub building: bool,
     pub priority: Priority,
+    pub priority_by: Option<String>,
     pub lifted_by: Option<Lifter>,
     pub waits: String,
     pub waits_short: String,
@@ -302,6 +303,7 @@ fn row(item: &Item, md: &str, tools: &Path, n: usize) -> QueueRow {
         kind: Some(item.kind.clone()),
         md: md.to_string(),
         priority: item.priority(),
+        priority_by: item.priority_by.clone(),
         spec: spec.map_or(String::new(), |p| p.display().to_string()),
         ..QueueRow::default()
     }

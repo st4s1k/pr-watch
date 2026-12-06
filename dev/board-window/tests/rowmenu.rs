@@ -5,7 +5,7 @@ use common::{
 use common::{next, saved};
 use eframe::egui::accesskit::Role;
 use eframe::egui::{self, pos2};
-use egui_kittest::kittest::{By, Queryable};
+use egui_kittest::kittest::{By, NodeT, Queryable};
 use prw_dev::reader::errors::Status;
 use prw_dev::reader::items::Priority;
 use prw_dev::reader::priorityneeds::Lifter;
@@ -509,6 +509,140 @@ fn queue_table_has_a_priority_column_and_its_menu() {
     wait_for(&mut h, &rec, 1);
     let third = title(&next(&r, "queue", 2)["title"]);
     assert_eq!(rec.calls(), [format!("priority queue {third} urgent")]);
+}
+
+#[test]
+fn priority_menu_has_let_groom_decide_in_three_states() {
+    let mut r = read();
+    common::queue(&mut r, "queue", |q| {
+        let states = [
+            (Priority::Medium, Some("maintainer")),
+            (Priority::Urgent, Some("maintainer")),
+            (Priority::Medium, Some("groom")),
+        ];
+        q.rows
+            .iter_mut()
+            .filter(|x| !x.building)
+            .zip(states.iter())
+            .for_each(|(x, (level, by))| {
+                x.priority = *level;
+                x.priority_by = by.map(String::from);
+            });
+    });
+    let cases = [
+        (
+            0,
+            true,
+            "Groom takes over next pass",
+            "priority-let-groom-decide",
+        ),
+        (
+            1,
+            false,
+            "Urgent is yours only",
+            "priority-let-groom-decide-urgent",
+        ),
+        (
+            2,
+            false,
+            "Groom already decides this",
+            "priority-let-groom-decide-groom-set",
+        ),
+    ];
+    for (idx, enabled, tip, pic) in cases {
+        let rec = Recorder::new();
+        let mut h = running(r.clone(), &rec, WIDE);
+        common::open_priority(&mut h, &first(&next(&r, "queue", idx)));
+        let low = h
+            .query_all(By::new().label("Low").role(Role::Button))
+            .next()
+            .expect("Low in the submenu")
+            .rect();
+        let entry = h
+            .query_all(By::new().label("Let groom decide").role(Role::Button))
+            .next()
+            .expect("Let groom decide in the submenu");
+        let rect = entry.rect();
+        assert!(
+            rect.min.y > low.max.y,
+            "row {idx}: Let groom decide is below Low"
+        );
+        assert_eq!(
+            !entry.accesskit_node().is_disabled(),
+            enabled,
+            "row {idx}: enabled state"
+        );
+        h.hover_at(rect.center());
+        h.run_steps(8);
+        assert_eq!(painted(&h, tip), 1, "row {idx}: tip {tip}");
+        common::picture(&mut h, pic, None);
+        if idx == 0 {
+            h.query_all(By::new().label("Let groom decide").role(Role::Button))
+                .next()
+                .expect("Let groom decide in the submenu")
+                .click();
+            settle(&mut h);
+            wait_for(&mut h, &rec, 1);
+            let title0 = title(&next(&r, "queue", 0)["title"]);
+            assert_eq!(rec.calls(), [format!("priority queue {title0} groom")]);
+        }
+    }
+}
+
+#[test]
+fn priority_press_updates_let_groom_decide_state_immediately() {
+    let make = |by: Option<&str>| {
+        let mut r = read();
+        common::queue(&mut r, "queue", |q| {
+            if let Some(x) = q.rows.iter_mut().find(|x| !x.building) {
+                x.priority = Priority::Medium;
+                x.priority_by = by.map(String::from);
+            }
+        });
+        r
+    };
+
+    let r = make(Some("maintainer"));
+    let row0 = first(&next(&r, "queue", 0));
+    let rec = Recorder::new();
+    let mut h = running(r, &rec, WIDE);
+    common::open_priority(&mut h, &row0);
+    h.query_all(By::new().label("Let groom decide").role(Role::Button))
+        .next()
+        .expect("Let groom decide in the submenu")
+        .click();
+    settle(&mut h);
+    wait_for(&mut h, &rec, 1);
+    common::open_priority(&mut h, &row0);
+    let after_hand_back = h
+        .query_all(By::new().label("Let groom decide").role(Role::Button))
+        .next()
+        .expect("Let groom decide after hand-back");
+    assert!(
+        after_hand_back.accesskit_node().is_disabled(),
+        "Let groom decide disables right after pressing it"
+    );
+
+    let r = make(Some("groom"));
+    let row0 = first(&next(&r, "queue", 0));
+    let rec = Recorder::new();
+    let mut h = running(r, &rec, WIDE);
+    common::open_priority(&mut h, &row0);
+    h.query_all(By::new().label("High").role(Role::Button))
+        .next()
+        .expect("High in the submenu")
+        .click();
+    settle(&mut h);
+    wait_for(&mut h, &rec, 1);
+    common::open_priority(&mut h, &row0);
+    let after_set = h
+        .query_all(By::new().label("Let groom decide").role(Role::Button))
+        .next()
+        .expect("Let groom decide after setting High");
+    assert!(
+        !after_set.accesskit_node().is_disabled(),
+        "Let groom decide enables right after pressing a priority level"
+    );
 }
 
 #[test]

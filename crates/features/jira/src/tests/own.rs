@@ -22,7 +22,7 @@ fn by(who: &str, body: Value, id: &str) -> Comment {
     Comment {
         id: id.into(),
         author: Person {
-            account_id: who.into(),
+            account_id: who.parse().ok(),
             ..Person::default()
         },
         body,

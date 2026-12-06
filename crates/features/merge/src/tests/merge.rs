@@ -34,7 +34,7 @@ fn signed_in(login: &'static str) -> MockAccount {
     let mut account = MockAccount::new();
     account
         .expect_login()
-        .returning(move |_| Ok(login.to_string()));
+        .returning(move |_| Ok(login.parse().unwrap()));
     account
 }
 
@@ -191,7 +191,10 @@ fn a_merging_pr_merges_without_me_in_config() {
     let (mut writes, account) = (MockPrWrites::new(), signed_in("me"));
     writes
         .expect_merge()
-        .withf(|repo, number, _, _| repo.me == "me" && *number == prw_core::PrNumber::new(167))
+        .withf(|repo, number, _, _| {
+            repo.me.as_ref().map(prw_core::GitLogin::as_str) == Some("me")
+                && *number == prw_core::PrNumber::new(167)
+        })
         .times(1)
         .returning(|_, _, _, _| Wrote::Done(String::new()));
     writes

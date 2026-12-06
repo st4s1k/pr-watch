@@ -84,3 +84,29 @@ fn staged_rows_roundtrip_commit_shas_and_empty_read_falls_back_to_head() {
     let s4 = keep.staged("o#4").unwrap().unwrap();
     assert_eq!((&s4.head, s4.read.as_ref()), (&None, Some(&bbbb)));
 }
+
+#[test]
+fn names_table_roundtrips_git_logins() {
+    let conn = store::open(Path::new(":memory:")).unwrap();
+    conn.execute(
+        "INSERT INTO names (login, name, at) VALUES ('ann-dev', 'Ann Dev', 100)",
+        [],
+    )
+    .unwrap();
+    let keep = Keep::on(&conn);
+    let ann: crate::gitlogin::GitLogin = "ann-dev".parse().unwrap();
+    let bob: crate::gitlogin::GitLogin = "bob[bot]".parse().unwrap();
+    assert_eq!(keep.name_of(&ann).unwrap().as_deref(), Some("Ann Dev"));
+    let kept = keep
+        .put_names(
+            &[
+                (ann.clone(), "Ann Updated".into()),
+                (bob.clone(), "Bob Bot".into()),
+            ],
+            200,
+        )
+        .unwrap();
+    assert_eq!(kept, 2);
+    assert_eq!(keep.name_of(&ann).unwrap().as_deref(), Some("Ann Updated"));
+    assert_eq!(keep.name_of(&bob).unwrap().as_deref(), Some("Bob Bot"));
+}

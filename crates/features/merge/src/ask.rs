@@ -30,8 +30,10 @@ pub(crate) struct Ask<'a> {
     reads: &'a dyn PrReads,
 }
 
-fn person(login: &str, me: &str) -> bool {
-    !login.is_empty() && !login.ends_with("[bot]") && !login.eq_ignore_ascii_case(me)
+fn person(login: &str, me: Option<&prw_core::GitLogin>) -> bool {
+    !login.is_empty()
+        && !login.ends_with("[bot]")
+        && me.is_none_or(|me| !login.eq_ignore_ascii_case(me.as_str()))
 }
 
 fn in_turn(logins: Vec<String>, last: &str) -> Vec<String> {
@@ -44,7 +46,7 @@ fn in_turn(logins: Vec<String>, last: &str) -> Vec<String> {
     order
 }
 
-fn last_reviews<'a>(reviews: &'a [Review], me: &str) -> Vec<&'a Review> {
+fn last_reviews<'a>(reviews: &'a [Review], me: Option<&prw_core::GitLogin>) -> Vec<&'a Review> {
     let mut last: Vec<&Review> = Vec::new();
     for review in reviews.iter().filter(|review| {
         GIVEN.contains(&review.state.as_str()) && person(&review.by, me) && !review.mine
@@ -120,7 +122,10 @@ impl Ask<'_> {
     }
 
     fn request(&self, login: &str) -> Result<bool, Error> {
-        let logins = [login.to_string()];
+        let Ok(parsed) = login.parse::<prw_core::GitLogin>() else {
+            return Ok(false);
+        };
+        let logins = [parsed];
         match self
             .writes
             .request_reviewers(self.repo, self.number(), &logins)
@@ -141,7 +146,11 @@ impl Ask<'_> {
                 let author = pr.author;
                 pr.reviewers
                     .into_iter()
-                    .filter(move |login| person(login, &repo.me) && person(login, &author))
+                    .filter(move |login| {
+                        person(login.as_str(), repo.me.as_ref())
+                            && person(login.as_str(), author.as_ref())
+                    })
+                    .map(|login| login.to_string())
             })
             .collect();
         logins.sort_by_key(|login| login.to_lowercase());
@@ -167,7 +176,7 @@ impl Ask<'_> {
         let reviewed = picture
             .reviews
             .iter()
-            .any(|review| person(&review.by, &repo.me) && !review.mine);
+            .any(|review| person(&review.by, repo.me.as_ref()) && !review.mine);
         if !picture.requested.is_empty() || reviewed {
             return keep::Keep::on(ctx.conn).note_put(ASKED, key, "seen");
         }
@@ -209,7 +218,7 @@ impl Ask<'_> {
         let mut asked = Vec::new();
         for login in logins
             .into_iter()
-            .filter(|login| person(login, &self.repo.me))
+            .filter(|login| person(login, self.repo.me.as_ref()))
         {
             match self.request(&login) {
                 Ok(true) => asked.push(login),
@@ -238,7 +247,7 @@ impl Ask<'_> {
             .filter(|thread| same.is_empty() && !thread.answered)
             .map(|thread| thread.by.to_lowercase())
             .collect();
-        last_reviews(&picture.reviews, &self.repo.me)
+        last_reviews(&picture.reviews, self.repo.me.as_ref())
             .into_iter()
             .filter(|review| review.head.is_some() && review.head != picture.head)
             .filter(|review| {

@@ -296,7 +296,7 @@ impl Press<'_> {
             .sibling(given["like"].as_str().unwrap_or(""))
             .map_err(said)?;
         let me = if given["assignee"] == "me" || given["assignee"] == "" {
-            self.board.me().ok().map(|me| me.account_id)
+            self.board.me().ok().and_then(|me| me.account_id)
         } else {
             None
         };
@@ -316,7 +316,7 @@ impl Press<'_> {
                 if story
                     .assignee
                     .as_ref()
-                    .is_some_and(|one| one.account_id == me.as_str())
+                    .is_some_and(|one| one.account_id.as_ref() == Some(me))
                 {
                     draft["fields"]["assignee"] = json!("me");
                 }
@@ -327,7 +327,7 @@ impl Press<'_> {
             &type_id,
             &meta,
             like.as_ref(),
-            me.as_deref().unwrap_or(""),
+            me.as_ref().map_or("", prw_core::AccountId::as_str),
         )
         .map_err(said)?;
         let lacks = Plan::missing(&meta, &fields);

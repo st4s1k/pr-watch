@@ -36,7 +36,7 @@ impl DeployRead {
                         .pic
                         .merge_commit
                         .as_ref()
-                        .map(|sha| sha.to_string())
+                        .map(ToString::to_string)
                         .unwrap_or_default(),
                 })
             })

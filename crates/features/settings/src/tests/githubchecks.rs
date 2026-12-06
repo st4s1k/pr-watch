@@ -38,7 +38,7 @@ fn a_login_and_a_repo_that_answer_give_no_error_and_no_note() {
     account
         .expect_login()
         .with(eq("github.com"))
-        .returning(|_| Ok("me".into()));
+        .returning(|_| Ok("me".parse().unwrap()));
     account
         .expect_unreadable()
         .with(
@@ -80,7 +80,9 @@ fn a_save_is_refused_when_gh_is_not_logged_in() {
 #[test]
 fn a_login_as_someone_else_names_both() {
     let mut account = MockAccount::new();
-    account.expect_login().returning(|_| Ok("octo".into()));
+    account
+        .expect_login()
+        .returning(|_| Ok("octo".parse().unwrap()));
     account.expect_unreadable().returning(|_, _| None);
     let (errors, _) = checked(
         &account,
@@ -97,7 +99,9 @@ fn a_login_as_someone_else_names_both() {
 #[test]
 fn a_repo_that_answers_no_refuses_while_another_gets_no_answer() {
     let mut account = MockAccount::new();
-    account.expect_login().returning(|_| Ok("me".into()));
+    account
+        .expect_login()
+        .returning(|_| Ok("me".parse().unwrap()));
     account
         .expect_unreadable()
         .with(
@@ -127,11 +131,11 @@ fn a_repo_on_another_host_asks_that_hosts_login_under_its_own_field() {
     account
         .expect_login()
         .with(eq("github.com"))
-        .returning(|_| Ok("me".into()));
+        .returning(|_| Ok("me".parse().unwrap()));
     account
         .expect_login()
         .with(eq("ghe.acme.test"))
-        .returning(|_| Ok("me".into()));
+        .returning(|_| Ok("me".parse().unwrap()));
     account.expect_unreadable().returning(|_, _| None);
     let other = json!({"repo": "acme/ledger", "host": "ghe.acme.test", "me": "me.acme"});
     let (errors, _) = checked(&account, &orders(&[other]));
@@ -160,7 +164,7 @@ fn the_login_is_said_and_a_silent_github_is_named_so() {
     account
         .expect_login()
         .with(eq("github.com"))
-        .returning(|_| Ok("me".into()));
+        .returning(|_| Ok("me".parse().unwrap()));
     assert_eq!(
         GithubChecks::of(Ok(&account)).login_of("github.com").ok(),
         Some("me".into())

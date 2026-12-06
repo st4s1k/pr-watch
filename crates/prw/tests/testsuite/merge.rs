@@ -350,9 +350,9 @@ pub(crate) mod pr_merge {
         let s = Sandbox::new(common::PRW);
         s.config(CONFIG);
         let merge = || vec![answer(&["pr", "merge"], &[], "")];
-        approved(&s, "h167", false, merge());
+        approved(&s, "a000167", false, merge());
         check(&s);
-        approved(&s, "h167", true, merge());
+        approved(&s, "a000167", true, merge());
         let marked = s.prw(&[
             "wait",
             "orders",
@@ -390,7 +390,7 @@ pub(crate) mod pr_merge {
         assert!(
             done[0].contains("167")
                 && done[0].contains("--squash")
-                && done[0].contains("--match-head-commit h167")
+                && done[0].contains("--match-head-commit a000167")
         );
         assert_eq!(state(&s, "orders#167"), "merged");
 
@@ -405,10 +405,10 @@ pub(crate) mod pr_merge {
     fn a_pr_can_wait_for_another_pr_of_its_ticket() {
         let s = Sandbox::new(common::PRW);
         s.config(CONFIG);
-        let (_, mut base_node) = mine(168, ("h168", STACK, "main"), "clean");
-        base_node["reviews"] = json!({"nodes": [review("me", "COMMENTED", "h168")]});
-        let (number, mut node) = mine(167, ("h167", BRANCH, "main"), "clean");
-        node["reviews"] = json!({"nodes": [review("me", "COMMENTED", "h167"), review("ann", "APPROVED", "h167")]});
+        let (_, mut base_node) = mine(168, ("a000168", STACK, "main"), "clean");
+        base_node["reviews"] = json!({"nodes": [review("me", "COMMENTED", "a000168")]});
+        let (number, mut node) = mine(167, ("a000167", BRANCH, "main"), "clean");
+        node["reviews"] = json!({"nodes": [review("me", "COMMENTED", "a000167"), review("ann", "APPROVED", "a000167")]});
         let world = |node: &Value| {
             let merge = vec![answer(&["pr", "merge"], &[], "")];
             open_prs_with(&s, &[(167, node.clone()), (168, base_node.clone())], merge);
@@ -447,7 +447,7 @@ pub(crate) mod pr_merge {
     fn the_page_removes_a_merged_pr_and_deletes_its_branch() {
         let s = Sandbox::new(common::PRW);
         s.config(CONFIG);
-        let (number, mut node) = mine(167, ("h167", BRANCH, "main"), "clean");
+        let (number, mut node) = mine(167, ("a000167", BRANCH, "main"), "clean");
         let mut other = node.clone();
         other["number"] = json!(168);
         other["headRefName"] = json!("feature/y-168");
@@ -553,7 +553,7 @@ mod act_merge {
     }
 
     pub(crate) fn github(s: &Sandbox, change: fn(&mut Value), merge: (&str, u64)) {
-        github_at(s, "h167", change, merge);
+        github_at(s, "a000167", change, merge);
     }
 
     fn github_at(s: &Sandbox, head: &str, change: fn(&mut Value), merge: (&str, u64)) {
@@ -630,7 +630,7 @@ mod act_merge {
         github(
             &s,
             |node| {
-                node["reviews"]["nodes"].as_array_mut().unwrap().push(json!({"author": {"login": "bob"}, "state": "CHANGES_REQUESTED", "commit": {"oid": "h167"}}));
+                node["reviews"]["nodes"].as_array_mut().unwrap().push(json!({"author": {"login": "bob"}, "state": "CHANGES_REQUESTED", "commit": {"oid": "a000167"}}));
             },
             ("", 0),
         );
@@ -729,11 +729,11 @@ mod act_merge {
     #[test]
     fn a_twice_refused_pr_whose_base_moved_goes_back_to_behind_main() {
         let s = start(ON);
-        refused_twice(&s, "h167");
+        refused_twice(&s, "a000167");
         check(&s);
         assert_eq!(state(&s), "merge_refused", "main unchanged: it stays");
         assert_eq!(moves(&s, "main_moved"), 0);
-        github_at(&s, "h167", behind, POLICY);
+        github_at(&s, "a000167", behind, POLICY);
         check(&s);
         check(&s);
         assert_eq!(state(&s), "behind_main");
@@ -748,8 +748,8 @@ mod act_merge {
     #[test]
     fn a_twice_refused_pr_whose_base_clashed_goes_to_conflicts_with_main() {
         let s = start(ON);
-        refused_twice(&s, "h167");
-        github_at(&s, "h167", clash, POLICY);
+        refused_twice(&s, "a000167");
+        github_at(&s, "a000167", clash, POLICY);
         check(&s);
         check(&s);
         assert_eq!(state(&s), "conflicts_with_main");
@@ -785,7 +785,7 @@ mod act_merge {
         check(&s);
         check(&s);
         assert_eq!(merges(&s).len(), 2);
-        github_at(&s, "h168", quiet, POLICY);
+        github_at(&s, "a000168", quiet, POLICY);
         check(&s);
         assert_eq!(merges(&s).len(), 3, "a new head starts the count again");
         assert_eq!(merge_row(&s)["owner"], "GitHub");
@@ -855,8 +855,8 @@ mod act_merge_guards {
         } else {
             "feature/y-168"
         };
-        let (number, mut node) = mine(number, (&format!("h{number}"), branch, base), "clean");
-        let at = |by: &str, state: &str| json!({"author": {"login": by}, "state": state, "commit": {"oid": format!("h{number}")}});
+        let (number, mut node) = mine(number, (&format!("a{number:06}"), branch, base), "clean");
+        let at = |by: &str, state: &str| json!({"author": {"login": by}, "state": state, "commit": {"oid": format!("a{number:06}")}});
         node["reviews"] = json!({"nodes": [at("me", "COMMENTED"), at("ann", "APPROVED")]});
         (number, node)
     }

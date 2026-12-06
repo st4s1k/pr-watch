@@ -9,6 +9,7 @@ use crate::account::Account;
 use crate::cli::Cli;
 use crate::environment::Environment;
 use crate::github::MergeMethod;
+use crate::gitlogin::GitLogin;
 use crate::reponame::RepoName;
 use crate::reposlug::RepoSlug;
 use crate::settings::{hours_of, within, Repo};
@@ -116,7 +117,9 @@ impl Settings {
                     host: Some(text(entry, "host"))
                         .filter(|h| !h.is_empty())
                         .unwrap_or_else(|| host.clone()),
-                    me: text(entry, "me"),
+                    me: Some(text(entry, "me"))
+                        .filter(|m| !m.is_empty())
+                        .and_then(|raw| raw.parse::<crate::gitlogin::GitLogin>().ok()),
                     folder: text(entry, "folder"),
                     repo,
                 })
@@ -280,11 +283,7 @@ impl Settings {
         self.watched().into_iter().find(|repo| repo.name == *name)
     }
 
-    pub fn repo_with_login(
-        &self,
-        name: &RepoName,
-        account: Option<&dyn Account>,
-    ) -> Option<Repo> {
+    pub fn repo_with_login(&self, name: &RepoName, account: Option<&dyn Account>) -> Option<Repo> {
         self.repo(name)
             .map(|repo| Self::resolve_login(repo, account))
     }
@@ -392,12 +391,10 @@ impl Settings {
     }
 
     pub fn resolve_login(mut repo: Repo, account: Option<&dyn Account>) -> Repo {
-        if repo.me.is_empty() {
+        if repo.me.is_none() {
             if let Some(account) = account {
                 if let Ok(login) = account.login(repo.host_or_default()) {
-                    if !login.trim().is_empty() {
-                        repo.me = login;
-                    }
+                    repo.me = Some(login);
                 }
             }
         }
@@ -405,21 +402,16 @@ impl Settings {
     }
 
     pub fn watched_with_logins(&self, account: Option<&dyn Account>) -> Vec<Repo> {
-        let mut cache: BTreeMap<String, String> = BTreeMap::new();
+        let mut cache: BTreeMap<String, Option<GitLogin>> = BTreeMap::new();
         self.watched()
             .into_iter()
             .map(|mut repo| {
-                if repo.me.is_empty() {
+                if repo.me.is_none() {
                     let host = repo.host_or_default().to_string();
-                    let login = cache.entry(host.clone()).or_insert_with(|| {
-                        account
-                            .and_then(|a| a.login(&host).ok())
-                            .map(|s| s.trim().to_string())
-                            .unwrap_or_default()
-                    });
-                    if !login.is_empty() {
-                        repo.me.clone_from(login);
-                    }
+                    let login = cache
+                        .entry(host.clone())
+                        .or_insert_with(|| account.and_then(|a| a.login(&host).ok()));
+                    repo.me.clone_from(login);
                 }
                 repo
             })

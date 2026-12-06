@@ -103,8 +103,7 @@ impl MySession<'_> {
         let named = kept_repo
             .filter(|repo| {
                 repo.parse()
-                    .ok()
-                    .is_some_and(|name| settings.repo(&name).is_some())
+                    .is_ok_and(|name| settings.repo(&name).is_some())
             })
             .unwrap_or_else(|| Work::pick_repo(state_dir, conn, self.branches, self.reads, row));
         let repo = named

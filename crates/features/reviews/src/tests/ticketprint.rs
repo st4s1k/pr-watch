@@ -8,7 +8,7 @@ fn reading(summary: &'static str) -> MockTicketBoard {
     let mut board = MockTicketBoard::new();
     board.expect_me().returning(|| {
         Ok(Person {
-            account_id: "me-id".into(),
+            account_id: "me-id".parse().ok(),
             ..Person::default()
         })
     });

@@ -62,9 +62,14 @@ impl<'a> PrSwitches<'a> {
             ));
         }
         let login = seen["author"]["login"].as_str().unwrap_or("");
-        (!login.eq_ignore_ascii_case(&repo.me)).then(|| {
-            format!("{what} is not yours (by {login}): My PRs' switches are on your own PRs only")
-        })
+        repo.me
+            .as_ref()
+            .is_none_or(|me| !login.eq_ignore_ascii_case(me.as_str()))
+            .then(|| {
+                format!(
+                    "{what} is not yours (by {login}): My PRs' switches are on your own PRs only"
+                )
+            })
     }
 
     fn one(name: &str, on: bool, held: Option<&str>, more: &str, extra: &Value) -> Value {

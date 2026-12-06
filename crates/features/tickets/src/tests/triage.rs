@@ -104,7 +104,7 @@ fn an_untouched_storys_unassigned_subtasks_are_sorted_once_and_yours_is_assigned
         .expect_assign_ticket()
         .with(
             eq("PRJ-11".parse::<prw_core::TicketKey>().unwrap()),
-            eq("me-id"),
+            eq("me-id".parse::<prw_core::AccountId>().unwrap()),
         )
         .times(1)
         .returning(|_, _| Ok(()));
@@ -200,7 +200,7 @@ fn an_answer_that_does_not_read_is_unsure_and_a_failed_write_is_in_errors_and_tr
         .expect_assign_ticket()
         .with(
             eq("PRJ-11".parse::<prw_core::TicketKey>().unwrap()),
-            eq("me-id"),
+            eq("me-id".parse::<prw_core::AccountId>().unwrap()),
         )
         .times(2)
         .returning(|_, _| {

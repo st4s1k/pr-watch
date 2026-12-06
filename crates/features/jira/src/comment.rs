@@ -73,7 +73,12 @@ impl Comment<'_> {
             .comments(key)
             .map_err(failure)?
             .into_iter()
-            .find(|one| one.author.account_id == me.account_id && one.text().trim() == words.trim())
+            .find(|one| {
+                me.account_id
+                    .as_ref()
+                    .is_some_and(|me_id| one.author.account_id.as_ref() == Some(me_id))
+                    && one.text().trim() == words.trim()
+            })
             .map(|one| one.id))
     }
 

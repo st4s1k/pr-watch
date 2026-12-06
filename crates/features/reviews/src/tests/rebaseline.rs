@@ -80,7 +80,7 @@ fn orders() -> Repo {
         repo: "acme/orders".parse().unwrap(),
         name: "orders".parse().unwrap(),
         host: String::new(),
-        me: "me".into(),
+        me: "me".parse().ok(),
         folder: String::new(),
     }
 }
@@ -89,7 +89,7 @@ fn facts() -> Facts {
     Facts {
         open: true,
         head: "aaaa111".parse().unwrap(),
-        author: "ann".into(),
+        author: "ann".parse().unwrap(),
         base: "main".into(),
         default_branch: "main".into(),
     }

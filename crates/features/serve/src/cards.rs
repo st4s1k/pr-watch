@@ -461,20 +461,19 @@ impl CardRoutes {
         which: Which,
     ) -> Result<Option<Value>, Read> {
         let shared = &app.shared;
-        let (key, which) = match ask.get("ticket") {
-            Some(ticket) => (ticket.clone(), Which::Ticket),
-            None => {
-                let number = ask
-                    .get("number")
-                    .and_then(|n| n.parse().ok())
-                    .unwrap_or_default();
-                let key = ask
-                    .get("repo")
-                    .and_then(|repo| repo.parse().ok())
-                    .map_or_else(|| PrKey::empty(number), |repo| PrKey::new(repo, number))
-                    .to_string();
-                (key, which)
-            }
+        let (key, which) = if let Some(ticket) = ask.get("ticket") {
+            (ticket.clone(), Which::Ticket)
+        } else {
+            let number = ask
+                .get("number")
+                .and_then(|n| n.parse().ok())
+                .unwrap_or_default();
+            let key = ask
+                .get("repo")
+                .and_then(|repo| repo.parse().ok())
+                .map_or_else(|| PrKey::empty(number), |repo| PrKey::new(repo, number))
+                .to_string();
+            (key, which)
         };
         shared.reader().and_then(|conn| {
             if let Some(story) = ask

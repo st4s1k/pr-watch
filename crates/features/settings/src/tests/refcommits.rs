@@ -73,7 +73,7 @@ fn a_recorded_commit_that_is_gone_reads_the_tip_of_the_default_branch() {
     let folder = world.folder("platform");
     world.configure(&[&folder]);
     world.save_refs(&json!({
-        &folder: {"name": "platform", "path": &folder, "branch": "main", "sha": "olddead"}
+        &folder: {"name": "platform", "path": &folder, "branch": "main", "sha": "01ddead"}
     }));
 
     let mut git = MockGit::new();
@@ -82,7 +82,7 @@ fn a_recorded_commit_that_is_gone_reads_the_tip_of_the_default_branch() {
     git.expect_default_branch().returning(|_| "main".into());
     git.expect_resolve().returning(|_, name| match name {
         "refs/remotes/origin/main" | "refs/remotes/origin/main^{commit}" => {
-            "newtip1234567".parse().ok()
+            "aaabbb1234567".parse().ok()
         }
         _ => None,
     });
@@ -90,7 +90,7 @@ fn a_recorded_commit_that_is_gone_reads_the_tip_of_the_default_branch() {
     let (record, sha) = RefCommits::of(&world.state_dir, Some(&git))
         .commit_read(&folder, "platform")
         .unwrap();
-    assert_eq!(sha, "newtip1234567");
+    assert_eq!(sha, "aaabbb1234567");
     assert_eq!(record["branch"], json!("main"));
 }
 
@@ -118,7 +118,7 @@ fn changed_names_only_the_read_paths_that_differ() {
     let folder = world.folder("platform");
     world.configure(&[&folder]);
     world.save_refs(&json!({
-        &folder: {"name": "platform", "path": &folder, "kind": "git", "sha": "newsha"}
+        &folder: {"name": "platform", "path": &folder, "kind": "git", "sha": "22222222222222"}
     }));
 
     let mut git = MockGit::new();
@@ -128,7 +128,7 @@ fn changed_names_only_the_read_paths_that_differ() {
 
     let found = RefCommits::of(&world.state_dir, Some(&git)).changed(
         "platform",
-        "oldsha",
+        "11111111111111",
         &["a.md".into(), "b.md".into()],
     );
     assert_eq!(found, vec!["a.md".to_string()]);
@@ -140,7 +140,7 @@ fn a_since_commit_that_is_gone_counts_every_read_path() {
     let folder = world.folder("platform");
     world.configure(&[&folder]);
     world.save_refs(&json!({
-        &folder: {"name": "platform", "path": &folder, "kind": "git", "sha": "newsha"}
+        &folder: {"name": "platform", "path": &folder, "kind": "git", "sha": "22222222222222"}
     }));
 
     let mut git = MockGit::new();
@@ -148,7 +148,7 @@ fn a_since_commit_that_is_gone_counts_every_read_path() {
 
     let found = RefCommits::of(&world.state_dir, Some(&git)).changed(
         "platform",
-        "rewritten",
+        "33333333333333",
         &["a.md".into(), "b.md".into()],
     );
     assert_eq!(found, vec!["a.md".to_string(), "b.md".to_string()]);

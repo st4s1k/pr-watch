@@ -34,8 +34,8 @@ impl Remote<'_> {
         let mut out = Vec::new();
         for host in hosts {
             match account.quick_login(host) {
-                Ok(login) if !login.trim().is_empty() => out.push(host),
-                Ok(_) => found.push(
+                Ok(Some(_)) => out.push(host),
+                Ok(None) => found.push(
                     Problem::new(
                         &format!("login:{host}"),
                         format!("gh is not logged in on {host}"),

@@ -39,10 +39,11 @@ impl Left<'_> {
             .note_get(SPRINT, ticket_key.as_str())
             .ok()
             .flatten();
-        let mine = ticket
-            .assignee
-            .as_ref()
-            .is_some_and(|one| one.account_id == me.account_id);
+        let mine = ticket.assignee.as_ref().is_some_and(|one| {
+            me.account_id
+                .as_ref()
+                .is_some_and(|me_id| one.account_id.as_ref() == Some(me_id))
+        });
         let why = if !mine && !tested {
             "it is not yours in Jira any more".to_string()
         } else if ticket.status.category == "done" {

@@ -1131,7 +1131,7 @@ fn start_from_applies_build_provider_rule_model_effort_and_fallback() {
     prw_core::cli::providers::Providers::clear_cache();
 }
 
-fn ended_session_in_worktree(name: &str) -> (SessionWorld, String) {
+fn ended_session_in_worktree(name: &str) -> (SessionWorld, SessionId) {
     let world = SessionWorld::new(name);
     let skill_dir = world.state.session_skills().join("skills/prw-pr-fix");
     std::fs::create_dir_all(&skill_dir).unwrap();
@@ -1146,7 +1146,7 @@ fn ended_session_in_worktree(name: &str) -> (SessionWorld, String) {
     let job = Job {
         kind: Kind::Fix,
         repo: "api",
-        pr: "org/api#1",
+        pr: "1",
         ticket: "",
         folder: Some(work_dir),
         input: "fix it",

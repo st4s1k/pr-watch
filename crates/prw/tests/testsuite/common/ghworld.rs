@@ -18,7 +18,7 @@ pub fn world_for(prs: &[(u32, Value)]) -> Value {
 pub fn node(number: u32, author: &str, title: &str, extra: &Value) -> Value {
     let mut node = json!({
         "number": number, "title": title, "headRefName": format!("feature/x-{number}"), "baseRefName": "main",
-        "headRefOid": format!("h{number}"), "mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN",
+        "headRefOid": format!("a{number:06}"), "mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN",
         "additions": 10, "deletions": 2,
         "author": {"login": author, "name": format!("Name of {author}")},
     });

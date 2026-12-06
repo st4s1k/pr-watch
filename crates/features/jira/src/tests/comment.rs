@@ -26,7 +26,7 @@ fn board(there: Vec<JiraComment>) -> MockTicketBoard {
     board.expect_site().returning(|| "https://jira.test".into());
     board.expect_me().returning(|| {
         Ok(Person {
-            account_id: "me-id".into(),
+            account_id: "me-id".parse().ok(),
             active: true,
             ..Person::default()
         })
@@ -105,7 +105,7 @@ fn a_comment_with_a_mention_posted_already_is_not_posted_again() {
     }))]);
     board.expect_find_people().returning(|_| {
         Ok(vec![Person {
-            account_id: "a-1".into(),
+            account_id: "a-1".parse().ok(),
             display_name: "AnnLee".into(),
             active: true,
             ..Person::default()
@@ -176,7 +176,7 @@ fn a_dry_run_shows_the_mention_part_and_writes_nothing() {
     let mut board = MockTicketBoard::new();
     board.expect_find_people().returning(|_| {
         Ok(vec![Person {
-            account_id: "a-1".into(),
+            account_id: "a-1".parse().ok(),
             display_name: "AnnLee".into(),
             active: true,
             ..Person::default()

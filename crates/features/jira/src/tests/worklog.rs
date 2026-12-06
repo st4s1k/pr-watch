@@ -68,7 +68,7 @@ fn a_dry_run_shows_the_mention_and_logs_nothing() {
     let mut board = MockTicketBoard::new();
     board.expect_find_people().returning(|_| {
         Ok(vec![Person {
-            account_id: "a-1".into(),
+            account_id: "a-1".parse().ok(),
             display_name: "AnnLee".into(),
             active: true,
             ..Person::default()

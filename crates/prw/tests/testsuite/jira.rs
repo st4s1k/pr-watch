@@ -1555,7 +1555,7 @@ mod act_jira_qa {
             ],
         );
         let picture = |number: u32, ticket: &str, merged: bool| {
-            json!({"key": format!("orders#{number}"), "head": "h1", "base": "main", "title": "t", "author": "ann",
+            json!({"key": format!("orders#{number}"), "head": "a000001", "base": "main", "title": "t", "author": "ann",
                 "mine": true, "ticket": ticket, "merged": merged, "reviews": []})
         };
         let all = [

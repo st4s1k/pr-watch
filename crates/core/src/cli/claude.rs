@@ -318,7 +318,7 @@ impl Provider for Claude {
         }
     }
 
-    fn deliver_message(&self, _conversation_id: Option<&ConversationId>, _text: &str) -> bool {
+    fn deliver_message(&self, _conversation_id: Option<ConversationId>, _text: &str) -> bool {
         false
     }
 
@@ -470,9 +470,9 @@ impl Provider for Claude {
         kind: OwnPath,
         resolved: &Path,
         cwd: &Path,
-        session: Option<&ConversationId>,
+        session: Option<ConversationId>,
     ) -> bool {
-        let Some(session) = session else {
+        let Some(ref session) = session else {
             return false;
         };
         match kind {
@@ -506,12 +506,8 @@ impl Provider for Claude {
         }
     }
 
-    fn scratchpad_folder(
-        &self,
-        cwd: &Path,
-        session: Option<&ConversationId>,
-    ) -> Option<PathBuf> {
-        Self::temp_root(cwd, session, "scratchpad")
+    fn scratchpad_folder(&self, cwd: &Path, session: Option<ConversationId>) -> Option<PathBuf> {
+        Self::temp_root(cwd, session.as_ref(), "scratchpad")
     }
 
     fn conversation_log(&self, folder: &Path, id: &ConversationId) -> Option<PathBuf> {

@@ -313,7 +313,7 @@ mod sessions_end_and_flow {
     fn a_key_past_its_states_limit_is_a_late_health_problem() {
         let s = Sandbox::new(PRW);
         s.config(r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#);
-        let picture = json!({"key": "orders#182", "mine": true, "behind_main": true, "head": "h1", "base": "main", "reviews": []});
+        let picture = json!({"key": "orders#182", "mine": true, "behind_main": true, "head": "a000001", "base": "main", "reviews": []});
         let body = json!({"pictures": [picture]}).to_string();
         for _ in 0..2 {
             let sent = s.prw_with(&[("PRW_NOW", T0)], &body, &["state", "pictures", "--json"]);
@@ -357,9 +357,9 @@ mod sessions_end_and_flow {
                 .iter()
                 .any(|one| one["rule"] == "late")
         };
-        picture(T0, "h1");
+        picture(T0, "a000001");
         pass("queue");
-        picture("2026-11-02T09:01:00Z", "h2");
+        picture("2026-11-02T09:01:00Z", "a000002");
         assert!(!late("2026-11-02T09:30:00Z"), "the pass is queued");
         pass("drop");
         assert!(late("2026-11-02T09:30:00Z"), "no pass is coming");
@@ -369,7 +369,7 @@ mod sessions_end_and_flow {
     fn in_review_with_a_beating_session_is_not_late() {
         let s = Sandbox::new(PRW);
         s.config(r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#);
-        for (at, head) in [(T0, "h1"), ("2026-11-02T09:01:00Z", "h2")] {
+        for (at, head) in [(T0, "a000001"), ("2026-11-02T09:01:00Z", "a000002")] {
             let one = json!({"key": "orders#182", "mine": true, "head": head, "base": "main", "reviews": []});
             let body = json!({"pictures": [one]}).to_string();
             let sent = s.prw_with(&[("PRW_NOW", at)], &body, &["state", "pictures", "--json"]);
@@ -1502,8 +1502,8 @@ pub(crate) mod session_page {
     }
 
     pub(crate) fn picture(w: &World, key: &str, facts: &Value) {
-        let mut one = json!({"key": key, "head": "h1", "base": "main", "title": "Fix the name", "author": "ann",
-        "reviews": [{"by": "me", "state": "COMMENTED", "head": "h1", "mine": true}]});
+        let mut one = json!({"key": key, "head": "a000001", "base": "main", "title": "Fix the name", "author": "ann",
+        "reviews": [{"by": "me", "state": "COMMENTED", "head": "a000001", "mine": true}]});
         for (name, value) in facts.as_object().unwrap() {
             one[name] = value.clone();
         }
@@ -1576,7 +1576,7 @@ pub(crate) mod session_page {
         picture(
             &w,
             "orders#13",
-            &json!({"mine": true, "branch": "feat-x", "title": "Rename it", "findings": 1, "head": "h2"}),
+            &json!({"mine": true, "branch": "feat-x", "title": "Rename it", "findings": 1, "head": "a000002"}),
         );
         assert!(
             hook(&w, "UserPromptSubmit", "s1", &mine, &[]).contains("f1"),
@@ -2343,7 +2343,7 @@ mod session_tool_words {
         shown(&w, "Bash", &json!({"command": "ls", "description": long}));
         w.run(
             &[],
-            &json!({"pictures": [{"key": "orders#121", "mine": true, "head": "h1", "base": "main",
+            &json!({"pictures": [{"key": "orders#121", "mine": true, "head": "a000001", "base": "main",
             "title": "Fix the name", "author": "me"}]})
             .to_string(),
             &["state", "pictures", "--json"],

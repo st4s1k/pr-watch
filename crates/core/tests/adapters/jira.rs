@@ -471,8 +471,22 @@ fn rest_board_reuses_http_client_connections_across_calls() {
 
     let rest = RestBoard::with(&url, "me@example.test", "secret");
     rest.check_login().expect("login ok");
-    assert_eq!(rest.me().expect("first").account_id, "me");
-    assert_eq!(rest.me().expect("second").account_id, "me");
+    assert_eq!(
+        rest.me()
+            .expect("first")
+            .account_id
+            .as_ref()
+            .map(prw_core::AccountId::as_str),
+        Some("me")
+    );
+    assert_eq!(
+        rest.me()
+            .expect("second")
+            .account_id
+            .as_ref()
+            .map(prw_core::AccountId::as_str),
+        Some("me")
+    );
     drop(rest);
 
     stop.store(true, Ordering::SeqCst);

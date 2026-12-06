@@ -2318,7 +2318,7 @@ mod fix_threads {
         let open_thread =
             |id: &str| json!({"id": id, "by": "ann", "path": "b.txt", "line": 1, "body": "why?"});
         let picture = json!({"pictures": [{
-            "key": "orders#167", "mine": true, "head": "h1", "base": "main", "main": "main",
+            "key": "orders#167", "mine": true, "head": "a000001", "base": "main", "main": "main",
             "teammate_comments": 2, "threads": [open_thread("PRRT_1"), open_thread("PRRT_3")],
         }]});
         let seen = s.prw_with(&[], &picture.to_string(), &["state", "pictures", "--json"]);
@@ -2364,8 +2364,8 @@ mod fixing_yours {
 
     fn picture(s: &Sandbox, at: &str) {
         let picture = json!({
-            "key": "orders#182", "mine": true, "head": "h1", "base": "main", "main": "main", "findings": 1,
-            "reviews": [{"by": "me", "state": "COMMENTED", "head": "h1", "mine": true}],
+            "key": "orders#182", "mine": true, "head": "a000001", "base": "main", "main": "main", "findings": 1,
+            "reviews": [{"by": "me", "state": "COMMENTED", "head": "a000001", "mine": true}],
         });
         let body = json!({"pictures": [picture]}).to_string();
         let run = s.prw_with(&[("PRW_NOW", at)], &body, &["state", "pictures", "--json"]);
@@ -2614,8 +2614,8 @@ mod late_fix_lines {
 
     fn fixing_pr(s: &Sandbox, at: &str) {
         let picture = json!({
-            "key": "orders#182", "mine": true, "head": "h1", "base": "main", "main": "main", "findings": 1,
-            "reviews": [{"by": "me", "state": "COMMENTED", "head": "h1", "mine": true}],
+            "key": "orders#182", "mine": true, "head": "a000001", "base": "main", "main": "main", "findings": 1,
+            "reviews": [{"by": "me", "state": "COMMENTED", "head": "a000001", "mine": true}],
         });
         let body = json!({"pictures": [picture]}).to_string();
         let run = s.prw_with(&[("PRW_NOW", at)], &body, &["state", "pictures", "--json"]);

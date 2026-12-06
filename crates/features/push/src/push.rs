@@ -13,6 +13,7 @@ use crate::settleword::{SessionsHear, SettleWord};
 use crate::treeread::TreeRead;
 use crate::yourcall::YourCall;
 use crate::Error;
+use prw_core::account::Account;
 use prw_core::branches::Branches;
 use prw_core::git::{said, Git};
 use prw_core::programs::Programs;
@@ -90,6 +91,12 @@ impl<'a> Push<'a> {
         }
     }
 
+    #[must_use]
+    pub fn with_account(mut self, account: Option<&'a dyn Account>) -> Self {
+        self.post = self.post.with_account(account);
+        self
+    }
+
     pub fn held(
         &self,
         ctx: &mut Ctx,
@@ -102,7 +109,7 @@ impl<'a> Push<'a> {
             return Ok(None);
         };
         let repo = Settings::of(state_dir)
-            .repo(name)
+            .repo_with_login(name, self.post.account)
             .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
         let branch = ctx.picture(key)?.branch;
         let why = Local::problem(
@@ -129,7 +136,7 @@ impl<'a> Push<'a> {
         let pr_key: PrKey = key.parse()?;
         let name = pr_key.repo();
         let repo = Settings::of(state_dir)
-            .repo(name)
+            .repo_with_login(name, self.post.account)
             .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
         let outcome = match keep::Keep::on(ctx.conn).staged(key)? {
             Some(staged) => {

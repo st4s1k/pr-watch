@@ -217,6 +217,7 @@ fn world(s: &Sandbox) {
     )]);
     s.world(
         &json!({"answers": [
+            answer(&["api", "user"], &[], "me\n"),
             answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n170\n"),
             answer(&["api", "repos/acme/auth/pulls?state=open&per_page=100"], &[], "9\n"),
             answer(&["api", "graphql"], &["name=orders"], &orders.to_string()),
@@ -240,6 +241,7 @@ fn merged(s: &Sandbox) {
         ),
     ]);
     s.world(&json!({"answers": [
+        answer(&["api", "user"], &[], "me\n"),
         answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
         answer(&["api", "repos/acme/auth/pulls?state=open&per_page=100"], &[], "9\n"),
         answer(&["api", "graphql"], &["name=orders"], &orders.to_string()),
@@ -417,6 +419,7 @@ fn a_claimed_tickets_pr_names_the_claim_on_its_behind_main_row() {
     ]);
     s.world(
         &json!({"answers": [
+            answer(&["api", "user"], &[], "me\n"),
             answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "194\n170\n"),
             answer(&["api", "graphql"], &["name=orders"], &orders.to_string()),
         ]})
@@ -2261,6 +2264,7 @@ mod status_threads {
         )];
         w.s.world(
         &json!({"answers": [
+            answer(&["api", "user"], &[], "me\n"),
             answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "301\n"),
             answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
             answer(&["api", "repos/acme/orders/pulls/301"], &[], &json!({"state": "open", "head": "h301", "author": "ann", "base": "main", "default_branch": "main"}).to_string()),
@@ -2416,6 +2420,7 @@ mod status_threads {
         let prs = [(167, node(167, "me", "ORD-5 Add the thing", &fields))];
         w.s.world(
             &json!({"answers": [
+                answer(&["api", "user"], &[], "me\n"),
                 answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
                 answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
             ]})
@@ -2736,6 +2741,7 @@ mod status_threads {
         let prs = [(167, node(167, "me", "ORD-5 Add the thing", &json!({})))];
         w.s.world(
             &json!({"answers": [
+                answer(&["api", "user"], &[], "me\n"),
                 answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
                 answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
             ]})
@@ -2774,6 +2780,7 @@ mod status_threads {
         let prs = [(167, node(167, "me", "ORD-5 Add the thing", &fields))];
         w.s.world(
             &json!({"answers": [
+                answer(&["api", "user"], &[], "me\n"),
                 answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
                 answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
             ]})
@@ -3085,6 +3092,8 @@ mod json_answers {
         "/api/settings/jira/test",
         "/api/settings/repos",
         "/api/settings/set",
+        "/api/settings/sign-in/cancel",
+        "/api/settings/sign-in/code",
         "/api/setup/rules",
         "/api/teamcomments/mark",
         "/api/teamcomments/post",
@@ -3120,6 +3129,7 @@ mod json_answers {
     const SKIPPED: &[(&str, &str)] = &[
         ("/api/quit", "stops the server"),
         ("/api/settings/github/sign-in", "starts a device sign-in"),
+        ("/api/settings/sign-in", "starts a CLI sign-in"),
         ("/api/update", "starts the update"),
         ("/api/setup/uninstall", "removes the install"),
         ("/api/terminal/open", "starts a terminal"),

@@ -123,6 +123,7 @@ impl App {
                 reads: a.reads(),
                 writes: a.writes(),
                 branches: a.branches(),
+                account: a.account(),
                 sessions: a.sessions(),
                 programs: a.programs(),
                 jira: board.signed_in().then_some(board),
@@ -154,6 +155,7 @@ impl App {
                 reads: a.reads(),
                 writes: a.writes(),
                 branches: a.branches(),
+                account: a.account(),
                 sessions: a.sessions(),
                 programs: a.programs(),
                 claude: a.claude(),
@@ -265,7 +267,7 @@ impl App {
     pub fn watched(&self, name: &str) -> Result<Repo, Failure> {
         Settings::of(&self.state_dir)
             .repo_called(name)
-            .map(|repo| Settings::resolve_login(repo, self.adapters.account().ok()))
+            .map(|repo| Settings::resolve_login(repo, self.adapters.account()))
             .ok_or_else(|| refused(format!("{name} is not a repo prw watches")))
     }
 

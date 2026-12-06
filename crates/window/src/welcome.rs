@@ -25,7 +25,7 @@ pub struct Choice {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 pub struct MissingRow {
     pub key: String,
     pub title: String,
@@ -33,6 +33,8 @@ pub struct MissingRow {
     pub button: String,
     pub link: String,
     pub after: String,
+    pub sign_in: String,
+    pub command: String,
     pub choices: Vec<Choice>,
 }
 
@@ -41,11 +43,14 @@ pub enum Go {
     Settings(Section),
     AddRepo,
     PickProvider(String),
+    SignIn(String),
 }
 
 impl MissingRow {
     pub fn go(&self) -> Option<Go> {
-        if self.key == "login" {
+        if !self.sign_in.is_empty() {
+            Some(Go::SignIn(self.sign_in.clone()))
+        } else if self.key == "login" || self.key.starts_with("login:") {
             Some(Go::Settings(Section::Github))
         } else if self.key == "jira" {
             Some(Go::Settings(Section::Jira))
@@ -200,7 +205,7 @@ impl WelcomePane<'_> {
             });
             return picked;
         }
-        if let Some(go) = row.go() {
+        let pressed = if let Some(go) = row.go() {
             widgets::link(ui, &row.button, false)
                 .clicked()
                 .then_some(go)
@@ -209,6 +214,13 @@ impl WelcomePane<'_> {
                 ui.ctx().open_url(OpenUrl::new_tab(&row.link));
             }
             None
+        };
+        if !row.command.is_empty() {
+            ui.add_space(theme::ROW_GAP);
+            ui.label(
+                RichText::new(format!("Or run {} in a terminal.", row.command)).color(t.muted),
+            );
         }
+        pressed
     }
 }

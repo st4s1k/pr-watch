@@ -18,6 +18,7 @@ pub struct Missing {
     pub jira_wants_login: bool,
     pub github_gone: bool,
     pub provider: ProviderPrompt,
+    pub provider_targets: Vec<Cli>,
 }
 
 impl Missing {
@@ -33,6 +34,10 @@ impl Missing {
         let agy_in = net.login_state_for(Cli::Agy).is_none();
         let settings = Settings::of(state_dir);
         let unset = settings.setting("sessions").get("cli").is_none();
+        found.provider_targets = [Cli::Claude, Cli::Agy]
+            .into_iter()
+            .filter(|cli| programs.find(cli.word()).is_some())
+            .collect();
         found.provider = if claude_in && agy_in && unset {
             ProviderPrompt::Pick
         } else if !claude_in && !agy_in && net.wanted() && found.watched == 0 {
@@ -51,17 +56,20 @@ impl Missing {
     ) -> Missing {
         let settings = Settings::of(state_dir);
         let items = Check::new(state_dir, programs, account).needed();
-        let signed_out = items
+        let missing_hosts: Vec<&str> = items
             .iter()
-            .any(|item| item.key == "login" && item.state == State::Missing);
-        let github_gone = signed_out
-            && account.is_some_and(|account| account.unreachable(&settings.github_host()));
+            .filter(|item| item.key == "login" && item.state == State::Missing)
+            .map(|item| item.host.as_deref().unwrap_or("github.com"))
+            .collect();
+        let github_gone = !missing_hosts.is_empty()
+            && account.is_some_and(|account| missing_hosts.iter().all(|h| account.unreachable(h)));
         Missing {
             items,
             watched: settings.watched().len(),
             jira_wants_login: board.wants_login(),
             github_gone,
             provider: ProviderPrompt::Ready,
+            provider_targets: Vec::new(),
         }
     }
 
@@ -95,9 +103,36 @@ impl Missing {
             }
         }
         let signin = "Sign in so PR Watch can read your PRs.";
-        if self.lacks("login").is_some() {
+        let missing_logins: Vec<&Item> = self
+            .items
+            .iter()
+            .filter(|item| item.key == "login" && item.state == State::Missing)
+            .collect();
+        if !missing_logins.is_empty() {
             if !self.github_gone {
-                rows.push(Self::tool("login", signin, "", ""));
+                for item in &missing_logins {
+                    let host = item.host.as_deref().unwrap_or("github.com");
+                    let key = if missing_logins.len() == 1 {
+                        "login".to_string()
+                    } else {
+                        format!("login:{host}")
+                    };
+                    let title = if missing_logins.len() == 1 && host == "github.com" {
+                        "GitHub: not signed in".to_string()
+                    } else {
+                        format!("GitHub: not signed in on {host}")
+                    };
+                    rows.push(json!({
+                        "key": key,
+                        "title": title,
+                        "say": signin,
+                        "button": "Sign in…",
+                        "link": "",
+                        "after": "",
+                        "signIn": format!("gh:{host}"),
+                        "command": format!("gh auth login --hostname {host}"),
+                    }));
+                }
             }
         } else if self.lacks("gh").is_some() {
             rows.push(Self::tool(
@@ -123,14 +158,28 @@ impl Missing {
                 }));
             }
             ProviderPrompt::None => {
-                rows.push(Self::row(
-                    "provider-none",
-                    "No AI provider signed in",
-                    "Sign in to Claude Code or Antigravity to run PR Watch's sessions.",
-                    "Open Settings › AI provider",
-                    "",
-                    "",
-                ));
+                if let [cli] = self.provider_targets.as_slice() {
+                    rows.push(json!({
+                        "key": "provider-none",
+                        "title": "No AI provider signed in",
+                        "say": "Sign in to Claude Code or Antigravity to run PR Watch's sessions.",
+                        "button": "Sign in…",
+                        "link": "",
+                        "after": "",
+                        "signIn": cli.word(),
+                        "command": cli.sign_in_command_text(),
+                    }));
+                } else {
+                    rows.push(json!({
+                        "key": "provider-none",
+                        "title": "No AI provider signed in",
+                        "say": "Sign in to Claude Code or Antigravity to run PR Watch's sessions.",
+                        "button": "Open Settings › AI provider",
+                        "link": "",
+                        "after": "",
+                        "command": Cli::Claude.sign_in_command_text(),
+                    }));
+                }
             }
             ProviderPrompt::Ready => {}
         }

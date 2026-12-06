@@ -208,6 +208,8 @@ impl SettingsScenes {
                 Worlds::welcome_no_provider,
             )
             .shows("Review skills"),
+            Scene::of("Welcome › Sign in…", Pane::Welcome, Worlds::welcome_sign_in)
+                .sends("POST /api/settings/github/sign-in"),
         ]
     }
 }

@@ -46,6 +46,7 @@ fn check(id: &str, level: &str) -> Check {
         } else {
             format!("Fix {id}")
         },
+        ..Default::default()
     }
 }
 
@@ -78,6 +79,7 @@ struct Log {
     health_reads: Vec<bool>,
     acknowledged: Vec<Acknowledge>,
     revealed: Vec<Reveal>,
+    sign_ins: Vec<String>,
     hold: bool,
     held: Vec<(mpsc::Sender<Result<String, String>>, String)>,
 }
@@ -214,7 +216,10 @@ impl Prw for Recorder {
     }
 
     fn accounts(&self) -> Receiver<Result<Accounts, String>> {
-        mpsc::channel().1
+        let (send, receive) = mpsc::channel();
+        let _ = send
+            .send(Accounts::parse(include_str!("worlds/settings.json")).map_err(|e| e.to_string()));
+        receive
     }
 
     fn set_setting(&self, _key: String, _value: String) -> Receiver<Result<String, String>> {
@@ -223,6 +228,12 @@ impl Prw for Recorder {
 
     fn sign_in(&self) -> Receiver<Result<String, String>> {
         mpsc::channel().1
+    }
+
+    fn sign_in_target(&self, target: String) -> Receiver<Result<String, String>> {
+        let mut log = self.log.lock().unwrap();
+        log.sign_ins.push(target);
+        log.answer("")
     }
 
     fn check_access(&self) -> Receiver<Result<Access, String>> {
@@ -842,4 +853,37 @@ fn copy_details_says_copied_in_its_own_place() {
         None,
         "the status bar stays quiet"
     );
+}
+
+#[test]
+fn health_sign_in_opens_tab_and_starts_flow() {
+    let problem = Check {
+        id: "background".into(),
+        level: "red".into(),
+        name: "Background reviews".into(),
+        text: "Claude Code cannot be used".into(),
+        fix: "Run claude auth login in a terminal.".into(),
+        sign_in: "claude".into(),
+        command: "claude auth login".into(),
+    };
+    let (fake, log) = Recorder::new(
+        Ok(world()),
+        vec![Ok(health(vec![check("gh", "green"), problem]))],
+    );
+    let mut harness = window("health-sign-in.json", fake);
+    harness.state_mut().focus_pane(Pane::Errors);
+    harness.run_steps(6);
+    harness.get_by_label("Or run claude auth login in a terminal.");
+
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Sign in…")
+        .click();
+    harness.run_steps(4);
+
+    assert!(harness.state().on_screen(Pane::Settings));
+    assert_eq!(
+        harness.state().state.settings.section,
+        prw_window::settings::Section::Claude
+    );
+    assert_eq!(log.lock().unwrap().sign_ins, vec!["claude".to_string()]);
 }

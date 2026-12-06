@@ -37,6 +37,7 @@ fn world(threads: &[&str], slow_ms: u64) -> String {
     );
     list["sleep_ms"] = json!(slow_ms);
     json!({"answers": [
+        answer(&["api", "user"], &[], "me\n"),
         list,
         answer(&["api", "graphql"], &["name=orders"], &world_for(&[(167, pr)]).to_string()),
     ]})

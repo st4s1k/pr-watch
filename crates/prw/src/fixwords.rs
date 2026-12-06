@@ -68,7 +68,8 @@ impl FixWords<'_> {
                 let post = Post::of(
                     adapters.writes_or().map_err(usage)?,
                     adapters.reads_or().map_err(usage)?,
-                );
+                )
+                .with_account(adapters.account());
                 Report::post_replies(&mut ctx, state_dir, &pr, post)
             }
             Fix::Waiting(pr) => Self::waiting(&ctx, state_dir, &pr.to_string()),

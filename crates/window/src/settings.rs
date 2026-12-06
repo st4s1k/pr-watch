@@ -491,20 +491,21 @@ impl SettingsState {
             || !self.sign_in_cancelling.is_empty()
             || self.after_save.sign_in.is_some();
         let any_active = self.accounts.as_ref().is_some_and(|a| {
-            a.github
-                .hosts
-                .iter()
-                .any(|h| h.sign_in.as_ref().is_some_and(|s| s.running()))
-                || a.provider
-                    .claude
-                    .sign_in
+            a.github.hosts.iter().any(|h| {
+                h.sign_in
                     .as_ref()
-                    .is_some_and(|s| s.running())
+                    .is_some_and(crate::accounts::SignIn::running)
+            }) || a
+                .provider
+                .claude
+                .sign_in
+                .as_ref()
+                .is_some_and(crate::accounts::SignIn::running)
                 || a.provider
                     .agy
                     .as_ref()
                     .and_then(|agy| agy.sign_in.as_ref())
-                    .is_some_and(|s| s.running())
+                    .is_some_and(crate::accounts::SignIn::running)
         });
         any_pending || any_active
     }
@@ -516,7 +517,7 @@ impl SettingsState {
     ) -> bool {
         self.sign_in_starting.contains_key(target)
             || self.after_save.sign_in.as_deref() == Some(target)
-            || sign_in.is_some_and(|s| s.running())
+            || sign_in.is_some_and(crate::accounts::SignIn::running)
     }
 
     pub(crate) fn row_failure(

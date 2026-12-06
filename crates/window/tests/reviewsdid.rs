@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 
 use common::watching::{cards_world, window, Seen, Watching};
 use eframe::egui::{Key, Role};

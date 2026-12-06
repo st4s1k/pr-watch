@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 
 use common::watching::{Watching, REPOS_WORLD};
 use eframe::egui::{self, Rect, Role};

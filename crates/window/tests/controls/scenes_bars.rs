@@ -1,7 +1,7 @@
+use super::scene::{Scene, Target};
+use super::scenes_panel::PanelScenes;
+use super::worlds::Worlds;
 use crate::common::fixed::Fixed;
-use crate::scene::{Scene, Target};
-use crate::scenes_panel::PanelScenes;
-use crate::worlds::Worlds;
 use eframe::egui::Role;
 use prw_window::pane::Pane;
 use prw_window::panel::{

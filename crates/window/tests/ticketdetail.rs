@@ -1,5 +1,4 @@
-#![allow(clippy::disallowed_methods)]
-mod common;
+use crate::common;
 
 use common::fixed::{Fixed, REVIEWS_WORLD, STAGES_TICKETS_WORLD, WORLD};
 use common::*;

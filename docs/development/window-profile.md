@@ -7,7 +7,7 @@ Each speed-up of the window takes its work from this page and says which row it 
 
 ## How it is measured
 
-1. Run `cargo nextest run -p prw-window --features dev --test profile --no-capture`.
+1. Run `cargo nextest run -p prw-window --features dev --test all -E 'test(/^profile::/)' --no-capture`.
 2. Read one line per screen. It holds the median frame time and the three costliest scopes.
 
 The test `profiles_all_seventeen_screens_over_long_lists` draws each of the 17 screens headless with `egui_kittest`. It
@@ -122,7 +122,7 @@ All screens together, by total self time per frame (the sum of each screen's cos
 ## The budget
 
 The test `every_screen_draws_a_frame_within_its_limit` holds each of the 17 screens to a limit on the allocations of a
-frame. Run it with `cargo nextest run -p prw-window --test budget --no-capture`. It prints one line per screen, with its
+frame. Run it with `cargo nextest run -p prw-window --test all -E 'test(/^budget::/)' --no-capture`. It prints one line per screen, with its
 count and its limit. When a screen is over, the test names the screen and its count, as in
 `<screen> allocates 3400 times in a frame, its limit is 3200`.
 

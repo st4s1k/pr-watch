@@ -1,5 +1,5 @@
-use crate::painted::{Draw, Painted};
-use crate::picture::{Cell, Picture};
+use super::painted::{Draw, Painted};
+use super::picture::{Cell, Picture};
 use eframe::egui::{RichText, Ui};
 use image::RgbaImage;
 use prw_ui::kit::{Catalog, Fixture, StateEntry};

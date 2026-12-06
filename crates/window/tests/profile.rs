@@ -1,19 +1,9 @@
-#![allow(clippy::disallowed_methods)]
-#[path = "profile/clock.rs"]
-mod clock;
-mod common;
-#[path = "profile/long.rs"]
-mod long;
-#[path = "profile/measured.rs"]
-mod measured;
-#[path = "profile/screen.rs"]
-mod screen;
-
-use common::fixed::{Fixed, REVIEWS_WORLD, TICKETS_WORLD, WORLD};
+use crate::common::fixed::{Fixed, REVIEWS_WORLD, TICKETS_WORLD, WORLD};
+use crate::measured::Measured;
+use crate::screen::{self, layout, only, window, Screen};
 use eframe::egui::{self, Key};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
-use measured::Measured;
 use prw_window::app::App;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
@@ -21,7 +11,6 @@ use prw_window::profile::Profiler;
 use prw_window::settings::Section;
 use prw_window::uikit::{UiKit, UiKitState};
 use prw_window::window::Window;
-use screen::{layout, only, window, Screen};
 use std::collections::BTreeMap;
 use std::io::{self, Write};
 use std::time::{Duration, Instant};

@@ -1,17 +1,9 @@
-mod common;
-#[path = "sheets/framed.rs"]
 mod framed;
-#[path = "sheets/guard.rs"]
 mod guard;
-#[path = "sheets/listed.rs"]
 mod listed;
-#[path = "sheets/painted.rs"]
 mod painted;
-#[path = "sheets/picture.rs"]
 mod picture;
-#[path = "sheets/sheet.rs"]
 mod sheet;
-#[path = "sheets/stages.rs"]
 mod stages;
 
 use egui_kittest::kittest::Queryable;

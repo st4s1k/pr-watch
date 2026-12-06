@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 
 use common::watching::{fresh, window, window_on, Watching};
 use eframe::egui::{epaint::Shape, pos2, vec2, Pos2};

@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 
 use common::watching::{fields_world, usage_world, window, Seen, Watching};
 use eframe::egui::{Key, Role};

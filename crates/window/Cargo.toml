@@ -5,6 +5,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
+autotests = false
 
 [features]
 # The developer edition: the UI kit pane, and later the devboard's cards. Off in a release.
@@ -50,13 +51,5 @@ egui_kittest.workspace = true
 libc.workspace = true
 
 [[test]]
-name = "uikit"
-required-features = ["dev"]
-
-[[test]]
-name = "profile"
-required-features = ["dev"]
-
-[[test]]
-name = "windowhosts"
-required-features = ["dev"]
+name = "all"
+path = "tests/all.rs"

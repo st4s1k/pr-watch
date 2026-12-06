@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 
 use common::watching::{
     cards_world, fix_clock, reviews_world, window, with_row_in, Seen, Watching,

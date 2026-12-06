@@ -1,18 +1,7 @@
-#![allow(clippy::disallowed_methods)]
-#[path = "profile/allocs.rs"]
-mod allocs;
-#[path = "profile/clock.rs"]
-mod clock;
-mod common;
-#[path = "profile/long.rs"]
-mod long;
-#[path = "profile/screen.rs"]
-mod screen;
-
-use allocs::Counting;
+use crate::allocs::Counting;
+use crate::screen::{self, Screen};
 use prw_window::folds::Folds;
 use prw_window::layout::Layout;
-use screen::Screen;
 
 #[global_allocator]
 static COUNTING: Counting = Counting;

@@ -1505,17 +1505,6 @@ mod status_runs {
         let note = w.s.home().join("note.md");
         std::fs::write(&note, "Two things to fix.").unwrap();
 
-        say(
-            &w,
-            "2026-11-02T10:00:10Z",
-            &["review", "start-pass", "orders", "201"],
-        );
-        tool(
-            &w,
-            "2026-11-02T10:00:10Z",
-            "Bash",
-            &json!({"command": "prw review start-pass orders 201"}),
-        );
         beat(&w, "2026-11-02T10:01:00Z", "2", "reading the ticket");
         let ticket =
             json!({"file_path": "/work/PRJ-1.xml", "description": "to know what the PR must do"});
@@ -1575,7 +1564,7 @@ mod status_runs {
         );
         assert_eq!(progress["steps"][2]["actions"], 3, "{progress}");
         assert_eq!(
-            progress["did"][3],
+            progress["did"][2],
             json!(["Code", "read `src/b.rs`", "", 1, ""]),
             "{progress}"
         );
@@ -1672,7 +1661,7 @@ mod status_runs {
                 run["endedAt"].as_str(),
                 run["head"].as_str()
             ),
-            (Some("2026-11-02T10:00:10Z"), Some(at), Some("h201"))
+            (Some(T1), Some(at), Some("h201"))
         );
         let counts: Vec<(String, Value)> = run["steps"]
             .as_array()
@@ -1689,7 +1678,7 @@ mod status_runs {
         assert_eq!(
             counts,
             [
-                done(json!(1)),
+                done(json!(null)),
                 done(json!(1)),
                 done(json!(3)),
                 done(json!(1)),
@@ -1705,13 +1694,6 @@ mod status_runs {
         assert_eq!(
             run["did"],
             json!([
-                [
-                    "Lock",
-                    "pr-watch bookkeeping: review start-pass",
-                    BOOK,
-                    1,
-                    "bookkeeping"
-                ],
                 [
                     "Ticket",
                     "read `/work/PRJ-1.xml`",
@@ -1782,7 +1764,7 @@ mod status_runs {
                 reviewed["endedAt"].as_str(),
                 reviewed["head"].as_str()
             ),
-            (Some("2026-11-02T10:00:10Z"), Some(at), Some("h201"))
+            (Some(T1), Some(at), Some("h201"))
         );
         server.stop();
     }

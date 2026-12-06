@@ -5,7 +5,7 @@
 # for a rule whose file is that checklist. In doubt, it shows on GitHub.
 one PR, the smallest open one | - | references/checklist.md | One PR, the smallest open one unless a stack says otherwise | github
 author is not the reviewer, PR is open, re-checked before posting | - | references/checklist.md | Author is not the reviewer (`prw config me`) | github
-start-pass before the diff, end-pass at the end and on every early stop | A review pass does pr-watch's bookkeeping in two commands | references/checklist.md | before reading the diff (claim and lock | github
+start-pass before the diff, end-pass at the end and on every early stop | A review pass does pr-watch's bookkeeping in two commands | references/checklist.md | claims and locks others' PRs before the session starts | github
 the verdict the review level allows, comment for Comments only | A review approves by itself only when | references/checklist.md | The verdict its `review level:` and `verdict:` lines allow | github
 a finding on a line the diff did not change is marked existing | - | references/checklist.md | `"existing": true` | github
 no ask about the description | - | references/checklist.md | No ask about the description, empty or not | github
@@ -79,7 +79,7 @@ files written with the Write tool, in the session's folder | - | references/pass
 find only reads, grep and rg run no command | - | references/pass.md | `find` only reads | local
 a full review reviews the whole PR, earlier threads kept by step 7 | - | references/pass.md | With `pass: a full review` | github: With `pass: a full review`, the whole PR
 a job's log too big is saved with prw read job | - | references/pass.md | save it with `prw read job` | local
-the pass ends at the head start-pass printed | - | references/pass.md | `--head` is always the head | github: `end-pass --head <the head start-pass printed>`
+the pass ends at the head start-pass printed | - | references/pass.md | `--head` is always the head | github: `end-pass --head <head>`
 the tools PR Watch gives a pass are its words | - | references/pass.md | **The tools PR Watch gives a pass are its words.** | local
 the ticket is the key the branch, title or description names | - | references/read.md | The ticket is the key the PR's branch, title or description names | github: Ticket read, or its absence stated
 an empty sub-task takes its scope from the parent story's ACs | - | references/read.md | scope comes from the parent story's ACs | github: an empty sub-task takes its parent story's ACs

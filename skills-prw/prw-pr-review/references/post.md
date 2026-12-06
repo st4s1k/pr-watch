@@ -104,9 +104,7 @@ Post the verdict without being asked. The opening `REQUEST_CHANGES` is a **merge
 opinion about the code: it stops the PR being merged out from under a review that is still running,
 which is the failure the top of this file is about. It is what buys the time to be thorough.
 
-**Before reading the diff**, claim the PR and lock it, in one call. Why one call: each action of a pass is a model
-turn; about 20 of one pass's 47 were bookkeeping (the maintainer: "bookkeeping takes a lot of actions, I wonder why").
-`start-pass` takes the claim, puts the lock up and prints what the pass needs:
+**Before reading the diff**, the PR must be claimed and locked. On someone else's PR, PR Watch claims the PR and posts the lock before starting the session, and gives `head:`, `lock:` and the rest in your opening prompt so you start at step 2 with `prw review heartbeat`. If the prompt did not lock it (or for a manual pass), call `start-pass` — it is idempotent for the same session and head:
 
 <!-- one plain command per Bash call -->
 ```bash

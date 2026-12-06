@@ -190,6 +190,42 @@ impl Record {
         })
     }
 
+    pub fn next_id(
+        conn: &Connection,
+        base: &str,
+        pr: &str,
+        kind: Kind,
+        resumes: bool,
+    ) -> Result<String, Error> {
+        if resumes {
+            let before = conn
+                .query_row(
+                    &format!(
+                        "SELECT id FROM sessions WHERE state = 'ended' AND kind = ?3 AND {HOLDS}
+                         ORDER BY began DESC LIMIT 1"
+                    ),
+                    params![pr, "", kind],
+                    |row| row.get::<_, String>(0),
+                )
+                .optional()?;
+            if let Some(id) = before {
+                return Ok(id);
+            }
+        }
+        let mut id = base.to_string();
+        for round in 2.. {
+            let taken: bool = conn
+                .query_row("SELECT 1 FROM sessions WHERE id = ?1", [&id], |_| Ok(true))
+                .optional()?
+                .is_some();
+            if !taken {
+                break;
+            }
+            id = format!("{base}-{round}");
+        }
+        Ok(id)
+    }
+
     pub fn claim(conn: &mut Connection, wanted: &Record, resumes: bool) -> Result<Claim, Error> {
         Self::place(conn, wanted, resumes.then_some(Ended::OfCard).as_ref())
     }

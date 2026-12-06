@@ -62,6 +62,10 @@ pub fn github_with(w: &World, pr_201: &Value) {
         ),
     ];
     answers.extend(pass_201());
+    answers.extend(pass_answers("orders", 202, "bob"));
+    answers.extend(pass_answers("orders", 203, "cy"));
+    answers.extend(pass_answers("orders", 204, "dee"));
+    answers.extend(pass_answers("orders", 205, "eve"));
     w.s.world(&json!({ "answers": answers }).to_string());
 }
 

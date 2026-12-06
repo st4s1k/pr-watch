@@ -1,9 +1,14 @@
+use prw_core::branches::Branches;
 use prw_core::claudelink::ClaudeLink;
 use prw_core::config::Settings;
+use prw_core::git::Git;
 use prw_core::notifier::Notifier;
 use prw_core::prkey::PrKey;
 use prw_core::programs::Programs;
+use prw_core::prreads::PrReads;
+use prw_core::prwrites::PrWrites;
 use prw_core::sessions::Sessions;
+use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
 use prw_core::{door, keep};
 use prw_errors::Report;
@@ -11,7 +16,7 @@ use prw_errors::Report;
 use prw_core::pass::PassEvent;
 use prw_core::session::Kind;
 use prw_core::table::Who;
-use prw_core::wire::Failure;
+use prw_core::wire::{refused, Failure};
 use prw_pr::engine::{Ctx, PASS};
 use prw_pr::picture::Picture;
 use prw_sessions::launch::{Launcher, Started};
@@ -27,6 +32,7 @@ use crate::plan::PlanLimit;
 use crate::queue::Entry;
 use crate::refschange::RefsChange;
 use crate::rules::Rules;
+use crate::session::SessionWords;
 use crate::textpass::TextPass;
 use crate::ticketprint::{Decided, TicketPrint};
 use crate::time::Day;
@@ -42,12 +48,21 @@ Another watched repo's full name is the first line of `prw read log <repo>` (`gh
 const FAULT_KIND: &str = "pass start fault";
 const FAULT_WAIT: i64 = 600;
 
+#[derive(Clone, Copy)]
+pub(crate) struct Github<'a> {
+    pub(crate) reads: &'a dyn PrReads,
+    pub(crate) writes: &'a dyn PrWrites,
+    pub(crate) branches: &'a dyn Branches,
+    pub(crate) git: Option<&'a dyn Git>,
+}
+
 pub struct Start<'a> {
     pub(crate) state_dir: &'a StateDir,
     pub(crate) sessions: &'a dyn Sessions,
     pub(crate) programs: &'a dyn Programs,
     pub(crate) link: &'a dyn ClaudeLink,
     pub(crate) notifier: &'a dyn Notifier,
+    pub(crate) github: Option<Github<'a>>,
 }
 
 #[derive(Clone, Copy)]
@@ -88,7 +103,25 @@ impl<'a> Start<'a> {
             programs,
             link,
             notifier,
+            github: None,
         }
+    }
+
+    #[must_use]
+    pub fn with_github(
+        mut self,
+        reads: &'a dyn PrReads,
+        writes: &'a dyn PrWrites,
+        branches: &'a dyn Branches,
+        git: Option<&'a dyn Git>,
+    ) -> Self {
+        self.github = Some(Github {
+            reads,
+            writes,
+            branches,
+            git,
+        });
+        self
     }
 
     pub fn close(&self) -> Close<'a> {
@@ -103,12 +136,21 @@ impl<'a> Start<'a> {
         }
     }
 
+    fn locked_head<'b>(pass_info: &'b str, fallback: &'b str) -> &'b str {
+        pass_info
+            .lines()
+            .next()
+            .and_then(|line| line.strip_prefix("head: "))
+            .unwrap_or(fallback)
+    }
+
     fn first_words(
         pr: &PrKey,
         gh_repo: &str,
         head: &str,
         by_hand: bool,
         news: &[String],
+        pass_info: Option<&str>,
     ) -> String {
         let since = if news.is_empty() {
             String::new()
@@ -119,6 +161,17 @@ impl<'a> Start<'a> {
             news.join(", ")
         )
         };
+        if let Some(info) = pass_info {
+            let locked = Self::locked_head(info, head);
+            return format!(
+                "PR Watch already claimed and locked this PR (step 1 is done). Start at step 2 with `prw review heartbeat {} {} --step 2` and finish with `prw review end-pass {} {} --head {locked}`.{since}\n{info}\n{}",
+                pr.repo(),
+                pr.number(),
+                pr.repo(),
+                pr.number(),
+                Self::not_a_checkout(pr, gh_repo)
+            );
+        }
         format!(
             "The PR is at head {head}. Run a new pass: `prw review start-pass {} {}{}`.{since} {}",
             pr.repo(),
@@ -306,8 +359,75 @@ impl<'a> Start<'a> {
             return Ok(None);
         }
         let gh_repo = crate::checkspass::ChecksPass::gh_repo(state_dir, repo);
+        let pass = Self::seen(ctx, key, &picture, by_hand, short.is_some())?.pass();
+        let mut pre_locked: Option<(Repo, String)> = None;
+        let mut pass_info: Option<String> = None;
+        if !picture.mine && short.is_none() {
+            if let Some(github) = self.github {
+                if let Some(repo_cfg) = Settings::of(state_dir).repo(repo) {
+                    prw_sessions::end::End::of(state_dir, self.sessions, self.programs, None)
+                        .reap(ctx.conn)
+                        .map_err(refused)?;
+                    for older in Record::holding(
+                        ctx.conn,
+                        key,
+                        &prw_sessions::SessionKey::Empty,
+                        Kind::Review,
+                    )
+                    .map_err(refused)?
+                    {
+                        if !self.close().replace(ctx, key, &older.id)? {
+                            prw_core::log::action(&format!(
+                                "{key}: the review did not start: {} holds {key}",
+                                older.id
+                            ));
+                            return Ok(None);
+                        }
+                    }
+                    let base_id = Job {
+                        kind: Kind::Review,
+                        repo,
+                        pr: &number,
+                        ticket: "",
+                        folder: None,
+                        input: "",
+                        short: false,
+                        pass,
+                    }
+                    .name();
+                    let session_id =
+                        Record::next_id(ctx.conn, &base_id, key, Kind::Review, resuming)
+                            .map_err(refused)?;
+                    let close = self.close();
+                    let words = SessionWords::new(
+                        state_dir,
+                        github.reads,
+                        github.writes,
+                        github.branches,
+                        github.git,
+                        self.programs,
+                        &close,
+                    );
+                    let info = words.start_pass(ctx, &repo_cfg, &pr_key, &session_id, by_hand)?;
+                    pass_info = Some(info);
+                    pre_locked = Some((repo_cfg, session_id));
+                }
+            }
+        }
         let words = if resuming {
-            prw_sessions::record::GO_ON.to_string()
+            if let Some(info) = pass_info.as_deref() {
+                let locked = Self::locked_head(info, &picture.head);
+                format!(
+                    "{}\nPR Watch already claimed and locked this PR (step 1 is done). Start at step 2 with `prw review heartbeat {} {} --step 2` and finish with `prw review end-pass {} {} --head {locked}`.\n{info}",
+                    prw_sessions::record::GO_ON,
+                    pr_key.repo(),
+                    pr_key.number(),
+                    pr_key.repo(),
+                    pr_key.number(),
+                )
+            } else {
+                prw_sessions::record::GO_ON.to_string()
+            }
         } else if let Some((kind, _)) = short {
             (kind.words)(repo, &number)
         } else if picture.mine {
@@ -317,9 +437,15 @@ impl<'a> Start<'a> {
                 .news(ctx)?
                 .map(|since| picture.told_since(&picture.counted_from(since)).names())
                 .unwrap_or_default();
-            Self::first_words(&pr_key, &gh_repo, &picture.head, by_hand, &news)
+            Self::first_words(
+                &pr_key,
+                &gh_repo,
+                &picture.head,
+                by_hand,
+                &news,
+                pass_info.as_deref(),
+            )
         };
-        let pass = Self::seen(ctx, key, &picture, by_hand, short.is_some())?.pass();
         let job = Job {
             kind: Kind::Review,
             repo,
@@ -349,12 +475,37 @@ impl<'a> Start<'a> {
                 launcher.start(&job)
             }
         };
-        let mut started = go()?;
-        if let Started::Has(older) = &started {
-            if self.close().replace(ctx, key, older)? {
-                started = go()?;
+        let launched = (|| -> Result<Started, Error> {
+            let mut started = go()?;
+            if let Started::Has(older) = &started {
+                if self.close().replace(ctx, key, older)? {
+                    started = go()?;
+                }
             }
-        }
+            Ok(started)
+        })();
+        let started = match launched {
+            Ok(Started::Started(id)) => {
+                if let Some((_, session_id)) = &pre_locked {
+                    if *session_id != id {
+                        SessionWords::rebind_start(ctx.conn, key, session_id, &id)?;
+                    }
+                }
+                Started::Started(id)
+            }
+            Ok(Started::Has(id)) => {
+                if let Some((repo_cfg, session_id)) = &pre_locked {
+                    self.cancel_pre_lock(ctx, repo_cfg, &pr_key, session_id);
+                }
+                Started::Has(id)
+            }
+            Err(why) => {
+                if let Some((repo_cfg, session_id)) = &pre_locked {
+                    self.cancel_pre_lock(ctx, repo_cfg, &pr_key, session_id);
+                }
+                return Err(why);
+            }
+        };
         match started {
             Started::Started(id) => {
                 if picture.mine {
@@ -386,6 +537,23 @@ impl<'a> Start<'a> {
                 Ok(None)
             }
         }
+    }
+
+    fn cancel_pre_lock(&self, ctx: &mut Ctx, repo: &Repo, pr: &PrKey, session: &str) {
+        let Some(github) = self.github else {
+            return;
+        };
+        let close = self.close();
+        SessionWords::new(
+            self.state_dir,
+            github.reads,
+            github.writes,
+            github.branches,
+            github.git,
+            self.programs,
+            &close,
+        )
+        .cancel_start(ctx, repo, pr, session);
     }
 
     pub fn resume(&self, ctx: &mut Ctx, key: &str) -> Result<(), Failure> {

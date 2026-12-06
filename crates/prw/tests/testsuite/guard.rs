@@ -1627,6 +1627,13 @@ mod agy {
             &json!({"cwd": folder, "conversationId": "conv-1", "toolCall": {"name": "ask_question", "args": {}}}),
         );
         assert!(allowed(&ask));
+
+        let task = agy_hook(
+            &s,
+            &fix,
+            &json!({"cwd": folder, "conversationId": "conv-1", "toolCall": {"name": "manage_task", "args": {"Action": "list"}}}),
+        );
+        assert!(allowed(&task));
     }
 
     #[test]

@@ -66,7 +66,7 @@ impl<'a> ToolCall<'a> {
             Call::Read(path) => self.read(path).map(|()| Pass::Plain),
             Call::Write(path) => self.write(path).map(|()| Pass::Plain),
             Call::Server(name) => Self::server(name).map(|()| Pass::Plain),
-            Call::Asks => Ok(Pass::Plain),
+            Call::Asks | Call::Task => Ok(Pass::Plain),
             Call::Helper => {
                 if self
                     .limits

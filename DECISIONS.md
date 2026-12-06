@@ -473,7 +473,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[The devboard's read moves to Rust in parts until the window starts no node: each part typed, wrong values shown in red, tested on real files (2026-10-30).](decisions/the-devboards-read-moves-to-rust-in-parts-until.md)** — 2026-10-30
 - **[A devboard button whose words do not say what it does has a hover text (2026-10-30).](decisions/a-devboard-button-whose-words-do-not-say-what-it.md)** — 2026-10-30
 - **[My tickets shows the last list at once, with its time, and updates it in place after the check (2026-10-30).](decisions/my-tickets-shows-the-last-list-at-once-with-its.md)** — 2026-10-30
-- **[The usage section shows every source (2026-11-22).](decisions/the-usage-section-shows-every-source.md)** — 2026-11-22
+- **[The usage section shows every source, and its top follows the source in use (2026-11-22, 2026-12-06).](decisions/the-usage-section-shows-every-source.md)** — 2026-11-22
 - **[The devboard's Settings card as drawn (2026-10-31).](decisions/the-devboards-settings-card-as-drawn.md)** — 2026-10-31
 - **[A devboard table fills its width: Title takes the rest, Name is at most 200 px (2026-11-13).](decisions/a-devboard-table-fills-its-width-title-takes-the.md)** — 2026-11-13
 - **[By size has a Plan row and a Build row (2026-11-01).](decisions/by-size-has-a-plan-row-and-a-build-row.md)** — 2026-11-01

@@ -3,6 +3,7 @@ use super::ticketboard::TicketboardTests;
 use super::Check;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::devsetup::Setup;
+use crate::dayfixture::DayFixture;
 use crate::program::Program;
 use crate::ship::cargo::{Cargo, GUARD_TESTS};
 use std::fmt::Write as _;
@@ -115,6 +116,7 @@ impl WindowTests {
     }
 
     fn nextest(tools: &Path, tmp: Option<&Path>) -> (bool, String) {
+        let _clean = CleanFixtures(tmp);
         let cargo = Program::cargo_of_env();
         let manifest = tools.join("board-window/Cargo.toml");
         let nextest = |more: &[&str]| {
@@ -149,5 +151,15 @@ impl WindowTests {
         Self::name_flaky(tools, &tests);
         said += "flaky, passed alone: named in flaky.log\n";
         (true, said)
+    }
+}
+
+struct CleanFixtures<'a>(Option<&'a Path>);
+
+impl Drop for CleanFixtures<'_> {
+    fn drop(&mut self) {
+        if let Some(dir) = self.0 {
+            DayFixture::remove_fixtures(dir);
+        }
     }
 }

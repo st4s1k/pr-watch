@@ -97,6 +97,7 @@ fn main() -> eframe::Result {
         "pr-watch dev",
         options,
         Box::new(move |cc| {
+            prw_dev::fonts::Fonts::attach_system_fallback(&cc.egui_ctx);
             if let Some((at, size)) = place {
                 cc.egui_ctx
                     .send_viewport_cmd(ViewportCommand::OuterPosition(at));

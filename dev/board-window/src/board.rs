@@ -17,7 +17,6 @@ use crate::{
     seen, side, theme, topics, usage, whatsnew, Error,
 };
 use eframe::egui::{self, style::ScrollAnimation, Context, Id, Key, Modifiers, Ui};
-use egui_system_font_provider::SystemFontProvider;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -521,7 +520,6 @@ impl Board {
         if ctx.data(|d| d.get_temp::<bool>(done)).is_none() {
             theme::style(ctx);
             fonts::Fonts::install(ctx);
-            ctx.add_font_provider(Arc::new(SystemFontProvider::new()));
             egui_extras::install_image_loaders(ctx);
             ctx.data_mut(|d| d.insert_temp(done, true));
         }

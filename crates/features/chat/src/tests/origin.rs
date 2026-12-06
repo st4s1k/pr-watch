@@ -50,7 +50,10 @@ fn a_ticket_chat_starts_in_the_tickets_folder_with_its_repo_from_the_start_of_th
         .note_put(TICKET_WORK, "API-5110", &kept)
         .unwrap();
     let origin = world.origin(json!({"key": "API-5110"}));
-    assert_eq!(origin.folder, world.state_dir.ticket_work("API-5110"));
+    assert_eq!(
+        origin.folder,
+        world.state_dir.ticket_work(&"API-5110".parse().unwrap())
+    );
     assert_eq!(
         (
             origin.ticket.as_str(),
@@ -61,7 +64,10 @@ fn a_ticket_chat_starts_in_the_tickets_folder_with_its_repo_from_the_start_of_th
     );
 
     let bare = world.origin(json!({"key": "API-9"}));
-    assert_eq!(bare.folder, world.state_dir.ticket_work("API-9"));
+    assert_eq!(
+        bare.folder,
+        world.state_dir.ticket_work(&"API-9".parse().unwrap())
+    );
     assert_eq!(
         bare.repo, "",
         "no start of the ticket and no repo in the args"

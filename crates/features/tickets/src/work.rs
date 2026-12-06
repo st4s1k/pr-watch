@@ -11,7 +11,7 @@ use prw_core::jira::adf;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::{checkouts, keep, GitError, GithubError};
+use prw_core::{checkouts, keep, GitError, GithubError, TicketKey};
 use prw_jira::Filing;
 use prw_sessions::launch::{self, Launcher};
 use prw_sessions::options::{Job, Pass};
@@ -78,8 +78,10 @@ impl Work {
             .ok_or_else(|| InstructionsError::NotYourRepo(repo.to_string()))?;
         let git = git.ok_or(GitError::NoGit)?;
         let branches = branches.ok_or(GithubError::NoGh)?;
+        let (ticket, _) =
+            TicketKey::parse_unit(key).map_err(|err| WorkError::Stored(err.to_string()))?;
         let folder =
-            checkouts::Checkouts::new(state_dir, git, branches).for_ticket(&watched, key)?;
+            checkouts::Checkouts::new(state_dir, git, branches).for_ticket(&watched, &ticket)?;
         Ok(Some(folder.display().to_string()))
     }
 
@@ -169,11 +171,14 @@ impl Work {
         } else {
             let _ = writeln!(text, "Repo: {} (your folder: {})", self.repo, self.folder);
         }
-        let _ = writeln!(
-            text,
-            "The ticket's folder ($WORK): {}",
-            state_dir.ticket_work(key).display()
-        );
+        let work_dir = TicketKey::parse_unit(key)
+            .map(|(ticket, _)| state_dir.ticket_work(&ticket))
+            .unwrap_or_else(|_| {
+                state_dir
+                    .join("tickets")
+                    .join(key.replace(['/', '\\'], "_"))
+            });
+        let _ = writeln!(text, "The ticket's folder ($WORK): {}", work_dir.display());
         if at_plan {
             let _ = writeln!(text, "{key} is already at Planning: skip `prw step {key} read` (it is refused), start at the survey."
             );
@@ -205,7 +210,9 @@ impl Work {
         at_plan: bool,
     ) -> Result<String, WorkError> {
         let key = row["key"].as_str().unwrap_or("");
-        let folder = state_dir.ticket_work(key);
+        let (ticket, _) =
+            TicketKey::parse_unit(key).map_err(|err| WorkError::Stored(err.to_string()))?;
+        let folder = state_dir.ticket_work(&ticket);
         std::fs::create_dir_all(&folder).map_err(|why| WorkError::NotMade {
             folder: folder.clone(),
             why,
@@ -240,7 +247,9 @@ impl Work {
         merged: &[String],
     ) -> Result<String, WorkError> {
         let key = row["key"].as_str().unwrap_or("");
-        let work = state_dir.ticket_work(key);
+        let (ticket, _) =
+            TicketKey::parse_unit(key).map_err(|err| WorkError::Stored(err.to_string()))?;
+        let work = state_dir.ticket_work(&ticket);
         std::fs::create_dir_all(&work).map_err(|why| WorkError::NotMade {
             folder: work.clone(),
             why,

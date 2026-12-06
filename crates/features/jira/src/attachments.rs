@@ -4,6 +4,7 @@ use std::path::Path;
 
 use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_core::wire::{usage, Reply};
+use prw_core::TicketKey;
 
 use crate::{failure, Word};
 
@@ -32,10 +33,11 @@ impl Attachments<'_> {
     }
 
     fn save(&self) -> Reply {
-        let (key, dir) = (self.key, self.dir);
+        let key: TicketKey = self.key.parse()?;
+        let dir = self.dir;
         let issue = self
             .board
-            .read_ticket(key, TicketScope::Attachments)
+            .read_ticket(&key, TicketScope::Attachments)
             .map_err(failure)?;
         let mut files = issue.attachments;
         if files.is_empty() {

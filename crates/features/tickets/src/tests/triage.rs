@@ -95,11 +95,17 @@ fn an_untouched_storys_unassigned_subtasks_are_sorted_once_and_yours_is_assigned
     let mut board = MockTicketBoard::new();
     board
         .expect_read_ticket()
-        .with(eq("PRJ-11"), eq(TicketScope::Assignee))
-        .returning(|_, _| Ok(Ticket::default()));
+        .with(
+            eq("PRJ-11".parse::<prw_core::TicketKey>().unwrap()),
+            eq(TicketScope::Assignee),
+        )
+        .returning(|_, _| Ok(Ticket::stub("PRJ-11".parse().unwrap())));
     board
         .expect_assign_ticket()
-        .with(eq("PRJ-11"), eq("me-id"))
+        .with(
+            eq("PRJ-11".parse::<prw_core::TicketKey>().unwrap()),
+            eq("me-id"),
+        )
         .times(1)
         .returning(|_, _| Ok(()));
 
@@ -135,11 +141,12 @@ fn a_subtask_jira_says_someone_has_by_now_is_not_assigned_and_a_story_with_a_pr_
     let mut board = MockTicketBoard::new();
     board.expect_read_ticket().returning(|_, _| {
         Ok(Ticket::from_rest(
-            &json!({"fields": {"assignee": {"accountId": "ana-id"}}}),
+            &json!({"key": "PRJ-11", "fields": {"assignee": {"accountId": "ana-id"}}}),
             None,
             &[],
             false,
-        ))
+        )
+        .unwrap())
     });
     board.expect_assign_ticket().times(0);
 
@@ -188,10 +195,13 @@ fn an_answer_that_does_not_read_is_unsure_and_a_failed_write_is_in_errors_and_tr
     let mut board = MockTicketBoard::new();
     board
         .expect_read_ticket()
-        .returning(|_, _| Ok(Ticket::default()));
+        .returning(|_, _| Ok(Ticket::stub("PRJ-11".parse().unwrap())));
     board
         .expect_assign_ticket()
-        .with(eq("PRJ-11"), eq("me-id"))
+        .with(
+            eq("PRJ-11".parse::<prw_core::TicketKey>().unwrap()),
+            eq("me-id"),
+        )
         .times(2)
         .returning(|_, _| {
             Err(Fail::Failed {
@@ -253,11 +263,12 @@ fn triage_sort_uses_only_signed_in_provider_when_cli_is_unset() {
     let mut board = MockTicketBoard::new();
     board.expect_read_ticket().returning(|_, _| {
         Ok(Ticket::from_rest(
-            &json!({"fields": {"assignee": {"accountId": "me-id"}}}),
+            &json!({"key": "PRJ-11", "fields": {"assignee": {"accountId": "me-id"}}}),
             None,
             &[],
             false,
-        ))
+        )
+        .unwrap())
     });
 
     Triage::follow(

@@ -1,10 +1,15 @@
 use mockall::predicate::eq;
 use prw_core::jira::ticket::Comment;
 use prw_core::ticketboard::MockTicketBoard;
+use prw_core::TicketKey;
 use serde_json::json;
 
 use super::*;
 use crate::docs::{doc, heading, memory, paragraph};
+
+fn tk(raw: &str) -> TicketKey {
+    raw.parse().unwrap()
+}
 use crate::qa::Qa;
 
 fn board(body: Value) -> MockTicketBoard {
@@ -40,7 +45,7 @@ fn a_by_hand_check_goes_under_for_qa_with_the_subtask_key() {
     ]);
     board
         .expect_edit_comment()
-        .with(eq("API-9"), eq("77"), eq(sent))
+        .with(eq(tk("API-9")), eq("77"), eq(sent))
         .times(1)
         .returning(|_, _, _| Ok(Comment::default()));
     ByHand {
@@ -78,7 +83,7 @@ fn the_same_check_is_added_once() {
     ]);
     board
         .expect_edit_comment()
-        .with(eq("API-9"), eq("77"), eq(again))
+        .with(eq(tk("API-9")), eq("77"), eq(again))
         .times(1)
         .returning(|_, _, _| Ok(Comment::default()));
     ByHand {

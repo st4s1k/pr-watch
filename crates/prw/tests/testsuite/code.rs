@@ -3731,3 +3731,362 @@ mod release_devboard_isolation {
         }
     }
 }
+
+mod adapter_id_types {
+    use super::code_shape::{code, sources};
+
+    const BARE_PARAM_TYPES: [&str; 7] = [
+        "&str",
+        "String",
+        "Option<String>",
+        "Option<&str>",
+        "&[String]",
+        "&[&str]",
+        "impl Into<String>",
+    ];
+    const BARE_FIELD_TYPES: [&str; 2] = ["String", "Option<String>"];
+
+    struct PortRule {
+        file: &'static str,
+        fns: &'static [&'static str],
+        params: &'static [&'static str],
+        ret_fns: &'static [&'static str],
+        fields: &'static [(&'static str, &'static str)],
+    }
+
+    const RULES: [PortRule; 3] = [
+        PortRule {
+            file: "crates/core/src/ticketboard.rs",
+            fns: &[
+                "read_ticket",
+                "read_tickets",
+                "subtasks_of",
+                "recent_created",
+                "export_xml",
+                "comments",
+                "recent_comments",
+                "comment_by_id",
+                "changelog",
+                "transitions",
+                "add_comment",
+                "edit_comment",
+                "move_ticket",
+                "create_ticket",
+                "set_parent",
+                "set_description",
+                "edit_ticket",
+                "assign_ticket",
+                "link_tickets",
+                "log_work",
+            ],
+            params: &[
+                "key",
+                "keys",
+                "parent_keys",
+                "parent",
+                "parent_key",
+                "inward_key",
+                "outward_key",
+            ],
+            ret_fns: &["create_ticket"],
+            fields: &[("BatchItem", "key")],
+        },
+        PortRule {
+            file: "crates/core/src/branches.rs",
+            fns: &["branches_named"],
+            params: &["key"],
+            ret_fns: &[],
+            fields: &[],
+        },
+        PortRule {
+            file: "crates/core/src/checkouts.rs",
+            fns: &["for_ticket", "remove_ticket"],
+            params: &["key"],
+            ret_fns: &[],
+            fields: &[],
+        },
+    ];
+
+    fn is_ident(byte: u8) -> bool {
+        byte.is_ascii_alphanumeric() || byte == b'_'
+    }
+
+    fn normalize_ws(text: &str) -> String {
+        text.split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    fn is_bare_param(kind: &str) -> bool {
+        let norm = normalize_ws(kind);
+        BARE_PARAM_TYPES.contains(&norm.as_str())
+    }
+
+    fn has_bare_string_return(ret: &str) -> bool {
+        let norm = normalize_ws(ret);
+        norm.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+            .any(|word| word == "String" || word == "str")
+    }
+
+    fn split_params(params: &str) -> Vec<&str> {
+        let mut parts = Vec::new();
+        let (mut start, mut depth) = (0, 0usize);
+        for (i, ch) in params.char_indices() {
+            match ch {
+                '(' | '<' | '[' | '{' => depth += 1,
+                ')' | '>' | ']' | '}' => depth = depth.saturating_sub(1),
+                ',' if depth == 0 => {
+                    parts.push(params[start..i].trim());
+                    start = i + 1;
+                }
+                _ => {}
+            }
+        }
+        let tail = params[start..].trim();
+        if !tail.is_empty() {
+            parts.push(tail);
+        }
+        parts
+    }
+
+    fn param_name_and_type(param: &str) -> Option<(&str, &str)> {
+        let (name, kind) = param.split_once(':')?;
+        let name = name
+            .trim()
+            .strip_prefix("mut ")
+            .unwrap_or(name.trim())
+            .trim_start_matches('_');
+        Some((name, kind.trim()))
+    }
+
+    fn fn_hits(text: &str, rule: &PortRule) -> Vec<String> {
+        let stripped = code(text);
+        let bytes = stripped.as_bytes();
+        let mut hits = Vec::new();
+        let mut i = 0;
+        while i < bytes.len() {
+            let starts = stripped[i..].starts_with("fn ") && (i == 0 || !is_ident(bytes[i - 1]));
+            if !starts {
+                i += 1;
+                continue;
+            }
+            let Some(open) = stripped[i..].find('(').map(|at| i + at) else {
+                break;
+            };
+            let header = &stripped[i..open];
+            if header.contains('{') || header.contains(';') {
+                i += 3;
+                continue;
+            }
+            let fn_name = header
+                .strip_prefix("fn ")
+                .unwrap_or("")
+                .split('<')
+                .next()
+                .unwrap_or("")
+                .trim();
+            let mut depth = 0usize;
+            let mut close = None;
+            for (offset, ch) in stripped[open..].char_indices() {
+                match ch {
+                    '(' => depth += 1,
+                    ')' => {
+                        depth -= 1;
+                        if depth == 0 {
+                            close = Some(open + offset);
+                            break;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            let Some(close) = close else {
+                break;
+            };
+            let line = stripped[..i].bytes().filter(|b| *b == b'\n').count() + 1;
+            let matches_fn = rule.fns.is_empty() || rule.fns.contains(&fn_name);
+            if matches_fn {
+                for param in split_params(&stripped[open + 1..close]) {
+                    if let Some((name, kind)) = param_name_and_type(param) {
+                        if rule.params.contains(&name) && is_bare_param(kind) {
+                            hits.push(format!(
+                                "line {line} {fn_name} param {name}: {}",
+                                normalize_ws(kind)
+                            ));
+                        }
+                    }
+                }
+            }
+            if rule.ret_fns.contains(&fn_name) {
+                let tail = &stripped[close + 1..];
+                let end = tail.find(['{', ';']).unwrap_or(tail.len());
+                let sig_tail = &tail[..end];
+                if let Some((_, ret)) = sig_tail.split_once("->") {
+                    if has_bare_string_return(ret) {
+                        hits.push(format!(
+                            "line {line} {fn_name} return: {}",
+                            normalize_ws(ret)
+                        ));
+                    }
+                }
+            }
+            i = close + 1;
+        }
+        hits
+    }
+
+    fn field_hits(text: &str, rule: &PortRule) -> Vec<String> {
+        if rule.fields.is_empty() {
+            return Vec::new();
+        }
+        let stripped = code(text);
+        let mut hits = Vec::new();
+        let mut brace_depth = 0usize;
+        let mut in_type_body: Vec<(usize, String)> = Vec::new();
+        let mut pending_type: Option<String> = None;
+        for (idx, line) in stripped.lines().enumerate() {
+            let trimmed = line.trim();
+            for prefix in [
+                "pub struct ",
+                "struct ",
+                "pub(crate) struct ",
+                "pub enum ",
+                "enum ",
+                "pub(crate) enum ",
+            ] {
+                if let Some(rest) = trimmed.strip_prefix(prefix) {
+                    let name = rest
+                        .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+                        .next()
+                        .unwrap_or("");
+                    if !name.is_empty() {
+                        pending_type = Some(name.to_string());
+                    }
+                    break;
+                }
+            }
+            if let Some((_, current_type)) = in_type_body.last() {
+                let field = trimmed
+                    .strip_prefix("pub ")
+                    .or_else(|| trimmed.strip_prefix("pub(crate) "))
+                    .unwrap_or(trimmed);
+                if let Some((field_name, field_type)) = field.split_once(':') {
+                    let field_name = field_name.trim();
+                    let field_type = normalize_ws(field_type.trim_end_matches(','));
+                    if rule.fields.contains(&(current_type.as_str(), field_name))
+                        && BARE_FIELD_TYPES.contains(&field_type.as_str())
+                    {
+                        hits.push(format!(
+                            "line {} {current_type}.{field_name}: {field_type}",
+                            idx + 1
+                        ));
+                    }
+                }
+            }
+            for ch in line.chars() {
+                match ch {
+                    '{' => {
+                        brace_depth += 1;
+                        if let Some(name) = pending_type.take() {
+                            in_type_body.push((brace_depth, name));
+                        }
+                    }
+                    '}' => {
+                        if in_type_body.last().is_some_and(|(d, _)| *d == brace_depth) {
+                            in_type_body.pop();
+                        }
+                        brace_depth = brace_depth.saturating_sub(1);
+                    }
+                    ';' if pending_type.is_some() => pending_type = None,
+                    _ => {}
+                }
+            }
+        }
+        hits
+    }
+
+    fn hits(text: &str, rule: &PortRule) -> Vec<String> {
+        let mut found = fn_hits(text, rule);
+        found.extend(field_hits(text, rule));
+        found
+    }
+
+    struct Source<'a> {
+        path: &'a str,
+        text: &'a str,
+    }
+
+    fn check_rules(sources: &[Source<'_>], rules: &[PortRule]) -> Vec<String> {
+        let mut found = Vec::new();
+        for rule in rules {
+            match sources.iter().find(|one| one.path == rule.file) {
+                Some(one) => {
+                    for hit in hits(one.text, rule) {
+                        found.push(format!("{} {hit}", one.path));
+                    }
+                }
+                None => found.push(format!("missing port file in sources(): {}", rule.file)),
+            }
+        }
+        found
+    }
+
+    #[test]
+    fn a_planted_bare_port_id_is_found() {
+        let board_sample = r"
+pub struct BatchItem {
+    pub key: String,
+}
+pub trait TicketBoard {
+    fn read_ticket(&self, key: &str, scope: TicketScope) -> Result<Ticket, Fail>;
+    fn create_ticket(&self, fields: &Value) -> Result<String, Fail>;
+    fn read_tickets(&self, keys: &[TicketKey], scope: TicketScope) -> Vec<BatchItem>;
+}
+";
+        let found = hits(board_sample, &RULES[0]);
+        assert_eq!(found.len(), 3, "{found:?}");
+
+        let branch_sample = r"
+pub trait Branches {
+    fn branches_named(&self, repo: &Repo, key: &str) -> Result<Vec<String>, GithubError>;
+}
+";
+        assert_eq!(hits(branch_sample, &RULES[1]).len(), 1);
+
+        let clean_branch = r"
+pub trait Branches {
+    fn branches_named(&self, repo: &Repo, key: &TicketKey) -> Result<Vec<String>, GithubError>;
+}
+";
+        assert!(hits(clean_branch, &RULES[1]).is_empty());
+    }
+
+    #[test]
+    fn no_core_port_uses_a_bare_id() {
+        let all = sources();
+        let files: Vec<Source<'_>> = all
+            .iter()
+            .map(|(_, path, text)| Source { path, text })
+            .collect();
+        let found = check_rules(&files, &RULES);
+        assert!(
+            found.is_empty(),
+            "core ports or models still use bare string ids: {found:?}"
+        );
+    }
+
+    #[test]
+    fn a_missing_rule_file_is_reported() {
+        let missing = [PortRule {
+            file: "crates/core/src/renamed_port.rs",
+            fns: &["read_ticket"],
+            params: &["key"],
+            ret_fns: &[],
+            fields: &[],
+        }];
+        let found = check_rules(&[], &missing);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(
+            found[0].contains("crates/core/src/renamed_port.rs"),
+            "{found:?}"
+        );
+    }
+}

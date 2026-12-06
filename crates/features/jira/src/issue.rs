@@ -2,6 +2,7 @@ use chrono::{DateTime, FixedOffset};
 use prw_core::jira::ticket::Comment;
 use prw_core::jira::Fail;
 use prw_core::ticketboard::TicketBoard;
+use prw_core::TicketKey;
 
 pub struct Issue;
 
@@ -15,7 +16,10 @@ impl Issue {
             .then_some(text)
     }
 
-    pub fn status_comment_on(board: &dyn TicketBoard, key: &str) -> Result<Option<Comment>, Fail> {
+    pub fn status_comment_on(
+        board: &dyn TicketBoard,
+        key: &TicketKey,
+    ) -> Result<Option<Comment>, Fail> {
         Ok(board
             .comments(key)?
             .into_iter()

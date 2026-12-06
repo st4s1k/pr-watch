@@ -2,6 +2,7 @@ use crate::Error;
 use prw_core::jira::metadata::{FieldSpec, LinkTypeSpec};
 use prw_core::jira::ticket::Ticket;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
+use prw_core::TicketKey;
 use serde_json::{json, Map, Value};
 
 const AUTO: [&str; 5] = ["project", "issuetype", "summary", "description", "reporter"];
@@ -47,7 +48,8 @@ impl<'a> Plan<'a> {
         if key.is_empty() {
             return Ok(None);
         }
-        Ok(Some(self.board.read_ticket(key, TicketScope::Full)?))
+        let ticket: TicketKey = key.parse()?;
+        Ok(Some(self.board.read_ticket(&ticket, TicketScope::Full)?))
     }
 
     fn custom(field: &FieldSpec, value: &str, words: &str) -> Result<Value, Error> {

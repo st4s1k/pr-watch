@@ -9,6 +9,7 @@ use crate::jira::metadata::{
 };
 use crate::jira::ticket::{Comment, Person, Ticket, TicketList};
 use crate::jira::{Fail, WorklogEntry, Wrote};
+use crate::ticketkey::TicketKey;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TicketScope {
@@ -29,14 +30,14 @@ pub enum TicketScope {
 
 #[derive(Debug)]
 pub struct BatchItem {
-    pub key: String,
+    pub key: TicketKey,
     pub result: Result<Ticket, Fail>,
 }
 
 impl BatchItem {
     pub fn read_many(
         board: &(impl TicketBoard + ?Sized),
-        keys: &[String],
+        keys: &[TicketKey],
         scope: TicketScope,
     ) -> Vec<BatchItem> {
         if keys.is_empty() {
@@ -83,12 +84,12 @@ pub trait TicketBoard: Send + Sync {
     fn save_login(&self, email: &str, token: &str) -> Result<PathBuf, Fail>;
     fn me(&self) -> Result<Person, Fail>;
 
-    fn read_ticket(&self, key: &str, scope: TicketScope) -> Result<Ticket, Fail>;
-    fn read_tickets(&self, keys: &[String], scope: TicketScope) -> Vec<BatchItem> {
+    fn read_ticket(&self, key: &TicketKey, scope: TicketScope) -> Result<Ticket, Fail>;
+    fn read_tickets(&self, keys: &[TicketKey], scope: TicketScope) -> Vec<BatchItem> {
         BatchItem::read_many(self, keys, scope)
     }
     fn my_tickets(&self, testing_statuses: &[String]) -> Result<TicketList, Fail>;
-    fn subtasks_of(&self, parent_keys: &[String]) -> Result<Vec<Ticket>, Fail>;
+    fn subtasks_of(&self, parent_keys: &[TicketKey]) -> Result<Vec<Ticket>, Fail>;
     fn search_text(&self, query: &str, max_results: usize) -> Result<Vec<Ticket>, Fail>;
     fn board_tickets(
         &self,
@@ -96,22 +97,23 @@ pub trait TicketBoard: Send + Sync {
         query: Option<String>,
         max_results: usize,
     ) -> Result<Vec<Ticket>, Fail>;
-    fn recent_created(&self, project: &str, parent: Option<String>) -> Result<Vec<Ticket>, Fail>;
+    fn recent_created(&self, project: &str, parent: Option<TicketKey>)
+        -> Result<Vec<Ticket>, Fail>;
     fn status_samples(
         &self,
         project: &str,
         issue_type: &str,
         statuses: &[String],
     ) -> Result<Vec<Ticket>, Fail>;
-    fn export_xml(&self, key: &str) -> Result<String, Fail>;
+    fn export_xml(&self, key: &TicketKey) -> Result<String, Fail>;
     fn attachment_bytes(&self, id: &str) -> Result<Vec<u8>, Fail>;
 
-    fn comments(&self, key: &str) -> Result<Vec<Comment>, Fail>;
-    fn recent_comments(&self, key: &str, max_results: usize) -> Result<Vec<Comment>, Fail>;
-    fn comment_by_id(&self, key: &str, id: &str) -> Result<Comment, Fail>;
-    fn changelog(&self, key: &str) -> Result<Vec<HistoryEntry>, Fail>;
+    fn comments(&self, key: &TicketKey) -> Result<Vec<Comment>, Fail>;
+    fn recent_comments(&self, key: &TicketKey, max_results: usize) -> Result<Vec<Comment>, Fail>;
+    fn comment_by_id(&self, key: &TicketKey, id: &str) -> Result<Comment, Fail>;
+    fn changelog(&self, key: &TicketKey) -> Result<Vec<HistoryEntry>, Fail>;
     fn find_people(&self, query: &str) -> Result<Vec<Person>, Fail>;
-    fn transitions(&self, key: &str) -> Result<Vec<Transition>, Fail>;
+    fn transitions(&self, key: &TicketKey) -> Result<Vec<Transition>, Fail>;
     fn all_statuses(&self) -> Result<Vec<StatusSpec>, Fail>;
     fn project_statuses(&self, project: &str) -> Result<Vec<StatusSpec>, Fail>;
     fn sprint_columns(&self, sprint: i64) -> Result<Vec<Vec<String>>, Fail>;
@@ -119,22 +121,26 @@ pub trait TicketBoard: Send + Sync {
     fn create_fields(&self, project: &str, type_id: &str) -> Result<Vec<FieldSpec>, Fail>;
     fn link_types(&self) -> Result<Vec<LinkTypeSpec>, Fail>;
 
-    fn add_comment(&self, key: &str, body: &Value, parent_id: Option<i64>)
-        -> Result<Comment, Fail>;
-    fn edit_comment(&self, key: &str, id: &str, body: &Value) -> Result<Comment, Fail>;
-    fn move_ticket(&self, key: &str, transition_id: &str) -> Result<(), Fail>;
-    fn create_ticket(&self, fields: &Value) -> Result<String, Fail>;
-    fn set_parent(&self, key: &str, parent_key: &str) -> Result<(), Fail>;
-    fn set_description(&self, key: &str, description: &Value) -> Result<(), Fail>;
-    fn edit_ticket(&self, key: &str, fields: &Value) -> Result<(), Fail>;
-    fn assign_ticket(&self, key: &str, account_id: &str) -> Result<(), Fail>;
+    fn add_comment(
+        &self,
+        key: &TicketKey,
+        body: &Value,
+        parent_id: Option<i64>,
+    ) -> Result<Comment, Fail>;
+    fn edit_comment(&self, key: &TicketKey, id: &str, body: &Value) -> Result<Comment, Fail>;
+    fn move_ticket(&self, key: &TicketKey, transition_id: &str) -> Result<(), Fail>;
+    fn create_ticket(&self, fields: &Value) -> Result<TicketKey, Fail>;
+    fn set_parent(&self, key: &TicketKey, parent_key: &TicketKey) -> Result<(), Fail>;
+    fn set_description(&self, key: &TicketKey, description: &Value) -> Result<(), Fail>;
+    fn edit_ticket(&self, key: &TicketKey, fields: &Value) -> Result<(), Fail>;
+    fn assign_ticket(&self, key: &TicketKey, account_id: &str) -> Result<(), Fail>;
     fn link_tickets(
         &self,
         link_type: &str,
-        inward_key: &str,
-        outward_key: &str,
+        inward_key: &TicketKey,
+        outward_key: &TicketKey,
     ) -> Result<(), Fail>;
-    fn log_work(&self, key: &str, work: &WorklogEntry) -> Result<Wrote, Fail>;
+    fn log_work(&self, key: &TicketKey, work: &WorklogEntry) -> Result<Wrote, Fail>;
 }
 
 #[cfg(test)]

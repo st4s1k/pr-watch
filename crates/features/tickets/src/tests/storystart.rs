@@ -75,7 +75,7 @@ mod build_it {
         }
 
         fn plan(&self, key: &str, text: &str) {
-            let work = self.dir.ticket_work(key);
+            let work = self.dir.ticket_work(&key.parse().unwrap());
             std::fs::create_dir_all(&work).unwrap();
             std::fs::write(work.join("plan.md"), text).unwrap();
         }
@@ -342,7 +342,7 @@ mod start_tests {
         });
         let (path, dir, mut conn, reg) = setup("chain", &rows);
         let clone = dir.checkouts().join(".repos").join("orders");
-        let worktree = dir.ticket_worktree("orders", "PRJ-12");
+        let worktree = dir.ticket_worktree("orders", &"PRJ-12".parse().unwrap());
 
         let mut git = MockGit::new();
         git.expect_fetch()
@@ -457,7 +457,7 @@ mod start_tests {
         });
         let (path, dir, mut conn, reg) = setup("lone", &rows);
         let clone = dir.checkouts().join(".repos").join("orders");
-        let worktree = dir.ticket_worktree("orders", "PRJ-21");
+        let worktree = dir.ticket_worktree("orders", &"PRJ-21".parse().unwrap());
 
         let mut git = MockGit::new();
         git.expect_fetch()

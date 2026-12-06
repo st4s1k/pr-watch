@@ -20,7 +20,7 @@ fn env(name: &str) -> (PathBuf, StateDir, Connection, PathBuf) {
     let root = std::env::temp_dir().join(format!("prw-cleanup-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let dir = StateDir::new(&root);
-    let folder = dir.ticket_worktree("orders", "PRJ-1");
+    let folder = dir.ticket_worktree("orders", &"PRJ-1".parse().unwrap());
     let clone = dir.checkouts().join(".repos").join("orders");
     std::fs::create_dir_all(&folder).unwrap();
     std::fs::create_dir_all(clone.join(".git")).unwrap();

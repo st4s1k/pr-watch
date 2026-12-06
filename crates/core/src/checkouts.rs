@@ -9,6 +9,7 @@ use crate::prkey::{PrKey, PrNumber};
 use crate::settings::Repo;
 use crate::statedir::StateDir;
 use crate::store::Connection;
+use crate::ticketkey::TicketKey;
 use crate::{CheckoutsError, GitError};
 
 fn repo_said(repo: &str, why: Failed) -> CheckoutsError {
@@ -216,7 +217,7 @@ impl<'a> Checkouts<'a> {
         self.drop_worktree(repo, &self.state.pr_worktree(pr))
     }
 
-    pub fn for_ticket(&self, repo: &Repo, key: &str) -> Result<PathBuf, CheckoutsError> {
+    pub fn for_ticket(&self, repo: &Repo, key: &TicketKey) -> Result<PathBuf, CheckoutsError> {
         let clone = self.clone_fetch(repo, &[])?;
         let place = self.state.ticket_worktree(&repo.name, key);
         if place.join(".git").exists() {
@@ -231,7 +232,7 @@ impl<'a> Checkouts<'a> {
         Ok(place)
     }
 
-    pub fn remove_ticket(&self, repo: &Repo, key: &str) -> Result<(), CheckoutsError> {
+    pub fn remove_ticket(&self, repo: &Repo, key: &TicketKey) -> Result<(), CheckoutsError> {
         self.drop_worktree(repo, &self.state.ticket_worktree(&repo.name, key))
     }
 

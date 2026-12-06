@@ -1,6 +1,7 @@
 use prw_core::store::Connection;
 use prw_core::ticketboard::TicketBoard;
 use prw_core::wire::Failure;
+use prw_core::TicketKey;
 
 use crate::failure;
 use crate::issue::Issue;
@@ -25,7 +26,8 @@ fn names(text: &str, key: &str) -> bool {
 
 impl MergedSubtask<'_> {
     pub fn take_lines(&self, story: &str, key: &str, open: &[&str]) -> Result<bool, Failure> {
-        let found = Issue::status_comment_on(self.board, story).map_err(failure)?;
+        let story_key: TicketKey = story.parse()?;
+        let found = Issue::status_comment_on(self.board, &story_key).map_err(failure)?;
         let Some(comment) = found else {
             return Ok(false);
         };
@@ -56,7 +58,7 @@ impl MergedSubtask<'_> {
             board: self.board,
             conn: self.conn,
         }
-        .put(story, &comment.id, &body)?;
+        .put(&story_key, &comment.id, &body)?;
         Ok(true)
     }
 }

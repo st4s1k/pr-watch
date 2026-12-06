@@ -9,6 +9,7 @@ use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_core::wire::{usage, Failure};
+use prw_core::TicketKey;
 use prw_jira::{Match, Unnamed};
 use serde_json::{json, Value};
 use std::fmt::Write as _;
@@ -221,9 +222,10 @@ impl DraftWords<'_> {
     }
 
     fn edit(&mut self, chat: &Chat, key: &str) -> Result<String, Failure> {
+        let ticket: TicketKey = key.parse()?;
         let read = self
             .board
-            .read_ticket(key, TicketScope::Full)
+            .read_ticket(&ticket, TicketScope::Full)
             .map_err(|fail| usage(format!("could not read {key}: {fail}")))?;
         let before = json!({
             "summary": read.summary,

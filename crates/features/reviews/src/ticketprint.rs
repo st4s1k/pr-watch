@@ -6,6 +6,7 @@ use prw_core::keep;
 use prw_core::story::Story;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_core::wire::Failure;
+use prw_core::TicketKey;
 use prw_jira::OwnComments;
 use prw_pr::engine::{Ctx, PRIVATE};
 use serde_json::{json, Value};
@@ -94,14 +95,14 @@ impl<'a> TicketPrint<'a> {
 
     fn prints(
         board: &dyn TicketBoard,
-        keys: &[String],
+        keys: &[TicketKey],
         own: &OwnComments,
     ) -> Result<BTreeMap<String, Value>, Error> {
         let mut found = BTreeMap::new();
         for item in board.read_tickets(keys, TicketScope::Print) {
             match item.result {
                 Ok(ticket) => {
-                    found.insert(ticket.key.clone(), Self::print_of(&ticket, own));
+                    found.insert(ticket.key.to_string(), Self::print_of(&ticket, own));
                 }
                 Err(fail) if matches!(fail.status(), Some(400 | 404)) => {}
                 Err(fail) => return Err(Error::Jira(fail)),
@@ -121,12 +122,16 @@ impl<'a> TicketPrint<'a> {
             return BTreeMap::new();
         };
         let own = OwnComments::of(ctx.conn, &me);
-        let Ok(mut found) = Self::prints(board, &[ticket.into()], &own) else {
+        let Ok(ticket_key) = ticket.parse::<TicketKey>() else {
+            return BTreeMap::new();
+        };
+        let Ok(mut found) = Self::prints(board, &[ticket_key], &own) else {
             return BTreeMap::new();
         };
         if let Some(story) = found
             .get(ticket)
-            .and_then(|one| one["parent"].as_str().map(String::from))
+            .and_then(|one| one["parent"].as_str())
+            .and_then(|one| one.parse::<TicketKey>().ok())
         {
             if let Ok(more) = Self::prints(board, &[story], &own) {
                 found.extend(more);
@@ -225,9 +230,10 @@ impl<'a> TicketPrint<'a> {
         let Some((board, me)) = self.board_for() else {
             return Ok(());
         };
-        let mut keys: Vec<String> = by_jira
+        let mut keys: Vec<TicketKey> = by_jira
             .iter()
-            .flat_map(|(_, read)| read.keys().cloned())
+            .flat_map(|(_, read)| read.keys())
+            .filter_map(|key| key.parse().ok())
             .collect();
         keys.sort();
         keys.dedup();

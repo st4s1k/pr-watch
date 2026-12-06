@@ -10,6 +10,8 @@ use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
+use prw_core::ticketkey::BadTicketKey;
+use prw_core::TicketKey;
 use prw_errors::Report;
 use serde_json::{json, Value};
 
@@ -96,7 +98,7 @@ impl Press<'_> {
             })
     }
 
-    fn links(board: &dyn TicketBoard, key: &str, given: &[Value]) -> Vec<String> {
+    fn links(board: &dyn TicketBoard, key: &TicketKey, given: &[Value]) -> Vec<String> {
         if given.is_empty() {
             return Vec::new();
         }
@@ -115,9 +117,12 @@ impl Press<'_> {
         for one in given {
             let sent = Plan::link_id(&kinds, one["kind"].as_str().unwrap_or("")).and_then(
                 |(name, inward)| {
-                    let target = one["key"].as_str().unwrap_or("");
-                    let (inward_key, outward_key) =
-                        if inward { (target, key) } else { (key, target) };
+                    let target: TicketKey = one["key"].as_str().unwrap_or("").parse()?;
+                    let (inward_key, outward_key) = if inward {
+                        (&target, key)
+                    } else {
+                        (key, &target)
+                    };
                     board
                         .link_tickets(&name, inward_key, outward_key)
                         .map_err(Error::from)
@@ -262,7 +267,7 @@ impl Press<'_> {
             &key,
             given["links"].as_array().map_or(&[][..], Vec::as_slice),
         );
-        self.asked_for(&key, yours);
+        self.asked_for(key.as_str(), yours);
         let more = if undone.is_empty() {
             String::new()
         } else {
@@ -270,7 +275,7 @@ impl Press<'_> {
         };
         let said = format!("{key} created.");
         if let Some(n) = self.finish(&format!("{key} created · {link}{more}"), &link, &said) {
-            self.told_chat(&key, &link, n);
+            self.told_chat(key.as_str(), &link, n);
         }
         Self::answer(
             200,
@@ -279,7 +284,7 @@ impl Press<'_> {
         )
     }
 
-    fn send(&self, found: &Value) -> Result<(String, bool), (u16, Value)> {
+    fn send(&self, found: &Value) -> Result<(TicketKey, bool), (u16, Value)> {
         let said = |why: Error| Self::answer(409, &why.to_string(), &json!({}));
         let plan = Plan::new(self.board);
         let given = &found["fields"];
@@ -301,9 +306,12 @@ impl Press<'_> {
                 given["parent"].as_str().filter(|parent| !parent.is_empty()),
                 &me,
             ) {
+                let parent_key: TicketKey = parent
+                    .parse()
+                    .map_err(|why: BadTicketKey| said(why.into()))?;
                 let story = self
                     .board
-                    .read_ticket(parent, TicketScope::Assignee)
+                    .read_ticket(&parent_key, TicketScope::Assignee)
                     .map_err(|why| said(why.into()))?;
                 if story
                     .assignee
@@ -364,7 +372,11 @@ impl Press<'_> {
             Err(refused) => return refused,
         };
         let sent = (|| {
-            let now_in_jira = self.board.read_ticket(&key, TicketScope::Full)?;
+            let ticket_key: TicketKey = key.parse().map_err(|err: BadTicketKey| Fail::Failed {
+                status: None,
+                line: err.to_string(),
+            })?;
+            let now_in_jira = self.board.read_ticket(&ticket_key, TicketScope::Full)?;
             if json!(now_in_jira.updated) != found["before"]["updated"] {
                 let again = json!({
                     "summary": now_in_jira.summary,
@@ -383,7 +395,7 @@ impl Press<'_> {
                 fields["description"] =
                     prw_jira::markdown_to_adf(found["body"].as_str().unwrap_or(""));
             }
-            self.board.edit_ticket(&key, &fields)?;
+            self.board.edit_ticket(&ticket_key, &fields)?;
             Ok::<_, Fail>(None)
         })();
         match sent {

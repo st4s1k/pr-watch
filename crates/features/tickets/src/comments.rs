@@ -1,6 +1,7 @@
 use prw_core::jira::ticket::Comment;
 use prw_core::store::Connection;
 use prw_core::ticketboard::TicketBoard;
+use prw_core::TicketKey;
 use serde_json::{json, Value};
 
 use crate::read;
@@ -14,36 +15,25 @@ pub struct Comments<'a> {
 }
 
 impl Comments<'_> {
-    fn keys_of(&self, read: &Value) -> Vec<String> {
-        let key = self.key;
-        let mut keys = vec![key.to_string()];
+    fn keys_of(&self, root: TicketKey, read: &Value) -> Vec<TicketKey> {
+        let key = root.as_str().to_string();
+        let mut keys = vec![root];
         keys.extend(
             read::all(read)
                 .into_iter()
-                .filter(|row| row["parent"]["key"] == key)
-                .filter_map(|row| row["key"].as_str().map(String::from)),
+                .filter(|row| row["parent"]["key"] == key.as_str())
+                .filter_map(|row| row["key"].as_str()?.parse().ok()),
         );
         keys
     }
 
-    fn valid(&self) -> bool {
-        self.key.split_once('-').is_some_and(|(project, number)| {
-            !project.is_empty()
-                && project
-                    .chars()
-                    .all(|c| c.is_ascii_alphanumeric() || c == '_')
-                && !number.is_empty()
-                && number.chars().all(|c| c.is_ascii_digit())
-        })
-    }
-
     pub fn listed(&self, conn: &Connection) -> (u16, Value) {
-        if !self.valid() {
+        let Ok(root) = self.key.parse::<TicketKey>() else {
             return (
                 400,
                 json!({"ok": false, "message": "That is not a Jira key."}),
             );
-        }
+        };
         let Some(board) = self.board else {
             return (
                 200,
@@ -52,11 +42,11 @@ impl Comments<'_> {
         };
         let mut rows: Vec<Value> = Vec::new();
         let site = board.site();
-        for one in self.keys_of(&Read::kept(conn)) {
+        for one in self.keys_of(root, &Read::kept(conn)) {
             match board.comments(&one) {
                 Ok(found) => {
                     for comment in found {
-                        rows.push(Self::row(&site, &one, &comment));
+                        rows.push(Self::row(&site, one.as_str(), &comment));
                     }
                 }
                 Err(fail) => {

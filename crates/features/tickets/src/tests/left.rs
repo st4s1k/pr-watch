@@ -68,7 +68,7 @@ fn no_jira_or_yours_in_active_sprint_gives_no_stop() {
             state: "active".into(),
             ..Sprint::default()
         }]),
-        ..Ticket::default()
+        ..Ticket::stub("PRJ-1".parse().unwrap())
     });
     assert_eq!(
         Left {
@@ -98,7 +98,7 @@ fn reassigned_done_or_out_of_sprint_stops_with_why() {
             name: "In Progress".into(),
             category: "indeterminate".into(),
         },
-        ..Ticket::default()
+        ..Ticket::stub("PRJ-1".parse().unwrap())
     });
     let line = Left {
         state_dir: &state_dir,
@@ -117,7 +117,7 @@ fn reassigned_done_or_out_of_sprint_stops_with_why() {
             name: "Closed".into(),
             category: "done".into(),
         },
-        ..Ticket::default()
+        ..Ticket::stub("PRJ-1".parse().unwrap())
     });
     let line = Left {
         state_dir: &state_dir,
@@ -141,7 +141,7 @@ fn reassigned_done_or_out_of_sprint_stops_with_why() {
             state: "future".into(),
             ..Sprint::default()
         }]),
-        ..Ticket::default()
+        ..Ticket::stub("PRJ-1".parse().unwrap())
     });
     let line = Left {
         state_dir: &state_dir,

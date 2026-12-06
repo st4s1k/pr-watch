@@ -9,27 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### Claim replaces Give back and makes claimed PRs read only
-
-- **Changed** Red **Claim** replaces **Give back** on **My tickets** and asks first before
-  retaking a ticket. The dialog names the holder, its working or idle time, and its open PRs.
-- **Changed** Confirming **Claim** ends the session's PR hold at once and sends it one
-  message. That session keeps running, and its PR commands fail with `"is taken"` until it runs
-  `prw claim-ticket`.
-- **Changed** Claimed PRs on **My PRs** are now read only with `"claimed by <session>"` on
-  closed rows. Their cards show who holds them above the bar, keep switches and **Review now**
-  grey, hide fold acts, and put red **Claim** at the right.
-
-### Jira goes through one ticket-board interface
-
-- **Changed** Nothing changes for you. Every Jira read, write, move, and sign-in check now
-  goes through the `TicketBoard` trait. We removed `JiraRest` and `Tracker`, and code
-  checks forbid direct Jira calls outside `crates/core/src/jira`.
-
 ## 2026-12
 
+- [v1.405.0](changelog/v1.405.0.md) · 2026-12-06 · Claim replaces Give back and makes claimed PRs read only; Jira goes through one ticket-board interface
 - [v1.404.0](changelog/v1.404.0.md) · 2026-12-06 · Style sheets in all 14 themes, colour fixes, and a contrast guard; One type for PR numbers; The automatic update no longer waits for a note file Claude changed
 - [v1.403.0](changelog/v1.403.0.md) · 2026-12-06 · Every session PR Watch started has Stop while its job is open; a PR you stop is Stopped, and Resume is yours; Every component has a style sheet in all 14 themes
 - [v1.402.0](changelog/v1.402.0.md) · 2026-12-06 · Run PR Watch sessions on Claude Code or Antigravity

@@ -64,3 +64,136 @@ fn the_github_host_of_the_origin() {
     assert_eq!(host_of("ssh://git@ghe.corp:22/owner/repo"), "ghe.corp");
     assert_eq!(host_of(""), "github.com");
 }
+
+#[test]
+fn antigravity_only_health_passes_and_reports_failing_provider() {
+    use prw_dev::cmds::healthcheck::{evaluate, ProviderHealth};
+
+    assert_eq!(
+        evaluate(
+            true,
+            &[
+                ProviderHealth {
+                    name: "Claude",
+                    installed: false,
+                    network_ok: false,
+                    logged_in: false,
+                },
+                ProviderHealth {
+                    name: "Antigravity",
+                    installed: true,
+                    network_ok: true,
+                    logged_in: true,
+                },
+            ],
+        ),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        evaluate(
+            true,
+            &[
+                ProviderHealth {
+                    name: "Claude",
+                    installed: false,
+                    network_ok: true,
+                    logged_in: false,
+                },
+                ProviderHealth {
+                    name: "Antigravity",
+                    installed: true,
+                    network_ok: true,
+                    logged_in: false,
+                },
+            ],
+        ),
+        vec!["Antigravity's login"]
+    );
+    assert_eq!(
+        evaluate(
+            true,
+            &[
+                ProviderHealth {
+                    name: "Claude",
+                    installed: true,
+                    network_ok: false,
+                    logged_in: false,
+                },
+                ProviderHealth {
+                    name: "Antigravity",
+                    installed: false,
+                    network_ok: true,
+                    logged_in: false,
+                },
+            ],
+        ),
+        vec!["Claude's servers", "Claude's login"]
+    );
+}
+
+#[test]
+fn both_installed_stays_green_when_one_is_healthy_and_fails_when_neither_is_installed() {
+    use prw_dev::cmds::healthcheck::{evaluate, ProviderHealth};
+
+    assert_eq!(
+        evaluate(
+            true,
+            &[
+                ProviderHealth {
+                    name: "Claude",
+                    installed: true,
+                    network_ok: false,
+                    logged_in: false,
+                },
+                ProviderHealth {
+                    name: "Antigravity",
+                    installed: true,
+                    network_ok: true,
+                    logged_in: true,
+                },
+            ],
+        ),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        evaluate(
+            true,
+            &[
+                ProviderHealth {
+                    name: "Claude",
+                    installed: true,
+                    network_ok: true,
+                    logged_in: false,
+                },
+                ProviderHealth {
+                    name: "Antigravity",
+                    installed: true,
+                    network_ok: false,
+                    logged_in: true,
+                },
+            ],
+        ),
+        vec!["Claude's login", "Antigravity's servers"]
+    );
+    assert_eq!(
+        evaluate(
+            true,
+            &[
+                ProviderHealth {
+                    name: "Claude",
+                    installed: false,
+                    network_ok: true,
+                    logged_in: true,
+                },
+                ProviderHealth {
+                    name: "Antigravity",
+                    installed: false,
+                    network_ok: true,
+                    logged_in: true,
+                },
+            ],
+        ),
+        vec!["no provider"]
+    );
+    assert_eq!(evaluate(true, &[]), vec!["no provider"]);
+}

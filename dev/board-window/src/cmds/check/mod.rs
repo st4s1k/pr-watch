@@ -59,6 +59,9 @@ impl Check {
 
     fn verdict(part: &str, passed: bool, said: &str, typescript: &str) -> String {
         if passed {
+            if said.starts_with("skip  ") {
+                return said.to_string();
+            }
             return format!("ok    {part}");
         }
         let lines: Vec<&str> = said.trim_end_matches('\n').split('\n').collect();
@@ -262,14 +265,16 @@ impl Check {
 
     fn part(name: &str, tools: &Path, tmp: Option<&Path>) -> (bool, String) {
         let settle = tools.join("settle-mod");
-        let claude = |verb: &str, folder: &Path| {
-            let mut cmd = Command::new("claude");
-            cmd.args(["plugin", verb]).arg(folder);
-            cmd
-        };
         match name {
-            "tests" => Self::command(&mut claude("test", &settle), tmp),
-            "plugin" => Self::command(&mut claude("validate", &settle), tmp),
+            "tests" | "plugin" => {
+                let Ok(program) = prw_core::cli::Cli::Claude.program() else {
+                    return (true, format!("skip  {name} (Claude Code is not installed)"));
+                };
+                let verb = if name == "tests" { "test" } else { "validate" };
+                let mut cmd = Command::new(program);
+                cmd.args(["plugin", verb]).arg(&settle);
+                Self::command(&mut cmd, tmp)
+            }
             "types" => {
                 Self::own_types(&settle);
                 let mut tsc = Command::new("tsc");

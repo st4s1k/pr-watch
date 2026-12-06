@@ -41,7 +41,7 @@ impl HoldWords<'_> {
             .clone()
             .unwrap_or_else(|why| format!("an unknown time ({why})"));
         let mut out = vec![match p.by {
-            By::You => format!("by you since {since}: no Claude session starts until Resume"),
+            By::You => format!("by you since {since}: no session starts until Resume"),
             By::Network => format!(
                 "no network since {since}: it goes on by itself when the health check is green"
             ),

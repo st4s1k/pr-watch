@@ -629,3 +629,23 @@ fn a_window_part_whose_caller_holds_a_slot_takes_none() {
     assert!(!r.out.contains("waits for the cargo lock"), "{}", r.out);
     assert_eq!(read(&m.root.join("calls.log.slot")), "");
 }
+
+#[test]
+fn tests_and_plugin_skip_when_claude_is_not_installed() {
+    let m = made("no-claude");
+    fs::remove_file(m.bin.join("claude")).unwrap();
+    let path = format!("{}:/usr/bin:/bin", m.bin.display());
+    let r = m.run(
+        &["--no-update", "tests", "plugin", "readers"],
+        &[("PATH", &path), ("PRW_PLACES", "")],
+    );
+    assert_eq!(r.code, Some(0), "{}", r.out);
+    assert!(
+        r.out.contains("skip  tests (Claude Code is not installed)")
+            && r.out
+                .contains("skip  plugin (Claude Code is not installed)")
+            && r.out.contains("ok    readers"),
+        "{}",
+        r.out
+    );
+}

@@ -646,7 +646,7 @@ fn the_other_sessions_line_folds_open_and_scrolls_past_six() {
     );
     fold(
         &mut h,
-        &format!("{} other Claude sessions on this Mac", names.len()),
+        &format!("{} other sessions on this Mac", names.len()),
     );
     for n in &names {
         assert!(
@@ -670,7 +670,7 @@ fn the_other_sessions_line_folds_open_and_scrolls_past_six() {
     );
     let mut h = running(r, &rec, WIDE);
     fold(&mut h, "Sessions");
-    fold(&mut h, "10 other Claude sessions on this Mac");
+    fold(&mut h, "10 other sessions on this Mac");
     let first = h.get_by_label("away-0").rect();
     let last = h.get_by_label("away-9").rect();
     let _ = last;

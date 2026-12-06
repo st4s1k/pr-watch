@@ -1009,7 +1009,7 @@ fn an_antigravity_session_whose_steps_stopped_is_ended_with_no_doctor() {
     assert_eq!(w.ended, ["103"]);
     assert_eq!(
         w.said,
-        ["watchdog: the runner Build Antigravity session stuck: ended, it goes on as Claude"]
+        ["watchdog: the runner Build Antigravity session stuck: ended, it goes on with the next source"]
     );
 }
 
@@ -1166,7 +1166,7 @@ fn every_claude_session_silent_as_long_as_the_stuck_one_is_said_once_with_no_doc
     assert_eq!(
         w.said
             .iter()
-            .filter(|line| line.starts_with("watchdog: Claude is not answering, waiting"))
+            .filter(|line| line.starts_with("watchdog: no session is answering, waiting"))
             .count(),
         1
     );

@@ -122,7 +122,7 @@ fn at(line: &str) -> Option<String> {
 fn since_counts_from_the_resume_after_a_pause() {
     let lines = [
         "2026-12-03 15:36 start: X",
-        "2026-12-03 16:12 paused by you: no Claude session starts until Resume",
+        "2026-12-03 16:12 paused by you: no session starts until Resume",
         "2026-12-04 11:05 resumed: nothing paused, the health check is green",
     ];
     assert_eq!(since(&lines, true, &lines), at("2026-12-04 11:05"));

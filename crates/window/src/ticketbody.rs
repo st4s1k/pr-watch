@@ -1,7 +1,7 @@
 use crate::expand::{Comment, Comments, ExpandView};
 use crate::ticketrow::status_ink;
 use crate::tickets::{Decision, Side, TicketRow};
-use eframe::egui::{self, RichText, Ui};
+use eframe::egui::{self, Label, RichText, TextWrapMode, Ui};
 use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
 use prw_ui::controls;
 use prw_ui::theme::{self, Palette};
@@ -94,7 +94,7 @@ impl TicketBody<'_> {
             return;
         }
         ui.label(RichText::new(name).color(t.muted));
-        ui.label(RichText::new(value).color(t.text));
+        ui.add(Label::new(RichText::new(value).color(t.text)).wrap());
         ui.end_row();
     }
 
@@ -103,9 +103,9 @@ impl TicketBody<'_> {
             return;
         };
         ui.label(RichText::new("Parent").color(t.muted));
-        ui.horizontal(|ui| {
+        ui.horizontal_top(|ui| {
             controls::web_link(ui, &format!("{} \u{2197}", parent.key), &parent.url);
-            ui.label(RichText::new(parent.title.as_str()).color(t.text));
+            ui.add(Label::new(RichText::new(parent.title.as_str()).color(t.text)).wrap());
         });
         ui.end_row();
     }
@@ -116,12 +116,19 @@ impl TicketBody<'_> {
         }
         Self::heading(ui, t, &format!("Decisions \u{b7} {}", list.len()));
         for one in list {
-            ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new(one.at.get(..10).unwrap_or(&one.at)).color(t.muted));
-                ui.label(RichText::new(one.says.as_str()).color(t.text));
-                if !one.link.is_empty() {
-                    controls::web_link(ui, "link \u{2197}", &one.link);
-                }
+            ui.horizontal_top(|ui| {
+                ui.add(
+                    Label::new(RichText::new(one.at.get(..10).unwrap_or(&one.at)).color(t.muted))
+                        .wrap_mode(TextWrapMode::Extend),
+                );
+                ui.vertical(|ui| {
+                    if !one.says.is_empty() {
+                        ui.add(Label::new(RichText::new(one.says.as_str()).color(t.text)).wrap());
+                    }
+                    if !one.link.is_empty() {
+                        controls::web_link(ui, "link \u{2197}", &one.link);
+                    }
+                });
             });
         }
     }

@@ -9,6 +9,13 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### Fixed text wrapping and decision rows in the ticket Detail view
+
+- **Fixed** Long text in a ticket's Detail view (Steps, Parent, and Description) now wraps at the pane's right edge instead of being cut off.
+- **Fixed** Each row under Decisions now keeps its date, text, and `link ↗` apart so they do not overlap.
+
 ## 2026-12
 
 - [v1.405.0](changelog/v1.405.0.md) · 2026-12-06 · Claim replaces Give back and makes claimed PRs read only; Jira goes through one ticket-board interface

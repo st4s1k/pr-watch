@@ -1,7 +1,9 @@
 use crate::prw::TicketPress;
 use crate::rowactions::RowAction;
 use crate::tickets::{StepState, StepView, StepsView};
-use eframe::egui::{containers::Sides, vec2, Align, Layout, RichText, Role, Sense, Ui, WidgetInfo};
+use eframe::egui::{
+    containers::Sides, vec2, Align, Label, Layout, RichText, Role, Sense, Ui, WidgetInfo,
+};
 use prw_ui::controls;
 use prw_ui::icons::Icon;
 use prw_ui::spin::Spin;
@@ -88,7 +90,7 @@ impl TicketSteps<'_> {
         } else {
             t.text
         };
-        ui.label(RichText::new(&step.words).color(ink));
+        ui.add(Label::new(RichText::new(&step.words).color(ink)).wrap());
         given
     }
 

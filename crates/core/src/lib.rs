@@ -85,6 +85,7 @@ mod storeerror;
 pub mod story;
 pub mod table;
 mod tableerror;
+pub mod ticketboard;
 pub mod turn;
 mod turnerror;
 pub mod uncounted;

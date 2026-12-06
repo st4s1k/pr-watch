@@ -13,6 +13,7 @@ use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
+use prw_core::ticketboard::TicketBoard;
 use prw_fix::Fixes;
 use prw_rebase::Rebases;
 
@@ -31,6 +32,7 @@ pub trait ServeParts: Send + Sync {
     fn programs(&self) -> &dyn Programs;
     fn claude(&self) -> &dyn ClaudeLink;
     fn notifier(&self) -> &dyn Notifier;
+    fn board(&self) -> &dyn TicketBoard;
     fn jira(&self) -> Result<Box<dyn JiraRest>, Fail>;
     fn watcher_clock(&self) -> Arc<dyn Clock>;
     fn watcher_notifier(&self) -> Arc<dyn Notifier>;

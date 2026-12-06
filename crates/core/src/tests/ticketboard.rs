@@ -1,0 +1,393 @@
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Barrier, Mutex};
+
+use serde_json::{json, Value};
+
+use crate::jira::metadata::{
+    BoardLogin, FieldSpec, HistoryEntry, IssueTypeSpec, LinkTypeSpec, StatusSpec, Transition,
+};
+use crate::jira::ticket::{Comment, LinkSide, Person, Ticket, TicketList};
+use crate::jira::{Fail, WorklogEntry, Wrote};
+use crate::ticketboard::{TicketBoard, TicketScope};
+
+struct FakeSingle {
+    fail_on: &'static str,
+    calls: Mutex<Vec<String>>,
+    active: AtomicUsize,
+    peak: AtomicUsize,
+    barrier: Option<Barrier>,
+}
+
+impl FakeSingle {
+    fn new(fail_on: &'static str, concurrent_with: Option<usize>) -> Self {
+        Self {
+            fail_on,
+            calls: Mutex::new(Vec::new()),
+            active: AtomicUsize::new(0),
+            peak: AtomicUsize::new(0),
+            barrier: concurrent_with.map(Barrier::new),
+        }
+    }
+}
+
+impl TicketBoard for FakeSingle {
+    fn site(&self) -> String {
+        String::new()
+    }
+
+    fn signed_in(&self) -> bool {
+        true
+    }
+
+    fn wants_login(&self) -> bool {
+        false
+    }
+
+    fn check_login(&self) -> Result<(), Fail> {
+        Ok(())
+    }
+
+    fn login_info(&self) -> BoardLogin {
+        BoardLogin::default()
+    }
+
+    fn test_login(&self, _: &str, _: &str, _: &str) -> Result<Person, Fail> {
+        Ok(Person::default())
+    }
+
+    fn save_login(&self, _: &str, _: &str) -> Result<PathBuf, Fail> {
+        Ok(PathBuf::new())
+    }
+
+    fn me(&self) -> Result<Person, Fail> {
+        Ok(Person::default())
+    }
+
+    fn read_ticket(&self, key: &str, scope: TicketScope) -> Result<Ticket, Fail> {
+        assert_eq!(scope, TicketScope::Facts);
+        self.calls.lock().unwrap().push(key.to_string());
+        let now = self.active.fetch_add(1, Ordering::SeqCst) + 1;
+        self.peak.fetch_max(now, Ordering::SeqCst);
+        if let Some(barrier) = &self.barrier {
+            barrier.wait();
+        }
+        self.active.fetch_sub(1, Ordering::SeqCst);
+        if key == self.fail_on {
+            Err(Fail::Failed {
+                status: Some(404),
+                line: format!("{key} gone"),
+            })
+        } else {
+            Ok(Ticket {
+                key: key.to_string(),
+                summary: format!("Title {key}"),
+                ..Ticket::default()
+            })
+        }
+    }
+
+    fn my_tickets(&self, _: &[String]) -> Result<TicketList, Fail> {
+        Ok(TicketList::default())
+    }
+
+    fn subtasks_of(&self, _: &[String]) -> Result<Vec<Ticket>, Fail> {
+        Ok(Vec::new())
+    }
+
+    fn search_text(&self, _: &str, _: usize) -> Result<Vec<Ticket>, Fail> {
+        Ok(Vec::new())
+    }
+
+    fn board_tickets(
+        &self,
+        _: Option<String>,
+        _: Option<String>,
+        _: usize,
+    ) -> Result<Vec<Ticket>, Fail> {
+        Ok(Vec::new())
+    }
+
+    fn recent_created(&self, _: &str, _: Option<String>) -> Result<Vec<Ticket>, Fail> {
+        Ok(Vec::new())
+    }
+
+    fn status_samples(&self, _: &str, _: &str, _: &[String]) -> Result<Vec<Ticket>, Fail> {
+        Ok(Vec::new())
+    }
+
+    fn export_xml(&self, _: &str) -> Result<String, Fail> {
+        Ok(String::new())
+    }
+
+    fn attachment_bytes(&self, _: &str) -> Result<Vec<u8>, Fail> {
+        Ok(Vec::new())
+    }
+
+    fn comments(&self, _: &str) -> Result<Vec<Comment>, Fail> {
+        Ok(Vec::new())
+    }
+
+    fn recent_comments(&self, _: &str, _: usize) -> Result<Vec<Comment>, Fail> {
+        Ok(Vec::new())
+    }
+
+    fn comment_by_id(&self, _: &str, _: &str) -> Result<Comment, Fail> {
+        Ok(Comment::default())
+    }
+
+    fn changelog(&self, _: &str) -> Result<Vec<HistoryEntry>, Fail> {
+        Ok(Vec::new())
+    }
+
+    fn find_people(&self, _: &str) -> Result<Vec<Person>, Fail> {
+        Ok(Vec::new())
+    }
+
+    fn transitions(&self, _: &str) -> Result<Vec<Transition>, Fail> {
+        Ok(Vec::new())
+    }
+
+    fn all_statuses(&self) -> Result<Vec<StatusSpec>, Fail> {
+        Ok(Vec::new())
+    }
+
+    fn project_statuses(&self, _: &str) -> Result<Vec<StatusSpec>, Fail> {
+        Ok(Vec::new())
+    }
+
+    fn sprint_columns(&self, _: i64) -> Result<Vec<Vec<String>>, Fail> {
+        Ok(Vec::new())
+    }
+
+    fn issue_types(&self, _: &str) -> Result<Vec<IssueTypeSpec>, Fail> {
+        Ok(Vec::new())
+    }
+
+    fn create_fields(&self, _: &str, _: &str) -> Result<Vec<FieldSpec>, Fail> {
+        Ok(Vec::new())
+    }
+
+    fn link_types(&self) -> Result<Vec<LinkTypeSpec>, Fail> {
+        Ok(Vec::new())
+    }
+
+    fn add_comment(&self, _: &str, _: &Value, _: Option<i64>) -> Result<Comment, Fail> {
+        Ok(Comment::default())
+    }
+
+    fn edit_comment(&self, _: &str, _: &str, _: &Value) -> Result<Comment, Fail> {
+        Ok(Comment::default())
+    }
+
+    fn move_ticket(&self, _: &str, _: &str) -> Result<(), Fail> {
+        Ok(())
+    }
+
+    fn create_ticket(&self, _: &Value) -> Result<String, Fail> {
+        Ok(String::new())
+    }
+
+    fn set_parent(&self, _: &str, _: &str) -> Result<(), Fail> {
+        Ok(())
+    }
+
+    fn set_description(&self, _: &str, _: &Value) -> Result<(), Fail> {
+        Ok(())
+    }
+
+    fn edit_ticket(&self, _: &str, _: &Value) -> Result<(), Fail> {
+        Ok(())
+    }
+
+    fn assign_ticket(&self, _: &str, _: &str) -> Result<(), Fail> {
+        Ok(())
+    }
+
+    fn link_tickets(&self, _: &str, _: &str, _: &str) -> Result<(), Fail> {
+        Ok(())
+    }
+
+    fn log_work(&self, _: &str, _: &WorklogEntry) -> Result<Wrote, Fail> {
+        Ok(Wrote::Posted(String::new()))
+    }
+}
+
+#[test]
+fn default_batch_reads_all_items_in_order_and_keeps_going_past_one_failure() {
+    let fake = FakeSingle::new("PRJ-3", None);
+    let keys: Vec<String> = (1..=5).map(|n| format!("PRJ-{n}")).collect();
+    let results = fake.read_tickets(&keys, TicketScope::Facts);
+
+    let calls = fake.calls.lock().unwrap();
+    assert_eq!(calls.len(), 5);
+    assert_eq!(results.len(), 5);
+    for (idx, item) in results.iter().enumerate() {
+        let want = format!("PRJ-{}", idx + 1);
+        assert_eq!(item.key, want);
+        if want == "PRJ-3" {
+            assert_eq!(item.result.as_ref().unwrap_err().status(), Some(404));
+        } else {
+            let ticket = item.result.as_ref().unwrap();
+            assert_eq!(ticket.key, want);
+            assert_eq!(ticket.summary, format!("Title {want}"));
+        }
+    }
+
+    let parallel = FakeSingle::new("NONE", Some(4));
+    let four: Vec<String> = (1..=4).map(|n| format!("PRJ-{n}")).collect();
+    let batch = parallel.read_tickets(&four, TicketScope::Facts);
+    assert_eq!(batch.len(), 4);
+    assert_eq!(parallel.peak.load(Ordering::SeqCst), 4);
+}
+
+#[test]
+fn rest_board_check_login_does_not_build_http_client() {
+    let board = crate::jira::RestBoard::with("https://example.test", "me@example.test", "secret");
+    board.check_login().unwrap();
+    assert!(!board.client_started());
+}
+
+#[test]
+fn a_document_mentions_the_person_whose_account_it_names_at_any_depth() {
+    let body = json!({"type": "doc", "content": [{"type": "paragraph", "content": [
+        {"type": "text", "text": "Can you look "},
+        {"type": "mention", "attrs": {"id": "me-id", "text": "@Me"}}]}]});
+    let comment = Comment {
+        body,
+        ..Comment::default()
+    };
+    assert!(comment.mentions("me-id"));
+    assert!(!comment.mentions("ana-id"));
+    assert!(!Comment {
+        body: json!("plain text"),
+        ..Comment::default()
+    }
+    .mentions("me-id"));
+}
+
+#[test]
+fn ticket_from_rest_reads_parent_labels_sprint_points_comments_and_adf() {
+    let raw = json!({
+        "key": "PRJ-42",
+        "fields": {
+            "summary": "Keep the flag",
+            "status": {"name": "In Progress", "statusCategory": {"key": "indeterminate"}},
+            "issuetype": {"name": "Sub-task", "subtask": true},
+            "project": {"key": "PRJ"},
+            "priority": {"name": "High"},
+            "assignee": {"accountId": "me-1", "displayName": "Ada"},
+            "parent": {"key": "PRJ-10", "fields": {"summary": "Parent story"}},
+            "labels": ["backend", "urgent"],
+            "components": [{"name": "api"}],
+            "customfield_10020": [{
+                "id": 42,
+                "name": "Sprint 42",
+                "state": "active",
+                "startDate": "2026-10-26T09:00:00.000Z",
+                "endDate": "2026-11-09T09:00:00.000Z"
+            }],
+            "customfield_10016": 3.0,
+            "description": {
+                "type": "doc",
+                "version": 1,
+                "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Hello world"}]}]
+            },
+            "updated": "2026-11-02T10:00:00.000+0000",
+            "comment": {
+                "total": 2,
+                "comments": [
+                    {
+                        "id": "10",
+                        "author": {"accountId": "me-1", "displayName": "Ada"},
+                        "created": "2026-11-02T09:00:00Z",
+                        "updated": null,
+                        "body": {"type": "doc", "version": 1, "content": [{"type": "paragraph", "content": [
+                            {"type": "mention", "attrs": {"id": "bob-2", "text": "@Bob"}}
+                        ]}]}
+                    },
+                    {
+                        "id": "11",
+                        "parentId": 10,
+                        "author": {"accountId": "bob-2", "displayName": "Bob", "active": false},
+                        "created": "2026-11-02T09:05:00Z",
+                        "body": {"type": "doc", "version": 1, "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Ack"}]}]}
+                    }
+                ]
+            },
+            "issuelinks": [
+                {
+                    "type": {"inward": "is blocked by", "outward": "blocks"},
+                    "inwardIssue": {"key": "PRJ-9", "fields": {"status": {"statusCategory": {"key": "indeterminate"}}}}
+                },
+                {
+                    "type": {"inward": "is blocked by", "outward": "blocks"},
+                    "outwardIssue": {"key": "PRJ-99", "fields": {"status": {"statusCategory": {"key": "done"}}}}
+                }
+            ],
+            "subtasks": [{"key": "PRJ-43", "fields": {"summary": "Sub"}}],
+            "attachment": [{"id": "a-1", "filename": "log.txt", "size": 12, "author": {"displayName": "Ada"}, "created": "2026-11-01"}],
+            "customfield_999": {"id": "team-1"}
+        }
+    });
+
+    let full = Ticket::from_rest(
+        &raw,
+        Some("customfield_10020"),
+        &["customfield_10016".to_string()],
+        true,
+    );
+    assert_eq!(full.key, "PRJ-42");
+    assert_eq!(full.summary, "Keep the flag");
+    assert_eq!(full.status.name, "In Progress");
+    assert_eq!(full.status.category, "indeterminate");
+    assert_eq!(full.issue_type.name, "Sub-task");
+    assert!(full.issue_type.subtask);
+    assert_eq!(full.project, "PRJ");
+    assert_eq!(full.priority, "High");
+    assert_eq!(full.assignee.as_ref().unwrap().account_id, "me-1");
+    assert!(full.assignee.as_ref().unwrap().active);
+    let parent = full.parent.as_ref().unwrap();
+    assert_eq!(
+        (parent.key.as_str(), parent.summary.as_str()),
+        ("PRJ-10", "Parent story")
+    );
+    assert_eq!(full.labels, vec!["backend", "urgent"]);
+    assert_eq!(full.components, Some(vec!["api".to_string()]));
+    let sprints = full.sprints.as_ref().unwrap();
+    assert_eq!(sprints.len(), 1);
+    assert_eq!(
+        (
+            sprints[0].id,
+            sprints[0].name.as_str(),
+            sprints[0].state.as_str()
+        ),
+        (Some(42), "Sprint 42", "active")
+    );
+    assert_eq!(full.points, Some(3.0));
+    assert_eq!(full.description_text().trim(), "Hello world");
+    assert_eq!(full.comment_total, Some(2));
+    assert_eq!(full.comments.len(), 2);
+    assert_eq!(full.comments[0].updated, None);
+    assert!(full.comments[0].mentions("bob-2"));
+    assert_eq!(full.comments[1].parent_id.as_deref(), Some("10"));
+    assert!(!full.comments[1].author.active);
+    assert_eq!(full.links.len(), 2);
+    assert_eq!(full.links[0].side, LinkSide::Inward);
+    assert_eq!(full.links[1].side, LinkSide::Outward);
+    assert_eq!(full.subtasks[0].key, "PRJ-43");
+    assert_eq!(full.attachments[0].filename, "log.txt");
+    assert_eq!(full.raw_fields["customfield_999"]["id"], "team-1");
+
+    let no_sprint_field = Ticket::from_rest(&raw, None, &[], false);
+    assert_eq!(no_sprint_field.sprints, None);
+    assert!(no_sprint_field.raw_fields.is_null());
+
+    let empty_sprint = Ticket::from_rest(
+        &json!({"key": "PRJ-44", "fields": {}}),
+        Some("customfield_10020"),
+        &[],
+        false,
+    );
+    assert_eq!(empty_sprint.sprints, Some(Vec::new()));
+}

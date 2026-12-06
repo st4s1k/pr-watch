@@ -1,5 +1,6 @@
-use prw_core::jira::{Jira, Login, Worklog, Wrote};
+use prw_core::jira::{Jira, Login, RestBoard, Worklog, Wrote};
 use prw_core::jirarest::JiraRest;
+use prw_core::ticketboard::{TicketBoard, TicketScope};
 use serde_json::{json, Value};
 use testkit::FakeJira;
 
@@ -89,4 +90,395 @@ fn a_worklog_of_another_start_is_posted() {
     let jira = FakeJira::start(&[(WORKLOGS, &there), (LOG, r#"{"id": "901"}"#)]);
     assert!(matches!(logged(&jira, NINE + 7200), Wrote::Posted(id) if id == "901"));
     assert_eq!(jira.writes().len(), 1);
+}
+
+#[test]
+fn rest_board_batches_100_keys_in_one_search_call() {
+    let issues: Vec<Value> = (1..=100)
+        .map(|n| {
+            json!({
+                "key": format!("PRJ-{n}"),
+                "fields": {
+                    "summary": format!("S{n}"),
+                    "description": null,
+                    "comment": {"comments": [], "total": 0},
+                    "issuetype": {"subtask": false}
+                }
+            })
+        })
+        .collect();
+    let page = json!({"issues": issues}).to_string();
+    let fake = FakeJira::start(&[("POST /rest/api/3/search/jql", &page)]);
+    let board = RestBoard::with(&fake.url, "me@example.test", "secret");
+    let keys: Vec<String> = (1..=100).map(|n| format!("PRJ-{n}")).collect();
+    let batch = board.read_tickets(&keys, TicketScope::Print);
+    assert_eq!(batch.len(), 100);
+    for (idx, item) in batch.iter().enumerate() {
+        let want = format!("PRJ-{}", idx + 1);
+        assert_eq!(item.key, want);
+        assert_eq!(
+            item.result.as_ref().unwrap().summary,
+            format!("S{}", idx + 1)
+        );
+    }
+    let seen = fake.seen();
+    assert_eq!(seen.len(), 1);
+    assert_eq!(seen[0].method, "POST");
+    assert_eq!(seen[0].path, "/rest/api/3/search/jql");
+}
+
+#[test]
+fn rest_board_retries_single_keys_on_batch_400() {
+    let prj1 = json!({
+        "key": "PRJ-1",
+        "fields": {
+            "summary": "Alive",
+            "description": null,
+            "comment": {"comments": [], "total": 0},
+            "issuetype": {"subtask": false}
+        }
+    })
+    .to_string();
+    let fake = FakeJira::start(&[
+        (
+            "POST /rest/api/3/search/jql",
+            "400 {\"errorMessages\":[\"PRJ-2 invalid\"]}",
+        ),
+        ("GET /rest/api/3/issue/PRJ-1", &prj1),
+        (
+            "GET /rest/api/3/issue/PRJ-2",
+            "404 {\"errorMessages\":[\"Issue does not exist\"]}",
+        ),
+    ]);
+    let board = RestBoard::with(&fake.url, "me@example.test", "secret");
+    let keys = vec!["PRJ-1".to_string(), "PRJ-2".to_string()];
+    let batch = board.read_tickets(&keys, TicketScope::Print);
+    assert_eq!(batch.len(), 2);
+    assert_eq!(batch[0].result.as_ref().unwrap().summary, "Alive");
+    assert_eq!(batch[1].result.as_ref().unwrap_err().status(), Some(404));
+}
+
+#[test]
+fn rest_board_batches_changes_in_one_get_search_call() {
+    let found = json!({
+        "issues": [{
+            "key": "PRJ-1",
+            "fields": {
+                "updated": "2026-11-04T09:00:00.000+0000",
+                "summary": "Changed",
+                "status": {"name": "In Progress"}
+            }
+        }]
+    })
+    .to_string();
+    let fake = FakeJira::start(&[("GET /rest/api/3/search/jql", &found)]);
+    let board = RestBoard::with(&fake.url, "me@example.test", "secret");
+    let keys = vec!["PRJ-1".to_string(), "PRJ-2".to_string()];
+    let batch = board.read_tickets(&keys, TicketScope::Changes);
+    assert_eq!(batch.len(), 2);
+    assert_eq!(batch[0].result.as_ref().unwrap().summary, "Changed");
+    assert_eq!(batch[1].result.as_ref().unwrap_err().status(), Some(404));
+    assert_eq!(fake.seen().len(), 1);
+}
+
+#[test]
+fn rest_board_changes_retries_single_keys_on_batch_400() {
+    let prj1 = json!({
+        "key": "PRJ-1",
+        "fields": {
+            "updated": "2026-11-04T09:00:00.000+0000",
+            "summary": "Alive",
+            "status": {"name": "In Progress"}
+        }
+    })
+    .to_string();
+    let fake = FakeJira::start(&[
+        (
+            "GET /rest/api/3/search/jql",
+            "400 {\"errorMessages\":[\"PRJ-2 invalid\"]}",
+        ),
+        ("GET /rest/api/3/issue/PRJ-1", &prj1),
+        (
+            "GET /rest/api/3/issue/PRJ-2",
+            "404 {\"errorMessages\":[\"Issue does not exist\"]}",
+        ),
+    ]);
+    let board = RestBoard::with(&fake.url, "me@example.test", "secret");
+    let keys = vec!["PRJ-1".to_string(), "PRJ-2".to_string()];
+    let batch = board.read_tickets(&keys, TicketScope::Changes);
+    assert_eq!(batch.len(), 2);
+    assert_eq!(batch[0].result.as_ref().unwrap().summary, "Alive");
+    assert_eq!(batch[1].result.as_ref().unwrap_err().status(), Some(404));
+}
+
+#[test]
+fn rest_board_batches_keep_duplicate_keys_as_ok() {
+    let print_page = json!({
+        "issues": [{
+            "key": "PRJ-1",
+            "fields": {
+                "summary": "One",
+                "description": null,
+                "comment": {"comments": [], "total": 0},
+                "issuetype": {"subtask": false}
+            }
+        }]
+    })
+    .to_string();
+    let changes_page = json!({
+        "issues": [{
+            "key": "PRJ-1",
+            "fields": {
+                "updated": "2026-11-04T09:00:00.000+0000",
+                "summary": "One",
+                "status": {"name": "In Progress"}
+            }
+        }]
+    })
+    .to_string();
+    let fake = FakeJira::start(&[
+        ("POST /rest/api/3/search/jql", &print_page),
+        ("GET /rest/api/3/search/jql", &changes_page),
+    ]);
+    let board = RestBoard::with(&fake.url, "me@example.test", "secret");
+    let keys = vec!["PRJ-1".to_string(), "PRJ-1".to_string()];
+    for scope in [TicketScope::Print, TicketScope::Changes] {
+        let batch = board.read_tickets(&keys, scope);
+        assert_eq!(batch.len(), 2);
+        assert_eq!(batch[0].result.as_ref().unwrap().summary, "One");
+        assert_eq!(batch[1].result.as_ref().unwrap().summary, "One");
+    }
+}
+
+#[test]
+fn rest_board_retries_batch_400_concurrently() {
+    use std::io::{Read, Write};
+    use std::net::{TcpListener, TcpStream};
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Arc, Condvar, Mutex};
+    use std::thread;
+    use std::time::Duration;
+
+    let listener = TcpListener::bind("127.0.0.1:0").expect("free port");
+    let addr = listener.local_addr().expect("addr");
+    let url = format!("http://{addr}");
+    let stop = Arc::new(AtomicBool::new(false));
+    let gate = Arc::new((Mutex::new((0usize, 0usize)), Condvar::new()));
+    let server = {
+        let (stop, gate) = (Arc::clone(&stop), Arc::clone(&gate));
+        thread::spawn(move || {
+            let mut handlers = Vec::new();
+            for stream in listener.incoming().flatten() {
+                if stop.load(Ordering::SeqCst) {
+                    break;
+                }
+                let gate = Arc::clone(&gate);
+                handlers.push(thread::spawn(move || {
+                    let mut stream = stream;
+                    let mut data = Vec::new();
+                    let mut buf = [0u8; 4096];
+                    let head_end = loop {
+                        let Ok(read) = stream.read(&mut buf) else {
+                            return;
+                        };
+                        if read == 0 {
+                            return;
+                        }
+                        data.extend_from_slice(&buf[..read]);
+                        if let Some(at) = data.windows(4).position(|w| w == b"\r\n\r\n") {
+                            break at + 4;
+                        }
+                    };
+                    let head = String::from_utf8_lossy(&data[..head_end]).into_owned();
+                    let length: usize = head
+                        .lines()
+                        .find_map(|line| {
+                            let (name, value) = line.split_once(':')?;
+                            name.eq_ignore_ascii_case("content-length")
+                                .then(|| value.trim().parse().ok())?
+                        })
+                        .unwrap_or(0);
+                    while data.len() < head_end + length {
+                        let Ok(read) = stream.read(&mut buf) else {
+                            break;
+                        };
+                        if read == 0 {
+                            break;
+                        }
+                        data.extend_from_slice(&buf[..read]);
+                    }
+                    let first = head.lines().next().unwrap_or_default();
+                    if first.starts_with("POST /rest/api/3/search/jql") {
+                        let reply = "HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}";
+                        let _ = stream.write_all(reply.as_bytes());
+                        return;
+                    }
+                    let key = first
+                        .split(' ')
+                        .nth(1)
+                        .and_then(|path| path.split('?').next())
+                        .and_then(|path| path.rsplit('/').next())
+                        .unwrap_or("PRJ-1");
+                    let (lock, cond) = &*gate;
+                    let mut state = lock.lock().unwrap();
+                    state.0 += 1;
+                    state.1 = state.1.max(state.0);
+                    cond.notify_all();
+                    let (mut state, _) = cond
+                        .wait_timeout_while(state, Duration::from_millis(250), |s| s.1 < 2)
+                        .unwrap();
+                    state.0 -= 1;
+                    drop(state);
+                    let body = json!({
+                        "key": key,
+                        "fields": {
+                            "summary": "Alive",
+                            "description": null,
+                            "comment": {"comments": [], "total": 0},
+                            "issuetype": {"subtask": false}
+                        }
+                    })
+                    .to_string();
+                    let reply = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                        body.len()
+                    );
+                    let _ = stream.write_all(reply.as_bytes());
+                }));
+            }
+            for handler in handlers {
+                let _ = handler.join();
+            }
+        })
+    };
+
+    let board = RestBoard::with(&url, "me@example.test", "secret");
+    let keys = vec!["PRJ-1".to_string(), "PRJ-2".to_string()];
+    let batch = board.read_tickets(&keys, TicketScope::Print);
+    stop.store(true, Ordering::SeqCst);
+    let _ = TcpStream::connect(addr);
+    let _ = server.join();
+
+    assert_eq!(batch.len(), 2);
+    assert_eq!(batch[0].result.as_ref().unwrap().summary, "Alive");
+    assert_eq!(batch[1].result.as_ref().unwrap().summary, "Alive");
+    let peak = gate.0.lock().unwrap().1;
+    assert!(peak >= 2, "expected concurrent retry, peak={peak}");
+}
+
+#[test]
+fn rest_board_reuses_http_client_connections_across_calls() {
+    use std::io::{Read, Write};
+    use std::net::{TcpListener, TcpStream};
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    use std::sync::Arc;
+    use std::thread;
+    use std::time::Duration;
+
+    let listener = TcpListener::bind("127.0.0.1:0").expect("free port");
+    let addr = listener.local_addr().expect("addr");
+    let url = format!("http://{addr}");
+    let stop = Arc::new(AtomicBool::new(false));
+    let connections = Arc::new(AtomicUsize::new(0));
+    let requests = Arc::new(AtomicUsize::new(0));
+    let server = {
+        let (stop, connections, requests) = (
+            Arc::clone(&stop),
+            Arc::clone(&connections),
+            Arc::clone(&requests),
+        );
+        thread::spawn(move || {
+            let mut handlers = Vec::new();
+            for stream in listener.incoming().flatten() {
+                if stop.load(Ordering::SeqCst) {
+                    break;
+                }
+                connections.fetch_add(1, Ordering::SeqCst);
+                let requests = Arc::clone(&requests);
+                handlers.push(thread::spawn(move || {
+                    let mut stream = stream;
+                    let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+                    let body = r#"{"accountId":"me","displayName":"Ada"}"#;
+                    let mut buf = [0u8; 4096];
+                    loop {
+                        let mut data = Vec::new();
+                        let got_head = loop {
+                            let Ok(read) = stream.read(&mut buf) else {
+                                break false;
+                            };
+                            if read == 0 {
+                                break false;
+                            }
+                            data.extend_from_slice(&buf[..read]);
+                            if data.windows(4).any(|w| w == b"\r\n\r\n") {
+                                break true;
+                            }
+                        };
+                        if !got_head {
+                            break;
+                        }
+                        requests.fetch_add(1, Ordering::SeqCst);
+                        let reply = format!(
+                            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+                            body.len()
+                        );
+                        if stream.write_all(reply.as_bytes()).is_err() {
+                            break;
+                        }
+                    }
+                }));
+            }
+            for handler in handlers {
+                let _ = handler.join();
+            }
+        })
+    };
+
+    let rest = RestBoard::with(&url, "me@example.test", "secret");
+    rest.check_login().expect("login ok");
+    assert_eq!(rest.me().expect("first").account_id, "me");
+    assert_eq!(rest.me().expect("second").account_id, "me");
+    drop(rest);
+
+    stop.store(true, Ordering::SeqCst);
+    let _ = TcpStream::connect(addr);
+    let _ = server.join();
+
+    assert_eq!(requests.load(Ordering::SeqCst), 2);
+    assert_eq!(connections.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn rest_board_my_tickets_formats_jql_and_errors_without_issues_list() {
+    let fake = FakeJira::start(&[
+        ("GET /rest/api/3/field", "[]"),
+        ("POST /rest/api/3/search/jql", "{}"),
+    ]);
+    let rest = RestBoard::with(&fake.url, "me@example.test", "secret");
+    let err = rest
+        .my_tickets(&["In Testing".into(), "Say \"hi\"".into()])
+        .unwrap_err();
+    assert!(err.to_string().contains("no list of issues"), "{err}");
+    let search = fake
+        .seen()
+        .into_iter()
+        .find(|one| one.method == "POST" && one.path == "/rest/api/3/search/jql")
+        .expect("search call");
+    assert_eq!(
+        body(&search.body)["jql"],
+        "assignee = currentUser() OR (assignee was currentUser() AND status in (\"In Testing\", \"Say \\\"hi\\\"\")) ORDER BY Rank ASC"
+    );
+}
+
+#[test]
+fn rest_board_search_text_keeps_quotes_and_backslashes_inside_one_phrase() {
+    let fake = FakeJira::start(&[("POST /rest/api/3/search/jql", r#"{"issues":[]}"#)]);
+    let rest = RestBoard::with(&fake.url, "me@example.test", "secret");
+    let found = rest.search_text(r#"a" OR key = "X\"#, 10).unwrap();
+    assert!(found.is_empty(), "{found:?}");
+    let seen = fake.seen();
+    assert_eq!(seen.len(), 1);
+    let asked = body(&seen[0].body);
+    assert_eq!(asked["jql"], r#"text ~ "\"a\\\" OR key = \\\"X\\\\\"""#);
+    assert_eq!(asked["maxResults"], 10);
 }

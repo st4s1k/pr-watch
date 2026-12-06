@@ -1,0 +1,861 @@
+use std::collections::HashMap;
+use std::fmt::Write as _;
+use std::path::PathBuf;
+use std::sync::{Mutex, OnceLock};
+
+use reqwest::blocking::Client;
+use serde_json::{json, Value};
+
+use super::metadata::{
+    BoardLogin, FieldSpec, HistoryEntry, IssueTypeSpec, LinkTypeSpec, StatusSpec, Transition,
+};
+use super::ticket::{Comment, Person, Ticket, TicketList};
+use super::{credentials_file, save, saved, Fail, Jira, Login, WorklogEntry, Wrote};
+use crate::statedir::StateDir;
+use crate::ticketboard::{BatchItem, TicketBoard, TicketScope};
+
+const BASE_FIELDS: [&str; 10] = [
+    "summary",
+    "status",
+    "issuetype",
+    "priority",
+    "parent",
+    "issuelinks",
+    "components",
+    "description",
+    "assignee",
+    "updated",
+];
+const PRINT_FIELDS: [&str; 5] = ["summary", "description", "comment", "parent", "issuetype"];
+const CHUNK: usize = 100;
+const PAGES: usize = 50;
+
+enum Mode {
+    State(StateDir),
+    Direct { site: String, login: Login },
+}
+
+#[derive(Clone, Default)]
+struct FieldIds {
+    sprint: Option<String>,
+    points: Vec<String>,
+}
+
+pub struct RestBoard {
+    mode: Mode,
+    http: OnceLock<Client>,
+    fields: Mutex<Option<(String, FieldIds)>>,
+}
+
+impl RestBoard {
+    pub fn new(state_dir: &StateDir) -> Self {
+        Self {
+            mode: Mode::State(state_dir.clone()),
+            http: OnceLock::new(),
+            fields: Mutex::new(None),
+        }
+    }
+
+    pub fn with(site: &str, email: &str, token: &str) -> Self {
+        Self {
+            mode: Mode::Direct {
+                site: site.trim().trim_end_matches('/').to_string(),
+                login: Login {
+                    email: email.to_string(),
+                    token: token.to_string(),
+                },
+            },
+            http: OnceLock::new(),
+            fields: Mutex::new(None),
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn client_started(&self) -> bool {
+        self.http.get().is_some()
+    }
+
+    fn credentials(&self) -> Result<(String, Login), Fail> {
+        match &self.mode {
+            Mode::State(state_dir) => Jira::credentials(state_dir),
+            Mode::Direct { site, login } => Ok((site.clone(), login.clone())),
+        }
+    }
+
+    fn client(&self) -> Result<Client, Fail> {
+        if let Some(http) = self.http.get() {
+            return Ok(http.clone());
+        }
+        let built = Jira::client()?;
+        Ok(self.http.get_or_init(|| built).clone())
+    }
+
+    fn jira(&self) -> Result<Jira, Fail> {
+        let (site, login) = self.credentials()?;
+        Ok(Jira::with_client(&site, login, self.client()?))
+    }
+
+    fn field_ids(&self, jira: &Jira) -> FieldIds {
+        let site = jira.site().to_string();
+        if let Some((cached_site, ids)) = self
+            .fields
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .as_ref()
+        {
+            if *cached_site == site {
+                return ids.clone();
+            }
+        }
+        let Ok(listed) = jira.get("/rest/api/3/field") else {
+            return FieldIds::default();
+        };
+        let named = |wanted: &[&str]| -> Vec<String> {
+            listed
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|field| wanted.contains(&field["name"].as_str().unwrap_or("")))
+                .filter_map(|field| field["id"].as_str().map(String::from))
+                .collect()
+        };
+        let ids = FieldIds {
+            sprint: named(&["Sprint"]).into_iter().next(),
+            points: named(&["Story Points", "Story point estimate"]),
+        };
+        *self
+            .fields
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some((site, ids.clone()));
+        ids
+    }
+
+    fn issues(jira: &Jira, jql: &str, ids: &FieldIds) -> Result<Vec<Ticket>, Fail> {
+        let mut fields: Vec<String> = BASE_FIELDS
+            .iter()
+            .map(std::string::ToString::to_string)
+            .collect();
+        fields.extend(ids.sprint.clone());
+        fields.extend(ids.points.clone());
+        let (mut found, mut token) = (Vec::new(), None::<String>);
+        for _ in 0..PAGES {
+            let mut body = json!({"jql": jql, "fields": fields, "maxResults": 100});
+            if let Some(token) = &token {
+                body["nextPageToken"] = json!(token);
+            }
+            let page = jira.search(&body)?;
+            let listed = page["issues"].as_array().ok_or_else(|| Fail::Failed {
+                status: None,
+                line: "Jira's search answered with no list of issues".into(),
+            })?;
+            found.extend(
+                listed
+                    .iter()
+                    .map(|raw| Ticket::from_rest(raw, ids.sprint.as_deref(), &ids.points, false)),
+            );
+            token = page["nextPageToken"].as_str().map(String::from);
+            if page["isLast"].as_bool().unwrap_or(false) || token.is_none() {
+                break;
+            }
+        }
+        Ok(found)
+    }
+
+    fn testing_jql(statuses: &[String]) -> String {
+        const MINE: &str = "assignee = currentUser()";
+        if statuses.is_empty() {
+            return format!("{MINE} ORDER BY Rank ASC");
+        }
+        let list: Vec<String> = statuses.iter().map(|one| Self::quoted(one)).collect();
+        format!(
+            "{MINE} OR (assignee was currentUser() AND status in ({})) ORDER BY Rank ASC",
+            list.join(", ")
+        )
+    }
+
+    fn quoted(name: &str) -> String {
+        format!("\"{}\"", name.replace('\\', "\\\\").replace('"', "\\\""))
+    }
+
+    fn clean_words(words: &str) -> String {
+        words.replace(['"', '\\'], " ")
+    }
+
+    fn with_needs(jira: &Jira, path: &str, id: &str, fail: Fail) -> Fail {
+        let Fail::Failed {
+            status: Some(400),
+            line,
+        } = &fail
+        else {
+            return fail;
+        };
+        let said = jira.get(&format!(
+            "{path}?transitionId={id}&expand=transitions.fields"
+        ));
+        let names: Vec<&str> = said
+            .iter()
+            .flat_map(|said| said["transitions"].as_array().into_iter().flatten())
+            .filter(|one| one["id"] == id)
+            .filter_map(|one| one["fields"].as_object())
+            .flat_map(|fields| fields.values())
+            .filter(|field| field["required"] == true)
+            .filter_map(|field| field["name"].as_str())
+            .collect();
+        if names.is_empty() {
+            return fail;
+        }
+        Fail::Failed {
+            status: Some(400),
+            line: format!("{line}; the move needs: {}", names.join(", ")),
+        }
+    }
+
+    fn batch_answer(
+        &self,
+        chunk: &[String],
+        scope: TicketScope,
+        answer: Result<Value, Fail>,
+    ) -> Vec<BatchItem> {
+        match answer {
+            Ok(page) => {
+                let by_key: HashMap<String, Ticket> = page["issues"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|raw| Ticket::from_rest(raw, None, &[], false))
+                    .map(|ticket| (ticket.key.clone(), ticket))
+                    .collect();
+                chunk
+                    .iter()
+                    .map(|key| BatchItem {
+                        key: key.clone(),
+                        result: by_key.get(key).cloned().ok_or_else(|| Fail::Failed {
+                            status: Some(404),
+                            line: format!("HTTP 404: {key} not found"),
+                        }),
+                    })
+                    .collect()
+            }
+            Err(fail) if fail.status() == Some(400) && chunk.len() > 1 => {
+                BatchItem::read_many(self, chunk, scope)
+            }
+            Err(fail) => chunk
+                .iter()
+                .map(|key| BatchItem {
+                    key: key.clone(),
+                    result: Err(fail.clone()),
+                })
+                .collect(),
+        }
+    }
+
+    fn print_batch(&self, jira: &Jira, chunk: &[String]) -> Vec<BatchItem> {
+        let body = json!({
+            "jql": format!("key in ({})", chunk.join(", ")),
+            "fields": PRINT_FIELDS,
+            "maxResults": 100
+        });
+        self.batch_answer(chunk, TicketScope::Print, jira.search(&body))
+    }
+
+    fn changes_batch(&self, jira: &Jira, chunk: &[String]) -> Vec<BatchItem> {
+        let jql = chunk.join(",").replace(' ', "");
+        let path = format!(
+            "/rest/api/3/search/jql?jql=key%20in%20({jql})&fields=updated,summary,status&maxResults={}",
+            chunk.len()
+        );
+        self.batch_answer(chunk, TicketScope::Changes, jira.get(&path))
+    }
+}
+
+impl TicketBoard for RestBoard {
+    fn site(&self) -> String {
+        match &self.mode {
+            Mode::State(state_dir) => Jira::site_of(state_dir),
+            Mode::Direct { site, .. } => site.clone(),
+        }
+    }
+
+    fn signed_in(&self) -> bool {
+        match &self.mode {
+            Mode::State(state_dir) => Jira::signed_in(state_dir),
+            Mode::Direct { .. } => true,
+        }
+    }
+
+    fn wants_login(&self) -> bool {
+        match &self.mode {
+            Mode::State(state_dir) => Jira::wants_login(state_dir),
+            Mode::Direct { .. } => false,
+        }
+    }
+
+    fn check_login(&self) -> Result<(), Fail> {
+        self.credentials().map(|_| ())
+    }
+
+    fn login_info(&self) -> BoardLogin {
+        let site = self.site();
+        match &self.mode {
+            Mode::State(_) => {
+                let kept = saved();
+                BoardLogin {
+                    site,
+                    email: kept.as_ref().map(|l| l.email.clone()).unwrap_or_default(),
+                    has_token: kept.is_some(),
+                    file: credentials_file().unwrap_or_default(),
+                }
+            }
+            Mode::Direct { login, .. } => BoardLogin {
+                site,
+                email: login.email.clone(),
+                has_token: !login.token.is_empty(),
+                file: PathBuf::new(),
+            },
+        }
+    }
+
+    fn test_login(&self, site: &str, email: &str, token: &str) -> Result<Person, Fail> {
+        let kept = saved();
+        let pick = |typed: &str, kept: Option<&str>| {
+            let trimmed = typed.trim();
+            if trimmed.is_empty() {
+                kept.unwrap_or("").to_string()
+            } else {
+                trimmed.to_string()
+            }
+        };
+        let login = Login {
+            email: pick(email, kept.as_ref().map(|one| one.email.as_str())),
+            token: pick(token, kept.as_ref().map(|one| one.token.as_str())),
+        };
+        if login.email.is_empty() || login.token.is_empty() {
+            return Err(Fail::NoLogin(
+                "Write your work email and paste the token first.".into(),
+            ));
+        }
+        let jira = Jira::with_client(site, login, self.client()?);
+        let body = jira.get("/rest/api/3/myself")?;
+        Ok(Person::from_rest(&body))
+    }
+
+    fn save_login(&self, email: &str, token: &str) -> Result<PathBuf, Fail> {
+        let typed_token = token.trim();
+        let token = if typed_token.is_empty() {
+            saved().map(|one| one.token).unwrap_or_default()
+        } else {
+            typed_token.to_string()
+        };
+        if token.is_empty() {
+            return Err(Fail::NoLogin("Paste the token: none is saved yet.".into()));
+        }
+        save(email.trim(), &token).map_err(|why| Fail::Failed {
+            status: None,
+            line: why.to_string(),
+        })
+    }
+
+    fn me(&self) -> Result<Person, Fail> {
+        let raw = self.jira()?.get("/rest/api/3/myself")?;
+        Ok(Person::from_rest(&raw))
+    }
+
+    fn read_ticket(&self, key: &str, scope: TicketScope) -> Result<Ticket, Fail> {
+        let jira = self.jira()?;
+        let (path, sprint_field, keep_raw) = match scope {
+            TicketScope::Full => (format!("/rest/api/3/issue/{key}"), None, true),
+            TicketScope::Status => (format!("/rest/api/3/issue/{key}?fields=status"), None, false),
+            TicketScope::MoveState => (
+                format!("/rest/api/3/issue/{key}?fields=status,issuetype,project"),
+                None,
+                false,
+            ),
+            TicketScope::Parent => (format!("/rest/api/3/issue/{key}?fields=parent"), None, false),
+            TicketScope::Assignee => {
+                (format!("/rest/api/3/issue/{key}?fields=assignee"), None, false)
+            }
+            TicketScope::Description => (
+                format!("/rest/api/3/issue/{key}?fields=description"),
+                None,
+                false,
+            ),
+            TicketScope::Attachments => (
+                format!("/rest/api/3/issue/{key}?fields=attachment"),
+                None,
+                false,
+            ),
+            TicketScope::Facts => (
+                format!("/rest/api/3/issue/{key}?fields=summary,status,description,subtasks,issuelinks"),
+                None,
+                false,
+            ),
+            TicketScope::Details => (
+                format!(
+                    "/rest/api/3/issue/{key}?fields=summary,status,description,subtasks,issuelinks,comment"
+                ),
+                None,
+                false,
+            ),
+            TicketScope::Text => (
+                format!("/rest/api/3/issue/{key}?fields=summary,description,comment,status"),
+                None,
+                false,
+            ),
+            TicketScope::Check => {
+                let ids = self.field_ids(&jira);
+                let path = match &ids.sprint {
+                    Some(field) => {
+                        format!("/rest/api/3/issue/{key}?fields=assignee,status,{field}")
+                    }
+                    None => format!("/rest/api/3/issue/{key}?fields=assignee,status"),
+                };
+                let raw = jira.get(&path)?;
+                return Ok(Ticket::from_rest(&raw, ids.sprint.as_deref(), &[], false));
+            }
+            TicketScope::Print => (
+                format!(
+                    "/rest/api/3/issue/{key}?fields=summary,description,comment,parent,issuetype"
+                ),
+                None,
+                false,
+            ),
+            TicketScope::Changes => (
+                format!("/rest/api/3/issue/{key}?fields=updated,summary,status"),
+                None,
+                false,
+            ),
+        };
+        let raw = jira.get(&path)?;
+        Ok(Ticket::from_rest(&raw, sprint_field, &[], keep_raw))
+    }
+
+    fn read_tickets(&self, keys: &[String], scope: TicketScope) -> Vec<BatchItem> {
+        if keys.is_empty() {
+            return Vec::new();
+        }
+        match scope {
+            TicketScope::Print => {
+                let jira = match self.jira() {
+                    Ok(jira) => jira,
+                    Err(fail) => {
+                        return keys
+                            .iter()
+                            .map(|key| BatchItem {
+                                key: key.clone(),
+                                result: Err(fail.clone()),
+                            })
+                            .collect()
+                    }
+                };
+                keys.chunks(CHUNK)
+                    .flat_map(|chunk| self.print_batch(&jira, chunk))
+                    .collect()
+            }
+            TicketScope::Changes => {
+                let jira = match self.jira() {
+                    Ok(jira) => jira,
+                    Err(fail) => {
+                        return keys
+                            .iter()
+                            .map(|key| BatchItem {
+                                key: key.clone(),
+                                result: Err(fail.clone()),
+                            })
+                            .collect()
+                    }
+                };
+                keys.chunks(CHUNK)
+                    .flat_map(|chunk| self.changes_batch(&jira, chunk))
+                    .collect()
+            }
+            _ => BatchItem::read_many(self, keys, scope),
+        }
+    }
+
+    fn my_tickets(&self, testing_statuses: &[String]) -> Result<TicketList, Fail> {
+        let jira = self.jira()?;
+        let ids = self.field_ids(&jira);
+        let tickets = Self::issues(&jira, &Self::testing_jql(testing_statuses), &ids)?;
+        Ok(TicketList {
+            tickets,
+            has_sprints: ids.sprint.is_some(),
+            has_points: !ids.points.is_empty(),
+        })
+    }
+
+    fn subtasks_of(&self, parent_keys: &[String]) -> Result<Vec<Ticket>, Fail> {
+        if parent_keys.is_empty() {
+            return Ok(Vec::new());
+        }
+        let jira = self.jira()?;
+        let ids = self.field_ids(&jira);
+        let mut all = Vec::new();
+        for chunk in parent_keys.chunks(CHUNK) {
+            let jql = format!(
+                "parent in ({}) AND issuetype in subTaskIssueTypes() ORDER BY Rank ASC",
+                chunk.join(", ")
+            );
+            all.extend(Self::issues(&jira, &jql, &ids)?);
+        }
+        Ok(all)
+    }
+
+    fn search_text(&self, query: &str, max_results: usize) -> Result<Vec<Ticket>, Fail> {
+        let jql = format!("text ~ {}", Self::quoted(&Self::quoted(query)));
+        let found = self.jira()?.search(&json!({
+            "jql": jql,
+            "fields": ["summary", "status"],
+            "maxResults": max_results
+        }))?;
+        Ok(found["issues"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|raw| Ticket::from_rest(raw, None, &[], false))
+            .collect())
+    }
+
+    fn board_tickets(
+        &self,
+        project: Option<String>,
+        query: Option<String>,
+        max_results: usize,
+    ) -> Result<Vec<Ticket>, Fail> {
+        let scope = project
+            .as_deref()
+            .filter(|name| !name.is_empty())
+            .map_or(String::new(), |name| {
+                format!("project = {} AND ", Self::clean_words(name))
+            });
+        let jql = match query {
+            Some(words) => format!(
+                "{scope}text ~ \"{}\" ORDER BY updated DESC",
+                Self::clean_words(&words)
+            ),
+            None => format!("{scope}statusCategory != Done ORDER BY updated DESC"),
+        };
+        let found = self.jira()?.search(&json!({
+            "jql": jql,
+            "fields": ["summary", "status", "assignee"],
+            "maxResults": max_results
+        }))?;
+        Ok(found["issues"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|raw| Ticket::from_rest(raw, None, &[], false))
+            .collect())
+    }
+
+    fn recent_created(&self, project: &str, parent: Option<String>) -> Result<Vec<Ticket>, Fail> {
+        let place = parent.as_deref().map_or_else(
+            || format!("project = {project}"),
+            |key| format!("parent = {key}"),
+        );
+        let found = self.jira()?.search(&json!({
+            "jql": format!("{place} AND creator = currentUser() AND created >= -10m"),
+            "fields": ["summary", "parent"],
+            "maxResults": 50
+        }))?;
+        Ok(found["issues"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|raw| Ticket::from_rest(raw, None, &[], false))
+            .collect())
+    }
+
+    fn status_samples(
+        &self,
+        project: &str,
+        issue_type: &str,
+        statuses: &[String],
+    ) -> Result<Vec<Ticket>, Fail> {
+        let quoted: Vec<String> = statuses
+            .iter()
+            .map(|name| format!("\"{}\"", name.replace('"', "\\\"")))
+            .collect();
+        let mut jql = format!(
+            "project = \"{project}\" AND status in ({})",
+            quoted.join(", ")
+        );
+        if !issue_type.is_empty() {
+            let _ = write!(jql, " AND issuetype = \"{issue_type}\"");
+        }
+        let page = self.jira()?.search(&json!({
+            "jql": jql,
+            "fields": ["status"],
+            "maxResults": 100
+        }))?;
+        Ok(page["issues"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|raw| Ticket::from_rest(raw, None, &[], false))
+            .collect())
+    }
+
+    fn export_xml(&self, key: &str) -> Result<String, Fail> {
+        self.jira()?.text(
+            &format!("/si/jira.issueviews:issue-xml/{key}/{key}.xml"),
+            "application/xml",
+        )
+    }
+
+    fn attachment_bytes(&self, id: &str) -> Result<Vec<u8>, Fail> {
+        self.jira()?
+            .bytes(&format!("/rest/api/3/attachment/content/{id}"))
+    }
+
+    fn comments(&self, key: &str) -> Result<Vec<Comment>, Fail> {
+        let jira = self.jira()?;
+        let (mut start, mut found) = (0usize, Vec::new());
+        loop {
+            let got = jira.get(&format!(
+                "/rest/api/3/issue/{key}/comment?startAt={start}&maxResults=100&orderBy=-created"
+            ))?;
+            let page = got["comments"].as_array().cloned().unwrap_or_default();
+            start += page.len();
+            found.extend(page.iter().map(Comment::from_rest));
+            let more = got["total"]
+                .as_u64()
+                .map_or(page.len() >= 100, |total| (start as u64) < total);
+            if page.is_empty() || !more {
+                return Ok(found);
+            }
+        }
+    }
+
+    fn recent_comments(&self, key: &str, max_results: usize) -> Result<Vec<Comment>, Fail> {
+        let got = self.jira()?.get(&format!(
+            "/rest/api/3/issue/{key}/comment?orderBy=-created&maxResults={max_results}"
+        ))?;
+        Ok(got["comments"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(Comment::from_rest)
+            .collect())
+    }
+
+    fn comment_by_id(&self, key: &str, id: &str) -> Result<Comment, Fail> {
+        let raw = self
+            .jira()?
+            .get(&format!("/rest/api/3/issue/{key}/comment/{id}"))?;
+        Ok(Comment::from_rest(&raw))
+    }
+
+    fn changelog(&self, key: &str) -> Result<Vec<HistoryEntry>, Fail> {
+        let jira = self.jira()?;
+        let (mut start, mut all) = (0usize, Vec::new());
+        loop {
+            let page = jira.get(&format!(
+                "/rest/api/3/issue/{key}/changelog?startAt={start}&maxResults=100"
+            ))?;
+            let values = page["values"].as_array().cloned().unwrap_or_default();
+            all.extend(values.iter().map(HistoryEntry::from_rest));
+            if page["isLast"].as_bool().unwrap_or(true) || values.is_empty() {
+                return Ok(all);
+            }
+            start += values.len();
+        }
+    }
+
+    fn find_people(&self, query: &str) -> Result<Vec<Person>, Fail> {
+        let found = self
+            .jira()?
+            .get(&format!("/rest/api/3/user/search?query={query}"))?;
+        Ok(found
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(Person::from_rest)
+            .collect())
+    }
+
+    fn transitions(&self, key: &str) -> Result<Vec<Transition>, Fail> {
+        let raw = self
+            .jira()?
+            .get(&format!("/rest/api/3/issue/{key}/transitions"))?;
+        Ok(raw["transitions"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(Transition::from_rest)
+            .collect())
+    }
+
+    fn all_statuses(&self) -> Result<Vec<StatusSpec>, Fail> {
+        let listed = self.jira()?.get("/rest/api/3/status")?;
+        Ok(listed
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(StatusSpec::from_rest)
+            .collect())
+    }
+
+    fn project_statuses(&self, project: &str) -> Result<Vec<StatusSpec>, Fail> {
+        let listed = self
+            .jira()?
+            .get(&format!("/rest/api/3/project/{project}/statuses"))?;
+        Ok(listed
+            .as_array()
+            .into_iter()
+            .flatten()
+            .flat_map(|kind| kind["statuses"].as_array().into_iter().flatten())
+            .map(StatusSpec::from_rest)
+            .collect())
+    }
+
+    fn sprint_columns(&self, sprint: i64) -> Result<Vec<Vec<String>>, Fail> {
+        let jira = self.jira()?;
+        let board = jira.get(&format!("/rest/agile/1.0/sprint/{sprint}"))?["originBoardId"]
+            .as_i64()
+            .ok_or_else(|| Fail::Failed {
+                status: None,
+                line: format!("sprint {sprint} has no origin board"),
+            })?;
+        let config = jira.get(&format!("/rest/agile/1.0/board/{board}/configuration"))?;
+        Ok(config["columnConfig"]["columns"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|column| {
+                column["statuses"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|one| one["id"].as_str().map(String::from))
+                    .collect()
+            })
+            .collect())
+    }
+
+    fn issue_types(&self, project: &str) -> Result<Vec<IssueTypeSpec>, Fail> {
+        let raw = self.jira()?.get(&format!(
+            "/rest/api/3/issue/createmeta/{project}/issuetypes"
+        ))?;
+        Ok(raw["issueTypes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(IssueTypeSpec::from_rest)
+            .collect())
+    }
+
+    fn create_fields(&self, project: &str, type_id: &str) -> Result<Vec<FieldSpec>, Fail> {
+        let raw = self.jira()?.get(&format!(
+            "/rest/api/3/issue/createmeta/{project}/issuetypes/{type_id}?maxResults=200"
+        ))?;
+        Ok(raw["fields"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(FieldSpec::from_rest)
+            .collect())
+    }
+
+    fn link_types(&self) -> Result<Vec<LinkTypeSpec>, Fail> {
+        let raw = self.jira()?.get("/rest/api/3/issueLinkType")?;
+        Ok(raw["issueLinkTypes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(LinkTypeSpec::from_rest)
+            .collect())
+    }
+
+    fn add_comment(
+        &self,
+        key: &str,
+        body: &Value,
+        parent_id: Option<i64>,
+    ) -> Result<Comment, Fail> {
+        let mut payload = json!({"body": body});
+        if let Some(parent) = parent_id {
+            payload["parentId"] = json!(parent);
+        }
+        let raw = self
+            .jira()?
+            .post(&format!("/rest/api/3/issue/{key}/comment"), &payload)?;
+        Ok(Comment::from_rest(&raw))
+    }
+
+    fn edit_comment(&self, key: &str, id: &str, body: &Value) -> Result<Comment, Fail> {
+        let raw = self.jira()?.put(
+            &format!("/rest/api/3/issue/{key}/comment/{id}"),
+            &json!({"body": body}),
+        )?;
+        Ok(Comment::from_rest(&raw))
+    }
+
+    fn move_ticket(&self, key: &str, transition_id: &str) -> Result<(), Fail> {
+        let jira = self.jira()?;
+        let path = format!("/rest/api/3/issue/{key}/transitions");
+        match jira.post(&path, &json!({"transition": {"id": transition_id}})) {
+            Ok(_) => Ok(()),
+            Err(fail) => Err(Self::with_needs(&jira, &path, transition_id, fail)),
+        }
+    }
+
+    fn create_ticket(&self, fields: &Value) -> Result<String, Fail> {
+        let made = self
+            .jira()?
+            .post("/rest/api/3/issue", &json!({"fields": fields}))?;
+        Ok(made["key"].as_str().unwrap_or("").to_string())
+    }
+
+    fn set_parent(&self, key: &str, parent_key: &str) -> Result<(), Fail> {
+        self.jira()?.put(
+            &format!("/rest/api/3/issue/{key}"),
+            &json!({"fields": {"parent": {"key": parent_key}}}),
+        )?;
+        Ok(())
+    }
+
+    fn set_description(&self, key: &str, description: &Value) -> Result<(), Fail> {
+        self.jira()?.put(
+            &format!("/rest/api/3/issue/{key}"),
+            &json!({"fields": {"description": description}}),
+        )?;
+        Ok(())
+    }
+
+    fn edit_ticket(&self, key: &str, fields: &Value) -> Result<(), Fail> {
+        self.jira()?.put(
+            &format!("/rest/api/3/issue/{key}"),
+            &json!({"fields": fields}),
+        )?;
+        Ok(())
+    }
+
+    fn assign_ticket(&self, key: &str, account_id: &str) -> Result<(), Fail> {
+        self.jira()?.put(
+            &format!("/rest/api/3/issue/{key}/assignee"),
+            &json!({"accountId": account_id}),
+        )?;
+        Ok(())
+    }
+
+    fn link_tickets(
+        &self,
+        link_type: &str,
+        inward_key: &str,
+        outward_key: &str,
+    ) -> Result<(), Fail> {
+        self.jira()?.post(
+            "/rest/api/3/issueLink",
+            &json!({
+                "type": {"name": link_type},
+                "inwardIssue": {"key": inward_key},
+                "outwardIssue": {"key": outward_key},
+            }),
+        )?;
+        Ok(())
+    }
+
+    fn log_work(&self, key: &str, work: &WorklogEntry) -> Result<Wrote, Fail> {
+        self.jira()?.log_request(key, &work.body())
+    }
+}

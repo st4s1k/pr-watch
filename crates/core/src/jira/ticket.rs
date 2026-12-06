@@ -1,0 +1,320 @@
+use serde_json::Value;
+
+use super::adf;
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct TicketStatus {
+    pub name: String,
+    pub category: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct IssueType {
+    pub name: String,
+    pub subtask: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Person {
+    pub account_id: String,
+    pub display_name: String,
+    pub email: String,
+    pub active: bool,
+}
+
+impl Person {
+    pub fn from_rest(raw: &Value) -> Self {
+        Self {
+            account_id: raw["accountId"].as_str().unwrap_or("").to_string(),
+            display_name: raw["displayName"].as_str().unwrap_or("").to_string(),
+            email: raw["emailAddress"].as_str().unwrap_or("").to_string(),
+            active: raw["active"] != false,
+        }
+    }
+
+    pub fn label(&self) -> &str {
+        if !self.display_name.is_empty() {
+            &self.display_name
+        } else if !self.email.is_empty() {
+            &self.email
+        } else {
+            "token works"
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct TicketParent {
+    pub key: String,
+    pub summary: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Sprint {
+    pub id: Option<i64>,
+    pub name: String,
+    pub state: String,
+    pub start_date: Option<String>,
+    pub end_date: Option<String>,
+    pub complete_date: Option<String>,
+}
+
+impl Sprint {
+    pub fn from_rest(raw: &Value) -> Self {
+        let opt = |key: &str| raw[key].as_str().map(String::from);
+        Self {
+            id: raw["id"].as_i64(),
+            name: raw["name"].as_str().unwrap_or("").to_string(),
+            state: raw["state"].as_str().unwrap_or("").to_string(),
+            start_date: opt("startDate"),
+            end_date: opt("endDate"),
+            complete_date: opt("completeDate"),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Comment {
+    pub id: String,
+    pub parent_id: Option<String>,
+    pub author: Person,
+    pub created: String,
+    pub updated: Option<String>,
+    pub body: Value,
+}
+
+impl Comment {
+    pub fn from_rest(raw: &Value) -> Self {
+        let parent_id = match &raw["parentId"] {
+            Value::String(id) if !id.is_empty() => Some(id.clone()),
+            Value::Number(id) => Some(id.to_string()),
+            _ => None,
+        };
+        Self {
+            id: raw["id"].as_str().unwrap_or("").to_string(),
+            parent_id,
+            author: Person::from_rest(&raw["author"]),
+            created: raw["created"].as_str().unwrap_or("").to_string(),
+            updated: raw["updated"].as_str().map(String::from),
+            body: raw["body"].clone(),
+        }
+    }
+
+    pub fn text(&self) -> String {
+        adf::plain(&self.body)
+    }
+
+    fn body_mentions(node: &Value, account: &str) -> bool {
+        (node["type"] == "mention" && node["attrs"]["id"] == account)
+            || node["content"]
+                .as_array()
+                .is_some_and(|parts| parts.iter().any(|part| Self::body_mentions(part, account)))
+    }
+
+    pub fn mentions(&self, account: &str) -> bool {
+        Self::body_mentions(&self.body, account)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LinkSide {
+    Inward,
+    Outward,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TicketLink {
+    pub side: LinkSide,
+    pub relation: String,
+    pub key: String,
+    pub status_category: String,
+}
+
+impl TicketLink {
+    pub fn from_rest(link: &Value) -> Self {
+        let (side, kind, other) = if link["inwardIssue"].is_object() {
+            (LinkSide::Inward, "inward", &link["inwardIssue"])
+        } else {
+            (LinkSide::Outward, "outward", &link["outwardIssue"])
+        };
+        Self {
+            side,
+            relation: link["type"][kind].as_str().unwrap_or("").to_string(),
+            key: other["key"].as_str().unwrap_or("").to_string(),
+            status_category: other["fields"]["status"]["statusCategory"]["key"]
+                .as_str()
+                .unwrap_or("")
+                .to_string(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct SubtaskRef {
+    pub key: String,
+    pub summary: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Attachment {
+    pub id: String,
+    pub filename: String,
+    pub size: u64,
+    pub author: String,
+    pub created: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Ticket {
+    pub key: String,
+    pub summary: String,
+    pub status: TicketStatus,
+    pub issue_type: IssueType,
+    pub project: String,
+    pub priority: String,
+    pub assignee: Option<Person>,
+    pub parent: Option<TicketParent>,
+    pub labels: Vec<String>,
+    pub components: Option<Vec<String>>,
+    pub sprints: Option<Vec<Sprint>>,
+    pub points: Option<f64>,
+    pub description: Value,
+    pub updated: String,
+    pub comments: Vec<Comment>,
+    pub comment_total: Option<i64>,
+    pub links: Vec<TicketLink>,
+    pub subtasks: Vec<SubtaskRef>,
+    pub attachments: Vec<Attachment>,
+    pub raw_fields: Value,
+}
+
+impl Ticket {
+    pub fn from_rest(
+        raw: &Value,
+        sprint_field: Option<&str>,
+        points_fields: &[String],
+        keep_raw: bool,
+    ) -> Self {
+        let fields = &raw["fields"];
+        let parent_value = &fields["parent"];
+        let parent = parent_value["key"].as_str().map(|key| TicketParent {
+            key: key.to_string(),
+            summary: parent_value["fields"]["summary"]
+                .as_str()
+                .unwrap_or("")
+                .to_string(),
+        });
+        let sprints = sprint_field.map(|id| {
+            fields[id]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(Sprint::from_rest)
+                .collect()
+        });
+        let points = points_fields
+            .iter()
+            .find_map(|id| fields[id.as_str()].as_f64());
+        let components = fields["components"].as_array().map(|list| {
+            list.iter()
+                .filter_map(|one| one["name"].as_str().map(String::from))
+                .collect()
+        });
+        let labels = fields["labels"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|one| one.as_str().map(String::from))
+            .collect();
+        let comments = fields["comment"]["comments"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(Comment::from_rest)
+            .collect();
+        let links = fields["issuelinks"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(TicketLink::from_rest)
+            .collect();
+        let subtasks = fields["subtasks"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|sub| SubtaskRef {
+                key: sub["key"].as_str().unwrap_or("").to_string(),
+                summary: sub["fields"]["summary"].as_str().unwrap_or("").to_string(),
+            })
+            .collect();
+        let attachments = fields["attachment"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|file| Attachment {
+                id: file["id"].as_str().unwrap_or("").to_string(),
+                filename: file["filename"].as_str().unwrap_or("file").to_string(),
+                size: file["size"].as_u64().unwrap_or(0),
+                author: file["author"]["displayName"]
+                    .as_str()
+                    .unwrap_or("")
+                    .to_string(),
+                created: file["created"].as_str().unwrap_or("").to_string(),
+            })
+            .collect();
+        Self {
+            key: raw["key"].as_str().unwrap_or("").to_string(),
+            summary: fields["summary"].as_str().unwrap_or("").to_string(),
+            status: TicketStatus {
+                name: fields["status"]["name"].as_str().unwrap_or("").to_string(),
+                category: fields["status"]["statusCategory"]["key"]
+                    .as_str()
+                    .unwrap_or("")
+                    .to_string(),
+            },
+            issue_type: IssueType {
+                name: fields["issuetype"]["name"]
+                    .as_str()
+                    .unwrap_or("")
+                    .to_string(),
+                subtask: fields["issuetype"]["subtask"].as_bool().unwrap_or(false),
+            },
+            project: fields["project"]["key"].as_str().unwrap_or("").to_string(),
+            priority: fields["priority"]["name"]
+                .as_str()
+                .unwrap_or("")
+                .to_string(),
+            assignee: fields["assignee"]
+                .is_object()
+                .then(|| Person::from_rest(&fields["assignee"])),
+            parent,
+            labels,
+            components,
+            sprints,
+            points,
+            description: fields["description"].clone(),
+            updated: fields["updated"].as_str().unwrap_or("").to_string(),
+            comments,
+            comment_total: fields["comment"]["total"].as_i64(),
+            links,
+            subtasks,
+            attachments,
+            raw_fields: if keep_raw {
+                fields.clone()
+            } else {
+                Value::Null
+            },
+        }
+    }
+
+    pub fn description_text(&self) -> String {
+        adf::plain(&self.description)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct TicketList {
+    pub tickets: Vec<Ticket>,
+    pub has_sprints: bool,
+    pub has_points: bool,
+}

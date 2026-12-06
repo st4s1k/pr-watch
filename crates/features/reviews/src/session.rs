@@ -153,7 +153,7 @@ impl<'a> SessionWords<'a> {
     ) -> Said {
         let key = pr.to_string();
         let facts = self.reviewable(repo, pr, full)?;
-        let head = head.unwrap_or(&facts.head);
+        let head = head.unwrap_or(facts.head.as_str());
         Claim::take(
             ctx.conn,
             &key,
@@ -178,9 +178,11 @@ impl<'a> SessionWords<'a> {
         let news = since.is_some();
         let level = Level::of(self.state_dir, repo.name.as_str(), &facts.author);
         let existing = match Claim::held(ctx.conn, &key, ctx.now)? {
-            Some(claim) if claim.session == session && claim.head == facts.head => {
+            Some(claim) if claim.session == session && claim.head == facts.head.as_str() => {
                 Lock::get(ctx.conn, &key)?.filter(|lock| {
-                    lock.session == session && lock.head == facts.head && !lock.id.is_empty()
+                    lock.session == session
+                        && lock.head == facts.head.as_str()
+                        && !lock.id.is_empty()
                 })
             }
             _ => None,
@@ -191,7 +193,7 @@ impl<'a> SessionWords<'a> {
             Claim::take(
                 ctx.conn,
                 &key,
-                &Claim::new(session, &facts.head, &facts.author, ctx.now),
+                &Claim::new(session, facts.head.as_str(), &facts.author, ctx.now),
                 full || news,
             )?;
             if let Some(stale) = Lock::get(ctx.conn, &key)? {
@@ -205,9 +207,9 @@ impl<'a> SessionWords<'a> {
             }
             let approved = ctx
                 .picture(&key)
-                .is_ok_and(|pic| pic.approved_by_me() && pic.head == facts.head);
+                .is_ok_and(|pic| pic.approved_by_me() && pic.head == facts.head.as_str());
             if approved && !level.comments_only() {
-                Claim::drop_approval(ctx.conn, &key, Some(&facts.head))?;
+                Claim::drop_approval(ctx.conn, &key, Some(facts.head.as_str()))?;
             }
             Plan::clear(ctx.conn, &key)?;
             let lock = match self
@@ -232,7 +234,7 @@ impl<'a> SessionWords<'a> {
             NewsLines(&picture.told_since(&picture.counted_from(since))).printed()
         });
         let rebase = match ReviewPass::of(&key).ended_head(ctx)? {
-            Some(old) if !full && old != facts.head => self
+            Some(old) if !full && old != facts.head.as_str() => self
                 .git
                 .and_then(|git| {
                     RebaseLine::of(self.state_dir, git, self.branches).line(
@@ -394,11 +396,15 @@ impl<'a> SessionWords<'a> {
             })
             .collect();
         let body = review["body"].as_str().unwrap_or_default();
+        let head: prw_core::commitsha::CommitSha = claim
+            .head
+            .parse()
+            .map_err(|why: prw_core::commitsha::BadCommitSha| refused(why.to_string()))?;
         let id = Posting {
             writes: self.writes,
             reads: self.reads,
         }
-        .send(repo, pr, &claim.head, body, &inline)?;
+        .send(repo, pr, &head, body, &inline)?;
         let findings = if inline.is_empty() && !body.trim().is_empty() {
             1
         } else {

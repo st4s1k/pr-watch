@@ -156,7 +156,9 @@ impl Worktree<'_> {
 
     fn has_leftovers(&self, head: &str) -> bool {
         let checkouts = Checkouts::new(self.state_dir, self.git, self.branches);
-        !checkouts.leftovers(self.pr, head).is_empty()
+        !checkouts
+            .leftovers(self.pr, head.parse().ok().as_ref())
+            .is_empty()
     }
 
     pub fn ensure(&self, ctx: &mut Ctx, repo: &Repo, picture: &Picture) -> Result<PathBuf, Error> {

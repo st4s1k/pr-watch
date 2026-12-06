@@ -41,7 +41,7 @@ impl World {
         Lock {
             id: id.into(),
             session: "s1".into(),
-            head: "h301".into(),
+            head: "a000301".into(),
             step: 3,
             began: NOW - 600,
             at: NOW - 120,
@@ -91,14 +91,15 @@ fn a_lock_goes_up_as_one_change_request_at_the_head_and_keeps_its_id() {
         .withf(|_, number, event, head, body, inline| {
             *number == prw_core::PrNumber::new(301)
                 && *event == ReviewEvent::RequestChanges
-                && head == "h301"
+                && head.as_str() == "a000301"
                 && body.contains("**Reviewing** · step 2 of 6")
                 && inline.is_empty()
         })
         .times(1)
         .returning(|_, _, _, _, _, _| Wrote::Done("9001".into()));
+    let head = "a000301".parse().unwrap();
     let lock = w
-        .run(|post, conn| post.put_up(conn, &repo(), &pr(), "s1", "h301", NOW))
+        .run(|post, conn| post.put_up(conn, &repo(), &pr(), "s1", &head, NOW))
         .unwrap();
     assert_eq!(lock.id, "9001");
     assert_eq!(w.lock().map(|lock| lock.id), Some("9001".into()));
@@ -111,7 +112,8 @@ fn a_lock_github_refuses_keeps_no_row() {
         .expect_review()
         .times(1)
         .returning(|_, _, _, _, _, _| Wrote::Refused(Why("HTTP 422".into())));
-    let put = w.run(|post, conn| post.put_up(conn, &repo(), &pr(), "s1", "h301", NOW));
+    let head = "a000301".parse().unwrap();
+    let put = w.run(|post, conn| post.put_up(conn, &repo(), &pr(), "s1", &head, NOW));
     assert!(put.is_err());
     assert!(w.lock().is_none());
 }
@@ -123,11 +125,12 @@ fn a_lock_post_github_may_have_taken_keeps_its_row_to_look_for_later() {
         .expect_review()
         .times(1)
         .returning(|_, _, _, _, _, _| Wrote::Unsure(Why("timed out".into())));
-    let put = w.run(|post, conn| post.put_up(conn, &repo(), &pr(), "s1", "h301", NOW));
+    let head = "a000301".parse().unwrap();
+    let put = w.run(|post, conn| post.put_up(conn, &repo(), &pr(), "s1", &head, NOW));
     assert!(put.is_err());
     assert_eq!(
         w.lock().map(|lock| (lock.id, lock.head)),
-        Some((String::new(), "h301".into()))
+        Some((String::new(), "a000301".into()))
     );
 }
 
@@ -199,7 +202,7 @@ fn a_lock_post_that_timed_out_but_landed_is_found_and_taken_off() {
     w.reads.expect_reviews().returning(|_, _| {
         let lock = |id: i64, login: &str| {
             json!({"id": id, "user": {"login": login}, "state": "CHANGES_REQUESTED",
-                   "commit_id": "h301", "body": "Reviewing: step 1 of 6"})
+                   "commit_id": "a000301", "body": "Reviewing: step 1 of 6"})
         };
         Ok(vec![lock(9001, "me"), lock(9003, "me"), lock(9004, "vic")])
     });

@@ -6,6 +6,7 @@ use super::{
     Edit, Facts, GhCli, Inline, MergeMethod, PrState, ReviewEvent, Standing, Thread, Why, Wrote,
     REPLY,
 };
+use crate::commitsha::CommitSha;
 use crate::footer::Footer;
 use crate::prkey::PrNumber;
 use crate::prwrites::PrWrites;
@@ -138,10 +139,10 @@ impl GithubPr<'_> {
             })
     }
 
-    pub(super) fn approve(&self, head: &str) -> Wrote {
+    pub(super) fn approve(&self, head: &CommitSha) -> Wrote {
         match self.facts() {
             Ok(facts) if !facts.open => return refused("the PR is merged or closed"),
-            Ok(facts) if facts.head != head => {
+            Ok(facts) if facts.head != *head => {
                 return refused(&format!("the head moved to {}", facts.head));
             }
             Err(garbled @ Error::Garbled { .. }) => return refused(&garbled.to_string()),
@@ -153,7 +154,7 @@ impl GithubPr<'_> {
         self.review(ReviewEvent::Approve, head, "", &[])
     }
 
-    fn approved_at(&self, head: &str) -> bool {
+    fn approved_at(&self, head: &CommitSha) -> bool {
         self.reviews_out()
             .and_then(|out| Review::read(&out))
             .is_ok_and(|reviews| Review::approved_at(&reviews, &self.repo.me, head))
@@ -214,7 +215,7 @@ impl GithubPr<'_> {
         )
     }
 
-    pub(super) fn merge(&self, method: MergeMethod, head: &str) -> Wrote {
+    pub(super) fn merge(&self, method: MergeMethod, head: &CommitSha) -> Wrote {
         let number = self.number.to_string();
         let how = format!("--{}", method.word());
         self.github.write(
@@ -227,7 +228,7 @@ impl GithubPr<'_> {
                 self.repo.repo.as_str(),
                 &how,
                 "--match-head-commit",
-                head,
+                head.as_str(),
             ],
         )
     }
@@ -281,14 +282,11 @@ impl GithubPr<'_> {
     pub(super) fn review(
         &self,
         event: ReviewEvent,
-        head: &str,
+        head: &CommitSha,
         body: &str,
         inline: &[Inline],
     ) -> Wrote {
-        let mut payload = json!({"event": event.word()});
-        if !head.is_empty() {
-            payload["commit_id"] = head.into();
-        }
+        let mut payload = json!({"event": event.word(), "commit_id": head.as_str()});
         if !inline.is_empty() {
             payload["comments"] = inline
                 .iter()
@@ -399,7 +397,7 @@ impl GithubPr<'_> {
         }
     }
 
-    pub(super) fn compare(&self, from: &str, to: &str) -> Result<String, Error> {
+    pub(super) fn compare(&self, from: &CommitSha, to: &CommitSha) -> Result<String, Error> {
         let path = format!("repos/{}/compare/{from}...{to}?per_page=1", self.repo.repo);
         self.github
             .read(self.repo, &["api", &path, "--jq", ".status"])

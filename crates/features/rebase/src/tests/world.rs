@@ -104,10 +104,10 @@ impl Mocks {
             .returning(|_, _| Ok(vec![("me".into(), "me@example.test".into())]));
         self.git
             .expect_is_ancestor()
-            .returning(|_, old, new| old == "parent" && new == "old");
+            .returning(|_, old, new| old == "aaaa166" && new == "old");
         self.git
             .expect_merge_base()
-            .returning(|_, _, _| Ok("parent".into()));
+            .returning(|_, _, _| Ok("aaaa166".into()));
         self.git
             .expect_range_diff()
             .returning(|_, _, _, _, _| Err(Failed::Said("no pairs".into())));
@@ -127,9 +127,12 @@ impl Mocks {
     }
 
     pub fn squash_merged(&mut self) {
-        self.branches
-            .expect_merged_into()
-            .returning(|_, _| Ok(vec![(prw_core::PrNumber::new(166), "parent".into())]));
+        self.branches.expect_merged_into().returning(|_, _| {
+            Ok(vec![(
+                prw_core::PrNumber::new(166),
+                "aaaa166".parse().unwrap(),
+            )])
+        });
     }
 
     pub fn checked_out(&mut self, head: &'static str) {

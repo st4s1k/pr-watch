@@ -91,7 +91,9 @@ impl Rebase<'_> {
             .map_or(&self.picture.base, |one| &one.default)
             .clone();
         let since = match (&under, built_on) {
-            (Some(one), _) => Under::shared(git, self.folder, &self.picture.head, &one.head),
+            (Some(one), _) => {
+                Under::shared(git, self.folder, &self.picture.head, one.head.as_str())
+            }
             (None, Some(base)) => keep::Keep::on(ctx.conn)
                 .note_get(FROM, base)
                 .ok()

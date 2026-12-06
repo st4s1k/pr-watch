@@ -56,7 +56,7 @@ impl World {
         Claim::take(
             &mut self.conn,
             KEY,
-            &Claim::new("s1", "h301", "ann", NOW),
+            &Claim::new("s1", "a000301", "ann", NOW),
             false,
         )
         .unwrap();
@@ -67,7 +67,7 @@ impl World {
         Lock {
             id: id.into(),
             session: "s1".into(),
-            head: "h301".into(),
+            head: "a000301".into(),
             step: 2,
             began: NOW - 60,
             at: NOW - 60,
@@ -83,7 +83,7 @@ impl World {
         self.reads.expect_facts().returning(move |_, _| {
             Ok(Facts {
                 open: true,
-                head: "h301".into(),
+                head: "a000301".parse().unwrap(),
                 author: author.clone(),
                 base: "main".into(),
                 default_branch: "main".into(),
@@ -283,11 +283,11 @@ fn a_claim_on_a_teammates_pr_is_kept_at_the_head_github_names() {
     let mut w = World::new();
     w.facts("ann");
     let said = w.run(|words, ctx| words.claim_pr(ctx, &repo(), &pr(), "s1", None, true));
-    assert_eq!(said.unwrap(), "orders#301: claimed at h301\n");
+    assert_eq!(said.unwrap(), "orders#301: claimed at a000301\n");
     let claim = Claim::held(&w.conn, KEY, NOW).unwrap().unwrap();
     assert_eq!(
         (claim.session.as_str(), claim.head.as_str()),
-        ("s1", "h301")
+        ("s1", "a000301")
     );
 }
 
@@ -309,7 +309,7 @@ fn a_post_sends_one_comment_review_with_each_finding_at_the_claims_head() {
                 .collect();
             *number == prw_core::PrNumber::new(301)
                 && *event == ReviewEvent::Comment
-                && head == "h301"
+                && head.as_str() == "a000301"
                 && body.is_empty()
                 && said
                     == [

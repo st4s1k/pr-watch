@@ -82,7 +82,7 @@ fn orders() -> Repo {
 fn facts() -> Facts {
     Facts {
         open: true,
-        head: "new".into(),
+        head: "aaaa111".parse().unwrap(),
         author: "ann".into(),
         base: "main".into(),
         default_branch: "main".into(),
@@ -92,15 +92,15 @@ fn facts() -> Facts {
 #[test]
 fn a_head_that_only_added_commits_has_no_rebase_line() {
     let mut w = World::new();
-    w.pr_ref_at("new");
-    w.ancestors(&[("old", "new")]);
+    w.pr_ref_at("aaaa111");
+    w.ancestors(&[("old", "aaaa111")]);
     assert_eq!(w.line(), None);
 }
 
 #[test]
 fn a_rebase_with_no_patch_change_prints_every_pair() {
     let mut w = World::new();
-    w.pr_ref_at("new");
+    w.pr_ref_at("aaaa111");
     w.ancestors(&[]);
     w.bases();
     w.git
@@ -109,8 +109,8 @@ fn a_rebase_with_no_patch_change_prints_every_pair() {
             always(),
             eq("base-of-old"),
             eq("old"),
-            eq("base-of-new"),
-            eq("new"),
+            eq("base-of-aaaa111"),
+            eq("aaaa111"),
         )
         .returning(|_, _, _, _, _| Ok("1:  aaa = 1:  bbb one\n2:  ccc = 2:  ddd two\n".into()));
     assert_eq!(
@@ -122,7 +122,7 @@ fn a_rebase_with_no_patch_change_prints_every_pair() {
 #[test]
 fn a_rebase_that_changes_a_patch_prints_only_the_changed_pair() {
     let mut w = World::new();
-    w.pr_ref_at("new");
+    w.pr_ref_at("aaaa111");
     w.ancestors(&[]);
     w.bases();
     w.git
@@ -143,7 +143,7 @@ fn a_head_that_moved_past_the_locked_one_says_end_the_pass() {
     assert_eq!(
         line,
         "the head moved to newer: stop reading and end this pass now with `prw review end-pass orders 301 \
-         --head new --no-mark`; the next pass reads the new head\n"
+         --head aaaa111 --no-mark`; the next pass reads the new head\n"
     );
 }
 
@@ -171,8 +171,8 @@ fn a_commit_the_clone_lacks_is_fetched_once_by_its_sha() {
         .with(always(), eq(vec!["old".to_string()]))
         .times(1)
         .returning(|_, _| Ok(()));
-    w.pr_ref_at("new");
-    w.ancestors(&[("old", "new")]);
+    w.pr_ref_at("aaaa111");
+    w.ancestors(&[("old", "aaaa111")]);
     assert_eq!(w.line(), None);
 }
 
@@ -194,7 +194,7 @@ fn a_fetch_that_fails_is_not_compared_with_its_words() {
 #[test]
 fn no_merge_base_is_not_compared() {
     let mut w = World::new();
-    w.pr_ref_at("new");
+    w.pr_ref_at("aaaa111");
     w.ancestors(&[]);
     w.git
         .expect_merge_base()

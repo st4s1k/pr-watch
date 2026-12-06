@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 
 use crate::branches::Branches;
 use crate::clock;
+use crate::commitsha::CommitSha;
 use crate::git::{said, Failed, Files, Git};
 use crate::keep;
 use crate::prkey::{PrKey, PrNumber};
@@ -111,8 +112,8 @@ impl<'a> Checkouts<'a> {
         Ok(clone)
     }
 
-    fn target_of(&self, clone: &Path, branch: &str, head: &str) -> String {
-        if !head.is_empty() && self.git.has_commit(clone, head) {
+    fn target_of(&self, clone: &Path, branch: &str, head: Option<&CommitSha>) -> String {
+        if let Some(head) = head.filter(|head| self.git.has_commit(clone, head.as_str())) {
             head.to_string()
         } else {
             format!("refs/remotes/origin/{branch}")
@@ -124,7 +125,7 @@ impl<'a> Checkouts<'a> {
         repo: &Repo,
         pr: &PrKey,
         branch: &str,
-        head: &str,
+        head: Option<&CommitSha>,
         live: bool,
     ) -> Result<PathBuf, CheckoutsError> {
         let clone = self.clone_fetch(repo, &[branch])?;
@@ -150,9 +151,11 @@ impl<'a> Checkouts<'a> {
         Ok(place)
     }
 
-    pub fn leftovers(&self, pr: &PrKey, head: &str) -> Vec<String> {
+    pub fn leftovers(&self, pr: &PrKey, head: Option<&CommitSha>) -> Vec<String> {
         let place = self.state.pr_worktree(pr);
-        if !place.join(".git").exists() || self.git.head(&place).is_ok_and(|at| at == head) {
+        if !place.join(".git").exists()
+            || head.is_some_and(|head| self.git.head(&place).is_ok_and(|at| at == head.as_str()))
+        {
             return Vec::new();
         }
         self.git.files(&place, Files::Changed).unwrap_or_default()
@@ -163,7 +166,7 @@ impl<'a> Checkouts<'a> {
         repo: &Repo,
         pr: &PrKey,
         branch: &str,
-        head: &str,
+        head: Option<&CommitSha>,
     ) -> Result<(PathBuf, String), CheckoutsError> {
         let clone = self.clone_fetch(repo, &[branch])?;
         let place = self.state.pr_worktree(pr);
@@ -178,7 +181,7 @@ impl<'a> Checkouts<'a> {
         repo: &Repo,
         pr: &PrKey,
         branch: &str,
-        head: &str,
+        head: Option<&CommitSha>,
     ) -> Result<PathBuf, CheckoutsError> {
         let (place, target) = self.held(repo, pr, branch, head)?;
         let broken = |why| repo_said(repo.name.as_str(), why);
@@ -204,7 +207,7 @@ impl<'a> Checkouts<'a> {
         repo: &Repo,
         pr: &PrKey,
         branch: &str,
-        head: &str,
+        head: Option<&CommitSha>,
         now: i64,
     ) -> Result<PathBuf, CheckoutsError> {
         let (place, target) = self.held(repo, pr, branch, head)?;

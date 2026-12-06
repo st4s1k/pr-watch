@@ -3857,7 +3857,7 @@ mod adapter_id_types {
         fields: &'static [(&'static str, &'static str)],
     }
 
-    const RULES: [PortRule; 8] = [
+    const RULES: [PortRule; 11] = [
         PortRule {
             file: "crates/core/src/ticketboard.rs",
             fns: &[
@@ -3898,7 +3898,7 @@ mod adapter_id_types {
             file: "crates/core/src/branches.rs",
             fns: &[],
             params: &["key", "repo"],
-            ret_fns: &[],
+            ret_fns: &["merged_under", "merged_into"],
             fields: &[],
         },
         PortRule {
@@ -3912,8 +3912,9 @@ mod adapter_id_types {
                 "remove",
                 "for_ticket",
                 "remove_ticket",
+                "leftovers",
             ],
-            params: &["key", "repo"],
+            params: &["key", "repo", "head"],
             ret_fns: &["all"],
             fields: &[],
         },
@@ -3951,6 +3952,27 @@ mod adapter_id_types {
             params: &["repo", "key"],
             ret_fns: &[],
             fields: &[],
+        },
+        PortRule {
+            file: "crates/core/src/prreads.rs",
+            fns: &["compare", "failed_runs"],
+            params: &["from", "to", "head"],
+            ret_fns: &[],
+            fields: &[],
+        },
+        PortRule {
+            file: "crates/core/src/prwrites.rs",
+            fns: &["approve", "review", "merge"],
+            params: &["head"],
+            ret_fns: &[],
+            fields: &[],
+        },
+        PortRule {
+            file: "crates/core/src/github/reviews.rs",
+            fns: &[],
+            params: &[],
+            ret_fns: &[],
+            fields: &[("Facts", "head")],
         },
     ];
 

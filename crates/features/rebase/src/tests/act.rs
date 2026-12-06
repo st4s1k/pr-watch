@@ -75,7 +75,7 @@ fn auto_rebase_moves_a_pr_whose_parent_squash_merged_onto_main() {
     world.worktree();
     auto_rebasing(&world);
     let mut mocks = Mocks::default();
-    mocks.rebases_and_lands(Some("parent"), "#166 merged; rebased on main");
+    mocks.rebases_and_lands(Some("aaaa166"), "#166 merged; rebased on main");
     mocks.squash_merged();
     acted(&mut world, &mocks, NOW);
     assert_eq!(world.state(KEY), Pr::InReview);

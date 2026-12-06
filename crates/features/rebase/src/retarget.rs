@@ -17,7 +17,7 @@ const NONE: &str = "squash-none";
 
 pub struct Under {
     pub number: prw_core::PrNumber,
-    pub head: String,
+    pub head: prw_core::commitsha::CommitSha,
     pub default: String,
     pub base_set: bool,
 }
@@ -190,8 +190,8 @@ impl Under {
             .into_iter()
             .filter(|(number, _)| *number != own)
             .find(|(_, head)| {
-                git.is_ancestor(folder, head, &picture.head)
-                    && !git.is_ancestor(folder, head, &main)
+                git.is_ancestor(folder, head.as_str(), &picture.head)
+                    && !git.is_ancestor(folder, head.as_str(), &main)
             })
             .map(|(number, head)| Under {
                 number,

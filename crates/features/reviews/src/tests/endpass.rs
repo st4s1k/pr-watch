@@ -210,7 +210,7 @@ impl World {
         Claim::take(
             &mut self.conn,
             KEY,
-            &Claim::new("s1", "h301", "ann", NOW),
+            &Claim::new("s1", "a000301", "ann", NOW),
             false,
         )
         .unwrap();
@@ -223,7 +223,7 @@ impl World {
         Lock {
             id: "9001".into(),
             session: "s1".into(),
-            head: "h301".into(),
+            head: "a000301".into(),
             step: 6,
             began: NOW - 600,
             at: NOW - 60,
@@ -238,7 +238,7 @@ impl World {
         self.reads.expect_facts().returning(move |_, _| {
             Ok(Facts {
                 open: true,
-                head: head.clone(),
+                head: head.parse().unwrap(),
                 author: "ann".into(),
                 base: base.clone(),
                 default_branch: "main".into(),
@@ -316,7 +316,7 @@ impl World {
                 &pr(),
                 &Ask {
                     session: "s1",
-                    head: "h301",
+                    head: "a000301",
                     verdict,
                     note: None,
                     no_mark: false,
@@ -362,13 +362,13 @@ fn pr() -> PrKey {
     KEY.parse().unwrap()
 }
 
-const NOTHING_OUT: &str = "**Triage: head `h301`.** Nothing outstanding.";
+const NOTHING_OUT: &str = "**Triage: head `a000301`.** Nothing outstanding.";
 
 #[test]
 fn an_approval_off_the_default_branch_is_refused_and_nothing_starts() {
     let mut w = World::new();
     w.full();
-    w.facts("h301", "release");
+    w.facts("a000301", "release");
     w.no_threads();
     let said = w.end("approve");
     assert!(said
@@ -417,7 +417,7 @@ fn an_end_starts_the_posting_once_with_its_pr_and_state_folder() {
 fn a_comment_end_posts_one_verdict_takes_the_lock_off_and_marks_the_head() {
     let mut w = World::new();
     w.asked();
-    w.facts("h301", "main");
+    w.facts("a000301", "main");
     w.no_threads();
     w.lock_comes_off();
     w.writes
@@ -425,14 +425,14 @@ fn a_comment_end_posts_one_verdict_takes_the_lock_off_and_marks_the_head() {
         .withf(|_, number, event, head, body, inline| {
             *number == prw_core::PrNumber::new(301)
                 && *event == ReviewEvent::Comment
-                && head == "h301"
+                && head.as_str() == "a000301"
                 && body == NOTHING_OUT
                 && inline.is_empty()
         })
         .times(1)
         .returning(|_, _, _, _, _, _| Wrote::Done("5502".into()));
     w.finish();
-    assert_eq!(w.reviewed(), Some("h301".into()));
+    assert_eq!(w.reviewed(), Some("a000301".into()));
     assert_eq!(
         Triage::get(&w.conn, KEY).unwrap(),
         Some(Triage {
@@ -447,17 +447,17 @@ fn a_comment_end_posts_one_verdict_takes_the_lock_off_and_marks_the_head() {
 fn a_head_that_moved_gets_no_verdict_and_the_read_head_is_marked() {
     let mut w = World::new();
     w.asked();
-    w.facts("h302", "main");
+    w.facts("a000302", "main");
     w.lock_comes_off();
     w.finish();
-    assert_eq!(w.reviewed(), Some("h301".into()));
+    assert_eq!(w.reviewed(), Some("a000301".into()));
 }
 
 #[test]
 fn a_comment_review_that_timed_out_but_landed_is_found_and_not_posted_twice() {
     let mut w = World::new();
     w.asked();
-    w.facts("h301", "main");
+    w.facts("a000301", "main");
     w.no_threads();
     w.lock_comes_off();
     w.writes
@@ -467,7 +467,7 @@ fn a_comment_review_that_timed_out_but_landed_is_found_and_not_posted_twice() {
     w.reads.expect_reviews().returning(|_, _| {
         Ok(vec![
             json!({"id": 5503, "user": {"login": "me"}, "state": "COMMENTED",
-                   "commit_id": "h301", "body": NOTHING_OUT}),
+                   "commit_id": "a000301", "body": NOTHING_OUT}),
         ])
     });
     w.finish();
@@ -475,7 +475,7 @@ fn a_comment_review_that_timed_out_but_landed_is_found_and_not_posted_twice() {
         Triage::get(&w.conn, KEY).unwrap().map(|triage| triage.id),
         Some("5503".into())
     );
-    assert_eq!(w.reviewed(), Some("h301".into()));
+    assert_eq!(w.reviewed(), Some("a000301".into()));
 }
 
 #[test]
@@ -488,7 +488,7 @@ fn a_triage_from_an_earlier_pass_is_folded_once_when_the_next_one_lands() {
     .put(&mut w.conn, KEY)
     .unwrap();
     w.asked();
-    w.facts("h301", "main");
+    w.facts("a000301", "main");
     w.no_threads();
     w.lock_comes_off();
     w.writes
@@ -501,7 +501,7 @@ fn a_triage_from_an_earlier_pass_is_folded_once_when_the_next_one_lands() {
         .times(1)
         .returning(|_, _, _| Wrote::Done(String::new()));
     w.finish();
-    assert_eq!(w.reviewed(), Some("h301".into()));
+    assert_eq!(w.reviewed(), Some("a000301".into()));
 }
 
 #[test]
@@ -514,7 +514,7 @@ fn a_deleted_old_triage_note_does_not_fail_the_end() {
     .put(&mut w.conn, KEY)
     .unwrap();
     w.asked();
-    w.facts("h301", "main");
+    w.facts("a000301", "main");
     w.no_threads();
     w.lock_comes_off();
     w.writes
@@ -527,7 +527,7 @@ fn a_deleted_old_triage_note_does_not_fail_the_end() {
         .times(1)
         .returning(|_, _| Wrote::Refused(Why("HTTP 404".into())));
     w.finish();
-    assert_eq!(w.reviewed(), Some("h301".into()));
+    assert_eq!(w.reviewed(), Some("a000301".into()));
 }
 
 #[test]

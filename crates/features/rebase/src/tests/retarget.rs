@@ -28,7 +28,10 @@ fn under_a_merged_pr(found: Option<(u64, &'static str)>) -> Mocks {
         .expect_merged_under()
         .withf(|_, branch, default| branch == PARENT && default == "main")
         .returning(move |_, _, _| {
-            Ok(found.map(|(number, head)| (prw_core::PrNumber::new(number), head.to_string())))
+            Ok(
+                found
+                    .map(|(number, head)| (prw_core::PrNumber::new(number), head.parse().unwrap())),
+            )
         });
     mocks
 }
@@ -61,14 +64,14 @@ fn looked<T>(world: &mut World, mocks: &Mocks, look: impl FnOnce(&mut Ctx, &Reba
 #[test]
 fn a_pr_on_the_branch_of_a_merged_pr_of_yours_gets_main_as_its_base() {
     let mut world = stacked("retargeted", Pr::BehindMain);
-    let mut mocks = under_a_merged_pr(Some((166, "parent")));
+    let mut mocks = under_a_merged_pr(Some((166, "aaaa166")));
     base_set_to_main(&mut mocks);
     let found = looked(&mut world, &mocks, Under::stranded)
         .unwrap()
         .unwrap();
     assert_eq!(
         (found.number, found.head.as_str(), found.base_set),
-        (prw_core::PrNumber::new(166), "parent", true)
+        (prw_core::PrNumber::new(166), "aaaa166", true)
     );
     assert_eq!(world.pictured(KEY).base, "main");
 }
@@ -77,7 +80,7 @@ fn a_pr_on_the_branch_of_a_merged_pr_of_yours_gets_main_as_its_base() {
 fn find_sets_main_as_the_base_of_a_pr_in_conflicts_under_a_merged_pr() {
     let mut world = stacked("find-conflicts", Pr::ConflictsWithMain);
     world.worktree();
-    let mut mocks = under_a_merged_pr(Some((166, "parent")));
+    let mut mocks = under_a_merged_pr(Some((166, "aaaa166")));
     base_set_to_main(&mut mocks);
     let state_dir = world.state_dir.clone();
     let found = Under::find(&mut world.ctx(NOW), mocks.rebases(&state_dir), KEY).unwrap();
@@ -104,17 +107,17 @@ fn a_squash_merged_parent_is_found_in_the_history() {
     mocks.checked_out("old");
     mocks.branches.expect_merged_into().returning(|_, _| {
         Ok(vec![
-            (prw_core::PrNumber::new(167), "own".into()),
-            (prw_core::PrNumber::new(165), "in-main".into()),
-            (prw_core::PrNumber::new(166), "parent".into()),
+            (prw_core::PrNumber::new(167), "1111167".parse().unwrap()),
+            (prw_core::PrNumber::new(165), "1111165".parse().unwrap()),
+            (prw_core::PrNumber::new(166), "1111166".parse().unwrap()),
         ])
     });
     mocks
         .git
         .expect_is_ancestor()
         .returning(|_, old, new| match (old, new) {
-            ("own", _) => panic!("its own merge is not looked at"),
-            ("in-main", _) => true,
+            ("1111167", _) => panic!("its own merge is not looked at"),
+            ("1111165", _) => true,
             (_, new) => new != UPSTREAM,
         });
     let found = looked(&mut world, &mocks, |_, rebase| Under::squashed(rebase))

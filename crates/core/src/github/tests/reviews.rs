@@ -20,9 +20,9 @@ fn standing() -> Whole {
 
 fn reviews() -> Whole {
     Whole::of(json!([
-        {"user": {"login": "ann"}, "state": "APPROVED", "commit_id": "abc"},
-        {"user": {"login": "me"}, "state": "COMMENTED", "commit_id": "old"},
-        {"user": {"login": "me"}, "state": "APPROVED", "commit_id": "abc"},
+        {"user": {"login": "ann"}, "state": "APPROVED", "commit_id": "abcdef0"},
+        {"user": {"login": "me"}, "state": "COMMENTED", "commit_id": "0123456"},
+        {"user": {"login": "me"}, "state": "APPROVED", "commit_id": "abcdef0"},
         {"user": {"login": "me"}, "state": "PENDING", "commit_id": null}
     ]))
 }
@@ -30,7 +30,7 @@ fn reviews() -> Whole {
 fn approved(text: &str) -> Option<bool> {
     Review::read(text)
         .ok()
-        .map(|reviews| Review::approved_at(&reviews, "me", "abc"))
+        .map(|reviews| Review::approved_at(&reviews, "me", &"abcdef0".parse().unwrap()))
 }
 
 proptest! {
@@ -97,7 +97,7 @@ fn a_review_with_no_commit_id_is_an_error_not_unapproved() {
 
 #[test]
 fn a_review_with_no_user_is_an_error_not_an_older_approval() {
-    let text = r#"[{"user": {"login": "me"}, "state": "APPROVED", "commit_id": "abc"},
-        {"state": "CHANGES_REQUESTED", "commit_id": "abc"}]"#;
+    let text = r#"[{"user": {"login": "me"}, "state": "APPROVED", "commit_id": "abcdef0"},
+        {"state": "CHANGES_REQUESTED", "commit_id": "abcdef0"}]"#;
     assert_eq!(approved(text), None);
 }

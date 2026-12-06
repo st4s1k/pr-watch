@@ -164,7 +164,7 @@ fn rebase_now_asking_about_a_pr_on_a_merged_branch_writes_no_base() {
 fn rebase_now_on_a_pr_whose_parent_squash_merged_moves_only_its_own_commits() {
     let mut world = conflicted_on_main("squashed-press");
     let mut mocks = Mocks::default();
-    mocks.rebases_and_lands(Some("parent"), "#166 merged; rebased on main");
+    mocks.rebases_and_lands(Some("aaaa166"), "#166 merged; rebased on main");
     mocks.squash_merged();
     mocks.git.expect_count().returning(|_, _, _| Ok(1));
 
@@ -261,11 +261,11 @@ fn a_rebase_stopped_in_the_folder_is_run_again_by_the_press_never_read_as_unsave
     mocks
         .git
         .expect_is_ancestor()
-        .returning(|_, old, new| old == "parent" && new == "old");
+        .returning(|_, old, new| old == "aaaa166" && new == "old");
     mocks
         .git
         .expect_merge_base()
-        .returning(|_, _, _| Ok("parent".into()));
+        .returning(|_, _, _| Ok("aaaa166".into()));
     mocks
         .git
         .expect_rebase_onto()

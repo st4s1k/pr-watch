@@ -3,6 +3,7 @@ use std::process::ExitCode;
 use serde_json::{Map, Value};
 
 use crate::a2ui::Fault;
+use crate::commitsha::BadCommitSha;
 use crate::prkey::NotAKey;
 use crate::reponame::BadRepoName;
 use crate::reporef::BadRepoRef;
@@ -157,6 +158,12 @@ impl From<BadRepoRef> for Failure {
 
 impl From<BadRepoSlug> for Failure {
     fn from(bad: BadRepoSlug) -> Failure {
+        refused(bad.to_string())
+    }
+}
+
+impl From<BadCommitSha> for Failure {
+    fn from(bad: BadCommitSha) -> Failure {
         refused(bad.to_string())
     }
 }

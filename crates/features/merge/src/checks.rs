@@ -1,6 +1,7 @@
 use prw_core::branches::Branches;
 use prw_core::check::Round;
 use prw_core::cli::provider::Provider;
+use prw_core::commitsha::CommitSha;
 use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::notifier::Notifier;
@@ -114,7 +115,10 @@ impl<'a> Checks<'a> {
             }) else {
                 continue;
             };
-            let runs = match self.reads.failed_runs(&repo, &picture.head) {
+            let Ok(head) = picture.head.parse::<CommitSha>() else {
+                continue;
+            };
+            let runs = match self.reads.failed_runs(&repo, &head) {
                 Ok(runs) => runs,
                 Err(why) => {
                     log::action(&format!("{key}: its failed runs were not listed: {why}"));

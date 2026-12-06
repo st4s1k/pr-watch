@@ -74,7 +74,10 @@ impl WorldOf<'_> {
                 .exists()
                 .then(|| self.git.head(&folder).ok())
                 .flatten(),
-            unsaved: self.checkouts.leftovers(self.pr, &head).len(),
+            unsaved: self
+                .checkouts
+                .leftovers(self.pr, head.parse().ok().as_ref())
+                .len(),
         }
     }
 }

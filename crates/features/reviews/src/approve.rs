@@ -54,13 +54,14 @@ impl<'a> Approve<'a> {
         if let Some(refused) = Self::refusal(ctx, &key, head) {
             return said(409, false, refused);
         }
-        let refused = match self.writes {
-            Ok(writes) => writes
-                .approve(&repo, number, head)
+        let refused = match (self.writes, head.parse()) {
+            (Ok(writes), Ok(head)) => writes
+                .approve(&repo, number, &head)
                 .landed()
                 .err()
                 .map(|why| why.to_string()),
-            Err(missing) => Some(missing.to_string()),
+            (Ok(_), Err(why)) => Some(why.to_string()),
+            (Err(missing), _) => Some(missing.to_string()),
         };
         if let Some(line) = refused {
             return said(

@@ -2,6 +2,7 @@ use std::path::Path;
 
 use serde_json::Value;
 
+use crate::commitsha::CommitSha;
 use crate::gh::Failed;
 use crate::github::Wrote;
 use crate::prkey::PrNumber;
@@ -25,12 +26,12 @@ pub trait Branches: Send + Sync {
         repo: &Repo,
         branch: &str,
         default: &str,
-    ) -> Result<Option<(PrNumber, String)>, GithubError>;
+    ) -> Result<Option<(PrNumber, CommitSha)>, GithubError>;
     fn merged_into(
         &self,
         repo: &Repo,
         default: &str,
-    ) -> Result<Vec<(PrNumber, String)>, GithubError>;
+    ) -> Result<Vec<(PrNumber, CommitSha)>, GithubError>;
     fn code_holds(&self, repo: &Repo, name: &str) -> Result<bool, GithubError>;
     fn clone_repo(&self, repo: &Repo, target: &str) -> Result<(), Failed>;
     fn release_list(&self, host: &str, repo: &RepoSlug) -> Result<String, GithubError>;

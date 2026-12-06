@@ -1,13 +1,14 @@
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
+use crate::commitsha::CommitSha;
 use crate::GithubError as Error;
 
 #[derive(Debug, PartialEq, Eq, Deserialize)]
 pub struct Facts {
     #[serde(rename = "state", deserialize_with = "Facts::open")]
     pub open: bool,
-    pub head: String,
+    pub head: CommitSha,
     pub author: String,
     pub base: String,
     pub default_branch: String,
@@ -116,7 +117,7 @@ pub(super) struct Review {
     user: Option<Login>,
     state: ReviewState,
     #[serde(deserialize_with = "Option::deserialize")]
-    commit_id: Option<String>,
+    commit_id: Option<CommitSha>,
 }
 
 impl Review {
@@ -127,7 +128,7 @@ impl Review {
         })
     }
 
-    pub(super) fn approved_at(reviews: &[Review], me: &str, head: &str) -> bool {
+    pub(super) fn approved_at(reviews: &[Review], me: &str, head: &CommitSha) -> bool {
         let mine = reviews.iter().rev().find(|one| {
             one.user
                 .as_ref()
@@ -135,7 +136,7 @@ impl Review {
                 && one.state != ReviewState::Pending
         });
         mine.is_some_and(|one| {
-            one.state == ReviewState::Approved && one.commit_id.as_deref() == Some(head)
+            one.state == ReviewState::Approved && one.commit_id.as_ref() == Some(head)
         })
     }
 }

@@ -237,7 +237,7 @@ fn open_reading(
     harness.get_by_label("Settings").click();
     harness.run_steps(4);
     harness
-        .get_by_role_and_label(egui::Role::Button, "Keys")
+        .get_by_role_and_label(egui::Role::Button, "Shortcuts")
         .click();
     harness.run_steps(3);
     Opened {

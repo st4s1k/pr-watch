@@ -304,8 +304,8 @@ for a second one without the app's menu-bar icon, login item and Quit. The dashb
   A repo you watch already is greyed. Cancel, Escape or a click outside closes it. The Repos list shows the repos you
   watch, a repo you add at once. Its dot is green when it reads well, amber before its first read and red when the read
   failed (hover says why).
-- The gear in the top bar opens **Settings**, with **GitHub**, **Jira**, **AI provider** and **Keys** on the left. A field saves when you press Enter or leave it. Tickets stay hidden until Jira is signed in.
-- **Settings › Keys** lists every action with its key. Click a key to record a new one. Press it with Cmd, Ctrl or Alt held,
+- The gear in the top bar opens **Settings**, with **GitHub**, **Jira**, **AI provider** and **Shortcuts** on the left. A field saves when you press Enter or leave it. Tickets stay hidden until Jira is signed in.
+- **Settings › Shortcuts** lists every action with its key. Click a key to record a new one. Press it with Cmd, Ctrl or Alt held,
   or press Escape to stop. A key another action holds asks before it moves. **Reset** puts a default back, and **Reset all to
   default** puts them all back. `prw` keeps the changed keys, so they come back after a restart.
 - The **Welcome** window opens at start while PR Watch lacks git, the GitHub CLI, GitHub's sign-in, a watched
@@ -322,7 +322,7 @@ for a second one without the app's menu-bar icon, login item and Quit. The dashb
   everything, **Cmd+Shift+F** on PRs and tickets only, and **Cmd+F** on what the pane you used last holds (PRs in My PRs,
   settings in Settings, else everything). Up and Down move the pick, and Enter or a click runs the action, opens the
   Settings section, shows the PR in the Detail pane, or shows the ticket's row in **My tickets**. Escape closes it. The
-  three keys can be changed in **Settings › Keys**.
+  three keys can be changed in **Settings › Shortcuts**.
 - **My tickets** on the left bar, or **View › Show My tickets**, opens the **My tickets** view. It is there only while
   Jira is signed in. When Jira is signed out, the window goes back to My PRs. It shows your tickets sprint by sprint, as the dashboard does. A sprint has a
   heading, then a fold for each status. Future sprints and Backlog are folds too. Press a fold to open or close it; a new

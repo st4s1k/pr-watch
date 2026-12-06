@@ -33,6 +33,8 @@ mod chipage;
 mod claimedcard;
 mod controls;
 #[cfg(feature = "dev")]
+mod devchat;
+#[cfg(feature = "dev")]
 mod devpanes;
 #[cfg(target_os = "macos")]
 mod dock;

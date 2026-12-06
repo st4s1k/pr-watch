@@ -30,6 +30,8 @@ pub enum ChatGo {
     Terminal(Watch),
     Draft(DraftGo),
     Files,
+    #[cfg(feature = "dev")]
+    DevChat,
 }
 
 pub struct ChatPane<'a> {
@@ -77,9 +79,15 @@ impl ChatPane<'_> {
                 ui.label(RichText::new("No chat is open.").color(t.text));
                 ui.label(RichText::new("A card's Chat button opens its chat here.").color(t.muted));
                 ui.add_space(theme::SMALL_GAP);
-                if ui.button("New chat").clicked() {
-                    go = Some(ChatGo::Add);
-                }
+                ui.horizontal(|ui| {
+                    if ui.button("New chat").clicked() {
+                        go = Some(ChatGo::Add);
+                    }
+                    #[cfg(feature = "dev")]
+                    if ui.button("Dev chat").clicked() {
+                        go = Some(ChatGo::DevChat);
+                    }
+                });
             });
         go
     }

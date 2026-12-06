@@ -5,6 +5,8 @@ pub enum MenuAction {
     Settings,
     ResetLayout,
     Show(Pane),
+    #[cfg(feature = "dev")]
+    DevChat,
     Welcome,
 }
 
@@ -14,6 +16,8 @@ impl MenuAction {
             MenuAction::Settings => "app:settings",
             MenuAction::ResetLayout => "view:reset-layout",
             MenuAction::Show(pane) => Self::pane_id(pane),
+            #[cfg(feature = "dev")]
+            MenuAction::DevChat => "view:dev-chat",
             MenuAction::Welcome => "help:welcome",
         }
     }
@@ -22,6 +26,8 @@ impl MenuAction {
         match id {
             "app:settings" => Some(MenuAction::Settings),
             "view:reset-layout" => Some(MenuAction::ResetLayout),
+            #[cfg(feature = "dev")]
+            "view:dev-chat" => Some(MenuAction::DevChat),
             "help:welcome" => Some(MenuAction::Welcome),
             other => Pane::ALL
                 .iter()

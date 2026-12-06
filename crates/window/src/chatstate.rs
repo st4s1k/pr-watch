@@ -73,6 +73,23 @@ impl ChatUse {
         }
     }
 
+    #[cfg(feature = "dev")]
+    pub fn dev_chat(checkout: Option<&std::path::Path>) -> ChatUse {
+        let args = match checkout {
+            Some(dir) => json!({"folder": dir, "name": prw_dev::devchat::TITLE}),
+            None => json!({"name": prw_dev::devchat::TITLE}),
+        };
+        ChatUse {
+            args,
+            title: prw_dev::devchat::TITLE.into(),
+        }
+    }
+
+    #[cfg(feature = "dev")]
+    pub fn is_dev_chat(&self) -> bool {
+        self.args["name"].as_str() == Some(prw_dev::devchat::TITLE)
+    }
+
     pub fn is_card(&self) -> bool {
         self.args["key"].is_string() || self.args["pr"].is_string()
     }
@@ -267,8 +284,16 @@ impl ChatState {
 
     fn cleared(&mut self, prw: &dyn Prw, id: &str) {
         self.forget_thread();
+        #[cfg(feature = "dev")]
+        let using = self
+            .using
+            .take()
+            .filter(ChatUse::is_dev_chat)
+            .unwrap_or_else(ChatUse::clean);
+        #[cfg(not(feature = "dev"))]
+        let using = ChatUse::clean();
         *self = ChatState {
-            using: Some(ChatUse::clean()),
+            using: Some(using),
             id: Some(id.to_string()),
             input: std::mem::take(&mut self.input),
             pressing: std::mem::take(&mut self.pressing),

@@ -1,15 +1,15 @@
-use crate::list::{Control, Listed};
-use crate::scene::{Expect, Scene};
-use crate::scenes_bars::BarScenes;
-use crate::scenes_chat::ChatScenes;
-use crate::scenes_mine::MineScenes;
-use crate::scenes_panel::PanelScenes;
-use crate::scenes_panes::PaneScenes;
-use crate::scenes_prs::PrScenes;
-use crate::scenes_reviews::ReviewScenes;
-use crate::scenes_settings::SettingsScenes;
-use crate::scenes_tickets::TicketScenes;
-use crate::scenes_tools::ToolScenes;
+use super::list::{Control, Listed};
+use super::scene::{Expect, Scene};
+use super::scenes_bars::BarScenes;
+use super::scenes_chat::ChatScenes;
+use super::scenes_mine::MineScenes;
+use super::scenes_panel::PanelScenes;
+use super::scenes_panes::PaneScenes;
+use super::scenes_prs::PrScenes;
+use super::scenes_reviews::ReviewScenes;
+use super::scenes_settings::SettingsScenes;
+use super::scenes_tickets::TicketScenes;
+use super::scenes_tools::ToolScenes;
 
 pub struct Scenes {
     all: Vec<Scene>,

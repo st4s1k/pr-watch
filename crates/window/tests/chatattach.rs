@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 
 use common::watching::{fix_clock, fresh, Seen, Watching, CHAT_WORLD};
 use eframe::egui;

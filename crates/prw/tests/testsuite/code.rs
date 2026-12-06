@@ -1514,8 +1514,183 @@ mod nothing_real {
 }
 
 mod one_program {
+    use super::code_shape::root;
+    use std::path::{Path, PathBuf};
 
-    use std::path::Path;
+    fn crate_dirs(dir: &Path, found: &mut Vec<PathBuf>) {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.filter_map(std::result::Result::ok) {
+            let path = entry.path();
+            if !path.is_dir() {
+                continue;
+            }
+            if path.join("Cargo.toml").is_file() {
+                found.push(path);
+            } else {
+                crate_dirs(&path, found);
+            }
+        }
+    }
+
+    fn top_level_rs(tests: &Path) -> Vec<String> {
+        let mut names: Vec<String> = std::fs::read_dir(tests)
+            .unwrap()
+            .filter_map(std::result::Result::ok)
+            .filter(|e| e.path().is_file())
+            .filter_map(|e| e.file_name().into_string().ok())
+            .filter_map(|n| n.strip_suffix(".rs").map(String::from))
+            .collect();
+        names.sort();
+        names
+    }
+
+    fn test_entries(toml: &str) -> Vec<(String, String)> {
+        let mut entries = Vec::new();
+        let mut in_test = false;
+        let mut name = String::new();
+        let mut path = String::new();
+        for raw in toml.lines() {
+            let line = raw.trim();
+            if line == "[[test]]" {
+                if in_test {
+                    let resolved = if path.is_empty() {
+                        format!("tests/{name}.rs")
+                    } else {
+                        path.clone()
+                    };
+                    entries.push((name.clone(), resolved));
+                }
+                in_test = true;
+                name.clear();
+                path.clear();
+                continue;
+            }
+            if line.starts_with('[') {
+                if in_test {
+                    let resolved = if path.is_empty() {
+                        format!("tests/{name}.rs")
+                    } else {
+                        path.clone()
+                    };
+                    entries.push((name.clone(), resolved));
+                    in_test = false;
+                }
+                continue;
+            }
+            if !in_test {
+                continue;
+            }
+            if let Some((key, val)) = line.split_once('=') {
+                let value = val.trim().trim_matches('"').to_string();
+                match key.trim() {
+                    "name" => name = value,
+                    "path" => path = value,
+                    _ => {}
+                }
+            }
+        }
+        if in_test {
+            let resolved = if path.is_empty() {
+                format!("tests/{name}.rs")
+            } else {
+                path
+            };
+            entries.push((name, resolved));
+        }
+        entries
+    }
+
+    #[test]
+    fn every_app_crate_builds_its_integration_tests_as_one_program() {
+        let repo = root();
+        let crates_root = repo.join("crates");
+        let mut dirs = Vec::new();
+        crate_dirs(&crates_root, &mut dirs);
+        dirs.sort();
+
+        let mut problems = Vec::new();
+        for crate_dir in dirs {
+            let tests_dir = crate_dir.join("tests");
+            if !tests_dir.is_dir() {
+                continue;
+            }
+            let rel = crate_dir
+                .strip_prefix(&repo)
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/");
+            let stems = top_level_rs(&tests_dir);
+            if rel == "crates/prw" || rel == "crates/core" {
+                if !stems.is_empty() {
+                    problems.push(format!("{rel}/tests has top-level files: {stems:?}"));
+                }
+                continue;
+            }
+            let toml = std::fs::read_to_string(crate_dir.join("Cargo.toml")).unwrap();
+            if !toml.lines().any(|line| line.trim() == "autotests = false") {
+                problems.push(format!("{rel}/Cargo.toml is missing `autotests = false`"));
+            }
+            let entries = test_entries(&toml);
+            if entries.is_empty() {
+                problems.push(format!("{rel}/Cargo.toml has no `[[test]]` entry"));
+            }
+            let mut entry_stems = Vec::new();
+            let mut declared_mods = String::new();
+            for (_, entry_path) in &entries {
+                let valid = entry_path == "tests/all.rs"
+                    || (entry_path.starts_with("tests/all_")
+                        && Path::new(entry_path).extension().is_some_and(|e| e == "rs"));
+                if !valid {
+                    problems.push(format!(
+                        "{rel}/Cargo.toml `[[test]]` path `{entry_path}` is not `tests/all.rs` or `tests/all_*.rs`"
+                    ));
+                    continue;
+                }
+                let full = crate_dir.join(entry_path);
+                if let Some(stem) = full.file_stem().and_then(|s| s.to_str()) {
+                    entry_stems.push(stem.to_string());
+                }
+                match std::fs::read_to_string(&full) {
+                    Ok(text) => {
+                        declared_mods.push_str(&text);
+                        declared_mods.push('\n');
+                    }
+                    Err(err) => {
+                        problems.push(format!("{rel}/{entry_path} could not be read: {err}"));
+                    }
+                }
+            }
+            for stem in stems {
+                if entry_stems.contains(&stem) {
+                    continue;
+                }
+                if !declared_mods.contains(&format!("mod {stem};")) {
+                    problems.push(format!(
+                        "{rel}/tests/{stem}.rs is missing `mod {stem};` in its `all` entry"
+                    ));
+                }
+            }
+        }
+
+        let ui_all =
+            std::fs::read_to_string(repo.join("crates/ui/tests/all.rs")).unwrap_or_default();
+        if !ui_all.contains("mod rules;") {
+            problems.push("crates/ui/tests/all.rs is missing `mod rules;`".to_string());
+        }
+        let ui_rules =
+            std::fs::read_to_string(repo.join("crates/ui/tests/rules.rs")).unwrap_or_default();
+        if !ui_rules.contains("#[test]") {
+            problems.push("crates/ui/tests/rules.rs has no `#[test]`".to_string());
+        }
+
+        assert!(
+            problems.is_empty(),
+            "integration tests must build as one program per crate:\n{}",
+            problems.join("\n")
+        );
+    }
 
     #[test]
     fn no_other_top_level_test_file_beside_the_testsuite_folder() {

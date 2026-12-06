@@ -1,5 +1,5 @@
+use super::scene::{Scene, Target};
 use crate::common::fixed::Fixed;
-use crate::scene::{Scene, Target};
 use prw_window::panel::PanelAnswer;
 
 const WORLD: &str = include_str!("../worlds/panel.json");
@@ -9,7 +9,7 @@ pub struct PanelScenes;
 
 impl PanelScenes {
     fn world(body: &str) -> Fixed {
-        let mut fixed = crate::worlds::Worlds::prs();
+        let mut fixed = super::worlds::Worlds::prs();
         fixed.panel = Some(PanelAnswer::parse(body).expect("valid panel world fixture"));
         fixed
     }

@@ -1,5 +1,4 @@
-#![allow(clippy::disallowed_methods)]
-mod common;
+use crate::common;
 
 use common::fixed::*;
 use eframe::egui::os::OperatingSystem;

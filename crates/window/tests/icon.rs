@@ -1,4 +1,3 @@
-#![allow(clippy::disallowed_methods)]
 use image::codecs::ico::IcoDecoder;
 use image::{ImageDecoder, ImageFormat};
 use prw_window::icon::AppIcon;

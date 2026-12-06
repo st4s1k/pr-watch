@@ -1,0 +1,94 @@
+#![allow(clippy::disallowed_methods)]
+#[path = "profile/allocs.rs"]
+mod allocs;
+#[path = "profile/clock.rs"]
+mod clock;
+mod common;
+#[path = "profile/long.rs"]
+mod long;
+#[cfg(feature = "dev")]
+#[path = "profile/measured.rs"]
+mod measured;
+#[path = "common/panelled.rs"]
+mod panelled;
+#[path = "profile/screen.rs"]
+mod screen;
+
+mod activity;
+mod addrepo;
+mod appearance;
+mod budget;
+mod cardpresses;
+mod chat;
+mod chatattach;
+mod chatbox;
+mod chatdraft;
+mod chatentries;
+mod chatnohead;
+mod chatpictures;
+mod chattabs;
+mod chattext;
+mod chatwidgets;
+mod chipage;
+mod controls;
+#[cfg(target_os = "macos")]
+mod dock;
+mod draftbody;
+mod drawlag;
+mod errors;
+mod fields;
+mod folds;
+mod frame;
+mod icon;
+mod iconbar;
+mod keys;
+mod logdays;
+mod logs;
+mod look;
+mod menubar;
+mod merged;
+mod minepictures;
+mod minepress;
+mod myprs;
+mod mytickets;
+mod pending;
+#[cfg(feature = "dev")]
+mod profile;
+mod questions;
+mod queue;
+mod rebaseask;
+mod rebasenow;
+mod recent;
+mod reviewgo;
+mod reviews;
+mod reviewsdid;
+mod rulelists;
+mod rulestable;
+mod said;
+mod screenglyphs;
+mod search;
+mod sessions;
+mod settings;
+mod settingsrepos;
+mod settingstools;
+mod settingsuninstall;
+mod sheets;
+mod shell;
+mod slottitle;
+mod stages;
+mod ticketactions;
+mod ticketasks;
+mod ticketdetail;
+mod topbar;
+mod tray;
+mod traypictures;
+#[cfg(feature = "dev")]
+mod uikit;
+mod updatecheck;
+mod updateline;
+mod usage;
+mod waitform;
+mod wake;
+mod welcome;
+#[cfg(feature = "dev")]
+mod windowhosts;

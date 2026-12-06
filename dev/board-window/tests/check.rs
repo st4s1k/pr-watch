@@ -37,7 +37,12 @@ echo "cargo $*" >> "$CALLS"
 [ -d "$HOME/.cargo/prw-test.lock" ] && echo held >> "$CALLS.slot"
 if [ -n "${FAIL_RULES:-}" ]; then
   case "$*" in
-    *"-p prw-ui --test rules"*) echo "rules failed"; exit 1 ;;
+    *"-p prw-ui --test all --no-tests=fail -E test(/^rules::/)"*) echo "rules failed"; exit 1 ;;
+  esac
+fi
+if [ -n "${ZERO_RULES:-}" ]; then
+  case "$*" in
+    *"-p prw-ui --test all --no-tests=fail -E test(/^rules::/)"*) echo "no tests to run"; exit 4 ;;
   esac
 fi
 if [ -n "${FAIL_TICKETBOARD:-}" ]; then
@@ -506,13 +511,22 @@ fn a_commit_that_changes_the_windows_code_runs_the_code_shape_and_rules_tests() 
     assert_eq!(r.code, Some(0), "{}", r.out);
     let shape = format!("cargo nextest run --manifest-path {}/../Cargo.toml -p prw --test testsuite -E test(each_crate_holds_its_baseline) | test(no_file_holds_a_comment)", m.root.display());
     let rules = format!(
-        "cargo nextest run --manifest-path {}/../Cargo.toml -p prw-ui --test rules",
+        "cargo nextest run --manifest-path {}/../Cargo.toml -p prw-ui --test all --no-tests=fail -E test(/^rules::/)",
         m.root.display()
     );
     assert!(r.calls.contains(&shape), "{:?}", r.calls);
     assert!(r.calls.contains(&rules), "{:?}", r.calls);
 
     let bad = m.run(&["--no-update", "window"], &[("FAIL_RULES", "1")]);
+    assert_eq!(bad.code, Some(1), "{}", bad.out);
+    assert!(bad.out.contains("FAIL  window\n"), "{}", bad.out);
+}
+
+#[test]
+fn a_rules_guard_with_zero_tests_fails_the_window_check() {
+    let m = made("zero-rules");
+    committed(&m, "dev/board-window/src/x.rs");
+    let bad = m.run(&["--no-update", "window"], &[("ZERO_RULES", "1")]);
     assert_eq!(bad.code, Some(1), "{}", bad.out);
     assert!(bad.out.contains("FAIL  window\n"), "{}", bad.out);
 }
@@ -550,7 +564,7 @@ fn a_commit_that_changes_only_scripts_does_not() {
         r.calls
     );
     assert!(
-        !r.calls.iter().any(|call| call.contains("--test rules")),
+        !r.calls.iter().any(|call| call.contains("test(/^rules::/)")),
         "{:?}",
         r.calls
     );

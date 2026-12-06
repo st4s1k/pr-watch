@@ -1,5 +1,4 @@
-#[path = "common/panelled.rs"]
-mod panelled;
+use crate::panelled;
 
 use egui_kittest::{kittest::Queryable, Harness};
 use panelled::Panelled;

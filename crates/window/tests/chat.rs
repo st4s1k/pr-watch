@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 
 use common::watching::{window, window_sized, Seen, Watching, CHAT_WORLD};
 use eframe::egui;

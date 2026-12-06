@@ -1,5 +1,5 @@
+use super::framed::{Act, Anchor, Cut, Stage};
 use crate::common::fixed::{RUNNING_WORLD, WORLD};
-use crate::framed::{Act, Anchor, Cut, Stage};
 use prw_window::pane::Pane;
 
 const ROTATE: &str = "Rotate the keys of the upload client";

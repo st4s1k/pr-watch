@@ -21,10 +21,10 @@ crates/
   testkit/       the tests' kit: the sandbox and the fakes (gh, claude, agy, tmux, launchctl, Jira); depends on no prw crate
   ui/            prw-ui: the shared egui toolkit (one theme, the dense row, the shared parts, tables, Usage drawing,
                  the UI kit catalog in kit.rs and kitparts/, and the other parts every window draws); it knows
-                 nothing of PR Watch's state and depends on egui, egui_extras and egui_plot only
+                 nothing of PR Watch's state and depends on egui, egui_extras and egui_plot only; its tests (tests/all.rs) are one program
   window/        prw-window: the egui window (`prw window`), on prw-ui; it reads state through
                  `prw serve` (`/api/my-prs` for My PRs), keeps the layout of its panes and folds, and draws the app icon
-                 from assets/icon.svg and assets/icon-template.svg
+                 from assets/icon.svg and assets/icon-template.svg; its tests (tests/all.rs) are one program
 skills-prw/      the skills PR Watch ships, in prw's words
 plugins/         a local Claude Code plugin; never shipped
 bin/             build-app.sh (the app and its DMG) and release.sh (the release cut)

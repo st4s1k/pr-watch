@@ -1,5 +1,5 @@
-use crate::scene::{Scene, Target};
-use crate::worlds::Worlds;
+use super::scene::{Scene, Target};
+use super::worlds::Worlds;
 use eframe::egui::Role;
 use prw_window::pane::Pane;
 

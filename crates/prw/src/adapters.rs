@@ -9,7 +9,7 @@ use prw_core::clocks::Clock;
 use prw_core::git::Git;
 use prw_core::gitcli::GitCli;
 use prw_core::github::GhCli;
-use prw_core::jira::{Fail, Jira};
+use prw_core::jira::{Fail, Jira, RestBoard};
 use prw_core::jirarest::JiraRest;
 use prw_core::notifier::Notifier;
 use prw_core::notify::HostNotifier;
@@ -19,6 +19,7 @@ use prw_core::prwrites::PrWrites;
 use prw_core::session::sessionhost::SessionHost;
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
+use prw_core::ticketboard::TicketBoard;
 use prw_core::{GitError, GithubError};
 use prw_serve::ServeParts;
 
@@ -38,6 +39,7 @@ pub struct Adapters {
     claude: ClaudeCli,
     notifier: Arc<HostNotifier>,
     clock: Arc<SystemClock>,
+    board: RestBoard,
 }
 
 impl Adapters {
@@ -59,6 +61,7 @@ impl Adapters {
             claude: ClaudeCli,
             notifier: Arc::new(HostNotifier),
             clock: Arc::new(SystemClock),
+            board: RestBoard::new(state_dir),
         }
     }
 
@@ -142,6 +145,10 @@ impl Adapters {
         Jira::open(&self.state_dir)
     }
 
+    pub fn board(&self) -> &dyn TicketBoard {
+        &self.board
+    }
+
     pub fn rebases<'a>(
         &'a self,
         jira: Option<&'a dyn JiraRest>,
@@ -221,6 +228,10 @@ impl ServeParts for Adapters {
 
     fn notifier(&self) -> &dyn Notifier {
         Adapters::notifier(self)
+    }
+
+    fn board(&self) -> &dyn TicketBoard {
+        Adapters::board(self)
     }
 
     fn jira(&self) -> Result<Box<dyn JiraRest>, Fail> {

@@ -14,13 +14,18 @@ use crate::jirarest::JiraRest;
 use crate::statedir::StateDir;
 
 pub mod adf;
+pub mod metadata;
+pub mod restboard;
+pub mod ticket;
 mod worklog;
 
-pub use worklog::{Worklog, Wrote};
+pub use restboard::RestBoard;
+pub use worklog::{Worklog, WorklogEntry, Wrote};
 
 const TIMEOUT: Duration = Duration::from_secs(20);
 const LONG: Duration = Duration::from_secs(60);
 
+#[derive(Clone)]
 pub struct Login {
     pub email: String,
     pub token: String,
@@ -69,7 +74,7 @@ pub fn save(email: &str, token: &str) -> io::Result<PathBuf> {
     Ok(file)
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Fail {
     NoLogin(String),
     Refused(String),
@@ -134,7 +139,7 @@ impl Jira {
         !Self::site_of(state_dir).is_empty() && saved().is_none()
     }
 
-    pub fn open(state_dir: &StateDir) -> Result<Jira, Fail> {
+    pub(super) fn credentials(state_dir: &StateDir) -> Result<(String, Login), Fail> {
         let site = Self::site_of(state_dir);
         if site.is_empty() {
             return Err(Fail::NoLogin(
@@ -143,19 +148,31 @@ impl Jira {
         }
         let login =
             saved().ok_or_else(|| Fail::NoLogin(format!("no Jira login saved: {LOGIN_HINT}")))?;
-        Self::with(&site, login)
+        Ok((site, login))
     }
 
-    pub fn with(site: &str, login: Login) -> Result<Jira, Fail> {
-        let site = site.trim().trim_end_matches('/').to_string();
-        let http = Client::builder()
+    pub(super) fn client() -> Result<Client, Fail> {
+        Client::builder()
             .timeout(LONG)
             .build()
             .map_err(|why| Fail::Failed {
                 status: None,
                 line: format!("the Jira client did not start: {why}"),
-            })?;
-        Ok(Jira { site, login, http })
+            })
+    }
+
+    pub(super) fn with_client(site: &str, login: Login, http: Client) -> Self {
+        let site = site.trim().trim_end_matches('/').to_string();
+        Self { site, login, http }
+    }
+
+    pub fn open(state_dir: &StateDir) -> Result<Jira, Fail> {
+        let (site, login) = Self::credentials(state_dir)?;
+        Self::with(&site, login)
+    }
+
+    pub fn with(site: &str, login: Login) -> Result<Jira, Fail> {
+        Ok(Self::with_client(site, login, Self::client()?))
     }
 
     pub fn site(&self) -> &str {

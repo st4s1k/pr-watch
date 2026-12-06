@@ -24,3 +24,4 @@ pub use frame::PROTOCOL;
 pub use hosterror::HostError;
 pub use kind::Kind;
 pub use starterror::StartError;
+pub use termscreen::TermScreen;

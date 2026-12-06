@@ -65,7 +65,7 @@ impl Provider for Agy {
     }
 
     fn sign_in_command(&self) -> &'static [&'static str] {
-        &["agy"]
+        &["agy", "acp", "--login"]
     }
 
     fn login_status(&self, state: &StateDir) -> LoginStatus {

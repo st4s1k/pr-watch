@@ -46,8 +46,7 @@ fn finding(id: &str, severity: &str, more: Value) -> Value {
 
 fn told_session() -> Value {
     json!({"state": "telling", "name": "API-12-orders", "session": "s1", "number": 12,
-        "told": {"status": "delivered", "at": "2026-11-02T09:55:00Z"},
-        "claimed": {"by": "session", "at": "2026-11-02T09:50:00Z"}})
+        "told": {"status": "delivered", "at": "2026-11-02T09:55:00Z"}})
 }
 
 #[test]
@@ -106,10 +105,6 @@ fn a_finding_told_to_a_session_names_it_and_a_finding_nobody_has_is_yours() {
         (&json!("told"), &json!("API-12"), &json!("s1"))
     );
     assert_eq!(told["told"], true);
-    assert!(owner["title"]
-        .as_str()
-        .unwrap()
-        .contains("claimed #12 at 09:50"));
     assert_eq!(owner["ask"]["id"], "orders#12 f1");
     assert_eq!(owner["ask"]["head"], "A short title · limits.rs:25");
 
@@ -288,4 +283,127 @@ fn a_ready_pr_has_no_rows() {
     assert_eq!(drawn["told"], false);
     let unchecked = json!({"repo": "orders", "number": 12});
     assert_eq!(fold(&unchecked), json!(null), "no ready check, no fold");
+}
+
+#[test]
+fn claimed_pr_names_session_and_hides_acts() {
+    let claim = json!({
+        "key": "API-12",
+        "name": "ORD-034-orders",
+        "line": "Claimed by ORD-034-orders · idle since 01:22",
+        "closed": "claimed by ORD-034-orders",
+        "hover": "Claimed by ORD-034-orders. Claim hands it to PR Watch."
+    });
+    let findings = json!([finding("f1", "major", json!({}))]);
+    let items = json!([
+        point(1, "findings", "1 finding · you", "you"),
+        point(6, "failing", "test failed · you", "you"),
+        point(6, "conflict", "Conflicts with main · you", "you"),
+        point(9, "change", "1 change handed · you", "you"),
+    ]);
+    let mut pr = card(
+        findings,
+        items,
+        json!({
+            "ci": {"state": "red", "failing": [{"name": "test", "required": true, "run": true}]},
+            "behindMain": {"main": "3 commits", "behind": 3, "conflicts": true, "onMain": true},
+            "handed": [{"id": "h1", "what": "Rename it", "by": "ORD-034-orders", "at": "2026-11-02T09:30:00Z"}],
+            "thread": {"tell": told_session()},
+            "ticketClaim": claim,
+        }),
+    );
+    let now = clock::parse(NOW).unwrap();
+    let answer =
+        json!({"background": {"active": true}, "autoRebase": {"on": false, "running": []}});
+
+    let drawn = fold(&pr);
+    for row in drawn["rows"].as_array().unwrap() {
+        assert_eq!(
+            row["owner"],
+            json!({"kind": "plain", "name": "ORD-034-orders", "said": "ORD-034-orders"})
+        );
+    }
+
+    let opened = crate::mineopens::opened(drawn, &pr, &answer, now);
+    let rows = opened["rows"].as_array().unwrap();
+    let by_kind = |kind: &str| {
+        rows.iter()
+            .find(|r| r["kind"] == kind)
+            .unwrap_or_else(|| panic!("missing {kind}"))
+    };
+    assert_eq!(by_kind("finding")["opens"]["send"], false);
+    assert_eq!(by_kind("check")["opens"]["rerun"]["state"], "");
+    assert_eq!(by_kind("conflict")["opens"]["now"], Value::Null);
+    assert_eq!(by_kind("conflict")["opens"]["solve"], Value::Null);
+    assert_eq!(by_kind("change")["opens"]["markDone"], false);
+
+    assert_eq!(
+        crate::minebehind::BehindBody::all_behind(&[&pr], &answer),
+        Vec::<String>::new()
+    );
+
+    let go = crate::minego::MineGo::json(&pr, &answer, now);
+    assert_eq!(go["words"], "Review now");
+    assert_eq!(go["off"], true);
+    assert_eq!(
+        go["tip"],
+        "Claimed by ORD-034-orders. Claim hands it to PR Watch."
+    );
+
+    pr["background"] = json!({"phase": "reviewing"});
+    assert_eq!(crate::minego::MineGo::json(&pr, &answer, now), Value::Null);
+
+    pr.as_object_mut().unwrap().remove("ticketClaim");
+    pr.as_object_mut().unwrap().remove("background");
+    let plain_go = crate::minego::MineGo::json(&pr, &answer, now);
+    assert_eq!(plain_go["off"], false);
+    assert_eq!(
+        crate::minebehind::BehindBody::all_behind(&[&pr], &answer),
+        vec!["orders#12"]
+    );
+}
+
+#[test]
+fn claimed_behind_main_row_omits_rebase_act_from_title() {
+    let claim = json!({
+        "key": "API-12",
+        "name": "ORD-034-orders",
+        "line": "Claimed by ORD-034-orders · idle since 01:22",
+        "closed": "claimed by ORD-034-orders",
+        "hover": "Claimed by ORD-034-orders. Claim hands it to PR Watch."
+    });
+    let items = json!([{
+        "point": 6,
+        "kind": "behind",
+        "say": "Behind main · you",
+        "owner": "you",
+        "act": "Rebase now"
+    }]);
+    let mut pr = card(
+        json!([]),
+        items,
+        json!({
+            "behindMain": {"main": "3 commits", "behind": 3, "conflicts": false, "onMain": true},
+            "ticketClaim": claim,
+        }),
+    );
+
+    let drawn = fold(&pr);
+    let behind_row = drawn["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["kind"] == "behind")
+        .unwrap();
+    assert_eq!(behind_row["title"], "Behind main");
+
+    pr.as_object_mut().unwrap().remove("ticketClaim");
+    let plain = fold(&pr);
+    let plain_row = plain["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["kind"] == "behind")
+        .unwrap();
+    assert_eq!(plain_row["title"], "Behind main: Rebase now");
 }

@@ -1,0 +1,242 @@
+{
+  "band": {
+    "count": 2,
+    "counts": [
+      { "count": 1, "word": "need you", "strong": true },
+      { "count": 1, "word": "clean", "strong": false }
+    ],
+    "cards": [
+      {
+        "key": "api#221",
+        "repo": "api",
+        "number": 221,
+        "title": "Retry upload on timeout",
+        "url": "https://github.example/acme/api/pull/221",
+        "lines": 142,
+        "draft": false,
+        "colour": "amber",
+        "word": "2 findings",
+        "icon": null,
+        "tip": "",
+        "mark": "you",
+        "calls": 2,
+        "age": "1 h",
+        "old": false,
+        "fact": {
+          "text": "",
+          "link": null,
+          "linkName": null,
+          "ready": "not",
+          "left": 5,
+          "checks": false,
+          "quiet": null
+        },
+        "autoFix": true,
+        "autoPush": false,
+        "ticket": "API-12",
+        "ticketClaim": {
+          "key": "API-12",
+          "name": "ORD-034-orders",
+          "line": "Claimed by ORD-034-orders · idle since 01:22",
+          "closed": "claimed by ORD-034-orders",
+          "hover": "Claimed by ORD-034-orders. Claim hands it to PR Watch."
+        },
+        "go": {
+          "do": "review-mine",
+          "words": "Review now",
+          "tip": "Claimed by ORD-034-orders. Claim hands it to PR Watch.",
+          "off": true
+        },
+        "sendAll": true,
+        "tell": {
+          "name": "ORD-034-orders",
+          "session": "s12",
+          "moves": [{ "do": "stop", "words": "Stop telling", "tip": "" }],
+          "leftovers": []
+        },
+        "waitTicket": "API-12",
+        "ticketStop": { "key": "API-12", "version": "1.0" },
+        "did": {
+          "title": "Review at 11:15",
+          "head": "abc1234",
+          "startedAt": "2026-11-23T11:14:00Z",
+          "endedAt": "2026-11-23T11:15:00Z",
+          "outcome": "2 findings",
+          "tone": "amber",
+          "findings": 2,
+          "kind": "full",
+          "steps": [],
+          "did": []
+        },
+        "steps": [
+          { "name": "Review", "state": "done", "word": "done", "fact": "11:15 · 2 found" },
+          { "name": "Fix", "state": "you", "word": "yours", "fact": "0 of 2 · yours" },
+          { "name": "Push", "state": "you", "word": "yours", "fact": "yours to push" },
+          { "name": "Merge", "state": "wait", "word": "ahead", "fact": "after the push" }
+        ],
+        "fold": {
+          "line": { "state": "not", "left": 5, "checks": false },
+          "open": true,
+          "rows": [
+            {
+              "id": "f1",
+              "kind": "finding",
+              "mark": "act",
+              "severity": "critical",
+              "title": "Retry cap is never enforced on 504",
+              "body": true,
+              "open": true,
+              "part": "row f1",
+              "owner": { "kind": "plain", "name": "ORD-034-orders", "said": "ORD-034-orders" },
+              "opens": {
+                "kind": "finding",
+                "id": "f1",
+                "problem": "The upload loop retries forever when the gateway answers 504.",
+                "place": { "text": "src/upload.rs:42", "url": "https://github.example/acme/api/pull/221#L42" },
+                "send": false,
+                "mark": { "choices": "[{\"value\":\"\",\"label\":\"Open\"}]", "label": "Open", "value": "" },
+                "fix": { "text": "Stop retrying after MAX_RETRIES attempts and surface the timeout." }
+              }
+            },
+            {
+              "id": "check:test",
+              "kind": "check",
+              "mark": "act",
+              "title": "test",
+              "body": true,
+              "open": false,
+              "part": "row check:test",
+              "owner": { "kind": "plain", "name": "ORD-034-orders", "said": "ORD-034-orders" },
+              "opens": {
+                "kind": "check",
+                "name": "test",
+                "required": true,
+                "url": "https://github.example/runs/1",
+                "at": "11:02",
+                "rerun": { "state": "", "started": "" }
+              }
+            },
+            {
+              "id": "behind-1",
+              "kind": "behind",
+              "mark": "act",
+              "title": "Behind main",
+              "body": true,
+              "open": false,
+              "part": "row behind-1",
+              "owner": { "kind": "plain", "name": "ORD-034-orders", "said": "ORD-034-orders" },
+              "opens": {
+                "kind": "behind",
+                "what": "Behind main",
+                "tail": ": 3 commits of main are not in this branch.",
+                "quiet": false,
+                "solve": null,
+                "now": null
+              }
+            },
+            {
+              "id": "h1",
+              "kind": "change",
+              "mark": "act",
+              "title": "Use the new name",
+              "body": true,
+              "open": false,
+              "part": "row h1",
+              "owner": { "kind": "plain", "name": "ORD-034-orders", "said": "ORD-034-orders" },
+              "opens": {
+                "kind": "change",
+                "id": "h1",
+                "markDone": false,
+                "said": "Use the new name",
+                "by": "ORD-034-orders",
+                "at": "11:05"
+              }
+            },
+            {
+              "id": "t1",
+              "kind": "comment",
+              "mark": "act",
+              "title": "Lena: run it in the transaction",
+              "body": true,
+              "open": false,
+              "part": "row t1",
+              "owner": { "kind": "plain", "name": "ORD-034-orders", "said": "ORD-034-orders" },
+              "opens": {
+                "kind": "comment",
+                "id": "PRRT_1",
+                "place": { "text": "src/upload.rs:42", "url": "https://github.example/acme/api/pull/221#discussion_r1" },
+                "mark": { "choices": "[{\"value\":\"\",\"label\":\"Open\"}]", "label": "Open", "value": "" },
+                "draft": {
+                  "head": "reply to post",
+                  "text": "Good catch: the save is inside the transaction now.",
+                  "post": { "thread": "PRRT_1", "title": "Posts this reply" }
+                }
+              }
+            },
+            {
+              "id": "wait-1",
+              "kind": "wait",
+              "mark": "wait",
+              "title": "Waits for Lena",
+              "body": true,
+              "open": false,
+              "part": "row wait-1",
+              "owner": { "kind": "plain", "name": "ORD-034-orders", "said": "ORD-034-orders" },
+              "opens": {
+                "kind": "wait",
+                "key": "api#221",
+                "after": { "pr": "api #220" },
+                "mark": {
+                  "yours": false,
+                  "ticket": "API-12",
+                  "who": "Lena",
+                  "what": "which markets count as void?",
+                  "link": null,
+                  "by": "API-12 and the PRs on it · set by you, 11:40"
+                }
+              }
+            }
+          ],
+          "green": "Criteria, questions: clear",
+          "heads": [],
+          "soft": null
+        },
+        "plan": [
+          {
+            "text": "A event with ce_type `upload-retry.v1` caps retries at 3",
+            "pieces": [
+              { "kind": "text", "text": "A event with ce_type " },
+              { "kind": "code", "text": "upload-retry.v1" },
+              { "kind": "text", "text": " caps retries at 3" }
+            ],
+            "status": "done"
+          }
+        ]
+      },
+      {
+        "key": "api#219",
+        "repo": "api",
+        "number": 219,
+        "title": "Cache the price list",
+        "url": "https://github.example/acme/api/pull/219",
+        "lines": 52,
+        "draft": false,
+        "colour": "green",
+        "word": "Nothing found",
+        "icon": null,
+        "tip": "",
+        "mark": "idle",
+        "calls": 0,
+        "age": "4 h",
+        "old": false,
+        "autoFix": false,
+        "autoPush": false,
+        "ticket": "API-15"
+      }
+    ]
+  },
+  "cover": null,
+  "watched": [
+    {"name": "api", "repo": "acme/api", "autoReview": true, "waiting": false, "error": ""}
+  ]
+}

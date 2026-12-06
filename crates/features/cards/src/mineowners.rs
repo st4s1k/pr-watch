@@ -1,7 +1,7 @@
 use serde_json::{json, Value};
 
 use crate::mineentry::{list, minutes_since, said, short, span, text, truthy, Entry};
-use crate::mineitems::{js_string, Item, MineItems};
+use crate::mineitems::{Item, MineItems};
 
 const URGENT: [&str; 9] = [
     "stuck",
@@ -380,10 +380,6 @@ impl<'a> Groups<'a> {
 
     fn told_facts(&self, tell: &Value, timed: bool) -> Vec<String> {
         let mut facts = Vec::new();
-        let states = ["telling", "not mine", "no messaging"];
-        if states.contains(&text(&tell["state"])) && truthy(&tell["name"]) {
-            facts.push(self.how(tell));
-        }
         if !list(&tell["leftovers"]).is_empty() {
             facts.push("Unsaved changes left from an earlier session".to_string());
         }
@@ -395,15 +391,6 @@ impl<'a> Groups<'a> {
             facts.push(text(&tell["told"]["notice"]).to_string());
         }
         facts.into_iter().filter(|fact| !fact.is_empty()).collect()
-    }
-
-    fn how(&self, tell: &Value) -> String {
-        let at = self.when(&tell["claimed"]["at"]);
-        match text(&tell["claimed"]["by"]) {
-            "session" => format!("claimed #{} at {at}", js_string(&tell["number"])),
-            "card" => format!("given #{} at {at}", js_string(&tell["number"])),
-            _ => "picked by PR Watch".to_string(),
-        }
     }
 
     fn live_words(&self, line: &Value) -> String {

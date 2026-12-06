@@ -168,11 +168,11 @@ impl<'a> MineFold<'a> {
         match named || !found.is_empty() {
             true => found,
             false if kind == "calls" => vec![self.call_row(point)],
-            false => vec![Self::ready_row(point)],
+            false => vec![self.ready_row(point)],
         }
     }
 
-    fn ready_row(point: &Value) -> Line {
+    fn ready_row(&self, point: &Value) -> Line {
         let kind = text(&point["kind"]);
         let fixed = kind == "fixed";
         let owner = if fixed {
@@ -192,8 +192,9 @@ impl<'a> MineFold<'a> {
         let waiting = WAITING.contains(&kind);
         let act = text(&point["act"]);
         let pressed = truthy(&point["again"]);
+        let claimed = truthy(&self.pr["ticketClaim"]);
         let title = match (
-            text(&point["owner"]) == "you" && !act.is_empty() && !pressed,
+            !claimed && text(&point["owner"]) == "you" && !act.is_empty() && !pressed,
             SAID.contains(&kind),
         ) {
             (true, false) => format!("{words}: {act}"),
@@ -380,6 +381,10 @@ impl<'a> MineFold<'a> {
         let item = &line.item;
         if item.soft {
             return json!({"kind": "soft"});
+        }
+        if truthy(&self.pr["ticketClaim"]) {
+            let name = text(&self.pr["ticketClaim"]["name"]);
+            return json!({"kind": "plain", "name": name, "said": name});
         }
         let group = line.group.map(|at| &groups[at]);
         let tell = &self.pr["thread"]["tell"];

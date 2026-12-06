@@ -84,6 +84,12 @@ impl Detail<'_> {
                     .show(ui, |ui| {
                         Self::head(ui, card, outs.pending);
                         ui.add_space(theme::SECTION_GAP);
+                        if let Some(claim) =
+                            card.ticket_claim.as_ref().filter(|c| !c.line.is_empty())
+                        {
+                            ui.add(selectable(RichText::new(&claim.line).color(t.muted)));
+                            ui.add_space(theme::ROW_GAP);
+                        }
                         if let Some(pressed) = CardBar::show(ui, card, &mut outs) {
                             action = Some(pressed);
                         }
@@ -348,7 +354,11 @@ impl Detail<'_> {
             _ => t.muted,
         };
         let mut right = rect.right() - theme::PAD;
-        let offer = OwnerOffer::of(card, &row.owner);
+        let offer = card
+            .ticket_claim
+            .is_none()
+            .then(|| OwnerOffer::of(card, &row.owner))
+            .flatten();
         let offer_width = offer.as_ref().map(|offer| {
             ui.painter()
                 .layout_no_wrap(

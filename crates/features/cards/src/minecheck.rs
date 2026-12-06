@@ -49,6 +49,9 @@ impl<'a> CheckBody<'a> {
     }
 
     fn rerun(&self, check: &Value) -> Value {
+        if truthy(&self.pr["ticketClaim"]) {
+            return json!({"state": "", "started": ""});
+        }
         let running = Self::rerunning(check);
         if running && check["rerun"]["by"] == "you" {
             let started = said(&check["rerun"]["at"], self.now);

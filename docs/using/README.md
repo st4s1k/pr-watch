@@ -103,8 +103,7 @@ tab. It needs the Jira login of Settings, **Jira**; without it the tab says *"Co
 tickets."* The check after each read looks for branches with the tickets' keys. `prw claims` lists every claim, who holds it, since when and whether that session still runs. `prw claim-ticket <KEY>`
 says you are on a ticket, for any tool. PR Watch's own session on it then stops before its next
 step, and PR Watch starts no rebase, conflict, fix or check session on the ticket's PRs (a story's claim covers its
-subtasks'); `unclaim-ticket <KEY>` lets it go. On a PR a session of yours holds, a conflict with main is told to that session once; it rebases and runs `prw fixes-staged`, and PR Watch pushes with a lease. A fall Behind main is told to it once in each stay: it rebases and pushes. A claimed row on My tickets names who holds it, such as *"Claimed by ORD-034-orders · idle"*, *"· working"* or *"· not running"*; a claim by a tool names the tool, and one by a terminal says *"Claimed by a terminal"*. A claim made in your own Claude session names that session. The row has **Give back** (not a claim made by `prw yield`): with a PR
-of yours on the ticket it goes to PR open and PR Watch looks after the PR again; with none, PR Watch plans it again. A teammate's PR or a branch on origin still refuses.
+subtasks'); `unclaim-ticket <KEY>` lets it go. On a PR a session of yours holds, a conflict with main is told to that session once; it rebases and runs `prw fixes-staged`, and PR Watch pushes with a lease. A fall Behind main is told to it once in each stay: it rebases and pushes. A claimed row on My tickets names who holds it, such as *"Claimed by ORD-034-orders · idle"*, *"· working"* or *"· not running"*; a claim by a tool names the tool, and one by a terminal says *"Claimed by a terminal"*. A claim made in your own Claude session names that session. The row has a red **Claim** button unless `prw yield` made the claim. **Claim** asks first, naming the session, its state, and its open PRs. When you confirm, PR Watch ends that session's hold at once. If a session runs, it gets one message, keeps running, and sees `"is taken"` on PR commands. With an open PR, PR Watch looks after it again; with none, PR Watch plans the ticket again. A teammate's PR or a branch on origin still refuses. On **My PRs**, a PR on a claimed ticket shows `"claimed by <session>"` on its row. Opening that card shows who holds it above the bar. Its switches and **Review now** stay grey, its fold hides acts, and red **Claim** sits at the right. Private reviews on new pushes still run and tell that session. A claim on a PR alone keeps the normal card.
 
 **Ask**, the chat icon in the top bar or the Ask action of the search, opens a clean chat with its box ready. A
 clean chat with nothing said yet, also a tab after **Clear**, shows five questions that send themselves: **Stand-up**,
@@ -336,12 +335,12 @@ for a second one without the app's menu-bar icon, login item and Quit. The dashb
   **Stop**, which asks first. A started story's card holds only its **Stop**: the subtask being worked shows its steps in its own row. The
   story's **Stop** ends the subtask that runs and drops the ones waiting, so none starts.
   A row's buttons stand at the right of its first line. One is a green box at most: **Start**, **Resume**, **Move** or
-  **Write the note**. The rest are blue words, such as **Give back**, **Start in my session** and **Not now**. **Start**
+  **Write the note**. The rest are blue words, such as **Start in my session** and **Not now**, plus red **Claim**. **Start**
   first asks how far PR Watch goes: **Build it, then I decide**, or **Fully automatic**, where its PRs get Auto-fix and
   Auto-push from their first push. An opened ticket shows its buttons at its foot, beside **Stop**, under a **Fully
   automatic** switch that sets the same for the ticket's PRs. **Open terminal** stands beside **Stop** while PR Watch's session
   runs on the ticket, and on the row while your own session runs. It shows the session's screen in the **Sessions** pane.
-  A press shows its word at once, dim, until the answer comes. The word is *Starting…*, *Resuming…*, *Giving back…*,
+  A press shows its word at once, dim, until the answer comes. The word is *Starting…*, *Resuming…*, *Claiming…*,
   *Moving…*, *Building…*, *Sending…* or *Stopping…*. A press that PR Watch refuses puts the button back and says why
   beside it and in the status bar.
 - **PR reviews** on the left bar, or **View › Show PR reviews**, opens the view. It lists the open PRs of

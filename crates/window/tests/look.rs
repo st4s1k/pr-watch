@@ -143,6 +143,22 @@ fn my_prs_story_folded_picture() {
 }
 
 #[test]
+fn claimed_card_picture() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let claimed = MyPrs::parse(include_str!("worlds/my-prs-claimed.json"))
+        .expect("valid claimed my-prs fixture");
+    render_window(
+        "look-claimed-card.json",
+        claimed,
+        true,
+        Path::new(&folder),
+        "claimed-card.png",
+    );
+}
+
+#[test]
 fn add_repo_picture() {
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {
         return;

@@ -577,3 +577,50 @@ fn main_wins_over_the_branch() {
     let p = read_tip(&t, LIST, &tip, false);
     assert_eq!(p.list[0].commit, on[..7]);
 }
+
+#[test]
+fn a_new_plan_with_more_parts_names_the_part_that_builds() {
+    let t = Tools::new("new-plan-parts");
+    let title = "The oak table";
+    let names = [
+        "legs", "top", "drawer", "doors", "shelf", "varnish", "handles",
+    ];
+    for (n, name) in (1_i64..).zip(names) {
+        commit_at(
+            &t,
+            &ago(80 - n * 5),
+            &format!("{title}, part {n}: {name}"),
+            &[(&format!("p{n}.txt"), name)],
+        );
+    }
+    on_main(&t);
+    let md = "Built in 7 parts: (1) legs; (2) top; (3) drawer; (4) doors; (5) shelf; (6) varnish; (7) handles.\n";
+    let plans = t.path().join("state/plans");
+    std::fs::create_dir_all(&plans).unwrap();
+    let mut plan = String::new();
+    for (i, name) in names.iter().enumerate() {
+        let _ = writeln!(plan, "## Part {} (S): {name}", i + 1);
+    }
+    plan.push_str("## Part 8 (M): felt pads\n");
+    std::fs::write(plans.join("tools-the-oak-table.md"), plan).unwrap();
+    let p = read(&t, md, title);
+    assert_eq!(p.words(false).0, "Part 8 of 8");
+    assert_eq!(p.list.len(), 8);
+    assert_eq!(p.list[7].mark, PartMark::Hand);
+    assert_eq!(p.list[7].words, "felt pads");
+    assert_eq!(p.list[7].size, "M");
+}
+
+#[test]
+fn a_first_plan_still_names_its_part_and_total() {
+    let (t, shas) = branch_world("first-plan-parts");
+    let plans = t.path().join("state/plans");
+    std::fs::create_dir_all(&plans).unwrap();
+    std::fs::write(
+        plans.join("tools-the-oak-table.md"),
+        "## Part 1 (S): legs\n## Part 2 (S): top\n## Part 3 (M): drawer\n## Part 4 (S): doors\n## Part 5 (S): shelf\n",
+    )
+    .unwrap();
+    let p = read_tip(&t, LIST, &shas[2], true);
+    assert_eq!(p.words(false).0, "Part 3 of 5");
+}

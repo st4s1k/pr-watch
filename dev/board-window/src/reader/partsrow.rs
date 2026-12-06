@@ -216,10 +216,10 @@ fn is_head(said: &str, head: &str) -> bool {
         .is_some_and(|rest| rest.chars().next().is_none_or(|c| !c.is_alphanumeric()))
 }
 
-fn sizes(kept: &mut Kept, plans: &Path, lane: &str, title: &str) -> HashMap<u32, String> {
+fn plan_parts(kept: &mut Kept, plans: &Path, lane: &str, title: &str) -> Vec<parts::PlanPart> {
     let file = plans.join(format!("{lane}-{}.md", slug_of(title)));
     kept.read(&file)
-        .map_or_else(HashMap::new, |text| parts::plan_sizes(&text))
+        .map_or_else(Vec::new, |text| parts::plan_parts(&text))
 }
 
 fn goal(
@@ -259,6 +259,21 @@ pub fn read(
 ) -> Option<PartsRow> {
     let parts = parts_of(md)?;
     let mut list = parts::lines_of(md);
+    let planned = plan_parts(kept, at.plans, at.lane, title);
+    for p in &planned {
+        if !list.iter().any(|l| l.n == p.n) {
+            list.push(PartLine {
+                n: p.n,
+                mark: PartMark::ToCome,
+                when: String::new(),
+                commit: String::new(),
+                words: p.words.clone(),
+                size: p.size.clone(),
+                at: 0,
+            });
+        }
+    }
+    list.sort_by_key(|l| l.n);
     if !since.is_empty() {
         for line in list.iter_mut().filter(|l| l.mark == PartMark::ToCome) {
             line.mark = PartMark::Hand;
@@ -316,9 +331,13 @@ pub fn read(
         Err(err) => (Some(err.to_string()), None),
     };
     let last_push = last_push.map(|(time, sha)| (hm(time), sha));
-    let sizes = sizes(kept, at.plans, at.lane, title);
+    let sizes: HashMap<u32, &str> = planned
+        .iter()
+        .filter(|p| !p.size.is_empty())
+        .map(|p| (p.n, p.size.as_str()))
+        .collect();
     for line in &mut list {
-        line.size = sizes.get(&line.n).cloned().unwrap_or_default();
+        line.size = sizes.get(&line.n).copied().unwrap_or_default().to_string();
     }
     let old = after.is_none() && list.iter().any(|l| l.mark == PartMark::Done);
     let goal = if since.is_empty() {
@@ -347,10 +366,15 @@ pub fn read(
         open.next_back().unwrap_or(0)
     };
     let part = first.unwrap_or_else(|| parts.hand_n());
+    let plan_total = planned.iter().map(|p| p.n).max();
+    let total = match (parts.total, plan_total) {
+        (Some(a), Some(b)) => Some(a.max(b)),
+        (a, b) => a.or(b),
+    };
     Some(PartsRow {
         part,
         last,
-        total: parts.total,
+        total,
         pushes,
         last_push,
         id: id.to_string(),

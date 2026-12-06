@@ -1,7 +1,7 @@
 use prw_core::config::Settings;
-use prw_core::jirarest::JiraRest;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
+use prw_core::ticketboard::TicketBoard;
 use prw_core::{clock, keep};
 use serde_json::{json, Value};
 
@@ -13,7 +13,7 @@ const KEY: &str = "tickets-statuses";
 
 pub struct Statuses<'a> {
     pub state_dir: &'a StateDir,
-    pub jira: Option<&'a dyn JiraRest>,
+    pub board: Option<&'a dyn TicketBoard>,
 }
 
 fn projects(read: &Value) -> Vec<String> {
@@ -61,7 +61,7 @@ impl Statuses<'_> {
             return was;
         }
         let nothing = json!({"names": [], "projects": projects, "at": 0});
-        let Some(jira) = self.jira else {
+        let Some(board) = self.board else {
             return if same { was } else { nothing };
         };
         if projects.is_empty() {
@@ -71,25 +71,20 @@ impl Statuses<'_> {
         let mut ids = serde_json::Map::new();
         let mut cats = serde_json::Map::new();
         for project in &projects {
-            match jira.get(&format!("/rest/api/3/project/{project}/statuses")) {
+            match board.project_statuses(project) {
                 Ok(listed) => {
-                    for status in listed
-                        .as_array()
-                        .into_iter()
-                        .flatten()
-                        .flat_map(|kind| kind["statuses"].as_array().into_iter().flatten())
-                    {
-                        let Some(name) = status["name"].as_str() else {
+                    for status in listed {
+                        if status.name.is_empty() {
                             continue;
-                        };
-                        if let Some(id) = status["id"].as_str() {
-                            ids.insert(id.to_string(), json!(name));
                         }
-                        if let Some(key) = status["statusCategory"]["key"].as_str() {
-                            cats.insert(name.to_string(), json!(key));
+                        if !status.id.is_empty() {
+                            ids.insert(status.id, json!(status.name));
                         }
-                        if !names.iter().any(|seen| seen == name) {
-                            names.push(name.to_string());
+                        if !status.category.is_empty() {
+                            cats.insert(status.name.clone(), json!(status.category));
+                        }
+                        if !names.iter().any(|seen| seen == &status.name) {
+                            names.push(status.name);
                         }
                     }
                 }

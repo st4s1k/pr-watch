@@ -1,7 +1,6 @@
 use prw_core::claudelink::ClaudeLink;
 use prw_core::config::Settings;
 use prw_core::door::{self, Moved};
-use prw_core::jirarest::JiraRest;
 use prw_core::log;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
@@ -9,6 +8,7 @@ use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
+use prw_core::ticketboard::TicketBoard;
 use prw_pr::reread::{Found, Reread as Said};
 use prw_sessions::judge::{Judge, KeyLook};
 use std::fmt::Write as _;
@@ -23,7 +23,7 @@ pub(crate) struct Reread<'a> {
     pub programs: &'a dyn Programs,
     pub claude: &'a dyn ClaudeLink,
     pub notifier: &'a dyn Notifier,
-    pub jira: Option<&'a dyn JiraRest>,
+    pub jira: Option<&'a dyn TicketBoard>,
     pub now: i64,
 }
 

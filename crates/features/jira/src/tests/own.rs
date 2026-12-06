@@ -1,4 +1,5 @@
 use super::*;
+use prw_core::jira::ticket::{Comment, Person};
 use prw_core::statedir::StateDir;
 use prw_core::store;
 use serde_json::json;
@@ -17,6 +18,18 @@ fn conn(name: &str) -> Connection {
     store::open(&StateDir::new(&dir).db()).unwrap()
 }
 
+fn by(who: &str, body: Value, id: &str) -> Comment {
+    Comment {
+        id: id.into(),
+        author: Person {
+            account_id: who.into(),
+            ..Person::default()
+        },
+        body,
+        ..Comment::default()
+    }
+}
+
 #[test]
 fn a_status_comment_of_yours_and_a_recorded_id_are_own_and_nothing_else_is() {
     let conn = conn("rule");
@@ -24,7 +37,6 @@ fn a_status_comment_of_yours_and_a_recorded_id_are_own_and_nothing_else_is() {
         .note_put(OWN, "PRJ-1 77", "1")
         .unwrap();
     let own = OwnComments::of(&conn, "me-id");
-    let by = |who: &str, body: Value, id: &str| json!({"id": id, "author": {"accountId": who}, "body": body});
     assert!(
         own.is_own(&by("me-id", status_body(), "1")),
         "your status comment"
@@ -47,12 +59,12 @@ fn a_status_comment_of_yours_and_a_recorded_id_are_own_and_nothing_else_is() {
 fn a_plain_text_status_and_no_account_are_read_right() {
     let conn = conn("plain");
     let nobody = OwnComments::of(&conn, "");
-    let text = json!({"id": "1", "author": {"accountId": ""}, "body": "Status: done"});
+    let text = by("", json!("Status: done"), "1");
     assert!(
         !nobody.is_own(&text),
         "with no account of yours no status comment is yours"
     );
     let me = OwnComments::of(&conn, "me-id");
-    let text = json!({"id": "1", "author": {"accountId": "me-id"}, "body": " status: done"});
+    let text = by("me-id", json!(" status: done"), "1");
     assert!(me.is_own(&text));
 }

@@ -1,5 +1,6 @@
-use prw_core::jirarest::JiraRest;
+use prw_core::jira::ticket::Comment;
 use prw_core::store::Connection;
+use prw_core::ticketboard::TicketBoard;
 use serde_json::{json, Value};
 
 use crate::read;
@@ -9,7 +10,7 @@ const CANT: &str = "Can't read Jira comments";
 
 pub struct Comments<'a> {
     pub key: &'a str,
-    pub jira: Option<&'a dyn JiraRest>,
+    pub board: Option<&'a dyn TicketBoard>,
 }
 
 impl Comments<'_> {
@@ -43,18 +44,19 @@ impl Comments<'_> {
                 json!({"ok": false, "message": "That is not a Jira key."}),
             );
         }
-        let Some(jira) = self.jira else {
+        let Some(board) = self.board else {
             return (
                 200,
                 json!({"ok": false, "message": format!("{CANT}: no Jira login")}),
             );
         };
         let mut rows: Vec<Value> = Vec::new();
+        let site = board.site();
         for one in self.keys_of(&Read::kept(conn)) {
-            match prw_jira::Issue::of(jira, &one).comments() {
+            match board.comments(&one) {
                 Ok(found) => {
                     for comment in found {
-                        rows.push(Self::row(&jira.site(), &one, &comment));
+                        rows.push(Self::row(&site, &one, &comment));
                     }
                 }
                 Err(fail) => {
@@ -69,13 +71,22 @@ impl Comments<'_> {
         (200, json!({"ok": true, "rows": rows}))
     }
 
-    fn row(site: &str, key: &str, comment: &Value) -> Value {
-        let id = comment["id"].as_str().unwrap_or("");
-        let mut row = json!({"key": key, "id": id,
-            "who": comment["author"]["displayName"].as_str().unwrap_or("Someone"),
-            "full": comment["created"].as_str().unwrap_or(""), "ago": "", "body": comment["body"],
-            "url": format!("{site}/browse/{key}?focusedCommentId={id}")});
-        if let Some(parent) = prw_jira::parent_of(comment) {
+    fn row(site: &str, key: &str, comment: &Comment) -> Value {
+        let who = if comment.author.display_name.is_empty() {
+            "Someone"
+        } else {
+            &comment.author.display_name
+        };
+        let mut row = json!({
+            "key": key,
+            "id": comment.id,
+            "who": who,
+            "full": comment.created,
+            "ago": "",
+            "body": comment.body,
+            "url": format!("{site}/browse/{key}?focusedCommentId={}", comment.id)
+        });
+        if let Some(parent) = &comment.parent_id {
             row["parent"] = json!(parent);
         }
         row

@@ -147,9 +147,9 @@ impl TicketRoutes {
                     now: clock::now(),
                 };
                 if at_once {
-                    check.read_now(conn, jira.as_deref());
+                    check.read_now(conn, shared.parts.board(), jira.as_deref());
                 } else {
-                    check.opened(conn, jira.as_deref());
+                    check.opened(conn, shared.parts.board(), jira.as_deref());
                 }
             });
         }
@@ -164,11 +164,11 @@ impl TicketRoutes {
     }
 
     fn moves(shared: &Shared, fresh: bool) -> Value {
-        let jira = shared.parts.jira().ok();
+        let board = shared.parts.board();
         shared.with_db(|conn| {
             prw_tickets::Statuses {
                 state_dir: &shared.state_dir,
-                jira: jira.as_deref(),
+                board: board.signed_in().then_some(board),
             }
             .shown(conn, fresh)
         })
@@ -199,10 +199,10 @@ impl TicketRoutes {
         app.0
             .work(move |shared| match shared.reader() {
                 Ok(conn) => {
-                    let jira = shared.parts.jira().ok();
+                    let board = shared.parts.board();
                     prw_tickets::Comments {
                         key: &key,
-                        jira: jira.as_deref(),
+                        board: board.signed_in().then_some(board),
                     }
                     .listed(&conn)
                 }
@@ -230,7 +230,13 @@ impl TicketRoutes {
                         reg: &shared.registry,
                         now: clock::now(),
                     }
-                    .run(conn, jira.as_deref(), button, &request["version"])
+                    .run(
+                        conn,
+                        shared.parts.board(),
+                        jira.as_deref(),
+                        button,
+                        &request["version"],
+                    )
                 });
                 let mut said = json!({"ok": outcome.is_ok(), "answer": Self::tab(shared, None)});
                 let line = outcome

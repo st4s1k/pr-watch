@@ -1,93 +1,88 @@
 use crate::Error;
-use prw_core::jirarest::JiraRest;
+use prw_core::jira::metadata::{FieldSpec, LinkTypeSpec};
+use prw_core::jira::ticket::Ticket;
+use prw_core::ticketboard::{TicketBoard, TicketScope};
 use serde_json::{json, Map, Value};
 
-const ISSUE: &str = "/rest/api/3/issue";
 const AUTO: [&str; 5] = ["project", "issuetype", "summary", "description", "reporter"];
 
 pub struct Plan<'a> {
-    rest: &'a dyn JiraRest,
+    board: &'a dyn TicketBoard,
 }
 
 impl<'a> Plan<'a> {
-    pub fn new(rest: &'a dyn JiraRest) -> Self {
-        Self { rest }
+    pub fn new(board: &'a dyn TicketBoard) -> Self {
+        Self { board }
     }
 
     pub fn createmeta(
         &self,
         project: &str,
         type_name: &str,
-    ) -> Result<(String, Vec<Value>), Error> {
-        let types = self
-            .rest
-            .get(&format!("{ISSUE}/createmeta/{project}/issuetypes"))?;
-        let list = types["issueTypes"].as_array().cloned().unwrap_or_default();
+    ) -> Result<(String, Vec<FieldSpec>), Error> {
+        let list = self.board.issue_types(project)?;
         let found = list
             .iter()
-            .find(|one| {
-                one["name"]
-                    .as_str()
-                    .is_some_and(|name| name.eq_ignore_ascii_case(type_name))
-            })
+            .find(|one| one.name.eq_ignore_ascii_case(type_name))
             .or_else(|| {
                 ["subtask", "sub-task"]
                     .contains(&type_name.to_lowercase().as_str())
-                    .then(|| list.iter().find(|one| one["subtask"] == true))
+                    .then(|| list.iter().find(|one| one.subtask))
                     .flatten()
             })
             .ok_or_else(|| {
-                let names: Vec<&str> = list.iter().filter_map(|one| one["name"].as_str()).collect();
+                let names: Vec<&str> = list.iter().map(|one| one.name.as_str()).collect();
                 Error::NoTicketType {
                     project: project.to_string(),
                     type_name: type_name.to_string(),
                     has: names.join(", "),
                 }
             })?;
-        let id = found["id"].as_str().unwrap_or("").to_string();
-        let meta = self.rest.get(&format!(
-            "{ISSUE}/createmeta/{project}/issuetypes/{id}?maxResults=200"
-        ))?;
-        Ok((id, meta["fields"].as_array().cloned().unwrap_or_default()))
+        let id = found.id.clone();
+        let meta = self.board.create_fields(project, &id)?;
+        Ok((id, meta))
     }
 
-    pub fn sibling(&self, key: &str) -> Result<Value, Error> {
+    pub fn sibling(&self, key: &str) -> Result<Option<Ticket>, Error> {
         if key.is_empty() {
-            return Ok(json!({}));
+            return Ok(None);
         }
-        Ok(self.rest.get(&format!("{ISSUE}/{key}"))?["fields"].clone())
+        Ok(Some(self.board.read_ticket(key, TicketScope::Full)?))
     }
 
-    fn custom(schema: &Value, value: &str, words: &str) -> Result<Value, Error> {
+    fn custom(field: &FieldSpec, value: &str, words: &str) -> Result<Value, Error> {
         let parts: Vec<&str> = value
             .split(',')
             .map(str::trim)
             .filter(|one| !one.is_empty())
             .collect();
-        match schema["type"].as_str().unwrap_or("") {
-            "array" => Ok(
-                if ["option", "component", "version"]
-                    .contains(&schema["items"].as_str().unwrap_or(""))
-                {
-                    json!(parts.iter().map(|id| json!({"id": id})).collect::<Vec<_>>())
-                } else {
-                    json!(parts)
-                },
-            ),
-            "number" => value
+        if field.schema_type == "array" {
+            let option_items = matches!(
+                field.items_type.as_str(),
+                "option" | "component" | "version"
+            );
+            Ok(if option_items {
+                json!(parts.iter().map(|id| json!({"id": id})).collect::<Vec<_>>())
+            } else {
+                json!(parts)
+            })
+        } else if field.schema_type == "number" {
+            value
                 .parse::<f64>()
                 .map(|n| json!(n))
-                .map_err(|_| Error::NotANumber(value.to_string())),
-            "user" => Ok(json!({"accountId": value})),
-            _ => Ok(prw_jira::create_value(
-                schema,
+                .map_err(|_| Error::NotANumber(value.to_string()))
+        } else if field.schema_type == "user" {
+            Ok(json!({"accountId": value}))
+        } else {
+            Ok(prw_jira::create_value_for(
+                field,
                 &json!({"id": value, "value": words, "name": words}),
             )
-            .unwrap_or_else(|| json!(value))),
+            .unwrap_or_else(|| json!(value)))
         }
     }
 
-    fn own(draft: &Value, meta: &[Value], me: &str) -> Result<Map<String, Value>, Error> {
+    fn own(draft: &Value, meta: &[FieldSpec], me: &str) -> Result<Map<String, Value>, Error> {
         let given = &draft["fields"];
         let text = |name: &str| given[name].as_str().unwrap_or("");
         let mut fields = Map::new();
@@ -119,9 +114,9 @@ impl<'a> Plan<'a> {
         if !text("sprint").is_empty() {
             let sprint = meta
                 .iter()
-                .find(|one| one["name"] == "Sprint")
+                .find(|one| one.name == "Sprint")
                 .ok_or(Error::NoSprintField)?;
-            let id = sprint["fieldId"].as_str().unwrap_or("");
+            let id = sprint.key.as_str();
             let value = text("sprint");
             fields.insert(
                 id.into(),
@@ -138,12 +133,10 @@ impl<'a> Plan<'a> {
                 continue;
             };
             let words = draft["shown"][id].as_str().unwrap_or(value);
-            let screen = meta.iter().find(|one| one["fieldId"] == id.as_str());
+            let screen = meta.iter().find(|one| one.key == id.as_str());
             fields.insert(
                 id.clone(),
-                screen.map_or(Ok(json!(value)), |one| {
-                    Self::custom(&one["schema"], value, words)
-                })?,
+                screen.map_or(Ok(json!(value)), |one| Self::custom(one, value, words))?,
             );
         }
         Ok(fields)
@@ -152,8 +145,8 @@ impl<'a> Plan<'a> {
     pub fn fields_of(
         draft: &Value,
         type_id: &str,
-        meta: &[Value],
-        like: &Value,
+        meta: &[FieldSpec],
+        like: Option<&Ticket>,
         me: &str,
     ) -> Result<Value, Error> {
         let given = &draft["fields"];
@@ -164,11 +157,15 @@ impl<'a> Plan<'a> {
         let parent = given["parent"]
             .as_str()
             .filter(|parent| !parent.is_empty())
-            .or_else(|| like["parent"]["key"].as_str());
+            .or_else(|| {
+                like.and_then(|ticket| ticket.parent.as_ref())
+                    .map(|parent| parent.key.as_str())
+            });
         if let Some(parent) = parent {
             fields["parent"] = json!({"key": parent});
         }
-        let (copied, _, _) = prw_jira::copy_fields(meta, like);
+        let raw_like = like.map_or(&Value::Null, |ticket| &ticket.raw_fields);
+        let (copied, _, _) = prw_jira::copy_spec_fields(meta, raw_like);
         for (id, value) in copied {
             if id != "labels" {
                 fields[id.as_str()] = value;
@@ -180,30 +177,20 @@ impl<'a> Plan<'a> {
         Ok(fields)
     }
 
-    pub fn missing<'m>(meta: &'m [Value], fields: &Value) -> Vec<&'m Value> {
+    pub fn missing<'m>(meta: &'m [FieldSpec], fields: &Value) -> Vec<&'m FieldSpec> {
         meta.iter()
             .filter(|one| {
-                let id = one["fieldId"].as_str().unwrap_or("");
-                one["required"] == true
-                    && one["hasDefaultValue"] != true
-                    && fields.get(id).is_none()
-                    && !AUTO.contains(&id)
+                let id = one.key.as_str();
+                one.required && !one.has_default && fields.get(id).is_none() && !AUTO.contains(&id)
             })
             .collect()
     }
 
-    pub fn allowed(field: &Value) -> Vec<String> {
-        field["allowedValues"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .map(|value| {
-                ["value", "name", "id"]
-                    .iter()
-                    .find_map(|name| value[*name].as_str())
-                    .unwrap_or("")
-                    .to_string()
-            })
+    pub fn allowed(field: &FieldSpec) -> Vec<String> {
+        field
+            .allowed
+            .iter()
+            .map(|value| value.label.clone())
             .collect()
     }
 
@@ -215,15 +202,18 @@ impl<'a> Plan<'a> {
         }
         let (type_id, meta) = self.createmeta(project, given["type"].as_str().unwrap_or("Task"))?;
         let like = self.sibling(given["like"].as_str().unwrap_or(""))?;
-        let (_, copied, left) = prw_jira::copy_fields(&meta, &like);
+        let raw_like = like
+            .as_ref()
+            .map_or(&Value::Null, |ticket| &ticket.raw_fields);
+        let (_, copied, left) = prw_jira::copy_spec_fields(&meta, raw_like);
         let names: Vec<String> = copied
             .iter()
             .map(|one| one.split('=').next().unwrap_or("").to_string())
             .collect();
-        let fields = Self::fields_of(draft, &type_id, &meta, &like, "me")?;
+        let fields = Self::fields_of(draft, &type_id, &meta, like.as_ref(), "me")?;
         let lacks: Vec<&str> = Self::missing(&meta, &fields)
             .iter()
-            .filter_map(|one| one["name"].as_str())
+            .map(|one| one.name.as_str())
             .collect();
         let mut sends = fields;
         if let Some(all) = sends.as_object_mut() {
@@ -240,21 +230,20 @@ impl<'a> Plan<'a> {
         ))
     }
 
-    pub fn link_id(kinds: &[Value], kind: &str) -> Result<(String, bool), Error> {
+    pub fn link_id(kinds: &[LinkTypeSpec], kind: &str) -> Result<(String, bool), Error> {
         let low = kind.to_lowercase();
-        let lower = |one: &Value, name: &str| one[name].as_str().unwrap_or("").to_lowercase();
         for one in kinds {
-            if low == lower(one, "inward") {
-                return Ok((one["name"].as_str().unwrap_or("").into(), true));
+            if low == one.inward.to_lowercase() {
+                return Ok((one.name.clone(), true));
             }
-            if low == lower(one, "outward") || low == lower(one, "name") {
-                return Ok((one["name"].as_str().unwrap_or("").into(), false));
+            if low == one.outward.to_lowercase() || low == one.name.to_lowercase() {
+                return Ok((one.name.clone(), false));
             }
         }
         let mut names: Vec<&str> = kinds
             .iter()
-            .flat_map(|one| [one["inward"].as_str(), one["outward"].as_str()])
-            .flatten()
+            .flat_map(|one| [one.inward.as_str(), one.outward.as_str()])
+            .filter(|name| !name.is_empty())
             .collect();
         names.sort_unstable();
         names.dedup();
@@ -264,12 +253,7 @@ impl<'a> Plan<'a> {
         })
     }
 
-    pub fn link_types(&self) -> Result<Vec<Value>, Error> {
-        Ok(
-            self.rest.get("/rest/api/3/issueLinkType")?["issueLinkTypes"]
-                .as_array()
-                .cloned()
-                .unwrap_or_default(),
-        )
+    pub fn link_types(&self) -> Result<Vec<LinkTypeSpec>, Error> {
+        Ok(self.board.link_types()?)
     }
 }

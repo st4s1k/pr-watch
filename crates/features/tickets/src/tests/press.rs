@@ -4,6 +4,7 @@ use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
 use prw_core::store;
+use prw_core::ticketboard::MockTicketBoard;
 
 #[test]
 fn each_press_calls_its_own_owner() {
@@ -26,10 +27,12 @@ fn each_press_calls_its_own_owner() {
         reg: &reg,
         now: 1,
     };
+    let mut board = MockTicketBoard::new();
+    board.expect_signed_in().returning(|| false);
     let missing = Fail::NoLogin("none".into());
     let mut said = |button| {
         press
-            .run(&mut conn, Err(&missing), button, &Value::Null)
+            .run(&mut conn, &board, Err(&missing), button, &Value::Null)
             .map_err(|why| why.to_string())
     };
     let key = "PRJ-1";

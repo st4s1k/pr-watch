@@ -1,6 +1,6 @@
-use prw_core::jirarest::JiraRest;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
+use prw_core::ticketboard::TicketBoard;
 use prw_core::{clock, keep};
 use serde_json::{json, Map, Value};
 
@@ -8,7 +8,6 @@ use crate::statuses::Statuses;
 use crate::{path, read};
 
 const KEY: &str = "tickets-board-columns";
-const AGILE: &str = "/rest/agile/1.0";
 
 pub(crate) struct Columns(Vec<Vec<String>>);
 
@@ -46,29 +45,22 @@ impl Columns {
     fn read(
         state_dir: &StateDir,
         conn: &mut Connection,
-        jira: &dyn JiraRest,
+        board: &dyn TicketBoard,
         sprint: i64,
         now: i64,
     ) -> Option<Self> {
-        let board =
-            jira.get(&format!("{AGILE}/sprint/{sprint}")).ok()?["originBoardId"].as_i64()?;
-        let config = jira
-            .get(&format!("{AGILE}/board/{board}/configuration"))
-            .ok()?;
+        let raw = board.sprint_columns(sprint).ok()?;
         let names = Statuses {
             state_dir,
-            jira: Some(jira),
+            board: Some(board),
         }
         .names_by_id(conn, now);
-        let columns: Self = config["columnConfig"]["columns"]
-            .as_array()?
-            .iter()
+        let columns: Self = raw
+            .into_iter()
             .map(|column| {
-                column["statuses"]
-                    .as_array()
+                column
                     .into_iter()
-                    .flatten()
-                    .filter_map(|one| names.get(one["id"].as_str()?)?.as_str().map(String::from))
+                    .filter_map(|id| names.get(&id)?.as_str().map(String::from))
                     .collect()
             })
             .collect();
@@ -81,7 +73,7 @@ impl Columns {
     pub(crate) fn of_sprint(
         state_dir: &StateDir,
         conn: &mut Connection,
-        jira: &dyn JiraRest,
+        board: &dyn TicketBoard,
         sprint: i64,
         now: i64,
     ) -> Option<Self> {
@@ -93,7 +85,7 @@ impl Columns {
         if young {
             return Self::kept_of(conn, &slot);
         }
-        let columns = Self::read(state_dir, conn, jira, sprint, now)?;
+        let columns = Self::read(state_dir, conn, board, sprint, now)?;
         all[&slot] = json!({"at": now, "columns": columns.0});
         let _ = keep::Keep::on(conn).serve_put(KEY, &all.to_string());
         Some(columns)
@@ -108,7 +100,7 @@ impl Columns {
     pub(crate) fn follow(
         state_dir: &StateDir,
         conn: &mut Connection,
-        jira: &dyn JiraRest,
+        board: &dyn TicketBoard,
         read: &Value,
         now: i64,
     ) {
@@ -120,7 +112,7 @@ impl Columns {
             {
                 if !seen.contains(&id) {
                     seen.push(id);
-                    Self::of_sprint(state_dir, conn, jira, id, now);
+                    Self::of_sprint(state_dir, conn, board, id, now);
                 }
             }
         }
@@ -129,7 +121,7 @@ impl Columns {
     pub(crate) fn for_key(
         state_dir: &StateDir,
         conn: &mut Connection,
-        jira: &dyn JiraRest,
+        board: &dyn TicketBoard,
         read: &Value,
         key: &str,
         now: i64,
@@ -139,7 +131,7 @@ impl Columns {
         let sprint = row["sprint"]["id"]
             .as_i64()
             .or_else(|| target(row, &rows)["sprint"]["id"].as_i64())?;
-        Self::of_sprint(state_dir, conn, jira, sprint, now)
+        Self::of_sprint(state_dir, conn, board, sprint, now)
     }
 
     fn place(&self, status: &str) -> Option<usize> {

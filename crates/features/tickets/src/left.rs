@@ -1,18 +1,18 @@
-use prw_core::jirarest::JiraRest;
+use prw_core::jira::ticket::Sprint;
 use prw_core::keep;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
+use prw_core::ticketboard::{TicketBoard, TicketScope};
 use serde_json::Value;
 
 use crate::read;
-use crate::read::Ids;
 use crate::testing::Testing;
 
 const SPRINT: &str = "ticket-sprint";
 
 pub struct Left<'a> {
     pub state_dir: &'a StateDir,
-    pub jira: Option<&'a dyn JiraRest>,
+    pub board: Option<&'a dyn TicketBoard>,
 }
 
 impl Left<'_> {
@@ -30,31 +30,21 @@ impl Left<'_> {
 
     pub fn stop(&self, conn: &Connection, key: &str) -> Option<String> {
         let key = prw_core::paths::ticket_of(key);
-        let jira = self.jira?;
-        let me = jira.get("/rest/api/3/myself").ok()?;
-        let field = Ids::sprint_field(jira);
-        let wanted = ["assignee", "status"].map(String::from);
-        let wanted = wanted
-            .iter()
-            .cloned()
-            .chain(field.clone())
-            .collect::<Vec<_>>();
-        let issue = jira
-            .get(&format!(
-                "/rest/api/3/issue/{key}?fields={}",
-                wanted.join(",")
-            ))
-            .ok()?;
-        let fields = &issue["fields"];
-        let tested =
-            Testing::given(self.state_dir).named(fields["status"]["name"].as_str().unwrap_or(""));
+        let board = self.board?;
+        let me = board.me().ok()?;
+        let ticket = board.read_ticket(key, TicketScope::Check).ok()?;
+        let tested = Testing::given(self.state_dir).named(&ticket.status.name);
         let kept = keep::Keep::on(conn).note_get(SPRINT, key).ok().flatten();
-        let why = if fields["assignee"]["accountId"] != me["accountId"] && !tested {
+        let mine = ticket
+            .assignee
+            .as_ref()
+            .is_some_and(|one| one.account_id == me.account_id);
+        let why = if !mine && !tested {
             "it is not yours in Jira any more".to_string()
-        } else if fields["status"]["statusCategory"]["key"] == "done" {
+        } else if ticket.status.category == "done" {
             "it is Done in Jira".to_string()
         } else {
-            out_of(kept, fields, field.as_deref())?
+            out_of(kept, ticket.sprints.as_deref())?
         };
         Some(format!(
         "Stop: {key}: {why}. Push nothing; leave your branch, your folder and the plan as they are."
@@ -62,10 +52,9 @@ impl Left<'_> {
     }
 }
 
-fn out_of(kept: Option<String>, fields: &Value, field: Option<&str>) -> Option<String> {
+fn out_of(kept: Option<String>, sprints: Option<&[Sprint]>) -> Option<String> {
     let name = kept?;
-    let field = field?;
-    let sprints = fields[field].as_array().map_or(&[][..], Vec::as_slice);
+    let sprints = sprints?;
     read::sprint(sprints)
         .is_none_or(|one| one["state"] != "active")
         .then(|| format!("it is out of {name} in Jira"))

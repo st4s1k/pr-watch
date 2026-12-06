@@ -2,7 +2,8 @@ use std::fmt;
 
 use prw_core::jira::Fail;
 use prw_core::jirarest::JiraRest;
-use serde_json::Value;
+use prw_core::ticketboard::TicketBoard;
+use serde_json::{json, Value};
 
 use crate::{JiraTracker, Tracker};
 
@@ -45,11 +46,19 @@ impl fmt::Display for Unnamed {
 
 impl Match {
     pub fn account(jira: &dyn JiraRest, name: &str) -> Result<(String, String), Unnamed> {
+        Self::resolve(Self::find(jira, name), name)
+    }
+
+    pub fn account_on(board: &dyn TicketBoard, name: &str) -> Result<(String, String), Unnamed> {
+        Self::resolve(Self::find_on(board, name), name)
+    }
+
+    fn resolve(found: Result<Match, Fail>, name: &str) -> Result<(String, String), Unnamed> {
         let nobody = |nearest| Unnamed::Nobody {
             name: name.to_string(),
             nearest,
         };
-        match Self::find(jira, name).map_err(Unnamed::Unsearched)? {
+        match found.map_err(Unnamed::Unsearched)? {
             Match::One(one) if Self::name_of(&one) == name => Ok((
                 one["accountId"].as_str().unwrap_or_default().to_string(),
                 name.to_string(),
@@ -64,37 +73,63 @@ impl Match {
         Self::on(&JiraTracker::of(jira), after)
     }
 
+    pub fn find_on(board: &dyn TicketBoard, after: &str) -> Result<Match, Fail> {
+        let word: String = after.chars().take_while(|c| c.is_alphanumeric()).collect();
+        let listed = board.find_people(&word)?;
+        let people: Vec<Value> = listed
+            .into_iter()
+            .filter(|person| person.active)
+            .map(|person| {
+                json!({
+                    "accountId": person.account_id,
+                    "displayName": person.display_name,
+                    "emailAddress": person.email,
+                    "active": person.active,
+                })
+            })
+            .collect();
+        Ok(Self::pick(&people, &word, after))
+    }
+
     pub(crate) fn on(tracker: &dyn Tracker, after: &str) -> Result<Match, Fail> {
         let word: String = after.chars().take_while(|c| c.is_alphanumeric()).collect();
         let found = tracker.people(&word)?;
-        let people: Vec<&Value> = found
+        let people: Vec<Value> = found
             .as_array()
             .into_iter()
             .flatten()
             .filter(|one| one["active"] != false)
+            .cloned()
             .collect();
+        Ok(Self::pick(&people, &word, after))
+    }
+
+    fn pick(people: &[Value], word: &str, after: &str) -> Match {
         let longest = people
             .iter()
-            .map(|one| Self::name_of(one))
+            .map(Self::name_of)
             .filter(|name| Self::fits(after, name))
             .max_by_key(String::len);
         let Some(name) = longest else {
-            let names = people.iter().map(|one| Self::name_of(one)).collect();
-            return Ok(Match::Nobody { word, names });
+            let names = people.iter().map(Self::name_of).collect();
+            return Match::Nobody {
+                word: word.to_string(),
+                names,
+            };
         };
         let same: Vec<&Value> = people
-            .into_iter()
+            .iter()
             .filter(|one| Self::name_of(one) == name)
             .collect();
         match same.as_slice() {
-            [one] => Ok(Match::One((*one).clone())),
-            _ => Ok(Match::Several {
+            [one] => Match::One((*one).clone()),
+            _ => Match::Several {
                 ids: same
                     .iter()
                     .map(|one| one["accountId"].as_str().unwrap_or_default().to_string())
                     .collect(),
                 name,
-            }),
+            },
         }
     }
 

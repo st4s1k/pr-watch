@@ -6,6 +6,7 @@ use prw_core::jira::{self, Fail};
 use prw_core::jirarest::JiraRest;
 use prw_core::prreads::PrReads;
 use prw_core::statedir::StateDir;
+use prw_core::ticketboard::TicketBoard;
 use prw_core::wire::{refused, usage, Args, Failure, Reply};
 use serde_json::Value;
 
@@ -36,6 +37,7 @@ pub fn failure(fail: Fail) -> Failure {
 pub struct Word<'a> {
     state_dir: &'a StateDir,
     args: &'a Args,
+    board: &'a dyn TicketBoard,
     jira: Result<&'a dyn JiraRest, &'a Fail>,
     git: Option<&'a dyn Git>,
     reads: Option<&'a dyn PrReads>,
@@ -45,6 +47,7 @@ impl<'a> Word<'a> {
     pub fn new(
         state_dir: &'a StateDir,
         args: &'a Args,
+        board: &'a dyn TicketBoard,
         jira: Result<&'a dyn JiraRest, &'a Fail>,
         git: Option<&'a dyn Git>,
         reads: Option<&'a dyn PrReads>,
@@ -52,6 +55,7 @@ impl<'a> Word<'a> {
         Self {
             state_dir,
             args,
+            board,
             jira,
             git,
             reads,
@@ -77,13 +81,18 @@ impl<'a> Word<'a> {
         })
     }
 
+    pub(crate) fn open_board(&self) -> Result<&'a dyn TicketBoard, Failure> {
+        self.board.check_login().map_err(failure)?;
+        Ok(self.board)
+    }
+
     pub(crate) fn pretty(value: &Value) -> String {
         serde_json::to_string_pretty(value).unwrap_or_default()
     }
 
     fn export(&self, said: impl FnOnce(&Export) -> Reply) -> Reply {
-        let jira = self.open()?;
-        said(&Export::new(jira, self.git, self.state_dir))
+        let board = self.open_board()?;
+        said(&Export::new(board, self.git, self.state_dir))
     }
 
     pub fn run(&self, said: Parsed<JiraWord>) -> Reply {

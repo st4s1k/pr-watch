@@ -1,8 +1,10 @@
 use std::fs;
 use std::sync::{Arc, Mutex};
 
-use prw_core::jirarest::MockJiraRest;
+use prw_core::jira::metadata::StatusSpec;
+use prw_core::jira::ticket::{IssueType, Person, Ticket, TicketList, TicketStatus};
 use prw_core::store;
+use prw_core::ticketboard::MockTicketBoard;
 
 use super::*;
 use crate::read::Read;
@@ -19,18 +21,6 @@ fn a_status_is_testing_by_its_words_or_by_settings() {
 }
 
 #[test]
-fn the_search_adds_the_testing_statuses_quoted() {
-    assert_eq!(
-        Testing(vec![]).jql(),
-        "assignee = currentUser() ORDER BY Rank ASC"
-    );
-    assert_eq!(
-            Testing(vec!["In Testing".into(), "Say \"hi\"".into()]).jql(),
-            "assignee = currentUser() OR (assignee was currentUser() AND status in (\"In Testing\", \"Say \\\"hi\\\"\")) ORDER BY Rank ASC"
-        );
-}
-
-#[test]
 fn a_ticket_in_a_testing_status_stays_yours_with_a_tester_and_the_search_asks_for_it() {
     let dir = std::env::temp_dir().join(format!("prw-testing-read-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
@@ -43,53 +33,79 @@ fn a_ticket_in_a_testing_status_stays_yours_with_a_tester_and_the_search_asks_fo
     .unwrap();
     let mut conn = store::open(std::path::Path::new(":memory:")).unwrap();
 
-    let queries = Arc::new(Mutex::new(Vec::<String>::new()));
-    let q_ref = Arc::clone(&queries);
-    let mut jira = MockJiraRest::new();
-    jira.expect_site()
+    let asked = Arc::new(Mutex::new(Vec::<Vec<String>>::new()));
+    let asked_ref = Arc::clone(&asked);
+    let mut board = MockTicketBoard::new();
+    board
+        .expect_site()
         .return_const("https://j.test".to_string());
-    jira.expect_get().returning(|path| {
-        Ok(match path {
-            "/rest/api/3/status" => json!([
-                {"name": "To Do"},
-                {"name": "In Testing"},
-                {"name": "Verify"},
-                {"name": "Ready for QA"},
-                {"name": "Closed"},
-            ]),
-            "/rest/api/3/myself" => json!({"accountId": "me-id", "displayName": "Me"}),
-            "/rest/api/3/field" => json!([]),
-            _ => Value::Null,
+    board.expect_all_statuses().returning(|| {
+        Ok(["To Do", "In Testing", "Verify", "Ready for QA", "Closed"]
+            .into_iter()
+            .map(|name| StatusSpec {
+                name: name.into(),
+                ..StatusSpec::default()
+            })
+            .collect())
+    });
+    board.expect_me().returning(|| {
+        Ok(Person {
+            account_id: "me-id".into(),
+            display_name: "Me".into(),
+            ..Person::default()
         })
     });
-    jira.expect_search().returning(move |body| {
-        let jql = body["jql"].as_str().unwrap_or("").to_string();
-        q_ref.lock().unwrap().push(jql.clone());
-        if jql.starts_with("parent in") {
-            return Ok(json!({"issues": [], "isLast": true}));
-        }
-        Ok(json!({"issues": [
-            {"key": "PRJ-1", "fields": {
-                "summary": "One",
-                "status": {"name": "Verify", "statusCategory": {"key": "indeterminate"}},
-                "issuetype": {"name": "Story", "subtask": false},
-                "assignee": {"accountId": "tess-id", "displayName": "Tess"},
-            }},
-            {"key": "PRJ-2", "fields": {
-                "summary": "Two",
-                "status": {"name": "In Review", "statusCategory": {"key": "indeterminate"}},
-                "issuetype": {"name": "Story", "subtask": false},
-                "assignee": {"accountId": "tess-id", "displayName": "Tess"},
-            }},
-        ], "isLast": true}))
+    board.expect_my_tickets().returning(move |statuses| {
+        asked_ref.lock().unwrap().push(statuses.to_vec());
+        Ok(TicketList {
+            tickets: vec![
+                Ticket {
+                    key: "PRJ-1".into(),
+                    summary: "One".into(),
+                    status: TicketStatus {
+                        name: "Verify".into(),
+                        category: "indeterminate".into(),
+                    },
+                    issue_type: IssueType {
+                        name: "Story".into(),
+                        subtask: false,
+                    },
+                    assignee: Some(Person {
+                        account_id: "tess-id".into(),
+                        display_name: "Tess".into(),
+                        ..Person::default()
+                    }),
+                    ..Ticket::default()
+                },
+                Ticket {
+                    key: "PRJ-2".into(),
+                    summary: "Two".into(),
+                    status: TicketStatus {
+                        name: "In Review".into(),
+                        category: "indeterminate".into(),
+                    },
+                    issue_type: IssueType {
+                        name: "Story".into(),
+                        subtask: false,
+                    },
+                    assignee: Some(Person {
+                        account_id: "tess-id".into(),
+                        display_name: "Tess".into(),
+                        ..Person::default()
+                    }),
+                    ..Ticket::default()
+                },
+            ],
+            ..TicketList::default()
+        })
     });
+    board.expect_subtasks_of().returning(|_| Ok(Vec::new()));
 
-    let testing = Testing::read(&state_dir, &mut conn, &jira);
-    let data = Read::fetch(&jira, &Value::Null, 1_762_074_000, &testing).unwrap();
-    let asked = queries.lock().unwrap().join("\n");
-    assert!(
-        asked.contains("assignee = currentUser() OR (assignee was currentUser() AND status in (\"In Testing\", \"Verify\", \"Ready for QA\")) ORDER BY Rank ASC"),
-        "{asked}"
+    let testing = Testing::read(&state_dir, &mut conn, &board);
+    let data = Read::fetch(&board, &Value::Null, 1_762_074_000, &testing).unwrap();
+    assert_eq!(
+        asked.lock().unwrap()[0],
+        vec!["In Testing", "Verify", "Ready for QA"]
     );
     let rows = data["rows"].as_array().unwrap();
     assert_eq!(rows[0]["mine"], json!(true));
@@ -105,32 +121,35 @@ fn without_a_testing_status_the_search_is_plain() {
     let state_dir = StateDir::new(&dir);
     let mut conn = store::open(std::path::Path::new(":memory:")).unwrap();
 
-    let mut jira = MockJiraRest::new();
-    jira.expect_site()
+    let mut board = MockTicketBoard::new();
+    board
+        .expect_site()
         .return_const("https://j.test".to_string());
-    jira.expect_get().returning(|path| {
-        Ok(match path {
-            "/rest/api/3/status" => json!([{"name": "To Do"}, {"name": "Closed"}]),
-            "/rest/api/3/myself" => json!({"accountId": "me-id", "displayName": "Me"}),
-            "/rest/api/3/field" => json!([]),
-            _ => Value::Null,
+    board.expect_all_statuses().returning(|| {
+        Ok(["To Do", "Closed"]
+            .into_iter()
+            .map(|name| StatusSpec {
+                name: name.into(),
+                ..StatusSpec::default()
+            })
+            .collect())
+    });
+    board.expect_me().returning(|| {
+        Ok(Person {
+            account_id: "me-id".into(),
+            display_name: "Me".into(),
+            ..Person::default()
         })
     });
-    let queries = Arc::new(Mutex::new(Vec::<String>::new()));
-    let q_ref = Arc::clone(&queries);
-    jira.expect_search().returning(move |body| {
-        q_ref
-            .lock()
-            .unwrap()
-            .push(body["jql"].as_str().unwrap_or("").to_string());
-        Ok(json!({"issues": [], "isLast": true}))
+    let asked = Arc::new(Mutex::new(Vec::<Vec<String>>::new()));
+    let asked_ref = Arc::clone(&asked);
+    board.expect_my_tickets().returning(move |statuses| {
+        asked_ref.lock().unwrap().push(statuses.to_vec());
+        Ok(TicketList::default())
     });
 
-    let testing = Testing::read(&state_dir, &mut conn, &jira);
-    Read::fetch(&jira, &Value::Null, 1_762_074_000, &testing).unwrap();
-    assert_eq!(
-        queries.lock().unwrap()[0],
-        "assignee = currentUser() ORDER BY Rank ASC"
-    );
+    let testing = Testing::read(&state_dir, &mut conn, &board);
+    Read::fetch(&board, &Value::Null, 1_762_074_000, &testing).unwrap();
+    assert!(asked.lock().unwrap()[0].is_empty());
     let _ = fs::remove_dir_all(&dir);
 }

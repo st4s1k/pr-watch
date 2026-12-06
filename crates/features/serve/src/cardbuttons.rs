@@ -48,13 +48,13 @@ impl CardButtons {
         let said = |(ok, message): (bool, String)| (ok, json!({"ok": ok, "message": message}));
         match button {
             Button::RebaseNow { keys, ask } => {
-                let jira = parts.jira().ok();
-                let rebases = parts.rebases(state_dir, jira.as_deref());
+                let board = parts.board();
+                let rebases = parts.rebases(state_dir, board.signed_in().then_some(board));
                 Some(prw_rebase::now::Pressed::press(ctx, rebases, &keys, ask))
             }
             Button::ConflictSolve(pr) => {
-                let jira = parts.jira().ok();
-                let rebases = parts.rebases(state_dir, jira.as_deref());
+                let board = parts.board();
+                let rebases = parts.rebases(state_dir, board.signed_in().then_some(board));
                 Some(said(prw_rebase::conflict::ConflictJob::press(
                     ctx, rebases, &pr,
                 )))
@@ -67,7 +67,7 @@ impl CardButtons {
                 parts.writes_or(),
             ))),
             Button::CheckAgain(pr) => {
-                let jira = parts.jira().ok();
+                let board = parts.board();
                 let check_parts = CheckParts {
                     git: parts.git(),
                     branches: parts.branches(),
@@ -75,7 +75,7 @@ impl CardButtons {
                     programs: parts.programs(),
                     claude: parts.claude(),
                     notifier: parts.notifier(),
-                    jira: jira.as_deref(),
+                    jira: board.signed_in().then_some(board),
                 };
                 Some(said(
                     CheckSession {
@@ -126,8 +126,8 @@ impl CardButtons {
         parts: &dyn ServeParts,
         button: FixButton,
     ) -> (bool, String) {
-        let jira = parts.jira().ok();
-        let fixes = parts.fixes(state_dir, jira.as_deref());
+        let board = parts.board();
+        let fixes = parts.fixes(state_dir, board.signed_in().then_some(board));
         match button {
             FixButton::Send { pr, ids } => {
                 FixPress::send(ctx, state_dir, parts.sessions(), &pr, &ids)

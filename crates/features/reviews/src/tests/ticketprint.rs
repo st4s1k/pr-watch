@@ -1,22 +1,36 @@
 use super::*;
 use crate::sessionworld::{World, KEY};
-use prw_core::jirarest::MockJiraRest;
+use prw_core::jira::ticket::{Person, Ticket};
+use prw_core::ticketboard::{BatchItem, MockTicketBoard};
 use prw_pr::picture::Picture;
 
-fn reading(summary: &'static str) -> MockJiraRest {
-    let mut jira = MockJiraRest::new();
-    jira.expect_get()
-        .withf(|path| path == "/rest/api/3/myself")
-        .returning(|_| Ok(json!({"accountId": "me-id"})));
-    jira.expect_search().returning(move |_| {
-        Ok(json!({"issues": [{"key": "ORD-5", "fields": {
-            "summary": summary, "description": null,
-            "comment": {"comments": [], "total": 0}, "issuetype": {"subtask": false}}}]}))
+fn reading(summary: &'static str) -> MockTicketBoard {
+    let mut board = MockTicketBoard::new();
+    board.expect_me().returning(|| {
+        Ok(Person {
+            account_id: "me-id".into(),
+            ..Person::default()
+        })
     });
-    jira
+    board
+        .expect_read_tickets()
+        .withf(|_, scope| *scope == TicketScope::Print)
+        .returning(move |_, _| {
+            vec![BatchItem {
+                key: "ORD-5".into(),
+                result: Ok(Ticket {
+                    key: "ORD-5".into(),
+                    summary: summary.into(),
+                    description: Value::Null,
+                    comment_total: Some(0),
+                    ..Ticket::default()
+                }),
+            }]
+        });
+    board
 }
 
-fn reviewed(name: &str, jira: Option<&MockJiraRest>) -> World {
+fn reviewed(name: &str, board: Option<&MockTicketBoard>) -> World {
     let mut world = World::new(name);
     world.picture(&Picture {
         key: KEY.into(),
@@ -25,7 +39,7 @@ fn reviewed(name: &str, jira: Option<&MockJiraRest>) -> World {
         ..Picture::default()
     });
     world.ctx(|_, _, _, ctx| {
-        TicketPrint::of(jira.map(|jira| jira as &dyn JiraRest))
+        TicketPrint::of(board.map(|board| board as &dyn TicketBoard))
             .take(ctx, KEY, "ORD-5")
             .unwrap();
         keep::Keep::on(ctx.conn)
@@ -35,8 +49,8 @@ fn reviewed(name: &str, jira: Option<&MockJiraRest>) -> World {
     world
 }
 
-fn watch(world: &mut World, jira: &MockJiraRest) {
-    world.ctx(|_, _, _, ctx| TicketPrint::of(Some(jira)).watch(ctx).unwrap());
+fn watch(world: &mut World, board: &MockTicketBoard) {
+    world.ctx(|_, _, _, ctx| TicketPrint::of(Some(board)).watch(ctx).unwrap());
 }
 
 #[test]
@@ -51,7 +65,7 @@ fn a_ticket_edited_after_the_review_marks_it_once() {
         keep::Keep::on(&world.conn).note_get(PRIVATE, KEY).unwrap(),
         None
     );
-    watch(&mut world, &MockJiraRest::new());
+    watch(&mut world, &MockTicketBoard::new());
     assert_eq!(
         TicketPrint::marked(&world.conn, KEY).as_deref(),
         Some("ORD-5 edited")
@@ -68,6 +82,6 @@ fn a_ticket_as_it_was_read_marks_nothing() {
 #[test]
 fn with_no_jira_the_review_keeps_no_print_and_reads_nothing_later() {
     let mut world = reviewed("print-no-jira", None);
-    watch(&mut world, &MockJiraRest::new());
+    watch(&mut world, &MockTicketBoard::new());
     assert_eq!(TicketPrint::marked(&world.conn, KEY), None);
 }

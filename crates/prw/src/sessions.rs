@@ -3,7 +3,6 @@ use std::io::{IsTerminal, Read};
 use std::path::PathBuf;
 
 use prw_cards::Card;
-use prw_core::jirarest::JiraRest;
 use prw_core::session::attach::Attach;
 use prw_core::session::client::Client;
 use prw_core::session::start;
@@ -129,14 +128,14 @@ impl SessionsWords<'_> {
         };
         let state_dir = self.app.state_dir();
         let adapters = self.app.adapters();
-        let jira = adapters.jira().ok();
+        let board = adapters.board();
         let started = Launcher::of(
             state_dir,
             adapters.sessions(),
             adapters.programs(),
             adapters.claude(),
             adapters.notifier(),
-            jira.as_ref().map(|jira| jira as &dyn JiraRest),
+            board.signed_in().then_some(board),
         )
         .start(&job)
         .map_err(usage)?;
@@ -157,12 +156,12 @@ impl SessionsWords<'_> {
     pub fn tell(&self, pr: &str, text: &str) -> Reply {
         let (state_dir, mut conn) = (self.app.state_dir(), self.app.open()?);
         let adapters = self.app.adapters();
-        let jira = adapters.jira().ok();
+        let board = adapters.board();
         End::of(
             state_dir,
             adapters.sessions(),
             adapters.programs(),
-            jira.as_ref().map(|jira| jira as &dyn JiraRest),
+            board.signed_in().then_some(board),
         )
         .reap(&mut conn)
         .map_err(usage)?;
@@ -181,8 +180,8 @@ impl SessionsWords<'_> {
             .map_err(usage)?
             .ok_or_else(|| refused(format!("no session {id} is kept")))?;
         let adapters = self.app.adapters();
-        let jira = adapters.jira().ok();
-        let jira = jira.as_ref().map(|jira| jira as &dyn JiraRest);
+        let board = adapters.board();
+        let jira = board.signed_in().then_some(board);
         let end = End::of(state_dir, adapters.sessions(), adapters.programs(), jira);
         let went = end.close(&mut conn, &session).and_then(|()| {
             end.wait_gone(&session.host, std::time::Duration::from_secs(30));
@@ -211,12 +210,12 @@ impl SessionsWords<'_> {
     pub fn event(&self, id: &str, word: &str) -> Reply {
         let state_dir = self.app.state_dir();
         let adapters = self.app.adapters();
-        let jira = adapters.jira().ok();
+        let board = adapters.board();
         Event::of(
             state_dir,
             adapters.sessions(),
             adapters.programs(),
-            jira.as_ref().map(|jira| jira as &dyn JiraRest),
+            board.signed_in().then_some(board),
             id,
         )
         .apply(word, &Self::hook_input())

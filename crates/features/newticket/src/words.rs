@@ -2,12 +2,12 @@ use prw_core::action::{DraftWord, Parsed, TicketDraft};
 use prw_core::chat::{Chat, ENDED};
 use prw_core::claudelink::ClaudeLink;
 use prw_core::jira::adf;
-use prw_core::jirarest::JiraRest;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
+use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_core::wire::{usage, Failure};
 use prw_jira::{Match, Unnamed};
 use serde_json::{json, Value};
@@ -29,14 +29,11 @@ pub struct DraftWords<'a> {
     pub notifier: &'a dyn Notifier,
     pub conn: &'a mut Connection,
     pub now: i64,
+    pub board: &'a dyn TicketBoard,
     pub jira: JiraPart<'a>,
 }
 
 impl<'a> DraftWords<'a> {
-    fn jira(&self) -> Result<&'a dyn JiraRest, Failure> {
-        self.jira.map_err(|fail| usage(fail.to_string()))
-    }
-
     fn kept_as_given(value: &str) -> bool {
         let id_and_name = value
             .strip_suffix(')')
@@ -45,8 +42,8 @@ impl<'a> DraftWords<'a> {
         value.is_empty() || value == "me" || Match::is_account_id(value) || id_and_name
     }
 
-    fn assignee(value: &str, jira: &dyn JiraRest) -> Result<String, Failure> {
-        let unnamed = match Match::account(jira, value) {
+    fn assignee(value: &str, board: &dyn TicketBoard) -> Result<String, Failure> {
+        let unnamed = match Match::account_on(board, value) {
             Ok((id, name)) => return Ok(format!("{id} ({name})")),
             Err(unnamed) => unnamed,
         };
@@ -93,9 +90,14 @@ impl<'a> DraftWords<'a> {
             return ("Create: set project first\n".into(), None);
         }
         let planned = self
-            .jira
-            .map_err(ToString::to_string)
-            .and_then(|jira| Plan::new(jira).of(found).map_err(|why| why.to_string()));
+            .board
+            .check_login()
+            .map_err(|fail| fail.to_string())
+            .and_then(|()| {
+                Plan::new(self.board)
+                    .of(found)
+                    .map_err(|why| why.to_string())
+            });
         let plan = match planned {
             Ok(Some(plan)) => plan,
             Ok(None) => return (String::new(), None),
@@ -195,15 +197,15 @@ impl<'a> DraftWords<'a> {
                 "set project first: Jira's create screen is read for a project and a type\n".into(),
             );
         }
-        let jira = self.jira()?;
-        let plan = Plan::new(jira);
+        self.board.check_login().map_err(usage)?;
+        let plan = Plan::new(self.board);
         let (type_id, meta) = plan
             .createmeta(project, given["type"].as_str().unwrap_or("Task"))
             .map_err(usage)?;
         let like = plan
             .sibling(given["like"].as_str().unwrap_or(""))
             .map_err(usage)?;
-        let fields = Plan::fields_of(found, &type_id, &meta, &like, "me").map_err(usage)?;
+        let fields = Plan::fields_of(found, &type_id, &meta, like.as_ref(), "me").map_err(usage)?;
         let asked = Plan::missing(&meta, &fields);
         if asked.is_empty() {
             return Ok("nothing is missing\n".into());
@@ -215,24 +217,21 @@ impl<'a> DraftWords<'a> {
             } else {
                 format!(": {}", values.join(", "))
             };
-            let _ = writeln!(
-                out,
-                "{} ({}){tail}",
-                one["name"].as_str().unwrap_or(""),
-                one["fieldId"].as_str().unwrap_or("")
-            );
+            let _ = writeln!(out, "{} ({}){tail}", one.name, one.key);
             out
         }))
     }
 
     fn edit(&mut self, chat: &Chat, key: &str) -> Result<String, Failure> {
-        let jira = self.jira()?;
-        let read = jira
-            .get(&format!("/rest/api/3/issue/{key}"))
-            .map_err(|fail| usage(format!("could not read {key}: {fail}")))?["fields"]
-            .clone();
-        let before = json!({"summary": read["summary"].as_str().unwrap_or(""), "updated": read["updated"].as_str().unwrap_or(""),
-        "body": adf::plain(&read["description"]).trim()});
+        let read = self
+            .board
+            .read_ticket(key, TicketScope::Full)
+            .map_err(|fail| usage(format!("could not read {key}: {fail}")))?;
+        let before = json!({
+            "summary": read.summary,
+            "updated": read.updated,
+            "body": adf::plain(&read.description).trim()
+        });
         Draft::new(self.conn, &chat.id)
             .update(|found| {
                 let other = found["mode"] == "edit" && found["key"] != key;
@@ -290,8 +289,8 @@ impl<'a> DraftWords<'a> {
             (Some(found), true) if found["mode"] == "create" => {
                 return Err(usage("this draft makes a new ticket: run `create`"));
             }
-            (Some(_), false) => api.make(&request, jira),
-            (Some(_), true) => api.change(&request, jira),
+            (Some(_), false) => api.make(&request, self.board, jira),
+            (Some(_), true) => api.change(&request, self.board, jira),
         };
         let message = answer["message"].as_str().unwrap_or("");
         if status == 200 {
@@ -322,7 +321,8 @@ impl<'a> DraftWords<'a> {
                     .collect::<Result<_, _>>()
                     .map_err(usage)?;
                 if pairs.iter().any(|(name, _)| name == "link") {
-                    let kinds = Plan::new(self.jira()?).link_types().map_err(|why| {
+                    self.board.check_login().map_err(usage)?;
+                    let kinds = Plan::new(self.board).link_types().map_err(|why| {
                         usage(format!("could not read the site's link types: {why}"))
                     })?;
                     for (_, value) in pairs.iter().filter(|(name, _)| name == "link") {
@@ -334,12 +334,12 @@ impl<'a> DraftWords<'a> {
                     .iter()
                     .any(|(name, value)| name == "assignee" && !Self::kept_as_given(value))
                 {
-                    let jira = self.jira()?;
+                    self.board.check_login().map_err(usage)?;
                     for (_, value) in pairs
                         .iter_mut()
                         .filter(|(name, value)| name == "assignee" && !Self::kept_as_given(value))
                     {
-                        *value = Self::assignee(value, jira)?;
+                        *value = Self::assignee(value, self.board)?;
                     }
                 }
                 let (found, parts) = Draft::new(self.conn, id)

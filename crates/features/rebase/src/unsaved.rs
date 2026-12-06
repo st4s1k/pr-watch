@@ -1,8 +1,8 @@
 use prw_core::branches::Branches;
 use prw_core::git::Git;
-use prw_core::jirarest::JiraRest;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
+use prw_core::ticketboard::TicketBoard;
 use std::path::PathBuf;
 
 use prw_core::checkouts::{Checkouts, REBASE_STOPPED};
@@ -54,7 +54,7 @@ impl Worktree<'_> {
         holder: &str,
         sessions: &dyn Sessions,
         programs: &dyn Programs,
-        jira: Option<&dyn JiraRest>,
+        jira: Option<&dyn TicketBoard>,
     ) -> Result<bool, Error> {
         let owner = self.owner_kind(ctx);
         let Some(held) = Record::get(ctx.conn, holder)?.filter(|one| {
@@ -79,7 +79,7 @@ impl Worktree<'_> {
         ctx: &mut Ctx,
         sessions: &dyn Sessions,
         programs: &dyn Programs,
-        jira: Option<&dyn JiraRest>,
+        jira: Option<&dyn TicketBoard>,
     ) -> Result<String, Error> {
         let Some(holder) = Checkout::session_in(ctx, &self.folder()) else {
             return Ok("nothing holds its folder".into());

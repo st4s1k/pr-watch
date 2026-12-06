@@ -3,7 +3,6 @@ use prw_core::check::Round;
 use prw_core::claudelink::ClaudeLink;
 use prw_core::claudenet::ClaudeNet;
 use prw_core::git::Git;
-use prw_core::jirarest::JiraRest;
 use prw_core::notifier::Notifier;
 use prw_core::pass::PassEvent;
 use prw_core::prkey::PrKey;
@@ -13,6 +12,7 @@ use prw_core::prwrites::PrWrites;
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::table::Who;
+use prw_core::ticketboard::TicketBoard;
 use prw_core::wire::Failure;
 use prw_core::{keep, log};
 use prw_errors::Report;
@@ -51,7 +51,7 @@ pub struct RunParts<'a> {
     pub writes: Option<&'a dyn PrWrites>,
     pub branches: Option<&'a dyn Branches>,
     pub git: Option<&'a dyn Git>,
-    pub jira: Option<&'a dyn JiraRest>,
+    pub board: Option<&'a dyn TicketBoard>,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
     pub claude: &'a dyn ClaudeLink,
@@ -99,10 +99,10 @@ impl Act {
                     parts.programs,
                     parts.claude,
                     parts.notifier,
-                    parts.jira,
+                    parts.board,
                 )
             })
-            .and_then(|()| TicketPrint::of(parts.jira).watch(ctx))
+            .and_then(|()| TicketPrint::of(parts.board).watch(ctx))
             .and_then(|()| RefsChange::watch(ctx, state_dir, parts.git))
             .and_then(|()| TextPass::watch(ctx))
             .and_then(|()| Clear::of(parts.writes).run(ctx, state_dir))
@@ -157,9 +157,9 @@ impl Act {
         programs: &dyn Programs,
         claude: &dyn ClaudeLink,
         notifier: &dyn Notifier,
-        jira: Option<&dyn JiraRest>,
+        board: Option<&dyn TicketBoard>,
     ) -> Result<(), Failure> {
-        let _ = End::of(state_dir, sessions, programs, jira).reap(ctx.conn);
+        let _ = End::of(state_dir, sessions, programs, board).reap(ctx.conn);
         let hung = Hung::of(state_dir, sessions, programs);
         PlanLimit::run(
             ctx,
@@ -168,7 +168,7 @@ impl Act {
             &hung,
             claude,
             notifier,
-            jira,
+            board,
         )?;
         hung.run(ctx)?;
         for state in ["running", "paused"] {

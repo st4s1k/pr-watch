@@ -5,13 +5,13 @@ use prw_core::statedir::StateDir;
 use std::path::{Path, PathBuf};
 
 use prw_core::git::{said, Git};
-use prw_core::jirarest::JiraRest;
 use prw_core::keep;
 use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::sessions::Sessions;
 use prw_core::table::Who;
+use prw_core::ticketboard::TicketBoard;
 use prw_core::wire::{refused, usage, Failure};
 use prw_pr::engine::{Answer, Ctx, STAGED_UNREAD};
 use prw_pr::item::ItemEvent;
@@ -93,7 +93,7 @@ impl<'a> Stage<'a> {
         branches: &'a dyn Branches,
         sessions: &'a dyn Sessions,
         programs: &'a dyn Programs,
-        jira: Option<&'a dyn JiraRest>,
+        jira: Option<&'a dyn TicketBoard>,
     ) -> Stage<'a> {
         Stage {
             git,

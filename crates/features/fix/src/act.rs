@@ -4,7 +4,6 @@ use prw_core::checkouts::{FIX_STARTED as STARTED, FIX_STOPPED};
 use prw_core::claudelink::ClaudeLink;
 use prw_core::door::{self, Kept};
 use prw_core::git::Git;
-use prw_core::jirarest::JiraRest;
 use prw_core::notifier::Notifier;
 use prw_core::prkey::PrKey;
 use prw_core::programs::Programs;
@@ -14,6 +13,7 @@ use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
 use prw_core::state::State;
 use prw_core::statedir::StateDir;
+use prw_core::ticketboard::TicketBoard;
 use prw_core::wire::{usage, Failure};
 use prw_core::{keep, log};
 use prw_pr::call::{ENDED_FIXES, WAITS_FOR_CALL};
@@ -56,7 +56,7 @@ pub struct Act<'a> {
     pub programs: &'a dyn Programs,
     pub claude: &'a dyn ClaudeLink,
     pub notifier: &'a dyn Notifier,
-    pub jira: Option<&'a dyn JiraRest>,
+    pub jira: Option<&'a dyn TicketBoard>,
 }
 
 impl Act<'_> {

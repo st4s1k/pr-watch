@@ -1,9 +1,9 @@
 use prw_core::config::Settings;
-use prw_core::jira::{adf, Fail};
-use prw_core::jirarest::JiraRest;
+use prw_core::jira::ticket::Ticket;
+use prw_core::jira::Fail;
 use prw_core::statedir::StateDir;
+use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_core::wire::{usage, Failure};
-use serde_json::{json, Value};
 use std::fmt::Write as _;
 
 fn prw_jira_failure(fail: &Fail) -> Failure {
@@ -12,63 +12,52 @@ fn prw_jira_failure(fail: &Fail) -> Failure {
     })
 }
 
-fn quoted(words: &str) -> String {
-    words.replace(['"', '\\'], " ")
-}
-
 pub struct JiraRead<'a> {
     pub state_dir: &'a StateDir,
-    pub jira: Result<&'a dyn JiraRest, &'a Fail>,
+    pub board: &'a dyn TicketBoard,
 }
 
 impl JiraRead<'_> {
-    fn open(&self) -> Result<&dyn JiraRest, Failure> {
-        self.jira.map_err(prw_jira_failure)
+    fn open(&self) -> Result<&dyn TicketBoard, Failure> {
+        self.board
+            .check_login()
+            .map_err(|fail| prw_jira_failure(&fail))?;
+        Ok(self.board)
     }
 
     pub fn board(&self, words: &[&str]) -> Result<String, Failure> {
-        let jira = self.open()?;
+        let board = self.open()?;
         let project = Settings::of(self.state_dir)
             .setting("jira_project")
             .as_str()
             .map(String::from)
             .filter(|project| !project.is_empty());
-        let scope = project.map_or(String::new(), |project| {
-            format!("project = {} AND ", quoted(&project))
-        });
-        let jql = match words {
-            [] | ["open"] => format!("{scope}statusCategory != Done ORDER BY updated DESC"),
-            words => format!(
-                "{scope}text ~ \"{}\" ORDER BY updated DESC",
-                quoted(&words.join(" "))
-            ),
+        let query = match words {
+            [] | ["open"] => None,
+            words => Some(words.join(" ")),
         };
-        let found = jira
-            .search(
-                &json!({"jql": jql, "fields": ["summary", "status", "assignee"], "maxResults": 50}),
-            )
+        let found = board
+            .board_tickets(project, query, 50)
             .map_err(|fail| prw_jira_failure(&fail))?;
-        Ok(found["issues"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .fold(String::new(), |mut out, one| {
-                let field = |name: &str, inner: &str| {
-                    one["fields"][name][inner]
-                        .as_str()
-                        .unwrap_or("-")
-                        .to_string()
-                };
-                let _ = writeln!(
-                    out,
-                    "{} · {} · {} · {}",
-                    one["key"].as_str().unwrap_or(""),
-                    one["fields"]["summary"].as_str().unwrap_or(""),
-                    field("status", "name"),
-                    field("assignee", "displayName")
-                );
-                out
-            }))
+        Ok(found.into_iter().fold(String::new(), |mut out, one| {
+            let status = if one.status.name.is_empty() {
+                "-"
+            } else {
+                one.status.name.as_str()
+            };
+            let assignee = one
+                .assignee
+                .as_ref()
+                .map(|person| person.display_name.as_str())
+                .filter(|name| !name.is_empty())
+                .unwrap_or("-");
+            let _ = writeln!(
+                out,
+                "{} · {} · {} · {assignee}",
+                one.key, one.summary, status
+            );
+            out
+        }))
     }
 
     pub(crate) fn key(key: &str) -> Result<&str, Failure> {
@@ -85,71 +74,47 @@ impl JiraRead<'_> {
         Ok(key)
     }
 
-    fn facts_of(key: &str, fields: &Value) -> String {
+    fn facts_of(key: &str, ticket: &Ticket) -> String {
         let mut out = format!(
             "{key} · {}\nstatus: {}\n\n{}\n",
-            fields["summary"].as_str().unwrap_or(""),
-            fields["status"]["name"].as_str().unwrap_or(""),
-            adf::plain(&fields["description"]).trim()
+            ticket.summary,
+            ticket.status.name,
+            ticket.description_text().trim()
         );
         out.push_str("\nsubtasks:\n");
-        for sub in fields["subtasks"].as_array().into_iter().flatten() {
-            let _ = writeln!(
-                out,
-                "  {} · {}",
-                sub["key"].as_str().unwrap_or(""),
-                sub["fields"]["summary"].as_str().unwrap_or("")
-            );
+        for sub in &ticket.subtasks {
+            let _ = writeln!(out, "  {} · {}", sub.key, sub.summary);
         }
         out.push_str("\nlinks:\n");
-        for link in fields["issuelinks"].as_array().into_iter().flatten() {
-            let (words, other) = if link["inwardIssue"].is_object() {
-                (
-                    link["type"]["inward"].as_str().unwrap_or(""),
-                    &link["inwardIssue"],
-                )
-            } else {
-                (
-                    link["type"]["outward"].as_str().unwrap_or(""),
-                    &link["outwardIssue"],
-                )
-            };
-            let _ = writeln!(out, "  {words} {}", other["key"].as_str().unwrap_or(""));
+        for link in &ticket.links {
+            let _ = writeln!(out, "  {} {}", link.relation, link.key);
         }
         out
     }
 
-    fn issue(&self, key: &str, fields: &str) -> Result<Value, Failure> {
-        self.open()?
-            .get(&format!("/rest/api/3/issue/{key}?fields={fields}"))
-            .map_err(|fail| prw_jira_failure(&fail))
-    }
-
     pub fn facts(&self, key: &str) -> Result<String, Failure> {
         let key = Self::key(key)?;
-        let issue = self.issue(key, "summary,status,description,subtasks,issuelinks")?;
-        Ok(Self::facts_of(key, &issue["fields"]))
+        let ticket = self
+            .open()?
+            .read_ticket(key, TicketScope::Facts)
+            .map_err(|fail| prw_jira_failure(&fail))?;
+        Ok(Self::facts_of(key, &ticket))
     }
 
     pub fn ticket(&self, key: &str) -> Result<String, Failure> {
         let key = Self::key(key)?;
-        let issue = self.issue(
-            key,
-            "summary,status,description,subtasks,issuelinks,comment",
-        )?;
-        let fields = &issue["fields"];
-        let mut out = Self::facts_of(key, fields);
+        let ticket = self
+            .open()?
+            .read_ticket(key, TicketScope::Details)
+            .map_err(|fail| prw_jira_failure(&fail))?;
+        let mut out = Self::facts_of(key, &ticket);
         out.push_str("\ncomments:\n");
-        for comment in fields["comment"]["comments"]
-            .as_array()
-            .into_iter()
-            .flatten()
-        {
+        for comment in &ticket.comments {
             let _ = writeln!(
                 out,
                 "  {}: {}",
-                comment["author"]["displayName"].as_str().unwrap_or(""),
-                adf::plain(&comment["body"]).trim()
+                comment.author.display_name,
+                comment.text().trim()
             );
         }
         Ok(out)

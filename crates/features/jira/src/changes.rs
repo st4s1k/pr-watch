@@ -4,9 +4,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, FixedOffset};
-use prw_core::jirarest::JiraRest;
+use prw_core::jira::ticket::Person;
+use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_core::wire::{usage, Failure, Reply};
-use serde_json::Value;
 
 use crate::issue::moment;
 use crate::{failure, Filing, IssueXml, Word};
@@ -20,7 +20,7 @@ const TEXT_FIELDS: [&str; 4] = [
 const MOST: usize = 40;
 
 pub(crate) struct Changes<'a> {
-    rest: &'a dyn JiraRest,
+    board: &'a dyn TicketBoard,
     tickets: &'a Path,
     keys: Vec<String>,
     mark: bool,
@@ -89,11 +89,13 @@ impl Changes<'_> {
         out.join("\n")
     }
 
-    fn who(author: &Value, me: &str) -> String {
-        if author["accountId"].as_str() == Some(me) {
+    fn who(author: &Person, me: &str) -> String {
+        if author.account_id == me {
             "you".into()
+        } else if !author.display_name.is_empty() {
+            author.display_name.clone()
         } else {
-            author["displayName"].as_str().unwrap_or("?").into()
+            "?".into()
         }
     }
 
@@ -104,68 +106,52 @@ impl Changes<'_> {
         me: &str,
     ) -> Result<String, Failure> {
         let mut out = String::new();
-        let mut start = 0;
-        loop {
-            let page = self
-                .rest
-                .get(&format!(
-                    "/rest/api/3/issue/{key}/changelog?startAt={start}&maxResults=100"
-                ))
-                .map_err(failure)?;
-            let values = page["values"].as_array().cloned().unwrap_or_default();
-            for history in &values {
-                let when = moment(history["created"].as_str().unwrap_or(""));
-                if let (Some(since), Some(when)) = (since, when) {
-                    if when <= since {
-                        continue;
-                    }
+        for history in self.board.changelog(key).map_err(failure)? {
+            let when = moment(&history.at);
+            if let (Some(since), Some(when)) = (since, when) {
+                if when <= since {
+                    continue;
                 }
-                let stamp = when.map_or(String::new(), |when| {
-                    when.format("%Y-%m-%d %H:%M").to_string()
-                });
-                for item in history["items"].as_array().into_iter().flatten() {
-                    let field = item["field"].as_str().unwrap_or("");
-                    let head =
-                        format!("  {stamp}Z  {}  {field}", Self::who(&history["author"], me));
-                    if TEXT_FIELDS.contains(&field) {
-                        let diff = Self::text_diff(
-                            item["fromString"].as_str().unwrap_or(""),
-                            item["toString"].as_str().unwrap_or(""),
-                        );
-                        let _ = if diff.is_empty() {
-                            writeln!(out, "{head}: whitespace or formatting only")
-                        } else {
-                            writeln!(out, "{head}:\n{diff}")
-                        };
+            }
+            let stamp = when.map_or(String::new(), |when| {
+                when.format("%Y-%m-%d %H:%M").to_string()
+            });
+            for item in &history.items {
+                let field = item.field.as_str();
+                let head = format!("  {stamp}Z  {}  {field}", Self::who(&history.author, me));
+                if TEXT_FIELDS.contains(&field) {
+                    let diff = Self::text_diff(
+                        item.from.as_deref().unwrap_or(""),
+                        item.to.as_deref().unwrap_or(""),
+                    );
+                    let _ = if diff.is_empty() {
+                        writeln!(out, "{head}: whitespace or formatting only")
                     } else {
-                        let word = |name: &str| {
-                            item[name]
-                                .as_str()
-                                .filter(|text| !text.is_empty())
-                                .unwrap_or("-")
-                                .to_string()
-                        };
-                        let _ = writeln!(
-                            out,
-                            "{head}: {} -> {}",
-                            word("fromString"),
-                            word("toString")
-                        );
-                    }
+                        writeln!(out, "{head}:\n{diff}")
+                    };
+                } else {
+                    let word = |text: Option<&str>| {
+                        text.filter(|text| !text.is_empty())
+                            .unwrap_or("-")
+                            .to_string()
+                    };
+                    let _ = writeln!(
+                        out,
+                        "{head}: {} -> {}",
+                        word(item.from.as_deref()),
+                        word(item.to.as_deref())
+                    );
                 }
             }
-            if page["isLast"].as_bool().unwrap_or(true) || values.is_empty() {
-                return Ok(out);
-            }
-            start += values.len();
         }
+        Ok(out)
     }
 
     pub(crate) fn run(word: &Word, keys: &[&str]) -> Reply {
-        let jira = word.open()?;
+        let board = word.open_board()?;
         let filing = Filing::of(word.state_dir())?;
         Changes {
-            rest: jira,
+            board,
             tickets: filing.dir(),
             keys: keys.iter().map(|key| key.to_uppercase()).collect(),
             mark: word.args().has("--mark"),
@@ -175,36 +161,28 @@ impl Changes<'_> {
 
     fn report(&self) -> Reply {
         let (keys, tickets) = (&self.keys, self.tickets);
-        let me = self.rest.get("/rest/api/3/myself").map_err(failure)?["accountId"]
-            .as_str()
-            .unwrap_or("")
-            .to_string();
+        let me = self.board.me().map_err(failure)?.account_id;
         let mut seen: BTreeMap<String, String> = fs::read_to_string(Self::seen_file(tickets))
             .ok()
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default();
-        let jql: String = keys.join(",").replace(' ', "");
-        let found = self
-            .rest
-            .get(&format!("/rest/api/3/search/jql?jql=key%20in%20({jql})&fields=updated,summary,status&maxResults={}", keys.len()))
-            .map_err(failure)?;
-        let current: BTreeMap<String, Value> = found["issues"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|issue| Some((issue["key"].as_str()?.to_string(), issue["fields"].clone())))
-            .collect();
+        let batch = self.board.read_tickets(keys, TicketScope::Changes);
         let mut out = String::new();
-        for key in keys {
-            let Some(fields) = current.get(key) else {
-                let _ = writeln!(out, "{key}  not found or no access");
-                continue;
+        for item in batch {
+            let key = item.key;
+            let ticket = match item.result {
+                Ok(ticket) => ticket,
+                Err(fail) if matches!(fail.status(), Some(400 | 404)) => {
+                    let _ = writeln!(out, "{key}  not found or no access");
+                    continue;
+                }
+                Err(fail) => return Err(failure(fail)),
             };
-            let updated = moment(fields["updated"].as_str().unwrap_or(""));
-            let status = fields["status"]["name"].as_str().unwrap_or("");
-            let (baseline, source) = match seen.get(key) {
+            let updated = moment(&ticket.updated);
+            let status = &ticket.status.name;
+            let (baseline, source) = match seen.get(&key) {
                 Some(mark) => (moment(mark), "last --mark".to_string()),
-                None => Self::export_updated(tickets, key)
+                None => Self::export_updated(tickets, &key)
                     .map_or((None, "no baseline".into()), |(when, from)| {
                         (Some(when), from)
                     }),
@@ -222,27 +200,12 @@ impl Changes<'_> {
             let since = baseline.map_or("ever (no baseline)".to_string(), |base| {
                 format!("{}Z ({source})", base.format("%Y-%m-%d %H:%M"))
             });
-            let title: String = fields["summary"]
-                .as_str()
-                .unwrap_or("")
-                .chars()
-                .take(70)
-                .collect();
+            let title: String = ticket.summary.chars().take(70).collect();
             let _ = writeln!(out, "{key}  CHANGED since {since} · now {status} · {title}");
-            out.push_str(&self.changelog(key, baseline, &me)?);
-            let comments = self
-                .rest
-                .get(&format!(
-                    "/rest/api/3/issue/{key}/comment?orderBy=-created&maxResults=50"
-                ))
-                .map_err(failure)?;
-            for comment in comments["comments"].as_array().into_iter().flatten() {
-                let when = moment(
-                    comment["updated"]
-                        .as_str()
-                        .or(comment["created"].as_str())
-                        .unwrap_or(""),
-                );
+            out.push_str(&self.changelog(&key, baseline, &me)?);
+            let comments = self.board.recent_comments(&key, 50).map_err(failure)?;
+            for comment in &comments {
+                let when = moment(comment.updated.as_deref().unwrap_or(&comment.created));
                 if let (Some(base), Some(when)) = (baseline, when) {
                     if when <= base {
                         continue;
@@ -254,11 +217,11 @@ impl Changes<'_> {
                 let _ = writeln!(
                     out,
                     "  {stamp}Z  {}  comment",
-                    Self::who(&comment["author"], &me)
+                    Self::who(&comment.author, &me)
                 );
             }
             if self.mark {
-                seen.insert(key.clone(), fields["updated"].as_str().unwrap_or("").into());
+                seen.insert(key, ticket.updated);
             }
         }
         if self.mark {

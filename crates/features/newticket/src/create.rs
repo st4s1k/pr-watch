@@ -10,6 +10,7 @@ use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
+use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_errors::Report;
 use serde_json::{json, Value};
 
@@ -30,6 +31,7 @@ pub(crate) struct Press<'a> {
     pub conn: &'a mut Connection,
     pub chat: &'a str,
     pub now: i64,
+    pub board: &'a dyn TicketBoard,
     pub jira: JiraPart<'a>,
 }
 
@@ -98,7 +100,12 @@ impl Press<'_> {
             })
     }
 
-    fn links(jira: &dyn JiraRest, key: &str, given: &[Value]) -> Vec<String> {
+    fn links(
+        board: &dyn TicketBoard,
+        jira: &dyn JiraRest,
+        key: &str,
+        given: &[Value],
+    ) -> Vec<String> {
         if given.is_empty() {
             return Vec::new();
         }
@@ -109,7 +116,7 @@ impl Press<'_> {
                 one["key"].as_str().unwrap_or("")
             )
         };
-        let kinds = match Plan::new(jira).link_types() {
+        let kinds = match Plan::new(board).link_types() {
             Ok(kinds) => kinds,
             Err(why) => return given.iter().map(|one| said(one, &why)).collect(),
         };
@@ -243,6 +250,9 @@ impl Press<'_> {
                 &json!({"duplicate": like}),
             );
         }
+        if let Err(fail) = self.board.check_login() {
+            return self.failed(&fail, "the new ticket");
+        }
         let jira = match self.jira {
             Ok(jira) => jira,
             Err(fail) => return self.failed(fail, "the new ticket"),
@@ -258,8 +268,9 @@ impl Press<'_> {
                 return refused;
             }
         };
-        let link = format!("{}/browse/{key}", jira.site());
+        let link = format!("{}/browse/{key}", self.board.site());
         let undone = Self::links(
+            self.board,
             jira,
             &key,
             given["links"].as_array().map_or(&[][..], Vec::as_slice),
@@ -283,7 +294,7 @@ impl Press<'_> {
 
     fn send(&self, jira: &dyn JiraRest, found: &Value) -> Result<(String, bool), (u16, Value)> {
         let said = |why: Error| Self::answer(409, &why.to_string(), &json!({}));
-        let plan = Plan::new(jira);
+        let plan = Plan::new(self.board);
         let given = &found["fields"];
         let project = given["project"].as_str().unwrap_or("");
         let (type_id, meta) = plan
@@ -293,9 +304,7 @@ impl Press<'_> {
             .sibling(given["like"].as_str().unwrap_or(""))
             .map_err(said)?;
         let me = if given["assignee"] == "me" || given["assignee"] == "" {
-            jira.get("/rest/api/3/myself")
-                .ok()
-                .and_then(|me| me["accountId"].as_str().map(String::from))
+            self.board.me().ok().map(|me| me.account_id)
         } else {
             None
         };
@@ -305,20 +314,30 @@ impl Press<'_> {
                 given["parent"].as_str().filter(|parent| !parent.is_empty()),
                 &me,
             ) {
-                let story = plan.sibling(parent).map_err(said)?;
-                if story["assignee"]["accountId"] == me.as_str() {
+                let story = self
+                    .board
+                    .read_ticket(parent, TicketScope::Assignee)
+                    .map_err(|why| said(why.into()))?;
+                if story
+                    .assignee
+                    .as_ref()
+                    .is_some_and(|one| one.account_id == me.as_str())
+                {
                     draft["fields"]["assignee"] = json!("me");
                 }
             }
         }
-        let fields = Plan::fields_of(&draft, &type_id, &meta, &like, me.as_deref().unwrap_or(""))
-            .map_err(said)?;
+        let fields = Plan::fields_of(
+            &draft,
+            &type_id,
+            &meta,
+            like.as_ref(),
+            me.as_deref().unwrap_or(""),
+        )
+        .map_err(said)?;
         let lacks = Plan::missing(&meta, &fields);
         if !lacks.is_empty() {
-            let names: Vec<&str> = lacks
-                .iter()
-                .filter_map(|one| one["name"].as_str())
-                .collect();
+            let names: Vec<&str> = lacks.iter().map(|one| one.name.as_str()).collect();
             return Err(Self::answer(
                 409,
                 &format!(
@@ -349,6 +368,9 @@ impl Press<'_> {
         }
         let key = found["key"].as_str().unwrap_or("").to_string();
         let what = format!("the change to {key}");
+        if let Err(fail) = self.board.check_login() {
+            return self.failed(&fail, &what);
+        }
         let jira = match self.jira {
             Ok(jira) => jira,
             Err(fail) => return self.failed(fail, &what),
@@ -358,10 +380,13 @@ impl Press<'_> {
             Err(refused) => return refused,
         };
         let sent = (|| {
-            let now_in_jira = jira.get(&format!("/rest/api/3/issue/{key}"))?["fields"].clone();
-            if now_in_jira["updated"] != found["before"]["updated"] {
-                let again = json!({"summary": now_in_jira["summary"], "updated": now_in_jira["updated"],
-                "body": adf::plain(&now_in_jira["description"]).trim()});
+            let now_in_jira = self.board.read_ticket(&key, TicketScope::Full)?;
+            if json!(now_in_jira.updated) != found["before"]["updated"] {
+                let again = json!({
+                    "summary": now_in_jira.summary,
+                    "updated": now_in_jira.updated,
+                    "body": adf::plain(&now_in_jira.description).trim()
+                });
                 let _ = Draft::new(self.conn, self.chat).update(|one| one["before"] = again);
                 return Ok(Some(Self::answer(
                     409,
@@ -382,7 +407,7 @@ impl Press<'_> {
         })();
         match sent {
             Ok(None) => {
-                let link = format!("{}/browse/{key}", jira.site());
+                let link = format!("{}/browse/{key}", self.board.site());
                 let said = format!("{key} updated.");
                 self.finish(&format!("{key} updated · {link}"), &link, &said);
                 Self::answer(200, &said, &json!({"key": key, "link": link}))

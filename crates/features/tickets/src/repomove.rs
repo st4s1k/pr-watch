@@ -1,11 +1,11 @@
 use crate::Error;
 use prw_core::branches::Branches;
 use prw_core::git::Git;
-use prw_core::jirarest::JiraRest;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
+use prw_core::ticketboard::TicketBoard;
 use prw_sessions::launch::Launcher;
 use prw_sessions::{
     end::End,
@@ -28,7 +28,7 @@ impl Restart {
         state_dir: &StateDir,
         sessions: &dyn Sessions,
         programs: &dyn Programs,
-        jira: Option<&dyn JiraRest>,
+        jira: Option<&dyn TicketBoard>,
         id: &str,
         text: &str,
     ) -> Result<(), Error> {
@@ -53,7 +53,7 @@ pub struct RepoMove<'a> {
     pub state_dir: &'a StateDir,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
-    pub jira: Option<&'a dyn JiraRest>,
+    pub jira: Option<&'a dyn TicketBoard>,
     pub git: Option<&'a dyn Git>,
     pub branches: Option<&'a dyn Branches>,
 }

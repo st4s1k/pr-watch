@@ -6,7 +6,6 @@ use prw_core::cli::logwho::LogWho;
 use prw_core::cli::Cli;
 use prw_core::clock::{self, Civil};
 use prw_core::fable::{self, Fable};
-use prw_core::jirarest::JiraRest;
 use prw_core::notifier::Notifier;
 use prw_core::pass::PassEvent;
 use prw_core::programs::HostPrograms;
@@ -14,6 +13,7 @@ use prw_core::session::sessionhost::SessionHost;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Who;
+use prw_core::ticketboard::TicketBoard;
 use prw_core::wire::Failure;
 use prw_core::{door, keep, log};
 use prw_errors::Report;
@@ -241,7 +241,7 @@ impl PlanLimit {
         hung: &Hung,
         claude: &dyn ClaudeLink,
         notifier: &dyn Notifier,
-        jira: Option<&dyn JiraRest>,
+        board: Option<&dyn TicketBoard>,
     ) -> Result<(), Failure> {
         for cli in Cli::ALL {
             let legacy = cli.provider().has_local_usage_hold()
@@ -268,7 +268,7 @@ impl PlanLimit {
                 Self::hold(ctx, state_dir, session.cli, &said, reset)?;
             }
             let host = SessionHost::new(state_dir);
-            let launcher = Launcher::of(state_dir, &host, &HostPrograms, claude, notifier, jira);
+            let launcher = Launcher::of(state_dir, &host, &HostPrograms, claude, notifier, board);
             if let Ok(Some(next_id)) =
                 Handover::continue_on_other(&launcher, ctx.conn, &session, ctx.now)
             {

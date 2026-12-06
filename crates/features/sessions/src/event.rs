@@ -3,10 +3,10 @@ use std::path::Path;
 use crate::Error;
 use prw_core::cli::log::SessionLog;
 use prw_core::cli::Cli;
-use prw_core::jirarest::JiraRest;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
+use prw_core::ticketboard::TicketBoard;
 use prw_core::{clock, keep, store};
 use serde_json::{json, Value};
 
@@ -27,7 +27,7 @@ pub struct Event<'a> {
     state_dir: &'a StateDir,
     sessions: &'a dyn Sessions,
     programs: &'a dyn Programs,
-    jira: Option<&'a dyn JiraRest>,
+    jira: Option<&'a dyn TicketBoard>,
     id: &'a str,
 }
 
@@ -36,14 +36,14 @@ impl<'a> Event<'a> {
         state_dir: &'a StateDir,
         sessions: &'a dyn Sessions,
         programs: &'a dyn Programs,
-        jira: Option<&'a dyn JiraRest>,
+        board: Option<&'a dyn TicketBoard>,
         id: &'a str,
     ) -> Self {
         Self {
             state_dir,
             sessions,
             programs,
-            jira,
+            jira: board,
             id,
         }
     }

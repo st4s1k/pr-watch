@@ -9,6 +9,7 @@ use prw_core::state::State;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
+use prw_core::ticketboard::TicketBoard;
 use prw_core::{clock, keep};
 use prw_errors::Report;
 use prw_jira::JiraTracker;
@@ -79,6 +80,7 @@ pub struct Moves<'a> {
 }
 
 struct Check<'a> {
+    board: &'a dyn TicketBoard,
     jira: &'a dyn JiraRest,
     claims: &'a Claims<'a>,
     round: &'a Round<'a>,
@@ -226,6 +228,7 @@ impl Moves<'_> {
         &self,
         reg: &Registry,
         conn: &mut Connection,
+        board: &dyn TicketBoard,
         jira: &dyn JiraRest,
         claims: &Claims<'_>,
         read: &Value,
@@ -239,6 +242,7 @@ impl Moves<'_> {
         };
         let wanted = self.rows();
         let check = Check {
+            board,
             jira,
             claims,
             round: &round,
@@ -424,6 +428,7 @@ impl Moves<'_> {
         again: bool,
     ) -> (Turn, Option<String>) {
         let Check {
+            board,
             jira,
             round,
             wanted,
@@ -454,7 +459,7 @@ impl Moves<'_> {
             return (Turn::Passed, None);
         }
         let at = Standing::of(round.read, issue);
-        let columns = Columns::for_key(state_dir, conn, jira, round.read, issue, now);
+        let columns = Columns::for_key(state_dir, conn, board, round.read, issue, now);
         let passed = |target: &str| reached(columns.as_ref(), &at, target);
         if let Some(stuck) = mine.filter(|flag| {
             flag["state"] == "stuck"
@@ -622,7 +627,9 @@ impl Moves<'_> {
         made: &Move,
         flag: impl Fn(&str, &str, &str) -> Value,
     ) -> (Turn, Option<String>) {
-        let Check { jira, round, .. } = *check;
+        let Check {
+            board, jira, round, ..
+        } = *check;
         let Move {
             slot,
             status,
@@ -632,7 +639,7 @@ impl Moves<'_> {
         let Slot { key, point } = slot;
         let what = format!("{key}: its move to {status} in Jira failed");
         if point == "pr" || point == "hand" {
-            prw_sessions::worked::Worked::of(self.state_dir).log_live(conn, jira, key);
+            prw_sessions::worked::Worked::of(self.state_dir).log_live(conn, board, key);
         }
         let moved = if point == "hand" && self.carries(conn, round, key) {
             self.hand_over(conn, jira, round, key)
@@ -697,6 +704,7 @@ impl Moves<'_> {
         &self,
         reg: &Registry,
         conn: &mut Connection,
+        board: &dyn TicketBoard,
         jira: Result<&dyn JiraRest, &Fail>,
         claims: &Claims<'_>,
         slot: Slot<'_>,
@@ -739,7 +747,7 @@ impl Moves<'_> {
             Err(fail) => return (false, fail.to_string()),
         };
         let read = Read::kept(conn);
-        let columns = Columns::for_key(self.state_dir, conn, jira, &read, &issue, clock::now());
+        let columns = Columns::for_key(self.state_dir, conn, board, &read, &issue, clock::now());
         let slot = Slot { key: &issue, point };
         let moved = if flag["carry"] == true {
             let round = Round {

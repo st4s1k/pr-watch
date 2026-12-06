@@ -4,13 +4,13 @@ use std::path::Path;
 use crate::Error;
 use prw_core::claudelink::ClaudeLink;
 use prw_core::cli::log::SessionLog;
-use prw_core::jirarest::JiraRest;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
+use prw_core::ticketboard::TicketBoard;
 use prw_core::{clock, door, keep, log};
 use prw_pr::engine::PR;
 use prw_pr::reread::Reread;
@@ -93,7 +93,7 @@ pub struct Judge<'a> {
     pub programs: &'a dyn Programs,
     pub claude: &'a dyn ClaudeLink,
     pub notifier: &'a dyn Notifier,
-    pub jira: Option<&'a dyn JiraRest>,
+    pub jira: Option<&'a dyn TicketBoard>,
     pub conn: &'a mut Connection,
 }
 

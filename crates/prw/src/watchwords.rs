@@ -1,8 +1,8 @@
 use prw_core::action::{Parsed, Watch, WatchMove};
-use prw_core::jirarest::JiraRest;
 use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
+use prw_core::ticketboard::TicketBoard;
 use prw_core::wire::{usage, Failure, Reply};
 use prw_core::{clock, door, log, pass::Pass, store};
 use prw_fix::unblocked::Blocked;
@@ -90,7 +90,7 @@ impl WatchWords<'_> {
         }
     }
 
-    fn judge<'a>(&'a mut self, jira: Option<&'a dyn JiraRest>) -> Judge<'a> {
+    fn judge<'a>(&'a mut self, jira: Option<&'a dyn TicketBoard>) -> Judge<'a> {
         let adapters = self.app.adapters();
         Judge {
             state_dir: self.state_dir,
@@ -176,7 +176,7 @@ impl WatchWords<'_> {
         let adapters = self.app.adapters();
         let git = adapters.git_or().map_err(usage)?;
         let branches = adapters.branches_or().map_err(usage)?;
-        let jira = adapters.jira().ok();
+        let board = adapters.board();
         let mut ctx = self.app.ctx(&mut self.conn);
         let said = Worktree {
             state_dir: self.state_dir,
@@ -188,7 +188,7 @@ impl WatchWords<'_> {
             &mut ctx,
             adapters.sessions(),
             adapters.programs(),
-            jira.as_ref().map(|jira| jira as &dyn JiraRest),
+            board.signed_in().then_some(board),
         )
         .map_err(usage)?;
         Ok(format!("{key}: {said}\n"))
@@ -241,8 +241,8 @@ impl WatchWords<'_> {
     }
 
     fn session_move(&mut self, id: &str, asks: &WatchMove, now: i64) -> Reply {
-        let jira = self.app.adapters().jira().ok();
-        let jira = jira.as_ref().map(|jira| jira as &dyn JiraRest);
+        let board = self.app.adapters().board();
+        let jira = board.signed_in().then_some(board);
         match asks {
             WatchMove::Log => self.judge(jira).log_text(id).map_err(usage),
             WatchMove::Note(why) => {

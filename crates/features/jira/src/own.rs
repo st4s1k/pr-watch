@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 
+use prw_core::jira::ticket::Comment;
 use prw_core::keep;
 use prw_core::store::Connection;
 use serde_json::Value;
@@ -39,13 +40,11 @@ impl OwnComments {
         first["type"] == "heading" && words.trim().eq_ignore_ascii_case("status")
     }
 
-    pub fn is_own(&self, comment: &Value) -> bool {
+    pub fn is_own(&self, comment: &Comment) -> bool {
         let mine = !self.me.is_empty()
-            && comment["author"]["accountId"].as_str() == Some(self.me.as_str())
-            && Self::is_status(&comment["body"]);
-        mine || comment["id"]
-            .as_str()
-            .is_some_and(|id| self.ids.contains(id))
+            && comment.author.account_id == self.me
+            && Self::is_status(&comment.body);
+        mine || self.ids.contains(&comment.id)
     }
 }
 

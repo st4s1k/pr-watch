@@ -8,11 +8,11 @@ use std::path::Path;
 
 use prw_core::check::Round;
 use prw_core::git::Git;
-use prw_core::jirarest::JiraRest;
 use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::sessions::Sessions;
+use prw_core::ticketboard::TicketBoard;
 use prw_core::wire::usage;
 use prw_core::{keep, log};
 use prw_pr::engine::{Ctx, PUSH_NOTE_DUE};
@@ -31,7 +31,7 @@ pub struct Act<'a> {
     pub branches: Option<&'a dyn Branches>,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
-    pub jira: Option<&'a dyn JiraRest>,
+    pub jira: Option<&'a dyn TicketBoard>,
 }
 
 impl Act<'_> {

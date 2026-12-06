@@ -1,6 +1,5 @@
 use prw_core::action::{Parsed, Pass, PassMove};
 use prw_core::git::Git;
-use prw_core::jirarest::JiraRest;
 use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
 use prw_core::wire::{refused, usage, Args, Failure, Reply};
@@ -180,12 +179,12 @@ impl PassWords<'_> {
         close: &Close,
     ) -> Reply {
         let (state_dir, adapters) = (self.app.state_dir(), self.app.adapters());
-        let jira = adapters.jira().ok();
+        let board = adapters.board();
         let review = PrivateReview::of(
             state_dir,
             adapters.reads(),
             adapters.git(),
-            jira.as_ref().map(|jira| jira as &dyn JiraRest),
+            board.signed_in().then_some(board),
             close,
         );
         let key = pr.to_string();

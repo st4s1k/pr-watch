@@ -39,19 +39,19 @@ impl PrStarters for LiveStarters<'_> {
             return Err(Hold::Failed(format!("{key}: no PR picture kept")));
         };
         let open = Open::read(ctx, key, &picture).map_err(|err| Hold::Failed(err.line))?;
-        let jira = self.parts.jira().ok();
+        let board = self.parts.board();
         let fixes = self
             .parts
-            .fixes(self.state_dir, jira.as_deref())
+            .fixes(self.state_dir, board.signed_in().then_some(board))
             .map_err(|err| Hold::Failed(err.to_string()))?;
         Act::start(ctx, fixes, key, &picture, &open).map_err(|err| Hold::Failed(err.to_string()))
     }
 
     fn conflicts(&self, ctx: &mut Ctx, key: &str) -> Result<String, Hold> {
-        let jira = self.parts.jira().ok();
+        let board = self.parts.board();
         let rebases = self
             .parts
-            .rebases(self.state_dir, jira.as_deref())
+            .rebases(self.state_dir, board.signed_in().then_some(board))
             .map_err(|err| Hold::Failed(err.to_string()))?;
         ConflictJob::of(rebases)
             .start(ctx, key)
@@ -59,7 +59,7 @@ impl PrStarters for LiveStarters<'_> {
     }
 
     fn checks(&self, ctx: &mut Ctx, key: &str) -> Result<String, Hold> {
-        let jira = self.parts.jira().ok();
+        let board = self.parts.board();
         let check_parts = CheckParts {
             git: self.parts.git(),
             branches: self.parts.branches(),
@@ -67,7 +67,7 @@ impl PrStarters for LiveStarters<'_> {
             programs: self.parts.programs(),
             claude: self.parts.claude(),
             notifier: self.parts.notifier(),
-            jira: jira.as_deref(),
+            jira: board.signed_in().then_some(board),
         };
         match (CheckSession { key }).begin(ctx, &check_parts) {
             Ok(Some(Ok(message))) => Ok(message),
@@ -78,14 +78,14 @@ impl PrStarters for LiveStarters<'_> {
     }
 
     fn rework(&self, ctx: &mut Ctx, key: &str) -> Result<String, Hold> {
-        let jira = self.parts.jira().ok();
+        let board = self.parts.board();
         let run = TicketRun {
             state_dir: self.state_dir,
             sessions: self.parts.sessions(),
             programs: self.parts.programs(),
             claude: self.parts.claude(),
             notifier: self.parts.notifier(),
-            jira: jira.as_deref(),
+            jira: board.signed_in().then_some(board),
             git: self.parts.git(),
             branches: self.parts.branches(),
             reads: self.parts.reads(),
@@ -104,12 +104,12 @@ impl PrHold {
         parts: &dyn ServeParts,
         pr: &PrKey,
     ) -> (bool, String) {
-        let jira = parts.jira().ok();
+        let board = parts.board();
         let end = End::of(
             state_dir,
             parts.sessions(),
             parts.programs(),
-            jira.as_deref(),
+            board.signed_in().then_some(board),
         );
         Self::stop_with(ctx, pr, &end)
     }

@@ -1,9 +1,10 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
-use prw_core::jirarest::JiraRest;
+use prw_core::jira::ticket::Ticket;
 use prw_core::keep;
 use prw_core::story::Story;
+use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_core::wire::Failure;
 use prw_jira::OwnComments;
 use prw_pr::engine::{Ctx, PRIVATE};
@@ -15,9 +16,6 @@ use crate::Error;
 const READ: &str = "ticket-read";
 pub const CHANGED: &str = "ticket-changed";
 const DECIDED_AT: &str = "ticket-decided-at";
-const FIELDS: [&str; 5] = ["summary", "description", "comment", "parent", "issuetype"];
-const CHUNK: usize = 100;
-const GONE: u16 = 400;
 
 pub struct Decided {
     story: String,
@@ -54,12 +52,12 @@ impl Decided {
 type Read = (BTreeMap<String, Value>, Option<Decided>);
 
 pub struct TicketPrint<'a> {
-    jira: Option<&'a dyn JiraRest>,
+    board: Option<&'a dyn TicketBoard>,
 }
 
 impl<'a> TicketPrint<'a> {
-    pub fn of(jira: Option<&'a dyn JiraRest>) -> Self {
-        Self { jira }
+    pub fn of(board: Option<&'a dyn TicketBoard>) -> Self {
+        Self { board }
     }
 
     pub(crate) fn short_hash(value: &Value) -> String {
@@ -70,82 +68,67 @@ impl<'a> TicketPrint<'a> {
         })
     }
 
-    fn print_of(fields: &Value, own: &OwnComments) -> Value {
-        let listed = fields["comment"]["comments"]
-            .as_array()
-            .cloned()
-            .unwrap_or_default();
-        let kept: Vec<Value> = listed
+    fn print_of(ticket: &Ticket, own: &OwnComments) -> Value {
+        let kept: Vec<Value> = ticket
+            .comments
             .iter()
             .filter(|one| !own.is_own(one))
-            .map(|one| json!([one["id"], one["updated"]]))
+            .map(|one| json!([one.id, one.updated]))
             .collect();
-        let total = fields["comment"]["total"]
-            .as_i64()
-            .unwrap_or(i64::try_from(listed.len()).unwrap_or(i64::MAX));
-        let count = total - i64::try_from(listed.len() - kept.len()).unwrap_or(i64::MAX);
-        let parent = if fields["issuetype"]["subtask"] == true {
-            fields["parent"]["key"].clone()
+        let total = ticket
+            .comment_total
+            .unwrap_or(i64::try_from(ticket.comments.len()).unwrap_or(i64::MAX));
+        let count = total - i64::try_from(ticket.comments.len() - kept.len()).unwrap_or(i64::MAX);
+        let parent = if ticket.issue_type.subtask {
+            json!(ticket.parent.as_ref().map(|one| one.key.as_str()))
         } else {
             Value::Null
         };
         json!({
-            "text": Self::short_hash(&json!([fields["summary"].as_str().unwrap_or(""), fields["description"]])),
-            "comments": Self::short_hash(&json!([count, kept])), "count": count, "parent": parent,
+            "text": Self::short_hash(&json!([ticket.summary, ticket.description])),
+            "comments": Self::short_hash(&json!([count, kept])),
+            "count": count,
+            "parent": parent,
         })
     }
 
     fn prints(
-        jira: &dyn JiraRest,
+        board: &dyn TicketBoard,
         keys: &[String],
         own: &OwnComments,
     ) -> Result<BTreeMap<String, Value>, Error> {
         let mut found = BTreeMap::new();
-        for part in keys.chunks(CHUNK) {
-            let body = json!({"jql": format!("key in ({})", part.join(", ")), "fields": FIELDS, "maxResults": 100});
-            match jira.search(&body) {
-                Ok(page) => {
-                    for issue in page["issues"].as_array().into_iter().flatten() {
-                        if let Some(key) = issue["key"].as_str() {
-                            found.insert(key.into(), Self::print_of(&issue["fields"], own));
-                        }
-                    }
+        for item in board.read_tickets(keys, TicketScope::Print) {
+            match item.result {
+                Ok(ticket) => {
+                    found.insert(ticket.key.clone(), Self::print_of(&ticket, own));
                 }
-                Err(fail) if fail.status() == Some(GONE) && part.len() > 1 => {
-                    for key in part {
-                        found.extend(Self::prints(jira, std::slice::from_ref(key), own)?);
-                    }
-                }
-                Err(fail) if fail.status() == Some(GONE) => {}
+                Err(fail) if matches!(fail.status(), Some(400 | 404)) => {}
                 Err(fail) => return Err(Error::Jira(fail)),
             }
         }
         Ok(found)
     }
 
-    fn jira_for(&self) -> Option<(&'a dyn JiraRest, String)> {
-        let jira = self.jira?;
-        let me = jira
-            .get("/rest/api/3/myself")
-            .ok()
-            .and_then(|body| body["accountId"].as_str().map(String::from))
-            .unwrap_or_default();
-        Some((jira, me))
+    fn board_for(&self) -> Option<(&'a dyn TicketBoard, String)> {
+        let board = self.board?;
+        let me = board.me().ok().map(|me| me.account_id).unwrap_or_default();
+        Some((board, me))
     }
 
     fn read_tickets(&self, ctx: &Ctx, ticket: &str) -> BTreeMap<String, Value> {
-        let Some((jira, me)) = self.jira_for() else {
+        let Some((board, me)) = self.board_for() else {
             return BTreeMap::new();
         };
         let own = OwnComments::of(ctx.conn, &me);
-        let Ok(mut found) = Self::prints(jira, &[ticket.into()], &own) else {
+        let Ok(mut found) = Self::prints(board, &[ticket.into()], &own) else {
             return BTreeMap::new();
         };
         if let Some(story) = found
             .get(ticket)
             .and_then(|one| one["parent"].as_str().map(String::from))
         {
-            if let Ok(more) = Self::prints(jira, &[story], &own) {
+            if let Ok(more) = Self::prints(board, &[story], &own) {
                 found.extend(more);
             }
         }
@@ -239,7 +222,7 @@ impl<'a> TicketPrint<'a> {
         if by_jira.is_empty() {
             return Ok(());
         }
-        let Some((jira, me)) = self.jira_for() else {
+        let Some((board, me)) = self.board_for() else {
             return Ok(());
         };
         let mut keys: Vec<String> = by_jira
@@ -248,7 +231,7 @@ impl<'a> TicketPrint<'a> {
             .collect();
         keys.sort();
         keys.dedup();
-        let Ok(now) = Self::prints(jira, &keys, &OwnComments::of(ctx.conn, &me)) else {
+        let Ok(now) = Self::prints(board, &keys, &OwnComments::of(ctx.conn, &me)) else {
             return Ok(());
         };
         for (key, read) in by_jira {

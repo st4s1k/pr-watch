@@ -1,5 +1,4 @@
 use prw_core::action::{Conflict, Parsed};
-use prw_core::jirarest::JiraRest;
 use prw_core::wire::{usage, Args, Reply};
 use prw_rebase::conflict::ConflictJob;
 
@@ -19,9 +18,9 @@ impl RebaseWords<'_> {
         let folder = self.args.flag("--folder");
         match said? {
             Conflict::Solved(pr) => {
-                let jira = adapters.jira().ok();
+                let board = adapters.board();
                 let rebases = adapters
-                    .rebases(jira.as_ref().map(|jira| jira as &dyn JiraRest))
+                    .rebases(board.signed_in().then_some(board))
                     .map_err(usage)?;
                 ConflictJob::of(rebases).solved(&mut ctx, &pr, folder)
             }

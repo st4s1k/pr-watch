@@ -1,7 +1,8 @@
 use std::path::PathBuf;
 
 use prw_core::git::MockGit;
-use prw_core::jirarest::MockJiraRest;
+use prw_core::jira::ticket::{Comment, Person, Ticket, TicketStatus};
+use prw_core::ticketboard::{MockTicketBoard, TicketScope};
 use serde_json::json;
 
 use super::*;
@@ -15,16 +16,16 @@ fn xml(key: &str, kind: &str, parent: &str, team: &str) -> String {
     format!("<rss><channel><item><key id=\"1\">{key}</key><type id=\"5\">{kind}</type>{parent}<customfield><customfieldname>Team</customfieldname><customfieldvalues>{team}</customfieldvalues></customfield></item></channel></rss>")
 }
 
-fn jira(story_team: &'static str, epic_team: &'static str) -> MockJiraRest {
-    let mut rest = MockJiraRest::new();
-    rest.expect_text().returning(move |path, _| {
-        Ok(if path.contains("PRJ-100") {
+fn jira(story_team: &'static str, epic_team: &'static str) -> MockTicketBoard {
+    let mut board = MockTicketBoard::new();
+    board.expect_export_xml().returning(move |key| {
+        Ok(if key == "PRJ-100" {
             xml("PRJ-100", "Epic", "", epic_team)
         } else {
             xml("PRJ-1", "Story", "PRJ-100", story_team)
         })
     });
-    rest
+    board
 }
 
 struct World {
@@ -46,9 +47,14 @@ impl World {
         }
     }
 
-    fn sync(&self, rest: &MockJiraRest, git: Option<&dyn Git>, service: Option<&str>) -> String {
+    fn sync(
+        &self,
+        board: &MockTicketBoard,
+        git: Option<&dyn Git>,
+        service: Option<&str>,
+    ) -> String {
         let filing = Filing::of(&self.state_dir).unwrap();
-        Export::new(rest, git, &self.state_dir)
+        Export::new(board, git, &self.state_dir)
             .sync(&filing, "PRJ-1", service)
             .unwrap()
     }
@@ -153,20 +159,51 @@ fn with_no_service_named_the_repo_you_stand_in_is_the_service() {
 
 #[test]
 fn text_prints_the_description_and_comments_and_what_each_replies_to() {
-    let mut rest = MockJiraRest::new();
+    let mut board = MockTicketBoard::new();
     let said = |words: &str| {
         json!({"type": "doc", "content": [{"type": "paragraph",
             "content": [{"type": "text", "text": words}]}]})
     };
-    let issue = json!({"key": "PRJ-1", "fields": {"summary": "A story",
-        "status": {"name": "To Do"}, "description": said("Plain words"),
-        "comment": {"total": 2, "comments": [
-            {"id": "7", "author": {"displayName": "Ann"}, "created": "2026-10-27", "body": said("Hello")},
-            {"id": "8", "parentId": "7", "author": {"displayName": "Bob"}, "created": "2026-10-28",
-             "body": said("Hi back")}]}}});
-    rest.expect_get().returning(move |_| Ok(issue.clone()));
+    let ticket = Ticket {
+        key: "PRJ-1".into(),
+        summary: "A story".into(),
+        status: TicketStatus {
+            name: "To Do".into(),
+            ..TicketStatus::default()
+        },
+        description: said("Plain words"),
+        comment_total: Some(2),
+        comments: vec![
+            Comment {
+                id: "7".into(),
+                author: Person {
+                    display_name: "Ann".into(),
+                    ..Person::default()
+                },
+                created: "2026-10-27".into(),
+                body: said("Hello"),
+                ..Comment::default()
+            },
+            Comment {
+                id: "8".into(),
+                parent_id: Some("7".into()),
+                author: Person {
+                    display_name: "Bob".into(),
+                    ..Person::default()
+                },
+                created: "2026-10-28".into(),
+                body: said("Hi back"),
+                ..Comment::default()
+            },
+        ],
+        ..Ticket::default()
+    };
+    board
+        .expect_read_ticket()
+        .withf(|key, scope| key == "PRJ-1" && *scope == TicketScope::Text)
+        .returning(move |_, _| Ok(ticket.clone()));
     let w = World::new("text");
-    let out = Export::new(&rest, None, &w.state_dir)
+    let out = Export::new(&board, None, &w.state_dir)
         .text(&["PRJ-1"])
         .unwrap();
     for part in [

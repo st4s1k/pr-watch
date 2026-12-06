@@ -3,7 +3,6 @@ use std::path::{Path, PathBuf};
 use prw_core::claudelink::ClaudeLink;
 use prw_core::cli::Cli;
 use prw_core::door;
-use prw_core::jirarest::JiraRest;
 use prw_core::macwait::Macwait;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
@@ -11,6 +10,7 @@ use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
+use prw_core::ticketboard::TicketBoard;
 use prw_core::{clock, keep, log, macwait, uncounted};
 use prw_pr::engine::{OWNER_BEAT, PR, SESSION_BEAT};
 use prw_usage::units;
@@ -90,7 +90,7 @@ pub struct Pulse<'a> {
     programs: &'a dyn Programs,
     claude: &'a dyn ClaudeLink,
     notifier: &'a dyn Notifier,
-    jira: Option<&'a dyn JiraRest>,
+    jira: Option<&'a dyn TicketBoard>,
 }
 
 impl<'a> Pulse<'a> {
@@ -101,7 +101,7 @@ impl<'a> Pulse<'a> {
         programs: &'a dyn Programs,
         claude: &'a dyn ClaudeLink,
         notifier: &'a dyn Notifier,
-        jira: Option<&'a dyn JiraRest>,
+        jira: Option<&'a dyn TicketBoard>,
     ) -> Self {
         Pulse {
             conn,

@@ -71,11 +71,15 @@ impl TicketWords<'_> {
             return Err(Failure { code: 3, line });
         }
         let jira_result = adapters.jira();
-        let jira = jira_result.as_ref().ok().map(|jira| jira as &dyn JiraRest);
+        let board = adapters.board();
+        let jira = board.signed_in().then_some(board);
         let still_here = |conn: &store::Connection, key: &str| {
-            prw_tickets::Left { state_dir, jira }
-                .stop(conn, key)
-                .map_or(Ok(()), |line| Err(Failure { code: 3, line }))
+            prw_tickets::Left {
+                state_dir,
+                board: jira,
+            }
+            .stop(conn, key)
+            .map_or(Ok(()), |line| Err(Failure { code: 3, line }))
         };
         let git = adapters.git();
         let branches = adapters.branches();
@@ -241,6 +245,7 @@ impl TicketWords<'_> {
         let line = press
             .run(
                 &mut conn,
+                adapters.board(),
                 jira_result.as_ref().map(|jira| jira as &dyn JiraRest),
                 button,
                 &Value::Null,

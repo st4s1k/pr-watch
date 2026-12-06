@@ -1,12 +1,12 @@
 use crate::Error;
 use std::path::Path;
 
-use prw_core::jirarest::JiraRest;
 use prw_core::prkey::PrKey;
 use prw_core::programs::Programs;
 use prw_core::session::{env, start, Kind};
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
+use prw_core::ticketboard::TicketBoard;
 use prw_core::{clock, store};
 
 use crate::end::End;
@@ -18,7 +18,7 @@ pub struct Mine<'a> {
     state_dir: &'a StateDir,
     sessions: &'a dyn Sessions,
     programs: &'a dyn Programs,
-    jira: Option<&'a dyn JiraRest>,
+    jira: Option<&'a dyn TicketBoard>,
     folder: &'a Path,
     prompt: &'a str,
 }
@@ -28,7 +28,7 @@ impl<'a> Mine<'a> {
         state_dir: &'a StateDir,
         sessions: &'a dyn Sessions,
         programs: &'a dyn Programs,
-        jira: Option<&'a dyn JiraRest>,
+        jira: Option<&'a dyn TicketBoard>,
         folder: &'a Path,
         prompt: &'a str,
     ) -> Self {

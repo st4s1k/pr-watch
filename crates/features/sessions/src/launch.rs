@@ -10,7 +10,6 @@ use std::time::Duration;
 
 use prw_core::claudelink::ClaudeLink;
 use prw_core::fable::Fable;
-use prw_core::jirarest::JiraRest;
 use prw_core::notifier::Notifier;
 use prw_core::prkey::PrKey;
 use prw_core::programs::Programs;
@@ -18,6 +17,7 @@ use prw_core::session::env::DockerEnv;
 use prw_core::session::{env, start};
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
+use prw_core::ticketboard::TicketBoard;
 use prw_core::{clock, log, paths, store};
 use serde_json::{json, Value};
 
@@ -53,7 +53,7 @@ pub struct Launcher<'a> {
     programs: &'a dyn Programs,
     claude: Option<&'a dyn ClaudeLink>,
     notifier: Option<&'a dyn Notifier>,
-    jira: Option<&'a dyn JiraRest>,
+    jira: Option<&'a dyn TicketBoard>,
 }
 
 impl<'a> Launcher<'a> {
@@ -63,7 +63,7 @@ impl<'a> Launcher<'a> {
         programs: &'a dyn Programs,
         claude: &'a dyn ClaudeLink,
         notifier: &'a dyn Notifier,
-        jira: Option<&'a dyn JiraRest>,
+        jira: Option<&'a dyn TicketBoard>,
     ) -> Self {
         Self {
             state_dir,
@@ -79,7 +79,7 @@ impl<'a> Launcher<'a> {
         state_dir: &'a StateDir,
         sessions: &'a dyn Sessions,
         programs: &'a dyn Programs,
-        jira: Option<&'a dyn JiraRest>,
+        jira: Option<&'a dyn TicketBoard>,
         id: &str,
         input: &str,
     ) -> Result<(), Error> {

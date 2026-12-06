@@ -1,7 +1,7 @@
 use prw_core::git::Git;
-use prw_core::jirarest::JiraRest;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
+use prw_core::ticketboard::TicketBoard;
 use prw_sessions::sender::Sender;
 use std::collections::BTreeMap;
 
@@ -30,7 +30,7 @@ pub struct SessionsHear<'a> {
     state_dir: &'a StateDir,
     sessions: &'a dyn Sessions,
     programs: &'a dyn Programs,
-    jira: Option<&'a dyn JiraRest>,
+    jira: Option<&'a dyn TicketBoard>,
     git: &'a dyn Git,
 }
 
@@ -39,7 +39,7 @@ impl<'a> SessionsHear<'a> {
         state_dir: &'a StateDir,
         sessions: &'a dyn Sessions,
         programs: &'a dyn Programs,
-        jira: Option<&'a dyn JiraRest>,
+        jira: Option<&'a dyn TicketBoard>,
         git: &'a dyn Git,
     ) -> SessionsHear<'a> {
         SessionsHear {

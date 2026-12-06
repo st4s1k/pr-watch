@@ -1,8 +1,8 @@
 use prw_core::cli::Cli;
-use prw_core::jira::adf;
-use prw_core::jirarest::JiraRest;
+use prw_core::jira::ticket::Comment;
 use prw_core::keep;
 use prw_core::store::Connection;
+use prw_core::ticketboard::TicketBoard;
 use serde_json::Value;
 
 use crate::read;
@@ -12,24 +12,20 @@ use crate::ticketrun::TicketRun;
 const NOTE: &str = "ticket-comment-seen";
 const STEPS: [&str; 4] = ["build", "test", "pr", "finishing"];
 
-fn id_of(comment: &Value) -> u64 {
-    comment["id"]
-        .as_str()
-        .and_then(|id| id.parse().ok())
-        .unwrap_or(0)
+fn id_of(comment: &Comment) -> u64 {
+    comment.id.parse().unwrap_or(0)
 }
 
-fn line(comment: &Value) -> String {
-    format!(
-        "{}: {}",
-        comment["author"]["displayName"]
-            .as_str()
-            .unwrap_or("Someone"),
-        adf::plain(&comment["body"]).trim()
-    )
+fn line(comment: &Comment) -> String {
+    let who = if comment.author.display_name.is_empty() {
+        "Someone"
+    } else {
+        &comment.author.display_name
+    };
+    format!("{who}: {}", comment.text().trim())
 }
 
-pub(crate) fn told(key: &str, comments: &[&Value], cli: Cli) -> String {
+pub(crate) fn told(key: &str, comments: &[&Comment], cli: Cli) -> String {
     let lines: Vec<String> = comments.iter().map(|one| line(one)).collect();
     format!(
         "PR Watch: a teammate commented on {key}.\n{}\nAnswer a question in the thread by the {} skill's \
@@ -40,13 +36,13 @@ pub(crate) fn told(key: &str, comments: &[&Value], cli: Cli) -> String {
 }
 
 pub struct Back<'a> {
-    pub jira: &'a dyn JiraRest,
+    pub board: &'a dyn TicketBoard,
     pub data: &'a Value,
 }
 
 impl Back<'_> {
     pub fn follow(&self, conn: &mut Connection, run: &TicketRun<'_>) -> Vec<String> {
-        let Self { jira, data } = *self;
+        let Self { board, data } = *self;
         let me = data["me"].as_str().unwrap_or("");
         let mut lines = Vec::new();
         for (key, ticket) in Ticket::with_steps(conn, &read::all(data)) {
@@ -56,10 +52,10 @@ impl Back<'_> {
             let Some(session) = ticket.last_session(conn) else {
                 continue;
             };
-            let Ok(mut found) = prw_jira::Issue::of(jira, &key).comments() else {
+            let Ok(mut found) = board.comments(&key) else {
                 continue;
             };
-            found.retain(|one| one["author"]["displayName"].as_str() != Some(me));
+            found.retain(|one| me.is_empty() || one.author.display_name != me);
             found.sort_by_key(id_of);
             let newest = found.last().map_or(0, id_of);
             let seen: Option<u64> = keep::Keep::on(conn)
@@ -67,7 +63,7 @@ impl Back<'_> {
                 .ok()
                 .flatten()
                 .and_then(|text| text.parse().ok());
-            let new: Vec<&Value> = found
+            let new: Vec<&Comment> = found
                 .iter()
                 .filter(|one| seen.is_some_and(|seen| id_of(one) > seen))
                 .collect();

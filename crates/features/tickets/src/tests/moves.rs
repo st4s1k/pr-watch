@@ -13,6 +13,7 @@ use prw_core::sessions::MockSessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
 use prw_core::table::{Registry, Who};
+use prw_core::ticketboard::MockTicketBoard;
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use serde_json::{json, Value};
@@ -37,18 +38,19 @@ fn follow(
     let programs = MockPrograms::new();
     let claude = MockClaudeLink::new();
     let notifier = MockNotifier::new();
+    let board = MockTicketBoard::new();
     let claims = Claims {
         state_dir: moves.state_dir,
         sessions: &sessions,
         programs: &programs,
         claude: &claude,
         notifier: &notifier,
-        jira: Some(jira),
+        jira: Some(&board),
         git: None,
         branches: None,
         reads: None,
     };
-    moves.follow(reg, conn, jira, &claims, read, now)
+    moves.follow(reg, conn, &board, jira, &claims, read, now)
 }
 
 fn answer(
@@ -64,18 +66,19 @@ fn answer(
     let programs = MockPrograms::new();
     let claude = MockClaudeLink::new();
     let notifier = MockNotifier::new();
+    let board = MockTicketBoard::new();
     let claims = Claims {
         state_dir: moves.state_dir,
         sessions: &sessions,
         programs: &programs,
         claude: &claude,
         notifier: &notifier,
-        jira: jira.ok(),
+        jira: jira.is_ok().then_some(&board),
         git: None,
         branches: None,
         reads: None,
     };
-    moves.answer(reg, conn, jira, &claims, Slot { key, point }, yes)
+    moves.answer(reg, conn, &board, jira, &claims, Slot { key, point }, yes)
 }
 
 static RUN: AtomicU32 = AtomicU32::new(0);

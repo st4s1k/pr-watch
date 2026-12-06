@@ -1,38 +1,46 @@
 use crate::newcomment::{CommentEvent, NewComment, KEPT, PRINT};
 use prw_core::door::KeyState;
-use prw_core::jira::adf;
-use prw_core::jirarest::JiraRest;
+use prw_core::jira::ticket::Comment;
 use prw_core::state::State;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
+use prw_core::ticketboard::TicketBoard;
 use prw_jira::OwnComments;
 use serde_json::{json, Value};
 
 pub struct NewComments<'a> {
-    pub jira: &'a dyn JiraRest,
+    pub board: &'a dyn TicketBoard,
     pub data: &'a Value,
     pub now: i64,
 }
 
-fn by(comment: &Value, account: &str) -> bool {
-    comment["author"]["accountId"].as_str() == Some(account)
+fn by(comment: &Comment, account: &str) -> bool {
+    !account.is_empty() && comment.author.account_id == account
 }
 
-fn created(comment: &Value) -> i64 {
-    prw_jira::time(comment["created"].as_str().unwrap_or("")).unwrap_or(0)
+fn created(comment: &Comment) -> i64 {
+    prw_jira::time(&comment.created).unwrap_or(0)
 }
 
 impl NewComments<'_> {
-    fn newest<'c>(found: impl Iterator<Item = &'c Value>) -> Option<&'c Value> {
+    fn newest<'c>(found: impl Iterator<Item = &'c Comment>) -> Option<&'c Comment> {
         found.max_by_key(|one| created(one))
     }
 
-    fn kept(&self, key: &str, comment: &Value, me: &str) -> Value {
-        let id = comment["id"].as_str().unwrap_or("");
-        json!({"id": id, "who": comment["author"]["displayName"].as_str().unwrap_or("Someone"),
-            "url": format!("{}/browse/{key}?focusedCommentId={id}", self.jira.site()),
-            "at": created(comment), "asks": prw_jira::mentions(&comment["body"], me),
-            "text": adf::plain(&comment["body"]).trim()})
+    fn kept(&self, key: &str, comment: &Comment, me: &str) -> Value {
+        let who = if comment.author.display_name.is_empty() {
+            "Someone"
+        } else {
+            &comment.author.display_name
+        };
+        json!({
+            "id": comment.id,
+            "who": who,
+            "url": format!("{}/browse/{key}?focusedCommentId={}", self.board.site(), comment.id),
+            "at": created(comment),
+            "asks": comment.mentions(me),
+            "text": comment.text().trim()
+        })
     }
 
     fn one(
@@ -57,7 +65,7 @@ impl NewComments<'_> {
             return None;
         }
         let since = print["since"].as_i64().unwrap_or(self.now);
-        let found = prw_jira::Issue::of(self.jira, key).comments().ok()?;
+        let found = self.board.comments(key).ok()?;
         let others = found.iter().filter(|one| !own.is_own(one));
         let theirs = Self::newest(
             others
@@ -83,12 +91,12 @@ impl NewComments<'_> {
                 if state != Some(NewComment::New) {
                     let sent = machine.advance(CommentEvent::Comment, Who::Check);
                     NewComment::send(sent, reg, conn, self.now).ok()?;
-                    said = Some(format!(
-                        "{key}: a new comment of {}",
-                        theirs["author"]["displayName"]
-                            .as_str()
-                            .unwrap_or("someone")
-                    ));
+                    let who = if theirs.author.display_name.is_empty() {
+                        "someone"
+                    } else {
+                        &theirs.author.display_name
+                    };
+                    said = Some(format!("{key}: a new comment of {who}"));
                 }
             }
             _ => {}

@@ -7,6 +7,7 @@ use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
+use prw_core::ticketboard::TicketBoard;
 use serde_json::{json, Value};
 use std::fmt::Write as _;
 
@@ -223,7 +224,12 @@ impl<'a> NewTicketApi<'a> {
         request["version"].as_i64()
     }
 
-    pub fn make(&mut self, request: &Value, jira: JiraPart) -> (u16, Value) {
+    pub fn make(
+        &mut self,
+        request: &Value,
+        board: &dyn TicketBoard,
+        jira: JiraPart,
+    ) -> (u16, Value) {
         match self.chat_id(request) {
             Some(id) => Press {
                 state_dir: self.state_dir,
@@ -234,6 +240,7 @@ impl<'a> NewTicketApi<'a> {
                 conn: self.conn,
                 chat: &id,
                 now: self.now,
+                board,
                 jira,
             }
             .create(request["anyway"] == true, Self::seen(request)),
@@ -241,7 +248,12 @@ impl<'a> NewTicketApi<'a> {
         }
     }
 
-    pub fn change(&mut self, request: &Value, jira: JiraPart) -> (u16, Value) {
+    pub fn change(
+        &mut self,
+        request: &Value,
+        board: &dyn TicketBoard,
+        jira: JiraPart,
+    ) -> (u16, Value) {
         match self.chat_id(request) {
             Some(id) => Press {
                 state_dir: self.state_dir,
@@ -252,6 +264,7 @@ impl<'a> NewTicketApi<'a> {
                 conn: self.conn,
                 chat: &id,
                 now: self.now,
+                board,
                 jira,
             }
             .update(Self::seen(request)),

@@ -3,7 +3,6 @@ use prw_core::branches::Branches;
 use prw_core::checkouts::Checkouts;
 use prw_core::claudelink::ClaudeLink;
 use prw_core::git::Git;
-use prw_core::jirarest::JiraRest;
 use prw_core::log;
 use prw_core::notifier::Notifier;
 use prw_core::prkey::PrKey;
@@ -12,6 +11,7 @@ use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
+use prw_core::ticketboard::TicketBoard;
 use prw_core::wire::{refused, usage, Failure};
 use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;
@@ -39,7 +39,7 @@ pub struct Rebases<'a> {
     pub programs: &'a dyn Programs,
     pub claude: &'a dyn ClaudeLink,
     pub notifier: &'a dyn Notifier,
-    pub jira: Option<&'a dyn JiraRest>,
+    pub jira: Option<&'a dyn TicketBoard>,
 }
 
 impl<'a> Rebases<'a> {

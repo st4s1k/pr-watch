@@ -84,6 +84,7 @@ impl ChatWords<'_> {
             notifier: adapters.notifier(),
             conn: &mut self.app.open()?,
             now: clock::now(),
+            board: adapters.board(),
             jira: jira.as_ref().map(|jira| jira as &dyn JiraRest),
         }
         .run(said, &Self::session())
@@ -187,22 +188,16 @@ impl ChatWords<'_> {
             Read::Prs(which) => {
                 GitHubRead::prs(state_dir, which.unwrap_or("all"), adapters.branches_or())
             }
-            Read::Ticket(key) => {
-                let jira = adapters.jira();
-                JiraRead {
-                    state_dir,
-                    jira: jira.as_ref().map(|jira| jira as &dyn JiraRest),
-                }
-                .ticket(key)
+            Read::Ticket(key) => JiraRead {
+                state_dir,
+                board: adapters.board(),
             }
-            Read::Board(words) => {
-                let jira = adapters.jira();
-                JiraRead {
-                    state_dir,
-                    jira: jira.as_ref().map(|jira| jira as &dyn JiraRest),
-                }
-                .board(words)
+            .ticket(key),
+            Read::Board(words) => JiraRead {
+                state_dir,
+                board: adapters.board(),
             }
+            .board(words),
             Read::Log { repo, path } => github(repo).log(path),
             Read::Code {
                 repo,

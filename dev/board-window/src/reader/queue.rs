@@ -235,8 +235,7 @@ fn wait_words(
         let n = n.filter(|_| id == own);
         let (title, head) = match n {
             Some(n) => {
-                let total =
-                    parts::total_of_item(item.content.len(), &text_of(id).unwrap_or_default());
+                let total = parts::total_of_item(&text_of(id).unwrap_or_default());
                 let part = |head: &str| parts::part_title(head, n, total, "");
                 (
                     part(&parts::head_of(&item.title)),
@@ -286,7 +285,8 @@ fn wait_words(
 
 pub(crate) fn text_in(kept: &mut Kept, queue: &Path, known: &Known, id: &str) -> Option<String> {
     let (item, _) = known.get(id).filter(|(_, at)| *at != At::Done)?;
-    kept.read(&queue.join(item.content.first()?))
+    let md = item.read_md(|rel| kept.read(&queue.join(rel)));
+    (!md.is_empty()).then_some(md)
 }
 
 fn row(item: &Item, md: &str, tools: &Path, n: usize) -> QueueRow {
@@ -340,11 +340,7 @@ fn building_row(
             .into_iter()
             .map(|(i, _, _)| i)
             .find(|i| same_title(&i.title, title))?;
-        let md = item
-            .content
-            .first()
-            .and_then(|c| kept.read(&queue.join(c)))
-            .unwrap_or_default();
+        let md = item.read_md(|rel| kept.read(&queue.join(rel)));
         Some((item, md.trim().to_string()))
     })?;
     Some(QueueRow {

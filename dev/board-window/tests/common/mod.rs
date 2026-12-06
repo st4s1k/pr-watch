@@ -408,7 +408,7 @@ impl Tools {
     pub fn item(&self, sub: &str, id: &str, extra: Value) {
         let lane = sub.rsplit('/').next().unwrap();
         let mut item = serde_json::json!({"id": id, "title": format!("Title of {id}."), "size": "S", "kind": "feature",
-            "lane": lane, "content": [format!("items/{id}.md")], "queued": "2026-10-20 10:00"});
+            "lane": lane, "queued": "2026-10-20 10:00"});
         let Value::Object(map) = extra else {
             panic!("extra is not an object");
         };

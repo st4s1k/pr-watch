@@ -35,10 +35,10 @@ fn bug(title: &str) -> String {
     item(title, "S", "bug", "")
 }
 
-fn add(w: &World, name: &str, text: &str, flags: &[&str]) -> (i32, String, String) {
+fn add(w: &World, text: &str, flags: &[&str]) -> (i32, String, String) {
     add_words(
         w,
-        name,
+        "item.txt",
         text,
         flags,
         &Strings::at(Path::new("/no/such/words")),
@@ -47,14 +47,14 @@ fn add(w: &World, name: &str, text: &str, flags: &[&str]) -> (i32, String, Strin
 
 fn add_words(
     w: &World,
-    name: &str,
+    file_name: &str,
     text: &str,
     flags: &[&str],
     strings: &Strings,
 ) -> (i32, String, String) {
-    let file = w.tmp.join("item.txt");
+    let file = w.tmp.join(file_name);
     fs::write(&file, text).unwrap();
-    let mut args = vec![name.to_string(), file.display().to_string()];
+    let mut args = vec![file.display().to_string()];
     args.extend(flags.iter().map(std::string::ToString::to_string));
     let said = queueadd::add_with(&w.q, &args, strings);
     (said.code, said.out, said.err)
@@ -71,35 +71,26 @@ fn a_tools_item_is_a_pair_on_origin_at_the_rules_place() {
         "feature",
         "Confirmed: the maintainer, 2026-10-22: \"yes\".\nFollows: DECISIONS Rule one\n",
     );
-    let (code, out, err) = add(&w, "big", &big, &["--lane", "tools"]);
+    let (code, out, err) = add(&w, &big, &["--lane", "tools"]);
     assert_eq!((code, err.as_str()), (0, ""));
-    assert_eq!(out, "tools place 1 of 1: after '(top)', before '(end)'\nwrote ~/.pr-watch-dev/queue/tools/big.json\n");
-    let json = json_of(&w.q, "tools/big.json");
+    assert_eq!(out, "tools place 1 of 1: after '(top)', before '(end)'\nwrote ~/.pr-watch-dev/queue/tools/a-big-one.json\n");
+    let json = json_of(&w.q, "tools/a-big-one.json");
     assert!(
         json["queued"]
             .as_str()
             .is_some_and(|q| q.len() == 16 && q.as_bytes()[10] == b' '),
         "{json}"
     );
+    assert!(json.get("content").is_none(), "{json}");
     assert_eq!(
-        (
-            &json["title"],
-            &json["size"],
-            &json["kind"],
-            &json["content"]
-        ),
-        (
-            &json!("A big one."),
-            &json!("L"),
-            &json!("feature"),
-            &json!(["items/big.md"])
-        )
+        (&json["title"], &json["size"], &json["kind"]),
+        (&json!("A big one."), &json!("L"), &json!("feature"))
     );
     assert_eq!(
         json["confirmed"],
         json!(["the maintainer, 2026-10-22: \"yes\"."])
     );
-    let small = add(&w, "small", &bug("A small one."), &["--lane", "tools"]).1;
+    let small = add(&w, &bug("A small one."), &["--lane", "tools"]).1;
     assert!(
         small.starts_with("tools place 1 of 2: after '(top)', before 'A big one.'"),
         "{small}"
@@ -107,28 +98,49 @@ fn a_tools_item_is_a_pair_on_origin_at_the_rules_place() {
     assert_eq!(
         on_origin(&w),
         [
-            "items/big.md",
-            "items/small.md",
-            "tools/big.json",
-            "tools/small.json"
+            "items/a-big-one.md",
+            "items/a-small-one.md",
+            "tools/a-big-one.json",
+            "tools/a-small-one.json"
         ]
     );
-    let dry = add(&w, "dry", &bug("Dry."), &["--lane", "tools", "--dry-run"]);
+    let dry = add(&w, &bug("Dry."), &["--lane", "tools", "--dry-run"]);
     assert!(
         dry.1
             .starts_with("tools place 2 of 3: after 'A small one.'"),
         "{}",
         dry.1
     );
-    assert_eq!(files(&w.q, "tools"), ["big.json", "small.json"]);
+    assert_eq!(files(&w.q, "tools"), ["a-big-one.json", "a-small-one.json"]);
     let dashed = add(
         &w,
-        "dashed",
         &format!("- {}", bug("Dashed one.")),
         &["--lane", "tools"],
     );
     assert_eq!(dashed.0, 0, "{}", dashed.2);
-    assert_eq!(json_of(&w.q, "tools/dashed.json")["title"], "Dashed one.");
+    assert_eq!(
+        json_of(&w.q, "tools/dashed-one.json")["title"],
+        "Dashed one."
+    );
+    let again = add(&w, &bug("Dashed one."), &["--lane", "bugs"]);
+    assert_eq!(again.0, 0, "{}", again.2);
+    assert!(files(&w.q, "bugs").contains(&"dashed-one-2.json".to_string()));
+    assert!(w.q.pairs.root.join("items/dashed-one-2.md").exists());
+    let file = w.tmp.join("extra.txt");
+    fs::write(&file, bug("Extra.")).unwrap();
+    let named = queueadd::add_with(
+        &w.q,
+        &["extra".to_string(), file.display().to_string()],
+        &Strings::at(Path::new("/no/such/words")),
+    );
+    assert_eq!(named.code, 1);
+    assert!(
+        named
+            .err
+            .starts_with("usage: prw-dev run queue-add <item file>"),
+        "{}",
+        named.err
+    );
     assert_eq!(git(&w.origin, &["rev-parse", "main"]), main);
 }
 
@@ -136,18 +148,31 @@ fn a_tools_item_is_a_pair_on_origin_at_the_rules_place() {
 fn a_bug_goes_to_bugs_and_a_tests_item_to_tests() {
     let w = ready("add-lanes");
     decided(&w);
-    let first = add(&w, "bug-a", TESTS_ITEM, &["--lane", "tests"]);
-    assert_eq!((first.0, first.1.as_str()), (0, "tests place 1 of 1: after '(top)', before '(end)'\nwrote ~/.pr-watch-dev/queue/tests/bug-a.json\n"), "{}", first.2);
-    assert!(add(&w, "bug-b", OTHER, &["--force", "--lane", "tests"])
+    let first = add(&w, TESTS_ITEM, &["--lane", "tests"]);
+    assert_eq!(
+        (first.0, first.1.as_str()),
+        (0, "tests place 1 of 1: after '(top)', before '(end)'\nwrote ~/.pr-watch-dev/queue/tests/tests-test-a-a-test-one-fails-on-v1-2-3.json\n"),
+        "{}",
+        first.2
+    );
+    assert!(add(&w, OTHER, &["--force", "--lane", "tests"])
         .1
         .starts_with("tests place 2 of 2"));
-    assert_eq!(files(&w.q, "tests"), ["bug-a.json", "bug-b.json"]);
-    let plain = add(&w, "bug-c", TESTS_ITEM, &[]);
+    assert_eq!(
+        files(&w.q, "tests"),
+        [
+            "tests-test-a-a-test-one-fails-on-v1-2-3.json",
+            "tests-test-b-b-test-two-fails-on-v1-2-3.json"
+        ]
+    );
+    let plain = add(&w, TESTS_ITEM, &[]);
     assert_eq!(plain.0, 0, "{}", plain.2);
-    assert_eq!(files(&w.q, "bugs"), ["bug-c.json"]);
+    assert_eq!(
+        files(&w.q, "bugs"),
+        ["tests-test-a-a-test-one-fails-on-v1-2-3-2.json"]
+    );
     let app = add(
         &w,
-        "feat",
         &item(
             "An app feature.",
             "S",
@@ -162,44 +187,32 @@ fn a_bug_goes_to_bugs_and_a_tests_item_to_tests() {
         "{}",
         app.1
     );
-    assert_eq!(files(&w.q, "app"), ["feat.json"]);
-    assert!(on_origin(&w).contains(&"tests/bug-b.json".to_string()));
-    let last = add(
-        &w,
-        "end",
-        &item("Placed last.", "S", "bug", "Placed: last\n"),
-        &[],
+    assert_eq!(files(&w.q, "app"), ["an-app-feature.json"]);
+    assert!(
+        on_origin(&w).contains(&"tests/tests-test-b-b-test-two-fails-on-v1-2-3.json".to_string())
     );
+    let last = add(&w, &item("Placed last.", "S", "bug", "Placed: last\n"), &[]);
     assert_eq!(last.0, 0, "{}", last.2);
     assert!(
-        last.1.contains("wrote ~/.pr-watch-dev/queue/bugs/end.json"),
+        last.1
+            .contains("wrote ~/.pr-watch-dev/queue/bugs/placed-last.json"),
         "{}",
         last.1
     );
-    assert_eq!(files(&w.q, "later/bugs"), ["end.json"]);
+    assert_eq!(files(&w.q, "later/bugs"), ["placed-last.json"]);
 }
 
 #[test]
 fn a_byte_order_mark_before_the_title_is_no_reason_to_refuse() {
     let w = ready("add-bom");
-    let (code, _, err) = add(
-        &w,
-        "bom",
-        &format!("{}{}", '\u{feff}', bug("With a mark.")),
-        &[],
-    );
+    let (code, _, err) = add(&w, &format!("{}{}", '\u{feff}', bug("With a mark.")), &[]);
     assert_eq!(code, 0, "{err}");
 }
 
 #[test]
 fn a_refused_item_writes_nothing() {
     let w = ready("add-refused");
-    let numbered = add(
-        &w,
-        "numbered",
-        "1. **A numbered one.** *(S · bug)* Text.\n",
-        &[],
-    );
+    let numbered = add(&w, "1. **A numbered one.** *(S · bug)* Text.\n", &[]);
     assert_eq!(numbered.0, 1);
     assert!(
         numbered.2.starts_with(
@@ -208,7 +221,7 @@ fn a_refused_item_writes_nothing() {
         "{}",
         numbered.2
     );
-    let untagged = add(&w, "x", "**No tag.** Words.\n", &["--force"]);
+    let untagged = add(&w, "**No tag.** Words.\n", &["--force"]);
     assert_eq!(untagged.0, 1);
     assert!(
         untagged
@@ -217,7 +230,7 @@ fn a_refused_item_writes_nothing() {
         "{}",
         untagged.2
     );
-    let unconfirmed = add(&w, "y", "**A new look.** *(S · feature)* Words.\n", &[]);
+    let unconfirmed = add(&w, "**A new look.** *(S · feature)* Words.\n", &[]);
     assert_eq!(unconfirmed.0, 1);
     assert!(
         unconfirmed.2.starts_with(
@@ -226,7 +239,7 @@ fn a_refused_item_writes_nothing() {
         "{}",
         unconfirmed.2
     );
-    let lane = add(&w, "z", TESTS_ITEM, &["--lane", "nonsense"]);
+    let lane = add(&w, TESTS_ITEM, &["--lane", "nonsense"]);
     assert_eq!(
         (lane.0, lane.2.as_str()),
         (
@@ -238,16 +251,18 @@ fn a_refused_item_writes_nothing() {
         files(&w.q, "app").len() + files(&w.q, "bugs").len() + files(&w.q, "tests").len(),
         0
     );
-    assert_eq!(add(&w, "one", &bug("Same one."), &[]).0, 0);
-    let twice = add(&w, "again", &bug("Same one."), &[]);
+    assert_eq!(add(&w, &bug("Same one."), &[]).0, 0);
+    let twice = add(&w, &bug("Same one."), &[]);
     assert_eq!(twice.0, 1);
     assert!(
-        twice.2.starts_with("not queued: already queued as one"),
+        twice
+            .2
+            .starts_with("not queued: already queued as same-one"),
         "{}",
         twice.2
     );
-    assert_eq!(add(&w, "q", "**Open.\n", &[]).0, 1);
-    assert_eq!(files(&w.q, "bugs"), ["one.json"]);
+    assert_eq!(add(&w, "**Open.\n", &[]).0, 1);
+    assert_eq!(files(&w.q, "bugs"), ["same-one.json"]);
 }
 
 #[test]
@@ -258,32 +273,32 @@ fn a_refactor_item_needs_its_kind_and_gain() {
     for extra in ["", "Gain: a lot\n", "Why: 3 lines.\n"] {
         let none = add(
             &w,
-            "r",
             &item("Tidy one piece.", "S", "refactor", extra),
             &["--lane", "refactor"],
         );
         assert_eq!((none.0, none.2.as_str()), (1, want));
     }
     assert_eq!(files(&w.q, "refactor"), Vec::<String>::new());
-    let kind = add(&w, "r", &item("Tidy one piece.", "S", "behaviour", "Gain: 3 lines deleted\nConfirmed: the maintainer, 2026-11-08: \"yes\".\nFollows: DECISIONS Rule one\n"), &["--lane", "refactor"]);
+    let kind = add(&w, &item("Tidy one piece.", "S", "behaviour", "Gain: 3 lines deleted\nConfirmed: the maintainer, 2026-11-08: \"yes\".\nFollows: DECISIONS Rule one\n"), &["--lane", "refactor"]);
     assert_eq!(kind.0, 1);
     assert!(kind.2.contains("is kind refactor"), "{}", kind.2);
     let forced = add(
         &w,
-        "r",
         &bug("Tidy one piece."),
         &["--lane", "refactor", "--force"],
     );
     assert_eq!(forced.0, 0, "{}", forced.2);
     let good = add(
         &w,
-        "r2",
         &item("Tidy two.", "S", "refactor", "Gain: 12 ms saved\n"),
         &["--lane", "refactor"],
     );
     assert_eq!(good.0, 0, "{}", good.2);
     assert!(good.1.starts_with("refactor place "), "{}", good.1);
-    assert_eq!(files(&w.q, "refactor"), ["r.json", "r2.json"]);
+    assert_eq!(
+        files(&w.q, "refactor"),
+        ["tidy-one-piece.json", "tidy-two.json"]
+    );
 }
 
 #[test]
@@ -339,7 +354,7 @@ fn the_strings_are_put_out_and_an_error_item_names_its_record() {
     let w = ready("add-strings");
     let (code, out, err) = add_words(
         &w,
-        "error-1247a2c96ec2",
+        "error-1247a2c96ec2.item",
         &format!("- **A path {home}/Workspace/x is named.** *(S · bug)* And {repo} fails.\n"),
         &[],
         &strings,
@@ -352,11 +367,11 @@ fn the_strings_are_put_out_and_an_error_item_names_its_record() {
         "{out}"
     );
     assert_eq!(
-        json_of(&w.q, "bugs/error-1247a2c96ec2.json")["title"],
+        json_of(&w.q, "bugs/a-path-workspace-x-is-named.json")["title"],
         "A path ~/Workspace/x is named."
     );
     assert_eq!(
-        fs::read_to_string(w.q.pairs.root.join("items/error-1247a2c96ec2.md")).unwrap(),
+        fs::read_to_string(w.q.pairs.root.join("items/a-path-workspace-x-is-named.md")).unwrap(),
         "And team-repo fails.\nError record: 1247a2c96ec2.\n"
     );
 }
@@ -607,24 +622,23 @@ fn an_item_names_the_decisions_line_it_carries_out() {
     let w = ready("add-follows");
     let sha = decided(&w);
     let yes = "Confirmed: the maintainer, 2026-11-09: \"yes\".\n";
-    let try_with = |name: &str, title: &str, follows: &str, flags: &[&str]| {
+    let try_with = |title: &str, follows: &str, flags: &[&str]| {
         add(
             &w,
-            name,
             &item(title, "S", "behaviour", &format!("{yes}{follows}")),
             flags,
         )
     };
-    let none = try_with("a", "Item a.", "", &[]);
+    let none = try_with("Item a.", "", &[]);
     assert_eq!(none.0, 1);
     assert!(none.2.contains("name the decision this item carries out (its title in DECISIONS.md, then its decisions/<name>.md file); a new rule gets its file and line first"), "{}", none.2);
-    let unknown = try_with("b", "Item b.", "Follows: DECISIONS 1234567abcdef\n", &[]);
+    let unknown = try_with("Item b.", "Follows: DECISIONS 1234567abcdef\n", &[]);
     assert_eq!(unknown.0, 1, "{}", unknown.2);
-    let missing = try_with("c", "Item c.", "Follows: DECISIONS Rule two\n", &[]);
+    let missing = try_with("Item c.", "Follows: DECISIONS Rule two\n", &[]);
     assert_eq!(missing.0, 1, "{}", missing.2);
-    let by_sha = try_with("d", "Item d.", &format!("Follows: DECISIONS {sha}\n"), &[]);
+    let by_sha = try_with("Item d.", &format!("Follows: DECISIONS {sha}\n"), &[]);
     assert_eq!(by_sha.0, 0, "{}", by_sha.2);
-    let by_title = try_with("e", "Item e.", "Follows: DECISIONS \"Rule one\"\n", &[]);
+    let by_title = try_with("Item e.", "Follows: DECISIONS \"Rule one\"\n", &[]);
     assert_eq!(by_title.0, 0, "{}", by_title.2);
     fs::create_dir_all(w.clone.join("decisions")).unwrap();
     fs::write(w.clone.join("decisions/rule-three.md"), "# Rule three.\n").unwrap();
@@ -634,16 +648,11 @@ fn an_item_names_the_decisions_line_it_carries_out() {
         &["commit", "-q", "-m", "a Then in a decision file"],
     );
     let file_sha = git(&w.clone, &["rev-parse", "--short", "HEAD"]);
-    let by_file = try_with(
-        "h",
-        "Item h.",
-        &format!("Follows: DECISIONS {file_sha}\n"),
-        &[],
-    );
+    let by_file = try_with("Item h.", &format!("Follows: DECISIONS {file_sha}\n"), &[]);
     assert_eq!(by_file.0, 0, "a commit of decisions/ counts: {}", by_file.2);
-    let forced = try_with("f", "Item f.", "", &["--force"]);
+    let forced = try_with("Item f.", "", &["--force"]);
     assert_eq!(forced.0, 0, "{}", forced.2);
-    let fix = add(&w, "g", &bug("A fix."), &[]);
+    let fix = add(&w, &bug("A fix."), &[]);
     assert_eq!(fix.0, 0, "{}", fix.2);
 }
 
@@ -670,12 +679,7 @@ fn a_confirmed_time_later_than_the_clock_is_refused() {
         None
     );
     let w = ready("ahead");
-    let (code, _, err) = add(
-        &w,
-        "told",
-        &text("2999-01-01 00:00"),
-        &["--force", "--dry-run"],
-    );
+    let (code, _, err) = add(&w, &text("2999-01-01 00:00"), &["--force", "--dry-run"]);
     assert_eq!(code, 1, "{err}");
     assert!(err.contains("Confirmed says 2999-01-01 00:00"), "{err}");
 }
@@ -697,10 +701,10 @@ fn an_item_takes_its_topics_priority_urgent_as_high_also_from_done() {
     topic(&w, "done", "b", "closed, high (a red main)");
     let one = item("First fix.", "S", "bug", "Topic: dev/topics/a.md\n");
     let two = item("Second fix.", "S", "bug", "Topic: `dev/topics/b.md`\n");
-    let first = add(&w, "one", &one, &["--lane", "tools"]);
+    let first = add(&w, &one, &["--lane", "tools"]);
     assert_eq!(first.0, 0, "{first:?}");
-    assert_eq!(add(&w, "two", &two, &["--lane", "tools"]).0, 0);
-    for id in ["one", "two"] {
+    assert_eq!(add(&w, &two, &["--lane", "tools"]).0, 0);
+    for id in ["first-fix", "second-fix"] {
         let read = w.q.pairs.read(&format!("tools/{id}.json")).unwrap();
         assert_eq!(
             (read.priority, read.priority_by.as_deref()),
@@ -717,13 +721,13 @@ fn an_item_of_a_plain_or_missing_topic_is_medium() {
     topic(&w, "", "p", "waiting");
     let plain = item("Plain fix.", "S", "bug", "Topic: dev/topics/p.md\n");
     let gone = item("Lost fix.", "S", "bug", "Topic: dev/topics/none.md\n");
-    let (code, out, _) = add(&w, "plain", &plain, &["--lane", "tools"]);
+    let (code, out, _) = add(&w, &plain, &["--lane", "tools"]);
     assert_eq!(code, 0);
     assert!(!out.contains("priority"), "{out}");
-    let (code, out, _) = add(&w, "gone", &gone, &["--lane", "tools"]);
+    let (code, out, _) = add(&w, &gone, &["--lane", "tools"]);
     assert_eq!(code, 0);
     assert_eq!(out.matches("priority medium").count(), 1, "{out}");
-    let read = w.q.pairs.read("tools/gone.json").unwrap();
+    let read = w.q.pairs.read("tools/lost-fix.json").unwrap();
     assert_eq!(read.priority, Some(Priority::Medium));
 }
 
@@ -736,10 +740,10 @@ fn a_dev_tools_bug_goes_to_the_tools_lane_and_app_bugs_refuses_it() {
         "bug",
         "Files.\n- `dev/board-window/src/lane.rs`, `.claude/agents/item.md`.\n- `docs/development/dev-tools.md`.\n",
     );
-    let (code, _, err) = add(&w, "dev", &dev, &["--lane", "bugs", "--force"]);
+    let (code, _, err) = add(&w, &dev, &["--lane", "bugs", "--force"]);
     assert_eq!(code, 1);
     assert!(err.contains("--lane tools"), "{err}");
-    let (_, out, err) = add(&w, "dev", &dev, &["--dry-run"]);
+    let (_, out, err) = add(&w, &dev, &["--dry-run"]);
     assert!(out.starts_with("tools place"), "{out}{err}");
     let mixed = item(
         "An app bug.",
@@ -748,7 +752,7 @@ fn a_dev_tools_bug_goes_to_the_tools_lane_and_app_bugs_refuses_it() {
         "Files: `crates/prw/src/app.rs`, `dev/board-window/src/lane.rs`.\n",
     );
     for app in [mixed, bug("No files named.")] {
-        let (_, out, err) = add(&w, "app", &app, &["--dry-run"]);
+        let (_, out, err) = add(&w, &app, &["--dry-run"]);
         assert!(out.starts_with("bugs place"), "{out}{err}");
     }
 }

@@ -825,7 +825,7 @@ fn a_ticket_session_holds_the_landing() {
 
 #[test]
 fn the_prompts_are_nodes_word_for_word() {
-    let pair = " Your item's text: /c/pr-watch/dev/queue/tools/x.json (read only; a pair: its words are in the file its content names, under /c/pr-watch/dev/queue/items/)";
+    let pair = " Your item's text: /c/pr-watch/dev/queue/tools/x.json (read only; a pair: its words are in /c/pr-watch/dev/queue/items/x.md)";
     assert_eq!(
         TREE.build_prompt("PROMPT\n", ITEM, &Tree::item_note(T, "x.json", PART)),
         format!("PROMPT\n\nRUNNER NOTE: your folder is /c/pr-watch-work/tools, on branch tools/first-item, made from main at wthead0. Your item: First item.{pair}; to change it (a part built, a new title) write its whole new text to /t/state/items/tools-x.item.")

@@ -150,7 +150,7 @@ fn the_triages_task_names_the_runners_folders_and_asks_for_one_last_line() {
         task.contains("/t/queue/bugs/*.json, /t/queue/parked/bugs/*.json and /t/queue/items/*.md")
     );
     assert!(task.contains("log --grep '^done: <its title>'"));
-    assert!(task.contains("run /t/board-window/target/release/prw-dev run queue-add --force --lane bugs error-<id> /t/sessions/error-<id>.item"));
+    assert!(task.contains("run /t/board-window/target/release/prw-dev run queue-add --force --lane bugs /t/sessions/error-<id>.item"));
     assert!(task.contains("Record each with /t/board-window/target/release/prw-dev run errorwatch --outcome <id> <kind> \"<text>\""));
     assert!(
         task.contains("End with exactly one last line: READY triage, or FAILED triage · <why>.\n")
@@ -175,7 +175,7 @@ fn the_triages_task_sends_a_tools_lane_record_to_queue_add_lane_tools() {
     assert!(
         task.contains("/t/queue/tools/*.json, /t/queue/parked/tools/*.json, /t/queue/items/*.md")
     );
-    assert!(task.contains("run /t/board-window/target/release/prw-dev run queue-add --force --lane tools error-<id> /t/sessions/error-<id>.item"));
+    assert!(task.contains("run /t/board-window/target/release/prw-dev run queue-add --force --lane tools /t/sessions/error-<id>.item"));
 }
 
 #[test]

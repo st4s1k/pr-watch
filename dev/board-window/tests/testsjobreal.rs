@@ -114,7 +114,7 @@ fn a_bug_item_lands_in_the_tests_queue_folder() {
     assert!(ok && said.starts_with("tests place 1 of 1"), "{said}");
     assert_eq!(
         files(&w.q, "tests"),
-        ["bug-prw-testsuite-status-the-x.json"]
+        ["prw-testsuite-status-the-x-fails-on-v1-2.json"]
     );
     assert_eq!(
         last(&w),

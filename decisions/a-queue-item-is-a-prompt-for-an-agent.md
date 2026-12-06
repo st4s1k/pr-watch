@@ -22,3 +22,4 @@ A new item has its sections in this order.
 7. Expected.
 
 A decision is linked, not copied. Old items stay as they are.
+Then (2026-12-01). `queue-add <item file>` sets the id from the title and writes the text to `items/<id>.md`.

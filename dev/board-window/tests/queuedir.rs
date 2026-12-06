@@ -39,10 +39,6 @@ fn to_json_writes_what_node_wrote() {
   "size": "M",
   "kind": "feature",
   "lane": "tools",
-  "content": [
-    "items/x.md",
-    "items/x-2.md"
-  ],
   "queued": "2026-11-08 10:00",
   "retry": "no commit",
   "confirmed": [
@@ -60,9 +56,6 @@ fn to_json_writes_what_node_wrote() {
     {
       "id": "s1",
       "title": "One",
-      "content": [
-        "items/x-2.md"
-      ],
       "done": "abc1234"
     }
   ],
@@ -85,15 +78,26 @@ fn to_json_writes_what_node_wrote() {
 "#;
     let item = check(text, "tools/x.json", "tools").unwrap();
     assert_eq!(Pairs::to_json(&item), text);
-    let bare = check(r#"{"id":"y","title":"Y.","size":"S","kind":"bug","lane":"tools","content":["items/y.md"],"needs":[]}"#, "tools/y.json", "tools").unwrap();
+    let bare = check(
+        r#"{"id":"y","title":"Y.","size":"S","kind":"bug","lane":"tools","needs":[]}"#,
+        "tools/y.json",
+        "tools",
+    )
+    .unwrap();
     assert!(
         !Pairs::to_json(&bare).contains("needs"),
         "an empty list is left out"
     );
-    let old = check(r#"{"id":"y","title":"Y.","size":"S","kind":"bug","lane":"tools","content":["items/y.md"],"pinned":true}"#, "tools/y.json", "tools").unwrap();
+    let old = check(
+        r#"{"id":"y","title":"Y.","size":"S","kind":"bug","lane":"tools","content":["items/y.md"],"steps":[{"id":"s1","title":"One","content":["items/y-2.md"]}],"pinned":true}"#,
+        "tools/y.json",
+        "tools",
+    )
+    .unwrap();
+    let written = Pairs::to_json(&old);
     assert!(
-        !Pairs::to_json(&old).contains("pinned"),
-        "an old pin is read and not written back"
+        !written.contains("pinned") && !written.contains("content"),
+        "an old pin or content is read and not written back: {written}"
     );
 }
 
@@ -288,16 +292,7 @@ fn a_done_file_keeps_its_priority() {
 #[test]
 fn a_listed_text_file_stays() {
     let w = waiting_world("listed-stays");
-    put(
-        &w.q,
-        "queued",
-        "tools",
-        "g",
-        "G.",
-        json!({"content": ["items/a.md", "items/g.md"]}),
-        false,
-    );
-    fs::write(w.q.pairs.root.join("items/g.md"), "More.\n").unwrap();
+    put(&w.q, "queued", "app", "a", "A in app.", json!({}), false);
     assert!(w.q.branch.save("added by hand"));
     assert!(call(&w.q, &["done", "tools", "a", "abc1234"]).is_ok());
     assert!(w.q.pairs.root.join("items/a.md").exists());
@@ -920,17 +915,14 @@ fn fold_of_three(w: &World) {
         "tools",
         "fold",
         "Fold title.",
-        json!({"kind": "behaviour", "size": "M", "group": "g", "content": ["items/first-part.md", "items/second-part.md", "items/third-part.md"]}),
+        json!({"kind": "behaviour", "size": "M", "group": "g"}),
         false,
     );
-    fs::write(w.q.pairs.root.join("items/first-part.md"), "First words.\n").unwrap();
     fs::write(
-        w.q.pairs.root.join("items/second-part.md"),
-        "Second words.\n",
+        w.q.pairs.root.join("items/fold.md"),
+        "First words.\nBuilt in 3 parts: (1) First; (2) Second; (3) Third.\n\nPart 2\n\nSecond words.\n\nPart 3\n\nThird words.\n",
     )
     .unwrap();
-    fs::write(w.q.pairs.root.join("items/third-part.md"), "Third words.\n").unwrap();
-    fs::remove_file(w.q.pairs.root.join("items/fold.md")).unwrap();
     assert!(call(&w.q, &["sync"]).is_ok());
 }
 
@@ -1041,6 +1033,73 @@ fn sync_removes_a_stray_md_but_never_a_refused_items() {
 }
 
 #[test]
+fn sync_keeps_legacy_content_files_of_valid_items() {
+    let w = ready("sync-legacy-content");
+    fs::create_dir_all(w.q.pairs.root.join("tools")).unwrap();
+    fs::create_dir_all(w.q.pairs.root.join("items")).unwrap();
+    fs::write(
+        w.q.pairs.root.join("tools/drift.json"),
+        serde_json::to_string_pretty(&json!({
+            "id": "drift",
+            "title": "Drifted.",
+            "size": "S",
+            "kind": "bug",
+            "lane": "tools",
+            "content": ["items/old-drift.md"],
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    fs::write(w.q.pairs.root.join("items/old-drift.md"), "Drifted body.\n").unwrap();
+    fs::write(
+        w.q.pairs.root.join("tools/two.json"),
+        serde_json::to_string_pretty(&json!({
+            "id": "two",
+            "title": "Two files.",
+            "size": "M",
+            "kind": "feature",
+            "lane": "tools",
+            "content": ["items/two.md", "items/two-2.md"],
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    fs::write(w.q.pairs.root.join("items/two.md"), "First part.\n").unwrap();
+    fs::write(w.q.pairs.root.join("items/two-2.md"), "Second part.\n").unwrap();
+    fs::write(w.q.pairs.root.join("items/stray.md"), "Real stray.\n").unwrap();
+    assert!(w.q.branch.save("seed legacy"));
+
+    assert!(call(&w.q, &["sync"]).is_ok());
+    let origin = on_origin(&w);
+    assert!(!origin.contains(&"items/stray.md".to_string()));
+    for kept in ["items/old-drift.md", "items/two.md", "items/two-2.md"] {
+        assert!(w.q.pairs.root.join(kept).exists(), "missing {kept}");
+        assert!(origin.contains(&kept.to_string()), "not on origin {kept}");
+    }
+    let drift_item = w.q.pairs.read("tools/drift.json").unwrap();
+    let two_item = w.q.pairs.read("tools/two.json").unwrap();
+    assert_eq!(w.q.pairs.md(&drift_item), "Drifted body.\n");
+    let two_md = w.q.pairs.md(&two_item);
+    assert!(
+        two_md.contains("First part.")
+            && two_md.contains("Part 2")
+            && two_md.contains("Second part."),
+        "{two_md}"
+    );
+    let log_text = log(&w.q);
+    for name in ["old-drift.md", "two.md", "two-2.md"] {
+        assert!(!log_text.contains(name), "{log_text}");
+    }
+
+    assert!(call(&w.q, &["park", "tools", "Drifted.", "waits"]).is_ok());
+    let parked = json_of(&w.q, "parked/tools/drift.json");
+    assert_eq!(parked["content"], json!(["items/old-drift.md"]));
+    assert!(call(&w.q, &["sync"]).is_ok());
+    assert!(w.q.pairs.root.join("items/old-drift.md").exists());
+    assert!(on_origin(&w).contains(&"items/old-drift.md".to_string()));
+}
+
+#[test]
 fn replace_rewrites_words_and_keeps_what_text_cannot_hold() {
     let w = ready("replace");
     put(
@@ -1049,11 +1108,9 @@ fn replace_rewrites_words_and_keeps_what_text_cannot_hold() {
         "tools",
         "x",
         "Old title.",
-        json!({"group": "g", "steps": [{"id": "s1", "title": "One"}], "content": ["items/x.md", "items/x-2.md"], "queued": "2026-11-08 10:00"}),
-        false,
+        json!({"group": "g", "steps": [{"id": "s1", "title": "One"}], "queued": "2026-11-08 10:00"}),
+        true,
     );
-    fs::write(w.q.pairs.root.join("items/x-2.md"), "Later part.\n").unwrap();
-    assert!(w.q.branch.save("added"));
     let file = text_file(
         &w,
         "new.item",
@@ -1071,13 +1128,12 @@ fn replace_rewrites_words_and_keeps_what_text_cannot_hold() {
     );
     assert_eq!(got["group"], "g");
     assert_eq!(got["steps"][0]["id"], "s1");
-    assert_eq!(got["content"], json!(["items/x.md", "items/x-2.md"]));
+    assert!(got.get("content").is_none());
     assert_eq!(
         got["queued"], "2026-11-08 10:00",
         "the queued time stays when the text gives none"
     );
     assert_eq!(md(&w.q, "x.md"), "New words.\nMore.\n");
-    assert_eq!(md(&w.q, "x-2.md"), "Later part.\n");
     assert_eq!(last(&w), "part: Old title. (abc1234)");
     let words = text_file(&w, "words.item", "Only words.\n");
     assert!(call(&w.q, &["replace", "tools", "x", &words]).is_ok());
@@ -1165,70 +1221,44 @@ fn replace_part_and_drop_part_touch_one_part() {
         "**Fold title.** *(M · behaviour)* New first words.\n",
     );
     assert!(call(&w.q, &["replace", "tools", "fold", &file]).is_ok());
-    assert_eq!(
-        (md(&w.q, "first-part.md"), md(&w.q, "second-part.md")),
-        (
-            "New first words.\n".to_string(),
-            "Second words.\n".to_string()
-        )
+    assert_eq!(md(&w.q, "fold.md"), "New first words.\n");
+    fold_of_three(&w);
+    let part1 = text_file(
+        &w,
+        "part1.md",
+        "New first words.\nBuilt in 3 parts: (1) First; (2) Second; (3) Third.\n",
     );
-    assert!(
-        !w.q.pairs.root.join("items/fold.md").exists(),
-        "the first text goes to the item's own first file"
-    );
+    assert!(call(&w.q, &["replace-part", "tools", "fold", "1", &part1]).is_ok());
     let part = text_file(&w, "part.md", "Third, corrected.\n");
+    assert!(call(&w.q, &["replace-part", "tools", "fold", "3", &part]).is_ok());
+    assert_eq!(
+        md(&w.q, "fold.md"),
+        "New first words.\nBuilt in 3 parts: (1) First; (2) Second; (3) Third.\n\nPart 2\n\nSecond words.\n\nPart 3\n\nThird, corrected.\n"
+    );
+    assert_eq!(last(&w), "words: Fold title. (3)");
+    assert!(call(&w.q, &["replace-part", "tools", "fold", "4", &part])
+        .unwrap_err()
+        .contains("no part '4'"));
     assert!(call(
         &w.q,
-        &["replace-part", "tools", "fold", "third-part.md", &part]
+        &["drop-part", "tools", "fold", "2", "shipped as abc1234"]
     )
     .is_ok());
     assert_eq!(
-        (md(&w.q, "third-part.md"), md(&w.q, "first-part.md")),
-        (
-            "Third, corrected.\n".to_string(),
-            "New first words.\n".to_string()
-        )
+        md(&w.q, "fold.md"),
+        "New first words.\nBuilt in 2 parts: (1) First; (2) Third.\n\nPart 2\n\nThird, corrected.\n"
     );
-    assert_eq!(last(&w), "words: Fold title. (third-part.md)");
-    assert!(call(
-        &w.q,
-        &["replace-part", "tools", "fold", "nowhere.md", &part]
-    )
-    .unwrap_err()
-    .contains("nowhere.md"));
-    assert!(call(
-        &w.q,
-        &[
-            "drop-part",
-            "tools",
-            "fold",
-            "second-part.md",
-            "shipped as abc1234"
-        ]
-    )
-    .is_ok());
-    assert_eq!(
-        json_of(&w.q, "tools/fold.json")["content"],
-        json!(["items/first-part.md", "items/third-part.md"])
-    );
-    assert!(!w.q.pairs.root.join("items/second-part.md").exists());
     assert_eq!(
         last(&w),
-        "part dropped: Fold title. (second-part.md: shipped as abc1234)"
+        "part dropped: Fold title. (2: shipped as abc1234)"
     );
-    assert!(log(&w.q)
-        .contains("tools: Fold title.: part second-part.md dropped (shipped as abc1234) by hand"));
-    assert!(call(
-        &w.q,
-        &["drop-part", "tools", "fold", "third-part.md", "built"]
-    )
-    .is_ok());
+    assert!(log(&w.q).contains("tools: Fold title.: part 2 dropped (shipped as abc1234) by hand"));
+    assert!(call(&w.q, &["drop-part", "tools", "fold", "2", "built"]).is_ok());
+    assert_eq!(md(&w.q, "fold.md"), "New first words.\n");
     let before = git(&w.origin, &["rev-parse", "queue"]);
-    assert!(
-        call(&w.q, &["drop-part", "tools", "fold", "first-part.md", "x"])
-            .unwrap_err()
-            .contains("last part")
-    );
+    assert!(call(&w.q, &["drop-part", "tools", "fold", "1", "x"])
+        .unwrap_err()
+        .contains("last part"));
     assert_eq!(git(&w.origin, &["rev-parse", "queue"]), before);
 }
 
@@ -1240,20 +1270,14 @@ fn text_verbs_refuse_a_building_item() {
     let before = git(&w.origin, &["rev-parse", "queue"]);
     let file = text_file(&w, "new.item", "**Fold title.** *(M · behaviour)* New.\n");
     for args in [
-        vec![
-            "replace-part",
-            "tools",
-            "fold",
-            "third-part.md",
-            file.as_str(),
-        ],
-        vec!["drop-part", "tools", "fold", "third-part.md", "x"],
+        vec!["replace-part", "tools", "fold", "3", file.as_str()],
+        vec!["drop-part", "tools", "fold", "3", "x"],
     ] {
         let why = call(&w.q, &args).unwrap_err();
         assert!(why.contains("is building now"), "{}: {why}", args[0]);
     }
     assert_eq!(git(&w.origin, &["rev-parse", "queue"]), before);
-    assert_eq!(md(&w.q, "first-part.md"), "First words.\n");
+    assert!(md(&w.q, "fold.md").starts_with("First words.\n"));
 }
 
 #[test]
@@ -1418,7 +1442,7 @@ fn fold_makes_one_item_and_moves_the_needs() {
     say_in_log(&w.q, "2026-11-08 13:10 [tools] start: Q.");
     assert!(fold(&["p1", "p2"]).is_ok());
     let got = json_of(&w.q, "tools/the-fold.json");
-    assert_eq!(got["content"], json!(["items/p1.md", "items/p2.md"]));
+    assert!(got.get("content").is_none());
     assert_eq!(got["confirmed"], json!(["yes one", "yes two"]));
     assert_eq!(
         (got["queued"].clone(), got["size"].clone()),
@@ -1432,8 +1456,13 @@ fn fold_makes_one_item_and_moves_the_needs() {
     assert!(
         !w.q.pairs.root.join("tools/p1.json").exists()
             && !w.q.pairs.root.join("tools/p2.json").exists()
+            && !w.q.pairs.root.join("items/p1.md").exists()
+            && !w.q.pairs.root.join("items/p2.md").exists()
     );
-    assert_eq!(md(&w.q, "p2.md"), "Words of Part two.\n");
+    assert_eq!(
+        md(&w.q, "the-fold.md"),
+        "Words of Part one.\nBuilt in 2 parts: (1) Part one; (2) Part two.\n\nPart 2\n\nWords of Part two.\n"
+    );
     assert_eq!(
         json_of(&w.q, "tools/q.json")["needs"],
         json!(["the-fold"]),
@@ -1445,9 +1474,15 @@ fn fold_makes_one_item_and_moves_the_needs() {
     assert!(fold(&["the-fold", "q"]).is_err(), "q is building now");
     say_in_log(&w.q, "2026-11-08 13:20 [tools] start: Something else.");
     assert!(fold(&["the-fold", "q"]).is_ok());
+    let got2 = json_of(&w.q, "tools/the-fold-2.json");
+    assert!(got2.get("content").is_none());
+    assert!(
+        !w.q.pairs.root.join("items/the-fold.md").exists()
+            && !w.q.pairs.root.join("items/q.md").exists()
+    );
     assert_eq!(
-        json_of(&w.q, "tools/the-fold-2.json")["content"],
-        json!(["items/p1.md", "items/p2.md", "items/q.md"])
+        md(&w.q, "the-fold-2.md"),
+        "Words of Part one.\nBuilt in 3 parts: (1) Part one; (2) Part two; (3) Q.\n\nPart 2\n\nWords of Part two.\n\nPart 3\n\nWords of Q.\n"
     );
     assert!(fold(&["r", "r"]).unwrap_err().contains("named twice"));
     assert!(w.q.pairs.root.join("tools/r.json").exists());
@@ -1486,21 +1521,18 @@ fn fold_writes_the_parts_line_in_needs_order() {
     assert!(call(&w.q, &["sync"]).is_ok());
     assert!(call(&w.q, &["fold", "tools", "M", "The pages.", "b", "c", "a"]).is_ok());
     let got = json_of(&w.q, "tools/the-pages.json");
+    assert!(got.get("content").is_none());
+    assert!(
+        !w.q.pairs.root.join("items/a.md").exists()
+            && !w.q.pairs.root.join("items/b.md").exists()
+            && !w.q.pairs.root.join("items/c.md").exists()
+    );
     assert_eq!(
-        got["content"],
-        json!(["items/a.md", "items/b.md", "items/c.md"]),
+        md(&w.q, "the-pages.md"),
+        "Words of Alpha page.\nBuilt in 3 parts: (1) Alpha page; (2) Beta page; (3) Gamma page.\n\nPart 2\n\nWords of Beta page.\n\nPart 3\n\nWords of Gamma page.\n",
         "a part after the one it needs, else as asked"
     );
-    assert_eq!(
-        md(&w.q, "a.md"),
-        "Words of Alpha page.\nBuilt in 3 parts: (1) Alpha page; (2) Beta page; (3) Gamma page.\n"
-    );
-    assert_eq!(
-        md(&w.q, "b.md"),
-        "Words of Beta page.\n",
-        "only the first file says it"
-    );
-    let parts = prw_dev::reader::parts::parts_of(&md(&w.q, "a.md")).unwrap();
+    let parts = prw_dev::reader::parts::parts_of(&md(&w.q, "the-pages.md")).unwrap();
     assert_eq!(
         (parts.total, parts.built),
         (Some(3), 0),
@@ -1521,7 +1553,11 @@ fn fold_writes_the_parts_line_in_needs_order() {
         &["fold", "tools", "L", "More pages.", "the-pages", "d"]
     )
     .is_ok());
-    assert_eq!(md(&w.q, "a.md"), "Words of Alpha page.\nBuilt in 4 parts: (1) Alpha page; (2) Beta page; (3) Gamma page; (4) Delta page.\n", "a fold folded again lists every file once");
+    assert_eq!(
+        md(&w.q, "more-pages.md"),
+        "Words of Alpha page.\nBuilt in 4 parts: (1) Alpha page; (2) Beta page; (3) Gamma page; (4) Delta page.\n\nPart 2\n\nWords of Beta page.\n\nPart 3\n\nWords of Gamma page.\n\nPart 4\n\nWords of Delta page.\n",
+        "a fold folded again keeps every part once"
+    );
 }
 
 fn conv(body: &str) -> prw_dev::queue::text::Converted {
@@ -1740,7 +1776,7 @@ fn from_text_maps_each_line() {
     assert!(from_text("a", "tools", "*(S · bug)* no title\n", &titles()).is_err());
     assert!(from_text("A bad id", "tools", "**T** *(S · bug)*\n", &titles()).is_err());
     assert!(!conv("Pinned: last\nDone: v1.2.3\n").later);
-    let full = check(r#"{"id":"a-b","title":"A title","size":"S","kind":"bug","lane":"tools","content":["items/a-b.md"],"queued":"2026-10-27 12:00","retry":"no commit","confirmed":["yes"],"waits":["a release"],"needs":["other-one"],"valuable":"saves","parked":{"at":"2026-10-27 13:00","why":"a question"},"done":{"sha":"abc1234","version":"v1.2.3"}}"#, "tools/a-b.json", "tools").unwrap();
+    let full = check(r#"{"id":"a-b","title":"A title","size":"S","kind":"bug","lane":"tools","queued":"2026-10-27 12:00","retry":"no commit","confirmed":["yes"],"waits":["a release"],"needs":["other-one"],"valuable":"saves","parked":{"at":"2026-10-27 13:00","why":"a question"},"done":{"sha":"abc1234","version":"v1.2.3"}}"#, "tools/a-b.json", "tools").unwrap();
     let back = from_text("a-b", "tools", &text_of(&full, "Body.\n"), &titles()).unwrap();
     assert_eq!(Pairs::to_json(&back.item), Pairs::to_json(&full));
     assert_eq!((back.md.as_str(), back.notes.len()), ("Body.\n", 0));
@@ -1815,11 +1851,11 @@ fn a_part_need_above_the_total_is_refused() {
     let text = |need: &str| format!("**Adds.** *(S · feature)* Why.\nNeeds: item {need} done\n");
     assert!(w
         .q
-        .add("tools", "adds", &text("nowhere"))
+        .add("tools", &text("nowhere"))
         .unwrap_err()
         .to_string()
         .contains("needs nowhere: no item named nowhere"));
-    assert!(w.q.add("tools", "adds", &text("plain")).is_ok());
+    assert!(w.q.add("tools", &text("plain")).is_ok());
 }
 
 #[test]
@@ -1896,27 +1932,25 @@ fn replace_keeps_a_done_mark_and_reaches_a_part_in_a_folder() {
         "tools",
         "d",
         "Done one.",
-        json!({"done": {"sha": "abc1234"}, "content": ["items/d.md", "items/sub/d-2.md"]}),
+        json!({"done": {"sha": "abc1234"}}),
         false,
     );
-    fs::create_dir_all(w.q.pairs.root.join("items/sub")).unwrap();
-    fs::write(w.q.pairs.root.join("items/sub/d-2.md"), "Second.\n").unwrap();
+    fs::write(
+        w.q.pairs.root.join("items/d.md"),
+        "First.\nBuilt in 2 parts.\n\nPart 2\n\nSecond.\n",
+    )
+    .unwrap();
     assert!(w.q.branch.save("done: Done one. (abc1234)"));
+    let part = text_file(&w, "p.md", "Second, fixed.\n");
+    assert!(call(&w.q, &["replace-part", "tools", "d", "2", &part]).is_ok());
+    assert_eq!(
+        md(&w.q, "d.md"),
+        "First.\nBuilt in 2 parts.\n\nPart 2\n\nSecond, fixed.\n"
+    );
     let text = text_file(&w, "t.item", "**Done one.** *(S · bug)* Fixed words.\n");
     assert!(call(&w.q, &["replace", "tools", "d", &text]).is_ok());
     assert_eq!(json_of(&w.q, "done/tools/d.json")["done"]["sha"], "abc1234");
     assert_eq!(md(&w.q, "d.md"), "Fixed words.\n");
-    let part = text_file(&w, "p.md", "Second, fixed.\n");
-    assert!(call(&w.q, &["replace-part", "tools", "d", "d-2.md", &part]).is_ok());
-    fs::remove_dir_all(w.q.pairs.root.join("items/sub")).unwrap();
-    assert!(
-        call(
-            &w.q,
-            &["replace-part", "tools", "d", "items/sub/d-2.md", &part]
-        )
-        .is_ok(),
-        "the part's folder is made"
-    );
 }
 
 fn write_log(q: &Queue, lines: &[&str]) {

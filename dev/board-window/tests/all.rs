@@ -120,6 +120,7 @@ mod push;
 mod queue;
 mod queueadd;
 mod queuedir;
+mod queuerename;
 mod quota;
 mod readkept;
 mod rebase;

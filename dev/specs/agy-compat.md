@@ -1043,8 +1043,8 @@ Confirmed: the maintainer, <date>, "<their words, on one line>"
 - The Confirmed line holds the maintainer's own words. Ask for them. Never write them yourself.
 
 ```text
-./dev/board-window/target/release/prw-dev run queue-add <name> <item file> --dry-run
-./dev/board-window/target/release/prw-dev run queue-add <name> <item file> --lane tools
+./dev/board-window/target/release/prw-dev run queue-add <item file> --dry-run
+./dev/board-window/target/release/prw-dev run queue-add <item file> --lane tools
 ./dev/board-window/target/release/prw-dev run overlap <id>
 ```
 

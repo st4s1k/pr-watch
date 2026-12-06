@@ -94,7 +94,6 @@ fn queued(w: &World, name: &str, text: &str, park: bool) {
     let added = queueadd::add_on(
         &w.q,
         &[
-            name.to_string(),
             path.display().to_string(),
             "--force".to_string(),
             "--lane".to_string(),
@@ -103,7 +102,8 @@ fn queued(w: &World, name: &str, text: &str, park: bool) {
     );
     assert_eq!(added.code, 0, "{name}: {}", added.err);
     if park {
-        queuedir::run_on(&w.q, &["park", "app", name, "waits"].map(String::from)).unwrap();
+        let (_, id) = added.added.unwrap();
+        queuedir::run_on(&w.q, &["park", "app", &id, "waits"].map(String::from)).unwrap();
     }
 }
 
@@ -148,7 +148,10 @@ fn a_drift_queues_one_item_for_its_page() {
         format!("drift on {CARDS_PAGE}")
     );
     assert_eq!(sweep(&w, &["queue"]), format!("1 queued: {CARDS_PAGE}"));
-    assert_eq!(ids(&w, "app"), vec!["docs-sweep"]);
+    assert_eq!(
+        ids(&w, "app"),
+        vec!["docs-sweep-docs-using-cards-readme-md"]
+    );
     let text = only(&w, "app");
     assert!(
         text.starts_with(&format!("**Docs sweep: {CARDS_PAGE}.** *(S · docs)*\n")),
@@ -292,7 +295,10 @@ fn a_dev_page_goes_to_tools_only_when_named() {
         "2 queued: docs/development/dev-tools.md, README.md"
     );
     assert!(only(&w, "app").starts_with("**Docs sweep: README.md.** *(S · docs)*\n"));
-    assert_eq!(ids(&w, "tools"), vec!["docs-sweep-tools"]);
+    assert_eq!(
+        ids(&w, "tools"),
+        vec!["docs-sweep-docs-development-dev-tools-md"]
+    );
     let tools = only(&w, "tools");
     assert!(
         tools.starts_with("**Docs sweep: docs/development/dev-tools.md.** *(S · docs)*\n"),
@@ -317,8 +323,16 @@ Change only what drifted; the page's other words stay.\nConfirmed: the maintaine
         sweep(&w, &["queue"]),
         format!("1 queued: {CARDS_PAGE} · 1 already queued: README.md")
     );
-    assert_eq!(ids(&w, "app"), vec!["docs-sweep"]);
-    assert!(!w.q.pairs.root.join("items/docs-sweep-old.md").exists());
+    assert_eq!(
+        ids(&w, "app"),
+        vec!["docs-sweep-readme-md-docs-using-cards-re"]
+    );
+    assert!(!w
+        .q
+        .pairs
+        .root
+        .join("items/docs-sweep-readme-md.md")
+        .exists());
     let text = only(&w, "app");
     assert!(
         text.starts_with(&format!(
@@ -361,7 +375,7 @@ fn a_page_whose_sweep_item_waits_is_left() {
         assert_eq!(
             ids(&w, "app"),
             if place == "queue" {
-                vec!["docs-cards"]
+                vec!["docs-using-cards-readme-md-still-says-pr"]
             } else {
                 vec![]
             },
@@ -414,7 +428,7 @@ fn paths_are_tidied_and_nothing_drifted_says_so() {
 #[test]
 fn a_refused_add_puts_the_old_sweep_item_back() {
     let w = sweeping("refused");
-    let content = json!({"kind": "docs", "content": ["items/docs-sweep-old.md", "items/docs-sweep-old-2.md"]});
+    let content = json!({"kind": "docs"});
     put(
         &w.q,
         "queued",
@@ -426,12 +440,7 @@ fn a_refused_add_puts_the_old_sweep_item_back() {
     );
     fs::write(
         w.q.pairs.root.join("items/docs-sweep-old.md"),
-        "- README.md\n  - It still says Check; it is Check now since v1.3.1.\n",
-    )
-    .unwrap();
-    fs::write(
-        w.q.pairs.root.join("items/docs-sweep-old-2.md"),
-        "A second part.\n",
+        "- README.md\n  - It still says Check; it is Check now since v1.3.1.\n\nPart 2\n\nA second part.\n",
     )
     .unwrap();
     assert!(w.q.branch.save("added: docs-sweep-old"));
@@ -454,14 +463,10 @@ fn a_refused_add_puts_the_old_sweep_item_back() {
         fs::read(w.q.pairs.root.join("app/docs-sweep-old.json")).unwrap(),
         before
     );
-    assert_eq!(
-        fs::read_to_string(w.q.pairs.root.join("items/docs-sweep-old-2.md")).unwrap(),
-        "A second part.\n"
-    );
+    let md = fs::read_to_string(w.q.pairs.root.join("items/docs-sweep-old.md")).unwrap();
     assert!(
-        fs::read_to_string(w.q.pairs.root.join("items/docs-sweep-old.md"))
-            .unwrap()
-            .starts_with("- README.md\n")
+        md.starts_with("- README.md\n") && md.contains("Part 2\n\nA second part.\n"),
+        "{md}"
     );
 }
 

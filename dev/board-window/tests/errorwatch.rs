@@ -161,8 +161,8 @@ impl WatchWorld for Made {
         self.files.insert(path.into(), text.into());
         Ok(())
     }
-    fn queue_add(&mut self, name: &str, item: &str) -> (i32, String) {
-        self.queued.push((name.into(), self.files[item].clone()));
+    fn queue_add(&mut self, item: &str) -> (i32, String) {
+        self.queued.push((item.into(), self.files[item].clone()));
         self.added.clone()
     }
     fn runner_errors(&mut self) -> Option<Vec<Value>> {
@@ -480,7 +480,7 @@ fn one_on_the_fixs_version_or_later_came_back_its_item_opens_with_that_fix_and_i
         QUEUED
     );
     let opened = format!("**{AGAIN}** *(S · bug)* Came back after {FIX} (v1.156.0), commit abcdef1: start from why that fix did not hold. The record says a step was refused: git log.\n");
-    assert_eq!(k.queued, [("error-a".to_string(), opened)]);
+    assert_eq!(k.queued, [(ITEM_PATH.to_string(), opened)]);
     assert_eq!(
         k.outcome(0),
         &json!({"kind": "back", "text": AGAIN, "title": AGAIN, "at": "2026-10-06T21:00:00", "fix": FIX, "fixedIn": "v1.156.0", "commit": "abcdef1234567"})
@@ -727,14 +727,22 @@ fn the_real_world_queues_one_that_came_back_in_this_process() {
     assert_eq!((w.errs.clone(), w.out.len()), (vec![], 1));
     assert!(
         w.out[0].starts_with("bugs place 1 of 1")
-            && w.out[0].ends_with("wrote ~/.pr-watch-dev/queue/bugs/error-a.json"),
+            && w.out[0].ends_with(
+                "wrote ~/.pr-watch-dev/queue/bugs/background-reviews-still-run-git-log.json"
+            ),
         "{}",
         w.out[0]
     );
-    let words_kept = fs::read_to_string(made.q.pairs.root.join("items/error-a.md")).unwrap();
+    let words_kept = fs::read_to_string(
+        made.q
+            .pairs
+            .root
+            .join("items/background-reviews-still-run-git-log.md"),
+    )
+    .unwrap();
     assert!(words_kept.contains(&format!("Came back after {FIX} (v1.156.0), commit abcdef1: start from why that fix did not hold.")), "{words_kept}");
     assert_eq!(
-        queueworld::json_of(&made.q, "bugs/error-a.json")["title"],
+        queueworld::json_of(&made.q, "bugs/background-reviews-still-run-git-log.json")["title"],
         AGAIN
     );
     let outcome = &w.store()[0]["outcome"];

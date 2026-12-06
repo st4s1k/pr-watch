@@ -382,6 +382,34 @@ fn a_shipped_item_gone_from_the_disk_is_read_from_its_done_commit() {
         (rows[0].size.as_str(), rows[0].priority, rows[0].md.as_str()),
         ("L", Priority::High, "Why: x.")
     );
+    let b7 = r.b[..7].to_string();
+    let new_item = "{\"id\":\"y\",\"size\":\"M\"}";
+    r.queue(
+        &format!("done: Y ({b7})"),
+        &[
+            ("done/tools/y.json", new_item),
+            ("items/y.md", "Why: y by id.\n"),
+        ],
+        10,
+    );
+    git(
+        &r.dir,
+        &ago(3),
+        &["rm", "-q", "done/tools/y.json", "items/y.md"],
+    );
+    git(&r.dir, &ago(3), &["commit", "-q", "-m", "shipped: Y"]);
+    git(
+        &r.dir,
+        &ago(0),
+        &[
+            "update-ref",
+            "refs/remotes/origin/queue",
+            "refs/heads/queue",
+        ],
+    );
+    let rows = r.rows("tools");
+    let y = rows.iter().find(|row| row.title == "Y").unwrap();
+    assert_eq!((y.size.as_str(), y.md.as_str()), ("M", "Why: y by id."));
 }
 
 #[test]

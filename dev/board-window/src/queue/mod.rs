@@ -49,7 +49,7 @@ static REPLACED: LazyLock<Option<fancy_regex::Regex>> = LazyLock::new(|| {
 });
 
 static TITLED: LazyLock<&'static regex::Regex> =
-    LazyLock::new(|| lazy_regex::regex!(r"^\s*(?:- |\d+\. )?\*\*"));
+    LazyLock::new(|| lazy_regex::regex!(r"^[ \t]+\*\((?:S|M|L|XL) · [a-z-]+\)\*"));
 
 #[derive(Clone)]
 pub struct Queue {
@@ -287,10 +287,37 @@ impl Queue {
         })
     }
 
+    pub fn is_titled(text: &str) -> bool {
+        let Some(first) = text.lines().find(|l| !l.trim().is_empty()) else {
+            return false;
+        };
+        let rest = first.trim_start();
+        let rest = rest
+            .strip_prefix("- ")
+            .or_else(|| {
+                let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
+                (digits > 0)
+                    .then(|| rest[digits..].strip_prefix(". "))
+                    .flatten()
+            })
+            .unwrap_or(rest);
+        let Some(after_open) = rest.strip_prefix("**") else {
+            return false;
+        };
+        let Some(close) = (1..after_open.len())
+            .filter(|i| after_open.is_char_boundary(*i))
+            .find(|i| after_open[*i..].starts_with("**") && !after_open[..*i].ends_with(' '))
+        else {
+            return false;
+        };
+        TITLED.is_match(&after_open[close + 2..])
+    }
+
     pub fn replace(&self, lane: &str, name: &str, text: &str, state: &str) -> Result<(), Error> {
-        let old = self.pairs.read(&self.pair_at(state, lane, name)?)?;
-        let titled = TITLED.is_match(text);
-        let headed = if titled {
+        let rel = self.pair_at(state, lane, name)?;
+        let legacy = self.pairs.named_by(&rel);
+        let old = self.pairs.read(&rel)?;
+        let headed = if Self::is_titled(text) {
             text.to_string()
         } else {
             text_of(&old, "") + text
@@ -312,7 +339,18 @@ impl Queue {
             steps: old.steps,
             ..got.item
         };
-        self.pairs.write_pair(state, &item, &got.md).map(|_| ())
+        self.pairs.write_pair(state, &item, &got.md)?;
+        self.remove_legacy(&item.id, &legacy);
+        Ok(())
+    }
+
+    fn remove_legacy(&self, id: &str, legacy: &[String]) {
+        let keep = Pairs::md_rel(id);
+        for path in legacy {
+            if path != &keep {
+                let _ = std::fs::remove_file(self.pairs.root.join(path));
+            }
+        }
     }
 
     pub fn replace_part(
@@ -323,21 +361,24 @@ impl Queue {
         text: &str,
         state: &str,
     ) -> Result<(), Error> {
-        let old = self.pairs.read(&self.pair_at(state, lane, name)?)?;
+        let rel = self.pair_at(state, lane, name)?;
+        let legacy = self.pairs.named_by(&rel);
+        let old = self.pairs.read(&rel)?;
         let mut parts = split_parts(&self.pairs.md(&old));
         if parts.is_empty() {
             parts.push(String::new());
         }
         let at = Queue::part_index(&old.id, part, parts.len())?;
         parts[at] = text.to_string();
-        Pairs::write_whole(
-            &self.pairs.root.join(Pairs::md_rel(&old.id)),
-            &join_parts(&parts),
-        )
+        self.pairs.write_pair(state, &old, &join_parts(&parts))?;
+        self.remove_legacy(&old.id, &legacy);
+        Ok(())
     }
 
     pub fn drop_part(&self, lane: &str, name: &str, part: &str, state: &str) -> Result<(), Error> {
-        let old = self.pairs.read(&self.pair_at(state, lane, name)?)?;
+        let rel = self.pair_at(state, lane, name)?;
+        let legacy = self.pairs.named_by(&rel);
+        let old = self.pairs.read(&rel)?;
         let md = self.pairs.md(&old);
         let mut parts = split_parts(&md);
         let old_len = parts.len();
@@ -368,10 +409,9 @@ impl Queue {
             };
             parts[0].push_str(&line);
         }
-        Pairs::write_whole(
-            &self.pairs.root.join(Pairs::md_rel(&old.id)),
-            &join_parts(&parts),
-        )
+        self.pairs.write_pair(state, &old, &join_parts(&parts))?;
+        self.remove_legacy(&old.id, &legacy);
+        Ok(())
     }
 
     pub fn fold(&self, lane: &str, size: &str, title: &str, ids: &[&str]) -> Result<String, Error> {

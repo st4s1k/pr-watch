@@ -182,9 +182,21 @@ fn a_push_that_changed_the_sha_is_found_by_its_title() {
 }
 
 #[test]
-fn a_part_that_names_no_commit_is_found_by_its_title() {
-    let r = Repo::new("part-by-title");
+fn a_part_commit_with_no_sha_is_ignored_and_one_with_a_sha_shows() {
+    let r = Repo::new("part-needs-sha");
     r.queue("part: A item", &[("app/b.json", "{}")], 10 * DAY);
+    assert_eq!(
+        titles(&r.rows("queue")),
+        [""; 0],
+        "sha-less part commit stays hidden"
+    );
+    assert_eq!(titles(&r.rows("tools")), [""; 0]);
+    let a7 = r.a[..7].to_string();
+    r.queue(
+        &format!("part: A item ({a7})"),
+        &[("app/b.json", "{\"built\": true}")],
+        10 * DAY,
+    );
     let rows = r.rows("queue");
     assert_eq!(rows.len(), 1);
     assert_eq!(
@@ -197,9 +209,14 @@ fn a_part_that_names_no_commit_is_found_by_its_title() {
 #[test]
 fn one_push_is_one_row_though_the_queue_branch_names_it_three_times() {
     let r = Repo::new("thrice");
-    r.queue("part: A item", &[("app/a.json", "{}")], 10 * DAY + 300);
+    let a7 = r.a[..7].to_string();
     r.queue(
-        "part: A item",
+        &format!("part: A item ({a7})"),
+        &[("app/a.json", "{}")],
+        10 * DAY + 300,
+    );
+    r.queue(
+        &format!("part: A item ({a7})"),
         &[("app/a.json", "{\"again\": true}")],
         10 * DAY + 299,
     );

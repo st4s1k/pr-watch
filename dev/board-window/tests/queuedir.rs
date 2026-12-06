@@ -1,6 +1,6 @@
 use crate::queueworld;
 use prw_dev::cmds::files::with_lock;
-use prw_dev::cmds::queuedir;
+use prw_dev::cmds::{groom, queuedir};
 use prw_dev::loops::handholds::HandHolds;
 use prw_dev::queue::joined::Joined;
 use prw_dev::queue::pairs::Pairs;
@@ -2083,4 +2083,304 @@ fn done_and_park_end_a_hand_builds_hold() {
         let _ = call(&w.q, &[how, "tools", id, "abc1234"]);
         assert!(!HandHolds::holds(&state, id), "{how}");
     }
+}
+
+#[test]
+fn replace_and_groom_words_keep_head_when_text_starts_with_bold_label() {
+    let w = ready("replace-bold-label");
+    put(
+        &w.q,
+        "queued",
+        "tools",
+        "x",
+        "Keep head.",
+        json!({"size": "M", "kind": "bug", "confirmed": ["Yes."], "queued": "2026-11-08 10:00"}),
+        true,
+    );
+    let label_only = text_file(
+        &w,
+        "label.item",
+        "**Why.** Fails now.\n\n**Fix.** Change it.\n",
+    );
+    assert!(call(&w.q, &["replace", "tools", "x", &label_only]).is_ok());
+    let got = json_of(&w.q, "tools/x.json");
+    assert_eq!(
+        (
+            got["title"].clone(),
+            got["size"].clone(),
+            got["kind"].clone(),
+            got["confirmed"].clone(),
+        ),
+        (
+            json!("Keep head."),
+            json!("M"),
+            json!("bug"),
+            json!(["Yes."]),
+        )
+    );
+    assert_eq!(
+        md(&w.q, "x.md"),
+        "**Why.** Fails now.\n\n**Fix.** Change it.\n"
+    );
+
+    let tag_line2 = text_file(
+        &w,
+        "line2.item",
+        "**Why.** Rewritten.\n*(S · feature)*\nBody.\n",
+    );
+    let told = groom::run_on(
+        &w.q,
+        &[
+            "words".to_string(),
+            "tools".to_string(),
+            "Keep head".to_string(),
+            tag_line2,
+        ],
+    );
+    assert_eq!(told.code, 0, "{}", told.err);
+    let got = json_of(&w.q, "tools/x.json");
+    assert_eq!(
+        (
+            got["title"].clone(),
+            got["size"].clone(),
+            got["kind"].clone(),
+            got["confirmed"].clone(),
+        ),
+        (
+            json!("Keep head."),
+            json!("M"),
+            json!("bug"),
+            json!(["Yes."]),
+        )
+    );
+    assert!(md(&w.q, "x.md").starts_with("**Why.** Rewritten."));
+
+    let reheaded = text_file(
+        &w,
+        "reheaded.item",
+        "**New title.** *(L · feature)* Fresh body.\n",
+    );
+    assert!(call(&w.q, &["replace", "tools", "x", &reheaded]).is_ok());
+    let got = json_of(&w.q, "tools/x.json");
+    assert_eq!(
+        (
+            got["title"].clone(),
+            got["size"].clone(),
+            got["kind"].clone(),
+        ),
+        (json!("New title."), json!("L"), json!("feature"))
+    );
+}
+
+#[test]
+fn join_keeps_head_when_existing_md_starts_with_bold_label() {
+    let w = ready("join-bold-label");
+    add(&w.q, "other", "Other.");
+    put(
+        &w.q,
+        "queued",
+        "tools",
+        "x",
+        "Real title.",
+        json!({
+            "size": "M",
+            "kind": "bug",
+            "priority": "urgent",
+            "needs": ["other"],
+            "confirmed": ["Yes."],
+            "queued": "2026-11-08 10:00",
+        }),
+        false,
+    );
+    fs::write(
+        w.q.pairs.root.join("items/x.md"),
+        "**Why.** Existing bold label.\n",
+    )
+    .unwrap();
+    assert!(w.q.branch.save("seed bold label"));
+
+    let extra = text_file(&w, "extra.md", "Second.\n");
+    assert!(call(&w.q, &["join", "tools", "Real title.", &extra]).is_ok());
+    let got = json_of(&w.q, "tools/x.json");
+    assert_eq!(
+        (
+            got["title"].clone(),
+            got["size"].clone(),
+            got["kind"].clone(),
+            got["priority"].clone(),
+            got["needs"].clone(),
+            got["confirmed"].clone(),
+        ),
+        (
+            json!("Real title."),
+            json!("M"),
+            json!("bug"),
+            json!("urgent"),
+            json!(["other"]),
+            json!(["Yes."]),
+        )
+    );
+    let words = md(&w.q, "x.md");
+    assert_eq!(
+        words.matches("**Why.** Existing bold label.").count(),
+        1,
+        "{words}"
+    );
+    assert_eq!(words.matches("New part").count(), 1, "{words}");
+    assert_eq!(words.matches("Second.").count(), 1, "{words}");
+    assert!(
+        log(&w.q).contains("tools: new part joins Real title."),
+        "{}",
+        log(&w.q)
+    );
+    assert!(
+        last(&w).contains("Real title."),
+        "commit log should keep real title: {}",
+        last(&w)
+    );
+}
+
+#[test]
+fn replace_removes_legacy_extra_content_files() {
+    let w = ready("replace-legacy-two-files");
+    fs::create_dir_all(w.q.pairs.root.join("tools")).unwrap();
+    fs::create_dir_all(w.q.pairs.root.join("items")).unwrap();
+    fs::write(
+        w.q.pairs.root.join("tools/x.json"),
+        serde_json::to_string_pretty(&json!({
+            "id": "x",
+            "title": "Legacy.",
+            "size": "M",
+            "kind": "bug",
+            "lane": "tools",
+            "queued": "2026-11-08 10:00",
+            "content": ["items/x.md", "items/x-2.md"],
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    fs::write(w.q.pairs.root.join("items/x.md"), "Old part 1.\n").unwrap();
+    fs::write(w.q.pairs.root.join("items/x-2.md"), "Old part 2.\n").unwrap();
+    assert!(w.q.branch.save("legacy two files"));
+
+    let words = text_file(&w, "words.md", "New single text.\n");
+    assert!(call(&w.q, &["replace", "tools", "x", &words]).is_ok());
+    let got = json_of(&w.q, "tools/x.json");
+    assert!(got.get("content").is_none());
+    assert!(w.q.pairs.root.join("items/x.md").exists());
+    assert!(!w.q.pairs.root.join("items/x-2.md").exists());
+    assert_eq!(md(&w.q, "x.md"), "New single text.\n");
+}
+
+#[test]
+fn join_and_replace_part_on_pre_migration_drifted_and_two_file_items_keep_all_text() {
+    let w = ready("join-legacy");
+    fs::create_dir_all(w.q.pairs.root.join("tools")).unwrap();
+    fs::create_dir_all(w.q.pairs.root.join("items")).unwrap();
+    fs::write(
+        w.q.pairs.root.join("tools/drift.json"),
+        serde_json::to_string_pretty(&json!({
+            "id": "drift",
+            "title": "Drifted.",
+            "size": "M",
+            "kind": "bug",
+            "lane": "tools",
+            "queued": "2026-11-08 10:00",
+            "content": ["items/old-drift.md"],
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    fs::write(
+        w.q.pairs.root.join("items/old-drift.md"),
+        "**Why.** Drifted body.\n",
+    )
+    .unwrap();
+    fs::write(
+        w.q.pairs.root.join("tools/two.json"),
+        serde_json::to_string_pretty(&json!({
+            "id": "two",
+            "title": "Two parts.",
+            "size": "L",
+            "kind": "feature",
+            "lane": "tools",
+            "queued": "2026-11-08 10:00",
+            "content": ["items/two.md", "items/two-2.md"],
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    fs::write(
+        w.q.pairs.root.join("items/two.md"),
+        "**Why.** Part one.\nBuilt in 2 parts: (1) one; (2) two.\n",
+    )
+    .unwrap();
+    fs::write(w.q.pairs.root.join("items/two-2.md"), "Part two body.\n").unwrap();
+    fs::write(
+        w.q.pairs.root.join("tools/editpart.json"),
+        serde_json::to_string_pretty(&json!({
+            "id": "editpart",
+            "title": "Edit part.",
+            "size": "M",
+            "kind": "feature",
+            "lane": "tools",
+            "queued": "2026-11-08 10:00",
+            "content": ["items/editpart.md", "items/editpart-2.md"],
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    fs::write(
+        w.q.pairs.root.join("items/editpart.md"),
+        "Part one keep.\nBuilt in 2 parts: (1) one; (2) two.\n",
+    )
+    .unwrap();
+    fs::write(
+        w.q.pairs.root.join("items/editpart-2.md"),
+        "Old part two.\n",
+    )
+    .unwrap();
+    assert!(w.q.branch.save("seed legacy join and replace-part"));
+
+    let extra = text_file(&w, "extra.md", "Joined extra.\n");
+    assert!(call(&w.q, &["join", "tools", "Drifted.", &extra]).is_ok());
+    let drift_json = json_of(&w.q, "tools/drift.json");
+    assert_eq!(drift_json["title"], json!("Drifted."));
+    assert!(drift_json.get("content").is_none());
+    assert!(!w.q.pairs.root.join("items/old-drift.md").exists());
+    let drift_md = md(&w.q, "drift.md");
+    assert!(
+        drift_md.contains("**Why.** Drifted body.")
+            && drift_md.contains("New part")
+            && drift_md.contains("Joined extra."),
+        "{drift_md}"
+    );
+
+    assert!(call(&w.q, &["join", "tools", "Two parts.", &extra]).is_ok());
+    let two_json = json_of(&w.q, "tools/two.json");
+    assert_eq!(two_json["title"], json!("Two parts."));
+    assert!(two_json.get("content").is_none());
+    assert!(!w.q.pairs.root.join("items/two-2.md").exists());
+    let two_md = md(&w.q, "two.md");
+    assert!(
+        two_md.contains("**Why.** Part one.")
+            && two_md.contains("Part 2")
+            && two_md.contains("Part two body.")
+            && two_md.contains("New part")
+            && two_md.contains("Joined extra."),
+        "{two_md}"
+    );
+
+    let new_p2 = text_file(&w, "new_part2.md", "New part two.\n");
+    assert!(call(&w.q, &["replace-part", "tools", "editpart", "2", &new_p2]).is_ok());
+    let edit_json = json_of(&w.q, "tools/editpart.json");
+    assert!(edit_json.get("content").is_none());
+    assert!(!w.q.pairs.root.join("items/editpart-2.md").exists());
+    let edit_md = md(&w.q, "editpart.md");
+    assert!(
+        edit_md.contains("Part one keep.")
+            && edit_md.contains("Part 2")
+            && edit_md.contains("New part two."),
+        "{edit_md}"
+    );
 }

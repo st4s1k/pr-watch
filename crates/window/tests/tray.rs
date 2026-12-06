@@ -99,8 +99,16 @@ mod status_item {
             &Context::default(),
             shown(IconLook::default(), 0, "PR Watch: nothing"),
         );
-        assert_eq!(calls.borrow()[0], "item PRWatchStatusItem");
-        assert_eq!(Tray::AUTOSAVE_NAME, "PRWatchStatusItem");
+        #[cfg(feature = "dev")]
+        {
+            assert_eq!(calls.borrow()[0], "item PRWatchDevStatusItem");
+            assert_eq!(Tray::AUTOSAVE_NAME, "PRWatchDevStatusItem");
+        }
+        #[cfg(not(feature = "dev"))]
+        {
+            assert_eq!(calls.borrow()[0], "item PRWatchStatusItem");
+            assert_eq!(Tray::AUTOSAVE_NAME, "PRWatchStatusItem");
+        }
     }
 
     #[test]

@@ -210,7 +210,15 @@ impl App {
         }
         self.poll_shell(ui.ctx());
         #[cfg(feature = "dev")]
-        self.state.dev_panes.tick(ui.ctx());
+        {
+            self.state.dev_panes.tick(ui.ctx());
+            if self.state.dev_panes.wants_quit() {
+                if let Some(shell) = &mut self.shell {
+                    shell.leave_alone();
+                }
+                self.presence.quit(ui.ctx());
+            }
+        }
         if quit_knocked {
             let now = ui.ctx().input(|i| i.time);
             self.menu_chose(Choice::Quit, ui.ctx(), now);
@@ -563,15 +571,17 @@ impl App {
                 Ink::Dark
             };
             tray.show(ctx, self.state.panel.shown(ink));
-            tray.set_menu(
-                TrayMenu {
-                    answer: self.state.panel.answer.as_ref(),
-                    lost: self.state.panel.lost.as_deref(),
-                    checking: self.checking.is_some(),
-                    login_on: self.shell.as_mut().and_then(|shell| shell.login_is_on(now)),
-                }
-                .entries(),
-            );
+            let menu = TrayMenu {
+                answer: self.state.panel.answer.as_ref(),
+                lost: self.state.panel.lost.as_deref(),
+                checking: self.checking.is_some(),
+                login_on: self.shell.as_mut().and_then(|shell| shell.login_is_on(now)),
+            };
+            #[cfg(feature = "dev")]
+            let entries = menu.entries_with_dev(self.state.dev_panes.tray().as_ref());
+            #[cfg(not(feature = "dev"))]
+            let entries = menu.entries();
+            tray.set_menu(entries);
             chosen.extend(tray.chosen());
             if let Some(click) = tray.clicked() {
                 if self.state.panel.open {
@@ -752,6 +762,33 @@ impl App {
                     self.presence.show(ctx);
                 }
             }
+            #[cfg(feature = "dev")]
+            Choice::DevPauseAll => self
+                .state
+                .dev_panes
+                .tray_choose(ctx, prw_dev::tray::menu::Press::PauseAll),
+            #[cfg(feature = "dev")]
+            Choice::DevResumeAll => self
+                .state
+                .dev_panes
+                .tray_choose(ctx, prw_dev::tray::menu::Press::ResumeAll),
+            #[cfg(feature = "dev")]
+            Choice::DevStopNow => {
+                self.state
+                    .dev_panes
+                    .tray_choose(ctx, prw_dev::tray::menu::Press::StopNow);
+                self.presence.show(ctx);
+            }
+            #[cfg(feature = "dev")]
+            Choice::DevStopAfter => self
+                .state
+                .dev_panes
+                .tray_choose(ctx, prw_dev::tray::menu::Press::StopAfter),
+            #[cfg(feature = "dev")]
+            Choice::DevStartAll => self
+                .state
+                .dev_panes
+                .tray_choose(ctx, prw_dev::tray::menu::Press::StartAll),
         }
     }
 
@@ -932,7 +969,7 @@ impl App {
                 &tools,
                 &mut self.state.chats,
                 &*self.prw,
-                std::time::SystemTime::now(),
+                prw_core::clock::now(),
             );
         }
     }
@@ -1551,6 +1588,8 @@ impl App {
             self.send_card_action(action);
         }
         MergedAsk::show(ctx, &mut self.state.merged, &*self.prw);
+        #[cfg(feature = "dev")]
+        self.state.dev_panes.show_dialogs(ctx);
         answered.or(waited).or(started).or(busy)
     }
 

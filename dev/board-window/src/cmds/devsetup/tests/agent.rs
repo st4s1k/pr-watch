@@ -5,12 +5,24 @@ fn the_plist_is_plistlibs_text() {
     std::env::remove_var("PR_WATCH_DEV_HOME");
     let want = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
 <!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n\
-<plist version=\"1.0\">\n<dict>\n\t<key>EnvironmentVariables</key>\n\t<dict>\n\t\t<key>PATH</key>\n\t\t<string>/a&amp;b:/c&lt;d&gt;:/bin</string>\n\t</dict>\n\
+<plist version=\"1.0\">\n<dict>\n\t<key>EnvironmentVariables</key>\n\t<dict>\n\t\t<key>PATH</key>\n\t\t<string>/a&amp;b:/c&lt;d&gt;:/bin</string>\n\t\t<key>PRW_DEV_TOOLS</key>\n\t\t<string>/t/dev</string>\n\t</dict>\n\
 \t<key>KeepAlive</key>\n\t<dict>\n\t\t<key>SuccessfulExit</key>\n\t\t<false/>\n\t</dict>\n\t<key>Label</key>\n\t<string>local.x</string>\n\t<key>ProgramArguments</key>\n\t<array>\n\t\t<string>/t/dev/board-window/target/release/prw-dev</string>\n\t\t<string>tray</string>\n\t</array>\n\
 \t<key>RunAtLoad</key>\n\t<true/>\n\t<key>StandardErrorPath</key>\n\t<string>/t/dev/state/boot.log</string>\n\t<key>StandardOutPath</key>\n\t<string>/t/dev/state/boot.log</string>\n</dict>\n</plist>\n";
     assert_eq!(
         LaunchAgent::plist("local.x", "/t/dev", "/a&b:/c<d>:/bin"),
         want
+    );
+}
+
+#[test]
+fn the_plist_uses_dev_app_hidden_when_installed() {
+    std::env::remove_var("PR_WATCH_DEV_HOME");
+    let text = LaunchAgent::plist_for("local.x", "/t/dev", "/bin", true);
+    assert!(
+        text.contains(
+            "<key>ProgramArguments</key>\n\t<array>\n\t\t<string>/Applications/PR Watch (Dev).app/Contents/MacOS/PR Watch (Dev)</string>\n\t\t<string>--relaunched</string>\n\t\t<string>hidden</string>\n\t</array>"
+        ),
+        "{text}"
     );
 }
 
@@ -118,11 +130,55 @@ fn every_tray_of_the_program_is_found_but_not_the_helper() {
         command: command.into(),
     };
     let table = [
-        proc("10", "/t/prw-dev tray"),
-        proc("11", "/t/prw-dev tray --no-boot"),
-        proc("12", "/t/prw-dev tray --again"),
-        proc("13", "/other/prw-dev tray"),
+        proc("9", "/t/prw-dev tray"),
+        proc(
+            "10",
+            "/Applications/PR Watch (Dev).app/Contents/MacOS/PR Watch (Dev)",
+        ),
+        proc(
+            "11",
+            "/Applications/PR Watch (Dev).app/Contents/MacOS/PR Watch (Dev) window --app",
+        ),
+        proc(
+            "12",
+            "/Applications/PR Watch (Dev).app/Contents/MacOS/PR Watch (Dev) --again",
+        ),
+        proc("13", "/other/PR Watch"),
         proc("14", "/t/prw-dev run boot"),
+        proc("15", "/t/prw-dev tray --again"),
+        proc("99", "/t/prw-dev tray"),
     ];
-    assert_eq!(LaunchAgent::trays(&table, "/t/prw-dev"), vec![10, 11]);
+    assert_eq!(
+        LaunchAgent::trays_for(&table, "/t/prw-dev", DEV_APP_EXE, 99),
+        vec![9, 10, 11]
+    );
+}
+
+#[test]
+fn kick_spawns_detached_tray_again_child_process() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let root = std::env::temp_dir().join(format!("agent-kick-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    let tools = root.join("dev");
+    let bin = tools.join("board-window/target/release/prw-dev");
+    fs::create_dir_all(bin.parent().unwrap()).unwrap();
+    let marker = root.join("kicked");
+    fs::write(
+        &bin,
+        format!("#!/bin/sh\nprintf '%s' \"$*\" > \"{}\"\n", marker.display()),
+    )
+    .unwrap();
+    fs::set_permissions(&bin, fs::Permissions::from_mode(0o755)).unwrap();
+
+    LaunchAgent::kick(&tools);
+    for _ in 0..80 {
+        if marker.exists() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    }
+    let said = fs::read_to_string(&marker).unwrap_or_default();
+    let _ = fs::remove_dir_all(&root);
+    assert_eq!(said, "tray --again");
 }

@@ -11,6 +11,16 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Developer edition docks devboard panes and dev chat
+
+- **Added** Nothing changes for you unless you build the developer edition with `--features dev`.
+  `PR Watch (Dev).app` docks the twelve dev cards under `View` > `Dev`.
+- **Added** `prw update releases` lists shipped release tags newest first. `prw-dev run dev-edition` builds
+  `/Applications/PR Watch (Dev).app` from the latest tag.
+- **Added** `View` > `Dev` > `Dev chat` and **Dev chat** open `pr-watch-dev` in the Chat pane.
+- **Changed** The `local.pr-watch-runner` LaunchAgent launches `PR Watch (Dev).app` hidden once installed.
+  `prw-dev tray` stays active until the developer app bundle exists.
+
 ### Fixed text wrapping and decision rows in the ticket Detail view
 
 - **Fixed** Long text in a ticket's Detail view (Steps, Parent, and Description) now wraps at the pane's right edge instead of being cut off.

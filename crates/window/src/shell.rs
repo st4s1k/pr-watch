@@ -77,6 +77,10 @@ impl Shell {
         self.quit.begin(&*self.around, now);
     }
 
+    pub fn leave_alone(&mut self) {
+        self.quit.leave_alone();
+    }
+
     pub fn is_stopping(&self) -> bool {
         self.quit.is_stopping()
     }

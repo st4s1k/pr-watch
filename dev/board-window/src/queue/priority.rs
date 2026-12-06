@@ -27,8 +27,9 @@ pub(crate) struct LaneRow {
 
 pub const MAINTAINER: &str = "maintainer";
 pub const DEV_CHAT: &str = "dev-chat";
+pub const GROOM: &str = "groom";
 pub const ARGS: &str =
-    "<queue|bugs|testfix|tools|refactor> <item name or title start> <low|medium|high|urgent>";
+    "<queue|bugs|testfix|tools|refactor> <item name or title start> <low|medium|high|urgent|groom>";
 pub const MOVE_ARGS: &str = "<queue|bugs|testfix|tools|refactor> <id> before|after <id>";
 
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -42,7 +43,7 @@ impl Setter {
         let by = std::env::var("QUEUE_BY")
             .ok()
             .filter(|v| !v.is_empty())
-            .unwrap_or_else(|| "groom".into());
+            .unwrap_or_else(|| GROOM.into());
         Setter::Agent(by.trim_start_matches("the ").to_string())
     }
 
@@ -129,10 +130,14 @@ impl<'q> Priorities<'q> {
     }
 
     pub(crate) fn say(&self, level: Priority, folder: &str, title: &str, who: &str) {
+        self.say_word(level.word(), folder, title, who);
+    }
+
+    fn say_word(&self, word: &str, folder: &str, title: &str, who: &str) {
         let tag = Priorities::lane_of(folder).map_or(String::new(), |lane| tag_of(lane.word));
         files::say(
             &self.q.tools,
-            &format!("{tag}priority {}: {title} (by {who})", level.word()),
+            &format!("{tag}priority {word}: {title} (by {who})"),
         );
     }
 
@@ -165,9 +170,17 @@ impl<'q> Priorities<'q> {
         let Some((word, [lane, start @ ..])) = args.split_last() else {
             return Priorities::usage();
         };
-        let Some(level) = Priority::of_word(word).filter(|_| !start.is_empty()) else {
-            return Priorities::usage();
+        let level = if word == GROOM {
+            None
+        } else {
+            let Some(level) = Priority::of_word(word) else {
+                return Priorities::usage();
+            };
+            Some(level)
         };
+        if start.is_empty() {
+            return Priorities::usage();
+        }
         let Some(row) = Priorities::lane_of(lane) else {
             let names: Vec<&str> = LANES[..RUNNERS].iter().map(|l| l.1).collect();
             return refused(format!("no build loop {lane}: {}", names.join(", ")));
@@ -183,6 +196,9 @@ impl<'q> Priorities<'q> {
         {
             Ok(item) => item,
             Err(why) => return Told::failed(1, why.to_string()),
+        };
+        let Some(level) = level else {
+            return self.hand_back(row, &hit, &item, setter);
         };
         if let Some(why) = setter.refusal(&item, level) {
             return refused(why);
@@ -202,6 +218,32 @@ impl<'q> Priorities<'q> {
             .and_then(|done| done);
         match wrote {
             Ok(()) => Told::said(format!("\"{}\" is now {word}\n", hit.title)),
+            Err(why) => Told::failed(1, why.to_string()),
+        }
+    }
+
+    fn hand_back(&self, row: LaneRow, hit: &Found, item: &Item, setter: &Setter) -> Told {
+        if *setter != Setter::Maintainer {
+            return refused("only the maintainer hands a priority back to the groom".to_string());
+        }
+        if item.priority() == Priority::Urgent {
+            return refused("urgent is the maintainer's only".to_string());
+        }
+        if !Setter::holds(item.priority_by.as_deref()) {
+            return Told::said(format!("the groom already decides \"{}\"\n", hit.title));
+        }
+        let wrote = self
+            .locked(|| {
+                let title = self.put(item.priority(), row.folder, &hit.name, GROOM)?;
+                self.say_word(GROOM, row.folder, &title, setter.name());
+                self.q
+                    .branch
+                    .save(&format!("priority {GROOM}: {}", hit.title));
+                Ok::<(), Error>(())
+            })
+            .and_then(|done| done);
+        match wrote {
+            Ok(()) => Told::said(format!("the groom now decides \"{}\"\n", hit.title)),
             Err(why) => Told::failed(1, why.to_string()),
         }
     }

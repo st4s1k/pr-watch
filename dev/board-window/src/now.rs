@@ -1,3 +1,4 @@
+use crate::queue::priority::{Setter, GROOM, MAINTAINER};
 use crate::read::{errors, holds, queue, usage};
 use crate::reader::gaterule::Gate;
 use crate::reader::holds::{now_hm, By, Holds, Pause};
@@ -123,12 +124,27 @@ impl Press {
                 }
             }),
             "priority" if LANES.contains(&lane) => {
-                if let Some(level) = Priority::of_word(word(3)) {
+                let want = word(3);
+                if want == GROOM {
+                    Self::rows(read, lane, |q| {
+                        q.rows
+                            .iter_mut()
+                            .filter(|x| {
+                                x.title == word(2)
+                                    && x.priority != Priority::Urgent
+                                    && Setter::holds(x.priority_by.as_deref())
+                            })
+                            .for_each(|x| x.priority_by = Some(GROOM.to_string()));
+                    });
+                } else if let Some(level) = Priority::of_word(want) {
                     Self::rows(read, lane, |q| {
                         q.rows
                             .iter_mut()
                             .filter(|x| x.title == word(2))
-                            .for_each(|x| x.priority = level);
+                            .for_each(|x| {
+                                x.priority = level;
+                                x.priority_by = Some(MAINTAINER.to_string());
+                            });
                     });
                 }
             }

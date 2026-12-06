@@ -128,6 +128,7 @@ impl LaneCmd {
             return cmd(&["priority-move", lane, &row.name, side, other]);
         }
         match what {
+            "Let groom decide" => cmd(&["priority", lane, title, "groom"]),
             "Yes" if drawn => cmd(&["queuedir", "picture-yes", folder(lane), &row.name]),
             "Park" if lane == "tools" => cmd(&["queuedir", "park", "tools", title, BY_YOU]),
             "Park" => cmd(&["park", "-", BY_YOU, title, folder(lane)]),

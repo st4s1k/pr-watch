@@ -132,7 +132,7 @@ pub fn freedom(t: &str, list: &str) -> String {
          Each item has a priority, low, medium (a new item), high or urgent, and a lane builds the highest first. \
          To put a queued item first in its lane, set it high: {t}/{PROGRAM} run priority <queue|bugs|testfix|tools|refactor> \"<title start>\" <low|medium|high>. \
          Set priorities by kind: in the Tools lane, speed and cost of the dev process are high and quality of life is low; a bug that breaks a lane is high, other bugs are medium. \
-         Never set urgent, and never change a priority the maintainer set. Your order moves stay inside one priority. \
+         Never set urgent, and never change a priority the maintainer set. A priority marked groom is yours to set by these rules; the maintainer hands a level back with groom. Your order moves stay inside one priority. \
          Order only with a need, a priority or \"Placed: last\". \
          Rewrite an item's words with {g} words {list} \"<title start>\" <file> (the file has no bold title line; title, tag, needs and Confirmed stay). \
          The one exception: a real cut (an item gone with nothing left holding its words) never deletes. \

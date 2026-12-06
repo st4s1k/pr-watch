@@ -3,17 +3,17 @@ use num_traits::ToPrimitive;
 use tray_icon::Icon;
 
 const SIZE: u32 = 36;
-const WINDOW: &[u8] = include_bytes!("../../assets/icons/app-window.svg");
+const GLYPH: &[u8] = include_bytes!("../../assets/icons/devboard-tray.svg");
 const PAUSE: &[u8] = include_bytes!("../../assets/icons/pause.svg");
 
 pub struct MenuIcon;
 
 impl MenuIcon {
-    pub fn of(look: Look) -> Option<Icon> {
+    pub fn rgba(look: Look) -> Option<Vec<u8>> {
         let (svg, alpha) = match look {
-            Look::Lit => (WINDOW, 1.0),
+            Look::Lit => (GLYPH, 1.0),
             Look::Paused => (PAUSE, 1.0),
-            Look::Dim => (WINDOW, 0.4),
+            Look::Dim => (GLYPH, 0.4),
         };
         let tree = resvg::usvg::Tree::from_data(svg, &resvg::usvg::Options::default()).ok()?;
         let mut pixmap = resvg::tiny_skia::Pixmap::new(SIZE, SIZE)?;
@@ -23,14 +23,19 @@ impl MenuIcon {
             resvg::tiny_skia::Transform::from_scale(scale, scale),
             &mut pixmap.as_mut(),
         );
-        let rgba: Vec<u8> = pixmap
-            .pixels()
-            .iter()
-            .flat_map(|px| {
-                let faded = (f32::from(px.alpha()) * alpha).to_u8();
-                [0, 0, 0, faded.unwrap_or_default()]
-            })
-            .collect();
-        Icon::from_rgba(rgba, SIZE, SIZE).ok()
+        Some(
+            pixmap
+                .pixels()
+                .iter()
+                .flat_map(|px| {
+                    let faded = (f32::from(px.alpha()) * alpha).to_u8();
+                    [0, 0, 0, faded.unwrap_or_default()]
+                })
+                .collect(),
+        )
+    }
+
+    pub fn of(look: Look) -> Option<Icon> {
+        Icon::from_rgba(Self::rgba(look)?, SIZE, SIZE).ok()
     }
 }

@@ -664,7 +664,9 @@ impl<'a> Start<'a> {
             .flatten()
             .and_then(|id| Record::get(ctx.conn, &id).ok().flatten());
         if let Some(session) = session {
-            let _ = self.sessions.send(&session.host, text);
+            if let Ok(host) = session.host.parse::<prw_core::SessionId>() {
+                let _ = self.sessions.send(&host, text);
+            }
         }
     }
 

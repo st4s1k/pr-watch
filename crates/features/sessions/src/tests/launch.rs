@@ -493,9 +493,10 @@ fn an_agy_session_links_a_missing_session_only_skill_from_release_and_starts() {
         .session_skills()
         .join("skills/prw-local-work")
         .is_symlink());
+    let s_id: prw_core::SessionId = id.parse().unwrap();
     assert!(world
         .state
-        .session_agents(&id)
+        .session_agents(&s_id)
         .join(".agents/skills/prw-local-work/SKILL.md")
         .is_file());
 }
@@ -960,8 +961,10 @@ fn resuming_an_orchestrator_rule_session_keeps_model_settings_and_guard_flag() {
         settings["orchestrator"]["planner"],
         json!("Gemini 4 Neon (XHigh)")
     );
-    let hooks = std::fs::read_to_string(world.state.session_agents(&id).join(".agents/hooks.json"))
-        .unwrap();
+    let s_id: prw_core::SessionId = id.parse().unwrap();
+    let hooks =
+        std::fs::read_to_string(world.state.session_agents(&s_id).join(".agents/hooks.json"))
+            .unwrap();
     assert!(
         hooks.contains(r#"\"orchestrator\":true"#) || hooks.contains("\"orchestrator\":true"),
         "guard lost orchestrator flag on resume: {hooks}"

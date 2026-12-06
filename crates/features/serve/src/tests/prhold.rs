@@ -231,10 +231,10 @@ fn stop_closes_only_the_session_of_the_state_it_left() {
     let mut sessions = MockSessions::new();
     sessions
         .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.into())));
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
     sessions
         .expect_end()
-        .withf(|id| id == "fix-1")
+        .withf(|id| id.as_str() == "fix-1")
         .times(1)
         .returning(|_| Ok(()));
     let mut programs = MockPrograms::new();
@@ -336,10 +336,10 @@ fn stop_from_reworking_closes_multi_repo_build_session_for_that_repo() {
     let mut sessions = MockSessions::new();
     sessions
         .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.into())));
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
     sessions
         .expect_end()
-        .withf(|id| id == "build-orders")
+        .withf(|id| id.as_str() == "build-orders")
         .times(1)
         .returning(|_| Ok(()));
     let mut programs = MockPrograms::new();
@@ -457,10 +457,10 @@ fn stop_from_reworking_moves_its_ticket_to_stopped() {
     let mut sessions = MockSessions::new();
     sessions
         .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.into())));
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
     sessions
         .expect_end()
-        .withf(|id| id == "build-5")
+        .withf(|id| id.as_str() == "build-5")
         .times(1)
         .returning(|_| Ok(()));
     let mut programs = MockPrograms::new();
@@ -579,10 +579,10 @@ fn stop_from_reworking_still_stops_pr_when_ticket_is_in_pr_step() {
     let mut sessions = MockSessions::new();
     sessions
         .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.into())));
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
     sessions
         .expect_end()
-        .withf(|id| id == "build-6")
+        .withf(|id| id.as_str() == "build-6")
         .times(1)
         .returning(|_| Ok(()));
     let mut programs = MockPrograms::new();

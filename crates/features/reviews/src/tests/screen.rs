@@ -5,9 +5,10 @@ use prw_core::sessions::MockSessions;
 #[test]
 fn the_lines_on_a_sessions_screen_are_read_and_a_screen_that_cannot_be_read_has_none() {
     let mut sessions = MockSessions::new();
+    let review_id: prw_core::SessionId = "orders-301-review".parse().unwrap();
     sessions
         .expect_screen()
-        .with(mockall::predicate::eq("orders-301-review"))
+        .with(mockall::predicate::eq(review_id))
         .returning(|_| Ok(serde_json::json!({"lines": ["⏺ Reading", "API Error: 529"]})));
     sessions
         .expect_screen()

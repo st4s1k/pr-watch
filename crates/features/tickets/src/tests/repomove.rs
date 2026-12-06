@@ -75,19 +75,20 @@ fn immediate_restart_closes_and_resumes_the_session_through_its_parts() {
     drop(conn);
 
     let mut sessions = MockSessions::new();
+    let sid: prw_core::SessionId = "PRJ-1-billing-plan".parse().unwrap();
     sessions
         .expect_end()
         .times(1)
-        .with(eq("PRJ-1-billing-plan"))
+        .with(eq(sid))
         .returning(|_| Ok(()));
     sessions
         .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.into())));
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
     sessions
         .expect_start()
         .times(1)
         .withf(|id, _job, _setup, command| {
-            id == "PRJ-1-billing-plan"
+            id.as_str() == "PRJ-1-billing-plan"
                 && command.iter().any(|arg| arg == "--resume")
                 && command.iter().any(|arg| arg == "claude-move-1")
                 && command.iter().any(|arg| arg == "Moved to billing.")
@@ -189,12 +190,13 @@ fn repomove_run_checks_out_the_new_repo_renames_the_session_and_restarts() {
     sessions.expect_end().times(1).returning(|_| Ok(()));
     sessions
         .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.into())));
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
     sessions
         .expect_start()
         .times(1)
         .withf(|id, _job, _setup, command| {
-            id == "PRJ-1-billing-plan" && command.iter().any(|arg| arg.contains("Moved to billing"))
+            id.as_str() == "PRJ-1-billing-plan"
+                && command.iter().any(|arg| arg.contains("Moved to billing"))
         })
         .returning(|_, _, _, _| Ok(()));
     let mut programs = MockPrograms::new();

@@ -1,4 +1,5 @@
 use prw_core::sessions::Sessions;
+use prw_core::SessionId;
 
 pub(crate) struct Screen<'a> {
     sessions: &'a dyn Sessions,
@@ -10,7 +11,10 @@ impl<'a> Screen<'a> {
     }
 
     pub(crate) fn lines(&self, id: &str) -> Vec<String> {
-        let screen = self.sessions.screen(id).unwrap_or_default();
+        let Ok(id) = id.parse::<SessionId>() else {
+            return Vec::new();
+        };
+        let screen = self.sessions.screen(&id).unwrap_or_default();
         screen["lines"]
             .as_array()
             .map(|lines| {

@@ -556,7 +556,11 @@ impl TicketRun<'_> {
             .iter()
             .any(|one| one.id == session.id)
         {
-            self.sessions.send(&session.host, text)?;
+            let host: prw_core::SessionId = session
+                .host
+                .parse()
+                .map_err(|_| Error::Stored(format!("{} has no valid host", session.id)))?;
+            self.sessions.send(&host, text)?;
         } else {
             session.go_on(
                 self.state_dir,

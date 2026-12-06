@@ -42,11 +42,12 @@ fn a_tell_that_fails_leaves_the_key_untold_for_the_next_check() {
     .unwrap();
 
     let mut sessions = MockSessions::new();
+    let sid: prw_core::SessionId = "PRJ-1-plan".parse().unwrap();
     sessions
         .expect_send()
         .times(1)
         .with(
-            eq("PRJ-1-plan"),
+            eq(sid),
             function(|text: &str| text.contains("PRJ-2") && text.contains("Waiting on")),
         )
         .returning(|_, _| Err(ClientError::NotRunning("PRJ-1-plan".into())));
@@ -84,11 +85,12 @@ fn a_created_ask_is_told_once_to_its_session_with_its_words() {
     .unwrap();
 
     let mut sessions = MockSessions::new();
+    let sid: prw_core::SessionId = "PRJ-1-plan".parse().unwrap();
     sessions
         .expect_send()
         .times(1)
         .with(
-            eq("PRJ-1-plan"),
+            eq(sid),
             function(|text: &str| {
                 text.contains("PRJ-2 is created for your ask")
                     && text.contains("assigned to your user")

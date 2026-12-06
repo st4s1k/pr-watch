@@ -94,7 +94,14 @@ impl<'a> ChatSession<'a> {
     }
 
     fn deliver(&self, conn: &Connection, line: &str) -> Result<(), ClientError> {
-        Self::live(conn, self.chat).map_or(Ok(()), |record| self.sessions.send(&record.host, line))
+        let Some(record) = Self::live(conn, self.chat) else {
+            return Ok(());
+        };
+        let host = record
+            .host
+            .parse::<prw_core::SessionId>()
+            .map_err(|_| ClientError::NotRunning(record.host.clone()))?;
+        self.sessions.send(&host, line)
     }
 
     pub fn hear(&self, conn: &mut Connection, key: &str, n: i64, line: &str, now: i64) {
@@ -197,8 +204,12 @@ impl<'a> ChatSession<'a> {
     }
 
     pub fn unfinished(&self, conn: &Connection) -> Option<Record> {
-        self.own_ended(conn)
-            .filter(|record| self.sessions.info(&record.host).is_ok())
+        self.own_ended(conn).filter(|record| {
+            record
+                .host
+                .parse::<prw_core::SessionId>()
+                .is_ok_and(|host| self.sessions.info(&host).is_ok())
+        })
     }
 
     pub fn finish(
@@ -219,7 +230,11 @@ impl<'a> ChatSession<'a> {
             .ok()
             .flatten()
             .is_some_and(|now| now.state == "ended");
-        if still_ended && sessions.info(&record.host).is_ok() {
+        let alive = record
+            .host
+            .parse::<prw_core::SessionId>()
+            .is_ok_and(|host| sessions.info(&host).is_ok());
+        if still_ended && alive {
             log::action(&format!("{}: its host did not go", record.id));
         }
     }
@@ -309,7 +324,11 @@ impl<'a> ChatSession<'a> {
         if in_prompt {
             return Ok(Chat::messages(conn, &chat.id, n - 1));
         }
-        self.sessions.send(&record.host, typed).inspect_err(|why| {
+        let host = record
+            .host
+            .parse::<prw_core::SessionId>()
+            .map_err(|_| Error::NotStarted)?;
+        self.sessions.send(&host, typed).inspect_err(|why| {
             Chat::status(
                 conn,
                 &chat.id,

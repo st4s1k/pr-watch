@@ -123,9 +123,10 @@ mod parts {
             pass.advance(ctx, PassEvent::Pause, Who::You).unwrap();
             pass.resume_next(ctx, Some("")).unwrap();
         });
+        let sid: prw_core::SessionId = ID.parse().unwrap();
         w.sessions
             .expect_send()
-            .with(eq(ID), eq("continue"))
+            .with(eq(sid), eq("continue"))
             .times(1)
             .returning(|_, _| Ok(()));
         let (link, notifier) = (MockProvider::new(), MockNotifier::new());
@@ -146,9 +147,10 @@ mod parts {
         let mut w = World::new("tell");
         w.running(ID);
         w.live(ID, Kind::Review, "working", NOW - 60);
+        let sid: prw_core::SessionId = ID.parse().unwrap();
         w.sessions
             .expect_send()
-            .with(eq(ID), eq("continue"))
+            .with(eq(sid), eq("continue"))
             .times(1)
             .returning(|_, _| Ok(()));
         let (link, notifier) = (MockProvider::new(), MockNotifier::new());

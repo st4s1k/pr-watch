@@ -232,14 +232,15 @@ fn stop_on_the_story_ends_the_chain() {
     Ticket::of(&conn, "PRJ-13").wait(&mut conn, &reg, 1);
 
     let mut sessions = MockSessions::new();
+    let sid: prw_core::SessionId = "PRJ-12-orders-plan".parse().unwrap();
     sessions
         .expect_end()
         .times(1)
-        .with(eq("PRJ-12-orders-plan"))
+        .with(eq(sid))
         .returning(|_| Ok(()));
     sessions
         .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.into())));
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
     let mut programs = MockPrograms::new();
     programs.expect_find().returning(|_| None);
     programs
@@ -361,17 +362,19 @@ mod start_tests {
             .expect_start()
             .times(1)
             .withf(|id, _job, _setup, command| {
-                id == "PRJ-12-orders-plan" && command.iter().any(|arg| arg.contains("PRJ-12"))
+                id.as_str() == "PRJ-12-orders-plan"
+                    && command.iter().any(|arg| arg.contains("PRJ-12"))
             })
             .returning(|_, _, _, _| Ok(()));
+        let sid: prw_core::SessionId = "PRJ-12-orders-plan".parse().unwrap();
         sessions
             .expect_end()
             .times(1)
-            .with(eq("PRJ-12-orders-plan"))
+            .with(eq(sid))
             .returning(|_| Ok(()));
         sessions
             .expect_info()
-            .returning(|id| Err(ClientError::NotRunning(id.into())));
+            .returning(|id| Err(ClientError::NotRunning(id.to_string())));
         let mut programs = MockPrograms::new();
         programs
             .expect_find()
@@ -475,7 +478,7 @@ mod start_tests {
         sessions
             .expect_start()
             .times(1)
-            .withf(|id, _, _, _| id == "PRJ-21-orders-plan")
+            .withf(|id, _, _, _| id.as_str() == "PRJ-21-orders-plan")
             .returning(|_, _, _, _| Ok(()));
         let mut programs = MockPrograms::new();
         programs

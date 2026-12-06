@@ -14,6 +14,7 @@ use super::last::LastScreens;
 use super::termscreen::TermScreen;
 use super::HostError;
 use crate::log::Logs;
+use crate::sessionid::SessionId;
 use crate::statedir::StateDir;
 use crate::wire::{split_command, Args};
 use crate::{clock, log};
@@ -22,7 +23,7 @@ const START_SIZE: (u16, u16) = (80, 24);
 
 #[derive(Clone)]
 struct Meta {
-    id: String,
+    id: SessionId,
     job: String,
     ticket: String,
     pr: String,
@@ -82,12 +83,17 @@ pub fn run(raw: &[String]) -> ExitCode {
         return ExitCode::from(2);
     };
     Logs::new(&state_dir).init();
-    let (Some(id), false) = (args.words().first().copied(), command.is_empty()) else {
+    let (Some(raw_id), false) = (args.words().first().copied(), command.is_empty()) else {
         log::action("host: needs an id and a command");
         return ExitCode::from(2);
     };
+    let Ok(id) = raw_id.parse::<SessionId>() else {
+        log::action(&format!("host: {raw_id} is not a session id"));
+        return ExitCode::from(2);
+    };
+    let label = id.clone();
     let meta = Meta {
-        id: id.to_string(),
+        id,
         job: args.flag("--job").unwrap_or_default().to_string(),
         ticket: args.flag("--ticket").unwrap_or_default().to_string(),
         pr: args.flag("--pr").unwrap_or_default().to_string(),
@@ -100,14 +106,14 @@ pub fn run(raw: &[String]) -> ExitCode {
     {
         Ok(runtime) => runtime,
         Err(why) => {
-            log::action(&format!("host {id}: no runtime: {why}"));
+            log::action(&format!("host {label}: no runtime: {why}"));
             return ExitCode::from(2);
         }
     };
     match runtime.block_on(Host::new(&state_dir).serve(meta)) {
         Ok(code) => ExitCode::from(code),
         Err(why) => {
-            log::action(&format!("host {id}: {why}"));
+            log::action(&format!("host {label}: {why}"));
             ExitCode::from(2)
         }
     }
@@ -160,10 +166,11 @@ impl<'a> Host<'a> {
             watchers: Vec::new(),
             count: 0,
         }));
-        let mut listener = Listener::bind(self.state, &meta.id).map_err(|why| HostError::Io {
-            step: "the session socket is not made",
-            why,
-        })?;
+        let mut listener =
+            Listener::bind(self.state, meta.id.as_str()).map_err(|why| HostError::Io {
+                step: "the session socket is not made",
+                why,
+            })?;
 
         let (ended, mut ends) = unbounded_channel::<()>();
         let drawn = Arc::clone(&terminal);

@@ -55,13 +55,11 @@ fn setup(name: &str, events: &[&str]) -> (PathBuf, StateDir, Connection, Registr
 fn tell_parts_sends_build_it_once_when_the_ticket_is_building() {
     let (path, dir, mut conn, _reg) = setup("tell", &["plan", "written", "build_it"]);
     let mut sessions = MockSessions::new();
+    let sid: prw_core::SessionId = "PRJ-1-billing-build".parse().unwrap();
     sessions
         .expect_send()
         .times(1)
-        .with(
-            eq("PRJ-1-billing-build"),
-            function(|text: &str| text.contains("Build it:")),
-        )
+        .with(eq(sid), function(|text: &str| text.contains("Build it:")))
         .returning(|_, _| Ok(()));
     let programs = MockPrograms::new();
     let claude = MockProvider::new();
@@ -89,14 +87,15 @@ fn tell_parts_sends_build_it_once_when_the_ticket_is_building() {
 fn end_parts_closes_a_part_session_when_its_ticket_stopped() {
     let (path, dir, mut conn, _reg) = setup("end", &["plan", "stop"]);
     let mut sessions = MockSessions::new();
+    let sid: prw_core::SessionId = "PRJ-1-billing-build".parse().unwrap();
     sessions
         .expect_end()
         .times(1)
-        .with(eq("PRJ-1-billing-build"))
+        .with(eq(sid))
         .returning(|_| Ok(()));
     sessions
         .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.into())));
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
     let mut programs = MockPrograms::new();
     programs.expect_find().returning(|_| None);
     programs
@@ -194,12 +193,13 @@ fn begin_parts_checks_out_second_repo_and_starts_its_part_session() {
     let mut sessions = MockSessions::new();
     sessions
         .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.into())));
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
     sessions
         .expect_start()
         .times(1)
         .withf(|id, _job, _setup, command| {
-            id.contains("payments") && command.iter().any(|arg| arg.contains("update webhook"))
+            id.as_str().contains("payments")
+                && command.iter().any(|arg| arg.contains("update webhook"))
         })
         .returning(|_, _, _, _| Ok(()));
     let mut programs = MockPrograms::new();

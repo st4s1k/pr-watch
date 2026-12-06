@@ -3,6 +3,7 @@ use std::ops::Deref;
 use std::path::{Path, PathBuf};
 
 use crate::prkey::PrKey;
+use crate::sessionid::SessionId;
 use crate::ticketkey::TicketKey;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
@@ -64,8 +65,8 @@ impl StateDir {
         self.join("session-agents")
     }
 
-    pub fn session_agents(&self, id: &str) -> PathBuf {
-        self.session_agents_root().join(id)
+    pub fn session_agents(&self, id: &SessionId) -> PathBuf {
+        self.session_agents_root().join(id.as_str())
     }
 
     pub fn checkouts(&self) -> PathBuf {
@@ -83,15 +84,15 @@ impl StateDir {
             .join(format!("{repo}-{key}"))
     }
 
-    pub fn session_screen(&self, id: &str) -> PathBuf {
+    pub fn session_screen(&self, id: &SessionId) -> PathBuf {
         self.join("sessions").join(format!("{id}.screen"))
     }
 
-    pub fn session_keys(&self, id: &str) -> PathBuf {
+    pub fn session_keys(&self, id: &SessionId) -> PathBuf {
         self.join("sessions").join(format!("{id}.keys"))
     }
 
-    pub fn session_reads(&self, id: &str) -> PathBuf {
+    pub fn session_reads(&self, id: &SessionId) -> PathBuf {
         self.join("sessions").join(format!("{id}.reads"))
     }
 

@@ -80,7 +80,7 @@ pub(crate) fn hears(host: &str, text: &str, times: usize) -> MockSessions {
     let mut sessions = MockSessions::new();
     sessions
         .expect_send()
-        .withf(move |id, said| id == host && said.contains(&text))
+        .withf(move |id, said| id.as_str() == host && said.contains(&text))
         .times(times)
         .returning(|_, _| Ok(()));
     sessions
@@ -91,7 +91,7 @@ pub(crate) fn refuses(host: &str) -> MockSessions {
     let mut sessions = MockSessions::new();
     sessions
         .expect_send()
-        .withf(move |id, _| id == host)
+        .withf(move |id, _| id.as_str() == host)
         .times(1)
         .returning(|id, _| Err(ClientError::NotRunning(id.to_string())));
     sessions

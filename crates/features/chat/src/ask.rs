@@ -182,11 +182,24 @@ impl Ask {
         self.state = sent.into();
         self.at = now;
         self.put(conn)?;
-        if let Err(why) = sessions.send(&session.host, &self.mark(session.kind)) {
+        let outcome = session
+            .host
+            .parse::<prw_core::SessionId>()
+            .map_err(|_| {
+                crate::Error::Client(prw_core::session::ClientError::NotRunning(
+                    session.host.clone(),
+                ))
+            })
+            .and_then(|host| {
+                sessions
+                    .send(&host, &self.mark(session.kind))
+                    .map_err(Into::into)
+            });
+        if let Err(why) = outcome {
             self.state = was;
             self.at = was_at;
             self.put(conn)?;
-            return Err(why.into());
+            return Err(why);
         }
         if hooked {
             let change = Change {

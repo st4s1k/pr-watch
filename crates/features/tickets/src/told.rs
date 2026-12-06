@@ -78,7 +78,11 @@ impl<'a> Told<'a> {
         if !self.take(id) {
             return;
         }
-        if self.sessions.send(&session.host, &line(ask)).is_err() {
+        let sent = session
+            .host
+            .parse::<prw_core::SessionId>()
+            .is_ok_and(|host| self.sessions.send(&host, &line(ask)).is_ok());
+        if !sent {
             Asks::edit(self.conn, id, &[], |one| one["told"] = json!(false));
         }
     }

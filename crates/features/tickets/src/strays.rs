@@ -69,11 +69,13 @@ impl Strays<'_> {
             {
                 continue;
             }
-            if sessions.end(id).is_ok() {
-                lines.push(format!(
+            if let Ok(session_id) = id.parse::<prw_core::SessionId>() {
+                if sessions.end(&session_id).is_ok() {
+                    lines.push(format!(
                 "{key}: the session on {ticket} ended: ticket closed, PR merged or closed, idle {} h",
                 (now - since) / 3600
             ));
+                }
             }
         }
         lines

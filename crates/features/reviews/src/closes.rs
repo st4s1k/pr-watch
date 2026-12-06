@@ -85,9 +85,14 @@ impl<'a> Close<'a> {
     }
 
     fn attached(&self, session: &Record) -> bool {
-        self.sessions
-            .info(&session.host)
-            .is_ok_and(|info| info["attached"] == true)
+        session
+            .host
+            .parse::<prw_core::SessionId>()
+            .is_ok_and(|host| {
+                self.sessions
+                    .info(&host)
+                    .is_ok_and(|info| info["attached"] == true)
+            })
     }
 
     fn held(&self, session: &Record, ended: i64) -> bool {

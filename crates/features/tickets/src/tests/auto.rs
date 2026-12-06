@@ -86,19 +86,20 @@ fn build_by_itself_builds_a_ready_plan_inside_the_working_hours_only() {
     let morning = clock::parse("2026-11-02T09:00:00Z").unwrap();
 
     let mut sessions = MockSessions::new();
+    let sid: prw_core::SessionId = "PRJ-10-orders-plan".parse().unwrap();
     sessions
         .expect_end()
         .times(1)
-        .with(eq("PRJ-10-orders-plan"))
+        .with(eq(sid))
         .returning(|_| Ok(()));
     sessions
         .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.into())));
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
     sessions
         .expect_start()
         .times(1)
         .withf(|id, _job, _setup, command| {
-            id == "PRJ-10-build"
+            id.as_str() == "PRJ-10-build"
                 && command.iter().any(|arg| arg == "--resume")
                 && command.iter().any(|arg| arg == "claude-plan-10")
                 && command.iter().any(|arg| arg.contains("Build it"))
@@ -306,11 +307,13 @@ mod plan_by_itself {
         let mut sessions = MockSessions::new();
         sessions
             .expect_info()
-            .returning(|id| Err(prw_core::session::ClientError::NotRunning(id.into())));
+            .returning(|id| Err(prw_core::session::ClientError::NotRunning(id.to_string())));
         sessions
             .expect_start()
             .times(2)
-            .withf(|id, _, _, _| id == "PRJ-10-orders-plan" || id == "PRJ-11-orders-plan")
+            .withf(|id, _, _, _| {
+                id.as_str() == "PRJ-10-orders-plan" || id.as_str() == "PRJ-11-orders-plan"
+            })
             .returning(|_, _, _, _| Ok(()));
         let mut programs = MockPrograms::new();
         programs
@@ -406,11 +409,13 @@ mod plan_by_itself {
         let mut sessions = MockSessions::new();
         sessions
             .expect_info()
-            .returning(|id| Err(prw_core::session::ClientError::NotRunning(id.into())));
+            .returning(|id| Err(prw_core::session::ClientError::NotRunning(id.to_string())));
         sessions
             .expect_start()
             .times(2)
-            .withf(|id, _, _, _| id == "PRJ-20-orders-plan" || id == "PRJ-23-orders-plan")
+            .withf(|id, _, _, _| {
+                id.as_str() == "PRJ-20-orders-plan" || id.as_str() == "PRJ-23-orders-plan"
+            })
             .returning(|_, _, _, _| Ok(()));
         let mut programs = MockPrograms::new();
         programs
@@ -470,7 +475,7 @@ mod plan_by_itself {
         sessions
             .expect_start()
             .times(1)
-            .withf(|id, _, _, _| id == "PRJ-33-orders-plan")
+            .withf(|id, _, _, _| id.as_str() == "PRJ-33-orders-plan")
             .returning(|_, _, _, _| Ok(()));
         let mut programs = MockPrograms::new();
         programs

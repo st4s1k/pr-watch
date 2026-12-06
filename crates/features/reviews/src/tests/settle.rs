@@ -185,3 +185,155 @@ fn a_review_pass_whose_session_ended_after_working_still_ends_done() {
         ("done".to_string(), format!("session:{SESSION_ID}"))
     );
 }
+
+#[test]
+fn an_immediate_retry_posts_the_stop_comment_and_dismisses_the_old_lock() {
+    use crate::sessionworld::{World as ReviewWorld, KEY, NOW};
+    use prw_core::branches::MockBranches;
+    use prw_core::check::{AutoBranch, AutoWork, Round};
+    use prw_core::claudelink::MockClaudeLink;
+    use prw_core::config::Settings;
+    use prw_core::github::{Facts, ReviewEvent, Wrote};
+    use prw_core::notifier::MockNotifier;
+    use prw_core::prreads::MockPrReads;
+    use prw_core::prwrites::MockPrWrites;
+    use prw_pr::picture::Picture;
+    use std::sync::{Arc, Mutex};
+
+    const ID: &str = "orders-301-review";
+    let mut w = ReviewWorld::new("retry-lock-order");
+    w.watched();
+    let state_dir = w.state_dir();
+    Settings::put(&state_dir, &["me"], serde_json::json!("me")).unwrap();
+    Settings::put(&state_dir, &["auto_review", "on"], serde_json::json!(true)).unwrap();
+    let skill = state_dir.join("skills/prw-pr-review");
+    std::fs::create_dir_all(&skill).unwrap();
+    std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-review\n---\n").unwrap();
+    let home_skill = w.dir.join(".claude/skills/prw-pr-review");
+    std::fs::create_dir_all(&home_skill).unwrap();
+    std::fs::write(
+        home_skill.join("SKILL.md"),
+        "---\nname: prw-pr-review\n---\n",
+    )
+    .unwrap();
+    w.picture(&Picture {
+        key: KEY.into(),
+        head: "h301".into(),
+        author: "ann".into(),
+        mine: false,
+        ..Picture::default()
+    });
+    w.running(ID);
+    w.live(ID, Kind::Review, "working", NOW);
+    Claim::take(&mut w.conn, KEY, &Claim::new(ID, "h301", "ann", NOW), false).unwrap();
+    Lock {
+        id: "old-lock".into(),
+        session: ID.into(),
+        head: "h301".into(),
+        step: 3,
+        began: NOW,
+        at: NOW + 3600,
+        ..Lock::default()
+    }
+    .put(&mut w.conn, KEY)
+    .unwrap();
+
+    w.detached_until_ended(ID);
+    w.sessions
+        .expect_screen()
+        .returning(|_| Ok(serde_json::json!({ "text": "" })));
+    w.sessions
+        .expect_start()
+        .times(1)
+        .returning(|_, _, _, _| Ok(()));
+
+    let events = Arc::new(Mutex::new(Vec::<&'static str>::new()));
+    let mut reads = MockPrReads::new();
+    reads.expect_review_off().returning(|_, _, _| false);
+    reads.expect_facts().returning(|_, _| {
+        Ok(Facts {
+            open: true,
+            head: "h301".into(),
+            author: "ann".into(),
+            base: "main".into(),
+            default_branch: "main".into(),
+        })
+    });
+
+    let mut writes = MockPrWrites::new();
+    let ev_edit = Arc::clone(&events);
+    writes
+        .expect_edit_review()
+        .withf(|_, _, id, body| {
+            id == "old-lock"
+                && body.contains("The session stopped answering. It tries once more by itself.")
+        })
+        .times(1)
+        .returning(move |_, _, id, _| {
+            ev_edit.lock().unwrap().push("edit_old");
+            Wrote::Done(id.to_string())
+        });
+    let ev_dismiss = Arc::clone(&events);
+    writes
+        .expect_dismiss()
+        .withf(|_, _, id, _| id == "old-lock")
+        .times(1)
+        .returning(move |_, _, id, _| {
+            ev_dismiss.lock().unwrap().push("dismiss_old");
+            Wrote::Done(id.to_string())
+        });
+    let ev_new = Arc::clone(&events);
+    writes
+        .expect_review()
+        .withf(|_, _, event, head, _, _| *event == ReviewEvent::RequestChanges && head == "h301")
+        .times(1)
+        .returning(move |_, _, _, _, _, _| {
+            ev_new.lock().unwrap().push("put_new");
+            Wrote::Done("new-lock".into())
+        });
+    writes
+        .expect_fold_old_reviews()
+        .times(1)
+        .returning(|_, _, _| Ok(()));
+
+    let branches = MockBranches::new();
+    let link = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
+    let mut found: () = ();
+    let mut round = Round {
+        state_dir: &state_dir,
+        conn: &mut w.conn,
+        registry: &w.reg,
+        now: NOW + 3600,
+        auto_work: AutoWork {
+            fix: true,
+            push: true,
+        },
+        auto_branch: AutoBranch {
+            merge: false,
+            rebase: false,
+        },
+        repos: &[],
+        failed: &[],
+        found: &mut found,
+    };
+    let parts = RunParts {
+        reads: Some(&reads),
+        writes: Some(&writes),
+        branches: Some(&branches),
+        git: None,
+        board: None,
+        sessions: &w.sessions,
+        programs: &w.programs,
+        claude: &link,
+        notifier: &notifier,
+    };
+    Act::run(&mut round, &parts);
+
+    assert_eq!(
+        *events.lock().unwrap(),
+        vec!["edit_old", "dismiss_old", "put_new"]
+    );
+    let lock = Lock::get(&w.conn, KEY).unwrap().unwrap();
+    assert_eq!(lock.id, "new-lock");
+}

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Stopped review comments say why and what comes next
+
+- **Fixed** A stopped review on a teammate's PR now names why it stopped and what happens next. After an AI usage limit, it includes the reset time.
+- **Fixed** The progress bar on a stopped review now marks the stopped step in red instead of grey. The bar now matches the step in the heading.
+
 ### Developer edition DMG and automatic updates
 
 - **Added** Each release now builds and attaches `PR-Watch-Dev-vX.Y.Z.dmg`, `PR-Watch-Dev-vX.Y.Z.zip`, and their `.sha256` files next to the plain app files.

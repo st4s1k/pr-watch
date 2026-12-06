@@ -2207,8 +2207,9 @@ mod reviews_lock_note {
     }
 
     fn assert_stopped_at_three(body: &str) {
+        assert!(body.starts_with("**Stopped at step 3**"), "{body}");
         assert!(
-            body.starts_with("**Stopped at step 3 · not reviewed**"),
+            body.contains("The review stopped early. A new push starts another review."),
             "{body}"
         );
         assert!(!body.contains("Reviewed"), "{body}");
@@ -6128,7 +6129,9 @@ mod reviews_words {
         let after: Vec<&String> = all.iter().skip(before).collect();
         assert!(
             after[0].contains("reviews/9001 -X PUT")
-                && body_of(after[0]).contains("Stopped at step 2 · not reviewed"),
+                && body_of(after[0]).contains("**Stopped at step 2**")
+                && body_of(after[0])
+                    .contains("The review stopped early. A new push starts another review."),
             "{after:?}"
         );
         assert!(after[1].contains("reviews/9001/dismissals"), "{after:?}");

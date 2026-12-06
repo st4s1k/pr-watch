@@ -1,4 +1,5 @@
 use super::*;
+use crate::lockbody::StopCause;
 use prw_core::github::{ReviewEvent, Standing, Why, Wrote};
 use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;
@@ -149,8 +150,17 @@ fn a_lock_that_is_active_is_edited_to_its_end_and_dismissed_once() {
         .times(1)
         .returning(|_, _, _, _| Wrote::Done(String::new()));
     let lock = w.lock().unwrap();
-    w.run(|post, conn| post.take_off(&lock, conn, &repo(), &pr(), NOW, Off::Early))
-        .unwrap();
+    w.run(|post, conn| {
+        post.take_off(
+            &lock,
+            conn,
+            &repo(),
+            &pr(),
+            NOW,
+            Off::Early(StopCause::Unknown),
+        )
+    })
+    .unwrap();
     assert!(w.lock().is_none());
 }
 
@@ -169,8 +179,17 @@ fn a_lock_with_no_id_and_no_review_of_it_on_the_pr_is_dropped_and_nothing_is_dis
     let mut w = World::new().with_lock("");
     w.reads.expect_reviews().returning(|_, _| Ok(vec![]));
     let lock = w.lock().unwrap();
-    w.run(|post, conn| post.take_off(&lock, conn, &repo(), &pr(), NOW, Off::Early))
-        .unwrap();
+    w.run(|post, conn| {
+        post.take_off(
+            &lock,
+            conn,
+            &repo(),
+            &pr(),
+            NOW,
+            Off::Early(StopCause::Unknown),
+        )
+    })
+    .unwrap();
     assert!(w.lock().is_none());
 }
 
@@ -196,8 +215,17 @@ fn a_lock_post_that_timed_out_but_landed_is_found_and_taken_off() {
         .times(1)
         .returning(|_, _, _, _| Wrote::Done(String::new()));
     let lock = w.lock().unwrap();
-    w.run(|post, conn| post.take_off(&lock, conn, &repo(), &pr(), NOW, Off::Early))
-        .unwrap();
+    w.run(|post, conn| {
+        post.take_off(
+            &lock,
+            conn,
+            &repo(),
+            &pr(),
+            NOW,
+            Off::Early(StopCause::Unknown),
+        )
+    })
+    .unwrap();
     assert!(w.lock().is_none());
 }
 

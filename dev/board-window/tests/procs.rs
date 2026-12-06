@@ -94,6 +94,16 @@ fn a_machine_with_none_of_ours_has_no_rows() {
 }
 
 #[test]
+fn rest_by_cpu_skips_our_programs_and_sorts_by_cpu() {
+    let rest: Vec<_> = Procs::parse(PS)
+        .rest_by_cpu(3)
+        .into_iter()
+        .map(|g| g.name)
+        .collect();
+    assert_eq!(rest, ["plugin-container", "launchd", "fseventsd"]);
+}
+
+#[test]
 fn a_line_that_is_not_a_process_is_skipped() {
     assert_eq!(Procs::parse("garbage\n\n").by_cpu(8), []);
 }

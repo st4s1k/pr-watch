@@ -1,5 +1,12 @@
 use super::*;
 use prw_core::store;
+use prw_core::ticketboard::MockTicketBoard;
+
+fn board() -> MockTicketBoard {
+    let mut board = MockTicketBoard::new();
+    board.expect_site().returning(String::new);
+    board
+}
 
 #[test]
 fn the_read_says_waits_unread_and_the_sessions_name_before_its_start() {
@@ -9,7 +16,8 @@ fn the_read_says_waits_unread_and_the_sessions_name_before_its_start() {
     let state_dir = StateDir::new(&dir);
     let mut conn = store::open(&dir.join("pr-watch.db")).unwrap();
     let chat = Chat::open_record(&mut conn, &json!({"key": "PRJ-7"}), 100).unwrap();
-    let read = |conn: &Connection| View::of(&state_dir, conn).read(&chat.id, 0, 300).1;
+    let board = board();
+    let read = |conn: &Connection| View::of(&state_dir, conn, &board).read(&chat.id, 0, 300).1;
 
     let quiet = read(&conn);
     assert_eq!(
@@ -43,8 +51,10 @@ fn the_ticket_chats_give_the_newest_message_number() {
     let state_dir = StateDir::new(&dir);
     let mut conn = store::open(&dir.join("pr-watch.db")).unwrap();
     let chat = Chat::open_record(&mut conn, &json!({"key": "PRJ-7"}), 100).unwrap();
+    let board = board();
     let last = |conn: &Connection| {
-        View::of(&state_dir, conn).ticket_chats(&["PRJ-7"])["chats"]["PRJ-7"]["last"].clone()
+        View::of(&state_dir, conn, &board).ticket_chats(&["PRJ-7"])["chats"]["PRJ-7"]["last"]
+            .clone()
     };
     assert_eq!(last(&conn), json!(0), "no message yet");
     for text in ["Which flag?", "The retry one."] {
@@ -88,7 +98,9 @@ fn a_questions_chat_leaves_the_ticket_row_to_the_tickets_own_chat() {
         300,
     )
     .unwrap();
-    let row = View::of(&state_dir, &conn).ticket_chats(&["PRJ-7"])["chats"]["PRJ-7"].clone();
+    let board = board();
+    let row =
+        View::of(&state_dir, &conn, &board).ticket_chats(&["PRJ-7"])["chats"]["PRJ-7"].clone();
     assert_eq!(
         (&row["id"], &row["unread"]),
         (&json!(own.id), &json!(false))

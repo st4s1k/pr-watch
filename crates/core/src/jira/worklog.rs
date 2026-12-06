@@ -9,29 +9,6 @@ pub enum Wrote {
     AlreadyThere(String),
 }
 
-pub struct Worklog<'a> {
-    pub seconds: i64,
-    pub began: i64,
-    pub comment: &'a str,
-}
-
-impl Worklog<'_> {
-    pub fn started(&self) -> String {
-        format!(
-            "{}.000+0000",
-            clock::stamp(self.began).trim_end_matches('Z')
-        )
-    }
-
-    pub fn body(&self) -> Value {
-        let mut body = json!({"timeSpentSeconds": self.seconds, "started": self.started()});
-        if !self.comment.is_empty() {
-            body["comment"] = adf::to_adf(self.comment);
-        }
-        body
-    }
-}
-
 #[derive(Debug, Clone, PartialEq)]
 pub struct WorklogEntry {
     pub seconds: i64,

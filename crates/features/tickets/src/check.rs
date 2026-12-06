@@ -103,7 +103,7 @@ impl Check<'_> {
                 })
             }
             Err(fail) => return self.failed_read(conn, &fail, began),
-        };
+        }
         let run = TicketRun {
             state_dir,
             sessions,

@@ -1,5 +1,6 @@
-use prw_core::jira::{Jira, Login, RestBoard, Worklog, Wrote};
-use prw_core::jirarest::JiraRest;
+#![allow(clippy::disallowed_methods)]
+
+use prw_core::jira::{RestBoard, WorklogEntry, Wrote};
 use prw_core::ticketboard::{TicketBoard, TicketScope};
 use serde_json::{json, Value};
 use testkit::FakeJira;
@@ -7,12 +8,8 @@ use testkit::FakeJira;
 const WORKLOGS: &str = "GET /rest/api/3/issue/PRJ-1/worklog";
 const LOG: &str = "POST /rest/api/3/issue/PRJ-1/worklog";
 
-fn client(jira: &FakeJira) -> Jira {
-    let login = Login {
-        email: "me@example.test".into(),
-        token: "secret".into(),
-    };
-    Jira::with(&jira.url, login).expect("a client")
+fn board(jira: &FakeJira) -> RestBoard {
+    RestBoard::with(&jira.url, "me@example.test", "secret")
 }
 
 fn body(text: &str) -> Value {
@@ -20,48 +17,81 @@ fn body(text: &str) -> Value {
 }
 
 #[test]
-fn a_post_and_a_put_each_send_their_body_once() {
+fn rest_board_adds_and_edits_comments_once() {
     let jira = FakeJira::start(&[
         ("POST /rest/api/3/issue/PRJ-1/comment", r#"{"id": "77"}"#),
-        ("PUT /rest/api/3/issue/PRJ-1/comment/77", ""),
+        ("PUT /rest/api/3/issue/PRJ-1/comment/77", r#"{"id": "77"}"#),
     ]);
-    let rest: &dyn JiraRest = &client(&jira);
+    let rest = board(&jira);
     let made = rest
-        .post("/rest/api/3/issue/PRJ-1/comment", &json!({"body": 1}))
+        .add_comment("PRJ-1", &json!({"type": "doc"}), None)
         .expect("posted");
-    assert_eq!(made["id"], "77");
-    rest.put("/rest/api/3/issue/PRJ-1/comment/77", &json!({"body": 2}))
+    assert_eq!(made.id, "77");
+    rest.edit_comment("PRJ-1", "77", &json!({"type": "doc", "version": 1}))
         .expect("put");
     let writes = jira.writes();
     assert_eq!(writes.len(), 2);
     assert_eq!(
         (writes[0].method.as_str(), body(&writes[0].body)),
-        ("POST", json!({"body": 1}))
+        ("POST", json!({"body": {"type": "doc"}}))
     );
     assert_eq!(
         (writes[1].method.as_str(), body(&writes[1].body)),
-        ("PUT", json!({"body": 2}))
+        ("PUT", json!({"body": {"type": "doc", "version": 1}}))
     );
 }
 
+#[test]
+fn rest_board_reads_every_page_of_comments() {
+    let fake = FakeJira::start(&[
+        (
+            "GET /rest/api/3/issue/PRJ-1/comment?startAt=0&maxResults=100&orderBy=-created",
+            r#"{"comments":[{"id":"1"}],"total":2}"#,
+        ),
+        (
+            "GET /rest/api/3/issue/PRJ-1/comment?startAt=1&maxResults=100&orderBy=-created",
+            r#"{"comments":[{"id":"2"}],"total":2}"#,
+        ),
+    ]);
+    let found = board(&fake).comments("PRJ-1").expect("comments");
+    let ids: Vec<&str> = found.iter().map(|comment| comment.id.as_str()).collect();
+    assert_eq!(ids, ["1", "2"]);
+}
+
+#[test]
+fn rest_board_move_sends_transition_id_once() {
+    let fake = FakeJira::start(&[("POST /rest/api/3/issue/PRJ-1/transitions", "")]);
+    board(&fake).move_ticket("PRJ-1", "31").expect("moved");
+    let writes = fake.writes();
+    assert_eq!(writes.len(), 1);
+    assert_eq!(
+        (writes[0].method.as_str(), body(&writes[0].body)),
+        ("POST", json!({"transition": {"id": "31"}}))
+    );
+}
+
+#[test]
+fn rest_board_move_refused_with_400_names_needed_fields() {
+    let fake = FakeJira::start(&[
+        ("POST /rest/api/3/issue/PRJ-1/transitions", "400 {}"),
+        (
+            "GET /rest/api/3/issue/PRJ-1/transitions?transitionId=21&expand=transitions.fields",
+            r#"{"transitions":[{"id":"21","fields":{"timetracking":{"required":true,"name":"Time spent"},"comment":{"required":false,"name":"Comment"}}}]}"#,
+        ),
+    ]);
+    let refused = board(&fake).move_ticket("PRJ-1", "21").unwrap_err();
+    assert_eq!(refused.to_string(), "HTTP 400; the move needs: Time spent");
+}
+
 fn listed(started: &str) -> String {
-    let work = Worklog {
-        seconds: 5400,
-        began: 0,
-        comment: "Corrected by hand",
-    };
+    let work = WorklogEntry::with_text(5400, 0, "Corrected by hand");
     let comment = work.body()["comment"].clone();
     json!({"worklogs": [{"id": "900", "started": started, "comment": comment}]}).to_string()
 }
 
 fn logged(jira: &FakeJira, began: i64) -> Wrote {
-    let work = Worklog {
-        seconds: 5400,
-        began,
-        comment: "Corrected by hand",
-    };
-    let rest: &dyn JiraRest = &client(jira);
-    rest.log_work("PRJ-1", &work).expect("logged")
+    let work = WorklogEntry::with_text(5400, began, "Corrected by hand");
+    board(jira).log_work("PRJ-1", &work).expect("logged")
 }
 
 const NINE: i64 = 1_793_782_800;

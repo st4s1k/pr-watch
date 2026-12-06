@@ -9,6 +9,14 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### Jira goes through one ticket-board interface
+
+- **Changed** Nothing changes for you. Every Jira read, write, move, and sign-in check now
+  goes through the `TicketBoard` trait. We removed `JiraRest` and `Tracker`, and code
+  checks forbid direct Jira calls outside `crates/core/src/jira`.
+
 ## 2026-12
 
 - [v1.404.0](changelog/v1.404.0.md) · 2026-12-06 · Style sheets in all 14 themes, colour fixes, and a contrast guard; One type for PR numbers; The automatic update no longer waits for a note file Claude changed

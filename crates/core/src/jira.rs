@@ -10,32 +10,31 @@ use serde_json::Value;
 
 use crate::clock;
 use crate::computer::Computer;
-use crate::jirarest::JiraRest;
 use crate::statedir::StateDir;
 
 pub mod adf;
 pub mod metadata;
-pub mod restboard;
+mod restboard;
 pub mod ticket;
 mod worklog;
 
 pub use restboard::RestBoard;
-pub use worklog::{Worklog, WorklogEntry, Wrote};
+pub use worklog::{WorklogEntry, Wrote};
 
 const TIMEOUT: Duration = Duration::from_secs(20);
 const LONG: Duration = Duration::from_secs(60);
 
 #[derive(Clone)]
-pub struct Login {
-    pub email: String,
-    pub token: String,
+struct Login {
+    email: String,
+    token: String,
 }
 
-pub fn credentials_file() -> Option<PathBuf> {
+fn credentials_file() -> Option<PathBuf> {
     Computer::user_dir().map(|home| home.join(".config").join("jira").join("credentials"))
 }
 
-pub fn saved() -> Option<Login> {
+fn saved() -> Option<Login> {
     let text = fs::read_to_string(credentials_file()?).ok()?;
     let value = |name: &str| {
         text.lines()
@@ -50,7 +49,7 @@ pub fn saved() -> Option<Login> {
     })
 }
 
-pub fn save(email: &str, token: &str) -> io::Result<PathBuf> {
+fn save(email: &str, token: &str) -> io::Result<PathBuf> {
     let file =
         credentials_file().ok_or_else(|| io::Error::other("the home folder is not known"))?;
     if let Some(folder) = file.parent() {
@@ -112,16 +111,16 @@ impl Fail {
     }
 }
 
-pub const LOGIN_HINT: &str = "run `prw jira login`";
+const LOGIN_HINT: &str = "run `prw jira login`";
 
-pub struct Jira {
+struct Jira {
     site: String,
     login: Login,
     http: Client,
 }
 
 impl Jira {
-    pub fn site_of(state_dir: &StateDir) -> String {
+    fn site_of(state_dir: &StateDir) -> String {
         Settings::of(state_dir)
             .setting("jira_site")
             .as_str()
@@ -131,15 +130,15 @@ impl Jira {
             .to_string()
     }
 
-    pub fn signed_in(state_dir: &StateDir) -> bool {
+    fn signed_in(state_dir: &StateDir) -> bool {
         !Self::site_of(state_dir).is_empty() && saved().is_some()
     }
 
-    pub fn wants_login(state_dir: &StateDir) -> bool {
+    fn wants_login(state_dir: &StateDir) -> bool {
         !Self::site_of(state_dir).is_empty() && saved().is_none()
     }
 
-    pub(super) fn credentials(state_dir: &StateDir) -> Result<(String, Login), Fail> {
+    fn credentials(state_dir: &StateDir) -> Result<(String, Login), Fail> {
         let site = Self::site_of(state_dir);
         if site.is_empty() {
             return Err(Fail::NoLogin(
@@ -151,7 +150,7 @@ impl Jira {
         Ok((site, login))
     }
 
-    pub(super) fn client() -> Result<Client, Fail> {
+    fn client() -> Result<Client, Fail> {
         Client::builder()
             .timeout(LONG)
             .build()
@@ -161,31 +160,13 @@ impl Jira {
             })
     }
 
-    pub(super) fn with_client(site: &str, login: Login, http: Client) -> Self {
+    fn with_client(site: &str, login: Login, http: Client) -> Self {
         let site = site.trim().trim_end_matches('/').to_string();
         Self { site, login, http }
     }
 
-    pub fn open(state_dir: &StateDir) -> Result<Jira, Fail> {
-        let (site, login) = Self::credentials(state_dir)?;
-        Self::with(&site, login)
-    }
-
-    pub fn with(site: &str, login: Login) -> Result<Jira, Fail> {
-        Ok(Self::with_client(site, login, Self::client()?))
-    }
-
-    pub fn site(&self) -> &str {
+    fn site(&self) -> &str {
         &self.site
-    }
-
-    pub fn me(&self) -> Result<String, Fail> {
-        let body = self.get("/rest/api/3/myself")?;
-        Ok(["displayName", "emailAddress"]
-            .iter()
-            .find_map(|key| body[*key].as_str().filter(|name| !name.is_empty()))
-            .unwrap_or("token works")
-            .to_string())
     }
 
     fn asking(&self, request: RequestBuilder, accept: &str) -> RequestBuilder {
@@ -237,7 +218,7 @@ impl Jira {
         })
     }
 
-    pub fn get(&self, path: &str) -> Result<Value, Fail> {
+    fn get(&self, path: &str) -> Result<Value, Fail> {
         let request = self.asking(
             self.http.get(format!("{}{path}", self.site)),
             "application/json",
@@ -245,18 +226,18 @@ impl Jira {
         Self::json_of(&self.answer(request, TIMEOUT)?)
     }
 
-    pub fn text(&self, path: &str, accept: &str) -> Result<String, Fail> {
+    fn text(&self, path: &str, accept: &str) -> Result<String, Fail> {
         let request = self.asking(self.http.get(format!("{}{path}", self.site)), accept);
         let body = self.answer(request, LONG)?;
         Ok(String::from_utf8_lossy(&body).into_owned())
     }
 
-    pub fn bytes(&self, path: &str) -> Result<Vec<u8>, Fail> {
+    fn bytes(&self, path: &str) -> Result<Vec<u8>, Fail> {
         let request = self.asking(self.http.get(format!("{}{path}", self.site)), "*/*");
         self.answer(request, LONG)
     }
 
-    pub fn search(&self, body: &Value) -> Result<Value, Fail> {
+    fn search(&self, body: &Value) -> Result<Value, Fail> {
         let request = self
             .asking(
                 self.http
@@ -267,7 +248,7 @@ impl Jira {
         Self::json_of(&self.answer(request, TIMEOUT)?)
     }
 
-    pub fn post(&self, path: &str, body: &Value) -> Result<Value, Fail> {
+    fn post(&self, path: &str, body: &Value) -> Result<Value, Fail> {
         let request = self
             .asking(
                 self.http.post(format!("{}{path}", self.site)),
@@ -277,7 +258,7 @@ impl Jira {
         Self::json_of(&self.answer(request, TIMEOUT)?)
     }
 
-    pub fn put(&self, path: &str, body: &Value) -> Result<Value, Fail> {
+    fn put(&self, path: &str, body: &Value) -> Result<Value, Fail> {
         let request = self
             .asking(
                 self.http.put(format!("{}{path}", self.site)),
@@ -287,11 +268,7 @@ impl Jira {
         Self::json_of(&self.answer(request, TIMEOUT)?)
     }
 
-    pub fn log_work(&self, key: &str, work: &Worklog) -> Result<Wrote, Fail> {
-        self.log_request(key, &work.body())
-    }
-
-    pub fn log_request(&self, key: &str, request: &Value) -> Result<Wrote, Fail> {
+    fn log_request(&self, key: &str, request: &Value) -> Result<Wrote, Fail> {
         if let Some(id) = self.logged(key, request)? {
             return Ok(Wrote::AlreadyThere(id));
         }
@@ -316,48 +293,6 @@ impl Jira {
                     && adf::plain(&one["comment"]).trim() == words.trim()
             })
             .map(|one| one["id"].as_str().unwrap_or_default().to_string()))
-    }
-}
-
-impl JiraRest for Jira {
-    fn site(&self) -> String {
-        self.site().to_string()
-    }
-
-    fn me(&self) -> Result<String, Fail> {
-        self.me()
-    }
-
-    fn get(&self, path: &str) -> Result<Value, Fail> {
-        self.get(path)
-    }
-
-    fn text(&self, path: &str, accept: &str) -> Result<String, Fail> {
-        self.text(path, accept)
-    }
-
-    fn bytes(&self, path: &str) -> Result<Vec<u8>, Fail> {
-        self.bytes(path)
-    }
-
-    fn search(&self, body: &Value) -> Result<Value, Fail> {
-        self.search(body)
-    }
-
-    fn post(&self, path: &str, body: &Value) -> Result<Value, Fail> {
-        self.post(path, body)
-    }
-
-    fn put(&self, path: &str, body: &Value) -> Result<Value, Fail> {
-        self.put(path, body)
-    }
-
-    fn log_work(&self, key: &str, work: &Worklog<'_>) -> Result<Wrote, Fail> {
-        self.log_work(key, work)
-    }
-
-    fn log_request(&self, key: &str, request: &Value) -> Result<Wrote, Fail> {
-        self.log_request(key, request)
     }
 }
 

@@ -150,6 +150,6 @@ fn without_a_testing_status_the_search_is_plain() {
 
     let testing = Testing::read(&state_dir, &mut conn, &board);
     Read::fetch(&board, &Value::Null, 1_762_074_000, &testing).unwrap();
-    assert!(asked.lock().unwrap()[0].is_empty());
+    assert_eq!(asked.lock().unwrap()[0], Vec::<String>::new());
     let _ = fs::remove_dir_all(&dir);
 }

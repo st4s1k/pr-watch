@@ -6,8 +6,15 @@ use mockall::predicate::eq;
 use prw_core::account::MockAccount;
 use prw_core::programs::{Fix, MockPrograms};
 use prw_core::statedir::StateDir;
+use prw_core::ticketboard::MockTicketBoard;
 use prw_install::check::{Item, State};
 use serde_json::{json, Value};
+
+fn jira_board(wants_login: bool) -> MockTicketBoard {
+    let mut board = MockTicketBoard::new();
+    board.expect_wants_login().returning(move || wants_login);
+    board
+}
 
 fn item(key: &'static str, state: State, link: &'static str) -> Item {
     let fix = (!link.is_empty()).then_some(Fix {
@@ -192,7 +199,12 @@ fn a_read_checks_only_the_three_things_it_uses() {
     account.expect_signed_in().times(1).returning(|_| true);
     account.expect_unreachable().times(0);
 
-    let found = Missing::of(&state_dir, &needed_tools_found(), Some(&account));
+    let found = Missing::of(
+        &state_dir,
+        &needed_tools_found(),
+        Some(&account),
+        &jira_board(false),
+    );
 
     assert_eq!(keys(&found), ["repo"]);
 }
@@ -203,11 +215,11 @@ fn a_signed_out_account_asks_whether_github_answers() {
     let programs = needed_tools_found();
 
     let answered = signed_out(false);
-    let found = Missing::of(&state_dir, &programs, Some(&answered));
+    let found = Missing::of(&state_dir, &programs, Some(&answered), &jira_board(false));
     assert_eq!(keys(&found), ["login"]);
 
     let silent = signed_out(true);
-    let found = Missing::of(&state_dir, &programs, Some(&silent));
+    let found = Missing::of(&state_dir, &programs, Some(&silent), &jira_board(false));
     assert_eq!(keys(&found), Vec::<String>::new());
 }
 
@@ -223,7 +235,7 @@ fn a_jira_site_has_its_row_only_while_no_login_is_saved() {
         ("jira-saved", true, &[]),
     ] {
         let state_dir = saved(name, config, login);
-        let found = Missing::of(&state_dir, &programs, Some(&account));
+        let found = Missing::of(&state_dir, &programs, Some(&account), &jira_board(!login));
         assert_eq!(keys(&found), rows);
     }
 }

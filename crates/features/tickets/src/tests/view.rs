@@ -380,3 +380,23 @@ fn a_story_carries_no_bar_and_keeps_its_stop_ask() {
     assert_eq!(subtask["work"], work);
     assert_eq!(subtask["stopAsk"]["title"], "Stop the session on API-2?");
 }
+
+#[test]
+fn signed_out_answer_hides_tickets_and_asks_for_jira_login() {
+    let dir = StateDir::new(std::env::temp_dir().join(format!(
+        "prw-tickets-view-signed-out-{}",
+        std::process::id()
+    )));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let conn = prw_core::store::open(&dir.db()).unwrap();
+    let mut board = prw_core::ticketboard::MockTicketBoard::new();
+    board
+        .expect_site()
+        .returning(|| "https://jira.example".into());
+    board.expect_signed_in().returning(|| false);
+    let answer = Tab::answer(&dir, &conn, &board);
+    assert_eq!(answer["login"], false);
+    assert_eq!(answer["note"], "Connect Jira to see your tickets.");
+    let _ = std::fs::remove_dir_all(&dir);
+}

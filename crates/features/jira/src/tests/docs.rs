@@ -17,10 +17,6 @@ pub(crate) fn doc(nodes: &[Value]) -> Value {
     json!({"type": "doc", "version": 1, "content": nodes})
 }
 
-pub(crate) fn comment(id: &str, nodes: &[Value]) -> Value {
-    json!({"id": id, "body": doc(nodes)})
-}
-
 pub(crate) fn memory() -> Connection {
     store::open(std::path::Path::new(":memory:")).expect("a store")
 }

@@ -1,8 +1,8 @@
 use prw_core::account::Account;
 use prw_core::claudenet::ClaudeNet;
 use prw_core::git::Git;
-use prw_core::jira::{self, Jira};
 use prw_core::statedir::StateDir;
+use prw_core::ticketboard::TicketBoard;
 use serde_json::{json, Map, Value};
 
 use crate::check::asked;
@@ -14,6 +14,7 @@ pub struct Accounts<'a> {
     pub state_dir: &'a StateDir,
     pub git: Option<&'a dyn Git>,
     pub account: Result<&'a dyn Account, &'a str>,
+    pub board: &'a dyn TicketBoard,
 }
 
 impl<'a> Accounts<'a> {
@@ -21,11 +22,13 @@ impl<'a> Accounts<'a> {
         state_dir: &'a StateDir,
         git: Option<&'a dyn Git>,
         account: Result<&'a dyn Account, &'a str>,
+        board: &'a dyn TicketBoard,
     ) -> Self {
         Self {
             state_dir,
             git,
             account,
+            board,
         }
     }
 
@@ -66,13 +69,10 @@ impl<'a> Accounts<'a> {
             .trim_end_matches('/')
             .to_string();
         let jira_team = raw["jira_team"].as_str().unwrap_or("").trim().to_string();
-        let saved_jira = jira::saved();
-        let jira_email = saved_jira
-            .as_ref()
-            .map(|login| login.email.clone())
-            .unwrap_or_default();
-        let token_saved = saved_jira.is_some();
-        let jira_signed_in = Jira::signed_in(self.state_dir);
+        let login = self.board.login_info();
+        let jira_email = login.email;
+        let token_saved = login.has_token;
+        let jira_signed_in = self.board.signed_in();
         json!({
             "github": {
                 "host": host,

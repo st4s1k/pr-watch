@@ -1,9 +1,9 @@
 use prw_core::chat::{Chat, ENDED};
 use prw_core::clock;
 use prw_core::config::Settings;
-use prw_core::jira::Jira;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
+use prw_core::ticketboard::TicketBoard;
 use serde_json::{json, Value};
 
 use crate::ask::Ask;
@@ -19,11 +19,16 @@ pub(crate) const QUIET: [&str; 2] = ["status", "working"];
 pub struct View<'a> {
     state_dir: &'a StateDir,
     conn: &'a Connection,
+    board: &'a dyn TicketBoard,
 }
 
 impl<'a> View<'a> {
-    pub fn of(state_dir: &'a StateDir, conn: &'a Connection) -> Self {
-        Self { state_dir, conn }
+    pub fn of(state_dir: &'a StateDir, conn: &'a Connection, board: &'a dyn TicketBoard) -> Self {
+        Self {
+            state_dir,
+            conn,
+            board,
+        }
     }
 
     fn links(&self) -> Value {
@@ -39,7 +44,7 @@ impl<'a> View<'a> {
                 [(short, url.clone()), (repo.name, url)]
             })
             .collect();
-        json!({"jira": Jira::site_of(self.state_dir), "repos": repos})
+        json!({"jira": self.board.site(), "repos": repos})
     }
 
     fn said(message: &Value) -> String {

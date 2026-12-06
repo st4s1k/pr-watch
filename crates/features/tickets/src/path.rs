@@ -44,7 +44,7 @@ impl Transitions<'_> {
                         continue;
                     }
                     parent.insert(plain(name), Some(status.clone()));
-                    names.insert(plain(name), name.to_string());
+                    names.insert(plain(name), name.clone());
                     if plain(name) == plain(target) {
                         return Ok(Some(route(&parent, &names, &plain(name))));
                     }

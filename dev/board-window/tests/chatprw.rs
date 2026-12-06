@@ -4,6 +4,7 @@ use prw_chat::view::View;
 use prw_core::chat::Chat;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
+use prw_core::jira::RestBoard;
 use prw_core::session::start::{Job, Setup};
 use prw_core::session::{ClientError, Kind, StartError};
 use prw_core::sessions::Sessions;
@@ -86,7 +87,9 @@ fn a_restart_reads_the_same_messages() {
     assert!(read.ok, "{}", read.body);
     assert!(read.body.to_string().contains("hello"), "{}", read.body);
     let conn = store::open(&world.state_dir().db()).unwrap();
-    assert!(View::of(&world.state_dir(), &conn).read(&id, 0, 6).0 < 300);
+    let state_dir = world.state_dir();
+    let board = RestBoard::new(&state_dir);
+    assert!(View::of(&state_dir, &conn, &board).read(&id, 0, 6).0 < 300);
 }
 
 #[test]

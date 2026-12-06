@@ -9,8 +9,7 @@ use prw_core::clocks::Clock;
 use prw_core::git::Git;
 use prw_core::gitcli::GitCli;
 use prw_core::github::GhCli;
-use prw_core::jira::{Fail, Jira, RestBoard};
-use prw_core::jirarest::JiraRest;
+use prw_core::jira::RestBoard;
 use prw_core::notifier::Notifier;
 use prw_core::notify::HostNotifier;
 use prw_core::programs::{HostPrograms, Programs};
@@ -141,10 +140,6 @@ impl Adapters {
         &*self.notifier
     }
 
-    pub fn jira(&self) -> Result<Jira, Fail> {
-        Jira::open(&self.state_dir)
-    }
-
     pub fn board(&self) -> &dyn TicketBoard {
         &self.board
     }
@@ -232,10 +227,6 @@ impl ServeParts for Adapters {
 
     fn board(&self) -> &dyn TicketBoard {
         Adapters::board(self)
-    }
-
-    fn jira(&self) -> Result<Box<dyn JiraRest>, Fail> {
-        Adapters::jira(self).map(|jira| Box::new(jira) as Box<dyn JiraRest>)
     }
 
     fn watcher_clock(&self) -> Arc<dyn Clock> {

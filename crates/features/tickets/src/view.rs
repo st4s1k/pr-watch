@@ -2,9 +2,10 @@ use prw_core::config::Settings;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use chrono::DateTime;
+use prw_core::clock;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::{clock, jira};
+use prw_core::ticketboard::TicketBoard;
 use serde_json::{json, Value};
 
 use crate::auto::{queued, Auto};
@@ -720,19 +721,9 @@ fn merged(mut answer: Value, more: &Value) -> Value {
 pub struct Tab;
 
 impl Tab {
-    fn site_of(state_dir: &StateDir) -> String {
-        Settings::of(state_dir)
-            .setting("jira_site")
-            .as_str()
-            .unwrap_or("")
-            .trim()
-            .trim_end_matches('/')
-            .to_string()
-    }
-
-    pub fn answer(state_dir: &StateDir, conn: &Connection) -> Value {
-        let site = Self::site_of(state_dir);
-        let signed = jira::Jira::signed_in(state_dir);
+    pub fn answer(state_dir: &StateDir, conn: &Connection, board: &dyn TicketBoard) -> Value {
+        let site = board.site();
+        let signed = board.signed_in();
         let mut data = Read::kept(conn);
         if data["site"].as_str() != Some(site.as_str()) {
             data = json!({});
@@ -842,9 +833,14 @@ impl Tab {
         merged(base, &answer)
     }
 
-    pub fn groups_of(state_dir: &StateDir, conn: &Connection, asked: &[&str]) -> Value {
-        let site = Self::site_of(state_dir);
-        let shown = Self::answer(state_dir, conn);
+    pub fn groups_of(
+        state_dir: &StateDir,
+        conn: &Connection,
+        board: &dyn TicketBoard,
+        asked: &[&str],
+    ) -> Value {
+        let site = board.site();
+        let shown = Self::answer(state_dir, conn, board);
         let mut rows: HashMap<String, (Value, String)> = HashMap::new();
         for head in shown["groups"]
             .as_array()

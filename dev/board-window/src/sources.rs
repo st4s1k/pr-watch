@@ -22,14 +22,16 @@ type Base = (
 pub struct Sources;
 
 impl Sources {
+    pub const ORDER_LABEL: &str = "Auto";
+
     pub const ALL: [(Source, &str, &str); 4] = [
-        (Source::Order, "order", "Order"),
+        (Source::Order, "order", Self::ORDER_LABEL),
         (Source::Subscription, "subscription", "Claude subscription"),
         (Source::Api, "api", "Claude API credit"),
         (Source::Antigravity, "antigravity", "Antigravity"),
     ];
 
-    fn short(step: Step) -> &'static str {
+    pub(crate) fn short(step: Step) -> &'static str {
         step.label().trim_start_matches("Antigravity ")
     }
 
@@ -51,29 +53,90 @@ impl Sources {
         When::back(first, Timestamp::now(), &TimeZone::system(), at)
     }
 
+    fn step_rest_note(s: &Settings, step: Step) -> Option<String> {
+        if step == Step::Api {
+            let at = s.used_up.as_ref().ok().copied()??;
+            let when = When::back(at + 3600, Timestamp::now(), &TimeZone::system(), "")?;
+            return Some(format!("used up, back {when}"));
+        }
+        let when = Self::step_back(s, step, "")?;
+        Some(match s.rest_of(step).why.as_str() {
+            "" => format!("refused, back {when}"),
+            why => format!("refused, {why}, back {when}"),
+        })
+    }
+
+    fn step_no_key(s: &Settings, step: Step) -> Option<&'static str> {
+        (s.antigravity_on && s.agy.keys.shown_missing(&step)).then_some("no key in the keychain")
+    }
+
+    fn master_off(s: &Settings, step: Step) -> bool {
+        match step {
+            Step::Agy(..) => !s.antigravity_on,
+            Step::Api => !s.api_credit,
+            Step::Subscription => false,
+        }
+    }
+
+    fn before_in_use(s: &Settings, step: Step, active: Step) -> bool {
+        let order = s.orders.of("build");
+        let Some(pos) = order.iter().position(|x| *x == step) else {
+            return false;
+        };
+        order
+            .iter()
+            .position(|x| *x == active)
+            .is_none_or(|active_pos| pos < active_pos)
+    }
+
+    pub fn in_use(s: &Settings) -> Step {
+        let base = Self::stage_settings(s, "", "build");
+        s.first_step_for(
+            Source::Order,
+            "build",
+            &base.0,
+            &base.1,
+            "build",
+            Timestamp::now(),
+        )
+        .0
+    }
+
+    pub fn note_of(s: &Settings, step: Step) -> Option<String> {
+        let active = Self::in_use(s);
+        if step == active {
+            return Some("in use".into());
+        }
+        if let Some(rest) = Self::step_rest_note(s, step) {
+            return Some(rest);
+        }
+        if let Some(why) = Self::step_no_key(s, step) {
+            return Some(why.into());
+        }
+        if Self::master_off(s, step) && Self::before_in_use(s, step, active) {
+            return Some("off".into());
+        }
+        None
+    }
+
     pub fn rest_notes(s: &Settings) -> Vec<String> {
         Step::AGY
             .iter()
             .filter_map(|step| {
-                let when = Self::step_back(s, *step, "")?;
-                let name = Self::short(*step);
-                Some(match s.rest_of(*step).why.as_str() {
-                    "" => format!("{name} refused, back {when}"),
-                    why => format!("{name} refused, {why}, back {when}"),
-                })
+                let note = Self::step_rest_note(s, *step)?;
+                Some(format!("{} {note}", Self::short(*step)))
             })
             .collect()
     }
 
     pub fn no_key_notes(s: &Settings) -> Vec<String> {
-        if !s.antigravity_on {
-            return vec![];
-        }
         let mut notes: Vec<String> = vec![];
         for step in s.orders.plan.iter().chain(&s.orders.build) {
-            let note = format!("{}, no key in the keychain", Self::short(*step));
-            if s.agy.keys.shown_missing(step) && !notes.contains(&note) {
-                notes.push(note);
+            if let Some(why) = Self::step_no_key(s, *step) {
+                let note = format!("{}, {why}", Self::short(*step));
+                if !notes.contains(&note) {
+                    notes.push(note);
+                }
             }
         }
         notes
@@ -124,15 +187,19 @@ impl Sources {
         s.lanes.get(key)?.source.clone().ok()
     }
 
-    fn runs_on(s: &Settings, stage: &str, pick: Source, base: &Base, label: &str) -> Source {
-        match s
-            .first_step_for(pick, stage, &base.0, &base.1, label, Timestamp::now())
-            .0
-        {
+    fn source_of(step: Step) -> Source {
+        match step {
             Step::Api => Source::Api,
             Step::Agy(..) => Source::Antigravity,
             Step::Subscription => Source::Subscription,
         }
+    }
+
+    fn runs_on(s: &Settings, stage: &str, pick: Source, base: &Base, label: &str) -> Source {
+        Self::source_of(
+            s.first_step_for(pick, stage, &base.0, &base.1, label, Timestamp::now())
+                .0,
+        )
     }
 
     pub fn hover(s: &Settings, key: &str) -> Option<String> {

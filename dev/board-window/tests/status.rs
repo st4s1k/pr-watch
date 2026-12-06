@@ -443,3 +443,59 @@ fn a_suite_pause_is_not_a_tests_lane_pause() {
     let r = json!({"holds": {"lanes": {"suite": {"Ok": "23:43"}, "bugs": {"Ok": "23:43"}}, "here": {}}});
     assert_eq!(stuck_row_of(r).note, "Bugs paused by you since 23:43");
 }
+
+#[test]
+fn source_row_names_the_active_source_and_matches_picker_notes() {
+    use prw_dev::reader::settings::{Rest, Settings};
+    use prw_dev::reader::sources::{Pool, Step, Way};
+    use prw_dev::sources::Sources;
+    use prw_dev::status::source_check;
+
+    let ahead = jiff::Timestamp::now().as_second() + 3600;
+    let csub = Step::Agy(Pool::Claude, Way::Subscription);
+
+    let mut s = Settings {
+        antigravity_on: true,
+        api_credit: true,
+        ..Settings::default()
+    };
+    s.agy.keys.claude = true;
+    s.agy.keys.gemini = true;
+    let first = source_check(&s);
+    assert_eq!(first.name, "Source");
+    assert_eq!(first.state, "Claude subscription");
+    assert_eq!(first.tone, Tone::Plain);
+    assert_eq!(first.things, 0);
+
+    s.rests.insert(
+        csub.word().into(),
+        Rest {
+            until: Ok(Some(ahead)),
+            why: "billing".into(),
+        },
+    );
+    s.agy.keys.gemini = false;
+    let second = source_check(&s);
+    assert_eq!(second.state, "Gemini subscription");
+    assert_eq!(second.tone, Tone::Warn);
+    assert_eq!(second.things, 0);
+    let expected: Vec<String> = Step::ALL
+        .iter()
+        .map(|step| match Sources::note_of(&s, *step) {
+            Some(note) => format!("{} \u{b7} {note}", step.label()),
+            None => step.label().to_string(),
+        })
+        .collect();
+    assert_eq!(second.lines, expected);
+
+    let mut r = saved();
+    r["settings"] = serde_json::to_value(&s).unwrap();
+    let mut h = drawn(r, WIDE);
+    open_status(&mut h);
+    assert!(h.query_all_by_label("Source").next().is_some());
+    assert!(h
+        .query_all_by_label_contains("Gemini subscription")
+        .next()
+        .is_some());
+    h.get_by_label_contains("Antigravity Gemini subscription \u{b7} in use");
+}

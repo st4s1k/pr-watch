@@ -46,8 +46,8 @@ pub fn settings(ui: &mut Ui, b: &mut Board) {
         .show(ui, |ui| {
             ui.set_max_width(room);
             inset(ui, |ui| {
-                let step = picked_source(b, JOBS_SOURCE);
-                if source_pick(ui, b, JOBS_SOURCE, "", step) {
+                let step = picked_source(b, &set, JOBS_SOURCE);
+                if source_pick(ui, b, &set, JOBS_SOURCE, "", step) {
                     b.picks.retain(|id, _| {
                         !JOB_SETTINGS.iter().any(|(k, ..)| {
                             id == &format!("{k} model") || id == &format!("{k} effort")
@@ -97,7 +97,7 @@ pub fn settings(ui: &mut Ui, b: &mut Board) {
                                         sized(ui, faces[2], |ui| Sources::pick(ui, b, &set, key));
                                     } else {
                                         ui.add_space(ui.spacing().button_padding.x);
-                                        ui.label(RichText::new("Order").color(TEXT3));
+                                        ui.label(RichText::new(Sources::ORDER_LABEL).color(TEXT3));
                                     }
                                 });
                                 row.col(|ui| match key {

@@ -1,7 +1,7 @@
 use crate::common;
 use common::{drawn_from, fold, saved, settle, WIDE};
 use eframe::egui::{accesskit::Role, Rect};
-use egui_kittest::kittest::{By, Queryable};
+use egui_kittest::kittest::{By, NodeT, Queryable};
 use egui_kittest::Harness;
 use prw_dev::Board;
 
@@ -188,4 +188,164 @@ fn the_workflows_switch_starts_under_the_source_text() {
         switch.min.x,
         source.min.x + pad
     );
+}
+
+fn with_sources(
+    antigravity_on: bool,
+    gemini_key: bool,
+    rests: &[(prw_dev::reader::sources::Step, i64, &str)],
+) -> serde_json::Value {
+    use prw_dev::reader::settings::{Rest, Settings};
+    let mut r = saved();
+    let mut s: Settings = serde_json::from_value(r["settings"].clone()).unwrap();
+    s.antigravity_on = antigravity_on;
+    s.agy.keys.gemini = gemini_key;
+    s.agy.keys.claude = true;
+    s.rests.clear();
+    for (step, until, why) in rests {
+        s.rests.insert(
+            step.word().into(),
+            Rest {
+                until: Ok(Some(*until)),
+                why: (*why).into(),
+            },
+        );
+    }
+    r["settings"] = serde_json::to_value(&s).unwrap();
+    r
+}
+
+fn combo_value(h: &Harness<'static, Board>, name: &str) -> String {
+    h.query_all(By::new().role(Role::ComboBox).label(name))
+        .next()
+        .unwrap_or_else(|| panic!("no combo {name}"))
+        .accesskit_node()
+        .value()
+        .unwrap_or_default()
+}
+
+fn has_painted_text(h: &Harness<'static, Board>, needle: &str) -> bool {
+    common::texts_and_dots(h)
+        .0
+        .iter()
+        .any(|t| t.words.contains(needle))
+}
+
+#[test]
+fn source_pickers_default_to_in_use_show_notes_and_keep_a_user_pick() {
+    use prw_dev::jobset::JOBS_SOURCE;
+    use prw_dev::reader::sources::{Pool, Step, Way};
+    use prw_dev::settings::BY_SIZE_SOURCE;
+
+    let ahead = jiff::Timestamp::now().as_second() + 3600;
+    let csub = Step::Agy(Pool::Claude, Way::Subscription);
+    let r = with_sources(true, false, &[(csub, ahead, "billing")]);
+
+    let mut h = opened(r.clone(), WIDE);
+    assert_eq!(
+        combo_value(&h, BY_SIZE_SOURCE),
+        "Antigravity Gemini subscription"
+    );
+    assert!(
+        has_painted_text(&h, "Antigravity Gemini subscription \u{b7} in use"),
+        "closed By size picker does not show its note"
+    );
+
+    h.get_by_label(BY_SIZE_SOURCE).click();
+    settle(&mut h);
+    let in_use_rows: Vec<_> = h
+        .query_all(By::new().role(Role::Button))
+        .filter(|n| n.accesskit_node().description().as_deref() == Some("in use"))
+        .collect();
+    assert_eq!(in_use_rows.len(), 1, "expected exactly one 'in use' row");
+    assert_eq!(
+        in_use_rows[0].accesskit_node().label().as_deref(),
+        Some("Antigravity Gemini subscription")
+    );
+    let rest_desc = h
+        .query_all(
+            By::new()
+                .role(Role::Button)
+                .label("Antigravity Claude subscription"),
+        )
+        .next()
+        .expect("Claude sub row")
+        .accesskit_node()
+        .description()
+        .unwrap_or_default();
+    assert!(
+        rest_desc.starts_with("refused, billing, back "),
+        "unexpected rest note: {rest_desc}"
+    );
+    let no_key_desc = h
+        .query_all(By::new().role(Role::Button).label("Antigravity Gemini API"))
+        .next()
+        .expect("Gemini API row")
+        .accesskit_node()
+        .description();
+    assert_eq!(no_key_desc.as_deref(), Some("no key in the keychain"));
+
+    h.query_all(By::new().role(Role::Button).label("Claude subscription"))
+        .next()
+        .expect("Claude subscription option")
+        .click();
+    settle(&mut h);
+    assert_eq!(combo_value(&h, BY_SIZE_SOURCE), "Claude subscription");
+
+    let r2 = with_sources(true, true, &[]);
+    h.state_mut().read = r2.into();
+    settle(&mut h);
+    assert_eq!(
+        combo_value(&h, BY_SIZE_SOURCE),
+        "Claude subscription",
+        "user pick must stay when in_use moves"
+    );
+    h.get_by_label(BY_SIZE_SOURCE).click();
+    settle(&mut h);
+    let moved_in_use = h
+        .query_all(
+            By::new()
+                .role(Role::Button)
+                .label("Antigravity Claude subscription"),
+        )
+        .next()
+        .expect("Claude sub row")
+        .accesskit_node()
+        .description();
+    assert_eq!(moved_in_use.as_deref(), Some("in use"));
+
+    let mut hj = drawn_from(Board::new(r), WIDE);
+    fold(&mut hj, "Jobs settings");
+    for _ in 0..3 {
+        settle(&mut hj);
+    }
+    assert_eq!(
+        combo_value(&hj, JOBS_SOURCE),
+        "Antigravity Gemini subscription"
+    );
+    assert!(
+        has_painted_text(&hj, "Antigravity Gemini subscription \u{b7} in use"),
+        "closed Jobs picker does not show its note"
+    );
+    assert!(
+        has_painted_text(&hj, "Auto"),
+        "job row without source pick should read Auto"
+    );
+
+    let off = with_sources(false, true, &[]);
+    let mut hoff = opened(off, WIDE);
+    assert_eq!(combo_value(&hoff, BY_SIZE_SOURCE), "Claude subscription");
+    hoff.get_by_label(BY_SIZE_SOURCE).click();
+    settle(&mut hoff);
+    let off_desc = hoff
+        .query_all(
+            By::new()
+                .role(Role::Button)
+                .label("Antigravity Claude subscription"),
+        )
+        .next()
+        .expect("Claude sub row")
+        .accesskit_node()
+        .description();
+    assert_eq!(off_desc.as_deref(), Some("off"));
 }

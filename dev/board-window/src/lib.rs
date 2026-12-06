@@ -109,7 +109,7 @@ mod orders;
 mod sessionrow;
 pub mod sessionview;
 mod side;
-mod sources;
+pub mod sources;
 pub mod toolsland;
 pub mod workertab;
 pub use prw_ui::spin;

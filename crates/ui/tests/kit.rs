@@ -30,6 +30,7 @@ const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
     ("controls.rs::switch", "board-switch"),
     ("controls.rs::checkbox", "checkbox"),
     ("controls.rs::dropdown_with", "dropdown"),
+    ("controls.rs::dropdown_face", "dropdown"),
     ("controls.rs::pick_response", "dropdown"),
     ("controls.rs::pick_face", "dropdown"),
     ("controls.rs::web_link", "web-link"),

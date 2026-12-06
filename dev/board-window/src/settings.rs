@@ -240,18 +240,33 @@ const BY_SIZE_GAP: f32 = 10.0;
 
 pub const BY_SIZE_SOURCE: &str = "by size source";
 
-pub(crate) fn picked_source(b: &Board, id: &str) -> Step {
+pub(crate) fn picked_source(b: &Board, s: &Settings, id: &str) -> Step {
     b.picks
         .get(id)
         .and_then(|label| Step::ALL.into_iter().find(|step| step.label() == label))
-        .unwrap_or(Step::Subscription)
+        .unwrap_or_else(|| Sources::in_use(s))
 }
 
-pub(crate) fn source_pick(ui: &mut Ui, b: &mut Board, id: &str, prefix: &str, step: Step) -> bool {
+pub(crate) fn source_pick(
+    ui: &mut Ui,
+    b: &mut Board,
+    s: &Settings,
+    id: &str,
+    prefix: &str,
+    step: Step,
+) -> bool {
     ui.horizontal(|ui| {
         ui.label(RichText::new("Source").color(TEXT2));
         let labels = Step::ALL.map(|step| step.label());
-        if let Some(label) = Controls::dropdown(ui, id, step.label(), &labels, &[]) {
+        let notes: Vec<String> = Step::ALL
+            .iter()
+            .map(|step| Sources::note_of(s, *step).unwrap_or_default())
+            .collect();
+        let face = match Sources::note_of(s, step) {
+            Some(note) => format!("{} \u{b7} {note}", step.label()),
+            None => step.label().to_string(),
+        };
+        if let Some(label) = Controls::dropdown_face(ui, id, step.label(), &face, &labels, &notes) {
             if !prefix.is_empty() {
                 b.picks.retain(|key, _| !key.starts_with(prefix));
             }
@@ -265,8 +280,8 @@ pub(crate) fn source_pick(ui: &mut Ui, b: &mut Board, id: &str, prefix: &str, st
 
 fn by_size(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>, one: bool) {
     ui.add_space(BY_SIZE_GAP);
-    let step = picked_source(b, BY_SIZE_SOURCE);
-    source_pick(ui, b, BY_SIZE_SOURCE, "by size ", step);
+    let step = picked_source(b, s, BY_SIZE_SOURCE);
+    source_pick(ui, b, s, BY_SIZE_SOURCE, "by size ", step);
     let (first, cols, faces) = match w {
         None => (60.0, [60.0; 3], [0.0; 4]),
         Some(w) if one => {

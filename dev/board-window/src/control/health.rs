@@ -46,11 +46,6 @@ impl AgyTelemetry {
     }
 }
 
-pub struct PoolIssue {
-    pub label: String,
-    pub refill: String,
-}
-
 pub struct Facts {
     pub now: Zoned,
     pub watchdog_look: Option<Timestamp>,
@@ -75,7 +70,7 @@ pub struct Facts {
     pub parked: Vec<(String, String)>,
     pub clone_behind: bool,
     pub agy_telemetry: AgyTelemetry,
-    pub agy_pools: Vec<PoolIssue>,
+    pub sources_out: Option<Timestamp>,
 }
 
 #[derive(Serialize, Clone)]
@@ -600,23 +595,22 @@ impl Facts {
         )]
     }
 
-    pub fn agy_pools(&self) -> Vec<Problem> {
-        self.agy_pools
-            .iter()
-            .map(|issue| {
-                let until = if issue.refill.is_empty() {
-                    String::new()
-                } else {
-                    format!(", resets at {}", issue.refill)
-                };
-                Problem::new(
-                    "usage",
-                    format!("{} pool reached 100 %{until}", issue.label),
-                    "maintainer",
-                    String::new(),
-                )
-            })
-            .collect()
+    pub fn sources_run(&self) -> Vec<Problem> {
+        let Some(back) = self.sources_out else {
+            return vec![];
+        };
+        let when = crate::reader::when::When::ends(
+            back,
+            self.now.timestamp(),
+            self.now.time_zone(),
+            "at ",
+        );
+        vec![Problem::new(
+            "usage",
+            format!("no source can run, back {when}"),
+            "maintainer",
+            String::new(),
+        )]
     }
 
     pub fn problems(&self) -> Vec<Problem> {
@@ -630,7 +624,7 @@ impl Facts {
             Facts::builds_disk,
             Facts::disk_room,
             Facts::agy_telemetry,
-            Facts::agy_pools,
+            Facts::sources_run,
         ];
         rules.iter().flat_map(|rule| rule(self)).collect()
     }
@@ -686,33 +680,56 @@ impl Facts {
             .ok()
     }
 
-    pub fn read_agy_pools(state_dir: &std::path::Path, now: Timestamp) -> Vec<PoolIssue> {
+    fn rest_until(
+        state_dir: &std::path::Path,
+        step: crate::reader::sources::Step,
+        now_sec: i64,
+    ) -> Option<i64> {
+        let file = crate::session::pool::KeyRest::until_file(step);
+        let text = std::fs::read_to_string(state_dir.join(&file)).ok()?;
+        let until = crate::session::pool::KeyRest::of_text(&text, &file).ok()??;
+        (until > now_sec).then_some(until)
+    }
+
+    fn api_used_up_until(state_dir: &std::path::Path, now_sec: i64) -> Option<i64> {
+        let text = std::fs::read_to_string(state_dir.join("api-credit.json")).ok()?;
+        let json: Value = serde_json::from_str(&text).ok()?;
+        let at = json
+            .get("used_up_at")
+            .and_then(Value::as_str)
+            .and_then(|t| t.parse::<Timestamp>().ok())?
+            .as_second();
+        let until = at + 3600;
+        (until > now_sec).then_some(until)
+    }
+
+    pub fn read_sources_out(state_dir: &std::path::Path, now: Timestamp) -> Option<Timestamp> {
         if !state_dir.join("antigravity.on").exists() {
-            return Vec::new();
+            return None;
         }
-        crate::reader::quota::read_file(state_dir).map_or_else(Vec::new, |q| {
-            [
-                (crate::reader::sources::Pool::Claude, "Antigravity Claude"),
-                (crate::reader::sources::Pool::Gemini, "Antigravity Gemini"),
-            ]
+        let quota = crate::reader::quota::read_file(state_dir)?;
+        let now_sec = now.as_second();
+        let mut backs = Vec::new();
+        for pool in [
+            crate::reader::sources::Pool::Claude,
+            crate::reader::sources::Pool::Gemini,
+        ] {
+            let step =
+                crate::reader::sources::Step::Agy(pool, crate::reader::sources::Way::Subscription);
+            let until = crate::session::quota::PoolQuota::refill_at(&quota, pool, now)
+                .into_iter()
+                .chain(Self::rest_until(state_dir, step, now_sec))
+                .max()?;
+            backs.push(until);
+        }
+        if state_dir.join("api-key.on").exists() {
+            let until = Self::api_used_up_until(state_dir, now_sec)?;
+            backs.push(until);
+        }
+        backs
             .into_iter()
-            .filter_map(|(pool, label)| {
-                let until = crate::session::quota::PoolQuota::refill_at(&q, pool, now)?;
-                let refill = Timestamp::from_second(until)
-                    .ok()
-                    .map(|ts| {
-                        ts.to_zoned(jiff::tz::TimeZone::system())
-                            .strftime("%H:%M")
-                            .to_string()
-                    })
-                    .unwrap_or_default();
-                Some(PoolIssue {
-                    label: label.to_string(),
-                    refill,
-                })
-            })
-            .collect()
-        })
+            .min()
+            .and_then(|s| Timestamp::from_second(s).ok())
     }
 
     pub(crate) fn read(w: &World) -> Facts {
@@ -777,7 +794,7 @@ impl Facts {
                     .map(std::path::PathBuf::from)
                     .unwrap_or_default(),
             ),
-            agy_pools: Self::read_agy_pools(&w.dir(), w.now.timestamp()),
+            sources_out: Self::read_sources_out(&w.dir(), w.now.timestamp()),
         }
     }
 

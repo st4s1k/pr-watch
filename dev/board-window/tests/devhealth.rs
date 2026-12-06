@@ -1,7 +1,7 @@
 use jiff::civil::date;
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp, Zoned};
-use prw_dev::control::health::{AgyTelemetry, Facts, PoolIssue, Problem};
+use prw_dev::control::health::{AgyTelemetry, Facts, Problem};
 use prw_dev::control::holds::Holds;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -84,7 +84,7 @@ fn world() -> Facts {
         parked: vec![],
         clone_behind: false,
         agy_telemetry: AgyTelemetry::Off,
-        agy_pools: vec![],
+        sources_out: None,
     }
 }
 fn without(mut f: Facts, name: &str) -> Facts {
@@ -773,32 +773,39 @@ fn agy_telemetry_not_off_is_a_maintainer_problem() {
 }
 
 #[test]
-fn exhausted_agy_pool_is_a_maintainer_problem() {
+fn full_agy_pool_asks_nothing_while_another_source_runs() {
     let mut f = world();
-    assert_eq!(lines(Facts::agy_pools, &f), none());
-    f.agy_pools = vec![PoolIssue {
-        label: "Antigravity Claude".into(),
-        refill: "20:00".into(),
-    }];
-    let found = f.agy_pools();
+    assert_eq!(lines(Facts::sources_run, &f), none());
+
+    let today_back = date(2026, 10, 28)
+        .at(17, 2, 0, 0)
+        .to_zoned(TimeZone::system())
+        .unwrap()
+        .timestamp();
+    f.sources_out = Some(today_back);
+    let found = f.sources_run();
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].rule, "usage");
     assert_eq!(found[0].owner, "maintainer");
-    assert!(
-        found[0].what.contains("Antigravity Claude") && found[0].what.contains("20:00"),
-        "{}",
-        found[0].what
-    );
+    assert_eq!(found[0].what, "no source can run, back at 17:02");
     assert!(f.problems().iter().any(|p| p.rule == "usage"));
+
+    let later_day = date(2026, 10, 30)
+        .at(17, 2, 0, 0)
+        .to_zoned(TimeZone::system())
+        .unwrap()
+        .timestamp();
+    f.sources_out = Some(later_day);
+    let found = f.sources_run();
+    assert_eq!(found[0].what, "no source can run, back Fri 30 Oct 17:02");
 
     let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("devhealth-agy-pools-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let now = jiff::Timestamp::from_second(1_760_000_000).unwrap();
-    let future = jiff::Timestamp::from_second(1_760_003_600)
-        .unwrap()
-        .to_string();
+    let claude_back = jiff::Timestamp::from_second(1_760_100_000).unwrap();
+    let gemini_back = jiff::Timestamp::from_second(1_760_003_600).unwrap();
     prw_dev::reader::quota::write_file(
         &dir,
         &prw_dev::reader::quota::Quota {
@@ -807,15 +814,50 @@ fn exhausted_agy_pool_is_a_maintainer_problem() {
                 family: "Claude 4.5".into(),
                 span: prw_dev::reader::quota::Span::FiveHours,
                 left: Some(0),
-                refill: future,
+                refill: claude_back.to_string(),
             }],
             error: None,
         },
     );
-    assert!(Facts::read_agy_pools(&dir, now).is_empty());
+    assert!(Facts::read_sources_out(&dir, now).is_none());
     std::fs::write(dir.join("antigravity.on"), "").unwrap();
-    let pools = Facts::read_agy_pools(&dir, now);
-    assert_eq!(pools.len(), 1);
-    assert_eq!(pools[0].label, "Antigravity Claude");
+    assert!(Facts::read_sources_out(&dir, now).is_none());
+
+    prw_dev::reader::quota::write_file(
+        &dir,
+        &prw_dev::reader::quota::Quota {
+            at: 1_759_999_900,
+            limits: vec![
+                prw_dev::reader::quota::Limit {
+                    family: "Claude 4.5".into(),
+                    span: prw_dev::reader::quota::Span::FiveHours,
+                    left: Some(0),
+                    refill: claude_back.to_string(),
+                },
+                prw_dev::reader::quota::Limit {
+                    family: "Gemini 3".into(),
+                    span: prw_dev::reader::quota::Span::FiveHours,
+                    left: Some(0),
+                    refill: gemini_back.to_string(),
+                },
+            ],
+            error: None,
+        },
+    );
+    assert_eq!(Facts::read_sources_out(&dir, now), Some(gemini_back));
+
+    std::fs::write(dir.join("api-key.on"), "").unwrap();
+    assert!(Facts::read_sources_out(&dir, now).is_none());
+
+    let api_used_at = jiff::Timestamp::from_second(1_759_999_000).unwrap();
+    std::fs::write(
+        dir.join("api-credit.json"),
+        format!(r#"{{"used_up_at":"{api_used_at}"}}"#),
+    )
+    .unwrap();
+    assert_eq!(
+        Facts::read_sources_out(&dir, now),
+        Some(jiff::Timestamp::from_second(1_759_999_000 + 3600).unwrap())
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }

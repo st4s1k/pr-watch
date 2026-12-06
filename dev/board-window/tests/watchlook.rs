@@ -91,9 +91,13 @@ fn a_runner_paused_by_you_gets_no_doctor_until_resume_and_the_headers_pause_hold
         log: vec![ago(2, "stopping: x"), ago(1, "[bugs] stopping: y")],
         ..world()
     };
-    w.holds
-        .paused
-        .insert("app".into(), "2026-10-09T21:04:00".into());
+    w.holds.paused.insert(
+        "app".into(),
+        prw_dev::control::holds::Pause {
+            at: "2026-10-09T21:04:00".into(),
+            why: String::new(),
+        },
+    );
     assert!(watchkit::look_once(&mut w));
     assert!(
         !watchkit::look_once(&mut w),
@@ -115,7 +119,13 @@ fn a_runner_paused_by_you_gets_no_doctor_until_resume_and_the_headers_pause_hold
         ],
         ..world()
     };
-    all.holds.paused.insert("all".into(), String::new());
+    all.holds.paused.insert(
+        "all".into(),
+        prw_dev::control::holds::Pause {
+            at: String::new(),
+            why: String::new(),
+        },
+    );
     assert!(!watchkit::look_once(&mut all));
     assert_eq!(all.tasks, Vec::<String>::new());
 }
@@ -125,15 +135,25 @@ fn the_tests_job_paused_by_you_is_left_alone_and_under_the_headers_pause_it_is_s
     let mut own = world();
     own.alive(&[]);
     own.set(".watchdog-up", "pr-watch-tests\n");
-    own.holds
-        .paused
-        .insert("suite".into(), "2026-10-15T03:18:00".into());
+    own.holds.paused.insert(
+        "suite".into(),
+        prw_dev::control::holds::Pause {
+            at: "2026-10-15T03:18:00".into(),
+            why: String::new(),
+        },
+    );
     assert!(!watchkit::look_once(&mut own));
     assert_eq!(own.started, Vec::<String>::new());
     let mut all = world();
     all.alive(&[]);
     all.set(".watchdog-up", "pr-watch-tests\n");
-    all.holds.paused.insert("all".into(), String::new());
+    all.holds.paused.insert(
+        "all".into(),
+        prw_dev::control::holds::Pause {
+            at: String::new(),
+            why: String::new(),
+        },
+    );
     watchkit::look_once(&mut all);
     assert_eq!(all.started, ["pr-watch-tests loop"]);
 }
@@ -371,6 +391,7 @@ fn still_stuck_after_its_doctor_the_lane_restarts_its_build_shipped_first_and_it
         Stop {
             at: "2026-10-09T21:04:00".into(),
             why: String::new(),
+            by_you: true,
         },
     );
     watchkit::look_once(&mut w);
@@ -477,9 +498,13 @@ fn a_paused_doctor_starts_no_session_counts_no_try_and_comes_after_resume() {
         stop_at: 3,
         ..world()
     };
-    w.holds
-        .paused
-        .insert("doctor".into(), "2026-11-12T10:00:00".into());
+    w.holds.paused.insert(
+        "doctor".into(),
+        prw_dev::control::holds::Pause {
+            at: "2026-11-12T10:00:00".into(),
+            why: String::new(),
+        },
+    );
     watching(&mut w, |w| w.log = vec![ago(1, "stopping: x")]);
     assert!(
         w.tasks.is_empty(),
@@ -507,9 +532,13 @@ fn a_paused_doctor_holds_no_other_lane() {
         ],
         ..world()
     };
-    w.holds
-        .paused
-        .insert("doctor".into(), "2026-11-12T10:00:00".into());
+    w.holds.paused.insert(
+        "doctor".into(),
+        prw_dev::control::holds::Pause {
+            at: "2026-11-12T10:00:00".into(),
+            why: String::new(),
+        },
+    );
     w.alive(&["pr-watch-tests"]);
     w.set(
         ".watchdog-up",

@@ -231,22 +231,28 @@ impl LoopSessions<'_> {
         lines(&[format!("the tests job runs: tmux attach -t {TESTS}")])
     }
 
-    pub(crate) fn stop_after(&self, command: &str) -> Told {
+    pub(crate) fn stop_after(&self, command: &str, why: &str) -> Told {
         let w = self.w;
         let Some((_, name, said)) = STOPS.iter().find(|s| s.0 == command) else {
             return Told::failed(2, format!("usage: prw-dev run {command}"));
         };
+        let why = why.trim();
         Holds::set(
             &w.dir(),
             Kind::Stopped,
             Self::key_of(name),
-            &json!({"at": w.stamp(), "why": ""}),
+            &json!({"at": w.stamp(), "why": why, "by": "you"}),
         );
         w.remove(&format!("{MARK}{name}"));
         for mark in w.named(&format!("{MARK}{name}-")) {
             w.remove(&mark);
         }
-        w.say(&format!("stop: {said}, {}", w.who()));
+        let line = format!("stop: {said}, {}", w.who());
+        w.say(&if why.is_empty() {
+            line
+        } else {
+            format!("{line} · {why}")
+        });
         lines(&[said.to_string()])
     }
 

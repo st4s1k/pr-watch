@@ -3,6 +3,7 @@ use crate::controls::{Controls, Kind, QuietTip};
 use crate::icons::Icon;
 use crate::lanehead::LaneHead;
 use crate::parts::{self, cut, quiet};
+use crate::pausewhy;
 use crate::read::{folder, holds, tests_job as job_of, Lane};
 use crate::reader::items::Priority;
 use crate::reader::queue::QueueRow;
@@ -33,34 +34,49 @@ impl LaneCmd {
             b.read_suite(&tag);
         }
         match (off, held) {
-            (true, _) => Controls::action(
-                ui,
-                b,
-                Icon::Play,
-                "Start job",
-                "tests job",
-                Kind::Plain,
-                cmd(&["start-tests"]),
-            ),
-            (_, true) => Controls::action(
-                ui,
-                b,
-                Icon::Play,
-                "Resume job",
-                "tests job",
-                Kind::Plain,
-                cmd(&["resume", "tests"]),
-            ),
-            _ => Controls::action(
-                ui,
-                b,
-                Icon::Pause,
-                "Pause job",
-                "tests job",
-                Kind::Plain,
-                cmd(&["pause", "tests"]),
-            ),
-        };
+            (true, _) => {
+                Controls::action(
+                    ui,
+                    b,
+                    Icon::Play,
+                    "Start job",
+                    "tests job",
+                    Kind::Plain,
+                    cmd(&["start-tests"]),
+                );
+            }
+            (_, true) => {
+                Controls::action(
+                    ui,
+                    b,
+                    Icon::Play,
+                    "Resume job",
+                    "tests job",
+                    Kind::Plain,
+                    cmd(&["resume", "tests"]),
+                );
+            }
+            _ => {
+                if Controls::action(
+                    ui,
+                    b,
+                    Icon::Pause,
+                    "Pause job",
+                    "tests job",
+                    Kind::Plain,
+                    vec![],
+                ) {
+                    pausewhy::ask(
+                        ui.ctx(),
+                        pausewhy::Ask::new(
+                            "Why pause job?",
+                            "Pause job tests job",
+                            cmd(&["pause", "tests"]),
+                        ),
+                    );
+                }
+            }
+        }
     }
 
     pub fn suite_log(ui: &mut Ui, b: &mut Board) {

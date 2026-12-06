@@ -11,6 +11,7 @@ fn a_read_that_began_before_a_press_does_not_paint_the_old_state_back() {
     rec.takes(Duration::from_secs(1));
     let mut h = running(read.clone(), &rec, WIDE);
     click(&mut h, "Pause all", 0);
+    click(&mut h, "usage", 0);
     assert!(
         holds_of(&h.state().read).pause.is_some(),
         "the press shows at once"
@@ -29,6 +30,7 @@ fn a_running_press_is_busy_after_200_ms_and_not_before() {
     let mut h = running(saved(), &rec, WIDE);
     let before = Instant::now();
     click(&mut h, "Pause all", 0);
+    click(&mut h, "usage", 0);
     let early = h.state().busy(&h.ctx, "Pause all");
     assert!(
         !early || before.elapsed() >= BUSY_AFTER,

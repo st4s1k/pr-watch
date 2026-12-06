@@ -230,6 +230,7 @@ fn a_build_three_times_past_its_usual_with_no_line_is_stuck_unless_its_session_s
         by: prw_dev::reader::holds::By::You,
         since: Ok("09:00".into()),
         waiting_for: vec![],
+        why: String::new(),
     });
     assert!(!stage(&item_of(&w.flights(&log), "queue"), StageName::Build).stuck);
 }

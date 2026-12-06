@@ -40,7 +40,12 @@ impl LaneMark {
                 .and_then(|text| serde_json::from_str(&text).ok());
         marks
             .as_ref()
-            .and_then(|marks| marks["pause-here"].as_str())
+            .and_then(|marks| {
+                let value = &marks["pause-here"];
+                value
+                    .as_str()
+                    .or_else(|| value.get("at").and_then(Value::as_str))
+            })
             .unwrap_or("")
             .to_string()
     }

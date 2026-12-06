@@ -285,9 +285,19 @@ impl LaneHead {
     }
 
     pub fn of(l: &Lane, r: &serde_json::Value) -> Head<'static> {
+        let held = crate::read::holds(r);
+        let why = held.why_by_you(l.key);
         let (words, tone, busy) = match RowState::paused_by_you(r, l.key) {
-            Some(Ok(since)) if since.is_empty() => ("Paused by you".into(), Tone::Warn, false),
-            Some(Ok(since)) => (format!("Paused by you · {since}"), Tone::Warn, false),
+            Some(Ok(since)) if since.is_empty() => (
+                RowState::with_why("Paused by you".into(), why),
+                Tone::Warn,
+                false,
+            ),
+            Some(Ok(since)) => (
+                RowState::with_why(format!("Paused by you · {since}"), why),
+                Tone::Warn,
+                false,
+            ),
             _ => match l.runner.as_ref().ok().and_then(RowState::restart) {
                 Some(words) => (words.into(), Tone::Warn, false),
                 None if Self::grooming(r, l.key) => ("Grooming".into(), Tone::Good, true),

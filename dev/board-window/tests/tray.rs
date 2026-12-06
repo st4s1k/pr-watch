@@ -28,6 +28,7 @@ fn top_pause(r: &mut Value) {
             by: By::You,
             since: At::Ok("09:00".into()),
             waiting_for: vec![],
+            why: String::new(),
         }),
         ..Holds::default()
     };

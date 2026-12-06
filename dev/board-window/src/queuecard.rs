@@ -86,7 +86,9 @@ impl QueueCard {
         }
         let (wait, yours) = (gate_wait(l), LaneCmd::pause_at(l, &b.read, &next));
         let ids: Vec<&str> = next.iter().map(|x| x.id.as_str()).collect();
-        let left_out = holds(&b.read).left_out(l.key, &ids);
+        let held = holds(&b.read);
+        let left_out = held.left_out(l.key, &ids);
+        let here_why = held.here_why(l.key).to_string();
         let first = Self::gate_row(&next);
         let home = std::env::var("HOME").unwrap_or_default();
         let rows = next
@@ -144,7 +146,11 @@ impl QueueCard {
                     md: x.md.clone(),
                     parts: x.parts.clone(),
                     link,
-                    hold: wait.clone().unwrap_or_default(),
+                    hold: if yours == Some(i) {
+                        here_why.clone()
+                    } else {
+                        wait.clone().unwrap_or_default()
+                    },
                     pause: if yours == Some(i) {
                         PauseMark::Yours
                     } else if builds {

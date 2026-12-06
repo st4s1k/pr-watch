@@ -80,9 +80,13 @@ fn the_ticks_moves_and_starts_send_nothing_and_are_not_said() {
 
 fn paused(id: &str, w: Made) -> Made {
     let mut w = w;
-    w.holds
-        .paused
-        .insert(id.into(), "2026-11-12T10:00:00".into());
+    w.holds.paused.insert(
+        id.into(),
+        prw_dev::control::holds::Pause {
+            at: "2026-11-12T10:00:00".into(),
+            why: String::new(),
+        },
+    );
     w
 }
 

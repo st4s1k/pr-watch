@@ -217,7 +217,10 @@ fn pause_writes_when_ends_each_session_and_resume_takes_it_away() {
     lab.session("b", 222, "tools");
     let Told { code, out, .. } = lab.run_at(at(18, 2), true, &["pause"]);
     assert_eq!((code, out.as_str()), (0, "paused\n"));
-    assert_eq!(lab.holds()["paused"]["all"], "2026-10-07T18:02:00");
+    assert_eq!(
+        lab.holds()["paused"]["all"],
+        json!({"at": "2026-10-07T18:02:00", "why": ""})
+    );
     assert_eq!(*lab.ended.borrow(), vec![111, 222]);
     assert!(
         lab.log()
@@ -255,7 +258,10 @@ fn a_runners_pause_ends_only_its_own_session() {
     let Told { code, out, .. } = lab.run(&["pause", "bugs"]);
     assert_eq!((code, out.as_str()), (0, "the bug runner paused\n"));
     assert_eq!(*lab.ended.borrow(), vec![111]);
-    assert_eq!(lab.holds()["paused"]["bugs"], "2026-10-07T18:02:00");
+    assert_eq!(
+        lab.holds()["paused"]["bugs"],
+        json!({"at": "2026-10-07T18:02:00", "why": ""})
+    );
     assert!(
         lab.log().contains(
             "[bugs] paused by Claude, from the command line: the bug runner's session stops now"
@@ -301,7 +307,11 @@ fn a_runners_resume_under_the_top_pause_pauses_the_others_on_their_own() {
         "app", "tests", "tools", "refactor", "groom", "dig", "docsweep", "docsfull", "doctor",
         "errors",
     ] {
-        assert_eq!(paused[id], "2026-10-07T18:30:00", "{id}");
+        assert_eq!(
+            paused[id],
+            json!({"at": "2026-10-07T18:30:00", "why": ""}),
+            "{id}"
+        );
     }
 }
 
@@ -311,7 +321,10 @@ fn a_jobs_pause_writes_its_hold_and_ends_no_session() {
     lab.session("a", 111, "bugs");
     let Told { code, out, .. } = lab.run(&["pause", "groom"]);
     assert_eq!((code, out.as_str()), (0, "Groom paused\n"));
-    assert_eq!(lab.holds()["paused"]["groom"], "2026-10-07T18:02:00");
+    assert_eq!(
+        lab.holds()["paused"]["groom"],
+        json!({"at": "2026-10-07T18:02:00", "why": ""})
+    );
     assert!(
         lab.ended.borrow().is_empty() && lab.calls().is_empty(),
         "a running session finishes"
@@ -325,7 +338,10 @@ fn a_jobs_pause_writes_its_hold_and_ends_no_session() {
     assert!(lab.holds()["paused"].get("groom").is_none());
     let Told { out, .. } = lab.run(&["pause", "errors"]);
     assert_eq!(out, "Errors triage paused\n");
-    assert_eq!(lab.holds()["paused"]["errors"], "2026-10-07T18:02:00");
+    assert_eq!(
+        lab.holds()["paused"]["errors"],
+        json!({"at": "2026-10-07T18:02:00", "why": ""})
+    );
     let Told { code, out, .. } = lab.run(&["pause", "nothing"]);
     assert_eq!(code, 2);
     assert!(
@@ -348,7 +364,11 @@ fn a_jobs_resume_under_the_top_pause_pauses_every_other_runner_and_job() {
     for id in [
         "app", "bugs", "tests", "tools", "refactor", "groom", "docsfull", "doctor", "errors",
     ] {
-        assert_eq!(paused[id], "2026-10-07T18:30:00", "{id}");
+        assert_eq!(
+            paused[id],
+            json!({"at": "2026-10-07T18:30:00", "why": ""}),
+            "{id}"
+        );
     }
     for id in ["all", "docsweep", "suite"] {
         assert!(paused.get(id).is_none(), "{id}: {paused}");
@@ -376,7 +396,10 @@ fn pause_tests_ends_the_running_suite_and_starts_the_job_again() {
         lab.calls(),
         vec!["kill pr-watch-tests".to_string(), command]
     );
-    assert_eq!(lab.holds()["paused"]["suite"], "2026-10-07T18:02:00");
+    assert_eq!(
+        lab.holds()["paused"]["suite"],
+        json!({"at": "2026-10-07T18:02:00", "why": ""})
+    );
     assert!(
         lab.log()
             .contains("tests: paused by Claude, from the command line: the suite running now ends"),
@@ -400,7 +423,7 @@ fn stop_after_writes_the_stop_and_takes_the_restart_mark_away() {
     );
     assert_eq!(
         lab.holds()["stopped"]["bugs"],
-        json!({"at": "2026-10-07T18:02:00", "why": ""})
+        json!({"at": "2026-10-07T18:02:00", "why": "", "by": "you"})
     );
     assert!(!lab.state(".restart-pr-watch-bugs").exists());
     assert!(
@@ -586,7 +609,11 @@ fn pause_at_keeps_the_item_id_of_an_id_a_title_or_a_title_start() {
     ] {
         let Told { code, .. } = lab.run(&["pause-at", "queue", asked]);
         assert_eq!(code, 0, "{asked}");
-        assert_eq!(here_of(&lab, "lane-app.json"), id, "{asked}");
+        assert_eq!(
+            here_of(&lab, "lane-app.json"),
+            json!({"at": id, "why": ""}),
+            "{asked}"
+        );
     }
     let Told { code, out, .. } = lab.run(&["pause-at", "queue", "Second"]);
     assert_eq!(code, 2);
@@ -596,7 +623,10 @@ fn pause_at_keeps_the_item_id_of_an_id_a_title_or_a_title_start() {
     );
     let Told { code, .. } = lab.run(&["pause-at", "queue", "Nothing like it"]);
     assert_eq!(code, 2);
-    assert_eq!(here_of(&lab, "lane-app.json"), "second-item");
+    assert_eq!(
+        here_of(&lab, "lane-app.json"),
+        json!({"at": "second-item", "why": ""})
+    );
 }
 
 #[test]
@@ -612,7 +642,7 @@ fn pause_at_sets_and_clears_the_mark_and_refuses_an_unknown_lane() {
     );
     let marks: Value =
         serde_json::from_str(&fs::read_to_string(lab.state("lane-app.json")).unwrap()).unwrap();
-    assert_eq!(marks["pause-here"], "some-title");
+    assert_eq!(marks["pause-here"], json!({"at": "some-title", "why": ""}));
     assert!(
         lab.log().contains(
             "pause here set: the runner waits before \"Some title\", by you, on the board"
@@ -637,7 +667,7 @@ fn pause_at_sets_and_clears_the_mark_and_refuses_an_unknown_lane() {
     lab.run(&["resume", "bugs"]);
     let marks: Value =
         serde_json::from_str(&fs::read_to_string(lab.state("lane-bugs.json")).unwrap()).unwrap();
-    assert_eq!(marks["pause-here"], "next-one");
+    assert_eq!(marks["pause-here"], json!({"at": "next-one", "why": ""}));
     lab.put(
         "holds.json",
         r#"{"waiting": {"bugs": "reached your Pause here before \"Next one\""}}"#,
@@ -714,8 +744,8 @@ fn resume_adds_the_held_seconds_to_the_tools_flight() {
 #[test]
 fn a_wrong_word_count_says_the_usage_and_exits_2() {
     let lab = Lab::new("usage", &[]);
-    let Told { code, err, .. } = lab.run(&["pause", "bugs", "extra"]);
-    assert_eq!((code, err.as_str()), (2, "usage: prw-dev run pause [queue|bugs|testfix|tools|refactor|tests|groom|dig|docsweep|docsfull|doctor|errors]\n"));
+    let Told { code, err, .. } = lab.run(&["pause", "bugs", "usage", "extra"]);
+    assert_eq!((code, err.as_str()), (2, "usage: prw-dev run pause [all|queue|bugs|testfix|tools|refactor|tests|groom|dig|docsweep|docsfull|doctor|errors] [reason]\n"));
     assert_eq!(lab.run(&["pause-at"]).code, 2);
     assert_eq!(lab.run(&["status", "x"]).code, 2);
     assert_eq!(lab.run(&["pause", "nope"]).code, 2);
@@ -1274,7 +1304,7 @@ fn stop_is_stop_after_and_holds_every_runner() {
         assert_eq!(held, ["app", "bugs", "refactor", "tests", "tools"]);
         assert_eq!(
             lab.holds()["stopped"]["app"],
-            json!({"at": "2026-10-07T18:02:00", "why": ""})
+            json!({"at": "2026-10-07T18:02:00", "why": "", "by": "you"})
         );
         assert!(
             lab.log()
@@ -1774,4 +1804,56 @@ fn the_tray_leaves_a_running_watchdog() {
     look_at(&lab, 2);
     lab.run(&["revive-watchdog"]);
     assert_eq!(lab.calls(), Vec::<String>::new());
+}
+
+#[test]
+fn pause_pause_at_and_stop_after_keep_optional_reason() {
+    let lab = Lab::new("pause-reason", &[]);
+    let Told { code, .. } = lab.run(&["pause", "all", "usage"]);
+    assert_eq!(code, 0);
+    assert_eq!(
+        lab.holds()["paused"]["all"],
+        json!({"at": "2026-10-07T18:02:00", "why": "usage"})
+    );
+    assert!(lab.log().contains("usage"), "{}", lab.log());
+    let Told { code, .. } = lab.run(&["pause", "bugs"]);
+    assert_eq!(code, 0);
+    assert_eq!(
+        lab.holds()["paused"]["bugs"],
+        json!({"at": "2026-10-07T18:02:00", "why": ""})
+    );
+    queued(&lab, "bugs", "b1", "First bug");
+    let Told { code, .. } = lab.run(&["pause-at", "bugs", "b1", "waiting on CI"]);
+    assert_eq!(code, 0);
+    let lane: Value =
+        serde_json::from_str(&fs::read_to_string(lab.state("lane-bugs.json")).unwrap()).unwrap();
+    assert_eq!(
+        lane["pause-here"],
+        json!({"at": "b1", "why": "waiting on CI"})
+    );
+    assert!(lab.log().contains("waiting on CI"), "{}", lab.log());
+    assert_eq!(
+        prw_dev::cmds::lanemark::LaneMark::pause_here(&lab.t.join("state"), "bugs"),
+        "b1"
+    );
+    let Told { code, .. } = lab.run(&["stop-tools", "a restart on new code"]);
+    assert_eq!(code, 0);
+    assert_eq!(
+        lab.holds()["stopped"]["tools"],
+        json!({"at": "2026-10-07T18:02:00", "why": "a restart on new code", "by": "you"})
+    );
+    let holds = Holds::read(&lab.t.join("state"));
+    assert!(holds.stopped["tools"].by_you);
+    assert_eq!(
+        holds.held(false, "tools").words(),
+        "stopped by you: a restart on new code"
+    );
+    assert!(lab.log().contains("a restart on new code"), "{}", lab.log());
+    let Told { code, .. } = lab.run(&["stop-all", "after", "done for today"]);
+    assert_eq!(code, 0);
+    assert_eq!(
+        lab.holds()["stopped"]["app"],
+        json!({"at": "2026-10-07T18:02:00", "why": "done for today", "by": "you"})
+    );
+    assert!(lab.log().contains("done for today"), "{}", lab.log());
 }

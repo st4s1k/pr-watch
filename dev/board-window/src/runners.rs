@@ -5,6 +5,7 @@ use crate::gatewords::GateWords;
 use crate::icons::Icon;
 use crate::nosession::NoSession;
 use crate::parts::callout;
+use crate::pausewhy;
 use crate::read::{
     holds, lanes, runner as runner_of, runner_session, sessions, shares as shares_of,
     usage as usage_of,
@@ -73,7 +74,9 @@ pub fn actions(ui: &mut Ui, b: &mut Board) {
             Some((way, cmd)) if way == "Stop now" => {
                 confirm::ask(ui.ctx(), stop_now(b, cmd));
             }
-            Some((way, cmd)) => b.press(way, cmd),
+            Some((way, cmd)) => {
+                pausewhy::ask(ui.ctx(), pausewhy::Ask::new("Why stop after?", &way, cmd));
+            }
             None => {}
         }
     } else {
@@ -97,15 +100,10 @@ pub fn actions(ui: &mut Ui, b: &mut Board) {
             Kind::Plain,
             resume_calls(&b.read),
         );
-    } else {
-        Controls::action(
-            ui,
-            b,
-            Icon::Pause,
-            "Pause all",
-            "",
-            Kind::Plain,
-            cmd(&["pause"]),
+    } else if Controls::action(ui, b, Icon::Pause, "Pause all", "", Kind::Plain, vec![]) {
+        pausewhy::ask(
+            ui.ctx(),
+            pausewhy::Ask::new("Why pause all?", "Pause all", cmd(&["pause", "all"])),
         );
     }
 }
@@ -413,15 +411,14 @@ fn row_buttons(
             true,
             cmd(&["resume", lane]),
         );
-    } else {
-        Controls::quiet(
-            ui,
-            b,
-            Icon::Pause,
-            "Pause",
-            owner,
-            true,
-            cmd(&["pause", lane]),
+    } else if Controls::quiet(ui, b, Icon::Pause, "Pause", owner, true, vec![]) {
+        pausewhy::ask(
+            ui.ctx(),
+            pausewhy::Ask::new(
+                "Why pause?",
+                format!("Pause {owner}").trim(),
+                cmd(&["pause", lane]),
+            ),
         );
     }
     if Controls::quiet_why(ui, b, Icon::Session, "Session", owner, why, vec![]) {

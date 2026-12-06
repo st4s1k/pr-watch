@@ -38,7 +38,7 @@ How to build, commit, push and release: BUILDING.md's Rules for building.
 - Or an item the maintainer names to you.
 - Each item is a queued item. A request with no item gets one first, through `prw-dev run queue-add`.
 - Or a lane the maintainer hands to you ("work the bugs lane"). Then you are that lane's runner, by hand:
-  - At the start, run `./dev/board-window/target/release/prw-dev run pause <lane>`, so the dev board's runner does
+  - At the start, run `./dev/board-window/target/release/prw-dev run pause <lane> "worked by hand"`, so the dev board's runner does
     not build beside you. At the end, run `... run resume <lane>`. These commands (`pause`, `resume`, `say`), and
     `plan` and `queuedir` below, are the only writes to `~/.pr-watch-dev/state/` you make.
   - At each step, run `./dev/board-window/target/release/prw-dev run say <lane> --by agy "<step>"`. The steps: item started (its id and title), test red, built, checks green, pushed (the sha), parked (why).

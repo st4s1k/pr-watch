@@ -259,9 +259,9 @@ parks and the queue goes on. An unparked item (the tools runner too) resumes fro
   or waiting (by a rule, with its words: the usage gate, the health check, Bugs first, the Mac asleep, the login, a loop
   switched off). They live in `state/holds.json`, written under one lock by `Holds::set` in
   `board-window/src/control/holds.rs`; `held` in the same file answers "held, by whom, why" for the runners, the watchdog and the board;
-  `prw-dev run status` (Rust, `board-window/src/control/status.rs`) prints it per lane. "Pause here" is no hold: it is a line in the lane's queue (the lane's own
+  `prw-dev run status` (Rust, `board-window/src/control/status.rs`) prints it per lane. Each `paused` entry holds `{"at", "why"}`. Old bare timestamps still read with no reason. A hand `stopped` entry carries `"by": "you"` beside `at` and `why`. `pause`, `pause-at`, `stop`, `stop-all` and `stop-<runner>` take an optional trailing reason and log it to `queue.log`. "Pause here" is no hold: it is a line in the lane's queue (the lane's own
   mark, `lane-<id>.json`), and the runner that reaches it waits with the reason "reached your Pause here" until the
-  line is taken away (the ×) or Resume. The files of before (PAUSED, STOP, .off-…) are still read; `start` moves nothing. An old file goes when that hold is next set or cleared.
+  line is taken away (the ×) or Resume. "Pause here" in `lane-<id>.json` also stores `{"at", "why"}`, while old bare strings still read. The files of before (PAUSED, STOP, .off-…) are still read; `start` moves nothing. An old file goes when that hold is next set or cleared.
   Each job has a Pause of its own too (2026-11-12): `prw-dev run pause <id>` and `resume <id>` with the hold ids `groom`, `docsweep`, `docsfull`, `doctor`, `errors` (the errors triage), `finder`, `release` and `systems`. A job's Pause ends no session. Its next start waits, and a
   running session finishes. The top Pause holds every job. Under the top Pause, a Resume of one runner or job ends
   the top Pause. Every other runner and job is then paused on its own. The tests job (`suite`) keeps its one Pause and stays out of that rule.

@@ -71,12 +71,22 @@ impl Pauses<'_> {
             .collect()
     }
 
-    pub(crate) fn pause(&self, lane: &str) -> Told {
+    fn with_why(line: String, why: &str) -> String {
+        let why = why.trim();
+        if why.is_empty() {
+            line
+        } else {
+            format!("{line} · {why}")
+        }
+    }
+
+    pub(crate) fn pause(&self, lane: &str, why: &str) -> Told {
         let w = self.w;
         if let Some(no) = Self::unknown(lane) {
             return no;
         }
-        Holds::set_text(
+        let why = why.trim();
+        Holds::set(
             &w.dir(),
             Kind::Paused,
             &if lane.is_empty() {
@@ -84,15 +94,18 @@ impl Pauses<'_> {
             } else {
                 id_of(lane)
             },
-            &w.stamp(),
+            &json!({"at": w.stamp(), "why": why}),
         );
         if lane == "tests" {
-            return self.pause_tests();
+            return self.pause_tests(why);
         }
         if let Some(name) = Self::job_named(lane) {
-            w.say(&format!(
-                "paused {}, {name} starts no new session until Resume, one that runs finishes",
-                w.who()
+            w.say(&Self::with_why(
+                format!(
+                    "paused {}, {name} starts no new session until Resume, one that runs finishes",
+                    w.who()
+                ),
+                why,
             ));
             return lines(&[format!("{name} paused")]);
         }
@@ -100,27 +113,36 @@ impl Pauses<'_> {
             (w.end)(pid);
         }
         if lane.is_empty() {
-            w.say(&format!(
-                "paused {}: the sessions stop now and go on at Resume",
-                w.who()
+            w.say(&Self::with_why(
+                format!(
+                    "paused {}: the sessions stop now and go on at Resume",
+                    w.who()
+                ),
+                why,
             ));
             lines(&["paused".into()])
         } else {
-            w.say(&format!(
-                "{}paused {}: {}'s session stops now and goes on at Resume",
-                tag_of(lane),
-                w.who(),
-                Self::runner_of(lane)
+            w.say(&Self::with_why(
+                format!(
+                    "{}paused {}: {}'s session stops now and goes on at Resume",
+                    tag_of(lane),
+                    w.who(),
+                    Self::runner_of(lane)
+                ),
+                why,
             ));
             lines(&[format!("{} paused", Self::runner_of(lane))])
         }
     }
 
-    fn pause_tests(&self) -> Told {
+    fn pause_tests(&self, why: &str) -> Told {
         let w = self.w;
-        w.say(&format!(
-            "tests: paused {}: the suite running now ends; at Resume the newest release is tested",
-            w.who()
+        w.say(&Self::with_why(
+            format!(
+                "tests: paused {}: the suite running now ends; at Resume the newest release is tested",
+                w.who()
+            ),
+            why,
         ));
         let running = serde_json::from_str::<Value>(&w.read("tests-job.json"))
             .ok()
@@ -140,7 +162,7 @@ impl Pauses<'_> {
         let paused = Holds::read(&self.w.dir()).paused;
         TOOLS_HOLDS
             .iter()
-            .filter_map(|n| iso(paused.get(*n)?))
+            .filter_map(|n| iso(&paused.get(*n)?.at))
             .min()
     }
 
@@ -202,10 +224,10 @@ impl Pauses<'_> {
         }
         let state = w.dir();
         let since = self.held_start();
-        let under_top =
-            !lane.is_empty() && lane != "tests" && Holds::read(&state).paused.contains_key(ALL);
-        if under_top {
-            self.pause_others(lane);
+        let top_why = Holds::read(&state).paused.get(ALL).map(|p| p.why.clone());
+        let under_top = !lane.is_empty() && lane != "tests" && top_why.is_some();
+        if let Some(why) = top_why.filter(|_| under_top) {
+            self.pause_others(lane, &why);
         }
         let key = if lane.is_empty() {
             ALL.to_string()
@@ -289,7 +311,7 @@ impl Pauses<'_> {
         }
     }
 
-    fn pause_others(&self, lane: &str) {
+    fn pause_others(&self, lane: &str, why: &str) {
         let w = self.w;
         let paused = Holds::read(&w.dir()).paused;
         for l in RUNNER_PAUSES
@@ -298,29 +320,40 @@ impl Pauses<'_> {
             .chain(Self::job_ids())
             .filter(|l| *l != lane && !paused.contains_key(&id_of(l)))
         {
-            Holds::set_text(&w.dir(), Kind::Paused, &id_of(l), &w.stamp());
+            Holds::set(
+                &w.dir(),
+                Kind::Paused,
+                &id_of(l),
+                &json!({"at": w.stamp(), "why": why}),
+            );
         }
     }
 
     fn clear_here(&self, lane: &str) {
-        self.mark_here(lane, "");
+        self.mark_here(lane, "", "");
         self.w.remove(&format!("PAUSE-AT-{lane}"));
     }
 
-    fn mark_here(&self, lane: &str, title: &str) {
+    fn mark_here(&self, lane: &str, title: &str, why: &str) {
         let w = self.w;
+        let value = if title.is_empty() {
+            Value::String(String::new())
+        } else {
+            json!({"at": title, "why": why.trim()})
+        };
         let _ = update_record(&w.state(&LaneMark::file_name(&w.dir(), lane)), |marks| {
-            marks.insert("pause-here".into(), Value::String(title.into()));
+            marks.insert("pause-here".into(), value);
         });
     }
 
-    pub(crate) fn at(&self, lane: &str, title: &str) -> Told {
+    pub(crate) fn at(&self, lane: &str, title: &str, why: &str) -> Told {
         if !RUNNER_PAUSES.contains(&lane) {
             return refused(format!(
                 "no runner {lane}: queue, bugs, testfix, tools or refactor"
             ));
         }
         let asked = title.trim();
+        let why = why.trim();
         let title = if asked.is_empty() {
             self.clear_here(lane);
             String::new()
@@ -333,7 +366,7 @@ impl Pauses<'_> {
                 Ok(hit) => hit,
                 Err(why) => return why,
             };
-            self.mark_here(lane, &hit.name);
+            self.mark_here(lane, &hit.name, why);
             hit.title
         };
         let who = Self::runner_of(lane);
@@ -342,8 +375,12 @@ impl Pauses<'_> {
         } else {
             format!("pause here set: {who} waits before \"{title}\"")
         };
-        self.w
-            .say(&format!("{}{did}, {}", tag_of(lane), self.w.who()));
+        let line = format!("{}{did}, {}", tag_of(lane), self.w.who());
+        self.w.say(&if title.is_empty() {
+            line
+        } else {
+            Self::with_why(line, why)
+        });
         lines(&[if title.is_empty() {
             format!("{who}: no pause here")
         } else {

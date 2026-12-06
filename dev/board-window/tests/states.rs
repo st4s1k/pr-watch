@@ -252,7 +252,13 @@ fn the_header_runs_its_calls() {
         wait_for(&mut h, &rec, n);
         rec.calls()
     };
-    assert_eq!(press(read(), "Pause all", 1), ["pause"]);
+    let rec = Recorder::new();
+    let mut h = running(read(), &rec, WIDE);
+    click(&mut h, "Pause all", 0);
+    h.get_by_label("usage").click();
+    settle(&mut h);
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(rec.calls(), ["pause all usage"]);
 
     let mut r = read();
     set_top_pause(&mut r, "09:00");
@@ -292,14 +298,16 @@ fn a_press_shows_its_time() {
     let before = minute();
     let mut h = running(read(), &rec, WIDE);
     click(&mut h, "Pause", 2);
+    h.get_by_label("usage").click();
+    settle(&mut h);
     wait_for(&mut h, &rec, 1);
     let after = minute();
-    assert_eq!(rec.calls(), ["pause testfix"]);
+    assert_eq!(rec.calls(), ["pause testfix usage"]);
     let words = row(&h, "Tests").words;
     assert!(
         [before, after]
             .iter()
-            .any(|t| words == format!("Paused by you · {t}")),
+            .any(|t| words == format!("Paused by you · {t} · usage")),
         "the row reads {words}"
     );
 }
@@ -374,4 +382,20 @@ fn a_rows_resume_under_the_top_pause_shows_the_others_paused_on_their_own() {
     says(&h, "App bugs", "Waits for room until 17:35", TEXT2);
     says(&h, "Tests", "Paused by you · 09:00", AMBER);
     says(&h, "Tools", "Paused by you · 08:15", AMBER);
+}
+
+#[test]
+fn pause_and_stop_reasons_show_on_runner_card() {
+    let mut r = read();
+    set_lane_pauses(&mut r, &[("queue", "09:00"), ("bugs", "09:00")]);
+    common::hold(&mut r, |h| {
+        h.lane_why.insert("queue".into(), "usage".into());
+        h.stops.insert("tools".into(), "usage".into());
+        h.stop_by_you.push("tools".into());
+    });
+    common::runner(&mut r, "tools", |x| x.running = false);
+    let h = rows(r, WIDE);
+    says(&h, "App features", "Paused by you · 09:00 · usage", AMBER);
+    says(&h, "App bugs", "Paused by you · 09:00", AMBER);
+    says(&h, "Tools", "Not running · usage", AMBER);
 }

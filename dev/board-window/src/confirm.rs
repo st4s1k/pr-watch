@@ -58,6 +58,7 @@ pub fn show(ui: &mut Ui, b: &mut Board) {
 }
 
 pub fn show_ctx(ctx: &egui::Context, b: &mut Board) {
+    crate::pausewhy::show_ctx(ctx, b);
     if !b.read.is_null() && take_stop_now(ctx) {
         ask(
             ctx,

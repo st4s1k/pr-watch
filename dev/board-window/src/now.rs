@@ -59,39 +59,67 @@ impl Press {
                     *done = json!({"Ok": []});
                 }
             }
-            "pause" if args.len() == 1 => Self::hold(read, |h| {
+            "pause" if args.len() == 1 || lane == "all" => Self::hold(read, |h| {
+                let why = if lane == "all" { word(2) } else { "" };
                 h.pause = Some(Pause {
                     by: By::You,
                     since: Ok(now_hm()),
                     waiting_for: vec![],
+                    why: why.to_string(),
                 });
             }),
             "resume" if args.len() == 1 => Self::hold(read, |h| h.pause = None),
             "pause" if LANES.contains(&lane) => Self::hold(read, |h| {
                 h.lanes.insert(lane.to_string(), Ok(now_hm()));
+                let why = word(2);
+                if why.is_empty() {
+                    h.lane_why.remove(lane);
+                } else {
+                    h.lane_why.insert(lane.to_string(), why.to_string());
+                }
             }),
             "resume" if LANES.contains(&lane) => Self::hold(read, |h| {
-                if let Some(since) = h
+                if let Some((since, why)) = h
                     .pause
                     .as_ref()
                     .filter(|p| p.by == By::You)
-                    .map(|p| p.since.clone())
+                    .map(|p| (p.since.clone(), p.why.clone()))
                 {
                     h.pause = None;
                     for other in LANES.iter().filter(|l| **l != lane) {
+                        let added = !h.lanes.contains_key(*other);
                         h.lanes
                             .entry(other.to_string())
                             .or_insert_with(|| since.clone());
+                        if added && !why.is_empty() {
+                            h.lane_why.insert(other.to_string(), why.clone());
+                        }
                     }
                 }
                 h.lanes.remove(lane);
+                h.lane_why.remove(lane);
             }),
-            "pause-at" if LANES.contains(&lane) => Self::hold(read, |h| match args.get(2) {
-                Some(title) => {
+            "pause-at" if LANES.contains(&lane) => Self::hold(read, |h| {
+                if let Some(title) = args.get(2) {
                     h.here.insert(lane.to_string(), title.clone());
-                }
-                None => {
+                    let why = word(3);
+                    if why.is_empty() {
+                        h.here_why.remove(lane);
+                    } else {
+                        h.here_why.insert(lane.to_string(), why.to_string());
+                    }
+                } else {
                     h.here.remove(lane);
+                    h.here_why.remove(lane);
+                }
+            }),
+            "stop-all" if lane == "after" => Self::hold(read, |h| {
+                let why = word(2);
+                for l in LANES {
+                    h.stops.insert(l.to_string(), why.to_string());
+                    if !h.stop_by_you.iter().any(|k| k == l) {
+                        h.stop_by_you.push(l.to_string());
+                    }
                 }
             }),
             "priority" if LANES.contains(&lane) => {

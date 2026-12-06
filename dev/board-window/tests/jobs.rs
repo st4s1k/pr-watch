@@ -220,15 +220,15 @@ fn a_paused_job_says_so_and_waits_for_resume() {
             job.name
         );
     }
-    for (job, name, n) in [
-        ("Groom", "Pause job", 1),
-        ("Errors triage", "Resume job", 2),
-    ] {
-        button_in_row(&h, job, name).click();
-        common::settle(&mut h);
-        common::wait_for(&mut h, &rec, n);
-    }
-    assert_eq!(rec.calls(), ["pause groom", "resume errors"]);
+    button_in_row(&h, "Groom", "Pause job").click();
+    common::settle(&mut h);
+    h.get_by_label("usage").click();
+    common::settle(&mut h);
+    common::wait_for(&mut h, &rec, 1);
+    button_in_row(&h, "Errors triage", "Resume job").click();
+    common::settle(&mut h);
+    common::wait_for(&mut h, &rec, 2);
+    assert_eq!(rec.calls(), ["pause groom usage", "resume errors"]);
 }
 
 #[test]

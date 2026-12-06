@@ -1,5 +1,6 @@
 use crate::controls::Controls;
 use crate::icons::Icon;
+use crate::pausewhy;
 use crate::reader::items::Priority;
 use crate::run::Cmd;
 use crate::tables::{PauseMark, Row, Table};
@@ -69,7 +70,20 @@ impl RowMenu {
                 "Pause here" if r.pause == PauseMark::Yours => (Icon::Close, "Unpause"),
                 _ => (icon, orig),
             };
-            Controls::row_action(ui, b, icon, words, &r.title, act(orig, r));
+            if words == "Pause here" {
+                if Controls::row_action(ui, b, icon, words, &r.title, vec![]) {
+                    pausewhy::ask(
+                        ui.ctx(),
+                        pausewhy::Ask::new(
+                            "Why pause here?",
+                            format!("{words} {}", r.title).trim(),
+                            act(orig, r),
+                        ),
+                    );
+                }
+            } else {
+                Controls::row_action(ui, b, icon, words, &r.title, act(orig, r));
+            }
         }
     }
 

@@ -1043,6 +1043,8 @@ fn pause_here_and_clear_show_at_once_and_a_failed_one_comes_back() {
     let mut h = running(read.clone(), &rec, WIDE);
     common::right_click(&mut h, &row);
     click(&mut h, "Pause here", 0);
+    h.get_by_label("usage").click();
+    settle(&mut h);
     assert!(
         common::holds_of(&h.state().read).here.contains_key("queue"),
         "the mark shows before the answer"
@@ -1062,6 +1064,8 @@ fn pause_here_and_clear_show_at_once_and_a_failed_one_comes_back() {
     fold(&mut h, "Notifications");
     common::right_click(&mut h, &row);
     click(&mut h, "Pause here", 0);
+    h.get_by_label("usage").click();
+    settle(&mut h);
     wait_for(&mut h, &rec, 1);
     assert!(
         !common::holds_of(&h.state().read).here.contains_key("queue"),

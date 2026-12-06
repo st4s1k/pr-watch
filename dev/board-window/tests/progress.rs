@@ -288,6 +288,36 @@ fn the_watchdog_off_is_a_stuck_row_for_the_error_watch_only_while_the_runner_run
 }
 
 #[test]
+fn the_watchdog_off_skips_a_brief_planned_restart_on_new_code() {
+    let rows = |line: &str| {
+        let case = Case::new("room").with_ps(|l| !l.contains("prw-dev run watch"));
+        let log = case.path().join("state/queue.log");
+        let existing = fs::read_to_string(&log).unwrap_or_default();
+        fs::write(&log, format!("{existing}{line}\n")).unwrap();
+        let out = case.run(&["--json", "--peek"]);
+        let d: serde_json::Value = serde_json::from_slice(&out.stdout).expect("JSON");
+        d["stuck"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r["key"].as_str().unwrap().to_string())
+            .collect::<Vec<_>>()
+    };
+    assert!(
+        !rows("2026-10-31 14:19 watchdog: its code changed: it starts again on the new files")
+            .iter()
+            .any(|k| k == "watchdog-off"),
+        "brief planned restart"
+    );
+    assert!(
+        rows("2026-10-31 14:15 watchdog: its code changed: it starts again on the new files")
+            .iter()
+            .any(|k| k == "watchdog-off"),
+        "still down after grace window"
+    );
+}
+
+#[test]
 fn the_tools_item_spent_is_its_session_s_cost_and_all_of_its_cost_in_its_check_with_no_session() {
     let spent = |stage: &str| {
         let case = Case::new("room");

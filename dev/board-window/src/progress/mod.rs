@@ -206,7 +206,7 @@ impl Progress {
     fn stuck(&self) -> Value {
         let r = &self.board;
         let mut rows = r["stuck"].as_array().cloned().unwrap_or_default();
-        let off = matches!(read::watchdog(r).running, Ok(false));
+        let off = matches!(read::watchdog(r).running, Ok(false)) && !self.more.watchdog_restarting;
         if off && read::runner(r, "queue").is_ok_and(|x| x.running) && read::holds(r).stop.is_none()
         {
             rows.push(json!({"key": "watchdog-off", "tone": "warning", "what": "the watchdog is not running", "since": ""}));

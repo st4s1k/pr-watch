@@ -59,7 +59,7 @@ impl ChatRoutes {
                     .and_then(|since| since.parse().ok())
                     .unwrap_or(0);
                 let id = ask.get("id").map_or("", String::as_str);
-                let view = View::of(&shared.state_dir, conn);
+                let view = View::of(&shared.state_dir, conn, shared.parts.board());
                 let (code, mut body) = view.read(id, since, clock::now());
                 let carded = Chat::get(conn, id)
                     .filter(|chat| chat.args["key"].is_string() || chat.args["pr"].is_string());
@@ -263,7 +263,10 @@ impl ChatRoutes {
                     .map(str::trim)
                     .filter(|key| !key.is_empty())
                     .collect();
-                (200, View::of(&shared.state_dir, conn).ticket_chats(&wanted))
+                (
+                    200,
+                    View::of(&shared.state_dir, conn, shared.parts.board()).ticket_chats(&wanted),
+                )
             })
             .await
     }

@@ -31,7 +31,7 @@ pub struct DraftWords<'a> {
     pub board: &'a dyn TicketBoard,
 }
 
-impl<'a> DraftWords<'a> {
+impl DraftWords<'_> {
     fn kept_as_given(value: &str) -> bool {
         let id_and_name = value
             .strip_suffix(')')

@@ -5,8 +5,6 @@ use prw_core::branches::Branches;
 use prw_core::claudelink::ClaudeLink;
 use prw_core::clocks::Clock;
 use prw_core::git::Git;
-use prw_core::jira::Fail;
-use prw_core::jirarest::JiraRest;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
@@ -33,7 +31,6 @@ pub trait ServeParts: Send + Sync {
     fn claude(&self) -> &dyn ClaudeLink;
     fn notifier(&self) -> &dyn Notifier;
     fn board(&self) -> &dyn TicketBoard;
-    fn jira(&self) -> Result<Box<dyn JiraRest>, Fail>;
     fn watcher_clock(&self) -> Arc<dyn Clock>;
     fn watcher_notifier(&self) -> Arc<dyn Notifier>;
     fn watcher_account(&self) -> Option<Arc<dyn Account>>;

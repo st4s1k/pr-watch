@@ -124,13 +124,6 @@ impl<'a> Mentions<'a> {
     }
 }
 
-pub fn mentions(body: &Value, account: &str) -> bool {
-    (body["type"] == "mention" && body["attrs"]["id"] == account)
-        || body["content"]
-            .as_array()
-            .is_some_and(|parts| parts.iter().any(|part| mentions(part, account)))
-}
-
 #[cfg(test)]
 #[path = "tests/mention.rs"]
 mod tests;

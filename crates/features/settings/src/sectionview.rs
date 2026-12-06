@@ -1,8 +1,8 @@
 use prw_core::cli::models::Models;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
-use prw_core::jira::Jira;
 use prw_core::statedir::StateDir;
+use prw_core::ticketboard::TicketBoard;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
@@ -39,8 +39,8 @@ impl<'a> SectionView<'a> {
         Self { state_dir }
     }
 
-    pub fn answer(&self) -> Value {
-        self.answer_with(Jira::signed_in(self.state_dir), &[])
+    pub fn answer(&self, board: &dyn TicketBoard) -> Value {
+        self.answer_with(board.signed_in(), &[])
     }
 
     pub fn answer_with(&self, jira: bool, statuses: &[String]) -> Value {

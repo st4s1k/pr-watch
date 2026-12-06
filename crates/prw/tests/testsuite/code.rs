@@ -3040,7 +3040,13 @@ mod no_adapter_finds {
     use std::path::{Path, PathBuf};
     use std::process::Command;
 
-    const FINDS: [&str; 4] = ["GhCli::find", "Github::find", "GitCli::find", "Jira::open"];
+    const FINDS: [&str; 5] = [
+        "GhCli::find",
+        "Github::find",
+        "GitCli::find",
+        "RestBoard::new",
+        "RestBoard::with",
+    ];
 
     fn root() -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -3075,7 +3081,11 @@ mod no_adapter_finds {
         assert_eq!(hits("let gh = GhCli::find()?;"), ["GhCli::find"]);
         assert_eq!(hits("let gh = Github::find()?;"), ["Github::find"]);
         assert_eq!(hits("let git = GitCli::find()?;"), ["GitCli::find"]);
-        assert_eq!(hits("let jira = Jira::open(dir)?;"), ["Jira::open"]);
+        assert_eq!(hits("let board = RestBoard::new(dir);"), ["RestBoard::new"]);
+        assert_eq!(
+            hits("let board = RestBoard::with(site, email, token);"),
+            ["RestBoard::with"]
+        );
         assert_eq!(hits("let gh = parts.reads();"), Vec::<&str>::new());
     }
 
@@ -3420,6 +3430,79 @@ pub fn point(number: u32) {}
         assert!(
             found.is_empty(),
             "bare PR number types or (repo, number) pairs remain: {found:?}"
+        );
+    }
+}
+
+mod jira_board_layer {
+    use super::code_shape::sources;
+
+    const FORBIDDEN: [&str; 11] = [
+        "Jira::",
+        "jira::saved",
+        "jira::save(",
+        "jira::credentials_file",
+        "JiraRest",
+        "prw_jira::Tracker",
+        "JiraTracker",
+        "RestBoard::",
+        "/rest/api/",
+        "/rest/agile/",
+        "/si/jira.issueviews",
+    ];
+
+    fn hits(path: &str, text: &str) -> Vec<String> {
+        let mut found = Vec::new();
+        for (line_no, line) in text.lines().enumerate() {
+            let trimmed = line.trim_start();
+            if trimmed.starts_with("//") {
+                continue;
+            }
+            for needle in FORBIDDEN {
+                if needle == "RestBoard::" && path == "crates/prw/src/adapters.rs" {
+                    continue;
+                }
+                if line.contains(needle) {
+                    found.push(format!("{path}:{}: {needle}", line_no + 1));
+                }
+            }
+        }
+        found
+    }
+
+    #[test]
+    fn a_planted_jira_leak_is_found() {
+        let sample = "\
+let _ = Jira::signed_in(dir);
+let _ = jira::saved();
+let _ = jira::save(email, token);
+let _ = jira::credentials_file();
+fn f(x: &dyn JiraRest, y: &dyn prw_jira::Tracker, z: JiraTracker) {}
+let _ = RestBoard::new(dir);
+const A: &str = \"/rest/api/3/myself\";
+const B: &str = \"/rest/agile/1.0/board\";
+const C: &str = \"/si/jira.issueviews:issue-xml\";
+";
+        let found = hits("sample.rs", sample);
+        assert_eq!(found.len(), FORBIDDEN.len(), "{found:?}");
+        let allowed_rest = hits("crates/prw/src/adapters.rs", "let _ = RestBoard::new(dir);");
+        assert!(allowed_rest.is_empty(), "{allowed_rest:?}");
+        let blocked_jira = hits("crates/prw/src/adapters.rs", "let _ = Jira::open(dir);");
+        assert!(!blocked_jira.is_empty(), "{blocked_jira:?}");
+    }
+
+    #[test]
+    fn no_code_outside_core_jira_bypasses_ticket_board() {
+        let mut found = Vec::new();
+        for (_crate_name, path, text) in sources() {
+            if path == "crates/core/src/jira.rs" || path.starts_with("crates/core/src/jira/") {
+                continue;
+            }
+            found.extend(hits(&path, &text));
+        }
+        assert!(
+            found.is_empty(),
+            "code outside core/src/jira bypasses TicketBoard: {found:?}"
         );
     }
 }

@@ -1,5 +1,6 @@
 use super::SectionView;
 use prw_core::statedir::StateDir;
+use prw_core::ticketboard::MockTicketBoard;
 use serde_json::{json, Value};
 use std::fs;
 
@@ -10,7 +11,9 @@ fn answer(name: &str, config: &Value) -> Value {
     fs::create_dir_all(&folder).unwrap();
     let state_dir = StateDir::new(folder);
     fs::write(state_dir.config(), config.to_string()).unwrap();
-    SectionView::of(&state_dir).answer()
+    let mut board = MockTicketBoard::new();
+    board.expect_signed_in().returning(|| false);
+    SectionView::of(&state_dir).answer(&board)
 }
 
 fn setting(all: &Value, section: &str, name: &str) -> Value {

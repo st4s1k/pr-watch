@@ -19,6 +19,7 @@ use prw_core::laststatus::LastStatus;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
+use prw_core::ticketboard::TicketBoard;
 use prw_loop::Timing;
 use prw_settings::fields;
 use prw_settings::file::ConfigFile;
@@ -93,14 +94,15 @@ impl CardRoutes {
                     }
                 }
             }
-            let asked = Self::asked(&state_dir, &conn, &band);
+            let board = app.shared.parts.board();
+            let asked = Self::asked(&state_dir, &conn, &band, board);
             MineGroups::stops(&mut band, &asked);
             band["groups"] = Self::groups(&band, &asked);
             Ok(json!({
                 "band": band,
                 "cover": prw_cards::cover::Cover::of(&answer, now),
                 "watched": prw_cards::watched::Watched::of(&answer),
-                "jiraSignedIn": prw_core::jira::Jira::signed_in(&state_dir),
+                "jiraSignedIn": board.signed_in(),
             }))
         });
         Self::answered(read)
@@ -111,14 +113,19 @@ impl CardRoutes {
         MineGroups::of(cards, asked)
     }
 
-    fn asked(state_dir: &StateDir, conn: &Connection, band: &Value) -> Value {
+    fn asked(
+        state_dir: &StateDir,
+        conn: &Connection,
+        band: &Value,
+        board: &dyn TicketBoard,
+    ) -> Value {
         let cards = band["cards"].as_array().map_or(&[][..], Vec::as_slice);
         let tickets: Vec<&str> = cards
             .iter()
             .filter_map(|card| card["ticket"].as_str())
             .filter(|ticket| !ticket.is_empty())
             .collect();
-        prw_tickets::Tab::groups_of(state_dir, conn, &tickets)
+        prw_tickets::Tab::groups_of(state_dir, conn, board, &tickets)
     }
 
     async fn reviews(State(app): State<App>) -> Response {

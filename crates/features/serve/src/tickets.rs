@@ -154,7 +154,8 @@ impl TicketRoutes {
         }
         match shared.reader() {
             Ok(conn) => {
-                let mut answer = prw_tickets::Tab::answer(&shared.state_dir, &conn);
+                let mut answer =
+                    prw_tickets::Tab::answer(&shared.state_dir, &conn, shared.parts.board());
                 answer["checking"] = json!(Power::of(&shared.state_dir).checking(clock::now()));
                 answer
             }
@@ -185,7 +186,12 @@ impl TicketRoutes {
                         .collect();
                     (
                         200,
-                        prw_tickets::Tab::groups_of(&shared.state_dir, &conn, &asked),
+                        prw_tickets::Tab::groups_of(
+                            &shared.state_dir,
+                            &conn,
+                            shared.parts.board(),
+                            &asked,
+                        ),
                     )
                 }
                 Err(why) => (500, json!({"ok": false, "message": why.to_string()})),

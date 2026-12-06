@@ -648,7 +648,7 @@ fn agy_args_pass_the_model_whole_and_its_effort_apart() {
             &listed,
             &GEMINI_API,
             "",
-        )[8..]
+        )[10..]
             .join(" ")
     };
     assert_eq!(
@@ -667,7 +667,7 @@ fn agy_args_pass_the_model_whole_and_its_effort_apart() {
             &bare,
             &GEMINI_API,
             "",
-        )[8..]
+        )[10..]
             .join(" "),
         "--model gemini-4-hydrogen",
         "the list gives it no efforts: no --effort"
@@ -686,6 +686,8 @@ fn agy_args_pick_the_gemini_api_provider_for_the_call_alone() {
         "-p",
         "Do it.",
         "--dangerously-skip-permissions",
+        "--mode",
+        "auto",
         "--disable-slash-commands",
         "--output-format",
         "stream-json",
@@ -731,6 +733,8 @@ fn only_the_gemini_api_step_gets_settings_and_the_sign_in_steps_carry_none() {
         "-p",
         "Do it.",
         "--dangerously-skip-permissions",
+        "--mode",
+        "auto",
         "--disable-slash-commands",
         "--output-format",
         "stream-json",
@@ -767,7 +771,7 @@ fn an_orchestrator_cell_passes_its_model_planner_and_executor_and_no_effort() {
     };
     let neon = at("gemini-pro-orchestrator-neon", "high", &GEMINI_SUB);
     assert_eq!(
-        neon[6..],
+        neon[8..],
         words(&[
             "--settings",
             r#"{"orchestrator":{"executor":"Gemini 4 Hydrogen (High)","planner":"Gemini 4 Neon (High)"}}"#,
@@ -1610,7 +1614,7 @@ fn a_refusal_names_its_wait() {
             &listed,
             &GEMINI_API,
             "",
-        )[9..]
+        )[11..]
             .join(" ")
     };
     for (effort, level) in [
@@ -2995,6 +2999,8 @@ fn agy_stage_args_match_trait() {
         "--conversation",
         "conv-9",
         "--dangerously-skip-permissions",
+        "--mode",
+        "auto",
         "--disable-slash-commands",
         "--output-format",
         "stream-json",

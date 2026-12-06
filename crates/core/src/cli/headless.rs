@@ -57,6 +57,8 @@ impl Headless {
         args.extend(
             [
                 "--dangerously-skip-permissions",
+                "--mode",
+                "auto",
                 "--disable-slash-commands",
                 "--output-format",
                 "stream-json",

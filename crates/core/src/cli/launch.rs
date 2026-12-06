@@ -92,7 +92,11 @@ impl Launch {
         {
             command.extend(["--add-dir".into(), dir.display().to_string()]);
         }
-        command.push("--dangerously-skip-permissions".into());
+        command.extend([
+            "--dangerously-skip-permissions".into(),
+            "--mode".into(),
+            "auto".into(),
+        ]);
         if self.settings.as_object().is_some_and(|map| !map.is_empty()) {
             command.extend(["--settings".into(), self.settings.to_string()]);
         }

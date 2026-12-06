@@ -369,3 +369,57 @@ fn the_chip_counts_its_age_on_with_the_clock_and_reads_nothing_new() {
     harness.get_by_label_contains("24 s ago");
     assert_eq!(asked.lock().unwrap().panel_reads, reads);
 }
+
+#[test]
+fn top_bar_tooltips_stay_outside_middle_pane_headers_when_detail_is_closed() {
+    let (mut harness, _) = open("tooltip-headers.json", WORLD);
+    harness
+        .state_mut()
+        .close_pane(prw_window::pane::Pane::Detail);
+    harness.state_mut().state.jira_signed_in = true;
+    harness.state_mut().state.update.answer = Some(prw_window::updateline::UpdateLine {
+        show: prw_window::updateline::Show::Button,
+        words: "v1.402.0 available".into(),
+        ..prw_window::updateline::UpdateLine::default()
+    });
+    let viewport = harness.ctx.viewport_rect();
+    for view in [
+        prw_window::mainview::MainView::MyPrs,
+        prw_window::mainview::MainView::Reviews,
+        prw_window::mainview::MainView::MyTickets,
+    ] {
+        harness.state_mut().set_view(view);
+        harness.run_steps(4);
+        let pane = harness
+            .state()
+            .pane_rect(view.pane())
+            .expect("middle pane open");
+        let header = egui::Rect::from_min_max(
+            pane.min,
+            egui::pos2(pane.max.x, pane.min.y + prw_ui::theme::HEAD_ROW),
+        );
+        for (role, label, tip_text) in [
+            (Role::ComboBox, "Every", "How often PR Watch checks GitHub"),
+            (Role::Button, "Update", "v1.402.0 available"),
+            (Role::Button, "Ask", "Ask: a clean chat"),
+        ] {
+            button(&harness, "Check now", false).hover();
+            harness.run_steps(3);
+            harness.get_by_role_and_label(role, label).hover();
+            harness.run_steps(6);
+            let tip = harness
+                .query_all_by_label(tip_text)
+                .next()
+                .unwrap_or_else(|| panic!("{view:?}: missing tooltip for {label}"))
+                .rect();
+            assert!(
+                viewport.contains_rect(tip),
+                "{view:?}: {label} tooltip ({tip:?}) must stay inside viewport ({viewport:?})"
+            );
+            assert!(
+                !tip.intersects(header),
+                "{view:?}: {label} tooltip ({tip:?}) overlaps header ({header:?})"
+            );
+        }
+    }
+}

@@ -29,14 +29,18 @@ impl SessionRowView<'_> {
         } else {
             Sense::hover()
         };
-        let (rect, response) = ui.allocate_exact_size(Vec2::new(width, theme::CARD_ROW), sense);
+        let line_h = ui
+            .text_style_height(&eframe::egui::TextStyle::Body)
+            .max(theme::ROW);
+        let height = (2.0 * line_h + 2.0 * theme::ROW_PAD).max(theme::CARD_ROW);
+        let (rect, response) = ui.allocate_exact_size(Vec2::new(width, height), sense);
         let role = if opens { Role::Button } else { Role::Label };
         response.widget_info(|| WidgetInfo::labeled(role, true, self.row.label()));
         if opens && response.hovered() {
             ui.painter().rect_filled(rect, theme::corner(), t.hover);
         }
-        let first = rect.top() + theme::ROW / 2.0;
-        let second = first + theme::ROW;
+        let first = rect.top() + theme::ROW_PAD + line_h / 2.0;
+        let second = first + line_h;
         let left = rect.left() + theme::PAD + theme::ICON_BOX + theme::SMALL_GAP;
         widgets::dot(
             ui,
@@ -55,14 +59,17 @@ impl SessionRowView<'_> {
             t.muted,
         );
         let strip = Rect::from_min_max(
-            Pos2::new(left, rect.top()),
-            Pos2::new(ran_left - theme::WIDE_GAP, rect.top() + theme::ROW),
+            Pos2::new(left, rect.top() + theme::ROW_PAD),
+            Pos2::new(
+                (ran_left - theme::WIDE_GAP).max(left),
+                rect.top() + theme::ROW_PAD + line_h,
+            ),
         );
         let (pressed, presses_left) = self.presses(ui, strip);
         let mut under = self.row.under_name();
         let state = under.next().unwrap_or_default();
         let rest = under.collect::<Vec<_>>().join(" · ");
-        let room = presses_left - theme::WIDE_GAP - left;
+        let room = (presses_left - theme::WIDE_GAP - left).max(0.0);
         let name = widgets::truncated(
             ui,
             &self.row.name,
@@ -80,7 +87,7 @@ impl SessionRowView<'_> {
                 state,
                 theme::regular(theme::SMALL),
                 t.muted,
-                presses_left - theme::WIDE_GAP - state_left,
+                (presses_left - theme::WIDE_GAP - state_left).max(0.0),
             );
             ui.painter().galley(
                 Pos2::new(state_left, first - state.size().y / 2.0),
@@ -113,7 +120,7 @@ impl SessionRowView<'_> {
         let response = if cut.is_empty() {
             response
         } else {
-            response.on_hover_text(cut.join("\n"))
+            widgets::tooltip(response, &cut.join("\n"))
         };
         Painted { response, pressed }
     }
@@ -137,7 +144,7 @@ impl SessionRowView<'_> {
                     Some(_) => widgets::stop_link(&mut child, &press.words),
                     None => widgets::link(&mut child, &press.words, false),
                 };
-                if response.on_hover_text(&press.tip).clicked() {
+                if widgets::tooltip(response, &press.tip).clicked() {
                     pressed = Some(n);
                 }
             }

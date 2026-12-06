@@ -225,8 +225,7 @@ impl UpdateSpot<'_> {
                 t.on_chrome_muted,
             );
         }
-        response
-            .on_hover_text(said)
+        prw_ui::widgets::tooltip(response, &said)
             .on_hover_cursor(egui::CursorIcon::PointingHand)
             .clicked()
     }

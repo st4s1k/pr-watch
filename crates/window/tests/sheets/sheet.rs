@@ -1,22 +1,12 @@
 use crate::painted::{Draw, Painted};
 use crate::picture::{Cell, Picture};
-use eframe::egui::{self, RichText, Ui};
+use eframe::egui::{RichText, Ui};
 use image::RgbaImage;
 use prw_ui::kit::{Catalog, Fixture, StateEntry};
 use prw_ui::theme;
-use prw_window::ticketrow;
-
-const STATUSES: [(&str, &str); 5] = [
-    ("new", "To Do"),
-    ("prog", "In Progress"),
-    ("rev", "In Review"),
-    ("block", "Blocked"),
-    ("done", "Done"),
-];
 
 pub enum Source {
     Kit,
-    Drawn(fn(&mut Ui)),
 }
 
 pub struct Sheet {
@@ -26,41 +16,14 @@ pub struct Sheet {
 
 impl Sheet {
     pub fn all() -> Vec<Sheet> {
-        let mut all: Vec<Sheet> = Catalog::toolkit()
+        Catalog::toolkit()
             .parts()
             .iter()
             .map(|part| Sheet {
                 id: part.id(),
                 source: Source::Kit,
             })
-            .collect();
-        all.push(Sheet {
-            id: "status",
-            source: Source::Drawn(Self::statuses),
-        });
-        all
-    }
-
-    fn statuses(ui: &mut Ui) {
-        let t = theme::tokens(ui.ctx());
-        for (ground, name) in [
-            (t.bg, "bg"),
-            (t.panel, "panel"),
-            (t.selected, "selected"),
-            (t.hover, "hover"),
-        ] {
-            egui::Frame::NONE
-                .fill(ground)
-                .inner_margin(theme::SMALL_MARGIN)
-                .show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.label(RichText::new(name).color(t.faint));
-                        for (kind, words) in STATUSES {
-                            ui.label(RichText::new(words).color(ticketrow::status_ink(kind, t)));
-                        }
-                    });
-                });
-        }
+            .collect()
     }
 
     fn kit(id: &'static str, ui: &mut Ui, catalog: &Catalog, fixture: &mut Fixture) {
@@ -90,7 +53,6 @@ impl Sheet {
                     Self::kit(id, ui, &catalog, &mut fixture);
                 }))
             }
-            Source::Drawn(draw) => Draw(Box::new(draw)),
         };
         painted
             .cell(render, draw)

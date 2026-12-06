@@ -107,7 +107,7 @@ pub fn callout(ui: &mut Ui, tone: Tone, icon: Image<'_>, title: &str, detail: &s
     let t = theme::tokens(ui.ctx());
     let colour = tone.colour_in(t);
     ui.horizontal(|ui| {
-        ui.add(icon);
+        ui.add(icon.tint(colour));
         ui.add(Label::new(RichText::new(title).font(semibold(BODY)).color(colour)).extend());
         if !detail.is_empty() {
             cut(ui, detail, regular(BODY), t.muted);

@@ -141,6 +141,17 @@ pub fn sheet(ui: &mut Ui, b: &mut Board) {
         part(ui, b, "row_action", NORMAL, |ui, b, _, id| {
             Controls::row_action(ui, b, Icon::Park, "Park", id, vec![]);
         });
+        part(ui, b, "row_action_why", NORMAL, |ui, b, _, id| {
+            Controls::row_action_why(
+                ui,
+                b,
+                Icon::Restart,
+                "Let groom decide",
+                id,
+                Some("Groom already sets this"),
+                vec![],
+            );
+        });
         part(ui, b, "walk", NORMAL, |ui, _, _, _| {
             Controls::walk(ui, Icon::Left, "Yesterday", true);
         });

@@ -140,6 +140,7 @@ impl QueueCard {
                     warn: !x.picture.is_empty(),
                     building: x.building,
                     priority: x.priority,
+                    priority_by: x.priority_by.clone(),
                     lifter: x.lifted_by.clone(),
                     under: String::new(),
                     more: Self::queued(x),

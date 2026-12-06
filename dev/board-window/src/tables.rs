@@ -68,6 +68,7 @@ pub struct Row {
     pub link: Option<(String, String)>,
     pub building: bool,
     pub priority: Priority,
+    pub priority_by: Option<String>,
     pub lifter: Option<Lifter>,
     pub pause: PauseMark,
     pub flags: RowFlags,

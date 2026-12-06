@@ -97,6 +97,18 @@ impl Controls {
         owner: &str,
         cmd: Cmd,
     ) -> bool {
+        Self::row_action_why(ui, b, icon, words, owner, None, cmd)
+    }
+
+    pub fn row_action_why(
+        ui: &mut Ui,
+        b: &mut Board,
+        icon: Icon,
+        words: &str,
+        owner: &str,
+        why: Option<&str>,
+        cmd: Cmd,
+    ) -> bool {
         let button = egui::Button::image_and_text(
             icon.image(ICON, TEXT2),
             RichText::new(words).color(TEXT2),
@@ -105,10 +117,13 @@ impl Controls {
         .frame_when_inactive(false);
         let what = format!("{words} {owner}");
         let busy = b.busy(ui.ctx(), what.trim_end());
-        let mut res = ui.add_enabled(!busy, button);
+        let mut res = ui.add_enabled(why.is_none() && !busy, button);
         match Tips::tip(words, "") {
             "" => {}
             tip => res = res.on_hover_text(tip),
+        }
+        if let Some(why) = why.filter(|w| !w.is_empty()) {
+            res = res.on_disabled_hover_text(why);
         }
         crate::rowmenu::RowMenu::own_tip(&res);
         let pressed = res.clicked();

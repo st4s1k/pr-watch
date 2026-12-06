@@ -168,7 +168,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("docsweep", docsweep::ARGS, docsweep::HELP),
     ("split-decisions", splitdecisions::ARGS, splitdecisions::HELP),
     ("split-changelog", splitchangelog::ARGS, splitchangelog::HELP),
-    ("priority", crate::queue::priority::ARGS, "set an item's priority. A lane builds the highest first. Urgent passes the usage gate and only the maintainer sets it (the devboard).\nFrom a shell it never sets urgent and never changes a priority the maintainer set."),
+    ("priority", crate::queue::priority::ARGS, "set an item's priority. A lane builds the highest first. Urgent passes the usage gate and only the maintainer sets it (the devboard).\nFrom a shell it never sets urgent and never changes a priority the maintainer set. Use groom (the devboard) to hand a non-urgent level the maintainer set back to the groom."),
     ("priority-move", crate::queue::priority::MOVE_ARGS, "move a queued item before or after another one of its own priority, and keep that order (a drag on the devboard runs it).\nRefused across priorities."),
     ("part-built", "<N> <words>", "a fold's build says it finished part N: one line in the lane's log, \"part N of M built: <words>\" (M: the fold's part files).\nExit 1 when the lane builds no fold or N is out of range."),
     ("park", "<sha|-> <why> [title] [app|bugs|tests|tools]", "an item out of the queue: its file moves to ~/.pr-watch-dev/queue/parked/<lane>/ with the why, its build is kept at refs/parked/<slug>,\nand the queue goes on. The lane is the queue folder of the board's row."),

@@ -1,10 +1,12 @@
 use crate::controls::Controls;
 use crate::icons::Icon;
 use crate::pausewhy;
+use crate::queue::priority::Setter;
 use crate::reader::items::Priority;
 use crate::run::Cmd;
 use crate::tables::{PauseMark, Row, Table};
 use crate::theme::{AMBER, ICON_BOX, TEXT2, VIOLET};
+use crate::tips::Tips;
 use crate::Board;
 use eframe::egui::{self, vec2, Rect, Response, Ui};
 
@@ -98,6 +100,16 @@ impl RowMenu {
                 let words = level.label();
                 Controls::row_action(ui, b, mark, words, &r.title, act(words, r));
             }
+            ui.separator();
+            let words = "Let groom decide";
+            let why = if r.priority == Priority::Urgent {
+                Some(Tips::tip(words, "urgent"))
+            } else if !Setter::holds(r.priority_by.as_deref()) {
+                Some(Tips::tip(words, "groom"))
+            } else {
+                None
+            };
+            Controls::row_action_why(ui, b, Icon::Restart, words, &r.title, why, act(words, r));
         });
     }
 

@@ -6,7 +6,7 @@
 - [Git and GitHub](git-and-github.md) — origin is the private st4s1k copy since 2026-11-17, Claude may push; the company copy was deleted 2026-11-18; delete only on the word; GH_HOST for job repos; company repo settings out of reach
 - [Usage](usage.md) — week only, in %; gate read live; short sessions; API credit used up 2026-11-14; the last Fable reset was pressed 2026-11-12 17:59, none left, not everything on Fable; the maintainer's asks start at once
 - [Fable role](fable-role.md) — Fable plans, orchestrates, decides; never implements or researches
-- [Auto mode refusals](auto-mode-refusals.md) — what auto mode refuses here: Jira writes, an agent's push to main, ref deletes on origin, prw serve, forced reset, forced worktree removal, killing a lane's ship, a release cut
+- [Auto mode refusals](auto-mode-refusals.md) — what auto mode refuses here: Jira writes, an agent's push to main, ref deletes on origin, prw serve, forced reset, forced worktree removal, killing a lane's ship, a release cut, a picture yes in the maintainer's name
 - [Session names](session-names.md) — this chat is always pr-watch-dev; ticket board names sessions <title number>-<repo>; the live-session rule
 - [Reuse tested designs](reuse-tested-designs.md) — name the time-tested tool, our own tool or crate before designing; build our own only when none fits
 - [Least code, same features](least-code-same-features.md) — cut accidental complexity, never features; say what a proposal adds and deletes; a port lists old controls
@@ -32,3 +32,4 @@
 - [Outside advice](outside-advice.md) — shared posts and videos are ideas to check against our facts, not rules; decide myself
 - [Claude plan ends](claude-plan-ends.md) — Google plan is a trial of agy since 2026-12-04; Claude period ends 2026-12-22; build for both CLIs, no switch
 - [agy fallback hand-over](agy-fallback-handover.md) — gate whole since 2026-12-04; keep topics/handover-agy.md current; one agy command takes over when the Claude week ends
+- [acli analytics on](acli-analytics-on.md) — acli has no analytics switch; the maintainer left it on (2026-12-05), do not raise it again

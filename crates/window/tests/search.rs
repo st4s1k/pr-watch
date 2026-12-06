@@ -86,7 +86,7 @@ fn everything(jira_signed_in: bool) -> Findable {
 #[test]
 fn a_setting_is_found_by_a_word_of_its_label() {
     let findable = everything(false);
-    assert!(found(&findable, "cred", Scope::All).is_empty());
+    assert_eq!(found(&findable, "cred", Scope::All), []);
     for query in ["Claude", "CLAUDE", "Antigravity", "sign"] {
         assert_eq!(
             found(&findable, query, Scope::Settings),
@@ -96,6 +96,12 @@ fn a_setting_is_found_by_a_word_of_its_label() {
         let all = findable.find(query, Scope::Settings);
         assert_eq!(all[0].1, vec![&Found::Setting(Section::Claude)], "{query}");
     }
+    assert_eq!(
+        found(&findable, "short", Scope::Settings),
+        vec![(FoundKind::Settings, vec!["Shortcuts".to_string()])]
+    );
+    let short = findable.find("short", Scope::Settings);
+    assert_eq!(short[0].1, vec![&Found::Setting(Section::Shortcuts)]);
 }
 
 #[test]

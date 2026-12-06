@@ -703,7 +703,7 @@ fn keys_window(name: &str) -> Harness<'static, App> {
                 Box::new(served(world(), TICKETS_WORLD, REVIEWS_WORLD)),
             );
             app.focus_pane(Pane::Settings);
-            app.state.settings.section = Section::Keys;
+            app.state.settings.section = Section::Shortcuts;
             app
         });
     harness.run_steps(3);

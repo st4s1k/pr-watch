@@ -20,7 +20,7 @@ The setup checks what a DMG cannot hold, each with a button (**Install GitHub CL
 
 ### Its menus and keys
 
-The app is the new window (`prw window --app`): it has its own menu bar and keys, and **Settings › Keys** lists every action with
+The app is the new window (`prw window --app`): it has its own menu bar and keys, and **Settings › Shortcuts** lists every action with
 its key. Closing the window hides it and PR Watch goes on from the menu bar. **Quit** (⌘Q, the panel or the icon's menu) stops
 everything, and opening the app starts it again. If the app ends any other way, such as a crash, it opens again within a minute.
 

@@ -11,6 +11,7 @@ const STALE_MS = 15000     // a clear that did not happen must not make a later 
 
 export function register(on: On) {
   let off = true                          // not interactive, or PR Watch's: the tool does nothing
+  let ours = false                        // this mod registered /settle; a project's own /settle is left alone
   let armed: Handover | null = null       // the tool was called; the turn's end takes it
   let waiting: Handover | null = null     // the clear ran; the start after it takes it
 
@@ -23,7 +24,7 @@ export function register(on: On) {
         off = true
         $.ui.log('ticket-settle: the clear tool was not added: ' + (err instanceof Error ? err.message : String(err)))
       }
-      if (!off && !(await hasProjectSettle($, e.cwd))) await addCommand($)
+      if (!off && !(await hasProjectSettle($, e.cwd))) ours = await addCommand($)
     }
     return next(e)
   })
@@ -39,7 +40,7 @@ export function register(on: On) {
   // /settle costs no model turn of its own: the skill it runs does the work. It starts from a timer, because $.command.run
   // is refused inside this hook itself.
   on('command.run', { command: 'settle' }, async ($, e, next) => {
-    if (off) return next(e)
+    if (off || !ours) return next(e)
     $.clock.after(1, () => runSettle($))
     return {}
   })
@@ -83,11 +84,13 @@ async function hasProjectSettle($: EngineInterface, cwd: string): Promise<boolea
   return false
 }
 
-async function addCommand($: EngineInterface) {
+async function addCommand($: EngineInterface): Promise<boolean> {
   try {
     await $.command.register({ name: 'settle', description: 'Hand this chat over and start fresh; the ticket goes on' })
+    return true
   } catch (err) {
     $.ui.log('ticket-settle: /settle was not added: ' + (err instanceof Error ? err.message : String(err)))
+    return false
   }
 }
 

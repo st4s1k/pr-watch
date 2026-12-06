@@ -1,3 +1,4 @@
+use prw_core::account::MockAccount;
 use prw_core::github::{MergedReview, Wrote};
 use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;
@@ -74,7 +75,9 @@ fn asks(writes: &mut MockPrWrites, number: u64, login: &'static str) {
 }
 
 fn run(world: &mut World, writes: &MockPrWrites, reads: &MockPrReads) {
-    Ask::run(&mut world.ctx(NOW), writes, reads).unwrap();
+    let mut account = MockAccount::new();
+    account.expect_login().returning(|_| Ok("me".into()));
+    Ask::run(&mut world.ctx(NOW), writes, reads, Some(&account)).unwrap();
 }
 
 #[test]
@@ -125,4 +128,35 @@ fn after_a_push_a_teammate_whose_comments_are_answered_is_asked_once() {
     }
     run(&mut world, &writes, &reads);
     run(&mut world, &writes, &reads);
+}
+
+#[test]
+fn asks_reviewer_excluding_gh_login_without_me_in_config() {
+    let mut world = World::new("ask-no-me");
+    std::fs::write(
+        world.state_dir.config(),
+        serde_json::json!({
+            "repos": [{"repo": "acme/orders", "name": "orders"}],
+            "notifications": false
+        })
+        .to_string(),
+    )
+    .unwrap();
+    world.ticket_session("ORD-5");
+    world.pr("orders#167", Pr::InReview, on_ticket("h167", "ORD-5"));
+    let mut reads = MockPrReads::new();
+    reads.expect_merged_reviews().returning(|_, _| {
+        Ok(vec![MergedReview {
+            author: "carl".into(),
+            reviewers: ["me", "ann"].map(String::from).to_vec(),
+        }])
+    });
+    let mut account = MockAccount::new();
+    account
+        .expect_login()
+        .withf(|host| host == "github.com")
+        .returning(|_| Ok("me".into()));
+    let mut writes = MockPrWrites::new();
+    asks(&mut writes, 167, "ann");
+    Ask::run(&mut world.ctx(NOW), &writes, &reads, Some(&account)).unwrap();
 }

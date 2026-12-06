@@ -200,6 +200,7 @@ impl CardRoutes {
             &conn,
             &shared.registry,
             clock::now(),
+            shared.parts.account(),
             &|key| prw_tickets::LocalWork::passed(&shared.state_dir, key),
         )?;
         Self::add_header(shared, &conn, &mut answer);

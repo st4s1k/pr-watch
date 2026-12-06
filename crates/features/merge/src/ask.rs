@@ -3,6 +3,7 @@ use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::statedir::StateDir;
 
+use prw_core::account::Account;
 use prw_core::clock;
 use prw_core::config::Settings;
 use prw_core::github::Wrote;
@@ -59,8 +60,10 @@ impl Ask<'_> {
         ctx: &mut Ctx,
         writes: &dyn PrWrites,
         reads: &dyn PrReads,
+        account: Option<&dyn Account>,
     ) -> Result<(), Failure> {
         let settings = Settings::of(ctx.state_dir);
+        let watched = settings.watched_with_logins(account);
         let (first_on, again_on) = (
             settings.ask_reviewers(),
             settings.ask_again() && settings.working_at(ctx.now),
@@ -72,7 +75,7 @@ impl Ask<'_> {
             let Some(repo) = key
                 .parse::<PrKey>()
                 .ok()
-                .and_then(|pr| settings.repo(pr.repo()))
+                .and_then(|pr| watched.iter().find(|r| r.name == pr.repo()).cloned())
             else {
                 continue;
             };

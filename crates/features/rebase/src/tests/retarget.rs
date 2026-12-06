@@ -131,6 +131,7 @@ fn a_failed_list_of_merged_prs_is_named() {
     let mut world = World::behind("no-list");
     world.worktree();
     let mut mocks = Mocks::default();
+    mocks.signed_in("me");
     mocks.checked_out("old");
     mocks.git.expect_head().returning(|_| Ok("old".into()));
     mocks

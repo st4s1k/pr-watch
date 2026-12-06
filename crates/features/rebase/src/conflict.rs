@@ -71,7 +71,7 @@ impl<'a> ConflictJob<'a> {
         {
             return Err(Error::Held(claim));
         }
-        let (repo, pr) = Rebase::repo_of(state_dir, key)?;
+        let (repo, pr) = Rebase::repo_of(state_dir, key, Some(self.rebases.account))?;
         let mut folder = state_dir.pr_worktree(&pr);
         let base = if git.rebasing(&folder) {
             Start::read(ctx, key)
@@ -182,7 +182,7 @@ impl<'a> ConflictJob<'a> {
         let key = pr.to_string();
         let job = Self::job_of(ctx, &key)?;
         let folder = Self::place(state_dir, &key, folder)?;
-        let (repo, _) = Rebase::repo_of(state_dir, &key)?;
+        let (repo, _) = Rebase::repo_of(state_dir, &key, Some(self.rebases.account))?;
         if !git.rebasing(&folder) {
             return Err(refused(format!(
                 "no rebase is stopped in {}: nothing to continue",
@@ -241,7 +241,7 @@ impl<'a> ConflictJob<'a> {
         let key = pr.to_string();
         let job = Self::job_of(ctx, &key)?;
         let folder = Self::place(state_dir, &key, folder)?;
-        Rebase::repo_of(state_dir, &key)?;
+        Rebase::repo_of(state_dir, &key, None)?;
         if git.rebasing(&folder) {
             let _ = git.rebase_abort(&folder);
         }

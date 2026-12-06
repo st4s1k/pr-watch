@@ -1,15 +1,18 @@
+use prw_core::account::Account;
 use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::{Owner, Registry};
 use prw_core::wire::Failure;
-use prw_core::{clock, door};
+use prw_core::{clock, door, keep};
 use prw_pr::picture::Picture;
 use prw_pr::pr::def;
 use prw_settings::actions::interval_text;
 use prw_settings::file::ConfigFile;
 use serde_json::{json, Value};
+use std::cell::RefCell;
+use std::collections::BTreeMap;
 
 use crate::card::Card;
 use crate::deploys::Deploys;
@@ -241,6 +244,7 @@ pub fn status(
     conn: &prw_core::store::Connection,
     reg: &Registry,
     now: i64,
+    account: Option<&dyn Account>,
     passed: &dyn Fn(&str) -> Vec<String>,
 ) -> Result<Value, Failure> {
     let mut cards = Card::all_in(conn, reg, state_dir)?;
@@ -293,14 +297,41 @@ pub fn status(
     }
     mine_cards.sort_by(|(a, _), (b, _)| b.cmp(a));
     let deploys = Deploys::of(conn);
+    let logins: RefCell<BTreeMap<String, String>> = RefCell::new(BTreeMap::new());
     let merged_prs = merged::list(&cards, (now, settings.merged_keep()), |card| {
         let repo = watched.iter().find(|repo| repo.name == card.repo);
         let (host, name) = repo.map_or(("github.com", card.repo.as_str()), |repo| {
             (host_of(&repo.host), repo.repo.as_str())
         });
+        let me = repo
+            .map(|repo| repo.me.as_str())
+            .filter(|me| !me.is_empty())
+            .map_or_else(
+                || {
+                    logins
+                        .borrow_mut()
+                        .entry(host.to_string())
+                        .or_insert_with(|| {
+                            keep::Keep::on(conn)
+                                .note_get("github_login", host)
+                                .ok()
+                                .flatten()
+                                .filter(|login| !login.trim().is_empty())
+                                .or_else(|| {
+                                    account
+                                        .and_then(|a| a.login(host).ok())
+                                        .map(|login| login.trim().to_string())
+                                        .filter(|login| !login.is_empty())
+                                })
+                                .unwrap_or_default()
+                        })
+                        .clone()
+                },
+                str::to_string,
+            );
         merged::Place {
             url: format!("https://{host}/{name}/pull/{}", card.number),
-            me: repo.map(|repo| repo.me.clone()).unwrap_or_default(),
+            me,
             deploys: if card.pic.mine {
                 deploys.chips(&card.key)
             } else {
@@ -390,3 +421,7 @@ pub fn public(
         .collect::<Result<Vec<_>, _>>()?;
     Ok(json!({"version": 1, "cards": cards}))
 }
+
+#[cfg(test)]
+#[path = "tests/status.rs"]
+mod tests;

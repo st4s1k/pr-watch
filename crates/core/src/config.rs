@@ -1,8 +1,10 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::sync::Mutex;
 
 use serde::Deserialize;
+
+use crate::account::Account;
 
 use crate::cli::Cli;
 use crate::environment::Environment;
@@ -96,7 +98,7 @@ impl Settings {
         let config = &self.0;
         let text =
             |value: &serde_json::Value, key: &str| value[key].as_str().unwrap_or("").to_string();
-        let (me, host) = (text(config, "me"), text(config, "github_host"));
+        let host = text(config, "github_host");
         config["repos"]
             .as_array()
             .into_iter()
@@ -114,9 +116,7 @@ impl Settings {
                     host: Some(text(entry, "host"))
                         .filter(|h| !h.is_empty())
                         .unwrap_or_else(|| host.clone()),
-                    me: Some(text(entry, "me"))
-                        .filter(|m| !m.is_empty())
-                        .unwrap_or_else(|| me.clone()),
+                    me: text(entry, "me"),
                     folder: text(entry, "folder"),
                     repo,
                 }
@@ -276,6 +276,11 @@ impl Settings {
         self.watched().into_iter().find(|repo| repo.name == name)
     }
 
+    pub fn repo_with_login(&self, name: &str, account: Option<&dyn Account>) -> Option<Repo> {
+        self.repo(name)
+            .map(|repo| Self::resolve_login(repo, account))
+    }
+
     pub fn environments(&self, repo: &str) -> Vec<Environment> {
         let entry = self.0["repos"]
             .as_array()
@@ -360,12 +365,63 @@ impl Settings {
         self.0[key].clone()
     }
 
+    pub fn hosts(&self) -> Vec<String> {
+        let mut hosts: BTreeSet<String> = self
+            .watched()
+            .into_iter()
+            .map(|repo| repo.host_or_default().to_string())
+            .collect();
+        if hosts.is_empty() {
+            let legacy = self.0["github_host"].as_str().unwrap_or("").trim();
+            hosts.insert(if legacy.is_empty() {
+                "github.com".to_string()
+            } else {
+                legacy.to_string()
+            });
+        }
+        hosts.into_iter().collect()
+    }
+
+    pub fn resolve_login(mut repo: Repo, account: Option<&dyn Account>) -> Repo {
+        if repo.me.is_empty() {
+            if let Some(account) = account {
+                if let Ok(login) = account.login(repo.host_or_default()) {
+                    if !login.trim().is_empty() {
+                        repo.me = login;
+                    }
+                }
+            }
+        }
+        repo
+    }
+
+    pub fn watched_with_logins(&self, account: Option<&dyn Account>) -> Vec<Repo> {
+        let mut cache: BTreeMap<String, String> = BTreeMap::new();
+        self.watched()
+            .into_iter()
+            .map(|mut repo| {
+                if repo.me.is_empty() {
+                    let host = repo.host_or_default().to_string();
+                    let login = cache.entry(host.clone()).or_insert_with(|| {
+                        account
+                            .and_then(|a| a.login(&host).ok())
+                            .map(|s| s.trim().to_string())
+                            .unwrap_or_default()
+                    });
+                    if !login.is_empty() {
+                        repo.me = login.clone();
+                    }
+                }
+                repo
+            })
+            .collect()
+    }
+
     pub fn github_host(&self) -> String {
-        self.0["github_host"]
-            .as_str()
-            .filter(|host| !host.is_empty())
-            .unwrap_or("github.com")
-            .to_string()
+        self.hosts()
+            .into_iter()
+            .next()
+            .unwrap_or_else(|| "github.com".to_string())
     }
 
     pub fn working_hours(&self) -> Option<(u32, u32)> {

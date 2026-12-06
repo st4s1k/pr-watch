@@ -230,7 +230,8 @@ impl WatchWords<'_> {
             adapters.programs(),
             adapters.claude(),
             adapters.notifier(),
-        );
+        )
+        .with_account(adapters.account());
         if let (Some(reads), Some(writes), Some(branches)) =
             (adapters.reads(), adapters.writes(), adapters.branches())
         {

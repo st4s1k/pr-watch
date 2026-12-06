@@ -491,7 +491,10 @@ impl SettingsState {
             || !self.sign_in_cancelling.is_empty()
             || self.after_save.sign_in.is_some();
         let any_active = self.accounts.as_ref().is_some_and(|a| {
-            a.github.sign_in.as_ref().is_some_and(|s| s.running())
+            a.github
+                .hosts
+                .iter()
+                .any(|h| h.sign_in.as_ref().is_some_and(|s| s.running()))
                 || a.provider
                     .claude
                     .sign_in
@@ -602,8 +605,6 @@ impl SettingsState {
             return "";
         };
         match key {
-            "github_host" => &accounts.github.host,
-            "me" => &accounts.github.me,
             "jira_site" => &accounts.jira.site,
             "jira_team" => &accounts.jira.team,
             _ => "",
@@ -616,8 +617,6 @@ impl SettingsState {
             return;
         };
         match key {
-            "github_host" => accounts.github.host = value,
-            "me" => accounts.github.me = value,
             "jira_site" => {
                 let clean = value.trim().trim_end_matches('/').to_string();
                 accounts.jira.signed_in = !clean.is_empty() && accounts.jira.token_saved;
@@ -930,76 +929,58 @@ impl Settings<'_> {
 
     fn github(&mut self, ui: &mut Ui, asks: &mut Vec<SettingsAsk>) {
         let t = theme::tokens(ui.ctx());
-        let Some(gh) = self.state.accounts.as_ref().map(|a| a.github.clone()) else {
+        let Some(hosts) = self.state.accounts.as_ref().map(|a| a.github.hosts.clone()) else {
             return;
         };
 
-        let target = format!("gh:{}", gh.effective_host());
-        let failure = self.state.row_failure(&target, gh.sign_in.as_ref());
-        if !gh.answered {
-            ui.horizontal_wrapped(|ui| {
-                controls::dot(ui, t.muted, true);
-                ui.label(RichText::new("Unknown: GitHub does not answer").color(t.muted));
-            });
-        } else if !gh.signed_in.is_empty() {
-            let host = gh.effective_host();
-            ui.horizontal_wrapped(|ui| {
-                controls::dot(ui, t.green, true);
-                ui.label(
-                    RichText::new(format!("Signed in as {} on {host}", gh.signed_in)).color(t.text),
-                );
-            });
-        } else {
-            let signing_in = self.state.row_signing_in(&target, gh.sign_in.as_ref());
-            let why = if gh.why.is_empty() {
-                "Not signed in"
-            } else {
-                gh.why.as_str()
-            };
-            ui.horizontal_wrapped(|ui| {
-                controls::dot(ui, t.red, true);
-                ui.label(RichText::new(why).color(t.text));
-                SignInBox::show_button(ui, &target, signing_in, failure.is_some(), asks);
-            });
-        }
-
-        if let Some(sign_in) = gh.sign_in.as_ref().filter(|s| s.running()) {
-            SignInBox {
-                target: &target,
-                name: "GitHub",
-                sign_in,
-                settings: self.state,
+        for (index, row) in hosts.iter().enumerate() {
+            if index > 0 {
+                ui.add_space(theme::ROW_GAP);
             }
-            .ui(ui, asks);
-        } else if let Some(why) = failure {
-            ui.add_space(theme::ROW_GAP);
-            ui.label(RichText::new(why).color(t.red));
-        }
-
-        ui.add_space(theme::KIT_SECTION_GAP);
-        if let Some(set) = Self::text_field(
-            self.state,
-            ui,
-            "github_host",
-            "Host",
-            &gh.host,
-            &gh.host_default,
-            "github.com, or your Enterprise host.",
-        ) {
-            asks.push(set);
-        }
-
-        ui.add_space(theme::KIT_SECTION_GAP);
-        if let Some(set) = Self::text_field(
-            self.state,
-            ui,
-            "me",
-            "Your login",
-            &gh.me,
-            "",
-            "The account gh is logged in as. A wrong one would post reviews under another name.",
-        ) {
-            asks.push(set);
+            let host = row.effective_host();
+            let target = format!("gh:{host}");
+            let failure = self.state.row_failure(&target, row.sign_in.as_ref());
+            if !row.answered {
+                ui.horizontal_wrapped(|ui| {
+                    controls::dot(ui, t.muted, true);
+                    ui.label(
+                        RichText::new(format!("Unknown: {host} does not answer")).color(t.muted),
+                    );
+                });
+            } else if !row.signed_in.is_empty() {
+                ui.horizontal_wrapped(|ui| {
+                    controls::dot(ui, t.green, true);
+                    ui.label(
+                        RichText::new(format!("Signed in as {} on {host}", row.signed_in))
+                            .color(t.text),
+                    );
+                });
+            } else {
+                let signing_in = self.state.row_signing_in(&target, row.sign_in.as_ref());
+                let why = if row.why.is_empty() {
+                    "Not signed in"
+                } else {
+                    row.why.as_str()
+                };
+                ui.horizontal_wrapped(|ui| {
+                    controls::dot(ui, t.red, true);
+                    ui.label(RichText::new(format!("{host}: {why}")).color(t.text));
+                    SignInBox::show_button(ui, &target, signing_in, failure.is_some(), asks);
+                });
+                if let Some(sign_in) = row.sign_in.as_ref().filter(|s| s.running()) {
+                    let box_name = if host == "github.com" { "GitHub" } else { host };
+                    SignInBox {
+                        target: &target,
+                        name: box_name,
+                        sign_in,
+                        settings: self.state,
+                    }
+                    .ui(ui, asks);
+                } else if let Some(why) = failure {
+                    ui.add_space(theme::ROW_GAP);
+                    ui.label(RichText::new(why).color(t.red));
+                }
+            }
         }
 
         ui.add_space(theme::KIT_SECTION_GAP);
@@ -1018,10 +999,7 @@ impl Settings<'_> {
         }
         ui.add_space(theme::ROW_GAP);
         ui.label(
-            RichText::new(
-                "Asks GitHub who you are and whether each repo reads, with the values as typed. Saves nothing.",
-            )
-            .color(t.muted),
+            RichText::new("Asks GitHub who you are and whether each repo reads.").color(t.muted),
         );
         if checking {
             ui.add_space(theme::ROW_GAP);

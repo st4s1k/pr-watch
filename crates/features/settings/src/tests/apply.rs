@@ -235,8 +235,6 @@ fn save_refuses_a_folder_inside_a_repo_and_takes_a_plain_folder() {
 
     let form = |folder: &std::path::Path| {
         json!({
-            "me": "me",
-            "github_host": "github.com",
             "repos": [{"repo": "acme/orders", "name": "orders"}],
             "reference_repos": [folder.to_string_lossy()],
         })
@@ -359,4 +357,47 @@ fn setting_a_model_saves_under_its_provider_and_migrates_legacy_once() {
         wrong["errors"]["auto_review.models.full.model"],
         json!("a model from the list")
     );
+}
+
+#[test]
+fn legacy_github_host_is_inherited_onto_repos_missing_host() {
+    let raw = json!({
+        "github_host": "ghe.acme.test",
+        "repos": [
+            {"repo": "acme/api"},
+            {"repo": "acme/pub", "host": "github.com"}
+        ]
+    });
+    let (errors, clean) = crate::validate(&raw, None, None);
+    assert!(errors.is_empty(), "{errors:?}");
+    assert_eq!(clean["repos"][0]["host"], json!("ghe.acme.test"));
+    assert!(clean["repos"][1].get("host").is_none());
+    assert!(clean.get("github_host").is_none());
+
+    let mut account = MockAccount::new();
+    account
+        .expect_login()
+        .withf(|host| host == "ghe.acme.test" || host == "github.com")
+        .returning(|_| Ok("octo".into()));
+    account
+        .expect_unreadable()
+        .withf(|host, repo| {
+            (host == "ghe.acme.test" && repo == "acme/api")
+                || (host == "github.com" && repo == "acme/pub")
+        })
+        .returning(|_, _| None);
+    let (asked, _) = crate::check::asked(&raw, None, Ok(&account));
+    assert!(asked.errors.is_empty(), "{:?}", asked.errors);
+}
+
+#[test]
+fn legacy_top_level_me_is_stripped_on_validate() {
+    let raw = json!({
+        "me": "old-login",
+        "repos": [{"repo": "acme/api"}],
+    });
+    let (errors, clean) = crate::validate(&raw, None, None);
+    assert!(errors.is_empty(), "{errors:?}");
+    assert!(clean.get("me").is_none(), "{clean}");
+    assert!(clean["repos"][0].get("me").is_none(), "{clean}");
 }

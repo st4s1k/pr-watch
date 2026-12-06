@@ -1,7 +1,7 @@
 use eframe::egui::{self, Key};
 use egui_kittest::{kittest::Queryable, Harness};
 use prw_window::accounts::{
-    Access, Accounts, GithubAccount, JiraAccount, Login, ProviderAccounts, SignIn,
+    Access, Accounts, GithubAccount, GithubHost, JiraAccount, Login, ProviderAccounts, SignIn,
 };
 use prw_window::addrepo::SeenRepo;
 use prw_window::app::App;
@@ -83,7 +83,7 @@ impl Fake {
             access_checks: Arc::new(AtomicUsize::new(0)),
             access_reply: Mutex::new(Ok(Access {
                 ok: true,
-                message: "GitHub access is fine. gh is logged in as me, and 2 repos read.".into(),
+                message: "GitHub access is fine. 2 repos read.".into(),
                 fields: std::collections::BTreeMap::new(),
                 lines: Vec::new(),
             })),
@@ -228,8 +228,6 @@ impl Prw for Fake {
         if reply.is_ok() {
             let mut acc = self.accounts_fallback.lock().unwrap();
             match key.as_str() {
-                "github_host" => acc.github.host = value,
-                "me" => acc.github.me = value,
                 "jira_site" => {
                     let clean = value.trim().trim_end_matches('/').to_string();
                     acc.jira.site.clone_from(&clean);
@@ -246,24 +244,34 @@ impl Prw for Fake {
     }
 
     fn sign_in(&self) -> Receiver<Result<String, String>> {
-        self.sign_ins.fetch_add(1, Ordering::SeqCst);
-        self.accounts_fallback.lock().unwrap().github.sign_in = Some(SignIn {
-            target: "gh:github.com".into(),
-            code: "8F2A-91C3".into(),
-            link: "https://github.com/login/device".into(),
-            done: false,
-            ok: false,
-            said: Vec::new(),
-            ..Default::default()
-        });
-        let (send, receive) = mpsc::channel();
-        let _ = send.send(Ok(String::new()));
-        receive
+        self.sign_in_target("gh:github.com".into())
     }
 
     fn sign_in_target(&self, target: String) -> Receiver<Result<String, String>> {
         if target == "gh" || target.starts_with("gh:") {
-            return self.sign_in();
+            self.sign_ins.fetch_add(1, Ordering::SeqCst);
+            self.target_sign_ins.lock().unwrap().push(target.clone());
+            let host = target.strip_prefix("gh:").unwrap_or("github.com");
+            let mut acc = self.accounts_fallback.lock().unwrap();
+            if let Some(row) = acc
+                .github
+                .hosts
+                .iter_mut()
+                .find(|h| h.effective_host() == host)
+            {
+                row.sign_in = Some(SignIn {
+                    target: target.clone(),
+                    code: "8F2A-91C3".into(),
+                    link: format!("https://{host}/login/device"),
+                    done: false,
+                    ok: false,
+                    said: Vec::new(),
+                    ..Default::default()
+                });
+            }
+            let (send, receive) = mpsc::channel();
+            let _ = send.send(Ok(String::new()));
+            return receive;
         }
         self.target_sign_ins.lock().unwrap().push(target.clone());
         let reply = self.target_sign_in_reply.lock().unwrap().clone();
@@ -395,11 +403,10 @@ fn harness(name: &str, prw: Fake) -> Harness<'static, App> {
 #[test]
 fn the_world_parses() {
     let parsed = world();
-    assert_eq!(parsed.github.host, "");
-    assert_eq!(parsed.github.host_default, "github.com");
-    assert_eq!(parsed.github.me, "me");
-    assert_eq!(parsed.github.signed_in, "me");
-    assert!(parsed.github.answered);
+    assert_eq!(parsed.github.hosts.len(), 1);
+    assert_eq!(parsed.github.hosts[0].host, "github.com");
+    assert_eq!(parsed.github.hosts[0].signed_in, "me");
+    assert!(parsed.github.hosts[0].answered);
     assert!(!parsed.jira.token_saved);
     assert!(!parsed.jira.signed_in);
     assert!(parsed.provider.claude.signed_in);
@@ -436,29 +443,34 @@ fn the_gear_opens_settings_and_reads_once() {
 }
 
 #[test]
-fn enter_in_host_asks_prw_to_set_it_once() {
+fn enter_in_field_asks_prw_to_set_it_once() {
     let prw = Fake::new(world());
     let sets = Arc::clone(&prw.sets);
     let reads = Arc::clone(&prw.accounts_reads);
-    let mut h = harness("set-host.json", prw);
+    let mut h = harness("set-site.json", prw);
     h.get_by_label("Settings").click();
     h.run_steps(4);
+    h.get_by_role_and_label(egui::Role::Button, "Jira").click();
+    h.run_steps(3);
     assert_eq!(reads.load(Ordering::SeqCst), 1);
 
-    let host = h.get_by_label("Host");
-    host.focus();
-    host.type_text("github.acme.test");
+    let site = h.get_by_label("Site");
+    site.focus();
+    site.type_text("https://jira.acme.test");
     h.run_steps(2);
     h.key_press(Key::Enter);
     h.run_steps(4);
 
     assert_eq!(
         *sets.lock().unwrap(),
-        vec![("github_host".to_string(), "github.acme.test".to_string())],
-        "Enter in Host asks prw to set github_host once"
+        vec![(
+            "jira_site".to_string(),
+            "https://jira.acme.test".to_string()
+        )],
+        "Enter in Site asks prw to set jira_site once"
     );
     assert!(
-        !h.state().state.settings.drafts.contains_key("github_host"),
+        !h.state().state.settings.drafts.contains_key("jira_site"),
         "a Set that comes back ok drops the draft"
     );
     assert_eq!(
@@ -471,34 +483,36 @@ fn enter_in_host_asks_prw_to_set_it_once() {
 #[test]
 fn a_refused_value_keeps_the_typing_and_shows_the_rule() {
     let prw = Fake::new(world());
-    *prw.set_reply.lock().unwrap() = Err("a host name, e.g. github.com".into());
+    *prw.set_reply.lock().unwrap() = Err("starts with https:// or http://".into());
     let sets = Arc::clone(&prw.sets);
-    let mut h = harness("refused-host.json", prw);
+    let mut h = harness("refused-site.json", prw);
     h.get_by_label("Settings").click();
     h.run_steps(4);
+    h.get_by_role_and_label(egui::Role::Button, "Jira").click();
+    h.run_steps(3);
 
-    let host = h.get_by_label("Host");
-    host.focus();
-    host.type_text("not a host!");
+    let site = h.get_by_label("Site");
+    site.focus();
+    site.type_text("not a url");
     h.run_steps(2);
     h.key_press(Key::Enter);
     h.run_steps(4);
 
     assert_eq!(
         *sets.lock().unwrap(),
-        vec![("github_host".to_string(), "not a host!".to_string())]
+        vec![("jira_site".to_string(), "not a url".to_string())]
     );
     assert_eq!(
         h.state()
             .state
             .settings
             .drafts
-            .get("github_host")
+            .get("jira_site")
             .map(String::as_str),
-        Some("not a host!"),
+        Some("not a url"),
         "a refusal keeps the typing"
     );
-    h.get_by_label("a host name, e.g. github.com");
+    h.get_by_label("starts with https:// or http://");
 }
 
 #[test]
@@ -514,19 +528,19 @@ fn check_github_access_asks_once() {
     h.run_steps(4);
 
     assert_eq!(checks.load(Ordering::SeqCst), 1);
-    h.get_by_label("GitHub access is fine. gh is logged in as me, and 2 repos read.");
+    h.get_by_label("GitHub access is fine. 2 repos read.");
 }
 
 fn signed_out() -> Accounts {
     Accounts {
         github: GithubAccount {
-            host: String::new(),
-            host_default: "github.com".into(),
-            me: String::new(),
-            signed_in: String::new(),
-            answered: true,
-            why: "gh is not logged in".into(),
-            sign_in: None,
+            hosts: vec![GithubHost {
+                host: "github.com".into(),
+                signed_in: String::new(),
+                answered: true,
+                why: "gh is not logged in".into(),
+                sign_in: None,
+            }],
         },
         jira: JiraAccount::default(),
         provider: ProviderAccounts {
@@ -659,32 +673,15 @@ fn the_sections_have_no_credentials_and_ai_provider_shows_sign_in_rows() {
 fn leaving_a_field_by_clicking_a_button_or_another_section_saves_it() {
     let prw = Fake::new(world());
     let sets = Arc::clone(&prw.sets);
-    let checks = Arc::clone(&prw.access_checks);
     let mut h = harness("leave-field.json", prw);
     h.get_by_label("Settings").click();
     h.run_steps(4);
+    h.get_by_role_and_label(egui::Role::Button, "Jira").click();
+    h.run_steps(3);
 
-    let host = h.get_by_label("Host");
-    host.focus();
-    host.type_text("github.acme.test");
-    h.run_steps(2);
-    h.get_by_label("Check GitHub access").click();
-    h.run_steps(4);
-
-    assert_eq!(
-        *sets.lock().unwrap(),
-        vec![("github_host".to_string(), "github.acme.test".to_string())],
-        "clicking Check GitHub access saves Host"
-    );
-    assert_eq!(
-        checks.load(Ordering::SeqCst),
-        1,
-        "clicking Check GitHub access also runs the check"
-    );
-
-    let login = h.get_by_label("Your login");
-    login.focus();
-    login.type_text("-two");
+    let site = h.get_by_label("Site");
+    site.focus();
+    site.type_text("https://jira.acme.test");
     h.run_steps(2);
     h.get_by_role_and_label(egui::Role::Button, "AI provider")
         .click();
@@ -692,11 +689,11 @@ fn leaving_a_field_by_clicking_a_button_or_another_section_saves_it() {
 
     assert_eq!(
         *sets.lock().unwrap(),
-        vec![
-            ("github_host".to_string(), "github.acme.test".to_string()),
-            ("me".to_string(), "me-two".to_string()),
-        ],
-        "clicking AI provider saves Your login"
+        vec![(
+            "jira_site".to_string(),
+            "https://jira.acme.test".to_string()
+        )],
+        "clicking AI provider saves Site"
     );
     h.get_by_role_and_label(egui::Role::Label, "Claude Code");
 }
@@ -715,9 +712,12 @@ fn a_saved_field_keeps_its_new_value_while_the_follow_up_read_is_in_flight() {
     h.run_steps(4);
     assert_eq!(reads.load(Ordering::SeqCst), 1);
 
-    let host = h.get_by_label("Host");
-    host.focus();
-    host.type_text("github.acme.test");
+    h.get_by_role_and_label(egui::Role::Button, "Jira").click();
+    h.run_steps(3);
+
+    let site = h.get_by_label("Site");
+    site.focus();
+    site.type_text("https://jira.acme.test");
     h.run_steps(2);
     h.key_press(Key::Enter);
     h.run_steps(4);
@@ -733,35 +733,15 @@ fn a_saved_field_keeps_its_new_value_while_the_follow_up_read_is_in_flight() {
             .settings
             .accounts
             .as_ref()
-            .map(|a| a.github.host.as_str()),
-        Some("github.acme.test"),
-        "accounts holds the saved host while the follow-up read is still in flight"
+            .map(|a| a.jira.site.as_str()),
+        Some("https://jira.acme.test"),
+        "accounts holds the saved site while the follow-up read is still in flight"
     );
 }
 
 #[test]
 fn check_access_and_sign_in_wait_for_an_in_flight_save() {
-    let signed_out = Accounts {
-        github: GithubAccount {
-            host: String::new(),
-            host_default: "github.com".into(),
-            me: String::new(),
-            signed_in: String::new(),
-            answered: true,
-            why: "gh is not logged in".into(),
-            sign_in: None,
-        },
-        jira: JiraAccount::default(),
-        provider: ProviderAccounts {
-            claude: Login {
-                signed_in: true,
-                why: String::new(),
-                ..Default::default()
-            },
-            agy: None,
-        },
-    };
-    let prw = Fake::new(signed_out);
+    let prw = Fake::new(signed_out());
     let (tx_save1, rx_save1) = mpsc::channel();
     let (tx_save2, rx_save2) = mpsc::channel();
     prw.set_pending.lock().unwrap().push_back(rx_save1);
@@ -773,10 +753,15 @@ fn check_access_and_sign_in_wait_for_an_in_flight_save() {
     h.get_by_label("Settings").click();
     h.run_steps(4);
 
-    let host = h.get_by_label("Host");
-    host.focus();
-    host.type_text("github.acme.test");
+    h.get_by_role_and_label(egui::Role::Button, "Jira").click();
+    h.run_steps(3);
+    let site = h.get_by_label("Site");
+    site.focus();
+    site.type_text("https://jira.acme.test");
     h.run_steps(2);
+    h.get_by_role_and_label(egui::Role::Button, "GitHub")
+        .click();
+    h.run_steps(3);
     h.get_by_label("Check GitHub access").click();
     h.run_steps(3);
 
@@ -795,10 +780,15 @@ fn check_access_and_sign_in_wait_for_an_in_flight_save() {
         "Check GitHub access runs once the save finishes"
     );
 
-    let login = h.get_by_label("Your login");
-    login.focus();
-    login.type_text("octocat");
+    h.get_by_role_and_label(egui::Role::Button, "Jira").click();
+    h.run_steps(3);
+    let team = h.get_by_label("Jira team");
+    team.focus();
+    team.type_text("CORE");
     h.run_steps(2);
+    h.get_by_role_and_label(egui::Role::Button, "GitHub")
+        .click();
+    h.run_steps(3);
     h.get_by_label("Sign in").click();
     h.run_steps(3);
 
@@ -819,46 +809,67 @@ fn check_access_and_sign_in_wait_for_an_in_flight_save() {
 }
 
 #[test]
-fn an_access_field_error_shows_under_its_field_and_clears_when_edited() {
-    let mut initial = world();
-    initial.github.me = String::new();
-    let prw = Fake::new(initial);
-    *prw.access_reply.lock().unwrap() = Ok(Access {
-        ok: false,
-        message: String::new(),
-        fields: std::collections::BTreeMap::from([("me".to_string(), "required".to_string())]),
-        lines: Vec::new(),
-    });
-    let mut h = harness("access-field-err.json", prw);
+fn github_tab_shows_two_hosts_without_host_or_login_fields() {
+    let mut acc = world();
+    acc.github.hosts = vec![
+        GithubHost {
+            host: "github.com".into(),
+            signed_in: "octo".into(),
+            answered: true,
+            why: String::new(),
+            sign_in: None,
+        },
+        GithubHost {
+            host: "ghe.acme.test".into(),
+            signed_in: String::new(),
+            answered: true,
+            why: "Not signed in".into(),
+            sign_in: None,
+        },
+    ];
+    let prw = Fake::new(acc);
+    let target_sign_ins = Arc::clone(&prw.target_sign_ins);
+    let mut h = harness("two-hosts.json", prw);
     h.get_by_label("Settings").click();
     h.run_steps(4);
 
-    h.get_by_label("Check GitHub access").click();
+    h.get_by_label("Signed in as octo on github.com");
+    h.get_by_label("ghe.acme.test: Not signed in");
+    assert!(h.query_by_label("Host").is_none());
+    assert!(h.query_by_label("Your login").is_none());
+
+    h.get_by_label("Sign in").click();
+    h.run_steps(4);
+    assert_eq!(
+        *target_sign_ins.lock().unwrap(),
+        vec!["gh:ghe.acme.test".to_string()]
+    );
+    h.get_by_label("https://ghe.acme.test/login/device");
+}
+
+#[test]
+fn signed_in_github_host_hides_stale_failure() {
+    let mut acc = world();
+    acc.github.hosts = vec![GithubHost {
+        host: "github.com".into(),
+        signed_in: "octo".into(),
+        answered: true,
+        why: String::new(),
+        sign_in: Some(SignIn {
+            target: "gh:github.com".into(),
+            done: true,
+            ok: false,
+            error: "old failure".into(),
+            ..Default::default()
+        }),
+    }];
+    let prw = Fake::new(acc);
+    let mut h = harness("signed-in-stale-failure.json", prw);
+    h.get_by_label("Settings").click();
     h.run_steps(4);
 
-    let login_y = h.get_by_label("Your login").rect().max.y;
-    let required_y = h.get_by_label("required").rect().min.y;
-    let check_y = h.get_by_label("Check GitHub access").rect().min.y;
-    assert!(
-        required_y >= login_y && required_y < check_y,
-        "the field error shows under Your login ({login_y}..{check_y}), got y={required_y}"
-    );
-
-    let login = h.get_by_label("Your login");
-    login.focus();
-    login.type_text("octocat");
-    h.run_steps(2);
-    assert!(
-        h.query_by_label("required").is_none(),
-        "editing Your login clears its access error at once"
-    );
-
-    h.key_press(Key::Enter);
-    h.run_steps(4);
-    assert!(
-        h.query_by_label("required").is_none(),
-        "the error stays cleared after saving"
-    );
+    h.get_by_label("Signed in as octo on github.com");
+    assert!(h.query_by_label("old failure").is_none());
 }
 
 #[test]

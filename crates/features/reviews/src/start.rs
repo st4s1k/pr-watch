@@ -1,3 +1,4 @@
+use prw_core::account::Account;
 use prw_core::branches::Branches;
 use prw_core::claudelink::ClaudeLink;
 use prw_core::config::Settings;
@@ -63,6 +64,7 @@ pub struct Start<'a> {
     pub(crate) link: &'a dyn ClaudeLink,
     pub(crate) notifier: &'a dyn Notifier,
     pub(crate) github: Option<Github<'a>>,
+    pub(crate) account: Option<&'a dyn Account>,
 }
 
 #[derive(Clone, Copy)]
@@ -104,7 +106,14 @@ impl<'a> Start<'a> {
             link,
             notifier,
             github: None,
+            account: None,
         }
+    }
+
+    #[must_use]
+    pub fn with_account(mut self, account: Option<&'a dyn Account>) -> Self {
+        self.account = account;
+        self
     }
 
     #[must_use]
@@ -364,7 +373,8 @@ impl<'a> Start<'a> {
         let mut pass_info: Option<String> = None;
         if !picture.mine && short.is_none() {
             if let Some(github) = self.github {
-                if let Some(repo_cfg) = Settings::of(state_dir).repo(repo) {
+                if let Some(repo_cfg) = Settings::of(state_dir).repo_with_login(repo, self.account)
+                {
                     prw_sessions::end::End::of(state_dir, self.sessions, self.programs, None)
                         .reap(ctx.conn)
                         .map_err(refused)?;
@@ -407,7 +417,8 @@ impl<'a> Start<'a> {
                         github.git,
                         self.programs,
                         &close,
-                    );
+                    )
+                    .with_account(self.account);
                     let info = words.start_pass(ctx, &repo_cfg, &pr_key, &session_id, by_hand)?;
                     pass_info = Some(info);
                     pre_locked = Some((repo_cfg, session_id));

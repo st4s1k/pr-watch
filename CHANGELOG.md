@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The automatic update no longer waits for a note file Claude changed
+
+- **Fixed** The automatic update no longer stops at "Uncommitted changes" when the only changed file is a note under
+  `dev/memory/`. It treats those notes like the skills and keeps a copy before it replaces them.
+
 ### Every session PR Watch started has Stop while its job is open; a PR you stop is Stopped, and Resume is yours
 
 - **Added** Stopping a running fix, conflict, check, or rework session moves the PR to `Stopped` and keeps its checkout, stopped rebase, and unsaved files.

@@ -16,24 +16,9 @@ no line, or a file whose first heading differs from its line.
 - **Fixed** The automatic update no longer stops at "Uncommitted changes" when the only changed file is a note under
   `dev/memory/`. It treats those notes like the skills and keeps a copy before it replaces them.
 
-### Every session PR Watch started has Stop while its job is open; a PR you stop is Stopped, and Resume is yours
-
-- **Added** Stopping a running fix, conflict, check, or rework session moves the PR to `Stopped` and keeps its checkout, stopped rebase, and unsaved files.
-- **Added** A `Stopped` PR on **My PRs** opens its card with *"Stopped by you"*, what stayed on disk, and **Resume**.
-- **Added** Pressing **Resume** returns the PR to the state it left and continues its conversation.
-  A stopped teammate review resumes in the same conversation while its head stays unchanged.
-- **Changed** The **Sessions** panel now shows **Stop** (red, asks first) while a session's job is open, and **End session** once done.
-
-### Every component has a style sheet in all 14 themes
-- **Added** Nothing changes for you, only the developer edition and the tests.
-  `PRW_PICTURES=<folder> cargo nextest run -p prw-window sheets` draws one picture per component.
-  Each picture has a cell per theme, dark first, with every state at real size.
-- **Added** The UI kit shows eight more parts. They are the small button, the close mark, the story head
-  and the text field. The menu, the tooltip, the scroll bar and the theme's surfaces join them.
-  Switches and tick boxes show on and off side by side.
-
 ## 2026-12
 
+- [v1.403.0](changelog/v1.403.0.md) · 2026-12-06 · Every session PR Watch started has Stop while its job is open; a PR you stop is Stopped, and Resume is yours; Every component has a style sheet in all 14 themes
 - [v1.402.0](changelog/v1.402.0.md) · 2026-12-06 · Run PR Watch sessions on Claude Code or Antigravity
 - [v1.401.0](changelog/v1.401.0.md) · 2026-12-05 · A ticket's plan is a list of steps, each Agent or You, with ticks and Done in Detail
 - [v1.400.0](changelog/v1.400.0.md) · 2026-12-05 · My PRs gets the rounded tree and taller story heads; A merged PR shows where it is deployed

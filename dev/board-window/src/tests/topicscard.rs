@@ -17,18 +17,24 @@ fn heading_counts_each_state_word_in_order() {
         topic("waiting"),
         topic("digging"),
         topic("waiting (for a yes)"),
+        topic("zebra (custom)"),
         topic("follow-up (dug)"),
+        topic("open"),
+        topic("asking (needs a yes)"),
     ];
-    let got: Vec<(String, String, Tone)> = TopicsCard::heading_facts(&all)
+    let got: Vec<(String, String, Tone, bool)> = TopicsCard::heading_facts(&all)
         .into_iter()
-        .map(|f| (f.value, f.what, f.tone))
+        .map(|f| (f.value, f.what, f.tone, f.lit))
         .collect();
     let want = vec![
-        ("1".to_string(), "digging".to_string(), Tone::Plain),
-        ("2".to_string(), "waiting".to_string(), Tone::Warn),
-        ("1".to_string(), "settled".to_string(), Tone::Plain),
-        ("1".to_string(), "closed".to_string(), Tone::Plain),
-        ("1".to_string(), "follow-up".to_string(), Tone::Plain),
+        ("1".to_string(), "asking".to_string(), Tone::Warn, true),
+        ("1".to_string(), "open".to_string(), Tone::Plain, false),
+        ("2".to_string(), "waiting".to_string(), Tone::Plain, false),
+        ("1".to_string(), "digging".to_string(), Tone::Plain, false),
+        ("1".to_string(), "follow-up".to_string(), Tone::Plain, false),
+        ("1".to_string(), "zebra".to_string(), Tone::Plain, false),
+        ("1".to_string(), "settled".to_string(), Tone::Plain, false),
+        ("1".to_string(), "closed".to_string(), Tone::Plain, false),
     ];
     assert_eq!(got, want);
 }

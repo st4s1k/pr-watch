@@ -65,46 +65,134 @@ fn row(h: &H, stem: &str) -> Option<eframe::egui::Rect> {
     .map(|n| n.rect())
 }
 
+fn unfold(h: &mut H, title: &str) {
+    fold(h, title);
+    common::tall(h);
+}
+
+fn in_topics_heading(h: &H, word: &str) -> Option<eframe::egui::Rect> {
+    let frame = card(h, "TOPICS").frame;
+    h.query_all_by_label(word)
+        .map(|n| n.rect())
+        .find(|r| frame.contains(r.center()))
+}
+
 #[test]
-fn a_row_per_topic_waiting_first_and_the_closed_ones_in_a_closed_fold() {
-    let w = World::new("rows");
+fn state_folds_and_heading_counts_follow_state_order() {
+    let w = World::new("order");
+    w.topic("ask", "Needs a yes.", "asking (needs a yes)");
+    w.topic("o", "In progress.", "open");
+    w.topic("dig", "Looking into it.", "digging");
+    w.topic("z", "Custom state.", "zebra");
     let mut h = board(&w);
-    let (b, a) = (
-        row(&h, "b").expect("no row b"),
-        row(&h, "a").expect("no row a"),
-    );
-    assert!(b.min.y < a.min.y, "the waiting topic is not first");
-    assert_eq!(b.height(), 22.0);
-    let in_row = h
-        .query_all_by_label("follow-up")
-        .any(|n| a.contains(n.rect().center()));
-    assert!(in_row, "a row shows the state word, not its reason");
-    assert_eq!(a.height(), 22.0);
+    let expected = [
+        "asking",
+        "open",
+        "waiting",
+        "digging",
+        "follow-up",
+        "zebra",
+        "settled",
+        "closed",
+    ];
+    let count_xs: Vec<f32> = expected
+        .iter()
+        .map(|word| {
+            in_topics_heading(&h, word)
+                .unwrap_or_else(|| panic!("no {word} in Topics heading"))
+                .min
+                .x
+        })
+        .collect();
     assert!(
-        row(&h, "d").is_some(),
-        "a settled topic (picked, queued) is not closed: its row stays in the list"
+        count_xs.windows(2).all(|pair| pair[0] < pair[1]),
+        "heading counts out of order: {count_xs:?}"
     );
+    unfold(&mut h, "Topics");
+    let fold_ys: Vec<f32> = expected
+        .iter()
+        .map(|word| h.get_by_label(&format!("fold {word}")).rect().min.y)
+        .collect();
     assert!(
-        row(&h, "c").is_none(),
-        "a closed topic shows with its fold closed"
+        fold_ys.windows(2).all(|pair| pair[0] < pair[1]),
+        "state folds out of order: {fold_ys:?}"
     );
     assert!(
         card(&h, "TOPICS").frame.min.y > card(&h, "QUEUES").frame.max.y - 1.0,
         "Topics is not under Lanes"
     );
-    fold(&mut h, "Closed");
-    assert!(row(&h, "c").is_some(), "no closed row once its fold opens");
     let frame = card(&h, "TOPICS").frame;
     picture(&mut h, "topics-card", Some(frame));
 }
 
 #[test]
-fn a_click_opens_a_row_to_its_whole_line_and_its_file_and_a_second_click_shuts_it() {
+fn only_asking_starts_open_while_topics_and_other_states_start_folded() {
+    let w = World::new("start-state");
+    w.topic("ask", "Needs a yes.", "asking (needs a yes)");
+    w.topic("o", "In progress.", "open");
+    w.topic("dig", "Looking into it.", "digging");
+    let mut h = board(&w);
+    assert!(h.state().folded.contains("TOPICS"));
+    assert!(h.query_by_label("fold asking").is_none());
+    assert!(row(&h, "ask").is_none());
+    unfold(&mut h, "Topics");
+    assert!(row(&h, "ask").is_some(), "asking should start open");
+    for stem in ["o", "b", "dig", "a", "d", "c"] {
+        assert!(
+            row(&h, stem).is_none(),
+            "{stem} should start folded under its state"
+        );
+    }
+}
+
+#[test]
+fn a_fold_opened_by_the_maintainer_stays_open_after_a_board_read() {
+    let w = World::new("stays-open");
+    let mut h = board(&w);
+    unfold(&mut h, "Topics");
+    unfold(&mut h, "waiting");
+    assert!(row(&h, "b").is_some());
+    h.state_mut().reading(Ok(saved()));
+    settle(&mut h);
+    assert!(
+        !h.state().folded.contains("TOPICS"),
+        "Topics folded back after a board read"
+    );
+    assert!(
+        row(&h, "b").is_some(),
+        "waiting fold closed after a board read"
+    );
+}
+
+#[test]
+fn heading_counts_show_while_topics_is_folded() {
+    let w = World::new("folded-counts");
+    let h = board(&w);
+    assert!(h.state().folded.contains("TOPICS"));
+    for word in ["waiting", "follow-up", "settled", "closed"] {
+        assert!(
+            in_topics_heading(&h, word).is_some(),
+            "missing heading count for {word} while Topics is folded"
+        );
+    }
+}
+
+#[test]
+fn a_row_hides_its_state_word_and_clicks_open_its_line_and_path() {
     let w = World::new("open");
     let mut h = board(&w);
+    unfold(&mut h, "Topics");
+    unfold(&mut h, "follow-up");
+    let a = row(&h, "a").expect("no row a");
+    assert_eq!(a.height(), 22.0);
+    let in_row = h
+        .query_all_by_label("follow-up")
+        .any(|n| a.contains(n.rect().center()));
+    assert!(!in_row, "a row should not show its state word");
     assert!(h.query_by_label("~/.pr-watch-dev/topics/a.md").is_none());
     h.get_by_role_and_label(Role::Button, "topic a").click();
     settle(&mut h);
+    common::tall(&mut h);
     assert!(
         h.query_by_label("~/.pr-watch-dev/topics/a.md").is_some(),
         "no file path under the open row"
@@ -126,6 +214,8 @@ fn a_click_opens_a_row_to_its_whole_line_and_its_file_and_a_second_click_shuts_i
 fn the_folder_is_read_at_the_board_read_and_not_at_each_frame() {
     let w = World::new("cache");
     let mut h = board(&w);
+    unfold(&mut h, "Topics");
+    unfold(&mut h, "follow-up");
     fs::remove_file(w.0.join("topics/a.md")).unwrap();
     settle(&mut h);
     assert!(
@@ -146,7 +236,8 @@ fn no_topics_says_so_and_no_tools_folder_draws_nothing() {
     for n in ["a", "b", "c", "d"] {
         fs::remove_file(w.0.join(format!("topics/{n}.md"))).unwrap();
     }
-    let h = board(&w);
+    let mut h = board(&w);
+    unfold(&mut h, "Topics");
     assert!(h.query_by_label("No open topics.").is_some());
     let mut b = Board::new(saved());
     b.tools = None;

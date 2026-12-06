@@ -326,7 +326,7 @@ fn the_list_command_says_name_and_state_word_then_the_line_waiting_first_then_on
     .unwrap();
     assert_eq!(
         listed(&w),
-        "Open (5)\n\nb \u{b7} waiting\nSecond thing.\n\nd \u{b7} waiting\nFourth.\n\na \u{b7} open\nFirst thing.\n\ng \u{b7} follow-up\nA follow up.\n\nh \u{b7} settled\nSeventh.\n\nClosed (2): e, f\n"
+        "Open (5)\n\na \u{b7} open\nFirst thing.\n\nb \u{b7} waiting\nSecond thing.\n\nd \u{b7} waiting\nFourth.\n\ng \u{b7} follow-up\nA follow up.\n\nh \u{b7} settled\nSeventh.\n\nClosed (2): e, f\n"
     );
 }
 
@@ -335,7 +335,7 @@ fn the_list_command_with_no_closed_topic_prints_no_closed_line() {
     let w = World::new("listnoclosed");
     assert_eq!(
         listed(&w),
-        "Open (2)\n\nb \u{b7} waiting\nSecond thing.\n\na \u{b7} open\nFirst thing.\n"
+        "Open (2)\n\na \u{b7} open\nFirst thing.\n\nb \u{b7} waiting\nSecond thing.\n"
     );
 }
 
@@ -378,16 +378,17 @@ fn the_list_command_with_no_topics_says_so() {
 }
 
 #[test]
-fn a_waiting_topic_with_a_reason_still_comes_first() {
+fn an_asking_topic_with_a_reason_comes_before_open_and_waiting() {
     let w = World::new("listwaitreason");
     fs::write(
         w.tools().join("topics/z.md"),
-        "# z\n\nLast by name.\n\nState: waiting (for the maintainer's yes). Opened: 2026-11-03\n",
+        "# z\n\nLast by name.\n\nState: asking (for the maintainer's yes). Opened: 2026-11-03\n",
     )
     .unwrap();
     let text = listed(&w);
     let at = |s: &str| text.find(s).unwrap_or_else(|| panic!("no {s} in {text}"));
-    assert!(at("z \u{b7} waiting") < at("a \u{b7} open"), "{text}");
+    assert!(at("z \u{b7} asking") < at("a \u{b7} open"), "{text}");
+    assert!(at("a \u{b7} open") < at("b \u{b7} waiting"), "{text}");
 }
 
 #[test]
@@ -407,7 +408,7 @@ fn the_list_command_with_open_leaves_out_the_closed_line() {
         .unwrap();
     assert_eq!(
         String::from_utf8_lossy(&out.stdout),
-        "Open (2)\n\nb \u{b7} waiting\nSecond thing.\n\na \u{b7} open\nFirst thing.\n"
+        "Open (2)\n\na \u{b7} open\nFirst thing.\n\nb \u{b7} waiting\nSecond thing.\n"
     );
 }
 

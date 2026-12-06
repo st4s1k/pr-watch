@@ -1,24 +1,56 @@
-use crate::cards::{part, section, Head};
+use crate::cards::{part, section, Column, Head};
 use crate::parts::{fact, Fact};
 use crate::prioritypill::PriorityPill;
 use crate::reader::items::Priority;
 use crate::theme::{
     regular, semibold, Tone, BODY, CONTROL_CORNER, CONTROL_HIGH, STRIPE, TEXT, TEXT2, TEXT3,
 };
-use crate::topics::{grouped, open, state_word, Topic};
+use crate::topics::{grouped, open, state_order, state_word, Topic};
 use crate::Board;
 use eframe::egui::{
-    self, vec2, Align, Frame, Label, Layout, Margin, RichText, Sense, TextWrapMode, Ui, UiBuilder,
+    self, vec2, Align, Color32, Frame, Label, Layout, Margin, RichText, Sense, TextWrapMode, Ui,
+    UiBuilder,
 };
+
+struct StateStyle {
+    title: Option<Color32>,
+    tone: Tone,
+}
+
+fn state_style(word: &str) -> StateStyle {
+    match word {
+        "asking" => StateStyle {
+            title: Some(Tone::Warn.colour()),
+            tone: Tone::Warn,
+        },
+        "waiting" => StateStyle {
+            title: Some(TEXT3),
+            tone: Tone::Plain,
+        },
+        _ => StateStyle {
+            title: None,
+            tone: Tone::Plain,
+        },
+    }
+}
+
+struct StateGroup {
+    word: String,
+    topics: Vec<Topic>,
+}
 
 pub struct TopicsCard;
 
 impl TopicsCard {
     const KEY: &str = "TOPICS";
-    const CLOSED: &str = "TOPICS CLOSED";
+
+    fn fold_first(b: &mut Board, key: &str) {
+        if b.later_seen.insert(key.into()) && !b.touched.contains_key(key) {
+            b.folded.insert(key.into());
+        }
+    }
 
     fn heading_facts(all: &[Topic]) -> Vec<Fact> {
-        const ORDER: [&str; 5] = ["open", "digging", "waiting", "settled", "closed"];
         let mut counts: Vec<(&str, usize)> = Vec::new();
         for word in all.iter().map(|t| state_word(&t.state)) {
             match counts.iter_mut().find(|(w, _)| *w == word) {
@@ -26,7 +58,7 @@ impl TopicsCard {
                 None => counts.push((word, 1)),
             }
         }
-        counts.sort_by_key(|(w, _)| ORDER.iter().position(|o| o == w).unwrap_or(ORDER.len()));
+        counts.sort_by_key(|(w, _)| state_order(w));
         let levels = [Priority::Urgent, Priority::High]
             .into_iter()
             .filter_map(|level| {
@@ -41,15 +73,11 @@ impl TopicsCard {
             });
         levels
             .chain(counts.into_iter().map(|(w, n)| {
-                fact(
-                    n,
-                    w,
-                    if w == "waiting" {
-                        Tone::Warn
-                    } else {
-                        Tone::Plain
-                    },
-                )
+                let style = state_style(w);
+                Fact {
+                    lit: style.tone == Tone::Warn,
+                    ..fact(n, w, style.tone)
+                }
             }))
             .collect()
     }
@@ -72,27 +100,39 @@ impl TopicsCard {
                     .font(regular(BODY))
                     .color(TEXT3),
             ));
+            return;
         }
-        for t in &live {
-            Self::row(ui, b, t);
-        }
-        if !closed.is_empty() {
-            if b.later_seen.insert(Self::CLOSED.into()) && !b.touched.contains_key(Self::CLOSED) {
-                b.folded.insert(Self::CLOSED.into());
+        let mut groups: Vec<StateGroup> = Vec::new();
+        for t in live.into_iter().chain(closed) {
+            let word = state_word(&t.state);
+            match groups.iter_mut().find(|g| g.word == word) {
+                Some(group) => group.topics.push(t),
+                None => groups.push(StateGroup {
+                    word: word.to_string(),
+                    topics: vec![t],
+                }),
             }
-            let head = Head::new(Self::CLOSED, "Closed").facts(vec![fact(
-                closed.len(),
-                "closed",
-                Tone::Plain,
-            )]);
+        }
+        groups.sort_by(|a, b| state_order(&a.word).cmp(&state_order(&b.word)));
+        for group in &groups {
+            let key = format!("{} {}", Self::KEY, group.word);
+            if group.word != "asking" {
+                Self::fold_first(b, &key);
+            }
+            let mut head = Head::new(&key, &group.word)
+                .column(Column::Full)
+                .facts(vec![fact(group.topics.len(), "", Tone::Plain)]);
+            if let Some(colour) = state_style(&group.word).title {
+                head = head.title_colour(colour);
+            }
             part(
                 ui,
                 b,
-                live.is_empty(),
+                true,
                 &head,
                 |_, _| {},
                 |ui, b| {
-                    for t in &closed {
+                    for t in &group.topics {
                         Self::row(ui, b, t);
                     }
                 },
@@ -103,7 +143,10 @@ impl TopicsCard {
     pub fn show(ui: &mut Ui, b: &mut Board) {
         let Some(tools) = b.tools.clone() else { return };
         let all = b.topics.get_or_insert_with(|| open(&tools)).clone();
-        let head = Head::new(Self::KEY, "Topics").facts(Self::heading_facts(&all));
+        Self::fold_first(b, Self::KEY);
+        let head = Head::new(Self::KEY, "Topics")
+            .column(Column::Half)
+            .facts(Self::heading_facts(&all));
         section(ui, b, false, &head, |_, _| {}, Self::body);
     }
 
@@ -137,14 +180,6 @@ impl TopicsCard {
             Label::new(RichText::new(&t.name).font(semibold(BODY)).color(TEXT))
                 .wrap_mode(TextWrapMode::Extend),
         );
-        let word = state_word(&t.state);
-        let waiting = word == "waiting";
-        let state = RichText::new(word).font(regular(BODY)).color(if waiting {
-            Tone::Warn.colour()
-        } else {
-            TEXT3
-        });
-        inner.add(Label::new(state).wrap_mode(TextWrapMode::Extend));
         inner.add(Label::new(RichText::new(&t.line).font(regular(BODY)).color(TEXT2)).truncate());
         if res.clicked() {
             b.opened = (!open).then(|| (Self::KEY.to_string(), t.stem.clone()));

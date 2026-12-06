@@ -3,8 +3,8 @@ use crate::parts::{facts, pill_within, record, Fact};
 use crate::theme::{semibold, Tone, LINE, TEXT, TEXT2, TEXT3, TITLE};
 use crate::Board;
 use eframe::egui::{
-    self, collapsing_header::CollapsingState, vec2, Align, Frame, Id, Label, Layout, Margin, Rect,
-    Response, RichText, Sense, Stroke, Ui, UiBuilder,
+    self, collapsing_header::CollapsingState, vec2, Align, Color32, Frame, Id, Label, Layout,
+    Margin, Rect, Response, RichText, Sense, Stroke, Ui, UiBuilder,
 };
 use num_traits::ToPrimitive;
 use std::f32::consts::FRAC_PI_2;
@@ -36,6 +36,7 @@ pub struct Head<'a> {
     pub pill_tip: String,
     pub facts: Vec<Fact>,
     pub icon: Option<Icon>,
+    pub title_colour: Option<Color32>,
     pub column: Option<Column>,
     pub nested: bool,
     pub pinned: bool,
@@ -52,6 +53,7 @@ impl<'a> Head<'a> {
             pill_tip: String::new(),
             facts: vec![],
             icon: None,
+            title_colour: None,
             column: None,
             nested: false,
             pinned: false,
@@ -73,6 +75,12 @@ impl<'a> Head<'a> {
     #[must_use]
     pub fn icon(mut self, icon: Option<Icon>) -> Self {
         self.icon = icon;
+        self
+    }
+
+    #[must_use]
+    pub fn title_colour(mut self, colour: Color32) -> Self {
+        self.title_colour = Some(colour);
         self
     }
 
@@ -163,7 +171,9 @@ pub(crate) fn header(
     inner.spacing_mut().item_spacing.x = GAP;
     let mark = chevron_at(&mut inner, openness, size, head.name.unwrap_or(head.title));
     flip |= mark.clicked();
-    let colour = if level == Level::Part { TEXT2 } else { TEXT };
+    let colour = head
+        .title_colour
+        .unwrap_or(if level == Level::Part { TEXT2 } else { TEXT });
     if let Some(icon) = head.icon {
         inner.add(icon.image(16.0, colour));
     }

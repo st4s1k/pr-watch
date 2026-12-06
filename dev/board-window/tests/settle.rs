@@ -571,13 +571,37 @@ fn save_refused_while_another_topic_still_says_open() {
     assert_eq!(
         refusals(&s, &repo.0),
         vec![
-            r#"b: still "State: open"; set it settled, follow-up or waiting (after a)"#.to_string()
+            r#"b: still "State: open"; set it asking, settled, follow-up or waiting (after a)"#
+                .to_string()
         ]
     );
     let out = repo.run("save", &serde_json::to_string(&s).unwrap());
     assert_eq!(out.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&out.stdout).contains("b: still \"State: open\""));
     assert!(!repo.flag().exists());
+}
+
+#[test]
+fn save_passes_when_a_topic_has_state_asking() {
+    let repo = Repo::new("askingother");
+    topic_file(&repo, "a", "open. Opened: 2026-11-06 10:14.");
+    topic_file(
+        &repo,
+        "b",
+        "asking (needs a yes). Opened: 2026-11-06 10:14.",
+    );
+    let s = saving("a");
+    assert!(
+        refusals(&s, &repo.0).is_empty(),
+        "{:?}",
+        refusals(&s, &repo.0)
+    );
+    assert_eq!(
+        repo.run("save", &serde_json::to_string(&s).unwrap())
+            .status
+            .code(),
+        Some(0)
+    );
 }
 
 #[test]

@@ -581,6 +581,7 @@ fn agy_launch_uses_trusted_workspaces() {
     let cmd = launcher.build_command(&args, &options, Path::new("/bin/prw"));
     assert_eq!(cmd[0], "/bin/agy");
     assert!(cmd.contains(&"--dangerously-skip-permissions".into()));
+    assert!(cmd.windows(2).any(|w| w == ["--mode", "auto"]));
     let at = cmd.iter().position(|arg| arg == "--settings").unwrap();
     let settings: Value = serde_json::from_str(&cmd[at + 1]).unwrap();
     let trusted = settings["trustedWorkspaces"].as_array().unwrap();

@@ -1,6 +1,6 @@
 {
   "name": "devboard",
-  "version": "3.36.0",
+  "version": "3.37.0",
   "description": "Adds nothing: it holds the dev tools' version",
   "author": {
     "name": "pr-watch maintainer"

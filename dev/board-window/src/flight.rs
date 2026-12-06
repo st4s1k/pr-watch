@@ -4,6 +4,7 @@ use crate::flightfacts::{Facts, FlightFacts};
 use crate::icons::Icon;
 use crate::links::Links;
 use crate::parts::{cut, grid, grid_least, pill, quiet, row};
+use crate::pausewhy;
 use crate::prioritypill::PriorityPill;
 use crate::read::{gate_wait, holds, runner_session, Lane};
 use crate::reader::flight::{By, Flight, InFlight};
@@ -51,12 +52,34 @@ impl FlightPart {
             &Head::new(&key, &head),
             |ui, b| {
                 let held = holds(&b.read).lanes.contains_key(lane);
-                let (icon, words, verb) = if held {
-                    (Icon::Play, "Resume runner", "resume")
-                } else {
-                    (Icon::Pause, "Pause runner", "pause")
-                };
-                Controls::action(ui, b, icon, words, &owner, Kind::Plain, cmd(&[verb, lane]));
+                if held {
+                    Controls::action(
+                        ui,
+                        b,
+                        Icon::Play,
+                        "Resume runner",
+                        &owner,
+                        Kind::Plain,
+                        cmd(&["resume", lane]),
+                    );
+                } else if Controls::action(
+                    ui,
+                    b,
+                    Icon::Pause,
+                    "Pause runner",
+                    &owner,
+                    Kind::Plain,
+                    vec![],
+                ) {
+                    pausewhy::ask(
+                        ui.ctx(),
+                        pausewhy::Ask::new(
+                            "Why pause runner?",
+                            format!("Pause runner {owner}").trim(),
+                            cmd(&["pause", lane]),
+                        ),
+                    );
+                }
             },
             |ui, b| {
                 if let Some(words) = gate_wait(l) {

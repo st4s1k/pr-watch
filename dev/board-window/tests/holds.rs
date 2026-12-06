@@ -163,6 +163,7 @@ fn pause_resume_and_pause_here_show_at_once() {
         by: By::You,
         since: Ok(at("09:00")),
         waiting_for: vec![],
+        why: String::new(),
     });
     r["holds"] = json!(held);
     let rec = Recorder::new();
@@ -205,4 +206,28 @@ fn only_the_bugs_queues_first_row_past_its_list_carries_the_release_mark() {
     let h = read_in(&t);
     assert_eq!(h.left_out("bugs", &["a", "b"]), Some(1));
     assert_eq!(h.left_out("refactor", &["a", "b"]), None);
+}
+
+#[test]
+fn paused_and_here_reasons_and_old_bare_time() {
+    let t = Tools::new("holds-reasons");
+    t.file(
+        "state/holds.json",
+        r#"{"paused": {"bugs": "2026-10-30T05:30:00", "tools": {"at": "2026-10-30T06:00:00", "why": "usage"}, "all": {"at": "2026-10-30T07:00:00", "why": "a restart on new code"}}}"#,
+    );
+    t.file(
+        "state/lane-bugs.json",
+        r#"{"pause-here": {"at": "bug-item", "why": "usage"}}"#,
+    );
+    t.file("state/lane-tools.json", r#"{"pause-here": "tool-item"}"#);
+    let h = read_in(&t);
+    assert_eq!(h.lanes["bugs"], Ok(at("10-30 05:30")));
+    assert_eq!(h.why_by_you("bugs"), "");
+    assert_eq!(h.lanes["tools"], Ok(at("10-30 06:00")));
+    assert_eq!(h.why_by_you("tools"), "usage");
+    assert_eq!(h.why_by_you("queue"), "a restart on new code");
+    assert_eq!(h.here["bugs"], "bug-item");
+    assert_eq!(h.here_why("bugs"), "usage");
+    assert_eq!(h.here["tools"], "tool-item");
+    assert_eq!(h.here_why("tools"), "");
 }

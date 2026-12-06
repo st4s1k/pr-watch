@@ -58,15 +58,38 @@ impl Kind {
 
 #[derive(Clone, Default, Debug)]
 pub struct Holds {
-    pub paused: BTreeMap<String, String>,
+    pub paused: BTreeMap<String, Pause>,
     pub stopped: BTreeMap<String, Stop>,
     pub waiting: BTreeMap<String, String>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Pause {
+    pub at: String,
+    pub why: String,
+}
+
+impl Pause {
+    pub fn value(&self) -> Value {
+        json!({"at": self.at, "why": self.why})
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Stop {
     pub at: String,
     pub why: String,
+    pub by_you: bool,
+}
+
+impl Stop {
+    pub fn value(&self) -> Value {
+        if self.by_you {
+            json!({"at": self.at, "why": self.why, "by": "you"})
+        } else {
+            json!({"at": self.at, "why": self.why})
+        }
+    }
 }
 
 impl Holds {
@@ -79,6 +102,30 @@ impl Holds {
             .collect()
     }
 
+    fn pauses(value: Option<&Value>) -> BTreeMap<String, Pause> {
+        let Some(Value::Object(map)) = value else {
+            return BTreeMap::new();
+        };
+        map.iter()
+            .filter_map(|(k, v)| {
+                let pause = if let Some(at) = v.as_str() {
+                    Pause {
+                        at: at.to_string(),
+                        why: String::new(),
+                    }
+                } else {
+                    let at = v.get("at").and_then(Value::as_str)?;
+                    let why = v.get("why").and_then(Value::as_str).unwrap_or("");
+                    Pause {
+                        at: at.to_string(),
+                        why: why.to_string(),
+                    }
+                };
+                Some((k.clone(), pause))
+            })
+            .collect()
+    }
+
     pub fn parse(text: &str) -> Holds {
         let json: Value = serde_json::from_str(text).unwrap_or(Value::Null);
         let stopped = match json.get("stopped") {
@@ -87,11 +134,17 @@ impl Holds {
                 .map(|(k, v)| {
                     let text =
                         |key: &str| v.get(key).and_then(Value::as_str).unwrap_or("").to_string();
+                    let why = text("why");
+                    let by_you = match v.get("by").and_then(Value::as_str) {
+                        Some(by) => by == "you",
+                        None => why != super::restart::RESTART_WHY,
+                    };
                     (
                         k.clone(),
                         Stop {
                             at: text("at"),
-                            why: text("why"),
+                            why,
+                            by_you,
                         },
                     )
                 })
@@ -99,7 +152,7 @@ impl Holds {
             _ => BTreeMap::new(),
         };
         Holds {
-            paused: Self::texts(json.get("paused")),
+            paused: Self::pauses(json.get("paused")),
             stopped,
             waiting: Self::texts(json.get("waiting")),
         }
@@ -120,10 +173,14 @@ impl Holds {
             return held("stopped", true, "");
         }
         if let Some(stop) = self.stopped.get(lane) {
-            return held("stopped", stop.why.is_empty(), &stop.why);
+            return held("stopped", stop.by_you, &stop.why);
         }
-        if (is_runner && self.paused.contains_key(ALL)) || self.paused.contains_key(lane) {
-            return held("paused", true, "");
+        let pause = self
+            .paused
+            .get(lane)
+            .or_else(|| is_runner.then(|| self.paused.get(ALL)).flatten());
+        if let Some(pause) = pause {
+            return held("paused", true, &pause.why);
         }
         match self.waiting.get(lane) {
             Some(why) => held("waiting", false, why),
@@ -134,12 +191,9 @@ impl Holds {
     pub fn set(state: &Path, kind: Kind, key: &str, value: &Value) {
         let old = kind.old_names(key, state.join(".lane-ids").exists());
         let now: Option<Value> = match kind {
-            Kind::Paused => Self::read(state).paused.get(key).map(|v| json!(v)),
+            Kind::Paused => Self::read(state).paused.get(key).map(Pause::value),
             Kind::Waiting => Self::read(state).waiting.get(key).map(|v| json!(v)),
-            Kind::Stopped => Self::read(state)
-                .stopped
-                .get(key)
-                .map(|s| json!({"at": s.at, "why": s.why})),
+            Kind::Stopped => Self::read(state).stopped.get(key).map(Stop::value),
         };
         let away = value.is_null();
         let drop_old = || {
@@ -202,7 +256,8 @@ impl Held {
     pub fn words(&self) -> String {
         match (self.held, self.by_you) {
             ("running", _) => "running".into(),
-            (held, true) => format!("{held} by you"),
+            (held, true) if self.why.is_empty() => format!("{held} by you"),
+            (held, true) => format!("{held} by you: {}", self.why),
             (held, false) => format!("{held}: {}", self.why),
         }
     }

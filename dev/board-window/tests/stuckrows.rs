@@ -370,6 +370,7 @@ fn your_stop_your_pause_and_a_planned_restart_leave_no_red_row() {
         by: By::You,
         since: Ok("09:00".into()),
         waiting_for: vec![],
+        why: String::new(),
     });
     assert_eq!(
         amber(down(&mut g, &said, &[])),

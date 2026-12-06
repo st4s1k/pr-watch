@@ -162,7 +162,13 @@ fn a_failed_stop_says_why_and_sets_no_card() {
 fn a_global_pause_or_the_stopped_file_holds_every_lane() {
     let mut w = idle();
     w.holds = Holds::default();
-    w.holds.paused.insert("all".into(), "x".into());
+    w.holds.paused.insert(
+        "all".into(),
+        crate::control::holds::Pause {
+            at: "x".into(),
+            why: String::new(),
+        },
+    );
     SonarNet::run(&mut w);
     assert_eq!(w.stops, 1);
     let mut w = idle();

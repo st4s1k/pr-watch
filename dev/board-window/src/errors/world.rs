@@ -45,7 +45,7 @@ impl Real {
         }
     }
 
-    pub fn held_by_you(paused: &BTreeMap<String, String>) -> bool {
+    pub fn held_by_you(paused: &BTreeMap<String, crate::control::holds::Pause>) -> bool {
         paused.contains_key(ALL) || paused.contains_key(pause_id("triage"))
     }
 

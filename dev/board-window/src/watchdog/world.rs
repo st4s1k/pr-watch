@@ -38,7 +38,7 @@ use crate::whole::Whole;
 use crate::Error;
 use num_traits::ToPrimitive;
 use prw_core::cli::Cli;
-use serde_json::{json, Value};
+use serde_json::Value;
 use std::cell::RefCell;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -182,12 +182,7 @@ impl WatchState for Real {
     }
 
     fn keep_stop(&self, id: &str, stop: &Stop) {
-        Holds::set(
-            &self.state(),
-            Kind::Stopped,
-            id,
-            &json!({"at": stop.at, "why": stop.why}),
-        );
+        Holds::set(&self.state(), Kind::Stopped, id, &stop.value());
     }
 
     fn read_topic(&self, name: &str) -> String {

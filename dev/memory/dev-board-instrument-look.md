@@ -2,10 +2,15 @@
 name: dev-board-instrument-look
 description: "The devboard (egui window, prw-dev) is a dense technical instrument like Blender or IntelliJ; how to judge a layout; name it 'the devboard'"
 metadata:
+  node_type: memory
   type: feedback
+  originSessionId: e50e8572-cead-4447-8f79-895730fe7f2d
+  modified: 2026-12-06T21:41:00.191Z
 ---
 
 ## Look
+
+Since 2026-12-06 the devboard's panes take the app's widgets and theme from prw-ui (the Then in decision "The app's look has one page of rules", item `the-devboard-s-panes-draw-with-the-app-s`). The maintainer wants the developer edition to work like the standard edition. Until that item lands, the rules below hold. Its picture yes shows each pane before and after.
 
 The devboard (dev/board-window, egui) is a technical instrument. It has dense rows, small flat buttons, small radius, text-size labels, no big display numbers, no web pills. Start every window mockup from IntelliJ's new UI and Blender ([[reuse-tested-designs]]). Use about 13 px text, 22 px rows, 20-22 px buttons with radius 3, 16 px icons, 8 px panel padding. Keep egui's defaults. Separate things as egui's own demo does. Use framed panels with a header strip, 1 px separators, aligned two-column grids with striped rows, tables with a header row. The PR Watch page keeps its own look.
 

@@ -107,7 +107,7 @@ pub fn auto(b: &Board) -> Option<bool> {
     )
 }
 
-pub fn button(ui: &mut Ui, b: &mut Board) {
+pub fn auto_start(ctx: &egui::Context, b: &mut Board) {
     let fetched = b.restart.newer.get();
     let newer = fetched == Some(true);
     let main = b.restart.newer.main();
@@ -115,17 +115,21 @@ pub fn button(ui: &mut Ui, b: &mut Board) {
     if fetched == Some(false) || moved {
         b.restart.tried = None;
     }
-    let auto = auto(b);
     if due(
         newer,
-        auto == Some(true),
+        auto(b) == Some(true),
         &b.restart,
         main.as_deref(),
-        egui::Popup::is_any_open(ui.ctx()),
+        egui::Popup::is_any_open(ctx),
     ) {
         b.restart.tried = Some(main.unwrap_or_default());
-        begin(ui, b);
+        begin(ctx, b);
     }
+}
+
+pub fn button(ui: &mut Ui, b: &mut Board) {
+    let newer = b.restart.newer.get() == Some(true);
+    let auto = auto(b);
     if b.restart.building {
         ui.add_enabled_ui(false, |ui| face(ui, "Building…", TEXT3));
         return;
@@ -183,7 +187,7 @@ fn popup(ui: &mut Ui, b: &mut Board, newer: bool, auto: bool) {
             .add_enabled(can_update(newer, &b.restart), button)
             .on_hover_text(Tips::tip("Update", if soon { "auto-update" } else { "" }));
         if r.clicked() {
-            begin(ui, b);
+            begin(ui.ctx(), b);
             b.presses.push("Restart to update".into());
             ui.close();
         }
@@ -204,11 +208,11 @@ fn face(ui: &mut Ui, words: &str, colour: egui::Color32) -> egui::Response {
     r
 }
 
-fn begin(ui: &Ui, b: &mut Board) {
+fn begin(ctx: &egui::Context, b: &mut Board) {
     b.restart.building = true;
     b.restart.failed = false;
     let mut words = vec!["prw-dev", "restart"];
-    let at = place(ui.ctx());
+    let at = place(ctx);
     words.extend(at.as_deref());
     b.run("Restart to update", cmd(&words), Then::Restart);
 }

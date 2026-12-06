@@ -131,7 +131,7 @@ const PS: &str = "\
 36608  20.1 3100000 fseventsd        /System/Library/Frameworks/CoreServices.framework/fseventsd
 ";
 
-fn read_full() -> Reading {
+fn reading_with_load(load: [f32; 3]) -> Reading {
     let texts = Texts {
         ps: PS.into(),
         vm_stat: "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages wired down: 296144.\nPages purgeable: 7865.\nAnonymous pages: 916239.\nPages occupied by compressor: 525283.\n".into(),
@@ -139,47 +139,136 @@ fn read_full() -> Reading {
         df_main: "Filesystem 1024-blocks Used Available Capacity iused ifree %iused Mounted on\n/dev/disk3s3s1 482797652 13432920 86815616 14% 486811 868156160 0% /\n".into(),
         df_builds: None,
     };
-    Reading::parse([57.9, 41.2, 30.5], 10, 20.0, &texts)
+    Reading::parse(load, 10, 20.0, &texts)
+}
+
+fn read_full() -> Reading {
+    reading_with_load([29.0, 22.0, 18.0])
+}
+
+fn read_near() -> Reading {
+    reading_with_load([14.0, 11.0, 9.0])
+}
+
+fn read_quiet() -> Reading {
+    reading_with_load([4.0, 3.0, 2.0])
+}
+
+fn y_of(h: &Harness<'static>, label: &str) -> f32 {
+    h.get_by_label(label).rect().min.y
 }
 
 #[test]
-fn the_open_panel_lists_each_part_and_a_program_once_in_each_top_list() {
+fn the_answer_line_matches_load_above_near_and_under_the_limit() {
+    let mut busy = meter_with(read_full, 1400.0);
+    press_meter(&mut busy);
+    until(&mut busy, "Memory");
+    busy.get_by_label("Busy \u{b7} runners hold new work");
+    busy.get_by_label("Load 29 on 10 cores. Runners wait above 20.");
+    busy.get_by_label("Mostly: rustc fix, agy");
+
+    let mut near = meter_with(read_near, 1400.0);
+    press_meter(&mut near);
+    until(&mut near, "Memory");
+    near.get_by_label("Fine");
+
+    let mut quiet = meter_with(read_quiet, 1400.0);
+    press_meter(&mut quiet);
+    until(&mut quiet, "Memory");
+    quiet.get_by_label("Quiet");
+}
+
+#[test]
+fn totals_are_last_in_their_section_and_program_rows_are_sorted_by_cpu() {
     let mut h = meter_with(read_full, 1400.0);
     press_meter(&mut h);
-    until(&mut h, "fseventsd memory");
-    for label in [
-        "Load",
-        "CPU",
-        "Memory",
-        "What we run",
-        "Disks",
-        "Builds disk",
-        "not mounted",
-        "Pressure",
-        "warning",
-        "All of ours",
-        "rustc fix",
-        "\u{d7}3",
-    ] {
-        assert!(h.query_all_by_label(label).count() >= 1, "no {label}");
-    }
-    assert_eq!(h.query_all_by_label("plugin-container").count(), 2);
+    until(&mut h, "All cores");
+    assert!(h.query_by_label("fseventsd memory").is_none());
+
+    let what_we_run = y_of(&h, "What we run");
+    let rustc = y_of(&h, "rustc fix");
+    let agy = y_of(&h, "agy");
+    let claude = y_of(&h, "claude");
+    let cargo = y_of(&h, "cargo load-panel");
+    let prw_dev = y_of(&h, "prw-dev");
+    let all_of_ours = y_of(&h, "All of ours");
+    let rest = y_of(&h, "Rest of the Mac");
+    let fseventsd = y_of(&h, "fseventsd");
+    let opendirectoryd = y_of(&h, "opendirectoryd");
+    let firefox = y_of(&h, "firefox");
+    let plugin = y_of(&h, "plugin-container");
+    let idea = y_of(&h, "idea");
+    let all_cores = y_of(&h, "All cores");
+
+    assert!(what_we_run < rustc);
+    assert!(rustc < agy);
+    assert!(agy < claude);
+    assert!(claude < cargo);
+    assert!(cargo < prw_dev);
+    assert!(prw_dev < all_of_ours);
+    assert!(all_of_ours < rest);
+    assert!(rest < fseventsd);
+    assert!(fseventsd < opendirectoryd);
+    assert!(opendirectoryd < firefox);
+    assert!(firefox < plugin);
+    assert!(plugin < idea);
+    assert!(idea < all_cores);
+
+    assert!(h.query_all_by_label("Memory").count() >= 1);
+    assert!(h.query_all_by_label("Disks").count() >= 1);
+
     if let Ok(folder) = std::env::var("BOARD_PICTURES") {
-        h.run_steps(2);
-        let at = h.ctx.memory(|m| {
-            m.layer_ids()
-                .filter(|l| l.order == Order::Foreground)
-                .filter_map(|l| m.area_rect(l.id))
-                .fold(Rect::NOTHING, eframe::egui::Rect::union)
-        });
-        let (w, high) = (
-            pixels((at.max.x + 24.0) * 2.0),
-            pixels((at.max.y + 24.0) * 2.0),
-        );
-        let img = h.render().expect("render");
-        image::imageops::crop_imm(&img, 0, 0, w, high)
-            .to_image()
-            .save(format!("{folder}/load-panel.png"))
-            .expect("save");
+        save_picture(&mut h, &format!("{folder}/load-panel.png"));
+        let mut light = meter_with_palette(read_full, 1400.0, &prw_ui::themes::LIGHT);
+        press_meter(&mut light);
+        until(&mut light, "All cores");
+        save_picture(&mut light, &format!("{folder}/load-panel-light.png"));
     }
+}
+
+fn meter_with_palette(
+    read: fn() -> Reading,
+    high: f32,
+    palette: &'static prw_ui::theme::Palette,
+) -> Harness<'static> {
+    let panel = LoadPanel::new(read);
+    Harness::builder()
+        .allow_missing_glyphs()
+        .with_context_setup(move |ctx| {
+            prw_dev::fonts::Fonts::install(ctx);
+            prw_ui::theme::install(ctx, palette);
+        })
+        .with_size(vec2(700.0, high))
+        .with_pixels_per_point(2.0)
+        .build_ui(move |ui| {
+            let at = draw(
+                ui,
+                Some(Meter {
+                    load: 29.0,
+                    cores: 10,
+                    limit: 20.0,
+                }),
+                true,
+            );
+            panel.show(&at);
+        })
+}
+
+fn save_picture(h: &mut Harness<'static>, path: &str) {
+    h.run_steps(2);
+    let at = h.ctx.memory(|m| {
+        m.layer_ids()
+            .filter(|l| l.order == Order::Foreground)
+            .filter_map(|l| m.area_rect(l.id))
+            .fold(Rect::NOTHING, eframe::egui::Rect::union)
+    });
+    let (w, high) = (
+        pixels((at.max.x + 24.0) * 2.0),
+        pixels((at.max.y + 24.0) * 2.0),
+    );
+    let img = h.render().expect("render");
+    image::imageops::crop_imm(&img, 0, 0, w, high)
+        .to_image()
+        .save(path)
+        .expect("save");
 }

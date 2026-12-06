@@ -186,7 +186,8 @@ fn claude_needs_no_folder_and_end_removes_agy_folder() {
         ..Record::default()
     };
     Record::claim(&mut conn, &wanted, false).unwrap();
-    let folder = state.session_agents(&wanted.id);
+    let wanted_id: prw_core::SessionId = wanted.id.parse().unwrap();
+    let folder = state.session_agents(&wanted_id);
     fs::create_dir_all(&folder).unwrap();
     assert!(folder.is_dir());
 
@@ -214,11 +215,12 @@ fn claude_needs_no_folder_and_end_removes_agy_folder() {
             ..Record::default()
         };
         Record::claim(&mut conn, &rec, false).unwrap();
-        fs::create_dir_all(state.session_agents(id)).unwrap();
+        let sid: prw_core::SessionId = id.parse().unwrap();
+        fs::create_dir_all(state.session_agents(&sid)).unwrap();
     }
     Record::set_state(&mut conn, "ended-1", Session::Ended).unwrap();
     SessionFolder::sweep(&state, &conn);
-    assert!(state.session_agents("live-1").is_dir());
-    assert!(!state.session_agents("ended-1").exists());
+    assert!(state.session_agents(&"live-1".parse().unwrap()).is_dir());
+    assert!(!state.session_agents(&"ended-1".parse().unwrap()).exists());
     let _ = fs::remove_dir_all(&dir);
 }

@@ -53,10 +53,11 @@ fn a_move_question_names_its_repo() {
 fn an_answer_the_session_did_not_get_leaves_the_question_open_and_keeps_no_hidden_copy() {
     let (path, dir, mut conn, reg) = world("unsent");
     let mut sessions = MockSessions::new();
+    let sid: prw_core::SessionId = SESSION.parse().unwrap();
     sessions
         .expect_send()
         .times(1)
-        .with(eq(SESSION), eq("Your user answers: the nullable one"))
+        .with(eq(sid), eq("Your user answers: the nullable one"))
         .returning(|_, _| Err(ClientError::NotRunning(SESSION.into())));
     let programs = MockPrograms::new();
     let claude = MockProvider::new();
@@ -101,11 +102,12 @@ fn an_answer_the_session_did_not_get_leaves_the_question_open_and_keeps_no_hidde
 fn an_answer_reaches_the_session_once_and_closes_the_question() {
     let (path, dir, mut conn, reg) = world("sent");
     let mut sessions = MockSessions::new();
+    let sid: prw_core::SessionId = SESSION.parse().unwrap();
     sessions
         .expect_send()
         .times(1)
         .with(
-            eq(SESSION),
+            eq(sid),
             function(|text: &str| text == "Your user answers: the nullable one"),
         )
         .returning(|_, _| Ok(()));

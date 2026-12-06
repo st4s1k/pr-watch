@@ -123,14 +123,15 @@ fn a_session_ends_once_its_pr_merged_and_the_stay_open_time_passed() {
     assert_ne!(Record::get(&conn, SESSION).unwrap().unwrap().state, "ended");
 
     let mut sessions = MockSessions::new();
+    let sid: prw_core::SessionId = SESSION.parse().unwrap();
     sessions
         .expect_end()
         .times(1)
-        .with(eq(SESSION))
+        .with(eq(sid))
         .returning(|_| Ok(()));
     sessions
         .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.into())));
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
     let mut programs = MockPrograms::new();
     programs.expect_find().returning(|_| None);
     programs
@@ -183,14 +184,15 @@ fn a_session_that_owes_its_delivery_runs_on_after_the_stay_open_time_until_it_sa
     .unwrap();
 
     let mut sessions = MockSessions::new();
+    let sid: prw_core::SessionId = SESSION.parse().unwrap();
     sessions
         .expect_end()
         .times(1)
-        .with(eq(SESSION))
+        .with(eq(sid))
         .returning(|_| Ok(()));
     sessions
         .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.into())));
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
     let mut programs = MockPrograms::new();
     programs.expect_find().returning(|_| None);
     programs

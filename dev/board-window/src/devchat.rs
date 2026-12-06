@@ -180,7 +180,9 @@ impl DevChat {
                     if let Ok(Some(record)) = Record::get(conn, &chat.session) {
                         if record.cli != active {
                             if record.state != "ended" {
-                                let _ = sessions.end(&record.host);
+                                if let Ok(host) = record.host.parse() {
+                                    let _ = sessions.end(&host);
+                                }
                                 let _ = Record::set_state(conn, &record.id, Session::Ended);
                             }
                             let _ = Chat::set(conn, &chat.id, Some(""), "stopped", "");

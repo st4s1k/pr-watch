@@ -437,7 +437,11 @@ impl<'a> Launcher<'a> {
         }
         if args.resume {
             self.end().wait_gone(&session.host, Duration::from_secs(5));
-            if self.sessions.info(&session.host).is_ok() {
+            let running = session
+                .host
+                .parse::<prw_core::SessionId>()
+                .is_ok_and(|host| self.sessions.info(&host).is_ok());
+            if running {
                 Record::set_state(conn, &session.id, Session::Ended)?;
                 return Err(Error::StillRunning(session.id.clone()));
             }
@@ -507,7 +511,9 @@ impl<'a> Launcher<'a> {
             ticket: job.ticket,
             pr: &session.pr,
         };
-        self.sessions.start(id, &label, &setup, &command)?;
+        let session_id: prw_core::SessionId =
+            id.parse().map_err(|why| Error::Stored(format!("{why}")))?;
+        self.sessions.start(&session_id, &label, &setup, &command)?;
         Ok(())
     }
 
@@ -550,8 +556,13 @@ impl<'a> Launcher<'a> {
                 .provider()
                 .models(state_dir)
                 .flags(&options.model.name, &options.model.effort);
-            let session_dir = state_dir.session_agents(id);
-            added.push(session_dir.clone());
+            let session_dir = id
+                .parse::<prw_core::SessionId>()
+                .ok()
+                .map(|sid| state_dir.session_agents(&sid));
+            if let Some(ref dir) = session_dir {
+                added.push(dir.clone());
+            }
             let mut settings = serde_json::Map::new();
             let trusted = Self::trusted_workspaces(&options.folder, &added);
             if !trusted.is_empty() {
@@ -585,7 +596,7 @@ impl<'a> Launcher<'a> {
                 effort: flags.effort,
                 system: None,
                 tickets,
-                skills: Some(session_dir),
+                skills: session_dir,
                 work,
                 settings: Value::Object(settings),
                 prompt: prompt.to_string(),
@@ -793,8 +804,11 @@ impl<'a> Launcher<'a> {
         let mut folders = vec![options.folder.clone()];
         folders.extend(self.ticket_work(options.words, job.ticket));
         let mut read = self.read_folders(options.words, on_ticket);
+        let session_id: Option<prw_core::SessionId> = id.parse().ok();
         if cli.provider().info().guard_reads_session_agents() {
-            read.push(state_dir.session_agents(id).display().to_string());
+            if let Some(ref session_id) = session_id {
+                read.push(state_dir.session_agents(session_id).display().to_string());
+            }
         }
         let handed = matches!(options.words, Kind::Review);
         let limits = json!({
@@ -802,8 +816,16 @@ impl<'a> Launcher<'a> {
             "folders": folders,
             "read": read,
             "jira_keys": [job.ticket],
-            "keys_file": if on_ticket { state_dir.session_keys(id) } else { PathBuf::new() },
-            "reads_file": if handed { state_dir.session_reads(id) } else { PathBuf::new() },
+            "keys_file": if on_ticket {
+                session_id.as_ref().map_or_else(PathBuf::new, |sid| state_dir.session_keys(sid))
+            } else {
+                PathBuf::new()
+            },
+            "reads_file": if handed {
+                session_id.as_ref().map_or_else(PathBuf::new, |sid| state_dir.session_reads(sid))
+            } else {
+                PathBuf::new()
+            },
             "tickets_dir": Settings::of(state_dir).setting("tickets_dir").as_str().unwrap_or(""),
             "prw": prw,
             "orchestrator": Models::is_orchestrator(&options.model.name),

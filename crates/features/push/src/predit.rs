@@ -142,7 +142,11 @@ impl Ask<'_, '_> {
             .ticket()
             .map_or_else(|| session.key.to_string(), ToString::to_string)];
         tickets.extend(
-            std::fs::read_to_string(self.state_dir.session_keys(&session.id))
+            session
+                .id
+                .parse::<prw_core::SessionId>()
+                .ok()
+                .and_then(|id| std::fs::read_to_string(self.state_dir.session_keys(&id)).ok())
                 .unwrap_or_default()
                 .lines()
                 .map(str::trim)

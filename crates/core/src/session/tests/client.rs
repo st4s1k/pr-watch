@@ -23,9 +23,10 @@ fn a_host_older_than_the_size_request_is_not_asked_and_says_so_at_once() {
     let (said, heard) = mpsc::channel();
     let asking = dir.clone();
     std::thread::spawn(move || {
+        let old: crate::SessionId = "old".parse().unwrap();
         let _ = said.send(
             Client::new(&asking)
-                .resize("old", 120, 40)
+                .resize(&old, 120, 40)
                 .map_err(|why| why.to_string()),
         );
     });

@@ -60,7 +60,7 @@ fn start_claims_the_ticket_and_opens_your_session_once() {
         .expect_start()
         .times(1)
         .withf(|id, _job, _setup, command| {
-            id == "PRJ-1-orders-mine"
+            id.as_str() == "PRJ-1-orders-mine"
                 && command
                     .iter()
                     .any(|arg| arg == "Use the my-skill skill: let's work on PRJ-1")

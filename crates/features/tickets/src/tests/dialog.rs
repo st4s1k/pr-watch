@@ -75,10 +75,11 @@ fn a_click_on_a_choice_of_the_dialog_presses_its_keys_in_the_window() {
     }
 
     let mut sessions = MockSessions::new();
+    let sid: prw_core::SessionId = SESSION.parse().unwrap();
     sessions
         .expect_press()
         .times(1)
-        .with(eq(SESSION), eq(&b"\x1b[B\r"[..]))
+        .with(eq(sid), eq(&b"\x1b[B\r"[..]))
         .returning(|_, _| Ok(()));
     let said = Dialog::choose(&sessions, &mut conn, KEY, &choice("toolu_1", 0, &json!(1))).unwrap();
     assert_eq!(said, format!("{KEY}: release/2.4"));

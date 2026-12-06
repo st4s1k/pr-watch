@@ -22,9 +22,10 @@ fn world(name: &str) -> (StateDir, Connection, Record) {
 
 fn hears(text: &'static str, times: usize) -> MockSessions {
     let mut sessions = MockSessions::new();
+    let sid: prw_core::SessionId = "fix-orders-167".parse().unwrap();
     sessions
         .expect_send()
-        .with(eq("fix-orders-167"), eq(text))
+        .with(eq(sid), eq(text))
         .times(times)
         .returning(|_, _| Ok(()));
     sessions
@@ -87,9 +88,10 @@ fn a_send_that_fails_keeps_no_mark_so_the_next_run_tells_again() {
         Ok(()),
         Err(ClientError::NotRunning("fix-orders-167".into())),
     ];
+    let sid: prw_core::SessionId = "fix-orders-167".parse().unwrap();
     sessions
         .expect_send()
-        .with(eq("fix-orders-167"), eq("fix c1"))
+        .with(eq(sid), eq("fix c1"))
         .times(2)
         .returning(move |_, _| answers.pop().unwrap());
     let sender = Sender::new(&dir, &sessions);

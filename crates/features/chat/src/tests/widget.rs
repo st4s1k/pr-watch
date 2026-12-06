@@ -314,7 +314,7 @@ fn each_row_of_a_list_of_buttons_is_pressed_once_on_its_own() {
     let mut sessions = MockSessions::new();
     sessions
         .expect_send()
-        .withf(|id, line| id == "chat-1" && line.contains(r#""sourceComponentId":"pick""#))
+        .withf(|id, line| id.as_str() == "chat-1" && line.contains(r#""sourceComponentId":"pick""#))
         .times(2)
         .returning(|_, _| Ok(()));
     let keys = ["pick@/items/0", "pick@/items/1"];

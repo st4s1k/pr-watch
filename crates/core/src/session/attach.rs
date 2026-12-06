@@ -1,3 +1,4 @@
+use crate::sessionid::SessionId;
 use crate::statedir::StateDir;
 use std::io::{Read, Write};
 use std::time::Duration;
@@ -36,7 +37,7 @@ impl<'a> Attach<'a> {
         Self { state }
     }
 
-    pub fn run(&self, id: &str) -> Result<Option<i32>, AttachError> {
+    pub fn run(&self, id: &SessionId) -> Result<Option<i32>, AttachError> {
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -49,9 +50,9 @@ impl<'a> Attach<'a> {
         result
     }
 
-    async fn watch(&self, id: &str) -> Result<Option<i32>, AttachError> {
+    async fn watch(&self, id: &SessionId) -> Result<Option<i32>, AttachError> {
         let mut conn = Connector::new(self.state)
-            .connect_async(id)
+            .connect_async(id.as_str())
             .await
             .map_err(|_| ClientError::NotRunning(id.to_string()))?;
         let broken = |why| ClientError::Session {

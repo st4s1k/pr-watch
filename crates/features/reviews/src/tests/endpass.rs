@@ -277,7 +277,7 @@ impl World {
         let mut sessions = MockSessions::new();
         sessions
             .expect_info()
-            .returning(|id| Err(ClientError::NotRunning(id.into())));
+            .returning(|id| Err(ClientError::NotRunning(id.to_string())));
         sessions
     }
 

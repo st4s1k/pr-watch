@@ -9,6 +9,7 @@ use crate::prkey::NotAKey;
 use crate::reponame::BadRepoName;
 use crate::reporef::BadRepoRef;
 use crate::reposlug::BadRepoSlug;
+use crate::sessionid::BadSessionId;
 use crate::ticketkey::BadTicketKey;
 
 pub const VERSION: u32 = 1;
@@ -171,6 +172,12 @@ impl From<BadCommitSha> for Failure {
 
 impl From<BadConversationId> for Failure {
     fn from(bad: BadConversationId) -> Failure {
+        refused(bad.to_string())
+    }
+}
+
+impl From<BadSessionId> for Failure {
+    fn from(bad: BadSessionId) -> Failure {
         refused(bad.to_string())
     }
 }

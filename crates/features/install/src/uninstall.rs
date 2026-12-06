@@ -1,5 +1,6 @@
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
+use prw_core::SessionId;
 use std::fs;
 
 use crate::hook::Hook;
@@ -48,10 +49,12 @@ impl<'a> Uninstall<'a> {
         for id in &sessions {
             if ask.dry {
                 lines.push(format!("would end the session {id}"));
-            } else if let Err(why) = self.sessions.end(id) {
-                lines.push(format!("the session {id} did not end: {why}"));
-            } else {
-                lines.push(format!("ended the session {id}"));
+            } else if let Ok(session_id) = id.parse::<SessionId>() {
+                if let Err(why) = self.sessions.end(&session_id) {
+                    lines.push(format!("the session {id} did not end: {why}"));
+                } else {
+                    lines.push(format!("ended the session {id}"));
+                }
             }
         }
         lines.extend(Skills::new(state_dir).remove_links(ask.dry, Which::All));

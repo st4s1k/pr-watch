@@ -24,9 +24,10 @@ fn pressed(w: &mut World, word: &str) -> Said {
 }
 
 fn sent(w: &mut World, text: &'static str) {
+    let sid: prw_core::SessionId = ID.parse().unwrap();
     w.sessions
         .expect_send()
-        .with(eq(ID), eq(text))
+        .with(eq(sid), eq(text))
         .times(1)
         .returning(|_, _| Ok(()));
 }
@@ -259,7 +260,7 @@ fn resume_after_stop_on_same_head_resumes_the_stopped_conversation() {
     w.sessions
         .expect_start()
         .withf(|id, _, _, command| {
-            id == ID
+            id.as_str() == ID
                 && command
                     .windows(2)
                     .any(|pair| pair == ["--resume", "claude-abc"])
@@ -327,7 +328,7 @@ fn resume_after_stop_asks_when_claimed_and_goes_on_with_force() {
     w.sessions
         .expect_start()
         .withf(|id, _, _, command| {
-            id == ID
+            id.as_str() == ID
                 && command
                     .windows(2)
                     .any(|pair| pair == ["--resume", "claude-abc"])
@@ -410,7 +411,7 @@ fn resume_when_no_worker_is_free_resumes_the_same_conversation_once_a_worker_fre
     w.sessions
         .expect_start()
         .withf(|id, _, _, command| {
-            id == ID
+            id.as_str() == ID
                 && command
                     .windows(2)
                     .any(|pair| pair == ["--resume", "claude-abc"])

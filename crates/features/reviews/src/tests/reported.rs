@@ -33,10 +33,11 @@ fn world(mine: bool) -> World {
 #[test]
 fn a_report_of_a_private_review_reaches_the_story_s_session_once_with_its_words() {
     let mut w = world(true);
+    let plan: prw_core::SessionId = PLAN.parse().unwrap();
     w.sessions
         .expect_send()
         .with(
-            eq(PLAN),
+            eq(plan),
             eq("ORD-5 review of #301 reported: the refused command broke the review (record r1)"),
         )
         .times(1)

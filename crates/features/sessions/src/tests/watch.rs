@@ -44,8 +44,9 @@ fn the_answer_gives_each_run_its_hues_and_marks() {
 #[test]
 fn an_ended_sessions_last_screen_says_when_it_ended_and_is_not_live() {
     let dir = folder("ended");
+    let t1: prw_core::SessionId = "t1".parse().unwrap();
     LastScreens::new(&dir).keep(
-        "t1",
+        &t1,
         &json!({"cols": 10, "rows": 1, "ansi": "bye"}),
         "Success",
         1_000_000,
@@ -104,9 +105,10 @@ fn history_rows_come_before_the_screen_in_order() {
 fn a_live_sessions_screen_is_read_from_its_host_since_the_line_asked() {
     let dir = folder("live");
     let mut sessions = MockSessions::new();
+    let t1: prw_core::SessionId = "t1".parse().unwrap();
     sessions
         .expect_screen_since()
-        .with(eq("t1"), eq("40"))
+        .with(eq(t1), eq("40"))
         .returning(|_, _| Ok(json!({"cols": 10, "rows": 1, "ansi": "working"})));
 
     let answer = Watched::read(&dir, &sessions, "t1", "40")

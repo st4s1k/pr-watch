@@ -27,8 +27,12 @@ impl<'a> Sender<'a> {
             .provider()
             .deliver_message(session.conversation.as_ref(), &body)
         {
+            let host = session
+                .host
+                .parse::<prw_core::SessionId>()
+                .map_err(|why| Error::Stored(why.to_string()))?;
             self.sessions
-                .send(&session.host, &body)
+                .send(&host, &body)
                 .map_err(|why| Error::Stored(why.to_string()))?;
         }
         Ok(())

@@ -1,3 +1,4 @@
+use crate::sessionid::SessionId;
 use crate::statedir::StateDir;
 use std::io;
 use std::path::PathBuf;
@@ -51,7 +52,7 @@ impl<'a> Launch<'a> {
 
     pub fn start(
         &self,
-        id: &str,
+        id: &SessionId,
         job: &Job,
         setup: &Setup,
         command: &[String],
@@ -64,7 +65,7 @@ impl<'a> Launch<'a> {
         }
         let mut host = Command::new(self.host_exe()?);
         env::quiet(&mut host);
-        host.arg(id)
+        host.arg(id.as_str())
             .args(["--state-dir"])
             .arg(self.state)
             .args([

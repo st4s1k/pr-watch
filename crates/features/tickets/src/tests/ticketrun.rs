@@ -97,11 +97,12 @@ fn the_merge_tells_the_running_session_to_finish_once() {
     let (path, dir, mut conn, reg) = setup("finish-once", true);
     let data = Read::kept(&conn);
     let mut sessions = MockSessions::new();
+    let sid: prw_core::SessionId = SESSION.parse().unwrap();
     sessions
         .expect_send()
         .times(1)
         .with(
-            eq(SESSION),
+            eq(sid),
             function(|text: &str| {
                 text.contains("PRJ-2's PR #167 merged")
                     && text.contains("After the merge")
@@ -202,11 +203,12 @@ fn a_message_pr_watch_sends_the_session_carries_the_lines_under_it() {
     Record::claim(&mut conn, &record, false).unwrap();
 
     let mut sessions = MockSessions::new();
+    let sid: prw_core::SessionId = "PRJ-3004-plan".parse().unwrap();
     sessions
         .expect_send()
         .times(1)
         .with(
-            eq("PRJ-3004-plan"),
+            eq(sid),
             function(|text: &str| {
                 text.contains("Your task still has open items")
                     && text.contains("Your story's PRs now:\n#167 1 finding")
@@ -303,7 +305,7 @@ fn resume_fetches_origin_in_the_tickets_folder_before_its_session_goes_on() {
     let mut sessions = MockSessions::new();
     sessions
         .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.into())));
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
     sessions
         .expect_start()
         .times(1)
@@ -478,12 +480,12 @@ fn resume_on_a_stopped_ticket_with_no_conversation_starts_fresh_on_the_same_reco
     let mut sessions = MockSessions::new();
     sessions
         .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.into())));
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
     sessions
         .expect_start()
         .times(1)
         .withf(|id, _job, _setup, command| {
-            id == "PRJ-2121-orders-plan"
+            id.as_str() == "PRJ-2121-orders-plan"
                 && !command.iter().any(|arg| arg == "--resume")
                 && command.iter().any(|arg| arg == "--session-id")
                 && command.iter().any(|arg| arg == "claude-fresh-2121")
@@ -576,7 +578,7 @@ fn resume_on_a_stopped_ticket_with_no_session_starts_fresh_plan() {
         .expect_start()
         .times(1)
         .withf(|id, _job, _setup, command| {
-            id == "PRJ-2122-orders-plan"
+            id.as_str() == "PRJ-2122-orders-plan"
                 && !command.iter().any(|arg| arg == "--resume")
                 && command.iter().any(|arg| arg.contains("PRJ-2122"))
         })
@@ -807,11 +809,11 @@ fn resume_rework_moves_stopped_ticket_to_build_and_finds_multi_repo_build_sessio
     let mut sessions = MockSessions::new();
     sessions
         .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.into())));
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
     sessions
         .expect_start()
         .withf(|id, _, _, command| {
-            id == "PRJ-2124-orders-build"
+            id.as_str() == "PRJ-2124-orders-build"
                 && command
                     .windows(2)
                     .any(|pair| pair == ["--resume", "claude-rework"])
@@ -959,7 +961,7 @@ fn resume_rework_rolls_back_stopped_ticket_when_session_start_fails() {
     let mut sessions = MockSessions::new();
     sessions
         .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.into())));
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
     sessions
         .expect_start()
         .times(1)

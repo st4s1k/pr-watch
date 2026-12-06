@@ -277,7 +277,12 @@ impl Parts<'_> {
                 &session_key,
                 &build_it(session.cli),
             );
-            match self.sessions.send(&session.host, &text) {
+            let sent = session
+                .host
+                .parse::<prw_core::SessionId>()
+                .map_err(|_| prw_core::session::ClientError::NotRunning(session.host.clone()))
+                .and_then(|host| self.sessions.send(&host, &text));
+            match sent {
                 Ok(()) => {
                     now.built = true;
                     Self::keep_it(conn, &session_key, &now);

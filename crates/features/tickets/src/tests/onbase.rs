@@ -364,11 +364,12 @@ fn follow_skips_mid_turn_and_tells_build_session_on_stop() {
         .returning(|_, _| Ok("1234567".parse().unwrap()));
     git.expect_count().returning(|_, _, _| Ok(0));
     let mut sessions = MockSessions::new();
+    let sid: prw_core::SessionId = "PRJ-9-orders-build".parse().unwrap();
     sessions
         .expect_send()
         .times(1)
         .with(
-            eq("PRJ-9-orders-build"),
+            eq(sid),
             function(|text: &str| text.contains("Your folder moved to origin/main at 1234567.")),
         )
         .returning(|_, _| Ok(()));

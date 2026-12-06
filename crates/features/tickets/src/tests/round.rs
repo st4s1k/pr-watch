@@ -78,11 +78,12 @@ fn one_question_is_its_own_line_and_several_are_numbered() {
 fn a_round_shows_as_questions_and_goes_to_the_session_as_one_message() {
     let (path, dir, mut conn, reg) = world("one-msg", true);
     let mut sessions = MockSessions::new();
+    let sid: prw_core::SessionId = SESSION.parse().unwrap();
     sessions
         .expect_send()
         .times(1)
         .with(
-            eq(SESSION),
+            eq(sid),
             function(|text: &str| {
                 text.contains("round of questions")
                     && text.contains("1. Which flag?")

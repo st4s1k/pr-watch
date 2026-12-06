@@ -57,8 +57,9 @@ pub const USAGE: &str = "queuedir: the queue as a folder of item files (~/.pr-wa
   prw-dev run queuedir picture-yes <lane> <name>     the redrawn picture confirmed, its wait record dropped
   prw-dev run queuedir join <lane> <name> <file>     a new yes joins the item: <file>'s words added to its text, and built in its
                                                       check; until the item is on main (on main: refused; while it goes
-                                                      to main: refused, try again). A replace by hand of a queued
-                                                      item is handed on the same way
+                                                      to main: refused, try again). A part whose first line is already
+                                                      joined is refused (use queuedir replace). A replace by hand of a
+                                                      queued item is handed on the same way
 <lane>: app, bugs, tests, tools, refactor";
 
 enum Went {
@@ -193,10 +194,21 @@ fn join(q: &Queue, lane: &str, name: &str, state: &str, file: &str) -> Went {
     if state == "done" {
         return on_main(&title);
     }
-    let done = std::fs::read_to_string(file).at(file).and_then(|text| {
-        appended(q, lane, name, state, &Joined::line(&Queue::now(), &text))?;
-        handed(q, lane, &title, &text)
-    });
+    let text = match std::fs::read_to_string(file).at(file) {
+        Ok(text) => text,
+        Err(why) => return Went::Refused(why.to_string()),
+    };
+    let md = match words_of(q, lane, name, state) {
+        Ok(md) => md,
+        Err(why) => return Went::Refused(why.to_string()),
+    };
+    if Joined::has_part(&md, &text) {
+        return Went::Refused(format!(
+            "queuedir join: '{title}' already holds that part: use queuedir replace to change its words"
+        ));
+    }
+    let done = appended(q, lane, name, state, &Joined::line(&Queue::now(), &text))
+        .and_then(|()| handed(q, lane, &title, &text));
     edited(q, done, &format!("joined: {title}"))
 }
 

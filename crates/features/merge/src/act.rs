@@ -47,7 +47,7 @@ impl Act<'_> {
             notifier: self.notifier,
             jira: self.jira,
         };
-        let done = Ask::run(ctx, writes, reads)
+        let done = Ask::run(ctx, writes, reads, Some(account))
             .and_then(|()| checks.rerun(ctx))
             .and_then(|()| Checks::sessions(ctx, &parts))
             .and_then(|()| Merge::of(writes, account).run(ctx, &unread));

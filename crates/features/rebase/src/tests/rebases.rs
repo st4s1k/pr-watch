@@ -89,3 +89,61 @@ fn a_pr_whose_parent_squash_merged_moves_only_its_own_commits() {
     assert!(matches!(ran, Ran::Done(_, "rebased")));
     assert_eq!(world.state(KEY), Pr::InReview);
 }
+
+#[test]
+fn a_rebase_succeeds_without_me_in_config() {
+    let mut world = World::behind("no-me");
+    std::fs::write(
+        world.state_dir.config(),
+        serde_json::json!({
+            "notifications": false,
+            "repos": [{"repo": "acme/orders", "name": "orders"}]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let place = world.worktree();
+    let mut mocks = Mocks::default();
+    mocks.signed_in("me");
+    mocks
+        .git
+        .expect_head()
+        .times(1)
+        .returning(|_| Ok("old".into()));
+    mocks.git.expect_head().returning(|_| Ok("newhead".into()));
+    mocks.checked_out("old");
+    mocks
+        .reads
+        .expect_commits()
+        .returning(|_, _| Ok(vec![("me".into(), "me@example.test".into())]));
+    mocks
+        .git
+        .expect_merge_base()
+        .returning(|_, _, _| Ok("parent".into()));
+    mocks
+        .git
+        .expect_rebase_onto()
+        .withf(move |at, upstream, _| at == place && upstream == UPSTREAM)
+        .times(1)
+        .returning(|_, _, _| Ok(()));
+    mocks
+        .git
+        .expect_range_diff()
+        .returning(|_, _, _, _, _| Err(prw_core::git::Failed::Said("no pairs".into())));
+    mocks
+        .git
+        .expect_push_leased()
+        .times(1)
+        .returning(|_, _, _| Ok(()));
+    mocks
+        .writes
+        .expect_comment_once()
+        .returning(|_, _, _| Wrote::Done(String::new()));
+    let state_dir = world.state_dir.clone();
+    let ran = mocks
+        .rebases(&state_dir)
+        .run(&mut world.ctx(NOW), KEY, By::Check)
+        .unwrap();
+    assert!(matches!(ran, Ran::Done(_, "rebased")));
+    assert_eq!(world.state(KEY), Pr::InReview);
+}

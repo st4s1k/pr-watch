@@ -482,14 +482,17 @@ fn a_refused_set_gives_the_rule_as_its_error() {
     let serving = Answering::new(
         "set",
         "400 Bad Request",
-        r#"{"ok":false,"message":"a host name, e.g. github.com"}"#,
+        r#"{"ok":false,"message":"letters, digits, dots, dashes only"}"#,
     );
     let result = served(serving.state_dir.clone())
-        .set_setting("github_host".into(), "bad!".into())
+        .set_setting("label".into(), "bad!".into())
         .recv()
         .unwrap();
     serving.finish();
-    assert_eq!(result, Err("a host name, e.g. github.com".to_string()));
+    assert_eq!(
+        result,
+        Err("letters, digits, dots, dashes only".to_string())
+    );
 }
 
 #[test]

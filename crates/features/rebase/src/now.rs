@@ -247,7 +247,7 @@ impl Pressed<'_> {
         } = self.rebases;
         let key = self.key;
         let picture = ctx.picture(key)?;
-        let (repo, _) = Rebase::repo_of(state_dir, key)?;
+        let (repo, _) = Rebase::repo_of(state_dir, key, Some(self.rebases.account))?;
         let clone = Checkouts::new(state_dir, git, branches)
             .clone_fetch(&repo, &[&picture.base, &picture.branch])?;
         let base = format!("refs/remotes/origin/{}", picture.base);

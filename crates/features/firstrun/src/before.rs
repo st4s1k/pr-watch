@@ -67,6 +67,7 @@ impl Before {
             state: State::Missing,
             text: String::new(),
             fix: None,
+            host: None,
         };
         let waits = blockers.iter().any(|item| item.key == "gh")
             && !blockers.iter().any(|item| item.key == "login");

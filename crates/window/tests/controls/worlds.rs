@@ -149,8 +149,8 @@ impl Worlds {
     pub fn github_signed_out() -> Fixed {
         let mut accounts = Accounts::parse(include_str!("../worlds/settings.json"))
             .expect("valid accounts world fixture");
-        accounts.github.signed_in = String::new();
-        accounts.github.why = "gh is not signed in".into();
+        accounts.github.hosts[0].signed_in = String::new();
+        accounts.github.hosts[0].why = "gh is not signed in".into();
         let mut fixed = Self::prs();
         fixed.accounts = Some(accounts);
         fixed
@@ -240,9 +240,9 @@ impl Worlds {
     pub fn github_device_code() -> Fixed {
         let mut accounts = Accounts::parse(include_str!("../worlds/settings.json"))
             .expect("valid accounts world fixture");
-        accounts.github.signed_in = String::new();
-        accounts.github.why = "gh is not signed in".into();
-        accounts.github.sign_in = Some(SignIn {
+        accounts.github.hosts[0].signed_in = String::new();
+        accounts.github.hosts[0].why = "gh is not signed in".into();
+        accounts.github.hosts[0].sign_in = Some(SignIn {
             target: "gh:github.com".into(),
             code: "4F2A-91BC".into(),
             link: "https://github.com/login/device".into(),

@@ -105,7 +105,7 @@ impl Act<'_> {
         let picture = ctx.picture(key)?;
         let held =
             prw_sessions::record::Record::of_pr(ctx.conn, key).map_err(prw_core::wire::usage)?;
-        let (_, pr_key) = Rebase::repo_of(rebases.state_dir, key)?;
+        let (_, pr_key) = Rebase::repo_of(rebases.state_dir, key, Some(rebases.account))?;
         if !picture.mine
             || held.is_some()
             || !Last::due(ctx, &picture)

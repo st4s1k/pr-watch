@@ -10,12 +10,12 @@ pub enum Wrong {
 impl Wrong {
     pub fn check(account: &dyn Account, repo: &Repo) -> Result<(), Wrong> {
         let login = account
-            .login(&repo.host)
+            .login(repo.host_or_default())
             .map_err(|unread| Wrong::Unknown(unread.why))?;
-        if !login.is_empty() && login.eq_ignore_ascii_case(&repo.me) {
-            Ok(())
-        } else if login.is_empty() {
+        if login.is_empty() {
             Err(Wrong::Unknown("gh is not logged in".into()))
+        } else if repo.me.is_empty() || login.eq_ignore_ascii_case(&repo.me) {
+            Ok(())
         } else {
             Err(Wrong::Other(login))
         }
@@ -31,3 +31,7 @@ impl Wrong {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/login.rs"]
+mod tests;

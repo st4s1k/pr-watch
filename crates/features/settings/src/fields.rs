@@ -89,14 +89,7 @@ pub const WHEN_BUSY: &[(&str, &str)] = &[
 const LIMIT: &str = "a whole number of 1 or more, or empty for no limit";
 const MINUTES: &str = "a whole number of minutes, 0 or more";
 
-pub static FIELDS: [Field; 26] = [
-    pat("github_host", pattern::HOST, "a host name, e.g. github.com"),
-    Field {
-        key: "me",
-        test: Test::Required,
-        rule: "required",
-        choices: &[],
-    },
+pub static FIELDS: [Field; 24] = [
     pat(
         "label",
         pattern::LABEL,

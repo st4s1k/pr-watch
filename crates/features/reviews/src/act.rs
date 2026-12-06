@@ -1,3 +1,4 @@
+use prw_core::account::Account;
 use prw_core::branches::Branches;
 use prw_core::check::Round;
 use prw_core::claudelink::ClaudeLink;
@@ -53,6 +54,7 @@ pub struct RunParts<'a> {
     pub writes: Option<&'a dyn PrWrites>,
     pub branches: Option<&'a dyn Branches>,
     pub git: Option<&'a dyn Git>,
+    pub account: Option<&'a dyn Account>,
     pub board: Option<&'a dyn TicketBoard>,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
@@ -74,7 +76,8 @@ impl Act {
             parts.programs,
             parts.claude,
             parts.notifier,
-        );
+        )
+        .with_account(parts.account);
         if let (Some(reads), Some(writes), Some(branches)) =
             (parts.reads, parts.writes, parts.branches)
         {
@@ -108,6 +111,7 @@ impl Act {
                         parts.programs,
                         &close,
                     )
+                    .with_account(parts.account)
                     .sweep(ctx);
                 }
             })

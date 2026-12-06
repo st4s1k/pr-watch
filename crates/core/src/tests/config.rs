@@ -69,3 +69,36 @@ fn a_repos_environments_come_in_order_and_one_with_a_problem_is_left_out() {
     assert_eq!(names("shop"), ["dev", "stage"]);
     assert_eq!(names("other"), Vec::<String>::new());
 }
+
+#[test]
+fn watched_ignores_top_level_me_and_resolves_login_per_host() {
+    let settings = Settings::from(json!({
+        "me": "old-login",
+        "repos": [
+            {"repo": "acme/api"},
+            {"repo": "corp/web", "host": "ghe.acme.test"},
+            {"repo": "acme/pinned", "me": "pinned"},
+        ],
+    }));
+    let watched = settings.watched();
+    assert_eq!(watched[0].me, "");
+    assert_eq!(watched[1].me, "");
+    assert_eq!(watched[2].me, "pinned");
+
+    let mut account = crate::account::MockAccount::new();
+    account
+        .expect_login()
+        .withf(|host| host == "github.com")
+        .returning(|_| Ok("new-login".into()));
+    account
+        .expect_login()
+        .withf(|host| host == "ghe.acme.test")
+        .returning(|_| Ok("corp-login".into()));
+
+    let resolved = settings.watched_with_logins(Some(&account));
+    assert_eq!(resolved[0].me, "new-login");
+    assert_eq!(resolved[1].me, "corp-login");
+    assert_eq!(resolved[2].me, "pinned");
+    assert_eq!(crate::login::Wrong::check(&account, &resolved[0]), Ok(()));
+    assert_eq!(crate::login::Wrong::check(&account, &resolved[1]), Ok(()));
+}

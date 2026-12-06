@@ -50,38 +50,29 @@ impl<'a> GithubChecks<'a> {
     }
 
     pub fn checks(&self, clean: &Value) -> Asked {
-        let default_host = clean["github_host"]
-            .as_str()
-            .unwrap_or("github.com")
-            .to_string();
-        let repos: Vec<(String, String, String)> = clean["repos"]
+        let repos: Vec<(String, String, Option<String>)> = clean["repos"]
             .as_array()
             .into_iter()
             .flatten()
             .map(|repo| {
                 let own = |key: &str| repo[key].as_str().filter(|text| !text.is_empty());
                 (
-                    own("host").unwrap_or(&default_host).to_string(),
+                    own("host").unwrap_or("github.com").to_string(),
                     own("repo").unwrap_or("").to_string(),
-                    own("me").or(clean["me"].as_str()).unwrap_or("").to_string(),
+                    own("me").map(str::to_string),
                 )
             })
             .collect();
-        let mut wanted: BTreeMap<(String, String), String> = BTreeMap::new();
-        for (index, (host, _, login)) in repos.iter().enumerate() {
-            let field = if *host == default_host && clean["me"].as_str() == Some(login) {
-                "me".to_string()
-            } else {
-                format!("repos.{index}")
-            };
-            wanted.entry((host.clone(), login.clone())).or_insert(field);
+        let mut hosts: Vec<String> = repos.iter().map(|(host, _, _)| host.clone()).collect();
+        if hosts.is_empty() {
+            hosts.push("github.com".into());
         }
+        hosts.sort();
+        hosts.dedup();
         let (logins, reads) = std::thread::scope(|scope| {
-            let mut hosts: Vec<&String> = wanted.keys().map(|(host, _)| host).collect();
-            hosts.dedup();
             let logins: Vec<_> = hosts
                 .iter()
-                .map(|host| ((*host).clone(), scope.spawn(|| self.login_asked(host))))
+                .map(|host| (host.clone(), scope.spawn(|| self.login_asked(host))))
                 .collect();
             let reads: Vec<_> = repos
                 .iter()
@@ -99,26 +90,35 @@ impl<'a> GithubChecks<'a> {
             )
         });
         let mut asked = Asked::default();
-        for ((host, login), field) in &wanted {
+        for host in &hosts {
             match logins.get(host).cloned().flatten() {
                 Some(Err(unread)) if Self::silent(&unread) => {
                     asked.notes.insert(host.clone(), json!(SILENT));
                 }
                 Some(Err(_)) | None => {
                     asked.errors.insert(
-                        field.clone(),
+                        format!("host:{host}"),
                         json!(format!(
                             "gh is not logged in to {host}: gh auth login --hostname {host}"
                         )),
                     );
                 }
-                Some(Ok(found)) if found != *login => {
-                    asked.errors.insert(
-                        field.clone(),
-                        json!(format!("gh is logged in as {found}, not {login}")),
-                    );
+                Some(Ok(found)) => {
+                    for (index, (r_host, _, explicit_me)) in repos.iter().enumerate() {
+                        if r_host == host {
+                            if let Some(expected) = explicit_me {
+                                if found != *expected {
+                                    asked.errors.insert(
+                                        format!("repos.{index}"),
+                                        json!(format!(
+                                            "gh is logged in as {found}, not {expected}"
+                                        )),
+                                    );
+                                }
+                            }
+                        }
+                    }
                 }
-                Some(Ok(_)) => {}
             }
         }
         for (index, read) in reads.into_iter().enumerate() {

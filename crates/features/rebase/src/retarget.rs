@@ -140,7 +140,7 @@ impl Under {
         key: &str,
         look: impl FnOnce(&mut Ctx, &Rebase, bool) -> Result<Option<Under>, Failure>,
     ) -> Result<Option<Under>, Failure> {
-        let (repo, pr_key) = Rebase::repo_of(rebases.state_dir, key)?;
+        let (repo, pr_key) = Rebase::repo_of(rebases.state_dir, key, Some(rebases.account))?;
         let picture = ctx.picture(key)?;
         let folder = rebases
             .worktree(&pr_key)

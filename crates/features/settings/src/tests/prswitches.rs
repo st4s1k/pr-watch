@@ -1,3 +1,4 @@
+use prw_core::account::MockAccount;
 use prw_core::prkey::PrKey;
 use prw_core::prreads::MockPrReads;
 use prw_core::statedir::StateDir;
@@ -31,9 +32,19 @@ fn viewed(seen: Value) -> MockPrReads {
     reads
 }
 
+fn signed_in() -> MockAccount {
+    let mut account = MockAccount::new();
+    account.expect_login().returning(|_| Ok("me".into()));
+    account
+}
+
 fn refused(state_dir: &StateDir, reads: &MockPrReads) -> String {
     let pr = PrKey::new("orders", prw_core::PrNumber::new(167));
-    match PrSwitches::of(state_dir, &pr, Ok(reads)).read() {
+    let account = signed_in();
+    match PrSwitches::of(state_dir, &pr, Ok(reads))
+        .with_account(Some(&account))
+        .read()
+    {
         Err(Error::Refused(why)) => why,
         other => panic!("not refused: {:?}", other.ok()),
     }
@@ -44,7 +55,11 @@ fn an_open_pr_of_yours_shows_its_switches_off_until_set() {
     let state_dir = world("open");
     let reads = viewed(json!({"state": "OPEN", "author": {"login": "me"}}));
     let pr = PrKey::new("orders", prw_core::PrNumber::new(167));
-    let shown = PrSwitches::of(&state_dir, &pr, Ok(&reads)).read().unwrap();
+    let account = signed_in();
+    let shown = PrSwitches::of(&state_dir, &pr, Ok(&reads))
+        .with_account(Some(&account))
+        .read()
+        .unwrap();
     assert_eq!(shown["repo"], "orders");
     assert_eq!(shown["pr"], 167);
     assert_eq!(shown["auto_fix"]["on"], false);
@@ -104,5 +119,39 @@ fn a_repo_that_is_not_watched_is_named_and_github_is_not_asked() {
     assert!(matches!(
         PrSwitches::of(&state_dir, &pr, Ok(&reads)).read(),
         Err(Error::UnknownRepo(repo)) if repo == "billing"
+    ));
+}
+
+#[test]
+fn pr_switches_without_me_in_config_uses_gh_login() {
+    let folder = std::env::temp_dir().join(format!("prw-prswitches-no-me-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&folder);
+    fs::create_dir_all(&folder).unwrap();
+    let state_dir = StateDir::new(folder);
+    fs::write(
+        state_dir.config(),
+        json!({"repos": [{"repo": "acme/orders", "name": "orders"}]}).to_string(),
+    )
+    .unwrap();
+    let reads = viewed(json!({"state": "OPEN", "author": {"login": "Me"}}));
+    let mut account = MockAccount::new();
+    account
+        .expect_login()
+        .withf(|host| host == "github.com")
+        .returning(|_| Ok("me".into()));
+    let pr = PrKey::new("orders", prw_core::PrNumber::new(167));
+    let shown = PrSwitches::of(&state_dir, &pr, Ok(&reads))
+        .with_account(Some(&account))
+        .read()
+        .unwrap();
+    assert_eq!(shown["repo"], "orders");
+    assert_eq!(shown["pr"], 167);
+
+    let theirs = viewed(json!({"state": "OPEN", "author": {"login": "octo"}}));
+    assert!(matches!(
+        PrSwitches::of(&state_dir, &pr, Ok(&theirs))
+            .with_account(Some(&account))
+            .read(),
+        Err(Error::Refused(why)) if why.contains("is not yours (by octo)")
     ));
 }

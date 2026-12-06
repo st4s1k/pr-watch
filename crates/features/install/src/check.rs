@@ -19,6 +19,7 @@ pub struct Item {
     pub state: State,
     pub text: String,
     pub fix: Option<Fix>,
+    pub host: Option<String>,
 }
 
 impl Item {
@@ -37,6 +38,7 @@ impl Item {
                     state: State::Ok,
                     text: format!("{name} {version} at {}", program.display()),
                     fix: None,
+                    host: None,
                 }
             }
             None => Item {
@@ -48,6 +50,7 @@ impl Item {
                 },
                 text: format!("{name}{why}"),
                 fix: Some(programs.fix(key)),
+                host: None,
             },
         }
     }
@@ -60,6 +63,7 @@ impl Item {
                 state: State::Ok,
                 text: format!("gh is signed in to {host}"),
                 fix: None,
+                host: Some(host.to_string()),
             }
         } else {
             Item {
@@ -67,6 +71,7 @@ impl Item {
                 state: State::Missing,
                 text: format!("gh is not signed in to {host}"),
                 fix: None,
+                host: Some(host.to_string()),
             }
         }
     }
@@ -92,32 +97,42 @@ impl<'a> Check<'a> {
     }
 
     pub fn items(&self) -> Vec<Item> {
-        self.items_for(&Settings::of(self.state_dir).github_host())
+        let hosts = Settings::of(self.state_dir).hosts();
+        self.items_for_hosts(&hosts)
     }
 
     pub fn needed(&self) -> Vec<Item> {
-        self.needed_for(&Settings::of(self.state_dir).github_host())
+        let hosts = Settings::of(self.state_dir).hosts();
+        self.needed_for_hosts(&hosts)
     }
 
-    fn needed_for(&self, host: &str) -> Vec<Item> {
+    fn needed_for_hosts(&self, hosts: &[String]) -> Vec<Item> {
         let mut found = vec![
             Item::tool(self.programs, "git", "git", "", true),
             Item::tool(self.programs, "gh", "GitHub CLI", " (gh)", true),
         ];
         if found[1].state == State::Ok {
-            found.push(Item::signed_in(self.account, host));
+            for host in hosts {
+                found.push(Item::signed_in(self.account, host));
+            }
         }
         found
     }
 
-    pub fn items_for(&self, host: &str) -> Vec<Item> {
-        let mut found = self.needed_for(host);
+    #[cfg(test)]
+    fn needed_for(&self, host: &str) -> Vec<Item> {
+        self.needed_for_hosts(&[host.to_string()])
+    }
+
+    fn items_for_hosts(&self, hosts: &[String]) -> Vec<Item> {
+        let mut found = self.needed_for_hosts(hosts);
         found.push(if self.state_dir.config().is_file() {
             Item {
                 key: "config",
                 state: State::Ok,
                 text: format!("config at {}", self.state_dir.config().display()),
                 fix: None,
+                host: None,
             }
         } else {
             Item {
@@ -125,6 +140,7 @@ impl<'a> Check<'a> {
                 state: State::Missing,
                 text: "config.json".into(),
                 fix: None,
+                host: None,
             }
         });
         found.push(Item::tool(
@@ -157,6 +173,10 @@ impl<'a> Check<'a> {
         found
     }
 
+    pub fn items_for(&self, host: &str) -> Vec<Item> {
+        self.items_for_hosts(&[host.to_string()])
+    }
+
     fn skills_item(&self) -> Item {
         let all = Release::folder()
             .map(|release| Skills::names(&release))
@@ -174,6 +194,7 @@ impl<'a> Check<'a> {
                 state: State::Ok,
                 text: "the review skills are installed".into(),
                 fix: None,
+                host: None,
             }
         } else {
             Item {
@@ -181,6 +202,7 @@ impl<'a> Check<'a> {
                 state: State::Optional,
                 text: "the review skills are not all installed".into(),
                 fix: None,
+                host: None,
             }
         }
     }

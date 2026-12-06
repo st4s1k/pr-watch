@@ -57,6 +57,7 @@ fn a_conflict_solved_after_main_moved_pushes_nothing() {
     let fetched = Arc::new(AtomicBool::new(false));
     let seen = Arc::clone(&fetched);
     let mut mocks = Mocks::default();
+    mocks.signed_in("me");
     let rebasing = &mut mocks.git;
     rebasing.expect_rebasing().times(1).returning(|_| true);
     rebasing.expect_rebasing().returning(|_| false);
@@ -85,6 +86,7 @@ fn a_conflict_still_unsolved_names_its_files_and_pushes_nothing() {
     let mut world = solving("unsolved");
     world.started();
     let mut mocks = Mocks::default();
+    mocks.signed_in("me");
     mocks.git.expect_rebasing().returning(|_| true);
     mocks
         .git

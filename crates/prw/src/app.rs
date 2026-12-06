@@ -172,6 +172,7 @@ impl App {
                     writes: a.writes(),
                     branches: a.branches(),
                     git: a.git(),
+                    account: a.account(),
                     board: board.signed_in().then_some(board),
                     sessions: a.sessions(),
                     programs: a.programs(),
@@ -264,6 +265,7 @@ impl App {
     pub fn watched(&self, name: &str) -> Result<Repo, Failure> {
         Settings::of(&self.state_dir)
             .repo_called(name)
+            .map(|repo| Settings::resolve_login(repo, self.adapters.account().ok()))
             .ok_or_else(|| refused(format!("{name} is not a repo prw watches")))
     }
 
@@ -474,7 +476,16 @@ impl Check for App {
     fn check(&self, progress: &mut dyn FnMut(Progress)) -> Result<Report, Failure> {
         let mut conn = self.open()?;
         let settings = Settings::of(&self.state_dir);
-        let repos = settings.watched();
+        let repos = settings.watched_with_logins(self.adapters.account());
+        for repo in &repos {
+            if !repo.me.is_empty() {
+                let _ = keep::Keep::on(&conn).note_put(
+                    "github_login",
+                    repo.host_or_default(),
+                    &repo.me,
+                );
+            }
+        }
         let mut ctx = Ctx::new(&mut conn, &self.registry, &self.state_dir, &settings);
         if !repos.is_empty() {
             self.adapters.reads_or().map_err(usage)?;

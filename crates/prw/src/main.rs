@@ -5,6 +5,8 @@ mod appshell;
 mod buildwords;
 mod buttonwords;
 mod chatwords;
+#[cfg(feature = "dev")]
+mod devchat;
 mod errorwords;
 mod fixwords;
 mod flowwords;

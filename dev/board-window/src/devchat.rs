@@ -129,8 +129,16 @@ impl DevChat {
         true
     }
 
+    pub fn claude_has_room_now(home: &Path) -> bool {
+        Self::claude_has_room(home, Timestamp::now())
+    }
+
     pub fn agy_has_room(home: &Path, now: Timestamp) -> bool {
         crate::watchdog::world::agy_has_room_in(&home.join("state"), now)
+    }
+
+    pub fn agy_has_room_now(home: &Path) -> bool {
+        Self::agy_has_room(home, Timestamp::now())
     }
 
     pub fn active_cli(home: &Path, state_dir: &Path, now: Timestamp) -> Cli {

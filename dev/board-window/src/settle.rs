@@ -45,9 +45,9 @@ pub enum Fix {
     Memory,
 }
 
-pub(crate) const FLAG: &str = "state/.settle-clear";
+pub const FLAG: &str = "state/.settle-clear";
 const ASKED: &str = "state/.settle-asked";
-pub(crate) const STALE_SECS: u64 = 300;
+pub const STALE_SECS: u64 = 300;
 const GRANTS: &str = "state/.settle-grant";
 const LOG: &str = "state/settle-resume.log";
 const GRANT_WAIT_MS: u64 = 2000;
@@ -370,6 +370,22 @@ fn resume(tools: &Path, session: &str) -> bool {
         },
     );
     took
+}
+
+pub fn fresh_flag(
+    tools: &Path,
+    busy_at: std::time::SystemTime,
+    now: std::time::SystemTime,
+) -> bool {
+    let flag = DevHome::of(tools).join(FLAG);
+    let Ok(made) = fs::metadata(&flag).and_then(|meta| meta.modified()) else {
+        return false;
+    };
+    let young = now
+        .duration_since(made)
+        .map_or(true, |age| age.as_secs() <= STALE_SECS);
+    let mine = fs::read_to_string(&flag).is_ok_and(|owner| DevChat::is_name(owner.trim()));
+    mine && made >= busy_at && young && fs::remove_file(&flag).is_ok()
 }
 
 pub fn main(args: &[String]) -> i32 {

@@ -3,13 +3,13 @@ use std::path::Path;
 use std::time::Duration;
 
 use prw_core::config::Settings;
-use prw_core::jirarest::JiraRest;
 use prw_core::programs::Programs;
 use prw_core::session::env;
 use prw_core::session::ClientError;
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
+use prw_core::ticketboard::TicketBoard;
 use prw_core::{clock, keep, log};
 
 use crate::images::Images;
@@ -79,7 +79,7 @@ pub struct End<'a> {
     state_dir: &'a StateDir,
     sessions: &'a dyn Sessions,
     programs: &'a dyn Programs,
-    jira: Option<&'a dyn JiraRest>,
+    jira: Option<&'a dyn TicketBoard>,
 }
 
 impl<'a> End<'a> {
@@ -87,7 +87,7 @@ impl<'a> End<'a> {
         state_dir: &'a StateDir,
         sessions: &'a dyn Sessions,
         programs: &'a dyn Programs,
-        jira: Option<&'a dyn JiraRest>,
+        jira: Option<&'a dyn TicketBoard>,
     ) -> Self {
         Self {
             state_dir,

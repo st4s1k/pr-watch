@@ -15,6 +15,7 @@ use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
+use prw_core::ticketboard::TicketBoard;
 use prw_core::{clock, keep, log};
 use prw_errors::Report;
 use prw_pr::check::JiraStep;
@@ -84,6 +85,7 @@ impl Check<'_> {
         &self,
         reg: &Registry,
         conn: &mut Connection,
+        board: &dyn TicketBoard,
         jira: Result<&dyn JiraRest, &Fail>,
     ) -> JiraStep {
         let Self {
@@ -115,18 +117,18 @@ impl Check<'_> {
             programs,
             claude,
             notifier,
-            jira: Some(jira),
+            jira: Some(board),
             git,
             branches,
             reads,
         };
-        let testing = Testing::read(state_dir, conn, jira);
-        let data = match Read::fetch(jira, &Read::kept(conn), now, &testing) {
+        let testing = Testing::read(state_dir, conn, board);
+        let data = match Read::fetch(board, &Read::kept(conn), now, &testing) {
             Ok(data) => data,
             Err(fail) => return self.failed_read(conn, &fail, began),
         };
         Read::keep(conn, &data);
-        Columns::follow(state_dir, conn, jira, &data, now);
+        Columns::follow(state_dir, conn, board, &data, now);
         Keys { state_dir, conn }.renew(&data);
         prw_errors::Record::recovered(state_dir, SOURCE);
         let mut lines = Branches {
@@ -142,7 +144,7 @@ impl Check<'_> {
                 programs,
                 claude,
                 notifier,
-                jira: Some(jira),
+                jira: Some(board),
                 git,
                 branches,
                 reads,
@@ -157,12 +159,12 @@ impl Check<'_> {
             programs,
             claude,
             notifier,
-            jira: Some(jira),
+            jira: Some(board),
             git,
             branches,
             reads,
         };
-        lines.extend(Moves { state_dir }.follow(reg, conn, jira, &claims, &data, now));
+        lines.extend(Moves { state_dir }.follow(reg, conn, board, jira, &claims, &data, now));
         lines.extend(Auto { state_dir }.follow(reg, conn, &run, &data, now));
         lines.extend(Ended { state_dir }.follow(conn, &run, &data, now));
         lines.extend(Self::handover_limited(
@@ -170,7 +172,7 @@ impl Check<'_> {
             conn,
             self.claude,
             self.notifier,
-            Some(jira),
+            Some(board),
             now,
         ));
         lines.extend(
@@ -180,14 +182,14 @@ impl Check<'_> {
                 programs,
                 claude,
                 notifier,
-                jira: Some(jira),
+                jira: Some(board),
                 git,
                 branches,
             }
             .follow(conn, &data),
         );
         lines.extend(OnBase::follow(conn, &run));
-        lines.extend(Back { jira, data: &data }.follow(conn, &run));
+        lines.extend(Back { board, data: &data }.follow(conn, &run));
         lines.extend(Triage::follow(
             state_dir, conn, jira, claude, notifier, &data, now,
         ));
@@ -196,7 +198,7 @@ impl Check<'_> {
                 state_dir,
                 sessions,
                 programs,
-                jira: Some(jira),
+                jira: Some(board),
                 now,
             }
             .run(reg, conn),
@@ -208,7 +210,7 @@ impl Check<'_> {
                 programs,
                 claude,
                 notifier,
-                jira: Some(jira),
+                jira: Some(board),
                 now,
             }
             .run(reg, conn),
@@ -223,7 +225,7 @@ impl Check<'_> {
         );
         lines.extend(
             NewComments {
-                jira,
+                board,
                 data: &data,
                 now,
             }
@@ -248,7 +250,7 @@ impl Check<'_> {
         conn: &mut Connection,
         claude: &dyn ClaudeLink,
         notifier: &dyn Notifier,
-        jira: Option<&dyn JiraRest>,
+        board: Option<&dyn TicketBoard>,
         now: i64,
     ) -> Vec<String> {
         let mut lines = Vec::new();
@@ -258,7 +260,7 @@ impl Check<'_> {
             .filter(|one| matches!(one.kind, Kind::Plan | Kind::Build | Kind::Local))
             .collect();
         let host = SessionHost::new(state_dir);
-        let launcher = Launcher::of(state_dir, &host, &HostPrograms, claude, notifier, jira);
+        let launcher = Launcher::of(state_dir, &host, &HostPrograms, claude, notifier, board);
         for session in live {
             let Some(said) = Handover::log_hit_limit(&session) else {
                 continue;
@@ -282,7 +284,12 @@ impl Check<'_> {
         lines
     }
 
-    pub fn opened(&self, conn: &mut Connection, jira: Result<&dyn JiraRest, &Fail>) {
+    pub fn opened(
+        &self,
+        conn: &mut Connection,
+        board: &dyn TicketBoard,
+        jira: Result<&dyn JiraRest, &Fail>,
+    ) {
         let now = self.now;
         let kept = Read::kept(conn);
         let young = kept["at"]
@@ -291,16 +298,21 @@ impl Check<'_> {
             .is_some_and(|at| now - at < 60)
             && kept["failedAt"].is_null();
         if !young {
-            self.read_now(conn, jira);
+            self.read_now(conn, board, jira);
         }
     }
 
-    pub fn read_now(&self, conn: &mut Connection, jira: Result<&dyn JiraRest, &Fail>) {
+    pub fn read_now(
+        &self,
+        conn: &mut Connection,
+        board: &dyn TicketBoard,
+        jira: Result<&dyn JiraRest, &Fail>,
+    ) {
         let Self { state_dir, now, .. } = *self;
         let began = clock::begin();
-        if let Ok(jira) = jira {
-            let testing = Testing::read(state_dir, conn, jira);
-            match Read::fetch(jira, &Read::kept(conn), now, &testing) {
+        if jira.is_ok() {
+            let testing = Testing::read(state_dir, conn, board);
+            match Read::fetch(board, &Read::kept(conn), now, &testing) {
                 Ok(data) => Read::keep(conn, &data),
                 Err(fail) => {
                     self.failed_read(conn, &fail, began);

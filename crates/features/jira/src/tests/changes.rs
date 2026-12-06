@@ -1,31 +1,68 @@
-use prw_core::jirarest::MockJiraRest;
-use serde_json::json;
+use prw_core::jira::metadata::{HistoryChange, HistoryEntry};
+use prw_core::jira::ticket::{Person, Ticket, TicketStatus};
+use prw_core::jira::Fail;
+use prw_core::ticketboard::{BatchItem, MockTicketBoard, TicketScope};
 
 use super::*;
 
-fn rest(updated: &'static str) -> MockJiraRest {
-    let mut rest = MockJiraRest::new();
-    rest.expect_get().returning(move |path| {
-        Ok(if path.ends_with("/myself") {
-            json!({"accountId": "me"})
-        } else if path.contains("/search/jql") {
-            json!({"issues": [{"key": "PRJ-1", "fields": {"updated": updated,
-                "summary": "A story", "status": {"name": "In Progress"}}}]})
-        } else if path.contains("/changelog") {
-            json!({"values": [{"created": "2026-10-29T09:00:00.000+0000",
-                "author": {"accountId": "me"},
-                "items": [{"field": "status", "fromString": "To Do", "toString": "In Progress"}]}],
-                "isLast": true})
-        } else {
-            json!({"comments": []})
+fn board(updated: &'static str) -> MockTicketBoard {
+    let mut board = MockTicketBoard::new();
+    board.expect_me().returning(|| {
+        Ok(Person {
+            account_id: "me".into(),
+            ..Person::default()
         })
     });
-    rest
+    board
+        .expect_read_tickets()
+        .withf(|_, scope| *scope == TicketScope::Changes)
+        .returning(move |_, _| {
+            vec![
+                BatchItem {
+                    key: "PRJ-1".into(),
+                    result: Ok(Ticket {
+                        key: "PRJ-1".into(),
+                        updated: updated.into(),
+                        summary: "A story".into(),
+                        status: TicketStatus {
+                            name: "In Progress".into(),
+                            ..TicketStatus::default()
+                        },
+                        ..Ticket::default()
+                    }),
+                },
+                BatchItem {
+                    key: "PRJ-2".into(),
+                    result: Err(Fail::Failed {
+                        status: Some(404),
+                        line: "HTTP 404".into(),
+                    }),
+                },
+            ]
+        });
+    board.expect_changelog().returning(|_| {
+        Ok(vec![HistoryEntry {
+            at: "2026-10-29T09:00:00.000+0000".into(),
+            author: Person {
+                account_id: "me".into(),
+                ..Person::default()
+            },
+            items: vec![HistoryChange {
+                field: "status".into(),
+                from: Some("To Do".into()),
+                to: Some("In Progress".into()),
+            }],
+        }])
+    });
+    board
+        .expect_recent_comments()
+        .returning(|_, _| Ok(Vec::new()));
+    board
 }
 
-fn report(rest: &MockJiraRest, tickets: &Path, mark: bool) -> String {
+fn report(board: &MockTicketBoard, tickets: &Path, mark: bool) -> String {
     Changes {
-        rest,
+        board,
         tickets,
         keys: vec!["PRJ-1".into(), "PRJ-2".into()],
         mark,
@@ -38,7 +75,7 @@ fn report(rest: &MockJiraRest, tickets: &Path, mark: bool) -> String {
 fn a_ticket_is_changed_since_its_mark_only_when_jira_updated_it_later() {
     let tickets = std::env::temp_dir().join(format!("prw-changes-{}", std::process::id()));
     let _ = fs::remove_dir_all(&tickets);
-    let first = report(&rest("2026-10-28T10:00:00.000+0000"), &tickets, true);
+    let first = report(&board("2026-10-28T10:00:00.000+0000"), &tickets, true);
     assert!(
         first.contains("CHANGED since ever (no baseline)"),
         "{first}"
@@ -48,12 +85,12 @@ fn a_ticket_is_changed_since_its_mark_only_when_jira_updated_it_later() {
         "{first}"
     );
     assert!(first.contains("PRJ-2  not found or no access"), "{first}");
-    let same = report(&rest("2026-10-28T10:00:00.000+0000"), &tickets, false);
+    let same = report(&board("2026-10-28T10:00:00.000+0000"), &tickets, false);
     assert!(
         same.contains("unchanged since 2026-10-28 10:00Z (last --mark)"),
         "{same}"
     );
-    let later = report(&rest("2026-10-29T10:00:00.000+0000"), &tickets, false);
+    let later = report(&board("2026-10-29T10:00:00.000+0000"), &tickets, false);
     assert!(
         later.contains("CHANGED since 2026-10-28 10:00Z (last --mark)"),
         "{later}"

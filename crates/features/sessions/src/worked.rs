@@ -4,11 +4,11 @@ use crate::Error;
 use serde_json::{json, Value};
 
 use prw_core::cli::log::SessionLog;
-use prw_core::jira::{Fail, Worklog, Wrote};
-use prw_core::jirarest::JiraRest;
+use prw_core::jira::{Fail, WorklogEntry, Wrote};
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
+use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_core::{keep, log};
 use prw_errors::Report;
 use prw_pr::engine::PR;
@@ -103,14 +103,14 @@ impl<'a> Worked<'a> {
     }
 
     fn post(
-        jira: &dyn JiraRest,
+        board: &dyn TicketBoard,
         session: &Record,
         key: &str,
         share: i64,
         began: i64,
     ) -> Result<bool, Fail> {
-        let read = jira.get(&format!("/rest/api/3/issue/{key}?fields=parent"))?;
-        if read["fields"]["parent"].is_null() {
+        let read = board.read_ticket(key, TicketScope::Parent)?;
+        if read.parent.is_none() {
             log::action(&format!(
                 "{}: no time logged on {key}: it is a story",
                 session.id
@@ -118,12 +118,8 @@ impl<'a> Worked<'a> {
             return Ok(false);
         }
         let comment = format!("Worked by {} ({})", session.id, session.kind);
-        let work = Worklog {
-            seconds: share,
-            began,
-            comment: &comment,
-        };
-        if let Wrote::AlreadyThere(id) = jira.log_work(key, &work)? {
+        let work = WorklogEntry::with_text(share, began, &comment);
+        if let Wrote::AlreadyThere(id) = board.log_work(key, &work)? {
             log::action(&format!(
                 "{}: the {share}s on {key} are in Jira already (worklog {id})",
                 session.id
@@ -155,7 +151,7 @@ impl<'a> Worked<'a> {
     pub fn log_with(
         &self,
         conn: &mut Connection,
-        jira: &dyn JiraRest,
+        board: &dyn TicketBoard,
         session: &Record,
         only: Option<&str>,
     ) {
@@ -178,7 +174,7 @@ impl<'a> Worked<'a> {
                 Self::source(session, key),
                 format!("{key}: its time in Jira failed"),
             );
-            match Self::post(jira, session, key, share, stretch.first) {
+            match Self::post(board, session, key, share, stretch.first) {
                 Ok(logged) => {
                     if logged {
                         log::action(&format!("{}: {share}s logged on {key}", session.id));
@@ -205,25 +201,25 @@ impl<'a> Worked<'a> {
     pub fn log(
         &self,
         conn: &mut Connection,
-        jira: Option<&dyn JiraRest>,
+        board: Option<&dyn TicketBoard>,
         session: &Record,
         only: Option<&str>,
     ) {
         if Self::tickets_of(conn, session).is_empty() {
             return;
         }
-        if let Some(jira) = jira {
-            self.log_with(conn, jira, session, only);
+        if let Some(board) = board {
+            self.log_with(conn, board, session, only);
         }
     }
 
-    pub fn log_live(&self, conn: &mut Connection, jira: &dyn JiraRest, key: &str) {
+    pub fn log_live(&self, conn: &mut Connection, board: &dyn TicketBoard, key: &str) {
         for session in Record::live(conn).unwrap_or_default() {
             if Self::tickets_of(conn, &session)
                 .iter()
                 .any(|one| one == key)
             {
-                self.log_with(conn, jira, &session, Some(key));
+                self.log_with(conn, board, &session, Some(key));
             }
         }
     }

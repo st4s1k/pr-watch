@@ -4,6 +4,8 @@ use std::sync::{Arc, Mutex};
 use prw_core::action::{DraftWord, TicketDraft};
 use prw_core::chat::Chat;
 use prw_core::claudelink::MockClaudeLink;
+use prw_core::jira::metadata::{FieldSpec, IssueTypeSpec, LinkTypeSpec};
+use prw_core::jira::ticket::{Person, Ticket};
 use prw_core::jira::Fail;
 use prw_core::jirarest::{JiraRest, MockJiraRest};
 use prw_core::notifier::MockNotifier;
@@ -11,6 +13,7 @@ use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
+use prw_core::ticketboard::{MockTicketBoard, TicketBoard};
 use prw_core::wire::Failure;
 use serde_json::{json, Value};
 
@@ -69,6 +72,7 @@ impl World {
     pub fn say_in(
         &mut self,
         chat: &str,
+        board: &dyn TicketBoard,
         jira: Result<&dyn JiraRest, &Fail>,
         word: DraftWord,
     ) -> Result<String, Failure> {
@@ -84,26 +88,38 @@ impl World {
             notifier: &self.notifier,
             conn: &mut self.conn,
             now: NOW,
+            board,
             jira,
         }
         .run(Ok(said), "")
     }
 
-    pub fn say(&mut self, jira: &dyn JiraRest, word: DraftWord) -> Result<String, Failure> {
+    pub fn say(
+        &mut self,
+        board: &dyn TicketBoard,
+        jira: &dyn JiraRest,
+        word: DraftWord,
+    ) -> Result<String, Failure> {
         let chat = self.chat.id.clone();
-        self.say_in(&chat, Ok(jira), word)
+        self.say_in(&chat, board, Ok(jira), word)
     }
 
-    pub fn set(&mut self, jira: &dyn JiraRest, pairs: &[&str]) -> Result<String, Failure> {
-        self.say(jira, DraftWord::Set(pairs))
+    pub fn set(
+        &mut self,
+        board: &dyn TicketBoard,
+        jira: &dyn JiraRest,
+        pairs: &[&str],
+    ) -> Result<String, Failure> {
+        self.say(board, jira, DraftWord::Set(pairs))
     }
 
-    pub fn show(&mut self, jira: &dyn JiraRest) -> String {
-        self.say(jira, DraftWord::Show(Ok(()))).unwrap()
+    pub fn show(&mut self, board: &dyn TicketBoard, jira: &dyn JiraRest) -> String {
+        self.say(board, jira, DraftWord::Show(Ok(()))).unwrap()
     }
 
-    pub fn titled(&mut self, jira: &dyn JiraRest) {
+    pub fn titled(&mut self, board: &dyn TicketBoard, jira: &dyn JiraRest) {
         self.set(
+            board,
             jira,
             &[
                 "type=Sub-task",
@@ -114,7 +130,7 @@ impl World {
             ],
         )
         .unwrap();
-        self.show(jira);
+        self.show(board, jira);
     }
 
     pub fn api(&mut self) -> NewTicketApi<'_> {
@@ -129,9 +145,9 @@ impl World {
         )
     }
 
-    pub fn press(&mut self, jira: &dyn JiraRest) -> Value {
+    pub fn press(&mut self, board: &dyn TicketBoard, jira: &dyn JiraRest) -> Value {
         let request = json!({"chat": self.chat.id});
-        self.api().make(&request, Ok(jira)).1
+        self.api().make(&request, board, Ok(jira)).1
     }
 
     pub fn read(&mut self) -> Value {
@@ -209,6 +225,73 @@ pub(crate) fn read(path: &str) -> Result<Value, Fail> {
     Ok(found)
 }
 
+pub(crate) fn found_people(query: &str) -> Vec<Person> {
+    people(query)
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(Person::from_rest)
+        .collect()
+}
+
+pub(crate) fn screen_ticket(key: &str) -> Result<Ticket, Fail> {
+    let raw = read(&format!("/rest/api/3/issue/{key}"))?;
+    Ok(Ticket::from_rest(&raw, None, &[], true))
+}
+
+pub(crate) fn screen_types(project: &str) -> Result<Vec<IssueTypeSpec>, Fail> {
+    let raw = read(&format!(
+        "/rest/api/3/issue/createmeta/{project}/issuetypes"
+    ))?;
+    Ok(raw["issueTypes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(IssueTypeSpec::from_rest)
+        .collect())
+}
+
+pub(crate) fn screen_fields(project: &str, type_id: &str) -> Result<Vec<FieldSpec>, Fail> {
+    let raw = read(&format!(
+        "/rest/api/3/issue/createmeta/{project}/issuetypes/{type_id}"
+    ))?;
+    Ok(raw["fields"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(FieldSpec::from_rest)
+        .collect())
+}
+
+pub(crate) fn screen_board() -> MockTicketBoard {
+    let mut board = MockTicketBoard::new();
+    board.expect_site().returning(|| SITE.to_string());
+    board.expect_check_login().returning(|| Ok(()));
+    board.expect_me().returning(|| {
+        Ok(Person {
+            account_id: "me-id".into(),
+            display_name: "Me".into(),
+            ..Person::default()
+        })
+    });
+    board
+        .expect_find_people()
+        .returning(|query| Ok(found_people(query)));
+    board
+        .expect_read_ticket()
+        .returning(|key, _| screen_ticket(key));
+    board.expect_issue_types().returning(screen_types);
+    board.expect_create_fields().returning(screen_fields);
+    board.expect_link_types().returning(|| {
+        Ok(vec![LinkTypeSpec {
+            name: "Blocks".into(),
+            inward: "is blocked by".into(),
+            outward: "blocks".into(),
+        }])
+    });
+    board
+}
+
 pub(crate) fn screen() -> MockJiraRest {
     let mut jira = MockJiraRest::new();
     jira.expect_site().returning(|| SITE.to_string());
@@ -216,7 +299,7 @@ pub(crate) fn screen() -> MockJiraRest {
     jira
 }
 
-pub(crate) fn creating(answer: Result<Value, Fail>) -> (MockJiraRest, Sent) {
+pub(crate) fn creating(answer: Result<Value, Fail>) -> (MockTicketBoard, MockJiraRest, Sent) {
     let mut jira = screen();
     let sent = Sent::default();
     let kept = Arc::clone(&sent);
@@ -227,7 +310,7 @@ pub(crate) fn creating(answer: Result<Value, Fail>) -> (MockJiraRest, Sent) {
             kept.lock().unwrap().push(body.clone());
             answer
         });
-    (jira, sent)
+    (screen_board(), jira, sent)
 }
 
 pub(crate) fn refused(line: &str) -> Result<Value, Fail> {

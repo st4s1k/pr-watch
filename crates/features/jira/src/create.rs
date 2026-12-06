@@ -1,5 +1,6 @@
 use std::fmt::Write as _;
 
+use prw_core::jira::metadata::FieldSpec;
 use prw_core::jira::{adf, Fail};
 use prw_core::jirarest::JiraRest;
 use prw_core::wire::{usage, Args, Failure, Reply};
@@ -125,42 +126,53 @@ fn pick_labels(sibling: &Value, text: &str, chosen: Option<&str>) -> (Vec<String
         .partition(|label| named(label))
 }
 
-pub fn create_value(schema: &Value, value: &Value) -> Option<Value> {
-    let kind = schema["type"].as_str().unwrap_or("");
-    let custom = schema["custom"].as_str().unwrap_or("");
+pub fn create_value_for(field: &FieldSpec, value: &Value) -> Option<Value> {
     let id = |one: &Value| json!({"id": one["id"]});
-    if custom.ends_with("atlassian-team") {
+    if field.custom.ends_with("atlassian-team") {
         return Some(value["id"].clone());
     }
-    match kind {
-        "option" | "priority" | "securitylevel" => Some(id(value)),
-        "array" if schema["items"] == "string" => Some(value.clone()),
-        "array"
-            if ["component", "version", "option"]
-                .contains(&schema["items"].as_str().unwrap_or("")) =>
-        {
-            Some(Value::Array(value.as_array()?.iter().map(id).collect()))
-        }
-        _ => None,
+    if matches!(
+        field.schema_type.as_str(),
+        "option" | "priority" | "securitylevel"
+    ) {
+        Some(id(value))
+    } else if field.schema_type == "array" && field.items_type == "string" {
+        Some(value.clone())
+    } else if field.schema_type == "array"
+        && matches!(
+            field.items_type.as_str(),
+            "component" | "version" | "option"
+        )
+    {
+        Some(Value::Array(value.as_array()?.iter().map(id).collect()))
+    } else {
+        None
     }
 }
 
-pub fn copy_fields(
-    meta: &[Value],
+pub fn create_value(schema: &Value, value: &Value) -> Option<Value> {
+    let field = FieldSpec {
+        schema_type: schema["type"].as_str().unwrap_or("").to_string(),
+        items_type: schema["items"].as_str().unwrap_or("").to_string(),
+        custom: schema["custom"].as_str().unwrap_or("").to_string(),
+        ..FieldSpec::default()
+    };
+    create_value_for(&field, value)
+}
+
+pub fn copy_spec_fields(
+    meta: &[FieldSpec],
     like: &Value,
 ) -> (serde_json::Map<String, Value>, Vec<String>, Vec<String>) {
     let (mut fields, mut copied, mut left) = (serde_json::Map::new(), Vec::new(), Vec::new());
     for field in meta {
-        let (id, name) = (
-            field["fieldId"].as_str().unwrap_or(""),
-            field["name"].as_str().unwrap_or(""),
-        );
+        let (id, name) = (field.key.as_str(), field.name.as_str());
         let set = &like[id];
         let empty = set.is_null() || set == &json!([]) || set == &json!({}) || set == &json!("");
         if SKIP.contains(&id) || SKIP_NAMES.contains(&name) || empty {
             continue;
         }
-        match create_value(&field["schema"], set) {
+        match create_value_for(field, set) {
             Some(value) => {
                 fields.insert(id.into(), value);
                 let shown = set["name"]
@@ -173,6 +185,14 @@ pub fn copy_fields(
         }
     }
     (fields, copied, left)
+}
+
+pub fn copy_fields(
+    meta: &[Value],
+    like: &Value,
+) -> (serde_json::Map<String, Value>, Vec<String>, Vec<String>) {
+    let specs: Vec<FieldSpec> = meta.iter().map(FieldSpec::from_rest).collect();
+    copy_spec_fields(&specs, like)
 }
 
 pub fn markdown_to_adf(text: &str) -> Value {

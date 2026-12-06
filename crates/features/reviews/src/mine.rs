@@ -7,11 +7,11 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use prw_core::git::{said, Git};
-use prw_core::jirarest::JiraRest;
 use prw_core::keep;
 use prw_core::session::Kind;
 use prw_core::store::Connection;
 use prw_core::table::Who;
+use prw_core::ticketboard::TicketBoard;
 use prw_core::wire::{refused, Failure};
 use prw_core::GitError;
 use prw_pr::engine::{Ctx, PRIVATE};
@@ -66,7 +66,7 @@ pub struct PrivateReview<'a> {
     state_dir: &'a StateDir,
     reads: Option<&'a dyn PrReads>,
     git: Option<&'a dyn Git>,
-    jira: Option<&'a dyn JiraRest>,
+    board: Option<&'a dyn TicketBoard>,
     close: &'a Close<'a>,
 }
 
@@ -75,14 +75,14 @@ impl<'a> PrivateReview<'a> {
         state_dir: &'a StateDir,
         reads: Option<&'a dyn PrReads>,
         git: Option<&'a dyn Git>,
-        jira: Option<&'a dyn JiraRest>,
+        board: Option<&'a dyn TicketBoard>,
         close: &'a Close<'a>,
     ) -> Self {
         Self {
             state_dir,
             reads,
             git,
-            jira,
+            board,
             close,
         }
     }
@@ -240,7 +240,7 @@ impl<'a> PrivateReview<'a> {
         let text_only = TextPass::begin(ctx, key, changed.is_some() || refs_marked)?;
         let short = text_only || refs_due.as_ref().is_some_and(|(only, _)| *only);
         if !short {
-            TicketPrint::of(self.jira).take(ctx, key, &picture.ticket)?;
+            TicketPrint::of(self.board).take(ctx, key, &picture.ticket)?;
         }
         let rows = ItemRow::list(ctx, key)?;
         let earlier: Vec<&ItemRow> = rows.iter().filter(|row| row.kind == "finding").collect();

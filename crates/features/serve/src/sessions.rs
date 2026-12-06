@@ -162,12 +162,12 @@ impl SessionRoutes {
                     "Its job is still open: use Stop instead.".into(),
                 ));
             }
-            let jira = app.shared.parts.jira().ok();
+            let board = app.shared.parts.board();
             End::of(
                 &app.shared.state_dir,
                 app.shared.parts.sessions(),
                 app.shared.parts.programs(),
-                jira.as_deref(),
+                board.signed_in().then_some(board),
             )
             .close(conn, &record)
             .map_err(|why| (StatusCode::INTERNAL_SERVER_ERROR, why.to_string()))
@@ -217,14 +217,10 @@ impl SessionRoutes {
                 looking.with_db(|db| {
                     let state_dir = &looking.state_dir;
                     let parts = &*looking.parts;
-                    let jira = parts.jira().ok();
-                    let reaped = End::of(
-                        state_dir,
-                        parts.sessions(),
-                        parts.programs(),
-                        jira.as_deref(),
-                    )
-                    .reap(db);
+                    let board = parts.board();
+                    let board_opt = board.signed_in().then_some(board);
+                    let reaped =
+                        End::of(state_dir, parts.sessions(), parts.programs(), board_opt).reap(db);
                     Pulse::new(
                         db,
                         state_dir,
@@ -232,7 +228,7 @@ impl SessionRoutes {
                         parts.programs(),
                         parts.claude(),
                         parts.notifier(),
-                        jira.as_deref(),
+                        board_opt,
                     )
                     .run();
                     reaped

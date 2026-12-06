@@ -57,12 +57,12 @@ impl UsagePress {
             Ok(folder) => folder,
             Err(why) => return refuse(409, why.to_string()),
         };
-        let jira = shared.parts.jira().ok();
+        let board = shared.parts.board();
         match Mine::of(
             &shared.state_dir,
             shared.parts.sessions(),
             shared.parts.programs(),
-            jira.as_deref(),
+            board.signed_in().then_some(board),
             &folder,
             &prompt,
         )

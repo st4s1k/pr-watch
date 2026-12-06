@@ -151,7 +151,7 @@ impl Adapters {
 
     pub fn rebases<'a>(
         &'a self,
-        jira: Option<&'a dyn JiraRest>,
+        jira: Option<&'a dyn TicketBoard>,
     ) -> Result<prw_rebase::Rebases<'a>, &'a str> {
         Ok(prw_rebase::Rebases {
             state_dir: &self.state_dir,

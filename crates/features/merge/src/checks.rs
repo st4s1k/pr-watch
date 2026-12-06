@@ -3,7 +3,6 @@ use prw_core::check::Round;
 use prw_core::claudelink::ClaudeLink;
 use prw_core::config::Settings;
 use prw_core::git::Git;
-use prw_core::jirarest::JiraRest;
 use prw_core::notifier::Notifier;
 use prw_core::prkey::PrKey;
 use prw_core::programs::Programs;
@@ -14,6 +13,7 @@ use prw_core::sessions::Sessions;
 use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
 use prw_core::table::Who;
+use prw_core::ticketboard::TicketBoard;
 use prw_core::wire::{refused, usage, Failure};
 use prw_core::{clock, keep, log};
 use prw_pr::engine::{main_key, Ctx, MAIN_RED, RERUN};
@@ -35,7 +35,7 @@ pub struct CheckParts<'a> {
     pub programs: &'a dyn Programs,
     pub claude: &'a dyn ClaudeLink,
     pub notifier: &'a dyn Notifier,
-    pub jira: Option<&'a dyn JiraRest>,
+    pub jira: Option<&'a dyn TicketBoard>,
 }
 
 pub struct Checks<'a> {

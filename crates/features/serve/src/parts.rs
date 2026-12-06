@@ -41,7 +41,7 @@ pub trait ServeParts: Send + Sync {
     fn rebases<'a>(
         &'a self,
         state_dir: &'a StateDir,
-        jira: Option<&'a dyn JiraRest>,
+        jira: Option<&'a dyn TicketBoard>,
     ) -> Result<Rebases<'a>, &'a str> {
         Ok(Rebases {
             state_dir,
@@ -61,7 +61,7 @@ pub trait ServeParts: Send + Sync {
     fn fixes<'a>(
         &'a self,
         state_dir: &'a StateDir,
-        jira: Option<&'a dyn JiraRest>,
+        jira: Option<&'a dyn TicketBoard>,
     ) -> Result<Fixes<'a>, &'a str> {
         Ok(Fixes {
             state_dir,

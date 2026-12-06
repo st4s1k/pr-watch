@@ -1,6 +1,5 @@
 use prw_core::action::{Button, Parsed};
 use prw_core::caller::Caller;
-use prw_core::jirarest::JiraRest;
 use prw_core::keep;
 use prw_core::prkey::PrKey;
 use prw_core::wire::{self, refused, usage, Args, Reply};
@@ -65,7 +64,7 @@ impl PushWords<'_> {
         let writes = adapters.writes_or().map_err(usage)?;
         let reads = adapters.reads_or().map_err(usage)?;
         let branches = adapters.branches_or().map_err(usage)?;
-        let jira = adapters.jira().ok();
+        let board = adapters.board();
         let staged = Stage::of(
             git,
             writes,
@@ -73,7 +72,7 @@ impl PushWords<'_> {
             branches,
             adapters.sessions(),
             adapters.programs(),
-            jira.as_ref().map(|jira| jira as &dyn JiraRest),
+            board.signed_in().then_some(board),
         )
         .run(
             &mut ctx,

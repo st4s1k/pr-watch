@@ -15,13 +15,13 @@ use crate::yourcall::YourCall;
 use crate::Error;
 use prw_core::branches::Branches;
 use prw_core::git::{said, Git};
-use prw_core::jirarest::JiraRest;
 use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::sessions::Sessions;
 use prw_core::settings::Repo;
 use prw_core::table::Who;
+use prw_core::ticketboard::TicketBoard;
 use prw_core::wire::{refused, usage, Failure};
 use prw_core::{keep, log};
 use prw_pr::engine::{Answer, Ctx};
@@ -37,7 +37,7 @@ pub struct Push<'a> {
     pub(crate) post: Post<'a>,
     pub(crate) sessions: &'a dyn Sessions,
     pub(crate) programs: &'a dyn Programs,
-    pub(crate) jira: Option<&'a dyn JiraRest>,
+    pub(crate) jira: Option<&'a dyn TicketBoard>,
 }
 
 pub const REBASED_FROM: &str = "rebased-from";
@@ -78,7 +78,7 @@ impl<'a> Push<'a> {
         branches: &'a dyn Branches,
         sessions: &'a dyn Sessions,
         programs: &'a dyn Programs,
-        jira: Option<&'a dyn JiraRest>,
+        jira: Option<&'a dyn TicketBoard>,
     ) -> Push<'a> {
         Push {
             git,

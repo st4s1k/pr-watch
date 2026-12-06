@@ -1,11 +1,11 @@
 use prw_core::config::Settings;
 use prw_core::door::{self, Moved};
-use prw_core::jirarest::JiraRest;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
+use prw_core::ticketboard::TicketBoard;
 use prw_core::{clock, keep, log, uncounted};
 use prw_errors::Report;
 use prw_sessions::end::End;
@@ -28,7 +28,7 @@ pub(crate) struct FinishLate<'a> {
     pub state_dir: &'a StateDir,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
-    pub jira: Option<&'a dyn JiraRest>,
+    pub jira: Option<&'a dyn TicketBoard>,
     pub now: i64,
 }
 

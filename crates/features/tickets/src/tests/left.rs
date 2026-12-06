@@ -1,9 +1,10 @@
 use std::fs;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use prw_core::jirarest::MockJiraRest;
+use prw_core::jira::ticket::{Person, Sprint, Ticket, TicketStatus};
 use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
+use prw_core::ticketboard::MockTicketBoard;
 use serde_json::json;
 
 use super::Left;
@@ -23,6 +24,20 @@ fn world(name: &str) -> (StateDir, Connection) {
     (state_dir, conn)
 }
 
+fn board_returning(ticket: Ticket) -> MockTicketBoard {
+    let mut board = MockTicketBoard::new();
+    board.expect_me().returning(|| {
+        Ok(Person {
+            account_id: "me".into(),
+            ..Person::default()
+        })
+    });
+    board
+        .expect_read_ticket()
+        .returning(move |_, _| Ok(ticket.clone()));
+    board
+}
+
 #[test]
 fn no_jira_or_yours_in_active_sprint_gives_no_stop() {
     let (state_dir, mut conn) = world("ok");
@@ -33,28 +48,32 @@ fn no_jira_or_yours_in_active_sprint_gives_no_stop() {
     assert_eq!(
         Left {
             state_dir: &state_dir,
-            jira: None
+            board: None
         }
         .stop(&conn, "PRJ-1"),
         None
     );
 
-    let mut jira = MockJiraRest::new();
-    jira.expect_get().returning(|path| {
-        Ok(match path {
-            "/rest/api/3/myself" => json!({"accountId": "me"}),
-            "/rest/api/3/field" => json!([{"id": "customfield_1", "name": "Sprint"}]),
-            _ => json!({"fields": {
-                "assignee": {"accountId": "me"},
-                "status": {"name": "In Progress", "statusCategory": {"key": "indeterminate"}},
-                "customfield_1": [{"name": "Sprint 5", "state": "active"}],
-            }}),
-        })
+    let board = board_returning(Ticket {
+        assignee: Some(Person {
+            account_id: "me".into(),
+            ..Person::default()
+        }),
+        status: TicketStatus {
+            name: "In Progress".into(),
+            category: "indeterminate".into(),
+        },
+        sprints: Some(vec![Sprint {
+            name: "Sprint 5".into(),
+            state: "active".into(),
+            ..Sprint::default()
+        }]),
+        ..Ticket::default()
     });
     assert_eq!(
         Left {
             state_dir: &state_dir,
-            jira: Some(&jira)
+            board: Some(&board)
         }
         .stop(&conn, "PRJ-1"),
         None
@@ -70,59 +89,63 @@ fn reassigned_done_or_out_of_sprint_stops_with_why() {
         &json!({"key": "PRJ-1", "sprint": {"name": "Sprint 5", "state": "active"}}),
     );
 
-    let mut reassigned = MockJiraRest::new();
-    reassigned.expect_get().returning(|path| {
-        Ok(match path {
-            "/rest/api/3/myself" => json!({"accountId": "me"}),
-            "/rest/api/3/field" => json!([]),
-            _ => json!({"fields": {
-                "assignee": {"accountId": "other"},
-                "status": {"name": "In Progress", "statusCategory": {"key": "indeterminate"}},
-            }}),
-        })
+    let reassigned = board_returning(Ticket {
+        assignee: Some(Person {
+            account_id: "other".into(),
+            ..Person::default()
+        }),
+        status: TicketStatus {
+            name: "In Progress".into(),
+            category: "indeterminate".into(),
+        },
+        ..Ticket::default()
     });
     let line = Left {
         state_dir: &state_dir,
-        jira: Some(&reassigned),
+        board: Some(&reassigned),
     }
     .stop(&conn, "PRJ-1")
     .unwrap();
     assert!(line.contains("not yours in Jira any more"), "{line}");
 
-    let mut done = MockJiraRest::new();
-    done.expect_get().returning(|path| {
-        Ok(match path {
-            "/rest/api/3/myself" => json!({"accountId": "me"}),
-            "/rest/api/3/field" => json!([]),
-            _ => json!({"fields": {
-                "assignee": {"accountId": "me"},
-                "status": {"name": "Closed", "statusCategory": {"key": "done"}},
-            }}),
-        })
+    let done = board_returning(Ticket {
+        assignee: Some(Person {
+            account_id: "me".into(),
+            ..Person::default()
+        }),
+        status: TicketStatus {
+            name: "Closed".into(),
+            category: "done".into(),
+        },
+        ..Ticket::default()
     });
     let line = Left {
         state_dir: &state_dir,
-        jira: Some(&done),
+        board: Some(&done),
     }
     .stop(&conn, "PRJ-1")
     .unwrap();
     assert!(line.contains("Done in Jira"), "{line}");
 
-    let mut out = MockJiraRest::new();
-    out.expect_get().returning(|path| {
-        Ok(match path {
-            "/rest/api/3/myself" => json!({"accountId": "me"}),
-            "/rest/api/3/field" => json!([{"id": "customfield_1", "name": "Sprint"}]),
-            _ => json!({"fields": {
-                "assignee": {"accountId": "me"},
-                "status": {"name": "In Progress", "statusCategory": {"key": "indeterminate"}},
-                "customfield_1": [{"name": "Sprint 6", "state": "future"}],
-            }}),
-        })
+    let out = board_returning(Ticket {
+        assignee: Some(Person {
+            account_id: "me".into(),
+            ..Person::default()
+        }),
+        status: TicketStatus {
+            name: "In Progress".into(),
+            category: "indeterminate".into(),
+        },
+        sprints: Some(vec![Sprint {
+            name: "Sprint 6".into(),
+            state: "future".into(),
+            ..Sprint::default()
+        }]),
+        ..Ticket::default()
     });
     let line = Left {
         state_dir: &state_dir,
-        jira: Some(&out),
+        board: Some(&out),
     }
     .stop(&conn, "PRJ-1")
     .unwrap();

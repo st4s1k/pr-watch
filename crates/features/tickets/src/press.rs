@@ -11,6 +11,7 @@ use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
+use prw_core::ticketboard::TicketBoard;
 use serde_json::Value;
 
 use crate::standing::Slot;
@@ -38,6 +39,7 @@ impl Press<'_> {
     pub fn run(
         &self,
         conn: &mut Connection,
+        board: &dyn TicketBoard,
         jira: Result<&dyn JiraRest, &Fail>,
         button: TicketButton,
         version: &Value,
@@ -54,14 +56,14 @@ impl Press<'_> {
             reg,
             now,
         } = *self;
-        let jira_ok = jira.ok();
+        let board_ok = board.signed_in().then_some(board);
         let run = TicketRun {
             state_dir,
             sessions,
             programs,
             claude,
             notifier,
-            jira: jira_ok,
+            jira: board_ok,
             git,
             branches,
             reads,
@@ -72,7 +74,7 @@ impl Press<'_> {
             programs,
             claude,
             notifier,
-            jira: jira_ok,
+            jira: board_ok,
             git,
             branches,
             reads,
@@ -85,7 +87,7 @@ impl Press<'_> {
             programs,
             claude,
             notifier,
-            jira: jira_ok,
+            jira: board_ok,
             git,
             branches,
             reads,
@@ -99,7 +101,7 @@ impl Press<'_> {
                 programs,
                 claude,
                 notifier,
-                jira: jira_ok,
+                jira: board_ok,
                 git,
                 branches,
                 reads,
@@ -110,6 +112,7 @@ impl Press<'_> {
                 match (Moves { state_dir }).answer(
                     reg,
                     conn,
+                    board,
                     jira,
                     &claims,
                     Slot { key, point },

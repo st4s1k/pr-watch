@@ -161,7 +161,7 @@ impl RestBoard {
         Ok(found)
     }
 
-    fn testing_jql(statuses: &[String]) -> String {
+    pub(crate) fn testing_jql(statuses: &[String]) -> String {
         const MINE: &str = "assignee = currentUser()";
         if statuses.is_empty() {
             return format!("{MINE} ORDER BY Rank ASC");
@@ -468,7 +468,17 @@ impl TicketBoard for RestBoard {
                     .flat_map(|chunk| self.changes_batch(&jira, chunk))
                     .collect()
             }
-            _ => BatchItem::read_many(self, keys, scope),
+            TicketScope::Full
+            | TicketScope::Status
+            | TicketScope::MoveState
+            | TicketScope::Parent
+            | TicketScope::Assignee
+            | TicketScope::Description
+            | TicketScope::Attachments
+            | TicketScope::Facts
+            | TicketScope::Details
+            | TicketScope::Text
+            | TicketScope::Check => BatchItem::read_many(self, keys, scope),
         }
     }
 

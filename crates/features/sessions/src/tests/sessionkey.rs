@@ -18,10 +18,13 @@ fn parses_prints_and_queries_every_variant() {
     assert_eq!(ticket.part_repo(), None);
     assert!(!ticket.is_empty());
 
-    assert_eq!(part, SessionKey::Part(prj1.clone(), "orders".into()));
+    assert_eq!(
+        part,
+        SessionKey::Part(prj1.clone(), "orders".parse().unwrap())
+    );
     assert_eq!(part.to_string(), "PRJ-1@orders");
     assert_eq!(part.ticket(), Some(&prj1));
-    assert_eq!(part.part_repo(), Some("orders"));
+    assert_eq!(part.part_repo(), Some(&"orders".parse().unwrap()));
     assert!(!part.is_empty());
 
     assert_eq!(pr, SessionKey::Pr("orders#12".parse().unwrap()));

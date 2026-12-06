@@ -78,7 +78,8 @@ impl Wait {
             .key
             .parse::<PrKey>()
             .ok()
-            .and_then(|pr| Settings::of(state_dir).repo(pr.repo()))?;
+            .and_then(|pr| pr.repo_name())
+            .and_then(|name| Settings::of(state_dir).repo(&name))?;
         let Some(reads) = reads else {
             return Some(Wait::Unread(GithubError::NoGh.to_string()));
         };

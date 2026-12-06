@@ -126,14 +126,17 @@ impl Changes<'_> {
                             )
                         },
                     ));
-                    Self::pr(&PrKey::new(repo, number), &said)
+                    let pr = repo
+                        .parse()
+                        .map_or_else(|_| PrKey::empty(number), |name| PrKey::new(name, number));
+                    Self::pr(&pr, &said)
                 })
                 .collect();
         found.extend(report.unread.iter().map(|(repo, number, why)| {
-            Self::pr(
-                &PrKey::new(repo.as_str(), *number),
-                &[(format!("not read: {why}"), true)],
-            )
+            let pr = repo
+                .parse()
+                .map_or_else(|_| PrKey::empty(*number), |name| PrKey::new(name, *number));
+            Self::pr(&pr, &[(format!("not read: {why}"), true)])
         }));
         Value::Array(found)
     }

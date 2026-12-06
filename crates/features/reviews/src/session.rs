@@ -557,7 +557,12 @@ impl<'a> SessionWords<'a> {
             let Some((repo, pr)) = key
                 .parse::<PrKey>()
                 .ok()
-                .and_then(|pr| Some((settings.repo_with_login(pr.repo(), self.account)?, pr)))
+                .and_then(|pr| {
+                    Some((
+                        settings.repo_with_login(&pr.repo_name()?, self.account)?,
+                        pr,
+                    ))
+                })
             else {
                 continue;
             };

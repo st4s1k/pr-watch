@@ -28,15 +28,16 @@ impl DeployRead {
             .into_iter()
             .filter(|card| card.pic.mine)
             .filter_map(|card| {
+                let name = card.repo.parse().ok()?;
                 Some(Shown {
                     key: card.key.clone(),
-                    repo: settings.repo(&card.repo)?,
+                    repo: settings.repo(&name)?,
                     merge: card.pic.merge_commit.clone(),
                 })
             })
             .collect();
         let mut deploys = Deploys::of(round.conn);
-        let envs = |name: &str| settings.environments(name);
+        let envs = |name: &prw_core::reponame::RepoName| settings.environments(name);
         deploys.refresh(&shown, &envs, reads, branches);
         if let Err(why) = deploys.keep(round.conn, round.now) {
             log::action(&format!("deploys: {}", why.line));

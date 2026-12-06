@@ -24,6 +24,7 @@ impl<'a> Asked<'a> {
         };
         let pr = self.0["repo"]
             .as_str()
+            .and_then(|repo| repo.parse().ok())
             .zip(number)
             .map(|(repo, number)| PrKey::new(repo, number).to_string())
             .unwrap_or_default();

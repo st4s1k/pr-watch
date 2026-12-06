@@ -51,7 +51,8 @@ impl<'a> Checks<'a> {
     fn repo_of(state_dir: &StateDir, key: &str) -> Option<Repo> {
         key.parse::<PrKey>()
             .ok()
-            .and_then(|pr| Settings::of(state_dir).repo(pr.repo()))
+            .and_then(|pr| pr.repo_name())
+            .and_then(|name| Settings::of(state_dir).repo(&name))
     }
 
     fn red(picture: &Picture) -> bool {

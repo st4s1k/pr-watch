@@ -41,7 +41,7 @@ impl Home {
     }
 
     fn pr() -> PrKey {
-        PrKey::new("orders", crate::PrNumber::new(167))
+        PrKey::new("orders".parse().unwrap(), crate::PrNumber::new(167))
     }
 
     fn git_folder(place: PathBuf) -> PathBuf {

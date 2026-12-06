@@ -265,9 +265,12 @@ impl<'a> EndPass<'a> {
             let Ok(pr_key) = key.parse::<PrKey>() else {
                 continue;
             };
-            if let (true, Some(repo)) =
-                (stuck, settings.repo_with_login(pr_key.repo(), self.account))
-            {
+            if let (true, Some(repo)) = (
+                stuck,
+                pr_key
+                    .repo_name()
+                    .and_then(|name| settings.repo_with_login(&name, self.account)),
+            ) {
                 let _ = self.finish(ctx, &repo, &pr_key);
             }
         }

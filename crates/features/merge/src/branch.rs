@@ -52,8 +52,12 @@ impl Branch<'_> {
         }
         let picture = ctx.picture(key).unwrap_or_default();
         let branch = picture.branch;
-        let name = PrKey::repo_of(key).unwrap_or(key);
-        let Some(repo) = Settings::of(ctx.state_dir).repo(name) else {
+        let Some(repo) = PrKey::repo_of(key)
+            .unwrap_or(key)
+            .parse()
+            .ok()
+            .and_then(|name| Settings::of(ctx.state_dir).repo(&name))
+        else {
             return Self::said(404, false, format!("{key}: its repo is no longer watched"));
         };
         if keep::Keep::on(ctx.conn)
@@ -116,7 +120,7 @@ impl Branch<'_> {
     pub(crate) fn asked(request: &Value) -> Option<String> {
         Some(
             PrKey::new(
-                request["repo"].as_str()?,
+                request["repo"].as_str()?.parse().ok()?,
                 prw_core::PrNumber::new(request["pr"].as_u64()?),
             )
             .to_string(),

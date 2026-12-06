@@ -171,6 +171,8 @@ struct Entry {
     quota_pct: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     quota_checked_at: Option<i64>,
+    #[serde(flatten)]
+    extra: BTreeMap<String, Value>,
 }
 
 pub(super) struct SessionSpan {
@@ -323,6 +325,14 @@ fn infer_source_kept(
 
 pub(super) fn infer_source_of(kept: &mut Kept, name: &str, answer: &Path) -> Step {
     infer_source_kept(kept, name, answer, "", "", "")
+}
+
+pub(super) fn logged_source_of(kept: &mut Kept, name: &str, answer: &Path) -> Option<Step> {
+    let src = kept.json(&beside(answer, ".source"));
+    if src.is_none() && !beside(answer, ".tokens").is_file() {
+        return None;
+    }
+    Some(infer_source_with(name, answer, src.as_ref(), "", ""))
 }
 
 pub(super) fn last_line(text: &str) -> String {
@@ -818,6 +828,7 @@ fn read_build(
         usd,
         quota_pct: None,
         quota_checked_at: None,
+        extra: BTreeMap::new(),
     })
 }
 

@@ -71,13 +71,10 @@ Only Open the dashboard, Sessions, Settings and Logs open a window.
 
 Taken from the page the panel shows; in the app the menu ends with the red **Quit**.
 
-The panel explains itself once, at its first open: the tour's **Menu-bar panel** chapter. Take it again from
-**Take the Tour** (see [The tour](../tour/README.md)).
-
 ## The plain menu
 
 A right click (or Control-click) on the icon opens the plain menu: **Open Dashboard**, **Check Now**, **Power On**
-(while shut down), **Settings…**, **Take the Tour**, **Open at Login** (on from the first
+(while shut down), **Settings…**, **Open at Login** (on from the first
 launch), **Uninstall PR Watch…** and **Quit PR Watch (stops watching)**.
 
 Closing the window keeps the app in the menu bar. Quitting it stops everything; opening it again powers the watcher

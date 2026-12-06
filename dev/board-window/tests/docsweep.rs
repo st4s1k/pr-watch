@@ -558,7 +558,6 @@ fn a_day_after_the_last_sweep_runs_one_session_then_queues() {
         "git -C /r log --oneline v1.2.0..origin/main",
         "README.md",
         "docs/",
-        "tourchapters.js",
         "How it works",
         "dev/ticketboard/ticketboard/README.md",
         "dev/specs/devboard.md",

@@ -35,9 +35,8 @@ pub fn sweep_prompt(t: &str, repo: &str, all: bool, r: &Releases) -> String {
     let home = DevHome::of(t);
     let home = home.display();
     let pages = format!(
-        "README.md; docs/ (each README.md); {}; the tour's stops (dashboard/ui/tourchapters/tourchapters.js, its \
-TOUR); each skill's step gists and its \"How it works\" text, where a skill has them (skills-prw/*/); the ticket \
-board's README (dev/ticketboard/ticketboard/README.md)",
+        "README.md; docs/ (each README.md); {}; each skill's step gists and its \"How it works\" text, where a skill \
+has them (skills-prw/*/); the ticket board's README (dev/ticketboard/ticketboard/README.md)",
         DEV_PAGES.join(", ")
     );
     let (from, upto) = (&r.from, &r.upto);

@@ -309,6 +309,10 @@ impl Board {
             });
     }
 
+    pub fn logic(&mut self, ctx: &egui::Context) {
+        restart::auto_start(ctx, self);
+    }
+
     pub fn ui(&mut self, ui: &mut Ui) {
         *self
             .ctx
@@ -548,6 +552,10 @@ impl Board {
 }
 
 impl eframe::App for Board {
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.logic(ctx);
+    }
+
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         self.ui(ui);
     }

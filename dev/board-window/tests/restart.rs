@@ -501,3 +501,56 @@ fn a_newer_with_no_window_yet_wakes_nobody() {
     newer.set(true);
     assert_eq!(newer.get(), Some(true));
 }
+
+fn wait_calls(rec: &Recorder, n: usize) {
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    while rec.calls().len() < n && std::time::Instant::now() < end {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+}
+
+#[test]
+fn logic_starts_auto_update_without_drawing_a_frame() {
+    let rec = Recorder::new();
+    let mut b = prw_dev::Board::running(common::saved(), Arc::new(rec.clone()));
+    b.restart.newer.set(true);
+    let ctx = eframe::egui::Context::default();
+    b.logic(&ctx);
+    wait_calls(&rec, 1);
+    assert!(b.restart.building, "logic did not start building");
+    assert_eq!(restarts(&rec), 1, "calls: {:?}", rec.calls());
+}
+
+#[test]
+fn logic_starts_nothing_when_auto_update_is_off() {
+    let rec = Recorder::new();
+    let mut b = prw_dev::Board::running(common::saved(), Arc::new(rec.clone()));
+    b.switches.insert(prw_dev::restart::AUTO.into(), false);
+    b.restart.newer.set(true);
+    let ctx = eframe::egui::Context::default();
+    b.logic(&ctx);
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    assert!(!b.restart.building);
+    assert_eq!(restarts(&rec), 0, "calls: {:?}", rec.calls());
+}
+
+#[test]
+fn button_after_logic_shows_building_and_starts_no_second_build() {
+    let rec = Recorder::new();
+    let mut b = prw_dev::Board::running(common::saved(), Arc::new(rec.clone()));
+    b.restart.newer.set(true);
+    let ctx = eframe::egui::Context::default();
+    b.logic(&ctx);
+    wait_calls(&rec, 1);
+    assert_eq!(restarts(&rec), 1, "calls: {:?}", rec.calls());
+    let mut h = egui_kittest::Harness::builder()
+        .allow_missing_glyphs()
+        .with_size(eframe::egui::vec2(200.0, 40.0))
+        .build_ui_state(
+            |ui, b: &mut prw_dev::Board| prw_dev::restart::button(ui, b),
+            b,
+        );
+    h.run_steps(1);
+    assert!(h.query_by_label("Building…").is_some());
+    assert_eq!(restarts(&rec), 1, "calls: {:?}", rec.calls());
+}

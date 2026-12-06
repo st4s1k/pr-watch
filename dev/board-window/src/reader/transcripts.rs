@@ -115,7 +115,7 @@ pub fn token_units(tokens: &LogTokens) -> f64 {
 }
 
 pub fn agy_token_units(tokens: &LogTokens) -> f64 {
-    (tokens.input + tokens.cache_read + tokens.output) * AGY_WEIGHT
+    (tokens.input + tokens.output) * AGY_WEIGHT
 }
 
 pub fn agy_log_of(brain: &Path, sid: &str) -> Option<PathBuf> {

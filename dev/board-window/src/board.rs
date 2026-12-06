@@ -16,6 +16,7 @@ use crate::{
     seen, side, theme, topics, usage, whatsnew, Error,
 };
 use eframe::egui::{self, style::ScrollAnimation, Context, Id, Key, Modifiers, Ui};
+use num_traits::ToPrimitive;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -53,6 +54,7 @@ pub struct Board {
     pub read_failed: bool,
     pub read_ms: Option<u64>,
     pub session_high: Option<f32>,
+    pub log_high: HashMap<String, f32>,
     pub marks: egui_commonmark::CommonMarkCache,
     jobs: Sender<Job>,
     answers: Receiver<Done>,
@@ -79,6 +81,7 @@ const WIDEST: f32 = 1100.0;
 const FAR: f32 = 1e7;
 
 const SESSION: &str = "session high";
+const LOG_HIGH: &str = "log high";
 const FOLDS: &str = "folds";
 const ROWS: &str = "rows";
 const CHART: &str = "chart";
@@ -151,6 +154,7 @@ impl Board {
             read_failed: false,
             read_ms: None,
             session_high: None,
+            log_high: HashMap::new(),
             marks: egui_commonmark::CommonMarkCache::default(),
             jobs,
             answers,
@@ -541,6 +545,11 @@ impl Board {
                     .insert(key, usize::try_from(n).unwrap_or(usize::MAX));
             }
         }
+        for (key, h) in object(s, LOG_HIGH) {
+            if let Some(h) = h.as_f64().and_then(|v| v.to_f32()) {
+                self.log_high.insert(key, h);
+            }
+        }
         if let Some(chart) = s.get_string(CHART).filter(|c| c == "Week" || c == "Day") {
             self.picks.insert("chart".into(), chart);
         }
@@ -554,6 +563,7 @@ impl Board {
         }
         s.set_string(FOLDS, json!(self.touched).to_string());
         s.set_string(ROWS, json!(self.rows).to_string());
+        s.set_string(LOG_HIGH, json!(self.log_high).to_string());
         match self.picks.get("chart") {
             Some(chart) => s.set_string(CHART, chart.clone()),
             None => s.remove_string(CHART),

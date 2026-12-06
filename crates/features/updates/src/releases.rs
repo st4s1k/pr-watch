@@ -20,7 +20,7 @@ impl Release {
         serde_json::from_str(&out?).map_err(Error::NotJson)
     }
 
-    fn full(entry: &Value) -> bool {
+    pub(crate) fn full(entry: &Value) -> bool {
         entry["draft"] != true && entry["prerelease"] != true && entry["tag_name"].is_string()
     }
 

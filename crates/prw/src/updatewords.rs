@@ -24,6 +24,7 @@ impl UpdateWords<'_> {
             Update::Apply => updates.apply(prw_updates::How::Update),
             Update::Auto => updates.auto(),
             Update::Skills => updates.merge_installed(),
+            Update::Releases => updates.releases(),
             Update::Status => json!({"ok": true, "update": updates.status()}),
         };
         if self.args.json() {

@@ -131,21 +131,6 @@ pub(crate) fn keep(tools: &Path, name: &str, text: &str) {
     }
 }
 
-fn quiet_build(tools: &Path, window_newer: bool, built: &mut Option<String>) {
-    let crate_dir = tools.join("board-window");
-    if let Some(said) = restart::rebuild(&crate_dir, window_newer, built, || {
-        crate::cmds::restart::Relaunch::build(tools)
-    }) {
-        let log = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(DevHome::of(tools).join("state/prw-dev.log"));
-        let _ = log.and_then(|mut f| {
-            std::io::Write::write_all(&mut f, format!("quiet build failed: {said}\n").as_bytes())
-        });
-    }
-}
-
 pub fn start(tools: &Path, calls: Calls, wake: Sender<()>, newer: Arc<restart::Newer>) -> Slow {
     start_watching(tools, calls, wake, newer, false)
 }
@@ -225,18 +210,21 @@ fn start_watching(
         std::thread::sleep(CATALOG_LOOK);
     });
     std::thread::spawn(move || {
-        let mut built = None;
         let mut kept = crate::reader::Kept::default();
         loop {
             run(&calls.fetch, &fetch_in, FETCH_LIMIT);
             crate::reader::landed::keep(&mut kept, &fetch_in);
             let window_newer = (calls.newer)(&fetch_in);
-            newer.set_main(crate::stamp::Stamp::newest(&fetch_in, "main").as_deref());
+            let next_tag = if window_newer {
+                crate::cmds::devedition::DevEdition::newest_release(&fetch_in)
+            } else {
+                None
+            };
+            newer.set_main(next_tag.as_deref());
             newer.set(window_newer);
             if fetch_wake.send(()).is_err() {
                 return;
             }
-            quiet_build(&fetch_in, window_newer, &mut built);
             let end = Instant::now() + FETCH_EVERY;
             loop {
                 let left = end.saturating_duration_since(Instant::now());

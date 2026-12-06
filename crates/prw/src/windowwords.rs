@@ -58,7 +58,16 @@ impl WindowWords<'_> {
     pub fn as_the_app(program: Option<&std::ffi::OsStr>, raw: Vec<String>) -> Vec<String> {
         let own = program
             .and_then(|program| Path::new(program).file_name())
-            .is_some_and(|name| name == "PR Watch");
+            .is_some_and(|name| {
+                #[cfg(feature = "dev")]
+                {
+                    name == "PR Watch" || name == "PR Watch (Dev)"
+                }
+                #[cfg(not(feature = "dev"))]
+                {
+                    name == "PR Watch"
+                }
+            });
         if !own || raw.first().and_then(|first| Word::parse(first)).is_some() {
             return raw;
         }

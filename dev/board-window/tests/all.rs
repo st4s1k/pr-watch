@@ -39,6 +39,7 @@ mod costtable;
 mod dayfixture;
 mod decisions_writing_hook;
 mod devchat;
+mod devedition;
 mod devhealth;
 mod devhome;
 mod devmove;

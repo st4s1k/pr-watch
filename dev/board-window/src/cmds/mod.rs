@@ -1,5 +1,6 @@
 pub mod buildcost;
 pub mod check;
+pub mod devedition;
 pub mod devhome;
 pub mod devmove;
 pub mod devsetup;
@@ -94,6 +95,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("api-credit", "on|off", "the API credit switch of the devboard's Settings: on puts state/api-key.on and starts the dollar count; off takes the flag away."),
     ("antigravity", "on|off", "the Antigravity master switch of the devboard's Settings: on puts state/antigravity.on and keeps its waits; off takes the flag away."),
     ("prw-dev", "[restart] [place]", "the devboard opens (one at a time); restart [x,y,w,h]: builds, then opens a new one at that place (Restart to update)."),
+    ("dev-edition", devedition::ARGS, devedition::HELP),
     ("board-window", "[restart] [place]", "an old window's name for prw-dev."),
     ("overlap", "<item id | title start>", "each queued or later item, in any lane, that names a file the item names, with the shared files (the dev chat folds them by hand)."),
     ("groom-check", "[tick | tend | add <title>... | sweep [--now] | start]", "the queue groom's code checks over every lane, parked and later, no model: its flags the model sweep's short list (nothing dropped, nothing asked). tick: the watchdog's call, at most hourly and on a queue change; tend: later or parked items whose needs are done go back, a down runner whose lane holds an item starts; add: whether just-added items need the model; sweep: the model sweep's task when one is due (--now: the weekly one even when none is); start: the devboard's Run, the model sweep now in its own tmux session, none while it runs."),
@@ -197,6 +199,7 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
         "set-order" => SetOrder::run(tools, rest, board),
         "source" => source(tools, rest, board),
         "prw-dev" | "board-window" => Relaunch::run(tools, rest),
+        "dev-edition" => devedition::DevEdition::run(tools, rest),
         "groom-check" => groomcheck::run(tools, rest),
         "queuedir" => queuedir::run(tools, rest),
         "target-sweep" => TargetSweep::run(tools, rest),
@@ -298,6 +301,7 @@ pub fn main(args: &[String]) -> i32 {
         }
         "sonar-up" | "sonar-rescan" => return sonar::main(&tools, args),
         "sonar-check" => return sonarcheck::main(&tools, &args[1..]),
+        "dev-edition" => return devedition::DevEdition::main(&tools, &args[1..]),
         "linux-test" => return linuxtest::main(&tools, &args[1..]),
         "systems-day" => return systemsday::main(&tools),
         "refactor-find" => return refactorfind::main(&tools),

@@ -23,3 +23,8 @@ law, we need to agree on a design system". One complete system written before an
 two steps; the maintainer, 14:14: "ok". The split by screen, words on PR cards and boxes on My tickets, was dropped
 for the rule by weight; the maintainer, 14:31: "your pick". Primer's code was not taken, because it needs React and a
 build. Built by the items `look-guards-rust`, `design-system-page` and the catalogue's item.
+Then (2026-12-06): "The devboard keeps its own sizes and colours" no longer holds. The devboard's panes draw with the
+app's widgets from prw-ui and with the app's theme. Only the dev logic stays in prw-dev. That evening the maintainer
+made the developer edition the highest priority and asked that it work like the standard edition. The maintainer
+picked "Queue it" at about 23:30. The before and after pictures of each pane go to the picture yes. Built by the item
+`the-devboard-s-panes-draw-with-the-app-s`.

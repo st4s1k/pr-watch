@@ -288,3 +288,41 @@ fn agy_usage_json_parses_groups_and_bucket_percentages() {
     assert_eq!(groups[0].buckets[0].remaining_percent(), 75.0);
     assert_eq!(groups[0].buckets[0].used_percent(), 25.0);
 }
+
+#[test]
+fn default_for_returns_valid_model_and_effort_for_every_row() {
+    let state = StateDir::new("/no/such/state");
+    let rows = [
+        "full",
+        "recheck",
+        "mine_first",
+        "mine_recheck",
+        "description",
+        "conflict",
+        "checks",
+        "channel",
+        "planning",
+        "building",
+        "local",
+        "fix",
+        "chat",
+        "watch",
+    ];
+    for cli in Cli::ALL {
+        let catalog = Models::of(cli, &state);
+        for row in rows {
+            let default = cli.provider().default_for(row);
+            let (kept_model, kept_effort) = catalog.kept(default.model, default.effort);
+            assert_eq!(
+                kept_model, default.model,
+                "{cli} {row} model {} rejected",
+                default.model
+            );
+            assert_eq!(
+                kept_effort, default.effort,
+                "{cli} {row} effort {} rejected",
+                default.effort
+            );
+        }
+    }
+}

@@ -163,17 +163,17 @@ fn a_pick_of_the_table_takes_one_of_its_choices_and_empty_clears_it() {
     let done = set_part(&state_dir, key, &json!("opus"));
     assert_eq!(done["ok"], json!(true), "{done}");
     assert_eq!(
-        saved(&state_dir)["auto_review"]["models"]["full"]["model"],
+        saved(&state_dir)["auto_review"]["models"]["claude"]["full"]["model"],
         json!("opus")
     );
     let done = set_part(&state_dir, key, &json!("gpt"));
     assert_eq!(done["errors"][key], json!("a model from the list"));
     assert_eq!(
-        saved(&state_dir)["auto_review"]["models"]["full"]["model"],
+        saved(&state_dir)["auto_review"]["models"]["claude"]["full"]["model"],
         json!("opus")
     );
     set_part(&state_dir, key, &json!(""));
-    assert!(saved(&state_dir)["auto_review"]["models"]["full"]
+    assert!(saved(&state_dir)["auto_review"]["models"]["claude"]["full"]
         .get("model")
         .is_none());
 }
@@ -321,4 +321,42 @@ fn provider_rules_save_as_json_array_and_reject_invalid_rules() {
     let cleared = set_part(&state_dir, key, &json!("[]"));
     assert_eq!(cleared["ok"], json!(true), "{cleared}");
     assert_eq!(saved(&state_dir)["sessions"]["provider_rules"], json!([]));
+}
+
+#[test]
+fn setting_a_model_saves_under_its_provider_and_migrates_legacy_once() {
+    let state_dir = world(
+        "per-provider-migrate",
+        &json!({
+            "me": "me",
+            "sessions": {"cli": "agy"},
+            "auto_review": {
+                "models": {
+                    "full": {"model": "fable", "effort": "max"}
+                }
+            }
+        }),
+    );
+    let done = set_part(
+        &state_dir,
+        "auto_review.models.full.model",
+        &json!("gemini-4-carbon"),
+    );
+    assert_eq!(done["ok"], json!(true), "{done}");
+    let models = &saved(&state_dir)["auto_review"]["models"];
+    assert!(
+        models.get("full").is_none(),
+        "legacy flat key moved: {models}"
+    );
+    assert_eq!(
+        models["claude"]["full"],
+        json!({"model": "fable", "effort": "max"})
+    );
+    assert_eq!(models["agy"]["full"]["model"], json!("gemini-4-carbon"));
+
+    let wrong = set_part(&state_dir, "auto_review.models.full.model", &json!("opus"));
+    assert_eq!(
+        wrong["errors"]["auto_review.models.full.model"],
+        json!("a model from the list")
+    );
 }

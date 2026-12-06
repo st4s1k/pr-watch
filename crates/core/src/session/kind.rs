@@ -78,6 +78,20 @@ impl Kind {
     pub fn on_ticket(self) -> bool {
         matches!(self, Kind::Plan | Kind::Build | Kind::Local)
     }
+
+    pub fn of_model_row(row: &str) -> Kind {
+        match row {
+            "conflict" => Kind::Conflict,
+            "checks" => Kind::Check,
+            "planning" => Kind::Plan,
+            "building" => Kind::Build,
+            "local" => Kind::Local,
+            "fix" => Kind::Fix,
+            "chat" => Kind::Chat,
+            "watch" => Kind::Watch,
+            _ => Kind::Review,
+        }
+    }
 }
 
 impl std::fmt::Display for Kind {

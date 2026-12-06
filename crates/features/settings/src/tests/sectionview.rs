@@ -69,15 +69,16 @@ fn an_interval_lists_its_presets_and_a_saved_value_no_preset_has() {
 }
 
 #[test]
-fn a_pick_not_set_shows_its_default_and_a_model_row_starts_with_default() {
+fn a_pick_not_set_shows_its_default_and_a_model_row_starts_with_its_providers_default() {
     let all = answer("pick", &json!({}));
     let level = &setting(&all, "reviews", "What a review may do")["parts"][0];
     assert_eq!(level["value"], json!("comments"));
     let model = &setting(&all, "reviews", "Full review of others' PRs")["parts"];
     assert_eq!(model[0]["key"], json!("auto_review.models.full.model"));
-    assert_eq!(model[0]["value"], json!("default"));
+    assert_eq!(model[0]["value"], json!("opus"));
     assert_eq!(model[1]["key"], json!("auto_review.models.full.effort"));
-    assert_eq!(model[1]["choices"][1], json!(["low", "Low"]));
+    assert_eq!(model[1]["value"], json!("high"));
+    assert_eq!(model[1]["choices"][0], json!(["low", "Low"]));
 }
 
 #[test]
@@ -108,7 +109,10 @@ fn the_model_rows_say_their_help_once() {
         .map(|s| s["help"].as_str().unwrap())
         .collect();
     assert!(helps.len() > 1, "{helps:?}");
-    assert!(helps[0].contains("Default: the CLI's own."), "{helps:?}");
+    assert!(
+        helps[0].contains("Each provider keeps its own values."),
+        "{helps:?}"
+    );
     assert!(helps[1..].iter().all(|help| help.is_empty()), "{helps:?}");
 }
 
@@ -294,28 +298,6 @@ fn with_antigravity_picked_the_model_rows_list_agys_models_and_both_orchestrator
 }
 
 #[test]
-fn a_saved_model_the_picked_cli_lacks_is_shown_and_kept() {
-    let all = answer(
-        "agy-kept-claude-model",
-        &json!({
-            "sessions": {"cli": "agy"},
-            "auto_review": {"models": {"full": {"model": "opus", "effort": "max"}}},
-        }),
-    );
-    let parts = &setting(&all, "reviews", "Full review of others' PRs")["parts"];
-    assert_eq!(parts[0]["value"], json!("opus"));
-    assert_eq!(
-        parts[0]["choices"].as_array().unwrap().last().unwrap(),
-        &json!(["opus", "opus · not on Antigravity"])
-    );
-    assert_eq!(parts[1]["value"], json!("max"));
-    assert_eq!(
-        parts[1]["choices"].as_array().unwrap().last().unwrap(),
-        &json!(["max", "max · not on Antigravity"])
-    );
-}
-
-#[test]
 fn the_ai_provider_section_starts_with_the_pick_and_fallback_switch() {
     let all = answer("claude-top", &json!({}));
     let rows = all["sections"]["claude"].as_array().unwrap();
@@ -373,4 +355,81 @@ fn provider_rules_load_from_saved_config_into_section_view() {
     assert_eq!(parsed.len(), 1);
     assert_eq!(parsed[0].session, "review");
     assert_eq!(parsed[0].cli, "agy");
+}
+
+#[test]
+fn each_row_uses_its_providers_models_and_defaults() {
+    let all = answer(
+        "provider-rows-defaults",
+        &json!({
+            "sessions": {
+                "cli": "agy",
+                "provider_rules": [
+                    {"session": "plan", "cli": "claude", "model": "", "effort": ""}
+                ]
+            },
+            "auto_review": {
+                "models": {
+                    "full": {"model": "opus", "effort": "max"}
+                }
+            }
+        }),
+    );
+    let full = &setting(&all, "reviews", "Full review of others' PRs")["parts"];
+    assert_eq!(full[0]["value"], json!("gemini-4-neon"));
+    assert_eq!(full[1]["value"], json!("high"));
+    for part in full.as_array().unwrap() {
+        let choices = part["choices"].as_array().unwrap();
+        assert!(
+            !choices.iter().any(|c| c[0] == json!("default")),
+            "no default choice: {choices:?}"
+        );
+        assert!(
+            !choices
+                .iter()
+                .any(|c| c[1].as_str().unwrap_or("").contains("not on Antigravity")),
+            "no not-on-Antigravity: {choices:?}"
+        );
+    }
+
+    let plan = &setting(&all, "reviews", "Planning a ticket")["parts"];
+    assert_eq!(plan[0]["value"], json!("opus"));
+    assert_eq!(plan[1]["value"], json!("high"));
+    let plan_ids: Vec<&str> = plan[0]["choices"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|c| c[0].as_str())
+        .collect();
+    assert!(plan_ids.contains(&"opus"), "{plan_ids:?}");
+    assert!(!plan_ids.contains(&"gemini-4-neon"), "{plan_ids:?}");
+}
+
+#[test]
+fn saved_values_stay_per_provider_across_switches() {
+    let config = |cli: &str| {
+        json!({
+            "sessions": {"cli": cli},
+            "auto_review": {
+                "models": {
+                    "claude": {"full": {"model": "fable", "effort": "xhigh"}},
+                    "agy": {"full": {"model": "gemini-4-carbon", "effort": "medium"}}
+                }
+            }
+        })
+    };
+    let on_claude = answer("switch-claude", &config("claude"));
+    let parts = &setting(&on_claude, "reviews", "Full review of others' PRs")["parts"];
+    assert_eq!(parts[0]["value"], json!("fable"));
+    assert_eq!(parts[1]["value"], json!("xhigh"));
+
+    let on_agy = answer("switch-agy", &config("agy"));
+    let parts = &setting(&on_agy, "reviews", "Full review of others' PRs")["parts"];
+    assert_eq!(parts[0]["value"], json!("gemini-4-carbon"));
+    assert_eq!(parts[1]["value"], json!("medium"));
+
+    let back_on_claude = answer("switch-back", &config("claude"));
+    let parts = &setting(&back_on_claude, "reviews", "Full review of others' PRs")["parts"];
+    assert_eq!(parts[0]["value"], json!("fable"));
+    assert_eq!(parts[1]["value"], json!("xhigh"));
 }

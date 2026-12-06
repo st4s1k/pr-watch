@@ -1,6 +1,8 @@
 use prw_core::cli::models::Models;
+use prw_core::cli::pick::Pick;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
+use prw_core::session::Kind as SessionKind;
 use prw_core::statedir::StateDir;
 use prw_core::ticketboard::TicketBoard;
 use serde_json::{json, Value};
@@ -50,15 +52,15 @@ impl<'a> SectionView<'a> {
     pub fn answer_found(&self, jira: bool, statuses: &[String], find: &str) -> Value {
         let raw = ConfigFile::of(self.state_dir).read_or_empty();
         let defaults = Defaults::page();
-        let cli = Cli::picked(&Settings::from(raw.clone()));
-        let models = Models::of(cli, self.state_dir);
+        let settings = Settings::from(raw.clone());
+        let cli = Cli::picked(&settings);
         let find = find.trim();
         let mut sections: BTreeMap<&str, Vec<Value>> = BTreeMap::new();
         for setting in SETTINGS
             .iter()
             .filter(|s| Self::shown(s, jira) && (find.is_empty() || s.matches(find)))
         {
-            let one = Self::setting(setting, &raw, &defaults, statuses, cli, &models);
+            let one = self.setting(setting, &raw, &defaults, statuses, &settings, cli);
             sections.entry(setting.section).or_default().push(one);
         }
         json!({"sections": sections})
@@ -71,17 +73,18 @@ impl<'a> SectionView<'a> {
     }
 
     fn setting(
+        &self,
         setting: &Setting,
         raw: &Value,
         defaults: &Value,
         statuses: &[String],
+        settings: &Settings,
         cli: Cli,
-        models: &Models,
     ) -> Value {
         let parts: Vec<Value> = setting
             .parts
             .iter()
-            .map(|part| Self::part(part, raw, defaults, statuses, cli, models))
+            .map(|part| self.part(part, raw, defaults, statuses, settings))
             .collect();
         let help = if cli == Cli::Agy && CLAUDE_ONLY_ROWS.contains(&setting.name) {
             format!("{} only. {}", Cli::Claude.name(), setting.help)
@@ -94,32 +97,55 @@ impl<'a> SectionView<'a> {
         })
     }
 
+    fn model_row(key: &str) -> Option<&str> {
+        let rest = key.strip_prefix("auto_review.models.")?;
+        rest.strip_suffix(".model")
+            .or_else(|| rest.strip_suffix(".effort"))
+    }
+
     fn part(
+        &self,
         part: &Part,
         raw: &Value,
         defaults: &Value,
         statuses: &[String],
-        cli: Cli,
-        models: &Models,
+        settings: &Settings,
     ) -> Value {
         let saved = at(raw, part.key);
         let default = at(defaults, part.key);
-        let value = Self::value(part, saved, default);
         let live = part.gate.is_empty() || Self::value_of(part.gate, raw, defaults) == "true";
+        if matches!(part.kind, Kind::Model | Kind::Effort) {
+            let row = Self::model_row(part.key).unwrap_or("");
+            let row_cli = Pick::of(settings, SessionKind::of_model_row(row)).cli;
+            let models = Models::of(row_cli, self.state_dir);
+            let (model_val, effort_val) = settings.model_of(row_cli, row);
+            let row_default = row_cli.provider().default_for(row);
+            let (raw_choices, picked, fallback) = if matches!(part.kind, Kind::Model) {
+                (models.model_choices(), model_val, row_default.model)
+            } else {
+                (models.effort_choices(), effort_val, row_default.effort)
+            };
+            let value = if raw_choices.iter().any(|(id, _)| id == &picked) {
+                picked
+            } else {
+                fallback.to_string()
+            };
+            let choices: Vec<Value> = raw_choices
+                .into_iter()
+                .map(|(id, label)| json!([id, label]))
+                .collect();
+            return json!({
+                "key": part.key, "label": part.label, "kind": "pick", "value": value, "default": fallback,
+                "live": live, "choices": choices,
+            });
+        }
+        let value = Self::value(part, saved, default);
         let (kind, choices) = match part.kind {
             Kind::Switch => ("switch", vec![]),
             Kind::Text => ("text", vec![]),
             Kind::Number => ("number", vec![]),
             Kind::Clock => ("clock", vec![]),
             Kind::Pick(choices) => ("pick", Self::pairs(choices)),
-            Kind::Model => (
-                "pick",
-                Self::cli_choices(models.model_choices(), &value, cli),
-            ),
-            Kind::Effort => (
-                "pick",
-                Self::cli_choices(models.effort_choices(), &value, cli),
-            ),
             Kind::Time(name) => ("time", Self::times(name, &value)),
             Kind::Status(none) => ("pick", Self::statuses(none, &value, statuses)),
             Kind::Repos => ("repos", vec![]),
@@ -128,24 +154,12 @@ impl<'a> SectionView<'a> {
             Kind::Lines(Lines::Groups) => ("groups", vec![]),
             Kind::Lines(Lines::Plain) => ("lines", vec![]),
             Kind::Tool(_) => ("tool", vec![]),
-            Kind::Look | Kind::Action(_) => ("", vec![]),
+            Kind::Look | Kind::Action(_) | Kind::Model | Kind::Effort => ("", vec![]),
         };
         json!({
             "key": part.key, "label": part.label, "kind": kind, "value": value, "default": text_of(default),
             "live": live, "choices": choices,
         })
-    }
-
-    fn cli_choices(choices: Vec<(String, String)>, value: &str, cli: Cli) -> Vec<Value> {
-        let has = choices.iter().any(|(id, _)| id == value);
-        let mut all: Vec<Value> = choices
-            .into_iter()
-            .map(|(id, label)| json!([id, label]))
-            .collect();
-        if !value.is_empty() && value != "default" && !has {
-            all.push(json!([value, format!("{value} · not on {}", cli.name())]));
-        }
-        all
     }
 
     fn statuses(none: &str, value: &str, names: &[String]) -> Vec<Value> {

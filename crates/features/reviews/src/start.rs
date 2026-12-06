@@ -147,7 +147,7 @@ impl<'a> Start<'a> {
         let pick = prw_core::cli::pick::Pick::for_state(self.state_dir, &settings, Kind::Review);
         let cli = pick.cli;
         let model = if pick.model.is_empty() {
-            settings.model_of("full").0
+            settings.model_of(cli, "full").0
         } else {
             pick.model
         };
@@ -179,7 +179,7 @@ impl<'a> Start<'a> {
                     return Ok(false);
                 }
             } else {
-                let fallback_model = settings.model_of("full").0;
+                let fallback_model = settings.model_of(other, "full").0;
                 if prw_sessions::handover::Handover::agy_out_until(
                     self.state_dir,
                     &fallback_model,

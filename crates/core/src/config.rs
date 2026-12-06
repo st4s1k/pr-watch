@@ -4,6 +4,7 @@ use std::sync::Mutex;
 
 use serde::Deserialize;
 
+use crate::cli::Cli;
 use crate::environment::Environment;
 use crate::github::MergeMethod;
 use crate::settings::{hours_of, within, Repo};
@@ -334,13 +335,25 @@ impl Settings {
             .unwrap_or(STAY_OPEN)
     }
 
-    pub fn model_of(&self, row: &str) -> (String, String) {
-        let chosen = &self.0["auto_review"]["models"][row];
-        let value = |name: &str| match chosen[name].as_str() {
-            Some("default") | None => String::new(),
-            Some(text) => text.to_string(),
+    pub fn model_of(&self, cli: Cli, row: &str) -> (String, String) {
+        let models = &self.0["auto_review"]["models"];
+        let per_cli = &models[cli.word()][row];
+        let legacy = if cli == Cli::Claude {
+            &models[row]
+        } else {
+            &serde_json::Value::Null
         };
-        (value("model"), value("effort"))
+        let default = cli.provider().default_for(row);
+        let pick = |name: &str, fallback: &str| {
+            let from_cli = per_cli[name]
+                .as_str()
+                .filter(|text| !text.is_empty() && *text != "default");
+            let from_legacy = legacy[name]
+                .as_str()
+                .filter(|text| !text.is_empty() && *text != "default");
+            from_cli.or(from_legacy).unwrap_or(fallback).to_string()
+        };
+        (pick("model", default.model), pick("effort", default.effort))
     }
 
     pub fn setting(&self, key: &str) -> serde_json::Value {

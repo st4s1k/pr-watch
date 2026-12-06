@@ -113,4 +113,20 @@ impl Painted {
     pub fn label_rect(&self, text: &str) -> egui::Rect {
         self.harness.get_by_label(text).rect()
     }
+
+    pub fn inspect(
+        &mut self,
+        draw: Draw,
+        check: impl FnOnce(&egui::Context, &egui::FullOutput, egui::Rect, &[crate::guard::AccessNode]),
+    ) -> Result<(), String> {
+        self.cell(false, draw)?;
+        let nodes = crate::guard::nodes_of(&self.harness);
+        check(
+            &self.harness.ctx,
+            self.harness.output(),
+            self.content_rect(),
+            &nodes,
+        );
+        Ok(())
+    }
 }

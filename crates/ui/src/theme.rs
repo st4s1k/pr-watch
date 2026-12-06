@@ -1,6 +1,7 @@
 use egui::{
     self, Color32, Context, CornerRadius, FontFamily, FontId, Id, Shadow, Stroke, TextStyle, Theme,
 };
+use num_traits::ToPrimitive;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Palette {
@@ -301,10 +302,10 @@ const fn derive_raised_edge(
 }
 
 pub fn contrast(a: Color32, b: Color32) -> f32 {
-    let la = lum_millionths(a) as f64 / 1_000_000.0;
-    let lb = lum_millionths(b) as f64 / 1_000_000.0;
+    let la = lum_millionths(a).to_f64().unwrap_or(1_000_000.0) / 1_000_000.0;
+    let lb = lum_millionths(b).to_f64().unwrap_or(1_000_000.0) / 1_000_000.0;
     let (hi, lo) = if la >= lb { (la, lb) } else { (lb, la) };
-    ((hi + 0.05) / (lo + 0.05)) as f32
+    ((hi + 0.05) / (lo + 0.05)).to_f32().unwrap_or(1.0)
 }
 
 pub fn over(fg: Color32, bg: Color32) -> Color32 {
@@ -315,16 +316,18 @@ pub fn over(fg: Color32, bg: Color32) -> Color32 {
         return bg;
     }
     let inv = 1.0 - f32::from(fg.a()) / 255.0;
-    let r = (f32::from(fg.r()) + f32::from(bg.r()) * inv)
-        .round()
-        .clamp(0.0, 255.0) as u8;
-    let g = (f32::from(fg.g()) + f32::from(bg.g()) * inv)
-        .round()
-        .clamp(0.0, 255.0) as u8;
-    let b = (f32::from(fg.b()) + f32::from(bg.b()) * inv)
-        .round()
-        .clamp(0.0, 255.0) as u8;
-    Color32::from_rgb(r, g, b)
+    let blend = |f: u8, b: u8| {
+        (f32::from(f) + f32::from(b) * inv)
+            .round()
+            .clamp(0.0, 255.0)
+            .to_u8()
+            .unwrap_or(b)
+    };
+    Color32::from_rgb(
+        blend(fg.r(), bg.r()),
+        blend(fg.g(), bg.g()),
+        blend(fg.b(), bg.b()),
+    )
 }
 
 pub fn ink_on(bg: Color32) -> Color32 {

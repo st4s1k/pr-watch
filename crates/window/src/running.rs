@@ -126,8 +126,7 @@ impl Running {
             RunState::Done => (t.green, true, ""),
             RunState::Now => (t.blue, true, "working"),
             RunState::Held => (t.amber, true, "paused"),
-            RunState::Skip => (t.dim, false, ""),
-            RunState::Wait => (t.faint, false, ""),
+            RunState::Skip | RunState::Wait => (t.faint, false, ""),
         };
         let name = if filled { t.text } else { t.faint };
         ui.horizontal(|ui| {

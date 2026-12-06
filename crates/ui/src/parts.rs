@@ -41,7 +41,7 @@ pub fn facts(ui: &mut Ui, all: &[Fact]) {
         }
         let zero = f.value == "0";
         let colour = if zero {
-            t.dim
+            t.faint
         } else if f.tone == Tone::Plain {
             t.text
         } else {
@@ -50,7 +50,7 @@ pub fn facts(ui: &mut Ui, all: &[Fact]) {
         ui.add(Label::new(RichText::new(&f.value).font(semibold(BODY)).color(colour)).extend());
         if !f.what.is_empty() {
             let what_colour = if zero {
-                t.dim
+                t.faint
             } else if f.lit {
                 colour
             } else {

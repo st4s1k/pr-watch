@@ -777,7 +777,7 @@ fn a_zero_count_and_its_word_draw_in_the_dim_grey() {
         let found = words(&h, word);
         assert!(!found.is_empty(), "a lane head says {word}");
         assert!(
-            found.iter().all(|t| t.colour == prw_dev::theme::DIM),
+            found.iter().all(|t| t.colour == prw_dev::theme::TEXT3),
             "a 0 {word}: its word is dim"
         );
     }

@@ -51,7 +51,7 @@ impl TabMark {
                 }
             }
             TabMark::Ended => {
-                widgets::dot(ui, c, t.dim);
+                widgets::dot(ui, c, t.faint);
                 let half = Vec2::splat(theme::TAB_STRIKE);
                 ui.painter()
                     .line_segment([c - half, c + half], Stroke::new(1.0, t.faint));
@@ -81,7 +81,11 @@ impl TabStrip<'_> {
             ui.spacing_mut().item_spacing.x = theme::TIGHT_GAP;
             for (at, (title, mark)) in self.tabs.iter().enumerate() {
                 mark.paint(ui);
-                let ink = if mark.is_dim() { t.dim } else { t.text };
+                let ink = if at != self.picked && mark.is_dim() {
+                    t.faint
+                } else {
+                    t.text
+                };
                 if ui
                     .selectable_label(at == self.picked, RichText::new(title).color(ink))
                     .clicked()

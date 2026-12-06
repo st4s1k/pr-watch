@@ -313,14 +313,14 @@ fn status_draws_a_dot_and_body_or_muted_words() {
         let prog_dot = shapes
             .iter()
             .find_map(|shape| match shape {
-                Shape::Circle(circle) if circle.fill == p.prwatch => Some(circle.clone()),
+                Shape::Circle(circle) if circle.fill == p.prwatch => Some(*circle),
                 _ => None,
             })
             .expect("In Progress status dot");
         let done_dot = shapes
             .iter()
             .find_map(|shape| match shape {
-                Shape::Circle(circle) if circle.fill == p.green => Some(circle.clone()),
+                Shape::Circle(circle) if circle.fill == p.green => Some(*circle),
                 _ => None,
             })
             .expect("Done status dot");

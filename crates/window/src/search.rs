@@ -82,7 +82,15 @@ impl Find {
         let name = found.name();
         let text = match &found {
             Found::Pr { repo, .. } => format!("{name} {repo}").to_lowercase(),
-            Found::Action(_) | Found::Setting(_) | Found::Ticket(_) => name.to_lowercase(),
+            Found::Setting(section) => {
+                let extra = section.search_words();
+                if extra.is_empty() {
+                    name.to_lowercase()
+                } else {
+                    format!("{name} {extra}").to_lowercase()
+                }
+            }
+            Found::Action(_) | Found::Ticket(_) => name.to_lowercase(),
         };
         Find { found, name, text }
     }

@@ -159,11 +159,11 @@ impl Worlds {
     pub fn both_providers() -> Fixed {
         let mut accounts = Accounts::parse(include_str!("../worlds/settings.json"))
             .expect("valid accounts world fixture");
-        accounts.credentials.claude = Login {
+        accounts.provider.claude = Login {
             signed_in: true,
             why: String::new(),
         };
-        accounts.credentials.agy = Some(Login {
+        accounts.provider.agy = Some(Login {
             signed_in: true,
             why: String::new(),
         });

@@ -1,7 +1,7 @@
 use eframe::egui::{self, Key};
 use egui_kittest::{kittest::Queryable, Harness};
 use prw_window::accounts::{
-    Access, Accounts, Credentials, GithubAccount, JiraAccount, Login, SignIn,
+    Access, Accounts, GithubAccount, JiraAccount, Login, ProviderAccounts, SignIn,
 };
 use prw_window::addrepo::SeenRepo;
 use prw_window::app::App;
@@ -334,7 +334,7 @@ fn the_world_parses() {
     assert!(parsed.github.answered);
     assert!(!parsed.jira.token_saved);
     assert!(!parsed.jira.signed_in);
-    assert!(parsed.credentials.claude.signed_in);
+    assert!(parsed.provider.claude.signed_in);
 }
 
 #[test]
@@ -461,7 +461,7 @@ fn signed_out() -> Accounts {
             sign_in: None,
         },
         jira: JiraAccount::default(),
-        credentials: Credentials {
+        provider: ProviderAccounts {
             claude: Login {
                 signed_in: true,
                 why: String::new(),
@@ -527,26 +527,56 @@ fn a_running_sign_in_shows_its_code_and_reads_again() {
 }
 
 #[test]
-fn the_sections_are_github_jira_credentials_and_keys() {
-    let prw = Fake::new(world());
+fn the_sections_have_no_credentials_and_ai_provider_shows_sign_in_rows() {
+    let mut acc = world();
+    acc.provider.agy = Some(Login {
+        signed_in: true,
+        why: String::new(),
+    });
+    let prw = Fake::new(acc);
     let mut h = harness("sections.json", prw);
     h.get_by_label("Settings").click();
     h.run_steps(4);
 
     h.get_by_role_and_label(egui::Role::Button, "GitHub");
-    h.get_by_role_and_label(egui::Role::Button, "Credentials");
+    assert!(
+        h.query_by_role_and_label(egui::Role::Button, "Credentials")
+            .is_none(),
+        "Credentials tab is gone"
+    );
     h.get_by_role_and_label(egui::Role::Button, "Keys");
 
     h.get_by_role_and_label(egui::Role::Button, "Jira").click();
     h.run_steps(3);
     h.get_by_label("Your Jira site, API token, and team for My tickets.");
 
-    h.get_by_role_and_label(egui::Role::Button, "Credentials")
+    h.get_by_role_and_label(egui::Role::Button, "AI provider")
         .click();
     h.run_steps(3);
-    h.get_by_label("The logins PR Watch uses beside GitHub and Jira.");
     h.get_by_role_and_label(egui::Role::Label, "Claude Code");
-    h.get_by_label("Signed in");
+    h.get_by_role_and_label(egui::Role::Label, "Antigravity");
+    assert_eq!(h.get_all_by_label("Signed in").count(), 2);
+
+    let mut out = world();
+    out.provider.claude = Login {
+        signed_in: false,
+        why: "claude expired".into(),
+    };
+    out.provider.agy = Some(Login {
+        signed_in: false,
+        why: "agy expired".into(),
+    });
+    let prw = Fake::new(out);
+    let mut h = harness("sections-signed-out.json", prw);
+    h.get_by_label("Settings").click();
+    h.run_steps(4);
+    h.get_by_role_and_label(egui::Role::Button, "AI provider")
+        .click();
+    h.run_steps(3);
+    h.get_by_label("claude expired");
+    h.get_by_label(prw_core::cli::Cli::Claude.sign_in_hint());
+    h.get_by_label("agy expired");
+    h.get_by_label(prw_core::cli::Cli::Agy.sign_in_hint());
 }
 
 #[test]
@@ -580,7 +610,7 @@ fn leaving_a_field_by_clicking_a_button_or_another_section_saves_it() {
     login.focus();
     login.type_text("-two");
     h.run_steps(2);
-    h.get_by_role_and_label(egui::Role::Button, "Credentials")
+    h.get_by_role_and_label(egui::Role::Button, "AI provider")
         .click();
     h.run_steps(4);
 
@@ -590,7 +620,7 @@ fn leaving_a_field_by_clicking_a_button_or_another_section_saves_it() {
             ("github_host".to_string(), "github.acme.test".to_string()),
             ("me".to_string(), "me-two".to_string()),
         ],
-        "clicking Credentials saves Your login"
+        "clicking AI provider saves Your login"
     );
     h.get_by_role_and_label(egui::Role::Label, "Claude Code");
 }
@@ -646,7 +676,7 @@ fn check_access_and_sign_in_wait_for_an_in_flight_save() {
             sign_in: None,
         },
         jira: JiraAccount::default(),
-        credentials: Credentials {
+        provider: ProviderAccounts {
             claude: Login {
                 signed_in: true,
                 why: String::new(),
@@ -1049,8 +1079,8 @@ fn esc_while_keys_records_stops_recording_and_keeps_the_modal() {
 #[test]
 fn ai_provider_hides_default_and_fallback_when_one_provider_signs_out_even_with_saved_rules() {
     let mut acc = world();
-    acc.credentials.claude.signed_in = true;
-    acc.credentials.agy = Some(Login {
+    acc.provider.claude.signed_in = true;
+    acc.provider.agy = Some(Login {
         signed_in: false,
         why: "not signed in".into(),
     });

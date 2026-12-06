@@ -1,3 +1,4 @@
+use crate::accounts::{Login, ProviderAccounts};
 use crate::claudesection::ClaudeSection;
 use crate::fields::{FieldKind, FieldPart, FieldSetting};
 use crate::folds::Folds;
@@ -9,7 +10,7 @@ use crate::rulesection::RulesSection;
 use crate::settings::{SettingsAsk, SettingsState};
 use crate::statusessection::StatusesSection;
 use crate::tools::{ToolAsk, ToolKey};
-use eframe::egui::{Label, OpenUrl, RichText, Sense, Ui};
+use eframe::egui::{Label, RichText, Sense, Ui};
 use egui_extras::Column;
 use prw_ui::controls::{self, Barred};
 use prw_ui::tables::TableParts;
@@ -40,8 +41,8 @@ impl FieldsSection<'_> {
         let (plain, advanced): (Vec<_>, Vec<_>) = all.iter().partition(|s| !s.advanced);
         let accounts = self.settings.accounts.as_ref().map(|acc| {
             (
-                acc.credentials.claude.signed_in,
-                acc.credentials.agy.as_ref().is_some_and(|a| a.signed_in),
+                acc.provider.claude.signed_in,
+                acc.provider.agy.as_ref().is_some_and(|a| a.signed_in),
             )
         });
         let single_provider = accounts.is_some_and(|(c, a)| !(c && a));
@@ -61,10 +62,8 @@ impl FieldsSection<'_> {
             plain
         };
         if self.key == "claude" {
-            if let Some((claude_in, agy_in)) = accounts {
-                if !(claude_in && agy_in) {
-                    Self::provider_status(ui, claude_in, agy_in, !has_rules);
-                }
+            if let Some(acc) = &self.settings.accounts {
+                Self::provider_status(ui, &acc.provider, !has_rules);
             }
             let (provider_fields, other_fields): (Vec<_>, Vec<_>) =
                 plain.into_iter().partition(|s| {
@@ -100,35 +99,55 @@ impl FieldsSection<'_> {
         }
     }
 
-    fn provider_status(ui: &mut Ui, claude_in: bool, agy_in: bool, show_line: bool) {
+    fn provider_row(ui: &mut Ui, name: &str, login: &Login, fallback_why: &str, hint: &str) {
         let t = theme::tokens(ui.ctx());
-        for (name, signed_in, link) in [
-            (
-                "Claude Code",
-                claude_in,
-                "https://docs.anthropic.com/en/docs/claude-code/getting-started",
-            ),
-            ("Antigravity", agy_in, "https://antigravity.google/docs"),
-        ] {
-            ui.horizontal_wrapped(|ui| {
-                let colour = if signed_in { t.green } else { t.muted };
-                controls::dot(ui, colour, signed_in);
-                ui.label(
-                    RichText::new(name)
-                        .font(theme::semibold(theme::BODY))
-                        .color(t.text),
-                );
-                if signed_in {
-                    ui.label(RichText::new("signed in").color(t.muted));
+        ui.horizontal_wrapped(|ui| {
+            let colour = if login.signed_in { t.green } else { t.red };
+            controls::dot(ui, colour, true);
+            ui.label(
+                RichText::new(name)
+                    .font(theme::semibold(theme::BODY))
+                    .color(t.text),
+            );
+            if login.signed_in {
+                ui.label(RichText::new("Signed in").color(t.text));
+            } else {
+                let why = if login.why.is_empty() {
+                    fallback_why
                 } else {
-                    ui.label(RichText::new("not signed in").color(t.muted));
-                    if widgets::link(ui, "How to sign in ↗", false).clicked() {
-                        ui.ctx().open_url(OpenUrl::new_tab(link));
-                    }
-                }
-            });
+                    login.why.as_str()
+                };
+                ui.label(RichText::new(why).color(t.red));
+            }
+        });
+        if !login.signed_in {
+            ui.add_space(theme::ROW_GAP);
+            ui.label(RichText::new(hint).color(t.muted));
         }
-        if show_line {
+    }
+
+    fn provider_status(ui: &mut Ui, provider: &ProviderAccounts, show_line: bool) {
+        let t = theme::tokens(ui.ctx());
+        Self::provider_row(
+            ui,
+            "Claude Code",
+            &provider.claude,
+            "claude is not logged in",
+            prw_core::cli::Cli::Claude.sign_in_hint(),
+        );
+        if let Some(agy) = &provider.agy {
+            ui.add_space(theme::ROW_GAP);
+            Self::provider_row(
+                ui,
+                "Antigravity",
+                agy,
+                "agy is not signed in",
+                prw_core::cli::Cli::Agy.sign_in_hint(),
+            );
+        }
+        let claude_in = provider.claude.signed_in;
+        let agy_in = provider.agy.as_ref().is_some_and(|a| a.signed_in);
+        if show_line && !(claude_in && agy_in) {
             let line = match (claude_in, agy_in) {
                 (true, false) => "New sessions run on Claude Code.",
                 (false, true) => "New sessions run on Antigravity.",

@@ -17,7 +17,7 @@ pub struct Accounts {
     #[serde(deserialize_with = "null_default")]
     pub jira: JiraAccount,
     #[serde(deserialize_with = "null_default")]
-    pub credentials: Credentials,
+    pub provider: ProviderAccounts,
 }
 
 impl Accounts {
@@ -73,7 +73,7 @@ pub struct SignIn {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
-pub struct Credentials {
+pub struct ProviderAccounts {
     #[serde(deserialize_with = "null_default")]
     pub claude: Login,
     pub agy: Option<Login>,

@@ -757,20 +757,20 @@ fn the_settings_answer_names_the_gh_login_and_claude_code_s() {
     assert_eq!(answer["github"]["me"], "me");
     assert_eq!(answer["github"]["signedIn"], "me");
     assert_eq!(answer["github"]["answered"], true);
-    assert_eq!(
-        answer["credentials"]["claude"]["signedIn"], true,
+    assert!(answer["credentials"].is_null(), "{answer}");
+    assert_eq!(answer["provider"]["claude"]["signedIn"], true, "{answer}");
+    assert!(
+        answer["provider"]["agy"]["signedIn"].is_boolean(),
         "{answer}"
     );
     server.stop();
 
     let server = Server::start(&s, &[("FAKE_CLAUDE_LOGGED_OUT", "1")]);
     let answer = server.api("GET", "/api/settings", &json!({})).json();
+    assert!(answer["credentials"].is_null(), "{answer}");
+    assert_eq!(answer["provider"]["claude"]["signedIn"], false, "{answer}");
     assert_eq!(
-        answer["credentials"]["claude"]["signedIn"], false,
-        "{answer}"
-    );
-    assert_eq!(
-        answer["credentials"]["claude"]["why"],
+        answer["provider"]["claude"]["why"],
         "claude is not logged in"
     );
 }

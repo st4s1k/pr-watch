@@ -66,6 +66,7 @@ pub trait ServeParts: Send + Sync {
             reads: self.reads_or()?,
             writes: self.writes_or()?,
             branches: self.branches_or()?,
+            account: self.account(),
             sessions: self.sessions(),
             programs: self.programs(),
             claude: self.claude(),

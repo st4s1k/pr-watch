@@ -1,3 +1,4 @@
+use prw_core::account::Account;
 use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
 use prw_core::prwrites::PrWrites;
@@ -11,11 +12,22 @@ use crate::lock::Lock;
 pub struct Approve<'a> {
     state_dir: &'a StateDir,
     writes: Result<&'a dyn PrWrites, &'a str>,
+    account: Option<&'a dyn Account>,
 }
 
 impl<'a> Approve<'a> {
     pub fn of(state_dir: &'a StateDir, writes: Result<&'a dyn PrWrites, &'a str>) -> Self {
-        Self { state_dir, writes }
+        Self {
+            state_dir,
+            writes,
+            account: None,
+        }
+    }
+
+    #[must_use]
+    pub fn with_account(mut self, account: Option<&'a dyn Account>) -> Self {
+        self.account = account;
+        self
     }
 
     pub fn press(&self, ctx: &mut Ctx, request: &Value) -> (u16, Value) {
@@ -27,7 +39,7 @@ impl<'a> Approve<'a> {
         let said =
             |code: u16, ok: bool, message: String| (code, json!({"ok": ok, "message": message}));
         let Some(repo) = Settings::of(self.state_dir)
-            .repo(name)
+            .repo_with_login(name, self.account)
             .filter(|_| number.get() > 0)
         else {
             return said(

@@ -30,6 +30,7 @@ fn a_note_not_posted_is_due_and_the_next_try_posts_it_once() {
         post: Post {
             writes: &writes,
             reads: &reads,
+            account: None,
         },
     };
     let repo = world.repo();

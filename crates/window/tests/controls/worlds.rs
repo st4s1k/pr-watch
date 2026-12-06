@@ -1,7 +1,8 @@
 use crate::common::fixed::*;
-use prw_window::accounts::{Accounts, Login, SignIn};
+use prw_window::accounts::{Accounts, Login, SignIn, SignInPrompt};
 use prw_window::appearance::Appearance;
 use prw_window::busyask::{BusyQuestion, BusyWay};
+use prw_window::health::Check;
 use prw_window::myprs::{Cover, MyPrs};
 use prw_window::reviewnow::Pressed;
 use prw_window::updateline::{Show, UpdateLine};
@@ -228,7 +229,10 @@ impl Worlds {
             sign_in: Some(SignIn {
                 target: "claude".into(),
                 link: "https://auth.acme.test/login/9f3k".into(),
-                asks_code: true,
+                prompt: SignInPrompt {
+                    asks_code: true,
+                    ..Default::default()
+                },
                 ..Default::default()
             }),
         };
@@ -288,6 +292,7 @@ impl Worlds {
                         label: "Use Antigravity".into(),
                     },
                 ],
+                ..Default::default()
             }],
         });
         fixed
@@ -304,8 +309,41 @@ impl Worlds {
                 link: String::new(),
                 after: String::new(),
                 choices: Vec::new(),
+                ..Default::default()
             }],
         });
+        fixed
+    }
+
+    pub fn welcome_sign_in() -> Fixed {
+        let mut fixed = Self::prs();
+        fixed.welcome = Some(prw_window::welcome::Welcome {
+            rows: vec![prw_window::welcome::MissingRow {
+                key: "login".into(),
+                title: "GitHub: not signed in".into(),
+                say: "Sign in so PR Watch can read your PRs.".into(),
+                button: "Sign in…".into(),
+                sign_in: "gh:github.com".into(),
+                command: "gh auth login --hostname github.com".into(),
+                ..Default::default()
+            }],
+        });
+        fixed
+    }
+
+    pub fn health_sign_in() -> Fixed {
+        let mut fixed = Self::prs();
+        let mut health = health_of(false);
+        health.checks.push(Check {
+            id: "background".into(),
+            level: "red".into(),
+            name: "Background reviews".into(),
+            text: "Claude Code cannot be used".into(),
+            fix: "Run claude auth login in a terminal.".into(),
+            sign_in: "claude".into(),
+            command: "claude auth login".into(),
+        });
+        fixed.health = Some(health);
         fixed
     }
 }

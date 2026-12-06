@@ -322,6 +322,7 @@ fn an_immediate_retry_posts_the_stop_comment_and_dismisses_the_old_lock() {
         writes: Some(&writes),
         branches: Some(&branches),
         git: None,
+        account: None,
         board: None,
         sessions: &w.sessions,
         programs: &w.programs,

@@ -284,7 +284,10 @@ impl Prw for Fake {
                 .sign_in = Some(SignIn {
                 target,
                 link: "https://auth.acme.test/login/9f3k".into(),
-                asks_code: true,
+                prompt: prw_window::accounts::SignInPrompt {
+                    asks_code: true,
+                    ..Default::default()
+                },
                 ..Default::default()
             });
         }

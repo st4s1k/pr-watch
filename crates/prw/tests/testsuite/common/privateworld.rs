@@ -30,6 +30,7 @@ pub fn github_with(w: &World, head: &str, title: &str, more: &Value) {
     }
     w.s.world(
         &json!({"answers": [
+            answer(&["api", "user"], &[], "me\n"),
             answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
             answer(&["api", "graphql"], &["name=orders"], &world_for(&[(167, node(167, "me", title, &fields))]).to_string()),
         ]})

@@ -1,4 +1,6 @@
+use prw_core::account::Account;
 use prw_core::clock;
+use prw_core::config::Settings;
 use prw_core::footer::Footer;
 use prw_core::github::Wrote;
 use prw_core::keep::{self, Reply};
@@ -27,11 +29,26 @@ pub const TAKEN: &str = "posted already, or another run posts it now";
 pub struct Post<'a> {
     pub(crate) writes: &'a dyn PrWrites,
     pub(crate) reads: &'a dyn PrReads,
+    pub(crate) account: Option<&'a dyn Account>,
 }
 
 impl<'a> Post<'a> {
     pub fn of(writes: &'a dyn PrWrites, reads: &'a dyn PrReads) -> Post<'a> {
-        Post { writes, reads }
+        Post {
+            writes,
+            reads,
+            account: None,
+        }
+    }
+
+    #[must_use]
+    pub fn with_account(mut self, account: Option<&'a dyn Account>) -> Self {
+        self.account = account;
+        self
+    }
+
+    fn resolved(&self, repo: &Repo) -> Repo {
+        Settings::resolve_login(repo.clone(), self.account)
     }
 
     pub fn comment(
@@ -41,10 +58,11 @@ impl<'a> Post<'a> {
         body: &str,
         again: bool,
     ) -> Result<(), Error> {
+        let repo = self.resolved(repo);
         let wrote = if again {
-            self.writes.comment_once(repo, number, body)
+            self.writes.comment_once(&repo, number, body)
         } else {
-            self.writes.comment_open(repo, number, body)
+            self.writes.comment_open(&repo, number, body)
         };
         wrote.landed().map(drop).map_err(Error::from)
     }
@@ -64,6 +82,17 @@ impl<'a> Post<'a> {
     }
 
     fn send(&self, ctx: &mut Ctx, repo: &Repo, key: &str, reply: &Reply) -> Result<Sent, Error> {
+        let mut repo = self.resolved(repo);
+        if repo.me.is_empty() {
+            if let Some(login) = keep::Keep::on(ctx.conn)
+                .note_get("github_login", repo.host_or_default())
+                .ok()
+                .flatten()
+                .filter(|s| !s.trim().is_empty())
+            {
+                repo.me = login;
+            }
+        }
         let thread = ctx
             .picture(key)?
             .threads
@@ -72,7 +101,7 @@ impl<'a> Post<'a> {
         let number = key
             .parse::<PrKey>()
             .map_or(prw_core::PrNumber::default(), |pr| pr.number());
-        match reread::refusal(self.reads, repo, number, reply, thread.as_ref())? {
+        match reread::refusal(self.reads, &repo, number, reply, thread.as_ref())? {
             Some(Refusal::Drop(why)) => return Ok(Sent::Dropped(why)),
             Some(Refusal::Hold(why)) => return Ok(Sent::Held(why)),
             None => {}
@@ -81,9 +110,9 @@ impl<'a> Post<'a> {
         let wrote = match thread.as_ref().filter(|thread| !thread.kind.is_empty()) {
             Some(say) => {
                 let quoting = Comment::quoting(say, &Footer::Short.add(&reply.body));
-                self.writes.comment(repo, number, &quoting)
+                self.writes.comment(&repo, number, &quoting)
             }
-            None => self.writes.reply(repo, number, &reply.thread, &reply.body),
+            None => self.writes.reply(&repo, number, &reply.thread, &reply.body),
         };
         match wrote {
             Wrote::Done(_) | Wrote::Already => {}

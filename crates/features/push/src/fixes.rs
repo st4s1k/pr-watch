@@ -1,3 +1,4 @@
+use prw_core::account::Account;
 use prw_core::branches::Branches;
 use prw_core::filelock::FileLock;
 use prw_core::prkey::PrKey;
@@ -99,6 +100,12 @@ impl<'a> Stage<'a> {
             git,
             push: Push::of(git, writes, reads, branches, sessions, programs, jira),
         }
+    }
+
+    #[must_use]
+    pub fn with_account(mut self, account: Option<&'a dyn Account>) -> Self {
+        self.push = self.push.with_account(account);
+        self
     }
 
     pub fn run(

@@ -72,6 +72,7 @@ impl Mocks {
             reads: &self.reads,
             writes: &self.writes,
             branches: &self.branches,
+            account: None,
             sessions: &self.sessions,
             programs: &self.programs,
             claude: &self.claude,

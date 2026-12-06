@@ -359,6 +359,7 @@ fn health() -> Fixed {
             } else {
                 String::new()
             },
+            ..Default::default()
         }
     };
     fixed.health = Some(Health {

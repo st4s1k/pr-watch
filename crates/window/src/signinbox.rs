@@ -52,10 +52,10 @@ impl SignInBox<'_> {
                     ui.set_width(
                         (ui.available_width() - f32::from(theme::KIT_MARGIN) * 2.0).max(200.0),
                     );
-                    if !self.sign_in.code.is_empty() {
-                        self.device_code(ui);
-                    } else {
+                    if self.sign_in.code.is_empty() {
                         self.browser_flow(ui, sending, asks);
+                    } else {
+                        self.device_code(ui);
                     }
                     ui.add_space(theme::ROW_GAP);
                     ui.add_enabled_ui(!cancelling, |ui| {
@@ -116,7 +116,7 @@ impl SignInBox<'_> {
                 );
             });
         }
-        if self.sign_in.asks_code {
+        if self.sign_in.prompt.asks_code {
             ui.add_space(theme::ROW_GAP);
             ui.label(
                 RichText::new(format!("{} asks for the code the page shows:", self.name))
@@ -154,7 +154,7 @@ impl SignInBox<'_> {
                     });
                 }
             });
-        } else if self.sign_in.asks_enter {
+        } else if self.sign_in.prompt.asks_enter {
             for line in self
                 .sign_in
                 .said

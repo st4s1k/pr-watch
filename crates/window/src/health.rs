@@ -23,13 +23,15 @@ impl Health {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 pub struct Check {
     pub id: String,
     pub level: String,
     pub name: String,
     pub text: String,
     pub fix: String,
+    pub sign_in: String,
+    pub command: String,
 }
 
 impl Check {

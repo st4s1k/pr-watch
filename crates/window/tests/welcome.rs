@@ -42,6 +42,7 @@ struct Lacking {
     answers: Mutex<VecDeque<Answer>>,
     last: Mutex<Answer>,
     reads: Arc<AtomicUsize>,
+    sign_ins: Arc<Mutex<Vec<String>>>,
 }
 
 impl Lacking {
@@ -51,6 +52,7 @@ impl Lacking {
             answers: Mutex::new(answers.into()),
             last: Mutex::new(Ok(nothing())),
             reads: Arc::clone(&reads),
+            sign_ins: Arc::new(Mutex::new(Vec::new())),
         };
         (fake, reads)
     }
@@ -139,7 +141,10 @@ impl Prw for Lacking {
     }
 
     fn accounts(&self) -> Receiver<Result<Accounts, String>> {
-        mpsc::channel().1
+        let (send, receive) = mpsc::channel();
+        let _ = send
+            .send(Accounts::parse(include_str!("worlds/settings.json")).map_err(|e| e.to_string()));
+        receive
     }
 
     fn set_setting(&self, _key: String, _value: String) -> Receiver<Result<String, String>> {
@@ -148,6 +153,13 @@ impl Prw for Lacking {
 
     fn sign_in(&self) -> Receiver<Result<String, String>> {
         mpsc::channel().1
+    }
+
+    fn sign_in_target(&self, target: String) -> Receiver<Result<String, String>> {
+        self.sign_ins.lock().unwrap().push(target);
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(Ok(String::new()));
+        receive
     }
 
     fn check_access(&self) -> Receiver<Result<Access, String>> {
@@ -597,4 +609,27 @@ fn reset_layout_closes_the_window_that_drew_add_repo_and_drops_it() {
     h.run_steps(2);
     assert!(!h.state().on_screen(Pane::Welcome));
     assert!(h.state().state.add_repo.is_none());
+}
+
+#[test]
+fn welcome_sign_in_opens_tab_and_starts_flow() {
+    let body = r#"{"rows": [
+        {"key": "login", "title": "GitHub: not signed in", "say": "Sign in so PR Watch can read your PRs.",
+         "button": "Sign in…", "link": "", "after": "",
+         "signIn": "gh:ghe.acme.test", "command": "gh auth login --hostname ghe.acme.test"}
+    ]}"#;
+    let (prw, _) = Lacking::new(vec![Ok(welcome(body))]);
+    let sign_ins = Arc::clone(&prw.sign_ins);
+    let mut h = harness_at(fresh("welcome-sign-in.json"), prw);
+    h.get_by_label("Or run gh auth login --hostname ghe.acme.test in a terminal.");
+
+    h.get_by_role_and_label(Role::Link, "Sign in…").click();
+    h.run_steps(4);
+
+    assert!(h.state().on_screen(Pane::Settings));
+    assert_eq!(h.state().state.settings.section, Section::Github);
+    assert_eq!(
+        *sign_ins.lock().unwrap(),
+        vec!["gh:ghe.acme.test".to_string()]
+    );
 }

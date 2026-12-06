@@ -1,3 +1,4 @@
+use prw_core::account::Account;
 use prw_core::config::Settings;
 use std::path::Path;
 
@@ -43,6 +44,7 @@ pub struct Ask<'a, 'c> {
     pub writes: &'a dyn PrWrites,
     pub reads: &'a dyn PrReads,
     pub git: Option<&'a dyn Git>,
+    pub account: Option<&'a dyn Account>,
 }
 
 pub struct Done {
@@ -206,7 +208,7 @@ impl Ask<'_, '_> {
             return Err(refused("a work session never changes reviewers"));
         }
         let repo = Settings::of(self.state_dir)
-            .repo(self.pr.repo())
+            .repo_with_login(self.pr.repo(), self.account)
             .ok_or_else(|| refused(format!("{key} is not a watched repo")))?;
         if let Some(base) = edit.base.as_deref() {
             if let Some(why) = asker.no_base() {

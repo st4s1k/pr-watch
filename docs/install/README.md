@@ -13,7 +13,7 @@ A small native Mac app: the dashboard in its own window, and the number of PRs w
 3. The first launch is blocked once, because the app is not signed: see [The app is not signed](#the-app-is-not-signed).
 4. The first launch opens the setup; later ones the dashboard.
 
-The setup checks what a DMG cannot hold, each with a button (**Install GitHub CLI**, **Sign in to GitHub**, **Install Claude Code**):
+The Welcome screen checks what a DMG cannot hold, each with an action button (**Install GitHub CLI**, **Sign in…**, **Install Claude Code**):
 
 - `gh` and its login.
 - Claude Code or Antigravity (optional, for automatic reviews and sessions).
@@ -67,10 +67,8 @@ Then build the app from it with `bin/build-app.sh --link ~/Desktop/PR\ Watch.app
 
 ### The setup, step by step
 
-1. **Before you start** (only when something blocks): what your Mac needs, as buttons: **Install git**, **Install GitHub
-   CLI**, **Sign in to GitHub** (a one-time code), **Install Claude Code**. A failed install keeps its reason under its row, and **Sign in to GitHub**
-   waits until the GitHub CLI is installed.
-2. **Your repos**: your GitHub host and login, then the list of your repos to tick.
+1. **Before you start** (only when something blocks): what your Mac needs, with buttons (**Install git**, **Install GitHub CLI**, **Sign in…**). **Sign in…** opens Settings, starts the sign-in, and shows the terminal command below.
+2. **Your repos**: tick the repos to watch (`repos[].host` names another host when not `github.com`).
    - **Your team (optional)** is there only with [team presets](../configuration/repos-and-rules/README.md#team-presets). Pick
      your team and **Use it**: it ticks its repos with their switches and fills its hours and interval.
 3. **Start watching**: one button.
@@ -128,7 +126,7 @@ The setup page checks all of this for you. For reference:
 | Docker *(optional)* | extra checks some reviews run (e.g. `promtool`) | `brew install --cask docker` |
 | Claude Code *(optional)* | automatic reviews | `brew install --cask claude-code` |
 
-- `gh` needs the scopes `repo` and `read:org`, logged in as the login in `me`.
+- `gh` needs the `repo` and `read:org` scopes. `prw` reads your login from `gh` per repo host.
 - `prw install --check` tests all of this in one go: it lists git, `gh`, sign-in, config, Claude Code, Docker and
   skills as `OK`, `MISSING` or optional.
 - It prints the fix with each. Config values still copied from the example are reported as such; no fix
@@ -195,8 +193,7 @@ release yet is never installed.
 `main`), the short commit before the first release. Click it to see **What's new** in it. **Check for updates**, at
 the top of the side column, looks right away.
 
-**For the app:** a release is offered only once its `.zip` and `.zip.sha256` are attached. On an Enterprise host `gh` must be
-logged in there to see the releases: the setup page has its **Sign in to GitHub**.
+**For the app:** a release is offered only once its `.zip` and `.zip.sha256` are attached. On an Enterprise host `gh` must be signed in there to see releases. Click **Sign in…** on Welcome or Health to start it.
 
 **A checkout only ever fast-forwards.** It refuses, and tells you why, when:
 

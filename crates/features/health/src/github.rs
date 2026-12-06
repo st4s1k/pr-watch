@@ -35,15 +35,27 @@ impl Remote<'_> {
         for host in hosts {
             match account.quick_login(host) {
                 Ok(login) if !login.trim().is_empty() => out.push(host),
-                Ok(_) => found.push(Problem::new(
-                    &format!("login:{host}"),
-                    format!("gh is not logged in on {host}"),
-                )),
+                Ok(_) => found.push(
+                    Problem::new(
+                        &format!("login:{host}"),
+                        format!("gh is not logged in on {host}"),
+                    )
+                    .with_sign_in(
+                        format!("gh:{host}"),
+                        format!("gh auth login --hostname {host}"),
+                    ),
+                ),
                 Err(why) if why.is_network() => {}
-                Err(why) => found.push(Problem::new(
-                    &format!("login:{host}"),
-                    format!("gh cannot sign in on {host}: {}", said(why)),
-                )),
+                Err(why) => found.push(
+                    Problem::new(
+                        &format!("login:{host}"),
+                        format!("gh cannot sign in on {host}: {}", said(why)),
+                    )
+                    .with_sign_in(
+                        format!("gh:{host}"),
+                        format!("gh auth login --hostname {host}"),
+                    ),
+                ),
             }
         }
         let readable: Vec<_> = repos

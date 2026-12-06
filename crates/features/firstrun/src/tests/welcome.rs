@@ -45,6 +45,7 @@ fn missing(items: Vec<Item>, watched: usize, jira_wants_login: bool) -> Missing 
         jira_wants_login,
         github_gone: false,
         provider: crate::providerprompt::ProviderPrompt::Ready,
+        provider_targets: Vec::new(),
     }
 }
 
@@ -115,7 +116,12 @@ fn a_computer_not_signed_in_gives_the_sign_in_row_with_its_button() {
     let found = missing(items, 1, false);
     let rows = rows(&found);
     assert_eq!(keys(&found), ["login"]);
-    assert_eq!(rows[0]["button"], json!("Sign in to GitHub"));
+    assert_eq!(rows[0]["button"], json!("Sign in…"));
+    assert_eq!(rows[0]["signIn"], json!("gh:github.com"));
+    assert_eq!(
+        rows[0]["command"],
+        json!("gh auth login --hostname github.com")
+    );
     assert_eq!(rows[0]["after"], json!(""));
 }
 

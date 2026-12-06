@@ -1,3 +1,4 @@
+use prw_core::account::Account;
 use prw_core::branches::Branches;
 use prw_core::checkouts::Checkouts;
 use prw_core::config::Settings;
@@ -29,6 +30,7 @@ pub struct Act<'a> {
     pub reads: Option<&'a dyn PrReads>,
     pub writes: Option<&'a dyn PrWrites>,
     pub branches: Option<&'a dyn Branches>,
+    pub account: Option<&'a dyn Account>,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
     pub jira: Option<&'a dyn TicketBoard>,
@@ -41,7 +43,7 @@ impl Act<'_> {
         else {
             return;
         };
-        let post = Post::of(writes, reads);
+        let post = Post::of(writes, reads).with_account(self.account);
         let push = Push::of(
             git,
             writes,
@@ -50,13 +52,14 @@ impl Act<'_> {
             self.sessions,
             self.programs,
             self.jira,
-        );
+        )
+        .with_account(self.account);
         let (state_dir, repos) = (round.state_dir, round.repos);
         let checkouts = Checkouts::new(state_dir, git, branches);
         let ctx = &mut Ctx::of(round);
         if let Err(why) = PullRequest::sweep_unsent(ctx)
             .and_then(|()| Self::pushes(ctx, state_dir, &push))
-            .and_then(|()| Self::notes(ctx, state_dir, post))
+            .and_then(|()| Self::notes(ctx, state_dir, repos, post))
             .and_then(|()| ReplyDraft::not_changed_due(ctx, state_dir))
             .and_then(|()| Self::replies(ctx, state_dir, repos, post))
         {
@@ -103,15 +106,18 @@ impl Act<'_> {
     fn notes(
         ctx: &mut Ctx,
         state_dir: &StateDir,
+        repos: &[prw_core::settings::Repo],
         post: Post,
     ) -> Result<(), prw_core::wire::Failure> {
         let settings = Settings::of(state_dir);
         for (key, _) in keep::Keep::on(ctx.conn).notes(PUSH_NOTE_DUE)? {
-            if let Some(repo) = key
-                .parse::<PrKey>()
-                .ok()
-                .and_then(|pr| settings.repo(pr.repo()))
-            {
+            if let Some(repo) = key.parse::<PrKey>().ok().and_then(|pr| {
+                repos
+                    .iter()
+                    .find(|repo| repo.name == pr.repo())
+                    .cloned()
+                    .or_else(|| settings.repo(pr.repo()))
+            }) {
                 PushNote { post }.post_kept(ctx, &repo, &key);
             }
         }

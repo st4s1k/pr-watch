@@ -35,7 +35,7 @@ it. A search that finds nothing says so. Type `owner/name` in full and press **A
 Key `repos`, default `[]`. Each repo is `{repo, name, host?, folder?, auto_review?, auto_rebase?, environments?}`; `"auto_review": false` keeps
 it notify-only; `"environments": [{"name": "dev", "repo": "team-rocket/deploys", "file": "launch-api/dev.yaml", "pattern": "tag: *\"?([\\w.-]+)"}]` names where its merged PRs are deployed (a GitOps repo on the same host); `"auto_rebase": {"check": "make test"}` is its Auto-rebase check (Auto-rebase itself is **Auto-rebase**, one switch in
 Settings › Automation; an `"on"` there from an earlier version is ignored and dropped on the next Save). Also by hand: `me` for a repo on another host with another login. A `blocker` key (from the Stale-main
-guard pr-watch had before) is ignored and dropped on the next Save. Your login and at least one repo are required.
+guard pr-watch had before) is ignored and dropped on the next Save. At least one repo is required.
 
 ### Reference repos
 

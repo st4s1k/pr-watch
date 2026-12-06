@@ -52,6 +52,7 @@ fn stage(world: &mut World, git: &MockGit) -> Result<Staged, Failure> {
     let post = Post {
         writes: &writes,
         reads: &reads,
+        account: None,
     };
     let stage = Stage {
         git,

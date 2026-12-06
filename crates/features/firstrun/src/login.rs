@@ -2,7 +2,7 @@ use std::io::{Read, Write};
 use std::process::Child;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use crate::Error;
 use portable_pty::{native_pty_system, CommandBuilder, PtySize};
@@ -59,15 +59,22 @@ impl Target {
     }
 }
 
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum Outcome {
+    #[default]
+    Running,
+    Ok,
+    Failed,
+    Cancelled,
+}
+
 #[derive(Default)]
 struct Inner {
     code: Option<String>,
     link: Option<String>,
     asks_code: bool,
     asks_enter: bool,
-    done: bool,
-    ok: bool,
-    cancelled: bool,
+    outcome: Outcome,
     error: Option<String>,
     said: Vec<String>,
 }
@@ -380,24 +387,21 @@ fn finish_wait(
         let _ = reader.join();
     }
     let mut now = held(ended);
-    if now.cancelled {
-        now.ok = false;
-        now.done = true;
+    if now.outcome == Outcome::Cancelled {
         return;
     }
     if timed_out {
-        now.ok = false;
-        now.done = true;
+        now.outcome = Outcome::Failed;
         now.error = Some("Timed out: the browser did not finish the sign-in in 5 minutes.".into());
         return;
     }
-    now.ok = ok;
-    now.done = true;
-    if now.ok {
+    if ok {
+        now.outcome = Outcome::Ok;
         if matches!(target, Target::Claude | Target::Agy) {
             ClaudeNet::clear_cache();
         }
     } else {
+        now.outcome = Outcome::Failed;
         let last = now
             .said
             .iter()
@@ -465,21 +469,22 @@ fn start_pty(
     let done_target = target.clone();
     let master = pair.master;
     thread::spawn(move || {
-        let started = Instant::now();
+        let mut waited = Duration::ZERO;
         let mut timed_out = false;
         let status = loop {
-            if held(&ended).cancelled {
+            if held(&ended).outcome == Outcome::Cancelled {
                 break child.wait();
             }
             match child.try_wait() {
                 Ok(Some(status)) => break Ok(status),
                 Ok(None) => {
-                    if started.elapsed() >= timeout {
+                    if waited >= timeout {
                         timed_out = true;
                         let _ = child.kill();
                         break child.wait();
                     }
                     thread::sleep(POLL);
+                    waited += POLL;
                 }
                 Err(err) => break Err(err),
             }
@@ -540,22 +545,23 @@ impl CliLogin {
         let clear_killer = Arc::clone(&killer);
         let done_target = target.clone();
         thread::spawn(move || {
-            let started = Instant::now();
+            let mut waited = Duration::ZERO;
             let mut timed_out = false;
             let status = loop {
-                if held(&ended).cancelled {
+                if held(&ended).outcome == Outcome::Cancelled {
                     let _ = child.kill();
                     break child.wait();
                 }
                 match child.try_wait() {
                     Ok(Some(status)) => break Ok(status),
                     Ok(None) => {
-                        if started.elapsed() >= timeout {
+                        if waited >= timeout {
                             timed_out = true;
                             let _ = child.kill();
                             break child.wait();
                         }
                         thread::sleep(POLL);
+                        waited += POLL;
                     }
                     Err(err) => break Err(err),
                 }
@@ -621,12 +627,10 @@ impl CliLogin {
     pub fn cancel(&self) {
         {
             let mut now = held(&self.inner);
-            if now.done {
+            if now.outcome != Outcome::Running {
                 return;
             }
-            now.cancelled = true;
-            now.done = true;
-            now.ok = false;
+            now.outcome = Outcome::Cancelled;
         }
         if let Some(kill) = held(&self.killer).take() {
             kill();
@@ -645,9 +649,9 @@ impl CliLogin {
             "link": now.link.clone().unwrap_or(fallback_link),
             "asksCode": now.asks_code,
             "asksEnter": now.asks_enter,
-            "done": now.done,
-            "ok": now.ok,
-            "cancelled": now.cancelled,
+            "done": now.outcome != Outcome::Running,
+            "ok": now.outcome == Outcome::Ok,
+            "cancelled": now.outcome == Outcome::Cancelled,
             "error": now.error,
             "said": now.said.iter().rev().take(4).rev().cloned().collect::<Vec<_>>(),
         })

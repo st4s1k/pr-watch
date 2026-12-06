@@ -126,7 +126,7 @@ impl ErrorsPane<'_> {
                 ui.set_opacity(theme::BUSY_OPACITY);
             }
             for check in &answer.checks {
-                Self::check(ui, check, health.is_lit(&check.id, now), t);
+                Self::check(ui, check, health.is_lit(&check.id, now), t, ask);
             }
         });
     }
@@ -154,7 +154,7 @@ impl ErrorsPane<'_> {
         }
     }
 
-    fn check(ui: &mut Ui, check: &Check, lit: bool, t: &Palette) {
+    fn check(ui: &mut Ui, check: &Check, lit: bool, t: &Palette, ask: &mut Option<ErrorsAsk>) {
         crate::profile_fn!();
         let fill = if lit {
             t.amber.gamma_multiply(theme::LIT_WASH)
@@ -183,7 +183,23 @@ impl ErrorsPane<'_> {
                     );
                     ui.label(RichText::new(&check.text).color(text_colour));
                 });
-                if let Some(fix) = check.fix_shown() {
+                if !check.sign_in.is_empty() {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.add_space(theme::MARK_BOX);
+                        if widgets::link(ui, "Sign in…", false).clicked() {
+                            *ask = Some(ErrorsAsk::SignIn(check.sign_in.clone()));
+                        }
+                    });
+                    if !check.command.is_empty() {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.add_space(theme::MARK_BOX);
+                            ui.label(
+                                RichText::new(format!("Or run {} in a terminal.", check.command))
+                                    .color(t.muted),
+                            );
+                        });
+                    }
+                } else if let Some(fix) = check.fix_shown() {
                     ui.horizontal_wrapped(|ui| {
                         ui.add_space(theme::MARK_BOX);
                         ui.label(

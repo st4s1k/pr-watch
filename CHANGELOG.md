@@ -11,6 +11,15 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Sign in to every CLI from Settings
+
+- **Added** **Sign in** buttons in **Settings › AI provider** for Claude Code and Antigravity. Signed-in rows show
+  your Claude account email and plan, or `Signed in` for Antigravity.
+- **Added** **Sign in…** links on signed-out rows in **Welcome** and **Health**. Each link opens the tool's
+  Settings tab and starts sign-in, with the terminal command below.
+- **Changed** **Settings › GitHub** to show one status and **Sign in** row per host from your watched repos.
+  Removed the global `Host` (`github_host`) and `Your login` (`me`) fields; `prw` now reads your login from `gh`.
+
 ### Cut Jira settings UI into smaller functions
 
 - **Changed** Nothing changes for you, only internal code. `JiraSection::ui` in `crates/window/src/jirasettings.rs` is split into smaller helpers.

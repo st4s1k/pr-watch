@@ -95,7 +95,6 @@ in seconds.
 | Key | In section |
 |---|---|
 | `title`, `merged_keep` | [General](general/README.md) |
-| `github_host`, `me` | [GitHub](github/README.md) |
 | `check_interval`, `working_hours`, `after_hours_interval`, `notifications`, `errors` | [Checking](checking/README.md) |
 | `auto_review` (limits and workers), `review_level` | [Reviews](reviews/README.md) |
 | `auto_approve`, `auto_rebase`, `auto_fix`, `auto_push`, `ask_again`, `post_every_reply`, `solve_conflicts`, `suggest_conflicts`, `investigate_checks`, and the switches inside `auto_review`, `auto_merge` and `tickets` | [Automation](automation/README.md) |

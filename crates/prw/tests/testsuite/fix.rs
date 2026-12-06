@@ -1345,6 +1345,7 @@ mod pr_fix_description {
         let fields = json!({"headRefOid": head, "headRefName": BRANCH});
         w.s.world(
         &json!({"answers": [
+            answer(&["api", "user"], &[], "me\n"),
             answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
             answer(&["pr", "edit"], &[], ""),
             answer(&["api", "graphql"], &["name=orders"], &world_for(&[(167, node(167, "me", TITLE, &fields))]).to_string()),
@@ -2500,6 +2501,7 @@ mod handed_closed {
         let prs = [(167, node(167, "me", "ORD-5 Add the thing", &fields))];
         w.s.world(
             &json!({"answers": [
+                answer(&["api", "user"], &[], "me\n"),
                 answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
                 answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
             ]})

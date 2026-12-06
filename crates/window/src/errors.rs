@@ -218,6 +218,7 @@ pub enum ErrorsAsk {
     Acknowledge(Acknowledge),
     CheckAgain,
     Reveal(Reveal),
+    SignIn(String),
 }
 
 type Reading = Receiver<Result<ErrorsAnswer, String>>;
@@ -295,7 +296,7 @@ impl ErrorsState {
                     answer,
                 });
             }
-            ErrorsAsk::Acknowledge(_) | ErrorsAsk::Reveal(_) => {}
+            ErrorsAsk::Acknowledge(_) | ErrorsAsk::Reveal(_) | ErrorsAsk::SignIn(_) => {}
         }
     }
 

@@ -260,7 +260,7 @@ Claude Code and the `prw-pr-review` skill. No tmux: each session runs in its own
 
 When a pass cannot start:
 
-- Claude Code must be logged in (`claude auth login`; the Check step says so). Else no pass starts: the PRs wait in the queue
+- Claude Code must be signed in (press **Sign in** in Settings › AI provider or **Sign in…** in Health, or run `claude auth login`). Else no pass starts: the PRs wait in the queue
   and are tried again at each check, one notification says why, and the header says **Background reviews not
   starting** until one starts.
 - A login check that does not answer in 20 s is not "not logged

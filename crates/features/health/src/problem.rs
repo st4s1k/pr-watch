@@ -10,6 +10,8 @@ pub struct Problem {
     pub since: Option<i64>,
     pub detail: String,
     pub fix: Option<String>,
+    pub sign_in: Option<String>,
+    pub command: Option<String>,
 }
 
 impl Problem {
@@ -20,6 +22,8 @@ impl Problem {
             since: None,
             detail: String::new(),
             fix: None,
+            sign_in: None,
+            command: None,
         }
     }
 
@@ -27,6 +31,15 @@ impl Problem {
     pub fn with_fix(self, fix: impl Into<String>) -> Problem {
         Problem {
             fix: Some(fix.into()),
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn with_sign_in(self, target: impl Into<String>, command: impl Into<String>) -> Problem {
+        Problem {
+            sign_in: Some(target.into()),
+            command: Some(command.into()),
             ..self
         }
     }

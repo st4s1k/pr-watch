@@ -57,6 +57,15 @@ impl GithubHost {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct SignInPrompt {
+    #[serde(deserialize_with = "null_default")]
+    pub asks_code: bool,
+    #[serde(deserialize_with = "null_default")]
+    pub asks_enter: bool,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct SignIn {
@@ -66,10 +75,8 @@ pub struct SignIn {
     pub code: String,
     #[serde(deserialize_with = "null_default")]
     pub link: String,
-    #[serde(deserialize_with = "null_default")]
-    pub asks_code: bool,
-    #[serde(deserialize_with = "null_default")]
-    pub asks_enter: bool,
+    #[serde(flatten)]
+    pub prompt: SignInPrompt,
     #[serde(deserialize_with = "null_default")]
     pub done: bool,
     #[serde(deserialize_with = "null_default")]

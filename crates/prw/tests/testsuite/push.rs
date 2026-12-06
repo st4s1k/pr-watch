@@ -753,6 +753,7 @@ mod pushes {
             let prs = [(167, node(167, "me", TITLE, &fields))];
             w.s.world(
         &json!({"answers": [
+            answer(&["api", "user"], &[], "me\n"),
             answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
             answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
         ]})
@@ -1483,6 +1484,7 @@ mod pr_push {
         let pr = node(167, "me", TITLE, &fields);
         s.world(
             &json!({"answers": [
+                answer(&["api", "user"], &[], "me\n"),
                 thread_quiet(),
                 answer(&["api", "graphql"], &["addPullRequestReviewThreadReply"], "{}"),
                 answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),

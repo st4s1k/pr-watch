@@ -405,3 +405,43 @@ fn a_sweep_takes_off_a_lock_whose_claim_is_gone_once() {
     assert!(w.run(|words, ctx| words.sweep(ctx) == 1));
     assert!(Lock::get(&w.conn, KEY).unwrap().is_none());
 }
+
+#[test]
+fn start_pass_is_idempotent_for_the_same_session_and_head() {
+    let mut w = World::new();
+    w.facts("ann");
+    w.writes
+        .expect_review()
+        .withf(|_, number, event, head, body, inline| {
+            *number == prw_core::PrNumber::new(301)
+                && *event == ReviewEvent::RequestChanges
+                && head == "h301"
+                && body.contains("**Reviewing** · step 2 of 6")
+                && inline.is_empty()
+        })
+        .times(1)
+        .returning(|_, _, _, _, _, _| Wrote::Done("9001".into()));
+    w.writes
+        .expect_fold_old_reviews()
+        .times(1)
+        .returning(|_, _, _| Ok(()));
+    let first = w
+        .run(|words, ctx| words.start_pass(ctx, &repo(), &pr(), "s1", true))
+        .unwrap();
+    let second = w
+        .run(|words, ctx| words.start_pass(ctx, &repo(), &pr(), "s1", true))
+        .unwrap();
+    assert!(first.contains("lock: 9001"), "{first}");
+    assert!(second.contains("lock: 9001"), "{second}");
+    assert_eq!(first, second);
+    assert_eq!(
+        Lock::get(&w.conn, KEY).unwrap().map(|lock| lock.step),
+        Some(2)
+    );
+    let moves: Vec<usize> = Runs::moves(&w.conn, KEY)
+        .unwrap()
+        .into_iter()
+        .map(|(step, _)| step)
+        .collect();
+    assert_eq!(moves, vec![1, 2]);
+}

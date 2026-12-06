@@ -224,14 +224,19 @@ impl WatchWords<'_> {
         }
         let mut ctx = self.app.ctx(&mut self.conn);
         let adapters = self.app.adapters();
-        let said = Press::of(
+        let mut press = Press::of(
             self.state_dir,
             adapters.sessions(),
             adapters.programs(),
             adapters.claude(),
             adapters.notifier(),
-        )
-        .now(&mut ctx, &pr);
+        );
+        if let (Some(reads), Some(writes), Some(branches)) =
+            (adapters.reads(), adapters.writes(), adapters.branches())
+        {
+            press = press.with_github(reads, writes, branches, adapters.git());
+        }
+        let said = press.now(&mut ctx, &pr);
         if said.ok {
             return Ok(format!("{key}: {}\n", said.message));
         }

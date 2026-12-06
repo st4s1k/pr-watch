@@ -164,37 +164,48 @@ impl<'a> SessionWords<'a> {
         let facts = self.reviewable(repo, pr, full)?;
         let since = ReviewPass::of(&key).news(ctx)?;
         let news = since.is_some();
-        Claim::take(
-            ctx.conn,
-            &key,
-            &Claim::new(session, &facts.head, &facts.author, ctx.now),
-            full || news,
-        )?;
         let level = Level::of(self.state_dir, &repo.name, &facts.author);
-        let approved = ctx
-            .picture(&key)
-            .is_ok_and(|pic| pic.approved_by_me() && pic.head == facts.head);
-        if approved && !level.comments_only() {
-            Claim::drop_approval(ctx.conn, &key, Some(&facts.head))?;
-        }
-        Plan::clear(ctx.conn, &key)?;
-        let mut lock = match self
-            .locks()
-            .put_up(ctx.conn, repo, pr, session, &facts.head, ctx.now)
-        {
-            Ok(lock) => lock,
-            Err(line) => {
-                Claim::release(ctx.conn, &key, session)?;
-                return Err(refused(format!("{key}: the lock did not go up: {line}")));
+        let existing = match Claim::held(ctx.conn, &key, ctx.now)? {
+            Some(claim) if claim.session == session && claim.head == facts.head => {
+                Lock::get(ctx.conn, &key)?.filter(|lock| {
+                    lock.session == session && lock.head == facts.head && !lock.id.is_empty()
+                })
             }
+            _ => None,
         };
-        if let Err(why) = self.writes.fold_old_reviews(repo, pr.number(), &lock.id) {
-            prw_core::log::action(&format!("{key}: older reviews not folded: {why}"));
-        }
-        if let Err(why) = self.locks().refresh(&mut lock, ctx.conn, repo, pr, ctx.now) {
-            prw_core::log::action(&format!("{key}: first status not pushed: {why}"));
-        }
-        let _ = Runs::begin(ctx, &key, session, 1);
+        let lock = if let Some(lock) = existing {
+            lock
+        } else {
+            Claim::take(
+                ctx.conn,
+                &key,
+                &Claim::new(session, &facts.head, &facts.author, ctx.now),
+                full || news,
+            )?;
+            let approved = ctx
+                .picture(&key)
+                .is_ok_and(|pic| pic.approved_by_me() && pic.head == facts.head);
+            if approved && !level.comments_only() {
+                Claim::drop_approval(ctx.conn, &key, Some(&facts.head))?;
+            }
+            Plan::clear(ctx.conn, &key)?;
+            let lock = match self
+                .locks()
+                .put_up(ctx.conn, repo, pr, session, &facts.head, ctx.now)
+            {
+                Ok(lock) => lock,
+                Err(line) => {
+                    Claim::release(ctx.conn, &key, session)?;
+                    return Err(refused(format!("{key}: the lock did not go up: {line}")));
+                }
+            };
+            if let Err(why) = self.writes.fold_old_reviews(repo, pr.number(), &lock.id) {
+                prw_core::log::action(&format!("{key}: older reviews not folded: {why}"));
+            }
+            let _ = Runs::begin(ctx, &key, session, 1);
+            let _ = Runs::moved(ctx, &key, 2);
+            lock
+        };
         let picture = ctx.picture(&key).unwrap_or_default();
         let told = since.map_or_else(String::new, |since| {
             NewsLines(&picture.told_since(&picture.counted_from(since))).printed()
@@ -447,6 +458,44 @@ impl<'a> SessionWords<'a> {
         }
         off.map_err(refused)?;
         Ok(format!("{key}: released\n"))
+    }
+
+    pub fn cancel_start(&self, ctx: &mut Ctx, repo: &Repo, pr: &PrKey, session: &str) {
+        let key = pr.to_string();
+        if let Ok(Some(lock)) = Lock::get(ctx.conn, &key) {
+            if lock.session == session {
+                if let Err(why) =
+                    self.locks()
+                        .take_off(&lock, ctx.conn, repo, pr, ctx.now, Off::Early)
+                {
+                    prw_core::log::action(&format!(
+                        "{key}: could not take off pre-start lock: {why}"
+                    ));
+                }
+            }
+        }
+        let _ = Claim::release(ctx.conn, &key, session);
+        let _ = Runs::clear(ctx.conn, &key, session);
+    }
+
+    pub fn rebind_start(
+        conn: &mut Connection,
+        key: &str,
+        from: &str,
+        to: &str,
+    ) -> Result<(), Failure> {
+        if from == to {
+            return Ok(());
+        }
+        Claim::rebind(conn, key, from, to)?;
+        if let Some(mut lock) = Lock::get(conn, key)? {
+            if lock.session == from {
+                lock.session = to.into();
+                lock.put(conn, key)?;
+            }
+        }
+        prw_sessions::did::Done::clear(conn, to).map_err(usage)?;
+        Ok(())
     }
 
     pub fn status(ctx: &Ctx, key: &str) -> Result<String, Failure> {

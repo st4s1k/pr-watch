@@ -91,7 +91,7 @@ fn a_lock_goes_up_as_one_change_request_at_the_head_and_keeps_its_id() {
             *number == prw_core::PrNumber::new(301)
                 && *event == ReviewEvent::RequestChanges
                 && head == "h301"
-                && body.contains("**Reviewing** · step 1 of 6")
+                && body.contains("**Reviewing** · step 2 of 6")
                 && inline.is_empty()
         })
         .times(1)

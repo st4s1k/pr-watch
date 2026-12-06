@@ -1,11 +1,15 @@
+use prw_core::branches::Branches;
 use prw_core::claudelink::ClaudeLink;
 use prw_core::clock;
 use prw_core::config::Settings;
+use prw_core::git::Git;
 use prw_core::keep;
 use prw_core::notifier::Notifier;
 use prw_core::pass::PassEvent;
 use prw_core::prkey::PrKey;
 use prw_core::programs::Programs;
+use prw_core::prreads::PrReads;
+use prw_core::prwrites::PrWrites;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
@@ -81,6 +85,18 @@ impl<'a> Press<'a> {
         Self {
             start: Start::of(state_dir, sessions, programs, link, notifier),
         }
+    }
+
+    #[must_use]
+    pub fn with_github(
+        mut self,
+        reads: &'a dyn PrReads,
+        writes: &'a dyn PrWrites,
+        branches: &'a dyn Branches,
+        git: Option<&'a dyn Git>,
+    ) -> Self {
+        self.start = self.start.with_github(reads, writes, branches, git);
+        self
     }
 
     pub fn quiet(&self, ctx: &mut Ctx, pr: &PrKey, back: bool) -> Said {

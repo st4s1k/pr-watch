@@ -6,7 +6,7 @@ use std::path::Path;
 pub const WORKFLOWS_NOTE: &str = "WORKFLOWS ON, overrides step 4's \"No Workflow tool\" for the review only (the \
 maintainer, 2026-10-06: \"yes and it should be a part of the dashboard session configuration alonside model, \
 effort, and workflows toggle\"; he turned it on in the dev board): run step 4's review as ONE workflow: 3 or 4 \
-reviewers at once on the diff (correctness and edge cases; clean code and the house rules; docs and the tour; \
+reviewers at once on the diff (correctness and edge cases; clean code and the house rules; docs; \
 tests), then one more that checks their findings against the code and keeps only the real ones. Fix what it \
 keeps (at most two rounds). No other workflow anywhere in your task.";
 

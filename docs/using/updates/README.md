@@ -57,7 +57,7 @@ reuses a dashboard on older code: it stops that one and starts the new one on th
 ![What's new after an update: the releases since your version, and Don't show this after updates](updates-whats-new.png)
 
 After an update, **What's new** opens by itself, once, with every release since the one it last showed you. It waits
-while Settings, a dialog or the tour is open, and never brings the app to the front.
+while Settings or a dialog is open, and never brings the app to the front.
 
 - **Close** marks it seen. pr-watch keeps that in its state folder (`pr-watch.db`), so a dashboard that came back on
   another port still knows it.

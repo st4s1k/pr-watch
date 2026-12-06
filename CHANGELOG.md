@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Retried pushes keep replies, and resumed sessions check their worktree
+
+- **Fixed** A push retried after a crash now recognizes its own commit on the remote instead of dropping replies as a lost lease.
+- **Fixed** Resuming a session now gives up a stopped rebase or merge and refuses a dirty worktree with no live session, matching a new start.
+
 ### Each `prw` command has its own line in the guard list
 
 - **Fixed** When the guard lists allowed commands, each `prw review`, `prw read`, `prw jira`, and `prw watch` subcommand now shows what it does.

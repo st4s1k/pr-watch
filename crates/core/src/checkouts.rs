@@ -16,6 +16,32 @@ fn repo_said(repo: &str, why: Failed) -> CheckoutsError {
     GitError::Git(format!("{repo}: {}", said(why))).into()
 }
 
+pub fn give_up_stopped(git: &dyn Git, place: &Path) {
+    if !place.exists() {
+        return;
+    }
+    if git.rebasing(place) {
+        let _ = git.rebase_abort(place);
+    }
+    if git.merging(place) {
+        let _ = git.merge_abort(place);
+    }
+}
+
+pub fn require_clean(git: &dyn Git, place: &Path, live: bool) -> Result<(), CheckoutsError> {
+    let dirty = git
+        .files(place, Files::Changed)
+        .map_err(|why| GitError::Git(said(why)))?;
+    if !dirty.is_empty() {
+        return Err(if live {
+            CheckoutsError::OwnerWorking(place.to_path_buf())
+        } else {
+            CheckoutsError::Unsaved(place.to_path_buf())
+        });
+    }
+    Ok(())
+}
+
 #[derive(Clone, Copy)]
 pub struct Checkouts<'a> {
     state: &'a StateDir,
@@ -109,14 +135,7 @@ impl<'a> Checkouts<'a> {
                 .resolve(&clone, &target)
                 .ok_or_else(|| broken(Failed::Said(format!("no {target} in the clone"))))?;
             if at != wanted {
-                let dirty = self.git.files(&place, Files::Changed).map_err(broken)?;
-                if !dirty.is_empty() {
-                    return Err(if live {
-                        CheckoutsError::OwnerWorking(place)
-                    } else {
-                        CheckoutsError::Unsaved(place)
-                    });
-                }
+                require_clean(self.git, &place, live)?;
                 self.git.detach(&place, &target).map_err(broken)?;
             }
             return Ok(place);

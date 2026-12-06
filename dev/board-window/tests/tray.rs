@@ -4,6 +4,8 @@ use prw_dev::lanehead::LaneHead;
 use prw_dev::read::lanes;
 use prw_dev::reader::holds::{At, By, Holds, How, Pause, Stop};
 use prw_dev::rowstate::LANES;
+use prw_dev::tray::app::AUTOSAVE_NAME;
+use prw_dev::tray::icon::MenuIcon;
 use prw_dev::tray::menu::{Entry, Look, Press, Shown};
 use serde_json::{json, Value};
 
@@ -154,4 +156,35 @@ fn a_row_is_the_lane_heads_words() {
 fn runners_stopped_one_by_one_still_offer_stop_all() {
     let s = Shown::of(&world(false));
     assert!(s.runs);
+}
+
+#[test]
+fn autosave_name_is_a_fixed_non_empty_constant() {
+    assert_eq!(AUTOSAVE_NAME, "prw-dev-tray");
+}
+
+#[test]
+fn menu_icon_draws_each_look_with_alpha_and_no_colour() {
+    let mut max_alpha = [0u8; 3];
+    let looks = [Look::Lit, Look::Dim, Look::Paused];
+    for (idx, look) in looks.into_iter().enumerate() {
+        assert!(MenuIcon::of(look).is_some(), "{look:?}");
+        let rgba = MenuIcon::rgba(look).expect("rgba");
+        assert_eq!(rgba.len(), 36 * 36 * 4);
+        let mut drawn = 0usize;
+        for &[r, g, b, a] in rgba.as_chunks::<4>().0 {
+            assert_eq!([r, g, b], [0, 0, 0], "{look:?} must be monochrome black");
+            if a > 0 {
+                drawn += 1;
+                max_alpha[idx] = max_alpha[idx].max(a);
+            }
+        }
+        assert!(drawn > 0, "{look:?} drew no pixels");
+    }
+    assert!(max_alpha[1] < max_alpha[0], "Dim must be fainter than Lit");
+    assert_ne!(
+        MenuIcon::rgba(Look::Lit),
+        MenuIcon::rgba(Look::Paused),
+        "Lit and Paused must differ"
+    );
 }

@@ -112,7 +112,7 @@ fn the_web_weights_hold() {
         ])
     );
     assert_eq!(weights("API-202"), named(&[("Resume", Weight::Main)]));
-    assert_eq!(weights("API-203"), named(&[("Give back", Weight::Word)]));
+    assert_eq!(weights("API-203"), named(&[("Claim", Weight::Danger)]));
     assert_eq!(
         weights("API-204"),
         named(&[("Close", Weight::Main), ("Not now", Weight::Word)])
@@ -336,7 +336,7 @@ fn start_opens_on_the_fully_automatic_choice_when_prw_says_so() {
 }
 
 #[test]
-fn resume_give_back_move_and_not_now_send_their_press_once() {
+fn resume_move_and_not_now_send_their_press_once() {
     let move_to = |yes| TicketPress::JiraMove {
         point: "review".into(),
         yes,
@@ -348,13 +348,6 @@ fn resume_give_back_move_and_not_now_send_their_press_once() {
             "2.2",
             TicketPress::Start { full: None },
             "Resuming\u{2026}",
-        ),
-        (
-            "API-203",
-            "Give back",
-            "1.1",
-            TicketPress::Unclaim,
-            "Giving back\u{2026}",
         ),
         ("API-204", "Close", "1.2", move_to(true), "Moving\u{2026}"),
         (
@@ -434,14 +427,70 @@ fn start_says_starting_on_its_row_until_the_answer() {
 }
 
 #[test]
+fn claim_asks_first_then_sends_unclaim_once() {
+    let (mut harness, reads, handles) = window_on("action-claim-ask.json", only(&["API-203"]));
+    let before = reads_of(&reads).len();
+    *handles.answer.lock().unwrap() = None;
+    link(&harness, "Claim").click();
+    harness.run_steps(4);
+    harness.get_by_label("Claim API-203 for PR Watch?");
+    assert!(handles.actions.lock().unwrap().is_empty(), "nothing yet");
+
+    harness.get_by_label("Cancel").click();
+    harness.run_steps(3);
+    assert!(harness
+        .query_by_label("Claim API-203 for PR Watch?")
+        .is_none());
+    assert!(
+        handles.actions.lock().unwrap().is_empty(),
+        "Cancel sends nothing"
+    );
+
+    link(&harness, "Claim").click();
+    harness.run_steps(4);
+    button(&harness, "Claim").click();
+    harness.run_steps(3);
+    harness.get_by_label("Claiming\u{2026}");
+    assert!(
+        harness
+            .query_by_role_and_label(egui::Role::Link, "Claim")
+            .is_none(),
+        "Claim: gone while its press flies"
+    );
+    assert_eq!(handles.actions.lock().unwrap().len(), 1);
+    handles.answer_first_held(Ok("done".into()));
+    harness.run_steps(4);
+    assert_eq!(
+        *handles.actions.lock().unwrap(),
+        [ticket("API-203", "1.1", TicketPress::Unclaim)],
+        "once"
+    );
+    assert!(
+        !harness
+            .state()
+            .state
+            .folds
+            .open(&Folds::ticket("API-203"), false),
+        "the press is not a click on the row"
+    );
+    assert!(
+        reads_of(&reads).len() > before
+            && reads_of(&reads).last() == Some(&prw_window::tickets::TicketsRead::Kept),
+        "the kept list is read after"
+    );
+}
+
+#[test]
 fn a_refused_row_press_puts_its_link_back_with_its_reason() {
     let (mut harness, _, handles) = window_on("action-refused.json", only(&["API-203"]));
     *handles.answer.lock().unwrap() = None;
-    link(&harness, "Give back").click();
+    link(&harness, "Claim").click();
+    harness.run_steps(4);
+    button(&harness, "Claim").click();
     harness.run_steps(3);
     handles.answer_first_held(Err("This ticket changed: reload".into()));
     harness.run_steps(6);
-    link(&harness, "Give back");
+    link(&harness, "Claim");
     assert_eq!(
         harness
             .query_all_by_label("This ticket changed: reload")

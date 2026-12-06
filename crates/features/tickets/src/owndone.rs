@@ -62,6 +62,7 @@ impl OwnDone<'_> {
             reg: self.reg,
             by: Who::Check,
             now: self.now,
+            take: false,
         };
         let mut lines = Vec::new();
         for key in self.ended(conn) {

@@ -142,7 +142,7 @@ impl MySession<'_> {
             }
             Err(why) => {
                 if made {
-                    let _ = claims.unclaim(reg, conn, key, now);
+                    let _ = claims.release(reg, conn, key, now);
                 }
                 Err(Error::Refused(format!("Your session did not open: {why}")))
             }

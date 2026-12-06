@@ -11,10 +11,11 @@ impl Taken<'_> {
     pub fn refuse_yours(&self, ctx: &Ctx) -> Result<(), Failure> {
         let pr = self.0;
         let key = pr.to_string();
-        let Some(row) = PullRequest::read(ctx, &key)? else {
-            return Ok(());
-        };
-        if !ctx.fix_took(&key, row.kept().since) || Self::by_the_fix_session(ctx) {
+        let row_took =
+            PullRequest::read(ctx, &key)?.is_some_and(|row| ctx.fix_took(&key, row.kept().since));
+        let ticket = ctx.picture(&key)?.ticket;
+        let took = row_took || prw_pr::autofix::FixOwner::took_ticket(ctx.conn, &ticket);
+        if !took || Self::by_the_fix_session(ctx) {
             return Ok(());
         }
         Err(refused(format!(
@@ -28,6 +29,10 @@ impl Taken<'_> {
         std::env::var("PR_WATCH_BACKGROUND")
             .ok()
             .and_then(|id| Record::get(ctx.conn, &id).ok().flatten())
-            .is_some_and(|one| one.kind == Kind::Fix)
+            .is_some_and(|one| one.kind != Kind::Mine)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/taken.rs"]
+mod tests;

@@ -14,8 +14,11 @@ use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
 use prw_core::ticketboard::TicketBoard;
-use prw_core::{claimed, clock, keep};
+use prw_core::{claimed, clock, keep, log};
+use prw_pr::autofix;
 use prw_pr::engine::Ctx;
+use prw_sessions::listed::Listed;
+use prw_sessions::messenger::Messenger;
 use prw_sessions::record::Record;
 use std::fmt::Write as _;
 
@@ -55,7 +58,7 @@ impl Claims<'_> {
         claimed::Claims(conn).held(key)
     }
 
-    fn reach(conn: &Connection, key: &str) -> Vec<String> {
+    pub(crate) fn reach(conn: &Connection, key: &str) -> Vec<String> {
         let data = Read::kept(conn);
         let mut keys = vec![key.to_string()];
         keys.extend(
@@ -189,6 +192,9 @@ impl Claims<'_> {
         keep::Keep::on(conn).note_put(claimed::NOTE, key, &claim.note().to_string())?;
         let own = claim.own();
         let reached = Self::reach(conn, key);
+        for one in &reached {
+            keep::Keep::on(conn).note_del(autofix::TAKEN, one)?;
+        }
         let rows = Read::kept(conn);
         let rows = read::all(&rows);
         let steps = Ticket::with_steps(conn, &rows);
@@ -227,6 +233,7 @@ impl Claims<'_> {
         };
         for pr in reached.iter().filter_map(|one| all_prs.get(one)).flatten() {
             if pr.open() {
+                keep::Keep::on(ctx.conn).note_del(autofix::TAKEN, &pr.key())?;
                 pr.leave_fixing(&mut ctx, sessions, programs, self.jira, &claimed_why(key));
             }
         }
@@ -242,6 +249,27 @@ impl Claims<'_> {
         key: &str,
         now: i64,
     ) -> Result<String, Error> {
+        self.give_back(reg, conn, key, now, true)
+    }
+
+    pub(crate) fn release(
+        &self,
+        reg: &Registry,
+        conn: &mut Connection,
+        key: &str,
+        now: i64,
+    ) -> Result<String, Error> {
+        self.give_back(reg, conn, key, now, false)
+    }
+
+    fn give_back(
+        &self,
+        reg: &Registry,
+        conn: &mut Connection,
+        key: &str,
+        now: i64,
+        take: bool,
+    ) -> Result<String, Error> {
         GiveBack {
             state_dir: self.state_dir,
             sessions: self.sessions,
@@ -255,6 +283,7 @@ impl Claims<'_> {
             reg,
             by: BY,
             now,
+            take,
         }
         .key(conn, key)
     }
@@ -293,6 +322,7 @@ pub(crate) struct GiveBack<'a> {
     pub reg: &'a Registry,
     pub by: Who<'a>,
     pub now: i64,
+    pub take: bool,
 }
 
 impl GiveBack<'_> {
@@ -301,9 +331,9 @@ impl GiveBack<'_> {
         if !is_key(key) {
             return Err(Error::NoJiraKey(key.to_string()));
         }
-        if claimed::Claims(conn).kept(key).is_none() {
+        let Some(claim) = claimed::Claims(conn).kept(key) else {
             return Ok(format!("{key}: nobody claimed it."));
-        }
+        };
         let data = Read::kept(conn);
         let rows = read::all(&data);
         let steps = Ticket::with_steps(conn, &rows);
@@ -328,7 +358,40 @@ impl GiveBack<'_> {
                 }
             }
         }
+        let take = self.take && claim.own().is_none();
+        let running_holder = if take {
+            Record::all(conn).ok().and_then(|records| {
+                let running = Listed::with_mine(&records);
+                Claimer {
+                    key,
+                    claim: &claim,
+                    records: &records,
+                    running: &running,
+                }
+                .running_session()
+                .cloned()
+            })
+        } else {
+            None
+        };
         keep::Keep::on(conn).note_del(claimed::NOTE, key)?;
+        let freed: Vec<String> = Claims::reach(conn, key)
+            .into_iter()
+            .filter(|one| Claims::held(conn, one).is_none())
+            .collect();
+        let open_prs: Vec<Pr> = freed
+            .iter()
+            .flat_map(|one| prs_of(one).iter().filter(|pr| pr.open()).cloned())
+            .collect();
+        if take {
+            if Claims::held(conn, key).is_none() {
+                keep::Keep::on(conn).note_put(autofix::TAKEN, key, &now.to_string())?;
+            }
+            for pr in &open_prs {
+                keep::Keep::on(conn).note_put(autofix::TAKEN, &pr.key(), &now.to_string())?;
+                keep::Keep::on(conn).note_del(autofix::HELD_BY, &pr.key())?;
+            }
+        }
         let mut ctx = Ctx {
             conn,
             reg,
@@ -343,10 +406,8 @@ impl GiveBack<'_> {
                 rebase: false,
             },
         };
-        for one in Claims::reach(ctx.conn, key) {
-            for pr in prs_of(&one).iter().filter(|pr| pr.open()) {
-                pr.back_to_fixing(&mut ctx, &claimed_why(key));
-            }
+        for pr in &open_prs {
+            pr.back_to_fixing(&mut ctx, &claimed_why(key));
         }
         let mut kept_prs = Vec::new();
         for one in Claims::reach(conn, key) {
@@ -395,6 +456,12 @@ impl GiveBack<'_> {
                 .begin_plan(conn, &one, row);
             }
         }
+        if let Some(session) = running_holder {
+            let text = Self::take_message(key, &open_prs);
+            if let Err(why) = Messenger::of(state_dir, self.claude).send(&session, &text) {
+                log::action(&format!("{key}: {} was not told: {why}", session.name));
+            }
+        }
         if !kept_prs.is_empty() {
             return Ok(format!(
                 "{key}: given back. PR Watch looks after {}.",
@@ -402,6 +469,25 @@ impl GiveBack<'_> {
             ));
         }
         Ok(format!("{key}: let go. PR Watch may start on it again."))
+    }
+
+    fn take_message(key: &str, open_prs: &[Pr]) -> String {
+        let prs: Vec<String> = open_prs
+            .iter()
+            .map(|pr| format!("#{}", pr.number))
+            .collect();
+        if prs.is_empty() {
+            format!(
+                "PR Watch claimed {key} back. PR Watch plans it again. \
+                 Run `prw claim-ticket {key}` to take it back."
+            )
+        } else {
+            let list = prs.join(", ");
+            format!(
+                "PR Watch claimed {key} ({list}) back. PR Watch looks after \
+                 {list} again and refuses your PR commands. Run `prw claim-ticket {key}` to take it back."
+            )
+        }
     }
 }
 

@@ -91,7 +91,7 @@
           "ptone": "medium",
           "now": { "kind": "pr", "tone": "run", "label": "", "text": "PR #52 is in review" },
           "button": {
-            "label": "Give back",
+            "label": "Claim",
             "act": "unclaim",
             "primary": false,
             "title": "PR Watch rebases and watches its PR again. No plan starts."

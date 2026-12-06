@@ -1,4 +1,5 @@
 use crate::ask::Ask;
+use crate::claimask::ClaimTarget;
 use crate::expand::ExpandView;
 use crate::fold::Fold;
 use crate::folds::Folds;
@@ -214,6 +215,7 @@ pub struct MyTickets<'a> {
     pub folds: &'a mut Folds,
     pub asking: &'a mut Option<Ask>,
     pub starting: &'a mut Option<StartAsk>,
+    pub claim_wanted: &'a mut Option<ClaimTarget>,
     pub pressed: &'a mut Option<CardAction>,
     pub watch: &'a mut Option<Watch>,
     pub show: &'a mut Option<Show>,
@@ -235,10 +237,11 @@ impl MyTickets<'_> {
             ..
         } = &mut *self.state;
         let pending = self.pending;
-        let (folds, asking, starting, pressed, watch, show) = (
+        let (folds, asking, starting, claim_wanted, pressed, watch, show) = (
             &mut *self.folds,
             &mut *self.asking,
             &mut *self.starting,
+            &mut *self.claim_wanted,
             &mut *self.pressed,
             &mut *self.watch,
             &mut *self.show,
@@ -262,6 +265,7 @@ impl MyTickets<'_> {
                     versions: &answer.versions,
                     asking,
                     starting,
+                    claim_wanted,
                     pressed,
                     watch,
                     show,
@@ -355,6 +359,7 @@ struct Opening<'a> {
     versions: &'a BTreeMap<String, String>,
     asking: &'a mut Option<Ask>,
     starting: &'a mut Option<StartAsk>,
+    claim_wanted: &'a mut Option<ClaimTarget>,
     pressed: &'a mut Option<CardAction>,
     watch: &'a mut Option<Watch>,
     show: &'a mut Option<Show>,
@@ -470,6 +475,12 @@ impl Opening<'_> {
                     version,
                     self.start_full,
                 ));
+            }
+            Does::AskClaim => {
+                *self.claim_wanted = Some(ClaimTarget {
+                    key: row.key.clone(),
+                    version: version.to_string(),
+                });
             }
             Does::Open(url) => ui.ctx().open_url(egui::OpenUrl::new_tab(url)),
             Does::Watch(session) => *self.watch = Some(session),

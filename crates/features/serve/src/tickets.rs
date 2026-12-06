@@ -71,8 +71,12 @@ impl TicketRoutes {
             )
             .route(
                 "/api/tickets/unclaim",
-                post(|app: State<App>, Json(request): Json<Value>| {
-                    Self::press(TicketWord::Unclaim, app, request)
+                post(|app: State<App>, Json(request): Json<Value>| async move {
+                    if request["ask"] == true {
+                        Self::claim_ask(app, request).await
+                    } else {
+                        Self::press(TicketWord::Unclaim, app, request).await
+                    }
                 }),
             )
             .route(
@@ -211,6 +215,19 @@ impl TicketRoutes {
                     }
                     .listed(&conn)
                 }
+                Err(why) => (500, json!({"ok": false, "message": why.to_string()})),
+            })
+            .await
+    }
+
+    async fn claim_ask(app: State<App>, request: Value) -> Response {
+        let key = request["key"].as_str().unwrap_or_default().to_string();
+        app.0
+            .work(move |shared| match shared.reader() {
+                Ok(conn) => match prw_tickets::ClaimAsk::of(&conn, &key) {
+                    Ok(body) => (200, body),
+                    Err(why) => (400, json!({"ok": false, "message": why.to_string()})),
+                },
                 Err(why) => (500, json!({"ok": false, "message": why.to_string()})),
             })
             .await

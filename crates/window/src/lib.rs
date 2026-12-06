@@ -30,6 +30,7 @@ pub mod chattabs;
 pub mod chattabview;
 pub mod chattext;
 pub mod checksteps;
+pub mod claimask;
 pub mod claudesection;
 pub mod claudetool;
 pub mod copylink;

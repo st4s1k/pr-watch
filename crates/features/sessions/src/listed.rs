@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use prw_core::computer::Computer;
+use prw_core::session::Kind;
 use prw_usage::units;
 use serde_json::Value;
 
@@ -47,7 +48,7 @@ impl Listed {
         .filter(|_| file["entrypoint"] != "sdk-cli")
     }
 
-    pub fn yours(ours: &[Record]) -> Vec<Listed> {
+    fn collect(exclude: impl Fn(&Listed) -> bool) -> Vec<Listed> {
         let Some(files) = Self::folder().and_then(|folder| std::fs::read_dir(folder).ok()) else {
             return Vec::new();
         };
@@ -58,7 +59,7 @@ impl Listed {
                 .and_then(|text| serde_json::from_str::<Value>(&text).ok())
                 .and_then(|file| Self::read(&file))
                 .filter(|one| Computer::alive(one.pid))
-                .filter(|one| !ours.iter().any(|record| record.claude == one.session));
+                .filter(|one| !exclude(one));
             let Some(one) = one else {
                 continue;
             };
@@ -70,6 +71,17 @@ impl Listed {
         }
         found.sort_by_key(|one| std::cmp::Reverse(one.updated));
         found
+    }
+
+    pub fn yours(ours: &[Record]) -> Vec<Listed> {
+        Self::collect(|one| ours.iter().any(|record| record.claude == one.session))
+    }
+
+    pub fn with_mine(ours: &[Record]) -> Vec<Listed> {
+        Self::collect(|one| {
+            ours.iter()
+                .any(|record| record.kind != Kind::Mine && record.claude == one.session)
+        })
     }
 
     pub fn calling(ours: &[Record], ancestors: &[u32]) -> Option<Listed> {

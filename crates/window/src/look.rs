@@ -261,6 +261,7 @@ impl Look<'_> {
                     folds: &mut self.state.folds,
                     asking: &mut self.state.asking,
                     starting: &mut self.state.starting,
+                    claim_wanted: &mut self.state.claim_wanted,
                     pressed: &mut self.asked.card_action,
                     watch: &mut self.state.watch,
                     show: &mut self.state.show,

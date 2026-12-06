@@ -283,7 +283,7 @@ fn a_ticket_press_holds_until_my_tickets_is_read() {
         ticket_press("API-203", TicketPress::Unclaim),
         &Control::Ticket("unclaim".into()),
         "API-203",
-        "Giving back\u{2026}",
+        "Claiming\u{2026}",
         Listed::Tickets,
     );
 }

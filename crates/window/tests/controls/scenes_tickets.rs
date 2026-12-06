@@ -36,6 +36,11 @@ impl TicketScenes {
             .after(&[STARTED_ROW])
             .sends("POST /api/tickets/stop")
             .asks(Target::last("Stop")),
+            Scene::of("My tickets › Claim", Pane::Tickets, || {
+                Worlds::tickets(ACTIONS_WORLD)
+            })
+            .sends("POST /api/tickets/unclaim")
+            .asks(Target::last("Claim")),
             Scene::of("My tickets › Fully automatic", Pane::Tickets, || {
                 Worlds::tickets(STARTED_WORLD)
             })

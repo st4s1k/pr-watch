@@ -27,6 +27,25 @@ impl<'a> FixOwner<'a> {
         FixOwner { conn, global }
     }
 
+    pub fn took_ticket(conn: &Connection, ticket: &str) -> bool {
+        if ticket.is_empty() || prw_core::claimed::Claims(conn).holder(ticket).is_some() {
+            return false;
+        }
+        [
+            Some(ticket.to_string()),
+            prw_core::claimed::Claims(conn).story_of(ticket),
+        ]
+        .into_iter()
+        .flatten()
+        .any(|key| {
+            keep::Keep::on(conn)
+                .note_get(TAKEN, &key)
+                .ok()
+                .flatten()
+                .is_some()
+        })
+    }
+
     pub fn on(&self, key: &str) -> Result<bool, Failure> {
         Ok(self.global
             && keep::Keep::on(self.conn)
@@ -46,12 +65,15 @@ impl<'a> FixOwner<'a> {
     pub fn waits_on(&self, key: &str, state: &str, since: i64) -> Option<String> {
         let state = Pr::parse(state);
         if state != Some(Pr::Fixing) {
-            return state.filter(|state| STOPPED.contains(state)).and_then(|_| {
-                keep::Keep::on(self.conn)
-                    .note_get(HELD_BY, key)
-                    .ok()
-                    .flatten()
-            });
+            return state
+                .filter(|state| STOPPED.contains(state))
+                .filter(|_| self.noted(TAKEN, key, since).is_none())
+                .and_then(|_| {
+                    keep::Keep::on(self.conn)
+                        .note_get(HELD_BY, key)
+                        .ok()
+                        .flatten()
+                });
         }
         if !self.on(key).unwrap_or(true) {
             return Some(Owner::You.word());
@@ -88,3 +110,7 @@ impl<'a> FixOwner<'a> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/autofix.rs"]
+mod tests;

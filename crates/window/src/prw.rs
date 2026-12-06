@@ -2,6 +2,7 @@ use crate::accounts::{Access, Accounts};
 use crate::activity::{ActivityAnswer, ActivityAsk};
 use crate::addrepo::SeenRepo;
 use crate::appearance::Appearance;
+use crate::claimask::ClaimQuestion;
 use crate::errors::{Acknowledge, ErrorsAnswer, Reveal};
 use crate::expand::Comments;
 use crate::fields::Fields;
@@ -171,7 +172,7 @@ impl TicketPress {
             TicketPress::Stop => "Stopping\u{2026}",
             TicketPress::Start { full: Some(_) } | TicketPress::Mine => "Starting\u{2026}",
             TicketPress::Start { full: None } => "Resuming\u{2026}",
-            TicketPress::Unclaim => "Giving back\u{2026}",
+            TicketPress::Unclaim => "Claiming\u{2026}",
             TicketPress::JiraMove { yes: true, .. } => "Moving\u{2026}",
             TicketPress::Steps { does, .. } if does == "done" => "Moving\u{2026}",
             TicketPress::Build => "Building\u{2026}",
@@ -221,6 +222,8 @@ impl CardAction {
                 let mut keys = vec![(press.control(), key.clone())];
                 if *press == TicketPress::Stop {
                     keys.push(word("ticket-stop", key));
+                } else if *press == TicketPress::Unclaim {
+                    keys.push(word("ticket-unclaim", key));
                 }
                 return keys;
             }
@@ -511,6 +514,10 @@ pub trait Prw {
     }
 
     fn rebase_ask(&self, _keys: Vec<String>) -> Receiver<Result<RebaseFacts, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    fn claim_ask(&self, _key: String) -> Receiver<Result<ClaimQuestion, String>> {
         std::sync::mpsc::channel().1
     }
 

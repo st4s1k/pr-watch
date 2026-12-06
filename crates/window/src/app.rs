@@ -1451,6 +1451,35 @@ impl App {
             ));
         }
         self.follow_rebase();
+        self.follow_claim();
+    }
+
+    fn follow_claim(&mut self) {
+        if let Some(target) = self.state.claim_wanted.take() {
+            let keys = [target.key.clone()];
+            self.state
+                .pending
+                .clear_reasons(&Control::Ticket("unclaim".into()), &keys);
+            self.state
+                .pending
+                .clear_reasons(&Control::Word("ticket-unclaim".into()), &keys);
+            self.state.claim.ask(&*self.prw, target);
+        }
+        if let Some(refused) = self.state.claim.poll(&mut self.state.asking) {
+            self.state.pending.fail(
+                &[
+                    (Control::Ticket("unclaim".into()), refused.key.clone()),
+                    (Control::Word("ticket-unclaim".into()), refused.key),
+                ],
+                &refused.why,
+            );
+            let result = if refused.why.is_empty() {
+                Ok(String::new())
+            } else {
+                Err(refused.why)
+            };
+            self.said.answer(Press::Claim, result);
+        }
     }
 
     fn follow_rebase(&mut self) {

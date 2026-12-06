@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Antigravity sessions start in auto mode and handle guard tools
+
+- **Fixed** Antigravity sessions now start with `--mode auto`, so they do not land in plan mode where writes are blocked.
+- **Fixed** The Antigravity guard now logs refused helper tools such as `exit_plan_mode` as info instead of a warning in Errors.
+- **Fixed** The Antigravity guard now allows `manage_task`, so a session can check or stop its own background commands.
+
 ### Provider sign-ins move to AI provider and Keys becomes Shortcuts
 
 - **Changed** Settings drops the **Credentials** tab. The **Claude Code** and **Antigravity** sign-in rows now sit at the top of **AI provider**.

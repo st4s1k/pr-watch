@@ -5,6 +5,7 @@ pub enum Call {
     Write(String),
     Server(String),
     Asks,
+    Task,
     Helper,
     Schedule,
     Other(String),

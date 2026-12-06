@@ -123,3 +123,71 @@ fn a_failed_open_unclaims_the_ticket_it_claimed() {
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }
+
+#[test]
+fn a_failed_open_leaves_no_taken_note() {
+    let (path, dir, mut conn, reg) = world("fail-no-taken");
+    let pic = prw_pr::picture::Picture {
+        mine: true,
+        ticket: "PRJ-1".into(),
+        ..prw_pr::picture::Picture::default()
+    };
+    prw_core::keep::Keep::on(&conn)
+        .put_picture(
+            prw_pr::engine::PR,
+            "orders#206",
+            1_000_000,
+            &serde_json::to_string(&pic).unwrap(),
+        )
+        .unwrap();
+    prw_core::keep::Keep::on(&conn)
+        .note_put(prw_pr::autofix::HELD_BY, "orders#206", "ORD-034-orders")
+        .unwrap();
+
+    let mut sessions = MockSessions::new();
+    sessions.expect_list().returning(Vec::new);
+    sessions
+        .expect_start()
+        .times(1)
+        .returning(|_, _, _, _| Err(StartError::EndedAtOnce("host busy".into())));
+    let programs = MockPrograms::new();
+    let claude = MockClaudeLink::new();
+    let notifier = MockNotifier::new();
+
+    MySession {
+        state_dir: &dir,
+        sessions: &sessions,
+        programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
+        git: None,
+        branches: None,
+        reads: None,
+    }
+    .start(&reg, &mut conn, "PRJ-1", 1_000_000)
+    .unwrap_err();
+
+    assert!(Claims::held(&conn, "PRJ-1").is_none());
+    assert_eq!(
+        prw_core::keep::Keep::on(&conn)
+            .note_get(prw_pr::autofix::TAKEN, "PRJ-1")
+            .unwrap(),
+        None
+    );
+    assert_eq!(
+        prw_core::keep::Keep::on(&conn)
+            .note_get(prw_pr::autofix::TAKEN, "orders#206")
+            .unwrap(),
+        None
+    );
+    assert_eq!(
+        prw_core::keep::Keep::on(&conn)
+            .note_get(prw_pr::autofix::HELD_BY, "orders#206")
+            .unwrap()
+            .as_deref(),
+        Some("ORD-034-orders")
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}

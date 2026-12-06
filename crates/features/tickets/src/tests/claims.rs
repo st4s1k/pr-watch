@@ -958,4 +958,441 @@ mod own_and_give_back {
         drop(conn);
         let _ = std::fs::remove_dir_all(path);
     }
+
+    #[test]
+    fn claim_take_ends_hold_messages_session_and_reclaim_restores_it() {
+        let rows = json!({
+            "rows": [{
+                "key": "ABC-101",
+                "title": "Audit log for limit changes",
+                "mine": true,
+                "category": "indeterminate",
+                "components": []
+            }]
+        });
+        let (path, dir, mut conn, reg) = env("claim-take", &rows);
+        let claude_dir = path.join("claude");
+        std::fs::create_dir_all(claude_dir.join("sessions")).unwrap();
+        std::env::set_var("CLAUDE_CONFIG_DIR", &claude_dir);
+        std::fs::write(
+            claude_dir.join("sessions/ord-034.json"),
+            json!({
+                "pid": std::process::id(),
+                "sessionId": "s-ord-034",
+                "cwd": "/work/orders",
+                "name": "ORD-034-orders",
+                "status": "idle",
+                "messagingSocketPath": path.join("ord-034.sock").display().to_string(),
+                "startedAt": T0 * 1000,
+                "updatedAt": (T0 + 5) * 1000
+            })
+            .to_string(),
+        )
+        .unwrap();
+
+        plan_ticket(&mut conn, &reg, "ABC-101");
+        put_pr(&conn, "orders#206", "ABC-101", true, "me", false);
+        keep::Keep::on(&conn)
+            .note_put(prw_pr::autofix::HELD_BY, "orders#206", "ORD-034-orders")
+            .unwrap();
+
+        let mut sessions = MockSessions::new();
+        sessions
+            .expect_info()
+            .returning(|id| Err(ClientError::NotRunning(id.into())));
+        sessions.expect_end().returning(|_| Ok(()));
+        let mut programs = MockPrograms::new();
+        programs.expect_find().returning(|_| None);
+        programs
+            .expect_docker_prune()
+            .returning(|_| Ok(String::new()));
+        let mut claude = MockClaudeLink::new();
+        claude
+            .expect_message()
+            .times(1)
+            .withf(|_, prompt, _| {
+                prompt.contains("ABC-101")
+                    && prompt.contains("#206")
+                    && prompt.contains("prw claim-ticket ABC-101")
+            })
+            .returning(|_, _, _| Ok("SENT".into()));
+        let notifier = MockNotifier::new();
+        let claims = Claims {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
+            git: None,
+            branches: None,
+            reads: None,
+        };
+
+        claims
+            .claim(
+                &reg,
+                &mut conn,
+                "ABC-101",
+                Holder::Session("ORD-034-orders".into()),
+                T0,
+            )
+            .unwrap();
+        assert!(
+            prw_sessions::owner::Owner::of("orders#206", "ABC-101", "ABC-101-branch", None)
+                .held(&conn, &dir)
+                .is_some()
+        );
+
+        let result = claims.unclaim(&reg, &mut conn, "ABC-101", T0 + 60).unwrap();
+        assert!(result.contains("#206"), "{result}");
+        assert!(
+            keep::Keep::on(&conn)
+                .note_get(prw_pr::autofix::TAKEN, "ABC-101")
+                .unwrap()
+                .is_some(),
+            "ticket has TAKEN note"
+        );
+        assert!(
+            keep::Keep::on(&conn)
+                .note_get(prw_pr::autofix::TAKEN, "orders#206")
+                .unwrap()
+                .is_some(),
+            "open PR has TAKEN note"
+        );
+        assert_eq!(
+            keep::Keep::on(&conn)
+                .note_get(prw_pr::autofix::HELD_BY, "orders#206")
+                .unwrap(),
+            None,
+            "open PR HELD_BY cleared"
+        );
+        assert_eq!(
+            prw_pr::autofix::FixOwner::of(&conn, true).waits_on("orders#206", "behind_main", T0),
+            None,
+            "waits_on stops holding behind_main at once"
+        );
+        assert_eq!(
+            prw_sessions::owner::Owner::of("orders#206", "ABC-101", "ABC-101-branch", None)
+                .held(&conn, &dir),
+            None,
+            "hold stops counting the old session at once"
+        );
+
+        let plan_session = Record {
+            id: "ABC-101-orders-plan".into(),
+            kind: Kind::Plan,
+            key: "ABC-101".into(),
+            host: "ABC-101-orders-plan".into(),
+            state: "working".into(),
+            ..Record::default()
+        };
+        Record::claim(&mut conn, &plan_session, false).unwrap();
+
+        claims
+            .claim(
+                &reg,
+                &mut conn,
+                "ABC-101",
+                Holder::Session("ORD-034-orders".into()),
+                T0 + 120,
+            )
+            .unwrap();
+        assert_eq!(
+            keep::Keep::on(&conn)
+                .note_get(prw_pr::autofix::TAKEN, "ABC-101")
+                .unwrap(),
+            None,
+            "re-claiming clears ticket TAKEN"
+        );
+        assert_eq!(
+            keep::Keep::on(&conn)
+                .note_get(prw_pr::autofix::TAKEN, "orders#206")
+                .unwrap(),
+            None,
+            "re-claiming clears PR TAKEN"
+        );
+        assert!(
+            prw_sessions::owner::Owner::of("orders#206", "ABC-101", "ABC-101-branch", None)
+                .held(&conn, &dir)
+                .is_some(),
+            "re-claiming restores the hold"
+        );
+        assert_eq!(
+            Record::get(&conn, "ABC-101-orders-plan")
+                .unwrap()
+                .map(|r| r.state),
+            Some("ended".into()),
+            "re-claiming stops PR Watch's session"
+        );
+
+        let mut fail_claude = MockClaudeLink::new();
+        fail_claude
+            .expect_message()
+            .times(1)
+            .returning(|_, _, _| Err(prw_core::process::Failed::Said("closed".into())));
+        let claims_fail = Claims {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &fail_claude,
+            notifier: &notifier,
+            jira: None,
+            git: None,
+            branches: None,
+            reads: None,
+        };
+        claims_fail
+            .unclaim(&reg, &mut conn, "ABC-101", T0 + 180)
+            .unwrap();
+        assert!(Claims::held(&conn, "ABC-101").is_none());
+        assert!(keep::Keep::on(&conn)
+            .note_get(prw_pr::autofix::TAKEN, "ABC-101")
+            .unwrap()
+            .is_some());
+
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
+
+    #[test]
+    fn claim_messages_a_start_in_my_session_holder() {
+        let rows = json!({
+            "rows": [{
+                "key": "ABC-101",
+                "title": "Audit log for limit changes",
+                "mine": true,
+                "category": "indeterminate",
+                "components": []
+            }]
+        });
+        let (path, dir, mut conn, reg) = env("claim-mine-msg", &rows);
+        let claude_dir = path.join("claude");
+        std::fs::create_dir_all(claude_dir.join("sessions")).unwrap();
+        std::env::set_var("CLAUDE_CONFIG_DIR", &claude_dir);
+        std::fs::write(
+            claude_dir.join("sessions/mine.json"),
+            json!({
+                "pid": std::process::id(),
+                "sessionId": "s-mine-1",
+                "cwd": "/work/orders",
+                "name": "ABC-101-orders-mine",
+                "status": "idle",
+                "messagingSocketPath": path.join("mine.sock").display().to_string(),
+                "startedAt": T0 * 1000,
+                "updatedAt": (T0 + 5) * 1000
+            })
+            .to_string(),
+        )
+        .unwrap();
+
+        let mine = Record {
+            id: "ABC-101-orders-mine".into(),
+            kind: Kind::Mine,
+            key: "ABC-101".into(),
+            claude: "s-mine-1".into(),
+            state: "working".into(),
+            began: T0,
+            ..Record::default()
+        };
+        Record::claim(&mut conn, &mine, false).unwrap();
+
+        plan_ticket(&mut conn, &reg, "ABC-101");
+        put_pr(&conn, "orders#206", "ABC-101", true, "me", false);
+
+        let mut sessions = MockSessions::new();
+        sessions
+            .expect_info()
+            .returning(|id| Err(ClientError::NotRunning(id.into())));
+        sessions.expect_end().returning(|_| Ok(()));
+        let mut programs = MockPrograms::new();
+        programs.expect_find().returning(|_| None);
+        programs
+            .expect_docker_prune()
+            .returning(|_| Ok(String::new()));
+        let mut claude = MockClaudeLink::new();
+        claude
+            .expect_message()
+            .times(1)
+            .withf(|_, prompt, _| {
+                prompt.contains("ABC-101")
+                    && prompt.contains("#206")
+                    && prompt.contains("prw claim-ticket ABC-101")
+            })
+            .returning(|_, _, _| Ok("SENT".into()));
+        let notifier = MockNotifier::new();
+        let claims = Claims {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
+            git: None,
+            branches: None,
+            reads: None,
+        };
+
+        claims
+            .claim(
+                &reg,
+                &mut conn,
+                "ABC-101",
+                Holder::Session(mysession::BY.into()),
+                T0,
+            )
+            .unwrap();
+
+        claims.unclaim(&reg, &mut conn, "ABC-101", T0 + 60).unwrap();
+
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
+
+    #[test]
+    fn story_unclaim_skips_subtask_with_own_claim_and_subtask_reclaim_restores_hold() {
+        let rows = json!({
+            "rows": [
+                {
+                    "key": "STORY-1",
+                    "title": "Parent story",
+                    "mine": true,
+                    "subtask": false,
+                    "category": "indeterminate",
+                    "components": []
+                },
+                {
+                    "key": "SUB-2",
+                    "title": "First subtask",
+                    "mine": true,
+                    "subtask": true,
+                    "parent": {"key": "STORY-1"},
+                    "category": "indeterminate",
+                    "components": []
+                },
+                {
+                    "key": "SUB-3",
+                    "title": "Second subtask",
+                    "mine": true,
+                    "subtask": true,
+                    "parent": {"key": "STORY-1"},
+                    "category": "indeterminate",
+                    "components": []
+                }
+            ]
+        });
+        let (path, dir, mut conn, reg) = env("story-subtask-take", &rows);
+        let claude_dir = path.join("claude");
+        std::fs::create_dir_all(claude_dir.join("sessions")).unwrap();
+        std::env::set_var("CLAUDE_CONFIG_DIR", &claude_dir);
+        std::fs::write(
+            claude_dir.join("sessions/sub2.json"),
+            json!({
+                "pid": std::process::id(),
+                "sessionId": "s-sub2",
+                "cwd": "/work/orders",
+                "name": "SUB-2-orders",
+                "status": "idle",
+                "startedAt": T0 * 1000,
+                "updatedAt": (T0 + 5) * 1000
+            })
+            .to_string(),
+        )
+        .unwrap();
+
+        plan_ticket(&mut conn, &reg, "SUB-2");
+        plan_ticket(&mut conn, &reg, "SUB-3");
+        put_pr(&conn, "orders#206", "SUB-2", true, "me", false);
+        put_pr(&conn, "orders#207", "SUB-3", true, "me", false);
+
+        let mut sessions = MockSessions::new();
+        sessions
+            .expect_info()
+            .returning(|id| Err(ClientError::NotRunning(id.into())));
+        sessions.expect_end().returning(|_| Ok(()));
+        let mut programs = MockPrograms::new();
+        programs.expect_find().returning(|_| None);
+        programs
+            .expect_docker_prune()
+            .returning(|_| Ok(String::new()));
+        let claude = MockClaudeLink::new();
+        let notifier = MockNotifier::new();
+        let claims = Claims {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
+            git: None,
+            branches: None,
+            reads: None,
+        };
+
+        claims
+            .claim(&reg, &mut conn, "STORY-1", Holder::Terminal, T0)
+            .unwrap();
+        claims
+            .claim(&reg, &mut conn, "SUB-3", Holder::Terminal, T0)
+            .unwrap();
+
+        claims.unclaim(&reg, &mut conn, "STORY-1", T0 + 60).unwrap();
+
+        assert!(
+            keep::Keep::on(&conn)
+                .note_get(prw_pr::autofix::TAKEN, "STORY-1")
+                .unwrap()
+                .is_some(),
+            "story has TAKEN"
+        );
+        assert!(
+            keep::Keep::on(&conn)
+                .note_get(prw_pr::autofix::TAKEN, "orders#206")
+                .unwrap()
+                .is_some(),
+            "unclaimed subtask PR has TAKEN"
+        );
+        assert_eq!(
+            keep::Keep::on(&conn)
+                .note_get(prw_pr::autofix::TAKEN, "SUB-3")
+                .unwrap(),
+            None,
+            "claimed subtask is not taken"
+        );
+        assert_eq!(
+            keep::Keep::on(&conn)
+                .note_get(prw_pr::autofix::TAKEN, "orders#207")
+                .unwrap(),
+            None,
+            "claimed subtask PR is not taken"
+        );
+
+        claims
+            .claim(
+                &reg,
+                &mut conn,
+                "SUB-2",
+                Holder::Session("SUB-2-orders".into()),
+                T0 + 120,
+            )
+            .unwrap();
+
+        assert!(
+            !prw_pr::autofix::FixOwner::took_ticket(&conn, "SUB-2"),
+            "claimed subtask is no longer took_ticket even with story TAKEN"
+        );
+        assert_eq!(
+            prw_sessions::owner::Owner::of("orders#206", "SUB-2", "SUB-2-branch", None)
+                .session(&conn, &dir)
+                .as_deref(),
+            Some("SUB-2-orders")
+        );
+        assert!(
+            prw_pr::autofix::FixOwner::took_ticket(&conn, "STORY-1"),
+            "story TAKEN stays set"
+        );
+
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
 }

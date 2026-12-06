@@ -4,6 +4,7 @@ use prw_window::accounts::{Access, Accounts};
 use prw_window::activity::{ActivityAnswer, ActivityAsk};
 use prw_window::addrepo::SeenRepo;
 use prw_window::appearance::Appearance;
+use prw_window::claimask::ClaimQuestion;
 use prw_window::errors::ErrorsAnswer;
 use prw_window::expand::Comments;
 use prw_window::fields::Fields;
@@ -551,6 +552,16 @@ impl Prw for Fixed {
             .collect();
         let facts = serde_json::json!({"ok": true, "prs": prs, "refused": []}).to_string();
         let _ = send.send(RebaseFacts::parse(&facts).map_err(|err| err.to_string()));
+        receive
+    }
+
+    fn claim_ask(&self, key: String) -> Receiver<Result<ClaimQuestion, String>> {
+        self.log("GET /api/tickets/unclaim ask");
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(Ok(ClaimQuestion {
+            title: format!("Claim {key} for PR Watch?"),
+            sub: "ORD-034-orders has it and is idle since 01:22.\nPR Watch looks after #52 again, and may rebase and push it. The session keeps running and is told.".into(),
+        }));
         receive
     }
 

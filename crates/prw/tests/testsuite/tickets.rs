@@ -4350,7 +4350,7 @@ mod tickets_my_session {
         );
         assert_eq!(
             row(&w, "PRJ-1")["button"],
-            json!({"act": "unclaim", "label": "Give back", "primary": false, "title": "PR Watch plans it again."}),
+            json!({"act": "unclaim", "label": "Claim", "primary": false, "title": "PR Watch plans it again."}),
             "the claim can be given back"
         );
         let open = json!({"ticket": "PRJ-1", "mine": true, "cols": 100, "rows": 30});

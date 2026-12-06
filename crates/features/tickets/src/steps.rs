@@ -178,7 +178,7 @@ impl Steps {
             .ok_or_else(|| Error::Refused(format!("{key} has no step \"{words}\"")))?;
         let to = step.by.other();
         if to == By::Agent && Claims::own_task(conn, key).is_some() {
-            claims.unclaim(reg, conn, key, now)?;
+            claims.release(reg, conn, key, now)?;
         }
         let mut note = Note::of(conn, key);
         if step.planned == to {

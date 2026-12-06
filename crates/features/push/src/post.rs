@@ -83,14 +83,14 @@ impl<'a> Post<'a> {
 
     fn send(&self, ctx: &mut Ctx, repo: &Repo, key: &str, reply: &Reply) -> Result<Sent, Error> {
         let mut repo = self.resolved(repo);
-        if repo.me.is_empty() {
+        if repo.me.is_none() {
             if let Some(login) = keep::Keep::on(ctx.conn)
                 .note_get("github_login", repo.host_or_default())
                 .ok()
                 .flatten()
-                .filter(|s| !s.trim().is_empty())
+                .and_then(|s| s.trim().parse().ok())
             {
-                repo.me = login;
+                repo.me = Some(login);
             }
         }
         let thread = ctx

@@ -55,9 +55,9 @@ fn reviewed_merged_prs() -> MockPrReads {
     let mut reads = MockPrReads::new();
     reads.expect_merged_reviews().returning(|_, _| {
         Ok(vec![MergedReview {
-            author: "carl".into(),
+            author: "carl".parse().ok(),
             reviewers: ["bob", "ann", "ci[bot]", "me", "carl"]
-                .map(String::from)
+                .map(|s| s.parse().unwrap())
                 .to_vec(),
         }])
     });
@@ -68,7 +68,7 @@ fn asks(writes: &mut MockPrWrites, number: u64, login: &'static str) {
     writes
         .expect_request_reviewers()
         .withf(move |_, asked, logins| {
-            *asked == prw_core::PrNumber::new(number) && logins == [login]
+            *asked == prw_core::PrNumber::new(number) && logins == [login.parse().unwrap()]
         })
         .times(1)
         .returning(|_, _, _| Wrote::Done(String::new()));
@@ -76,7 +76,9 @@ fn asks(writes: &mut MockPrWrites, number: u64, login: &'static str) {
 
 fn run(world: &mut World, writes: &MockPrWrites, reads: &MockPrReads) {
     let mut account = MockAccount::new();
-    account.expect_login().returning(|_| Ok("me".into()));
+    account
+        .expect_login()
+        .returning(|_| Ok("me".parse().unwrap()));
     Ask::run(&mut world.ctx(NOW), writes, reads, Some(&account)).unwrap();
 }
 
@@ -143,19 +145,19 @@ fn asks_reviewer_excluding_gh_login_without_me_in_config() {
     )
     .unwrap();
     world.ticket_session("ORD-5");
-    world.pr("orders#167", Pr::InReview, on_ticket("h167", "ORD-5"));
+    world.pr("orders#167", Pr::InReview, on_ticket("a000167", "ORD-5"));
     let mut reads = MockPrReads::new();
     reads.expect_merged_reviews().returning(|_, _| {
         Ok(vec![MergedReview {
-            author: "carl".into(),
-            reviewers: ["me", "ann"].map(String::from).to_vec(),
+            author: Some("carl".parse().unwrap()),
+            reviewers: ["me", "ann"].map(|s| s.parse().unwrap()).to_vec(),
         }])
     });
     let mut account = MockAccount::new();
     account
         .expect_login()
         .withf(|host| host == "github.com")
-        .returning(|_| Ok("me".into()));
+        .returning(|_| Ok("me".parse().unwrap()));
     let mut writes = MockPrWrites::new();
     asks(&mut writes, 167, "ann");
     Ask::run(&mut world.ctx(NOW), &writes, &reads, Some(&account)).unwrap();

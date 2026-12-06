@@ -230,7 +230,9 @@ fn save_refuses_a_folder_inside_a_repo_and_takes_a_plain_folder() {
         }
     });
     let mut account = MockAccount::new();
-    account.expect_login().returning(|_| Ok("me".into()));
+    account
+        .expect_login()
+        .returning(|_| Ok("me".parse().unwrap()));
     account.expect_unreadable().returning(|_, _| None);
 
     let form = |folder: &std::path::Path| {
@@ -378,12 +380,12 @@ fn legacy_github_host_is_inherited_onto_repos_missing_host() {
     account
         .expect_login()
         .withf(|host| host == "ghe.acme.test" || host == "github.com")
-        .returning(|_| Ok("octo".into()));
+        .returning(|_| Ok("octo".parse().unwrap()));
     account
         .expect_unreadable()
         .withf(|host, repo| {
-            (host == "ghe.acme.test" && repo == "acme/api")
-                || (host == "github.com" && repo == "acme/pub")
+            (host == "ghe.acme.test" && repo.as_str() == "acme/api")
+                || (host == "github.com" && repo.as_str() == "acme/pub")
         })
         .returning(|_, _| None);
     let (asked, _) = crate::check::asked(&raw, None, Ok(&account));

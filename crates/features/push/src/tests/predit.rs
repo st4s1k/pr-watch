@@ -151,12 +151,12 @@ fn a_chat_changes_only_the_reviewers_that_change() {
     let mut writes = MockPrWrites::new();
     writes
         .expect_request_reviewers()
-        .withf(|_, _, logins| logins == ["alice"])
+        .withf(|_, _, logins| logins == ["alice".parse().unwrap()])
         .times(1)
         .returning(|_, _, _| Wrote::Done(String::new()));
     writes
         .expect_remove_reviewers()
-        .withf(|_, _, logins| logins == ["bob"])
+        .withf(|_, _, logins| logins == ["bob".parse().unwrap()])
         .times(1)
         .returning(|_, _, _| Wrote::Done(String::new()));
     let reviewers = Reviewers {

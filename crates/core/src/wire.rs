@@ -3,8 +3,10 @@ use std::process::ExitCode;
 use serde_json::{Map, Value};
 
 use crate::a2ui::Fault;
+use crate::accountid::BadAccountId;
 use crate::commitsha::BadCommitSha;
 use crate::conversationid::BadConversationId;
+use crate::gitlogin::BadGitLogin;
 use crate::prkey::NotAKey;
 use crate::reponame::BadRepoName;
 use crate::reporef::BadRepoRef;
@@ -178,6 +180,18 @@ impl From<BadConversationId> for Failure {
 
 impl From<BadSessionId> for Failure {
     fn from(bad: BadSessionId) -> Failure {
+        refused(bad.to_string())
+    }
+}
+
+impl From<BadAccountId> for Failure {
+    fn from(bad: BadAccountId) -> Failure {
+        refused(bad.to_string())
+    }
+}
+
+impl From<BadGitLogin> for Failure {
+    fn from(bad: BadGitLogin) -> Failure {
         refused(bad.to_string())
     }
 }

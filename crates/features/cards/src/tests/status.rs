@@ -62,7 +62,7 @@ fn merged_by_you_uses_gh_login_without_me_in_config() {
         .expect_login()
         .withf(|host| host == "github.com")
         .times(1)
-        .returning(|_| Ok("me".into()));
+        .returning(|_| Ok("me".parse().unwrap()));
 
     let out = Status::of(&state_dir, &conn, &reg)
         .json(now, Some(&account), &|_| Vec::new())

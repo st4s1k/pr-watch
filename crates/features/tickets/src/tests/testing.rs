@@ -50,7 +50,7 @@ fn a_ticket_in_a_testing_status_stays_yours_with_a_tester_and_the_search_asks_fo
     });
     board.expect_me().returning(|| {
         Ok(Person {
-            account_id: "me-id".into(),
+            account_id: "me-id".parse().ok(),
             display_name: "Me".into(),
             ..Person::default()
         })
@@ -70,7 +70,7 @@ fn a_ticket_in_a_testing_status_stays_yours_with_a_tester_and_the_search_asks_fo
                         subtask: false,
                     },
                     assignee: Some(Person {
-                        account_id: "tess-id".into(),
+                        account_id: "tess-id".parse().ok(),
                         display_name: "Tess".into(),
                         ..Person::default()
                     }),
@@ -87,7 +87,7 @@ fn a_ticket_in_a_testing_status_stays_yours_with_a_tester_and_the_search_asks_fo
                         subtask: false,
                     },
                     assignee: Some(Person {
-                        account_id: "tess-id".into(),
+                        account_id: "tess-id".parse().ok(),
                         display_name: "Tess".into(),
                         ..Person::default()
                     }),
@@ -134,7 +134,7 @@ fn without_a_testing_status_the_search_is_plain() {
     });
     board.expect_me().returning(|| {
         Ok(Person {
-            account_id: "me-id".into(),
+            account_id: "me-id".parse().ok(),
             display_name: "Me".into(),
             ..Person::default()
         })

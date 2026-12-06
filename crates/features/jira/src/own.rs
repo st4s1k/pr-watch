@@ -8,7 +8,7 @@ use serde_json::Value;
 use crate::OWN;
 
 pub struct OwnComments {
-    me: String,
+    me: Option<prw_core::AccountId>,
     ids: HashSet<String>,
 }
 
@@ -21,7 +21,7 @@ impl OwnComments {
             .filter_map(|(key, _)| key.split(' ').next_back().map(String::from))
             .collect();
         Self {
-            me: me.to_string(),
+            me: me.parse().ok(),
             ids,
         }
     }
@@ -41,8 +41,10 @@ impl OwnComments {
     }
 
     pub fn is_own(&self, comment: &Comment) -> bool {
-        let mine = !self.me.is_empty()
-            && comment.author.account_id == self.me
+        let mine = self
+            .me
+            .as_ref()
+            .is_some_and(|me| comment.author.account_id.as_ref() == Some(me))
             && Self::is_status(&comment.body);
         mine || self.ids.contains(&comment.id)
     }

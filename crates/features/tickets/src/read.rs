@@ -76,7 +76,7 @@ fn blocked_by(ticket: &Ticket) -> Vec<&str> {
         .collect()
 }
 
-fn row(site: &str, ticket: &Ticket, me: &str) -> Value {
+fn row(site: &str, ticket: &Ticket, me: Option<&prw_core::AccountId>) -> Value {
     let sprints = ticket.sprints.as_deref().unwrap_or(&[]);
     let parent = ticket
         .parent
@@ -98,7 +98,7 @@ fn row(site: &str, ticket: &Ticket, me: &str) -> Value {
         "past": past(sprints),
         "assignee": assignee.map_or("", |one| one.display_name.as_str()),
         "updated": ticket.updated,
-        "mine": assignee.is_some_and(|one| one.account_id == me) && !me.is_empty(),
+        "mine": assignee.is_some_and(|one| me.is_some_and(|me_id| one.account_id.as_ref() == Some(me_id))),
         "blockedBy": blocked_by(ticket),
         "descriptionDoc": ticket.description,
         "components": ticket.components,
@@ -115,7 +115,7 @@ impl Read {
         testing: &Testing,
     ) -> Result<Value, Fail> {
         let me = board.me()?;
-        let me_id = me.account_id.as_str();
+        let me_id = me.account_id.as_ref();
         let site = board.site();
         let list = board.my_tickets(testing)?;
         let mine: Vec<Value> = list
@@ -153,7 +153,7 @@ impl Read {
             "site": site,
             "at": clock::stamp(now),
             "me": me.display_name,
-            "meId": me_id,
+            "meId": me_id.map_or("", prw_core::AccountId::as_str),
             "rows": mine,
             "family": family,
             "sprints": list.has_sprints,

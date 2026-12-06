@@ -3847,7 +3847,7 @@ mod adapter_id_types {
         "&[&str]",
         "impl Into<String>",
     ];
-    const BARE_FIELD_TYPES: [&str; 2] = ["String", "Option<String>"];
+    const BARE_FIELD_TYPES: [&str; 3] = ["String", "Option<String>", "Vec<String>"];
 
     struct PortRule {
         file: &'static str,
@@ -3857,7 +3857,7 @@ mod adapter_id_types {
         fields: &'static [(&'static str, &'static str)],
     }
 
-    const RULES: [PortRule; 16] = [
+    const RULES: [PortRule; 24] = [
         PortRule {
             file: "crates/core/src/ticketboard.rs",
             fns: &[
@@ -4031,6 +4031,66 @@ mod adapter_id_types {
             params: &["id"],
             ret_fns: &[],
             fields: &[],
+        },
+        PortRule {
+            file: "crates/core/src/ticketboard.rs",
+            fns: &["assign_ticket"],
+            params: &["account_id"],
+            ret_fns: &[],
+            fields: &[],
+        },
+        PortRule {
+            file: "crates/core/src/jira/ticket.rs",
+            fns: &["mentions"],
+            params: &["account"],
+            ret_fns: &[],
+            fields: &[("Person", "account_id")],
+        },
+        PortRule {
+            file: "crates/core/src/account.rs",
+            fns: &[],
+            params: &[],
+            ret_fns: &["login", "quick_login"],
+            fields: &[],
+        },
+        PortRule {
+            file: "crates/core/src/prreads.rs",
+            fns: &[],
+            params: &[],
+            ret_fns: &["commits", "thread_starter", "comment_author"],
+            fields: &[],
+        },
+        PortRule {
+            file: "crates/core/src/prwrites.rs",
+            fns: &["request_reviewers", "remove_reviewers"],
+            params: &["logins"],
+            ret_fns: &[],
+            fields: &[],
+        },
+        PortRule {
+            file: "crates/core/src/github/reviews.rs",
+            fns: &[],
+            params: &[],
+            ret_fns: &[],
+            fields: &[
+                ("Facts", "author"),
+                ("MergedReview", "author"),
+                ("MergedReview", "reviewers"),
+            ],
+        },
+        PortRule {
+            file: "crates/core/src/github/threads.rs",
+            fns: &[],
+            params: &[],
+            ret_fns: &[],
+            fields: &[("Thread", "resolved_by")],
+        },
+        PortRule {
+            file: "crates/core/src/settings.rs",
+            fns: &[],
+            params: &[],
+            ret_fns: &[],
+            fields: &[("Repo", "me")],
         },
     ];
 

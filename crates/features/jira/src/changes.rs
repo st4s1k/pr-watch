@@ -90,8 +90,8 @@ impl Changes<'_> {
         out.join("\n")
     }
 
-    fn who(author: &Person, me: &str) -> String {
-        if author.account_id == me {
+    fn who(author: &Person, me: Option<&prw_core::AccountId>) -> String {
+        if me.is_some_and(|me| author.account_id.as_ref() == Some(me)) {
             "you".into()
         } else if !author.display_name.is_empty() {
             author.display_name.clone()
@@ -104,7 +104,7 @@ impl Changes<'_> {
         &self,
         key: &TicketKey,
         since: Option<DateTime<FixedOffset>>,
-        me: &str,
+        me: Option<&prw_core::AccountId>,
     ) -> Result<String, Failure> {
         let mut out = String::new();
         for history in self.board.changelog(key).map_err(failure)? {
@@ -207,7 +207,7 @@ impl Changes<'_> {
             });
             let title: String = ticket.summary.chars().take(70).collect();
             let _ = writeln!(out, "{key}  CHANGED since {since} · now {status} · {title}");
-            out.push_str(&self.changelog(&key, baseline, &me)?);
+            out.push_str(&self.changelog(&key, baseline, me.as_ref())?);
             let comments = self.board.recent_comments(&key, 50).map_err(failure)?;
             for comment in &comments {
                 let when = moment(comment.updated.as_deref().unwrap_or(&comment.created));
@@ -222,7 +222,7 @@ impl Changes<'_> {
                 let _ = writeln!(
                     out,
                     "  {stamp}Z  {}  comment",
-                    Self::who(&comment.author, &me)
+                    Self::who(&comment.author, me.as_ref())
                 );
             }
             if self.mark {

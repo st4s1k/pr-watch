@@ -125,7 +125,11 @@ impl CommentEdit<'_> {
 
     pub fn edit(self, body: &str) -> Result<CommentDone, Failure> {
         let found = self.found()?;
-        let ours = found.author.eq_ignore_ascii_case(&self.repo.me)
+        let ours = self
+            .repo
+            .me
+            .as_ref()
+            .is_some_and(|me| found.author.eq_ignore_ascii_case(me.as_str()))
             && Footer::Short.add(&found.body) == found.body;
         if !ours {
             return Err(refused(format!(

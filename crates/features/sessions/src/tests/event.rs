@@ -299,25 +299,25 @@ fn insert_provider_session(
     state: &str,
 ) {
     let mut conn = store::open(&state_dir.db()).unwrap();
+    let sid: prw_core::SessionId = id.parse().unwrap();
     let rec = Record {
-        id: id.into(),
         kind,
         key: crate::sessionkey::SessionKey::parse(key),
         job: kind.word().into(),
-        host: id.into(),
-        claude: String::new(),
+        host: Some(sid.clone()),
+        conversation: None,
         since: 1_000_000,
         began: 1_000_000,
         state: state.into(),
         folder: "/work".into(),
         cli,
-        ..Record::default()
+        ..Record::new(sid.clone())
     };
     Record::claim(&mut conn, &rec, false).unwrap();
     if state != "starting" {
         Record::change(
             &mut conn,
-            id,
+            &sid,
             &crate::record::Change {
                 state: Some(match state {
                     "ended" => crate::Session::Ended,
@@ -685,7 +685,10 @@ fn tool_hook_without_args_sets_doing_line_and_clears_asking() {
     {
         let conn = store::open(&state_dir.db()).unwrap();
         assert_eq!(
-            Record::get(&conn, "c-no-args").unwrap().unwrap().tool,
+            Record::get(&conn, &"c-no-args".parse().unwrap())
+                .unwrap()
+                .unwrap()
+                .tool,
             "reading the code"
         );
     }
@@ -729,7 +732,10 @@ fn tool_hook_without_args_sets_doing_line_and_clears_asking() {
     {
         let conn = store::open(&state_dir.db()).unwrap();
         assert_eq!(
-            Record::get(&conn, "a-no-args").unwrap().unwrap().tool,
+            Record::get(&conn, &"a-no-args".parse().unwrap())
+                .unwrap()
+                .unwrap()
+                .tool,
             "reading the code"
         );
     }

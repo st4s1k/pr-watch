@@ -13,8 +13,14 @@ fn a_branch_with_someone_elses_commits_is_not_rebased() {
     let mut mocks = Mocks::default();
     mocks.reads.expect_commits().returning(|_, _| {
         Ok(vec![
-            ("me".into(), "me@example.test".into()),
-            ("bob".into(), "bob@example.test".into()),
+            prw_core::github::CommitAuthor {
+                login: "me".parse().ok(),
+                email: "me@example.test".into(),
+            },
+            prw_core::github::CommitAuthor {
+                login: "bob".parse().ok(),
+                email: "bob@example.test".into(),
+            },
         ])
     });
     let repo = world.repo();

@@ -47,7 +47,7 @@ impl<'a> Node<'a> {
         !self.me.is_empty() && login.eq_ignore_ascii_case(self.me)
     }
 
-    pub fn picture(&self) -> (Picture, Option<(String, String)>) {
+    pub fn picture(&self) -> (Picture, Option<(prw_core::GitLogin, String)>) {
         let (pull, me) = (self.pull, self.me);
         let author = login(pull.author.as_ref());
         let is_me = |login: &str| self.is_me(login);
@@ -169,8 +169,9 @@ impl<'a> Node<'a> {
             ..Picture::default()
         };
         let name = name(pull.author.as_ref());
-        let who = (!author.is_empty() && !name.is_empty())
-            .then(|| (author.to_string(), name.to_string()));
+        let who = (!name.is_empty())
+            .then(|| author.parse().ok().map(|login| (login, name.to_string())))
+            .flatten();
         (picture, who)
     }
 

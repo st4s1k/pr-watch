@@ -46,7 +46,7 @@ mod act_hide_notes {
     fn check_with(comments: &[Value], merged: bool) -> Sandbox {
         let s = Sandbox::new(PRW);
         s.config(CONFIG);
-        let (number, mut pr) = mine(167, ("h167", BRANCH, "main"), "clean");
+        let (number, mut pr) = mine(167, ("a000167", BRANCH, "main"), "clean");
         pr["comments"] = json!({ "nodes": comments });
         pr["merged"] = json!(merged);
         open_prs_with(&s, &[(number, pr)], vec![fold()]);
@@ -163,10 +163,10 @@ mod act_hide_notes {
     fn a_pr_that_prw_merges_hides_its_marked_notes() {
         let s = Sandbox::new(PRW);
         s.config(CONFIG);
-        let (number, mut pr) = mine(167, ("h167", BRANCH, "main"), "clean");
+        let (number, mut pr) = mine(167, ("a000167", BRANCH, "main"), "clean");
         pr["reviews"] = json!({"nodes": [
-        {"author": {"login": "me"}, "state": "COMMENTED", "commit": {"oid": "h167"}},
-        {"author": {"login": "ann"}, "state": "APPROVED", "commit": {"oid": "h167"}}]});
+        {"author": {"login": "me"}, "state": "COMMENTED", "commit": {"oid": "a000167"}},
+        {"author": {"login": "ann"}, "state": "APPROVED", "commit": {"oid": "a000167"}}]});
         let comments = json!({"data": {"repository": {"pullRequest": {"comments": {"nodes": [
         rebase("IC_1", 1), rebase("IC_2", 2), comment("IC_3", "me", 3, "Fixed in the next push.", false)]}}}}});
         let more = vec![
@@ -1549,7 +1549,7 @@ mod teammates_closed {
         let review = json!({"id": REVIEW, "state": "COMMENTED", "body": TEXT,
         "url": "https://github.com/acme/orders/pull/167#pullrequestreview-7001",
         "submittedAt": "2026-11-01T10:00:00Z", "createdAt": "2026-11-01T10:00:00Z",
-        "author": {"login": "ann", "__typename": "User"}, "commit": {"oid": "h167"}});
+        "author": {"login": "ann", "__typename": "User"}, "commit": {"oid": "a000167"}});
         let fields = json!({"comments": {"nodes": []}, "reviews": {"nodes": [review]}});
         open_prs(
             &w.s,
@@ -1694,7 +1694,7 @@ mod teammates_comments {
     fn review(id: &str, by: &str, state: &str, body: &str) -> Value {
         json!({"id": id, "url": format!("https://github.com/acme/orders/pull/167#pullrequestreview-{id}"),
         "state": state, "body": body, "submittedAt": "2026-11-01T10:00:00Z", "createdAt": "2026-11-01T10:00:00Z",
-        "author": {"login": by, "__typename": "User"}, "commit": {"oid": "h167"}})
+        "author": {"login": by, "__typename": "User"}, "commit": {"oid": "a000167"}})
     }
 
     fn mine(comments: &[Value], reviews: &[Value]) -> Value {
@@ -2171,7 +2171,7 @@ mod waiting_reply_ends {
         let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
         db.execute("INSERT INTO replies (key, thread, body, at, status) VALUES ('orders#167', 't-2', 'x', 1, 1)", []).unwrap();
         db.execute(
-            "INSERT INTO staged (key, folder, head, at) VALUES ('orders#167', '/x', 'h', 1)",
+            "INSERT INTO staged (key, folder, head, at) VALUES ('orders#167', '/x', 'a000001', 1)",
             [],
         )
         .unwrap();
@@ -2189,7 +2189,7 @@ mod waiting_reply_ends {
         let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
         db.execute("INSERT INTO replies (key, thread, body, at, status) VALUES ('orders#167', 't-2', 'x', 1, 2)", []).unwrap();
         db.execute(
-            "INSERT INTO staged (key, folder, head, at) VALUES ('orders#167', '/x', 'h', 1)",
+            "INSERT INTO staged (key, folder, head, at) VALUES ('orders#167', '/x', 'a000001', 1)",
             [],
         )
         .unwrap();

@@ -25,13 +25,10 @@ impl<'a> Sender<'a> {
         if !session
             .cli
             .provider()
-            .deliver_message(session.conversation.as_ref(), &body)
+            .deliver_message(session.conversation.clone(), &body)
         {
             let Some(ref host) = session.host else {
-                return Err(Error::Stored(format!(
-                    "{} has no running host",
-                    session.id
-                )));
+                return Err(Error::Stored(format!("{} has no running host", session.id)));
             };
             self.sessions
                 .send(host, &body)

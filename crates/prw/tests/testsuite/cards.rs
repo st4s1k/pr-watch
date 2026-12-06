@@ -460,7 +460,7 @@ mod cards_comment_words {
             .enumerate()
             .map(|(n, body)| thread(&format!("t-{n}"), body))
             .collect();
-        let mut fields = json!({"headRefOid": "h167", "reviewThreads": {"nodes": threads}});
+        let mut fields = json!({"headRefOid": "a000167", "reviewThreads": {"nodes": threads}});
         for (name, value) in extra.as_object().expect("extra") {
             fields[name] = value.clone();
         }
@@ -522,7 +522,7 @@ mod cards_comment_words {
     }
 
     fn review(by: &str, state: &str) -> Value {
-        json!({"author": {"login": by}, "state": state, "commit": {"oid": "h167"},
+        json!({"author": {"login": by}, "state": state, "commit": {"oid": "a000167"},
         "url": "https://github.com/acme/orders/pull/167#pullrequestreview-1"})
     }
 
@@ -641,7 +641,7 @@ mod cards_pills {
 
     fn review(id: &str, by: &str, state: &str) -> Value {
         json!({"author": {"login": by}, "state": state, "url": format!("https://github.com/acme/orders/pull/301#pullrequestreview-{id}"),
-        "commit": {"oid": "h301"}})
+        "commit": {"oid": "a000301"}})
     }
 
     #[test]
@@ -714,7 +714,7 @@ mod cards_pills {
             answer(
                 &[
                     "api",
-                    &format!("repos/acme/orders/compare/mainsha1234...{head}?per_page=1"),
+                    &format!("repos/acme/orders/compare/aaaa1111234...{head}?per_page=1"),
                 ],
                 &[],
                 &json!({"behind": behind, "base": "abcdef1234"}).to_string(),
@@ -757,10 +757,10 @@ mod cards_pills {
                 answer(
                     &["api", "repos/acme/orders/branches/main"],
                     &[],
-                    &json!({"sha": "mainsha1234"}).to_string(),
+                    &json!({"sha": "aaaa1111234"}).to_string(),
                 ),
-                compare("h301", 3),
-                compare("h302", 0),
+                compare("a000301", 3),
+                compare("a000302", 0),
             ],
         );
         let run = s.prw_with(&[("PRW_NOW", T0)], "", &["check", "--once", "--json"]);
@@ -771,7 +771,7 @@ mod cards_pills {
         assert_eq!(behind["ticket"], "ORD-77");
         assert_eq!(
             behind["behindMain"],
-            json!({"branch": "main", "main": "mainsha", "forked": "abcdef1", "behind": 3, "pr": null, "conflicts": false, "onMain": true})
+            json!({"branch": "main", "main": "aaaa111", "forked": "abcdef1", "behind": 3, "pr": null, "conflicts": false, "onMain": true})
         );
         assert_eq!(blocked["behindMain"], Value::Null);
         assert_eq!(blocked["mergeState"], "BLOCKED");
@@ -1078,9 +1078,9 @@ mod cards_recency {
     fn my_prs_are_listed_by_their_last_activity_on_github_newest_first() {
         let s = Sandbox::new(PRW);
         s.config(CONFIG);
-        let mut first = mine(167, ("h167", BRANCH, "main"), "clean");
+        let mut first = mine(167, ("a000167", BRANCH, "main"), "clean");
         first.1["updatedAt"] = json!("2026-11-02T07:00:00Z");
-        let mut second = mine(168, ("h168", "feature/y-168", "main"), "clean");
+        let mut second = mine(168, ("a000168", "feature/y-168", "main"), "clean");
         second.1["updatedAt"] = json!("2026-11-02T09:00:00Z");
         open_prs_with(&s, &[first, second], vec![]);
         assert_eq!(
@@ -1102,7 +1102,7 @@ mod cards_recency {
     fn the_switches_of_a_pr_are_told_as_lines_and_as_json() {
         let s = Sandbox::new(PRW);
         s.config(CONFIG);
-        let (number, node) = mine(167, ("h167", BRANCH, "main"), "clean");
+        let (number, node) = mine(167, ("a000167", BRANCH, "main"), "clean");
         let view = answer(
             &["pr", "view", "167"],
             &[],
@@ -1152,7 +1152,7 @@ mod cards_rounds {
         &json!({"answers": [
             answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "301\n"),
             answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
-            answer(&["api", "repos/acme/orders/pulls/301"], &[], r#"{"state":"open","head":"h301","author":"ann","base":"main","default_branch":"main"}"#),
+            answer(&["api", "repos/acme/orders/pulls/301"], &[], r#"{"state":"open","head":"a000301","author":"ann","base":"main","default_branch":"main"}"#),
             answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n"),
             answer(&["api", &format!("{REVIEWS}/9001")], &[], "{}"),
             answer(&["api", &format!("{REVIEWS}/9001/dismissals")], &[], "{}"),
@@ -1192,7 +1192,7 @@ mod cards_rounds {
                     "orders",
                     "301",
                     "--head",
-                    "h301",
+                    "a000301",
                     "--verdict",
                     "none",
                 ],
@@ -2087,7 +2087,7 @@ mod my_prs_band {
             r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0,
             "auto_review": {"on": false}}"#,
         );
-        let pic = common::gitworld::picture("h167", &json!({"private_head": "h167"}));
+        let pic = common::gitworld::picture("a000167", &json!({"private_head": "a000167"}));
         common::gitworld::send(&s, &[pic]);
         let server = Server::start(&s, &[("PRW_NOW", T0)]);
         let reply = server.api("GET", "/api/my-prs", &Value::Null);

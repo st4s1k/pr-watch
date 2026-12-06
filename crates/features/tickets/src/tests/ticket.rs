@@ -93,7 +93,7 @@ fn hearer_of(sessions: &[(&str, Kind)]) -> Option<Hearer> {
 fn the_merged_word_goes_to_the_build_session_and_never_to_the_plan() {
     match hearer_of(&[("PRJ-1-plan", Kind::Plan)]) {
         Some(Hearer::Plan(plan)) => {
-            assert_eq!(plan.id.as_str(), "PRJ-1-plan", "a build goes on from it")
+            assert_eq!(plan.id.as_str(), "PRJ-1-plan", "a build goes on from it");
         }
         _ => panic!("a plan alone must start a build session"),
     }

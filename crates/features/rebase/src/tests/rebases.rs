@@ -42,10 +42,12 @@ fn a_pr_whose_parent_squash_merged_moves_only_its_own_commits() {
         .expect_head()
         .returning(|_| Ok("bbbb222".parse().unwrap()));
     mocks.checked_out("0000111");
-    mocks
-        .reads
-        .expect_commits()
-        .returning(|_, _| Ok(vec![("me".into(), "me@example.test".into())]));
+    mocks.reads.expect_commits().returning(|_, _| {
+        Ok(vec![prw_core::github::CommitAuthor {
+            login: "me".parse().ok(),
+            email: "me@example.test".into(),
+        }])
+    });
     mocks.branches.expect_merged_into().returning(|_, _| {
         Ok(vec![(
             prw_core::PrNumber::new(166),
@@ -114,17 +116,22 @@ fn a_rebase_succeeds_without_me_in_config() {
         .git
         .expect_head()
         .times(1)
-        .returning(|_| Ok("old".into()));
-    mocks.git.expect_head().returning(|_| Ok("newhead".into()));
-    mocks.checked_out("old");
+        .returning(|_| Ok("0000111".parse().unwrap()));
     mocks
-        .reads
-        .expect_commits()
-        .returning(|_, _| Ok(vec![("me".into(), "me@example.test".into())]));
+        .git
+        .expect_head()
+        .returning(|_| Ok("bbbb222".parse().unwrap()));
+    mocks.checked_out("0000111");
+    mocks.reads.expect_commits().returning(|_, _| {
+        Ok(vec![prw_core::github::CommitAuthor {
+            login: "me".parse().ok(),
+            email: "me@example.test".into(),
+        }])
+    });
     mocks
         .git
         .expect_merge_base()
-        .returning(|_, _, _| Ok("parent".into()));
+        .returning(|_, _, _| Ok("aaaa000".parse().unwrap()));
     mocks
         .git
         .expect_rebase_onto()

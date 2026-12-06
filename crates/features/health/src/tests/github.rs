@@ -29,14 +29,14 @@ fn signed_in() -> MockAccount {
     let mut account = MockAccount::new();
     account
         .expect_quick_login()
-        .returning(|_| Ok("me\n".into()));
+        .returning(|_| Ok("me".parse().ok()));
     account
 }
 
 #[test]
 fn an_empty_login_says_gh_is_not_logged_in() {
     let mut account = MockAccount::new();
-    account.expect_quick_login().returning(|_| Ok("\n".into()));
+    account.expect_quick_login().returning(|_| Ok(None));
     account
         .expect_quick_repo()
         .returning(|_, _| Err(Failed::Said("read".into())));
@@ -98,9 +98,7 @@ fn a_repo_that_cannot_be_read_is_named_with_why() {
 #[test]
 fn with_no_repos_github_com_is_checked() {
     let mut account = MockAccount::new();
-    account
-        .expect_quick_login()
-        .returning(|_| Ok(String::new()));
+    account.expect_quick_login().returning(|_| Ok(None));
 
     assert_eq!(
         problems("norepos", "[]", &account),

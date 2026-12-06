@@ -28,7 +28,7 @@ pub struct Timed {
 #[derive(Default)]
 pub struct Got {
     pub pictures: Vec<Picture>,
-    pub names: Vec<(String, String)>,
+    pub names: Vec<(prw_core::GitLogin, String)>,
     pub cut: Vec<(PrNumber, String)>,
 }
 
@@ -70,8 +70,11 @@ fn hide_old_notes(
         repo.name.clone(),
         PrNumber::new(node["number"].as_u64().unwrap_or(0)),
     );
+    let Some(me) = repo.me.as_ref() else {
+        return Vec::new();
+    };
     let mut refused = Vec::new();
-    for id in github::outdated(comments, &repo.me, merged) {
+    for id in github::outdated(comments, me.as_str(), merged) {
         if let Err(why) = writes.minimize(repo, &id).landed() {
             log::action(&format!("{key}: an old note was not hidden: {why}"));
             refused.push(why.to_string());
@@ -166,7 +169,8 @@ impl<'a> Repo<'a> {
                 let Some(pull) = got.pull(*number, node) else {
                     continue;
                 };
-                let (mut picture, who) = Node::of(repo.name.as_str(), &repo.me, &pull).picture();
+                let me = repo.me.as_ref().map_or("", prw_core::GitLogin::as_str);
+                let (mut picture, who) = Node::of(repo.name.as_str(), me, &pull).picture();
                 picture.main = batched.main().into();
                 if let Some(node) = node.filter(|_| picture.mine) {
                     picture.hide_refused = hide_old_notes(self.writes, repo, node, picture.merged);

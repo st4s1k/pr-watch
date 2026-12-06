@@ -13,7 +13,7 @@ fn repo() -> Repo {
         repo: "acme/orders".parse().unwrap(),
         name: "orders".parse().unwrap(),
         host: String::new(),
-        me: "me".into(),
+        me: "me".parse().ok(),
         folder: String::new(),
     }
 }
@@ -26,7 +26,7 @@ fn logged_in(login: &'static str) -> MockAccount {
     let mut account = MockAccount::new();
     account
         .expect_login()
-        .returning(move |_| Ok(login.to_string()));
+        .returning(move |_| Ok(login.parse().unwrap()));
     account
 }
 

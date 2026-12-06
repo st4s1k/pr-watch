@@ -14,7 +14,7 @@ fn repo() -> Repo {
         repo: "acme/shop".parse().unwrap(),
         name: "shop".parse().unwrap(),
         host: "github.com".into(),
-        me: "me".into(),
+        me: "me".parse().ok(),
         folder: String::new(),
     }
 }

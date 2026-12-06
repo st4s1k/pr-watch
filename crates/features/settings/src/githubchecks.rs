@@ -22,7 +22,7 @@ impl<'a> GithubChecks<'a> {
     fn login_asked(&self, host: &str) -> Result<String, Unread> {
         self.account
             .map_err(Unread::clone)
-            .and_then(|account| account.login(host))
+            .and_then(|account| account.login(host).map(|login| login.to_string()))
     }
 
     fn read_asked(&self, host: &str, repo: &str) -> Option<Unread> {

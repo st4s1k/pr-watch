@@ -218,18 +218,24 @@ fn an_immediate_retry_posts_the_stop_comment_and_dismisses_the_old_lock() {
     .unwrap();
     w.picture(&Picture {
         key: KEY.into(),
-        head: "h301".into(),
+        head: Some("0000301".parse().unwrap()),
         author: "ann".into(),
         mine: false,
         ..Picture::default()
     });
     w.running(ID);
     w.live(ID, Kind::Review, "working", NOW);
-    Claim::take(&mut w.conn, KEY, &Claim::new(ID, "h301", "ann", NOW), false).unwrap();
+    Claim::take(
+        &mut w.conn,
+        KEY,
+        &Claim::new(ID, "0000301", "ann", NOW),
+        false,
+    )
+    .unwrap();
     Lock {
         id: "old-lock".into(),
         session: ID.into(),
-        head: "h301".into(),
+        head: "0000301".into(),
         step: 3,
         began: NOW,
         at: NOW + 3600,
@@ -253,8 +259,8 @@ fn an_immediate_retry_posts_the_stop_comment_and_dismisses_the_old_lock() {
     reads.expect_facts().returning(|_, _| {
         Ok(Facts {
             open: true,
-            head: "h301".into(),
-            author: "ann".into(),
+            head: "0000301".parse().unwrap(),
+            author: "ann".parse().unwrap(),
             base: "main".into(),
             default_branch: "main".into(),
         })
@@ -285,7 +291,9 @@ fn an_immediate_retry_posts_the_stop_comment_and_dismisses_the_old_lock() {
     let ev_new = Arc::clone(&events);
     writes
         .expect_review()
-        .withf(|_, _, event, head, _, _| *event == ReviewEvent::RequestChanges && head == "h301")
+        .withf(|_, _, event, head, _, _| {
+            *event == ReviewEvent::RequestChanges && head.as_str() == "0000301"
+        })
         .times(1)
         .returning(move |_, _, _, _, _, _| {
             ev_new.lock().unwrap().push("put_new");

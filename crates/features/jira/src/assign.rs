@@ -1,6 +1,6 @@
 use prw_core::ticketboard::TicketBoard;
 use prw_core::wire::{refused, Failure, Reply};
-use prw_core::TicketKey;
+use prw_core::{AccountId, TicketKey};
 
 use crate::{failure, Match, Word};
 
@@ -18,13 +18,19 @@ impl Assign<'_> {
         Ok(format!("{} assignee: {name}\n", self.key))
     }
 
-    fn account(&self, board: &dyn TicketBoard) -> Result<(String, String), Failure> {
+    fn account(&self, board: &dyn TicketBoard) -> Result<(AccountId, String), Failure> {
         if self.who == "me" {
             let me = board.me().map_err(failure)?;
-            return Ok((me.account_id, me.display_name));
+            let id = me.account_id.ok_or_else(|| {
+                refused(format!(
+                    "{} not assigned: your Jira account id is unknown.",
+                    self.key
+                ))
+            })?;
+            return Ok((id, me.display_name));
         }
         if Match::is_account_id(self.who) {
-            return Ok((self.who.to_string(), self.who.to_string()));
+            return Ok((self.who.parse()?, self.who.to_string()));
         }
         Match::account_on(board, self.who)
             .map_err(|unnamed| refused(format!("{} not assigned: {unnamed}.", self.key)))

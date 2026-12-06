@@ -79,7 +79,7 @@ impl Mocks {
     pub fn signed_in(&mut self, login: &'static str) {
         self.account
             .expect_login()
-            .returning(move |_| Ok(login.to_string()));
+            .returning(move |_| Ok(login.parse().unwrap()));
     }
 
     pub fn rebases_and_lands(&mut self, since: Option<&'static str>, said: &'static str) {
@@ -99,9 +99,12 @@ impl Mocks {
             });
         self.signed_in("me");
         self.checked_out("0000111");
-        self.reads
-            .expect_commits()
-            .returning(|_, _| Ok(vec![("me".into(), "me@example.test".into())]));
+        self.reads.expect_commits().returning(|_, _| {
+            Ok(vec![prw_core::github::CommitAuthor {
+                login: "me".parse().ok(),
+                email: "me@example.test".into(),
+            }])
+        });
         self.git
             .expect_is_ancestor()
             .returning(|_, old, new| old == "aaaa166" && new == "0000111");
@@ -214,7 +217,7 @@ impl World {
         let mut repo = Settings::of(&self.state_dir)
             .repo(&"orders".parse().unwrap())
             .unwrap();
-        repo.me = "me".into();
+        repo.me = Some("me".parse().unwrap());
         repo
     }
 

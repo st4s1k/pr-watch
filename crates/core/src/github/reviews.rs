@@ -2,6 +2,7 @@ use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
 use crate::commitsha::CommitSha;
+use crate::gitlogin::GitLogin;
 use crate::GithubError as Error;
 
 #[derive(Debug, PartialEq, Eq, Deserialize)]
@@ -9,7 +10,7 @@ pub struct Facts {
     #[serde(rename = "state", deserialize_with = "Facts::open")]
     pub open: bool,
     pub head: CommitSha,
-    pub author: String,
+    pub author: GitLogin,
     pub base: String,
     pub default_branch: String,
 }
@@ -44,8 +45,8 @@ pub struct Inline {
 }
 
 pub struct MergedReview {
-    pub author: String,
-    pub reviewers: Vec<String>,
+    pub author: Option<GitLogin>,
+    pub reviewers: Vec<GitLogin>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -108,7 +109,7 @@ impl Standing {
 
 #[derive(Deserialize)]
 pub(super) struct Login {
-    pub(super) login: String,
+    pub(super) login: GitLogin,
 }
 
 #[derive(Deserialize)]
@@ -128,7 +129,7 @@ impl Review {
         })
     }
 
-    pub(super) fn approved_at(reviews: &[Review], me: &str, head: &CommitSha) -> bool {
+    pub(super) fn approved_at(reviews: &[Review], me: &GitLogin, head: &CommitSha) -> bool {
         let mine = reviews.iter().rev().find(|one| {
             one.user
                 .as_ref()

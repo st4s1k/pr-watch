@@ -2,12 +2,13 @@ use serde::Deserialize;
 
 use super::page::Page;
 use super::reviews::Login;
+use crate::gitlogin::GitLogin;
 use crate::GithubError as Error;
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Thread {
     pub id: String,
-    pub resolved_by: Option<String>,
+    pub resolved_by: Option<GitLogin>,
     pub outdated: bool,
     pub place: String,
     pub link: String,
@@ -131,11 +132,16 @@ impl Answer {
 
 impl Node {
     fn thread(self) -> Result<Thread, serde_json::Error> {
-        let name = |login: Option<Login>| login.map_or_else(|| "someone".into(), |one| one.login);
+        let name = |login: Option<Login>| {
+            login.map_or_else(|| "someone".into(), |one| one.login.to_string())
+        };
         let comments = self.comments.whole(50)?;
         Ok(Thread {
             id: self.id,
-            resolved_by: self.is_resolved.then(|| name(self.resolved_by)),
+            resolved_by: self.is_resolved.then(|| {
+                self.resolved_by
+                    .map_or_else(GitLogin::someone, |one| one.login)
+            }),
             outdated: self.is_outdated,
             place: format!("{}:{}", self.path, self.line.unwrap_or(0)),
             link: comments

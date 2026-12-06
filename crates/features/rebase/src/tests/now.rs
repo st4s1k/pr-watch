@@ -263,10 +263,12 @@ fn a_rebase_stopped_in_the_folder_is_run_again_by_the_press_never_read_as_unsave
         _ => "0000111".parse().ok(),
     });
     mocks.signed_in("me");
-    mocks
-        .reads
-        .expect_commits()
-        .returning(|_, _| Ok(vec![("me".into(), "me@example.test".into())]));
+    mocks.reads.expect_commits().returning(|_, _| {
+        Ok(vec![prw_core::github::CommitAuthor {
+            login: "me".parse().ok(),
+            email: "me@example.test".into(),
+        }])
+    });
     mocks
         .git
         .expect_is_ancestor()

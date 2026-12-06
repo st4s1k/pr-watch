@@ -113,7 +113,12 @@ impl<'a> TicketPrint<'a> {
 
     fn board_for(&self) -> Option<(&'a dyn TicketBoard, String)> {
         let board = self.board?;
-        let me = board.me().ok().map(|me| me.account_id).unwrap_or_default();
+        let me = board
+            .me()
+            .ok()
+            .and_then(|me| me.account_id)
+            .map(|id| id.to_string())
+            .unwrap_or_default();
         Some((board, me))
     }
 

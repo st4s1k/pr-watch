@@ -6,7 +6,7 @@ use crate::commitsha::{BadCommitSha, CommitSha};
 use crate::git::{Failed, Files, Git};
 use crate::GitError;
 
-fn parse_sha(text: String) -> Result<CommitSha, Failed> {
+fn parse_sha(text: &str) -> Result<CommitSha, Failed> {
     text.parse()
         .map_err(|why: BadCommitSha| Failed::Said(why.to_string()))
 }
@@ -163,7 +163,8 @@ impl GitCli {
 
 impl Git for GitCli {
     fn head(&self, dir: &Path) -> Result<CommitSha, Failed> {
-        self.run(dir, &["rev-parse", "HEAD"]).and_then(parse_sha)
+        self.run(dir, &["rev-parse", "HEAD"])
+            .and_then(|sha| parse_sha(&sha))
     }
 
     fn resolve(&self, dir: &Path, name: &str) -> Option<CommitSha> {
@@ -185,7 +186,8 @@ impl Git for GitCli {
     }
 
     fn merge_base(&self, dir: &Path, one: &str, two: &str) -> Result<CommitSha, Failed> {
-        self.run(dir, &["merge-base", one, two]).and_then(parse_sha)
+        self.run(dir, &["merge-base", one, two])
+            .and_then(|sha| parse_sha(&sha))
     }
 
     fn staged(&self, dir: &Path) -> bool {
@@ -513,11 +515,7 @@ impl Git for GitCli {
     fn remote_head(&self, dir: &Path, branch: &str) -> Result<Option<CommitSha>, Failed> {
         let remote = format!("refs/heads/{branch}");
         let listed = self.run(dir, &["ls-remote", "origin", &remote])?;
-        listed
-            .split_whitespace()
-            .next()
-            .map(|sha| parse_sha(sha.to_string()))
-            .transpose()
+        listed.split_whitespace().next().map(parse_sha).transpose()
     }
 
     fn fetch(&self, dir: &Path, refs: &[String]) -> Result<(), Failed> {
@@ -900,7 +898,7 @@ impl Git for GitCli {
 
     fn short_sha(&self, dir: &Path, rev: &str) -> Result<CommitSha, Failed> {
         self.run(dir, &["rev-parse", "--short", rev])
-            .and_then(parse_sha)
+            .and_then(|sha| parse_sha(&sha))
     }
 
     fn reset_hard_to(&self, dir: &Path, rev: &str) -> Result<(), Failed> {

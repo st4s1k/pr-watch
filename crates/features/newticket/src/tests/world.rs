@@ -254,7 +254,7 @@ pub(crate) fn screen_board() -> MockTicketBoard {
     board.expect_check_login().returning(|| Ok(()));
     board.expect_me().returning(|| {
         Ok(Person {
-            account_id: "me-id".into(),
+            account_id: "me-id".parse().ok(),
             display_name: "Me".into(),
             ..Person::default()
         })

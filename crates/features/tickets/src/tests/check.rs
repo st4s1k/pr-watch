@@ -68,7 +68,7 @@ fn a_search_answered_with_no_list_of_issues_is_a_failed_read_not_an_empty_one() 
     board.expect_all_statuses().returning(|| Ok(Vec::new()));
     board.expect_me().returning(|| {
         Ok(Person {
-            account_id: "me".into(),
+            account_id: "me".parse().ok(),
             display_name: "Me".into(),
             ..Person::default()
         })
@@ -146,7 +146,7 @@ fn opened_skips_a_young_read_and_read_now_reads_at_once_keeping_list_on_failure(
         .returning(|| Ok(Vec::new()));
     fresh_board.expect_me().returning(|| {
         Ok(Person {
-            account_id: "me".into(),
+            account_id: "me".parse().ok(),
             display_name: "Me".into(),
             ..Person::default()
         })
@@ -164,7 +164,7 @@ fn opened_skips_a_young_read_and_read_now_reads_at_once_keeping_list_on_failure(
                     subtask: false,
                 },
                 assignee: Some(Person {
-                    account_id: "me".into(),
+                    account_id: "me".parse().ok(),
                     display_name: "Me".into(),
                     ..Person::default()
                 }),

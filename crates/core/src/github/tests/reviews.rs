@@ -28,9 +28,10 @@ fn reviews() -> Whole {
 }
 
 fn approved(text: &str) -> Option<bool> {
+    let me = "me".parse().unwrap();
     Review::read(text)
         .ok()
-        .map(|reviews| Review::approved_at(&reviews, "me", &"abcdef0".parse().unwrap()))
+        .map(|reviews| Review::approved_at(&reviews, &me, &"abcdef0".parse().unwrap()))
 }
 
 proptest! {

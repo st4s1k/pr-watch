@@ -67,10 +67,14 @@ impl Branches for FakeBranches {
         _: &Repo,
         _: &str,
         _: &str,
-    ) -> Result<Option<(PrNumber, String)>, GithubError> {
+    ) -> Result<Option<(PrNumber, prw_core::CommitSha)>, GithubError> {
         Ok(None)
     }
-    fn merged_into(&self, _: &Repo, _: &str) -> Result<Vec<(PrNumber, String)>, GithubError> {
+    fn merged_into(
+        &self,
+        _: &Repo,
+        _: &str,
+    ) -> Result<Vec<(PrNumber, prw_core::CommitSha)>, GithubError> {
         Ok(Vec::new())
     }
     fn code_holds(&self, _: &Repo, _: &str) -> Result<bool, GithubError> {
@@ -79,16 +83,16 @@ impl Branches for FakeBranches {
     fn clone_repo(&self, _: &Repo, _: &str) -> Result<(), Failed> {
         Ok(())
     }
-    fn release_list(&self, _: &str, _: &str) -> Result<String, GithubError> {
+    fn release_list(&self, _: &str, _: &prw_core::RepoSlug) -> Result<String, GithubError> {
         Ok(self.releases.clone())
     }
-    fn latest_release(&self, _: &str, _: &str) -> Result<String, GithubError> {
+    fn latest_release(&self, _: &str, _: &prw_core::RepoSlug) -> Result<String, GithubError> {
         Err(GithubError::NoGh)
     }
     fn release_list_since(
         &self,
         _: &str,
-        _: &str,
+        _: &prw_core::RepoSlug,
         _: Option<String>,
     ) -> Result<(Option<String>, String), GithubError> {
         Ok((None, self.releases.clone()))
@@ -96,7 +100,7 @@ impl Branches for FakeBranches {
     fn file_since(
         &self,
         _: &str,
-        _: &str,
+        _: &prw_core::RepoSlug,
         _: &str,
         _: Option<String>,
     ) -> Result<(Option<String>, String), GithubError> {
@@ -105,7 +109,7 @@ impl Branches for FakeBranches {
     fn download(
         &self,
         _: &str,
-        _: &str,
+        _: &prw_core::RepoSlug,
         _: &str,
         name: &str,
         folder: &Path,

@@ -19,7 +19,7 @@ fn knows(found: &[(&'static str, Vec<Person>)]) -> MockTicketBoard {
 
 fn person(id: &str, name: &str) -> Person {
     Person {
-        account_id: id.into(),
+        account_id: id.parse().ok(),
         display_name: name.into(),
         active: true,
         ..Person::default()
@@ -110,7 +110,7 @@ fn two_names_in_one_line_both_go_out_and_a_closed_account_or_a_link_is_no_name()
             "Bo",
             vec![
                 Person {
-                    account_id: "b-0".into(),
+                    account_id: "b-0".parse().ok(),
                     display_name: "Bo".into(),
                     active: false,
                     ..Person::default()

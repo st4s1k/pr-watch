@@ -38,7 +38,7 @@ pub trait Provider: Send + Sync {
     fn trust(&self, folder: &Path) -> Result<(), EnvError>;
     fn new_session_id(&self) -> Result<Option<ConversationId>, EnvError>;
     fn command<'a>(&self, run: &'a RunCommand<'a>) -> Vec<String>;
-    fn deliver_message(&self, conversation_id: Option<&ConversationId>, text: &str) -> bool;
+    fn deliver_message(&self, conversation_id: Option<ConversationId>, text: &str) -> bool;
     fn message(&self, dir: &Path, prompt: &str, name: &str) -> Result<String, Failed>;
     fn turn<'a>(&self, turn: &'a Turn<'a>) -> Result<String, TurnError>;
 
@@ -54,13 +54,9 @@ pub trait Provider: Send + Sync {
         kind: OwnPath,
         resolved: &Path,
         cwd: &Path,
-        session: Option<&ConversationId>,
+        session: Option<ConversationId>,
     ) -> bool;
-    fn scratchpad_folder(
-        &self,
-        cwd: &Path,
-        session: Option<&ConversationId>,
-    ) -> Option<PathBuf>;
+    fn scratchpad_folder(&self, cwd: &Path, session: Option<ConversationId>) -> Option<PathBuf>;
 
     fn conversation_log(&self, folder: &Path, id: &ConversationId) -> Option<PathBuf>;
     fn parse_log(&self, text: &str) -> Vec<LogEntry>;

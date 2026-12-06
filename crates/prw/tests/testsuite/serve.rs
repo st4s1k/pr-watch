@@ -70,7 +70,7 @@ fn prw_serve_answers_with_its_token_and_keeps_its_port() {
 
     let event = third.heard_after(false, "", || {
         let body =
-            json!({"pictures": [{"key": "orders#1", "mine": true, "head": "h", "base": "main"}]});
+            json!({"pictures": [{"key": "orders#1", "mine": true, "head": "a000001", "base": "main"}]});
         let run = s.prw_with(&[], &body.to_string(), &["state", "pictures", "--json"]);
         assert_eq!(run.code, 0, "{}", run.err);
     });
@@ -165,7 +165,7 @@ const T0: &str = "2026-11-02T10:00:00Z";
 fn node(number: u32, author: &str, title: &str, extra: &Value) -> Value {
     let mut node = json!({
         "number": number, "title": title, "headRefName": format!("feature/x-{number}"), "baseRefName": "main",
-        "headRefOid": format!("h{number}"), "isDraft": false, "merged": false, "closed": false,
+        "headRefOid": format!("a{number:06}"), "isDraft": false, "merged": false, "closed": false,
         "mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN", "additions": 10, "deletions": 2,
         "author": {"login": author, "name": format!("Name of {author}")},
         "reviewRequests": {"nodes": []}, "reviews": {"nodes": []}, "reviewThreads": {"nodes": []},
@@ -189,7 +189,7 @@ fn world(s: &Sandbox) {
         json!({"id": id, "isResolved": false, "isOutdated": false, "path": "src/a.rs", "line": 7,
         "comments": {"nodes": [{"author": {"login": by, "name": format!("Name of {by}")}, "body": "Why?", "url": format!("https://x/{id}"), "createdAt": "2026-10-30T09:00:00Z"}]}})
     };
-    let review = json!({"nodes": [{"author": {"login": "me"}, "state": "COMMENTED", "commit": {"oid": "h167"}}]});
+    let review = json!({"nodes": [{"author": {"login": "me"}, "state": "COMMENTED", "commit": {"oid": "a000167"}}]});
     let orders = world_for(&[
         (
             167,
@@ -1058,7 +1058,7 @@ mod status_header {
     #[test]
     fn auto_rebase_running_lists_each_pr_whose_conflict_session_lives() {
         let w = World::new(CONFIG);
-        let one = json!({"key": "orders#172", "mine": true, "head": "h1", "base": "main", "branch": "feature/PRJ-1791",
+        let one = json!({"key": "orders#172", "mine": true, "head": "a000001", "base": "main", "branch": "feature/PRJ-1791",
         "title": "Fix the name", "author": "me", "conflicts": true});
         let run = w.run(
             &[],
@@ -1327,7 +1327,7 @@ mod status_reviews {
                 "orders",
                 "201",
                 "--head",
-                "h201",
+                "a000201",
                 "--verdict",
                 "comment",
                 "--note",
@@ -1376,7 +1376,7 @@ mod status_reviews {
         )];
         let claimed = w.run(&session, "", &["review", "start-pass", "orders", "201"]);
         assert_eq!(claimed.code, 0, "{}", claimed.err);
-        let lock = json!({"author": {"login": "me"}, "state": "CHANGES_REQUESTED", "commit": {"oid": "h201"},
+        let lock = json!({"author": {"login": "me"}, "state": "CHANGES_REQUESTED", "commit": {"oid": "a000201"},
             "body": "**Reviewing** · step 2 of 6 · Ticket"});
         github_with(&w, &json!({"reviews": {"nodes": [lock]}}));
         check(&w, T1_5);
@@ -1400,7 +1400,7 @@ mod status_reviews {
                 "orders",
                 "201",
                 "--head",
-                "h201",
+                "a000201",
                 "--verdict",
                 "comment",
                 "--note",
@@ -1611,7 +1611,7 @@ mod status_runs {
                 "orders",
                 "201",
                 "--head",
-                "h201",
+                "a000201",
                 "--verdict",
                 "comment",
                 "--note",
@@ -1624,12 +1624,15 @@ mod status_runs {
         let at = "2026-11-02T10:05:30Z";
         assert_eq!(
             list["runs"],
-            json!([{"at": at, "head": "h201", "outcome": "2 findings", "tone": "amber", "findings": 2, "kind": "full"}])
+            json!([{"at": at, "head": "a000201", "outcome": "2 findings", "tone": "amber", "findings": 2, "kind": "full"}])
         );
 
         let did = get(&server, "/api/did?repo=orders&pr=201");
         let label = did["runs"][0]["label"].as_str().unwrap();
-        assert!(label.ends_with(" \u{b7} h201 \u{b7} 2 findings"), "{did}");
+        assert!(
+            label.ends_with(" \u{b7} a000201 \u{b7} 2 findings"),
+            "{did}"
+        );
         assert_eq!(
             (did["runs"][0]["tone"].as_str(), did["pick"].as_str()),
             (Some("amber"), Some(at)),
@@ -1664,7 +1667,7 @@ mod status_runs {
                 run["endedAt"].as_str(),
                 run["head"].as_str()
             ),
-            (Some(T1), Some(at), Some("h201"))
+            (Some(T1), Some(at), Some("a000201"))
         );
         let counts: Vec<(String, Value)> = run["steps"]
             .as_array()
@@ -1767,7 +1770,7 @@ mod status_runs {
                 reviewed["endedAt"].as_str(),
                 reviewed["head"].as_str()
             ),
-            (Some(T1), Some(at), Some("h201"))
+            (Some(T1), Some(at), Some("a000201"))
         );
         server.stop();
     }
@@ -1801,7 +1804,7 @@ mod status_runs {
         reads(&list, "runs");
         assert_eq!(
             list["runs"],
-            json!([{"at": "2026-11-02T10:03:00Z", "head": "h201", "outcome": "stopped", "tone": "red", "findings": 0, "kind": "full"}])
+            json!([{"at": "2026-11-02T10:03:00Z", "head": "a000201", "outcome": "stopped", "tone": "red", "findings": 0, "kind": "full"}])
         );
         let run = get(
             &server,
@@ -1879,7 +1882,7 @@ mod status_sessions {
     }
 
     fn picture(w: &World, number: u32, mine: bool) {
-        let one = json!({"key": format!("orders#{number}"), "mine": mine, "head": "h1", "base": "main",
+        let one = json!({"key": format!("orders#{number}"), "mine": mine, "head": "a000001", "base": "main",
         "title": "Fix the name", "author": if mine { "me" } else { "ann" }});
         let run = w.run(
             &[],
@@ -2092,7 +2095,7 @@ mod status_sessions {
     }
 
     fn conflicting(w: &World, number: u32, branch: &str, base: &str, conflicts: bool) {
-        let one = json!({"key": format!("orders#{number}"), "mine": true, "head": "h1", "base": base, "branch": branch,
+        let one = json!({"key": format!("orders#{number}"), "mine": true, "head": "a000001", "base": base, "branch": branch,
         "title": "Fix the name", "author": "me", "conflicts": conflicts, "behind_main": !conflicts});
         let run = w.run(
             &[],
@@ -2249,7 +2252,7 @@ mod status_threads {
     }
 
     fn mine_at(state: &str) -> Value {
-        json!({"author": {"login": "me"}, "state": state, "commit": {"oid": "h301"}})
+        json!({"author": {"login": "me"}, "state": state, "commit": {"oid": "a000301"}})
     }
 
     fn github(w: &World, reviews: &[Value]) {
@@ -2267,7 +2270,7 @@ mod status_threads {
             answer(&["api", "user"], &[], "me\n"),
             answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "301\n"),
             answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
-            answer(&["api", "repos/acme/orders/pulls/301"], &[], &json!({"state": "open", "head": "h301", "author": "ann", "base": "main", "default_branch": "main"}).to_string()),
+            answer(&["api", "repos/acme/orders/pulls/301"], &[], &json!({"state": "open", "head": "a000301", "author": "ann", "base": "main", "default_branch": "main"}).to_string()),
             answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n"),
             answer(&["api", REVIEWS], &["event=APPROVE"], "9003\n"),
             answer(&["api", &format!("{REVIEWS}/9001")], &[], "{}"),
@@ -2299,7 +2302,7 @@ mod status_threads {
             .api(
                 "POST",
                 "/api/approve",
-                &json!({"repo": "orders", "pr": 301, "head": "h301"}),
+                &json!({"repo": "orders", "pr": 301, "head": "a000301"}),
             )
             .json()
     }
@@ -2326,7 +2329,7 @@ mod status_threads {
                 "orders",
                 "301",
                 "--head",
-                "h301",
+                "a000301",
                 "--verdict",
                 "none",
             ],
@@ -2341,7 +2344,7 @@ mod status_threads {
         let state = status(&server);
         reads(&state, "status");
         let card = pr(&state, 301);
-        assert_eq!(card["approvalDropped"], "h301", "{card}");
+        assert_eq!(card["approvalDropped"], "a000301", "{card}");
 
         assert_eq!(approvals(&w), 0);
         assert_eq!(approve(&server)["ok"], true);
@@ -2382,7 +2385,7 @@ mod status_threads {
                 "orders",
                 "301",
                 "--head",
-                "h301",
+                "a000301",
                 "--verdict",
                 "request",
             ],

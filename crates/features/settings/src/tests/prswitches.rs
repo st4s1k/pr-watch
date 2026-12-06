@@ -34,7 +34,9 @@ fn viewed(seen: Value) -> MockPrReads {
 
 fn signed_in() -> MockAccount {
     let mut account = MockAccount::new();
-    account.expect_login().returning(|_| Ok("me".into()));
+    account
+        .expect_login()
+        .returning(|_| Ok("me".parse().unwrap()));
     account
 }
 
@@ -138,8 +140,8 @@ fn pr_switches_without_me_in_config_uses_gh_login() {
     account
         .expect_login()
         .withf(|host| host == "github.com")
-        .returning(|_| Ok("me".into()));
-    let pr = PrKey::new("orders", prw_core::PrNumber::new(167));
+        .returning(|_| Ok("me".parse().unwrap()));
+    let pr = PrKey::new("orders".parse().unwrap(), prw_core::PrNumber::new(167));
     let shown = PrSwitches::of(&state_dir, &pr, Ok(&reads))
         .with_account(Some(&account))
         .read()

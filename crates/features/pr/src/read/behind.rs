@@ -141,7 +141,7 @@ fn whole<T>(key: &str, what: &str, read: Result<T, serde_json::Error>) -> Option
         .ok()
 }
 
-fn some_sha(sha: String) -> Result<prw_core::CommitSha, serde_json::Error> {
+fn some_sha(sha: &str) -> Result<prw_core::CommitSha, serde_json::Error> {
     sha.parse().map_err(serde::de::Error::custom)
 }
 
@@ -151,7 +151,7 @@ struct Tip {
 }
 
 fn tip_of(out: &str) -> Result<prw_core::CommitSha, serde_json::Error> {
-    some_sha(serde_json::from_str::<Tip>(out)?.sha)
+    some_sha(&serde_json::from_str::<Tip>(out)?.sha)
 }
 
 #[derive(Deserialize)]
@@ -162,7 +162,7 @@ struct Compared {
 
 fn compared(out: &str) -> Result<(u32, prw_core::CommitSha), serde_json::Error> {
     let read: Compared = serde_json::from_str(out)?;
-    Ok((read.behind, some_sha(read.base)?.short()))
+    Ok((read.behind, some_sha(&read.base)?.short()))
 }
 
 #[cfg(test)]

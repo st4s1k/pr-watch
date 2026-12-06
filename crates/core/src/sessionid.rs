@@ -18,6 +18,7 @@ impl SessionId {
         &self.0
     }
 
+    #[must_use]
     pub fn suffixed(&self, round: u32) -> SessionId {
         SessionId(format!("{}-{round}", self.0))
     }

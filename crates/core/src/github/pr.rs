@@ -3,11 +3,12 @@ use serde_json::{json, Value};
 use super::reviews::{Review, ALREADY, NODES};
 use super::threads::THREADS;
 use super::{
-    Edit, Facts, GhCli, Inline, MergeMethod, PrState, ReviewEvent, Standing, Thread, Why, Wrote,
-    REPLY,
+    CommitAuthor, Edit, Facts, GhCli, Inline, MergeMethod, PrState, ReviewEvent, Standing, Thread,
+    Why, Wrote, REPLY,
 };
 use crate::commitsha::CommitSha;
 use crate::footer::Footer;
+use crate::gitlogin::GitLogin;
 use crate::prkey::PrNumber;
 use crate::prwrites::PrWrites;
 use crate::settings::Repo;
@@ -49,7 +50,7 @@ impl GithubPr<'_> {
         )
     }
 
-    pub(super) fn commits(&self) -> Result<Vec<(String, String)>, Error> {
+    pub(super) fn commits(&self) -> Result<Vec<CommitAuthor>, Error> {
         let path = format!(
             "repos/{}/pulls/{}/commits?per_page=100",
             self.repo.repo, self.number
@@ -59,22 +60,18 @@ impl GithubPr<'_> {
                 step: "the commit list is not read",
                 why,
             })?;
-        let text = |commit: &Value, at: &[&str]| {
-            at.iter()
-                .fold(commit, |here, name| &here[*name])
-                .as_str()
-                .unwrap_or_default()
-                .to_string()
-        };
         Ok(listed
             .as_array()
             .into_iter()
             .flatten()
-            .map(|commit| {
-                (
-                    text(commit, &["author", "login"]),
-                    text(commit, &["commit", "author", "email"]),
-                )
+            .map(|commit| CommitAuthor {
+                login: commit["author"]["login"]
+                    .as_str()
+                    .and_then(|raw| raw.parse().ok()),
+                email: commit["commit"]["author"]["email"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_string(),
             })
             .collect())
     }
@@ -124,6 +121,9 @@ impl GithubPr<'_> {
     }
 
     fn said_already(&self, body: &str) -> bool {
+        let Some(me) = self.repo.me.as_ref() else {
+            return false;
+        };
         let found = self.nodes().unwrap_or(Value::Null);
         found["comments"]["nodes"]
             .as_array()
@@ -132,7 +132,8 @@ impl GithubPr<'_> {
             .any(|one| {
                 one["author"]["login"]
                     .as_str()
-                    .is_some_and(|login| login.eq_ignore_ascii_case(&self.repo.me))
+                    .and_then(|raw| raw.parse::<GitLogin>().ok())
+                    .is_some_and(|login| login.eq_ignore_ascii_case(me))
                     && one["body"]
                         .as_str()
                         .is_some_and(|text| text.trim() == body.trim())
@@ -155,12 +156,18 @@ impl GithubPr<'_> {
     }
 
     fn approved_at(&self, head: &CommitSha) -> bool {
+        let Some(me) = self.repo.me.as_ref() else {
+            return false;
+        };
         self.reviews_out()
             .and_then(|out| Review::read(&out))
-            .is_ok_and(|reviews| Review::approved_at(&reviews, &self.repo.me, head))
+            .is_ok_and(|reviews| Review::approved_at(&reviews, me, head))
     }
 
     pub(super) fn fold_notes_after_merge(&self) -> Result<(), Error> {
+        let Some(me) = self.repo.me.as_ref() else {
+            return Ok(());
+        };
         let out = self.github.graphql(self.repo, COMMENTS, self.number)?;
         let data: Value = serde_json::from_str(&out).map_err(|why| Error::Garbled {
             what: "GitHub's comments".into(),
@@ -169,12 +176,15 @@ impl GithubPr<'_> {
         let nodes = data["data"]["repository"]["pullRequest"]["comments"]["nodes"].as_array();
         self.fold(outdated(
             nodes.map_or(&[], Vec::as_slice),
-            &self.repo.me,
+            me.as_str(),
             true,
         ))
     }
 
     pub(super) fn fold_old_reviews(&self, lock: &str) -> Result<(), Error> {
+        let Some(me) = self.repo.me.as_ref() else {
+            return Ok(());
+        };
         let out = self.github.graphql(self.repo, REVIEWS, self.number)?;
         let data: Value = serde_json::from_str(&out).map_err(|why| Error::Garbled {
             what: "GitHub's reviews".into(),
@@ -183,7 +193,7 @@ impl GithubPr<'_> {
         let nodes = data["data"]["repository"]["pullRequest"]["reviews"]["nodes"].as_array();
         self.fold(old_reviews(
             nodes.map_or(&[], Vec::as_slice),
-            &self.repo.me,
+            me.as_str(),
             lock,
         ))
     }
@@ -233,7 +243,7 @@ impl GithubPr<'_> {
         )
     }
 
-    pub(super) fn request_reviewers(&self, logins: &[String]) -> Wrote {
+    pub(super) fn request_reviewers(&self, logins: &[GitLogin]) -> Wrote {
         if self
             .requests_now()
             .is_some_and(|now| needless(&now, logins))
@@ -243,15 +253,15 @@ impl GithubPr<'_> {
         self.post_reviewers(logins)
     }
 
-    pub(super) fn remove_reviewers(&self, logins: &[String]) -> Wrote {
+    pub(super) fn remove_reviewers(&self, logins: &[GitLogin]) -> Wrote {
         self.reviewers("DELETE", logins)
     }
 
-    fn post_reviewers(&self, logins: &[String]) -> Wrote {
+    fn post_reviewers(&self, logins: &[GitLogin]) -> Wrote {
         self.reviewers("POST", logins)
     }
 
-    fn reviewers(&self, method: &str, logins: &[String]) -> Wrote {
+    fn reviewers(&self, method: &str, logins: &[GitLogin]) -> Wrote {
         let path = format!(
             "repos/{}/pulls/{}/requested_reviewers",
             self.repo.repo, self.number
@@ -466,16 +476,18 @@ fn refused(why: &str) -> Wrote {
     Wrote::Refused(Why(why.into()))
 }
 
-fn needless(now: &Value, logins: &[String]) -> bool {
+fn needless(now: &Value, logins: &[GitLogin]) -> bool {
     let asked: Vec<&str> = now["reviewRequests"]
         .as_array()
         .into_iter()
         .flatten()
         .filter_map(|one| one["login"].as_str())
         .collect();
-    let all_asked = logins
-        .iter()
-        .all(|login| asked.iter().any(|one| one.eq_ignore_ascii_case(login)));
+    let all_asked = logins.iter().all(|login| {
+        asked
+            .iter()
+            .any(|one| one.eq_ignore_ascii_case(login.as_str()))
+    });
     matches!(
         PrState::parse(now),
         PrState::Merged { .. } | PrState::Closed

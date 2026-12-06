@@ -13,7 +13,7 @@ fn orders() -> Repo {
         repo: "acme/orders".parse().unwrap(),
         name: "orders".parse().unwrap(),
         host: String::new(),
-        me: "me".into(),
+        me: "me".parse().ok(),
         folder: String::new(),
     }
 }
@@ -90,7 +90,7 @@ fn a_conflict_prints_both_sides_and_the_hunks_of_each_file_and_keeps_the_files()
             Ok("<<<<<<< main\nmain's line\n=======\nthe PR's line\n>>>>>>> pr\n".into())
         });
     let out = start(&mut w, &git).unwrap();
-    assert!(out.starts_with("PR 301 of acme/orders: head a301aaaaaaaa, main m0m0m0m0m0m0, the PR's base on main b0b0b0b0b0b0.\nIn conflict: a.txt.\n"), "{out}");
+    assert!(out.starts_with("PR 301 of acme/orders: head a301aaaaaaaa, main a0a0a0a0a0a0, the PR's base on main b0b0b0b0b0b0.\nIn conflict: a.txt.\n"), "{out}");
     assert!(
         out.contains(
             "=== a.txt\n--- the PR's change (git diff b0b0b0b..a301aaa)\n+the PR's line\n"

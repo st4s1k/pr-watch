@@ -52,7 +52,7 @@ fn board(assignee: &str, labels: &[&str], found: Vec<Ticket>) -> (MockTicketBoar
         });
     board.expect_me().returning(|| {
         Ok(Person {
-            account_id: "me-1".into(),
+            account_id: "me-1".parse().ok(),
             active: true,
             ..Person::default()
         })

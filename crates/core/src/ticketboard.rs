@@ -4,6 +4,7 @@ use std::sync::Mutex;
 
 use serde_json::Value;
 
+use crate::accountid::AccountId;
 use crate::jira::metadata::{
     BoardLogin, FieldSpec, HistoryEntry, IssueTypeSpec, LinkTypeSpec, StatusSpec, Transition,
 };
@@ -133,7 +134,7 @@ pub trait TicketBoard: Send + Sync {
     fn set_parent(&self, key: &TicketKey, parent_key: &TicketKey) -> Result<(), Fail>;
     fn set_description(&self, key: &TicketKey, description: &Value) -> Result<(), Fail>;
     fn edit_ticket(&self, key: &TicketKey, fields: &Value) -> Result<(), Fail>;
-    fn assign_ticket(&self, key: &TicketKey, account_id: &str) -> Result<(), Fail>;
+    fn assign_ticket(&self, key: &TicketKey, account_id: &AccountId) -> Result<(), Fail>;
     fn link_tickets(
         &self,
         link_type: &str,

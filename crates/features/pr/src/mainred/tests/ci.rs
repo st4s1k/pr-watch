@@ -46,7 +46,7 @@ mod read {
             repo: "acme/orders".parse().unwrap(),
             name: "orders".parse().unwrap(),
             host: String::new(),
-            me: String::new(),
+            me: None,
             folder: String::new(),
         }
     }

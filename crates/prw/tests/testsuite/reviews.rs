@@ -287,7 +287,7 @@ mod news {
     }
 
     fn end_pass(w: &World, now: &str) {
-        end_pass_at(w, now, "h201");
+        end_pass_at(w, now, "a000201");
     }
 
     fn end_pass_at(w: &World, now: &str, head: &str) {
@@ -361,7 +361,7 @@ mod news {
         let approval = json!({"reviews": {"nodes": [{"id": "r1", "state": "APPROVED", "body": "",
             "submittedAt": "2026-11-02T10:03:00Z", "createdAt": "2026-11-02T10:03:00Z",
             "url": "https://github.com/acme/orders/pull/201#pullrequestreview-1",
-            "author": {"login": "bo"}, "commit": {"oid": "h201"}}]}});
+            "author": {"login": "bo"}, "commit": {"oid": "a000201"}}]}});
         world(&w, &approval);
         check(&w, T1_5);
         assert_eq!(state(&w), "waits_for_github");
@@ -394,7 +394,7 @@ mod news {
         assert_eq!(state(&w), "in_review", "a pass for what came since");
         let words = prompt(&w, "rev", 1);
         assert!(
-            words.contains("It is for what came since your review of h201: ann"),
+            words.contains("It is for what came since your review of a000201: ann"),
             "{words}"
         );
         run_pass(&w, T1_5);
@@ -421,7 +421,7 @@ mod news {
         news_queued(&w, &said("2026-11-02T10:03:00Z"));
         let out = start_pass(&w, T1_5);
         assert!(
-            out.contains("since: h201 reviewed at 2026-11-02T10:00:00Z\n"),
+            out.contains("since: a000201 reviewed at 2026-11-02T10:00:00Z\n"),
             "{out}"
         );
         assert!(
@@ -1062,7 +1062,7 @@ mod reviews_ended_head_reviewed {
                 "orders",
                 "201",
                 "--head",
-                "h201",
+                "a000201",
                 "--verdict",
                 "comment",
             ],
@@ -1084,7 +1084,7 @@ mod reviews_ended_head_reviewed {
             &w.s,
             &[(
                 201,
-                node(201, "ann", "Fix a thing", &json!({"headRefOid": "hnew"})),
+                node(201, "ann", "Fix a thing", &json!({"headRefOid": "b000201"})),
             )],
         );
         check(&w, T1);
@@ -1110,13 +1110,13 @@ mod reviews_ended_head_reviewed {
                 "orders",
                 "201",
                 "--head",
-                "hpushed",
+                "c000201",
                 "--verdict",
                 "comment",
             ],
         );
         assert_ne!(end.code, 0, "{}", end.out);
-        assert!(end.err.contains("read h201, not hpushed"), "{}", end.err);
+        assert!(end.err.contains("read a000201, not c000201"), "{}", end.err);
         as_session(
             &w,
             &["review", "limit", "orders", "201", "checked nothing more"],
@@ -1129,7 +1129,7 @@ mod reviews_ended_head_reviewed {
                 "orders",
                 "201",
                 "--head",
-                "h201",
+                "a000201",
                 "--verdict",
                 "comment",
             ],
@@ -1201,7 +1201,7 @@ mod reviews_first_look {
     fn a_repos_first_look_starts_no_review_until_the_next_push() {
         let w = World::new(CONFIG);
         w.s.first_look();
-        github(&w, "h201");
+        github(&w, "a000201");
 
         check(&w, T1);
         assert_eq!(reviews(&w), 0);
@@ -1214,7 +1214,7 @@ mod reviews_first_look {
         check(&w, T1_5);
         assert_eq!(reviews(&w), 0);
 
-        github(&w, "h201b");
+        github(&w, "b000201");
         check(&w, "2026-11-02T10:10:00Z");
         assert_eq!(reviews(&w), 1);
         assert!(card(&w, "orders#201")["notStarted"].is_null());
@@ -1533,7 +1533,7 @@ mod reviews_idle_holds {
                 201,
                 author,
                 "Fix a thing",
-                &json!({"additions": 12, "deletions": 0, "headRefOid": "h201"}),
+                &json!({"additions": 12, "deletions": 0, "headRefOid": "a000201"}),
             ),
         )];
         let mut answers = vec![
@@ -3054,7 +3054,7 @@ mod reviews_pass_moves_pr {
                 "orders",
                 "201",
                 "--head",
-                "h201",
+                "a000201",
                 "--verdict",
                 "comment",
             ],
@@ -4416,7 +4416,7 @@ mod reviews_private_closes {
         fixed_locally(&w, &remote.head);
         let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
         db.execute(
-            "INSERT INTO staged (key, folder, head, at) VALUES ('orders#167', '/x', 'h', 1)",
+            "INSERT INTO staged (key, folder, head, at) VALUES ('orders#167', '/x', 'a000001', 1)",
             [],
         )
         .unwrap();
@@ -5158,7 +5158,7 @@ mod reviews_quiet_wait {
                 "Fix a thing",
                 &json!({"additions": 8, "deletions": 0, "reviewThreads": {"nodes": [thread]},
                 "reviews": {"nodes": [{"id": "r1", "state": "COMMENTED", "body": "Rename it.",
-                    "submittedAt": "2026-11-02T08:00:00Z", "author": {"login": "me"}, "commit": {"oid": "old"}}]}}),
+                    "submittedAt": "2026-11-02T08:00:00Z", "author": {"login": "me"}, "commit": {"oid": "0000001"}}]}}),
             ),
         )];
         let mut answers = vec![
@@ -5268,7 +5268,7 @@ mod reviews_second_pass_words {
                     "eve",
                     "Fix a thing",
                     &json!({"reviews": {"nodes": [
-                    {"author": {"login": "me"}, "state": "COMMENTED", "commit": {"oid": "h205"}}]}}),
+                    {"author": {"login": "me"}, "state": "COMMENTED", "commit": {"oid": "a000205"}}]}}),
                 ),
             ),
         ];
@@ -5289,7 +5289,7 @@ mod reviews_second_pass_words {
             answers.push(answer(
                 &["api", &format!("repos/acme/orders/pulls/{number}")],
                 &[],
-                &format!(r#"{{"state":"open","head":"h{number}","author":"{by}","base":"main","default_branch":"main"}}"#),
+                &format!(r#"{{"state":"open","head":"a{number:06}","author":"{by}","base":"main","default_branch":"main"}}"#),
             ));
             answers.push(answer(
                 &["api", &format!("repos/acme/orders/pulls/{number}/reviews")],
@@ -5355,7 +5355,7 @@ mod reviews_second_pass_words {
         assert_eq!(running(&w), [session_id(Kind::Review, "", "orders", "201")]);
         let first = prompt(&w.launches("rev", 1)[0]);
         assert!(first.contains("Use the prw-pr-review skill"), "{first}");
-        assert!(first.contains("head: h201"), "{first}");
+        assert!(first.contains("head: a000201"), "{first}");
         assert!(first.contains("lock: 9001"), "{first}");
         assert!(first.contains("pass: a review\n"), "{first}");
         let run = start_pass(&w, "201", false);
@@ -5385,7 +5385,7 @@ mod reviews_second_pass_words {
         );
         let heard = prompt(&second);
         assert!(heard.contains("Use the prw-pr-review skill"), "{heard}");
-        assert!(heard.contains("head: h201"), "{heard}");
+        assert!(heard.contains("head: a000201"), "{heard}");
         assert!(heard.contains("lock: 9001"), "{heard}");
         assert!(heard.contains("pass: a full review\n"), "{heard}");
         let run = w.run(
@@ -5411,7 +5411,7 @@ mod reviews_second_pass_words {
         let now = prw(&w, T1, &["review-now", "orders", "201"]);
         assert_eq!(now.code, 0, "{}", now.err);
         let heard = prompt(&w.launches("rev", 1)[0]);
-        assert!(heard.contains("head: h201"), "{heard}");
+        assert!(heard.contains("head: a000201"), "{heard}");
         assert!(heard.contains("pass: a full review\n"), "{heard}");
         let refused = start_pass(&w, "201", false);
         assert_eq!(refused.code, 1);
@@ -5430,7 +5430,7 @@ mod reviews_second_pass_words {
         let now = prw(&w, T1, &["review-now", "orders", "205"]);
         assert_eq!(now.code, 0, "{}", now.err);
         let heard = prompt(&w.launches("rev", 2)[1]);
-        assert!(heard.contains("head: h205"), "{heard}");
+        assert!(heard.contains("head: a000205"), "{heard}");
         assert!(heard.contains("pass: a full review\n"), "{heard}");
         let run = start_pass(&w, "205", true);
         assert_eq!(run.code, 0, "{}", run.err);
@@ -5487,7 +5487,7 @@ mod reviews_second_pass_words {
         let now = prw(&w, T1, &["review-now", "orders", "202"]);
         assert_eq!(now.code, 0, "{}", now.err);
         let heard = prompt(&w.launches("rev", 2)[1]);
-        assert!(heard.contains("head: h202"), "{heard}");
+        assert!(heard.contains("head: a000202"), "{heard}");
         assert!(heard.contains("pass: a full review\n"), "{heard}");
     }
 }
@@ -5510,7 +5510,7 @@ mod reviews_stale_picture_after_pass {
     const NOW: &str = "2026-11-02T10:00:00Z";
 
     fn github(w: &World) {
-        let fields = json!({"headRefOid": "h1", "headRefName": BRANCH, "baseRefName": "main",
+        let fields = json!({"headRefOid": "a000001", "headRefName": BRANCH, "baseRefName": "main",
         "mergeable": "MERGEABLE", "mergeStateStatus": "BEHIND"});
         w.s.world(
         &json!({"answers": [
@@ -5579,7 +5579,7 @@ mod reviews_stale_picture_after_pass {
             .find_map(|line| line.strip_prefix("findings file: "))
             .unwrap()
             .to_string();
-        let text = json!({"head": "h1", "summary": "done", "findings": [], "fixed": []});
+        let text = json!({"head": "a000001", "summary": "done", "findings": [], "fixed": []});
         std::fs::write(&file, text.to_string()).unwrap();
         let end = w.run(
             &[("PR_WATCH_BACKGROUND", review_id())],
@@ -5667,7 +5667,7 @@ mod reviews_words {
         let mut answers = more;
         answers.extend([
         answer(&["api", "user"], &[], "me\n"),
-        answer(&["api", "repos/acme/orders/pulls/301"], &[], r#"{"state":"open","head":"h301","author":"ann","base":"main","default_branch":"main"}"#),
+        answer(&["api", "repos/acme/orders/pulls/301"], &[], r#"{"state":"open","head":"a000301","author":"ann","base":"main","default_branch":"main"}"#),
         answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n"),
         answer(&["api", REVIEWS], &["event=COMMENT"], "9002\n"),
         answer(&["api", REVIEWS], &["event=APPROVE"], "9003\n"),
@@ -5813,7 +5813,7 @@ mod reviews_words {
         let said = start.out.clone();
         assert_eq!(start.code, 0, "{}", start.err);
         assert!(
-            said.contains("head: h301") && said.contains("lock: 9001"),
+            said.contains("head: a000301") && said.contains("lock: 9001"),
             "{said}"
         );
         assert!(said.contains("review level: comments"), "{said}");
@@ -5915,7 +5915,7 @@ mod reviews_words {
                 "orders",
                 "301",
                 "--head",
-                "h301",
+                "a000301",
                 "--verdict",
                 "comment",
                 "--note",
@@ -5940,7 +5940,7 @@ mod reviews_words {
         assert_eq!(reviews.len(), 1, "{after:?}");
         let note_body = body_of(reviews[0]);
         assert!(
-            note_body.starts_with("**Triage: head `h301`.**")
+            note_body.starts_with("**Triage: head `a000301`.**")
                 && note_body.contains("Nothing outstanding.")
                 && note_body.trim_end().ends_with(SHORT)
                 && !note_body.contains("Reviewed:"),
@@ -5965,7 +5965,7 @@ mod reviews_words {
         one_line(&prw(
             &s,
             "s3",
-            &["review", "claim", "orders", "301", "--head", "h302"],
+            &["review", "claim", "orders", "301", "--head", "a000302"],
         ));
         one_line(&prw(&s, "s3", &["review", "release", "orders", "301"]));
 
@@ -5978,7 +5978,7 @@ mod reviews_words {
             &s,
             "s4",
             &[
-                "review", "claim", "orders", "301", "--head", "h301", "--full",
+                "review", "claim", "orders", "301", "--head", "a000301", "--full",
             ],
         );
         let before = calls(&s).len();
@@ -6015,7 +6015,7 @@ mod reviews_words {
                 "orders",
                 "301",
                 "--head",
-                "h301",
+                "a000301",
                 "--verdict",
                 "comment",
                 "--note",
@@ -6033,7 +6033,7 @@ mod reviews_words {
             &s,
             "s1",
             &[
-                "review", "claim", "orders", "301", "--head", "h301", "--full",
+                "review", "claim", "orders", "301", "--head", "a000301", "--full",
             ],
         ));
         let first = note(&s, "Nothing outstanding.");
@@ -6051,7 +6051,7 @@ mod reviews_words {
                 "orders",
                 "301",
                 "--head",
-                "h301",
+                "a000301",
                 "--verdict",
                 "none",
                 "--note",
@@ -6065,7 +6065,7 @@ mod reviews_words {
             &s,
             "s2",
             &[
-                "review", "claim", "orders", "301", "--head", "h301", "--full",
+                "review", "claim", "orders", "301", "--head", "a000301", "--full",
             ],
         ));
         let second = note(&s, "Still fine.");
@@ -6094,7 +6094,7 @@ mod reviews_words {
         let mut refusing = vec![
             json!({"args": ["api", &format!("{REVIEWS}/9001")], "stdout": "", "stderr": "422 Could not edit", "code": 1}),
         ];
-        refusing.push(json!({"args": ["api", "repos/acme/orders/pulls/301"], "stdout": r#"{"state":"open","head":"h301","author":"ann","base":"main","default_branch":"main"}"#}));
+        refusing.push(json!({"args": ["api", "repos/acme/orders/pulls/301"], "stdout": r#"{"state":"open","head":"a000301","author":"ann","base":"main","default_branch":"main"}"#}));
         s.world(&json!({"answers": refusing}).to_string());
         let file = note(&s, "Nothing outstanding.");
         prw(
@@ -6111,7 +6111,7 @@ mod reviews_words {
                 "orders",
                 "301",
                 "--head",
-                "h301",
+                "a000301",
                 "--verdict",
                 "comment",
                 "--note",
@@ -6132,7 +6132,7 @@ mod reviews_words {
         let other = prw(
             &s,
             "s2",
-            &["review", "claim", "orders", "301", "--head", "h301"],
+            &["review", "claim", "orders", "301", "--head", "a000301"],
         );
         assert!(refused(&other).contains("s1"), "the claim stays with s1");
         refused(&prw(&s, "s1", &["review", "release", "orders", "301"]));
@@ -6185,7 +6185,7 @@ mod reviews_words {
                 "orders",
                 "301",
                 "--head",
-                "h301",
+                "a000301",
                 "--verdict",
                 "comment",
                 "--note",
@@ -6205,7 +6205,7 @@ mod reviews_words {
             &["review", "status", "orders", "301"]
         )
         .out
-        .contains("reviewed h301")));
+        .contains("reviewed a000301")));
         assert_eq!(
             with(&calls(&s), "event=COMMENT").len(),
             1,
@@ -6241,7 +6241,7 @@ mod reviews_words {
             "orders",
             "301",
             "--head",
-            "h301",
+            "a000301",
             "--verdict",
             "approve",
             "--note",
@@ -6250,7 +6250,7 @@ mod reviews_words {
         let end = prw(&s, "s1", &words);
         assert!(refused(&end).contains("422"), "{}{}", end.out, end.err);
         let status = prw(&s, "s3", &["review", "status", "orders", "301"]).out;
-        assert!(!status.contains("reviewed h301"), "{status}");
+        assert!(!status.contains("reviewed a000301"), "{status}");
         world(&s, vec![]);
         let again = prw(&s, "s1", &words);
         assert_eq!(again.code, 0, "{}", again.err);
@@ -6260,7 +6260,7 @@ mod reviews_words {
         assert_eq!(with(&all, "event=APPROVE").len(), 1, "{all:?}");
         assert!(prw(&s, "s3", &["review", "status", "orders", "301"])
             .out
-            .contains("reviewed h301"));
+            .contains("reviewed a000301"));
     }
 
     #[test]
@@ -6290,7 +6290,7 @@ mod reviews_words {
             "orders",
             "301",
             "--head",
-            "h301",
+            "a000301",
             "--verdict",
             "approve",
             "--note",
@@ -6304,7 +6304,7 @@ mod reviews_words {
             "orders",
             "301",
             "--head",
-            "h301",
+            "a000301",
             "--verdict",
             "comment",
             "--note",
@@ -6347,7 +6347,7 @@ mod reviews_words {
                 "orders",
                 "301",
                 "--head",
-                "h301",
+                "a000301",
                 "--verdict",
                 "comment",
                 "--note",
@@ -6360,7 +6360,7 @@ mod reviews_words {
         one_line(&prw(
             &s,
             "s2",
-            &["review", "claim", "orders", "301", "--head", "h301"],
+            &["review", "claim", "orders", "301", "--head", "a000301"],
         ));
         let again = prw(&s, "s3", &["review", "start-pass", "orders", "301"]);
         assert!(
@@ -6398,7 +6398,7 @@ mod reviews_words {
                 "orders",
                 "301",
                 "--head",
-                "h301",
+                "a000301",
                 "--verdict",
                 "comment",
                 "--note",
@@ -6409,7 +6409,7 @@ mod reviews_words {
         assert!(
             !prw(&s, "s3", &["review", "status", "orders", "301"])
                 .out
-                .contains("reviewed h301"),
+                .contains("reviewed a000301"),
             "the answer waited for the posting"
         );
         std::fs::write(s.root().join("go"), "").unwrap();
@@ -6418,7 +6418,7 @@ mod reviews_words {
             !with(&calls(&s), "event=COMMENT").is_empty()
                 && prw(&s, "s3", &["review", "status", "orders", "301"])
                     .out
-                    .contains("reviewed h301")
+                    .contains("reviewed a000301")
         });
         assert!(done, "{:?}", calls(&s));
     }
@@ -6446,7 +6446,7 @@ mod reviews_words {
                 "orders",
                 "301",
                 "--head",
-                "h301",
+                "a000301",
                 "--no-mark",
             ],
         );
@@ -6458,7 +6458,7 @@ mod reviews_words {
             common::wait(|| prw(&s, "s3", &["review", "start-pass", "orders", "301"]).code == 0);
         assert!(freed, "{:?}", calls(&s));
         let status = prw(&s, "s3", &["review", "status", "orders", "301"]).out;
-        assert!(!status.contains("reviewed h301"), "{status}");
+        assert!(!status.contains("reviewed a000301"), "{status}");
     }
 }
 
@@ -6597,7 +6597,7 @@ mod reviews_workers {
     #[test]
     fn idle_sessions_and_a_ticket_session_hold_no_worker_and_nothing_closes() {
         let w = World::new(&config(1));
-        github(&w, "h201", false);
+        github(&w, "a000201", false);
         let idle = [
             start(&w, "fix", "fix", &["--pr", "202"]),
             start(&w, "plan", "plan", &["--ticket", "PRJ-1934"]),
@@ -6628,7 +6628,7 @@ mod reviews_workers {
     #[test]
     fn a_working_fix_session_holds_the_worker_and_the_queued_review_says_it_waits() {
         let w = World::new(&config(1));
-        github(&w, "h201", false);
+        github(&w, "a000201", false);
         let fix = start(&w, "fix", "fix", &["--pr", "202"]);
         check(&w, T1);
         let server = serve(&w, T1);
@@ -6652,7 +6652,7 @@ mod reviews_workers {
     #[test]
     fn a_new_push_closes_the_older_review_session_unless_a_message_reached_it() {
         let w = World::new(&config(2));
-        github(&w, "h201", false);
+        github(&w, "a000201", false);
         check(&w, T1);
         let as_session = |now: &str, words: &[&str]| {
             *w.now.borrow_mut() = now.into();
@@ -6682,7 +6682,7 @@ mod reviews_workers {
                 "orders",
                 "201",
                 "--head",
-                "h201",
+                "a000201",
                 "--verdict",
                 "comment",
             ],
@@ -6698,7 +6698,7 @@ mod reviews_workers {
             0
         );
 
-        github(&w, "h201b", false);
+        github(&w, "b000201", false);
         let tool = r#"{"tool_name": "Read", "tool_input": {}}"#;
         *w.now.borrow_mut() = T1_5.into();
         assert_eq!(
@@ -6764,7 +6764,7 @@ mod reviews_workers {
     #[test]
     fn a_review_session_just_started_for_the_pass_is_not_closed_as_replaced_by_it() {
         let w = World::new(&config(2));
-        github(&w, "h201", false);
+        github(&w, "a000201", false);
         let first = start(&w, "first", "review", &["--pr", "201"]);
         assert_eq!(first, session_id(Kind::Review, "", "orders", "201"));
         check(&w, T1);
@@ -6784,7 +6784,7 @@ mod reviews_workers {
     #[test]
     fn the_presses_answer_with_the_state_and_end_session_closes_a_merged_prs_session() {
         let w = World::new(&config(1));
-        github(&w, "h201", false);
+        github(&w, "a000201", false);
         check(&w, T1);
         let as_session = |words: &[&str]| {
             *w.now.borrow_mut() = T1.into();
@@ -6809,7 +6809,7 @@ mod reviews_workers {
             "orders",
             "201",
             "--head",
-            "h201",
+            "a000201",
             "--verdict",
             "comment",
         ]);
@@ -6823,7 +6823,7 @@ mod reviews_workers {
             .code,
             0
         );
-        github(&w, "h201", true);
+        github(&w, "a000201", true);
         let _ = prw(&w, T1_5, &["check", "--once"]);
 
         let server = serve(&w, T1_5);
@@ -6959,14 +6959,14 @@ mod review_bands {
     }
 
     fn reviewed(w: &World, extra: &Value) {
-        world(w, "h171", extra);
+        world(w, "a000171", extra);
         let run = prw(w, T1, &["check", "--once"]);
         assert_eq!(run.code, 0, "{}", run.err);
-        run_pass(w, "h171");
+        run_pass(w, "a000171");
     }
 
     fn approved() -> Value {
-        json!({"reviews": {"nodes": [review("erin", "APPROVED", "h171")]}})
+        json!({"reviews": {"nodes": [review("erin", "APPROVED", "a000171")]}})
     }
 
     fn full() -> String {
@@ -7000,7 +7000,7 @@ mod review_bands {
     fn offered_then(checks: &Value) -> (World, Value) {
         let w = World::new(&full());
         reviewed(&w, &json!({}));
-        world(&w, "h171", checks);
+        world(&w, "a000171", checks);
         let one = read(&w, T1_5);
         (w, one)
     }
@@ -7009,7 +7009,7 @@ mod review_bands {
     fn a_red_stale_main_puts_a_ready_pr_in_authors_turn() {
         let w = World::new(&full());
         reviewed(&w, &json!({}));
-        world(&w, "h171", &stale("FAILURE"));
+        world(&w, "a000171", &stale("FAILURE"));
         let (one, map) = read_with_map(&w, T1_5);
         assert_eq!(one["turn"], "author", "{one}");
         assert_eq!(one["reason"], "Author must update the branch", "{one}");
@@ -7022,7 +7022,7 @@ mod review_bands {
         let (_w, one) = offered_then(&stale("SUCCESS"));
         assert_eq!(one["turn"], "ready", "{one}");
         assert_eq!(
-            one["reason"], "Reviewed at h171: nothing outstanding, ready for your approval",
+            one["reason"], "Reviewed at a000171: nothing outstanding, ready for your approval",
             "{one}"
         );
     }
@@ -7031,7 +7031,7 @@ mod review_bands {
     fn red_then_green_goes_author_then_ready_with_no_new_pass() {
         let (w, one) = offered_then(&stale("FAILURE"));
         assert_eq!(one["turn"], "author", "{one}");
-        world(&w, "h171", &stale("SUCCESS"));
+        world(&w, "a000171", &stale("SUCCESS"));
         let one = read(&w, T1_10);
         assert_eq!(one["turn"], "ready", "{one}");
         assert!(one["queued"].is_null(), "{one}");
@@ -7049,7 +7049,7 @@ mod review_bands {
         let w = World::new(&full());
         reviewed(&w, &json!({}));
         w.s.config(&full().replace("\"on\": true", "\"on\": false"));
-        world(&w, "h171", &stale_red_and_failing());
+        world(&w, "a000171", &stale_red_and_failing());
         let one = read(&w, T1_5);
         assert_eq!(one["turn"], "author", "{one}");
         assert_eq!(one["reason"], one["stateName"], "{one}");
@@ -7069,7 +7069,7 @@ mod review_bands {
     fn an_approved_pr_goes_back_to_your_turn_after_a_push() {
         let w = World::new(CONFIG);
         reviewed(&w, &approved());
-        world(&w, "h172", &approved());
+        world(&w, "a000172", &approved());
         let one = read(&w, T1_5);
         assert_eq!(one["waitingForReview"], true, "{one}");
         assert_ne!(one["turn"], "done", "{one}");
@@ -7093,7 +7093,7 @@ mod review_bands {
         reviewed(&w, &json!({}));
         world(
             &w,
-            "h171",
+            "a000171",
             &json!({"comments": {"nodes": [{"id": "c1", "url": "https://github.com/acme/acme-orders/pull/171#c1",
             "createdAt": "2026-11-02T10:03:00Z", "body": "One more thing.", "isMinimized": false,
             "author": {"login": "erin", "__typename": "User", "name": "Erin"}}]}}),
@@ -7110,7 +7110,7 @@ mod review_bands {
             "\"repos\"",
             "\"rules\": [{\"author\": \"dana\", \"review_level\": \"none\"}], \"repos\"",
         ));
-        world(&w, "h171", &json!({}));
+        world(&w, "a000171", &json!({}));
         let one = read(&w, T1_5);
         assert_eq!(one["turn"], "skipped", "{one}");
         assert!(
@@ -7126,7 +7126,7 @@ mod review_bands {
     #[test]
     fn a_draft_stays_quiet() {
         let w = World::new(CONFIG);
-        world(&w, "h171", &json!({"isDraft": true}));
+        world(&w, "a000171", &json!({"isDraft": true}));
         let one = read(&w, T1_5);
         assert_eq!(one["turn"], "done", "{one}");
         assert_eq!(one["reason"], "Draft", "{one}");
@@ -7135,7 +7135,7 @@ mod review_bands {
     #[test]
     fn the_maps_now_is_draft() {
         let w = World::new(CONFIG);
-        world(&w, "h171", &json!({"isDraft": true}));
+        world(&w, "a000171", &json!({"isDraft": true}));
         let (one, map) = read_with_map(&w, T1_5);
         assert_eq!(one["turn"], "done", "{one}");
         assert_eq!(map["now"]["state"], "Draft", "{map}");
@@ -7145,7 +7145,7 @@ mod review_bands {
     fn the_maps_now_is_your_turn() {
         let w = World::new(CONFIG);
         w.s.config(&CONFIG.replace("\"on\": true", "\"on\": false"));
-        world(&w, "h171", &json!({}));
+        world(&w, "a000171", &json!({}));
         let (one, map) = read_with_map(&w, T1_5);
         assert_eq!(one["turn"], "me", "{one}");
         assert_eq!(map["now"]["state"], "Your turn", "{map}");
@@ -7168,7 +7168,7 @@ mod review_bands {
             "\"repos\"",
             "\"rules\": [{\"author\": \"dana\", \"review_level\": \"none\"}], \"repos\"",
         ));
-        world(&w, "h171", &json!({}));
+        world(&w, "a000171", &json!({}));
         let (one, map) = read_with_map(&w, T1_5);
         assert_eq!(one["turn"], "skipped", "{one}");
         assert_eq!(map["now"]["state"], "Not reviewed", "{map}");
@@ -7177,7 +7177,7 @@ mod review_bands {
     #[test]
     fn the_maps_now_is_merged() {
         let w = World::new(CONFIG);
-        world(&w, "h171", &json!({}));
+        world(&w, "a000171", &json!({}));
         let run = prw(&w, T1, &["check", "--once"]);
         assert_eq!(run.code, 0, "{}", run.err);
         let prs = [(
@@ -7209,9 +7209,9 @@ mod review_bands {
     fn an_approved_pr_with_your_change_request_standing_is_not_quiet() {
         let w = World::new(CONFIG);
         let both = json!({"reviews": {"nodes": [
-        review("erin", "APPROVED", "h171"), review("me", "CHANGES_REQUESTED", "h171")]}});
+        review("erin", "APPROVED", "a000171"), review("me", "CHANGES_REQUESTED", "a000171")]}});
         reviewed(&w, &json!({}));
-        world(&w, "h171", &both);
+        world(&w, "a000171", &both);
         let one = read(&w, T1_5);
         assert_eq!(one["turn"], "author", "{one}");
     }
@@ -7220,9 +7220,9 @@ mod review_bands {
     fn a_pr_with_an_ended_run_and_open_findings_says_authors_turn_not_ended() {
         let w = World::new(CONFIG);
         let both = json!({"reviews": {"nodes": [
-        review("erin", "APPROVED", "h171"), review("me", "CHANGES_REQUESTED", "h171")]}});
+        review("erin", "APPROVED", "a000171"), review("me", "CHANGES_REQUESTED", "a000171")]}});
         reviewed(&w, &json!({}));
-        world(&w, "h171", &both);
+        world(&w, "a000171", &both);
         let (one, map) = read_with_map(&w, T1_5);
         assert_eq!(one["turn"], "author", "{one}");
         assert_eq!(map["now"]["state"], "Author's turn", "{map}");
@@ -7255,7 +7255,7 @@ mod review_bands {
 
     fn waiting() -> World {
         let w = World::new(&CONFIG.replace("\"on\": true", "\"on\": false"));
-        world(&w, "h171", &json!({}));
+        world(&w, "a000171", &json!({}));
         w
     }
 
@@ -7281,11 +7281,11 @@ mod review_bands {
         let server = serve(&w, T1_5);
         assert_eq!(press(&server, "quiet-move").code, 200);
         server.stop();
-        world(&w, "h172", &json!({}));
+        world(&w, "a000172", &json!({}));
         read(&w, T1_5);
         world(
             &w,
-            "h172",
+            "a000172",
             &json!({"comments": {"nodes": [{"id": "c1", "url": "https://github.com/acme/acme-orders/pull/171#c1",
             "createdAt": "2026-11-02T10:03:00Z", "body": "One more thing.", "isMinimized": false,
             "author": {"login": "erin", "__typename": "User", "name": "Erin"}}]}}),
@@ -7336,7 +7336,7 @@ mod review_bands {
         let mine = World::new(&CONFIG.replace("\"on\": true", "\"on\": false"));
         world(
             &mine,
-            "h171",
+            "a000171",
             &json!({"author": {"login": "me", "name": "Me"}}),
         );
         prw(&mine, T1, &["check", "--once"]);
@@ -7402,11 +7402,11 @@ mod review_wait_no_park {
 
     fn after_11_minutes(moves: &[&str], mine: bool) -> Value {
         let s = sandbox();
-        picture(&s, T0, mine, "h1");
+        picture(&s, T0, mine, "a000001");
         pass(&s, moves);
-        picture(&s, T1, mine, "h2");
+        picture(&s, T1, mine, "a000002");
         assert_eq!(parked(&s), json!({"state": "in_review", "parked": false}));
-        picture(&s, T12, mine, "h2");
+        picture(&s, T12, mine, "a000002");
         parked(&s)
     }
 
@@ -8207,7 +8207,7 @@ mod debate_review {
         let w = told_on(|w| mine_github_with(w, &[thread("t-1", "ann", "why?")]));
         let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
         db.execute(
-            "INSERT INTO serve (name, value) VALUES ('note:privreviewed:orders#167', 'h167')",
+            "INSERT INTO serve (name, value) VALUES ('note:privreviewed:orders#167', 'a000167')",
             [],
         )
         .unwrap();
@@ -8504,7 +8504,7 @@ mod leftovers_locks {
         s.world(
         &json!({"answers": [
             dismissal,
-            answer(&["api", "repos/acme/orders/pulls/301"], &[], r#"{"state":"open","head":"h301","author":"ann","base":"main","default_branch":"main"}"#),
+            answer(&["api", "repos/acme/orders/pulls/301"], &[], r#"{"state":"open","head":"a000301","author":"ann","base":"main","default_branch":"main"}"#),
             answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n"),
             answer(&["api", REVIEWS], &["event=COMMENT"], "9002\n"),
             answer(&["api", &format!("{REVIEWS}/9001")], &[], "{}"),
@@ -8564,7 +8564,7 @@ mod leftovers_locks {
                 "orders",
                 "301",
                 "--head",
-                "h301",
+                "a000301",
                 "--verdict",
                 "comment",
                 "--note",
@@ -8663,7 +8663,7 @@ mod act_review_post {
         s.world(
         &json!({"answers": [
             answer(&["api", "user"], &[], "me\n"),
-            answer(&["api", "repos/acme/orders/pulls/301"], &[], &json!({"state": "open", "head": "h301", "author": "ann", "base": base, "default_branch": default_branch}).to_string()),
+            answer(&["api", "repos/acme/orders/pulls/301"], &[], &json!({"state": "open", "head": "a000301", "author": "ann", "base": base, "default_branch": default_branch}).to_string()),
             answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n"),
             answer(&["api", REVIEWS], &["event=COMMENT"], "9002\n"),
             answer(&["api", REVIEWS], &["event=APPROVE"], "9003\n"),
@@ -8726,7 +8726,7 @@ mod act_review_post {
                 "orders",
                 "301",
                 "--head",
-                "h301",
+                "a000301",
                 "--verdict",
                 verdict,
                 "--note",
@@ -8925,16 +8925,20 @@ mod act_review_post {
             );
             reply.json()
         };
-        assert_eq!(press("h999")["ok"], false, "not the head the pass offered");
+        assert_eq!(
+            press("a000999")["ok"],
+            false,
+            "not the head the pass offered"
+        );
         assert_eq!(count(&posts(&s), "event=APPROVE"), 0);
-        assert_eq!(press("h301")["ok"], true);
-        assert_eq!(press("h301")["ok"], false, "once");
+        assert_eq!(press("a000301")["ok"], true);
+        assert_eq!(press("a000301")["ok"], false, "once");
         server.stop();
         let all = posts(&s);
         assert_eq!(count(&all, "event=APPROVE"), 1, "{all:?}");
         assert!(
             all.iter()
-                .any(|call| call.contains("event=APPROVE") && call.contains("commit_id=h301")),
+                .any(|call| call.contains("event=APPROVE") && call.contains("commit_id=a000301")),
             "{all:?}"
         );
     }
@@ -8963,7 +8967,7 @@ mod act_review_post {
                 "orders",
                 "301",
                 "--head",
-                "h301",
+                "a000301",
                 "--verdict",
                 verdict,
                 "--note",
@@ -9003,7 +9007,7 @@ mod act_review_post {
             .iter()
             .find(|call| call.contains("event=COMMENT"))
             .expect("a COMMENT review");
-        assert!(body.contains("**Triage: head `h301`.**"), "{body}");
+        assert!(body.contains("**Triage: head `a000301`.**"), "{body}");
         assert!(!body.contains("Nothing outstanding."), "{body}");
         assert!(!body.contains("resolves it"), "{body}");
         assert!(body.contains("Re-run"), "{body}");
@@ -9121,7 +9125,7 @@ mod act_review_post {
         assert_eq!(count(&all, "event=APPROVE"), 1, "{all:?}");
         assert!(
             all.iter()
-                .any(|call| call.contains("event=APPROVE") && call.contains("commit_id=h301")),
+                .any(|call| call.contains("event=APPROVE") && call.contains("commit_id=a000301")),
             "{all:?}"
         );
     }

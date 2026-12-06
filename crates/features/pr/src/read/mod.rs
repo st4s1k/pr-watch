@@ -89,7 +89,7 @@ pub struct Repos {
     stuck: Vec<(String, String)>,
     worked: Vec<String>,
     pub seen: HashSet<String>,
-    pub names: Vec<(String, String)>,
+    pub names: Vec<(prw_core::GitLogin, String)>,
     unread: Vec<(String, prw_core::PrNumber, String)>,
     main: Vec<Notice>,
 }

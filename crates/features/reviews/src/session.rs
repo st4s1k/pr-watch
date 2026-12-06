@@ -129,12 +129,18 @@ impl<'a> SessionWords<'a> {
         if !facts.open {
             return Err(refused(format!("{key} is not open")));
         }
-        if !repo.me.is_empty() && facts.author.eq_ignore_ascii_case(&repo.me) {
+        if repo
+            .me
+            .as_ref()
+            .is_some_and(|me| facts.author.eq_ignore_ascii_case(me))
+        {
             return Err(refused(format!(
                 "{key} is your own PR: its review is private"
             )));
         }
-        if Level::of(self.state_dir, repo.name.as_str(), &facts.author).level == "none" && !full {
+        if Level::of(self.state_dir, repo.name.as_str(), facts.author.as_str()).level == "none"
+            && !full
+        {
             return Err(refused(format!(
                 "{key} is not reviewed: only Review now reviews it"
             )));
@@ -157,7 +163,7 @@ impl<'a> SessionWords<'a> {
         Claim::take(
             ctx.conn,
             &key,
-            &Claim::new(session, head, &facts.author, ctx.now),
+            &Claim::new(session, head, facts.author.as_str(), ctx.now),
             full,
         )?;
         let _ = Runs::begin(ctx, &key, session, 1);
@@ -176,7 +182,7 @@ impl<'a> SessionWords<'a> {
         let facts = self.reviewable(repo, pr, full)?;
         let since = ReviewPass::of(&key).news(ctx)?;
         let news = since.is_some();
-        let level = Level::of(self.state_dir, repo.name.as_str(), &facts.author);
+        let level = Level::of(self.state_dir, repo.name.as_str(), facts.author.as_str());
         let existing = match Claim::held(ctx.conn, &key, ctx.now)? {
             Some(claim) if claim.session == session && claim.head == facts.head.as_str() => {
                 Lock::get(ctx.conn, &key)?.filter(|lock| {
@@ -193,7 +199,7 @@ impl<'a> SessionWords<'a> {
             Claim::take(
                 ctx.conn,
                 &key,
-                &Claim::new(session, facts.head.as_str(), &facts.author, ctx.now),
+                &Claim::new(session, facts.head.as_str(), facts.author.as_str(), ctx.now),
                 full || news,
             )?;
             if let Some(stale) = Lock::get(ctx.conn, &key)? {
@@ -361,10 +367,12 @@ impl<'a> SessionWords<'a> {
             .thread_starter(repo, thread)
             .map_err(|e| refused(e.to_string()))?;
         match began {
-            Some(author) if author == repo.me => self.resolve(repo, thread),
+            Some(author) if repo.me.as_ref().is_some_and(|me| author == *me) => {
+                self.resolve(repo, thread)
+            }
             Some(author) => Err(refused(format!(
                 "{thread} was begun by {author}, not by {}: only its author closes it",
-                repo.me
+                repo.me.as_ref().map_or("", prw_core::GitLogin::as_str)
             ))),
             None => Err(refused(format!("{thread} is not a thread on GitHub"))),
         }
@@ -442,7 +450,7 @@ impl<'a> SessionWords<'a> {
             .comment_author(repo, comment)
             .map_err(|e| refused(e.to_string()))?;
         match author {
-            Some(author) if author == repo.me => Self::gh(
+            Some(author) if repo.me.as_ref().is_some_and(|me| author == *me) => Self::gh(
                 self.writes
                     .edit_inline(repo, comment, &body)
                     .landed()
@@ -450,7 +458,7 @@ impl<'a> SessionWords<'a> {
             ),
             Some(author) => Err(refused(format!(
                 "comment {comment} was written by {author}, not by {}: only your own comment is edited",
-                repo.me
+                repo.me.as_ref().map_or("", prw_core::GitLogin::as_str)
             ))),
             None => Err(refused(format!(
                 "comment {comment} is not a comment on GitHub"
@@ -560,16 +568,12 @@ impl<'a> SessionWords<'a> {
         let mut off = 0;
         let settings = Settings::of(state_dir);
         for (key, lock) in Lock::all(ctx.conn).unwrap_or_default() {
-            let Some((repo, pr)) = key
-                .parse::<PrKey>()
-                .ok()
-                .and_then(|pr| {
-                    Some((
-                        settings.repo_with_login(&pr.repo_name()?, self.account)?,
-                        pr,
-                    ))
-                })
-            else {
+            let Some((repo, pr)) = key.parse::<PrKey>().ok().and_then(|pr| {
+                Some((
+                    settings.repo_with_login(&pr.repo_name()?, self.account)?,
+                    pr,
+                ))
+            }) else {
                 continue;
             };
             let live = Claim::held(ctx.conn, &key, ctx.now)
@@ -623,7 +627,7 @@ impl<'a> SessionWords<'a> {
         );
         error.fix_hint = Some(format!(
             "It blocks the merge: dismiss that review on the PR (the link), as {}.",
-            repo.me
+            repo.me.as_ref().map_or("", prw_core::GitLogin::as_str)
         ));
         error.link = Some(format!("https://{}/{}/pull/{number}", repo.host, repo.repo));
         error.repo = Some(repo.name.to_string());

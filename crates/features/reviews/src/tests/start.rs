@@ -404,7 +404,7 @@ mod parts {
         .unwrap();
         w.picture(&Picture {
             key: KEY.into(),
-            head: "h301".into(),
+            head: "a000301".parse().ok(),
             author: if mine { "me".into() } else { "ann".into() },
             mine,
             ..Picture::default()
@@ -423,8 +423,8 @@ mod parts {
         reads.expect_facts().returning(|_, _| {
             Ok(prw_core::github::Facts {
                 open: true,
-                head: "h301".into(),
-                author: "ann".into(),
+                head: "a000301".parse().unwrap(),
+                author: "ann".parse().unwrap(),
                 base: "main".into(),
                 default_branch: "main".into(),
             })
@@ -448,7 +448,7 @@ mod parts {
             .withf(|_, number, event, head, body, inline| {
                 *number == prw_core::PrNumber::new(301)
                     && *event == prw_core::github::ReviewEvent::RequestChanges
-                    && head == "h301"
+                    && head.as_str() == "a000301"
                     && body.contains("**Reviewing** · step 2 of 6")
                     && inline.is_empty()
             })
@@ -494,9 +494,9 @@ mod parts {
             .collect();
         assert_eq!(moves.last().copied(), Some(2));
 
-        let record = Record::get(&w.conn, &id).unwrap().unwrap();
+        let record = Record::get(&w.conn, &id.parse().unwrap()).unwrap().unwrap();
         let opening = record.first.split("\nYour words:").next().unwrap();
-        assert!(opening.contains("head: h301"), "{opening}");
+        assert!(opening.contains("head: a000301"), "{opening}");
         assert!(opening.contains("lock: 9001"), "{opening}");
         assert!(
             !opening.contains("start-pass"),
@@ -582,7 +582,7 @@ mod parts {
         let mut w_short = World::new("pre-lock-skip-short");
         setup_launch(&mut w_short, false);
         prw_core::keep::Keep::on(&w_short.conn)
-            .note_put("pass-short", KEY, "conflict\th301")
+            .note_put("pass-short", KEY, "conflict\ta000301")
             .unwrap();
         let reads_short = prw_core::prreads::MockPrReads::new();
         let writes_short = prw_core::prwrites::MockPrWrites::new();
@@ -658,18 +658,18 @@ mod parts {
             .times(1)
             .returning(move |_, _, _, _, _, _| {
                 let mut conn = prw_core::store::open(&db_path).unwrap();
+                let sid: prw_core::SessionId = ID.parse().unwrap();
                 let concurrent = Record {
-                    id: ID.into(),
                     kind: Kind::Review,
                     pr: KEY.into(),
-                    host: ID.into(),
+                    host: Some(sid.clone()),
                     since: NOW - 10,
                     began: NOW - 10,
                     state: "starting".into(),
-                    ..Record::default()
+                    ..Record::new(sid.clone())
                 };
                 Record::claim(&mut conn, &concurrent, false).unwrap();
-                Record::set_state(&mut conn, ID, prw_sessions::Session::Ended).unwrap();
+                Record::set_state(&mut conn, &sid, prw_sessions::Session::Ended).unwrap();
                 prw_core::github::Wrote::Done("9001".into())
             });
         writes

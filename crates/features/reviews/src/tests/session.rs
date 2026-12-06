@@ -84,7 +84,7 @@ impl World {
             Ok(Facts {
                 open: true,
                 head: "a000301".parse().unwrap(),
-                author: author.clone(),
+                author: author.parse().unwrap(),
                 base: "main".into(),
                 default_branch: "main".into(),
             })
@@ -147,7 +147,7 @@ fn repo() -> Repo {
         repo: "acme/orders".parse().unwrap(),
         name: "orders".parse().unwrap(),
         host: "github.com".into(),
-        me: "me".into(),
+        me: "me".parse().ok(),
         folder: String::new(),
     }
 }
@@ -210,7 +210,7 @@ fn resolve_refuses_a_thread_another_reviewer_began() {
     let mut w = World::new();
     w.reads
         .expect_thread_starter()
-        .returning(|_, _| Ok(Some("vic".into())));
+        .returning(|_, _| Ok(Some("vic".parse().unwrap())));
     let said = w.run(|words, _| words.resolve_own(&repo(), "t-3"));
     assert!(said.unwrap_err().line.contains("begun by vic"));
 }
@@ -220,7 +220,7 @@ fn resolve_closes_a_thread_you_began_once() {
     let mut w = World::new();
     w.reads
         .expect_thread_starter()
-        .returning(|_, _| Ok(Some("me".into())));
+        .returning(|_, _| Ok(Some("me".parse().unwrap())));
     w.writes
         .expect_resolve()
         .withf(|_, thread| thread == "t-3")
@@ -248,7 +248,7 @@ fn edit_changes_the_sessions_own_inline_comment_once_with_its_text() {
     let file = w.file("note.md", "Rename this, and its test.");
     w.reads
         .expect_comment_author()
-        .returning(|_, _| Ok(Some("me".into())));
+        .returning(|_, _| Ok(Some("me".parse().unwrap())));
     w.writes
         .expect_edit_inline()
         .withf(|_, id, body| id == "17375" && body == "Rename this, and its test.")
@@ -264,7 +264,7 @@ fn edit_refuses_a_comment_another_account_wrote() {
     let file = w.file("note.md", "Rename this.");
     w.reads
         .expect_comment_author()
-        .returning(|_, _| Ok(Some("vic".into())));
+        .returning(|_, _| Ok(Some("vic".parse().unwrap())));
     let said = w.run(|words, ctx| words.edit(ctx, &repo(), &pr(), "s1", "17376", &file));
     assert!(said.unwrap_err().line.contains("written by vic"));
 }
@@ -415,7 +415,7 @@ fn start_pass_is_idempotent_for_the_same_session_and_head() {
         .withf(|_, number, event, head, body, inline| {
             *number == prw_core::PrNumber::new(301)
                 && *event == ReviewEvent::RequestChanges
-                && head == "h301"
+                && head.as_str() == "a000301"
                 && body.contains("**Reviewing** · step 2 of 6")
                 && inline.is_empty()
         })

@@ -18,6 +18,7 @@ impl CommitSha {
         &self.0
     }
 
+    #[must_use]
     pub fn short(&self) -> CommitSha {
         CommitSha(self.0[..7].to_string())
     }

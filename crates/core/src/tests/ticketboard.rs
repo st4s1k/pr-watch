@@ -200,7 +200,7 @@ impl TicketBoard for FakeSingle {
         Ok(())
     }
 
-    fn assign_ticket(&self, _: &TicketKey, _: &str) -> Result<(), Fail> {
+    fn assign_ticket(&self, _: &TicketKey, _: &crate::AccountId) -> Result<(), Fail> {
         Ok(())
     }
 
@@ -261,13 +261,13 @@ fn a_document_mentions_the_person_whose_account_it_names_at_any_depth() {
         body,
         ..Comment::default()
     };
-    assert!(comment.mentions("me-id"));
-    assert!(!comment.mentions("ana-id"));
+    assert!(comment.mentions(&"me-id".parse().unwrap()));
+    assert!(!comment.mentions(&"ana-id".parse().unwrap()));
     assert!(!Comment {
         body: json!("plain text"),
         ..Comment::default()
     }
-    .mentions("me-id"));
+    .mentions(&"me-id".parse().unwrap()));
 }
 
 #[test]
@@ -350,7 +350,13 @@ fn ticket_from_rest_reads_parent_labels_sprint_points_comments_and_adf() {
     assert!(full.issue_type.subtask);
     assert_eq!(full.project, "PRJ");
     assert_eq!(full.priority, "High");
-    assert_eq!(full.assignee.as_ref().unwrap().account_id, "me-1");
+    assert_eq!(
+        full.assignee
+            .as_ref()
+            .and_then(|who| who.account_id.as_ref())
+            .map(crate::AccountId::as_str),
+        Some("me-1")
+    );
     assert!(full.assignee.as_ref().unwrap().active);
     let parent = full.parent.as_ref().unwrap();
     assert_eq!(
@@ -374,7 +380,7 @@ fn ticket_from_rest_reads_parent_labels_sprint_points_comments_and_adf() {
     assert_eq!(full.comment_total, Some(2));
     assert_eq!(full.comments.len(), 2);
     assert_eq!(full.comments[0].updated, None);
-    assert!(full.comments[0].mentions("bob-2"));
+    assert!(full.comments[0].mentions(&"bob-2".parse().unwrap()));
     assert_eq!(full.comments[1].parent_id.as_deref(), Some("10"));
     assert!(!full.comments[1].author.active);
     assert_eq!(full.links.len(), 2);

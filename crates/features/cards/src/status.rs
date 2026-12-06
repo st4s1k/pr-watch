@@ -322,32 +322,28 @@ impl<'a> Status<'a> {
             let (host, name) = repo.map_or(("github.com", card.repo.as_str()), |repo| {
                 (host_of(&repo.host), repo.repo.as_str())
             });
-            let me = repo
-                .map(|repo| repo.me.as_str())
-                .filter(|me| !me.is_empty())
-                .map_or_else(
-                    || {
-                        logins
-                            .borrow_mut()
-                            .entry(host.to_string())
-                            .or_insert_with(|| {
-                                keep::Keep::on(self.conn)
-                                    .note_get("github_login", host)
-                                    .ok()
-                                    .flatten()
-                                    .filter(|login| !login.trim().is_empty())
-                                    .or_else(|| {
-                                        account
-                                            .and_then(|a| a.login(host).ok())
-                                            .map(|login| login.trim().to_string())
-                                            .filter(|login| !login.is_empty())
-                                    })
-                                    .unwrap_or_default()
-                            })
-                            .clone()
-                    },
-                    str::to_string,
-                );
+            let me = repo.and_then(|repo| repo.me.as_ref()).map_or_else(
+                || {
+                    logins
+                        .borrow_mut()
+                        .entry(host.to_string())
+                        .or_insert_with(|| {
+                            keep::Keep::on(self.conn)
+                                .note_get("github_login", host)
+                                .ok()
+                                .flatten()
+                                .filter(|login| !login.trim().is_empty())
+                                .or_else(|| {
+                                    account
+                                        .and_then(|a| a.login(host).ok())
+                                        .map(|login| login.to_string())
+                                })
+                                .unwrap_or_default()
+                        })
+                        .clone()
+                },
+                ToString::to_string,
+            );
             merged::Place {
                 url: format!("https://{host}/{name}/pull/{}", card.number),
                 me,

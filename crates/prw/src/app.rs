@@ -481,11 +481,11 @@ impl Check for App {
         let settings = Settings::of(&self.state_dir);
         let repos = settings.watched_with_logins(self.adapters.account());
         for repo in &repos {
-            if !repo.me.is_empty() {
+            if let Some(me) = &repo.me {
                 let _ = keep::Keep::on(&conn).note_put(
                     "github_login",
                     repo.host_or_default(),
-                    &repo.me,
+                    me.as_str(),
                 );
             }
         }

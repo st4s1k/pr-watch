@@ -205,7 +205,11 @@ impl<'a> Keep<'a> {
             .map_err(broken)
     }
 
-    pub fn put_names(&self, names: &[(String, String)], now: i64) -> Result<usize, Failure> {
+    pub fn put_names(
+        &self,
+        names: &[(crate::gitlogin::GitLogin, String)],
+        now: i64,
+    ) -> Result<usize, Failure> {
         let tx = self.write()?;
         for (login, name) in names {
             tx.execute(
@@ -224,7 +228,7 @@ impl<'a> Keep<'a> {
         Ok(usize::try_from(kept).unwrap_or(0))
     }
 
-    pub fn name_of(&self, login: &str) -> Result<Option<String>, Failure> {
+    pub fn name_of(&self, login: &crate::gitlogin::GitLogin) -> Result<Option<String>, Failure> {
         self.conn
             .query_row("SELECT name FROM names WHERE login = ?1", [login], |row| {
                 row.get(0)

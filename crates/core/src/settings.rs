@@ -1,3 +1,4 @@
+use crate::gitlogin::GitLogin;
 use crate::prkey::PrNumber;
 use crate::reponame::RepoName;
 use crate::reposlug::RepoSlug;
@@ -8,7 +9,7 @@ pub struct Repo {
     pub repo: RepoSlug,
     pub name: RepoName,
     pub host: String,
-    pub me: String,
+    pub me: Option<GitLogin>,
     pub folder: String,
 }
 
@@ -52,7 +53,7 @@ impl Repo {
             name: repo.short_name(),
             repo,
             host: host.into(),
-            me: String::new(),
+            me: None,
             folder: String::new(),
         }
     }

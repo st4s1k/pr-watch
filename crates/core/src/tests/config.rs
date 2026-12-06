@@ -1,5 +1,6 @@
 use super::Settings;
 use crate::github::MergeMethod;
+use crate::gitlogin::GitLogin;
 use crate::reponame::RepoName;
 use serde_json::json;
 use std::collections::BTreeSet;
@@ -83,24 +84,33 @@ fn watched_ignores_top_level_me_and_resolves_login_per_host() {
         ],
     }));
     let watched = settings.watched();
-    assert_eq!(watched[0].me, "");
-    assert_eq!(watched[1].me, "");
-    assert_eq!(watched[2].me, "pinned");
+    assert_eq!(watched[0].me, None);
+    assert_eq!(watched[1].me, None);
+    assert_eq!(watched[2].me.as_ref().map(GitLogin::as_str), Some("pinned"));
 
     let mut account = crate::account::MockAccount::new();
     account
         .expect_login()
         .withf(|host| host == "github.com")
-        .returning(|_| Ok("new-login".into()));
+        .returning(|_| Ok("new-login".parse().unwrap()));
     account
         .expect_login()
         .withf(|host| host == "ghe.acme.test")
-        .returning(|_| Ok("corp-login".into()));
+        .returning(|_| Ok("corp-login".parse().unwrap()));
 
     let resolved = settings.watched_with_logins(Some(&account));
-    assert_eq!(resolved[0].me, "new-login");
-    assert_eq!(resolved[1].me, "corp-login");
-    assert_eq!(resolved[2].me, "pinned");
+    assert_eq!(
+        resolved[0].me.as_ref().map(GitLogin::as_str),
+        Some("new-login")
+    );
+    assert_eq!(
+        resolved[1].me.as_ref().map(GitLogin::as_str),
+        Some("corp-login")
+    );
+    assert_eq!(
+        resolved[2].me.as_ref().map(GitLogin::as_str),
+        Some("pinned")
+    );
     assert_eq!(crate::login::Wrong::check(&account, &resolved[0]), Ok(()));
     assert_eq!(crate::login::Wrong::check(&account, &resolved[1]), Ok(()));
 }

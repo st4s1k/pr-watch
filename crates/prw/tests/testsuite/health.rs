@@ -30,12 +30,12 @@ mod health_flow {
     }
 
     fn open(number: u32, ticket: &str) -> Value {
-        json!({"key": format!("orders#{number}"), "mine": true, "head": "h1", "base": "main", "reviews": [],
+        json!({"key": format!("orders#{number}"), "mine": true, "head": "a000001", "base": "main", "reviews": [],
         "ticket": ticket})
     }
 
     fn merged(number: u32, ticket: &str) -> Value {
-        json!({"key": format!("orders#{number}"), "mine": true, "head": "h1", "base": "main", "reviews": [],
+        json!({"key": format!("orders#{number}"), "mine": true, "head": "a000001", "base": "main", "reviews": [],
         "ticket": ticket, "merged": true})
     }
 
@@ -271,7 +271,7 @@ mod health_flow {
     }
 
     fn failing(number: u32, mine: bool) -> Value {
-        json!({"key": format!("orders#{number}"), "mine": mine, "head": "h1", "base": "main", "reviews": [],
+        json!({"key": format!("orders#{number}"), "mine": mine, "head": "a000001", "base": "main", "reviews": [],
         "checks": {"failing": 1, "total": 1}})
     }
 

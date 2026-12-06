@@ -8,9 +8,11 @@ use crate::branches::Branches;
 use crate::commitsha::CommitSha;
 use crate::gh::{Failed, Gh};
 use crate::githuberror::says_gone;
+use crate::gitlogin::{BadGitLogin, GitLogin};
 use crate::prkey::PrNumber;
 use crate::prreads::PrReads;
 use crate::prwrites::PrWrites;
+use crate::reach::Reach;
 use crate::reposlug::RepoSlug;
 use crate::settings::Repo;
 use crate::ticketkey::TicketKey;
@@ -19,6 +21,7 @@ use account::{brief, brief_error};
 use threads::{RESOLVE, STARTER};
 
 mod account;
+mod commitauthor;
 mod edit;
 mod etagged;
 mod mergemethod;
@@ -31,6 +34,7 @@ mod threads;
 mod wrote;
 
 pub use account::Unread;
+pub use commitauthor::CommitAuthor;
 pub use edit::Edit;
 use etagged::Etagged;
 pub use mergemethod::MergeMethod;
@@ -257,11 +261,11 @@ impl PrWrites for GhCli {
         self.pr(repo, number).merge(method, head)
     }
 
-    fn request_reviewers(&self, repo: &Repo, number: PrNumber, logins: &[String]) -> Wrote {
+    fn request_reviewers(&self, repo: &Repo, number: PrNumber, logins: &[GitLogin]) -> Wrote {
         self.pr(repo, number).request_reviewers(logins)
     }
 
-    fn remove_reviewers(&self, repo: &Repo, number: PrNumber, logins: &[String]) -> Wrote {
+    fn remove_reviewers(&self, repo: &Repo, number: PrNumber, logins: &[GitLogin]) -> Wrote {
         self.pr(repo, number).remove_reviewers(logins)
     }
 
@@ -317,7 +321,7 @@ impl PrWrites for GhCli {
 }
 
 impl PrReads for GhCli {
-    fn commits(&self, repo: &Repo, number: PrNumber) -> Result<Vec<(String, String)>, Error> {
+    fn commits(&self, repo: &Repo, number: PrNumber) -> Result<Vec<CommitAuthor>, Error> {
         self.pr(repo, number).commits()
     }
 
@@ -379,7 +383,7 @@ impl PrReads for GhCli {
         self.pr(repo, number).files()
     }
 
-    fn thread_starter(&self, repo: &Repo, thread: &str) -> Result<Option<String>, Error> {
+    fn thread_starter(&self, repo: &Repo, thread: &str) -> Result<Option<GitLogin>, Error> {
         let query = format!("query={STARTER}");
         let out = self.read(
             repo,
@@ -399,18 +403,20 @@ impl PrReads for GhCli {
         Ok(
             data["data"]["node"]["comments"]["nodes"][0]["author"]["login"]
                 .as_str()
-                .map(str::to_string),
+                .and_then(|raw| raw.parse().ok()),
         )
     }
 
-    fn comment_author(&self, repo: &Repo, id: &str) -> Result<Option<String>, Error> {
+    fn comment_author(&self, repo: &Repo, id: &str) -> Result<Option<GitLogin>, Error> {
         let path = format!("repos/{}/pulls/comments/{id}", repo.repo);
         let out = self.read(repo, &["api", &path])?;
         let data: Value = serde_json::from_str(&out).map_err(|why| Error::Garbled {
             what: "GitHub's comment".into(),
             why,
         })?;
-        Ok(data["user"]["login"].as_str().map(str::to_string))
+        Ok(data["user"]["login"]
+            .as_str()
+            .and_then(|raw| raw.parse().ok()))
     }
 
     fn review_thread(&self, repo: &Repo, thread: &str) -> Result<Value, Error> {
@@ -462,13 +468,17 @@ impl PrReads for GhCli {
         let filter = format!("q=repo:{} is:pr is:merged merged:>={since}", repo.repo);
         let out = self.read(repo, &["api", "graphql", "-f", &query, "-f", &filter])?;
         let found: Value = serde_json::from_str(&out).unwrap_or_default();
-        let login = |node: &Value| node["author"]["login"].as_str().map(String::from);
+        let login = |node: &Value| {
+            node["author"]["login"]
+                .as_str()
+                .and_then(|raw| raw.parse::<GitLogin>().ok())
+        };
         Ok(found["data"]["search"]["nodes"]
             .as_array()
             .into_iter()
             .flatten()
             .map(|pr| MergedReview {
-                author: login(pr).unwrap_or_default(),
+                author: login(pr),
                 reviewers: pr["reviews"]["nodes"]
                     .as_array()
                     .into_iter()
@@ -810,7 +820,10 @@ impl Branches for GhCli {
         };
         let by_you = newest["state"] == "MERGED"
             && newest["baseRefName"] == default
-            && newest["author"]["login"] == repo.me.as_str();
+            && repo
+                .me
+                .as_ref()
+                .is_some_and(|me| newest["author"]["login"] == me.as_str());
         Ok(by_you
             .then(|| {
                 Some((
@@ -822,11 +835,14 @@ impl Branches for GhCli {
     }
 
     fn merged_into(&self, repo: &Repo, default: &str) -> Result<Vec<(PrNumber, CommitSha)>, Error> {
+        let Some(me) = repo.me.as_ref() else {
+            return Ok(Vec::new());
+        };
         let listed = self.listed(
             repo,
             &[
                 "--author",
-                &repo.me,
+                me.as_str(),
                 "--base",
                 default,
                 "--state",
@@ -850,9 +866,19 @@ impl Branches for GhCli {
 }
 
 impl Account for GhCli {
-    fn login(&self, host: &str) -> Result<String, Unread> {
-        self.asked(host, &["api", "user", "--jq", ".login"])
-            .map(|out| out.trim().to_string())
+    fn login(&self, host: &str) -> Result<GitLogin, Unread> {
+        let out = self.asked(host, &["api", "user", "--jq", ".login"])?;
+        let trimmed = out.trim();
+        if trimmed.is_empty() {
+            return Err(Unread {
+                why: "gh is not logged in".into(),
+                reach: Reach::Answered,
+            });
+        }
+        trimmed.parse().map_err(|why: BadGitLogin| Unread {
+            why: why.to_string(),
+            reach: Reach::Answered,
+        })
     }
 
     fn unreadable(&self, host: &str, repo: &RepoSlug) -> Option<Unread> {
@@ -897,8 +923,17 @@ impl Account for GhCli {
         .map_err(brief_error)
     }
 
-    fn quick_login(&self, host: &str) -> Result<String, Failed> {
-        self.look(host, &["api", "user", "--jq", ".login"])
+    fn quick_login(&self, host: &str) -> Result<Option<GitLogin>, Failed> {
+        let out = self.look(host, &["api", "user", "--jq", ".login"])?;
+        let trimmed = out.trim();
+        if trimmed.is_empty() {
+            Ok(None)
+        } else {
+            trimmed
+                .parse()
+                .map(Some)
+                .map_err(|why: BadGitLogin| Failed::Said(why.to_string()))
+        }
     }
 
     fn quick_repo(&self, host: &str, repo: &RepoSlug) -> Result<(), Failed> {

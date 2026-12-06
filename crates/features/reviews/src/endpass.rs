@@ -9,7 +9,6 @@ use std::process::Child;
 use std::time::Duration;
 
 use prw_core::clock;
-use prw_core::commitsha::CommitSha;
 use prw_core::github::{ReviewEvent, Thread, Wrote};
 use prw_core::log;
 use prw_core::pass::PassEvent;
@@ -194,9 +193,12 @@ impl<'a> EndPass<'a> {
     }
 
     fn only_existing(&self, pr: &PrKey, repo: &Repo) -> bool {
-        self.reads
-            .threads(repo, pr.number())
-            .is_ok_and(|threads| Thread::only_existing(&threads, &repo.me))
+        self.reads.threads(repo, pr.number()).is_ok_and(|threads| {
+            Thread::only_existing(
+                &threads,
+                repo.me.as_ref().map_or("", prw_core::GitLogin::as_str),
+            )
+        })
     }
 
     fn start(&self, pr: &PrKey) -> Result<Child, Failure> {
@@ -293,7 +295,7 @@ impl<'a> EndPass<'a> {
             let held = Lock::get(ctx.conn, &key)?;
             if let Some(held) = held.filter(|held| held.session == claim.session) {
                 let off = if ask.no_mark {
-                    Off::Early(if facts.head == claim.head {
+                    Off::Early(if facts.head.as_str() == claim.head {
                         StopCause::Unknown
                     } else {
                         StopCause::NewCommits
@@ -316,8 +318,7 @@ impl<'a> EndPass<'a> {
             let mut why = "none";
             if facts.open {
                 if facts.head.as_str() == claim.head {
-                    carried =
-                        self.verdict(ctx, repo, pr, &facts.head, claim, ask, facts.to_default())?;
+                    carried = self.verdict(ctx, repo, pr, &facts, claim, ask)?;
                     why = if carried { CARRIED } else { "posted" };
                 } else {
                     log::action(&format!(
@@ -387,11 +388,11 @@ impl<'a> EndPass<'a> {
         ctx: &mut Ctx,
         repo: &Repo,
         pr: &PrKey,
-        head: &CommitSha,
+        facts: &prw_core::github::Facts,
         claim: &Claim,
         ask: &EndAsk,
-        to_default: bool,
     ) -> Result<bool, Error> {
+        let head = &facts.head;
         let key = &pr.to_string();
         let level = Level::of(self.state_dir, repo.name.as_str(), &claim.author);
         let (event, body) = match ask.verdict.as_str() {
@@ -400,7 +401,7 @@ impl<'a> EndPass<'a> {
                 Self::note_body(
                     head.as_str(),
                     &self.reads.threads(repo, pr.number())?,
-                    &repo.me,
+                    repo.me.as_ref().map_or("", prw_core::GitLogin::as_str),
                     ask.note.as_deref().unwrap_or(""),
                 ),
             ),
@@ -422,13 +423,17 @@ impl<'a> EndPass<'a> {
         let id = Self::found_if_unsure(wrote, || {
             let first = body.lines().next().unwrap_or_default();
             let reviews = self.reads.reviews(repo, pr.number()).ok()?;
-            Self::newest(&reviews, &repo.me, |one| {
-                one["state"] == "COMMENTED"
-                    && one["commit_id"] == head.as_str()
-                    && one["body"]
-                        .as_str()
-                        .is_some_and(|text| text.starts_with(first))
-            })
+            Self::newest(
+                &reviews,
+                repo.me.as_ref().map_or("", prw_core::GitLogin::as_str),
+                |one| {
+                    one["state"] == "COMMENTED"
+                        && one["commit_id"] == head.as_str()
+                        && one["body"]
+                            .as_str()
+                            .is_some_and(|text| text.starts_with(first))
+                },
+            )
         })?;
         let carried = ask.verdict == "comment";
         if carried {
@@ -438,7 +443,7 @@ impl<'a> EndPass<'a> {
         }
         let offer = (carried
             && !level.comments_only()
-            && to_default
+            && facts.to_default()
             && !Self::holds_approval(ask.note.as_deref(), &self.threads_or_none(repo, pr)))
         .then_some(head.as_str());
         if offer.is_some() || event == ReviewEvent::Approve {
@@ -557,17 +562,21 @@ impl<'a> EndPass<'a> {
         let body = Self::note_body(
             head,
             &self.reads.threads(repo, pr.number())?,
-            &repo.me,
+            repo.me.as_ref().map_or("", prw_core::GitLogin::as_str),
             text,
         );
         let id = Self::found_if_unsure(self.writes.note(repo, pr.number(), &body), || {
             let first = body.lines().next().unwrap_or_default();
             let notes = self.reads.conversation(repo, pr.number()).ok()?;
-            Self::newest(&notes, &repo.me, |one| {
-                one["body"]
-                    .as_str()
-                    .is_some_and(|text| text.starts_with(first))
-            })
+            Self::newest(
+                &notes,
+                repo.me.as_ref().map_or("", prw_core::GitLogin::as_str),
+                |one| {
+                    one["body"]
+                        .as_str()
+                        .is_some_and(|text| text.starts_with(first))
+                },
+            )
         })?;
         let triage = Triage { id, review: false };
         triage.put(ctx.conn, key)?;

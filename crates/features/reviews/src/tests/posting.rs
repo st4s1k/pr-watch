@@ -12,7 +12,7 @@ fn send(wrote: Wrote, reads: &MockPrReads) -> Result<String, String> {
         repo: "acme/orders".parse().unwrap(),
         name: "orders".parse().unwrap(),
         host: String::new(),
-        me: "me".into(),
+        me: "me".parse().ok(),
         folder: String::new(),
     };
     let mut writes = MockPrWrites::new();
@@ -49,7 +49,7 @@ fn now_at(head: &str) -> MockPrReads {
     let facts = Facts {
         open: true,
         head: head.parse().unwrap(),
-        author: "them".into(),
+        author: "them".parse().unwrap(),
         base: "main".into(),
         default_branch: "main".into(),
     };

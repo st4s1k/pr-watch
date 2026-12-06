@@ -48,7 +48,13 @@ fn line(reads: &dyn PrReads, repo: &Repo, id: &str) -> Result<Result<Said, &'sta
         .map(|c| {
             let by = c["author"]["login"].as_str().unwrap_or("");
             let at = c["createdAt"].as_str().and_then(clock::parse).unwrap_or(0);
-            (by.to_string(), at, by.eq_ignore_ascii_case(&repo.me))
+            (
+                by.to_string(),
+                at,
+                repo.me
+                    .as_ref()
+                    .is_some_and(|me| by.eq_ignore_ascii_case(me.as_str())),
+            )
         })
         .collect()))
 }
@@ -67,7 +73,12 @@ fn conversation(
         step: "the PR's comments are not read",
         why,
     })?;
-    let says = Conversation::of(&talk, &[], &repo.me).threads();
+    let says = Conversation::of(
+        &talk,
+        &[],
+        repo.me.as_ref().map_or("", prw_core::GitLogin::as_str),
+    )
+    .threads();
     let Some(this) = says.iter().find(|say| say.id == thread.id) else {
         return Ok(Err(GONE));
     };

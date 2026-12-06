@@ -15,8 +15,8 @@ pub struct NewComments<'a> {
     pub now: i64,
 }
 
-fn by(comment: &Comment, account: &str) -> bool {
-    !account.is_empty() && comment.author.account_id == account
+fn by(comment: &Comment, account: Option<&prw_core::AccountId>) -> bool {
+    account.is_some_and(|me| comment.author.account_id.as_ref() == Some(me))
 }
 
 fn created(comment: &Comment) -> i64 {
@@ -28,7 +28,7 @@ impl NewComments<'_> {
         found.max_by_key(|one| created(one))
     }
 
-    fn kept(&self, key: &str, comment: &Comment, me: &str) -> Value {
+    fn kept(&self, key: &str, comment: &Comment, me: Option<&prw_core::AccountId>) -> Value {
         let who = if comment.author.display_name.is_empty() {
             "Someone"
         } else {
@@ -39,7 +39,7 @@ impl NewComments<'_> {
             "who": who,
             "url": format!("{}/browse/{key}?focusedCommentId={}", self.board.site(), comment.id),
             "at": created(comment),
-            "asks": comment.mentions(me),
+            "asks": me.is_some_and(|me| comment.mentions(me)),
             "text": comment.text().trim()
         })
     }
@@ -52,7 +52,9 @@ impl NewComments<'_> {
         updated: &str,
         own: &OwnComments,
     ) -> Option<String> {
-        let me = self.data["meId"].as_str().unwrap_or("");
+        let me = self.data["meId"]
+            .as_str()
+            .and_then(|id| id.parse::<prw_core::AccountId>().ok());
         let Some(print) = NewComment::note(conn, PRINT, key) else {
             NewComment::put(
                 conn,
@@ -72,9 +74,9 @@ impl NewComments<'_> {
         let theirs = Self::newest(
             others
                 .clone()
-                .filter(|one| !by(one, me) && created(one) > since),
+                .filter(|one| !by(one, me.as_ref()) && created(one) > since),
         );
-        let yours = Self::newest(others.filter(|one| by(one, me) && created(one) > since));
+        let yours = Self::newest(others.filter(|one| by(one, me.as_ref()) && created(one) > since));
         let mut said = None;
         let mut moved_to = since;
         let machine = NewComment::of(conn, key);
@@ -89,7 +91,7 @@ impl NewComments<'_> {
                 moved_to = created(mine);
             }
             (_, Some(theirs)) => {
-                NewComment::put(conn, KEPT, key, &self.kept(key, theirs, me));
+                NewComment::put(conn, KEPT, key, &self.kept(key, theirs, me.as_ref()));
                 if state != Some(NewComment::New) {
                     let sent = machine.advance(CommentEvent::Comment, Who::Check);
                     NewComment::send(sent, reg, conn, self.now).ok()?;

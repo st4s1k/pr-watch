@@ -143,7 +143,7 @@ fn a_name_ending_in_a_bracket_is_looked_up_and_me_is_not_printed_as_an_id() {
     board.expect_check_login().returning(|| Ok(()));
     board.expect_find_people().returning(|query| match query {
         "Ann" => Ok(vec![Person {
-            account_id: "a-1".into(),
+            account_id: "a-1".parse().ok(),
             display_name: "Ann Lee".into(),
             active: true,
             ..Person::default()

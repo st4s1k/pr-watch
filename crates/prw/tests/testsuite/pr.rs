@@ -33,7 +33,7 @@ mod pr_ask {
     fn a_pr_you_opened_yourself_asks_nobody_and_a_ticket_sessions_pr_asks_one() {
         let s = Sandbox::new(common::PRW);
         s.config(&config(""));
-        let (number, node) = mine(167, ("h167", BRANCH, "main"), "clean");
+        let (number, node) = mine(167, ("a000167", BRANCH, "main"), "clean");
         open_prs_with(&s, &[(number, node)], vec![search(), post()]);
         check(&s);
         assert!(asked(&s).is_empty(), "{:?}", asked(&s));
@@ -49,7 +49,7 @@ mod pr_ask {
         let s = Sandbox::new(common::PRW);
         s.config(&config(r#", "tickets": {"ask_reviewers": false}"#));
         ticket_session(&s, "ORD-5");
-        let (number, node) = mine(167, ("h167", BRANCH, "main"), "clean");
+        let (number, node) = mine(167, ("a000167", BRANCH, "main"), "clean");
         open_prs_with(&s, &[(number, node)], vec![search(), post()]);
         check(&s);
         assert!(asked(&s).is_empty(), "{:?}", asked(&s));
@@ -69,7 +69,7 @@ mod pr_ask {
         ] {
             let s = Sandbox::new(common::PRW);
             s.config(&config(extra));
-            github(&s, ("h2", "h1"));
+            github(&s, ("a000002", "a000001"));
             check_at(&s, now);
             assert_eq!(
                 !asked(&s).is_empty(),
@@ -115,7 +115,7 @@ mod pr_ask {
         let remote = remote(&s);
         remote.main_moves(&s, "c.txt", "from main\n");
         let (number, mut node) = mine(167, (&remote.head, BRANCH, "main"), "behind");
-        node["reviews"] = json!({"nodes": [review("ann", "APPROVED", "old")]});
+        node["reviews"] = json!({"nodes": [review("ann", "APPROVED", "0000001")]});
         node["reviewThreads"] = json!({"nodes": [{"id": "t-ann", "isResolved": false,
         "comments": {"nodes": [{"author": {"login": "ann", "name": "Ann"}}]}}]});
         let note = answer(&["api", "-X", "POST"], &["issues/167/comments"], "{}");
@@ -134,7 +134,7 @@ mod pr_ask {
 
     fn group_check(s: &Sandbox, already: bool) {
         ticket_session(s, "ORD-5");
-        let (number, mut node) = mine(167, ("h167", BRANCH, "main"), "clean");
+        let (number, mut node) = mine(167, ("a000167", BRANCH, "main"), "clean");
         if already {
             node["reviewRequests"] = json!({"nodes": [{"requestedReviewer": {"login": "ann"}}]});
         }
@@ -285,7 +285,7 @@ mod pr_edit {
             &s,
             &[mine(
                 168,
-                ("h168", "feature/x-168", "feature/below"),
+                ("a000168", "feature/x-168", "feature/below"),
                 "clean",
             )],
             answers,
@@ -310,7 +310,7 @@ mod pr_edit {
 
     fn below(state: &str, author: &str) -> String {
         format!(
-            r#"[{{"number": 167, "state": "{state}", "author": {{"login": "{author}"}}, "headRefOid": "h167",
+            r#"[{{"number": 167, "state": "{state}", "author": {{"login": "{author}"}}, "headRefOid": "a000167",
         "baseRefName": "main", "isCrossRepository": false}}]"#
         )
     }
@@ -683,8 +683,8 @@ mod pr_state {
 
     fn pic(key: &str, facts: &Value) -> Value {
         let mut picture = json!({
-            "key": key, "mine": true, "head": "h1", "base": "main", "main": "main",
-            "reviews": [{"by": "me", "state": "COMMENTED", "head": "h1", "mine": true}],
+            "key": key, "mine": true, "head": "a000001", "base": "main", "main": "main",
+            "reviews": [{"by": "me", "state": "COMMENTED", "head": "a000001", "mine": true}],
         });
         for (name, value) in facts.as_object().expect("facts") {
             picture[name] = value.clone();
@@ -850,7 +850,10 @@ mod pr_state {
         let p = pic("orders#171", &json!({"findings": 1}));
         send(&s, T0, &[p]);
         done(&s, "orders#171", "fixes_staged", "fix-orders#171-2");
-        let fresh = pic("orders#171", &json!({"head": "h2", "behind_main": false}));
+        let fresh = pic(
+            "orders#171",
+            &json!({"head": "a000002", "behind_main": false}),
+        );
         send(&s, T0, &[fresh]);
         let end = done(&s, "orders#171", "pushed", "push-orders#171-3");
         assert_eq!(
@@ -863,7 +866,7 @@ mod pr_state {
         );
 
         send(&s, T0, &[pic("orders#175", &json!({}))]);
-        send(&s, T0, &[pic("orders#175", &json!({"head": "h2"}))]);
+        send(&s, T0, &[pic("orders#175", &json!({"head": "a000002"}))]);
         assert_eq!(kept(&s, "orders#175")["state"], "in_review");
         let early = done(&s, "orders#175", "fixes_staged", "fix-orders#175-3");
         assert_eq!(
@@ -1111,7 +1114,7 @@ mod pr_state {
                     "me",
                     "ORD-5 Add the thing",
                     &json!({
-                        "reviews": {"nodes": [{"author": {"login": "me"}, "state": "COMMENTED", "commit": {"oid": "h167"}}]},
+                        "reviews": {"nodes": [{"author": {"login": "me"}, "state": "COMMENTED", "commit": {"oid": "a000167"}}]},
                         "reviewThreads": {"nodes": [thread(false, "me"), thread(false, "me"), thread(true, "me")]},
                     }),
                 ),

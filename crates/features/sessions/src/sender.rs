@@ -25,7 +25,7 @@ impl<'a> Sender<'a> {
         if !session
             .cli
             .provider()
-            .deliver_message(&session.claude, &body)
+            .deliver_message(session.conversation.as_ref(), &body)
         {
             self.sessions
                 .send(&session.host, &body)

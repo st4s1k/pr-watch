@@ -43,7 +43,7 @@ fn a_click_on_a_choice_of_the_dialog_presses_its_keys_in_the_window() {
         kind: Kind::Plan,
         key: prw_sessions::SessionKey::parse(KEY),
         host: SESSION.into(),
-        claude: CLAUDE.into(),
+        conversation: CLAUDE.parse().ok(),
         ..Record::default()
     };
     Record::claim(&mut conn, &record, false).unwrap();

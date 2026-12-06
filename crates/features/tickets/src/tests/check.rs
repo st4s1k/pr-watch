@@ -247,7 +247,7 @@ fn handover_limited_does_not_write_plan_until_when_continuation_cannot_start() {
         kind: prw_core::session::Kind::Build,
         key: prw_sessions::SessionKey::parse("PRJ-7"),
         job: "build".into(),
-        claude: conv_id.into(),
+        conversation: conv_id.parse().ok(),
         state: "working".into(),
         cli: prw_core::cli::Cli::Agy,
         folder: dir.display().to_string(),

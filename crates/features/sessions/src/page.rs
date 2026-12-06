@@ -185,7 +185,9 @@ impl Page {
             }
         };
         json!({
-            "id": record.id, "tmux": record.host, "pid": null, "session": record.claude, "kind": record.kind,
+            "id": record.id, "tmux": record.host, "pid": null,
+            "session": record.conversation.as_ref().map_or("", prw_core::ConversationId::as_str),
+            "kind": record.kind,
             "cli": record.cli.word(), "cliName": record.cli.name(), "cliWhy": record.cli_why,
             "continuedFrom": record.continued_from,
             "repo": repo, "pr": number, "job": Self::words(record.kind).0, "head": null, "key": record.key,
@@ -497,7 +499,9 @@ impl Page {
     fn closed(record: &Record) -> Value {
         json!({
             "at": View::stamp(if record.event == "end" { record.event_at } else { record.since }),
-            "startedAt": View::stamp(record.since), "queuedAt": null, "head": null, "session": record.claude, "open": false,
+            "startedAt": View::stamp(record.since), "queuedAt": null, "head": null,
+            "session": record.conversation.as_ref().map_or("", prw_core::ConversationId::as_str),
+            "open": false,
             "cli": record.cli.word(), "cliName": record.cli.name(), "cliWhy": record.cli_why, "continuedFrom": record.continued_from,
             "why": null, "ended": null, "reviewed": null,
         })

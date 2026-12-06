@@ -189,7 +189,10 @@ impl PlanLimit {
         else {
             return Ok(None);
         };
-        if let Some(log) = SessionLog::of(session.cli, Path::new(&session.folder), &session.claude)
+        if let Some(log) = session
+            .conversation
+            .as_ref()
+            .and_then(|id| SessionLog::of(session.cli, Path::new(&session.folder), id))
         {
             return Ok(Self::in_log_for(session.cli, log.path())
                 .map(|(said, written)| (session, said, written)));

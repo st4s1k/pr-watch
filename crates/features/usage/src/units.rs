@@ -58,7 +58,8 @@ pub fn all_logs() -> Vec<PathBuf> {
 }
 
 pub fn log_in_project(folder: &Path, id: &str) -> Option<PathBuf> {
-    Cli::Claude.conversation_log(folder, id)
+    let id = id.parse().ok()?;
+    Cli::Claude.conversation_log(folder, &id)
 }
 
 pub fn log_of(id: &str) -> Option<PathBuf> {

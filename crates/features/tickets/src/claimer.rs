@@ -52,8 +52,14 @@ impl<'a> Claimer<'a> {
                 let claude = self
                     .records
                     .iter()
-                    .find(|one| one.id == name && one.state != "ended" && !one.claude.is_empty())
-                    .map(|one| one.claude.as_str())?;
+                    .find(|one| {
+                        one.id == name && one.state != "ended" && one.conversation.is_some()
+                    })
+                    .and_then(|one| {
+                        one.conversation
+                            .as_ref()
+                            .map(prw_core::ConversationId::as_str)
+                    })?;
                 self.running.iter().find(|one| one.session == claude)
             })
     }

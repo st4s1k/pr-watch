@@ -242,11 +242,12 @@ fn start(tools: &Path) -> Option<()> {
         return Some(());
     }
     if source == "clear" {
+        let session = crate::devchat::DevChat::session_id(&hook);
         crate::settle::grant(
             tools,
-            crate::devchat::DevChat::session_id(&hook)
-                .as_deref()
-                .unwrap_or(""),
+            session
+                .as_ref()
+                .map_or("", prw_core::ConversationId::as_str),
         );
     }
     let handover_file = DevHome::of(tools).join("state/settle-handover.md");

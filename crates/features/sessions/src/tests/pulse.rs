@@ -49,7 +49,7 @@ fn on(w: &mut World, (id, kind): (&str, Kind), (pr, key): (&str, &str)) -> Recor
         kind,
         pr: pr.into(),
         key: crate::sessionkey::SessionKey::parse(key),
-        claude: format!("claude-{id}"),
+        conversation: format!("claude-{id}").parse().ok(),
         since: T0 - 3600,
         began: T0 - 3600,
         state: "starting".into(),

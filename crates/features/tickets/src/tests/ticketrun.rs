@@ -284,7 +284,7 @@ fn resume_fetches_origin_in_the_tickets_folder_before_its_session_goes_on() {
         key: prw_sessions::SessionKey::parse("PRJ-88"),
         host: "PRJ-88-orders-plan".into(),
         folder: folder.display().to_string(),
-        claude: "claude-fetch-1".into(),
+        conversation: "claude-fetch-1".parse().ok(),
         state: "ended".into(),
         ..Record::default()
     };
@@ -462,7 +462,7 @@ fn resume_on_a_stopped_ticket_with_no_conversation_starts_fresh_on_the_same_reco
         key: prw_sessions::SessionKey::parse("PRJ-2121"),
         host: "PRJ-2121-orders-plan".into(),
         folder: folder.display().to_string(),
-        claude: "claude-fresh-2121".into(),
+        conversation: "claude-fresh-2121".parse().ok(),
         state: "ended".into(),
         ..Record::default()
     };
@@ -652,7 +652,7 @@ fn a_ticket_stop_moves_its_reworking_pr_to_stopped() {
         "key": "acme-orders#903",
         "ticket": "PRJ-2123",
         "mine": true,
-        "head": "abc123",
+        "head": "abc1234",
     });
     prw_core::keep::Keep::on(&conn)
         .put_picture(PR, "acme-orders#903", T0, &pic.to_string())
@@ -779,7 +779,7 @@ fn resume_rework_moves_stopped_ticket_to_build_and_finds_multi_repo_build_sessio
         "key": "orders#904",
         "ticket": "PRJ-2124",
         "mine": true,
-        "head": "abc123",
+        "head": "abc1234",
     });
     keep::Keep::on(&conn)
         .put_picture(PR, "orders#904", T0, &pic.to_string())
@@ -790,7 +790,7 @@ fn resume_rework_moves_stopped_ticket_to_build_and_finds_multi_repo_build_sessio
         key: prw_sessions::SessionKey::parse("PRJ-2124@orders"),
         host: "PRJ-2124-orders-build".into(),
         folder: folder.display().to_string(),
-        claude: "claude-rework".into(),
+        conversation: "claude-rework".parse().ok(),
         ..Record::default()
     };
     Record::claim(&mut conn, &rec, false).unwrap();
@@ -930,7 +930,7 @@ fn resume_rework_rolls_back_stopped_ticket_when_session_start_fails() {
         "key": "orders#905",
         "ticket": "PRJ-2125",
         "mine": true,
-        "head": "abc123",
+        "head": "abc1234",
     });
     keep::Keep::on(&conn)
         .put_picture(PR, "orders#905", T0, &pic.to_string())
@@ -941,7 +941,7 @@ fn resume_rework_rolls_back_stopped_ticket_when_session_start_fails() {
         key: prw_sessions::SessionKey::parse("PRJ-2125@orders"),
         host: "PRJ-2125-orders-build".into(),
         folder: folder.display().to_string(),
-        claude: "claude-rework".into(),
+        conversation: "claude-rework".parse().ok(),
         state: "ended".into(),
         ..Record::default()
     };

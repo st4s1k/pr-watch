@@ -77,7 +77,7 @@ fn build_by_itself_builds_a_ready_plan_inside_the_working_hours_only() {
         key: prw_sessions::SessionKey::parse("PRJ-10"),
         host: "PRJ-10-orders-plan".into(),
         folder: folder.display().to_string(),
-        claude: "claude-plan-10".into(),
+        conversation: "claude-plan-10".parse().ok(),
         ..Record::default()
     };
     Record::claim(&mut conn, &record, false).unwrap();

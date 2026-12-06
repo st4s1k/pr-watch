@@ -38,7 +38,12 @@ impl Pulled<'_> {
             pushed["own"].as_str().unwrap_or(""),
         );
         let holder = Record::get(conn, own).ok().flatten();
-        let is_holder = own == session || holder.is_some_and(|one| one.claude == session);
+        let is_holder = own == session
+            || holder.is_some_and(|one| {
+                one.conversation
+                    .as_ref()
+                    .is_some_and(|conv| conv.as_str() == session)
+            });
         let told = format!("pulled:{session}:{}@{sha}", pr.key);
         if own.is_empty()
             || is_holder

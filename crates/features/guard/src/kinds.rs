@@ -1,6 +1,12 @@
 use prw_core::action::Word;
 use prw_core::session::Kind;
 
+macro_rules! ticket_text {
+    () => {
+        "`prw jira text <KEY>...` prints the description and comments; `description <KEY> get <file>` only saves the backup before a `put`"
+    };
+}
+
 pub struct Allowed {
     pub name: Word,
     pub forms: &'static [&'static str],
@@ -8,15 +14,78 @@ pub struct Allowed {
 }
 
 impl Allowed {
-    pub fn commands(&self) -> Vec<String> {
-        self.forms
-            .iter()
-            .map(|form| match *form {
-                "" => format!("prw {}", self.name),
-                form => format!("prw {} {form}", self.name),
-            })
-            .collect()
+    pub fn command(&self, form: &str) -> String {
+        match form {
+            "" => format!("prw {}", self.name),
+            form => format!("prw {} {form}", self.name),
+        }
     }
+
+    pub fn commands(&self) -> Vec<String> {
+        self.forms.iter().map(|form| self.command(form)).collect()
+    }
+
+    pub fn says_for(&self, form: &str) -> &'static str {
+        form_says(self.name, form).unwrap_or(self.says)
+    }
+}
+
+fn form_says(name: Word, form: &str) -> Option<&'static str> {
+    Some(match (name, form) {
+        (Word::Jira, "fetch") => "fetch a ticket to XML: `<KEY> [<file>]`",
+        (Word::Jira, "search") => "search tickets by text: `<text>`",
+        (Word::Jira, "root") => "print the root parent key of a ticket: `<KEY>...`",
+        (Word::Jira, "text") => "print a ticket's description and comments: `<KEY>...`",
+        (Word::Jira, "render") => "render a fetched ticket XML to plain text: `<file.xml>`",
+        (Word::Jira, "attachments") => "download a ticket's attachments: `<KEY> <dir>`",
+        (Word::Jira, "changes") => "show what changed on a ticket since the last check: `<KEY>...`",
+        (Word::Jira, "description") => ticket_text!(),
+        (Word::Jira, "comment") => "post or update a comment on a ticket: `<KEY> <file>`",
+        (Word::Jira, "qa") => "replace the story's For QA section: `<KEY> <file>`",
+        (Word::Jira, "row") => "update or remove one PR row in the Pull requests table: `<KEY> <PR> <file>|--remove`",
+        (Word::Jira, "line") => "update or remove one line under a heading: `<KEY> <section> <match> <file>|--remove`",
+        (Word::Jira, "transition") => "move a ticket to another status: `<KEY> [<id>]`",
+        (Word::Read, "refs") => "read the reference repos at their latest main",
+        (Word::Read, "code") => "search or show a file in a repo: `<repo> <pattern> [<path>]` or `<repo> show <path>`",
+        (Word::Read, "pr") => "read a PR, its diff, range-diff, file or grep: `<repo> <pr> [diff|range|file|grep ...]`",
+        (Word::Read, "prs") => "list open PRs: `[<which>]`",
+        (Word::Read, "log") => "show a repo's git log: `<repo> [<path>]`",
+        (Word::Read, "job") => "save a CI job's log to a file: `<repo> <id> <file>`",
+        (Word::Read, "save") => "save a PR's file to disk: `<repo> <pr> <path> <file>`",
+        (Word::Review, "claim") => "claim and lock the PR for review: `<repo> <pr>`",
+        (Word::Review, "start-pass") => "start a review pass and print the head: `<repo> <pr>`",
+        (Word::Review, "heartbeat") => "extend the review lock while working: `<repo> <pr>`",
+        (Word::Review, "ask") => "record a review question before checking: `<repo> <pr> <source> <question>`",
+        (Word::Review, "answer") => "record the answer to a review question: `<repo> <pr> <n> yes|no <answer>`",
+        (Word::Review, "searched") => "record the files, lines and findings checked: `<repo> <pr> <files> <lines> <found>`",
+        (Word::Review, "limit") => "record what this pass could not check: `<repo> <pr> <what>`",
+        (Word::Review, "threads") => "list the PR's review threads with their ids: `<repo> <pr>`",
+        (Word::Review, "resolve") => "resolve a review thread by id: `<repo> <thread-id>`",
+        (Word::Review, "hide") => "hide a previous review comment: `<repo> <pr> <review-id>`",
+        (Word::Review, "post") => "post the review findings from a file: `<repo> <pr> <file>`",
+        (Word::Review, "edit") => "edit a posted review comment: `<repo> <pr> <comment-id> <file>`",
+        (Word::Review, "tidy") => "clean up expired review locks",
+        (Word::Review, "end-pass") => "end the review pass and record its result: `<repo> <pr>`",
+        (Word::Review, "release") => "release the review lock without ending a pass: `<repo> <pr>`",
+        (Word::Review, "status") => "show the review lock and pass status: `<repo> <pr>`",
+        (Word::Review, "self-start") => "start a private review on your own PR: `<repo> <pr>`",
+        (Word::Review, "self-end") => "end a private review on your own PR: `<repo> <pr>`",
+        (Word::Review, "settle") => "settle a private review finding: `<repo> <pr> <finding> <verdict>`",
+        (Word::Review, "conflict-start") => "start a short conflict-check pass: `<repo> <pr>`",
+        (Word::Review, "conflict-end") => "end a short conflict-check pass: `<repo> <pr>`",
+        (Word::Review, "checks-start") => "start a short checks-only pass: `<repo> <pr>`",
+        (Word::Review, "checks-end") => "end a short checks-only pass: `<repo> <pr>`",
+        (Word::Watch, "log") => "read the watch log of a session or key: `<session or key>`",
+        (Word::Watch, "note") => "add a note to a session or key: `<session or key> \"<text>\"`",
+        (Word::Watch, "tell") => "send a message to a stuck session: `<session> \"<text>\"`",
+        (Word::Watch, "close") => "close a stuck session: `<session> \"<why>\"`",
+        (Word::Watch, "resume") => "resume a stopped session: `<session>`",
+        (Word::Watch, "unblock") => "unblock a waiting ticket key: `<key>`",
+        (Word::Watch, "give-up-rebase") => "stop retrying a stuck rebase: `<key>`",
+        (Word::Watch, "review") => "trigger a review for a ticket key: `<key>`",
+        (Word::Watch, "your-call") => "hand a stuck key to the maintainer: `<key> \"<why>\"`",
+        _ => return None,
+    })
 }
 
 const fn word(name: Word, forms: &'static [&'static str], says: &'static str) -> Allowed {
@@ -146,11 +215,6 @@ const CHAT_SAY: Allowed = word(
     &[""],
     "show a message in the chat: `<id> say|ask|changed|working \"<text>\"`",
 );
-macro_rules! ticket_text {
-    () => {
-        "`prw jira text <KEY>...` prints the description and comments; `description <KEY> get <file>` only saves the backup before a `put`"
-    };
-}
 const JIRA_READS: Allowed = word(
     Word::Jira,
     &[

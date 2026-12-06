@@ -158,3 +158,40 @@ fn a_review_session_permissions_include_git_range_diff() {
         "{permissions:?}"
     );
 }
+
+#[test]
+fn each_prw_command_in_a_group_has_its_own_line() {
+    for kind in KINDS {
+        let block = words(kind)["block"].as_str().expect("block").to_string();
+        let mut by_group: std::collections::BTreeMap<&str, Vec<(&str, &str)>> =
+            std::collections::BTreeMap::new();
+        for line in block.lines() {
+            let Some(rest) = line.strip_prefix("- `") else {
+                continue;
+            };
+            let Some((command, says)) = rest.split_once("`: ") else {
+                continue;
+            };
+            let mut parts = command.split_whitespace();
+            if parts.next() != Some("prw") {
+                continue;
+            }
+            let Some(group) = parts.next() else {
+                continue;
+            };
+            if parts.next().is_some() {
+                by_group.entry(group).or_default().push((command, says));
+            }
+        }
+        for (group, entries) in by_group {
+            let mut seen = std::collections::BTreeMap::new();
+            for (command, says) in entries {
+                if let Some(other) = seen.insert(says, command) {
+                    panic!(
+                        "{kind} `prw {group}` repeats the same line for `{other}` and `{command}`: {says}"
+                    );
+                }
+            }
+        }
+    }
+}

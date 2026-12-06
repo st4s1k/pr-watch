@@ -1,5 +1,5 @@
-use crate::painted::{Draw, Painted};
-use crate::stages::Stages;
+use super::painted::{Draw, Painted};
+use super::stages::Stages;
 use eframe::egui::{self, Color32, FullOutput, Pos2, Rect, RichText, Role, Shape};
 use egui_kittest::kittest::{By, NodeT, Queryable};
 use egui_kittest::Harness;

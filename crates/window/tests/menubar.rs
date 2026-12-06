@@ -1,5 +1,4 @@
-#[path = "common/panelled.rs"]
-mod panelled;
+use crate::panelled;
 
 use eframe::egui::{self, Context, RawInput, ViewportCommand, ViewportEvent, ViewportId};
 use egui_kittest::Harness;

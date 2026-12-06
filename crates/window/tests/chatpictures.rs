@@ -1,5 +1,4 @@
-#![allow(clippy::disallowed_methods)]
-mod common;
+use crate::common;
 
 use common::watching::{window, Watching, CHAT_DRAFT_WORLD, CHAT_WORLD};
 use egui_kittest::Harness;

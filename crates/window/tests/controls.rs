@@ -1,38 +1,19 @@
-#![allow(clippy::disallowed_methods)]
-mod common;
-#[path = "controls/list.rs"]
 mod list;
-#[path = "controls/scene.rs"]
 mod scene;
-#[path = "controls/scenes.rs"]
 mod scenes;
-#[path = "controls/scenes_bars.rs"]
 mod scenes_bars;
-#[path = "controls/scenes_chat.rs"]
 mod scenes_chat;
-#[path = "controls/scenes_mine.rs"]
 mod scenes_mine;
-#[path = "controls/scenes_panel.rs"]
 mod scenes_panel;
-#[path = "controls/scenes_panes.rs"]
 mod scenes_panes;
-#[path = "controls/scenes_prs.rs"]
 mod scenes_prs;
-#[path = "controls/scenes_reviews.rs"]
 mod scenes_reviews;
-#[path = "controls/scenes_settings.rs"]
 mod scenes_settings;
-#[path = "controls/scenes_tickets.rs"]
 mod scenes_tickets;
-#[path = "controls/scenes_tools.rs"]
 mod scenes_tools;
-#[path = "controls/shown.rs"]
 mod shown;
-#[path = "controls/stage.rs"]
 mod stage;
-#[path = "controls/worlds.rs"]
 mod worlds;
-#[path = "controls/worlds_mine.rs"]
 mod worlds_mine;
 
 use list::{Control, Listed};
@@ -169,9 +150,9 @@ fn no_listed_control_is_missing_from_the_window() {
 }
 
 mod walk {
+    use super::scene::{Scene, Target};
+    use super::worlds::Worlds;
     use super::*;
-    use crate::scene::{Scene, Target};
-    use crate::worlds::Worlds;
     use prw_window::pane::Pane;
 
     fn walked(line: &str, scene: &Scene) -> Result<(), String> {

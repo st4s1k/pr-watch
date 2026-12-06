@@ -1,5 +1,5 @@
+use super::scene::{Nth, Surface, Target};
 use crate::common::fixed::Fixed;
-use crate::scene::{Nth, Surface, Target};
 use eframe::egui;
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;

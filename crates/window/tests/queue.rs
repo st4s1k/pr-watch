@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 
 use common::watching::{fix_clock, queue_world, window, with_row_in, Seen, Watching};
 use eframe::egui::Role;

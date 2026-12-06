@@ -1,5 +1,5 @@
-use crate::scene::{Scene, Target};
-use crate::worlds::{Worlds, GROUPED};
+use super::scene::{Scene, Target};
+use super::worlds::{Worlds, GROUPED};
 use prw_window::pane::Pane;
 
 const ROW: Target = Target::row("Retry upload on timeout");

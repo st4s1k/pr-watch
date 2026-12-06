@@ -1,4 +1,3 @@
-#![allow(clippy::disallowed_methods)]
 mod status_item {
     use eframe::egui::Context;
     use prw_window::appmenu::AppMenu;
@@ -166,8 +165,7 @@ mod status_item {
     }
 }
 
-#[path = "common/panelled.rs"]
-mod panelled;
+use crate::panelled;
 
 mod panel {
     use super::panelled::{Asked, Panelled};

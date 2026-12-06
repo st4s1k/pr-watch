@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 
 use common::watching::{merged_world, window, Answer, Seen, Watching};
 use eframe::egui;

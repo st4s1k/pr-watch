@@ -371,7 +371,7 @@ fn the_guard_alone_runs_its_tests_under_the_lock() {
             .collect::<Vec<_>>(),
         [
             "nextest run --no-fail-fast -p prw -E test(each_crate_holds_its_baseline) | test(no_file_holds_a_comment)",
-            "nextest run --no-fail-fast -p prw-ui --test rules",
+            "nextest run --no-fail-fast -p prw-ui --test all --no-tests=fail -E test(/^rules::/)",
         ]
     );
 }

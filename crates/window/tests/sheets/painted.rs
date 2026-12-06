@@ -117,10 +117,10 @@ impl Painted {
     pub fn inspect(
         &mut self,
         draw: Draw,
-        check: impl FnOnce(&egui::Context, &egui::FullOutput, egui::Rect, &[crate::guard::AccessNode]),
+        check: impl FnOnce(&egui::Context, &egui::FullOutput, egui::Rect, &[super::guard::AccessNode]),
     ) -> Result<(), String> {
         self.cell(false, draw)?;
-        let nodes = crate::guard::nodes_of(&self.harness);
+        let nodes = super::guard::nodes_of(&self.harness);
         check(
             &self.harness.ctx,
             self.harness.output(),

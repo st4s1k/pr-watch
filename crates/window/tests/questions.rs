@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 
 use common::fixed::{Calls, Fixed, ASKS_WORLD, REVIEWS_WORLD, WORLD};
 use common::watching::{window, Watching, CHAT_WORLD};

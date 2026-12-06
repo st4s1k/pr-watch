@@ -1,5 +1,4 @@
-#[path = "common/panelled.rs"]
-mod panelled;
+use crate::panelled;
 
 use eframe::egui::{self, Role};
 use egui_kittest::{

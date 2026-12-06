@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 
 use common::watching::{fix_clock, recent_world, window, Answer, Seen, Watching};
 use egui_kittest::{kittest::Queryable, Harness};

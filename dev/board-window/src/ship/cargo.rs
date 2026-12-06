@@ -17,6 +17,7 @@ use std::time::Instant;
 
 pub const CARGO_MISSING: &str = "cargo missing";
 pub const GUARD_TESTS: &str = "test(each_crate_holds_its_baseline) | test(no_file_holds_a_comment)";
+pub const RULES_TESTS: &str = "test(/^rules::/)";
 pub const DISK_FULL: &str = "disk full";
 const STOPPED: &str = "Cancelling due to signal";
 const CRATES: [&str; 2] = ["dev/board-window", "dev/ticketboard/crates/ticketboard"];
@@ -98,7 +99,10 @@ const GUARD: [(&str, &[&str]); 2] = [
             "-p",
             "prw-ui",
             "--test",
-            "rules",
+            "all",
+            "--no-tests=fail",
+            "-E",
+            RULES_TESTS,
         ],
     ),
 ];

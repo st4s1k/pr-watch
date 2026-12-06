@@ -1,6 +1,4 @@
-#![allow(clippy::disallowed_methods)]
-#[path = "common/panelled.rs"]
-mod panelled;
+use crate::panelled;
 
 use eframe::egui;
 use egui_kittest::Harness;

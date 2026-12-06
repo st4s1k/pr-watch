@@ -5,7 +5,7 @@ use crate::cmds::devhome::DevHome;
 use crate::cmds::devsetup::Setup;
 use crate::dayfixture::DayFixture;
 use crate::program::Program;
-use crate::ship::cargo::{Cargo, GUARD_TESTS};
+use crate::ship::cargo::{Cargo, GUARD_TESTS, RULES_TESTS};
 use std::fmt::Write as _;
 use std::fs;
 use std::io::Write;
@@ -76,7 +76,15 @@ impl WindowTests {
         let mut steps: Vec<Step> = vec![
             Box::new(|| LintTests::run(tools, tmp)),
             Box::new(|| {
-                let mut rules = guard(&["-p", "prw-ui", "--test", "rules"]);
+                let mut rules = guard(&[
+                    "-p",
+                    "prw-ui",
+                    "--test",
+                    "all",
+                    "--no-tests=fail",
+                    "-E",
+                    RULES_TESTS,
+                ]);
                 Self::when_shape_changed(tools, || Check::command(&mut rules, tmp))
             }),
             Box::new(|| {

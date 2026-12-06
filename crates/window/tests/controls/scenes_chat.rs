@@ -1,6 +1,6 @@
+use super::scene::{Scene, Target};
+use super::worlds::Worlds;
 use crate::common::fixed::TICKETS_WORLD;
-use crate::scene::{Scene, Target};
-use crate::worlds::Worlds;
 use prw_window::pane::Pane;
 
 const WORKING: &str = include_str!("../worlds/chat-working.json");

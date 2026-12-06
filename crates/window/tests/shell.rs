@@ -1,7 +1,5 @@
-#![allow(clippy::disallowed_methods)]
-mod common;
-#[path = "common/panelled.rs"]
-mod panelled;
+use crate::common;
+use crate::panelled;
 
 use common::watching::Watching;
 use eframe::egui::{self, Context, ViewportCommand, ViewportId};

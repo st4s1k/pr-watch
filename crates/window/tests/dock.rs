@@ -1,4 +1,3 @@
-#![cfg(target_os = "macos")]
 use eframe::egui::Context;
 use objc2::runtime::{AnyObject, Bool, ClassBuilder, NSObject};
 use objc2::{msg_send, sel, ClassType};

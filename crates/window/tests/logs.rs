@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 
 use common::watching::{errors_world, events_world, fix_clock, window, Seen, Watching};
 use eframe::egui::{accesskit::Role, Key, Modifiers};

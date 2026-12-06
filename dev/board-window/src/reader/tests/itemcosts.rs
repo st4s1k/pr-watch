@@ -591,3 +591,144 @@ fn in_flight_text_for_l_reads_usually_about_the_real_median_in_week_pct() {
     let text = crate::flight::FlightPart::this_build_line(Some(0.1), usual, Some(1.0));
     assert_eq!(text, "about 0.1 %, usually about 3.9 %");
 }
+
+#[test]
+fn round_trip_keeps_unknown_fields_in_item_costs() {
+    let dir = std::env::temp_dir().join(format!("prw-itemcosts-unknown-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let tools = dir.join("tools");
+    let state = DevHome::of(&tools).join("state");
+    std::fs::create_dir_all(&state).unwrap();
+    std::fs::write(
+        state.join("item-costs.json"),
+        r#"{"a":{"source":"subscription","size":"M","future_field":"kept"}}"#,
+    )
+    .unwrap();
+    let rec = read(&mut Kept::default(), &tools);
+    save(&tools, &rec);
+    let raw: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(state.join("item-costs.json")).unwrap())
+            .unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(raw["a"]["future_field"], json!("kept"));
+}
+
+#[test]
+fn start_on_and_shipped_recover_empty_source_from_session_logs() {
+    let dir = std::env::temp_dir().join(format!("prw-itemcosts-recover-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let tools = dir.join("tools");
+    let home = DevHome::of(&tools);
+    let state = home.join("state");
+    let sessions = home.join("sessions");
+    std::fs::create_dir_all(&state).unwrap();
+    std::fs::create_dir_all(&sessions).unwrap();
+
+    let agy = Step::Agy(Pool::Gemini, Way::Subscription);
+    let mut started_rec = with(vec![(
+        "started-empty".into(),
+        ItemCost {
+            size: "M".into(),
+            kind: "behaviour".into(),
+            ..ItemCost::default()
+        },
+    )]);
+    start_on(
+        &mut started_rec,
+        agy,
+        &item("started-empty", "M"),
+        "20261206-040000-build.txt",
+        &StartCost {
+            units: None,
+            unit: None,
+            usd: None,
+            quota_pct: None,
+        },
+        at("2026-12-06T04:00:00Z"),
+    );
+    assert_eq!(started_rec["started-empty"].source, agy.word());
+
+    std::fs::write(
+        sessions.join("20261206-041000-build.txt.source"),
+        r#"{"source":"antigravity","step":"antigravity-gemini-subscription","model":"gemini-4-neon","effort":"high"}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        sessions.join("20261206-041000-build.txt.sid"),
+        "conv-recover\n",
+    )
+    .unwrap();
+    std::fs::write(
+        sessions.join("20261206-041000-build.txt.tokens"),
+        "200000\n",
+    )
+    .unwrap();
+
+    let seeded = with(vec![
+        (
+            "agy-empty".into(),
+            ItemCost {
+                size: "M".into(),
+                kind: "behaviour".into(),
+                sessions: vec!["20261206-041000-build.txt".into()],
+                ..ItemCost::default()
+            },
+        ),
+        (
+            "no-logs".into(),
+            ItemCost {
+                size: "M".into(),
+                kind: "behaviour".into(),
+                sessions: vec!["20261206-042000-build.txt".into()],
+                ..ItemCost::default()
+            },
+        ),
+        (
+            "backfill-agy".into(),
+            ItemCost {
+                size: "S".into(),
+                kind: "bug".into(),
+                shipped: "2026-12-06T03:00:00Z".into(),
+                sessions: vec!["20261206-041000-build.txt".into()],
+                ..ItemCost::default()
+            },
+        ),
+        (
+            "backfill-none".into(),
+            ItemCost {
+                size: "S".into(),
+                kind: "bug".into(),
+                shipped: "2026-12-06T03:00:00Z".into(),
+                sessions: vec!["20261206-042000-build.txt".into()],
+                ..ItemCost::default()
+            },
+        ),
+    ]);
+    save(&tools, &seeded);
+
+    super::shipped(&tools, "agy-empty");
+    super::shipped(&tools, "no-logs");
+
+    let mut rec = read(&mut Kept::default(), &tools);
+    assert_eq!(rec["agy-empty"].source, agy.word());
+    assert!(rec["agy-empty"].real_units.is_some_and(|u| u > 0.0));
+    assert_eq!(rec["no-logs"].source, "");
+    assert_eq!(
+        estimate(&rec, &[], agy, "M", "behaviour", ("", "")),
+        rec["agy-empty"].real_units
+    );
+
+    backfill_quota_now(&mut Kept::default(), &tools, &mut rec);
+    assert_eq!(rec["backfill-agy"].source, agy.word());
+    assert!(rec["backfill-agy"].real_units.is_some_and(|u| u > 0.0));
+    assert_eq!(rec["backfill-none"].source, "");
+
+    let saved = read(&mut Kept::default(), &tools);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(saved["backfill-agy"].source, agy.word());
+    assert_eq!(
+        saved["backfill-agy"].real_units,
+        rec["backfill-agy"].real_units
+    );
+    assert_eq!(saved["backfill-none"].source, "");
+}

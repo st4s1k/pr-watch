@@ -224,7 +224,7 @@ fn files_item_ts_refuses_are_red_too() {
     broken(
         "b",
         "\"id\":\"b\"",
-        "\"id\":\"b\",\"steps\":[{\"id\":\"s\",\"title\":\"t\",\"content\":[]}]",
+        "\"id\":\"b\",\"steps\":[{\"id\":\"s\",\"title\":\"\"}]",
     );
     t.file("queue/parked/tools/c.json", "");
     std::fs::write(t.path().join("queue/parked/tools/c.json"), [0xffu8, 0xfe]).unwrap();

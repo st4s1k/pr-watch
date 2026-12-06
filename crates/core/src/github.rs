@@ -7,6 +7,7 @@ use crate::account::Account;
 use crate::branches::Branches;
 use crate::gh::{Failed, Gh};
 use crate::githuberror::says_gone;
+use crate::prkey::PrNumber;
 use crate::prreads::PrReads;
 use crate::prwrites::PrWrites;
 use crate::settings::Repo;
@@ -62,7 +63,7 @@ impl GhCli {
         Ok(GhCli { gh: Gh::find()? })
     }
 
-    fn pr<'a>(&'a self, repo: &'a Repo, number: u64) -> GithubPr<'a> {
+    fn pr<'a>(&'a self, repo: &'a Repo, number: PrNumber) -> GithubPr<'a> {
         GithubPr {
             github: self,
             repo,
@@ -109,7 +110,7 @@ impl GhCli {
         }
     }
 
-    fn graphql(&self, repo: &Repo, query: &str, number: u64) -> Result<String, Error> {
+    fn graphql(&self, repo: &Repo, query: &str, number: PrNumber) -> Result<String, Error> {
         let (owner, name) = repo.repo.split_once('/').unwrap_or_default();
         self.read(
             repo,
@@ -181,42 +182,42 @@ impl GhCli {
 }
 
 impl PrWrites for GhCli {
-    fn note(&self, repo: &Repo, number: u64, body: &str) -> Wrote {
+    fn note(&self, repo: &Repo, number: PrNumber, body: &str) -> Wrote {
         self.pr(repo, number).note(body)
     }
 
-    fn comment(&self, repo: &Repo, number: u64, body: &str) -> Wrote {
+    fn comment(&self, repo: &Repo, number: PrNumber, body: &str) -> Wrote {
         self.pr(repo, number).comment(body)
     }
 
-    fn comment_open(&self, repo: &Repo, number: u64, body: &str) -> Wrote {
+    fn comment_open(&self, repo: &Repo, number: PrNumber, body: &str) -> Wrote {
         self.pr(repo, number).comment_open(body)
     }
 
-    fn comment_once(&self, repo: &Repo, number: u64, body: &str) -> Wrote {
+    fn comment_once(&self, repo: &Repo, number: PrNumber, body: &str) -> Wrote {
         self.pr(repo, number).comment_once(body)
     }
 
-    fn reply(&self, repo: &Repo, number: u64, thread: &str, body: &str) -> Wrote {
+    fn reply(&self, repo: &Repo, number: PrNumber, thread: &str, body: &str) -> Wrote {
         self.pr(repo, number).reply(thread, body)
     }
 
-    fn edit(&self, repo: &Repo, number: u64, edit: &Edit) -> Wrote {
+    fn edit(&self, repo: &Repo, number: PrNumber, edit: &Edit) -> Wrote {
         self.pr(repo, number).edit(edit)
     }
 
-    fn set_base(&self, repo: &Repo, number: u64, base: &str) -> Wrote {
+    fn set_base(&self, repo: &Repo, number: PrNumber, base: &str) -> Wrote {
         self.pr(repo, number).set_base(base)
     }
 
-    fn approve(&self, repo: &Repo, number: u64, head: &str) -> Wrote {
+    fn approve(&self, repo: &Repo, number: PrNumber, head: &str) -> Wrote {
         self.pr(repo, number).approve(head)
     }
 
     fn review(
         &self,
         repo: &Repo,
-        number: u64,
+        number: PrNumber,
         event: ReviewEvent,
         head: &str,
         body: &str,
@@ -225,39 +226,39 @@ impl PrWrites for GhCli {
         self.pr(repo, number).review(event, head, body, inline)
     }
 
-    fn edit_review(&self, repo: &Repo, number: u64, id: &str, body: &str) -> Wrote {
+    fn edit_review(&self, repo: &Repo, number: PrNumber, id: &str, body: &str) -> Wrote {
         self.pr(repo, number).edit_review(id, body)
     }
 
-    fn dismiss(&self, repo: &Repo, number: u64, id: &str, message: &str) -> Wrote {
+    fn dismiss(&self, repo: &Repo, number: PrNumber, id: &str, message: &str) -> Wrote {
         self.pr(repo, number).dismiss(id, message)
     }
 
-    fn hide_review(&self, repo: &Repo, number: u64, id: &str) -> Wrote {
+    fn hide_review(&self, repo: &Repo, number: PrNumber, id: &str) -> Wrote {
         self.pr(repo, number).hide_review(id)
     }
 
-    fn fold_notes_after_merge(&self, repo: &Repo, number: u64) -> Result<(), Error> {
+    fn fold_notes_after_merge(&self, repo: &Repo, number: PrNumber) -> Result<(), Error> {
         self.pr(repo, number).fold_notes_after_merge()
     }
 
-    fn fold_old_reviews(&self, repo: &Repo, number: u64, lock: &str) -> Result<(), Error> {
+    fn fold_old_reviews(&self, repo: &Repo, number: PrNumber, lock: &str) -> Result<(), Error> {
         self.pr(repo, number).fold_old_reviews(lock)
     }
 
-    fn ready(&self, repo: &Repo, number: u64) -> Wrote {
+    fn ready(&self, repo: &Repo, number: PrNumber) -> Wrote {
         self.pr(repo, number).ready()
     }
 
-    fn merge(&self, repo: &Repo, number: u64, method: MergeMethod, head: &str) -> Wrote {
+    fn merge(&self, repo: &Repo, number: PrNumber, method: MergeMethod, head: &str) -> Wrote {
         self.pr(repo, number).merge(method, head)
     }
 
-    fn request_reviewers(&self, repo: &Repo, number: u64, logins: &[String]) -> Wrote {
+    fn request_reviewers(&self, repo: &Repo, number: PrNumber, logins: &[String]) -> Wrote {
         self.pr(repo, number).request_reviewers(logins)
     }
 
-    fn remove_reviewers(&self, repo: &Repo, number: u64, logins: &[String]) -> Wrote {
+    fn remove_reviewers(&self, repo: &Repo, number: PrNumber, logins: &[String]) -> Wrote {
         self.pr(repo, number).remove_reviewers(logins)
     }
 
@@ -310,59 +311,65 @@ impl PrWrites for GhCli {
 }
 
 impl PrReads for GhCli {
-    fn commits(&self, repo: &Repo, number: u64) -> Result<Vec<(String, String)>, Error> {
+    fn commits(&self, repo: &Repo, number: PrNumber) -> Result<Vec<(String, String)>, Error> {
         self.pr(repo, number).commits()
     }
 
-    fn facts(&self, repo: &Repo, number: u64) -> Result<Facts, Error> {
+    fn facts(&self, repo: &Repo, number: PrNumber) -> Result<Facts, Error> {
         self.pr(repo, number).facts()
     }
 
-    fn standing(&self, repo: &Repo, number: u64, id: &str) -> Result<Standing, Error> {
+    fn standing(&self, repo: &Repo, number: PrNumber, id: &str) -> Result<Standing, Error> {
         self.pr(repo, number).standing(id)
     }
 
-    fn review_off(&self, repo: &Repo, number: u64, id: &str) -> bool {
+    fn review_off(&self, repo: &Repo, number: PrNumber, id: &str) -> bool {
         self.pr(repo, number).review_off(id)
     }
 
-    fn reviews(&self, repo: &Repo, number: u64) -> Result<Vec<Value>, Error> {
+    fn reviews(&self, repo: &Repo, number: PrNumber) -> Result<Vec<Value>, Error> {
         self.pr(repo, number).reviews()
     }
 
-    fn nodes(&self, repo: &Repo, number: u64) -> Result<Value, Error> {
+    fn nodes(&self, repo: &Repo, number: PrNumber) -> Result<Value, Error> {
         self.pr(repo, number).nodes()
     }
 
-    fn compare(&self, repo: &Repo, number: u64, from: &str, to: &str) -> Result<String, Error> {
+    fn compare(
+        &self,
+        repo: &Repo,
+        number: PrNumber,
+        from: &str,
+        to: &str,
+    ) -> Result<String, Error> {
         self.pr(repo, number).compare(from, to)
     }
 
-    fn state(&self, repo: &Repo, number: u64) -> PrState {
+    fn state(&self, repo: &Repo, number: PrNumber) -> PrState {
         self.pr(repo, number).state()
     }
 
-    fn threads(&self, repo: &Repo, number: u64) -> Result<Vec<Thread>, Error> {
+    fn threads(&self, repo: &Repo, number: PrNumber) -> Result<Vec<Thread>, Error> {
         self.pr(repo, number).threads()
     }
 
-    fn view(&self, repo: &Repo, number: u64, fields: &str) -> Result<Value, Error> {
+    fn view(&self, repo: &Repo, number: PrNumber, fields: &str) -> Result<Value, Error> {
         self.pr(repo, number).view(fields)
     }
 
-    fn diff(&self, repo: &Repo, number: u64) -> Result<String, Error> {
+    fn diff(&self, repo: &Repo, number: PrNumber) -> Result<String, Error> {
         self.pr(repo, number).diff()
     }
 
-    fn conversation(&self, repo: &Repo, number: u64) -> Result<Vec<Value>, Error> {
+    fn conversation(&self, repo: &Repo, number: PrNumber) -> Result<Vec<Value>, Error> {
         self.pr(repo, number).conversation()
     }
 
-    fn line_comments(&self, repo: &Repo, number: u64) -> Result<Vec<Value>, Error> {
+    fn line_comments(&self, repo: &Repo, number: PrNumber) -> Result<Vec<Value>, Error> {
         self.pr(repo, number).line_comments()
     }
 
-    fn files(&self, repo: &Repo, number: u64) -> Result<Vec<String>, Error> {
+    fn files(&self, repo: &Repo, number: PrNumber) -> Result<Vec<String>, Error> {
         self.pr(repo, number).files()
     }
 
@@ -406,7 +413,7 @@ impl PrReads for GhCli {
         Ok(answer["data"]["node"].take())
     }
 
-    fn pr_fields(&self, repo: &Repo, number: u64, fields: &str) -> Result<Value, Error> {
+    fn pr_fields(&self, repo: &Repo, number: PrNumber, fields: &str) -> Result<Value, Error> {
         let query = format!(
             "query=query($owner: String!, $name: String!) {{ repository(owner: $owner, name: $name) {{ \
              again: pullRequest(number: {number}) {{ {fields} }} }} }}"
@@ -772,7 +779,7 @@ impl Branches for GhCli {
         repo: &Repo,
         branch: &str,
         default: &str,
-    ) -> Result<Option<(u64, String)>, Error> {
+    ) -> Result<Option<(PrNumber, String)>, Error> {
         let fields = "number,state,author,headRefOid,baseRefName,isCrossRepository";
         let own = self.listed(
             repo,
@@ -792,7 +799,7 @@ impl Branches for GhCli {
             && newest["author"]["login"] == repo.me.as_str();
         Ok(by_you.then(|| {
             (
-                newest["number"].as_u64().unwrap_or(0),
+                PrNumber::new(newest["number"].as_u64().unwrap_or(0)),
                 newest["headRefOid"]
                     .as_str()
                     .unwrap_or_default()
@@ -801,7 +808,7 @@ impl Branches for GhCli {
         }))
     }
 
-    fn merged_into(&self, repo: &Repo, default: &str) -> Result<Vec<(u64, String)>, Error> {
+    fn merged_into(&self, repo: &Repo, default: &str) -> Result<Vec<(PrNumber, String)>, Error> {
         let listed = self.listed(
             repo,
             &[
@@ -821,7 +828,7 @@ impl Branches for GhCli {
             .iter()
             .map(|one| {
                 (
-                    one["number"].as_u64().unwrap_or(0),
+                    PrNumber::new(one["number"].as_u64().unwrap_or(0)),
                     one["headRefOid"].as_str().unwrap_or_default().to_string(),
                 )
             })

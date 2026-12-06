@@ -31,7 +31,7 @@ pub enum ReviewsGo {
     ReviewNow {
         key: String,
         repo: String,
-        number: u32,
+        number: prw_core::PrNumber,
     },
     Copy(String),
     Ask(Ask),
@@ -41,7 +41,7 @@ pub enum ReviewsGo {
     },
     Did {
         repo: String,
-        number: u32,
+        number: prw_core::PrNumber,
         panel: Box<DidPanel>,
     },
     Merged(MergedGo),

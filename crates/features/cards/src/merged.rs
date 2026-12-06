@@ -10,8 +10,8 @@ pub struct Place {
     pub deploys: Value,
 }
 
-fn open_on(cards: &[Card]) -> HashMap<(&str, &str), Vec<u64>> {
-    let mut found: HashMap<(&str, &str), Vec<u64>> = HashMap::new();
+fn open_on(cards: &[Card]) -> HashMap<(&str, &str), Vec<prw_core::PrNumber>> {
+    let mut found: HashMap<(&str, &str), Vec<prw_core::PrNumber>> = HashMap::new();
     for card in cards.iter().filter(|card| card.open()) {
         let pic = &card.pic;
         let from = (pic.mine && !pic.branch_state.fork).then_some(pic.branch.as_str());
@@ -32,7 +32,7 @@ fn open_on(cards: &[Card]) -> HashMap<(&str, &str), Vec<u64>> {
 }
 
 impl Place {
-    fn row(&self, card: &Card, used: &[u64]) -> Value {
+    fn row(&self, card: &Card, used: &[prw_core::PrNumber]) -> Value {
         let pic = &card.pic;
         let state = if pic.branch_state.fork {
             "fork"

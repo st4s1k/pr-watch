@@ -5,7 +5,7 @@ use crate::branches::Branches;
 use crate::clock;
 use crate::git::{said, Failed, Files, Git};
 use crate::keep;
-use crate::prkey::PrKey;
+use crate::prkey::{PrKey, PrNumber};
 use crate::settings::Repo;
 use crate::statedir::StateDir;
 use crate::store::Connection;
@@ -43,7 +43,7 @@ impl<'a> Checkouts<'a> {
         self.clone_fetch_specs(repo, &tracking)
     }
 
-    pub fn clone_fetch_pr(&self, repo: &Repo, number: u64) -> Result<PathBuf, CheckoutsError> {
+    pub fn clone_fetch_pr(&self, repo: &Repo, number: PrNumber) -> Result<PathBuf, CheckoutsError> {
         let spec = format!("+refs/pull/{number}/head:refs/remotes/pr/{number}");
         self.clone_fetch_specs(repo, &[spec])
     }
@@ -193,7 +193,7 @@ impl<'a> Checkouts<'a> {
         Ok(place)
     }
 
-    pub fn all(&self) -> Vec<(String, u64, PathBuf)> {
+    pub fn all(&self) -> Vec<(String, PrNumber, PathBuf)> {
         let Ok(entries) = fs::read_dir(self.state.checkouts()) else {
             return Vec::new();
         };
@@ -202,7 +202,11 @@ impl<'a> Checkouts<'a> {
             .filter_map(|entry| {
                 let name = entry.file_name().to_string_lossy().into_owned();
                 let (repo, number) = name.rsplit_once('-')?;
-                Some((repo.to_string(), number.parse().ok()?, entry.path()))
+                Some((
+                    repo.to_string(),
+                    PrNumber::new(number.parse().ok()?),
+                    entry.path(),
+                ))
             })
             .collect()
     }

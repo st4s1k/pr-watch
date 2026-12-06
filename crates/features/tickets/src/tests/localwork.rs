@@ -270,7 +270,7 @@ fn only_the_yours_parts_are_left_to_the_user() {
     assert!(local.failed().is_none());
     let prs = [Pr {
         repo: "orders".into(),
-        number: "7".into(),
+        number: prw_core::PrNumber::new(7),
         merged: true,
         closed: true,
     }];

@@ -145,11 +145,9 @@ impl ChatWords<'_> {
         }
     }
 
-    fn pass_head(&self, repo: &str, n: &str) -> Option<String> {
+    fn pass_head(&self, pr: &PrKey) -> Option<String> {
         let conn = self.app.open().ok()?;
-        let key = PrKey::said(&self.app.watched(repo).ok()?.name, n)
-            .ok()?
-            .to_string();
+        let key = PrKey::new(&self.app.watched(pr.repo()).ok()?.name, pr.number()).to_string();
         SessionWords::pass_head(&conn, &key, &Self::session(), clock::now())
     }
 
@@ -173,7 +171,8 @@ impl ChatWords<'_> {
             Read::PrDiff { repo, n, from } => github(repo).pr_diff(n, from),
             Read::PrRange { repo, n, old, new } => github(repo).pr_range(n, old, new),
             Read::PrFile { repo, n, path } => {
-                github(repo).pr_file(n, path, self.pass_head(repo, n).as_deref())
+                let head = PrKey::said(repo, n).ok().and_then(|pr| self.pass_head(&pr));
+                github(repo).pr_file(n, path, head.as_deref())
             }
             Read::PrSave {
                 repo,
@@ -182,7 +181,8 @@ impl ChatWords<'_> {
                 file,
             } => github(repo).pr_save(n, path, file),
             Read::PrGrep { repo, n, pattern } => {
-                github(repo).pr_grep(n, pattern, self.pass_head(repo, n).as_deref())
+                let head = PrKey::said(repo, n).ok().and_then(|pr| self.pass_head(&pr));
+                github(repo).pr_grep(n, pattern, head.as_deref())
             }
             Read::Prs(which) => {
                 GitHubRead::prs(state_dir, which.unwrap_or("all"), adapters.branches_or())

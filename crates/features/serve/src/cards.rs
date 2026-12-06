@@ -402,7 +402,9 @@ impl CardRoutes {
         let shared = &app.shared;
         let key = PrKey::new(
             ask.get("repo").map_or("", String::as_str),
-            ask.get("number").and_then(|n| n.parse().ok()).unwrap_or(0),
+            ask.get("number")
+                .and_then(|n| n.parse().ok())
+                .unwrap_or_default(),
         )
         .to_string();
         shared.reader().and_then(|conn| {
@@ -444,7 +446,9 @@ impl CardRoutes {
             None => (
                 PrKey::new(
                     ask.get("repo").map_or("", String::as_str),
-                    ask.get("number").and_then(|n| n.parse().ok()).unwrap_or(0),
+                    ask.get("number")
+                        .and_then(|n| n.parse().ok())
+                        .unwrap_or_default(),
                 )
                 .to_string(),
                 which,

@@ -52,11 +52,11 @@ const WAITS: &str = "web #78 · 45 lines, waits for its author until 15:10";
 const HELD: &str = "web #79 · 800 lines, Waits: week budget · Tue 23:30";
 const YOURS: &str = "api #5 · 40 lines, new push · private";
 
-fn press(word: &str, number: u32) -> CardAction {
+fn press(word: &str, number: u64) -> CardAction {
     CardAction::Press {
         key: format!("web#{number}"),
         repo: "web".into(),
-        number,
+        number: prw_core::PrNumber::new(number),
         word: word.into(),
     }
 }

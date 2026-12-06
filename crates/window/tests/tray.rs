@@ -339,7 +339,7 @@ mod panel {
             let tile = &mut answer.tiles[0];
             tile.more = 3;
             tile.rows.push(PanelRow {
-                number: 99,
+                number: prw_core::PrNumber::new(99),
                 ..PanelRow::default()
             });
         });

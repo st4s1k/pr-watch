@@ -88,7 +88,7 @@ impl<'a> CardText<'a> {
         let actions = self.parts.actions();
         let queue = (!prs.is_empty()).then(|| self.parts.queue());
         for (pr, card) in &prs {
-            let facts = self.parts.pr(pr.repo(), &pr.number().to_string());
+            let facts = self.parts.pr(pr);
             out.push_str(&Self::section(&format!("PR {pr}"), facts));
             let _ = write!(out, "\n{}", Self::view(&band, *card));
             if let Some(queue) = &queue {

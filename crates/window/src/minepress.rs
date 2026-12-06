@@ -1,4 +1,5 @@
 use crate::pending::{Control, Intent};
+use prw_core::prkey::PrKey;
 use serde_json::{json, Value};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -45,7 +46,8 @@ pub enum MinePress {
 }
 
 impl MinePress {
-    pub fn wire(&self, repo: &str, number: u32) -> (&'static str, Value) {
+    pub fn wire(&self, pr: &PrKey) -> (&'static str, Value) {
+        let (repo, number) = (pr.repo(), pr.number());
         let act = |word: &str, more: Value| {
             let mut body = json!({"action": word, "repo": repo, "pr": number});
             for (field, value) in more.as_object().into_iter().flatten() {

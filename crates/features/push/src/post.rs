@@ -34,7 +34,13 @@ impl<'a> Post<'a> {
         Post { writes, reads }
     }
 
-    pub fn comment(&self, repo: &Repo, number: u64, body: &str, again: bool) -> Result<(), Error> {
+    pub fn comment(
+        &self,
+        repo: &Repo,
+        number: prw_core::PrNumber,
+        body: &str,
+        again: bool,
+    ) -> Result<(), Error> {
         let wrote = if again {
             self.writes.comment_once(repo, number, body)
         } else {
@@ -63,7 +69,9 @@ impl<'a> Post<'a> {
             .threads
             .into_iter()
             .find(|open| open.id == reply.thread);
-        let number = key.parse::<PrKey>().map_or(0, |pr| pr.number());
+        let number = key
+            .parse::<PrKey>()
+            .map_or(prw_core::PrNumber::default(), |pr| pr.number());
         match reread::refusal(self.reads, repo, number, reply, thread.as_ref())? {
             Some(Refusal::Drop(why)) => return Ok(Sent::Dropped(why)),
             Some(Refusal::Hold(why)) => return Ok(Sent::Held(why)),

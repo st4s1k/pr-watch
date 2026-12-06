@@ -24,7 +24,7 @@ fn comment_after_a_rebase_on_main(name: &str, wanted: fn(&str) -> bool) {
     mocks
         .writes
         .expect_comment_once()
-        .withf(move |_, number, body| *number == 167 && wanted(body))
+        .withf(move |_, number, body| *number == prw_core::PrNumber::new(167) && wanted(body))
         .times(1)
         .returning(|_, _, _| Wrote::Done(String::new()));
     let state_dir = world.state_dir.clone();

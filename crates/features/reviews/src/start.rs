@@ -104,9 +104,8 @@ impl<'a> Start<'a> {
     }
 
     fn first_words(
-        repo: &str,
+        pr: &PrKey,
         gh_repo: &str,
-        number: &str,
         head: &str,
         by_hand: bool,
         news: &[String],
@@ -121,17 +120,19 @@ impl<'a> Start<'a> {
         )
         };
         format!(
-        "The PR is at head {head}. Run a new pass: `prw review start-pass {repo} {number}{}`.{since} {}",
-        if by_hand { " --full" } else { "" },
-        Self::not_a_checkout(repo, gh_repo, number)
-    )
+            "The PR is at head {head}. Run a new pass: `prw review start-pass {} {}{}`.{since} {}",
+            pr.repo(),
+            pr.number(),
+            if by_hand { " --full" } else { "" },
+            Self::not_a_checkout(pr, gh_repo)
+        )
     }
 
-    pub fn not_a_checkout(repo: &str, gh_repo: &str, number: &str) -> String {
+    pub fn not_a_checkout(pr: &PrKey, gh_repo: &str) -> String {
         NOT_A_CHECKOUT
             .replace("{gh_repo}", gh_repo)
-            .replace("{repo}", repo)
-            .replace("{number}", number)
+            .replace("{repo}", pr.repo())
+            .replace("{number}", &pr.number().to_string())
     }
 
     pub fn holds_for(
@@ -310,13 +311,13 @@ impl<'a> Start<'a> {
         } else if let Some((kind, _)) = short {
             (kind.words)(repo, &number)
         } else if picture.mine {
-            PrivateReview::first_words(repo, &gh_repo, &number)
+            PrivateReview::first_words(&pr_key, &gh_repo)
         } else {
             let news = ReviewPass::of(key)
                 .news(ctx)?
                 .map(|since| picture.told_since(&picture.counted_from(since)).names())
                 .unwrap_or_default();
-            Self::first_words(repo, &gh_repo, &number, &picture.head, by_hand, &news)
+            Self::first_words(&pr_key, &gh_repo, &picture.head, by_hand, &news)
         };
         let pass = Self::seen(ctx, key, &picture, by_hand, short.is_some())?.pass();
         let job = Job {

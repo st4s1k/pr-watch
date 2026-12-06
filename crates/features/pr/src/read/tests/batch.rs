@@ -33,7 +33,8 @@ fn read(text: &str) -> Option<Read> {
     let mut got = Got::default();
     let mut pictures = Vec::new();
     for number in NUMBERS {
-        if let Some(pull) = got.pull(number, batch.node(number)) {
+        let pr = prw_core::PrNumber::new(number);
+        if let Some(pull) = got.pull(pr, batch.node(pr)) {
             let picture = Node::of("acme/orders", "me", &pull).picture().0;
             pictures.push((number, picture));
         }
@@ -41,7 +42,7 @@ fn read(text: &str) -> Option<Read> {
     Some(Read {
         main: batch.main().into(),
         pictures,
-        cut: got.cut.iter().map(|(number, _)| *number).collect(),
+        cut: got.cut.iter().map(|(number, _)| number.get()).collect(),
     })
 }
 
@@ -163,7 +164,8 @@ mod read {
             })
             .returning(|_, _, _| Ok(answer().to_string()));
         let repo = orders("ann");
-        let (timed, got) = Repo::new(&reads, &MockPrWrites::new(), &repo, LIMIT).read(&[8]);
+        let (timed, got) = Repo::new(&reads, &MockPrWrites::new(), &repo, LIMIT)
+            .read(&[prw_core::PrNumber::new(8)]);
         let got = got.expect("the read");
         let keys: Vec<&str> = got.pictures.iter().map(|one| one.key.as_str()).collect();
         assert_eq!(keys, ["orders#7", "orders#8"]);

@@ -214,7 +214,7 @@ impl Served {
                 number,
                 press,
                 ..
-            } => press.wire(&repo, number),
+            } => press.wire(&prw_core::PrKey::new(repo, number)),
             CardAction::RepoAutoReview { repo, on } => (
                 "/api/action",
                 json!({"action": if on { "repo-auto-review-on" } else { "repo-auto-review-off" }, "repo": repo}),
@@ -250,7 +250,7 @@ impl Served {
     fn session_request(
         id: &str,
         repo: Option<&str>,
-        pr: Option<u32>,
+        pr: Option<prw_core::PrNumber>,
         key: &str,
         word: &str,
     ) -> (&'static str, serde_json::Value) {
@@ -510,11 +510,11 @@ impl Prw for Served {
         self.post(path, body)
     }
 
-    fn review_now(&self, repo: String, number: u32) -> Receiver<Result<Pressed, String>> {
+    fn review_now(&self, pr: prw_core::PrKey) -> Receiver<Result<Pressed, String>> {
         let (path, body) = Self::request(CardAction::ReviewNow {
             key: String::new(),
-            repo,
-            number,
+            repo: pr.repo().to_string(),
+            number: pr.number(),
         });
         self.on_thread(move |state_dir| {
             match prw_serve::Serve::of(state_dir).post(path, &body.to_string()) {

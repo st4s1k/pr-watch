@@ -56,12 +56,9 @@ impl SettingsWords<'_> {
         "test notification sent\n".into()
     }
 
-    pub fn pr_switches(&self, repo: &str, number: &str) -> Reply {
-        let number: u64 = number
-            .parse()
-            .map_err(|_| usage("switches <repo> <pr> [--json]"))?;
+    pub fn pr_switches(&self, pr: &PrKey) -> Reply {
         let reads = self.app.adapters().reads_or();
-        let shown = PrSwitches::of(self.app.state_dir(), &PrKey::new(repo, number), reads)
+        let shown = PrSwitches::of(self.app.state_dir(), pr, reads)
             .read()
             .map_err(refused)?;
         Ok(if self.args.json() {

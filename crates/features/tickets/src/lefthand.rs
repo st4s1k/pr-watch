@@ -63,10 +63,10 @@ impl LeftByHand<'_> {
             prs,
         } = *self;
         let what = Self::left(state_dir, conn, key)?;
-        let merged: Vec<&str> = prs
+        let merged: Vec<String> = prs
             .iter()
             .filter(|pr| pr.merged)
-            .map(|pr| pr.number.as_str())
+            .map(|pr| pr.number.to_string())
             .collect();
         let said = format!("{}: {what}", merged.join(" "));
         let kept = keep::Keep::on(conn).note_get(KIND, key).ok().flatten();

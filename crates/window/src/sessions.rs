@@ -32,7 +32,7 @@ pub struct SessionRow {
     pub ended_at: Option<String>,
     pub watchlog: Vec<String>,
     pub repo: Option<String>,
-    pub pr: Option<u32>,
+    pub pr: Option<prw_core::PrNumber>,
     pub key: String,
     pub presses: Vec<FoldPress>,
 }

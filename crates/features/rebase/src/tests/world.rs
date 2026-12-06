@@ -118,7 +118,9 @@ impl Mocks {
             .returning(|_, _, _| Ok(()));
         self.writes
             .expect_comment_once()
-            .withf(move |_, number, body| *number == 167 && body.contains(said))
+            .withf(move |_, number, body| {
+                *number == prw_core::PrNumber::new(167) && body.contains(said)
+            })
             .times(1)
             .returning(|_, _, _| Wrote::Done(String::new()));
         self.writes.expect_set_base().never();
@@ -127,7 +129,7 @@ impl Mocks {
     pub fn squash_merged(&mut self) {
         self.branches
             .expect_merged_into()
-            .returning(|_, _| Ok(vec![(166, "parent".into())]));
+            .returning(|_, _| Ok(vec![(prw_core::PrNumber::new(166), "parent".into())]));
     }
 
     pub fn checked_out(&mut self, head: &'static str) {

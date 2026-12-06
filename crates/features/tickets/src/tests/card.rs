@@ -8,7 +8,7 @@ use prw_sessions::record::Record;
 fn pr(merged: bool) -> Pr {
     Pr {
         repo: "trading".into(),
-        number: "214".into(),
+        number: prw_core::PrNumber::new(214),
         merged,
         closed: false,
     }

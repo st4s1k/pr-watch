@@ -162,7 +162,7 @@ impl RebaseState {
                     let action = CardAction::Mine {
                         key: keys[0].clone(),
                         repo: repo.to_string(),
-                        number: number.parse().unwrap_or(0),
+                        number: number.parse().unwrap_or_default(),
                         press: MinePress::Rebase { keys },
                     };
                     *asking = Some(Ask::calm(&title, &sub, words, action));

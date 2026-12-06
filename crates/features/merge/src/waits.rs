@@ -118,10 +118,10 @@ impl Waits {
         Ok(format!("{}\n", Self::clear(ctx, &key, &ticket)?))
     }
 
-    fn asked(request: &Value) -> Option<(String, u64)> {
+    fn asked(request: &Value) -> Option<(String, prw_core::PrNumber)> {
         Some((
             request["repo"].as_str()?.to_string(),
-            request["pr"].as_u64()?,
+            prw_core::PrNumber::new(request["pr"].as_u64()?),
         ))
     }
 

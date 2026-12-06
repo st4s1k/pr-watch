@@ -130,7 +130,7 @@ impl Plan {
                             .map(|key| (key.to_string(), found[*key].clone()))
                             .collect();
                         self.finals.push(Final {
-                            pr: PrKey::new(&name, number).to_string(),
+                            pr: PrKey::new(&name, prw_core::PrNumber::new(number)).to_string(),
                             id: text(found, "id"),
                             event,
                             detail: Some(Value::Object(detail)),

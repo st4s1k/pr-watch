@@ -105,13 +105,15 @@ struct Picker {
     pick: Option<String>,
 }
 
+use prw_core::prkey::{PrKey, PrNumber};
+
 pub const NOW: &str = "now";
 
 type Reading = Receiver<Told>;
 
 pub struct DidView {
     pub repo: String,
-    pub number: u32,
+    pub number: PrNumber,
     pub panel: DidPanel,
     live: Option<DidPanel>,
     pub runs: Vec<DidRun>,
@@ -123,8 +125,8 @@ pub struct DidView {
 }
 
 impl DidView {
-    pub fn open(prw: &dyn Prw, repo: String, number: u32, panel: DidPanel) -> DidView {
-        let listing = Some(prw.tool_read(Self::path(&repo, number, None)));
+    pub fn open(prw: &dyn Prw, pr: &PrKey, panel: DidPanel) -> DidView {
+        let listing = Some(prw.tool_read(Self::path(pr, None)));
         DidView {
             at: if panel.running {
                 NOW.into()
@@ -134,8 +136,8 @@ impl DidView {
             picked: panel.first,
             live: panel.running.then(|| panel.clone()),
             panel,
-            repo,
-            number,
+            repo: pr.repo().to_string(),
+            number: pr.number(),
             runs: Vec::new(),
             failed: None,
             listing,
@@ -143,10 +145,10 @@ impl DidView {
         }
     }
 
-    fn path(repo: &str, number: u32, at: Option<&str>) -> String {
+    fn path(pr: &PrKey, at: Option<&str>) -> String {
         match at {
-            Some(at) => format!("/api/did?repo={repo}&pr={number}&at={at}"),
-            None => format!("/api/did?repo={repo}&pr={number}"),
+            Some(at) => format!("/api/did?repo={}&pr={}&at={at}", pr.repo(), pr.number()),
+            None => format!("/api/did?repo={}&pr={}", pr.repo(), pr.number()),
         }
     }
 
@@ -184,7 +186,7 @@ impl DidView {
         }
         self.choosing = Some((
             at.to_string(),
-            prw.tool_read(Self::path(&self.repo, self.number, Some(at))),
+            prw.tool_read(Self::path(&PrKey::new(&self.repo, self.number), Some(at))),
         ));
     }
 
@@ -218,7 +220,8 @@ impl DidView {
                     let at = panel.at.clone();
                     self.show(panel.clone(), &at);
                 }
-                self.listing = Some(prw.tool_read(Self::path(&self.repo, self.number, None)));
+                self.listing =
+                    Some(prw.tool_read(Self::path(&PrKey::new(&self.repo, self.number), None)));
             }
         }
     }

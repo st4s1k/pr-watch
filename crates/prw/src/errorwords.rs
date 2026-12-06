@@ -31,7 +31,7 @@ impl ErrorWords<'_> {
                 (false, None) => return Err(usage(REPORT)),
             };
             error.repo = Some(named.repo().to_string());
-            error.pr = Some(i64::try_from(named.number()).map_err(|_| not_a_number())?);
+            error.pr = Some(i64::try_from(named.number().get()).map_err(|_| not_a_number())?);
         } else if number.is_some() {
             return Err(usage(REPORT));
         }

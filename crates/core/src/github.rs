@@ -11,6 +11,7 @@ use crate::prkey::PrNumber;
 use crate::prreads::PrReads;
 use crate::prwrites::PrWrites;
 use crate::settings::Repo;
+use crate::ticketkey::TicketKey;
 use crate::GithubError as Error;
 use account::{brief, brief_error};
 use threads::{RESOLVE, STARTER};
@@ -532,8 +533,8 @@ impl PrReads for GhCli {
 }
 
 impl Branches for GhCli {
-    fn branches_named(&self, repo: &Repo, key: &str) -> Result<Vec<String>, Error> {
-        Ok(names(&self.refs(repo, NAMED, &[("key", key)])?))
+    fn branches_named(&self, repo: &Repo, key: &TicketKey) -> Result<Vec<String>, Error> {
+        Ok(names(&self.refs(repo, NAMED, &[("key", key.as_str())])?))
     }
 
     fn branches(&self, repo: &Repo) -> Result<Vec<String>, Error> {

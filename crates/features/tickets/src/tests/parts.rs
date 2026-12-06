@@ -152,7 +152,7 @@ fn begin_parts_checks_out_second_repo_and_starts_its_part_session() {
         .to_string(),
     )
     .unwrap();
-    let work_dir = dir.ticket_work("PRJ-1");
+    let work_dir = dir.ticket_work(&"PRJ-1".parse().unwrap());
     std::fs::create_dir_all(&work_dir).unwrap();
     std::fs::write(
         work_dir.join("plan.md"),
@@ -178,7 +178,7 @@ fn begin_parts_checks_out_second_repo_and_starts_its_part_session() {
     std::fs::create_dir_all(&skill).unwrap();
     std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
 
-    let target = dir.ticket_worktree("payments", "PRJ-1");
+    let target = dir.ticket_worktree("payments", &"PRJ-1".parse().unwrap());
     let mut git = MockGit::new();
     git.expect_fetch()
         .times(1)
@@ -241,7 +241,7 @@ fn order_marks_second_pr_to_merge_after_the_first() {
         "order",
         &["plan", "written", "build_it", "test", "pr_opened"],
     );
-    let work_dir = dir.ticket_work("PRJ-1");
+    let work_dir = dir.ticket_work(&"PRJ-1".parse().unwrap());
     std::fs::create_dir_all(&work_dir).unwrap();
     std::fs::write(work_dir.join("plan.md"), "Merges first: orders\n").unwrap();
     for (key, ticket) in [("orders#167", "PRJ-1"), ("ops#168", "PRJ-1")] {

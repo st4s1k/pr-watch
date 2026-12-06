@@ -1,5 +1,6 @@
 use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_core::wire::Reply;
+use prw_core::TicketKey;
 use std::fmt::Write as _;
 
 use crate::{failure, Word};
@@ -16,17 +17,17 @@ impl Transition<'_> {
     }
 
     fn moves(&self, id: Option<&str>) -> Reply {
-        let (board, key) = (self.board, self.key);
+        let (board, key) = (self.board, self.key.parse::<TicketKey>()?);
         let mut out = String::new();
         if let Some(id) = id {
-            board.move_ticket(key, id).map_err(failure)?;
+            board.move_ticket(&key, id).map_err(failure)?;
             out.push_str("applied 204\n");
         }
         let issue = board
-            .read_ticket(key, TicketScope::Status)
+            .read_ticket(&key, TicketScope::Status)
             .map_err(failure)?;
         let _ = writeln!(out, "{key} status: {}", issue.status.name);
-        for one in board.transitions(key).map_err(failure)? {
+        for one in board.transitions(&key).map_err(failure)? {
             let _ = writeln!(out, "  {}: {} -> {}", one.id, one.name, one.to_name);
         }
         Ok(out)

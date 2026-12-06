@@ -7,6 +7,7 @@ use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::ticketboard::TicketBoard;
+use prw_core::TicketKey;
 use prw_sessions::launch::Launcher;
 use serde_json::{json, Value};
 
@@ -105,7 +106,14 @@ impl Part {
 
 impl LocalWork {
     pub(crate) fn file(state_dir: &StateDir, key: &str) -> std::path::PathBuf {
-        state_dir.ticket_work(key).join(FILE)
+        TicketKey::parse_unit(key)
+            .map(|(ticket, _)| state_dir.ticket_work(&ticket))
+            .unwrap_or_else(|_| {
+                state_dir
+                    .join("tickets")
+                    .join(key.replace(['/', '\\'], "_"))
+            })
+            .join(FILE)
     }
 
     pub(crate) fn read(state_dir: &StateDir, key: &str) -> Result<Self, LocalWorkError> {

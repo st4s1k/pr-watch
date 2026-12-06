@@ -2,6 +2,7 @@ use prw_core::jira::adf;
 use prw_core::store::Connection;
 use prw_core::ticketboard::TicketBoard;
 use prw_core::wire::Failure;
+use prw_core::TicketKey;
 use serde_json::{json, Value};
 
 use crate::failure;
@@ -28,7 +29,8 @@ impl ByHand<'_> {
     }
 
     pub fn carry(&self, story: &str, key: &str, text: &str) -> Result<(), Failure> {
-        if Issue::status_comment_on(self.board, story)
+        let story_key: TicketKey = story.parse()?;
+        if Issue::status_comment_on(self.board, &story_key)
             .map_err(failure)?
             .is_none()
         {

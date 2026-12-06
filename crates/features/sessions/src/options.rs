@@ -8,6 +8,7 @@ use std::path::PathBuf;
 use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
+use prw_core::ticketkey::TicketKey;
 use rusqlite::types::{FromSql, FromSqlResult, ToSql, ToSqlOutput, ValueRef};
 
 use crate::keepgoing::{self, Nudges};
@@ -141,10 +142,12 @@ impl Options {
     }
 
     fn skills_file(job: &Job, state_dir: &StateDir) -> Option<PathBuf> {
-        let on_ticket =
-            matches!(job.kind, Kind::Plan | Kind::Build | Kind::Local) && !job.ticket.contains('@');
-        let file = state_dir.ticket_work(job.ticket).join("skills.md");
-        (on_ticket && !job.ticket.is_empty() && file.is_file()).then_some(file)
+        if !matches!(job.kind, Kind::Plan | Kind::Build | Kind::Local) {
+            return None;
+        }
+        let (ticket, repo) = TicketKey::parse_unit(job.ticket).ok()?;
+        let file = state_dir.ticket_work(&ticket).join("skills.md");
+        (repo.is_none() && file.is_file()).then_some(file)
     }
 
     fn first_prompt(job: &Job, task: &str, cli: Cli) -> String {

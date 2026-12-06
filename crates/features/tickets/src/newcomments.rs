@@ -5,6 +5,7 @@ use prw_core::state::State;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
 use prw_core::ticketboard::TicketBoard;
+use prw_core::TicketKey;
 use prw_jira::OwnComments;
 use serde_json::{json, Value};
 
@@ -65,7 +66,8 @@ impl NewComments<'_> {
             return None;
         }
         let since = print["since"].as_i64().unwrap_or(self.now);
-        let found = self.board.comments(key).ok()?;
+        let ticket_key: TicketKey = key.parse().ok()?;
+        let found = self.board.comments(&ticket_key).ok()?;
         let others = found.iter().filter(|one| !own.is_own(one));
         let theirs = Self::newest(
             others

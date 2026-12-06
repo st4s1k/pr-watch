@@ -88,7 +88,9 @@ fn an_answer_the_session_did_not_get_leaves_the_question_open_and_keeps_no_hidde
         "the question stays open"
     );
     assert!(
-        !dir.ticket_work(KEY).join("answer.md").exists(),
+        !dir.ticket_work(&KEY.parse().unwrap())
+            .join("answer.md")
+            .exists(),
         "no hidden copy"
     );
     drop(conn);

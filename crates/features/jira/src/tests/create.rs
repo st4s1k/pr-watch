@@ -4,9 +4,14 @@ use mockall::predicate::eq;
 use prw_core::jira::metadata::{FieldSpec, IssueTypeSpec};
 use prw_core::jira::ticket::{Person, Ticket};
 use prw_core::ticketboard::{MockTicketBoard, TicketScope};
+use prw_core::TicketKey;
 use serde_json::json;
 
 use super::*;
+
+fn tk(raw: &str) -> TicketKey {
+    raw.parse().unwrap()
+}
 
 type Sent = Arc<Mutex<Vec<Value>>>;
 
@@ -28,19 +33,21 @@ fn board(assignee: &str, labels: &[&str], found: Vec<Ticket>) -> (MockTicketBoar
     });
     board
         .expect_read_ticket()
-        .returning(move |key, scope| match (key, scope) {
+        .returning(move |key, scope| match (key.as_str(), scope) {
             ("PRJ-5", TicketScope::Full) => Ok(Ticket::from_rest(
-                &json!({"fields": {"labels": labels}}),
+                &json!({"key": "PRJ-5", "fields": {"labels": labels}}),
                 None,
                 &[],
                 false,
-            )),
+            )
+            .unwrap()),
             ("PRJ-100", TicketScope::Assignee) => Ok(Ticket::from_rest(
-                &json!({"fields": {"assignee": {"accountId": assignee}}}),
+                &json!({"key": "PRJ-100", "fields": {"assignee": {"accountId": assignee}}}),
                 None,
                 &[],
                 false,
-            )),
+            )
+            .unwrap()),
             other => panic!("not asked of Jira: {other:?}"),
         });
     board.expect_me().returning(|| {
@@ -59,7 +66,7 @@ fn board(assignee: &str, labels: &[&str], found: Vec<Ticket>) -> (MockTicketBoar
         seen.lock()
             .unwrap()
             .push(json!({"kind": "create", "fields": fields}));
-        Ok("PRJ-9".to_string())
+        Ok(tk("PRJ-9"))
     });
     let seen_link = Arc::clone(&sent);
     board
@@ -68,7 +75,7 @@ fn board(assignee: &str, labels: &[&str], found: Vec<Ticket>) -> (MockTicketBoar
             seen_link
                 .lock()
                 .unwrap()
-                .push(json!({"kind": "link", "link": kind, "inward": inward, "outward": outward}));
+                .push(json!({"kind": "link", "link": kind, "inward": inward.as_str(), "outward": outward.as_str()}));
             Ok(())
         });
     (board, sent)
@@ -144,7 +151,8 @@ fn a_ticket_made_already_is_not_made_again_and_another_parents_is_made() {
         None,
         &[],
         false,
-    )];
+    )
+    .unwrap()];
     let (board, sent) = board("me-1", &[], found);
     let out = create(&board, "Its text").make().unwrap();
     assert!(out.contains("Already there PRJ-8"), "{out}");
@@ -169,11 +177,11 @@ fn board_for_other() -> MockTicketBoard {
         .returning(|_, _| Ok(Vec::new()));
     board
         .expect_read_ticket()
-        .returning(|_, _| Ok(Ticket::default()));
+        .returning(|key, _| Ok(Ticket::stub(key.clone())));
     board.expect_me().returning(|| Ok(Person::default()));
     board
         .expect_recent_created()
-        .with(eq("PRJ"), eq(Some("PRJ-7".to_string())))
+        .with(eq("PRJ"), eq(Some(tk("PRJ-7"))))
         .returning(|_, _| {
             Ok(vec![Ticket::from_rest(
                 &json!({"key": "PRJ-8",
@@ -181,12 +189,13 @@ fn board_for_other() -> MockTicketBoard {
                 None,
                 &[],
                 false,
-            )])
+            )
+            .unwrap()])
         });
     board
         .expect_create_ticket()
         .times(1)
-        .returning(|_| Ok("PRJ-9".to_string()));
+        .returning(|_| Ok(tk("PRJ-9")));
     board
 }
 

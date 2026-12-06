@@ -2,8 +2,13 @@ use prw_core::jira::metadata::{HistoryChange, HistoryEntry};
 use prw_core::jira::ticket::{Person, Ticket, TicketStatus};
 use prw_core::jira::Fail;
 use prw_core::ticketboard::{BatchItem, MockTicketBoard, TicketScope};
+use prw_core::TicketKey;
 
 use super::*;
+
+fn tk(raw: &str) -> TicketKey {
+    raw.parse().unwrap()
+}
 
 fn board(updated: &'static str) -> MockTicketBoard {
     let mut board = MockTicketBoard::new();
@@ -19,20 +24,19 @@ fn board(updated: &'static str) -> MockTicketBoard {
         .returning(move |_, _| {
             vec![
                 BatchItem {
-                    key: "PRJ-1".into(),
+                    key: tk("PRJ-1"),
                     result: Ok(Ticket {
-                        key: "PRJ-1".into(),
                         updated: updated.into(),
                         summary: "A story".into(),
                         status: TicketStatus {
                             name: "In Progress".into(),
                             ..TicketStatus::default()
                         },
-                        ..Ticket::default()
+                        ..Ticket::stub(tk("PRJ-1"))
                     }),
                 },
                 BatchItem {
-                    key: "PRJ-2".into(),
+                    key: tk("PRJ-2"),
                     result: Err(Fail::Failed {
                         status: Some(404),
                         line: "HTTP 404".into(),
@@ -64,7 +68,7 @@ fn report(board: &MockTicketBoard, tickets: &Path, mark: bool) -> String {
     Changes {
         board,
         tickets,
-        keys: vec!["PRJ-1".into(), "PRJ-2".into()],
+        keys: vec![tk("PRJ-1"), tk("PRJ-2")],
         mark,
     }
     .report()

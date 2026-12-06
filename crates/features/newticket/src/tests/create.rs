@@ -104,7 +104,7 @@ fn a_chat_on_a_ticket_edits_any_ticket_with_no_guard_and_jira_changes_on_your_pr
     board
         .expect_edit_ticket()
         .withf(|key, body| {
-            key == "PRJ-2121" && body["description"].to_string().contains("The new words.")
+            key.as_str() == "PRJ-2121" && body["description"].to_string().contains("The new words.")
         })
         .times(1)
         .returning(|_, _| Ok(()));
@@ -283,7 +283,11 @@ fn a_link_is_sent_once_after_the_ticket_with_its_kind() {
     let (mut board, _) = creating(Ok(made()));
     board
         .expect_link_tickets()
-        .with(eq("Blocks"), eq("PRJ-2122"), eq("PRJ-2300"))
+        .with(
+            eq("Blocks"),
+            eq("PRJ-2122".parse::<prw_core::TicketKey>().unwrap()),
+            eq("PRJ-2300".parse::<prw_core::TicketKey>().unwrap()),
+        )
         .times(1)
         .returning(|_, _, _| Ok(()));
     w.titled(&board);

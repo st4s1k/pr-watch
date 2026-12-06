@@ -2,14 +2,19 @@ use mockall::predicate::eq;
 use prw_core::jira::ticket::Comment;
 use prw_core::keep;
 use prw_core::ticketboard::MockTicketBoard;
+use prw_core::TicketKey;
 use serde_json::json;
 
 use super::*;
 use crate::docs::{doc, heading, kept, memory, paragraph};
 
+fn tk(raw: &str) -> TicketKey {
+    raw.parse().unwrap()
+}
+
 fn board(story: &'static str) -> MockTicketBoard {
     let mut board = MockTicketBoard::new();
-    board.expect_comments().with(eq(story)).returning(|_| {
+    board.expect_comments().with(eq(tk(story))).returning(|_| {
         Ok(vec![Comment::from_rest(&json!({
             "id": "91",
             "body": doc(&[heading("Status"), paragraph("old")]),
@@ -24,7 +29,7 @@ fn the_status_comment_is_edited_once_and_kept_as_pr_watchs_own() {
     let mut board = board("PRJ-1");
     board
         .expect_edit_comment()
-        .with(eq("PRJ-1"), eq("91"), eq(doc(&[paragraph("new")])))
+        .with(eq(tk("PRJ-1")), eq("91"), eq(doc(&[paragraph("new")])))
         .times(1)
         .returning(|_, _, _| Ok(Comment::default()));
     let conn = memory();

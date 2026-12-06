@@ -222,7 +222,7 @@ fn an_own_task_with_steps_ends_when_its_pr_opens() {
     };
     let (path, dir, mut conn, reg, data) =
         setup("own-steps", holder, &[("orders#138", true, "me")]);
-    let work = dir.ticket_work(KEY);
+    let work = dir.ticket_work(&KEY.parse().unwrap());
     std::fs::create_dir_all(&work).unwrap();
     std::fs::write(work.join("plan.md"), "## Steps\n\n- You: Walk staging\n").unwrap();
     let steps = crate::steps::Steps::of(&dir, &conn, KEY);

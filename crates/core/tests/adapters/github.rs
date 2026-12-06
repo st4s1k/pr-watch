@@ -704,7 +704,9 @@ mod github_owner_repo {
         let named = json!({"data": {"repository": {"refs": {"nodes": [{"name": "PRJ-1-x"}]}}}});
         let _s = sandbox(&json!([{"args": ["api", "graphql"], "stdout": named.to_string()}]));
         assert_eq!(
-            github.branches_named(&repo(), "PRJ-1").unwrap(),
+            github
+                .branches_named(&repo(), &"PRJ-1".parse().unwrap())
+                .unwrap(),
             vec!["PRJ-1-x".to_string()]
         );
     }

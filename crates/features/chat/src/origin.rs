@@ -6,6 +6,7 @@ use prw_core::keep::Keep;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
+use prw_core::TicketKey;
 use serde_json::Value;
 
 const TICKET_WORK: &str = "ticket-work";
@@ -61,11 +62,14 @@ impl Origin {
         } else {
             key.into()
         };
+        let folder = TicketKey::parse_unit(key)
+            .map(|(ticket, _)| state_dir.ticket_work(&ticket))
+            .unwrap_or(own);
         Origin {
             ticket: holder,
             repo: Self::repo_of_ticket(conn, chat, key),
             pr: String::new(),
-            folder: state_dir.ticket_work(key),
+            folder,
             first,
         }
     }

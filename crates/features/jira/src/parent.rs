@@ -1,5 +1,6 @@
 use prw_core::ticketboard::TicketScope;
 use prw_core::wire::Reply;
+use prw_core::TicketKey;
 
 use crate::{failure, Word};
 
@@ -10,14 +11,15 @@ pub(crate) struct Parent<'a> {
 
 impl Parent<'_> {
     pub(crate) fn run(self, word: &Word) -> Reply {
+        let (key, parent): (TicketKey, TicketKey) = (self.key.parse()?, self.parent.parse()?);
         let board = word.open_board()?;
-        board.set_parent(self.key, self.parent).map_err(failure)?;
+        board.set_parent(&key, &parent).map_err(failure)?;
         let issue = board
-            .read_ticket(self.key, TicketScope::Parent)
+            .read_ticket(&key, TicketScope::Parent)
             .map_err(failure)?;
         Ok(format!(
             "{} parent: {}\n",
-            self.key,
+            key,
             issue
                 .parent
                 .as_ref()

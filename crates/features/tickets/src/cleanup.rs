@@ -6,7 +6,7 @@ use std::path::Path;
 use prw_core::git::{Files, Git};
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::{checkouts, log, GitError, GithubError};
+use prw_core::{checkouts, log, GitError, GithubError, TicketKey};
 use prw_sessions::record::Record;
 use serde_json::Value;
 
@@ -78,7 +78,10 @@ impl Cleanup<'_> {
             .repo(&work.repo)
             .ok_or_else(|| InstructionsError::NotYourRepo(work.repo.clone()))?;
         let branches = self.branches.ok_or(GithubError::NoGh)?;
-        checkouts::Checkouts::new(self.state_dir, git, branches).remove_ticket(&watched, key)?;
+        let (ticket, _) =
+            TicketKey::parse_unit(key).map_err(|err| WorkError::Stored(err.to_string()))?;
+        checkouts::Checkouts::new(self.state_dir, git, branches)
+            .remove_ticket(&watched, &ticket)?;
         Ok(true)
     }
 }

@@ -3,6 +3,7 @@ use prw_core::keep;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
+use prw_core::TicketKey;
 use serde_json::Value;
 
 use crate::read;
@@ -29,12 +30,15 @@ impl Left<'_> {
     }
 
     pub fn stop(&self, conn: &Connection, key: &str) -> Option<String> {
-        let key = prw_core::paths::ticket_of(key);
+        let (ticket_key, _) = TicketKey::parse_unit(key).ok()?;
         let board = self.board?;
         let me = board.me().ok()?;
-        let ticket = board.read_ticket(key, TicketScope::Check).ok()?;
+        let ticket = board.read_ticket(&ticket_key, TicketScope::Check).ok()?;
         let tested = Testing::given(self.state_dir).named(&ticket.status.name);
-        let kept = keep::Keep::on(conn).note_get(SPRINT, key).ok().flatten();
+        let kept = keep::Keep::on(conn)
+            .note_get(SPRINT, ticket_key.as_str())
+            .ok()
+            .flatten();
         let mine = ticket
             .assignee
             .as_ref()
@@ -47,7 +51,7 @@ impl Left<'_> {
             out_of(kept, ticket.sprints.as_deref())?
         };
         Some(format!(
-        "Stop: {key}: {why}. Push nothing; leave your branch, your folder and the plan as they are."
+        "Stop: {ticket_key}: {why}. Push nothing; leave your branch, your folder and the plan as they are."
     ))
     }
 }

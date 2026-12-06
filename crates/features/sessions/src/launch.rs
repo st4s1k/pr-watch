@@ -18,6 +18,7 @@ use prw_core::session::{env, start};
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::ticketboard::TicketBoard;
+use prw_core::ticketkey::TicketKey;
 use prw_core::{clock, log, paths, store};
 use serde_json::{json, Value};
 
@@ -642,7 +643,12 @@ impl<'a> Launcher<'a> {
     }
 
     fn ticket_work(&self, kind: Kind, ticket: &str) -> Option<PathBuf> {
-        (kind.on_ticket() && !ticket.is_empty()).then(|| self.state_dir.ticket_work(ticket))
+        if !kind.on_ticket() {
+            return None;
+        }
+        TicketKey::parse_unit(ticket)
+            .ok()
+            .map(|(key, _)| self.state_dir.ticket_work(&key))
     }
 
     fn environment(&self, prw: &Path, job: &Job, kind: Kind, id: &str) -> Vec<(String, String)> {

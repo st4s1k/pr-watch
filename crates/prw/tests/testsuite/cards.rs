@@ -1894,7 +1894,8 @@ mod my_prs_band {
     #[test]
     fn the_window_reads_my_prs_from_serve() {
         let s = watching(&[(401, node(401, "me", "ORD-5 Mine", &json!({})))]);
-        let plan_dir = prw_core::statedir::StateDir::new(s.state()).ticket_work("ORD-5");
+        let plan_dir =
+            prw_core::statedir::StateDir::new(s.state()).ticket_work(&"ORD-5".parse().unwrap());
         std::fs::create_dir_all(&plan_dir).unwrap();
         std::fs::write(
             plan_dir.join("plan.md"),

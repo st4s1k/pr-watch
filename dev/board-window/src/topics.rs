@@ -110,9 +110,29 @@ impl Topic {
     }
 }
 
+pub fn state_order(word: &str) -> (u8, &str) {
+    let rank = match word {
+        "asking" => 0,
+        "open" => 1,
+        "waiting" => 2,
+        "digging" => 3,
+        "settled" => 5,
+        "closed" => 6,
+        _ => 4,
+    };
+    (rank, word)
+}
+
 pub fn grouped(topics: Vec<Topic>) -> (Vec<Topic>, Vec<Topic>) {
-    let (closed, mut live): (Vec<Topic>, Vec<Topic>) = topics.into_iter().partition(Topic::closed);
-    live.sort_by_key(|t| (Reverse(t.rank()), state_word(&t.state) != "waiting"));
+    let (mut closed, mut live): (Vec<Topic>, Vec<Topic>) =
+        topics.into_iter().partition(Topic::closed);
+    live.sort_by(|a, b| {
+        state_order(state_word(&a.state))
+            .cmp(&state_order(state_word(&b.state)))
+            .then_with(|| Reverse(a.rank()).cmp(&Reverse(b.rank())))
+            .then_with(|| a.name.cmp(&b.name))
+    });
+    closed.sort_by(|a, b| a.name.cmp(&b.name));
     (live, closed)
 }
 

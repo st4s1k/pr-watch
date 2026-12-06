@@ -119,7 +119,7 @@ pub fn refusals(s: &Settle, repo: &Path) -> Vec<String> {
         .filter(|t| t.name != s.topic && t.state.starts_with("open"))
     {
         said.push(format!(
-            "{}: still \"State: open\"; set it settled, follow-up or waiting (after {})",
+            "{}: still \"State: open\"; set it asking, settled, follow-up or waiting (after {})",
             other.name, s.topic
         ));
     }

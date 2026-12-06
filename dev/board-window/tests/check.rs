@@ -46,6 +46,8 @@ if [ -n "${FAIL_TICKETBOARD:-}" ]; then
   esac
 fi
 if [ -n "${LINT:-}" ] && [ "$1" = clippy ]; then echo "$LINT"; exit 0; fi
+if [ -n "${DAY_FIXTURE:-}" ] && [ "$1" = nextest ]; then : > "$TMPDIR/prw-day-fixture-123.json"; fi
+if [ -n "${DAY_REPO:-}" ] && [ "$1" = nextest ]; then mkdir -p "$TMPDIR/prw-day-repo-123"; fi
 [ -n "${FLAKE:-}" ] || exit 0
 case "$*" in
   *--doc*) exit 0 ;;
@@ -647,5 +649,29 @@ fn tests_and_plugin_skip_when_claude_is_not_installed() {
             && r.out.contains("ok    readers"),
         "{}",
         r.out
+    );
+}
+
+#[test]
+fn the_window_part_cleans_day_fixtures_and_still_catches_other_leftovers() {
+    let m = made("day-fixture");
+    let r = m.run(&["--no-update", "window"], &[("DAY_FIXTURE", "1")]);
+    assert_eq!(r.code, Some(0), "{}", r.out);
+    assert!(!r.out.contains("left behind"), "{}", r.out);
+    assert!(names(&m.tmp).is_empty(), "{:?}", names(&m.tmp));
+
+    let bad = m.run(&["--no-update", "window"], &[("DAY_REPO", "1")]);
+    assert_eq!(bad.code, Some(1), "{}", bad.out);
+    assert!(
+        bad.out.contains(
+            "FAIL  window left behind\n      left in its temp folder: prw-day-repo-123\n"
+        ),
+        "{}",
+        bad.out
+    );
+    assert!(
+        bad.out.ends_with("FAILED: window-left-behind\n"),
+        "{}",
+        bad.out
     );
 }

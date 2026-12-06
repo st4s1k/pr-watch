@@ -45,7 +45,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     eframe::run_native(
         "pr-watch dev",
         options,
-        Box::new(|_| Ok(Box::new(Board::new(read)))),
+        Box::new(|cc| {
+            prw_dev::fonts::Fonts::attach_system_fallback(&cc.egui_ctx);
+            Ok(Box::new(Board::new(read)))
+        }),
     )?;
     Ok(())
 }

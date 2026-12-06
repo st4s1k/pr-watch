@@ -249,4 +249,31 @@ impl Stage {
         }
         Ok(shots)
     }
+
+    pub fn inspect(
+        &self,
+        scheme: &Scheme,
+        mut on_cut: impl FnMut(Cut, egui::Rect, &Harness<'static, App>, &[crate::guard::AccessNode]),
+    ) -> Result<(), String> {
+        let mut harness = self.open(scheme);
+        if theme::tokens(&harness.ctx) != scheme.palette {
+            return Err(format!(
+                "{}: {} did not take its theme",
+                self.name, scheme.name
+            ));
+        }
+        for act in self.acts {
+            match *act {
+                Act::Cut(cut) => {
+                    let rect = cut
+                        .frame(&harness)?
+                        .intersect(egui::Rect::from_min_size(egui::Pos2::ZERO, WINDOW));
+                    let nodes = crate::guard::nodes_of(&harness);
+                    on_cut(cut, rect, &harness, &nodes);
+                }
+                other => self.step(&mut harness, other)?,
+            }
+        }
+        Ok(())
+    }
 }

@@ -1,6 +1,8 @@
 mod common;
 #[path = "sheets/framed.rs"]
 mod framed;
+#[path = "sheets/guard.rs"]
+mod guard;
 #[path = "sheets/listed.rs"]
 mod listed;
 #[path = "sheets/painted.rs"]
@@ -303,5 +305,90 @@ mod style_sheets {
             !tip.intersects(detail_band),
             "Ask tooltip ({tip:?}) overlaps Detail header ({detail_band:?})"
         );
+    }
+
+    #[test]
+    fn every_component_and_state_holds_contrast_in_every_theme() {
+        guard::check_all_sheets();
+    }
+
+    #[test]
+    fn guard_catches_low_contrast_in_busy_state_and_allows_disabled_control_inside_busy() {
+        let scheme = &Scheme::ALL[0];
+        let caught = guard::failures_in(
+            scheme,
+            "pill",
+            "Busy",
+            painted::Draw(Box::new(|ui| {
+                let t = prw_ui::theme::tokens(ui.ctx());
+                ui.label(eframe::egui::RichText::new("Low").color(t.bg));
+            })),
+        );
+        assert!(
+            !caught.is_empty(),
+            "Busy state must not excuse low contrast on enabled widgets"
+        );
+        let allowed = guard::failures_in(
+            scheme,
+            "widget-draft-row",
+            "Busy",
+            painted::Draw(Box::new(|ui| {
+                ui.add_enabled_ui(false, |ui| {
+                    let _ = prw_ui::widgets::main_button(ui, "Create it");
+                });
+            })),
+        );
+        assert!(
+            allowed.is_empty(),
+            "disabled button inside Busy maps to Disabled: {allowed:?}"
+        );
+    }
+
+    #[test]
+    fn guard_checks_every_framed_button_sheet_and_lists_no_combobox() {
+        assert!(
+            !guard::box_button_components().contains(&"dropdown"),
+            "dropdown uses Role::ComboBox, not Role::Button"
+        );
+        let scheme = &Scheme::ALL[0];
+        for id in [
+            "chip",
+            "main-button",
+            "plain-button",
+            "small-button",
+            "question",
+            "widget-buttons",
+            "widget-dialog",
+            "widget-switch",
+            "widget-jira-comment",
+            "widget-draft-row",
+        ] {
+            let caught = guard::failures_in(
+                scheme,
+                id,
+                "Normal",
+                painted::Draw(Box::new(|ui| {
+                    let t = prw_ui::theme::tokens(ui.ctx());
+                    let (rect, res) = ui.allocate_exact_size(
+                        eframe::egui::vec2(72.0, 22.0),
+                        eframe::egui::Sense::click(),
+                    );
+                    res.widget_info(|| {
+                        eframe::egui::WidgetInfo::labeled(eframe::egui::Role::Button, true, "Ghost")
+                    });
+                    ui.painter().rect(
+                        rect,
+                        prw_ui::theme::corner(),
+                        t.bg,
+                        eframe::egui::Stroke::NONE,
+                        eframe::egui::StrokeKind::Inside,
+                    );
+                })),
+            );
+            assert!(
+                !caught.is_empty(),
+                "{id} must fail the guard when a framed button matches its surface"
+            );
+        }
     }
 }

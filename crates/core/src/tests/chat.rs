@@ -1,14 +1,13 @@
 use super::*;
 use serde_json::json;
 
-fn db(name: &str) -> Connection {
-    let dir = std::env::temp_dir().join(format!("prw-core-chat-{}-{name}", std::process::id()));
-    crate::store::open(&dir.join("pr-watch.db")).expect("a db")
+fn db() -> Connection {
+    crate::store::open(std::path::Path::new(":memory:")).expect("an in-memory db")
 }
 
 #[test]
 fn open_card_chat_reuses_tab_and_clean_chat_opens_a_second() {
-    let mut conn = db("open");
+    let mut conn = db();
     let card = json!({"key": "API-5110"});
     let first = Chat::open_record(&mut conn, &card, 10).unwrap();
     let again = Chat::open_record(&mut conn, &card, 20).unwrap();
@@ -27,7 +26,7 @@ fn open_card_chat_reuses_tab_and_clean_chat_opens_a_second() {
 
 #[test]
 fn a_chat_is_found_by_its_open_session_and_an_ended_one_is_not() {
-    let mut conn = db("session");
+    let mut conn = db();
     let chat = Chat::open_record(&mut conn, &json!({"pr": "orders#186"}), 10).unwrap();
     assert!(Chat::for_session(&conn, "orders-186-pr-chat").is_none());
     Chat::set(
@@ -49,7 +48,7 @@ fn a_chat_is_found_by_its_open_session_and_an_ended_one_is_not() {
 
 #[test]
 fn a_chat_is_a_tickets_own_only_when_it_began_on_the_ticket_alone() {
-    let mut conn = db("ticket-own");
+    let mut conn = db();
     let on = |args: Value, conn: &mut Connection| Chat::open_record(conn, &args, 10).unwrap();
     let ticket = on(json!({"key": "API-5110"}), &mut conn);
     let pr_of_ticket = on(json!({"pr": "orders#186", "key": "API-5110"}), &mut conn);
@@ -65,7 +64,7 @@ fn a_chat_is_a_tickets_own_only_when_it_began_on_the_ticket_alone() {
 
 #[test]
 fn a_chat_names_the_card_it_started_on() {
-    let mut conn = db("card");
+    let mut conn = db();
     let mut on = |args: Value| {
         Chat::open_record(&mut conn, &args, 10)
             .unwrap()

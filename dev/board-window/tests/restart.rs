@@ -356,7 +356,7 @@ fn window() -> (common::H, Recorder) {
 fn restarts(rec: &Recorder) -> usize {
     rec.calls()
         .iter()
-        .filter(|c| c.starts_with("prw-dev restart"))
+        .filter(|c| c.starts_with("dev-edition --restart"))
         .count()
 }
 

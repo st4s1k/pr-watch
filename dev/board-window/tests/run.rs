@@ -796,12 +796,7 @@ fn restart_to_update_runs_once_says_building_and_closes_on_ok() {
     h.get_by_label("Building…").click();
     settle(&mut h);
     wait_for(&mut h, &rec, 1);
-    assert_eq!(rec.calls().len(), 1);
-    assert!(
-        rec.calls()[0].starts_with("prw-dev restart"),
-        "{:?}",
-        rec.calls()
-    );
+    assert_eq!(rec.calls(), ["dev-edition --restart"]);
     let end = std::time::Instant::now() + Duration::from_secs(3);
     while !h.state().restart.closed && std::time::Instant::now() < end {
         std::thread::sleep(Duration::from_millis(50));

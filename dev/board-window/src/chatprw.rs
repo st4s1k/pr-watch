@@ -12,6 +12,7 @@ use prw_core::claudecli::ClaudeCli;
 use prw_core::cli::Cli;
 use prw_core::clock;
 use prw_core::config::Settings;
+use prw_core::jira::RestBoard;
 use prw_core::notify::HostNotifier;
 use prw_core::programs::HostPrograms;
 use prw_core::session::sessionhost::SessionHost;
@@ -268,7 +269,8 @@ impl Prw for ChatPrw {
                 Err(why) => return (500, json!({"ok": false, "message": why.to_string()})),
             };
             let since = query(&path, "since").parse().unwrap_or(0);
-            View::of(state_dir, &conn).read(&query(&path, "id"), since, clock::now())
+            let board = RestBoard::new(state_dir);
+            View::of(state_dir, &conn, &board).read(&query(&path, "id"), since, clock::now())
         })
     }
 

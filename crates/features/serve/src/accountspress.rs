@@ -3,7 +3,6 @@ use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use prw_core::config::Settings;
-use prw_core::jira::Jira;
 use prw_firstrun::login::DeviceLogin;
 use prw_settings::accounts::Accounts;
 use prw_settings::apply::Apply;
@@ -45,6 +44,7 @@ impl AccountRoutes {
                         &shared.state_dir,
                         shared.parts.git(),
                         shared.parts.account_or(),
+                        shared.parts.board(),
                     )
                     .answer(sign_in.as_ref()),
                 )
@@ -56,7 +56,7 @@ impl AccountRoutes {
         let find = ask.get("find").cloned().unwrap_or_default();
         app.0
             .work(move |shared| {
-                let jira = Jira::signed_in(&shared.state_dir);
+                let jira = shared.parts.board().signed_in();
                 let names = if jira {
                     shared.with_db(|conn| prw_tickets::Statuses::kept_names(conn))
                 } else {
@@ -132,6 +132,7 @@ impl AccountRoutes {
                         &shared.state_dir,
                         shared.parts.git(),
                         shared.parts.account_or(),
+                        shared.parts.board(),
                     )
                     .access(),
                 )
@@ -145,7 +146,8 @@ impl AccountRoutes {
                 let site = request["site"].as_str().unwrap_or_default();
                 let email = request["email"].as_str().unwrap_or_default();
                 let token = request["token"].as_str().unwrap_or_default();
-                let (ok, message) = JiraLogin::test(&shared.state_dir, site, email, token);
+                let (ok, message) =
+                    JiraLogin::test(&shared.state_dir, shared.parts.board(), site, email, token);
                 (
                     if ok { 200 } else { 400 },
                     json!({"ok": ok, "message": message}),
@@ -156,10 +158,10 @@ impl AccountRoutes {
 
     async fn jira_login(app: State<App>, Json(request): Json<Value>) -> Response {
         app.0
-            .work(move |_| {
+            .work(move |shared| {
                 let email = request["email"].as_str().unwrap_or_default();
                 let token = request["token"].as_str().unwrap_or_default();
-                let (ok, message) = JiraLogin::save(email, token);
+                let (ok, message) = JiraLogin::save(shared.parts.board(), email, token);
                 (
                     if ok { 200 } else { 400 },
                     json!({"ok": ok, "message": message}),

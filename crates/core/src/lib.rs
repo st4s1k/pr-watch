@@ -44,7 +44,6 @@ mod hereerror;
 pub mod html;
 pub mod inline;
 pub mod jira;
-pub mod jirarest;
 pub mod keep;
 mod keepreply;
 pub mod keymap;

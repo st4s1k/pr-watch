@@ -57,7 +57,7 @@ fn page(rows: Vec<(&str, &str)>) -> Value {
     })
 }
 
-fn board_returning(comments: Vec<Value>) -> MockTicketBoard {
+fn board_returning(comments: &[Value]) -> MockTicketBoard {
     let mut board = MockTicketBoard::new();
     board
         .expect_site()
@@ -141,7 +141,7 @@ fn a_mention_says_asks_you() {
         now: T0,
     }
     .follow(&reg, &mut conn);
-    let board = board_returning(vec![ask]);
+    let board = board_returning(&[ask]);
     NewComments {
         board: &board,
         data: &page(vec![(KEY, "u2")]),
@@ -175,7 +175,7 @@ fn your_own_and_pr_watchs_comments_never_count() {
         .note_put("jira-own", &format!("{KEY} 33"), "1")
         .unwrap();
 
-    let board = board_returning(vec![mine("32", T0 + 300), status, ana("33", T0 + 300)]);
+    let board = board_returning(&[mine("32", T0 + 300), status, ana("33", T0 + 300)]);
     NewComments {
         board: &board,
         data: &page(vec![(KEY, "u2")]),
@@ -195,7 +195,7 @@ fn a_comment_before_first_sight_never_counts() {
         now: T0,
     }
     .follow(&reg, &mut conn);
-    let board = board_returning(vec![ana("11", T0 - 3600)]);
+    let board = board_returning(&[ana("11", T0 - 3600)]);
     NewComments {
         board: &board,
         data: &page(vec![(KEY, "u2")]),
@@ -216,7 +216,7 @@ fn your_newer_comment_clears_it_and_a_status_move_does_not() {
     }
     .follow(&reg, &mut conn);
 
-    let board_one = board_returning(vec![ana("11", T0 + 300)]);
+    let board_one = board_returning(&[ana("11", T0 + 300)]);
     NewComments {
         board: &board_one,
         data: &page(vec![(KEY, "u2")]),
@@ -233,7 +233,7 @@ fn your_newer_comment_clears_it_and_a_status_move_does_not() {
     .follow(&reg, &mut conn);
     assert_eq!(NewComment::of(&conn, KEY).state(), Some(NewComment::New));
 
-    let board_answered = board_returning(vec![ana("11", T0 + 300), mine("12", T0 + 1800)]);
+    let board_answered = board_returning(&[ana("11", T0 + 300), mine("12", T0 + 1800)]);
     NewComments {
         board: &board_answered,
         data: &page(vec![(KEY, "u4")]),
@@ -296,7 +296,7 @@ fn the_link_press_clears_it_and_a_newer_comment_brings_it_back() {
     }
     .follow(&reg, &mut conn);
 
-    let first = board_returning(vec![ana("11", T0 + 300)]);
+    let first = board_returning(&[ana("11", T0 + 300)]);
     NewComments {
         board: &first,
         data: &page(vec![(KEY, "u2")]),
@@ -322,7 +322,7 @@ fn the_link_press_clears_it_and_a_newer_comment_brings_it_back() {
     .follow(&reg, &mut conn);
     assert_eq!(NewComment::of(&conn, KEY).state(), Some(NewComment::Seen));
 
-    let newer = board_returning(vec![ana("11", T0 + 300), ana("13", T2 + 900)]);
+    let newer = board_returning(&[ana("11", T0 + 300), ana("13", T2 + 900)]);
     NewComments {
         board: &newer,
         data: &page(vec![(KEY, "u4")]),
@@ -343,7 +343,7 @@ fn a_new_comment_of_a_ticket_that_left_your_read_is_cleared() {
     }
     .follow(&reg, &mut conn);
 
-    let first = board_returning(vec![ana("11", T0 + 300)]);
+    let first = board_returning(&[ana("11", T0 + 300)]);
     NewComments {
         board: &first,
         data: &page(vec![(KEY, "u2")]),

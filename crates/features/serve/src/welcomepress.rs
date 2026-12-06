@@ -22,6 +22,7 @@ impl WelcomeRoutes {
                         &shared.state_dir,
                         shared.parts.programs(),
                         shared.parts.account(),
+                        shared.parts.board(),
                     )
                     .answer(),
                 )

@@ -1,19 +1,43 @@
+use prw_core::jira::ticket::Person;
 use prw_core::jira::Fail;
-use prw_core::jirarest::MockJiraRest;
+use prw_core::statedir::StateDir;
+use prw_core::ticketboard::MockTicketBoard;
 
 use super::JiraLogin;
 
-fn asked(answer: fn() -> Result<String, Fail>) -> (bool, String) {
-    let mut jira = MockJiraRest::new();
-    jira.expect_me().returning(answer);
-    JiraLogin::who(Ok(&jira))
+fn asked(answer: fn() -> Result<Person, Fail>) -> (bool, String) {
+    let mut board = MockTicketBoard::new();
+    board.expect_test_login().returning(move |_, _, _| answer());
+    let state_dir = StateDir::new(std::env::temp_dir().join("prw-jiralogin-test"));
+    JiraLogin::test(
+        &state_dir,
+        &board,
+        "https://acme.example",
+        "a@b.test",
+        "tok",
+    )
 }
 
 #[test]
 fn a_login_jira_takes_says_who_it_is() {
     assert_eq!(
-        asked(|| Ok("Octo Reviewer".into())),
+        asked(|| Ok(Person {
+            display_name: "Octo Reviewer".into(),
+            email: "octo@example.test".into(),
+            ..Person::default()
+        })),
         (true, "Connected as Octo Reviewer".into())
+    );
+    assert_eq!(
+        asked(|| Ok(Person {
+            email: "octo@example.test".into(),
+            ..Person::default()
+        })),
+        (true, "Connected as octo@example.test".into())
+    );
+    assert_eq!(
+        asked(|| Ok(Person::default())),
+        (true, "Connected as token works".into())
     );
 }
 

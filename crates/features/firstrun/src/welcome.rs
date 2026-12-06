@@ -4,9 +4,9 @@ use prw_core::account::Account;
 use prw_core::claudenet::ClaudeNet;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
-use prw_core::jira::Jira;
 use prw_core::programs::Programs;
 use prw_core::statedir::StateDir;
+use prw_core::ticketboard::TicketBoard;
 use prw_install::check::{Check, Item, State};
 
 use crate::before;
@@ -25,8 +25,9 @@ impl Missing {
         state_dir: &StateDir,
         programs: &dyn Programs,
         account: Option<&dyn Account>,
+        board: &dyn TicketBoard,
     ) -> Missing {
-        let mut found = Missing::of(state_dir, programs, account);
+        let mut found = Missing::of(state_dir, programs, account, board);
         let net = ClaudeNet::new(state_dir);
         let claude_in = net.login_state_for(Cli::Claude).is_none();
         let agy_in = net.login_state_for(Cli::Agy).is_none();
@@ -42,7 +43,12 @@ impl Missing {
         found
     }
 
-    fn of(state_dir: &StateDir, programs: &dyn Programs, account: Option<&dyn Account>) -> Missing {
+    fn of(
+        state_dir: &StateDir,
+        programs: &dyn Programs,
+        account: Option<&dyn Account>,
+        board: &dyn TicketBoard,
+    ) -> Missing {
         let settings = Settings::of(state_dir);
         let items = Check::new(state_dir, programs, account).needed();
         let signed_out = items
@@ -53,7 +59,7 @@ impl Missing {
         Missing {
             items,
             watched: settings.watched().len(),
-            jira_wants_login: Jira::wants_login(state_dir),
+            jira_wants_login: board.wants_login(),
             github_gone,
             provider: ProviderPrompt::Ready,
         }

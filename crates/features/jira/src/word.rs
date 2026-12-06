@@ -2,7 +2,7 @@ use std::io::{self, BufRead, Write};
 
 use prw_core::action::{JiraWord, Parsed};
 use prw_core::git::Git;
-use prw_core::jira::{self, Fail};
+use prw_core::jira::Fail;
 use prw_core::prreads::PrReads;
 use prw_core::statedir::StateDir;
 use prw_core::ticketboard::TicketBoard;
@@ -86,7 +86,7 @@ impl<'a> Word<'a> {
 
     pub fn run(&self, said: Parsed<JiraWord>) -> Reply {
         match said? {
-            JiraWord::Login => Self::login(),
+            JiraWord::Login => self.login(),
             JiraWord::Fetch { key, file } => self.export(|export| export.fetch(key, file)),
             JiraWord::Root(keys) => self.export(|export| export.root(keys)),
             JiraWord::Sync { key, service } => {
@@ -128,7 +128,7 @@ impl<'a> Word<'a> {
         Ok(line.trim().to_string())
     }
 
-    fn login() -> Reply {
+    fn login(&self) -> Reply {
         let email = Self::ask("Your Jira work email:")?;
         let token = Self::ask(
             "Your Jira API token (https://id.atlassian.com/manage-profile/security/api-tokens):",
@@ -136,7 +136,9 @@ impl<'a> Word<'a> {
         if email.is_empty() || token.is_empty() {
             return Err(usage("the email and the token are both needed"));
         }
-        let file = jira::save(&email, &token)
+        let file = self
+            .board
+            .save_login(&email, &token)
             .map_err(|why| usage(format!("the login was not saved: {why}")))?;
         Ok(format!(
             "\nSaved to {}, readable only by you.\n",

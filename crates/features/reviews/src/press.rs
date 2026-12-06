@@ -533,7 +533,8 @@ impl<'a> Press<'a> {
             .session(ctx)
             .ok()
             .flatten()
-            .and_then(|id| Record::get(ctx.conn, &id).ok().flatten())
+            .and_then(|id| id.parse().ok())
+            .and_then(|sid| Record::get(ctx.conn, &sid).ok().flatten())
             .and_then(|session| session.conversation)
             .map(|conv| conv.to_string())
             .unwrap_or_default();

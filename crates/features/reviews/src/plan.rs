@@ -184,7 +184,8 @@ impl PlanLimit {
     ) -> Result<Option<(Record, String, Option<i64>)>, Failure> {
         let Some(session) = ReviewPass::of(key)
             .session(ctx)?
-            .and_then(|id| Record::get(ctx.conn, &id).ok().flatten())
+            .and_then(|id| id.parse().ok())
+            .and_then(|sid| Record::get(ctx.conn, &sid).ok().flatten())
             .filter(|session| session.state != "ended")
         else {
             return Ok(None);
@@ -197,7 +198,7 @@ impl PlanLimit {
             return Ok(Self::in_log_for(session.cli, log.path())
                 .map(|(said, written)| (session, said, written)));
         }
-        let lines = screen.lines(&session.id);
+        let lines = screen.lines(session.id.as_str());
         Ok(Self::on_screen_for(session.cli, &lines).map(|said| (session, said, None)))
     }
 
@@ -239,7 +240,7 @@ impl PlanLimit {
             if let Ok(Some(next_id)) =
                 Handover::continue_on_other(&launcher, ctx.conn, &session, ctx.now)
             {
-                ReviewPass::of(&key).set_session(ctx, &next_id)?;
+                ReviewPass::of(&key).set_session(ctx, next_id.as_str())?;
                 log::action(&format!(
                     "{key}: {} hit its limit, continued as {next_id}",
                     session.cli.name()

@@ -283,7 +283,7 @@ impl TicketRun<'_> {
                 End::of(self.state_dir, self.sessions, self.programs, self.jira)
                     .close(conn, session)
                     .ok()
-                    .map(|()| session.id.clone())
+                    .map(|()| session.id.to_string())
             })
             .collect();
         let mut ctx = Self::pr_ctx(self.state_dir, reg, conn, now);
@@ -510,7 +510,7 @@ impl TicketRun<'_> {
         let (Started::Started(id) | Started::Has(id)) = self
             .launcher()
             .start_from(&job, plan.conversation.as_ref())?;
-        Ok(id)
+        Ok(id.to_string())
     }
 
     pub fn tell(&self, conn: &mut Connection, key: &str, text: &str) -> Result<String, Error> {
@@ -556,11 +556,11 @@ impl TicketRun<'_> {
             .iter()
             .any(|one| one.id == session.id)
         {
-            let host: prw_core::SessionId = session
+            let host = session
                 .host
-                .parse()
-                .map_err(|_| Error::Stored(format!("{} has no valid host", session.id)))?;
-            self.sessions.send(&host, text)?;
+                .as_ref()
+                .ok_or_else(|| Error::Stored(format!("{} has no valid host", session.id)))?;
+            self.sessions.send(host, text)?;
         } else {
             session.go_on(
                 self.state_dir,
@@ -571,7 +571,7 @@ impl TicketRun<'_> {
                 text,
             )?;
         }
-        Ok(session.id.clone())
+        Ok(session.id.to_string())
     }
 
     pub(crate) fn tell_to_finish(&self, conn: &mut Connection, key: &str) -> Option<String> {

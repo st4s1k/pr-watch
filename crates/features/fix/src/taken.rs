@@ -28,7 +28,8 @@ impl Taken<'_> {
     fn by_the_fix_session(ctx: &Ctx) -> bool {
         std::env::var("PR_WATCH_BACKGROUND")
             .ok()
-            .and_then(|id| Record::get(ctx.conn, &id).ok().flatten())
+            .and_then(|id| id.parse().ok())
+            .and_then(|sid| Record::get(ctx.conn, &sid).ok().flatten())
             .is_some_and(|one| one.kind != Kind::Mine)
     }
 }

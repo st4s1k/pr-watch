@@ -60,10 +60,9 @@ fn before_start_holds_when_fallback_is_off_or_other_provider_is_out() {
 #[test]
 fn can_continue_prevents_ping_pong_when_already_continued() {
     let mut rec = Record {
-        id: "orders-12-review".into(),
         kind: Kind::Review,
         cli: Cli::Claude,
-        ..Record::default()
+        ..Record::new("orders-12-review".parse().unwrap())
     };
     assert_eq!(
         Handover::can_continue_with(&rec, true, &mut |_| false, &|_| true),
@@ -74,7 +73,7 @@ fn can_continue_prevents_ping_pong_when_already_continued() {
         None
     );
 
-    rec.continued_from = "orders-12-review-0".into();
+    rec.continued_from = Some("orders-12-review-0".parse().unwrap());
     assert_eq!(
         Handover::can_continue_with(&rec, true, &mut |_| false, &|_| true),
         None,
@@ -85,7 +84,6 @@ fn can_continue_prevents_ping_pong_when_already_continued() {
 #[test]
 fn handover_prompt_carries_original_task_progress_and_recent_turns() {
     let rec = Record {
-        id: "T-1-build".into(),
         kind: Kind::Build,
         cli: Cli::Claude,
         first: "Implement the retry handler.".into(),
@@ -93,7 +91,7 @@ fn handover_prompt_carries_original_task_progress_and_recent_turns() {
             doing: "writing unit tests".into(),
             ..Line::default()
         },
-        ..Record::default()
+        ..Record::new("T-1-build".parse().unwrap())
     };
     let entries = vec![
         LogEntry {

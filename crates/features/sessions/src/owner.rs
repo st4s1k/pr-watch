@@ -6,7 +6,7 @@ use prw_core::keep;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::TicketKey;
+use prw_core::{SessionId, TicketKey};
 use prw_pr::autofix;
 
 use crate::listed::Listed;
@@ -104,7 +104,10 @@ impl<'a> Owner<'a> {
         let who = keep::Keep::on(conn)
             .note_get(autofix::CLAIMED, self.key)
             .ok()??;
-        Record::get(conn, &who).ok()?.is_none().then_some(who)
+        match who.parse::<SessionId>() {
+            Ok(id) => Record::get(conn, &id).ok()?.is_none().then_some(who),
+            Err(_) => Some(who),
+        }
     }
 
     pub fn held(&self, conn: &Connection, state_dir: &StateDir) -> Option<String> {

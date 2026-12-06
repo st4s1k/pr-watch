@@ -49,16 +49,16 @@ fn term_of_card(ended: bool) -> Value {
     }
     .keep(&mut conn, "PRJ-1")
     .unwrap();
+    let sid: prw_core::SessionId = "PRJ-1-build".parse().unwrap();
     let record = Record {
-        id: "PRJ-1-build".into(),
         kind: Kind::Build,
         key: prw_sessions::SessionKey::parse("PRJ-1"),
-        host: "PRJ-1-build".into(),
-        ..Record::default()
+        host: Some(sid.clone()),
+        ..Record::new(sid.clone())
     };
     Record::claim(&mut conn, &record, false).unwrap();
     if ended {
-        Record::set_state(&mut conn, "PRJ-1-build", prw_sessions::Session::Ended).unwrap();
+        Record::set_state(&mut conn, &sid, prw_sessions::Session::Ended).unwrap();
     }
     let mut reg = Registry::default();
     reg.add(table_of::<Step>());

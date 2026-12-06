@@ -8,16 +8,15 @@ use serde_json::json;
 use crate::api::NewTicketApi;
 use crate::world::{creating, made, screen_board, World, BODY, SITE};
 
-fn session_of(w: &mut World) -> String {
+fn session_of(w: &mut World) -> prw_core::SessionId {
     let wanted = Record {
-        id: "chat-session".into(),
         kind: Kind::Chat,
         key: prw_sessions::SessionKey::parse(&w.chat.id),
-        ..Record::default()
+        ..Record::new("chat-session".parse().unwrap())
     };
     let (Claim::Placed(id) | Claim::Resumed(id) | Claim::Has(id)) =
-        Record::claim_chat(&mut w.conn, &wanted, "").unwrap();
-    Chat::set(&mut w.conn, &w.chat.id, Some(&id), "started", "").unwrap();
+        Record::claim_chat(&mut w.conn, &wanted, None).unwrap();
+    Chat::set(&mut w.conn, &w.chat.id, Some(id.as_str()), "started", "").unwrap();
     w.chat = Chat::get(&w.conn, &w.chat.id).unwrap();
     id
 }

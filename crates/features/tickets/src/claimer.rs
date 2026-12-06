@@ -53,7 +53,9 @@ impl<'a> Claimer<'a> {
                     .records
                     .iter()
                     .find(|one| {
-                        one.id == name && one.state != "ended" && one.conversation.is_some()
+                        one.id.as_str() == name
+                            && one.state != "ended"
+                            && one.conversation.is_some()
                     })
                     .and_then(|one| {
                         one.conversation
@@ -80,7 +82,7 @@ impl<'a> Claimer<'a> {
         }
         self.records
             .iter()
-            .find(|one| one.id == name && one.state != "ended")
+            .find(|one| one.id.as_str() == name && one.state != "ended")
             .map(|one| Live {
                 working: one.state == "working",
                 since: one.since,

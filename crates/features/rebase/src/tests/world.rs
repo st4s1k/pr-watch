@@ -260,13 +260,13 @@ impl World {
     }
 
     pub fn session(&mut self, folder: &str) {
+        let sid: prw_core::SessionId = "fix167".parse().unwrap();
         let record = Record {
-            id: "fix167".into(),
             kind: Kind::Fix,
             pr: KEY.into(),
-            host: "fix167".into(),
+            host: Some(sid.clone()),
             folder: folder.into(),
-            ..Record::default()
+            ..Record::new(sid)
         };
         Record::claim(&mut self.conn, &record, false).unwrap();
     }

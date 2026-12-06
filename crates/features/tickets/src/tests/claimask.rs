@@ -62,12 +62,11 @@ fn claim_question_names_session_state_and_prs() {
     );
 
     let working = Record {
-        id: "ORD-034-orders".into(),
         kind: Kind::Mine,
         key: prw_sessions::SessionKey::parse("ABC-123"),
         state: "working".into(),
         since,
-        ..Record::default()
+        ..Record::new("ORD-034-orders".parse().unwrap())
     };
     Record::claim(&mut conn, &working, false).unwrap();
     conn.execute(

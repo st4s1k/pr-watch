@@ -51,9 +51,8 @@ fn the_row_names_the_session_working_or_idle() {
 fn a_session_of_pr_watch_that_has_not_ended_is_working() {
     let claim = claim(Holder::Session("ORD-034-orders".into()));
     let record = |state: &str| Record {
-        id: "ORD-034-orders".into(),
         state: state.into(),
-        ..Record::default()
+        ..Record::new("ORD-034-orders".parse().unwrap())
     };
     assert_eq!(
         row(&claim, &[record("working")], &[]),
@@ -97,12 +96,11 @@ fn a_tool_and_a_terminal_are_named_without_a_state() {
 fn start_in_my_session_names_its_record() {
     let claim = claim(Holder::Session(mysession::BY.into()));
     let mine = |id: &str, key: &str, began: i64| Record {
-        id: id.into(),
         kind: Kind::Mine,
         key: prw_sessions::SessionKey::parse(key),
         began,
         state: "working".into(),
-        ..Record::default()
+        ..Record::new(id.parse().unwrap())
     };
     let records = [
         mine("old-session", "ABC-101", 1),
@@ -161,12 +159,11 @@ fn card_claim_words_working_idle_and_story_claim() {
     );
 
     let record = Record {
-        id: "ORD-034-orders".into(),
         kind: Kind::Mine,
         key: prw_sessions::SessionKey::parse("ABC-100"),
         state: "working".into(),
         since,
-        ..Record::default()
+        ..Record::new("ORD-034-orders".parse().unwrap())
     };
     Record::claim(&mut conn, &record, false).unwrap();
     conn.execute(

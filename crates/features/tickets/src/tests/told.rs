@@ -10,12 +10,12 @@ fn world(name: &str) -> (Connection, std::path::PathBuf) {
     let _ = std::fs::remove_dir_all(&path);
     let dir = StateDir::new(&path);
     let mut conn = store::open(&dir.join("pr-watch.db")).unwrap();
+    let sid: prw_core::SessionId = "PRJ-1-plan".parse().unwrap();
     let session = Record {
-        id: "PRJ-1-plan".into(),
         kind: Kind::Plan,
         key: prw_sessions::SessionKey::parse("PRJ-1"),
-        host: "PRJ-1-plan".into(),
-        ..Record::default()
+        host: Some(sid.clone()),
+        ..Record::new(sid)
     };
     Record::claim(&mut conn, &session, false).unwrap();
     (conn, path)

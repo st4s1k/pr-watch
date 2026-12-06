@@ -37,9 +37,8 @@ mod list {
 
     fn record(id: &str, state: &str) -> Record {
         Record {
-            id: id.into(),
             state: state.into(),
-            ..Record::default()
+            ..Record::new(id.parse().unwrap())
         }
     }
 
@@ -340,12 +339,12 @@ mod siblings {
             ],
         );
         go(&mut conn, &reg, "PRJ-3", &["plan", "written", "build_it"]);
+        let sid: prw_core::SessionId = "PRJ-3-build".parse().unwrap();
         let live = Record {
-            id: "PRJ-3-build".into(),
             kind: Kind::Build,
             key: prw_sessions::SessionKey::parse("PRJ-3"),
-            host: "PRJ-3-build".into(),
-            ..Record::default()
+            host: Some(sid.clone()),
+            ..Record::new(sid)
         };
         Record::claim(&mut conn, &live, false).unwrap();
         let done_before = prw_core::door::Kept::read(&conn, crate::flow::TABLE, "PRJ-2")
@@ -387,7 +386,10 @@ mod siblings {
 
         assert_eq!(Ticket::of(&conn, "PRJ-3").kept_state(), Some("not_yours"));
         assert_eq!(
-            Record::get(&conn, "PRJ-3-build").unwrap().unwrap().state,
+            Record::get(&conn, &"PRJ-3-build".parse().unwrap())
+                .unwrap()
+                .unwrap()
+                .state,
             "ended"
         );
         let done_after = prw_core::door::Kept::read(&conn, crate::flow::TABLE, "PRJ-2")
@@ -558,12 +560,12 @@ mod own_and_give_back {
         });
         let (path, dir, mut conn, reg) = env("own-end", &rows);
         plan_ticket(&mut conn, &reg, "PRJ-2121");
+        let live_id: prw_core::SessionId = "PRJ-2121-orders-plan".parse().unwrap();
         let live = Record {
-            id: "PRJ-2121-orders-plan".into(),
             kind: Kind::Plan,
             key: prw_sessions::SessionKey::parse("PRJ-2121"),
-            host: "PRJ-2121-orders-plan".into(),
-            ..Record::default()
+            host: Some(live_id.clone()),
+            ..Record::new(live_id)
         };
         Record::claim(&mut conn, &live, false).unwrap();
 
@@ -616,7 +618,7 @@ mod own_and_give_back {
             Some("not_yours")
         );
         assert_eq!(
-            Record::get(&conn, "PRJ-2121-orders-plan")
+            Record::get(&conn, &"PRJ-2121-orders-plan".parse().unwrap())
                 .unwrap()
                 .unwrap()
                 .state,
@@ -885,15 +887,15 @@ mod own_and_give_back {
         }
         .keep(&mut conn, "PRJ-2121")
         .unwrap();
+        let ended_id: prw_core::SessionId = "PRJ-2121-orders-plan".parse().unwrap();
         let ended = Record {
-            id: "PRJ-2121-orders-plan".into(),
             kind: Kind::Plan,
             key: prw_sessions::SessionKey::parse("PRJ-2121"),
-            host: "PRJ-2121-orders-plan".into(),
+            host: Some(ended_id.clone()),
             folder: folder.display().to_string(),
             conversation: "claude-plan-2121".parse().ok(),
             state: "ended".into(),
-            ..Record::default()
+            ..Record::new(ended_id)
         };
         Record::claim(&mut conn, &ended, false).unwrap();
         conn.execute(
@@ -1089,13 +1091,13 @@ mod own_and_give_back {
             "hold stops counting the old session at once"
         );
 
+        let plan_id: prw_core::SessionId = "ABC-101-orders-plan".parse().unwrap();
         let plan_session = Record {
-            id: "ABC-101-orders-plan".into(),
             kind: Kind::Plan,
             key: prw_sessions::SessionKey::parse("ABC-101"),
-            host: "ABC-101-orders-plan".into(),
+            host: Some(plan_id.clone()),
             state: "working".into(),
-            ..Record::default()
+            ..Record::new(plan_id)
         };
         Record::claim(&mut conn, &plan_session, false).unwrap();
 
@@ -1129,7 +1131,7 @@ mod own_and_give_back {
             "re-claiming restores the hold"
         );
         assert_eq!(
-            Record::get(&conn, "ABC-101-orders-plan")
+            Record::get(&conn, &"ABC-101-orders-plan".parse().unwrap())
                 .unwrap()
                 .map(|r| r.state),
             Some("ended".into()),
@@ -1197,13 +1199,12 @@ mod own_and_give_back {
         .unwrap();
 
         let mine = Record {
-            id: "ABC-101-orders-mine".into(),
             kind: Kind::Mine,
             key: prw_sessions::SessionKey::parse("ABC-101"),
             conversation: "s-mine-1".parse().ok(),
             state: "working".into(),
             began: T0,
-            ..Record::default()
+            ..Record::new("ABC-101-orders-mine".parse().unwrap())
         };
         Record::claim(&mut conn, &mine, false).unwrap();
 

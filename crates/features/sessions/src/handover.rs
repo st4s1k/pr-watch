@@ -15,6 +15,7 @@ use prw_core::notifier::Notifier;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
+use prw_core::SessionId;
 
 use crate::launch::Launcher;
 use crate::record::Record;
@@ -285,7 +286,7 @@ impl Handover {
         is_exhausted: &mut dyn FnMut(Cli) -> bool,
         signed_in: &dyn Fn(Cli) -> bool,
     ) -> Option<Cli> {
-        if !fallback_on || !record.continued_from.is_empty() {
+        if !fallback_on || record.continued_from.is_some() {
             return None;
         }
         let other = record.cli.other();
@@ -297,7 +298,7 @@ impl Handover {
         conn: &mut Connection,
         record: &Record,
         now: i64,
-    ) -> Result<Option<String>, Error> {
+    ) -> Result<Option<SessionId>, Error> {
         let (Some(claude), Some(notifier)) = (launcher.claude(), launcher.notifier()) else {
             return Ok(None);
         };

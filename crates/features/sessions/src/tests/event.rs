@@ -36,19 +36,19 @@ impl Drop for Dir {
 
 fn insert_agy(state_dir: &StateDir, id: &str, kind: Kind, key: &str, folder: &str) {
     let mut conn = store::open(&state_dir.db()).unwrap();
+    let sid: prw_core::SessionId = id.parse().unwrap();
     let rec = Record {
-        id: id.into(),
         kind,
         key: crate::sessionkey::SessionKey::parse(key),
         job: kind.word().into(),
-        host: id.into(),
+        host: Some(sid.clone()),
         conversation: None,
         since: 1_000_000,
         began: 1_000_000,
         state: "starting".into(),
         folder: folder.into(),
         cli: Cli::Agy,
-        ..Record::default()
+        ..Record::new(sid)
     };
     Record::claim(&mut conn, &rec, false).unwrap();
 }
@@ -66,7 +66,9 @@ fn agy_start_records_conversation_id_and_sets_working() {
     let parsed: Value = serde_json::from_str(&out).unwrap();
     assert!(parsed.is_object());
     let conn = store::open(&state_dir.db()).unwrap();
-    let rec = Record::get(&conn, "orders-1-review").unwrap().unwrap();
+    let rec = Record::get(&conn, &"orders-1-review".parse().unwrap())
+        .unwrap()
+        .unwrap();
     assert_eq!(rec.conversation, "conv-abc".parse().ok());
     assert_eq!(rec.state, "working");
 }
@@ -86,7 +88,9 @@ fn agy_stop_with_fully_idle_false_stays_working() {
         .unwrap();
     assert_eq!(out.trim(), "{}");
     let conn = store::open(&state_dir.db()).unwrap();
-    let rec = Record::get(&conn, "orders-2-review").unwrap().unwrap();
+    let rec = Record::get(&conn, &"orders-2-review".parse().unwrap())
+        .unwrap()
+        .unwrap();
     assert_eq!(rec.state, "working");
 }
 
@@ -114,7 +118,9 @@ fn agy_stop_with_fully_idle_true_sets_idle_and_reads_last_answer() {
         .unwrap();
     assert_eq!(out.trim(), "{}");
     let conn = store::open(&state_dir.db()).unwrap();
-    let rec = Record::get(&conn, "orders-3-review").unwrap().unwrap();
+    let rec = Record::get(&conn, &"orders-3-review".parse().unwrap())
+        .unwrap()
+        .unwrap();
     assert_eq!(rec.state, "idle");
     assert_eq!(rec.now, "Done reviewing a.txt.");
 }
@@ -160,7 +166,13 @@ fn agy_stop_with_reply_owed_returns_continue_and_respects_continuation_active() 
         .unwrap();
     assert_eq!(again.trim(), "{}");
     let conn = store::open(&state_dir.db()).unwrap();
-    assert_eq!(Record::get(&conn, "chat-1").unwrap().unwrap().state, "idle");
+    assert_eq!(
+        Record::get(&conn, &"chat-1".parse().unwrap())
+            .unwrap()
+            .unwrap()
+            .state,
+        "idle"
+    );
 }
 
 #[test]
@@ -227,7 +239,9 @@ fn agy_tool_sets_doing_line_and_records_review_done() {
         .unwrap();
     assert_eq!(out.trim(), "{}");
     let conn = store::open(&state_dir.db()).unwrap();
-    let rec = Record::get(&conn, "orders-4-review").unwrap().unwrap();
+    let rec = Record::get(&conn, &"orders-4-review".parse().unwrap())
+        .unwrap()
+        .unwrap();
     assert_eq!(rec.state, "working");
     assert_eq!(rec.tool, "reading the code");
     let did = Done::of(&conn, "orders-4-review").unwrap();

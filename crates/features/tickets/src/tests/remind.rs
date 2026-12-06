@@ -120,16 +120,15 @@ mod tables {
     fn session_waiting_for_approval_reminds_after_four_hours() {
         let mut world = World::new("session-approval");
         let session = Record {
-            id: "fix-orders-167".into(),
             kind: Kind::Fix,
             pr: "orders#167".into(),
-            host: "fix-orders-167".into(),
+            host: Some("fix-orders-167".parse().unwrap()),
             began: SINCE,
             since: SINCE,
-            ..Record::default()
+            ..Record::new("fix-orders-167".parse().unwrap())
         };
         Record::claim(&mut world.conn, &session, false).unwrap();
-        Record::set_state(&mut world.conn, "fix-orders-167", Session::WaitsForApproval).unwrap();
+        Record::set_state(&mut world.conn, &session.id, Session::WaitsForApproval).unwrap();
         world.reminds_at_four_hours_and_not_before();
         assert_eq!(world.card(), "orders/167", "the notice opens its PR's card");
     }

@@ -11,6 +11,7 @@ use prw_core::config::Settings;
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
+use prw_core::SessionId;
 use prw_sessions::record::Record;
 use prw_sessions::Session;
 use serde_json::{json, Value};
@@ -176,12 +177,12 @@ impl DevChat {
         );
         if let Some(id) = chat_id {
             if let Some(chat) = Chat::get(conn, id) {
-                if !chat.session.is_empty() {
-                    if let Ok(Some(record)) = Record::get(conn, &chat.session) {
+                if let Ok(sid) = chat.session.parse::<SessionId>() {
+                    if let Ok(Some(record)) = Record::get(conn, &sid) {
                         if record.cli != active {
                             if record.state != "ended" {
-                                if let Ok(host) = record.host.parse() {
-                                    let _ = sessions.end(&host);
+                                if let Some(ref host) = record.host {
+                                    let _ = sessions.end(host);
                                 }
                                 let _ = Record::set_state(conn, &record.id, Session::Ended);
                             }

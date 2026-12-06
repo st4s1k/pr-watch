@@ -57,12 +57,12 @@ fn setup(name: &str, finish_in_jira: bool) -> (PathBuf, StateDir, Connection, Re
         .send(&mut conn, &reg, T0)
         .unwrap();
     }
+    let sid: prw_core::SessionId = SESSION.parse().unwrap();
     let record = Record {
-        id: SESSION.into(),
         kind: Kind::Build,
         key: prw_sessions::SessionKey::parse(KEY),
-        host: SESSION.into(),
-        ..Record::default()
+        host: Some(sid.clone()),
+        ..Record::new(sid)
     };
     Record::claim(&mut conn, &record, false).unwrap();
     let picture = Picture {
@@ -193,12 +193,12 @@ fn a_message_pr_watch_sends_the_session_carries_the_lines_under_it() {
     std::fs::write(ticket_dir.join("prs-status.txt"), "#167 1 finding\n").unwrap();
     let dir = StateDir::new(&path);
     let mut conn = store::open(&dir.db()).unwrap();
+    let sid: prw_core::SessionId = "PRJ-3004-plan".parse().unwrap();
     let record = Record {
-        id: "PRJ-3004-plan".into(),
         kind: Kind::Plan,
         key: prw_sessions::SessionKey::parse("PRJ-3004"),
-        host: "PRJ-3004-plan".into(),
-        ..Record::default()
+        host: Some(sid.clone()),
+        ..Record::new(sid.clone())
     };
     Record::claim(&mut conn, &record, false).unwrap();
 
@@ -280,15 +280,15 @@ fn resume_fetches_origin_in_the_tickets_folder_before_its_session_goes_on() {
         .send(&mut conn, &reg, T0)
         .unwrap();
     }
+    let sid: prw_core::SessionId = "PRJ-88-orders-plan".parse().unwrap();
     let record = Record {
-        id: "PRJ-88-orders-plan".into(),
         kind: Kind::Plan,
         key: prw_sessions::SessionKey::parse("PRJ-88"),
-        host: "PRJ-88-orders-plan".into(),
+        host: Some(sid.clone()),
         folder: folder.display().to_string(),
         conversation: "claude-fetch-1".parse().ok(),
         state: "ended".into(),
-        ..Record::default()
+        ..Record::new(sid)
     };
     Record::claim(&mut conn, &record, false).unwrap();
     conn.execute(
@@ -458,15 +458,15 @@ fn resume_on_a_stopped_ticket_with_no_conversation_starts_fresh_on_the_same_reco
     }
     .keep(&mut conn, "PRJ-2121")
     .unwrap();
+    let sid: prw_core::SessionId = "PRJ-2121-orders-plan".parse().unwrap();
     let record = Record {
-        id: "PRJ-2121-orders-plan".into(),
         kind: Kind::Plan,
         key: prw_sessions::SessionKey::parse("PRJ-2121"),
-        host: "PRJ-2121-orders-plan".into(),
+        host: Some(sid.clone()),
         folder: folder.display().to_string(),
         conversation: "claude-fresh-2121".parse().ok(),
         state: "ended".into(),
-        ..Record::default()
+        ..Record::new(sid)
     };
     Record::claim(&mut conn, &record, false).unwrap();
     conn.execute(
@@ -786,14 +786,14 @@ fn resume_rework_moves_stopped_ticket_to_build_and_finds_multi_repo_build_sessio
     keep::Keep::on(&conn)
         .put_picture(PR, "orders#904", T0, &pic.to_string())
         .unwrap();
+    let sid: prw_core::SessionId = "PRJ-2124-orders-build".parse().unwrap();
     let rec = Record {
-        id: "PRJ-2124-orders-build".into(),
         kind: Kind::Build,
         key: prw_sessions::SessionKey::parse("PRJ-2124@orders"),
-        host: "PRJ-2124-orders-build".into(),
+        host: Some(sid.clone()),
         folder: folder.display().to_string(),
         conversation: "claude-rework".parse().ok(),
-        ..Record::default()
+        ..Record::new(sid)
     };
     Record::claim(&mut conn, &rec, false).unwrap();
     conn.execute(
@@ -937,15 +937,15 @@ fn resume_rework_rolls_back_stopped_ticket_when_session_start_fails() {
     keep::Keep::on(&conn)
         .put_picture(PR, "orders#905", T0, &pic.to_string())
         .unwrap();
+    let sid: prw_core::SessionId = "PRJ-2125-orders-build".parse().unwrap();
     let rec = Record {
-        id: "PRJ-2125-orders-build".into(),
         kind: Kind::Build,
         key: prw_sessions::SessionKey::parse("PRJ-2125@orders"),
-        host: "PRJ-2125-orders-build".into(),
+        host: Some(sid.clone()),
         folder: folder.display().to_string(),
         conversation: "claude-rework".parse().ok(),
         state: "ended".into(),
-        ..Record::default()
+        ..Record::new(sid)
     };
     Record::claim(&mut conn, &rec, false).unwrap();
     conn.execute(

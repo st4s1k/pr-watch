@@ -425,12 +425,12 @@ impl<'a> Start<'a> {
         match self.launch_session(ctx, key, &job, resuming || picture.mine) {
             Ok(Started::Started(id)) => {
                 if let Some((_, session_id)) = &pre_locked {
-                    if *session_id != id {
-                        SessionWords::rebind_start(ctx.conn, key, session_id, &id)?;
+                    if session_id != id.as_str() {
+                        SessionWords::rebind_start(ctx.conn, key, session_id, id.as_str())?;
                     }
                 }
                 Self::record_started(ctx, key, &id, picture.mine, by_hand, short)?;
-                Ok(Some(id))
+                Ok(Some(id.to_string()))
             }
             Ok(Started::Has(id)) => {
                 if let Some((repo_cfg, session_id)) = &pre_locked {
@@ -491,7 +491,7 @@ impl<'a> Start<'a> {
         )
         .map_err(refused)?
         {
-            if !self.close().replace(ctx, key, &older.id)? {
+            if !self.close().replace(ctx, key, older.id.as_str())? {
                 prw_core::log::action(&format!(
                     "{key}: the review did not start: {} holds {key}",
                     older.id
@@ -595,7 +595,7 @@ impl<'a> Start<'a> {
         };
         let mut started = go()?;
         if let Started::Has(older) = &started {
-            if self.close().replace(ctx, key, older)? {
+            if self.close().replace(ctx, key, older.as_str())? {
                 started = go()?;
             }
         }
@@ -605,7 +605,7 @@ impl<'a> Start<'a> {
     fn record_started(
         ctx: &mut Ctx,
         key: &str,
-        id: &str,
+        id: &prw_core::SessionId,
         mine: bool,
         by_hand: bool,
         short: Option<&crate::short::Kind>,
@@ -620,7 +620,7 @@ impl<'a> Start<'a> {
         }
         let pass = ReviewPass::of(key);
         pass.advance(ctx, PassEvent::Start, Who::App)
-            .and_then(|_| pass.started(ctx, id, by_hand))
+            .and_then(|_| pass.started(ctx, id.as_str(), by_hand))
             .and_then(|()| Entry::del(ctx.conn, key))
             .and_then(|()| Hold::clear(ctx.conn, key))
             .and_then(|()| Day::count_start(ctx.conn, ctx.now))?;
@@ -662,10 +662,11 @@ impl<'a> Start<'a> {
             .session(ctx)
             .ok()
             .flatten()
-            .and_then(|id| Record::get(ctx.conn, &id).ok().flatten());
+            .and_then(|id| id.parse().ok())
+            .and_then(|sid| Record::get(ctx.conn, &sid).ok().flatten());
         if let Some(session) = session {
-            if let Ok(host) = session.host.parse::<prw_core::SessionId>() {
-                let _ = self.sessions.send(&host, text);
+            if let Some(ref host) = session.host {
+                let _ = self.sessions.send(host, text);
             }
         }
     }

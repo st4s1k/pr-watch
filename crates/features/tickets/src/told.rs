@@ -35,9 +35,10 @@ impl<'a> Told<'a> {
     }
 
     fn session_of(&self, ask: &Value) -> Option<Record> {
-        Record::get(self.conn, ask["session"].as_str().unwrap_or(""))
-            .ok()
-            .flatten()
+        ask["session"]
+            .as_str()
+            .and_then(|raw| raw.parse().ok())
+            .and_then(|id| Record::get(self.conn, &id).ok().flatten())
             .filter(|one| one.state != "ended")
             .or_else(|| {
                 let story: prw_core::TicketKey = ask["story"].as_str()?.parse().ok()?;
@@ -80,8 +81,8 @@ impl<'a> Told<'a> {
         }
         let sent = session
             .host
-            .parse::<prw_core::SessionId>()
-            .is_ok_and(|host| self.sessions.send(&host, &line(ask)).is_ok());
+            .as_ref()
+            .is_some_and(|host| self.sessions.send(host, &line(ask)).is_ok());
         if !sent {
             Asks::edit(self.conn, id, &[], |one| one["told"] = json!(false));
         }

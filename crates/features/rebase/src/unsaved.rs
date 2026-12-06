@@ -51,7 +51,7 @@ impl Worktree<'_> {
     pub fn made_way(
         &self,
         ctx: &mut Ctx,
-        holder: &str,
+        holder: &prw_core::SessionId,
         sessions: &dyn Sessions,
         programs: &dyn Programs,
         jira: Option<&dyn TicketBoard>,

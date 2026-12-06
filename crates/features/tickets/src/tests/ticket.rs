@@ -74,15 +74,15 @@ fn hearer_of(sessions: &[(&str, Kind)]) -> Option<Hearer> {
     let dir = StateDir::new(&path);
     let mut conn = prw_core::store::open(&dir.join("pr-watch.db")).unwrap();
     for (id, kind) in sessions {
+        let sid: prw_core::SessionId = id.parse().unwrap();
         let record = Record {
-            id: (*id).into(),
             kind: *kind,
             key: prw_sessions::SessionKey::parse("PRJ-1"),
-            host: (*id).into(),
-            ..Record::default()
+            host: Some(sid.clone()),
+            ..Record::new(sid.clone())
         };
         Record::claim(&mut conn, &record, false).unwrap();
-        Record::set_state(&mut conn, id, prw_sessions::Session::Ended).unwrap();
+        Record::set_state(&mut conn, &sid, prw_sessions::Session::Ended).unwrap();
     }
     let hearer = Ticket::of(&conn, "PRJ-1").merged_hearer(&conn);
     drop(std::fs::remove_dir_all(path));
@@ -92,11 +92,13 @@ fn hearer_of(sessions: &[(&str, Kind)]) -> Option<Hearer> {
 #[test]
 fn the_merged_word_goes_to_the_build_session_and_never_to_the_plan() {
     match hearer_of(&[("PRJ-1-plan", Kind::Plan)]) {
-        Some(Hearer::Plan(plan)) => assert_eq!(plan.id, "PRJ-1-plan", "a build goes on from it"),
+        Some(Hearer::Plan(plan)) => {
+            assert_eq!(plan.id.as_str(), "PRJ-1-plan", "a build goes on from it")
+        }
         _ => panic!("a plan alone must start a build session"),
     }
     match hearer_of(&[("PRJ-1-plan", Kind::Plan), ("PRJ-1-build", Kind::Build)]) {
-        Some(Hearer::Build(build)) => assert_eq!(build.id, "PRJ-1-build"),
+        Some(Hearer::Build(build)) => assert_eq!(build.id.as_str(), "PRJ-1-build"),
         _ => panic!("the build session hears it"),
     }
     assert!(hearer_of(&[]).is_none());

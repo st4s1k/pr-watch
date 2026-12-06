@@ -91,12 +91,12 @@ fn world(name: &str, finish_in_jira: bool) -> (PathBuf, StateDir, Connection, Re
         rusqlite::params![PR, "orders#167", MERGED_AT],
     )
     .unwrap();
+    let sid: prw_core::SessionId = SESSION.parse().unwrap();
     let record = Record {
-        id: SESSION.into(),
         kind: Kind::Build,
         key: prw_sessions::SessionKey::parse(KEY),
-        host: SESSION.into(),
-        ..Record::default()
+        host: Some(sid.clone()),
+        ..Record::new(sid)
     };
     Record::claim(&mut conn, &record, false).unwrap();
     (path, dir, conn, reg)
@@ -120,7 +120,13 @@ fn a_session_ends_once_its_pr_merged_and_the_stay_open_time_passed() {
     }
     .run(&mut conn, &rows);
     assert!(lines.is_empty(), "{lines:?}");
-    assert_ne!(Record::get(&conn, SESSION).unwrap().unwrap().state, "ended");
+    assert_ne!(
+        Record::get(&conn, &SESSION.parse().unwrap())
+            .unwrap()
+            .unwrap()
+            .state,
+        "ended"
+    );
 
     let mut sessions = MockSessions::new();
     let sid: prw_core::SessionId = SESSION.parse().unwrap();
@@ -146,7 +152,13 @@ fn a_session_ends_once_its_pr_merged_and_the_stay_open_time_passed() {
     }
     .run(&mut conn, &rows);
     assert_eq!(lines.len(), 1, "{lines:?}");
-    assert_eq!(Record::get(&conn, SESSION).unwrap().unwrap().state, "ended");
+    assert_eq!(
+        Record::get(&conn, &SESSION.parse().unwrap())
+            .unwrap()
+            .unwrap()
+            .state,
+        "ended"
+    );
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }
@@ -169,7 +181,13 @@ fn a_session_that_owes_its_delivery_runs_on_after_the_stay_open_time_until_it_sa
     }
     .run(&mut conn, &rows);
     assert!(lines.is_empty(), "told to finish: it owes done");
-    assert_ne!(Record::get(&conn, SESSION).unwrap().unwrap().state, "ended");
+    assert_ne!(
+        Record::get(&conn, &SESSION.parse().unwrap())
+            .unwrap()
+            .unwrap()
+            .state,
+        "ended"
+    );
 
     Call {
         tbl: TABLE,
@@ -207,7 +225,13 @@ fn a_session_that_owes_its_delivery_runs_on_after_the_stay_open_time_until_it_sa
     }
     .run(&mut conn, &rows);
     assert_eq!(lines.len(), 1, "{lines:?}");
-    assert_eq!(Record::get(&conn, SESSION).unwrap().unwrap().state, "ended");
+    assert_eq!(
+        Record::get(&conn, &SESSION.parse().unwrap())
+            .unwrap()
+            .unwrap()
+            .state,
+        "ended"
+    );
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }

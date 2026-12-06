@@ -64,15 +64,15 @@ impl World {
     }
 
     pub(crate) fn live(&mut self, id: &str, kind: Kind, state: &str, event_at: i64) -> Record {
+        let sid: prw_core::SessionId = id.parse().unwrap();
         let record = Record {
-            id: id.into(),
             kind,
             pr: KEY.into(),
-            host: id.into(),
+            host: Some(sid.clone()),
             since: NOW - 600,
             began: NOW - 600,
             state: "starting".into(),
-            ..Record::default()
+            ..Record::new(sid.clone())
         };
         Record::claim(&mut self.conn, &record, false).unwrap();
         self.conn
@@ -83,7 +83,7 @@ impl World {
                 [],
             )
             .unwrap();
-        Record::get(&self.conn, id).unwrap().unwrap()
+        Record::get(&self.conn, &sid).unwrap().unwrap()
     }
 
     pub(crate) fn picture(&self, picture: &Picture) {

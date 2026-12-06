@@ -34,7 +34,7 @@ fn detached_restart_calls_prw_sessions_restart_with_exact_args() {
             &sessions,
             &programs,
             None,
-            "PRJ-1-billing-plan",
+            &"PRJ-1-billing-plan".parse().unwrap(),
             "Moved to billing.",
         )
         .unwrap_err()
@@ -62,14 +62,14 @@ fn immediate_restart_closes_and_resumes_the_session_through_its_parts() {
     std::fs::write(project.join("claude-move-1.jsonl"), "{}\n").unwrap();
     let dir = StateDir::new(&path);
     let mut conn = store::open(&dir.db()).unwrap();
+    let sid: prw_core::SessionId = "PRJ-1-billing-plan".parse().unwrap();
     let record = Record {
-        id: "PRJ-1-billing-plan".into(),
         kind: Kind::Plan,
         key: prw_sessions::SessionKey::parse("PRJ-1"),
-        host: "PRJ-1-billing-plan".into(),
+        host: Some(sid.clone()),
         folder: folder.display().to_string(),
         conversation: "claude-move-1".parse().ok(),
-        ..Record::default()
+        ..Record::new(sid)
     };
     Record::claim(&mut conn, &record, false).unwrap();
     drop(conn);
@@ -111,7 +111,7 @@ fn immediate_restart_closes_and_resumes_the_session_through_its_parts() {
             &sessions,
             &programs,
             None,
-            "PRJ-1-billing-plan",
+            &"PRJ-1-billing-plan".parse().unwrap(),
             "Moved to billing.",
         )
         .unwrap();
@@ -163,14 +163,14 @@ fn repomove_run_checks_out_the_new_repo_renames_the_session_and_restarts() {
     }
     .keep(&mut conn, "PRJ-1")
     .unwrap();
+    let sid: prw_core::SessionId = "PRJ-1-orders-plan".parse().unwrap();
     let record = Record {
-        id: "PRJ-1-orders-plan".into(),
         kind: Kind::Plan,
         key: prw_sessions::SessionKey::parse("PRJ-1"),
-        host: "PRJ-1-orders-plan".into(),
+        host: Some(sid.clone()),
         folder: path.join("old").display().to_string(),
         conversation: "claude-run-1".parse().ok(),
-        ..Record::default()
+        ..Record::new(sid)
     };
     Record::claim(&mut conn, &record, false).unwrap();
 

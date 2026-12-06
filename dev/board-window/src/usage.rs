@@ -33,33 +33,35 @@ impl UsageCard {
             true,
             &crate::cards::Head::new("USAGE", "Usage").facts(Self::plan_fact(&usage_of(&b.read))),
             |_, _| {},
-            |ui, b| {
-                let u = usage_of(&b.read);
-                Self::figures(ui, &u);
-                split(ui);
-                let day = b.picks.get("chart").is_some_and(|p| p == "Day");
-                if let Err(why) = &u.series {
-                    ui.label(RichText::new(why).color(RED));
-                    ui.horizontal_wrapped(|ui| Self::mode_pick(ui, b, &u));
-                } else if day {
-                    crate::dayview::DayView::day(ui, b, &u);
-                } else {
-                    ui.horizontal_wrapped(|ui| {
-                        Self::chart_pick(ui, b);
-                        Self::mode_pick(ui, b, &u);
-                        legend(ui, &WeekChart::legend(&u));
-                    });
-                    WeekChart::week(ui, b, &u);
-                }
-                let s = crate::read::settings(&b.read);
-                let q = quota_of(&b.read);
-                let mut rows = Self::source_rows(&u, s.api_credit);
-                rows.extend(Self::agy_rows(s.antigravity_on, q.as_ref()));
-                Self::sources(ui, &rows);
-                split(ui);
-                Self::gate(ui, b, &u);
-            },
+            Self::body,
         );
+    }
+
+    pub fn body(ui: &mut Ui, b: &mut Board) {
+        let u = usage_of(&b.read);
+        Self::figures(ui, &u);
+        split(ui);
+        let day = b.picks.get("chart").is_some_and(|p| p == "Day");
+        if let Err(why) = &u.series {
+            ui.label(RichText::new(why).color(RED));
+            ui.horizontal_wrapped(|ui| Self::mode_pick(ui, b, &u));
+        } else if day {
+            crate::dayview::DayView::day(ui, b, &u);
+        } else {
+            ui.horizontal_wrapped(|ui| {
+                Self::chart_pick(ui, b);
+                Self::mode_pick(ui, b, &u);
+                legend(ui, &WeekChart::legend(&u));
+            });
+            WeekChart::week(ui, b, &u);
+        }
+        let s = crate::read::settings(&b.read);
+        let q = quota_of(&b.read);
+        let mut rows = Self::source_rows(&u, s.api_credit);
+        rows.extend(Self::agy_rows(s.antigravity_on, q.as_ref()));
+        Self::sources(ui, &rows);
+        split(ui);
+        Self::gate(ui, b, &u);
     }
 
     pub fn source_rows(u: &Usage, credit_on: bool) -> Vec<SourceRow> {

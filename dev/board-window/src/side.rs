@@ -28,102 +28,95 @@ impl Side {
         ui.label(RichText::new(words).font(semibold(BODY)).color(TEXT2));
     }
 
-    pub fn sessions(ui: &mut Ui, b: &mut Board) {
+    fn sessions_actions(ui: &mut Ui, b: &mut Board) {
         let s = sessions_of(&b.read);
-        let head = Head::new("SESSIONS", "Sessions").facts(vec![
-            fact(s.runner.len(), "runner", Tone::Plain),
-            fact(s.yours.len(), "yours", Tone::Plain),
-        ]);
-        section(
-            ui,
-            b,
-            false,
-            &head,
-            |ui, b| {
-                let words = if b.log { "Close log" } else { "Log" };
-                if Controls::action(ui, b, Icon::Log, words, "", Kind::Plain, vec![]) {
-                    b.log = !b.log;
-                }
-                let mut ends = vec!["endsession"];
-                for x in &s.cleanup {
-                    ends.extend([x.pid.as_str(), x.sid.as_str()]);
-                }
-                if s.cleanup.is_empty() {
-                    NoSession::action_why(
-                        ui,
-                        b,
-                        &ActionFace {
-                            icon: Icon::CleanUp,
-                            words: "Clean up",
-                            kind: Kind::Plain,
-                        },
-                        "",
-                        Some("No idle session to clean up."),
-                        vec![],
-                    );
-                } else {
-                    let names: Vec<&str> = s.cleanup.iter().map(|x| x.name.as_str()).collect();
-                    let way = format!("End {}: {}", s.cleanup.len(), names.join(", "));
-                    Controls::menu_action(
-                        ui,
-                        b,
-                        Icon::CleanUp,
-                        "Clean up",
-                        Kind::Plain,
-                        &[(way.as_str(), cmd(&ends))],
-                    );
-                }
-            },
-            |ui, b| {
-                Self::subhead(ui, "Runners");
-                for line in &s.bad {
-                    cut(ui, line, regular(BODY), RED);
-                }
-                let (now, zone) = (Timestamp::now(), TimeZone::system());
-                for x in &s.runner {
-                    let name = crate::runners::session_name(&x.lane, &x.label);
-                    let end = cmd(&["endsession", &x.pid, "runner"]);
-                    let way = format!("End the {} session", x.label);
-                    let (state, more, hover, red) = runner_words(x, now, &zone);
-                    session_row(
-                        ui,
-                        b,
-                        SessionRow {
-                            dot: Some((crate::theme::GREEN, true)),
-                            name: &name,
-                            owner: &x.label,
-                            state,
-                            more,
-                            red,
-                            hover,
-                            path: "",
-                            open: Some(Target::of_runner(x)),
-                            end: End::Menu(way.as_str(), end),
-                        },
-                    );
-                }
-                Self::subhead(ui, "Your pr-watch sessions");
-                for x in &s.yours {
-                    session_row(
-                        ui,
-                        b,
-                        SessionRow {
-                            dot: Some((crate::theme::ACCENT, x.state == "busy")),
-                            name: &x.name,
-                            owner: &x.name,
-                            state: format!("{}, {}", x.state, Self::age(x.minutes)),
-                            more: String::new(),
-                            red: false,
-                            hover: String::new(),
-                            path: "",
-                            open: Some(Target::of_own(x)),
-                            end: End::No,
-                        },
-                    );
-                }
-                Self::away_sessions(ui, b, &s.others);
-            },
-        );
+        let words = if b.log { "Close log" } else { "Log" };
+        if Controls::action(ui, b, Icon::Log, words, "", Kind::Plain, vec![]) {
+            b.log = !b.log;
+        }
+        let mut ends = vec!["endsession"];
+        for x in &s.cleanup {
+            ends.extend([x.pid.as_str(), x.sid.as_str()]);
+        }
+        if s.cleanup.is_empty() {
+            NoSession::action_why(
+                ui,
+                b,
+                &ActionFace {
+                    icon: Icon::CleanUp,
+                    words: "Clean up",
+                    kind: Kind::Plain,
+                },
+                "",
+                Some("No idle session to clean up."),
+                vec![],
+            );
+        } else {
+            let names: Vec<&str> = s.cleanup.iter().map(|x| x.name.as_str()).collect();
+            let way = format!("End {}: {}", s.cleanup.len(), names.join(", "));
+            Controls::menu_action(
+                ui,
+                b,
+                Icon::CleanUp,
+                "Clean up",
+                Kind::Plain,
+                &[(way.as_str(), cmd(&ends))],
+            );
+        }
+    }
+
+    fn sessions_rows(ui: &mut Ui, b: &mut Board) {
+        let s = sessions_of(&b.read);
+        Self::subhead(ui, "Runners");
+        for line in &s.bad {
+            cut(ui, line, regular(BODY), RED);
+        }
+        let (now, zone) = (Timestamp::now(), TimeZone::system());
+        for x in &s.runner {
+            let name = crate::runners::session_name(&x.lane, &x.label);
+            let end = cmd(&["endsession", &x.pid, "runner"]);
+            let way = format!("End the {} session", x.label);
+            let (state, more, hover, red) = runner_words(x, now, &zone);
+            session_row(
+                ui,
+                b,
+                SessionRow {
+                    dot: Some((crate::theme::GREEN, true)),
+                    name: &name,
+                    owner: &x.label,
+                    state,
+                    more,
+                    red,
+                    hover,
+                    path: "",
+                    open: Some(Target::of_runner(x)),
+                    end: End::Menu(way.as_str(), end),
+                },
+            );
+        }
+        Self::subhead(ui, "Your pr-watch sessions");
+        for x in &s.yours {
+            session_row(
+                ui,
+                b,
+                SessionRow {
+                    dot: Some((crate::theme::ACCENT, x.state == "busy")),
+                    name: &x.name,
+                    owner: &x.name,
+                    state: format!("{}, {}", x.state, Self::age(x.minutes)),
+                    more: String::new(),
+                    red: false,
+                    hover: String::new(),
+                    path: "",
+                    open: Some(Target::of_own(x)),
+                    end: End::No,
+                },
+            );
+        }
+        Self::away_sessions(ui, b, &s.others);
+    }
+
+    fn sessions_extra(ui: &mut Ui, b: &mut Board) {
         if b.log {
             section(
                 ui,
@@ -144,6 +137,29 @@ impl Side {
             );
         }
         View::under(ui, b, "SESSIONS");
+    }
+
+    pub fn sessions_body(ui: &mut Ui, b: &mut Board) {
+        ui.horizontal(|ui| Self::sessions_actions(ui, b));
+        Self::sessions_rows(ui, b);
+        Self::sessions_extra(ui, b);
+    }
+
+    pub fn sessions(ui: &mut Ui, b: &mut Board) {
+        let s = sessions_of(&b.read);
+        let head = Head::new("SESSIONS", "Sessions").facts(vec![
+            fact(s.runner.len(), "runner", Tone::Plain),
+            fact(s.yours.len(), "yours", Tone::Plain),
+        ]);
+        section(
+            ui,
+            b,
+            false,
+            &head,
+            Self::sessions_actions,
+            Self::sessions_rows,
+        );
+        Self::sessions_extra(ui, b);
     }
 
     fn away_sessions(ui: &mut Ui, b: &mut Board, away: &[Own]) {
@@ -198,7 +214,7 @@ impl Side {
         }
     }
 
-    pub fn released(ui: &mut Ui, b: &mut Board) {
+    pub fn released_body(ui: &mut Ui, b: &mut Board) {
         let all = released_of(&b.read);
         let web = b.web.as_str();
         let rows: Vec<Row> = all
@@ -226,30 +242,26 @@ impl Side {
                 }
             })
             .collect();
+        let t = Table {
+            key: "RELEASED",
+            columns: &RELEASED,
+            actions: &[],
+            act: &nothing,
+            menu: &[],
+            first: 3,
+        };
+        table(ui, b, t, rows);
+        Lanes::unread_lines(ui, &all.bad);
+    }
+
+    pub fn released(ui: &mut Ui, b: &mut Board) {
+        let all = released_of(&b.read);
         let mut facts = vec![fact(all.today, "today", Tone::Good)];
         if !all.bad.is_empty() {
             facts.push(fact(all.bad.len(), "not read", Tone::Bad));
         }
         let head = Head::new("RELEASED", "Released").facts(facts);
-        section(
-            ui,
-            b,
-            false,
-            &head,
-            |_, _| {},
-            |ui, b| {
-                let t = Table {
-                    key: "RELEASED",
-                    columns: &RELEASED,
-                    actions: &[],
-                    act: &nothing,
-                    menu: &[],
-                    first: 3,
-                };
-                table(ui, b, t, rows);
-                Lanes::unread_lines(ui, &all.bad);
-            },
-        );
+        section(ui, b, false, &head, |_, _| {}, Self::released_body);
     }
 }
 

@@ -1,3 +1,5 @@
+#[cfg(feature = "dev")]
+pub use prw_dev;
 pub mod accounts;
 pub mod activity;
 pub mod activitypane;
@@ -36,6 +38,8 @@ pub mod claudetool;
 pub mod copylink;
 pub mod desk;
 pub mod detail;
+#[cfg(feature = "dev")]
+pub mod devpanes;
 pub mod did;
 pub mod diddialog;
 #[cfg(target_os = "macos")]

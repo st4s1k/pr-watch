@@ -3681,3 +3681,53 @@ const C: &str = \"/si/jira.issueviews:issue-xml\";
         );
     }
 }
+
+mod release_devboard_isolation {
+    use super::code_shape::root;
+    use std::process::Command;
+
+    #[test]
+    fn release_feature_set_links_no_devboard_code() {
+        let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
+        let out = Command::new(cargo)
+            .current_dir(root())
+            .args(["tree", "--offline", "-p", "prw", "--prefix", "none"])
+            .output()
+            .expect("cargo tree runs");
+        assert!(
+            out.status.success(),
+            "cargo tree failed: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let tree = String::from_utf8_lossy(&out.stdout);
+        assert!(
+            !tree.lines().any(|line| line.starts_with("prw-dev ")),
+            "default prw links prw-dev:\n{tree}"
+        );
+        #[cfg(all(unix, not(feature = "dev")))]
+        {
+            let nm = Command::new("nm")
+                .args(["-u", env!("CARGO_BIN_EXE_prw")])
+                .output()
+                .ok()
+                .filter(|o| o.status.success());
+            let all = Command::new("nm")
+                .arg(env!("CARGO_BIN_EXE_prw"))
+                .output()
+                .ok()
+                .filter(|o| o.status.success());
+            for listed in [nm, all].into_iter().flatten() {
+                let text = String::from_utf8_lossy(&listed.stdout);
+                let hits: Vec<&str> = text
+                    .lines()
+                    .filter(|line| line.contains("prw_dev"))
+                    .take(10)
+                    .collect();
+                assert!(
+                    hits.is_empty(),
+                    "default prw binary contains prw_dev symbols: {hits:?}"
+                );
+            }
+        }
+    }
+}

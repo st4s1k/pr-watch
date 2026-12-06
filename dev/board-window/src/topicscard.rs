@@ -54,55 +54,57 @@ impl TopicsCard {
             .collect()
     }
 
+    pub fn body(ui: &mut Ui, b: &mut Board) {
+        let Some(tools) = b.tools.clone() else {
+            ui.add(Label::new(
+                RichText::new("No open topics.")
+                    .font(regular(BODY))
+                    .color(TEXT3),
+            ));
+            return;
+        };
+        let all = b.topics.get_or_insert_with(|| open(&tools)).clone();
+        let (live, closed) = grouped(all);
+        ui.add_space(6.0);
+        if live.is_empty() && closed.is_empty() {
+            ui.add(Label::new(
+                RichText::new("No open topics.")
+                    .font(regular(BODY))
+                    .color(TEXT3),
+            ));
+        }
+        for t in &live {
+            Self::row(ui, b, t);
+        }
+        if !closed.is_empty() {
+            if b.later_seen.insert(Self::CLOSED.into()) && !b.touched.contains_key(Self::CLOSED) {
+                b.folded.insert(Self::CLOSED.into());
+            }
+            let head = Head::new(Self::CLOSED, "Closed").facts(vec![fact(
+                closed.len(),
+                "closed",
+                Tone::Plain,
+            )]);
+            part(
+                ui,
+                b,
+                live.is_empty(),
+                &head,
+                |_, _| {},
+                |ui, b| {
+                    for t in &closed {
+                        Self::row(ui, b, t);
+                    }
+                },
+            );
+        }
+    }
+
     pub fn show(ui: &mut Ui, b: &mut Board) {
         let Some(tools) = b.tools.clone() else { return };
         let all = b.topics.get_or_insert_with(|| open(&tools)).clone();
         let head = Head::new(Self::KEY, "Topics").facts(Self::heading_facts(&all));
-        let (live, closed) = grouped(all);
-        section(
-            ui,
-            b,
-            false,
-            &head,
-            |_, _| {},
-            |ui, b| {
-                ui.add_space(6.0);
-                if live.is_empty() && closed.is_empty() {
-                    ui.add(Label::new(
-                        RichText::new("No open topics.")
-                            .font(regular(BODY))
-                            .color(TEXT3),
-                    ));
-                }
-                for t in &live {
-                    Self::row(ui, b, t);
-                }
-                if !closed.is_empty() {
-                    if b.later_seen.insert(Self::CLOSED.into())
-                        && !b.touched.contains_key(Self::CLOSED)
-                    {
-                        b.folded.insert(Self::CLOSED.into());
-                    }
-                    let head = Head::new(Self::CLOSED, "Closed").facts(vec![fact(
-                        closed.len(),
-                        "closed",
-                        Tone::Plain,
-                    )]);
-                    part(
-                        ui,
-                        b,
-                        live.is_empty(),
-                        &head,
-                        |_, _| {},
-                        |ui, b| {
-                            for t in &closed {
-                                Self::row(ui, b, t);
-                            }
-                        },
-                    );
-                }
-            },
-        );
+        section(ui, b, false, &head, |_, _| {}, Self::body);
     }
 
     fn row(ui: &mut Ui, b: &mut Board, t: &Topic) {

@@ -48,6 +48,12 @@ impl Window {
                 let wake = Wake::of_root(&cc.egui_ctx);
                 let app_window =
                     App::new(layout, prw(wake.clone())).with_desk(Box::new(SystemDesk));
+                #[cfg(feature = "dev")]
+                let app_window = {
+                    let mut app_window = app_window;
+                    app_window.state.dev_panes.enable_live();
+                    app_window
+                };
                 #[cfg(target_os = "macos")]
                 let app_window = {
                     Dock::listen(app_window.knocks(), cc.egui_ctx.clone());

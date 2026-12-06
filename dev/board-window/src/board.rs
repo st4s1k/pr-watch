@@ -45,7 +45,6 @@ pub struct Board {
     pub topics: Option<Vec<topics::Topic>>,
     pub digs: Option<Vec<crate::loops::digs::Dig>>,
     pub tools: Option<PathBuf>,
-    pub dock: crate::chatdock::ChatDock,
     pub web: String,
     pub suite: Option<Result<SuiteLog, Error>>,
     pub check: Option<checklog::Open>,
@@ -144,7 +143,6 @@ impl Board {
             topics: None,
             digs: None,
             tools: None,
-            dock: crate::chatdock::ChatDock::default(),
             web: String::new(),
             suite: None,
             check: None,
@@ -309,6 +307,40 @@ impl Board {
             });
     }
 
+    pub fn connect_live(tools: PathBuf, ctx: &egui::Context) -> Self {
+        let shell = Arc::new(crate::Shell {
+            tools: tools.clone(),
+        });
+        let mut board = Board::running(Value::Null, shell);
+        board.tools = Some(tools.clone());
+        board.keep_seen(&tools);
+        board.keep_built(&tools, restart::BUILT);
+        board.web = crate::Links::web(tools.parent().unwrap_or(&tools));
+        let mut live = live::start(&tools, Some(ctx.clone()));
+        board.restart.newer = Arc::new(restart::Newer::waking(Arc::new(Mutex::new(Some(
+            ctx.clone(),
+        )))));
+        let newer = Arc::clone(&board.restart.newer);
+        live.slow = Some(crate::slow::start(
+            &tools,
+            crate::slow::Calls::of(&tools),
+            live.wake.clone(),
+            newer,
+        ));
+        board.follow(live);
+        board
+    }
+
+    pub fn tick(&mut self, ctx: &egui::Context) {
+        *self
+            .ctx
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(ctx.clone());
+        self.take();
+        self.logic(ctx);
+        parts::start(ctx);
+    }
+
     pub fn logic(&mut self, ctx: &egui::Context) {
         restart::auto_start(ctx, self);
     }
@@ -328,9 +360,6 @@ impl Board {
                     .inner_margin(egui::Margin::symmetric(cards::SIDE - 4, 4)),
             )
             .show(ui, |ui| header::Header::show(ui, self));
-        if let Some(tools) = self.tools.clone() {
-            self.dock.show(ui, &tools);
-        }
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(theme::SURFACE))
             .show(ui, |ui| {

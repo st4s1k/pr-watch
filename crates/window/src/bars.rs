@@ -454,6 +454,19 @@ impl Bars<'_> {
             | Tool::Logs
             | Tool::Activity
             | Tool::Recent => (plain, None),
+            #[cfg(feature = "dev")]
+            Tool::BuildUsage
+            | Tool::Runners
+            | Tool::BuildSettings
+            | Tool::Jobs
+            | Tool::Sources
+            | Tool::BuildNotifications
+            | Tool::BuildErrors
+            | Tool::BuildSessions
+            | Tool::Released
+            | Tool::Lanes
+            | Tool::Topics
+            | Tool::Digs => (plain, None),
         }
     }
 

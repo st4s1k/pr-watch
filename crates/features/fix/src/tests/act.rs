@@ -58,11 +58,11 @@ fn the_third_failed_fix_start_s_your_call_says_what_the_read_found() {
     mocks
         .git
         .expect_resolve()
-        .returning(|_, _| Some("head".into()));
+        .returning(|_, _| "aaaa111".parse().ok());
     mocks
         .git
         .expect_head()
-        .returning(|_| Ok("oldhead1234".into()));
+        .returning(|_| Ok("00001234".parse().unwrap()));
     mocks
         .git
         .expect_files()
@@ -109,8 +109,11 @@ fn a_start_that_works_in_between_clears_the_count() {
     mocks
         .git
         .expect_resolve()
-        .returning(|_, _| Some("head".into()));
-    mocks.git.expect_head().returning(|_| Ok("oldhead".into()));
+        .returning(|_, _| "aaaa111".parse().ok());
+    mocks
+        .git
+        .expect_head()
+        .returning(|_| Ok("0000123".parse().unwrap()));
     mocks
         .git
         .expect_files()

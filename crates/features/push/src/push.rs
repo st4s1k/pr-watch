@@ -164,7 +164,8 @@ impl<'a> Push<'a> {
                     .then(|| git.head(Path::new(&staged.folder)))
                     .and_then(Result::ok);
                 if let Some(head) = &pushed {
-                    Picture::moved(ctx, key, head, staged.read != staged.head)?;
+                    let head_str = head.as_str();
+                    Picture::moved(ctx, key, head_str, staged.read != staged.head)?;
                     if staged.read != staged.head {
                         Carry::after_push(
                             ctx,
@@ -172,10 +173,10 @@ impl<'a> Push<'a> {
                             Path::new(&staged.folder),
                             key,
                             &picture.base,
-                            head,
+                            head_str,
                         );
                     }
-                    Self::record(ctx, key, head, &ids)?;
+                    Self::record(ctx, key, head_str, &ids)?;
                     keep::Keep::on(ctx.conn).note_put(REBASED_FROM, key, &staged.read)?;
                     if Local::follow(git, &repo, &branch, &staged.head, head) {
                         log::action(&format!(
@@ -195,7 +196,7 @@ impl<'a> Push<'a> {
                         Path::new(&staged.folder),
                         key,
                         &staged.read,
-                        head,
+                        head.as_str(),
                         job,
                     );
                     SettleWord {
@@ -207,7 +208,7 @@ impl<'a> Push<'a> {
                             self.git,
                         ),
                     }
-                    .after_push(ctx.conn, key, head, &ids);
+                    .after_push(ctx.conn, key, head.as_str(), &ids);
                 }
                 outcome
             }
@@ -262,7 +263,11 @@ impl<'a> Push<'a> {
         if self.git.staged(folder) || reworded {
             self.git.amend(folder, message).map_err(broken)?;
         }
-        Ok(match Sent::send(self.git, folder, branch, &staged.read)? {
+        let read = staged
+            .read
+            .parse()
+            .map_err(|why: prw_core::commitsha::BadCommitSha| Error::Refused(why.to_string()))?;
+        Ok(match Sent::send(self.git, folder, branch, &read)? {
             Sent::Pushed => Outcome::Pushed,
             Sent::Lost => Outcome::LeaseLost,
             Sent::Refused(words) => Outcome::Refused(words),

@@ -29,8 +29,8 @@ const STAGED: [ItemEvent; 4] = [
 
 fn pushing(name: &str) -> World {
     let mut world = World::new(name);
-    world.pr(KEY, Pr::Pushing, picture("read"));
-    world.staged(KEY, "read", "read");
+    world.pr(KEY, Pr::Pushing, picture("aaaa111"));
+    world.staged(KEY, "aaaa111", "aaaa111");
     world
 }
 
@@ -45,10 +45,13 @@ fn lands(folder: PathBuf) -> MockGit {
     let mut git = committed();
     no_local_branch(&mut git);
     git.expect_push_leased()
-        .withf(move |at, branch, read| at == folder && branch == BRANCH && read == "read")
+        .withf(move |at, branch, read| {
+            at == folder && branch == BRANCH && read.as_str() == "aaaa111"
+        })
         .times(1)
         .returning(|_, _, _| Ok(()));
-    git.expect_head().returning(|_| Ok("pushed".into()));
+    git.expect_head()
+        .returning(|_| Ok("bbbb222".parse().unwrap()));
     git
 }
 
@@ -59,15 +62,16 @@ fn failing(why: &'static str, remote: Result<&'static str, &'static str>) -> Moc
         .returning(move |_, _, _| Err(Failed::Said(why.into())));
     git.expect_remote_head().returning(move |_, _| {
         remote
-            .map(|head| Some(head.into()))
+            .map(|head| head.parse().ok())
             .map_err(|why| Failed::Said(why.into()))
     });
     git
 }
 
 fn lost() -> MockGit {
-    let mut git = failing("! [rejected] stale info", Ok("theirs"));
-    git.expect_head().returning(|_| Ok("ours".into()));
+    let mut git = failing("! [rejected] stale info", Ok("cccc333"));
+    git.expect_head()
+        .returning(|_| Ok("bbbb222".parse().unwrap()));
     git
 }
 
@@ -121,11 +125,12 @@ fn posting_the_note() -> MockPrWrites {
 
 fn read_by_the_review(world: &mut World) {
     let mut git = MockGit::new();
-    git.expect_head().returning(|_| Ok("read".into()));
+    git.expect_head()
+        .returning(|_| Ok("aaaa111".parse().unwrap()));
     git.expect_unsaved().returning(|_| false);
     git.expect_write_tree().returning(|_| Ok("tree".into()));
     let ctx = world.ctx(NOW);
-    TreeRead::begin(&ctx, &git, KEY, "read", true).unwrap();
+    TreeRead::begin(&ctx, &git, KEY, "aaaa111", true).unwrap();
     TreeRead::end(&ctx, KEY, &["f1".to_string()]).unwrap();
 }
 
@@ -135,7 +140,7 @@ fn a_refused_push_is_your_call_with_the_whole_line_and_keeps_the_staged_row() {
         remote: error: refusing to update a workflow without `workflow` scope";
     let mut world = pushing("refused");
     world.reply(KEY, "t-1", "Fixed.");
-    let (outcome, _) = quietly(&mut world, &failing(REFUSAL, Ok("read"))).unwrap();
+    let (outcome, _) = quietly(&mut world, &failing(REFUSAL, Ok("aaaa111"))).unwrap();
     assert_eq!(outcome, Outcome::Refused(REFUSAL.into()));
     assert_eq!(world.state(KEY), Pr::YourCall);
     let why = world.why(KEY);
@@ -172,7 +177,7 @@ fn a_lost_lease_unstages_the_fixes_and_posts_nothing() {
     assert_eq!(outcome, Outcome::LeaseLost);
     assert_eq!(world.item_state(KEY, "f1"), "open");
     assert!(world.written(KEY).is_empty());
-    assert_eq!(world.note(LOST, KEY).as_deref(), Some("read"));
+    assert_eq!(world.note(LOST, KEY).as_deref(), Some("aaaa111"));
     assert_eq!(world.staged_heads(KEY), None);
     assert_eq!(world.state(KEY), Pr::InReview);
 }
@@ -203,7 +208,7 @@ fn a_lost_lease_posts_nothing_and_keeps_the_note_for_the_push_that_does_land() {
     quietly(&mut world, &lost()).unwrap();
     assert_eq!(world.note(PUSH_NOTE, KEY).as_deref(), Some(NOTE));
     world.enter(KEY, Pr::Pushing);
-    world.staged(KEY, "read", "read");
+    world.staged(KEY, "aaaa111", "aaaa111");
     let git = lands(world.worktree());
     run(&mut world, &git, &posting_the_note(), &MockPrReads::new()).unwrap();
     assert_eq!(world.note(PUSH_NOTE, KEY), None);
@@ -233,7 +238,7 @@ fn a_push_that_failed_keeps_the_note_and_the_next_try_marks_the_head() {
     git.expect_tree_of().returning(|_, _| Ok("tree".into()));
     quietly(&mut world, &git).unwrap();
     assert_eq!(world.item_state(KEY, "f1"), "done");
-    assert_eq!(world.note(PRIVATE, KEY).as_deref(), Some("pushed"));
+    assert_eq!(world.note(PRIVATE, KEY).as_deref(), Some("bbbb222"));
 }
 
 fn checkout(clean: bool) -> MockGit {
@@ -290,7 +295,8 @@ fn message_only(amends: usize) -> MockGit {
         .times(amends)
         .returning(|_, _| Ok(()));
     no_local_branch(&mut git);
-    git.expect_head().returning(|_| Ok("pushed".into()));
+    git.expect_head()
+        .returning(|_| Ok("bbbb222".parse().unwrap()));
     git
 }
 
@@ -305,7 +311,9 @@ fn a_staged_message_alone_is_amended_with_it_and_pushed_with_the_lease() {
     let folder = world.worktree();
     let mut git = message_only(1);
     git.expect_push_leased()
-        .withf(move |at, branch, read| at == folder && branch == BRANCH && read == "read")
+        .withf(move |at, branch, read| {
+            at == folder && branch == BRANCH && read.as_str() == "aaaa111"
+        })
         .times(1)
         .returning(|_, _, _| Ok(()));
     let (outcome, _) = quietly(&mut world, &git).unwrap();
@@ -323,8 +331,9 @@ fn a_lost_lease_keeps_the_staged_message() {
         .times(1)
         .returning(|_, _, _| Err(Failed::Said("! [rejected] stale info".into())));
     git.expect_remote_head()
-        .returning(|_, _| Ok(Some("theirs".into())));
-    git.expect_head().returning(|_| Ok("ours".into()));
+        .returning(|_, _| Ok("cccc333".parse().ok()));
+    git.expect_head()
+        .returning(|_| Ok("bbbb222".parse().unwrap()));
     let (outcome, _) = quietly(&mut world, &git).unwrap();
     assert_eq!(outcome, Outcome::LeaseLost);
     assert_eq!(
@@ -340,7 +349,7 @@ fn a_message_the_head_already_has_is_not_amended_again() {
     let folder = world.worktree();
     let mut git = message_only(0);
     git.expect_push_leased()
-        .withf(move |at, _, read| at == folder && read == "read")
+        .withf(move |at, _, read| at == folder && read.as_str() == "aaaa111")
         .times(1)
         .returning(|_, _, _| Ok(()));
     let (outcome, _) = quietly(&mut world, &git).unwrap();

@@ -12,11 +12,11 @@ const AI: &str = "🤖 Written by AI. It can be wrong.";
 fn comment_after_a_rebase_on_main(name: &str, wanted: fn(&str) -> bool) {
     let mut world = World::behind(name);
     let mut mocks = Mocks::default();
-    mocks.checked_out("old");
+    mocks.checked_out("0000111");
     mocks
         .git
         .expect_merge_base()
-        .returning(|_, _, _| Ok("fork".into()));
+        .returning(|_, _, _| Ok("ffff111".parse().unwrap()));
     mocks
         .git
         .expect_range_diff()

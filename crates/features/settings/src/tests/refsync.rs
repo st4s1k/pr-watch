@@ -25,7 +25,7 @@ fn a_fetch_records_the_tip_the_branch_and_the_web_address() {
     git.expect_remote_url()
         .returning(|_| Some("git@github.com:acme/platform.git".into()));
     git.expect_resolve()
-        .returning(|_, _| Some("11111112222222".into()));
+        .returning(|_, _| "11111112222222".parse().ok());
 
     let record = RefSync::of(&folder, Some(&git)).sync_one("platform", &Value::Null);
     assert_eq!(record["kind"], json!("git"));
@@ -51,7 +51,7 @@ fn origin_with_no_head_fetches_master_when_it_has_no_main() {
         .returning(|_, _| Ok(()));
     git.expect_remote_url().returning(|_| None);
     git.expect_resolve()
-        .returning(|_, _| Some("bbbbbbb0000000".into()));
+        .returning(|_, _| "bbbbbbb0000000".parse().ok());
 
     let record = RefSync::of(&folder, Some(&git)).sync_one("legacy", &Value::Null);
     assert_eq!(record["branch"], json!("master"));
@@ -94,7 +94,7 @@ fn a_failed_first_fetch_reads_the_tip_the_folder_has() {
     git.expect_default_branch().returning(|_| "main".into());
     git.expect_resolve().returning(|_, name| match name {
         "refs/remotes/origin/main" | "refs/remotes/origin/main^{commit}" => {
-            Some("ccccccc1111111".into())
+            "ccccccc1111111".parse().ok()
         }
         _ => None,
     });

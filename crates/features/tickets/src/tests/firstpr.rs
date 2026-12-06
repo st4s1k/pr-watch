@@ -119,11 +119,12 @@ fn opening_a_first_pr_commits_pushes_creates_detaches_and_moves_step_to_pr() {
     git.expect_fetch_prune().times(1).returning(|_| Ok(()));
     git.expect_resolve()
         .with(eq(env.folder.clone()), eq("origin/main"))
-        .returning(|_, _| Some("abc123".into()));
+        .returning(|_, _| "abc1230".parse().ok());
     git.expect_staged().returning(|_| true);
     git.expect_count().returning(|_, _, _| Ok(0));
     git.expect_current_branch().returning(|_| None);
-    git.expect_head().returning(|_| Ok("abc123".into()));
+    git.expect_head()
+        .returning(|_| Ok("abc1230".parse().unwrap()));
     git.expect_checkout_branch()
         .times(1)
         .with(eq(env.folder.clone()), eq("PRJ-1"), eq("origin/main"))
@@ -174,7 +175,8 @@ fn nothing_staged_and_no_commits_ahead_refuses_before_push() {
     let mut git = MockGit::new();
     git.expect_default_branch().returning(|_| "main".into());
     git.expect_fetch_prune().times(1).returning(|_| Ok(()));
-    git.expect_resolve().returning(|_, _| Some("abc123".into()));
+    git.expect_resolve()
+        .returning(|_, _| "abc1230".parse().ok());
     git.expect_staged().returning(|_| false);
     git.expect_count().returning(|_, _, _| Ok(0));
     let branches = MockBranches::new();
@@ -199,7 +201,7 @@ fn a_merged_plan_base_branch_is_refused_with_fix_words() {
     git.expect_fetch_prune().times(1).returning(|_| Ok(()));
     git.expect_resolve()
         .with(eq(env.folder.clone()), eq("origin/PRJ-0"))
-        .returning(|_, _| Some("old123".into()));
+        .returning(|_, _| "a1d1230".parse().ok());
     git.expect_default_branch().returning(|_| "main".into());
 
     let mut branches = MockBranches::new();
@@ -224,12 +226,13 @@ fn staged_changes_off_target_carry_over_stash_and_pop() {
     git.expect_default_branch().returning(|_| "main".into());
     git.expect_fetch_prune().returning(|_| Ok(()));
     git.expect_resolve()
-        .returning(|_, _| Some("target123".into()));
+        .returning(|_, _| "aaab123".parse().ok());
     git.expect_staged().returning(|_| true);
     git.expect_count().returning(|_, _, _| Ok(0));
     git.expect_current_branch()
         .returning(|_| Some("other".into()));
-    git.expect_head().returning(|_| Ok("older000".into()));
+    git.expect_head()
+        .returning(|_| Ok("000e000".parse().unwrap()));
     git.expect_stash_tracked().times(1).returning(|_| Ok(()));
     git.expect_checkout_branch()
         .times(1)
@@ -277,7 +280,7 @@ fn retry_in_step_pr_reuses_an_already_open_pr_and_unsure_create_asks_to_try_agai
     git2.expect_default_branch().returning(|_| "main".into());
     git2.expect_fetch_prune().returning(|_| Ok(()));
     git2.expect_resolve()
-        .returning(|_, _| Some("abc123".into()));
+        .returning(|_, _| "abc1230".parse().ok());
     git2.expect_staged().returning(|_| false);
     git2.expect_count().returning(|_, _, _| Ok(1));
     git2.expect_current_branch()
@@ -322,12 +325,13 @@ fn missing_base_refuses_and_open_non_main_base_or_lost_pr_opens_the_pr() {
     git2.expect_fetch_prune().returning(|_| Ok(()));
     git2.expect_resolve()
         .with(eq(stacked.folder.clone()), eq("origin/PRJ-0"))
-        .returning(|_, _| Some("base123".into()));
+        .returning(|_, _| "ba5e123".parse().ok());
     git2.expect_default_branch().returning(|_| "main".into());
     git2.expect_staged().returning(|_| true);
     git2.expect_count().returning(|_, _, _| Ok(0));
     git2.expect_current_branch().returning(|_| None);
-    git2.expect_head().returning(|_| Ok("base123".into()));
+    git2.expect_head()
+        .returning(|_| Ok("ba5e123".parse().unwrap()));
     git2.expect_checkout_branch()
         .with(eq(stacked.folder.clone()), eq("PRJ-1"), eq("origin/PRJ-0"))
         .returning(|_, _, _| Ok(()));

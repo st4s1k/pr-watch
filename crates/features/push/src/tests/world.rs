@@ -58,7 +58,8 @@ fn the_world_reads_the_folders_head_stop_and_leftovers() {
     git.expect_rebasing_from()
         .withf(move |dir| dir == place)
         .returning(|_| Some("before".into()));
-    git.expect_head().returning(|_| Ok("at".into()));
+    git.expect_head()
+        .returning(|_| Ok("aaaa222".parse().unwrap()));
     git.expect_files()
         .returning(|_, _| Ok(vec!["a.txt".into(), "b.txt".into()]));
     let branches = MockBranches::new();
@@ -70,6 +71,6 @@ fn the_world_reads_the_folders_head_stop_and_leftovers() {
     };
     let found = of.read(&world.ctx(NOW), None, NOW);
     assert_eq!(found.stopped_from.as_deref(), Some("before"));
-    assert_eq!(found.folder_head.as_deref(), Some("at"));
+    assert_eq!(found.folder_head.as_deref(), Some("aaaa222"));
     assert_eq!(found.unsaved, 2);
 }

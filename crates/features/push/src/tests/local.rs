@@ -8,8 +8,10 @@ fn yours(tip: &'static str, clean: bool) -> MockGit {
     let mut git = MockGit::new();
     git.expect_resolve()
         .returning(move |_, name| match name.strip_prefix("refs/heads/") {
-            Some(BRANCH) => Some(tip.into()),
-            _ => (name == "FETCH_HEAD").then(|| "new".into()),
+            Some(BRANCH) => tip.parse().ok(),
+            _ => (name == "FETCH_HEAD")
+                .then(|| "bbbb222".parse().ok())
+                .flatten(),
         });
     git.expect_worktrees()
         .returning(|dir| vec![(dir.into(), Some(format!("refs/heads/{BRANCH}")))]);
@@ -26,38 +28,40 @@ fn problem(world: &World, git: &MockGit, heads: [&str; 2]) -> Option<String> {
 #[test]
 fn a_clean_local_branch_at_the_old_head_follows_the_push() {
     let world = World::new("follows");
-    let mut git = yours("old", true);
+    let mut git = yours("aaaa111", true);
     git.expect_fetch_branch().times(1).returning(|_, _| Ok(()));
     let place = world.folder.clone();
     git.expect_reset_keep()
-        .withf(move |at, new| at == place && new == "new")
+        .withf(move |at, new| at == place && new.as_str() == "bbbb222")
         .times(1)
         .returning(|_, _| true);
-    assert!(Local::follow(&git, &world.repo(), BRANCH, "old", "new"));
+    let new = "bbbb222".parse().unwrap();
+    assert!(Local::follow(&git, &world.repo(), BRANCH, "aaaa111", &new));
 }
 
 #[test]
 fn a_local_branch_that_is_not_at_the_old_head_is_left_alone_after_the_push() {
     let world = World::new("left-alone");
-    let mut git = yours("older", true);
+    let mut git = yours("cccc333", true);
     git.expect_fetch_branch().times(0);
-    assert!(!Local::follow(&git, &world.repo(), BRANCH, "old", "new"));
+    let new = "bbbb222".parse().unwrap();
+    assert!(!Local::follow(&git, &world.repo(), BRANCH, "aaaa111", &new));
 }
 
 #[test]
 fn a_local_branch_at_the_head_a_rebase_started_from_does_not_hold_the_rebased_push() {
     let world = World::new("rebased-from");
-    let git = yours("read", true);
-    assert_eq!(problem(&world, &git, ["rebased", "read"]), None);
+    let git = yours("dddd444", true);
+    assert_eq!(problem(&world, &git, ["eeee555", "dddd444"]), None);
 }
 
 #[test]
 fn commits_not_on_github_hold_the_push_and_it_goes_once_they_are_gone() {
     let world = World::new("own-commits");
-    let held = problem(&world, &yours("mine", true), ["staged", "read"]);
+    let held = problem(&world, &yours("eeee555", true), ["staged", "dddd444"]);
     let why = format!("your local branch {BRANCH} has commits not on GitHub");
     assert_eq!(held, Some(why));
-    let gone = problem(&world, &yours("read", true), ["staged", "read"]);
+    let gone = problem(&world, &yours("dddd444", true), ["staged", "dddd444"]);
     assert_eq!(gone, None);
 }
 

@@ -73,7 +73,8 @@ impl WorldOf<'_> {
                 .join(".git")
                 .exists()
                 .then(|| self.git.head(&folder).ok())
-                .flatten(),
+                .flatten()
+                .map(|sha| sha.to_string()),
             unsaved: self
                 .checkouts
                 .leftovers(self.pr, head.parse().ok().as_ref())

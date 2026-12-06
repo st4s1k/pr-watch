@@ -190,8 +190,21 @@ fn launch_builds_cli_specific_commands() {
     assert!(agy_cmd.contains(&"--conversation".into()));
     assert!(agy_cmd.contains(&"conv-1".into()));
     assert!(agy_cmd.contains(&"--dangerously-skip-permissions".into()));
+    assert!(agy_cmd.windows(2).any(|w| w == ["--mode", "auto"]));
     assert!(agy_cmd.contains(&"-i".into()));
     assert!(!agy_cmd.contains(&"--session-id".into()));
+}
+
+#[test]
+fn headless_agy_args_pass_mode_auto() {
+    let args = Cli::Agy
+        .provider()
+        .headless_command(&crate::cli::headless::Headless {
+            prompt: "hi".into(),
+            model: "gemini-4-neon".into(),
+            ..crate::cli::headless::Headless::default()
+        });
+    assert!(args.windows(2).any(|w| w == ["--mode", "auto"]));
 }
 
 #[test]

@@ -172,7 +172,7 @@ release yet is never installed.
    the swap, the page says "Updating to vX.Y.Z · the app restarts by itself to finish"; never while it downloads or
    waits for a running check. The watcher's next check runs the new version.
 5. After an update, **What's new** opens by itself, once, with every release since the version you last saw. It
-   waits while Settings, a dialog or the tour is open, and never brings the app to the front (a hidden window shows
+   waits while Settings or a dialog is open, and never brings the app to the front (a hidden window shows
    it when it opens). Tick **Don't show this after updates** to get a short note "Updated to vX.Y.Z" instead;
    ⚙ Settings → Updates → **Show What's new** (`update_show_whats_new`) turns it back on.
 

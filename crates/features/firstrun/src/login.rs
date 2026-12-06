@@ -5,18 +5,23 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::Error;
+use portable_pty::{native_pty_system, CommandBuilder, PtySize};
 use prw_core::claudenet::ClaudeNet;
 use prw_core::cli::Cli;
 use prw_core::programs::Programs;
+use prw_core::session::TermScreen;
 use serde_json::{json, Value};
 
 const TIMEOUT: Duration = Duration::from_secs(300);
 const POLL: Duration = Duration::from_millis(50);
+const PTY_COLS: u16 = 120;
+const PTY_ROWS: u16 = 24;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Target {
     Gh(String),
     Claude,
+    Agy,
 }
 
 impl Target {
@@ -24,6 +29,9 @@ impl Target {
         let raw = raw.trim();
         if raw == "claude" {
             return Some(Target::Claude);
+        }
+        if raw == "agy" {
+            return Some(Target::Agy);
         }
         if raw == "gh" {
             return Some(Target::Gh(default_host.to_string()));
@@ -38,6 +46,7 @@ impl Target {
         match self {
             Target::Gh(host) => format!("gh:{host}"),
             Target::Claude => "claude".to_string(),
+            Target::Agy => "agy".to_string(),
         }
     }
 
@@ -45,6 +54,7 @@ impl Target {
         match self {
             Target::Gh(_) => "gh",
             Target::Claude => Cli::Claude.word(),
+            Target::Agy => Cli::Agy.word(),
         }
     }
 }
@@ -129,11 +139,102 @@ fn link_in(line: &str) -> Option<String> {
     word.contains("/login/device").then(|| word.to_string())
 }
 
+fn trim_url_word(word: &str) -> Option<String> {
+    let trimmed = word.trim_end_matches(['.', ',', ';', ':', ')', ']', '>', '\'', '"']);
+    (!trimmed.is_empty()).then(|| trimmed.to_string())
+}
+
 fn extract_url(line: &str) -> Option<String> {
     let at = line.find("https://").or_else(|| line.find("http://"))?;
     let word = line[at..].split_whitespace().next()?;
-    let trimmed = word.trim_end_matches(['.', ',', ';', ':', ')', ']', '>', '\'', '"']);
-    (!trimmed.is_empty()).then(|| trimmed.to_string())
+    trim_url_word(word)
+}
+
+fn extract_url_from_screen(lines: &[String]) -> Option<String> {
+    for (idx, line) in lines.iter().enumerate() {
+        let Some(at) = line.find("https://").or_else(|| line.find("http://")) else {
+            continue;
+        };
+        let tail = &line[at..];
+        if let Some(space) = tail.find(char::is_whitespace) {
+            return trim_url_word(&tail[..space]);
+        }
+        let mut url = tail.to_string();
+        let mut prev_len = line.chars().count();
+        let mut next = idx + 1;
+        while prev_len >= usize::from(PTY_COLS) {
+            let Some(cont) = lines.get(next) else {
+                break;
+            };
+            if cont.is_empty() || cont.starts_with(char::is_whitespace) {
+                break;
+            }
+            if let Some(space) = cont.find(char::is_whitespace) {
+                url.push_str(&cont[..space]);
+                break;
+            }
+            url.push_str(cont);
+            prev_len = cont.chars().count();
+            next += 1;
+        }
+        return trim_url_word(&url);
+    }
+    None
+}
+
+fn line_asks_code(line: &str) -> bool {
+    let cleaned: String = line
+        .split_whitespace()
+        .filter(|word| !word.contains("://"))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let lower = cleaned.trim().to_lowercase();
+    [
+        "paste code",
+        "paste the code",
+        "enter code",
+        "enter the code",
+        "authorization code",
+        "verification code",
+        "auth code",
+        "code here",
+        "paste verification",
+        "paste authorization",
+    ]
+    .iter()
+    .any(|needle| lower.contains(needle))
+        || matches!(lower.as_str(), "code:" | "code>" | "code >")
+}
+
+fn is_code_prompt(text: &str) -> bool {
+    text.lines().any(line_asks_code)
+}
+
+fn is_enter_prompt(lines: &[String], text: &str) -> bool {
+    let lower = text.to_lowercase();
+    ["press enter", "hit enter", "use arrow keys"]
+        .iter()
+        .any(|needle| lower.contains(needle))
+        || ((lower.contains("choose") || lower.contains("select"))
+            && lines
+                .iter()
+                .any(|line| line.trim_start().starts_with(['❯', '>'])))
+}
+
+fn observe_screen(lines: &[String], now: &mut Inner) {
+    if let Some(url) = extract_url_from_screen(lines) {
+        now.link = Some(url);
+    }
+    let joined = lines.join("\n");
+    let asks_code = is_code_prompt(&joined);
+    now.asks_code = asks_code;
+    now.asks_enter = !asks_code && is_enter_prompt(lines, &joined);
+    now.said = lines
+        .iter()
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+        .map(|s| s.chars().take(200).collect())
+        .collect();
 }
 
 fn observe_fragment(target: &Target, fragment: &str, now: &mut Inner, writer: &SharedWriter) {
@@ -156,20 +257,33 @@ fn observe_fragment(target: &Target, fragment: &str, now: &mut Inner, writer: &S
             if let Some(url) = extract_url(fragment) {
                 now.link = Some(url);
             }
-            let lower = fragment.to_lowercase();
-            if [
-                "paste code",
-                "enter code",
-                "authorization code",
-                "code here",
-            ]
-            .iter()
-            .any(|needle| lower.contains(needle))
-            {
+            if is_code_prompt(fragment) {
                 now.asks_code = true;
             }
         }
+        Target::Agy => {}
     }
+}
+
+fn read_pty(
+    mut from: impl Read + Send + 'static,
+    inner: Arc<Mutex<Inner>>,
+) -> thread::JoinHandle<()> {
+    thread::spawn(move || {
+        let mut screen = TermScreen::new(PTY_COLS, PTY_ROWS);
+        let mut buf = [0u8; 4096];
+        loop {
+            match from.read(&mut buf) {
+                Ok(0) | Err(_) => break,
+                Ok(n) => {
+                    screen.process(&buf[..n]);
+                    let lines = screen.lines();
+                    let mut now = held(&inner);
+                    observe_screen(&lines, &mut now);
+                }
+            }
+        }
+    })
 }
 
 fn read_stream(
@@ -249,7 +363,145 @@ fn spawn_child(programs: &dyn Programs, target: &Target) -> Result<Child, Error>
                     why: why.to_string(),
                 })
         }
+        Target::Agy => unreachable!("agy spawns through pty"),
     }
+}
+
+fn finish_wait(
+    ended: &Arc<Mutex<Inner>>,
+    clear_killer: &SharedKiller,
+    target: &Target,
+    readers: Vec<thread::JoinHandle<()>>,
+    ok: bool,
+    timed_out: bool,
+) {
+    *held(clear_killer) = None;
+    for reader in readers {
+        let _ = reader.join();
+    }
+    let mut now = held(ended);
+    if now.cancelled {
+        now.ok = false;
+        now.done = true;
+        return;
+    }
+    if timed_out {
+        now.ok = false;
+        now.done = true;
+        now.error = Some("Timed out: the browser did not finish the sign-in in 5 minutes.".into());
+        return;
+    }
+    now.ok = ok;
+    now.done = true;
+    if now.ok {
+        if matches!(target, Target::Claude | Target::Agy) {
+            ClaudeNet::clear_cache();
+        }
+    } else {
+        let last = now
+            .said
+            .iter()
+            .rev()
+            .find(|line| !line.trim().is_empty())
+            .cloned();
+        now.error = Some(last.unwrap_or_else(|| format!("{} sign-in failed.", target.program())));
+    }
+}
+
+fn start_pty(
+    programs: &dyn Programs,
+    target: Target,
+    timeout: Duration,
+) -> Result<CliLogin, Error> {
+    let command = Cli::Agy.sign_in_command();
+    let program = command[0];
+    let bin = programs
+        .find(program)
+        .ok_or_else(|| Error::NotInstalled(program.into()))?;
+    let pair = native_pty_system()
+        .openpty(PtySize {
+            rows: PTY_ROWS,
+            cols: PTY_COLS,
+            pixel_width: 0,
+            pixel_height: 0,
+        })
+        .map_err(|why| Error::CannotRun {
+            cli: program.into(),
+            why: why.to_string(),
+        })?;
+    let mut cmd = CommandBuilder::new(&bin);
+    cmd.args(&command[1..]);
+    cmd.env("TERM", "xterm-256color");
+    let mut child = pair
+        .slave
+        .spawn_command(cmd)
+        .map_err(|why| Error::CannotRun {
+            cli: program.into(),
+            why: why.to_string(),
+        })?;
+    drop(pair.slave);
+    let reader = pair
+        .master
+        .try_clone_reader()
+        .map_err(|why| Error::CannotRun {
+            cli: program.into(),
+            why: why.to_string(),
+        })?;
+    let writer_box = pair.master.take_writer().map_err(|why| Error::CannotRun {
+        cli: program.into(),
+        why: why.to_string(),
+    })?;
+    let mut child_killer = Some(child.clone_killer());
+    let inner = Arc::new(Mutex::new(Inner::default()));
+    let writer: SharedWriter = Arc::new(Mutex::new(Some(writer_box)));
+    let reader_handle = read_pty(reader, Arc::clone(&inner));
+    let killer: SharedKiller = Arc::new(Mutex::new(Some(Box::new(move || {
+        if let Some(mut k) = child_killer.take() {
+            let _ = k.kill();
+        }
+    }))));
+    let ended = Arc::clone(&inner);
+    let clear_killer = Arc::clone(&killer);
+    let done_target = target.clone();
+    let master = pair.master;
+    thread::spawn(move || {
+        let started = Instant::now();
+        let mut timed_out = false;
+        let status = loop {
+            if held(&ended).cancelled {
+                break child.wait();
+            }
+            match child.try_wait() {
+                Ok(Some(status)) => break Ok(status),
+                Ok(None) => {
+                    if started.elapsed() >= timeout {
+                        timed_out = true;
+                        let _ = child.kill();
+                        break child.wait();
+                    }
+                    thread::sleep(POLL);
+                }
+                Err(err) => break Err(err),
+            }
+        };
+        let ok = status.is_ok_and(|s| s.success());
+        finish_wait(
+            &ended,
+            &clear_killer,
+            &done_target,
+            vec![reader_handle],
+            ok,
+            timed_out,
+        );
+        drop(master);
+    });
+    Ok(CliLogin {
+        target,
+        inner,
+        writer,
+        killer,
+        is_pty: true,
+    })
 }
 
 impl CliLogin {
@@ -262,6 +514,9 @@ impl CliLogin {
         target: Target,
         timeout: Duration,
     ) -> Result<CliLogin, Error> {
+        if matches!(target, Target::Agy) {
+            return start_pty(programs, target, timeout);
+        }
         let mut child = spawn_child(programs, &target)?;
         let inner = Arc::new(Mutex::new(Inner::default()));
         let stdin_box = child
@@ -305,40 +560,14 @@ impl CliLogin {
                     Err(err) => break Err(err),
                 }
             };
-            *held(&clear_killer) = None;
-            for reader in readers {
-                let _ = reader.join();
-            }
-            let mut now = held(&ended);
-            if now.cancelled {
-                now.ok = false;
-                now.done = true;
-                return;
-            }
-            if timed_out {
-                now.ok = false;
-                now.done = true;
-                now.error =
-                    Some("Timed out: the browser did not finish the sign-in in 5 minutes.".into());
-                return;
-            }
-            now.ok = status.is_ok_and(|s| s.success());
-            now.done = true;
-            if now.ok {
-                if matches!(done_target, Target::Claude) {
-                    ClaudeNet::clear_cache();
-                }
-            } else {
-                let last = now
-                    .said
-                    .iter()
-                    .rev()
-                    .find(|line| !line.trim().is_empty())
-                    .cloned();
-                now.error = Some(
-                    last.unwrap_or_else(|| format!("{} sign-in failed.", done_target.program())),
-                );
-            }
+            finish_wait(
+                &ended,
+                &clear_killer,
+                &done_target,
+                readers,
+                status.is_ok_and(|s| s.success()),
+                timed_out,
+            );
         });
         Ok(CliLogin {
             target,
@@ -356,7 +585,7 @@ impl CliLogin {
     pub fn host(&self) -> &str {
         match &self.target {
             Target::Gh(host) => host,
-            Target::Claude => "",
+            Target::Claude | Target::Agy => "",
         }
     }
 
@@ -408,7 +637,7 @@ impl CliLogin {
         let now = held(&self.inner);
         let fallback_link = match &self.target {
             Target::Gh(host) => format!("https://{host}/login/device"),
-            Target::Claude => String::new(),
+            Target::Claude | Target::Agy => String::new(),
         };
         json!({
             "target": self.target.key(),

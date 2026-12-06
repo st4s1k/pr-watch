@@ -651,9 +651,8 @@ fn the_sections_have_no_credentials_and_ai_provider_shows_sign_in_rows() {
         .click();
     h.run_steps(3);
     h.get_by_label("claude expired");
-    h.get_by_label("Sign in");
     h.get_by_label("agy expired");
-    h.get_by_label("Run agy in a terminal.");
+    assert_eq!(h.get_all_by_label("Sign in").count(), 2);
 }
 
 #[test]

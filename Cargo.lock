@@ -4975,6 +4975,7 @@ name = "prw-firstrun"
 version = "0.1.0"
 dependencies = [
  "mockall",
+ "portable-pty",
  "prw-core",
  "prw-install",
  "prw-settings",

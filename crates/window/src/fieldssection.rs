@@ -146,33 +146,6 @@ impl FieldsSection<'_> {
         }
     }
 
-    fn hint_provider_row(ui: &mut Ui, name: &str, login: &Login, fallback_why: &str, hint: &str) {
-        let t = theme::tokens(ui.ctx());
-        ui.horizontal_wrapped(|ui| {
-            let colour = if login.signed_in { t.green } else { t.red };
-            controls::dot(ui, colour, true);
-            ui.label(
-                RichText::new(name)
-                    .font(theme::semibold(theme::BODY))
-                    .color(t.text),
-            );
-            if login.signed_in {
-                ui.label(RichText::new(login.account_shown()).color(t.text));
-            } else {
-                let why = if login.why.is_empty() {
-                    fallback_why
-                } else {
-                    login.why.as_str()
-                };
-                ui.label(RichText::new(why).color(t.red));
-            }
-        });
-        if !login.signed_in {
-            ui.add_space(theme::ROW_GAP);
-            ui.label(RichText::new(hint).color(t.muted));
-        }
-    }
-
     fn provider_status(&mut self, ui: &mut Ui, show_line: bool, asks: &mut Vec<SettingsAsk>) {
         let Some(provider) = self.settings.accounts.as_ref().map(|a| a.provider.clone()) else {
             return;
@@ -188,16 +161,7 @@ impl FieldsSection<'_> {
         );
         if let Some(agy) = &provider.agy {
             ui.add_space(theme::ROW_GAP);
-            Self::hint_provider_row(
-                ui,
-                "Antigravity",
-                agy,
-                "Not signed in",
-                &format!(
-                    "Run {} in a terminal.",
-                    prw_core::cli::Cli::Agy.sign_in_command_text()
-                ),
-            );
+            self.sign_in_provider_row(ui, "agy", "Antigravity", agy, "Not signed in", asks);
         }
         let claude_in = provider.claude.signed_in;
         let agy_in = provider.agy.as_ref().is_some_and(|a| a.signed_in);

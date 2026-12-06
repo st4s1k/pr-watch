@@ -187,6 +187,37 @@ impl Worlds {
         fixed
     }
 
+    pub fn agy_signed_out() -> Fixed {
+        let mut accounts = Accounts::parse(include_str!("../worlds/settings.json"))
+            .expect("valid accounts world fixture");
+        accounts.provider.agy = Some(Login {
+            signed_in: false,
+            why: "Not signed in".into(),
+            ..Default::default()
+        });
+        let mut fixed = Self::prs();
+        fixed.accounts = Some(accounts);
+        fixed
+    }
+
+    pub fn agy_signing_in_enter() -> Fixed {
+        let mut accounts = Accounts::parse(include_str!("../worlds/settings.json"))
+            .expect("valid accounts world fixture");
+        let sign_in: SignIn = serde_json::from_str(
+            r#"{"target":"agy","link":"https://auth.acme.test/agy/login","asksEnter":true,"said":["Press Enter to continue"]}"#,
+        )
+        .expect("valid sign-in fixture");
+        accounts.provider.agy = Some(Login {
+            signed_in: false,
+            why: "Not signed in".into(),
+            account: String::new(),
+            sign_in: Some(sign_in),
+        });
+        let mut fixed = Self::prs();
+        fixed.accounts = Some(accounts);
+        fixed
+    }
+
     pub fn claude_signing_in() -> Fixed {
         let mut accounts = Accounts::parse(include_str!("../worlds/settings.json"))
             .expect("valid accounts world fixture");

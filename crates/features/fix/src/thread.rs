@@ -195,7 +195,7 @@ impl Lines {
         if live.iter().any(|one| Path::new(&one.folder) == place) {
             return Vec::new();
         }
-        checkouts.leftovers(&pr_key, head)
+        checkouts.leftovers(&pr_key, head.parse().ok().as_ref())
     }
 
     fn check_words(conn: &Connection, key: &str, who: &str) -> Value {

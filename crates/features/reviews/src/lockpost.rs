@@ -1,3 +1,4 @@
+use prw_core::commitsha::CommitSha;
 use prw_core::github::{ReviewEvent, Standing, Wrote};
 use prw_core::prkey::PrKey;
 use prw_core::prreads::PrReads;
@@ -34,13 +35,13 @@ impl<'a> LockPost<'a> {
         repo: &Repo,
         pr: &PrKey,
         session: &str,
-        head: &str,
+        head: &CommitSha,
         now: i64,
     ) -> Result<Lock, Error> {
         let key = &pr.to_string();
         let mut lock = Lock {
             session: session.into(),
-            head: head.into(),
+            head: head.to_string(),
             step: 2,
             began: now,
             at: now,

@@ -229,7 +229,12 @@ fn a_base_under_a_merged_pr_is_refused_and_nothing_is_edited() {
     branches
         .expect_merged_under()
         .withf(|_, branch, default| branch == "feature/under" && default == "main")
-        .returning(|_, _, _| Ok(Some((prw_core::PrNumber::new(12), "abc".into()))));
+        .returning(|_, _, _| {
+            Ok(Some((
+                prw_core::PrNumber::new(12),
+                "abcdef0".parse().unwrap(),
+            )))
+        });
     let edit = Edit {
         base: Some("main".into()),
         ..Edit::default()

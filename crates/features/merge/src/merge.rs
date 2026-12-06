@@ -93,7 +93,14 @@ impl<'a> Merge<'a> {
             return Ok(Turn::Waits);
         }
         let method = settings.merge_method();
-        match self.writes.merge(&repo, number, method, &picture.head) {
+        let head: prw_core::commitsha::CommitSha = match picture.head.parse() {
+            Ok(head) => head,
+            Err(why) => {
+                log::action(&format!("{key}: not merged: {why}"));
+                return Ok(Turn::Refused);
+            }
+        };
+        match self.writes.merge(&repo, number, method, &head) {
             Wrote::Done(_) | Wrote::Already => {
                 Refusal::forget(ctx.conn, key)?;
                 log::action(&format!("{key}: merged #{number} · {}", method.word()));

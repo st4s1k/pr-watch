@@ -85,7 +85,7 @@ fn fetched() -> MockGit {
 
 fn held() -> MockGit {
     let mut git = fetched();
-    git.expect_head().returning(|_| Ok("old".into()));
+    git.expect_head().returning(|_| Ok("bbbb222".into()));
     git
 }
 
@@ -98,13 +98,18 @@ fn a_missing_worktree_is_added_detached_at_the_head() {
     git.expect_prune_worktrees().returning(|_| ());
     let expected = place.clone();
     git.expect_add_worktree()
-        .withf(move |dir, at, target| dir == clone && at == expected && target == "head")
+        .withf(move |dir, at, target| dir == clone && at == expected && target == "aaaa111")
         .times(1)
         .returning(|_, _, _| Ok(()));
     let branches = MockBranches::new();
-    let found =
-        home.checkouts(&git, &branches)
-            .ensure(&Home::repo(), &Home::pr(), "topic", "head", false);
+    let head = "aaaa111".parse().unwrap();
+    let found = home.checkouts(&git, &branches).ensure(
+        &Home::repo(),
+        &Home::pr(),
+        "topic",
+        Some(&head),
+        false,
+    );
     assert_eq!(found.unwrap(), place);
 }
 
@@ -182,7 +187,7 @@ fn keep_moves_the_changes_onto_the_head_and_stages_them() {
         .returning(|_| Ok(()));
     let at = place.clone();
     git.expect_detach()
-        .withf(move |dir, target| dir == at && target == "head")
+        .withf(move |dir, target| dir == at && target == "aaaa111")
         .times(1)
         .returning(|_, _| Ok(()));
     let at = place.clone();
@@ -196,9 +201,10 @@ fn keep_moves_the_changes_onto_the_head_and_stages_them() {
         .times(1)
         .returning(|_| Ok(()));
     let branches = MockBranches::new();
-    let found = home
-        .checkouts(&git, &branches)
-        .keep(&Home::repo(), &Home::pr(), "topic", "head");
+    let head = "aaaa111".parse().unwrap();
+    let found =
+        home.checkouts(&git, &branches)
+            .keep(&Home::repo(), &Home::pr(), "topic", Some(&head));
     assert_eq!(found.unwrap(), place);
 }
 
@@ -210,7 +216,7 @@ fn keep_that_clashes_puts_the_changes_back_on_the_old_head() {
     let mut git = held();
     git.expect_stash().returning(|_| Ok(()));
     git.expect_detach()
-        .withf(|_, target| target == "head")
+        .withf(|_, target| target == "aaaa111")
         .returning(|_, _| Ok(()));
     git.expect_stash_pop()
         .returning(|_| Err(Failed::Said("conflict".into())));
@@ -226,7 +232,7 @@ fn keep_that_clashes_puts_the_changes_back_on_the_old_head() {
         .returning(|_| Ok(()));
     let at = place.clone();
     git.expect_detach()
-        .withf(move |dir, target| dir == at && target == "old")
+        .withf(move |dir, target| dir == at && target == "bbbb222")
         .times(1)
         .returning(|_, _| Ok(()));
     let at = place.clone();
@@ -235,9 +241,10 @@ fn keep_that_clashes_puts_the_changes_back_on_the_old_head() {
         .times(1)
         .returning(|_| Ok(()));
     let branches = MockBranches::new();
-    let found = home
-        .checkouts(&git, &branches)
-        .keep(&Home::repo(), &Home::pr(), "topic", "head");
+    let head = "aaaa111".parse().unwrap();
+    let found =
+        home.checkouts(&git, &branches)
+            .keep(&Home::repo(), &Home::pr(), "topic", Some(&head));
     assert!(matches!(found, Err(CheckoutsError::Clash(repo)) if repo == "orders"));
 }
 
@@ -255,7 +262,7 @@ fn throw_away_stashes_under_the_prs_mark_and_cleans_at_the_head() {
         .returning(|_, _| Ok(()));
     let at = place.clone();
     git.expect_force_detach()
-        .withf(move |dir, target| dir == at && target == "head")
+        .withf(move |dir, target| dir == at && target == "aaaa111")
         .times(1)
         .returning(|_, _| Ok(()));
     let at = place.clone();
@@ -264,11 +271,12 @@ fn throw_away_stashes_under_the_prs_mark_and_cleans_at_the_head() {
         .times(1)
         .returning(|_| Ok(()));
     let branches = MockBranches::new();
+    let head = "aaaa111".parse().unwrap();
     let found = home.checkouts(&git, &branches).throw_away(
         &Home::repo(),
         &Home::pr(),
         "topic",
-        "head",
+        Some(&head),
         NOW,
     );
     assert_eq!(found.unwrap(), place);
@@ -313,18 +321,20 @@ fn the_leftovers_are_the_changed_files_off_the_head() {
     let home = Home::new("leftovers");
     let place = home.worktree();
     let mut git = MockGit::new();
-    git.expect_head().returning(|_| Ok("old".into()));
+    git.expect_head().returning(|_| Ok("bbbb222".into()));
     git.expect_files()
         .withf(move |dir, which| dir == place && *which == Files::Changed)
         .returning(|_, _| Ok(vec!["b.txt".into(), "notes.txt".into()]));
     let branches = MockBranches::new();
     let checkouts = home.checkouts(&git, &branches);
+    let head = "aaaa111".parse().unwrap();
+    let old = "bbbb222".parse().unwrap();
     assert_eq!(
-        checkouts.leftovers(&Home::pr(), "head"),
+        checkouts.leftovers(&Home::pr(), Some(&head)),
         ["b.txt", "notes.txt"]
     );
     assert_eq!(
-        checkouts.leftovers(&Home::pr(), "old"),
+        checkouts.leftovers(&Home::pr(), Some(&old)),
         Vec::<String>::new()
     );
 }

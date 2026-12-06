@@ -209,6 +209,8 @@ impl App {
             return;
         }
         self.poll_shell(ui.ctx());
+        #[cfg(feature = "dev")]
+        self.state.dev_panes.tick(ui.ctx());
         if quit_knocked {
             let now = ui.ctx().input(|i| i.time);
             self.menu_chose(Choice::Quit, ui.ctx(), now);

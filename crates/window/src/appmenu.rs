@@ -6,6 +6,8 @@ use crate::pane::Pane;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AppMenu {
     pub view_panes: Vec<MenuBarItem>,
+    #[cfg(feature = "dev")]
+    pub dev_panes: Vec<MenuBarItem>,
 }
 
 impl AppMenu {
@@ -20,7 +22,22 @@ impl AppMenu {
                 enabled: Self::pane_enabled(frame, pane, main_shown),
             })
             .collect();
-        Self { view_panes }
+        #[cfg(feature = "dev")]
+        let dev_panes = Pane::ALL
+            .iter()
+            .copied()
+            .filter(|pane| pane.dev_card().is_some())
+            .map(|pane| MenuBarItem {
+                action: MenuAction::Show(pane),
+                name: pane.title(),
+                enabled: Self::pane_enabled(frame, pane, main_shown),
+            })
+            .collect();
+        Self {
+            view_panes,
+            #[cfg(feature = "dev")]
+            dev_panes,
+        }
     }
 
     fn pane_enabled(frame: &FrameLayout, pane: Pane, main_shown: bool) -> bool {

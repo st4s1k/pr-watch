@@ -276,12 +276,14 @@ impl Sources {
             false,
             &Head::new("SOURCES", "Sources"),
             |_, _| {},
-            |ui, b| {
-                let s = crate::read::settings(&b.read);
-                Self::switches(ui, b, &s);
-                OrdersTable::draw(ui, b, &s);
-            },
+            Self::body,
         );
+    }
+
+    pub fn body(ui: &mut Ui, b: &mut Board) {
+        let s = crate::read::settings(&b.read);
+        Self::switches(ui, b, &s);
+        OrdersTable::draw(ui, b, &s);
     }
 
     fn used_up_note(at: i64) -> String {

@@ -160,6 +160,20 @@ impl Item for MacItem {
                 None,
             ));
         }
+        #[cfg(feature = "dev")]
+        if !menu.dev_panes.is_empty() {
+            let _ = view.append(&PredefinedMenuItem::separator());
+            let dev = Submenu::new("Dev", true);
+            for item in &menu.dev_panes {
+                let _ = dev.append(&MenuItem::with_id(
+                    item.action.id(),
+                    item.title(),
+                    item.enabled,
+                    None,
+                ));
+            }
+            let _ = view.append(&dev);
+        }
 
         let help = Submenu::new("Help", true);
         let _ = help.append(&MenuItem::with_id(

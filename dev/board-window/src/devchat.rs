@@ -1,9 +1,24 @@
+use crate::away::Away;
+use crate::chatprovider::ChatProvider;
+use crate::cmds::usage::chatroom::ChatRoom;
+use crate::topics;
+use jiff::tz::TimeZone;
+use jiff::Timestamp;
+use prw_core::chat::Chat;
 use prw_core::cli::Cli;
-use serde_json::Value;
-use std::path::PathBuf;
+use prw_core::config::Settings;
+use prw_core::sessions::Sessions;
+use prw_core::statedir::StateDir;
+use prw_core::store::Connection;
+use prw_sessions::record::Record;
+use prw_sessions::Session;
+use serde_json::{json, Value};
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 pub const NAME: &str = "pr-watch-dev";
+pub const TITLE: &str = NAME;
 
 pub struct DevChat;
 
@@ -80,6 +95,151 @@ impl DevChat {
                 .strip_prefix(NAME)
                 .and_then(|rest| rest.strip_prefix('-'))
                 .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+    }
+
+    pub fn checkout(tools: &Path) -> PathBuf {
+        tools.parent().map(Path::to_path_buf).unwrap_or_default()
+    }
+
+    pub fn args(checkout: &Path) -> Value {
+        json!({"folder": checkout, "name": TITLE})
+    }
+
+    pub fn claude_has_room(home: &Path, now: Timestamp) -> bool {
+        let usage = home.join("usage");
+        for name in ["usage-live.json", "usage-anchor.json"] {
+            let Ok(text) = fs::read_to_string(usage.join(name)) else {
+                continue;
+            };
+            let Ok(value) = serde_json::from_str::<Value>(&text) else {
+                continue;
+            };
+            let Some(reset) = value["week_reset"]
+                .as_str()
+                .and_then(|raw| raw.parse::<Timestamp>().ok())
+            else {
+                continue;
+            };
+            if reset > now {
+                if let Some(week) = value["week"].as_f64() {
+                    return week < 100.0;
+                }
+            }
+        }
+        true
+    }
+
+    pub fn agy_has_room(home: &Path, now: Timestamp) -> bool {
+        crate::watchdog::world::agy_has_room_in(&home.join("state"), now)
+    }
+
+    pub fn active_cli(home: &Path, state_dir: &Path, now: Timestamp) -> Cli {
+        let pick = ChatProvider::load(state_dir);
+        pick.resolve(
+            Self::claude_has_room(home, now),
+            Self::agy_has_room(home, now),
+        )
+    }
+
+    pub fn prepare_provider(
+        state_dir: &StateDir,
+        sessions: &dyn Sessions,
+        conn: &mut Connection,
+        chat_id: Option<&str>,
+        pick: ChatProvider,
+        claude_has_room: bool,
+        agy_has_room: bool,
+    ) -> Cli {
+        let active = pick.resolve(claude_has_room, agy_has_room);
+        let _ = Settings::put(state_dir, &["sessions", "cli"], json!(active.word()));
+        let _ = Settings::put(
+            state_dir,
+            &["sessions", "usage_fallback"],
+            json!(pick == ChatProvider::Auto),
+        );
+        if let Some(id) = chat_id {
+            if let Some(chat) = Chat::get(conn, id) {
+                if !chat.session.is_empty() {
+                    if let Ok(Some(record)) = Record::get(conn, &chat.session) {
+                        if record.cli != active {
+                            if record.state != "ended" {
+                                let _ = sessions.end(&record.host);
+                                let _ = Record::set_state(conn, &record.id, Session::Ended);
+                            }
+                            let _ = Chat::set(conn, &chat.id, Some(""), "stopped", "");
+                        }
+                    }
+                }
+            }
+        }
+        active
+    }
+
+    pub fn usage_room_line(home: &Path, now: Timestamp) -> Option<String> {
+        let usage = home.join("usage");
+        for name in ["usage-live.json", "usage-anchor.json"] {
+            let Ok(text) = fs::read_to_string(usage.join(name)) else {
+                continue;
+            };
+            let Ok(value) = serde_json::from_str::<Value>(&text) else {
+                continue;
+            };
+            let (Some(used), Some(reset)) = (
+                value["week"].as_f64(),
+                value["week_reset"]
+                    .as_str()
+                    .and_then(|raw| raw.parse::<Timestamp>().ok()),
+            ) else {
+                continue;
+            };
+            if reset <= now {
+                continue;
+            }
+            let tz = TimeZone::system();
+            let (line, until, room) =
+                ChatRoom::room(used, now.as_millisecond(), reset.as_millisecond(), &tz);
+            let when = Timestamp::from_millisecond(until)
+                .ok()
+                .map(|t| t.to_zoned(tz.clone()).strftime("%A %H:%M").to_string())
+                .unwrap_or_default();
+            let reset_str = reset.to_zoned(tz).strftime("%A %H:%M").to_string();
+            let rule = if room < 0.05 {
+                "Start no agent the maintainer did not ask for."
+            } else {
+                "Start agents only within it."
+            };
+            return Some(format!(
+                "Week used {used:.1} %, line {:.1} % now and {:.1} % a day to {reset_str}, room {room:.1} % until {when} for everything. {rule}",
+                line.y0,
+                line.per_day(),
+            ));
+        }
+        None
+    }
+
+    pub fn first_words_for(checkout: &Path, home: &Path, cli: Cli) -> String {
+        let mut lines = vec![
+            format!(
+                "This is pr-watch-dev, the devboard's dock chat, in {}.",
+                checkout.display()
+            ),
+            "The settled choices: list their titles with grep -n '^- \\*\\*' DECISIONS.md, then open the files in decisions/ your work touches.".to_string(),
+            format!("The waiting topics are in {}/topics/.", home.display()),
+        ];
+        if cli == Cli::Agy {
+            lines.push(format!(
+                "Read {}/topics/handover-agy.md and the open topics first, then answer. Follow AGENTS.md, load dev skills, and run under the dev guard.",
+                home.display()
+            ));
+        }
+        let topics = home.join("topics");
+        lines.extend(
+            Away::here()
+                .mode()
+                .map(|mode| topics::mode_line(&mode, &topics)),
+        );
+        lines.extend(Self::usage_room_line(home, Timestamp::now()));
+        lines.join("\n")
     }
 }
 

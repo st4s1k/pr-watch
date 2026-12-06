@@ -1,11 +1,17 @@
 use crate::clock::Clock;
 use crate::icons::Icon;
-use crate::read::{build_lock, health, holds, runner as runner_of, stuck, watchdog as watchdog_of};
+use crate::read::{
+    build_lock, health, holds, runner as runner_of, settings as settings_of, stuck,
+    watchdog as watchdog_of,
+};
 use crate::reader::doctors::MOST;
 use crate::reader::originlock::BuildLock;
+use crate::reader::settings::Settings;
+use crate::reader::sources::Step;
 use crate::reader::stuck::Tone as Weight;
 use crate::reader::watchdog::Watchdog;
 use crate::reader::when::When;
+use crate::sources::Sources;
 use crate::theme::{regular, semibold, Tone, BODY, LINE, RAISED, TEXT, TEXT2};
 use crate::watchdog::healthlook::Found;
 use crate::widths::Widths;
@@ -26,6 +32,8 @@ const WATCHDOG: &str = "The watchdog starts a doctor, a session that fixes thing
 const BUILDS: &str = "One Mac builds at a time, the one that holds the build lock on origin. While another Mac holds it, no build starts here.";
 
 const HEALTH: &str = "Problems the watchdog's health look found in the dev tools and in PR Watch. A row goes when its problem clears.";
+
+const SOURCE: &str = "The source a session runs on now, and why the sources before it are skipped.";
 
 pub struct Check {
     pub name: &'static str,
@@ -53,6 +61,7 @@ pub fn checks(b: &Board) -> Vec<Check> {
         builds(&build_lock(r), &Zoned::now()),
         health_check(r, &Zoned::now()),
         read_check(b),
+        source_check(&settings_of(r)),
     ]
 }
 
@@ -73,6 +82,7 @@ fn reading() -> Vec<Check> {
         plain("Builds", BUILDS),
         plain("Health", HEALTH),
         plain("Read", ""),
+        plain("Source", SOURCE),
     ]
 }
 
@@ -169,6 +179,32 @@ fn read_check(b: &Board) -> Check {
         lines: problems,
         note: String::new(),
         help: "",
+    }
+}
+
+pub fn source_check(s: &Settings) -> Check {
+    let active = Sources::in_use(s);
+    let tone = if s.orders.of("build").first().copied() == Some(active) {
+        Tone::Plain
+    } else {
+        Tone::Warn
+    };
+    let lines = Step::ALL
+        .iter()
+        .map(|step| match Sources::note_of(s, *step) {
+            Some(note) => format!("{} \u{b7} {note}", step.label()),
+            None => step.label().to_string(),
+        })
+        .collect();
+    Check {
+        name: "Source",
+        tone,
+        state: Sources::short(active).to_string(),
+        more: String::new(),
+        lines,
+        things: 0,
+        note: String::new(),
+        help: SOURCE,
     }
 }
 
@@ -280,7 +316,7 @@ pub fn summary(b: &Board) -> (usize, Tone) {
     let all = checks(b);
     let worst = if all.iter().any(|c| c.tone == Tone::Bad) {
         Tone::Bad
-    } else if all.iter().any(|c| c.tone == Tone::Warn) {
+    } else if all.iter().any(|c| c.tone == Tone::Warn && c.things > 0) {
         Tone::Warn
     } else {
         Tone::Good
@@ -369,7 +405,7 @@ pub fn show(ui: &mut Ui, b: &Board) {
         });
 }
 
-const NAMES: [&str; 5] = ["Stuck", "Watchdog", "Builds", "Health", "Read"];
+const NAMES: [&str; 6] = ["Stuck", "Watchdog", "Builds", "Health", "Read", "Source"];
 
 fn row(ui: &mut Ui, c: &Check, name_w: f32) {
     let row = ui.horizontal_top(|ui| {

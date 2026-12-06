@@ -287,3 +287,64 @@ fn a_missing_gemini_key_puts_the_lane_on_the_subscription() {
     s.agy.keys.gemini = false;
     assert!(!Sources::off_subscription(&s, "bugs"));
 }
+
+#[test]
+fn in_use_agrees_with_runs_on_and_notes_describe_every_step() {
+    let ahead = Timestamp::now().as_second() + 3600;
+    let csub = Step::Agy(Pool::Claude, Way::Subscription);
+    let capi = Step::Agy(Pool::Claude, Way::Api);
+    let gapi = Step::Agy(Pool::Gemini, Way::Api);
+
+    let mut s = Settings {
+        antigravity_on: true,
+        api_credit: true,
+        ..Settings::default()
+    };
+    s.agy.keys = Keys::ALL;
+    let check = |s: &Settings, want_step: Step, want_source: Source| {
+        assert_eq!(Sources::in_use(s), want_step);
+        let base = Sources::stage_settings(s, "", "build");
+        assert_eq!(
+            Sources::runs_on(s, "build", Source::Order, &base, "build"),
+            want_source
+        );
+    };
+
+    check(&s, csub, Source::Antigravity);
+    rest(&mut s, csub, ahead, "billing");
+    check(&s, GEMINI, Source::Antigravity);
+
+    let when = Sources::step_back(&s, csub, "").unwrap();
+    assert_eq!(Sources::note_of(&s, GEMINI).as_deref(), Some("in use"));
+    assert_eq!(
+        Sources::note_of(&s, csub).as_deref(),
+        Some(format!("refused, billing, back {when}").as_str())
+    );
+    assert_eq!(Sources::note_of(&s, Step::Subscription), None);
+    assert_eq!(Sources::note_of(&s, Step::Api), None);
+
+    s.agy.keys.gemini = false;
+    assert_eq!(
+        Sources::note_of(&s, gapi).as_deref(),
+        Some("no key in the keychain")
+    );
+    assert_eq!(Sources::note_of(&s, capi), None);
+
+    s.orders.build = vec![Step::Api, Step::Subscription];
+    check(&s, Step::Api, Source::Api);
+    s.api_credit = false;
+    check(&s, Step::Subscription, Source::Subscription);
+    assert_eq!(Sources::note_of(&s, Step::Api).as_deref(), Some("off"));
+    assert_eq!(
+        Sources::note_of(&s, Step::Subscription).as_deref(),
+        Some("in use")
+    );
+
+    s.orders.build = vec![csub, GEMINI, Step::Subscription, Step::Api];
+    s.antigravity_on = false;
+    s.rests.clear();
+    check(&s, Step::Subscription, Source::Subscription);
+    assert_eq!(Sources::note_of(&s, csub).as_deref(), Some("off"));
+    assert_eq!(Sources::note_of(&s, GEMINI).as_deref(), Some("off"));
+    assert_eq!(Sources::note_of(&s, Step::Api), None);
+}

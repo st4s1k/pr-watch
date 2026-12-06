@@ -114,12 +114,27 @@ impl SettingsScenes {
             .pressing(Target::label("Sign in"))
             .sends("POST /api/settings/sign-in"),
             Scene::of(
+                "Settings › Sign in, Antigravity",
+                Pane::Settings,
+                Worlds::agy_signed_out,
+            )
+            .after(&[Target::label("AI provider")])
+            .pressing(Target::label("Sign in"))
+            .sends("POST /api/settings/sign-in"),
+            Scene::of(
                 "Settings › Send code",
                 Pane::Settings,
                 Worlds::claude_signing_in,
             )
             .after(&[Target::label("AI provider")])
             .typing("Paste the code", "abc-123")
+            .sends("POST /api/settings/sign-in/code"),
+            Scene::of(
+                "Settings › Send Enter",
+                Pane::Settings,
+                Worlds::agy_signing_in_enter,
+            )
+            .after(&[Target::label("AI provider")])
             .sends("POST /api/settings/sign-in/code"),
             Scene::of(
                 "Settings › Cancel",

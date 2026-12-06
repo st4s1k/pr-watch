@@ -58,7 +58,13 @@ impl<'a> Export<'a> {
         let facts = vec![
             ("PR", url.unwrap_or_else(|| place(session))),
             ("Ticket", session.key.to_string()),
-            ("Session", session.claude.clone()),
+            (
+                "Session",
+                session
+                    .conversation
+                    .as_ref()
+                    .map_or_else(String::new, ToString::to_string),
+            ),
             ("Started", clock::stamp(session.since)),
             ("Exported", clock::stamp(now)),
         ];
@@ -69,8 +75,11 @@ impl<'a> Export<'a> {
         let conn = store::open(&self.state_dir.db())
             .map_err(|why| refuse(StatusCode::INTERNAL_SERVER_ERROR, &why))?;
         let session = Asked::of(self.request).pick(&conn)?;
-        let log = CliLog::of(session.cli, Path::new(&session.folder), &session.claude).ok_or_else(
-            || {
+        let log = session
+            .conversation
+            .as_ref()
+            .and_then(|id| CliLog::of(session.cli, Path::new(&session.folder), id))
+            .ok_or_else(|| {
                 refuse(
                     StatusCode::NOT_FOUND,
                     &format!(
@@ -79,8 +88,7 @@ impl<'a> Export<'a> {
                         session.cli.name()
                     ),
                 )
-            },
-        )?;
+            })?;
         let (title, facts) = self.facts_of(&session, now);
         SessionLog {
             name: &session.id,

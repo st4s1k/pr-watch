@@ -1,5 +1,7 @@
 use std::path::{Path, PathBuf};
 
+use crate::conversationid::ConversationId;
+
 use super::modeldefault::ModelDefault;
 use super::Cli;
 
@@ -117,12 +119,9 @@ impl ProviderInfo {
         self.brain_rel.map(|rel| home.join(rel))
     }
 
-    pub fn brain_log_in(&self, brain: &Path, id: &str) -> Option<PathBuf> {
-        if id.is_empty() {
-            return None;
-        }
+    pub fn brain_log_in(&self, brain: &Path, id: &ConversationId) -> Option<PathBuf> {
         let rel = self.brain_log_rel?;
-        let log = brain.join(id).join(rel);
+        let log = brain.join(id.as_str()).join(rel);
         log.is_file().then_some(log)
     }
 

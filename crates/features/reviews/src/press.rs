@@ -534,7 +534,8 @@ impl<'a> Press<'a> {
             .ok()
             .flatten()
             .and_then(|id| Record::get(ctx.conn, &id).ok().flatten())
-            .map(|session| session.claude)
+            .and_then(|session| session.conversation)
+            .map(|conv| conv.to_string())
             .unwrap_or_default();
         let state = ReviewPass::of(&key)
             .state(ctx)

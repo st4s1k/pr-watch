@@ -108,13 +108,17 @@ impl Members {
             .into_iter()
             .filter(|record| kinds.contains(&record.kind) && card.holds(record))
             .collect();
-        let goes_on: Vec<String> = found
+        let goes_on: Vec<_> = found
             .iter()
             .filter(|one| one.kind == Kind::Build)
-            .map(|one| one.claude.clone())
+            .filter_map(|one| one.conversation.clone())
             .collect();
         found.retain(|one| {
-            one.kind == Kind::Build || one.claude.is_empty() || !goes_on.contains(&one.claude)
+            one.kind == Kind::Build
+                || one
+                    .conversation
+                    .as_ref()
+                    .is_none_or(|conv| !goes_on.contains(conv))
         });
         found.sort_by_key(|record| (record.kind != Kind::Mine, Reverse(record.began)));
         let mut stories = 0;

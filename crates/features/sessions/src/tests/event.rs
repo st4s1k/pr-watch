@@ -42,7 +42,7 @@ fn insert_agy(state_dir: &StateDir, id: &str, kind: Kind, key: &str, folder: &st
         key: crate::sessionkey::SessionKey::parse(key),
         job: kind.word().into(),
         host: id.into(),
-        claude: String::new(),
+        conversation: None,
         since: 1_000_000,
         began: 1_000_000,
         state: "starting".into(),
@@ -67,7 +67,7 @@ fn agy_start_records_conversation_id_and_sets_working() {
     assert!(parsed.is_object());
     let conn = store::open(&state_dir.db()).unwrap();
     let rec = Record::get(&conn, "orders-1-review").unwrap().unwrap();
-    assert_eq!(rec.claude, "conv-abc");
+    assert_eq!(rec.conversation, "conv-abc".parse().ok());
     assert_eq!(rec.state, "working");
 }
 

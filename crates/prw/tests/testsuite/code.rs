@@ -3857,7 +3857,7 @@ mod adapter_id_types {
         fields: &'static [(&'static str, &'static str)],
     }
 
-    const RULES: [PortRule; 12] = [
+    const RULES: [PortRule; 13] = [
         PortRule {
             file: "crates/core/src/ticketboard.rs",
             fns: &[
@@ -3979,6 +3979,23 @@ mod adapter_id_types {
             fns: &["has_commit", "push_leased", "reset_keep", "move_branch"],
             params: &["sha", "read", "new", "old"],
             ret_fns: &["head", "resolve", "merge_base", "remote_head", "short_sha"],
+            fields: &[],
+        },
+        PortRule {
+            file: "crates/core/src/cli/provider.rs",
+            fns: &[
+                "new_session_id",
+                "guard_session_id",
+                "conversation_log",
+                "send_message",
+                "tool_output_roots",
+                "scratchpad_roots",
+                "is_own_tool_output",
+                "is_own_scratchpad",
+                "brain_log_in",
+            ],
+            params: &["id", "conversation_id", "session"],
+            ret_fns: &["new_session_id", "guard_session_id"],
             fields: &[],
         },
     ];

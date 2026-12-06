@@ -34,7 +34,11 @@ impl<'a> Group<'a> {
                     )
                 }
                 Cli::Agy => {
-                    let log = Cli::Agy.conversation_log(Path::new(""), &pass.claude);
+                    let log = pass
+                        .claude
+                        .parse()
+                        .ok()
+                        .and_then(|id| Cli::Agy.conversation_log(Path::new(""), &id));
                     (
                         log.as_deref()
                             .and_then(|log| units::models_for(Cli::Agy, log).first().copied())

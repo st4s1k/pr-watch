@@ -22,7 +22,10 @@ impl SessionUsage {
             .filter(|session| session.kind != Kind::Mine)
             .map(|session| Pass {
                 kind: session.kind.word().into(),
-                claude: session.claude,
+                claude: session
+                    .conversation
+                    .as_ref()
+                    .map_or_else(String::new, ToString::to_string),
                 cli: session.cli,
                 began: session.since,
                 live: session.state != "ended",

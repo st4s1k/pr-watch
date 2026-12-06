@@ -151,9 +151,10 @@ impl<'a> Pulse<'a> {
     }
 
     fn log_of(logs: &[PathBuf], session: &Record) -> Option<PathBuf> {
+        let conv = session.conversation.as_ref()?;
         match session.cli {
-            Cli::Claude => units::log_in(logs, &session.claude).cloned(),
-            Cli::Agy => Cli::Agy.conversation_log(Path::new(&session.folder), &session.claude),
+            Cli::Claude => units::log_in(logs, conv.as_str()).cloned(),
+            Cli::Agy => Cli::Agy.conversation_log(Path::new(&session.folder), conv),
         }
     }
 
@@ -413,7 +414,11 @@ impl<'a> Pulse<'a> {
             .ok()
             .flatten()?;
         let (claude, count) = note.split_once(':')?;
-        (claude == session.claude).then(|| count.parse().unwrap_or(0))
+        session
+            .conversation
+            .as_ref()
+            .is_some_and(|id| id.as_str() == claude)
+            .then(|| count.parse().unwrap_or(0))
     }
 
     fn unknown_skill(&mut self, session: &Record, refused: usize) {
@@ -444,7 +449,13 @@ impl<'a> Pulse<'a> {
         let _ = keep::Keep::on(self.conn).note_put(
             SKILL_TRY,
             &session.id,
-            &format!("{}:{refused}", session.claude),
+            &format!(
+                "{}:{refused}",
+                session
+                    .conversation
+                    .as_ref()
+                    .map_or("", prw_core::ConversationId::as_str)
+            ),
         );
         log::action(&format!(
             "{}: unknown skill {name}, started again",

@@ -6,6 +6,7 @@ use std::time::Duration;
 use serde_json::{json, Value};
 
 use crate::computer::Computer;
+use crate::conversationid::ConversationId;
 use crate::plan::Plan;
 use crate::process::{self, Failed};
 use crate::programs;
@@ -147,9 +148,9 @@ impl Agy {
         Computer::user_dir().map(|home| home.join(".gemini").join("antigravity-cli"))
     }
 
-    fn brain_root(session: Option<&str>) -> Option<PathBuf> {
-        let session = session.filter(|id| !id.is_empty())?;
-        Some(Self::dir()?.join("brain").join(session))
+    fn brain_root(session: Option<&ConversationId>) -> Option<PathBuf> {
+        let session = session?;
+        Some(Self::dir()?.join("brain").join(session.as_str()))
     }
 
     pub fn parse_usage_json(raw: &str) -> Result<Vec<UsageGroup>, ProviderError> {
@@ -258,8 +259,8 @@ impl Provider for Agy {
         Ok(())
     }
 
-    fn new_session_id(&self) -> Result<String, EnvError> {
-        Ok(String::new())
+    fn new_session_id(&self) -> Result<Option<ConversationId>, EnvError> {
+        Ok(None)
     }
 
     fn command<'a>(&self, run: &'a RunCommand<'a>) -> Vec<String> {
@@ -273,12 +274,12 @@ impl Provider for Agy {
         }
     }
 
-    fn deliver_message(&self, conversation_id: &str, text: &str) -> bool {
+    fn deliver_message(&self, conversation_id: Option<&ConversationId>, text: &str) -> bool {
         let has_ls = std::env::var_os("ANTIGRAVITY_LS_ADDRESS").is_some_and(|val| !val.is_empty());
-        if has_ls && !conversation_id.is_empty() {
+        if let Some(conv) = conversation_id.filter(|_| has_ls) {
             if let Some(bin) = programs::find("agentapi") {
                 let mut command = Command::new(bin);
-                command.args(["send-message", conversation_id, text]);
+                command.args(["send-message", conv.as_str(), text]);
                 return process::run(command, "agentapi", LIMIT).is_ok();
             }
         }
@@ -313,11 +314,12 @@ impl Provider for Agy {
         let call = payload.get("toolCall");
         HookPayload {
             detected,
-            session_id: payload["conversationId"].as_str().map(String::from),
+            session_id: payload["conversationId"]
+                .as_str()
+                .and_then(|id| id.parse().ok()),
             conversation_id: payload["conversationId"]
                 .as_str()
-                .filter(|id| !id.is_empty())
-                .map(String::from),
+                .and_then(|id| id.parse().ok()),
             transcript_path: payload["transcriptPath"]
                 .as_str()
                 .or_else(|| payload["transcript_path"].as_str())
@@ -411,24 +413,31 @@ impl Provider for Agy {
         Tools::parse_agy(payload, cwd)
     }
 
-    fn owns_path(&self, _kind: OwnPath, resolved: &Path, _cwd: &Path, session: &str) -> bool {
-        let Some(root) = Self::brain_root(Some(session)) else {
+    fn owns_path(
+        &self,
+        _kind: OwnPath,
+        resolved: &Path,
+        _cwd: &Path,
+        session: Option<&ConversationId>,
+    ) -> bool {
+        let Some(root) = Self::brain_root(session) else {
             return false;
         };
         OwnPath::in_roots(resolved, &[root])
     }
 
-    fn scratchpad_folder(&self, _cwd: &Path, session: &str) -> Option<PathBuf> {
-        Self::brain_root(Some(session))
+    fn scratchpad_folder(
+        &self,
+        _cwd: &Path,
+        session: Option<&ConversationId>,
+    ) -> Option<PathBuf> {
+        Self::brain_root(session)
     }
 
-    fn conversation_log(&self, _folder: &Path, id: &str) -> Option<PathBuf> {
-        if id.is_empty() {
-            return None;
-        }
+    fn conversation_log(&self, _folder: &Path, id: &ConversationId) -> Option<PathBuf> {
         let log = Self::dir()?
             .join("brain")
-            .join(id)
+            .join(id.as_str())
             .join(".system_generated")
             .join("logs")
             .join("transcript_full.jsonl");

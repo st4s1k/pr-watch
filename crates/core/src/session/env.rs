@@ -9,6 +9,7 @@ use serde_json::{json, Map, Value};
 use super::EnvError;
 use crate::cli::Cli;
 use crate::computer::Computer;
+use crate::conversationid::ConversationId;
 use crate::statedir::StateDir;
 
 pub const MARKS: [&str; 15] = [
@@ -48,7 +49,7 @@ pub fn claude_command() -> Result<Command, EnvError> {
     Ok(command)
 }
 
-pub fn new_claude_id() -> Result<String, EnvError> {
+pub fn new_claude_id() -> Result<ConversationId, EnvError> {
     let mut bytes = [0u8; 16];
     getrandom::fill(&mut bytes)?;
     bytes[6] = (bytes[6] & 0x0f) | 0x40;
@@ -57,14 +58,14 @@ pub fn new_claude_id() -> Result<String, EnvError> {
         let _ = write!(out, "{byte:02x}");
         out
     });
-    Ok(format!(
+    Ok(ConversationId::from_known(format!(
         "{}-{}-{}-{}-{}",
         &hex[..8],
         &hex[8..12],
         &hex[12..16],
         &hex[16..20],
         &hex[20..]
-    ))
+    )))
 }
 
 pub fn claude() -> Result<PathBuf, EnvError> {

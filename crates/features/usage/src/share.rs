@@ -120,7 +120,12 @@ impl Passes {
         passes
             .iter()
             .filter(|pass| pass.cli == Cli::Agy)
-            .filter_map(|pass| Cli::Agy.conversation_log(Path::new(""), &pass.claude))
+            .filter_map(|pass| {
+                pass.claude
+                    .parse()
+                    .ok()
+                    .and_then(|id| Cli::Agy.conversation_log(Path::new(""), &id))
+            })
             .map(|path| units::since_for(Cli::Agy, &path, since))
             .sum()
     }

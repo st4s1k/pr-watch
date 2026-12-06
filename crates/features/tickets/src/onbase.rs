@@ -148,12 +148,14 @@ impl OnBase {
             .filter(|one| {
                 one.kind == Kind::Build
                     && BETWEEN_TURNS.iter().any(|word| *word == one.event)
-                    && !SessionLog::of(one.cli, Path::new(&one.folder), &one.claude).is_some_and(
-                        |log| {
+                    && !one
+                        .conversation
+                        .as_ref()
+                        .and_then(|id| SessionLog::of(one.cli, Path::new(&one.folder), id))
+                        .is_some_and(|log| {
                             Transcript::for_cli(one.cli, &log.path().to_string_lossy())
                                 .runs_in_background(one.began)
-                        },
-                    )
+                        })
             })
             .collect();
         for session in live {

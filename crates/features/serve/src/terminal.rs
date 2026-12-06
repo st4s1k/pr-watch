@@ -135,7 +135,13 @@ async fn open(State(app): State<App>, Json(request): Json<Value>) -> Response {
         ("x-terminal-id", id.as_str()),
         ("x-terminal-session", session.id.as_str()),
         ("x-terminal-reopened", if reopened { "1" } else { "0" }),
-        ("x-terminal-claude", session.claude.as_str()),
+        (
+            "x-terminal-claude",
+            session
+                .conversation
+                .as_ref()
+                .map_or("", prw_core::ConversationId::as_str),
+        ),
     ] {
         if let Ok(value) = HeaderValue::from_str(value) {
             headers.insert(HeaderName::from_static(name), value);

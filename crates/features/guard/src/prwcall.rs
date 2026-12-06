@@ -153,7 +153,7 @@ impl PrwCall<'_> {
             Some(file)
                 if call
                     .limits
-                    .is_own_scratchpad(file, &call.cwd, call.session.as_deref()) =>
+                    .is_own_scratchpad(file, &call.cwd, call.session.as_ref()) =>
             {
                 Ok(())
             }
@@ -170,7 +170,7 @@ impl PrwCall<'_> {
             Some(file)
                 if call
                     .limits
-                    .is_own_scratchpad(file, &call.cwd, call.session.as_deref()) =>
+                    .is_own_scratchpad(file, &call.cwd, call.session.as_ref()) =>
             {
                 Ok(())
             }
@@ -184,7 +184,7 @@ impl PrwCall<'_> {
     fn scratchpad(&self) -> String {
         self.call
             .limits
-            .scratchpad_folder(&self.call.cwd, self.call.session.as_deref())
+            .scratchpad_folder(&self.call.cwd, self.call.session.as_ref())
             .map_or_else(
                 || "<scratchpad>".to_string(),
                 |folder| folder.display().to_string(),

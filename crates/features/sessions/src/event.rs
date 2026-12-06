@@ -86,7 +86,10 @@ impl<'a> Event<'a> {
                     .and_then(|path| Transcript::for_cli(session.cli, path).last_answer())
             })
             .or_else(|| {
-                SessionLog::of(session.cli, Path::new(&session.folder), &session.claude)
+                session
+                    .conversation
+                    .as_ref()
+                    .and_then(|id| SessionLog::of(session.cli, Path::new(&session.folder), id))
                     .and_then(|log| log.last_answer())
             })
     }
@@ -96,9 +99,9 @@ impl<'a> Event<'a> {
         session: &Record,
         payload: &HookPayload,
     ) -> Result<(), Error> {
-        if session.claude.is_empty() {
-            if let Some(conv) = payload.conversation_id.as_deref() {
-                Record::set_claude_id(conn, &session.id, conv)?;
+        if session.conversation.is_none() {
+            if let Some(conv) = payload.conversation_id.as_ref() {
+                Record::set_conversation(conn, &session.id, conv)?;
             }
         }
         Ok(())
@@ -147,8 +150,8 @@ impl<'a> Event<'a> {
         let at = clock::now();
         if word == "start" {
             Self::clear_asking(&conn, id);
-            if let Some(conv) = payload.conversation_id.as_deref() {
-                Record::set_claude_id(&mut conn, id, conv)?;
+            if let Some(conv) = payload.conversation_id.as_ref() {
+                Record::set_conversation(&mut conn, id, conv)?;
             }
             let started = Change {
                 state: Some(Session::Working),

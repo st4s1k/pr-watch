@@ -889,7 +889,7 @@ mod own_and_give_back {
             key: prw_sessions::SessionKey::parse("PRJ-2121"),
             host: "PRJ-2121-orders-plan".into(),
             folder: folder.display().to_string(),
-            claude: "claude-plan-2121".into(),
+            conversation: "claude-plan-2121".parse().ok(),
             state: "ended".into(),
             ..Record::default()
         };
@@ -1198,7 +1198,7 @@ mod own_and_give_back {
             id: "ABC-101-orders-mine".into(),
             kind: Kind::Mine,
             key: prw_sessions::SessionKey::parse("ABC-101"),
-            claude: "s-mine-1".into(),
+            conversation: "s-mine-1".parse().ok(),
             state: "working".into(),
             began: T0,
             ..Record::default()

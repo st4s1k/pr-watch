@@ -4,6 +4,7 @@ use prw_core::action::Word;
 use prw_core::cli::call::Call;
 use prw_core::cli::tools::Tools;
 use prw_core::statedir::StateDir;
+use prw_core::ConversationId;
 use serde_json::Value;
 
 use crate::bash::BashCall;
@@ -34,7 +35,7 @@ const JIRA_WRITES: [&str; 8] = [
 pub(crate) struct ToolCall<'a> {
     parsed: Tools,
     pub(crate) cwd: PathBuf,
-    pub(crate) session: Option<String>,
+    pub(crate) session: Option<ConversationId>,
     pub(crate) limits: &'a Limits,
     pub(crate) state_dir: Option<&'a StateDir>,
 }
@@ -113,7 +114,7 @@ impl<'a> ToolCall<'a> {
     fn read(&self, path: &str) -> Result<(), Error> {
         let (limits, cwd) = (self.limits, &self.cwd);
         if limits.may_read(path, cwd)
-            || limits.is_own_tool_output(path, cwd, self.session.as_deref())
+            || limits.is_own_tool_output(path, cwd, self.session.as_ref())
         {
             Ok(())
         } else {
@@ -125,7 +126,7 @@ impl<'a> ToolCall<'a> {
         let (limits, cwd) = (self.limits, &self.cwd);
         if !path.is_empty()
             && (limits.may_write(path, cwd)
-                || limits.is_own_scratchpad(path, cwd, self.session.as_deref())
+                || limits.is_own_scratchpad(path, cwd, self.session.as_ref())
                 || limits.is_own_memory(path, cwd))
         {
             Ok(())

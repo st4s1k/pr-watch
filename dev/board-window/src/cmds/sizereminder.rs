@@ -37,7 +37,10 @@ impl SizeReminder {
             return None;
         }
         let path = crate::devchat::DevChat::transcript_path(&hook).unwrap_or_default();
-        let session = crate::devchat::DevChat::session_id(&hook).unwrap_or_default();
+        let session_id = crate::devchat::DevChat::session_id(&hook);
+        let session = session_id
+            .as_ref()
+            .map_or("", prw_core::ConversationId::as_str);
         let size_mb = if path.is_empty() {
             0.0
         } else {

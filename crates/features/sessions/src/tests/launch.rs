@@ -232,7 +232,7 @@ fn chat_launch_has_no_guard_only_prw_allow_and_bypass_mode() {
     assert!(chat["attribution"].is_null() && chat["promptSuggestionEnabled"].is_null());
     let chat_cmd = Cli::Claude.command(&Launch {
         program: "/bin/claude".into(),
-        conversation: "id".into(),
+        conversation: "id".parse().ok(),
         name: "orders-chat".into(),
         free: true,
         settings: chat.clone(),
@@ -258,7 +258,7 @@ fn chat_launch_has_no_guard_only_prw_allow_and_bypass_mode() {
     );
     let plan_cmd = Cli::Claude.command(&Launch {
         program: "/bin/claude".into(),
-        conversation: "id".into(),
+        conversation: "id".parse().ok(),
         name: "orders-plan".into(),
         free: false,
         settings: plan.clone(),
@@ -512,7 +512,7 @@ fn with_claude_code_picked_a_launch_is_todays_command() {
         id: "orders-201-review".into(),
         kind: Kind::Review,
         pr: "orders#201".into(),
-        claude: "uuid-claude-1".into(),
+        conversation: "uuid-claude-1".parse().ok(),
         cli: Cli::Claude,
         ..Record::default()
     };
@@ -682,8 +682,8 @@ fn session_resumes_on_recorded_cli_after_pick_changes() {
     let agy_pick2 = Pick::of(&agy_settings, job2.kind);
     let mut wanted2 = Launcher::wanted_record(&job2, None, None, &agy_pick2).unwrap();
     assert_eq!(wanted2.cli, Cli::Agy);
-    assert_eq!(wanted2.claude, "");
-    wanted2.claude = "conv-agy-1".into();
+    assert_eq!(wanted2.conversation, None);
+    wanted2.conversation = "conv-agy-1".parse().ok();
     let Claim::Placed(id2) = Record::claim(&mut conn, &wanted2, true).unwrap() else {
         panic!("expected placed");
     };
@@ -1020,7 +1020,7 @@ fn start_from_applies_build_provider_rule_model_effort_and_fallback() {
         kind: Kind::Plan,
         key: crate::sessionkey::SessionKey::parse("SHOP-10"),
         job: "plan".into(),
-        claude: "plan-conv-1".into(),
+        conversation: "plan-conv-1".parse().ok(),
         state: "ended".into(),
         cli: Cli::Claude,
         folder: world.dir.join("work").display().to_string(),
@@ -1063,12 +1063,15 @@ fn start_from_applies_build_provider_rule_model_effort_and_fallback() {
         short: false,
         pass: Pass::Full,
     };
-    let Started::Started(build_id) = launcher.start_from(&job, &plan.claude).unwrap() else {
+    let Started::Started(build_id) = launcher
+        .start_from(&job, plan.conversation.as_ref())
+        .unwrap()
+    else {
         panic!("expected started");
     };
     let build_rec = Record::get(&conn, &build_id).unwrap().unwrap();
     assert_eq!(build_rec.cli, Cli::Agy);
-    assert_ne!(build_rec.claude, plan.claude);
+    assert_ne!(build_rec.conversation, plan.conversation);
     Record::set_state(&mut conn, &build_id, Session::Ended).unwrap();
 
     std::fs::write(
@@ -1089,7 +1092,10 @@ fn start_from_applies_build_provider_rule_model_effort_and_fallback() {
         short: false,
         pass: Pass::Full,
     };
-    let Started::Started(fallback_id) = launcher.start_from(&job2, &plan.claude).unwrap() else {
+    let Started::Started(fallback_id) = launcher
+        .start_from(&job2, plan.conversation.as_ref())
+        .unwrap()
+    else {
         panic!("expected fallback started");
     };
     let fallback_rec = Record::get(&conn, &fallback_id).unwrap().unwrap();

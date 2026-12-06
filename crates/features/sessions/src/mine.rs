@@ -88,7 +88,7 @@ impl<'a> Mine<'a> {
         let wanted = Record {
             kind: Kind::Mine,
             job: Kind::Mine.word().into(),
-            claude: env::new_claude_id()?,
+            conversation: Some(env::new_claude_id()?),
             since: now,
             began: now,
             state: "starting".into(),
@@ -104,7 +104,11 @@ impl<'a> Mine<'a> {
         let mut command = vec![
             claude.display().to_string(),
             if resume { "--resume" } else { "--session-id" }.into(),
-            session.claude.clone(),
+            session
+                .conversation
+                .as_ref()
+                .map_or("", prw_core::ConversationId::as_str)
+                .to_string(),
             "--name".into(),
             id.clone(),
         ];

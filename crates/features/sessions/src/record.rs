@@ -13,7 +13,7 @@ use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
 use prw_core::ticketboard::TicketBoard;
-use prw_core::{GitError, TicketKey};
+use prw_core::{ConversationId, GitError, TicketKey};
 use rusqlite::{params, OptionalExtension, Row};
 
 use crate::launch::Launcher;
@@ -29,7 +29,7 @@ pub struct Record {
     pub pr: String,
     pub job: String,
     pub host: String,
-    pub claude: String,
+    pub conversation: Option<ConversationId>,
     pub since: i64,
     pub state: String,
     pub folder: String,
@@ -100,18 +100,15 @@ impl Record {
     }
 
     pub fn has_conversation(&self, folder: &Path) -> bool {
-        !self.claude.is_empty()
-            && self
-                .cli
-                .provider()
-                .conversation_log(folder, &self.claude)
-                .is_some()
+        self.conversation
+            .as_ref()
+            .is_some_and(|id| self.cli.provider().conversation_log(folder, id).is_some())
     }
 
-    pub fn of_conversation(conn: &Connection, id: &str) -> Result<Option<Record>, Error> {
-        if id.is_empty() {
-            return Ok(None);
-        }
+    pub fn of_conversation(
+        conn: &Connection,
+        id: &ConversationId,
+    ) -> Result<Option<Record>, Error> {
         conn.query_row(
             &format!(
                 "SELECT {COLUMNS} FROM sessions WHERE claude = ?1 ORDER BY began DESC LIMIT 1"
@@ -156,6 +153,17 @@ impl Record {
     }
 
     fn read(row: &Row) -> rusqlite::Result<Record> {
+        let raw_conversation: String = row.get(6)?;
+        let conversation = (!raw_conversation.is_empty())
+            .then(|| raw_conversation.parse())
+            .transpose()
+            .map_err(|err| {
+                rusqlite::Error::FromSqlConversionFailure(
+                    6,
+                    rusqlite::types::Type::Text,
+                    Box::new(err),
+                )
+            })?;
         Ok(Record {
             id: row.get(0)?,
             kind: row.get(1)?,
@@ -163,7 +171,7 @@ impl Record {
             pr: row.get(3)?,
             job: row.get(4)?,
             host: row.get(5)?,
-            claude: row.get(6)?,
+            conversation,
             since: row.get(7)?,
             state: row.get(8)?,
             folder: row.get(9)?,
@@ -313,7 +321,10 @@ impl Record {
                 wanted.key,
                 wanted.pr,
                 wanted.job,
-                wanted.claude,
+                wanted
+                    .conversation
+                    .as_ref()
+                    .map_or("", ConversationId::as_str),
                 wanted.since,
                 wanted.folder,
                 wanted.pass,
@@ -343,10 +354,11 @@ impl Record {
         tx.commit().map_err(Error::Db)
     }
 
-    pub fn set_claude_id(conn: &mut Connection, id: &str, conversation: &str) -> Result<(), Error> {
-        if conversation.is_empty() {
-            return Ok(());
-        }
+    pub fn set_conversation(
+        conn: &mut Connection,
+        id: &str,
+        conversation: &ConversationId,
+    ) -> Result<(), Error> {
         let tx = store::Store::write(conn)?;
         tx.execute(
             "UPDATE sessions SET claude = ?2 WHERE id = ?1",

@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
+use crate::conversationid::ConversationId;
 use crate::plan::Plan;
 use crate::process::Failed;
 use crate::session::EnvError;
@@ -35,9 +36,9 @@ pub trait Provider: Send + Sync {
     fn models(&self, state: &StateDir) -> Models;
 
     fn trust(&self, folder: &Path) -> Result<(), EnvError>;
-    fn new_session_id(&self) -> Result<String, EnvError>;
+    fn new_session_id(&self) -> Result<Option<ConversationId>, EnvError>;
     fn command<'a>(&self, run: &'a RunCommand<'a>) -> Vec<String>;
-    fn deliver_message(&self, conversation_id: &str, text: &str) -> bool;
+    fn deliver_message(&self, conversation_id: Option<&ConversationId>, text: &str) -> bool;
     fn message(&self, dir: &Path, prompt: &str, name: &str) -> Result<String, Failed>;
     fn turn<'a>(&self, turn: &'a Turn<'a>) -> Result<String, TurnError>;
 
@@ -48,10 +49,20 @@ pub trait Provider: Send + Sync {
     fn guard_hook_settings(&self, command: &str) -> String;
     fn guard_reply(&self, outcome: Result<Result<GuardVerdict, String>, ()>) -> GuardReply;
     fn parse_tool(&self, payload: &Value, cwd: PathBuf) -> Tools;
-    fn owns_path(&self, kind: OwnPath, resolved: &Path, cwd: &Path, session: &str) -> bool;
-    fn scratchpad_folder(&self, cwd: &Path, session: &str) -> Option<PathBuf>;
+    fn owns_path(
+        &self,
+        kind: OwnPath,
+        resolved: &Path,
+        cwd: &Path,
+        session: Option<&ConversationId>,
+    ) -> bool;
+    fn scratchpad_folder(
+        &self,
+        cwd: &Path,
+        session: Option<&ConversationId>,
+    ) -> Option<PathBuf>;
 
-    fn conversation_log(&self, folder: &Path, id: &str) -> Option<PathBuf>;
+    fn conversation_log(&self, folder: &Path, id: &ConversationId) -> Option<PathBuf>;
     fn parse_log(&self, text: &str) -> Vec<LogEntry>;
     fn parse_stream_line(&self, line: &str, parent: &str) -> Option<StreamEvent>;
     fn memory_folder(&self, start: &Path) -> Option<PathBuf>;

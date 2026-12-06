@@ -1,10 +1,12 @@
 use serde_json::Value;
 
+use crate::conversationid::ConversationId;
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct HookPayload {
     pub detected: bool,
-    pub session_id: Option<String>,
-    pub conversation_id: Option<String>,
+    pub session_id: Option<ConversationId>,
+    pub conversation_id: Option<ConversationId>,
     pub transcript_path: Option<String>,
     pub tool_name: Option<String>,
     pub tool_input: Option<Value>,

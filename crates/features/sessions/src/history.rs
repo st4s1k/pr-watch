@@ -19,7 +19,10 @@ impl History {
     pub fn of(record: &Record) -> Self {
         Self {
             name: record.id.clone(),
-            log: SessionLog::of(record.cli, Path::new(&record.folder), &record.claude),
+            log: record
+                .conversation
+                .as_ref()
+                .and_then(|id| SessionLog::of(record.cli, Path::new(&record.folder), id)),
         }
     }
 

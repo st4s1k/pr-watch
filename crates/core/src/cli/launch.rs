@@ -3,12 +3,13 @@ use std::path::PathBuf;
 use serde_json::Value;
 
 use crate::cli::Cli;
+use crate::conversationid::ConversationId;
 
 #[derive(Clone, Debug, Default)]
 pub struct Launch {
     pub program: PathBuf,
     pub resume: bool,
-    pub conversation: String,
+    pub conversation: Option<ConversationId>,
     pub name: String,
     pub free: bool,
     pub model: String,
@@ -38,7 +39,10 @@ impl Launch {
                 "--session-id"
             }
             .into(),
-            self.conversation.clone(),
+            self.conversation
+                .as_ref()
+                .map_or("", ConversationId::as_str)
+                .to_string(),
             "--name".into(),
             self.name.clone(),
             "--permission-mode".into(),
@@ -78,8 +82,10 @@ impl Launch {
 
     pub(crate) fn agy_command(&self) -> Vec<String> {
         let mut command = vec![self.program.display().to_string()];
-        if self.resume && !self.conversation.is_empty() {
-            command.extend(["--conversation".into(), self.conversation.clone()]);
+        if self.resume {
+            if let Some(conv) = &self.conversation {
+                command.extend(["--conversation".into(), conv.to_string()]);
+            }
         }
         for (flag, value) in [("--model", &self.model), ("--effort", &self.effort)] {
             if !value.is_empty() {

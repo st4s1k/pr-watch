@@ -247,7 +247,10 @@ impl Judge<'_> {
             let _ = writeln!(text, "{line}");
         }
         text.push_str("\nLast calls:\n");
-        let calls = SessionLog::of(session.cli, Path::new(&session.folder), &session.claude)
+        let calls = session
+            .conversation
+            .as_ref()
+            .and_then(|id| SessionLog::of(session.cli, Path::new(&session.folder), id))
             .map(|log| Call::calls_for(session.cli, log.path(), CALLS, session.began))
             .unwrap_or_default();
         if calls.is_empty() {

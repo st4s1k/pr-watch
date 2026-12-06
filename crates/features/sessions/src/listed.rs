@@ -74,13 +74,25 @@ impl Listed {
     }
 
     pub fn yours(ours: &[Record]) -> Vec<Listed> {
-        Self::collect(|one| ours.iter().any(|record| record.claude == one.session))
+        Self::collect(|one| {
+            ours.iter().any(|record| {
+                record
+                    .conversation
+                    .as_ref()
+                    .is_some_and(|conv| conv.as_str() == one.session)
+            })
+        })
     }
 
     pub fn with_mine(ours: &[Record]) -> Vec<Listed> {
         Self::collect(|one| {
-            ours.iter()
-                .any(|record| record.kind != Kind::Mine && record.claude == one.session)
+            ours.iter().any(|record| {
+                record.kind != Kind::Mine
+                    && record
+                        .conversation
+                        .as_ref()
+                        .is_some_and(|conv| conv.as_str() == one.session)
+            })
         })
     }
 

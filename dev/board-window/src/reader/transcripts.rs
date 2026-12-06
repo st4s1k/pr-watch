@@ -119,7 +119,8 @@ pub fn agy_token_units(tokens: &LogTokens) -> f64 {
 }
 
 pub fn agy_log_of(brain: &Path, sid: &str) -> Option<PathBuf> {
-    Cli::Agy.provider().info().brain_log_in(brain, sid)
+    let id = sid.parse().ok()?;
+    Cli::Agy.provider().info().brain_log_in(brain, &id)
 }
 
 pub fn add_lines(text: &str, place: &mut Place, since: Option<Timestamp>) {

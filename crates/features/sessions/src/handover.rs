@@ -192,7 +192,10 @@ impl Handover {
     }
 
     pub fn prompt(record: &Record) -> String {
-        let entries = SessionLog::of(record.cli, Path::new(&record.folder), &record.claude)
+        let entries = record
+            .conversation
+            .as_ref()
+            .and_then(|id| SessionLog::of(record.cli, Path::new(&record.folder), id))
             .map_or_else(Vec::new, |log| log.entries());
         Self::prompt_from_entries(record, &entries)
     }
@@ -310,7 +313,8 @@ impl Handover {
     }
 
     pub fn log_hit_limit(record: &Record) -> Option<String> {
-        let log = SessionLog::of(record.cli, Path::new(&record.folder), &record.claude)?;
+        let conv = record.conversation.as_ref()?;
+        let log = SessionLog::of(record.cli, Path::new(&record.folder), conv)?;
         let entries = log.tail_entries(TAIL);
         record
             .cli

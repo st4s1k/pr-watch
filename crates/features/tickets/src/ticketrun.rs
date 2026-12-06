@@ -507,8 +507,9 @@ impl TicketRun<'_> {
             short: false,
             pass: Pass::Full,
         };
-        let (Started::Started(id) | Started::Has(id)) =
-            self.launcher().start_from(&job, &plan.claude)?;
+        let (Started::Started(id) | Started::Has(id)) = self
+            .launcher()
+            .start_from(&job, plan.conversation.as_ref())?;
         Ok(id)
     }
 

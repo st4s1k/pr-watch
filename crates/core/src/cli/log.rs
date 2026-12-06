@@ -3,6 +3,7 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
 use crate::clock;
+use crate::conversationid::ConversationId;
 
 use super::logentry::LogEntry;
 use super::logwho::LogWho;
@@ -15,10 +16,7 @@ pub struct SessionLog {
 }
 
 impl SessionLog {
-    pub fn of(cli: Cli, folder: &Path, id: &str) -> Option<Self> {
-        if id.is_empty() {
-            return None;
-        }
+    pub fn of(cli: Cli, folder: &Path, id: &ConversationId) -> Option<Self> {
         let path = cli.conversation_log(folder, id).or_else(|| {
             (cli == Cli::Claude)
                 .then(|| Self::claude_by_id(id))
@@ -95,7 +93,7 @@ impl SessionLog {
         Some(String::from_utf8_lossy(&bytes).into_owned())
     }
 
-    fn claude_by_id(id: &str) -> Option<PathBuf> {
+    fn claude_by_id(id: &ConversationId) -> Option<PathBuf> {
         let projects = Cli::claude_dir()?.join("projects");
         let name = format!("{id}.jsonl");
         let folders = fs::read_dir(projects).into_iter().flatten().flatten();

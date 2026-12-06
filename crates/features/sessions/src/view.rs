@@ -27,7 +27,8 @@ impl<'a> View<'a> {
     pub fn record(record: &Record) -> Value {
         json!({
             "id": record.id, "kind": record.kind, "key": record.key, "pr": record.pr, "job": record.job,
-            "claude": record.claude, "cli": record.cli.word(), "cliName": record.cli.name(),
+            "claude": record.conversation.as_ref().map_or("", prw_core::ConversationId::as_str),
+            "cli": record.cli.word(), "cliName": record.cli.name(),
             "cliWhy": record.cli_why, "continuedFrom": record.continued_from,
             "since": clock::stamp(record.since), "state": record.state,
             "folder": record.folder, "now": record.now, "tool": record.tool, "tool_at": Self::stamp(record.tool_at),

@@ -73,8 +73,12 @@ impl Dialog {
         Self::open_in_entries(SessionLog::parse(cli, text))
     }
 
-    pub(crate) fn read_for(cli: Cli, folder: &Path, claude: &str) -> Option<Self> {
-        let log = SessionLog::of(cli, folder, claude)?;
+    pub(crate) fn read_for(
+        cli: Cli,
+        folder: &Path,
+        claude: Option<&prw_core::ConversationId>,
+    ) -> Option<Self> {
+        let log = claude.and_then(|id| SessionLog::of(cli, folder, id))?;
         Self::open_in_entries(log.tail_entries(TAIL))
     }
 
@@ -107,9 +111,17 @@ impl Dialog {
             .then_some(())?;
         let found = match session.cli {
             Cli::Agy => Self::from_note(conn, &session.id).or_else(|| {
-                Self::read_for(session.cli, Path::new(&session.folder), &session.claude)
+                Self::read_for(
+                    session.cli,
+                    Path::new(&session.folder),
+                    session.conversation.as_ref(),
+                )
             }),
-            Cli::Claude => Self::read_for(session.cli, Path::new(&session.folder), &session.claude),
+            Cli::Claude => Self::read_for(
+                session.cli,
+                Path::new(&session.folder),
+                session.conversation.as_ref(),
+            ),
         }?;
         let at = Self::clicked(conn, key, &found.id);
         let mut next = found.questions.get(at)?.clone();

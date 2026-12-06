@@ -330,3 +330,35 @@ fn pre_change_sqlite_rows_read_every_session_key_shape() {
         "s-ticket"
     );
 }
+
+#[test]
+fn pre_change_sqlite_rows_read_conversation_id_and_empty_as_none() {
+    let conn = memory();
+    let uuid = "550e8400-e29b-41d4-a716-446655440000";
+    for (id, raw_claude) in [("s-uuid", uuid), ("s-conv", "conv-abc"), ("s-none", "")] {
+        conn.execute(
+            "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, folder, began)
+             VALUES (?1, 'review', '', 'orders#1', 'review', ?1, ?2, 1, 'working', '', 1)",
+            params![id, raw_claude],
+        )
+        .unwrap();
+    }
+    let rec_uuid = Record::get(&conn, "s-uuid").unwrap().unwrap();
+    let rec_conv = Record::get(&conn, "s-conv").unwrap().unwrap();
+    let rec_none = Record::get(&conn, "s-none").unwrap().unwrap();
+    assert_eq!(
+        rec_uuid
+            .conversation
+            .as_ref()
+            .map(prw_core::ConversationId::as_str),
+        Some(uuid)
+    );
+    assert_eq!(
+        rec_conv
+            .conversation
+            .as_ref()
+            .map(prw_core::ConversationId::as_str),
+        Some("conv-abc")
+    );
+    assert_eq!(rec_none.conversation, None);
+}

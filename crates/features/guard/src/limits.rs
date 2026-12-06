@@ -173,24 +173,36 @@ impl Limits {
 }
 
 impl Limits {
-    pub fn is_own_tool_output(&self, path: &str, cwd: &Path, session: Option<&str>) -> bool {
+    pub fn is_own_tool_output(
+        &self,
+        path: &str,
+        cwd: &Path,
+        session: Option<&prw_core::ConversationId>,
+    ) -> bool {
         let resolved = resolve(&expand(path), cwd);
         self.cli
             .provider()
-            .owns_path(OwnPath::ToolOutput, &resolved, cwd, session.unwrap_or(""))
+            .owns_path(OwnPath::ToolOutput, &resolved, cwd, session)
     }
 
-    pub fn is_own_scratchpad(&self, path: &str, cwd: &Path, session: Option<&str>) -> bool {
+    pub fn is_own_scratchpad(
+        &self,
+        path: &str,
+        cwd: &Path,
+        session: Option<&prw_core::ConversationId>,
+    ) -> bool {
         let resolved = resolve(&expand(path), cwd);
         self.cli
             .provider()
-            .owns_path(OwnPath::Scratchpad, &resolved, cwd, session.unwrap_or(""))
+            .owns_path(OwnPath::Scratchpad, &resolved, cwd, session)
     }
 
-    pub fn scratchpad_folder(&self, cwd: &Path, session: Option<&str>) -> Option<PathBuf> {
-        self.cli
-            .provider()
-            .scratchpad_folder(cwd, session.unwrap_or(""))
+    pub fn scratchpad_folder(
+        &self,
+        cwd: &Path,
+        session: Option<&prw_core::ConversationId>,
+    ) -> Option<PathBuf> {
+        self.cli.provider().scratchpad_folder(cwd, session)
     }
 }
 

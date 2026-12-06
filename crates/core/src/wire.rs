@@ -4,6 +4,7 @@ use serde_json::{Map, Value};
 
 use crate::a2ui::Fault;
 use crate::commitsha::BadCommitSha;
+use crate::conversationid::BadConversationId;
 use crate::prkey::NotAKey;
 use crate::reponame::BadRepoName;
 use crate::reporef::BadRepoRef;
@@ -164,6 +165,12 @@ impl From<BadRepoSlug> for Failure {
 
 impl From<BadCommitSha> for Failure {
     fn from(bad: BadCommitSha) -> Failure {
+        refused(bad.to_string())
+    }
+}
+
+impl From<BadConversationId> for Failure {
+    fn from(bad: BadConversationId) -> Failure {
         refused(bad.to_string())
     }
 }

@@ -23,7 +23,7 @@ fn mine() -> Vec<OpenPr> {
     vec![OpenPr {
         key: "orders#167".into(),
         repo: "orders".into(),
-        number: 167,
+        number: prw_core::PrNumber::new(167),
         title: "Fix the total".into(),
         word: "fixing".into(),
         owner: "you".into(),

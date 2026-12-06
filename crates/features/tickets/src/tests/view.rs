@@ -173,7 +173,7 @@ fn a_started_ticket_whose_card_says_you_goes_to_the_band() {
 fn pr(number: &str, merged: bool) -> Pr {
     Pr {
         repo: "trading".into(),
-        number: number.into(),
+        number: number.parse().unwrap(),
         merged,
         closed: false,
     }

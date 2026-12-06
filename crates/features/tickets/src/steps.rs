@@ -214,8 +214,7 @@ impl Steps {
                 .watched()
                 .iter()
                 .find(|repo| repo.name == pr.repo)
-                .zip(pr.number.parse().ok())
-                .map(|(repo, number)| repo.pr_url(number));
+                .map(|repo| repo.pr_url(pr.number));
             json!({"text": format!("{}#{}", pr.repo, pr.number), "url": url})
         });
         json!({"list": list, "mixed": mixed, "pr": pr, "done": self.done_word(conn, key)})

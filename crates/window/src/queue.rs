@@ -98,7 +98,7 @@ pub struct QueueRow {
     #[serde(deserialize_with = "null_default")]
     pub repo: String,
     #[serde(deserialize_with = "null_default")]
-    pub number: u32,
+    pub number: prw_core::PrNumber,
     #[serde(deserialize_with = "null_default")]
     pub mine: bool,
     #[serde(deserialize_with = "null_default")]

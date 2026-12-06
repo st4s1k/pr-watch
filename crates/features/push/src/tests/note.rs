@@ -19,7 +19,11 @@ fn a_note_not_posted_is_due_and_the_next_try_posts_it_once() {
         .returning(|_, _, _| Wrote::Unreached(Why("GitHub is away".into())));
     writes
         .expect_comment_once()
-        .withf(|_, number, body| *number == 167 && body.starts_with(MARKER) && body.contains(NOTE))
+        .withf(|_, number, body| {
+            *number == prw_core::PrNumber::new(167)
+                && body.starts_with(MARKER)
+                && body.contains(NOTE)
+        })
         .times(1)
         .returning(|_, _, _| Wrote::Done(String::new()));
     let note = PushNote {

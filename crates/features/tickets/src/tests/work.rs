@@ -85,7 +85,7 @@ fn pick_repo_uses_reads_for_sibling_code_changes_and_branches_for_code_search() 
     reads
         .expect_files()
         .times(1)
-        .withf(|repo, number| repo.name == "accounts" && *number == 5)
+        .withf(|repo, number| repo.name == "accounts" && *number == prw_core::PrNumber::new(5))
         .returning(|_, _| Ok(vec!["src/Account.java".into()]));
     let branches = MockBranches::new();
     assert_eq!(

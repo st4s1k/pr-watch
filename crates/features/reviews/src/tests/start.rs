@@ -3,9 +3,8 @@ use super::*;
 #[test]
 fn a_review_is_told_its_folder_is_no_checkout_and_which_repo_to_name() {
     let words = Start::first_words(
-        "api",
+        &PrKey::new("api", prw_core::PrNumber::new(7)),
         "ghe.acme.test/acme/api",
-        "7",
         "abcdef0123",
         false,
         &[],

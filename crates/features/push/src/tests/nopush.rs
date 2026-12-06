@@ -37,7 +37,9 @@ fn replying(times: usize) -> MockPrWrites {
     let mut writes = MockPrWrites::new();
     writes
         .expect_reply()
-        .withf(|_, number, thread, body| *number == 167 && thread == "t-1" && !body.is_empty())
+        .withf(|_, number, thread, body| {
+            *number == prw_core::PrNumber::new(167) && thread == "t-1" && !body.is_empty()
+        })
         .times(times)
         .returning(|_, _, _, _| Wrote::Done(String::new()));
     writes

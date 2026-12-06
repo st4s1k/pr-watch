@@ -228,7 +228,7 @@ fn a_base_under_a_merged_pr_is_refused_and_nothing_is_edited() {
     branches
         .expect_merged_under()
         .withf(|_, branch, default| branch == "feature/under" && default == "main")
-        .returning(|_, _, _| Ok(Some((12, "abc".into()))));
+        .returning(|_, _, _| Ok(Some((prw_core::PrNumber::new(12), "abc".into()))));
     let edit = Edit {
         base: Some("main".into()),
         ..Edit::default()
@@ -252,7 +252,9 @@ fn an_edit_is_sent_once_and_the_edited_note_kept() {
     let mut writes = MockPrWrites::new();
     writes
         .expect_edit()
-        .withf(|_, number, edit| *number == 167 && edit.title.as_deref() == Some("New title"))
+        .withf(|_, number, edit| {
+            *number == prw_core::PrNumber::new(167) && edit.title.as_deref() == Some("New title")
+        })
         .times(1)
         .returning(|_, _, _| Wrote::Done(String::new()));
     let mut reads = MockPrReads::new();

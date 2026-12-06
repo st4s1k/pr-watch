@@ -52,14 +52,14 @@ fn with_texts(parts: &mut MockCardParts, prs: &[(&'static str, &'static str)]) {
         .expect_ticket()
         .returning(|key| Ok(format!("{key} · Retry uploads\nstatus: In Progress\n")));
     for (repo, number) in prs {
-        parts
-            .expect_pr()
-            .with(eq(*repo), eq(*number))
-            .returning(|repo, number| {
-                Ok(format!(
-                    "{repo} #{number} · Retry\nchecks:\n  failing: build (FAILURE)\n"
-                ))
-            });
+        let key = prw_core::PrKey::new(*repo, number.parse().unwrap());
+        parts.expect_pr().with(eq(key)).returning(|pr| {
+            Ok(format!(
+                "{} #{} · Retry\nchecks:\n  failing: build (FAILURE)\n",
+                pr.repo(),
+                pr.number()
+            ))
+        });
     }
 }
 
@@ -178,9 +178,12 @@ fn a_pr_target_reads_its_own_card_and_that_cards_ticket() {
         .returning(|key| Ok(format!("{key} · Retry\n")));
     parts
         .expect_pr()
-        .with(eq("orders"), eq("186"))
+        .with(eq(prw_core::PrKey::new(
+            "orders",
+            prw_core::PrNumber::new(186),
+        )))
         .times(1)
-        .returning(|_, _| Ok("orders #186 · Retry\n".into()));
+        .returning(|_| Ok("orders #186 · Retry\n".into()));
     let text = CardText::of(&parts).text("orders#186", NOW).unwrap();
     assert!(text.contains("Jira API-5380\nSBK-5380 · Retry"), "{text}");
     assert!(!text.contains("orders#187"), "{text}");
@@ -196,9 +199,12 @@ fn a_pr_with_no_card_says_so_and_reads_no_ticket() {
     );
     parts
         .expect_pr()
-        .with(eq("orders"), eq("186"))
+        .with(eq(prw_core::PrKey::new(
+            "orders",
+            prw_core::PrNumber::new(186),
+        )))
         .times(1)
-        .returning(|_, _| Ok("orders #186 · Retry\n".into()));
+        .returning(|_| Ok("orders #186 · Retry\n".into()));
     let text = CardText::of(&parts).text("orders#186", NOW).unwrap();
     assert!(
         text.contains("PR Watch keeps no My PRs card for it"),
@@ -309,7 +315,7 @@ fn a_part_that_fails_says_not_read_and_the_rest_stays() {
         .returning(|key| Ok(format!("{key} · Retry uploads\n")));
     parts
         .expect_pr()
-        .returning(|_, _| Err(usage("gh is not signed in")));
+        .returning(|_| Err(usage("gh is not signed in")));
     let text = CardText::of(&parts).text("API-5110", NOW).unwrap();
     assert!(text.contains("not read: gh is not signed in"), "{text}");
     assert!(

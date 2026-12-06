@@ -7,6 +7,7 @@ use super::{
     REPLY,
 };
 use crate::footer::Footer;
+use crate::prkey::PrNumber;
 use crate::prwrites::PrWrites;
 use crate::settings::Repo;
 use crate::GithubError as Error;
@@ -14,7 +15,7 @@ use crate::GithubError as Error;
 pub(super) struct GithubPr<'a> {
     pub(super) github: &'a GhCli,
     pub(super) repo: &'a Repo,
-    pub(super) number: u64,
+    pub(super) number: PrNumber,
 }
 
 impl GithubPr<'_> {

@@ -160,7 +160,7 @@ fn start_a_fix_session_posts_the_pages_thread_tell_start() {
     let (path, body) = Served::request(CardAction::Start {
         key: "orders#167".into(),
         repo: "orders".into(),
-        number: 167,
+        number: prw_core::PrNumber::new(167),
     });
     assert_eq!(path, "/api/action");
     assert_eq!(
@@ -174,7 +174,7 @@ fn a_press_of_a_my_prs_card_posts_the_pages_own_request() {
     let press = |press| CardAction::Mine {
         key: "orders#167".into(),
         repo: "orders".into(),
-        number: 167,
+        number: prw_core::PrNumber::new(167),
         press,
     };
     let (path, body) = Served::request(press(MinePress::Send {
@@ -223,7 +223,10 @@ fn reviews_asks_for_the_bands() {
     assert!(request.starts_with("GET /api/reviews"), "{request}");
     assert_eq!(answer.count(), 1);
     let row = &answer.band.bands[0].rows[0];
-    assert_eq!((row.key.as_str(), row.number), ("api#212", 212));
+    assert_eq!(
+        (row.key.as_str(), row.number),
+        ("api#212", prw_core::PrNumber::new(212))
+    );
     assert_eq!(row.mark, prw_window::reviews::RowKind::Fix);
 }
 
@@ -243,7 +246,10 @@ fn queue_reads_api_queue() {
     assert!(request.starts_with("GET /api/queue"), "{request}");
     assert_eq!(answer.queues.len(), 2);
     let row = &answer.queues[0].rows[0];
-    assert_eq!((row.key.as_str(), row.number), ("web#77", 77));
+    assert_eq!(
+        (row.key.as_str(), row.number),
+        ("web#77", prw_core::PrNumber::new(77))
+    );
     assert_eq!(row.mark, prw_window::queue::QueueMark::Running);
     assert_eq!(row.opens, Some(prw_window::queue::QueueOpens::Reviews));
     assert_eq!(row.presses[0].word, "review-pause");
@@ -354,7 +360,7 @@ fn a_session_press_posts_the_page_body() {
         let sent = Served::request(CardAction::Session {
             id: id.into(),
             repo: Some("api".into()),
-            pr: Some(212),
+            pr: Some(prw_core::PrNumber::new(212)),
             key: "API-12@api".into(),
             word: word.into(),
         });
@@ -736,7 +742,7 @@ fn activity_asks_kind_repo_and_page() {
         "{request}"
     );
     assert_eq!((answer.page, answer.pages, answer.total), (2, 3, 120));
-    assert_eq!(answer.items[0].number, Some(215));
+    assert_eq!(answer.items[0].number, Some(prw_core::PrNumber::new(215)));
     assert_eq!(answer.count(ActivityKind::Review), 90);
     assert_eq!(answer.models[0].facts, "1 pass");
 }
@@ -904,7 +910,7 @@ fn approve_posts_its_head() {
     let (path, body) = Served::request(CardAction::Approve {
         key: "api#220".into(),
         repo: "api".into(),
-        number: 220,
+        number: prw_core::PrNumber::new(220),
         head: "5baf4e2c0a1b".into(),
     });
     assert_eq!(path, "/api/approve", "the page's own Approve");
@@ -923,7 +929,7 @@ fn review_now_posts_its_press_and_reads_the_busy_question() {
         r#"{"ok":true,"message":"api #212: waits at the front, its queue's workers are busy","busy":{"key":"api#212","queue":"prs","title":"All 2 PR-review workers are busy","sub":"Start api #212 now?","pause":{"repo":"web","pr":81,"title":"Pause web #81 and start it","text":"web #81 started by itself at 11:02."},"add":{"title":"Add another worker and start it","text":"3 reviews at the same time."},"wait":{"title":"Wait at the front","text":"It starts when a worker is free."}},"status":{"repos":[]}}"#,
     );
     let pressed = served(serving.state_dir.clone())
-        .review_now("api".into(), 212)
+        .review_now(prw_core::PrKey::new("api", prw_core::PrNumber::new(212)))
         .recv()
         .unwrap()
         .unwrap();
@@ -958,7 +964,7 @@ fn a_refused_review_now_says_why() {
         r#"{"ok":false,"message":"api #212: its review runs now"}"#,
     );
     let answer = served(serving.state_dir.clone())
-        .review_now("api".into(), 212)
+        .review_now(prw_core::PrKey::new("api", prw_core::PrNumber::new(212)))
         .recv()
         .unwrap();
     serving.finish();
@@ -973,7 +979,7 @@ fn a_refused_review_now_says_why_without_the_prs_name() {
         r#"{"ok":false,"message":"api #212: its review is paused: Resume it","line":"its review is paused: Resume it"}"#,
     );
     let answer = served(serving.state_dir.clone())
-        .review_now("api".into(), 212)
+        .review_now(prw_core::PrKey::new("api", prw_core::PrNumber::new(212)))
         .recv()
         .unwrap();
     serving.finish();
@@ -989,7 +995,7 @@ fn busy_posts_review_busy_with_how_and_always() {
     let (path, body) = Served::request(CardAction::Busy {
         key: "api#212".into(),
         repo: "api".into(),
-        number: 212,
+        number: prw_core::PrNumber::new(212),
         how: "pause".into(),
         always: true,
     });
@@ -1237,7 +1243,7 @@ fn panel_reads_api_panel() {
     );
     assert_eq!(answer.look.badge, Some(prw_window::menuicon::Badge::Off));
     assert!(answer.look.grey && !answer.look.dot);
-    assert_eq!(answer.tiles[0].rows[0].number, 7);
+    assert_eq!(answer.tiles[0].rows[0].number, prw_core::PrNumber::new(7));
     assert_eq!(answer.every(), "1 min");
     assert_eq!(answer.running, ["api #7"]);
 }
@@ -1355,7 +1361,7 @@ fn every_merged_press_posts_the_pages_own_body_to_its_address() {
     use prw_window::merged::{MergedPr, MergedPress};
     let pr = |number| MergedPr {
         repo: "web".into(),
-        pr: number,
+        pr: prw_core::PrNumber::new(number),
     };
     let presses = [
         (
@@ -1412,7 +1418,7 @@ fn a_refused_merged_press_says_why() {
     let said = served(serving.state_dir.clone())
         .merged_press(MergedPress::Branch(MergedPr {
             repo: "web".into(),
-            pr: 75,
+            pr: prw_core::PrNumber::new(75),
         }))
         .recv()
         .unwrap();

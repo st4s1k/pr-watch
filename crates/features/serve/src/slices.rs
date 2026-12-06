@@ -32,7 +32,11 @@ impl Sent {
             .map(|pr| (pr["repo"].as_str().unwrap_or_default().to_string(), pr));
         let mut cards = Map::new();
         for (repo, pr) in others.chain(mine) {
-            let key = PrKey::new(repo, pr["number"].as_u64().unwrap_or(0)).to_string();
+            let key = PrKey::new(
+                repo,
+                prw_core::PrNumber::new(pr["number"].as_u64().unwrap_or(0)),
+            )
+            .to_string();
             if names.contains(&key.as_str()) {
                 let card = json!({"lock": pr["background"]["progress"], "reason": pr["reason"]});
                 cards.insert(key, card);

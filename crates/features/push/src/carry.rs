@@ -184,7 +184,7 @@ impl Carry<'_> {
         checkouts: &Checkouts,
         git: &dyn Git,
         repo: &prw_core::settings::Repo,
-        number: u64,
+        number: prw_core::PrNumber,
         heads: &Heads<'_>,
     ) -> Result<(), Error> {
         let clone = checkouts

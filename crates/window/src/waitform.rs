@@ -21,7 +21,7 @@ enum Answer {
 pub struct WaitForm {
     key: String,
     repo: String,
-    number: u32,
+    number: prw_core::PrNumber,
     ticket: String,
     pub who: String,
     pub what: String,

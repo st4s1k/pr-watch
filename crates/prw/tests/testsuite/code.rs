@@ -3199,3 +3199,227 @@ mod provider_layer {
         );
     }
 }
+
+mod pr_number_type {
+    use super::code_shape::{code, sources};
+
+    const BARE_PARAM_TYPES: [&str; 4] = ["u32", "u64", "String", "&str"];
+    const BARE_FIELD_TYPES: [&str; 3] = ["u32", "u64", "String"];
+
+    fn is_ident(byte: u8) -> bool {
+        byte.is_ascii_alphanumeric() || byte == b'_'
+    }
+
+    fn bare_type(rest: &str, allowed: &[&str]) -> Option<&'static str> {
+        let trimmed = rest.trim_start();
+        let inner = trimmed
+            .strip_prefix("Option<")
+            .and_then(|after| {
+                let (inside, tail) = after.split_once('>')?;
+                let ok = tail
+                    .as_bytes()
+                    .first()
+                    .is_none_or(|b| !is_ident(*b) && *b != b':');
+                ok.then_some(inside.trim())
+            })
+            .unwrap_or(trimmed);
+        for kind in allowed {
+            if let Some(after) = inner.strip_prefix(kind) {
+                let boundary = after
+                    .as_bytes()
+                    .first()
+                    .is_none_or(|b| !is_ident(*b) && *b != b':');
+                if boundary {
+                    return Some(match *kind {
+                        "u32" => "u32",
+                        "u64" => "u64",
+                        "String" => "String",
+                        "&str" => "&str",
+                        _ => "",
+                    });
+                }
+            }
+        }
+        None
+    }
+
+    fn split_params(params: &str) -> Vec<&str> {
+        let mut parts = Vec::new();
+        let (mut start, mut depth) = (0, 0usize);
+        for (i, ch) in params.char_indices() {
+            match ch {
+                '(' | '<' | '[' | '{' => depth += 1,
+                ')' | '>' | ']' | '}' => depth = depth.saturating_sub(1),
+                ',' if depth == 0 => {
+                    parts.push(params[start..i].trim());
+                    start = i + 1;
+                }
+                _ => {}
+            }
+        }
+        let tail = params[start..].trim();
+        if !tail.is_empty() {
+            parts.push(tail);
+        }
+        parts
+    }
+
+    fn param_name_and_type(param: &str) -> Option<(&str, &str)> {
+        let (name, kind) = param.split_once(':')?;
+        let name = name
+            .trim()
+            .strip_prefix("mut ")
+            .unwrap_or(name.trim())
+            .trim_start_matches('_');
+        Some((name, kind.trim()))
+    }
+
+    fn fn_pair_hits(text: &str) -> Vec<String> {
+        let stripped = code(text);
+        let bytes = stripped.as_bytes();
+        let mut hits = Vec::new();
+        let mut i = 0;
+        while i < bytes.len() {
+            let starts = stripped[i..].starts_with("fn ") && (i == 0 || !is_ident(bytes[i - 1]));
+            if !starts {
+                i += 1;
+                continue;
+            }
+            let Some(open) = stripped[i..].find('(').map(|at| i + at) else {
+                break;
+            };
+            let header = &stripped[i..open];
+            if header.contains('{') || header.contains(';') {
+                i += 3;
+                continue;
+            }
+            let mut depth = 0usize;
+            let mut close = None;
+            for (offset, ch) in stripped[open..].char_indices() {
+                match ch {
+                    '(' => depth += 1,
+                    ')' => {
+                        depth -= 1;
+                        if depth == 0 {
+                            close = Some(open + offset);
+                            break;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            let Some(close) = close else {
+                break;
+            };
+            let params = split_params(&stripped[open + 1..close]);
+            let has_repo = params
+                .iter()
+                .filter_map(|p| param_name_and_type(p))
+                .any(|(name, _)| name == "repo");
+            if has_repo {
+                for (name, kind) in params.iter().filter_map(|p| param_name_and_type(p)) {
+                    if matches!(name, "number" | "pr") {
+                        if let Some(bare) = bare_type(kind, &BARE_PARAM_TYPES) {
+                            let line = stripped[..i].bytes().filter(|b| *b == b'\n').count() + 1;
+                            hits.push(format!("line {line}: {name}: {bare}"));
+                        }
+                    }
+                }
+            }
+            i = close + 1;
+        }
+        hits
+    }
+
+    fn field_hits(text: &str) -> Vec<String> {
+        let stripped = code(text);
+        let mut hits = Vec::new();
+        let mut brace_depth = 0usize;
+        let mut in_type_body = Vec::<usize>::new();
+        let mut pending_type = false;
+        for (idx, line) in stripped.lines().enumerate() {
+            let trimmed = line.trim();
+            if trimmed.starts_with("pub struct ")
+                || trimmed.starts_with("struct ")
+                || trimmed.starts_with("pub(crate) struct ")
+                || trimmed.starts_with("pub enum ")
+                || trimmed.starts_with("enum ")
+                || trimmed.starts_with("pub(crate) enum ")
+            {
+                pending_type = true;
+            }
+            if !in_type_body.is_empty() {
+                let field = trimmed
+                    .strip_prefix("pub ")
+                    .or_else(|| trimmed.strip_prefix("pub(crate) "))
+                    .unwrap_or(trimmed);
+                if let Some(after) = field.strip_prefix("number:") {
+                    if let Some(bare) = bare_type(after, &BARE_FIELD_TYPES) {
+                        hits.push(format!("line {}: field number: {bare}", idx + 1));
+                    }
+                }
+            }
+            for ch in line.chars() {
+                match ch {
+                    '{' => {
+                        brace_depth += 1;
+                        if pending_type {
+                            in_type_body.push(brace_depth);
+                            pending_type = false;
+                        }
+                    }
+                    '}' => {
+                        if in_type_body.last() == Some(&brace_depth) {
+                            in_type_body.pop();
+                        }
+                        brace_depth = brace_depth.saturating_sub(1);
+                    }
+                    ';' if pending_type => pending_type = false,
+                    _ => {}
+                }
+            }
+        }
+        hits
+    }
+
+    fn hits(text: &str) -> Vec<String> {
+        let mut found = fn_pair_hits(text);
+        found.extend(field_hits(text));
+        found
+    }
+
+    #[test]
+    fn a_planted_bare_pr_number_is_found() {
+        let sample = r"
+pub struct Card {
+    pub number: u32,
+}
+pub struct Row {
+    pub number: Option<u64>,
+}
+pub fn open(repo: &str, number: &str) {}
+pub fn review(repo: &Repo, number: u64) {}
+pub fn ok(pr: &PrKey) {}
+pub fn point(number: u32) {}
+";
+        let found = hits(sample);
+        assert_eq!(found.len(), 4, "{found:?}");
+    }
+
+    #[test]
+    fn no_code_outside_prkey_uses_a_bare_pr_number() {
+        let mut found = Vec::new();
+        for (_crate_name, path, text) in sources() {
+            if path == "crates/core/src/prkey.rs" {
+                continue;
+            }
+            for hit in hits(&text) {
+                found.push(format!("{path} {hit}"));
+            }
+        }
+        assert!(
+            found.is_empty(),
+            "bare PR number types or (repo, number) pairs remain: {found:?}"
+        );
+    }
+}

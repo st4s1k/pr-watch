@@ -3,13 +3,19 @@ use std::path::{Path, PathBuf};
 
 use prw_core::check::Round;
 use prw_core::paths;
+use prw_core::prkey::PrNumber;
 use prw_pr::engine::Ctx;
 use prw_pr::items::ItemRow;
 use prw_pr::picture::Picture;
 
 use crate::prs::Pr;
 
-fn line(number: &str, picture: &Picture, private: u32, open: &HashMap<String, String>) -> String {
+fn line(
+    number: PrNumber,
+    picture: &Picture,
+    private: u32,
+    open: &HashMap<String, PrNumber>,
+) -> String {
     let found = picture.findings.max(private);
     let waiting = open
         .get(&picture.base)
@@ -79,31 +85,32 @@ impl StoryLine {
                 .filter(|pr| pr.open())
                 .filter_map(|pr| Some((pr, pr.picture(conn)?)))
                 .collect();
-            let open: HashMap<String, String> = found
+            let open: HashMap<String, PrNumber> = found
                 .iter()
-                .map(|(pr, picture)| (picture.branch.clone(), pr.number.clone()))
+                .map(|(pr, picture)| (picture.branch.clone(), pr.number))
                 .collect();
             let mut lines: Vec<String> = found
                 .iter()
                 .map(|(pr, picture)| {
                     let private = ItemRow::open_findings(&ctx, &pr.key())
                         .map_or(0, |rows| u32::try_from(rows.len()).unwrap_or(u32::MAX));
-                    line(&pr.number, picture, private, &open)
+                    line(pr.number, picture, private, &open)
                 })
                 .collect();
-            let shown: Vec<&str> = found.iter().map(|(pr, _)| pr.number.as_str()).collect();
+            let shown: Vec<String> = found.iter().map(|(pr, _)| pr.number.to_string()).collect();
             lines.extend(
                 story
                     .before()
                     .into_iter()
-                    .filter(|number| !shown.contains(&number.as_str()))
+                    .filter(|number| !shown.contains(number))
                     .map(|number| {
-                        let word = match all
-                            .get(&ticket)
-                            .into_iter()
-                            .flatten()
-                            .find(|pr| pr.number == number)
-                        {
+                        let parsed = number.parse::<PrNumber>().ok();
+                        let word = match parsed.and_then(|n| {
+                            all.get(&ticket)
+                                .into_iter()
+                                .flatten()
+                                .find(|pr| pr.number == n)
+                        }) {
                             Some(pr) if pr.merged => "merged",
                             Some(_) => "closed",
                             None => "unknown",

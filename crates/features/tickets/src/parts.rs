@@ -51,7 +51,7 @@ fn newest<'a>(found: &'a [Pr], repo: &str) -> Option<&'a Pr> {
     found
         .iter()
         .filter(|pr| pr.repo == repo)
-        .max_by_key(|pr| pr.number.parse::<u64>().unwrap_or(0))
+        .max_by_key(|pr| pr.number)
 }
 
 fn brief(key: &str, repo: &str, change: &str, first: &Work, folder: &str) -> String {

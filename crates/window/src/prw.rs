@@ -25,6 +25,7 @@ use crate::updateline::UpdateLine;
 use crate::usage::UsageAnswer;
 use crate::welcome::Welcome;
 use crate::whatsnew::WhatsNew;
+use prw_core::prkey::{PrKey, PrNumber};
 use std::collections::BTreeMap;
 use std::sync::mpsc::Receiver;
 
@@ -33,43 +34,43 @@ pub enum CardAction {
     AutoFix {
         key: String,
         repo: String,
-        number: u32,
+        number: PrNumber,
         on: bool,
     },
     AutoPush {
         key: String,
         repo: String,
-        number: u32,
+        number: PrNumber,
         on: bool,
     },
     Press {
         key: String,
         repo: String,
-        number: u32,
+        number: PrNumber,
         word: String,
     },
     Start {
         key: String,
         repo: String,
-        number: u32,
+        number: PrNumber,
     },
     Approve {
         key: String,
         repo: String,
-        number: u32,
+        number: PrNumber,
         head: String,
     },
     Session {
         id: String,
         repo: Option<String>,
-        pr: Option<u32>,
+        pr: Option<PrNumber>,
         key: String,
         word: String,
     },
     Busy {
         key: String,
         repo: String,
-        number: u32,
+        number: PrNumber,
         how: String,
         always: bool,
     },
@@ -79,12 +80,12 @@ pub enum CardAction {
     ReviewNow {
         key: String,
         repo: String,
-        number: u32,
+        number: PrNumber,
     },
     ReviewResume {
         key: String,
         repo: String,
-        number: u32,
+        number: PrNumber,
         force: bool,
     },
     Ticket {
@@ -95,7 +96,7 @@ pub enum CardAction {
     Mine {
         key: String,
         repo: String,
-        number: u32,
+        number: PrNumber,
         press: MinePress,
     },
     RepoAutoReview {
@@ -251,7 +252,9 @@ impl CardAction {
 
     pub fn send(self, prw: &dyn Prw) -> Box<dyn Flight> {
         match self {
-            CardAction::ReviewNow { repo, number, .. } => Box::new(prw.review_now(repo, number)),
+            CardAction::ReviewNow { repo, number, .. } => {
+                Box::new(prw.review_now(PrKey::new(repo, number)))
+            }
             CardAction::Queue { press } => {
                 let (path, body) = press.wire();
                 Box::new(prw.tool_post(path.into(), body))
@@ -357,7 +360,7 @@ pub trait Prw {
         std::sync::mpsc::channel().1
     }
 
-    fn review_now(&self, _repo: String, _number: u32) -> Receiver<Result<Pressed, String>> {
+    fn review_now(&self, _pr: PrKey) -> Receiver<Result<Pressed, String>> {
         std::sync::mpsc::channel().1
     }
 

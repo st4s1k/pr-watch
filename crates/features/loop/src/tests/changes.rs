@@ -79,7 +79,11 @@ fn a_pr_is_a_first_look_opened_not_read_or_no_change_and_the_news_follows() {
         secs: 0.0,
         names: 0,
         read: Vec::new(),
-        unread: vec![("web".into(), 4, "took too long".into())],
+        unread: vec![(
+            "web".into(),
+            prw_core::PrNumber::new(4),
+            "took too long".into(),
+        )],
         seen: ["orders".to_string()].into(),
         failed: Vec::new(),
         stuck: Vec::new(),

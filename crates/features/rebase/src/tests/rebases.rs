@@ -46,7 +46,7 @@ fn a_pr_whose_parent_squash_merged_moves_only_its_own_commits() {
     mocks
         .branches
         .expect_merged_into()
-        .returning(|_, _| Ok(vec![(166, "parent".into())]));
+        .returning(|_, _| Ok(vec![(prw_core::PrNumber::new(166), "parent".into())]));
     mocks
         .git
         .expect_is_ancestor()
@@ -75,7 +75,9 @@ fn a_pr_whose_parent_squash_merged_moves_only_its_own_commits() {
     mocks
         .writes
         .expect_comment_once()
-        .withf(|_, number, body| *number == 167 && body.contains("#166 merged; rebased on main"))
+        .withf(|_, number, body| {
+            *number == prw_core::PrNumber::new(167) && body.contains("#166 merged; rebased on main")
+        })
         .times(1)
         .returning(|_, _, _| Wrote::Done(String::new()));
     mocks.writes.expect_set_base().never();

@@ -59,7 +59,7 @@ impl Behind {
         }
     }
 
-    fn sibling_tip(&self, base: &str) -> Option<(String, u64)> {
+    fn sibling_tip(&self, base: &str) -> Option<(String, prw_core::PrNumber)> {
         self.pictures
             .iter()
             .find(|pic| open(pic) && pic.branch == base)
@@ -69,7 +69,9 @@ impl Behind {
     pub fn fill_tips(&mut self, ask: &mut impl FnMut(String, Ask) -> Result<String, Error>) {
         for at in 0..self.pictures.len() {
             let sibling = self.sibling_tip(&self.pictures[at].base);
-            self.pictures[at].base_pr = sibling.as_ref().map_or(0, |(_, number)| *number);
+            self.pictures[at].base_pr = sibling
+                .as_ref()
+                .map_or(prw_core::PrNumber::default(), |(_, number)| *number);
             if !wanted(&self.pictures[at]) {
                 continue;
             }
@@ -129,8 +131,9 @@ fn wanted(pic: &Picture) -> bool {
             .is_none_or(|stale| stale.state == "red")
 }
 
-fn number_of(key: &str) -> u64 {
-    key.parse::<PrKey>().map_or(0, |pr| pr.number())
+fn number_of(key: &str) -> prw_core::PrNumber {
+    key.parse::<PrKey>()
+        .map_or(prw_core::PrNumber::default(), |pr| pr.number())
 }
 
 fn whole<T>(key: &str, what: &str, read: Result<T, serde_json::Error>) -> Option<T> {

@@ -61,7 +61,7 @@ fn replaces_the_one_before(key: &str, noun: &str) {
     let mut writes = MockPrWrites::new();
     writes
         .expect_note()
-        .withf(|_, number, body| *number == 301 && body == BODY)
+        .withf(|_, number, body| *number == prw_core::PrNumber::new(301) && body == BODY)
         .times(1)
         .returning(|_, _, _| Wrote::Done("7002".into()));
     writes

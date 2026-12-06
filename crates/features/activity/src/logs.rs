@@ -169,7 +169,11 @@ fn event(line: &str, repos: &[settings::Repo]) -> Value {
     let (at, text) = line.split_once(' ').unwrap_or((line, ""));
     let parsed = text.split_once(": ").and_then(|(key, rest)| {
         let (repo, number) = key.split_once(" #")?;
-        Some((repo, number.parse::<u64>().ok()?, rest))
+        Some((
+            repo,
+            prw_core::PrNumber::new(number.parse::<u64>().ok()?),
+            rest,
+        ))
     });
     let (repo, number, rest) = parsed.map_or((None, None, text), |(repo, number, rest)| {
         (Some(repo), Some(number), rest)

@@ -5,7 +5,7 @@ use crate::check::Call;
 use crate::picture::Picture;
 use prw_core::gh::Failed;
 use prw_core::github;
-use prw_core::prkey::PrKey;
+use prw_core::prkey::{PrKey, PrNumber};
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::settings;
@@ -29,11 +29,11 @@ pub struct Timed {
 pub struct Got {
     pub pictures: Vec<Picture>,
     pub names: Vec<(String, String)>,
-    pub cut: Vec<(u64, String)>,
+    pub cut: Vec<(PrNumber, String)>,
 }
 
 impl Got {
-    pub fn pull(&mut self, number: u64, node: Option<&Value>) -> Option<Pull> {
+    pub fn pull(&mut self, number: PrNumber, node: Option<&Value>) -> Option<Pull> {
         let why = match node {
             Some(Value::Null) => return None,
             Some(node) => match Pull::read(node) {
@@ -66,7 +66,10 @@ fn hide_old_notes(
     let comments = node["comments"]["nodes"]
         .as_array()
         .map_or(&[][..], Vec::as_slice);
-    let key = PrKey::new(&repo.name, node["number"].as_u64().unwrap_or(0));
+    let key = PrKey::new(
+        &repo.name,
+        PrNumber::new(node["number"].as_u64().unwrap_or(0)),
+    );
     let mut refused = Vec::new();
     for id in github::outdated(comments, &repo.me, merged) {
         if let Err(why) = writes.minimize(repo, &id).landed() {
@@ -99,7 +102,7 @@ impl<'a> Repo<'a> {
         }
     }
 
-    pub fn read(&self, known: &[u64]) -> (Timed, Result<Got, Error>) {
+    pub fn read(&self, known: &[PrNumber]) -> (Timed, Result<Got, Error>) {
         let began = clock::begin();
         let mut timed = Timed {
             start: clock::wall_ms(),
@@ -112,7 +115,7 @@ impl<'a> Repo<'a> {
 
     fn read_with(
         &self,
-        known: &[u64],
+        known: &[PrNumber],
         began: Instant,
         calls: &mut Vec<Call>,
     ) -> Result<Got, Error> {
@@ -140,7 +143,7 @@ impl<'a> Repo<'a> {
             }
         };
         let listed = ask("open PRs".into(), Ask::Open)?;
-        let mut numbers: Vec<u64> = listed
+        let mut numbers: Vec<PrNumber> = listed
             .lines()
             .filter_map(|line| line.trim().parse().ok())
             .collect();

@@ -18,7 +18,7 @@ impl<'a> Asked<'a> {
 
     pub(crate) fn pick(&self, conn: &store::Connection) -> Result<Record, Refused> {
         let number = match &self.0["pr"] {
-            Value::Number(number) => number.as_u64(),
+            Value::Number(number) => number.as_u64().map(prw_core::PrNumber::new),
             Value::String(number) => number.parse().ok(),
             _ => None,
         };

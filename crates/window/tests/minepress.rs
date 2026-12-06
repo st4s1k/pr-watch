@@ -8,7 +8,7 @@ fn a_mark_is_the_pages_mark_finding_with_the_finding_and_its_value() {
         id: "f1".into(),
         mark: "not relevant".into(),
     }
-    .wire("api", 221);
+    .wire(&prw_core::PrKey::new("api", prw_core::PrNumber::new(221)));
     assert_eq!(path, "/api/action");
     assert_eq!(
         body,
@@ -18,7 +18,8 @@ fn a_mark_is_the_pages_mark_finding_with_the_finding_and_its_value() {
 
 #[test]
 fn send_all_names_no_finding_and_send_names_one() {
-    let (_, all) = MinePress::Send { id: None }.wire("api", 221);
+    let (_, all) = MinePress::Send { id: None }
+        .wire(&prw_core::PrKey::new("api", prw_core::PrNumber::new(221)));
     assert_eq!(
         all,
         json!({"action": "thread-send", "repo": "api", "pr": 221})
@@ -26,7 +27,7 @@ fn send_all_names_no_finding_and_send_names_one() {
     let (_, one) = MinePress::Send {
         id: Some("f2".into()),
     }
-    .wire("api", 221);
+    .wire(&prw_core::PrKey::new("api", prw_core::PrNumber::new(221)));
     assert_eq!(one["id"], "f2");
 }
 
@@ -35,7 +36,7 @@ fn rebase_names_the_keys_and_no_pr_of_its_own() {
     let (_, body) = MinePress::Rebase {
         keys: vec!["api#1".into(), "api#2".into()],
     }
-    .wire("api", 1);
+    .wire(&prw_core::PrKey::new("api", prw_core::PrNumber::new(1)));
     assert_eq!(
         body,
         json!({"action": "rebase-now", "prs": ["api#1", "api#2"]})
@@ -48,11 +49,15 @@ fn a_comments_mark_and_post_go_to_the_teamcomments_addresses() {
         id: "PRRT_1".into(),
         mark: "done".into(),
     };
-    assert_eq!(mark.wire("api", 221).0, "/api/teamcomments/mark");
+    assert_eq!(
+        mark.wire(&prw_core::PrKey::new("api", prw_core::PrNumber::new(221)))
+            .0,
+        "/api/teamcomments/mark"
+    );
     let post = MinePress::TeamPost {
         id: "PRRT_1".into(),
     };
-    let (path, body) = post.wire("api", 221);
+    let (path, body) = post.wire(&prw_core::PrKey::new("api", prw_core::PrNumber::new(221)));
     assert_eq!(path, "/api/teamcomments/post");
     assert_eq!(body, json!({"repo": "api", "pr": 221, "id": "PRRT_1"}));
 }
@@ -66,18 +71,25 @@ fn the_waits_go_to_the_waits_addresses() {
         link: String::new(),
         story: false,
     };
-    let (path, body) = set.wire("api", 221);
+    let (path, body) = set.wire(&prw_core::PrKey::new("api", prw_core::PrNumber::new(221)));
     assert_eq!(path, "/api/waits/set");
     assert_eq!(body["ticket"], "API-12");
     assert_eq!(body["story"], false);
     assert_eq!(
-        MinePress::AfterClear.wire("api", 221).0,
+        MinePress::AfterClear
+            .wire(&prw_core::PrKey::new("api", prw_core::PrNumber::new(221)))
+            .0,
         "/api/waits/after/clear"
     );
     let clear = MinePress::WaitClear {
         ticket: "API-12".into(),
     };
-    assert_eq!(clear.wire("api", 221).0, "/api/waits/clear");
+    assert_eq!(
+        clear
+            .wire(&prw_core::PrKey::new("api", prw_core::PrNumber::new(221)))
+            .0,
+        "/api/waits/clear"
+    );
 }
 
 #[test]

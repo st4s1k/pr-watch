@@ -353,7 +353,11 @@ impl App {
             Action::NotifyTest => Ok(SettingsWords::notify_test()),
             Action::AutoReviewHours(said) => SettingsWords { app, args }.hours(said),
             Action::Switches { repo, number } => {
-                SettingsWords { app, args }.pr_switches(repo, number)
+                let number = number
+                    .parse::<u64>()
+                    .map(prw_core::PrNumber::new)
+                    .map_err(|_| usage("switches <repo> <pr> [--json]"))?;
+                SettingsWords { app, args }.pr_switches(&prw_core::PrKey::new(repo, number))
             }
             Action::Config(key) => SettingsWords { app, args }.config(key),
             Action::Rules => Ok(SettingsWords { app, args }.rules()),

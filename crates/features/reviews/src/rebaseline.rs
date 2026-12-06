@@ -22,7 +22,13 @@ impl<'a> RebaseLine<'a> {
         }
     }
 
-    pub fn line(&self, repo: &Repo, number: u64, facts: &Facts, old: &str) -> Option<String> {
+    pub fn line(
+        &self,
+        repo: &Repo,
+        number: prw_core::PrNumber,
+        facts: &Facts,
+        old: &str,
+    ) -> Option<String> {
         let git = self.git;
         let checkouts = checkouts::Checkouts::new(self.state_dir, git, self.branches);
         let clone = match checkouts
@@ -85,7 +91,7 @@ impl<'a> RebaseLine<'a> {
         out
     }
 
-    fn moved(repo: &Repo, number: u64, locked: &str, now: &str) -> String {
+    fn moved(repo: &Repo, number: prw_core::PrNumber, locked: &str, now: &str) -> String {
         format!(
             "the head moved to {now}: stop reading and end this pass now with `prw review end-pass {} {number} \
              --head {locked} --no-mark`; the next pass reads the new head\n",

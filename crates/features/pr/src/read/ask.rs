@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use prw_core::gh::Failed;
+use prw_core::prkey::PrNumber;
 use prw_core::prreads::PrReads;
 use prw_core::settings::Repo;
 
@@ -8,7 +9,7 @@ use super::query::Query;
 
 pub(super) enum Ask {
     Open,
-    Batch(Vec<u64>),
+    Batch(Vec<PrNumber>),
     Tip(String),
     Compare { tip: String, head: String },
 }

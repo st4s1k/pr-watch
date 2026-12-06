@@ -76,7 +76,13 @@ fn drawn_in(builder: HarnessBuilder<Board>, board: Board, width: f32) -> Harness
     let mut h = builder
         .with_size(egui::vec2(width, 900.0))
         .with_pixels_per_point(2.0)
-        .build_ui_state(|ui, b: &mut Board| b.ui(ui), board);
+        .build_ui_state(
+            |ui, b: &mut Board| {
+                b.logic(ui.ctx());
+                b.ui(ui);
+            },
+            board,
+        );
     h.run_steps(1);
     tall(&mut h);
     h

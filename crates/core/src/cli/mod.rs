@@ -2,6 +2,7 @@ pub mod agy;
 pub mod call;
 pub mod claude;
 pub mod guardverdict;
+pub mod headless;
 pub mod hooks;
 pub mod launch;
 pub mod log;
@@ -17,6 +18,7 @@ pub mod pick;
 pub mod provider;
 pub mod providererror;
 pub mod providerrule;
+pub mod stream;
 pub mod tools;
 pub mod usagebucket;
 pub mod usagegroup;
@@ -114,21 +116,37 @@ impl Cli {
 
     pub fn word_table() -> &'static str {
         "\
-| In a skill or a note | Claude Code | agy |
+| In a skill or a note | Claude Code | agy (hooks, reference) |
 |---|---|---|
 | Run a command | Bash | `run_command` |
 | Read a file | Read | `read_file` |
 | Change a file | Edit, MultiEdit | `edit_file` |
 | Write a file | Write | `write_file` |
-| Search the code | Grep, Glob | `run_command` (e.g. `rg` or `grep`), `grep_search`, `find_by_name` |
-| Start a helper agent | Agent | `invoke_subagent` |
+| Search the code | Grep, Glob | `grep_search` and `find_by_name` (seen in the runners' agy stream), or a search command through `run_command` |
+| Start a helper agent | Agent, with a type such as Explore | `invoke_subagent`. The built-in `research` agent is the read-only one. |
 | Ask the person a question with choices | AskUserQuestion | `ask_question` |
+| Message another agent | SendMessage | `send_message`, inside one agent tree only |
+| Find another session | ListAgents | None. Ask the person. |
 | Stop or watch a background task | TaskStop, Monitor | `manage_task` |
+| A timer or a repeat | CronCreate, CronList, CronDelete, ScheduleWakeup | `schedule` |
 | Load a skill | The Skill tool, or `/<name>` | Read the skill's `SKILL.md`, or `/<name>` |
+| Load a tool that is not loaded yet | ToolSearch | Not needed. `call_mcp_tool` loads an MCP tool on its first call. |
 | An MCP tool | `mcp__<server>__<tool>` | `call_mcp_tool`, or `mcp_<server>_<tool>` |
 | Search the web | WebSearch, WebFetch | `search_web` |
+| Clear the chat | `/clear`, or the settle mod's tool | `/clear`, typed by the person |
+| Change model or effort | `/model`, `/effort` | `/model`, `/effort` |
+| Reload skills | `/reload-plugins` | `/skills reload` |
 | The repo's rules | CLAUDE.md | AGENTS.md. Read a CLAUDE.md as a file when the repo has one. |
+| Memory | The memory folder, loaded by itself | `dev/memory/MEMORY.md`, read as AGENTS.md says |
 "
+    }
+
+    pub fn of_payload(payload: &serde_json::Value) -> Cli {
+        if Cli::Agy.provider().detect_payload(payload) {
+            Cli::Agy
+        } else {
+            Cli::Claude
+        }
     }
 
     pub fn trusts(self, folder: &Path) -> Result<(), EnvError> {

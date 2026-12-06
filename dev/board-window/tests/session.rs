@@ -2919,3 +2919,157 @@ fn agy_stage_passes_add_dir_and_drops_its_guard_folder() {
         "'/x/dev/board-window/target/release/prw-dev' run screenguard"
     );
 }
+
+#[test]
+fn claude_stage_args_match_trait() {
+    let settings = Settings {
+        model: "opus".into(),
+        effort: "high".into(),
+        flows: String::new(),
+    };
+    let got = Session::claude_args("Plan it.", "sid-1", &settings, GUARD, "pr-watch-tools", MCP);
+    let expected = [
+        "-p",
+        "Plan it.",
+        "--resume",
+        "sid-1",
+        "--name",
+        "pr-watch-tools",
+        "--model",
+        "opus",
+        "--permission-mode",
+        "auto",
+        "--effort",
+        "high",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--disallowedTools",
+        NO_WAKEUPS,
+        "--settings",
+        GUARD,
+        "--strict-mcp-config",
+        "--mcp-config",
+        MCP,
+    ];
+    assert_eq!(got, words(&expected));
+    let from_trait = prw_core::cli::Cli::Claude.provider().headless_command(
+        &prw_core::cli::headless::Headless {
+            prompt: "Plan it.".into(),
+            conversation: "sid-1".into(),
+            name: "pr-watch-tools".into(),
+            model: "opus".into(),
+            effort: "high".into(),
+            include_effort: true,
+            settings: GUARD.into(),
+            add_dir: String::new(),
+            disallowed_tools: NO_WAKEUPS.into(),
+            mcp_config: MCP.into(),
+        },
+    );
+    assert_eq!(got, from_trait);
+}
+
+#[test]
+fn agy_stage_args_match_trait() {
+    let listed = AgyCatalog::fallback("a test");
+    let settings = Settings {
+        model: "gemini-4-neon".into(),
+        effort: "medium".into(),
+        flows: String::new(),
+    };
+    let got = Agy::args(
+        "Build it.",
+        "conv-9",
+        "gemini-4-neon",
+        &settings,
+        &listed,
+        &GEMINI_API,
+        "/tmp/agy-stage-9",
+    );
+    let expected = [
+        "-p",
+        "Build it.",
+        "--conversation",
+        "conv-9",
+        "--dangerously-skip-permissions",
+        "--disable-slash-commands",
+        "--output-format",
+        "stream-json",
+        "--add-dir",
+        "/tmp/agy-stage-9",
+        "--settings",
+        r#"{"modelProvider":"gemini"}"#,
+        "--model",
+        "gemini-4-neon",
+        "--effort",
+        "medium",
+    ];
+    assert_eq!(got, words(&expected));
+    let from_trait =
+        prw_core::cli::Cli::Agy
+            .provider()
+            .headless_command(&prw_core::cli::headless::Headless {
+                prompt: "Build it.".into(),
+                conversation: "conv-9".into(),
+                name: String::new(),
+                model: "gemini-4-neon".into(),
+                effort: "medium".into(),
+                include_effort: true,
+                settings: r#"{"modelProvider":"gemini"}"#.into(),
+                add_dir: "/tmp/agy-stage-9".into(),
+                disallowed_tools: String::new(),
+                mcp_config: String::new(),
+            });
+    assert_eq!(got, from_trait);
+
+    let orch = Settings {
+        model: "gemini-pro-orchestrator-neon".into(),
+        effort: "high".into(),
+        flows: String::new(),
+    };
+    let orch_args = Agy::args(
+        "Build it.",
+        "",
+        "gemini-pro-orchestrator-neon",
+        &orch,
+        &listed,
+        &GEMINI_SUB,
+        "/tmp/agy-stage-10",
+    );
+    assert!(!orch_args.contains(&"--effort".to_string()));
+    assert!(orch_args.contains(&"--add-dir".to_string()));
+    assert!(orch_args.contains(&"--settings".to_string()));
+}
+
+#[test]
+fn subscription_pick_falls_back_on_no_room_and_waits_on_full_week_when_agy_rests() {
+    let mut fallback = Fake {
+        pick: Some(Source::Subscription),
+        order: Some(sessionkit::neon_order()),
+        agy: true,
+        no_room: true,
+        ..world(&[answered(READY)])
+    };
+    let end = run(&mut fallback, "Do it.", "build");
+    assert_eq!(end.result, "READY abc1234 build");
+    assert_eq!(bins(&fallback), ["agy"]);
+
+    let mut wait_week = Fake {
+        pick: Some(Source::Subscription),
+        order: Some(sessionkit::neon_order()),
+        agy: true,
+        hold: HoldFlags {
+            resting: true,
+            ..HoldFlags::default()
+        },
+        refill: 2,
+        no_room: false,
+        week_full_looks: 2,
+        ..world(&[answered(READY)])
+    };
+    let end = run(&mut wait_week, "Do it.", "build");
+    assert_eq!(end.result, "READY abc1234 build");
+    assert_eq!(wait_week.slept.len(), 2);
+    assert_eq!(wait_week.full_waits, [true]);
+}

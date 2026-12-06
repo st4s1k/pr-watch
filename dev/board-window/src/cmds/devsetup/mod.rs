@@ -33,7 +33,7 @@ const PARTS: [(&str, &str); 15] = [
     ("board", "the dev board: node 22.18 or newer, TypeScript's tsc, one link for each skill folder of dev/skills/ and for each agent file of dev/agents/ (the dev chat's agent types), and the board's window built (board-window/, cargo)"),
     ("hooks", "the dev session's hooks in the clone's .claude/settings.local.json: the usage gate, the guard, the topic check, the session size reminder, the chat's room, the open topics, the settle mod, the open-choice check, and the runner's commands allowed"),
     ("ticketboard", "the ticket board (dev/ticketboard): its program built with cargo (crates/ticketboard) and linked as ~/.local/bin/ticketboard, ~/.claude/skills/ticketboard a link to its plugin folder, the ticket-tools marketplace pointed at dev/ticketboard, and PR Watch's tickets_dir moved to the board's own config (~/.config/ticketboard/config.json)"),
-    ("memory", "Claude's memory notes for this clone: ~/.claude/projects/<the clone's path>/memory, a link to dev/memory"),
+    ("memory", "Claude Code memory notes for this clone: linked to dev/memory"),
     ("githooks", "core.hooksPath at ~/.pr-watch-dev/state/git-hooks, for every worktree: links to dev-git-hook (pre-commit, commit-msg, pre-push, post-merge)"),
     ("rust", "Rust (rustup, the minimal profile, both Mac targets), the pinned cargo-nextest and cargo-sweep"),
     ("mirror", "where origin has a second push address on github.com (the personal copy), git config prwatch.afterRelease, so bin/release.sh copies each release there; run once when set, to catch up"),

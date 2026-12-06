@@ -1,3 +1,4 @@
+use prw_core::cli::Cli;
 use serde_json::Value;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
@@ -8,38 +9,28 @@ pub struct DevChat;
 
 impl DevChat {
     pub fn is_agy(hook: &Value) -> bool {
-        hook.get("toolCall").is_some()
-            || hook.get("conversationId").is_some()
-            || hook.get("transcriptPath").is_some()
-            || hook.get("hookEventName").is_some()
+        Cli::Agy.provider().detect_payload(hook)
     }
 
     pub fn context_output(agy: bool, claude_event: &str, text: &str) -> Value {
-        if agy {
-            serde_json::json!({ "injectSteps": [{ "systemMessage": { "systemMessage": text } }] })
-        } else {
-            serde_json::json!({ "hookSpecificOutput": { "hookEventName": claude_event, "additionalContext": text } })
-        }
+        let cli = if agy { Cli::Agy } else { Cli::Claude };
+        cli.provider().hook_context_output(claude_event, text)
     }
 
     pub fn tool_and_input(hook: &Value) -> Option<(&str, &Value)> {
-        if let Some(call) = hook.get("toolCall") {
-            Some((call.get("name")?.as_str()?, call.get("args")?))
-        } else {
-            Some((hook.get("tool_name")?.as_str()?, hook.get("tool_input")?))
-        }
+        Cli::of_payload(hook).provider().hook_tool_and_input(hook)
     }
 
     pub fn transcript_path(hook: &Value) -> Option<&str> {
-        hook["transcript_path"]
-            .as_str()
-            .or_else(|| hook["transcriptPath"].as_str())
+        Cli::ALL
+            .into_iter()
+            .find_map(|cli| cli.provider().hook_transcript_path(hook))
     }
 
     pub fn session_id(hook: &Value) -> Option<&str> {
-        hook["session_id"]
-            .as_str()
-            .or_else(|| hook["conversationId"].as_str())
+        Cli::ALL
+            .into_iter()
+            .find_map(|cli| cli.provider().guard_session_id(hook))
     }
 
     pub fn name(hook: &Value) -> Option<String> {
@@ -96,12 +87,13 @@ fn transcript_of(hook: &Value) -> Option<PathBuf> {
     if let Some(path) = DevChat::transcript_path(hook) {
         return Some(path.into());
     }
-    let home = std::env::var_os("HOME")?;
-    if let Some(id) = hook["session_id"]
-        .as_str()
+    let home = PathBuf::from(std::env::var_os("HOME")?);
+    if let Some(id) = Cli::Claude
+        .provider()
+        .guard_session_id(hook)
         .filter(|i| !i.is_empty() && !i.contains(['/', '.']))
     {
-        let projects = std::path::Path::new(&home).join(".claude/projects");
+        let projects = Cli::claude_dir()?.join("projects");
         if let Some(found) = std::fs::read_dir(projects)
             .ok()
             .into_iter()
@@ -113,12 +105,10 @@ fn transcript_of(hook: &Value) -> Option<PathBuf> {
             return Some(found);
         }
     }
-    let id = hook["conversationId"]
-        .as_str()
+    let id = Cli::Agy
+        .provider()
+        .guard_session_id(hook)
         .filter(|i| !i.is_empty() && !i.contains(['/', '.']))?;
-    let agy = std::path::Path::new(&home)
-        .join(".gemini/antigravity-cli/brain")
-        .join(id)
-        .join(".system_generated/logs/transcript_full.jsonl");
-    agy.exists().then_some(agy)
+    let brain = Cli::Agy.provider().brain_dir_in(&home)?;
+    Cli::Agy.provider().brain_log_in(&brain, id)
 }

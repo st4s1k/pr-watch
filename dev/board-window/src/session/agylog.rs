@@ -1,3 +1,4 @@
+use prw_core::cli::Cli;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -6,7 +7,7 @@ pub struct AgyLog;
 
 impl AgyLog {
     pub fn dir(home: &Path) -> PathBuf {
-        home.join(".gemini/antigravity-cli/log")
+        Cli::Agy.provider().log_dir_in(home).unwrap_or_default()
     }
 
     pub fn signed_in(dir: &Path, conversation: &str, since: SystemTime) -> Option<String> {

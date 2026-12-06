@@ -866,7 +866,7 @@ pub(crate) fn job(all: &Map<String, Value>, key: &str) -> JobSet {
         _ => (stage_model.as_str(), stage_effort.as_str()),
     };
     let got = record(all.get(key));
-    let src = if JOBS.iter().any(|(k, ..)| *k == key) && field(&got, "source").is_some() {
+    let src = if JOB_SETTINGS.iter().any(|(k, ..)| *k == key) && field(&got, "source").is_some() {
         source(&got, key).map_err(|why| why.to_string())
     } else {
         Ok(Source::Order)

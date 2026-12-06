@@ -527,3 +527,42 @@ fn an_antigravity_session_whose_process_is_gone_is_read_once_and_ended() {
     });
     assert!(h.query_by_label("build session").is_some());
 }
+
+#[test]
+fn steps_parses_both_claude_and_agy_entries_through_session_log() {
+    let entries = [
+        json!({
+            "type": "assistant",
+            "timestamp": "2026-11-05T10:00:00Z",
+            "message": {
+                "content": [
+                    {"type": "thinking", "thinking": "pondering"},
+                    {"type": "text", "text": "checking now"},
+                    {"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "echo hi", "description": "say hi"}}
+                ]
+            }
+        }),
+        json!({
+            "type": "user",
+            "timestamp": "2026-11-05T10:00:01Z",
+            "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "content": "hi", "is_error": false}]}
+        }),
+        json!({
+            "type": "PLANNER_RESPONSE",
+            "step_index": 1,
+            "created_at": "2026-11-05T10:00:02Z",
+            "content": "running command",
+            "tool_calls": [
+                {"name": "run_command", "args": {"CommandLine": "cargo check"}},
+                {"name": "edit_file", "args": {"Path": "src/lib.rs", "Target": "old", "Replacement": "new"}}
+            ]
+        }),
+    ];
+    let h = showing(View::from_entries("SESSIONS", "build", &entries));
+    assert!(h.query_by_label("pondering").is_some());
+    assert!(h.query_by_label("checking now").is_some());
+    assert!(h.query_by_label("say hi").is_some());
+    assert!(h.query_by_label("running command").is_some());
+    assert!(h.query_by_label("cargo check").is_some());
+    assert!(h.query_by_label("src/lib.rs").is_some());
+}

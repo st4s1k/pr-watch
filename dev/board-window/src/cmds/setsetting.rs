@@ -4,7 +4,7 @@ use crate::error::Error;
 use crate::reader::agy;
 use crate::reader::settings::{
     by_size, by_size_defaults, cell_model, job, lane, model_ok, review_model, sizes_json, LaneSet,
-    RunsWhere, Source, Stage, JOBS, JOB_EFFORTS, JOB_SETTINGS, LANES, SIZE_EFFORTS,
+    RunsWhere, Source, Stage, JOB_EFFORTS, JOB_SETTINGS, LANES, SIZE_EFFORTS,
 };
 use crate::reader::sources::Step;
 use crate::session::agy::Agy;
@@ -29,7 +29,7 @@ const MAX_DAYS: i64 = 365;
 pub const USAGE: &str = "usage: set-setting <runner|bugs|testfix|tools|refactor> \
 <plan.model|plan.effort|build.model|build.effort|workflows|source|runs_on> [value] | \
 <runner|bugs|testfix|tools|refactor> workers <1 or more> | \
-<groom|dig|docsweep|docsfull|doctor|triage|finder> <model|effort|source> <value> | \
+<groom|dig|docsweep|docsfull|doctor|triage|finder|retry|queue-add> <model|effort|source> <value> | \
 <groom|dig|docsweep|docsfull|doctor|triage|finder|retry|queue-add> <source word> <model|effort> <value> | \
 keep-logs-days <7 to 365> | \
 by-size <api|antigravity-claude-subscription|antigravity-gemini-subscription|subscription|antigravity-claude-api|antigravity-gemini-api> \
@@ -292,7 +292,7 @@ impl SetSetting {
         part: &str,
         value: &str,
     ) -> Result<Option<(String, String, String)>, Error> {
-        if !JOBS.iter().any(|(k, ..)| *k == key) {
+        if !JOB_SETTINGS.iter().any(|(k, ..)| *k == key) {
             return Err(Self::wrong());
         }
         let ok = match part {

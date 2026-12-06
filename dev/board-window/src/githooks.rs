@@ -17,11 +17,9 @@ const HOOKS: [&str; 4] = ["commit-msg", "pre-commit", "pre-push", "post-merge"];
 const PROGRAM: &str = "board-window/target/release/dev-git-hook";
 
 fn is_attribution(line: &str) -> bool {
-    let low = line.to_lowercase();
-    low.starts_with("co-authored-by:")
-        || low.starts_with("claude-session:")
-        || low.contains("generated with claude code")
-        || low.contains("generated with [claude code")
+    prw_core::cli::Cli::ALL
+        .iter()
+        .any(|cli| cli.provider().is_attribution_line(line))
 }
 
 pub struct GitHooks;

@@ -1,5 +1,6 @@
 use crate::cmds::devhome::DevHome;
 use crate::program::PROGRAM;
+use prw_core::cli::Cli;
 use std::path::Path;
 
 pub const WORKFLOWS_NOTE: &str = "WORKFLOWS ON, overrides step 4's \"No Workflow tool\" for the review only (the \
@@ -48,17 +49,15 @@ impl Texts {
     }
 
     pub fn guard_settings(tools: &str) -> String {
-        let command = serde_json::to_string(&Self::guard_command(tools)).unwrap_or_default();
-        format!(
-            r#"{{"hooks":{{"PreToolUse":[{{"matcher":"Bash|Monitor","hooks":[{{"type":"command","command":{command}}}]}}]}}}}"#
-        )
+        Cli::Claude
+            .provider()
+            .guard_hook_settings(&Self::guard_command(tools))
     }
 
     pub fn agy_guard_hooks(tools: &str) -> String {
-        let command = serde_json::to_string(&Self::guard_command(tools)).unwrap_or_default();
-        format!(
-            r#"{{"prw":{{"PreToolUse":[{{"matcher":"*","hooks":[{{"type":"command","command":{command}}}]}}]}}}}"#
-        )
+        Cli::Agy
+            .provider()
+            .guard_hook_settings(&Self::guard_command(tools))
     }
 
     pub fn fill(text: &str, tools: &Path, state_dir: &Path, work: &Path, repo: &Path) -> String {

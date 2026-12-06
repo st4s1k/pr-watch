@@ -48,6 +48,8 @@ use config::SessionConfig;
 use ends::Ends;
 use goeson::GoesOn;
 use limitwait::LimitWait;
+use prw_core::cli::headless::Headless;
+use prw_core::cli::Cli;
 use quota::PoolQuota;
 use rampeak::RamPeak;
 use serde_json::Value;
@@ -74,6 +76,7 @@ pub struct Session<'a> {
 struct Walk {
     late: bool,
     urgent: bool,
+    job_waits: bool,
 }
 
 struct QuotaPick {
@@ -201,9 +204,11 @@ impl<'a> Session<'a> {
             }
         }
         let steps = Chain::of(&src, pick, masters, &base_set, label);
+        let job_waits = label != "doctor" && JOBS.iter().any(|(key, ..)| *key == label);
         let mut walk = Walk {
             late: Chain::credit_after_subscription(&src, pick, masters, &base_set, label),
             urgent: false,
+            job_waits,
         };
         if steps.is_empty() {
             self.state
@@ -222,7 +227,6 @@ impl<'a> Session<'a> {
             checked: false,
             rested: vec![false; steps.len()],
         };
-        let job_waits = label != "doctor" && JOBS.iter().any(|(key, ..)| *key == label);
         let mut step;
         let mut step_s;
         let mut agy_model;
@@ -249,22 +253,6 @@ impl<'a> Session<'a> {
                 self.state.say(&format!("  {label} session: {why}"));
                 return End::stopped(answer);
             }
-            if job_waits && self.sources.week_full() {
-                if opts.no_source_wait {
-                    self.state.say(&format!(
-                        "  {label} session: the Claude week is at 100 %: no source wait"
-                    ));
-                    return End::waits_for_source();
-                }
-                if !told {
-                    self.state.say(&format!(
-                        "  {label} session: the Claude week is at 100 %: it waits for the reset"
-                    ));
-                    told = true;
-                }
-                self.clock.sleep(ROOM_LOOK);
-                continue;
-            }
             walk.urgent = self.config.urgent(&opts.item);
             let mut sub_passed = false;
             while at < steps.len() {
@@ -279,20 +267,37 @@ impl<'a> Session<'a> {
                     .say("  the Claude week is full: the session goes on to the API credit");
             }
             if at >= steps.len() && self.no_source_yet(&steps, walk) {
+                let job_week_only = walk.job_waits
+                    && self.sources.week_full()
+                    && !steps
+                        .iter()
+                        .any(|s| *s != Step::Subscription && self.sources.ready(s));
                 if !held.is_empty() || opts.no_source_wait {
-                    let why = if held.is_empty() {
-                        "the caller does not wait"
+                    if job_week_only && held.is_empty() {
+                        self.state.say(&format!(
+                            "  {label} session: the Claude week is at 100 %: no source wait"
+                        ));
                     } else {
-                        "the lock's holder waits for one"
-                    };
-                    self.state
-                        .say(&format!("  {label} session: no source has room, {why}"));
+                        let why = if held.is_empty() {
+                            "the caller does not wait"
+                        } else {
+                            "the lock's holder waits for one"
+                        };
+                        self.state
+                            .say(&format!("  {label} session: no source has room, {why}"));
+                    }
                     return End::waits_for_source();
                 }
                 if !told {
-                    let back = self.refill(&steps);
-                    let full = self.sources.week_full();
-                    self.sources.waits_for_room(label, back, full);
+                    if job_week_only {
+                        self.state.say(&format!(
+                            "  {label} session: the Claude week is at 100 %: it waits for the reset"
+                        ));
+                    } else {
+                        let back = self.refill(&steps);
+                        let full = self.sources.week_full();
+                        self.sources.waits_for_room(label, back, full);
+                    }
                     told = true;
                 }
                 self.clock.sleep(ROOM_LOOK);
@@ -397,7 +402,11 @@ impl<'a> Session<'a> {
                         &Self::name(&lane, label),
                         &mcp,
                     ),
-                    if step == Step::Api { "api" } else { "claude" },
+                    if step == Step::Api {
+                        "api"
+                    } else {
+                        Cli::Claude.word()
+                    },
                 );
             }
             let signed_in = Agy::on_key(&step) && self.sessions.agy_signed_in(&answer);
@@ -729,39 +738,18 @@ impl<'a> Session<'a> {
         name: &str,
         mcp: &str,
     ) -> Vec<String> {
-        let pair = |flag: &str, value: &str| {
-            if value.is_empty() {
-                vec![]
-            } else {
-                vec![flag.to_string(), value.to_string()]
-            }
-        };
-        let words = |list: &[&str]| {
-            list.iter()
-                .map(std::string::ToString::to_string)
-                .collect::<Vec<_>>()
-        };
-        [
-            words(&["-p", prompt]),
-            pair("--resume", sid),
-            pair("--name", name),
-            pair("--model", &s.model),
-            words(&["--permission-mode", "auto"]),
-            pair("--effort", &s.effort),
-            words(&[
-                "--output-format",
-                "stream-json",
-                "--verbose",
-                "--disallowedTools",
-                NO_WAKEUPS,
-                "--settings",
-                guard,
-                "--strict-mcp-config",
-                "--mcp-config",
-                mcp,
-            ]),
-        ]
-        .concat()
+        Cli::Claude.provider().headless_command(&Headless {
+            prompt: prompt.to_string(),
+            conversation: sid.to_string(),
+            name: name.to_string(),
+            model: s.model.clone(),
+            effort: s.effort.clone(),
+            include_effort: true,
+            settings: guard.to_string(),
+            disallowed_tools: NO_WAKEUPS.to_string(),
+            mcp_config: mcp.to_string(),
+            ..Headless::default()
+        })
     }
 
     pub fn mcp_without(servers: Option<&Value>) -> String {
@@ -819,11 +807,18 @@ impl<'a> Session<'a> {
         true
     }
 
+    fn has_fallback(steps: &[Step]) -> bool {
+        steps.iter().any(|step| *step != Step::Subscription)
+    }
+
+    fn skip_subscription_for_week(&self, steps: &[Step], walk: Walk) -> bool {
+        self.sources.week_full() && (walk.job_waits || Self::has_fallback(steps))
+    }
+
     fn can_take(&self, steps: &[Step], step: Step, walk: Walk) -> bool {
         match step {
             Step::Subscription => {
-                !self.held_for_room(steps, walk)
-                    && (!steps.contains(&Step::Api) || !self.sources.week_full())
+                !self.held_for_room(steps, walk) && !self.skip_subscription_for_week(steps, walk)
             }
             Step::Api
                 if walk.late && self.held_for_room(steps, walk) && !self.sources.week_full() =>
@@ -835,13 +830,11 @@ impl<'a> Session<'a> {
     }
 
     fn held_for_room(&self, steps: &[Step], walk: Walk) -> bool {
-        !walk.urgent
-            && steps.iter().any(|step| *step != Step::Subscription)
-            && self.sources.no_room()
+        !walk.urgent && Self::has_fallback(steps) && self.sources.no_room()
     }
 
     fn no_source_yet(&self, steps: &[Step], walk: Walk) -> bool {
-        self.held_for_room(steps, walk) || (steps.contains(&Step::Api) && self.sources.week_full())
+        self.held_for_room(steps, walk) || self.skip_subscription_for_week(steps, walk)
     }
 
     fn refill(&self, steps: &[Step]) -> Option<i64> {

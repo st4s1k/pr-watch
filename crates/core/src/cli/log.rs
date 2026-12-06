@@ -72,6 +72,20 @@ impl SessionLog {
         cli.provider().parse_log(text)
     }
 
+    pub fn parse_any(text: &str) -> Vec<LogEntry> {
+        let is_agy = text
+            .lines()
+            .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+            .any(|row| {
+                matches!(
+                    row["type"].as_str(),
+                    Some("USER_INPUT" | "PLANNER_RESPONSE" | "GENERIC")
+                )
+            });
+        let cli = if is_agy { Cli::Agy } else { Cli::Claude };
+        Self::parse(cli, text)
+    }
+
     fn read_tail(path: &Path, limit: u64) -> Option<String> {
         let mut file = fs::File::open(path).ok()?;
         let end = file.metadata().ok()?.len();

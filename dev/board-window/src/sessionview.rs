@@ -398,7 +398,7 @@ fn grip(ui: &mut Ui) -> f32 {
 }
 
 fn row(ui: &mut Ui, i: usize, step: &Step, open: bool, time: bool) -> bool {
-    let words = matches!(step.word.as_str(), "claude" | "think" | "prompt");
+    let words = matches!(step.word.as_str(), "reply" | "think" | "prompt");
     let mono = !words;
     let more = step.whole != step.head || step.lines.len() > SHOWN;
     let mut pressed = false;
@@ -421,7 +421,7 @@ fn row(ui: &mut Ui, i: usize, step: &Step, open: bool, time: bool) -> bool {
                 );
             }
         });
-        let loud = matches!(step.word.as_str(), "claude" | "prompt");
+        let loud = matches!(step.word.as_str(), "reply" | "prompt");
         let head = RichText::new(&step.head).color(if loud { TEXT } else { TEXT2 });
         if words {
             ui.add(Label::new(head).wrap().selectable(true));

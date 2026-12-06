@@ -4,6 +4,7 @@ use super::transcripts::project_folder;
 use super::Kept;
 use crate::cmds::devhome::DevHome;
 use jiff::Timestamp;
+use prw_core::cli::{log::SessionLog, logwho::LogWho, Cli};
 use serde_json::Value;
 use std::collections::HashSet;
 use std::fs::{self, File};
@@ -34,38 +35,11 @@ impl Claudes<'_> {
     }
 
     fn runs_claude(command: &str) -> bool {
-        command.match_indices("claude").any(|(i, word)| {
+        command.match_indices(Cli::Claude.word()).any(|(i, word)| {
             let (before, after) = (&command[..i], &command[i + word.len()..]);
             (before.is_empty() || before.ends_with('/'))
                 && (after.is_empty() || after.starts_with(' '))
         })
-    }
-
-    fn typed(entry: &Value) -> String {
-        if entry["type"] != "user" || entry["isMeta"] == true {
-            return String::new();
-        }
-        let text = match &entry["message"]["content"] {
-            Value::String(s) => s.clone(),
-            Value::Array(parts) => parts
-                .iter()
-                .map(|c| {
-                    if c["type"] == "text" {
-                        c["text"].as_str().unwrap_or("")
-                    } else {
-                        ""
-                    }
-                })
-                .collect::<Vec<_>>()
-                .join(" "),
-            _ => String::new(),
-        };
-        let words = text.split_whitespace().collect::<Vec<_>>().join(" ");
-        if words.starts_with('<') || words.starts_with("Caveat:") {
-            String::new()
-        } else {
-            words
-        }
     }
 
     fn first_ask(&self, cwd: &str, sid: &str) -> String {
@@ -86,11 +60,11 @@ impl Claudes<'_> {
             return String::new();
         }
         let text = String::from_utf8_lossy(&head);
-        let words = text
-            .lines()
-            .filter_map(|l| serde_json::from_str::<Value>(l).ok())
-            .map(|e| Self::typed(&e))
-            .find(|w| !w.is_empty());
+        let words = SessionLog::parse(Cli::Claude, &text)
+            .into_iter()
+            .filter(|e| e.who == LogWho::User && !e.meta)
+            .map(|e| e.text.split_whitespace().collect::<Vec<_>>().join(" "))
+            .find(|w| !w.is_empty() && !w.starts_with('<') && !w.starts_with("Caveat:"));
         match words {
             Some(w) if w.chars().count() > MOST => format!(
                 "{}…",

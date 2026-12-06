@@ -1,5 +1,6 @@
 use super::World;
-use crate::reader::transcripts::units;
+use crate::reader::transcripts::{agy_token_units, token_units};
+use prw_core::cli::{log::SessionLog, logwho::LogWho, Cli};
 use serde_json::{json, Map, Value};
 use std::collections::HashSet;
 use std::fs;
@@ -36,26 +37,17 @@ impl<'a> Logs<'a> {
     pub fn replies(text: &str) -> Vec<Reply> {
         let mut seen = HashSet::new();
         let mut out = Vec::new();
-        for line in text.lines().filter(|l| l.contains("\"usage\"")) {
-            let Ok(row) = serde_json::from_str::<Value>(line) else {
-                continue;
-            };
-            let (message, usage) = (&row["message"], &row["message"]["usage"]);
-            let Some(at) = row["timestamp"].as_str().filter(|t| !t.is_empty()) else {
-                continue;
-            };
-            if !message.is_object()
-                || !usage.is_object()
-                || !seen.insert((message["id"].to_string(), row["requestId"].to_string()))
-            {
+        for entry in SessionLog::parse(Cli::Claude, text) {
+            if entry.at_raw.is_empty() {
                 continue;
             }
-            let output = usage.get("output_tokens").cloned().unwrap_or(json!(0));
-            out.push((
-                at.to_string(),
-                units(usage, message["model"].as_str().unwrap_or("")),
-                output,
-            ));
+            let Some(t) = entry.tokens else {
+                continue;
+            };
+            if !seen.insert(t.message_key.clone()) {
+                continue;
+            }
+            out.push((entry.at_raw, token_units(&t), json!(t.output)));
         }
         out
     }
@@ -63,25 +55,17 @@ impl<'a> Logs<'a> {
     pub fn agy_replies(text: &str) -> Vec<Reply> {
         let mut seen = HashSet::new();
         let mut out = Vec::new();
-        for line in text.lines().filter(|l| l.contains("PLANNER_RESPONSE")) {
-            let Ok(row) = serde_json::from_str::<Value>(line) else {
+        for entry in SessionLog::parse(Cli::Agy, text) {
+            if entry.who != LogWho::Model {
+                continue;
+            }
+            let Some(t) = entry.tokens else {
                 continue;
             };
-            if row["type"].as_str() != Some("PLANNER_RESPONSE") {
+            if !t.message_key.is_empty() && !seen.insert(t.message_key.clone()) {
                 continue;
             }
-            let at = row["created_at"].as_str().unwrap_or("");
-            if !row["step_index"].is_null()
-                && !seen.insert((row["step_index"].to_string(), at.to_string()))
-            {
-                continue;
-            }
-            let output = row.get("output_tokens").cloned().unwrap_or(json!(0));
-            out.push((
-                at.to_string(),
-                crate::reader::transcripts::agy_units(&row),
-                output,
-            ));
+            out.push((entry.at_raw, agy_token_units(&t), json!(t.output)));
         }
         out
     }

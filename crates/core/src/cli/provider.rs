@@ -8,10 +8,12 @@ use crate::turn::Turn;
 use crate::TurnError;
 
 use super::guardverdict::GuardVerdict;
+use super::headless::Headless;
 use super::launch::Launch;
 use super::logentry::LogEntry;
 use super::models::Models;
 use super::providererror::ProviderError;
+use super::stream::StreamEvent;
 use super::tools::Tools;
 use super::usagegroup::UsageGroup;
 use super::Cli;
@@ -67,4 +69,20 @@ pub trait Provider: Sync {
     fn is_own_tool_output(&self, resolved: &Path, session: Option<&str>) -> bool;
     fn is_own_scratchpad(&self, resolved: &Path, session: Option<&str>) -> bool;
     fn memory_folder(&self, start: &Path) -> Option<PathBuf>;
+    fn headless_command(&self, headless: &Headless) -> Vec<String>;
+    fn guard_hook_settings(&self, command: &str) -> String;
+    fn parse_stream_line(&self, line: &str, parent: &str) -> Option<StreamEvent>;
+    fn detect_payload(&self, payload: &Value) -> bool;
+    fn hook_transcript_path<'a>(&self, payload: &'a Value) -> Option<&'a str>;
+    fn hook_context_output(&self, event: &str, text: &str) -> Value;
+    fn hook_tool_and_input<'a>(&self, payload: &'a Value) -> Option<(&'a str, &'a Value)>;
+    fn login_probe_args(&self) -> Vec<String>;
+    fn cloud_command(&self, program: &Path, task: &str) -> Option<Vec<String>>;
+    fn interactive_command(&self, prompt: &str) -> Vec<String>;
+    fn is_attribution_line(&self, line: &str) -> bool;
+    fn brain_log_in(&self, brain: &Path, id: &str) -> Option<PathBuf>;
+    fn brain_dir_in(&self, home: &Path) -> Option<PathBuf>;
+    fn log_dir_in(&self, home: &Path) -> Option<PathBuf>;
+    fn settings_file_in(&self, home: &Path) -> Option<PathBuf>;
+    fn unset_env(&self) -> &'static [&'static str];
 }

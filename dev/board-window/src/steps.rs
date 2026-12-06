@@ -1,3 +1,7 @@
+use prw_core::cli::log::SessionLog;
+use prw_core::cli::logcall::LogCall;
+use prw_core::cli::logentry::LogEntry;
+use prw_core::cli::logwho::LogWho;
 use regex::Regex;
 use serde_json::Value;
 use std::sync::LazyLock;
@@ -29,36 +33,11 @@ fn text(v: &Value) -> String {
     }
 }
 
-fn given(v: &Value) -> bool {
-    match v {
-        Value::Null | Value::Bool(false) => false,
-        Value::String(s) => !s.is_empty(),
-        Value::Number(n) => n.as_f64().is_some_and(|f| f != 0.0),
-        _ => true,
-    }
-}
-
-fn clock(entry: &Value) -> String {
-    entry["timestamp"]
-        .as_str()
-        .and_then(|t| t.parse::<jiff::Timestamp>().ok())
+fn clock(at_raw: &str) -> String {
+    at_raw
+        .parse::<jiff::Timestamp>()
+        .ok()
         .map_or(String::new(), crate::progress::lines::Lines::hm)
-}
-
-fn word(name: &str) -> String {
-    let own = match name {
-        "Read" => "read",
-        "Edit" | "MultiEdit" => "edit",
-        "Write" => "write",
-        "Bash" => "run",
-        "Grep" => "search",
-        "Glob" => "find",
-        "Agent" | "Task" => "agent",
-        "TodoWrite" => "plan",
-        "WebFetch" => "fetch",
-        _ => return name.to_lowercase().chars().take(7).collect(),
-    };
-    own.to_string()
 }
 
 static CD: LazyLock<&'static Regex> = LazyLock::new(|| lazy_regex::regex!(r"^cd +\S+ *&& *"));
@@ -67,14 +46,14 @@ fn rows(said: &str) -> Vec<&str> {
     said.trim_end_matches('\n').split('\n').collect()
 }
 
-fn of_words(entry: &Value, word: &str, said: &str) -> Step {
+fn of_words(at_raw: &str, word: &str, said: &str) -> Step {
     let all = rows(said);
     let lines = all[1..]
         .iter()
         .map(|r| (Tone::Plain, r.to_string()))
         .collect();
     Step {
-        at: clock(entry),
+        at: clock(at_raw),
         word: word.into(),
         head: all[0].into(),
         whole: all[0].into(),
@@ -83,124 +62,99 @@ fn of_words(entry: &Value, word: &str, said: &str) -> Step {
     }
 }
 
-fn tool(entry: &Value, id: &str, name: &str, args: &Value) -> Step {
+fn tool(at_raw: &str, call: &LogCall) -> Step {
     let mut step = Step {
-        id: id.into(),
-        at: clock(entry),
-        word: word(name),
+        id: call.id.clone(),
+        at: clock(at_raw),
+        word: call.kind(),
         ..Step::default()
     };
-    if name == "Bash" {
-        let command = text(&args["command"]);
+    if let Some(command) = call.shell_command() {
         let first = command.trim().lines().next().unwrap_or("");
-        step.head = if given(&args["description"]) {
-            text(&args["description"])
-        } else {
-            CD.replace(first, "").into_owned()
-        };
-        step.whole = command;
+        step.head = call
+            .shell_description()
+            .map_or_else(|| CD.replace(first, "").into_owned(), str::to_string);
+        step.whole = command.to_string();
         return step;
     }
-    if ["Read", "Write", "Edit", "MultiEdit", "NotebookEdit"].contains(&name) {
-        let path = if args.get("file_path").is_some() {
-            &args["file_path"]
-        } else {
-            &args["notebook_path"]
-        };
-        step.head = text(path);
-        if name == "Edit" {
+    if call.is_file_tool() {
+        step.head = call.file_path().map_or_else(String::new, text);
+        if call.is_edit_diff() {
             for (tone, sign, said) in [
-                (Tone::Minus, "- ", text(&args["old_string"])),
-                (Tone::Plus, "+ ", text(&args["new_string"])),
+                (
+                    Tone::Minus,
+                    "- ",
+                    call.old_text().map_or_else(String::new, text),
+                ),
+                (
+                    Tone::Plus,
+                    "+ ",
+                    call.new_text().map_or_else(String::new, text),
+                ),
             ] {
                 step.lines
                     .extend(said.split('\n').map(|r| (tone, format!("{sign}{r}"))));
             }
         }
-        if name == "Write" {
-            step.head = format!(
-                "{} ({} lines)",
-                step.head,
-                text(&args["content"]).split('\n').count()
-            );
+        if call.is_write() {
+            let count = call
+                .write_content()
+                .map_or_else(String::new, text)
+                .split('\n')
+                .count();
+            step.head = format!("{} ({count} lines)", step.head);
         }
         step.whole = step.head.clone();
         return step;
     }
-    let what = ["pattern", "description", "url", "query"]
-        .iter()
-        .map(|k| &args[*k])
-        .find(|v| given(v));
-    step.whole = if args.is_object() {
-        args.to_string()
+    step.whole = if call.input.is_object() {
+        call.input.to_string()
     } else {
         "{}".to_string()
     };
-    step.head = what.map_or_else(|| step.whole.chars().take(200).collect(), text);
+    step.head = call
+        .summary_value()
+        .map_or_else(|| step.whole.chars().take(200).collect(), text);
     step
 }
 
-fn result(content: &Value) -> Vec<String> {
-    let said = match content {
-        Value::String(s) => s.clone(),
-        Value::Array(parts) => parts
-            .iter()
-            .filter(|c| c["type"] == "text")
-            .map(|c| text(&c["text"]))
-            .collect::<Vec<_>>()
-            .join("\n"),
-        _ => String::new(),
-    };
-    if said.trim().is_empty() {
-        vec![]
-    } else {
-        rows(&said)
-            .iter()
-            .map(std::string::ToString::to_string)
-            .collect()
+pub fn add_entry(steps: &mut Vec<Step>, entry: &LogEntry) {
+    let at_raw = &entry.at_raw;
+    for thought in &entry.thoughts {
+        if !thought.trim().is_empty() {
+            steps.push(of_words(at_raw, "think", thought));
+        }
+    }
+    if !entry.text.trim().is_empty() {
+        match entry.who {
+            LogWho::User => steps.push(of_words(at_raw, "prompt", &entry.text)),
+            LogWho::Model => steps.push(of_words(at_raw, "reply", &entry.text)),
+            LogWho::Result | LogWho::Other => {}
+        }
+    }
+    for call in &entry.calls {
+        steps.push(tool(at_raw, call));
+    }
+    for res in &entry.results {
+        if let Some(step) = steps
+            .iter_mut()
+            .rev()
+            .find(|s| !s.id.is_empty() && s.id == res.call_id)
+        {
+            if !res.text.trim().is_empty() {
+                step.lines.extend(
+                    rows(&res.text)
+                        .into_iter()
+                        .map(|r| (Tone::Plain, r.to_string())),
+                );
+            }
+            step.error = res.error;
+        }
     }
 }
 
 pub fn add(steps: &mut Vec<Step>, entry: &Value) {
-    let content = &entry["message"]["content"];
-    let user = entry["type"].as_str() == Some("user");
-    if let (true, Some(prompt)) = (user, content.as_str()) {
-        steps.push(of_words(entry, "prompt", prompt));
-        return;
-    }
-    for part in content.as_array().into_iter().flatten() {
-        let (words, thought) = (text(&part["text"]), text(&part["thinking"]));
-        match part["type"].as_str() {
-            Some("text") if !words.trim().is_empty() => steps.push(of_words(
-                entry,
-                if user { "prompt" } else { "claude" },
-                &words,
-            )),
-            Some("thinking") if !thought.trim().is_empty() => {
-                steps.push(of_words(entry, "think", &thought));
-            }
-            Some("tool_use") => steps.push(tool(
-                entry,
-                &text(&part["id"]),
-                &text(&part["name"]),
-                &part["input"],
-            )),
-            Some("tool_result") => {
-                let id = text(&part["tool_use_id"]);
-                if let Some(step) = steps
-                    .iter_mut()
-                    .rev()
-                    .find(|s| !s.id.is_empty() && s.id == id)
-                {
-                    step.lines.extend(
-                        result(&part["content"])
-                            .into_iter()
-                            .map(|r| (Tone::Plain, r)),
-                    );
-                    step.error = given(&part["is_error"]);
-                }
-            }
-            _ => {}
-        }
+    for parsed in SessionLog::parse_any(&entry.to_string()) {
+        add_entry(steps, &parsed);
     }
 }

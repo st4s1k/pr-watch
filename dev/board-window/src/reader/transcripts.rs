@@ -1,5 +1,7 @@
 use crate::Error;
 use jiff::Timestamp;
+use num_traits::ToPrimitive;
+use prw_core::cli::{log::SessionLog, logtokens::LogTokens, logwho::LogWho, Cli};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashSet};
@@ -99,68 +101,50 @@ fn key(log: &Path) -> String {
     log.to_string_lossy().into_owned()
 }
 
-pub fn units(usage: &Value, model: &str) -> f64 {
-    let n = |v: &Value| v.as_f64().unwrap_or(0.0);
-    let written_1h = n(&usage["cache_creation"]["ephemeral_1h_input_tokens"]);
-    let written_5m = n(&usage["cache_creation_input_tokens"]) - written_1h;
-    let raw = n(&usage["input_tokens"])
+pub fn token_units(tokens: &LogTokens) -> f64 {
+    let f = |n: u64| n.to_f64().unwrap_or_default();
+    let written_1h = f(tokens.cache_creation_1h);
+    let written_5m = f(tokens
+        .cache_creation
+        .saturating_sub(tokens.cache_creation_1h));
+    let raw = f(tokens.input)
         + 1.25 * written_5m
         + 2.0 * written_1h
-        + 0.1 * n(&usage["cache_read_input_tokens"])
-        + 5.0 * n(&usage["output_tokens"]);
+        + 0.1 * f(tokens.cache_read)
+        + 5.0 * f(tokens.output);
     raw * MODEL
         .iter()
-        .find(|(name, _)| model.contains(name))
+        .find(|(name, _)| tokens.model.contains(name))
         .map_or(1.0, |(_, weight)| *weight)
 }
 
-pub fn agy_units(row: &Value) -> f64 {
-    let n = |k: &str| row[k].as_f64().unwrap_or(0.0);
-    (n("input_tokens") + n("cache_read_tokens") + n("output_tokens")) * AGY_WEIGHT
+pub fn agy_token_units(tokens: &LogTokens) -> f64 {
+    (tokens.input + tokens.cache_read + tokens.output)
+        .to_f64()
+        .unwrap_or_default()
+        * AGY_WEIGHT
 }
 
 pub fn agy_log_of(brain: &Path, sid: &str) -> Option<PathBuf> {
-    if sid.is_empty() {
-        return None;
-    }
-    let path = brain
-        .join(sid)
-        .join(".system_generated/logs/transcript_full.jsonl");
-    path.is_file().then_some(path)
-}
-
-fn shown(v: &Value) -> String {
-    match v {
-        Value::Null => "undefined".into(),
-        Value::String(s) => s.clone(),
-        other => other.to_string(),
-    }
+    Cli::Agy.provider().brain_log_in(brain, sid)
 }
 
 pub fn add_lines(text: &str, place: &mut Place, since: Option<Timestamp>) {
     let mut seen: HashSet<String> = place.keys.iter().cloned().collect();
-    for line in text.lines().filter(|l| l.contains("\"usage\"")) {
-        let Ok(row) = serde_json::from_str::<Value>(line) else {
+    for entry in SessionLog::parse(Cli::Claude, text) {
+        if entry.at_raw.is_empty() {
+            continue;
+        }
+        let Some(t) = entry.tokens else {
             continue;
         };
-        let usage = &row["message"]["usage"];
-        if !usage.is_object() || row["timestamp"].as_str().is_none_or(str::is_empty) {
+        if !seen.insert(t.message_key.clone()) {
             continue;
         }
-        let key = format!(
-            "{} {}",
-            shown(&row["message"]["id"]),
-            shown(&row["requestId"])
-        );
-        if !seen.insert(key.clone()) {
-            continue;
-        }
-        place.keys.push(key);
-        let used = units(usage, row["message"]["model"].as_str().unwrap_or(""));
+        place.keys.push(t.message_key.clone());
+        let used = token_units(&t);
         place.units += used;
-        let at = row["timestamp"]
-            .as_str()
-            .and_then(|t| t.parse::<Timestamp>().ok());
+        let at = entry.at_raw.parse::<Timestamp>().ok();
         if since.is_some_and(|from| at.is_some_and(|at| at >= from)) {
             place.week += used;
         }
@@ -171,29 +155,22 @@ pub fn add_lines(text: &str, place: &mut Place, since: Option<Timestamp>) {
 
 pub fn add_agy_lines(text: &str, place: &mut Place, since: Option<Timestamp>) {
     let mut seen: HashSet<String> = place.keys.iter().cloned().collect();
-    for line in text.lines().filter(|l| l.contains("PLANNER_RESPONSE")) {
-        let Ok(row) = serde_json::from_str::<Value>(line) else {
+    for entry in SessionLog::parse(Cli::Agy, text) {
+        if entry.who != LogWho::Model {
+            continue;
+        }
+        let Some(t) = entry.tokens else {
             continue;
         };
-        if row["type"].as_str() != Some("PLANNER_RESPONSE") {
-            continue;
-        }
-        if !row["step_index"].is_null() {
-            let key = format!(
-                "{} {}",
-                shown(&row["step_index"]),
-                shown(&row["created_at"])
-            );
-            if !seen.insert(key.clone()) {
+        if !t.message_key.is_empty() {
+            if !seen.insert(t.message_key.clone()) {
                 continue;
             }
-            place.keys.push(key);
+            place.keys.push(t.message_key.clone());
         }
-        let used = agy_units(&row);
+        let used = agy_token_units(&t);
         place.units += used;
-        let at = row["created_at"]
-            .as_str()
-            .and_then(|t| t.parse::<Timestamp>().ok());
+        let at = entry.at_raw.parse::<Timestamp>().ok();
         if since.is_some_and(|from| at.is_some_and(|at| at >= from)) {
             place.week += used;
         }

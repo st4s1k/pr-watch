@@ -1,11 +1,13 @@
-use super::livestream::{AGY_RUN, AGY_SCHEDULE};
 use crate::nowindow::NoWindow;
 use fancy_regex::{Regex, RegexBuilder};
-use serde_json::{json, Value};
+use prw_core::cli::call::Call;
+use prw_core::cli::guardverdict::GuardVerdict;
+use prw_core::cli::tools::Tools;
+use prw_core::cli::Cli;
+use serde_json::Value;
 use std::io::Read;
 use std::sync::LazyLock;
 
-const TOOLS: [&str; 2] = ["Bash", "Monitor"];
 const PLACE: &str = r"(?:^|[;&|(){}`\n!]|\$\()";
 const LEAD: &str = r"(?:\s*(?:then|do|else|if|while|until|time|nohup|sudo|command|exec|env|xargs|\w+=\S*|-\S+|\d+)(?=\s))*";
 
@@ -116,82 +118,72 @@ impl ScreenGuard {
     }
 
     pub fn guard(hook: &Value) -> String {
-        let Some(hook) = hook.as_object() else {
-            return String::new();
-        };
-        let empty = Value::Object(serde_json::Map::new());
-        let input = hook.get("tool_input").unwrap_or(&empty);
-        let Some(input) = input.as_object() else {
-            return String::new();
-        };
-        let tool = hook.get("tool_name").map_or(Some("Bash"), Value::as_str);
-        match (input.get("command").and_then(Value::as_str), tool) {
-            (Some(command), Some(tool)) if !command.is_empty() && TOOLS.contains(&tool) => {
-                Self::refusal(command)
+        Self::guard_for(Cli::Claude, hook)
+    }
+
+    pub fn is_agy_payload(hook: &Value) -> bool {
+        Cli::Agy.provider().detect_payload(hook)
+    }
+
+    pub fn guard_agy(hook: &Value) -> String {
+        Self::guard_for(Cli::Agy, hook)
+    }
+
+    pub fn guard_for(cli: Cli, hook: &Value) -> String {
+        if !hook.is_object() {
+            return if cli == Cli::Agy {
+                "Refused: screenguard could not read the hook payload.".to_string()
+            } else {
+                String::new()
+            };
+        }
+        let parsed = Tools::parse(cli, hook);
+        if cli == Cli::Agy && parsed.name.is_empty() {
+            return "Refused: screenguard payload is missing tool call.".to_string();
+        }
+        match parsed.call {
+            Call::Schedule if cli == Cli::Agy => {
+                "Refused: a runner session sets no timers or schedules.".to_string()
+            }
+            Call::Shell(command) => {
+                if command.is_empty() {
+                    if cli == Cli::Agy {
+                        "Refused: screenguard payload is missing shell command.".to_string()
+                    } else {
+                        String::new()
+                    }
+                } else {
+                    Self::refusal(&command)
+                }
             }
             _ => String::new(),
         }
     }
 
-    pub fn is_agy_payload(hook: &Value) -> bool {
-        hook.as_object().is_some_and(|obj| {
-            obj.contains_key("toolCall")
-                || obj.contains_key("hookEventName")
-                || obj.contains_key("conversationId")
-        })
-    }
-
-    pub fn guard_agy(hook: &Value) -> String {
-        let Some(hook) = hook.as_object() else {
-            return "Refused: screenguard could not read the hook payload.".to_string();
-        };
-        let Some(call) = hook.get("toolCall").and_then(Value::as_object) else {
-            return "Refused: screenguard payload is missing toolCall.".to_string();
-        };
-        let Some(name) = call
-            .get("name")
-            .and_then(Value::as_str)
-            .filter(|name| !name.is_empty())
-        else {
-            return "Refused: screenguard payload is missing toolCall.name.".to_string();
-        };
-        if name == AGY_SCHEDULE {
-            return "Refused: a runner session sets no timers or schedules.".to_string();
-        }
-        if name == AGY_RUN {
-            let Some(args) = call.get("args").and_then(Value::as_object) else {
-                return "Refused: screenguard payload is missing toolCall.args.".to_string();
-            };
-            let Some(command) = args.get("CommandLine").and_then(Value::as_str) else {
-                return "Refused: screenguard payload is missing toolCall.args.CommandLine."
-                    .to_string();
-            };
-            return Self::refusal(command);
-        }
-        String::new()
-    }
-
     pub fn run_stdin(text: &str, cli_env: Option<&str>) -> (i32, String, String) {
         let parsed = serde_json::from_str::<Value>(text).ok();
-        let on_agy = cli_env == Some("agy") || parsed.as_ref().is_some_and(Self::is_agy_payload);
-        if on_agy {
-            let why = match parsed.as_ref() {
-                Some(hook) => Self::guard_agy(hook),
-                None => "Refused: screenguard could not parse the hook JSON.".to_string(),
-            };
-            let out = if why.is_empty() {
-                json!({"decision": "allow"}).to_string()
-            } else {
-                json!({"decision": "deny", "reason": why}).to_string()
-            };
-            return (0, out, String::new());
-        }
-        let why = parsed.as_ref().map_or(String::new(), Self::guard);
-        if why.is_empty() {
-            (0, String::new(), String::new())
+        let cli = cli_env
+            .and_then(Cli::parse)
+            .or_else(|| parsed.as_ref().map(Cli::of_payload))
+            .unwrap_or(Cli::Claude);
+        let why = match parsed.as_ref() {
+            Some(hook) => Self::guard_for(cli, hook),
+            None if cli == Cli::Agy => {
+                "Refused: screenguard could not parse the hook JSON.".to_string()
+            }
+            None => String::new(),
+        };
+        let outcome = if why.is_empty() {
+            Ok(Ok(GuardVerdict::Plain))
         } else {
-            (2, String::new(), why)
-        }
+            Ok(Ok(GuardVerdict::Deny(why)))
+        };
+        let (code, out, err) = cli.provider().guard_reply(outcome);
+        (
+            i32::from(code),
+            out.unwrap_or_default(),
+            err.unwrap_or_default(),
+        )
     }
 
     pub fn main() -> i32 {

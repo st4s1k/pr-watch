@@ -110,7 +110,9 @@ impl Moment {
             table,
             panes,
             home: config.clone().unwrap_or_else(|| user.clone()),
-            claude: config.unwrap_or_else(|| user.join(".claude")),
+            claude: config.unwrap_or_else(|| {
+                prw_core::cli::Cli::claude_dir().unwrap_or_else(|| user.join(".claude"))
+            }),
             log: state.join("queue.log"),
             gate: state.join("gate.json"),
             tests_job: state.join("tests-job.json"),

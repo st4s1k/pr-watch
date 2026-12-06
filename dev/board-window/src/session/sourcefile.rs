@@ -2,6 +2,7 @@ use super::agy::Agy;
 use super::Settings;
 use crate::reader::agy::AgyCatalog;
 use crate::reader::sources::Step;
+use prw_core::cli::Cli;
 use serde::Serialize;
 
 #[derive(Serialize)]
@@ -50,7 +51,7 @@ impl SourceFile<'_> {
             model: &r.model,
             effort: &r.effort,
         });
-        let source = if let Step::Agy(..) = step {
+        let source = if step.cli() == Cli::Agy {
             SourceFile {
                 source: "antigravity",
                 step: step.word(),
@@ -62,7 +63,7 @@ impl SourceFile<'_> {
             }
         } else {
             SourceFile {
-                source: "claude",
+                source: Cli::Claude.word(),
                 step: if step == Step::Api {
                     "api"
                 } else {

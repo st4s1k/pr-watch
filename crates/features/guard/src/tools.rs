@@ -82,12 +82,13 @@ impl<'a> ToolCall<'a> {
                     )))
                 }
             }
-            Call::Other(name) => {
+            Call::Schedule | Call::Other(_) => {
                 if self.limits.cli.provider().guard_allows_other() {
                     Ok(Pass::Plain)
                 } else {
                     Err(Error::Refused(format!(
-                        "PR Watch's sessions do not use {name}"
+                        "PR Watch's sessions do not use {}",
+                        self.parsed.name
                     )))
                 }
             }

@@ -7,6 +7,7 @@ use crate::reader::agy::{AgyCatalog, Keys};
 use crate::reader::settings::{Source, JOB_SETTINGS};
 use crate::reader::sources::{Pool, Step, Way};
 use jiff::Timestamp;
+use prw_core::cli::Cli;
 use std::path::Path;
 
 pub struct ChainSources<'a> {
@@ -83,46 +84,60 @@ impl Chain {
         base: &Settings,
         label: &str,
     ) -> Vec<Step> {
-        let order: Vec<Step> = src
+        let available: Vec<Step> = src
             .order
             .iter()
-            .filter(|step| Self::listed(**step, base, label, src))
             .copied()
+            .filter(|step| match step {
+                Step::Api => masters.api,
+                Step::Agy(..) => {
+                    masters.agy && src.keys.holds(step) && Self::listed(*step, base, label, src)
+                }
+                Step::Subscription => true,
+            })
             .collect();
-        let keep = |own: fn(&Step) -> bool, none: Step| {
-            let kept: Vec<Step> = order.iter().filter(|step| own(step)).copied().collect();
-            if kept.is_empty() {
-                vec![none]
-            } else {
-                kept
-            }
-        };
         let mut steps = match pick {
-            Source::Order => order.clone(),
-            Source::Api => keep(|s| *s == Step::Api, Step::Api),
-            Source::Antigravity => keep(|s| matches!(s, Step::Agy(..)), Step::Subscription),
-            Source::Subscription => vec![],
-        };
-        steps.retain(|step| match step {
-            Step::Api => masters.api,
-            Step::Agy(..) => {
-                masters.agy && src.keys.holds(step) && Self::listed(*step, base, label, src)
+            Source::Order => available.clone(),
+            Source::Subscription => vec![Step::Subscription],
+            Source::Api => {
+                if masters.api {
+                    vec![Step::Api]
+                } else {
+                    vec![]
+                }
             }
-            Step::Subscription => true,
-        });
+            Source::Antigravity => available
+                .iter()
+                .copied()
+                .filter(|step| step.cli() == Cli::Agy)
+                .collect(),
+        };
+        let fallback_for = match pick {
+            Source::Order => None,
+            Source::Subscription | Source::Api => Some(Cli::Claude),
+            Source::Antigravity => Some(Cli::Agy),
+        };
+        if let Some(primary) = fallback_for {
+            if primary == Cli::Agy && !steps.contains(&Step::Subscription) {
+                steps.push(Step::Subscription);
+            }
+            for step in &available {
+                if step.cli() != primary && !steps.contains(step) {
+                    steps.push(*step);
+                }
+            }
+        }
         if !steps.contains(&Step::Subscription) {
             steps.push(Step::Subscription);
         }
         steps
     }
 
-    pub fn api_agy(src: &ChainSources, pick: Source) -> Vec<Step> {
+    pub fn api_agy(src: &ChainSources, _pick: Source) -> Vec<Step> {
         let mut steps: Vec<Step> = vec![];
-        if matches!(pick, Source::Order | Source::Antigravity) {
-            for step in src.order {
-                if matches!(step, Step::Agy(_, Way::Api)) && !steps.contains(step) {
-                    steps.push(*step);
-                }
+        for step in src.order {
+            if matches!(step, Step::Agy(_, Way::Api)) && !steps.contains(step) {
+                steps.push(*step);
             }
         }
         steps
@@ -140,12 +155,12 @@ impl Chain {
 
     pub fn skipped_unlisted(
         src: &ChainSources,
-        pick: Source,
+        _pick: Source,
         masters: Masters,
         base: &Settings,
         label: &str,
     ) -> Vec<(Step, String)> {
-        if !masters.agy || !matches!(pick, Source::Order | Source::Antigravity) {
+        if !masters.agy {
             return vec![];
         }
         let mut out = vec![];

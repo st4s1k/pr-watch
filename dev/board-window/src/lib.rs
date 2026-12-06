@@ -7,6 +7,7 @@ pub mod cards;
 mod cells;
 pub mod chart;
 pub mod chatdock;
+pub mod chatprovider;
 pub mod chatprw;
 pub mod checklog;
 mod clock;

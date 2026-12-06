@@ -118,7 +118,12 @@ impl ProposeWorld for Real<'_> {
 
     fn session(&mut self, prompt: &str) -> String {
         let mut over = Opts::second_look();
-        let end = SessionCmd::start(
+        let lane = match self.lane {
+            "app" => "",
+            "tests" => "testfix",
+            other => other,
+        };
+        let end = SessionCmd::start_as(
             &self.q.tools,
             &self.q.branch.repo,
             prompt,
@@ -126,6 +131,10 @@ impl ProposeWorld for Real<'_> {
             Opts {
                 over: Some(&mut over),
                 ..Opts::default()
+            },
+            crate::session::flags::Flags {
+                lane: Some(lane.to_string()),
+                ..crate::session::flags::Flags::default()
             },
         );
         if end.answer.is_empty() {

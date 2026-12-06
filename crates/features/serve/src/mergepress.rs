@@ -18,7 +18,9 @@ type Press = fn(&mut Ctx, &StateDir, &dyn ServeParts, &Value) -> (u16, Value);
 
 const PRESSES: [(&str, Press); 9] = [
     ("/api/approve", |ctx, dir, parts, request| {
-        prw_reviews::Approve::of(dir, parts.writes_or()).press(ctx, request)
+        prw_reviews::Approve::of(dir, parts.writes_or())
+            .with_account(parts.account())
+            .press(ctx, request)
     }),
     ("/api/waits/set", |ctx, _, _, request| {
         Waits::press_set(ctx, request)

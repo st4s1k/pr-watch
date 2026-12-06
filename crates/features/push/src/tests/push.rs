@@ -87,7 +87,11 @@ fn run(
     let push = Push {
         git,
         branches: &branches,
-        post: Post { writes, reads },
+        post: Post {
+            writes,
+            reads,
+            account: None,
+        },
         sessions: &sessions,
         programs: &programs,
         jira: None,
@@ -184,6 +188,7 @@ fn a_push_that_lands_posts_the_note_once_with_the_mark_of_pr_watch_first() {
         post: Post {
             writes: &writes,
             reads: &reads,
+            account: None,
         },
     };
     let repo = world.repo();
@@ -247,6 +252,7 @@ fn held(world: &mut World, git: &MockGit) -> Option<String> {
     let post = Post {
         writes: &writes,
         reads: &reads,
+        account: None,
     };
     let state_dir = world.state_dir.clone();
     let push = Push {

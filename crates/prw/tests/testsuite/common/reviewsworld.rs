@@ -50,6 +50,7 @@ pub fn github_with(w: &World, pr_201: &Value) {
         ),
     ];
     let mut answers = vec![
+        answer(&["api", "user"], &[], "me\n"),
         answer(
             &["api", "repos/acme/orders/pulls?state=open&per_page=100"],
             &[],
@@ -185,6 +186,7 @@ pub fn reviewed_pr(w: &World, extra: &Value) {
     let prs = [(205, node(205, "eve", "Fix a thing", &fields))];
     w.s.world(
         &json!({"answers": [
+            answer(&["api", "user"], &[], "me\n"),
             answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "205\n"),
             answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
         ]})

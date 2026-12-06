@@ -84,7 +84,15 @@ const RULES: [(&str, &str, &str); 15] = [
 ];
 
 fn red(problem: &Problem, name: &str, fix: &str) -> Value {
-    json!({"id": problem.id, "level": "red", "name": name, "text": problem.line(), "fix": problem.fix.as_deref().unwrap_or(fix)})
+    json!({
+        "id": problem.id,
+        "level": "red",
+        "name": name,
+        "text": problem.line(),
+        "fix": problem.fix.as_deref().unwrap_or(fix),
+        "signIn": problem.sign_in.as_deref().unwrap_or(""),
+        "command": problem.command.as_deref().unwrap_or(""),
+    })
 }
 
 pub struct Health {

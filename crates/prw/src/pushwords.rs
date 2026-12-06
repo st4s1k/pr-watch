@@ -74,6 +74,7 @@ impl PushWords<'_> {
             adapters.programs(),
             board.signed_in().then_some(board),
         )
+        .with_account(adapters.account())
         .run(
             &mut ctx,
             state_dir,
@@ -136,6 +137,7 @@ impl PushWords<'_> {
             writes: adapters.writes_or().map_err(usage)?,
             reads: adapters.reads_or().map_err(usage)?,
             git: adapters.git(),
+            account: adapters.account(),
         }
         .run(&edit, &reviewers)?;
         for changed in done.changes {

@@ -1,3 +1,4 @@
+use prw_core::account::Account;
 use prw_core::branches::Branches;
 use prw_core::check::Round;
 use prw_core::checkouts::{FIX_STARTED as STARTED, FIX_STOPPED};
@@ -52,6 +53,7 @@ pub struct Act<'a> {
     pub reads: Option<&'a dyn PrReads>,
     pub writes: Option<&'a dyn PrWrites>,
     pub branches: Option<&'a dyn Branches>,
+    pub account: Option<&'a dyn Account>,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
     pub claude: &'a dyn ClaudeLink,
@@ -74,6 +76,7 @@ impl Act<'_> {
             reads,
             writes,
             branches,
+            account: self.account,
             sessions: self.sessions,
             programs: self.programs,
             claude: self.claude,

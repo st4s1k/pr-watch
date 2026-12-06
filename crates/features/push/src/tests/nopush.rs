@@ -51,7 +51,11 @@ fn run(world: &mut World, writes: &MockPrWrites, reads: &MockPrReads) -> Result<
     git.expect_head().returning(|_| Err(Failed::TimedOut));
     let no_push = NoPush {
         git: &git,
-        post: Post { writes, reads },
+        post: Post {
+            writes,
+            reads,
+            account: None,
+        },
     };
     let state_dir = world.state_dir.clone();
     let folder = world.folder.join("checkouts");
@@ -69,6 +73,7 @@ fn a_fix_outside_the_repo_with_nothing_staged_keeps_posting_its_replies_once() {
     let post = Post {
         writes: &writes,
         reads: &reads,
+        account: None,
     };
     let repo = world.repo();
     assert_eq!(post.due(&mut world.ctx(NOW), &repo, KEY), 0);

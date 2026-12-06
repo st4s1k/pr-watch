@@ -912,7 +912,9 @@ mod act_merge_guards {
 
     #[test]
     fn nothing_is_merged_while_gh_is_logged_in_as_someone_else() {
-        let s = start(ON);
+        let s = start(
+            r#"{"repos": [{"repo": "acme/orders", "name": "orders", "me": "me"}], "auto_merge": {"on": true}}"#,
+        );
         let other = answer(&["api", "user"], &[], "mallory\n");
         world(&s, &[approved(167, "main")], vec![other]);
         let run = s.prw(&["check", "--once"]);

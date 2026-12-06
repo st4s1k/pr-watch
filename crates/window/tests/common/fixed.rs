@@ -74,6 +74,7 @@ pub fn health_of(fresh: bool) -> Health {
         name: name.into(),
         text: text.into(),
         fix: fix.into(),
+        ..Default::default()
     };
     let skills = if fresh {
         check(

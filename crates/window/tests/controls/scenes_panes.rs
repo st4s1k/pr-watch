@@ -21,6 +21,8 @@ impl PaneScenes {
                 .sends("POST /api/action support-bundle"),
             Scene::of("Errors › Check again", Pane::Errors, Worlds::prs)
                 .sends("GET /api/health?fresh=1"),
+            Scene::of("Errors › Sign in…", Pane::Errors, Worlds::health_sign_in)
+                .sends("POST /api/settings/sign-in"),
             Scene::of(
                 "Icon bar › Sessions: 3 live sessions, 1 rogue",
                 Pane::List,

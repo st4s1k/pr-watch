@@ -68,6 +68,7 @@ fn target_parse_handles_gh_and_claude() {
 }
 
 #[test]
+#[allow(clippy::disallowed_methods)]
 fn claude_recipe_reads_link_and_sends_pasted_code() {
     let dir = temp_dir("claude-code");
     let script = dir.join("fake-claude");
@@ -139,10 +140,8 @@ fn claude_recipe_reads_link_and_sends_pasted_code() {
 }
 
 #[test]
+#[allow(clippy::disallowed_methods)]
 fn agy_pty_recipe_reads_url_and_sends_code() {
-    use std::os::unix::fs::PermissionsExt;
-    use std::time::{Duration, Instant};
-
     let dir = temp_dir("agy-pty");
     let script = dir.join("agy");
     std::fs::write(

@@ -1141,6 +1141,7 @@ mod pr_state {
                 .unwrap()
                 .extend(pam_extra.as_object().unwrap().clone());
             json!({"answers": [
+            answer(&["api", "user"], &[], "me\n"),
             answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], orders_list),
             pam_list,
             answer(&["api", "graphql"], &["name=orders"], &orders.to_string()),

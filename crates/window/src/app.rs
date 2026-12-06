@@ -1094,8 +1094,10 @@ impl App {
     }
 
     fn errors_ask(&mut self, ask: Option<ErrorsAsk>) {
-        if let Some(ask) = ask {
-            self.state.errors.ask(&*self.prw, ask);
+        match ask {
+            Some(ErrorsAsk::SignIn(target)) => self.start_sign_in(target),
+            Some(ask) => self.state.errors.ask(&*self.prw, ask),
+            None => {}
         }
     }
 
@@ -1343,9 +1345,22 @@ impl App {
         self.state.welcome.read_by_hand(&*self.prw);
     }
 
+    fn start_sign_in(&mut self, target: String) {
+        let section = if target.starts_with("gh:") {
+            Section::Github
+        } else {
+            Section::Claude
+        };
+        self.open_setting(section);
+        self.state
+            .settings
+            .send(SettingsAsk::SignIn(target), &*self.prw);
+    }
+
     fn go(&mut self, go: Option<Go>) {
         match go {
             Some(Go::Settings(section)) => self.open_setting(section),
+            Some(Go::SignIn(target)) => self.start_sign_in(target),
             Some(Go::AddRepo) => {
                 self.state.add_repo.get_or_insert_with(AddRepo::new);
             }

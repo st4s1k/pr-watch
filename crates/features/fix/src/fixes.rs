@@ -1,3 +1,4 @@
+use prw_core::account::Account;
 use prw_core::branches::Branches;
 use prw_core::claudelink::ClaudeLink;
 use prw_core::git::Git;
@@ -19,6 +20,7 @@ pub struct Fixes<'a> {
     pub reads: &'a dyn PrReads,
     pub writes: &'a dyn PrWrites,
     pub branches: &'a dyn Branches,
+    pub account: Option<&'a dyn Account>,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
     pub claude: &'a dyn ClaudeLink,
@@ -28,7 +30,7 @@ pub struct Fixes<'a> {
 
 impl<'a> Fixes<'a> {
     pub(crate) fn post(&self) -> Post<'a> {
-        Post::of(self.writes, self.reads)
+        Post::of(self.writes, self.reads).with_account(self.account)
     }
 
     pub(crate) fn push(&self) -> Push<'a> {
@@ -41,6 +43,7 @@ impl<'a> Fixes<'a> {
             self.programs,
             self.jira,
         )
+        .with_account(self.account)
     }
 
     pub(crate) fn checkout(&self) -> Checkout<'a> {

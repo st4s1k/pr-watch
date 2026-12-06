@@ -1257,6 +1257,7 @@ mod reply_answered {
         s.config(CONFIG);
         s.world(
             &json!({"answers": [
+                answer(&["api", "user"], &[], "me\n"),
                 answer(
                     &["api", "graphql"],
                     &["node(id: $thread)", "thread=t-1"],
@@ -1827,6 +1828,7 @@ mod teammates_post {
     fn world(s: &Sandbox, line: &[Value], conversation: &[Value]) {
         s.world(
             &json!({"answers": [
+                answer(&["api", "user"], &[], "me\n"),
                 answer(&["api", "graphql"], &["node(id: $thread)"], &json!({"data": {"node": {
                     "__typename": "PullRequestReviewThread", "isResolved": false,
                     "comments": {"nodes": line}}}}).to_string()),
@@ -1984,6 +1986,7 @@ mod waiting_reply_ends {
 
     fn world(s: &Sandbox, first: &Value, post_first: Option<Value>) {
         let mut answers = vec![
+            answer(&["api", "user"], &[], "me\n"),
             read("t-1", first),
             read("t-2", &quiet()),
             read("t-3", &quiet()),

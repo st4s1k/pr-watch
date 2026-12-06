@@ -409,7 +409,7 @@ impl Settings {
                             .unwrap_or_default()
                     });
                     if !login.is_empty() {
-                        repo.me = login.clone();
+                        repo.me.clone_from(login);
                     }
                 }
                 repo

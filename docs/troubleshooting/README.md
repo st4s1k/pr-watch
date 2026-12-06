@@ -2,13 +2,12 @@
 
 The usual problems and their fix. Back to the [README](../../README.md).
 
-**The setup or `prw install` says you are not signed in.**
-Press **Sign in to GitHub** on the setup page (it shows a one-time code and the GitHub page to enter it), or run
-`gh auth login --hostname <host>`.
+**Welcome or Health says you are not signed in.**
+Press **Sign in…** on the row to open its Settings tab and start the sign-in there. The terminal command appears
+right below it if you prefer a shell.
 
 **"gh is logged in as X, not Y".**
-`me` must be the account `gh` posts as. Fix `me` in ⚙ Settings, or log `gh` in as that account. Until then nothing is
-posted on that host.
+A repo in `config.json` sets `me` to another login. Update that repo's `me` or sign in to `gh` as that user.
 
 **macOS asks "tmux would like to access data from other apps".**
 Docker Desktop's login helper caused it. PR Watch's sessions now use their own Docker settings, a copy of yours in
@@ -38,7 +37,7 @@ Check the bell in the header (a slash: notifications are off), and allow notific
 
 - It shows only for a release newer than yours: new commits on `main` without a release tag are no update.
 - `prw update check` runs the same fetch and prints the error, and `newVersion`, the newest release it found.
-- The app reads the releases with `gh`: on an Enterprise host it must be logged in there (the setup page's **Sign in to GitHub**).
+- The app reads the releases with `gh`: on an Enterprise host it must be signed in there (press **Sign in…** or **Sign in** in ⚙ Settings → GitHub).
 - The watcher fetches without a login shell, so an SSH remote needs a key that works without a passphrase prompt
   (`ssh -o BatchMode=yes -T git@<host>`). An https remote uses `gh` as its credential helper.
 

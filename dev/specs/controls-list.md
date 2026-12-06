@@ -166,6 +166,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 
 ### Health
 - Check again (button) · `GET /api/health` · rust-check-loop · test: errors_health · window: Errors › Check again · sends GET /api/health?fresh=1
+- Health sign in (button) · `POST /api/settings/sign-in` · rust-firstrun · test: errors · window: Errors › Sign in… · sends POST /api/settings/sign-in
 
 ### Logs
 - Events and Errors tabs, Show older (read) · `GET /api/logs` · rust-check-loop · test: errors_health · window: Logs › Show older
@@ -239,6 +240,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 ### The old setup screen (setup.html), now /setup
 - The checks and Check again (button), now the checks of /setup · /api/setup/state is not served; now GET /setup/before · rust-install · test: first_run · window: dropped · DECISIONS "The first run is one screen, two when something blocks, and Settings holds the rest"
 - Fix, Log in, Add scopes (button), now Fix and Log in on /setup · /api/setup/fix and /api/setup/login are not served; now POST /setup/fix and POST /setup/login · rust-install · test: first_run · window: Settings › Sign in · sends POST /api/settings/github/sign-in
+- Welcome sign in (button) · `POST /api/settings/sign-in` · rust-firstrun · test: welcome · window: Welcome › Sign in… · sends POST /api/settings/github/sign-in
 - Import its settings (button), no control on /setup · /api/setup/import is not served; `prw install --switch`, which prw serve runs at its first start, takes what you set per PR from the old state once (config.json, presets and the rest are read in place) · rust-switch · test: switch · window: dropped · DECISIONS "The first run is one screen, two when something blocks, and Settings holds the rest"
 - The repo list, search and Add by name (input), now the repo picker of /setup · /api/setup/repos and /api/setup/readable are not served; now GET /setup/repos, GET /setup/search and POST /setup/add · rust-install · test: first_run · window: Sidebar › Add repo · sends POST /api/repos/add
 - Your team, Use it and Undo (button), now Your team on /setup · `GET /api/presets` `POST /api/presets/preview` · rust-settings · test: settings · window: Settings › Use · sends POST /api/settings/repos preset.use

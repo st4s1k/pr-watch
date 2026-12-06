@@ -15,6 +15,17 @@ impl Joined {
         format!("{HEAD}{at}): {}\n", text.trim_end())
     }
 
+    pub fn has_part(md: &str, text: &str) -> bool {
+        let Some(first) = text.lines().next().map(str::trim_end) else {
+            return false;
+        };
+        md.lines().any(|line| {
+            line.strip_prefix(HEAD)
+                .and_then(|rest| rest.split_once("): "))
+                .is_some_and(|(_, part)| part.trim_end() == first)
+        })
+    }
+
     pub fn kept(old: &str, mut new: String) -> String {
         let mut starts: Vec<usize> = old
             .match_indices(HEAD)

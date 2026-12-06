@@ -171,6 +171,32 @@ pub fn pick_face<S: AsRef<str>>(
 }
 
 #[allow(clippy::too_many_arguments)]
+pub fn dropdown_face<S: AsRef<str>>(
+    ui: &mut Ui,
+    name: &str,
+    shown: &str,
+    face: &str,
+    options: &[S],
+    notes: &[String],
+    chevron: impl FnOnce(&Ui, Rect, bool) + 'static,
+) -> Option<String> {
+    dropdown_core(
+        ui,
+        &Dropdown {
+            name,
+            shown,
+            face: Some(face),
+            options,
+            notes,
+            hover: None,
+            barred: &Barred::default(),
+        },
+        chevron,
+    )
+    .0
+}
+
+#[allow(clippy::too_many_arguments)]
 pub fn dropdown_with<S: AsRef<str>>(
     ui: &mut Ui,
     name: &str,
@@ -282,7 +308,7 @@ fn row(
         ui.add_enabled(false, egui::Button::selectable(selected, words));
         return false;
     }
-    let Some(note) = note else {
+    let Some(note) = note.filter(|n| !n.is_empty()) else {
         return ui.selectable_label(selected, name).clicked();
     };
     let words = (

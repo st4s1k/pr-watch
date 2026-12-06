@@ -210,6 +210,23 @@ impl Controls {
         Self::face(ui, name, shown, options, notes, None, &Barred::default())
     }
 
+    pub fn dropdown_face<S: AsRef<str>>(
+        ui: &mut Ui,
+        name: &str,
+        shown: &str,
+        face: &str,
+        options: &[S],
+        notes: &[String],
+    ) -> Option<String> {
+        prw_ui::controls::dropdown_face(ui, name, shown, face, options, notes, Self::chevron)
+    }
+
+    fn chevron(ui: &Ui, rect: Rect, open: bool) {
+        let icon = if open { Icon::Up } else { Icon::Down };
+        icon.image(12.0, TEXT)
+            .paint_at(ui, Rect::from_center_size(rect.center(), vec2(12.0, 12.0)));
+    }
+
     fn face<S: AsRef<str>>(
         ui: &mut Ui,
         name: &str,
@@ -227,11 +244,7 @@ impl Controls {
             notes,
             hover,
             barred,
-            |ui, rect, open| {
-                let icon = if open { Icon::Up } else { Icon::Down };
-                icon.image(12.0, TEXT)
-                    .paint_at(ui, Rect::from_center_size(rect.center(), vec2(12.0, 12.0)));
-            },
+            Self::chevron,
         )
     }
 

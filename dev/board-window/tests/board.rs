@@ -678,8 +678,13 @@ fn settings_show_the_read_s_source() {
     };
     assert_eq!(
         sources(&h),
-        vec!["Order"; 5],
-        "Order is not each runner's source"
+        vec!["Auto"; 5],
+        "Auto is not each runner's source"
+    );
+    assert_eq!(
+        prw_dev::sources::Sources::ALL[0].1,
+        "order",
+        "saved word stays order"
     );
     h.get_by_label("source tools").click();
     settle(&mut h);

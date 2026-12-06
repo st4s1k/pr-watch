@@ -11,7 +11,6 @@ use crate::process;
 use crate::session::EnvError;
 use crate::statedir::StateDir;
 
-const FILE: &str = "agy-models.json";
 const REFRESH_LIMIT: Duration = Duration::from_secs(20);
 const STALE_AFTER: Duration = Duration::from_hours(24);
 
@@ -100,11 +99,13 @@ pub struct Models {
 }
 
 impl Models {
+    pub const CACHE_FILE: &str = "agy-models.json";
+
     pub fn of(cli: Cli, state_dir: &StateDir) -> Models {
         match cli {
             Cli::Claude => Self::claude(),
             Cli::Agy => {
-                let path = state_dir.join(FILE);
+                let path = state_dir.join(Self::CACHE_FILE);
                 let kept: Option<Vec<Model>> = fs::read_to_string(path)
                     .ok()
                     .and_then(|text| serde_json::from_str(&text).ok())
@@ -231,7 +232,7 @@ impl Models {
     }
 
     pub fn refresh_if_stale(state_dir: &StateDir) {
-        let path = state_dir.join(FILE);
+        let path = state_dir.join(Self::CACHE_FILE);
         let fresh = fs::metadata(&path)
             .ok()
             .and_then(|meta| meta.modified().ok())
@@ -253,8 +254,8 @@ impl Models {
         if models.is_empty() {
             return Ok(Self::of(Cli::Agy, state_dir));
         }
-        let path = state_dir.join(FILE);
-        let temp = state_dir.join(format!("{FILE}.tmp"));
+        let path = state_dir.join(Self::CACHE_FILE);
+        let temp = state_dir.join(format!("{}.tmp", Self::CACHE_FILE));
         if let Ok(text) = serde_json::to_string(&models) {
             let _ = fs::create_dir_all(state_dir)
                 .and_then(|()| fs::write(&temp, text))

@@ -14,6 +14,8 @@ use crate::turn::{agy_args, agy_response, Turn};
 use crate::TurnError;
 
 use super::guardverdict::GuardVerdict;
+use super::headless::Headless;
+use super::hooks::Hooks;
 use super::launch::Launch;
 use super::log::SessionLog;
 use super::logcall::LogCall;
@@ -24,6 +26,7 @@ use super::logwho::LogWho;
 use super::models::Models;
 use super::provider::Provider;
 use super::providererror::ProviderError;
+use super::stream::StreamEvent;
 use super::tools::Tools;
 use super::usagebucket::UsageBucket;
 use super::usagegroup::UsageGroup;
@@ -173,6 +176,11 @@ impl Provider for Agy {
             Ok(Ok(GuardVerdict::Heavy(_) | GuardVerdict::Lent | GuardVerdict::Plain)) => {
                 (0, Some(json!({"decision": "allow"}).to_string()), None)
             }
+            Ok(Ok(GuardVerdict::Deny(line))) => (
+                0,
+                Some(json!({"decision": "deny", "reason": line}).to_string()),
+                None,
+            ),
             Ok(Err(line)) => (
                 0,
                 Some(
@@ -330,6 +338,85 @@ impl Provider for Agy {
         None
     }
 
+    fn headless_command(&self, headless: &Headless) -> Vec<String> {
+        headless.agy_args()
+    }
+
+    fn guard_hook_settings(&self, command: &str) -> String {
+        Hooks::agy_guard_hooks(command)
+    }
+
+    fn parse_stream_line(&self, line: &str, parent: &str) -> Option<StreamEvent> {
+        StreamEvent::parse_agy(line, parent)
+    }
+
+    fn detect_payload(&self, payload: &Value) -> bool {
+        payload.get("toolCall").is_some()
+            || payload.get("conversationId").is_some()
+            || payload.get("transcriptPath").is_some()
+            || payload.get("hookEventName").is_some()
+    }
+
+    fn hook_transcript_path<'a>(&self, payload: &'a Value) -> Option<&'a str> {
+        payload["transcriptPath"].as_str()
+    }
+
+    fn hook_context_output(&self, _event: &str, text: &str) -> Value {
+        json!({ "injectSteps": [{ "systemMessage": { "systemMessage": text } }] })
+    }
+
+    fn hook_tool_and_input<'a>(&self, payload: &'a Value) -> Option<(&'a str, &'a Value)> {
+        let call = payload.get("toolCall")?;
+        Some((call.get("name")?.as_str()?, call.get("args")?))
+    }
+
+    fn login_probe_args(&self) -> Vec<String> {
+        vec!["models".into()]
+    }
+
+    fn cloud_command(&self, _program: &Path, _task: &str) -> Option<Vec<String>> {
+        None
+    }
+
+    fn interactive_command(&self, prompt: &str) -> Vec<String> {
+        vec![
+            self.word().to_string(),
+            "-i".to_string(),
+            prompt.to_string(),
+        ]
+    }
+
+    fn is_attribution_line(&self, line: &str) -> bool {
+        let low = line.to_lowercase();
+        low.starts_with("co-authored-by:") || low.contains("generated with antigravity")
+    }
+
+    fn brain_log_in(&self, brain: &Path, id: &str) -> Option<PathBuf> {
+        if id.is_empty() {
+            return None;
+        }
+        let log = brain
+            .join(id)
+            .join(".system_generated/logs/transcript_full.jsonl");
+        log.is_file().then_some(log)
+    }
+
+    fn brain_dir_in(&self, home: &Path) -> Option<PathBuf> {
+        Some(home.join(".gemini/antigravity-cli/brain"))
+    }
+
+    fn log_dir_in(&self, home: &Path) -> Option<PathBuf> {
+        Some(home.join(".gemini/antigravity-cli/log"))
+    }
+
+    fn settings_file_in(&self, home: &Path) -> Option<PathBuf> {
+        Some(home.join(".gemini/antigravity-cli/settings.json"))
+    }
+
+    fn unset_env(&self) -> &'static [&'static str] {
+        &["GEMINI_API_KEY"]
+    }
+
     fn parse_log(&self, text: &str) -> Vec<LogEntry> {
         let mut out = Vec::new();
         let mut pending: VecDeque<String> = VecDeque::new();
@@ -351,6 +438,7 @@ impl Provider for Agy {
                     at,
                     at_raw,
                     text: Self::strip_user_request(raw_content),
+                    thoughts: Vec::new(),
                     calls: Vec::new(),
                     results: Vec::new(),
                     api_error: false,
@@ -387,14 +475,25 @@ impl Provider for Agy {
                         input: entry["input_tokens"].as_u64().unwrap_or(0),
                         cache_read: entry["cache_read_tokens"].as_u64().unwrap_or(0),
                         cache_creation: 0,
+                        cache_creation_1h: 0,
                         output: entry["output_tokens"].as_u64().unwrap_or(0),
-                        message_key: step.to_string(),
+                        message_key: if entry["step_index"].is_null() {
+                            String::new()
+                        } else {
+                            format!("{step}:{at_raw}")
+                        },
                     });
+                    let thoughts = entry["thinking"]
+                        .as_str()
+                        .filter(|s| !s.trim().is_empty())
+                        .map(|s| vec![s.to_string()])
+                        .unwrap_or_default();
                     out.push(LogEntry {
                         who: LogWho::Model,
                         at,
                         at_raw,
                         text: raw_content.trim().to_string(),
+                        thoughts,
                         calls,
                         results: Vec::new(),
                         api_error: is_error,
@@ -420,6 +519,7 @@ impl Provider for Agy {
                         at,
                         at_raw,
                         text: String::new(),
+                        thoughts: Vec::new(),
                         calls: Vec::new(),
                         results: vec![LogResult {
                             call_id,
@@ -438,6 +538,7 @@ impl Provider for Agy {
                     at,
                     at_raw,
                     text: String::new(),
+                    thoughts: Vec::new(),
                     calls: Vec::new(),
                     results: Vec::new(),
                     api_error: is_error,

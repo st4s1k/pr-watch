@@ -276,7 +276,9 @@ pub fn read_in(
 }
 
 fn is_session(command: &str) -> bool {
-    command.starts_with("claude -p ") || command.starts_with("agy -p ")
+    prw_core::cli::Cli::ALL
+        .iter()
+        .any(|cli| command.starts_with(&format!("{} -p ", cli.word())))
 }
 
 fn runner_sessions(
@@ -326,7 +328,10 @@ fn runner_sessions(
                 .find(|(_, tree)| tree.contains(&p.pid))
                 .map(|((lane, _), _)| *lane);
             let lane = lane.unwrap_or(if label == "triage" { "errors" } else { "" });
-            let cost = if p.command.starts_with("agy ") {
+            let cost = if p
+                .command
+                .starts_with(&format!("{} ", prw_core::cli::Cli::Agy.word()))
+            {
                 tokens(answer).map_err(|why| why.to_string())
             } else {
                 transcripts::cost_so_far(&dirs.claude, &p.pid, &mut kept.places)
@@ -352,10 +357,11 @@ fn runner_sessions(
 }
 
 fn is_handover_cmd(command: &str) -> bool {
-    command.starts_with("agy -i ")
-        || command.starts_with("claude ")
-        || command == "agy"
-        || command == "claude"
+    command.starts_with(&format!("{} -i ", prw_core::cli::Cli::Agy.word()))
+        || command.starts_with(&format!("{} ", prw_core::cli::Cli::Claude.word()))
+        || prw_core::cli::Cli::ALL
+            .iter()
+            .any(|cli| command == cli.word())
 }
 
 fn handover_sessions(
@@ -372,7 +378,7 @@ fn handover_sessions(
         .iter()
         .filter(|p| tree.contains(&p.pid) && is_handover_cmd(&p.command))
         .map(|p| {
-            let is_agy = p.command.starts_with("agy");
+            let is_agy = p.command.starts_with(prw_core::cli::Cli::Agy.word());
             let on = if is_agy { On::Antigravity } else { On::Claude };
             let cost = if is_agy {
                 Ok(Cost::NoReply)

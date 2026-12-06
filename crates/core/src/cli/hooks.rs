@@ -47,4 +47,18 @@ impl Hooks {
         group.insert("PreToolUse".into(), Value::Array(pre));
         json!({"prw": Value::Object(group)})
     }
+
+    pub fn claude_guard_settings(command: &str) -> String {
+        let command = serde_json::to_string(command).unwrap_or_default();
+        format!(
+            r#"{{"hooks":{{"PreToolUse":[{{"matcher":"Bash|Monitor","hooks":[{{"type":"command","command":{command}}}]}}]}}}}"#
+        )
+    }
+
+    pub fn agy_guard_hooks(command: &str) -> String {
+        let command = serde_json::to_string(command).unwrap_or_default();
+        format!(
+            r#"{{"prw":{{"PreToolUse":[{{"matcher":"*","hooks":[{{"type":"command","command":{command}}}]}}]}}}}"#
+        )
+    }
 }

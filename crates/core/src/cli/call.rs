@@ -6,5 +6,6 @@ pub enum Call {
     Server(String),
     Asks,
     Helper,
+    Schedule,
     Other(String),
 }

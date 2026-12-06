@@ -268,10 +268,33 @@ fn a_step_line_reads_back_as_its_time_word_and_headline() {
 
 #[test]
 fn agy_edit_file_and_write_file_show_as_edits() {
-    assert!(livestream::AGY_KIND.contains(&("edit_file", "edit")));
-    assert!(livestream::AGY_KIND.contains(&("write_file", "edit")));
-    assert!(livestream::AGY_KIND.contains(&(livestream::AGY_RUN, "run")));
-    assert!(livestream::AGY_KIND.contains(&(livestream::AGY_SCHEDULE, "schedule")));
+    use prw_core::cli::Cli;
+
+    let provider = Cli::Agy.provider();
+    let parse_tool = |tool: &str| {
+        provider
+            .parse_stream_line(
+                &json!({
+                    "event": "step_update",
+                    "step_update": {
+                        "step_type": "tool",
+                        "state": "ACTIVE",
+                        "tool_name": tool,
+                        "tool_info": { "parameters": {} }
+                    }
+                })
+                .to_string(),
+                "/w",
+            )
+            .unwrap()
+            .steps[0]
+            .kind
+            .clone()
+    };
+    assert_eq!(parse_tool("edit_file"), "edit");
+    assert_eq!(parse_tool("write_file"), "edit");
+    assert_eq!(parse_tool("run_command"), "run");
+    assert_eq!(parse_tool("schedule"), "schedule");
     let d = folder("agy-edits");
     let step = |tool: &str, path: &str| {
         json!({

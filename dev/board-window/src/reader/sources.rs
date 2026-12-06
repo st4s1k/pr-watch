@@ -171,6 +171,13 @@ impl Step {
         }
     }
 
+    pub fn cli(&self) -> prw_core::cli::Cli {
+        match self {
+            Step::Agy(..) => prw_core::cli::Cli::Agy,
+            Step::Subscription | Step::Api => prw_core::cli::Cli::Claude,
+        }
+    }
+
     pub fn is_agy_signin(&self) -> bool {
         matches!(self, Step::Agy(_, Way::Subscription))
     }

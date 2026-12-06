@@ -1,7 +1,6 @@
 use super::clock::Clock;
 use super::daily::Daily;
 use super::dark::Dark;
-use super::handover::Provider;
 use super::health::Health;
 use super::releases::Releases;
 use super::sessions::Sessions;
@@ -38,6 +37,7 @@ use crate::testsjob::slept::Slept;
 use crate::whole::Whole;
 use crate::Error;
 use num_traits::ToPrimitive;
+use prw_core::cli::Cli;
 use serde_json::{json, Value};
 use std::cell::RefCell;
 use std::fs;
@@ -266,11 +266,10 @@ impl Sessions for Real {
         agy_has_room_in(&self.state(), jiff::Timestamp::now())
     }
 
-    fn dev_chat_provider(&self) -> Option<Provider> {
+    fn dev_chat_provider(&self) -> Option<Cli> {
         let table = self.table();
         let panes = self.panes();
-        let claude_sessions =
-            std::env::var_os("HOME").map(|h| Path::new(&h).join(".claude/sessions"));
+        let claude_sessions = prw_core::cli::Cli::claude_dir().map(|d| d.join("sessions"));
         dev_chat_provider_in(&table, &panes, claude_sessions.as_deref())
     }
 }
@@ -485,7 +484,7 @@ pub fn dev_chat_provider_in(
     table: &[crate::reader::procs::Proc],
     panes: &[(String, String)],
     claude_sessions: Option<&Path>,
-) -> Option<Provider> {
+) -> Option<Cli> {
     let dev_sessions: Vec<&str> = panes
         .iter()
         .filter(|(s, _)| crate::devchat::DevChat::is_name(s))
@@ -495,24 +494,24 @@ pub fn dev_chat_provider_in(
         let trees = procs::trees_in(table, panes, &dev_sessions);
         for p in table {
             if trees.iter().any(|tree| tree.contains(&p.pid)) {
-                if is_cmd(&p.command, "agy") {
-                    return Some(Provider::Agy);
+                if is_cmd(&p.command, Cli::Agy.word()) {
+                    return Some(Cli::Agy);
                 }
-                if is_cmd(&p.command, "claude") {
-                    return Some(Provider::Claude);
+                if is_cmd(&p.command, Cli::Claude.word()) {
+                    return Some(Cli::Claude);
                 }
             }
         }
     }
     for p in table {
-        if is_cmd(&p.command, "claude")
+        if is_cmd(&p.command, Cli::Claude.word())
             && (p.command.contains(crate::devchat::NAME)
                 || claude_session_is_dev_chat(claude_sessions, &p.pid))
         {
-            return Some(Provider::Claude);
+            return Some(Cli::Claude);
         }
-        if is_cmd(&p.command, "agy") && p.command.contains(crate::devchat::NAME) {
-            return Some(Provider::Agy);
+        if is_cmd(&p.command, Cli::Agy.word()) && p.command.contains(crate::devchat::NAME) {
+            return Some(Cli::Agy);
         }
     }
     None

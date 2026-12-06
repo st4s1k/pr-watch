@@ -157,13 +157,32 @@ fn two_replies_with_the_same_message_id_count_once() {
 
 #[test]
 fn output_cache_and_sonnet_weights_add_up() {
-    let usage = json!({"input_tokens": 1000, "output_tokens": 100, "cache_creation_input_tokens": 2000,
-        "cache_creation": {"ephemeral_5m_input_tokens": 1000, "ephemeral_1h_input_tokens": 1000}, "cache_read_input_tokens": 10000});
-    assert_eq!(transcripts::units(&usage, "claude-opus-5-5"), 5750.0);
-    assert_eq!(transcripts::units(&usage, "claude-fable-5-2"), 11500.0);
-    assert_eq!(transcripts::units(&usage, "claude-sonnet-5-5"), 3450.0);
-    assert_eq!(transcripts::units(&usage, "claude-haiku-5-5"), 1150.0);
-    assert_eq!(transcripts::units(&usage, "some-other-model"), 5750.0);
+    let tokens = |model: &str| prw_core::cli::logtokens::LogTokens {
+        model: model.into(),
+        input: 1000,
+        cache_read: 10000,
+        cache_creation: 2000,
+        cache_creation_1h: 1000,
+        output: 100,
+        message_key: String::new(),
+    };
+    assert_eq!(transcripts::token_units(&tokens("claude-opus-5-5")), 5750.0);
+    assert_eq!(
+        transcripts::token_units(&tokens("claude-fable-5-2")),
+        11500.0
+    );
+    assert_eq!(
+        transcripts::token_units(&tokens("claude-sonnet-5-5")),
+        3450.0
+    );
+    assert_eq!(
+        transcripts::token_units(&tokens("claude-haiku-5-5")),
+        1150.0
+    );
+    assert_eq!(
+        transcripts::token_units(&tokens("some-other-model")),
+        5750.0
+    );
 }
 
 #[test]

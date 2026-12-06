@@ -1,16 +1,11 @@
 use super::sessions::Sessions;
 use super::state::WatchState;
+use prw_core::cli::Cli;
 use std::path::Path;
 
 pub const HANDOVER_SESSION: &str = "pr-watch-dev-handover";
 pub const DEFAULT_PROMPT: &str =
     "Read ~/.pr-watch-dev/topics/handover-agy.md, then continue from its first open step.";
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Provider {
-    Claude,
-    Agy,
-}
 
 #[derive(Clone, Copy)]
 pub struct Room {
@@ -24,15 +19,15 @@ impl Handover {
     pub fn decide(
         away: bool,
         handover_running: bool,
-        active: Option<Provider>,
+        active: Option<Cli>,
         room: Room,
-    ) -> Option<Provider> {
+    ) -> Option<Cli> {
         if !away || handover_running {
             return None;
         }
         match active? {
-            Provider::Claude => (!room.claude && room.agy).then_some(Provider::Agy),
-            Provider::Agy => (!room.agy && room.claude).then_some(Provider::Claude),
+            Cli::Claude => (!room.claude && room.agy).then_some(Cli::Agy),
+            Cli::Agy => (!room.agy && room.claude).then_some(Cli::Claude),
         }
     }
 
@@ -41,7 +36,17 @@ impl Handover {
             return DEFAULT_PROMPT.to_string();
         };
         let section = after_head.split("\n## ").next().unwrap_or(after_head);
-        let Some(after_flag) = section.split("agy -i \"").nth(1) else {
+        let parts = Cli::Agy.provider().interactive_command("");
+        let prefix = format!(
+            "{} \"",
+            parts
+                .iter()
+                .filter(|part| !part.is_empty())
+                .cloned()
+                .collect::<Vec<_>>()
+                .join(" ")
+        );
+        let Some(after_flag) = section.split(&prefix).nth(1) else {
             return DEFAULT_PROMPT.to_string();
         };
         let Some(prompt) = after_flag.split('"').next() else {
@@ -59,13 +64,21 @@ impl Handover {
         format!("'{}'", s.replace('\'', "'\\''"))
     }
 
-    pub fn command(clone: &Path, target: Provider, prompt: &str) -> String {
+    pub fn command(clone: &Path, target: Cli, prompt: &str) -> String {
         let quoted_clone = Self::sh_quote(&clone.display().to_string());
-        let quoted_prompt = Self::sh_quote(prompt);
-        let cli = match target {
-            Provider::Agy => format!("agy -i {quoted_prompt}"),
-            Provider::Claude => format!("claude {quoted_prompt}"),
-        };
+        let args = target.provider().interactive_command(prompt);
+        let cli = args
+            .iter()
+            .enumerate()
+            .map(|(idx, arg)| {
+                if idx == 0 || arg.starts_with('-') {
+                    arg.clone()
+                } else {
+                    Self::sh_quote(arg)
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(" ");
         format!("cd {quoted_clone} && PRW_DEV_CHAT=1 {cli}")
     }
 
@@ -89,11 +102,10 @@ impl Handover {
             .unwrap_or_else(|| Path::new(&tools));
         let cmd = Self::command(clone, target, &prompt);
         sessions.start(HANDOVER_SESSION, &cmd);
-        let label = match target {
-            Provider::Agy => "agy",
-            Provider::Claude => "claude",
-        };
-        state.say(&format!("watchdog: started {HANDOVER_SESSION} on {label}"));
+        state.say(&format!(
+            "watchdog: started {HANDOVER_SESSION} on {}",
+            target.word()
+        ));
     }
 }
 

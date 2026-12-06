@@ -12,18 +12,21 @@ const STALE: Duration = Duration::from_secs(120);
 static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
 pub fn claude_dir() -> PathBuf {
-    std::env::var_os("CLAUDE_CONFIG_DIR")
-        .filter(|v| !v.is_empty())
-        .map_or_else(
-            || PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".claude"),
-            PathBuf::from,
-        )
+    prw_core::cli::Cli::claude_dir().unwrap_or_default()
 }
 
 pub fn agy_brain_dir(home: &Path) -> PathBuf {
     std::env::var_os("PRW_AGY_BRAIN")
         .filter(|v| !v.is_empty())
-        .map_or_else(|| home.join(".gemini/antigravity-cli/brain"), PathBuf::from)
+        .map_or_else(
+            || {
+                prw_core::cli::Cli::Agy
+                    .provider()
+                    .brain_dir_in(home)
+                    .unwrap_or_default()
+            },
+            PathBuf::from,
+        )
 }
 
 pub fn alive(pid: i32) -> bool {

@@ -453,10 +453,15 @@ impl<'a> Launcher<'a> {
             self.prepare_agy(&prw, job, session, options)?;
         }
         let command = self.build_command(args, options, &prw);
+        let unset = env::MARKS
+            .into_iter()
+            .chain(session.cli.provider().unset_env().iter().copied())
+            .map(String::from)
+            .collect();
         let setup = start::Setup {
             dir: Some(options.folder.clone()),
             env: self.environment(&prw, job, options.words, id),
-            unset: env::MARKS.map(String::from).to_vec(),
+            unset,
         };
         let label = start::Job {
             job: job.kind.word(),

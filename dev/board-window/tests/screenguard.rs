@@ -305,3 +305,32 @@ fn agy_non_command_tools_without_args_are_allowed_and_schedule_is_still_denied()
         "{decision}"
     );
 }
+
+#[test]
+fn same_command_refused_for_both_providers() {
+    let claude = json!({
+        "session_id": "s-1",
+        "hook_event_name": "PreToolUse",
+        "tool_name": "Bash",
+        "tool_input": { "command": "open x.html" }
+    })
+    .to_string();
+    let agy = json!({
+        "conversationId": "c-1",
+        "hookEventName": "PreToolUse",
+        "toolCall": {
+            "name": "run_command",
+            "args": { "CommandLine": "open x.html" }
+        }
+    })
+    .to_string();
+
+    let (c_code, c_out, c_err) = ScreenGuard::run_stdin(&claude, None);
+    let (a_code, a_out, a_err) = ScreenGuard::run_stdin(&agy, None);
+    assert_eq!((c_code, c_out.as_str()), (2, ""));
+    assert_eq!((a_code, a_err.as_str()), (0, ""));
+    let a_json: serde_json::Value = serde_json::from_str(&a_out).unwrap();
+    assert_eq!(a_json["decision"], "deny");
+    assert_eq!(a_json["reason"], c_err);
+    assert!(c_err.starts_with("Refused: open"));
+}

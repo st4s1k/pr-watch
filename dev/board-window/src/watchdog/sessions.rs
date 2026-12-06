@@ -1,5 +1,5 @@
-use super::handover::Provider;
 use crate::session::End;
+use prw_core::cli::Cli;
 
 pub trait Sessions {
     fn session(&self, task: &str, label: &str) -> End;
@@ -20,7 +20,7 @@ pub trait Sessions {
     fn agy_has_room(&self) -> bool {
         false
     }
-    fn dev_chat_provider(&self) -> Option<Provider> {
+    fn dev_chat_provider(&self) -> Option<Cli> {
         None
     }
 }

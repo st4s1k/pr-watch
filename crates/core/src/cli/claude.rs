@@ -13,6 +13,8 @@ use crate::turn::{Turn, TOOLS};
 use crate::TurnError;
 
 use super::guardverdict::GuardVerdict;
+use super::headless::Headless;
+use super::hooks::Hooks;
 use super::launch::Launch;
 use super::log::SessionLog;
 use super::logcall::LogCall;
@@ -23,6 +25,7 @@ use super::logwho::LogWho;
 use super::models::Models;
 use super::provider::Provider;
 use super::providererror::ProviderError;
+use super::stream::StreamEvent;
 use super::tools::Tools;
 use super::usagegroup::UsageGroup;
 use super::Cli;
@@ -196,6 +199,7 @@ impl Provider for Claude {
         match outcome {
             Ok(Ok(GuardVerdict::Heavy(_) | GuardVerdict::Plain)) => (0, None, None),
             Ok(Ok(GuardVerdict::Lent)) => (0, Some(ALLOWED.into()), None),
+            Ok(Ok(GuardVerdict::Deny(line))) => (2, None, Some(line)),
             Ok(Err(line)) => (2, None, Some(format!("PR Watch's guard: {line}."))),
             Err(()) => (2, None, Some("PR Watch's guard: internal failure.".into())),
         }
@@ -371,6 +375,95 @@ impl Provider for Claude {
         (name.len() <= 200).then(|| config.join("projects").join(name).join("memory"))
     }
 
+    fn headless_command(&self, headless: &Headless) -> Vec<String> {
+        headless.claude_args()
+    }
+
+    fn guard_hook_settings(&self, command: &str) -> String {
+        Hooks::claude_guard_settings(command)
+    }
+
+    fn parse_stream_line(&self, line: &str, parent: &str) -> Option<StreamEvent> {
+        StreamEvent::parse_claude(line, parent)
+    }
+
+    fn detect_payload(&self, payload: &Value) -> bool {
+        !super::agy::Agy.detect_payload(payload)
+            && (payload.get("tool_name").is_some()
+                || payload.get("session_id").is_some()
+                || payload.get("transcript_path").is_some()
+                || payload.get("hook_event_name").is_some())
+    }
+
+    fn hook_transcript_path<'a>(&self, payload: &'a Value) -> Option<&'a str> {
+        payload["transcript_path"].as_str()
+    }
+
+    fn hook_context_output(&self, event: &str, text: &str) -> Value {
+        serde_json::json!({
+            "hookSpecificOutput": {
+                "hookEventName": event,
+                "additionalContext": text
+            }
+        })
+    }
+
+    fn hook_tool_and_input<'a>(&self, payload: &'a Value) -> Option<(&'a str, &'a Value)> {
+        Some((
+            payload.get("tool_name")?.as_str()?,
+            payload.get("tool_input")?,
+        ))
+    }
+
+    fn login_probe_args(&self) -> Vec<String> {
+        [
+            "-p", "Say ok", "--model", "haiku", "--effort", "low", "--tools", "",
+        ]
+        .into_iter()
+        .map(String::from)
+        .collect()
+    }
+
+    fn cloud_command(&self, program: &Path, task: &str) -> Option<Vec<String>> {
+        Some(vec![
+            program.display().to_string(),
+            "--cloud".into(),
+            task.into(),
+        ])
+    }
+
+    fn interactive_command(&self, prompt: &str) -> Vec<String> {
+        vec![self.word().to_string(), prompt.to_string()]
+    }
+
+    fn is_attribution_line(&self, line: &str) -> bool {
+        let low = line.to_lowercase();
+        low.starts_with("co-authored-by:")
+            || low.starts_with("claude-session:")
+            || low.contains("generated with claude code")
+            || low.contains("generated with [claude code")
+    }
+
+    fn brain_log_in(&self, _brain: &Path, _id: &str) -> Option<PathBuf> {
+        None
+    }
+
+    fn brain_dir_in(&self, _home: &Path) -> Option<PathBuf> {
+        None
+    }
+
+    fn log_dir_in(&self, _home: &Path) -> Option<PathBuf> {
+        None
+    }
+
+    fn settings_file_in(&self, home: &Path) -> Option<PathBuf> {
+        Some(home.join(".claude/settings.json"))
+    }
+
+    fn unset_env(&self) -> &'static [&'static str] {
+        &[]
+    }
+
     fn parse_log(&self, text: &str) -> Vec<LogEntry> {
         text.lines()
             .filter_map(|line| serde_json::from_str::<Value>(line).ok())
@@ -380,6 +473,7 @@ impl Provider for Claude {
                 let kind = entry["type"].as_str().unwrap_or_default();
                 let content = &entry["message"]["content"];
                 let mut text_parts = Vec::new();
+                let mut thoughts = Vec::new();
                 let mut calls = Vec::new();
                 let mut results = Vec::new();
                 match content {
@@ -406,6 +500,12 @@ impl Provider for Claude {
                                     text: Self::content_text(&block["content"]),
                                     error: block["is_error"] == true,
                                 });
+                            } else if block["type"] == "thinking" {
+                                if let Some(t) =
+                                    block["thinking"].as_str().filter(|s| !s.trim().is_empty())
+                                {
+                                    thoughts.push(t.to_string());
+                                }
                             } else if let Some(t) = block["text"].as_str() {
                                 text_parts.push(t);
                             }
@@ -432,6 +532,9 @@ impl Provider for Claude {
                         input: usage["input_tokens"].as_u64().unwrap_or(0),
                         cache_read: usage["cache_read_input_tokens"].as_u64().unwrap_or(0),
                         cache_creation: usage["cache_creation_input_tokens"].as_u64().unwrap_or(0),
+                        cache_creation_1h: usage["cache_creation"]["ephemeral_1h_input_tokens"]
+                            .as_u64()
+                            .unwrap_or(0),
                         output: usage["output_tokens"].as_u64().unwrap_or(0),
                         message_key: format!("{}:{}", entry["message"]["id"], entry["requestId"]),
                     }
@@ -441,6 +544,7 @@ impl Provider for Claude {
                     at,
                     at_raw,
                     text,
+                    thoughts,
                     calls,
                     results,
                     api_error: entry["isApiErrorMessage"] == true,

@@ -47,6 +47,7 @@ use crate::ship::process::Process;
 use crate::ship::world::Real as Ship;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
+use prw_core::cli::Cli;
 use serde_json::Value;
 use std::cell::RefCell;
 use std::fs;
@@ -458,10 +459,8 @@ impl SessionConfig for Real {
     }
 
     fn probe(&self) -> bool {
-        let mut claude = Command::new(Self::bin("claude"));
-        claude.args([
-            "-p", "Say ok", "--model", "haiku", "--effort", "low", "--tools", "",
-        ]);
+        let mut claude = Command::new(Self::bin(Cli::Claude.word()));
+        claude.args(Cli::Claude.provider().login_probe_args());
         let Ok(Some(ran)) = Process::output_within(&mut claude, PROBE_LIMIT) else {
             return false;
         };
@@ -511,11 +510,15 @@ impl SessionSources for Real {
     }
 
     fn pick(&self, stage: &str) -> Source {
-        let all = object(&self.state().join("sessions.json"));
+        let file = self.state().join("sessions.json");
+        let all = object(&file);
         if JOB_SETTINGS.iter().any(|(key, ..)| *key == stage) {
-            return job(&all, stage).source.unwrap_or_default();
+            let own = job(&all, stage).source.unwrap_or_default();
+            if own != Source::Order || !matches!(stage, "retry" | "queue-add") {
+                return own;
+            }
         }
-        LaneSet::in_file(&self.state().join("sessions.json"), &self.ship.lane.env)
+        LaneSet::in_file(&file, &self.ship.lane.env)
             .source
             .unwrap_or_default()
     }
@@ -653,8 +656,8 @@ impl Sessions for Real {
         };
         let on_agy = bin.starts_with("agy");
         let mut run = Command::new(match bin {
-            "api" => "claude",
-            "agy-key" => "agy",
+            "api" => Cli::Claude.word(),
+            "agy-key" => Cli::Agy.word(),
             other => other,
         });
         run.args(args).current_dir(&self.dir).stdin(if on_agy {
@@ -663,8 +666,10 @@ impl Sessions for Real {
             Stdio::inherit()
         });
         run.stdout(live.stdin.take().map_or_else(Stdio::null, Stdio::from));
-        if bin == "agy" {
-            run.env_remove("GEMINI_API_KEY");
+        if bin == Cli::Agy.word() {
+            for key in Cli::Agy.provider().unset_env() {
+                run.env_remove(key);
+            }
         }
         if gemini.is_empty() {
             run.stderr(
@@ -684,7 +689,7 @@ impl Sessions for Real {
             .env_remove("HELD")
             .env_remove("PRW_SESSION_LOOP");
         if on_agy {
-            run.env("PRW_SCREENGUARD_CLI", "agy");
+            run.env("PRW_SCREENGUARD_CLI", Cli::Agy.word());
         } else {
             run.env_remove("PRW_SCREENGUARD_CLI");
         }
@@ -743,7 +748,9 @@ impl Sessions for Real {
     }
 
     fn agy_note(&self) -> String {
-        fs::read_to_string(self.tools().join("runner/prompt-agy.md")).unwrap_or_default()
+        fs::read_to_string(self.tools().join("runner/prompt-agy.md"))
+            .unwrap_or_default()
+            .replace("{WORD_TABLE}", Cli::word_table().trim_end())
     }
 
     fn agy_guard_dir(&self, answer: &str) -> String {
@@ -809,7 +816,12 @@ impl Sessions for Real {
         if on.stdout.trim() != "main" {
             return CloudStart::said("Not uploading: the main checkout is not on main");
         }
-        CloudStart::run(&Self::bin("claude"), task, &main, CLOUD_START_LIMIT)
+        CloudStart::run(
+            &Self::bin(Cli::Claude.word()),
+            task,
+            &main,
+            CLOUD_START_LIMIT,
+        )
     }
 
     fn cloud_tip(&self, branch: &str) -> Option<(String, String)> {

@@ -3169,21 +3169,26 @@ mod step_words {
 }
 
 mod provider_layer {
-    use super::code_shape::sources;
+    use super::code_shape::{board_sources, sources};
 
-    const FORBIDDEN: [&str; 6] = [
+    const FORBIDDEN: [&str; 11] = [
         "--dangerously-skip-permissions",
         "--append-system-prompt-file",
         "--plugin-dir",
         "--conversation",
         "transcript_full.jsonl",
         "agy-models.json",
+        "--disallowedTools",
+        "--mcp-config",
+        ".gemini/antigravity-cli/brain",
+        ".gemini/antigravity-cli/log",
+        "agy -i ",
     ];
 
     #[test]
     fn no_code_outside_cli_names_a_providers_flag_or_file() {
         let mut hits = Vec::new();
-        for (_crate_name, path, text) in sources() {
+        for (_crate_name, path, text) in sources().into_iter().chain(board_sources()) {
             if path.starts_with("crates/core/src/cli/") {
                 continue;
             }

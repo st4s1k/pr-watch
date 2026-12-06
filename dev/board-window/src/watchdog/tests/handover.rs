@@ -9,7 +9,7 @@ use std::cell::RefCell;
 struct FakeWorld {
     away: bool,
     running_sessions: Vec<String>,
-    provider: Option<Provider>,
+    provider: Option<Cli>,
     claude_room: bool,
     agy_room: bool,
     topic: String,
@@ -22,7 +22,7 @@ impl FakeWorld {
         Self {
             away: true,
             running_sessions: vec![],
-            provider: Some(Provider::Claude),
+            provider: Some(Cli::Claude),
             claude_room: false,
             agy_room: true,
             topic: String::new(),
@@ -96,7 +96,7 @@ impl Sessions for RefCell<FakeWorld> {
     fn agy_has_room(&self) -> bool {
         self.borrow().agy_room
     }
-    fn dev_chat_provider(&self) -> Option<Provider> {
+    fn dev_chat_provider(&self) -> Option<Cli> {
         self.borrow().provider
     }
 }
@@ -123,7 +123,7 @@ fn away_claude_limited_starts_one_agy_session_and_skips_second() {
 #[test]
 fn away_agy_limited_starts_claude_session() {
     let mut inner = FakeWorld::new();
-    inner.provider = Some(Provider::Agy);
+    inner.provider = Some(Cli::Agy);
     inner.agy_room = false;
     inner.claude_room = true;
     let w = RefCell::new(inner);
@@ -188,7 +188,7 @@ fn dev_chat_provider_reads_claude_session_file_and_bare_commands() {
             &[],
             Some(&dir),
         ),
-        Some(Provider::Claude)
+        Some(Cli::Claude)
     );
     assert_eq!(
         crate::watchdog::world::dev_chat_provider_in(
@@ -196,7 +196,7 @@ fn dev_chat_provider_reads_claude_session_file_and_bare_commands() {
             &[],
             Some(&dir),
         ),
-        Some(Provider::Claude)
+        Some(Cli::Claude)
     );
     assert_eq!(
         crate::watchdog::world::dev_chat_provider_in(
@@ -215,7 +215,7 @@ fn dev_chat_provider_reads_claude_session_file_and_bare_commands() {
             &[("pr-watch-dev".into(), "100".into())],
             Some(&dir),
         ),
-        Some(Provider::Agy)
+        Some(Cli::Agy)
     );
     let _ = std::fs::remove_dir_all(&dir);
 }

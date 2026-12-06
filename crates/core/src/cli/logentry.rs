@@ -9,6 +9,7 @@ pub struct LogEntry {
     pub at: Option<i64>,
     pub at_raw: String,
     pub text: String,
+    pub thoughts: Vec<String>,
     pub calls: Vec<LogCall>,
     pub results: Vec<LogResult>,
     pub api_error: bool,

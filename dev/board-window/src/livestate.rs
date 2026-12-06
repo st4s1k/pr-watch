@@ -79,47 +79,22 @@ fn reads_live_state(cmd: &str) -> bool {
 
 fn turn(transcript: &str) -> (String, bool) {
     let (mut last, mut read) = (String::new(), false);
-    for line in transcript
-        .lines()
-        .filter_map(|l| serde_json::from_str::<Value>(l).ok())
-    {
-        let blocks = line["message"]["content"]
-            .as_array()
-            .cloned()
-            .unwrap_or_default();
-        match line["type"].as_str() {
-            Some("user") if !blocks.iter().any(|b| b["type"] == "tool_result") => {
+    for entry in prw_core::cli::log::SessionLog::parse_any(transcript) {
+        match entry.who {
+            prw_core::cli::logwho::LogWho::User => {
                 (last, read) = (String::new(), false);
             }
-            Some("USER_INPUT") => {
-                (last, read) = (String::new(), false);
-            }
-            Some("assistant") => {
-                for b in &blocks {
-                    if b["type"] == "tool_use"
-                        && b["name"] == "Bash"
-                        && reads_live_state(b["input"]["command"].as_str().unwrap_or(""))
-                    {
-                        read = true;
-                    }
-                    if b["type"] == "text" {
-                        last = b["text"].as_str().unwrap_or("").to_string();
-                    }
-                }
-            }
-            Some("PLANNER_RESPONSE") => {
-                for tc in line["tool_calls"].as_array().into_iter().flatten() {
-                    if tc["name"] == "run_command"
-                        && reads_live_state(tc["args"]["CommandLine"].as_str().unwrap_or(""))
-                    {
+            prw_core::cli::logwho::LogWho::Model => {
+                for call in &entry.calls {
+                    if call.shell_command().is_some_and(reads_live_state) {
                         read = true;
                     }
                 }
-                if let Some(c) = line["content"].as_str().filter(|s| !s.is_empty()) {
-                    last = c.to_string();
+                if !entry.text.is_empty() {
+                    last = entry.text;
                 }
             }
-            _ => {}
+            prw_core::cli::logwho::LogWho::Result | prw_core::cli::logwho::LogWho::Other => {}
         }
     }
     (last, read)

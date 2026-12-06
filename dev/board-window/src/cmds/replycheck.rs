@@ -1,3 +1,4 @@
+use prw_core::cli::{log::SessionLog, logwho::LogWho};
 use serde_json::Value;
 use std::fmt::Write as _;
 use std::fs;
@@ -6,48 +7,16 @@ use std::io::Read;
 pub struct ReplyCheck;
 
 impl ReplyCheck {
-    fn is_user_turn(record: &Value) -> bool {
-        if record["type"] == "USER_INPUT" {
-            return true;
-        }
-        if record["type"] != "user" || record["isMeta"] == true {
-            return false;
-        }
-        match &record["message"]["content"] {
-            Value::String(text) => !text.trim().is_empty(),
-            Value::Array(blocks) => blocks.iter().any(|b| b["type"] == "text"),
-            _ => false,
-        }
-    }
-
     pub fn last_reply(transcript: &str) -> String {
-        let mut reply: Vec<String> = Vec::new();
-        for record in transcript
-            .lines()
-            .filter_map(|l| serde_json::from_str::<Value>(l).ok())
-        {
-            if Self::is_user_turn(&record) {
+        let mut reply = String::new();
+        for entry in SessionLog::parse_any(transcript) {
+            if !entry.meta && entry.who == LogWho::User && !entry.text.trim().is_empty() {
                 reply.clear();
-            } else if record["type"] == "assistant" {
-                let blocks = record["message"]["content"]
-                    .as_array()
-                    .into_iter()
-                    .flatten();
-                let texts: Vec<String> = blocks
-                    .filter(|b| b["type"] == "text")
-                    .filter_map(|b| b["text"].as_str())
-                    .map(String::from)
-                    .collect();
-                if !texts.is_empty() {
-                    reply = texts;
-                }
-            } else if record["type"] == "PLANNER_RESPONSE" {
-                if let Some(c) = record["content"].as_str().filter(|s| !s.trim().is_empty()) {
-                    reply = vec![c.to_string()];
-                }
+            } else if entry.who == LogWho::Model && !entry.text.trim().is_empty() {
+                reply = entry.text;
             }
         }
-        reply.join("\n\n")
+        reply
     }
 
     fn paragraphs(reply: &str) -> Vec<String> {

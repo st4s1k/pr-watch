@@ -255,16 +255,9 @@ impl Folders {
     }
 
     pub fn memory(s: &mut Setup) {
-        let key: String = s
-            .repo
-            .to_string_lossy()
-            .chars()
-            .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
-            .collect();
-        let folder = Setup::home()
-            .join(".claude/projects")
-            .join(key)
-            .join("memory");
+        let Some(folder) = prw_core::cli::Cli::Claude.provider().memory_folder(&s.repo) else {
+            return;
+        };
         println!("Memory notes, {}", folder.display());
         let mine = s.t.join("memory");
         if folder.is_symlink() && fs::read_link(&folder).is_ok_and(|l| l == mine) {

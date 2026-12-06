@@ -1,9 +1,13 @@
+use crate::chatprovider::{ChatProvider, OPTIONS};
 use crate::chatprw::{ChatPrw, TITLE};
 use crate::cmds::devhome::DevHome;
+use crate::controls::Controls;
 use crate::devchat::DevChat;
 use crate::settle::{FLAG, STALE_SECS};
-use crate::theme::{semibold, BODY, TEXT};
+use crate::theme::{regular, semibold, BODY, TEXT, TEXT2};
 use eframe::egui::{self, Align, Layout, RichText, Ui};
+use jiff::Timestamp;
+use prw_core::cli::Cli;
 use prw_window::chatpane::ChatPane;
 use prw_window::chatstate::{ChatState, ChatUse};
 use prw_window::chattabs::ChatTabs;
@@ -15,6 +19,7 @@ use std::time::{Duration, SystemTime};
 
 const HEAD: f32 = 22.0;
 const WIDTH: f32 = 380.0;
+const CHECK_SECS: f64 = 5.0;
 
 #[derive(Default)]
 pub struct ChatDock {
@@ -23,6 +28,9 @@ pub struct ChatDock {
     pub prw: Option<Box<dyn Prw>>,
     pub busy_at: Option<SystemTime>,
     restart: bool,
+    provider: Option<ChatProvider>,
+    active_cli: Option<Cli>,
+    checked_at: Option<f64>,
 }
 
 impl ChatDock {
@@ -53,22 +61,54 @@ impl ChatDock {
             tabs
         });
         let now = ui.input(|input| input.time);
+        let home = DevHome::of(tools);
+        let chat_state = home.join("state/devchat");
+        let now_ts = Timestamp::now();
+        let pick = *self
+            .provider
+            .get_or_insert_with(|| ChatProvider::load(&chat_state));
+        let active = match (self.active_cli, self.checked_at) {
+            (Some(cli), Some(at)) if now - at < CHECK_SECS => cli,
+            _ => {
+                let cli = ChatPrw::active_cli(&home, &chat_state, now_ts);
+                self.active_cli = Some(cli);
+                self.checked_at = Some(now);
+                cli
+            }
+        };
         tabs.poll(&**prw, now, true, false);
         tabs.forget(&ctx);
         if let Some(wait) = tabs.next_wait(now, true, false) {
             ctx.request_repaint_after(Duration::from_secs_f64(wait.max(0.0)));
         }
         let mut go = None;
+        let mut picked = None;
         ui.allocate_ui_with_layout(
             egui::vec2(ui.available_width(), HEAD),
             Layout::left_to_right(Align::Center),
             |ui| {
                 ui.label(RichText::new(TITLE).font(semibold(BODY)).color(TEXT));
+                picked = Controls::dropdown(ui, "chat provider", pick.label(), &OPTIONS, &[]);
+                ui.label(
+                    RichText::new(active.name())
+                        .font(regular(BODY))
+                        .color(TEXT2),
+                );
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     go = ChatPane { tabs: &mut *tabs }.controls(ui);
                 });
             },
         );
+        if let Some(choice) = picked {
+            let next = ChatProvider::from_label(&choice);
+            if next != pick {
+                next.save(&chat_state);
+                self.provider = Some(next);
+                let cli = ChatPrw::active_cli(&home, &chat_state, now_ts);
+                self.active_cli = Some(cli);
+                self.checked_at = Some(now);
+            }
+        }
         if let Some(state) = tabs.current_mut() {
             go = ChatTabView { state: &mut *state }.ui(ui).or(go);
             if let Some(url) = state.go(&**prw, &NoDesk, go) {

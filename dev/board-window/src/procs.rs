@@ -86,7 +86,9 @@ impl Proc {
                 self.folder()
                     .map_or(self.name.clone(), |f| format!("{} {f}", self.name)),
             ),
-            "claude" | "agy" | "prw-dev" => Some(self.name.clone()),
+            name if name == "prw-dev" || prw_core::cli::Cli::parse(name).is_some() => {
+                Some(self.name.clone())
+            }
             _ => None,
         }
     }

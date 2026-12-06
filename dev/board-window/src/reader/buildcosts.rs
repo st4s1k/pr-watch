@@ -550,6 +550,8 @@ fn read_usd(kept: &mut Kept, answer: &Path) -> Option<f64> {
 }
 
 fn claude_log_usd(logs: &[PathBuf]) -> Option<f64> {
+    use num_traits::ToPrimitive;
+    let f = |n: u64| n.to_f64().unwrap_or_default();
     let mut total = 0.0;
     let mut found = false;
     let mut seen = HashSet::new();
@@ -557,26 +559,17 @@ fn claude_log_usd(logs: &[PathBuf]) -> Option<f64> {
         let Ok(text) = fs::read_to_string(log) else {
             continue;
         };
-        for line in text.lines().filter(|l| l.contains("\"usage\"")) {
-            let Ok(row) = serde_json::from_str::<Value>(line) else {
+        for entry in prw_core::cli::log::SessionLog::parse(prw_core::cli::Cli::Claude, &text) {
+            let Some(t) = entry.tokens else {
                 continue;
             };
-            let usage = &row["message"]["usage"];
-            if !usage.is_object() {
+            if !seen.insert(t.message_key) {
                 continue;
             }
-            let key = format!("{} {}", row["message"]["id"], row["requestId"]);
-            if !seen.insert(key) {
-                continue;
-            }
-            let n = |v: &Value| v.as_f64().unwrap_or(0.0);
-            let written_1h = n(&usage["cache_creation"]["ephemeral_1h_input_tokens"]);
-            let written_5m = n(&usage["cache_creation_input_tokens"]) - written_1h;
-            let input = n(&usage["input_tokens"]) + 1.25 * written_5m + 2.0 * written_1h;
-            let cache_read = n(&usage["cache_read_input_tokens"]);
-            let output = n(&usage["output_tokens"]);
-            let model = row["message"]["model"].as_str().unwrap_or("");
-            if let Some(usd) = usd_of(model, input, cache_read, output) {
+            let written_1h = f(t.cache_creation_1h);
+            let written_5m = f(t.cache_creation.saturating_sub(t.cache_creation_1h));
+            let input = f(t.input) + 1.25 * written_5m + 2.0 * written_1h;
+            if let Some(usd) = usd_of(&t.model, input, f(t.cache_read), f(t.output)) {
                 total += usd;
                 found = true;
             }
@@ -586,34 +579,28 @@ fn claude_log_usd(logs: &[PathBuf]) -> Option<f64> {
 }
 
 fn agy_log_usd(log: &Path, fallback_model: &str) -> Option<f64> {
+    use num_traits::ToPrimitive;
+    let f = |n: u64| n.to_f64().unwrap_or_default();
     let text = fs::read_to_string(log).ok()?;
     let mut total = 0.0;
     let mut found = false;
     let mut seen = HashSet::new();
-    for line in text.lines().filter(|l| l.contains("PLANNER_RESPONSE")) {
-        let Ok(row) = serde_json::from_str::<Value>(line) else {
+    for entry in prw_core::cli::log::SessionLog::parse(prw_core::cli::Cli::Agy, &text) {
+        if entry.who != prw_core::cli::logwho::LogWho::Model {
+            continue;
+        }
+        let Some(t) = entry.tokens else {
             continue;
         };
-        if row["type"].as_str() != Some("PLANNER_RESPONSE") {
+        if !t.message_key.is_empty() && !seen.insert(t.message_key) {
             continue;
         }
-        if !row["step_index"].is_null() {
-            let key = format!("{} {}", row["step_index"], row["created_at"]);
-            if !seen.insert(key) {
-                continue;
-            }
-        }
-        let n = |k: &str| row[k].as_f64().unwrap_or(0.0);
-        let model = row["model"]
-            .as_str()
-            .filter(|m| !m.is_empty())
-            .unwrap_or(fallback_model);
-        if let Some(usd) = usd_of(
-            model,
-            n("input_tokens"),
-            n("cache_read_tokens"),
-            n("output_tokens"),
-        ) {
+        let model = if t.model.is_empty() {
+            fallback_model
+        } else {
+            t.model.as_str()
+        };
+        if let Some(usd) = usd_of(model, f(t.input), f(t.cache_read), f(t.output)) {
             total += usd;
             found = true;
         }

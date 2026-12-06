@@ -122,9 +122,9 @@ fn a_pick_holds_the_row() {
     let cat = AgyCatalog::fallback("test");
     let pick = |pick: Source| chain_of(&o.build, pick, ON, "sonnet", "build", &cat);
     assert_eq!(pick(Source::Order), [CSUB, GSUB, SUB, API, GAPI]);
-    assert_eq!(pick(Source::Subscription), [SUB]);
-    assert_eq!(pick(Source::Api), [API, SUB]);
-    assert_eq!(pick(Source::Antigravity), [CSUB, GSUB, GAPI, SUB]);
+    assert_eq!(pick(Source::Subscription), [SUB, CSUB, GSUB, GAPI]);
+    assert_eq!(pick(Source::Api), [API, CSUB, GSUB, GAPI, SUB]);
+    assert_eq!(pick(Source::Antigravity), [CSUB, GSUB, GAPI, SUB, API]);
     let bare = [SUB];
     assert_eq!(
         chain_of(&bare, Source::Api, ON, "sonnet", "build", &cat),
@@ -161,13 +161,19 @@ fn a_switch_off_drops_its_steps() {
     );
     assert_eq!(chain(no_agy, Source::Order, "sonnet"), [SUB, API]);
     assert_eq!(chain(none, Source::Order, "sonnet"), [SUB]);
-    assert_eq!(chain(no_api, Source::Api, "sonnet"), [SUB]);
+    assert_eq!(
+        chain(no_api, Source::Api, "sonnet"),
+        [CSUB, GSUB, GAPI, SUB]
+    );
     assert_eq!(
         chain(ON, Source::Order, "fable"),
         [GSUB, SUB, API, GAPI],
         "agy lists no Fable"
     );
-    assert_eq!(chain(ON, Source::Antigravity, "fable"), [GSUB, GAPI, SUB]);
+    assert_eq!(
+        chain(ON, Source::Antigravity, "fable"),
+        [GSUB, GAPI, SUB, API]
+    );
 }
 
 #[test]
@@ -417,7 +423,7 @@ fn no_key_drops_the_steps_that_need_them() {
     );
     assert_eq!(
         chain(Keys::default(), Source::Antigravity, ON),
-        [CSUB, GSUB, SUB]
+        [CSUB, GSUB, SUB, API]
     );
     assert_eq!(
         chain(
@@ -491,4 +497,139 @@ fn unlisted_claude_step_drops_and_reports_via_skipped_unlisted() {
         ),
         [(CSUB, "opus".to_string())]
     );
+}
+
+#[test]
+fn picked_provider_goes_first_and_falls_back_on_limit() {
+    use prw_dev::session::sources::SessionSources;
+
+    let o = Orders::defaults();
+    let cat = AgyCatalog::fallback("test");
+    assert_eq!(
+        chain_of(&o.plan, Source::Subscription, ON, "opus", "plan", &cat),
+        [SUB, CSUB, GSUB, GAPI]
+    );
+    assert_eq!(
+        chain_of(&o.plan, Source::Antigravity, ON, "opus", "plan", &cat),
+        [CSUB, GSUB, GAPI, SUB, API]
+    );
+
+    let cells = default_cells("opus", NEON);
+    let src = ChainSources {
+        order: &o.plan,
+        cat: &cat,
+        cells: &cells,
+        keys: Keys::ALL,
+    };
+    let sub_steps = Chain::of(
+        &src,
+        Source::Subscription,
+        ON,
+        &row_at("opus", "high"),
+        "plan",
+    );
+    assert_eq!(
+        Chain::first(&sub_steps, |s| *s != SUB),
+        CSUB,
+        "when Claude subscription is out, falls back to Antigravity"
+    );
+    assert_eq!(
+        Chain::first(&sub_steps, |_| true),
+        SUB,
+        "returns to Claude subscription once ready"
+    );
+    let agy_steps = Chain::of(
+        &src,
+        Source::Antigravity,
+        ON,
+        &row_at("opus", "high"),
+        "plan",
+    );
+    assert_eq!(
+        Chain::first(&agy_steps, |s| !matches!(s, Step::Agy(..))),
+        SUB,
+        "when Antigravity is out, falls back to Claude"
+    );
+    assert_eq!(
+        Chain::first(&agy_steps, |_| true),
+        CSUB,
+        "returns to Antigravity once ready"
+    );
+    let _ = std::any::type_name::<&dyn SessionSources>();
+}
+
+#[test]
+fn retry_and_queue_add_obey_source_picks() {
+    use prw_dev::cmds::setsetting::SetSetting;
+    use prw_dev::reader::settings::Settings as BoardSettings;
+    use prw_dev::session::flags::Flags;
+    use prw_dev::session::sources::SessionSources;
+    use prw_dev::session::world::Real;
+
+    let top = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("chain-retry-qa-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&top);
+    let tools = top.join("dev");
+    let state = tools.join("state");
+    std::fs::create_dir_all(&state).unwrap();
+
+    SetSetting::run(
+        &tools,
+        &["tools".into(), "source".into(), "antigravity".into()],
+        false,
+    )
+    .unwrap();
+    SetSetting::run(
+        &tools,
+        &["bugs".into(), "source".into(), "subscription".into()],
+        false,
+    )
+    .unwrap();
+
+    let tools_world = Real::at(
+        &tools,
+        &top,
+        Flags {
+            lane: Some("tools".into()),
+            ..Flags::default()
+        },
+    );
+    assert_eq!(tools_world.pick("retry"), Source::Antigravity);
+    assert_eq!(tools_world.pick("queue-add"), Source::Antigravity);
+
+    let bugs_world = Real::at(
+        &tools,
+        &top,
+        Flags {
+            lane: Some("bugs".into()),
+            ..Flags::default()
+        },
+    );
+    assert_eq!(bugs_world.pick("retry"), Source::Subscription);
+    assert_eq!(bugs_world.pick("queue-add"), Source::Subscription);
+
+    SetSetting::run(
+        &tools,
+        &["retry".into(), "source".into(), "api".into()],
+        false,
+    )
+    .unwrap();
+    SetSetting::run(
+        &tools,
+        &["queue-add".into(), "source".into(), "subscription".into()],
+        false,
+    )
+    .unwrap();
+
+    assert_eq!(tools_world.pick("retry"), Source::Api);
+    assert_eq!(tools_world.pick("queue-add"), Source::Subscription);
+
+    let all: serde_json::Map<String, serde_json::Value> =
+        serde_json::from_str(&std::fs::read_to_string(state.join("sessions.json")).unwrap())
+            .unwrap();
+    let parsed = BoardSettings::default();
+    let _ = parsed;
+    assert_eq!(all["retry"]["source"], "api");
+    assert_eq!(all["queue-add"]["source"], "subscription");
+    let _ = std::fs::remove_dir_all(&top);
 }

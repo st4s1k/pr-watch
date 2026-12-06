@@ -14,9 +14,9 @@ impl EndSession {
     fn is_claude(command: &str) -> bool {
         let command = command.trim();
         let command = command.strip_prefix('/').unwrap_or(command);
-        ["claude", "agy"].iter().any(|name| {
+        prw_core::cli::Cli::ALL.iter().any(|cli| {
             command
-                .strip_prefix(name)
+                .strip_prefix(cli.word())
                 .is_some_and(|rest| rest.is_empty() || rest.starts_with(' '))
         })
     }

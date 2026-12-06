@@ -400,7 +400,7 @@ impl SessionSources for Roles {
     fn masters(&self) -> Masters {
         Masters {
             api: true,
-            agy: true,
+            agy: self.borrow().agy,
         }
     }
     fn ready(&self, step: &Step) -> bool {

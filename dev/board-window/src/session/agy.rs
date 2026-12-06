@@ -5,6 +5,7 @@ use crate::reader::agy::AgyCatalog;
 use crate::reader::sources::{Pool, Step, Way};
 use jiff::Timestamp;
 use num_traits::ToPrimitive;
+use prw_core::cli::headless::Headless;
 use regex::Regex;
 use serde_json::{json, Value};
 use std::sync::LazyLock;
@@ -129,36 +130,21 @@ impl Agy {
         step: &Step,
         guard_dir: &str,
     ) -> Vec<String> {
-        let mut args = vec!["-p".to_string(), prompt.to_string()];
-        if !conversation.is_empty() {
-            args.extend(["--conversation".to_string(), conversation.to_string()]);
-        }
-        args.extend(
-            [
-                "--dangerously-skip-permissions",
-                "--disable-slash-commands",
-                "--output-format",
-                "stream-json",
-            ]
-            .map(String::from),
-        );
-        if !guard_dir.is_empty() {
-            args.extend(["--add-dir".to_string(), guard_dir.to_string()]);
-        }
         let effort = Self::effort(model, s, cat);
-        if let Some(settings) = Self::settings_of(step, model, &s.effort) {
-            args.extend(["--settings".to_string(), settings]);
-        }
-        args.push("--model".to_string());
         let takes_effort = Self::orchestrator(model).is_none()
             && cat
                 .efforts_of(model)
                 .is_none_or(|efforts| !efforts.is_empty());
-        args.push(model.to_string());
-        if takes_effort {
-            args.extend(["--effort", effort].map(String::from));
-        }
-        args
+        step.cli().provider().headless_command(&Headless {
+            prompt: prompt.to_string(),
+            conversation: conversation.to_string(),
+            model: model.to_string(),
+            effort: effort.to_string(),
+            include_effort: takes_effort,
+            settings: Self::settings_of(step, model, &s.effort).unwrap_or_default(),
+            add_dir: guard_dir.to_string(),
+            ..Headless::default()
+        })
     }
 
     pub fn refusal_line(err: &str) -> String {

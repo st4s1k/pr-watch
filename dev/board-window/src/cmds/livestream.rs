@@ -1,54 +1,12 @@
 use super::switches::Switches;
 use crate::cmds::devhome::DevHome;
 use crate::whole::Whole;
-use serde_json::{Map, Value};
+use prw_core::cli::Cli;
+use serde_json::Value;
 use std::fmt::Write as _;
 use std::fs::{self, OpenOptions};
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
-
-type Given = Map<String, Value>;
-
-const KIND: &[(&str, &str)] = &[
-    ("Read", "read"),
-    ("Edit", "edit"),
-    ("Write", "write"),
-    ("MultiEdit", "edit"),
-    ("Bash", "run"),
-    ("Grep", "search"),
-    ("Glob", "find"),
-    ("Agent", "agent"),
-    ("Task", "agent"),
-    ("TodoWrite", "plan"),
-    ("WebFetch", "fetch"),
-];
-const FILES: &[&str] = &["Read", "Edit", "Write", "MultiEdit"];
-pub const AGY_RUN: &str = "run_command";
-pub const AGY_SCHEDULE: &str = "schedule";
-pub const AGY_KIND: &[(&str, &str)] = &[
-    (AGY_RUN, "run"),
-    (AGY_SCHEDULE, "schedule"),
-    ("view_file", "read"),
-    ("read_file", "read"),
-    ("list_dir", "read"),
-    ("edit_file", "edit"),
-    ("write_file", "edit"),
-    ("replace_file_content", "edit"),
-    ("multi_replace_file_content", "edit"),
-    ("write_to_file", "edit"),
-    ("sed_file", "edit"),
-    ("grep_search", "search"),
-    ("find_by_name", "find"),
-];
-const AGY_WHAT: &[&str] = &[
-    "CommandLine",
-    "Path",
-    "AbsolutePath",
-    "TargetFile",
-    "File",
-    "Query",
-    "Pattern",
-];
 
 fn py_space(c: char) -> bool {
     matches!(c, '\t'..='\r' | '\x1c'..='\x1f' | ' ' | '\u{85}' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}')
@@ -144,18 +102,6 @@ pub(crate) fn truthy(v: Option<&Value>) -> bool {
     }
 }
 
-fn text(v: Option<&Value>) -> String {
-    match v {
-        None | Some(Value::Null) => String::new(),
-        Some(v) => py_str(v),
-    }
-}
-
-fn record(v: Option<&Value>) -> &Given {
-    static NONE: std::sync::LazyLock<Given> = std::sync::LazyLock::new(Map::new);
-    v.and_then(Value::as_object).unwrap_or(&NONE)
-}
-
 fn cut(text: &str, n: usize) -> String {
     text.chars().take(n).collect()
 }
@@ -167,34 +113,6 @@ fn short(said: &str) -> String {
     } else {
         cut(&t, 149) + "…"
     }
-}
-
-fn what(tool: &str, given: &Given, parent: &str) -> String {
-    let field = |k: &str| text(given.get(k));
-    if FILES.contains(&tool) {
-        return field("file_path").replace(&format!("{parent}/"), "");
-    }
-    let either = |first: String, second: String| if first.is_empty() { second } else { first };
-    match tool {
-        "Bash" => either(field("description"), field("command")),
-        "Grep" | "Glob" => {
-            let path = if truthy(given.get("path")) {
-                field("path")
-            } else {
-                String::new()
-            };
-            format!("{} {}", field("pattern"), path).trim().to_string()
-        }
-        "Agent" | "Task" => either(field("description"), cut(&field("prompt"), 80)),
-        _ => cut(&py_json(&Value::Object(given.clone())), 120),
-    }
-}
-
-fn kind_of(table: &[(&str, &str)], name: &str) -> String {
-    table
-        .iter()
-        .find(|(n, _)| *n == name)
-        .map_or_else(|| cut(&name.to_lowercase(), 6), |(_, k)| k.to_string())
 }
 
 pub(crate) fn step_line(at: &str, kind: &str, said: &str) -> String {
@@ -216,58 +134,6 @@ pub fn parse_step(line: &str) -> Option<(&str, &str, &str)> {
         .split_once(' ')
         .unwrap_or((&line[6..], ""));
     Some((at, kind, said.trim()))
-}
-
-fn steps_of(event: &Given, parent: &str) -> Vec<(String, String)> {
-    let blocks = record(event.get("message"))
-        .get("content")
-        .and_then(Value::as_array)
-        .map_or(&[][..], Vec::as_slice);
-    let mut steps = Vec::new();
-    for block in blocks.iter().filter_map(Value::as_object) {
-        match block.get("type").and_then(Value::as_str) {
-            Some("tool_use") => {
-                let name = block
-                    .get("name")
-                    .filter(|n| !n.is_null())
-                    .map_or("tool".to_string(), py_str);
-                steps.push((
-                    kind_of(KIND, &name),
-                    what(&text(block.get("name")), record(block.get("input")), parent),
-                ));
-            }
-            Some("thinking") if !js_trim(&text(block.get("thinking"))).is_empty() => {
-                steps.push(("think".into(), text(block.get("thinking"))));
-            }
-            Some("text") if !js_trim(&text(block.get("text"))).is_empty() => {
-                steps.push(("note".into(), text(block.get("text"))));
-            }
-            _ => {}
-        }
-    }
-    steps
-}
-
-fn is_agy(event: &Given) -> bool {
-    event.get("event").is_some_and(Value::is_string) && !event.contains_key("type")
-}
-
-fn agy_step(event: &Given, parent: &str) -> Option<(String, String)> {
-    let u = record(event.get("step_update"));
-    if u.get("step_type").and_then(Value::as_str) != Some("tool")
-        || u.get("state").and_then(Value::as_str) != Some("ACTIVE")
-    {
-        return None;
-    }
-    let given = record(record(u.get("tool_info")).get("parameters"));
-    let name = text(u.get("tool_name"));
-    let said = match AGY_WHAT.iter().find(|k| truthy(given.get(**k))) {
-        Some(k) => text(given.get(*k))
-            .replacen("file://", "", 1)
-            .replace(&format!("{parent}/"), ""),
-        None => cut(&py_json(&Value::Object(given.clone())), 120),
-    };
-    Some((kind_of(AGY_KIND, &name), said))
 }
 
 fn last_line(answer: &str) -> String {
@@ -306,60 +172,6 @@ fn beside(answer: &Path, suffix: &str) -> PathBuf {
     PathBuf::from(format!("{}{suffix}", answer.display()))
 }
 
-fn agy_event(
-    event: &Given,
-    answer: &Path,
-    sid: &mut String,
-    tokens: &mut f64,
-    parent: &str,
-    say: &mut dyn FnMut(&str, &str),
-) -> Option<String> {
-    let kind = event.get("event").and_then(Value::as_str).unwrap_or("");
-    let got = match kind {
-        "result" => record(event.get("result")),
-        "init" => event,
-        _ => record(event.get("step_update")),
-    };
-    if let Some(id) = got
-        .get("conversation_id")
-        .and_then(Value::as_str)
-        .filter(|i| !i.is_empty() && *i != sid.as_str())
-    {
-        *sid = id.to_string();
-        let _ = fs::write(beside(answer, ".sid"), format!("{sid}\n"));
-    }
-    if kind == "step_update" {
-        if let Some((k, said)) = agy_step(event, parent) {
-            say(&k, &said);
-        }
-    }
-    if kind == "init" {
-        let _ = fs::write(beside(answer, ".tokens"), "0\n");
-    }
-    if let Some(used) = record(event.get("step_update"))
-        .get("usage")
-        .and_then(|u| u.get("total_tokens"))
-        .and_then(Value::as_f64)
-    {
-        *tokens += used;
-        let _ = fs::write(beside(answer, ".tokens"), format!("{}\n", number(*tokens)));
-    }
-    if kind == "result" {
-        let total = got
-            .get("usage")
-            .and_then(|u| u.get("total_tokens"))
-            .and_then(Value::as_f64)
-            .unwrap_or(0.0);
-        let _ = fs::write(beside(answer, ".tokens"), format!("{}\n", number(total)));
-        return Some(if truthy(got.get("response")) {
-            text(got.get("response"))
-        } else {
-            String::new()
-        });
-    }
-    None
-}
-
 pub fn follow(lines: impl Iterator<Item = String>, answer_file: &Path, label: &str, to: To) {
     let To {
         live,
@@ -381,62 +193,56 @@ pub fn follow(lines: impl Iterator<Item = String>, answer_file: &Path, label: &s
     let mut tokens = 0.0;
     let mut keyed = false;
     for raw in lines {
-        let Ok(Value::Object(event)) = serde_json::from_str::<Value>(&raw) else {
+        let Some((cli, event)) = Cli::ALL.into_iter().find_map(|cli| {
+            cli.provider()
+                .parse_stream_line(&raw, parent)
+                .map(|ev| (cli, ev))
+        }) else {
             continue;
         };
-        if is_agy(&event) {
-            if let Some(result) =
-                agy_event(&event, answer_file, &mut sid, &mut tokens, parent, &mut say)
-            {
-                answer = result;
-            }
-            continue;
-        }
-        if let Some(id) = event
-            .get("session_id")
-            .and_then(Value::as_str)
-            .filter(|i| !i.is_empty() && *i != sid)
-        {
+        if let Some(id) = event.session_id.as_deref().filter(|id| *id != sid.as_str()) {
             sid = id.to_string();
             let _ = fs::write(beside(answer_file, ".sid"), format!("{sid}\n"));
         }
-        let kind = (
-            event.get("type").and_then(Value::as_str),
-            event.get("subtype").and_then(Value::as_str),
-        );
-        if kind == (Some("system"), Some("init")) {
-            keyed = by_token
-                || event.get("apiKeySource").and_then(Value::as_str) == Some("ANTHROPIC_API_KEY");
-            for part in ["model", "effort", "apiKeySource"] {
-                if let Some(v) = event
-                    .get(part)
-                    .filter(|v| !v.is_null() && v.as_str() != Some(""))
-                {
-                    let _ = fs::write(
-                        beside(answer_file, &format!(".{}", part.to_lowercase())),
-                        format!("{}\n", py_str(v)),
-                    );
+        if event.init {
+            if cli == Cli::Agy {
+                let _ = fs::write(beside(answer_file, ".tokens"), "0\n");
+            } else {
+                keyed = by_token || event.api_key_source.as_deref() == Some("ANTHROPIC_API_KEY");
+                for (part, val) in [
+                    ("model", &event.model),
+                    ("effort", &event.effort),
+                    ("apikeysource", &event.api_key_source),
+                ] {
+                    if let Some(v) = val {
+                        let _ =
+                            fs::write(beside(answer_file, &format!(".{part}")), format!("{v}\n"));
+                    }
                 }
             }
         }
-        match kind.0 {
-            Some("assistant") => steps_of(&event, parent)
-                .iter()
-                .for_each(|(k, said)| say(k, said)),
-            Some("result") => {
-                answer = if truthy(event.get("result")) {
-                    text(event.get("result"))
-                } else {
-                    String::new()
-                };
-                if let (true, Some(usd)) =
-                    (keyed, event.get("total_cost_usd").and_then(Value::as_f64))
-                {
-                    let _ = fs::write(beside(answer_file, ".usd"), format!("{usd}\n"));
-                    spend(usd);
-                }
+        for step in &event.steps {
+            say(&step.kind, &step.text);
+        }
+        if let Some(used) = event.tokens_delta {
+            tokens += used;
+            let _ = fs::write(
+                beside(answer_file, ".tokens"),
+                format!("{}\n", number(tokens)),
+            );
+        }
+        if let Some(total) = event.tokens_total {
+            let _ = fs::write(
+                beside(answer_file, ".tokens"),
+                format!("{}\n", number(total)),
+            );
+        }
+        if let Some(res) = event.result {
+            answer = res;
+            if let (true, Some(usd)) = (keyed, event.cost_usd) {
+                let _ = fs::write(beside(answer_file, ".usd"), format!("{usd}\n"));
+                spend(usd);
             }
-            _ => {}
         }
     }
     let _ = fs::write(answer_file, format!("{answer}\n"));

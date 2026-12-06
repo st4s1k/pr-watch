@@ -13,7 +13,7 @@ use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
-pub const FILE: &str = "agy-models.json";
+pub const FILE: &str = prw_core::cli::models::Models::CACHE_FILE;
 pub const AGY_TAKES_CLAUDE_KEY: bool = false;
 pub const LIMIT: Duration = Duration::from_secs(8);
 const FRESH: i64 = 24 * 3600;
@@ -444,19 +444,20 @@ impl Drop for AcpConfig {
 }
 
 pub fn agy_program_in(home: &Path) -> String {
-    let own = home.join(".local/bin/agy");
+    let name = prw_core::cli::Cli::Agy.word();
+    let own = home.join(".local/bin").join(name);
     if own.exists() {
         own.display().to_string()
     } else {
-        "agy".to_string()
+        name.to_string()
     }
 }
 
 pub fn agy_program() -> String {
-    let home = std::env::var_os("HOME")
-        .map(PathBuf::from)
-        .unwrap_or_default();
-    agy_program_in(&home)
+    prw_core::cli::Cli::Agy.program().map_or_else(
+        |_| agy_program_in(&PathBuf::from(std::env::var_os("HOME").unwrap_or_default())),
+        |p| p.display().to_string(),
+    )
 }
 
 pub fn read_live(dir: &Path) -> Result<AgyCatalog, Error> {

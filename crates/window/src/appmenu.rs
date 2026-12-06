@@ -23,7 +23,7 @@ impl AppMenu {
             })
             .collect();
         #[cfg(feature = "dev")]
-        let dev_panes = Pane::ALL
+        let mut dev_panes: Vec<MenuBarItem> = Pane::ALL
             .iter()
             .copied()
             .filter(|pane| pane.dev_card().is_some())
@@ -33,6 +33,12 @@ impl AppMenu {
                 enabled: Self::pane_enabled(frame, pane, main_shown),
             })
             .collect();
+        #[cfg(feature = "dev")]
+        dev_panes.push(MenuBarItem {
+            action: MenuAction::DevChat,
+            name: "Dev chat",
+            enabled: true,
+        });
         Self {
             view_panes,
             #[cfg(feature = "dev")]

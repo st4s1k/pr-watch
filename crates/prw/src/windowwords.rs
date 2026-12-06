@@ -779,16 +779,28 @@ impl Prw for Served {
     }
 
     fn tool_read(&self, path: String) -> Receiver<Told> {
-        self.on_thread(
-            move |state_dir| match prw_serve::Serve::of(state_dir).get(&path) {
+        self.on_thread(move |state_dir| {
+            #[cfg(feature = "dev")]
+            if let Some(dev) = crate::devchat::DevChatApi::for_tools(state_dir) {
+                if let Some(told) = dev.handle_read(&path) {
+                    return told;
+                }
+            }
+            match prw_serve::Serve::of(state_dir).get(&path) {
                 Ok((status, raw)) => Self::told(status, &raw),
                 Err(failure) => Told::failed(&failure.line),
-            },
-        )
+            }
+        })
     }
 
     fn tool_post(&self, path: String, body: serde_json::Value) -> Receiver<Told> {
         self.on_thread(move |state_dir| {
+            #[cfg(feature = "dev")]
+            if let Some(dev) = crate::devchat::DevChatApi::for_tools(state_dir) {
+                if let Some(told) = dev.handle_post(&path, &body) {
+                    return told;
+                }
+            }
             match prw_serve::Serve::of(state_dir).post(&path, &body.to_string()) {
                 Ok((status, raw)) => Self::told(status, &raw),
                 Err(failure) => Told::failed(&failure.line),

@@ -910,6 +910,13 @@ impl App {
         self.focus_pane(Pane::Chat);
     }
 
+    #[cfg(feature = "dev")]
+    pub fn open_dev_chat(&mut self) {
+        let checkout = crate::devpanes::DevPanes::tools_dir()
+            .map(|tools| prw_dev::devchat::DevChat::checkout(&tools));
+        self.open_chat(ChatUse::dev_chat(checkout.as_deref()));
+    }
+
     fn poll_chat(&mut self, now: f64) {
         for ask in self.state.tickets.asks.take_opened() {
             self.open_chat(ChatUse::needed(&ask));
@@ -919,6 +926,15 @@ impl App {
             Some(ChatEvent::Tickets) => self.focus_pane(Pane::Tickets),
             None => {}
         }
+        #[cfg(feature = "dev")]
+        if let Some(tools) = crate::devpanes::DevPanes::tools_dir() {
+            self.state.dev_panes.check_settle(
+                &tools,
+                &mut self.state.chats,
+                &*self.prw,
+                std::time::SystemTime::now(),
+            );
+        }
     }
 
     fn chat_go(&mut self, go: Option<ChatGo>, ctx: &Context) {
@@ -927,6 +943,8 @@ impl App {
         match go {
             Some(ChatGo::Open(using)) => return self.open_chat(using),
             Some(ChatGo::Add) => return self.open_chat(ChatUse::clean()),
+            #[cfg(feature = "dev")]
+            Some(ChatGo::DevChat) => return self.open_dev_chat(),
             Some(ChatGo::Pick(at)) => return tabs.pick(at),
             Some(ChatGo::Hide(at)) => return tabs.hide(at),
             Some(ChatGo::Terminal(session)) => return self.watch(session),
@@ -1272,6 +1290,8 @@ impl App {
             MenuAction::Settings => self.focus_pane(Pane::Settings),
             MenuAction::ResetLayout => self.reset_layout(),
             MenuAction::Show(pane) => self.focus_pane(pane),
+            #[cfg(feature = "dev")]
+            MenuAction::DevChat => self.open_dev_chat(),
             MenuAction::Welcome => self.show_welcome(),
         }
     }

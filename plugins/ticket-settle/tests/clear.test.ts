@@ -203,3 +203,20 @@ test('/settle runs prw-ticket-workflow when the team skill is not there', async 
   await clock.advance(5)
   expect(seen.runs.map((r) => r.command)).toEqual(['prw-ticket-workflow'])
 })
+
+test('/settle goes on to the project\'s own settle skill and runs no ticket workflow', async ($, on) => {
+  const { seen, clock } = world(on)
+  seen.files.add('/svc/.claude/skills/settle')
+  await start($)
+  await $.command.run({ command: 'settle', args: '' } as never)
+  await clock.advance(5)
+  expect(seen.runs).toEqual([{ command: 'settle', args: '' }])
+})
+
+test('/settle still runs the ticket workflow in a folder with no project settle skill', async ($, on) => {
+  const { seen, clock } = world(on)
+  await start($)
+  await $.command.run({ command: 'settle', args: '' } as never)
+  await clock.advance(5)
+  expect(seen.runs.map((r) => r.command)).toEqual(['prw-ticket-workflow'])
+})

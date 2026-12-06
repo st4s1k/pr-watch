@@ -1,5 +1,5 @@
-mod app;
-mod icon;
+pub mod app;
+pub mod icon;
 pub mod menu;
 
 use crate::cmds::devhome::DevHome;

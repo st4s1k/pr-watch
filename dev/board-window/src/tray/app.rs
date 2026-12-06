@@ -1,6 +1,7 @@
 use super::icon;
 use super::menu::{Entry, Look, Press, Shown};
 use crate::reader::Kept;
+use objc2_foundation::NSString;
 use serde_json::Value;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -12,6 +13,7 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::platform::macos::{ActivationPolicy, EventLoopBuilderExtMacOS};
 use winit::window::WindowId;
 
+pub const AUTOSAVE_NAME: &str = "prw-dev-tray";
 const EVERY: Duration = Duration::from_secs(3);
 const LOOK: Duration = Duration::from_secs(60);
 
@@ -154,13 +156,17 @@ impl ApplicationHandler<Press> for App {
         if cause == StartCause::Init {
             let look = Look::Dim;
             self.tray = icon::MenuIcon::of(look).and_then(|icon| {
-                TrayIconBuilder::new()
+                let tray = TrayIconBuilder::new()
                     .with_icon_as_template(true)
                     .with_icon(icon)
                     .with_tooltip("PR Watch devboard")
                     .build()
                     .map_err(|e| eprintln!("the menu bar icon could not be made: {e}"))
-                    .ok()
+                    .ok()?;
+                if let Some(status_item) = tray.ns_status_item() {
+                    status_item.setAutosaveName(Some(&NSString::from_str(AUTOSAVE_NAME)));
+                }
+                Some(tray)
             });
             self.refresh();
         }

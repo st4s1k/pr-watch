@@ -1,12 +1,13 @@
 use mockall::predicate::eq;
-use serde_json::json;
+use prw_core::jira::ticket::Person;
+use prw_core::jira::WorklogEntry;
+use prw_core::ticketboard::MockTicketBoard;
 
 use super::*;
-use crate::MockTracker;
 
-fn log(tracker: &MockTracker) -> Worklog<'_> {
+fn log(board: &MockTicketBoard) -> Worklog<'_> {
     Worklog {
-        tracker,
+        board,
         key: "PRJ-1",
         seconds: 5400,
     }
@@ -38,10 +39,10 @@ fn the_work_is_logged_once_and_a_repeat_says_already_there() {
         (false, "200 900 5400s on PRJ-1\n"),
         (true, "Already there 900 5400s on PRJ-1\n"),
     ] {
-        let mut tracker = MockTracker::new();
-        tracker
-            .expect_work_log()
-            .with(eq("PRJ-1"), eq(json!({"timeSpentSeconds": 5400})))
+        let mut board = MockTicketBoard::new();
+        board
+            .expect_log_work()
+            .with(eq("PRJ-1"), eq(WorklogEntry::with_text(5400, 0, "")))
             .times(1)
             .returning(move |_, _| {
                 Ok(if there {
@@ -50,8 +51,8 @@ fn the_work_is_logged_once_and_a_repeat_says_already_there() {
                     Wrote::Posted("900".into())
                 })
             });
-        let out = log(&tracker)
-            .send(json!({"timeSpentSeconds": 5400}), None)
+        let out = log(&board)
+            .send(WorklogEntry::with_text(5400, 0, ""), false)
             .unwrap();
         assert_eq!(out, said);
     }
@@ -59,17 +60,17 @@ fn the_work_is_logged_once_and_a_repeat_says_already_there() {
 
 #[test]
 fn a_dry_run_shows_the_mention_and_logs_nothing() {
-    let mut tracker = MockTracker::new();
-    tracker
-        .expect_people()
-        .returning(|_| Ok(json!([{"accountId": "a-1", "displayName": "AnnLee"}])));
-    let request = json!({"comment": prw_core::jira::adf::to_adf("with @AnnLee")});
-    let work = Entry {
-        seconds: 5400,
-        began: 0,
-        comment: "",
-    };
-    let out = log(&tracker).send(request, Some(&work)).unwrap();
+    let mut board = MockTicketBoard::new();
+    board.expect_find_people().returning(|_| {
+        Ok(vec![Person {
+            account_id: "a-1".into(),
+            display_name: "AnnLee".into(),
+            active: true,
+            ..Person::default()
+        }])
+    });
+    let work = WorklogEntry::with_text(5400, 0, "with @AnnLee");
+    let out = log(&board).send(work, true).unwrap();
     assert!(
         out.starts_with("POST /rest/api/3/issue/PRJ-1/worklog\ntimeSpentSeconds: 5400\n"),
         "{out}"
@@ -79,9 +80,9 @@ fn a_dry_run_shows_the_mention_and_logs_nothing() {
 
 #[test]
 fn a_wrong_name_logs_nothing() {
-    let mut tracker = MockTracker::new();
-    tracker.expect_people().returning(|_| Ok(json!([])));
-    let request = json!({"comment": prw_core::jira::adf::to_adf("with @Zed")});
-    let refused = log(&tracker).send(request, None).unwrap_err();
+    let mut board = MockTicketBoard::new();
+    board.expect_find_people().returning(|_| Ok(Vec::new()));
+    let work = WorklogEntry::with_text(5400, 0, "with @Zed");
+    let refused = log(&board).send(work, false).unwrap_err();
     assert!(refused.line.contains("'@Zed'"), "{}", refused.line);
 }

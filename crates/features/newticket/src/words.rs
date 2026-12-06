@@ -16,7 +16,6 @@ use std::fmt::Write as _;
 use crate::api::NewTicketApi;
 use crate::draft::Draft;
 use crate::plan::Plan;
-use crate::JiraPart;
 
 const MAX_BODY: usize = 1 << 20;
 const NO_DRAFT: &str = "no draft to show: none is open in this chat\n";
@@ -30,7 +29,6 @@ pub struct DraftWords<'a> {
     pub conn: &'a mut Connection,
     pub now: i64,
     pub board: &'a dyn TicketBoard,
-    pub jira: JiraPart<'a>,
 }
 
 impl<'a> DraftWords<'a> {
@@ -262,7 +260,6 @@ impl<'a> DraftWords<'a> {
     fn press(&mut self, id: &str, update: bool, anyway: bool) -> Result<String, Failure> {
         let request = json!({"chat": id, "anyway": anyway});
         let found = Draft::new(self.conn, id).load();
-        let jira = self.jira;
         let mut api = NewTicketApi::new(
             self.state_dir,
             self.sessions,
@@ -289,8 +286,8 @@ impl<'a> DraftWords<'a> {
             (Some(found), true) if found["mode"] == "create" => {
                 return Err(usage("this draft makes a new ticket: run `create`"));
             }
-            (Some(_), false) => api.make(&request, self.board, jira),
-            (Some(_), true) => api.change(&request, self.board, jira),
+            (Some(_), false) => api.make(&request, self.board),
+            (Some(_), true) => api.change(&request, self.board),
         };
         let message = answer["message"].as_str().unwrap_or("");
         if status == 200 {

@@ -1,45 +1,33 @@
+use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_core::wire::Reply;
 use std::fmt::Write as _;
 
-use crate::{failure, JiraTracker, Tracker, Word};
+use crate::{failure, Word};
 
 pub(crate) struct Transition<'a> {
-    tracker: &'a dyn Tracker,
+    board: &'a dyn TicketBoard,
     key: &'a str,
 }
 
 impl Transition<'_> {
     pub(crate) fn run(word: &Word, key: &str, id: Option<&str>) -> Reply {
-        let jira = word.open()?;
-        Transition {
-            tracker: &JiraTracker::of(jira),
-            key,
-        }
-        .moves(id)
+        let board = word.open_board()?;
+        Transition { board, key }.moves(id)
     }
 
     fn moves(&self, id: Option<&str>) -> Reply {
-        let (tracker, key) = (self.tracker, self.key);
+        let (board, key) = (self.board, self.key);
         let mut out = String::new();
         if let Some(id) = id {
-            tracker.move_to(key, id).map_err(failure)?;
+            board.move_ticket(key, id).map_err(failure)?;
             out.push_str("applied 204\n");
         }
-        let issue = tracker.story(key, "status").map_err(failure)?;
-        let _ = writeln!(
-            out,
-            "{key} status: {}",
-            issue["fields"]["status"]["name"].as_str().unwrap_or("")
-        );
-        let moves = tracker.transitions(key).map_err(failure)?;
-        for one in moves["transitions"].as_array().into_iter().flatten() {
-            let _ = writeln!(
-                out,
-                "  {}: {} -> {}",
-                one["id"].as_str().unwrap_or(""),
-                one["name"].as_str().unwrap_or(""),
-                one["to"]["name"].as_str().unwrap_or("")
-            );
+        let issue = board
+            .read_ticket(key, TicketScope::Status)
+            .map_err(failure)?;
+        let _ = writeln!(out, "{key} status: {}", issue.status.name);
+        for one in board.transitions(key).map_err(failure)? {
+            let _ = writeln!(out, "  {}: {} -> {}", one.id, one.name, one.to_name);
         }
         Ok(out)
     }

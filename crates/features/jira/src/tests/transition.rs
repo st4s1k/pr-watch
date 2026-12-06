@@ -1,38 +1,53 @@
 use mockall::predicate::eq;
+use prw_core::jira::metadata::Transition as BoardTransition;
+use prw_core::jira::ticket::Ticket;
+use prw_core::ticketboard::{MockTicketBoard, TicketScope};
 use serde_json::json;
 
 use super::*;
-use crate::MockTracker;
 
-fn tracker() -> MockTracker {
-    let mut tracker = MockTracker::new();
-    tracker
-        .expect_story()
-        .returning(|_, _| Ok(json!({"fields": {"status": {"name": "To Do"}}})));
-    tracker.expect_transitions().returning(|_| {
-        Ok(json!({"transitions": [{"id": "31", "name": "Start", "to": {"name": "In Progress"}}]}))
+fn board() -> MockTicketBoard {
+    let mut board = MockTicketBoard::new();
+    board
+        .expect_read_ticket()
+        .with(eq("PRJ-1"), eq(TicketScope::Status))
+        .returning(|_, _| {
+            Ok(Ticket::from_rest(
+                &json!({"fields": {"status": {"name": "To Do"}}}),
+                None,
+                &[],
+                false,
+            ))
+        });
+    board.expect_transitions().returning(|_| {
+        Ok(vec![BoardTransition {
+            id: "31".into(),
+            name: "Start".into(),
+            to_name: "In Progress".into(),
+            to_category: String::new(),
+        }])
     });
-    tracker
+    board
 }
 
 #[test]
 fn a_move_sends_its_transition_id_once_and_listing_sends_none() {
-    let listing = tracker();
+    let listing = board();
     let listed = Transition {
-        tracker: &listing,
+        board: &listing,
         key: "PRJ-1",
     }
     .moves(None)
     .unwrap();
     assert_eq!(listed, "PRJ-1 status: To Do\n  31: Start -> In Progress\n");
-    let mut moving = tracker();
+    let mut moving = board();
     moving
-        .expect_move_to()
+        .expect_move_ticket()
         .with(eq("PRJ-1"), eq("31"))
         .times(1)
         .returning(|_, _| Ok(()));
     let moved = Transition {
-        tracker: &moving,
+        board: &moving,
         key: "PRJ-1",
     }
     .moves(Some("31"))

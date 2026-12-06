@@ -2,7 +2,7 @@ use std::fmt::Write as _;
 
 use prw_core::jira::metadata::FieldSpec;
 use prw_core::jira::{adf, Fail};
-use prw_core::jirarest::JiraRest;
+use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_core::wire::{usage, Args, Failure, Reply};
 use serde_json::{json, Value};
 
@@ -10,7 +10,7 @@ use crate::wiki::Wiki;
 use crate::{failure, Word};
 
 pub(crate) struct Create<'a> {
-    rest: &'a dyn JiraRest,
+    board: &'a dyn TicketBoard,
     project: String,
     kind: String,
     sibling: String,
@@ -108,7 +108,7 @@ fn bold(text: &str) -> String {
     out
 }
 
-fn pick_labels(sibling: &Value, text: &str, chosen: Option<&str>) -> (Vec<String>, Vec<String>) {
+fn pick_labels(sibling: &[String], text: &str, chosen: Option<&str>) -> (Vec<String>, Vec<String>) {
     let named = |label: &str| {
         text.split(|c: char| !(c.is_alphanumeric() || c == '-' || c == '_'))
             .any(|word| word == label)
@@ -117,13 +117,7 @@ fn pick_labels(sibling: &Value, text: &str, chosen: Option<&str>) -> (Vec<String
         let kept = chosen.split(',').map(str::trim).filter(|l| !l.is_empty());
         return (kept.map(String::from).collect(), Vec::new());
     }
-    sibling
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
-        .map(String::from)
-        .partition(|label| named(label))
+    sibling.iter().cloned().partition(|label| named(label))
 }
 
 pub fn create_value_for(field: &FieldSpec, value: &Value) -> Option<Value> {
@@ -148,16 +142,6 @@ pub fn create_value_for(field: &FieldSpec, value: &Value) -> Option<Value> {
     } else {
         None
     }
-}
-
-pub fn create_value(schema: &Value, value: &Value) -> Option<Value> {
-    let field = FieldSpec {
-        schema_type: schema["type"].as_str().unwrap_or("").to_string(),
-        items_type: schema["items"].as_str().unwrap_or("").to_string(),
-        custom: schema["custom"].as_str().unwrap_or("").to_string(),
-        ..FieldSpec::default()
-    };
-    create_value_for(&field, value)
 }
 
 pub fn copy_spec_fields(
@@ -187,14 +171,6 @@ pub fn copy_spec_fields(
     (fields, copied, left)
 }
 
-pub fn copy_fields(
-    meta: &[Value],
-    like: &Value,
-) -> (serde_json::Map<String, Value>, Vec<String>, Vec<String>) {
-    let specs: Vec<FieldSpec> = meta.iter().map(FieldSpec::from_rest).collect();
-    copy_spec_fields(&specs, like)
-}
-
 pub fn markdown_to_adf(text: &str) -> Value {
     adf::to_adf(&unwrap(text))
 }
@@ -204,17 +180,13 @@ impl Create<'_> {
         let Some(parent) = parent else {
             return (None, "assignee: nobody (no story)");
         };
-        let account = |path: &str| {
-            self.rest.get(path).ok().and_then(|one| {
-                one["accountId"].as_str().map(String::from).or_else(|| {
-                    one["fields"]["assignee"]["accountId"]
-                        .as_str()
-                        .map(String::from)
-                })
-            })
-        };
-        let owner = account(&format!("/rest/api/3/issue/{parent}?fields=assignee"));
-        match (owner, account("/rest/api/3/myself")) {
+        let owner = self
+            .board
+            .read_ticket(parent, TicketScope::Assignee)
+            .ok()
+            .and_then(|ticket| ticket.assignee.map(|person| person.account_id));
+        let me = self.board.me().ok().map(|person| person.account_id);
+        match (owner, me) {
             (Some(owner), Some(me)) if owner == me => (Some(me), "assignee: you"),
             (Some(_), Some(_)) => (None, "assignee: nobody (the story is not yours)"),
             _ => (None, "assignee: nobody (the story's assignee is unknown)"),
@@ -229,28 +201,16 @@ impl Create<'_> {
 
     fn made_already(&self, parent: Option<&str>) -> Result<Option<String>, Fail> {
         let (project, summary) = (&self.project, &self.summary);
-        let place = parent.map_or_else(
-            || format!("project = {project}"),
-            |key| format!("parent = {key}"),
-        );
-        let found = self.rest.search(&json!({
-            "jql": format!("{place} AND creator = currentUser() AND created >= -10m"),
-            "fields": ["summary", "parent"],
-            "maxResults": 50,
-        }))?;
-        Ok(found["issues"]
-            .as_array()
+        let found = self
+            .board
+            .recent_created(project, parent.map(String::from))?;
+        Ok(found
             .into_iter()
-            .flatten()
             .find(|one| {
-                one["fields"]["summary"] == summary.as_str()
-                    && parent.is_none_or(|key| {
-                        one["fields"]["parent"]["key"]
-                            .as_str()
-                            .is_none_or(|got| got == key)
-                    })
+                one.summary == summary.as_str()
+                    && parent.is_none_or(|key| one.parent.as_ref().is_none_or(|got| got.key == key))
             })
-            .and_then(|one| one["key"].as_str().map(String::from)))
+            .map(|one| one.key))
     }
 
     pub(crate) fn run(word: &Word, file: &str) -> Reply {
@@ -266,9 +226,9 @@ impl Create<'_> {
             .and_then(|rest| rest.split_once('\n'))
             .ok_or_else(|| usage("the body must start with a \"# <title>\" line"))?;
         let (summary, text) = (title.0.trim().to_string(), unwrap(title.1));
-        let jira = word.open()?;
+        let board = word.open_board()?;
         Create {
-            rest: jira,
+            board,
             project,
             kind,
             sibling,
@@ -285,47 +245,34 @@ impl Create<'_> {
     fn make(&self) -> Reply {
         let (project, kind, sibling) = (&self.project, &self.kind, &self.sibling);
         let (summary, text) = (&self.summary, &self.text);
-        let types = self
-            .rest
-            .get(&format!(
-                "/rest/api/3/issue/createmeta/{project}/issuetypes"
-            ))
-            .map_err(failure)?;
-        let type_id = types["issueTypes"]
-            .as_array()
+        let types = self.board.issue_types(project).map_err(failure)?;
+        let type_id = types
             .into_iter()
-            .flatten()
-            .find(|one| one["name"] == kind.as_str())
-            .and_then(|one| one["id"].as_str())
-            .ok_or_else(|| usage(format!("{project} has no issue type {kind}")))?
-            .to_string();
-        let meta = self
-            .rest
-            .get(&format!(
-                "/rest/api/3/issue/createmeta/{project}/issuetypes/{type_id}?maxResults=200"
-            ))
+            .find(|one| one.name == kind.as_str())
+            .map(|one| one.id)
+            .ok_or_else(|| usage(format!("{project} has no issue type {kind}")))?;
+        let listed = self
+            .board
+            .create_fields(project, &type_id)
             .map_err(failure)?;
         let like = self
-            .rest
-            .get(&format!("/rest/api/3/issue/{sibling}"))
-            .map_err(failure)?["fields"]
-            .clone();
+            .board
+            .read_ticket(sibling, TicketScope::Full)
+            .map_err(failure)?;
         let mut fields = json!({"project": {"key": project}, "issuetype": {"id": type_id}, "summary": summary,
             "description": adf::to_adf(text)});
         let parent = self
             .parent
             .map(String::from)
-            .or_else(|| like["parent"]["key"].as_str().map(String::from));
+            .or_else(|| like.parent.as_ref().map(|parent| parent.key.clone()));
         if let Some(parent) = &parent {
             fields["parent"] = json!({"key": parent});
         }
-        let listed = meta["fields"].as_array().cloned().unwrap_or_default();
-        let (copied_fields, copied, mut left) = copy_fields(&listed, &like);
+        let (copied_fields, copied, mut left) = copy_spec_fields(&listed, &like.raw_fields);
         if let Some(all) = fields.as_object_mut() {
             all.extend(copied_fields);
         }
-        let (kept, dropped) =
-            pick_labels(&like["labels"], &format!("{summary}\n{text}"), self.labels);
+        let (kept, dropped) = pick_labels(&like.labels, &format!("{summary}\n{text}"), self.labels);
         if !kept.is_empty() {
             fields["labels"] = json!(kept);
         }
@@ -348,14 +295,14 @@ impl Create<'_> {
             return Ok(out);
         }
         if let Some(key) = self.made_already(parent.as_deref()).map_err(failure)? {
-            let _ = writeln!(out, "Already there {key} {}/browse/{key}", self.rest.site());
+            let _ = writeln!(
+                out,
+                "Already there {key} {}/browse/{key}",
+                self.board.site()
+            );
             return Ok(out);
         }
-        let made = self
-            .rest
-            .post("/rest/api/3/issue", &json!({"fields": fields}))
-            .map_err(failure)?;
-        let key = made["key"].as_str().unwrap_or("").to_string();
+        let key = self.board.create_ticket(&fields).map_err(failure)?;
         for other in self
             .relates
             .unwrap_or("")
@@ -363,13 +310,11 @@ impl Create<'_> {
             .map(str::trim)
             .filter(|k| !k.is_empty())
         {
-            self.rest.post(
-                "/rest/api/3/issueLink",
-                &json!({"type": {"name": "Relates"}, "inwardIssue": {"key": key}, "outwardIssue": {"key": other}}),
-            )
-            .map_err(failure)?;
+            self.board
+                .link_tickets("Relates", &key, other)
+                .map_err(failure)?;
         }
-        let _ = writeln!(out, "created {key} {}/browse/{key}", self.rest.site());
+        let _ = writeln!(out, "created {key} {}/browse/{key}", self.board.site());
         Ok(out)
     }
 }

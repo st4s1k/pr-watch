@@ -4,7 +4,6 @@ use prw_core::claudelink::ClaudeLink;
 use prw_core::clock::LOCK_STUCK;
 use prw_core::computer::Computer;
 use prw_core::jira::{adf, Fail};
-use prw_core::jirarest::JiraRest;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
@@ -20,8 +19,6 @@ use crate::Error;
 
 const NOT_THERE: &str = "That draft is not there any more.";
 
-pub type JiraPart<'a> = Result<&'a dyn JiraRest, &'a Fail>;
-
 pub(crate) struct Press<'a> {
     pub state_dir: &'a StateDir,
     pub sessions: &'a dyn Sessions,
@@ -32,7 +29,6 @@ pub(crate) struct Press<'a> {
     pub chat: &'a str,
     pub now: i64,
     pub board: &'a dyn TicketBoard,
-    pub jira: JiraPart<'a>,
 }
 
 impl Press<'_> {
@@ -100,12 +96,7 @@ impl Press<'_> {
             })
     }
 
-    fn links(
-        board: &dyn TicketBoard,
-        jira: &dyn JiraRest,
-        key: &str,
-        given: &[Value],
-    ) -> Vec<String> {
+    fn links(board: &dyn TicketBoard, key: &str, given: &[Value]) -> Vec<String> {
         if given.is_empty() {
             return Vec::new();
         }
@@ -122,15 +113,16 @@ impl Press<'_> {
         };
         let mut undone = Vec::new();
         for one in given {
-            let sent = Plan::link_id(&kinds, one["kind"].as_str().unwrap_or("")).and_then(|(name, inward)| {
-            let (new, other) = (json!({"key": key}), json!({"key": one["key"]}));
-            let (inward_issue, outward_issue) = if inward { (other, new) } else { (new, other) };
-            jira.post(
-                "/rest/api/3/issueLink",
-                &json!({"type": {"name": name}, "inwardIssue": inward_issue, "outwardIssue": outward_issue}),
-            )
-            .map_err(Error::from)
-        });
+            let sent = Plan::link_id(&kinds, one["kind"].as_str().unwrap_or("")).and_then(
+                |(name, inward)| {
+                    let target = one["key"].as_str().unwrap_or("");
+                    let (inward_key, outward_key) =
+                        if inward { (target, key) } else { (key, target) };
+                    board
+                        .link_tickets(&name, inward_key, outward_key)
+                        .map_err(Error::from)
+                },
+            );
             if let Err(why) = sent {
                 undone.push(said(one, &why));
             }
@@ -253,15 +245,11 @@ impl Press<'_> {
         if let Err(fail) = self.board.check_login() {
             return self.failed(&fail, "the new ticket");
         }
-        let jira = match self.jira {
-            Ok(jira) => jira,
-            Err(fail) => return self.failed(fail, "the new ticket"),
-        };
         let found = match self.take() {
             Ok(found) => found,
             Err(refused) => return refused,
         };
-        let (key, yours) = match self.send(jira, &found) {
+        let (key, yours) = match self.send(&found) {
             Ok(made) => made,
             Err(refused) => {
                 self.release();
@@ -271,7 +259,6 @@ impl Press<'_> {
         let link = format!("{}/browse/{key}", self.board.site());
         let undone = Self::links(
             self.board,
-            jira,
             &key,
             given["links"].as_array().map_or(&[][..], Vec::as_slice),
         );
@@ -292,7 +279,7 @@ impl Press<'_> {
         )
     }
 
-    fn send(&self, jira: &dyn JiraRest, found: &Value) -> Result<(String, bool), (u16, Value)> {
+    fn send(&self, found: &Value) -> Result<(String, bool), (u16, Value)> {
         let said = |why: Error| Self::answer(409, &why.to_string(), &json!({}));
         let plan = Plan::new(self.board);
         let given = &found["fields"];
@@ -348,8 +335,9 @@ impl Press<'_> {
             ));
         }
         let yours = draft["fields"]["assignee"] == "me";
-        jira.post("/rest/api/3/issue", &json!({"fields": fields}))
-            .map(|made| (made["key"].as_str().unwrap_or("").to_string(), yours))
+        self.board
+            .create_ticket(&fields)
+            .map(|key| (key, yours))
             .map_err(|fail| {
                 Self::refused_assignee(found, &fail)
                     .unwrap_or_else(|| self.failed(&fail, "the new ticket"))
@@ -371,10 +359,6 @@ impl Press<'_> {
         if let Err(fail) = self.board.check_login() {
             return self.failed(&fail, &what);
         }
-        let jira = match self.jira {
-            Ok(jira) => jira,
-            Err(fail) => return self.failed(fail, &what),
-        };
         let found = match self.take() {
             Ok(found) => found,
             Err(refused) => return refused,
@@ -399,10 +383,7 @@ impl Press<'_> {
                 fields["description"] =
                     prw_jira::markdown_to_adf(found["body"].as_str().unwrap_or(""));
             }
-            jira.put(
-                &format!("/rest/api/3/issue/{key}"),
-                &json!({"fields": fields}),
-            )?;
+            self.board.edit_ticket(&key, &fields)?;
             Ok::<_, Fail>(None)
         })();
         match sent {

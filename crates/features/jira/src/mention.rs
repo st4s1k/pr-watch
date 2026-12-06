@@ -1,16 +1,18 @@
+use prw_core::jira::ticket::Person;
+use prw_core::ticketboard::TicketBoard;
 use prw_core::wire::{refused, Failure};
 use serde_json::{json, Value};
 
+use crate::failure;
 use crate::people::Match;
-use crate::{failure, Tracker};
 
 pub(crate) struct Mentions<'a> {
-    tracker: &'a dyn Tracker,
+    board: &'a dyn TicketBoard,
 }
 
 impl<'a> Mentions<'a> {
-    pub fn of(tracker: &'a dyn Tracker) -> Self {
-        Mentions { tracker }
+    pub fn of(board: &'a dyn TicketBoard) -> Self {
+        Mentions { board }
     }
 
     pub fn asked(node: &Value) -> bool {
@@ -49,12 +51,12 @@ impl<'a> Mentions<'a> {
         while let Some(at) = Self::name_at(text, done) {
             let after = &text[at + 1..];
             let person = self.person(after)?;
-            let name = person["displayName"].as_str().unwrap_or_default();
+            let name = person.display_name.as_str();
             if at > done {
                 out.push(Self::worded(part, &text[done..at]));
             }
             out.push(json!({"type": "mention",
-                "attrs": {"id": person["accountId"], "text": format!("@{name}")}}));
+                "attrs": {"id": person.account_id, "text": format!("@{name}")}}));
             done = at + 1 + name.len();
         }
         if done < text.len() {
@@ -63,8 +65,8 @@ impl<'a> Mentions<'a> {
         Ok(out)
     }
 
-    fn person(&self, after: &str) -> Result<Value, Failure> {
-        match Match::on(self.tracker, after).map_err(failure)? {
+    fn person(&self, after: &str) -> Result<Person, Failure> {
+        match Match::find_on(self.board, after).map_err(failure)? {
             Match::One(one) => Ok(one),
             Match::Nobody { word, names } => {
                 let nearest = if names.is_empty() {

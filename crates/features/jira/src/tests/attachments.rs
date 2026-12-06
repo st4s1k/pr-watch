@@ -1,27 +1,36 @@
 use mockall::predicate::eq;
-use prw_core::jirarest::MockJiraRest;
+use prw_core::jira::ticket::Ticket;
+use prw_core::ticketboard::{MockTicketBoard, TicketScope};
 use serde_json::json;
 
 use super::*;
 
 #[test]
 fn a_file_is_saved_under_a_safe_name_and_read_only_when_it_is_missing() {
-    let mut rest = MockJiraRest::new();
-    rest.expect_get().returning(|_| {
-        Ok(
-            json!({"fields": {"attachment": [{"id": "5", "filename": "shot one.png",
-            "size": 3, "created": "2026-10-28", "author": {"displayName": "Ann"}}]}}),
-        )
-    });
-    rest.expect_bytes()
-        .with(eq("/rest/api/3/attachment/content/5"))
+    let mut board = MockTicketBoard::new();
+    board
+        .expect_read_ticket()
+        .with(eq("PRJ-1"), eq(TicketScope::Attachments))
+        .returning(|_, _| {
+            Ok(Ticket::from_rest(
+                &json!({"fields": {"attachment": [{"id": "5",
+                "filename": "shot one.png", "size": 3, "created": "2026-10-28",
+                "author": {"displayName": "Ann"}}]}}),
+                None,
+                &[],
+                false,
+            ))
+        });
+    board
+        .expect_attachment_bytes()
+        .with(eq("5"))
         .times(1)
         .returning(|_| Ok(b"abc".to_vec()));
     let folder = std::env::temp_dir().join(format!("prw-attachments-{}", std::process::id()));
     let _ = fs::remove_dir_all(&folder);
     let dir = folder.to_string_lossy().into_owned();
     let files = Attachments {
-        rest: &rest,
+        board: &board,
         key: "PRJ-1",
         dir: &dir,
     };

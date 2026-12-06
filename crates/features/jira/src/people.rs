@@ -1,14 +1,11 @@
 use std::fmt;
 
+use prw_core::jira::ticket::Person;
 use prw_core::jira::Fail;
-use prw_core::jirarest::JiraRest;
 use prw_core::ticketboard::TicketBoard;
-use serde_json::{json, Value};
-
-use crate::{JiraTracker, Tracker};
 
 pub enum Match {
-    One(Value),
+    One(Person),
     Nobody { word: String, names: Vec<String> },
     Several { name: String, ids: Vec<String> },
 }
@@ -45,10 +42,6 @@ impl fmt::Display for Unnamed {
 }
 
 impl Match {
-    pub fn account(jira: &dyn JiraRest, name: &str) -> Result<(String, String), Unnamed> {
-        Self::resolve(Self::find(jira, name), name)
-    }
-
     pub fn account_on(board: &dyn TicketBoard, name: &str) -> Result<(String, String), Unnamed> {
         Self::resolve(Self::find_on(board, name), name)
     }
@@ -59,76 +52,45 @@ impl Match {
             nearest,
         };
         match found.map_err(Unnamed::Unsearched)? {
-            Match::One(one) if Self::name_of(&one) == name => Ok((
-                one["accountId"].as_str().unwrap_or_default().to_string(),
-                name.to_string(),
-            )),
-            Match::One(other) => Err(nobody(vec![Self::name_of(&other)])),
+            Match::One(one) if one.display_name == name => Ok((one.account_id, name.to_string())),
+            Match::One(other) => Err(nobody(vec![other.display_name])),
             Match::Nobody { names, .. } => Err(nobody(names)),
             Match::Several { name, ids } => Err(Unnamed::Several { name, ids }),
         }
     }
 
-    pub fn find(jira: &dyn JiraRest, after: &str) -> Result<Match, Fail> {
-        Self::on(&JiraTracker::of(jira), after)
-    }
-
     pub fn find_on(board: &dyn TicketBoard, after: &str) -> Result<Match, Fail> {
         let word: String = after.chars().take_while(|c| c.is_alphanumeric()).collect();
-        let listed = board.find_people(&word)?;
-        let people: Vec<Value> = listed
+        let people: Vec<Person> = board
+            .find_people(&word)?
             .into_iter()
             .filter(|person| person.active)
-            .map(|person| {
-                json!({
-                    "accountId": person.account_id,
-                    "displayName": person.display_name,
-                    "emailAddress": person.email,
-                    "active": person.active,
-                })
-            })
             .collect();
         Ok(Self::pick(&people, &word, after))
     }
 
-    pub(crate) fn on(tracker: &dyn Tracker, after: &str) -> Result<Match, Fail> {
-        let word: String = after.chars().take_while(|c| c.is_alphanumeric()).collect();
-        let found = tracker.people(&word)?;
-        let people: Vec<Value> = found
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter(|one| one["active"] != false)
-            .cloned()
-            .collect();
-        Ok(Self::pick(&people, &word, after))
-    }
-
-    fn pick(people: &[Value], word: &str, after: &str) -> Match {
+    fn pick(people: &[Person], word: &str, after: &str) -> Match {
         let longest = people
             .iter()
-            .map(Self::name_of)
+            .map(|one| one.display_name.as_str())
             .filter(|name| Self::fits(after, name))
-            .max_by_key(String::len);
+            .max_by_key(|name| name.len());
         let Some(name) = longest else {
-            let names = people.iter().map(Self::name_of).collect();
+            let names = people.iter().map(|one| one.display_name.clone()).collect();
             return Match::Nobody {
                 word: word.to_string(),
                 names,
             };
         };
-        let same: Vec<&Value> = people
+        let same: Vec<&Person> = people
             .iter()
-            .filter(|one| Self::name_of(one) == name)
+            .filter(|one| one.display_name == name)
             .collect();
         match same.as_slice() {
             [one] => Match::One((*one).clone()),
             _ => Match::Several {
-                ids: same
-                    .iter()
-                    .map(|one| one["accountId"].as_str().unwrap_or_default().to_string())
-                    .collect(),
-                name,
+                ids: same.iter().map(|one| one.account_id.clone()).collect(),
+                name: name.to_string(),
             },
         }
     }
@@ -142,9 +104,5 @@ impl Match {
             && after
                 .strip_prefix(name)
                 .is_some_and(|rest| !rest.starts_with(char::is_alphanumeric))
-    }
-
-    fn name_of(one: &Value) -> String {
-        one["displayName"].as_str().unwrap_or_default().to_string()
     }
 }

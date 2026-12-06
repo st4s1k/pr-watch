@@ -2,11 +2,12 @@ use std::fs;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
+use prw_core::jira::ticket::Comment;
 use prw_core::jira::Fail;
-use prw_core::jirarest::MockJiraRest;
 use prw_core::keep;
 use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
+use prw_core::ticketboard::MockTicketBoard;
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use serde_json::{json, Value};
@@ -61,12 +62,16 @@ fn content(waiting: &[&str], kept: &[&str]) -> Vec<Value> {
     nodes
 }
 
-fn comments(nodes: &[Value]) -> Value {
-    json!({"total": 1, "comments": [{"id": "5", "created": "2026-10-28T09:00:00.000+0000",
-        "author": {"displayName": "Me"}, "body": {"type": "doc", "version": 1, "content": nodes}}]})
+fn comments(nodes: &[Value]) -> Vec<Comment> {
+    vec![Comment::from_rest(&json!({
+        "id": "5",
+        "created": "2026-10-28T09:00:00.000+0000",
+        "author": {"displayName": "Me"},
+        "body": {"type": "doc", "version": 1, "content": nodes}
+    }))]
 }
 
-fn original() -> Value {
+fn original() -> Vec<Comment> {
     comments(&content(
         &["PRJ-2 adds the route, in progress"],
         &["PRJ-3 adds it", "PRJ-2 leaves the old path"],
@@ -119,23 +124,25 @@ fn a_subtasks_merge_takes_its_lines_and_leaves_the_others() {
     };
 
     set_prs(&conn, &[(167, "PRJ-2", false), (168, "PRJ-3", false)]);
-    let mut none = MockJiraRest::new();
-    none.expect_put().times(0);
+    let mut none = MockTicketBoard::new();
+    none.expect_edit_comment().times(0);
     runner.follow(&conn, &none, &data);
 
     set_prs(&conn, &[(167, "PRJ-2", true), (168, "PRJ-3", false)]);
     let seen = Arc::new(Mutex::new(Vec::<Value>::new()));
     let seen_one = Arc::clone(&seen);
-    let mut first = MockJiraRest::new();
-    first.expect_get().returning(|_| Ok(original()));
-    first.expect_put().times(1).returning(move |path, body| {
-        assert_eq!(path, "/rest/api/3/issue/PRJ-1/comment/5");
-        seen_one
-            .lock()
-            .unwrap()
-            .push(body["body"]["content"].clone());
-        Ok(json!({"id": "5"}))
-    });
+    let mut first = MockTicketBoard::new();
+    first.expect_site().returning(|| "https://jira.test".into());
+    first.expect_comments().returning(|_| Ok(original()));
+    first
+        .expect_edit_comment()
+        .times(1)
+        .returning(move |key, id, body| {
+            assert_eq!(key, "PRJ-1");
+            assert_eq!(id, "5");
+            seen_one.lock().unwrap().push(body["content"].clone());
+            Ok(Comment::default())
+        });
     runner.follow(&conn, &first, &data);
     assert_eq!(
         *seen.lock().unwrap(),
@@ -145,23 +152,26 @@ fn a_subtasks_merge_takes_its_lines_and_leaves_the_others() {
     set_prs(&conn, &[(167, "PRJ-2", true), (168, "PRJ-3", true)]);
     let seen_two = Arc::clone(&seen);
     let after_first = comments(&content(&[], &["PRJ-3 adds it"]));
-    let mut second = MockJiraRest::new();
+    let mut second = MockTicketBoard::new();
     second
-        .expect_get()
+        .expect_site()
+        .returning(|| "https://jira.test".into());
+    second
+        .expect_comments()
         .returning(move |_| Ok(after_first.clone()));
-    second.expect_put().times(1).returning(move |_, body| {
-        seen_two
-            .lock()
-            .unwrap()
-            .push(body["body"]["content"].clone());
-        Ok(json!({"id": "5"}))
-    });
+    second
+        .expect_edit_comment()
+        .times(1)
+        .returning(move |_, _, body| {
+            seen_two.lock().unwrap().push(body["content"].clone());
+            Ok(Comment::default())
+        });
     runner.follow(&conn, &second, &data);
     assert_eq!(seen.lock().unwrap().len(), 2);
     assert_eq!(seen.lock().unwrap()[1], json!(content(&[], &[])));
 
-    let mut third = MockJiraRest::new();
-    third.expect_put().times(0);
+    let mut third = MockTicketBoard::new();
+    third.expect_edit_comment().times(0);
     runner.follow(&conn, &third, &data);
     let _ = fs::remove_dir_all(&state_dir);
 }
@@ -177,13 +187,13 @@ fn a_subtask_with_a_second_pr_open_changes_nothing() {
             (168, "PRJ-3", false),
         ],
     );
-    let mut jira = MockJiraRest::new();
-    jira.expect_put().times(0);
+    let mut board = MockTicketBoard::new();
+    board.expect_edit_comment().times(0);
     MergedLines {
         state_dir: &state_dir,
         now: NOW,
     }
-    .follow(&conn, &jira, &read(&[]));
+    .follow(&conn, &board, &read(&[]));
     let _ = fs::remove_dir_all(&state_dir);
 }
 
@@ -199,19 +209,26 @@ fn a_line_naming_two_subtasks_goes_at_the_second_merge() {
 
     set_prs(&conn, &[(167, "PRJ-2", true), (168, "PRJ-3", false)]);
     let both_one = both.clone();
-    let mut first = MockJiraRest::new();
-    first.expect_get().returning(move |_| Ok(both_one.clone()));
-    first.expect_put().times(0);
+    let mut first = MockTicketBoard::new();
+    first
+        .expect_comments()
+        .returning(move |_| Ok(both_one.clone()));
+    first.expect_edit_comment().times(0);
     runner.follow(&conn, &first, &data);
 
     set_prs(&conn, &[(167, "PRJ-2", true), (168, "PRJ-3", true)]);
-    let mut second = MockJiraRest::new();
-    second.expect_get().returning(move |_| Ok(both.clone()));
+    let mut second = MockTicketBoard::new();
     second
-        .expect_put()
+        .expect_site()
+        .returning(|| "https://jira.test".into());
+    second
+        .expect_comments()
+        .returning(move |_| Ok(both.clone()));
+    second
+        .expect_edit_comment()
         .times(1)
-        .withf(|_, body| body["body"]["content"] == json!(content(&[], &[])))
-        .returning(|_, _| Ok(json!({"id": "5"})));
+        .withf(|_, _, body| body["content"] == json!(content(&[], &[])))
+        .returning(|_, _, _| Ok(Comment::default()));
     runner.follow(&conn, &second, &data);
     let _ = fs::remove_dir_all(&state_dir);
 }
@@ -220,15 +237,14 @@ fn a_line_naming_two_subtasks_goes_at_the_second_merge() {
 fn a_story_with_no_status_comment_gets_no_write_and_no_error() {
     let (state_dir, conn) = world("no-comment");
     set_prs(&conn, &[(167, "PRJ-2", true), (168, "PRJ-3", false)]);
-    let mut jira = MockJiraRest::new();
-    jira.expect_get()
-        .returning(|_| Ok(json!({"total": 0, "comments": []})));
-    jira.expect_put().times(0);
+    let mut board = MockTicketBoard::new();
+    board.expect_comments().returning(|_| Ok(Vec::new()));
+    board.expect_edit_comment().times(0);
     MergedLines {
         state_dir: &state_dir,
         now: NOW,
     }
-    .follow(&conn, &jira, &read(&[]));
+    .follow(&conn, &board, &read(&[]));
     assert!(prw_errors::Record::list(&conn, false).unwrap().is_empty());
     let _ = fs::remove_dir_all(&state_dir);
 }
@@ -243,9 +259,9 @@ fn a_failed_write_is_one_error_and_tried_again() {
         now: NOW,
     };
 
-    let mut failing = MockJiraRest::new();
-    failing.expect_get().returning(|_| Ok(original()));
-    failing.expect_put().times(1).returning(|_, _| {
+    let mut failing = MockTicketBoard::new();
+    failing.expect_comments().returning(|_| Ok(original()));
+    failing.expect_edit_comment().times(1).returning(|_, _, _| {
         Err(Fail::Failed {
             status: Some(500),
             line: "boom".into(),
@@ -254,11 +270,12 @@ fn a_failed_write_is_one_error_and_tried_again() {
     runner.follow(&conn, &failing, &data);
     assert_eq!(prw_errors::Record::list(&conn, false).unwrap().len(), 1);
 
-    let mut good = MockJiraRest::new();
-    good.expect_get().returning(|_| Ok(original()));
-    good.expect_put()
+    let mut good = MockTicketBoard::new();
+    good.expect_site().returning(|| "https://jira.test".into());
+    good.expect_comments().returning(|_| Ok(original()));
+    good.expect_edit_comment()
         .times(1)
-        .returning(|_, _| Ok(json!({"id": "5"})));
+        .returning(|_, _, _| Ok(Comment::default()));
     runner.follow(&conn, &good, &data);
     assert!(prw_errors::Record::list(&conn, false).unwrap().is_empty());
     let _ = fs::remove_dir_all(&state_dir);
@@ -274,9 +291,9 @@ fn a_failed_write_that_is_no_longer_tried_leaves_errors() {
     };
 
     set_prs(&conn, &[(167, "PRJ-2", true), (168, "PRJ-3", false)]);
-    let mut failing = MockJiraRest::new();
-    failing.expect_get().returning(|_| Ok(original()));
-    failing.expect_put().times(1).returning(|_, _| {
+    let mut failing = MockTicketBoard::new();
+    failing.expect_comments().returning(|_| Ok(original()));
+    failing.expect_edit_comment().times(1).returning(|_, _, _| {
         Err(Fail::Failed {
             status: Some(500),
             line: "boom".into(),
@@ -286,8 +303,8 @@ fn a_failed_write_that_is_no_longer_tried_leaves_errors() {
     assert_eq!(prw_errors::Record::list(&conn, false).unwrap().len(), 1);
 
     set_prs(&conn, &[(167, "PRJ-2", false), (168, "PRJ-3", false)]);
-    let mut none = MockJiraRest::new();
-    none.expect_put().times(0);
+    let mut none = MockTicketBoard::new();
+    none.expect_edit_comment().times(0);
     runner.follow(&conn, &none, &data);
     assert!(prw_errors::Record::list(&conn, false).unwrap().is_empty());
     let _ = fs::remove_dir_all(&state_dir);
@@ -306,13 +323,13 @@ fn a_line_naming_a_subtask_of_someone_else_still_open_stays() {
     });
     set_prs(&conn, &[(167, "PRJ-2", true), (168, "PRJ-3", false)]);
     let note = comments(&content(&["PRJ-2 waits for PRJ-4"], &[]));
-    let mut jira = MockJiraRest::new();
-    jira.expect_get().returning(move |_| Ok(note.clone()));
-    jira.expect_put().times(0);
+    let mut board = MockTicketBoard::new();
+    board.expect_comments().returning(move |_| Ok(note.clone()));
+    board.expect_edit_comment().times(0);
     MergedLines {
         state_dir: &state_dir,
         now: NOW,
     }
-    .follow(&conn, &jira, &read(&[theirs]));
+    .follow(&conn, &board, &read(&[theirs]));
     let _ = fs::remove_dir_all(&state_dir);
 }

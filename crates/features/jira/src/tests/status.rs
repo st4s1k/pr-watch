@@ -1,38 +1,35 @@
 use mockall::predicate::eq;
+use prw_core::jira::ticket::Comment;
 use prw_core::keep;
+use prw_core::ticketboard::MockTicketBoard;
 use serde_json::json;
 
 use super::*;
-use crate::docs::{comment, doc, kept, memory, paragraph};
-use crate::MockTracker;
+use crate::docs::{doc, heading, kept, memory, paragraph};
 
-fn tracker(story: &'static str) -> MockTracker {
-    let mut tracker = MockTracker::new();
-    tracker
-        .expect_status_comment()
-        .with(eq(story))
-        .returning(|_| Ok(Some(comment("91", &[paragraph("old")]))));
-    tracker
-        .expect_site()
-        .returning(|| "https://jira.test".into());
-    tracker
+fn board(story: &'static str) -> MockTicketBoard {
+    let mut board = MockTicketBoard::new();
+    board.expect_comments().with(eq(story)).returning(|_| {
+        Ok(vec![Comment::from_rest(&json!({
+            "id": "91",
+            "body": doc(&[heading("Status"), paragraph("old")]),
+        }))])
+    });
+    board.expect_site().returning(|| "https://jira.test".into());
+    board
 }
 
 #[test]
 fn the_status_comment_is_edited_once_and_kept_as_pr_watchs_own() {
-    let mut tracker = tracker("PRJ-1");
-    tracker
+    let mut board = board("PRJ-1");
+    board
         .expect_edit_comment()
-        .with(
-            eq("PRJ-1"),
-            eq("91"),
-            eq(json!({"body": doc(&[paragraph("new")])})),
-        )
+        .with(eq("PRJ-1"), eq("91"), eq(doc(&[paragraph("new")])))
         .times(1)
-        .returning(|_, _, _| Ok(json!({})));
+        .returning(|_, _, _| Ok(Comment::default()));
     let conn = memory();
     let status = Status {
-        tracker: &tracker,
+        board: &board,
         conn: &conn,
         dry_run: false,
     };
@@ -57,13 +54,13 @@ fn a_subtask_edits_its_story_and_a_task_under_an_epic_its_own() {
         .serve_put("tickets-read", &rows.to_string())
         .unwrap();
     for (key, story) in [("PRJ-2", "PRJ-1"), ("PRJ-6", "PRJ-6")] {
-        let mut tracker = tracker(story);
-        tracker
+        let mut board = board(story);
+        board
             .expect_edit_comment()
             .times(1)
-            .returning(|_, _, _| Ok(json!({})));
+            .returning(|_, _, _| Ok(Comment::default()));
         let status = Status {
-            tracker: &tracker,
+            board: &board,
             conn: &conn,
             dry_run: false,
         };
@@ -73,10 +70,10 @@ fn a_subtask_edits_its_story_and_a_task_under_an_epic_its_own() {
 
 #[test]
 fn a_dry_run_shows_the_document_and_sends_nothing() {
-    let tracker = tracker("PRJ-1");
+    let board = board("PRJ-1");
     let conn = memory();
     let status = Status {
-        tracker: &tracker,
+        board: &board,
         conn: &conn,
         dry_run: true,
     };
@@ -92,11 +89,11 @@ fn a_dry_run_shows_the_document_and_sends_nothing() {
 
 #[test]
 fn a_story_with_no_status_comment_refuses_and_sends_nothing() {
-    let mut tracker = MockTracker::new();
-    tracker.expect_status_comment().returning(|_| Ok(None));
+    let mut board = MockTicketBoard::new();
+    board.expect_comments().returning(|_| Ok(Vec::new()));
     let conn = memory();
     let status = Status {
-        tracker: &tracker,
+        board: &board,
         conn: &conn,
         dry_run: false,
     };

@@ -1,48 +1,82 @@
 use std::sync::{Arc, Mutex};
 
-use prw_core::jirarest::MockJiraRest;
+use mockall::predicate::eq;
+use prw_core::jira::metadata::{FieldSpec, IssueTypeSpec};
+use prw_core::jira::ticket::{Person, Ticket};
+use prw_core::ticketboard::{MockTicketBoard, TicketScope};
 use serde_json::json;
 
 use super::*;
 
 type Sent = Arc<Mutex<Vec<Value>>>;
 
-fn rest(assignee: &str, labels: &[&str], found: Value) -> (MockJiraRest, Sent) {
+fn board(assignee: &str, labels: &[&str], found: Vec<Ticket>) -> (MockTicketBoard, Sent) {
     let (assignee, labels) = (assignee.to_string(), json!(labels));
-    let mut rest = MockJiraRest::new();
-    rest.expect_site().returning(|| "https://jira.test".into());
-    rest.expect_get().returning(move |path| {
-        Ok(match path {
-            "/rest/api/3/issue/createmeta/PRJ/issuetypes" => {
-                json!({"issueTypes": [{"id": "10", "name": "Task"}]})
-            }
-            "/rest/api/3/issue/createmeta/PRJ/issuetypes/10?maxResults=200" => {
-                json!({"fields": [{"fieldId": "labels", "name": "Labels",
-                    "schema": {"type": "array", "items": "string"}}]})
-            }
-            "/rest/api/3/issue/PRJ-5" => json!({"fields": {"labels": labels}}),
-            "/rest/api/3/myself" => json!({"accountId": "me-1"}),
-            "/rest/api/3/issue/PRJ-100?fields=assignee" => {
-                json!({"fields": {"assignee": {"accountId": assignee}}})
-            }
-            other => panic!("not asked of Jira: {other}"),
+    let mut board = MockTicketBoard::new();
+    board.expect_site().returning(|| "https://jira.test".into());
+    board.expect_issue_types().returning(|_| {
+        Ok(vec![IssueTypeSpec::from_rest(
+            &json!({"id": "10", "name": "Task"}),
+        )])
+    });
+    board.expect_create_fields().returning(|_, _| {
+        Ok(vec![FieldSpec::from_rest(&json!({
+            "fieldId": "labels",
+            "name": "Labels",
+            "schema": {"type": "array", "items": "string"}
+        }))])
+    });
+    board
+        .expect_read_ticket()
+        .returning(move |key, scope| match (key, scope) {
+            ("PRJ-5", TicketScope::Full) => Ok(Ticket::from_rest(
+                &json!({"fields": {"labels": labels}}),
+                None,
+                &[],
+                false,
+            )),
+            ("PRJ-100", TicketScope::Assignee) => Ok(Ticket::from_rest(
+                &json!({"fields": {"assignee": {"accountId": assignee}}}),
+                None,
+                &[],
+                false,
+            )),
+            other => panic!("not asked of Jira: {other:?}"),
+        });
+    board.expect_me().returning(|| {
+        Ok(Person {
+            account_id: "me-1".into(),
+            active: true,
+            ..Person::default()
         })
     });
-    rest.expect_search().returning(move |_| Ok(found.clone()));
+    board
+        .expect_recent_created()
+        .returning(move |_, _| Ok(found.clone()));
     let sent = Sent::default();
     let seen = Arc::clone(&sent);
-    rest.expect_post().returning(move |path, body| {
+    board.expect_create_ticket().returning(move |fields| {
         seen.lock()
             .unwrap()
-            .push(json!({"path": path, "body": body}));
-        Ok(json!({"key": "PRJ-9"}))
+            .push(json!({"kind": "create", "fields": fields}));
+        Ok("PRJ-9".to_string())
     });
-    (rest, sent)
+    let seen_link = Arc::clone(&sent);
+    board
+        .expect_link_tickets()
+        .returning(move |kind, inward, outward| {
+            seen_link
+                .lock()
+                .unwrap()
+                .push(json!({"kind": "link", "link": kind, "inward": inward, "outward": outward}));
+            Ok(())
+        });
+    (board, sent)
 }
 
-fn create<'a>(rest: &'a MockJiraRest, text: &str) -> Create<'a> {
+fn create<'a>(board: &'a MockTicketBoard, text: &str) -> Create<'a> {
     Create {
-        rest,
+        board,
         project: "PRJ".into(),
         kind: "Task".into(),
         sibling: "PRJ-5".into(),
@@ -56,14 +90,14 @@ fn create<'a>(rest: &'a MockJiraRest, text: &str) -> Create<'a> {
 }
 
 fn made(assignee: &str, labels: &[&str], text: &str, kept: Option<&str>) -> (String, Value) {
-    let (rest, sent) = rest(assignee, labels, json!({"issues": []}));
-    let mut asked = create(&rest, text);
+    let (board, sent) = board(assignee, labels, Vec::new());
+    let mut asked = create(&board, text);
     asked.labels = kept;
     let out = asked.make().unwrap();
     let sent = sent.lock().unwrap().clone();
     assert_eq!(sent.len(), 1, "one write");
-    assert_eq!(sent[0]["path"], "/rest/api/3/issue");
-    (out, sent[0]["body"]["fields"].clone())
+    assert_eq!(sent[0]["kind"], "create");
+    (out, sent[0]["fields"].clone())
 }
 
 #[test]
@@ -104,60 +138,72 @@ fn the_labels_the_caller_names_win_over_the_siblings() {
 
 #[test]
 fn a_ticket_made_already_is_not_made_again_and_another_parents_is_made() {
-    let found = json!({"issues": [{"key": "PRJ-8",
-        "fields": {"summary": "A task", "parent": {"key": "PRJ-100"}}}]});
-    let (rest, sent) = rest("me-1", &[], found);
-    let out = create(&rest, "Its text").make().unwrap();
+    let found = vec![Ticket::from_rest(
+        &json!({"key": "PRJ-8",
+        "fields": {"summary": "A task", "parent": {"key": "PRJ-100"}}}),
+        None,
+        &[],
+        false,
+    )];
+    let (board, sent) = board("me-1", &[], found);
+    let out = create(&board, "Its text").make().unwrap();
     assert!(out.contains("Already there PRJ-8"), "{out}");
     assert!(sent.lock().unwrap().is_empty());
-    let under_other = rest_for_other();
+    let under_other = board_for_other();
     let mut other = create(&under_other, "Its text");
     other.parent = Some("PRJ-7");
     let out = other.make().unwrap();
     assert!(out.contains("created PRJ-9"), "{out}");
 }
 
-fn rest_for_other() -> MockJiraRest {
-    let mut rest = MockJiraRest::new();
-    rest.expect_site().returning(|| "https://jira.test".into());
-    rest.expect_get().returning(|path| {
-        Ok(match path {
-            "/rest/api/3/issue/createmeta/PRJ/issuetypes" => {
-                json!({"issueTypes": [{"id": "10", "name": "Task"}]})
-            }
-            _ => json!({"fields": {}}),
-        })
+fn board_for_other() -> MockTicketBoard {
+    let mut board = MockTicketBoard::new();
+    board.expect_site().returning(|| "https://jira.test".into());
+    board.expect_issue_types().returning(|_| {
+        Ok(vec![IssueTypeSpec::from_rest(
+            &json!({"id": "10", "name": "Task"}),
+        )])
     });
-    rest.expect_search()
-        .withf(|asked| {
-            asked["jql"]
-                .as_str()
-                .is_some_and(|jql| jql.contains("parent = PRJ-7") && jql.contains("currentUser()"))
-        })
-        .returning(|_| {
-            Ok(json!({"issues": [{"key": "PRJ-8",
-                "fields": {"summary": "A task", "parent": {"key": "PRJ-100"}}}]}))
+    board
+        .expect_create_fields()
+        .returning(|_, _| Ok(Vec::new()));
+    board
+        .expect_read_ticket()
+        .returning(|_, _| Ok(Ticket::default()));
+    board.expect_me().returning(|| Ok(Person::default()));
+    board
+        .expect_recent_created()
+        .with(eq("PRJ"), eq(Some("PRJ-7".to_string())))
+        .returning(|_, _| {
+            Ok(vec![Ticket::from_rest(
+                &json!({"key": "PRJ-8",
+                "fields": {"summary": "A task", "parent": {"key": "PRJ-100"}}}),
+                None,
+                &[],
+                false,
+            )])
         });
-    rest.expect_post()
+    board
+        .expect_create_ticket()
         .times(1)
-        .returning(|_, _| Ok(json!({"key": "PRJ-9"})));
-    rest
+        .returning(|_| Ok("PRJ-9".to_string()));
+    board
 }
 
 #[test]
 fn a_dry_run_sends_nothing_and_a_related_ticket_is_linked() {
-    let (rest, sent) = rest("me-1", &[], json!({"issues": []}));
-    let mut dry = create(&rest, "Its text");
+    let (board, sent) = board("me-1", &[], Vec::new());
+    let mut dry = create(&board, "Its text");
     dry.dry_run = true;
     dry.make().unwrap();
     assert!(sent.lock().unwrap().is_empty());
-    let mut related = create(&rest, "Its text");
+    let mut related = create(&board, "Its text");
     related.relates = Some("PRJ-6");
     related.make().unwrap();
     let sent = sent.lock().unwrap().clone();
     assert_eq!(sent.len(), 2, "the issue, then its link");
-    assert_eq!(sent[1]["path"], "/rest/api/3/issueLink");
-    assert_eq!(sent[1]["body"]["outwardIssue"]["key"], "PRJ-6");
+    assert_eq!(sent[1]["kind"], "link");
+    assert_eq!(sent[1]["outward"], "PRJ-6");
 }
 
 #[test]

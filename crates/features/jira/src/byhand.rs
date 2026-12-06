@@ -1,17 +1,19 @@
 use prw_core::jira::adf;
 use prw_core::store::Connection;
+use prw_core::ticketboard::TicketBoard;
 use prw_core::wire::Failure;
 use serde_json::{json, Value};
 
+use crate::failure;
+use crate::issue::Issue;
 use crate::line::Section;
 use crate::qa::HEADING;
 use crate::status::Status;
-use crate::{failure, Tracker};
 
 const MARK: &str = "By hand (";
 
 pub struct ByHand<'a> {
-    pub tracker: &'a dyn Tracker,
+    pub board: &'a dyn TicketBoard,
     pub conn: &'a Connection,
 }
 
@@ -26,16 +28,14 @@ impl ByHand<'_> {
     }
 
     pub fn carry(&self, story: &str, key: &str, text: &str) -> Result<(), Failure> {
-        if self
-            .tracker
-            .status_comment(story)
+        if Issue::status_comment_on(self.board, story)
             .map_err(failure)?
             .is_none()
         {
             return Ok(());
         }
         let status = Status {
-            tracker: self.tracker,
+            board: self.board,
             conn: self.conn,
             dry_run: false,
         };

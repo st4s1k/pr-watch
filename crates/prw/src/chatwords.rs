@@ -2,7 +2,6 @@ use prw_chat::card_words::CardWords;
 use prw_chat::words::{ChatWord, Flags};
 use prw_core::action::{CardTalk, ChatPost, Parsed, Read, TicketDraft, Word, REFS_USAGE};
 use prw_core::clock;
-use prw_core::jirarest::JiraRest;
 use prw_core::prkey::PrKey;
 use prw_core::wire::{usage, Args, Reply};
 use prw_reads::addresses::Address;
@@ -75,7 +74,6 @@ impl ChatWords<'_> {
 
     pub fn ticket_draft(&self, said: Parsed<TicketDraft>) -> Reply {
         let adapters = self.app.adapters();
-        let jira = adapters.jira();
         prw_newticket::words::DraftWords {
             state_dir: self.app.state_dir(),
             sessions: adapters.sessions(),
@@ -85,7 +83,6 @@ impl ChatWords<'_> {
             conn: &mut self.app.open()?,
             now: clock::now(),
             board: adapters.board(),
-            jira: jira.as_ref().map(|jira| jira as &dyn JiraRest),
         }
         .run(said, &Self::session())
     }

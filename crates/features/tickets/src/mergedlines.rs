@@ -1,6 +1,6 @@
-use prw_core::jirarest::JiraRest;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
+use prw_core::ticketboard::TicketBoard;
 use prw_core::{claimed, clock, keep};
 use prw_errors::Report;
 use prw_jira::MergedSubtask;
@@ -21,7 +21,7 @@ impl MergedLines<'_> {
     pub(crate) fn follow(
         &self,
         conn: &Connection,
-        jira: &dyn JiraRest,
+        board: &dyn TicketBoard,
         read: &Value,
     ) -> Vec<String> {
         let theirs = points::foreign(read);
@@ -47,7 +47,7 @@ impl MergedLines<'_> {
                 .filter(|one| *one != key)
                 .collect();
             tried.push(format!("{KIND}:{key}"));
-            lines.extend(self.take(conn, jira, key, story, &open));
+            lines.extend(self.take(conn, board, key, story, &open));
         }
         self.forget_failures(conn, &tried);
         lines
@@ -65,13 +65,13 @@ impl MergedLines<'_> {
     fn take(
         &self,
         conn: &Connection,
-        jira: &dyn JiraRest,
+        board: &dyn TicketBoard,
         key: &str,
         story: &str,
         open: &[&str],
     ) -> Option<String> {
         let source = format!("{KIND}:{key}");
-        match (MergedSubtask { jira, conn }).take_lines(story, key, open) {
+        match (MergedSubtask { board, conn }).take_lines(story, key, open) {
             Ok(sent) => {
                 prw_errors::Record::recovered(self.state_dir, &source);
                 let _ = keep::Keep::on(conn).note_put(KIND, key, "1");

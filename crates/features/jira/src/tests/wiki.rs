@@ -61,8 +61,7 @@ fn every_word_that_reads_a_file_refuses_the_same_way() {
     let state = StateDir::new(&dir);
     let args = Args::parse(&["--dry-run".to_string()]).unwrap();
     let board = prw_core::ticketboard::MockTicketBoard::new();
-    let fail = prw_core::jira::Fail::NoLogin("no jira".into());
-    let word = Word::new(&state, &args, &board, Err(&fail), None, None);
+    let word = Word::new(&state, &args, &board, None, None);
     let path = file.to_str().unwrap();
     let said = Comment::run(&word, "PRJ-1", path).unwrap_err().line;
     assert!(

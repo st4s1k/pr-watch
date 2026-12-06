@@ -14,7 +14,6 @@ use std::fmt::Write as _;
 use crate::bodydiff::BodyDiff;
 use crate::create::Press;
 use crate::draft::Draft;
-use crate::JiraPart;
 
 const NOT_THERE: &str = "That draft is not there.";
 const NO_ASK: &str = "That ask is not there any more.";
@@ -224,12 +223,7 @@ impl<'a> NewTicketApi<'a> {
         request["version"].as_i64()
     }
 
-    pub fn make(
-        &mut self,
-        request: &Value,
-        board: &dyn TicketBoard,
-        jira: JiraPart,
-    ) -> (u16, Value) {
+    pub fn make(&mut self, request: &Value, board: &dyn TicketBoard) -> (u16, Value) {
         match self.chat_id(request) {
             Some(id) => Press {
                 state_dir: self.state_dir,
@@ -241,19 +235,13 @@ impl<'a> NewTicketApi<'a> {
                 chat: &id,
                 now: self.now,
                 board,
-                jira,
             }
             .create(request["anyway"] == true, Self::seen(request)),
             None => Self::missing(NOT_THERE),
         }
     }
 
-    pub fn change(
-        &mut self,
-        request: &Value,
-        board: &dyn TicketBoard,
-        jira: JiraPart,
-    ) -> (u16, Value) {
+    pub fn change(&mut self, request: &Value, board: &dyn TicketBoard) -> (u16, Value) {
         match self.chat_id(request) {
             Some(id) => Press {
                 state_dir: self.state_dir,
@@ -265,7 +253,6 @@ impl<'a> NewTicketApi<'a> {
                 chat: &id,
                 now: self.now,
                 board,
-                jira,
             }
             .update(Self::seen(request)),
             None => Self::missing(NOT_THERE),

@@ -1,6 +1,7 @@
 use prw_core::jira::adf;
 use prw_core::prreads::PrReads;
 use prw_core::statedir::StateDir;
+use prw_core::ticketboard::TicketBoard;
 use prw_core::wire::{usage, Failure, Reply};
 use prw_core::{keep, store};
 use serde_json::{json, Value};
@@ -10,12 +11,12 @@ use crate::mention::Mentions;
 use crate::qa::Qa;
 use crate::states::StatusTable;
 use crate::wiki::Wiki;
-use crate::{failure, JiraTracker, Tracker, Word};
+use crate::{failure, Word};
 
 pub const OWN: &str = "jira-own";
 
 pub(crate) struct Comment<'a> {
-    tracker: &'a dyn Tracker,
+    board: &'a dyn TicketBoard,
     state_dir: &'a StateDir,
     key: &'a str,
     update: Option<&'a str>,
@@ -34,9 +35,9 @@ impl Comment<'_> {
         if dry_run && reply_to.is_none() && !Mentions::asked(&body) {
             return Ok(format!("{}\n", Word::pretty(&body)));
         }
-        let jira = word.open()?;
+        let board = word.open_board()?;
         Comment {
-            tracker: &JiraTracker::of(jira),
+            board,
             state_dir: word.state_dir(),
             key,
             update,
@@ -55,80 +56,72 @@ impl Comment<'_> {
     }
 
     fn thread_root(&self, id: &str) -> Result<i64, Failure> {
-        let target = self.tracker.comment_by_id(self.key, id).map_err(failure)?;
-        let number = |value: &Value| {
-            value
-                .as_str()
-                .and_then(|text| text.parse().ok())
-                .or_else(|| value.as_i64())
-        };
-        number(&target["parentId"])
-            .or_else(|| number(&target["id"]))
+        let target = self.board.comment_by_id(self.key, id).map_err(failure)?;
+        target
+            .parent_id
+            .as_deref()
+            .and_then(|text| text.parse().ok())
+            .or_else(|| target.id.parse().ok())
             .ok_or_else(|| usage(format!("Jira did not say which comment {id} is")))
     }
 
     fn posted_already(&self, body: &Value) -> Result<Option<String>, Failure> {
-        let me = self.tracker.myself().map_err(failure)?;
+        let me = self.board.me().map_err(failure)?;
         let words = adf::plain(body);
         Ok(self
-            .tracker
+            .board
             .comments(self.key)
             .map_err(failure)?
-            .iter()
-            .find(|one| {
-                one["author"]["accountId"] == me["accountId"]
-                    && adf::plain(&one["body"]).trim() == words.trim()
-            })
-            .and_then(|one| one["id"].as_str().map(String::from)))
+            .into_iter()
+            .find(|one| one.author.account_id == me.account_id && one.text().trim() == words.trim())
+            .map(|one| one.id))
     }
 
     fn send(&self, mut body: Value) -> Reply {
         let (key, update) = (self.key, self.update);
-        Mentions::of(self.tracker).fill(&mut body)?;
-        let mut payload = json!({"body": body});
-        if let Some(target) = self.reply_to {
-            payload["parentId"] = json!(self.thread_root(target)?);
-        }
+        Mentions::of(self.board).fill(&mut body)?;
+        let parent_id = self
+            .reply_to
+            .map(|target| self.thread_root(target))
+            .transpose()?;
         if self.dry_run {
+            let payload = json!({"body": body, "parentId": parent_id});
             return Ok(format!(
                 "{}\n",
-                Word::pretty(if self.reply_to.is_some() {
-                    &payload
-                } else {
-                    &body
-                })
+                Word::pretty(if parent_id.is_some() { &payload } else { &body })
             ));
         }
         if update.is_none() {
             if let Some(id) = self.posted_already(&body)? {
                 return Ok(format!(
                     "Already there {id} {}/browse/{key}?focusedCommentId={id}\n",
-                    self.tracker.site()
+                    self.board.site()
                 ));
             }
         }
         if let Some(id) = update {
-            let old = self.tracker.comment_by_id(key, id).map_err(failure)?;
-            ByHand::kept(&old["body"], &mut payload["body"]);
+            let old = self.board.comment_by_id(key, id).map_err(failure)?;
+            ByHand::kept(&old.body, &mut body);
         }
         let said = match update {
-            Some(id) => self.tracker.edit_comment(key, id, &payload),
-            None => self.tracker.comment(key, &payload),
+            Some(id) => self.board.edit_comment(key, id, &body),
+            None => self.board.add_comment(key, &body, parent_id),
         }
         .map_err(failure)?;
-        let id = said["id"]
-            .as_str()
-            .map(String::from)
-            .or_else(|| update.map(String::from))
-            .unwrap_or_default();
+        let id = if said.id.is_empty() {
+            update.unwrap_or_default().to_string()
+        } else {
+            said.id
+        };
         let conn = store::open(&self.state_dir.db()).map_err(usage)?;
         keep::Keep::on(&conn).note_put(OWN, &format!("{key} {id}"), "1")?;
-        let thread = said["parentId"]
-            .as_str()
+        let thread = said
+            .parent_id
+            .as_deref()
             .map_or(String::new(), |parent| format!(" in thread {parent}"));
         Ok(format!(
             "200 {id} {}/browse/{key}?focusedCommentId={id}{thread}\n",
-            self.tracker.site()
+            self.board.site()
         ))
     }
 }

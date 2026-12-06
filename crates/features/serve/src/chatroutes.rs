@@ -279,8 +279,7 @@ impl ChatRoutes {
     async fn create(app: State<App>, Json(request): Json<Value>) -> Response {
         app.0
             .on_db(move |shared, conn| {
-                let jira = shared.parts.jira();
-                Self::new_ticket(shared, conn).make(&request, shared.parts.board(), jira.as_deref())
+                Self::new_ticket(shared, conn).make(&request, shared.parts.board())
             })
             .await
     }
@@ -288,12 +287,7 @@ impl ChatRoutes {
     async fn update(app: State<App>, Json(request): Json<Value>) -> Response {
         app.0
             .on_db(move |shared, conn| {
-                let jira = shared.parts.jira();
-                Self::new_ticket(shared, conn).change(
-                    &request,
-                    shared.parts.board(),
-                    jira.as_deref(),
-                )
+                Self::new_ticket(shared, conn).change(&request, shared.parts.board())
             })
             .await
     }

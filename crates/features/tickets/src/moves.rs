@@ -3,7 +3,6 @@ use std::collections::HashMap;
 use prw_core::claimed::story_in;
 use prw_core::config::Settings;
 use prw_core::jira::Fail;
-use prw_core::jirarest::JiraRest;
 use prw_core::log;
 use prw_core::state::State;
 use prw_core::statedir::StateDir;
@@ -12,7 +11,6 @@ use prw_core::table::{Registry, Who};
 use prw_core::ticketboard::TicketBoard;
 use prw_core::{clock, keep};
 use prw_errors::Report;
-use prw_jira::JiraTracker;
 use serde_json::{json, Value};
 
 use crate::claims::Claims;
@@ -81,7 +79,6 @@ pub struct Moves<'a> {
 
 struct Check<'a> {
     board: &'a dyn TicketBoard,
-    jira: &'a dyn JiraRest,
     claims: &'a Claims<'a>,
     round: &'a Round<'a>,
     wanted: &'a [(&'static str, Row)],
@@ -229,7 +226,6 @@ impl Moves<'_> {
         reg: &Registry,
         conn: &mut Connection,
         board: &dyn TicketBoard,
-        jira: &dyn JiraRest,
         claims: &Claims<'_>,
         read: &Value,
         now: i64,
@@ -243,7 +239,6 @@ impl Moves<'_> {
         let wanted = self.rows();
         let check = Check {
             board,
-            jira,
             claims,
             round: &round,
             wanted: &wanted,
@@ -429,7 +424,6 @@ impl Moves<'_> {
     ) -> (Turn, Option<String>) {
         let Check {
             board,
-            jira,
             round,
             wanted,
             full,
@@ -468,7 +462,7 @@ impl Moves<'_> {
         }) {
             if again {
                 let target = stuck["target"].as_str().unwrap_or("");
-                if matches!((Mover { jira }).way(issue, target), Ok(true)) {
+                if matches!((Mover { board }).way(issue, target), Ok(true)) {
                     let line = format!("{issue}: Jira offers a way to {target} again");
                     return (Turn::Way, Some(line));
                 }
@@ -478,7 +472,7 @@ impl Moves<'_> {
         let noted = |target: &str| {
             if *point == "merge" || *point == "story" {
                 let story = round.story_of(issue).unwrap_or(issue);
-                match Qa::read(jira, story) {
+                match Qa::read(board, story) {
                     Ok(Qa::Cannot) => Ok(Note::Target("Closed".to_string())),
                     Ok(Qa::Empty(link)) if *point == "story" => Ok(Note::Empty(link)),
                     Ok(_) => Ok(Note::Target(target.to_string())),
@@ -517,7 +511,7 @@ impl Moves<'_> {
         };
         if path::plain(&at.status) == path::plain(&status) {
             if carries {
-                if let Err(fail) = self.hand_over(conn, jira, round, issue) {
+                if let Err(fail) = self.hand_over(conn, board, round, issue) {
                     let line = format!("{issue}: its by-hand checks were not carried: {fail}");
                     return (Turn::Blocked { wait_stands: false }, Some(line));
                 }
@@ -573,7 +567,7 @@ impl Moves<'_> {
     fn hand_over(
         &self,
         conn: &Connection,
-        jira: &dyn JiraRest,
+        board: &dyn TicketBoard,
         round: &Round,
         key: &str,
     ) -> Result<(), Fail> {
@@ -583,15 +577,12 @@ impl Moves<'_> {
         ) else {
             return Ok(());
         };
-        prw_jira::ByHand {
-            tracker: &JiraTracker::of(jira),
-            conn,
-        }
-        .carry(story, key, &text)
-        .map_err(|failure| Fail::Failed {
-            status: None,
-            line: failure.line,
-        })
+        prw_jira::ByHand { board, conn }
+            .carry(story, key, &text)
+            .map_err(|failure| Fail::Failed {
+                status: None,
+                line: failure.line,
+            })
     }
 
     fn waits(
@@ -627,9 +618,7 @@ impl Moves<'_> {
         made: &Move,
         flag: impl Fn(&str, &str, &str) -> Value,
     ) -> (Turn, Option<String>) {
-        let Check {
-            board, jira, round, ..
-        } = *check;
+        let Check { board, round, .. } = *check;
         let Move {
             slot,
             status,
@@ -642,11 +631,11 @@ impl Moves<'_> {
             prw_sessions::worked::Worked::of(self.state_dir).log_live(conn, board, key);
         }
         let moved = if point == "hand" && self.carries(conn, round, key) {
-            self.hand_over(conn, jira, round, key)
+            self.hand_over(conn, board, round, key)
         } else {
             Ok(())
         }
-        .and_then(|()| (Mover { jira }).to_status(slot, status, why, columns));
+        .and_then(|()| (Mover { board }).to_status(slot, status, why, columns));
         match moved {
             Ok(said) if said.starts_with(STUCK) => {
                 let from = Standing::of(round.read, key).status;
@@ -676,14 +665,11 @@ impl Moves<'_> {
         }
     }
 
-    pub fn reopen(
-        &self,
-        jira: Result<&dyn JiraRest, &Fail>,
-        key: &str,
-    ) -> Result<String, crate::Error> {
-        let refused = |fail: &Fail| crate::Error::Refused(fail.to_string());
-        let jira = jira.map_err(refused)?;
-        let said = (Mover { jira })
+    pub fn reopen(&self, board: &dyn TicketBoard, key: &str) -> Result<String, crate::Error> {
+        board
+            .check_login()
+            .map_err(|fail| crate::Error::Refused(fail.to_string()))?;
+        let said = (Mover { board })
             .reopen(key)
             .map_err(|fail| crate::Error::Refused(fail.to_string()))?;
         log::action(&format!("{key}: reopen asked in chat: {}", lowered(&said)));
@@ -705,7 +691,6 @@ impl Moves<'_> {
         reg: &Registry,
         conn: &mut Connection,
         board: &dyn TicketBoard,
-        jira: Result<&dyn JiraRest, &Fail>,
         claims: &Claims<'_>,
         slot: Slot<'_>,
         yes: bool,
@@ -742,10 +727,9 @@ impl Moves<'_> {
             Self::put(conn, key, &flag);
             return (true, String::new());
         }
-        let jira = match jira {
-            Ok(jira) => jira,
-            Err(fail) => return (false, fail.to_string()),
-        };
+        if let Err(fail) = board.check_login() {
+            return (false, fail.to_string());
+        }
         let read = Read::kept(conn);
         let columns = Columns::for_key(self.state_dir, conn, board, &read, &issue, clock::now());
         let slot = Slot { key: &issue, point };
@@ -755,12 +739,12 @@ impl Moves<'_> {
                 read: &read,
                 prs: Pr::by_ticket_as(conn, false),
             };
-            self.hand_over(conn, jira, &round, &issue)
+            self.hand_over(conn, board, &round, &issue)
         } else {
             Ok(())
         }
         .and_then(|()| {
-            (Mover { jira }).to_status(slot, &target, "you said move", columns.as_ref())
+            (Mover { board }).to_status(slot, &target, "you said move", columns.as_ref())
         });
         match moved {
             Ok(said) if said.starts_with(STUCK) => {

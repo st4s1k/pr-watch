@@ -4,8 +4,9 @@ use std::sync::{Arc, Mutex};
 
 use mockall::predicate::eq;
 use prw_core::claudelink::MockClaudeLink;
+use prw_core::jira::metadata::Transition;
+use prw_core::jira::ticket::{Comment, Ticket as BoardTicket};
 use prw_core::jira::Fail;
-use prw_core::jirarest::{JiraRest, MockJiraRest};
 use prw_core::keep;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
@@ -13,7 +14,7 @@ use prw_core::sessions::MockSessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
 use prw_core::table::{Registry, Who};
-use prw_core::ticketboard::MockTicketBoard;
+use prw_core::ticketboard::{MockTicketBoard, TicketBoard};
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use serde_json::{json, Value};
@@ -30,7 +31,7 @@ fn follow(
     moves: &Moves<'_>,
     reg: &Registry,
     conn: &mut Connection,
-    jira: &dyn JiraRest,
+    board: &dyn TicketBoard,
     read: &Value,
     now: i64,
 ) -> Vec<String> {
@@ -38,26 +39,25 @@ fn follow(
     let programs = MockPrograms::new();
     let claude = MockClaudeLink::new();
     let notifier = MockNotifier::new();
-    let board = MockTicketBoard::new();
     let claims = Claims {
         state_dir: moves.state_dir,
         sessions: &sessions,
         programs: &programs,
         claude: &claude,
         notifier: &notifier,
-        jira: Some(&board),
+        jira: Some(board),
         git: None,
         branches: None,
         reads: None,
     };
-    moves.follow(reg, conn, &board, jira, &claims, read, now)
+    moves.follow(reg, conn, board, &claims, read, now)
 }
 
 fn answer(
     moves: &Moves<'_>,
     reg: &Registry,
     conn: &mut Connection,
-    jira: Result<&dyn JiraRest, &Fail>,
+    board: &dyn TicketBoard,
     key: &str,
     point: &str,
     yes: bool,
@@ -66,19 +66,18 @@ fn answer(
     let programs = MockPrograms::new();
     let claude = MockClaudeLink::new();
     let notifier = MockNotifier::new();
-    let board = MockTicketBoard::new();
     let claims = Claims {
         state_dir: moves.state_dir,
         sessions: &sessions,
         programs: &programs,
         claude: &claude,
         notifier: &notifier,
-        jira: jira.is_ok().then_some(&board),
+        jira: Some(board),
         git: None,
         branches: None,
         reads: None,
     };
-    moves.answer(reg, conn, &board, jira, &claims, Slot { key, point }, yes)
+    moves.answer(reg, conn, board, &claims, Slot { key, point }, yes)
 }
 
 static RUN: AtomicU32 = AtomicU32::new(0);
@@ -150,62 +149,75 @@ fn add_pr(conn: &Connection, number: u32, key: &str, state: &str) {
     .unwrap();
 }
 
-fn transition_list(items: &[(&str, &str, &str)]) -> Value {
-    json!({"transitions": items.iter().map(|(id, name, cat)| {
-        json!({"id": id, "name": name, "to": {"name": name, "statusCategory": {"key": cat}}})
-    }).collect::<Vec<_>>()})
+fn transition_list(items: &[(&str, &str, &str)]) -> Vec<Transition> {
+    items
+        .iter()
+        .map(|(id, name, cat)| Transition {
+            id: (*id).into(),
+            name: (*name).into(),
+            to_name: (*name).into(),
+            to_category: (*cat).into(),
+        })
+        .collect()
+}
+
+fn ticket_state(status: &str, category: &str, kind: &str) -> BoardTicket {
+    BoardTicket::from_rest(
+        &json!({"fields": {
+            "status": {"name": status, "statusCategory": {"key": category}},
+            "issuetype": {"name": kind},
+            "project": {"key": "PRJ"},
+        }}),
+        None,
+        &[],
+        false,
+    )
 }
 
 #[test]
 fn reopen_moves_closed_ticket_and_refuses_open_or_missing_jira() {
     let (state_dir, _, _) = world("reopen", &json!({"me": "me"}));
-    let missing = Fail::NoLogin("no login".into());
+    let mut missing = MockTicketBoard::new();
+    missing
+        .expect_check_login()
+        .returning(|| Err(Fail::NoLogin("no login".into())));
     assert!(Moves {
         state_dir: &state_dir
     }
-    .reopen(Err(&missing), "PRJ-2")
+    .reopen(&missing, "PRJ-2")
     .is_err());
 
-    let mut jira = MockJiraRest::new();
-    jira.expect_get().returning(|path| {
-        if path.ends_with("/transitions") {
-            Ok(transition_list(&[("31", "Reopened", "new")]))
-        } else {
-            Ok(json!({"fields": {
-                "status": {"name": "Closed", "statusCategory": {"key": "done"}},
-                "issuetype": {"name": "Story"},
-                "project": {"key": "PRJ"},
-            }}))
-        }
-    });
-    jira.expect_post()
-        .with(
-            eq("/rest/api/3/issue/PRJ-2/transitions"),
-            eq(json!({"transition": {"id": "31"}})),
-        )
+    let mut board = MockTicketBoard::new();
+    board.expect_check_login().returning(|| Ok(()));
+    board
+        .expect_read_ticket()
+        .returning(|_, _| Ok(ticket_state("Closed", "done", "Story")));
+    board
+        .expect_transitions()
+        .returning(|_| Ok(transition_list(&[("31", "Reopened", "new")])));
+    board
+        .expect_move_ticket()
+        .with(eq("PRJ-2"), eq("31"))
         .times(1)
-        .returning(|_, _| Ok(Value::Null));
+        .returning(|_, _| Ok(()));
 
     let said = Moves {
         state_dir: &state_dir,
     }
-    .reopen(Ok(&jira), "PRJ-2")
+    .reopen(&board, "PRJ-2")
     .unwrap();
     assert_eq!(said, "Moved to Reopened");
 
-    let mut not_done = MockJiraRest::new();
-    not_done.expect_get().returning(|_| {
-        Ok(json!({"fields": {
-            "status": {"name": "In Progress", "statusCategory": {"key": "indeterminate"}},
-            "issuetype": {"name": "Story"},
-            "project": {"key": "PRJ"},
-        }}))
-    });
-    not_done.expect_post().times(0);
+    let mut not_done = MockTicketBoard::new();
+    not_done.expect_check_login().returning(|| Ok(()));
+    not_done
+        .expect_read_ticket()
+        .returning(|_, _| Ok(ticket_state("In Progress", "indeterminate", "Story")));
+    not_done.expect_move_ticket().times(0);
     let said = Moves {
         state_dir: &state_dir,
     }
-    .reopen(Ok(&not_done), "PRJ-2")
+    .reopen(&not_done, "PRJ-2")
     .unwrap();
     assert_eq!(said, "PRJ-2 is not done in Jira: it is in In Progress");
     let _ = fs::remove_dir_all(&state_dir);
@@ -220,52 +232,40 @@ fn a_ticket_whose_session_started_and_its_story_in_to_do_move_to_in_progress_onc
         issue_row("PRJ-2", "To Do", "new", Some("PRJ-1")),
     ]});
 
-    let posted = Arc::new(Mutex::new(Vec::<String>::new()));
-    let posted_ref = Arc::clone(&posted);
-    let mut jira = MockJiraRest::new();
-    jira.expect_get().returning(|path| {
-        if path.ends_with("/transitions") {
-            Ok(transition_list(&[("11", "In Progress", "indeterminate")]))
-        } else {
-            Ok(json!({"fields": {
-                "status": {"name": "To Do", "statusCategory": {"key": "new"}},
-                "issuetype": {"name": "Sub-task"},
-                "project": {"key": "PRJ"},
-            }}))
-        }
-    });
-    jira.expect_post().times(2).returning(move |path, _| {
-        posted_ref.lock().unwrap().push(path.to_string());
-        Ok(Value::Null)
-    });
+    let moved = Arc::new(Mutex::new(Vec::<String>::new()));
+    let moved_ref = Arc::clone(&moved);
+    let mut board = MockTicketBoard::new();
+    board
+        .expect_read_ticket()
+        .returning(|_, _| Ok(ticket_state("To Do", "new", "Sub-task")));
+    board
+        .expect_transitions()
+        .returning(|_| Ok(transition_list(&[("11", "In Progress", "indeterminate")])));
+    board
+        .expect_move_ticket()
+        .times(2)
+        .returning(move |key, _| {
+            moved_ref.lock().unwrap().push(key.to_string());
+            Ok(())
+        });
 
     let moves = Moves {
         state_dir: &state_dir,
     };
-    follow(&moves, &reg, &mut conn, &jira, &read, NOW);
-    let mut paths = posted.lock().unwrap().clone();
-    paths.sort();
-    assert_eq!(
-        paths,
-        [
-            "/rest/api/3/issue/PRJ-1/transitions",
-            "/rest/api/3/issue/PRJ-2/transitions",
-        ]
-    );
+    follow(&moves, &reg, &mut conn, &board, &read, NOW);
+    let mut keys = moved.lock().unwrap().clone();
+    keys.sort();
+    assert_eq!(keys, ["PRJ-1", "PRJ-2"]);
 
     let in_progress = json!({"rows": [
         issue_row("PRJ-1", "In Progress", "indeterminate", None),
         issue_row("PRJ-2", "In Progress", "indeterminate", Some("PRJ-1")),
     ]});
-    let mut second = MockJiraRest::new();
-    second.expect_get().returning(|_| {
-        Ok(json!({"fields": {
-            "status": {"name": "In Progress", "statusCategory": {"key": "indeterminate"}},
-            "issuetype": {"name": "Sub-task"},
-            "project": {"key": "PRJ"},
-        }}))
-    });
-    second.expect_post().times(0);
+    let mut second = MockTicketBoard::new();
+    second
+        .expect_read_ticket()
+        .returning(|_, _| Ok(ticket_state("In Progress", "indeterminate", "Sub-task")));
+    second.expect_move_ticket().times(0);
     follow(&moves, &reg, &mut conn, &second, &in_progress, NOW + 60);
     let _ = fs::remove_dir_all(&state_dir);
 }
@@ -279,25 +279,18 @@ fn a_story_already_in_progress_is_not_moved_by_its_subtasks_start() {
         issue_row("PRJ-2", "To Do", "new", Some("PRJ-1")),
     ]});
 
-    let mut jira = MockJiraRest::new();
-    jira.expect_get().returning(|path| {
-        if path.ends_with("/transitions") {
-            Ok(transition_list(&[("11", "In Progress", "indeterminate")]))
-        } else {
-            Ok(json!({"fields": {
-                "status": {"name": "To Do", "statusCategory": {"key": "new"}},
-                "issuetype": {"name": "Sub-task"},
-                "project": {"key": "PRJ"},
-            }}))
-        }
-    });
-    jira.expect_post()
-        .with(
-            eq("/rest/api/3/issue/PRJ-2/transitions"),
-            eq(json!({"transition": {"id": "11"}})),
-        )
+    let mut board = MockTicketBoard::new();
+    board
+        .expect_read_ticket()
+        .returning(|_, _| Ok(ticket_state("To Do", "new", "Sub-task")));
+    board
+        .expect_transitions()
+        .returning(|_| Ok(transition_list(&[("11", "In Progress", "indeterminate")])));
+    board
+        .expect_move_ticket()
+        .with(eq("PRJ-2"), eq("11"))
         .times(1)
-        .returning(|_, _| Ok(Value::Null));
+        .returning(|_, _| Ok(()));
 
     follow(
         &Moves {
@@ -305,7 +298,7 @@ fn a_story_already_in_progress_is_not_moved_by_its_subtasks_start() {
         },
         &reg,
         &mut conn,
-        &jira,
+        &board,
         &read,
         NOW,
     );
@@ -320,8 +313,8 @@ fn with_the_start_row_at_a_dash_a_started_session_moves_nothing() {
     set_step(&mut conn, &reg, "PRJ-2", &[StepEvent::Plan]);
     let read = json!({"rows": [issue_row("PRJ-2", "To Do", "new", None)]});
 
-    let mut jira = MockJiraRest::new();
-    jira.expect_post().times(0);
+    let mut board = MockTicketBoard::new();
+    board.expect_move_ticket().times(0);
 
     follow(
         &Moves {
@@ -329,7 +322,7 @@ fn with_the_start_row_at_a_dash_a_started_session_moves_nothing() {
         },
         &reg,
         &mut conn,
-        &jira,
+        &board,
         &read,
         NOW,
     );
@@ -357,35 +350,28 @@ fn a_pr_move_walks_two_transitions_and_reaches_the_target() {
     let calls_ref = Arc::clone(&calls);
     let step_count = Arc::new(AtomicU32::new(0));
     let step_ref = Arc::clone(&step_count);
-    let mut jira = MockJiraRest::new();
-    jira.expect_get().returning(move |path| {
-        if path.contains("?fields=status") {
-            Ok(json!({"fields": {
-                "status": {"name": "To Do", "statusCategory": {"key": "new"}},
-                "issuetype": {"name": "Story"},
-                "project": {"key": "PRJ"},
-            }}))
-        } else if path == "/rest/api/3/issue/PRJ-2/transitions" {
-            if step_ref.fetch_add(1, Ordering::SeqCst) == 0 {
-                Ok(transition_list(&[("11", "In Progress", "indeterminate")]))
-            } else {
-                Ok(transition_list(&[("21", "Pending", "indeterminate")]))
-            }
-        } else if path == "/rest/api/3/issue/PRJ-9/transitions" {
+    let mut board = MockTicketBoard::new();
+    board
+        .expect_read_ticket()
+        .returning(|_, _| Ok(ticket_state("To Do", "new", "Story")));
+    board.expect_transitions().returning(move |key| {
+        if key == "PRJ-9" || step_ref.fetch_add(1, Ordering::SeqCst) > 0 {
             Ok(transition_list(&[("21", "Pending", "indeterminate")]))
         } else {
-            Ok(Value::Null)
+            Ok(transition_list(&[("11", "In Progress", "indeterminate")]))
         }
     });
-    jira.expect_search().returning(|_| {
-        Ok(json!({"issues": [{"key": "PRJ-9", "fields": {"status": {"name": "In Progress"}}}]}))
+    board.expect_status_samples().returning(|_, _, _| {
+        Ok(vec![BoardTicket::from_rest(
+            &json!({"key": "PRJ-9", "fields": {"status": {"name": "In Progress"}}}),
+            None,
+            &[],
+            false,
+        )])
     });
-    jira.expect_post().times(2).returning(move |_, body| {
-        calls_ref
-            .lock()
-            .unwrap()
-            .push(body["transition"]["id"].as_str().unwrap().to_string());
-        Ok(Value::Null)
+    board.expect_move_ticket().times(2).returning(move |_, id| {
+        calls_ref.lock().unwrap().push(id.to_string());
+        Ok(())
     });
 
     follow(
@@ -394,7 +380,7 @@ fn a_pr_move_walks_two_transitions_and_reaches_the_target() {
         },
         &reg,
         &mut conn,
-        &jira,
+        &board,
         &read,
         NOW,
     );
@@ -427,29 +413,25 @@ fn blocked_world(name: &str) -> (StateDir, Connection, Registry, Value) {
     (state_dir, conn, reg, blocked_read)
 }
 
-fn blocked_jira(transitions: Vec<(&'static str, &'static str, &'static str)>) -> MockJiraRest {
-    let mut jira = MockJiraRest::new();
-    jira.expect_get().returning(move |path| {
-        if path.ends_with("/transitions") {
-            Ok(transition_list(&transitions))
-        } else {
-            Ok(json!({"fields": {
-                "status": {"name": "Blocked", "statusCategory": {"key": "indeterminate"}},
-                "issuetype": {"name": "Story"},
-                "project": {"key": "PRJ"},
-            }}))
-        }
-    });
-    jira.expect_search()
-        .returning(|_| Ok(json!({"issues": []})));
-    jira
+fn blocked_board(transitions: Vec<(&'static str, &'static str, &'static str)>) -> MockTicketBoard {
+    let mut board = MockTicketBoard::new();
+    board
+        .expect_read_ticket()
+        .returning(|_, _| Ok(ticket_state("Blocked", "indeterminate", "Story")));
+    board
+        .expect_transitions()
+        .returning(move |_| Ok(transition_list(&transitions)));
+    board
+        .expect_status_samples()
+        .returning(|_, _, _| Ok(Vec::new()));
+    board
 }
 
 #[test]
 fn no_way_goes_to_your_call_recovers_on_way_or_hand_move_and_not_now_gives_done() {
     let (state_dir, mut conn, reg, blocked_read) = blocked_world("your-call");
-    let mut no_way = blocked_jira(vec![("31", "Closed", "done")]);
-    no_way.expect_post().times(0);
+    let mut no_way = blocked_board(vec![("31", "Closed", "done")]);
+    no_way.expect_move_ticket().times(0);
 
     let moves = Moves {
         state_dir: &state_dir,
@@ -460,20 +442,17 @@ fn no_way_goes_to_your_call_recovers_on_way_or_hand_move_and_not_now_gives_done(
     assert_eq!(line["text"], "Jira has no way from Blocked to Pending.");
     assert_eq!(line["ask"]["point"], "hand");
 
-    let mut has_way = blocked_jira(vec![("51", "Pending", "indeterminate")]);
-    has_way.expect_post().times(0);
+    let mut has_way = blocked_board(vec![("51", "Pending", "indeterminate")]);
+    has_way.expect_move_ticket().times(0);
     follow(&moves, &reg, &mut conn, &has_way, &blocked_read, NOW + 60);
     assert_eq!(Ticket::of(&conn, "PRJ-2").step(), Some(Step::MovingJira));
 
-    let mut moves_on_way = blocked_jira(vec![("51", "Pending", "indeterminate")]);
+    let mut moves_on_way = blocked_board(vec![("51", "Pending", "indeterminate")]);
     moves_on_way
-        .expect_post()
-        .with(
-            eq("/rest/api/3/issue/PRJ-2/transitions"),
-            eq(json!({"transition": {"id": "51"}})),
-        )
+        .expect_move_ticket()
+        .with(eq("PRJ-2"), eq("51"))
         .times(1)
-        .returning(|_, _| Ok(Value::Null));
+        .returning(|_, _| Ok(()));
     follow(
         &moves,
         &reg,
@@ -502,12 +481,13 @@ fn no_way_goes_to_your_call_recovers_on_way_or_hand_move_and_not_now_gives_done(
         Ticket::of(&not_now_conn, "PRJ-2").step(),
         Some(Step::YourCall)
     );
-    let missing = Fail::NoLogin("unused".into());
+    let mut signed_out = MockTicketBoard::new();
+    signed_out.expect_check_login().times(0);
     let (ok, _) = answer(
         &not_now_moves,
         &not_now_reg,
         &mut not_now_conn,
-        Err(&missing),
+        &signed_out,
         "PRJ-2",
         "hand",
         false,
@@ -539,8 +519,8 @@ fn ask_me_puts_a_question_on_the_row_and_move_moves_it() {
     let read = json!({"rows": [issue_row("PRJ-2", "In Progress", "indeterminate", None)]});
     Read::keep(&mut conn, &read);
 
-    let mut silent = MockJiraRest::new();
-    silent.expect_post().times(0);
+    let mut silent = MockTicketBoard::new();
+    silent.expect_move_ticket().times(0);
     let moves = Moves {
         state_dir: &state_dir,
     };
@@ -549,27 +529,21 @@ fn ask_me_puts_a_question_on_the_row_and_move_moves_it() {
     assert_eq!(line["text"], "its PR opened. Move it to Pending?");
     assert_eq!(line["ask"]["point"], "pr");
 
-    let mut jira = MockJiraRest::new();
-    jira.expect_get().returning(|path| {
-        if path.ends_with("/transitions") {
-            Ok(transition_list(&[("21", "Pending", "indeterminate")]))
-        } else {
-            Ok(json!({"fields": {
-                "status": {"name": "In Progress", "statusCategory": {"key": "indeterminate"}},
-                "issuetype": {"name": "Story"},
-                "project": {"key": "PRJ"},
-            }}))
-        }
-    });
-    jira.expect_post()
-        .with(
-            eq("/rest/api/3/issue/PRJ-2/transitions"),
-            eq(json!({"transition": {"id": "21"}})),
-        )
+    let mut board = MockTicketBoard::new();
+    board.expect_check_login().returning(|| Ok(()));
+    board
+        .expect_read_ticket()
+        .returning(|_, _| Ok(ticket_state("In Progress", "indeterminate", "Story")));
+    board
+        .expect_transitions()
+        .returning(|_| Ok(transition_list(&[("21", "Pending", "indeterminate")])));
+    board
+        .expect_move_ticket()
+        .with(eq("PRJ-2"), eq("21"))
         .times(1)
-        .returning(|_, _| Ok(Value::Null));
+        .returning(|_, _| Ok(()));
 
-    let (ok, msg) = answer(&moves, &reg, &mut conn, Ok(&jira), "PRJ-2", "pr", true);
+    let (ok, msg) = answer(&moves, &reg, &mut conn, &board, "PRJ-2", "pr", true);
     assert!(ok, "{msg}");
     assert!(Moves::line(&conn, "PRJ-2", Some(Step::Pr)).is_none());
     let _ = fs::remove_dir_all(&state_dir);
@@ -592,19 +566,14 @@ fn a_failed_move_is_one_line_in_errors_and_tried_again_at_the_next_check() {
     );
     let read = json!({"rows": [issue_row("PRJ-2", "In Progress", "indeterminate", None)]});
 
-    let mut failing = MockJiraRest::new();
-    failing.expect_get().returning(|path| {
-        if path.ends_with("/transitions") {
-            Ok(transition_list(&[("21", "Pending", "indeterminate")]))
-        } else {
-            Ok(json!({"fields": {
-                "status": {"name": "In Progress", "statusCategory": {"key": "indeterminate"}},
-                "issuetype": {"name": "Story"},
-                "project": {"key": "PRJ"},
-            }}))
-        }
-    });
-    failing.expect_post().times(1).returning(|_, _| {
+    let mut failing = MockTicketBoard::new();
+    failing
+        .expect_read_ticket()
+        .returning(|_, _| Ok(ticket_state("In Progress", "indeterminate", "Story")));
+    failing
+        .expect_transitions()
+        .returning(|_| Ok(transition_list(&[("21", "Pending", "indeterminate")])));
+    failing.expect_move_ticket().times(1).returning(|_, _| {
         Err(Fail::Failed {
             status: Some(500),
             line: "boom".into(),
@@ -617,25 +586,15 @@ fn a_failed_move_is_one_line_in_errors_and_tried_again_at_the_next_check() {
     follow(&moves, &reg, &mut conn, &failing, &read, NOW);
     assert_eq!(prw_errors::Record::list(&conn, false).unwrap().len(), 1);
 
-    let mut good = MockJiraRest::new();
-    good.expect_get().returning(|path| {
-        if path.ends_with("/transitions") {
-            Ok(transition_list(&[("21", "Pending", "indeterminate")]))
-        } else {
-            Ok(json!({"fields": {
-                "status": {"name": "In Progress", "statusCategory": {"key": "indeterminate"}},
-                "issuetype": {"name": "Story"},
-                "project": {"key": "PRJ"},
-            }}))
-        }
-    });
-    good.expect_post()
-        .with(
-            eq("/rest/api/3/issue/PRJ-2/transitions"),
-            eq(json!({"transition": {"id": "21"}})),
-        )
+    let mut good = MockTicketBoard::new();
+    good.expect_read_ticket()
+        .returning(|_, _| Ok(ticket_state("In Progress", "indeterminate", "Story")));
+    good.expect_transitions()
+        .returning(|_| Ok(transition_list(&[("21", "Pending", "indeterminate")])));
+    good.expect_move_ticket()
+        .with(eq("PRJ-2"), eq("21"))
         .times(1)
-        .returning(|_, _| Ok(Value::Null));
+        .returning(|_, _| Ok(()));
 
     follow(&moves, &reg, &mut conn, &good, &read, NOW + 60);
     assert!(prw_errors::Record::list(&conn, false).unwrap().is_empty());
@@ -663,32 +622,30 @@ fn qa_note_no_closes_a_subtask_and_steps_keep_its_merge_target() {
             {"type": "heading", "content": [{"type": "text", "text": "Status"}]},
             {"type": "paragraph", "content": [{"type": "text", "text": note_text}]},
         ]});
-        let mut jira = MockJiraRest::new();
-        jira.expect_site()
+        let mut board = MockTicketBoard::new();
+        board
+            .expect_site()
             .return_const("https://j.test".to_string());
-        jira.expect_get().returning(move |path| {
-            if path.contains("/comment") {
-                Ok(json!({"total": 1, "comments": [{"id": "7", "body": comment_body}]}))
-            } else if path.ends_with("/transitions") {
-                Ok(transition_list(&[
-                    ("31", "Closed", "done"),
-                    ("41", "Ready to Test", "indeterminate"),
-                ]))
-            } else {
-                Ok(json!({"fields": {
-                    "status": {"name": "Pending", "statusCategory": {"key": "indeterminate"}},
-                    "issuetype": {"name": "Sub-task"},
-                    "project": {"key": "PRJ"},
-                }}))
-            }
+        board.expect_comments().returning(move |_| {
+            Ok(vec![Comment::from_rest(&json!({
+                "id": "7",
+                "body": comment_body,
+            }))])
         });
-        jira.expect_post()
-            .with(
-                eq("/rest/api/3/issue/PRJ-2/transitions"),
-                eq(json!({"transition": {"id": expected_id}})),
-            )
+        board
+            .expect_read_ticket()
+            .returning(|_, _| Ok(ticket_state("Pending", "indeterminate", "Sub-task")));
+        board.expect_transitions().returning(|_| {
+            Ok(transition_list(&[
+                ("31", "Closed", "done"),
+                ("41", "Ready to Test", "indeterminate"),
+            ]))
+        });
+        board
+            .expect_move_ticket()
+            .with(eq("PRJ-2"), eq(expected_id))
             .times(1)
-            .returning(|_, _| Ok(Value::Null));
+            .returning(|_, _| Ok(()));
 
         follow(
             &Moves {
@@ -696,7 +653,7 @@ fn qa_note_no_closes_a_subtask_and_steps_keep_its_merge_target() {
             },
             &reg,
             &mut conn,
-            &jira,
+            &board,
             &read,
             NOW,
         );
@@ -745,52 +702,49 @@ fn subtask_world(
     (state_dir, conn, reg, read)
 }
 
-fn closing_jira(posts: usize, edits: Arc<Mutex<Vec<Value>>>) -> MockJiraRest {
-    let mut jira = MockJiraRest::new();
-    jira.expect_site().returning(|| "https://jira.test".into());
-    jira.expect_get().returning(|path| {
-        if path.ends_with("/transitions") {
-            Ok(transition_list(&[
-                ("21", "Pending", "indeterminate"),
-                ("31", "Closed", "done"),
-            ]))
-        } else if path.contains("/comment") {
-            Ok(json!({"total": 1, "comments": [{"id": "77", "body": {"type": "doc", "version": 1, "content": [
+fn closing_board(posts: usize, edits: Arc<Mutex<Vec<Value>>>) -> MockTicketBoard {
+    let mut board = MockTicketBoard::new();
+    board.expect_site().returning(|| "https://jira.test".into());
+    board.expect_check_login().returning(|| Ok(()));
+    board
+        .expect_read_ticket()
+        .returning(|_, _| Ok(ticket_state("In Review", "indeterminate", "Sub-task")));
+    board.expect_transitions().returning(|_| {
+        Ok(transition_list(&[
+            ("21", "Pending", "indeterminate"),
+            ("31", "Closed", "done"),
+        ]))
+    });
+    board.expect_comments().returning(|_| {
+        Ok(vec![Comment::from_rest(&json!({
+            "id": "77",
+            "body": {"type": "doc", "version": 1, "content": [
                 {"type": "paragraph", "content": [{"type": "text", "text": "Status"}]},
                 {"type": "heading", "attrs": {"level": 4}, "content": [{"type": "text", "text": "For QA"}]},
                 {"type": "paragraph", "content": [{"type": "text", "text": "No: not yet"}]},
-            ]}}]}))
-        } else {
-            Ok(json!({"fields": {
-                "status": {"name": "In Review", "statusCategory": {"key": "indeterminate"}},
-                "issuetype": {"name": "Sub-task"},
-                "project": {"key": "PRJ"},
-            }}))
-        }
+            ]}
+        }))])
     });
-    jira.expect_search()
-        .returning(|_| Ok(json!({"issues": []})));
-    jira.expect_post()
-        .with(
-            eq("/rest/api/3/issue/PRJ-3/transitions"),
-            eq(json!({"transition": {"id": "31"}})),
-        )
+    board
+        .expect_status_samples()
+        .returning(|_, _, _| Ok(Vec::new()));
+    board
+        .expect_move_ticket()
+        .with(eq("PRJ-3"), eq("31"))
         .times(posts)
-        .returning(|_, _| Ok(Value::Null));
-    jira.expect_put().returning(move |path, body| {
-        assert_eq!(path, "/rest/api/3/issue/PRJ-9/comment/77");
+        .returning(|_, _| Ok(()));
+    board.expect_edit_comment().returning(move |key, id, body| {
+        assert_eq!(key, "PRJ-9");
+        assert_eq!(id, "77");
         edits.lock().unwrap().push(body.clone());
-        Ok(Value::Null)
+        Ok(Comment::default())
     });
-    jira
+    board
 }
 
 fn carried(edits: &Arc<Mutex<Vec<Value>>>) -> Vec<String> {
     let nodes = edits.lock().unwrap().last().map_or(Vec::new(), |body| {
-        body["body"]["content"]
-            .as_array()
-            .cloned()
-            .unwrap_or_default()
+        body["content"].as_array().cloned().unwrap_or_default()
     });
     nodes
         .iter()
@@ -809,11 +763,11 @@ fn a_merged_subtask_with_a_part_by_hand_is_asked_to_close_not_moved_to_pending()
         Some("PRJ-9"),
     );
     let edits = Arc::new(Mutex::new(Vec::new()));
-    let jira = closing_jira(0, Arc::clone(&edits));
+    let board = closing_board(0, Arc::clone(&edits));
     let moves = Moves {
         state_dir: &state_dir,
     };
-    follow(&moves, &reg, &mut conn, &jira, &read, NOW);
+    follow(&moves, &reg, &mut conn, &board, &read, NOW);
     let line = Moves::line(&conn, "PRJ-3", Some(Step::MovingJira)).unwrap();
     assert_eq!(line["text"], CARRY_ASK);
     assert_eq!(line["ask"]["carry"], true);
@@ -830,12 +784,12 @@ fn close_moves_the_subtask_carries_its_checks_and_clears_the_note() {
         Some("PRJ-9"),
     );
     let edits = Arc::new(Mutex::new(Vec::new()));
-    let jira = closing_jira(1, Arc::clone(&edits));
+    let board = closing_board(1, Arc::clone(&edits));
     let moves = Moves {
         state_dir: &state_dir,
     };
-    follow(&moves, &reg, &mut conn, &jira, &read, NOW);
-    let (ok, msg) = answer(&moves, &reg, &mut conn, Ok(&jira), "PRJ-3", "hand", true);
+    follow(&moves, &reg, &mut conn, &board, &read, NOW);
+    let (ok, msg) = answer(&moves, &reg, &mut conn, &board, "PRJ-3", "hand", true);
     assert!(ok, "{msg}");
     assert_eq!(
         carried(&edits),
@@ -858,14 +812,14 @@ fn not_now_moves_nothing_and_the_ask_does_not_come_back() {
         Some("PRJ-9"),
     );
     let edits = Arc::new(Mutex::new(Vec::new()));
-    let jira = closing_jira(0, Arc::clone(&edits));
+    let board = closing_board(0, Arc::clone(&edits));
     let moves = Moves {
         state_dir: &state_dir,
     };
-    follow(&moves, &reg, &mut conn, &jira, &read, NOW);
-    let (ok, _) = answer(&moves, &reg, &mut conn, Ok(&jira), "PRJ-3", "hand", false);
+    follow(&moves, &reg, &mut conn, &board, &read, NOW);
+    let (ok, _) = answer(&moves, &reg, &mut conn, &board, "PRJ-3", "hand", false);
     assert!(ok);
-    follow(&moves, &reg, &mut conn, &jira, &read, NOW + 60);
+    follow(&moves, &reg, &mut conn, &board, &read, NOW + 60);
     let asked = Moves::line(&conn, "PRJ-3", Some(Step::MovingJira));
     assert!(asked.is_none_or(|line| line["ask"]["carry"] != true));
     assert!(edits.lock().unwrap().is_empty());
@@ -902,37 +856,31 @@ fn goes_to_pending(name: &str, config: &Value, plan: &str, parent: Option<&str>,
         .own(&reg, &mut conn, "PRJ-3", "PR Watch", "check by hand", NOW)
         .unwrap();
     }
-    let mut jira = closing_jira(0, Arc::new(Mutex::new(Vec::new())));
-    jira.checkpoint();
-    jira.expect_site().returning(|| "https://jira.test".into());
-    jira.expect_get().returning(|path| {
-        if path.ends_with("/transitions") {
-            Ok(transition_list(&[("21", "Pending", "indeterminate")]))
-        } else {
-            Ok(json!({"fields": {
-                "status": {"name": "In Review", "statusCategory": {"key": "indeterminate"}},
-                "issuetype": {"name": "Story"},
-                "project": {"key": "PRJ"},
-            }}))
-        }
-    });
-    jira.expect_search()
-        .returning(|_| Ok(json!({"issues": []})));
-    jira.expect_post()
-        .with(
-            eq("/rest/api/3/issue/PRJ-3/transitions"),
-            eq(json!({"transition": {"id": "21"}})),
-        )
+    let mut board = MockTicketBoard::new();
+    board.expect_site().returning(|| "https://jira.test".into());
+    board.expect_comments().returning(|_| Ok(Vec::new()));
+    board
+        .expect_read_ticket()
+        .returning(|_, _| Ok(ticket_state("In Review", "indeterminate", "Story")));
+    board
+        .expect_transitions()
+        .returning(|_| Ok(transition_list(&[("21", "Pending", "indeterminate")])));
+    board
+        .expect_status_samples()
+        .returning(|_, _, _| Ok(Vec::new()));
+    board
+        .expect_move_ticket()
+        .with(eq("PRJ-3"), eq("21"))
         .times(1)
-        .returning(|_, _| Ok(Value::Null));
-    jira.expect_put().times(0);
+        .returning(|_, _| Ok(()));
+    board.expect_edit_comment().times(0);
     follow(
         &Moves {
             state_dir: &state_dir,
         },
         &reg,
         &mut conn,
-        &jira,
+        &board,
         &read,
         NOW,
     );
@@ -981,14 +929,14 @@ fn fully_automatic_closes_the_subtask_and_carries_its_checks_with_no_ask() {
         Some("PRJ-9"),
     );
     let edits = Arc::new(Mutex::new(Vec::new()));
-    let jira = closing_jira(1, Arc::clone(&edits));
+    let board = closing_board(1, Arc::clone(&edits));
     follow(
         &Moves {
             state_dir: &state_dir,
         },
         &reg,
         &mut conn,
-        &jira,
+        &board,
         &read,
         NOW,
     );
@@ -1012,14 +960,14 @@ fn a_subtask_with_no_part_by_hand_closes_by_its_merge_row_and_carries_nothing() 
         Some("PRJ-9"),
     );
     let edits = Arc::new(Mutex::new(Vec::new()));
-    let jira = closing_jira(1, Arc::clone(&edits));
+    let board = closing_board(1, Arc::clone(&edits));
     follow(
         &Moves {
             state_dir: &state_dir,
         },
         &reg,
         &mut conn,
-        &jira,
+        &board,
         &read,
         NOW,
     );
@@ -1072,14 +1020,14 @@ fn steps_done_world(
 fn done_moves_by_the_merge_row_and_clears_the_line() {
     let (state_dir, mut conn, reg, read) =
         steps_done_world("steps-done", "In Review", "indeterminate");
-    let jira = closing_jira(1, Arc::new(Mutex::new(Vec::new())));
+    let board = closing_board(1, Arc::new(Mutex::new(Vec::new())));
     follow(
         &Moves {
             state_dir: &state_dir,
         },
         &reg,
         &mut conn,
-        &jira,
+        &board,
         &read,
         NOW,
     );
@@ -1096,26 +1044,21 @@ fn done_moves_by_the_merge_row_and_clears_the_line() {
     let _ = fs::remove_dir_all(&state_dir);
 
     let (state_dir, mut conn, reg, read) = steps_done_world("steps-at", "Closed", "done");
-    let mut jira = MockJiraRest::new();
-    jira.expect_site().returning(|| "https://jira.test".into());
-    jira.expect_get().returning(|_| {
-        Ok(json!({"fields": {
-            "status": {"name": "Closed", "statusCategory": {"key": "done"}},
-            "issuetype": {"name": "Sub-task"},
-            "project": {"key": "PRJ"},
-        }}))
-    });
-    jira.expect_search()
-        .returning(|_| Ok(json!({"issues": []})));
-    jira.expect_post().times(0);
-    jira.expect_put().times(0);
+    let mut board = MockTicketBoard::new();
+    board.expect_site().returning(|| "https://jira.test".into());
+    board.expect_comments().returning(|_| Ok(Vec::new()));
+    board
+        .expect_read_ticket()
+        .returning(|_, _| Ok(ticket_state("Closed", "done", "Sub-task")));
+    board.expect_move_ticket().times(0);
+    board.expect_edit_comment().times(0);
     follow(
         &Moves {
             state_dir: &state_dir,
         },
         &reg,
         &mut conn,
-        &jira,
+        &board,
         &read,
         NOW,
     );

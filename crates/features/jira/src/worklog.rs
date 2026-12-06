@@ -1,17 +1,17 @@
 use prw_core::clock;
-use prw_core::jira::{Worklog as Entry, Wrote};
+use prw_core::jira::{WorklogEntry as Entry, Wrote};
+use prw_core::ticketboard::TicketBoard;
 use prw_core::wire::{usage, Failure, Reply};
-use serde_json::Value;
 
 use crate::create::unwrap;
 use crate::mention::Mentions;
-use crate::{failure, JiraTracker, Tracker, Word};
+use crate::{failure, Word};
 
 const UNIT: [(char, i64); 3] = [('h', 3600), ('m', 60), ('s', 1)];
 const SHAPE: &str = "the time is written 90m, 1h 30m or a number of seconds";
 
 pub(crate) struct Worklog<'a> {
-    tracker: &'a dyn Tracker,
+    board: &'a dyn TicketBoard,
     key: &'a str,
     seconds: i64,
 }
@@ -58,48 +58,32 @@ impl Worklog<'_> {
             None => now - seconds,
         };
         let comment = unwrap(args.flag("--comment").unwrap_or_default());
-        let work = Entry {
-            seconds,
-            began,
-            comment: &comment,
-        };
-        let request = work.body();
+        let work = Entry::with_text(seconds, began, &comment);
         let dry_run = args.has("--dry-run");
-        if dry_run && !Mentions::asked(&request["comment"]) {
-            return Ok(Self::preview(key, &work, &request));
+        if dry_run && !Mentions::asked(&work.comment) {
+            return Ok(work.preview(key));
         }
-        let jira = word.open()?;
+        let board = word.open_board()?;
         Worklog {
-            tracker: &JiraTracker::of(jira),
+            board,
             key,
             seconds,
         }
-        .send(request, dry_run.then_some(&work))
+        .send(work, dry_run)
     }
 
-    fn preview(key: &str, work: &Entry, request: &Value) -> String {
-        format!(
-            "POST /rest/api/3/issue/{key}/worklog\ntimeSpentSeconds: {}\nstarted: {}\n{}\n",
-            work.seconds,
-            work.started(),
-            serde_json::to_string_pretty(request).unwrap_or_default()
-        )
-    }
-
-    fn send(&self, mut request: Value, dry_run: Option<&Entry>) -> Reply {
+    fn send(&self, mut work: Entry, dry_run: bool) -> Reply {
         let (key, seconds) = (self.key, self.seconds);
-        if let Some(doc) = request.get_mut("comment") {
-            Mentions::of(self.tracker).fill(doc)?;
+        if !work.comment.is_null() {
+            Mentions::of(self.board).fill(&mut work.comment)?;
         }
-        if let Some(work) = dry_run {
-            return Ok(Self::preview(key, work, &request));
+        if dry_run {
+            return Ok(work.preview(key));
         }
-        Ok(
-            match self.tracker.work_log(key, &request).map_err(failure)? {
-                Wrote::Posted(id) => format!("200 {id} {seconds}s on {key}\n"),
-                Wrote::AlreadyThere(id) => format!("Already there {id} {seconds}s on {key}\n"),
-            },
-        )
+        Ok(match self.board.log_work(key, &work).map_err(failure)? {
+            Wrote::Posted(id) => format!("200 {id} {seconds}s on {key}\n"),
+            Wrote::AlreadyThere(id) => format!("Already there {id} {seconds}s on {key}\n"),
+        })
     }
 }
 

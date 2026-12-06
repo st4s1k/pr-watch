@@ -1,27 +1,26 @@
 use mockall::predicate::eq;
+use prw_core::jira::ticket::{Comment, Person};
+use prw_core::ticketboard::MockTicketBoard;
 use serde_json::json;
 
 use super::*;
 use crate::docs::{doc, heading, memory, paragraph};
-use crate::MockTracker;
 
-fn tracker() -> MockTracker {
-    let mut tracker = MockTracker::new();
-    tracker.expect_status_comment().returning(|_| {
-        Ok(Some(json!({"id": "77", "body": doc(&[
+fn board() -> MockTicketBoard {
+    let mut board = MockTicketBoard::new();
+    board.expect_comments().returning(|_| {
+        Ok(vec![Comment::from_rest(&json!({"id": "77", "body": doc(&[
             heading("Status"), paragraph("built"), heading("For QA"), paragraph("No: not yet"),
-        ])})))
+        ])}))])
     });
-    tracker
-        .expect_site()
-        .returning(|| "https://jira.test".into());
-    tracker
+    board.expect_site().returning(|| "https://jira.test".into());
+    board
 }
 
-fn written(tracker: &MockTracker, note: &str) -> Reply {
+fn written(board: &MockTicketBoard, note: &str) -> Reply {
     let conn = memory();
     Qa {
-        tracker,
+        board,
         conn: &conn,
         key: "PRJ-1",
         dry_run: false,
@@ -31,36 +30,41 @@ fn written(tracker: &MockTracker, note: &str) -> Reply {
 
 #[test]
 fn the_qa_note_replaces_only_the_for_qa_part() {
-    let mut tracker = tracker();
+    let mut board = board();
     let sent = doc(&[
         heading("Status"),
         paragraph("built"),
         heading("For QA"),
         paragraph("Open the page."),
     ]);
-    tracker
+    board
         .expect_edit_comment()
-        .with(eq("PRJ-1"), eq("77"), eq(json!({"body": sent})))
+        .with(eq("PRJ-1"), eq("77"), eq(sent))
         .times(1)
-        .returning(|_, _, _| Ok(json!({})));
-    written(&tracker, "Open the page.\n").unwrap();
+        .returning(|_, _, _| Ok(Comment::default()));
+    written(&board, "Open the page.\n").unwrap();
 }
 
 #[test]
 fn the_qa_note_names_a_person_with_a_mention_and_a_wrong_name_edits_nothing() {
-    let mut tracker = tracker();
-    tracker
-        .expect_people()
-        .returning(|_| Ok(json!([{"accountId": "a-1", "displayName": "AnnLee"}])));
-    let refused = written(&tracker, "Ask @Ann Lee.\n").unwrap_err();
+    let mut board = board();
+    board.expect_find_people().returning(|_| {
+        Ok(vec![Person {
+            account_id: "a-1".into(),
+            display_name: "AnnLee".into(),
+            active: true,
+            ..Person::default()
+        }])
+    });
+    let refused = written(&board, "Ask @Ann Lee.\n").unwrap_err();
     assert!(refused.line.contains("AnnLee"), "{}", refused.line);
-    tracker
+    board
         .expect_edit_comment()
         .withf(|_, _, body| {
-            body["body"]["content"][3]["content"][1]
+            body["content"][3]["content"][1]
                 == json!({"type": "mention", "attrs": {"id": "a-1", "text": "@AnnLee"}})
         })
         .times(1)
-        .returning(|_, _, _| Ok(json!({})));
-    written(&tracker, "Ask @AnnLee for the test user.\n").unwrap();
+        .returning(|_, _, _| Ok(Comment::default()));
+    written(&board, "Ask @AnnLee for the test user.\n").unwrap();
 }

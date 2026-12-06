@@ -1,10 +1,11 @@
 use std::sync::{Arc, Mutex};
 
+use prw_core::jira::ticket::Comment;
+use prw_core::ticketboard::MockTicketBoard;
 use serde_json::json;
 
 use super::*;
 use crate::docs::{doc, heading, memory, words};
-use crate::MockTracker;
 
 const PR_207: &str = "https://github.com/acme/orders/pull/207";
 
@@ -44,33 +45,34 @@ fn linked(url: &str) -> Value {
 
 type Sent = Arc<Mutex<Vec<Value>>>;
 
-fn tracker(rows: &[Value]) -> (MockTracker, Sent) {
+fn board(rows: &[Value]) -> (MockTicketBoard, Sent) {
     let body = doc(&[
         heading("Status"),
         heading("Pull requests"),
         json!({"type": "table", "attrs": {"layout": "default"}, "content": rows}),
     ]);
-    let mut tracker = MockTracker::new();
-    tracker
-        .expect_status_comment()
-        .returning(move |_| Ok(Some(json!({"id": "63", "body": body}))));
-    tracker
-        .expect_site()
-        .returning(|| "https://jira.test".into());
+    let mut board = MockTicketBoard::new();
+    board.expect_comments().returning(move |_| {
+        Ok(vec![Comment::from_rest(&json!({
+            "id": "63",
+            "body": body.clone(),
+        }))])
+    });
+    board.expect_site().returning(|| "https://jira.test".into());
     let sent = Sent::default();
     let seen = Arc::clone(&sent);
-    tracker.expect_edit_comment().returning(move |_, _, body| {
-        let table = body["body"]["content"][2]["content"].as_array();
+    board.expect_edit_comment().returning(move |_, _, body| {
+        let table = body["content"][2]["content"].as_array();
         *seen.lock().unwrap() = table.cloned().unwrap_or_default();
-        Ok(json!({}))
+        Ok(Comment::default())
     });
-    (tracker, sent)
+    (board, sent)
 }
 
-fn edited(tracker: &MockTracker, pr: &str, line: Option<&str>) -> Reply {
+fn edited(board: &MockTicketBoard, pr: &str, line: Option<&str>) -> Reply {
     let conn = memory();
     let row = Row {
-        tracker,
+        board,
         conn: &conn,
         key: "PRJ-1",
         pr,
@@ -86,8 +88,8 @@ fn edited(tracker: &MockTracker, pr: &str, line: Option<&str>) -> Reply {
 }
 
 fn after(rows: &[Value], pr: &str, line: Option<&str>) -> Vec<Value> {
-    let (tracker, sent) = tracker(rows);
-    edited(&tracker, pr, line).unwrap();
+    let (board, sent) = board(rows);
+    edited(&board, pr, line).unwrap();
     let sent = sent.lock().unwrap().clone();
     sent
 }
@@ -154,16 +156,16 @@ fn remove_takes_off_the_row_that_names_or_links_the_pr() {
 
 #[test]
 fn remove_of_a_pr_with_no_row_refuses_and_sends_nothing() {
-    let (tracker, sent) = tracker(&table(&words("orders #207")));
-    let refused = edited(&tracker, "web#5", None).unwrap_err();
+    let (board, sent) = board(&table(&words("orders #207")));
+    let refused = edited(&board, "web#5", None).unwrap_err();
     assert!(refused.line.contains("web#5"), "{}", refused.line);
     assert!(sent.lock().unwrap().is_empty());
 }
 
 #[test]
 fn a_file_that_is_not_one_table_row_is_refused() {
-    let (tracker, sent) = tracker(&table(&words("orders #207")));
-    let refused = edited(&tracker, "orders#207", Some("a line\n")).unwrap_err();
+    let (board, sent) = board(&table(&words("orders #207")));
+    let refused = edited(&board, "orders#207", Some("a line\n")).unwrap_err();
     assert!(
         refused.line.contains("one markdown table row"),
         "{}",

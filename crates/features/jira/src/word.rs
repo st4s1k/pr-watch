@@ -3,7 +3,6 @@ use std::io::{self, BufRead, Write};
 use prw_core::action::{JiraWord, Parsed};
 use prw_core::git::Git;
 use prw_core::jira::{self, Fail};
-use prw_core::jirarest::JiraRest;
 use prw_core::prreads::PrReads;
 use prw_core::statedir::StateDir;
 use prw_core::ticketboard::TicketBoard;
@@ -38,7 +37,6 @@ pub struct Word<'a> {
     state_dir: &'a StateDir,
     args: &'a Args,
     board: &'a dyn TicketBoard,
-    jira: Result<&'a dyn JiraRest, &'a Fail>,
     git: Option<&'a dyn Git>,
     reads: Option<&'a dyn PrReads>,
 }
@@ -48,7 +46,6 @@ impl<'a> Word<'a> {
         state_dir: &'a StateDir,
         args: &'a Args,
         board: &'a dyn TicketBoard,
-        jira: Result<&'a dyn JiraRest, &'a Fail>,
         git: Option<&'a dyn Git>,
         reads: Option<&'a dyn PrReads>,
     ) -> Self {
@@ -56,7 +53,6 @@ impl<'a> Word<'a> {
             state_dir,
             args,
             board,
-            jira,
             git,
             reads,
         }
@@ -72,13 +68,6 @@ impl<'a> Word<'a> {
 
     pub(crate) fn reads(&self) -> Option<&'a dyn PrReads> {
         self.reads
-    }
-
-    pub(crate) fn open(&self) -> Result<&'a dyn JiraRest, Failure> {
-        self.jira.map_err(|fail| match fail {
-            Fail::NoLogin(line) | Fail::Refused(line) => refused(line.as_str()),
-            Fail::Failed { line, .. } => usage(line.as_str()),
-        })
     }
 
     pub(crate) fn open_board(&self) -> Result<&'a dyn TicketBoard, Failure> {

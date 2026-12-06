@@ -2,6 +2,7 @@ use crate::cards::{part, section, Head};
 use crate::controls::{dot, Controls, QuietTip};
 use crate::icons::Icon;
 use crate::parts::Fact;
+use crate::pausewhy;
 use crate::read::{
     job_session, jobs as jobs_of, sessions as sessions_of, shares as shares_of, tests_job,
 };
@@ -203,25 +204,39 @@ impl Jobs {
                                 };
                                 body.row(CONTROL_HIGH, |mut row| {
                                     row.col(|ui| {
-                                        let (icon, name, verb) = if j.paused {
-                                            (Icon::Play, "Resume job", "resume")
-                                        } else {
-                                            (Icon::Pause, "Pause job", "pause")
-                                        };
                                         let lane = if j.key == "tests" {
                                             "tests"
                                         } else {
                                             pause_id(&j.key)
                                         };
-                                        Controls::quiet(
+                                        if j.paused {
+                                            Controls::quiet(
+                                                ui,
+                                                b,
+                                                Icon::Play,
+                                                "Resume job",
+                                                &j.key,
+                                                true,
+                                                cmd(&["resume", lane]),
+                                            );
+                                        } else if Controls::quiet(
                                             ui,
                                             b,
-                                            icon,
-                                            name,
+                                            Icon::Pause,
+                                            "Pause job",
                                             &j.key,
                                             true,
-                                            cmd(&[verb, lane]),
-                                        );
+                                            vec![],
+                                        ) {
+                                            pausewhy::ask(
+                                                ui.ctx(),
+                                                pausewhy::Ask::new(
+                                                    "Why pause job?",
+                                                    format!("Pause job {}", j.key).trim(),
+                                                    cmd(&["pause", lane]),
+                                                ),
+                                            );
+                                        }
                                     });
                                     row.col(|ui| Self::session_cell(ui, b, &j.key));
                                     row.col(|ui| {

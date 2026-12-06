@@ -28,6 +28,8 @@ fn the_runners_card_stops_pauses_and_resumes() {
     let rec = Recorder::new();
     let mut h = running(read(), &rec, WIDE);
     click(&mut h, "Pause all", 0);
+    h.get_by_label("usage").click();
+    settle(&mut h);
     wait_for(&mut h, &rec, 1);
     click(&mut h, "Stop all", 0);
     h.get_by_label("Stop now").click();
@@ -38,8 +40,13 @@ fn the_runners_card_stops_pauses_and_resumes() {
     click(&mut h, "Stop all", 0);
     h.get_by_label("After the current items").click();
     settle(&mut h);
+    h.get_by_label("usage").click();
+    settle(&mut h);
     wait_for(&mut h, &rec, 3);
-    assert_eq!(rec.calls(), ["pause", "stop-all now", "stop-all after"]);
+    assert_eq!(
+        rec.calls(),
+        ["pause all usage", "stop-all now", "stop-all after usage"]
+    );
 }
 
 #[test]
@@ -125,12 +132,14 @@ fn a_runners_row_pauses_resumes_starts_and_opens_its_session() {
     common::runner(&mut r, "bugs", |x| x.running = false);
     let mut h = running(r, &rec, WIDE);
     click(&mut h, "Pause", 1);
+    h.get_by_label("usage").click();
+    settle(&mut h);
     click(&mut h, "Start", 0);
     click(&mut h, "Session", 3);
     wait_for(&mut h, &rec, 2);
     assert_eq!(
         rec.calls(),
-        ["pause testfix", "start-bugs"],
+        ["pause testfix usage", "start-bugs"],
         "Session runs no command"
     );
     assert_eq!(
@@ -155,8 +164,10 @@ fn a_lanes_in_flight_card_pauses_and_its_build_stage_opens_the_session() {
     fold(&mut h, "Tools");
     click_in(&mut h, "TOOLS IN FLIGHT", "Build");
     click_in(&mut h, "TOOLS IN FLIGHT", "Pause runner");
+    h.get_by_label("usage").click();
+    settle(&mut h);
     wait_for(&mut h, &rec, 1);
-    assert_eq!(rec.calls(), ["pause tools"], "Build runs no command");
+    assert_eq!(rec.calls(), ["pause tools usage"], "Build runs no command");
     assert_eq!(
         session_of(&h),
         Some(("tools".to_string(), "build".to_string()))
@@ -168,9 +179,13 @@ fn the_tests_lane_pauses_runner_and_job_apart() {
     let rec = Recorder::new();
     let mut h = running(read(), &rec, WIDE);
     click_in(&mut h, "TESTS IN FLIGHT", "Pause runner");
+    h.get_by_label("usage").click();
+    settle(&mut h);
     click_in(&mut h, "TESTS TEST RUNS", "Pause job");
+    h.get_by_label("usage").click();
+    settle(&mut h);
     wait_for(&mut h, &rec, 2);
-    assert_eq!(rec.calls(), ["pause testfix", "pause tests"]);
+    assert_eq!(rec.calls(), ["pause testfix usage", "pause tests usage"]);
 }
 
 #[test]
@@ -558,8 +573,10 @@ fn the_tests_job_logs_pauses_resumes_and_starts() {
     h.get_by_label("one");
     h.get_by_label("two");
     click_in(&mut h, "TESTS", "Pause job");
+    h.get_by_label("usage").click();
+    settle(&mut h);
     wait_for(&mut h, &rec, 1);
-    assert_eq!(rec.calls(), ["pause tests"]);
+    assert_eq!(rec.calls(), ["pause tests usage"]);
     let mut r = read();
     set_lane_pauses(&mut r, &[("tests", "09:00")]);
     let mut h = running(r.clone(), &rec, WIDE);
@@ -600,6 +617,8 @@ fn a_failed_press_is_a_line_in_notifications_until_dismissed() {
     let mut h = running(read(), &rec, WIDE);
     fold(&mut h, "Notifications");
     click(&mut h, "Pause all", 0);
+    h.get_by_label("usage").click();
+    settle(&mut h);
     wait_for(&mut h, &rec, 1);
     h.get_by_label("Pause all failed: it broke");
     click(&mut h, "Dismiss", 0);
@@ -1156,10 +1175,12 @@ fn pause_here_on_a_tools_row_marks_it_and_remove_pause_takes_it_away() {
     );
     right_click(&mut h, &first(queued));
     click(&mut h, "Pause here", 0);
+    h.get_by_label("usage").click();
+    settle(&mut h);
     wait_for(&mut h, &rec, 1);
     assert_eq!(
         rec.calls(),
-        [format!("pause-at tools {}", title(&queued["id"]))]
+        [format!("pause-at tools {} usage", title(&queued["id"]))]
     );
 
     let mut r = read();

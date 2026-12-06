@@ -148,7 +148,7 @@ impl Restarts<'_> {
     fn clear_restart_holds(&self) {
         let w = self.w;
         for (key, stop) in Holds::read(&w.dir()).stopped {
-            if stop.why == RESTART_WHY {
+            if !stop.by_you && stop.why == RESTART_WHY {
                 Holds::set_text(&w.dir(), Kind::Stopped, &key, "");
             }
         }

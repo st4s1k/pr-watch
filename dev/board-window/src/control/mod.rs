@@ -113,14 +113,22 @@ impl World<'_> {
 
     fn words_of(name: &str) -> (&'static str, usize, usize) {
         match name {
-            "pause" | "resume" => (
+            "pause" => (
+                "[all|queue|bugs|testfix|tools|refactor|tests|groom|dig|docsweep|docsfull|doctor|errors] [reason]",
+                0,
+                2,
+            ),
+            "resume" => (
                 "[queue|bugs|testfix|tools|refactor|tests|groom|dig|docsweep|docsfull|doctor|errors]",
                 0,
                 1,
             ),
-            "pause-at" => ("<queue|bugs|testfix|tools|refactor> [<title>]", 1, 2),
+            "pause-at" => ("<queue|bugs|testfix|tools|refactor> [<title> [reason]]", 1, 3),
             "start" => ("[sha]", 0, 1),
-            "stop-all" => ("<now|after>", 1, 1),
+            "stop" | "stop-bugs" | "stop-testfix" | "stop-tools" | "stop-refactor" => {
+                ("[reason]", 0, 1)
+            }
+            "stop-all" => ("<now|after> [reason]", 1, 2),
             "health" => ("[--json]", 0, 1),
             _ => ("", 0, 0),
         }
@@ -140,27 +148,30 @@ impl World<'_> {
             );
         }
         let first = rest.first().map_or("", String::as_str);
+        let second = rest.get(1).map_or("", String::as_str);
+        let third = rest.get(2).map_or("", String::as_str);
         let loops = runners::LoopSessions { w: self };
         match name.as_str() {
-            "pause" => pause::Pauses { w: self }.pause(first),
-            "resume" => pause::Pauses { w: self }.resume(first),
-            "pause-at" => {
-                pause::Pauses { w: self }.at(first, rest.get(1).map_or("", String::as_str))
+            "pause" => {
+                let lane = if first == holds::ALL { "" } else { first };
+                pause::Pauses { w: self }.pause(lane, second)
             }
+            "resume" => pause::Pauses { w: self }.resume(first),
+            "pause-at" => pause::Pauses { w: self }.at(first, second, third),
             "status" => status::StatusLines { w: self }.lines(),
             "start" => start::Starts { w: self }.start(first),
             "boot" => start::Starts { w: self }.boot(),
             "restart" => restart::Restarts { w: self }.restart(),
             "restart-wait" => restart::Restarts { w: self }.restart_wait(),
-            "stop" => stop::StopAll { w: self }.stop_all("after"),
-            "stop-all" => stop::StopAll { w: self }.stop_all(first),
+            "stop" => stop::StopAll { w: self }.stop_all("after", first),
+            "stop-all" => stop::StopAll { w: self }.stop_all(first, second),
             "stop-wait" => stop::StopAll { w: self }.stop_wait(),
             "health" => health::Facts::told(self, first),
             "start-tests" => loops.start_tests(),
             "stop-tests" | "stop-errors" | "unwatch" => loops.turn_off(name),
             "revive-watchdog" => loops.revive_watchdog(),
             n if n.starts_with("start-") => loops.start_one(n),
-            n => loops.stop_after(n),
+            n => loops.stop_after(n, first),
         }
     }
 

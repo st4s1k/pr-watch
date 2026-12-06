@@ -79,7 +79,7 @@ impl Real {
         Holds::read(&state)
             .stopped
             .get(lane)
-            .is_some_and(|stop| stop.why == RESTART_WHY)
+            .is_some_and(|stop| !stop.by_you && stop.why == RESTART_WHY)
     }
 
     fn home() -> PathBuf {

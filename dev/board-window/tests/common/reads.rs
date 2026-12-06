@@ -32,6 +32,7 @@ pub fn set_top_pause(r: &mut Value, since: &str) {
             by: PausedBy::You,
             since: Ok(since.into()),
             waiting_for: vec![],
+            why: String::new(),
         });
     });
 }

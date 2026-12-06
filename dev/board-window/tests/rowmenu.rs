@@ -54,6 +54,8 @@ fn right_click_opens_park_priority_pause_here_and_each_runs_its_command() {
     }
     h.get_by_label("Pause here").click();
     settle(&mut h);
+    h.get_by_label("usage").click();
+    settle(&mut h);
     common::open_priority(&mut h, &first(&next(&r, "queue", 0)));
     h.query_all(By::new().label("High").role(Role::Button))
         .next()
@@ -67,7 +69,7 @@ fn right_click_opens_park_priority_pause_here_and_each_runs_its_command() {
     assert_eq!(
         rec.calls(),
         [
-            format!("pause-at queue {id1}"),
+            format!("pause-at queue {id1} usage"),
             format!("priority queue {full0} high"),
             format!("park - parked by you {full0} app")
         ]
@@ -152,8 +154,10 @@ fn pause_here_on_the_runners_own_mark_places_a_pause_and_a_second_unpauses() {
     right_click(&mut h, &first0);
     h.get_by_label("Pause here").click();
     settle(&mut h);
+    h.get_by_label("usage").click();
+    settle(&mut h);
     wait_for(&mut h, &rec, 1);
-    assert_eq!(rec.calls(), [format!("pause-at queue {id0}")]);
+    assert_eq!(rec.calls(), [format!("pause-at queue {id0} usage")]);
 }
 
 fn tips_shown(h: &common::H) -> usize {
@@ -505,4 +509,32 @@ fn queue_table_has_a_priority_column_and_its_menu() {
     wait_for(&mut h, &rec, 1);
     let third = title(&next(&r, "queue", 2)["title"]);
     assert_eq!(rec.calls(), [format!("priority queue {third} urgent")]);
+}
+
+#[test]
+fn pause_here_popup_sets_reason_and_hover() {
+    let r = read();
+    let (id1, first1) = (
+        title(&next(&r, "queue", 1)["id"]),
+        first(&next(&r, "queue", 1)),
+    );
+    let rec = Recorder::new();
+    let mut h = running(r, &rec, WIDE);
+    right_click(&mut h, &first1);
+    h.get_by_label("Pause here").click();
+    settle(&mut h);
+    assert!(
+        rec.calls().is_empty(),
+        "Pause here opens the reason popup before running"
+    );
+    h.get_by_label("usage").click();
+    settle(&mut h);
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(rec.calls(), [format!("pause-at queue {id1} usage")]);
+    let expected = format!("{STOPS} · usage");
+    assert_eq!(
+        h.query_all_by_label(&expected).count(),
+        1,
+        "hover text carries the reason"
+    );
 }

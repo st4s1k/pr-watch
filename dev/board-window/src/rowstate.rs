@@ -41,6 +41,14 @@ impl RowState {
         })
     }
 
+    pub fn with_why(words: String, why: &str) -> String {
+        if why.is_empty() {
+            words
+        } else {
+            format!("{words} · {why}")
+        }
+    }
+
     pub fn counts(r: &Value) -> Vec<Fact> {
         let rows: Vec<(String, Tone, bool)> = LANES
             .iter()
@@ -56,7 +64,7 @@ impl RowState {
             .count();
         let stopped = rows
             .iter()
-            .filter(|(words, ..)| words == "Not running")
+            .filter(|(words, ..)| words.starts_with("Not running"))
             .count();
         Self::tally((working, "working"), paused, stopped)
     }
@@ -85,14 +93,30 @@ impl RowState {
             Ok(runner) => runner,
             Err(why) => return (why.to_string(), Tone::Bad, false),
         };
+        let held = holds(r);
         if !runner.running {
-            return ("Not running".into(), Tone::Warn, false);
+            return (
+                Self::with_why("Not running".into(), held.stop_why(lane)),
+                Tone::Warn,
+                false,
+            );
         }
-        match Self::paused_by_you(r, lane) {
+        let why = held.why_by_you(lane);
+        match Self::paused_in(&held, lane) {
             Some(Ok(since)) if since.is_empty() => {
-                return ("Paused by you".into(), Tone::Warn, false)
+                return (
+                    Self::with_why("Paused by you".into(), why),
+                    Tone::Warn,
+                    false,
+                )
             }
-            Some(Ok(since)) => return (format!("Paused by you · {since}"), Tone::Warn, false),
+            Some(Ok(since)) => {
+                return (
+                    Self::with_why(format!("Paused by you · {since}"), why),
+                    Tone::Warn,
+                    false,
+                )
+            }
             Some(Err(why)) => return (format!("Paused by you · {why}"), Tone::Bad, false),
             None => {}
         }
@@ -112,7 +136,11 @@ impl RowState {
             }
             State::Waiting if lane == "queue" => ("Waiting for an item".into(), Tone::Plain, false),
             State::Waiting => ("Waiting".into(), Tone::Plain, false),
-            State::Stopped | State::Off => ("Not running".into(), Tone::Warn, false),
+            State::Stopped | State::Off => (
+                Self::with_why("Not running".into(), held.stop_why(lane)),
+                Tone::Warn,
+                false,
+            ),
         }
     }
 }

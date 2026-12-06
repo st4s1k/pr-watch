@@ -73,7 +73,8 @@ impl<'a> Cells<'a> {
         if r.pause != PauseMark::None {
             let (hover, colour) = match r.pause {
                 PauseMark::Builds => (r.hold.clone(), TEXT2),
-                _ => (STOPS.to_string(), AMBER),
+                _ if r.hold.is_empty() => (STOPS.to_string(), AMBER),
+                _ => (format!("{STOPS} · {}", r.hold), AMBER),
             };
             let mark = ui
                 .add(Icon::Pause.image(14.0, colour))

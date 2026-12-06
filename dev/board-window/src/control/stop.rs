@@ -118,7 +118,7 @@ impl StopAll<'_> {
         at.strftime("%Y-%m-%dT%H:%M:%S").to_string()
     }
 
-    pub(crate) fn stop_all(&self, how: &str) -> Told {
+    pub(crate) fn stop_all(&self, how: &str, why: &str) -> Told {
         let w = self.w;
         if how != "now" && how != "after" {
             return refused("prw-dev run stop-all now|after".into());
@@ -126,6 +126,7 @@ impl StopAll<'_> {
         if w.read(STOPPED).lines().any(|l| l.starts_with("ended ")) {
             return lines(&["stopped already: prw-dev run start starts everything".to_string()]);
         }
+        let why = why.trim();
         let _ = std::fs::create_dir_all(w.dir());
         let _ = std::fs::write(w.state(STOPPED), format!("{} {how}\n", w.stamp()));
         if how == "now" {
@@ -136,10 +137,15 @@ impl StopAll<'_> {
                     &w.dir(),
                     Kind::Stopped,
                     id,
-                    &json!({"at": w.stamp(), "why": ""}),
+                    &json!({"at": w.stamp(), "why": why, "by": "you"}),
                 );
             }
-            self.say("Stop pressed (after the current items): each loop finishes its item, then everything ends");
+            let line = "Stop pressed (after the current items): each loop finishes its item, then everything ends";
+            self.say(&if why.is_empty() {
+                line.to_string()
+            } else {
+                format!("{line} · {why}")
+            });
         }
         if !w.tmux.has(STOP) {
             w.tmux.start(

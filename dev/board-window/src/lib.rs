@@ -69,6 +69,7 @@ pub mod partsheet;
 mod partslist;
 mod paths;
 mod pause;
+pub mod pausewhy;
 pub mod pictures;
 mod pin;
 mod prioritypill;

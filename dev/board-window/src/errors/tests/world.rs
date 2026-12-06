@@ -5,7 +5,15 @@ use std::collections::BTreeMap;
 fn the_triage_is_held_by_the_top_pause_or_its_own() {
     let paused = |ids: &[&str]| {
         ids.iter()
-            .map(|id| (id.to_string(), "2026-11-12T10:00:00".to_string()))
+            .map(|id| {
+                (
+                    id.to_string(),
+                    crate::control::holds::Pause {
+                        at: "2026-11-12T10:00:00".to_string(),
+                        why: String::new(),
+                    },
+                )
+            })
             .collect::<BTreeMap<_, _>>()
     };
     assert!(Real::held_by_you(&paused(&["all"])));

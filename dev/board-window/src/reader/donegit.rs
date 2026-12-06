@@ -43,9 +43,10 @@ pub(crate) fn git(repo: &Path, args: &[&str], what: &str) -> Result<String, Erro
 }
 
 fn subject(s: &str) -> Option<(&str, &str)> {
-    let rest = s
+    let (is_part, rest) = s
         .strip_prefix("done: ")
-        .or_else(|| s.strip_prefix("part: "))?;
+        .map(|r| (false, r))
+        .or_else(|| s.strip_prefix("part: ").map(|r| (true, r)))?;
     let named = rest.strip_suffix(')').and_then(|r| r.rsplit_once(" ("));
     let (title, sha) = named
         .filter(|(_, sha)| {
@@ -53,7 +54,10 @@ fn subject(s: &str) -> Option<(&str, &str)> {
                 && sha.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
         })
         .unwrap_or((rest, ""));
-    (!title.is_empty()).then_some((title, sha))
+    if title.is_empty() || (is_part && sha.is_empty()) {
+        return None;
+    }
+    Some((title, sha))
 }
 
 pub(crate) fn in_lane(path: &str, id: &str) -> bool {

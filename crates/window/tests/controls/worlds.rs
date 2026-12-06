@@ -1,5 +1,5 @@
 use crate::common::fixed::*;
-use prw_window::accounts::{Accounts, Login};
+use prw_window::accounts::{Accounts, Login, SignIn};
 use prw_window::appearance::Appearance;
 use prw_window::busyask::{BusyQuestion, BusyWay};
 use prw_window::myprs::{Cover, MyPrs};
@@ -162,10 +162,60 @@ impl Worlds {
         accounts.provider.claude = Login {
             signed_in: true,
             why: String::new(),
+            ..Default::default()
         };
         accounts.provider.agy = Some(Login {
             signed_in: true,
             why: String::new(),
+            ..Default::default()
+        });
+        let mut fixed = Self::prs();
+        fixed.accounts = Some(accounts);
+        fixed
+    }
+
+    pub fn claude_signed_out() -> Fixed {
+        let mut accounts = Accounts::parse(include_str!("../worlds/settings.json"))
+            .expect("valid accounts world fixture");
+        accounts.provider.claude = Login {
+            signed_in: false,
+            why: "Not signed in".into(),
+            ..Default::default()
+        };
+        let mut fixed = Self::prs();
+        fixed.accounts = Some(accounts);
+        fixed
+    }
+
+    pub fn claude_signing_in() -> Fixed {
+        let mut accounts = Accounts::parse(include_str!("../worlds/settings.json"))
+            .expect("valid accounts world fixture");
+        accounts.provider.claude = Login {
+            signed_in: false,
+            why: "Not signed in".into(),
+            account: String::new(),
+            sign_in: Some(SignIn {
+                target: "claude".into(),
+                link: "https://auth.acme.test/login/9f3k".into(),
+                asks_code: true,
+                ..Default::default()
+            }),
+        };
+        let mut fixed = Self::prs();
+        fixed.accounts = Some(accounts);
+        fixed
+    }
+
+    pub fn github_device_code() -> Fixed {
+        let mut accounts = Accounts::parse(include_str!("../worlds/settings.json"))
+            .expect("valid accounts world fixture");
+        accounts.github.signed_in = String::new();
+        accounts.github.why = "gh is not signed in".into();
+        accounts.github.sign_in = Some(SignIn {
+            target: "gh:github.com".into(),
+            code: "4F2A-91BC".into(),
+            link: "https://github.com/login/device".into(),
+            ..Default::default()
         });
         let mut fixed = Self::prs();
         fixed.accounts = Some(accounts);

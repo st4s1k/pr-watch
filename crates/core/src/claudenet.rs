@@ -1,3 +1,4 @@
+use crate::cli::loginstatus::LoginStatus;
 use crate::cli::providerrule::ProviderRule;
 use crate::cli::Cli;
 use crate::config::Settings;
@@ -18,7 +19,13 @@ pub fn is_logged_out(why: &str) -> bool {
         .any(|cli| cli.provider().is_logged_out_error(why))
 }
 
-static LAST: Mutex<Vec<(Cli, i64, Option<String>)>> = Mutex::new(Vec::new());
+struct CachedLogin {
+    cli: Cli,
+    at: i64,
+    status: LoginStatus,
+}
+
+static LAST: Mutex<Vec<CachedLogin>> = Mutex::new(Vec::new());
 static WAITING: AtomicBool = AtomicBool::new(false);
 
 pub struct ClaudeNet<'a> {
@@ -64,18 +71,28 @@ impl<'a> ClaudeNet<'a> {
         }
     }
 
-    pub fn login_state_for(&self, cli: Cli) -> Option<String> {
+    pub fn login_status_for(&self, cli: Cli) -> LoginStatus {
         let now = clock::now();
-        let mut last = LAST.lock().ok()?;
-        if let Some((_, at, said)) = last.iter().find(|(c, _, _)| *c == cli) {
-            if now - at < KEPT_SECONDS {
-                return said.clone();
+        let Ok(mut last) = LAST.lock() else {
+            return cli.provider().login_status(self.state);
+        };
+        if let Some(entry) = last.iter().find(|entry| entry.cli == cli) {
+            if now - entry.at < KEPT_SECONDS {
+                return entry.status.clone();
             }
         }
-        let said = cli.provider().signed_in(self.state);
-        last.retain(|(c, _, _)| *c != cli);
-        last.push((cli, now, said.clone()));
-        said
+        let status = cli.provider().login_status(self.state);
+        last.retain(|entry| entry.cli != cli);
+        last.push(CachedLogin {
+            cli,
+            at: now,
+            status: status.clone(),
+        });
+        status
+    }
+
+    pub fn login_state_for(&self, cli: Cli) -> Option<String> {
+        self.login_status_for(cli).problem()
     }
 
     pub fn login_state(&self) -> Option<String> {

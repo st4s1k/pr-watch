@@ -189,7 +189,8 @@ impl Machine {
                 }
                 Some(why) => {
                     s.say(format!("{}: {why}", cli.name()));
-                    missing_login.push(cli.provider().sign_in_hint());
+                    missing_login
+                        .push(format!("Run {} in a terminal.", cli.sign_in_command_text()));
                 }
             }
         }

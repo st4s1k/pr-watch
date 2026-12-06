@@ -675,6 +675,34 @@ impl Prw for Fixed {
         mpsc::channel().1
     }
 
+    fn sign_in_target(&self, target: String) -> Receiver<Result<String, String>> {
+        if target == "gh" || target.starts_with("gh:") {
+            self.sign_in()
+        } else {
+            self.log("POST /api/settings/sign-in");
+            mpsc::channel().1
+        }
+    }
+
+    fn send_sign_in_code(
+        &self,
+        _target: String,
+        _code: String,
+    ) -> Receiver<Result<String, String>> {
+        self.log("POST /api/settings/sign-in/code");
+        mpsc::channel().1
+    }
+
+    fn send_sign_in_enter(&self, _target: String) -> Receiver<Result<String, String>> {
+        self.log("POST /api/settings/sign-in/code");
+        mpsc::channel().1
+    }
+
+    fn cancel_sign_in(&self, _target: String) -> Receiver<Result<String, String>> {
+        self.log("POST /api/settings/sign-in/cancel");
+        mpsc::channel().1
+    }
+
     fn check_access(&self) -> Receiver<Result<Access, String>> {
         self.log("POST /api/settings/github/access");
         let (send, receive) = mpsc::channel();

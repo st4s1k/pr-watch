@@ -20,6 +20,7 @@ use super::launch::Launch;
 use super::log::SessionLog;
 use super::logcall::LogCall;
 use super::logentry::LogEntry;
+use super::loginstatus::LoginStatus;
 use super::logresult::LogResult;
 use super::logtokens::LogTokens;
 use super::logwho::LogWho;
@@ -63,8 +64,34 @@ impl Provider for Agy {
         "Antigravity"
     }
 
-    fn sign_in_hint(&self) -> &'static str {
-        "Run agy in a terminal and sign in."
+    fn sign_in_command(&self) -> &'static [&'static str] {
+        &["agy"]
+    }
+
+    fn login_status(&self, state: &StateDir) -> LoginStatus {
+        let Some(agy) = programs::find("agy") else {
+            return LoginStatus::SignedOut(MISSING.into());
+        };
+        let mut command = Command::new(agy);
+        env::quiet(&mut command).args(["models"]).current_dir(state);
+        match process::run(command, "agy", LIMIT) {
+            Ok(reply) if !reply.out.trim().is_empty() => {
+                LoginStatus::SignedIn("Signed in".to_string())
+            }
+            Ok(_) => LoginStatus::SignedOut(LOGGED_OUT.into()),
+            Err(Failed::TimedOut) => LoginStatus::SignedOut("agy did not answer in time".into()),
+            Err(Failed::Said(why)) => {
+                let lower = why.to_lowercase();
+                if ["auth", "login", "sign in", "unauthenticated", "credential"]
+                    .iter()
+                    .any(|word| lower.contains(word))
+                {
+                    LoginStatus::SignedOut(LOGGED_OUT.into())
+                } else {
+                    LoginStatus::SignedOut(why.split_whitespace().collect::<Vec<_>>().join(" "))
+                }
+            }
+        }
     }
 
     fn program(&self) -> Result<PathBuf, EnvError> {
@@ -79,30 +106,6 @@ impl Provider for Agy {
                     .filter(|place| place.is_file())
             })
             .ok_or(EnvError::NoAgy)
-    }
-
-    fn signed_in(&self, state: &StateDir) -> Option<String> {
-        let Some(agy) = programs::find("agy") else {
-            return Some(MISSING.into());
-        };
-        let mut command = Command::new(agy);
-        env::quiet(&mut command).args(["models"]).current_dir(state);
-        match process::run(command, "agy", LIMIT) {
-            Ok(reply) if !reply.out.trim().is_empty() => None,
-            Ok(_) => Some(LOGGED_OUT.into()),
-            Err(Failed::TimedOut) => Some("agy did not answer in time".into()),
-            Err(Failed::Said(why)) => {
-                let lower = why.to_lowercase();
-                if ["auth", "login", "sign in", "unauthenticated", "credential"]
-                    .iter()
-                    .any(|word| lower.contains(word))
-                {
-                    Some(LOGGED_OUT.into())
-                } else {
-                    Some(why.split_whitespace().collect::<Vec<_>>().join(" "))
-                }
-            }
-        }
     }
 
     fn is_logged_out_error(&self, why: &str) -> bool {

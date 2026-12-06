@@ -1,29 +1,118 @@
-use std::io::{BufRead, BufReader, Read, Write};
-use std::process::ChildStdin;
+use std::io::{Read, Write};
+use std::process::Child;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
+use std::time::{Duration, Instant};
 
 use crate::Error;
+use prw_core::claudenet::ClaudeNet;
+use prw_core::cli::Cli;
 use prw_core::programs::Programs;
 use serde_json::{json, Value};
+
+const TIMEOUT: Duration = Duration::from_secs(300);
+const POLL: Duration = Duration::from_millis(50);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Target {
+    Gh(String),
+    Claude,
+}
+
+impl Target {
+    pub fn parse(raw: &str, default_host: &str) -> Option<Target> {
+        let raw = raw.trim();
+        if raw == "claude" {
+            return Some(Target::Claude);
+        }
+        if raw == "gh" {
+            return Some(Target::Gh(default_host.to_string()));
+        }
+        raw.strip_prefix("gh:")
+            .map(str::trim)
+            .filter(|host| !host.is_empty())
+            .map(|host| Target::Gh(host.to_string()))
+    }
+
+    pub fn key(&self) -> String {
+        match self {
+            Target::Gh(host) => format!("gh:{host}"),
+            Target::Claude => "claude".to_string(),
+        }
+    }
+
+    fn program(&self) -> &'static str {
+        match self {
+            Target::Gh(_) => "gh",
+            Target::Claude => Cli::Claude.word(),
+        }
+    }
+}
 
 #[derive(Default)]
 struct Inner {
     code: Option<String>,
     link: Option<String>,
+    asks_code: bool,
+    asks_enter: bool,
     done: bool,
     ok: bool,
+    cancelled: bool,
+    error: Option<String>,
     said: Vec<String>,
 }
 
-pub struct DeviceLogin {
-    host: String,
+type SharedWriter = Arc<Mutex<Option<Box<dyn Write + Send>>>>;
+type SharedKiller = Arc<Mutex<Option<Box<dyn FnOnce() + Send>>>>;
+
+pub struct CliLogin {
+    target: Target,
     inner: Arc<Mutex<Inner>>,
+    writer: SharedWriter,
+    killer: SharedKiller,
+    is_pty: bool,
 }
 
 fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
     lock.lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+fn strip_ansi(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    let mut chars = raw.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '\x1b' {
+            match chars.peek().copied() {
+                Some('[') => {
+                    chars.next();
+                    for ch in chars.by_ref() {
+                        if ('@'..='~').contains(&ch) {
+                            break;
+                        }
+                    }
+                }
+                Some(']') => {
+                    chars.next();
+                    while let Some(ch) = chars.next() {
+                        if ch == '\x07' || (ch == '\x1b' && chars.peek() == Some(&'\\')) {
+                            if ch == '\x1b' {
+                                chars.next();
+                            }
+                            break;
+                        }
+                    }
+                }
+                Some(_) => {
+                    chars.next();
+                }
+                None => {}
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
 }
 
 fn code_in(line: &str) -> Option<String> {
@@ -40,74 +129,297 @@ fn link_in(line: &str) -> Option<String> {
     word.contains("/login/device").then(|| word.to_string())
 }
 
-fn read(
-    from: impl Read + Send + 'static,
-    inner: Arc<Mutex<Inner>>,
-    stdin: Arc<Mutex<Option<ChildStdin>>>,
-) -> thread::JoinHandle<()> {
-    thread::spawn(move || {
-        for line in BufReader::new(from).lines().map_while(Result::ok) {
-            let mut now = held(&inner);
-            now.said.push(line.chars().take(200).collect());
-            if let Some(link) = link_in(&line) {
+fn extract_url(line: &str) -> Option<String> {
+    let at = line.find("https://").or_else(|| line.find("http://"))?;
+    let word = line[at..].split_whitespace().next()?;
+    let trimmed = word.trim_end_matches(['.', ',', ';', ':', ')', ']', '>', '\'', '"']);
+    (!trimmed.is_empty()).then(|| trimmed.to_string())
+}
+
+fn observe_fragment(target: &Target, fragment: &str, now: &mut Inner, writer: &SharedWriter) {
+    match target {
+        Target::Gh(_) => {
+            if let Some(link) = link_in(fragment) {
                 now.link = Some(link);
             }
-            if let Some(code) = code_in(&line) {
-                now.code = Some(code);
-                let mut pipe = held(&stdin);
-                if let Some(pipe) = pipe.as_mut() {
-                    let _ = pipe.write_all(b"\n").and_then(|()| pipe.flush());
+            if now.code.is_none() {
+                if let Some(code) = code_in(fragment) {
+                    now.code = Some(code);
+                    let mut pipe = held(writer);
+                    if let Some(pipe) = pipe.as_mut() {
+                        let _ = pipe.write_all(b"\n").and_then(|()| pipe.flush());
+                    }
                 }
             }
+        }
+        Target::Claude => {
+            if let Some(url) = extract_url(fragment) {
+                now.link = Some(url);
+            }
+            let lower = fragment.to_lowercase();
+            if [
+                "paste code",
+                "enter code",
+                "authorization code",
+                "code here",
+            ]
+            .iter()
+            .any(|needle| lower.contains(needle))
+            {
+                now.asks_code = true;
+            }
+        }
+    }
+}
+
+fn read_stream(
+    target: Target,
+    mut from: impl Read + Send + 'static,
+    inner: Arc<Mutex<Inner>>,
+    writer: SharedWriter,
+) -> thread::JoinHandle<()> {
+    thread::spawn(move || {
+        let mut buf = [0u8; 2048];
+        let mut pending = String::new();
+        loop {
+            match from.read(&mut buf) {
+                Ok(0) | Err(_) => break,
+                Ok(n) => {
+                    let chunk = String::from_utf8_lossy(&buf[..n]);
+                    pending.push_str(&strip_ansi(&chunk));
+                    while let Some(pos) = pending.find(['\n', '\r']) {
+                        let line = pending[..pos].trim_end().to_string();
+                        pending = pending[pos + 1..].to_string();
+                        let mut now = held(&inner);
+                        if !line.is_empty() {
+                            now.said.push(line.chars().take(200).collect());
+                        }
+                        observe_fragment(&target, &line, &mut now, &writer);
+                    }
+                    if !pending.trim().is_empty() {
+                        let mut now = held(&inner);
+                        observe_fragment(&target, &pending, &mut now, &writer);
+                    }
+                }
+            }
+        }
+        let rest = pending.trim();
+        if !rest.is_empty() {
+            let mut now = held(&inner);
+            now.said.push(rest.chars().take(200).collect());
+            observe_fragment(&target, rest, &mut now, &writer);
         }
     })
 }
 
-impl DeviceLogin {
-    pub fn start(programs: &dyn Programs, host: &str) -> Result<DeviceLogin, Error> {
-        programs.find("gh").ok_or(Error::NoGh)?;
-        let mut child = programs.gh_login(host)?;
+fn spawn_child(programs: &dyn Programs, target: &Target) -> Result<Child, Error> {
+    match target {
+        Target::Gh(host) => {
+            programs.find("gh").ok_or(Error::NoGh)?;
+            let args = vec![
+                "auth".into(),
+                "login".into(),
+                "--hostname".into(),
+                host.clone(),
+                "--web".into(),
+                "--git-protocol".into(),
+                "https".into(),
+                "--scopes".into(),
+                "repo,read:org".into(),
+            ];
+            let env = vec![
+                ("GH_HOST".into(), host.clone()),
+                ("GH_PROMPT_DISABLED".into(), "1".into()),
+            ];
+            programs
+                .spawn_piped("gh", &args, &env)
+                .map_err(Error::GhRun)
+        }
+        Target::Claude => {
+            let command = Cli::Claude.sign_in_command();
+            let program = command[0];
+            programs
+                .find(program)
+                .ok_or_else(|| Error::NotInstalled(program.into()))?;
+            let args: Vec<String> = command[1..].iter().map(|s| (*s).to_string()).collect();
+            programs
+                .spawn_piped(program, &args, &[])
+                .map_err(|why| Error::CannotRun {
+                    cli: program.into(),
+                    why: why.to_string(),
+                })
+        }
+    }
+}
+
+impl CliLogin {
+    pub fn start(programs: &dyn Programs, target: Target) -> Result<CliLogin, Error> {
+        Self::start_with_timeout(programs, target, TIMEOUT)
+    }
+
+    pub fn start_with_timeout(
+        programs: &dyn Programs,
+        target: Target,
+        timeout: Duration,
+    ) -> Result<CliLogin, Error> {
+        let mut child = spawn_child(programs, &target)?;
         let inner = Arc::new(Mutex::new(Inner::default()));
-        let stdin = Arc::new(Mutex::new(child.stdin.take()));
+        let stdin_box = child
+            .stdin
+            .take()
+            .map(|s| Box::new(s) as Box<dyn Write + Send>);
+        let writer: SharedWriter = Arc::new(Mutex::new(stdin_box));
         let readers: Vec<_> = [
-            child
-                .stdout
-                .take()
-                .map(|out| read(out, Arc::clone(&inner), Arc::clone(&stdin))),
-            child
-                .stderr
-                .take()
-                .map(|err| read(err, Arc::clone(&inner), Arc::clone(&stdin))),
+            child.stdout.take().map(|out| {
+                read_stream(target.clone(), out, Arc::clone(&inner), Arc::clone(&writer))
+            }),
+            child.stderr.take().map(|err| {
+                read_stream(target.clone(), err, Arc::clone(&inner), Arc::clone(&writer))
+            }),
         ]
         .into_iter()
         .flatten()
         .collect();
+        let killer: SharedKiller = Arc::new(Mutex::new(None));
         let ended = Arc::clone(&inner);
+        let clear_killer = Arc::clone(&killer);
+        let done_target = target.clone();
         thread::spawn(move || {
-            let status = child.wait();
+            let started = Instant::now();
+            let mut timed_out = false;
+            let status = loop {
+                if held(&ended).cancelled {
+                    let _ = child.kill();
+                    break child.wait();
+                }
+                match child.try_wait() {
+                    Ok(Some(status)) => break Ok(status),
+                    Ok(None) => {
+                        if started.elapsed() >= timeout {
+                            timed_out = true;
+                            let _ = child.kill();
+                            break child.wait();
+                        }
+                        thread::sleep(POLL);
+                    }
+                    Err(err) => break Err(err),
+                }
+            };
+            *held(&clear_killer) = None;
             for reader in readers {
                 let _ = reader.join();
             }
             let mut now = held(&ended);
-            now.ok = status.is_ok_and(|status| status.success());
+            if now.cancelled {
+                now.ok = false;
+                now.done = true;
+                return;
+            }
+            if timed_out {
+                now.ok = false;
+                now.done = true;
+                now.error =
+                    Some("Timed out: the browser did not finish the sign-in in 5 minutes.".into());
+                return;
+            }
+            now.ok = status.is_ok_and(|s| s.success());
             now.done = true;
+            if now.ok {
+                if matches!(done_target, Target::Claude) {
+                    ClaudeNet::clear_cache();
+                }
+            } else {
+                let last = now
+                    .said
+                    .iter()
+                    .rev()
+                    .find(|line| !line.trim().is_empty())
+                    .cloned();
+                now.error = Some(
+                    last.unwrap_or_else(|| format!("{} sign-in failed.", done_target.program())),
+                );
+            }
         });
-        Ok(DeviceLogin {
-            host: host.into(),
+        Ok(CliLogin {
+            target,
             inner,
+            writer,
+            killer,
+            is_pty: false,
         })
     }
 
+    pub fn target(&self) -> &Target {
+        &self.target
+    }
+
     pub fn host(&self) -> &str {
-        &self.host
+        match &self.target {
+            Target::Gh(host) => host,
+            Target::Claude => "",
+        }
+    }
+
+    pub fn send_code(&self, code: &str) -> Result<(), Error> {
+        let trimmed = code.trim();
+        let line_end = if self.is_pty { "\r" } else { "\n" };
+        let mut writer = held(&self.writer);
+        let Some(pipe) = writer.as_mut() else {
+            return Err(Error::NotRunning(self.target.key()));
+        };
+        pipe.write_all(format!("{trimmed}{line_end}").as_bytes())
+            .and_then(|()| pipe.flush())
+            .map_err(|why| Error::CannotRun {
+                cli: self.target.program().into(),
+                why: why.to_string(),
+            })
+    }
+
+    pub fn send_enter(&self) -> Result<(), Error> {
+        let line_end = if self.is_pty { b"\r" } else { b"\n" };
+        let mut writer = held(&self.writer);
+        let Some(pipe) = writer.as_mut() else {
+            return Err(Error::NotRunning(self.target.key()));
+        };
+        pipe.write_all(line_end)
+            .and_then(|()| pipe.flush())
+            .map_err(|why| Error::CannotRun {
+                cli: self.target.program().into(),
+                why: why.to_string(),
+            })
+    }
+
+    pub fn cancel(&self) {
+        {
+            let mut now = held(&self.inner);
+            if now.done {
+                return;
+            }
+            now.cancelled = true;
+            now.done = true;
+            now.ok = false;
+        }
+        if let Some(kill) = held(&self.killer).take() {
+            kill();
+        }
     }
 
     pub fn state(&self) -> Value {
         let now = held(&self.inner);
+        let fallback_link = match &self.target {
+            Target::Gh(host) => format!("https://{host}/login/device"),
+            Target::Claude => String::new(),
+        };
         json!({
+            "target": self.target.key(),
             "code": now.code,
-            "link": now.link.clone().unwrap_or_else(|| format!("https://{}/login/device", self.host)),
-            "done": now.done, "ok": now.ok,
+            "link": now.link.clone().unwrap_or(fallback_link),
+            "asksCode": now.asks_code,
+            "asksEnter": now.asks_enter,
+            "done": now.done,
+            "ok": now.ok,
+            "cancelled": now.cancelled,
+            "error": now.error,
             "said": now.said.iter().rev().take(4).rev().cloned().collect::<Vec<_>>(),
         })
     }

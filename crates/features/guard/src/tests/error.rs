@@ -3,7 +3,7 @@ use crate::Error;
 #[test]
 fn the_guards_errors_keep_their_words() {
     assert_eq!(Error::Refused("a line".into()).to_string(), "a line");
-    assert_eq!(Error::KeptOff("kept off").to_string(), "kept off");
+    assert_eq!(Error::KeptOff("kept off".into()).to_string(), "kept off");
     assert_eq!(
         Error::Expands.to_string(),
         "a $ or backtick inside double quotes is expanded by the shell: use single quotes"

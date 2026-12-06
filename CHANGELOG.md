@@ -9,26 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### Style sheets in all 14 themes, colour fixes, and a contrast guard
-
-- **Fixed** All 14 themes now pass contrast checks across every component and control state. Selected rows, badges, tooltips, ended tabs, zero counts, and light panels and switches read cleanly.
-- **Fixed** `Sessions` rows now size their height from the line height plus row padding so neither line clips. Tooltips now open outside pane headers instead of covering them, and `Escape` closes a hovered tooltip.
-- **Changed** `Ocean Breeze Light` now uses a blue chrome header band, light blue page ground, white panels, and navy text.
-- **Added** Style sheets draw every window component across all 14 themes when `PRW_PICTURES=<folder>` is set. A contrast guard test checks text at 4.5:1 and controls at 3:1.
-
-### One type for PR numbers
-
-- **Changed** Nothing changes for you. PR numbers now use one `PrNumber` type across the app instead of bare integers and strings.
-
-### The automatic update no longer waits for a note file Claude changed
-
-- **Fixed** The automatic update no longer stops at "Uncommitted changes" when the only changed file is a note under
-  `dev/memory/`. It treats those notes like the skills and keeps a copy before it replaces them.
-
 ## 2026-12
 
+- [v1.404.0](changelog/v1.404.0.md) · 2026-12-06 · Style sheets in all 14 themes, colour fixes, and a contrast guard; One type for PR numbers; The automatic update no longer waits for a note file Claude changed
 - [v1.403.0](changelog/v1.403.0.md) · 2026-12-06 · Every session PR Watch started has Stop while its job is open; a PR you stop is Stopped, and Resume is yours; Every component has a style sheet in all 14 themes
 - [v1.402.0](changelog/v1.402.0.md) · 2026-12-06 · Run PR Watch sessions on Claude Code or Antigravity
 - [v1.401.0](changelog/v1.401.0.md) · 2026-12-05 · A ticket's plan is a list of steps, each Agent or You, with ticks and Done in Detail

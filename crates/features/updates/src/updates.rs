@@ -128,6 +128,31 @@ impl<'a> Updates<'a> {
     pub fn swapped_app() -> bool {
         Here::find().is_ok_and(|here| here.app.is_some())
     }
+
+    pub fn releases(&self) -> Value {
+        let here = match Here::find() {
+            Ok(here) => here,
+            Err(why) => return json!({"ok": false, "message": look::cut(&why)}),
+        };
+        let Some((host, repo)) = here.upstream(self.git) else {
+            return json!({"ok": false, "message": look::NO_UPSTREAM});
+        };
+        let Some(branches) = self.branches else {
+            return json!({"ok": false, "message": look::cut(&prw_core::GithubError::NoGh)});
+        };
+        match crate::releases::Release::list(branches, &host, &repo) {
+            Ok(entries) => {
+                let tags: Vec<String> = entries
+                    .iter()
+                    .filter(|entry| crate::releases::Release::full(entry))
+                    .filter_map(|entry| entry["tag_name"].as_str().map(String::from))
+                    .collect();
+                let sorted = prw_core::version::Version::newest_first(tags);
+                json!({"ok": true, "releases": sorted})
+            }
+            Err(why) => json!({"ok": false, "message": look::cut(&why)}),
+        }
+    }
 }
 
 #[cfg(test)]

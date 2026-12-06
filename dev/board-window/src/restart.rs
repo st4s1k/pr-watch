@@ -6,7 +6,7 @@ use crate::theme::{regular, ACCENT, BODY, ICON_BOX, RED, SMALL, TEXT2, TEXT3};
 use crate::tips::Tips;
 use crate::widths::Widths;
 use crate::Board;
-use eframe::egui::{self, pos2, vec2, Align, Layout, Pos2, RichText, Ui, Vec2, ViewportCommand};
+use eframe::egui::{self, pos2, vec2, Align, Layout, Pos2, RichText, Ui, Vec2};
 use std::path::Path;
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 pub const BUILT: Option<&str> = option_env!("BOARD_COMMIT");
 
 pub fn newer(tools: &Path) -> bool {
-    Stamp::older(&tools.join("board-window"), BUILT)
+    crate::cmds::devedition::DevEdition::has_update(tools, Path::new("/Applications"))
 }
 
 #[derive(Default)]
@@ -208,13 +208,14 @@ fn face(ui: &mut Ui, words: &str, colour: egui::Color32) -> egui::Response {
     r
 }
 
-fn begin(ctx: &egui::Context, b: &mut Board) {
+fn begin(_ctx: &egui::Context, b: &mut Board) {
     b.restart.building = true;
     b.restart.failed = false;
-    let mut words = vec!["prw-dev", "restart"];
-    let at = place(ctx);
-    words.extend(at.as_deref());
-    b.run("Restart to update", cmd(&words), Then::Restart);
+    b.run(
+        "Restart to update",
+        cmd(&["dev-edition", "--restart"]),
+        Then::Restart,
+    );
 }
 
 pub fn width(ctx: &egui::Context, _b: &Board) -> f32 {
@@ -227,20 +228,6 @@ pub fn width(ctx: &egui::Context, _b: &Board) -> f32 {
         + s.icon_spacing
         + 2.0 * s.button_padding.x
         + 8.0
-}
-
-fn place(ctx: &egui::Context) -> Option<String> {
-    ctx.input(|i| {
-        let v = i.viewport();
-        let (outer, inner) = (v.outer_rect?, v.inner_rect?);
-        Some(format!(
-            "{},{},{},{}",
-            outer.min.x.round(),
-            outer.min.y.round(),
-            inner.width().round(),
-            inner.height().round()
-        ))
-    })
 }
 
 pub fn handed(word: Option<&str>) -> Option<(Pos2, Vec2)> {
@@ -262,7 +249,7 @@ pub fn answered(b: &mut Board, ok: bool) {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .as_ref()
         {
-            ctx.send_viewport_cmd(ViewportCommand::Close);
+            ctx.request_repaint();
         }
     }
 }

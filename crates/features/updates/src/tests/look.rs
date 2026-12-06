@@ -98,14 +98,20 @@ fn a_checkout_behind_its_newest_tag_counts_and_lists_the_titles() {
 }
 
 #[test]
-fn a_tracked_change_outside_skills_is_dirty() {
+fn a_tracked_change_outside_skills_and_memory_notes_is_dirty() {
     let mut world = World::new("dirty");
     let here = world.checkout();
     world
         .git
         .expect_files()
         .withf(|_, which| *which == Files::Tracked)
-        .returning(|_, _| Ok(vec!["skills/a/SKILL.md".into(), "file.txt".into()]));
+        .returning(|_, _| {
+            Ok(vec![
+                "skills/a/SKILL.md".into(),
+                "dev/memory/note.md".into(),
+                "file.txt".into(),
+            ])
+        });
     world.one_release_behind(&[]);
 
     let info = look(&world, &here).local_state(None).expect("a state");

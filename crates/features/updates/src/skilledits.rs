@@ -27,12 +27,16 @@ impl SkillEdits<'_> {
             .replace('T', "-")
     }
 
+    pub fn is_session_file(path: &str) -> bool {
+        path.starts_with("skills/") || path.starts_with("dev/memory/")
+    }
+
     fn changed(&self) -> Result<BTreeSet<String>, Error> {
         Ok(self
             .git
             .files(self.dir, Files::Tracked)?
             .into_iter()
-            .filter(|path| path.starts_with("skills/"))
+            .filter(|path| Self::is_session_file(path))
             .collect())
     }
 
@@ -76,13 +80,17 @@ impl SkillEdits<'_> {
         let state_dir = self.state_dir;
         let names: BTreeSet<&str> = edited
             .iter()
-            .filter_map(|rel| rel.split('/').nth(1))
+            .filter_map(|rel| rel.strip_prefix("skills/")?.split('/').next())
             .collect();
-        let which = format!(
-            "skill{} {}",
-            if names.len() > 1 { "s" } else { "" },
-            names.iter().copied().collect::<Vec<_>>().join(", ")
-        );
+        let which = if names.is_empty() {
+            "notes in dev/memory".to_string()
+        } else {
+            format!(
+                "skill{} {}",
+                if names.len() > 1 { "s" } else { "" },
+                names.iter().copied().collect::<Vec<_>>().join(", ")
+            )
+        };
         let place = if copied > 0 {
             format!("kept in {}", kept.display())
         } else {

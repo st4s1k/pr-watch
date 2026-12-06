@@ -12,6 +12,7 @@ pub mod logresult;
 pub mod logtokens;
 pub mod logwho;
 pub mod model;
+pub mod modeldefault;
 pub mod modelflags;
 pub mod models;
 pub mod pick;

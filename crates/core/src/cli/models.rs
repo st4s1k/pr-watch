@@ -94,7 +94,6 @@ const FALLBACK_AGY: [(&str, &str, &[&str]); 7] = [
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Models {
-    cli: Cli,
     models: Vec<Model>,
 }
 
@@ -111,7 +110,6 @@ impl Models {
                     .and_then(|text| serde_json::from_str(&text).ok())
                     .filter(|list: &Vec<Model>| !list.is_empty());
                 Models {
-                    cli: Cli::Agy,
                     models: kept.unwrap_or_else(Self::fallback_agy),
                 }
             }
@@ -131,10 +129,7 @@ impl Models {
                 efforts: efforts.clone(),
             })
             .collect();
-        Models {
-            cli: Cli::Claude,
-            models,
-        }
+        Models { models }
     }
 
     fn fallback_agy() -> Vec<Model> {
@@ -261,10 +256,7 @@ impl Models {
                 .and_then(|()| fs::write(&temp, text))
                 .and_then(|()| fs::rename(&temp, &path));
         }
-        Ok(Models {
-            cli: Cli::Agy,
-            models,
-        })
+        Ok(Models { models })
     }
 
     pub fn is_orchestrator(model: &str) -> bool {
@@ -336,28 +328,19 @@ impl Models {
     }
 
     pub fn model_choices(&self) -> Vec<(String, String)> {
-        let mut choices = vec![("default".into(), "Default (recommended)".into())];
-        choices.extend(
-            self.models
-                .iter()
-                .map(|model| (model.id.clone(), model.name.clone())),
-        );
-        choices
+        self.models
+            .iter()
+            .map(|model| (model.id.clone(), model.name.clone()))
+            .collect()
     }
 
     pub fn effort_choices(&self) -> Vec<(String, String)> {
-        let default_label = match self.cli {
-            Cli::Claude => "Default (Claude Code's)",
-            Cli::Agy => "Default (Antigravity's)",
-        };
-        let mut choices = vec![("default".into(), default_label.into())];
         let present = self.all_efforts();
-        for (word, label, _) in EFFORT_WORDS {
-            if present.contains(&word) {
-                choices.push((word.into(), label.into()));
-            }
-        }
-        choices
+        EFFORT_WORDS
+            .iter()
+            .filter(|(word, _, _)| present.contains(word))
+            .map(|(word, label, _)| ((*word).into(), (*label).into()))
+            .collect()
     }
 
     fn all_efforts(&self) -> Vec<&str> {

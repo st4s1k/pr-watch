@@ -116,7 +116,9 @@ impl Handover {
             return SessionUsage::held(conn, state_dir, cli, kind, now, claude, notifier);
         }
         let chosen = if pick.model.is_empty() {
-            Settings::of(state_dir).model_of(Self::model_row(kind)).0
+            Settings::of(state_dir)
+                .model_of(cli, Self::model_row(kind))
+                .0
         } else {
             pick.model.clone()
         };

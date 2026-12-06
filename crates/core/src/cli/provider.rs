@@ -11,6 +11,7 @@ use super::guardverdict::GuardVerdict;
 use super::headless::Headless;
 use super::launch::Launch;
 use super::logentry::LogEntry;
+use super::modeldefault::ModelDefault;
 use super::models::Models;
 use super::providererror::ProviderError;
 use super::stream::StreamEvent;
@@ -49,7 +50,7 @@ pub trait Provider: Sync {
     fn has_skill_tool(&self) -> bool;
     fn claude_model_rules(&self) -> bool;
     fn models(&self, state: &StateDir) -> Models;
-    fn default_model_label(&self) -> &'static str;
+    fn default_for(&self, row: &str) -> ModelDefault;
     fn show_session(&self, state: &StateDir, session_id: &str) -> Result<Option<i32>, AttachError>;
     fn send_message(
         &self,

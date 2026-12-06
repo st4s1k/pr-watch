@@ -23,6 +23,7 @@ use super::logentry::LogEntry;
 use super::logresult::LogResult;
 use super::logtokens::LogTokens;
 use super::logwho::LogWho;
+use super::modeldefault::ModelDefault;
 use super::models::Models;
 use super::provider::Provider;
 use super::providererror::ProviderError;
@@ -237,8 +238,29 @@ impl Provider for Agy {
         Models::of(Cli::Agy, state)
     }
 
-    fn default_model_label(&self) -> &'static str {
-        "Default (Antigravity's)"
+    fn default_for(&self, row: &str) -> ModelDefault {
+        match row {
+            "full" | "mine_first" | "planning" => ModelDefault {
+                model: "gemini-4-neon",
+                effort: "high",
+            },
+            "description" | "watch" => ModelDefault {
+                model: "gemini-4-hydrogen",
+                effort: "low",
+            },
+            "checks" | "fix" => ModelDefault {
+                model: "gemini-4-carbon",
+                effort: "high",
+            },
+            "building" => ModelDefault {
+                model: "gemini-pro-orchestrator-neon",
+                effort: "high",
+            },
+            _ => ModelDefault {
+                model: "gemini-4-carbon",
+                effort: "medium",
+            },
+        }
     }
 
     fn show_session(&self, state: &StateDir, session_id: &str) -> Result<Option<i32>, AttachError> {

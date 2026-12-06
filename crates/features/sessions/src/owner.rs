@@ -58,7 +58,7 @@ impl<'a> Owner<'a> {
         };
         git.current_branch(Path::new(&one.folder))
             .is_some_and(|at| {
-                (there.name == repo && at == self.branch)
+                (there.name.as_str() == repo && at == self.branch)
                     || keys.iter().any(|key| Self::names(&at, key))
             })
     }

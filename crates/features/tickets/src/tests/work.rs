@@ -85,7 +85,9 @@ fn pick_repo_uses_reads_for_sibling_code_changes_and_branches_for_code_search() 
     reads
         .expect_files()
         .times(1)
-        .withf(|repo, number| repo.name == "accounts" && *number == prw_core::PrNumber::new(5))
+        .withf(|repo, number| {
+            repo.name.as_str() == "accounts" && *number == prw_core::PrNumber::new(5)
+        })
         .returning(|_, _| Ok(vec!["src/Account.java".into()]));
     let branches = MockBranches::new();
     assert_eq!(
@@ -101,7 +103,7 @@ fn pick_repo_uses_reads_for_sibling_code_changes_and_branches_for_code_search() 
     let mut code_branches = MockBranches::new();
     code_branches
         .expect_code_holds()
-        .returning(|repo, name| Ok(repo.name == "billing" && name == "PaymentGateway"));
+        .returning(|repo, name| Ok(repo.name.as_str() == "billing" && name == "PaymentGateway"));
     assert_eq!(
         Work::pick_repo(&dir, &conn, Some(&code_branches), Some(&doc_reads), &sub),
         "billing"

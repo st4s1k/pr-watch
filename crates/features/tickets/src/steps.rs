@@ -213,7 +213,7 @@ impl Steps {
             let url = Settings::of(state_dir)
                 .watched()
                 .iter()
-                .find(|repo| repo.name == pr.repo)
+                .find(|repo| repo.name.as_str() == pr.repo)
                 .map(|repo| repo.pr_url(pr.number));
             json!({"text": format!("{}#{}", pr.repo, pr.number), "url": url})
         });

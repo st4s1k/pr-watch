@@ -161,7 +161,7 @@ impl<'a> RepoPick<'a> {
                 .collect();
             if !found.is_empty() {
                 counts.push((
-                    repo.name.clone(),
+                    repo.name.to_string(),
                     found.iter().filter(|held| **held).count(),
                 ));
             }

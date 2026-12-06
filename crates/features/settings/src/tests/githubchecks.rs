@@ -3,6 +3,7 @@ use prw_core::account::{Account, MockAccount};
 use prw_core::github::Unread;
 use prw_core::process::{Failed, STOPPED};
 use prw_core::reach::Reach;
+use prw_core::reposlug::RepoSlug;
 use serde_json::{json, Value};
 
 use super::GithubChecks;
@@ -40,7 +41,10 @@ fn a_login_and_a_repo_that_answer_give_no_error_and_no_note() {
         .returning(|_| Ok("me".into()));
     account
         .expect_unreadable()
-        .with(eq("github.com"), eq("acme/orders"))
+        .with(
+            eq("github.com"),
+            eq("acme/orders".parse::<RepoSlug>().unwrap()),
+        )
         .returning(|_, _| None);
     assert_eq!(checked(&account, &orders(&[])), (json!({}), json!({})));
 }
@@ -96,11 +100,17 @@ fn a_repo_that_answers_no_refuses_while_another_gets_no_answer() {
     account.expect_login().returning(|_| Ok("me".into()));
     account
         .expect_unreadable()
-        .with(eq("github.com"), eq("acme/orders"))
+        .with(
+            eq("github.com"),
+            eq("acme/orders".parse::<RepoSlug>().unwrap()),
+        )
         .returning(|_, _| Some(offline()));
     account
         .expect_unreadable()
-        .with(eq("github.com"), eq("acme/ghost"))
+        .with(
+            eq("github.com"),
+            eq("acme/ghost".parse::<RepoSlug>().unwrap()),
+        )
         .returning(|_, _| Some(unread("gh: Not Found (HTTP 404)", Reach::Answered)));
     let ghost = json!({"repo": "acme/ghost", "name": "ghost"});
     let (errors, notes) = checked(&account, &orders(&[ghost]));
@@ -166,7 +176,10 @@ fn a_repo_gh_cannot_read_is_named_with_why() {
     let mut account = MockAccount::new();
     account
         .expect_unreadable()
-        .with(eq("github.com"), eq("acme/missing"))
+        .with(
+            eq("github.com"),
+            eq("acme/missing".parse::<RepoSlug>().unwrap()),
+        )
         .returning(|_, _| Some(unread("HTTP 404: Not Found", Reach::Answered)));
     assert_eq!(
         GithubChecks::of(Ok(&account)).readable("github.com", "acme/missing"),

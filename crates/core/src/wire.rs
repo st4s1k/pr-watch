@@ -4,6 +4,8 @@ use serde_json::{Map, Value};
 
 use crate::a2ui::Fault;
 use crate::prkey::NotAKey;
+use crate::reponame::BadRepoName;
+use crate::reposlug::BadRepoSlug;
 use crate::ticketkey::BadTicketKey;
 
 pub const VERSION: u32 = 1;
@@ -136,6 +138,18 @@ impl From<NotAKey> for Failure {
 
 impl From<BadTicketKey> for Failure {
     fn from(bad: BadTicketKey) -> Failure {
+        refused(bad.to_string())
+    }
+}
+
+impl From<BadRepoName> for Failure {
+    fn from(bad: BadRepoName) -> Failure {
+        refused(bad.to_string())
+    }
+}
+
+impl From<BadRepoSlug> for Failure {
+    fn from(bad: BadRepoSlug) -> Failure {
         refused(bad.to_string())
     }
 }

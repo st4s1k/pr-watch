@@ -707,7 +707,7 @@ impl<'a> Launcher<'a> {
         let host = Settings::of(state_dir)
             .watched()
             .into_iter()
-            .find(|repo| repo.name == job.repo)
+            .find(|repo| repo.name.as_str() == job.repo)
             .map(|repo| repo.host)
             .filter(|host| !host.is_empty() && host != "github.com");
         env.extend(host.map(|host| ("GH_HOST".to_string(), host)));

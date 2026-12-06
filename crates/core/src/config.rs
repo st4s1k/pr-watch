@@ -9,6 +9,8 @@ use crate::account::Account;
 use crate::cli::Cli;
 use crate::environment::Environment;
 use crate::github::MergeMethod;
+use crate::reponame::RepoName;
+use crate::reposlug::RepoSlug;
 use crate::settings::{hours_of, within, Repo};
 use crate::statedir::StateDir;
 use crate::ConfigError;
@@ -103,23 +105,21 @@ impl Settings {
             .as_array()
             .into_iter()
             .flatten()
-            .filter(|entry| {
-                entry["repo"]
+            .filter_map(|entry| {
+                let repo: RepoSlug = entry["repo"].as_str()?.parse().ok()?;
+                let name = entry["name"]
                     .as_str()
-                    .is_some_and(|repo| repo.contains('/'))
-            })
-            .map(|entry| {
-                let repo = text(entry, "repo");
-                let name = Some(text(entry, "name")).filter(|name| !name.is_empty());
-                Repo {
-                    name: name.unwrap_or_else(|| repo.rsplit('/').next().unwrap_or("").to_string()),
+                    .and_then(|s| s.parse::<RepoName>().ok())
+                    .unwrap_or_else(|| repo.short_name());
+                Some(Repo {
+                    name,
                     host: Some(text(entry, "host"))
                         .filter(|h| !h.is_empty())
                         .unwrap_or_else(|| host.clone()),
                     me: text(entry, "me"),
                     folder: text(entry, "folder"),
                     repo,
-                }
+                })
             })
             .collect()
     }
@@ -185,7 +185,7 @@ impl Settings {
         }
         self.watched()
             .into_iter()
-            .map(|repo| repo.name)
+            .map(|repo| repo.name.to_string())
             .filter(|name| self.repo_auto_review(name))
             .collect()
     }
@@ -273,7 +273,9 @@ impl Settings {
     }
 
     pub fn repo(&self, name: &str) -> Option<Repo> {
-        self.watched().into_iter().find(|repo| repo.name == name)
+        self.watched()
+            .into_iter()
+            .find(|repo| repo.name.as_str() == name)
     }
 
     pub fn repo_with_login(&self, name: &str, account: Option<&dyn Account>) -> Option<Repo> {
@@ -303,8 +305,8 @@ impl Settings {
 
     pub fn repo_called(&self, name: &str) -> Option<Repo> {
         let all = self.watched();
-        let full = |repo: &Repo| repo.repo == name || repo.repo.rsplit('/').next() == Some(name);
-        let found = all.iter().find(|repo| repo.name == name);
+        let full = |repo: &Repo| repo.repo.as_str() == name || repo.repo.name() == name;
+        let found = all.iter().find(|repo| repo.name.as_str() == name);
         found
             .or_else(|| all.iter().find(|repo| full(repo)))
             .cloned()

@@ -32,7 +32,7 @@ impl ChecksPass {
         Settings::of(state_dir)
             .watched()
             .iter()
-            .find(|repo| repo.name == name)
+            .find(|repo| repo.name.as_str() == name)
             .map_or_else(|| name.to_string(), Repo::gh_arg)
     }
 

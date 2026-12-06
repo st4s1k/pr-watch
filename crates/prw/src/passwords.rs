@@ -81,15 +81,16 @@ impl PassWords<'_> {
         let repo_of = |name: &str| self.app.watched(name);
         match said? {
             Pass::Tidy => Ok(self.words(&close)?.tidy(&mut ctx)),
-            Pass::Status { repo, pr } => {
-                SessionWords::status(&ctx, &PrKey::said(&repo_of(repo)?.name, pr)?.to_string())
-            }
+            Pass::Status { repo, pr } => SessionWords::status(
+                &ctx,
+                &PrKey::said(repo_of(repo)?.name.as_str(), pr)?.to_string(),
+            ),
             Pass::Resolve { repo, thread } => {
                 self.words(&close)?.resolve_own(&repo_of(repo)?, thread)
             }
             Pass::OnPr { repo, pr, step } => {
                 let repo: Repo = repo_of(repo)?;
-                let pr = PrKey::said(&repo.name, pr)?;
+                let pr = PrKey::said(repo.name.as_str(), pr)?;
                 let id = in_session()?;
                 self.on_pr(&mut ctx, &repo, &pr, step?, id, &close)
             }

@@ -10,6 +10,7 @@ use crate::githuberror::says_gone;
 use crate::prkey::PrNumber;
 use crate::prreads::PrReads;
 use crate::prwrites::PrWrites;
+use crate::reposlug::RepoSlug;
 use crate::settings::Repo;
 use crate::ticketkey::TicketKey;
 use crate::GithubError as Error;
@@ -112,7 +113,7 @@ impl GhCli {
     }
 
     fn graphql(&self, repo: &Repo, query: &str, number: PrNumber) -> Result<String, Error> {
-        let (owner, name) = repo.repo.split_once('/').unwrap_or_default();
+        let (owner, name) = (repo.repo.owner(), repo.repo.name());
         self.read(
             repo,
             &[
@@ -138,7 +139,7 @@ impl GhCli {
     }
 
     fn listed(&self, repo: &Repo, args: &[&str]) -> Result<Vec<Value>, Error> {
-        let mut all = vec!["pr", "list", "-R", &repo.repo];
+        let mut all = vec!["pr", "list", "-R", repo.repo.as_str()];
         all.extend_from_slice(args);
         let listed: Value =
             serde_json::from_str(&self.read(repo, &all)?).map_err(|why| Error::Json {
@@ -162,7 +163,7 @@ impl GhCli {
     }
 
     fn refs(&self, repo: &Repo, query: &str, extra: &[(&str, &str)]) -> Result<Value, Error> {
-        let (owner, name) = repo.repo.split_once('/').unwrap_or(("", &repo.repo));
+        let (owner, name) = (repo.repo.owner(), repo.repo.name());
         let mut fields = vec![
             format!("query={query}"),
             format!("owner={owner}"),
@@ -272,7 +273,10 @@ impl PrWrites for GhCli {
     }
 
     fn rerun_failed(&self, repo: &Repo, run: &str) -> Wrote {
-        self.write(repo, &["run", "rerun", run, "-R", &repo.repo, "--failed"])
+        self.write(
+            repo,
+            &["run", "rerun", run, "-R", repo.repo.as_str(), "--failed"],
+        )
     }
 
     fn delete_comment(&self, repo: &Repo, id: &str) -> Wrote {
@@ -419,7 +423,7 @@ impl PrReads for GhCli {
             "query=query($owner: String!, $name: String!) {{ repository(owner: $owner, name: $name) {{ \
              again: pullRequest(number: {number}) {{ {fields} }} }} }}"
         );
-        let (owner, name) = repo.repo.split_once('/').unwrap_or((&repo.repo, ""));
+        let (owner, name) = (repo.repo.owner(), repo.repo.name());
         let (owner, name) = (format!("owner={owner}"), format!("name={name}"));
         let args = ["api", "graphql", "-f", &query, "-f", &owner, "-f", &name];
         let mut answer = self.parsed(repo, &args)?;
@@ -438,7 +442,7 @@ impl PrReads for GhCli {
                 "run",
                 "list",
                 "-R",
-                &repo.repo,
+                repo.repo.as_str(),
                 "--commit",
                 head,
                 "--status",
@@ -498,7 +502,7 @@ impl PrReads for GhCli {
     }
 
     fn pr_batch(&self, repo: &Repo, query: &str, limit: Duration) -> Result<String, Failed> {
-        let (owner, name) = repo.repo.split_once('/').unwrap_or((&repo.repo, ""));
+        let (owner, name) = (repo.repo.owner(), repo.repo.name());
         let (query, owner, name) = (
             format!("query={query}"),
             format!("owner={owner}"),
@@ -558,7 +562,7 @@ impl Branches for GhCli {
     }
 
     fn open_prs_on(&self, repo: &Repo, branch: &str) -> Result<Vec<String>, Error> {
-        let owner = repo.repo.split('/').next().unwrap_or_default();
+        let owner = repo.repo.owner();
         let quoted = encode(branch, false);
         let mut found = Vec::new();
         for side in [format!("base={quoted}"), format!("head={owner}:{quoted}")] {
@@ -590,7 +594,7 @@ impl Branches for GhCli {
                 "pr",
                 "create",
                 "--repo",
-                &repo.repo,
+                repo.repo.as_str(),
                 "--base",
                 base,
                 "--head",
@@ -607,18 +611,18 @@ impl Branches for GhCli {
         }
     }
 
-    fn release_list(&self, host: &str, repo: &str) -> Result<String, Error> {
+    fn release_list(&self, host: &str, repo: &RepoSlug) -> Result<String, Error> {
         self.read_on(host, &["api", &ReleaseList::path(repo)])
     }
 
-    fn latest_release(&self, host: &str, repo: &str) -> Result<String, Error> {
+    fn latest_release(&self, host: &str, repo: &RepoSlug) -> Result<String, Error> {
         self.read_on(host, &["api", &format!("repos/{repo}/releases/latest")])
     }
 
     fn release_list_since(
         &self,
         host: &str,
-        repo: &str,
+        repo: &RepoSlug,
         etag: Option<String>,
     ) -> Result<(Option<String>, String), Error> {
         let path = ReleaseList::path(repo);
@@ -635,7 +639,7 @@ impl Branches for GhCli {
     fn file_since(
         &self,
         host: &str,
-        repo: &str,
+        repo: &RepoSlug,
         path: &str,
         etag: Option<String>,
     ) -> Result<(Option<String>, String), Error> {
@@ -659,7 +663,7 @@ impl Branches for GhCli {
     fn download(
         &self,
         host: &str,
-        repo: &str,
+        repo: &RepoSlug,
         tag: &str,
         name: &str,
         folder: &Path,
@@ -687,7 +691,7 @@ impl Branches for GhCli {
         let args: Vec<String> = [
             "repo",
             "clone",
-            &repo.repo,
+            repo.repo.as_str(),
             target,
             "--",
             "--quiet",
@@ -706,7 +710,7 @@ impl Branches for GhCli {
                 "pr",
                 "list",
                 "--repo",
-                &repo.repo,
+                repo.repo.as_str(),
                 "--state",
                 "open",
                 "--limit",
@@ -725,7 +729,7 @@ impl Branches for GhCli {
                 "pr",
                 "list",
                 "--repo",
-                &repo.repo,
+                repo.repo.as_str(),
                 "--head",
                 branch,
                 "--state",
@@ -746,7 +750,7 @@ impl Branches for GhCli {
                 "pr",
                 "list",
                 "--repo",
-                &repo.repo,
+                repo.repo.as_str(),
                 "--head",
                 branch,
                 "--state",
@@ -768,7 +772,15 @@ impl Branches for GhCli {
         let out = self.read(
             repo,
             &[
-                "search", "code", name, "--repo", &repo.repo, "--json", "path", "--limit", "1",
+                "search",
+                "code",
+                name,
+                "--repo",
+                repo.repo.as_str(),
+                "--json",
+                "path",
+                "--limit",
+                "1",
             ],
         )?;
         let found: Value = serde_json::from_str(&out).unwrap_or(Value::Null);
@@ -843,7 +855,7 @@ impl Account for GhCli {
             .map(|out| out.trim().to_string())
     }
 
-    fn unreadable(&self, host: &str, repo: &str) -> Option<Unread> {
+    fn unreadable(&self, host: &str, repo: &RepoSlug) -> Option<Unread> {
         self.asked(
             host,
             &["api", &format!("repos/{repo}"), "--jq", "{n: .full_name}"],
@@ -889,7 +901,7 @@ impl Account for GhCli {
         self.look(host, &["api", "user", "--jq", ".login"])
     }
 
-    fn quick_repo(&self, host: &str, repo: &str) -> Result<(), Failed> {
+    fn quick_repo(&self, host: &str, repo: &RepoSlug) -> Result<(), Failed> {
         let path = format!("repos/{repo}");
         self.look(host, &["api", &path, "--jq", ".full_name"])
             .map(drop)

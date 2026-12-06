@@ -32,7 +32,7 @@ impl<'a> GitHubRead<'a> {
         let watched = Settings::of(state_dir).watched();
         watched
             .iter()
-            .find(|one| one.name == name)
+            .find(|one| one.name.as_str() == name)
             .cloned()
             .ok_or_else(|| {
                 let names: Vec<&str> = watched.iter().map(|one| one.name.as_str()).collect();

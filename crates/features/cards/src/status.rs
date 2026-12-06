@@ -74,7 +74,10 @@ impl Timeline {
                     let kind = Recent::kind_of(&row.event, &row.from);
                     line["kind"] = json!(kind);
                     let (_, number) = PrKey::parts_of(&row.key);
-                    line["url"] = json!(watched.iter().find(|one| one.name == repo).map(|one| one.pr_url(number)));
+                    line["url"] = json!(watched
+                        .iter()
+                        .find(|one| one.name.as_str() == repo)
+                        .map(|one| one.pr_url(number)));
                     let card = cards.iter().find(|card| card.key == row.key).filter(|card| !card.pic.mine);
                     if let (Some(card), "new" | "push") = (card, kind) {
                         let name = &card.author_name;
@@ -257,7 +260,6 @@ impl<'a> Status<'a> {
             reg,
         }
     }
-
     pub fn json(
         &self,
         now: i64,
@@ -282,7 +284,7 @@ impl<'a> Status<'a> {
         for repo in &watched {
             let own: Vec<&Card> = cards
                 .iter()
-                .filter(|card| card.repo == repo.name && card.open())
+                .filter(|card| card.repo == repo.name.as_str() && card.open())
                 .collect();
             let host = host_of(&repo.host);
             let read_at = own.iter().map(|card| card.read_at).max();
@@ -290,24 +292,24 @@ impl<'a> Status<'a> {
                 let steps = Shown::steps(self.conn, self.reg, card.pic.ticket.as_ref())?;
                 mine_cards.push((
                     (card.pic.updated_at.clone(), card.since),
-                    Shown::new(card, host, &repo.repo).mine(
+                    Shown::new(card, host, repo.repo.as_str()).mine(
                         &steps,
                         auto_merge,
-                        starts_by_itself(&setup, &repo.repo, card),
+                        starts_by_itself(&setup, repo.repo.as_str(), card),
                     ),
                 ));
             }
             let prs: Vec<Value> = own
                 .iter()
                 .filter(|card| !card.pic.mine)
-                .map(|card| Shown::new(card, host, &repo.repo).theirs())
+                .map(|card| Shown::new(card, host, repo.repo.as_str()).theirs())
                 .collect();
-            let failing = Failing::of(self.conn, &repo.name);
+            let failing = Failing::of(self.conn, repo.name.as_str());
             tried = tried.max(failing.as_ref().map(|one| one.tried));
             repos.push(json!({
                 "name": repo.name, "host": host, "repo": repo.repo, "branch": prw_pr::mainred::BRANCH, "prs": prs, "stale": false,
-                "mainCi": prw_pr::mainred::Main::of(&repo.name).ci(self.conn),
-                "autoReview": automatic_review(&setup, &repo.repo),
+                "mainCi": prw_pr::mainred::Main::of(repo.name.as_str()).ci(self.conn),
+                "autoReview": automatic_review(&setup, repo.repo.as_str()),
                 "waiting": read_at.is_none(), "fetchedAt": read_at.map(clock::stamp), "asOf": read_at.map(clock::stamp),
                 "error": failing.as_ref().map(|one| &one.why), "errorKind": failing.as_ref().map(|one| one.kind),
             }));
@@ -316,7 +318,7 @@ impl<'a> Status<'a> {
         let deploys = Deploys::of(self.conn);
         let logins: RefCell<BTreeMap<String, String>> = RefCell::new(BTreeMap::new());
         let merged_prs = merged::list(&cards, now, settings.merged_keep(), |card| {
-            let repo = watched.iter().find(|repo| repo.name == card.repo);
+            let repo = watched.iter().find(|repo| repo.name.as_str() == card.repo);
             let (host, name) = repo.map_or(("github.com", card.repo.as_str()), |repo| {
                 (host_of(&repo.host), repo.repo.as_str())
             });
@@ -395,7 +397,7 @@ impl<'a> Status<'a> {
         let cards = Card::all_in(self.conn, self.reg, self.state_dir)?
             .iter()
             .map(|card| -> Result<Value, Failure> {
-                let repo = watched.iter().find(|repo| repo.name == card.repo);
+                let repo = watched.iter().find(|repo| repo.name.as_str() == card.repo);
                 let (host, name) = repo.map_or(("github.com", card.repo.as_str()), |repo| {
                     (host_of(&repo.host), repo.repo.as_str())
                 });

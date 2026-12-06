@@ -5,6 +5,7 @@ use prw_core::environment::Environment;
 use prw_core::gh::Failed;
 use prw_core::memory::Memory;
 use prw_core::prreads::PrReads;
+use prw_core::reposlug::RepoSlug;
 use prw_core::settings::Repo;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
@@ -101,7 +102,7 @@ impl Deploys {
         let mut files = Map::new();
         let mut prs = Map::new();
         for one in shown {
-            let list = envs(&one.repo.name);
+            let list = envs(one.repo.name.as_str());
             if list.is_empty() {
                 continue;
             }
@@ -134,7 +135,11 @@ impl Deploys {
             .as_ref()
             .filter(|kept| !kept.revision.is_empty())
             .and_then(|kept| kept.etag.clone());
-        let read = match branches.file_since(host, &env.repo, &env.file, etag) {
+        let slug: RepoSlug = match env.repo.parse() {
+            Ok(slug) => slug,
+            Err(why) => return FileRead::failed(format!("{} not read: {why}", env.file)),
+        };
+        let read = match branches.file_since(host, &slug, &env.file, etag) {
             Ok((etag, body)) => match env.revision(&body) {
                 Some(revision) => FileRead {
                     etag,

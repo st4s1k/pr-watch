@@ -49,7 +49,7 @@ impl UsagePress {
         let Some(repo) = Settings::of(&shared.state_dir)
             .watched()
             .into_iter()
-            .find(|repo| repo.name == name)
+            .find(|repo| repo.name.as_str() == name)
         else {
             return refuse(409, format!("{name} is no repo PR Watch watches"));
         };

@@ -144,8 +144,8 @@ impl Drop for World {
 
 fn repo() -> Repo {
     Repo {
-        repo: "acme/orders".into(),
-        name: "orders".into(),
+        repo: "acme/orders".parse().unwrap(),
+        name: "orders".parse().unwrap(),
         host: "github.com".into(),
         me: "me".into(),
         folder: String::new(),

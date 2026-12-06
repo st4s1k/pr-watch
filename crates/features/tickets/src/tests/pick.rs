@@ -279,16 +279,12 @@ fn sibling_prs_beat_title_words_and_two_repos_or_non_code_merges_do_not_pick() {
 fn by_code_picks_the_sole_winning_repo_and_returns_none_on_tie_or_missing_branches() {
     use prw_core::branches::MockBranches;
 
-    let repo = |name: &str| {
-        let mut one = Repo::at("", &format!("acme/{name}"));
-        one.name = name.into();
-        one
-    };
+    let repo = |name: &str| Repo::at("", format!("acme/{name}").parse().unwrap());
     let watched = [repo("accounts"), repo("billing")];
     let mut winner = MockBranches::new();
     winner
         .expect_code_holds()
-        .returning(|repo, name| Ok(repo.name == "billing" && name == "InvoiceService"));
+        .returning(|repo, name| Ok(repo.name.as_str() == "billing" && name == "InvoiceService"));
     assert_eq!(
         RepoPick::by_code(Some(&winner), &watched, "Fix InvoiceService"),
         Some("billing".into())

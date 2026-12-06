@@ -75,7 +75,7 @@ pub fn check(reads: &dyn PrReads, conn: &mut Connection, repos: &[Repo], now: i6
     let at = stamp.as_str();
     let before: Vec<Option<Value>> = repos
         .iter()
-        .map(|repo| Main::of(&repo.name).ci(conn))
+        .map(|repo| Main::of(repo.name.as_str()).ci(conn))
         .collect();
     let reads: Vec<Value> = thread::scope(|scope| {
         let tasks: Vec<_> = repos
@@ -97,7 +97,7 @@ pub fn check(reads: &dyn PrReads, conn: &mut Connection, repos: &[Repo], now: i6
     repos
         .iter()
         .zip(reads)
-        .filter_map(|(repo, ci)| Main::of(&repo.name).turn(conn, repo, &ci, at))
+        .filter_map(|(repo, ci)| Main::of(repo.name.as_str()).turn(conn, repo, &ci, at))
         .collect()
 }
 

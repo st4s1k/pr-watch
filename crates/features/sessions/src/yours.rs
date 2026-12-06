@@ -62,14 +62,14 @@ impl<'a> Yours<'a> {
                 } else {
                     &repo.host
                 };
-                (host.to_lowercase(), repo.repo.to_lowercase()) == here
+                (host.to_lowercase(), repo.repo.as_str().to_lowercase()) == here
             })
     }
 
     fn waiting(prs: &[OpenPr], repo: &settings::Repo) -> String {
         let mine: Vec<String> = prs
             .iter()
-            .filter(|pr| pr.repo == repo.name && pr.owner == "you")
+            .filter(|pr| pr.repo == repo.name.as_str() && pr.owner == "you")
             .map(|pr| format!("  {} {} · {}\n", pr.key, pr.title, pr.word))
             .collect();
         match mine.len() {
@@ -95,7 +95,9 @@ impl<'a> Yours<'a> {
         }
         let branch = self.git.current_branch(Path::new(folder));
         let Some(pr) = prs.iter().find(|pr| {
-            pr.repo == repo.name && pr.mine && branch.as_deref() == Some(pr.branch.as_str())
+            pr.repo == repo.name.as_str()
+                && pr.mine
+                && branch.as_deref() == Some(pr.branch.as_str())
         }) else {
             return String::new();
         };

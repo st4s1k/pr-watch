@@ -3,8 +3,8 @@ use crate::outcome::Outcome;
 
 fn repo(long: &str, name: &str) -> Repo {
     Repo {
-        repo: long.into(),
-        name: name.into(),
+        repo: long.parse().unwrap(),
+        name: name.parse().unwrap(),
         host: String::new(),
         me: String::new(),
         folder: String::new(),

@@ -107,7 +107,7 @@ impl<'a> Context<'a> {
         let repos = settings
             .watched()
             .into_iter()
-            .map(|repo| repo.name)
+            .map(|repo| repo.name.to_string())
             .collect::<Vec<_>>()
             .join(", ");
         let value = |key: &str| {

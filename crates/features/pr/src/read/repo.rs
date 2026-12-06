@@ -67,7 +67,7 @@ fn hide_old_notes(
         .as_array()
         .map_or(&[][..], Vec::as_slice);
     let key = PrKey::new(
-        &repo.name,
+        repo.name.as_str(),
         PrNumber::new(node["number"].as_u64().unwrap_or(0)),
     );
     let mut refused = Vec::new();
@@ -133,11 +133,11 @@ impl<'a> Repo<'a> {
             match answer {
                 Ok(out) => Ok(out),
                 Err(Failed::TimedOut) => Err(Error::TimedOut {
-                    repo: repo.name.clone(),
+                    repo: repo.name.to_string(),
                     limit: limit_text(limit),
                 }),
                 Err(Failed::Said(why)) => Err(Error::Failed {
-                    repo: repo.name.clone(),
+                    repo: repo.name.to_string(),
                     why,
                 }),
             }
@@ -158,7 +158,7 @@ impl<'a> Repo<'a> {
             let name = format!("PRs {first}–{}", first + batch.len() - 1);
             let answer = ask(name, Ask::Batch(batch.to_vec()))?;
             let batched = Batch::read(&answer).map_err(|why| Error::NoJson {
-                repo: repo.name.clone(),
+                repo: repo.name.to_string(),
                 why,
             })?;
             for number in batch {
@@ -166,7 +166,7 @@ impl<'a> Repo<'a> {
                 let Some(pull) = got.pull(*number, node) else {
                     continue;
                 };
-                let (mut picture, who) = Node::of(&repo.name, &repo.me, &pull).picture();
+                let (mut picture, who) = Node::of(repo.name.as_str(), &repo.me, &pull).picture();
                 picture.main = batched.main().into();
                 if let Some(node) = node.filter(|_| picture.mine) {
                     picture.hide_refused = hide_old_notes(self.writes, repo, node, picture.merged);

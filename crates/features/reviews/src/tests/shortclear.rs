@@ -56,7 +56,7 @@ fn refused() -> Wrote {
 fn deleted(writes: &mut MockPrWrites, answer: fn() -> Wrote) {
     writes
         .expect_delete_comment()
-        .withf(|repo, id| repo.name == "orders" && id == "7001")
+        .withf(|repo, id| repo.name.as_str() == "orders" && id == "7001")
         .times(1)
         .returning(move |_, _| answer());
 }

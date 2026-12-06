@@ -61,7 +61,7 @@ fn a_merging_pr_is_merged_once_with_the_head_it_read() {
     writes
         .expect_merge()
         .withf(|repo, number, method, head| {
-            repo.repo == "acme/orders"
+            repo.repo.as_str() == "acme/orders"
                 && *number == prw_core::PrNumber::new(167)
                 && *method == MergeMethod::Squash
                 && head == "h167"

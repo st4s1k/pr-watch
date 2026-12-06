@@ -112,8 +112,8 @@ mod read {
 
     fn orders(me: &str) -> settings::Repo {
         settings::Repo {
-            repo: "acme/orders".into(),
-            name: "orders".into(),
+            repo: "acme/orders".parse().unwrap(),
+            name: "orders".parse().unwrap(),
             host: String::new(),
             me: me.into(),
             folder: String::new(),
@@ -141,7 +141,7 @@ mod read {
             .returning(move |_, _, _| Ok(batch.clone()));
         reads
             .expect_branch_tip()
-            .withf(|repo, branch, _| repo.repo == "acme/orders" && branch == "main")
+            .withf(|repo, branch, _| repo.repo.as_str() == "acme/orders" && branch == "main")
             .returning(|_, _, _| Ok(r#"{"sha":"mainsha1234"}"#.into()));
         reads
             .expect_compare_heads()
@@ -155,7 +155,7 @@ mod read {
         let mut reads = MockPrReads::new();
         reads
             .expect_open_numbers()
-            .withf(|repo, left| repo.repo == "acme/orders" && *left <= LIMIT)
+            .withf(|repo, left| repo.repo.as_str() == "acme/orders" && *left <= LIMIT)
             .returning(|_, _| Ok("7\n".into()));
         reads
             .expect_pr_batch()
@@ -233,7 +233,7 @@ mod read {
         let mut writes = MockPrWrites::new();
         writes
             .expect_minimize()
-            .withf(|repo, node| repo.repo == "acme/orders" && node == "C1")
+            .withf(|repo, node| repo.repo.as_str() == "acme/orders" && node == "C1")
             .times(1)
             .returning(|_, _| Wrote::Done(String::new()));
         let repo = orders("me");
@@ -279,8 +279,8 @@ mod big {
             .returning(move |_, _| Ok(listed.clone()));
         reads.expect_pr_batch().returning(|_, _, _| Ok(all(1..=12)));
         let repo = settings::Repo {
-            repo: "acme/big".into(),
-            name: "big".into(),
+            repo: "acme/big".parse().unwrap(),
+            name: "big".parse().unwrap(),
             host: String::new(),
             me: "me".into(),
             folder: String::new(),

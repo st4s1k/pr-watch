@@ -41,7 +41,7 @@ impl Answer<'_> {
         Settings::of(state_dir)
             .watched()
             .into_iter()
-            .map(|repo| repo.name)
+            .map(|repo| repo.name.to_string())
             .find(|name| name.to_lowercase() == reply)
     }
 

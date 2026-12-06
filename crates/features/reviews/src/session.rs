@@ -134,7 +134,7 @@ impl<'a> SessionWords<'a> {
                 "{key} is your own PR: its review is private"
             )));
         }
-        if Level::of(self.state_dir, &repo.name, &facts.author).level == "none" && !full {
+        if Level::of(self.state_dir, repo.name.as_str(), &facts.author).level == "none" && !full {
             return Err(refused(format!(
                 "{key} is not reviewed: only Review now reviews it"
             )));
@@ -176,7 +176,7 @@ impl<'a> SessionWords<'a> {
         let facts = self.reviewable(repo, pr, full)?;
         let since = ReviewPass::of(&key).news(ctx)?;
         let news = since.is_some();
-        let level = Level::of(self.state_dir, &repo.name, &facts.author);
+        let level = Level::of(self.state_dir, repo.name.as_str(), &facts.author);
         let existing = match Claim::held(ctx.conn, &key, ctx.now)? {
             Some(claim) if claim.session == session && claim.head == facts.head => {
                 Lock::get(ctx.conn, &key)?.filter(|lock| {
@@ -615,7 +615,7 @@ impl<'a> SessionWords<'a> {
             repo.me
         ));
         error.link = Some(format!("https://{}/{}/pull/{number}", repo.host, repo.repo));
-        error.repo = Some(repo.name.clone());
+        error.repo = Some(repo.name.to_string());
         error.pr = i64::try_from(number.get()).ok();
         error.send(state_dir);
         log::action(&format!(

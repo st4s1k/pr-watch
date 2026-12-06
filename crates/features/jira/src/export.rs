@@ -138,7 +138,7 @@ impl<'a> Export<'a> {
         let listed: Vec<String> = settings
             .watched()
             .iter()
-            .map(|repo| repo.repo.rsplit('/').next().unwrap_or("").to_string())
+            .map(|repo| repo.repo.name().to_string())
             .collect();
         let our_team = settings.setting("jira_team");
         let our_team = our_team.as_str().unwrap_or("");

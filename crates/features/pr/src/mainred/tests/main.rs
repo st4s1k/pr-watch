@@ -16,8 +16,8 @@ fn run(name: &str, conclusion: &str, completed: &str) -> Value {
 
 fn repo() -> Repo {
     Repo {
-        repo: "acme/orders".into(),
-        name: "orders".into(),
+        repo: "acme/orders".parse().unwrap(),
+        name: "orders".parse().unwrap(),
         host: String::new(),
         me: String::new(),
         folder: String::new(),
@@ -96,7 +96,7 @@ fn runs_of(runs: Vec<Value>) -> prw_core::prreads::MockPrReads {
     let mut reads = prw_core::prreads::MockPrReads::new();
     reads
         .expect_check_runs()
-        .withf(|repo, commit| repo.repo == "acme/orders" && commit == BRANCH)
+        .withf(|repo, commit| repo.repo.as_str() == "acme/orders" && commit == BRANCH)
         .returning(move |_, _| Ok(text.clone()));
     reads
 }

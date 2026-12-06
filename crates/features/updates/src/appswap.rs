@@ -6,6 +6,7 @@ use prw_core::branches::Branches;
 use prw_core::clock;
 use prw_core::here::{self, Here};
 use prw_core::programs::{Programs, SignatureFault};
+use prw_core::reposlug::RepoSlug;
 use prw_core::statedir::StateDir;
 use serde_json::json;
 use sha2::{Digest, Sha256};
@@ -59,8 +60,11 @@ pub fn download_verified(
     folder: &Path,
 ) -> Result<PathBuf, Refusal> {
     let download = |name: &str| -> Result<PathBuf, Refusal> {
+        let slug: RepoSlug = repo
+            .parse()
+            .map_err(|why| Refusal::new("download", format!("could not download {name}: {why}")))?;
         branches
-            .download(host, repo, tag, name, folder)
+            .download(host, &slug, tag, name, folder)
             .map_err(|why| Refusal::new("download", format!("could not download {name}: {why}")))?;
         let file = folder.join(name);
         file.is_file()

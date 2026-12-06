@@ -282,7 +282,7 @@ impl PrwCall<'_> {
     fn called(&self, named: &str) -> Option<String> {
         Settings::of(self.call.state_dir?)
             .repo_called(named)
-            .map(|repo| repo.name)
+            .map(|repo| repo.name.to_string())
     }
 
     fn own_repo(&self) -> Option<String> {

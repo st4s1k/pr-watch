@@ -405,7 +405,7 @@ impl Words<'_> {
         let watched: Vec<String> = Settings::of(state_dir)
             .watched()
             .into_iter()
-            .map(|repo| repo.name)
+            .map(|repo| repo.name.to_string())
             .collect();
         if !watched.iter().any(|one| one == name) {
             return Err(Error::Refused(format!(

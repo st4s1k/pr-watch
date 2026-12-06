@@ -43,8 +43,8 @@ mod read {
 
     fn orders() -> Repo {
         Repo {
-            repo: "acme/orders".into(),
-            name: "orders".into(),
+            repo: "acme/orders".parse().unwrap(),
+            name: "orders".parse().unwrap(),
             host: String::new(),
             me: String::new(),
             folder: String::new(),
@@ -55,7 +55,7 @@ mod read {
         let mut reads = MockPrReads::new();
         reads
             .expect_check_runs()
-            .withf(|repo, commit| repo.repo == "acme/orders" && commit == "main")
+            .withf(|repo, commit| repo.repo.as_str() == "acme/orders" && commit == "main")
             .returning(move |_, _| answer());
         reads
     }

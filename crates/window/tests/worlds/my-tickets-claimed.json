@@ -39,7 +39,7 @@
             "reminded": ""
           },
           "button": {
-            "label": "Give back",
+            "label": "Claim",
             "act": "unclaim",
             "primary": false,
             "title": "PR Watch plans it again."
@@ -64,7 +64,7 @@
             "reminded": ""
           },
           "button": {
-            "label": "Give back",
+            "label": "Claim",
             "act": "unclaim",
             "primary": false,
             "title": "PR Watch plans it again."
@@ -89,7 +89,7 @@
             "reminded": ""
           },
           "button": {
-            "label": "Give back",
+            "label": "Claim",
             "act": "unclaim",
             "primary": false,
             "title": "PR Watch plans it again."

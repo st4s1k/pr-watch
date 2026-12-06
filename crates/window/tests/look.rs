@@ -290,6 +290,22 @@ fn claim_row_picture() {
 }
 
 #[test]
+fn claim_ask_picture() {
+    tickets_shot(CLAIMED_WORLD, "claim-ask.png", |app| {
+        app.state.asking = Some(prw_window::ask::Ask::new(
+            "Claim API-221 for PR Watch?",
+            "ORD-034-orders has it and is idle since 01:22.\nPR Watch looks after #206 and #207 again, and may rebase and push them. The session keeps running and is told.",
+            "Claim",
+            prw_window::prw::CardAction::Ticket {
+                key: "API-221".into(),
+                version: "1.0".into(),
+                press: prw_window::prw::TicketPress::Unclaim,
+            },
+        ));
+    });
+}
+
+#[test]
 fn ticket_start_picture() {
     tickets_shot(ACTIONS_WORLD, "ticket-start.png", |app| {
         let title = "Audit log for limit changes";

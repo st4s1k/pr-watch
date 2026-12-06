@@ -58,6 +58,9 @@ impl<'a> Owner<'a> {
     }
 
     fn found(&self, conn: &Connection, state_dir: &StateDir) -> Option<Listed> {
+        if autofix::FixOwner::took_ticket(conn, self.ticket) {
+            return None;
+        }
         let repo = PrKey::repo_of(self.key).unwrap_or(self.key);
         let keys: Vec<String> = [
             Some(self.ticket.to_string()),

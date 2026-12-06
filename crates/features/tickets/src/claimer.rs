@@ -36,6 +36,27 @@ impl<'a> Claimer<'a> {
         }
     }
 
+    pub fn running_session(&self) -> Option<&'a Listed> {
+        if !matches!(self.claim.holder, Holder::Session(_)) {
+            return None;
+        }
+        let name = self.name();
+        if name == Owner::UNNAMED {
+            return None;
+        }
+        self.running
+            .iter()
+            .find(|one| Owner::called(one) == name)
+            .or_else(|| {
+                let claude = self
+                    .records
+                    .iter()
+                    .find(|one| one.id == name && one.state != "ended" && !one.claude.is_empty())
+                    .map(|one| one.claude.as_str())?;
+                self.running.iter().find(|one| one.session == claude)
+            })
+    }
+
     pub fn live(&self) -> Option<Live> {
         if !matches!(self.claim.holder, Holder::Session(_)) {
             return None;
@@ -44,7 +65,7 @@ impl<'a> Claimer<'a> {
         if name == Owner::UNNAMED {
             return None;
         }
-        if let Some(one) = self.running.iter().find(|one| Owner::called(one) == name) {
+        if let Some(one) = self.running_session() {
             return Some(Live {
                 working: one.busy,
                 since: one.updated,
@@ -75,7 +96,7 @@ impl<'a> Claimer<'a> {
         let held = claims.holder(key)?;
         let claim = claims.kept(&held)?;
         let records = Record::all(conn).ok()?;
-        let running = Listed::yours(&records);
+        let running = Listed::with_mine(&records);
         Some(
             Claimer {
                 key: &held,

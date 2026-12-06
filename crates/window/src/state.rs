@@ -3,6 +3,7 @@ use crate::addrepo::AddRepo;
 use crate::ask::Ask;
 use crate::busyask::BusyAsk;
 use crate::chattabs::ChatTabs;
+use crate::claimask::{ClaimAskState, ClaimTarget};
 use crate::did::{DidPanel, DidView};
 use crate::drawlag::DrawLag;
 use crate::errors::ErrorsState;
@@ -53,6 +54,8 @@ pub struct State {
     pub rebase_wanted: Option<Vec<String>>,
     pub repo_switch: Option<CardAction>,
     pub rebase: RebaseState,
+    pub claim_wanted: Option<ClaimTarget>,
+    pub claim: ClaimAskState,
     pub wait_form: Option<WaitForm>,
     pub starting: Option<StartAsk>,
     pub busy: Option<BusyAsk>,
@@ -101,6 +104,8 @@ impl State {
             rebase_wanted: None,
             repo_switch: None,
             rebase: RebaseState::default(),
+            claim_wanted: None,
+            claim: ClaimAskState::default(),
             wait_form: None,
             starting: None,
             busy: None,

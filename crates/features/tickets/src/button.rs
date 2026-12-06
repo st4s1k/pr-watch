@@ -51,13 +51,13 @@ impl Button<'_> {
             || Ended { state_dir }.of(conn, key).is_some()
     }
 
-    fn give_back(found: &Yours) -> Value {
+    fn claim(found: &Yours) -> Value {
         let hover = match found {
             Yours::Open(_) => "PR Watch rebases and watches its PR again. No plan starts.",
             Yours::Nothing => "PR Watch plans it again.",
             Yours::Ended => return Value::Null,
         };
-        json!({"label": "Give back", "act": "unclaim", "primary": false, "title": hover})
+        json!({"label": "Claim", "act": "unclaim", "primary": false, "title": hover})
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -75,8 +75,12 @@ impl Button<'_> {
         if row["mine"] != true || read::done(row) {
             return Value::Null;
         }
-        if claimed::Claims(conn).kept(key).is_some() && Claims::own_task(conn, key).is_none() {
-            return Self::give_back(&Yours::of(conn, key, prs));
+        if claimed::Claims(conn).kept(key).is_some() {
+            return if Claims::own_task(conn, key).is_none() {
+                Self::claim(&Yours::of(conn, key, prs))
+            } else {
+                Value::Null
+            };
         }
         if head {
             return Value::Null;

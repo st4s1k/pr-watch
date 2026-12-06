@@ -13,6 +13,7 @@ use prw_ui::widgets;
 pub enum Weight {
     Main,
     Word,
+    Danger,
     Chat { words: bool, unread: bool },
 }
 
@@ -30,6 +31,7 @@ pub enum Does {
     Show(Show),
     Send(CardAction),
     AskStart,
+    AskClaim,
     Open(String),
     Watch(Watch),
 }
@@ -39,6 +41,7 @@ enum Act<'a> {
     Chat,
     Send(TicketPress),
     AskStart,
+    AskClaim,
     Open(&'a str),
     Watch(&'a Watch),
 }
@@ -62,6 +65,7 @@ impl RowAction<'_> {
         let response = match self.weight {
             Weight::Main => widgets::main_button(ui, self.label),
             Weight::Word => widgets::link(ui, self.label, false),
+            Weight::Danger => widgets::stop_link(ui, self.label),
             Weight::Chat { words, unread } => ChatButton {
                 about: self.key,
                 words,
@@ -84,6 +88,7 @@ impl RowAction<'_> {
         let press = match &self.act {
             Act::Send(press) => press.clone(),
             Act::AskStart => TicketPress::Start { full: None },
+            Act::AskClaim => TicketPress::Unclaim,
             Act::Chat | Act::Open(_) | Act::Watch(_) => return None,
         };
         Some(InPlace::at(pending, press.control(), self.key.to_string()))
@@ -94,6 +99,7 @@ impl RowAction<'_> {
             Act::Chat => Does::Show(Show::Chat(ChatUse::ticket(self.key))),
             Act::Send(press) => self.sent(press.clone()),
             Act::AskStart => Does::AskStart,
+            Act::AskClaim => Does::AskClaim,
             Act::Open(url) => Does::Open(url.to_string()),
             Act::Watch(session) => Does::Watch((*session).clone()),
         }
@@ -222,9 +228,7 @@ const ACTS: [(&str, Weight, Doing); 5] = [
             Act::Send(TicketPress::Start { full: None })
         })
     }),
-    ("unclaim", Weight::Word, |_| {
-        Some(Act::Send(TicketPress::Unclaim))
-    }),
+    ("unclaim", Weight::Danger, |_| Some(Act::AskClaim)),
     ("mine", Weight::Word, |_| Some(Act::Send(TicketPress::Mine))),
     ("term", Weight::Word, |button| {
         button.session.as_ref().map(Act::Watch)

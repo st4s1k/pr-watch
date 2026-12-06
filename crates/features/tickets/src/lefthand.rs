@@ -45,7 +45,7 @@ impl LeftByHand<'_> {
         let kept = keep::Keep::on(conn).note_get(KIND, key).ok().flatten();
         if kept.is_some() {
             let _ = keep::Keep::on(conn).note_del(KIND, key);
-            let _ = claims.unclaim(reg, conn, key, now);
+            let _ = claims.release(reg, conn, key, now);
         }
     }
 

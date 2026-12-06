@@ -16,6 +16,7 @@ use prw_window::addrepo::SeenRepo;
 use prw_window::appearance::Appearance;
 use prw_window::appstart::AppStart;
 use prw_window::banner::Banner;
+use prw_window::claimask::ClaimQuestion;
 use prw_window::errors::{Acknowledge, ErrorsAnswer, Reveal};
 use prw_window::expand::Comments;
 use prw_window::fields::Fields;
@@ -741,6 +742,18 @@ impl Prw for Served {
             match prw_serve::Serve::of(state_dir).post("/api/action", &body) {
                 Ok((200, raw)) if Self::accepted(200, &raw).is_some() => RebaseFacts::parse(&raw)
                     .map_err(|err| format!("could not read the Rebase answer: {err}")),
+                Ok((status, raw)) => Err(Self::why(status, &raw)),
+                Err(failure) => Err(failure.line),
+            }
+        })
+    }
+
+    fn claim_ask(&self, key: String) -> Receiver<Result<ClaimQuestion, String>> {
+        self.on_thread(move |state_dir| {
+            let body = json!({"key": key, "ask": true}).to_string();
+            match prw_serve::Serve::of(state_dir).post("/api/tickets/unclaim", &body) {
+                Ok((200, raw)) if Self::accepted(200, &raw).is_some() => ClaimQuestion::parse(&raw)
+                    .map_err(|err| format!("could not read the Claim answer: {err}")),
                 Ok((status, raw)) => Err(Self::why(status, &raw)),
                 Err(failure) => Err(failure.line),
             }

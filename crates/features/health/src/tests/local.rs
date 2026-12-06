@@ -91,7 +91,7 @@ fn background_problem_names_antigravity_and_its_sign_in_hint() {
         problem.text,
         "Antigravity cannot be used: agy is not logged in"
     );
-    assert_eq!(problem.fix, Some("Run agy in a terminal and sign in."));
+    assert_eq!(problem.fix.as_deref(), Some("Run agy in a terminal."));
 }
 
 #[test]

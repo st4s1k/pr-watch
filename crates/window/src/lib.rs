@@ -160,6 +160,7 @@ pub mod settings;
 pub mod shell;
 pub mod shutdownask;
 pub mod sidebar;
+pub mod signinbox;
 pub mod slot;
 pub mod slotpanels;
 pub mod slotstate;

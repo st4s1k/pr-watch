@@ -467,10 +467,7 @@ fn check_part_passes_when_both_clis_installed_and_only_one_logged_in() {
         text.contains("Run claude auth login in a terminal."),
         "{text}"
     );
-    assert!(
-        text.contains("Run agy in a terminal and sign in."),
-        "{text}"
-    );
+    assert!(text.contains("Run agy in a terminal."), "{text}");
     let _ = fs::remove_dir_all(&top);
 }
 

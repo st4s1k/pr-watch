@@ -11,6 +11,7 @@ use super::guardverdict::GuardVerdict;
 use super::headless::Headless;
 use super::launch::Launch;
 use super::logentry::LogEntry;
+use super::loginstatus::LoginStatus;
 use super::modeldefault::ModelDefault;
 use super::models::Models;
 use super::providererror::ProviderError;
@@ -23,9 +24,12 @@ pub trait Provider: Sync {
     fn id(&self) -> Cli;
     fn word(&self) -> &'static str;
     fn name(&self) -> &'static str;
-    fn sign_in_hint(&self) -> &'static str;
+    fn sign_in_command(&self) -> &'static [&'static str];
+    fn login_status(&self, state: &StateDir) -> LoginStatus;
     fn program(&self) -> Result<PathBuf, EnvError>;
-    fn signed_in(&self, state: &StateDir) -> Option<String>;
+    fn signed_in(&self, state: &StateDir) -> Option<String> {
+        self.login_status(state).problem()
+    }
     fn is_logged_out_error(&self, why: &str) -> bool;
     fn needs_network_probe(&self) -> bool;
     fn trust(&self, folder: &Path) -> Result<(), EnvError>;

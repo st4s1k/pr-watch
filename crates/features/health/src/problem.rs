@@ -9,7 +9,7 @@ pub struct Problem {
     pub text: String,
     pub since: Option<i64>,
     pub detail: String,
-    pub fix: Option<&'static str>,
+    pub fix: Option<String>,
 }
 
 impl Problem {
@@ -24,9 +24,9 @@ impl Problem {
     }
 
     #[must_use]
-    pub fn with_fix(self, fix: &'static str) -> Problem {
+    pub fn with_fix(self, fix: impl Into<String>) -> Problem {
         Problem {
-            fix: Some(fix),
+            fix: Some(fix.into()),
             ..self
         }
     }

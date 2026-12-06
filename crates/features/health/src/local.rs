@@ -197,7 +197,7 @@ impl Local<'_> {
         };
         let problem = Problem::new(id, format!("{} cannot be used: {why}", cli.name()));
         if claudenet::is_logged_out(why) {
-            problem.with_fix(cli.sign_in_hint())
+            problem.with_fix(format!("Run {} in a terminal.", cli.sign_in_command_text()))
         } else {
             problem.with_fix(OTHER_FIX)
         }

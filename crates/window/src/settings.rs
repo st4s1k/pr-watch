@@ -6,6 +6,7 @@ use crate::folds::Folds;
 use crate::jirasettings::{JiraSection, JiraState};
 use crate::keysettings::{KeysSection, KeysState};
 use crate::prw::Prw;
+use crate::signinbox::SignInBox;
 use crate::tools::{ToolAsk, Tools};
 use crate::undodialog::UndoDialog;
 use crate::uninstalldialog::UninstallDialog;
@@ -150,7 +151,7 @@ impl Section {
                 "The repos you watch, the rules for how their PRs are reviewed, your groups, and the repos reviews read for decisions and contracts."
             }
             Section::Claude => {
-                "The skills Claude works with, what a session you open yourself gets, and your instructions for PR Watch's sessions on your tickets."
+                "The AI CLIs PR Watch's sessions run on, their sign-ins, and the skills and instructions they work with."
             }
             Section::Phone => "Your PRs and their buttons on your phone, on the same Wi-Fi.",
             Section::Updates => "How new releases of PR Watch come in.",
@@ -168,7 +169,13 @@ pub enum SettingsAsk {
         key: String,
         value: String,
     },
-    SignIn,
+    SignIn(String),
+    SendSignInCode {
+        target: String,
+        code: String,
+    },
+    SendSignInEnter(String),
+    CancelSignIn(String),
     CheckAccess,
     TestJira {
         site: String,
@@ -189,7 +196,7 @@ pub enum SettingsAsk {
 
 #[derive(Default)]
 struct AfterSave {
-    sign_in: bool,
+    sign_in: Option<String>,
     check: bool,
 }
 
@@ -218,9 +225,12 @@ pub struct SettingsState {
     reread: bool,
     reading: Option<Receiver<Result<Accounts, String>>>,
     saving: Vec<(String, Receiver<Result<String, String>>)>,
-    signing_in: Option<Receiver<Result<String, String>>>,
+    pub(crate) sign_in_starting: BTreeMap<String, Receiver<Result<String, String>>>,
+    pub(crate) sign_in_sending: BTreeMap<String, Receiver<Result<String, String>>>,
+    pub(crate) sign_in_cancelling: BTreeMap<String, Receiver<Result<String, String>>>,
     after_save: AfterSave,
-    sign_in_failed: Option<String>,
+    pub(crate) sign_in_failed: BTreeMap<String, String>,
+    pub(crate) sign_in_codes: BTreeMap<String, String>,
     checking_access: Option<Receiver<Result<Access, String>>>,
     access_failed: Option<String>,
 }
@@ -245,16 +255,45 @@ impl SettingsState {
                 self.drafts.insert(key.clone(), value.clone());
                 self.saving.push((key.clone(), prw.set_setting(key, value)));
             }
-            SettingsAsk::SignIn => {
-                if self.signing_in.is_some() || self.after_save.sign_in {
+            SettingsAsk::SignIn(target) => {
+                if self.sign_in_starting.contains_key(&target)
+                    || self.after_save.sign_in.as_ref() == Some(&target)
+                {
                     return;
                 }
-                self.sign_in_failed = None;
+                self.sign_in_failed.remove(&target);
+                self.sign_in_codes.remove(&target);
                 if !self.saving.is_empty() {
-                    self.after_save.sign_in = true;
+                    self.after_save.sign_in = Some(target);
                     return;
                 }
-                self.signing_in = Some(prw.sign_in());
+                self.sign_in_starting
+                    .insert(target.clone(), prw.sign_in_target(target));
+            }
+            SettingsAsk::SendSignInCode { target, code } => {
+                if self.sign_in_sending.contains_key(&target) {
+                    return;
+                }
+                self.sign_in_failed.remove(&target);
+                self.sign_in_sending
+                    .insert(target.clone(), prw.send_sign_in_code(target, code));
+            }
+            SettingsAsk::SendSignInEnter(target) => {
+                if self.sign_in_sending.contains_key(&target) {
+                    return;
+                }
+                self.sign_in_failed.remove(&target);
+                self.sign_in_sending
+                    .insert(target.clone(), prw.send_sign_in_enter(target));
+            }
+            SettingsAsk::CancelSignIn(target) => {
+                if self.sign_in_cancelling.contains_key(&target) {
+                    return;
+                }
+                self.sign_in_failed.remove(&target);
+                self.sign_in_codes.remove(&target);
+                self.sign_in_cancelling
+                    .insert(target.clone(), prw.cancel_sign_in(target));
             }
             SettingsAsk::CheckAccess => {
                 if self.checking_access.is_some() || self.after_save.check {
@@ -318,14 +357,14 @@ impl SettingsState {
                         self.drafts.remove(&key);
                     }
                     self.refusals.insert(key, why);
-                    self.after_save.sign_in = false;
+                    self.after_save.sign_in = None;
                     self.after_save.check = false;
                 }
                 Err(TryRecvError::Empty) => saving.push((key, rx)),
                 Err(TryRecvError::Disconnected) => {
                     self.refusals
                         .insert(key, "Saving ended without an answer".into());
-                    self.after_save.sign_in = false;
+                    self.after_save.sign_in = None;
                     self.after_save.check = false;
                 }
             }
@@ -333,9 +372,12 @@ impl SettingsState {
         self.saving = saving;
 
         if self.saving.is_empty() {
-            if std::mem::take(&mut self.after_save.sign_in) && self.signing_in.is_none() {
-                self.sign_in_failed = None;
-                self.signing_in = Some(prw.sign_in());
+            if let Some(target) = self.after_save.sign_in.take() {
+                if !self.sign_in_starting.contains_key(&target) {
+                    self.sign_in_failed.remove(&target);
+                    self.sign_in_starting
+                        .insert(target.clone(), prw.sign_in_target(target));
+                }
             }
             if std::mem::take(&mut self.after_save.check) && self.checking_access.is_none() {
                 self.access_failed = None;
@@ -343,22 +385,29 @@ impl SettingsState {
             }
         }
 
-        if let Some(rx) = &self.signing_in {
-            match rx.try_recv() {
-                Ok(Ok(_)) => {
-                    self.signing_in = None;
-                    reread = true;
-                }
-                Ok(Err(why)) => {
-                    self.sign_in_failed = Some(why);
-                    self.signing_in = None;
-                }
-                Err(TryRecvError::Empty) => {}
-                Err(TryRecvError::Disconnected) => {
-                    self.sign_in_failed = Some("Sign-in ended without an answer".into());
-                    self.signing_in = None;
-                }
-            }
+        if Self::poll_sign_in_map(
+            &mut self.sign_in_starting,
+            &mut self.sign_in_failed,
+            None,
+            "Sign-in ended without an answer",
+        ) {
+            reread = true;
+        }
+        if Self::poll_sign_in_map(
+            &mut self.sign_in_sending,
+            &mut self.sign_in_failed,
+            Some(&mut self.sign_in_codes),
+            "Sending code ended without an answer",
+        ) {
+            reread = true;
+        }
+        if Self::poll_sign_in_map(
+            &mut self.sign_in_cancelling,
+            &mut self.sign_in_failed,
+            None,
+            "Cancelling sign-in ended without an answer",
+        ) {
+            reread = true;
         }
 
         if let Some(rx) = &self.checking_access {
@@ -437,10 +486,77 @@ impl SettingsState {
     }
 
     pub fn sign_in_running(&self) -> bool {
-        self.accounts
-            .as_ref()
-            .and_then(|a| a.github.sign_in.as_ref())
-            .is_some_and(|s| !s.done)
+        let any_pending = !self.sign_in_starting.is_empty()
+            || !self.sign_in_sending.is_empty()
+            || !self.sign_in_cancelling.is_empty()
+            || self.after_save.sign_in.is_some();
+        let any_active = self.accounts.as_ref().is_some_and(|a| {
+            a.github.sign_in.as_ref().is_some_and(|s| s.running())
+                || a.provider
+                    .claude
+                    .sign_in
+                    .as_ref()
+                    .is_some_and(|s| s.running())
+                || a.provider
+                    .agy
+                    .as_ref()
+                    .and_then(|agy| agy.sign_in.as_ref())
+                    .is_some_and(|s| s.running())
+        });
+        any_pending || any_active
+    }
+
+    pub(crate) fn row_signing_in(
+        &self,
+        target: &str,
+        sign_in: Option<&crate::accounts::SignIn>,
+    ) -> bool {
+        self.sign_in_starting.contains_key(target)
+            || self.after_save.sign_in.as_deref() == Some(target)
+            || sign_in.is_some_and(|s| s.running())
+    }
+
+    pub(crate) fn row_failure(
+        &self,
+        target: &str,
+        sign_in: Option<&crate::accounts::SignIn>,
+    ) -> Option<String> {
+        self.sign_in_failed.get(target).cloned().or_else(|| {
+            sign_in
+                .filter(|s| s.failed())
+                .map(crate::accounts::SignIn::failure_line)
+        })
+    }
+
+    fn poll_sign_in_map(
+        pending: &mut BTreeMap<String, Receiver<Result<String, String>>>,
+        failed: &mut BTreeMap<String, String>,
+        mut clear_codes: Option<&mut BTreeMap<String, String>>,
+        disconnected: &str,
+    ) -> bool {
+        let mut reread = false;
+        let mut kept = BTreeMap::new();
+        for (target, rx) in std::mem::take(pending) {
+            match rx.try_recv() {
+                Ok(Ok(_)) => {
+                    if let Some(codes) = clear_codes.as_deref_mut() {
+                        codes.remove(&target);
+                    }
+                    reread = true;
+                }
+                Ok(Err(why)) => {
+                    failed.insert(target, why);
+                }
+                Err(TryRecvError::Empty) => {
+                    kept.insert(target, rx);
+                }
+                Err(TryRecvError::Disconnected) => {
+                    failed.insert(target, disconnected.into());
+                }
+            }
+        }
+        *pending = kept;
+        reread
     }
 
     pub fn next_sign_in_wait(&self, now: f64) -> Option<f64> {
@@ -818,6 +934,8 @@ impl Settings<'_> {
             return;
         };
 
+        let target = format!("gh:{}", gh.effective_host());
+        let failure = self.state.row_failure(&target, gh.sign_in.as_ref());
         if !gh.answered {
             ui.horizontal_wrapped(|ui| {
                 controls::dot(ui, t.muted, true);
@@ -832,9 +950,7 @@ impl Settings<'_> {
                 );
             });
         } else {
-            let signing_in = self.state.signing_in.is_some()
-                || self.state.after_save.sign_in
-                || gh.sign_in.as_ref().is_some_and(|s| !s.done);
+            let signing_in = self.state.row_signing_in(&target, gh.sign_in.as_ref());
             let why = if gh.why.is_empty() {
                 "Not signed in"
             } else {
@@ -843,49 +959,21 @@ impl Settings<'_> {
             ui.horizontal_wrapped(|ui| {
                 controls::dot(ui, t.red, true);
                 ui.label(RichText::new(why).color(t.text));
-                let btn = ui.add_enabled(
-                    !signing_in,
-                    controls::button_face(
-                        Icon::External.image(theme::ICON),
-                        "Sign in",
-                        Kind::Plain,
-                        t,
-                    ),
-                );
-                if btn.clicked() {
-                    asks.push(SettingsAsk::SignIn);
-                }
+                SignInBox::show_button(ui, &target, signing_in, failure.is_some(), asks);
             });
         }
 
-        if let Some(sign_in) = &gh.sign_in {
-            if !sign_in.done {
-                ui.add_space(theme::ROW_GAP);
-                ui.horizontal_wrapped(|ui| {
-                    ui.label(RichText::new("Open").color(t.text));
-                    controls::web_link(ui, &sign_in.link, &sign_in.link);
-                    if !sign_in.code.is_empty() {
-                        ui.label(RichText::new("and enter").color(t.text));
-                        ui.add(
-                            egui::Label::new(
-                                RichText::new(sign_in.code.as_str())
-                                    .font(theme::semibold(theme::BODY))
-                                    .color(t.text),
-                            )
-                            .selectable(true),
-                        );
-                    }
-                });
-            } else if !sign_in.ok {
-                for line in &sign_in.said {
-                    ui.add_space(theme::ROW_GAP);
-                    ui.label(RichText::new(line.as_str()).color(t.red));
-                }
+        if let Some(sign_in) = gh.sign_in.as_ref().filter(|s| s.running()) {
+            SignInBox {
+                target: &target,
+                name: "GitHub",
+                sign_in,
+                settings: self.state,
             }
-        }
-        if let Some(why) = &self.state.sign_in_failed {
+            .ui(ui, asks);
+        } else if let Some(why) = failure {
             ui.add_space(theme::ROW_GAP);
-            ui.label(RichText::new(why.as_str()).color(t.red));
+            ui.label(RichText::new(why).color(t.red));
         }
 
         ui.add_space(theme::KIT_SECTION_GAP);

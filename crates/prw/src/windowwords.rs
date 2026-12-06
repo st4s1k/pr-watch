@@ -582,6 +582,28 @@ impl Prw for Served {
         self.post("/api/settings/github/sign-in", json!({}))
     }
 
+    fn sign_in_target(&self, target: String) -> Receiver<Result<String, String>> {
+        self.post("/api/settings/sign-in", json!({"target": target}))
+    }
+
+    fn send_sign_in_code(&self, target: String, code: String) -> Receiver<Result<String, String>> {
+        self.post(
+            "/api/settings/sign-in/code",
+            json!({"target": target, "code": code}),
+        )
+    }
+
+    fn send_sign_in_enter(&self, target: String) -> Receiver<Result<String, String>> {
+        self.post(
+            "/api/settings/sign-in/code",
+            json!({"target": target, "enter": true}),
+        )
+    }
+
+    fn cancel_sign_in(&self, target: String) -> Receiver<Result<String, String>> {
+        self.post("/api/settings/sign-in/cancel", json!({"target": target}))
+    }
+
     fn check_access(&self) -> Receiver<Result<Access, String>> {
         self.on_thread(|state_dir| {
             match prw_serve::Serve::of(state_dir).post("/api/settings/github/access", "{}") {

@@ -105,6 +105,35 @@ impl SettingsScenes {
             ])
             .pressing(Target::label("Review"))
             .sends("POST /api/settings/set sessions.provider_rules"),
+            Scene::of(
+                "Settings › Sign in, Claude Code",
+                Pane::Settings,
+                Worlds::claude_signed_out,
+            )
+            .after(&[Target::label("AI provider")])
+            .pressing(Target::label("Sign in"))
+            .sends("POST /api/settings/sign-in"),
+            Scene::of(
+                "Settings › Send code",
+                Pane::Settings,
+                Worlds::claude_signing_in,
+            )
+            .after(&[Target::label("AI provider")])
+            .typing("Paste the code", "abc-123")
+            .sends("POST /api/settings/sign-in/code"),
+            Scene::of(
+                "Settings › Cancel",
+                Pane::Settings,
+                Worlds::claude_signing_in,
+            )
+            .after(&[Target::label("AI provider")])
+            .sends("POST /api/settings/sign-in/cancel"),
+            Scene::of(
+                "Settings › Copy code",
+                Pane::Settings,
+                Worlds::github_device_code,
+            )
+            .shows("Copied"),
             Scene::of("Settings › Checking", Pane::Settings, Worlds::prs).shows("Check PRs every"),
             Scene::of("Settings › Uninstall", Pane::Settings, Worlds::prs)
                 .pressing(Target::label("Uninstall PR Watch"))

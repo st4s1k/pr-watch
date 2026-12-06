@@ -339,3 +339,101 @@ fn default_for_returns_valid_model_and_effort_for_every_row() {
         }
     }
 }
+
+#[test]
+fn claude_parse_account_label_formats_email_and_plan() {
+    assert_eq!(
+        super::claude::Claude::parse_account_label(
+            r#"{"loggedIn":true,"email":"lena@acme.test","subscriptionType":"pro"}"#
+        ),
+        Some("lena@acme.test · Pro plan".to_string())
+    );
+    assert_eq!(
+        super::claude::Claude::parse_account_label(
+            r#"{"loggedIn":true,"email":"lena@acme.test","subscriptionType":"Max plan"}"#
+        ),
+        Some("lena@acme.test · Max plan".to_string())
+    );
+    assert_eq!(
+        super::claude::Claude::parse_account_label(
+            r#"{"loggedIn":false,"email":"lena@acme.test"}"#
+        ),
+        None
+    );
+    assert_eq!(
+        super::claude::Claude::parse_account_label(r#"{"loggedIn":true}"#),
+        Some("Signed in".to_string())
+    );
+}
+
+#[test]
+fn claude_login_status_caches_account_label_without_respawning() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = std::env::temp_dir().join(format!("prw-claudenet-cache-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let bin = dir.join("bin");
+    let state_path = dir.join("state");
+    let count_file = dir.join("count");
+    std::fs::create_dir_all(&bin).unwrap();
+    std::fs::create_dir_all(&state_path).unwrap();
+    let fake_claude = bin.join("claude");
+    std::fs::write(
+        &fake_claude,
+        format!(
+            "#!/bin/sh\necho x >> '{}'\necho '{{\"loggedIn\":true,\"email\":\"lena@acme.test\",\"subscriptionType\":\"pro\"}}'\n",
+            count_file.display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&fake_claude, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    let prev_path = std::env::var_os("PATH");
+    let prev_places = std::env::var_os("PRW_PLACES");
+    std::env::set_var("PATH", &bin);
+    std::env::set_var("PRW_PLACES", &bin);
+    crate::claudenet::ClaudeNet::clear_cache();
+
+    let state = StateDir::new(&state_path);
+    std::fs::write(state.config(), "{}").unwrap();
+    let net = crate::claudenet::ClaudeNet::new(&state);
+    let first = net.login_status_for(Cli::Claude);
+    let second = net.login_status_for(Cli::Claude);
+    let runs_before_clear = std::fs::read_to_string(&count_file)
+        .unwrap()
+        .lines()
+        .count();
+
+    crate::claudenet::ClaudeNet::clear_cache();
+    let third = net.login_status_for(Cli::Claude);
+    let runs_after_clear = std::fs::read_to_string(&count_file)
+        .unwrap()
+        .lines()
+        .count();
+
+    match prev_path {
+        Some(v) => std::env::set_var("PATH", v),
+        None => std::env::remove_var("PATH"),
+    }
+    match prev_places {
+        Some(v) => std::env::set_var("PRW_PLACES", v),
+        None => std::env::remove_var("PRW_PLACES"),
+    }
+    crate::claudenet::ClaudeNet::clear_cache();
+    let _ = std::fs::remove_dir_all(&dir);
+
+    assert_eq!(
+        first,
+        super::loginstatus::LoginStatus::SignedIn("lena@acme.test · Pro plan".to_string())
+    );
+    assert_eq!(
+        second,
+        super::loginstatus::LoginStatus::SignedIn("lena@acme.test · Pro plan".to_string())
+    );
+    assert_eq!(
+        third,
+        super::loginstatus::LoginStatus::SignedIn("lena@acme.test · Pro plan".to_string())
+    );
+    assert_eq!(runs_before_clear, 1);
+    assert_eq!(runs_after_clear, 2);
+}

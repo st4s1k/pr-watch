@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -13,7 +14,7 @@ use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
 use prw_core::table::Registry;
 use prw_core::wire::{usage, Args, Reply};
-use prw_firstrun::login::DeviceLogin;
+use prw_firstrun::login::CliLogin;
 use prw_loop::Watcher;
 use prw_pr::check::Check;
 use serde_json::{json, Value};
@@ -43,7 +44,7 @@ pub struct Shared {
     pub last: LastStatus,
     pub quit: watch::Sender<bool>,
     pub app: Arc<crate::appwatch::AppWatch>,
-    pub sign_in: Mutex<Option<DeviceLogin>>,
+    pub sign_in: Mutex<BTreeMap<String, CliLogin>>,
 }
 
 #[derive(Clone)]
@@ -98,7 +99,7 @@ impl App {
             last: LastStatus::default(),
             quit,
             app,
-            sign_in: Mutex::new(None),
+            sign_in: Mutex::new(BTreeMap::new()),
         });
         let local = App {
             shared: Arc::clone(&shared),

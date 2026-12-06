@@ -29,7 +29,7 @@ impl Restart {
         sessions: &dyn Sessions,
         programs: &dyn Programs,
         jira: Option<&dyn TicketBoard>,
-        id: &str,
+        id: &prw_core::SessionId,
         text: &str,
     ) -> Result<(), Error> {
         match self {
@@ -42,7 +42,12 @@ impl Restart {
                     .map_err(Error::from)
             }
             Restart::Detached => programs
-                .prw(&["sessions".into(), "restart".into(), id.into(), text.into()])
+                .prw(&[
+                    "sessions".into(),
+                    "restart".into(),
+                    id.to_string(),
+                    text.into(),
+                ])
                 .map(|_| ())
                 .map_err(|why| Error::Refused(format!("the move cannot start: {why}"))),
         }
@@ -95,13 +100,17 @@ impl RepoMove<'_> {
         Ok(line)
     }
 
-    fn renamed(conn: &mut Connection, session: &Record, repo: &str) -> Result<String, Error> {
+    fn renamed(
+        conn: &mut Connection,
+        session: &Record,
+        repo: &str,
+    ) -> Result<prw_core::SessionId, Error> {
         let pr = session
             .pr
             .parse::<prw_core::prkey::PrKey>()
             .map_or(String::new(), |pr| pr.number().to_string());
         let key = session.key.to_string();
-        let id = Job {
+        let id: prw_core::SessionId = Job {
             kind: session.kind,
             repo,
             pr: &pr,
@@ -111,7 +120,9 @@ impl RepoMove<'_> {
             short: false,
             pass: Pass::Full,
         }
-        .name();
+        .name()
+        .parse()
+        .map_err(|why| Error::Refused(format!("{why}")))?;
         Record::rename(conn, &session.id, &id)?;
         Ok(id)
     }

@@ -21,7 +21,10 @@ impl Report {
         text: &str,
         waits: Option<(&str, &str)>,
     ) -> Result<String, Failure> {
-        Record::get(ctx.conn, id)
+        let session_id: prw_core::SessionId = id
+            .parse()
+            .map_err(|_| refused(format!("{id} is no session of PR Watch")))?;
+        Record::get(ctx.conn, &session_id)
             .map_err(refused)?
             .ok_or_else(|| refused(format!("{id} is no session of PR Watch")))?;
         let (waits, on) = waits.unwrap_or_default();
@@ -31,7 +34,7 @@ impl Report {
             on: on.into(),
             at: if text.is_empty() { 0 } else { ctx.now },
         };
-        Record::set_line(ctx.conn, id, &line).map_err(refused)?;
+        Record::set_line(ctx.conn, &session_id, &line).map_err(refused)?;
         Ok(match (text.is_empty(), waits.is_empty()) {
             (true, _) => format!("{id}: line cleared\n"),
             (false, true) => format!("{id}: {}\n", line.doing),

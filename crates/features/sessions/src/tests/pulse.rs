@@ -40,12 +40,15 @@ fn working(w: &mut World, id: &str, kind: Kind) -> Record {
     on(w, (id, kind), ("acme-orders#171", ""))
 }
 
+fn sid(id: &str) -> prw_core::SessionId {
+    id.parse().unwrap()
+}
+
 fn on(w: &mut World, (id, kind): (&str, Kind), (pr, key): (&str, &str)) -> Record {
     if kind == Kind::Fix {
         finding(w, pr, "f1", &[ItemEvent::Found]);
     }
     let wanted = Record {
-        id: id.into(),
         kind,
         pr: pr.into(),
         key: crate::sessionkey::SessionKey::parse(key),
@@ -53,7 +56,7 @@ fn on(w: &mut World, (id, kind): (&str, Kind), (pr, key): (&str, &str)) -> Recor
         since: T0 - 3600,
         began: T0 - 3600,
         state: "starting".into(),
-        ..Record::default()
+        ..Record::new(sid(id))
     };
     Record::claim(&mut w.conn, &wanted, false).unwrap();
     let tool = Change {
@@ -62,8 +65,8 @@ fn on(w: &mut World, (id, kind): (&str, Kind), (pr, key): (&str, &str)) -> Recor
         tool: Some("Bash"),
         ..Change::default()
     };
-    Record::change(&mut w.conn, id, &tool, T0).unwrap();
-    Record::get(&w.conn, id).unwrap().unwrap()
+    Record::change(&mut w.conn, &sid(id), &tool, T0).unwrap();
+    Record::get(&w.conn, &sid(id)).unwrap().unwrap()
 }
 
 fn finding(w: &mut World, pr: &str, id: &str, events: &[ItemEvent]) {
@@ -203,7 +206,7 @@ fn a_sleep_over_the_gap_counts_as_nothing() {
 fn a_closed_idle_session_is_not_watched() {
     let mut w = world("closed");
     working(&mut w, "fix-1", Kind::Fix);
-    Record::set_state(&mut w.conn, "fix-1", Session::Ended).unwrap();
+    Record::set_state(&mut w.conn, &sid("fix-1"), Session::Ended).unwrap();
     assert_eq!(look_at(&mut w, T0 + 60 * MINUTE), []);
 }
 
@@ -211,7 +214,7 @@ fn a_closed_idle_session_is_not_watched() {
 fn a_judge_that_made_its_move_is_closed() {
     let mut w = world("judge");
     let judge = working(&mut w, "fix-1-watch", Kind::Watch);
-    Record::set_state(&mut w.conn, "fix-1-watch", Session::Idle).unwrap();
+    Record::set_state(&mut w.conn, &sid("fix-1-watch"), Session::Idle).unwrap();
     let acts = look_at(&mut w, T0 + MINUTE);
     assert_eq!(acts.len(), 1, "{acts:?}");
     assert!(matches!(&acts[0], Act::CloseJudge(closed) if closed.id == judge.id));
@@ -230,7 +233,7 @@ fn every_session_silent_at_once_is_a_wait_of_the_mac_and_one_alone_is_not() {
         tool: Some("Bash"),
         ..Change::default()
     };
-    Record::change(&mut w.conn, "fix-2", &beat, T0 + 19 * MINUTE).unwrap();
+    Record::change(&mut w.conn, &sid("fix-2"), &beat, T0 + 19 * MINUTE).unwrap();
     let acts = look_at(&mut w, T0 + 20 * MINUTE);
     assert_eq!(nudges(&acts), 1, "{acts:?}");
 }
@@ -390,8 +393,8 @@ fn stopped(w: &mut World, id: &str, at: i64) -> Record {
         event: "stop",
         ..Change::default()
     };
-    Record::change(&mut w.conn, id, &stop, at).unwrap();
-    Record::get(&w.conn, id).unwrap().unwrap()
+    Record::change(&mut w.conn, &sid(id), &stop, at).unwrap();
+    Record::get(&w.conn, &sid(id)).unwrap().unwrap()
 }
 
 fn sent_signs(acts: &[Act]) -> Vec<Sign> {
@@ -526,10 +529,10 @@ fn a_wait_on_pr_watch_is_no_wait_and_a_wait_for_a_person_is() {
         on: on.into(),
         at: T0,
     };
-    Record::set_line(&mut w.conn, "fix-1", &line("PR Watch")).unwrap();
+    Record::set_line(&mut w.conn, &sid("fix-1"), &line("PR Watch")).unwrap();
     let acts = look_at(&mut w, T0 + 2 * MINUTE);
     assert_eq!(sent_signs(&acts), [Sign::IdleOpen], "{acts:?}");
-    Record::set_line(&mut w.conn, "fix-1", &line("you")).unwrap();
+    Record::set_line(&mut w.conn, &sid("fix-1"), &line("you")).unwrap();
     let acts = look_at(&mut w, T0 + 2 * MINUTE);
     assert_eq!(nudges(&acts), 0, "{acts:?}");
 }
@@ -617,7 +620,7 @@ fn an_idle_review_gets_one_message_however_many_checks_look() {
     let now = T0 + 3 * MINUTE;
     let acts = look_at(&mut w, now);
     assert_eq!(nudges(&acts), 1, "{acts:?}");
-    let session = Record::get(&w.conn, "review-1").unwrap().unwrap();
+    let session = Record::get(&w.conn, &sid("review-1")).unwrap().unwrap();
     let sent = format!("{}:1:{now}", session.began);
     keep::Keep::on(&w.conn)
         .note_put(NUDGES, "review-1", &sent)
@@ -761,8 +764,8 @@ fn a_session_that_never_began_is_not_held_so_its_start_limit_still_closes_it() {
         event: "start",
         ..Change::default()
     };
-    Record::change(&mut w.conn, "fix-1", &back, T0).unwrap();
-    let session = Record::get(&w.conn, "fix-1").unwrap().unwrap();
+    Record::change(&mut w.conn, &sid("fix-1"), &back, T0).unwrap();
+    let session = Record::get(&w.conn, &sid("fix-1")).unwrap().unwrap();
     assert_eq!(session.state, "starting");
     assert!(!Pulse::holds(&w.conn, &session, T0));
 }
@@ -825,7 +828,7 @@ fn an_unknown_skill_starts_the_session_again_once_and_the_second_ends_it_for_goo
         Some(1),
         "started again once"
     );
-    let state = |w: &World| Record::get(&w.conn, "fix-1").unwrap().unwrap().state;
+    let state = |w: &World| Record::get(&w.conn, &sid("fix-1")).unwrap().unwrap().state;
     let (sessions, programs) = closing();
     let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
     let mut pulse = Pulse::new(

@@ -27,12 +27,14 @@ impl<'a> Sender<'a> {
             .provider()
             .deliver_message(session.conversation.as_ref(), &body)
         {
-            let host = session
-                .host
-                .parse::<prw_core::SessionId>()
-                .map_err(|why| Error::Stored(why.to_string()))?;
+            let Some(ref host) = session.host else {
+                return Err(Error::Stored(format!(
+                    "{} has no running host",
+                    session.id
+                )));
+            };
             self.sessions
-                .send(&host, &body)
+                .send(host, &body)
                 .map_err(|why| Error::Stored(why.to_string()))?;
         }
         Ok(())
@@ -47,7 +49,7 @@ impl<'a> Sender<'a> {
         heard: &str,
         text: &str,
     ) -> Result<bool, Error> {
-        let tell = Tell::of(&session.id, key);
+        let tell = Tell::of(session.id.as_str(), key);
         if tell.stopped(conn) {
             return Ok(false);
         }

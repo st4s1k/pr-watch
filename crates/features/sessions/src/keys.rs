@@ -16,8 +16,7 @@ pub struct Keys<'a> {
 impl Keys<'_> {
     fn write(&self, session: &Record, data: &Value) -> Option<PathBuf> {
         let keys = Self::keys(session, data)?;
-        let id: prw_core::SessionId = session.id.parse().ok()?;
-        let file = self.state_dir.session_keys(&id);
+        let file = self.state_dir.session_keys(&session.id);
         let text = keys.join("\n") + "\n";
         if fs::read_to_string(&file).ok().as_deref() != Some(text.as_str()) {
             let _ = fs::create_dir_all(file.parent().unwrap_or(self.state_dir));

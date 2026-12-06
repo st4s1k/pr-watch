@@ -71,14 +71,14 @@ fn build_by_itself_builds_a_ready_plan_inside_the_working_hours_only() {
     let project = path.join("claude/projects").join(project_name);
     std::fs::create_dir_all(&project).unwrap();
     std::fs::write(project.join("claude-plan-10.jsonl"), "{}\n").unwrap();
+    let sid: prw_core::SessionId = "PRJ-10-orders-plan".parse().unwrap();
     let record = Record {
-        id: "PRJ-10-orders-plan".into(),
         kind: Kind::Plan,
         key: prw_sessions::SessionKey::parse("PRJ-10"),
-        host: "PRJ-10-orders-plan".into(),
+        host: Some(sid.clone()),
         folder: folder.display().to_string(),
         conversation: "claude-plan-10".parse().ok(),
-        ..Record::default()
+        ..Record::new(sid)
     };
     Record::claim(&mut conn, &record, false).unwrap();
     let data = json!({"rows": [{"key": "PRJ-10", "mine": true, "category": "indeterminate"}]});

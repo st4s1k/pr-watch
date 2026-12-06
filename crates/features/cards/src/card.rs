@@ -255,7 +255,10 @@ impl Card {
         Ok(keep::Keep::on(conn)
             .ended_fixes(key)?
             .into_iter()
-            .map(|(id, ended_at)| EndedFix { id, ended_at })
+            .map(|(id, ended_at)| EndedFix {
+                id: id.to_string(),
+                ended_at,
+            })
             .collect())
     }
 

@@ -222,11 +222,10 @@ fn stop_on_the_story_ends_the_chain() {
     .send(&mut conn, &reg, 1)
     .unwrap();
     let live = Record {
-        id: "PRJ-12-orders-plan".into(),
         kind: Kind::Plan,
         key: prw_sessions::SessionKey::parse("PRJ-12"),
-        host: "PRJ-12-orders-plan".into(),
-        ..Record::default()
+        host: Some("PRJ-12-orders-plan".parse().unwrap()),
+        ..Record::new("PRJ-12-orders-plan".parse().unwrap())
     };
     Record::claim(&mut conn, &live, false).unwrap();
     Ticket::of(&conn, "PRJ-13").wait(&mut conn, &reg, 1);
@@ -275,7 +274,7 @@ fn stop_on_the_story_ends_the_chain() {
     );
     assert!(door::Kept::read(&conn, TABLE, "PRJ-13").unwrap().is_none());
     assert_eq!(
-        Record::get(&conn, "PRJ-12-orders-plan")
+        Record::get(&conn, &"PRJ-12-orders-plan".parse().unwrap())
             .unwrap()
             .unwrap()
             .state,

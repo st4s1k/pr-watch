@@ -5,17 +5,17 @@ fn settings() -> Settings {
 }
 
 fn record(id: &str, kind: Kind, key: &str, pr: &str, folder: &str) -> Record {
+    let sid: prw_core::SessionId = id.parse().unwrap();
     Record {
-        id: id.into(),
         kind,
         key: crate::sessionkey::SessionKey::parse(key),
         pr: pr.into(),
         folder: folder.into(),
-        host: id.into(),
+        host: Some(sid.clone()),
         since: 1_000_000,
         began: 1_000_000,
         state: "working".into(),
-        ..Record::default()
+        ..Record::new(sid)
     }
 }
 

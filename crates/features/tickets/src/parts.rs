@@ -279,9 +279,9 @@ impl Parts<'_> {
             );
             let sent = session
                 .host
-                .parse::<prw_core::SessionId>()
-                .map_err(|_| prw_core::session::ClientError::NotRunning(session.host.clone()))
-                .and_then(|host| self.sessions.send(&host, &text));
+                .as_ref()
+                .ok_or_else(|| prw_core::session::ClientError::NotRunning(String::new()))
+                .and_then(|host| self.sessions.send(host, &text));
             match sent {
                 Ok(()) => {
                     now.built = true;

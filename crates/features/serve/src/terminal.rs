@@ -103,7 +103,13 @@ async fn open(State(app): State<App>, Json(request): Json<Value>) -> Response {
         size(&request, "cols", 20, 400, 80),
         size(&request, "rows", 5, 200, 24),
     );
-    let (relay, out) = match Relay::open(&shared.state_dir, &session.host, cols, rows).await {
+    let Some(ref host) = session.host else {
+        return said(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "The terminal did not open: no session host",
+        );
+    };
+    let (relay, out) = match Relay::open(&shared.state_dir, host.as_str(), cols, rows).await {
         Ok(opened) => opened,
         Err(why) => {
             return said(

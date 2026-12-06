@@ -37,7 +37,7 @@ impl<'a> Asked<'a> {
         all.into_iter()
             .find(|one| {
                 (!session.is_empty()
-                    && (one.id == session
+                    && (one.id.as_str() == session
                         || one
                             .conversation
                             .as_ref()
@@ -68,8 +68,8 @@ impl<'a> Asked<'a> {
         if session.state != "ended"
             && session
                 .host
-                .parse()
-                .is_ok_and(|host| parts.sessions().info(&host).is_ok())
+                .as_ref()
+                .is_some_and(|host| parts.sessions().info(host).is_ok())
         {
             return Ok((session, false));
         }

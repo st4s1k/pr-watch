@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use prw_core::git::Git;
-use prw_core::{keep, store::Connection};
+use prw_core::{keep, store::Connection, SessionId};
 use serde_json::Value;
 
 use crate::record::Record;
@@ -37,7 +37,10 @@ impl Pulled<'_> {
             pushed["sha"].as_str().unwrap_or(""),
             pushed["own"].as_str().unwrap_or(""),
         );
-        let holder = Record::get(conn, own).ok().flatten();
+        let holder = own
+            .parse::<SessionId>()
+            .ok()
+            .and_then(|id| Record::get(conn, &id).ok().flatten());
         let is_holder = own == session
             || holder.is_some_and(|one| {
                 one.conversation

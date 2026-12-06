@@ -120,7 +120,7 @@ impl<'a> Pulse<'a> {
 
     fn told(conn: &Connection, session: &Record) -> Option<Told> {
         let kept = keep::Keep::on(conn)
-            .note_get(SIGN, &session.id)
+            .note_get(SIGN, session.id.as_str())
             .ok()
             .flatten()?;
         let mut parts = kept.split(':');
@@ -139,13 +139,13 @@ impl<'a> Pulse<'a> {
             told.at,
             told.step.word()
         );
-        let _ = keep::Keep::on(self.conn).note_put(SIGN, &session.id, &kept);
+        let _ = keep::Keep::on(self.conn).note_put(SIGN, session.id.as_str(), &kept);
     }
 
     fn sent(&self, session: &Record) -> (u32, i64) {
         Nudges {
             note: NUDGES,
-            key: &session.id,
+            key: session.id.as_str(),
         }
         .sent(self.conn, session.began)
     }
@@ -188,8 +188,8 @@ impl<'a> Pulse<'a> {
         session.state == "idle"
             && uncounted::awake(session.event_at, now) < HOLD_LIMIT
             && Owed::of(session).items(conn).is_some()
-            && !Tell::of(&session.id, &session.pr).stopped(conn)
-            && !Pulse::is_asking(conn, &session.id)
+            && !Tell::of(session.id.as_str(), &session.pr).stopped(conn)
+            && !Pulse::is_asking(conn, session.id.as_str())
             && !Pulse::held(session, &calls, transcript.as_ref())
             && Pulse::told(conn, session).is_none_or(|told| told.step == Step::Told)
     }
@@ -236,19 +236,19 @@ impl<'a> Pulse<'a> {
                 session,
                 silent,
                 idle: uncounted::awake(session.event_at, now),
-                held: Pulse::is_asking(self.conn, &session.id)
+                held: Pulse::is_asking(self.conn, session.id.as_str())
                     || Pulse::held(session, &calls, transcript.as_ref()),
                 open: items.is_some(),
                 over_for: Owed::over_for(self.conn, session, now),
                 calls: &calls,
             };
             let own = keep::Keep::on(self.conn)
-                .note_get(SESSION_BEAT, &session.id)
+                .note_get(SESSION_BEAT, session.id.as_str())
                 .ok()
                 .flatten()
                 .and_then(|text| text.parse::<i64>().ok());
             if own.is_none_or(|own| latest > own) {
-                acts.push(Act::SessionBeat(session.id.clone(), latest));
+                acts.push(Act::SessionBeat(session.id.to_string(), latest));
             }
             if !session.pr.is_empty() && !matches!(session.kind, Kind::Review | Kind::Chat) {
                 let kept = keep::Keep::on(self.conn)
@@ -260,9 +260,9 @@ impl<'a> Pulse<'a> {
                     acts.push(Act::Beat(session.pr.clone(), latest));
                 }
             }
-            if now - WatchLog::read(self.conn, &session.id).last_at() >= LOG_EVERY {
+            if now - WatchLog::read(self.conn, session.id.as_str()).last_at() >= LOG_EVERY {
                 let entry = Entry::of_session(self.conn, session, silent, now, "");
-                acts.push(Act::Log(session.id.clone(), entry));
+                acts.push(Act::Log(session.id.to_string(), entry));
             }
             let refused = if session.cli.has_skill_tool() {
                 skillcheck::refused_in(&calls)
@@ -313,7 +313,7 @@ impl<'a> Pulse<'a> {
                     return Some(Act::Count(session.clone(), sign, now));
                 }
                 if session.kind != Kind::Watch
-                    && Tell::of(&session.id, &session.pr).stopped(self.conn)
+                    && Tell::of(session.id.as_str(), &session.pr).stopped(self.conn)
                 {
                     return None;
                 }
@@ -340,7 +340,7 @@ impl<'a> Pulse<'a> {
                 let _ = keep::Keep::on(self.conn).note_put(SESSION_BEAT, &id, &at.to_string());
             }
             Act::Clear(session) => {
-                let _ = keep::Keep::on(self.conn).note_del(SIGN, &session.id);
+                let _ = keep::Keep::on(self.conn).note_del(SIGN, session.id.as_str());
             }
             Act::Count(session, sign, at) => self.put_told(
                 &session,
@@ -358,10 +358,11 @@ impl<'a> Pulse<'a> {
                         let why = format!("told: {}", sign.says());
                         log::action(&format!("{}: {why}", session.id));
                         Entry::of_session(self.conn, &session, 0, now, &why)
-                            .keep(self.conn, &session.id);
+                            .keep(self.conn, session.id.as_str());
                         let (count, _) = self.sent(&session);
                         let sent = format!("{}:{}:{now}", session.began, count + 1);
-                        let _ = keep::Keep::on(self.conn).note_put(NUDGES, &session.id, &sent);
+                        let _ =
+                            keep::Keep::on(self.conn).note_put(NUDGES, session.id.as_str(), &sent);
                         let told = Told {
                             sign,
                             at: now,
@@ -410,7 +411,7 @@ impl<'a> Pulse<'a> {
 
     fn skill_tried(conn: &Connection, session: &Record) -> Option<usize> {
         let note = keep::Keep::on(conn)
-            .note_get(SKILL_TRY, &session.id)
+            .note_get(SKILL_TRY, session.id.as_str())
             .ok()
             .flatten()?;
         let (claude, count) = note.split_once(':')?;
@@ -448,7 +449,7 @@ impl<'a> Pulse<'a> {
         }
         let _ = keep::Keep::on(self.conn).note_put(
             SKILL_TRY,
-            &session.id,
+            session.id.as_str(),
             &format!(
                 "{}:{refused}",
                 session

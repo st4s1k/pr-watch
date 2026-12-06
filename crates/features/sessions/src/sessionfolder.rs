@@ -44,11 +44,8 @@ impl SessionFolder {
         skillcheck::named(&file, skill)
     }
 
-    pub fn remove(state_dir: &StateDir, id: &str) {
-        let Ok(id) = id.parse::<prw_core::SessionId>() else {
-            return;
-        };
-        let path = state_dir.session_agents(&id);
+    pub fn remove(state_dir: &StateDir, id: &prw_core::SessionId) {
+        let path = state_dir.session_agents(id);
         if path.exists() {
             let _ = fs::remove_dir_all(&path);
         }
@@ -61,11 +58,7 @@ impl SessionFolder {
         prw: &Path,
         guard: Option<&str>,
     ) -> Result<SessionFolder, Error> {
-        let id: prw_core::SessionId = session.id.parse().map_err(|why| Error::NotMade {
-            folder: state_dir.session_agents_root(),
-            why: std::io::Error::other(why),
-        })?;
-        let folder = Self::at(state_dir, &id);
+        let folder = Self::at(state_dir, &session.id);
         let agents = folder.root.join(".agents");
         let skills_dir = agents.join("skills");
         if folder.root.exists() {
@@ -119,7 +112,7 @@ impl SessionFolder {
             why,
         })?;
 
-        let hooks = Hooks::agy_file(prw, &session.id, guard);
+        let hooks = Hooks::agy_file(prw, session.id.as_str(), guard);
         let hooks_path = agents.join("hooks.json");
         fs::write(&hooks_path, hooks.to_string()).map_err(|why| Error::NotMade {
             folder: hooks_path,
@@ -136,7 +129,7 @@ impl SessionFolder {
         let live: HashSet<String> = Record::live(conn)
             .unwrap_or_default()
             .into_iter()
-            .map(|record| record.id)
+            .map(|record| record.id.to_string())
             .collect();
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();

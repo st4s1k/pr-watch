@@ -7,7 +7,7 @@ use prw_core::session::{env, start, Kind};
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::ticketboard::TicketBoard;
-use prw_core::{clock, store};
+use prw_core::{clock, store, SessionId};
 
 use crate::end::End;
 use crate::options::{Job, Pass};
@@ -42,25 +42,25 @@ impl<'a> Mine<'a> {
         }
     }
 
-    pub fn open(&self, pr: &PrKey) -> Result<String, Error> {
-        let wanted = Record {
-            id: format!(
-                "{}-{}-{}",
-                pr.repo().to_lowercase(),
-                pr.number(),
-                Kind::Mine
-            ),
-            pr: pr.to_string(),
-            ..Record::default()
-        };
+    pub fn open(&self, pr: &PrKey) -> Result<SessionId, Error> {
+        let id: SessionId = format!(
+            "{}-{}-{}",
+            pr.repo().to_lowercase(),
+            pr.number(),
+            Kind::Mine
+        )
+        .parse()
+        .map_err(|why| Error::Stored(format!("{why}")))?;
+        let mut wanted = Record::new(id);
+        wanted.pr = pr.to_string();
         self.launch(wanted, "")
     }
 
-    pub fn open_ticket(&self, key: &str, repo: &str) -> Result<String, Error> {
-        self.launch(Self::ticket_record(key, repo), key)
+    pub fn open_ticket(&self, key: &str, repo: &str) -> Result<SessionId, Error> {
+        self.launch(Self::ticket_record(key, repo)?, key)
     }
 
-    fn ticket_record(key: &str, repo: &str) -> Record {
+    fn ticket_record(key: &str, repo: &str) -> Result<Record, Error> {
         let job = Job {
             kind: Kind::Mine,
             repo,
@@ -71,14 +71,16 @@ impl<'a> Mine<'a> {
             short: false,
             pass: Pass::Full,
         };
-        Record {
-            id: job.name(),
-            key: crate::sessionkey::SessionKey::parse(key),
-            ..Record::default()
-        }
+        let id: SessionId = job
+            .name()
+            .parse()
+            .map_err(|why| Error::Stored(format!("{why}")))?;
+        let mut rec = Record::new(id);
+        rec.key = crate::sessionkey::SessionKey::parse(key);
+        Ok(rec)
     }
 
-    fn launch(&self, wanted: Record, ticket: &str) -> Result<String, Error> {
+    fn launch(&self, wanted: Record, ticket: &str) -> Result<SessionId, Error> {
         let (state_dir, folder, prompt) = (self.state_dir, self.folder, self.prompt);
         let mut conn = store::open(&state_dir.db())?;
         End::of(state_dir, self.sessions, self.programs, self.jira).reap(&mut conn)?;
@@ -100,7 +102,7 @@ impl<'a> Mine<'a> {
             Claim::Placed(id) => (id, false),
             Claim::Resumed(id) => (id, true),
         };
-        let session = Record::get(&conn, &id)?.ok_or_else(|| Error::NotKept(id.clone()))?;
+        let session = Record::get(&conn, &id)?.ok_or_else(|| Error::NotKept(id.to_string()))?;
         let mut command = vec![
             claude.display().to_string(),
             if resume { "--resume" } else { "--session-id" }.into(),
@@ -110,7 +112,7 @@ impl<'a> Mine<'a> {
                 .map_or("", prw_core::ConversationId::as_str)
                 .to_string(),
             "--name".into(),
-            id.clone(),
+            id.to_string(),
         ];
         command.push(prompt.to_string());
         let setup = start::Setup {
@@ -123,9 +125,7 @@ impl<'a> Mine<'a> {
             ticket,
             pr: &pr,
         };
-        let session_id: prw_core::SessionId =
-            id.parse().map_err(|why| Error::Stored(format!("{why}")))?;
-        match self.sessions.start(&session_id, &label, &setup, &command) {
+        match self.sessions.start(&id, &label, &setup, &command) {
             Ok(()) => Record::set_state(&mut conn, &id, Session::Working)?,
             Err(why) => {
                 Record::set_state(&mut conn, &id, Session::Ended)?;

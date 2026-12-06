@@ -62,35 +62,35 @@ impl FakeHost {
 }
 
 impl Host for FakeHost {
-    fn info(&self, host: &str) -> Result<serde_json::Value, ClientError> {
+    fn info(&self, host: &prw_core::SessionId) -> Result<serde_json::Value, ClientError> {
         if *self.running.borrow() {
-            Ok(json!({"id": host, "attached": false}))
+            Ok(json!({"id": host.as_str(), "attached": false}))
         } else {
             Err(ClientError::NotRunning(host.to_string()))
         }
     }
 
-    fn screen(&self, _host: &str) -> Result<serde_json::Value, ClientError> {
+    fn screen(&self, _host: &prw_core::SessionId) -> Result<serde_json::Value, ClientError> {
         Ok(json!({"lines": *self.lines.borrow()}))
     }
 
-    fn press(&self, _host: &str, keys: &[u8]) -> Result<(), ClientError> {
+    fn press(&self, _host: &prw_core::SessionId, keys: &[u8]) -> Result<(), ClientError> {
         self.pressed.borrow_mut().push(keys.to_vec());
         Ok(())
     }
 
-    fn end(&self, _host: &str) {
+    fn end(&self, _host: &prw_core::SessionId) {
         *self.ended.borrow_mut() += 1;
         *self.running.borrow_mut() = false;
     }
 
-    fn wait_gone(&self, _host: &str, _limit: Duration) {}
+    fn wait_gone(&self, _host: &prw_core::SessionId, _limit: Duration) {}
 
     fn trust(&self, folder: &Path) {
         self.trusted.borrow_mut().push(folder.to_path_buf());
     }
 
-    fn restart(&self, _id: &str) -> Result<(), Error> {
+    fn restart(&self, _id: &prw_core::SessionId) -> Result<(), Error> {
         *self.restarted.borrow_mut() += 1;
         if self.restart_ok {
             *self.running.borrow_mut() = true;
@@ -101,17 +101,20 @@ impl Host for FakeHost {
     }
 }
 
+fn sid(id: &str) -> prw_core::SessionId {
+    id.parse().unwrap()
+}
+
 fn insert_starting(conn: &mut Connection, id: &str, folder: &Path, began: i64) {
     let record = Record {
-        id: id.into(),
         kind: prw_core::session::Kind::Review,
         pr: "orders#167".into(),
-        host: id.into(),
+        host: Some(sid(id)),
         folder: folder.display().to_string(),
         since: began,
         began,
         state: "starting".into(),
-        ..Record::default()
+        ..Record::new(sid(id))
     };
     Record::claim(conn, &record, false).unwrap();
 }
@@ -165,7 +168,7 @@ fn reap_answers_trust_question_writes_trust_and_keeps_session_open() {
     assert_eq!(host.pressed.borrow().as_slice(), &[b"\x1b[B\r".to_vec()]);
     assert_eq!(*host.ended.borrow(), 0);
     assert_eq!(
-        Record::get(&conn, "orders-167-review")
+        Record::get(&conn, &sid("orders-167-review"))
             .unwrap()
             .unwrap()
             .state,
@@ -197,7 +200,7 @@ fn reap_restarts_once_when_trust_question_stays_then_closes_at_limit() {
     assert_eq!(host.pressed.borrow().len(), 1);
     assert_eq!(*host.restarted.borrow(), 1);
     assert_eq!(
-        Record::get(&conn, "orders-167-review")
+        Record::get(&conn, &sid("orders-167-review"))
             .unwrap()
             .unwrap()
             .state,
@@ -210,7 +213,7 @@ fn reap_restarts_once_when_trust_question_stays_then_closes_at_limit() {
         .unwrap();
     assert_eq!(*host.restarted.borrow(), 1);
     assert_eq!(
-        Record::get(&conn, "orders-167-review")
+        Record::get(&conn, &sid("orders-167-review"))
             .unwrap()
             .unwrap()
             .state,
@@ -237,7 +240,7 @@ fn reap_closes_starting_session_without_trust_question_at_limit() {
     assert!(host.pressed.borrow().is_empty());
     assert_eq!(*host.ended.borrow(), 1);
     assert_eq!(
-        Record::get(&conn, "orders-167-review")
+        Record::get(&conn, &sid("orders-167-review"))
             .unwrap()
             .unwrap()
             .state,
@@ -263,12 +266,14 @@ fn a_closed_session_is_ended_once_and_its_unnamed_images_are_pruned() {
     );
     let mut conn = store::open(&state_dir.db()).unwrap();
     insert_starting(&mut conn, "orders-167-review", &dir.0, 1_000_000);
-    let session = Record::get(&conn, "orders-167-review").unwrap().unwrap();
+    let session = Record::get(&conn, &"orders-167-review".parse().unwrap())
+        .unwrap()
+        .unwrap();
     let mut sessions = MockSessions::new();
     let sid: prw_core::SessionId = "orders-167-review".parse().unwrap();
     sessions
         .expect_end()
-        .with(eq(sid))
+        .with(eq(sid.clone()))
         .times(1)
         .returning(|_| Ok(()));
     sessions
@@ -287,13 +292,7 @@ fn a_closed_session_is_ended_once_and_its_unnamed_images_are_pruned() {
             .unwrap();
     });
 
-    assert_eq!(
-        Record::get(&conn, "orders-167-review")
-            .unwrap()
-            .unwrap()
-            .state,
-        "ended"
-    );
+    assert_eq!(Record::get(&conn, &sid).unwrap().unwrap().state, "ended");
     assert_eq!(said, ["docker: removed 1 unnamed images, 1.2GB freed"]);
 }
 
@@ -303,7 +302,9 @@ fn a_prune_that_fails_ends_the_session_all_the_same_and_says_nothing() {
     let state_dir = StateDir::new(&dir.0);
     let mut conn = store::open(&state_dir.db()).unwrap();
     insert_starting(&mut conn, "orders-167-review", &dir.0, 1_000_000);
-    let session = Record::get(&conn, "orders-167-review").unwrap().unwrap();
+    let session = Record::get(&conn, &sid("orders-167-review"))
+        .unwrap()
+        .unwrap();
     let mut sessions = MockSessions::new();
     sessions.expect_end().times(1).returning(|_| Ok(()));
     sessions
@@ -318,7 +319,7 @@ fn a_prune_that_fails_ends_the_session_all_the_same_and_says_nothing() {
 
     assert!(said.is_empty(), "{said:?}");
     assert_eq!(
-        Record::get(&conn, "orders-167-review")
+        Record::get(&conn, &sid("orders-167-review"))
             .unwrap()
             .unwrap()
             .state,
@@ -333,18 +334,17 @@ fn an_agy_session_whose_window_closed_is_ended() {
     let mut conn = store::open(&state_dir.db()).unwrap();
     let began = 1_000_000;
     let rec = Record {
-        id: "orders-168-review".into(),
         kind: prw_core::session::Kind::Review,
         pr: "orders#168".into(),
         job: "review".into(),
-        host: "orders-168-review".into(),
+        host: Some(sid("orders-168-review")),
         conversation: "conv-agy".parse().ok(),
         since: began,
         began,
         state: "working".into(),
         folder: dir.0.display().to_string(),
         cli: prw_core::cli::Cli::Agy,
-        ..Record::default()
+        ..Record::new(sid("orders-168-review"))
     };
     Record::claim(&mut conn, &rec, false).unwrap();
 
@@ -358,7 +358,7 @@ fn an_agy_session_whose_window_closed_is_ended() {
         .unwrap();
 
     assert_eq!(
-        Record::get(&conn, "orders-168-review")
+        Record::get(&conn, &sid("orders-168-review"))
             .unwrap()
             .unwrap()
             .state,
@@ -374,24 +374,23 @@ fn closing_or_reaping_a_session_clears_its_asking_note() {
     let began = 1_000_000;
     let put_agy = |conn: &mut Connection, id: &str| {
         let rec = Record {
-            id: id.into(),
             kind: prw_core::session::Kind::Plan,
             key: crate::sessionkey::SessionKey::parse(id),
             job: "plan".into(),
-            host: id.into(),
+            host: Some(sid(id)),
             conversation: "conv-agy".parse().ok(),
             since: began,
             began,
             state: "working".into(),
             folder: dir.0.display().to_string(),
             cli: prw_core::cli::Cli::Agy,
-            ..Record::default()
+            ..Record::new(sid(id))
         };
         Record::claim(conn, &rec, false).unwrap();
         keep::Keep::on(conn)
             .note_put(crate::event::ASKING, id, r#"{"id":"q-1"}"#)
             .unwrap();
-        Record::get(conn, id).unwrap().unwrap()
+        Record::get(conn, &sid(id)).unwrap().unwrap()
     };
 
     let closed = put_agy(&mut conn, "T-10-plan");

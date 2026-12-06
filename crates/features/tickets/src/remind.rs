@@ -112,7 +112,7 @@ impl Remind<'_> {
                     tbl: "session".into(),
                     word: prw_sessions::Session::state_word(&session.state),
                     since: session.event_at.max(session.began),
-                    key: session.id,
+                    key: session.id.to_string(),
                     state: session.state,
                     pr: session.pr,
                 });

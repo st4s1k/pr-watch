@@ -40,7 +40,13 @@ impl<'a> Stalled<'a> {
     }
 
     fn one(&mut self, ctx: &mut Ctx, id: &str, note: &str) -> Result<(), Failure> {
-        let session = Record::get(ctx.conn, id).map_err(usage)?;
+        let session = id
+            .parse()
+            .ok()
+            .map(|sid| Record::get(ctx.conn, &sid))
+            .transpose()
+            .map_err(usage)?
+            .flatten();
         if note == NetStop::BACK {
             if let Some(session) = &session {
                 Self::works_again(ctx, &session.pr)?;
@@ -68,7 +74,7 @@ impl<'a> Stalled<'a> {
     }
 
     fn go_on(&mut self, ctx: &mut Ctx, session: &Record) -> Result<(), Failure> {
-        let (pr, id) = (&session.pr, &session.id);
+        let (pr, id) = (&session.pr, session.id.as_str());
         if !session.hears() || Tell::of(id, pr).stopped(ctx.conn) {
             return Ok(());
         }

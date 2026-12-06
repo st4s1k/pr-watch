@@ -51,7 +51,7 @@ impl<'a> Owed<'a> {
             .note_get(PASS_SESSION, &session.pr)
             .ok()
             .flatten()
-            .is_some_and(|id| id == session.id);
+            .is_some_and(|id| id == session.id.as_str());
         mine.then_some(kept)
     }
 

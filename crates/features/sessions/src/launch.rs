@@ -20,7 +20,7 @@ use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::ticketboard::TicketBoard;
 use prw_core::ticketkey::TicketKey;
-use prw_core::{clock, log, paths, store, ConversationId};
+use prw_core::{clock, log, paths, store, ConversationId, SessionId};
 use serde_json::{json, Value};
 
 use prw_core::session::Kind;
@@ -45,8 +45,8 @@ struct RunArgs<'a> {
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Started {
-    Started(String),
-    Has(String),
+    Started(SessionId),
+    Has(SessionId),
 }
 
 pub struct Launcher<'a> {
@@ -90,7 +90,7 @@ impl<'a> Launcher<'a> {
         sessions: &'a dyn Sessions,
         programs: &'a dyn Programs,
         jira: Option<&'a dyn TicketBoard>,
-        id: &str,
+        id: &SessionId,
         input: &str,
     ) -> Result<(), Error> {
         Self {
@@ -122,11 +122,11 @@ impl<'a> Launcher<'a> {
     }
 
     pub fn start(&self, job: &Job) -> Result<Started, Error> {
-        self.start_as(job, prw_guard::spec(job.kind).resumes, None, "", None)
+        self.start_as(job, prw_guard::spec(job.kind).resumes, None, None, None)
     }
 
     pub fn start_resuming(&self, job: &Job) -> Result<Started, Error> {
-        self.start_as(job, true, None, "", None)
+        self.start_as(job, true, None, None, None)
     }
 
     pub fn start_from(
@@ -134,10 +134,15 @@ impl<'a> Launcher<'a> {
         job: &Job,
         conversation: Option<&ConversationId>,
     ) -> Result<Started, Error> {
-        self.start_as(job, false, conversation, "", None)
+        self.start_as(job, false, conversation, None, None)
     }
 
-    pub fn start_chat(&self, job: &Job, own: &str, name: &str) -> Result<Started, Error> {
+    pub fn start_chat(
+        &self,
+        job: &Job,
+        own: Option<&SessionId>,
+        name: &str,
+    ) -> Result<Started, Error> {
         self.start_as(
             job,
             false,
@@ -152,7 +157,7 @@ impl<'a> Launcher<'a> {
         job: &Job,
         resumes: bool,
         from: Option<&ConversationId>,
-        own: &str,
+        own: Option<&SessionId>,
         named: Option<&str>,
     ) -> Result<Started, Error> {
         let state_dir = self.state_dir;
@@ -182,17 +187,16 @@ impl<'a> Launcher<'a> {
             None => None,
         };
         let wanted = Self::wanted_record(job, from_same, named, &pick)?;
-        let claimed = if own.is_empty() {
-            Record::claim(&mut conn, &wanted, resumes)?
-        } else {
-            Record::claim_chat(&mut conn, &wanted, own)?
+        let claimed = match own {
+            None => Record::claim(&mut conn, &wanted, resumes)?,
+            Some(_) => Record::claim_chat(&mut conn, &wanted, own)?,
         };
         let (id, resume, placed) = match claimed {
             Claim::Has(id) => return Ok(Started::Has(id)),
             Claim::Placed(id) => (id, from_same.is_some(), true),
             Claim::Resumed(id) => (id, true, false),
         };
-        let session = Record::get(&conn, &id)?.ok_or_else(|| Error::NotKept(id.clone()))?;
+        let session = Record::get(&conn, &id)?.ok_or_else(|| Error::NotKept(id.to_string()))?;
         let program = match session.cli.program() {
             Ok(program) => program,
             Err(why) => {
@@ -238,7 +242,7 @@ impl<'a> Launcher<'a> {
         Ok(Started::Started(id))
     }
 
-    pub fn resume(&self, id: &str) -> Result<(), Error> {
+    pub fn resume(&self, id: &SessionId) -> Result<(), Error> {
         self.resume_with(id, "")
     }
 
@@ -263,9 +267,9 @@ impl<'a> Launcher<'a> {
         Ok(())
     }
 
-    pub fn resume_with(&self, id: &str, input: &str) -> Result<(), Error> {
+    pub fn resume_with(&self, id: &SessionId, input: &str) -> Result<(), Error> {
         let mut conn = store::open(&self.state_dir.db())?;
-        let session = Record::get(&conn, id)?.ok_or_else(|| Error::NoSession(id.into()))?;
+        let session = Record::get(&conn, id)?.ok_or_else(|| Error::NoSession(id.to_string()))?;
         let input = if input.is_empty() {
             session.first_or("")
         } else {
@@ -316,7 +320,7 @@ impl<'a> Launcher<'a> {
         prior: &Record,
         cli: Cli,
         input: &str,
-    ) -> Result<String, Error> {
+    ) -> Result<SessionId, Error> {
         let pr = prior
             .pr
             .parse::<PrKey>()
@@ -335,13 +339,13 @@ impl<'a> Launcher<'a> {
         };
         let named = format!("{}-{}", prior.id, cli.word());
         let mut wanted = Self::wanted_record(&job, None, Some(&named), &pick)?;
-        wanted.continued_from.clone_from(&prior.id);
+        wanted.continued_from = Some(prior.id.clone());
         let (id, resume, placed) = match Record::claim(conn, &wanted, false)? {
             Claim::Has(id) => return Ok(id),
             Claim::Placed(id) => (id, false, true),
             Claim::Resumed(id) => (id, true, false),
         };
-        let session = Record::get(conn, &id)?.ok_or_else(|| Error::NotKept(id.clone()))?;
+        let session = Record::get(conn, &id)?.ok_or_else(|| Error::NotKept(id.to_string()))?;
         let program = match session.cli.program() {
             Ok(program) => program,
             Err(why) => {
@@ -385,30 +389,32 @@ impl<'a> Launcher<'a> {
         named: Option<&str>,
         pick: &Pick,
     ) -> Result<Record, Error> {
-        Ok(Record {
-            id: named.map_or_else(|| job.name(), str::to_string),
-            kind: job.kind,
-            key: crate::sessionkey::SessionKey::parse(job.ticket),
-            pr: job.pr_key(),
-            job: job.kind.word().into(),
-            conversation: match from {
-                Some(conv) => Some(conv.clone()),
-                None => pick.cli.provider().new_session_id()?,
-            },
-            since: clock::now(),
-            began: clock::now(),
-            state: "starting".into(),
-            pass: job.pass,
-            cli: pick.cli,
-            cli_why: pick.why.clone(),
-            cli_model: pick.model.clone(),
-            cli_effort: pick.effort.clone(),
-            folder: job
-                .folder
-                .as_ref()
-                .map_or_else(String::new, |folder| folder.display().to_string()),
-            ..Record::default()
-        })
+        let id: SessionId = named
+            .map_or_else(|| job.name(), str::to_string)
+            .parse()
+            .map_err(|why| Error::Stored(format!("{why}")))?;
+        let mut record = Record::new(id);
+        record.kind = job.kind;
+        record.key = crate::sessionkey::SessionKey::parse(job.ticket);
+        record.pr = job.pr_key();
+        record.job = job.kind.word().into();
+        record.conversation = match from {
+            Some(conv) => Some(conv.clone()),
+            None => pick.cli.provider().new_session_id()?,
+        };
+        record.since = clock::now();
+        record.began = clock::now();
+        record.state = "starting".into();
+        record.pass = job.pass;
+        record.cli = pick.cli;
+        record.cli_why = pick.why.clone();
+        record.cli_model = pick.model.clone();
+        record.cli_effort = pick.effort.clone();
+        record.folder = job
+            .folder
+            .as_ref()
+            .map_or_else(String::new, |folder| folder.display().to_string());
+        Ok(record)
     }
 
     fn go(&self, conn: &mut store::Connection, args: &RunArgs) -> Result<(), Error> {
@@ -417,7 +423,7 @@ impl<'a> Launcher<'a> {
         if session.cli.provider().info().needs_session_folder() {
             Models::refresh_if_stale(state_dir);
         }
-        let mut options = Options::of(job, state_dir, &session.id, args.pick);
+        let mut options = Options::of(job, state_dir, session.id.as_str(), args.pick);
         if session.cli.claude_model_rules() {
             if let Some(effort) = Fable::fall_back(
                 conn,
@@ -436,14 +442,12 @@ impl<'a> Launcher<'a> {
             return Err(why);
         }
         if args.resume {
-            self.end().wait_gone(&session.host, Duration::from_secs(5));
-            let running = session
-                .host
-                .parse::<prw_core::SessionId>()
-                .is_ok_and(|host| self.sessions.info(&host).is_ok());
-            if running {
-                Record::set_state(conn, &session.id, Session::Ended)?;
-                return Err(Error::StillRunning(session.id.clone()));
+            if let Some(ref host) = session.host {
+                self.end().wait_gone(host, Duration::from_secs(5));
+                if self.sessions.info(host).is_ok() {
+                    Record::set_state(conn, &session.id, Session::Ended)?;
+                    return Err(Error::StillRunning(session.id.to_string()));
+                }
             }
         }
         let resume = args.resume && session.has_conversation(&options.folder);
@@ -455,7 +459,7 @@ impl<'a> Launcher<'a> {
             Record::set_state(conn, &session.id, Session::Ended)?;
             return Err(why);
         }
-        WatchLog::started(conn, &session.id, clock::now());
+        WatchLog::started(conn, session.id.as_str(), clock::now());
         if first.is_empty() {
             Record::set_state(conn, &session.id, Session::Working)?;
         }
@@ -511,9 +515,7 @@ impl<'a> Launcher<'a> {
             ticket: job.ticket,
             pr: &session.pr,
         };
-        let session_id: prw_core::SessionId =
-            id.parse().map_err(|why| Error::Stored(format!("{why}")))?;
-        self.sessions.start(&session_id, &label, &setup, &command)?;
+        self.sessions.start(id, &label, &setup, &command)?;
         Ok(())
     }
 
@@ -556,13 +558,8 @@ impl<'a> Launcher<'a> {
                 .provider()
                 .models(state_dir)
                 .flags(&options.model.name, &options.model.effort);
-            let session_dir = id
-                .parse::<prw_core::SessionId>()
-                .ok()
-                .map(|sid| state_dir.session_agents(&sid));
-            if let Some(ref dir) = session_dir {
-                added.push(dir.clone());
-            }
+            let session_dir = state_dir.session_agents(id);
+            added.push(session_dir.clone());
             let mut settings = serde_json::Map::new();
             let trusted = Self::trusted_workspaces(&options.folder, &added);
             if !trusted.is_empty() {
@@ -590,13 +587,13 @@ impl<'a> Launcher<'a> {
                 program: args.program.to_path_buf(),
                 resume,
                 conversation: session.conversation.clone(),
-                name: id.clone(),
+                name: id.to_string(),
                 free: job.kind == Kind::Chat,
                 model: flags.model,
                 effort: flags.effort,
                 system: None,
                 tickets,
-                skills: session_dir,
+                skills: Some(session_dir),
                 work,
                 settings: Value::Object(settings),
                 prompt: prompt.to_string(),
@@ -606,7 +603,7 @@ impl<'a> Launcher<'a> {
                 program: args.program.to_path_buf(),
                 resume,
                 conversation: session.conversation.clone(),
-                name: id.clone(),
+                name: id.to_string(),
                 free: job.kind == Kind::Chat,
                 model: options.model.name.clone(),
                 effort: options.model.effort.clone(),
@@ -700,7 +697,13 @@ impl<'a> Launcher<'a> {
             .map(|(key, _)| self.state_dir.ticket_work(&key))
     }
 
-    fn environment(&self, prw: &Path, job: &Job, kind: Kind, id: &str) -> Vec<(String, String)> {
+    fn environment(
+        &self,
+        prw: &Path,
+        job: &Job,
+        kind: Kind,
+        id: &SessionId,
+    ) -> Vec<(String, String)> {
         let state_dir = self.state_dir;
         let mut path: Vec<PathBuf> = prw.parent().map(Path::to_path_buf).into_iter().collect();
         path.extend(std::env::split_paths(
@@ -766,11 +769,18 @@ impl<'a> Launcher<'a> {
         folders
     }
 
-    fn settings_json(&self, prw: &Path, options: &Options, job: &Job, id: &str, cli: Cli) -> Value {
+    fn settings_json(
+        &self,
+        prw: &Path,
+        options: &Options,
+        job: &Job,
+        id: &SessionId,
+        cli: Cli,
+    ) -> Value {
         let story = |word: &str| format!("\"{}\" event {id} {word}", prw.display());
         let guard =
             (options.words != Kind::Chat).then(|| self.guard_command(prw, options, job, id, cli));
-        let hooks = Hooks::claude_events(prw, id, guard.as_deref());
+        let hooks = Hooks::claude_events(prw, id.as_str(), guard.as_deref());
         let mut settings = if options.words == Kind::Chat {
             json!({
                 "hooks": hooks,
@@ -796,7 +806,7 @@ impl<'a> Launcher<'a> {
         prw: &Path,
         options: &Options,
         job: &Job,
-        id: &str,
+        id: &SessionId,
         cli: Cli,
     ) -> String {
         let state_dir = self.state_dir;
@@ -804,11 +814,8 @@ impl<'a> Launcher<'a> {
         let mut folders = vec![options.folder.clone()];
         folders.extend(self.ticket_work(options.words, job.ticket));
         let mut read = self.read_folders(options.words, on_ticket);
-        let session_id: Option<prw_core::SessionId> = id.parse().ok();
         if cli.provider().info().guard_reads_session_agents() {
-            if let Some(ref session_id) = session_id {
-                read.push(state_dir.session_agents(session_id).display().to_string());
-            }
+            read.push(state_dir.session_agents(id).display().to_string());
         }
         let handed = matches!(options.words, Kind::Review);
         let limits = json!({
@@ -817,12 +824,12 @@ impl<'a> Launcher<'a> {
             "read": read,
             "jira_keys": [job.ticket],
             "keys_file": if on_ticket {
-                session_id.as_ref().map_or_else(PathBuf::new, |sid| state_dir.session_keys(sid))
+                state_dir.session_keys(id)
             } else {
                 PathBuf::new()
             },
             "reads_file": if handed {
-                session_id.as_ref().map_or_else(PathBuf::new, |sid| state_dir.session_reads(sid))
+                state_dir.session_reads(id)
             } else {
                 PathBuf::new()
             },

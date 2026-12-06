@@ -40,12 +40,12 @@ fn setup(name: &str, events: &[&str]) -> (PathBuf, StateDir, Connection, Registr
         .send(&mut conn, &reg, 1_000_000)
         .unwrap();
     }
+    let sid: prw_core::SessionId = "PRJ-1-billing-build".parse().unwrap();
     let part = Record {
-        id: "PRJ-1-billing-build".into(),
         kind: Kind::Build,
         key: prw_sessions::SessionKey::parse(&unit("PRJ-1", "billing")),
-        host: "PRJ-1-billing-build".into(),
-        ..Record::default()
+        host: Some(sid.clone()),
+        ..Record::new(sid)
     };
     Record::claim(&mut conn, &part, false).unwrap();
     (path, dir, conn, reg)
@@ -121,7 +121,7 @@ fn end_parts_closes_a_part_session_when_its_ticket_stopped() {
         "{lines:?}"
     );
     assert_eq!(
-        Record::get(&conn, "PRJ-1-billing-build")
+        Record::get(&conn, &"PRJ-1-billing-build".parse().unwrap())
             .unwrap()
             .unwrap()
             .state,
@@ -165,12 +165,12 @@ fn begin_parts_checks_out_second_repo_and_starts_its_part_session() {
     }
     .keep(&mut conn, "PRJ-1")
     .unwrap();
+    let main_sid: prw_core::SessionId = "PRJ-1-orders-plan".parse().unwrap();
     let main_session = Record {
-        id: "PRJ-1-orders-plan".into(),
         kind: Kind::Plan,
         key: prw_sessions::SessionKey::parse("PRJ-1"),
-        host: "PRJ-1-orders-plan".into(),
-        ..Record::default()
+        host: Some(main_sid.clone()),
+        ..Record::new(main_sid)
     };
     Record::claim(&mut conn, &main_session, false).unwrap();
     let skill = dir.session_skills().join("skills/prw-pr-implement");

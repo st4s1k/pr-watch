@@ -4,6 +4,7 @@ use crate::clock;
 use crate::commitsha::CommitSha;
 use crate::keepreply::POSTED;
 pub use crate::keepreply::{Replies, Reply, Standing};
+use crate::sessionid::SessionId;
 use crate::store::broken;
 use crate::wire::Failure;
 
@@ -304,7 +305,7 @@ impl<'a> Keep<'a> {
             .map_err(broken)
     }
 
-    pub fn ended_fixes(&self, pr: &str) -> Result<Vec<(String, i64)>, Failure> {
+    pub fn ended_fixes(&self, pr: &str) -> Result<Vec<(SessionId, i64)>, Failure> {
         let mut query = self
             .conn
             .prepare(

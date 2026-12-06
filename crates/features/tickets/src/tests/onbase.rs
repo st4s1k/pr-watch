@@ -316,12 +316,11 @@ fn follow_skips_mid_turn_and_tells_build_session_on_stop() {
     .keep(&mut conn, "PRJ-9")
     .unwrap();
     let record = Record {
-        id: "PRJ-9-orders-build".into(),
         kind: Kind::Build,
         key: prw_sessions::SessionKey::parse("PRJ-9"),
-        host: "PRJ-9-orders-build".into(),
+        host: Some("PRJ-9-orders-build".parse().unwrap()),
         event: "tool".into(),
-        ..Record::default()
+        ..Record::new("PRJ-9-orders-build".parse().unwrap())
     };
     Record::claim(&mut conn, &record, false).unwrap();
 

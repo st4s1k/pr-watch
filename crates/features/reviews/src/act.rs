@@ -188,7 +188,10 @@ impl Act {
             for key in ReviewPass::keys_in(ctx, state)? {
                 let pass = ReviewPass::of(&key);
                 let id = pass.session(ctx)?.unwrap_or_default();
-                let session = Record::get(ctx.conn, &id).ok().flatten();
+                let session = id
+                    .parse()
+                    .ok()
+                    .and_then(|sid| Record::get(ctx.conn, &sid).ok().flatten());
                 let live = session
                     .as_ref()
                     .is_some_and(|session| session.state != "ended");

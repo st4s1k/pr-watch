@@ -125,7 +125,8 @@ impl ChatWords<'_> {
             .and_then(|word| prw_guard::parse_kind(&word));
         named.or_else(|| {
             let conn = self.app.open().ok()?;
-            let record = Record::get(&conn, &Self::session()).ok()??;
+            let sid = Self::session().parse().ok()?;
+            let record = Record::get(&conn, &sid).ok()??;
             Some(record.kind)
         })
     }
@@ -135,7 +136,12 @@ impl ChatWords<'_> {
     }
 
     fn history(&self, id: &str, last: Option<usize>) -> Reply {
-        match Record::get(&self.app.open()?, id).map_err(usage)? {
+        let conn = self.app.open()?;
+        let found = match id.parse() {
+            Ok(sid) => Record::get(&conn, &sid).map_err(usage)?,
+            Err(_) => None,
+        };
+        match found {
             Some(record) => Ok(History::of(&record).read(last)),
             None => Err(usage(format!(
                 "no session called {id} is known; `prw sessions --all` lists them"

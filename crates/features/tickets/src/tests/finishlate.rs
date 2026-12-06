@@ -86,12 +86,12 @@ fn setup(
         )
         .unwrap();
     if session {
+        let sid: prw_core::SessionId = "PRJ-1-build".parse().unwrap();
         let record = Record {
-            id: "PRJ-1-build".into(),
             kind: Kind::Build,
             key: prw_sessions::SessionKey::parse("PRJ-1"),
-            host: "PRJ-1-build".into(),
-            ..Record::default()
+            host: Some(sid.clone()),
+            ..Record::new(sid)
         };
         Record::claim(&mut conn, &record, false).unwrap();
     }
@@ -174,7 +174,10 @@ fn a_session_that_did_not_say_done_in_two_hours_is_one_error_ends_and_the_step_i
     .run(&reg, &mut conn);
     assert!(prw_errors::Record::list(&conn, false).unwrap().is_empty());
     assert_ne!(
-        Record::get(&conn, "PRJ-1-build").unwrap().unwrap().state,
+        Record::get(&conn, &"PRJ-1-build".parse().unwrap())
+            .unwrap()
+            .unwrap()
+            .state,
         "ended"
     );
 
@@ -212,7 +215,10 @@ fn a_session_that_did_not_say_done_in_two_hours_is_one_error_ends_and_the_step_i
         errors[0].message
     );
     assert_eq!(
-        Record::get(&conn, "PRJ-1-build").unwrap().unwrap().state,
+        Record::get(&conn, &"PRJ-1-build".parse().unwrap())
+            .unwrap()
+            .unwrap()
+            .state,
         "ended"
     );
     assert_eq!(

@@ -29,7 +29,7 @@ impl<'a> View<'a> {
             "id": record.id, "kind": record.kind, "key": record.key, "pr": record.pr, "job": record.job,
             "claude": record.conversation.as_ref().map_or("", prw_core::ConversationId::as_str),
             "cli": record.cli.word(), "cliName": record.cli.name(),
-            "cliWhy": record.cli_why, "continuedFrom": record.continued_from,
+            "cliWhy": record.cli_why, "continuedFrom": record.continued_from.as_ref().map_or("", prw_core::SessionId::as_str),
             "since": clock::stamp(record.since), "state": record.state,
             "folder": record.folder, "now": record.now, "tool": record.tool, "tool_at": Self::stamp(record.tool_at),
             "event": record.event, "event_at": Self::stamp(record.event_at),
@@ -70,7 +70,12 @@ impl<'a> View<'a> {
         let records = Record::live(self.conn)?;
         let mut hosts = self.sessions.list();
         for host in &mut hosts {
-            if let Some(record) = records.iter().find(|record| host["id"] == record.host) {
+            if let Some(record) = records.iter().find(|record| {
+                record
+                    .host
+                    .as_ref()
+                    .is_some_and(|id| host["id"] == id.as_str())
+            }) {
                 Self::merge(host, record);
             }
         }
@@ -93,7 +98,12 @@ impl<'a> View<'a> {
         let mut sheet: Vec<Value> = records
             .iter()
             .map(|record| {
-                let host = hosts.iter().find(|host| host["id"] == record.host);
+                let host = hosts.iter().find(|host| {
+                    record
+                        .host
+                        .as_ref()
+                        .is_some_and(|id| host["id"] == id.as_str())
+                });
                 let mut one = Self::record(record);
                 one["live"] = json!(host.is_some() && record.state != "ended");
                 one["attached"] = json!(host.is_some_and(|host| host["attached"] == true));
@@ -102,9 +112,13 @@ impl<'a> View<'a> {
             })
             .collect();
         for host in hosts {
-            let owned = records
-                .iter()
-                .any(|record| record.state != "ended" && host["id"] == record.host);
+            let owned = records.iter().any(|record| {
+                record.state != "ended"
+                    && record
+                        .host
+                        .as_ref()
+                        .is_some_and(|id| host["id"] == id.as_str())
+            });
             if !owned {
                 let mut one = host;
                 one["live"] = json!(true);

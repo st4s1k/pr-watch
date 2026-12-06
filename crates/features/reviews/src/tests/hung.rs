@@ -25,7 +25,13 @@ fn a_hung_pass_ends_its_session_once_and_lets_go_of_its_claims() {
             Some("ended")
         );
     });
-    assert_eq!(Record::get(&w.conn, ID).unwrap().unwrap().state, "ended");
+    assert_eq!(
+        Record::get(&w.conn, &ID.parse().unwrap())
+            .unwrap()
+            .unwrap()
+            .state,
+        "ended"
+    );
     assert_eq!(
         Claim::of_session(&w.conn, ID).unwrap(),
         Vec::<String>::new()

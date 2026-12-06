@@ -24,7 +24,7 @@ impl<'a> Unanswered<'a> {
         if self.session.kind != Kind::Chat || self.payload.stop_active {
             return None;
         }
-        let chat = Chat::for_session(self.conn, &self.session.id)?;
+        let chat = Chat::for_session(self.conn, self.session.id.as_str())?;
         Chat::messages(self.conn, &chat.id, 0)
             .iter()
             .rev()

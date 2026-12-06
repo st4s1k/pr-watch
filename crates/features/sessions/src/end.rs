@@ -10,7 +10,7 @@ use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::ticketboard::TicketBoard;
-use prw_core::{clock, keep, log};
+use prw_core::{clock, keep, log, SessionId};
 
 use crate::images::Images;
 use crate::launch::Launcher;
@@ -27,46 +27,35 @@ const TRUST_ASKED: &str = "trust-asked";
 const TRUST_RESTARTED: &str = "trust-restarted";
 
 pub(crate) trait Host {
-    fn info(&self, host: &str) -> Result<serde_json::Value, ClientError>;
-    fn screen(&self, host: &str) -> Result<serde_json::Value, ClientError>;
-    fn press(&self, host: &str, keys: &[u8]) -> Result<(), ClientError>;
-    fn end(&self, host: &str);
-    fn wait_gone(&self, host: &str, limit: Duration);
+    fn info(&self, host: &SessionId) -> Result<serde_json::Value, ClientError>;
+    fn screen(&self, host: &SessionId) -> Result<serde_json::Value, ClientError>;
+    fn press(&self, host: &SessionId, keys: &[u8]) -> Result<(), ClientError>;
+    fn end(&self, host: &SessionId);
+    fn wait_gone(&self, host: &SessionId, limit: Duration);
     fn trust(&self, folder: &Path);
-    fn restart(&self, id: &str) -> Result<(), Error>;
+    fn restart(&self, id: &SessionId) -> Result<(), Error>;
 }
 
 struct RealHost<'a>(&'a End<'a>);
 
 impl Host for RealHost<'_> {
-    fn info(&self, host: &str) -> Result<serde_json::Value, ClientError> {
-        let id = host
-            .parse::<prw_core::SessionId>()
-            .map_err(|_| ClientError::NotRunning(host.to_string()))?;
-        self.0.sessions.info(&id)
+    fn info(&self, host: &SessionId) -> Result<serde_json::Value, ClientError> {
+        self.0.sessions.info(host)
     }
 
-    fn screen(&self, host: &str) -> Result<serde_json::Value, ClientError> {
-        let id = host
-            .parse::<prw_core::SessionId>()
-            .map_err(|_| ClientError::NotRunning(host.to_string()))?;
-        self.0.sessions.screen(&id)
+    fn screen(&self, host: &SessionId) -> Result<serde_json::Value, ClientError> {
+        self.0.sessions.screen(host)
     }
 
-    fn press(&self, host: &str, keys: &[u8]) -> Result<(), ClientError> {
-        let id = host
-            .parse::<prw_core::SessionId>()
-            .map_err(|_| ClientError::NotRunning(host.to_string()))?;
-        self.0.sessions.press(&id, keys)
+    fn press(&self, host: &SessionId, keys: &[u8]) -> Result<(), ClientError> {
+        self.0.sessions.press(host, keys)
     }
 
-    fn end(&self, host: &str) {
-        if let Ok(id) = host.parse::<prw_core::SessionId>() {
-            let _ = self.0.sessions.end(&id);
-        }
+    fn end(&self, host: &SessionId) {
+        let _ = self.0.sessions.end(host);
     }
 
-    fn wait_gone(&self, host: &str, limit: Duration) {
+    fn wait_gone(&self, host: &SessionId, limit: Duration) {
         self.0.wait_gone(host, limit);
     }
 
@@ -74,7 +63,7 @@ impl Host for RealHost<'_> {
         let _ = env::trust(folder);
     }
 
-    fn restart(&self, id: &str) -> Result<(), Error> {
+    fn restart(&self, id: &SessionId) -> Result<(), Error> {
         Launcher::resume_only(
             self.0.state_dir,
             self.0.sessions,
@@ -116,21 +105,18 @@ impl<'a> End<'a> {
     }
 
     pub fn finish(&self, conn: &mut Connection, session: &Record) {
-        if let Ok(id) = session.host.parse::<prw_core::SessionId>() {
-            let _ = self.sessions.end(&id);
+        if let Some(ref sid) = session.host {
+            let _ = self.sessions.end(sid);
+            self.wait_gone(sid, CLOSING);
         }
-        self.wait_gone(&session.host, CLOSING);
         Worked::of(self.state_dir).log(conn, self.jira, session, None);
         SessionFolder::remove(self.state_dir, &session.id);
         Images::of(self.state_dir, self.programs).prune();
     }
 
-    pub fn wait_gone(&self, id: &str, limit: Duration) {
-        let Ok(id) = id.parse::<prw_core::SessionId>() else {
-            return;
-        };
+    pub fn wait_gone(&self, id: &SessionId, limit: Duration) {
         let began = clock::begin();
-        while self.sessions.info(&id).is_ok() && began.elapsed() < limit {
+        while self.sessions.info(id).is_ok() && began.elapsed() < limit {
             std::thread::sleep(Duration::from_millis(25));
         }
     }
@@ -140,7 +126,10 @@ impl<'a> End<'a> {
     }
 
     fn trust_check(conn: &mut Connection, session: &Record, host: &dyn Host) -> bool {
-        let Ok(screen) = host.screen(&session.host) else {
+        let Some(ref sid) = session.host else {
+            return false;
+        };
+        let Ok(screen) = host.screen(sid) else {
             return false;
         };
         let lines: Vec<String> = screen["lines"]
@@ -153,7 +142,7 @@ impl<'a> End<'a> {
             return false;
         };
         let asked = keep::Keep::on(conn)
-            .note_get(TRUST_ASKED, &session.id)
+            .note_get(TRUST_ASKED, session.id.as_str())
             .ok()
             .flatten();
         let began = session.began.to_string();
@@ -161,22 +150,22 @@ impl<'a> End<'a> {
             if !session.folder.is_empty() {
                 host.trust(Path::new(&session.folder));
             }
-            if host.press(&session.host, &keys).is_ok() {
-                let _ = keep::Keep::on(conn).note_put(TRUST_ASKED, &session.id, &began);
+            if host.press(sid, &keys).is_ok() {
+                let _ = keep::Keep::on(conn).note_put(TRUST_ASKED, session.id.as_str(), &began);
                 log::action(&format!("{}: answered the trust question", session.id));
                 return true;
             }
             return false;
         }
         let restarted = keep::Keep::on(conn)
-            .note_get(TRUST_RESTARTED, &session.id)
+            .note_get(TRUST_RESTARTED, session.id.as_str())
             .ok()
             .flatten();
         let since = session.since.to_string();
         if restarted.as_deref() != Some(since.as_str()) {
-            let _ = keep::Keep::on(conn).note_put(TRUST_RESTARTED, &session.id, &since);
-            host.end(&session.host);
-            host.wait_gone(&session.host, CLOSING);
+            let _ = keep::Keep::on(conn).note_put(TRUST_RESTARTED, session.id.as_str(), &since);
+            host.end(sid);
+            host.wait_gone(sid, CLOSING);
             match host.restart(&session.id) {
                 Ok(()) => {
                     log::action(&format!(
@@ -198,7 +187,10 @@ impl<'a> End<'a> {
         let settings = Settings::of(self.state_dir);
         for session in Record::live(conn)? {
             let starting = session.state == "starting" && session.began + START_GRACE > now;
-            let info = host.info(&session.host);
+            let info = match session.host {
+                Some(ref sid) => host.info(sid),
+                None => Err(ClientError::NotRunning(String::new())),
+            };
             if !starting && info.is_err() {
                 if !session.pr.is_empty() {
                     log::action(&format!(
@@ -233,8 +225,10 @@ impl<'a> End<'a> {
                 ));
                 crate::event::Event::clear_asking(conn, &session.id);
                 Record::set_state(conn, &session.id, Session::Ended)?;
-                host.end(&session.host);
-                host.wait_gone(&session.host, CLOSING);
+                if let Some(ref sid) = session.host {
+                    host.end(sid);
+                    host.wait_gone(sid, CLOSING);
+                }
                 Worked::of(self.state_dir).log(conn, self.jira, &session, None);
                 Images::of(self.state_dir, self.programs).prune();
             }

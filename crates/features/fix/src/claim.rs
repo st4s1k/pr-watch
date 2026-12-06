@@ -68,7 +68,7 @@ impl Claim {
                 }
                 one.is_some()
             } else {
-                match ours.iter().find(|record| record.id == who) {
+                match ours.iter().find(|record| record.id.as_str() == who) {
                     Some(record) => record.state != "ended",
                     None => yours.iter().any(|one| Owner::called(one) == who),
                 }

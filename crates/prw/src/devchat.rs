@@ -17,6 +17,7 @@ use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
+use prw_core::SessionId;
 use prw_sessions::record::Record;
 use prw_sessions::Session;
 use prw_window::prw::Told;
@@ -180,12 +181,12 @@ impl DevChatApi {
         let sessions = SessionHost::new(&self.dev_state_dir);
         if let Some(id) = chat_id {
             if let Some(chat) = Chat::get(conn, id) {
-                if !chat.session.is_empty() {
-                    if let Ok(Some(record)) = Record::get(conn, &chat.session) {
+                if let Ok(sid) = chat.session.parse::<SessionId>() {
+                    if let Ok(Some(record)) = Record::get(conn, &sid) {
                         if record.cli != active {
                             if record.state != "ended" {
-                                if let Ok(host) = record.host.parse() {
-                                    let _ = sessions.end(&host);
+                                if let Some(ref host) = record.host {
+                                    let _ = sessions.end(host);
                                 }
                                 let _ = Record::set_state(conn, &record.id, Session::Ended);
                             }

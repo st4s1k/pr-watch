@@ -54,12 +54,12 @@ impl World {
     }
 
     fn session(&mut self, kind: Kind, ended: bool) {
+        let sid: prw_core::SessionId = "review-1".parse().unwrap();
         let record = Record {
-            id: "review-1".into(),
             kind,
             pr: PR_KEY.into(),
-            host: "review-1".into(),
-            ..Record::default()
+            host: Some(sid.clone()),
+            ..Record::new(sid)
         };
         Record::claim(&mut self.conn, &record, false).unwrap();
         if ended {

@@ -175,14 +175,20 @@ impl SessionsWords<'_> {
         let session = Record::of_pr(&conn, pr)
             .map_err(usage)?
             .ok_or_else(|| refused(format!("no session holds {pr}")))?;
-        let host: prw_core::SessionId = session.host.parse()?;
-        Client::new(state_dir).send(&host, text).map_err(refused)?;
+        let host = session
+            .host
+            .as_ref()
+            .ok_or_else(|| refused(format!("{} has no host", session.id)))?;
+        Client::new(state_dir).send(host, text).map_err(refused)?;
         Ok(format!("told {}\n", session.id))
     }
 
     pub fn restart(&self, id: &str, text: &str) -> Reply {
         let (state_dir, mut conn) = (self.app.state_dir(), self.app.open()?);
-        let session = Record::get(&conn, id)
+        let sid: prw_core::SessionId = id
+            .parse()
+            .map_err(|_| refused(format!("no session {id} is kept")))?;
+        let session = Record::get(&conn, &sid)
             .map_err(usage)?
             .ok_or_else(|| refused(format!("no session {id} is kept")))?;
         let adapters = self.app.adapters();
@@ -190,13 +196,15 @@ impl SessionsWords<'_> {
         let jira = board.signed_in().then_some(board);
         let end = End::of(state_dir, adapters.sessions(), adapters.programs(), jira);
         let went = end.close(&mut conn, &session).and_then(|()| {
-            end.wait_gone(&session.host, std::time::Duration::from_secs(30));
+            if let Some(ref host) = session.host {
+                end.wait_gone(host, std::time::Duration::from_secs(30));
+            }
             Launcher::resume_only(
                 state_dir,
                 adapters.sessions(),
                 adapters.programs(),
                 jira,
-                id,
+                &sid,
                 text,
             )
         });

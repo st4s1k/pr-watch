@@ -104,7 +104,7 @@ impl Reread {
         let live = Record::live(ctx.conn).unwrap_or_default();
         let alive = pass
             .session(ctx)?
-            .is_some_and(|id| live.iter().any(|one| one.id == id));
+            .is_some_and(|id| live.iter().any(|one| one.id.as_str() == id));
         if !alive {
             return Ok(Self::said(
                 "its session ended, the review's settle ends the pass",

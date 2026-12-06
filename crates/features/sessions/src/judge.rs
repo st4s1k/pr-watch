@@ -11,7 +11,7 @@ use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::ticketboard::TicketBoard;
-use prw_core::{clock, door, keep, log};
+use prw_core::{clock, door, keep, log, SessionId};
 use prw_pr::engine::PR;
 use prw_pr::reread::Reread;
 
@@ -128,7 +128,12 @@ impl Judge<'_> {
     }
 
     pub fn wake(&mut self, session: &Record, sign: Sign, now: i64) -> Result<bool, Error> {
-        self.start(&session.id, &Judge::prompt(session, sign), sign.word(), now)
+        self.start(
+            session.id.as_str(),
+            &Judge::prompt(session, sign),
+            sign.word(),
+            now,
+        )
     }
 
     pub fn wake_key(&mut self, look: &KeyLook, now: i64) -> Result<bool, Error> {
@@ -175,11 +180,13 @@ impl Judge<'_> {
     fn moved(&mut self, session: &Record, note: &str, now: i64) {
         log::action(&format!("{}: {note}", session.id));
         let silent = (now - session.event_at.max(session.tool_at).max(session.began)).max(0);
-        Entry::of_session(self.conn, session, silent, now, note).keep(self.conn, &session.id);
+        Entry::of_session(self.conn, session, silent, now, note)
+            .keep(self.conn, session.id.as_str());
     }
 
     fn live(&self, id: &str) -> Result<Record, Error> {
-        Record::get(self.conn, id)?
+        let session_id: SessionId = id.parse().map_err(|_| Error::NotLive(id.into()))?;
+        Record::get(self.conn, &session_id)?
             .filter(|session| session.state != "ended")
             .ok_or_else(|| Error::NotLive(id.into()))
     }
@@ -210,7 +217,7 @@ impl Judge<'_> {
             event: "end",
             ..Change::default()
         };
-        Record::change(self.conn, id, &again, now)?;
+        Record::change(self.conn, &session.id, &again, now)?;
         self.moved(&session, "closed and started again", now);
         End::of(self.state_dir, self.sessions, self.programs, self.jira)
             .close(self.conn, &session)?;
@@ -219,7 +226,7 @@ impl Judge<'_> {
             self.sessions,
             self.programs,
             self.jira,
-            id,
+            &session.id,
             session.go_on_words(),
         )?;
         Ok(Resumed::Again)
@@ -234,7 +241,11 @@ impl Judge<'_> {
     }
 
     pub fn log_text(&self, id: &str) -> Result<String, Error> {
-        let Some(session) = Record::get(self.conn, id)? else {
+        let Some(session) = id
+            .parse()
+            .ok()
+            .and_then(|sid| Record::get(self.conn, &sid).ok().flatten())
+        else {
             return self.key_log_text(id);
         };
         let mut text = format!(

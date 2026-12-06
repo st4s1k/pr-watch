@@ -58,7 +58,7 @@ impl<'a> Told<'a> {
                 })
                 .unwrap_or_default(),
             at: get(TOLD_AT).and_then(|at| at.parse().ok()),
-            stopped: Tell::of(&session.id, key).stopped(conn),
+            stopped: Tell::of(session.id.as_str(), key).stopped(conn),
         }
     }
 }
@@ -141,7 +141,7 @@ impl Lines {
                 json!({"kind": "approval", "who": who, "since": stamp(since)})
             }
             (Some(since), _) => {
-                let last = Beats::new(conn).of_session(who).max(since);
+                let last = Beats::new(conn).of_session(who.as_str()).max(since);
                 let idle =
                     told.session.line.waits.is_empty() && uncounted::awake(last, now) >= IDLE;
                 let kind = if idle { "idle" } else { "on it" };

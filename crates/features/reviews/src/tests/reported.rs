@@ -10,15 +10,15 @@ const PLAN: &str = "plan-b";
 fn world(mine: bool) -> World {
     let mut w = World::new("reported");
     w.live(REVIEW, Kind::Review, "working", NOW - 60);
+    let sid: prw_core::SessionId = PLAN.parse().unwrap();
     let plan = Record {
-        id: PLAN.into(),
         kind: Kind::Plan,
         key: prw_sessions::SessionKey::parse("ORD-5"),
-        host: PLAN.into(),
+        host: Some(sid.clone()),
         since: NOW - 600,
         began: NOW - 600,
         state: "starting".into(),
-        ..Record::default()
+        ..Record::new(sid)
     };
     Record::claim(&mut w.conn, &plan, false).unwrap();
     w.picture(&Picture {

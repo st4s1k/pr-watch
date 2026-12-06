@@ -85,14 +85,11 @@ impl<'a> Close<'a> {
     }
 
     fn attached(&self, session: &Record) -> bool {
-        session
-            .host
-            .parse::<prw_core::SessionId>()
-            .is_ok_and(|host| {
-                self.sessions
-                    .info(&host)
-                    .is_ok_and(|info| info["attached"] == true)
-            })
+        session.host.as_ref().is_some_and(|host| {
+            self.sessions
+                .info(host)
+                .is_ok_and(|info| info["attached"] == true)
+        })
     }
 
     fn held(&self, session: &Record, ended: i64) -> bool {
@@ -116,7 +113,10 @@ impl<'a> Close<'a> {
     }
 
     pub fn replace(&self, ctx: &mut Ctx, key: &str, id: &str) -> Result<bool, Failure> {
-        let Some(session) = Record::get(ctx.conn, id)
+        let Some(sid) = id.parse().ok() else {
+            return Ok(false);
+        };
+        let Some(session) = Record::get(ctx.conn, &sid)
             .map_err(refused)?
             .filter(|session| session.pr == key)
         else {
@@ -164,7 +164,7 @@ impl<'a> Close<'a> {
                 } else {
                     session.began
                 },
-                id: session.id,
+                id: session.id.to_string(),
             })
         })
         .collect())

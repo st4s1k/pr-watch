@@ -11,7 +11,7 @@ fn session(kind: Kind, key: &str, pr: &str) -> Record {
         kind,
         key: prw_sessions::SessionKey::parse(key),
         pr: pr.into(),
-        ..Record::default()
+        ..Record::new(format!("{}-1", kind.word()).parse().unwrap())
     }
 }
 

@@ -5,7 +5,7 @@ fn session(state: &str, event: &str, now: &str) -> Record {
         state: state.into(),
         event: event.into(),
         now: now.into(),
-        ..Record::default()
+        ..Record::new("test-1".parse().unwrap())
     }
 }
 

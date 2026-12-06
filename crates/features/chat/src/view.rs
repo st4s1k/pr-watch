@@ -96,7 +96,7 @@ impl<'a> View<'a> {
         let doing = ChatSession::live(self.conn, &chat);
         let session = doing.as_ref().map_or_else(
             || ChatSession::name(self.state_dir, self.conn, &chat),
-            |record| record.id.clone(),
+            |record| record.id.to_string(),
         );
         let public = Spec::public(&chat);
         let mut all = Chat::messages(self.conn, &chat.id, 0);

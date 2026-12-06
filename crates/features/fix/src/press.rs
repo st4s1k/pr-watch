@@ -85,7 +85,7 @@ impl Press {
                 .map_or(picture.branch.as_str(), prw_core::TicketKey::as_str);
             return (false, format!("{toast}: no Claude session on {on} to tell"));
         };
-        if tell::Tell::of(&session.id, &key).stopped(ctx.conn) {
+        if tell::Tell::of(session.id.as_str(), &key).stopped(ctx.conn) {
             return (
                 false,
                 format!(
@@ -105,7 +105,11 @@ impl Press {
         let ids = open.ids();
         match Sender::new(state_dir, sessions).send(&session, &text) {
             Ok(()) => {
-                let _ = tell::Tell::of(&session.id, &key).heard(ctx.conn, &open.heard(), ctx.now);
+                let _ = tell::Tell::of(session.id.as_str(), &key).heard(
+                    ctx.conn,
+                    &open.heard(),
+                    ctx.now,
+                );
                 (
                     true,
                     format!(

@@ -78,9 +78,11 @@ impl WatchWords<'_> {
 
     fn judges(&self, id: &str) -> Result<(), Failure> {
         let caller = std::env::var("PR_WATCH_BACKGROUND").unwrap_or_default();
-        let judge = prw_sessions::record::Record::get(&self.conn, &caller)
-            .ok()
-            .flatten();
+        let judge = caller.parse().ok().and_then(|sid| {
+            prw_sessions::record::Record::get(&self.conn, &sid)
+                .ok()
+                .flatten()
+        });
         match judge {
             Some(judge) if judge.kind == Kind::Watch && judge.key.to_string() != id => Err(usage(
                 format!("{caller} was started to look at {}, not {id}", judge.key),
@@ -103,7 +105,12 @@ impl WatchWords<'_> {
     }
 
     fn table_of(&self, id: &str) -> Option<&'static str> {
-        if Record::get(&self.conn, id).ok().flatten().is_some() {
+        if id
+            .parse()
+            .ok()
+            .and_then(|sid| Record::get(&self.conn, &sid).ok().flatten())
+            .is_some()
+        {
             return None;
         }
         [PR, STEP_TABLE].into_iter().find(|table| {
@@ -265,7 +272,10 @@ impl WatchWords<'_> {
             WatchMove::Resume => match self.judge(jira).resume(id, now).map_err(usage)? {
                 Resumed::Again => Ok(format!("{id}: closed, started again\n")),
                 Resumed::YourCall => {
-                    let session = prw_sessions::record::Record::get(&self.conn, id)
+                    let sid: prw_core::SessionId = id
+                        .parse()
+                        .map_err(|_| usage(format!("no session {id} is kept")))?;
+                    let session = prw_sessions::record::Record::get(&self.conn, &sid)
                         .map_err(usage)?
                         .ok_or_else(|| usage(format!("no session {id} is kept")))?;
                     let line = format!("{id} was stuck again after a restart: your call");

@@ -151,14 +151,14 @@ pub(crate) mod pr_fix {
     fn the_fix_session_answers_to_the_plan_session_of_the_story() {
         let (w, _) = auto_world();
         let plan = common::session_id(Kind::Plan, "ORD-5", "orders", "");
+        let plan_id: prw_core::SessionId = plan.parse().unwrap();
         let mut conn = prw_core::store::open(&w.s.state().join("pr-watch.db")).unwrap();
         let record = prw_sessions::record::Record {
-            id: plan.into(),
             kind: Kind::Plan,
             key: prw_sessions::SessionKey::parse("ORD-5"),
-            host: plan.into(),
+            host: Some(plan_id.clone()),
             since: prw_core::clock::parse(T0).unwrap(),
-            ..Default::default()
+            ..prw_sessions::record::Record::new(plan_id)
         };
         prw_sessions::record::Record::claim(&mut conn, &record, false).unwrap();
         assert_eq!(prw(&w, T0, &["check", "--once"]).code, 0);

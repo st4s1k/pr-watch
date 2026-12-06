@@ -13,7 +13,7 @@ use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
 use prw_core::ticketboard::TicketBoard;
-use prw_core::{ConversationId, GitError, TicketKey};
+use prw_core::{ConversationId, GitError, SessionId, TicketKey};
 use rusqlite::{params, OptionalExtension, Row};
 
 use crate::launch::Launcher;
@@ -21,14 +21,14 @@ use crate::options;
 use crate::sessionkey::SessionKey;
 use crate::Session;
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Record {
-    pub id: String,
+    pub id: SessionId,
     pub kind: Kind,
     pub key: SessionKey,
     pub pr: String,
     pub job: String,
-    pub host: String,
+    pub host: Option<SessionId>,
     pub conversation: Option<ConversationId>,
     pub since: i64,
     pub state: String,
@@ -47,12 +47,41 @@ pub struct Record {
     pub cli_why: String,
     pub cli_model: String,
     pub cli_effort: String,
-    pub continued_from: String,
+    pub continued_from: Option<SessionId>,
 }
 
 pub const GO_ON: &str = "Go on where you stopped.";
 
 impl Record {
+    pub fn new(id: SessionId) -> Record {
+        Record {
+            id,
+            kind: Kind::default(),
+            key: SessionKey::default(),
+            pr: String::new(),
+            job: String::new(),
+            host: None,
+            conversation: None,
+            since: 0,
+            state: String::new(),
+            folder: String::new(),
+            began: 0,
+            event: String::new(),
+            event_at: 0,
+            now: String::new(),
+            tool: String::new(),
+            tool_at: 0,
+            restarted: false,
+            line: Line::default(),
+            first: String::new(),
+            pass: options::Pass::default(),
+            cli: Cli::default(),
+            cli_why: String::new(),
+            cli_model: String::new(),
+            cli_effort: String::new(),
+            continued_from: None,
+        }
+    }
     pub fn first_or<'a>(&'a self, otherwise: &'a str) -> &'a str {
         if self.first.is_empty() {
             otherwise
@@ -153,6 +182,19 @@ impl Record {
     }
 
     fn read(row: &Row) -> rusqlite::Result<Record> {
+        let opt_session = |col: usize| -> rusqlite::Result<Option<SessionId>> {
+            let raw: String = row.get(col)?;
+            (!raw.is_empty())
+                .then(|| raw.parse())
+                .transpose()
+                .map_err(|err| {
+                    rusqlite::Error::FromSqlConversionFailure(
+                        col,
+                        rusqlite::types::Type::Text,
+                        Box::new(err),
+                    )
+                })
+        };
         let raw_conversation: String = row.get(6)?;
         let conversation = (!raw_conversation.is_empty())
             .then(|| raw_conversation.parse())
@@ -170,7 +212,7 @@ impl Record {
             key: row.get(2)?,
             pr: row.get(3)?,
             job: row.get(4)?,
-            host: row.get(5)?,
+            host: opt_session(5)?,
             conversation,
             since: row.get(7)?,
             state: row.get(8)?,
@@ -194,7 +236,7 @@ impl Record {
             cli_why: row.get(24)?,
             cli_model: row.get(25)?,
             cli_effort: row.get(26)?,
-            continued_from: row.get(27)?,
+            continued_from: opt_session(27)?,
         })
     }
 
@@ -238,12 +280,12 @@ impl Record {
         Self::place(conn, wanted, resumes.then_some(Ended::OfCard).as_ref())
     }
 
-    pub fn claim_chat(conn: &mut Connection, wanted: &Record, own: &str) -> Result<Claim, Error> {
-        Self::place(
-            conn,
-            wanted,
-            (!own.is_empty()).then_some(Ended::Own(own)).as_ref(),
-        )
+    pub fn claim_chat(
+        conn: &mut Connection,
+        wanted: &Record,
+        own: Option<&SessionId>,
+    ) -> Result<Claim, Error> {
+        Self::place(conn, wanted, own.map(Ended::Own).as_ref())
     }
 
     pub fn holding(
@@ -280,14 +322,14 @@ impl Record {
                          ORDER BY began DESC LIMIT 1"
                     ),
                     params![wanted.pr, wanted.key, wanted.kind],
-                    |row| row.get::<_, String>(0),
+                    |row| row.get::<_, SessionId>(0),
                 )
                 .optional()?,
             Some(Ended::Own(id)) => tx
                 .query_row(
                     "SELECT id FROM sessions WHERE state = 'ended' AND kind = 'chat' AND id = ?1",
                     [id],
-                    |row| row.get::<_, String>(0),
+                    |row| row.get::<_, SessionId>(0),
                 )
                 .optional()?,
         };
@@ -295,9 +337,8 @@ impl Record {
             tx.execute(
                 "UPDATE sessions SET state = 'starting', host = id, began = ?2, event = '', event_at = 0, now = '',
                      tool = '', tool_at = 0, restarted = 0, folder = ?3, pass = ?4 WHERE id = ?1",
-                params![id, wanted.began, wanted.folder, wanted.pass],
-            )
-    ?;
+                params![&id, wanted.began, wanted.folder, wanted.pass],
+            )?;
             tx.commit()?;
             return Ok(Claim::Resumed(id));
         }
@@ -310,13 +351,13 @@ impl Record {
             if !taken {
                 break;
             }
-            id = format!("{}-{round}", wanted.id);
+            id = wanted.id.suffixed(round);
         }
         tx.execute(
             "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, folder, began, pass, cli, cli_why, cli_model, cli_effort, continued_from)
              VALUES (?1, ?2, ?3, ?4, ?5, ?1, ?6, ?7, 'starting', ?8, ?7, ?9, ?10, ?11, ?12, ?13, ?14)",
             params![
-                id,
+                &id,
                 wanted.kind,
                 wanted.key,
                 wanted.pr,
@@ -332,14 +373,17 @@ impl Record {
                 wanted.cli_why,
                 wanted.cli_model,
                 wanted.cli_effort,
-                wanted.continued_from
+                wanted
+                    .continued_from
+                    .as_ref()
+                    .map_or("", SessionId::as_str)
             ],
         )?;
         tx.commit()?;
         Ok(Claim::Placed(id))
     }
 
-    pub fn set_state(conn: &mut Connection, id: &str, state: Session) -> Result<(), Error> {
+    pub fn set_state(conn: &mut Connection, id: &SessionId, state: Session) -> Result<(), Error> {
         let tx = store::Store::write(conn)?;
         tx.execute(
             "UPDATE sessions SET state = ?2 WHERE id = ?1",
@@ -348,7 +392,7 @@ impl Record {
         tx.commit().map_err(Error::Db)
     }
 
-    pub fn remove(conn: &mut Connection, id: &str) -> Result<(), Error> {
+    pub fn remove(conn: &mut Connection, id: &SessionId) -> Result<(), Error> {
         let tx = store::Store::write(conn)?;
         tx.execute("DELETE FROM sessions WHERE id = ?1", [id])?;
         tx.commit().map_err(Error::Db)
@@ -356,7 +400,7 @@ impl Record {
 
     pub fn set_conversation(
         conn: &mut Connection,
-        id: &str,
+        id: &SessionId,
         conversation: &ConversationId,
     ) -> Result<(), Error> {
         let tx = store::Store::write(conn)?;
@@ -433,7 +477,7 @@ impl Record {
         .map_err(Error::Db)
     }
 
-    pub fn get(conn: &Connection, id: &str) -> Result<Option<Record>, Error> {
+    pub fn get(conn: &Connection, id: &SessionId) -> Result<Option<Record>, Error> {
         conn.query_row(
             &format!("SELECT {COLUMNS} FROM sessions WHERE id = ?1"),
             [id],
@@ -451,7 +495,12 @@ impl Record {
         rows.collect::<Result<_, _>>().map_err(Error::Db)
     }
 
-    pub fn change(conn: &mut Connection, id: &str, change: &Change, at: i64) -> Result<(), Error> {
+    pub fn change(
+        conn: &mut Connection,
+        id: &SessionId,
+        change: &Change,
+        at: i64,
+    ) -> Result<(), Error> {
         let tx = store::Store::write(conn)?;
         tx.execute(
             "UPDATE sessions SET state = COALESCE(?2, state), event = ?3, event_at = ?4, now = COALESCE(?5, now),
@@ -485,7 +534,7 @@ impl Record {
 
     pub fn retarget(
         conn: &mut Connection,
-        id: &str,
+        id: &SessionId,
         kind: Kind,
         folder: &str,
     ) -> Result<(), Error> {
@@ -497,7 +546,7 @@ impl Record {
         tx.commit().map_err(Error::Db)
     }
 
-    pub fn rename(conn: &mut Connection, id: &str, new: &str) -> Result<(), Error> {
+    pub fn rename(conn: &mut Connection, id: &SessionId, new: &SessionId) -> Result<(), Error> {
         let tx = store::Store::write(conn)?;
         let taken: bool = tx.query_row(
             "SELECT EXISTS (SELECT 1 FROM sessions WHERE id = ?1)",
@@ -529,7 +578,7 @@ impl Record {
         tx.commit().map_err(Error::Db)
     }
 
-    pub fn relabel(conn: &mut Connection, id: &str, kind: Kind) -> Result<(), Error> {
+    pub fn relabel(conn: &mut Connection, id: &SessionId, kind: Kind) -> Result<(), Error> {
         let tx = store::Store::write(conn)?;
         tx.execute(
             "UPDATE sessions SET kind = ?2, job = ?2 WHERE id = ?1",
@@ -538,7 +587,7 @@ impl Record {
         tx.commit().map_err(Error::Db)
     }
 
-    pub fn set_restarted(conn: &mut Connection, id: &str, spent: bool) -> Result<(), Error> {
+    pub fn set_restarted(conn: &mut Connection, id: &SessionId, spent: bool) -> Result<(), Error> {
         let tx = store::Store::write(conn)?;
         tx.execute(
             "UPDATE sessions SET restarted = ?2 WHERE id = ?1",
@@ -547,7 +596,7 @@ impl Record {
         tx.commit().map_err(Error::Db)
     }
 
-    pub fn set_first(conn: &mut Connection, id: &str, text: &str) -> Result<(), Error> {
+    pub fn set_first(conn: &mut Connection, id: &SessionId, text: &str) -> Result<(), Error> {
         let tx = store::Store::write(conn)?;
         tx.execute(
             "UPDATE sessions SET first_prompt = ?2 WHERE id = ?1",
@@ -556,7 +605,7 @@ impl Record {
         tx.commit().map_err(Error::Db)
     }
 
-    pub fn restart(conn: &mut Connection, id: &str, began: i64) -> Result<(), Error> {
+    pub fn restart(conn: &mut Connection, id: &SessionId, began: i64) -> Result<(), Error> {
         let tx = store::Store::write(conn)?;
         tx.execute(
             "UPDATE sessions SET state = 'starting', host = id, began = ?2 WHERE id = ?1",
@@ -578,7 +627,7 @@ impl Record {
         .map_err(Error::Db)
     }
 
-    pub fn set_line(conn: &mut Connection, id: &str, line: &Line) -> Result<(), Error> {
+    pub fn set_line(conn: &mut Connection, id: &SessionId, line: &Line) -> Result<(), Error> {
         let tx = store::Store::write(conn)?;
         tx.execute(
             "UPDATE sessions SET doing = ?2, waits = ?3, waits_on = ?4, line_at = ?5 WHERE id = ?1",
@@ -615,14 +664,14 @@ impl Line {
 
 enum Ended<'a> {
     OfCard,
-    Own(&'a str),
+    Own(&'a SessionId),
 }
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Claim {
-    Placed(String),
-    Resumed(String),
-    Has(String),
+    Placed(SessionId),
+    Resumed(SessionId),
+    Has(SessionId),
 }
 
 const COLUMNS: &str = "id, kind, key, pr, job, host, claude, since, state, folder, began, event, event_at, now, tool, tool_at, restarted, doing, waits, waits_on, line_at, first_prompt, pass, cli, cli_why, cli_model, cli_effort, continued_from";

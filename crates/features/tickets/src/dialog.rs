@@ -110,7 +110,7 @@ impl Dialog {
             .any(|one| one.id == session.id)
             .then_some(())?;
         let found = match session.cli {
-            Cli::Agy => Self::from_note(conn, &session.id).or_else(|| {
+            Cli::Agy => Self::from_note(conn, session.id.as_str()).or_else(|| {
                 Self::read_for(
                     session.cli,
                     Path::new(&session.folder),
@@ -174,12 +174,8 @@ impl Dialog {
         let session = Ticket::of(conn, key)
             .last_session(conn)
             .ok_or_else(|| Error::Refused("no session".into()))?;
-        let session_id: prw_core::SessionId = session
-            .id
-            .parse()
-            .map_err(|why| Error::Refused(format!("{why}")))?;
         sessions
-            .press(&session_id, &Self::keys_of(choice, of > 1 && at + 1 == of))
+            .press(&session.id, &Self::keys_of(choice, of > 1 && at + 1 == of))
             .map_err(|why| Error::Refused(format!("Its window did not take the keys: {why}")))?;
         let id = opened["id"].as_str().unwrap_or("");
         keep::Keep::on(conn).note_put(NOTE, key, &format!("{id}\t{}", at + 1))?;

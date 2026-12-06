@@ -20,9 +20,8 @@ fn world(name: &str, looks: &[i64]) -> (Connection, StateDir) {
 
 fn session() -> Record {
     Record {
-        id: "fix-1".into(),
         kind: Kind::Fix,
-        ..Record::default()
+        ..Record::new("fix-1".parse().unwrap())
     }
 }
 

@@ -193,12 +193,12 @@ impl Card<'_> {
                 "cli": record.cli.word(),
                 "cliName": record.cli.name(),
                 "cliWhy": record.cli_why,
-                "continuedFrom": record.continued_from,
+                "continuedFrom": record.continued_from.as_ref().map_or("", prw_core::SessionId::as_str),
                 "state": record.state,
             }));
-            current = (!prev.is_empty())
-                .then(|| Record::get(conn, &prev).ok().flatten())
-                .flatten();
+            current = prev
+                .as_ref()
+                .and_then(|id| Record::get(conn, id).ok().flatten());
         }
         chain.reverse();
         chain

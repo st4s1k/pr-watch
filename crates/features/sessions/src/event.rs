@@ -8,7 +8,7 @@ use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::ticketboard::TicketBoard;
-use prw_core::{clock, keep, store};
+use prw_core::{clock, keep, store, SessionId};
 use serde_json::{json, Value};
 
 use crate::did::Done;
@@ -107,8 +107,8 @@ impl<'a> Event<'a> {
         Ok(())
     }
 
-    pub(crate) fn clear_asking(conn: &store::Connection, id: &str) {
-        let _ = keep::Keep::on(conn).note_del(ASKING, id);
+    pub(crate) fn clear_asking(conn: &store::Connection, id: &SessionId) {
+        let _ = keep::Keep::on(conn).note_del(ASKING, id.as_str());
     }
 
     pub fn apply(&self, word: &str, input: &str) -> Result<String, Error> {
@@ -120,9 +120,11 @@ impl<'a> Event<'a> {
         {
             return Err(Error::NotAnEvent(word.into()));
         }
+        let session_id: SessionId = id.parse().map_err(|_| Error::NoSession(id.into()))?;
         let hook: Value = serde_json::from_str(input).unwrap_or_default();
         let mut conn = store::open(&state_dir.db())?;
-        let session = Record::get(&conn, id)?.ok_or_else(|| Error::NoSession(id.into()))?;
+        let session =
+            Record::get(&conn, &session_id)?.ok_or_else(|| Error::NoSession(id.into()))?;
         if word == "status" {
             let shown = StoryLine::of(state_dir).lines(&session.key.to_string());
             return Ok(if shown.is_empty() {
@@ -149,9 +151,9 @@ impl<'a> Event<'a> {
         let payload = provider.read_hook(&hook);
         let at = clock::now();
         if word == "start" {
-            Self::clear_asking(&conn, id);
+            Self::clear_asking(&conn, &session_id);
             if let Some(conv) = payload.conversation_id.as_ref() {
-                Record::set_conversation(&mut conn, id, conv)?;
+                Record::set_conversation(&mut conn, &session_id, conv)?;
             }
             let started = Change {
                 state: Some(Session::Working),
@@ -159,7 +161,7 @@ impl<'a> Event<'a> {
                 heard: true,
                 ..Change::default()
             };
-            Record::change(&mut conn, id, &started, at)?;
+            Record::change(&mut conn, &session_id, &started, at)?;
             let story = StoryLine::of(state_dir).block(&session);
             return Ok(provider
                 .hook_reply(&HookReply::Start { id, story: &story })
@@ -204,7 +206,7 @@ impl<'a> Event<'a> {
         if matches!(word, "prompt" | "stop" | "end")
             || (word == "tool" && matches!(tool_name, "ask_question" | "AskUserQuestion"))
         {
-            Self::clear_asking(&conn, id);
+            Self::clear_asking(&conn, &session_id);
         }
         let base = || Change {
             event: word,
@@ -247,7 +249,7 @@ impl<'a> Event<'a> {
                     .unwrap_or_default());
             }
         };
-        Record::change(&mut conn, id, &change, at)?;
+        Record::change(&mut conn, &session_id, &change, at)?;
         if word == "idle" || word == "stop" {
             NetStop::of(&conn, id).turn_ended(answer.as_deref())?;
         }

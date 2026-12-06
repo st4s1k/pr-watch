@@ -23,12 +23,12 @@ fn world(name: &str) -> (PathBuf, StateDir, Connection, Registry) {
     let mut conn = store::open(&dir.db()).unwrap();
     let mut reg = Registry::default();
     crate::register(&mut reg);
+    let sid: prw_core::SessionId = SESSION.parse().unwrap();
     let record = Record {
-        id: SESSION.into(),
         kind: Kind::Plan,
         key: prw_sessions::SessionKey::parse(KEY),
-        host: SESSION.into(),
-        ..Record::default()
+        host: Some(sid.clone()),
+        ..Record::new(sid)
     };
     Record::claim(&mut conn, &record, false).unwrap();
     Words {

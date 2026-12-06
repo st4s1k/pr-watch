@@ -163,14 +163,19 @@ fn a_session_s_environment_names_its_kind() {
         &MockNotifier::new(),
         None,
     )
-    .environment(Path::new("/bin/prw"), &job, Kind::Review, "id");
+    .environment(
+        Path::new("/bin/prw"),
+        &job,
+        Kind::Review,
+        &"id".parse().unwrap(),
+    );
     assert!(env.contains(&("PRW_SESSION_KIND".to_string(), "review".to_string())));
 }
 
 #[test]
 fn a_launch_whose_plugin_folder_lacks_its_first_skill_fails_and_starts_no_session() {
     let world = SessionWorld::new("no-first-skill");
-    let session = Record::default();
+    let session = Record::new("fix-1".parse().unwrap());
     let (sessions, programs, claude, notifier) = (
         MockSessions::new(),
         MockPrograms::new(),
@@ -216,7 +221,7 @@ fn settings_of(kind: Kind, ticket: &'static str, pr: &'static str) -> Value {
         Path::new("/bin/prw"),
         &options,
         &job,
-        "orders-chat",
+        &"orders-chat".parse().unwrap(),
         Cli::Claude,
     )
 }
@@ -298,7 +303,12 @@ fn chat_launch_keeps_the_event_hooks_and_the_mark() {
         &MockNotifier::new(),
         None,
     )
-    .environment(Path::new("/bin/prw"), &job, Kind::Chat, "orders-chat");
+    .environment(
+        Path::new("/bin/prw"),
+        &job,
+        Kind::Chat,
+        &"orders-chat".parse().unwrap(),
+    );
     assert!(env.contains(&("PR_WATCH_BACKGROUND".to_string(), "orders-chat".to_string())));
 }
 
@@ -306,11 +316,10 @@ fn chat_launch_keeps_the_event_hooks_and_the_mark() {
 fn a_resumed_recheck_keeps_the_recheck_row() {
     let mut conn = prw_core::store::open(Path::new(":memory:")).unwrap();
     let wanted = Record {
-        id: "orders-201-review".into(),
         kind: Kind::Review,
         pr: "orders#201".into(),
         pass: Pass::Recheck,
-        ..Record::default()
+        ..Record::new("orders-201-review".parse().unwrap())
     };
     Record::claim(&mut conn, &wanted, false).unwrap();
     let kept = Record::get(&conn, &wanted.id).unwrap().unwrap();
@@ -493,10 +502,9 @@ fn an_agy_session_links_a_missing_session_only_skill_from_release_and_starts() {
         .session_skills()
         .join("skills/prw-local-work")
         .is_symlink());
-    let s_id: prw_core::SessionId = id.parse().unwrap();
     assert!(world
         .state
-        .session_agents(&s_id)
+        .session_agents(&id)
         .join(".agents/skills/prw-local-work/SKILL.md")
         .is_file());
 }
@@ -510,14 +518,13 @@ fn with_claude_code_picked_a_launch_is_todays_command() {
     let job = job_of(Kind::Review, "", "201");
     let pick = claude_pick();
     let session = Record {
-        id: "orders-201-review".into(),
         kind: Kind::Review,
         pr: "orders#201".into(),
         conversation: "uuid-claude-1".parse().ok(),
         cli: Cli::Claude,
-        ..Record::default()
+        ..Record::new("orders-201-review".parse().unwrap())
     };
-    let mut options = Options::of(&job, &state, &session.id, &pick);
+    let mut options = Options::of(&job, &state, session.id.as_str(), &pick);
     options.model.name = "opus".into();
     options.model.effort = "high".into();
     let args = RunArgs {
@@ -565,13 +572,12 @@ fn agy_launch_uses_trusted_workspaces() {
         why: String::new(),
     };
     let session = Record {
-        id: "orders-201-review".into(),
         kind: Kind::Review,
         pr: "orders#201".into(),
         cli: Cli::Agy,
-        ..Record::default()
+        ..Record::new("orders-201-review".parse().unwrap())
     };
-    let options = Options::of(&job, &state, &session.id, &pick);
+    let options = Options::of(&job, &state, session.id.as_str(), &pick);
     let args = RunArgs {
         job: &job,
         session: &session,
@@ -607,13 +613,12 @@ fn orchestrator_row_passes_orchestrator_settings_without_effort() {
         why: String::new(),
     };
     let session = Record {
-        id: "SHOP-1-orders-build".into(),
         kind: Kind::Build,
         key: crate::sessionkey::SessionKey::parse("SHOP-1"),
         cli: Cli::Agy,
-        ..Record::default()
+        ..Record::new("SHOP-1-orders-build".parse().unwrap())
     };
-    let options = Options::of(&job, &state, &session.id, &pick);
+    let options = Options::of(&job, &state, session.id.as_str(), &pick);
     let args = RunArgs {
         job: &job,
         session: &session,
@@ -667,7 +672,7 @@ fn session_resumes_on_recorded_cli_after_pick_changes() {
         cli: kept.cli,
         ..claude_pick()
     };
-    let options = Options::of(&job, &state, &kept.id, &resume_pick);
+    let options = Options::of(&job, &state, kept.id.as_str(), &resume_pick);
     let args = RunArgs {
         job: &job,
         session: &kept,
@@ -702,7 +707,7 @@ fn session_resumes_on_recorded_cli_after_pick_changes() {
         cli: kept2.cli,
         ..claude_pick()
     };
-    let options2 = Options::of(&job2, &state, &kept2.id, &resume_pick2);
+    let options2 = Options::of(&job2, &state, kept2.id.as_str(), &resume_pick2);
     let args2 = RunArgs {
         job: &job2,
         session: &kept2,
@@ -810,25 +815,23 @@ fn continue_from_returns_existing_live_session_without_relaunching_or_removing()
     let world = SessionWorld::new("continue-idempotent");
     let mut conn = store::open(&world.state.db()).unwrap();
     let prior = Record {
-        id: "PRJ-9-build".into(),
         kind: Kind::Build,
         key: crate::sessionkey::SessionKey::parse("PRJ-9"),
         job: "build".into(),
         state: "ended".into(),
         cli: Cli::Claude,
         folder: world.dir.join("work").display().to_string(),
-        ..Record::default()
+        ..Record::new("PRJ-9-build".parse().unwrap())
     };
     let existing = Record {
-        id: "PRJ-9-build-agy".into(),
         kind: Kind::Build,
         key: crate::sessionkey::SessionKey::parse("PRJ-9"),
         job: "build".into(),
         state: "working".into(),
         cli: Cli::Agy,
-        continued_from: prior.id.clone(),
+        continued_from: Some(prior.id.clone()),
         folder: prior.folder.clone(),
-        ..Record::default()
+        ..Record::new("PRJ-9-build-agy".parse().unwrap())
     };
     assert_eq!(
         Record::claim(&mut conn, &existing, false).unwrap(),
@@ -961,10 +964,8 @@ fn resuming_an_orchestrator_rule_session_keeps_model_settings_and_guard_flag() {
         settings["orchestrator"]["planner"],
         json!("Gemini 4 Neon (XHigh)")
     );
-    let s_id: prw_core::SessionId = id.parse().unwrap();
-    let hooks =
-        std::fs::read_to_string(world.state.session_agents(&s_id).join(".agents/hooks.json"))
-            .unwrap();
+    let hooks = std::fs::read_to_string(world.state.session_agents(&id).join(".agents/hooks.json"))
+        .unwrap();
     assert!(
         hooks.contains(r#"\"orchestrator\":true"#) || hooks.contains("\"orchestrator\":true"),
         "guard lost orchestrator flag on resume: {hooks}"
@@ -1019,7 +1020,6 @@ fn start_from_applies_build_provider_rule_model_effort_and_fallback() {
 
     let mut conn = store::open(&world.state.db()).unwrap();
     let plan = Record {
-        id: "SHOP-10-orders-plan".into(),
         kind: Kind::Plan,
         key: crate::sessionkey::SessionKey::parse("SHOP-10"),
         job: "plan".into(),
@@ -1027,7 +1027,7 @@ fn start_from_applies_build_provider_rule_model_effort_and_fallback() {
         state: "ended".into(),
         cli: Cli::Claude,
         folder: world.dir.join("work").display().to_string(),
-        ..Record::default()
+        ..Record::new("SHOP-10-orders-plan".parse().unwrap())
     };
     Record::claim(&mut conn, &plan, false).unwrap();
     Record::set_state(&mut conn, &plan.id, Session::Ended).unwrap();

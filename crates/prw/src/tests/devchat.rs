@@ -120,7 +120,9 @@ fn selects_provider_from_app_chat_rule_and_hands_over_when_out_of_room() {
     let updated_chat = Chat::get(&conn, &chat.id).unwrap();
     assert_eq!(updated_chat.session, "");
     assert_eq!(updated_chat.state, "stopped");
-    let updated_rec = Record::get(&conn, "sess-1").unwrap().unwrap();
+    let updated_rec = Record::get(&conn, &"sess-1".parse().unwrap())
+        .unwrap()
+        .unwrap();
     assert_eq!(updated_rec.state, Session::Ended.id());
 
     let settings = Settings::of(api.dev_state_dir());

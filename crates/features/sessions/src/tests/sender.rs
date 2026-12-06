@@ -11,11 +11,11 @@ fn world(name: &str) -> (StateDir, Connection, Record) {
     let _ = std::fs::remove_dir_all(&*dir);
     std::fs::create_dir_all(&*dir).unwrap();
     let conn = store::open(&dir.db()).unwrap();
+    let sid: prw_core::SessionId = "fix-orders-167".parse().unwrap();
     let session = Record {
-        id: "fix-orders-167".into(),
-        host: "fix-orders-167".into(),
+        host: Some(sid.clone()),
         pr: "orders#167".into(),
-        ..Record::default()
+        ..Record::new(sid)
     };
     (dir, conn, session)
 }
@@ -71,7 +71,9 @@ fn once_tells_a_heard_list_once_and_not_again_at_the_next_run() {
 #[test]
 fn a_stopped_tell_sends_nothing() {
     let (dir, mut conn, session) = world("stopped");
-    Tell::of(&session.id, "orders#167").stop(&mut conn).unwrap();
+    Tell::of(session.id.as_str(), "orders#167")
+        .stop(&mut conn)
+        .unwrap();
     let sessions = hears("fix c1", 0);
 
     let sent =

@@ -243,7 +243,6 @@ fn handover_limited_does_not_write_plan_until_when_continuation_cannot_start() {
     .unwrap();
     let mut conn = prw_core::store::open(&state_dir.db()).unwrap();
     let session = prw_sessions::record::Record {
-        id: "PRJ-7-build".into(),
         kind: prw_core::session::Kind::Build,
         key: prw_sessions::SessionKey::parse("PRJ-7"),
         job: "build".into(),
@@ -251,7 +250,7 @@ fn handover_limited_does_not_write_plan_until_when_continuation_cannot_start() {
         state: "working".into(),
         cli: prw_core::cli::Cli::Agy,
         folder: dir.display().to_string(),
-        ..prw_sessions::record::Record::default()
+        ..prw_sessions::record::Record::new("PRJ-7-build".parse().unwrap())
     };
     prw_sessions::record::Record::claim(&mut conn, &session, false).unwrap();
 

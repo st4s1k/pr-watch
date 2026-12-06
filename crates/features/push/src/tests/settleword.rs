@@ -25,7 +25,7 @@ impl Hears for Heard {
     fn reopen(&self, session: &Record, text: &str) -> Result<(), Error> {
         self.reopened
             .borrow_mut()
-            .push((session.id.clone(), text.into()));
+            .push((session.id.to_string(), text.into()));
         Ok(())
     }
 }

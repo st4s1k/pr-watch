@@ -134,7 +134,10 @@ impl Claims<'_> {
         .name();
         let at = claim.at.as_str();
         let since = clock::parse(at).map_or_else(|| at.to_string(), clock::long);
-        let mut mine = records.iter().filter(|one| one.id == named).peekable();
+        let mut mine = records
+            .iter()
+            .filter(|one| one.id.as_str() == named)
+            .peekable();
         let state = if mine.clone().any(|one| one.state != "ended")
             || running.iter().any(|one| one == named)
         {

@@ -193,7 +193,10 @@ impl TicketWords<'_> {
             ),
             Ticket::NeededDone { key, id } => {
                 let own = || {
-                    let kept = Record::get(&conn, &me).ok().flatten();
+                    let kept = me
+                        .parse()
+                        .ok()
+                        .and_then(|sid| Record::get(&conn, &sid).ok().flatten());
                     kept.map(|own| own.key.to_string()).unwrap_or_default()
                 };
                 let key = key.map_or_else(own, String::from);

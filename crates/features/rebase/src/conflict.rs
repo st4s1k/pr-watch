@@ -126,7 +126,7 @@ impl<'a> ConflictJob<'a> {
             self.rebases.jira,
         );
         let mut started = launcher.start(&job)?;
-        let of_conflict = |ctx: &Ctx, id: &str| {
+        let of_conflict = |ctx: &Ctx, id: &prw_core::SessionId| {
             let found = Record::get(ctx.conn, id).ok().flatten();
             found.is_some_and(|session| session.kind == Kind::Conflict)
         };
@@ -147,7 +147,7 @@ impl<'a> ConflictJob<'a> {
             Started::Started(id) => Ok(format!("the conflict session {id} started")),
             Started::Has(id) if of_conflict(ctx, &id) => Ok(format!("{id} holds it already")),
             Started::Has(id) => Err(Error::HeldBy {
-                id,
+                id: id.to_string(),
                 key: key.into(),
             }),
         }

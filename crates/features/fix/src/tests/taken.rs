@@ -25,27 +25,25 @@ fn a_taken_ticket_refuses_old_session_words_with_is_taken() {
     assert!(err.line.contains("is taken"), "{}", err.line);
 
     let mine = Record {
-        id: "ORD-5-orders".into(),
         kind: Kind::Mine,
         key: prw_sessions::SessionKey::parse("ORD-5"),
         state: "working".into(),
-        ..Record::default()
+        ..Record::new("ORD-5-orders".parse().unwrap())
     };
     Record::claim(&mut world.conn, &mine, false).unwrap();
-    std::env::set_var("PR_WATCH_BACKGROUND", &mine.id);
+    std::env::set_var("PR_WATCH_BACKGROUND", mine.id.as_str());
     let err_mine = Taken(&pr).refuse_yours(&world.ctx(NOW)).unwrap_err();
     assert!(err_mine.line.contains("is taken"), "{}", err_mine.line);
 
     let conflict = Record {
-        id: "ORD-5-orders-167-conflict".into(),
         kind: prw_core::session::Kind::Conflict,
         key: prw_sessions::SessionKey::parse("ORD-5"),
         pr: KEY.into(),
         state: "working".into(),
-        ..Record::default()
+        ..Record::new("ORD-5-orders-167-conflict".parse().unwrap())
     };
     Record::claim(&mut world.conn, &conflict, false).unwrap();
-    std::env::set_var("PR_WATCH_BACKGROUND", &conflict.id);
+    std::env::set_var("PR_WATCH_BACKGROUND", conflict.id.as_str());
     Taken(&pr).refuse_yours(&world.ctx(NOW)).unwrap();
     std::env::remove_var("PR_WATCH_BACKGROUND");
 }

@@ -90,12 +90,16 @@ impl Runs {
         let moves = Self::moves(ctx.conn, key)?;
         let began = match moves.first() {
             Some(&(_, began)) => began,
-            None if matches!(ended.how, How::Stopped) => {
-                prw_sessions::record::Record::get(ctx.conn, ended.session)
-                    .ok()
-                    .flatten()
-                    .map_or(ctx.now, |session| session.began)
-            }
+            None if matches!(ended.how, How::Stopped) => ended
+                .session
+                .parse()
+                .ok()
+                .and_then(|sid| {
+                    prw_sessions::record::Record::get(ctx.conn, &sid)
+                        .ok()
+                        .flatten()
+                })
+                .map_or(ctx.now, |session| session.began),
             None => return Ok(None),
         };
         let rows = Done::of(ctx.conn, ended.session).map_err(usage)?;

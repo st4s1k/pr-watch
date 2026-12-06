@@ -185,11 +185,11 @@ impl Page {
             }
         };
         json!({
-            "id": record.id, "tmux": record.host, "pid": null,
+            "id": record.id, "tmux": record.host.as_ref().map_or("", prw_core::SessionId::as_str), "pid": null,
             "session": record.conversation.as_ref().map_or("", prw_core::ConversationId::as_str),
             "kind": record.kind,
             "cli": record.cli.word(), "cliName": record.cli.name(), "cliWhy": record.cli_why,
-            "continuedFrom": record.continued_from,
+            "continuedFrom": record.continued_from.as_ref().map_or("", prw_core::SessionId::as_str),
             "repo": repo, "pr": number, "job": Self::words(record.kind).0, "head": null, "key": record.key,
             "startedAt": clock::stamp(record.began), "endedAt": if ended { View::stamp(record.event_at) } else { Value::Null },
             "why": "", "detail": Self::doing(record), "state": state, "until": closed.map_or(Value::Null, View::stamp), "owes": false,
@@ -431,12 +431,17 @@ impl Page {
         let mut rows: Vec<Value> = records
             .iter()
             .map(|record| {
-                let held = hosts.iter().any(|host| host["id"] == record.host);
+                let held = hosts.iter().any(|host| {
+                    record
+                        .host
+                        .as_ref()
+                        .is_some_and(|id| host["id"] == id.as_str())
+                });
                 let live = held && record.state != "ended";
                 let job_open = live && Self::job_open(conn, record);
                 let mut row = Self::of_record(record, live, job_open, &settings);
                 if live {
-                    let log = WatchLog::read(conn, &record.id);
+                    let log = WatchLog::read(conn, record.id.as_str());
                     row["watchlog"] = json!(log.lines(clock::now()));
                 }
                 row
@@ -446,9 +451,13 @@ impl Page {
             hosts
                 .iter()
                 .filter(|host| {
-                    !records
-                        .iter()
-                        .any(|record| record.state != "ended" && host["id"] == record.host)
+                    !records.iter().any(|record| {
+                        record.state != "ended"
+                            && record
+                                .host
+                                .as_ref()
+                                .is_some_and(|id| host["id"] == id.as_str())
+                    })
                 })
                 .map(Self::of_rogue),
         );
@@ -491,7 +500,7 @@ impl Page {
             .join(" · ");
         json!({
             "fix": record.kind != Kind::Review, "who": record.id, "name": role, "doing": said_short, "waits": record.line.waits, "on": record.line.on,
-            "cli": record.cli.word(), "cliName": record.cli.name(), "cliWhy": record.cli_why, "continuedFrom": record.continued_from,
+            "cli": record.cli.word(), "cliName": record.cli.name(), "cliWhy": record.cli_why, "continuedFrom": record.continued_from.as_ref().map_or("", prw_core::SessionId::as_str),
             "busy": busy, "now": Event::cut(&record.tool, SHOWN), "nowSince": View::stamp(record.tool_at), "text": text, "title": Self::doing(record),
         })
     }
@@ -502,7 +511,7 @@ impl Page {
             "startedAt": View::stamp(record.since), "queuedAt": null, "head": null,
             "session": record.conversation.as_ref().map_or("", prw_core::ConversationId::as_str),
             "open": false,
-            "cli": record.cli.word(), "cliName": record.cli.name(), "cliWhy": record.cli_why, "continuedFrom": record.continued_from,
+            "cli": record.cli.word(), "cliName": record.cli.name(), "cliWhy": record.cli_why, "continuedFrom": record.continued_from.as_ref().map_or("", prw_core::SessionId::as_str),
             "why": null, "ended": null, "reviewed": null,
         })
     }
@@ -522,9 +531,10 @@ impl Page {
                 "cliWhy": record.cli_why,
                 "state": record.state,
             }));
-            current = (!record.continued_from.is_empty())
-                .then(|| records.iter().find(|r| r.id == record.continued_from))
-                .flatten();
+            current = record
+                .continued_from
+                .as_ref()
+                .and_then(|prior| records.iter().find(|r| &r.id == prior));
         }
         chain.reverse();
         chain
@@ -537,7 +547,13 @@ impl Page {
         fields.insert("cli".into(), json!(record.cli.word()));
         fields.insert("cliName".into(), json!(record.cli.name()));
         fields.insert("cliWhy".into(), json!(record.cli_why));
-        fields.insert("continuedFrom".into(), json!(record.continued_from));
+        fields.insert(
+            "continuedFrom".into(),
+            json!(record
+                .continued_from
+                .as_ref()
+                .map_or("", prw_core::SessionId::as_str)),
+        );
         let chain = Self::chain_of(records, record);
         if chain.len() > 1 {
             fields.insert("sessions".into(), json!(chain));
@@ -550,7 +566,7 @@ impl Page {
             .filter(|record| {
                 record.kind == Kind::Conflict && record.state != "ended" && !record.pr.is_empty()
             })
-            .map(|record| (record.pr, (record.id, record.began)))
+            .map(|record| (record.pr, (record.id.to_string(), record.began)))
             .collect())
     }
 
@@ -581,7 +597,7 @@ impl Page {
             }
             if record.state != "ended" {
                 let mut one = Self::line(record);
-                one["watch"] = json!(WatchLog::read(conn, &record.id).newest(clock::now()));
+                one["watch"] = json!(WatchLog::read(conn, record.id.as_str()).newest(clock::now()));
                 let chain = Self::chain_of(&records, record);
                 if chain.len() > 1 {
                     one["sessions"] = json!(chain);
@@ -626,7 +642,7 @@ impl Page {
                 let session_id = card["background"]["session"].as_str().unwrap_or_default();
                 let found = records
                     .iter()
-                    .find(|record| !session_id.is_empty() && record.id == session_id)
+                    .find(|record| !session_id.is_empty() && record.id.as_str() == session_id)
                     .or_else(|| {
                         records.iter().find(|record| {
                             record.pr == key

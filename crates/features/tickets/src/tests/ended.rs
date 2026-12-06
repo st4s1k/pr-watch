@@ -97,25 +97,25 @@ impl Env {
         }
         .keep(&mut self.conn, key)
         .unwrap();
+        let sid: prw_core::SessionId = session_id.parse().unwrap();
         let record = Record {
-            id: session_id.into(),
             kind: Kind::Plan,
             key: prw_sessions::SessionKey::parse(key),
-            host: session_id.into(),
+            host: Some(sid.clone()),
             folder: self.folder.display().to_string(),
             conversation: claude.parse().ok(),
             first: first_prompt.into(),
             state: state.into(),
             began: T0,
             since: T0,
-            ..Record::default()
+            ..Record::new(sid.clone())
         };
         Record::claim(&mut self.conn, &record, false).unwrap();
         if !first_prompt.is_empty() {
-            Record::set_first(&mut self.conn, session_id, first_prompt).unwrap();
+            Record::set_first(&mut self.conn, &sid, first_prompt).unwrap();
         }
         if state == "ended" {
-            Record::set_state(&mut self.conn, session_id, prw_sessions::Session::Ended).unwrap();
+            Record::set_state(&mut self.conn, &sid, prw_sessions::Session::Ended).unwrap();
         }
     }
 
@@ -204,7 +204,12 @@ fn a_session_that_ended_with_no_stop_is_started_again_once_and_the_second_end_is
     assert!(lines[0].contains("started again"), "{lines:?}");
     assert!(ended.line(&env.conn, KEY).is_none());
 
-    Record::set_state(&mut env.conn, SESSION, prw_sessions::Session::Ended).unwrap();
+    Record::set_state(
+        &mut env.conn,
+        &SESSION.parse().unwrap(),
+        prw_sessions::Session::Ended,
+    )
+    .unwrap();
     let mut no_start = MockSessions::new();
     no_start.expect_list().returning(Vec::new);
     no_start.expect_start().times(0);
@@ -275,7 +280,12 @@ fn a_session_closed_in_starting_starts_again_once_with_its_first_prompt() {
         "The ticket's folder ($WORK): /tmp/work",
     );
     env.plant_conversation(CLAUDE);
-    Record::set_state(&mut env.conn, SESSION, prw_sessions::Session::Ended).unwrap();
+    Record::set_state(
+        &mut env.conn,
+        &SESSION.parse().unwrap(),
+        prw_sessions::Session::Ended,
+    )
+    .unwrap();
 
     let mut sessions = MockSessions::new();
     sessions.expect_list().returning(Vec::new);
@@ -315,7 +325,12 @@ fn a_session_closed_in_starting_starts_again_once_with_its_first_prompt() {
     let first = ended.follow(&mut env.conn, &run, &data, T0 + 660);
     assert_eq!(first.len(), 1, "{first:?}");
 
-    Record::set_state(&mut env.conn, SESSION, prw_sessions::Session::Ended).unwrap();
+    Record::set_state(
+        &mut env.conn,
+        &SESSION.parse().unwrap(),
+        prw_sessions::Session::Ended,
+    )
+    .unwrap();
     let mut no_start = MockSessions::new();
     no_start.expect_list().returning(Vec::new);
     no_start.expect_start().times(0);
@@ -382,14 +397,19 @@ fn a_session_that_wrote_no_conversation_starts_fresh_with_its_brief_and_restarts
     let first = ended.follow(&mut env.conn, &run, &data, T0 + 60);
     assert!(first[0].contains("started again"), "{first:?}");
     assert_eq!(
-        Record::get(&env.conn, SESSION)
+        Record::get(&env.conn, &SESSION.parse().unwrap())
             .unwrap()
             .unwrap()
             .conversation,
         CLAUDE.parse().ok()
     );
 
-    Record::set_state(&mut env.conn, SESSION, prw_sessions::Session::Ended).unwrap();
+    Record::set_state(
+        &mut env.conn,
+        &SESSION.parse().unwrap(),
+        prw_sessions::Session::Ended,
+    )
+    .unwrap();
     let mut no_start = MockSessions::new();
     no_start.expect_list().returning(Vec::new);
     no_start.expect_start().times(0);
@@ -476,7 +496,12 @@ fn a_session_whose_end_word_came_twice_is_yours_to_resume_at_once() {
     };
     ended.follow(&mut env.conn, &run, &data, T0 + 60);
 
-    Record::set_state(&mut env.conn, SESSION, prw_sessions::Session::Ended).unwrap();
+    Record::set_state(
+        &mut env.conn,
+        &SESSION.parse().unwrap(),
+        prw_sessions::Session::Ended,
+    )
+    .unwrap();
     let mut no_start = MockSessions::new();
     no_start.expect_list().returning(Vec::new);
     no_start.expect_start().times(0);
@@ -493,7 +518,10 @@ fn a_session_whose_end_word_came_twice_is_yours_to_resume_at_once() {
     };
     ended.follow(&mut env.conn, &run_second, &data, T0 + 120);
     assert_eq!(
-        Record::get(&env.conn, SESSION).unwrap().unwrap().state,
+        Record::get(&env.conn, &SESSION.parse().unwrap())
+            .unwrap()
+            .unwrap()
+            .state,
         "ended"
     );
     assert_eq!(
@@ -720,7 +748,10 @@ fn a_session_the_watch_closed_is_not_started_again_by_the_check() {
     let lines = ended.follow(&mut env.conn, &run, &data, T0 + 60);
     assert!(lines.is_empty(), "{lines:?}");
     assert_eq!(
-        Record::get(&env.conn, SESSION).unwrap().unwrap().state,
+        Record::get(&env.conn, &SESSION.parse().unwrap())
+            .unwrap()
+            .unwrap()
+            .state,
         "ended"
     );
 }

@@ -125,7 +125,7 @@ impl Last {
             .ok()
             .flatten()
             .filter(|session| {
-                session.state != "ended" && !Tell::of(&session.id, key).stopped(ctx.conn)
+                session.state != "ended" && !Tell::of(session.id.as_str(), key).stopped(ctx.conn)
             })
         else {
             return;

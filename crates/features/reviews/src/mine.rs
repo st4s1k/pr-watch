@@ -139,9 +139,10 @@ impl<'a> PrivateReview<'a> {
         }
         if kept.job.starts_with("review-") {
             Ok(kept.job)
-        } else if Record::get(ctx.conn, session)
+        } else if session
+            .parse()
             .ok()
-            .flatten()
+            .and_then(|sid| Record::get(ctx.conn, &sid).ok().flatten())
             .is_some_and(|one| one.kind == Kind::Review)
         {
             Ok(format!("review-{session}"))
@@ -155,7 +156,7 @@ impl<'a> PrivateReview<'a> {
 
     fn yours(ctx: &Ctx, ticket: Option<&prw_core::TicketKey>) -> String {
         let found = ticket.and_then(|ticket| Record::story_of(ctx.conn, ticket).ok().flatten());
-        found.map_or_else(|| "nobody".into(), |session| session.id)
+        found.map_or_else(|| "nobody".into(), |session| session.id.to_string())
     }
 
     fn places(ctx: &Ctx, key: &str, rows: &[ItemRow]) -> Result<Vec<String>, Failure> {

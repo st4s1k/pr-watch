@@ -18,7 +18,7 @@ pub struct History {
 impl History {
     pub fn of(record: &Record) -> Self {
         Self {
-            name: record.id.clone(),
+            name: record.id.to_string(),
             log: record
                 .conversation
                 .as_ref()

@@ -19,7 +19,8 @@ struct Reviewed {
 
 impl Reviewed {
     fn of(conn: &Connection, session: &str) -> Option<Self> {
-        let review: Record = Record::get(conn, session).ok()??;
+        let sid = session.parse().ok()?;
+        let review: Record = Record::get(conn, &sid).ok()??;
         if review.kind != Kind::Review {
             return None;
         }
@@ -76,10 +77,10 @@ impl<'a> Reported<'a> {
                     "{}: review of #{} reported (record {id}): told {}",
                     review.story, review.number, session.id
                 ));
-                Some(session.id)
+                Some(session.id.to_string())
             }
             Err(why) => {
-                self.failed(id, &session.id, &why.to_string());
+                self.failed(id, session.id.as_str(), &why.to_string());
                 None
             }
         }

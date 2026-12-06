@@ -109,12 +109,12 @@ impl World {
     }
 
     pub fn session(&mut self, id: &str, kind: Kind) {
+        let sid: prw_core::SessionId = id.parse().unwrap();
         let record = Record {
-            id: id.into(),
             kind,
             pr: KEY.into(),
-            host: id.into(),
-            ..Record::default()
+            host: Some(sid.clone()),
+            ..Record::new(sid)
         };
         Record::claim(&mut self.conn, &record, false).unwrap();
     }

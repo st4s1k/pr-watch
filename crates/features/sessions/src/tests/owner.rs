@@ -34,10 +34,9 @@ fn held_and_by_name_the_same_holds() {
     assert!(held.unwrap().contains("claimed by a terminal"));
 
     let session = Record {
-        id: "fix-orders-167-1".into(),
         kind: Kind::Fix,
         pr: "orders#167".into(),
-        ..Record::default()
+        ..Record::new("fix-orders-167-1".parse().unwrap())
     };
     Record::claim(&mut conn, &session, false).unwrap();
     keep::Keep::on(&conn)

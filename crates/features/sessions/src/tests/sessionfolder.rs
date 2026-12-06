@@ -67,12 +67,11 @@ fn a_review_sessions_folder_holds_exactly_its_kinds_skills() {
 
     let job = review_job();
     let session = Record {
-        id: "orders-12-review".into(),
         kind: Kind::Review,
         cli: Cli::Agy,
-        ..Record::default()
+        ..Record::new("orders-12-review".parse().unwrap())
     };
-    let options = Options::of(&job, &state, &session.id, &agy_pick());
+    let options = Options::of(&job, &state, session.id.as_str(), &agy_pick());
     let built = SessionFolder::build(
         &state,
         &session,
@@ -109,12 +108,11 @@ fn hooks_json_holds_the_five_events_with_the_sessions_id() {
     let (dir, state) = temp_state("hooks");
     let job = review_job();
     let session = Record {
-        id: "orders-12-review".into(),
         kind: Kind::Review,
         cli: Cli::Agy,
-        ..Record::default()
+        ..Record::new("orders-12-review".parse().unwrap())
     };
-    let options = Options::of(&job, &state, &session.id, &agy_pick());
+    let options = Options::of(&job, &state, session.id.as_str(), &agy_pick());
     let built = SessionFolder::build(
         &state,
         &session,
@@ -155,12 +153,11 @@ fn the_rules_file_tells_the_session_to_read_the_repos_claude_md() {
     let (dir, state) = temp_state("rules");
     let job = review_job();
     let session = Record {
-        id: "orders-12-review".into(),
         kind: Kind::Review,
         cli: Cli::Agy,
-        ..Record::default()
+        ..Record::new("orders-12-review".parse().unwrap())
     };
-    let options = Options::of(&job, &state, &session.id, &agy_pick());
+    let options = Options::of(&job, &state, session.id.as_str(), &agy_pick());
     let built =
         SessionFolder::build(&state, &session, &options, Path::new("/bin/prw"), None).unwrap();
     let rules = fs::read_to_string(built.root().join(".agents/AGENTS.md")).unwrap();
@@ -179,15 +176,13 @@ fn claude_needs_no_folder_and_end_removes_agy_folder() {
 
     let mut conn = prw_core::store::open(Path::new(":memory:")).unwrap();
     let wanted = Record {
-        id: "orders-12-review".into(),
         kind: Kind::Review,
         pr: "orders#12".into(),
         cli: Cli::Agy,
-        ..Record::default()
+        ..Record::new("orders-12-review".parse().unwrap())
     };
     Record::claim(&mut conn, &wanted, false).unwrap();
-    let wanted_id: prw_core::SessionId = wanted.id.parse().unwrap();
-    let folder = state.session_agents(&wanted_id);
+    let folder = state.session_agents(&wanted.id);
     fs::create_dir_all(&folder).unwrap();
     assert!(folder.is_dir());
 
@@ -204,21 +199,20 @@ fn claude_needs_no_folder_and_end_removes_agy_folder() {
         .close(&mut conn, &wanted)
         .unwrap();
     assert!(!folder.exists());
-    SessionFolder::remove(&state, "missing-id");
+    SessionFolder::remove(&state, &"missing-id".parse().unwrap());
 
     for id in ["live-1", "ended-1"] {
+        let sid: prw_core::SessionId = id.parse().unwrap();
         let rec = Record {
-            id: id.into(),
             kind: Kind::Review,
             pr: format!("orders#{id}"),
             cli: Cli::Agy,
-            ..Record::default()
+            ..Record::new(sid.clone())
         };
         Record::claim(&mut conn, &rec, false).unwrap();
-        let sid: prw_core::SessionId = id.parse().unwrap();
         fs::create_dir_all(state.session_agents(&sid)).unwrap();
     }
-    Record::set_state(&mut conn, "ended-1", Session::Ended).unwrap();
+    Record::set_state(&mut conn, &"ended-1".parse().unwrap(), Session::Ended).unwrap();
     SessionFolder::sweep(&state, &conn);
     assert!(state.session_agents(&"live-1".parse().unwrap()).is_dir());
     assert!(!state.session_agents(&"ended-1".parse().unwrap()).exists());

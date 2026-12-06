@@ -248,8 +248,8 @@ impl<'a> Push<'a> {
     }
 
     fn record(ctx: &mut Ctx, key: &str, head: &str, ids: &[String]) -> Result<(), Failure> {
-        let own =
-            prw_sessions::tell::Tell::holder(ctx.conn, key).map_or_else(String::new, |one| one.id);
+        let own = prw_sessions::tell::Tell::holder(ctx.conn, key)
+            .map_or_else(String::new, |one| one.id.to_string());
         let note = serde_json::json!({"sha": head, "ids": ids, "own": own}).to_string();
         keep::Keep::on(ctx.conn).note_put("pushed", key, &note)
     }

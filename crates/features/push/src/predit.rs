@@ -84,7 +84,7 @@ enum Asker {
 impl Asker {
     fn name(&self) -> &str {
         match self {
-            Self::Ours(session) => &session.id,
+            Self::Ours(session) => session.id.as_str(),
             Self::Yours(name) | Self::Chat(name) => name,
         }
     }
@@ -142,11 +142,8 @@ impl Ask<'_, '_> {
             .ticket()
             .map_or_else(|| session.key.to_string(), ToString::to_string)];
         tickets.extend(
-            session
-                .id
-                .parse::<prw_core::SessionId>()
+            std::fs::read_to_string(self.state_dir.session_keys(&session.id))
                 .ok()
-                .and_then(|id| std::fs::read_to_string(self.state_dir.session_keys(&id)).ok())
                 .unwrap_or_default()
                 .lines()
                 .map(str::trim)
@@ -165,7 +162,10 @@ impl Ask<'_, '_> {
     fn asker(&self, key: &str) -> Result<Asker, Failure> {
         let ours = match self.caller {
             Caller::Chat(_) => return Ok(Asker::Chat(self.caller.by())),
-            Caller::Session(id) => Record::get(self.ctx.conn, id).map_err(usage)?,
+            Caller::Session(id) => match id.parse() {
+                Ok(sid) => Record::get(self.ctx.conn, &sid).map_err(usage)?,
+                Err(_) => None,
+            },
             Caller::You => None,
         };
         if let Some(session) = ours {

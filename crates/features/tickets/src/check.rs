@@ -4,7 +4,6 @@ use prw_core::branches::Branches as CoreBranches;
 use prw_core::claudelink::ClaudeLink;
 use prw_core::git::Git;
 use prw_core::jira::Fail;
-use prw_core::jirarest::JiraRest;
 use prw_core::notifier::Notifier;
 use prw_core::programs::{HostPrograms, Programs};
 use prw_core::prreads::PrReads;
@@ -81,13 +80,7 @@ impl Check<'_> {
         }
     }
 
-    pub fn run(
-        &self,
-        reg: &Registry,
-        conn: &mut Connection,
-        board: &dyn TicketBoard,
-        jira: Result<&dyn JiraRest, &Fail>,
-    ) -> JiraStep {
+    pub fn run(&self, reg: &Registry, conn: &mut Connection, board: &dyn TicketBoard) -> JiraStep {
         let Self {
             state_dir,
             sessions,
@@ -100,8 +93,8 @@ impl Check<'_> {
             now,
         } = *self;
         let began = clock::begin();
-        let jira = match jira {
-            Ok(jira) => jira,
+        match board.check_login() {
+            Ok(()) => {}
             Err(Fail::NoLogin(why)) => {
                 return JiraStep::skipped(if why.starts_with("no Jira site") {
                     "not set up"
@@ -109,7 +102,7 @@ impl Check<'_> {
                     "no Jira login: run `prw jira login`"
                 })
             }
-            Err(fail) => return self.failed_read(conn, fail, began),
+            Err(fail) => return self.failed_read(conn, &fail, began),
         };
         let run = TicketRun {
             state_dir,
@@ -136,7 +129,7 @@ impl Check<'_> {
             branches,
         }
         .look(conn, &data);
-        lines.extend(MergedLines { state_dir, now }.follow(conn, jira, &data));
+        lines.extend(MergedLines { state_dir, now }.follow(conn, board, &data));
         lines.extend(
             flow::Flow {
                 state_dir,
@@ -164,7 +157,7 @@ impl Check<'_> {
             branches,
             reads,
         };
-        lines.extend(Moves { state_dir }.follow(reg, conn, board, jira, &claims, &data, now));
+        lines.extend(Moves { state_dir }.follow(reg, conn, board, &claims, &data, now));
         lines.extend(Auto { state_dir }.follow(reg, conn, &run, &data, now));
         lines.extend(Ended { state_dir }.follow(conn, &run, &data, now));
         lines.extend(Self::handover_limited(
@@ -191,7 +184,7 @@ impl Check<'_> {
         lines.extend(OnBase::follow(conn, &run));
         lines.extend(Back { board, data: &data }.follow(conn, &run));
         lines.extend(Triage::follow(
-            state_dir, conn, jira, claude, notifier, &data, now,
+            state_dir, conn, board, claude, notifier, &data, now,
         ));
         lines.extend(
             FinishLate {
@@ -284,12 +277,7 @@ impl Check<'_> {
         lines
     }
 
-    pub fn opened(
-        &self,
-        conn: &mut Connection,
-        board: &dyn TicketBoard,
-        jira: Result<&dyn JiraRest, &Fail>,
-    ) {
+    pub fn opened(&self, conn: &mut Connection, board: &dyn TicketBoard) {
         let now = self.now;
         let kept = Read::kept(conn);
         let young = kept["at"]
@@ -298,19 +286,14 @@ impl Check<'_> {
             .is_some_and(|at| now - at < 60)
             && kept["failedAt"].is_null();
         if !young {
-            self.read_now(conn, board, jira);
+            self.read_now(conn, board);
         }
     }
 
-    pub fn read_now(
-        &self,
-        conn: &mut Connection,
-        board: &dyn TicketBoard,
-        jira: Result<&dyn JiraRest, &Fail>,
-    ) {
+    pub fn read_now(&self, conn: &mut Connection, board: &dyn TicketBoard) {
         let Self { state_dir, now, .. } = *self;
         let began = clock::begin();
-        if jira.is_ok() {
+        if board.check_login().is_ok() {
             let testing = Testing::read(state_dir, conn, board);
             match Read::fetch(board, &Read::kept(conn), now, &testing) {
                 Ok(data) => Read::keep(conn, &data),

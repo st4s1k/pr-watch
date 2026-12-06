@@ -1,7 +1,9 @@
 use chrono::{DateTime, FixedOffset};
 use prw_core::jira::adf::plain;
+use prw_core::jira::ticket::Comment;
 use prw_core::jira::Fail;
 use prw_core::jirarest::JiraRest;
+use prw_core::ticketboard::TicketBoard;
 use serde_json::{json, Value};
 
 pub struct Issue<'a> {
@@ -38,6 +40,22 @@ impl<'a> Issue<'a> {
             .comments()?
             .into_iter()
             .find(|comment| status_text(comment).is_some()))
+    }
+
+    pub fn status_text_of(comment: &Comment) -> Option<String> {
+        let text = comment.text().replace('*', "");
+        text.trim_start_matches('#')
+            .trim_start()
+            .to_lowercase()
+            .starts_with("status")
+            .then_some(text)
+    }
+
+    pub fn status_comment_on(board: &dyn TicketBoard, key: &str) -> Result<Option<Comment>, Fail> {
+        Ok(board
+            .comments(key)?
+            .into_iter()
+            .find(|comment| Self::status_text_of(comment).is_some()))
     }
 
     pub fn transition(&self, id: &str) -> Result<(), Fail> {

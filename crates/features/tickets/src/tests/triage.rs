@@ -3,12 +3,13 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use mockall::predicate::eq;
 use prw_core::claudelink::MockClaudeLink;
+use prw_core::jira::ticket::Ticket;
 use prw_core::jira::Fail;
-use prw_core::jirarest::MockJiraRest;
 use prw_core::keep;
 use prw_core::notifier::MockNotifier;
 use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
+use prw_core::ticketboard::{MockTicketBoard, TicketScope};
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use serde_json::{json, Value};
@@ -91,26 +92,28 @@ fn an_untouched_storys_unassigned_subtasks_are_sorted_once_and_yours_is_assigned
             )
         });
 
-    let mut jira = MockJiraRest::new();
-    jira.expect_get()
-        .returning(|_| Ok(json!({"fields": {"assignee": null}})));
-    jira.expect_put()
-        .with(
-            eq("/rest/api/3/issue/PRJ-11/assignee"),
-            eq(json!({"accountId": "me-id"})),
-        )
+    let mut board = MockTicketBoard::new();
+    board
+        .expect_read_ticket()
+        .with(eq("PRJ-11"), eq(TicketScope::Assignee))
+        .returning(|_, _| Ok(Ticket::default()));
+    board
+        .expect_assign_ticket()
+        .with(eq("PRJ-11"), eq("me-id"))
         .times(1)
-        .returning(|_, _| Ok(Value::Null));
+        .returning(|_, _| Ok(()));
 
     let notifier = MockNotifier::new();
-    Triage::follow(&state_dir, &mut conn, &jira, &claude, &notifier, &read, NOW);
+    Triage::follow(
+        &state_dir, &mut conn, &board, &claude, &notifier, &read, NOW,
+    );
     assert_eq!(Triage::words(&conn, &read)["PRJ-12"], "For devops");
     assert_eq!(Triage::after(&conn)["PRJ-12"], vec!["PRJ-11".to_string()]);
 
     Triage::follow(
         &state_dir,
         &mut conn,
-        &jira,
+        &board,
         &claude,
         &notifier,
         &read,
@@ -129,13 +132,21 @@ fn a_subtask_jira_says_someone_has_by_now_is_not_assigned_and_a_story_with_a_pr_
         .expect_turn()
         .times(1)
         .returning(|_| Ok(r#"{"PRJ-11": {"for": "you"}}"#.into()));
-    let mut jira = MockJiraRest::new();
-    jira.expect_get()
-        .returning(|_| Ok(json!({"fields": {"assignee": {"accountId": "ana-id"}}})));
-    jira.expect_put().times(0);
+    let mut board = MockTicketBoard::new();
+    board.expect_read_ticket().returning(|_, _| {
+        Ok(Ticket::from_rest(
+            &json!({"fields": {"assignee": {"accountId": "ana-id"}}}),
+            None,
+            &[],
+            false,
+        ))
+    });
+    board.expect_assign_ticket().times(0);
 
     let notifier = MockNotifier::new();
-    Triage::follow(&state_dir, &mut conn, &jira, &claude, &notifier, &read, NOW);
+    Triage::follow(
+        &state_dir, &mut conn, &board, &claude, &notifier, &read, NOW,
+    );
     let _ = fs::remove_dir_all(&state_dir);
 
     let (state_dir, mut conn) = world("with-pr");
@@ -154,12 +165,12 @@ fn a_subtask_jira_says_someone_has_by_now_is_not_assigned_and_a_story_with_a_pr_
         .unwrap();
     let mut no_claude = MockClaudeLink::new();
     no_claude.expect_turn().times(0);
-    let mut no_jira = MockJiraRest::new();
-    no_jira.expect_put().times(0);
+    let mut no_board = MockTicketBoard::new();
+    no_board.expect_assign_ticket().times(0);
 
     let notifier = MockNotifier::new();
     Triage::follow(
-        &state_dir, &mut conn, &no_jira, &no_claude, &notifier, &read, NOW,
+        &state_dir, &mut conn, &no_board, &no_claude, &notifier, &read, NOW,
     );
     let _ = fs::remove_dir_all(&state_dir);
 }
@@ -174,14 +185,13 @@ fn an_answer_that_does_not_read_is_unsure_and_a_failed_write_is_in_errors_and_tr
         .expect_turn()
         .times(1)
         .returning(|_| Ok(r#"{"PRJ-11": {"for": "you"}, "PRJ-12": {"for": "maybe"}}"#.into()));
-    let mut jira = MockJiraRest::new();
-    jira.expect_get()
-        .returning(|_| Ok(json!({"fields": {"assignee": null}})));
-    jira.expect_put()
-        .with(
-            eq("/rest/api/3/issue/PRJ-11/assignee"),
-            eq(json!({"accountId": "me-id"})),
-        )
+    let mut board = MockTicketBoard::new();
+    board
+        .expect_read_ticket()
+        .returning(|_, _| Ok(Ticket::default()));
+    board
+        .expect_assign_ticket()
+        .with(eq("PRJ-11"), eq("me-id"))
         .times(2)
         .returning(|_, _| {
             Err(Fail::Failed {
@@ -191,7 +201,9 @@ fn an_answer_that_does_not_read_is_unsure_and_a_failed_write_is_in_errors_and_tr
         });
 
     let notifier = MockNotifier::new();
-    Triage::follow(&state_dir, &mut conn, &jira, &claude, &notifier, &read, NOW);
+    Triage::follow(
+        &state_dir, &mut conn, &board, &claude, &notifier, &read, NOW,
+    );
     assert_eq!(
         Triage::words(&conn, &read)["PRJ-12"],
         "Unsure if yours: assign it in Jira if it is"
@@ -206,7 +218,7 @@ fn an_answer_that_does_not_read_is_unsure_and_a_failed_write_is_in_errors_and_tr
     Triage::follow(
         &state_dir,
         &mut conn,
-        &jira,
+        &board,
         &claude,
         &notifier,
         &read,
@@ -238,14 +250,20 @@ fn triage_sort_uses_only_signed_in_provider_when_cli_is_unset() {
         assert_eq!(turn.cli, prw_core::cli::Cli::Agy);
         Ok(r#"{"PRJ-11": {"for": "you"}}"#.into())
     });
-    let mut jira = MockJiraRest::new();
-    jira.expect_get()
-        .returning(|_| Ok(json!({"fields": {"assignee": {"accountId": "me-id"}}})));
+    let mut board = MockTicketBoard::new();
+    board.expect_read_ticket().returning(|_, _| {
+        Ok(Ticket::from_rest(
+            &json!({"fields": {"assignee": {"accountId": "me-id"}}}),
+            None,
+            &[],
+            false,
+        ))
+    });
 
     Triage::follow(
         &state_dir,
         &mut conn,
-        &jira,
+        &board,
         &claude,
         &prw_core::notifier::MockNotifier::new(),
         &read,
@@ -304,11 +322,11 @@ fn triage_applies_plan_rule_model_effort_and_falls_back_on_usage_hold() {
                 && turn.flags.effort == "high"
         })
         .returning(|_| Ok(r#"{"PRJ-21": {"for": "unsure", "who": "", "after": []}}"#.into()));
-    let jira = MockJiraRest::new();
+    let board = MockTicketBoard::new();
     Triage::follow(
         &state_dir,
         &mut conn,
-        &jira,
+        &board,
         &claude,
         &prw_core::notifier::MockNotifier::new(),
         &read,
@@ -328,7 +346,7 @@ fn triage_applies_plan_rule_model_effort_and_falls_back_on_usage_hold() {
     Triage::follow(
         &state_dir,
         &mut conn,
-        &jira,
+        &board,
         &claude2,
         &prw_core::notifier::MockNotifier::new(),
         &read2,

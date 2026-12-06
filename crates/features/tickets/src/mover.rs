@@ -1,7 +1,8 @@
+use prw_core::jira::metadata::Transition;
+use prw_core::jira::ticket::Ticket;
 use prw_core::jira::Fail;
-use prw_core::jirarest::JiraRest;
 use prw_core::log;
-use serde_json::Value;
+use prw_core::ticketboard::{TicketBoard, TicketScope};
 
 use crate::columns::Columns;
 use crate::moves::lowered;
@@ -16,14 +17,10 @@ pub(crate) const REOPENED: &str = "Reopened";
 pub(crate) const STUCK: &str = "Jira has no way";
 pub(crate) const PAST: &str = "Nothing is left to move:";
 
-fn issue(key: &str) -> String {
-    format!("/rest/api/3/issue/{key}")
-}
-
-fn transition<'a>(listed: &'a [Value], status: &str) -> Option<&'a Value> {
+fn transition<'a>(listed: &'a [Transition], status: &str) -> Option<&'a Transition> {
     listed
         .iter()
-        .find(|one| path::plain(one["to"]["name"].as_str().unwrap_or("")) == path::plain(status))
+        .find(|one| path::plain(&one.to_name) == path::plain(status))
 }
 
 pub(crate) enum Qa {
@@ -33,10 +30,10 @@ pub(crate) enum Qa {
 }
 
 impl Qa {
-    pub(crate) fn read(jira: &dyn JiraRest, story: &str) -> Result<Qa, Fail> {
-        let page = format!("{}/browse/{story}", jira.site());
-        for comment in prw_jira::Issue::of(jira, story).comments()? {
-            let Some(text) = prw_jira::status_text(&comment) else {
+    pub(crate) fn read(board: &dyn TicketBoard, story: &str) -> Result<Qa, Fail> {
+        let page = format!("{}/browse/{story}", board.site());
+        for comment in board.comments(story)? {
+            let Some(text) = prw_jira::Issue::status_text_of(&comment) else {
                 continue;
             };
             let lines: Vec<String> = text
@@ -61,8 +58,7 @@ impl Qa {
                     Some(said)
                 })
                 .collect();
-            let id = comment["id"].as_str().unwrap_or("");
-            let link = format!("{page}?focusedCommentId={id}");
+            let link = format!("{page}?focusedCommentId={}", comment.id);
             if notes.iter().all(|note| *note == NOT_YET.to_lowercase()) {
                 return Ok(Qa::Empty(link));
             }
@@ -91,7 +87,7 @@ impl Note {
 }
 
 pub(crate) struct Mover<'a> {
-    pub(crate) jira: &'a dyn JiraRest,
+    pub(crate) board: &'a dyn TicketBoard,
 }
 
 impl Mover<'_> {
@@ -103,16 +99,13 @@ impl Mover<'_> {
         columns: Option<&Columns>,
     ) -> Result<String, Fail> {
         let Slot { key, point } = slot;
-        let jira = self.jira;
-        let ticket = jira.get(&format!("{}?fields=status,issuetype,project", issue(key)))?;
-        let fields = &ticket["fields"];
-        let name = fields["status"]["name"]
-            .as_str()
-            .unwrap_or("its status")
-            .to_string();
-        let category = fields["status"]["statusCategory"]["key"]
-            .as_str()
-            .unwrap_or("");
+        let ticket = self.board.read_ticket(key, TicketScope::MoveState)?;
+        let name = if ticket.status.name.is_empty() {
+            "its status".to_string()
+        } else {
+            ticket.status.name.clone()
+        };
+        let category = &ticket.status.category;
         if path::plain(&name) == path::plain(status) {
             return Ok(format!("Already in {status}"));
         }
@@ -122,32 +115,35 @@ impl Mover<'_> {
         if point == "start" && category != read::TODO {
             return Ok(format!("Left in {name}: not To Do"));
         }
-        self.go(slot, &name, fields, status, why)
+        self.go(slot, &name, &ticket, status, why)
     }
 
     fn go(
         &self,
         slot: Slot,
         name: &str,
-        fields: &Value,
+        ticket: &Ticket,
         status: &str,
         why: &str,
     ) -> Result<String, Fail> {
-        let (jira, key) = (self.jira, slot.key);
-        let moves = jira.get(&format!("{}/transitions", issue(key)))?;
-        let offered: Vec<Value> = moves["transitions"].as_array().cloned().unwrap_or_default();
+        let (board, key) = (self.board, slot.key);
+        let offered = board.transitions(key)?;
         if let Some(chosen) = transition(&offered, status) {
             self.send(key, chosen)?;
-            let moved = chosen["to"]["name"].as_str().unwrap_or(status);
+            let moved = if chosen.to_name.is_empty() {
+                status
+            } else {
+                &chosen.to_name
+            };
             log::action(&format!(
                 "{key}: moved to {moved} in Jira, {}",
                 lowered(why)
             ));
             return Ok(format!("Moved to {moved}"));
         }
-        let (project, kind) = Self::sort(key, fields);
+        let (project, kind) = Self::sort(key, ticket);
         let transitions = Transitions {
-            jira,
+            board,
             project: &project,
             kind: &kind,
         };
@@ -156,7 +152,8 @@ impl Mover<'_> {
         }
         let targets: Vec<&str> = offered
             .iter()
-            .filter_map(|one| one["to"]["name"].as_str())
+            .filter(|one| !one.to_name.is_empty())
+            .map(|one| one.to_name.as_str())
             .collect();
         let offers = if targets.is_empty() {
             format!("Jira offers no move from {name}.")
@@ -166,47 +163,44 @@ impl Mover<'_> {
         Ok(format!("{STUCK} from {name} to {status}.\n{offers}"))
     }
 
-    fn sort(key: &str, fields: &Value) -> (String, String) {
-        let project = fields["project"]["key"].as_str().map_or_else(
-            || key.rsplit_once('-').map_or("", |p| p.0).to_string(),
-            String::from,
-        );
-        let kind = fields["issuetype"]["name"].as_str().unwrap_or("");
-        (project, kind.to_string())
+    fn sort(key: &str, ticket: &Ticket) -> (String, String) {
+        let project = if ticket.project.is_empty() {
+            key.rsplit_once('-').map_or("", |p| p.0).to_string()
+        } else {
+            ticket.project.clone()
+        };
+        (project, ticket.issue_type.name.clone())
     }
 
     pub(crate) fn way(&self, key: &str, status: &str) -> Result<bool, Fail> {
-        let jira = self.jira;
-        let ticket = jira.get(&format!("{}?fields=status,issuetype,project", issue(key)))?;
-        let fields = &ticket["fields"];
-        let moves = jira.get(&format!("{}/transitions", issue(key)))?;
-        let offered: Vec<Value> = moves["transitions"].as_array().cloned().unwrap_or_default();
+        let board = self.board;
+        let ticket = board.read_ticket(key, TicketScope::MoveState)?;
+        let offered = board.transitions(key)?;
         if transition(&offered, status).is_some() {
             return Ok(true);
         }
-        let (project, kind) = Self::sort(key, fields);
+        let (project, kind) = Self::sort(key, &ticket);
         let transitions = Transitions {
-            jira,
+            board,
             project: &project,
             kind: &kind,
         };
-        let name = fields["status"]["name"].as_str().unwrap_or("");
-        Ok(transitions.shortest(name, &offered, status)?.is_some())
+        Ok(transitions
+            .shortest(&ticket.status.name, &offered, status)?
+            .is_some())
     }
 
     pub(crate) fn reopen(&self, key: &str) -> Result<String, Fail> {
-        let ticket = self
-            .jira
-            .get(&format!("{}?fields=status,issuetype,project", issue(key)))?;
-        let fields = &ticket["fields"];
-        let name = fields["status"]["name"].as_str().unwrap_or("its status");
-        let category = fields["status"]["statusCategory"]["key"]
-            .as_str()
-            .unwrap_or("");
+        let ticket = self.board.read_ticket(key, TicketScope::MoveState)?;
+        let name = if ticket.status.name.is_empty() {
+            "its status"
+        } else {
+            &ticket.status.name
+        };
         if path::plain(name) == path::plain(REOPENED) {
             return Ok(format!("Already in {REOPENED}"));
         }
-        if category != read::DONE {
+        if ticket.status.category != read::DONE {
             return Ok(format!("{key} is not done in Jira: it is in {name}"));
         }
         self.go(
@@ -215,21 +209,21 @@ impl Mover<'_> {
                 point: "reopen",
             },
             name,
-            fields,
+            &ticket,
             REOPENED,
             "you asked for it",
         )
     }
 
-    fn send(&self, key: &str, chosen: &Value) -> Result<(), Fail> {
-        prw_jira::Issue::of(self.jira, key).transition(chosen["id"].as_str().unwrap_or(""))
+    fn send(&self, key: &str, chosen: &Transition) -> Result<(), Fail> {
+        self.board.move_ticket(key, &chosen.id)
     }
 
     fn walk(
         &self,
         slot: Slot,
         from: &str,
-        offers: Vec<Value>,
+        offers: Vec<Transition>,
         route: &[String],
         status: &str,
         why: &str,
@@ -239,17 +233,18 @@ impl Mover<'_> {
         for step in route {
             let listed = match offered.take() {
                 Some(listed) => listed,
-                None => self.jira.get(&format!("{}/transitions", issue(key)))?["transitions"]
-                    .as_array()
-                    .cloned()
-                    .unwrap_or_default(),
+                None => self.board.transitions(key)?,
             };
             let chosen = transition(&listed, step).ok_or_else(|| Fail::Failed {
                 status: None,
                 line: format!("Jira no longer offers a move from {at} to {step}"),
             })?;
             self.send(key, chosen)?;
-            at = chosen["to"]["name"].as_str().unwrap_or(step).to_string();
+            at = if chosen.to_name.is_empty() {
+                step.clone()
+            } else {
+                chosen.to_name.clone()
+            };
             let way = if Some(step) == route.last() {
                 String::new()
             } else {

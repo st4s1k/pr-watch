@@ -6,7 +6,7 @@ use prw_sessions::Session;
 use serde_json::json;
 
 use crate::api::NewTicketApi;
-use crate::world::{creating, made, screen, screen_board, World, BODY, SITE};
+use crate::world::{creating, made, screen_board, World, BODY, SITE};
 
 fn session_of(w: &mut World) -> String {
     let wanted = Record {
@@ -25,10 +25,9 @@ fn session_of(w: &mut World) -> String {
 #[test]
 fn the_draft_read_names_its_fields_and_its_newest_change() {
     let mut w = World::new("api-read");
-    let (board, jira) = (screen_board(), screen());
+    let board = screen_board();
     w.set(
         &board,
-        &jira,
         &[
             "type=Sub-task",
             "project=PRJ",
@@ -38,7 +37,7 @@ fn the_draft_read_names_its_fields_and_its_newest_change() {
         ],
     )
     .unwrap();
-    w.say(&board, &jira, DraftWord::Body(Ok(BODY))).unwrap();
+    w.say(&board, DraftWord::Body(Ok(BODY))).unwrap();
 
     let draft = w.read();
 
@@ -55,9 +54,8 @@ fn the_draft_read_names_its_fields_and_its_newest_change() {
 #[test]
 fn a_title_typed_in_the_view_is_one_changed_line_undone_from_the_chat() {
     let mut w = World::new("api-title");
-    let (board, jira) = (screen_board(), screen());
-    w.set(&board, &jira, &["summary=Add the retry flag"])
-        .unwrap();
+    let board = screen_board();
+    w.set(&board, &["summary=Add the retry flag"]).unwrap();
     let before = w.draft().unwrap()["version"].as_i64().unwrap();
     let chat = w.chat.id.clone();
 
@@ -89,23 +87,23 @@ fn a_title_typed_in_the_view_is_one_changed_line_undone_from_the_chat() {
 #[test]
 fn draft_is_ready_once_shown_and_hidden_while_edited() {
     let mut w = World::new("api-ready");
-    let (board, jira) = (screen_board(), screen());
+    let board = screen_board();
     let session = session_of(&mut w);
     let state = |w: &mut World, state: Session| {
         Record::set_state(&mut w.conn, &session, state).unwrap();
     };
 
-    w.set(&board, &jira, &["type=Task"]).unwrap();
-    w.show(&board, &jira);
+    w.set(&board, &["type=Task"]).unwrap();
+    w.show(&board);
     state(&mut w, Session::Idle);
     let untitled = w.read()["ready"].clone();
     state(&mut w, Session::Working);
-    w.titled(&board, &jira);
+    w.titled(&board);
     let shown_working = w.read()["ready"].clone();
     state(&mut w, Session::Idle);
     let shown_idle = w.read()["ready"].clone();
     state(&mut w, Session::Working);
-    w.set(&board, &jira, &["summary=Another"]).unwrap();
+    w.set(&board, &["summary=Another"]).unwrap();
     let edited_working = w.read()["ready"].clone();
     state(&mut w, Session::Idle);
     let edited_idle = w.read()["ready"].clone();
@@ -123,10 +121,9 @@ fn draft_is_ready_once_shown_and_hidden_while_edited() {
 #[test]
 fn a_gone_drafts_read_says_what_was_written() {
     let mut w = World::new("api-gone");
-    let (board, jira, _) = creating(Ok(made()));
-    w.titled(&board, &jira);
-    w.say(&board, &jira, DraftWord::Create { anyway: false })
-        .unwrap();
+    let (board, _) = creating(Ok(made()));
+    w.titled(&board);
+    w.say(&board, DraftWord::Create { anyway: false }).unwrap();
 
     let read = w.read();
 

@@ -1,9 +1,8 @@
 use std::collections::HashMap;
-use std::fmt::Write as _;
 
+use prw_core::jira::metadata::Transition;
 use prw_core::jira::Fail;
-use prw_core::jirarest::JiraRest;
-use serde_json::{json, Value};
+use prw_core::ticketboard::TicketBoard;
 
 const AVOID: [&str; 4] = ["won't do", "blocked", "closed", "reopened"];
 const DEPTH: usize = 4;
@@ -12,14 +11,13 @@ pub fn plain(name: &str) -> String {
     name.replace('’', "'").trim().to_lowercase()
 }
 
-fn allowed(to: &Value, target: &str) -> bool {
-    let name = plain(to["name"].as_str().unwrap_or(""));
-    name == plain(target)
-        || (to["statusCategory"]["key"] != "done" && !AVOID.contains(&name.as_str()))
+fn allowed(to_name: &str, to_category: &str, target: &str) -> bool {
+    let name = plain(to_name);
+    name == plain(target) || (to_category != "done" && !AVOID.contains(&name.as_str()))
 }
 
 pub struct Transitions<'a> {
-    pub jira: &'a dyn JiraRest,
+    pub board: &'a dyn TicketBoard,
     pub project: &'a str,
     pub kind: &'a str,
 }
@@ -28,21 +26,21 @@ impl Transitions<'_> {
     pub fn shortest(
         &self,
         start: &str,
-        offered: &[Value],
+        offered: &[Transition],
         target: &str,
     ) -> Result<Option<Vec<String>>, Fail> {
         let mut parent: HashMap<String, Option<String>> = HashMap::from([(plain(start), None)]);
         let mut names: HashMap<String, String> = HashMap::from([(plain(start), start.to_string())]);
-        let mut edges: HashMap<String, Vec<Value>> =
+        let mut edges: HashMap<String, Vec<Transition>> =
             HashMap::from([(plain(start), offered.to_vec())]);
         let mut level = vec![plain(start)];
         for depth in 0..DEPTH {
             let mut next = Vec::new();
             for status in &level {
                 for one in edges.get(status).cloned().unwrap_or_default() {
-                    let to = &one["to"];
-                    let name = to["name"].as_str().unwrap_or("");
-                    if parent.contains_key(&plain(name)) || !allowed(to, target) {
+                    let name = &one.to_name;
+                    if parent.contains_key(&plain(name)) || !allowed(name, &one.to_category, target)
+                    {
                         continue;
                     }
                     parent.insert(plain(name), Some(status.clone()));
@@ -63,41 +61,25 @@ impl Transitions<'_> {
         Ok(None)
     }
 
-    fn offered_by(&self, statuses: &[&str]) -> Result<HashMap<String, Vec<Value>>, Fail> {
+    fn offered_by(&self, statuses: &[&str]) -> Result<HashMap<String, Vec<Transition>>, Fail> {
         let Self {
-            jira,
+            board,
             project,
             kind,
         } = *self;
-        let quoted: Vec<String> = statuses
-            .iter()
-            .map(|name| format!("\"{}\"", name.replace('"', "\\\"")))
-            .collect();
-        let mut jql = format!(
-            "project = \"{project}\" AND status in ({})",
-            quoted.join(", ")
-        );
-        if !kind.is_empty() {
-            let _ = write!(jql, " AND issuetype = \"{kind}\"");
-        }
-        let page = jira.search(&json!({"jql": jql, "fields": ["status"], "maxResults": 100}))?;
+        let status_list: Vec<String> = statuses.iter().map(ToString::to_string).collect();
+        let tickets = board.status_samples(project, kind, &status_list)?;
         let wanted: Vec<String> = statuses.iter().map(|name| plain(name)).collect();
         let mut samples: HashMap<String, String> = HashMap::new();
-        for found in page["issues"].as_array().into_iter().flatten() {
-            let status = plain(found["fields"]["status"]["name"].as_str().unwrap_or(""));
+        for found in tickets {
+            let status = plain(&found.status.name);
             if wanted.contains(&status) {
-                samples
-                    .entry(status)
-                    .or_insert_with(|| found["key"].as_str().unwrap_or("").to_string());
+                samples.entry(status).or_insert(found.key);
             }
         }
         let mut out = HashMap::new();
         for (status, sample) in samples {
-            let moves = jira.get(&format!("/rest/api/3/issue/{sample}/transitions"))?;
-            out.insert(
-                status,
-                moves["transitions"].as_array().cloned().unwrap_or_default(),
-            );
+            out.insert(status, board.transitions(&sample)?);
         }
         Ok(out)
     }

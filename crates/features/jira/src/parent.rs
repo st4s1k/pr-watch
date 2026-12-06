@@ -1,5 +1,5 @@
+use prw_core::ticketboard::TicketScope;
 use prw_core::wire::Reply;
-use serde_json::json;
 
 use crate::{failure, Word};
 
@@ -10,17 +10,18 @@ pub(crate) struct Parent<'a> {
 
 impl Parent<'_> {
     pub(crate) fn run(self, word: &Word) -> Reply {
-        let jira = word.open()?;
-        let path = format!("/rest/api/3/issue/{}", self.key);
-        jira.put(&path, &json!({"fields": {"parent": {"key": self.parent}}}))
-            .map_err(failure)?;
-        let issue = jira
-            .get(&format!("{path}?fields=parent"))
+        let board = word.open_board()?;
+        board.set_parent(self.key, self.parent).map_err(failure)?;
+        let issue = board
+            .read_ticket(self.key, TicketScope::Parent)
             .map_err(failure)?;
         Ok(format!(
             "{} parent: {}\n",
             self.key,
-            issue["fields"]["parent"]["key"].as_str().unwrap_or("")
+            issue
+                .parent
+                .as_ref()
+                .map_or("", |parent| parent.key.as_str())
         ))
     }
 }

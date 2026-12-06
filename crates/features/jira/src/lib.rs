@@ -30,7 +30,7 @@ mod xml;
 
 pub use byhand::ByHand;
 pub use comment::OWN;
-pub use create::{copy_fields, copy_spec_fields, create_value, create_value_for, markdown_to_adf};
+pub use create::{copy_spec_fields, create_value_for, markdown_to_adf};
 pub use filing::Filing;
 pub use issue::{parent_of, status_text, time, Issue};
 pub use jiratracker::JiraTracker;

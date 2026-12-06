@@ -30,6 +30,7 @@ mod chattabs;
 mod chattext;
 mod chatwidgets;
 mod chipage;
+mod claimedcard;
 mod controls;
 #[cfg(target_os = "macos")]
 mod dock;

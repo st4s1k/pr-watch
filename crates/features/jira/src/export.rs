@@ -6,40 +6,33 @@ use std::path::{Path, PathBuf};
 use prw_core::config::Settings;
 
 use prw_core::git::Git;
-use prw_core::jira::adf;
-use prw_core::jirarest::JiraRest;
 use prw_core::statedir::StateDir;
+use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_core::wire::{usage, Failure, Reply};
 
 use crate::{failure, Filing, IssueXml};
 
 pub(crate) struct Export<'a> {
-    rest: &'a dyn JiraRest,
+    board: &'a dyn TicketBoard,
     git: Option<&'a dyn Git>,
     state_dir: &'a StateDir,
 }
 
 impl<'a> Export<'a> {
     pub(crate) fn new(
-        rest: &'a dyn JiraRest,
+        board: &'a dyn TicketBoard,
         git: Option<&'a dyn Git>,
         state_dir: &'a StateDir,
     ) -> Self {
         Self {
-            rest,
+            board,
             git,
             state_dir,
         }
     }
 
     fn xml(&self, key: &str) -> Result<String, Failure> {
-        let text = self
-            .rest
-            .text(
-                &format!("/si/jira.issueviews:issue-xml/{key}/{key}.xml"),
-                "application/xml",
-            )
-            .map_err(failure)?;
+        let text = self.board.export_xml(key).map_err(failure)?;
         if IssueXml::of(&text)
             .all("key")
             .iter()
@@ -211,20 +204,20 @@ impl<'a> Export<'a> {
     pub fn text(&self, keys: &[&str]) -> Reply {
         let mut out = String::new();
         for key in keys {
-            let issue = self
-                .rest
-                .get(&format!(
-                    "/rest/api/3/issue/{key}?fields=summary,description,comment,status"
-                ))
+            let ticket = self
+                .board
+                .read_ticket(key, TicketScope::Text)
                 .map_err(failure)?;
-            let fields = &issue["fields"];
-            let description = adf::plain(&fields["description"]);
+            let description = ticket.description_text();
+            let shown_key = if ticket.key.is_empty() {
+                *key
+            } else {
+                ticket.key.as_str()
+            };
             let _ = writeln!(
                 out,
                 "===== {} | {} | {}",
-                issue["key"].as_str().unwrap_or(key),
-                fields["status"]["name"].as_str().unwrap_or(""),
-                fields["summary"].as_str().unwrap_or("")
+                shown_key, ticket.status.name, ticket.summary
             );
             let _ = writeln!(
                 out,
@@ -232,23 +225,24 @@ impl<'a> Export<'a> {
                 description.trim().chars().count()
             );
             let _ = writeln!(out, "{}", Self::clip(description.trim(), 3000));
-            let _ = writeln!(out, "comments: {}", fields["comment"]["total"]);
-            for comment in fields["comment"]["comments"]
-                .as_array()
-                .into_iter()
-                .flatten()
-            {
-                let reply = crate::parent_of(comment)
+            let total = ticket
+                .comment_total
+                .map_or_else(|| "null".to_string(), |n| n.to_string());
+            let _ = writeln!(out, "comments: {total}");
+            for comment in &ticket.comments {
+                let reply = comment
+                    .parent_id
+                    .as_deref()
                     .map(|parent| format!(", reply to {parent}"))
                     .unwrap_or_default();
                 let _ = writeln!(
                     out,
                     "--- comment {} by {} {}{}\n{}",
-                    comment["id"].as_str().unwrap_or(""),
-                    comment["author"]["displayName"].as_str().unwrap_or(""),
-                    comment["created"].as_str().unwrap_or(""),
+                    comment.id,
+                    comment.author.display_name,
+                    comment.created,
                     reply,
-                    Self::clip(adf::plain(&comment["body"]).trim(), 2000)
+                    Self::clip(comment.text().trim(), 2000)
                 );
             }
         }

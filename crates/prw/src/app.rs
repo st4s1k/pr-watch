@@ -67,6 +67,7 @@ impl App {
         prw_jira::Word::new(
             self.state_dir(),
             args,
+            self.adapters.board(),
             jira.as_ref().map(|jira| jira as &dyn JiraRest),
             self.adapters.git(),
             self.adapters.reads(),
@@ -119,7 +120,7 @@ impl App {
         registry.add_step(Place::Before, prw_tickets::StoryLine::write);
         let a = Arc::clone(adapters);
         registry.add_step(Place::Push, move |round| {
-            let jira = a.jira().ok();
+            let board = a.board();
             prw_push::Act {
                 git: a.git(),
                 reads: a.reads(),
@@ -127,13 +128,13 @@ impl App {
                 branches: a.branches(),
                 sessions: a.sessions(),
                 programs: a.programs(),
-                jira: jira.as_ref().map(|jira| jira as &dyn JiraRest),
+                jira: board.signed_in().then_some(board),
             }
             .run(round);
         });
         let a = Arc::clone(adapters);
         registry.add_step(Place::Rebase, move |round| {
-            let jira = a.jira().ok();
+            let board = a.board();
             prw_rebase::Act {
                 git: a.git(),
                 reads: a.reads(),
@@ -144,13 +145,13 @@ impl App {
                 programs: a.programs(),
                 claude: a.claude(),
                 notifier: a.notifier(),
-                jira: jira.as_ref().map(|jira| jira as &dyn JiraRest),
+                jira: board.signed_in().then_some(board),
             }
             .run(round);
         });
         let a = Arc::clone(adapters);
         registry.add_step(Place::Fix, move |round| {
-            let jira = a.jira().ok();
+            let board = a.board();
             prw_fix::Act {
                 git: a.git(),
                 reads: a.reads(),
@@ -160,13 +161,13 @@ impl App {
                 programs: a.programs(),
                 claude: a.claude(),
                 notifier: a.notifier(),
-                jira: jira.as_ref().map(|jira| jira as &dyn JiraRest),
+                jira: board.signed_in().then_some(board),
             }
             .run(round);
         });
         let a = Arc::clone(adapters);
         registry.add_step(Place::Reviews, move |round| {
-            let jira = a.jira().ok();
+            let board = a.board();
             prw_reviews::Act::run(
                 round,
                 &prw_reviews::RunParts {
@@ -174,7 +175,7 @@ impl App {
                     writes: a.writes(),
                     branches: a.branches(),
                     git: a.git(),
-                    jira: jira.as_ref().map(|jira| jira as &dyn JiraRest),
+                    board: board.signed_in().then_some(board),
                     sessions: a.sessions(),
                     programs: a.programs(),
                     claude: a.claude(),
@@ -184,7 +185,7 @@ impl App {
         });
         let a = Arc::clone(adapters);
         registry.add_step(Place::Merge, move |round| {
-            let jira = a.jira().ok();
+            let board = a.board();
             prw_merge::Act {
                 reads: a.reads(),
                 writes: a.writes(),
@@ -195,7 +196,7 @@ impl App {
                 programs: a.programs(),
                 claude: a.claude(),
                 notifier: a.notifier(),
-                jira: jira.as_ref().map(|jira| jira as &dyn JiraRest),
+                jira: board.signed_in().then_some(board),
             }
             .run(round);
         });
@@ -222,7 +223,7 @@ impl App {
             else {
                 return;
             };
-            let jira = a.jira().ok();
+            let board = a.board();
             prw_rebase::Reread {
                 state_dir: round.state_dir,
                 git,
@@ -232,7 +233,7 @@ impl App {
                 programs: a.programs(),
                 claude: a.claude(),
                 notifier: a.notifier(),
-                jira: jira.as_ref().map(|jira| jira as &dyn JiraRest),
+                jira: board.signed_in().then_some(board),
             }
             .run(round);
         });
@@ -506,6 +507,7 @@ impl Check for App {
         .run(
             round.registry,
             round.conn,
+            self.adapters.board(),
             jira_client.as_ref().map(|jira| jira as &dyn JiraRest),
         );
         round.run(Place::After);

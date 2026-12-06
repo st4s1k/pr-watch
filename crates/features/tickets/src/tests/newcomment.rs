@@ -1,8 +1,9 @@
 use prw_core::clock;
-use prw_core::jirarest::MockJiraRest;
+use prw_core::jira::ticket::Comment;
 use prw_core::keep;
 use prw_core::store::{self, Connection};
 use prw_core::table::Registry;
+use prw_core::ticketboard::MockTicketBoard;
 use serde_json::{json, Value};
 
 use super::*;
@@ -56,13 +57,16 @@ fn page(rows: Vec<(&str, &str)>) -> Value {
     })
 }
 
-fn jira_returning(comments: Vec<Value>) -> MockJiraRest {
-    let mut jira = MockJiraRest::new();
-    jira.expect_site()
+fn board_returning(comments: Vec<Value>) -> MockTicketBoard {
+    let mut board = MockTicketBoard::new();
+    board
+        .expect_site()
         .return_const("https://j.test".to_string());
-    jira.expect_get()
-        .returning(move |_| Ok(json!({"comments": comments, "total": comments.len()})));
-    jira
+    let parsed: Vec<Comment> = comments.iter().map(Comment::from_rest).collect();
+    board
+        .expect_comments()
+        .returning(move |_| Ok(parsed.clone()));
+    board
 }
 
 #[test]
@@ -73,25 +77,26 @@ fn every_state_has_links_with_a_sender_and_every_event_has_a_link() {
 #[test]
 fn someone_elses_comment_turns_the_row_amber_done_ones_too() {
     let (mut conn, reg) = db();
-    let mut none = MockJiraRest::new();
-    none.expect_get().times(0);
+    let mut none = MockTicketBoard::new();
+    none.expect_comments().times(0);
     NewComments {
-        jira: &none,
+        board: &none,
         data: &page(vec![(KEY, "u1"), (DONE, "u1")]),
         now: T0,
     }
     .follow(&reg, &mut conn);
     assert!(NewComment::of(&conn, KEY).state().is_none());
 
-    let mut jira = MockJiraRest::new();
-    jira.expect_site()
+    let mut board = MockTicketBoard::new();
+    board
+        .expect_site()
         .return_const("https://j.test".to_string());
-    jira.expect_get().returning(|path| {
-        let id = if path.contains(KEY) { "11" } else { "21" };
-        Ok(json!({"comments": [ana(id, T0 + 300)], "total": 1}))
+    board.expect_comments().returning(|key| {
+        let id = if key == KEY { "11" } else { "21" };
+        Ok(vec![Comment::from_rest(&ana(id, T0 + 300))])
     });
     NewComments {
-        jira: &jira,
+        board: &board,
         data: &page(vec![(KEY, "u2"), (DONE, "u2")]),
         now: T1,
     }
@@ -107,10 +112,10 @@ fn someone_elses_comment_turns_the_row_amber_done_ones_too() {
         assert_eq!(NewComment::of(&conn, key).state(), Some(NewComment::New));
     }
 
-    let mut same = MockJiraRest::new();
-    same.expect_get().times(0);
+    let mut same = MockTicketBoard::new();
+    same.expect_comments().times(0);
     NewComments {
-        jira: &same,
+        board: &same,
         data: &page(vec![(KEY, "u2"), (DONE, "u2")]),
         now: T2,
     }
@@ -129,16 +134,16 @@ fn a_mention_says_asks_you() {
             {"type": "mention", "attrs": {"id": "me-id", "text": "@Me"}},
             {"type": "text", "text": " can you take this?"}]}]}),
     );
-    let silent = MockJiraRest::new();
+    let silent = MockTicketBoard::new();
     NewComments {
-        jira: &silent,
+        board: &silent,
         data: &page(vec![(KEY, "u1")]),
         now: T0,
     }
     .follow(&reg, &mut conn);
-    let jira = jira_returning(vec![ask]);
+    let board = board_returning(vec![ask]);
     NewComments {
-        jira: &jira,
+        board: &board,
         data: &page(vec![(KEY, "u2")]),
         now: T1,
     }
@@ -159,9 +164,9 @@ fn your_own_and_pr_watchs_comments_never_count() {
         &json!({"type": "doc", "version": 1, "content": [{"type": "heading", "attrs": {"level": 4},
             "content": [{"type": "text", "text": "Status"}]}]}),
     );
-    let silent = MockJiraRest::new();
+    let silent = MockTicketBoard::new();
     NewComments {
-        jira: &silent,
+        board: &silent,
         data: &page(vec![(KEY, "u1")]),
         now: T0,
     }
@@ -170,9 +175,9 @@ fn your_own_and_pr_watchs_comments_never_count() {
         .note_put("jira-own", &format!("{KEY} 33"), "1")
         .unwrap();
 
-    let jira = jira_returning(vec![mine("32", T0 + 300), status, ana("33", T0 + 300)]);
+    let board = board_returning(vec![mine("32", T0 + 300), status, ana("33", T0 + 300)]);
     NewComments {
-        jira: &jira,
+        board: &board,
         data: &page(vec![(KEY, "u2")]),
         now: T1,
     }
@@ -183,16 +188,16 @@ fn your_own_and_pr_watchs_comments_never_count() {
 #[test]
 fn a_comment_before_first_sight_never_counts() {
     let (mut conn, reg) = db();
-    let silent = MockJiraRest::new();
+    let silent = MockTicketBoard::new();
     NewComments {
-        jira: &silent,
+        board: &silent,
         data: &page(vec![(KEY, "u1")]),
         now: T0,
     }
     .follow(&reg, &mut conn);
-    let jira = jira_returning(vec![ana("11", T0 - 3600)]);
+    let board = board_returning(vec![ana("11", T0 - 3600)]);
     NewComments {
-        jira: &jira,
+        board: &board,
         data: &page(vec![(KEY, "u2")]),
         now: T1,
     }
@@ -203,17 +208,17 @@ fn a_comment_before_first_sight_never_counts() {
 #[test]
 fn your_newer_comment_clears_it_and_a_status_move_does_not() {
     let (mut conn, reg) = db();
-    let silent = MockJiraRest::new();
+    let silent = MockTicketBoard::new();
     NewComments {
-        jira: &silent,
+        board: &silent,
         data: &page(vec![(KEY, "u1")]),
         now: T0,
     }
     .follow(&reg, &mut conn);
 
-    let jira_one = jira_returning(vec![ana("11", T0 + 300)]);
+    let board_one = board_returning(vec![ana("11", T0 + 300)]);
     NewComments {
-        jira: &jira_one,
+        board: &board_one,
         data: &page(vec![(KEY, "u2")]),
         now: T1,
     }
@@ -221,16 +226,16 @@ fn your_newer_comment_clears_it_and_a_status_move_does_not() {
     assert_eq!(NewComment::of(&conn, KEY).state(), Some(NewComment::New));
 
     NewComments {
-        jira: &jira_one,
+        board: &board_one,
         data: &page(vec![(KEY, "u3")]),
         now: T2,
     }
     .follow(&reg, &mut conn);
     assert_eq!(NewComment::of(&conn, KEY).state(), Some(NewComment::New));
 
-    let jira_answered = jira_returning(vec![ana("11", T0 + 300), mine("12", T0 + 1800)]);
+    let board_answered = board_returning(vec![ana("11", T0 + 300), mine("12", T0 + 1800)]);
     NewComments {
-        jira: &jira_answered,
+        board: &board_answered,
         data: &page(vec![(KEY, "u4")]),
         now: T3,
     }
@@ -250,30 +255,30 @@ fn only_a_changed_updated_reads_comments() {
             }).collect::<Vec<_>>(),
         })
     };
-    let mut none = MockJiraRest::new();
-    none.expect_get().times(0);
+    let mut none = MockTicketBoard::new();
+    none.expect_comments().times(0);
     NewComments {
-        jira: &none,
+        board: &none,
         data: &rows(None),
         now: T0,
     }
     .follow(&reg, &mut conn);
 
-    let mut one = MockJiraRest::new();
+    let mut one = MockTicketBoard::new();
     one.expect_site().return_const("https://j.test".to_string());
-    one.expect_get()
+    one.expect_comments()
         .times(1)
-        .withf(|path| path.contains("PRJ-107"))
-        .returning(|_| Ok(json!({"comments": [ana("11", T0 + 300)], "total": 1})));
+        .withf(|key| key == "PRJ-107")
+        .returning(|_| Ok(vec![Comment::from_rest(&ana("11", T0 + 300))]));
     NewComments {
-        jira: &one,
+        board: &one,
         data: &rows(Some(7)),
         now: T1,
     }
     .follow(&reg, &mut conn);
 
     NewComments {
-        jira: &none,
+        board: &none,
         data: &rows(Some(7)),
         now: T2,
     }
@@ -283,17 +288,17 @@ fn only_a_changed_updated_reads_comments() {
 #[test]
 fn the_link_press_clears_it_and_a_newer_comment_brings_it_back() {
     let (mut conn, reg) = db();
-    let silent = MockJiraRest::new();
+    let silent = MockTicketBoard::new();
     NewComments {
-        jira: &silent,
+        board: &silent,
         data: &page(vec![(KEY, "u1")]),
         now: T0,
     }
     .follow(&reg, &mut conn);
 
-    let first = jira_returning(vec![ana("11", T0 + 300)]);
+    let first = board_returning(vec![ana("11", T0 + 300)]);
     NewComments {
-        jira: &first,
+        board: &first,
         data: &page(vec![(KEY, "u2")]),
         now: T1,
     }
@@ -310,16 +315,16 @@ fn the_link_press_clears_it_and_a_newer_comment_brings_it_back() {
     assert_eq!(NewComment::of(&conn, KEY).state(), Some(NewComment::Seen));
 
     NewComments {
-        jira: &first,
+        board: &first,
         data: &page(vec![(KEY, "u3")]),
         now: T2,
     }
     .follow(&reg, &mut conn);
     assert_eq!(NewComment::of(&conn, KEY).state(), Some(NewComment::Seen));
 
-    let newer = jira_returning(vec![ana("11", T0 + 300), ana("13", T2 + 900)]);
+    let newer = board_returning(vec![ana("11", T0 + 300), ana("13", T2 + 900)]);
     NewComments {
-        jira: &newer,
+        board: &newer,
         data: &page(vec![(KEY, "u4")]),
         now: T3,
     }
@@ -330,17 +335,17 @@ fn the_link_press_clears_it_and_a_newer_comment_brings_it_back() {
 #[test]
 fn a_new_comment_of_a_ticket_that_left_your_read_is_cleared() {
     let (mut conn, reg) = db();
-    let silent = MockJiraRest::new();
+    let silent = MockTicketBoard::new();
     NewComments {
-        jira: &silent,
+        board: &silent,
         data: &page(vec![(KEY, "u1")]),
         now: T0,
     }
     .follow(&reg, &mut conn);
 
-    let first = jira_returning(vec![ana("11", T0 + 300)]);
+    let first = board_returning(vec![ana("11", T0 + 300)]);
     NewComments {
-        jira: &first,
+        board: &first,
         data: &page(vec![(KEY, "u2")]),
         now: T1,
     }
@@ -348,7 +353,7 @@ fn a_new_comment_of_a_ticket_that_left_your_read_is_cleared() {
     assert_eq!(NewComment::of(&conn, KEY).state(), Some(NewComment::New));
 
     NewComments {
-        jira: &silent,
+        board: &silent,
         data: &page(vec![("PRJ-9", "u1")]),
         now: T2,
     }

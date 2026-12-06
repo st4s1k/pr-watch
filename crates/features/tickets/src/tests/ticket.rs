@@ -238,11 +238,11 @@ mod door_guards {
 
 #[test]
 fn agy_ticket_prompts_omit_the_prw_skill_prefix() {
-    let comment = serde_json::json!({
+    let comment = prw_core::jira::ticket::Comment::from_rest(&serde_json::json!({
         "id": "1",
         "author": {"displayName": "Alex"},
         "body": "Please check this."
-    });
+    }));
     let comments = [&comment];
     let prs: HashMap<String, Vec<Pr>> = HashMap::new();
     let story = StoryRows::of(&[], "PRJ-9", &prs);

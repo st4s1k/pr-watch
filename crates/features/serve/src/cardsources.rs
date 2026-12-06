@@ -32,10 +32,9 @@ impl<'a> CardSources<'a> {
 
 impl CardParts for CardSources<'_> {
     fn ticket(&self, key: &str) -> Result<String, Failure> {
-        let jira = self.parts.jira();
         JiraRead {
             state_dir: self.state_dir,
-            jira: jira.as_deref(),
+            board: self.parts.board(),
         }
         .facts(key)
     }

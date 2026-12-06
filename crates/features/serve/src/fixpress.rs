@@ -24,8 +24,8 @@ impl FixPress {
                     |State(app): State<App>, Json(request): Json<Value>| async move {
                         let (pr, id) = (PrKey::pressed(&request), Self::text(&request, "id"));
                         Self::run(&app, |ctx, dir, parts| {
-                            let jira = parts.jira().ok();
-                            let fixes = parts.fixes(dir, jira.as_deref());
+                            let board = parts.board();
+                            let fixes = parts.fixes(dir, board.signed_in().then_some(board));
                             Press::post(ctx, dir, fixes, &pr, id)
                         })
                     },

@@ -391,3 +391,17 @@ fn ticket_from_rest_reads_parent_labels_sprint_points_comments_and_adf() {
     );
     assert_eq!(empty_sprint.sprints, Some(Vec::new()));
 }
+
+#[test]
+fn rest_board_testing_jql_quotes_status_names() {
+    use crate::jira::RestBoard;
+
+    assert_eq!(
+        RestBoard::testing_jql(&[]),
+        "assignee = currentUser() ORDER BY Rank ASC"
+    );
+    assert_eq!(
+        RestBoard::testing_jql(&["In Testing".into(), "Say \"hi\"".into()]),
+        "assignee = currentUser() OR (assignee was currentUser() AND status in (\"In Testing\", \"Say \\\"hi\\\"\")) ORDER BY Rank ASC"
+    );
+}

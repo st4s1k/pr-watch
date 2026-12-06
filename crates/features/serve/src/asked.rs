@@ -62,12 +62,12 @@ impl<'a> Asked<'a> {
         if session.state != "ended" && parts.sessions().info(&session.host).is_ok() {
             return Ok((session, false));
         }
-        let jira = parts.jira().ok();
+        let board = parts.board();
         Launcher::resume_only(
             state_dir,
             parts.sessions(),
             parts.programs(),
-            jira.as_deref(),
+            board.signed_in().then_some(board),
             &session.id,
             "",
         )

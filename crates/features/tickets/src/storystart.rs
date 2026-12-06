@@ -5,7 +5,6 @@ use std::collections::HashMap;
 use prw_core::branches::Branches;
 use prw_core::claudelink::ClaudeLink;
 use prw_core::git::Git;
-use prw_core::jirarest::JiraRest;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
@@ -14,6 +13,7 @@ use prw_core::state::State;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
+use prw_core::ticketboard::TicketBoard;
 use serde_json::{json, Value};
 
 use crate::auto::ordinal;
@@ -57,7 +57,7 @@ pub struct StoryStart<'a> {
     pub programs: &'a dyn Programs,
     pub claude: &'a dyn ClaudeLink,
     pub notifier: &'a dyn Notifier,
-    pub jira: Option<&'a dyn JiraRest>,
+    pub jira: Option<&'a dyn TicketBoard>,
     pub git: Option<&'a dyn Git>,
     pub branches: Option<&'a dyn Branches>,
     pub reads: Option<&'a dyn PrReads>,

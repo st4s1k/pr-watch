@@ -1,8 +1,8 @@
 use prw_core::config::Settings;
-use prw_core::jirarest::JiraRest;
 use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
 use prw_core::sessions::Sessions;
+use prw_core::ticketboard::TicketBoard;
 use std::collections::HashMap;
 
 use prw_core::prkey::{PrKey, PrNumber};
@@ -139,7 +139,7 @@ impl Pr {
         ctx: &mut Ctx,
         sessions: &dyn Sessions,
         programs: &dyn Programs,
-        jira: Option<&dyn JiraRest>,
+        jira: Option<&dyn TicketBoard>,
         why: &str,
     ) {
         let named = self.key();

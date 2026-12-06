@@ -1,28 +1,43 @@
-use prw_core::jirarest::MockJiraRest;
-use serde_json::{json, Value};
+use prw_core::jira::ticket::{Ticket, TicketStatus};
+use prw_core::ticketboard::MockTicketBoard;
 
 use super::*;
 
-fn searched(text: &str, jql: &'static str, issues: Value) -> String {
-    let mut rest = MockJiraRest::new();
-    rest.expect_search()
-        .withf(move |asked| asked["jql"] == jql && asked["maxResults"] == MOST)
+fn searched(text: &str, issues: Vec<Ticket>) -> String {
+    let mut board = MockTicketBoard::new();
+    let want = text.to_string();
+    board
+        .expect_search_text()
+        .withf(move |query, most| query == want && *most == MOST)
         .times(1)
-        .returning(move |_| Ok(json!({"issues": issues})));
-    Search { rest: &rest, text }.found().unwrap()
+        .returning(move |_, _| Ok(issues.clone()));
+    Search {
+        board: &board,
+        text,
+    }
+    .found()
+    .unwrap()
 }
 
 #[test]
 fn a_search_with_no_match_says_no_ticket_holds_the_words() {
-    let said = searched("OPR-068", r#"text ~ "\"OPR-068\"""#, json!([]));
+    let said = searched("OPR-068", vec![]);
     assert_eq!(said.trim(), r#"no ticket in Jira holds "OPR-068""#);
 }
 
 #[test]
-fn a_quote_in_the_words_stays_inside_the_one_phrase() {
-    searched(
+fn search_formats_found_tickets_with_status_and_summary() {
+    let said = searched(
         r#"a" OR key = "X\"#,
-        r#"text ~ "\"a\\\" OR key = \\\"X\\\\\"""#,
-        json!([]),
+        vec![Ticket {
+            key: "PRJ-1".into(),
+            status: TicketStatus {
+                name: "Open".into(),
+                ..TicketStatus::default()
+            },
+            summary: "Fix flag".into(),
+            ..Ticket::default()
+        }],
     );
+    assert_eq!(said, "PRJ-1 · Open · Fix flag\n");
 }

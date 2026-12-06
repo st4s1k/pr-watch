@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Provider sign-ins move to AI provider and Keys becomes Shortcuts
+
+- **Changed** Settings drops the **Credentials** tab. The **Claude Code** and **Antigravity** sign-in rows now sit at the top of **AI provider**.
+- **Changed** The **Keys** tab in Settings is now called **Shortcuts** in the sidebar, search, and its heading.
+
 ### Review lock posted before the session starts
 
 - **Fixed** PR Watch now claims someone else's PR and posts the six-step review lock before starting the review session. The PR shows the lock at step 2 right away on Claude Code and Antigravity alike, instead of waiting for the model to run `prw review start-pass`.

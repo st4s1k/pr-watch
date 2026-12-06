@@ -544,7 +544,12 @@ fn the_sections_have_no_credentials_and_ai_provider_shows_sign_in_rows() {
             .is_none(),
         "Credentials tab is gone"
     );
-    h.get_by_role_and_label(egui::Role::Button, "Keys");
+    h.get_by_role_and_label(egui::Role::Button, "Shortcuts");
+    assert!(
+        h.query_by_role_and_label(egui::Role::Button, "Keys")
+            .is_none(),
+        "Keys tab is renamed to Shortcuts"
+    );
 
     h.get_by_role_and_label(egui::Role::Button, "Jira").click();
     h.run_steps(3);
@@ -1064,7 +1069,8 @@ fn esc_while_keys_records_stops_recording_and_keeps_the_modal() {
     let mut h = harness("modal-keys-esc.json", prw);
     h.get_by_label("Settings").click();
     h.run_steps(4);
-    h.get_by_role_and_label(egui::Role::Button, "Keys").click();
+    h.get_by_role_and_label(egui::Role::Button, "Shortcuts")
+        .click();
     h.run_steps(4);
     h.get_by_label("Key of Next view or tool").click();
     h.run_steps(2);

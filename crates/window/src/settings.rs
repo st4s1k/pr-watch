@@ -27,7 +27,7 @@ pub enum Section {
     #[default]
     Github,
     Jira,
-    Keys,
+    Shortcuts,
     General,
     Checking,
     Automation,
@@ -57,7 +57,7 @@ impl Section {
         Section::Claude,
         Section::Phone,
         Section::Advanced,
-        Section::Keys,
+        Section::Shortcuts,
         Section::Appearance,
     ];
 
@@ -65,7 +65,7 @@ impl Section {
         match self {
             Section::Github => "GitHub",
             Section::Jira => "Jira",
-            Section::Keys => "Keys",
+            Section::Shortcuts => "Shortcuts",
             Section::General => "General",
             Section::Checking => "Checking",
             Section::Automation => "Automation",
@@ -94,7 +94,7 @@ impl Section {
             Section::ReposRules => Some("repos"),
             Section::Claude => Some("claude"),
             Section::Phone => Some("phone"),
-            Section::Github | Section::Jira | Section::Keys | Section::Appearance => None,
+            Section::Github | Section::Jira | Section::Shortcuts | Section::Appearance => None,
         }
     }
 
@@ -105,7 +105,20 @@ impl Section {
     pub fn search_words(self) -> &'static str {
         match self {
             Section::Claude => "claude antigravity sign in",
-            _ => "",
+            Section::Github
+            | Section::Jira
+            | Section::Shortcuts
+            | Section::General
+            | Section::Checking
+            | Section::Automation
+            | Section::Reviews
+            | Section::MyPrs
+            | Section::Tickets
+            | Section::Updates
+            | Section::Advanced
+            | Section::Appearance
+            | Section::ReposRules
+            | Section::Phone => "",
         }
     }
 
@@ -115,7 +128,7 @@ impl Section {
                 "Your GitHub host and login, and whether PR Watch can read each repo."
             }
             Section::Jira => "Your Jira site, API token, and team for My tickets.",
-            Section::Keys => "Every action of the window and its key.",
+            Section::Shortcuts => "Every action of the window and its key.",
             Section::Appearance => "Dark, light or the system's look, and the theme of each.",
             Section::General => {
                 "Your dashboard's name, and how long merged PRs and logs stay."
@@ -747,7 +760,7 @@ impl Settings<'_> {
                         settings: self.state,
                     }
                     .ui(ui, asks),
-                    Section::Keys => KeysSection {
+                    Section::Shortcuts => KeysSection {
                         settings: self.state,
                     }
                     .ui(ui, asks),

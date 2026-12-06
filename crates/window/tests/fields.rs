@@ -167,11 +167,12 @@ fn every_section_the_page_has_is_listed_and_each_one_draws_its_settings() {
         "Jira",
         "Updates",
         "Advanced",
-        "Keys",
+        "Shortcuts",
     ] {
         assert!(has(&harness, label), "{label}");
     }
     assert!(!has(&harness, "Credentials"));
+    assert!(!has(&harness, "Keys"));
 }
 
 #[test]

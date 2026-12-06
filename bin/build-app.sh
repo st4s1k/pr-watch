@@ -27,9 +27,13 @@
 set -euo pipefail
 REPO_DIR=$(cd "$(dirname "$0")/.." && pwd)
 NAME="PR Watch"
+EXECUTABLE="PR Watch"
+PREFIX="PR-Watch"
+DEV=0
 VERSION=""; OUT="$REPO_DIR/dist"; ARCHS="arm64 x86_64"; DMG=1; LINK=""; LIST=0
 while [ $# -gt 0 ]; do
   case "$1" in
+    --dev) DEV=1 ;;
     --version) VERSION=${2:?--version needs vX.Y.Z}; shift ;;
     --out) OUT=${2:?--out needs a folder}; shift ;;
     --arch) ARCHS=${2:?--arch needs arm64, x86_64 or both}; shift ;;
@@ -42,6 +46,11 @@ while [ $# -gt 0 ]; do
   shift
 done
 IDENTITY=${PR_WATCH_SIGN_IDENTITY:-}
+if [ $DEV = 1 ]; then
+  NAME="PR Watch (Dev)"
+  EXECUTABLE="PR Watch (Dev)"
+  PREFIX="PR-Watch-Dev"
+fi
 say()  { echo "• $*"; }
 fail() { echo "✗ $*" >&2; exit 1; }
 
@@ -66,13 +75,15 @@ build_prw() {
     local built=()
     for arch in $archs; do
       case "$arch" in arm64) triple=aarch64-apple-darwin ;; x86_64) triple=x86_64-apple-darwin ;; *) fail "no Rust target for $arch" ;; esac
-      PRW_BUILT_FOR="$BUILT_FOR" CARGO_TARGET_DIR="$REPO_DIR/target" "$cargo" build --release --locked -p prw -p prw-host --target "$triple" \
+      local feat=()
+      [ $DEV = 0 ] || feat=(--features dev)
+      PRW_BUILT_FOR="$BUILT_FOR" CARGO_TARGET_DIR="$REPO_DIR/target" "$cargo" build --release --locked -p prw -p prw-host ${feat[@]+"${feat[@]}"} --target "$triple" \
         --manifest-path "$REPO_DIR/Cargo.toml" \
         || fail "cargo failed (the lines above); both Mac targets: rustup target add aarch64-apple-darwin x86_64-apple-darwin"
       built+=("$REPO_DIR/target/$triple/release/$name")
       # prw's debug symbols (a packed .dSYM), kept per CPU in $into/dSYM: the release attaches them, so a `sample` of an
       # installed prw resolves to function names after the next build has overwritten target/
-      if [ "$name" = prw ] && [ -d "$REPO_DIR/target/$triple/release/prw.dSYM" ]; then
+      if [ $DEV = 0 ] && [ "$name" = prw ] && [ -d "$REPO_DIR/target/$triple/release/prw.dSYM" ]; then
         mkdir -p "$into/dSYM/$arch" && ditto "$REPO_DIR/target/$triple/release/prw.dSYM" "$into/dSYM/$arch/prw.dSYM"
       fi
     done
@@ -92,6 +103,8 @@ if [ -n "$LINK" ]; then
   ARCHS=$(uname -m); DMG=0
   BUILT_FOR=$(git -C "$REPO_DIR" describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null) || BUILT_FOR=""
   TITLE=$(basename "$LINK" .app); BUNDLE_ID=dev.prwatch.checkout
+elif [ $DEV = 1 ]; then
+  TITLE=$NAME; BUNDLE_ID=local.pr-watch.dev-edition
 else
   TITLE=$NAME; BUNDLE_ID=dev.prwatch.app
 fi
@@ -105,10 +118,10 @@ build_prw "$ARCHS" "$WORK"
 # 1b. The app's own program is prw too: the egui window. Started by the system with no word it runs `prw window --app`
 # (crates/prw/src/main.rs, by its name). It must be a file of its own in Contents/MacOS: the system knows the app, and its
 # notifications, by the program in the bundle.
-cp "$WORK/prw" "$APP/Contents/MacOS/PR Watch"
+cp "$WORK/prw" "$APP/Contents/MacOS/$EXECUTABLE"
 
 # 2. Info.plist; the app of a checkout names the checkout and its config for the program the system starts (LSEnvironment)
-sed -e "s|__NAME__|$TITLE|g" -e "s|__ID__|$BUNDLE_ID|g" -e "s|__SHORT_VERSION__|$SHORT|g" -e "s|__VERSION__|$SHORT|g" \
+sed -e "s|__NAME__|$TITLE|g" -e "s|__ID__|$BUNDLE_ID|g" -e "s|__EXECUTABLE__|$EXECUTABLE|g" -e "s|__SHORT_VERSION__|$SHORT|g" -e "s|__VERSION__|$SHORT|g" \
   "$REPO_DIR/crates/window/assets/Info.plist.template" > "$APP/Contents/Info.plist"
 if [ -n "$LINK" ]; then
   plutil -insert LSEnvironment -dictionary "$APP/Contents/Info.plist"
@@ -120,8 +133,20 @@ if [ -n "$LINK" ]; then
 fi
 plutil -lint -s "$APP/Contents/Info.plist"
 
-# 3. The icon: prw draws the .icns from the bundled SVG
-"$WORK/prw" window icon "$APP/Contents/Resources/AppIcon.icns" || fail "prw could not draw the app icon"
+# 3. The icon: prw draws the .icns from the bundled SVG (or sips/iconutil from the dev icon PNG for --dev)
+if [ $DEV = 1 ]; then
+  ICON_PNG="$REPO_DIR/dev/board-window/assets/devboard-app-icon.png"
+  ICONSET="$WORK/AppIcon.iconset"
+  mkdir -p "$ICONSET"
+  for px in 16 32 128 256 512; do
+    sips -z "$px" "$px" "$ICON_PNG" --out "$ICONSET/icon_${px}x${px}.png" >/dev/null
+    px2=$((px * 2))
+    sips -z "$px2" "$px2" "$ICON_PNG" --out "$ICONSET/icon_${px}x${px}@2x.png" >/dev/null
+  done
+  iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns" || fail "iconutil could not build the dev app icon"
+else
+  "$WORK/prw" window icon "$APP/Contents/Resources/AppIcon.icns" || fail "prw could not draw the app icon"
+fi
 
 # 4. A release carries a copy of the files prw reads (release_files), prw and the session host
 if [ -z "$LINK" ]; then
@@ -171,13 +196,15 @@ mkdir -p "$OUT"
 rm -rf "${OUT:?}/$NAME.app"
 ditto "$APP" "$OUT/$NAME.app"
 say "app: $OUT/$NAME.app ($VERSION, $ARCHS)"
-rm -f "$OUT/prw-$VERSION" "$OUT/prw-$VERSION.sha256"             # bin/prw as signed, for a checkout with no cargo
-install -m 755 "$OUT/$NAME.app/Contents/Resources/pr-watch/bin/prw" "$OUT/prw-$VERSION"
-(cd "$OUT" && shasum -a 256 "prw-$VERSION") > "$OUT/prw-$VERSION.sha256"
-say "prw: $OUT/prw-$VERSION"
-rm -f "$OUT/prw-$VERSION.dSYM.zip"                                 # its symbols, one .dSYM per CPU
-if [ -d "$WORK/dSYM" ]; then ditto -c -k "$WORK/dSYM" "$OUT/prw-$VERSION.dSYM.zip"; say "symbols: $OUT/prw-$VERSION.dSYM.zip"; fi
-ZIP="$OUT/PR-Watch-$VERSION.zip"                                  # the archive the app's updater takes
+if [ $DEV = 0 ]; then
+  rm -f "$OUT/prw-$VERSION" "$OUT/prw-$VERSION.sha256"             # bin/prw as signed, for a checkout with no cargo
+  install -m 755 "$OUT/$NAME.app/Contents/Resources/pr-watch/bin/prw" "$OUT/prw-$VERSION"
+  (cd "$OUT" && shasum -a 256 "prw-$VERSION") > "$OUT/prw-$VERSION.sha256"
+  say "prw: $OUT/prw-$VERSION"
+  rm -f "$OUT/prw-$VERSION.dSYM.zip"                                 # its symbols, one .dSYM per CPU
+  if [ -d "$WORK/dSYM" ]; then ditto -c -k "$WORK/dSYM" "$OUT/prw-$VERSION.dSYM.zip"; say "symbols: $OUT/prw-$VERSION.dSYM.zip"; fi
+fi
+ZIP="$OUT/$PREFIX-$VERSION.zip"                                  # the archive the app's updater takes
 rm -f "$ZIP" "$ZIP.sha256"
 ditto -c -k --norsrc --noextattr --keepParent "$OUT/$NAME.app" "$ZIP"
 (cd "$OUT" && shasum -a 256 "$(basename "$ZIP")") > "$ZIP.sha256"
@@ -185,7 +212,7 @@ say "zip: $ZIP"
 [ $DMG = 1 ] || exit 0
 
 # 6. The DMG: the app and a link to Applications; signed, notarized and stapled when the keys are there
-DMG_FILE="$OUT/PR-Watch-$VERSION.dmg"
+DMG_FILE="$OUT/$PREFIX-$VERSION.dmg"
 mkdir "$WORK/dmg"
 ditto "$APP" "$WORK/dmg/$NAME.app"
 ln -s /Applications "$WORK/dmg/Applications"

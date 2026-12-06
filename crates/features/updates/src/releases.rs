@@ -5,6 +5,36 @@ use serde_json::Value;
 
 use crate::Error;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Edition {
+    App,
+    Dev,
+}
+
+impl Edition {
+    pub fn current() -> Self {
+        if cfg!(feature = "dev") {
+            Self::Dev
+        } else {
+            Self::App
+        }
+    }
+
+    pub fn zip_name(self, tag: &str) -> String {
+        match self {
+            Self::App => format!("PR-Watch-{tag}.zip"),
+            Self::Dev => format!("PR-Watch-Dev-{tag}.zip"),
+        }
+    }
+
+    pub fn dmg_name(self, tag: &str) -> String {
+        match self {
+            Self::App => format!("PR-Watch-{tag}.dmg"),
+            Self::Dev => format!("PR-Watch-Dev-{tag}.dmg"),
+        }
+    }
+}
+
 pub struct Release {
     pub version: String,
     pub date: String,
@@ -39,7 +69,35 @@ impl Release {
         Ok(entries)
     }
 
-    pub fn updates(entries: &[Value]) -> Vec<Release> {
+    fn from_entry(entry: &Value, tag: &str, archive: String, sha: String) -> Release {
+        Release {
+            version: tag.into(),
+            date: entry["published_at"]
+                .as_str()
+                .unwrap_or_default()
+                .chars()
+                .take(10)
+                .collect(),
+            notes: entry["body"].as_str().unwrap_or_default().into(),
+            url: entry["html_url"].as_str().unwrap_or_default().into(),
+            archive,
+            sha,
+            beta: entry["prerelease"] == true,
+        }
+    }
+
+    fn verified_assets(entry: &Value, archive: &str) -> Option<String> {
+        let sha = format!("{archive}.sha256");
+        let assets = entry["assets"].as_array()?;
+        let has = |want: &str| {
+            assets
+                .iter()
+                .any(|asset| asset["name"].as_str() == Some(want))
+        };
+        (has(archive) && has(&sha)).then_some(sha)
+    }
+
+    pub fn updates(entries: &[Value], edition: Edition) -> Vec<Release> {
         let mut found: Vec<Release> = entries
             .iter()
             .filter(|entry| entry["draft"] != true)
@@ -47,38 +105,34 @@ impl Release {
                 let tag = entry["tag_name"]
                     .as_str()
                     .filter(|tag| Version::is_release(tag))?;
-                let names: Vec<&str> = entry["assets"]
-                    .as_array()?
-                    .iter()
-                    .filter_map(|a| a["name"].as_str())
-                    .collect();
-                let archive = names
-                    .iter()
-                    .filter(|name| {
-                        std::path::Path::new(name)
-                            .extension()
-                            .is_some_and(|e| e == "zip")
-                    })
-                    .min()?;
-                let sha = format!("{archive}.sha256");
-                names.contains(&sha.as_str()).then(|| Release {
-                    version: tag.into(),
-                    date: entry["published_at"]
-                        .as_str()
-                        .unwrap_or_default()
-                        .chars()
-                        .take(10)
-                        .collect(),
-                    notes: entry["body"].as_str().unwrap_or_default().into(),
-                    url: entry["html_url"].as_str().unwrap_or_default().into(),
-                    archive: (*archive).into(),
-                    sha,
-                    beta: entry["prerelease"] == true,
-                })
+                let archive = edition.zip_name(tag);
+                let sha = Self::verified_assets(entry, &archive)?;
+                Some(Self::from_entry(entry, tag, archive, sha))
             })
             .collect();
         found.sort_by_key(|release| std::cmp::Reverse(Version::parse(&release.version)));
         found
+    }
+
+    pub fn dmg(entries: &[Value], edition: Edition) -> Result<Release, Option<String>> {
+        let Some((tag, entry)) = entries
+            .iter()
+            .filter(|entry| Self::full(entry))
+            .filter_map(|entry| {
+                let tag = entry["tag_name"]
+                    .as_str()
+                    .filter(|tag| Version::is_release(tag))?;
+                Some((tag, entry))
+            })
+            .max_by_key(|(tag, _)| Version::parse(tag))
+        else {
+            return Err(None);
+        };
+        let archive = edition.dmg_name(tag);
+        match Self::verified_assets(entry, &archive) {
+            Some(sha) => Ok(Self::from_entry(entry, tag, archive, sha)),
+            None => Err(Some(tag.into())),
+        }
     }
 
     pub fn marks(entries: &[Value]) -> (Vec<String>, Option<Vec<String>>) {

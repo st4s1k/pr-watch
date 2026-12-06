@@ -23,7 +23,7 @@ A build in progress lives in the worktree `../pr-watch-work/dev` on a branch nam
    command for each thing still missing. Run it again at any time: it changes only what is missing. If it says macOS
    checks each new program, add your terminal under System Settings › Privacy & Security › Developer Tools.
    Setup also links each file of `dev/agents/` into `.claude/agents/` and writes `.agents/agents/` with agy frontmatter, so the dev chat has its build, dig, item and mockup agents on both CLIs. Both folders go into `.git/info/exclude`, as the skills' does, so they never show as untracked.
-4. Optional: type `/devboard`, or run `dev/board-window/target/release/prw-dev run dev-edition --open`. It builds `/Applications/PR Watch (Dev).app` from the newest release tag with the dev panes and dev chat inside PR Watch.
+4. Optional: type `/devboard`, or run `dev/board-window/target/release/prw-dev run dev-edition --open`. It downloads the newest release's dev DMG, checks its SHA-256, and installs `/Applications/PR Watch (Dev).app` with the dev panes and dev chat inside PR Watch. After that, the developer edition updates itself from each new release's dev zip.
    `prw-dev run setup` never does this. A new Mac's runner waits, stopped, until you press Start on the dev panes (`prw-dev run start`).
 
 Two Macs that both run the runners (the maintainer, 2026-10-13: "Lock on origin"): only one builds at a time. Before

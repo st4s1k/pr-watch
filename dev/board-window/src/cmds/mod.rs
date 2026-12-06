@@ -257,6 +257,7 @@ pub fn tools_folder() -> Option<PathBuf> {
                 .ok()
                 .and_then(|e| crate::program::Program::tools_of(&e))
         })
+        .or_else(|| devhome::DevHome::mac().saved_tools())
 }
 
 pub fn own_folder(word: &str) -> Option<PathBuf> {

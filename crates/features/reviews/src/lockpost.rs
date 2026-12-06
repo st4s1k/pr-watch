@@ -41,7 +41,7 @@ impl<'a> LockPost<'a> {
         let mut lock = Lock {
             session: session.into(),
             head: head.into(),
-            step: 1,
+            step: 2,
             began: now,
             at: now,
             ..Lock::default()

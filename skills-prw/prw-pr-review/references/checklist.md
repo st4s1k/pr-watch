@@ -10,8 +10,10 @@ Why: on 2026-11-25 a pass approved with two questions not settled, and the rule 
 - [ ] Author is not the reviewer (`prw config me`); PR is OPEN — re-checked right before posting
 - [ ] Your own PR gets private mode, with nothing on GitHub
 - [ ] A PR that merged during the pass gets your open threads resolved, and the findings stay in the record
-- [ ] `prw review start-pass <repo> <pr>` before reading the diff (claim and lock; exit 1: stop and say why);
-      `end-pass --head <the head start-pass printed>` at the end of the pass (also when it found nothing new: no
+- [ ] PR Watch claims and locks others' PRs before the session starts and gives `head:` and `lock:` in the opening prompt
+      (manual passes call `prw review start-pass <repo> <pr>` before reading the diff — idempotent for the same session
+      and head; exit 1: stop and say why);
+      `end-pass --head <head>` at the end of the pass (also when it found nothing new: no
       `--no-mark`), after at least one `prw review ask`/`answer` or `prw review limit` (a reply-only pass: one per
       answered thread); on every early stop after it (`--no-mark`)
 - [ ] With `pass: a full review`, the whole PR reviewed again; a thread the author resolved stays withdrawn

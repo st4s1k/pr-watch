@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Review lock posted before the session starts
+
+- **Fixed** PR Watch now claims someone else's PR and posts the six-step review lock before starting the review session. The PR shows the lock at step 2 right away on Claude Code and Antigravity alike, instead of waiting for the model to run `prw review start-pass`.
+
 ### Ids that cross adapters are newtypes
 
 - **Changed** Nothing changes for you. Jira ticket keys and session keys now use validated `TicketKey` and `SessionKey` types across core adapters and state.

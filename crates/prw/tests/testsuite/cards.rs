@@ -1125,6 +1125,8 @@ mod cards_recency {
 
 mod cards_rounds {
     use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
 
     use common::ghworld::{answer, node, world_for};
     use common::server::Server;
@@ -1151,7 +1153,14 @@ mod cards_rounds {
     }
 
     fn review(w: &World, words: &[&str]) {
-        let run = w.run(&[("PR_WATCH_BACKGROUND", "s1")], "", words);
+        let run = w.run(
+            &[(
+                "PR_WATCH_BACKGROUND",
+                session_id(Kind::Review, "", "orders", "301"),
+            )],
+            "",
+            words,
+        );
         assert_eq!(run.code, 0, "{}{}", run.out, run.err);
     }
 

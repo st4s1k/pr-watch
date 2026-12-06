@@ -8,6 +8,7 @@ fn a_review_is_told_its_folder_is_no_checkout_and_which_repo_to_name() {
         "abcdef0123",
         false,
         &[],
+        None,
     );
     assert!(words.contains("not a git repo"));
     assert!(words.contains("-R ghe.acme.test/acme/api"));
@@ -356,5 +357,325 @@ mod parts {
                 .map(|hold| &hold.reason)
                 .collect::<Vec<_>>()
         );
+    }
+
+    fn setup_launch(w: &mut World, mine: bool) {
+        w.watched();
+        prw_core::config::Settings::put(&w.state_dir(), &["me"], serde_json::json!("me")).unwrap();
+        prw_core::config::Settings::put(
+            &w.state_dir(),
+            &["auto_review", "on"],
+            serde_json::json!(true),
+        )
+        .unwrap();
+        let skill = w.state_dir().join("skills/prw-pr-review");
+        std::fs::create_dir_all(&skill).unwrap();
+        std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-review\n---\n").unwrap();
+        let home_skill = w.dir.join(".claude/skills/prw-pr-review");
+        std::fs::create_dir_all(&home_skill).unwrap();
+        std::fs::write(
+            home_skill.join("SKILL.md"),
+            "---\nname: prw-pr-review\n---\n",
+        )
+        .unwrap();
+        w.picture(&Picture {
+            key: KEY.into(),
+            head: "h301".into(),
+            author: if mine { "me".into() } else { "ann".into() },
+            mine,
+            ..Picture::default()
+        });
+        w.queued();
+        Entry {
+            at: NOW - 100,
+            asked: Some(1),
+            ..Entry::default()
+        }
+        .put(&mut w.conn, KEY)
+        .unwrap();
+    }
+
+    fn fake_facts(reads: &mut prw_core::prreads::MockPrReads) {
+        reads.expect_facts().returning(|_, _| {
+            Ok(prw_core::github::Facts {
+                open: true,
+                head: "h301".into(),
+                author: "ann".into(),
+                base: "main".into(),
+                default_branch: "main".into(),
+            })
+        });
+    }
+
+    #[test]
+    fn begin_claims_and_posts_lock_before_starting_session() {
+        use std::sync::{Arc, Mutex};
+
+        let mut w = World::new("pre-lock-order");
+        setup_launch(&mut w, false);
+        let events = Arc::new(Mutex::new(Vec::<&'static str>::new()));
+
+        let mut reads = prw_core::prreads::MockPrReads::new();
+        fake_facts(&mut reads);
+        let mut writes = prw_core::prwrites::MockPrWrites::new();
+        let ev_lock = Arc::clone(&events);
+        writes
+            .expect_review()
+            .withf(|_, number, event, head, body, inline| {
+                *number == prw_core::PrNumber::new(301)
+                    && *event == prw_core::github::ReviewEvent::RequestChanges
+                    && head == "h301"
+                    && body.contains("**Reviewing** · step 2 of 6")
+                    && inline.is_empty()
+            })
+            .times(1)
+            .returning(move |_, _, _, _, _, _| {
+                ev_lock.lock().unwrap().push("lock");
+                prw_core::github::Wrote::Done("9001".into())
+            });
+        writes
+            .expect_fold_old_reviews()
+            .times(1)
+            .returning(|_, _, _| Ok(()));
+        let branches = prw_core::branches::MockBranches::new();
+
+        let ev_start = Arc::clone(&events);
+        w.sessions
+            .expect_start()
+            .times(1)
+            .returning(move |_, _, _, _| {
+                ev_start.lock().unwrap().push("start");
+                Ok(())
+            });
+        w.gone_on_end();
+
+        let (link, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+        let id = w
+            .ctx(|state_dir, sessions, programs, ctx| {
+                Start::of(state_dir, sessions, programs, &link, &notifier)
+                    .with_github(&reads, &writes, &branches, None)
+                    .begin(ctx, KEY)
+                    .unwrap()
+            })
+            .unwrap();
+
+        assert_eq!(*events.lock().unwrap(), vec!["lock", "start"]);
+        let lock = crate::lock::Lock::get(&w.conn, KEY).unwrap().unwrap();
+        assert_eq!(lock.step, 2);
+        assert_eq!(lock.id, "9001");
+        let moves: Vec<usize> = crate::runs::Runs::moves(&w.conn, KEY)
+            .unwrap()
+            .into_iter()
+            .map(|(step, _)| step)
+            .collect();
+        assert_eq!(moves.last().copied(), Some(2));
+
+        let record = Record::get(&w.conn, &id).unwrap().unwrap();
+        let opening = record.first.split("\nYour words:").next().unwrap();
+        assert!(opening.contains("head: h301"), "{opening}");
+        assert!(opening.contains("lock: 9001"), "{opening}");
+        assert!(
+            !opening.contains("start-pass"),
+            "opening prompt must not ask for start-pass: {opening}"
+        );
+    }
+
+    #[test]
+    fn begin_rolls_back_lock_and_claim_when_session_launch_fails() {
+        let mut w = World::new("pre-lock-rollback");
+        setup_launch(&mut w, false);
+
+        let mut reads = prw_core::prreads::MockPrReads::new();
+        fake_facts(&mut reads);
+        reads.expect_review_off().returning(|_, _, _| false);
+        let mut writes = prw_core::prwrites::MockPrWrites::new();
+        writes
+            .expect_review()
+            .times(1)
+            .returning(|_, _, _, _, _, _| prw_core::github::Wrote::Done("9001".into()));
+        writes
+            .expect_fold_old_reviews()
+            .times(1)
+            .returning(|_, _, _| Ok(()));
+        writes
+            .expect_edit_review()
+            .times(1)
+            .returning(|_, _, _, _| prw_core::github::Wrote::Done("9001".into()));
+        writes
+            .expect_dismiss()
+            .withf(|_, _, id, _| id == "9001")
+            .times(1)
+            .returning(|_, _, _, _| prw_core::github::Wrote::Done(String::new()));
+        let branches = prw_core::branches::MockBranches::new();
+
+        w.sessions
+            .expect_start()
+            .times(1)
+            .returning(|_, _, _, _| Err(prw_core::session::StartError::EndedAtOnce("boom".into())));
+        w.gone_on_end();
+
+        let (link, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+        let result = w.ctx(|state_dir, sessions, programs, ctx| {
+            Start::of(state_dir, sessions, programs, &link, &notifier)
+                .with_github(&reads, &writes, &branches, None)
+                .begin(ctx, KEY)
+        });
+
+        assert!(result.is_err());
+        assert!(crate::lock::Lock::get(&w.conn, KEY).unwrap().is_none());
+        assert!(crate::claim::Claim::held(&w.conn, KEY, NOW)
+            .unwrap()
+            .is_none());
+        assert_eq!(crate::runs::Runs::moves(&w.conn, KEY).unwrap(), Vec::new());
+        assert_eq!(
+            crate::runs::Runs::list(&w.conn, KEY).unwrap(),
+            Vec::<serde_json::Value>::new()
+        );
+    }
+
+    #[test]
+    fn begin_skips_pre_lock_for_private_and_short_passes() {
+        let mut w_mine = World::new("pre-lock-skip-mine");
+        setup_launch(&mut w_mine, true);
+        let reads_mine = prw_core::prreads::MockPrReads::new();
+        let writes_mine = prw_core::prwrites::MockPrWrites::new();
+        let branches_mine = prw_core::branches::MockBranches::new();
+        w_mine
+            .sessions
+            .expect_start()
+            .times(1)
+            .returning(|_, _, _, _| Ok(()));
+        w_mine.gone_on_end();
+        let (link, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+        let started_mine = w_mine.ctx(|state_dir, sessions, programs, ctx| {
+            Start::of(state_dir, sessions, programs, &link, &notifier)
+                .with_github(&reads_mine, &writes_mine, &branches_mine, None)
+                .begin(ctx, KEY)
+                .unwrap()
+        });
+        assert!(started_mine.is_some());
+
+        let mut w_short = World::new("pre-lock-skip-short");
+        setup_launch(&mut w_short, false);
+        prw_core::keep::Keep::on(&w_short.conn)
+            .note_put("pass-short", KEY, "conflict\th301")
+            .unwrap();
+        let reads_short = prw_core::prreads::MockPrReads::new();
+        let writes_short = prw_core::prwrites::MockPrWrites::new();
+        let branches_short = prw_core::branches::MockBranches::new();
+        w_short
+            .sessions
+            .expect_start()
+            .times(1)
+            .returning(|_, _, _, _| Ok(()));
+        w_short.gone_on_end();
+        let started_short = w_short.ctx(|state_dir, sessions, programs, ctx| {
+            Start::of(state_dir, sessions, programs, &link, &notifier)
+                .with_github(&reads_short, &writes_short, &branches_short, None)
+                .begin(ctx, KEY)
+                .unwrap()
+        });
+        assert!(started_short.is_some());
+    }
+
+    #[test]
+    fn begin_reaps_dead_working_session_before_pre_locking() {
+        let mut w = World::new("pre-lock-reap-dead");
+        setup_launch(&mut w, false);
+        w.live(ID, Kind::Review, "working", NOW - 60);
+        w.gone_on_end();
+
+        let mut reads = prw_core::prreads::MockPrReads::new();
+        fake_facts(&mut reads);
+        let mut writes = prw_core::prwrites::MockPrWrites::new();
+        writes
+            .expect_review()
+            .times(1)
+            .returning(|_, _, _, _, _, _| prw_core::github::Wrote::Done("9001".into()));
+        writes
+            .expect_fold_old_reviews()
+            .times(1)
+            .returning(|_, _, _| Ok(()));
+        let branches = prw_core::branches::MockBranches::new();
+
+        w.sessions
+            .expect_start()
+            .times(1)
+            .returning(|_, _, _, _| Ok(()));
+
+        let (link, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+        let id = w.ctx(|state_dir, sessions, programs, ctx| {
+            Start::of(state_dir, sessions, programs, &link, &notifier)
+                .with_github(&reads, &writes, &branches, None)
+                .begin_resuming(ctx, KEY)
+                .unwrap()
+        });
+
+        assert_eq!(id.as_deref(), Some(ID));
+        let claim = crate::claim::Claim::held(&w.conn, KEY, NOW)
+            .unwrap()
+            .unwrap();
+        assert_eq!(claim.session, ID);
+        let lock = crate::lock::Lock::get(&w.conn, KEY).unwrap().unwrap();
+        assert_eq!(lock.session, ID);
+    }
+
+    #[test]
+    fn begin_rebinds_claim_and_lock_when_launcher_allocates_another_id() {
+        let mut w = World::new("pre-lock-rebind-id");
+        setup_launch(&mut w, false);
+        let db_path = w.state_dir().db();
+
+        let mut reads = prw_core::prreads::MockPrReads::new();
+        fake_facts(&mut reads);
+        let mut writes = prw_core::prwrites::MockPrWrites::new();
+        writes
+            .expect_review()
+            .times(1)
+            .returning(move |_, _, _, _, _, _| {
+                let mut conn = prw_core::store::open(&db_path).unwrap();
+                let concurrent = Record {
+                    id: ID.into(),
+                    kind: Kind::Review,
+                    pr: KEY.into(),
+                    host: ID.into(),
+                    since: NOW - 10,
+                    began: NOW - 10,
+                    state: "starting".into(),
+                    ..Record::default()
+                };
+                Record::claim(&mut conn, &concurrent, false).unwrap();
+                Record::set_state(&mut conn, ID, prw_sessions::Session::Ended).unwrap();
+                prw_core::github::Wrote::Done("9001".into())
+            });
+        writes
+            .expect_fold_old_reviews()
+            .times(1)
+            .returning(|_, _, _| Ok(()));
+        let branches = prw_core::branches::MockBranches::new();
+
+        w.sessions
+            .expect_start()
+            .times(1)
+            .returning(|_, _, _, _| Ok(()));
+        w.gone_on_end();
+
+        let (link, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+        let id = w
+            .ctx(|state_dir, sessions, programs, ctx| {
+                Start::of(state_dir, sessions, programs, &link, &notifier)
+                    .with_github(&reads, &writes, &branches, None)
+                    .begin(ctx, KEY)
+                    .unwrap()
+            })
+            .unwrap();
+
+        assert_eq!(id, "orders-301-review-2");
+        let claim = crate::claim::Claim::held(&w.conn, KEY, NOW)
+            .unwrap()
+            .unwrap();
+        assert_eq!(claim.session, id);
+        let lock = crate::lock::Lock::get(&w.conn, KEY).unwrap().unwrap();
+        assert_eq!(lock.session, id);
     }
 }

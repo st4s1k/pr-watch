@@ -146,13 +146,18 @@ impl CardButtons {
         parts: &dyn ServeParts,
         button: ReviewButton,
     ) -> (bool, Value) {
-        let press = ReviewPress::of(
+        let mut press = ReviewPress::of(
             state_dir,
             parts.sessions(),
             parts.programs(),
             parts.claude(),
             parts.notifier(),
         );
+        if let (Some(reads), Some(writes), Some(branches)) =
+            (parts.reads(), parts.writes(), parts.branches())
+        {
+            press = press.with_github(reads, writes, branches, parts.git());
+        }
         let said = match button {
             ReviewButton::Now(pr) => press.now(ctx, &pr),
             ReviewButton::QuietMove(pr) => press.quiet(ctx, &pr, false),

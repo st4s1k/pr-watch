@@ -95,6 +95,16 @@ impl Claim {
         Ok(mine)
     }
 
+    pub fn rebind(conn: &mut Connection, key: &str, from: &str, to: &str) -> Result<(), Failure> {
+        if let Some(mut claim) = Note::read::<Claim>(conn, CLAIM, key)? {
+            if claim.session == from {
+                claim.session = to.into();
+                Note::write(conn, CLAIM, key, &claim)?;
+            }
+        }
+        Ok(())
+    }
+
     pub fn of_session(conn: &Connection, session: &str) -> Result<Vec<String>, Failure> {
         Ok(keep::Keep::on(conn)
             .notes(CLAIM)?

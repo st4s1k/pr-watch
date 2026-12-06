@@ -51,6 +51,12 @@ impl Runs {
         keep::Keep::on(ctx.conn).note_put(COMMENTS, key, "0")
     }
 
+    pub fn clear(conn: &mut Connection, key: &str, session: &str) -> Result<(), Failure> {
+        Done::clear(conn, session).map_err(usage)?;
+        keep::Keep::on(conn).note_del(REVIEW_MOVES, key)?;
+        keep::Keep::on(conn).note_del(COMMENTS, key)
+    }
+
     pub fn moved(ctx: &mut Ctx, key: &str, step: usize) -> Result<(), Failure> {
         let (now, step) = (ctx.now, step.clamp(1, STEPS.len()));
         let mut kept = Self::moves(ctx.conn, key)?;

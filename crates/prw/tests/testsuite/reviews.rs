@@ -21,13 +21,21 @@ mod cards {
             (201, node(201, "ann", "Fix a thing", &json!({}))),
             (202, node(202, "bob", "Fix a thing", &json!({}))),
         ];
-        w.s.world(
-        &json!({"answers": [
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "201\n202\n"),
-            answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
-        ]})
-        .to_string(),
-    );
+        let mut answers = vec![
+            answer(
+                &["api", "repos/acme/orders/pulls?state=open&per_page=100"],
+                &[],
+                "201\n202\n",
+            ),
+            answer(
+                &["api", "graphql"],
+                &["name=orders"],
+                &world_for(&prs).to_string(),
+            ),
+        ];
+        answers.extend(common::reviewsworld::pass_answers("orders", 201, "ann"));
+        answers.extend(common::reviewsworld::pass_answers("orders", 202, "bob"));
+        w.s.world(&json!({ "answers": answers }).to_string());
     }
 
     #[test]
@@ -203,7 +211,7 @@ mod news {
 
     use common::ghworld::{answer, node, world_for};
     use common::gitworld::{remote, BRANCH};
-    use common::reviewsworld::{check, pass_201, CONFIG, T1, T1_10, T1_5};
+    use common::reviewsworld::{check, pass_201, running, CONFIG, T1, T1_10, T1_5};
     use common::ticketworld::prompt;
     use common::World;
     use serde_json::{json, Value};
@@ -252,9 +260,13 @@ mod news {
 
     fn as_session(w: &World, now: &str, words: &[&str]) -> testkit::Run {
         *w.now.borrow_mut() = now.into();
+        let id = running(w)
+            .into_iter()
+            .last()
+            .unwrap_or_else(|| session_name().to_string());
         w.run(
             &[
-                ("PR_WATCH_BACKGROUND", session_name()),
+                ("PR_WATCH_BACKGROUND", &id),
                 ("PRW_ZONE_OFFSET_MINUTES", "0"),
             ],
             "",
@@ -1138,13 +1150,30 @@ mod reviews_first_look {
             pr(201, "ann", json!({"headRefOid": head})),
             pr(202, "bob", json!({})),
         ];
-        w.s.world(
-        &json!({"answers": [
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "201\n202\n"),
-            answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
-        ]})
-        .to_string(),
-    );
+        let mut answers = vec![
+            answer(
+                &["api", "repos/acme/orders/pulls?state=open&per_page=100"],
+                &[],
+                "201\n202\n",
+            ),
+            answer(
+                &["api", "graphql"],
+                &["name=orders"],
+                &world_for(&prs).to_string(),
+            ),
+            answer(
+                &["api", "repos/acme/orders/pulls/201"],
+                &[],
+                &json!({"state": "open", "head": head, "author": "ann", "base": "main", "default_branch": "main"}).to_string(),
+            ),
+            answer(
+                &["api", "repos/acme/orders/pulls/201/reviews"],
+                &["event=REQUEST_CHANGES"],
+                "9001\n",
+            ),
+        ];
+        answers.extend(common::reviewsworld::pass_answers("orders", 202, "bob"));
+        w.s.world(&json!({ "answers": answers }).to_string());
     }
 
     fn card(w: &World, key: &str) -> Value {
@@ -1503,13 +1532,20 @@ mod reviews_idle_holds {
                 &json!({"additions": 12, "deletions": 0, "headRefOid": "h201"}),
             ),
         )];
-        w.s.world(
-            &json!({"answers": [
-                answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "201\n"),
-                answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
-            ]})
-            .to_string(),
-        );
+        let mut answers = vec![
+            answer(
+                &["api", "repos/acme/orders/pulls?state=open&per_page=100"],
+                &[],
+                "201\n",
+            ),
+            answer(
+                &["api", "graphql"],
+                &["name=orders"],
+                &world_for(&prs).to_string(),
+            ),
+        ];
+        answers.extend(common::reviewsworld::pass_answers("orders", 201, author));
+        w.s.world(&json!({ "answers": answers }).to_string());
     }
 
     fn fix_session(w: &World) -> String {
@@ -1928,7 +1964,7 @@ mod reviews_lock_note {
         let first = last_body(&s);
         assert!(
             first.starts_with(
-                "**Reviewing** · step 1 of 6 · under 1 min\n\n$`\\begin{array}{llllll}"
+                "**Reviewing** · step 2 of 6 · under 1 min\n\n$`\\begin{array}{llllll}"
             ),
             "{first}"
         );
@@ -5113,13 +5149,20 @@ mod reviews_quiet_wait {
                     "submittedAt": "2026-11-02T08:00:00Z", "author": {"login": "me"}, "commit": {"oid": "old"}}]}}),
             ),
         )];
-        w.s.world(
-            &json!({"answers": [
-                answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "206\n"),
-                answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
-            ]})
-            .to_string(),
-        );
+        let mut answers = vec![
+            answer(
+                &["api", "repos/acme/orders/pulls?state=open&per_page=100"],
+                &[],
+                "206\n",
+            ),
+            answer(
+                &["api", "graphql"],
+                &["name=orders"],
+                &world_for(&prs).to_string(),
+            ),
+        ];
+        answers.extend(common::reviewsworld::pass_answers("orders", 206, "eve"));
+        w.s.world(&json!({ "answers": answers }).to_string());
     }
 
     fn queued(w: &World, now: &str) -> Value {
@@ -5228,7 +5271,7 @@ mod reviews_second_pass_words {
                 &world_for(&prs).to_string(),
             ),
         ];
-        for (number, by) in [(201, "ann"), (205, "eve")] {
+        for (number, by) in [(201, "ann"), (202, "bob"), (204, "dee"), (205, "eve")] {
             answers.push(answer(
                 &["api", &format!("repos/acme/orders/pulls/{number}")],
                 &[],
@@ -5298,11 +5341,9 @@ mod reviews_second_pass_words {
         assert_eq!(running(&w), [session_id(Kind::Review, "", "orders", "201")]);
         let first = prompt(&w.launches("rev", 1)[0]);
         assert!(first.contains("Use the prw-pr-review skill"), "{first}");
-        assert!(first.contains("at head h201"), "{first}");
-        assert!(
-            first.contains("`prw review start-pass orders 201`"),
-            "{first}"
-        );
+        assert!(first.contains("head: h201"), "{first}");
+        assert!(first.contains("lock: 9001"), "{first}");
+        assert!(first.contains("pass: a review\n"), "{first}");
         let run = start_pass(&w, "201", false);
         assert_eq!(run.code, 0, "{}", run.err);
 
@@ -5330,10 +5371,9 @@ mod reviews_second_pass_words {
         );
         let heard = prompt(&second);
         assert!(heard.contains("Use the prw-pr-review skill"), "{heard}");
-        assert!(
-            heard.contains("`prw review start-pass orders 201 --full`"),
-            "{heard}"
-        );
+        assert!(heard.contains("head: h201"), "{heard}");
+        assert!(heard.contains("lock: 9001"), "{heard}");
+        assert!(heard.contains("pass: a full review\n"), "{heard}");
         let run = w.run(
             &[(
                 "PR_WATCH_BACKGROUND",
@@ -5357,10 +5397,8 @@ mod reviews_second_pass_words {
         let now = prw(&w, T1, &["review-now", "orders", "201"]);
         assert_eq!(now.code, 0, "{}", now.err);
         let heard = prompt(&w.launches("rev", 1)[0]);
-        assert!(
-            heard.contains("`prw review start-pass orders 201 --full`"),
-            "{heard}"
-        );
+        assert!(heard.contains("head: h201"), "{heard}");
+        assert!(heard.contains("pass: a full review\n"), "{heard}");
         let refused = start_pass(&w, "201", false);
         assert_eq!(refused.code, 1);
         assert!(
@@ -5378,10 +5416,8 @@ mod reviews_second_pass_words {
         let now = prw(&w, T1, &["review-now", "orders", "205"]);
         assert_eq!(now.code, 0, "{}", now.err);
         let heard = prompt(&w.launches("rev", 2)[1]);
-        assert!(
-            heard.contains("`prw review start-pass orders 205 --full`"),
-            "{heard}"
-        );
+        assert!(heard.contains("head: h205"), "{heard}");
+        assert!(heard.contains("pass: a full review\n"), "{heard}");
         let run = start_pass(&w, "205", true);
         assert_eq!(run.code, 0, "{}", run.err);
     }
@@ -5437,10 +5473,8 @@ mod reviews_second_pass_words {
         let now = prw(&w, T1, &["review-now", "orders", "202"]);
         assert_eq!(now.code, 0, "{}", now.err);
         let heard = prompt(&w.launches("rev", 2)[1]);
-        assert!(
-            heard.contains("`prw review start-pass orders 202 --full`"),
-            "{heard}"
-        );
+        assert!(heard.contains("head: h202"), "{heard}");
+        assert!(heard.contains("pass: a full review\n"), "{heard}");
     }
 }
 
@@ -5775,7 +5809,7 @@ mod reviews_words {
         let locks = with(&lock, "event=REQUEST_CHANGES");
         assert_eq!(locks.len(), 1, "{lock:?}");
         let body = body_of(locks[0]);
-        assert!(body.contains("**Reviewing** · step 1 of 6"), "{body}");
+        assert!(body.contains("**Reviewing** · step 2 of 6"), "{body}");
         assert!(
             !body.contains("What the review"),
             "no question yet, no fold: {body}"
@@ -5809,8 +5843,8 @@ mod reviews_words {
         ));
         let beat = calls(&s);
         let edits = with(&beat, "reviews/9001 -X PUT");
-        assert_eq!(edits.len(), 2, "{beat:?}");
-        let body = body_of(edits[1]);
+        assert_eq!(edits.len(), 1, "{beat:?}");
+        let body = body_of(edits[0]);
         assert!(
             body.contains("step 3 of 6") && body.contains("reading the code"),
             "{body}"
@@ -6094,7 +6128,7 @@ mod reviews_words {
         let after: Vec<&String> = all.iter().skip(before).collect();
         assert!(
             after[0].contains("reviews/9001 -X PUT")
-                && body_of(after[0]).contains("Stopped at step 1 · not reviewed"),
+                && body_of(after[0]).contains("Stopped at step 2 · not reviewed"),
             "{after:?}"
         );
         assert!(after[1].contains("reviews/9001/dismissals"), "{after:?}");
@@ -6449,19 +6483,52 @@ mod reviews_workers {
             ),
         ];
         let open = if merged { "202\n" } else { "201\n202\n" };
-        w.s.world(
-        &json!({"answers": [
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], open),
-            answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
-            answer(&["api", "repos/acme/orders/pulls/201"], &[], &format!(r#"{{"state":"open","head":"{head}","author":"ann","base":"main","default_branch":"main"}}"#)),
-            answer(&["api", "repos/acme/orders/pulls/201/reviews"], &["event=REQUEST_CHANGES"], "9001\n"),
-            answer(&["api", "repos/acme/orders/pulls/201/reviews"], &["event=COMMENT"], "9002\n"),
-            answer(&["api", "repos/acme/orders/pulls/201/reviews/9001"], &[], "{}"),
-            answer(&["api", "repos/acme/orders/pulls/201/reviews/9001/dismissals"], &[], "{}"),
-            answer(&["api", "repos/acme/orders/issues/201/comments"], &[], "7001\n"),
-        ]})
-        .to_string(),
-    );
+        let mut answers = vec![
+            answer(
+                &["api", "repos/acme/orders/pulls?state=open&per_page=100"],
+                &[],
+                open,
+            ),
+            answer(
+                &["api", "graphql"],
+                &["name=orders"],
+                &world_for(&prs).to_string(),
+            ),
+            answer(
+                &["api", "repos/acme/orders/pulls/201"],
+                &[],
+                &format!(
+                    r#"{{"state":"open","head":"{head}","author":"ann","base":"main","default_branch":"main"}}"#
+                ),
+            ),
+            answer(
+                &["api", "repos/acme/orders/pulls/201/reviews"],
+                &["event=REQUEST_CHANGES"],
+                "9001\n",
+            ),
+            answer(
+                &["api", "repos/acme/orders/pulls/201/reviews"],
+                &["event=COMMENT"],
+                "9002\n",
+            ),
+            answer(
+                &["api", "repos/acme/orders/pulls/201/reviews/9001"],
+                &[],
+                "{}",
+            ),
+            answer(
+                &["api", "repos/acme/orders/pulls/201/reviews/9001/dismissals"],
+                &[],
+                "{}",
+            ),
+            answer(
+                &["api", "repos/acme/orders/issues/201/comments"],
+                &[],
+                "7001\n",
+            ),
+        ];
+        answers.extend(common::reviewsworld::pass_answers("orders", 202, "bob"));
+        w.s.world(&json!({ "answers": answers }).to_string());
     }
 
     fn serve(w: &World, now: &str) -> Server {

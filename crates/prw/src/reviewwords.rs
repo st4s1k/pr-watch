@@ -23,13 +23,18 @@ impl ReviewWords<'_> {
         let mut ctx = self.app.ctx(&mut conn);
         let state_dir = self.app.state_dir();
         let adapters = self.app.adapters();
-        let press = Press::of(
+        let mut press = Press::of(
             state_dir,
             adapters.sessions(),
             adapters.programs(),
             adapters.claude(),
             adapters.notifier(),
         );
+        if let (Some(reads), Some(writes), Some(branches)) =
+            (adapters.reads(), adapters.writes(), adapters.branches())
+        {
+            press = press.with_github(reads, writes, branches, adapters.git());
+        }
         match said? {
             ReviewQueue::Now(pr) => Self::line(press.now(&mut ctx, &pr)),
             ReviewQueue::Stop(pr) => Self::line(press.stop(&mut ctx, &pr)),

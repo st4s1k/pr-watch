@@ -66,13 +66,18 @@ impl Act {
     pub fn run(round: &mut Round, parts: &RunParts<'_>) {
         let (state_dir, offline) = (round.state_dir, round.offline());
         let ctx = &mut Ctx::of(round);
-        let start = Start::of(
+        let mut start = Start::of(
             state_dir,
             parts.sessions,
             parts.programs,
             parts.claude,
             parts.notifier,
         );
+        if let (Some(reads), Some(writes), Some(branches)) =
+            (parts.reads, parts.writes, parts.branches)
+        {
+            start = start.with_github(reads, writes, branches, parts.git);
+        }
         let close = start.close();
         Self::lacking(state_dir);
         if let (Some(reads), Some(writes), Some(branches)) =

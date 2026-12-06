@@ -241,8 +241,8 @@ that PR, with the claim and release steps and the session's id.
   dashboard's [Sessions](../using/activity/README.md#sessions), with any rogue session each check finds.
 
 **Review now is a full review** , on every card no review runs on or waits for, others' PRs and
-yours, also at a head reviewed before with nothing new since. On others' PRs its prompt starts `start-pass` with
-`--full`, which prints `pass: a full review (Review now)` in place of `since:` or `after the update:`: the pass reads
+yours, also at a head reviewed before with nothing new since. On others' PRs PR Watch claims the PR and posts the lock
+before starting the session (with `--full`, printing `pass: a full review` in the opening prompt) in place of `since:` or `after the update:`: the pass reads
 the whole PR and its ticket as a first review, and the skill's rules for earlier comments stay (a resolved thread is
 never raised again, old comments are kept honest). Before it starts, the start step asks only that the PR is still
 open and one to review. The passes that start by themselves stay rechecks. Go first only moves a pass ahead.
@@ -387,8 +387,10 @@ A session you open follows no monitor: trouble shows in Errors and Health.
 
 **A pass does its bookkeeping in two calls**, so it spends fewer model turns on it:
 
-- `prw review start-pass <repo> <pr>` claims the PR, posts the reviewing lock, starts its status loop
-  and prints the head, base, author and lock, then what the pass needs, its ticket among them: a Jira key in the branch, title or description (the Jira
+- On others' PRs, PR Watch runs `start-pass` itself before starting the session: it claims the PR, posts the reviewing
+  lock at step 2 (Lock done, Ticket working) and passes `head:`, `base:`, `author:`, `lock:` and the rest in the opening
+  prompt. Calling `prw review start-pass <repo> <pr>` again for the same session and head is idempotent. Its ticket comes
+  from a Jira key in the branch, title or description (the Jira
   team's own key first). A PR that names none never shows "reading the ticket": its Ticket step is skipped from the
   first status on: grey in the lock's stepper, with why in its item ("Ticket · skipped (no ticket).") and on its line
   ("· Ticket skipped (no ticket)"), **no ticket** on the card, and the review reads the PR against its description.

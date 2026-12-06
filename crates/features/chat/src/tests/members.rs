@@ -2,11 +2,10 @@ use super::*;
 
 fn story(id: &str) -> Record {
     Record {
-        id: id.into(),
         kind: Kind::Build,
         key: prw_sessions::SessionKey::parse("PRJ-2121"),
         folder: "/s/checkouts/tickets/trading-PRJ-2121".into(),
-        ..Record::default()
+        ..Record::new(id.parse().unwrap())
     }
 }
 
@@ -154,7 +153,7 @@ fn your_own_session_that_ended_says_ended_and_one_that_lives_does_not_claim_to_w
     let record = |state: &str| Record {
         kind: Kind::Mine,
         state: state.into(),
-        ..Record::default()
+        ..Record::new("mine-1".parse().unwrap())
     };
     assert_eq!(Member::state_word(&record("ended")), "ended");
     assert_eq!(
@@ -168,7 +167,7 @@ fn a_state_with_an_underscore_reads_as_words() {
     let record = Record {
         kind: Kind::Fix,
         state: "waits_for_approval".into(),
-        ..Record::default()
+        ..Record::new("fix-1".parse().unwrap())
     };
     assert_eq!(Member::state_word(&record), "waits for approval");
 }

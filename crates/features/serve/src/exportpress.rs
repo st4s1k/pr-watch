@@ -26,7 +26,7 @@ fn place(session: &Record) -> String {
     match session.pr.parse::<PrKey>() {
         Ok(pr) => pr.shown(),
         Err(_) if !session.key.is_empty() => session.key.to_string(),
-        Err(_) => session.id.clone(),
+        Err(_) => session.id.to_string(),
     }
 }
 
@@ -91,7 +91,7 @@ impl<'a> Export<'a> {
             })?;
         let (title, facts) = self.facts_of(&session, now);
         SessionLog {
-            name: &session.id,
+            name: session.id.as_str(),
             cli: session.cli,
             log: log.path(),
             title: &title,

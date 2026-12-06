@@ -53,7 +53,9 @@ impl World {
     }
 
     pub fn record(&self, id: &str) -> Record {
-        Record::get(&self.conn, id).unwrap().unwrap()
+        Record::get(&self.conn, &id.parse().unwrap())
+            .unwrap()
+            .unwrap()
     }
 
     pub fn thread(&self) -> Vec<Value> {

@@ -23,7 +23,8 @@ pub struct Member {
 
 impl Member {
     pub fn by_id(conn: &Connection, id: &str) -> Option<Self> {
-        let record = Record::get(conn, id).ok().flatten()?;
+        let sid = id.parse().ok()?;
+        let record = Record::get(conn, &sid).ok().flatten()?;
         Some(Self {
             role: id.to_string(),
             record,
@@ -138,7 +139,7 @@ impl Members {
 
     pub fn find(&self, who: &str) -> Option<&Member> {
         self.iter()
-            .find(|one| one.role == who || one.record.id == who)
+            .find(|one| one.role == who || one.record.id.as_str() == who)
             .or_else(|| {
                 let repo = who.strip_prefix("story@")?;
                 self.iter()

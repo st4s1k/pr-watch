@@ -72,12 +72,12 @@ impl World {
     }
 
     pub fn ticket_session(&mut self, ticket: &str) {
+        let sid: prw_core::SessionId = format!("{ticket}-build").parse().unwrap();
         let record = Record {
-            id: format!("{ticket}-build"),
             kind: Kind::Build,
             key: prw_sessions::SessionKey::parse(ticket),
-            host: format!("{ticket}-build"),
-            ..Record::default()
+            host: Some(sid.clone()),
+            ..Record::new(sid)
         };
         Record::claim(&mut self.conn, &record, false).unwrap();
     }

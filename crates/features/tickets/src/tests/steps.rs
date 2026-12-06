@@ -212,11 +212,10 @@ fn an_agent_step_is_done_or_working_and_a_you_step_has_a_tick() {
     assert_eq!(states(&world, &[]), [json!(""), json!("open")]);
     assert_eq!(states(&world, &[pr(true)]), [json!("done"), json!("open")]);
     let live = prw_sessions::record::Record {
-        id: "PRJ-7-orders-build".into(),
         kind: prw_core::session::Kind::Build,
         key: prw_sessions::SessionKey::parse(KEY),
-        host: "PRJ-7-orders-build".into(),
-        ..Default::default()
+        host: Some("PRJ-7-orders-build".parse().unwrap()),
+        ..prw_sessions::record::Record::new("PRJ-7-orders-build".parse().unwrap())
     };
     prw_sessions::record::Record::claim(&mut world.conn, &live, false).unwrap();
     Steps::tick(&world.conn, KEY, "Check the cap on staging", true).unwrap();

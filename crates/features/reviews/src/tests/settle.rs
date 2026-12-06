@@ -73,15 +73,15 @@ impl World {
         ReviewPass::of(PR_KEY)
             .started(&mut ctx, SESSION_ID, false)
             .unwrap();
+        let sid: prw_core::SessionId = SESSION_ID.parse().unwrap();
         let record = Record {
-            id: SESSION_ID.into(),
             kind: Kind::Review,
             pr: PR_KEY.into(),
-            host: SESSION_ID.into(),
+            host: Some(sid.clone()),
             since: BEGAN,
             began: BEGAN,
             state: "starting".into(),
-            ..Record::default()
+            ..Record::new(sid)
         };
         Record::claim(&mut self.conn, &record, false).unwrap();
         self.conn

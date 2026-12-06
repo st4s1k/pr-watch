@@ -50,7 +50,8 @@ impl<'a> Hung<'a> {
             };
             let idle = ReviewPass::of(&key)
                 .session(ctx)?
-                .and_then(|id| Record::get(ctx.conn, &id).ok().flatten())
+                .and_then(|id| id.parse().ok())
+                .and_then(|sid| Record::get(ctx.conn, &sid).ok().flatten())
                 .is_some_and(|session| {
                     session.state == "idle" && !Pulse::holds(ctx.conn, &session, ctx.now)
                 });
@@ -127,14 +128,15 @@ impl<'a> Hung<'a> {
     fn end_session(&self, ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
         let session = ReviewPass::of(key)
             .session(ctx)?
-            .and_then(|id| Record::get(ctx.conn, &id).ok().flatten())
+            .and_then(|id| id.parse().ok())
+            .and_then(|sid| Record::get(ctx.conn, &sid).ok().flatten())
             .filter(|session| session.state != "ended");
         if let Some(session) = session {
             End::of(self.state_dir, self.sessions, self.programs, None)
                 .close(ctx.conn, &session)
                 .map_err(usage)?;
-            for held in Claim::of_session(ctx.conn, &session.id)? {
-                Claim::release(ctx.conn, &held, &session.id)?;
+            for held in Claim::of_session(ctx.conn, session.id.as_str())? {
+                Claim::release(ctx.conn, &held, session.id.as_str())?;
             }
         }
         Ok(())

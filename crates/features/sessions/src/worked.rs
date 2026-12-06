@@ -56,7 +56,7 @@ impl<'a> Worked<'a> {
         if session.kind == Kind::Fix {
             for (pr, note) in keep::Keep::on(conn).notes("pushed").unwrap_or_default() {
                 let own = serde_json::from_str::<Value>(&note)
-                    .is_ok_and(|note| note["own"] == session.id);
+                    .is_ok_and(|note| note["own"] == session.id.as_str());
                 let ticket = keep::Keep::on(conn)
                     .picture(PR, &pr)
                     .ok()

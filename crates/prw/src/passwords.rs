@@ -193,9 +193,10 @@ impl PassWords<'_> {
         let key = pr.to_string();
         if matches!(step, PassMove::SelfStart) {
             return review.start(ctx, &key, id, |conn, ticket, repo| {
-                let cli = prw_sessions::record::Record::get(conn, id)
+                let cli = id
+                    .parse()
                     .ok()
-                    .flatten()
+                    .and_then(|sid| prw_sessions::record::Record::get(conn, &sid).ok().flatten())
                     .map_or_else(
                         || {
                             prw_core::cli::pick::Pick::for_state(

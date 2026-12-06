@@ -123,9 +123,11 @@ impl Ask {
         text: &str,
         now: i64,
     ) -> Option<Result<String, Error>> {
-        let Some(record) = Record::get(conn, &self.session)
+        let Some(record) = self
+            .session
+            .parse()
             .ok()
-            .flatten()
+            .and_then(|id| Record::get(conn, &id).ok().flatten())
             .filter(|one| one.state != "ended")
         else {
             let _ = self.close(conn);
@@ -184,15 +186,13 @@ impl Ask {
         self.put(conn)?;
         let outcome = session
             .host
-            .parse::<prw_core::SessionId>()
-            .map_err(|_| {
-                crate::Error::Client(prw_core::session::ClientError::NotRunning(
-                    session.host.clone(),
-                ))
+            .as_ref()
+            .ok_or_else(|| {
+                crate::Error::Client(prw_core::session::ClientError::NotRunning(String::new()))
             })
             .and_then(|host| {
                 sessions
-                    .send(&host, &self.mark(session.kind))
+                    .send(host, &self.mark(session.kind))
                     .map_err(Into::into)
             });
         if let Err(why) = outcome {
@@ -221,7 +221,7 @@ impl Ask {
         now: i64,
     ) -> Result<String, Error> {
         let name = &session.id;
-        let mut ask = match Self::open(conn, &chat.id, name) {
+        let mut ask = match Self::open(conn, &chat.id, name.as_str()) {
             Some(open) if open.state == "queued" => Ask {
                 text: format!("{} {}", open.text, text),
                 ..open
@@ -239,7 +239,7 @@ impl Ask {
                 )?;
                 Ask {
                     chat: chat.id.clone(),
-                    session: name.clone(),
+                    session: name.to_string(),
                     n,
                     at: now,
                     text: text.to_string(),
@@ -271,9 +271,11 @@ impl Ask {
 
     pub fn deliver_queued(sessions: &dyn Sessions, conn: &mut Connection, now: i64) {
         for mut ask in Self::in_state(conn, "queued") {
-            let Some(session) = Record::get(conn, &ask.session)
+            let Some(session) = ask
+                .session
+                .parse()
                 .ok()
-                .flatten()
+                .and_then(|id| Record::get(conn, &id).ok().flatten())
                 .filter(|one| one.state != "ended")
             else {
                 let _ = ask.close(conn);

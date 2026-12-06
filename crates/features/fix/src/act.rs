@@ -407,7 +407,7 @@ impl Act<'_> {
         .start(&job)?
         {
             Started::Started(id) => {
-                Tell::of(&id, key).heard(ctx.conn, &open.heard(), ctx.now)?;
+                Tell::of(id.as_str(), key).heard(ctx.conn, &open.heard(), ctx.now)?;
                 Ok(format!("the fix session {id} started"))
             }
             Started::Has(id) => Ok(format!("{id} holds it already")),

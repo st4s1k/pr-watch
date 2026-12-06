@@ -210,7 +210,7 @@ impl Open {
             [story, own.clone()]
                 .iter()
                 .find_map(|ticket| Record::story_of(ctx.conn, ticket).ok().flatten())
-                .map(|record| record.id)
+                .map(|record| record.id.to_string())
         })
     }
 

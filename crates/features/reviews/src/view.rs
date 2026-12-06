@@ -185,15 +185,22 @@ impl View {
                     "startedAt": since, "since": since, "byHand": review.by_hand(ctx)?,
                     "goesOnNext": review.goes_on_next(ctx)?, "held": held, "holds": all,
                 });
-                if let Some(record) = session_name.as_deref().and_then(|id| {
-                    prw_sessions::record::Record::get(ctx.conn, id)
-                        .ok()
-                        .flatten()
-                }) {
+                if let Some(record) = session_name
+                    .as_deref()
+                    .and_then(|id| id.parse().ok())
+                    .and_then(|id| {
+                        prw_sessions::record::Record::get(ctx.conn, &id)
+                            .ok()
+                            .flatten()
+                    })
+                {
                     phase["cli"] = json!(record.cli.word());
                     phase["cliName"] = json!(record.cli.name());
                     phase["cliWhy"] = json!(record.cli_why);
-                    phase["continuedFrom"] = json!(record.continued_from);
+                    phase["continuedFrom"] = json!(record
+                        .continued_from
+                        .as_ref()
+                        .map_or("", prw_core::SessionId::as_str));
                 }
                 if let Some((kind, _)) = Kind::of(ctx.conn, &key) {
                     phase[kind.key] = json!(true);

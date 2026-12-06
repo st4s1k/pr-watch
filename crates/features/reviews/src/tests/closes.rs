@@ -60,7 +60,13 @@ mod parts {
             })
         });
         assert!(closed);
-        assert_eq!(Record::get(&w.conn, ID).unwrap().unwrap().state, "ended");
+        assert_eq!(
+            Record::get(&w.conn, &ID.parse().unwrap())
+                .unwrap()
+                .unwrap()
+                .state,
+            "ended"
+        );
         assert!(
             said.contains(&format!("{KEY}: {ID} closed: replaced by a newer review")),
             "{said:?}"
@@ -78,7 +84,13 @@ mod parts {
                 .unwrap()
         });
         assert!(!closed);
-        assert_eq!(Record::get(&w.conn, ID).unwrap().unwrap().state, "working");
+        assert_eq!(
+            Record::get(&w.conn, &ID.parse().unwrap())
+                .unwrap()
+                .unwrap()
+                .state,
+            "working"
+        );
     }
 
     #[test]
@@ -100,7 +112,13 @@ mod parts {
             });
         })
         .1;
-        assert_eq!(Record::get(&w.conn, ID).unwrap().unwrap().state, "ended");
+        assert_eq!(
+            Record::get(&w.conn, &ID.parse().unwrap())
+                .unwrap()
+                .unwrap()
+                .state,
+            "ended"
+        );
         assert_eq!(
             said.iter()
                 .filter(|line| line.contains("closed: nothing to answer"))
@@ -127,7 +145,13 @@ mod parts {
                 .check(ctx, KEY)
                 .unwrap();
         });
-        assert_eq!(Record::get(&w.conn, ID).unwrap().unwrap().state, "idle");
+        assert_eq!(
+            Record::get(&w.conn, &ID.parse().unwrap())
+                .unwrap()
+                .unwrap()
+                .state,
+            "idle"
+        );
     }
 
     #[test]

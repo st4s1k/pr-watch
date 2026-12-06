@@ -259,10 +259,25 @@ fn stop_closes_only_the_session_of_the_state_it_left() {
     let pr: PrKey = KEY.parse().unwrap();
     let (ok, msg) = PrHold::stop_with(&mut ctx, &pr, &end);
     assert!(ok, "{msg}");
-    assert_eq!(Record::get(&conn, "fix-1").unwrap().unwrap().state, "ended");
-    assert_ne!(Record::get(&conn, "rev-1").unwrap().unwrap().state, "ended");
+    assert_eq!(
+        Record::get(&conn, &"fix-1".parse().unwrap())
+            .unwrap()
+            .unwrap()
+            .state,
+        "ended"
+    );
     assert_ne!(
-        Record::get(&conn, "watch-1").unwrap().unwrap().state,
+        Record::get(&conn, &"rev-1".parse().unwrap())
+            .unwrap()
+            .unwrap()
+            .state,
+        "ended"
+    );
+    assert_ne!(
+        Record::get(&conn, &"watch-1".parse().unwrap())
+            .unwrap()
+            .unwrap()
+            .state,
         "ended"
     );
     drop(conn);
@@ -319,16 +334,16 @@ fn stop_from_reworking_closes_multi_repo_build_session_for_that_repo() {
         ("build-billing", Kind::Build, "PRJ-5@acme-billing", ""),
         ("rev-1", Kind::Review, "", KEY),
     ] {
+        let sid: prw_core::SessionId = id.parse().unwrap();
         let rec = Record {
-            id: id.into(),
             kind,
             key: prw_sessions::SessionKey::parse(key),
             pr: pr_key.into(),
-            host: id.into(),
+            host: Some(sid.clone()),
             since: 1_000,
             began: 1_000,
             state: "working".into(),
-            ..Record::default()
+            ..Record::new(sid)
         };
         Record::claim(&mut conn, &rec, false).unwrap();
     }
@@ -365,14 +380,26 @@ fn stop_from_reworking_closes_multi_repo_build_session_for_that_repo() {
     let (ok, msg) = PrHold::stop_with(&mut ctx, &pr, &end);
     assert!(ok, "{msg}");
     assert_eq!(
-        Record::get(&conn, "build-orders").unwrap().unwrap().state,
+        Record::get(&conn, &"build-orders".parse().unwrap())
+            .unwrap()
+            .unwrap()
+            .state,
         "ended"
     );
     assert_ne!(
-        Record::get(&conn, "build-billing").unwrap().unwrap().state,
+        Record::get(&conn, &"build-billing".parse().unwrap())
+            .unwrap()
+            .unwrap()
+            .state,
         "ended"
     );
-    assert_ne!(Record::get(&conn, "rev-1").unwrap().unwrap().state, "ended");
+    assert_ne!(
+        Record::get(&conn, &"rev-1".parse().unwrap())
+            .unwrap()
+            .unwrap()
+            .state,
+        "ended"
+    );
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }
@@ -441,16 +468,16 @@ fn stop_from_reworking_moves_its_ticket_to_stopped() {
     keep::Keep::on(&conn)
         .put_picture(PR, KEY, 1_000, &serde_json::to_string(&pic).unwrap())
         .unwrap();
+    let sid: prw_core::SessionId = "build-5".parse().unwrap();
     let rec = Record {
-        id: "build-5".into(),
         kind: Kind::Build,
         key: prw_sessions::SessionKey::parse("PRJ-5"),
         pr: KEY.into(),
-        host: "build-5".into(),
+        host: Some(sid.clone()),
         since: 1_000,
         began: 1_000,
         state: "working".into(),
-        ..Record::default()
+        ..Record::new(sid)
     };
     Record::claim(&mut conn, &rec, false).unwrap();
 
@@ -490,7 +517,10 @@ fn stop_from_reworking_moves_its_ticket_to_stopped() {
     assert_eq!(card.left(&ctx).unwrap(), Some(Pr::Reworking));
     assert_eq!(Ticket::of(&conn, "PRJ-5").kept_state(), Some("stopped"));
     assert_eq!(
-        Record::get(&conn, "build-5").unwrap().unwrap().state,
+        Record::get(&conn, &"build-5".parse().unwrap())
+            .unwrap()
+            .unwrap()
+            .state,
         "ended"
     );
     drop(conn);
@@ -563,16 +593,16 @@ fn stop_from_reworking_still_stops_pr_when_ticket_is_in_pr_step() {
     keep::Keep::on(&conn)
         .put_picture(PR, KEY, 1_000, &serde_json::to_string(&pic).unwrap())
         .unwrap();
+    let sid: prw_core::SessionId = "build-6".parse().unwrap();
     let rec = Record {
-        id: "build-6".into(),
         kind: Kind::Build,
         key: prw_sessions::SessionKey::parse("PRJ-6"),
         pr: KEY.into(),
-        host: "build-6".into(),
+        host: Some(sid.clone()),
         since: 1_000,
         began: 1_000,
         state: "working".into(),
-        ..Record::default()
+        ..Record::new(sid)
     };
     Record::claim(&mut conn, &rec, false).unwrap();
 
@@ -611,7 +641,10 @@ fn stop_from_reworking_still_stops_pr_when_ticket_is_in_pr_step() {
     assert!(card.is_stopped());
     assert_eq!(Ticket::of(&conn, "PRJ-6").kept_state(), Some("pr"));
     assert_eq!(
-        Record::get(&conn, "build-6").unwrap().unwrap().state,
+        Record::get(&conn, &"build-6".parse().unwrap())
+            .unwrap()
+            .unwrap()
+            .state,
         "ended"
     );
     drop(conn);

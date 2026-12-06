@@ -50,7 +50,7 @@ impl<'a> CardWords<'a> {
                 None => Member::by_id(conn, who).map(Cow::Owned),
             };
             member
-                .filter(|member| member.record.id != me)
+                .filter(|member| member.record.id.as_str() != me)
                 .ok_or_else(|| not_there(who))
         };
         match asks? {

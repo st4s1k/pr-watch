@@ -74,12 +74,12 @@ fn an_answer_to_a_question_for_others_goes_to_the_session_and_becomes_a_decision
     std::fs::create_dir_all(&path).unwrap();
     let dir = StateDir::new(&path);
     let mut conn = store::open(&dir.db()).unwrap();
+    let sid: prw_core::SessionId = "PRJ-2121-orders-plan".parse().unwrap();
     let record = Record {
-        id: "PRJ-2121-orders-plan".into(),
         kind: Kind::Plan,
         key: prw_sessions::SessionKey::parse("PRJ-2121"),
-        host: "PRJ-2121-orders-plan".into(),
-        ..Record::default()
+        host: Some(sid.clone()),
+        ..Record::new(sid)
     };
     Record::claim(&mut conn, &record, false).unwrap();
     let parts = json!({"title": "Nullable flag", "parts": ["Is the flag nullable?"]});

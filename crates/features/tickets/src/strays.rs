@@ -47,7 +47,7 @@ impl Strays<'_> {
         let owned: Vec<String> = Record::live(conn)
             .unwrap_or_default()
             .into_iter()
-            .map(|one| one.host)
+            .filter_map(|one| one.host.map(|host| host.to_string()))
             .collect();
         let mut lines = Vec::new();
         for host in sessions.list() {

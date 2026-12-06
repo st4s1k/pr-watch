@@ -9,7 +9,7 @@ pub struct Card {
 
 impl Card {
     pub(crate) fn holds(&self, record: &Record) -> bool {
-        self.ids.contains(&record.id)
+        self.ids.iter().any(|id| id == record.id.as_str())
             || (!record.key.is_empty() && self.keys.contains(&record.key.to_string()))
             || (!record.pr.is_empty() && self.prs.contains(&record.pr))
     }

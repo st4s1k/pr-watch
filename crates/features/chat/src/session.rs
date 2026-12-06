@@ -80,10 +80,8 @@ impl<'a> ChatSession<'a> {
     }
 
     pub fn live(conn: &Connection, chat: &Chat) -> Option<Record> {
-        if chat.session.is_empty() {
-            return None;
-        }
-        Record::get(conn, &chat.session)
+        let sid = chat.session.parse().ok()?;
+        Record::get(conn, &sid)
             .ok()
             .flatten()
             .filter(|record| record.state != "ended")
@@ -99,9 +97,9 @@ impl<'a> ChatSession<'a> {
         };
         let host = record
             .host
-            .parse::<prw_core::SessionId>()
-            .map_err(|_| ClientError::NotRunning(record.host.clone()))?;
-        self.sessions.send(&host, line)
+            .as_ref()
+            .ok_or_else(|| ClientError::NotRunning(String::new()))?;
+        self.sessions.send(host, line)
     }
 
     pub fn hear(&self, conn: &mut Connection, key: &str, n: i64, line: &str, now: i64) {
@@ -139,9 +137,7 @@ impl<'a> ChatSession<'a> {
         let messages = Chat::messages(conn, &chat.id, 0);
         let input = Context::of(state_dir, chat).text(&origin.first, self.card, &messages);
         let job = Self::job(&origin, &input);
-        let resumed = self
-            .own_ended(conn)
-            .map_or_else(String::new, |record| record.id);
+        let resumed = self.own_ended(conn).map(|record| record.id);
         let (Some(claude), Some(notifier)) = (self.claude, self.notifier) else {
             return Err(Error::NotStarted);
         };
@@ -153,11 +149,11 @@ impl<'a> ChatSession<'a> {
             notifier,
             None,
         )
-        .start_chat(&job, &resumed, Self::named(chat))
+        .start_chat(&job, resumed.as_ref(), Self::named(chat))
         {
             Ok(started) => {
                 let (Started::Started(id) | Started::Has(id)) = &started;
-                Chat::set(conn, &chat.id, Some(id), "started", "")?;
+                Chat::set(conn, &chat.id, Some(id.as_str()), "started", "")?;
                 Ok(matches!(started, Started::Started(_)))
             }
             Err(why) => {
@@ -197,7 +193,8 @@ impl<'a> ChatSession<'a> {
     }
 
     fn own_ended(&self, conn: &Connection) -> Option<Record> {
-        Record::get(conn, &self.chat.session)
+        let sid = self.chat.session.parse().ok()?;
+        Record::get(conn, &sid)
             .ok()
             .flatten()
             .filter(|record| record.kind == Kind::Chat && record.state == "ended")
@@ -207,8 +204,8 @@ impl<'a> ChatSession<'a> {
         self.own_ended(conn).filter(|record| {
             record
                 .host
-                .parse::<prw_core::SessionId>()
-                .is_ok_and(|host| self.sessions.info(&host).is_ok())
+                .as_ref()
+                .is_some_and(|host| self.sessions.info(host).is_ok())
         })
     }
 
@@ -232,8 +229,8 @@ impl<'a> ChatSession<'a> {
             .is_some_and(|now| now.state == "ended");
         let alive = record
             .host
-            .parse::<prw_core::SessionId>()
-            .is_ok_and(|host| sessions.info(&host).is_ok());
+            .as_ref()
+            .is_some_and(|host| sessions.info(host).is_ok());
         if still_ended && alive {
             log::action(&format!("{}: its host did not go", record.id));
         }
@@ -324,11 +321,8 @@ impl<'a> ChatSession<'a> {
         if in_prompt {
             return Ok(Chat::messages(conn, &chat.id, n - 1));
         }
-        let host = record
-            .host
-            .parse::<prw_core::SessionId>()
-            .map_err(|_| Error::NotStarted)?;
-        self.sessions.send(&host, typed).inspect_err(|why| {
+        let host = record.host.as_ref().ok_or(Error::NotStarted)?;
+        self.sessions.send(host, typed).inspect_err(|why| {
             Chat::status(
                 conn,
                 &chat.id,

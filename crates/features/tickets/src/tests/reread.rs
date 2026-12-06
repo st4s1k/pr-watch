@@ -30,12 +30,12 @@ fn setup(
     let mut reg = Registry::default();
     reg.add(table_of::<Step>());
     if let Some(state) = session {
+        let sid: prw_core::SessionId = format!("{KEY}-build").parse().unwrap();
         let record = Record {
-            id: format!("{KEY}-build"),
             kind: Kind::Build,
             key: prw_sessions::SessionKey::parse(KEY),
-            host: format!("{KEY}-build"),
-            ..Record::default()
+            host: Some(sid.clone()),
+            ..Record::new(sid)
         };
         Record::claim(&mut conn, &record, false).unwrap();
         if state == "ended" {

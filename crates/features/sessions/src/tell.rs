@@ -25,7 +25,7 @@ impl<'a> Tell<'a> {
     }
 
     pub fn is_yours_to_change(&self, conn: &Connection) -> bool {
-        Self::holder(conn, self.key).is_some_and(|holder| holder.id == self.session)
+        Self::holder(conn, self.key).is_some_and(|holder| holder.id.as_str() == self.session)
             || self.stopped(conn)
     }
 

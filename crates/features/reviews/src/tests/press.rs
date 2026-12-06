@@ -112,7 +112,13 @@ fn stop_ends_the_running_session_once() {
     assert!(said.ok, "{}", said.message);
     assert!(said.message.ends_with(": stopped"), "{}", said.message);
     assert_eq!(state(&mut w).as_deref(), Some("ended"));
-    assert_eq!(Record::get(&w.conn, ID).unwrap().unwrap().state, "ended");
+    assert_eq!(
+        Record::get(&w.conn, &ID.parse().unwrap())
+            .unwrap()
+            .unwrap()
+            .state,
+        "ended"
+    );
 }
 
 #[test]
@@ -137,7 +143,13 @@ fn close_ends_an_ended_reviews_session_once() {
         "{}",
         said.message
     );
-    assert_eq!(Record::get(&w.conn, ID).unwrap().unwrap().state, "ended");
+    assert_eq!(
+        Record::get(&w.conn, &ID.parse().unwrap())
+            .unwrap()
+            .unwrap()
+            .state,
+        "ended"
+    );
 }
 
 #[test]
@@ -380,15 +392,15 @@ fn resume_when_no_worker_is_free_resumes_the_same_conversation_once_a_worker_fre
         pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
         pass.started(ctx, "orders-302-review", false).unwrap();
     });
+    let other_id: prw_core::SessionId = "orders-302-review".parse().unwrap();
     let other = Record {
-        id: "orders-302-review".into(),
         kind: Kind::Review,
         pr: "orders#302".into(),
-        host: "orders-302-review".into(),
+        host: Some(other_id.clone()),
         since: NOW - 300,
         began: NOW - 300,
         state: "working".into(),
-        ..Record::default()
+        ..Record::new(other_id)
     };
     Record::claim(&mut w.conn, &other, false).unwrap();
 
@@ -461,15 +473,15 @@ fn resume_when_queued_and_head_moves_starts_a_fresh_pass() {
         pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
         pass.started(ctx, "orders-302-review", false).unwrap();
     });
+    let other_id: prw_core::SessionId = "orders-302-review".parse().unwrap();
     let other = Record {
-        id: "orders-302-review".into(),
         kind: Kind::Review,
         pr: "orders#302".into(),
-        host: "orders-302-review".into(),
+        host: Some(other_id.clone()),
         since: NOW - 300,
         began: NOW - 300,
         state: "working".into(),
-        ..Record::default()
+        ..Record::new(other_id)
     };
     Record::claim(&mut w.conn, &other, false).unwrap();
 

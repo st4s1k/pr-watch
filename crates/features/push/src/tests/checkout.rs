@@ -63,13 +63,13 @@ fn a_dirty_checkout_with_no_session_says_the_changes_are_left_from_an_earlier_se
 fn a_dirty_checkout_with_a_live_session_keeps_its_owner_is_working_there() {
     let mut world = World::new("dirty-held");
     let place = checked_out(&world);
+    let sid: prw_core::SessionId = "fix167".parse().unwrap();
     let record = Record {
-        id: "fix167".into(),
         kind: Kind::Fix,
         pr: KEY.into(),
-        host: "fix167".into(),
+        host: Some(sid.clone()),
         folder: place.to_string_lossy().into_owned(),
-        ..Record::default()
+        ..Record::new(sid)
     };
     Record::claim(&mut world.conn, &record, false).unwrap();
     let why = ensure(&mut world).unwrap_err();

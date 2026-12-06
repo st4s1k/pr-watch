@@ -55,7 +55,7 @@ impl Nudge {
         session: &Record,
         open: &str,
     ) -> Result<(), Error> {
-        if session.event == "approval" || Tell::of(&session.id, key).stopped(conn) {
+        if session.event == "approval" || Tell::of(session.id.as_str(), key).stopped(conn) {
             return Ok(());
         }
         let note = format!("{}/{key}", session.id);

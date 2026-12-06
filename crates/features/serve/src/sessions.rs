@@ -158,7 +158,7 @@ impl SessionRoutes {
             let Some(record) = Record::live(conn)
                 .map_err(|why| (StatusCode::INTERNAL_SERVER_ERROR, why.to_string()))?
                 .into_iter()
-                .find(|one| one.id == id)
+                .find(|one| one.id.as_str() == id)
             else {
                 return Err((StatusCode::NOT_FOUND, "No such session is running.".into()));
             };

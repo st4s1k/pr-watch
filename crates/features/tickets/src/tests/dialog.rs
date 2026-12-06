@@ -39,12 +39,11 @@ fn a_click_on_a_choice_of_the_dialog_presses_its_keys_in_the_window() {
     let dir = StateDir::new(&path);
     let mut conn = store::open(&dir.db()).unwrap();
     let record = Record {
-        id: SESSION.into(),
         kind: Kind::Plan,
         key: prw_sessions::SessionKey::parse(KEY),
-        host: SESSION.into(),
+        host: Some(SESSION.parse().unwrap()),
         conversation: CLAUDE.parse().ok(),
-        ..Record::default()
+        ..Record::new(SESSION.parse().unwrap())
     };
     Record::claim(&mut conn, &record, false).unwrap();
     let log = projects.join(format!("{CLAUDE}.jsonl"));

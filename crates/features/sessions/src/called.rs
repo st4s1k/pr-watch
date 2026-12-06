@@ -17,7 +17,7 @@ impl Called<'_> {
             why: self.why.to_string(),
             session: session
                 .as_ref()
-                .map(|held| held.id.clone())
+                .map(|held| held.id.to_string())
                 .unwrap_or_default(),
             at: clock::stamp(session.as_ref().map_or(ctx.now, |held| held.began)),
         }

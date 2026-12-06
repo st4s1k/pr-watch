@@ -1,6 +1,7 @@
 use super::look::Look;
 use crate::cmds::devhome::DevHome;
 use crate::control::worker::tools_flight;
+use crate::loops::passworld::NEW_CODE;
 use crate::reader::lanes::{self, stamp_at, NotApplied};
 use crate::reader::releases::{self, Release};
 use crate::reader::tools::{self, Record};
@@ -8,6 +9,8 @@ use crate::reader::{ship::ShipTimes, stuck, Kept, Moment};
 use crate::{read, Error};
 use serde_json::Value;
 use std::path::Path;
+
+const WATCHDOG_RESTART_GRACE_SECS: i64 = 180;
 
 pub struct Extra {
     pub released: Vec<Release>,
@@ -18,6 +21,7 @@ pub struct Extra {
     pub last: String,
     waiting: Vec<(&'static str, Option<String>)>,
     pub watchdog_since: Vec<String>,
+    pub watchdog_restarting: bool,
     pub tools_record: Result<Option<Record>, Error>,
     pub bad: Vec<String>,
 }
@@ -78,8 +82,19 @@ impl Extra {
                 .map_or(String::new(), |l| l.get(11..).unwrap_or("").to_string()),
             waiting,
             watchdog_since,
+            watchdog_restarting: watchdog_restarting(log, at.zoned.timestamp()),
             tools_record: tools::record(kept, &DevHome::of(tools).join("state"), &tools_flight(1)),
             bad,
         }
     }
+}
+
+fn watchdog_restarting(log: &[String], now: jiff::Timestamp) -> bool {
+    log.iter()
+        .rfind(|l| l.contains(" watchdog: "))
+        .filter(|l| l.contains(NEW_CODE))
+        .and_then(|l| stamp_at(l))
+        .is_some_and(|at| {
+            (0..=WATCHDOG_RESTART_GRACE_SECS).contains(&(now.as_second() - at.as_second()))
+        })
 }

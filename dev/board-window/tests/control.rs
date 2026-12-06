@@ -1104,6 +1104,29 @@ fn restart_does_nothing_while_stopped() {
 }
 
 #[test]
+fn restart_killing_the_watchdog_logs_its_new_code_restart() {
+    let lab = Lab::new("watchdog-log", &["pr-watch-bugs", "pr-watch-watchdog"]);
+    lab.run(&["restart"]);
+    let expected = format!("watchdog: {}", prw_dev::loops::passworld::NEW_CODE);
+    assert!(
+        lab.log().contains(&expected),
+        "expected {expected:?} in {:?}",
+        lab.log()
+    );
+    let doctor = Lab::new(
+        "watchdog-log-doctor",
+        &["pr-watch-bugs", "pr-watch-watchdog"],
+    );
+    doctor.running.set(true);
+    doctor.run(&["restart"]);
+    assert!(
+        !doctor.log().contains(&expected),
+        "unexpected {expected:?} in {:?}",
+        doctor.log()
+    );
+}
+
+#[test]
 fn restart_wait_starts_each_runner_again_once_it_ended_then_the_watchdog() {
     let lab = Lab::new(
         "wait",

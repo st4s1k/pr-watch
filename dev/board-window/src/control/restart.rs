@@ -4,6 +4,7 @@ use super::start::STOPPED;
 use super::worker::LaneWorker;
 use super::{lines, World};
 use crate::cmds::told::Told;
+use crate::loops::passworld::NEW_CODE;
 use crate::program::Program;
 use serde_json::json;
 
@@ -40,6 +41,7 @@ impl Restarts<'_> {
             return;
         }
         if !(w.running)(&Self::doctor_pattern(w.tools)) {
+            w.say(&format!("watchdog: {NEW_CODE}"));
             w.tmux.kill(WATCHDOG);
         }
         LoopSessions { w }.start_watchdog();

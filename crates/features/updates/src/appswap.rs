@@ -49,6 +49,41 @@ impl Drop for Sweep {
 
 const WORK: &str = ".update-";
 
+pub fn download_verified(
+    branches: &dyn Branches,
+    host: &str,
+    repo: &str,
+    tag: &str,
+    asset: &str,
+    sha: &str,
+    folder: &Path,
+) -> Result<PathBuf, Refusal> {
+    let download = |name: &str| -> Result<PathBuf, Refusal> {
+        branches
+            .download(host, repo, tag, name, folder)
+            .map_err(|why| Refusal::new("download", format!("could not download {name}: {why}")))?;
+        let file = folder.join(name);
+        file.is_file()
+            .then_some(file)
+            .ok_or_else(|| Refusal::new("download", format!("could not download {name}")))
+    };
+    let archive = download(asset)?;
+    let sha_file = download(sha)?;
+    let wanted = fs::read_to_string(sha_file)
+        .unwrap_or_default()
+        .split_whitespace()
+        .next()
+        .unwrap_or("")
+        .to_lowercase();
+    if AppSwap::digest(&archive)? != wanted {
+        return Err(Refusal::new(
+            "check",
+            format!("the archive of {tag} does not match its SHA-256; nothing was changed"),
+        ));
+    }
+    Ok(archive)
+}
+
 pub struct AppSwap<'a> {
     pub state_dir: &'a StateDir,
     pub here: &'a Here,
@@ -63,17 +98,6 @@ impl AppSwap<'_> {
                 let _ = fs::remove_dir_all(left.path());
             }
         }
-    }
-
-    fn download(&self, tag: &str, name: &str, folder: &Path) -> Result<PathBuf, Refusal> {
-        let (host, repo) = self.here.upstream(None).unwrap_or_default();
-        self.branches
-            .download(&host, &repo, tag, name, folder)
-            .map_err(|why| Refusal::new("download", format!("could not download {name}: {why}")))?;
-        let file = folder.join(name);
-        file.is_file()
-            .then_some(file)
-            .ok_or_else(|| Refusal::new("download", format!("could not download {name}")))
     }
 
     fn digest(file: &Path) -> Result<String, Refusal> {
@@ -135,23 +159,16 @@ impl AppSwap<'_> {
         fs::create_dir_all(&work).map_err(|why| {
             Refusal::new("copy", format!("{} is not made: {why}", work.display()))
         })?;
-        let archive = self.download(&release.version, &release.archive, &work)?;
-        let sha = self.download(&release.version, &release.sha, &work)?;
-        let wanted = fs::read_to_string(sha)
-            .unwrap_or_default()
-            .split_whitespace()
-            .next()
-            .unwrap_or("")
-            .to_lowercase();
-        if Self::digest(&archive)? != wanted {
-            return Err(Refusal::new(
-                "check",
-                format!(
-                    "the archive of {} does not match its SHA-256; nothing was changed",
-                    release.version
-                ),
-            ));
-        }
+        let (host, repo) = self.here.upstream(None).unwrap_or_default();
+        let archive = download_verified(
+            self.branches,
+            &host,
+            &repo,
+            &release.version,
+            &release.archive,
+            &release.sha,
+            &work,
+        )?;
         let _ = fs::remove_dir_all(&unpack);
         let unpacked = |why: &dyn std::fmt::Display| {
             Refusal::new(

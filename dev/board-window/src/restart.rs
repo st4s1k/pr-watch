@@ -12,10 +12,6 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 pub const BUILT: Option<&str> = option_env!("BOARD_COMMIT");
 
-pub fn newer(tools: &Path) -> bool {
-    crate::cmds::devedition::DevEdition::has_update(tools, Path::new("/Applications"))
-}
-
 #[derive(Default)]
 pub struct Newer {
     state: AtomicU8,
@@ -104,26 +100,6 @@ pub fn auto(b: &Board) -> Option<bool> {
             .copied()
             .unwrap_or_else(|| crate::read::settings(&b.read).auto_update),
     )
-}
-
-pub fn auto_start(ctx: &egui::Context, b: &mut Board) {
-    let fetched = b.restart.newer.get();
-    let newer = fetched == Some(true);
-    let main = b.restart.newer.main();
-    let moved = main.is_some() && b.restart.tried != main;
-    if fetched == Some(false) || moved {
-        b.restart.tried = None;
-    }
-    if due(
-        newer,
-        auto(b) == Some(true),
-        &b.restart,
-        main.as_deref(),
-        egui::Popup::is_any_open(ctx),
-    ) {
-        b.restart.tried = Some(main.unwrap_or_default());
-        begin(ctx, b);
-    }
 }
 
 pub fn button(ui: &mut Ui, b: &mut Board) {

@@ -15,7 +15,7 @@ use serde_json::{json, Value};
 
 use crate::lock::Lock;
 use crate::notes::Notes;
-use crate::releases::Release;
+use crate::releases::{Edition, Release};
 use crate::saved::Saved;
 use crate::skilledits::SkillEdits;
 use crate::Error;
@@ -71,6 +71,7 @@ pub struct Look<'a> {
     pub here: &'a Here,
     pub git: Option<&'a dyn Git>,
     pub branches: Option<&'a dyn Branches>,
+    pub edition: Edition,
 }
 
 impl<'a> Look<'a> {
@@ -86,6 +87,7 @@ impl<'a> Look<'a> {
             here,
             git,
             branches,
+            edition: Edition::current(),
         }
     }
 
@@ -102,7 +104,7 @@ impl<'a> Look<'a> {
         if here.app.is_some() {
             let (host, repo) = upstream.ok_or(Error::NoUpstream)?;
             let branches = self.branches.ok_or(GithubError::NoGh)?;
-            let found = Release::updates(&Release::list(branches, &host, &repo)?);
+            let found = Release::updates(&Release::list(branches, &host, &repo)?, self.edition);
             return Ok(json!({"releases": found.iter().map(Release::to_json).collect::<Vec<_>>()}));
         }
         let git = self.git.ok_or(Error::NoGit)?;

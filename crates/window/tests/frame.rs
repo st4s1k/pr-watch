@@ -866,8 +866,8 @@ fn no_release_build_has_puffin() {
     );
     assert_eq!(
         package("prw")["features"]["dev"],
-        serde_json::json!(["prw-window/dev"]),
-        "prw forwards its dev feature to the window"
+        serde_json::json!(["prw-window/dev", "prw-updates/dev"]),
+        "prw forwards its dev feature to the window and updates"
     );
 
     let release = cargo_says(
@@ -898,10 +898,18 @@ fn no_release_build_has_puffin() {
         ".github/workflows/release-dmg.yml",
     ] {
         let text = std::fs::read_to_string(root.join(script)).expect("a build script");
+        if script == "bin/build-app.sh" {
+            assert!(
+                text.lines().any(|line| line.trim() == "DEV=0"),
+                "{script} does not default DEV=0"
+            );
+        }
         for line in text.lines() {
             let flag = line.contains("--features") || line.contains(" -F");
+            let dev_only =
+                script == "bin/build-app.sh" && line.trim_start().starts_with("[ $DEV = 0 ] ||");
             assert!(
-                !line.contains("all-features") && (!flag || !line.contains("dev")),
+                !line.contains("all-features") && (!flag || !line.contains("dev") || dev_only),
                 "{script} turns the dev feature on: {line}"
             );
         }

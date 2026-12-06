@@ -193,9 +193,6 @@
       "contains_as_str": 8,
       "match_as_str": 4
     },
-    "updates": {
-      "contains_as_str": 1
-    },
     "writing": {
       "contains_as_str": 1
     }

@@ -9,6 +9,14 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### Developer edition DMG and automatic updates
+
+- **Added** Each release now builds and attaches `PR-Watch-Dev-vX.Y.Z.dmg`, `PR-Watch-Dev-vX.Y.Z.zip`, and their `.sha256` files next to the plain app files.
+- **Changed** The developer edition updates itself from its own dev zip, and the plain app installs only the plain zip.
+- **Changed** `prw-dev run dev-edition` now downloads and installs the newest release's dev DMG instead of building from source.
+
 ## 2026-12
 
 - [v1.406.0](changelog/v1.406.0.md) · 2026-12-07 · Retried pushes keep replies, and resumed sessions check their worktree; Each `prw` command has its own line in the guard list; Antigravity sessions start in auto mode and handle guard tools; Provider sign-ins move to AI provider and Keys becomes Shortcuts; Review lock posted before the session starts; Ids that cross adapters are newtypes; Per-provider model and effort defaults for every session kind; Developer edition docks devboard panes and dev chat; Fixed text wrapping and decision rows in the ticket Detail view

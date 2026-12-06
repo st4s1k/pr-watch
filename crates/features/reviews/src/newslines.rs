@@ -37,7 +37,10 @@ impl NewsLines<'_> {
         let all: Vec<String> = words.chain(threads).collect();
         let mut out = format!(
             "since: {} reviewed at {}\n",
-            &told.since.head[..told.since.head.len().min(7)],
+            told.since
+                .head
+                .as_ref()
+                .map_or("", |head| &head.as_str()[..head.as_str().len().min(7)]),
             told.since.at
         );
         for line in all.iter().take(MOST) {

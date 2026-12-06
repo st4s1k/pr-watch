@@ -286,7 +286,7 @@ fn resume_after_stop_on_moved_head_starts_a_fresh_pass() {
     setup_stopped(&mut w);
     w.picture(&Picture {
         key: KEY.into(),
-        head: "def456".into(),
+        head: "def4560".parse().ok(),
         ..Picture::default()
     });
     w.sessions
@@ -314,7 +314,7 @@ fn resume_after_stop_asks_when_claimed_and_goes_on_with_force() {
             KEY,
             &serde_json::to_string(&crate::claim::Claim::new(
                 "orders-301-other",
-                "abc123",
+                "abc1230",
                 "ben",
                 NOW,
             ))
@@ -357,7 +357,7 @@ fn resume_when_no_worker_is_free_resumes_the_same_conversation_once_a_worker_fre
     .unwrap();
     w.picture(&Picture {
         key: "orders#302".into(),
-        head: "bbb222".into(),
+        head: "bbb2220".parse().ok(),
         ..Picture::default()
     });
     for (event, by) in [("seen_draft", "check"), ("new_head", "app")] {
@@ -438,7 +438,7 @@ fn resume_when_queued_and_head_moves_starts_a_fresh_pass() {
     .unwrap();
     w.picture(&Picture {
         key: "orders#302".into(),
-        head: "bbb222".into(),
+        head: "bbb2220".parse().ok(),
         ..Picture::default()
     });
     for (event, by) in [("seen_draft", "check"), ("new_head", "app")] {
@@ -488,7 +488,7 @@ fn resume_when_queued_and_head_moves_starts_a_fresh_pass() {
         .unwrap();
     w.picture(&Picture {
         key: KEY.into(),
-        head: "def456".into(),
+        head: "def4560".parse().ok(),
         ..Picture::default()
     });
 
@@ -544,7 +544,7 @@ fn resume_after_stop_asks_only_for_active_teammate_github_lock() {
     setup_stopped(&mut w);
     w.picture(&Picture {
         key: KEY.into(),
-        head: "abc123".into(),
+        head: "abc1230".parse().ok(),
         reviews: vec![
             prw_pr::picture::Review {
                 by: "alice".into(),
@@ -587,7 +587,7 @@ fn resume_after_stop_asks_only_for_active_teammate_github_lock() {
     setup_stopped(&mut w);
     w.picture(&Picture {
         key: KEY.into(),
-        head: "abc123".into(),
+        head: "abc1230".parse().ok(),
         reviews: vec![prw_pr::picture::Review {
             by: "alice".into(),
             state: "CHANGES_REQUESTED".into(),

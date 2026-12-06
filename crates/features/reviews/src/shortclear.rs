@@ -31,7 +31,7 @@ impl Stale<'_> {
         let Err(refused) = writes.delete_comment(repo, id).landed() else {
             return true;
         };
-        let line = (kind.out_of_date)(&picture.head);
+        let line = (kind.out_of_date)(picture.head_str());
         let edited = writes
             .edit_comment(repo, id, &format!("{OUT_OF_DATE}\n{line}"))
             .landed();

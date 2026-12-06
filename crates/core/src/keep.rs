@@ -1,6 +1,7 @@
 use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
 
 use crate::clock;
+use crate::commitsha::CommitSha;
 use crate::keepreply::POSTED;
 pub use crate::keepreply::{Replies, Reply, Standing};
 use crate::store::broken;
@@ -14,8 +15,8 @@ pub enum Done {
 
 pub struct Staged {
     pub folder: String,
-    pub head: String,
-    pub read: String,
+    pub head: Option<CommitSha>,
+    pub read: Option<CommitSha>,
 }
 
 pub fn items_like(pr: &str) -> String {
@@ -258,29 +259,43 @@ impl<'a> Keep<'a> {
     }
 
     pub fn put_staged(&self, key: &str, staged: &Staged, now: i64) -> Result<(), Failure> {
-        let Staged { folder, head, read } = staged;
+        let head = staged.head.as_ref().map_or("", CommitSha::as_str);
+        let read = staged.read.as_ref().map_or("", CommitSha::as_str);
         let tx = self.write()?;
         tx.execute(
             "INSERT INTO staged (key, folder, head, read, at) VALUES (?1, ?2, ?3, ?4, ?5)
              ON CONFLICT (key) DO UPDATE SET folder = excluded.folder, head = excluded.head, read = excluded.read,
              at = excluded.at",
-            params![key, folder, head, read, now],
+            params![key, &staged.folder, head, read, now],
         )
         .map_err(broken)?;
         tx.commit().map_err(broken)
     }
 
     pub fn staged(&self, key: &str) -> Result<Option<Staged>, Failure> {
+        let parse = |text: String, col: usize| -> rusqlite::Result<Option<CommitSha>> {
+            if text.is_empty() {
+                Ok(None)
+            } else {
+                text.parse().map(Some).map_err(|why| {
+                    rusqlite::Error::FromSqlConversionFailure(
+                        col,
+                        rusqlite::types::Type::Text,
+                        Box::new(why),
+                    )
+                })
+            }
+        };
         self.conn
             .query_row(
                 "SELECT folder, head, read FROM staged WHERE key = ?1",
                 [key],
                 |row| {
-                    let head: String = row.get(1)?;
-                    let read: String = row.get(2)?;
+                    let head = parse(row.get(1)?, 1)?;
+                    let read = parse(row.get(2)?, 2)?;
                     Ok(Staged {
                         folder: row.get(0)?,
-                        read: if read.is_empty() { head.clone() } else { read },
+                        read: read.or_else(|| head.clone()),
                         head,
                     })
                 },

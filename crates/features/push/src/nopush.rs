@@ -31,7 +31,10 @@ impl PushedHead<'_> {
     pub fn holds(&self, ctx: &Ctx, folder: &Path) -> Result<bool, Failure> {
         let head = ctx.picture(self.key)?.head;
         let clean = self.git.clean(folder);
-        let at_head = self.git.head(folder).is_ok_and(|at| at.as_str() == head);
+        let at_head = self
+            .git
+            .head(folder)
+            .is_ok_and(|at| head.as_ref() == Some(&at));
         Ok(folder.join(".git").exists() && clean && at_head)
     }
 }

@@ -207,7 +207,7 @@ impl<'a> SessionWords<'a> {
             }
             let approved = ctx
                 .picture(&key)
-                .is_ok_and(|pic| pic.approved_by_me() && pic.head == facts.head.as_str());
+                .is_ok_and(|pic| pic.approved_by_me() && pic.head.as_ref() == Some(&facts.head));
             if approved && !level.comments_only() {
                 Claim::drop_approval(ctx.conn, &key, Some(facts.head.as_str()))?;
             }

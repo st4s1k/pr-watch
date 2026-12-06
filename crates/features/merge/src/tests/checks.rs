@@ -18,7 +18,7 @@ const NOW: i64 = 20_000 * 86_400;
 
 fn red(url: &str) -> Picture {
     Picture {
-        head: "h167".into(),
+        head: "a000167".parse().ok(),
         base: "main".into(),
         checks: Required {
             failing: 1,

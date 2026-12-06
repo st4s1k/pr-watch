@@ -96,7 +96,7 @@ impl<'a> Pictures<'a> {
         let pr = PullRequest::load(ctx, key)?;
         let state = pr.state();
         answer.state = pr.id().into();
-        crate::moves::Moves::of(key).settle_by_head(ctx, &picture.head)?;
+        crate::moves::Moves::of(key).settle_by_head(ctx, picture.head_str())?;
         let mut derived = ctx.picture(key)?;
         if !seen_before && state == Pr::WaitsForGitHub {
             derived.reviewed_now = Some(true);

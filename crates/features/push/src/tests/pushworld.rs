@@ -25,7 +25,7 @@ pub(crate) const NOW: i64 = 1_000_000;
 
 pub(crate) fn picture(head: &str) -> Picture {
     Picture {
-        head: head.into(),
+        head: head.parse().ok(),
         branch: BRANCH.into(),
         base: "main".into(),
         main: "main".into(),
@@ -148,8 +148,8 @@ impl World {
     pub fn staged(&self, key: &str, head: &str, read: &str) {
         let staged = keep::Staged {
             folder: self.worktree().to_string_lossy().into_owned(),
-            head: head.into(),
-            read: read.into(),
+            head: head.parse().ok(),
+            read: read.parse().ok(),
         };
         keep::Keep::on(&self.conn)
             .put_staged(key, &staged, NOW)
@@ -158,7 +158,12 @@ impl World {
 
     pub fn staged_heads(&self, key: &str) -> Option<(String, String)> {
         let row = keep::Keep::on(&self.conn).staged(key).unwrap();
-        row.map(|staged| (staged.head, staged.read))
+        row.map(|staged| {
+            (
+                staged.head.map(|sha| sha.to_string()).unwrap_or_default(),
+                staged.read.map(|sha| sha.to_string()).unwrap_or_default(),
+            )
+        })
     }
 
     pub fn reply(&self, key: &str, thread: &str, text: &str) {

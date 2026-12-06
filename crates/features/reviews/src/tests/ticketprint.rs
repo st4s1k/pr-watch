@@ -33,7 +33,7 @@ fn reviewed(name: &str, board: Option<&MockTicketBoard>) -> World {
     let mut world = World::new(name);
     world.picture(&Picture {
         key: KEY.into(),
-        head: "abc123".into(),
+        head: "abc1230".parse().ok(),
         ticket: Some("ORD-5".parse().unwrap()),
         ..Picture::default()
     });
@@ -42,7 +42,7 @@ fn reviewed(name: &str, board: Option<&MockTicketBoard>) -> World {
             .take(ctx, KEY, "ORD-5")
             .unwrap();
         keep::Keep::on(ctx.conn)
-            .note_put(PRIVATE, KEY, "abc123")
+            .note_put(PRIVATE, KEY, "abc1230")
             .unwrap();
     });
     world

@@ -1,7 +1,6 @@
 use prw_core::branches::Branches;
 use prw_core::check::Round;
 use prw_core::cli::provider::Provider;
-use prw_core::commitsha::CommitSha;
 use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::notifier::Notifier;
@@ -115,10 +114,10 @@ impl<'a> Checks<'a> {
             }) else {
                 continue;
             };
-            let Ok(head) = picture.head.parse::<CommitSha>() else {
+            let Some(head) = &picture.head else {
                 continue;
             };
-            let runs = match self.reads.failed_runs(&repo, &head) {
+            let runs = match self.reads.failed_runs(&repo, head) {
                 Ok(runs) => runs,
                 Err(why) => {
                     log::action(&format!("{key}: its failed runs were not listed: {why}"));
@@ -147,13 +146,13 @@ impl<'a> Checks<'a> {
                 let tried = Rerun {
                     at: clock::stamp(ctx.now),
                     by: "app".into(),
-                    head: picture.head.clone(),
+                    head: picture.head_str().to_string(),
                     ok: why.is_empty(),
                     why,
                 };
                 tried.put(ctx.conn, &key, &row.name)?;
             }
-            keep::Keep::on(ctx.conn).note_put(RERUN, &key, &picture.head)?;
+            keep::Keep::on(ctx.conn).note_put(RERUN, &key, picture.head_str())?;
         }
         Ok(())
     }
@@ -214,7 +213,7 @@ impl<'a> Checks<'a> {
                 let tried = Rerun {
                     at: clock::stamp(ctx.now),
                     by: "you".into(),
-                    head: picture.head.clone(),
+                    head: picture.head_str().to_string(),
                     ok: true,
                     why: String::new(),
                 };

@@ -30,7 +30,7 @@ impl FirstLook {
         let speakers: HashSet<&str> = picture.said.iter().map(|said| said.by.as_str()).collect();
         format!(
             "{}|{}|{}",
-            picture.head,
+            picture.head_str(),
             speakers.len(),
             picture.reviews.len()
         )

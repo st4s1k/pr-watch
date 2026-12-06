@@ -36,6 +36,9 @@ pub mod minestate;
 pub mod minesteps;
 mod minetell;
 mod minewait;
+#[cfg(test)]
+#[path = "tests/onecard.rs"]
+mod onecard;
 pub mod panel;
 mod panelbar;
 mod picture;

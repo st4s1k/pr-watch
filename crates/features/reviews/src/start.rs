@@ -351,8 +351,8 @@ impl<'a> Start<'a> {
         let decided = Decided::at(ctx.conn, key);
         let since = PrivateReview::since(picture, decided.as_deref());
         Ok(Seen::Mine {
-            text_only: TextPass::text_only(ctx.conn, key, &picture.head, other),
-            recheck: PrivateReview::rechecks(since, &picture.head, decided.is_some()),
+            text_only: TextPass::text_only(ctx.conn, key, picture.head_str(), other),
+            recheck: PrivateReview::rechecks(since, picture.head_str(), decided.is_some()),
         })
     }
 
@@ -474,7 +474,9 @@ impl<'a> Start<'a> {
             return Ok(PreLock::None);
         };
         let repo = pr_key.repo();
-        let Some(repo_cfg) = Settings::of(self.state_dir).repo_with_login(repo, self.account)
+        let Some(repo_cfg) = pr_key
+            .repo_name()
+            .and_then(|name| Settings::of(self.state_dir).repo_with_login(&name, self.account))
         else {
             return Ok(PreLock::None);
         };
@@ -535,7 +537,7 @@ impl<'a> Start<'a> {
         let picture = input.picture;
         if input.resuming {
             return Ok(if let Some(info) = input.pass_info {
-                let locked = Self::locked_head(info, &picture.head);
+                let locked = Self::locked_head(info, picture.head_str());
                 format!(
                     "{}\nPR Watch already claimed and locked this PR (step 1 is done). Start at step 2 with `prw review heartbeat {} {} --step 2` and finish with `prw review end-pass {} {} --head {locked}`.\n{info}",
                     prw_sessions::record::GO_ON,
@@ -562,7 +564,7 @@ impl<'a> Start<'a> {
         Ok(Self::first_words(
             pr_key,
             input.gh_repo,
-            &picture.head,
+            picture.head_str(),
             input.by_hand,
             &news,
             input.pass_info,
@@ -703,7 +705,7 @@ impl<'a> Start<'a> {
             let resuming = !entry.resume_head.is_empty()
                 && ctx
                     .picture(&key)
-                    .is_ok_and(|picture| picture.head == entry.resume_head);
+                    .is_ok_and(|picture| picture.head_str() == entry.resume_head);
             let started = if resuming {
                 self.begin_resuming(ctx, &key)
             } else {

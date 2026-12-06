@@ -95,8 +95,8 @@ fn a_not_changed_reply_with_a_fix_staged_still_says_it_waits_for_the_push() {
     let mut world = commented_world("staged");
     let staged = keep::Staged {
         folder: world.folder.display().to_string(),
-        head: "head".into(),
-        read: "head".into(),
+        head: "aaaa111".parse().ok(),
+        read: "aaaa111".parse().ok(),
     };
     keep::Keep::on(&world.conn)
         .put_staged(KEY, &staged, NOW)

@@ -115,7 +115,7 @@ impl<'a> Rebases<'a> {
             .clone_fetch(&repo, &[base])
             .map_err(usage)?;
         let upstream = format!("refs/remotes/origin/{base}");
-        Start::keep_now(ctx, self.git, &folder, key, &picture.head, &upstream)?;
+        Start::keep_now(ctx, self.git, &folder, key, picture.head_str(), &upstream)?;
         let tried = Attempt::start(self.git, &folder, &upstream, target.since.as_deref())
             .map_err(|why| usage(why.to_string()))?;
         match tried {

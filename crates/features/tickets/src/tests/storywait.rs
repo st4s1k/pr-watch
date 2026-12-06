@@ -79,7 +79,7 @@ fn wait_of_reads_main_runs_through_prreads_and_reports_missing_gh_as_unread() {
         merged: true,
         closed: true,
         merged_at: "2026-11-16T14:00:00Z".into(),
-        merge_commit: "cf2f95c0123456".into(),
+        merge_commit: "cf2f95c0123456".parse().ok(),
         ..Picture::default()
     };
     keep::Keep::on(&conn)

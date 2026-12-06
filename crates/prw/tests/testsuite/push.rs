@@ -1672,7 +1672,7 @@ mod push_moved_mergeable {
         let s = Sandbox::new(PRW);
         let mut conn = store::open(&s.state().join("pr-watch.db")).unwrap();
         let before = Picture {
-            head: "old".into(),
+            head: "aaaa111".parse().ok(),
             main_diff: prw_pr::picture::MainDiff {
                 conflicts: true,
                 ..Default::default()
@@ -1699,10 +1699,11 @@ mod push_moved_mergeable {
                 rebase: false,
             },
         };
-        Picture::moved(&mut ctx, KEY, "new", level).unwrap();
+        let new_head = "bbbb222".parse().unwrap();
+        Picture::moved(&mut ctx, KEY, &new_head, level).unwrap();
         let kept = keep::Keep::on(&conn).picture(PR, KEY).unwrap().unwrap();
         let after: Picture = serde_json::from_str(&kept).unwrap();
-        assert_eq!(after.head, "new");
+        assert_eq!(after.head, Some(new_head));
         Standing(&after).lines()
     }
 

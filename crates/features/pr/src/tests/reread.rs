@@ -56,7 +56,7 @@ fn read_with(
     let mut picture = Picture {
         key: KEY.into(),
         mine: true,
-        head: HEAD.into(),
+        head: HEAD.parse().ok(),
         ..Picture::default()
     };
     scene(&mut picture);
@@ -92,7 +92,7 @@ fn findings(picture: &mut Picture) {
 fn nothing_open(picture: &mut Picture) {
     picture.reviews.push(crate::picture::Review {
         mine: true,
-        head: HEAD.into(),
+        head: HEAD.parse().ok(),
         ..crate::picture::Review::default()
     });
 }

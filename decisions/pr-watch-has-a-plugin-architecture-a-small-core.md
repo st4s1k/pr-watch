@@ -32,3 +32,7 @@ add-ons: a plugin may offer its own hook points. An add-on is a flat plugin with
 off, two levels at most. The plugin reviews splits into reviews, reviewlock and reviewcard, and sessions becomes its
 own plugin. Then (2026-10-29): the maintainer's word came. The backend moves to Rust, one piece at a time ("PR Watch
 moves to Rust one piece at a time"). Windows and Linux too, the window in Tauri. The page in htmx, not Preact TSX.
+
+Then (2026-12-06, topic provider-ports-shape). The core gets smaller. Its concrete GitHub, git, Jira, Claude, agy and
+host code moves to one leaf crate, `prw-adapters`, and `prw-core` splits by how often its parts change. See "PR Watch
+moves to a pure core one flow at a time, the ticket flow first, behind three ports shaped by its needs".

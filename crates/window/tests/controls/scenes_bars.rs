@@ -46,7 +46,7 @@ impl BarScenes {
     pub fn all() -> Vec<Scene> {
         vec![
             Scene::of("Top bar › Check now", Pane::List, Worlds::prs).sends("POST /api/action run"),
-            Scene::of("Top bar › Settings", Pane::List, Worlds::prs).shows("Credentials"),
+            Scene::of("Top bar › Settings", Pane::List, Worlds::prs).shows("AI provider"),
             Scene::of("Top bar › Update now", Pane::List, Worlds::update_button)
                 .after(&[Target::label("Update")])
                 .sends("POST /api/update"),
@@ -94,7 +94,7 @@ impl BarScenes {
             Scene::of("Top bar › Open Settings", Pane::List, || {
                 Self::over(|answer| Self::banner(answer, BannerButton::Settings))
             })
-            .shows("Credentials"),
+            .shows("AI provider"),
             Scene::of("Top bar › OK, provider note", Pane::List, || {
                 Self::over(Self::provider_note)
             })

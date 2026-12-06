@@ -27,7 +27,6 @@ pub enum Section {
     #[default]
     Github,
     Jira,
-    Credentials,
     Keys,
     General,
     Checking,
@@ -44,7 +43,7 @@ pub enum Section {
 }
 
 impl Section {
-    pub const ALL: [Section; 16] = [
+    pub const ALL: [Section; 15] = [
         Section::General,
         Section::Github,
         Section::Checking,
@@ -58,7 +57,6 @@ impl Section {
         Section::Claude,
         Section::Phone,
         Section::Advanced,
-        Section::Credentials,
         Section::Keys,
         Section::Appearance,
     ];
@@ -67,7 +65,6 @@ impl Section {
         match self {
             Section::Github => "GitHub",
             Section::Jira => "Jira",
-            Section::Credentials => "Credentials",
             Section::Keys => "Keys",
             Section::General => "General",
             Section::Checking => "Checking",
@@ -97,16 +94,19 @@ impl Section {
             Section::ReposRules => Some("repos"),
             Section::Claude => Some("claude"),
             Section::Phone => Some("phone"),
-            Section::Github
-            | Section::Jira
-            | Section::Credentials
-            | Section::Keys
-            | Section::Appearance => None,
+            Section::Github | Section::Jira | Section::Keys | Section::Appearance => None,
         }
     }
 
     fn needs_accounts(self) -> bool {
-        matches!(self, Section::Github | Section::Jira | Section::Credentials)
+        matches!(self, Section::Github | Section::Jira | Section::Claude)
+    }
+
+    pub fn search_words(self) -> &'static str {
+        match self {
+            Section::Claude => "claude antigravity sign in",
+            _ => "",
+        }
     }
 
     pub fn about(self) -> &'static str {
@@ -115,7 +115,6 @@ impl Section {
                 "Your GitHub host and login, and whether PR Watch can read each repo."
             }
             Section::Jira => "Your Jira site, API token, and team for My tickets.",
-            Section::Credentials => "The logins PR Watch uses beside GitHub and Jira.",
             Section::Keys => "Every action of the window and its key.",
             Section::Appearance => "Dark, light or the system's look, and the theme of each.",
             Section::General => {
@@ -748,7 +747,6 @@ impl Settings<'_> {
                         settings: self.state,
                     }
                     .ui(ui, asks),
-                    Section::Credentials => self.credentials(ui),
                     Section::Keys => KeysSection {
                         settings: self.state,
                     }
@@ -963,63 +961,6 @@ impl Settings<'_> {
         ui.add_space(theme::ROW_GAP);
         ui.label(RichText::new(help).color(t.muted));
         ask
-    }
-
-    fn credentials(&self, ui: &mut Ui) {
-        let t = theme::tokens(ui.ctx());
-        let Some(accounts) = &self.state.accounts else {
-            return;
-        };
-        let claude = &accounts.credentials.claude;
-        ui.horizontal_wrapped(|ui| {
-            let colour = if claude.signed_in { t.green } else { t.red };
-            controls::dot(ui, colour, true);
-            ui.label(
-                RichText::new("Claude Code")
-                    .font(theme::semibold(theme::BODY))
-                    .color(t.text),
-            );
-            if claude.signed_in {
-                ui.label(RichText::new("Signed in").color(t.text));
-            } else {
-                let why = if claude.why.is_empty() {
-                    "claude is not logged in"
-                } else {
-                    claude.why.as_str()
-                };
-                ui.label(RichText::new(why).color(t.red));
-            }
-        });
-        if !claude.signed_in {
-            ui.add_space(theme::ROW_GAP);
-            ui.label(RichText::new(prw_core::cli::Cli::Claude.sign_in_hint()).color(t.muted));
-        }
-        if let Some(agy) = &accounts.credentials.agy {
-            ui.add_space(theme::ROW_GAP);
-            ui.horizontal_wrapped(|ui| {
-                let colour = if agy.signed_in { t.green } else { t.red };
-                controls::dot(ui, colour, true);
-                ui.label(
-                    RichText::new("Antigravity")
-                        .font(theme::semibold(theme::BODY))
-                        .color(t.text),
-                );
-                if agy.signed_in {
-                    ui.label(RichText::new("Signed in").color(t.text));
-                } else {
-                    let why = if agy.why.is_empty() {
-                        "agy is not signed in"
-                    } else {
-                        agy.why.as_str()
-                    };
-                    ui.label(RichText::new(why).color(t.red));
-                }
-            });
-            if !agy.signed_in {
-                ui.add_space(theme::ROW_GAP);
-                ui.label(RichText::new(prw_core::cli::Cli::Agy.sign_in_hint()).color(t.muted));
-            }
-        }
     }
 
     pub(crate) fn busy(ui: &mut Ui, words: &str) {

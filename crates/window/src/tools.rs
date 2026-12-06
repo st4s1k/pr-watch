@@ -60,7 +60,6 @@ impl Tools {
             Section::ReposRules => self.repos.ensure(prw),
             Section::Github
             | Section::Jira
-            | Section::Credentials
             | Section::Keys
             | Section::General
             | Section::Checking

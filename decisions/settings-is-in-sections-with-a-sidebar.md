@@ -86,4 +86,4 @@ with its Gap and Outside the hours. Why, the maintainer at 12:49: "if a checkbox
 underneath, if checkbox is off, content is grayed out, for example for read my plan's usage"; his quiz pick at 13:00:
 "B, hint stays bright (Recommended)". Was: only the controls were dimmed, by the browser. The figures, the names,
 "From" and "to" stayed bright. Resume's Gap and Outside the hours were never gated. Then (2026-11-22): the window adds
-Credentials, the logins beside GitHub and Jira, which today is Claude Code's.
+Credentials, the logins beside GitHub and Jira, which today is Claude Code's. Then (2026-12-02): Credentials goes and its provider sign-ins sit at the top of AI provider. Keys is called Shortcuts. Why, the maintainer, 2026-12-02, "some good point" and "yes on all", after Gemini said Credentials is a leftover of the API-token days and Keys reads like API keys.

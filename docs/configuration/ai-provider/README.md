@@ -6,6 +6,8 @@ instructions for PR Watch's sessions on your tickets. PR Watch's own sessions ne
 
 Open it with ⚙, or the link `#settings/ai-provider`.
 
+The top of the section shows the sign-in state for **Claude Code** and, when `agy` is installed, **Antigravity**. Each row shows a green dot and **Signed in**, or a red dot with the reason and how to sign in.
+
 ### Sessions run on
 
 Picks the default CLI for new sessions (**Claude Code** or **Antigravity**). When only one provider is signed in,

@@ -15,7 +15,7 @@
     "tokenSaved": false,
     "signedIn": false
   },
-  "credentials": {
+  "provider": {
     "claude": {
       "signedIn": true,
       "why": ""

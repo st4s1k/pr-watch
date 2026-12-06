@@ -289,9 +289,9 @@ mod walk {
     #[test]
     fn a_press_whose_label_already_shows_fails() {
         let why = Stage::run(
-            &Scene::of("Settings › Checking", Pane::Settings, Worlds::prs).shows("Credentials"),
+            &Scene::of("Settings › Checking", Pane::Settings, Worlds::prs).shows("AI provider"),
         )
-        .expect_err("Credentials shows before the press");
+        .expect_err("AI provider shows before the press");
         assert!(why.contains("already shows before the press"), "{why}");
     }
 

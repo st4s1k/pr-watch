@@ -85,7 +85,7 @@ impl SettingsScenes {
                 Target::label("AI provider"),
                 Target::role(Role::ComboBox, "Sessions run on"),
             ])
-            .pressing(Target::label("Antigravity"))
+            .pressing(Target::last("Antigravity"))
             .sends("POST /api/settings/set sessions.cli"),
             Scene::of(
                 "Settings › When usage runs out, go on with the other provider",

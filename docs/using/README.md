@@ -304,7 +304,7 @@ for a second one without the app's menu-bar icon, login item and Quit. The dashb
   A repo you watch already is greyed. Cancel, Escape or a click outside closes it. The Repos list shows the repos you
   watch, a repo you add at once. Its dot is green when it reads well, amber before its first read and red when the read
   failed (hover says why).
-- The gear in the top bar opens **Settings**, with **GitHub**, **Jira**, **Credentials** and **Keys** on the left. A field saves when you press Enter or leave it. Tickets stay hidden until Jira is signed in.
+- The gear in the top bar opens **Settings**, with **GitHub**, **Jira**, **AI provider** and **Keys** on the left. A field saves when you press Enter or leave it. Tickets stay hidden until Jira is signed in.
 - **Settings › Keys** lists every action with its key. Click a key to record a new one. Press it with Cmd, Ctrl or Alt held,
   or press Escape to stop. A key another action holds asks before it moves. **Reset** puts a default back, and **Reset all to
   default** puts them all back. `prw` keeps the changed keys, so they come back after a restart.

@@ -37,7 +37,7 @@ fn a_failed_sync_opens_one_error_and_the_next_good_sync_closes_it() {
     good.expect_fetch_ref().times(1).returning(|_, _| Ok(()));
     good.expect_remote_url().returning(|_| None);
     good.expect_resolve()
-        .returning(|_, _| Some("11111112222222".into()));
+        .returning(|_, _| "11111112222222".parse().ok());
 
     let ok = RefCommits::of(&world.state_dir, Some(&good)).sync();
     assert!(ok[0]["error"].is_null());
@@ -58,7 +58,7 @@ fn the_read_commit_is_the_recorded_one_while_the_folder_has_it() {
     let mut git = MockGit::new();
     git.expect_prefix().returning(|_| Ok(String::new()));
     git.expect_has_commit()
-        .returning(|_, sha| sha == "aaaaaaa1111111");
+        .returning(|_, sha| sha.as_str() == "aaaaaaa1111111");
 
     let (record, sha) = RefCommits::of(&world.state_dir, Some(&git))
         .commit_read(&folder, "platform")
@@ -82,7 +82,7 @@ fn a_recorded_commit_that_is_gone_reads_the_tip_of_the_default_branch() {
     git.expect_default_branch().returning(|_| "main".into());
     git.expect_resolve().returning(|_, name| match name {
         "refs/remotes/origin/main" | "refs/remotes/origin/main^{commit}" => {
-            Some("newtip1234567".into())
+            "newtip1234567".parse().ok()
         }
         _ => None,
     });
@@ -187,7 +187,7 @@ fn fetch_now_says_how_many_it_fetched_or_each_failure() {
     good.expect_fetch_ref().times(1).returning(|_, _| Ok(()));
     good.expect_remote_url().returning(|_| None);
     good.expect_resolve()
-        .returning(|_, _| Some("11111112222222".into()));
+        .returning(|_, _| "11111112222222".parse().ok());
 
     let ok = RefCommits::of(&world.state_dir, Some(&good)).fetch_now();
     assert_eq!(ok["ok"], json!(true));

@@ -106,7 +106,9 @@ impl Under {
             let seen = format!(
                 "{} {}",
                 picture.head,
-                git.resolve(folder, &main).unwrap_or_default()
+                git.resolve(folder, &main)
+                    .map(|sha| sha.to_string())
+                    .unwrap_or_default()
             );
             let keep = keep::Keep::on(ctx.conn);
             if keep.note_get(NONE, key).ok().flatten().as_deref() == Some(seen.as_str()) {
@@ -202,7 +204,9 @@ impl Under {
     }
 
     pub fn shared(git: &dyn Git, folder: &Path, head: &str, merged: &str) -> Option<String> {
-        git.merge_base(folder, head, merged).ok()
+        git.merge_base(folder, head, merged)
+            .ok()
+            .map(|sha| sha.to_string())
     }
 }
 

@@ -3857,7 +3857,7 @@ mod adapter_id_types {
         fields: &'static [(&'static str, &'static str)],
     }
 
-    const RULES: [PortRule; 11] = [
+    const RULES: [PortRule; 12] = [
         PortRule {
             file: "crates/core/src/ticketboard.rs",
             fns: &[
@@ -3973,6 +3973,13 @@ mod adapter_id_types {
             params: &[],
             ret_fns: &[],
             fields: &[("Facts", "head")],
+        },
+        PortRule {
+            file: "crates/core/src/git.rs",
+            fns: &["has_commit", "push_leased", "reset_keep", "move_branch"],
+            params: &["sha", "read", "new", "old"],
+            ret_fns: &["head", "resolve", "merge_base", "remote_head", "short_sha"],
+            fields: &[],
         },
     ];
 

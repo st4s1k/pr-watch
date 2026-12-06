@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 
 use prw_core::git::{Files, Git};
 use prw_core::gitcli::GitCli;
+use prw_core::CommitSha;
 use serde_json::json;
 use testkit::Sandbox;
 
@@ -60,11 +61,11 @@ impl Repos {
         String::from_utf8_lossy(&out.stdout).trim().to_string()
     }
 
-    fn commit(&self, dir: &Path, file: &str, text: &str) -> String {
+    fn commit(&self, dir: &Path, file: &str, text: &str) -> CommitSha {
         std::fs::write(dir.join(file), text).expect("a file");
         self.run(dir, &["add", file]);
         self.run(dir, &["commit", "--quiet", "-m", text]);
-        self.run(dir, &["rev-parse", "HEAD"])
+        self.run(dir, &["rev-parse", "HEAD"]).parse().expect("sha")
     }
 }
 
@@ -165,8 +166,12 @@ fn a_span_with_a_merge_commit_has_a_merge() {
     repos.run(&work, &["checkout", "--quiet", "main"]);
     repos.commit(&work, "b.txt", "on main");
     repos.run(&work, &["merge", "--quiet", "--no-ff", "--no-edit", "side"]);
-    assert!(!git.has_merge(&work, &base, &side).expect("the side"));
-    assert!(git.has_merge(&work, &base, "HEAD").expect("the merged"));
+    assert!(!git
+        .has_merge(&work, base.as_str(), side.as_str())
+        .expect("the side"));
+    assert!(git
+        .has_merge(&work, base.as_str(), "HEAD")
+        .expect("the merged"));
 }
 
 #[test]
@@ -176,13 +181,22 @@ fn a_rebased_patch_pairs_with_its_old_self_in_the_range_diff() {
     let base = git.head(&work).expect("the base");
     repos.run(&work, &["checkout", "--quiet", "-b", "topic"]);
     let old = repos.commit(&work, "c.txt", "the patch");
-    repos.run(&work, &["checkout", "--quiet", "-b", "ahead", &base]);
+    repos.run(
+        &work,
+        &["checkout", "--quiet", "-b", "ahead", base.as_str()],
+    );
     let moved = repos.commit(&work, "b.txt", "two");
     repos.run(&work, &["checkout", "--quiet", "topic"]);
-    repos.run(&work, &["rebase", "--quiet", &moved]);
+    repos.run(&work, &["rebase", "--quiet", moved.as_str()]);
     let new = git.head(&work).expect("the rebased head");
     let said = git
-        .range_diff(&work, &base, &old, &moved, &new)
+        .range_diff(
+            &work,
+            base.as_str(),
+            old.as_str(),
+            moved.as_str(),
+            new.as_str(),
+        )
         .expect("a range diff");
     let pairs: Vec<&str> = said.lines().collect();
     assert_eq!(pairs.len(), 1, "{said}");
@@ -247,8 +261,16 @@ fn the_commits_between_two_heads_are_counted() {
     let base = git.head(&work).expect("the head");
     repos.commit(&work, "a.txt", "two");
     let head = repos.commit(&work, "a.txt", "three");
-    assert_eq!(git.count(&work, &base, &head).expect("a count"), 2);
-    assert_eq!(git.count(&work, &head, &base).expect("a count"), 0);
+    assert_eq!(
+        git.count(&work, base.as_str(), head.as_str())
+            .expect("a count"),
+        2
+    );
+    assert_eq!(
+        git.count(&work, head.as_str(), base.as_str())
+            .expect("a count"),
+        0
+    );
 }
 
 #[test]
@@ -257,7 +279,9 @@ fn the_diff_between_two_heads_holds_only_the_new_commit() {
     let (git, work) = (&repos.git, repos.work());
     let old = git.head(&work).expect("the head");
     let new = repos.commit(&work, "a.txt", "later");
-    let diff = git.diff_range(&work, &old, &new).expect("a diff");
+    let diff = git
+        .diff_range(&work, old.as_str(), new.as_str())
+        .expect("a diff");
     assert!(diff.contains("+later"), "{diff}");
     assert!(!diff.contains("b.txt"), "{diff}");
 }
@@ -271,7 +295,7 @@ fn diff_working_shows_unstaged_and_staged_changes_against_a_commit() {
     std::fs::write(work.join("a.txt"), "unstaged").expect("a file");
     std::fs::write(work.join("b.txt"), "staged").expect("a file");
     repos.run(&work, &["add", "b.txt"]);
-    let diff = git.diff_working(&work, &base).expect("a diff");
+    let diff = git.diff_working(&work, base.as_str()).expect("a diff");
     assert!(diff.contains("+unstaged"), "{diff}");
     assert!(diff.contains("+staged"), "{diff}");
     assert!(!diff.contains("+committed"), "{diff}");
@@ -283,12 +307,15 @@ fn a_file_is_shown_at_a_commit_and_a_missing_one_is_an_error() {
     let (git, work) = (&repos.git, repos.work());
     let old = git.head(&work).expect("the head");
     repos.commit(&work, "a.txt", "one\nmore\n");
-    assert_eq!(git.show(&work, &old, "a.txt").expect("the file"), "one");
+    assert_eq!(
+        git.show(&work, old.as_str(), "a.txt").expect("the file"),
+        "one"
+    );
     assert_eq!(
         git.show(&work, "HEAD", "a.txt").expect("the file"),
         "one\nmore\n"
     );
-    assert!(git.show(&work, &old, "nothing.txt").is_err());
+    assert!(git.show(&work, old.as_str(), "nothing.txt").is_err());
 }
 
 #[test]
@@ -406,10 +433,12 @@ fn the_titles_of_a_range_are_listed_newest_first_up_to_the_most() {
     let base = git.head(&work).expect("the base");
     repos.commit(&work, "a.txt", "two");
     let head = repos.commit(&work, "a.txt", "three");
-    let listed = git.titles(&work, &base, &head, 1).expect("the titles");
+    let listed = git
+        .titles(&work, base.as_str(), head.as_str(), 1)
+        .expect("the titles");
     assert_eq!(listed.len(), 1);
     assert_eq!(listed[0].1, "three");
-    assert!(head.starts_with(&listed[0].0), "{listed:?}");
+    assert!(head.as_str().starts_with(&listed[0].0), "{listed:?}");
 }
 
 #[test]
@@ -420,11 +449,11 @@ fn a_fast_forward_moves_the_head_and_a_diverged_one_is_refused() {
     repos.run(&work, &["checkout", "--quiet", "-b", "ahead"]);
     let ahead = repos.commit(&work, "a.txt", "two");
     repos.run(&work, &["checkout", "--quiet", "main"]);
-    git.merge_ff(&work, &ahead).expect("a fast-forward");
+    git.merge_ff(&work, ahead.as_str()).expect("a fast-forward");
     assert_eq!(git.head(&work).expect("the head"), ahead);
-    repos.run(&work, &["reset", "--quiet", "--hard", &base]);
+    repos.run(&work, &["reset", "--quiet", "--hard", base.as_str()]);
     repos.commit(&work, "b.txt", "mine");
-    assert!(git.merge_ff(&work, &ahead).is_err());
+    assert!(git.merge_ff(&work, ahead.as_str()).is_err());
 }
 
 #[test]
@@ -551,17 +580,21 @@ fn a_trial_merge_names_its_tree_and_only_the_files_in_conflict() {
     let (git, work) = (&repos.git, repos.work());
     let base = git.head(&work).expect("the head");
     let main = repos.commit(&work, "a.txt", "main's line\n");
-    repos.run(&work, &["checkout", "--quiet", "-b", "pr", &base]);
+    repos.run(&work, &["checkout", "--quiet", "-b", "pr", base.as_str()]);
     repos.commit(&work, "b.txt", "two\n");
     let head = repos.commit(&work, "a.txt", "the PR's line\n");
-    let (tree, files) = git.merge_tree(&work, &main, &head).expect("a merge");
+    let (tree, files) = git
+        .merge_tree(&work, main.as_str(), head.as_str())
+        .expect("a merge");
     assert_eq!(files, vec!["a.txt".to_string()]);
     let merged = git.show(&work, &tree, "a.txt").expect("the merged file");
     assert!(
         merged.contains("<<<<<<<") && merged.contains(">>>>>>>"),
         "{merged}"
     );
-    let (_, none) = git.merge_tree(&work, &base, &main).expect("a clean merge");
+    let (_, none) = git
+        .merge_tree(&work, base.as_str(), main.as_str())
+        .expect("a clean merge");
     assert!(none.is_empty(), "{none:?}");
 }
 
@@ -572,11 +605,15 @@ fn the_diff_of_one_path_between_two_commits_holds_only_that_path() {
     let old = git.head(&work).expect("the head");
     repos.commit(&work, "a.txt", "two\n");
     let new = repos.commit(&work, "b.txt", "two\n");
-    let diff = git.path_diff(&work, &old, &new, "a.txt").expect("a diff");
+    let diff = git
+        .path_diff(&work, old.as_str(), new.as_str(), "a.txt")
+        .expect("a diff");
     assert!(diff.contains("+two") && diff.contains("a.txt"), "{diff}");
     assert!(!diff.contains("b.txt"), "{diff}");
     assert!(diff.ends_with('\n'), "{diff:?}");
-    assert!(git.path_diff(&work, &old, "nothing", "a.txt").is_err());
+    assert!(git
+        .path_diff(&work, old.as_str(), "nothing", "a.txt")
+        .is_err());
 }
 
 #[test]
@@ -586,14 +623,14 @@ fn a_solved_rebase_continues_whatever_editor_the_shell_names() {
     let (git, work) = (&repos.git, repos.work());
     let base = git.head(&work).expect("the head");
     let main = repos.commit(&work, "a.txt", "main's line\n");
-    repos.run(&work, &["checkout", "--quiet", "-b", "pr", &base]);
+    repos.run(&work, &["checkout", "--quiet", "-b", "pr", base.as_str()]);
     repos.commit(&work, "a.txt", "the PR's line\n");
-    assert!(git.rebase_onto(&work, &main, None).is_err());
+    assert!(git.rebase_onto(&work, main.as_str(), None).is_err());
     std::fs::write(work.join("a.txt"), "both\n").expect("the solved file");
     repos.run(&work, &["add", "a.txt"]);
     git.rebase_continue(&work).expect("the rebase goes on");
     assert_eq!(repos.run(&work, &["show", "HEAD:a.txt"]), "both");
-    assert_eq!(repos.run(&work, &["rev-parse", "HEAD~1"]), main);
+    assert_eq!(repos.run(&work, &["rev-parse", "HEAD~1"]), main.as_str());
 }
 
 #[test]
@@ -603,7 +640,8 @@ fn changed_files_with_letters_outside_ascii_keep_their_names() {
     let old = git.head(&work).expect("the head");
     let new = repos.commit(&work, "caf\u{e9}.txt", "coffee\n");
     assert_eq!(
-        git.changed(&work, &old, &new).expect("changed"),
+        git.changed(&work, old.as_str(), new.as_str())
+            .expect("changed"),
         vec!["caf\u{e9}.txt".to_string()]
     );
 }
@@ -641,8 +679,8 @@ fn a_fetch_of_one_branch_moves_its_remote_ref_and_writes_no_fetch_head() {
     let _ = std::fs::remove_file(work.join(".git/FETCH_HEAD"));
     git.fetch_ref(&work, "main").expect("fetched");
     assert_eq!(
-        git.resolve(&work, "refs/remotes/origin/main").as_deref(),
-        Some(moved.as_str())
+        git.resolve(&work, "refs/remotes/origin/main").as_ref(),
+        Some(&moved)
     );
     assert!(!work.join(".git/FETCH_HEAD").exists());
 }
@@ -653,7 +691,7 @@ fn a_tree_is_listed_with_its_folders_marked() {
     let (git, work) = (&repos.git, repos.work());
     std::fs::create_dir_all(work.join("guides")).expect("guides");
     let head = repos.commit(&work, "guides/onboarding.md", "hi\n");
-    let top = git.ls_tree(&work, &head).expect("top");
+    let top = git.ls_tree(&work, head.as_str()).expect("top");
     assert_eq!(
         top,
         vec![
@@ -674,7 +712,7 @@ fn a_diff_of_paths_holds_only_those_paths() {
     repos.commit(&work, "a.txt", "changed a\n");
     let new = repos.commit(&work, "b.txt", "changed b\n");
     let diff = git
-        .diff_paths(&work, &old, &new, &["a.txt".into()])
+        .diff_paths(&work, old.as_str(), new.as_str(), &["a.txt".into()])
         .expect("diff");
     assert!(
         diff.contains("a.txt") && diff.contains("+changed a"),
@@ -689,7 +727,7 @@ fn a_grep_at_a_commit_says_matched_and_no_match_says_not() {
     let (git, work) = (&repos.git, repos.work());
     let head = repos.commit(&work, "a.txt", "needle here\n");
     let (hit, out) = git
-        .grep_at(&work, &["needle".into()], Some(head.clone()), &[])
+        .grep_at(&work, &["needle".into()], Some(head.to_string()), &[])
         .expect("grep");
     assert!(hit);
     assert!(
@@ -698,7 +736,7 @@ fn a_grep_at_a_commit_says_matched_and_no_match_says_not() {
     );
 
     let (miss, empty) = git
-        .grep_at(&work, &["absent".into()], Some(head), &[])
+        .grep_at(&work, &["absent".into()], Some(head.to_string()), &[])
         .expect("no match");
     assert!(!miss);
     assert!(empty.is_empty(), "{empty}");
@@ -833,14 +871,16 @@ fn short_sha_reset_hard_to_and_cherry_ahead_report_and_rewind() {
     let repos = Repos::new();
     let (git, work) = (&repos.git, repos.work());
     let base = git.head(&work).expect("base");
-    let short = git.short_sha(&work, &base).expect("short");
-    assert!(base.starts_with(&short) && short.len() < base.len());
+    let short = git.short_sha(&work, base.as_str()).expect("short");
+    assert!(
+        base.as_str().starts_with(short.as_str()) && short.as_str().len() < base.as_str().len()
+    );
     assert!(!git.cherry_ahead(&work, "origin/main").expect("same"));
 
     repos.commit(&work, "a.txt", "ahead");
     assert!(git.cherry_ahead(&work, "origin/main").expect("ahead"));
 
-    git.reset_hard_to(&work, &base).expect("reset");
+    git.reset_hard_to(&work, base.as_str()).expect("reset");
     assert_eq!(git.head(&work).expect("rewound"), base);
     assert!(!git.cherry_ahead(&work, "origin/main").expect("clean"));
 }

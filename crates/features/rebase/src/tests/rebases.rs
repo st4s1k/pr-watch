@@ -8,7 +8,7 @@ use super::*;
 #[test]
 fn a_stacked_pr_waits_for_its_base() {
     let mut world = World::behind("stacked");
-    let mut above = picture("stack");
+    let mut above = picture("dddd444");
     above.base = BRANCH.into();
     above.branch = "ORD-6-on-top".into();
     world.pr("orders#168", Pr::BehindMain, above);
@@ -26,7 +26,7 @@ fn a_stacked_pr_waits_for_its_base() {
 #[test]
 fn a_pr_whose_parent_squash_merged_moves_only_its_own_commits() {
     let mut world = World::new("squashed-run");
-    let mut conflicted = picture("old");
+    let mut conflicted = picture("0000111");
     conflicted.main_diff.conflicts = true;
     world.pr(KEY, Pr::BehindMain, conflicted);
     let place = world.worktree();
@@ -36,9 +36,12 @@ fn a_pr_whose_parent_squash_merged_moves_only_its_own_commits() {
         .git
         .expect_head()
         .times(1)
-        .returning(|_| Ok("old".into()));
-    mocks.git.expect_head().returning(|_| Ok("newhead".into()));
-    mocks.checked_out("old");
+        .returning(|_| Ok("0000111".parse().unwrap()));
+    mocks
+        .git
+        .expect_head()
+        .returning(|_| Ok("bbbb222".parse().unwrap()));
+    mocks.checked_out("0000111");
     mocks
         .reads
         .expect_commits()
@@ -52,11 +55,11 @@ fn a_pr_whose_parent_squash_merged_moves_only_its_own_commits() {
     mocks
         .git
         .expect_is_ancestor()
-        .returning(|_, old, new| old == "aaaa166" && new == "old");
+        .returning(|_, old, new| old == "aaaa166" && new == "0000111");
     mocks
         .git
         .expect_merge_base()
-        .returning(|_, _, _| Ok("aaaa166".into()));
+        .returning(|_, _, _| Ok("aaaa166".parse().unwrap()));
     mocks
         .git
         .expect_rebase_onto()

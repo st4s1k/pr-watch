@@ -217,7 +217,7 @@ impl Carry<'_> {
             old,
             new,
         } = *heads;
-        if !git.has_commit(folder, old) {
+        if !old.parse().is_ok_and(|sha| git.has_commit(folder, &sha)) {
             let _ = git.fetch(folder, &[old.to_string()]);
         }
         if git.is_ancestor(folder, old, new) {
@@ -238,11 +238,11 @@ impl Carry<'_> {
             key,
             base,
             old: Span {
-                base: &old_base,
+                base: old_base.as_str(),
                 head: old,
             },
             new: Span {
-                base: &new_base,
+                base: new_base.as_str(),
                 head: new,
             },
         };

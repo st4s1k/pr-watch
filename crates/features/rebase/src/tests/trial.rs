@@ -12,7 +12,7 @@ fn card() -> Picture {
     Picture {
         key: KEY.into(),
         mine: true,
-        ..picture("old")
+        ..picture("0000111")
     }
 }
 
@@ -74,13 +74,13 @@ fn a_pr_behind_main_gets_the_base_head_how_far_and_the_fork() {
     git.expect_merges().returning(|_, _, _| Ok(true));
     git.expect_resolve()
         .withf(|_, name| name == UPSTREAM)
-        .returning(|_, _| Some("1234567890ab".into()));
+        .returning(|_, _| "1234567890ab".parse().ok());
     git.expect_count()
-        .withf(|_, from, to| from == "old" && to == UPSTREAM)
+        .withf(|_, from, to| from == "0000111" && to == UPSTREAM)
         .returning(|_, _, _| Ok(3));
     git.expect_merge_base()
-        .withf(|_, one, two| one == UPSTREAM && two == "old")
-        .returning(|_, _, _| Ok("abcdef012345".into()));
+        .withf(|_, one, two| one == UPSTREAM && two == "0000111")
+        .returning(|_, _, _| Ok("abcdef012345".parse().unwrap()));
     git.expect_rebasing_from().returning(|_| None);
     let mut seen = card();
     filled(&world, &git, &mut seen);
@@ -112,7 +112,7 @@ fn a_head_not_fetched_is_named() {
 fn a_stopped_rebase_keeps_the_pr_in_conflicts_with_main_when_main_moves() {
     let world = world("stopped");
     let mut seen = card();
-    filled(&world, &stopped("old"), &mut seen);
+    filled(&world, &stopped("0000111"), &mut seen);
     assert!(seen.main_diff.conflicts);
 }
 
@@ -127,7 +127,7 @@ fn a_stopped_rebase_of_an_older_head_does_not_keep_the_pr_in_conflicts_with_main
 #[test]
 fn a_rebase_that_still_runs_in_the_folder_is_no_clash_to_a_check() {
     let world = world("still-runs");
-    let git = stopped("old");
+    let git = stopped("0000111");
     let turn = std::fs::File::create(world.state_dir.rebase_lock()).unwrap();
     turn.lock().unwrap();
     let mut seen = card();

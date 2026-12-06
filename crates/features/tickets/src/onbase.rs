@@ -232,7 +232,7 @@ impl Try<'_> {
         }
         let not_moved = |why: String| {
             Err(NotMoved {
-                mark: sha.clone(),
+                mark: sha.to_string(),
                 why,
             })
         };
@@ -249,12 +249,13 @@ impl Try<'_> {
         let ahead = git
             .cherry_ahead(self.folder, self.target)
             .map_err(|said| fail(&git::said(said)))?;
-        if let Err(why) = self.shift(git, &head, ahead, dirty) {
+        if let Err(why) = self.shift(git, head.as_str(), ahead, dirty) {
             return not_moved(why.to_string());
         }
         let short = git
-            .short_sha(self.folder, &sha)
-            .unwrap_or_else(|_| sha.clone());
+            .short_sha(self.folder, sha.as_str())
+            .unwrap_or_else(|_| sha.short())
+            .to_string();
         let commits = git.count(self.folder, self.target, "HEAD").unwrap_or(0) as usize;
         let staged = git
             .files(self.folder, Files::Tracked)
@@ -284,6 +285,7 @@ impl Try<'_> {
                 let stopped = git
                     .short_sha(self.folder, "REBASE_HEAD")
                     .or_else(|_| git.short_sha(self.folder, head))
+                    .map(|sha| sha.to_string())
                     .unwrap_or_default();
                 let _ = git.rebase_abort(self.folder);
                 if dirty {

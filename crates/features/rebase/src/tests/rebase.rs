@@ -12,16 +12,19 @@ use super::*;
 
 fn solving(name: &str) -> World {
     let mut world = World::new(name);
-    world.pr(KEY, Pr::ConflictsWithMain, picture("old"));
+    world.pr(KEY, Pr::ConflictsWithMain, picture("0000111"));
     world
 }
 
 fn rebased() -> Mocks {
     let mut mocks = Mocks::default();
     mocks.signed_in("me");
-    mocks.git.expect_head().returning(|_| Ok("newhead".into()));
+    mocks
+        .git
+        .expect_head()
+        .returning(|_| Ok("bbbb222".parse().unwrap()));
     mocks.git.expect_resolve().returning(|_, name| match name {
-        UPSTREAM => Some("mainsha".into()),
+        UPSTREAM => "aaaa111".parse().ok(),
         _ => None,
     });
     mocks
@@ -31,7 +34,7 @@ fn lands(mocks: &mut Mocks) {
     mocks
         .git
         .expect_push_leased()
-        .withf(|_, branch, read| branch == BRANCH && read == "old")
+        .withf(|_, branch, read| branch == BRANCH && read.as_str() == "0000111")
         .times(1)
         .returning(|_, _, _| Ok(()));
 }
@@ -40,13 +43,13 @@ fn lost(mocks: &mut Mocks) {
     mocks
         .git
         .expect_push_leased()
-        .withf(|_, _, read| read == "old")
+        .withf(|_, _, read| read.as_str() == "0000111")
         .times(1)
         .returning(|_, _, _| Err(Failed::Said("! [rejected] stale info".into())));
     mocks
         .git
         .expect_remote_head()
-        .returning(|_, _| Ok(Some("theirs".into())));
+        .returning(|_, _| Ok("cccc333".parse().ok()));
 }
 
 fn pushes_nothing(mocks: &mut Mocks) {
@@ -80,14 +83,14 @@ fn a_rebase_is_pushed_with_a_lease_on_the_head_it_started_from() {
     assert!(matches!(ran, Ran::Done(_, "rebased")));
     assert_eq!(world.state(KEY), Pr::InReview);
     assert_eq!(world.note("rebase-start", KEY), None);
-    assert_eq!(world.note(FROM, KEY).as_deref(), Some("old"));
+    assert_eq!(world.note(FROM, KEY).as_deref(), Some("0000111"));
 }
 
 #[test]
 fn the_lease_is_on_the_start_head_not_the_newest_picture() {
     let mut world = solving("moved-picture");
     world.started();
-    world.picture(KEY, picture("theirs"));
+    world.picture(KEY, picture("cccc333"));
     let mut mocks = rebased();
     lost(&mut mocks);
     let ran = ended(&mut world, &mocks, "conflict");
@@ -126,7 +129,7 @@ fn a_solved_conflict_is_pushed_with_a_lease() {
 #[test]
 fn a_base_that_moved_pushes_nothing() {
     let mut world = solving("base-moved");
-    world.keep_note("rebase-start", KEY, &format!("old before {UPSTREAM}"));
+    world.keep_note("rebase-start", KEY, &format!("0000111 bbbb000 {UPSTREAM}"));
     let mut mocks = rebased();
     pushes_nothing(&mut mocks);
     let ran = ended(&mut world, &mocks, "conflict");
@@ -147,7 +150,7 @@ fn no_start_head_pushes_nothing() {
 #[test]
 fn a_rebase_that_replays_nothing_pushes_nothing_and_says_nothing() {
     let mut world = World::behind("nothing");
-    world.keep_note("rebase-start", KEY, &format!("newhead mainsha {UPSTREAM}"));
+    world.keep_note("rebase-start", KEY, &format!("bbbb222 aaaa111 {UPSTREAM}"));
     let mut mocks = rebased();
     pushes_nothing(&mut mocks);
     mocks.writes.expect_comment_once().never();
@@ -163,11 +166,14 @@ fn nothing_is_pushed_while_gh_is_logged_in_as_someone_else() {
     world.started();
     let mut mocks = Mocks::default();
     mocks.signed_in("mallory");
-    mocks.git.expect_head().returning(|_| Ok("newhead".into()));
+    mocks
+        .git
+        .expect_head()
+        .returning(|_| Ok("bbbb222".parse().unwrap()));
     mocks
         .git
         .expect_resolve()
-        .returning(|_, _| Some("mainsha".into()));
+        .returning(|_, _| "aaaa111".parse().ok());
     pushes_nothing(&mut mocks);
     let ran = ended(&mut world, &mocks, "rebase");
     assert!(matches!(&ran, Ran::Waits(why) if why == "gh does not post as you: nothing is pushed"));
@@ -183,11 +189,14 @@ fn a_clean_checkout_of_yours_follows_the_pushed_head() {
     world.watches(&json!({"repo": "acme/orders", "name": "orders", "folder": yours}));
     let mut mocks = Mocks::default();
     mocks.signed_in("me");
-    mocks.git.expect_head().returning(|_| Ok("newhead".into()));
+    mocks
+        .git
+        .expect_head()
+        .returning(|_| Ok("bbbb222".parse().unwrap()));
     mocks.git.expect_resolve().returning(|_, name| match name {
-        UPSTREAM => Some("mainsha".into()),
-        "FETCH_HEAD" => Some("newhead".into()),
-        _ => Some("old".into()),
+        UPSTREAM => "aaaa111".parse().ok(),
+        "FETCH_HEAD" => "bbbb222".parse().ok(),
+        _ => "0000111".parse().ok(),
     });
     let held = yours.clone();
     mocks
@@ -200,7 +209,7 @@ fn a_clean_checkout_of_yours_follows_the_pushed_head() {
     mocks
         .git
         .expect_reset_keep()
-        .withf(move |at, new| at == yours && new == "newhead")
+        .withf(move |at, new| at == yours && new.as_str() == "bbbb222")
         .times(1)
         .returning(|_, _| true);
     lands(&mut mocks);

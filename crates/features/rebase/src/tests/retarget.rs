@@ -11,7 +11,7 @@ const PARENT: &str = "ORD-4-the-parent";
 
 fn stacked(name: &str, state: Pr) -> World {
     let mut world = World::new(name);
-    let mut above = picture("old");
+    let mut above = picture("0000111");
     above.base = PARENT.into();
     above.main_diff.conflicts = state == Pr::ConflictsWithMain;
     world.pr(KEY, state, above);
@@ -21,8 +21,11 @@ fn stacked(name: &str, state: Pr) -> World {
 fn under_a_merged_pr(found: Option<(u64, &'static str)>) -> Mocks {
     let mut mocks = Mocks::default();
     mocks.signed_in("me");
-    mocks.checked_out("old");
-    mocks.git.expect_head().returning(|_| Ok("old".into()));
+    mocks.checked_out("0000111");
+    mocks
+        .git
+        .expect_head()
+        .returning(|_| Ok("0000111".parse().unwrap()));
     mocks
         .branches
         .expect_merged_under()
@@ -104,7 +107,7 @@ fn a_base_with_no_merged_pr_of_yours_is_never_changed() {
 fn a_squash_merged_parent_is_found_in_the_history() {
     let mut world = World::behind("squashed");
     let mut mocks = Mocks::default();
-    mocks.checked_out("old");
+    mocks.checked_out("0000111");
     mocks.branches.expect_merged_into().returning(|_, _| {
         Ok(vec![
             (prw_core::PrNumber::new(167), "1111167".parse().unwrap()),
@@ -135,8 +138,11 @@ fn a_failed_list_of_merged_prs_is_named() {
     world.worktree();
     let mut mocks = Mocks::default();
     mocks.signed_in("me");
-    mocks.checked_out("old");
-    mocks.git.expect_head().returning(|_| Ok("old".into()));
+    mocks.checked_out("0000111");
+    mocks
+        .git
+        .expect_head()
+        .returning(|_| Ok("0000111".parse().unwrap()));
     mocks
         .branches
         .expect_merged_into()

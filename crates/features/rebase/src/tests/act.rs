@@ -19,7 +19,7 @@ fn acted(world: &mut World, mocks: &Mocks, now: i64) {
 
 fn behind(name: &str, state: Pr) -> World {
     let mut world = World::new(name);
-    let mut card = picture("old");
+    let mut card = picture("0000111");
     card.main_diff.behind_main = true;
     world.pr(KEY, state, card);
     world.worktree();

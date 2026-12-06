@@ -436,7 +436,7 @@ fn fetch_now_answers_500_with_the_failure_and_200_when_all_fetched() {
     good.expect_fetch_ref().times(1).returning(|_, _| Ok(()));
     good.expect_remote_url().returning(|_| None);
     good.expect_resolve()
-        .returning(|_, _| Some("11111112222222".into()));
+        .returning(|_, _| "11111112222222".parse().ok());
 
     let (code, answer) = ReposTool::of(&ref_world.state_dir, Some(&good), Err("no gh"))
         .press(&json!({"do": "refs.fetch"}));

@@ -145,13 +145,13 @@ impl<'a> Stage<'a> {
         let local = self.git.head(&folder).map_err(|why| usage(said(why)))?;
         let staged = self.git.staged(&folder) || Reword(&key).kept(ctx)?.is_some();
         let origin = ctx.picture(&key)?;
-        let moved = !origin.head.is_empty() && origin.head != local;
+        let moved = !origin.head.is_empty() && origin.head != local.as_str();
         let rebased = moved
             && Branch {
                 git: self.git,
                 folder: &folder,
                 picture: &origin,
-                local: &local,
+                local: local.as_str(),
             }
             .rebased(ctx);
         if !staged && !rebased {
@@ -167,11 +167,11 @@ impl<'a> Stage<'a> {
                 origin.branch
             )));
         }
-        let read = if moved { &origin.head } else { &local };
+        let read = if moved { &origin.head } else { local.as_str() };
         let staged = keep::Staged {
             folder: folder.to_string_lossy().into_owned(),
-            head: local.clone(),
-            read: read.clone(),
+            head: local.to_string(),
+            read: read.to_string(),
         };
         keep::Keep::on(ctx.conn).put_staged(&key, &staged, ctx.now)?;
         TreeRead::forget(ctx, &key)?;
@@ -258,25 +258,29 @@ impl Branch<'_> {
             })
             .flatten()
             .filter(|sha| git.is_ancestor(folder, sha, origin));
-        let Some(old_base) = below.or_else(|| merge_base(origin, &new_base)) else {
+        let Some(old_base) =
+            below.or_else(|| merge_base(origin, new_base.as_str()).map(|sha| sha.to_string()))
+        else {
             return false;
         };
         let compared = Compared::compare(
             *git,
             folder,
             Span {
-                base: &old_base,
+                base: old_base.as_str(),
                 head: origin,
             },
             Span {
-                base: &new_base,
+                base: new_base.as_str(),
                 head: local,
             },
         );
         compared.paired == Some(true)
-            && self.identities(&old_base, origin).is_some_and(|old| {
-                !old.is_empty() && Some(old) == self.identities(&new_base, local)
-            })
+            && self
+                .identities(old_base.as_str(), origin)
+                .is_some_and(|old| {
+                    !old.is_empty() && Some(old) == self.identities(new_base.as_str(), local)
+                })
     }
 
     fn identities(&self, base: &str, head: &str) -> Option<Vec<String>> {

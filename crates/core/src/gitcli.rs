@@ -2,8 +2,14 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
+use crate::commitsha::{BadCommitSha, CommitSha};
 use crate::git::{Failed, Files, Git};
 use crate::GitError;
+
+fn parse_sha(text: String) -> Result<CommitSha, Failed> {
+    text.parse()
+        .map_err(|why: BadCommitSha| Failed::Said(why.to_string()))
+}
 
 const PLACES: [&str; 4] = [
     "/opt/homebrew/bin/git",
@@ -156,20 +162,21 @@ impl GitCli {
 }
 
 impl Git for GitCli {
-    fn head(&self, dir: &Path) -> Result<String, Failed> {
-        self.run(dir, &["rev-parse", "HEAD"])
+    fn head(&self, dir: &Path) -> Result<CommitSha, Failed> {
+        self.run(dir, &["rev-parse", "HEAD"]).and_then(parse_sha)
     }
 
-    fn resolve(&self, dir: &Path, name: &str) -> Option<String> {
+    fn resolve(&self, dir: &Path, name: &str) -> Option<CommitSha> {
         self.ask(dir, &["rev-parse", "--verify", "-q", name])
             .filter(|sha| !sha.is_empty())
+            .and_then(|sha| sha.parse().ok())
     }
 
     fn tree_of(&self, dir: &Path, commit: &str) -> Result<String, Failed> {
         self.run(dir, &["rev-parse", &format!("{commit}^{{tree}}")])
     }
 
-    fn has_commit(&self, dir: &Path, sha: &str) -> bool {
+    fn has_commit(&self, dir: &Path, sha: &CommitSha) -> bool {
         self.holds(dir, &["cat-file", "-e", &format!("{sha}^{{commit}}")])
     }
 
@@ -177,8 +184,8 @@ impl Git for GitCli {
         self.holds(dir, &["merge-base", "--is-ancestor", old, new])
     }
 
-    fn merge_base(&self, dir: &Path, one: &str, two: &str) -> Result<String, Failed> {
-        self.run(dir, &["merge-base", one, two])
+    fn merge_base(&self, dir: &Path, one: &str, two: &str) -> Result<CommitSha, Failed> {
+        self.run(dir, &["merge-base", one, two]).and_then(parse_sha)
     }
 
     fn staged(&self, dir: &Path) -> bool {
@@ -497,16 +504,20 @@ impl Git for GitCli {
         self.run(dir, &["log", "-1", "--format=%B", rev])
     }
 
-    fn push_leased(&self, dir: &Path, branch: &str, read: &str) -> Result<(), Failed> {
+    fn push_leased(&self, dir: &Path, branch: &str, read: &CommitSha) -> Result<(), Failed> {
         let target = format!("HEAD:refs/heads/{branch}");
         let lease = format!("--force-with-lease=refs/heads/{branch}:{read}");
         self.done(dir, &["push", "--quiet", &lease, "origin", &target])
     }
 
-    fn remote_head(&self, dir: &Path, branch: &str) -> Result<Option<String>, Failed> {
+    fn remote_head(&self, dir: &Path, branch: &str) -> Result<Option<CommitSha>, Failed> {
         let remote = format!("refs/heads/{branch}");
         let listed = self.run(dir, &["ls-remote", "origin", &remote])?;
-        Ok(listed.split_whitespace().next().map(String::from))
+        listed
+            .split_whitespace()
+            .next()
+            .map(|sha| parse_sha(sha.to_string()))
+            .transpose()
     }
 
     fn fetch(&self, dir: &Path, refs: &[String]) -> Result<(), Failed> {
@@ -518,11 +529,11 @@ impl Git for GitCli {
         self.done(dir, &["fetch", "--quiet", "--no-tags", "origin", &remote])
     }
 
-    fn reset_keep(&self, dir: &Path, sha: &str) -> bool {
-        self.holds(dir, &["reset", "--quiet", "--keep", sha])
+    fn reset_keep(&self, dir: &Path, sha: &CommitSha) -> bool {
+        self.holds(dir, &["reset", "--quiet", "--keep", sha.as_str()])
     }
 
-    fn move_branch(&self, dir: &Path, branch: &str, new: &str, old: &str) -> bool {
+    fn move_branch(&self, dir: &Path, branch: &str, new: &CommitSha, old: &CommitSha) -> bool {
         let reference = format!("refs/heads/{branch}");
         self.holds(
             dir,
@@ -531,8 +542,8 @@ impl Git for GitCli {
                 "-m",
                 "PR Watch: the pushed head",
                 &reference,
-                new,
-                old,
+                new.as_str(),
+                old.as_str(),
             ],
         )
     }
@@ -887,8 +898,9 @@ impl Git for GitCli {
         self.done(dir, &args)
     }
 
-    fn short_sha(&self, dir: &Path, rev: &str) -> Result<String, Failed> {
+    fn short_sha(&self, dir: &Path, rev: &str) -> Result<CommitSha, Failed> {
         self.run(dir, &["rev-parse", "--short", rev])
+            .and_then(parse_sha)
     }
 
     fn reset_hard_to(&self, dir: &Path, rev: &str) -> Result<(), Failed> {

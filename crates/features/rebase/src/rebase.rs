@@ -142,7 +142,11 @@ impl Rebase<'_> {
             let why = "no start head was kept for this rebase, so nothing is pushed; the next check rebases again";
             return Self::parked(ctx, key, job, "no start head", why);
         };
-        if kind == "rebase" && git.head(folder).is_ok_and(|head| head == from.head) {
+        if kind == "rebase"
+            && git
+                .head(folder)
+                .is_ok_and(|head| head.as_str() == from.head)
+        {
             log::action(&format!("{key}: already on its base"));
             Start::clear(ctx, key)?;
             let answer = PullRequest::done(ctx, key, "rebased", job)?;
@@ -166,7 +170,11 @@ impl Rebase<'_> {
         if let Some(skip) = Skip::check(programs, &command, folder) {
             return self.skipped(ctx, &skip);
         }
-        let pushed = Leased::push(git, folder, &picture.branch, &from.head).map_err(|why| {
+        let read = from
+            .head
+            .parse()
+            .map_err(|why: prw_core::commitsha::BadCommitSha| usage(why.to_string()))?;
+        let pushed = Leased::push(git, folder, &picture.branch, &read).map_err(|why| {
             log::action(&format!("{key}: push failed: {why}"));
             usage(format!(
                 "{key}: the push failed, the next check tries again: {why}"
@@ -180,7 +188,7 @@ impl Rebase<'_> {
         };
         if pushed == Leased::Pushed {
             if let Ok(head) = git.head(folder) {
-                Picture::moved(ctx, key, &head, true)?;
+                Picture::moved(ctx, key, head.as_str(), true)?;
                 if Local::follow(git, repo, &picture.branch, &from.head, &head) {
                     log::action(&format!(
                         "{key}: your local branch {} moved to the pushed head",

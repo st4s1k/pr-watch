@@ -151,7 +151,7 @@ fn a_diff_from_a_commit_that_is_gone_shows_the_files_whole() {
     let mut git = MockGit::new();
     git.expect_prefix().returning(|_| Ok(String::new()));
     git.expect_has_commit()
-        .returning(|_, sha| sha == "11111112222222");
+        .returning(|_, sha| sha.as_str() == "11111112222222");
     git.expect_show().returning(|_, _, path| match path {
         "a.md" => Ok("whole a\n".into()),
         _ => Err(Failed::Said("missing".into())),
@@ -183,7 +183,8 @@ fn grep_puts_the_repos_name_for_the_commit_and_no_match_is_exit_1() {
             Ok((false, String::new()))
         }
     });
-    git.expect_resolve().returning(|_, _| Some("blob".into()));
+    git.expect_resolve()
+        .returning(|_, _| "bbb0000".parse().ok());
 
     let read = RefRead::of(&world.state_dir, Some(&git));
     assert_eq!(

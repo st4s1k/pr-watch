@@ -205,10 +205,10 @@ impl<'a> Look<'a> {
             .collect();
         let (mut behind, mut ahead, mut commits, mut changes) = (0, 0, Vec::new(), Vec::new());
         if let (true, Some(tag), Some(remote)) = (newer, newest, &remote) {
-            behind = u64::from(git.count(dir, "HEAD", remote)?);
-            ahead = u64::from(git.count(dir, remote, "HEAD")?);
+            behind = u64::from(git.count(dir, "HEAD", remote.as_str())?);
+            ahead = u64::from(git.count(dir, remote.as_str(), "HEAD")?);
             commits = git
-                .titles(dir, "HEAD", remote, 10)?
+                .titles(dir, "HEAD", remote.as_str(), 10)?
                 .into_iter()
                 .map(|(sha, title)| json!({"sha": sha, "title": title}))
                 .collect();
@@ -220,7 +220,7 @@ impl<'a> Look<'a> {
             changes = Self::between(Notes(&text).sections(), release, tag);
         }
         Ok(
-            json!({"app": false, "local": local, "localShort": local.chars().take(7).collect::<String>(),
+            json!({"app": false, "local": local, "localShort": local.short(),
             "version": running, "release": Version::is_release(&running).then_some(&running), "dirty": dirty,
             "current": Notes(&here.changelog()).sections().first(), "ref": "origin", "betas": betas,
             "betasOnly": !tags.is_empty() && newest.is_none(), "newVersion": newest, "remote": remote,

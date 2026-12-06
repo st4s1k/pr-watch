@@ -9,21 +9,24 @@ use super::*;
 fn upstream_at(sha: Option<&'static str>) -> MockGit {
     let mut git = MockGit::new();
     git.expect_resolve()
-        .returning(move |_, _| sha.map(String::from));
+        .returning(move |_, _| sha.and_then(|s| s.parse().ok()));
     git
 }
 
 fn keep(world: &mut World, git: &MockGit) -> Result<(), Failure> {
     let folder = Path::new("acme-orders");
-    Start::keep_now(&mut world.ctx(NOW), git, folder, KEY, "old", UPSTREAM)
+    Start::keep_now(&mut world.ctx(NOW), git, folder, KEY, "0000111", UPSTREAM)
 }
 
 #[test]
 fn the_start_keeps_the_head_with_the_commit_of_its_base() {
     let mut world = World::new("start-kept");
-    keep(&mut world, &upstream_at(Some("mainsha"))).unwrap();
+    keep(&mut world, &upstream_at(Some("aaaa111"))).unwrap();
     let kept = Start::read(&world.ctx(NOW), KEY).unwrap();
-    assert_eq!((kept.head.as_str(), kept.onto.as_str()), ("old", "mainsha"));
+    assert_eq!(
+        (kept.head.as_str(), kept.onto.as_str()),
+        ("0000111", "aaaa111")
+    );
     assert_eq!(kept.base(), Some("main"));
 }
 
@@ -38,13 +41,13 @@ fn a_base_that_is_not_in_the_checkout_keeps_no_start() {
 #[test]
 fn the_base_moved_when_its_upstream_names_another_commit() {
     let kept = Start {
-        head: "old".into(),
-        onto: "mainsha".into(),
+        head: "0000111".into(),
+        onto: "aaaa111".into(),
         upstream: "refs/remotes/origin/ORD-5-the-thing".into(),
     };
     let folder = Path::new("acme-orders");
-    assert!(!kept.base_moved(&upstream_at(Some("mainsha")), folder));
-    assert!(kept.base_moved(&upstream_at(Some("later")), folder));
+    assert!(!kept.base_moved(&upstream_at(Some("aaaa111")), folder));
+    assert!(kept.base_moved(&upstream_at(Some("bbbb333")), folder));
     assert!(kept.base_moved(&upstream_at(None), folder));
     assert_eq!(kept.base(), Some("ORD-5-the-thing"));
 }

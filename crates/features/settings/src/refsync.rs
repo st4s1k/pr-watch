@@ -65,6 +65,7 @@ impl<'a> RefSync<'a> {
             Path::new(self.path),
             &format!("refs/remotes/origin/{branch}^{{commit}}"),
         )
+        .map(|sha| sha.to_string())
         .ok_or_else(|| Error::Git(format!("origin/{branch} names no commit here")))
     }
 

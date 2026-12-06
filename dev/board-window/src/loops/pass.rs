@@ -5,7 +5,6 @@ use super::starts::LaneStart;
 use crate::cmds::devhome::DevHome;
 use crate::control::holds::{Holds, Kind};
 use crate::control::originlock::Origin;
-use crate::reader::doctors::LANES;
 use crate::session::{
     clock::Clock,
     flags::Flags,
@@ -183,11 +182,8 @@ impl Pass {
     }
 
     pub fn restart_me(&mut self) {
-        let tmux = LANES
-            .iter()
-            .find(|lane| lane.1 == self.name())
-            .map_or(LANES[0].4, |lane| lane.4);
-        crate::control::World::ask_restart(&self.waits.ship.q.tools, &[tmux]);
+        let tmux = self.waits.ship.lane.tmux();
+        crate::control::World::ask_restart(&self.waits.ship.q.tools, &[&tmux]);
     }
 }
 

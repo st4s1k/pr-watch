@@ -64,6 +64,16 @@ impl Lane {
         }
     }
 
+    pub fn tmux(&self) -> String {
+        let state = Self::state_of(&self.env);
+        let base = LANES
+            .iter()
+            .take(RUNNERS)
+            .find(|l| l.1 == state)
+            .map_or(LANES[0].4, |l| l.4);
+        LaneWorker::tmux(base, self.worker)
+    }
+
     fn runner(state: &str) -> &'static str {
         LANES
             .iter()

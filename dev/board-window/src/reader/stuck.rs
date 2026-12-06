@@ -193,7 +193,8 @@ pub fn rows(seen: &Seen) -> Vec<StuckRow> {
             r,
         ) {
             rows.push(red);
-        } else if r.state == State::Off && !seen.stop && waiting > 0 {
+        } else if r.state == State::Off && !seen.stop && !seen.held.restarting(base) && waiting > 0
+        {
             let s = if waiting == 1 { "" } else { "s" };
             rows.push(
                 row(

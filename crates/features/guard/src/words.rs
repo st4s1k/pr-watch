@@ -71,8 +71,9 @@ impl KindWords {
     pub fn block(&self) -> String {
         let mut text = String::from("Your words:\n");
         for word in spec(self.0).words {
-            for command in word.commands() {
-                let _ = writeln!(text, "- `{command}`: {}", word.says);
+            for form in word.forms {
+                let command = word.command(form);
+                let _ = writeln!(text, "- `{command}`: {}", word.says_for(form));
             }
         }
         text.push_str(ENDING);

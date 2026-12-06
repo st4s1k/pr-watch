@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Each `prw` command has its own line in the guard list
+
+- **Fixed** When the guard lists allowed commands, each `prw review`, `prw read`, `prw jira`, and `prw watch` subcommand now shows what it does.
+- **Fixed** Previously, every subcommand in a group repeated the same group summary, making it hard for sessions to pick the right command.
+
 ### Antigravity sessions start in auto mode and handle guard tools
 
 - **Fixed** Antigravity sessions now start with `--mode auto`, so they do not land in plan mode where writes are blocked.

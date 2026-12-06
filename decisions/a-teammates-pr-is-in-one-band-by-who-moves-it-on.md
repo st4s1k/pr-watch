@@ -40,3 +40,8 @@ your PR whose base PR moved ("Base moved"). Why: on 2026-11-17 the maintainer sa
 review already go to Not reviewed. So the button is not needed, and Quiet is for other things. Then: "ok then,
 remove manual quiet".
 This also ends the Held rule of 2026-11-12 11:39 in "The state machines get typed edges first".
+Then (2026-12-06): Move to Quiet is back, and the Then of 2026-11-17 no longer holds. The move to egui brought the
+link back on 2026-11-23 (dbec4080c). From 2026-11-18 to 2026-12-04 the maintainer moved 12 teammates' PRs to Quiet
+by hand. None of them had a PR Watch review, and each one sat in Your turn with nothing for the maintainer to do. Why:
+the maintainer, 2026-12-06, "had to move it to quiet cause they were in Your turn", then "gotta have a deterministic
+set of conditions for each section in PR reviews". Topic review-bands writes those conditions.

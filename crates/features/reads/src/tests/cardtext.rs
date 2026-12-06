@@ -52,7 +52,7 @@ fn with_texts(parts: &mut MockCardParts, prs: &[(&'static str, &'static str)]) {
         .expect_ticket()
         .returning(|key| Ok(format!("{key} · Retry uploads\nstatus: In Progress\n")));
     for (repo, number) in prs {
-        let key = prw_core::PrKey::new(*repo, number.parse().unwrap());
+        let key = prw_core::PrKey::new((*repo).parse().unwrap(), number.parse().unwrap());
         parts.expect_pr().with(eq(key)).returning(|pr| {
             Ok(format!(
                 "{} #{} · Retry\nchecks:\n  failing: build (FAILURE)\n",
@@ -179,7 +179,7 @@ fn a_pr_target_reads_its_own_card_and_that_cards_ticket() {
     parts
         .expect_pr()
         .with(eq(prw_core::PrKey::new(
-            "orders",
+            "orders".parse().unwrap(),
             prw_core::PrNumber::new(186),
         )))
         .times(1)
@@ -200,7 +200,7 @@ fn a_pr_with_no_card_says_so_and_reads_no_ticket() {
     parts
         .expect_pr()
         .with(eq(prw_core::PrKey::new(
-            "orders",
+            "orders".parse().unwrap(),
             prw_core::PrNumber::new(186),
         )))
         .times(1)

@@ -138,7 +138,7 @@ impl PrHold {
             && session
                 .key
                 .part_repo()
-                .is_none_or(|part_repo| part_repo == repo)
+                .is_none_or(|part_repo| part_repo.as_str() == repo)
     }
 
     pub fn stop_with(ctx: &mut Ctx, pr: &PrKey, end: &End<'_>) -> (bool, String) {

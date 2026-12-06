@@ -104,7 +104,7 @@ impl Carry<'_> {
             let Ok(pr) = key.parse::<PrKey>() else {
                 continue;
             };
-            let Some(repo) = settings.repo(pr.repo()) else {
+            let Some(repo) = pr.repo_name().and_then(|name| settings.repo(&name)) else {
                 continue;
             };
             let old = match Self::due(ctx, &key, &head) {

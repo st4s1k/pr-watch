@@ -75,7 +75,8 @@ impl Ask<'_> {
             let Some(repo) = key
                 .parse::<PrKey>()
                 .ok()
-                .and_then(|pr| watched.iter().find(|r| r.name == pr.repo()).cloned())
+                .and_then(|pr| pr.repo_name())
+                .and_then(|name| watched.iter().find(|r| r.name == name).cloned())
             else {
                 continue;
             };
@@ -170,7 +171,7 @@ impl Ask<'_> {
         if !picture.requested.is_empty() || reviewed {
             return keep::Keep::on(ctx.conn).note_put(ASKED, key, "seen");
         }
-        if let Some((group, logins)) = settings.reviewer_group(repo.name.as_str()) {
+        if let Some((group, logins)) = settings.reviewer_group(&repo.name) {
             return self.group(ctx, &group, logins);
         }
         let since = clock::stamp(ctx.now - DAYS * clock::DAY);

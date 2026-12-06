@@ -73,8 +73,10 @@ impl Work {
         if repo.is_empty() {
             return Ok(None);
         }
-        let watched = Settings::of(state_dir)
-            .repo(repo)
+        let watched = repo
+            .parse()
+            .ok()
+            .and_then(|name| Settings::of(state_dir).repo(&name))
             .ok_or_else(|| InstructionsError::NotYourRepo(repo.to_string()))?;
         let git = git.ok_or(GitError::NoGit)?;
         let branches = branches.ok_or(GithubError::NoGh)?;

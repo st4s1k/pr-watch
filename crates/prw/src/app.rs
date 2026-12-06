@@ -359,7 +359,8 @@ impl App {
                     .parse::<u64>()
                     .map(prw_core::PrNumber::new)
                     .map_err(|_| usage("switches <repo> <pr> [--json]"))?;
-                SettingsWords { app, args }.pr_switches(&prw_core::PrKey::new(repo, number))
+                let pr = prw_core::PrKey::of(repo.parse::<prw_core::RepoRef>()?, number);
+                SettingsWords { app, args }.pr_switches(&pr)
             }
             Action::Config(key) => SettingsWords { app, args }.config(key),
             Action::Rules => Ok(SettingsWords { app, args }.rules()),

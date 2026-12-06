@@ -130,7 +130,7 @@ fn repomove_run_checks_out_the_new_repo_renames_the_session_and_restarts() {
     let dir = StateDir::new(&path);
     let clone = dir.checkouts().join(".repos").join("billing");
     std::fs::create_dir_all(clone.join(".git")).unwrap();
-    let target = dir.ticket_worktree("billing", &"PRJ-1".parse().unwrap());
+    let target = dir.ticket_worktree(&"billing".parse().unwrap(), &"PRJ-1".parse().unwrap());
     std::fs::create_dir_all(&target).unwrap();
     let project_name: String = target
         .to_string_lossy()

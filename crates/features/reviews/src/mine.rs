@@ -260,7 +260,10 @@ impl<'a> PrivateReview<'a> {
         let pr_key: PrKey = key.parse()?;
         if !short {
             let since = Self::since(&picture, decided_at.as_deref());
-            if let Some(watched) = Settings::of(state_dir).repo(pr_key.repo()) {
+            if let Some(watched) = pr_key
+                .repo_name()
+                .and_then(|name| Settings::of(state_dir).repo(&name))
+            {
                 for line in self.recheck_lines(
                     &watched,
                     &pr_key,

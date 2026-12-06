@@ -81,7 +81,6 @@ impl NoPush<'_> {
             return Err(nothing());
         }
         let pr_key: PrKey = key.parse()?;
-        let name = pr_key.repo();
         if fixed.is_empty() && !Edited(key).is_kept(ctx.conn) {
             for reply in &written {
                 if Self::speaks_of_change(ctx, key, &reply.thread)? {
@@ -109,8 +108,9 @@ impl NoPush<'_> {
         for reply in &written {
             keep::Replies::on(ctx.conn).due_now(reply.id)?;
         }
-        let repo = Settings::of(state_dir)
-            .repo_with_login(name, self.post.account)
+        let repo = pr_key
+            .repo_name()
+            .and_then(|name| Settings::of(state_dir).repo_with_login(&name, self.post.account))
             .ok_or_else(|| refused(format!("{key} is not a watched repo")))?;
         self.post.due(ctx, &repo, key);
         let answer = PullRequest::done(ctx, key, "nothing_to_fix", job)?;

@@ -135,9 +135,13 @@ impl Watcher {
         }
         let (timing, minutes) = self.timing();
         if schedule::starts_on_power_on(timing.mode(minutes)) {
+            let names: Vec<_> = joined
+                .iter()
+                .map(prw_core::reponame::RepoName::as_str)
+                .collect();
             log::action(&format!(
                 "Automatic review on for {}: checking now",
-                joined.join(", ")
+                names.join(", ")
             ));
             self.asked.store(true, Ordering::SeqCst);
         }

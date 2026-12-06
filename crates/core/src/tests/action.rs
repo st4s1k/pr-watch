@@ -184,7 +184,7 @@ fn a_call_parses_once_into_its_action_and_a_shape_no_action_takes_into_none() {
     assert_eq!(
         parsed(&["check-staged", "orders", "7"]),
         Some(Action::FixesStaged(Ok(PrKey::new(
-            "orders",
+            "orders".parse().unwrap(),
             crate::PrNumber::new(7)
         ))))
     );
@@ -290,7 +290,7 @@ fn press_is_a_word_of_prw() {
     assert_eq!(
         parsed(&["press", "pr-push", "orders", "7"]),
         Some(Action::Button(Ok(Button::Fix(FixButton::Push(
-            PrKey::new("orders", crate::PrNumber::new(7))
+            PrKey::new("orders".parse().unwrap(), crate::PrNumber::new(7))
         )))))
     );
     assert!(matches!(parsed(&["press"]), Some(Action::Button(Err(_)))));

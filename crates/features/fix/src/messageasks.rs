@@ -100,8 +100,9 @@ impl MessageAsks<'_> {
 
     fn message_of(&self, key: &str, picture: &Picture) -> Result<String, Failure> {
         let pr: PrKey = key.parse()?;
-        let repo = Settings::of(self.state_dir)
-            .repo(pr.repo())
+        let repo = pr
+            .repo_name()
+            .and_then(|name| Settings::of(self.state_dir).repo(&name))
             .ok_or_else(|| refused(format!("{} is not a watched repo", pr.repo())))?;
         if picture.head.is_empty() {
             return Err(refused("no head is kept"));

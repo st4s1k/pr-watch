@@ -101,9 +101,17 @@ impl MySession<'_> {
         let kept_repo = Work::of(conn, story.unwrap_or(key)).map(|one| one.repo);
         let settings = Settings::of(state_dir);
         let named = kept_repo
-            .filter(|repo| settings.repo(repo).is_some())
+            .filter(|repo| {
+                repo.parse()
+                    .ok()
+                    .is_some_and(|name| settings.repo(&name).is_some())
+            })
             .unwrap_or_else(|| Work::pick_repo(state_dir, conn, self.branches, self.reads, row));
-        let repo = settings.repo(&named).ok_or_else(|| {
+        let repo = named
+            .parse()
+            .ok()
+            .and_then(|name| settings.repo(&name))
+            .ok_or_else(|| {
             Error::Refused(format!(
                 "{key}: PR Watch cannot tell which repo it belongs to: Start asks, or name it in the ticket"
             ))

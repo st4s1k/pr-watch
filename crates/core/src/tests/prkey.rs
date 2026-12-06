@@ -26,14 +26,17 @@ fn a_key_parses_and_builds_back_the_same() {
         (pr.repo(), pr.number()),
         ("acme-orders", PrNumber::new(171))
     );
-    assert_eq!(PrKey::new("acme-orders", PrNumber::new(171)), pr);
+    assert_eq!(
+        PrKey::new("acme-orders".parse().unwrap(), PrNumber::new(171)),
+        pr
+    );
 }
 
 #[test]
 fn a_press_names_its_pr_and_one_left_out_or_of_a_wrong_kind_is_no_pr() {
     assert_eq!(
         PrKey::pressed(&json!({"repo": "acme-orders", "pr": 171})),
-        PrKey::new("acme-orders", PrNumber::new(171))
+        PrKey::new("acme-orders".parse().unwrap(), PrNumber::new(171))
     );
     for request in [
         json!({}),
@@ -44,13 +47,13 @@ fn a_press_names_its_pr_and_one_left_out_or_of_a_wrong_kind_is_no_pr() {
     ] {
         assert_eq!(
             PrKey::pressed(&request),
-            PrKey::new("", PrNumber::new(0)),
+            PrKey::empty(PrNumber::new(0)),
             "{request}"
         );
     }
     assert_eq!(
         PrKey::pressed(&json!({"repo": "acme-orders", "pr": "171"})),
-        PrKey::new("acme-orders", PrNumber::new(0))
+        PrKey::new("acme-orders".parse().unwrap(), PrNumber::new(0))
     );
 }
 
@@ -83,12 +86,14 @@ fn a_key_text_that_is_no_key_still_reads_for_a_row() {
 
 #[test]
 fn keys_are_told_apart_by_repo() {
+    let acme_orders: crate::RepoName = "acme-orders".parse().unwrap();
+    let orders: crate::RepoName = "orders".parse().unwrap();
     assert_eq!(
-        PrKey::number_in("acme-orders#171", "acme-orders"),
+        PrKey::number_in("acme-orders#171", &acme_orders),
         Some(PrNumber::new(171))
     );
-    assert_eq!(PrKey::number_in("acme-orders#171", "orders"), None);
-    assert_eq!(PrKey::number_in("acme-orders", "acme-orders"), None);
+    assert_eq!(PrKey::number_in("acme-orders#171", &orders), None);
+    assert_eq!(PrKey::number_in("acme-orders", &acme_orders), None);
     assert!(PrKey::same_repo("acme-orders#171", "acme-orders#3"));
     assert!(!PrKey::same_repo("acme-orders#171", "acme-web#171"));
     assert!(!PrKey::same_repo("acme-orders", "acme-orders"));
@@ -97,7 +102,7 @@ fn keys_are_told_apart_by_repo() {
 #[test]
 fn a_key_is_shown_with_a_space_before_its_number() {
     assert_eq!(
-        PrKey::new("acme-orders", PrNumber::new(171)).shown(),
+        PrKey::new("acme-orders".parse().unwrap(), PrNumber::new(171)).shown(),
         "acme-orders #171"
     );
     assert_eq!(PrKey::shown_of("acme-orders#171"), "acme-orders #171");

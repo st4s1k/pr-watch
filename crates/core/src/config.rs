@@ -128,27 +128,29 @@ impl Settings {
         self.0["auto_review"]["on"].as_bool().unwrap_or(true)
     }
 
-    pub fn repo_auto_review(&self, repo: &str) -> bool {
+    pub fn repo_auto_review(&self, repo: &RepoName) -> bool {
+        let name = repo.as_str();
         self.0["repos"]
             .as_array()
             .into_iter()
             .flatten()
             .find(|one| {
-                one["name"].as_str() == Some(repo)
+                one["name"].as_str() == Some(name)
                     || one["repo"]
                         .as_str()
-                        .is_some_and(|full| full.rsplit('/').next() == Some(repo))
+                        .is_some_and(|full| full.rsplit('/').next() == Some(name))
             })
             .and_then(|one| one["auto_review"].as_bool())
             .unwrap_or(true)
     }
 
-    pub fn repo_review_on(&self, repo: &str) -> bool {
+    pub fn repo_review_on(&self, repo: &RepoName) -> bool {
         self.auto_review() && self.repo_auto_review(repo) && !self.repo_review_none(repo)
     }
 
-    fn repo_review_none(&self, repo: &str) -> bool {
-        let matches_repo = |name: &str| name == repo || name.rsplit('/').next() == Some(repo);
+    fn repo_review_none(&self, repo: &RepoName) -> bool {
+        let wanted = repo.as_str();
+        let matches_repo = |name: &str| name == wanted || name.rsplit('/').next() == Some(wanted);
         let repo_level_none = self.0["repos"]
             .as_array()
             .into_iter()
@@ -179,13 +181,13 @@ impl Settings {
             .and_then(|n| u32::try_from(n).ok())
     }
 
-    pub fn auto_reviewed(&self) -> BTreeSet<String> {
+    pub fn auto_reviewed(&self) -> BTreeSet<RepoName> {
         if !self.auto_review() {
             return BTreeSet::new();
         }
         self.watched()
             .into_iter()
-            .map(|repo| repo.name.to_string())
+            .map(|repo| repo.name)
             .filter(|name| self.repo_auto_review(name))
             .collect()
     }
@@ -206,7 +208,8 @@ impl Settings {
         self.0["auto_rebase"]["on"].as_bool().unwrap_or(false)
     }
 
-    pub fn rebase_check(&self, name: &str) -> String {
+    pub fn rebase_check(&self, name: &RepoName) -> String {
+        let wanted = name.as_str();
         let mine = self.0["repos"]
             .as_array()
             .into_iter()
@@ -217,9 +220,9 @@ impl Settings {
                         entry["repo"]
                             .as_str()
                             .and_then(|repo| repo.rsplit('/').next())
-                            == Some(name)
+                            == Some(wanted)
                     },
-                    |short| short == name,
+                    |short| short == wanted,
                 )
             });
         mine.and_then(|entry| entry["auto_rebase"]["check"].as_str())
@@ -232,15 +235,16 @@ impl Settings {
         self.0["tickets"]["ask_reviewers"].as_bool().unwrap_or(true)
     }
 
-    pub fn reviewer_group(&self, name: &str) -> Option<(String, Vec<String>)> {
+    pub fn reviewer_group(&self, name: &RepoName) -> Option<(String, Vec<String>)> {
+        let wanted = name.as_str();
         let config = &self.0;
         let own = config["repos"]
             .as_array()
             .into_iter()
             .flatten()
             .filter(|entry| {
-                entry["name"].as_str() == Some(name)
-                    || entry["repo"].as_str().and_then(|r| r.rsplit('/').next()) == Some(name)
+                entry["name"].as_str() == Some(wanted)
+                    || entry["repo"].as_str().and_then(|r| r.rsplit('/').next()) == Some(wanted)
             })
             .find_map(|entry| entry["reviewer_group"].as_str().filter(|g| !g.is_empty()));
         let group = own.or_else(|| {
@@ -272,27 +276,30 @@ impl Settings {
         self.0["solve_conflicts"]["on"].as_bool().unwrap_or(true)
     }
 
-    pub fn repo(&self, name: &str) -> Option<Repo> {
-        self.watched()
-            .into_iter()
-            .find(|repo| repo.name.as_str() == name)
+    pub fn repo(&self, name: &RepoName) -> Option<Repo> {
+        self.watched().into_iter().find(|repo| repo.name == *name)
     }
 
-    pub fn repo_with_login(&self, name: &str, account: Option<&dyn Account>) -> Option<Repo> {
+    pub fn repo_with_login(
+        &self,
+        name: &RepoName,
+        account: Option<&dyn Account>,
+    ) -> Option<Repo> {
         self.repo(name)
             .map(|repo| Self::resolve_login(repo, account))
     }
 
-    pub fn environments(&self, repo: &str) -> Vec<Environment> {
+    pub fn environments(&self, repo: &RepoName) -> Vec<Environment> {
+        let wanted = repo.as_str();
         let entry = self.0["repos"]
             .as_array()
             .into_iter()
             .flatten()
             .find(|one| {
-                one["name"].as_str() == Some(repo)
-                    || one["repo"]
-                        .as_str()
-                        .is_some_and(|full| full == repo || full.rsplit('/').next() == Some(repo))
+                one["name"].as_str() == Some(wanted)
+                    || one["repo"].as_str().is_some_and(|full| {
+                        full == wanted || full.rsplit('/').next() == Some(wanted)
+                    })
             });
         entry
             .and_then(|one| one["environments"].as_array())

@@ -70,7 +70,7 @@ impl Record {
             return repo;
         }
         match &self.key {
-            SessionKey::Part(_, repo) => repo,
+            SessionKey::Part(_, repo) => repo.as_str(),
             SessionKey::Ticket(ticket) => {
                 Self::repo_of_ticket_folder(&self.folder, ticket.as_str())
             }

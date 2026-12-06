@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 #[serde(from = "String")]
 pub enum SessionKey {
     Ticket(TicketKey),
-    Part(TicketKey, String),
+    Part(TicketKey, prw_core::reponame::RepoName),
     Pr(PrKey),
     Chat(String),
     #[default]
@@ -26,7 +26,7 @@ impl SessionKey {
         }
         if let Ok((ticket, repo)) = TicketKey::parse_unit(text) {
             return match repo {
-                Some(repo) => Self::Part(ticket, repo.to_string()),
+                Some(repo) => Self::Part(ticket, repo),
                 None => Self::Ticket(ticket),
             };
         }
@@ -36,8 +36,8 @@ impl SessionKey {
         Self::Chat(text.to_string())
     }
 
-    pub fn part(ticket: TicketKey, repo: impl Into<String>) -> Self {
-        Self::Part(ticket, repo.into())
+    pub fn part(ticket: TicketKey, repo: prw_core::reponame::RepoName) -> Self {
+        Self::Part(ticket, repo)
     }
 
     pub fn ticket(&self) -> Option<&TicketKey> {
@@ -47,7 +47,7 @@ impl SessionKey {
         }
     }
 
-    pub fn part_repo(&self) -> Option<&str> {
+    pub fn part_repo(&self) -> Option<&prw_core::reponame::RepoName> {
         match self {
             Self::Part(_, repo) => Some(repo),
             Self::Ticket(_) | Self::Pr(_) | Self::Chat(_) | Self::Empty => None,

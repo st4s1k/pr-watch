@@ -49,7 +49,10 @@ impl Rules {
     }
 
     pub(crate) fn auto_on(&self, state_dir: &StateDir, repo: &str) -> bool {
-        self.on && Settings::of(state_dir).repo_review_on(repo)
+        self.on
+            && repo
+                .parse()
+                .is_ok_and(|name| Settings::of(state_dir).repo_review_on(&name))
     }
 
     pub(crate) fn mine_on(state_dir: &StateDir) -> bool {

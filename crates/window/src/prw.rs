@@ -256,7 +256,10 @@ impl CardAction {
     pub fn send(self, prw: &dyn Prw) -> Box<dyn Flight> {
         match self {
             CardAction::ReviewNow { repo, number, .. } => {
-                Box::new(prw.review_now(PrKey::new(repo, number)))
+                let pr = repo
+                    .parse()
+                    .map_or_else(|_| PrKey::empty(number), |name| PrKey::new(name, number));
+                Box::new(prw.review_now(pr))
             }
             CardAction::Queue { press } => {
                 let (path, body) = press.wire();

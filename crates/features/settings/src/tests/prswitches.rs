@@ -39,7 +39,7 @@ fn signed_in() -> MockAccount {
 }
 
 fn refused(state_dir: &StateDir, reads: &MockPrReads) -> String {
-    let pr = PrKey::new("orders", prw_core::PrNumber::new(167));
+    let pr = PrKey::new("orders".parse().unwrap(), prw_core::PrNumber::new(167));
     let account = signed_in();
     match PrSwitches::of(state_dir, &pr, Ok(reads))
         .with_account(Some(&account))
@@ -54,7 +54,7 @@ fn refused(state_dir: &StateDir, reads: &MockPrReads) -> String {
 fn an_open_pr_of_yours_shows_its_switches_off_until_set() {
     let state_dir = world("open");
     let reads = viewed(json!({"state": "OPEN", "author": {"login": "me"}}));
-    let pr = PrKey::new("orders", prw_core::PrNumber::new(167));
+    let pr = PrKey::new("orders".parse().unwrap(), prw_core::PrNumber::new(167));
     let account = signed_in();
     let shown = PrSwitches::of(&state_dir, &pr, Ok(&reads))
         .with_account(Some(&account))
@@ -102,7 +102,7 @@ fn a_pr_github_did_not_read_says_why() {
 #[test]
 fn with_no_gh_the_pr_is_not_read_and_says_so() {
     let state_dir = world("nogh");
-    let pr = PrKey::new("orders", prw_core::PrNumber::new(167));
+    let pr = PrKey::new("orders".parse().unwrap(), prw_core::PrNumber::new(167));
     let missing = GithubError::NoGh.to_string();
     let refused = PrSwitches::of(&state_dir, &pr, Err(&missing)).read();
     assert!(matches!(
@@ -115,7 +115,7 @@ fn with_no_gh_the_pr_is_not_read_and_says_so() {
 fn a_repo_that_is_not_watched_is_named_and_github_is_not_asked() {
     let state_dir = world("unknown");
     let reads = MockPrReads::new();
-    let pr = PrKey::new("billing", prw_core::PrNumber::new(3));
+    let pr = PrKey::new("billing".parse().unwrap(), prw_core::PrNumber::new(3));
     assert!(matches!(
         PrSwitches::of(&state_dir, &pr, Ok(&reads)).read(),
         Err(Error::UnknownRepo(repo)) if repo == "billing"

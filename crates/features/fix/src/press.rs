@@ -35,7 +35,12 @@ pub struct Press;
 
 impl Press {
     fn pr_of(ctx: &Ctx, state_dir: &StateDir, pr: &PrKey) -> Result<(String, String), Error> {
-        if Settings::of(state_dir).repo(pr.repo()).is_none() || pr.number().get() == 0 {
+        if pr
+            .repo_name()
+            .and_then(|name| Settings::of(state_dir).repo(&name))
+            .is_none()
+            || pr.number().get() == 0
+        {
             return Err(Error::NoPr);
         }
         let (key, toast) = (pr.to_string(), pr.shown());
@@ -481,7 +486,10 @@ impl Press {
             Ok(found) => found,
             Err(why) => return (false, why.to_string()),
         };
-        let Some(repo) = Settings::of(state_dir).repo(pr.repo()) else {
+        let Some(repo) = pr
+            .repo_name()
+            .and_then(|name| Settings::of(state_dir).repo(&name))
+        else {
             return (false, Error::NoPr.to_string());
         };
         let fixes = match fixes {

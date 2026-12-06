@@ -1,10 +1,11 @@
+use prw_core::reponame::RepoName;
 use std::collections::BTreeSet;
 
 #[derive(Default)]
-pub(crate) struct Reviewing(Option<BTreeSet<String>>);
+pub(crate) struct Reviewing(Option<BTreeSet<RepoName>>);
 
 impl Reviewing {
-    pub(crate) fn look(&mut self, now: BTreeSet<String>) -> Vec<String> {
+    pub(crate) fn look(&mut self, now: BTreeSet<RepoName>) -> Vec<RepoName> {
         let joined = self
             .0
             .as_ref()

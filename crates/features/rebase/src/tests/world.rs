@@ -208,7 +208,9 @@ impl World {
     }
 
     pub fn repo(&self) -> Repo {
-        let mut repo = Settings::of(&self.state_dir).repo("orders").unwrap();
+        let mut repo = Settings::of(&self.state_dir)
+            .repo(&"orders".parse().unwrap())
+            .unwrap();
         repo.me = "me".into();
         repo
     }

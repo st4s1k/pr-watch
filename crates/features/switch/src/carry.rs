@@ -129,8 +129,13 @@ impl Plan {
                             .filter(|key| !found[**key].is_null())
                             .map(|key| (key.to_string(), found[*key].clone()))
                             .collect();
+                        let number = prw_core::PrNumber::new(number);
+                        let pr = name
+                            .parse()
+                            .map_or_else(|_| PrKey::empty(number), |repo| PrKey::new(repo, number))
+                            .to_string();
                         self.finals.push(Final {
-                            pr: PrKey::new(&name, prw_core::PrNumber::new(number)).to_string(),
+                            pr,
                             id: text(found, "id"),
                             event,
                             detail: Some(Value::Object(detail)),

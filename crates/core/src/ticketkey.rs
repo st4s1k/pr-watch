@@ -32,17 +32,14 @@ impl TicketKey {
             && digits.bytes().all(|b| b.is_ascii_digit())
     }
 
-    pub fn parse_unit(text: &str) -> Result<(TicketKey, Option<&str>), BadTicketKey> {
+    pub fn parse_unit(
+        text: &str,
+    ) -> Result<(TicketKey, Option<crate::reponame::RepoName>), BadTicketKey> {
         match text.split_once('@') {
-            Some((key, repo))
-                if !repo.is_empty()
-                    && !repo.contains('@')
-                    && !repo.chars().any(char::is_whitespace) =>
-            {
-                let key = key.parse().map_err(|_| BadTicketKey(text.to_string()))?;
-                Ok((key, Some(repo)))
-            }
-            Some(_) => Err(BadTicketKey(text.to_string())),
+            Some((key, repo)) => match (key.parse(), repo.parse::<crate::reponame::RepoName>()) {
+                (Ok(key), Ok(repo)) => Ok((key, Some(repo))),
+                _ => Err(BadTicketKey(text.to_string())),
+            },
             None => Ok((text.parse()?, None)),
         }
     }

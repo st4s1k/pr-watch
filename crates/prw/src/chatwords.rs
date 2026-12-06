@@ -145,8 +145,7 @@ impl ChatWords<'_> {
 
     fn pass_head(&self, pr: &PrKey) -> Option<String> {
         let conn = self.app.open().ok()?;
-        let key =
-            PrKey::new(self.app.watched(pr.repo()).ok()?.name.as_str(), pr.number()).to_string();
+        let key = PrKey::new(self.app.watched(pr.repo()).ok()?.name, pr.number()).to_string();
         SessionWords::pass_head(&conn, &key, &Self::session(), clock::now())
     }
 

@@ -273,11 +273,13 @@ impl Runs {
 
     pub fn on_cards(conn: &Connection, state: &mut Value) -> Result<(), Failure> {
         let put = |card: &mut Value, private: bool| -> Result<(), Failure> {
-            let key = PrKey::new(
-                card["repo"].as_str().unwrap_or_default(),
-                prw_core::PrNumber::new(card["number"].as_u64().unwrap_or(0)),
-            )
-            .to_string();
+            let number = prw_core::PrNumber::new(card["number"].as_u64().unwrap_or(0));
+            let key = card["repo"]
+                .as_str()
+                .unwrap_or_default()
+                .parse()
+                .map_or_else(|_| PrKey::empty(number), |repo| PrKey::new(repo, number))
+                .to_string();
             if card["background"]["phase"] == "reviewing" {
                 let ending = card["background"]["ending"] == true;
                 if let Some(progress) = Self::progress(conn, &key, ending, private)? {

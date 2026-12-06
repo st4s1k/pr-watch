@@ -89,8 +89,9 @@ impl<'a> PrSwitches<'a> {
         let (state_dir, pr) = (self.state_dir, self.pr);
         let repo = pr.repo();
         let settings = Settings::of(state_dir);
-        let watched = settings
-            .repo_with_login(repo, self.account)
+        let watched = pr
+            .repo_name()
+            .and_then(|name| settings.repo_with_login(&name, self.account))
             .ok_or_else(|| Error::UnknownRepo(repo.to_string()))?;
         if let Some(why) = self.refusal(&watched) {
             return Err(Error::Refused(why));

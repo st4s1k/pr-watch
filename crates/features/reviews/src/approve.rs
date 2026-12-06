@@ -38,8 +38,10 @@ impl<'a> Approve<'a> {
         let number = prw_core::PrNumber::new(request["pr"].as_u64().unwrap_or(0));
         let said =
             |code: u16, ok: bool, message: String| (code, json!({"ok": ok, "message": message}));
-        let Some(repo) = Settings::of(self.state_dir)
-            .repo_with_login(name, self.account)
+        let Some(repo) = name
+            .parse()
+            .ok()
+            .and_then(|name| Settings::of(self.state_dir).repo_with_login(&name, self.account))
             .filter(|_| number.get() > 0)
         else {
             return said(
@@ -48,7 +50,7 @@ impl<'a> Approve<'a> {
                 format!("{name} #{number} is not a PR of a repo prw watches"),
             );
         };
-        let key = PrKey::new(repo.name.as_str(), number).to_string();
+        let key = PrKey::new(repo.name.clone(), number).to_string();
         if let Some(refused) = Self::refusal(ctx, &key, head) {
             return said(409, false, refused);
         }

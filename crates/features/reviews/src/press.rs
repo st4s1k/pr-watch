@@ -127,7 +127,12 @@ impl<'a> Press<'a> {
     }
 
     pub(crate) fn named(state_dir: &StateDir, pr: &PrKey) -> Result<(String, String), Said> {
-        if Settings::of(state_dir).repo(pr.repo()).is_none() || pr.number().get() == 0 {
+        if pr
+            .repo_name()
+            .and_then(|name| Settings::of(state_dir).repo(&name))
+            .is_none()
+            || pr.number().get() == 0
+        {
             return Err(Said::no("which PR?"));
         }
         Ok((pr.to_string(), pr.shown()))

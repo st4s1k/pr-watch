@@ -26,7 +26,7 @@ impl ErrorWords<'_> {
             let named = match (pr.contains('#'), number) {
                 (true, _) => pr.parse::<PrKey>().map_err(|_| not_a_number())?,
                 (false, Some(number)) => {
-                    PrKey::new(pr, number.parse().map_err(|_| not_a_number())?)
+                    PrKey::of(pr.parse()?, number.parse().map_err(|_| not_a_number())?)
                 }
                 (false, None) => return Err(usage(REPORT)),
             };

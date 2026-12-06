@@ -332,7 +332,7 @@ impl TicketRun<'_> {
         let Some(ticket) = ticket else {
             return Ok(None);
         };
-        if let Some(repo) = PrKey::repo_of(key) {
+        if let Some(repo) = PrKey::repo_of(key).and_then(|repo| repo.parse().ok()) {
             if let Some(session) =
                 Record::of_key(conn, &prw_sessions::SessionKey::part(ticket.clone(), repo))
                     .ok()

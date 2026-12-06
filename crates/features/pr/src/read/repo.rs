@@ -67,7 +67,7 @@ fn hide_old_notes(
         .as_array()
         .map_or(&[][..], Vec::as_slice);
     let key = PrKey::new(
-        repo.name.as_str(),
+        repo.name.clone(),
         PrNumber::new(node["number"].as_u64().unwrap_or(0)),
     );
     let mut refused = Vec::new();

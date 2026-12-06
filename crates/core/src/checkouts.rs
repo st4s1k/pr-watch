@@ -216,7 +216,7 @@ impl<'a> Checkouts<'a> {
         Ok(place)
     }
 
-    pub fn all(&self) -> Vec<(String, PrNumber, PathBuf)> {
+    pub fn all(&self) -> Vec<(crate::reponame::RepoName, PrNumber, PathBuf)> {
         let Ok(entries) = fs::read_dir(self.state.checkouts()) else {
             return Vec::new();
         };
@@ -226,7 +226,7 @@ impl<'a> Checkouts<'a> {
                 let name = entry.file_name().to_string_lossy().into_owned();
                 let (repo, number) = name.rsplit_once('-')?;
                 Some((
-                    repo.to_string(),
+                    repo.parse().ok()?,
                     PrNumber::new(number.parse().ok()?),
                     entry.path(),
                 ))
@@ -241,7 +241,7 @@ impl<'a> Checkouts<'a> {
 
     pub fn for_ticket(&self, repo: &Repo, key: &TicketKey) -> Result<PathBuf, CheckoutsError> {
         let clone = self.clone_fetch(repo, &[])?;
-        let place = self.state.ticket_worktree(repo.name.as_str(), key);
+        let place = self.state.ticket_worktree(&repo.name, key);
         if place.join(".git").exists() {
             return Ok(place);
         }
@@ -255,7 +255,7 @@ impl<'a> Checkouts<'a> {
     }
 
     pub fn remove_ticket(&self, repo: &Repo, key: &TicketKey) -> Result<(), CheckoutsError> {
-        self.drop_worktree(repo, &self.state.ticket_worktree(repo.name.as_str(), key))
+        self.drop_worktree(repo, &self.state.ticket_worktree(&repo.name, key))
     }
 
     fn drop_leftovers(&self, clone: &Path, pr: &PrKey) -> Result<(), CheckoutsError> {

@@ -172,7 +172,7 @@ impl PushWords<'_> {
 
     fn as_watched(&self, pr: PrKey) -> PrKey {
         match self.app.watched(pr.repo()) {
-            Ok(repo) => PrKey::new(repo.name.as_str(), pr.number()),
+            Ok(repo) => PrKey::new(repo.name, pr.number()),
             Err(_) => pr,
         }
     }

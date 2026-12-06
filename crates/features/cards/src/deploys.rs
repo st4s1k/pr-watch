@@ -5,6 +5,7 @@ use prw_core::environment::Environment;
 use prw_core::gh::Failed;
 use prw_core::memory::Memory;
 use prw_core::prreads::PrReads;
+use prw_core::reponame::RepoName;
 use prw_core::reposlug::RepoSlug;
 use prw_core::settings::Repo;
 use prw_core::store::Connection;
@@ -93,7 +94,7 @@ impl Deploys {
     pub fn refresh(
         &mut self,
         shown: &[Shown],
-        envs: &dyn Fn(&str) -> Vec<Environment>,
+        envs: &dyn Fn(&RepoName) -> Vec<Environment>,
         reads: &dyn PrReads,
         branches: &dyn Branches,
     ) {
@@ -102,7 +103,7 @@ impl Deploys {
         let mut files = Map::new();
         let mut prs = Map::new();
         for one in shown {
-            let list = envs(one.repo.name.as_str());
+            let list = envs(&one.repo.name);
             if list.is_empty() {
                 continue;
             }

@@ -184,10 +184,11 @@ impl DidView {
             }
             return;
         }
-        self.choosing = Some((
-            at.to_string(),
-            prw.tool_read(Self::path(&PrKey::new(&self.repo, self.number), Some(at))),
-        ));
+        let pr = self.repo.parse().map_or_else(
+            |_| PrKey::empty(self.number),
+            |name| PrKey::new(name, self.number),
+        );
+        self.choosing = Some((at.to_string(), prw.tool_read(Self::path(&pr, Some(at)))));
     }
 
     fn show(&mut self, panel: DidPanel, at: &str) {
@@ -220,8 +221,11 @@ impl DidView {
                     let at = panel.at.clone();
                     self.show(panel.clone(), &at);
                 }
-                self.listing =
-                    Some(prw.tool_read(Self::path(&PrKey::new(&self.repo, self.number), None)));
+                let pr = self.repo.parse().map_or_else(
+                    |_| PrKey::empty(self.number),
+                    |name| PrKey::new(name, self.number),
+                );
+                self.listing = Some(prw.tool_read(Self::path(&pr, None)));
             }
         }
     }

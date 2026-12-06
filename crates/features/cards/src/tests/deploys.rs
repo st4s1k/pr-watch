@@ -2,6 +2,7 @@ use prw_core::branches::MockBranches;
 use prw_core::environment::Environment;
 use prw_core::gh::Failed;
 use prw_core::prreads::MockPrReads;
+use prw_core::reponame::RepoName;
 use prw_core::settings::Repo;
 use prw_core::GithubError;
 use serde_json::Value;
@@ -35,11 +36,11 @@ fn shown(number: u64, merge: &str) -> Shown {
     }
 }
 
-fn two(_: &str) -> Vec<Environment> {
+fn two(_: &RepoName) -> Vec<Environment> {
     vec![env("dev"), env("stage")]
 }
 
-fn none(_: &str) -> Vec<Environment> {
+fn none(_: &RepoName) -> Vec<Environment> {
     vec![]
 }
 
@@ -107,7 +108,7 @@ fn an_unread_file_or_unknown_revision_shows_unknown_with_why() {
     files(&mut branches, &[("stage", "v-gone"), ("prod", "v9")]);
     let mut reads = MockPrReads::new();
     compares(&mut reads, &[("v9", 0)]);
-    let three = |_: &str| vec![env("dev"), env("stage"), env("prod")];
+    let three = |_: &RepoName| vec![env("dev"), env("stage"), env("prod")];
     let mut deploys = Deploys(Value::Null);
     deploys.refresh(&[shown(7, "m7")], &three, &reads, &branches);
     assert_eq!(
@@ -135,7 +136,7 @@ fn a_repo_without_environments_reads_nothing() {
 
 #[test]
 fn a_moved_revision_turns_deployed_at_the_next_refresh() {
-    let one = |_: &str| vec![env("dev")];
+    let one = |_: &RepoName| vec![env("dev")];
     let mut branches = MockBranches::new();
     files(&mut branches, &[("dev", "v1")]);
     let mut reads = MockPrReads::new();
@@ -154,7 +155,7 @@ fn a_moved_revision_turns_deployed_at_the_next_refresh() {
 
 #[test]
 fn a_pr_gone_from_the_page_reads_nothing_and_drops_its_chips() {
-    let one = |_: &str| vec![env("dev")];
+    let one = |_: &RepoName| vec![env("dev")];
     let mut branches = MockBranches::new();
     files(&mut branches, &[("dev", "v1")]);
     let mut reads = MockPrReads::new();
@@ -170,7 +171,7 @@ fn a_pr_gone_from_the_page_reads_nothing_and_drops_its_chips() {
 
 #[test]
 fn an_earlier_merge_is_deployed_when_the_later_one_is() {
-    let one = |_: &str| vec![env("dev")];
+    let one = |_: &RepoName| vec![env("dev")];
     let mut branches = MockBranches::new();
     branches
         .expect_file_since()
@@ -186,7 +187,7 @@ fn an_earlier_merge_is_deployed_when_the_later_one_is() {
 
 #[test]
 fn an_unchanged_file_reuses_the_verdict() {
-    let one = |_: &str| vec![env("dev")];
+    let one = |_: &RepoName| vec![env("dev")];
     let mut branches = MockBranches::new();
     files(&mut branches, &[("dev", "v1")]);
     let mut reads = MockPrReads::new();

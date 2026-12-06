@@ -932,7 +932,10 @@ fn review_now_posts_its_press_and_reads_the_busy_question() {
         r#"{"ok":true,"message":"api #212: waits at the front, its queue's workers are busy","busy":{"key":"api#212","queue":"prs","title":"All 2 PR-review workers are busy","sub":"Start api #212 now?","pause":{"repo":"web","pr":81,"title":"Pause web #81 and start it","text":"web #81 started by itself at 11:02."},"add":{"title":"Add another worker and start it","text":"3 reviews at the same time."},"wait":{"title":"Wait at the front","text":"It starts when a worker is free."}},"status":{"repos":[]}}"#,
     );
     let pressed = served(serving.state_dir.clone())
-        .review_now(prw_core::PrKey::new("api", prw_core::PrNumber::new(212)))
+        .review_now(prw_core::PrKey::new(
+            "api".parse().unwrap(),
+            prw_core::PrNumber::new(212),
+        ))
         .recv()
         .unwrap()
         .unwrap();
@@ -967,7 +970,10 @@ fn a_refused_review_now_says_why() {
         r#"{"ok":false,"message":"api #212: its review runs now"}"#,
     );
     let answer = served(serving.state_dir.clone())
-        .review_now(prw_core::PrKey::new("api", prw_core::PrNumber::new(212)))
+        .review_now(prw_core::PrKey::new(
+            "api".parse().unwrap(),
+            prw_core::PrNumber::new(212),
+        ))
         .recv()
         .unwrap();
     serving.finish();
@@ -982,7 +988,10 @@ fn a_refused_review_now_says_why_without_the_prs_name() {
         r#"{"ok":false,"message":"api #212: its review is paused: Resume it","line":"its review is paused: Resume it"}"#,
     );
     let answer = served(serving.state_dir.clone())
-        .review_now(prw_core::PrKey::new("api", prw_core::PrNumber::new(212)))
+        .review_now(prw_core::PrKey::new(
+            "api".parse().unwrap(),
+            prw_core::PrNumber::new(212),
+        ))
         .recv()
         .unwrap();
     serving.finish();

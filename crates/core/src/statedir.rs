@@ -77,7 +77,7 @@ impl StateDir {
             .join(format!("{}-{}", pr.repo(), pr.number()))
     }
 
-    pub fn ticket_worktree(&self, repo: &str, key: &TicketKey) -> PathBuf {
+    pub fn ticket_worktree(&self, repo: &crate::reponame::RepoName, key: &TicketKey) -> PathBuf {
         self.checkouts()
             .join("tickets")
             .join(format!("{repo}-{key}"))

@@ -178,7 +178,7 @@ fn begin_parts_checks_out_second_repo_and_starts_its_part_session() {
     std::fs::create_dir_all(&skill).unwrap();
     std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
 
-    let target = dir.ticket_worktree("payments", &"PRJ-1".parse().unwrap());
+    let target = dir.ticket_worktree(&"payments".parse().unwrap(), &"PRJ-1".parse().unwrap());
     let mut git = MockGit::new();
     git.expect_fetch()
         .times(1)

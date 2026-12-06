@@ -14,7 +14,7 @@ fn pr_of(id: &str, ticket: &str, number: &str) -> Option<String> {
     let repo = id
         .strip_prefix(&format!("{ticket}-"))?
         .strip_suffix(&format!("-{number}-{FIX}"))?;
-    Some(PrKey::new(repo, number.parse().ok()?).to_string())
+    Some(PrKey::new(repo.parse().ok()?, number.parse().ok()?).to_string())
 }
 
 pub struct Strays<'a> {

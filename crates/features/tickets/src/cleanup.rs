@@ -74,8 +74,11 @@ impl Cleanup<'_> {
         if !git.files(folder, Files::Changed)?.is_empty() {
             return Ok(false);
         }
-        let watched = Settings::of(self.state_dir)
-            .repo(&work.repo)
+        let watched = work
+            .repo
+            .parse()
+            .ok()
+            .and_then(|name| Settings::of(self.state_dir).repo(&name))
             .ok_or_else(|| InstructionsError::NotYourRepo(work.repo.clone()))?;
         let branches = self.branches.ok_or(GithubError::NoGh)?;
         let (ticket, _) =

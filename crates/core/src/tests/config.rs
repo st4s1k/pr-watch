@@ -1,10 +1,11 @@
 use super::Settings;
 use crate::github::MergeMethod;
+use crate::reponame::RepoName;
 use serde_json::json;
 use std::collections::BTreeSet;
 
-fn names(set: BTreeSet<String>) -> Vec<String> {
-    set.into_iter().collect()
+fn names(set: BTreeSet<RepoName>) -> Vec<String> {
+    set.into_iter().map(|name| name.to_string()).collect()
 }
 
 fn config(all: bool) -> Settings {
@@ -27,10 +28,11 @@ fn a_repo_turned_off_is_not_auto_reviewed_and_all_off_leaves_none() {
 #[test]
 fn a_repo_is_found_by_its_name_or_the_last_part_of_its_address() {
     let settings = config(true);
-    assert!(settings.repo_auto_review("orders"));
-    assert!(settings.repo_auto_review("github"));
-    assert!(!settings.repo_auto_review("billing"));
-    assert!(settings.repo_auto_review("unknown"));
+    let named = |name: &str| name.parse::<RepoName>().unwrap();
+    assert!(settings.repo_auto_review(&named("orders")));
+    assert!(settings.repo_auto_review(&named("github")));
+    assert!(!settings.repo_auto_review(&named("billing")));
+    assert!(settings.repo_auto_review(&named("unknown")));
 }
 
 #[test]
@@ -61,7 +63,7 @@ fn a_repos_environments_come_in_order_and_one_with_a_problem_is_left_out() {
     ]}));
     let names = |repo: &str| -> Vec<String> {
         settings
-            .environments(repo)
+            .environments(&repo.parse().unwrap())
             .into_iter()
             .map(|one| one.name)
             .collect()

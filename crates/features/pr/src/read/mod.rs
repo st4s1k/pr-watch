@@ -46,7 +46,7 @@ fn waits(why: &str) -> bool {
 
 fn numbers_of(keys: &[String], repo: &settings::Repo) -> Vec<prw_core::PrNumber> {
     keys.iter()
-        .filter_map(|key| PrKey::number_in(key, repo.name.as_str()))
+        .filter_map(|key| PrKey::number_in(key, &repo.name))
         .collect()
 }
 

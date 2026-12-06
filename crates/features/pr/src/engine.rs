@@ -263,7 +263,12 @@ impl Ctx<'_> {
             .unwrap_or_default();
         let settings = Settings::of(self.state_dir);
         picture.pass.active = pass_active(self.conn, key)?;
-        let auto = settings.repo_review_on(PrKey::repo_of(key).unwrap_or(key))
+        let auto = key
+            .parse::<PrKey>()
+            .ok()
+            .and_then(|pr| pr.repo_name())
+            .or_else(|| key.parse::<prw_core::reponame::RepoName>().ok())
+            .is_some_and(|repo| settings.repo_review_on(&repo))
             && settings
                 .review_max_lines()
                 .is_none_or(|max| picture.size <= max);
@@ -398,7 +403,7 @@ impl Ctx<'_> {
                 for row in &kept {
                     let old = row.key.strip_prefix(&prefix);
                     if let Some(number) = old.and_then(|number| number.parse().ok()) {
-                        let new = PrKey::new(repo.name.as_str(), number).to_string();
+                        let new = PrKey::new(repo.name.clone(), number).to_string();
                         Fold::run(self.conn, &row.key, &new)?;
                     }
                 }

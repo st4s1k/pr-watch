@@ -93,8 +93,12 @@ impl<'a> Node<'a> {
             Vec::new()
         };
         let changes_url = changes_url.unwrap_or_default().to_string();
+        let pr_key = self.name.parse().map_or_else(
+            |_| PrKey::empty(pull.number),
+            |repo| PrKey::of(repo, pull.number),
+        );
         let picture = Picture {
-            key: PrKey::new(self.name, pull.number).to_string(),
+            key: pr_key.to_string(),
             author: author.into(),
             mine: is_me(author),
             size: self.size(),

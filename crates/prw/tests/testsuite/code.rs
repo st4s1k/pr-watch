@@ -3857,7 +3857,7 @@ mod adapter_id_types {
         fields: &'static [(&'static str, &'static str)],
     }
 
-    const RULES: [PortRule; 7] = [
+    const RULES: [PortRule; 8] = [
         PortRule {
             file: "crates/core/src/ticketboard.rs",
             fns: &[
@@ -3896,14 +3896,7 @@ mod adapter_id_types {
         },
         PortRule {
             file: "crates/core/src/branches.rs",
-            fns: &[
-                "branches_named",
-                "release_list",
-                "latest_release",
-                "release_list_since",
-                "file_since",
-                "download",
-            ],
+            fns: &[],
             params: &["key", "repo"],
             ret_fns: &[],
             fields: &[],
@@ -3921,7 +3914,7 @@ mod adapter_id_types {
                 "remove_ticket",
             ],
             params: &["key", "repo"],
-            ret_fns: &[],
+            ret_fns: &["all"],
             fields: &[],
         },
         PortRule {
@@ -3951,6 +3944,13 @@ mod adapter_id_types {
             params: &["repo"],
             ret_fns: &[],
             fields: &[("Repo", "repo"), ("Repo", "name")],
+        },
+        PortRule {
+            file: "crates/core/src/statedir.rs",
+            fns: &["ticket_worktree"],
+            params: &["repo", "key"],
+            ret_fns: &[],
+            fields: &[],
         },
     ];
 

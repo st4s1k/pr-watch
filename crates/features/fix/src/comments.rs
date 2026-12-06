@@ -110,8 +110,9 @@ impl Comments {
         let key = pr.to_string();
         PullRequest::load(ctx, &key)?;
         let repo = pr.repo();
-        let watched = Settings::of(state_dir)
-            .repo(repo)
+        let watched = pr
+            .repo_name()
+            .and_then(|name| Settings::of(state_dir).repo(&name))
             .ok_or_else(|| refused(format!("{repo} is not a watched repo")))?;
         let draft = keep::Replies::on(ctx.conn)
             .draft(&key, thread)?

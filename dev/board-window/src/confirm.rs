@@ -54,7 +54,16 @@ pub fn ask(ctx: &egui::Context, question: Ask) {
 }
 
 pub fn show(ui: &mut Ui, b: &mut Board) {
-    let ctx = ui.ctx().clone();
+    show_ctx(ui.ctx(), b);
+}
+
+pub fn show_ctx(ctx: &egui::Context, b: &mut Board) {
+    if !b.read.is_null() && take_stop_now(ctx) {
+        ask(
+            ctx,
+            crate::runners::stop_now(b, crate::run::cmd(&["stop-all", "now"])),
+        );
+    }
     let Some(mut asked) = ctx.data(|d| d.get_temp::<Ask>(slot())) else {
         return;
     };
@@ -65,7 +74,7 @@ pub fn show(ui: &mut Ui, b: &mut Board) {
         words: &asked.words,
         icon: Some(icon),
     };
-    let answer = question::show(&ctx, question, asked.fresh);
+    let answer = question::show(ctx, question, asked.fresh);
     if answer == Answer::Yes {
         b.press(asked.words.clone(), asked.cmd.clone());
     }

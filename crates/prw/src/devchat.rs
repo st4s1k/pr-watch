@@ -1,3 +1,4 @@
+use crate::adapters::Adapters;
 use prw_chat::api::Api;
 use prw_chat::undo::Undo;
 use prw_chat::view::View;
@@ -8,7 +9,6 @@ use prw_core::cli::Cli;
 use prw_core::clock;
 use prw_core::config::Settings;
 use prw_core::here::Here;
-use prw_core::jira::RestBoard;
 use prw_core::notify::HostNotifier;
 use prw_core::programs::HostPrograms;
 use prw_core::session::sessionhost::SessionHost;
@@ -120,6 +120,7 @@ impl DevChatApi {
         }
     }
 
+    #[cfg(test)]
     pub fn dev_state_dir(&self) -> &StateDir {
         &self.dev_state_dir
     }
@@ -262,9 +263,9 @@ impl DevChatApi {
         let conn = store::open(&self.dev_state_dir.db()).ok()?;
         Chat::get(&conn, &id)?;
         let since = Self::query(path, "since").parse().unwrap_or(0);
-        let board = RestBoard::new(&self.dev_state_dir);
+        let adapters = Adapters::new(&self.dev_state_dir);
         let (status, body) =
-            View::of(&self.dev_state_dir, &conn, &board).read(&id, since, clock::now());
+            View::of(&self.dev_state_dir, &conn, adapters.board()).read(&id, since, clock::now());
         Some(Told {
             ok: status < 300,
             body,

@@ -5,9 +5,10 @@ use crate::reader::procs::{ps, Proc};
 use std::fs;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 const LABEL: &str = "local.pr-watch-runner";
+const DEV_APP_EXE: &str = "/Applications/PR Watch (Dev).app/Contents/MacOS/PR Watch (Dev)";
 
 pub struct LaunchAgent;
 
@@ -18,7 +19,12 @@ impl LaunchAgent {
             .replace('>', "&gt;")
     }
 
+    #[cfg(test)]
     pub fn plist(label: &str, tools: &str, path: &str) -> String {
+        Self::plist_for(label, tools, path, false)
+    }
+
+    pub fn plist_for(label: &str, tools: &str, path: &str, dev_app_installed: bool) -> String {
         let home = Self::escaped(&DevHome::of(tools).to_string_lossy());
         let named = std::env::var_os("PR_WATCH_DEV_HOME")
             .filter(|v| !v.is_empty())
@@ -29,19 +35,28 @@ impl LaunchAgent {
                 )
             })
             .unwrap_or_default();
-        let (label, tools, path) = (
+        let (label, tools_xml, path) = (
             Self::escaped(label),
             Self::escaped(tools),
             Self::escaped(path),
         );
+        let program_args = if dev_app_installed {
+            let exe = Self::escaped(DEV_APP_EXE);
+            format!(
+                "\t\t<string>{exe}</string>\n\t\t<string>--relaunched</string>\n\t\t<string>hidden</string>"
+            )
+        } else {
+            let prw_dev = Self::escaped(&format!("{tools}/{PROGRAM}"));
+            format!("\t\t<string>{prw_dev}</string>\n\t\t<string>tray</string>")
+        };
         format!(
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
     <!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n\
     <plist version=\"1.0\">\n<dict>\n\
-    \t<key>EnvironmentVariables</key>\n\t<dict>\n\t\t<key>PATH</key>\n\t\t<string>{path}</string>\n{named}\t</dict>\n\
+    \t<key>EnvironmentVariables</key>\n\t<dict>\n\t\t<key>PATH</key>\n\t\t<string>{path}</string>\n\t\t<key>PRW_DEV_TOOLS</key>\n\t\t<string>{tools_xml}</string>\n{named}\t</dict>\n\
     \t<key>KeepAlive</key>\n\t<dict>\n\t\t<key>SuccessfulExit</key>\n\t\t<false/>\n\t</dict>\n\
     \t<key>Label</key>\n\t<string>{label}</string>\n\
-    \t<key>ProgramArguments</key>\n\t<array>\n\t\t<string>{tools}/{PROGRAM}</string>\n\t\t<string>tray</string>\n\t</array>\n\
+    \t<key>ProgramArguments</key>\n\t<array>\n{program_args}\n\t</array>\n\
     \t<key>RunAtLoad</key>\n\t<true/>\n\
     \t<key>StandardErrorPath</key>\n\t<string>{home}/state/boot.log</string>\n\
     \t<key>StandardOutPath</key>\n\t<string>{home}/state/boot.log</string>\n\
@@ -54,7 +69,12 @@ impl LaunchAgent {
     }
 
     fn wanted(tools: &str) -> String {
-        Self::plist(LABEL, tools, &std::env::var("PATH").unwrap_or_default())
+        Self::plist_for(
+            LABEL,
+            tools,
+            &std::env::var("PATH").unwrap_or_default(),
+            Path::new(DEV_APP_EXE).is_file(),
+        )
     }
 
     pub fn rewrite(tools: &Path) {
@@ -80,17 +100,20 @@ impl LaunchAgent {
         }
     }
 
-    pub fn trays(table: &[Proc], program: &str) -> Vec<i32> {
-        let start = format!("{program} tray");
+    pub fn trays_for(table: &[Proc], prw_dev: &str, dev_app: &str, skip_pid: i32) -> Vec<i32> {
+        let tray_start = format!("{prw_dev} tray");
         table
             .iter()
-            .filter(|p| p.command.starts_with(&start) && !p.command.contains("--again"))
+            .filter(|p| {
+                (p.command.starts_with(&tray_start) || p.command.starts_with(dev_app))
+                    && !p.command.contains("--again")
+            })
             .filter_map(|p| p.pid.parse().ok())
+            .filter(|&pid| pid != skip_pid)
             .collect()
     }
 
     pub fn kick(tools: &Path) {
-        use std::process::Stdio;
         let _ = Command::new(Program::of(tools))
             .args(["tray", "--again"])
             .stdin(Stdio::null())
@@ -101,9 +124,10 @@ impl LaunchAgent {
     }
 
     pub fn again(tools: &Path) {
-        let program = Program::of(tools).display().to_string();
+        let prw_dev = Program::of(tools).display().to_string();
+        let own = i32::try_from(std::process::id()).unwrap_or(0);
         let trays = || {
-            ps().map(|table| Self::trays(&table, &program))
+            ps().map(|table| Self::trays_for(&table, &prw_dev, DEV_APP_EXE, own))
                 .unwrap_or_default()
         };
         for pid in trays() {
@@ -120,12 +144,12 @@ impl LaunchAgent {
             Self::reload_with(&Self::plist_file(), &domain, |args| {
                 Setup::quiet(Command::new("launchctl").args(args))
             });
-        } else {
+        } else if !Path::new(DEV_APP_EXE).is_file() {
             let _ = Command::new(Program::of(tools))
                 .args(["tray", "--no-boot"])
-                .stdin(std::process::Stdio::null())
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
                 .process_group(0)
                 .spawn();
         }
@@ -139,7 +163,11 @@ impl LaunchAgent {
         let domain = format!("gui/{}", unsafe { libc::getuid() });
         let loaded =
             Setup::quiet(Command::new("launchctl").args(["print", &format!("{domain}/{LABEL}")]));
-        let boot = format!("{tools}/{PROGRAM} tray");
+        let boot = if Path::new(DEV_APP_EXE).is_file() {
+            format!("{DEV_APP_EXE} --relaunched hidden")
+        } else {
+            format!("{tools}/{PROGRAM} tray")
+        };
         if fs::read(&file).is_ok_and(|have| have == want.as_bytes()) && loaded {
             s.say(format!("there, runs {boot}"));
             return;

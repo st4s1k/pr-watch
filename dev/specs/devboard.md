@@ -10,8 +10,7 @@ Build after the weekly usage reset (Mon 08:00), not on the last points of a week
 
 ## What it is
 
-A window of its own, drawn with egui: the Rust program in `board-window/` (DECISIONS "The dev board is a window of
-its own, drawn with egui, not a Claude Code plugin", 2026-10-29). `/devboard` (`prw-dev open`), the PR Watch (Devboard) app (`prw-dev app`, `src/bundle.rs`), or `prw-dev run prw-dev` opens it. Its Dock icon is `board-window/assets/devboard-app-icon.png` (`devboard-icon.png` in `src/window.rs`; the maintainer, 2026-10-30, variant B). The terminal board it replaces
+Built into the developer edition of the app (`cargo build --release -p prw -p prw-host --features dev`): `prw-dev run dev-edition --open` or `/devboard` builds `/Applications/PR Watch (Dev).app` from the newest release tag and opens the twelve dev cards under `View > Dev` plus dev chat (`pr-watch-dev`) in the app's Chat pane. Its Dock icon is `board-window/assets/devboard-app-icon.png`. The terminal board it replaces
 ran inside the Claude session (17 to 90 % CPU and about 1 GB with it open) and drew its charts as pictures Claude Code
 placed and deleted itself (the leftover chart lines). The layout and every look are in `~/.pr-watch-dev/mockups/board-window/`
 (pictures and `ux-check.md`); how it opens, reads and acts is below ("The window").
@@ -46,13 +45,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
 ## The window (2026-10-29)
 
 - **Width:** the cards stop growing at 1,100 pt and stand in the middle of a wider window (the maintainer, 2026-11-04: "can the content be less wide in full screen?", "ok" to 1,100; it was 1,400) (`WIDEST` in `lib.rs`).
-- **Open it:** `/devboard` (`skills/devboard/SKILL.md`, `prw-dev open`), the PR Watch (Devboard) app in `/Applications` (`prw-dev app` also writes `state/Devboard.dmg`), or `prw-dev run prw-dev`: the window's pid is in
-  `state/prw-dev.pid`. At start it adds `/opt/homebrew/bin`, `/usr/local/bin` and `~/.local/bin` to `PATH` (`dockpath.rs`), so a Dock start finds `tmux`. One window (the maintainer, 2026-10-31, quiz: "Bring it to the front"): the window holds
-  `state/prw-dev.lock` while it runs (`once.rs`; the OS drops the lock when the process ends, so a stale one blocks
-  nothing). A second start opens nothing, brings the open window to the front (it writes
-  `state/prw-dev.front`, which the open one watches) and says "The devboard is already open: brought it to the
-  front." Restart to update's new window waits 30 s for the old one's lock, then stops the old pid (`state/prw-dev.pid`) and takes the lock. The program missing, cargo builds it first
-  (`prw-dev run setup board` builds it too). It runs apart from the session; its words go to `state/prw-dev.log`.
+- **Open it:** `/devboard` (`dev/skills/devboard/SKILL.md`), or `prw-dev run dev-edition [--restart] [--open]` builds `/Applications/PR Watch (Dev).app` from the newest `vX.Y.Z` release tag (never `main`). `prw-dev` runs CLI commands (`prw-dev run`, `progress`, `settle`, `worker`, `topics`) and keeps `prw-dev tray` until `PR Watch (Dev).app` is installed. Its LaunchAgent `local.pr-watch-runner` runs `/Applications/PR Watch (Dev).app/Contents/MacOS/PR Watch (Dev) --relaunched hidden` with `PRW_DEV_TOOLS` once installed.
 - **The Mac's load** (the maintainer, 2026-10-30: "I wanna see mac load here", "B, cells up to 20"): in the header, left
   of Live, "Load 12.0 · 10 cores" and 10 cells that fill up to the runners' limit (twice the cores, or `testfix.load` of
   the config). Grey up to the cores, amber above, red above the limit. Read from the system at most every 5 s while the

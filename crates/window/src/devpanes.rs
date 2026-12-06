@@ -3,15 +3,25 @@ use crate::chattabs::ChatTabs;
 use crate::prw::Prw;
 use eframe::egui::{self, RichText, Ui};
 use prw_dev::panes::DevCard;
+use prw_dev::tray::menu::{Press as DevPress, Shown as DevShown};
 use prw_dev::Board;
 use prw_ui::theme;
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+const REVIVE_EVERY: f64 = 60.0;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Live {
+    Off,
+    Ready,
+    Connected,
+}
 
 pub struct DevPanes {
     board: Option<Board>,
-    live_enabled: bool,
-    connected: bool,
+    live: Live,
+    last_revive: Option<f64>,
     settle_busy_at: Option<SystemTime>,
     settle_restart: bool,
 }
@@ -26,20 +36,40 @@ impl DevPanes {
     pub fn new() -> Self {
         DevPanes {
             board: None,
-            live_enabled: false,
-            connected: false,
+            live: Live::Off,
+            last_revive: None,
             settle_busy_at: None,
             settle_restart: false,
         }
     }
 
     pub fn enable_live(&mut self) {
-        self.live_enabled = true;
+        if self.live == Live::Off {
+            self.live = Live::Ready;
+        }
     }
 
     pub fn set_board(&mut self, board: Board) {
         self.board = Some(board);
-        self.connected = true;
+        self.live = Live::Off;
+    }
+
+    pub fn is_live(&self) -> bool {
+        self.live != Live::Off
+    }
+
+    pub fn has_revived(&self) -> bool {
+        self.last_revive.is_some()
+    }
+
+    pub fn wants_quit(&self) -> bool {
+        self.board.as_ref().is_some_and(|b| b.restart.closed)
+    }
+
+    pub fn show_dialogs(&mut self, ctx: &egui::Context) {
+        if let Some(board) = &mut self.board {
+            prw_dev::confirm::show_ctx(ctx, board);
+        }
     }
 
     pub fn tools_dir() -> Option<PathBuf> {
@@ -54,13 +84,25 @@ impl DevPanes {
         self.board.as_mut()
     }
 
+    pub fn tray(&self) -> Option<DevShown> {
+        let board = self.board.as_ref()?;
+        (!board.read.is_null()).then(|| DevShown::of(&board.read))
+    }
+
+    pub fn tray_choose(&mut self, ctx: &egui::Context, press: DevPress) {
+        if let Some(board) = &mut self.board {
+            board.tray_press(ctx, press);
+        }
+    }
+
     pub fn check_settle(
         &mut self,
         tools: &Path,
         tabs: &mut ChatTabs,
         prw: &dyn Prw,
-        now: SystemTime,
+        now_secs: i64,
     ) {
+        let now = UNIX_EPOCH + Duration::from_secs(u64::try_from(now_secs).unwrap_or(0));
         let Some(state) = tabs
             .tabs
             .iter_mut()
@@ -89,10 +131,31 @@ impl DevPanes {
     }
 
     pub fn tick(&mut self, ctx: &egui::Context) {
-        if self.live_enabled && !self.connected && self.board.is_none() {
-            self.connected = true;
+        if self.live != Live::Off {
             if let Some(tools) = Self::tools_dir() {
-                self.board = Some(Board::connect_live(tools, ctx));
+                if self.live == Live::Ready {
+                    self.live = Live::Connected;
+                    if self.board.is_none() {
+                        self.board = Some(Board::connect_live(&tools, ctx));
+                    }
+                    let boot_tools = tools.clone();
+                    std::thread::spawn(move || {
+                        let _ = prw_dev::control::World::main(&boot_tools, &["boot".into()], false);
+                    });
+                }
+                let now = ctx.input(|i| i.time);
+                if self.last_revive.is_none_or(|at| now - at >= REVIVE_EVERY) {
+                    self.last_revive = Some(now);
+                    std::thread::spawn(move || {
+                        let _ = prw_dev::control::World::press(
+                            &tools,
+                            &["revive-watchdog".into()],
+                            false,
+                        );
+                    });
+                }
+            } else if self.live == Live::Ready {
+                self.live = Live::Connected;
             }
         }
         if let Some(board) = &mut self.board {

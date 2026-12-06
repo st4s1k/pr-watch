@@ -68,6 +68,9 @@ pub struct Tray {
 }
 
 impl Tray {
+    #[cfg(feature = "dev")]
+    pub const AUTOSAVE_NAME: &'static str = "PRWatchDevStatusItem";
+    #[cfg(not(feature = "dev"))]
     pub const AUTOSAVE_NAME: &'static str = "PRWatchStatusItem";
 
     pub fn new(bar: Box<dyn Bar>) -> Self {

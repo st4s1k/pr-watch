@@ -1,5 +1,4 @@
 use crate::cards::{SIDE, TOP};
-use crate::confirm;
 use crate::digscard::DigsCard;
 use crate::jobs::Jobs;
 use crate::lane::Lanes;
@@ -89,6 +88,5 @@ impl DevCard {
                     });
                 pin::pinned(ui, board);
             });
-        confirm::show(ui, board);
     }
 }

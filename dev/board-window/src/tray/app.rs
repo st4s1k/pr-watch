@@ -118,23 +118,23 @@ impl App {
         });
     }
 
-    fn sure(&self) -> bool {
+    fn confirm_stop_now(&self, button: &str) -> bool {
         let (title, lines) = crate::runners::stop_now_words(&self.read);
         let answer = rfd::MessageDialog::new()
             .set_level(rfd::MessageLevel::Warning)
             .set_title(title)
             .set_description(lines.join("\n\n"))
             .set_buttons(rfd::MessageButtons::OkCancelCustom(
-                "Stop all and quit".into(),
+                button.into(),
                 "Cancel".into(),
             ))
             .show();
-        answer == rfd::MessageDialogResult::Custom("Stop all and quit".into())
+        answer == rfd::MessageDialogResult::Custom(button.into())
     }
 
     fn quit(&mut self, event_loop: &ActiveEventLoop) {
         if Shown::of(&self.read).runs {
-            if !self.sure() {
+            if !self.confirm_stop_now("Stop all and quit") {
                 return;
             }
             if let Err(e) = crate::control::World::press(
@@ -182,15 +182,27 @@ impl ApplicationHandler<Press> for App {
     fn user_event(&mut self, event_loop: &ActiveEventLoop, press: Press) {
         match press {
             Press::Open => {
-                if let Err(e) = crate::bundle::Bundle::open(&self.tools) {
-                    eprintln!("open: {e}");
-                }
+                let tools = self.tools.clone();
+                std::thread::spawn(move || {
+                    if let Err(e) =
+                        crate::cmds::devedition::DevEdition::run(&tools, &["--open".into()])
+                    {
+                        eprintln!("open: {e}");
+                    }
+                });
             }
             Press::StopNow => {
-                crate::once::ask_stop_now(&self.tools);
-                if let Err(e) = crate::bundle::Bundle::open(&self.tools) {
-                    eprintln!("open: {e}");
-                    crate::once::clear_ask(&self.tools);
+                if self.confirm_stop_now("Stop now") {
+                    let tools = self.tools.clone();
+                    std::thread::spawn(move || {
+                        if let Err(e) = crate::control::World::press(
+                            &tools,
+                            &["stop-all".to_string(), "now".to_string()],
+                            true,
+                        ) {
+                            eprintln!("stop-all now: {e}");
+                        }
+                    });
                 }
             }
             Press::Quit => self.quit(event_loop),

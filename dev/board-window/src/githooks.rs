@@ -198,9 +198,22 @@ impl GitHooks {
             format!(", then prw-dev run setup {}", parts.join(" "))
         };
         println!("== {} {sha}: build{then} ==", crate::run::now_iso());
-        if let Err(said) = crate::cmds::restart::Relaunch::build(tools) {
-            eprintln!("{said}");
-            return 1;
+        let manifest = tools.join("board-window/Cargo.toml");
+        let built = Command::new(Program::cargo())
+            .args(["build", "--release", "--manifest-path"])
+            .arg(&manifest)
+            .current_dir(tools)
+            .output();
+        match built {
+            Ok(out) if out.status.success() => {}
+            Ok(out) => {
+                eprintln!("{}", String::from_utf8_lossy(&out.stderr));
+                return 1;
+            }
+            Err(e) => {
+                eprintln!("{e}");
+                return 1;
+            }
         }
         if parts.is_empty() {
             return 0;

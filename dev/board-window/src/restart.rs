@@ -1,7 +1,6 @@
 use crate::controls;
 use crate::icons::Icon;
 use crate::run::{cmd, Then};
-use crate::stamp::Stamp;
 use crate::theme::{regular, ACCENT, BODY, ICON_BOX, RED, SMALL, TEXT2, TEXT3};
 use crate::tips::Tips;
 use crate::widths::Widths;
@@ -259,18 +258,4 @@ pub fn let_go(pid_file: &Path, own: u32) {
     if holds {
         let _ = std::fs::remove_file(pid_file);
     }
-}
-
-pub fn rebuild(
-    crate_dir: &Path,
-    window_newer: bool,
-    last: &mut Option<String>,
-    build: impl FnOnce() -> Result<(), crate::Error>,
-) -> Option<String> {
-    let main = Stamp::newest_program(crate_dir, "main")
-        .filter(|m| !window_newer && last.as_ref() != Some(m))?;
-    *last = Some(main);
-    build()
-        .err()
-        .map(|said| crate::cmds::restart::Relaunch::last_error(&said.to_string()))
 }

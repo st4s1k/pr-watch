@@ -1,7 +1,10 @@
 use prw_core::account::Account;
 use prw_core::cli::models::Models;
+use prw_core::cli::pick::Pick;
 use prw_core::cli::providerrule::ProviderRule;
+use prw_core::config::Settings;
 use prw_core::git::Git;
+use prw_core::session::Kind as SessionKind;
 use prw_core::statedir::StateDir;
 
 use serde_json::{json, Map, Value};
@@ -248,16 +251,37 @@ impl<'a> Apply<'a> {
         if let Some(why) = self.file().broken() {
             return json!({"ok": false, "errors": {"_": format!("{why}: Undo last save, or fix it by hand first")}});
         }
-        let kept = match self.typed(part.kind, value) {
-            Ok(kept) => kept,
-            Err(rule) => return json!({"ok": false, "errors": {key: rule}}),
-        };
-        let mut merged = self
+        let raw = self
             .file()
             .read_raw()
             .ok()
             .flatten()
             .unwrap_or_else(|| json!({}));
+        let mut merged = ConfigFile::moved(&raw);
+        if matches!(part.kind, Kind::Model | Kind::Effort) {
+            if let Some((row, field)) = key
+                .strip_prefix("auto_review.models.")
+                .and_then(|rest| rest.rsplit_once('.'))
+            {
+                let settings = Settings::from(merged.clone());
+                let row_cli = Pick::of(&settings, SessionKind::of_model_row(row)).cli;
+                let kept = match self.typed_model(part.kind, row_cli, value) {
+                    Ok(kept) => kept,
+                    Err(rule) => return json!({"ok": false, "errors": {key: rule}}),
+                };
+                let path = ["auto_review", "models", row_cli.word(), row, field];
+                if kept.is_null() {
+                    Self::remove(&mut merged, &path);
+                } else {
+                    ConfigFile::put(&mut merged, &path, kept);
+                }
+                return self.written(&merged, by);
+            }
+        }
+        let kept = match self.typed(part.kind, value) {
+            Ok(kept) => kept,
+            Err(rule) => return json!({"ok": false, "errors": {key: rule}}),
+        };
         let path: Vec<&str> = key.split('.').collect();
         if kept.is_null() {
             Self::remove(&mut merged, &path);
@@ -265,6 +289,34 @@ impl<'a> Apply<'a> {
             ConfigFile::put(&mut merged, &path, kept);
         }
         self.written(&merged, by)
+    }
+
+    fn typed_model(
+        &self,
+        kind: Kind,
+        cli: prw_core::cli::Cli,
+        value: &Value,
+    ) -> Result<Value, Cow<'static, str>> {
+        let text = match value {
+            Value::Null => String::new(),
+            Value::String(text) => text.trim().to_string(),
+            Value::Bool(on) => on.to_string(),
+            other => other.to_string(),
+        };
+        if text.is_empty() {
+            return Ok(Value::Null);
+        }
+        let models = Models::of(cli, self.state_dir);
+        if matches!(kind, Kind::Model) && !models.model_choices().iter().any(|(id, _)| id == &text)
+        {
+            return Err("a model from the list".into());
+        }
+        if matches!(kind, Kind::Effort)
+            && !models.effort_choices().iter().any(|(id, _)| id == &text)
+        {
+            return Err("an effort from the list".into());
+        }
+        Ok(json!(text))
     }
 
     fn typed(&self, kind: Kind, value: &Value) -> Result<Value, Cow<'static, str>> {

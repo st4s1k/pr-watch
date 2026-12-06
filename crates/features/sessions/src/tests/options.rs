@@ -263,7 +263,7 @@ fn each_review_pass_reads_its_own_row() {
 }
 
 #[test]
-fn a_review_pass_left_at_default_has_no_model_or_effort() {
+fn a_review_pass_left_at_default_uses_its_providers_default() {
     let missing = rows(&[]);
     let default = Settings::from(
         json!({"auto_review": {"models": {"recheck": {"model": "default", "effort": "default"}}}}),
@@ -271,7 +271,7 @@ fn a_review_pass_left_at_default_has_no_model_or_effort() {
     for settings in [missing, default] {
         assert_eq!(
             model_of(Kind::Review, Pass::Recheck, &settings, Cli::Claude),
-            (String::new(), String::new())
+            ("sonnet".into(), "medium".into())
         );
     }
 }
@@ -298,19 +298,68 @@ fn fix_chat_and_check_read_their_own_rows_whatever_the_pass() {
 }
 
 #[test]
-fn a_model_the_picked_cli_lacks_starts_as_default() {
+fn a_model_the_picked_cli_lacks_falls_back_to_its_providers_default() {
     let settings = rows(&[("full", "opus", "max")]);
     assert_eq!(
         model_of(Kind::Review, Pass::Full, &settings, Cli::Agy),
-        (String::new(), String::new())
+        ("gemini-4-neon".into(), "high".into())
     );
-    let agy_row = rows(&[("full", "gemini-4-neon", "xhigh")]);
+    let agy_row = Settings::from(json!({
+        "auto_review": {
+            "models": {
+                "claude": {"full": {"model": "gemini-4-neon", "effort": "xhigh"}},
+                "agy": {"full": {"model": "gemini-4-neon", "effort": "xhigh"}}
+            }
+        }
+    }));
     assert_eq!(
         model_of(Kind::Review, Pass::Full, &agy_row, Cli::Claude),
-        (String::new(), "xhigh".into())
+        ("opus".into(), "xhigh".into())
     );
     assert_eq!(
         model_of(Kind::Review, Pass::Full, &agy_row, Cli::Agy),
         ("gemini-4-neon".into(), "xhigh".into())
+    );
+}
+
+#[test]
+fn each_provider_starts_with_its_own_default_and_override() {
+    let empty = Settings::from(json!({}));
+    assert_eq!(
+        model_of(Kind::Review, Pass::Full, &empty, Cli::Claude),
+        ("opus".into(), "high".into())
+    );
+    assert_eq!(
+        model_of(Kind::Review, Pass::Full, &empty, Cli::Agy),
+        ("gemini-4-neon".into(), "high".into())
+    );
+    assert_eq!(
+        model_of(Kind::Build, Pass::Full, &empty, Cli::Agy),
+        ("gemini-pro-orchestrator-neon".into(), "high".into())
+    );
+    assert_eq!(
+        model_of(Kind::Watch, Pass::Full, &empty, Cli::Claude),
+        ("sonnet".into(), "low".into())
+    );
+    assert_eq!(
+        model_of(Kind::Watch, Pass::Full, &empty, Cli::Agy),
+        ("gemini-4-hydrogen".into(), "low".into())
+    );
+
+    let both = Settings::from(json!({
+        "auto_review": {
+            "models": {
+                "claude": {"full": {"model": "fable", "effort": "max"}},
+                "agy": {"full": {"model": "gemini-4-carbon", "effort": "medium"}}
+            }
+        }
+    }));
+    assert_eq!(
+        model_of(Kind::Review, Pass::Full, &both, Cli::Claude),
+        ("fable".into(), "max".into())
+    );
+    assert_eq!(
+        model_of(Kind::Review, Pass::Full, &both, Cli::Agy),
+        ("gemini-4-carbon".into(), "medium".into())
     );
 }

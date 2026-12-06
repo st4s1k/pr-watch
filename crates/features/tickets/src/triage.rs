@@ -200,7 +200,7 @@ impl Triage {
         let cli = pick.cli;
         let rules = Instructions { state_dir }.for_triage(cli)?;
         let text = prompt(story, due, &rules);
-        let (mut raw_model, mut raw_effort) = settings.model_of("planning");
+        let (mut raw_model, mut raw_effort) = settings.model_of(cli, "planning");
         if !pick.model.is_empty() {
             raw_model.clone_from(&pick.model);
         }

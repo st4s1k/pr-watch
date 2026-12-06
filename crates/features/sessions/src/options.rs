@@ -176,11 +176,15 @@ impl Options {
 
     pub fn model(job: &Job, settings: &Settings, cli: Cli, state_dir: &StateDir) -> Model {
         let (row, _) = Self::row_and_task(job.kind, job.pass);
-        let (mut name, mut effort) = settings.model_of(row);
-        if job.kind == Kind::Watch && name.is_empty() && cli.claude_model_rules() {
-            name = "sonnet".into();
+        let (name, effort) = settings.model_of(cli, row);
+        let (mut name, mut effort) = Models::of(cli, state_dir).kept(&name, &effort);
+        let default = cli.provider().default_for(row);
+        if name.is_empty() {
+            name = default.model.to_string();
         }
-        (name, effort) = Models::of(cli, state_dir).kept(&name, &effort);
+        if effort.is_empty() {
+            effort = default.effort.to_string();
+        }
         Model { name, effort }
     }
 

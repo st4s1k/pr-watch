@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Per-provider model and effort defaults for every session kind
+
+- **Changed** Each provider now keeps its own model and effort for every kind of session under `auto_review.models.<provider>.<kind>`. Existing flat settings move to `claude` once on save.
+- **Changed** Every session kind starts with a default model and effort chosen for its provider instead of an unset CLI default. Settings rows list only models and efforts that the row's provider can run, with no `not on Antigravity` entries.
+
 ### Developer edition docks devboard panes and dev chat
 
 - **Added** Nothing changes for you unless you build the developer edition with `--features dev`.

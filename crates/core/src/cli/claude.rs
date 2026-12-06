@@ -22,6 +22,7 @@ use super::logentry::LogEntry;
 use super::logresult::LogResult;
 use super::logtokens::LogTokens;
 use super::logwho::LogWho;
+use super::modeldefault::ModelDefault;
 use super::models::Models;
 use super::provider::Provider;
 use super::providererror::ProviderError;
@@ -258,8 +259,29 @@ impl Provider for Claude {
         Models::claude()
     }
 
-    fn default_model_label(&self) -> &'static str {
-        "Default (Claude Code's)"
+    fn default_for(&self, row: &str) -> ModelDefault {
+        match row {
+            "full" | "mine_first" | "planning" => ModelDefault {
+                model: "opus",
+                effort: "high",
+            },
+            "description" => ModelDefault {
+                model: "haiku",
+                effort: "low",
+            },
+            "checks" | "building" | "fix" => ModelDefault {
+                model: "sonnet",
+                effort: "high",
+            },
+            "watch" => ModelDefault {
+                model: "sonnet",
+                effort: "low",
+            },
+            _ => ModelDefault {
+                model: "sonnet",
+                effort: "medium",
+            },
+        }
     }
 
     fn show_session(&self, state: &StateDir, session_id: &str) -> Result<Option<i32>, AttachError> {

@@ -142,7 +142,7 @@ const SHARES: Choices = &[
     ("50", "50 %"),
 ];
 const STOPS: Choices = &[("", "Off"), ("70", "70 %"), ("80", "80 %"), ("90", "90 %")];
-const MODEL_HELP: &str = "Each kind of session here starts with the model and effort on its row. Default: the CLI's own.";
+const MODEL_HELP: &str = "Each kind of session here starts with the model and effort on its row. Each provider keeps its own values.";
 const HOW: Choices = &[("auto", "By itself"), ("ask", "Ask me")];
 const SUBTASK_HAND: Choices = &[
     ("close", "Close it, checks to its story"),

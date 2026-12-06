@@ -2,6 +2,7 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::PathBuf;
 
+use prw_core::cli::Cli;
 use prw_core::computer::Computer;
 use prw_core::log::{self, Logs};
 use prw_core::statedir::StateDir;
@@ -70,6 +71,30 @@ impl<'a> ConfigFile<'a> {
         if let Some(review) = map.get_mut("auto_review").and_then(Value::as_object_mut) {
             if let Some(enabled) = review.remove("enabled") {
                 review.entry("on").or_insert(enabled);
+            }
+            if let Some(models) = review.get_mut("models").and_then(Value::as_object_mut) {
+                let legacy_keys: Vec<String> = models
+                    .keys()
+                    .filter(|key| Cli::parse(key).is_none())
+                    .cloned()
+                    .collect();
+                if !legacy_keys.is_empty() {
+                    let legacy: Vec<(String, Value)> = legacy_keys
+                        .into_iter()
+                        .filter_map(|key| models.remove(&key).map(|value| (key, value)))
+                        .collect();
+                    let claude = models
+                        .entry(Cli::Claude.word())
+                        .or_insert_with(|| json!({}));
+                    if !claude.is_object() {
+                        *claude = json!({});
+                    }
+                    if let Some(claude_map) = claude.as_object_mut() {
+                        for (key, value) in legacy {
+                            claude_map.entry(key).or_insert(value);
+                        }
+                    }
+                }
             }
         }
         let hours = WorkingHours::saved(raw);

@@ -408,6 +408,18 @@ impl LaneHead {
         if runner.state == State::Building {
             return ("Building".into(), Tone::Good, true);
         }
+        if !runner.wait_for.is_empty() {
+            return (format!("Waits for {}", runner.wait_for), Tone::Plain, false);
+        }
+        if runner.release_suite {
+            return ("Release suite".into(), Tone::Good, true);
+        }
+        if runner.state == State::Shipping {
+            return ("Shipping".into(), Tone::Good, true);
+        }
+        if runner.state == State::Running {
+            return ("Running".into(), Tone::Good, true);
+        }
         match runner.bugs_wait {
             0 => (
                 Self::idle_tag(l).unwrap_or_else(|| "Idle".into()),

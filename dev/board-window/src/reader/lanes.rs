@@ -30,6 +30,8 @@ static NOT_A_LANE: LazyLock<&'static Regex> =
     LazyLock::new(|| lazy_regex::regex!(r"^.{17}(watchdog|groom|docs sweep): "));
 static WAITS: LazyLock<&'static Regex> =
     LazyLock::new(|| lazy_regex::regex!(r"^ {2}waits for (.+?), then (.+)$"));
+static RELEASE_SUITE: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^ {2}release suite (?:again )?on \w{7}: "));
 
 pub(crate) fn stamped(line: &str) -> bool {
     let b = line.as_bytes();
@@ -305,11 +307,20 @@ fn matching(log: &[String], now: Timestamp, pattern: &Regex) -> Vec<NotApplied> 
 }
 
 pub fn lock_wait(lines: &[String]) -> bool {
+    lock_wait_for(lines).is_some()
+}
+
+pub fn lock_wait_for(lines: &[String]) -> Option<String> {
+    let last = lines.iter().rev().find(|l| !NOT_A_LANE.is_match(l))?;
+    WAITS.captures(text(last)).map(|c| c[1].to_string())
+}
+
+pub fn in_release_suite(lines: &[String]) -> bool {
     lines
         .iter()
         .rev()
         .find(|l| !NOT_A_LANE.is_match(l))
-        .is_some_and(|l| hold_wait(l))
+        .is_some_and(|l| RELEASE_SUITE.is_match(text(l)))
 }
 
 pub(crate) fn room_note(lines: &[String]) -> Option<GatePause> {

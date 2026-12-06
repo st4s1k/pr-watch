@@ -1,4 +1,4 @@
-use super::{room_note, since_resume, split, stamp_at, watched};
+use super::{in_release_suite, lock_wait_for, room_note, since_resume, split, stamp_at, watched};
 
 #[test]
 fn watched_keys_every_worker_by_its_mark() {
@@ -167,4 +167,38 @@ fn since_takes_the_top_line_pause_for_every_lane() {
         "2026-12-04 11:40 [tools] resumed the runner, by Claude",
     ];
     assert_eq!(since(&own, false, &log), at("2026-12-04 11:05"));
+}
+
+#[test]
+fn lock_wait_for_reads_the_waits_for_line() {
+    let log = [
+        "2026-12-04 23:52   waits for the runner's release suite of a5278c9 (since 23:52), then runs cargo of ac0b3b6".to_string(),
+    ];
+    assert_eq!(
+        lock_wait_for(&log).as_deref(),
+        Some("the runner's release suite of a5278c9 (since 23:52)")
+    );
+    let done = [
+        log[0].clone(),
+        "2026-12-04 23:55   waited its turn and now runs cargo of ac0b3b6".to_string(),
+    ];
+    assert_eq!(lock_wait_for(&done), None);
+}
+
+#[test]
+fn in_release_suite_is_true_while_the_suite_runs() {
+    let running = [
+        "2026-12-04 23:52   release suite on a5278c9: the full suite on main's head".to_string(),
+    ];
+    assert!(in_release_suite(&running));
+    let again = [
+        "2026-12-04 23:52   release suite again on a5278c9: the full suite on main's head"
+            .to_string(),
+    ];
+    assert!(in_release_suite(&again));
+    let done = [
+        running[0].clone(),
+        "2026-12-04 23:58   suite passed on a5278c9: release goes".to_string(),
+    ];
+    assert!(!in_release_suite(&done));
 }

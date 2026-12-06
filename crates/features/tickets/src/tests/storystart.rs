@@ -224,7 +224,7 @@ fn stop_on_the_story_ends_the_chain() {
     let live = Record {
         id: "PRJ-12-orders-plan".into(),
         kind: Kind::Plan,
-        key: "PRJ-12".into(),
+        key: prw_sessions::SessionKey::parse("PRJ-12"),
         host: "PRJ-12-orders-plan".into(),
         ..Record::default()
     };

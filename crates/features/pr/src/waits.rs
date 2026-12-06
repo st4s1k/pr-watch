@@ -76,25 +76,26 @@ impl Mark {
         }
         Self::clear(conn, &picture.key)?;
         Self::clear_after(conn, &picture.key)?;
-        if picture.ticket.is_empty() {
+        let Some(ref ticket) = picture.ticket else {
             return Ok(());
-        }
+        };
         let story = prw_core::claimed::Claims(conn)
-            .story_of(&picture.ticket)
-            .unwrap_or(picture.ticket.clone());
-        let in_story = |ticket: &str| {
-            ticket == story
-                || prw_core::claimed::Claims(conn).story_of(ticket).as_deref()
-                    == Some(story.as_str())
+            .story_of(ticket)
+            .unwrap_or_else(|| ticket.clone());
+        let in_story = |other: &prw_core::TicketKey| {
+            other == &story
+                || prw_core::claimed::Claims(conn).story_of(other).as_ref() == Some(&story)
         };
         let still_open = keep::Keep::on(conn)
             .picture_keys(PR)?
             .into_iter()
             .filter_map(|key| Picture::kept(conn, &key))
-            .any(|other| !(other.merged || other.closed) && in_story(&other.ticket));
+            .any(|other| {
+                !(other.merged || other.closed) && other.ticket.as_ref().is_some_and(in_story)
+            });
         if !still_open {
-            Self::clear(conn, &story)?;
-            Self::clear(conn, &picture.ticket)?;
+            Self::clear(conn, story.as_str())?;
+            Self::clear(conn, ticket.as_str())?;
         }
         Ok(())
     }
@@ -148,9 +149,13 @@ impl Held {
         };
         let mut at = picture.clone();
         let mut keys = vec![picture.key.clone()];
-        if !picture.ticket.is_empty() {
-            keys.push(picture.ticket.clone());
-            keys.extend(prw_core::claimed::Claims(conn).story_of(&picture.ticket));
+        if let Some(ref ticket) = picture.ticket {
+            keys.push(ticket.to_string());
+            keys.extend(
+                prw_core::claimed::Claims(conn)
+                    .story_of(ticket)
+                    .map(|story| story.to_string()),
+            );
         }
         let same_repo_mark = marks
             .iter()

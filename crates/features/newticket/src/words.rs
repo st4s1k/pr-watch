@@ -362,7 +362,7 @@ impl DraftWords<'_> {
             }
             DraftWord::Edit { key, shape } => {
                 shape?;
-                if !Draft::is_key(key) {
+                if key.parse::<TicketKey>().is_err() {
                     return Err(usage(TicketDraft::USAGE));
                 }
                 self.edit(&chat, key)

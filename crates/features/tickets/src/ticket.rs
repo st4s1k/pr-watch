@@ -130,7 +130,7 @@ impl Ticket {
         Record::live(conn)
             .unwrap_or_default()
             .into_iter()
-            .filter(|one| one.key == self.key() && is_work(one))
+            .filter(|one| one.key.to_string() == self.key() && is_work(one))
             .collect()
     }
 
@@ -347,7 +347,7 @@ impl Ticket {
         Record::all(conn)
             .ok()?
             .into_iter()
-            .filter(|one| one.key == self.key() && one.kind.on_ticket())
+            .filter(|one| one.key.to_string() == self.key() && one.kind.on_ticket())
             .max_by_key(|one| (one.kind == Kind::Build, one.began))
     }
 
@@ -392,8 +392,10 @@ impl Ticket {
 
     fn hearer(&self, conn: &Connection) -> Option<Record> {
         let key = self.key();
-        self.last_session(conn)
-            .or_else(|| Ticket::of(conn, &Story::of(conn, key).key).last_session(conn))
+        self.last_session(conn).or_else(|| {
+            let ticket: prw_core::TicketKey = key.parse().ok()?;
+            Ticket::of(conn, Story::of(conn, &ticket).key.as_str()).last_session(conn)
+        })
     }
 
     pub(crate) fn tell_cli(&self, conn: &Connection) -> Cli {
@@ -401,12 +403,17 @@ impl Ticket {
     }
 
     pub(crate) fn merged_hearer(&self, conn: &Connection) -> Option<Hearer> {
-        let story = Ticket::of(conn, &Story::of(conn, self.key()).key);
-        match self.build_record(conn).or_else(|| story.build_record(conn)) {
+        let ticket: Option<prw_core::TicketKey> = self.key().parse().ok();
+        let story_key = ticket.as_ref().map(|t| Story::of(conn, t).key);
+        let story = story_key.as_ref().map(|k| Ticket::of(conn, k.as_str()));
+        match self
+            .build_record(conn)
+            .or_else(|| story.as_ref().and_then(|s| s.build_record(conn)))
+        {
             Some(build) => Some(Hearer::Build(build)),
             None => self
                 .last_session(conn)
-                .or_else(|| story.last_session(conn))
+                .or_else(|| story.as_ref().and_then(|s| s.last_session(conn)))
                 .map(Hearer::Plan),
         }
     }
@@ -415,7 +422,7 @@ impl Ticket {
         Record::all(conn)
             .ok()?
             .into_iter()
-            .filter(|one| one.key == self.key() && one.kind == Kind::Build)
+            .filter(|one| one.key.to_string() == self.key() && one.kind == Kind::Build)
             .max_by_key(|one| one.began)
     }
 }

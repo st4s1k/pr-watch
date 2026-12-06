@@ -425,7 +425,7 @@ impl TicketBoard for RestBoard {
                     None => format!("/rest/api/3/issue/{key}?fields=assignee,status"),
                 };
                 let raw = jira.get(&path)?;
-                return Ticket::from_rest(&raw, ids.sprint.as_deref(), &[], false);
+                return Ticket::from_rest_for(key, &raw, ids.sprint.as_deref(), &[], false);
             }
             TicketScope::Print => (
                 format!(
@@ -441,7 +441,7 @@ impl TicketBoard for RestBoard {
             ),
         };
         let raw = jira.get(&path)?;
-        Ticket::from_rest(&raw, sprint_field, &[], keep_raw)
+        Ticket::from_rest_for(key, &raw, sprint_field, &[], keep_raw)
     }
 
     fn read_tickets(&self, keys: &[TicketKey], scope: TicketScope) -> Vec<BatchItem> {

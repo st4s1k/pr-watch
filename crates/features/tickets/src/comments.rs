@@ -15,7 +15,7 @@ pub struct Comments<'a> {
 }
 
 impl Comments<'_> {
-    fn keys_of(&self, root: TicketKey, read: &Value) -> Vec<TicketKey> {
+    fn keys_of(root: TicketKey, read: &Value) -> Vec<TicketKey> {
         let key = root.as_str().to_string();
         let mut keys = vec![root];
         keys.extend(
@@ -42,7 +42,7 @@ impl Comments<'_> {
         };
         let mut rows: Vec<Value> = Vec::new();
         let site = board.site();
-        for one in self.keys_of(root, &Read::kept(conn)) {
+        for one in Self::keys_of(root, &Read::kept(conn)) {
             match board.comments(&one) {
                 Ok(found) => {
                     for comment in found {

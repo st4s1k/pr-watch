@@ -12,7 +12,7 @@ fn session_of(w: &mut World) -> String {
     let wanted = Record {
         id: "chat-session".into(),
         kind: Kind::Chat,
-        key: w.chat.id.clone(),
+        key: prw_sessions::SessionKey::parse(&w.chat.id),
         ..Record::default()
     };
     let (Claim::Placed(id) | Claim::Resumed(id) | Claim::Has(id)) =

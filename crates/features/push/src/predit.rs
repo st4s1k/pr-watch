@@ -13,7 +13,7 @@ use prw_core::session::Kind;
 use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, usage, Args, Failure};
-use prw_core::{clock, keep, log, paths};
+use prw_core::{clock, keep, log, TicketKey};
 use prw_pr::engine::Ctx;
 use prw_pr::prchange::{PrChange, Reviewers};
 use prw_sessions::{owner::Owner, record::Record};
@@ -135,15 +135,25 @@ impl Ask<'_, '_> {
             return Ok(true);
         }
         let picture = self.ctx.picture(key)?;
-        let mut tickets = vec![paths::ticket_of(&session.key).to_string()];
+        let mut tickets = vec![session
+            .key
+            .ticket()
+            .map_or_else(|| session.key.to_string(), ToString::to_string)];
         tickets.extend(
             std::fs::read_to_string(self.state_dir.session_keys(&session.id))
                 .unwrap_or_default()
                 .lines()
-                .map(|line| paths::ticket_of(line.trim()).to_string()),
+                .map(str::trim)
+                .filter(|line| !line.is_empty())
+                .map(|line| {
+                    TicketKey::parse_unit(line)
+                        .map_or_else(|_| line.to_string(), |(ticket, _)| ticket.to_string())
+                }),
         );
-        let ticket = paths::ticket_of(&picture.ticket);
-        Ok(picture.mine && !ticket.is_empty() && tickets.iter().any(|own| own == ticket))
+        let Some(ref ticket) = picture.ticket else {
+            return Ok(false);
+        };
+        Ok(picture.mine && tickets.iter().any(|own| own == ticket.as_str()))
     }
 
     fn asker(&self, key: &str) -> Result<Asker, Failure> {
@@ -160,7 +170,7 @@ impl Ask<'_, '_> {
             };
         }
         let picture = self.ctx.picture(key)?;
-        Owner::of(key, &picture.ticket, &picture.branch, self.git)
+        Owner::of(key, picture.ticket.as_ref(), &picture.branch, self.git)
             .session(self.ctx.conn, self.state_dir)
             .filter(|_| picture.mine)
             .map(Asker::Yours)

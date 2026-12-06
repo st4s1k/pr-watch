@@ -18,7 +18,7 @@ fn an_idle_stray_fix_session_whose_ticket_and_pr_ended_is_ended_once() {
     let owned = Record {
         id: "PRJ-1-orders-167-fix-owned".into(),
         kind: Kind::Fix,
-        key: "PRJ-1".into(),
+        key: prw_sessions::SessionKey::parse("PRJ-1"),
         host: "PRJ-1-orders-167-fix-owned".into(),
         ..Record::default()
     };

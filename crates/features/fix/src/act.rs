@@ -126,9 +126,14 @@ impl Act<'_> {
             let open = Open::read(ctx, &key, &picture)?.unsaid(ctx, &key);
             if open.is_empty() {
                 let stay = Wait::of(ctx.conn, &kept, &key)?.since;
-                let held = Owner::of(&key, &picture.ticket, &picture.branch, Some(fixes.git))
-                    .held(ctx.conn, state_dir)
-                    .is_some();
+                let held = Owner::of(
+                    &key,
+                    picture.ticket.as_ref(),
+                    &picture.branch,
+                    Some(fixes.git),
+                )
+                .held(ctx.conn, state_dir)
+                .is_some();
                 Held::hold(ctx, &key, held, stay)?;
                 Self::nothing_to_fix(ctx, fixes, &key, &kept, &picture)?;
                 continue;
@@ -137,7 +142,12 @@ impl Act<'_> {
                 Self::off_once(ctx, &key, &kept.job)?;
                 continue;
             }
-            let place = Owner::of(&key, &picture.ticket, &picture.branch, Some(fixes.git));
+            let place = Owner::of(
+                &key,
+                picture.ticket.as_ref(),
+                &picture.branch,
+                Some(fixes.git),
+            );
             let held = place.held(ctx.conn, state_dir);
             let yours = place.holder(ctx.conn, state_dir);
             let stay = Wait::of(ctx.conn, &kept, &key)?.since;
@@ -148,7 +158,7 @@ impl Act<'_> {
                     ctx,
                     state_dir,
                     &key,
-                    &picture.ticket,
+                    picture.ticket.as_ref(),
                     &open.marks(),
                     one,
                     fixes.claude,
@@ -158,7 +168,7 @@ impl Act<'_> {
                 && Held {
                     conn: ctx.conn,
                     key: &key,
-                    ticket: &picture.ticket,
+                    ticket: picture.ticket.as_ref(),
                 }
                 .silent(&open.marks(), ctx.now);
             let beside = |session: &Record| held.is_some() && !silent && session.kind == Kind::Fix;
@@ -374,7 +384,10 @@ impl Act<'_> {
             kind: Kind::Fix,
             repo,
             pr: &number,
-            ticket: &picture.ticket,
+            ticket: picture
+                .ticket
+                .as_ref()
+                .map_or("", prw_core::TicketKey::as_str),
             folder: Some(folder),
             input: &text,
             short: false,

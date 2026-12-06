@@ -153,7 +153,7 @@ fn pr_staged_at_pr_after_the_checks_move_says_the_pr_is_open() {
     }
     let picture = prw_pr::picture::Picture {
         mine: true,
-        ticket: "API-6205".into(),
+        ticket: "API-6205".parse().ok(),
         ..prw_pr::picture::Picture::default()
     };
     prw_core::keep::Keep::on(&conn)

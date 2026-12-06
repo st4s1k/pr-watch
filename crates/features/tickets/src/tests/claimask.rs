@@ -19,7 +19,7 @@ fn put_claim(conn: &Connection, key: &str, holder: Holder) {
 fn put_pr(conn: &Connection, pr_key: &str, ticket: &str, merged: bool) {
     let pic = Picture {
         mine: true,
-        ticket: ticket.into(),
+        ticket: ticket.parse().ok(),
         merged,
         closed: merged,
         ..Picture::default()
@@ -64,7 +64,7 @@ fn claim_question_names_session_state_and_prs() {
     let working = Record {
         id: "ORD-034-orders".into(),
         kind: Kind::Mine,
-        key: "ABC-123".into(),
+        key: prw_sessions::SessionKey::parse("ABC-123"),
         state: "working".into(),
         since,
         ..Record::default()

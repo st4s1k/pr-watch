@@ -46,7 +46,7 @@ impl MySession<'_> {
         Record::live(conn)
             .unwrap_or_default()
             .into_iter()
-            .find(|one| one.kind == Kind::Mine && one.key == key)
+            .find(|one| one.kind == Kind::Mine && one.key.to_string() == key)
     }
 
     pub fn menu(state_dir: &StateDir, conn: &Connection, row: &Value, nested: bool) -> Value {

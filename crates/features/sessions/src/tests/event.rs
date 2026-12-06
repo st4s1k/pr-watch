@@ -39,7 +39,7 @@ fn insert_agy(state_dir: &StateDir, id: &str, kind: Kind, key: &str, folder: &st
     let rec = Record {
         id: id.into(),
         kind,
-        key: key.into(),
+        key: crate::sessionkey::SessionKey::parse(key),
         job: kind.word().into(),
         host: id.into(),
         claude: String::new(),

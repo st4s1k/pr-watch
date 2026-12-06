@@ -26,7 +26,7 @@ fn world(name: &str) -> (PathBuf, StateDir, Connection, Registry) {
     let record = Record {
         id: SESSION.into(),
         kind: Kind::Plan,
-        key: KEY.into(),
+        key: prw_sessions::SessionKey::parse(KEY),
         host: SESSION.into(),
         ..Record::default()
     };

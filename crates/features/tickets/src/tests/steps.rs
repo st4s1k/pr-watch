@@ -214,7 +214,7 @@ fn an_agent_step_is_done_or_working_and_a_you_step_has_a_tick() {
     let live = prw_sessions::record::Record {
         id: "PRJ-7-orders-build".into(),
         kind: prw_core::session::Kind::Build,
-        key: KEY.into(),
+        key: prw_sessions::SessionKey::parse(KEY),
         host: "PRJ-7-orders-build".into(),
         ..Default::default()
     };
@@ -253,7 +253,7 @@ fn an_open_pr(conn: &Connection) {
     let picture = prw_pr::picture::Picture {
         mine: true,
         author: "me".into(),
-        ticket: KEY.into(),
+        ticket: KEY.parse().ok(),
         ..Default::default()
     };
     keep::Keep::on(conn)

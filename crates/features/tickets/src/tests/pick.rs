@@ -254,7 +254,7 @@ fn sibling_prs_beat_title_words_and_two_repos_or_non_code_merges_do_not_pick() {
     );
     let merged_pic = prw_pr::picture::Picture {
         mine: true,
-        ticket: "PRJ-5965".into(),
+        ticket: "PRJ-5965".parse().ok(),
         merged: true,
         ..prw_pr::picture::Picture::default()
     };

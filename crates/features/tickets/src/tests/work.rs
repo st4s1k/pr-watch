@@ -68,7 +68,7 @@ fn pick_repo_uses_reads_for_sibling_code_changes_and_branches_for_code_search() 
     Read::keep(&mut conn, &json!({"rows": [story, sibling, sub.clone()]}));
     let merged = Picture {
         mine: true,
-        ticket: "PRJ-2".into(),
+        ticket: "PRJ-2".parse().ok(),
         merged: true,
         ..Picture::default()
     };

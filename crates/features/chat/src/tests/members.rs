@@ -4,7 +4,7 @@ fn story(id: &str) -> Record {
     Record {
         id: id.into(),
         kind: Kind::Build,
-        key: "PRJ-2121".into(),
+        key: prw_sessions::SessionKey::parse("PRJ-2121"),
         folder: "/s/checkouts/tickets/trading-PRJ-2121".into(),
         ..Record::default()
     }

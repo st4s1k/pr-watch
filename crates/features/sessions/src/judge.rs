@@ -123,7 +123,7 @@ impl Judge<'_> {
     pub fn watching(conn: &Connection, key: &str) -> bool {
         Record::live(conn).is_ok_and(|live| {
             live.iter()
-                .any(|one| one.kind == Kind::Watch && one.key == key)
+                .any(|one| one.kind == Kind::Watch && one.key.to_string() == key)
         })
     }
 

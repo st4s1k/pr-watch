@@ -60,14 +60,14 @@ fn setup(name: &str, finish_in_jira: bool) -> (PathBuf, StateDir, Connection, Re
     let record = Record {
         id: SESSION.into(),
         kind: Kind::Build,
-        key: KEY.into(),
+        key: prw_sessions::SessionKey::parse(KEY),
         host: SESSION.into(),
         ..Record::default()
     };
     Record::claim(&mut conn, &record, false).unwrap();
     let picture = Picture {
         mine: true,
-        ticket: KEY.into(),
+        ticket: KEY.parse().ok(),
         merged: true,
         closed: true,
         ..Picture::default()
@@ -195,7 +195,7 @@ fn a_message_pr_watch_sends_the_session_carries_the_lines_under_it() {
     let record = Record {
         id: "PRJ-3004-plan".into(),
         kind: Kind::Plan,
-        key: "PRJ-3004".into(),
+        key: prw_sessions::SessionKey::parse("PRJ-3004"),
         host: "PRJ-3004-plan".into(),
         ..Record::default()
     };
@@ -281,7 +281,7 @@ fn resume_fetches_origin_in_the_tickets_folder_before_its_session_goes_on() {
     let record = Record {
         id: "PRJ-88-orders-plan".into(),
         kind: Kind::Plan,
-        key: "PRJ-88".into(),
+        key: prw_sessions::SessionKey::parse("PRJ-88"),
         host: "PRJ-88-orders-plan".into(),
         folder: folder.display().to_string(),
         claude: "claude-fetch-1".into(),
@@ -366,7 +366,7 @@ fn resume_on_a_stopped_ticket_with_an_open_pr_refuses_and_starts_no_session() {
     }
     let picture = Picture {
         mine: true,
-        ticket: "PRJ-2121".into(),
+        ticket: "PRJ-2121".parse().ok(),
         ..Picture::default()
     };
     keep::Keep::on(&conn)
@@ -459,7 +459,7 @@ fn resume_on_a_stopped_ticket_with_no_conversation_starts_fresh_on_the_same_reco
     let record = Record {
         id: "PRJ-2121-orders-plan".into(),
         kind: Kind::Plan,
-        key: "PRJ-2121".into(),
+        key: prw_sessions::SessionKey::parse("PRJ-2121"),
         host: "PRJ-2121-orders-plan".into(),
         folder: folder.display().to_string(),
         claude: "claude-fresh-2121".into(),
@@ -787,7 +787,7 @@ fn resume_rework_moves_stopped_ticket_to_build_and_finds_multi_repo_build_sessio
     let rec = Record {
         id: "PRJ-2124-orders-build".into(),
         kind: Kind::Build,
-        key: "PRJ-2124@orders".into(),
+        key: prw_sessions::SessionKey::parse("PRJ-2124@orders"),
         host: "PRJ-2124-orders-build".into(),
         folder: folder.display().to_string(),
         claude: "claude-rework".into(),
@@ -938,7 +938,7 @@ fn resume_rework_rolls_back_stopped_ticket_when_session_start_fails() {
     let rec = Record {
         id: "PRJ-2125-orders-build".into(),
         kind: Kind::Build,
-        key: "PRJ-2125@orders".into(),
+        key: prw_sessions::SessionKey::parse("PRJ-2125@orders"),
         host: "PRJ-2125-orders-build".into(),
         folder: folder.display().to_string(),
         claude: "claude-rework".into(),

@@ -79,7 +79,7 @@ mod your_call_rebase {
     fn pic(behind_main: bool) -> Picture {
         Picture {
             key: KEY.into(),
-            ticket: "ORD-5".into(),
+            ticket: Some("ORD-5".parse().unwrap()),
             mine: true,
             head: "h1".into(),
             main_diff: crate::picture::MainDiff {

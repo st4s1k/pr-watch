@@ -458,3 +458,43 @@ fn a_push_whose_only_open_thing_was_a_review_note_left_not_changed_waits_for_git
         Some(Pr::WaitsForGitHub)
     );
 }
+
+#[test]
+fn pre_change_picture_sqlite_rows_roundtrip_ticket() {
+    use prw_core::{keep, store, TicketKey};
+    let conn = store::open(std::path::Path::new(":memory:")).unwrap();
+    let keep = keep::Keep::on(&conn);
+    keep.put_picture("pr", "orders#1", 1, r#"{"key":"orders#1","ticket":""}"#)
+        .unwrap();
+    keep.put_picture("pr", "orders#2", 1, r#"{"key":"orders#2"}"#)
+        .unwrap();
+    keep.put_picture(
+        "pr",
+        "orders#3",
+        1,
+        r#"{"key":"orders#3","ticket":"PRJ-1"}"#,
+    )
+    .unwrap();
+    let p1: Picture =
+        serde_json::from_str(&keep.picture("pr", "orders#1").unwrap().unwrap()).unwrap();
+    let p2: Picture =
+        serde_json::from_str(&keep.picture("pr", "orders#2").unwrap().unwrap()).unwrap();
+    let p3: Picture =
+        serde_json::from_str(&keep.picture("pr", "orders#3").unwrap().unwrap()).unwrap();
+    assert_eq!(p1.ticket, None);
+    assert_eq!(p2.ticket, None);
+    assert_eq!(p3.ticket, Some("PRJ-1".parse::<TicketKey>().unwrap()));
+    let saved_empty = serde_json::to_value(&p1).unwrap();
+    assert_eq!(saved_empty["ticket"], "");
+}
+
+#[test]
+fn opened_stores_a_typed_ticket_key_on_the_new_picture() {
+    let mut conn = prw_core::store::open(std::path::Path::new(":memory:")).unwrap();
+    let ticket: TicketKey = "PRJ-1".parse().unwrap();
+    Picture::opened(&mut conn, "orders#42", &ticket, 100).unwrap();
+    let saved = Picture::kept(&conn, "orders#42").unwrap();
+    assert!(saved.mine);
+    assert_eq!(saved.key, "orders#42");
+    assert_eq!(saved.ticket, Some(ticket));
+}

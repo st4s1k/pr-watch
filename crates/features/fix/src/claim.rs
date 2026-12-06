@@ -26,7 +26,7 @@ impl Claim {
         let background = std::env::var("PR_WATCH_BACKGROUND").ok();
         let yours = match background {
             Some(_) => None,
-            None => Owner::of(&key, &picture.ticket, &picture.branch, git)
+            None => Owner::of(&key, picture.ticket.as_ref(), &picture.branch, git)
                 .holder(ctx.conn, ctx.state_dir),
         };
         let who = background

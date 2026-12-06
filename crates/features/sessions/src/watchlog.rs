@@ -52,7 +52,11 @@ impl Entry {
         let step = session
             .kind
             .on_ticket()
-            .then(|| door::Kept::read(conn, "step", &session.key).ok().flatten())
+            .then(|| {
+                door::Kept::read(conn, "step", &session.key.to_string())
+                    .ok()
+                    .flatten()
+            })
             .flatten()
             .map_or_else(|| session.kind.word().to_string(), |kept| kept.state);
         let state = Session::state_word(&session.state);

@@ -19,15 +19,15 @@ impl Waits {
         if !story {
             return Ok(key.to_string());
         }
-        let ticket = ctx.picture(key)?.ticket;
-        if ticket.is_empty() {
+        let Some(ticket) = ctx.picture(key)?.ticket else {
             return Err(refused(format!(
                 "{key} has no ticket: a mark on its story has nowhere to go"
             )));
-        }
+        };
         Ok(prw_core::claimed::Claims(ctx.conn)
             .story_of(&ticket)
-            .unwrap_or(ticket))
+            .unwrap_or(ticket)
+            .to_string())
     }
 
     fn other(repo: &str, word: &str) -> Result<String, Failure> {
@@ -92,10 +92,10 @@ impl Waits {
 
     pub fn clear(ctx: &mut Ctx, key: &str, ticket: &str) -> Result<String, Failure> {
         let mut had = Mark::clear(ctx.conn, key)?;
-        if !ticket.is_empty() {
-            had |= Mark::clear(ctx.conn, ticket)?;
-            if let Some(story) = prw_core::claimed::Claims(ctx.conn).story_of(ticket) {
-                had |= Mark::clear(ctx.conn, &story)?;
+        if let Ok(ticket) = ticket.parse::<prw_core::TicketKey>() {
+            had |= Mark::clear(ctx.conn, ticket.as_str())?;
+            if let Some(story) = prw_core::claimed::Claims(ctx.conn).story_of(&ticket) {
+                had |= Mark::clear(ctx.conn, story.as_str())?;
             }
         }
         had |= Mark::clear_after(ctx.conn, key)?;
@@ -113,7 +113,9 @@ impl Waits {
         let key = pr.to_string();
         let ticket = ctx
             .picture(&key)
-            .map(|picture| picture.ticket)
+            .ok()
+            .and_then(|picture| picture.ticket)
+            .map(|ticket| ticket.to_string())
             .unwrap_or_default();
         Ok(format!("{}\n", Self::clear(ctx, &key, &ticket)?))
     }

@@ -13,7 +13,9 @@ fn world(name: &str) -> (Connection, StateDir) {
 }
 
 fn place() -> Owner<'static> {
-    Owner::of("orders#167", "ZZZ-1", "zzz-branch", None)
+    static ZZZ: std::sync::LazyLock<TicketKey> =
+        std::sync::LazyLock::new(|| "ZZZ-1".parse().unwrap());
+    Owner::of("orders#167", Some(&ZZZ), "zzz-branch", None)
 }
 
 #[test]

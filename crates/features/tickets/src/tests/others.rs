@@ -77,7 +77,7 @@ fn an_answer_to_a_question_for_others_goes_to_the_session_and_becomes_a_decision
     let record = Record {
         id: "PRJ-2121-orders-plan".into(),
         kind: Kind::Plan,
-        key: "PRJ-2121".into(),
+        key: prw_sessions::SessionKey::parse("PRJ-2121"),
         host: "PRJ-2121-orders-plan".into(),
         ..Record::default()
     };

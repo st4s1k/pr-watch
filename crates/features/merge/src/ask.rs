@@ -151,10 +151,12 @@ impl Ask<'_> {
         if keep::Keep::on(ctx.conn).note_get(ASKED, key)?.is_some() {
             return Ok(());
         }
-        if picture.ticket.is_empty()
-            || prw_sessions::record::Record::of_ticket(ctx.conn, &picture.ticket)
-                .map_err(prw_core::wire::usage)?
-                .is_none()
+        let Some(ref ticket) = picture.ticket else {
+            return Ok(());
+        };
+        if prw_sessions::record::Record::of_ticket(ctx.conn, ticket)
+            .map_err(prw_core::wire::usage)?
+            .is_none()
         {
             return Ok(());
         }

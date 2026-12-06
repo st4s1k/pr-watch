@@ -14,7 +14,7 @@ impl Taken<'_> {
         let row_took =
             PullRequest::read(ctx, &key)?.is_some_and(|row| ctx.fix_took(&key, row.kept().since));
         let ticket = ctx.picture(&key)?.ticket;
-        let took = row_took || prw_pr::autofix::FixOwner::took_ticket(ctx.conn, &ticket);
+        let took = row_took || prw_pr::autofix::FixOwner::took_ticket(ctx.conn, ticket.as_ref());
         if !took || Self::by_the_fix_session(ctx) {
             return Ok(());
         }

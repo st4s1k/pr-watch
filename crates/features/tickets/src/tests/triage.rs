@@ -159,7 +159,7 @@ fn a_subtask_jira_says_someone_has_by_now_is_not_assigned_and_a_story_with_a_pr_
     let (state_dir, mut conn) = world("with-pr");
     let picture = Picture {
         mine: true,
-        ticket: "PRJ-1".into(),
+        ticket: "PRJ-1".parse().ok(),
         ..Picture::default()
     };
     keep::Keep::on(&conn)

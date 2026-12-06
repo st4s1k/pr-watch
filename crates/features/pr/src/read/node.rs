@@ -295,13 +295,12 @@ impl<'a> Node<'a> {
         })
     }
 
-    pub fn ticket(&self) -> String {
+    pub fn ticket(&self) -> Option<prw_core::TicketKey> {
         keys(&self.pull.head_ref_name, true)
             .into_iter()
-            .next()
-            .or_else(|| keys(&self.pull.title, false).into_iter().next())
-            .or_else(|| keys(&self.pull.body, false).into_iter().next())
-            .unwrap_or_default()
+            .chain(keys(&self.pull.title, false))
+            .chain(keys(&self.pull.body, false))
+            .find_map(|key| key.parse().ok())
     }
 }
 

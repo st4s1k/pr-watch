@@ -13,7 +13,7 @@ fn world(name: &str) -> (Connection, std::path::PathBuf) {
     let session = Record {
         id: "PRJ-1-plan".into(),
         kind: Kind::Plan,
-        key: "PRJ-1".into(),
+        key: prw_sessions::SessionKey::parse("PRJ-1"),
         host: "PRJ-1-plan".into(),
         ..Record::default()
     };

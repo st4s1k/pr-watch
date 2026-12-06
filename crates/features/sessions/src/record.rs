@@ -13,18 +13,19 @@ use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
 use prw_core::ticketboard::TicketBoard;
-use prw_core::GitError;
+use prw_core::{GitError, TicketKey};
 use rusqlite::{params, OptionalExtension, Row};
 
 use crate::launch::Launcher;
 use crate::options;
+use crate::sessionkey::SessionKey;
 use crate::Session;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Record {
     pub id: String,
     pub kind: Kind,
-    pub key: String,
+    pub key: SessionKey,
     pub pr: String,
     pub job: String,
     pub host: String,
@@ -68,9 +69,12 @@ impl Record {
         if let Some(repo) = PrKey::repo_of(&self.pr) {
             return repo;
         }
-        match self.key.split_once('@') {
-            Some((_, repo)) => repo,
-            None => Self::repo_of_ticket_folder(&self.folder, &self.key),
+        match &self.key {
+            SessionKey::Part(_, repo) => repo,
+            SessionKey::Ticket(ticket) => {
+                Self::repo_of_ticket_folder(&self.folder, ticket.as_str())
+            }
+            SessionKey::Pr(_) | SessionKey::Chat(_) | SessionKey::Empty => "",
         }
     }
 
@@ -201,7 +205,7 @@ impl Record {
     pub fn holding(
         conn: &Connection,
         pr: &str,
-        key: &str,
+        key: &SessionKey,
         kind: Kind,
     ) -> Result<Vec<Record>, Error> {
         let mut query = conn.prepare(&format!(
@@ -333,12 +337,16 @@ impl Record {
         .map_err(Error::Db)
     }
 
-    pub fn of_ticket(conn: &Connection, ticket: &str) -> Result<Option<Record>, Error> {
+    pub fn of_ticket(conn: &Connection, ticket: &TicketKey) -> Result<Option<Record>, Error> {
+        Self::of_key(conn, &SessionKey::Ticket(ticket.clone()))
+    }
+
+    pub fn of_key(conn: &Connection, key: &SessionKey) -> Result<Option<Record>, Error> {
         conn.query_row(
             &format!(
                 "SELECT {COLUMNS} FROM sessions WHERE key = ?1 AND kind IN ('plan', 'build') ORDER BY began DESC LIMIT 1"
             ),
-            [ticket],
+            [key],
             Self::read,
         )
         .optional()
@@ -357,13 +365,12 @@ impl Record {
         .map_err(Error::Db)
     }
 
-    pub fn story_of(conn: &Connection, ticket: &str) -> Result<Option<Record>, Error> {
-        if ticket.is_empty() {
-            return Ok(None);
-        }
-        Ok(Self::live(conn)?
-            .into_iter()
-            .find(|session| session.kind.on_ticket() && session.key == ticket))
+    pub fn story_of(conn: &Connection, ticket: &TicketKey) -> Result<Option<Record>, Error> {
+        Ok(Self::live(conn)?.into_iter().find(|session| {
+            session.kind.on_ticket()
+                && session.key.ticket() == Some(ticket)
+                && session.key.part_repo().is_none()
+        }))
     }
 
     pub fn worker_of_pr(conn: &Connection, pr: &str) -> Result<Option<Record>, Error> {

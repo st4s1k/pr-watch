@@ -142,22 +142,27 @@ impl<'a> Close<'a> {
 
     pub fn holders(&self, ctx: &Ctx, key: &str) -> Result<Vec<Holder>, Failure> {
         let ended = Self::ended(ctx, key)?.unwrap_or_default();
-        Ok(Record::holding(ctx.conn, key, "", Kind::Review)
-            .map_err(refused)?
-            .into_iter()
-            .filter_map(|session| {
-                self.blocked(&session, ended).map(|state| Holder {
-                    kind: session.kind,
-                    state,
-                    at: if session.event_at > 0 {
-                        session.event_at
-                    } else {
-                        session.began
-                    },
-                    id: session.id,
-                })
+        Ok(Record::holding(
+            ctx.conn,
+            key,
+            &prw_sessions::SessionKey::Empty,
+            Kind::Review,
+        )
+        .map_err(refused)?
+        .into_iter()
+        .filter_map(|session| {
+            self.blocked(&session, ended).map(|state| Holder {
+                kind: session.kind,
+                state,
+                at: if session.event_at > 0 {
+                    session.event_at
+                } else {
+                    session.began
+                },
+                id: session.id,
             })
-            .collect())
+        })
+        .collect())
     }
 
     pub fn at_work(&self, ctx: &Ctx, key: &str) -> Result<bool, Failure> {

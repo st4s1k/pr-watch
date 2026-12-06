@@ -5,8 +5,6 @@ use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ToSqlOutput, ValueRe
 use rusqlite::ToSql;
 use serde::{Deserialize, Serialize};
 
-use crate::wire::{refused, Failure};
-
 #[repr(transparent)]
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize)]
 #[serde(try_from = "String")]
@@ -104,12 +102,6 @@ impl fmt::Display for BadTicketKey {
 }
 
 impl std::error::Error for BadTicketKey {}
-
-impl From<BadTicketKey> for Failure {
-    fn from(bad: BadTicketKey) -> Failure {
-        refused(bad.to_string())
-    }
-}
 
 #[cfg(test)]
 #[path = "tests/ticketkey.rs"]

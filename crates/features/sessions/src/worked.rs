@@ -60,7 +60,8 @@ impl<'a> Worked<'a> {
                     .ok()
                     .flatten()
                     .and_then(|facts| serde_json::from_str::<Picture>(&facts).ok())
-                    .map(|picture| picture.ticket)
+                    .and_then(|picture| picture.ticket)
+                    .map(|ticket| ticket.to_string())
                     .unwrap_or_default();
                 if own && !ticket.is_empty() && !keys.contains(&ticket) {
                     keys.push(ticket);
@@ -68,7 +69,7 @@ impl<'a> Worked<'a> {
             }
         }
         if keys.is_empty() && !session.key.is_empty() {
-            keys.push(session.key.clone());
+            keys.push(session.key.to_string());
         }
         keys
     }

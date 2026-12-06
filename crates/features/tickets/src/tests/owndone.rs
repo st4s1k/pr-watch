@@ -62,7 +62,7 @@ fn setup(
         let picture = Picture {
             mine: *mine,
             author: (*author).into(),
-            ticket: KEY.into(),
+            ticket: KEY.parse().ok(),
             ..Picture::default()
         };
         keep::Keep::on(&conn)

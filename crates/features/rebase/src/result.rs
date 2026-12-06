@@ -112,7 +112,10 @@ impl Last {
         line: &str,
     ) {
         let key = picture.key.as_str();
-        let Some(session) = Record::of_ticket(ctx.conn, &picture.ticket)
+        let Some(ref ticket) = picture.ticket else {
+            return;
+        };
+        let Some(session) = Record::of_ticket(ctx.conn, ticket)
             .ok()
             .flatten()
             .filter(|session| {

@@ -37,7 +37,7 @@ impl<'a> StoryLine<'a> {
     }
 
     pub fn block(&self, session: &Record) -> String {
-        match self.lines(&session.key) {
+        match self.lines(&session.key.to_string()) {
             shown if shown.is_empty() => shown,
             shown => format!("{HEAD}\n{shown}"),
         }

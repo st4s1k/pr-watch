@@ -99,7 +99,7 @@ fn start_in_my_session_names_its_record() {
     let mine = |id: &str, key: &str, began: i64| Record {
         id: id.into(),
         kind: Kind::Mine,
-        key: key.into(),
+        key: prw_sessions::SessionKey::parse(key),
         began,
         state: "working".into(),
         ..Record::default()
@@ -163,7 +163,7 @@ fn card_claim_words_working_idle_and_story_claim() {
     let record = Record {
         id: "ORD-034-orders".into(),
         kind: Kind::Mine,
-        key: "ABC-100".into(),
+        key: prw_sessions::SessionKey::parse("ABC-100"),
         state: "working".into(),
         since,
         ..Record::default()

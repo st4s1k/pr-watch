@@ -1,7 +1,7 @@
 use prw_core::footer::Footer;
 
 use crate::lock::OFF;
-use crate::lockbody::{Ended, LockBody, Running};
+use crate::lockbody::{Ended, LockBody, Running, StopCause};
 use crate::lockqa::{Plan, Question, Searched, Source};
 use prw_settings::refs::Kind;
 
@@ -99,34 +99,37 @@ fn running_lock(waiting: &str) -> String {
     LockBody::running(&pass, &plan(), &repos(), MOMENT)
 }
 
-fn the_lock_and_the_verdict() -> Vec<(&'static str, String, bool)> {
+fn the_lock_and_the_verdict() -> Vec<(String, String, bool)> {
     let ticket_skipped = vec![(2, "no ticket".to_string())];
     let comments_skipped = vec![(5, "nothing posted".to_string())];
-    vec![
-        ("the running lock", running_lock(""), true),
+    let mut texts = vec![
+        ("the running lock".to_string(), running_lock(""), true),
         (
-            "the running lock, waiting",
+            "the running lock, waiting".to_string(),
             running_lock("the ticket"),
             true,
         ),
         (
-            "the finished lock",
+            "the finished lock".to_string(),
             LockBody::finished(&ended(&comments_skipped), &plan(), &repos()),
             true,
         ),
-        (
-            "the stopped lock",
-            LockBody::stopped(3, &ended(&ticket_skipped), &plan(), &repos()),
+        ("the dismissal".to_string(), OFF.to_string(), false),
+    ];
+    for cause in StopCause::ALL {
+        texts.push((
+            format!("the stopped lock ({cause:?})"),
+            LockBody::stopped(3, cause, &ended(&ticket_skipped), &plan(), &repos()),
             true,
-        ),
-        ("the dismissal", OFF.to_string(), false),
-    ]
+        ));
+    }
+    texts
 }
 
 #[test]
 fn every_text_the_lock_and_the_verdict_post_passes_the_writing_check() {
     for (name, text, marks) in the_lock_and_the_verdict() {
-        check(name, &text, marks);
+        check(&name, &text, marks);
     }
     check("the AI note", Footer::Short.text(), true);
     check("the inline AI note", Footer::Inline.text(), true);

@@ -21,6 +21,7 @@ use crate::claim::{Claim, EndAsk, Triage};
 use crate::closes::Close;
 use crate::level::Level;
 use crate::lock::{Lock, Off};
+use crate::lockbody::StopCause;
 use crate::lockpost::LockPost;
 use crate::lockqa::Plan;
 use crate::pass::{Ending, ReviewPass, CARRIED};
@@ -277,7 +278,11 @@ impl<'a> EndPass<'a> {
             let held = Lock::get(ctx.conn, &key)?;
             if let Some(held) = held.filter(|held| held.session == claim.session) {
                 let off = if ask.no_mark {
-                    Off::Early
+                    Off::Early(if facts.head == claim.head {
+                        StopCause::Unknown
+                    } else {
+                        StopCause::NewCommits
+                    })
                 } else {
                     let current = facts.open && facts.head == claim.head;
                     Off::Reviewed(

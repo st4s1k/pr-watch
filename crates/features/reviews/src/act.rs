@@ -26,6 +26,8 @@ use crate::firstlook::FirstLook;
 use crate::holds::Hold;
 use crate::hung::Hung;
 use crate::level::Level;
+use crate::lock::Lock;
+use crate::lockbody::StopCause;
 use crate::netcut::NetCut;
 use crate::newslines::NewsLines;
 use crate::oldguard::OldGuard;
@@ -80,20 +82,6 @@ impl Act {
         }
         let close = start.close();
         Self::lacking(state_dir);
-        if let (Some(reads), Some(writes), Some(branches)) =
-            (parts.reads, parts.writes, parts.branches)
-        {
-            SessionWords::new(
-                state_dir,
-                reads,
-                writes,
-                branches,
-                None,
-                parts.programs,
-                &close,
-            )
-            .sweep(ctx);
-        }
         let done = close
             .run(ctx)
             .and_then(|()| {
@@ -106,6 +94,22 @@ impl Act {
                     parts.notifier,
                     parts.board,
                 )
+            })
+            .map(|()| {
+                if let (Some(reads), Some(writes), Some(branches)) =
+                    (parts.reads, parts.writes, parts.branches)
+                {
+                    SessionWords::new(
+                        state_dir,
+                        reads,
+                        writes,
+                        branches,
+                        None,
+                        parts.programs,
+                        &close,
+                    )
+                    .sweep(ctx);
+                }
             })
             .and_then(|()| TicketPrint::of(parts.board).watch(ctx))
             .and_then(|()| RefsChange::watch(ctx, state_dir, parts.git))
@@ -185,14 +189,23 @@ impl Act {
                     .as_ref()
                     .is_some_and(|session| session.state != "ended");
                 if !live {
-                    for held in Claim::of_session(ctx.conn, &id)? {
-                        Claim::release(ctx.conn, &held, &id)?;
-                    }
                     let never_began = session
                         .as_ref()
                         .is_some_and(|session| session.event_at == 0);
+                    if state == "running" && !never_began {
+                        Lock::record_stop(ctx.conn, &key, StopCause::Interrupted)?;
+                    }
+                    for held in Claim::of_session(ctx.conn, &id)? {
+                        Claim::release(ctx.conn, &held, &id)?;
+                    }
                     if state == "running" && never_began {
-                        hung.end_running(ctx, &key, PassEvent::Hung, Who::App)?;
+                        hung.end_running(
+                            ctx,
+                            &key,
+                            PassEvent::Hung,
+                            Who::App,
+                            StopCause::AppError,
+                        )?;
                         Entry::del(ctx.conn, &key)?;
                     } else {
                         let (event, who) = if state == "running" {

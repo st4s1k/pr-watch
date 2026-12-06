@@ -14,7 +14,7 @@ fn a_stopped_lock_shows_the_steps_after_the_stop_as_to_come_and_keeps_its_own_sk
         goes_on: None,
         no_approval: None,
     };
-    let body = LockBody::stopped(3, &ended, &Plan::default(), &[]);
+    let body = LockBody::stopped(3, StopCause::Unknown, &ended, &Plan::default(), &[]);
     assert!(body.contains("**Ticket** · skipped (no ticket)."), "{body}");
     assert!(body.contains("**Lock** · holds"), "{body}");
     assert!(body.contains("**Code** · reads"), "{body}");
@@ -22,6 +22,125 @@ fn a_stopped_lock_shows_the_steps_after_the_stop_as_to_come_and_keeps_its_own_sk
         body.matches("skipped").count(),
         1,
         "only the session's own skip:\n{body}"
+    );
+}
+
+#[test]
+fn a_stop_at_step_three_marks_done_steps_and_stopped_step() {
+    let body = LockBody::stopped(3, StopCause::Unknown, &ended_at(&[]), &Plan::default(), &[]);
+    assert!(body.starts_with("**Stopped at step 3**"), "{body}");
+    assert!(body.contains("\\color{#2da44e}{\\textsf{Lock}}"), "{body}");
+    assert!(
+        body.contains("\\color{#2da44e}{\\textsf{Ticket}}"),
+        "{body}"
+    );
+    assert!(body.contains("\\color{#cf222e}{\\textsf{Code}}"), "{body}");
+    assert!(body.contains("\\color{#8c959f}{\\textsf{Find}}"), "{body}");
+    assert!(
+        body.contains("\\color{#8c959f}{\\textsf{Comments}}"),
+        "{body}"
+    );
+    assert!(
+        body.contains("\\color{#8c959f}{\\textsf{Verdict}}"),
+        "{body}"
+    );
+
+    let skipped = [(2, "re-review".to_string())];
+    let ops_body = LockBody::stopped(
+        3,
+        StopCause::Unknown,
+        &ended_at(&skipped),
+        &Plan::default(),
+        &[],
+    );
+    assert!(
+        ops_body.contains("\\color{#2da44e}{\\textsf{Lock}}"),
+        "{ops_body}"
+    );
+    assert!(
+        ops_body.contains("\\color{#8c959f}{\\textsf{Ticket}}"),
+        "{ops_body}"
+    );
+    assert!(
+        ops_body.contains("\\color{#cf222e}{\\textsf{Code}}"),
+        "{ops_body}"
+    );
+}
+
+#[test]
+fn every_stop_cause_has_fixed_words_and_reset_time() {
+    let reset = MOMENT + 3600;
+    let reset_time = LockBody::utc_time(reset);
+    let with_reset = Ended {
+        goes_on: Some(reset),
+        ..ended_at(&[])
+    };
+    let expected = [
+        (
+            StopCause::UsageLimit,
+            format!("AI usage limit. It goes on after {reset_time}."),
+        ),
+        (
+            StopCause::TimeLimitRetry,
+            "The session stopped answering. It tries once more by itself.".into(),
+        ),
+        (
+            StopCause::TimeLimitFinal,
+            "The review hit its time limit twice. A new push starts another review.".into(),
+        ),
+        (
+            StopCause::NoAnswer,
+            "The session stopped answering. A new push starts another review.".into(),
+        ),
+        (
+            StopCause::AppError,
+            "An error in PR Watch stopped this pass. A new push starts another review.".into(),
+        ),
+        (
+            StopCause::NewCommits,
+            "New commits arrived. The next review covers them.".into(),
+        ),
+        (
+            StopCause::Interrupted,
+            "PR Watch quit mid-review. A new push starts another review.".into(),
+        ),
+        (
+            StopCause::StopPressed,
+            "The reviewer stopped this pass. A new push starts another review.".into(),
+        ),
+        (
+            StopCause::Unknown,
+            "The review stopped early. A new push starts another review.".into(),
+        ),
+    ];
+    for (cause, words) in expected {
+        let ended = if cause == StopCause::UsageLimit {
+            &with_reset
+        } else {
+            &ended_at(&[])
+        };
+        let body = LockBody::stopped(3, cause, ended, &Plan::default(), &[]);
+        assert!(
+            body.starts_with("**Stopped at step 3**"),
+            "{cause:?}: {body}"
+        );
+        assert!(!body.contains("not reviewed"), "{cause:?}: {body}");
+        assert!(body.contains(&format!("  \n{words}")), "{cause:?}: {body}");
+    }
+    let no_reset = LockBody::stopped(
+        3,
+        StopCause::UsageLimit,
+        &ended_at(&[]),
+        &Plan::default(),
+        &[],
+    );
+    assert!(
+        no_reset.contains("AI usage limit. It goes on after the reset."),
+        "{no_reset}"
+    );
+    assert_ne!(
+        StopCause::TimeLimitRetry.words(None),
+        StopCause::TimeLimitFinal.words(None)
     );
 }
 
@@ -88,7 +207,7 @@ fn a_finished_lock_with_a_checked_list_opens_it_and_closes_how_this_review_works
     let body = LockBody::finished(&ended_at(&[]), &limited(), &[]);
     assert!(body.contains(CHECKED_OPEN), "{body}");
     assert!(body.contains(HOW_SHUT), "{body}");
-    let body = LockBody::stopped(3, &ended_at(&[]), &limited(), &[]);
+    let body = LockBody::stopped(3, StopCause::Unknown, &ended_at(&[]), &limited(), &[]);
     assert!(body.contains(CHECKED_OPEN), "{body}");
     assert!(body.contains(HOW_SHUT), "{body}");
 }
@@ -151,7 +270,7 @@ fn no_lock_body_holds_a_macro_github_refuses() {
         LockBody::running(&pass(2, "the ticket", &[]), &plan, &repos, MOMENT),
         LockBody::running(&pass(3, "", &skipped), &plan, &repos, MOMENT),
         LockBody::finished(&ended, &plan, &repos),
-        LockBody::stopped(3, &ended, &plan, &repos),
+        LockBody::stopped(3, StopCause::Unknown, &ended, &plan, &repos),
     ];
     for body in bodies {
         for macro_name in REFUSED {

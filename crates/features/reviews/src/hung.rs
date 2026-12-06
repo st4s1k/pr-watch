@@ -13,6 +13,8 @@ use prw_sessions::{end::End, pulse::Pulse, record::Record};
 use crate::act::Act;
 use crate::claim::Claim;
 use crate::holds::Hold;
+use crate::lock::Lock;
+use crate::lockbody::StopCause;
 use crate::pass;
 use crate::pass::ReviewPass;
 use crate::queue::Entry;
@@ -54,13 +56,19 @@ impl<'a> Hung<'a> {
                 });
             let late = running.overdue(kept.since, ctx.now, &settings);
             if idle || late {
-                self.end_running(ctx, &key, PassEvent::Hung, Who::App)?;
+                let cause = if idle {
+                    StopCause::NoAnswer
+                } else {
+                    StopCause::TimeLimitFinal
+                };
+                self.end_running(ctx, &key, PassEvent::Hung, Who::App, cause)?;
                 let head = Self::ended_head(ctx, &key)?;
                 if late
                     && !idle
                     && Kind::of(ctx.conn, &key).is_none()
                     && Self::try_again(ctx, &key, &head)?
                 {
+                    Lock::record_stop(ctx.conn, &key, StopCause::TimeLimitRetry)?;
                     continue;
                 }
                 ReviewPass::of(&key).ended_on(ctx, &head)?;
@@ -84,7 +92,9 @@ impl<'a> Hung<'a> {
         key: &str,
         event: PassEvent,
         who: Who,
+        cause: StopCause,
     ) -> Result<(), Failure> {
+        Lock::record_stop(ctx.conn, key, cause)?;
         self.end_session(ctx, key)?;
         ReviewPass::of(key).advance(ctx, event, who)?;
         let mine = ctx.picture(key).is_ok_and(|picture| picture.mine);

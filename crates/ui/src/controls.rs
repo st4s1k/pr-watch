@@ -64,16 +64,25 @@ pub fn switch(ui: &mut Ui, on: &mut bool, name: &str, hover: &str) -> Response {
     if ui.is_rect_visible(rect) {
         let how_on = ui.ctx().animate_bool_responsive(res.id, *on);
         let track = t.raised.lerp_to_gamma(t.blue, how_on);
-        let edge = if res.hovered() || theme::forced_hover(ui.ctx()) {
-            t.faint
+        let hovered = res.hovered() || theme::forced_hover(ui.ctx());
+        let edge = if !ui.is_enabled() {
+            t.hair
+        } else if *on {
+            if hovered {
+                t.text
+            } else {
+                t.blue
+            }
+        } else if hovered {
+            t.text
         } else {
-            Color32::TRANSPARENT
+            t.raised_edge
         };
         let radius = 0.5 * rect.height();
         let p = ui.painter();
         p.rect(rect, radius, track, (1.0, edge), egui::StrokeKind::Inside);
         let x = egui::lerp((rect.left() + radius)..=(rect.right() - radius), how_on);
-        let knob = t.muted.lerp_to_gamma(t.knob, how_on);
+        let knob = t.muted.lerp_to_gamma(theme::ink_on(t.blue), how_on);
         p.circle_filled(pos2(x, rect.center().y), radius - 2.0, knob);
     }
     res.on_hover_text(hover)
@@ -83,10 +92,12 @@ pub fn checkbox(ui: &mut Ui, on: &mut bool, words: &str) -> Response {
     let t = theme::tokens(ui.ctx());
     ui.scope(|ui| {
         let w = &mut ui.style_mut().visuals.widgets;
-        for state in [&mut w.inactive, &mut w.hovered, &mut w.active] {
-            state.bg_fill = t.bg;
-            state.bg_stroke = Stroke::new(1.0, t.hair);
-        }
+        w.inactive.bg_fill = t.bg;
+        w.inactive.bg_stroke = Stroke::new(1.0, t.raised_edge);
+        w.hovered.bg_fill = t.bg;
+        w.hovered.bg_stroke = Stroke::new(1.0, t.muted);
+        w.active.bg_fill = t.bg;
+        w.active.bg_stroke = Stroke::new(1.0, t.raised_edge);
         ui.checkbox(on, words)
     })
     .inner
@@ -246,10 +257,7 @@ fn dropdown_core<S: AsRef<str>>(
     let response = if let Some(words) = hover {
         ui.ctx()
             .accesskit_node_builder(res.response.id, |node| node.set_description(words));
-        res.response.on_hover_ui(|ui| {
-            ui.set_max_width(360.0);
-            ui.label(words);
-        })
+        crate::widgets::tooltip(res.response, words)
     } else {
         res.response
     };

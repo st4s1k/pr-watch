@@ -5,7 +5,7 @@ use eframe::egui::{self, RichText, Ui};
 use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
 use prw_ui::controls;
 use prw_ui::theme::{self, Palette};
-use prw_ui::widgets::selectable;
+use prw_ui::widgets::{self, selectable};
 
 const INDENT: f32 = 18.0;
 
@@ -28,9 +28,12 @@ impl TicketBody<'_> {
     pub fn status(ui: &mut Ui, row: &TicketRow) {
         let t = theme::tokens(ui.ctx());
         ui.horizontal_wrapped(|ui| {
-            ui.add(selectable(
-                RichText::new(row.status.as_str()).color(status_ink(&row.tone, t)),
-            ));
+            widgets::status(
+                ui,
+                &row.status,
+                status_ink(&row.tone, t),
+                row.tone == "done",
+            );
             if !row.priority.is_empty() {
                 ui.label(RichText::new("\u{b7}").color(t.faint));
                 ui.add(selectable(

@@ -277,4 +277,31 @@ mod style_sheets {
             first.display()
         );
     }
+
+    #[test]
+    fn ask_tooltip_stays_outside_detail_header_and_inside_window() {
+        let (_stage, _cut, harness) = run_to_cut("tooltip-over-detail");
+        let window = harness.ctx.viewport_rect();
+        let pane = harness
+            .state()
+            .pane_rect(Pane::Detail)
+            .expect("Detail pane is open");
+        let detail_band = eframe::egui::Rect::from_min_max(
+            pane.min,
+            eframe::egui::Pos2::new(pane.max.x, pane.min.y + prw_ui::theme::HEAD_ROW),
+        );
+        let tip = harness
+            .query_all_by_label("Ask: a clean chat")
+            .next()
+            .expect("Ask tooltip")
+            .rect();
+        assert!(
+            window.contains_rect(tip),
+            "Ask tooltip ({tip:?}) must stay inside window ({window:?})"
+        );
+        assert!(
+            !tip.intersects(detail_band),
+            "Ask tooltip ({tip:?}) overlaps Detail header ({detail_band:?})"
+        );
+    }
 }

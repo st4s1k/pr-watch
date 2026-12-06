@@ -40,6 +40,7 @@ impl PaneHead<'_> {
                 );
             });
         let rect = bar.response.rect;
+        widgets::record_header(ui.ctx(), rect);
         ui.painter().hline(
             rect.x_range(),
             rect.bottom(),

@@ -123,6 +123,7 @@ impl Look<'_> {
                 );
             });
         let rect = bar.response.rect;
+        prw_ui::widgets::record_header(ui.ctx(), rect);
         ui.painter().hline(
             rect.x_range(),
             rect.bottom(),

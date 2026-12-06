@@ -84,6 +84,9 @@ const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
     ("widgets.rs::story_band", "story-head"),
     ("widgets.rs::story_header", "story-head"),
     ("widgets.rs::selectable", "selectable-text"),
+    ("widgets.rs::status_in", "status"),
+    ("widgets.rs::status", "status"),
+    ("widgets.rs::tooltip", "tooltip"),
 ];
 
 const NON_VISUAL_HELPERS: &[&str] = &[
@@ -112,6 +115,8 @@ const NON_VISUAL_HELPERS: &[&str] = &[
     "tabs.rs::of",
     "tabs.rs::is_dim",
     "surface.rs::offers_act",
+    "widgets.rs::status_width",
+    "widgets.rs::record_header",
 ];
 
 fn public_fns_in_ui() -> BTreeSet<String> {

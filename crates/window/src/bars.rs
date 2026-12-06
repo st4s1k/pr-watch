@@ -170,10 +170,7 @@ impl Bars<'_> {
             .min_size(egui::vec2(theme::NO_GAP, theme::STATUS));
         let response = ui.add(button);
         response.widget_info(|| egui::WidgetInfo::labeled(Role::Button, true, "What's new"));
-        if response
-            .on_hover_text(format!("What's new in version {version}"))
-            .clicked()
-        {
+        if widgets::tooltip(response, &format!("What's new in version {version}")).clicked() {
             let version = version.to_owned();
             self.app.open_whats_new(&version);
         }
@@ -260,13 +257,13 @@ impl Bars<'_> {
         } else {
             Icon::BellOff
         };
-        let response = widgets::icon_button(ui, icon, "Notifications", on == Some(true));
-        let response = response.on_hover_text(match on {
+        let tip = match on {
             Some(true) => {
                 "Notifications on: click to turn them off (a critical error always notifies)"
             }
             _ => "Notifications off: click to turn them on",
-        });
+        };
+        let response = widgets::icon_button_tip(ui, icon, "Notifications", tip, on == Some(true));
         if let (true, Some(on)) = (response.clicked(), on) {
             let now = ui.ctx().input(|i| i.time);
             let go = PanelGo::Switch {
@@ -490,7 +487,7 @@ impl Bars<'_> {
             );
             widgets::badge(ui, badge_rect, &text, tone);
         }
-        response.on_hover_text(name)
+        widgets::tooltip(response, name)
     }
 
     pub fn status(&mut self, ui: &mut Ui) {
@@ -545,7 +542,7 @@ impl Bars<'_> {
             .min_size(egui::vec2(theme::NO_GAP, theme::STATUS));
         let response = ui.add(close);
         response.widget_info(|| egui::WidgetInfo::labeled(Role::Button, true, "Close the failure"));
-        if response.on_hover_text("Close").clicked() {
+        if widgets::tooltip(response, "Close").clicked() {
             self.app.said.close();
         }
     }

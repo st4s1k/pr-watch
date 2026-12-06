@@ -1,8 +1,9 @@
-use egui::{accesskit::Toggled, vec2, Context, Role, Shape};
+use egui::{accesskit::Toggled, epaint::Shape, vec2, Color32, Context, Frame, Role, Stroke};
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
 use prw_ui::controls;
-use prw_ui::theme::{self, SPRING_NIGHT};
+use prw_ui::theme::{self, Palette, Tone, SPRING_NIGHT};
+use prw_ui::themes::Scheme;
 use prw_ui::widgets;
 
 fn set_up(ctx: &Context) {
@@ -117,5 +118,389 @@ fn a_default_pick_shows_its_short_face_when_closed_and_keeps_its_default_row_sel
             .accesskit_node()
             .toggled(),
         Some(Toggled::True)
+    );
+}
+
+fn collect_shapes(shape: &Shape, out: &mut Vec<Shape>) {
+    match shape {
+        Shape::Vec(items) => {
+            for item in items {
+                collect_shapes(item, out);
+            }
+        }
+        other => out.push(other.clone()),
+    }
+}
+
+fn render_on_panel(
+    palette: &'static Palette,
+    mut draw: impl FnMut(&mut egui::Ui) + 'static,
+) -> Vec<Shape> {
+    let mut harness = Harness::builder()
+        .with_size(vec2(260.0, 90.0))
+        .with_context_setup(move |ctx| {
+            theme::install(ctx, palette);
+            let mut defs = egui::FontDefinitions::default();
+            let regular = defs.families[&egui::FontFamily::Proportional].clone();
+            defs.families
+                .insert(egui::FontFamily::Name(theme::SEMIBOLD.into()), regular);
+            ctx.set_fonts(defs);
+        })
+        .build_ui(move |ui| {
+            let t = theme::tokens(ui.ctx());
+            Frame::new()
+                .fill(t.panel)
+                .inner_margin(12.0)
+                .show(ui, |ui| {
+                    draw(ui);
+                });
+        });
+    harness.run_steps(2);
+    let mut shapes = Vec::new();
+    for clipped in &harness.output().shapes {
+        collect_shapes(&clipped.shape, &mut shapes);
+    }
+    shapes
+}
+
+#[test]
+fn widgets_switch_off_has_visible_outline_and_muted_knob_in_every_theme() {
+    for scheme in Scheme::ALL {
+        let p = scheme.palette;
+        let shapes = render_on_panel(p, |ui| {
+            let mut off = false;
+            widgets::switch(ui, &mut off, "Auto");
+        });
+        let has_track_stroke = shapes.iter().any(|shape| match shape {
+            Shape::Rect(rect) => {
+                rect.stroke.width > 0.0
+                    && rect.stroke.color != Color32::TRANSPARENT
+                    && theme::contrast(rect.stroke.color, p.panel) >= 3.0
+            }
+            _ => false,
+        });
+        assert!(
+            has_track_stroke,
+            "{}: widgets::switch off needs >= 3:1 outline on panel",
+            scheme.name
+        );
+        let knob = shapes
+            .iter()
+            .find_map(|shape| match shape {
+                Shape::Circle(circle) => Some(circle.fill),
+                _ => None,
+            })
+            .expect("switch paints a knob circle");
+        assert_eq!(
+            knob, p.muted,
+            "{}: widgets::switch off knob must use p.muted",
+            scheme.name
+        );
+    }
+}
+
+#[test]
+fn controls_switch_off_has_visible_outline_and_muted_knob_in_every_theme() {
+    for scheme in Scheme::ALL {
+        let p = scheme.palette;
+        let shapes = render_on_panel(p, |ui| {
+            let mut off = false;
+            controls::switch(ui, &mut off, "Dark", "Switch theme");
+        });
+        let has_track_stroke = shapes.iter().any(|shape| match shape {
+            Shape::Rect(rect) => {
+                rect.stroke.width > 0.0
+                    && rect.stroke.color != Color32::TRANSPARENT
+                    && theme::contrast(rect.stroke.color, p.panel) >= 3.0
+            }
+            _ => false,
+        });
+        assert!(
+            has_track_stroke,
+            "{}: controls::switch off needs >= 3:1 outline on panel",
+            scheme.name
+        );
+        let knob = shapes
+            .iter()
+            .find_map(|shape| match shape {
+                Shape::Circle(circle) => Some(circle.fill),
+                _ => None,
+            })
+            .expect("board switch paints a knob circle");
+        assert_eq!(
+            knob, p.muted,
+            "{}: controls::switch off knob must use p.muted",
+            scheme.name
+        );
+    }
+}
+
+#[test]
+fn chip_uses_neutral_button_look_and_red_badge_reads_on_every_theme() {
+    for scheme in Scheme::ALL {
+        let p = scheme.palette;
+        let chip_shapes = render_on_panel(p, |ui| {
+            let (rect, _) = ui.allocate_exact_size(theme::KIT_CHIP_SIZE, egui::Sense::hover());
+            widgets::chip(ui, rect, "Stages");
+        });
+        let (rect_fill, rect_stroke) = chip_shapes
+            .iter()
+            .rev()
+            .find_map(|shape| match shape {
+                Shape::Rect(rect) if rect.rect.width() <= theme::KIT_CHIP_SIZE.x + 1.0 => {
+                    Some((rect.fill, rect.stroke))
+                }
+                _ => None,
+            })
+            .expect("chip paints a rect");
+        assert_eq!(
+            rect_fill, p.raised,
+            "{}: chip fill must be neutral p.raised",
+            scheme.name
+        );
+        assert_eq!(
+            rect_stroke,
+            Stroke::new(1.0, p.raised_edge),
+            "{}: chip outline must be p.raised_edge",
+            scheme.name
+        );
+        let badge_shapes = render_on_panel(p, |ui| {
+            let (r_red, _) = ui.allocate_exact_size(vec2(24.0, 18.0), egui::Sense::hover());
+            widgets::badge(ui, r_red, "2", Tone::Red);
+            let (r_muted, _) = ui.allocate_exact_size(vec2(24.0, 18.0), egui::Sense::hover());
+            widgets::badge(ui, r_muted, "3", Tone::Muted);
+        });
+        let red_ink = badge_shapes
+            .iter()
+            .find_map(|shape| match shape {
+                Shape::Text(text) if text.galley.text() == "2" => text
+                    .galley
+                    .job
+                    .sections
+                    .first()
+                    .map(|s| s.format.color)
+                    .filter(|c| *c != Color32::PLACEHOLDER)
+                    .or(text.override_text_color),
+                _ => None,
+            })
+            .expect("red badge paints text");
+        assert!(
+            theme::contrast(red_ink, p.red) >= 4.5,
+            "{}: red badge text must hold >= 4.5:1",
+            scheme.name
+        );
+        let has_muted_stroke = badge_shapes.iter().any(|shape| match shape {
+            Shape::Rect(rect) if rect.fill == p.raised => rect.stroke.width > 0.0,
+            _ => false,
+        });
+        assert!(
+            has_muted_stroke,
+            "{}: muted badge needs visible outline on raised",
+            scheme.name
+        );
+    }
+}
+
+#[test]
+fn status_draws_a_dot_and_body_or_muted_words() {
+    for scheme in Scheme::ALL {
+        let p = scheme.palette;
+        let shapes = render_on_panel(p, |ui| {
+            let t = theme::tokens(ui.ctx());
+            widgets::status(ui, "In Progress", t.prwatch, false);
+            widgets::status(ui, "Done", t.green, true);
+        });
+        let prog_dot = shapes
+            .iter()
+            .find_map(|shape| match shape {
+                Shape::Circle(circle) if circle.fill == p.prwatch => Some(circle.clone()),
+                _ => None,
+            })
+            .expect("In Progress status dot");
+        let done_dot = shapes
+            .iter()
+            .find_map(|shape| match shape {
+                Shape::Circle(circle) if circle.fill == p.green => Some(circle.clone()),
+                _ => None,
+            })
+            .expect("Done status dot");
+        assert!(theme::contrast(prog_dot.fill, p.panel) >= 4.5);
+        assert!(theme::contrast(done_dot.fill, p.panel) >= 4.5);
+        let prog_text = shapes
+            .iter()
+            .find_map(|shape| match shape {
+                Shape::Text(text) if text.galley.text() == "In Progress" => Some(text.clone()),
+                _ => None,
+            })
+            .expect("In Progress text");
+        let done_text = shapes
+            .iter()
+            .find_map(|shape| match shape {
+                Shape::Text(text) if text.galley.text() == "Done" => Some(text.clone()),
+                _ => None,
+            })
+            .expect("Done text");
+        let text_ink = |text: &egui::epaint::TextShape| {
+            text.galley
+                .job
+                .sections
+                .first()
+                .map(|s| s.format.color)
+                .filter(|c| *c != Color32::PLACEHOLDER)
+                .or(text.override_text_color)
+                .unwrap_or(Color32::TRANSPARENT)
+        };
+        assert_eq!(text_ink(&prog_text), p.text, "{}: body ink", scheme.name);
+        assert_eq!(text_ink(&done_text), p.muted, "{}: muted ink", scheme.name);
+        assert!(
+            prog_text.pos.x >= prog_dot.center.x + prog_dot.radius,
+            "{}: text sits after dot",
+            scheme.name
+        );
+    }
+}
+
+#[test]
+fn tooltip_stays_outside_recorded_header_and_closes_on_escape() {
+    let header = egui::Rect::from_min_max(egui::pos2(0.0, 34.0), egui::pos2(360.0, 58.0));
+    let mut harness = Harness::builder()
+        .with_size(vec2(360.0, 140.0))
+        .with_context_setup(set_up)
+        .build_ui(move |ui| {
+            widgets::record_header(ui.ctx(), header);
+            ui.horizontal(|ui| {
+                ui.add_space(220.0);
+                let ask = ui.button("Ask");
+                let _ = widgets::tooltip(ask, "Ask: a clean chat");
+            });
+            ui.add_space(60.0);
+            let _ = ui.label("Away");
+        });
+    harness.run_steps(2);
+    harness.get_by_label("Ask").hover();
+    harness.run_steps(6);
+    let viewport = harness.ctx.viewport_rect();
+    let tip = harness
+        .query_all_by_label("Ask: a clean chat")
+        .next()
+        .expect("tooltip opens on hover")
+        .rect();
+    assert!(viewport.contains_rect(tip), "tooltip stays in viewport");
+    assert!(
+        !tip.intersects(header),
+        "tooltip ({tip:?}) stays outside header ({header:?})"
+    );
+    harness.key_press(egui::Key::Escape);
+    harness.run_steps(4);
+    assert!(
+        harness
+            .query_all_by_label("Ask: a clean chat")
+            .next()
+            .is_none(),
+        "Escape hides tooltip while pointer remains"
+    );
+    harness.get_by_label("Away").hover();
+    harness.run_steps(3);
+    harness.get_by_label("Ask").hover();
+    harness.run_steps(6);
+    assert!(
+        harness
+            .query_all_by_label("Ask: a clean chat")
+            .next()
+            .is_some(),
+        "tooltip opens again after pointer leaves and re-enters"
+    );
+}
+
+#[test]
+fn dropdown_tooltip_stays_outside_recorded_header_and_closes_on_escape() {
+    let header = egui::Rect::from_min_max(egui::pos2(0.0, 34.0), egui::pos2(480.0, 58.0));
+    let options = ["1 min", "5 min"];
+    let mut harness = Harness::builder()
+        .with_size(vec2(480.0, 140.0))
+        .with_context_setup(set_up)
+        .build_ui(move |ui| {
+            widgets::record_header(ui.ctx(), header);
+            ui.horizontal(|ui| {
+                ui.add_space(120.0);
+                let _ = controls::dropdown_with(
+                    ui,
+                    "Every",
+                    "1 min",
+                    &options,
+                    &[],
+                    Some("How often PR Watch checks GitHub"),
+                    &controls::Barred::default(),
+                    |ui, rect, open| widgets::caret(ui, rect.center(), open),
+                );
+            });
+            ui.add_space(60.0);
+            let _ = ui.label("Away");
+        });
+    harness.run_steps(2);
+    harness
+        .get_by_role_and_label(Role::ComboBox, "Every")
+        .hover();
+    harness.run_steps(6);
+    let viewport = harness.ctx.viewport_rect();
+    let tip = harness
+        .query_all_by_label("How often PR Watch checks GitHub")
+        .next()
+        .expect("dropdown tooltip opens on hover")
+        .rect();
+    assert!(viewport.contains_rect(tip), "tooltip stays in viewport");
+    assert!(
+        !tip.intersects(header),
+        "tooltip ({tip:?}) stays outside header ({header:?})"
+    );
+    harness.key_press(egui::Key::Escape);
+    harness.run_steps(4);
+    assert!(
+        harness
+            .query_all_by_label("How often PR Watch checks GitHub")
+            .next()
+            .is_none(),
+        "Escape hides dropdown tooltip while pointer remains"
+    );
+    harness.get_by_label("Away").hover();
+    harness.run_steps(3);
+    harness
+        .get_by_role_and_label(Role::ComboBox, "Every")
+        .hover();
+    harness.run_steps(6);
+    assert!(
+        harness
+            .query_all_by_label("How often PR Watch checks GitHub")
+            .next()
+            .is_some(),
+        "dropdown tooltip opens again after pointer leaves and re-enters"
+    );
+}
+
+#[test]
+fn closed_tooltip_skips_text_layout() {
+    let mut harness = Harness::builder()
+        .with_size(vec2(320.0, 120.0))
+        .with_context_setup(set_up)
+        .build_ui_state(
+            move |ui, added_while_closed: &mut usize| {
+                let ask = ui.button("Ask");
+                let before = ui.ctx().fonts_mut(|fonts| fonts.num_galleys_in_cache());
+                let _ = widgets::tooltip(ask, "Never laid out while closed");
+                let after = ui.ctx().fonts_mut(|fonts| fonts.num_galleys_in_cache());
+                *added_while_closed += after.saturating_sub(before);
+            },
+            0usize,
+        );
+    harness.run_steps(2);
+    assert_eq!(*harness.state(), 0, "closed tooltip must not lay out text");
+    harness.get_by_label("Ask").hover();
+    harness.run_steps(6);
+    assert!(
+        harness
+            .query_all_by_label("Never laid out while closed")
+            .next()
+            .is_some(),
+        "tooltip still opens when hovered"
     );
 }

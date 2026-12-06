@@ -20,6 +20,7 @@ pub(crate) fn all() -> Vec<Box<dyn Part>> {
         Box::new(RowMarkPart),
         Box::new(DotPart),
         Box::new(StatusDotPart),
+        Box::new(StatusPart),
         Box::new(SpinnerPart),
         Box::new(IconGlyphPart),
         Box::new(CutTextPart),
@@ -837,5 +838,73 @@ impl Part for ChatTabPart {
             picked: 0,
         }
         .show(ui);
+    }
+}
+
+pub struct StatusPart;
+
+impl Part for StatusPart {
+    fn id(&self) -> &'static str {
+        "status"
+    }
+
+    fn title(&self) -> &'static str {
+        "Status"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Other
+    }
+
+    fn note(&self) -> &'static str {
+        "Jira status as a dot in its kind colour followed by body or muted words."
+    }
+
+    fn made_of(&self) -> &'static [&'static str] {
+        &["dot"]
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![]
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Lacks("None. A status is static row text and dot."),
+            disabled: StateEntry::Lacks("None. Done statuses read in muted ink."),
+            busy: StateEntry::Lacks("None. A status has no busy spinner."),
+            error: StateEntry::Lacks("None. Blocked statuses use the red dot."),
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, _state: PartState, _fixture: &mut Fixture) {
+        let t = theme::tokens(ui.ctx());
+        let rows = [
+            (t.bg, "bg"),
+            (t.panel, "panel"),
+            (t.selected, "selected"),
+            (t.hover, "hover"),
+        ];
+        let items = [
+            ("To Do", t.muted, false),
+            ("In Progress", t.prwatch, false),
+            ("In Review", t.violet, false),
+            ("Blocked", t.red, false),
+            ("Done", t.green, true),
+        ];
+        for (ground, name) in rows {
+            egui::Frame::NONE
+                .fill(ground)
+                .inner_margin(theme::SMALL_MARGIN)
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(egui::RichText::new(name).color(t.faint));
+                        for (words, dot, muted) in items {
+                            widgets::status(ui, words, dot, muted);
+                        }
+                    });
+                });
+        }
     }
 }

@@ -61,26 +61,53 @@ pub fn dot(ui: &Ui, c: Pos2, colour: Color32) {
     ui.painter().circle_filled(c, 3.5, colour);
 }
 
-fn badge_colours(t: &Palette, tone: Tone) -> (Color32, Color32) {
+struct BadgeColours {
+    fill: Color32,
+    ink: Color32,
+    edge: Color32,
+}
+
+fn badge_colours(t: &Palette, tone: Tone) -> BadgeColours {
     match tone {
-        Tone::Red => (t.red, theme::ink_on(t.red)),
-        Tone::Muted => (t.raised, t.muted),
-        Tone::Plain | Tone::Blue | Tone::Amber | Tone::Green => {
-            (t.amber.gamma_multiply(0.22), t.amber)
-        }
+        Tone::Red => BadgeColours {
+            fill: t.red,
+            ink: theme::ink_on(t.red),
+            edge: Color32::TRANSPARENT,
+        },
+        Tone::Muted => BadgeColours {
+            fill: t.raised,
+            ink: t.muted,
+            edge: t.raised_edge,
+        },
+        Tone::Plain | Tone::Blue | Tone::Amber | Tone::Green => BadgeColours {
+            fill: t.amber.gamma_multiply(0.14),
+            ink: t.amber,
+            edge: t.amber.gamma_multiply(0.65),
+        },
     }
 }
 
 pub fn badge(ui: &Ui, rect: Rect, text: &str, tone: Tone) {
     let t = theme::tokens(ui.ctx());
-    let (fill, ink) = badge_colours(t, tone);
-    ui.painter().rect_filled(rect, theme::corner(), fill);
+    let colours = badge_colours(t, tone);
+    let stroke = if colours.edge == Color32::TRANSPARENT {
+        Stroke::NONE
+    } else {
+        Stroke::new(1.0, colours.edge)
+    };
+    ui.painter().rect(
+        rect,
+        theme::corner(),
+        colours.fill,
+        stroke,
+        egui::StrokeKind::Inside,
+    );
     ui.painter().text(
         rect.center(),
         Align2::CENTER_CENTER,
         text,
         theme::semibold(theme::BADGE_TEXT),
-        ink,
+        colours.ink,
     );
 }
 
@@ -99,14 +126,34 @@ pub fn switch(ui: &mut Ui, on: &mut bool, label: &str) -> Response {
     }
     let on_now = *on;
     response.widget_info(|| WidgetInfo::selected(Role::CheckBox, enabled, on_now, label));
+    let hovered = enabled && (response.hovered() || theme::forced_hover(ui.ctx()));
     let slide = ui.ctx().animate_bool_with_time(response.id, on_now, 0.1);
     let track = if enabled {
         t.raised.lerp_to_gamma(t.green, slide)
     } else {
         t.raised.gamma_multiply(0.55)
     };
-    let knob = if enabled { t.knob } else { t.dim };
-    ui.painter().rect_filled(rect, 8.0, track);
+    let edge = if !enabled {
+        t.hair
+    } else if on_now {
+        t.green
+    } else if hovered {
+        t.text
+    } else {
+        t.raised_edge
+    };
+    let knob = if enabled {
+        t.muted.lerp_to_gamma(theme::ink_on(t.green), slide)
+    } else {
+        t.dim
+    };
+    ui.painter().rect(
+        rect,
+        8.0,
+        track,
+        Stroke::new(1.0, edge),
+        egui::StrokeKind::Inside,
+    );
     let knob_x = egui::lerp(rect.left() + 8.0..=rect.right() - 8.0, slide);
     ui.painter()
         .circle_filled(Pos2::new(knob_x, rect.center().y), 6.0, knob);
@@ -155,7 +202,7 @@ pub fn icon_button_sized(
         Rect::from_center_size(rect.center(), egui::Vec2::splat(theme::ICON)),
         colour,
     );
-    response.on_hover_text(tip)
+    tooltip(response, tip)
 }
 
 pub fn icon_button_ready(
@@ -184,32 +231,50 @@ pub fn icon_button_ready(
         Rect::from_center_size(rect.center(), egui::Vec2::splat(theme::ICON)),
         colour,
     );
-    response.on_hover_text(tip)
+    tooltip(response, tip)
 }
 
 pub fn chip(ui: &mut Ui, rect: Rect, text: &str) -> Response {
     let t = theme::tokens(ui.ctx());
+    let enabled = ui.is_enabled();
     let id = ui.next_auto_id();
     ui.skip_ahead_auto_ids(1);
-    let response = ui.interact(rect, id, Sense::click());
-    response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), text));
-    let hovered = response.hovered() || theme::forced_hover(ui.ctx());
-    let fill = if hovered { t.blue_edge } else { t.blue_wash };
+    let sense = if enabled {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
+    let response = ui.interact(rect, id, sense);
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, text));
+    let hovered = enabled && (response.hovered() || theme::forced_hover(ui.ctx()));
+    let fill = if hovered { t.hover } else { t.raised };
+    let edge = if !enabled {
+        t.hair
+    } else if hovered {
+        t.muted
+    } else {
+        t.raised_edge
+    };
+    let ink = if enabled { t.text } else { t.dim };
     ui.painter().rect(
         rect,
         theme::corner(),
         fill,
-        Stroke::new(1.0, t.blue_edge),
+        Stroke::new(1.0, edge),
         egui::StrokeKind::Inside,
     );
     ui.painter().text(
         rect.center(),
         Align2::CENTER_CENTER,
         text,
-        theme::regular(12.0),
-        t.blue,
+        theme::regular(theme::CHIP_TEXT),
+        ink,
     );
-    response.on_hover_cursor(egui::CursorIcon::PointingHand)
+    if enabled {
+        response.on_hover_cursor(egui::CursorIcon::PointingHand)
+    } else {
+        response
+    }
 }
 
 pub fn main_button(ui: &mut Ui, words: &str) -> Response {
@@ -496,4 +561,183 @@ pub fn pending(ui: &mut Ui, waits: bool, draw: impl FnOnce(&mut Ui) -> Response)
 pub fn refused(ui: &mut Ui, reason: &str) {
     let t = theme::tokens(ui.ctx());
     ui.label(egui::RichText::new(reason).color(t.red));
+}
+
+pub fn status_width(ui: &Ui, text: &str) -> f32 {
+    if text.is_empty() {
+        return 0.0;
+    }
+    let galley = ui.painter().layout_no_wrap(
+        text.to_owned(),
+        theme::regular(theme::BODY),
+        Color32::TRANSPARENT,
+    );
+    theme::STATUS_DOT_BOX + theme::STATUS_DOT_GAP + galley.size().x
+}
+
+pub fn status_in(ui: &mut Ui, rect: Rect, text: &str, dot_colour: Color32, muted: bool) {
+    if text.is_empty() {
+        return;
+    }
+    let t = theme::tokens(ui.ctx());
+    let ink = if muted { t.muted } else { t.text };
+    let radius = (theme::STATUS_DOT_BOX / 2.0 - 0.5).max(1.0);
+    ui.painter().circle_filled(
+        Pos2::new(rect.left() + theme::STATUS_DOT_BOX / 2.0, rect.center().y),
+        radius,
+        dot_colour,
+    );
+    let galley = ui
+        .painter()
+        .layout_no_wrap(text.to_owned(), theme::regular(theme::BODY), ink);
+    let x = rect.left() + theme::STATUS_DOT_BOX + theme::STATUS_DOT_GAP;
+    ui.painter().galley(
+        Pos2::new(x, rect.center().y - galley.size().y / 2.0),
+        galley,
+        ink,
+    );
+}
+
+pub fn status(ui: &mut Ui, text: &str, dot_colour: Color32, muted: bool) -> Response {
+    let width = status_width(ui, text);
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, theme::ROW), Sense::hover());
+    response.widget_info(|| WidgetInfo::labeled(Role::Label, true, text));
+    status_in(ui, rect, text, dot_colour, muted);
+    response
+}
+
+#[derive(Clone, Default)]
+struct RecordedHeaders {
+    frame: u64,
+    current: Vec<Rect>,
+    prev: Vec<Rect>,
+}
+
+fn recorded_headers_id() -> egui::Id {
+    egui::Id::unique("prw recorded headers")
+}
+
+fn dismissed_tooltip_id() -> egui::Id {
+    egui::Id::unique("prw dismissed tooltip")
+}
+
+pub fn record_header(ctx: &egui::Context, rect: Rect) {
+    let now = ctx.cumulative_frame_nr();
+    ctx.data_mut(|d| {
+        let state = d.get_temp_mut_or_default::<RecordedHeaders>(recorded_headers_id());
+        if state.frame != now {
+            state.prev = std::mem::take(&mut state.current);
+            state.frame = now;
+        }
+        state.current.push(rect);
+    });
+}
+
+fn recorded_headers(ctx: &egui::Context) -> Vec<Rect> {
+    let now = ctx.cumulative_frame_nr();
+    ctx.data(|d| d.get_temp::<RecordedHeaders>(recorded_headers_id()))
+        .map_or_else(Vec::new, |state| {
+            if state.frame == now {
+                let mut all = state.current;
+                all.extend(state.prev);
+                all
+            } else if state.frame + 1 == now {
+                state.current
+            } else {
+                Vec::new()
+            }
+        })
+}
+
+struct TooltipPlace {
+    outside: bool,
+    overlaps_header: bool,
+    overlap: f32,
+    align: egui::RectAlign,
+}
+
+impl TooltipPlace {
+    fn cmp_rank(&self, other: &Self) -> std::cmp::Ordering {
+        self.outside
+            .cmp(&other.outside)
+            .then_with(|| self.overlaps_header.cmp(&other.overlaps_header))
+            .then_with(|| self.overlap.total_cmp(&other.overlap))
+    }
+}
+
+fn tooltip_aligns(ctx: &egui::Context, anchor: Rect, text: &str) -> [egui::RectAlign; 8] {
+    let style = ctx.global_style();
+    let galley = ctx.fonts_mut(|fonts| {
+        fonts.layout(
+            text.to_owned(),
+            theme::regular(theme::BODY),
+            Color32::TRANSPARENT,
+            style.spacing.tooltip_width,
+        )
+    });
+    let size =
+        galley.size() + style.spacing.menu_margin.sum() + egui::Vec2::splat(theme::TIGHT_GAP);
+    let headers = recorded_headers(ctx);
+    let viewport = ctx.viewport_rect();
+    let candidates = [
+        egui::RectAlign::BOTTOM_START,
+        egui::RectAlign::BOTTOM_END,
+        egui::RectAlign::TOP_START,
+        egui::RectAlign::TOP_END,
+        egui::RectAlign::LEFT,
+        egui::RectAlign::RIGHT,
+        egui::RectAlign::LEFT_START,
+        egui::RectAlign::RIGHT_START,
+    ];
+    let mut ranked = candidates.map(|align| {
+        let rect = align.align_rect(&anchor, size, theme::TIGHT_GAP);
+        let inside = viewport.contains_rect(rect);
+        let overlap: f32 = headers
+            .iter()
+            .filter_map(|header| {
+                let cut = rect.intersect(*header);
+                cut.is_positive().then(|| cut.width() * cut.height())
+            })
+            .sum();
+        TooltipPlace {
+            outside: !inside,
+            overlaps_header: overlap > 0.0,
+            overlap,
+            align,
+        }
+    });
+    ranked.sort_by(TooltipPlace::cmp_rank);
+    ranked.map(|place| place.align)
+}
+
+pub fn tooltip(response: Response, text: &str) -> Response {
+    let ctx = response.ctx.clone();
+    let dismissed = ctx
+        .data(|d| d.get_temp::<Option<egui::Id>>(dismissed_tooltip_id()))
+        .flatten();
+    if !response.hovered() {
+        if dismissed == Some(response.id) {
+            ctx.data_mut(|d| d.remove::<Option<egui::Id>>(dismissed_tooltip_id()));
+        }
+    } else if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+        ctx.data_mut(|d| d.insert_temp(dismissed_tooltip_id(), Some(response.id)));
+        return response;
+    } else if dismissed == Some(response.id) {
+        return response;
+    }
+    if text.is_empty() {
+        return response;
+    }
+    let mut tip = egui::Tooltip::for_enabled(&response).gap(theme::TIGHT_GAP);
+    if !tip.popup.is_open() {
+        return response;
+    }
+    let ordered = tooltip_aligns(&ctx, response.rect, text);
+    let [first, ref rest @ ..] = ordered;
+    tip.popup = tip.popup.align(first).align_alternatives(rest);
+    tip.show(|ui| {
+        let t = theme::tokens(ui.ctx());
+        ui.label(egui::RichText::new(text).color(t.text));
+    });
+    response
 }

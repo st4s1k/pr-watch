@@ -3,6 +3,7 @@ use crate::expand::ExpandView;
 use crate::fold::Fold;
 use crate::folds::Folds;
 use crate::neededcard::NeededCard;
+use crate::panehead::PaneHead;
 use crate::pending::Pending;
 use crate::prw::{CardAction, Prw, TicketPress};
 use crate::questionsband::QuestionsBand;
@@ -17,11 +18,9 @@ use crate::ticketcolumns::Columns;
 use crate::ticketrow::{PrRow, RowFlags, RowLook, RowView};
 use crate::tickets::{TicketGroup, TicketRow, Tickets, TicketsRead};
 use eframe::egui::{
-    self, containers::Sides, text::LayoutJob, Frame, Margin, Pos2, Rect, RichText, Role,
-    ScrollArea, Sense, Stroke, TextFormat, Ui, WidgetInfo,
+    self, text::LayoutJob, Frame, Margin, Pos2, Rect, RichText, Role, ScrollArea, Sense, Stroke,
+    TextFormat, Ui, WidgetInfo,
 };
-use prw_ui::icons::Icon;
-use prw_ui::spin::Spin;
 use prw_ui::theme::{self, Palette};
 use prw_ui::widgets::{self, FoldNote};
 use std::collections::BTreeMap;
@@ -290,38 +289,12 @@ impl MyTickets<'_> {
 
     fn header(&self, ui: &mut Ui) -> bool {
         let t = theme::tokens(ui.ctx());
-        let mut refresh = false;
-        let bar = Frame::new()
-            .fill(t.head)
-            .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::NO_MARGIN))
-            .show(ui, |ui| {
-                ui.set_min_height(theme::HEAD_ROW);
-                Sides::new().shrink_left().truncate().show(
-                    ui,
-                    |ui| {
-                        ui.horizontal_centered(|ui| {
-                            ui.label(self.header_job(t));
-                        });
-                    },
-                    |ui| {
-                        if widgets::icon_button(ui, Icon::Refresh, "Refresh My tickets", false)
-                            .clicked()
-                        {
-                            refresh = true;
-                        }
-                        if self.state.is_reading() {
-                            Spin::spinner(ui, theme::SPINNER_SMALL, t.muted);
-                        }
-                    },
-                );
-            });
-        let rect = bar.response.rect;
-        ui.painter().hline(
-            rect.x_range(),
-            rect.bottom(),
-            Stroke::new(theme::KIT_STROKE, t.edge),
-        );
-        refresh
+        PaneHead {
+            title: self.header_job(t),
+            refresh: "Refresh My tickets",
+            reading: self.state.is_reading(),
+        }
+        .show(ui)
     }
 
     fn header_job(&self, t: &Palette) -> LayoutJob {

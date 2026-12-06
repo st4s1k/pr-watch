@@ -97,9 +97,11 @@ impl TicketDetail<'_> {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = theme::WIDE_GAP;
             if row.map
-                && RowAction::chip(ui, "Stages")
-                    .on_hover_text("Where this ticket is: its steps, Reading to Done")
-                    .clicked()
+                && prw_ui::widgets::tooltip(
+                    RowAction::chip(ui, "Stages"),
+                    "Where this ticket is: its steps, Reading to Done",
+                )
+                .clicked()
             {
                 *show = Some(Show::Stages(row.key.clone()));
             }

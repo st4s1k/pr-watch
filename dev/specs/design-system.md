@@ -79,6 +79,7 @@ Their source is "The app's look has one page of rules".
   See the sheets `main-button`, `link`, `plain-button` and `small-button`.
   My tickets keeps Start as its green box. In the window a row's one green box is Start, Resume, Move or Write the
   note; its lesser buttons are blue words, and Stop is the red word that asks first.
+- **Chip, status and switch rules.** `Stages` and action chips use neutral raised outlines with `text` words, separate from blue links. A Jira status paints its kind-coloured dot (`STATUS_DOT_BOX`) beside `text` (or `muted` when done), never bare link blue. Switches draw a 1 px 3:1 outline on all tracks and a `muted` off knob. Tooltips avoid any recorded pane header via `widgets::tooltip` and close on Escape.
 - **Who rules which area.** GitHub Primer's rules for PR rows and cards. Jira for a ticket's status colours.
   Apple HIG for the window, the keys and a dialog's button order. IntelliJ for the devboard and Settings'
   checkboxes. Material for nothing. A case the page has no rule for takes that area's system, and the mockup

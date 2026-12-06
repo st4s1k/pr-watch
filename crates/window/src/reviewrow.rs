@@ -97,9 +97,11 @@ impl ReviewRowView<'_> {
                 .id_salt(("review-tools", &self.row.key)),
         );
         child.spacing_mut().item_spacing.x = theme::WIDE_GAP;
-        let stages = RowAction::chip(&mut child, "Stages")
-            .on_hover_text("The states this PR went through and is in")
-            .clicked();
+        let stages = widgets::tooltip(
+            RowAction::chip(&mut child, "Stages"),
+            "The states this PR went through and is in",
+        )
+        .clicked();
         let back = self.back_link(&mut child);
         (stages, back, child.min_rect().left() - theme::WIDE_GAP)
     }

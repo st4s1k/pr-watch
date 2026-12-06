@@ -14,7 +14,7 @@ use std::sync::Arc;
 type Ink = fn(&Palette) -> Color32;
 
 const STATUS: [(&str, Ink); 4] = [
-    ("prog", |t| t.blue),
+    ("prog", |t| t.prwatch),
     ("rev", |t| t.violet),
     ("block", |t| t.red),
     ("done", |t| t.green),
@@ -194,7 +194,7 @@ impl RowView<'_> {
         }
         if let Some(spot) = status.filter(|_| !row.quiet.status && !row.status.is_empty()) {
             let colour = tint(ink(&STATUS, &row.tone, t).unwrap_or(t.muted));
-            Self::word(ui, spot, &row.status, colour);
+            widgets::status_in(ui, spot, &row.status, colour, calm || row.tone == "done");
         }
         let (pressed, right) = self.buttons(ui, left, right, cy);
         let key = format!("{} ↗", row.key);
@@ -238,12 +238,12 @@ impl RowView<'_> {
     }
 
     fn tip(&self, ui: &Ui, spot: Rect, what: &str, words: &str) {
-        ui.interact(
+        let response = ui.interact(
             spot,
             ui.make_persistent_id(("ticket-tip", &self.row.key, what)),
             Sense::hover(),
-        )
-        .on_hover_text(words);
+        );
+        widgets::tooltip(response, words);
     }
 
     fn buttons(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) -> (Option<usize>, f32) {

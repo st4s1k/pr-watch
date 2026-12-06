@@ -237,7 +237,7 @@ impl Part for ChipPart {
     }
 
     fn note(&self) -> &'static str {
-        "Compact blue-washed action chip painted by hand, such as the Stages chip."
+        "Compact neutral outlined action chip painted by hand, such as the Stages chip."
     }
 
     fn settings(&self) -> Vec<Setting> {
@@ -250,7 +250,7 @@ impl Part for ChipPart {
             hover: StateEntry::Shown,
             disabled: StateEntry::Shown,
             busy: StateEntry::Lacks("None. A chip opens a view and has no busy spinner."),
-            error: StateEntry::Lacks("None. A chip always uses the blue wash palette."),
+            error: StateEntry::Lacks("None. A chip always uses neutral raised colours."),
         }
     }
 

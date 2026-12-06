@@ -48,6 +48,8 @@ pub struct ItemCost {
     pub real_quota_pct: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quota_checked_at: Option<i64>,
+    #[serde(default)]
+    pub quota_version: u8,
     pub sessions: Vec<String>,
     #[serde(flatten)]
     pub extra: BTreeMap<String, serde_json::Value>,
@@ -633,6 +635,7 @@ fn item_spans_of(
                 name: name.clone(),
                 began: began.as_second(),
                 ended: ended.as_second(),
+                tokens: buildcosts::read_tokens(kept, &answer),
             });
         }
     }
@@ -651,32 +654,41 @@ fn item_quota_pct(
     let mut sum = 0.0;
     let mut all_ok = true;
     for span in spans {
-        let others: Vec<(i64, i64)> = all
+        let own = span.weighted();
+        let mut weighted_all: Vec<quota::WeightedSpan> = all
             .iter()
             .filter(|s| s.name != span.name)
-            .map(|s| (s.began, s.ended))
+            .map(SessionSpan::weighted)
             .collect();
-        if let Some(pct) = quota::bracket_pct(history, pool, span.began, span.ended, &others) {
+        weighted_all.push(own);
+        if let Some(pct) = quota::share_pct(history, pool, own, &weighted_all) {
             sum += pct;
         } else {
             all_ok = false;
             break;
         }
     }
-    if all_ok {
-        return Some(buildcosts::round(sum, 1));
+    if all_ok && (spans.len() < 2 || sum > 0.0) {
+        return Some(buildcosts::round(sum, 2));
     }
     if spans.len() < 2 {
         return None;
     }
     let began = spans.iter().map(|s| s.began).min()?;
     let ended = spans.iter().map(|s| s.ended).max()?;
-    let others: Vec<(i64, i64)> = all
+    let weight: f64 = spans.iter().map(|s| s.tokens).sum();
+    let own = quota::WeightedSpan {
+        began,
+        ended,
+        weight,
+    };
+    let mut weighted_all: Vec<quota::WeightedSpan> = all
         .iter()
-        .filter(|s| !spans.iter().any(|own| own.name == s.name))
-        .map(|s| (s.began, s.ended))
+        .filter(|s| !spans.iter().any(|own_s| own_s.name == s.name))
+        .map(SessionSpan::weighted)
         .collect();
-    quota::bracket_pct(history, pool, began, ended, &others).map(|p| buildcosts::round(p, 1))
+    weighted_all.push(own);
+    quota::share_pct(history, pool, own, &weighted_all).map(|p| buildcosts::round(p, 2))
 }
 
 fn bracket_window(
@@ -729,7 +741,7 @@ struct SourceItemBackfill {
 
 fn collect_item_brackets(
     kept: &mut Kept,
-    answers: &Path,
+    dirs: &MeasureDirs<'_>,
     history: &[quota::QuotaReading],
     max_hist: i64,
     rec: &mut Costs,
@@ -737,9 +749,11 @@ fn collect_item_brackets(
     let mut by_source: BTreeMap<Step, SourceItemBackfill> = BTreeMap::new();
     let mut changed = false;
     for (id, row) in rec.iter_mut() {
+        let upgrading = row.quota_version < buildcosts::QUOTA_VERSION;
         if row.shipped.is_empty()
-            || row.real_quota_pct.is_some()
-            || row.quota_checked_at.is_some_and(|t| t >= max_hist)
+            || (!upgrading
+                && (row.real_quota_pct.is_some()
+                    || row.quota_checked_at.is_some_and(|t| t >= max_hist)))
         {
             continue;
         }
@@ -747,9 +761,22 @@ fn collect_item_brackets(
         let Step::Agy(pool, Way::Subscription) = source else {
             continue;
         };
-        let own = item_spans_of(kept, answers, &row.sessions, source);
-        let Some(win) = bracket_window(history, &own, row.quota_checked_at) else {
+        if upgrading {
+            let cost = measure_sessions(kept, dirs, &row.sessions, source, None);
+            if cost.units.is_some() && row.real_units != cost.units {
+                row.real_units = cost.units;
+                changed = true;
+            }
+        }
+        let own = item_spans_of(kept, dirs.answers, &row.sessions, source);
+        let checked_at = if upgrading {
+            None
+        } else {
+            row.quota_checked_at
+        };
+        let Some(win) = bracket_window(history, &own, checked_at) else {
             row.quota_checked_at = Some(max_hist);
+            row.quota_version = buildcosts::QUOTA_VERSION;
             changed = true;
             continue;
         };
@@ -770,9 +797,11 @@ fn collect_item_brackets(
 }
 
 fn backfill_quota(kept: &mut Kept, tools: &Path, rec: &mut Costs) -> bool {
-    let needs = rec
-        .values()
-        .any(|r| !r.shipped.is_empty() && r.real_quota_pct.is_none() && r.step().is_agy_signin());
+    let needs = rec.values().any(|r| {
+        !r.shipped.is_empty()
+            && r.step().is_agy_signin()
+            && (r.real_quota_pct.is_none() || r.quota_version < buildcosts::QUOTA_VERSION)
+    });
     if !needs {
         return false;
     }
@@ -787,7 +816,14 @@ fn backfill_quota(kept: &mut Kept, tools: &Path, rec: &mut Costs) -> bool {
         return false;
     };
     let answers = DevHome::of(tools).join("sessions");
-    let (by_source, mut changed) = collect_item_brackets(kept, &answers, &history, max_hist, rec);
+    let claude = crate::cmds::files::claude_dir();
+    let brain = buildcosts::brain_dir();
+    let dirs = MeasureDirs {
+        answers: &answers,
+        claude: &claude,
+        brain: &brain,
+    };
+    let (by_source, mut changed) = collect_item_brackets(kept, &dirs, &history, max_hist, rec);
     for (source, group) in by_source {
         let all = buildcosts::pool_spans_in(kept, &answers, source, group.window);
         for item in group.items {
@@ -796,6 +832,7 @@ fn backfill_quota(kept: &mut Kept, tools: &Path, rec: &mut Costs) -> bool {
                     row.real_quota_pct = Some(pct);
                 }
                 row.quota_checked_at = Some(max_hist);
+                row.quota_version = buildcosts::QUOTA_VERSION;
                 changed = true;
             }
         }
@@ -926,7 +963,9 @@ fn backfill_sources(kept: &mut Kept, tools: &Path, rec: &mut Costs) -> bool {
 pub fn backfill_quota_now(kept: &mut Kept, tools: &Path, rec: &mut Costs) {
     let needs = rec.values().any(|r| {
         (r.source.is_empty() && !r.sessions.is_empty())
-            || (!r.shipped.is_empty() && r.real_quota_pct.is_none() && r.step().is_agy_signin())
+            || (!r.shipped.is_empty()
+                && r.step().is_agy_signin()
+                && (r.real_quota_pct.is_none() || r.quota_version < buildcosts::QUOTA_VERSION))
     });
     if !needs {
         return;
@@ -1011,6 +1050,9 @@ fn shipped(tools: &Path, id: &str) {
         row.real_quota_pct = real_quota;
         if let Some(at) = max_hist {
             row.quota_checked_at = Some(at);
+        }
+        if source.is_agy_signin() {
+            row.quota_version = buildcosts::QUOTA_VERSION;
         }
     }
     save(tools, &rec);

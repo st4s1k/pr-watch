@@ -412,9 +412,7 @@ mod code_shape {
             .collect()
     }
 
-    const PARENT_READS: [(&str, usize); 14] = [
-        ("crates/features/jira/src/create.rs", 2),
-        ("crates/features/jira/src/parent.rs", 1),
+    const PARENT_READS: [(&str, usize); 12] = [
         ("crates/features/tickets/src/auto.rs", 1),
         ("crates/features/tickets/src/claims.rs", 2),
         ("crates/features/tickets/src/columns.rs", 1),

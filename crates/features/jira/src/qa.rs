@@ -1,5 +1,6 @@
 use prw_core::jira::adf;
 use prw_core::store::{self, Connection};
+use prw_core::ticketboard::TicketBoard;
 use prw_core::wire::{usage, Reply};
 use serde_json::Value;
 
@@ -7,14 +8,14 @@ use crate::byhand::ByHand;
 use crate::mention::Mentions;
 use crate::status::Status;
 use crate::wiki::Wiki;
-use crate::{JiraTracker, Tracker, Word};
+use crate::Word;
 
 pub(crate) const HEADING: &str = "For QA";
 
 pub const NOT_YET: &str = "No: not yet";
 
 pub(crate) struct Qa<'a> {
-    tracker: &'a dyn Tracker,
+    board: &'a dyn TicketBoard,
     conn: &'a Connection,
     key: &'a str,
     dry_run: bool,
@@ -70,10 +71,10 @@ impl Qa<'_> {
 
     pub(crate) fn run(word: &Word, key: &str, file: &str) -> Reply {
         let text = Wiki::read(file)?;
-        let jira = word.open()?;
+        let board = word.open_board()?;
         let conn = store::open(&word.state_dir().db()).map_err(usage)?;
         Qa {
-            tracker: &JiraTracker::of(jira),
+            board,
             conn: &conn,
             key,
             dry_run: word.args().has("--dry-run"),
@@ -82,10 +83,10 @@ impl Qa<'_> {
     }
 
     fn write(&self, mut note: Value) -> Reply {
-        Mentions::of(self.tracker).fill(&mut note)?;
+        Mentions::of(self.board).fill(&mut note)?;
         let note = note["content"].as_array().cloned().unwrap_or_default();
         Status {
-            tracker: self.tracker,
+            board: self.board,
             conn: self.conn,
             dry_run: self.dry_run,
         }

@@ -2,8 +2,6 @@ use prw_core::action::TicketButton;
 use prw_core::branches::Branches;
 use prw_core::claudelink::ClaudeLink;
 use prw_core::git::Git;
-use prw_core::jira::Fail;
-use prw_core::jirarest::JiraRest;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
@@ -40,7 +38,6 @@ impl Press<'_> {
         &self,
         conn: &mut Connection,
         board: &dyn TicketBoard,
-        jira: Result<&dyn JiraRest, &Fail>,
         button: TicketButton,
         version: &Value,
     ) -> Result<String, Error> {
@@ -113,7 +110,6 @@ impl Press<'_> {
                     reg,
                     conn,
                     board,
-                    jira,
                     &claims,
                     Slot { key, point },
                     yes,

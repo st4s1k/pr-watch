@@ -2,18 +2,19 @@ use prw_core::config::Settings;
 use prw_core::jira::adf;
 use prw_core::settings::Repo;
 use prw_core::store::{self, Connection};
+use prw_core::ticketboard::TicketBoard;
 use prw_core::wire::{refused, usage, Failure, Reply};
 use serde_json::Value;
 
 use crate::mention::Mentions;
 use crate::status::Status;
 use crate::wiki::Wiki;
-use crate::{JiraTracker, Tracker, Word};
+use crate::Word;
 
 const HEADING: &str = "Pull requests";
 
 pub(crate) struct Row<'a> {
-    tracker: &'a dyn Tracker,
+    board: &'a dyn TicketBoard,
     conn: &'a Connection,
     key: &'a str,
     pr: &'a str,
@@ -33,10 +34,10 @@ impl<'a> Row<'a> {
             (None, true) => None,
             _ => return Err(usage("row <KEY> <PR> <file>|--remove [--dry-run]")),
         };
-        let jira = word.open()?;
+        let board = word.open_board()?;
         let conn = store::open(&word.state_dir().db()).map_err(usage)?;
         let row = Row {
-            tracker: &JiraTracker::of(jira),
+            board,
             conn: &conn,
             key,
             pr,
@@ -58,7 +59,7 @@ impl<'a> Row<'a> {
 
     fn status(&self) -> Status<'a> {
         Status {
-            tracker: self.tracker,
+            board: self.board,
             conn: self.conn,
             dry_run: self.dry_run,
         }
@@ -94,7 +95,7 @@ impl<'a> Row<'a> {
 
     fn new_row(&self, text: &str) -> Result<Value, Failure> {
         let mut doc = adf::to_adf(text);
-        Mentions::of(self.tracker).fill(&mut doc)?;
+        Mentions::of(self.board).fill(&mut doc)?;
         let rows = doc["content"]
             .as_array()
             .filter(|nodes| nodes.len() == 1 && nodes[0]["type"] == "table")

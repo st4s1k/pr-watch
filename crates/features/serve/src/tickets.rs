@@ -133,7 +133,6 @@ impl TicketRoutes {
 
     fn tab(shared: &Shared, read: Option<bool>) -> Value {
         if let Some(at_once) = read {
-            let jira = shared.parts.jira();
             shared.with_db(|conn| {
                 let check = prw_tickets::Check {
                     state_dir: &shared.state_dir,
@@ -147,9 +146,9 @@ impl TicketRoutes {
                     now: clock::now(),
                 };
                 if at_once {
-                    check.read_now(conn, shared.parts.board(), jira.as_deref());
+                    check.read_now(conn, shared.parts.board());
                 } else {
-                    check.opened(conn, shared.parts.board(), jira.as_deref());
+                    check.opened(conn, shared.parts.board());
                 }
             });
         }
@@ -216,7 +215,6 @@ impl TicketRoutes {
             .work(move |shared| {
                 let button = TicketButton::parse(word, &request);
                 let key = button.key();
-                let jira = shared.parts.jira();
                 let outcome = shared.with_db(|conn| {
                     prw_tickets::Press {
                         state_dir: &shared.state_dir,
@@ -233,7 +231,6 @@ impl TicketRoutes {
                     .run(
                         conn,
                         shared.parts.board(),
-                        jira.as_deref(),
                         button,
                         &request["version"],
                     )

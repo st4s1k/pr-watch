@@ -7,7 +7,6 @@ use prw_core::action::Action;
 use prw_core::check::{Place, Round};
 use prw_core::config::Settings;
 use prw_core::daily::Daily;
-use prw_core::jirarest::JiraRest;
 use prw_core::prkey::PrKey;
 use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
@@ -63,12 +62,10 @@ impl App {
                 return Err(refused(line));
             }
         }
-        let jira = self.adapters.jira();
         prw_jira::Word::new(
             self.state_dir(),
             args,
             self.adapters.board(),
-            jira.as_ref().map(|jira| jira as &dyn JiraRest),
             self.adapters.git(),
             self.adapters.reads(),
         )
@@ -492,7 +489,6 @@ impl Check for App {
         let mut round = ctx.round(&repos, &unread, &mut read.found);
         let lines = Self::acted(&mut round, &answers);
         progress(Progress::Act { lines });
-        let jira_client = self.adapters.jira();
         let jira = prw_tickets::Check {
             state_dir: round.state_dir,
             sessions: self.adapters.sessions(),
@@ -504,12 +500,7 @@ impl Check for App {
             reads: self.adapters.reads(),
             now: round.now,
         }
-        .run(
-            round.registry,
-            round.conn,
-            self.adapters.board(),
-            jira_client.as_ref().map(|jira| jira as &dyn JiraRest),
-        );
+        .run(round.registry, round.conn, self.adapters.board());
         round.run(Place::After);
         let report = read.report(repos.len(), names, answers, jira);
         log::action(report.summary().trim_end());

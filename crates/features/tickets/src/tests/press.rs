@@ -29,10 +29,9 @@ fn each_press_calls_its_own_owner() {
     };
     let mut board = MockTicketBoard::new();
     board.expect_signed_in().returning(|| false);
-    let missing = Fail::NoLogin("none".into());
     let mut said = |button| {
         press
-            .run(&mut conn, &board, Err(&missing), button, &Value::Null)
+            .run(&mut conn, &board, button, &Value::Null)
             .map_err(|why| why.to_string())
     };
     let key = "PRJ-1";

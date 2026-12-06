@@ -3,7 +3,6 @@ use prw_core::caller::Caller;
 use prw_core::chat::Chat;
 use prw_core::claim::Holder;
 use prw_core::computer::Computer;
-use prw_core::jirarest::JiraRest;
 use prw_core::log::{self, Logs};
 use prw_core::wire::{self, refused, usage, Args, Failure, Reply};
 use prw_core::{clock, store};
@@ -70,7 +69,6 @@ impl TicketWords<'_> {
         {
             return Err(Failure { code: 3, line });
         }
-        let jira_result = adapters.jira();
         let board = adapters.board();
         let jira = board.signed_in().then_some(board);
         let still_here = |conn: &store::Connection, key: &str| {
@@ -212,8 +210,7 @@ impl TicketWords<'_> {
             }
             Ticket::Reopen(key) => {
                 Self::own_chat(&conn, &me, Word::TicketReopen, key)?;
-                prw_tickets::Moves { state_dir }
-                    .reopen(jira_result.as_ref().map(|jira| jira as &dyn JiraRest), key)
+                prw_tickets::Moves { state_dir }.reopen(board, key)
             }
             Ticket::Start(key) => {
                 Self::own_chat(&conn, &me, Word::TicketStart, key)?;
@@ -229,7 +226,6 @@ impl TicketWords<'_> {
         let key = button.key();
         let mut conn = self.app.open()?;
         let adapters = self.app.adapters();
-        let jira_result = adapters.jira();
         let press = Press {
             state_dir: self.app.state_dir(),
             sessions: adapters.sessions(),
@@ -243,13 +239,7 @@ impl TicketWords<'_> {
             now: clock::now(),
         };
         let line = press
-            .run(
-                &mut conn,
-                adapters.board(),
-                jira_result.as_ref().map(|jira| jira as &dyn JiraRest),
-                button,
-                &Value::Null,
-            )
+            .run(&mut conn, adapters.board(), button, &Value::Null)
             .map_err(refused)?;
         let pressed = Caller::of(&conn).pressed(&self.args.words());
         Logs::new(self.app.state_dir()).line(log::ACTIONS, &pressed);

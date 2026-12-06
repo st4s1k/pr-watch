@@ -2,6 +2,7 @@ use std::ops::Range;
 
 use prw_core::jira::adf;
 use prw_core::store::{self, Connection};
+use prw_core::ticketboard::TicketBoard;
 use prw_core::wire::{refused, usage, Failure, Reply};
 use serde_json::{json, Value};
 
@@ -9,12 +10,12 @@ use crate::mention::Mentions;
 use crate::row::squeezed;
 use crate::status::Status;
 use crate::wiki::Wiki;
-use crate::{JiraTracker, Tracker, Word};
+use crate::Word;
 
 const EMPTY: &str = "Nothing.";
 
 pub(crate) struct Line<'a> {
-    tracker: &'a dyn Tracker,
+    board: &'a dyn TicketBoard,
     conn: &'a Connection,
     key: &'a str,
     section: &'a str,
@@ -122,10 +123,10 @@ impl<'a> Line<'a> {
                 ))
             }
         };
-        let jira = word.open()?;
+        let board = word.open_board()?;
         let conn = store::open(&word.state_dir().db()).map_err(usage)?;
         let line = Line {
-            tracker: &JiraTracker::of(jira),
+            board,
             conn: &conn,
             key,
             section,
@@ -140,7 +141,7 @@ impl<'a> Line<'a> {
 
     fn status(&self) -> Status<'a> {
         Status {
-            tracker: self.tracker,
+            board: self.board,
             conn: self.conn,
             dry_run: self.dry_run,
         }
@@ -158,7 +159,7 @@ impl<'a> Line<'a> {
 
     fn new_line(&self, text: &str) -> Result<Value, Failure> {
         let mut doc = adf::to_adf(text);
-        Mentions::of(self.tracker).fill(&mut doc)?;
+        Mentions::of(self.board).fill(&mut doc)?;
         match doc["content"].as_array().map(Vec::as_slice) {
             Some([one]) if one["type"] == "paragraph" => Ok(one.clone()),
             _ => Err(usage("the file holds one line: a single paragraph")),

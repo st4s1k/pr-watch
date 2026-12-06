@@ -1,6 +1,5 @@
 use prw_core::claudelink::MockClaudeLink;
 use prw_core::jira::ticket::{IssueType, Person, Ticket, TicketList, TicketStatus};
-use prw_core::jirarest::MockJiraRest;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
@@ -62,6 +61,7 @@ fn a_search_answered_with_no_list_of_issues_is_a_failed_read_not_an_empty_one() 
     let reg = Registry::default();
 
     let mut board = MockTicketBoard::new();
+    board.expect_check_login().returning(|| Ok(()));
     board
         .expect_site()
         .return_const("https://j.test".to_string());
@@ -76,7 +76,6 @@ fn a_search_answered_with_no_list_of_issues_is_a_failed_read_not_an_empty_one() 
     board
         .expect_my_tickets()
         .returning(|_| Err(failed("Jira's search answered with no list of issues")));
-    let jira = MockJiraRest::new();
     let claude = MockClaudeLink::new();
     let notifier = MockNotifier::new();
     let sessions = MockSessions::new();
@@ -93,7 +92,7 @@ fn a_search_answered_with_no_list_of_issues_is_a_failed_read_not_an_empty_one() 
         reads: None,
         now: 1_000_000,
     }
-    .run(&reg, &mut conn, &board, Ok(&jira));
+    .run(&reg, &mut conn, &board);
     assert_eq!(step.state, "failed");
     assert!(
         step.lines[0].0.contains("no list of issues"),
@@ -123,9 +122,6 @@ fn opened_skips_a_young_read_and_read_now_reads_at_once_keeping_list_on_failure(
     let mut untouched_board = MockTicketBoard::new();
     untouched_board.expect_me().times(0);
     untouched_board.expect_my_tickets().times(0);
-    let mut untouched = MockJiraRest::new();
-    untouched.expect_get().times(0);
-    untouched.expect_search().times(0);
     Check {
         state_dir: &state_dir,
         sessions: &sessions,
@@ -137,10 +133,11 @@ fn opened_skips_a_young_read_and_read_now_reads_at_once_keeping_list_on_failure(
         reads: None,
         now,
     }
-    .opened(&mut conn, &untouched_board, Ok(&untouched));
+    .opened(&mut conn, &untouched_board);
     assert_eq!(Read::kept(&conn)["at"], json!(clock::stamp(now - 10)));
 
     let mut fresh_board = MockTicketBoard::new();
+    fresh_board.expect_check_login().returning(|| Ok(()));
     fresh_board
         .expect_site()
         .return_const("https://j.test".to_string());
@@ -180,7 +177,6 @@ fn opened_skips_a_young_read_and_read_now_reads_at_once_keeping_list_on_failure(
     fresh_board
         .expect_subtasks_of()
         .returning(|_| Ok(Vec::new()));
-    let fresh = MockJiraRest::new();
     Check {
         state_dir: &state_dir,
         sessions: &sessions,
@@ -192,10 +188,11 @@ fn opened_skips_a_young_read_and_read_now_reads_at_once_keeping_list_on_failure(
         reads: None,
         now,
     }
-    .read_now(&mut conn, &fresh_board, Ok(&fresh));
+    .read_now(&mut conn, &fresh_board);
     assert_eq!(Read::kept(&conn)["at"], json!(clock::stamp(now)));
 
     let mut failing_board = MockTicketBoard::new();
+    failing_board.expect_check_login().returning(|| Ok(()));
     failing_board
         .expect_site()
         .return_const("https://j.test".to_string());
@@ -203,7 +200,6 @@ fn opened_skips_a_young_read_and_read_now_reads_at_once_keeping_list_on_failure(
         .expect_all_statuses()
         .returning(|| Err(failed("down")));
     failing_board.expect_me().returning(|| Err(failed("down")));
-    let failing = MockJiraRest::new();
     Check {
         state_dir: &state_dir,
         sessions: &sessions,
@@ -215,7 +211,7 @@ fn opened_skips_a_young_read_and_read_now_reads_at_once_keeping_list_on_failure(
         reads: None,
         now: now + 5,
     }
-    .read_now(&mut conn, &failing_board, Ok(&failing));
+    .read_now(&mut conn, &failing_board);
     let kept = Read::kept(&conn);
     assert_eq!(kept["rows"][0]["key"], json!("PRJ-1"));
     assert_eq!(kept["failedAt"], json!(clock::stamp(now + 5)));

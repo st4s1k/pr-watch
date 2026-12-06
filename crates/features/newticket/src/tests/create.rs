@@ -1,14 +1,13 @@
-use mockall::predicate::{always, eq};
+use mockall::predicate::eq;
 use prw_core::action::DraftWord;
 use prw_core::jira::Fail;
-use prw_core::jirarest::JiraRest;
 use prw_core::ticketboard::{MockTicketBoard, TicketBoard};
 use serde_json::{json, Value};
 
 use crate::draft::Draft;
-use crate::world::{creating, fields, made, refused, screen, screen_board, World, BODY, NOW, SITE};
+use crate::world::{creating, fields, made, refused, screen_board, World, BODY, NOW, SITE};
 
-fn subtask(w: &mut World, board: &dyn TicketBoard, jira: &dyn JiraRest, more: &[&str]) {
+fn subtask(w: &mut World, board: &dyn TicketBoard, more: &[&str]) {
     let mut pairs = vec![
         "type=Sub-task",
         "project=PRJ",
@@ -16,7 +15,7 @@ fn subtask(w: &mut World, board: &dyn TicketBoard, jira: &dyn JiraRest, more: &[
         "summary=A subtask",
     ];
     pairs.extend_from_slice(more);
-    w.set(board, jira, &pairs).unwrap();
+    w.set(board, &pairs).unwrap();
 }
 
 fn pressing(w: &mut World, pid: u32, at: i64) {
@@ -31,10 +30,9 @@ const GONE_PID: u32 = 2_147_483_647;
 #[test]
 fn a_create_sends_one_post_with_the_converted_body() {
     let mut w = World::new("create-sends");
-    let (board, jira, sent) = creating(Ok(made()));
+    let (board, sent) = creating(Ok(made()));
     w.set(
         &board,
-        &jira,
         &[
             "type=Sub-task",
             "project=PRJ",
@@ -45,14 +43,14 @@ fn a_create_sends_one_post_with_the_converted_body() {
         ],
     )
     .unwrap();
-    w.say(&board, &jira, DraftWord::Body(Ok(BODY))).unwrap();
+    w.say(&board, DraftWord::Body(Ok(BODY))).unwrap();
     let version = w.draft().unwrap()["version"].clone();
     let request = json!({"chat": w.chat.id, "version": 1});
-    let stale = w.api().make(&request, &board, Ok(&jira)).1;
+    let stale = w.api().make(&request, &board).1;
 
     let request = json!({"chat": w.chat.id, "version": version});
-    let pressed = w.api().make(&request, &board, Ok(&jira)).1;
-    let again = w.press(&board, &jira);
+    let pressed = w.api().make(&request, &board).1;
+    let again = w.press(&board);
 
     assert_eq!(stale["changed"], true, "{stale}");
     assert_eq!(pressed["ok"], true, "{pressed}");
@@ -86,15 +84,11 @@ fn a_create_sends_one_post_with_the_converted_body() {
 #[test]
 fn a_field_jira_requires_is_asked_never_guessed() {
     let mut w = World::new("create-asks");
-    let (board, jira) = (screen_board(), screen());
-    w.set(
-        &board,
-        &jira,
-        &["type=Task", "project=PRJ", "summary=A task"],
-    )
-    .unwrap();
+    let board = screen_board();
+    w.set(&board, &["type=Task", "project=PRJ", "summary=A task"])
+        .unwrap();
 
-    let pressed = w.press(&board, &jira);
+    let pressed = w.press(&board);
 
     assert_eq!(pressed["ok"], false, "{pressed}");
     assert_eq!(
@@ -106,20 +100,16 @@ fn a_field_jira_requires_is_asked_never_guessed() {
 #[test]
 fn a_chat_on_a_ticket_edits_any_ticket_with_no_guard_and_jira_changes_on_your_press() {
     let mut w = World::new("create-update");
-    let board = screen_board();
-    let mut jira = screen();
-    jira.expect_put()
-        .withf(|path, body| {
-            path == "/rest/api/3/issue/PRJ-2121"
-                && body["fields"]["description"]
-                    .to_string()
-                    .contains("The new words.")
+    let mut board = screen_board();
+    board
+        .expect_edit_ticket()
+        .withf(|key, body| {
+            key == "PRJ-2121" && body["description"].to_string().contains("The new words.")
         })
         .times(1)
-        .returning(|_, _| Ok(Value::Null));
+        .returning(|_, _| Ok(()));
     w.say(
         &board,
-        &jira,
         DraftWord::Edit {
             key: "PRJ-2121",
             shape: Ok(()),
@@ -128,13 +118,12 @@ fn a_chat_on_a_ticket_edits_any_ticket_with_no_guard_and_jira_changes_on_your_pr
     .unwrap();
     w.say(
         &board,
-        &jira,
         DraftWord::Body(Ok("# Add the void flag\n\nThe new words.\n")),
     )
     .unwrap();
 
     let request = json!({"chat": w.chat.id});
-    let updated = w.api().change(&request, &board, Ok(&jira)).1;
+    let updated = w.api().change(&request, &board).1;
 
     assert_eq!(updated["ok"], true, "{updated}");
     assert_eq!(updated["message"], "PRJ-2121 updated.");
@@ -143,10 +132,10 @@ fn a_chat_on_a_ticket_edits_any_ticket_with_no_guard_and_jira_changes_on_your_pr
 #[test]
 fn a_failed_create_ends_in_one_dot() {
     let mut w = World::new("create-one-dot");
-    let (board, jira, _) = creating(refused("HTTP 400: assignee: Please select a valid user."));
-    subtask(&mut w, &board, &jira, &["assignee=Dora Kay"]);
+    let (board, _) = creating(refused("HTTP 400: assignee: Please select a valid user."));
+    subtask(&mut w, &board, &["assignee=Dora Kay"]);
 
-    let pressed = w.press(&board, &jira);
+    let pressed = w.press(&board);
 
     assert_eq!(
         pressed["message"],
@@ -157,10 +146,10 @@ fn a_failed_create_ends_in_one_dot() {
 #[test]
 fn a_refused_field_keeps_jiras_words() {
     let mut w = World::new("create-refused-field");
-    let (board, jira, _) = creating(refused("HTTP 400: components: Component is required."));
-    subtask(&mut w, &board, &jira, &[]);
+    let (board, _) = creating(refused("HTTP 400: components: Component is required."));
+    subtask(&mut w, &board, &[]);
 
-    let pressed = w.press(&board, &jira);
+    let pressed = w.press(&board);
 
     assert_eq!(pressed["ok"], false, "{pressed}");
     assert_eq!(
@@ -173,12 +162,12 @@ fn a_refused_field_keeps_jiras_words() {
 #[test]
 fn an_assignee_refused_with_another_field_keeps_both() {
     let mut w = World::new("create-refused-both");
-    let (board, jira, _) = creating(refused(
+    let (board, _) = creating(refused(
         "HTTP 400: assignee: Please select a valid user.; components: Component is required.",
     ));
-    subtask(&mut w, &board, &jira, &["assignee=Dora Kay"]);
+    subtask(&mut w, &board, &["assignee=Dora Kay"]);
 
-    let pressed = w.press(&board, &jira);
+    let pressed = w.press(&board);
 
     assert_eq!(
         pressed["message"],
@@ -189,10 +178,10 @@ fn an_assignee_refused_with_another_field_keeps_both() {
 #[test]
 fn a_refused_assignee_without_a_name_keeps_jiras_words() {
     let mut w = World::new("create-refused-me");
-    let (board, jira, _) = creating(refused("HTTP 400: assignee: Please select a valid user."));
-    subtask(&mut w, &board, &jira, &["assignee=me"]);
+    let (board, _) = creating(refused("HTTP 400: assignee: Please select a valid user."));
+    subtask(&mut w, &board, &["assignee=me"]);
 
-    let pressed = w.press(&board, &jira);
+    let pressed = w.press(&board);
 
     assert_eq!(
         pressed["message"],
@@ -203,12 +192,12 @@ fn a_refused_assignee_without_a_name_keeps_jiras_words() {
 #[test]
 fn the_criteria_reach_jira_in_order_with_their_numbers() {
     let mut w = World::new("create-criteria");
-    let (board, jira, sent) = creating(Ok(made()));
-    subtask(&mut w, &board, &jira, &[]);
+    let (board, sent) = creating(Ok(made()));
+    subtask(&mut w, &board, &[]);
     let body = "## Acceptance criteria\n\n1. **Void a paid order**  \n   **Given** a paid order  \n   **Then** it is voided\n\n2. **Void a free order**  \n   **Given** a free order  \n   **Then** it is voided\n";
-    w.say(&board, &jira, DraftWord::Body(Ok(body))).unwrap();
+    w.say(&board, DraftWord::Body(Ok(body))).unwrap();
 
-    assert_eq!(w.press(&board, &jira)["ok"], true);
+    assert_eq!(w.press(&board)["ok"], true);
 
     let fields = fields(&sent);
     let lists: Vec<&Value> = fields["description"]["content"]
@@ -230,13 +219,13 @@ fn the_criteria_reach_jira_in_order_with_their_numbers() {
 #[test]
 fn a_pressing_left_by_a_dead_word_does_not_block_the_next_press() {
     let mut w = World::new("create-dead-press");
-    let (board, jira, sent) = creating(Ok(made()));
-    w.titled(&board, &jira);
+    let (board, sent) = creating(Ok(made()));
+    w.titled(&board);
 
     pressing(&mut w, std::process::id(), NOW);
-    let held = w.press(&board, &jira);
+    let held = w.press(&board);
     pressing(&mut w, GONE_PID, NOW);
-    let freed = w.press(&board, &jira);
+    let freed = w.press(&board);
 
     assert_eq!(held["message"], "It is being sent now.", "{held}");
     assert_eq!(freed["ok"], true, "{freed}");
@@ -246,14 +235,14 @@ fn a_pressing_left_by_a_dead_word_does_not_block_the_next_press() {
 #[test]
 fn a_pressing_older_than_the_stuck_limit_does_not_block_the_next_press() {
     let mut w = World::new("create-stuck-press");
-    let (board, jira, sent) = creating(Ok(made()));
-    w.titled(&board, &jira);
+    let (board, sent) = creating(Ok(made()));
+    w.titled(&board);
     let stuck = prw_core::clock::LOCK_STUCK;
 
     pressing(&mut w, std::process::id(), NOW - stuck + 1);
-    let held = w.press(&board, &jira);
+    let held = w.press(&board);
     pressing(&mut w, std::process::id(), NOW - stuck);
-    let freed = w.press(&board, &jira);
+    let freed = w.press(&board);
 
     assert_eq!(held["message"], "It is being sent now.", "{held}");
     assert_eq!(freed["ok"], true, "{freed}");
@@ -263,25 +252,19 @@ fn a_pressing_older_than_the_stuck_limit_does_not_block_the_next_press() {
 #[test]
 fn with_no_jira_login_a_draft_says_what_it_lacks_and_a_full_one_sends_nothing() {
     let mut w = World::new("create-no-login");
-    let (board, jira) = (screen_board(), screen());
+    let board = screen_board();
     let mut no_login_board = MockTicketBoard::new();
     no_login_board
         .expect_check_login()
         .returning(|| Err(Fail::NoLogin("no Jira login saved".into())));
-    let no_login = Fail::NoLogin("no Jira login saved".into());
     let chat = w.chat.id.clone();
-    w.say_in(
-        &chat,
-        &no_login_board,
-        Err(&no_login),
-        DraftWord::Set(&["project=PRJ"]),
-    )
-    .unwrap();
+    w.say_in(&chat, &no_login_board, DraftWord::Set(&["project=PRJ"]))
+        .unwrap();
     let request = json!({"chat": chat});
 
-    let untitled = w.api().make(&request, &no_login_board, Err(&no_login)).1;
-    w.set(&board, &jira, &["summary=A task"]).unwrap();
-    let full = w.api().make(&request, &no_login_board, Err(&no_login)).1;
+    let untitled = w.api().make(&request, &no_login_board).1;
+    w.set(&board, &["summary=A task"]).unwrap();
+    let full = w.api().make(&request, &no_login_board).1;
 
     assert_eq!(
         untitled["message"],
@@ -297,16 +280,16 @@ fn with_no_jira_login_a_draft_says_what_it_lacks_and_a_full_one_sends_nothing() 
 #[test]
 fn a_link_is_sent_once_after_the_ticket_with_its_kind() {
     let mut w = World::new("create-link");
-    let (board, mut jira, _) = creating(Ok(made()));
-    jira.expect_post()
-        .with(eq("/rest/api/3/issueLink"), always())
+    let (mut board, _) = creating(Ok(made()));
+    board
+        .expect_link_tickets()
+        .with(eq("Blocks"), eq("PRJ-2122"), eq("PRJ-2300"))
         .times(1)
-        .returning(|_, _| Ok(Value::Null));
-    w.titled(&board, &jira);
-    w.set(&board, &jira, &["link=is blocked by PRJ-2122"])
-        .unwrap();
+        .returning(|_, _, _| Ok(()));
+    w.titled(&board);
+    w.set(&board, &["link=is blocked by PRJ-2122"]).unwrap();
 
-    let pressed = w.press(&board, &jira);
+    let pressed = w.press(&board);
 
     assert_eq!(pressed["ok"], true, "{pressed}");
     assert_eq!(pressed["notLinked"], json!([]), "{pressed}");

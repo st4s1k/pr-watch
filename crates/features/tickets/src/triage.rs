@@ -5,11 +5,11 @@ use std::time::Duration;
 
 use prw_core::claudelink::ClaudeLink;
 use prw_core::jira::adf;
-use prw_core::jirarest::JiraRest;
 use prw_core::notifier::Notifier;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
+use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_core::turn::Turn;
 use prw_core::{clock, keep, log};
 use prw_errors::Report;
@@ -244,7 +244,7 @@ impl Triage {
 
     fn assign(
         conn: &mut Connection,
-        jira: &dyn JiraRest,
+        board: &dyn TicketBoard,
         data: &Value,
         now: i64,
     ) -> (Vec<String>, Option<String>) {
@@ -259,12 +259,11 @@ impl Triage {
             .collect();
         let (mut lines, mut failure) = (Vec::new(), None);
         for one in todo.iter().filter(|_| !me.is_empty()) {
-            let path = format!("/rest/api/3/issue/{one}");
-            let done = jira
-                .get(&format!("{path}?fields=assignee"))
+            let done = board
+                .read_ticket(one, TicketScope::Assignee)
                 .and_then(|issue| {
-                    if issue["fields"]["assignee"].is_null() {
-                        jira.put(&format!("{path}/assignee"), &json!({"accountId": me}))?;
+                    if issue.assignee.is_none() {
+                        board.assign_ticket(one, me)?;
                         lines.push(format!("{one}: assigned to you"));
                     }
                     Ok(())
@@ -281,7 +280,7 @@ impl Triage {
     pub fn follow(
         state_dir: &StateDir,
         conn: &mut Connection,
-        jira: &dyn JiraRest,
+        board: &dyn TicketBoard,
         claude: &dyn ClaudeLink,
         notifier: &dyn Notifier,
         data: &Value,
@@ -315,7 +314,7 @@ impl Triage {
                 Err(why) => failure = Some(why.to_string()),
             }
         }
-        let (assigned, broke) = Self::assign(conn, jira, data, now);
+        let (assigned, broke) = Self::assign(conn, board, data, now);
         lines.extend(assigned);
         match failure.or(broke) {
             Some(why) => {

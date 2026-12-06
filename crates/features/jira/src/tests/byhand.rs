@@ -1,20 +1,22 @@
 use mockall::predicate::eq;
+use prw_core::jira::ticket::Comment;
+use prw_core::ticketboard::MockTicketBoard;
 use serde_json::json;
 
 use super::*;
 use crate::docs::{doc, heading, memory, paragraph};
 use crate::qa::Qa;
-use crate::MockTracker;
 
-fn tracker(body: Value) -> MockTracker {
-    let mut tracker = MockTracker::new();
-    tracker
-        .expect_status_comment()
-        .returning(move |_| Ok(Some(json!({"id": "77", "body": body.clone()}))));
-    tracker
-        .expect_site()
-        .returning(|| "https://jira.test".into());
-    tracker
+fn board(body: Value) -> MockTicketBoard {
+    let mut board = MockTicketBoard::new();
+    board.expect_comments().returning(move |_| {
+        Ok(vec![Comment::from_rest(&json!({
+            "id": "77",
+            "body": body.clone(),
+        }))])
+    });
+    board.expect_site().returning(|| "https://jira.test".into());
+    board
 }
 
 fn status(note: &str) -> Value {
@@ -28,7 +30,7 @@ fn status(note: &str) -> Value {
 
 #[test]
 fn a_by_hand_check_goes_under_for_qa_with_the_subtask_key() {
-    let mut tracker = tracker(status("Open the page."));
+    let mut board = board(status("Open the page."));
     let sent = doc(&[
         heading("Status"),
         paragraph("built"),
@@ -36,13 +38,13 @@ fn a_by_hand_check_goes_under_for_qa_with_the_subtask_key() {
         paragraph("Open the page."),
         paragraph("By hand (API-1): run the nightly job"),
     ]);
-    tracker
+    board
         .expect_edit_comment()
-        .with(eq("API-9"), eq("77"), eq(json!({"body": sent})))
+        .with(eq("API-9"), eq("77"), eq(sent))
         .times(1)
-        .returning(|_, _, _| Ok(json!({})));
+        .returning(|_, _, _| Ok(Comment::default()));
     ByHand {
-        tracker: &tracker,
+        board: &board,
         conn: &memory(),
     }
     .carry("API-9", "API-1", "run the nightly job")
@@ -51,11 +53,11 @@ fn a_by_hand_check_goes_under_for_qa_with_the_subtask_key() {
 
 #[test]
 fn a_story_with_no_status_comment_carries_nothing_and_fails_not() {
-    let mut tracker = MockTracker::new();
-    tracker.expect_status_comment().returning(|_| Ok(None));
-    tracker.expect_edit_comment().times(0);
+    let mut board = MockTicketBoard::new();
+    board.expect_comments().returning(|_| Ok(Vec::new()));
+    board.expect_edit_comment().times(0);
     ByHand {
-        tracker: &tracker,
+        board: &board,
         conn: &memory(),
     }
     .carry("API-9", "API-1", "run the nightly job")
@@ -64,21 +66,23 @@ fn a_story_with_no_status_comment_carries_nothing_and_fails_not() {
 
 #[test]
 fn the_same_check_is_added_once() {
-    let mut tracker = tracker(doc(&[
+    let mut board = board(doc(&[
+        heading("Status"),
         heading("For QA"),
         paragraph("By hand (API-1): run the nightly job"),
     ]));
     let again = doc(&[
+        heading("Status"),
         heading("For QA"),
         paragraph("By hand (API-1): run the nightly job"),
     ]);
-    tracker
+    board
         .expect_edit_comment()
-        .with(eq("API-9"), eq("77"), eq(json!({"body": again})))
+        .with(eq("API-9"), eq("77"), eq(again))
         .times(1)
-        .returning(|_, _, _| Ok(json!({})));
+        .returning(|_, _, _| Ok(Comment::default()));
     ByHand {
-        tracker: &tracker,
+        board: &board,
         conn: &memory(),
     }
     .carry("API-9", "API-1", "run the nightly job")

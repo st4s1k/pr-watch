@@ -609,3 +609,78 @@ fn a_tick_and_an_owner_word_send_their_step() {
         ]
     );
 }
+
+#[test]
+fn a_decision_row_keeps_its_date_words_and_link_apart() {
+    let mut world = stages_world();
+    let says = "Use the new retry limit across all payment adapters when the gateway times out";
+    world
+        .row_mut("API-212")
+        .and_then(|row| row.side.as_mut())
+        .expect("the story has a side")
+        .decisions = vec![prw_window::tickets::Decision {
+        id: "d1".into(),
+        at: "2026-12-06T14:00:00Z".into(),
+        says: says.into(),
+        link: "https://example.invalid/d/1".into(),
+    }];
+    let (mut harness, _, _) = window_answering("td-decisions.json", vec![Ok(world)]);
+    pick(&mut harness, STORY);
+    let rect = detail(&harness);
+    let date = harness.get_by_label("2026-12-06").rect();
+    let words = harness.get_by_label(says).rect();
+    let link = harness.get_by_label("link \u{2197}").rect();
+    assert!(
+        !date.intersects(link),
+        "date {date:?} overlaps link {link:?}"
+    );
+    assert!(
+        !date.intersects(words),
+        "date {date:?} overlaps words {words:?}"
+    );
+    assert!(
+        !words.intersects(link),
+        "words {words:?} overlaps link {link:?}"
+    );
+    assert!(date.right() <= rect.right());
+    assert!(words.right() <= rect.right());
+    assert!(link.right() <= rect.right());
+}
+
+#[test]
+fn detail_wraps_steps_parent_and_description_inside_the_pane() {
+    let long_step = "Verify that every single retryable upload error is recorded in the audit log before the worker marks the job done";
+    let long_parent =
+        "Reconcile queued and partially finished orders across every warehouse and region";
+    let long_context = "When an order is cancelled after a partial shipment, the service must compute the remaining balance and emit a single adjustment without exceeding the original total.";
+    let mut world = stages_world();
+    let row = world.row_mut("API-212").expect("story row");
+    row.steps = Some(prw_window::tickets::StepsView {
+        list: vec![step("agent", long_step, StepState::Open)],
+        mixed: true,
+        ..Default::default()
+    });
+    let side = row.side.as_mut().expect("the story has a side");
+    side.parent = Some(prw_window::tickets::Parent {
+        key: "API-100".into(),
+        title: long_parent.into(),
+        url: "https://example.invalid/browse/API-100".into(),
+    });
+    side.doc = doc(&json!([text(long_context)]));
+    let (mut harness, _, _) = window_answering("td-wrap.json", vec![Ok(world)]);
+    pick(&mut harness, STORY);
+    let rect = detail(&harness);
+    for (name, words) in [
+        ("step", long_step),
+        ("parent", long_parent),
+        ("context", long_context),
+    ] {
+        let got = harness
+            .get_by_role_and_label(egui::Role::Label, words)
+            .rect();
+        assert!(
+            got.right() <= rect.right(),
+            "{name} ran past the pane right edge: {got:?} vs {rect:?}"
+        );
+    }
+}

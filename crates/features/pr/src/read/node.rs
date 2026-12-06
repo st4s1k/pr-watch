@@ -62,8 +62,7 @@ impl<'a> Node<'a> {
                 head: review
                     .commit
                     .as_ref()
-                    .map(|commit| commit.oid.clone())
-                    .unwrap_or_default(),
+                    .and_then(|commit| commit.oid.parse().ok()),
                 mine: is_me(login(review.author.as_ref())),
                 url: review.url.clone(),
                 at: review.submitted_at.clone().unwrap_or_default(),
@@ -111,7 +110,7 @@ impl<'a> Node<'a> {
             },
             merged: pull.merged,
             closed: pull.closed,
-            head: pull.head_ref_oid.clone(),
+            head: pull.head_ref_oid.parse().ok(),
             base: pull.base_ref_name.clone(),
             title: pull.title.clone(),
             created_at: pull.created_at.clone(),
@@ -126,8 +125,7 @@ impl<'a> Node<'a> {
             merge_commit: pull
                 .merge_commit
                 .as_ref()
-                .map(|commit| commit.oid.clone())
-                .unwrap_or_default(),
+                .and_then(|commit| commit.oid.parse().ok()),
             merged_at: pull.merged_at.clone().unwrap_or_default(),
             branch_state: crate::picture::BranchState {
                 fork: pull.flags.is_cross_repository,

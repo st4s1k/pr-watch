@@ -1326,8 +1326,8 @@ mod pr_type {
     fn a_pr_built_from_a_stored_row_gives_back_the_same_key_state_and_picture() {
         let s = sandbox();
         let picture = json!({
-            "key": "orders#182", "mine": true, "head": "h1", "base": "main", "main": "main", "findings": 1,
-            "reviews": [{"by": "me", "state": "COMMENTED", "head": "h1", "mine": true}],
+            "key": "orders#182", "mine": true, "head": "aaaa001", "base": "main", "main": "main", "findings": 1,
+            "reviews": [{"by": "me", "state": "COMMENTED", "head": "aaaa001", "mine": true}],
         });
         let body = json!({"pictures": [picture]}).to_string();
         let run = s.prw_with(&[], &body, &["state", "pictures", "--json"]);
@@ -1359,8 +1359,8 @@ mod pr_type {
         assert!(pr.is_open());
         let again = pr.picture(&ctx).unwrap();
         assert_eq!(
-            (again.key.as_str(), again.head.as_str()),
-            ("orders#182", "h1")
+            (again.key.as_str(), again.head_str()),
+            ("orders#182", "aaaa001")
         );
         assert_eq!(again.findings, 1);
         assert!(PullRequest::is_open_at(&ctx, "orders#182"));

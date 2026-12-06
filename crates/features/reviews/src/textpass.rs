@@ -51,10 +51,10 @@ impl TextPass {
 
     pub fn begin(ctx: &mut Ctx, key: &str, other: bool) -> Result<bool, Failure> {
         let picture = ctx.picture(key)?;
-        let only = Self::text_only(ctx.conn, key, &picture.head, other);
+        let only = Self::text_only(ctx.conn, key, picture.head_str(), other);
         keep::Keep::on(ctx.conn).note_del(CHANGED, key)?;
         keep::Keep::on(ctx.conn).note_del(START, key)?;
-        let read = json!({"head": picture.head, "print": Self::print_of(&picture)});
+        let read = json!({"head": picture.head_str(), "print": Self::print_of(&picture)});
         keep::Keep::on(ctx.conn).note_put(READ, key, &read.to_string())?;
         if only {
             keep::Keep::on(ctx.conn).note_put(START, key, "only")?;
@@ -106,7 +106,7 @@ impl TextPass {
                 text.push(line);
             }
         }
-        let head = &picture.head[..picture.head.len().min(7)];
+        let head = &picture.head_str()[..picture.head_str().len().min(7)];
         if code.is_empty() {
             let _ = writeln!(said, "the code, reviewed at {head}: no findings");
         } else {
@@ -133,7 +133,7 @@ impl TextPass {
                 continue;
             };
             let reviewed = keep::Keep::on(ctx.conn).note_get(PRIVATE, &key)?;
-            if picture.head == head
+            if picture.head_str() == head
                 && reviewed.as_deref() == Some(head.as_str())
                 && Self::marked(ctx.conn, &key).is_none()
                 && Self::print_of(&picture) != print

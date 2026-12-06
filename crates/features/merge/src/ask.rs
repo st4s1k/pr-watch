@@ -80,7 +80,7 @@ impl Ask<'_> {
             else {
                 continue;
             };
-            if !picture.mine || picture.flags.draft || picture.head.is_empty() {
+            if !picture.mine || picture.flags.draft || picture.head.is_none() {
                 continue;
             }
             let ask = Ask {
@@ -240,9 +240,12 @@ impl Ask<'_> {
             .collect();
         last_reviews(&picture.reviews, &self.repo.me)
             .into_iter()
-            .filter(|review| !review.head.is_empty() && review.head != picture.head)
+            .filter(|review| review.head.is_some() && review.head != picture.head)
             .filter(|review| {
-                review.state == "DISMISSED" || !same.split(' ').any(|head| head == review.head)
+                review.state == "DISMISSED"
+                    || !same.split(' ').any(|head| {
+                        review.head.as_ref().map(prw_core::CommitSha::as_str) == Some(head)
+                    })
             })
             .filter(|review| !waiting.contains(&review.by.to_lowercase()))
             .map(|review| review.by.clone())
@@ -252,11 +255,12 @@ impl Ask<'_> {
     fn again(&self, ctx: &mut Ctx) -> Result<(), Failure> {
         let picture = self.picture;
         let key = picture.key.as_str();
+        let pic_head = picture.head_str();
         let kept = keep::Keep::on(ctx.conn)
             .note_get(AGAIN, key)?
             .unwrap_or_default();
         let (head, done) = kept.split_once('|').unwrap_or(("", ""));
-        let mut asked: Vec<String> = if head == picture.head {
+        let mut asked: Vec<String> = if head == pic_head {
             done.split(',')
                 .filter(|login| !login.is_empty())
                 .map(String::from)
@@ -265,7 +269,7 @@ impl Ask<'_> {
             Vec::new()
         };
         let same = keep::Keep::on(ctx.conn)
-            .note_get(REBASED_SAME, &format!("{key}/{}", picture.head))?
+            .note_get(REBASED_SAME, &format!("{key}/{pic_head}"))?
             .unwrap_or_default();
         let due: Vec<String> = self
             .lost(&same)
@@ -287,7 +291,7 @@ impl Ask<'_> {
             keep::Keep::on(ctx.conn).note_put(
                 AGAIN,
                 key,
-                &format!("{}|{}", picture.head, asked.join(",")),
+                &format!("{pic_head}|{}", asked.join(",")),
             )?;
         }
         Ok(())

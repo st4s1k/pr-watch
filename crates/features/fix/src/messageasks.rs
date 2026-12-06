@@ -104,14 +104,14 @@ impl MessageAsks<'_> {
             .repo_name()
             .and_then(|name| Settings::of(self.state_dir).repo(&name))
             .ok_or_else(|| refused(format!("{} is not a watched repo", pr.repo())))?;
-        if picture.head.is_empty() {
+        let Some(head) = &picture.head else {
             return Err(refused("no head is kept"));
-        }
+        };
         let clone = Checkouts::new(self.state_dir, self.git, self.branches)
             .clone_fetch_pr(&repo, pr.number())
             .map_err(|why| refused(why.to_string()))?;
         self.git
-            .message(&clone, &picture.head)
+            .message(&clone, head.as_str())
             .map_err(|why| refused(said(why)))
     }
 

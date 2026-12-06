@@ -1,0 +1,44 @@
+use prw_core::store;
+use prw_pr::picture::Picture;
+use prw_pr::pr::Pr;
+use serde_json::{json, Value};
+
+use crate::card::Card;
+use crate::items::Items;
+use crate::merge_notes::MergeNotes;
+use crate::push_notes::PushNotes;
+use crate::review_notes::ReviewNotes;
+
+const KEY: &str = "orders#167";
+
+pub(crate) fn card(state: Pr, why: &str, pic: Picture) -> Card {
+    let conn = store::open(std::path::Path::new(":memory:")).unwrap();
+    Card {
+        key: KEY.into(),
+        repo: "orders".into(),
+        number: prw_core::PrNumber::new(167),
+        state,
+        word: String::new(),
+        owner: "app".into(),
+        since: 0,
+        read_at: 0,
+        parked: false,
+        why: why.into(),
+        items: Items::of(&conn, KEY, &[]).unwrap(),
+        ended: false,
+        auto_fix: true,
+        review: ReviewNotes::default(),
+        push: PushNotes::of(&conn, KEY).unwrap(),
+        merge: MergeNotes::of(&conn, KEY, &pic).unwrap(),
+        questions: Vec::new(),
+        said: json!({}),
+        author_name: String::new(),
+        level: "",
+        level_why: String::new(),
+        fix_starts: None,
+        ended_fixes: Vec::new(),
+        stopped_left: None,
+        hand: Value::Null,
+        pic,
+    }
+}

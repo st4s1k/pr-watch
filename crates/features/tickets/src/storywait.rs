@@ -73,7 +73,7 @@ impl Wait {
             return Some(Wait::Finishing(open.clone()));
         }
         let last = merged.iter().max_by_key(|one| one.merged_at.as_str())?;
-        let commit = Some(last.merge_commit.as_str()).filter(|sha| !sha.is_empty())?;
+        let commit = last.merge_commit.as_ref().map(|sha| sha.as_str())?;
         let repo = last
             .key
             .parse::<PrKey>()

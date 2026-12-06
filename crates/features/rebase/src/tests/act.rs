@@ -69,7 +69,7 @@ fn auto_rebase_leaves_a_pr_in_your_call_alone() {
 #[test]
 fn auto_rebase_moves_a_pr_whose_parent_squash_merged_onto_main() {
     let mut world = World::new("squashed-check");
-    let mut conflicted = picture("old");
+    let mut conflicted = picture("0000111");
     conflicted.main_diff.conflicts = true;
     world.pr(KEY, Pr::ConflictsWithMain, conflicted);
     world.worktree();

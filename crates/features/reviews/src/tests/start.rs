@@ -67,6 +67,28 @@ fn only_a_new_text_at_the_head_read_is_text_only() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+#[test]
+fn a_text_read_before_the_pr_has_a_head_reads_back() {
+    let dir = std::env::temp_dir().join(format!("prw-rv-text-no-head-{}", std::process::id()));
+    let mut conn = prw_core::store::open(&dir.join("pr-watch.db")).unwrap();
+    let (state_dir, mut reg) = (StateDir::new(&dir), prw_core::table::Registry::default());
+    prw_pr::register(&mut reg);
+    let mut ctx = Ctx {
+        conn: &mut conn,
+        state_dir: &state_dir,
+        reg: &reg,
+        now: 0,
+        auto_work: prw_core::check::AutoWork::default(),
+        auto_branch: prw_core::check::AutoBranch::default(),
+    };
+    TextPass::begin(&mut ctx, "orders#7", false).unwrap();
+    prw_core::keep::Keep::on(&conn)
+        .note_put(crate::textpass::CHANGED, "orders#7", "edited")
+        .unwrap();
+    assert!(TextPass::text_only(&conn, "orders#7", "", false));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 mod parts {
     use super::*;
     use crate::queue::Waiting;
@@ -189,7 +211,7 @@ mod parts {
         .unwrap();
         w.picture(&Picture {
             key: KEY.into(),
-            head: "abc123".into(),
+            head: "abc1230".parse().ok(),
             ..Picture::default()
         });
         Entry {

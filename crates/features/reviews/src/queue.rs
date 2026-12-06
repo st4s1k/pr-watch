@@ -60,13 +60,13 @@ impl Entry {
         Entry {
             at,
             lines: picture.size,
-            head: picture.head.clone(),
+            head: picture.head_str().to_string(),
             said: Self::latest_said(picture),
             event_at: at,
             mine: picture.mine,
             waiting: Waiting {
                 pushes: picture.mine
-                    && !picture.private_head.is_empty()
+                    && picture.private_head.is_some()
                     && picture.private_head != picture.head,
                 unanswered: picture.unanswered > 0,
             },
@@ -76,10 +76,10 @@ impl Entry {
 
     pub fn look(&mut self, picture: &Picture, now: i64) {
         let said = Self::latest_said(picture);
-        if self.head != picture.head || (!picture.mine && self.said != said) {
+        if self.head != picture.head_str() || (!picture.mine && self.said != said) {
             self.event_at = now;
         }
-        self.head.clone_from(&picture.head);
+        self.head = picture.head_str().to_string();
         self.said = said;
         self.waiting.unanswered = picture.unanswered > 0;
     }

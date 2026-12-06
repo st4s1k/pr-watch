@@ -16,7 +16,7 @@ fn repo() -> Repo {
 fn at(head: &str) -> Picture {
     Picture {
         base: "main".into(),
-        head: head.into(),
+        head: head.parse().ok(),
         ..Picture::default()
     }
 }

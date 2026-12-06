@@ -38,7 +38,7 @@ pub(crate) const NOW: i64 = 1_000_000;
 
 pub(crate) fn picture(head: &str) -> Picture {
     Picture {
-        head: head.into(),
+        head: head.parse().ok(),
         branch: BRANCH.into(),
         base: "main".into(),
         main: "main".into(),

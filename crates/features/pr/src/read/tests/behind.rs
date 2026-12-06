@@ -11,7 +11,7 @@ fn compare() -> Whole {
 }
 
 fn tip() -> Whole {
-    Whole::of(json!({"sha": "mainsha1234"}))
+    Whole::of(json!({"sha": "aaaa1111234"}))
 }
 
 proptest! {
@@ -25,7 +25,7 @@ proptest! {
     #[test]
     fn broken_tips_are_an_error_or_the_whole_sha(text in tip().broken()) {
         let read = tip_of(&text).ok();
-        prop_assert!(read.is_none() || read.as_deref() == Some("mainsha1234"), "{read:?} from {text:?}");
+        prop_assert!(read.is_none() || read.as_ref().map(prw_core::CommitSha::as_str) == Some("aaaa1111234"), "{read:?} from {text:?}");
     }
 }
 
@@ -34,7 +34,7 @@ fn base_facts(mut ask: impl FnMut(String, Ask) -> Result<String, Error>) -> Pict
         key: "orders#7".into(),
         mine: true,
         base: "main".into(),
-        head: "h7".into(),
+        head: "0000007".parse().ok(),
         ..Picture::default()
     };
     let mut behind = Behind::of(vec![picture]);
@@ -43,11 +43,18 @@ fn base_facts(mut ask: impl FnMut(String, Ask) -> Result<String, Error>) -> Pict
 }
 
 fn facts(picture: Picture) -> (String, u32, String) {
-    (picture.tip, picture.behind_by, picture.forked)
+    (
+        picture.tip.map(|sha| sha.to_string()).unwrap_or_default(),
+        picture.behind_by,
+        picture
+            .forked
+            .map(|sha| sha.to_string())
+            .unwrap_or_default(),
+    )
 }
 
 fn only_the_tip(picture: Picture) {
-    assert_eq!(facts(picture), ("mainsha".into(), 0, String::new()));
+    assert_eq!(facts(picture), ("aaaa111".into(), 0, String::new()));
 }
 
 #[test]
@@ -56,7 +63,7 @@ fn a_cut_compare_keeps_the_tip_and_leaves_the_counts_unread() {
         Ok(if name.ends_with("compare") {
             r#"{"behind":3}"#.into()
         } else {
-            r#"{"sha":"mainsha1234"}"#.into()
+            r#"{"sha":"aaaa1111234"}"#.into()
         })
     }));
 }
@@ -70,7 +77,7 @@ fn a_failed_compare_keeps_the_tip_and_leaves_the_counts_unread() {
                 limit: "1 s".into(),
             })
         } else {
-            Ok(r#"{"sha":"mainsha1234"}"#.into())
+            Ok(r#"{"sha":"aaaa1111234"}"#.into())
         }
     }));
 }

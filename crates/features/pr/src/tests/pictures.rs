@@ -81,14 +81,14 @@ mod your_call_rebase {
             key: KEY.into(),
             ticket: Some("ORD-5".parse().unwrap()),
             mine: true,
-            head: "h1".into(),
+            head: "aaaa001".parse().ok(),
             main_diff: crate::picture::MainDiff {
                 behind_main,
                 ..Default::default()
             },
             reviews: vec![crate::picture::Review {
                 mine: true,
-                head: "h1".into(),
+                head: "aaaa001".parse().ok(),
                 ..Default::default()
             }],
             checks: crate::picture::Checks {
@@ -208,8 +208,8 @@ mod your_call_rebase {
                 KEY,
                 &prw_core::keep::Staged {
                     folder: "/w".into(),
-                    head: "h1".into(),
-                    read: String::new(),
+                    head: "aaaa001".parse().ok(),
+                    read: None,
                 },
                 NOW,
             )

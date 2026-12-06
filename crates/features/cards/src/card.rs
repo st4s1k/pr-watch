@@ -81,7 +81,7 @@ impl Card {
             self.merge
                 .reruns
                 .iter()
-                .find(|(check, kept)| check == name && kept.head == pic.head)
+                .find(|(check, kept)| check == name && kept.head == pic.head_str())
                 .map(|(_, kept)| json!({"at": kept.at, "ok": kept.ok, "why": kept.why, "by": kept.by}))
         };
         let session = self
@@ -166,7 +166,7 @@ impl Card {
             pic.staged.fixes = Picture::fix_staged(conn, &kept.key)?;
             pic.private_head = keep::Keep::on(conn)
                 .note_get(PRIVATE, &kept.key)?
-                .unwrap_or_default();
+                .and_then(|sha| sha.parse().ok());
             pic.marked = keep::Keep::on(conn)
                 .note_get(PASS_MARK, &kept.key)?
                 .and_then(|kept| serde_json::from_str::<Mark>(&kept).ok())

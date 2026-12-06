@@ -18,7 +18,7 @@ fn world(name: &str, kind: &str) -> World {
 fn shown(world: &World, picture: Picture) {
     world.picture(&Picture {
         key: KEY.into(),
-        head: "abc123".into(),
+        head: "abc1230".parse().ok(),
         ..picture
     });
 }
@@ -110,7 +110,8 @@ fn a_refused_delete_edits_the_comment_to_the_out_of_date_line() {
         .expect_edit_comment()
         .withf(|_, id, body| {
             id == "7001"
-                && body == "<!-- pr-watch:out-of-date -->\nOut of date: the checks pass at `abc123`"
+                && body
+                    == "<!-- pr-watch:out-of-date -->\nOut of date: the checks pass at `abc1230`"
         })
         .times(1)
         .returning(|_, _, _| Wrote::Done(String::new()));

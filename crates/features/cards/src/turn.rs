@@ -49,7 +49,7 @@ impl<'a> Turn<'a> {
         if review.pass_head.is_empty() && review.reviewed_at.is_empty() {
             return Some(format!("New PR by {}", card.author_name));
         }
-        if !review.pass_head.is_empty() && review.pass_head != pic.head {
+        if !review.pass_head.is_empty() && review.pass_head != pic.head_str() {
             return Some(format!("{} pushed new commits", card.author_name));
         }
         let replied: Vec<String> = pic.news().iter().map(|login| who(login)).collect();
@@ -70,8 +70,8 @@ impl<'a> Turn<'a> {
         } else if pic.approvals > 0 {
             Some("Approved")
         } else if card.level == "comments"
-            && !pic.head.is_empty()
-            && card.review.pass_head == pic.head
+            && pic.head.is_some()
+            && card.review.pass_head == pic.head_str()
         {
             Some("Reviewed · comments only · nothing open")
         } else {
@@ -99,7 +99,7 @@ impl<'a> Turn<'a> {
             "reviewing"
         } else if card.review.queued() {
             "queued"
-        } else if base != "done" && card.review.offered_on(&card.pic.head) {
+        } else if base != "done" && card.review.offered_on(card.pic.head_str()) {
             if card.pic.stale_main_red() {
                 "author"
             } else {
@@ -135,7 +135,7 @@ impl<'a> Turn<'a> {
             },
             "ready" => format!(
                 "Reviewed at {}: nothing outstanding, ready for your approval",
-                card.pic.head.get(..7).unwrap_or(&card.pic.head)
+                card.pic.head_str().get(..7).unwrap_or(card.pic.head_str())
             ),
             "queued"
                 if self.base() == "me" && card.review.note["queued"]["waitsForWorker"] == true =>

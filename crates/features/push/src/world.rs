@@ -49,10 +49,7 @@ impl WorldOf<'_> {
         let tickets = Self::tickets_of(ctx, &key);
         let of_owner = |one: &&Record| Self::works(one, owner, &key, &tickets);
         let folder = ctx.state_dir.pr_worktree(self.pr);
-        let head = ctx
-            .picture(&key)
-            .map(|picture| picture.head)
-            .unwrap_or_default();
+        let head = ctx.picture(&key).ok().and_then(|picture| picture.head);
         World {
             owner_alive: Record::live(ctx.conn)
                 .unwrap_or_default()
@@ -75,10 +72,7 @@ impl WorldOf<'_> {
                 .then(|| self.git.head(&folder).ok())
                 .flatten()
                 .map(|sha| sha.to_string()),
-            unsaved: self
-                .checkouts
-                .leftovers(self.pr, head.parse().ok().as_ref())
-                .len(),
+            unsaved: self.checkouts.leftovers(self.pr, head.as_ref()).len(),
         }
     }
 }

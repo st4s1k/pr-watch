@@ -93,14 +93,11 @@ impl<'a> Merge<'a> {
             return Ok(Turn::Waits);
         }
         let method = settings.merge_method();
-        let head: prw_core::commitsha::CommitSha = match picture.head.parse() {
-            Ok(head) => head,
-            Err(why) => {
-                log::action(&format!("{key}: not merged: {why}"));
-                return Ok(Turn::Refused);
-            }
+        let Some(ref head) = picture.head else {
+            log::action(&format!("{key}: not merged: empty head SHA"));
+            return Ok(Turn::Refused);
         };
-        match self.writes.merge(&repo, number, method, &head) {
+        match self.writes.merge(&repo, number, method, head) {
             Wrote::Done(_) | Wrote::Already => {
                 Refusal::forget(ctx.conn, key)?;
                 log::action(&format!("{key}: merged #{number} · {}", method.word()));
@@ -114,7 +111,7 @@ impl<'a> Merge<'a> {
                 Err(refused(format!("not merged, GitHub did not answer: {why}")))
             }
             Wrote::Refused(why) => {
-                Refusal::count(ctx.conn, key, &picture.head, &why.to_string())?;
+                Refusal::count(ctx.conn, key, head.as_str(), &why.to_string())?;
                 log::action(&format!("{key}: not merged: {why}"));
                 PullRequest::done(ctx, key, "refused", job)?;
                 Ok(Turn::Refused)

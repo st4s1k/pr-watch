@@ -1,49 +1,11 @@
 use prw_core::checkouts::{FIX_STOPPED, LEFTOVERS_ACT, REBASE_STOPPED, UNSAVED};
-use prw_core::store;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use super::Ready;
 use crate::card::Card;
-use crate::items::Items;
-use crate::merge_notes::MergeNotes;
-use crate::push_notes::PushNotes;
-use crate::review_notes::ReviewNotes;
-
-const KEY: &str = "orders#167";
-
-fn card(state: Pr, why: &str, pic: Picture) -> Card {
-    let conn = store::open(std::path::Path::new(":memory:")).unwrap();
-    Card {
-        key: KEY.into(),
-        repo: "orders".into(),
-        number: prw_core::PrNumber::new(167),
-        state,
-        word: String::new(),
-        owner: "app".into(),
-        since: 0,
-        read_at: 0,
-        parked: false,
-        why: why.into(),
-        items: Items::of(&conn, KEY, &[]).unwrap(),
-        ended: false,
-        auto_fix: true,
-        review: ReviewNotes::default(),
-        push: PushNotes::of(&conn, KEY).unwrap(),
-        merge: MergeNotes::of(&conn, KEY, &pic).unwrap(),
-        questions: Vec::new(),
-        said: json!({}),
-        author_name: String::new(),
-        level: "",
-        level_why: String::new(),
-        fix_starts: None,
-        ended_fixes: Vec::new(),
-        stopped_left: None,
-        hand: Value::Null,
-        pic,
-    }
-}
+use crate::onecard::card;
 
 fn points(card: &Card, number: u64) -> Vec<Value> {
     let ready = Ready::new(card).json();
@@ -58,7 +20,7 @@ fn points(card: &Card, number: u64) -> Vec<Value> {
 
 fn behind(conflicts: bool) -> Picture {
     Picture {
-        head: "abc1234".into(),
+        head: "abc1234".parse().ok(),
         main_diff: prw_pr::picture::MainDiff {
             behind_main: !conflicts,
             conflicts,

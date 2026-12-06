@@ -32,7 +32,11 @@ impl TreeRead {
             .collect();
         let folder = Path::new(&staged.folder);
         let has_finding = rows.iter().any(|row| row.kind == "finding");
-        if !whole || !has_finding || staged.head != head || staged.read != head {
+        if !whole
+            || !has_finding
+            || staged.head.as_ref().map(prw_core::CommitSha::as_str) != Some(head)
+            || staged.read.as_ref().map(prw_core::CommitSha::as_str) != Some(head)
+        {
             return Ok(());
         }
         if git

@@ -446,14 +446,14 @@ impl<'a> Press<'a> {
             let _ = keep::Keep::on(ctx.conn).note_put(REVIEW_STOPPED, &on.key, &raw_saved);
             return Self::failed(&on.toast, why.line);
         }
-        let same_head = on.picture.head == saved.head && !saved.claude.is_empty();
+        let same_head = on.picture.head_str() == saved.head && !saved.claude.is_empty();
         let queue = Start::queue_of(ctx, &on.key);
         let free = close.free(ctx, queue).unwrap_or(0) > 0;
         if !free {
             let entry = Entry {
                 at: ctx.now,
                 lines: on.picture.size,
-                head: on.picture.head.clone(),
+                head: on.picture.head_str().to_string(),
                 resume_head: if same_head {
                     saved.head.clone()
                 } else {
@@ -528,7 +528,7 @@ impl<'a> Press<'a> {
         };
         let picture = ctx.picture(&key).ok();
         let mine = picture.as_ref().is_some_and(|one| one.mine);
-        let head = picture.map(|one| one.head);
+        let head = picture.map(|one| one.head_str().to_string());
         let claude = ReviewPass::of(&key)
             .session(ctx)
             .ok()

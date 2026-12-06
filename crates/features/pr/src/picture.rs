@@ -1,7 +1,7 @@
 use prw_core::optid::OptionId;
 use prw_core::store::Connection;
 use prw_core::wire::{refused, Failure};
-use prw_core::{keep, TicketKey};
+use prw_core::{keep, CommitSha, TicketKey};
 use serde::{Deserialize, Serialize};
 
 use crate::engine::{Ctx, PR};
@@ -44,7 +44,8 @@ impl FailedCheck {
 pub struct Review {
     pub by: String,
     pub state: String,
-    pub head: String,
+    #[serde(default, with = "OptionId")]
+    pub head: Option<CommitSha>,
     pub mine: bool,
     pub url: String,
     pub at: String,
@@ -72,7 +73,8 @@ pub struct Resolved {
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct Mark {
-    pub head: String,
+    #[serde(default, with = "OptionId")]
+    pub head: Option<CommitSha>,
     pub at: String,
     pub resolved: Vec<String>,
     pub others: bool,
@@ -312,7 +314,8 @@ pub struct Picture {
     pub flags: PrFlags,
     pub merged: bool,
     pub closed: bool,
-    pub head: String,
+    #[serde(default, with = "OptionId")]
+    pub head: Option<CommitSha>,
     pub base: String,
     pub main: String,
     pub title: String,
@@ -321,7 +324,8 @@ pub struct Picture {
     pub description: String,
     pub branch: String,
     pub merged_by: String,
-    pub merge_commit: String,
+    #[serde(default, with = "OptionId")]
+    pub merge_commit: Option<CommitSha>,
     pub merged_at: String,
     #[serde(flatten)]
     pub branch_state: BranchState,
@@ -350,8 +354,10 @@ pub struct Picture {
     pub merge_state: String,
     pub missing_checks: Vec<String>,
     pub behind_by: u32,
-    pub forked: String,
-    pub tip: String,
+    #[serde(default, with = "OptionId")]
+    pub forked: Option<CommitSha>,
+    #[serde(default, with = "OptionId")]
+    pub tip: Option<CommitSha>,
     pub base_pr: prw_core::PrNumber,
     pub ticket_status: String,
     #[serde(skip)]
@@ -375,16 +381,20 @@ pub struct Picture {
     #[serde(skip)]
     pub reviewed_now: Option<bool>,
     #[serde(skip)]
-    pub private_head: String,
+    pub private_head: Option<CommitSha>,
     #[serde(skip)]
     pub pass: PassFlags,
     #[serde(skip)]
-    pub ended_head: String,
+    pub ended_head: Option<CommitSha>,
     #[serde(skip)]
     pub marked: Mark,
 }
 
 impl Picture {
+    pub fn head_str(&self) -> &str {
+        self.head.as_ref().map_or("", CommitSha::as_str)
+    }
+
     pub fn stale_main_red(&self) -> bool {
         self.stale_main
             .as_ref()
@@ -449,12 +459,12 @@ impl Picture {
         keep::Keep::on(ctx.conn).put_picture(PR, key, at, &kept)
     }
 
-    pub fn moved(ctx: &mut Ctx, key: &str, head: &str, level: bool) -> Result<(), Failure> {
+    pub fn moved(ctx: &mut Ctx, key: &str, head: &CommitSha, level: bool) -> Result<(), Failure> {
         Self::rewrite(ctx, key, |ctx, picture| {
-            if picture.head != head {
-                Replaced::of(key).keep(ctx, &picture.head)?;
+            if picture.head.as_ref() != Some(head) {
+                Replaced::of(key).keep(ctx, picture.head_str())?;
             }
-            picture.head = head.into();
+            picture.head = Some(head.clone());
             picture.unread_head();
             if level {
                 picture.main_diff.behind_main = false;
@@ -531,7 +541,7 @@ impl Picture {
                 .reviews
                 .iter()
                 .any(|review| review.mine && review.head == self.head)
-                || (!self.head.is_empty()
+                || (self.head.is_some()
                     && (self.private_head == self.head || self.ended_head == self.head)))
                 && self.news().is_empty()
         })
@@ -663,7 +673,7 @@ impl Picture {
             }
             Outcome::Pushed => {
                 p.staged.fixes = false;
-                if p.head.is_empty() || p.private_head != p.head {
+                if p.head.is_none() || p.private_head != p.head {
                     p.findings = 0;
                     p.teammate_comments = 0;
                     p.handed = 0;

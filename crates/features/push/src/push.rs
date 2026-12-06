@@ -113,12 +113,14 @@ impl<'a> Push<'a> {
             .and_then(|repo| Settings::of(state_dir).repo_with_login(&repo, self.post.account))
             .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
         let branch = ctx.picture(key)?.branch;
+        let staged_head = staged.head.as_ref().map_or("", prw_core::CommitSha::as_str);
+        let staged_read = staged.read.as_ref().map_or("", prw_core::CommitSha::as_str);
         let why = Local::problem(
             self.git,
             &repo,
             Path::new(&staged.folder),
             &branch,
-            [&staged.head, &staged.read],
+            [staged_head, staged_read],
         );
         match &why {
             Some(text) => keep::Keep::on(ctx.conn).note_put(HOLD, key, text)?,
@@ -164,8 +166,10 @@ impl<'a> Push<'a> {
                     .then(|| git.head(Path::new(&staged.folder)))
                     .and_then(Result::ok);
                 if let Some(head) = &pushed {
+                    let staged_head = staged.head.as_ref().map_or("", prw_core::CommitSha::as_str);
+                    let staged_read = staged.read.as_ref().map_or("", prw_core::CommitSha::as_str);
                     let head_str = head.as_str();
-                    Picture::moved(ctx, key, head_str, staged.read != staged.head)?;
+                    Picture::moved(ctx, key, head, staged.read != staged.head)?;
                     if staged.read != staged.head {
                         Carry::after_push(
                             ctx,
@@ -177,8 +181,8 @@ impl<'a> Push<'a> {
                         );
                     }
                     Self::record(ctx, key, head_str, &ids)?;
-                    keep::Keep::on(ctx.conn).note_put(REBASED_FROM, key, &staged.read)?;
-                    if Local::follow(git, &repo, &branch, &staged.head, head) {
+                    keep::Keep::on(ctx.conn).note_put(REBASED_FROM, key, staged_read)?;
+                    if Local::follow(git, &repo, &branch, staged_head, head) {
                         log::action(&format!(
                             "{key}: your local branch {branch} moved to the pushed head"
                         ));
@@ -186,16 +190,18 @@ impl<'a> Push<'a> {
                 }
                 self.end(ctx, &repo, key, job, &outcome)?;
                 if outcome == Outcome::LeaseLost {
-                    keep::Keep::on(ctx.conn).note_put(LOST, key, &staged.read)?;
+                    let staged_read = staged.read.as_ref().map_or("", prw_core::CommitSha::as_str);
+                    keep::Keep::on(ctx.conn).note_put(LOST, key, staged_read)?;
                     TreeRead::forget(ctx, key)?;
                 }
                 if let Some(head) = &pushed {
+                    let staged_read = staged.read.as_ref().map_or("", prw_core::CommitSha::as_str);
                     TreeRead::after_push(
                         ctx,
                         git,
                         Path::new(&staged.folder),
                         key,
-                        &staged.read,
+                        staged_read,
                         head.as_str(),
                         job,
                     );
@@ -263,11 +269,10 @@ impl<'a> Push<'a> {
         if self.git.staged(folder) || reworded {
             self.git.amend(folder, message).map_err(broken)?;
         }
-        let read = staged
-            .read
-            .parse()
-            .map_err(|why: prw_core::commitsha::BadCommitSha| Error::Refused(why.to_string()))?;
-        Ok(match Sent::send(self.git, folder, branch, &read)? {
+        let Some(read) = &staged.read else {
+            return Err(Error::Refused("staged read head is missing".into()));
+        };
+        Ok(match Sent::send(self.git, folder, branch, read)? {
             Sent::Pushed => Outcome::Pushed,
             Sent::Lost => Outcome::LeaseLost,
             Sent::Refused(words) => Outcome::Refused(words),

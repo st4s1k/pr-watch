@@ -225,7 +225,7 @@ impl RefsChange {
                 continue;
             }
             let reviewed = keep::Keep::on(ctx.conn).note_get(PRIVATE, &key)?;
-            let same_head = ctx.picture(&key).is_ok_and(|p| p.head == head);
+            let same_head = ctx.picture(&key).is_ok_and(|p| p.head_str() == head);
             if same_head
                 && (reviewed.as_deref() == Some(head.as_str())
                     || Self::marked(ctx.conn, &key).is_some())

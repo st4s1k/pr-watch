@@ -222,7 +222,7 @@ impl Act {
                     Hold::clear(ctx.conn, &key)?;
                     let head = match pass.head_read(ctx)? {
                         Some(head) => head,
-                        None => ctx.picture(&key)?.head,
+                        None => ctx.picture(&key)?.head_str().to_string(),
                     };
                     pass.ended_on(ctx, &head)?;
                 }
@@ -336,7 +336,7 @@ impl Act {
         let news = told.names();
         if !out_of_date
             && news.is_empty()
-            && ReviewPass::of(key).ended_head(ctx)?.as_deref() == Some(picture.head.as_str())
+            && ReviewPass::of(key).ended_head(ctx)?.as_deref() == Some(picture.head_str())
         {
             return Ok(());
         }

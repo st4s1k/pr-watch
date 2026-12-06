@@ -234,7 +234,7 @@ impl<'a> PrivateReview<'a> {
             self.git,
             key,
             session,
-            &picture.head,
+            picture.head_str(),
             changed.is_some() || text_edited,
         )?;
         let text_only = TextPass::begin(ctx, key, changed.is_some() || refs_marked)?;
@@ -250,7 +250,7 @@ impl<'a> PrivateReview<'a> {
         let earlier: Vec<&ItemRow> = rows.iter().filter(|row| row.kind == "finding").collect();
         let mut said = format!(
         "{key}: private review, nothing goes to GitHub\nhead: {}\nbase: {}\n{}ticket: {}\nfindings file: {}\nyou answer to: {}\n",
-        picture.head,
+        picture.head_str(),
         picture.base,
         Standing(&picture).lines(),
         if ticket.is_empty() { "none" } else { ticket },
@@ -329,13 +329,13 @@ impl<'a> PrivateReview<'a> {
             let base = staged
                 .as_ref()
                 .filter(|staged| staged.folder == place)
-                .map(|staged| staged.head.as_str());
+                .map(|staged| staged.head.as_ref().map_or("", prw_core::CommitSha::as_str));
             let (change, cut) = self.change_in(&place, base);
             whole &= !cut;
             let _ = writeln!(said, "staged work in {place}:\n{change}");
         }
         match self.git {
-            Some(git) => TreeRead::begin(ctx, git, key, &picture.head, whole)?,
+            Some(git) => TreeRead::begin(ctx, git, key, picture.head_str(), whole)?,
             None => TreeRead::forget(ctx, key)?,
         }
         Ok(said)
@@ -361,7 +361,7 @@ impl<'a> PrivateReview<'a> {
             .map_err(|why| refused(format!("{} cannot be read: {why}", file.display())))?;
         let written: Written = serde_json::from_str(&text)
             .map_err(|why| refused(format!("{} does not read: {why}", file.display())))?;
-        let head = ctx.picture(key)?.head;
+        let head = ctx.picture(key)?.head_str().to_string();
         if written.head != head {
             return Err(refused(format!(
                 "{key} is at {head} now, the file read {}: review the new head",
@@ -470,10 +470,9 @@ impl<'a> PrivateReview<'a> {
     }
 
     pub fn since<'p>(picture: &'p Picture, decided_at: Option<&'p str>) -> &'p str {
-        if picture.private_head.is_empty() {
-            decided_at.unwrap_or_default()
-        } else {
-            &picture.private_head
+        match &picture.private_head {
+            Some(head) => head.as_str(),
+            None => decided_at.unwrap_or_default(),
         }
     }
 
@@ -490,7 +489,7 @@ impl<'a> PrivateReview<'a> {
         decided: bool,
         found: bool,
     ) -> Vec<String> {
-        let (base, head) = (picture.base.as_str(), picture.head.as_str());
+        let (base, head) = (picture.base.as_str(), picture.head_str());
         let number = pr.number();
         if !Self::rechecks(since, head, decided) {
             let line = if !since.is_empty() {

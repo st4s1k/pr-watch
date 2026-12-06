@@ -128,9 +128,9 @@ impl World {
         if let Some(who) = &self.in_folder {
             facts.push(format!("{who} is in its folder"));
         }
+        let head = short(picture.head_str());
         if let Some(from) = &self.stopped_from {
-            let head = short(&picture.head);
-            facts.push(if from == &picture.head {
+            facts.push(if from == picture.head_str() {
                 format!("a rebase is stopped there at GitHub's head {head}")
             } else {
                 format!(
@@ -143,11 +143,14 @@ impl World {
             let s = if self.unsaved == 1 { "" } else { "s" };
             facts.push(format!("{} unsaved file{s}", self.unsaved));
         }
-        if let Some(at) = self.folder_head.as_ref().filter(|at| **at != picture.head) {
+        if let Some(at) = self
+            .folder_head
+            .as_ref()
+            .filter(|at| at.as_str() != picture.head_str())
+        {
             facts.push(format!(
-                "its folder is at {}, GitHub's head is {}",
+                "its folder is at {}, GitHub's head is {head}",
                 short(at),
-                short(&picture.head)
             ));
         }
         let word = |state: Pr| table.state(state.id()).map_or(state.id(), |def| def.word);

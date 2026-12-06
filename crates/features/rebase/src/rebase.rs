@@ -92,7 +92,7 @@ impl Rebase<'_> {
             .clone();
         let since = match (&under, built_on) {
             (Some(one), _) => {
-                Under::shared(git, self.folder, &self.picture.head, one.head.as_str())
+                Under::shared(git, self.folder, self.picture.head_str(), one.head.as_str())
             }
             (None, Some(base)) => keep::Keep::on(ctx.conn)
                 .note_get(FROM, base)
@@ -188,7 +188,7 @@ impl Rebase<'_> {
         };
         if pushed == Leased::Pushed {
             if let Ok(head) = git.head(folder) {
-                Picture::moved(ctx, key, head.as_str(), true)?;
+                Picture::moved(ctx, key, &head, true)?;
                 if Local::follow(git, repo, &picture.branch, &from.head, &head) {
                     log::action(&format!(
                         "{key}: your local branch {} moved to the pushed head",

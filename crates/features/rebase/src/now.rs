@@ -174,7 +174,7 @@ impl Pressed<'_> {
         let leftovers = || {
             let pr: PrKey = key.parse().ok()?;
             let tree = self.rebases.worktree(&pr);
-            tree.blocks(ctx, &picture.head).then(|| {
+            tree.blocks(ctx, picture.head_str()).then(|| {
                 format!(
                     "{}: {}",
                     checkouts::leftovers_block("rebase"),
@@ -255,12 +255,12 @@ impl Pressed<'_> {
             .resolve(&clone, &base)
             .ok_or_else(|| Error::Git(format!("no {base} in the checkout")))?;
         let behind = git
-            .count(&clone, &picture.head, &base)
+            .count(&clone, picture.head_str(), &base)
             .map_err(|why| Error::Git(git::said(why)))?;
         let (name, number) = PrKey::parts_of(key);
         Ok(json!({
             "key": key, "repo": name, "number": number,
-            "branch": picture.branch, "head": Rebase::short(&picture.head), "base": picture.base,
+            "branch": picture.branch, "head": Rebase::short(picture.head_str()), "base": picture.base,
             "main": Rebase::short(main.as_str()), "behind": behind,
             "approvals": Self::approvals(&picture), "follow": Self::follow(ctx, &picture),
         }))

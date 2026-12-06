@@ -82,7 +82,7 @@ impl<'a> Hung<'a> {
     pub(crate) fn ended_head(ctx: &Ctx, key: &str) -> Result<String, Failure> {
         Ok(match ReviewPass::of(key).head_read(ctx)? {
             Some(head) => head,
-            None => ctx.picture(key)?.head,
+            None => ctx.picture(key)?.head_str().to_string(),
         })
     }
 

@@ -94,10 +94,11 @@ impl Carry<'_> {
         let settings = Settings::of(state_dir);
         let heads: Vec<(String, String, String)> = Pictures::found(round.found)
             .iter()
-            .filter(|one| {
-                one.mine && !one.flags.draft && !one.merged && !one.closed && !one.head.is_empty()
+            .filter_map(|one| {
+                let head = one.head.as_ref()?;
+                (one.mine && !one.flags.draft && !one.merged && !one.closed)
+                    .then(|| (one.key.clone(), head.to_string(), one.base.clone()))
             })
-            .map(|one| (one.key.clone(), one.head.clone(), one.base.clone()))
             .collect();
         let ctx = &mut Ctx::of(round);
         for (key, head, base) in heads {

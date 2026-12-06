@@ -145,7 +145,7 @@ impl<'a> Stage<'a> {
         let local = self.git.head(&folder).map_err(|why| usage(said(why)))?;
         let staged = self.git.staged(&folder) || Reword(&key).kept(ctx)?.is_some();
         let origin = ctx.picture(&key)?;
-        let moved = !origin.head.is_empty() && origin.head != local.as_str();
+        let moved = origin.head.as_ref().is_some_and(|head| *head != local);
         let rebased = moved
             && Branch {
                 git: self.git,
@@ -167,11 +167,15 @@ impl<'a> Stage<'a> {
                 origin.branch
             )));
         }
-        let read = if moved { &origin.head } else { local.as_str() };
+        let read = if moved {
+            origin.head.clone()
+        } else {
+            Some(local.clone())
+        };
         let staged = keep::Staged {
             folder: folder.to_string_lossy().into_owned(),
-            head: local.to_string(),
-            read: read.to_string(),
+            head: Some(local.clone()),
+            read,
         };
         keep::Keep::on(ctx.conn).put_staged(&key, &staged, ctx.now)?;
         TreeRead::forget(ctx, &key)?;
@@ -242,7 +246,7 @@ impl Branch<'_> {
             picture,
             local,
         } = self;
-        let (base, origin) = (&picture.base, &picture.head);
+        let (base, origin) = (&picture.base, picture.head_str());
         let fetched = git.fetch(folder, &[base.clone(), picture.branch.clone()]);
         let ahead = format!("refs/remotes/origin/{base}");
         let merge_base = |one: &str, two: &str| git.merge_base(folder, one, two).ok();

@@ -62,7 +62,12 @@ pub(crate) const CONFLICT: Kind = Kind {
     marker: "<!-- pr-watch:conflict-suggestions -->",
     gone: |picture| !picture.main_diff.conflicts,
     out_of_date: |head| format!("Out of date: no conflict with main at `{head}`"),
-    due: |picture| picture.main_diff.conflicts.then(|| picture.head.clone()),
+    due: |picture| {
+        picture
+            .main_diff
+            .conflicts
+            .then(|| picture.head_str().to_string())
+    },
     words: |repo, number| {
         format!(
             "Suggest how to resolve the conflicts of PR {number} of {repo} with main: one short pass, then stop. No lock, no review, no approval: one comment on the PR. Each Bash call is one plain command with its values written in (no ;, &&, $(...)).\n\
@@ -91,7 +96,7 @@ pub(crate) const CHECKS: Kind = Kind {
             .map(|row| row.name.as_str())
             .collect();
         names.sort_unstable();
-        (!names.is_empty()).then(|| format!("{} {}", picture.head, names.join(",")))
+        (!names.is_empty()).then(|| format!("{} {}", picture.head_str(), names.join(",")))
     },
     words: |repo, number| {
         format!(

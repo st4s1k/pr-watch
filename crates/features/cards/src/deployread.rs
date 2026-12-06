@@ -32,7 +32,12 @@ impl DeployRead {
                 Some(Shown {
                     key: card.key.clone(),
                     repo: settings.repo(&name)?,
-                    merge: card.pic.merge_commit.clone(),
+                    merge: card
+                        .pic
+                        .merge_commit
+                        .as_ref()
+                        .map(|sha| sha.to_string())
+                        .unwrap_or_default(),
                 })
             })
             .collect();

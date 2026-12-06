@@ -29,9 +29,10 @@ fn asks_changes(picture: &Picture) -> bool {
 impl Changes<'_> {
     fn head(&self) -> Vec<Said> {
         let (old, new) = (self.old, self.new);
-        if old.head.chars().take(7).ne(new.head.chars().take(7)) {
+        let (old_head, new_head) = (old.head_str(), new.head_str());
+        if old_head.chars().take(7).ne(new_head.chars().take(7)) {
             vec![(
-                format!("pushed {}", new.head.chars().take(7).collect::<String>()),
+                format!("pushed {}", new_head.chars().take(7).collect::<String>()),
                 false,
             )]
         } else {

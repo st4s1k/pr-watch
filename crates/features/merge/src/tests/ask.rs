@@ -13,7 +13,7 @@ const NOW: i64 = 20_000 * 86_400;
 
 fn on_ticket(head: &str, ticket: &str) -> Picture {
     Picture {
-        head: head.into(),
+        head: head.parse().ok(),
         ticket: ticket.parse().ok(),
         ..Picture::default()
     }
@@ -23,7 +23,7 @@ fn review(by: &str, state: &str, head: &str) -> Review {
     Review {
         by: by.into(),
         state: state.into(),
-        head: head.into(),
+        head: head.parse().ok(),
         ..Review::default()
     }
 }
@@ -38,13 +38,13 @@ fn thread(by: &str, answered: bool) -> Thread {
 
 fn pushed(head: &str) -> Picture {
     Picture {
-        head: head.into(),
+        head: head.parse().ok(),
         reviews: vec![
-            review("ann", "APPROVED", "old"),
-            review("bob", "COMMENTED", "old"),
-            review("cat", "COMMENTED", "old"),
-            review("dan", "CHANGES_REQUESTED", "h1"),
-            review("me", "COMMENTED", "old"),
+            review("ann", "APPROVED", "0000111"),
+            review("bob", "COMMENTED", "0000111"),
+            review("cat", "COMMENTED", "0000111"),
+            review("dan", "CHANGES_REQUESTED", "aaaa001"),
+            review("me", "COMMENTED", "0000111"),
         ],
         threads: vec![thread("bob", false), thread("cat", true)],
         ..Picture::default()
@@ -85,10 +85,10 @@ fn a_new_pr_with_nobody_asked_asks_one_reviewer_once() {
     let mut world = World::new("ask-once");
     world.ticket_session("ORD-5");
     world.ticket_session("ORD-6");
-    world.pr("orders#167", Pr::InReview, on_ticket("h167", "ORD-5"));
+    world.pr("orders#167", Pr::InReview, on_ticket("a000167", "ORD-5"));
     let requested = Picture {
         requested: vec!["ann".into()],
-        ..on_ticket("h169", "ORD-6")
+        ..on_ticket("a000169", "ORD-6")
     };
     world.pr("orders#169", Pr::InReview, requested);
     let (mut writes, reads) = (MockPrWrites::new(), reviewed_merged_prs());
@@ -102,11 +102,11 @@ fn the_next_pr_asks_the_next_reviewer_in_turn() {
     let mut world = World::new("ask-in-turn");
     world.ticket_session("ORD-5");
     world.ticket_session("ORD-6");
-    world.pr("orders#167", Pr::InReview, on_ticket("h167", "ORD-5"));
+    world.pr("orders#167", Pr::InReview, on_ticket("a000167", "ORD-5"));
     let (mut writes, reads) = (MockPrWrites::new(), reviewed_merged_prs());
     asks(&mut writes, 167, "ann");
     run(&mut world, &writes, &reads);
-    world.pr("orders#168", Pr::InReview, on_ticket("h168", "ORD-6"));
+    world.pr("orders#168", Pr::InReview, on_ticket("a000168", "ORD-6"));
     asks(&mut writes, 168, "bob");
     run(&mut world, &writes, &reads);
 }
@@ -114,7 +114,7 @@ fn the_next_pr_asks_the_next_reviewer_in_turn() {
 #[test]
 fn after_a_push_a_teammate_whose_comments_are_answered_is_asked_once() {
     let mut world = World::new("ask-again");
-    world.pr("orders#167", Pr::InReview, pushed("h1"));
+    world.pr("orders#167", Pr::InReview, pushed("aaaa001"));
     let (mut writes, reads) = (MockPrWrites::new(), MockPrReads::new());
     for login in ["ann", "cat"] {
         asks(&mut writes, 167, login);
@@ -122,7 +122,7 @@ fn after_a_push_a_teammate_whose_comments_are_answered_is_asked_once() {
     run(&mut world, &writes, &reads);
     run(&mut world, &writes, &reads);
     writes.checkpoint();
-    world.picture("orders#167", pushed("h2"));
+    world.picture("orders#167", pushed("bbbb002"));
     for login in ["ann", "cat", "dan"] {
         asks(&mut writes, 167, login);
     }

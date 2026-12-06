@@ -12,16 +12,16 @@ use prw_core::statedir::StateDir;
 use prw_pr::picture::Picture;
 use prw_pr::pictures::Pictures;
 
-use crate::rebase::{By, Rebase};
+use crate::rebase::By;
 use crate::turn::Turn;
 use crate::unsaved::Worktree;
 use crate::Error;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct BaseFacts {
-    tip: String,
+    tip: prw_core::CommitSha,
     behind_by: u32,
-    forked: String,
+    forked: prw_core::CommitSha,
 }
 
 pub struct Trial<'a> {
@@ -60,10 +60,10 @@ impl Trial<'_> {
             Ok(Some((behind, conflicts, base_facts))) => {
                 picture.main_diff.behind_main = behind;
                 picture.main_diff.conflicts = conflicts;
-                if let Some(facts) = base_facts.filter(|_| picture.tip.is_empty()) {
-                    picture.tip = facts.tip;
+                if let Some(facts) = base_facts.filter(|_| picture.tip.is_none()) {
+                    picture.tip = Some(facts.tip);
                     picture.behind_by = facts.behind_by;
-                    picture.forked = facts.forked;
+                    picture.forked = Some(facts.forked);
                 }
             }
             Ok(None) => {}
@@ -76,7 +76,7 @@ impl Trial<'_> {
             branches: self.branches,
         };
         let turn = Turn::take(self.state_dir, By::Check).ok().flatten();
-        if turn.is_some() && tree.stopped_at(&picture.head) {
+        if turn.is_some() && tree.stopped_at(picture.head_str()) {
             picture.main_diff.conflicts = true;
         }
     }
@@ -92,17 +92,16 @@ impl Trial<'_> {
             return Ok(None);
         }
         let base = format!("refs/remotes/origin/{}", picture.base);
-        if !picture
-            .head
-            .parse()
-            .is_ok_and(|sha| self.git.has_commit(&clone, &sha))
-        {
+        let Some(head) = &picture.head else {
+            return Err(Error::NotFetched);
+        };
+        if !self.git.has_commit(&clone, head) {
             return Err(Error::NotFetched);
         }
-        let behind = !self.git.is_ancestor(&clone, &base, &picture.head);
-        let merges = self.git.merges(&clone, &base, &picture.head)?;
+        let behind = !self.git.is_ancestor(&clone, &base, head.as_str());
+        let merges = self.git.merges(&clone, &base, head.as_str())?;
         let facts = if behind {
-            self.base_facts(&clone, &base, &picture.head)
+            self.base_facts(&clone, &base, head.as_str())
         } else {
             None
         };
@@ -110,14 +109,13 @@ impl Trial<'_> {
     }
 
     fn base_facts(&self, clone: &Path, base: &str, head: &str) -> Option<BaseFacts> {
-        let short = |sha: &str| Rebase::short(sha).to_string();
         let tip = self.git.resolve(clone, base)?;
         let lacks = self.git.count(clone, head, base).ok()?;
         let forked = self.git.merge_base(clone, base, head).ok()?;
         Some(BaseFacts {
-            tip: short(tip.as_str()),
+            tip: tip.short(),
             behind_by: lacks,
-            forked: short(forked.as_str()),
+            forked: forked.short(),
         })
     }
 }

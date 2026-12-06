@@ -33,7 +33,7 @@ impl<'a> Replaced<'a> {
         let fresh = at
             .parse::<i64>()
             .is_ok_and(|pushed| ctx.now - pushed < WAIT);
-        if picture.head == old && fresh {
+        if picture.head_str() == old && fresh {
             log::action(&format!(
                 "{key}: its picture was read before PR Watch's push: it waits for the next"
             ));

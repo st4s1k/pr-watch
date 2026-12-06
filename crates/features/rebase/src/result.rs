@@ -75,7 +75,12 @@ impl Last {
         picture: &Picture,
         skip: &Skip,
     ) -> Result<(), Failure> {
-        let mut last = Self::started(ctx, &picture.key, &picture.head, &picture.tip);
+        let mut last = Self::started(
+            ctx,
+            &picture.key,
+            picture.head_str(),
+            picture.tip.as_ref().map_or("", prw_core::CommitSha::as_str),
+        );
         last.state = "skipped".into();
         last.why = skip.why.into();
         last.text = format!("not rebased: {}", skip.text);
@@ -99,9 +104,10 @@ impl Last {
             return true;
         };
         !(last.state == "skipped"
-            && !picture.tip.is_empty()
-            && last.head == picture.head
-            && last.main == picture.tip)
+            && picture
+                .tip
+                .as_ref()
+                .is_some_and(|tip| last.head == picture.head_str() && last.main == tip.as_str()))
     }
 
     fn tell_ticket(
@@ -148,7 +154,7 @@ impl Rebased<'_> {
         state_dir: &StateDir,
         sessions: &dyn Sessions,
     ) -> Result<(), Failure> {
-        let (key, head) = (self.picture.key.as_str(), self.picture.head.as_str());
+        let (key, head) = (self.picture.key.as_str(), self.picture.head_str());
         let mut last = Last::started(ctx, key, head, self.onto);
         last.state = "rebased".into();
         last.text = self.text;

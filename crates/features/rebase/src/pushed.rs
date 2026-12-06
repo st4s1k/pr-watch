@@ -48,7 +48,7 @@ impl Pushed<'_> {
         let (onto, now) = (sha(self.base.1), sha("HEAD"));
         let old_base = self.since.map_or_else(
             || {
-                git.merge_base(folder, &picture.head, &onto)
+                git.merge_base(folder, picture.head_str(), &onto)
                     .map(|sha| sha.to_string())
                     .unwrap_or_default()
             },
@@ -61,7 +61,7 @@ impl Pushed<'_> {
             base: self.base.0,
             old: Span {
                 base: &old_base,
-                head: &picture.head,
+                head: picture.head_str(),
             },
             new: Span {
                 base: &onto,
@@ -70,10 +70,10 @@ impl Pushed<'_> {
         };
         let compared = carry.compared();
         if compared.same == Some(true) {
-            Self::same_as_before(ctx, key, &picture.head, &now)?;
+            Self::same_as_before(ctx, key, picture.head_str(), &now)?;
             carry.review(ctx, &compared)?;
         }
-        let words = self.why.words(self.base.0, &onto, &picture.head, &now);
+        let words = self.why.words(self.base.0, &onto, picture.head_str(), &now);
         let patches = self.why.patches(&compared);
         let rebased = Rebased {
             picture,

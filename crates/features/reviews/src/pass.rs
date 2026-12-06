@@ -137,22 +137,23 @@ impl<'a> ReviewPass<'a> {
         keep::Keep::on(ctx.conn).note_put(PASS_SESSION, key, id)?;
         let picture = ctx.picture(key)?;
         let head = picture.head;
-        keep::Keep::on(ctx.conn).note_put(READ, key, &head)?;
+        let head_str = head.as_ref().map_or("", prw_core::CommitSha::as_str);
+        keep::Keep::on(ctx.conn).note_put(READ, key, head_str)?;
         let before = keep::Keep::on(ctx.conn)
             .note_get(PASS_MARK, key)?
             .and_then(|mark| serde_json::from_str::<Mark>(&mark).ok())
             .unwrap_or_default();
-        for one in Wrongs::resolved_unchanged(&before, &head, &picture.resolved) {
+        for one in Wrongs::resolved_unchanged(&before, head_str, &picture.resolved) {
             crate::wrongs::Wrong {
                 pr: key,
-                head: &head,
+                head: head_str,
                 finding: &one.text,
                 how: "resolved by the author",
             }
             .add(ctx.conn, ctx.now);
         }
         let mark = Mark {
-            head: head.clone(),
+            head,
             at: clock::stamp(ctx.now),
             resolved: picture
                 .resolved

@@ -6,7 +6,7 @@ use super::Node;
 use crate::answer::Pull;
 use crate::picture::Picture;
 
-type Read = (Picture, Option<(String, String)>);
+type Read = (Picture, Option<(prw_core::GitLogin, String)>);
 
 fn node() -> Value {
     serde_json::from_str(include_str!("node.json")).expect("the node")
@@ -50,7 +50,7 @@ fn the_whole_node_gives_its_picture() {
     assert_eq!(picture.resolved_threads.len(), 1);
     assert_eq!(picture.checks.failing, 1);
     assert_eq!(picture.stale_main.expect("stale").state, "pending");
-    assert_eq!(who, Some(("me".into(), "Mel Example".into())));
+    assert_eq!(who, Some(("me".parse().unwrap(), "Mel Example".into())));
 }
 
 #[test]

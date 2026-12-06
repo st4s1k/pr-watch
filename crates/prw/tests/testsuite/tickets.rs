@@ -2696,20 +2696,20 @@ mod tickets_jira {
                 done => ("completed", json!(done)),
             };
             json!([{"name": "build", "status": status, "conclusion": conclusion,
-                "url": "https://ci.test/run/9", "sha": "m167abc1234", "started": null,
+                "url": "https://ci.test/run/9", "sha": "a167abc1234", "started": null,
                 "completed": "2026-11-12T10:40:00Z"}])
         };
         let merged = node(
             167,
             "me",
             "PRJ-2 Add the thing",
-            &json!({"merged": true, "closed": true, "mergeCommit": {"oid": "m167abc1234"},
+            &json!({"merged": true, "closed": true, "mergeCommit": {"oid": "a167abc1234"},
                 "mergedAt": "2026-11-12T10:33:00Z"}),
         );
         open_prs_with(
             s,
             &[(167, merged)],
-            vec![commit_checks("m167abc1234", &runs)],
+            vec![commit_checks("a167abc1234", &runs)],
         );
     }
 
@@ -2724,7 +2724,7 @@ mod tickets_jira {
             let said = &row(&shown, "PRJ-2")["jira"];
             assert!(said["ask"].is_null(), "{how}: {shown:#}");
             assert_eq!(
-                said["text"], "Waits for main's run of m167abc · its build job running",
+                said["text"], "Waits for main's run of a167abc · its build job running",
                 "{how}: {shown:#}"
             );
             assert_eq!(said["href"], "https://ci.test/run/9", "{how}: {shown:#}");
@@ -2954,7 +2954,7 @@ mod tickets_jira {
         let said = &row(&shown, "PRJ-2")["jira"];
         assert!(said["ask"].is_null(), "{shown:#}");
         assert_eq!(
-            said["text"], "Waits for main's run of m167abc · its build job running",
+            said["text"], "Waits for main's run of a167abc · its build job running",
             "{shown:#}"
         );
         assert_eq!(said["href"], "https://ci.test/run/9", "{shown:#}");
@@ -2974,7 +2974,7 @@ mod tickets_jira {
         let said = &row(&shown, "PRJ-2")["jira"];
         assert_eq!(
             said["text"],
-            "Waits for main's run of m167abc · its build job running"
+            "Waits for main's run of a167abc · its build job running"
         );
         assert_eq!(said["href"], "https://ci.test/run/9");
         merged_with_run(&s, "success");
@@ -2993,7 +2993,7 @@ mod tickets_jira {
             let shown = tab(&s);
             let said = &row(&shown, "PRJ-2")["jira"];
             assert!(said["ask"].is_null(), "{how}: {shown:#}");
-            assert_eq!(said["text"], "Main's run build is red on m167abc.", "{how}");
+            assert_eq!(said["text"], "Main's run build is red on a167abc.", "{how}");
             assert_eq!(said["href"], "https://ci.test/run/9", "{how}");
             assert!(jira.writes().is_empty(), "{how}: nothing sent");
         }
@@ -3008,7 +3008,7 @@ mod tickets_jira {
         let shown = tab(&s);
         let said = &row(&shown, "PRJ-2")["jira"];
         assert_eq!(
-            said["text"], "Waits for main's run of m167abc · its build job running",
+            said["text"], "Waits for main's run of a167abc · its build job running",
             "{shown:#}"
         );
         assert_eq!(said["href"], "https://ci.test/run/9", "{shown:#}");
@@ -3399,7 +3399,7 @@ mod tickets_jira {
         check(&s);
         assert_eq!(
             row(&tab(&s), "PRJ-2")["jira"]["text"],
-            "Main's run build is red on m167abc."
+            "Main's run build is red on a167abc."
         );
         check(&s);
         let shown = tab(&s);
@@ -3416,7 +3416,7 @@ mod tickets_jira {
             167,
             "me",
             "PRJ-2 Add the thing",
-            &json!({"merged": true, "closed": true, "mergeCommit": {"oid": "m167abc1234"},
+            &json!({"merged": true, "closed": true, "mergeCommit": {"oid": "a167abc1234"},
                 "mergedAt": "2026-11-12T10:33:00Z"}),
         );
         open_prs_with(&s, &[(167, node)], vec![]);

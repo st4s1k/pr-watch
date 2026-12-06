@@ -51,10 +51,11 @@ impl Mark {
         if !picture.mine {
             return false;
         }
-        let name = keep::Keep::on(conn)
-            .name_of(&picture.author)
+        let name = picture
+            .author
+            .parse()
             .ok()
-            .flatten()
+            .and_then(|login| keep::Keep::on(conn).name_of(&login).ok().flatten())
             .unwrap_or_default();
         let first = name.split_whitespace().next().unwrap_or_default();
         [picture.author.as_str(), name.as_str(), first]

@@ -55,7 +55,7 @@ fn the_qa_note_names_a_person_with_a_mention_and_a_wrong_name_edits_nothing() {
     let mut board = board();
     board.expect_find_people().returning(|_| {
         Ok(vec![Person {
-            account_id: "a-1".into(),
+            account_id: "a-1".parse().ok(),
             display_name: "AnnLee".into(),
             active: true,
             ..Person::default()

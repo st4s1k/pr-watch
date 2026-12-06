@@ -250,7 +250,7 @@ fn put_reports_open_rebase_dirty_without_carry_missing_base_and_pop_clash() {
     clash
         .expect_reset_hard_to()
         .times(1)
-        .with(eq(folder.clone()), eq("orig999"))
+        .with(eq(folder.clone()), eq("0000999"))
         .returning(|_, _| Ok(()));
     clash
         .expect_add_intent()

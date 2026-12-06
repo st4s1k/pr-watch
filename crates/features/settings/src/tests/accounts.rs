@@ -39,7 +39,7 @@ fn github_lists_one_row_per_repo_host() {
 
     let mut account = MockAccount::new();
     account.expect_login().returning(|host| match host {
-        "ghe.acme.test" => Ok("work-octo".into()),
+        "ghe.acme.test" => Ok("work-octo".parse().unwrap()),
         "github.com" => Err(Unread {
             why: "not logged in".into(),
             reach: Reach::Answered,
@@ -124,7 +124,9 @@ fn accounts_caches_claude_account_label_across_polls() {
     let state_dir = StateDir::new(&dir);
     fs::write(state_dir.config(), "{}").unwrap();
     let mut account = MockAccount::new();
-    account.expect_login().returning(|_| Ok("octo".into()));
+    account
+        .expect_login()
+        .returning(|_| Ok("octo".parse().unwrap()));
     let mut board = MockTicketBoard::new();
     board.expect_login_info().returning(Default::default);
     board.expect_signed_in().returning(|| false);

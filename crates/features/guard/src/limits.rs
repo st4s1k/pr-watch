@@ -182,7 +182,7 @@ impl Limits {
         let resolved = resolve(&expand(path), cwd);
         self.cli
             .provider()
-            .owns_path(OwnPath::ToolOutput, &resolved, cwd, session)
+            .owns_path(OwnPath::ToolOutput, &resolved, cwd, session.cloned())
     }
 
     pub fn is_own_scratchpad(
@@ -194,7 +194,7 @@ impl Limits {
         let resolved = resolve(&expand(path), cwd);
         self.cli
             .provider()
-            .owns_path(OwnPath::Scratchpad, &resolved, cwd, session)
+            .owns_path(OwnPath::Scratchpad, &resolved, cwd, session.cloned())
     }
 
     pub fn scratchpad_folder(
@@ -202,7 +202,7 @@ impl Limits {
         cwd: &Path,
         session: Option<&prw_core::ConversationId>,
     ) -> Option<PathBuf> {
-        self.cli.provider().scratchpad_folder(cwd, session)
+        self.cli.provider().scratchpad_folder(cwd, session.cloned())
     }
 }
 

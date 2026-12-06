@@ -172,8 +172,13 @@ impl Card {
                 .and_then(|kept| serde_json::from_str::<Mark>(&kept).ok())
                 .filter(|mark| mark.head == pic.head)
                 .unwrap_or_default();
-            let author_name = keep::Keep::on(conn)
-                .name_of(&pic.author)?
+            let author_name = pic
+                .author
+                .parse::<prw_core::GitLogin>()
+                .ok()
+                .map(|login| keep::Keep::on(conn).name_of(&login))
+                .transpose()?
+                .flatten()
                 .unwrap_or_else(|| pic.author.clone());
             let state = Pr::parse(&kept.state).ok_or_else(|| {
                 refused(format!(

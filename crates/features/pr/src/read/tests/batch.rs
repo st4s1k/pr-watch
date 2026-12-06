@@ -115,7 +115,7 @@ mod read {
             repo: "acme/orders".parse().unwrap(),
             name: "orders".parse().unwrap(),
             host: String::new(),
-            me: me.into(),
+            me: (!me.is_empty()).then(|| me.parse().unwrap()),
             folder: String::new(),
         }
     }
@@ -282,7 +282,7 @@ mod big {
             repo: "acme/big".parse().unwrap(),
             name: "big".parse().unwrap(),
             host: String::new(),
-            me: "me".into(),
+            me: "me".parse().ok(),
             folder: String::new(),
         };
         let limit = Duration::from_mins(4);

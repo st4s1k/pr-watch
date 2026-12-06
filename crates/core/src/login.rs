@@ -1,9 +1,10 @@
 use crate::account::Account;
+use crate::gitlogin::GitLogin;
 use crate::settings::Repo;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Wrong {
-    Other(String),
+    Other(GitLogin),
     Unknown(String),
 }
 
@@ -12,9 +13,11 @@ impl Wrong {
         let login = account
             .login(repo.host_or_default())
             .map_err(|unread| Wrong::Unknown(unread.why))?;
-        if login.is_empty() {
-            Err(Wrong::Unknown("gh is not logged in".into()))
-        } else if repo.me.is_empty() || login.eq_ignore_ascii_case(&repo.me) {
+        if repo
+            .me
+            .as_ref()
+            .is_none_or(|me| login.eq_ignore_ascii_case(me))
+        {
             Ok(())
         } else {
             Err(Wrong::Other(login))
@@ -25,7 +28,8 @@ impl Wrong {
         match self {
             Wrong::Other(login) => format!(
                 "{}: gh is logged in as {login}, not as {}: nothing is written there",
-                repo.name, repo.me
+                repo.name,
+                repo.me.as_ref().map_or("", GitLogin::as_str)
             ),
             Wrong::Unknown(why) => format!("{}: gh did not say who it posts as: {why}", repo.name),
         }

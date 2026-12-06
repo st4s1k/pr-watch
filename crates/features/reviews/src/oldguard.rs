@@ -193,7 +193,10 @@ impl<'a> OldGuard<'a> {
 
     fn tidy(&self, repo: &Repo, number: prw_core::PrNumber) -> Result<bool, Error> {
         let at = format!("{} PR {number}", repo.name);
-        let (released, waits) = Self::holds(&self.reads.reviews(repo, number)?, &repo.me);
+        let (released, waits) = Self::holds(
+            &self.reads.reviews(repo, number)?,
+            repo.me.as_ref().map_or("", prw_core::GitLogin::as_str),
+        );
         if !released.is_empty() {
             for id in &released {
                 self.writes
@@ -207,7 +210,10 @@ impl<'a> OldGuard<'a> {
             ));
         }
         let found = self.reads.nodes(repo, number)?;
-        let folds = Self::stale(&found, &repo.me);
+        let folds = Self::stale(
+            &found,
+            repo.me.as_ref().map_or("", prw_core::GitLogin::as_str),
+        );
         for (id, _) in &folds {
             self.writes.minimize(repo, id).landed()?;
         }

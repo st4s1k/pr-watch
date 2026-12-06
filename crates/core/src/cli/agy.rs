@@ -274,7 +274,7 @@ impl Provider for Agy {
         }
     }
 
-    fn deliver_message(&self, conversation_id: Option<&ConversationId>, text: &str) -> bool {
+    fn deliver_message(&self, conversation_id: Option<ConversationId>, text: &str) -> bool {
         let has_ls = std::env::var_os("ANTIGRAVITY_LS_ADDRESS").is_some_and(|val| !val.is_empty());
         if let Some(conv) = conversation_id.filter(|_| has_ls) {
             if let Some(bin) = programs::find("agentapi") {
@@ -418,20 +418,16 @@ impl Provider for Agy {
         _kind: OwnPath,
         resolved: &Path,
         _cwd: &Path,
-        session: Option<&ConversationId>,
+        session: Option<ConversationId>,
     ) -> bool {
-        let Some(root) = Self::brain_root(session) else {
+        let Some(root) = Self::brain_root(session.as_ref()) else {
             return false;
         };
         OwnPath::in_roots(resolved, &[root])
     }
 
-    fn scratchpad_folder(
-        &self,
-        _cwd: &Path,
-        session: Option<&ConversationId>,
-    ) -> Option<PathBuf> {
-        Self::brain_root(session)
+    fn scratchpad_folder(&self, _cwd: &Path, session: Option<ConversationId>) -> Option<PathBuf> {
+        Self::brain_root(session.as_ref())
     }
 
     fn conversation_log(&self, _folder: &Path, id: &ConversationId) -> Option<PathBuf> {

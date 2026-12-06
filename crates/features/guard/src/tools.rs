@@ -113,8 +113,7 @@ impl<'a> ToolCall<'a> {
 
     fn read(&self, path: &str) -> Result<(), Error> {
         let (limits, cwd) = (self.limits, &self.cwd);
-        if limits.may_read(path, cwd)
-            || limits.is_own_tool_output(path, cwd, self.session.as_ref())
+        if limits.may_read(path, cwd) || limits.is_own_tool_output(path, cwd, self.session.as_ref())
         {
             Ok(())
         } else {

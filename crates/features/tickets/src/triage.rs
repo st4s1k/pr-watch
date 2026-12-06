@@ -248,7 +248,7 @@ impl Triage {
         data: &Value,
         now: i64,
     ) -> (Vec<String>, Option<String>) {
-        let me = data["meId"].as_str().unwrap_or("");
+        let me: Option<prw_core::AccountId> = data["meId"].as_str().and_then(|id| id.parse().ok());
         let mut all = Self::kept(conn);
         let todo: Vec<TicketKey> = Self::untouched(conn, &read::all(data))
             .iter()
@@ -258,19 +258,21 @@ impl Triage {
             .filter_map(|one| one.parse().ok())
             .collect();
         let (mut lines, mut failure) = (Vec::new(), None);
-        for one in todo.iter().filter(|_| !me.is_empty()) {
-            let done = board
-                .read_ticket(one, TicketScope::Assignee)
-                .and_then(|issue| {
-                    if issue.assignee.is_none() {
-                        board.assign_ticket(one, me)?;
-                        lines.push(format!("{one}: assigned to you"));
-                    }
-                    Ok(())
-                });
-            match done {
-                Ok(()) => all[one.as_str()]["assigned"] = json!(clock::stamp(now)),
-                Err(fail) => failure = failure.or(Some(format!("{one}: {fail}"))),
+        if let Some(me) = me.as_ref() {
+            for one in &todo {
+                let done = board
+                    .read_ticket(one, TicketScope::Assignee)
+                    .and_then(|issue| {
+                        if issue.assignee.is_none() {
+                            board.assign_ticket(one, me)?;
+                            lines.push(format!("{one}: assigned to you"));
+                        }
+                        Ok(())
+                    });
+                match done {
+                    Ok(()) => all[one.as_str()]["assigned"] = json!(clock::stamp(now)),
+                    Err(fail) => failure = failure.or(Some(format!("{one}: {fail}"))),
+                }
             }
         }
         Self::put(conn, &all);

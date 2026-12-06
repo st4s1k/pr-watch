@@ -35,7 +35,7 @@ impl Home {
             repo: "acme/orders".parse().unwrap(),
             name: "orders".parse().unwrap(),
             host: String::new(),
-            me: "me".into(),
+            me: "me".parse().ok(),
             folder: String::new(),
         }
     }

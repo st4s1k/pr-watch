@@ -407,9 +407,9 @@ impl<'a> Launcher<'a> {
         record.state = "starting".into();
         record.pass = job.pass;
         record.cli = pick.cli;
-        record.cli_why = pick.why.clone();
-        record.cli_model = pick.model.clone();
-        record.cli_effort = pick.effort.clone();
+        record.cli_why.clone_from(&pick.why);
+        record.cli_model.clone_from(&pick.model);
+        record.cli_effort.clone_from(&pick.effort);
         record.folder = job
             .folder
             .as_ref()

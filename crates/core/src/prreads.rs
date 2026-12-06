@@ -4,14 +4,15 @@ use serde_json::Value;
 
 use crate::commitsha::CommitSha;
 use crate::gh::Failed;
-use crate::github::{Facts, MergedReview, PrState, Standing, Thread};
+use crate::github::{CommitAuthor, Facts, MergedReview, PrState, Standing, Thread};
+use crate::gitlogin::GitLogin;
 use crate::prkey::PrNumber;
 use crate::settings::Repo;
 use crate::GithubError;
 
 #[cfg_attr(any(test, feature = "mocks"), mockall::automock)]
 pub trait PrReads: Send + Sync {
-    fn commits(&self, repo: &Repo, number: PrNumber) -> Result<Vec<(String, String)>, GithubError>;
+    fn commits(&self, repo: &Repo, number: PrNumber) -> Result<Vec<CommitAuthor>, GithubError>;
     fn facts(&self, repo: &Repo, number: PrNumber) -> Result<Facts, GithubError>;
     fn standing(&self, repo: &Repo, number: PrNumber, id: &str) -> Result<Standing, GithubError>;
     fn review_off(&self, repo: &Repo, number: PrNumber, id: &str) -> bool;
@@ -31,8 +32,8 @@ pub trait PrReads: Send + Sync {
     fn conversation(&self, repo: &Repo, number: PrNumber) -> Result<Vec<Value>, GithubError>;
     fn line_comments(&self, repo: &Repo, number: PrNumber) -> Result<Vec<Value>, GithubError>;
     fn files(&self, repo: &Repo, number: PrNumber) -> Result<Vec<String>, GithubError>;
-    fn thread_starter(&self, repo: &Repo, thread: &str) -> Result<Option<String>, GithubError>;
-    fn comment_author(&self, repo: &Repo, id: &str) -> Result<Option<String>, GithubError>;
+    fn thread_starter(&self, repo: &Repo, thread: &str) -> Result<Option<GitLogin>, GithubError>;
+    fn comment_author(&self, repo: &Repo, id: &str) -> Result<Option<GitLogin>, GithubError>;
     fn review_thread(&self, repo: &Repo, thread: &str) -> Result<Value, GithubError>;
     fn pr_fields(&self, repo: &Repo, number: PrNumber, fields: &str) -> Result<Value, GithubError>;
     fn job_log(&self, repo: &Repo, id: &str) -> Result<String, GithubError>;

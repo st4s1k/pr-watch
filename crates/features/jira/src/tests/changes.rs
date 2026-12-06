@@ -14,7 +14,7 @@ fn board(updated: &'static str) -> MockTicketBoard {
     let mut board = MockTicketBoard::new();
     board.expect_me().returning(|| {
         Ok(Person {
-            account_id: "me".into(),
+            account_id: "me".parse().ok(),
             ..Person::default()
         })
     });
@@ -48,7 +48,7 @@ fn board(updated: &'static str) -> MockTicketBoard {
         Ok(vec![HistoryEntry {
             at: "2026-10-29T09:00:00.000+0000".into(),
             author: Person {
-                account_id: "me".into(),
+                account_id: "me".parse().ok(),
                 ..Person::default()
             },
             items: vec![HistoryChange {

@@ -56,7 +56,7 @@ impl<'a> Mentions<'a> {
                 out.push(Self::worded(part, &text[done..at]));
             }
             out.push(json!({"type": "mention",
-                "attrs": {"id": person.account_id, "text": format!("@{name}")}}));
+                "attrs": {"id": person.account_id.as_ref().map_or("", prw_core::AccountId::as_str), "text": format!("@{name}")}}));
             done = at + 1 + name.len();
         }
         if done < text.len() {

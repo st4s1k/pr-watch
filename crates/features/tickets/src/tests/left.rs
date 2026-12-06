@@ -28,7 +28,7 @@ fn board_returning(ticket: Ticket) -> MockTicketBoard {
     let mut board = MockTicketBoard::new();
     board.expect_me().returning(|| {
         Ok(Person {
-            account_id: "me".into(),
+            account_id: "me".parse().ok(),
             ..Person::default()
         })
     });
@@ -56,7 +56,7 @@ fn no_jira_or_yours_in_active_sprint_gives_no_stop() {
 
     let board = board_returning(Ticket {
         assignee: Some(Person {
-            account_id: "me".into(),
+            account_id: "me".parse().ok(),
             ..Person::default()
         }),
         status: TicketStatus {
@@ -91,7 +91,7 @@ fn reassigned_done_or_out_of_sprint_stops_with_why() {
 
     let reassigned = board_returning(Ticket {
         assignee: Some(Person {
-            account_id: "other".into(),
+            account_id: "other".parse().ok(),
             ..Person::default()
         }),
         status: TicketStatus {
@@ -110,7 +110,7 @@ fn reassigned_done_or_out_of_sprint_stops_with_why() {
 
     let done = board_returning(Ticket {
         assignee: Some(Person {
-            account_id: "me".into(),
+            account_id: "me".parse().ok(),
             ..Person::default()
         }),
         status: TicketStatus {
@@ -129,7 +129,7 @@ fn reassigned_done_or_out_of_sprint_stops_with_why() {
 
     let out = board_returning(Ticket {
         assignee: Some(Person {
-            account_id: "me".into(),
+            account_id: "me".parse().ok(),
             ..Person::default()
         }),
         status: TicketStatus {

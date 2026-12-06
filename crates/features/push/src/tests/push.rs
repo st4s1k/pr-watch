@@ -366,8 +366,9 @@ fn a_push_retried_after_a_crash_keeps_its_replies_and_makes_them_due() {
         .times(1)
         .returning(|_, _, _| Err(Failed::Said("! [rejected] stale info".into())));
     git.expect_remote_head()
-        .returning(|_, _| Ok(Some("pushed".into())));
-    git.expect_head().returning(|_| Ok("pushed".into()));
+        .returning(|_, _| Ok("bbbb222".parse().ok()));
+    git.expect_head()
+        .returning(|_| Ok("bbbb222".parse().unwrap()));
     no_local_branch(&mut git);
     let reads = quiet_thread();
     let mut writes = MockPrWrites::new();

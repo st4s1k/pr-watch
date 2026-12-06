@@ -185,10 +185,10 @@ impl Create<'_> {
             .board
             .read_ticket(parent, TicketScope::Assignee)
             .ok()
-            .and_then(|ticket| ticket.assignee.map(|person| person.account_id));
-        let me = self.board.me().ok().map(|person| person.account_id);
+            .and_then(|ticket| ticket.assignee.and_then(|person| person.account_id));
+        let me = self.board.me().ok().and_then(|person| person.account_id);
         match (owner, me) {
-            (Some(owner), Some(me)) if owner == me => (Some(me), "assignee: you"),
+            (Some(owner), Some(me)) if owner == me => (Some(me.to_string()), "assignee: you"),
             (Some(_), Some(_)) => (None, "assignee: nobody (the story is not yours)"),
             _ => (None, "assignee: nobody (the story's assignee is unknown)"),
         }

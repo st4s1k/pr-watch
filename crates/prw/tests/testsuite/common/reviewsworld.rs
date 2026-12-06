@@ -45,7 +45,7 @@ pub fn github_with(w: &World, pr_201: &Value) {
                 "eve",
                 "Fix a thing",
                 &json!({"additions": 8, "deletions": 0, "reviews": {"nodes": [
-                    {"author": {"login": "me"}, "state": "COMMENTED", "commit": {"oid": "h205"}}]}}),
+                    {"author": {"login": "me"}, "state": "COMMENTED", "commit": {"oid": "a000205"}}]}}),
             ),
         ),
     ];
@@ -80,7 +80,7 @@ pub fn pass_answers(repo: &str, number: u32, author: &str) -> Vec<serde_json::Va
     let issue_comments = format!("repos/acme/{repo}/issues/{number}/comments");
     let dismissals = format!("{reviews}/9001/dismissals");
     let dismissed = format!("{reviews}/9001");
-    let open = json!({"state": "open", "head": format!("h{number}"), "author": author, "base": "main", "default_branch": "main"})
+    let open = json!({"state": "open", "head": format!("a{number:06}"), "author": author, "base": "main", "default_branch": "main"})
         .to_string();
     vec![
         answer(&["api", &pr], &[], &open),
@@ -179,7 +179,7 @@ pub fn map_now(server: &Server, repo: &str, number: u64) -> Value {
 pub fn reviewed_pr(w: &World, extra: &Value) {
     let mut fields = json!({"additions": 8, "deletions": 0, "reviews": {"nodes": [
         {"id": "r1", "state": "COMMENTED", "body": "Looks fine, one thing to watch.", "submittedAt": "2026-11-02T09:00:00Z",
-         "createdAt": "2026-11-02T09:00:00Z", "author": {"login": "me"}, "commit": {"oid": "h205"}}]}});
+         "createdAt": "2026-11-02T09:00:00Z", "author": {"login": "me"}, "commit": {"oid": "a000205"}}]}});
     for (name, value) in extra.as_object().expect("extra") {
         fields[name] = value.clone();
     }

@@ -6,7 +6,7 @@ fn repo(long: &str, name: &str) -> Repo {
         repo: long.parse().unwrap(),
         name: name.parse().unwrap(),
         host: String::new(),
-        me: String::new(),
+        me: None,
         folder: String::new(),
     }
 }

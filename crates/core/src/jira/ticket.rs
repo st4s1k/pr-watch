@@ -1,6 +1,7 @@
 use serde_json::Value;
 
 use super::{adf, Fail};
+use crate::accountid::AccountId;
 use crate::ticketkey::TicketKey;
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -17,7 +18,7 @@ pub struct IssueType {
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Person {
-    pub account_id: String,
+    pub account_id: Option<AccountId>,
     pub display_name: String,
     pub email: String,
     pub active: bool,
@@ -26,7 +27,7 @@ pub struct Person {
 impl Person {
     pub fn from_rest(raw: &Value) -> Self {
         Self {
-            account_id: raw["accountId"].as_str().unwrap_or("").to_string(),
+            account_id: raw["accountId"].as_str().and_then(|s| s.parse().ok()),
             display_name: raw["displayName"].as_str().unwrap_or("").to_string(),
             email: raw["emailAddress"].as_str().unwrap_or("").to_string(),
             active: raw["active"] != false,
@@ -105,14 +106,14 @@ impl Comment {
         adf::plain(&self.body)
     }
 
-    fn body_mentions(node: &Value, account: &str) -> bool {
-        (node["type"] == "mention" && node["attrs"]["id"] == account)
+    fn body_mentions(node: &Value, account: &AccountId) -> bool {
+        (node["type"] == "mention" && node["attrs"]["id"] == account.as_str())
             || node["content"]
                 .as_array()
                 .is_some_and(|parts| parts.iter().any(|part| Self::body_mentions(part, account)))
     }
 
-    pub fn mentions(&self, account: &str) -> bool {
+    pub fn mentions(&self, account: &AccountId) -> bool {
         Self::body_mentions(&self.body, account)
     }
 }

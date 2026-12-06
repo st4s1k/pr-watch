@@ -42,17 +42,26 @@ impl fmt::Display for Unnamed {
 }
 
 impl Match {
-    pub fn account_on(board: &dyn TicketBoard, name: &str) -> Result<(String, String), Unnamed> {
+    pub fn account_on(
+        board: &dyn TicketBoard,
+        name: &str,
+    ) -> Result<(prw_core::AccountId, String), Unnamed> {
         Self::resolve(Self::find_on(board, name), name)
     }
 
-    fn resolve(found: Result<Match, Fail>, name: &str) -> Result<(String, String), Unnamed> {
+    fn resolve(
+        found: Result<Match, Fail>,
+        name: &str,
+    ) -> Result<(prw_core::AccountId, String), Unnamed> {
         let nobody = |nearest| Unnamed::Nobody {
             name: name.to_string(),
             nearest,
         };
         match found.map_err(Unnamed::Unsearched)? {
-            Match::One(one) if one.display_name == name => Ok((one.account_id, name.to_string())),
+            Match::One(one) if one.display_name == name => match one.account_id {
+                Some(id) => Ok((id, name.to_string())),
+                None => Err(nobody(Vec::new())),
+            },
             Match::One(other) => Err(nobody(vec![other.display_name])),
             Match::Nobody { names, .. } => Err(nobody(names)),
             Match::Several { name, ids } => Err(Unnamed::Several { name, ids }),
@@ -89,7 +98,10 @@ impl Match {
         match same.as_slice() {
             [one] => Match::One((*one).clone()),
             _ => Match::Several {
-                ids: same.iter().map(|one| one.account_id.clone()).collect(),
+                ids: same
+                    .iter()
+                    .filter_map(|one| one.account_id.as_ref().map(ToString::to_string))
+                    .collect(),
                 name: name.to_string(),
             },
         }

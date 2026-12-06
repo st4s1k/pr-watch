@@ -56,10 +56,10 @@ impl SizeReminder {
             .unwrap_or_default();
         let note = Self::reminder(
             size_mb,
-            state.get(&session).and_then(Value::as_f64),
+            state.get(session).and_then(Value::as_f64),
             &DevHome::of(tools).join("topics").to_string_lossy(),
         )?;
-        state.insert(session, json!(size_mb));
+        state.insert(session.to_string(), json!(size_mb));
         fs::write(&file, Value::Object(state).to_string()).ok()?;
         Some(Self::output(&note, crate::devchat::DevChat::is_agy(&hook)))
     }

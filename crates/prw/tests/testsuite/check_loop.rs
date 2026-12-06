@@ -531,7 +531,7 @@ mod errors {
             &s,
             &[mine(
                 167,
-                ("h167", common::gitworld::BRANCH, "main"),
+                ("a000167", common::gitworld::BRANCH, "main"),
                 "clean",
             )],
             vec![search, post],

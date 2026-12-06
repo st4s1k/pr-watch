@@ -15,10 +15,10 @@ fn start_writes_per_repo_host_without_top_level_github_host_or_me() {
     account
         .expect_login()
         .withf(|host| host == "ghe.acme.test")
-        .returning(|_| Ok("octo".into()));
+        .returning(|_| Ok("octo".parse().unwrap()));
     account
         .expect_unreadable()
-        .withf(|host, repo| host == "ghe.acme.test" && repo == "acme/api")
+        .withf(|host, repo| host == "ghe.acme.test" && repo.as_str() == "acme/api")
         .returning(|_, _| None);
 
     let repos = vec!["acme/api".to_string()];

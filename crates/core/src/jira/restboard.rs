@@ -868,10 +868,14 @@ impl TicketBoard for RestBoard {
         Ok(())
     }
 
-    fn assign_ticket(&self, key: &TicketKey, account_id: &str) -> Result<(), Fail> {
+    fn assign_ticket(
+        &self,
+        key: &TicketKey,
+        account_id: &crate::accountid::AccountId,
+    ) -> Result<(), Fail> {
         self.jira()?.put(
             &format!("/rest/api/3/issue/{key}/assignee"),
-            &json!({"accountId": account_id}),
+            &json!({"accountId": account_id.as_str()}),
         )?;
         Ok(())
     }

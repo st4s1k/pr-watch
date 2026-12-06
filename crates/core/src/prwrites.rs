@@ -1,5 +1,6 @@
 use crate::commitsha::CommitSha;
 use crate::github::{Edit, Inline, MergeMethod, ReviewEvent, Wrote};
+use crate::gitlogin::GitLogin;
 use crate::prkey::PrNumber;
 use crate::settings::Repo;
 use crate::GithubError;
@@ -35,8 +36,8 @@ pub trait PrWrites: Send + Sync {
     ) -> Result<(), GithubError>;
     fn ready(&self, repo: &Repo, number: PrNumber) -> Wrote;
     fn merge(&self, repo: &Repo, number: PrNumber, method: MergeMethod, head: &CommitSha) -> Wrote;
-    fn request_reviewers(&self, repo: &Repo, number: PrNumber, logins: &[String]) -> Wrote;
-    fn remove_reviewers(&self, repo: &Repo, number: PrNumber, logins: &[String]) -> Wrote;
+    fn request_reviewers(&self, repo: &Repo, number: PrNumber, logins: &[GitLogin]) -> Wrote;
+    fn remove_reviewers(&self, repo: &Repo, number: PrNumber, logins: &[GitLogin]) -> Wrote;
     fn minimize(&self, repo: &Repo, node: &str) -> Wrote;
     fn delete_comment(&self, repo: &Repo, id: &str) -> Wrote;
     fn edit_comment(&self, repo: &Repo, id: &str, body: &str) -> Wrote;

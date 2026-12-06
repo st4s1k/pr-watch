@@ -18,7 +18,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 fn thread(link: &str, resolved: bool) -> Thread {
     Thread {
         id: "t".into(),
-        resolved_by: resolved.then(|| "ann".to_string()),
+        resolved_by: resolved.then(|| "ann".parse().unwrap()),
         outdated: false,
         place: "a.rs:1".into(),
         link: format!("https://x/pull/1#{link}"),
@@ -239,7 +239,7 @@ impl World {
             Ok(Facts {
                 open: true,
                 head: head.parse().unwrap(),
-                author: "ann".into(),
+                author: "ann".parse().unwrap(),
                 base: base.clone(),
                 default_branch: "main".into(),
             })
@@ -353,7 +353,7 @@ fn repo() -> Repo {
         repo: "acme/orders".parse().unwrap(),
         name: "orders".parse().unwrap(),
         host: "github.com".into(),
-        me: "me".into(),
+        me: "me".parse().ok(),
         folder: String::new(),
     }
 }
@@ -539,19 +539,19 @@ fn resume_finishes_stuck_end_pass_without_me_in_config() {
     )
     .unwrap();
     w.asked();
-    w.facts("h301", "main");
+    w.facts("a000301", "main");
     w.no_threads();
     w.lock_comes_off();
     w.writes
         .expect_review()
-        .withf(|repo, _, _, _, _, _| repo.me == "me")
+        .withf(|repo, _, _, _, _, _| repo.me.as_ref().map(prw_core::GitLogin::as_str) == Some("me"))
         .times(1)
         .returning(|_, _, _, _, _, _| Wrote::Done("5502".into()));
     let mut account = MockAccount::new();
     account
         .expect_login()
         .withf(|host| host == "github.com")
-        .returning(|_| Ok("me".into()));
+        .returning(|_| Ok("me".parse().unwrap()));
     let state_dir = StateDir::new(&w.dir);
     let close = Close::of(&state_dir, &w.sessions, &w.programs);
     let end = EndPass::new(&state_dir, &w.reads, &w.writes, &w.programs, &close)
@@ -571,5 +571,5 @@ fn resume_finishes_stuck_end_pass_without_me_in_config() {
         },
     };
     end.resume(&mut ctx);
-    assert_eq!(w.reviewed(), Some("h301".into()));
+    assert_eq!(w.reviewed(), Some("a000301".into()));
 }

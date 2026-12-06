@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Ids that cross adapters are newtypes
+
+- **Changed** Nothing changes for you. Cross-adapter identifiers now use validated newtypes in `prw-core` instead of bare strings or integers.
+- **Changed** `TicketKey`, `SessionKey`, `RepoName`, and `RepoSlug` validate Jira keys, session keys, and repository identifiers on entry.
+- **Changed** `PrNumber`, `CommitSha`, and `CommitAuthor` validate GitHub pull request numbers, hex commit hashes, and commit author records.
+- **Changed** `ConversationId`, `SessionId`, `AccountId`, and `GitLogin` validate Claude conversations, sessions, Jira accounts, and GitHub logins across ports.
+
 ### Give every dev tab its own icon
 
 - **Changed** Every developer tab in the right stripe now has its own icon, so no two tabs share one when labels are hidden.

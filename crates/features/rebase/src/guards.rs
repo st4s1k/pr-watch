@@ -40,7 +40,7 @@ impl Skip {
             return Ok(Some(Skip::new("local", text)));
         }
         let people = rebases.reads.commits(repo, pr.number())?;
-        let others = foreign(&people, &repo.me);
+        let others = foreign(&people, repo.me.as_ref());
         Ok((!others.is_empty()).then(|| {
             let names: Vec<&str> = others.iter().take(3).map(String::as_str).collect();
             Skip::new(
@@ -73,22 +73,33 @@ impl Skip {
     }
 }
 
-fn foreign(people: &[(String, String)], me: &str) -> Vec<String> {
+fn foreign(
+    people: &[prw_core::github::CommitAuthor],
+    me: Option<&prw_core::GitLogin>,
+) -> Vec<String> {
     let mine: Vec<&str> = people
         .iter()
-        .filter(|(login, email)| login.eq_ignore_ascii_case(me) && !email.is_empty())
-        .map(|(_, email)| email.as_str())
+        .filter(|one| {
+            one.login
+                .as_ref()
+                .is_some_and(|login| me.is_some_and(|me| login.eq_ignore_ascii_case(me)))
+                && !one.email.is_empty()
+        })
+        .map(|one| one.email.as_str())
         .collect();
     let mut others: Vec<String> = people
         .iter()
-        .filter(|(login, email)| {
-            if login.is_empty() {
-                !mine.is_empty() && !email.is_empty() && !mine.contains(&email.as_str())
-            } else {
-                !login.eq_ignore_ascii_case(me)
+        .filter(|one| match &one.login {
+            None => {
+                !mine.is_empty() && !one.email.is_empty() && !mine.contains(&one.email.as_str())
             }
+            Some(login) => me.is_none_or(|me| !login.eq_ignore_ascii_case(me)),
         })
-        .map(|(login, email)| if login.is_empty() { email } else { login }.clone())
+        .map(|one| {
+            one.login
+                .as_ref()
+                .map_or_else(|| one.email.clone(), ToString::to_string)
+        })
         .collect();
     others.sort();
     others.dedup();

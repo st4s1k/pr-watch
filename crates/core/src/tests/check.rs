@@ -34,7 +34,7 @@ fn a_repo_this_check_could_not_read_is_not_read_well() {
         repo: format!("acme/{name}").parse().unwrap(),
         name: name.parse().unwrap(),
         host: "github.com".into(),
-        me: "me".into(),
+        me: "me".parse().ok(),
         folder: String::new(),
     };
     let mut conn = Connection::open_in_memory().unwrap();

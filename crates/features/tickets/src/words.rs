@@ -338,11 +338,14 @@ impl Words<'_> {
         const USAGE: &str =
             "usage: prw ticket-needed <KEY> --what \"<one line>\" --why \"<one line>\"";
         let key = self.key;
-        if !Self::valid_key(key) || what.trim().is_empty() || why.trim().is_empty() {
+        let Ok(ticket) = key.parse::<prw_core::TicketKey>() else {
+            return Err(Error::Usage(USAGE));
+        };
+        if what.trim().is_empty() || why.trim().is_empty() {
             return Err(Error::Usage(USAGE));
         }
-        let story = Story::of(conn, key).key;
-        let (found, again) = Asks::ask(conn, key, &story, what, why, self.session, now)
+        let story = Story::of(conn, &ticket).key;
+        let (found, again) = Asks::ask(conn, key, story.as_str(), what, why, self.session, now)
             .map_err(|wrong| Error::Refused(format!("{wrong}\n{USAGE}")))?;
         let id = found["id"].as_str().unwrap_or("");
         if !again {
@@ -371,12 +374,16 @@ impl Words<'_> {
     ) -> Result<String, Error> {
         const USAGE: &str = "usage: prw ticket-needed-done <KEY> <id> --why \"<one line>\"";
         let Self { session, key } = *self;
-        if !Self::valid_key(key) || id.is_empty() || why.trim().is_empty() {
+        let Ok(ticket) = key.parse::<prw_core::TicketKey>() else {
+            return Err(Error::Usage(USAGE));
+        };
+        if id.is_empty() || why.trim().is_empty() {
             return Err(Error::Usage(USAGE));
         }
-        let story = Story::of(conn, key).key;
-        Asks::withdraw(conn, id, &story, why, session, now)
-            .map_err(|wrong| Error::Refused(format!("{wrong}\n{}", Asks::waiting(conn, &story))))?;
+        let story = Story::of(conn, &ticket).key;
+        Asks::withdraw(conn, id, story.as_str(), why, session, now).map_err(|wrong| {
+            Error::Refused(format!("{wrong}\n{}", Asks::waiting(conn, story.as_str())))
+        })?;
         Mirror { key, now }.show(
             conn,
             "status",
@@ -385,20 +392,6 @@ impl Words<'_> {
             json!({}),
         );
         Ok(format!("{key}: ask {id} closed; it left My tickets."))
-    }
-
-    fn valid_key(key: &str) -> bool {
-        key.split_once('-').is_some_and(|(project, number)| {
-            project
-                .chars()
-                .next()
-                .is_some_and(|c| c.is_ascii_uppercase())
-                && project
-                    .chars()
-                    .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
-                && !number.is_empty()
-                && number.chars().all(|c| c.is_ascii_digit())
-        })
     }
 
     pub fn move_check(

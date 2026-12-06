@@ -34,6 +34,10 @@ fn conn() -> Connection {
     store::open(Path::new(":memory:")).expect("an in-memory db")
 }
 
+fn tk(key: &str) -> TicketKey {
+    key.parse().unwrap()
+}
+
 #[test]
 fn a_subtask_names_its_storys_title_number() {
     let conn = conn();
@@ -43,11 +47,11 @@ fn a_subtask_names_its_storys_title_number() {
         .serve_put(READ, read)
         .expect("the read");
     assert_eq!(
-        Claims(&conn).story_label("ORD-5").as_deref(),
+        Claims(&conn).story_label(&tk("ORD-5")).as_deref(),
         Some("UPL-018")
     );
-    assert_eq!(Claims(&conn).story_label("ORD-6"), None);
-    assert_eq!(Claims(&conn).story_label("ORD-9"), None);
+    assert_eq!(Claims(&conn).story_label(&tk("ORD-6")), None);
+    assert_eq!(Claims(&conn).story_label(&tk("ORD-9")), None);
 }
 
 #[test]
@@ -57,20 +61,23 @@ fn a_subtask_is_held_by_its_storys_claim_and_nobody_else_is() {
     keep::Keep::on(&conn)
         .serve_put(READ, read)
         .expect("the read");
-    assert!(Claims(&conn).held("ORD-5").is_none(), "no claim, no hold");
+    assert!(
+        Claims(&conn).held(&tk("ORD-5")).is_none(),
+        "no claim, no hold"
+    );
     keep::Keep::on(&conn)
         .note_put(NOTE, "ORD-1", r#"{"by": "you", "at": "t"}"#)
         .expect("claim");
     let line = Claims(&conn)
-        .held("ORD-5")
+        .held(&tk("ORD-5"))
         .expect("the story's claim holds its subtask");
     assert!(line.starts_with("ORD-1 is claimed by you"), "{line}");
     assert!(
-        Claims(&conn).held("ORD-9").is_none(),
+        Claims(&conn).held(&tk("ORD-9")).is_none(),
         "another ticket is free"
     );
     assert!(
-        Claims(&conn).held("").is_none(),
+        "".parse::<TicketKey>().is_err(),
         "a PR that names no ticket is free"
     );
 }
@@ -83,9 +90,12 @@ fn a_task_under_an_epic_is_its_own_story() {
     keep::Keep::on(&conn)
         .serve_put(READ, read)
         .expect("the read");
-    assert_eq!(Claims(&conn).story_of("ORD-5").as_deref(), Some("ORD-1"));
-    assert_eq!(Claims(&conn).story_of("ORD-7"), None);
-    assert_eq!(crate::story::Story::of(&conn, "ORD-7").key, "ORD-7");
+    assert_eq!(Claims(&conn).story_of(&tk("ORD-5")), Some(tk("ORD-1")));
+    assert_eq!(Claims(&conn).story_of(&tk("ORD-7")), None);
+    assert_eq!(
+        crate::story::Story::of(&conn, &tk("ORD-7")).key,
+        tk("ORD-7")
+    );
 }
 
 #[test]
@@ -95,15 +105,21 @@ fn a_claim_names_who_holds_it() {
     keep::Keep::on(&conn)
         .serve_put(READ, read)
         .expect("the read");
-    assert_eq!(Claims(&conn).by("ORD-5"), None, "no claim, no name");
+    assert_eq!(Claims(&conn).by(&tk("ORD-5")), None, "no claim, no name");
     keep::Keep::on(&conn)
         .note_put(NOTE, "ORD-1", r#"{"by": "ORD-034-orders", "at": "t"}"#)
         .expect("claim");
-    assert_eq!(Claims(&conn).by("ORD-5").as_deref(), Some("ORD-034-orders"));
+    assert_eq!(
+        Claims(&conn).by(&tk("ORD-5")).as_deref(),
+        Some("ORD-034-orders")
+    );
     keep::Keep::on(&conn)
         .note_put(NOTE, "ORD-1", r#"{"at": "t"}"#)
         .expect("claim");
-    assert_eq!(Claims(&conn).by("ORD-5").as_deref(), Some("a terminal"));
+    assert_eq!(
+        Claims(&conn).by(&tk("ORD-5")).as_deref(),
+        Some("a terminal")
+    );
 }
 
 #[test]
@@ -122,13 +138,13 @@ fn every_claim_is_listed_oldest_first() {
         r#"{"by": "b", "at": "2026-11-16T11:42:00Z"}"#,
     )
     .expect("a claim");
-    let keys: Vec<String> = Claims(&conn)
+    let keys: Vec<TicketKey> = Claims(&conn)
         .all()
         .expect("claims")
         .into_iter()
         .map(|one| one.0)
         .collect();
-    assert_eq!(keys, ["ABC-2", "ABC-1"]);
+    assert_eq!(keys, [tk("ABC-2"), tk("ABC-1")]);
 }
 
 fn deep_doc() -> Value {
@@ -183,12 +199,12 @@ fn a_story_read_allocates_little_however_big_the_tickets_read() {
     let before = ALLOCS.get();
     let mut story = None;
     for _ in 0..20 {
-        story = Claims(&conn).story_of("ORD-300");
+        story = Claims(&conn).story_of(&tk("ORD-300"));
     }
-    let label = Claims(&conn).story_label("ORD-300");
+    let label = Claims(&conn).story_label(&tk("ORD-300"));
     let used = ALLOCS.get() - before;
 
-    assert_eq!(story.as_deref(), Some("ORD-299"));
+    assert_eq!(story, Some(tk("ORD-299")));
     assert_eq!(label.as_deref(), Some("ORD-028"));
     assert!(
         used <= LOOKUP_ALLOC_BOUND,
@@ -205,13 +221,13 @@ fn a_title_number_the_index_must_escape_is_still_read() {
     let before = ALLOCS.get();
     let mut story = None;
     for _ in 0..20 {
-        story = Claims(&conn).story_of("ORD-2");
+        story = Claims(&conn).story_of(&tk("ORD-2"));
     }
-    let label = Claims(&conn).story_label("ORD-2");
+    let label = Claims(&conn).story_label(&tk("ORD-2"));
     let used = ALLOCS.get() - before;
 
     assert_eq!(label.as_deref(), Some("A\"B"));
-    assert_eq!(story.as_deref(), Some("ORD-1"));
+    assert_eq!(story, Some(tk("ORD-1")));
     assert!(
         used <= LOOKUP_ALLOC_BOUND,
         "expected escaped label to stay on the index (at most {LOOKUP_ALLOC_BOUND} allocations), used {used}"
@@ -226,20 +242,17 @@ fn a_missing_stories_index_is_built_on_first_read() {
         .serve_put(READ, &read.to_string())
         .expect("keep tickets-read without index");
 
-    assert_eq!(
-        Claims(&conn).story_of("ORD-300").as_deref(),
-        Some("ORD-299")
-    );
+    assert_eq!(Claims(&conn).story_of(&tk("ORD-300")), Some(tk("ORD-299")));
 
     let before = ALLOCS.get();
     let mut story = None;
     for _ in 0..20 {
-        story = Claims(&conn).story_of("ORD-300");
+        story = Claims(&conn).story_of(&tk("ORD-300"));
     }
-    let label = Claims(&conn).story_label("ORD-300");
+    let label = Claims(&conn).story_label(&tk("ORD-300"));
     let used = ALLOCS.get() - before;
 
-    assert_eq!(story.as_deref(), Some("ORD-299"));
+    assert_eq!(story, Some(tk("ORD-299")));
     assert_eq!(label.as_deref(), Some("ORD-028"));
     assert!(
         used <= LOOKUP_ALLOC_BOUND,

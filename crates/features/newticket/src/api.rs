@@ -8,6 +8,7 @@ use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::ticketboard::TicketBoard;
+use prw_core::TicketKey;
 use serde_json::{json, Value};
 use std::fmt::Write as _;
 
@@ -264,7 +265,7 @@ impl<'a> NewTicketApi<'a> {
             return Self::missing(NOT_THERE);
         };
         let key = request["key"].as_str().unwrap_or("");
-        if !Draft::is_key(key) {
+        if key.parse::<TicketKey>().is_err() {
             return Self::missing("That link is not there.");
         }
         let changed = Draft::new(self.conn, &id)

@@ -74,11 +74,10 @@ impl Press {
             return (false, format!("{toast}: no open findings to send"));
         }
         let Some(session) = tell::Tell::holder(ctx.conn, &key) else {
-            let on = if picture.ticket.is_empty() {
-                &picture.branch
-            } else {
-                &picture.ticket
-            };
+            let on = picture
+                .ticket
+                .as_ref()
+                .map_or(picture.branch.as_str(), prw_core::TicketKey::as_str);
             return (false, format!("{toast}: no Claude session on {on} to tell"));
         };
         if tell::Tell::of(&session.id, &key).stopped(ctx.conn) {
@@ -216,8 +215,13 @@ impl Press {
         if let Err(why) = fixes.checkout().press(ctx, &pr_key, how) {
             return (false, format!("{toast}: {}", why.line));
         }
-        let held = Owner::of(key, &picture.ticket, &picture.branch, Some(fixes.git))
-            .held(ctx.conn, state_dir);
+        let held = Owner::of(
+            key,
+            picture.ticket.as_ref(),
+            &picture.branch,
+            Some(fixes.git),
+        )
+        .held(ctx.conn, state_dir);
         let (checkout::Press::Keep, None) = (how, &held) else {
             let done = match how {
                 checkout::Press::Keep => format!("{toast}: changes kept"),

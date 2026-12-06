@@ -181,7 +181,11 @@ impl Open {
         git: Option<&dyn Git>,
     ) -> String {
         let mut text = self.work(ctx, key, picture, folder);
-        let decisions = Story::of(ctx.conn, &picture.ticket).lines(ctx.conn);
+        let decisions = picture
+            .ticket
+            .as_ref()
+            .map(|ticket| Story::of(ctx.conn, ticket).lines(ctx.conn))
+            .unwrap_or_default();
         if !decisions.is_empty() {
             text.push_str("\nThe story's decisions: work by each, never against one:\n");
             text.push_str(&decisions.join("\n"));
@@ -198,15 +202,12 @@ impl Open {
         picture: &Picture,
         git: Option<&dyn Git>,
     ) -> Option<String> {
-        if picture.ticket.is_empty() {
-            return None;
-        }
+        let own = picture.ticket.as_ref()?;
         let yours =
-            Owner::of(key, &picture.ticket, &picture.branch, git).session(ctx.conn, ctx.state_dir);
+            Owner::of(key, Some(own), &picture.branch, git).session(ctx.conn, ctx.state_dir);
         yours.or_else(|| {
-            let story = Story::of(ctx.conn, &picture.ticket).key;
-            let own = picture.ticket.clone();
-            [story, own]
+            let story = Story::of(ctx.conn, own).key;
+            [story, own.clone()]
                 .iter()
                 .find_map(|ticket| Record::story_of(ctx.conn, ticket).ok().flatten())
                 .map(|record| record.id)

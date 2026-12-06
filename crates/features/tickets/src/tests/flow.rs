@@ -312,7 +312,7 @@ mod reads {
 
         let picture = prw_pr::picture::Picture {
             mine: true,
-            ticket: "API-6206".into(),
+            ticket: "API-6206".parse().ok(),
             ..prw_pr::picture::Picture::default()
         };
         prw_core::keep::Keep::on(&conn)
@@ -373,7 +373,7 @@ mod reads {
         );
         let merged = prw_pr::picture::Picture {
             mine: true,
-            ticket: "PRJ-5".into(),
+            ticket: "PRJ-5".parse().ok(),
             merged: true,
             closed: true,
             ..prw_pr::picture::Picture::default()

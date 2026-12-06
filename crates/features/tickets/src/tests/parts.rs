@@ -43,7 +43,7 @@ fn setup(name: &str, events: &[&str]) -> (PathBuf, StateDir, Connection, Registr
     let part = Record {
         id: "PRJ-1-billing-build".into(),
         kind: Kind::Build,
-        key: unit("PRJ-1", "billing"),
+        key: prw_sessions::SessionKey::parse(&unit("PRJ-1", "billing")),
         host: "PRJ-1-billing-build".into(),
         ..Record::default()
     };
@@ -169,7 +169,7 @@ fn begin_parts_checks_out_second_repo_and_starts_its_part_session() {
     let main_session = Record {
         id: "PRJ-1-orders-plan".into(),
         kind: Kind::Plan,
-        key: "PRJ-1".into(),
+        key: prw_sessions::SessionKey::parse("PRJ-1"),
         host: "PRJ-1-orders-plan".into(),
         ..Record::default()
     };
@@ -248,7 +248,7 @@ fn order_marks_second_pr_to_merge_after_the_first() {
         let pic = Picture {
             key: key.into(),
             mine: true,
-            ticket: ticket.into(),
+            ticket: ticket.parse().ok(),
             ..Picture::default()
         };
         keep::Keep::on(&conn)

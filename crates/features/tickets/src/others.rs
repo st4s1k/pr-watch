@@ -41,7 +41,9 @@ impl Others<'_> {
     }
 
     pub fn shown(&self, conn: &Connection) -> Vec<Value> {
-        let story = self.key;
+        let Ok(story) = self.key.parse::<prw_core::TicketKey>() else {
+            return Vec::new();
+        };
         let mut found = Story::named(story).standing(conn);
         found.reverse();
         found
@@ -139,13 +141,15 @@ impl Others<'_> {
         now: i64,
     ) -> Result<String, Error> {
         let key = self.key;
+        let ticket: prw_core::TicketKey =
+            key.parse().map_err(|_| Error::NoJiraKey(key.to_string()))?;
         let said = Decision {
             text,
             link,
             question: None,
             settles: None,
         };
-        Story::of(conn, key).decide(conn, &said, now)?;
+        Story::of(conn, &ticket).decide(conn, &said, now)?;
         Ok(format!("{key}: decision kept"))
     }
 
@@ -188,13 +192,15 @@ impl Others<'_> {
         })?;
         Question::keep_all(conn, key, &all)?;
         let from = format!("{key}/{id}");
+        let ticket: prw_core::TicketKey =
+            key.parse().map_err(|_| Error::NoJiraKey(key.to_string()))?;
         let said = Decision {
             text: &text,
             link: &link,
             question: Some(&from),
             settles: settles.as_deref(),
         };
-        Story::of(conn, key).decide(conn, &said, now)?;
+        Story::of(conn, &ticket).decide(conn, &said, now)?;
         Ok(format!("Sent to {sent}"))
     }
 }

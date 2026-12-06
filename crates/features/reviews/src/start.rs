@@ -324,7 +324,11 @@ impl<'a> Start<'a> {
             kind: Kind::Review,
             repo,
             pr: &number,
-            ticket: if picture.mine { &picture.ticket } else { "" },
+            ticket: picture
+                .ticket
+                .as_ref()
+                .filter(|_| picture.mine)
+                .map_or("", prw_core::TicketKey::as_str),
             folder: None,
             input: &words,
             short: short.is_some(),

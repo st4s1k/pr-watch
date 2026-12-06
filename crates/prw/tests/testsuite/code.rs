@@ -4056,7 +4056,8 @@ pub trait Branches {
     fn branches_named(&self, repo: &Repo, key: &TicketKey) -> Result<Vec<String>, GithubError>;
 }
 ";
-        assert!(hits(clean_branch, &RULES[1]).is_empty());
+        let clean = hits(clean_branch, &RULES[1]);
+        assert!(clean.is_empty(), "{clean:?}");
     }
 
     #[test]

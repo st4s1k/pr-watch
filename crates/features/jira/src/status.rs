@@ -35,10 +35,8 @@ impl Status<'_> {
         change: impl FnOnce(&Value) -> Result<Vec<Value>, Failure>,
     ) -> Reply {
         let (board, conn) = (self.board, self.conn);
-        let story: TicketKey = claimed::Claims(conn)
-            .story_of(key)
-            .unwrap_or_else(|| key.to_string())
-            .parse()?;
+        let ticket: TicketKey = key.parse()?;
+        let story = claimed::Claims(conn).story_of(&ticket).unwrap_or(ticket);
         let found = Issue::status_comment_on(board, &story).map_err(failure)?;
         let Some(comment) = found else {
             return Err(refused(format!(

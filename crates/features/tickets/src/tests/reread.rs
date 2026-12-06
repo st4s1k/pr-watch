@@ -33,7 +33,7 @@ fn setup(
         let record = Record {
             id: format!("{KEY}-build"),
             kind: Kind::Build,
-            key: KEY.into(),
+            key: prw_sessions::SessionKey::parse(KEY),
             host: format!("{KEY}-build"),
             ..Record::default()
         };

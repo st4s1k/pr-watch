@@ -28,7 +28,7 @@ impl<'a> Claimer<'a> {
         match &claim.holder {
             Holder::Session(by) if by == mysession::BY => records
                 .iter()
-                .filter(|one| one.kind == Kind::Mine && one.key == key)
+                .filter(|one| one.kind == Kind::Mine && one.key.to_string() == key)
                 .max_by_key(|one| one.began)
                 .map_or(by.as_str(), |one| one.id.as_str()),
             Holder::Session(_) | Holder::Tool(_) | Holder::Terminal | Holder::Own { .. } => {
@@ -93,14 +93,15 @@ impl<'a> Claimer<'a> {
     }
 
     pub fn row_of(conn: &Connection, key: &str) -> Option<String> {
+        let ticket: prw_core::TicketKey = key.parse().ok()?;
         let claims = claimed::Claims(conn);
-        let held = claims.holder(key)?;
+        let held = claims.holder(&ticket)?;
         let claim = claims.kept(&held)?;
         let records = Record::all(conn).ok()?;
         let running = Listed::with_mine(&records);
         Some(
             Claimer {
-                key: &held,
+                key: held.as_str(),
                 claim: &claim,
                 records: &records,
                 running: &running,
@@ -110,8 +111,9 @@ impl<'a> Claimer<'a> {
     }
 
     pub fn card_of(conn: &Connection, ticket: &str) -> Option<Value> {
+        let ticket: prw_core::TicketKey = ticket.parse().ok()?;
         let claims = claimed::Claims(conn);
-        let held = claims.holder(ticket)?;
+        let held = claims.holder(&ticket)?;
         let claim = claims.kept(&held)?;
         if claim.own().is_some() {
             return None;
@@ -119,7 +121,7 @@ impl<'a> Claimer<'a> {
         let records = Record::all(conn).ok()?;
         let running = Listed::with_mine(&records);
         let claimer = Claimer {
-            key: &held,
+            key: held.as_str(),
             claim: &claim,
             records: &records,
             running: &running,

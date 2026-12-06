@@ -38,7 +38,7 @@ fn keep_work(conn: &mut Connection, key: &str) {
 fn put_open_pr(conn: &Connection, pr_key: &str, ticket: &str) {
     let picture = Picture {
         mine: true,
-        ticket: ticket.into(),
+        ticket: ticket.parse().ok(),
         ..Picture::default()
     };
     keep::Keep::on(conn)

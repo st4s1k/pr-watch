@@ -2,7 +2,7 @@ use prw_core::state::State;
 use prw_core::table::{Limit, Owner, StateDef};
 use prw_core::uncounted;
 use prw_core::wire::Failure;
-use prw_core::{keep, store::Connection};
+use prw_core::{keep, store::Connection, TicketKey};
 
 use crate::engine::PR;
 use crate::pr::Pr;
@@ -27,19 +27,22 @@ impl<'a> FixOwner<'a> {
         FixOwner { conn, global }
     }
 
-    pub fn took_ticket(conn: &Connection, ticket: &str) -> bool {
-        if ticket.is_empty() || prw_core::claimed::Claims(conn).holder(ticket).is_some() {
+    pub fn took_ticket(conn: &Connection, ticket: Option<&TicketKey>) -> bool {
+        let Some(ticket) = ticket else {
+            return false;
+        };
+        if prw_core::claimed::Claims(conn).holder(ticket).is_some() {
             return false;
         }
         [
-            Some(ticket.to_string()),
+            Some(ticket.clone()),
             prw_core::claimed::Claims(conn).story_of(ticket),
         ]
         .into_iter()
         .flatten()
         .any(|key| {
             keep::Keep::on(conn)
-                .note_get(TAKEN, &key)
+                .note_get(TAKEN, key.as_str())
                 .ok()
                 .flatten()
                 .is_some()

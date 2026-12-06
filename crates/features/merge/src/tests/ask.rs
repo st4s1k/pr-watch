@@ -13,7 +13,7 @@ const NOW: i64 = 20_000 * 86_400;
 fn on_ticket(head: &str, ticket: &str) -> Picture {
     Picture {
         head: head.into(),
-        ticket: ticket.into(),
+        ticket: ticket.parse().ok(),
         ..Picture::default()
     }
 }

@@ -5,7 +5,7 @@ use prw_core::git::{self, Files, Git};
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::{keep, log, paths, GitError};
+use prw_core::{keep, log, GitError};
 use prw_sessions::now::Transcript;
 use prw_sessions::record::Record;
 
@@ -157,23 +157,27 @@ impl OnBase {
             })
             .collect();
         for session in live {
-            let step = Ticket::of(conn, paths::ticket_of(&session.key))
+            let ticket_key = session
+                .key
+                .ticket()
+                .map_or_else(|| session.key.to_string(), ToString::to_string);
+            let step = Ticket::of(conn, &ticket_key)
                 .step_word()
                 .unwrap_or_default();
+            let key_str = session.key.to_string();
             let (Some(base), Some(here)) = (
                 Some(&step)
                     .filter(|step| WORKING.iter().any(|word| word == step))
-                    .and_then(|_| FirstPr::base_named(state_dir, &session.key)),
-                Work::of(conn, &session.key),
+                    .and_then(|_| FirstPr::base_named(state_dir, &key_str)),
+                Work::of(conn, &key_str),
             ) else {
                 continue;
             };
-            let Some(line) = OnBase::put(&here, conn, run.git, &session.key, &base, true).line()
-            else {
+            let Some(line) = OnBase::put(&here, conn, run.git, &key_str, &base, true).line() else {
                 continue;
             };
             let _ = run.tell_session(conn, &session, &line);
-            lines.push(format!("{}: {line}", session.key));
+            lines.push(format!("{key_str}: {line}"));
         }
         lines
     }

@@ -153,8 +153,8 @@ impl<'a> PrivateReview<'a> {
         }
     }
 
-    fn yours(ctx: &Ctx, ticket: &str) -> String {
-        let found = Record::story_of(ctx.conn, ticket).ok().flatten();
+    fn yours(ctx: &Ctx, ticket: Option<&prw_core::TicketKey>) -> String {
+        let found = ticket.and_then(|ticket| Record::story_of(ctx.conn, ticket).ok().flatten());
         found.map_or_else(|| "nobody".into(), |session| session.id)
     }
 
@@ -239,8 +239,12 @@ impl<'a> PrivateReview<'a> {
         )?;
         let text_only = TextPass::begin(ctx, key, changed.is_some() || refs_marked)?;
         let short = text_only || refs_due.as_ref().is_some_and(|(only, _)| *only);
+        let ticket = picture
+            .ticket
+            .as_ref()
+            .map_or("", prw_core::TicketKey::as_str);
         if !short {
-            TicketPrint::of(self.board).take(ctx, key, &picture.ticket)?;
+            TicketPrint::of(self.board).take(ctx, key, ticket)?;
         }
         let rows = ItemRow::list(ctx, key)?;
         let earlier: Vec<&ItemRow> = rows.iter().filter(|row| row.kind == "finding").collect();
@@ -249,9 +253,9 @@ impl<'a> PrivateReview<'a> {
         picture.head,
         picture.base,
         Standing(&picture).lines(),
-        if picture.ticket.is_empty() { "none" } else { &picture.ticket },
+        if ticket.is_empty() { "none" } else { ticket },
         Self::file_of(state_dir, session).display(),
-        Self::yours(ctx, &picture.ticket),
+        Self::yours(ctx, picture.ticket.as_ref()),
     );
         let pr_key: PrKey = key.parse()?;
         if !short {
@@ -269,11 +273,11 @@ impl<'a> PrivateReview<'a> {
                 }
             }
             let again = changed.is_some() && decided_at.is_none();
-            for line in Criteria::start_lines(ctx, key, &picture.ticket, again) {
+            for line in Criteria::start_lines(ctx, key, ticket, again) {
                 let _ = writeln!(said, "{line}");
             }
         }
-        for line in ticket_lines(ctx.conn, &picture.ticket, pr_key.repo()) {
+        for line in ticket_lines(ctx.conn, ticket, pr_key.repo()) {
             let _ = writeln!(said, "{line}");
         }
         if let Some(say) = changed {
@@ -368,13 +372,14 @@ impl<'a> PrivateReview<'a> {
             (false, true) => Read::References,
             (false, false) => Read::Code,
         };
-        let ticket = ctx.picture(key)?.ticket;
+        let ticket_opt = ctx.picture(key)?.ticket;
+        let ticket = ticket_opt.as_ref().map_or("", prw_core::TicketKey::as_str);
         let mut found = written.findings;
         let table = match read {
             Read::Code => Criteria::next(
                 ctx,
                 key,
-                &ticket,
+                ticket,
                 &criteria::Draft {
                     acs: written.acs,
                     from: written.acs_from,
@@ -391,7 +396,7 @@ impl<'a> PrivateReview<'a> {
             Criteria::keep_table(ctx, key, table)?;
         }
         TextPass::finish(ctx, key)?;
-        let asked = ask_architect(ctx.conn, &ticket, key, (&written.decisions, ctx.now));
+        let asked = ask_architect(ctx.conn, ticket, key, (&written.decisions, ctx.now));
         match asked {
         Ok(ids) if !ids.is_empty() => prw_core::log::action(&format!(
             "{key}: the review found the architecture against a decision of {ticket}: asked the architect ({})",

@@ -145,11 +145,15 @@ impl<'a> ReviewMap<'a> {
         .iter()
         .map(|state| json!({"part": "review", "state": state.word(), "label": state.word(), "who": state.who()}))
         .collect();
-        let ticket = card.pic.ticket.clone();
+        let ticket = card
+            .pic
+            .ticket
+            .as_ref()
+            .map_or("", prw_core::TicketKey::as_str);
         let (repo, number) = PrKey::parts_of(key);
         Ok(json!({
-            "ok": true, "pr": key, "title": "", "ticket": (!ticket.is_empty()).then_some(&ticket), "story": null,
-            "prs": ticket_prs(cards, &ticket),
+            "ok": true, "pr": key, "title": "", "ticket": (!ticket.is_empty()).then_some(ticket), "story": null,
+            "prs": ticket_prs(cards, ticket),
             "done": done, "taken": taken, "toGo": going,
             "now": {
                 "part": "review", "state": now.word(), "label": now.word(),

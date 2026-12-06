@@ -7,6 +7,7 @@ use serde_json::Value;
 use crate::claim::Claim;
 use crate::keep;
 use crate::store::Connection;
+use crate::ticketkey::TicketKey;
 use crate::wire::{usage, Failure};
 
 pub const NOTE: &str = "ticket-claim";
@@ -135,56 +136,69 @@ impl Claims<'_> {
         serde_json::from_str(&keep::Keep::on(self.0).serve_get(READ).ok().flatten()?).ok()
     }
 
-    fn place_of(&self, key: &str) -> Option<(Option<String>, Option<String>)> {
+    fn place_of(&self, key: &TicketKey) -> Option<(Option<TicketKey>, Option<String>)> {
         let kept = keep::Keep::on(self.0).serve_get(STORIES).ok().flatten();
         if let Some(Ok(places)) = kept.as_deref().map(serde_json::from_str::<Vec<Place>>) {
             return places
                 .into_iter()
-                .find(|place| place.0.as_str() == key)
-                .map(|place| (place.1.map(Text::into_owned), place.2.map(Text::into_owned)));
+                .find(|place| place.0.as_str() == key.as_str())
+                .map(|place| {
+                    (
+                        place.1.and_then(|s| s.as_str().parse().ok()),
+                        place.2.map(Text::into_owned),
+                    )
+                });
         }
         let stories = Stories::of(&self.read()?);
         if let Ok(index) = stories.encode() {
             let _ = keep::Keep::on(self.0).serve_put(STORIES, &index);
         }
-        stories.remove(key)
+        stories
+            .remove(key.as_str())
+            .map(|(story, label)| (story.and_then(|s| s.parse().ok()), label))
     }
 
-    pub fn kept(&self, key: &str) -> Option<Claim> {
-        let note =
-            serde_json::from_str(&keep::Keep::on(self.0).note_get(NOTE, key).ok().flatten()?);
+    pub fn kept(&self, key: &TicketKey) -> Option<Claim> {
+        let note = serde_json::from_str(
+            &keep::Keep::on(self.0)
+                .note_get(NOTE, key.as_str())
+                .ok()
+                .flatten()?,
+        );
         note.ok().map(|note| Claim::read(&note))
     }
 
-    pub fn all(&self) -> Result<Vec<(String, Claim)>, Failure> {
-        let mut found: Vec<(String, Claim)> = keep::Keep::on(self.0)
+    pub fn all(&self) -> Result<Vec<(TicketKey, Claim)>, Failure> {
+        let mut found: Vec<(TicketKey, Claim)> = keep::Keep::on(self.0)
             .notes(NOTE)?
             .into_iter()
-            .filter_map(|(key, text)| Some((key, Claim::read(&serde_json::from_str(&text).ok()?))))
+            .filter_map(|(key, text)| {
+                Some((
+                    key.parse().ok()?,
+                    Claim::read(&serde_json::from_str(&text).ok()?),
+                ))
+            })
             .collect();
         found.sort_by(|one, other| one.1.at.cmp(&other.1.at));
         Ok(found)
     }
 
-    pub fn story_of(&self, key: &str) -> Option<String> {
+    pub fn story_of(&self, key: &TicketKey) -> Option<TicketKey> {
         self.place_of(key)?.0
     }
 
-    pub fn story_label(&self, key: &str) -> Option<String> {
+    pub fn story_label(&self, key: &TicketKey) -> Option<String> {
         self.place_of(key)?.1
     }
 
-    pub fn holder(&self, key: &str) -> Option<String> {
-        if key.is_empty() {
-            return None;
-        }
-        [Some(key.to_string()), self.story_of(key)]
+    pub fn holder(&self, key: &TicketKey) -> Option<TicketKey> {
+        [Some(key.clone()), self.story_of(key)]
             .into_iter()
             .flatten()
             .find(|claimed| self.kept(claimed).is_some())
     }
 
-    pub fn held(&self, key: &str) -> Option<String> {
+    pub fn held(&self, key: &TicketKey) -> Option<String> {
         let claimed = self.holder(key)?;
         let claim = self.kept(&claimed)?;
         Some(format!(
@@ -194,7 +208,7 @@ impl Claims<'_> {
         ))
     }
 
-    pub fn by(&self, key: &str) -> Option<String> {
+    pub fn by(&self, key: &TicketKey) -> Option<String> {
         Some(self.kept(&self.holder(key)?)?.name().to_string())
     }
 }

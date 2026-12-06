@@ -50,5 +50,8 @@ fn a_ticket_with_only_a_note_does_not_wait_for_a_decision() {
     keep::Keep::on(&conn)
         .note_put(QUESTIONS, "PRJ-2", &kept.to_string())
         .unwrap();
-    assert_eq!(Card::blocking_questions(&conn, "PRJ-2"), vec!["lead"]);
+    assert_eq!(
+        Card::blocking_questions(&conn, Some(&"PRJ-2".parse().unwrap())),
+        vec!["lead"]
+    );
 }

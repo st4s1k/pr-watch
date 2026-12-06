@@ -1,6 +1,7 @@
 use super::*;
 use crate::optid::OptionId;
 use crate::store;
+use crate::wire::Failure;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
@@ -77,7 +78,7 @@ fn option_id_maps_empty_string_and_null_to_none() {
     assert_eq!(empty.ticket, None);
     assert_eq!(serde_json::to_string(&empty).unwrap(), r#"{"ticket":""}"#);
 
-    let missing: Holder = serde_json::from_str(r#"{}"#).unwrap();
+    let missing: Holder = serde_json::from_str("{}").unwrap();
     assert_eq!(missing.ticket, None);
 
     let present: Holder = serde_json::from_str(r#"{"ticket":"PRJ-7"}"#).unwrap();

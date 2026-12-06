@@ -3,6 +3,10 @@ use crate::mysession;
 use prw_core::session::Kind;
 use serde_json::json;
 
+fn is_key(key: &str) -> bool {
+    key.parse::<prw_core::TicketKey>().is_ok()
+}
+
 #[test]
 fn a_jira_key_is_letters_a_dash_and_digits() {
     assert!(is_key("ABC-5121"));
@@ -39,7 +43,7 @@ mod list {
         }
     }
 
-    fn claim(by: Option<&str>, own: Option<&str>) -> Vec<(String, Claim)> {
+    fn claim(by: Option<&str>, own: Option<&str>) -> Vec<(TicketKey, Claim)> {
         let mut note = json!({"at": "2026-11-19T14:02:00Z"});
         if let Some(by) = by {
             note["by"] = json!(by);
@@ -47,10 +51,10 @@ mod list {
         if let Some(why) = own {
             note["own"] = json!(why);
         }
-        vec![("ABC-101".to_string(), Claim::read(&note))]
+        vec![("ABC-101".parse().unwrap(), Claim::read(&note))]
     }
 
-    fn listed(claims: &[(String, Claim)], records: &[Record], running: &[String]) -> String {
+    fn listed(claims: &[(TicketKey, Claim)], records: &[Record], running: &[String]) -> String {
         std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
         let said = Claims::list(claims, records, running);
         std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
@@ -92,7 +96,7 @@ mod list {
         );
         let mine = |id: &str, began| Record {
             kind: Kind::Mine,
-            key: "ABC-101".into(),
+            key: prw_sessions::SessionKey::parse("ABC-101"),
             began,
             ..record(id, "running")
         };
@@ -339,7 +343,7 @@ mod siblings {
         let live = Record {
             id: "PRJ-3-build".into(),
             kind: Kind::Build,
-            key: "PRJ-3".into(),
+            key: prw_sessions::SessionKey::parse("PRJ-3"),
             host: "PRJ-3-build".into(),
             ..Record::default()
         };
@@ -413,7 +417,7 @@ mod siblings {
         reg.add(prw_pr::pr::table());
         let picture = prw_pr::picture::Picture {
             mine: true,
-            ticket: "ORD-5".into(),
+            ticket: "ORD-5".parse().ok(),
             ..prw_pr::picture::Picture::default()
         };
         keep::Keep::on(&conn)
@@ -530,7 +534,7 @@ mod own_and_give_back {
         let picture = Picture {
             mine,
             author: author.into(),
-            ticket: ticket.into(),
+            ticket: ticket.parse().ok(),
             merged,
             closed: merged,
             ..Picture::default()
@@ -556,7 +560,7 @@ mod own_and_give_back {
         let live = Record {
             id: "PRJ-2121-orders-plan".into(),
             kind: Kind::Plan,
-            key: "PRJ-2121".into(),
+            key: prw_sessions::SessionKey::parse("PRJ-2121"),
             host: "PRJ-2121-orders-plan".into(),
             ..Record::default()
         };
@@ -882,7 +886,7 @@ mod own_and_give_back {
         let ended = Record {
             id: "PRJ-2121-orders-plan".into(),
             kind: Kind::Plan,
-            key: "PRJ-2121".into(),
+            key: prw_sessions::SessionKey::parse("PRJ-2121"),
             host: "PRJ-2121-orders-plan".into(),
             folder: folder.display().to_string(),
             claude: "claude-plan-2121".into(),
@@ -1038,11 +1042,15 @@ mod own_and_give_back {
                 T0,
             )
             .unwrap();
-        assert!(
-            prw_sessions::owner::Owner::of("orders#206", "ABC-101", "ABC-101-branch", None)
-                .held(&conn, &dir)
-                .is_some()
-        );
+        let abc_101: TicketKey = "ABC-101".parse().unwrap();
+        assert!(prw_sessions::owner::Owner::of(
+            "orders#206",
+            Some(&abc_101),
+            "ABC-101-branch",
+            None
+        )
+        .held(&conn, &dir)
+        .is_some());
 
         let result = claims.unclaim(&reg, &mut conn, "ABC-101", T0 + 60).unwrap();
         assert!(result.contains("#206"), "{result}");
@@ -1073,7 +1081,7 @@ mod own_and_give_back {
             "waits_on stops holding behind_main at once"
         );
         assert_eq!(
-            prw_sessions::owner::Owner::of("orders#206", "ABC-101", "ABC-101-branch", None)
+            prw_sessions::owner::Owner::of("orders#206", Some(&abc_101), "ABC-101-branch", None)
                 .held(&conn, &dir),
             None,
             "hold stops counting the old session at once"
@@ -1082,7 +1090,7 @@ mod own_and_give_back {
         let plan_session = Record {
             id: "ABC-101-orders-plan".into(),
             kind: Kind::Plan,
-            key: "ABC-101".into(),
+            key: prw_sessions::SessionKey::parse("ABC-101"),
             host: "ABC-101-orders-plan".into(),
             state: "working".into(),
             ..Record::default()
@@ -1113,7 +1121,7 @@ mod own_and_give_back {
             "re-claiming clears PR TAKEN"
         );
         assert!(
-            prw_sessions::owner::Owner::of("orders#206", "ABC-101", "ABC-101-branch", None)
+            prw_sessions::owner::Owner::of("orders#206", Some(&abc_101), "ABC-101-branch", None)
                 .held(&conn, &dir)
                 .is_some(),
             "re-claiming restores the hold"
@@ -1189,7 +1197,7 @@ mod own_and_give_back {
         let mine = Record {
             id: "ABC-101-orders-mine".into(),
             kind: Kind::Mine,
-            key: "ABC-101".into(),
+            key: prw_sessions::SessionKey::parse("ABC-101"),
             claude: "s-mine-1".into(),
             state: "working".into(),
             began: T0,
@@ -1377,18 +1385,20 @@ mod own_and_give_back {
             )
             .unwrap();
 
+        let sub_2: TicketKey = "SUB-2".parse().unwrap();
+        let story_1: TicketKey = "STORY-1".parse().unwrap();
         assert!(
-            !prw_pr::autofix::FixOwner::took_ticket(&conn, "SUB-2"),
+            !prw_pr::autofix::FixOwner::took_ticket(&conn, Some(&sub_2)),
             "claimed subtask is no longer took_ticket even with story TAKEN"
         );
         assert_eq!(
-            prw_sessions::owner::Owner::of("orders#206", "SUB-2", "SUB-2-branch", None)
+            prw_sessions::owner::Owner::of("orders#206", Some(&sub_2), "SUB-2-branch", None)
                 .session(&conn, &dir)
                 .as_deref(),
             Some("SUB-2-orders")
         );
         assert!(
-            prw_pr::autofix::FixOwner::took_ticket(&conn, "STORY-1"),
+            prw_pr::autofix::FixOwner::took_ticket(&conn, Some(&story_1)),
             "story TAKEN stays set"
         );
 

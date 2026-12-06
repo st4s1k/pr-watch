@@ -100,7 +100,7 @@ impl Env {
         let record = Record {
             id: session_id.into(),
             kind: Kind::Plan,
-            key: key.into(),
+            key: prw_sessions::SessionKey::parse(key),
             host: session_id.into(),
             folder: self.folder.display().to_string(),
             claude: claude.into(),
@@ -552,7 +552,7 @@ fn an_ended_session_on_a_ticket_in_testing_or_with_a_merged_pr_stays_quiet() {
     env.plan_step("PRJ-1934", "PRJ-1934-orders-plan", "c2", "ended", "");
     let picture = Picture {
         mine: true,
-        ticket: "PRJ-1934".into(),
+        ticket: "PRJ-1934".parse().ok(),
         merged: true,
         closed: true,
         ..Picture::default()

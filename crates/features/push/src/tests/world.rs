@@ -9,7 +9,7 @@ use super::*;
 fn session(kind: Kind, key: &str, pr: &str) -> Record {
     Record {
         kind,
-        key: key.into(),
+        key: prw_sessions::SessionKey::parse(key),
         pr: pr.into(),
         ..Record::default()
     }
@@ -17,7 +17,7 @@ fn session(kind: Kind, key: &str, pr: &str) -> Record {
 
 #[test]
 fn a_build_session_started_with_no_pr_is_the_owner_through_its_ticket() {
-    let tickets = vec!["ORD-7".to_string()];
+    let tickets = vec!["ORD-7".parse().unwrap()];
     let build = session(Kind::Build, "ORD-7", "");
     assert!(WorldOf::works(&build, Some(Kind::Build), "o#1", &tickets));
     let other = session(Kind::Build, "ORD-9", "");

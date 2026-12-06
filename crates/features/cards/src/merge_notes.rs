@@ -68,7 +68,8 @@ impl MergeNotes {
         })
     }
 
-    pub fn wait(&self, ticket: &str) -> Value {
+    pub fn wait(&self, ticket: Option<&prw_core::TicketKey>) -> Value {
+        let ticket = ticket.map_or("", prw_core::TicketKey::as_str);
         match &self.held {
             Some(held) => json!({
                 "mark": held.mark.as_ref().map(|kept| Self::mark(held, kept, ticket)),

@@ -134,7 +134,7 @@ fn add_pr(conn: &Connection, number: u32, key: &str, state: &str) {
     let pr_key = format!("orders#{number}");
     let picture = Picture {
         mine: true,
-        ticket: key.into(),
+        ticket: key.parse().ok(),
         merged: state == "merged",
         closed: state == "closed",
         ..Picture::default()

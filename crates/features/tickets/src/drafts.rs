@@ -4,7 +4,7 @@ use std::path::Path;
 
 use serde_json::{json, Value};
 
-use crate::claims::is_key;
+use prw_core::TicketKey;
 
 const QUOTES: [char; 5] = ['"', '\'', '`', '(', '<'];
 const ENDINGS: [char; 9] = [',', ';', ':', '.', '?', '!', ')', '>', '"'];
@@ -40,7 +40,7 @@ impl Drafts<'_> {
                 .split('/')
                 .rev()
                 .skip(1)
-                .find(|part| is_key(part))
+                .find(|part| part.parse::<TicketKey>().is_ok())
                 .unwrap_or(self.key);
             let there = self
                 .state_dir
@@ -82,7 +82,7 @@ impl Drafts<'_> {
         }
     }
     pub fn read(&self, name: &str) -> (u16, Value) {
-        if !is_key(self.key) || !plain(name) {
+        if self.key.parse::<TicketKey>().is_err() || !plain(name) {
             return (
                 400,
                 json!({"ok": false, "message": "Name a ticket's key and a draft's file name"}),

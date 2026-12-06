@@ -57,7 +57,7 @@ impl Ends<'_> {
         }
         let picture = ctx.picture(key).ok()?;
         (job.starts_with("conflict-")
-            && Owner::of(key, &picture.ticket, &picture.branch, Some(*git))
+            && Owner::of(key, picture.ticket.as_ref(), &picture.branch, Some(*git))
                 .held(ctx.conn, state_dir)
                 .is_some())
         .then_some("solved")
@@ -121,8 +121,13 @@ impl<'a> Stage<'a> {
         };
         let Some(word) = ends.word(ctx) else {
             let held = ctx.picture(&key).ok().and_then(|picture| {
-                Owner::of(&key, &picture.ticket, &picture.branch, Some(self.git))
-                    .nothing_to(ctx.conn, state_dir, "stage")
+                Owner::of(
+                    &key,
+                    picture.ticket.as_ref(),
+                    &picture.branch,
+                    Some(self.git),
+                )
+                .nothing_to(ctx.conn, state_dir, "stage")
             });
             return Err(refused(held.unwrap_or_else(|| {
                 format!("no fix job runs on {key}: it is {}", ctx.word(&kept.state))

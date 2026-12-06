@@ -306,7 +306,7 @@ fn follow_skips_mid_turn_and_tells_build_session_on_stop() {
     let record = Record {
         id: "PRJ-9-orders-build".into(),
         kind: Kind::Build,
-        key: "PRJ-9".into(),
+        key: prw_sessions::SessionKey::parse("PRJ-9"),
         host: "PRJ-9-orders-build".into(),
         event: "tool".into(),
         ..Record::default()

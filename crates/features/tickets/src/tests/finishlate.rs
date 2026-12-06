@@ -72,7 +72,7 @@ fn setup(
     reg.add(table);
     let picture = Picture {
         mine: true,
-        ticket: "PRJ-1".into(),
+        ticket: "PRJ-1".parse().ok(),
         merged: true,
         closed: true,
         ..Picture::default()
@@ -89,7 +89,7 @@ fn setup(
         let record = Record {
             id: "PRJ-1-build".into(),
             kind: Kind::Build,
-            key: "PRJ-1".into(),
+            key: prw_sessions::SessionKey::parse("PRJ-1"),
             host: "PRJ-1-build".into(),
             ..Record::default()
         };

@@ -8,7 +8,7 @@ fn memory() -> Connection {
 fn record(pr: &str, key: &str, folder: &str) -> Record {
     Record {
         pr: pr.into(),
-        key: key.into(),
+        key: SessionKey::parse(key),
         folder: folder.into(),
         ..Record::default()
     }
@@ -103,7 +103,7 @@ fn claimed_by(conn: &mut Connection, id: &str, kind: Kind, key: &str, pr: &str) 
     let wanted = Record {
         id: id.into(),
         kind,
-        key: key.into(),
+        key: SessionKey::parse(key),
         pr: pr.into(),
         state: "starting".into(),
         ..Record::default()
@@ -166,7 +166,9 @@ fn a_running_chat_does_not_block_ticket_claim_or_autofix() {
     assert!(Record::worker_of_pr(&conn, "orders#186").unwrap().is_none());
     assert!(Record::of_pr(&conn, "orders#186").unwrap().is_none());
     assert!(Record::of_word(&conn, "API-5110").unwrap().is_none());
-    assert!(Record::story_of(&conn, "API-5110").unwrap().is_none());
+    assert!(Record::story_of(&conn, &"API-5110".parse().unwrap())
+        .unwrap()
+        .is_none());
 }
 
 #[test]
@@ -175,7 +177,7 @@ fn a_stopped_chat_takes_up_only_its_own_session_never_another_chats_on_the_card(
     let chat = |id: &str, since: i64| Record {
         id: id.into(),
         kind: Kind::Chat,
-        key: "API-5110".into(),
+        key: SessionKey::parse("API-5110"),
         since,
         state: "starting".into(),
         ..Record::default()
@@ -205,7 +207,7 @@ fn a_chat_takes_up_its_own_session_whatever_its_name_and_names_a_new_one_by_the_
     let old = Record {
         id: "0a1b2c3d-chat".into(),
         kind: Kind::Chat,
-        key: "0a1b2c3d".into(),
+        key: SessionKey::parse("0a1b2c3d"),
         since: 1,
         state: "starting".into(),
         ..Record::default()
@@ -215,7 +217,7 @@ fn a_chat_takes_up_its_own_session_whatever_its_name_and_names_a_new_one_by_the_
     let ticket_chat = |since: i64| Record {
         id: "API-5110-orders-ticket-chat".into(),
         kind: Kind::Chat,
-        key: "API-5110".into(),
+        key: SessionKey::parse("API-5110"),
         since,
         state: "starting".into(),
         ..Record::default()
@@ -247,7 +249,8 @@ fn every_live_state_that_refuses_a_start_is_named_as_holding_the_pr() {
         claimed_by(&mut conn, "orders-201-fix", Kind::Fix, "", "orders#201");
         conn.execute("UPDATE sessions SET state = ?1", [state])
             .unwrap();
-        let holding = Record::holding(&conn, "orders#201", "", Kind::Review).unwrap();
+        let holding =
+            Record::holding(&conn, "orders#201", &SessionKey::Empty, Kind::Review).unwrap();
         let named: Vec<_> = holding
             .iter()
             .map(|held| (held.id.as_str(), held.state.as_str()))
@@ -296,4 +299,34 @@ fn a_local_work_session_runs_beside_the_ticket_build_and_never_beside_another_lo
     assert_eq!(again, Claim::Has("API-1-orders-local".into()));
     let other = claimed_by(&mut conn, "API-1-orders-plan", Kind::Plan, "API-1", "");
     assert_eq!(other, Claim::Has("API-1-orders-build".into()));
+}
+
+#[test]
+fn pre_change_sqlite_rows_read_every_session_key_shape() {
+    let conn = memory();
+    for (id, raw_key, kind, state) in [
+        ("s-ticket", "PRJ-1", "plan", "working"),
+        ("s-part", "PRJ-1@orders", "build", "ended"),
+        ("s-pr", "orders#12", "review", "working"),
+        ("s-chat", "chat-1", "chat", "working"),
+        ("s-empty", "", "check", "ended"),
+    ] {
+        conn.execute(
+            "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, folder, began)
+             VALUES (?1, ?2, ?3, '', ?2, ?1, '', 1, ?4, '', 1)",
+            params![id, kind, raw_key, state],
+        )
+        .unwrap();
+        let loaded = Record::get(&conn, id).unwrap().unwrap();
+        assert_eq!(loaded.key, SessionKey::parse(raw_key));
+    }
+    let tk: prw_core::TicketKey = "PRJ-1".parse().unwrap();
+    assert_eq!(
+        Record::of_ticket(&conn, &tk).unwrap().unwrap().id,
+        "s-ticket"
+    );
+    assert_eq!(
+        Record::story_of(&conn, &tk).unwrap().unwrap().id,
+        "s-ticket"
+    );
 }

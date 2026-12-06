@@ -1,6 +1,7 @@
-use prw_core::keep;
+use prw_core::optid::OptionId;
 use prw_core::store::Connection;
 use prw_core::wire::{refused, Failure};
+use prw_core::{keep, TicketKey};
 use serde::{Deserialize, Serialize};
 
 use crate::engine::{Ctx, PR};
@@ -336,7 +337,8 @@ pub struct Picture {
     pub approvals: u32,
     pub requested: Vec<String>,
     pub waits: Vec<String>,
-    pub ticket: String,
+    #[serde(default, with = "OptionId")]
+    pub ticket: Option<TicketKey>,
     pub commits: u32,
     pub said: Vec<Said>,
     pub resolved: Vec<Resolved>,
@@ -496,14 +498,19 @@ impl Picture {
         true
     }
 
-    pub fn opened(conn: &mut Connection, key: &str, ticket: &str, now: i64) -> Result<(), Failure> {
+    pub fn opened(
+        conn: &mut Connection,
+        key: &str,
+        ticket: &TicketKey,
+        now: i64,
+    ) -> Result<(), Failure> {
         if keep::Keep::on(conn).picture(PR, key)?.is_some() {
             return Ok(());
         }
         let picture = Picture {
             key: key.into(),
             mine: true,
-            ticket: ticket.into(),
+            ticket: Some(ticket.clone()),
             ..Picture::default()
         };
         let kept = serde_json::to_string(&picture).map_err(|why| refused(why.to_string()))?;

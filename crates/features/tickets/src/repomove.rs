@@ -100,11 +100,12 @@ impl RepoMove<'_> {
             .pr
             .parse::<prw_core::prkey::PrKey>()
             .map_or(String::new(), |pr| pr.number().to_string());
+        let key = session.key.to_string();
         let id = Job {
             kind: session.kind,
             repo,
             pr: &pr,
-            ticket: &session.key,
+            ticket: &key,
             folder: None,
             input: "",
             short: false,

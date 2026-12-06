@@ -6,6 +6,7 @@ use prw_core::keep;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
+use prw_core::TicketKey;
 use prw_pr::autofix;
 
 use crate::listed::Listed;
@@ -14,13 +15,18 @@ use crate::yours::Yours;
 
 pub struct Owner<'a> {
     pub key: &'a str,
-    pub ticket: &'a str,
+    pub ticket: Option<&'a TicketKey>,
     pub branch: &'a str,
     pub git: Option<&'a dyn Git>,
 }
 
 impl<'a> Owner<'a> {
-    pub fn of(key: &'a str, ticket: &'a str, branch: &'a str, git: Option<&'a dyn Git>) -> Self {
+    pub fn of(
+        key: &'a str,
+        ticket: Option<&'a TicketKey>,
+        branch: &'a str,
+        git: Option<&'a dyn Git>,
+    ) -> Self {
         Self {
             key,
             ticket,
@@ -62,15 +68,22 @@ impl<'a> Owner<'a> {
             return None;
         }
         let repo = PrKey::repo_of(self.key).unwrap_or(self.key);
-        let keys: Vec<String> = [
-            Some(self.ticket.to_string()),
-            claimed::Claims(conn).story_of(self.ticket),
-            claimed::Claims(conn).story_label(self.ticket),
-        ]
-        .into_iter()
-        .flatten()
-        .filter(|key| !key.is_empty())
-        .collect();
+        let keys: Vec<String> = self
+            .ticket
+            .map(|ticket| {
+                [
+                    Some(ticket.to_string()),
+                    claimed::Claims(conn)
+                        .story_of(ticket)
+                        .map(|story| story.to_string()),
+                    claimed::Claims(conn).story_label(ticket),
+                ]
+            })
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter(|key| !key.is_empty())
+            .collect();
         let ours = Record::all(conn).ok()?;
         Listed::yours(&ours)
             .into_iter()
@@ -95,7 +108,10 @@ impl<'a> Owner<'a> {
     }
 
     pub fn held(&self, conn: &Connection, state_dir: &StateDir) -> Option<String> {
-        if let Some(claim) = claimed::Claims(conn).held(self.ticket) {
+        if let Some(claim) = self
+            .ticket
+            .and_then(|ticket| claimed::Claims(conn).held(ticket))
+        {
             return Some(claim);
         }
         if let Some(who) = self.claim(conn) {
@@ -107,11 +123,7 @@ impl<'a> Owner<'a> {
         let one = self.found(conn, state_dir)?;
         Some(format!(
             "{} is held by your session {} in {}: PR Watch's session stops here",
-            if self.ticket.is_empty() {
-                self.key
-            } else {
-                self.ticket
-            },
+            self.ticket.map_or(self.key, TicketKey::as_str),
             Self::called(&one),
             one.folder
         ))
@@ -130,7 +142,10 @@ impl<'a> Owner<'a> {
     pub fn by(&self, conn: &Connection, state_dir: &StateDir) -> Option<String> {
         self.session(conn, state_dir)
             .or_else(|| self.claim(conn))
-            .or_else(|| claimed::Claims(conn).by(self.ticket))
+            .or_else(|| {
+                self.ticket
+                    .and_then(|ticket| claimed::Claims(conn).by(ticket))
+            })
     }
 
     pub fn session(&self, conn: &Connection, state_dir: &StateDir) -> Option<String> {

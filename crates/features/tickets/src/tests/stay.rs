@@ -73,7 +73,7 @@ fn world(name: &str, finish_in_jira: bool) -> (PathBuf, StateDir, Connection, Re
     }
     let picture = Picture {
         mine: true,
-        ticket: KEY.into(),
+        ticket: KEY.parse().ok(),
         merged: true,
         closed: true,
         ..Picture::default()
@@ -94,7 +94,7 @@ fn world(name: &str, finish_in_jira: bool) -> (PathBuf, StateDir, Connection, Re
     let record = Record {
         id: SESSION.into(),
         kind: Kind::Build,
-        key: KEY.into(),
+        key: prw_sessions::SessionKey::parse(KEY),
         host: SESSION.into(),
         ..Record::default()
     };

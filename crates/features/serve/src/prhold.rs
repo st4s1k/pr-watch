@@ -114,7 +114,13 @@ impl PrHold {
         Self::stop_with(ctx, pr, &end)
     }
 
-    fn matches_stop(left: Pr, key: &str, repo: &str, ticket: &str, session: &Record) -> bool {
+    fn matches_stop(
+        left: Pr,
+        key: &str,
+        repo: &str,
+        ticket: Option<&prw_core::TicketKey>,
+        session: &Record,
+    ) -> bool {
         let Owner::Session(kind) = prw_pr::pr::def(left).owner else {
             return false;
         };
@@ -124,9 +130,15 @@ impl PrHold {
         if session.pr == key {
             return true;
         }
+        let Some(ticket) = ticket else {
+            return false;
+        };
         left == Pr::Reworking
-            && !ticket.is_empty()
-            && (session.key == ticket || session.key == format!("{ticket}@{repo}"))
+            && session.key.ticket() == Some(ticket)
+            && session
+                .key
+                .part_repo()
+                .is_none_or(|part_repo| part_repo == repo)
     }
 
     pub fn stop_with(ctx: &mut Ctx, pr: &PrKey, end: &End<'_>) -> (bool, String) {
@@ -145,22 +157,23 @@ impl PrHold {
             .ok()
             .flatten()
             .and_then(|facts| serde_json::from_str::<Picture>(&facts).ok())
-            .map(|picture| picture.ticket)
-            .unwrap_or_default();
-        if left == Pr::Reworking && !ticket.is_empty() {
-            let work = prw_tickets::ticket::Ticket::of(ctx.conn, &ticket);
-            if work.takes(ctx.reg, prw_tickets::event::StepEvent::Stop, Who::You) {
-                let _ = work.move_as(
-                    (ctx.conn, ctx.reg),
-                    (prw_tickets::event::StepEvent::Stop, Who::You),
-                    None,
-                    ctx.now,
-                );
+            .and_then(|picture| picture.ticket);
+        if left == Pr::Reworking {
+            if let Some(ref ticket) = ticket {
+                let work = prw_tickets::ticket::Ticket::of(ctx.conn, ticket.as_str());
+                if work.takes(ctx.reg, prw_tickets::event::StepEvent::Stop, Who::You) {
+                    let _ = work.move_as(
+                        (ctx.conn, ctx.reg),
+                        (prw_tickets::event::StepEvent::Stop, Who::You),
+                        None,
+                        ctx.now,
+                    );
+                }
             }
         }
         let mut ended = 0usize;
         for session in Record::live(ctx.conn).unwrap_or_default() {
-            if Self::matches_stop(left, &key, pr.repo(), &ticket, &session)
+            if Self::matches_stop(left, &key, pr.repo(), ticket.as_ref(), &session)
                 && end.close(ctx.conn, &session).is_ok()
             {
                 ended += 1;

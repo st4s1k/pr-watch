@@ -13,7 +13,7 @@ fn world(mine: bool) -> World {
     let plan = Record {
         id: PLAN.into(),
         kind: Kind::Plan,
-        key: "ORD-5".into(),
+        key: prw_sessions::SessionKey::parse("ORD-5"),
         host: PLAN.into(),
         since: NOW - 600,
         began: NOW - 600,
@@ -24,7 +24,7 @@ fn world(mine: bool) -> World {
     w.picture(&Picture {
         key: KEY.into(),
         mine,
-        ticket: "ORD-5".into(),
+        ticket: Some("ORD-5".parse().unwrap()),
         ..Picture::default()
     });
     w

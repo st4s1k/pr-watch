@@ -34,7 +34,7 @@ fn reviewed(name: &str, board: Option<&MockTicketBoard>) -> World {
     world.picture(&Picture {
         key: KEY.into(),
         head: "abc123".into(),
-        ticket: "ORD-5".into(),
+        ticket: Some("ORD-5".parse().unwrap()),
         ..Picture::default()
     });
     world.ctx(|_, _, _, ctx| {

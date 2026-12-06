@@ -232,8 +232,8 @@ impl Repos {
             .sum();
         let ticket_of = |key: &str| {
             let read = self.found.iter().find(|picture| picture.key == key);
-            read.map(|picture| picture.ticket.clone())
-                .unwrap_or_default()
+            read.and_then(|picture| picture.ticket.as_ref())
+                .map_or_else(String::new, ToString::to_string)
         };
         Report {
             repos,

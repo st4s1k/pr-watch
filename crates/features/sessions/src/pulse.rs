@@ -502,9 +502,10 @@ impl<'a> Pulse<'a> {
     }
 
     fn waits_for_the_mac(marks: &[macwait::Mark], session: &Record) -> bool {
+        let key = session.key.to_string();
         marks.iter().any(|mark| {
             (!session.folder.is_empty() && mark.folder.starts_with(&session.folder))
-                || (!session.key.is_empty() && mark.key.as_deref() == Some(session.key.as_str()))
+                || (!key.is_empty() && mark.key.as_deref() == Some(key.as_str()))
         })
     }
 

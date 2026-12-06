@@ -147,6 +147,17 @@ impl FieldsSection<'_> {
         for setting in settings {
             ui.add_space(theme::KIT_SECTION_GAP);
             if !setting.group.is_empty() {
+                ui.add_space(theme::ROW_GAP);
+                let (line, _) = ui.allocate_exact_size(
+                    eframe::egui::vec2(ui.available_width(), theme::KIT_STROKE),
+                    eframe::egui::Sense::hover(),
+                );
+                ui.painter().hline(
+                    line.x_range(),
+                    line.center().y,
+                    eframe::egui::Stroke::new(theme::KIT_STROKE, t.hair),
+                );
+                ui.add_space(theme::ROW_GAP);
                 ui.label(
                     RichText::new(&setting.group)
                         .font(theme::semibold(theme::BODY))

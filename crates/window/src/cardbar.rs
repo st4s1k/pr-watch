@@ -135,8 +135,10 @@ impl CardBar {
                     *outs.did_wanted = Some((card.repo.clone(), card.number, panel.clone()));
                 }
             }
-            let stages = RowAction::chip(ui, "Stages")
-                .on_hover_text("Where this PR is: its steps, Review to Merged");
+            let stages = prw_ui::widgets::tooltip(
+                RowAction::chip(ui, "Stages"),
+                "Where this PR is: its steps, Review to Merged",
+            );
             if stages.clicked() {
                 *outs.show = Some(Show::Pr(card.key.clone()));
             }

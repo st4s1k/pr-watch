@@ -1254,3 +1254,117 @@ fn a_cut_session_line_shows_in_full_on_hover() {
         "the hover shows the cut line whole"
     );
 }
+
+fn collect_session_text_rects(
+    shape: &eframe::egui::Shape,
+    out: &mut Vec<(String, eframe::egui::Rect)>,
+) {
+    match shape {
+        eframe::egui::Shape::Vec(items) => {
+            for item in items {
+                collect_session_text_rects(item, out);
+            }
+        }
+        eframe::egui::Shape::Text(text) => {
+            out.push((text.galley.text().to_owned(), text.visual_bounding_rect()));
+        }
+        _ => {}
+    }
+}
+
+#[test]
+fn session_row_keeps_both_lines_inside_its_rect_in_every_theme() {
+    fix_clock();
+    let answer = sessions_world();
+    let row = &answer.rows[0];
+    let now = prw_core::clock::now();
+    for scheme in prw_ui::themes::Scheme::ALL {
+        for wide in [360.0_f32, 240.0_f32] {
+            let palette = scheme.palette;
+            let row_copy = row.clone();
+            let mut harness = Harness::builder()
+                .with_size(eframe::egui::vec2(wide, 120.0))
+                .with_context_setup(move |ctx| {
+                    prw_window::window::Window::setup(ctx);
+                    prw_ui::theme::install(ctx, palette);
+                    ctx.all_styles_mut(|style| {
+                        if let Some(font) =
+                            style.text_styles.get_mut(&eframe::egui::TextStyle::Body)
+                        {
+                            font.size = prw_ui::theme::BODY + 6.0;
+                        }
+                    });
+                })
+                .build_ui(move |ui| {
+                    let pending = prw_window::pending::Pending::default();
+                    let _ = prw_window::sessionrow::SessionRowView {
+                        row: &row_copy,
+                        now,
+                        pending: &pending,
+                    }
+                    .show(ui);
+                });
+            harness.run_steps(2);
+            let row_rect = harness.get_by_label_contains("api #212").rect();
+            let export = harness.get_by_label("Export").rect();
+            let stop = harness.get_by_label("Stop").rect();
+            let pad = prw_ui::theme::ROW_PAD;
+            let body_h = harness
+                .ctx
+                .global_style()
+                .text_styles
+                .get(&eframe::egui::TextStyle::Body)
+                .map_or(prw_ui::theme::ROW, |f| f.size)
+                .max(prw_ui::theme::ROW);
+            assert!(
+                row_rect.height() >= 2.0 * body_h + 2.0 * pad,
+                "{} (w={wide}): row height {} leaves no room for scaled body + pad",
+                scheme.name,
+                row_rect.height()
+            );
+            assert!(
+                export.top() >= row_rect.top() + pad - 0.5
+                    && export.bottom() <= row_rect.bottom() - pad + 0.5
+                    && stop.top() >= row_rect.top() + pad - 0.5,
+                "{} (w={wide}): presses ({export:?}, {stop:?}) lack vertical pad inside {row_rect:?}",
+                scheme.name
+            );
+            let mut texts = Vec::new();
+            for clipped in &harness.output().shapes {
+                collect_session_text_rects(&clipped.shape, &mut texts);
+            }
+            let first = texts
+                .iter()
+                .find(|(text, _)| {
+                    text.contains("api #212") || text.starts_with("a…") || text == "…"
+                })
+                .expect("line 1 text painted")
+                .1;
+            let second = texts
+                .iter()
+                .find(|(text, _)| text.contains("Reading") || text == "…")
+                .expect("line 2 text painted")
+                .1;
+            assert!(
+                row_rect.top() <= first.top() && first.bottom() <= row_rect.bottom(),
+                "{} (w={wide}): line 1 ({first:?}) clipped outside row ({row_rect:?})",
+                scheme.name
+            );
+            assert!(
+                first.right() <= stop.left() + 0.5,
+                "{} (w={wide}): line 1 ({first:?}) overlaps Stop ({stop:?})",
+                scheme.name
+            );
+            assert!(
+                row_rect.top() <= second.top() && second.bottom() <= row_rect.bottom(),
+                "{} (w={wide}): line 2 ({second:?}) clipped outside row ({row_rect:?})",
+                scheme.name
+            );
+            assert!(
+                first.bottom() <= second.top() + 0.5,
+                "{} (w={wide}): line 1 ({first:?}) overlaps line 2 ({second:?})",
+                scheme.name
+            );
+        }
+    }
+}

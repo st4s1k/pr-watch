@@ -72,7 +72,7 @@ impl RowAction<'_> {
         let response = if self.hover.is_empty() {
             response
         } else {
-            response.on_hover_text(self.hover)
+            widgets::tooltip(response, self.hover)
         };
         if let Some(place) = place {
             place.reason(ui);
@@ -133,7 +133,7 @@ impl RowAction<'_> {
         let words = ui.painter().layout_no_wrap(
             label.to_string(),
             theme::regular(theme::CHIP_TEXT),
-            t.blue,
+            t.text,
         );
         let size = egui::vec2(
             words.size().x + theme::WIDE_GAP * 2.0,

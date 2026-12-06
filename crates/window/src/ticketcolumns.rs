@@ -42,7 +42,9 @@ impl Columns {
             status: if row.quiet.status {
                 columns.status
             } else {
-                columns.status.max(width(&row.status))
+                columns
+                    .status
+                    .max(prw_ui::widgets::status_width(ui, &row.status))
             },
         })
     }

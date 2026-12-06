@@ -96,9 +96,7 @@ impl Chain {
                 Step::Subscription => true,
             })
             .collect();
-        let mut steps = match pick {
-            Source::Order => available.clone(),
-            Source::Subscription => vec![Step::Subscription],
+        match pick {
             Source::Api => {
                 if masters.api {
                     vec![Step::Api]
@@ -111,26 +109,23 @@ impl Chain {
                 .copied()
                 .filter(|step| step.cli() == Cli::Agy)
                 .collect(),
-        };
-        let fallback_for = match pick {
-            Source::Order => None,
-            Source::Subscription | Source::Api => Some(Cli::Claude),
-            Source::Antigravity => Some(Cli::Agy),
-        };
-        if let Some(primary) = fallback_for {
-            if primary == Cli::Agy && !steps.contains(&Step::Subscription) {
-                steps.push(Step::Subscription);
-            }
-            for step in &available {
-                if step.cli() != primary && !steps.contains(step) {
-                    steps.push(*step);
+            Source::Order => {
+                let mut steps = available;
+                if !steps.contains(&Step::Subscription) {
+                    steps.push(Step::Subscription);
                 }
+                steps
+            }
+            Source::Subscription => {
+                let mut steps = vec![Step::Subscription];
+                for step in &available {
+                    if step.cli() != Cli::Claude && !steps.contains(step) {
+                        steps.push(*step);
+                    }
+                }
+                steps
             }
         }
-        if !steps.contains(&Step::Subscription) {
-            steps.push(Step::Subscription);
-        }
-        steps
     }
 
     pub fn api_agy(src: &ChainSources, _pick: Source) -> Vec<Step> {

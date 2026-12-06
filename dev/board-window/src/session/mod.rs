@@ -38,8 +38,9 @@ pub use texts::{Texts, BACKGROUND_PROMPT, NO_WAKEUPS, SCREEN_RULE, WORKFLOWS_NOT
 use crate::reader::agy::Keys;
 use crate::reader::cloudcompare::Compare;
 use crate::reader::quota::Quota;
-use crate::reader::settings::{JOBS, JOB_SETTINGS};
+use crate::reader::settings::{Source, JOBS, JOB_SETTINGS};
 use crate::reader::sources::{Pool, Step};
+use crate::reader::when::When;
 use agy::{Agy, AGY_GOES_ON};
 use chain::{Chain, ChainSources};
 use clock::Clock;
@@ -47,6 +48,7 @@ use cloud::{Cloud, CloudEnd, BLOCKER};
 use config::SessionConfig;
 use ends::Ends;
 use goeson::GoesOn;
+use jiff::tz::TimeZone;
 use limitwait::LimitWait;
 use prw_core::cli::headless::Headless;
 use prw_core::cli::Cli;
@@ -77,6 +79,13 @@ struct Walk {
     late: bool,
     urgent: bool,
     job_waits: bool,
+    pick: Source,
+}
+
+impl Walk {
+    fn held_pick(self) -> bool {
+        matches!(self.pick, Source::Antigravity | Source::Api)
+    }
 }
 
 struct QuotaPick {
@@ -167,7 +176,7 @@ impl<'a> Session<'a> {
         let mut on_agy;
         let mut in_cloud;
         let mut out_till = 0;
-        let (order, pick, masters) = (
+        let (order, pick, mut masters) = (
             self.sources.order(stage),
             self.sources.pick(stage),
             self.sources.masters(),
@@ -203,14 +212,15 @@ impl<'a> Session<'a> {
                 ));
             }
         }
-        let steps = Chain::of(&src, pick, masters, &base_set, label);
+        let mut steps = Chain::of(&src, pick, masters, &base_set, label);
         let job_waits = label != "doctor" && JOBS.iter().any(|(key, ..)| *key == label);
         let mut walk = Walk {
             late: Chain::credit_after_subscription(&src, pick, masters, &base_set, label),
             urgent: false,
             job_waits,
+            pick,
         };
-        if steps.is_empty() {
+        if steps.is_empty() && !walk.held_pick() {
             self.state
                 .say(&format!("  {label} session: no step left to run"));
             return End {
@@ -289,7 +299,10 @@ impl<'a> Session<'a> {
                     return End::waits_for_source();
                 }
                 if !told {
-                    if job_week_only {
+                    if walk.held_pick() {
+                        let line = self.held_wait_line(label, pick, masters, &steps);
+                        self.state.say(&line);
+                    } else if job_week_only {
                         self.state.say(&format!(
                             "  {label} session: the Claude week is at 100 %: it waits for the reset"
                         ));
@@ -301,6 +314,21 @@ impl<'a> Session<'a> {
                     told = true;
                 }
                 self.clock.sleep(ROOM_LOOK);
+                if walk.held_pick() {
+                    masters = self.sources.masters();
+                    if masters.agy {
+                        for step in Chain::api_agy(&src, pick) {
+                            let has_key = self.sources.agy_key(&step);
+                            match step {
+                                Step::Agy(Pool::Gemini, _) => src.keys.gemini = has_key,
+                                _ => src.keys.claude = has_key,
+                            }
+                        }
+                    }
+                    steps = Chain::of(&src, pick, masters, &base_set, label);
+                    quota.rested = vec![false; steps.len()];
+                    quota.checked = false;
+                }
                 (at, tried) = (0, vec![false; steps.len()]);
                 continue;
             }
@@ -434,7 +462,7 @@ impl<'a> Session<'a> {
             if step == Step::Api && Ends::credit_gone(&text, &err) {
                 tried[at] = true;
                 let next_at = self.next_ready(&steps, &tried, walk, &mut quota);
-                if next_at.is_none() && self.no_source_yet(&steps, walk) {
+                if next_at.is_none() && (walk.held_pick() || self.no_source_yet(&steps, walk)) {
                     self.sessions.credit_used_up("on a source once it opens");
                     self.state.say(&format!("  {label} session: the API credit ran out: it waits for a source with room"));
                     if !sid_text.is_empty() {
@@ -834,7 +862,38 @@ impl<'a> Session<'a> {
     }
 
     fn no_source_yet(&self, steps: &[Step], walk: Walk) -> bool {
-        self.held_for_room(steps, walk) || self.skip_subscription_for_week(steps, walk)
+        (walk.held_pick() && !steps.iter().any(|s| self.sources.ready(s)))
+            || self.held_for_room(steps, walk)
+            || self.skip_subscription_for_week(steps, walk)
+    }
+
+    fn held_wait_line(
+        &self,
+        label: &str,
+        pick: Source,
+        masters: masters::Masters,
+        steps: &[Step],
+    ) -> String {
+        match pick {
+            Source::Antigravity if !masters.agy => {
+                format!(
+                    "  {label} session: Antigravity is off for all: it waits until you turn it on"
+                )
+            }
+            Source::Antigravity => match self
+                .refill(steps)
+                .and_then(|until| When::back(until, self.clock.now(), &TimeZone::system(), ""))
+            {
+                Some(when) => {
+                    format!("  {label} session: Antigravity is out of quota: it waits until {when}")
+                }
+                None => format!("  {label} session: Antigravity has no step ready: it waits"),
+            },
+            Source::Api if !masters.api => {
+                format!("  {label} session: Claude API credit is off for all: it waits until you turn it on")
+            }
+            _ => format!("  {label} session: Claude API credit is resting: it waits"),
+        }
     }
 
     fn refill(&self, steps: &[Step]) -> Option<i64> {

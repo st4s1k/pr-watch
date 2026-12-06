@@ -538,7 +538,8 @@ fn the_login_gone_writes_login_failed_and_a_result_line_wins() {
 #[test]
 fn the_credit_gone_goes_on_at_once_once_with_no_cut_counted() {
     let mut w = Fake {
-        pick: Some(Source::Api),
+        pick: Some(Source::Order),
+        order: Some(vec![Step::Api, Step::Subscription]),
         api_ready: true,
         ..world(&[
             Run {
@@ -565,7 +566,8 @@ fn the_credit_gone_goes_on_at_once_once_with_no_cut_counted() {
     assert_eq!(w.slept, Vec::<u64>::new());
 
     let mut afresh = Fake {
-        pick: Some(Source::Api),
+        pick: Some(Source::Order),
+        order: Some(vec![Step::Api, Step::Subscription]),
         api_ready: true,
         ..world(&[
             failed(
@@ -3072,4 +3074,145 @@ fn subscription_pick_falls_back_on_no_room_and_waits_on_full_week_when_agy_rests
     assert_eq!(end.result, "READY abc1234 build");
     assert_eq!(wait_week.slept.len(), 2);
     assert_eq!(wait_week.full_waits, [true]);
+}
+
+#[test]
+fn held_antigravity_waits_when_all_steps_rest_and_runs_once_one_is_ready() {
+    let mut w = Fake {
+        pick: Some(Source::Antigravity),
+        order: Some(sessionkit::neon_order()),
+        agy: true,
+        hold: HoldFlags {
+            resting: true,
+            ..HoldFlags::default()
+        },
+        refill: 2,
+        ..world(&[answered(READY)])
+    };
+    let end = run(&mut w, "Do it.", "build");
+    assert_eq!(end.result, "READY abc1234 build");
+    assert_eq!(bins(&w), ["agy"]);
+    assert_eq!(w.slept.len(), 2);
+    assert!(
+        w.said
+            .iter()
+            .any(|l| l.contains("Antigravity") && l.contains("waits")),
+        "expected held wait log line, got {:?}",
+        w.said
+    );
+
+    let mut no_wait = Fake {
+        pick: Some(Source::Antigravity),
+        order: Some(sessionkit::neon_order()),
+        agy: true,
+        hold: HoldFlags {
+            resting: true,
+            ..HoldFlags::default()
+        },
+        ..world(&[])
+    };
+    let end = run_session(
+        &mut no_wait,
+        "Do it.",
+        "build",
+        Opts {
+            no_source_wait: true,
+            ..Opts::default()
+        },
+    );
+    assert_eq!(end, End::waits_for_source());
+    assert!(no_wait.calls.is_empty());
+
+    let mut off = Fake {
+        pick: Some(Source::Antigravity),
+        order: Some(sessionkit::neon_order()),
+        agy: false,
+        ..world(&[])
+    };
+    let end = run_session(
+        &mut off,
+        "Do it.",
+        "build",
+        Opts {
+            no_source_wait: true,
+            ..Opts::default()
+        },
+    );
+    assert_eq!(end, End::waits_for_source());
+    assert!(off.calls.is_empty());
+}
+
+#[test]
+fn held_antigravity_stops_after_non_refusal_failure_instead_of_waiting() {
+    let mut w = Fake {
+        pick: Some(Source::Antigravity),
+        order: Some(sessionkit::neon_order()),
+        agy: true,
+        item_parked: |_, _, sleeps| sleeps >= 1,
+        ..world(&[failed("", "")])
+    };
+    let end = run_session(
+        &mut w,
+        "Do it.",
+        "build",
+        Opts {
+            item: "item-1".into(),
+            ..Opts::default()
+        },
+    );
+    assert!(!end.stopped, "must not wait and get stopped: {end:?}");
+    assert!(w.slept.is_empty(), "must not sleep: {:?}", w.slept);
+    assert_eq!(bins(&w), ["agy"]);
+    assert!(
+        w.said
+            .iter()
+            .any(|l| l.contains("Antigravity stopped partway: no step left to run")),
+        "expected stop-partway line, got {:?}",
+        w.said
+    );
+    assert!(
+        !w.said.iter().any(|l| l.contains("waits")),
+        "must not log a wait, got {:?}",
+        w.said
+    );
+}
+
+#[test]
+fn held_api_waits_on_credit_gone_and_resumes_when_back() {
+    let gone = Run {
+        answer: "Credit balance is too low\n",
+        sid: "sid-1\n",
+        ..Run::default()
+    };
+    let mut w = Fake {
+        pick: Some(Source::Api),
+        order: Some(vec![Step::Api, Step::Subscription]),
+        api_ready: true,
+        api_back: 2,
+        ..world(&[gone, answered(READY)])
+    };
+    let end = run(&mut w, "Do it.", "build");
+    assert_eq!(
+        (end.result.as_str(), bins(&w)),
+        ("READY abc1234 build", vec!["api", "api"]),
+        "held API waits and resumes on API, never taking the subscription"
+    );
+    assert_eq!(w.slept.len(), 2);
+    assert!(
+        w.calls[1].args.iter().any(|arg| arg == "sid-1"),
+        "expected resume with sid-1, got {:?}",
+        w.calls[1].args
+    );
+    assert!(
+        w.said
+            .iter()
+            .any(|l| l.contains("Claude API credit is resting: it waits")),
+        "expected held API wait line, got {:?}",
+        w.said
+    );
+    assert!(
+        w.said.iter().all(|l| !l.contains("no step left to run")),
+        "must not break with no step left to run, got {:?}",
+        w.said
+    );
 }

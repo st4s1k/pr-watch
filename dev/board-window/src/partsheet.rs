@@ -184,6 +184,10 @@ pub fn sheet(ui: &mut Ui, b: &mut Board) {
         part(ui, b, "dropdown", NORMAL, |ui, _, _, id| {
             Controls::dropdown(ui, id, "one", &["one", "two"], &[]);
         });
+        part(ui, b, "dropdown_face", NORMAL, |ui, _, _, id| {
+            let notes = ["first".to_string(), "second".to_string()];
+            Controls::dropdown_face(ui, id, "one", "one \u{b7} first", &["one", "two"], &notes);
+        });
         part(ui, b, "pick", NORMAL, |ui, b, _, id| {
             Controls::pick(ui, b, id, "one", &["one", "two"], None, |_| vec![]);
         });

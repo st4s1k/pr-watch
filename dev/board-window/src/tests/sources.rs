@@ -43,11 +43,13 @@ fn the_hover_says_why_antigravity_does_not_run() {
     let when = Sources::back(&read(true, ahead), "").unwrap();
     assert_eq!(
         Sources::hover(&read(true, ahead), "tools"),
-        Some(format!("Your pick is Antigravity. It is out of quota, so this runner runs on the subscription until {when}."))
+        Some(format!(
+            "Your pick is Antigravity. It is out of quota, so this runner waits until {when}."
+        ))
     );
     assert_eq!(
         Sources::hover(&read(false, 0), "tools").as_deref(),
-        Some("Your pick is Antigravity. It is off for all, so this runner runs on the subscription until you turn it on.")
+        Some("Your pick is Antigravity. It is off for all, so this runner waits until you turn it on.")
     );
     assert_eq!(Sources::hover(&read(true, 0), "tools"), None, "it runs");
     assert_eq!(
@@ -71,7 +73,9 @@ fn the_hover_names_the_day_when_the_wait_ends_on_another() {
         .strftime("%a %-d %b %H:%M");
     assert_eq!(
         Sources::hover(&read(true, week), "tools"),
-        Some(format!("Your pick is Antigravity. It is out of quota, so this runner runs on the subscription until {date}."))
+        Some(format!(
+            "Your pick is Antigravity. It is out of quota, so this runner waits until {date}."
+        ))
     );
 }
 

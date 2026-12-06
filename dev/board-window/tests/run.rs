@@ -452,11 +452,13 @@ fn the_antigravity_note_shows_a_time_ahead_only() {
     }
     assert_eq!(
         h.get_by_label("source tools").value().as_deref(),
-        Some("Claude subscription")
+        Some("Antigravity")
     );
     assert_eq!(
         hover_of(&h, "source tools"),
-        Some(format!("Your pick is Antigravity. It is out of quota, so this runner runs on the subscription until {until}."))
+        Some(format!(
+            "Your pick is Antigravity. It is out of quota, so this runner waits until {until}."
+        ))
     );
     let y = |name: &str| h.get_by_label(name).rect().min.y;
     let (before, after) = (
@@ -497,11 +499,11 @@ fn the_antigravity_note_shows_a_time_ahead_only() {
     fold(&mut h, "Settings");
     assert_eq!(
         h.get_by_label("source tools").value().as_deref(),
-        Some("Claude subscription")
+        Some("Antigravity")
     );
     assert_eq!(
         hover_of(&h, "source tools").as_deref(),
-        Some("Your pick is Antigravity. It is off for all, so this runner runs on the subscription until you turn it on.")
+        Some("Your pick is Antigravity. It is off for all, so this runner waits until you turn it on.")
     );
 }
 
@@ -517,7 +519,9 @@ fn the_antigravity_note_names_the_day_when_the_wait_ends_on_another() {
     h.get_by_label(&format!("Claude subscription refused, back {date}"));
     assert_eq!(
         hover_of(&h, "source tools"),
-        Some(format!("Your pick is Antigravity. It is out of quota, so this runner runs on the subscription until {date}."))
+        Some(format!(
+            "Your pick is Antigravity. It is out of quota, so this runner waits until {date}."
+        ))
     );
 }
 

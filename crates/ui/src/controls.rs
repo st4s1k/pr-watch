@@ -170,7 +170,6 @@ pub fn pick_face<S: AsRef<str>>(
     .0
 }
 
-#[allow(clippy::too_many_arguments)]
 pub fn dropdown_face<S: AsRef<str>>(
     ui: &mut Ui,
     name: &str,

@@ -20,8 +20,10 @@ A topic's states are open, asking, digging, waiting, settled and closed (the mai
 the topic waits for the maintainer, for a question, a pick or a yes on a picture (2026-11-19, topics-tree). Settled means the
 fix is picked and the item queued or built. Closed means this skill ran on it.
 
-First, delete every closed topic whose file has not changed for over a day: `~/.pr-watch-dev/topics/<name>.md`, its
-pictures `~/.pr-watch-dev/topics/images/<name>-*`. Follow-up topics stay. Git ignores
+First, delete every closed topic whose file has not changed for over a day: `~/.pr-watch-dev/topics/done/<name>.md`, its
+pictures `~/.pr-watch-dev/topics/images/<name>-*`. Follow-up topics stay. A picture that a spec in
+`~/.pr-watch-dev/queue/items/` links stays until its item is in `~/.pr-watch-dev/queue/done/`. On 2026-12-06 twelve
+built items had lost their linked pictures, and the next sweep was to remove the mockup of a waiting item. Git ignores
 `~/.pr-watch-dev/topics`, so this cannot be undone. The maintainer, 2026-11-07 23:52, "yes" to "more than a day old topics
 deleted", with "a bit of a buffer".
 

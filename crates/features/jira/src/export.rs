@@ -9,6 +9,7 @@ use prw_core::git::Git;
 use prw_core::statedir::StateDir;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_core::wire::{usage, Failure, Reply};
+use prw_core::TicketKey;
 
 use crate::{failure, Filing, IssueXml};
 
@@ -32,7 +33,8 @@ impl<'a> Export<'a> {
     }
 
     fn xml(&self, key: &str) -> Result<String, Failure> {
-        let text = self.board.export_xml(key).map_err(failure)?;
+        let parsed: TicketKey = key.parse()?;
+        let text = self.board.export_xml(&parsed).map_err(failure)?;
         if IssueXml::of(&text)
             .all("key")
             .iter()
@@ -204,20 +206,16 @@ impl<'a> Export<'a> {
     pub fn text(&self, keys: &[&str]) -> Reply {
         let mut out = String::new();
         for key in keys {
+            let parsed: TicketKey = key.parse()?;
             let ticket = self
                 .board
-                .read_ticket(key, TicketScope::Text)
+                .read_ticket(&parsed, TicketScope::Text)
                 .map_err(failure)?;
             let description = ticket.description_text();
-            let shown_key = if ticket.key.is_empty() {
-                *key
-            } else {
-                ticket.key.as_str()
-            };
             let _ = writeln!(
                 out,
                 "===== {} | {} | {}",
-                shown_key, ticket.status.name, ticket.summary
+                ticket.key, ticket.status.name, ticket.summary
             );
             let _ = writeln!(
                 out,

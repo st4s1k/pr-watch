@@ -219,9 +219,9 @@ pub(crate) fn found_people(query: &str) -> Vec<Person> {
         .collect()
 }
 
-pub(crate) fn screen_ticket(key: &str) -> Result<Ticket, Fail> {
+pub(crate) fn screen_ticket(key: &prw_core::TicketKey) -> Result<Ticket, Fail> {
     let raw = read(&format!("/rest/api/3/issue/{key}"))?;
-    Ok(Ticket::from_rest(&raw, None, &[], true))
+    Ticket::from_rest(&raw, None, &[], true)
 }
 
 pub(crate) fn screen_types(project: &str) -> Result<Vec<IssueTypeSpec>, Fail> {
@@ -277,7 +277,7 @@ pub(crate) fn screen_board() -> MockTicketBoard {
     board
 }
 
-pub(crate) fn creating(answer: Result<String, Fail>) -> (MockTicketBoard, Sent) {
+pub(crate) fn creating(answer: Result<prw_core::TicketKey, Fail>) -> (MockTicketBoard, Sent) {
     let mut board = screen_board();
     let sent = Sent::default();
     let kept = Arc::clone(&sent);
@@ -291,15 +291,15 @@ pub(crate) fn creating(answer: Result<String, Fail>) -> (MockTicketBoard, Sent) 
     (board, sent)
 }
 
-pub(crate) fn refused(line: &str) -> Result<String, Fail> {
+pub(crate) fn refused(line: &str) -> Result<prw_core::TicketKey, Fail> {
     Err(Fail::Failed {
         status: Some(400),
         line: line.to_string(),
     })
 }
 
-pub(crate) fn made() -> String {
-    "PRJ-2300".into()
+pub(crate) fn made() -> prw_core::TicketKey {
+    "PRJ-2300".parse().unwrap()
 }
 
 pub(crate) fn fields(sent: &Sent) -> Value {

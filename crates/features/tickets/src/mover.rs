@@ -3,6 +3,8 @@ use prw_core::jira::ticket::Ticket;
 use prw_core::jira::Fail;
 use prw_core::log;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
+use prw_core::ticketkey::BadTicketKey;
+use prw_core::TicketKey;
 
 use crate::columns::Columns;
 use crate::moves::lowered;
@@ -23,6 +25,13 @@ fn transition<'a>(listed: &'a [Transition], status: &str) -> Option<&'a Transiti
         .find(|one| path::plain(&one.to_name) == path::plain(status))
 }
 
+pub(crate) fn parse_key(key: &str) -> Result<TicketKey, Fail> {
+    key.parse().map_err(|err: BadTicketKey| Fail::Failed {
+        status: None,
+        line: err.to_string(),
+    })
+}
+
 pub(crate) enum Qa {
     Can,
     Cannot,
@@ -31,8 +40,9 @@ pub(crate) enum Qa {
 
 impl Qa {
     pub(crate) fn read(board: &dyn TicketBoard, story: &str) -> Result<Qa, Fail> {
+        let story_key = parse_key(story)?;
         let page = format!("{}/browse/{story}", board.site());
-        for comment in board.comments(story)? {
+        for comment in board.comments(&story_key)? {
             let Some(text) = prw_jira::Issue::status_text_of(&comment) else {
                 continue;
             };
@@ -99,7 +109,10 @@ impl Mover<'_> {
         columns: Option<&Columns>,
     ) -> Result<String, Fail> {
         let Slot { key, point } = slot;
-        let ticket = self.board.read_ticket(key, TicketScope::MoveState)?;
+        let ticket_key = parse_key(key)?;
+        let ticket = self
+            .board
+            .read_ticket(&ticket_key, TicketScope::MoveState)?;
         let name = if ticket.status.name.is_empty() {
             "its status".to_string()
         } else {
@@ -115,21 +128,22 @@ impl Mover<'_> {
         if point == "start" && category != read::TODO {
             return Ok(format!("Left in {name}: not To Do"));
         }
-        self.go(slot, &name, &ticket, status, why)
+        self.go(slot, &ticket_key, &name, &ticket, status, why)
     }
 
     fn go(
         &self,
         slot: Slot,
+        ticket_key: &TicketKey,
         name: &str,
         ticket: &Ticket,
         status: &str,
         why: &str,
     ) -> Result<String, Fail> {
         let (board, key) = (self.board, slot.key);
-        let offered = board.transitions(key)?;
+        let offered = board.transitions(ticket_key)?;
         if let Some(chosen) = transition(&offered, status) {
-            self.send(key, chosen)?;
+            self.send(ticket_key, chosen)?;
             let moved = if chosen.to_name.is_empty() {
                 status
             } else {
@@ -148,7 +162,7 @@ impl Mover<'_> {
             kind: &kind,
         };
         if let Some(route) = transitions.shortest(name, &offered, status)? {
-            return self.walk(slot, name, offered, &route, status, why);
+            return self.walk(slot, ticket_key, name, offered, &route, status, why);
         }
         let targets: Vec<&str> = offered
             .iter()
@@ -174,8 +188,9 @@ impl Mover<'_> {
 
     pub(crate) fn way(&self, key: &str, status: &str) -> Result<bool, Fail> {
         let board = self.board;
-        let ticket = board.read_ticket(key, TicketScope::MoveState)?;
-        let offered = board.transitions(key)?;
+        let ticket_key = parse_key(key)?;
+        let ticket = board.read_ticket(&ticket_key, TicketScope::MoveState)?;
+        let offered = board.transitions(&ticket_key)?;
         if transition(&offered, status).is_some() {
             return Ok(true);
         }
@@ -191,7 +206,10 @@ impl Mover<'_> {
     }
 
     pub(crate) fn reopen(&self, key: &str) -> Result<String, Fail> {
-        let ticket = self.board.read_ticket(key, TicketScope::MoveState)?;
+        let ticket_key = parse_key(key)?;
+        let ticket = self
+            .board
+            .read_ticket(&ticket_key, TicketScope::MoveState)?;
         let name = if ticket.status.name.is_empty() {
             "its status"
         } else {
@@ -208,6 +226,7 @@ impl Mover<'_> {
                 key,
                 point: "reopen",
             },
+            &ticket_key,
             name,
             &ticket,
             REOPENED,
@@ -215,13 +234,14 @@ impl Mover<'_> {
         )
     }
 
-    fn send(&self, key: &str, chosen: &Transition) -> Result<(), Fail> {
+    fn send(&self, key: &TicketKey, chosen: &Transition) -> Result<(), Fail> {
         self.board.move_ticket(key, &chosen.id)
     }
 
     fn walk(
         &self,
         slot: Slot,
+        ticket_key: &TicketKey,
         from: &str,
         offers: Vec<Transition>,
         route: &[String],
@@ -233,13 +253,13 @@ impl Mover<'_> {
         for step in route {
             let listed = match offered.take() {
                 Some(listed) => listed,
-                None => self.board.transitions(key)?,
+                None => self.board.transitions(ticket_key)?,
             };
             let chosen = transition(&listed, step).ok_or_else(|| Fail::Failed {
                 status: None,
                 line: format!("Jira no longer offers a move from {at} to {step}"),
             })?;
-            self.send(key, chosen)?;
+            self.send(ticket_key, chosen)?;
             at = if chosen.to_name.is_empty() {
                 step.clone()
             } else {

@@ -154,7 +154,6 @@ fn opened_skips_a_young_read_and_read_now_reads_at_once_keeping_list_on_failure(
     fresh_board.expect_my_tickets().returning(|_| {
         Ok(TicketList {
             tickets: vec![Ticket {
-                key: "PRJ-1".into(),
                 summary: "One".into(),
                 status: TicketStatus {
                     name: "To Do".into(),
@@ -169,7 +168,7 @@ fn opened_skips_a_young_read_and_read_now_reads_at_once_keeping_list_on_failure(
                     display_name: "Me".into(),
                     ..Person::default()
                 }),
-                ..Ticket::default()
+                ..Ticket::stub("PRJ-1".parse().unwrap())
             }],
             ..TicketList::default()
         })

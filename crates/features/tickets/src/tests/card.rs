@@ -120,7 +120,7 @@ fn card_sends_criteria_repo_why_and_question_as_pieces() {
     }
     .keep(&mut conn, "PRJ-2")
     .unwrap();
-    let plan_dir = dir.ticket_work("PRJ-2");
+    let plan_dir = dir.ticket_work(&"PRJ-2".parse().unwrap());
     std::fs::create_dir_all(&plan_dir).unwrap();
     std::fs::write(
         plan_dir.join("plan.md"),

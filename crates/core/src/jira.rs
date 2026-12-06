@@ -11,6 +11,7 @@ use serde_json::Value;
 use crate::clock;
 use crate::computer::Computer;
 use crate::statedir::StateDir;
+use crate::ticketkey::TicketKey;
 
 pub mod adf;
 pub mod metadata;
@@ -268,7 +269,7 @@ impl Jira {
         Self::json_of(&self.answer(request, TIMEOUT)?)
     }
 
-    fn log_request(&self, key: &str, request: &Value) -> Result<Wrote, Fail> {
+    fn log_request(&self, key: &TicketKey, request: &Value) -> Result<Wrote, Fail> {
         if let Some(id) = self.logged(key, request)? {
             return Ok(Wrote::AlreadyThere(id));
         }
@@ -278,7 +279,7 @@ impl Jira {
         ))
     }
 
-    fn logged(&self, key: &str, request: &Value) -> Result<Option<String>, Fail> {
+    fn logged(&self, key: &TicketKey, request: &Value) -> Result<Option<String>, Fail> {
         let listed = self.get(&format!("/rest/api/3/issue/{key}/worklog"))?;
         let (began, words) = (
             request["started"].as_str().and_then(instant),

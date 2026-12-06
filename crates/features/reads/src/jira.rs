@@ -4,6 +4,7 @@ use prw_core::jira::Fail;
 use prw_core::statedir::StateDir;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_core::wire::{usage, Failure};
+use prw_core::TicketKey;
 use std::fmt::Write as _;
 
 fn prw_jira_failure(fail: &Fail) -> Failure {
@@ -60,21 +61,12 @@ impl JiraRead<'_> {
         }))
     }
 
-    pub(crate) fn key(key: &str) -> Result<&str, Failure> {
-        if key.split_once('-').is_none_or(|(project, number)| {
-            project.is_empty()
-                || !project
-                    .chars()
-                    .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
-                || number.is_empty()
-                || !number.bytes().all(|b| b.is_ascii_digit())
-        }) {
-            return Err(usage(format!("{key:?} is not a ticket key")));
-        }
-        Ok(key)
+    pub(crate) fn key(key: &str) -> Result<TicketKey, Failure> {
+        key.parse()
+            .map_err(|_| usage(format!("{key:?} is not a ticket key")))
     }
 
-    fn facts_of(key: &str, ticket: &Ticket) -> String {
+    fn facts_of(key: &TicketKey, ticket: &Ticket) -> String {
         let mut out = format!(
             "{key} · {}\nstatus: {}\n\n{}\n",
             ticket.summary,
@@ -96,18 +88,18 @@ impl JiraRead<'_> {
         let key = Self::key(key)?;
         let ticket = self
             .open()?
-            .read_ticket(key, TicketScope::Facts)
+            .read_ticket(&key, TicketScope::Facts)
             .map_err(|fail| prw_jira_failure(&fail))?;
-        Ok(Self::facts_of(key, &ticket))
+        Ok(Self::facts_of(&key, &ticket))
     }
 
     pub fn ticket(&self, key: &str) -> Result<String, Failure> {
         let key = Self::key(key)?;
         let ticket = self
             .open()?
-            .read_ticket(key, TicketScope::Details)
+            .read_ticket(&key, TicketScope::Details)
             .map_err(|fail| prw_jira_failure(&fail))?;
-        let mut out = Self::facts_of(key, &ticket);
+        let mut out = Self::facts_of(&key, &ticket);
         out.push_str("\ncomments:\n");
         for comment in &ticket.comments {
             let _ = writeln!(

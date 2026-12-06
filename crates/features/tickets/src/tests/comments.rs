@@ -53,7 +53,7 @@ fn listed_validates_key_handles_no_login_and_sorts_story_and_subtask_comments() 
         .expect_site()
         .return_const("https://j.test".to_string());
     board.expect_comments().returning(|key| {
-        if key == "PRJ-1" {
+        if key.as_str() == "PRJ-1" {
             Ok(vec![Comment {
                 id: "2".into(),
                 created: "2026-11-02T10:00:00Z".into(),

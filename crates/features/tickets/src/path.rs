@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use prw_core::jira::metadata::Transition;
 use prw_core::jira::Fail;
 use prw_core::ticketboard::TicketBoard;
+use prw_core::TicketKey;
 
 const AVOID: [&str; 4] = ["won't do", "blocked", "closed", "reopened"];
 const DEPTH: usize = 4;
@@ -70,7 +71,7 @@ impl Transitions<'_> {
         let status_list: Vec<String> = statuses.iter().map(ToString::to_string).collect();
         let tickets = board.status_samples(project, kind, &status_list)?;
         let wanted: Vec<String> = statuses.iter().map(|name| plain(name)).collect();
-        let mut samples: HashMap<String, String> = HashMap::new();
+        let mut samples: HashMap<String, TicketKey> = HashMap::new();
         for found in tickets {
             let status = plain(&found.status.name);
             if wanted.contains(&status) {

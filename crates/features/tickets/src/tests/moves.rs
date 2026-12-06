@@ -163,7 +163,7 @@ fn transition_list(items: &[(&str, &str, &str)]) -> Vec<Transition> {
 
 fn ticket_state(status: &str, category: &str, kind: &str) -> BoardTicket {
     BoardTicket::from_rest(
-        &json!({"fields": {
+        &json!({"key": "PRJ-2", "fields": {
             "status": {"name": status, "statusCategory": {"key": category}},
             "issuetype": {"name": kind},
             "project": {"key": "PRJ"},
@@ -172,6 +172,7 @@ fn ticket_state(status: &str, category: &str, kind: &str) -> BoardTicket {
         &[],
         false,
     )
+    .unwrap()
 }
 
 #[test]
@@ -197,7 +198,10 @@ fn reopen_moves_closed_ticket_and_refuses_open_or_missing_jira() {
         .returning(|_| Ok(transition_list(&[("31", "Reopened", "new")])));
     board
         .expect_move_ticket()
-        .with(eq("PRJ-2"), eq("31"))
+        .with(
+            eq("PRJ-2".parse::<prw_core::TicketKey>().unwrap()),
+            eq("31"),
+        )
         .times(1)
         .returning(|_, _| Ok(()));
 
@@ -288,7 +292,10 @@ fn a_story_already_in_progress_is_not_moved_by_its_subtasks_start() {
         .returning(|_| Ok(transition_list(&[("11", "In Progress", "indeterminate")])));
     board
         .expect_move_ticket()
-        .with(eq("PRJ-2"), eq("11"))
+        .with(
+            eq("PRJ-2".parse::<prw_core::TicketKey>().unwrap()),
+            eq("11"),
+        )
         .times(1)
         .returning(|_, _| Ok(()));
 
@@ -355,7 +362,7 @@ fn a_pr_move_walks_two_transitions_and_reaches_the_target() {
         .expect_read_ticket()
         .returning(|_, _| Ok(ticket_state("To Do", "new", "Story")));
     board.expect_transitions().returning(move |key| {
-        if key == "PRJ-9" || step_ref.fetch_add(1, Ordering::SeqCst) > 0 {
+        if key.as_str() == "PRJ-9" || step_ref.fetch_add(1, Ordering::SeqCst) > 0 {
             Ok(transition_list(&[("21", "Pending", "indeterminate")]))
         } else {
             Ok(transition_list(&[("11", "In Progress", "indeterminate")]))
@@ -367,7 +374,8 @@ fn a_pr_move_walks_two_transitions_and_reaches_the_target() {
             None,
             &[],
             false,
-        )])
+        )
+        .unwrap()])
     });
     board.expect_move_ticket().times(2).returning(move |_, id| {
         calls_ref.lock().unwrap().push(id.to_string());
@@ -450,7 +458,10 @@ fn no_way_goes_to_your_call_recovers_on_way_or_hand_move_and_not_now_gives_done(
     let mut moves_on_way = blocked_board(vec![("51", "Pending", "indeterminate")]);
     moves_on_way
         .expect_move_ticket()
-        .with(eq("PRJ-2"), eq("51"))
+        .with(
+            eq("PRJ-2".parse::<prw_core::TicketKey>().unwrap()),
+            eq("51"),
+        )
         .times(1)
         .returning(|_, _| Ok(()));
     follow(
@@ -539,7 +550,10 @@ fn ask_me_puts_a_question_on_the_row_and_move_moves_it() {
         .returning(|_| Ok(transition_list(&[("21", "Pending", "indeterminate")])));
     board
         .expect_move_ticket()
-        .with(eq("PRJ-2"), eq("21"))
+        .with(
+            eq("PRJ-2".parse::<prw_core::TicketKey>().unwrap()),
+            eq("21"),
+        )
         .times(1)
         .returning(|_, _| Ok(()));
 
@@ -592,7 +606,10 @@ fn a_failed_move_is_one_line_in_errors_and_tried_again_at_the_next_check() {
     good.expect_transitions()
         .returning(|_| Ok(transition_list(&[("21", "Pending", "indeterminate")])));
     good.expect_move_ticket()
-        .with(eq("PRJ-2"), eq("21"))
+        .with(
+            eq("PRJ-2".parse::<prw_core::TicketKey>().unwrap()),
+            eq("21"),
+        )
         .times(1)
         .returning(|_, _| Ok(()));
 
@@ -643,7 +660,10 @@ fn qa_note_no_closes_a_subtask_and_steps_keep_its_merge_target() {
         });
         board
             .expect_move_ticket()
-            .with(eq("PRJ-2"), eq(expected_id))
+            .with(
+                eq("PRJ-2".parse::<prw_core::TicketKey>().unwrap()),
+                eq(expected_id),
+            )
             .times(1)
             .returning(|_, _| Ok(()));
 
@@ -730,11 +750,14 @@ fn closing_board(posts: usize, edits: Arc<Mutex<Vec<Value>>>) -> MockTicketBoard
         .returning(|_, _, _| Ok(Vec::new()));
     board
         .expect_move_ticket()
-        .with(eq("PRJ-3"), eq("31"))
+        .with(
+            eq("PRJ-3".parse::<prw_core::TicketKey>().unwrap()),
+            eq("31"),
+        )
         .times(posts)
         .returning(|_, _| Ok(()));
     board.expect_edit_comment().returning(move |key, id, body| {
-        assert_eq!(key, "PRJ-9");
+        assert_eq!(key.as_str(), "PRJ-9");
         assert_eq!(id, "77");
         edits.lock().unwrap().push(body.clone());
         Ok(Comment::default())
@@ -870,7 +893,10 @@ fn goes_to_pending(name: &str, config: &Value, plan: &str, parent: Option<&str>,
         .returning(|_, _, _| Ok(Vec::new()));
     board
         .expect_move_ticket()
-        .with(eq("PRJ-3"), eq("21"))
+        .with(
+            eq("PRJ-3".parse::<prw_core::TicketKey>().unwrap()),
+            eq("21"),
+        )
         .times(1)
         .returning(|_, _| Ok(()));
     board.expect_edit_comment().times(0);
@@ -982,7 +1008,7 @@ fn steps_done_world(
 ) -> (StateDir, Connection, Registry, Value) {
     let (state_dir, mut conn, reg) =
         world(name, &json!({"me": "me", "tickets": {"auto_full": true}}));
-    let work = state_dir.ticket_work("PRJ-3");
+    let work = state_dir.ticket_work(&"PRJ-3".parse().unwrap());
     fs::create_dir_all(&work).unwrap();
     fs::write(
         work.join("plan.md"),

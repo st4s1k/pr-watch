@@ -2,6 +2,7 @@ use prw_core::clock;
 use prw_core::jira::{WorklogEntry as Entry, Wrote};
 use prw_core::ticketboard::TicketBoard;
 use prw_core::wire::{usage, Failure, Reply};
+use prw_core::TicketKey;
 
 use crate::create::unwrap;
 use crate::mention::Mentions;
@@ -73,14 +74,14 @@ impl Worklog<'_> {
     }
 
     fn send(&self, mut work: Entry, dry_run: bool) -> Reply {
-        let (key, seconds) = (self.key, self.seconds);
+        let (key, seconds) = (self.key.parse::<TicketKey>()?, self.seconds);
         if !work.comment.is_null() {
             Mentions::of(self.board).fill(&mut work.comment)?;
         }
         if dry_run {
-            return Ok(work.preview(key));
+            return Ok(work.preview(key.as_str()));
         }
-        Ok(match self.board.log_work(key, &work).map_err(failure)? {
+        Ok(match self.board.log_work(&key, &work).map_err(failure)? {
             Wrote::Posted(id) => format!("200 {id} {seconds}s on {key}\n"),
             Wrote::AlreadyThere(id) => format!("Already there {id} {seconds}s on {key}\n"),
         })

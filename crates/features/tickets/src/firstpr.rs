@@ -9,7 +9,7 @@ use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
-use prw_core::{log, paths, settings, GitError, GithubError};
+use prw_core::{log, paths, settings, GitError, GithubError, TicketKey};
 use prw_pr::picture::Picture;
 
 use crate::prs::Pr;
@@ -27,11 +27,12 @@ pub struct FirstPr<'a> {
 
 impl FirstPr<'_> {
     pub(crate) fn base_named(state_dir: &StateDir, key: &str) -> Option<String> {
-        let file = match key.split_once('@') {
-            Some((_, repo)) => format!("notes-{repo}.md"),
+        let (ticket, repo) = TicketKey::parse_unit(key).ok()?;
+        let file = match repo {
+            Some(repo) => format!("notes-{repo}.md"),
             None => "plan.md".into(),
         };
-        let plan = std::fs::read_to_string(state_dir.ticket_work(key).join(file)).ok()?;
+        let plan = std::fs::read_to_string(state_dir.ticket_work(&ticket).join(file)).ok()?;
         let line = plan
             .lines()
             .find_map(|line| line.trim().strip_prefix("Base:"))?;

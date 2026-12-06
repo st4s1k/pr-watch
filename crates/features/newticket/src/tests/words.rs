@@ -235,7 +235,10 @@ fn a_typed_update_it_changes_the_ticket_once() {
     let mut board = screen_board();
     board
         .expect_edit_ticket()
-        .with(eq("PRJ-2121"), always())
+        .with(
+            eq("PRJ-2121".parse::<prw_core::TicketKey>().unwrap()),
+            always(),
+        )
         .times(1)
         .returning(|_, _| Ok(()));
     w.say(&board, edit("PRJ-2121")).unwrap();

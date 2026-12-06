@@ -1,5 +1,6 @@
 use prw_core::jira::ticket::{Ticket, TicketStatus};
 use prw_core::ticketboard::MockTicketBoard;
+use prw_core::TicketKey;
 
 use super::*;
 
@@ -30,13 +31,12 @@ fn search_formats_found_tickets_with_status_and_summary() {
     let said = searched(
         r#"a" OR key = "X\"#,
         vec![Ticket {
-            key: "PRJ-1".into(),
             status: TicketStatus {
                 name: "Open".into(),
                 ..TicketStatus::default()
             },
             summary: "Fix flag".into(),
-            ..Ticket::default()
+            ..Ticket::stub("PRJ-1".parse::<TicketKey>().unwrap())
         }],
     );
     assert_eq!(said, "PRJ-1 · Open · Fix flag\n");

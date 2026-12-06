@@ -17,13 +17,12 @@ fn reading(summary: &'static str) -> MockTicketBoard {
         .withf(|_, scope| *scope == TicketScope::Print)
         .returning(move |_, _| {
             vec![BatchItem {
-                key: "ORD-5".into(),
+                key: "ORD-5".parse().unwrap(),
                 result: Ok(Ticket {
-                    key: "ORD-5".into(),
                     summary: summary.into(),
                     description: Value::Null,
                     comment_total: Some(0),
-                    ..Ticket::default()
+                    ..Ticket::stub("ORD-5".parse().unwrap())
                 }),
             }]
         });

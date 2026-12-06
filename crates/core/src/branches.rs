@@ -6,11 +6,12 @@ use crate::gh::Failed;
 use crate::github::Wrote;
 use crate::prkey::PrNumber;
 use crate::settings::Repo;
+use crate::ticketkey::TicketKey;
 use crate::GithubError;
 
 #[cfg_attr(any(test, feature = "mocks"), mockall::automock)]
 pub trait Branches: Send + Sync {
-    fn branches_named(&self, repo: &Repo, key: &str) -> Result<Vec<String>, GithubError>;
+    fn branches_named(&self, repo: &Repo, key: &TicketKey) -> Result<Vec<String>, GithubError>;
     fn branches(&self, repo: &Repo) -> Result<Vec<String>, GithubError>;
     fn open_prs_on(&self, repo: &Repo, branch: &str) -> Result<Vec<String>, GithubError>;
     fn open_prs(&self, repo: &Repo) -> Result<Vec<Value>, GithubError>;

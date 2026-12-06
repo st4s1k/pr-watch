@@ -2,8 +2,8 @@ use std::ffi::OsStr;
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
 
-use crate::paths;
 use crate::prkey::PrKey;
+use crate::ticketkey::TicketKey;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("the home folder is not known: set PRW_STATE_DIR or pass --state-dir")]
@@ -77,7 +77,7 @@ impl StateDir {
             .join(format!("{}-{}", pr.repo(), pr.number()))
     }
 
-    pub fn ticket_worktree(&self, repo: &str, key: &str) -> PathBuf {
+    pub fn ticket_worktree(&self, repo: &str, key: &TicketKey) -> PathBuf {
         self.checkouts()
             .join("tickets")
             .join(format!("{repo}-{key}"))
@@ -95,9 +95,8 @@ impl StateDir {
         self.join("sessions").join(format!("{id}.reads"))
     }
 
-    pub fn ticket_work(&self, key: &str) -> PathBuf {
-        self.join("tickets")
-            .join(paths::ticket_of(key).replace(['/', '\\'], "_"))
+    pub fn ticket_work(&self, key: &TicketKey) -> PathBuf {
+        self.join("tickets").join(key.as_str())
     }
 
     pub fn chat_folder(&self, id: &str) -> PathBuf {

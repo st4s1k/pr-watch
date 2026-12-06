@@ -92,7 +92,7 @@ fn someone_elses_comment_turns_the_row_amber_done_ones_too() {
         .expect_site()
         .return_const("https://j.test".to_string());
     board.expect_comments().returning(|key| {
-        let id = if key == KEY { "11" } else { "21" };
+        let id = if key.as_str() == KEY { "11" } else { "21" };
         Ok(vec![Comment::from_rest(&ana(id, T0 + 300))])
     });
     NewComments {
@@ -268,7 +268,7 @@ fn only_a_changed_updated_reads_comments() {
     one.expect_site().return_const("https://j.test".to_string());
     one.expect_comments()
         .times(1)
-        .withf(|key| key == "PRJ-107")
+        .withf(|key| key.as_str() == "PRJ-107")
         .returning(|_| Ok(vec![Comment::from_rest(&ana("11", T0 + 300))]));
     NewComments {
         board: &one,

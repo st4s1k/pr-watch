@@ -3,9 +3,14 @@ use std::path::PathBuf;
 use prw_core::git::MockGit;
 use prw_core::jira::ticket::{Comment, Person, Ticket, TicketStatus};
 use prw_core::ticketboard::{MockTicketBoard, TicketScope};
+use prw_core::TicketKey;
 use serde_json::json;
 
 use super::*;
+
+fn tk(raw: &str) -> TicketKey {
+    raw.parse().unwrap()
+}
 
 fn xml(key: &str, kind: &str, parent: &str, team: &str) -> String {
     let parent = if parent.is_empty() {
@@ -19,7 +24,7 @@ fn xml(key: &str, kind: &str, parent: &str, team: &str) -> String {
 fn jira(story_team: &'static str, epic_team: &'static str) -> MockTicketBoard {
     let mut board = MockTicketBoard::new();
     board.expect_export_xml().returning(move |key| {
-        Ok(if key == "PRJ-100" {
+        Ok(if key.as_str() == "PRJ-100" {
             xml("PRJ-100", "Epic", "", epic_team)
         } else {
             xml("PRJ-1", "Story", "PRJ-100", story_team)
@@ -165,7 +170,6 @@ fn text_prints_the_description_and_comments_and_what_each_replies_to() {
             "content": [{"type": "text", "text": words}]}]})
     };
     let ticket = Ticket {
-        key: "PRJ-1".into(),
         summary: "A story".into(),
         status: TicketStatus {
             name: "To Do".into(),
@@ -196,11 +200,11 @@ fn text_prints_the_description_and_comments_and_what_each_replies_to() {
                 ..Comment::default()
             },
         ],
-        ..Ticket::default()
+        ..Ticket::stub(tk("PRJ-1"))
     };
     board
         .expect_read_ticket()
-        .withf(|key, scope| key == "PRJ-1" && *scope == TicketScope::Text)
+        .withf(|key, scope| key.as_str() == "PRJ-1" && *scope == TicketScope::Text)
         .returning(move |_, _| Ok(ticket.clone()));
     let w = World::new("text");
     let out = Export::new(&board, None, &w.state_dir)

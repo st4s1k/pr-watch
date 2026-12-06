@@ -2,7 +2,7 @@ use prw_core::jira::ticket::{LinkSide, Sprint, Ticket};
 use prw_core::jira::Fail;
 use prw_core::store::Connection;
 use prw_core::ticketboard::TicketBoard;
-use prw_core::{clock, keep};
+use prw_core::{clock, keep, TicketKey};
 
 use crate::testing::Testing;
 use serde_json::{json, Value};
@@ -128,10 +128,10 @@ impl Read {
                 one
             })
             .collect();
-        let parents: Vec<String> = mine
+        let parents: Vec<TicketKey> = mine
             .iter()
             .filter(|one| one["category"] != DONE && one["subtask"] == false)
-            .filter_map(|one| one["key"].as_str().map(String::from))
+            .filter_map(|one| one["key"].as_str()?.parse().ok())
             .collect();
         let mut family = Vec::new();
         if !parents.is_empty() {

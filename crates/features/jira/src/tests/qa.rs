@@ -1,10 +1,15 @@
 use mockall::predicate::eq;
 use prw_core::jira::ticket::{Comment, Person};
 use prw_core::ticketboard::MockTicketBoard;
+use prw_core::TicketKey;
 use serde_json::json;
 
 use super::*;
 use crate::docs::{doc, heading, memory, paragraph};
+
+fn tk(raw: &str) -> TicketKey {
+    raw.parse().unwrap()
+}
 
 fn board() -> MockTicketBoard {
     let mut board = MockTicketBoard::new();
@@ -39,7 +44,7 @@ fn the_qa_note_replaces_only_the_for_qa_part() {
     ]);
     board
         .expect_edit_comment()
-        .with(eq("PRJ-1"), eq("77"), eq(sent))
+        .with(eq(tk("PRJ-1")), eq("77"), eq(sent))
         .times(1)
         .returning(|_, _, _| Ok(Comment::default()));
     written(&board, "Open the page.\n").unwrap();

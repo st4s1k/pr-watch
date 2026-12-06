@@ -1,5 +1,6 @@
 use prw_core::ticketboard::TicketBoard;
 use prw_core::wire::{refused, Failure, Reply};
+use prw_core::TicketKey;
 
 use crate::{failure, Match, Word};
 
@@ -11,8 +12,9 @@ pub(crate) struct Assign<'a> {
 impl Assign<'_> {
     pub(crate) fn run(self, word: &Word) -> Reply {
         let board = word.open_board()?;
+        let key: TicketKey = self.key.parse()?;
         let (id, name) = self.account(board)?;
-        board.assign_ticket(self.key, &id).map_err(failure)?;
+        board.assign_ticket(&key, &id).map_err(failure)?;
         Ok(format!("{} assignee: {name}\n", self.key))
     }
 

@@ -3,7 +3,7 @@ use prw_core::branches::Branches as CoreBranches;
 use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::{keep, GithubError};
+use prw_core::{keep, GithubError, TicketKey};
 use prw_errors::{Message, Report};
 use serde_json::{json, Value};
 
@@ -29,12 +29,13 @@ pub fn names(branch: &str, key: &str) -> bool {
 
 impl Branches<'_> {
     pub fn naming(&self, key: &str) -> Result<Vec<String>, Error> {
+        let ticket: TicketKey = key.parse().map_err(|_| Error::NoJiraKey(key.to_string()))?;
         let branches = self.branches.ok_or(GithubError::NoGh)?;
         let mut found = Vec::new();
         for repo in Settings::of(self.state_dir).watched() {
             found.extend(
                 branches
-                    .branches_named(&repo, key)
+                    .branches_named(&repo, &ticket)
                     .map_err(|why| Error::Refused(format!("{}: {why}", repo.name)))?
                     .iter()
                     .filter(|branch| names(branch, key))

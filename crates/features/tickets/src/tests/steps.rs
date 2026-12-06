@@ -63,7 +63,7 @@ impl World {
     }
 
     fn plan(&self, plan: &str) {
-        let work = self.dir.ticket_work(KEY);
+        let work = self.dir.ticket_work(&KEY.parse().unwrap());
         std::fs::create_dir_all(&work).unwrap();
         std::fs::write(work.join("plan.md"), plan).unwrap();
     }

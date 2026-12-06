@@ -22,7 +22,7 @@ fn checkout_uses_injected_git_and_branches_to_prepare_the_ticket_folder() {
     )
     .unwrap();
 
-    let target = dir.ticket_worktree("orders", "PRJ-7");
+    let target = dir.ticket_worktree("orders", &"PRJ-7".parse().unwrap());
     let mut git = MockGit::new();
     git.expect_fetch()
         .times(1)

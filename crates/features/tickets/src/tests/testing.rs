@@ -60,7 +60,6 @@ fn a_ticket_in_a_testing_status_stays_yours_with_a_tester_and_the_search_asks_fo
         Ok(TicketList {
             tickets: vec![
                 Ticket {
-                    key: "PRJ-1".into(),
                     summary: "One".into(),
                     status: TicketStatus {
                         name: "Verify".into(),
@@ -75,10 +74,9 @@ fn a_ticket_in_a_testing_status_stays_yours_with_a_tester_and_the_search_asks_fo
                         display_name: "Tess".into(),
                         ..Person::default()
                     }),
-                    ..Ticket::default()
+                    ..Ticket::stub("PRJ-1".parse().unwrap())
                 },
                 Ticket {
-                    key: "PRJ-2".into(),
                     summary: "Two".into(),
                     status: TicketStatus {
                         name: "In Review".into(),
@@ -93,7 +91,7 @@ fn a_ticket_in_a_testing_status_stays_yours_with_a_tester_and_the_search_asks_fo
                         display_name: "Tess".into(),
                         ..Person::default()
                     }),
-                    ..Ticket::default()
+                    ..Ticket::stub("PRJ-2".parse().unwrap())
                 },
             ],
             ..TicketList::default()

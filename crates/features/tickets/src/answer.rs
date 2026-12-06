@@ -4,6 +4,7 @@ use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
+use prw_core::TicketKey;
 use serde_json::Value;
 
 use crate::question::Question;
@@ -101,7 +102,9 @@ impl Answer<'_> {
         if text.chars().count() <= Self::INLINE {
             return Ok(text.to_string());
         }
-        let folder = state_dir.ticket_work(key);
+        let (ticket, _) =
+            TicketKey::parse_unit(key).map_err(|_| Error::NoJiraKey(key.to_string()))?;
+        let folder = state_dir.ticket_work(&ticket);
         let path = folder.join(file);
         std::fs::create_dir_all(&folder)
             .and_then(|()| std::fs::write(&path, text))

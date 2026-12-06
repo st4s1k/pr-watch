@@ -2,8 +2,13 @@
 
 use prw_core::jira::{RestBoard, WorklogEntry, Wrote};
 use prw_core::ticketboard::{TicketBoard, TicketScope};
+use prw_core::TicketKey;
 use serde_json::{json, Value};
 use testkit::FakeJira;
+
+fn tk(raw: &str) -> TicketKey {
+    raw.parse().unwrap()
+}
 
 const WORKLOGS: &str = "GET /rest/api/3/issue/PRJ-1/worklog";
 const LOG: &str = "POST /rest/api/3/issue/PRJ-1/worklog";
@@ -24,10 +29,10 @@ fn rest_board_adds_and_edits_comments_once() {
     ]);
     let rest = board(&jira);
     let made = rest
-        .add_comment("PRJ-1", &json!({"type": "doc"}), None)
+        .add_comment(&tk("PRJ-1"), &json!({"type": "doc"}), None)
         .expect("posted");
     assert_eq!(made.id, "77");
-    rest.edit_comment("PRJ-1", "77", &json!({"type": "doc", "version": 1}))
+    rest.edit_comment(&tk("PRJ-1"), "77", &json!({"type": "doc", "version": 1}))
         .expect("put");
     let writes = jira.writes();
     assert_eq!(writes.len(), 2);
@@ -53,7 +58,7 @@ fn rest_board_reads_every_page_of_comments() {
             r#"{"comments":[{"id":"2"}],"total":2}"#,
         ),
     ]);
-    let found = board(&fake).comments("PRJ-1").expect("comments");
+    let found = board(&fake).comments(&tk("PRJ-1")).expect("comments");
     let ids: Vec<&str> = found.iter().map(|comment| comment.id.as_str()).collect();
     assert_eq!(ids, ["1", "2"]);
 }
@@ -61,7 +66,7 @@ fn rest_board_reads_every_page_of_comments() {
 #[test]
 fn rest_board_move_sends_transition_id_once() {
     let fake = FakeJira::start(&[("POST /rest/api/3/issue/PRJ-1/transitions", "")]);
-    board(&fake).move_ticket("PRJ-1", "31").expect("moved");
+    board(&fake).move_ticket(&tk("PRJ-1"), "31").expect("moved");
     let writes = fake.writes();
     assert_eq!(writes.len(), 1);
     assert_eq!(
@@ -79,7 +84,7 @@ fn rest_board_move_refused_with_400_names_needed_fields() {
             r#"{"transitions":[{"id":"21","fields":{"timetracking":{"required":true,"name":"Time spent"},"comment":{"required":false,"name":"Comment"}}}]}"#,
         ),
     ]);
-    let refused = board(&fake).move_ticket("PRJ-1", "21").unwrap_err();
+    let refused = board(&fake).move_ticket(&tk("PRJ-1"), "21").unwrap_err();
     assert_eq!(refused.to_string(), "HTTP 400; the move needs: Time spent");
 }
 
@@ -91,7 +96,7 @@ fn listed(started: &str) -> String {
 
 fn logged(jira: &FakeJira, began: i64) -> Wrote {
     let work = WorklogEntry::with_text(5400, began, "Corrected by hand");
-    board(jira).log_work("PRJ-1", &work).expect("logged")
+    board(jira).log_work(&tk("PRJ-1"), &work).expect("logged")
 }
 
 const NINE: i64 = 1_793_782_800;
@@ -140,11 +145,11 @@ fn rest_board_batches_100_keys_in_one_search_call() {
     let page = json!({"issues": issues}).to_string();
     let fake = FakeJira::start(&[("POST /rest/api/3/search/jql", &page)]);
     let board = RestBoard::with(&fake.url, "me@example.test", "secret");
-    let keys: Vec<String> = (1..=100).map(|n| format!("PRJ-{n}")).collect();
+    let keys: Vec<TicketKey> = (1..=100).map(|n| tk(&format!("PRJ-{n}"))).collect();
     let batch = board.read_tickets(&keys, TicketScope::Print);
     assert_eq!(batch.len(), 100);
     for (idx, item) in batch.iter().enumerate() {
-        let want = format!("PRJ-{}", idx + 1);
+        let want = tk(&format!("PRJ-{}", idx + 1));
         assert_eq!(item.key, want);
         assert_eq!(
             item.result.as_ref().unwrap().summary,
@@ -181,7 +186,7 @@ fn rest_board_retries_single_keys_on_batch_400() {
         ),
     ]);
     let board = RestBoard::with(&fake.url, "me@example.test", "secret");
-    let keys = vec!["PRJ-1".to_string(), "PRJ-2".to_string()];
+    let keys = vec![tk("PRJ-1"), tk("PRJ-2")];
     let batch = board.read_tickets(&keys, TicketScope::Print);
     assert_eq!(batch.len(), 2);
     assert_eq!(batch[0].result.as_ref().unwrap().summary, "Alive");
@@ -203,7 +208,7 @@ fn rest_board_batches_changes_in_one_get_search_call() {
     .to_string();
     let fake = FakeJira::start(&[("GET /rest/api/3/search/jql", &found)]);
     let board = RestBoard::with(&fake.url, "me@example.test", "secret");
-    let keys = vec!["PRJ-1".to_string(), "PRJ-2".to_string()];
+    let keys = vec![tk("PRJ-1"), tk("PRJ-2")];
     let batch = board.read_tickets(&keys, TicketScope::Changes);
     assert_eq!(batch.len(), 2);
     assert_eq!(batch[0].result.as_ref().unwrap().summary, "Changed");
@@ -234,7 +239,7 @@ fn rest_board_changes_retries_single_keys_on_batch_400() {
         ),
     ]);
     let board = RestBoard::with(&fake.url, "me@example.test", "secret");
-    let keys = vec!["PRJ-1".to_string(), "PRJ-2".to_string()];
+    let keys = vec![tk("PRJ-1"), tk("PRJ-2")];
     let batch = board.read_tickets(&keys, TicketScope::Changes);
     assert_eq!(batch.len(), 2);
     assert_eq!(batch[0].result.as_ref().unwrap().summary, "Alive");
@@ -271,7 +276,7 @@ fn rest_board_batches_keep_duplicate_keys_as_ok() {
         ("GET /rest/api/3/search/jql", &changes_page),
     ]);
     let board = RestBoard::with(&fake.url, "me@example.test", "secret");
-    let keys = vec!["PRJ-1".to_string(), "PRJ-1".to_string()];
+    let keys = vec![tk("PRJ-1"), tk("PRJ-1")];
     for scope in [TicketScope::Print, TicketScope::Changes] {
         let batch = board.read_tickets(&keys, scope);
         assert_eq!(batch.len(), 2);
@@ -383,7 +388,7 @@ fn rest_board_retries_batch_400_concurrently() {
     };
 
     let board = RestBoard::with(&url, "me@example.test", "secret");
-    let keys = vec!["PRJ-1".to_string(), "PRJ-2".to_string()];
+    let keys = vec![tk("PRJ-1"), tk("PRJ-2")];
     let batch = board.read_tickets(&keys, TicketScope::Print);
     stop.store(true, Ordering::SeqCst);
     let _ = TcpStream::connect(addr);

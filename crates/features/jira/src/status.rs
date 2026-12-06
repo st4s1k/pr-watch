@@ -3,6 +3,7 @@ use prw_core::keep;
 use prw_core::store::Connection;
 use prw_core::ticketboard::TicketBoard;
 use prw_core::wire::{refused, Failure, Reply};
+use prw_core::TicketKey;
 use serde_json::{json, Value};
 
 use crate::comment::OWN;
@@ -15,7 +16,7 @@ pub(crate) struct Writer<'a> {
 }
 
 impl Writer<'_> {
-    pub(crate) fn put(&self, story: &str, id: &str, body: &Value) -> Result<(), Failure> {
+    pub(crate) fn put(&self, story: &TicketKey, id: &str, body: &Value) -> Result<(), Failure> {
         self.board.edit_comment(story, id, body).map_err(failure)?;
         keep::Keep::on(self.conn).note_put(OWN, &format!("{story} {id}"), "1")
     }
@@ -34,9 +35,10 @@ impl Status<'_> {
         change: impl FnOnce(&Value) -> Result<Vec<Value>, Failure>,
     ) -> Reply {
         let (board, conn) = (self.board, self.conn);
-        let story = claimed::Claims(conn)
+        let story: TicketKey = claimed::Claims(conn)
             .story_of(key)
-            .unwrap_or_else(|| key.to_string());
+            .unwrap_or_else(|| key.to_string())
+            .parse()?;
         let found = Issue::status_comment_on(board, &story).map_err(failure)?;
         let Some(comment) = found else {
             return Err(refused(format!(

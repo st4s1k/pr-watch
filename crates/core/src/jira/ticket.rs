@@ -1,6 +1,7 @@
 use serde_json::Value;
 
-use super::adf;
+use super::{adf, Fail};
+use crate::ticketkey::TicketKey;
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct TicketStatus {
@@ -43,9 +44,9 @@ impl Person {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TicketParent {
-    pub key: String,
+    pub key: TicketKey,
     pub summary: String,
 }
 
@@ -126,32 +127,33 @@ pub enum LinkSide {
 pub struct TicketLink {
     pub side: LinkSide,
     pub relation: String,
-    pub key: String,
+    pub key: TicketKey,
     pub status_category: String,
 }
 
 impl TicketLink {
-    pub fn from_rest(link: &Value) -> Self {
+    pub fn from_rest(link: &Value) -> Option<Self> {
         let (side, kind, other) = if link["inwardIssue"].is_object() {
             (LinkSide::Inward, "inward", &link["inwardIssue"])
         } else {
             (LinkSide::Outward, "outward", &link["outwardIssue"])
         };
-        Self {
+        let key: TicketKey = other["key"].as_str()?.parse().ok()?;
+        Some(Self {
             side,
             relation: link["type"][kind].as_str().unwrap_or("").to_string(),
-            key: other["key"].as_str().unwrap_or("").to_string(),
+            key,
             status_category: other["fields"]["status"]["statusCategory"]["key"]
                 .as_str()
                 .unwrap_or("")
                 .to_string(),
-        }
+        })
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SubtaskRef {
-    pub key: String,
+    pub key: TicketKey,
     pub summary: String,
 }
 
@@ -164,9 +166,9 @@ pub struct Attachment {
     pub created: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Ticket {
-    pub key: String,
+    pub key: TicketKey,
     pub summary: String,
     pub status: TicketStatus,
     pub issue_type: IssueType,
@@ -189,21 +191,58 @@ pub struct Ticket {
 }
 
 impl Ticket {
+    pub fn stub(key: TicketKey) -> Self {
+        Self {
+            key,
+            summary: String::new(),
+            status: TicketStatus::default(),
+            issue_type: IssueType::default(),
+            project: String::new(),
+            priority: String::new(),
+            assignee: None,
+            parent: None,
+            labels: Vec::new(),
+            components: None,
+            sprints: None,
+            points: None,
+            description: Value::Null,
+            updated: String::new(),
+            comments: Vec::new(),
+            comment_total: None,
+            links: Vec::new(),
+            subtasks: Vec::new(),
+            attachments: Vec::new(),
+            raw_fields: Value::Null,
+        }
+    }
+
     pub fn from_rest(
         raw: &Value,
         sprint_field: Option<&str>,
         points_fields: &[String],
         keep_raw: bool,
-    ) -> Self {
+    ) -> Result<Self, Fail> {
+        let raw_key = raw["key"].as_str().unwrap_or("");
+        let key: TicketKey = raw_key.parse().map_err(|_| Fail::Failed {
+            status: None,
+            line: if raw_key.is_empty() {
+                "Jira answered with no ticket key".into()
+            } else {
+                format!("Jira answered with invalid ticket key: {raw_key}")
+            },
+        })?;
         let fields = &raw["fields"];
         let parent_value = &fields["parent"];
-        let parent = parent_value["key"].as_str().map(|key| TicketParent {
-            key: key.to_string(),
-            summary: parent_value["fields"]["summary"]
-                .as_str()
-                .unwrap_or("")
-                .to_string(),
-        });
+        let parent = parent_value["key"]
+            .as_str()
+            .and_then(|key| key.parse::<TicketKey>().ok())
+            .map(|key| TicketParent {
+                key,
+                summary: parent_value["fields"]["summary"]
+                    .as_str()
+                    .unwrap_or("")
+                    .to_string(),
+            });
         let sprints = sprint_field.map(|id| {
             fields[id]
                 .as_array()
@@ -236,15 +275,17 @@ impl Ticket {
             .as_array()
             .into_iter()
             .flatten()
-            .map(TicketLink::from_rest)
+            .filter_map(TicketLink::from_rest)
             .collect();
         let subtasks = fields["subtasks"]
             .as_array()
             .into_iter()
             .flatten()
-            .map(|sub| SubtaskRef {
-                key: sub["key"].as_str().unwrap_or("").to_string(),
-                summary: sub["fields"]["summary"].as_str().unwrap_or("").to_string(),
+            .filter_map(|sub| {
+                Some(SubtaskRef {
+                    key: sub["key"].as_str()?.parse().ok()?,
+                    summary: sub["fields"]["summary"].as_str().unwrap_or("").to_string(),
+                })
             })
             .collect();
         let attachments = fields["attachment"]
@@ -262,8 +303,8 @@ impl Ticket {
                 created: file["created"].as_str().unwrap_or("").to_string(),
             })
             .collect();
-        Self {
-            key: raw["key"].as_str().unwrap_or("").to_string(),
+        Ok(Self {
+            key,
             summary: fields["summary"].as_str().unwrap_or("").to_string(),
             status: TicketStatus {
                 name: fields["status"]["name"].as_str().unwrap_or("").to_string(),
@@ -304,7 +345,7 @@ impl Ticket {
             } else {
                 Value::Null
             },
-        }
+        })
     }
 
     pub fn description_text(&self) -> String {

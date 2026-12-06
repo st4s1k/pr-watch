@@ -191,7 +191,7 @@ fn nothing_staged_and_no_commits_ahead_refuses_before_push() {
 #[test]
 fn a_merged_plan_base_branch_is_refused_with_fix_words() {
     let mut env = Env::new("merged-base", &["plan", "written", "build_it", "test"]);
-    let work_dir = env.dir.ticket_work("PRJ-1");
+    let work_dir = env.dir.ticket_work(&"PRJ-1".parse().unwrap());
     std::fs::create_dir_all(&work_dir).unwrap();
     std::fs::write(work_dir.join("plan.md"), "Base: origin/PRJ-0\n").unwrap();
 
@@ -298,7 +298,7 @@ fn retry_in_step_pr_reuses_an_already_open_pr_and_unsure_create_asks_to_try_agai
 #[test]
 fn missing_base_refuses_and_open_non_main_base_or_lost_pr_opens_the_pr() {
     let mut missing = Env::new("missing-base", &["plan", "written", "build_it", "test"]);
-    let work_dir = missing.dir.ticket_work("PRJ-1");
+    let work_dir = missing.dir.ticket_work(&"PRJ-1".parse().unwrap());
     std::fs::create_dir_all(&work_dir).unwrap();
     std::fs::write(work_dir.join("plan.md"), "Base: PRJ-0\n").unwrap();
     let mut git = MockGit::new();
@@ -315,7 +315,7 @@ fn missing_base_refuses_and_open_non_main_base_or_lost_pr_opens_the_pr() {
         "stacked",
         &["plan", "written", "build_it", "test", "pr_opened"],
     );
-    let work_dir = stacked.dir.ticket_work("PRJ-1");
+    let work_dir = stacked.dir.ticket_work(&"PRJ-1".parse().unwrap());
     std::fs::create_dir_all(&work_dir).unwrap();
     std::fs::write(work_dir.join("plan.md"), "Base: PRJ-0\n").unwrap();
     let mut git2 = MockGit::new();

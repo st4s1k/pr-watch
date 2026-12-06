@@ -1,4 +1,5 @@
 use prw_core::statedir::StateDir;
+use prw_core::ticketkey::TicketKey;
 use std::path::PathBuf;
 
 use crate::record::Record;
@@ -16,7 +17,14 @@ impl<'a> StoryLine<'a> {
     }
 
     pub fn file(&self, key: &str) -> PathBuf {
-        self.state_dir.ticket_work(key).join(FILE)
+        match TicketKey::parse_unit(key) {
+            Ok((ticket, _)) => self.state_dir.ticket_work(&ticket).join(FILE),
+            Err(_) => self
+                .state_dir
+                .join("tickets")
+                .join(key.replace(['/', '\\'], "_"))
+                .join(FILE),
+        }
     }
 
     pub fn lines(&self, key: &str) -> String {

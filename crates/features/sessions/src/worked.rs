@@ -9,6 +9,7 @@ use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
+use prw_core::ticketkey::TicketKey;
 use prw_core::{keep, log};
 use prw_errors::Report;
 use prw_pr::engine::PR;
@@ -109,7 +110,11 @@ impl<'a> Worked<'a> {
         share: i64,
         began: i64,
     ) -> Result<bool, Fail> {
-        let read = board.read_ticket(key, TicketScope::Parent)?;
+        let ticket: TicketKey = key.parse().map_err(|_| Fail::Failed {
+            status: None,
+            line: format!("invalid ticket key: {key}"),
+        })?;
+        let read = board.read_ticket(&ticket, TicketScope::Parent)?;
         if read.parent.is_none() {
             log::action(&format!(
                 "{}: no time logged on {key}: it is a story",
@@ -119,7 +124,7 @@ impl<'a> Worked<'a> {
         }
         let comment = format!("Worked by {} ({})", session.id, session.kind);
         let work = WorklogEntry::with_text(share, began, &comment);
-        if let Wrote::AlreadyThere(id) = board.log_work(key, &work)? {
+        if let Wrote::AlreadyThere(id) = board.log_work(&ticket, &work)? {
             log::action(&format!(
                 "{}: the {share}s on {key} are in Jira already (worklog {id})",
                 session.id

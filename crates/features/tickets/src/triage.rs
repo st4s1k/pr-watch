@@ -11,7 +11,7 @@ use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_core::turn::Turn;
-use prw_core::{clock, keep, log};
+use prw_core::{clock, keep, log, TicketKey};
 use prw_errors::Report;
 use serde_json::{json, Value};
 
@@ -250,12 +250,12 @@ impl Triage {
     ) -> (Vec<String>, Option<String>) {
         let me = data["meId"].as_str().unwrap_or("");
         let mut all = Self::kept(conn);
-        let todo: Vec<String> = Self::untouched(conn, &read::all(data))
+        let todo: Vec<TicketKey> = Self::untouched(conn, &read::all(data))
             .iter()
             .flat_map(|story| story.subs.iter())
             .map(|one| key(one))
             .filter(|one| all[*one]["for"] == "you" && all[*one]["assigned"].is_null())
-            .map(String::from)
+            .filter_map(|one| one.parse().ok())
             .collect();
         let (mut lines, mut failure) = (Vec::new(), None);
         for one in todo.iter().filter(|_| !me.is_empty()) {

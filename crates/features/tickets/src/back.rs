@@ -3,6 +3,7 @@ use prw_core::jira::ticket::Comment;
 use prw_core::keep;
 use prw_core::store::Connection;
 use prw_core::ticketboard::TicketBoard;
+use prw_core::TicketKey;
 use serde_json::Value;
 
 use crate::read;
@@ -52,7 +53,10 @@ impl Back<'_> {
             let Some(session) = ticket.last_session(conn) else {
                 continue;
             };
-            let Ok(mut found) = board.comments(&key) else {
+            let Ok(ticket_key) = key.parse::<TicketKey>() else {
+                continue;
+            };
+            let Ok(mut found) = board.comments(&ticket_key) else {
                 continue;
             };
             found.retain(|one| me.is_empty() || one.author.display_name != me);

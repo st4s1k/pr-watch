@@ -7,6 +7,7 @@ use chrono::{DateTime, FixedOffset};
 use prw_core::jira::ticket::Person;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_core::wire::{usage, Failure, Reply};
+use prw_core::TicketKey;
 
 use crate::issue::moment;
 use crate::{failure, Filing, IssueXml, Word};
@@ -22,7 +23,7 @@ const MOST: usize = 40;
 pub(crate) struct Changes<'a> {
     board: &'a dyn TicketBoard,
     tickets: &'a Path,
-    keys: Vec<String>,
+    keys: Vec<TicketKey>,
     mark: bool,
 }
 
@@ -101,7 +102,7 @@ impl Changes<'_> {
 
     fn changelog(
         &self,
-        key: &str,
+        key: &TicketKey,
         since: Option<DateTime<FixedOffset>>,
         me: &str,
     ) -> Result<String, Failure> {
@@ -150,10 +151,14 @@ impl Changes<'_> {
     pub(crate) fn run(word: &Word, keys: &[&str]) -> Reply {
         let board = word.open_board()?;
         let filing = Filing::of(word.state_dir())?;
+        let parsed = keys
+            .iter()
+            .map(|key| key.to_uppercase().parse())
+            .collect::<Result<Vec<TicketKey>, _>>()?;
         Changes {
             board,
             tickets: filing.dir(),
-            keys: keys.iter().map(|key| key.to_uppercase()).collect(),
+            keys: parsed,
             mark: word.args().has("--mark"),
         }
         .report()
@@ -180,9 +185,9 @@ impl Changes<'_> {
             };
             let updated = moment(&ticket.updated);
             let status = &ticket.status.name;
-            let (baseline, source) = match seen.get(&key) {
+            let (baseline, source) = match seen.get(key.as_str()) {
                 Some(mark) => (moment(mark), "last --mark".to_string()),
-                None => Self::export_updated(tickets, &key)
+                None => Self::export_updated(tickets, key.as_str())
                     .map_or((None, "no baseline".into()), |(when, from)| {
                         (Some(when), from)
                     }),
@@ -221,7 +226,7 @@ impl Changes<'_> {
                 );
             }
             if self.mark {
-                seen.insert(key, ticket.updated);
+                seen.insert(key.to_string(), ticket.updated);
             }
         }
         if self.mark {

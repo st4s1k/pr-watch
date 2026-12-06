@@ -397,7 +397,7 @@ mod plan_by_itself {
         let git = git_for_worktrees();
         let mut branches = MockBranches::new();
         branches.expect_branches_named().returning(|_, key| {
-            Ok(match key {
+            Ok(match key.as_str() {
                 "PRJ-21" => vec!["feature/prj-21-void".into()],
                 "PRJ-23" => vec!["PRJ-230-other".into()],
                 _ => Vec::new(),
@@ -535,7 +535,7 @@ fn build_by_itself_leaves_a_plan_of_only_you_steps_at_ready() {
         .send(&mut conn, &reg, 1_000_000)
         .unwrap();
     }
-    let work = dir.ticket_work("PRJ-10");
+    let work = dir.ticket_work(&"PRJ-10".parse().unwrap());
     std::fs::create_dir_all(&work).unwrap();
     std::fs::write(work.join("plan.md"), "## Steps\n\n- You: walk staging\n").unwrap();
     let data = json!({"rows": [{"key": "PRJ-10", "mine": true, "category": "indeterminate"}]});

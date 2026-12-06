@@ -58,6 +58,7 @@ pub mod notifier;
 pub mod notify;
 pub mod open;
 mod openerror;
+pub mod optid;
 pub mod pass;
 pub mod paths;
 pub mod plan;
@@ -85,6 +86,7 @@ pub mod story;
 pub mod table;
 mod tableerror;
 pub mod ticketboard;
+pub mod ticketkey;
 pub mod turn;
 mod turnerror;
 pub mod uncounted;
@@ -111,6 +113,7 @@ pub use releaseerror::ReleaseError;
 pub use settingserror::SettingsError;
 pub use storeerror::StoreError;
 pub use tableerror::TableError;
+pub use ticketkey::TicketKey;
 pub use turnerror::TurnError;
 
 #[cfg(test)]

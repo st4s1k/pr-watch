@@ -10,6 +10,7 @@ use crate::jira::metadata::{
 use crate::jira::ticket::{Comment, LinkSide, Person, Ticket, TicketList};
 use crate::jira::{Fail, WorklogEntry, Wrote};
 use crate::ticketboard::{TicketBoard, TicketScope};
+use crate::ticketkey::TicketKey;
 
 struct FakeSingle {
     fail_on: &'static str,
@@ -64,7 +65,7 @@ impl TicketBoard for FakeSingle {
         Ok(Person::default())
     }
 
-    fn read_ticket(&self, key: &str, scope: TicketScope) -> Result<Ticket, Fail> {
+    fn read_ticket(&self, key: &TicketKey, scope: TicketScope) -> Result<Ticket, Fail> {
         assert_eq!(scope, TicketScope::Facts);
         self.calls.lock().unwrap().push(key.to_string());
         let now = self.active.fetch_add(1, Ordering::SeqCst) + 1;
@@ -73,16 +74,15 @@ impl TicketBoard for FakeSingle {
             barrier.wait();
         }
         self.active.fetch_sub(1, Ordering::SeqCst);
-        if key == self.fail_on {
+        if key.as_str() == self.fail_on {
             Err(Fail::Failed {
                 status: Some(404),
                 line: format!("{key} gone"),
             })
         } else {
             Ok(Ticket {
-                key: key.to_string(),
                 summary: format!("Title {key}"),
-                ..Ticket::default()
+                ..Ticket::stub(key.clone())
             })
         }
     }
@@ -91,7 +91,7 @@ impl TicketBoard for FakeSingle {
         Ok(TicketList::default())
     }
 
-    fn subtasks_of(&self, _: &[String]) -> Result<Vec<Ticket>, Fail> {
+    fn subtasks_of(&self, _: &[TicketKey]) -> Result<Vec<Ticket>, Fail> {
         Ok(Vec::new())
     }
 
@@ -108,7 +108,7 @@ impl TicketBoard for FakeSingle {
         Ok(Vec::new())
     }
 
-    fn recent_created(&self, _: &str, _: Option<String>) -> Result<Vec<Ticket>, Fail> {
+    fn recent_created(&self, _: &str, _: Option<TicketKey>) -> Result<Vec<Ticket>, Fail> {
         Ok(Vec::new())
     }
 
@@ -116,7 +116,7 @@ impl TicketBoard for FakeSingle {
         Ok(Vec::new())
     }
 
-    fn export_xml(&self, _: &str) -> Result<String, Fail> {
+    fn export_xml(&self, _: &TicketKey) -> Result<String, Fail> {
         Ok(String::new())
     }
 
@@ -124,19 +124,19 @@ impl TicketBoard for FakeSingle {
         Ok(Vec::new())
     }
 
-    fn comments(&self, _: &str) -> Result<Vec<Comment>, Fail> {
+    fn comments(&self, _: &TicketKey) -> Result<Vec<Comment>, Fail> {
         Ok(Vec::new())
     }
 
-    fn recent_comments(&self, _: &str, _: usize) -> Result<Vec<Comment>, Fail> {
+    fn recent_comments(&self, _: &TicketKey, _: usize) -> Result<Vec<Comment>, Fail> {
         Ok(Vec::new())
     }
 
-    fn comment_by_id(&self, _: &str, _: &str) -> Result<Comment, Fail> {
+    fn comment_by_id(&self, _: &TicketKey, _: &str) -> Result<Comment, Fail> {
         Ok(Comment::default())
     }
 
-    fn changelog(&self, _: &str) -> Result<Vec<HistoryEntry>, Fail> {
+    fn changelog(&self, _: &TicketKey) -> Result<Vec<HistoryEntry>, Fail> {
         Ok(Vec::new())
     }
 
@@ -144,7 +144,7 @@ impl TicketBoard for FakeSingle {
         Ok(Vec::new())
     }
 
-    fn transitions(&self, _: &str) -> Result<Vec<Transition>, Fail> {
+    fn transitions(&self, _: &TicketKey) -> Result<Vec<Transition>, Fail> {
         Ok(Vec::new())
     }
 
@@ -172,43 +172,43 @@ impl TicketBoard for FakeSingle {
         Ok(Vec::new())
     }
 
-    fn add_comment(&self, _: &str, _: &Value, _: Option<i64>) -> Result<Comment, Fail> {
+    fn add_comment(&self, _: &TicketKey, _: &Value, _: Option<i64>) -> Result<Comment, Fail> {
         Ok(Comment::default())
     }
 
-    fn edit_comment(&self, _: &str, _: &str, _: &Value) -> Result<Comment, Fail> {
+    fn edit_comment(&self, _: &TicketKey, _: &str, _: &Value) -> Result<Comment, Fail> {
         Ok(Comment::default())
     }
 
-    fn move_ticket(&self, _: &str, _: &str) -> Result<(), Fail> {
+    fn move_ticket(&self, _: &TicketKey, _: &str) -> Result<(), Fail> {
         Ok(())
     }
 
-    fn create_ticket(&self, _: &Value) -> Result<String, Fail> {
-        Ok(String::new())
+    fn create_ticket(&self, _: &Value) -> Result<TicketKey, Fail> {
+        Ok("PRJ-1".parse().unwrap())
     }
 
-    fn set_parent(&self, _: &str, _: &str) -> Result<(), Fail> {
+    fn set_parent(&self, _: &TicketKey, _: &TicketKey) -> Result<(), Fail> {
         Ok(())
     }
 
-    fn set_description(&self, _: &str, _: &Value) -> Result<(), Fail> {
+    fn set_description(&self, _: &TicketKey, _: &Value) -> Result<(), Fail> {
         Ok(())
     }
 
-    fn edit_ticket(&self, _: &str, _: &Value) -> Result<(), Fail> {
+    fn edit_ticket(&self, _: &TicketKey, _: &Value) -> Result<(), Fail> {
         Ok(())
     }
 
-    fn assign_ticket(&self, _: &str, _: &str) -> Result<(), Fail> {
+    fn assign_ticket(&self, _: &TicketKey, _: &str) -> Result<(), Fail> {
         Ok(())
     }
 
-    fn link_tickets(&self, _: &str, _: &str, _: &str) -> Result<(), Fail> {
+    fn link_tickets(&self, _: &str, _: &TicketKey, _: &TicketKey) -> Result<(), Fail> {
         Ok(())
     }
 
-    fn log_work(&self, _: &str, _: &WorklogEntry) -> Result<Wrote, Fail> {
+    fn log_work(&self, _: &TicketKey, _: &WorklogEntry) -> Result<Wrote, Fail> {
         Ok(Wrote::Posted(String::new()))
     }
 }
@@ -216,16 +216,18 @@ impl TicketBoard for FakeSingle {
 #[test]
 fn default_batch_reads_all_items_in_order_and_keeps_going_past_one_failure() {
     let fake = FakeSingle::new("PRJ-3", None);
-    let keys: Vec<String> = (1..=5).map(|n| format!("PRJ-{n}")).collect();
+    let keys: Vec<TicketKey> = (1..=5)
+        .map(|n| format!("PRJ-{n}").parse().unwrap())
+        .collect();
     let results = fake.read_tickets(&keys, TicketScope::Facts);
 
     let calls = fake.calls.lock().unwrap();
     assert_eq!(calls.len(), 5);
     assert_eq!(results.len(), 5);
     for (idx, item) in results.iter().enumerate() {
-        let want = format!("PRJ-{}", idx + 1);
+        let want: TicketKey = format!("PRJ-{}", idx + 1).parse().unwrap();
         assert_eq!(item.key, want);
-        if want == "PRJ-3" {
+        if want.as_str() == "PRJ-3" {
             assert_eq!(item.result.as_ref().unwrap_err().status(), Some(404));
         } else {
             let ticket = item.result.as_ref().unwrap();
@@ -235,7 +237,9 @@ fn default_batch_reads_all_items_in_order_and_keeps_going_past_one_failure() {
     }
 
     let parallel = FakeSingle::new("NONE", Some(4));
-    let four: Vec<String> = (1..=4).map(|n| format!("PRJ-{n}")).collect();
+    let four: Vec<TicketKey> = (1..=4)
+        .map(|n| format!("PRJ-{n}").parse().unwrap())
+        .collect();
     let batch = parallel.read_tickets(&four, TicketScope::Facts);
     assert_eq!(batch.len(), 4);
     assert_eq!(parallel.peak.load(Ordering::SeqCst), 4);
@@ -336,8 +340,9 @@ fn ticket_from_rest_reads_parent_labels_sprint_points_comments_and_adf() {
         Some("customfield_10020"),
         &["customfield_10016".to_string()],
         true,
-    );
-    assert_eq!(full.key, "PRJ-42");
+    )
+    .unwrap();
+    assert_eq!(full.key.as_str(), "PRJ-42");
     assert_eq!(full.summary, "Keep the flag");
     assert_eq!(full.status.name, "In Progress");
     assert_eq!(full.status.category, "indeterminate");
@@ -375,11 +380,11 @@ fn ticket_from_rest_reads_parent_labels_sprint_points_comments_and_adf() {
     assert_eq!(full.links.len(), 2);
     assert_eq!(full.links[0].side, LinkSide::Inward);
     assert_eq!(full.links[1].side, LinkSide::Outward);
-    assert_eq!(full.subtasks[0].key, "PRJ-43");
+    assert_eq!(full.subtasks[0].key.as_str(), "PRJ-43");
     assert_eq!(full.attachments[0].filename, "log.txt");
     assert_eq!(full.raw_fields["customfield_999"]["id"], "team-1");
 
-    let no_sprint_field = Ticket::from_rest(&raw, None, &[], false);
+    let no_sprint_field = Ticket::from_rest(&raw, None, &[], false).unwrap();
     assert_eq!(no_sprint_field.sprints, None);
     assert!(no_sprint_field.raw_fields.is_null());
 
@@ -388,7 +393,8 @@ fn ticket_from_rest_reads_parent_labels_sprint_points_comments_and_adf() {
         Some("customfield_10020"),
         &[],
         false,
-    );
+    )
+    .unwrap();
     assert_eq!(empty_sprint.sprints, Some(Vec::new()));
 }
 

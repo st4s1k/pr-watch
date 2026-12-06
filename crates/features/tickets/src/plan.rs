@@ -1,4 +1,5 @@
 use prw_core::statedir::StateDir;
+use prw_core::TicketKey;
 
 const STATUSES: [&str; 3] = ["planned", "test written", "done"];
 const HAND: &str = "By hand:";
@@ -147,7 +148,11 @@ pub fn parse(text: &str) -> Plan {
 
 impl Plan {
     pub fn of(state_dir: &StateDir, key: &str) -> Self {
-        std::fs::read_to_string(state_dir.ticket_work(key).join("plan.md"))
+        TicketKey::parse_unit(key)
+            .ok()
+            .and_then(|(ticket, _)| {
+                std::fs::read_to_string(state_dir.ticket_work(&ticket).join("plan.md")).ok()
+            })
             .map(|text| parse(&text))
             .unwrap_or_default()
     }

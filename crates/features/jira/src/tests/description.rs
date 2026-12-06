@@ -1,9 +1,14 @@
 use mockall::predicate::eq;
 use prw_core::jira::ticket::Ticket;
 use prw_core::ticketboard::{MockTicketBoard, TicketScope};
+use prw_core::TicketKey;
 use serde_json::json;
 
 use super::*;
+
+fn tk(raw: &str) -> TicketKey {
+    raw.parse().unwrap()
+}
 
 #[test]
 fn a_description_is_put_once_as_the_document_it_is() {
@@ -12,7 +17,7 @@ fn a_description_is_put_once_as_the_document_it_is() {
     board.expect_site().returning(|| "https://jira.test".into());
     board
         .expect_set_description()
-        .with(eq("PRJ-1"), eq(description.clone()))
+        .with(eq(tk("PRJ-1")), eq(description.clone()))
         .times(1)
         .returning(|_, _| Ok(()));
     let said = Description {
@@ -29,11 +34,11 @@ fn a_description_is_saved_to_the_file() {
     let mut board = MockTicketBoard::new();
     board
         .expect_read_ticket()
-        .with(eq("PRJ-1"), eq(TicketScope::Description))
-        .returning(|_, _| {
+        .with(eq(tk("PRJ-1")), eq(TicketScope::Description))
+        .returning(|key, _| {
             Ok(Ticket {
                 description: json!({"type": "doc"}),
-                ..Default::default()
+                ..Ticket::stub(key.clone())
             })
         });
     let file = std::env::temp_dir().join(format!("prw-description-{}.json", std::process::id()));

@@ -4,6 +4,7 @@ use prw_core::jira::metadata::FieldSpec;
 use prw_core::jira::{adf, Fail};
 use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_core::wire::{usage, Args, Failure, Reply};
+use prw_core::TicketKey;
 use serde_json::{json, Value};
 
 use crate::wiki::Wiki;
@@ -176,7 +177,7 @@ pub fn markdown_to_adf(text: &str) -> Value {
 }
 
 impl Create<'_> {
-    fn story_assignee(&self, parent: Option<&str>) -> (Option<String>, &'static str) {
+    fn story_assignee(&self, parent: Option<&TicketKey>) -> (Option<String>, &'static str) {
         let Some(parent) = parent else {
             return (None, "assignee: nobody (no story)");
         };
@@ -199,16 +200,15 @@ impl Create<'_> {
             .ok_or_else(|| usage(format!("prw jira create needs {name}")))
     }
 
-    fn made_already(&self, parent: Option<&str>) -> Result<Option<String>, Fail> {
+    fn made_already(&self, parent: Option<&TicketKey>) -> Result<Option<TicketKey>, Fail> {
         let (project, summary) = (&self.project, &self.summary);
-        let found = self
-            .board
-            .recent_created(project, parent.map(String::from))?;
+        let found = self.board.recent_created(project, parent.cloned())?;
         Ok(found
             .into_iter()
             .find(|one| {
                 one.summary == summary.as_str()
-                    && parent.is_none_or(|key| one.parent.as_ref().is_none_or(|got| got.key == key))
+                    && parent
+                        .is_none_or(|key| one.parent.as_ref().is_none_or(|got| &got.key == key))
             })
             .map(|one| one.key))
     }
@@ -245,6 +245,7 @@ impl Create<'_> {
     fn make(&self) -> Reply {
         let (project, kind, sibling) = (&self.project, &self.kind, &self.sibling);
         let (summary, text) = (&self.summary, &self.text);
+        let sibling: TicketKey = sibling.parse()?;
         let types = self.board.issue_types(project).map_err(failure)?;
         let type_id = types
             .into_iter()
@@ -257,13 +258,14 @@ impl Create<'_> {
             .map_err(failure)?;
         let like = self
             .board
-            .read_ticket(sibling, TicketScope::Full)
+            .read_ticket(&sibling, TicketScope::Full)
             .map_err(failure)?;
         let mut fields = json!({"project": {"key": project}, "issuetype": {"id": type_id}, "summary": summary,
             "description": adf::to_adf(text)});
         let parent = self
             .parent
-            .map(String::from)
+            .map(str::parse::<TicketKey>)
+            .transpose()?
             .or_else(|| like.parent.as_ref().map(|parent| parent.key.clone()));
         if let Some(parent) = &parent {
             fields["parent"] = json!({"key": parent});
@@ -276,14 +278,14 @@ impl Create<'_> {
         if !kept.is_empty() {
             fields["labels"] = json!(kept);
         }
-        let (me, assignee_line) = self.story_assignee(parent.as_deref());
+        let (me, assignee_line) = self.story_assignee(parent.as_ref());
         if let Some(me) = me {
             fields["assignee"] = json!({"accountId": me});
         }
         left.push("sprint".into());
         let mut out = format!(
             "summary: {summary}\nparent: {} | copied from {sibling}: {}\nnot copied (planning or unknown format): {}\n{assignee_line}\nlabels kept: {}\nlabels left out: {}\n",
-            parent.clone().unwrap_or_default(),
+            parent.as_ref().map_or("", TicketKey::as_str),
             copied.join(", "),
             left.join(", "),
             kept.join(", "),
@@ -294,7 +296,7 @@ impl Create<'_> {
             let _ = writeln!(out, "{}", shown.chars().take(4000).collect::<String>());
             return Ok(out);
         }
-        if let Some(key) = self.made_already(parent.as_deref()).map_err(failure)? {
+        if let Some(key) = self.made_already(parent.as_ref()).map_err(failure)? {
             let _ = writeln!(
                 out,
                 "Already there {key} {}/browse/{key}",
@@ -310,8 +312,9 @@ impl Create<'_> {
             .map(str::trim)
             .filter(|k| !k.is_empty())
         {
+            let other: TicketKey = other.parse()?;
             self.board
-                .link_tickets("Relates", &key, other)
+                .link_tickets("Relates", &key, &other)
                 .map_err(failure)?;
         }
         let _ = writeln!(out, "created {key} {}/browse/{key}", self.board.site());

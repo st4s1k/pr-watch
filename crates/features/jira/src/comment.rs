@@ -3,7 +3,7 @@ use prw_core::prreads::PrReads;
 use prw_core::statedir::StateDir;
 use prw_core::ticketboard::TicketBoard;
 use prw_core::wire::{usage, Failure, Reply};
-use prw_core::{keep, store};
+use prw_core::{keep, store, TicketKey};
 use serde_json::{json, Value};
 
 use crate::byhand::ByHand;
@@ -55,8 +55,8 @@ impl Comment<'_> {
         body
     }
 
-    fn thread_root(&self, id: &str) -> Result<i64, Failure> {
-        let target = self.board.comment_by_id(self.key, id).map_err(failure)?;
+    fn thread_root(&self, key: &TicketKey, id: &str) -> Result<i64, Failure> {
+        let target = self.board.comment_by_id(key, id).map_err(failure)?;
         target
             .parent_id
             .as_deref()
@@ -65,12 +65,12 @@ impl Comment<'_> {
             .ok_or_else(|| usage(format!("Jira did not say which comment {id} is")))
     }
 
-    fn posted_already(&self, body: &Value) -> Result<Option<String>, Failure> {
+    fn posted_already(&self, key: &TicketKey, body: &Value) -> Result<Option<String>, Failure> {
         let me = self.board.me().map_err(failure)?;
         let words = adf::plain(body);
         Ok(self
             .board
-            .comments(self.key)
+            .comments(key)
             .map_err(failure)?
             .into_iter()
             .find(|one| one.author.account_id == me.account_id && one.text().trim() == words.trim())
@@ -78,11 +78,11 @@ impl Comment<'_> {
     }
 
     fn send(&self, mut body: Value) -> Reply {
-        let (key, update) = (self.key, self.update);
+        let (key, update) = (self.key.parse::<TicketKey>()?, self.update);
         Mentions::of(self.board).fill(&mut body)?;
         let parent_id = self
             .reply_to
-            .map(|target| self.thread_root(target))
+            .map(|target| self.thread_root(&key, target))
             .transpose()?;
         if self.dry_run {
             let payload = json!({"body": body, "parentId": parent_id});
@@ -92,7 +92,7 @@ impl Comment<'_> {
             ));
         }
         if update.is_none() {
-            if let Some(id) = self.posted_already(&body)? {
+            if let Some(id) = self.posted_already(&key, &body)? {
                 return Ok(format!(
                     "Already there {id} {}/browse/{key}?focusedCommentId={id}\n",
                     self.board.site()
@@ -100,12 +100,12 @@ impl Comment<'_> {
             }
         }
         if let Some(id) = update {
-            let old = self.board.comment_by_id(key, id).map_err(failure)?;
+            let old = self.board.comment_by_id(&key, id).map_err(failure)?;
             ByHand::kept(&old.body, &mut body);
         }
         let said = match update {
-            Some(id) => self.board.edit_comment(key, id, &body),
-            None => self.board.add_comment(key, &body, parent_id),
+            Some(id) => self.board.edit_comment(&key, id, &body),
+            None => self.board.add_comment(&key, &body, parent_id),
         }
         .map_err(failure)?;
         let id = if said.id.is_empty() {

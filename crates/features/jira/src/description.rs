@@ -2,6 +2,7 @@ use std::fs;
 
 use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_core::wire::{usage, Reply};
+use prw_core::TicketKey;
 use serde_json::Value;
 
 use crate::{failure, Word};
@@ -34,10 +35,10 @@ impl Description<'_> {
     }
 
     fn save(&self, file: &str) -> Reply {
-        let key = self.key;
+        let key: TicketKey = self.key.parse()?;
         let issue = self
             .board
-            .read_ticket(key, TicketScope::Description)
+            .read_ticket(&key, TicketScope::Description)
             .map_err(failure)?;
         fs::write(file, Word::pretty(&issue.description))
             .map_err(|why| usage(format!("{file}: {why}")))?;
@@ -45,9 +46,9 @@ impl Description<'_> {
     }
 
     fn replace(&self, description: &Value) -> Reply {
-        let key = self.key;
+        let key: TicketKey = self.key.parse()?;
         self.board
-            .set_description(key, description)
+            .set_description(&key, description)
             .map_err(failure)?;
         Ok(format!("204 {}/browse/{key}\n", self.board.site()))
     }

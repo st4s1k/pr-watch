@@ -138,7 +138,7 @@ fn a_subtasks_merge_takes_its_lines_and_leaves_the_others() {
         .expect_edit_comment()
         .times(1)
         .returning(move |key, id, body| {
-            assert_eq!(key, "PRJ-1");
+            assert_eq!(key.as_str(), "PRJ-1");
             assert_eq!(id, "5");
             seen_one.lock().unwrap().push(body["content"].clone());
             Ok(Comment::default())

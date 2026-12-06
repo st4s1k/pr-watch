@@ -273,7 +273,7 @@ fn follow_skips_mid_turn_and_tells_build_session_on_stop() {
     let root = std::env::temp_dir().join(format!("prw-onbase-follow-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let dir = StateDir::new(&root);
-    let work_dir = dir.ticket_work("PRJ-9");
+    let work_dir = dir.ticket_work(&"PRJ-9".parse().unwrap());
     std::fs::create_dir_all(&work_dir).unwrap();
     std::fs::write(work_dir.join("plan.md"), "Base: main\n").unwrap();
     let mut conn = store::open(&dir.db()).unwrap();

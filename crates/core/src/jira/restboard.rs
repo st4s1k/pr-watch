@@ -13,6 +13,7 @@ use super::ticket::{Comment, Person, Ticket, TicketList};
 use super::{credentials_file, save, saved, Fail, Jira, Login, WorklogEntry, Wrote};
 use crate::statedir::StateDir;
 use crate::ticketboard::{BatchItem, TicketBoard, TicketScope};
+use crate::ticketkey::TicketKey;
 
 const BASE_FIELDS: [&str; 10] = [
     "summary",
@@ -148,11 +149,14 @@ impl RestBoard {
                 status: None,
                 line: "Jira's search answered with no list of issues".into(),
             })?;
-            found.extend(
-                listed
-                    .iter()
-                    .map(|raw| Ticket::from_rest(raw, ids.sprint.as_deref(), &ids.points, false)),
-            );
+            for raw in listed {
+                found.push(Ticket::from_rest(
+                    raw,
+                    ids.sprint.as_deref(),
+                    &ids.points,
+                    false,
+                )?);
+            }
             token = page["nextPageToken"].as_str().map(String::from);
             if page["isLast"].as_bool().unwrap_or(false) || token.is_none() {
                 break;
@@ -212,26 +216,35 @@ impl RestBoard {
 
     fn batch_answer(
         &self,
-        chunk: &[String],
+        chunk: &[TicketKey],
         scope: TicketScope,
         answer: Result<Value, Fail>,
     ) -> Vec<BatchItem> {
         match answer {
             Ok(page) => {
-                let by_key: HashMap<String, Ticket> = page["issues"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .map(|raw| Ticket::from_rest(raw, None, &[], false))
-                    .map(|ticket| (ticket.key.clone(), ticket))
-                    .collect();
+                let mut by_key: HashMap<TicketKey, Result<Ticket, Fail>> = HashMap::new();
+                for raw in page["issues"].as_array().into_iter().flatten() {
+                    match Ticket::from_rest(raw, None, &[], false) {
+                        Ok(ticket) => {
+                            by_key.insert(ticket.key.clone(), Ok(ticket));
+                        }
+                        Err(fail) => {
+                            if let Some(Ok(key)) = raw["key"].as_str().map(str::parse::<TicketKey>)
+                            {
+                                by_key.insert(key, Err(fail));
+                            }
+                        }
+                    }
+                }
                 chunk
                     .iter()
                     .map(|key| BatchItem {
                         key: key.clone(),
-                        result: by_key.get(key).cloned().ok_or_else(|| Fail::Failed {
-                            status: Some(404),
-                            line: format!("HTTP 404: {key} not found"),
+                        result: by_key.get(key).cloned().unwrap_or_else(|| {
+                            Err(Fail::Failed {
+                                status: Some(404),
+                                line: format!("HTTP 404: {key} not found"),
+                            })
                         }),
                     })
                     .collect()
@@ -249,19 +262,21 @@ impl RestBoard {
         }
     }
 
-    fn print_batch(&self, jira: &Jira, chunk: &[String]) -> Vec<BatchItem> {
+    fn print_batch(&self, jira: &Jira, chunk: &[TicketKey]) -> Vec<BatchItem> {
+        let joined: Vec<&str> = chunk.iter().map(TicketKey::as_str).collect();
         let body = json!({
-            "jql": format!("key in ({})", chunk.join(", ")),
+            "jql": format!("key in ({})", joined.join(", ")),
             "fields": PRINT_FIELDS,
             "maxResults": 100
         });
         self.batch_answer(chunk, TicketScope::Print, jira.search(&body))
     }
 
-    fn changes_batch(&self, jira: &Jira, chunk: &[String]) -> Vec<BatchItem> {
-        let jql = chunk.join(",").replace(' ', "");
+    fn changes_batch(&self, jira: &Jira, chunk: &[TicketKey]) -> Vec<BatchItem> {
+        let jql: Vec<&str> = chunk.iter().map(TicketKey::as_str).collect();
         let path = format!(
-            "/rest/api/3/search/jql?jql=key%20in%20({jql})&fields=updated,summary,status&maxResults={}",
+            "/rest/api/3/search/jql?jql=key%20in%20({})&fields=updated,summary,status&maxResults={}",
+            jql.join(","),
             chunk.len()
         );
         self.batch_answer(chunk, TicketScope::Changes, jira.get(&path))
@@ -360,7 +375,7 @@ impl TicketBoard for RestBoard {
         Ok(Person::from_rest(&raw))
     }
 
-    fn read_ticket(&self, key: &str, scope: TicketScope) -> Result<Ticket, Fail> {
+    fn read_ticket(&self, key: &TicketKey, scope: TicketScope) -> Result<Ticket, Fail> {
         let jira = self.jira()?;
         let (path, sprint_field, keep_raw) = match scope {
             TicketScope::Full => (format!("/rest/api/3/issue/{key}"), None, true),
@@ -410,7 +425,7 @@ impl TicketBoard for RestBoard {
                     None => format!("/rest/api/3/issue/{key}?fields=assignee,status"),
                 };
                 let raw = jira.get(&path)?;
-                return Ok(Ticket::from_rest(&raw, ids.sprint.as_deref(), &[], false));
+                return Ticket::from_rest(&raw, ids.sprint.as_deref(), &[], false);
             }
             TicketScope::Print => (
                 format!(
@@ -426,10 +441,10 @@ impl TicketBoard for RestBoard {
             ),
         };
         let raw = jira.get(&path)?;
-        Ok(Ticket::from_rest(&raw, sprint_field, &[], keep_raw))
+        Ticket::from_rest(&raw, sprint_field, &[], keep_raw)
     }
 
-    fn read_tickets(&self, keys: &[String], scope: TicketScope) -> Vec<BatchItem> {
+    fn read_tickets(&self, keys: &[TicketKey], scope: TicketScope) -> Vec<BatchItem> {
         if keys.is_empty() {
             return Vec::new();
         }
@@ -493,7 +508,7 @@ impl TicketBoard for RestBoard {
         })
     }
 
-    fn subtasks_of(&self, parent_keys: &[String]) -> Result<Vec<Ticket>, Fail> {
+    fn subtasks_of(&self, parent_keys: &[TicketKey]) -> Result<Vec<Ticket>, Fail> {
         if parent_keys.is_empty() {
             return Ok(Vec::new());
         }
@@ -501,9 +516,10 @@ impl TicketBoard for RestBoard {
         let ids = self.field_ids(&jira);
         let mut all = Vec::new();
         for chunk in parent_keys.chunks(CHUNK) {
+            let keys: Vec<&str> = chunk.iter().map(TicketKey::as_str).collect();
             let jql = format!(
                 "parent in ({}) AND issuetype in subTaskIssueTypes() ORDER BY Rank ASC",
-                chunk.join(", ")
+                keys.join(", ")
             );
             all.extend(Self::issues(&jira, &jql, &ids)?);
         }
@@ -517,12 +533,12 @@ impl TicketBoard for RestBoard {
             "fields": ["summary", "status"],
             "maxResults": max_results
         }))?;
-        Ok(found["issues"]
+        found["issues"]
             .as_array()
             .into_iter()
             .flatten()
             .map(|raw| Ticket::from_rest(raw, None, &[], false))
-            .collect())
+            .collect()
     }
 
     fn board_tickets(
@@ -549,16 +565,20 @@ impl TicketBoard for RestBoard {
             "fields": ["summary", "status", "assignee"],
             "maxResults": max_results
         }))?;
-        Ok(found["issues"]
+        found["issues"]
             .as_array()
             .into_iter()
             .flatten()
             .map(|raw| Ticket::from_rest(raw, None, &[], false))
-            .collect())
+            .collect()
     }
 
-    fn recent_created(&self, project: &str, parent: Option<String>) -> Result<Vec<Ticket>, Fail> {
-        let place = parent.as_deref().map_or_else(
+    fn recent_created(
+        &self,
+        project: &str,
+        parent: Option<TicketKey>,
+    ) -> Result<Vec<Ticket>, Fail> {
+        let place = parent.as_ref().map_or_else(
             || format!("project = {project}"),
             |key| format!("parent = {key}"),
         );
@@ -567,12 +587,12 @@ impl TicketBoard for RestBoard {
             "fields": ["summary", "parent"],
             "maxResults": 50
         }))?;
-        Ok(found["issues"]
+        found["issues"]
             .as_array()
             .into_iter()
             .flatten()
             .map(|raw| Ticket::from_rest(raw, None, &[], false))
-            .collect())
+            .collect()
     }
 
     fn status_samples(
@@ -597,15 +617,15 @@ impl TicketBoard for RestBoard {
             "fields": ["status"],
             "maxResults": 100
         }))?;
-        Ok(page["issues"]
+        page["issues"]
             .as_array()
             .into_iter()
             .flatten()
             .map(|raw| Ticket::from_rest(raw, None, &[], false))
-            .collect())
+            .collect()
     }
 
-    fn export_xml(&self, key: &str) -> Result<String, Fail> {
+    fn export_xml(&self, key: &TicketKey) -> Result<String, Fail> {
         self.jira()?.text(
             &format!("/si/jira.issueviews:issue-xml/{key}/{key}.xml"),
             "application/xml",
@@ -617,7 +637,7 @@ impl TicketBoard for RestBoard {
             .bytes(&format!("/rest/api/3/attachment/content/{id}"))
     }
 
-    fn comments(&self, key: &str) -> Result<Vec<Comment>, Fail> {
+    fn comments(&self, key: &TicketKey) -> Result<Vec<Comment>, Fail> {
         let jira = self.jira()?;
         let (mut start, mut found) = (0usize, Vec::new());
         loop {
@@ -636,7 +656,7 @@ impl TicketBoard for RestBoard {
         }
     }
 
-    fn recent_comments(&self, key: &str, max_results: usize) -> Result<Vec<Comment>, Fail> {
+    fn recent_comments(&self, key: &TicketKey, max_results: usize) -> Result<Vec<Comment>, Fail> {
         let got = self.jira()?.get(&format!(
             "/rest/api/3/issue/{key}/comment?orderBy=-created&maxResults={max_results}"
         ))?;
@@ -648,14 +668,14 @@ impl TicketBoard for RestBoard {
             .collect())
     }
 
-    fn comment_by_id(&self, key: &str, id: &str) -> Result<Comment, Fail> {
+    fn comment_by_id(&self, key: &TicketKey, id: &str) -> Result<Comment, Fail> {
         let raw = self
             .jira()?
             .get(&format!("/rest/api/3/issue/{key}/comment/{id}"))?;
         Ok(Comment::from_rest(&raw))
     }
 
-    fn changelog(&self, key: &str) -> Result<Vec<HistoryEntry>, Fail> {
+    fn changelog(&self, key: &TicketKey) -> Result<Vec<HistoryEntry>, Fail> {
         let jira = self.jira()?;
         let (mut start, mut all) = (0usize, Vec::new());
         loop {
@@ -683,7 +703,7 @@ impl TicketBoard for RestBoard {
             .collect())
     }
 
-    fn transitions(&self, key: &str) -> Result<Vec<Transition>, Fail> {
+    fn transitions(&self, key: &TicketKey) -> Result<Vec<Transition>, Fail> {
         let raw = self
             .jira()?
             .get(&format!("/rest/api/3/issue/{key}/transitions"))?;
@@ -778,7 +798,7 @@ impl TicketBoard for RestBoard {
 
     fn add_comment(
         &self,
-        key: &str,
+        key: &TicketKey,
         body: &Value,
         parent_id: Option<i64>,
     ) -> Result<Comment, Fail> {
@@ -792,7 +812,7 @@ impl TicketBoard for RestBoard {
         Ok(Comment::from_rest(&raw))
     }
 
-    fn edit_comment(&self, key: &str, id: &str, body: &Value) -> Result<Comment, Fail> {
+    fn edit_comment(&self, key: &TicketKey, id: &str, body: &Value) -> Result<Comment, Fail> {
         let raw = self.jira()?.put(
             &format!("/rest/api/3/issue/{key}/comment/{id}"),
             &json!({"body": body}),
@@ -800,7 +820,7 @@ impl TicketBoard for RestBoard {
         Ok(Comment::from_rest(&raw))
     }
 
-    fn move_ticket(&self, key: &str, transition_id: &str) -> Result<(), Fail> {
+    fn move_ticket(&self, key: &TicketKey, transition_id: &str) -> Result<(), Fail> {
         let jira = self.jira()?;
         let path = format!("/rest/api/3/issue/{key}/transitions");
         match jira.post(&path, &json!({"transition": {"id": transition_id}})) {
@@ -809,22 +829,30 @@ impl TicketBoard for RestBoard {
         }
     }
 
-    fn create_ticket(&self, fields: &Value) -> Result<String, Fail> {
+    fn create_ticket(&self, fields: &Value) -> Result<TicketKey, Fail> {
         let made = self
             .jira()?
             .post("/rest/api/3/issue", &json!({"fields": fields}))?;
-        Ok(made["key"].as_str().unwrap_or("").to_string())
+        let raw_key = made["key"].as_str().unwrap_or("");
+        raw_key.parse().map_err(|_| Fail::Failed {
+            status: None,
+            line: if raw_key.is_empty() {
+                "Jira answered with no ticket key".into()
+            } else {
+                format!("Jira answered with invalid ticket key: {raw_key}")
+            },
+        })
     }
 
-    fn set_parent(&self, key: &str, parent_key: &str) -> Result<(), Fail> {
+    fn set_parent(&self, key: &TicketKey, parent_key: &TicketKey) -> Result<(), Fail> {
         self.jira()?.put(
             &format!("/rest/api/3/issue/{key}"),
-            &json!({"fields": {"parent": {"key": parent_key}}}),
+            &json!({"fields": {"parent": {"key": parent_key.as_str()}}}),
         )?;
         Ok(())
     }
 
-    fn set_description(&self, key: &str, description: &Value) -> Result<(), Fail> {
+    fn set_description(&self, key: &TicketKey, description: &Value) -> Result<(), Fail> {
         self.jira()?.put(
             &format!("/rest/api/3/issue/{key}"),
             &json!({"fields": {"description": description}}),
@@ -832,7 +860,7 @@ impl TicketBoard for RestBoard {
         Ok(())
     }
 
-    fn edit_ticket(&self, key: &str, fields: &Value) -> Result<(), Fail> {
+    fn edit_ticket(&self, key: &TicketKey, fields: &Value) -> Result<(), Fail> {
         self.jira()?.put(
             &format!("/rest/api/3/issue/{key}"),
             &json!({"fields": fields}),
@@ -840,7 +868,7 @@ impl TicketBoard for RestBoard {
         Ok(())
     }
 
-    fn assign_ticket(&self, key: &str, account_id: &str) -> Result<(), Fail> {
+    fn assign_ticket(&self, key: &TicketKey, account_id: &str) -> Result<(), Fail> {
         self.jira()?.put(
             &format!("/rest/api/3/issue/{key}/assignee"),
             &json!({"accountId": account_id}),
@@ -851,21 +879,21 @@ impl TicketBoard for RestBoard {
     fn link_tickets(
         &self,
         link_type: &str,
-        inward_key: &str,
-        outward_key: &str,
+        inward_key: &TicketKey,
+        outward_key: &TicketKey,
     ) -> Result<(), Fail> {
         self.jira()?.post(
             "/rest/api/3/issueLink",
             &json!({
                 "type": {"name": link_type},
-                "inwardIssue": {"key": inward_key},
-                "outwardIssue": {"key": outward_key},
+                "inwardIssue": {"key": inward_key.as_str()},
+                "outwardIssue": {"key": outward_key.as_str()},
             }),
         )?;
         Ok(())
     }
 
-    fn log_work(&self, key: &str, work: &WorklogEntry) -> Result<Wrote, Fail> {
+    fn log_work(&self, key: &TicketKey, work: &WorklogEntry) -> Result<Wrote, Fail> {
         self.jira()?.log_request(key, &work.body())
     }
 }

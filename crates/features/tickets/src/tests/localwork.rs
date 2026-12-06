@@ -28,10 +28,10 @@ impl World {
         let path = std::env::temp_dir().join(format!("prw-local-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&path);
         let dir = StateDir::new(&path);
-        std::fs::create_dir_all(dir.ticket_work(KEY)).unwrap();
+        std::fs::create_dir_all(dir.ticket_work(&KEY.parse().unwrap())).unwrap();
         if let Some(hand) = hand {
             std::fs::write(
-                dir.ticket_work(KEY).join("plan.md"),
+                dir.ticket_work(&KEY.parse().unwrap()).join("plan.md"),
                 format!("Repo: orders\nBy hand: {hand}\n"),
             )
             .unwrap();
@@ -397,7 +397,7 @@ fn the_card_after_local_work_shows_yours_only_for_a_yours_part() {
 fn the_ticks_after_local_work_turn_done_on_and_its_press_clears_the_line() {
     let mut world = World::at("ticks", Some("sign in"), &[("by_hand", "check")]);
     std::fs::write(
-        world.dir.ticket_work(KEY).join("plan.md"),
+        world.dir.ticket_work(&KEY.parse().unwrap()).join("plan.md"),
         "## Steps\n\n- Agent: Add refunds\n- You: sign in\n- You: deploy\n",
     )
     .unwrap();

@@ -2,8 +2,13 @@ use mockall::predicate::eq;
 use prw_core::jira::ticket::Person;
 use prw_core::jira::WorklogEntry;
 use prw_core::ticketboard::MockTicketBoard;
+use prw_core::TicketKey;
 
 use super::*;
+
+fn tk(raw: &str) -> TicketKey {
+    raw.parse().unwrap()
+}
 
 fn log(board: &MockTicketBoard) -> Worklog<'_> {
     Worklog {
@@ -42,7 +47,7 @@ fn the_work_is_logged_once_and_a_repeat_says_already_there() {
         let mut board = MockTicketBoard::new();
         board
             .expect_log_work()
-            .with(eq("PRJ-1"), eq(WorklogEntry::with_text(5400, 0, "")))
+            .with(eq(tk("PRJ-1")), eq(WorklogEntry::with_text(5400, 0, "")))
             .times(1)
             .returning(move |_, _| {
                 Ok(if there {

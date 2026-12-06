@@ -249,6 +249,8 @@ fn block((name, args, help): &(&str, &str, &str)) -> String {
 
 pub fn tools_folder() -> Option<PathBuf> {
     std::env::var_os("PR_WATCH_TOOLS")
+        .or_else(|| std::env::var_os("PRW_DEV_TOOLS"))
+        .filter(|path| !path.is_empty())
         .map(PathBuf::from)
         .or_else(|| {
             std::env::current_exe()

@@ -173,6 +173,60 @@ fn release_notes(rows: &[Release], now: i64) -> Vec<Note> {
         .collect()
 }
 
+pub fn notifications_body(ui: &mut Ui, b: &mut Board) {
+    let all = notes(b);
+    if all.is_empty() {
+        ui.label(RichText::new("No new notifications.").color(crate::theme::TEXT3));
+        return;
+    }
+    let seen: Vec<String> = all.iter().map(|n| n.key.clone()).collect();
+    ui.horizontal(|ui| {
+        if Controls::action(
+            ui,
+            b,
+            Icon::AllSeen,
+            "Mark all seen",
+            "notifications",
+            Kind::Plain,
+            vec![],
+        ) {
+            b.seen.mark(seen);
+        }
+    });
+    notifications_rows(ui, b, all);
+}
+
+fn notifications_rows(ui: &mut Ui, b: &mut Board, all: Vec<Note>) {
+    let lift = (CONTROL_HIGH - ui.text_style_height(&TextStyle::Body)) / 2.0;
+    for Note {
+        key,
+        words,
+        tone,
+        lines,
+    } in all
+    {
+        ui.horizontal_top(|ui| {
+            ui.allocate_ui_with_layout(
+                vec2(8.0, CONTROL_HIGH),
+                Layout::left_to_right(Align::Center),
+                |ui| {
+                    dot(ui, tone.colour(), true);
+                },
+            );
+            ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
+                if Controls::quiet(ui, b, Icon::Close, "Dismiss", &words, true, vec![]) {
+                    b.seen.mark([key.clone()]);
+                }
+                ui.vertical(|ui| {
+                    ui.add_space(lift);
+                    ui.add(Label::new(RichText::new(&words).color(TEXT)).wrap());
+                    titles(ui, &key, &lines);
+                });
+            });
+        });
+    }
+}
+
 pub fn notifications(ui: &mut Ui, b: &mut Board) {
     let all = notes(b);
     if all.is_empty() {
@@ -205,36 +259,7 @@ pub fn notifications(ui: &mut Ui, b: &mut Board) {
                 b.seen.mark(seen);
             }
         },
-        |ui, b| {
-            let lift = (CONTROL_HIGH - ui.text_style_height(&TextStyle::Body)) / 2.0;
-            for Note {
-                key,
-                words,
-                tone,
-                lines,
-            } in all
-            {
-                ui.horizontal_top(|ui| {
-                    ui.allocate_ui_with_layout(
-                        vec2(8.0, CONTROL_HIGH),
-                        Layout::left_to_right(Align::Center),
-                        |ui| {
-                            dot(ui, tone.colour(), true);
-                        },
-                    );
-                    ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
-                        if Controls::quiet(ui, b, Icon::Close, "Dismiss", &words, true, vec![]) {
-                            b.seen.mark([key.clone()]);
-                        }
-                        ui.vertical(|ui| {
-                            ui.add_space(lift);
-                            ui.add(Label::new(RichText::new(&words).color(TEXT)).wrap());
-                            titles(ui, &key, &lines);
-                        });
-                    });
-                });
-            }
-        },
+        |ui, b| notifications_rows(ui, b, all),
     );
 }
 
@@ -304,6 +329,75 @@ fn facts(found: &Result<Errors, Error>) -> Vec<crate::parts::Fact> {
     all
 }
 
+fn errors_clear_action(ui: &mut Ui, b: &mut Board, done: &[String]) {
+    let mut clear = vec!["errorwatch", "--clear-shown"];
+    clear.extend(done.iter().map(String::as_str));
+    let command = if done.is_empty() { vec![] } else { cmd(&clear) };
+    let why = done.is_empty().then_some("No finished error to clear.");
+    NoSession::action_why(
+        ui,
+        b,
+        &ActionFace {
+            icon: Icon::CleanUp,
+            words: "Clear done",
+            kind: Kind::Plain,
+        },
+        "",
+        why,
+        command,
+    );
+}
+
+fn errors_rows(ui: &mut Ui, b: &mut Board, found: &Result<Errors, Error>, done: &[String]) {
+    let e = match found {
+        Ok(e) => e,
+        Err(why) => return Lanes::unread_lines(ui, &[why.to_string()]),
+    };
+    let rows: Vec<Row> = e
+        .rows
+        .iter()
+        .map(|x| Row {
+            cells: vec![
+                x.when.clone(),
+                x.severity.clone(),
+                x.message.clone(),
+                state(x),
+            ],
+            title: x.id.clone(),
+            under: x.outcome.as_ref().map(decided).unwrap_or_default(),
+            more: reported(&x.source),
+            md: String::new(),
+            link: Links::named("Its record", Links::page(&x.link)),
+            ..Row::default()
+        })
+        .collect();
+    let t = Table {
+        key: "ERRORS",
+        columns: &ERRORS,
+        actions: &[(Icon::CleanUp, "Clear")],
+        act: &|_, row| {
+            if done.contains(&row.title) {
+                cmd(&["errorwatch", "--clear-shown", &row.title])
+            } else {
+                vec![]
+            }
+        },
+        menu: &[],
+        first: 6,
+    };
+    if !rows.is_empty() {
+        table(ui, b, t, rows);
+    }
+    Lanes::unread_lines(ui, &e.bad);
+}
+
+pub fn errors_body(ui: &mut Ui, b: &mut Board) {
+    let found = errors_of(&b.read);
+    let done = found.as_ref().map(Errors::finished).unwrap_or_default();
+    ui.horizontal(|ui| errors_clear_action(ui, b, &done));
+    errors_rows(ui, b, &found, &done);
+}
+
 pub fn errors(ui: &mut Ui, b: &mut Board) {
     let found = errors_of(&b.read);
     let head = Head::new("ERRORS", "Errors").facts(facts(&found));
@@ -316,66 +410,10 @@ pub fn errors(ui: &mut Ui, b: &mut Board) {
         &head,
         |ui, b| {
             if open {
-                let mut clear = vec!["errorwatch", "--clear-shown"];
-                clear.extend(done.iter().map(String::as_str));
-                let command = if done.is_empty() { vec![] } else { cmd(&clear) };
-                let why = done.is_empty().then_some("No finished error to clear.");
-                NoSession::action_why(
-                    ui,
-                    b,
-                    &ActionFace {
-                        icon: Icon::CleanUp,
-                        words: "Clear done",
-                        kind: Kind::Plain,
-                    },
-                    "",
-                    why,
-                    command,
-                );
+                errors_clear_action(ui, b, &done);
             }
         },
-        |ui, b| {
-            let e = match &found {
-                Ok(e) => e,
-                Err(why) => return Lanes::unread_lines(ui, &[why.to_string()]),
-            };
-            let rows: Vec<Row> = e
-                .rows
-                .iter()
-                .map(|x| Row {
-                    cells: vec![
-                        x.when.clone(),
-                        x.severity.clone(),
-                        x.message.clone(),
-                        state(x),
-                    ],
-                    title: x.id.clone(),
-                    under: x.outcome.as_ref().map(decided).unwrap_or_default(),
-                    more: reported(&x.source),
-                    md: String::new(),
-                    link: Links::named("Its record", Links::page(&x.link)),
-                    ..Row::default()
-                })
-                .collect();
-            let t = Table {
-                key: "ERRORS",
-                columns: &ERRORS,
-                actions: &[(Icon::CleanUp, "Clear")],
-                act: &|_, row| {
-                    if done.contains(&row.title) {
-                        cmd(&["errorwatch", "--clear-shown", &row.title])
-                    } else {
-                        vec![]
-                    }
-                },
-                menu: &[],
-                first: 6,
-            };
-            if !rows.is_empty() {
-                table(ui, b, t, rows);
-            }
-            Lanes::unread_lines(ui, &e.bad);
-        },
+        |ui, b| errors_rows(ui, b, &found, &done),
     );
 }
 

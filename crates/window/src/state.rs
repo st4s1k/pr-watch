@@ -4,6 +4,8 @@ use crate::ask::Ask;
 use crate::busyask::BusyAsk;
 use crate::chattabs::ChatTabs;
 use crate::claimask::{ClaimAskState, ClaimTarget};
+#[cfg(feature = "dev")]
+use crate::devpanes::DevPanes;
 use crate::did::{DidPanel, DidView};
 use crate::drawlag::DrawLag;
 use crate::errors::ErrorsState;
@@ -63,6 +65,8 @@ pub struct State {
     pub search: Option<Search>,
     #[cfg(feature = "dev")]
     pub ui_kit: UiKitState,
+    #[cfg(feature = "dev")]
+    pub dev_panes: DevPanes,
     pub settings: SettingsState,
     pub welcome: WelcomeState,
     pub tickets: TicketsState,
@@ -113,6 +117,8 @@ impl State {
             search: None,
             #[cfg(feature = "dev")]
             ui_kit: UiKitState::new(),
+            #[cfg(feature = "dev")]
+            dev_panes: DevPanes::new(),
             settings: SettingsState::new(),
             welcome: WelcomeState::new(),
             tickets: TicketsState::new(),

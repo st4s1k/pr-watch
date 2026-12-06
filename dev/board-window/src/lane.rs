@@ -46,9 +46,21 @@ const PARKED: [Col; 4] = [
 pub struct Lanes;
 
 impl Lanes {
-    pub fn show(ui: &mut Ui, b: &mut Board) {
+    pub fn body(ui: &mut Ui, b: &mut Board) {
         let r = Arc::clone(&b.read);
         let unit = usage(&r).week_unit;
+        CostTable::show(ui, b, &item_costs(&r), &item_history(&r));
+        ui.add_space(LANE_GAP);
+        for (i, l) in lanes(&r).iter().enumerate() {
+            if i > 0 {
+                ui.add_space(LANE_GAP);
+            }
+            Self::lane(ui, b, l, i == 0, unit);
+        }
+    }
+
+    pub fn show(ui: &mut Ui, b: &mut Board) {
+        let r = Arc::clone(&b.read);
         section(
             ui,
             b,
@@ -57,16 +69,7 @@ impl Lanes {
                 .facts(LaneHead::totals(&lanes(&r), &r))
                 .column(Column::Half),
             |_, _| {},
-            |ui, b| {
-                CostTable::show(ui, b, &item_costs(&r), &item_history(&r));
-                ui.add_space(LANE_GAP);
-                for (i, l) in lanes(&r).iter().enumerate() {
-                    if i > 0 {
-                        ui.add_space(LANE_GAP);
-                    }
-                    Self::lane(ui, b, l, i == 0, unit);
-                }
-            },
+            Self::body,
         );
         TopicsCard::show(ui, b);
         DigsCard::show(ui, b);

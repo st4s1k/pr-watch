@@ -94,6 +94,37 @@ impl DigsCard {
             .collect()
     }
 
+    pub fn body(ui: &mut Ui, b: &mut Board) {
+        let Some(tools) = b.tools.clone() else {
+            ui.add(Label::new(
+                RichText::new("No digs waiting.")
+                    .font(regular(BODY))
+                    .color(TEXT3),
+            ));
+            return;
+        };
+        let all = b
+            .digs
+            .get_or_insert_with(|| Real::at(&tools).in_order())
+            .clone();
+        let live = job_session(&b.read, "dig");
+        let minutes = live.as_ref().map(|s| s.minutes);
+        let gate = usage(&b.read).held;
+        ui.add_space(SMALL_GAP);
+        if all.is_empty() {
+            ui.add(Label::new(
+                RichText::new("No digs waiting.")
+                    .font(regular(BODY))
+                    .color(TEXT3),
+            ));
+        }
+        for at in 0..all.len() {
+            let words = Self::word_of(&all, at, minutes, gate.as_ref());
+            let shown = live.as_ref().filter(|_| all[at].state == Dig::RUNNING);
+            Self::row(ui, b, &all[at], &words, shown);
+        }
+    }
+
     pub fn show(ui: &mut Ui, b: &mut Board) {
         let Some(tools) = b.tools.clone() else { return };
         let all = b
@@ -106,28 +137,7 @@ impl DigsCard {
         let head = Head::new(Self::KEY, "Digs")
             .facts(Self::heading_facts(&all, minutes, gate.as_ref()))
             .icon(Some(Icon::Log));
-        section(
-            ui,
-            b,
-            false,
-            &head,
-            |_, _| {},
-            |ui, b| {
-                ui.add_space(SMALL_GAP);
-                if all.is_empty() {
-                    ui.add(Label::new(
-                        RichText::new("No digs waiting.")
-                            .font(regular(BODY))
-                            .color(TEXT3),
-                    ));
-                }
-                for at in 0..all.len() {
-                    let words = Self::word_of(&all, at, minutes, gate.as_ref());
-                    let shown = live.as_ref().filter(|_| all[at].state == Dig::RUNNING);
-                    Self::row(ui, b, &all[at], &words, shown);
-                }
-            },
-        );
+        section(ui, b, false, &head, |_, _| {}, Self::body);
     }
 
     fn row(

@@ -48,6 +48,19 @@ impl Look<'_> {
             | Tool::Activity
             | Tool::Errors
             | Tool::Recent => Cow::Borrowed(pane.title()),
+            #[cfg(feature = "dev")]
+            Tool::BuildUsage
+            | Tool::Runners
+            | Tool::BuildSettings
+            | Tool::Jobs
+            | Tool::Sources
+            | Tool::BuildNotifications
+            | Tool::BuildErrors
+            | Tool::BuildSessions
+            | Tool::Released
+            | Tool::Lanes
+            | Tool::Topics
+            | Tool::Digs => Cow::Borrowed(pane.title()),
         };
         Self::panel_title(ui, pane, &title, |ui| self.title_controls(ui, tool));
         self.draw(ui, pane);
@@ -86,6 +99,19 @@ impl Look<'_> {
                 self.asked.chat_go = go.or(self.asked.chat_go.take());
             }
             Tool::Repos | Tool::Detail | Tool::Logs | Tool::Errors | Tool::Recent => {}
+            #[cfg(feature = "dev")]
+            Tool::BuildUsage
+            | Tool::Runners
+            | Tool::BuildSettings
+            | Tool::Jobs
+            | Tool::Sources
+            | Tool::BuildNotifications
+            | Tool::BuildErrors
+            | Tool::BuildSessions
+            | Tool::Released
+            | Tool::Lanes
+            | Tool::Topics
+            | Tool::Digs => {}
         }
     }
 
@@ -228,6 +254,23 @@ impl Look<'_> {
                 state: &mut self.state.ui_kit,
             }
             .ui(ui),
+            #[cfg(feature = "dev")]
+            Pane::BuildUsage
+            | Pane::Runners
+            | Pane::BuildSettings
+            | Pane::Jobs
+            | Pane::Sources
+            | Pane::BuildNotifications
+            | Pane::BuildErrors
+            | Pane::BuildSessions
+            | Pane::Released
+            | Pane::Lanes
+            | Pane::Topics
+            | Pane::Digs => {
+                if let Some(card) = pane.dev_card() {
+                    self.state.dev_panes.draw(ui, card);
+                }
+            }
             Pane::Settings => {
                 self.asked.settings_asks.extend(
                     (Settings {

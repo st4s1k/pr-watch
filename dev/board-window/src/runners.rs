@@ -63,58 +63,73 @@ pub fn session_name(lane: &str, label: &str) -> String {
     format!("{lane} {label}").trim().to_string()
 }
 
+pub fn actions(ui: &mut Ui, b: &mut Board) {
+    if holds(&b.read).stop.is_none() {
+        let ways = [
+            ("Stop now", cmd(&["stop-all", "now"])),
+            ("After the current items", cmd(&["stop-all", "after"])),
+        ];
+        match Controls::pick_way(ui, Icon::Stop, "Stop all", Kind::Danger, &ways) {
+            Some((way, cmd)) if way == "Stop now" => {
+                confirm::ask(ui.ctx(), stop_now(b, cmd));
+            }
+            Some((way, cmd)) => b.press(way, cmd),
+            None => {}
+        }
+    } else {
+        Controls::action(
+            ui,
+            b,
+            Icon::Play,
+            "Start all",
+            "",
+            Kind::Plain,
+            cmd(&["start"]),
+        );
+    }
+    if RowState::all_paused(&b.read) {
+        Controls::action(
+            ui,
+            b,
+            Icon::Play,
+            "Resume all",
+            "",
+            Kind::Plain,
+            resume_calls(&b.read),
+        );
+    } else {
+        Controls::action(
+            ui,
+            b,
+            Icon::Pause,
+            "Pause all",
+            "",
+            Kind::Plain,
+            cmd(&["pause"]),
+        );
+    }
+}
+
+pub fn body(ui: &mut Ui, b: &mut Board) {
+    ui.horizontal_wrapped(|ui| {
+        crate::status::show(ui, b);
+        crate::donebutton::show(ui, b);
+        let cores = crate::loadmeter::cores_width(ui.ctx()) <= ui.available_width();
+        crate::loadmeter::show(ui, cores);
+        crate::restart::button(ui, b);
+        actions(ui, b);
+    });
+    now(ui, b);
+    band(ui, b);
+}
+
 pub fn runners(ui: &mut Ui, b: &mut Board) {
     section(
         ui,
         b,
         true,
         &Head::new("RUNNERS", "Runners").facts(RowState::counts(&b.read)),
-        |ui, b| {
-            if holds(&b.read).stop.is_none() {
-                let ways = [
-                    ("Stop now", cmd(&["stop-all", "now"])),
-                    ("After the current items", cmd(&["stop-all", "after"])),
-                ];
-                match Controls::pick_way(ui, Icon::Stop, "Stop all", Kind::Danger, &ways) {
-                    Some((way, cmd)) if way == "Stop now" => {
-                        confirm::ask(ui.ctx(), stop_now(b, cmd));
-                    }
-                    Some((way, cmd)) => b.press(way, cmd),
-                    None => {}
-                }
-            } else {
-                Controls::action(
-                    ui,
-                    b,
-                    Icon::Play,
-                    "Start all",
-                    "",
-                    Kind::Plain,
-                    cmd(&["start"]),
-                );
-            }
-            if RowState::all_paused(&b.read) {
-                Controls::action(
-                    ui,
-                    b,
-                    Icon::Play,
-                    "Resume all",
-                    "",
-                    Kind::Plain,
-                    resume_calls(&b.read),
-                );
-            } else {
-                Controls::action(
-                    ui,
-                    b,
-                    Icon::Pause,
-                    "Pause all",
-                    "",
-                    Kind::Plain,
-                    cmd(&["pause"]),
-                );
-            }
-        },
+        actions,
         |ui, b| {
             now(ui, b);
             part(

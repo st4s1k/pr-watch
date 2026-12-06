@@ -14,9 +14,34 @@ pub enum Tool {
     Activity,
     Errors,
     Recent,
+    #[cfg(feature = "dev")]
+    BuildUsage,
+    #[cfg(feature = "dev")]
+    Runners,
+    #[cfg(feature = "dev")]
+    BuildSettings,
+    #[cfg(feature = "dev")]
+    Jobs,
+    #[cfg(feature = "dev")]
+    Sources,
+    #[cfg(feature = "dev")]
+    BuildNotifications,
+    #[cfg(feature = "dev")]
+    BuildErrors,
+    #[cfg(feature = "dev")]
+    BuildSessions,
+    #[cfg(feature = "dev")]
+    Released,
+    #[cfg(feature = "dev")]
+    Lanes,
+    #[cfg(feature = "dev")]
+    Topics,
+    #[cfg(feature = "dev")]
+    Digs,
 }
 
 impl Tool {
+    #[cfg(not(feature = "dev"))]
     pub const ALL: [Tool; 9] = [
         Tool::Repos,
         Tool::Detail,
@@ -27,6 +52,31 @@ impl Tool {
         Tool::Activity,
         Tool::Errors,
         Tool::Recent,
+    ];
+
+    #[cfg(feature = "dev")]
+    pub const ALL: [Tool; 21] = [
+        Tool::Repos,
+        Tool::Detail,
+        Tool::ReviewQueue,
+        Tool::Chat,
+        Tool::Sessions,
+        Tool::Logs,
+        Tool::Activity,
+        Tool::Errors,
+        Tool::Recent,
+        Tool::BuildUsage,
+        Tool::Runners,
+        Tool::BuildSettings,
+        Tool::Jobs,
+        Tool::Sources,
+        Tool::BuildNotifications,
+        Tool::BuildErrors,
+        Tool::BuildSessions,
+        Tool::Released,
+        Tool::Lanes,
+        Tool::Topics,
+        Tool::Digs,
     ];
 
     pub fn pane(self) -> Pane {
@@ -40,6 +90,30 @@ impl Tool {
             Tool::Activity => Pane::Activity,
             Tool::Errors => Pane::Errors,
             Tool::Recent => Pane::Recent,
+            #[cfg(feature = "dev")]
+            Tool::BuildUsage => Pane::BuildUsage,
+            #[cfg(feature = "dev")]
+            Tool::Runners => Pane::Runners,
+            #[cfg(feature = "dev")]
+            Tool::BuildSettings => Pane::BuildSettings,
+            #[cfg(feature = "dev")]
+            Tool::Jobs => Pane::Jobs,
+            #[cfg(feature = "dev")]
+            Tool::Sources => Pane::Sources,
+            #[cfg(feature = "dev")]
+            Tool::BuildNotifications => Pane::BuildNotifications,
+            #[cfg(feature = "dev")]
+            Tool::BuildErrors => Pane::BuildErrors,
+            #[cfg(feature = "dev")]
+            Tool::BuildSessions => Pane::BuildSessions,
+            #[cfg(feature = "dev")]
+            Tool::Released => Pane::Released,
+            #[cfg(feature = "dev")]
+            Tool::Lanes => Pane::Lanes,
+            #[cfg(feature = "dev")]
+            Tool::Topics => Pane::Topics,
+            #[cfg(feature = "dev")]
+            Tool::Digs => Pane::Digs,
         }
     }
 
@@ -54,6 +128,30 @@ impl Tool {
             Tool::Activity => Icon::Activity,
             Tool::Errors => Icon::Warning,
             Tool::Recent => Icon::BottomPanel,
+            #[cfg(feature = "dev")]
+            Tool::BuildUsage => Icon::Activity,
+            #[cfg(feature = "dev")]
+            Tool::Runners => Icon::Review,
+            #[cfg(feature = "dev")]
+            Tool::BuildSettings => Icon::Gear,
+            #[cfg(feature = "dev")]
+            Tool::Jobs => Icon::Queue,
+            #[cfg(feature = "dev")]
+            Tool::Sources => Icon::Commit,
+            #[cfg(feature = "dev")]
+            Tool::BuildNotifications => Icon::External,
+            #[cfg(feature = "dev")]
+            Tool::BuildErrors => Icon::Warning,
+            #[cfg(feature = "dev")]
+            Tool::BuildSessions => Icon::Sessions,
+            #[cfg(feature = "dev")]
+            Tool::Released => Icon::Check,
+            #[cfg(feature = "dev")]
+            Tool::Lanes => Icon::Repos,
+            #[cfg(feature = "dev")]
+            Tool::Topics => Icon::Comment,
+            #[cfg(feature = "dev")]
+            Tool::Digs => Icon::Detail,
         }
     }
 
@@ -67,6 +165,19 @@ impl Tool {
             Tool::Sessions | Tool::Logs | Tool::Activity | Tool::Errors | Tool::Recent => {
                 Slot::LeftBottom
             }
+            #[cfg(feature = "dev")]
+            Tool::BuildUsage
+            | Tool::Runners
+            | Tool::BuildSettings
+            | Tool::Jobs
+            | Tool::Sources
+            | Tool::BuildNotifications
+            | Tool::BuildErrors
+            | Tool::BuildSessions
+            | Tool::Released
+            | Tool::Lanes
+            | Tool::Topics
+            | Tool::Digs => Slot::RightBottom,
         }
     }
 }

@@ -309,8 +309,11 @@ fn a_run_the_mac_slept_through_or_yielded_does_not_count() {
         Suite::Stopped(_)
     ));
     assert_eq!(
-        w.said.last().unwrap(),
-        "  suite abc1234: the Mac slept during the run: it does not count, run again"
+        &w.said[w.said.len() - 2..],
+        [
+            "  suite abc1234: the Mac slept during the run: it does not count, run again",
+            "tests main abc1234: the Mac slept",
+        ]
     );
     assert_eq!(
         (w.did("add").len(), w.calls.last().unwrap().as_str()),
@@ -337,8 +340,11 @@ fn a_run_the_mac_slept_through_or_yielded_does_not_count() {
         Suite::Stopped(_)
     ));
     assert_eq!(
-        w.said.last().unwrap(),
-        "  suite abc1234: the Mac slept during the rerun: it does not count, run again"
+        &w.said[w.said.len() - 2..],
+        [
+            "  suite abc1234: the Mac slept during the rerun: it does not count, run again",
+            "tests main abc1234: the Mac slept",
+        ]
     );
 }
 
@@ -497,4 +503,30 @@ fn new_code_starts_the_job_again_between_two_looks() {
     w.stop_at = 1;
     TestsJob::run(&mut w);
     assert_eq!(w.calls, ["nap 10", "state off"]);
+}
+
+#[test]
+fn walk_closes_an_open_run_on_disk_full_or_sleep() {
+    use prw_dev::reader::jobs::{walk, Ran as WalkRan};
+
+    let disk_full = vec![
+        "2026-12-05 21:00 tests main abc1234: the full suite, for the release".to_string(),
+        "2026-12-05 21:05 tests main abc1234: disk full, main disk 3 GB free".to_string(),
+    ];
+    let (runs, job) = walk(&disk_full);
+    assert_eq!(runs.len(), 1);
+    assert!(!runs[0].is_open());
+    assert_eq!(runs[0].state, WalkRan::Idle);
+    assert!(job.contains(&1));
+
+    let slept = vec![
+        "2026-12-05 21:00 tests main abc1234: the full suite, for the release".to_string(),
+        "2026-12-05 21:05   suite abc1234: the Mac slept during the run: it does not count, run again".to_string(),
+        "2026-12-05 21:05 tests main abc1234: the Mac slept".to_string(),
+    ];
+    let (runs, job) = walk(&slept);
+    assert_eq!(runs.len(), 1);
+    assert!(!runs[0].is_open());
+    assert_eq!(runs[0].state, WalkRan::Idle);
+    assert!(job.contains(&2));
 }

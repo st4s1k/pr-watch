@@ -17,6 +17,10 @@ static PAUSED: LazyLock<&'static Regex> =
     LazyLock::new(|| lazy_regex::regex!(r"^tests: paused by you"));
 static YIELDED: LazyLock<&'static Regex> =
     LazyLock::new(|| lazy_regex::regex!(r"^tests ((?:v\S+|main [0-9a-f]{7})): yielded"));
+static DISK_FULL: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^tests ((?:v\S+|main [0-9a-f]{7})): disk full"));
+static SLEPT: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"^tests ((?:v\S+|main [0-9a-f]{7})): the Mac slept"));
 static OWN: LazyLock<&'static Regex> =
     LazyLock::new(|| lazy_regex::regex!(r"^tests( (?:v\S+|main [0-9a-f]{7}))?: "));
 static BUG: LazyLock<&'static Regex> =
@@ -63,7 +67,7 @@ impl Run {
         self.open && self.suite
     }
 
-    pub(crate) fn is_open(&self) -> bool {
+    pub fn is_open(&self) -> bool {
         self.open
     }
 
@@ -119,6 +123,9 @@ pub fn walk(log: &[String]) -> (Vec<Run>, HashSet<usize>) {
         } else if let Some(c) = FAILED.captures(words) {
             job.insert(i);
             ended(&mut runs, &c[1], Ran::Failed, false);
+        } else if let Some(c) = DISK_FULL.captures(words).or_else(|| SLEPT.captures(words)) {
+            job.insert(i);
+            ended(&mut runs, &c[1], Ran::Idle, true);
         } else if NO_CHECKOUT.is_match(words) || PAUSED.is_match(words) || YIELDED.is_match(words) {
             job.insert(i);
             runs.last_mut()

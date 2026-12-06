@@ -39,7 +39,6 @@ fn card(state: Pr, why: &str, pic: Picture) -> Card {
         level_why: String::new(),
         fix_starts: None,
         ended_fixes: Vec::new(),
-        claim: None,
         stopped_left: None,
         hand: Value::Null,
         pic,

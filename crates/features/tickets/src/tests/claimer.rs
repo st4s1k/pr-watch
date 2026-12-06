@@ -119,3 +119,86 @@ fn start_in_my_session_names_its_record() {
         "no record yet: the word stands"
     );
 }
+
+#[test]
+fn card_claim_words_working_idle_and_story_claim() {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    let dir = std::env::temp_dir().join(format!("prw-claimer-card-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let claude = dir.join("claude");
+    std::fs::create_dir_all(claude.join("sessions")).unwrap();
+    std::env::set_var("CLAUDE_CONFIG_DIR", &claude);
+    let since = clock::parse("2026-11-23T01:22:00Z").unwrap();
+
+    let mut conn = prw_core::store::open(std::path::Path::new(":memory:")).unwrap();
+    let put_claim = |conn: &prw_core::store::Connection, key: &str, holder: Holder| {
+        prw_core::keep::Keep::on(conn)
+            .note_put(claimed::NOTE, key, &claim(holder).note().to_string())
+            .unwrap();
+    };
+    claimed::Claims(&conn)
+        .keep_read(&serde_json::json!({
+            "rows": [{
+                "key": "ABC-102",
+                "subtask": true,
+                "parent": {"key": "ABC-100", "title": "Epic"}
+            }]
+        }))
+        .unwrap();
+
+    put_claim(&conn, "ABC-100", Holder::Session("ORD-034-orders".into()));
+    let not_running = Claimer::card_of(&conn, "ABC-102").unwrap();
+    assert_eq!(not_running["key"], "ABC-100");
+    assert_eq!(not_running["name"], "ORD-034-orders");
+    assert_eq!(
+        not_running["line"],
+        "Claimed by ORD-034-orders · not running"
+    );
+    assert_eq!(not_running["closed"], "claimed by ORD-034-orders");
+    assert_eq!(
+        not_running["hover"],
+        "Claimed by ORD-034-orders. Claim hands it to PR Watch."
+    );
+
+    let record = Record {
+        id: "ORD-034-orders".into(),
+        kind: Kind::Mine,
+        key: "ABC-100".into(),
+        state: "working".into(),
+        since,
+        ..Record::default()
+    };
+    Record::claim(&mut conn, &record, false).unwrap();
+    conn.execute(
+        "UPDATE sessions SET state = 'working', since = ?1 WHERE id = 'ORD-034-orders'",
+        [since],
+    )
+    .unwrap();
+    assert_eq!(
+        Claimer::card_of(&conn, "ABC-102").unwrap()["line"],
+        "Claimed by ORD-034-orders · working since 01:22"
+    );
+
+    conn.execute(
+        "UPDATE sessions SET state = 'idle' WHERE id = 'ORD-034-orders'",
+        [],
+    )
+    .unwrap();
+    assert_eq!(
+        Claimer::card_of(&conn, "ABC-102").unwrap()["line"],
+        "Claimed by ORD-034-orders · idle since 01:22"
+    );
+
+    put_claim(
+        &conn,
+        "ABC-103",
+        Holder::Own {
+            by: "me".into(),
+            why: "by hand".into(),
+        },
+    );
+    assert_eq!(Claimer::card_of(&conn, "ABC-103"), None);
+
+    std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
+    let _ = std::fs::remove_dir_all(dir);
+}

@@ -60,6 +60,10 @@ impl MineScenes {
             .after(&[ROW])
             .sends("POST /api/tickets/stop")
             .asks(Target::last("Stop")),
+            Scene::of("My PRs › Claim", Pane::List, Worlds::claimed)
+                .after(&[ROW])
+                .sends("POST /api/tickets/unclaim")
+                .asks(Target::last("Claim")),
             Scene::of("My PRs › Stages", Pane::List, Worlds::prs)
                 .after(&[ROW])
                 .sends("GET /api/stages"),

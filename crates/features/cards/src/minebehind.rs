@@ -49,6 +49,7 @@ impl<'a> BehindBody<'a> {
     pub(crate) fn all_behind(cards: &[&Value], answer: &Value) -> Vec<String> {
         cards
             .iter()
+            .filter(|card| !truthy(&card["ticketClaim"]))
             .map(|card| BehindBody::of(card, answer, 0))
             .filter(|body| body.behind_main() && !body.running())
             .map(|body| body.key())
@@ -118,7 +119,7 @@ impl<'a> BehindBody<'a> {
     }
 
     fn solve(&self, conflicts: bool) -> Value {
-        if !conflicts {
+        if !conflicts || truthy(&self.pr["ticketClaim"]) {
             return Value::Null;
         }
         let solve = &self.pr["solve"];
@@ -130,7 +131,7 @@ impl<'a> BehindBody<'a> {
     }
 
     fn now_button(&self) -> Value {
-        if !self.able() {
+        if !self.able() || truthy(&self.pr["ticketClaim"]) {
             return Value::Null;
         }
         if self.running() {

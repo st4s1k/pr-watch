@@ -473,6 +473,22 @@ pub struct Card {
     pub stopped: Option<StoppedInfo>,
     pub did: Option<DidPanel>,
     pub hand: Option<HandSteps>,
+    pub ticket_claim: Option<TicketClaim>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct TicketClaim {
+    #[serde(deserialize_with = "null_default")]
+    pub key: String,
+    #[serde(deserialize_with = "null_default")]
+    pub name: String,
+    #[serde(deserialize_with = "null_default")]
+    pub line: String,
+    #[serde(deserialize_with = "null_default")]
+    pub closed: String,
+    #[serde(deserialize_with = "null_default")]
+    pub hover: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -600,11 +616,16 @@ impl Card {
             .filter(|key| !key.is_empty())
             .unwrap_or("no subtask");
         let meta = self.meta();
-        if meta.is_empty() {
+        let mut line = if meta.is_empty() {
             ticket.to_string()
         } else {
             format!("{ticket} · {meta}")
+        };
+        if let Some(claim) = self.ticket_claim.as_ref().filter(|c| !c.closed.is_empty()) {
+            line.push_str(" · ");
+            line.push_str(&claim.closed);
         }
+        line
     }
 
     fn meta_tail(&self) -> String {

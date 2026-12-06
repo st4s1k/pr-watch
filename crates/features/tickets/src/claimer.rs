@@ -1,10 +1,11 @@
 use prw_core::claim::{Claim, Holder};
-use prw_core::claimed;
 use prw_core::session::Kind;
 use prw_core::store::Connection;
+use prw_core::{claimed, clock};
 use prw_sessions::listed::Listed;
 use prw_sessions::owner::Owner;
 use prw_sessions::record::Record;
+use serde_json::{json, Value};
 
 use crate::mysession;
 
@@ -106,6 +107,60 @@ impl<'a> Claimer<'a> {
             }
             .row(),
         )
+    }
+
+    pub fn card_of(conn: &Connection, ticket: &str) -> Option<Value> {
+        let claims = claimed::Claims(conn);
+        let held = claims.holder(ticket)?;
+        let claim = claims.kept(&held)?;
+        if claim.own().is_some() {
+            return None;
+        }
+        let records = Record::all(conn).ok()?;
+        let running = Listed::with_mine(&records);
+        let claimer = Claimer {
+            key: &held,
+            claim: &claim,
+            records: &records,
+            running: &running,
+        };
+        let name = claimer.name();
+        let line = match (&claim.holder, claimer.live()) {
+            (Holder::Tool(_) | Holder::Terminal, _) => format!("Claimed by {name}"),
+            (_, None) if name == Owner::UNNAMED => format!("Claimed by {name}"),
+            (
+                _,
+                Some(Live {
+                    working: true,
+                    since,
+                }),
+            ) => {
+                format!(
+                    "Claimed by {name} · working since {}",
+                    clock::local_time(since)
+                )
+            }
+            (
+                _,
+                Some(Live {
+                    working: false,
+                    since,
+                }),
+            ) => {
+                format!(
+                    "Claimed by {name} · idle since {}",
+                    clock::local_time(since)
+                )
+            }
+            (_, None) => format!("Claimed by {name} · not running"),
+        };
+        Some(json!({
+            "key": held,
+            "name": name,
+            "line": line,
+            "closed": format!("claimed by {name}"),
+            "hover": format!("Claimed by {name}. Claim hands it to PR Watch."),
+        }))
     }
 }
 

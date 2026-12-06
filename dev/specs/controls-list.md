@@ -68,6 +68,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Flow: Auto-push (switch) · `POST /api/action auto-push-on` `POST /api/action auto-push-off` · rust-settings · test: settings · window: Settings › Auto-push · sends POST /api/settings/set auto_push.on
 - Flow: Auto-merge (switch) · `POST /api/action auto-merge-on` `POST /api/action auto-merge-off` · rust-settings · test: settings · window: Settings › Auto-merge · sends POST /api/settings/set auto_merge.on
 - Stop a ticket's session on its PR card (button) · `POST /api/tickets/stop` · rust-tickets · test: tickets_work · window: My PRs › Stop the ticket's session · asks first · at once: Stopping…
+- Claim a claimed ticket back for PR Watch (button) · `POST /api/tickets/unclaim` · rust-tickets · test: claims · window: My PRs › Claim · asks first · at once: Claiming…
 - The tickets of the PRs, their cards (read) · `GET /api/tickets/groups` · rust-tickets · test: tickets_jira · window: My PRs › [API-5] Void a market · sends GET /api/my-prs
 - Open terminal of the fix, review or ticket session (button) · `POST /api/terminal/open` · rust-sessions · test: session_page · window: My PRs › Open terminal · sends GET /api/sessions/screen
 - Stages, the map (link) · `GET /api/map` `GET /api/map/diagram` · rust-serve · test: serve · window: My PRs › Stages · sends GET /api/stages

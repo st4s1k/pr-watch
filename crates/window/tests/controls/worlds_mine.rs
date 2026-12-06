@@ -1,7 +1,9 @@
 use super::worlds::Worlds;
 use crate::common::fixed::*;
 use prw_window::did::DidPanel;
-use prw_window::myprs::{Card, CardColour, FoldRow, Go, StoppedInfo, Tell, TellMove, TicketStop};
+use prw_window::myprs::{
+    Card, CardColour, FoldRow, Go, StoppedInfo, Tell, TellMove, TicketClaim, TicketStop,
+};
 use serde_json::{json, Value};
 
 const MARKS: &str = r#"[{"value":"","label":"Open"},{"value":"done","label":"Done"},{"value":"not relevant","label":"Not relevant"},{"value":"left as is","label":"Left as is"}]"#;
@@ -152,6 +154,24 @@ impl Worlds {
             card.ticket_stop = Some(TicketStop {
                 key: "API-12".into(),
                 version: "1.4".into(),
+            });
+        })
+    }
+
+    pub fn claimed() -> Fixed {
+        Self::mine(|card| {
+            card.ticket_claim = Some(TicketClaim {
+                key: "API-12".into(),
+                name: "ORD-034-orders".into(),
+                line: "Claimed by ORD-034-orders · idle since 01:22".into(),
+                closed: "claimed by ORD-034-orders".into(),
+                hover: "Claimed by ORD-034-orders. Claim hands it to PR Watch.".into(),
+            });
+            card.go = Some(Go {
+                word: "review-mine".into(),
+                words: "Review now".into(),
+                tip: "Claimed by ORD-034-orders. Claim hands it to PR Watch.".into(),
+                off: true,
             });
         })
     }

@@ -138,7 +138,7 @@ impl<'a> Opens<'a> {
             "problem": text(&f["problem"]), "settle": settled, "why": why,
             "owner": OwnerLine::of(self.pr.0, self.now).json(id),
             "thread": Replies::of_finding(self.pr.0, &self.key, id, self.now).thread(0),
-            "place": self.finding_place(f), "send": !call && !truthy(&f["mark"]) && !told,
+            "place": self.finding_place(f), "send": !truthy(&self.pr["ticketClaim"]) && !call && !truthy(&f["mark"]) && !told,
             "mark": Self::finding_mark(call, name, ""), "fix": self.fix(f, id),
             "asked": self.asked(id),
         })

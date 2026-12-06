@@ -1,4 +1,5 @@
 use crate::ask::Ask;
+use crate::claimask::ClaimTarget;
 use crate::did::DidPanel;
 use crate::folds::Folds;
 use crate::myprs::Card;
@@ -16,6 +17,7 @@ pub struct Outs<'a> {
     pub show: &'a mut Option<Show>,
     pub did_wanted: &'a mut Option<(String, prw_core::PrNumber, DidPanel)>,
     pub rebase: &'a mut Option<Vec<String>>,
+    pub claim_wanted: &'a mut Option<ClaimTarget>,
     pub wait: &'a mut Option<WaitForm>,
     pub pending: &'a Pending,
     pub rebase_reading: &'a RebaseState,
@@ -32,6 +34,7 @@ impl<'a> Outs<'a> {
             show,
             did_wanted,
             rebase_wanted,
+            claim_wanted,
             wait_form,
             pending,
             rebase,
@@ -47,6 +50,7 @@ impl<'a> Outs<'a> {
             show,
             did_wanted,
             rebase: rebase_wanted,
+            claim_wanted,
             wait: wait_form,
             pending,
             rebase_reading: rebase,

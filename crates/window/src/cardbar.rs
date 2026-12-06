@@ -1,17 +1,27 @@
 use crate::ask::Ask;
 use crate::cardouts::Outs;
 use crate::chatstate::ChatUse;
+use crate::claimask::ClaimTarget;
+use crate::did::DidPanel;
 use crate::inplace::InPlace;
 use crate::minepress::MinePress;
-use crate::myprs::{Card, Tell, TellMove, TicketStop};
+use crate::myprs::{Card, Tell, TellMove, TicketClaim, TicketStop};
 use crate::pending::{Control, Intent, Pending};
 use crate::prw::{CardAction, TicketPress};
 use crate::rowactions::{RowAction, Show};
 use crate::waitform::WaitForm;
-use eframe::egui::{self, Response, RichText, Ui};
+use eframe::egui::{self, containers::Sides, Response, RichText, Ui};
 use prw_ui::chatbutton::ChatButton;
 use prw_ui::theme;
 use prw_ui::widgets;
+
+struct OfferOuts<'a> {
+    pending: &'a Pending,
+    show: &'a mut Option<Show>,
+    did_wanted: &'a mut Option<(String, prw_core::PrNumber, DidPanel)>,
+    wait: &'a mut Option<WaitForm>,
+    asking: &'a mut Option<Ask>,
+}
 
 pub struct CardBar;
 
@@ -28,34 +38,48 @@ impl CardBar {
             Some(Intent::On(on)) => on,
             _ => now,
         };
+        let claimed = card.ticket_claim.as_ref();
+        let fix_enabled = claimed.is_none();
         let fix_on = shown(&Control::AutoFix, card.auto.auto_fix);
+        let push_enabled = fix_enabled && fix_on;
         let mut action = None;
         ui.vertical(|ui| {
             ui.horizontal_wrapped(|ui| {
-                let mut auto_fix = fix_on;
-                let waits = pending.waits(&Control::AutoFix, &card.key);
-                let fix_label = ui.label(RichText::new("Auto-fix").color(t.muted));
-                let fix_switch = widgets::pending(ui, waits, |ui| {
-                    widgets::switch(ui, &mut auto_fix, "Auto-fix").labelled_by(fix_label.id)
-                });
-                if fix_switch.changed() {
-                    action = Some(CardAction::AutoFix {
-                        key: card.key.clone(),
-                        repo: card.repo.clone(),
-                        number: card.number,
-                        on: auto_fix,
+                let fix_colour = if fix_enabled { t.muted } else { t.dim };
+                ui.add_enabled_ui(fix_enabled, |ui| {
+                    let mut auto_fix = fix_on;
+                    let waits = pending.waits(&Control::AutoFix, &card.key);
+                    let fix_label = ui.label(RichText::new("Auto-fix").color(fix_colour));
+                    let fix_switch = widgets::pending(ui, waits, |ui| {
+                        widgets::switch(ui, &mut auto_fix, "Auto-fix").labelled_by(fix_label.id)
                     });
-                }
+                    if let Some(claim) = claimed {
+                        fix_label.on_disabled_hover_text(&claim.hover);
+                        fix_switch.clone().on_disabled_hover_text(&claim.hover);
+                    }
+                    if fix_switch.changed() {
+                        action = Some(CardAction::AutoFix {
+                            key: card.key.clone(),
+                            repo: card.repo.clone(),
+                            number: card.number,
+                            on: auto_fix,
+                        });
+                    }
+                });
 
                 ui.add_space(theme::BAR_GAP);
-                let push_colour = if fix_on { t.muted } else { t.dim };
-                ui.add_enabled_ui(fix_on, |ui| {
+                let push_colour = if push_enabled { t.muted } else { t.dim };
+                ui.add_enabled_ui(push_enabled, |ui| {
                     let mut auto_push = shown(&Control::AutoPush, card.auto.auto_push);
                     let waits = pending.waits(&Control::AutoPush, &card.key);
                     let push_label = ui.label(RichText::new("Auto-push").color(push_colour));
                     let push_switch = widgets::pending(ui, waits, |ui| {
                         widgets::switch(ui, &mut auto_push, "Auto-push").labelled_by(push_label.id)
                     });
+                    if let Some(claim) = claimed {
+                        push_label.on_disabled_hover_text(&claim.hover);
+                        push_switch.clone().on_disabled_hover_text(&claim.hover);
+                    }
                     if push_switch.changed() {
                         action = Some(CardAction::AutoPush {
                             key: card.key.clone(),
@@ -83,34 +107,83 @@ impl CardBar {
     }
 
     fn offers(ui: &mut Ui, card: &Card, outs: &mut Outs) -> Option<CardAction> {
-        let did = card.did.as_ref();
         ui.add_space(theme::ROW_GAP);
         let mut action = None;
-        ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing = egui::vec2(theme::WIDE_GAP, theme::ROW_GAP);
+        let pending = outs.pending;
+        let mut offer_outs = OfferOuts {
+            pending,
+            show: outs.show,
+            did_wanted: outs.did_wanted,
+            wait: outs.wait,
+            asking: outs.asking,
+        };
+        match &card.ticket_claim {
+            Some(claim) => {
+                let mut want_claim = false;
+                Sides::new().shrink_left().show(
+                    ui,
+                    |ui| {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.spacing_mut().item_spacing =
+                                egui::vec2(theme::WIDE_GAP, theme::ROW_GAP);
+                            action = Self::read_offers(ui, card, &mut offer_outs, true);
+                        });
+                    },
+                    |ui| {
+                        want_claim = Self::claim(ui, claim, pending);
+                    },
+                );
+                if want_claim {
+                    *outs.claim_wanted = Some(ClaimTarget {
+                        key: claim.key.clone(),
+                        version: String::new(),
+                    });
+                }
+            }
+            None => {
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = egui::vec2(theme::WIDE_GAP, theme::ROW_GAP);
+                    action = Self::read_offers(ui, card, &mut offer_outs, false);
+                });
+            }
+        }
+        action
+    }
+
+    fn read_offers(
+        ui: &mut Ui,
+        card: &Card,
+        outs: &mut OfferOuts,
+        claimed: bool,
+    ) -> Option<CardAction> {
+        let did = card.did.as_ref();
+        let mut action = None;
+        if !claimed {
             if let Some(pressed) = Self::resume(ui, card, outs.pending) {
                 action = Some(pressed);
             }
-            let chat = ChatButton {
-                about: &card.key,
-                words: true,
-                unread: false,
-            };
-            if chat.show(ui).clicked() {
-                *outs.show = Some(Show::Chat(ChatUse::pr(&card.key, card.ticket.as_deref())));
+        }
+        let chat = ChatButton {
+            about: &card.key,
+            words: true,
+            unread: false,
+        };
+        if chat.show(ui).clicked() {
+            *outs.show = Some(Show::Chat(ChatUse::pr(&card.key, card.ticket.as_deref())));
+        }
+        if claimed || card.stopped.is_none() {
+            action = Self::go(ui, card, outs.pending).or(action.take());
+        }
+        if !claimed && card.send_all {
+            let tip = "The open findings not told yet, to the PR's ticket's session in one message";
+            let all = Self::press(card, MinePress::Send { id: None });
+            let place = InPlace::of(outs.pending, &all);
+            if !place.draw(ui) && Self::words(ui, "Send all to my session", tip).clicked() {
+                action = Some(all);
             }
-            if card.stopped.is_none() {
-                action = Self::go(ui, card, outs.pending).or(action.take());
-            }
-            if card.send_all {
-                let tip = "The open findings not told yet, to the PR's ticket's session in one message";
-                let all = Self::press(card, MinePress::Send { id: None });
-                let place = InPlace::of(outs.pending, &all);
-                if !place.draw(ui) && Self::words(ui, "Send all to my session", tip).clicked() {
-                    action = Some(all);
-                }
-                place.reason(ui);
-            }
+            place.reason(ui);
+        }
+        if !claimed {
             if let Some(tell) = &card.tell {
                 action = Self::tell(ui, card, tell, outs).or(action.take());
             }
@@ -129,21 +202,29 @@ impl CardBar {
             if let Some(stop) = &card.ticket_stop {
                 Self::stop(ui, stop, outs);
             }
-            if let Some(panel) = did {
-                let tip = "Every step and what it did, in a panel";
-                if Self::words(ui, "What it did", tip).clicked() {
-                    *outs.did_wanted = Some((card.repo.clone(), card.number, panel.clone()));
-                }
+        }
+        if let Some(panel) = did {
+            let tip = "Every step and what it did, in a panel";
+            if Self::words(ui, "What it did", tip).clicked() {
+                *outs.did_wanted = Some((card.repo.clone(), card.number, panel.clone()));
             }
-            let stages = prw_ui::widgets::tooltip(
-                RowAction::chip(ui, "Stages"),
-                "Where this PR is: its steps, Review to Merged",
-            );
-            if stages.clicked() {
-                *outs.show = Some(Show::Pr(card.key.clone()));
-            }
-        });
+        }
+        let stages = prw_ui::widgets::tooltip(
+            RowAction::chip(ui, "Stages"),
+            "Where this PR is: its steps, Review to Merged",
+        );
+        if stages.clicked() {
+            *outs.show = Some(Show::Pr(card.key.clone()));
+        }
         action
+    }
+
+    fn claim(ui: &mut Ui, claim: &TicketClaim, pending: &Pending) -> bool {
+        let control = Control::Word("ticket-unclaim".into());
+        let place = InPlace::at(pending, control, claim.key.clone());
+        let clicked = !place.draw(ui) && widgets::stop_link(ui, "Claim").clicked();
+        place.reason(ui);
+        clicked
     }
 
     fn words(ui: &mut Ui, words: &str, tip: &str) -> Response {
@@ -168,11 +249,19 @@ impl CardBar {
             word: go.word.clone(),
         };
         let place = InPlace::of(pending, &action);
-        let pressed = !place.draw(ui)
-            && ui
+        let pressed = if place.draw(ui) {
+            false
+        } else {
+            let response = ui
                 .add_enabled_ui(!go.off, |ui| Self::words(ui, &go.words, &go.tip))
-                .inner
-                .clicked();
+                .inner;
+            let response = if go.off && !go.tip.is_empty() {
+                response.on_disabled_hover_text(&go.tip)
+            } else {
+                response
+            };
+            response.clicked()
+        };
         place.reason(ui);
         pressed.then_some(action)
     }
@@ -191,7 +280,7 @@ impl CardBar {
         pressed.then_some(action)
     }
 
-    fn tell(ui: &mut Ui, card: &Card, tell: &Tell, outs: &mut Outs) -> Option<CardAction> {
+    fn tell(ui: &mut Ui, card: &Card, tell: &Tell, outs: &mut OfferOuts) -> Option<CardAction> {
         let t = theme::tokens(ui.ctx());
         if !tell.name.is_empty() {
             ui.label(RichText::new(format!("Session {}", tell.name)).color(t.muted));
@@ -236,7 +325,7 @@ impl CardBar {
         Some(Ask::new(&title, &sub.join("\n"), "Set aside", go.clone()))
     }
 
-    fn stop(ui: &mut Ui, stop: &TicketStop, outs: &mut Outs) {
+    fn stop(ui: &mut Ui, stop: &TicketStop, outs: &mut OfferOuts) {
         let tip = "Ends the ticket's session; its branch and plan stay";
         let control = Control::Word("ticket-stop".into());
         let place = InPlace::at(outs.pending, control, stop.key.clone());

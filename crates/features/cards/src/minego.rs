@@ -24,6 +24,13 @@ impl MineGo {
         let queued = &pr["queued"];
         let background = &answer["background"];
         let running = pr["background"]["phase"] == "reviewing";
+        if truthy(&pr["ticketClaim"]) {
+            return if running {
+                Value::Null
+            } else {
+                Self::press("Review now", text(&pr["ticketClaim"]["hover"]), true)
+            };
+        }
         let in_line = truthy(queued) && !running;
         let pushing = in_line && truthy(&queued["pushes"]) && truthy(&queued["quietUntil"]);
         let by_itself = queued["why"] == "auto" && hours_on(answer);

@@ -6,7 +6,7 @@ use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
 use prw_core::wire::{refused, Failure};
-use prw_core::{claimed, clock, door, keep};
+use prw_core::{clock, door, keep};
 use prw_pr::autofix::FixOwner;
 use prw_pr::call::Call;
 use prw_pr::engine::{PASS_MARK, PRIVATE, QUESTIONS, REPLY_POSTED_AT, REPLY_UNSURE, STOPPED_FROM};
@@ -56,7 +56,6 @@ pub struct Card {
     pub level_why: String,
     pub fix_starts: Option<u32>,
     pub ended_fixes: Vec<EndedFix>,
-    pub claim: Option<String>,
     pub stopped_left: Option<Pr>,
     pub hand: Value,
 }
@@ -196,7 +195,6 @@ impl Card {
             };
             cards.push(Card {
                 hand: Value::Null,
-                claim: claimed::Claims(conn).holder(&pic.ticket),
                 stopped_left,
                 questions: Self::blocking_questions(conn, &pic.ticket),
                 said: Self::said(conn, &kept.key, &pic.threads, &push.pushed)?,

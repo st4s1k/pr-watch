@@ -11,6 +11,17 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Claim replaces Give back and makes claimed PRs read only
+
+- **Changed** Red **Claim** replaces **Give back** on **My tickets** and asks first before
+  retaking a ticket. The dialog names the holder, its working or idle time, and its open PRs.
+- **Changed** Confirming **Claim** ends the session's PR hold at once and sends it one
+  message. That session keeps running, and its PR commands fail with `"is taken"` until it runs
+  `prw claim-ticket`.
+- **Changed** Claimed PRs on **My PRs** are now read only with `"claimed by <session>"` on
+  closed rows. Their cards show who holds them above the bar, keep switches and **Review now**
+  grey, hide fold acts, and put red **Claim** at the right.
+
 ### Jira goes through one ticket-board interface
 
 - **Changed** Nothing changes for you. Every Jira read, write, move, and sign-in check now

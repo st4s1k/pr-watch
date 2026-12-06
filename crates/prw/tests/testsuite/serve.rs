@@ -439,9 +439,19 @@ fn a_claimed_tickets_pr_names_the_claim_on_its_behind_main_row() {
             .cloned()
             .unwrap_or_else(|| panic!("no behind row on {key}: {status:#}"))
     };
-    let own = behind_row("orders#194");
-    assert_eq!(own["say"], "Behind main · you claimed ABC-123");
-    assert_eq!(own["owner"], "you");
+    let own_card = card(&status, "orders#194");
+    assert_eq!(own_card["ticketClaim"]["key"], "ABC-123");
+    assert_eq!(own_card["ticketClaim"]["name"], "a terminal");
+    assert_eq!(own_card["ticketClaim"]["line"], "Claimed by a terminal");
+    assert_eq!(card(&status, "orders#170")["ticketClaim"], Value::Null);
+    let behind_fold_row = own_card["mineFold"]["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["kind"] == "behind")
+        .unwrap();
+    assert_eq!(behind_fold_row["owner"]["name"], "a terminal");
+    assert_eq!(behind_fold_row["opens"]["now"], Value::Null);
     assert_eq!(behind_row("orders#170")["say"], "Behind main · PR Watch");
 }
 

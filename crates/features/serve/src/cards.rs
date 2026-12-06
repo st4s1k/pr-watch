@@ -213,6 +213,13 @@ impl CardRoutes {
             clock::now(),
             &mut answer,
         )?;
+        for pr in answer["myPrs"].as_array_mut().into_iter().flatten() {
+            if let Some(ticket) = pr["ticket"].as_str().filter(|t| !t.is_empty()) {
+                if let Some(claim) = prw_tickets::Claimer::card_of(&conn, ticket) {
+                    pr["ticketClaim"] = claim;
+                }
+            }
+        }
         prw_cards::minestate::on_cards(&mut answer, clock::now());
         shared.last.keep(started, &answer);
         Ok(answer)

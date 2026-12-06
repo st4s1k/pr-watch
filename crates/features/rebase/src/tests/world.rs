@@ -208,7 +208,9 @@ impl World {
     }
 
     pub fn repo(&self) -> Repo {
-        Settings::of(&self.state_dir).repo("orders").unwrap()
+        let mut repo = Settings::of(&self.state_dir).repo("orders").unwrap();
+        repo.me = "me".into();
+        repo
     }
 
     pub fn worktree(&self) -> PathBuf {

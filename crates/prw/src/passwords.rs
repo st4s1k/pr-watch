@@ -35,7 +35,8 @@ impl PassWords<'_> {
             git,
             adapters.programs(),
             close,
-        ))
+        )
+        .with_account(adapters.account()))
     }
 
     fn end<'g>(&'g self, close: &'g Close<'g>) -> Result<EndPass<'g>, Failure> {
@@ -46,7 +47,8 @@ impl PassWords<'_> {
             adapters.writes_or().map_err(refused)?,
             adapters.programs(),
             close,
-        ))
+        )
+        .with_account(adapters.account()))
     }
 
     fn short_post<'g>(&'g self, close: &'g Close<'g>) -> ShortPost<'g> {

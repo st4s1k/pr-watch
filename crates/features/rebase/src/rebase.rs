@@ -1,3 +1,4 @@
+use prw_core::account::Account;
 use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
@@ -52,11 +53,15 @@ impl Rebase<'_> {
         sha.get(..7).unwrap_or(sha)
     }
 
-    pub fn repo_of(state_dir: &StateDir, key: &str) -> Result<(Repo, PrKey), Failure> {
+    pub fn repo_of(
+        state_dir: &StateDir,
+        key: &str,
+        account: Option<&dyn Account>,
+    ) -> Result<(Repo, PrKey), Failure> {
         let pr: PrKey = key.parse()?;
         let name = pr.repo();
         let repo = Settings::of(state_dir)
-            .repo(name)
+            .repo_with_login(name, account)
             .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
         Ok((repo, pr))
     }

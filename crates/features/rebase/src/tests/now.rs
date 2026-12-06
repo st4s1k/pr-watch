@@ -57,6 +57,7 @@ fn the_word_with_ask_says_what_a_rebase_would_do() {
     world.pr("orders#168", Pr::InReview, above);
     world.worktree();
     let mut mocks = Mocks::default();
+    mocks.signed_in("me");
     mocks
         .git
         .expect_default_branch()
@@ -152,6 +153,7 @@ fn rebase_now_asking_about_a_pr_on_a_merged_branch_writes_no_base() {
     world.pr(KEY, Pr::ConflictsWithMain, above);
     world.worktree();
     let mut mocks = looks("old");
+    mocks.signed_in("me");
     mocks.writes.expect_set_base().never();
     let (ok, got) = press(&mut world, &mocks, &[KEY], true);
     assert!(!ok, "{got}");
@@ -178,6 +180,7 @@ fn rebase_now_on_a_pr_whose_parent_squash_merged_moves_only_its_own_commits() {
 fn a_failed_list_of_merged_prs_is_named_not_called_not_behind_main() {
     let mut world = conflicted_on_main("no-merged-list");
     let mut mocks = looks("old");
+    mocks.signed_in("me");
     mocks
         .branches
         .expect_merged_into()
@@ -297,6 +300,7 @@ fn a_press_refused_in_conflicts_with_main_names_who_holds_the_pr() {
     let mut world = behind("conflicts-holder", Pr::ConflictsWithMain, true);
     let folder = world.worktree().display().to_string();
     let mut mocks = Mocks::default();
+    mocks.signed_in("me");
     mocks
         .git
         .expect_default_branch()
@@ -325,6 +329,7 @@ fn a_press_refused_in_conflicts_with_main_names_who_holds_the_pr() {
 
     world.session(&folder);
     let mut mocks = Mocks::default();
+    mocks.signed_in("me");
     mocks
         .git
         .expect_default_branch()

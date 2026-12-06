@@ -708,7 +708,7 @@ impl Prw for Fixed {
         let (send, receive) = mpsc::channel();
         let _ = send.send(Ok(Access {
             ok: true,
-            message: "GitHub access is fine. gh is logged in as me, and 2 repos read.".into(),
+            message: "GitHub access is fine. 2 repos read.".into(),
             fields: std::collections::BTreeMap::new(),
             lines: Vec::new(),
         }));

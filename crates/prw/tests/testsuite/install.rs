@@ -203,8 +203,8 @@ fn install_writes_the_config_and_the_skills_once() {
     let config: Value =
         serde_json::from_str(&fs::read_to_string(w.s.state().join("config.json")).unwrap())
             .unwrap();
-    assert_eq!(config["me"], "octo");
-    assert_eq!(config["github_host"], "github.com");
+    assert!(config.get("me").is_none(), "{config}");
+    assert!(config.get("github_host").is_none(), "{config}");
     assert_eq!(config["repos"][0]["repo"], "acme/api");
     assert!(
         fs::symlink_metadata(skill_link(&w, "prw-pr-fix")).is_err(),

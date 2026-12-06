@@ -160,7 +160,44 @@ fn try_the_merge_again_moves_a_refused_pr_to_merging_once() {
 #[test]
 fn nothing_is_merged_while_gh_is_someone_else() {
     let mut world = merging("someone-else");
+    std::fs::write(
+        world.state_dir.config(),
+        json!({
+            "repos": [{"repo": "acme/orders", "name": "orders", "me": "me"}],
+            "auto_merge": {"on": true},
+            "notifications": false
+        })
+        .to_string(),
+    )
+    .unwrap();
     let (writes, account) = (MockPrWrites::new(), signed_in("mallory"));
     run(&mut world, &writes, &account, NOON);
     assert_eq!(world.state(KEY), Pr::Merging);
+}
+
+#[test]
+fn a_merging_pr_merges_without_me_in_config() {
+    let mut world = merging("no-me");
+    std::fs::write(
+        world.state_dir.config(),
+        json!({
+            "repos": [{"repo": "acme/orders", "name": "orders"}],
+            "auto_merge": {"on": true},
+            "notifications": false
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let (mut writes, account) = (MockPrWrites::new(), signed_in("me"));
+    writes
+        .expect_merge()
+        .withf(|repo, number, _, _| repo.me == "me" && *number == prw_core::PrNumber::new(167))
+        .times(1)
+        .returning(|_, _, _, _| Wrote::Done(String::new()));
+    writes
+        .expect_fold_notes_after_merge()
+        .times(1)
+        .returning(|_, _| Ok(()));
+    run(&mut world, &writes, &account, NOON);
+    assert_eq!(world.state(KEY), Pr::Merged);
 }

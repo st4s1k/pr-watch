@@ -207,9 +207,14 @@ impl Form {
         }
     }
 
-    pub(crate) fn repos(&mut self, github_host: &str) -> Vec<Value> {
+    pub(crate) fn repos(&mut self) -> Vec<Value> {
         let (mut found, mut names): (Vec<Value>, Vec<String>) = (Vec::new(), Vec::new());
-        let me = self.clean["me"].as_str().unwrap_or("").to_string();
+        let legacy_host = self.raw["github_host"]
+            .as_str()
+            .map(str::trim)
+            .filter(|host| !host.is_empty() && *host != "github.com")
+            .unwrap_or("")
+            .to_string();
         let entries = self.raw["repos"].as_array().cloned().unwrap_or_default();
         for (index, entry) in entries.iter().enumerate() {
             let text = |key: &str| entry[key].as_str().unwrap_or("").trim().to_string();
@@ -218,7 +223,12 @@ impl Form {
             let name = Some(typed.clone())
                 .filter(|n| !n.is_empty())
                 .unwrap_or_else(|| repo.rsplit('/').next().unwrap_or("").to_string());
-            let host = text("host");
+            let raw_host = text("host");
+            let host = if raw_host.is_empty() {
+                legacy_host.clone()
+            } else {
+                raw_host
+            };
             let field = format!("repos.{index}");
             if let Some(problem) = Rows::repo_problem(&repo, &name, &host, &names) {
                 self.errors.insert(field.clone(), json!(problem));
@@ -260,7 +270,7 @@ impl Form {
                     );
                 }
             }
-            if !host.is_empty() && host != github_host {
+            if !host.is_empty() && host != "github.com" {
                 cleaned.insert("host".into(), json!(host));
             }
             let group = text("reviewer_group");
@@ -268,7 +278,7 @@ impl Form {
                 cleaned.insert("reviewer_group".into(), json!(group));
             }
             let own = text("me");
-            if !own.is_empty() && own != me {
+            if !own.is_empty() {
                 cleaned.insert("me".into(), json!(own));
             }
             found.push(Value::Object(cleaned));
@@ -360,10 +370,6 @@ fn shape(raw: &Value, git: Option<&dyn Git>) -> (Errors, Value) {
     };
     let top = form.top.clone();
     form.text("title");
-    let github_host = form.text("github_host");
-    form.check("github_host", &json!(github_host));
-    let me = form.text("me");
-    form.check("me", &json!(me));
     let label = form.text("label");
     form.check("label", &json!(label));
     let interval = form.number("check_interval", &form.raw.clone(), &top);
@@ -454,7 +460,9 @@ fn shape(raw: &Value, git: Option<&dyn Git>) -> (Errors, Value) {
     }
     let branch = form.text("update_branch");
     form.check("update_branch", &json!(branch));
-    let repos = form.repos(&github_host);
+    let repos = form.repos();
+    form.clean.remove("github_host");
+    form.clean.remove("me");
     if repos.is_empty() {
         form.errors
             .insert("repos".into(), json!("add at least one repo"));

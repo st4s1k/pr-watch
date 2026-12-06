@@ -152,7 +152,8 @@ impl CardButtons {
             parts.programs(),
             parts.claude(),
             parts.notifier(),
-        );
+        )
+        .with_account(parts.account());
         if let (Some(reads), Some(writes), Some(branches)) =
             (parts.reads(), parts.writes(), parts.branches())
         {

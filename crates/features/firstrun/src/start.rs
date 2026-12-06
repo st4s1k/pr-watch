@@ -16,20 +16,26 @@ pub struct Ask<'a> {
 }
 
 impl Ask<'_> {
-    fn compose(&self, old: Option<Value>, me: &str) -> Value {
+    fn compose(&self, old: Option<Value>) -> Value {
         let mut raw = old.filter(Value::is_object).unwrap_or_else(|| json!({}));
         let before: Vec<Value> = raw["repos"].as_array().cloned().unwrap_or_default();
-        raw["github_host"] = json!(self.host);
-        raw["me"] = json!(me);
+        let host = self.host.trim();
         raw["repos"] = self
             .repos
             .iter()
             .map(|repo| {
-                before
+                let mut entry = before
                     .iter()
                     .find(|entry| entry["repo"] == json!(repo))
                     .cloned()
-                    .unwrap_or_else(|| json!({"repo": repo}))
+                    .unwrap_or_else(|| json!({"repo": repo}));
+                if !host.is_empty()
+                    && host != "github.com"
+                    && entry["host"].as_str().is_none_or(|h| h.trim().is_empty())
+                {
+                    entry["host"] = json!(host);
+                }
+                entry
             })
             .collect();
         if !raw["auto_review"].is_object() {
@@ -50,7 +56,7 @@ impl Ask<'_> {
         let old = ConfigFile::of(state_dir)
             .read_raw()
             .map_err(|why| vec![why.to_string()])?;
-        let mut raw = self.compose(old, &me);
+        let mut raw = self.compose(old);
         if let Some(preset) = self.preset {
             raw = Preset(preset).apply(&raw).0;
         }
@@ -96,3 +102,7 @@ impl Saved {
         })
     }
 }
+
+#[cfg(test)]
+#[path = "tests/start.rs"]
+mod tests;

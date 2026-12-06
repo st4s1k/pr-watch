@@ -15,9 +15,7 @@ use crate::file::ConfigFile;
 use crate::table::{Kind, Part};
 use crate::usagekeys::UsageKey;
 
-pub const RISKY: [&str; 9] = [
-    "github_host",
-    "me",
+pub const RISKY: [&str; 7] = [
     "label",
     "tickets_dir",
     "reference_repos",

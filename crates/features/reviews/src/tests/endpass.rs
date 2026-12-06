@@ -1,5 +1,6 @@
 use super::*;
 use crate::claim::Triage;
+use prw_core::account::MockAccount;
 use prw_core::door::Call;
 use prw_core::github::{Facts, Why};
 use prw_core::programs::MockPrograms;
@@ -526,5 +527,49 @@ fn a_deleted_old_triage_note_does_not_fail_the_end() {
         .times(1)
         .returning(|_, _| Wrote::Refused(Why("HTTP 404".into())));
     w.finish();
+    assert_eq!(w.reviewed(), Some("h301".into()));
+}
+
+#[test]
+fn resume_finishes_stuck_end_pass_without_me_in_config() {
+    let mut w = World::new();
+    std::fs::write(
+        StateDir::new(&w.dir).config(),
+        r#"{"repos": [{"repo": "acme/orders", "name": "orders"}]}"#,
+    )
+    .unwrap();
+    w.asked();
+    w.facts("h301", "main");
+    w.no_threads();
+    w.lock_comes_off();
+    w.writes
+        .expect_review()
+        .withf(|repo, _, _, _, _, _| repo.me == "me")
+        .times(1)
+        .returning(|_, _, _, _, _, _| Wrote::Done("5502".into()));
+    let mut account = MockAccount::new();
+    account
+        .expect_login()
+        .withf(|host| host == "github.com")
+        .returning(|_| Ok("me".into()));
+    let state_dir = StateDir::new(&w.dir);
+    let close = Close::of(&state_dir, &w.sessions, &w.programs);
+    let end = EndPass::new(&state_dir, &w.reads, &w.writes, &w.programs, &close)
+        .with_account(Some(&account));
+    let mut ctx = Ctx {
+        conn: &mut w.conn,
+        state_dir: &state_dir,
+        reg: &w.reg,
+        now: NOW + ABANDONED + 10,
+        auto_work: prw_core::check::AutoWork {
+            fix: false,
+            push: false,
+        },
+        auto_branch: prw_core::check::AutoBranch {
+            merge: false,
+            rebase: false,
+        },
+    };
+    end.resume(&mut ctx);
     assert_eq!(w.reviewed(), Some("h301".into()));
 }

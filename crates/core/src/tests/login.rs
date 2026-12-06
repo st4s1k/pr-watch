@@ -1,0 +1,64 @@
+use crate::account::MockAccount;
+use crate::github::Unread;
+use crate::reach::Reach;
+use crate::settings::Repo;
+
+use super::Wrong;
+
+#[test]
+fn wrong_check_accepts_signed_in_gh_when_repo_me_is_empty() {
+    let repo = Repo::at("", "acme/orders");
+    let mut account = MockAccount::new();
+    account
+        .expect_login()
+        .withf(|host| host == "github.com")
+        .times(1)
+        .returning(|_| Ok("me".into()));
+
+    assert_eq!(Wrong::check(&account, &repo), Ok(()));
+}
+
+#[test]
+fn wrong_check_rejects_empty_gh_login_when_repo_me_is_empty() {
+    let repo = Repo::at("", "acme/orders");
+    let mut account = MockAccount::new();
+    account
+        .expect_login()
+        .withf(|host| host == "github.com")
+        .times(1)
+        .returning(|_| Ok(String::new()));
+
+    assert_eq!(
+        Wrong::check(&account, &repo),
+        Err(Wrong::Unknown("gh is not logged in".into()))
+    );
+}
+
+#[test]
+fn wrong_check_rejects_other_login_when_repo_me_is_set() {
+    let mut repo = Repo::at("ghe.acme.test", "acme/orders");
+    repo.me = "me".into();
+    let mut account = MockAccount::new();
+    account
+        .expect_login()
+        .withf(|host| host == "ghe.acme.test")
+        .times(1)
+        .returning(|_| Ok("other".into()));
+
+    assert_eq!(
+        Wrong::check(&account, &repo),
+        Err(Wrong::Other("other".into()))
+    );
+
+    let mut failing = MockAccount::new();
+    failing.expect_login().returning(|_| {
+        Err(Unread {
+            why: "offline".into(),
+            reach: Reach::Offline,
+        })
+    });
+    assert_eq!(
+        Wrong::check(&failing, &repo),
+        Err(Wrong::Unknown("offline".into()))
+    );
+}

@@ -28,10 +28,18 @@ impl<'a> Config<'a> {
             host: host.into(),
             why: why.to_string(),
         })?;
+        let repo_rows: Vec<_> = repos
+            .iter()
+            .map(|repo| {
+                if host == "github.com" {
+                    json!({"repo": repo})
+                } else {
+                    json!({"repo": repo, "host": host})
+                }
+            })
+            .collect();
         let raw = json!({
-            "github_host": host,
-            "me": me,
-            "repos": repos.iter().map(|repo| json!({"repo": repo})).collect::<Vec<_>>(),
+            "repos": repo_rows,
         });
         let (errors, clean) = validate(&raw, git, Some(account));
         if let Some((field, why)) = errors.iter().next() {

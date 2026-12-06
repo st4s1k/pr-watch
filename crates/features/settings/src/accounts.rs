@@ -4,13 +4,13 @@ use prw_core::account::Account;
 use prw_core::claudenet::ClaudeNet;
 use prw_core::cli::loginstatus::LoginStatus;
 use prw_core::cli::Cli;
+use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::statedir::StateDir;
 use prw_core::ticketboard::TicketBoard;
 use serde_json::{json, Map, Value};
 
 use crate::check::asked;
-use crate::defaults::Defaults;
 use crate::file::ConfigFile;
 use crate::github;
 
@@ -38,25 +38,27 @@ impl<'a> Accounts<'a> {
 
     pub fn answer(&self, sign_ins: &BTreeMap<String, Value>) -> Value {
         let raw = ConfigFile::of(self.state_dir).read_or_empty();
-        let host = raw["github_host"].as_str().unwrap_or("").trim().to_string();
-        let me = raw["me"].as_str().unwrap_or("").trim().to_string();
-        let host_default = Defaults::top()["github_host"]
-            .as_str()
-            .unwrap_or("github.com")
-            .to_string();
-        let effective_host = if host.is_empty() {
-            host_default.as_str()
-        } else {
-            host.as_str()
-        };
-        let (signed_in, answered, why) = match github::login_of(self.account, effective_host) {
-            Ok(login) => (login, true, String::new()),
-            Err(why) => {
-                let why = why.to_string();
-                let answered = why != github::SILENT;
-                (String::new(), answered, why)
-            }
-        };
+        let hosts: Vec<Value> = Settings::from(raw.clone())
+            .hosts()
+            .into_iter()
+            .map(|host| {
+                let (signed_in, answered, why) = match github::login_of(self.account, &host) {
+                    Ok(login) => (login, true, String::new()),
+                    Err(why) => {
+                        let why = why.to_string();
+                        let answered = why != github::SILENT;
+                        (String::new(), answered, why)
+                    }
+                };
+                json!({
+                    "host": host,
+                    "signedIn": signed_in,
+                    "answered": answered,
+                    "why": why,
+                    "signIn": signed_in.is_empty().then(|| sign_ins.get(&format!("gh:{host}"))).flatten(),
+                })
+            })
+            .collect();
         let net = ClaudeNet::new(self.state_dir);
         let provider_row = |cli: Cli| match net.login_status_for(cli) {
             LoginStatus::SignedIn(account) => {
@@ -82,16 +84,9 @@ impl<'a> Accounts<'a> {
         let jira_email = login.email;
         let token_saved = login.has_token;
         let jira_signed_in = self.board.signed_in();
-        let gh_sign_in = sign_ins.get(&format!("gh:{effective_host}"));
         json!({
             "github": {
-                "host": host,
-                "hostDefault": host_default,
-                "me": me,
-                "signedIn": signed_in,
-                "answered": answered,
-                "why": why,
-                "signIn": gh_sign_in,
+                "hosts": hosts,
             },
             "jira": {
                 "site": jira_site,
@@ -120,15 +115,11 @@ impl<'a> Accounts<'a> {
             }
         };
         let (found, clean) = asked(&raw, self.git, self.account);
-        let mut fields = Map::new();
+        let fields = Map::new();
         let mut lines = Vec::new();
         for (key, value) in &found.errors {
             let text = value.as_str().unwrap_or("");
-            if key == "github_host" || key == "me" {
-                fields.insert(key.clone(), json!(text));
-            } else {
-                lines.push(Self::repo_line(key, text, &clean));
-            }
+            lines.push(Self::repo_line(key, text, &clean));
         }
         for (key, value) in &found.notes {
             if !key.starts_with("repos.") {
@@ -137,7 +128,6 @@ impl<'a> Accounts<'a> {
             }
         }
         let ok = fields.is_empty() && lines.is_empty();
-        let me = clean["me"].as_str().unwrap_or("");
         let count = clean["repos"].as_array().map_or(0, Vec::len);
         let message = if ok {
             let (noun, verb) = if count == 1 {
@@ -145,7 +135,7 @@ impl<'a> Accounts<'a> {
             } else {
                 ("repos", "read")
             };
-            format!("GitHub access is fine. gh is logged in as {me}, and {count} {noun} {verb}.")
+            format!("GitHub access is fine. {count} {noun} {verb}.")
         } else {
             String::new()
         };
@@ -158,7 +148,7 @@ impl<'a> Accounts<'a> {
     }
 
     fn repo_line(key: &str, text: &str, clean: &Value) -> String {
-        if key == "_" {
+        if key == "_" || key.starts_with("host:") {
             return text.to_string();
         }
         let row = key
@@ -174,3 +164,7 @@ impl<'a> Accounts<'a> {
         format!("{name}: {text}")
     }
 }
+
+#[cfg(test)]
+#[path = "tests/accounts.rs"]
+mod tests;

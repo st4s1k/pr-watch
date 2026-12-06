@@ -30,11 +30,14 @@ impl Accounts {
 #[serde(default, rename_all = "camelCase")]
 pub struct GithubAccount {
     #[serde(deserialize_with = "null_default")]
+    pub hosts: Vec<GithubHost>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct GithubHost {
+    #[serde(deserialize_with = "null_default")]
     pub host: String,
-    #[serde(deserialize_with = "null_default")]
-    pub host_default: String,
-    #[serde(deserialize_with = "null_default")]
-    pub me: String,
     #[serde(deserialize_with = "null_default")]
     pub signed_in: String,
     #[serde(deserialize_with = "null_default")]
@@ -44,14 +47,12 @@ pub struct GithubAccount {
     pub sign_in: Option<SignIn>,
 }
 
-impl GithubAccount {
+impl GithubHost {
     pub fn effective_host(&self) -> &str {
-        if !self.host.is_empty() {
-            &self.host
-        } else if !self.host_default.is_empty() {
-            &self.host_default
-        } else {
+        if self.host.is_empty() {
             "github.com"
+        } else {
+            &self.host
         }
     }
 }

@@ -1,3 +1,4 @@
+use prw_core::account::Account;
 use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
 use prw_core::programs::Programs;
@@ -45,6 +46,7 @@ pub struct EndPass<'a> {
     writes: &'a dyn PrWrites,
     programs: &'a dyn Programs,
     close: &'a Close<'a>,
+    account: Option<&'a dyn Account>,
 }
 
 impl<'a> EndPass<'a> {
@@ -61,7 +63,14 @@ impl<'a> EndPass<'a> {
             writes,
             programs,
             close,
+            account: None,
         }
+    }
+
+    #[must_use]
+    pub fn with_account(mut self, account: Option<&'a dyn Account>) -> Self {
+        self.account = account;
+        self
     }
 
     fn answer_within() -> Duration {
@@ -256,7 +265,9 @@ impl<'a> EndPass<'a> {
             let Ok(pr_key) = key.parse::<PrKey>() else {
                 continue;
             };
-            if let (true, Some(repo)) = (stuck, settings.repo(pr_key.repo())) {
+            if let (true, Some(repo)) =
+                (stuck, settings.repo_with_login(pr_key.repo(), self.account))
+            {
                 let _ = self.finish(ctx, &repo, &pr_key);
             }
         }

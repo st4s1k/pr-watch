@@ -1,3 +1,4 @@
+use prw_core::account::Account;
 use prw_core::branches::Branches;
 use prw_core::claudelink::ClaudeLink;
 use prw_core::clock;
@@ -97,6 +98,12 @@ impl<'a> Press<'a> {
         git: Option<&'a dyn Git>,
     ) -> Self {
         self.start = self.start.with_github(reads, writes, branches, git);
+        self
+    }
+
+    #[must_use]
+    pub fn with_account(mut self, account: Option<&'a dyn Account>) -> Self {
+        self.start = self.start.with_account(account);
         self
     }
 

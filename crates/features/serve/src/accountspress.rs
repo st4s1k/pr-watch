@@ -40,26 +40,27 @@ impl AccountRoutes {
                         .lock()
                         .unwrap_or_else(std::sync::PoisonError::into_inner);
                     let mut finished = Vec::new();
+                    let mut clear_claude_cache = false;
                     let mut out = BTreeMap::new();
                     for (key, login) in map.iter() {
                         let state = login.state();
                         if state["cancelled"] == json!(true) {
                             continue;
                         }
-                        if state["done"] == json!(true)
-                            && state["ok"] == json!(true)
-                            && !matches!(login.target(), Target::Gh(_))
-                        {
+                        if state["done"] == json!(true) && state["ok"] == json!(true) {
+                            if !matches!(login.target(), Target::Gh(_)) {
+                                clear_claude_cache = true;
+                            }
                             finished.push(key.clone());
                             continue;
                         }
                         out.insert(key.clone(), state);
                     }
-                    if !finished.is_empty() {
+                    if clear_claude_cache {
                         ClaudeNet::clear_cache();
-                        for key in finished {
-                            map.remove(&key);
-                        }
+                    }
+                    for key in finished {
+                        map.remove(&key);
                     }
                     out
                 };

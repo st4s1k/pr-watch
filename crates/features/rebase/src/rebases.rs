@@ -94,7 +94,7 @@ impl<'a> Rebases<'a> {
         let Some(_turn) = Turn::take(self.state_dir, by)? else {
             return Ok(Ran::Waits("another rebase runs".into()));
         };
-        let (repo, pr) = Rebase::repo_of(self.state_dir, key)?;
+        let (repo, pr) = Rebase::repo_of(self.state_dir, key, Some(self.account))?;
         let folder = self
             .worktree(&pr)
             .ensure(ctx, &repo, &picture)

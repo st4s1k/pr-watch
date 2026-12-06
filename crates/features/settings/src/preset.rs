@@ -207,16 +207,11 @@ impl Preset<'_> {
             .filter(|e| e.is_object())
             .cloned()
             .collect();
-        let mut host = Some(Preset::text(&merged["github_host"]))
+        let host = Some(Preset::text(&merged["github_host"]))
             .filter(|h| !h.is_empty())
             .unwrap_or_else(|| "github.com".into());
         let mut settings: Vec<Value> = Vec::new();
         let preset_host = Preset::text(&preset["host"]);
-        if repos.is_empty() && host.to_lowercase() != preset_host.to_lowercase() {
-            settings.push(json!({"what": "GitHub host", "from": host, "to": preset_host}));
-            merged["github_host"] = json!(preset_host);
-            host.clone_from(&preset_host);
-        }
         let place = |entry: &Value, host: &str| {
             (
                 Some(Preset::text(&entry["host"]))

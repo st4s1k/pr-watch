@@ -51,14 +51,14 @@ impl Act<'_> {
             self.programs,
             self.jira,
         );
-        let state_dir = round.state_dir;
+        let (state_dir, repos) = (round.state_dir, round.repos);
         let checkouts = Checkouts::new(state_dir, git, branches);
         let ctx = &mut Ctx::of(round);
         if let Err(why) = PullRequest::sweep_unsent(ctx)
             .and_then(|()| Self::pushes(ctx, state_dir, &push))
             .and_then(|()| Self::notes(ctx, state_dir, post))
             .and_then(|()| ReplyDraft::not_changed_due(ctx, state_dir))
-            .and_then(|()| Self::replies(ctx, state_dir, post))
+            .and_then(|()| Self::replies(ctx, state_dir, repos, post))
         {
             log::action(&format!("push: {}", why.line));
         }
@@ -121,15 +121,18 @@ impl Act<'_> {
     fn replies(
         ctx: &mut Ctx,
         state_dir: &StateDir,
+        repos: &[prw_core::settings::Repo],
         post: Post,
     ) -> Result<(), prw_core::wire::Failure> {
         let settings = Settings::of(state_dir);
         for key in keep::Replies::on(ctx.conn).keys_due()? {
-            if let Some(repo) = key
-                .parse::<PrKey>()
-                .ok()
-                .and_then(|pr| settings.repo(pr.repo()))
-            {
+            if let Some(repo) = key.parse::<PrKey>().ok().and_then(|pr| {
+                repos
+                    .iter()
+                    .find(|repo| repo.name == pr.repo())
+                    .cloned()
+                    .or_else(|| settings.repo(pr.repo()))
+            }) {
                 post.due(ctx, &repo, &key);
             }
         }

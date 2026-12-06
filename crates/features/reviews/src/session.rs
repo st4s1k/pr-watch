@@ -1,3 +1,4 @@
+use prw_core::account::Account;
 use prw_core::branches::Branches;
 use prw_core::claude;
 use prw_core::config::Settings;
@@ -52,6 +53,7 @@ pub struct SessionWords<'a> {
     git: Option<&'a dyn Git>,
     programs: &'a dyn Programs,
     close: &'a Close<'a>,
+    account: Option<&'a dyn Account>,
 }
 
 impl<'a> SessionWords<'a> {
@@ -72,7 +74,14 @@ impl<'a> SessionWords<'a> {
             git,
             programs,
             close,
+            account: None,
         }
+    }
+
+    #[must_use]
+    pub fn with_account(mut self, account: Option<&'a dyn Account>) -> Self {
+        self.account = account;
+        self
     }
 
     fn locks(&self) -> LockPost<'_> {
@@ -87,6 +96,7 @@ impl<'a> SessionWords<'a> {
             self.programs,
             self.close,
         )
+        .with_account(self.account)
     }
 
     fn gh(result: Result<String, prw_core::GithubError>) -> Said {
@@ -547,7 +557,7 @@ impl<'a> SessionWords<'a> {
             let Some((repo, pr)) = key
                 .parse::<PrKey>()
                 .ok()
-                .and_then(|pr| Some((settings.repo(pr.repo())?, pr)))
+                .and_then(|pr| Some((settings.repo_with_login(pr.repo(), self.account)?, pr)))
             else {
                 continue;
             };

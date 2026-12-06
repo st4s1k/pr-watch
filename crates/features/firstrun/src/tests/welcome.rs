@@ -26,6 +26,7 @@ fn item(key: &'static str, state: State, link: &'static str) -> Item {
         state,
         text: String::new(),
         fix,
+        host: None,
     }
 }
 

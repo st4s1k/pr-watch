@@ -20,7 +20,7 @@ impl Defaults {
 
     pub fn top() -> Map<String, Value> {
         let Value::Object(map) = json!({
-            "title": "PR watch", "github_host": "github.com", "me": "", "check_interval": 60,
+            "title": "PR watch", "check_interval": 60,
             "working_hours": {"on": false, "from": "08:00", "to": "19:00"}, "after_hours_interval": 3600,
             "notifications": {"on": true}, "label": "local.pr-watch", "jira_site": "", "jira_team": "",
             "tickets_dir": "~/tickets", "reference_repos": [], "approval_skip_checks": [],

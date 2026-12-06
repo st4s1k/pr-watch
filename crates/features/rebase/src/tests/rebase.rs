@@ -159,6 +159,7 @@ fn a_rebase_that_replays_nothing_pushes_nothing_and_says_nothing() {
 #[test]
 fn nothing_is_pushed_while_gh_is_logged_in_as_someone_else() {
     let mut world = World::behind("mallory");
+    world.watches(&json!({"repo": "acme/orders", "name": "orders", "me": "me"}));
     world.started();
     let mut mocks = Mocks::default();
     mocks.signed_in("mallory");

@@ -1,3 +1,4 @@
+use prw_core::account::Account;
 use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
 use prw_core::prreads::PrReads;
@@ -14,6 +15,7 @@ pub struct PrSwitches<'a> {
     state_dir: &'a StateDir,
     pr: &'a PrKey,
     reads: Result<&'a dyn PrReads, &'a str>,
+    account: Option<&'a dyn Account>,
 }
 
 impl<'a> PrSwitches<'a> {
@@ -26,7 +28,14 @@ impl<'a> PrSwitches<'a> {
             state_dir,
             pr,
             reads,
+            account: None,
         }
+    }
+
+    #[must_use]
+    pub fn with_account(mut self, account: Option<&'a dyn Account>) -> Self {
+        self.account = account;
+        self
     }
 
     fn gate(key: &str, default: bool, settings: &Settings) -> bool {
@@ -53,7 +62,7 @@ impl<'a> PrSwitches<'a> {
             ));
         }
         let login = seen["author"]["login"].as_str().unwrap_or("");
-        (login != repo.me).then(|| {
+        (!login.eq_ignore_ascii_case(&repo.me)).then(|| {
             format!("{what} is not yours (by {login}): My PRs' switches are on your own PRs only")
         })
     }
@@ -81,7 +90,7 @@ impl<'a> PrSwitches<'a> {
         let repo = pr.repo();
         let settings = Settings::of(state_dir);
         let watched = settings
-            .repo(repo)
+            .repo_with_login(repo, self.account)
             .ok_or_else(|| Error::UnknownRepo(repo.to_string()))?;
         if let Some(why) = self.refusal(&watched) {
             return Err(Error::Refused(why));

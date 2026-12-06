@@ -68,7 +68,7 @@ fn a_save_is_refused_when_gh_is_not_logged_in() {
     let (errors, notes) = checked(&account, &orders(&[]));
     assert_eq!(
         errors,
-        json!({"me": "gh is not logged in to github.com: gh auth login --hostname github.com"})
+        json!({"host:github.com": "gh is not logged in to github.com: gh auth login --hostname github.com"})
     );
     assert_eq!(notes, json!({}));
 }
@@ -78,8 +78,16 @@ fn a_login_as_someone_else_names_both() {
     let mut account = MockAccount::new();
     account.expect_login().returning(|_| Ok("octo".into()));
     account.expect_unreadable().returning(|_, _| None);
-    let (errors, _) = checked(&account, &orders(&[]));
-    assert_eq!(errors, json!({"me": "gh is logged in as octo, not me"}));
+    let (errors, _) = checked(
+        &account,
+        &json!({"repos": [{"repo": "acme/orders", "name": "orders", "me": "me"}]}),
+    );
+    assert_eq!(
+        errors,
+        json!({"repos.0": "gh is logged in as octo, not me"})
+    );
+    let (resolved, _) = checked(&account, &orders(&[]));
+    assert_eq!(resolved, json!({}));
 }
 
 #[test]
@@ -130,7 +138,7 @@ fn with_no_gh_each_login_is_not_logged_in_and_each_repo_names_why() {
     assert_eq!(
         Value::Object(asked.errors),
         json!({
-            "me": "gh is not logged in to github.com: gh auth login --hostname github.com",
+            "host:github.com": "gh is not logged in to github.com: gh auth login --hostname github.com",
             "repos.0": "not readable with gh: gh is not installed",
         })
     );

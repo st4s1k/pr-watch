@@ -124,7 +124,7 @@ fn finishing(minutes: i64, name: &str, session: bool) -> door::Kept {
     sessions.expect_end().returning(|_| Ok(()));
     sessions
         .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.into())));
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
     let mut programs = MockPrograms::new();
     programs.expect_find().returning(|_| None);
     programs
@@ -179,14 +179,15 @@ fn a_session_that_did_not_say_done_in_two_hours_is_one_error_ends_and_the_step_i
     );
 
     let mut sessions = MockSessions::new();
+    let sid: prw_core::SessionId = "PRJ-1-build".parse().unwrap();
     sessions
         .expect_end()
         .times(1)
-        .with(eq("PRJ-1-build"))
+        .with(eq(sid))
         .returning(|_| Ok(()));
     sessions
         .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.into())));
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
     let mut programs = MockPrograms::new();
     programs.expect_find().returning(|_| None);
     programs

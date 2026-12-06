@@ -172,12 +172,12 @@ fn a_session_that_ended_with_no_stop_is_started_again_once_and_the_second_end_is
     sessions.expect_list().returning(Vec::new);
     sessions
         .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.into())));
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
     sessions
         .expect_start()
         .times(1)
         .withf(|id, _job, _setup, command| {
-            id == SESSION
+            id.as_str() == SESSION
                 && command.iter().any(|arg| arg == "--resume")
                 && command.iter().any(|arg| arg == CLAUDE)
         })
@@ -235,12 +235,12 @@ fn a_session_that_ended_with_no_stop_is_started_again_once_and_the_second_end_is
     resume_sessions.expect_list().returning(Vec::new);
     resume_sessions
         .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.into())));
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
     resume_sessions
         .expect_start()
         .times(1)
         .withf(|id, _job, _setup, command| {
-            id == SESSION
+            id.as_str() == SESSION
                 && command.iter().any(|arg| arg == "--resume")
                 && command.iter().any(|arg| arg == CLAUDE)
         })
@@ -281,12 +281,12 @@ fn a_session_closed_in_starting_starts_again_once_with_its_first_prompt() {
     sessions.expect_list().returning(Vec::new);
     sessions
         .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.into())));
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
     sessions
         .expect_start()
         .times(1)
         .withf(|id, _job, _setup, command| {
-            id == SESSION
+            id.as_str() == SESSION
                 && command.iter().any(|arg| arg == "--resume")
                 && command.iter().any(|arg| arg == CLAUDE)
                 && command.iter().any(|arg| {
@@ -348,12 +348,12 @@ fn a_session_that_wrote_no_conversation_starts_fresh_with_its_brief_and_restarts
     sessions.expect_list().returning(Vec::new);
     sessions
         .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.into())));
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
     sessions
         .expect_start()
         .times(1)
         .withf(|id, _job, _setup, command| {
-            id == SESSION
+            id.as_str() == SESSION
                 && !command.iter().any(|arg| arg == "--resume")
                 && command.iter().any(|arg| arg == "--session-id")
                 && command.iter().any(|arg| arg == CLAUDE)
@@ -415,12 +415,12 @@ fn a_session_that_wrote_no_conversation_starts_fresh_with_its_brief_and_restarts
     third_sessions.expect_list().returning(Vec::new);
     third_sessions
         .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.into())));
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
     third_sessions
         .expect_start()
         .times(1)
         .withf(|id, _job, _setup, command| {
-            id == SESSION
+            id.as_str() == SESSION
                 && !command.iter().any(|arg| arg == "--resume")
                 && command.iter().any(|arg| arg == CLAUDE)
         })
@@ -452,7 +452,7 @@ fn a_session_whose_end_word_came_twice_is_yours_to_resume_at_once() {
     sessions.expect_list().returning(Vec::new);
     sessions
         .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.into())));
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
     sessions
         .expect_start()
         .times(1)
@@ -699,7 +699,7 @@ fn a_session_the_watch_closed_is_not_started_again_by_the_check() {
     sessions.expect_start().times(0);
     sessions
         .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.into())));
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
     let programs = MockPrograms::new();
     let claude = MockProvider::new();
     let notifier = MockNotifier::new();

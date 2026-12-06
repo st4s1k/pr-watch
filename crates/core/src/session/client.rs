@@ -1,3 +1,4 @@
+use crate::sessionid::SessionId;
 use crate::statedir::StateDir;
 use std::io;
 
@@ -16,9 +17,9 @@ impl<'a> Client<'a> {
         Self { state }
     }
 
-    fn ask(&self, id: &str, request: &Frame) -> Result<Value, ClientError> {
+    fn ask(&self, id: &SessionId, request: &Frame) -> Result<Value, ClientError> {
         let mut conn = Connector::new(self.state)
-            .connect(id)
+            .connect(id.as_str())
             .map_err(|why| match why.kind() {
                 io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused => {
                     ClientError::NotRunning(id.to_string())
@@ -51,19 +52,19 @@ impl<'a> Client<'a> {
         })
     }
 
-    pub fn info(&self, id: &str) -> Result<Value, ClientError> {
+    pub fn info(&self, id: &SessionId) -> Result<Value, ClientError> {
         self.ask(id, &Frame::new(Kind::Info, Vec::new()))
     }
 
-    pub fn screen(&self, id: &str) -> Result<Value, ClientError> {
+    pub fn screen(&self, id: &SessionId) -> Result<Value, ClientError> {
         self.ask(id, &Frame::new(Kind::Screen, Vec::new()))
     }
 
-    pub fn screen_with_history(&self, id: &str, since: &str) -> Result<Value, ClientError> {
+    pub fn screen_with_history(&self, id: &SessionId, since: &str) -> Result<Value, ClientError> {
         self.ask(id, &Frame::new(Kind::Screen, format!("since:{since}")))
     }
 
-    pub fn resize(&self, id: &str, cols: u16, rows: u16) -> Result<(u16, u16), ClientError> {
+    pub fn resize(&self, id: &SessionId, cols: u16, rows: u16) -> Result<(u16, u16), ClientError> {
         let was = self.ask(id, &Frame::size(Kind::Resize, cols, rows))?;
         let part = |name: &str| was[name].as_u64().and_then(|n| u16::try_from(n).ok());
         match (part("cols"), part("rows")) {
@@ -72,24 +73,28 @@ impl<'a> Client<'a> {
         }
     }
 
-    pub fn send(&self, id: &str, text: &str) -> Result<(), ClientError> {
+    pub fn send(&self, id: &SessionId, text: &str) -> Result<(), ClientError> {
         self.ask(id, &Frame::new(Kind::Send, text)).map(|_| ())
     }
 
-    pub fn press(&self, id: &str, keys: &[u8]) -> Result<(), ClientError> {
+    pub fn press(&self, id: &SessionId, keys: &[u8]) -> Result<(), ClientError> {
         self.ask(id, &Frame::new(Kind::Press, keys)).map(|_| ())
     }
 
-    pub fn end(&self, id: &str) -> Result<(), ClientError> {
+    pub fn end(&self, id: &SessionId) -> Result<(), ClientError> {
         self.ask(id, &Frame::new(Kind::End, Vec::new())).map(|_| ())
     }
 
     pub fn list(&self) -> Vec<Value> {
         let mut live = Vec::new();
-        for id in Endpoint::new(self.state).ids() {
+        for raw in Endpoint::new(self.state).ids() {
+            let Ok(id) = raw.parse::<SessionId>() else {
+                Endpoint::new(self.state).forget(&raw);
+                continue;
+            };
             match self.info(&id) {
                 Ok(session) => live.push(session),
-                Err(_) => Endpoint::new(self.state).forget(&id),
+                Err(_) => Endpoint::new(self.state).forget(&raw),
             }
         }
         live

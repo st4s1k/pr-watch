@@ -49,14 +49,16 @@ fn each_live_session_is_ended_once_and_one_that_stays_is_left() {
         .expect_list()
         .times(2)
         .returning(move || lists.pop().unwrap_or_default());
+    let s1: SessionId = "s1".parse().unwrap();
+    let s2: SessionId = "s2".parse().unwrap();
     sessions
         .expect_end()
-        .with(eq("s1"))
+        .with(eq(s1))
         .times(1)
         .returning(|_| Ok(()));
     sessions
         .expect_end()
-        .with(eq("s2"))
+        .with(eq(s2))
         .times(1)
         .returning(|id| Err(ClientError::NoAnswer(id.to_string())));
     let ask = Ask {

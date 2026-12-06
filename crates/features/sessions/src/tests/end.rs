@@ -265,9 +265,10 @@ fn a_closed_session_is_ended_once_and_its_unnamed_images_are_pruned() {
     insert_starting(&mut conn, "orders-167-review", &dir.0, 1_000_000);
     let session = Record::get(&conn, "orders-167-review").unwrap().unwrap();
     let mut sessions = MockSessions::new();
+    let sid: prw_core::SessionId = "orders-167-review".parse().unwrap();
     sessions
         .expect_end()
-        .with(eq("orders-167-review"))
+        .with(eq(sid))
         .times(1)
         .returning(|_| Ok(()));
     sessions

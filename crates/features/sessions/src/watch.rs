@@ -84,10 +84,11 @@ impl Watched {
         if !Self::fits(id) {
             return None;
         }
-        if let Ok(screen) = sessions.screen_since(id, since) {
+        let session_id: prw_core::SessionId = id.parse().ok()?;
+        if let Ok(screen) = sessions.screen_since(&session_id, since) {
             Some(Watched::from(&screen, true, 0))
         } else {
-            let screen = LastScreens::new(state_dir).of(id)?;
+            let screen = LastScreens::new(state_dir).of(&session_id)?;
             let ended = screen["ended"].as_str().and_then(clock::parse);
             Some(Watched::from(&screen, false, ended.unwrap_or(0)))
         }

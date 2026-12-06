@@ -24,7 +24,7 @@ pub struct SessionFolder {
 }
 
 impl SessionFolder {
-    pub fn at(state_dir: &StateDir, id: &str) -> SessionFolder {
+    pub fn at(state_dir: &StateDir, id: &prw_core::SessionId) -> SessionFolder {
         SessionFolder {
             root: state_dir.session_agents(id),
         }
@@ -45,7 +45,10 @@ impl SessionFolder {
     }
 
     pub fn remove(state_dir: &StateDir, id: &str) {
-        let path = state_dir.session_agents(id);
+        let Ok(id) = id.parse::<prw_core::SessionId>() else {
+            return;
+        };
+        let path = state_dir.session_agents(&id);
         if path.exists() {
             let _ = fs::remove_dir_all(&path);
         }
@@ -58,7 +61,11 @@ impl SessionFolder {
         prw: &Path,
         guard: Option<&str>,
     ) -> Result<SessionFolder, Error> {
-        let folder = Self::at(state_dir, &session.id);
+        let id: prw_core::SessionId = session.id.parse().map_err(|why| Error::NotMade {
+            folder: state_dir.session_agents_root(),
+            why: std::io::Error::other(why),
+        })?;
+        let folder = Self::at(state_dir, &id);
         let agents = folder.root.join(".agents");
         let skills_dir = agents.join("skills");
         if folder.root.exists() {

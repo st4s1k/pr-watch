@@ -206,7 +206,8 @@ impl<'a> PrivateReview<'a> {
     }
 
     fn hand_reads(state_dir: &StateDir, session: &str, places: &[String]) -> Result<(), Failure> {
-        let file = state_dir.session_reads(session);
+        let id: prw_core::SessionId = session.parse()?;
+        let file = state_dir.session_reads(&id);
         std::fs::create_dir_all(file.parent().unwrap_or(state_dir))
             .and_then(|()| std::fs::write(&file, places.join("\n")))
             .map_err(|why| refused(format!("{} cannot be written: {why}", file.display())))

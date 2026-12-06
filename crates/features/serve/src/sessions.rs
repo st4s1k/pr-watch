@@ -89,7 +89,10 @@ impl SessionRoutes {
         };
         let asked = id.clone();
         let sized = tokio::task::spawn_blocking(move || {
-            Watched::fits(&asked).then(|| Client::new(&state_dir).resize(&asked, cols, rows))
+            Watched::fits(&asked)
+                .then(|| asked.parse().ok())
+                .flatten()
+                .map(|sid| Client::new(&state_dir).resize(&sid, cols, rows))
         })
         .await
         .ok()
@@ -133,7 +136,10 @@ impl SessionRoutes {
             return Self::failed(StatusCode::BAD_REQUEST, "keys: the keys typed, as text.");
         };
         let typed = tokio::task::spawn_blocking(move || {
-            Watched::fits(&id).then(|| parts.sessions().press(&id, keys.as_bytes()))
+            Watched::fits(&id)
+                .then(|| id.parse().ok())
+                .flatten()
+                .map(|sid| parts.sessions().press(&sid, keys.as_bytes()))
         })
         .await
         .ok()
@@ -199,10 +205,15 @@ impl SessionRoutes {
                 StatusCode::CONFLICT,
                 "A session of PR Watch is not ended here.",
             ),
-            Some(_) => match app.shared.parts.sessions().end(id) {
-                Ok(()) => Json(json!({"ok": true})).into_response(),
-                Err(why) => Self::failed(StatusCode::INTERNAL_SERVER_ERROR, &why.to_string()),
-            },
+            Some(_) => {
+                let Ok(sid) = id.parse() else {
+                    return Self::failed(StatusCode::NOT_FOUND, "No such session is running.");
+                };
+                match app.shared.parts.sessions().end(&sid) {
+                    Ok(()) => Json(json!({"ok": true})).into_response(),
+                    Err(why) => Self::failed(StatusCode::INTERNAL_SERVER_ERROR, &why.to_string()),
+                }
+            }
         }
     }
 

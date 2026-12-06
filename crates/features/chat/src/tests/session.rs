@@ -217,9 +217,10 @@ fn a_chat_idle_for_30_minutes_stops_with_its_line_and_its_host_is_ended_once() {
     let mut w = World::new("idle");
     w.live("chat", "idle");
     let mut sessions = MockSessions::new();
+    let mine_id: prw_core::SessionId = MINE.parse().unwrap();
     sessions
         .expect_end()
-        .with(mockall::predicate::eq(MINE))
+        .with(mockall::predicate::eq(mine_id))
         .times(1)
         .returning(|_| Ok(()));
     let mut asked = 0;

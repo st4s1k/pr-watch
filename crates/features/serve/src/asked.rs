@@ -65,7 +65,12 @@ impl<'a> Asked<'a> {
         let conn = store::open(&state_dir.db())
             .map_err(|why| refuse(StatusCode::INTERNAL_SERVER_ERROR, &why))?;
         let session = self.pick(&conn)?;
-        if session.state != "ended" && parts.sessions().info(&session.host).is_ok() {
+        if session.state != "ended"
+            && session
+                .host
+                .parse()
+                .is_ok_and(|host| parts.sessions().info(&host).is_ok())
+        {
             return Ok((session, false));
         }
         let board = parts.board();

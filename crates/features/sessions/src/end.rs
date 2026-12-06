@@ -40,19 +40,30 @@ struct RealHost<'a>(&'a End<'a>);
 
 impl Host for RealHost<'_> {
     fn info(&self, host: &str) -> Result<serde_json::Value, ClientError> {
-        self.0.sessions.info(host)
+        let id = host
+            .parse::<prw_core::SessionId>()
+            .map_err(|_| ClientError::NotRunning(host.to_string()))?;
+        self.0.sessions.info(&id)
     }
 
     fn screen(&self, host: &str) -> Result<serde_json::Value, ClientError> {
-        self.0.sessions.screen(host)
+        let id = host
+            .parse::<prw_core::SessionId>()
+            .map_err(|_| ClientError::NotRunning(host.to_string()))?;
+        self.0.sessions.screen(&id)
     }
 
     fn press(&self, host: &str, keys: &[u8]) -> Result<(), ClientError> {
-        self.0.sessions.press(host, keys)
+        let id = host
+            .parse::<prw_core::SessionId>()
+            .map_err(|_| ClientError::NotRunning(host.to_string()))?;
+        self.0.sessions.press(&id, keys)
     }
 
     fn end(&self, host: &str) {
-        let _ = self.0.sessions.end(host);
+        if let Ok(id) = host.parse::<prw_core::SessionId>() {
+            let _ = self.0.sessions.end(&id);
+        }
     }
 
     fn wait_gone(&self, host: &str, limit: Duration) {
@@ -105,7 +116,9 @@ impl<'a> End<'a> {
     }
 
     pub fn finish(&self, conn: &mut Connection, session: &Record) {
-        let _ = self.sessions.end(&session.host);
+        if let Ok(id) = session.host.parse::<prw_core::SessionId>() {
+            let _ = self.sessions.end(&id);
+        }
         self.wait_gone(&session.host, CLOSING);
         Worked::of(self.state_dir).log(conn, self.jira, session, None);
         SessionFolder::remove(self.state_dir, &session.id);
@@ -113,8 +126,11 @@ impl<'a> End<'a> {
     }
 
     pub fn wait_gone(&self, id: &str, limit: Duration) {
+        let Ok(id) = id.parse::<prw_core::SessionId>() else {
+            return;
+        };
         let began = clock::begin();
-        while self.sessions.info(id).is_ok() && began.elapsed() < limit {
+        while self.sessions.info(&id).is_ok() && began.elapsed() < limit {
             std::thread::sleep(Duration::from_millis(25));
         }
     }

@@ -3857,7 +3857,7 @@ mod adapter_id_types {
         fields: &'static [(&'static str, &'static str)],
     }
 
-    const RULES: [PortRule; 13] = [
+    const RULES: [PortRule; 16] = [
         PortRule {
             file: "crates/core/src/ticketboard.rs",
             fns: &[
@@ -3996,6 +3996,40 @@ mod adapter_id_types {
             ],
             params: &["id", "conversation_id", "session"],
             ret_fns: &["new_session_id", "guard_session_id"],
+            fields: &[],
+        },
+        PortRule {
+            file: "crates/core/src/sessions.rs",
+            fns: &[
+                "start",
+                "send",
+                "press",
+                "screen",
+                "screen_since",
+                "info",
+                "end",
+            ],
+            params: &["id"],
+            ret_fns: &[],
+            fields: &[],
+        },
+        PortRule {
+            file: "crates/core/src/cli/provider.rs",
+            fns: &["show_session"],
+            params: &["session_id"],
+            ret_fns: &[],
+            fields: &[],
+        },
+        PortRule {
+            file: "crates/core/src/statedir.rs",
+            fns: &[
+                "session_agents",
+                "session_screen",
+                "session_keys",
+                "session_reads",
+            ],
+            params: &["id"],
+            ret_fns: &[],
             fields: &[],
         },
     ];

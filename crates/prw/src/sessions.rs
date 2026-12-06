@@ -28,34 +28,41 @@ pub struct SessionsWords<'a> {
 impl SessionsWords<'_> {
     pub fn host(&self, id: &str, command: &[String]) -> Reply {
         let args = self.args;
+        let session_id: prw_core::SessionId = id.parse()?;
         let job = start::Job {
             job: args.flag("--job").unwrap_or_default(),
             ticket: args.flag("--ticket").unwrap_or_default(),
             pr: args.flag("--pr").unwrap_or_default(),
         };
         Launch::new(self.app.state_dir())
-            .start(id, &job, &start::Setup::default(), command)
+            .start(&session_id, &job, &start::Setup::default(), command)
             .map_err(usage)?;
         Ok(format!("session {id} started\n"))
     }
 
     pub fn attach(&self, id: &str) -> Reply {
-        match Attach::new(self.app.state_dir()).run(id).map_err(refused)? {
+        let session_id: prw_core::SessionId = id.parse()?;
+        match Attach::new(self.app.state_dir())
+            .run(&session_id)
+            .map_err(refused)?
+        {
             Some(0) | None => Ok(String::new()),
             Some(code) => Err(refused(format!("session {id} ended with code {code}"))),
         }
     }
 
     pub fn send(&self, id: &str, text: &str) -> Reply {
+        let session_id: prw_core::SessionId = id.parse()?;
         Client::new(self.app.state_dir())
-            .send(id, text)
+            .send(&session_id, text)
             .map_err(refused)?;
         Ok(format!("sent to {id}\n"))
     }
 
     pub fn screen(&self, id: &str) -> Reply {
+        let session_id: prw_core::SessionId = id.parse()?;
         let screen = Client::new(self.app.state_dir())
-            .screen(id)
+            .screen(&session_id)
             .map_err(refused)?;
         if self.args.json() {
             return Ok(json(screen));
@@ -168,9 +175,8 @@ impl SessionsWords<'_> {
         let session = Record::of_pr(&conn, pr)
             .map_err(usage)?
             .ok_or_else(|| refused(format!("no session holds {pr}")))?;
-        Client::new(state_dir)
-            .send(&session.host, text)
-            .map_err(refused)?;
+        let host: prw_core::SessionId = session.host.parse()?;
+        Client::new(state_dir).send(&host, text).map_err(refused)?;
         Ok(format!("told {}\n", session.id))
     }
 

@@ -354,14 +354,15 @@ mod siblings {
         assert_eq!(done_before.state, "done");
 
         let mut sessions = MockSessions::new();
+        let sid: prw_core::SessionId = "PRJ-3-build".parse().unwrap();
         sessions
             .expect_end()
             .times(1)
-            .with(eq("PRJ-3-build"))
+            .with(eq(sid))
             .returning(|_| Ok(()));
         sessions
             .expect_info()
-            .returning(|id| Err(ClientError::NotRunning(id.into())));
+            .returning(|id| Err(ClientError::NotRunning(id.to_string())));
         let mut programs = MockPrograms::new();
         programs.expect_find().returning(|_| None);
         programs
@@ -567,14 +568,15 @@ mod own_and_give_back {
         Record::claim(&mut conn, &live, false).unwrap();
 
         let mut sessions = MockSessions::new();
+        let sid: prw_core::SessionId = "PRJ-2121-orders-plan".parse().unwrap();
         sessions
             .expect_end()
             .times(1)
-            .with(eq("PRJ-2121-orders-plan"))
+            .with(eq(sid))
             .returning(|_| Ok(()));
         sessions
             .expect_info()
-            .returning(|id| Err(ClientError::NotRunning(id.into())));
+            .returning(|id| Err(ClientError::NotRunning(id.to_string())));
         let mut programs = MockPrograms::new();
         programs.expect_find().returning(|_| None);
         programs
@@ -903,12 +905,12 @@ mod own_and_give_back {
         let mut sessions = MockSessions::new();
         sessions
             .expect_info()
-            .returning(|id| Err(ClientError::NotRunning(id.into())));
+            .returning(|id| Err(ClientError::NotRunning(id.to_string())));
         sessions
             .expect_start()
             .times(1)
             .withf(|id, _job, _setup, command| {
-                id == "PRJ-2121-orders-plan"
+                id.as_str() == "PRJ-2121-orders-plan"
                     && !command.iter().any(|arg| arg == "--resume")
                     && command.iter().any(|arg| arg == "--session-id")
                     && command
@@ -1003,7 +1005,7 @@ mod own_and_give_back {
         let mut sessions = MockSessions::new();
         sessions
             .expect_info()
-            .returning(|id| Err(ClientError::NotRunning(id.into())));
+            .returning(|id| Err(ClientError::NotRunning(id.to_string())));
         sessions.expect_end().returning(|_| Ok(()));
         let mut programs = MockPrograms::new();
         programs.expect_find().returning(|_| None);
@@ -1211,7 +1213,7 @@ mod own_and_give_back {
         let mut sessions = MockSessions::new();
         sessions
             .expect_info()
-            .returning(|id| Err(ClientError::NotRunning(id.into())));
+            .returning(|id| Err(ClientError::NotRunning(id.to_string())));
         sessions.expect_end().returning(|_| Ok(()));
         let mut programs = MockPrograms::new();
         programs.expect_find().returning(|_| None);
@@ -1316,7 +1318,7 @@ mod own_and_give_back {
         let mut sessions = MockSessions::new();
         sessions
             .expect_info()
-            .returning(|id| Err(ClientError::NotRunning(id.into())));
+            .returning(|id| Err(ClientError::NotRunning(id.to_string())));
         sessions.expect_end().returning(|_| Ok(()));
         let mut programs = MockPrograms::new();
         programs.expect_find().returning(|_| None);

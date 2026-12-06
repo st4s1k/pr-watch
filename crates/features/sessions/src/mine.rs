@@ -123,7 +123,9 @@ impl<'a> Mine<'a> {
             ticket,
             pr: &pr,
         };
-        match self.sessions.start(&id, &label, &setup, &command) {
+        let session_id: prw_core::SessionId =
+            id.parse().map_err(|why| Error::Stored(format!("{why}")))?;
+        match self.sessions.start(&session_id, &label, &setup, &command) {
             Ok(()) => Record::set_state(&mut conn, &id, Session::Working)?,
             Err(why) => {
                 Record::set_state(&mut conn, &id, Session::Ended)?;

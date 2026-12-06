@@ -100,11 +100,12 @@ fn an_answer_to_a_question_for_others_goes_to_the_session_and_becomes_a_decision
     assert_eq!(id, "q1");
 
     let mut sessions = MockSessions::new();
+    let sid: prw_core::SessionId = "PRJ-2121-orders-plan".parse().unwrap();
     sessions
         .expect_send()
         .times(1)
         .with(
-            eq("PRJ-2121-orders-plan"),
+            eq(sid),
             function(|text: &str| {
                 text.contains("No, it is not nullable")
                     && text.contains(LINK)

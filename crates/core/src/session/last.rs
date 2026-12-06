@@ -3,6 +3,7 @@ use std::time::{Duration, SystemTime};
 use serde_json::Value;
 
 use crate::clock;
+use crate::sessionid::SessionId;
 use crate::statedir::StateDir;
 
 pub struct LastScreens<'a> {
@@ -14,7 +15,7 @@ impl<'a> LastScreens<'a> {
         Self { state }
     }
 
-    pub fn keep(&self, id: &str, screen: &Value, how: &str, ended: i64) {
+    pub fn keep(&self, id: &SessionId, screen: &Value, how: &str, ended: i64) {
         let mut last = screen.clone();
         last["ended"] = clock::stamp(ended).into();
         last["how"] = how.into();
@@ -25,7 +26,7 @@ impl<'a> LastScreens<'a> {
         }
     }
 
-    pub fn of(&self, id: &str) -> Option<Value> {
+    pub fn of(&self, id: &SessionId) -> Option<Value> {
         let text = std::fs::read_to_string(self.state.session_screen(id)).ok()?;
         serde_json::from_str(&text).ok()
     }

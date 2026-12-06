@@ -3,6 +3,7 @@ use serde_json::Value;
 use super::client::Client;
 use super::start::{Job, Launch, Setup};
 use super::{ClientError, StartError};
+use crate::sessionid::SessionId;
 use crate::sessions::Sessions;
 use crate::statedir::StateDir;
 
@@ -21,7 +22,7 @@ impl SessionHost {
 impl Sessions for SessionHost {
     fn start<'a>(
         &self,
-        id: &str,
+        id: &SessionId,
         job: &'a Job<'a>,
         setup: &Setup,
         command: &[String],
@@ -29,27 +30,27 @@ impl Sessions for SessionHost {
         Launch::new(&self.state).start(id, job, setup, command)
     }
 
-    fn send(&self, id: &str, text: &str) -> Result<(), ClientError> {
+    fn send(&self, id: &SessionId, text: &str) -> Result<(), ClientError> {
         Client::new(&self.state).send(id, text)
     }
 
-    fn press(&self, id: &str, keys: &[u8]) -> Result<(), ClientError> {
+    fn press(&self, id: &SessionId, keys: &[u8]) -> Result<(), ClientError> {
         Client::new(&self.state).press(id, keys)
     }
 
-    fn screen(&self, id: &str) -> Result<Value, ClientError> {
+    fn screen(&self, id: &SessionId) -> Result<Value, ClientError> {
         Client::new(&self.state).screen(id)
     }
 
-    fn screen_since(&self, id: &str, since: &str) -> Result<Value, ClientError> {
+    fn screen_since(&self, id: &SessionId, since: &str) -> Result<Value, ClientError> {
         Client::new(&self.state).screen_with_history(id, since)
     }
 
-    fn info(&self, id: &str) -> Result<Value, ClientError> {
+    fn info(&self, id: &SessionId) -> Result<Value, ClientError> {
         Client::new(&self.state).info(id)
     }
 
-    fn end(&self, id: &str) -> Result<(), ClientError> {
+    fn end(&self, id: &SessionId) -> Result<(), ClientError> {
         Client::new(&self.state).end(id)
     }
 

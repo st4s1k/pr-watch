@@ -113,10 +113,10 @@ impl World {
                 Ok(serde_json::json!({ "attached": false }))
             }
         });
-        let host = host.to_string();
+        let host: prw_core::SessionId = host.parse().unwrap();
         self.sessions
             .expect_end()
-            .withf(move |id| id == host)
+            .with(mockall::predicate::eq(host))
             .times(1)
             .returning(move |_| {
                 ended.store(true, Ordering::SeqCst);
@@ -125,12 +125,10 @@ impl World {
     }
 
     pub(crate) fn ends(&mut self, host: &str, times: usize) {
+        let host: prw_core::SessionId = host.parse().unwrap();
         self.sessions
             .expect_end()
-            .withf({
-                let host = host.to_string();
-                move |id| id == host
-            })
+            .with(mockall::predicate::eq(host))
             .times(times)
             .returning(|_| Ok(()));
     }

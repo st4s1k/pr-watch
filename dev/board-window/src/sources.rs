@@ -187,6 +187,7 @@ impl Sources {
         s.lanes.get(key)?.source.clone().ok()
     }
 
+    #[cfg(test)]
     fn source_of(step: Step) -> Source {
         match step {
             Step::Api => Source::Api,
@@ -195,6 +196,7 @@ impl Sources {
         }
     }
 
+    #[cfg(test)]
     fn runs_on(s: &Settings, stage: &str, pick: Source, base: &Base, label: &str) -> Source {
         Self::source_of(
             s.first_step_for(pick, stage, &base.0, &base.1, label, Timestamp::now())
@@ -208,13 +210,15 @@ impl Sources {
         }
         if !s.antigravity_on {
             return Some(
-                "Your pick is Antigravity. It is off for all, so this runner runs on the subscription until you turn it on."
+                "Your pick is Antigravity. It is off for all, so this runner waits until you turn it on."
                     .to_string(),
             );
         }
-        Self::back(s, "").filter(|_| !Self::off_subscription(s, key)).map(|when| {
-            format!("Your pick is Antigravity. It is out of quota, so this runner runs on the subscription until {when}.")
-        })
+        Self::back(s, "")
+            .filter(|_| !Self::off_subscription(s, key))
+            .map(|when| {
+                format!("Your pick is Antigravity. It is out of quota, so this runner waits until {when}.")
+            })
     }
 
     pub fn pick(ui: &mut Ui, b: &mut Board, s: &Settings, key: &str) {
@@ -238,23 +242,9 @@ impl Sources {
         };
         match own {
             Ok(source) => {
-                let is_job = JOBS.iter().any(|(k, ..)| *k == key);
-                let stage = if is_job { Chain::stage(key) } else { "build" };
-                let label = if is_job { key } else { "build" };
-                let shown = if source == Source::Order {
-                    source
-                } else {
-                    Self::runs_on(
-                        s,
-                        stage,
-                        source,
-                        &Self::stage_settings(s, key, stage),
-                        label,
-                    )
-                };
                 let read = Self::ALL
                     .iter()
-                    .find(|(v, ..)| *v == shown)
+                    .find(|(v, ..)| *v == source)
                     .map_or("", |(.., words)| *words);
                 Controls::pick(
                     ui,

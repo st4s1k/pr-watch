@@ -40,6 +40,7 @@ impl World {
         ));
         let _ = std::fs::remove_dir_all(&dir);
         let state_dir = StateDir::new(&dir);
+        std::env::set_var("HOME", &dir);
         let conn = store::open(&state_dir.db()).unwrap();
         Settings::put(&state_dir, &["notifications"], serde_json::json!(false)).unwrap();
         let mut reg = Registry::default();

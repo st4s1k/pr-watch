@@ -70,7 +70,9 @@ impl PartBuilt {
             let item = q
                 .find(folder, title, "queued", false)
                 .and_then(|name| q.pairs.read(&Pairs::rel_of("queued", folder, &name)).ok());
-            item.map_or(0, |i| i.content.len())
+            item.and_then(|i| crate::reader::parts::total_of_item(&q.pairs.md(&i)))
+                .and_then(|t| usize::try_from(t).ok())
+                .unwrap_or(0)
         };
         match Self::part_built(&lines, parts, n, &words.join(" ")) {
             Ok(line) => {

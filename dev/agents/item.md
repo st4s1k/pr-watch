@@ -22,8 +22,7 @@ The brief holds six things.
 - The topic's name, if the item comes from a topic.
 - The words of the item.
 
-With no yes and no away pick, end with `FAILED no yes`. The item's id is the first five words of the item's words, in lowercase
-letters and digits, joined with dashes. Cut it at 40 characters and drop a dash at its end.
+With no yes and no away pick, end with `FAILED no yes`. `queue-add` sets the id from the title: its lowercase letters and digits joined with dashes, cut at 40 characters without a trailing dash.
 
 Below, `run` means `dev/board-window/target/release/prw-dev run`.
 
@@ -42,7 +41,7 @@ Below, `run` means `dev/board-window/target/release/prw-dev run`.
    starts `Gain:` and holds a number (queue-add refused one three times for these, 2026-12-05). When the brief names a topic, add a line `Topic: ~/.pr-watch-dev/topics/<name>.md`, and queue-add gives the item that topic's priority. End with the
    Confirmed line, on one line, holding the maintainer's yes word for word. Put the mockup's path in What you'll see.
 3. Run `prw writing check` on the file and fix what it says.
-4. Run `run queue-add item-<id> ~/.pr-watch-dev/sessions/item-<id>.item --lane <lane>`, then `run overlap <id>`.
+4. Run `run queue-add ~/.pr-watch-dev/sessions/item-<id>.item --lane <lane>`, then `run overlap <id>`.
 5. Print the id, the lane and the place in the queue. If queue-add ends with "Fold proposed", print those words with
    their command and do not run the fold.
 

@@ -112,7 +112,6 @@ fn the_queue_worktree_moves_and_queue_add_commits_there() {
     let said = queueadd::add_with(
         &q,
         &[
-            "moved".to_string(),
             file.display().to_string(),
             "--lane".to_string(),
             "tools".to_string(),
@@ -120,7 +119,7 @@ fn the_queue_worktree_moves_and_queue_add_commits_there() {
         &Strings::at(Path::new("/no/such/words")),
     );
     assert_eq!(said.code, 0, "{}{}", said.out, said.err);
-    assert!(on_origin(&w).iter().any(|f| f.contains("moved")));
+    assert!(on_origin(&w).iter().any(|f| f.contains("moved-one")));
 }
 
 struct Running(Vec<&'static str>);

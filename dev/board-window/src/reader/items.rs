@@ -30,8 +30,6 @@ pub struct Step {
     pub id: String,
     pub title: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub content: Option<Vec<String>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub done: Option<String>,
 }
 
@@ -92,7 +90,6 @@ pub struct Item {
     pub size: Size,
     pub kind: Kind,
     pub lane: String,
-    pub content: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub queued: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -121,6 +118,8 @@ pub struct Item {
     pub priority_by: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub vip: Option<bool>,
+    #[serde(skip)]
+    pub legacy_content: Vec<String>,
 }
 
 impl Item {
@@ -146,6 +145,36 @@ impl Item {
             self.priority.get_or_insert(Priority::High);
         }
         self
+    }
+
+    pub fn text_paths(&self) -> Vec<String> {
+        if self.legacy_content.is_empty() {
+            vec![format!("items/{}.md", self.id)]
+        } else {
+            self.legacy_content.clone()
+        }
+    }
+
+    pub fn has_legacy_paths(&self) -> bool {
+        let canonical = format!("items/{}.md", self.id);
+        !self.legacy_content.is_empty()
+            && (self.legacy_content.len() != 1 || self.legacy_content[0] != canonical)
+    }
+
+    pub fn read_md(&self, mut read: impl FnMut(&str) -> Option<String>) -> String {
+        let paths = self.text_paths();
+        let texts: Vec<String> = paths.iter().filter_map(|p| read(p)).collect();
+        if texts.is_empty() && !self.legacy_content.is_empty() {
+            let canonical = format!("items/{}.md", self.id);
+            if !paths.iter().any(|p| p == &canonical) {
+                return read(&canonical).unwrap_or_default();
+            }
+        }
+        match texts.len() {
+            0 => String::new(),
+            1 => texts.into_iter().next().unwrap_or_default(),
+            _ => super::parts::join_parts(&texts),
+        }
     }
 
     pub(crate) fn queued_at(&self) -> Option<i64> {
@@ -191,7 +220,7 @@ pub(super) fn is_id(t: &str) -> bool {
         && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-'))
 }
 
-fn is_path(t: &str) -> bool {
+fn is_legacy_path(t: &str) -> bool {
     t.starts_with("items/")
         && Path::new(t).extension().is_some_and(|e| e == "md")
         && t.len() > 9
@@ -245,15 +274,6 @@ fn needs_fault(v: &[String]) -> Option<String> {
         .map(|x| format!("needs \"{x}\" is not an item id"))
 }
 
-fn paths(name: &str, v: &[String]) -> Option<String> {
-    if v.is_empty() {
-        return Some(format!("{name} is not a list of paths items/….md"));
-    }
-    v.iter()
-        .find(|x| !is_path(x))
-        .map(|x| format!("{name} \"{x}\" is not a path items/….md"))
-}
-
 fn why_fault(name: &str, w: Option<&Why>) -> Option<String> {
     let w = w?;
     at(&format!("{name}.at"), &w.at).or_else(|| line(&format!("{name}.why"), &w.why))
@@ -262,11 +282,6 @@ fn why_fault(name: &str, w: Option<&Why>) -> Option<String> {
 fn step_fault(s: &Step) -> Option<String> {
     ids("steps", std::slice::from_ref(&s.id))
         .or_else(|| line("a step's title", &s.title))
-        .or_else(|| {
-            s.content
-                .as_deref()
-                .and_then(|c| paths("a step's content", c))
-        })
         .or_else(|| {
             s.done
                 .as_deref()
@@ -293,7 +308,6 @@ fn id_fault(item: &Item, stem: &str) -> Option<String> {
 
 fn fault(item: &Item) -> Option<String> {
     line("title", &item.title)
-        .or_else(|| paths("content", &item.content))
         .or_else(|| item.queued.as_deref().and_then(|q| at("queued", q)))
         .or_else(|| item.retry.as_deref().and_then(|v| line("retry", v)))
         .or_else(|| lines("confirmed", &item.confirmed))
@@ -334,8 +348,27 @@ pub fn check(text: &str, rel: &str, folder: &str) -> Result<Item, Error> {
         why,
     };
     let mut json: serde_json::Value = serde_json::from_str(text).map_err(|e| at(e.to_string()))?;
+    let legacy_content: Vec<String> = json
+        .get("content")
+        .and_then(serde_json::Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(serde_json::Value::as_str)
+                .filter(|p| is_legacy_path(p))
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default();
     if let Some(o) = json.as_object_mut() {
         o.remove("pinned");
+        o.remove("content");
+        if let Some(steps) = o.get_mut("steps").and_then(serde_json::Value::as_array_mut) {
+            for step in steps {
+                if let Some(so) = step.as_object_mut() {
+                    so.remove("content");
+                }
+            }
+        }
     }
     if let Some((key, _)) = json
         .as_object()
@@ -343,7 +376,8 @@ pub fn check(text: &str, rel: &str, folder: &str) -> Result<Item, Error> {
     {
         return Err(at(format!("{key} is null, leave it out")));
     }
-    let item: Item = serde_json::from_value(json).map_err(|e| at(e.to_string()))?;
+    let mut item: Item = serde_json::from_value(json).map_err(|e| at(e.to_string()))?;
+    item.legacy_content = legacy_content;
     let file = rel.rsplit('/').next().unwrap_or(rel);
     let stem = file.strip_suffix(".json").unwrap_or(file);
     if let Some(why) = id_fault(&item, stem) {
@@ -400,13 +434,12 @@ fn read_folder(
         };
         match check(&text, &format!("{sub}/{name}"), lane) {
             Ok(item) => {
-                let md = item
-                    .content
-                    .first()
-                    .filter(|_| with_md)
-                    .and_then(|c| kept.read(&queue.join(c)));
-                out.rows
-                    .push((item, md.unwrap_or_default().trim().to_string(), path));
+                let md = if with_md {
+                    item.read_md(|rel| kept.read(&queue.join(rel)))
+                } else {
+                    String::new()
+                };
+                out.rows.push((item, md.trim().to_string(), path));
             }
             Err(why) => out.bad.push(why.to_string()),
         }

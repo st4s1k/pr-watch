@@ -33,19 +33,20 @@ fn a_part_built_is_one_line_and_a_wrong_call_says_why() {
 #[test]
 fn a_fold_started_in_yesterdays_archive_says_part_3_of_3() {
     let w = world("partbuilt-fold");
-    let parts = ["items/p1.md", "items/p2.md", "items/p3.md"];
     put(
         &w.q,
         "queued",
         "tools",
         "fold",
         "Fold title.",
-        json!({"size": "L", "content": parts}),
+        json!({"size": "L"}),
         false,
     );
-    for part in parts {
-        fs::write(w.q.pairs.root.join(part), "Words.\n").unwrap();
-    }
+    fs::write(
+        w.q.pairs.root.join("items/fold.md"),
+        "Built in 3 parts: (1) a; (2) b; (3) c.\n",
+    )
+    .unwrap();
     fs::create_dir_all(w.q.tools.join("state/archive")).unwrap();
     fs::write(
         w.q.tools.join("state/archive/queue-2026-11-05.log"),
@@ -87,7 +88,6 @@ fn a_fold_started_in_yesterdays_archive_says_part_3_of_3() {
 #[test]
 fn each_lane_says_its_own_fold_with_its_own_tag() {
     let w = world("partbuilt-lanes");
-    let parts = ["items/p1.md", "items/p2.md", "items/p3.md"];
     for (folder, id, title, count) in [
         ("app", "a", "App fold.", 2),
         ("tests", "t", "Tests fold.", 2),
@@ -95,15 +95,12 @@ fn each_lane_says_its_own_fold_with_its_own_tag() {
         ("refactor", "r2", "Second fold.", 3),
         ("bugs", "b2", "Bug fold.", 3),
     ] {
-        put(
-            &w.q,
-            "queued",
-            folder,
-            id,
-            title,
-            json!({"content": parts[..count]}),
-            false,
-        );
+        put(&w.q, "queued", folder, id, title, json!({}), false);
+        fs::write(
+            w.q.pairs.root.join(format!("items/{id}.md")),
+            format!("Built in {count} parts.\n"),
+        )
+        .unwrap();
     }
     let starts = [
         "start: App fold.",

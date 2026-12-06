@@ -661,21 +661,15 @@ fn a_pushed_item_waiting_for_its_release_gives_the_flight_to_the_next_item_the_l
 }
 
 fn the_fold(w: &Lanes) {
-    let parts = ["items/fold-1.md", "items/fold-2.md", "items/fold-3.md"];
     w.t.item(
         "app",
         "the-item",
-        json!({"title": "The item.", "size": "M", "kind": "bug", "content": parts}),
+        json!({"title": "The item.", "size": "M", "kind": "bug"}),
     );
     w.t.file(
-        "queue/items/fold-1.md",
-        "Why: one.\nWhat you'll see: the first words.\n",
+        "queue/items/the-item.md",
+        "Why: one.\nWhat you'll see: the first words.\n\nPart 2\n\nWhy: two.\nWhat you'll see: the second words.\nTest: the_red_one.\n\nPart 3\n\nWhy: three.\nWhat you'll see: the third words, which go on and on and on past the sixty character cut.\n",
     );
-    w.t.file(
-        "queue/items/fold-2.md",
-        "Why: two.\nWhat you'll see: the second words.\nTest: the_red_one.\n",
-    );
-    w.t.file("queue/items/fold-3.md", "Why: three.\nWhat you'll see: the third words, which go on and on and on past the sixty character cut.\n");
 }
 
 #[test]
@@ -1106,5 +1100,80 @@ fn the_card_text_starts_folded() {
     assert!(
         !b.folded.contains(&key),
         "a fold the user opened stays open"
+    );
+}
+
+#[test]
+fn single_file_fold_reads_part_built_after_part_2_marker() {
+    let mut w = Lanes::new(
+        "fold-part-built",
+        &format!("{LOOPS}  201   200     9:00 claude -p go\n"),
+    );
+    let title = "The folded bench: legs and top.";
+    w.t.item("app", "folded", json!({"title": title, "size": "L"}));
+    w.t.file(
+        "queue/items/folded.md",
+        "First body.\nBuilt in 2 parts: (1) the legs; (2) the top.\n\nPart 2\n\nSecond body.\n\nPart 1 built 2026-10-29: the legs.\n",
+    );
+    w.sessions.runner = vec![session("", "build", "201", 9, "")];
+    let building = item_of(&w.flights(&[&format!("10:20 start: {title}")]), "queue");
+    assert_eq!(building.item, "The folded bench, part 2 of 2");
+    let bp = building.parts.as_ref().expect("building parts");
+    assert_eq!((bp.part, bp.total, bp.list.len()), (2, Some(2), 2));
+    assert_eq!(bp.list[0].mark, PartMark::Done);
+    assert_eq!(bp.list[0].words, "the legs");
+    assert_eq!(bp.list[1].mark, PartMark::Hand);
+
+    let sha = commit_files(
+        &w.t,
+        "The folded bench, part 2: the top. More",
+        &[("a.txt", "x"), ("CHANGELOG.md", CHANGELOG)],
+    );
+    let s7 = &sha[..7];
+    w.table = ps_lines(LOOPS);
+    w.sessions.runner = vec![];
+    let log = [
+        format!("09:40 start: {title}"),
+        format!("10:10   build session: READY {s7} {title}"),
+        format!("10:11   {s7} fails test_docs"),
+    ];
+    let log: Vec<&str> = log.iter().map(String::as_str).collect();
+    let flights = w.flights(&log);
+    assert_eq!(
+        item_of(&flights, "queue").item,
+        "The folded bench, part 2 of 2: the top"
+    );
+    let sp = parts_of(&flights, "queue").expect("shipped parts");
+    assert_eq!((sp.part, sp.total, sp.list.len()), (2, Some(2), 2));
+    assert_eq!(sp.list[0].mark, PartMark::Done);
+    assert_eq!(sp.list[1].mark, PartMark::Hand);
+    let passed = [log[0], log[1], &format!("10:11   {s7} parses")];
+    assert_eq!(
+        item_of(&w.flights(&passed), "queue").item,
+        "The folded bench, 2 of 2 pass"
+    );
+
+    let mut drifted = Lanes::new(
+        "fold-drifted",
+        &format!("{LOOPS}  201   200     9:00 claude -p go\n"),
+    );
+    drifted.t.item(
+        "app",
+        "folded",
+        json!({"title": title, "size": "L", "content": ["items/old-folded.md"]}),
+    );
+    std::fs::remove_file(drifted.t.path().join("queue/items/folded.md")).unwrap();
+    drifted.t.file(
+        "queue/items/old-folded.md",
+        "First body.\nBuilt in 2 parts: (1) the legs; (2) the top.\n\nPart 2\n\nSecond body.\n\nPart 1 built 2026-10-29: the legs.\n",
+    );
+    drifted.sessions.runner = vec![session("", "build", "201", 9, "")];
+    let df = item_of(
+        &drifted.flights(&[&format!("10:20 start: {title}")]),
+        "queue",
+    );
+    assert_eq!(
+        df.parts.as_ref().map(|p| (p.part, p.total)),
+        Some((2, Some(2)))
     );
 }

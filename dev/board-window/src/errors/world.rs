@@ -165,11 +165,8 @@ impl WatchWorld for Real {
         fs::write(path, text).at(path)
     }
 
-    fn queue_add(&mut self, name: &str, item: &str) -> (i32, String) {
-        let told = queueadd::add_on(
-            &self.ship.q,
-            &[name.to_string(), item.to_string(), "--force".to_string()],
-        );
+    fn queue_add(&mut self, item: &str) -> (i32, String) {
+        let told = queueadd::add_on(&self.ship.q, &[item.to_string(), "--force".to_string()]);
         (
             told.code,
             format!("{}{}", told.out, told.err).trim().to_string(),

@@ -19,6 +19,10 @@ impl Pairs {
         Pairs { root: root.into() }
     }
 
+    pub fn md_rel(id: &str) -> String {
+        format!("items/{id}.md")
+    }
+
     pub fn rel_of(state: &str, lane: &str, id: &str) -> String {
         if state == "queued" {
             format!("{lane}/{id}.json")
@@ -34,9 +38,22 @@ impl Pairs {
     }
 
     pub fn to_json(item: &Item) -> String {
+        if !item.has_legacy_paths() {
+            return format!(
+                "{}\n",
+                serde_json::to_string_pretty(item).unwrap_or_default()
+            );
+        }
+        let mut val = serde_json::to_value(item).unwrap_or_default();
+        if let Some(obj) = val.as_object_mut() {
+            obj.insert(
+                "content".into(),
+                serde_json::to_value(&item.legacy_content).unwrap_or_default(),
+            );
+        }
         format!(
             "{}\n",
-            serde_json::to_string_pretty(item).unwrap_or_default()
+            serde_json::to_string_pretty(&val).unwrap_or_default()
         )
     }
 
@@ -91,13 +108,8 @@ impl Pairs {
     }
 
     pub fn files_of(rel: &str, item: &Item) -> Vec<String> {
-        let steps = item
-            .steps
-            .iter()
-            .flat_map(|s| s.content.iter().flatten().cloned());
         std::iter::once(rel.to_string())
-            .chain(item.content.iter().cloned())
-            .chain(steps)
+            .chain(item.text_paths())
             .collect()
     }
 
@@ -137,18 +149,17 @@ impl Pairs {
     }
 
     pub fn md(&self, item: &Item) -> String {
-        item.content
-            .first()
-            .and_then(|p| fs::read_to_string(self.root.join(p)).ok())
-            .unwrap_or_default()
+        item.read_md(|rel| fs::read_to_string(self.root.join(rel)).ok())
     }
 
     pub fn write_pair(&self, state: &str, item: &Item, md: &str) -> Result<String, Error> {
-        if let Some(bad) = Pairs::fault_of(state, item) {
+        let mut clean = item.clone();
+        clean.legacy_content.clear();
+        if let Some(bad) = Pairs::fault_of(state, &clean) {
             return Err(bad);
         }
-        Pairs::write_whole(&self.root.join(&item.content[0]), md)?;
-        self.write(state, item)
+        Pairs::write_whole(&self.root.join(Pairs::md_rel(&clean.id)), md)?;
+        self.write(state, &clean)
     }
 
     pub fn all(&self) -> All {
@@ -216,18 +227,27 @@ impl Pairs {
     }
 
     pub fn named_by(&self, rel: &str) -> Vec<String> {
+        let mut out = vec![];
+        if let Some(stem) = Path::new(rel)
+            .extension()
+            .is_some_and(|e| e == "json")
+            .then(|| Path::new(rel).file_stem().and_then(|s| s.to_str()))
+            .flatten()
+        {
+            out.push(Pairs::md_rel(stem));
+        }
         let json: Value = fs::read_to_string(self.root.join(rel))
             .ok()
             .and_then(|t| serde_json::from_str(&t).ok())
             .unwrap_or_default();
-        json["content"]
-            .as_array()
-            .map(|c| {
-                c.iter()
-                    .filter_map(|p| p.as_str().map(String::from))
-                    .collect()
-            })
-            .unwrap_or_default()
+        if let Some(arr) = json["content"].as_array() {
+            for p in arr.iter().filter_map(Value::as_str) {
+                if !out.iter().any(|existing| existing == p) {
+                    out.push(p.to_string());
+                }
+            }
+        }
+        out
     }
 
     fn jsons_in(dir: &Path) -> Vec<String> {

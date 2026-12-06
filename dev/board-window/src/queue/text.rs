@@ -291,7 +291,6 @@ pub fn from_text<S: BuildHasher>(
         ("size".into(), json!(size)),
         ("kind".into(), json!(kind)),
         ("lane".into(), json!(lane)),
-        ("content".into(), json!([format!("items/{id}.md")])),
     ]);
     let mut kept: Vec<&str> = vec![];
     for line in rest.split('\n') {

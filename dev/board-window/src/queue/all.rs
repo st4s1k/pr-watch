@@ -19,18 +19,17 @@ impl All {
     pub fn orphans(found: &[(String, Item)], mds: &[String]) -> Vec<String> {
         let mut out = vec![];
         let mut where_is: Vec<(&str, Vec<&str>)> = vec![];
-        let mut named: HashSet<&str> = HashSet::new();
+        let mut named: HashSet<String> = HashSet::new();
         for (rel, item) in found {
             match where_is.iter_mut().find(|(id, _)| *id == item.id) {
                 Some((_, rels)) => rels.push(rel),
                 None => where_is.push((&item.id, vec![rel])),
             }
-            let steps = item.steps.iter().flat_map(|s| s.content.iter().flatten());
-            for path in item.content.iter().chain(steps) {
-                named.insert(path);
-                if !mds.contains(path) {
-                    out.push(format!("{rel}: content \"{path}\" has no file"));
+            for path in item.text_paths() {
+                if !mds.contains(&path) {
+                    out.push(format!("{rel}: text \"{path}\" has no file"));
                 }
+                named.insert(path);
             }
         }
         out.extend(

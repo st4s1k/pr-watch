@@ -42,7 +42,7 @@ pub trait WatchWorld {
     fn read_failed(&mut self, why: Option<&str>);
     fn read(&mut self, path: &str) -> Result<String, Error>;
     fn write(&mut self, path: &str, text: &str) -> Result<(), Error>;
-    fn queue_add(&mut self, name: &str, item: &str) -> (i32, String);
+    fn queue_add(&mut self, item: &str) -> (i32, String);
     fn runner_errors(&mut self) -> Option<Vec<Value>>;
     fn print(&mut self, line: &str);
     fn fail(&mut self, line: &str);

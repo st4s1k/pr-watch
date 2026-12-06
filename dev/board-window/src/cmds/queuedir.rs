@@ -45,8 +45,8 @@ pub const USAGE: &str = "queuedir: the queue as a folder of item files (~/.pr-wa
   prw-dev run queuedir remove <lane> <name> <word>   parked: the item deleted (queued, later or parked); another
                                                       word cuts a queued one as drop does; <word> starts the commit's line
   prw-dev run queuedir replace <lane> <name> <file> [sha]  the item's whole text replaced by <file>'s (a part built; queued, later, parked or done)
-  prw-dev run queuedir replace-part <lane> <name> <part> <file>  one part's text replaced by <file>'s (queued, later, parked or done)
-  prw-dev run queuedir drop-part <lane> <name> <part> <why>  one part out of a fold, its file removed; the last part is refused
+  prw-dev run queuedir replace-part <lane> <name> <part> <file>  part <part>'s text replaced by <file>'s (queued, later, parked or done)
+  prw-dev run queuedir drop-part <lane> <name> <part> <why>  part <part> out of a fold; the last part is refused
                                                       (replace-part and drop-part are refused on an item being built)
   prw-dev run queuedir park <lane> <name> <why>      the item to parked/<lane>/ with its time and why
   prw-dev run queuedir retry <lane> <name> <why>      the item stays queued, high and with 'Retry alone: <why>'

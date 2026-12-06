@@ -301,10 +301,10 @@ pub(super) fn shipped(
         id,
         size,
         kind,
+        raw,
         md: parts,
         priority,
     } = item_file(kept, c, &item);
-    let first = parts.first().map_or("", String::as_str);
     let place = Where {
         repo: &repo,
         plans: &DevHome::of(c.with.tools).join("state/plans"),
@@ -325,7 +325,7 @@ pub(super) fn shipped(
     let mut row = if id.is_empty() {
         None
     } else {
-        partsrow::read(kept, &place, &id, first, &item, c.lines, since, c.now)
+        partsrow::read(kept, &place, &id, &raw, &item, c.lines, since, c.now)
     };
     if let (Some(row), Some(line), StageState::Done) = (row.as_mut(), pushed_line, own.push) {
         partsrow::last_pushed(row, line);
@@ -345,7 +345,7 @@ pub(super) fn shipped(
             parts: &parts,
         }
         .checked(&own, &c.lines[at..])
-        .unwrap_or_else(|| parts::in_flight(&dots_off(&item), first, Some(&title))),
+        .unwrap_or_else(|| parts::in_flight(&dots_off(&item), &raw, Some(&title))),
         commit: commit.clone(),
         pushed: own.pushed.clone(),
         size,

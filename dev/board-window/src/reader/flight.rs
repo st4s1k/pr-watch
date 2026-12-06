@@ -491,6 +491,7 @@ pub(super) struct ItemFile {
     pub id: String,
     pub size: Option<Size>,
     pub kind: Option<Kind>,
+    pub raw: String,
     pub md: Vec<String>,
     pub priority: Priority,
 }
@@ -503,16 +504,14 @@ pub(super) fn item_file(kept: &mut Kept, c: &Ctx, title: &str) -> ItemFile {
             .into_iter()
             .find(|(i, _, _)| parts::same_item(title, &i.title));
         if let Some((i, _, _)) = found {
-            let md = i
-                .content
-                .iter()
-                .map(|p| kept.read(&queue.join(p)).unwrap_or_default())
-                .collect();
+            let raw = i.read_md(|rel| kept.read(&queue.join(rel)));
+            let md = parts::split_parts(&raw);
             let priority = priorityneeds::level_of(c.lifted, &i.id, i.priority());
             return ItemFile {
                 id: i.id,
                 size: Some(i.size),
                 kind: Some(i.kind),
+                raw,
                 md,
                 priority,
             };
@@ -551,10 +550,10 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Flight {
         id,
         size,
         kind,
+        raw,
         md: parts,
         priority,
     } = item_file(kept, c, &item);
-    let first = parts.first().map_or("", String::as_str);
     let sized = (
         size.map_or("", Size::word),
         kind.as_ref().map_or("", Kind::word),
@@ -601,7 +600,7 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Flight {
     let row = if id.is_empty() {
         None
     } else {
-        partsrow::read(kept, &at, &id, first, &item, c.lines, &hm(began), c.now)
+        partsrow::read(kept, &at, &id, &raw, &item, c.lines, &hm(began), c.now)
     };
     let mut all: Vec<Stage> = plan
         .map(|p| stages::plan_stage(p, plan_expected, &now))
@@ -616,7 +615,7 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Flight {
             parts: &parts,
         }
         .building(c.lines)
-        .unwrap_or_else(|| parts::running(&item, first)),
+        .unwrap_or_else(|| parts::running(&item, &raw)),
         commit: String::new(),
         pushed: None,
         size,

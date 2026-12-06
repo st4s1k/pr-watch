@@ -358,31 +358,31 @@ fn the_real_world_reads_head_seen_and_changed_on_a_real_git() {
 #[test]
 fn a_job_s_item_is_queued_with_force_in_its_lane_and_the_add_s_first_line_comes_back() {
     let w = ready("systemsday-add");
-    let (name, _, text) = fix_item("windows", HEAD, LOG, "2026-10-30 04:12");
-    let (ok, said) = add_job(&w.q, &name, &text, "bugs", true);
+    let (_, _, text) = fix_item("windows", HEAD, LOG, "2026-10-30 04:12");
+    let (ok, said) = add_job(&w.q, &text, "bugs", true);
     assert!(ok && said.starts_with("bugs place 1 of 1"), "{said}");
     assert_eq!(
-        fs::read_to_string(w.q.tools.join("sessions/systems-windows-a1b2c3d.item")).unwrap(),
+        fs::read_to_string(w.q.tools.join("sessions/windows-fails-on-a1b2c3d.item")).unwrap(),
         text
     );
-    assert_eq!(files(&w.q, "bugs"), ["systems-windows-a1b2c3d.json"]);
+    assert_eq!(files(&w.q, "bugs"), ["windows-fails-on-a1b2c3d.json"]);
 
     let lint = Measure {
         kind: Kind::Lint,
         what: "clippy::too_many_lines".to_string(),
         number: 14,
     };
-    let (name, _, text) = find_item(&lint, "2026-11-08 04:12").unwrap();
-    let (ok, said) = add_job(&w.q, &name, &text, "refactor", false);
+    let (_, _, text) = find_item(&lint, "2026-11-08 04:12").unwrap();
+    let (ok, said) = add_job(&w.q, &text, "refactor", false);
     assert!(ok && said.starts_with("refactor place 1 of 1"), "{said}");
     assert_eq!(
         files(&w.q, "refactor"),
-        ["refactor-find-lint-clippy-too-many-lines.json"]
+        ["clear-the-clippy-pedantic-lint-clippy-to.json"]
     );
-    let (ok, said) = add_job(&w.q, &name, &text, "refactor", false);
+    let (ok, said) = add_job(&w.q, &text, "refactor", false);
     assert!(!ok && said.starts_with("not queued:"), "{said}");
     let moved = Measure { number: 15, ..lint };
-    let (name, _, text) = find_item(&moved, "2026-11-09 04:12").unwrap();
-    let (ok, said) = add_job(&w.q, &name, &text, "refactor", false);
+    let (_, _, text) = find_item(&moved, "2026-11-09 04:12").unwrap();
+    let (ok, said) = add_job(&w.q, &text, "refactor", false);
     assert!(!ok && said.contains("already queued"), "{said}");
 }

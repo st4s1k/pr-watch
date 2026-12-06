@@ -443,7 +443,7 @@ fn the_prompts_name_their_lists_and_never_ask() {
         "later/refactor/",
         "/t/board-window/target/release/prw-dev run groom move <queue|bugs|refactor> \"<title start>\" done \"<sha>",
         "folded into",
-        "/t/board-window/target/release/prw-dev run queue-add <name> <file> [--lane bugs for a Bugs item, --lane refactor for a Refactor item] --force",
+        "/t/board-window/target/release/prw-dev run queue-add <file> [--lane bugs for a Bugs item, --lane refactor for a Refactor item] --force",
     ] {
         assert!(q.contains(words), "{words}");
     }
@@ -451,7 +451,7 @@ fn the_prompts_name_their_lists_and_never_ask() {
     for words in [
         "the item files in /t/queue/tools/",
         "/t/board-window/target/release/prw-dev run groom move tools \"<title start>\" done \"<sha>",
-        "/t/board-window/target/release/prw-dev run queue-add <name> <file> --lane tools --force, then for each part still queued /t/board-window/target/release/prw-dev run groom drop tools ",
+        "/t/board-window/target/release/prw-dev run queue-add <file> --lane tools --force, then for each part still queued /t/board-window/target/release/prw-dev run groom drop tools ",
     ] {
         assert!(tools.contains(words), "{words}");
     }

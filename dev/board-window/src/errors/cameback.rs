@@ -89,7 +89,7 @@ impl CameBack {
         if let Err(why) = w.write(item, &text) {
             return w.fail(&format!("errorwatch --back: {why}"));
         }
-        let (code, told) = w.queue_add(&format!("error-{i}"), item);
+        let (code, told) = w.queue_add(item);
         if code != 0 {
             return w.fail(&format!("errorwatch --back: not queued: {told}"));
         }

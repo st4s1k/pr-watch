@@ -25,7 +25,7 @@ impl JobWorld for Bugs<'_> {
     }
 
     fn add(&mut self, item: &Item, lane: &str) -> (bool, String) {
-        queueadd::add_job(&self.0.q, &item.name, &item.text, lane, false)
+        queueadd::add_job(&self.0.q, &item.text, lane, false)
     }
 }
 

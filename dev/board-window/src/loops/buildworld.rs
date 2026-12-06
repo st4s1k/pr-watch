@@ -456,7 +456,9 @@ impl BuildQueue for Real {
         let read = q
             .find(&folder, item, "queued", false)
             .and_then(|name| q.pairs.read(&Pairs::rel_of("queued", &folder, &name)).ok());
-        read.map_or(0, |item| item.content.len())
+        read.and_then(|item| crate::reader::parts::total_of_item(&q.pairs.md(&item)))
+            .and_then(|t| usize::try_from(t).ok())
+            .unwrap_or(0)
     }
 
     fn claim(&self, item: &str) -> bool {

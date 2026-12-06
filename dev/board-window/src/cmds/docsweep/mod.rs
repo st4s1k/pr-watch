@@ -170,7 +170,6 @@ fn put(q: &Queue, text: &str, lane: &str) -> Result<(), Error> {
     let told = queueadd::add_on(
         q,
         &[
-            name,
             path.display().to_string(),
             "--force".to_string(),
             "--lane".to_string(),

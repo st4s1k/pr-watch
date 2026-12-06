@@ -162,7 +162,7 @@ fn digest(e: &Entry, w: &World, now: i64) -> String {
         e.item.title,
         e.item.size.word(),
         e.item.kind.word(),
-        e.item.content.first().map_or("", String::as_str)
+        e.item.text_paths().join(", ")
     );
     line.split_whitespace().collect::<Vec<_>>().join(" ")
 }
@@ -210,7 +210,7 @@ pub fn prompt(
                 e.state,
                 e.place.word(),
                 e.item.title,
-                e.item.content.first().map_or("", String::as_str)
+                e.item.text_paths().join(", ")
             );
         } else {
             let _ = writeln!(text, "{}", digest(e, world, now));
@@ -244,7 +244,7 @@ pub fn prompt(
          You move items yourself, with {groom} (<list> is queue, bugs, refactor or tools). \
          {free} \
          (c) A lane under 3 items: fill it to 5 from later, bugs first, then the runner's order. \
-         (d) {fold} {parts} A merged item with a new title: queue-add it ({tools_dir}/{PROGRAM} run queue-add <name> <file> --lane <bugs|refactor|tools>, none for queue, --force). \
+         (d) {fold} {parts} A merged item with a new title: queue-add it ({tools_dir}/{PROGRAM} run queue-add <file> --lane <bugs|refactor|tools>, none for queue, --force). \
          One that keeps a part's title: write it into that part with {groom} words, as in (e). Then {groom} drop <list> each other part \"folded into <the merged title>\". The merged item keeps every part's facts, its Confirmed, Spec and Placed lines, and the oldest Queued line. \
          (e) A path the code check flags as deleted: {groom} words <list> \"<title start>\" <file>; the file holds the item's words as its file has them, with no bold title line (title, tag, needs and Confirmed stay); \
          the path becomes the file that does that job now, or goes; the meaning stays. \

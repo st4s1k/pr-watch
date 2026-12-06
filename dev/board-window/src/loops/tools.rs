@@ -101,13 +101,8 @@ impl Tree<'_> {
         }
         let home = DevHome::of(t);
         let home = home.display();
-        let pair = if std::path::Path::new(name)
-            .extension()
-            .is_some_and(|e| e == "json")
-        {
-            format!(
-                "; a pair: its words are in the file its content names, under {home}/queue/items/"
-            )
+        let pair = if let Some(id) = name.strip_suffix(".json") {
+            format!("; a pair: its words are in {home}/queue/items/{id}.md")
         } else {
             String::new()
         };

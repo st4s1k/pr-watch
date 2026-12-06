@@ -29,7 +29,7 @@ use crate::reader::handorder::HandOrder;
 use crate::reader::items::{dots_off, is_version, lanes, same_title, Done, Item, Priority, Why};
 use crate::reader::lanes::{split, stamp_at, start_item};
 use crate::reader::order::Order;
-use crate::reader::parts::{lines_of, need_of, total_of_item};
+use crate::reader::parts::{join_parts, lines_of, list_line, need_of, split_parts, total_of_item};
 use crate::reader::Kept;
 use crate::Error;
 use std::collections::{HashMap, HashSet};
@@ -175,27 +175,18 @@ impl Queue {
             })
     }
 
-    fn part_of(old: &Item, part: &str) -> Result<String, Error> {
-        let name = |p: &str| p.rsplit('/').next().unwrap_or(p).to_string();
-        old.content
-            .iter()
-            .find(|p| *p == part || name(p) == part)
-            .cloned()
-            .ok_or_else(|| {
-                Error::Refused(format!(
-                    "{}: no part '{part}' (its parts: {})",
-                    old.id,
-                    old.content
-                        .iter()
-                        .map(|p| name(p))
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                ))
-            })
+    fn part_index(id: &str, part: &str, total: usize) -> Result<usize, Error> {
+        let n = (!part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()))
+            .then(|| part.parse::<usize>().ok())
+            .flatten()
+            .filter(|&n| n >= 1 && n <= total);
+        n.map(|n| n - 1).ok_or_else(|| {
+            Error::Refused(format!("{id}: no part '{part}' (its parts: 1..={total})"))
+        })
     }
 
-    pub fn add(&self, lane: &str, name: &str, text: &str) -> Result<String, Error> {
-        let id = self.fresh_id(name);
+    pub fn add(&self, lane: &str, text: &str) -> Result<String, Error> {
+        let id = self.fresh_id(&slug(&title_of_text(text)));
         let got = from_text(&id, lane, text, &self.titles_of(lane))?;
         if let Some(fault) = self.part_fault_of(&got.item.needs) {
             return Err(Error::Refused(format!("{id}: {fault}")));
@@ -258,7 +249,15 @@ impl Queue {
     pub(crate) fn fresh_id(&self, name: &str) -> String {
         let mut id = name.to_string();
         let mut n = 2;
-        while self.pairs.root.join(format!("items/{id}.md")).exists() {
+        let taken = |id: &str| {
+            self.pairs.root.join(Pairs::md_rel(id)).exists()
+                || lanes().any(|(l, _)| {
+                    Pairs::FOLDERS
+                        .iter()
+                        .any(|d| self.pairs.root.join(format!("{d}{l}/{id}.json")).exists())
+                })
+        };
+        while taken(&id) {
             id = format!("{name}-{n}");
             n += 1;
         }
@@ -270,7 +269,7 @@ impl Queue {
             lanes()
                 .flat_map(|(lane, _)| Pairs::FOLDERS.map(|d| format!("{d}{lane}")))
                 .find_map(|dir| self.pairs.in_dir(&dir).into_iter().find(|i| i.id == id))
-                .map(|own| total_of_item(own.content.len(), &self.pairs.md(&own)))
+                .map(|own| total_of_item(&self.pairs.md(&own)))
         };
         needs.iter().find_map(|need| {
             let (id, part) = need_of(need);
@@ -311,7 +310,6 @@ impl Queue {
             priority_by: old.priority_by,
             vip: old.vip,
             steps: old.steps,
-            content: old.content,
             ..got.item
         };
         self.pairs.write_pair(state, &item, &got.md).map(|_| ())
@@ -326,30 +324,54 @@ impl Queue {
         state: &str,
     ) -> Result<(), Error> {
         let old = self.pairs.read(&self.pair_at(state, lane, name)?)?;
-        Pairs::write_whole(&self.pairs.root.join(Queue::part_of(&old, part)?), text)
+        let mut parts = split_parts(&self.pairs.md(&old));
+        if parts.is_empty() {
+            parts.push(String::new());
+        }
+        let at = Queue::part_index(&old.id, part, parts.len())?;
+        parts[at] = text.to_string();
+        Pairs::write_whole(
+            &self.pairs.root.join(Pairs::md_rel(&old.id)),
+            &join_parts(&parts),
+        )
     }
 
     pub fn drop_part(&self, lane: &str, name: &str, part: &str, state: &str) -> Result<(), Error> {
         let old = self.pairs.read(&self.pair_at(state, lane, name)?)?;
-        let gone = Queue::part_of(&old, part)?;
-        if old.content.len() < 2 {
+        let md = self.pairs.md(&old);
+        let mut parts = split_parts(&md);
+        let old_len = parts.len();
+        let at = Queue::part_index(&old.id, part, old_len.max(1))?;
+        if old_len < 2 {
             return Err(Error::Refused(format!(
                 "{}: '{part}' is its last part; remove the item instead",
                 old.id
             )));
         }
-        let left = Item {
-            content: old
-                .content
-                .iter()
-                .filter(|p| **p != gone)
-                .cloned()
-                .collect(),
-            ..old
-        };
-        self.pairs.write(state, &left)?;
-        let _ = fs::remove_file(self.pairs.root.join(gone));
-        Ok(())
+        parts.remove(at);
+        for p in &mut parts {
+            *p = Queue::no_parts_line(p);
+        }
+        if !list_line(&md).is_empty() && parts.len() >= 2 {
+            let own: Vec<String> = lines_of(&md).into_iter().map(|l| l.words).collect();
+            let line = if own.len() == old_len && own.iter().any(|t| !t.is_empty()) {
+                let list: Vec<String> = own
+                    .into_iter()
+                    .enumerate()
+                    .filter(|(i, _)| *i != at)
+                    .enumerate()
+                    .map(|(n, (_, t))| format!("({}) {t}", n + 1))
+                    .collect();
+                format!("Built in {} parts: {}.\n", parts.len(), list.join("; "))
+            } else {
+                format!("Built in {} parts.\n", parts.len())
+            };
+            parts[0].push_str(&line);
+        }
+        Pairs::write_whole(
+            &self.pairs.root.join(Pairs::md_rel(&old.id)),
+            &join_parts(&parts),
+        )
     }
 
     pub fn fold(&self, lane: &str, size: &str, title: &str, ids: &[&str]) -> Result<String, Error> {
@@ -370,20 +392,7 @@ impl Queue {
                 building.id
             )));
         }
-        let base = slug(title);
-        let mut id = self.fresh_id(&base);
-        let mut n = 2;
-        let taken = |id: &str| {
-            lanes().any(|(l, _)| {
-                Pairs::FOLDERS
-                    .iter()
-                    .any(|d| self.pairs.root.join(format!("{d}{l}/{id}.json")).exists())
-            })
-        };
-        while taken(&id) {
-            id = format!("{base}-{n}");
-            n += 1;
-        }
+        let id = self.fresh_id(&slug(title));
         let joined = |key: fn(&Item) -> Vec<String>| parts.iter().flat_map(key).collect::<Vec<_>>();
         let mut needs: Vec<String> = vec![];
         for need in joined(|p| p.needs.clone())
@@ -406,7 +415,6 @@ impl Queue {
             size,
             kind: parts[0].kind.clone(),
             lane: lane.to_string(),
-            content: joined(|p| p.content.clone()),
             queued: parts.iter().filter_map(|p| p.queued.clone()).min(),
             retry: None,
             confirmed: joined(|p| p.confirmed.clone()),
@@ -421,11 +429,12 @@ impl Queue {
             priority: top.as_ref().and_then(|p| p.priority),
             priority_by: top.and_then(|p| p.priority_by),
             vip: None,
+            legacy_content: vec![],
         };
-        self.pairs.write("queued", &made)?;
-        self.say_parts(&parts)?;
+        let merged = self.merged_md(&parts);
+        self.pairs.write_pair("queued", &made, &merged)?;
         for part in ids {
-            let _ = fs::remove_file(self.pairs.root.join(Pairs::rel_of("queued", lane, part)));
+            self.pairs.delete(&Pairs::rel_of("queued", lane, part));
         }
         self.retarget(ids, Some(&id), &format!("folded into {title}"));
         self.say(&format!(
@@ -436,17 +445,23 @@ impl Queue {
         Ok(id)
     }
 
-    fn say_parts(&self, parts: &[Item]) -> Result<(), Error> {
+    fn merged_md(&self, parts: &[Item]) -> String {
         let mut titles: Vec<String> = vec![];
+        let mut segments: Vec<String> = vec![];
         for p in parts {
-            let own: Vec<String> = lines_of(&self.pairs.md(p))
-                .into_iter()
-                .map(|l| l.words)
-                .collect();
-            if p.content.len() > 1 && own.len() == p.content.len() {
+            let md = self.pairs.md(p);
+            let mut segs = split_parts(&md);
+            if segs.is_empty() {
+                segs.push(String::new());
+            }
+            let own: Vec<String> = lines_of(&md).into_iter().map(|l| l.words).collect();
+            if segs.len() > 1 && own.len() == segs.len() {
                 titles.extend(own);
             } else {
-                titles.extend(p.content.iter().map(|_| dots_off(&p.title)));
+                titles.extend((0..segs.len()).map(|_| dots_off(&p.title)));
+            }
+            for s in segs {
+                segments.push(Queue::no_parts_line(&s));
             }
         }
         let list: Vec<String> = titles
@@ -455,14 +470,10 @@ impl Queue {
             .map(|(i, t)| format!("({}) {t}", i + 1))
             .collect();
         let line = format!("Built in {} parts: {}.\n", titles.len(), list.join("; "));
-        for (at, p) in parts.iter().enumerate() {
-            let old = self.pairs.md(p);
-            let text = Queue::no_parts_line(&old) + if at == 0 { &line } else { "" };
-            if text != old {
-                Pairs::write_whole(&self.pairs.root.join(&p.content[0]), &text)?;
-            }
+        if let Some(first) = segments.first_mut() {
+            first.push_str(&line);
         }
-        Ok(())
+        join_parts(&segments)
     }
 
     pub(crate) fn items_in(&self, state: &str, lane: &str) -> Vec<Found> {

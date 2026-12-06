@@ -9,7 +9,7 @@ fn at(text: &str) -> Timestamp {
 
 fn item(id: &str, size: &str) -> Item {
     serde_json::from_value(json!({
-        "id": id, "title": id, "size": size, "kind": "behaviour", "lane": "tools", "content": [],
+        "id": id, "title": id, "size": size, "kind": "behaviour", "lane": "tools",
     }))
     .unwrap()
 }

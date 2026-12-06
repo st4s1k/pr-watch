@@ -27,6 +27,7 @@ pub mod partbuilt;
 pub mod queueadd;
 pub mod queuedir;
 pub mod queuepropose;
+pub mod queuerename;
 pub mod refactorfind;
 pub mod replycheck;
 pub mod say;
@@ -158,6 +159,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("health-loop", "", "the health loop: state/health.json every 30 s, the lock on origin renewed, the logs' daily step. start starts it."),
     ("origin-lock", "take", "the lock on origin taken or renewed before a build: nothing printed when this Mac holds it, else why no build starts."),
     ("queue-add", queueadd::ARGS, queueadd::HELP),
+    ("queue-rename-content", queuerename::ARGS, queuerename::HELP),
     ("dig-add", "<topic> \"<brief>\"", "a waiting topic's dig queued in the queue's digs/ folder; the watchdog runs it as the Dig job"),
     ("dig", "[start]", "one queued dig, open topics first, in its own session on the Dig job's model, effort and source: the watchdog's call in tmux pr-watch-dig; start: the devboard's Run now, at once, none while one runs"),
     ("queue-propose", queuepropose::ARGS, queuepropose::HELP),
@@ -328,6 +330,7 @@ pub fn main(args: &[String]) -> i32 {
         "egui-version" => return EguiVersion::main(&tools, &args[1..]),
         "queuedir" => return queuedir::main(&tools, &args[1..]),
         "queue-add" => return queueadd::main(&tools, &args[1..]),
+        "queue-rename-content" => return queuerename::main(&tools, &args[1..]),
         "dig-add" => return digadd::DigAdd::main(&tools, &args[1..]),
         "dig" => return digs::main(&tools, &args[1..]),
         "unpark" => return Unpark::main(&tools, &args[1..]),

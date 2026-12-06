@@ -94,17 +94,7 @@ pub fn titles_of(text: &str) -> Vec<String> {
 }
 
 fn read_all(queue: &Path, item: &Item) -> String {
-    let steps = item
-        .steps
-        .iter()
-        .filter_map(|s| s.content.as_ref())
-        .flatten();
-    item.content
-        .iter()
-        .chain(steps)
-        .map(|c| fs::read_to_string(queue.join(c)).unwrap_or_default())
-        .collect::<Vec<_>>()
-        .join("\n")
+    item.read_md(|rel| fs::read_to_string(queue.join(rel)).ok())
 }
 
 fn stray(queue: &Path, sub: &str, notes: &mut Vec<String>) {
@@ -143,14 +133,7 @@ pub fn load(tools: &Path) -> World {
                     Fate::Live
                 };
                 fates.insert(item.id.clone(), (item.title.clone(), fate));
-                listed.extend(
-                    item.content.iter().cloned().chain(
-                        item.steps
-                            .iter()
-                            .filter_map(|s| s.content.clone())
-                            .flatten(),
-                    ),
-                );
+                listed.extend(item.text_paths());
                 let text = read_all(&queue, &item);
                 live.push(Entry {
                     folder,
@@ -164,14 +147,7 @@ pub fn load(tools: &Path) -> World {
         let got = items::fields_in(&mut kept, &queue, &format!("done/{folder}"));
         notes.extend(got.bad.iter().map(|b| format!("not read: {b}")));
         for (item, _, _) in got.rows {
-            listed.extend(
-                item.content.iter().cloned().chain(
-                    item.steps
-                        .iter()
-                        .filter_map(|s| s.content.clone())
-                        .flatten(),
-                ),
-            );
+            listed.extend(item.text_paths());
             let fate = if item.cut.is_some() {
                 Fate::Cut
             } else {

@@ -41,9 +41,9 @@ fn fate<'a>(w: &'a World, id: &str) -> Option<&'a Fate> {
 }
 
 fn needs(w: &World, e: &Entry, queue: &Path, out: &mut Vec<Flag>) {
-    for c in &e.item.content {
-        if !queue.join(c).exists() {
-            out.push(flag(e, format!("its file {c} is missing")));
+    for md in e.item.text_paths() {
+        if !queue.join(&md).exists() {
+            out.push(flag(e, format!("its file {md} is missing")));
         }
     }
     for n in &e.item.needs {

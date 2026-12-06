@@ -56,15 +56,8 @@ fn queued(tools: &Path) -> (Vec<Queued>, Vec<String>) {
         bad.extend(listed.bad);
         for (item, _, path) in listed.rows {
             let mut text = fs::read_to_string(&path).unwrap_or_default();
-            let steps = item
-                .steps
-                .iter()
-                .filter_map(|s| s.content.as_ref())
-                .flatten();
-            for c in item.content.iter().chain(steps) {
-                text.push('\n');
-                text.push_str(&fs::read_to_string(queue.join(c)).unwrap_or_default());
-            }
+            text.push('\n');
+            text.push_str(&item.read_md(|rel| fs::read_to_string(queue.join(rel)).ok()));
             out.push(Queued {
                 lane,
                 later,

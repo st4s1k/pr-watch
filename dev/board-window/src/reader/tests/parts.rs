@@ -342,3 +342,23 @@ fn a_total_in_backticks_is_not_the_total() {
         "Built in 4 parts: (1) legs; (2) top; (3) drawer; (4) doors."
     );
 }
+
+#[test]
+fn split_and_join_parts_use_standalone_part_markers() {
+    let parts = vec![
+        "Part 1\nBody one.\n```\nPart 2\n```\n".to_string(),
+        "Body two.\n".to_string(),
+        "Body three.\n".to_string(),
+    ];
+    let joined = join_parts(&parts);
+    assert_eq!(
+        joined,
+        "Part 1\nBody one.\n```\nPart 2\n```\n\nPart 2\n\nBody two.\n\nPart 3\n\nBody three.\n"
+    );
+    assert_eq!(split_parts(&joined), parts);
+    assert_eq!(
+        total_of_item("Built in 3 parts: (1) a; (2) b; (3) c.\n"),
+        Some(3)
+    );
+    assert_eq!(total_of_item("Plain words.\n"), None);
+}

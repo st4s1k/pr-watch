@@ -79,7 +79,7 @@ impl BuildCall<'_> {
             Ok(())
         } else {
             Err(Error::KeptOff(
-                "rm runs only as rm -r, -f or -rf on paths inside a target/ folder of your folders. Elsewhere use git rm. A new file is git added first. A temporary file goes in your session's scratchpad",
+                "rm runs only as rm -r, -f or -rf on paths inside a target/ folder of your folders. Elsewhere use git rm. A new file is git added first. A temporary file goes in your session's scratchpad".into(),
             ))
         }
     }
@@ -98,7 +98,7 @@ impl BuildCall<'_> {
             Ok(())
         } else {
             Err(Error::KeptOff(
-                "rm runs only on a file git tracks inside your checkout, with no flag or glob; git restore brings it back",
+                "rm runs only on a file git tracks inside your checkout, with no flag or glob; git restore brings it back".into(),
             ))
         }
     }

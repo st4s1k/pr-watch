@@ -70,7 +70,7 @@ impl BashCall<'_> {
             )));
         }
         if let Some(line) = KeptOff::line(name) {
-            return Err(Error::KeptOff(line));
+            return Err(Error::KeptOff(line.into()));
         }
         if scripts.runs(&self.words) {
             return Ok(Pass::Plain);
@@ -97,7 +97,7 @@ impl BashCall<'_> {
                         || arg == "--in-place"
                         || arg.starts_with("--in-place=")
                 }) {
-                    return Err(Error::KeptOff(KeptOff::SED_IN_PLACE));
+                    return Err(Error::KeptOff(KeptOff::SED_IN_PLACE.into()));
                 }
                 let files = ReadCall::sed_files(args).ok_or_else(|| reads::SED_ONLY.to_string())?;
                 reading("sed", files).check().map(|()| Pass::Plain)

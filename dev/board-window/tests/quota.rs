@@ -465,7 +465,7 @@ fn signin_estimate_uses_bracketed_quota_pct_and_falls_back_to_tokens() {
             at("2026-12-05 10:20").as_second(),
         )],
     );
-    assert_eq!(overlapping, None);
+    assert_eq!(overlapping, Some(2.0));
 
     let unbracketed = [Built {
         source: agy_gemini,
@@ -1115,7 +1115,8 @@ fn overlapping_non_build_or_failed_session_prevents_build_quota_pct() {
         at("2026-12-05 12:00"),
     );
     assert_eq!(all_plan.len(), 1);
-    assert_eq!(all_plan[0].quota_pct, None);
+    let plan_pct = all_plan[0].quota_pct.expect("split with overlapping plan");
+    assert!(plan_pct > 0.0 && plan_pct < 4.0, "plan_pct={plan_pct}");
 
     let (t_fail, claude_fail) = setup("quota-overlap-failed");
     t_fail.file("sessions/20261205-100300-build.txt", "");
@@ -1144,7 +1145,10 @@ fn overlapping_non_build_or_failed_session_prevents_build_quota_pct() {
         at("2026-12-05 12:00"),
     );
     assert_eq!(all_fail.len(), 1);
-    assert_eq!(all_fail[0].quota_pct, None);
+    let fail_pct = all_fail[0]
+        .quota_pct
+        .expect("split with overlapping failed");
+    assert!(fail_pct > 0.0 && fail_pct < 4.0, "fail_pct={fail_pct}");
 
     let (t_other, claude_other) = setup("quota-overlap-other-pool");
     t_other.file("sessions/20261205-100200-plan.txt", "PLAN ready\n");
@@ -1265,7 +1269,7 @@ fn backfill_quota_skips_pre_cutoff_files_and_unchanged_history() {
                 family: "Gemini".into(),
                 span: Span::Week,
                 left: Some(80),
-                refill: "2026-12-10T07:00:00Z".into(),
+                refill: "2026-12-09T07:00:00Z".into(),
             }],
         },
         QuotaReading {
@@ -1395,4 +1399,221 @@ fn backfill_quota_skips_pre_cutoff_files_and_unchanged_history() {
     let final_rec = itemcosts::read(&mut Kept::default(), t.path());
     assert_eq!(final_rec["unbracketed"].real_quota_pct, None);
     assert_eq!(final_rec["later"].real_quota_pct, Some(4.0));
+}
+
+#[test]
+fn overlapping_builds_on_one_pool_each_get_real_quota_pct() {
+    let t = Tools::new("quota-overlap-split");
+    let state = t.path().join("state");
+    fs::create_dir_all(&state).unwrap();
+    t.item("bugs", "first", json!({"kind": "bug", "size": "S"}));
+    t.item("bugs", "second", json!({"kind": "bug", "size": "S"}));
+
+    let gemini = Step::Agy(Pool::Gemini, Way::Subscription);
+    let write_session = |name: &str, title: &str, sid: &str, tokens: u64, done: &str| {
+        t.file(
+            &format!("sessions/{name}"),
+            &format!("READY abc1234 {title}\n"),
+        );
+        t.file(&format!("sessions/{name}.sid"), &format!("{sid}\n"));
+        t.file(&format!("sessions/{name}.how"), "build\nbugs\n");
+        t.file(&format!("sessions/{name}.tokens"), &format!("{tokens}\n"));
+        t.file(
+            &format!("sessions/{name}.source"),
+            r#"{"source":"antigravity-gemini-subscription","step":"antigravity-gemini-subscription","model":"gemini-4-neon","effort":"low","out_till":0}"#,
+        );
+        fs::File::options()
+            .write(true)
+            .open(t.path().join("sessions").join(name))
+            .unwrap()
+            .set_modified(at(done).into())
+            .unwrap();
+    };
+
+    write_session(
+        "20261206-100000-build.txt",
+        "Title of first",
+        "conv-first",
+        100_000,
+        "2026-12-06 10:10",
+    );
+    write_session(
+        "20261206-100200-build.txt",
+        "Title of second",
+        "conv-second",
+        300_000,
+        "2026-12-06 10:12",
+    );
+
+    let reads = vec![
+        QuotaReading {
+            at: at("2026-12-06 09:10").as_second(),
+            limits: vec![Limit {
+                family: "Gemini".into(),
+                span: Span::Week,
+                left: Some(80),
+                refill: "2026-12-10T07:00:00Z".into(),
+            }],
+        },
+        QuotaReading {
+            at: at("2026-12-06 10:15").as_second(),
+            limits: vec![Limit {
+                family: "Gemini".into(),
+                span: Span::Week,
+                left: Some(72),
+                refill: "2026-12-10T07:00:00Z".into(),
+            }],
+        },
+    ];
+    fs::write(
+        state.join(quota::HISTORY_FILE),
+        serde_json::to_string(&reads).unwrap(),
+    )
+    .unwrap();
+
+    let first_answer = t.path().join("sessions/20261206-100000-build.txt");
+    let second_answer = t.path().join("sessions/20261206-100200-build.txt");
+    itemcosts::started_now(
+        t.path(),
+        "bugs",
+        "Title of first",
+        first_answer.to_str().unwrap(),
+        gemini,
+        |_| ("gemini-4-neon".into(), "low".into()),
+    );
+    itemcosts::started_now(
+        t.path(),
+        "bugs",
+        "Title of second",
+        second_answer.to_str().unwrap(),
+        gemini,
+        |_| ("gemini-4-neon".into(), "low".into()),
+    );
+    itemcosts::shipped_now(t.path(), "first");
+    itemcosts::shipped_now(t.path(), "second");
+
+    let rec = itemcosts::read(&mut Kept::default(), t.path());
+    let p1 = rec["first"].real_quota_pct.expect("first real_quota_pct");
+    let p2 = rec["second"].real_quota_pct.expect("second real_quota_pct");
+    assert!((p1 - 2.0).abs() < 1e-6, "p1={p1}");
+    assert!((p2 - 6.0).abs() < 1e-6, "p2={p2}");
+    assert!(((p1 + p2) - 8.0).abs() < 1e-6, "sum={}", p1 + p2);
+}
+
+#[test]
+fn backfill_upgrades_checked_records_and_splits_overlap() {
+    use prw_dev::reader::itemcosts::{Costs, ItemCost};
+
+    let t = Tools::new("quota-upgrade-checked");
+    let state = t.path().join("state");
+    fs::create_dir_all(&state).unwrap();
+
+    let gemini = Step::Agy(Pool::Gemini, Way::Subscription);
+    let write_session = |name: &str, title: &str, sid: &str, tokens: u64, done: &str| {
+        t.file(
+            &format!("sessions/{name}"),
+            &format!("READY abc1234 {title}\n"),
+        );
+        t.file(&format!("sessions/{name}.sid"), &format!("{sid}\n"));
+        t.file(&format!("sessions/{name}.how"), "build\nbugs\n");
+        t.file(&format!("sessions/{name}.tokens"), &format!("{tokens}\n"));
+        t.file(
+            &format!("sessions/{name}.source"),
+            r#"{"source":"antigravity-gemini-subscription","step":"antigravity-gemini-subscription","model":"gemini-4-neon","effort":"low","out_till":0}"#,
+        );
+        fs::File::options()
+            .write(true)
+            .open(t.path().join("sessions").join(name))
+            .unwrap()
+            .set_modified(at(done).into())
+            .unwrap();
+    };
+
+    write_session(
+        "20261206-100000-build.txt",
+        "Title of first",
+        "conv-first",
+        100_000,
+        "2026-12-06 10:10",
+    );
+    write_session(
+        "20261206-100200-build.txt",
+        "Title of second",
+        "conv-second",
+        300_000,
+        "2026-12-06 10:12",
+    );
+
+    let max_hist = at("2026-12-06 10:15").as_second();
+    let reads = vec![
+        QuotaReading {
+            at: at("2026-12-06 09:55").as_second(),
+            limits: vec![Limit {
+                family: "Gemini".into(),
+                span: Span::Week,
+                left: Some(80),
+                refill: "2026-12-10T07:00:00Z".into(),
+            }],
+        },
+        QuotaReading {
+            at: max_hist,
+            limits: vec![Limit {
+                family: "Gemini".into(),
+                span: Span::Week,
+                left: Some(72),
+                refill: "2026-12-10T07:00:00Z".into(),
+            }],
+        },
+    ];
+    fs::write(
+        state.join(quota::HISTORY_FILE),
+        serde_json::to_string(&reads).unwrap(),
+    )
+    .unwrap();
+
+    let mut rec = Costs::new();
+    for (id, name) in [
+        ("first", "20261206-100000-build.txt"),
+        ("second", "20261206-100200-build.txt"),
+    ] {
+        rec.insert(
+            id.into(),
+            ItemCost {
+                source: gemini.word().into(),
+                size: "S".into(),
+                kind: "bug".into(),
+                lane: "bugs".into(),
+                started: "2026-12-06T10:00:00Z".into(),
+                shipped: "2026-12-06T10:12:00Z".into(),
+                real_units: Some(5.0),
+                real_quota_pct: None,
+                quota_checked_at: Some(max_hist),
+                sessions: vec![name.into()],
+                ..ItemCost::default()
+            },
+        );
+    }
+    fs::write(
+        state.join("item-costs.json"),
+        serde_json::to_string(&rec).unwrap(),
+    )
+    .unwrap();
+
+    let mut kept = Kept::default();
+    let mut loaded = itemcosts::read(&mut kept, t.path());
+    itemcosts::backfill_quota_now(&mut kept, t.path(), &mut loaded);
+    assert_eq!(loaded["first"].real_quota_pct, Some(2.0));
+    assert_eq!(loaded["second"].real_quota_pct, Some(6.0));
+    assert_eq!(loaded["first"].real_units, Some(0.1));
+    assert_eq!(loaded["second"].real_units, Some(0.3));
+
+    let before = prw_dev::reader::quota_span_reads();
+    let mut cold_kept = Kept::default();
+    let mut cold = itemcosts::read(&mut cold_kept, t.path());
+    itemcosts::backfill_quota_now(&mut cold_kept, t.path(), &mut cold);
+    assert_eq!(
+        prw_dev::reader::quota_span_reads() - before,
+        0,
+        "second backfill call must scan zero sessions"
+    );
 }

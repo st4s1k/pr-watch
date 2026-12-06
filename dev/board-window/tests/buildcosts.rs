@@ -280,7 +280,7 @@ fn cost_entries_record_their_source_from_ready_line_and_source_file() {
             prw_dev::reader::sources::Way::Subscription
         )
     );
-    assert!((agy.units - 1.25).abs() < 1e-9, "units={}", agy.units);
+    assert!((agy.units - 0.75).abs() < 1e-9, "units={}", agy.units);
     assert_eq!(agy.model, "gemini-4-neon");
     let api = by_sid("sid-api");
     assert_eq!(api.source, prw_dev::reader::sources::Step::Api);
@@ -457,4 +457,162 @@ fn build_costs_cache_keeps_unknown_fields() {
         kept["20261030-090000-build.txt"]["future_field"],
         json!("kept")
     );
+}
+
+#[test]
+fn agy_estimate_ignores_cache_read_inflation() {
+    use prw_dev::reader::itemcosts::{self, Costs};
+    use prw_dev::reader::sources::{Pool, Step, Way};
+
+    let t = Tools::new("agy-cache-read");
+    let claude = t.path().parent().unwrap().join("claude");
+    let brain = t.path().parent().unwrap().join("brain");
+    std::env::set_var("PRW_AGY_BRAIN", &brain);
+    let w = Answers {
+        t: &t,
+        claude: claude.clone(),
+    };
+    fs::create_dir_all(t.path().join("state")).unwrap();
+    t.item("done/bugs", "a", json!({"kind": "bug", "size": "M"}));
+    let agy_log = brain.join("conv-cached/.system_generated/logs");
+    fs::create_dir_all(&agy_log).unwrap();
+    fs::write(
+        agy_log.join("transcript_full.jsonl"),
+        format!(
+            "{}\n",
+            json!({
+                "step_index": 1,
+                "type": "PLANNER_RESPONSE",
+                "created_at": "2026-12-06T10:00:00Z",
+                "model": "gemini-4-neon",
+                "input_tokens": 500_000,
+                "cache_read_tokens": 10_000_000,
+                "output_tokens": 100_000
+            })
+        ),
+    )
+    .unwrap();
+    w.build(
+        "20261206-100000-build.txt",
+        "conv-cached",
+        "build · gemini-4-neon · high · workflows off\nbugs\n",
+        "2026-12-06 10:15",
+    );
+    t.file(
+        "sessions/20261206-100000-build.txt.source",
+        r#"{"source":"antigravity","step":"antigravity-gemini-subscription","model":"gemini-4-neon","effort":"high","out_till":0}"#,
+    );
+
+    let all = buildcosts::read_at(
+        &mut Kept::default(),
+        t.path(),
+        &claude,
+        at("2026-12-06 12:00"),
+    );
+    assert_eq!(all.len(), 1);
+    assert!((all[0].units - 0.6).abs() < 1e-9, "units={}", all[0].units);
+
+    let agy_gemini = Step::Agy(Pool::Gemini, Way::Subscription);
+    let est = itemcosts::estimate(
+        &Costs::new(),
+        &all,
+        agy_gemini,
+        "M",
+        "bug",
+        ("gemini-4-neon", "high"),
+    );
+    assert_eq!(est, Some(0.6));
+}
+
+#[test]
+fn agy_upgrade_keeps_named_helper_session_units() {
+    use prw_dev::reader::quota::{self, Limit, QuotaReading, Span};
+
+    let t = Tools::new("agy-upgrade-named");
+    let claude = t.path().parent().unwrap().join("claude");
+    let w = Answers {
+        t: &t,
+        claude: claude.clone(),
+    };
+    fs::create_dir_all(t.path().join("state")).unwrap();
+    t.item("done/bugs", "a", json!({"kind": "bug", "size": "M"}));
+    w.build(
+        "20261206-100000-build.txt",
+        "conv-main",
+        "build · gemini-4-neon · high · workflows off\nbugs\n3\n20261206-095500-plan.txt\n",
+        "2026-12-06 10:15",
+    );
+    t.file(
+        "sessions/20261206-100000-build.txt.source",
+        r#"{"source":"antigravity","step":"antigravity-gemini-subscription","model":"gemini-4-neon","effort":"high","out_till":0}"#,
+    );
+    t.file("sessions/20261206-100000-build.txt.tokens", "500000\n");
+    t.file("sessions/20261206-095500-plan.txt.sid", "conv-plan\n");
+    t.file(
+        "sessions/20261206-095500-plan.txt.source",
+        r#"{"source":"antigravity","step":"antigravity-gemini-subscription","model":"gemini-4-neon","effort":"high","out_till":0}"#,
+    );
+    t.file("sessions/20261206-095500-plan.txt.tokens", "250000\n");
+    t.file(
+        "state/.board-build-costs.json",
+        &serde_json::to_string(&json!({
+            "20261206-100000-build.txt": {
+                "units": 5.0,
+                "size": "M",
+                "kind": "bug",
+                "minutes": 15.0,
+                "lane": "bugs",
+                "ready": "abc1234 Title of a",
+                "sid": "conv-main",
+                "model": "gemini-4-neon",
+                "effort": "high",
+                "source": "antigravity-gemini-subscription"
+            }
+        }))
+        .unwrap(),
+    );
+    let reads = vec![
+        QuotaReading {
+            at: at("2026-12-06 09:50").as_second(),
+            limits: vec![Limit {
+                family: "Gemini".into(),
+                span: Span::Week,
+                left: Some(80),
+                refill: "2026-12-10T07:00:00Z".into(),
+            }],
+        },
+        QuotaReading {
+            at: at("2026-12-06 10:20").as_second(),
+            limits: vec![Limit {
+                family: "Gemini".into(),
+                span: Span::Week,
+                left: Some(76),
+                refill: "2026-12-10T07:00:00Z".into(),
+            }],
+        },
+    ];
+    t.file(
+        &format!("state/{}", quota::HISTORY_FILE),
+        &serde_json::to_string(&reads).unwrap(),
+    );
+
+    let all = buildcosts::read_at(
+        &mut Kept::default(),
+        t.path(),
+        &claude,
+        at("2026-12-06 12:00"),
+    );
+    assert_eq!(all.len(), 1);
+    assert!(
+        (all[0].units - 0.75).abs() < 1e-9,
+        "expected build + plan units (0.75), got {}",
+        all[0].units
+    );
+    let kept: Value = serde_json::from_str(
+        &fs::read_to_string(t.path().join("state/.board-build-costs.json")).unwrap(),
+    )
+    .unwrap();
+    let entry = &kept["20261206-100000-build.txt"];
+    assert_eq!(entry["quota_version"], json!(1));
+    assert!((entry["units"].as_f64().unwrap() - 0.75).abs() < 1e-9);
 }

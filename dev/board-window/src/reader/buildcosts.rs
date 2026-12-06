@@ -37,6 +37,7 @@ pub(crate) fn quota_span_reads() -> usize {
 }
 
 pub const OLD_CUTOFF: &str = "20261204-141500";
+pub(super) const QUOTA_VERSION: u8 = 1;
 const KEPT: usize = 60;
 const NEW: usize = 2;
 const ENDED: i64 = 12 * 3600;
@@ -171,6 +172,8 @@ struct Entry {
     quota_pct: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     quota_checked_at: Option<i64>,
+    #[serde(default)]
+    quota_version: u8,
     #[serde(flatten)]
     extra: BTreeMap<String, Value>,
 }
@@ -179,6 +182,17 @@ pub(super) struct SessionSpan {
     pub name: String,
     pub began: i64,
     pub ended: i64,
+    pub tokens: f64,
+}
+
+impl SessionSpan {
+    pub(super) fn weighted(&self) -> super::quota::WeightedSpan {
+        super::quota::WeightedSpan {
+            began: self.began,
+            ended: self.ended,
+            weight: self.tokens,
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -446,6 +460,13 @@ fn bounded_ended(answer: &Path, window: TimeWindow) -> Option<i64> {
     }
 }
 
+pub(super) fn read_tokens(kept: &mut Kept, answer: &Path) -> f64 {
+    kept.read(&beside(answer, ".tokens"))
+        .and_then(|t| t.trim().parse::<f64>().ok())
+        .filter(|t| t.is_finite() && *t > 0.0)
+        .unwrap_or(0.0)
+}
+
 pub(super) fn pool_spans_in(
     kept: &mut Kept,
     answers: &Path,
@@ -466,7 +487,13 @@ pub(super) fn pool_spans_in(
         if infer_source_of(kept, &name, &answer) != source {
             continue;
         }
-        out.push(SessionSpan { name, began, ended });
+        let tokens = read_tokens(kept, &answer);
+        out.push(SessionSpan {
+            name,
+            began,
+            ended,
+            tokens,
+        });
     }
     out
 }
@@ -686,6 +713,27 @@ fn named_cost(
     Some((total, total_usd))
 }
 
+fn build_cost(
+    kept: &mut Kept,
+    answers: &Path,
+    answer: &Path,
+    claude: &Path,
+    brain: &Path,
+    source: Step,
+    model: &str,
+) -> Option<(f64, Option<f64>)> {
+    let how_text = how_of(kept, answer);
+    let how: Vec<&str> = how_text.lines().collect();
+    let (own_units, own_usd) = session_cost(kept, answer, claude, brain, source, model)?;
+    let (named_units, named_usd) = named_cost(kept, answers, claude, brain, &how, source, model)?;
+    let usd = match (own_usd, named_usd) {
+        (Some(a), Some(b)) => Some(round(a + b, 4)),
+        (Some(a), None) | (None, Some(a)) => Some(round(a, 4)),
+        (None, None) => None,
+    };
+    Some((own_units + named_units, usd))
+}
+
 pub(super) fn item_of(kept: &mut Kept, tools: &Path, lane: &str, title: &str) -> Option<Item> {
     let folder = match lane {
         "bugs" => "bugs",
@@ -773,27 +821,10 @@ fn read_build(
     let name = answer.file_name().map_or("", |n| n.to_str().unwrap_or(""));
     let source = infer_source(name, answer, ready, "", &model);
     let brain = brain_dir();
-    let Some((own_units, own_usd)) = session_cost(kept, answer, claude, &brain, source, &model)
+    let answers = DevHome::of(tools).join("sessions");
+    let Some((units, usd)) = build_cost(kept, &answers, answer, claude, &brain, source, &model)
     else {
         return Some(Entry::default());
-    };
-    let named = named_cost(
-        kept,
-        &DevHome::of(tools).join("sessions"),
-        claude,
-        &brain,
-        &how,
-        source,
-        &model,
-    );
-    let Some((named_units, named_usd)) = named else {
-        return Some(Entry::default());
-    };
-    let units = own_units + named_units;
-    let usd = match (own_usd, named_usd) {
-        (Some(a), Some(b)) => Some(round(a + b, 4)),
-        (Some(a), None) | (None, Some(a)) => Some(round(a, 4)),
-        (None, None) => None,
     };
     let lane = lane_of(&how);
     let (size, kind) = tagged(kept, tools, lane, item);
@@ -811,6 +842,7 @@ fn read_build(
         usd,
         quota_pct: None,
         quota_checked_at: None,
+        quota_version: QUOTA_VERSION,
         extra: BTreeMap::new(),
     })
 }
@@ -823,6 +855,7 @@ struct PoolBuildBackfill {
 fn collect_build_brackets(
     kept: &mut Kept,
     answers: &Path,
+    claude: &Path,
     names: &[String],
     history: &[super::quota::QuotaReading],
     max_hist: i64,
@@ -830,13 +863,15 @@ fn collect_build_brackets(
 ) -> (BTreeMap<Pool, PoolBuildBackfill>, bool) {
     let mut by_pool: BTreeMap<Pool, PoolBuildBackfill> = BTreeMap::new();
     let mut changed = false;
+    let brain = brain_dir();
     for name in names {
-        let Some((pool, checked_at)) = store
+        let Some((pool, checked_at, upgrading, model)) = store
             .get(name)
             .filter(|e| {
                 e.units.is_some()
-                    && e.quota_pct.is_none()
-                    && e.quota_checked_at.is_none_or(|t| t < max_hist)
+                    && (e.quota_version < QUOTA_VERSION
+                        || (e.quota_pct.is_none()
+                            && e.quota_checked_at.is_none_or(|t| t < max_hist)))
             })
             .and_then(|e| {
                 let source = infer_source_kept(
@@ -848,20 +883,42 @@ fn collect_build_brackets(
                     &e.model,
                 );
                 match source {
-                    Step::Agy(pool, Way::Subscription) => Some((pool, e.quota_checked_at)),
+                    Step::Agy(pool, Way::Subscription) => Some((
+                        pool,
+                        if e.quota_version < QUOTA_VERSION {
+                            None
+                        } else {
+                            e.quota_checked_at
+                        },
+                        e.quota_version < QUOTA_VERSION,
+                        e.model.clone(),
+                    )),
                     _ => None,
                 }
             })
         else {
             continue;
         };
-        let bounds = span(&answers.join(name)).and_then(|(began, ended)| {
+        let answer = answers.join(name);
+        if upgrading {
+            let source = Step::Agy(pool, Way::Subscription);
+            if let Some((units, _)) =
+                build_cost(kept, answers, &answer, claude, &brain, source, &model)
+            {
+                if let Some(entry) = store.get_mut(name) {
+                    entry.units = Some(units);
+                    changed = true;
+                }
+            }
+        }
+        let bounds = span(&answer).and_then(|(began, ended)| {
             let (b, e) = (began.as_second(), ended.as_second());
             super::quota::bracket_bounds(history, b, e).map(|br| (b, e, br))
         });
         let Some((began, ended, br)) = bounds else {
             if let Some(entry) = store.get_mut(name) {
                 entry.quota_checked_at = Some(max_hist);
+                entry.quota_version = QUOTA_VERSION;
                 changed = true;
             }
             continue;
@@ -869,10 +926,12 @@ fn collect_build_brackets(
         if br.after <= checked_at.unwrap_or(i64::MIN) {
             if let Some(entry) = store.get_mut(name) {
                 entry.quota_checked_at = Some(max_hist);
+                entry.quota_version = QUOTA_VERSION;
                 changed = true;
             }
             continue;
         }
+        let tokens = read_tokens(kept, &answer);
         let tw = TimeWindow::from_bracket(br);
         let entry = by_pool.entry(pool).or_insert_with(|| PoolBuildBackfill {
             window: tw,
@@ -883,6 +942,7 @@ fn collect_build_brackets(
             name: name.clone(),
             began,
             ended,
+            tokens,
         });
     }
     (by_pool, changed)
@@ -892,13 +952,16 @@ fn backfill_build_quota(
     kept: &mut Kept,
     state: &Path,
     answers: &Path,
+    claude: &Path,
     names: &[String],
     store: &mut BTreeMap<String, Entry>,
 ) -> bool {
     let any_signin = names.iter().any(|name| {
         store
             .get(name)
-            .filter(|e| e.units.is_some() && e.quota_pct.is_none())
+            .filter(|e| {
+                e.units.is_some() && (e.quota_pct.is_none() || e.quota_version < QUOTA_VERSION)
+            })
             .is_some_and(|e| {
                 infer_source_kept(
                     kept,
@@ -924,7 +987,7 @@ fn backfill_build_quota(
         return false;
     };
     let (by_pool, mut changed) =
-        collect_build_brackets(kept, answers, names, &history, max_hist, store);
+        collect_build_brackets(kept, answers, claude, names, &history, max_hist, store);
     for (pool, group) in by_pool {
         let all = pool_spans_in(
             kept,
@@ -933,17 +996,20 @@ fn backfill_build_quota(
             group.window,
         );
         for cand in &group.items {
-            let others: Vec<(i64, i64)> = all
+            let own = cand.weighted();
+            let mut spans: Vec<super::quota::WeightedSpan> = all
                 .iter()
                 .filter(|s| s.name != cand.name)
-                .map(|s| (s.began, s.ended))
+                .map(SessionSpan::weighted)
                 .collect();
-            let pct = super::quota::bracket_pct(&history, pool, cand.began, cand.ended, &others);
+            spans.push(own);
+            let pct = super::quota::share_pct(&history, pool, own, &spans).map(|p| round(p, 2));
             if let Some(entry) = store.get_mut(&cand.name) {
                 if let Some(p) = pct {
                     entry.quota_pct = Some(p);
                 }
                 entry.quota_checked_at = Some(max_hist);
+                entry.quota_version = QUOTA_VERSION;
                 changed = true;
             }
         }
@@ -1048,7 +1114,7 @@ pub fn read_at(kept: &mut Kept, tools: &Path, claude: &Path, now: Timestamp) -> 
         store.insert(name.clone(), entry);
         changed = true;
     }
-    if backfill_build_quota(kept, &state, &answers, &names, &mut store) {
+    if backfill_build_quota(kept, &state, &answers, claude, &names, &mut store) {
         changed = true;
     }
     if changed {

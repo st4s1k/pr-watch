@@ -11,7 +11,7 @@ pub const HISTORY_FILE: &str = "agy-quota-reads.json";
 const FILE_LOCK: &str = ".progress-quota.lock";
 const HISTORY_LOCK: &str = ".agy-quota-reads.lock";
 pub const MAX_HISTORY: usize = 200;
-pub const BRACKET_BEFORE_SECS: i64 = 15 * 60;
+pub const BRACKET_BEFORE_SECS: i64 = 2 * 3600;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Span {
@@ -148,6 +148,13 @@ pub struct Bracket {
     pub after: i64,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct WeightedSpan {
+    pub began: i64,
+    pub ended: i64,
+    pub weight: f64,
+}
+
 pub fn read_history(state: &Path) -> Vec<QuotaReading> {
     fs::read_to_string(state.join(HISTORY_FILE))
         .ok()
@@ -161,7 +168,11 @@ pub fn read_history_kept(kept: &mut Kept, state: &Path) -> Vec<QuotaReading> {
         .unwrap_or_default()
 }
 
-pub fn bracket_bounds(history: &[QuotaReading], began: i64, ended: i64) -> Option<Bracket> {
+fn bracket_readings(
+    history: &[QuotaReading],
+    began: i64,
+    ended: i64,
+) -> Option<(&QuotaReading, &QuotaReading)> {
     if ended < began {
         return None;
     }
@@ -173,6 +184,11 @@ pub fn bracket_bounds(history: &[QuotaReading], began: i64, ended: i64) -> Optio
         .iter()
         .filter(|r| !r.limits.is_empty() && r.at >= ended)
         .min_by_key(|r| r.at)?;
+    Some((before, after))
+}
+
+pub fn bracket_bounds(history: &[QuotaReading], began: i64, ended: i64) -> Option<Bracket> {
+    let (before, after) = bracket_readings(history, began, ended)?;
     Some(Bracket {
         before: before.at,
         after: after.at,
@@ -199,30 +215,7 @@ pub fn append_history(state: &Path, reading: QuotaReading) {
     });
 }
 
-pub fn bracket_pct(
-    history: &[QuotaReading],
-    pool: Pool,
-    began: i64,
-    ended: i64,
-    others: &[(i64, i64)],
-) -> Option<f64> {
-    if ended < began {
-        return None;
-    }
-    let before = history
-        .iter()
-        .filter(|r| !r.limits.is_empty() && r.at <= began && began - r.at <= BRACKET_BEFORE_SECS)
-        .max_by_key(|r| r.at)?;
-    let after = history
-        .iter()
-        .filter(|r| !r.limits.is_empty() && r.at >= ended)
-        .min_by_key(|r| r.at)?;
-    if others
-        .iter()
-        .any(|(ob, oe)| *ob < after.at && *oe > before.at)
-    {
-        return None;
-    }
+fn pool_drop(before: &QuotaReading, after: &QuotaReading, pool: Pool) -> Option<f64> {
     for span in [Span::Week, Span::FiveHours] {
         let b_lim = before
             .limits
@@ -244,4 +237,69 @@ pub fn bracket_pct(
         return Some(f64::from(bl - al));
     }
     None
+}
+
+fn span_weight(span: WeightedSpan, before: i64, after: i64, use_weight: bool) -> f64 {
+    let overlap = (span.ended.min(after) - span.began.max(before))
+        .max(1)
+        .to_f64()
+        .unwrap_or(1.0);
+    if use_weight {
+        let duration = (span.ended - span.began).max(1).to_f64().unwrap_or(1.0);
+        span.weight * overlap / duration
+    } else {
+        overlap
+    }
+}
+
+pub fn share_pct(
+    history: &[QuotaReading],
+    pool: Pool,
+    own: WeightedSpan,
+    all: &[WeightedSpan],
+) -> Option<f64> {
+    let (before, after) = bracket_readings(history, own.began, own.ended)?;
+    let drop = pool_drop(before, after, pool)?;
+    let overlapping: Vec<WeightedSpan> = all
+        .iter()
+        .copied()
+        .filter(|s| s.began < after.at && s.ended > before.at)
+        .collect();
+    if overlapping.is_empty() {
+        return Some(drop);
+    }
+    let use_weight = own.weight > 0.0 && overlapping.iter().all(|s| s.weight > 0.0);
+    let own_w = span_weight(own, before.at, after.at, use_weight);
+    let total_w: f64 = overlapping
+        .iter()
+        .map(|s| span_weight(*s, before.at, after.at, use_weight))
+        .sum();
+    if total_w <= 0.0 {
+        return Some(drop);
+    }
+    Some(drop * (own_w / total_w).min(1.0))
+}
+
+pub fn bracket_pct(
+    history: &[QuotaReading],
+    pool: Pool,
+    began: i64,
+    ended: i64,
+    others: &[(i64, i64)],
+) -> Option<f64> {
+    let own = WeightedSpan {
+        began,
+        ended,
+        weight: 0.0,
+    };
+    let mut all = Vec::with_capacity(others.len() + 1);
+    all.push(own);
+    for &(ob, oe) in others {
+        all.push(WeightedSpan {
+            began: ob,
+            ended: oe,
+            weight: 0.0,
+        });
+    }
+    share_pct(history, pool, own, &all)
 }

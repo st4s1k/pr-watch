@@ -1,4 +1,4 @@
-use crate::accounts::{Login, ProviderAccounts};
+use crate::accounts::Login;
 use crate::claudesection::ClaudeSection;
 use crate::fields::{FieldKind, FieldPart, FieldSetting};
 use crate::folds::Folds;
@@ -8,6 +8,7 @@ use crate::providerrules::ProviderRulesSection;
 use crate::reposection::ReposSection;
 use crate::rulesection::RulesSection;
 use crate::settings::{SettingsAsk, SettingsState};
+use crate::signinbox::SignInBox;
 use crate::statusessection::StatusesSection;
 use crate::tools::{ToolAsk, ToolKey};
 use eframe::egui::{Label, RichText, Sense, Ui};
@@ -62,9 +63,7 @@ impl FieldsSection<'_> {
             plain
         };
         if self.key == "claude" {
-            if let Some(acc) = &self.settings.accounts {
-                Self::provider_status(ui, &acc.provider, !has_rules);
-            }
+            self.provider_status(ui, !has_rules, asks);
             let (provider_fields, other_fields): (Vec<_>, Vec<_>) =
                 plain.into_iter().partition(|s| {
                     s.parts
@@ -99,7 +98,55 @@ impl FieldsSection<'_> {
         }
     }
 
-    fn provider_row(ui: &mut Ui, name: &str, login: &Login, fallback_why: &str, hint: &str) {
+    fn sign_in_provider_row(
+        &mut self,
+        ui: &mut Ui,
+        target: &str,
+        name: &str,
+        login: &Login,
+        fallback_why: &str,
+        asks: &mut Vec<SettingsAsk>,
+    ) {
+        let t = theme::tokens(ui.ctx());
+        let signing_in = self.settings.row_signing_in(target, login.sign_in.as_ref());
+        let failure = self.settings.row_failure(target, login.sign_in.as_ref());
+        ui.horizontal_wrapped(|ui| {
+            let colour = if login.signed_in { t.green } else { t.red };
+            controls::dot(ui, colour, true);
+            ui.label(
+                RichText::new(name)
+                    .font(theme::semibold(theme::BODY))
+                    .color(t.text),
+            );
+            if login.signed_in {
+                ui.label(RichText::new(login.account_shown()).color(t.text));
+            } else {
+                let why = if login.why.is_empty() {
+                    fallback_why
+                } else {
+                    login.why.as_str()
+                };
+                ui.label(RichText::new(why).color(t.red));
+                SignInBox::show_button(ui, target, signing_in, failure.is_some(), asks);
+            }
+        });
+        if !login.signed_in {
+            if let Some(sign_in) = login.sign_in.as_ref().filter(|s| s.running()) {
+                SignInBox {
+                    target,
+                    name,
+                    sign_in,
+                    settings: self.settings,
+                }
+                .ui(ui, asks);
+            } else if let Some(why) = failure {
+                ui.add_space(theme::ROW_GAP);
+                ui.label(RichText::new(why).color(t.red));
+            }
+        }
+    }
+
+    fn hint_provider_row(ui: &mut Ui, name: &str, login: &Login, fallback_why: &str, hint: &str) {
         let t = theme::tokens(ui.ctx());
         ui.horizontal_wrapped(|ui| {
             let colour = if login.signed_in { t.green } else { t.red };
@@ -110,7 +157,7 @@ impl FieldsSection<'_> {
                     .color(t.text),
             );
             if login.signed_in {
-                ui.label(RichText::new("Signed in").color(t.text));
+                ui.label(RichText::new(login.account_shown()).color(t.text));
             } else {
                 let why = if login.why.is_empty() {
                     fallback_why
@@ -126,23 +173,30 @@ impl FieldsSection<'_> {
         }
     }
 
-    fn provider_status(ui: &mut Ui, provider: &ProviderAccounts, show_line: bool) {
+    fn provider_status(&mut self, ui: &mut Ui, show_line: bool, asks: &mut Vec<SettingsAsk>) {
+        let Some(provider) = self.settings.accounts.as_ref().map(|a| a.provider.clone()) else {
+            return;
+        };
         let t = theme::tokens(ui.ctx());
-        Self::provider_row(
+        self.sign_in_provider_row(
             ui,
+            "claude",
             "Claude Code",
             &provider.claude,
-            "claude is not logged in",
-            prw_core::cli::Cli::Claude.sign_in_hint(),
+            "Not signed in",
+            asks,
         );
         if let Some(agy) = &provider.agy {
             ui.add_space(theme::ROW_GAP);
-            Self::provider_row(
+            Self::hint_provider_row(
                 ui,
                 "Antigravity",
                 agy,
-                "agy is not signed in",
-                prw_core::cli::Cli::Agy.sign_in_hint(),
+                "Not signed in",
+                &format!(
+                    "Run {} in a terminal.",
+                    prw_core::cli::Cli::Agy.sign_in_command_text()
+                ),
             );
         }
         let claude_in = provider.claude.signed_in;

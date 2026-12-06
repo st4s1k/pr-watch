@@ -46,6 +46,10 @@ struct Fake {
     set_pending: Mutex<VecDeque<Receiver<Result<String, String>>>>,
     set_reply: Mutex<Result<String, String>>,
     sign_ins: Arc<AtomicUsize>,
+    target_sign_ins: Arc<Mutex<Vec<String>>>,
+    sign_in_codes: Arc<Mutex<Vec<(String, String)>>>,
+    sign_in_cancels: Arc<Mutex<Vec<String>>>,
+    target_sign_in_reply: Arc<Mutex<Result<String, String>>>,
     access_checks: Arc<AtomicUsize>,
     access_reply: Mutex<Result<Access, String>>,
     jira_tests: Arc<Mutex<Vec<(String, String, String)>>>,
@@ -72,6 +76,10 @@ impl Fake {
             set_pending: Mutex::new(VecDeque::new()),
             set_reply: Mutex::new(Ok("Saved.".into())),
             sign_ins: Arc::new(AtomicUsize::new(0)),
+            target_sign_ins: Arc::new(Mutex::new(Vec::new())),
+            sign_in_codes: Arc::new(Mutex::new(Vec::new())),
+            sign_in_cancels: Arc::new(Mutex::new(Vec::new())),
+            target_sign_in_reply: Arc::new(Mutex::new(Ok(String::new()))),
             access_checks: Arc::new(AtomicUsize::new(0)),
             access_reply: Mutex::new(Ok(Access {
                 ok: true,
@@ -240,12 +248,72 @@ impl Prw for Fake {
     fn sign_in(&self) -> Receiver<Result<String, String>> {
         self.sign_ins.fetch_add(1, Ordering::SeqCst);
         self.accounts_fallback.lock().unwrap().github.sign_in = Some(SignIn {
+            target: "gh:github.com".into(),
             code: "8F2A-91C3".into(),
             link: "https://github.com/login/device".into(),
             done: false,
             ok: false,
             said: Vec::new(),
+            ..Default::default()
         });
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(Ok(String::new()));
+        receive
+    }
+
+    fn sign_in_target(&self, target: String) -> Receiver<Result<String, String>> {
+        if target == "gh" || target.starts_with("gh:") {
+            return self.sign_in();
+        }
+        self.target_sign_ins.lock().unwrap().push(target.clone());
+        let reply = self.target_sign_in_reply.lock().unwrap().clone();
+        if reply.is_ok() && target == "claude" {
+            self.accounts_fallback
+                .lock()
+                .unwrap()
+                .provider
+                .claude
+                .sign_in = Some(SignIn {
+                target,
+                link: "https://auth.acme.test/login/9f3k".into(),
+                asks_code: true,
+                ..Default::default()
+            });
+        }
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(reply);
+        receive
+    }
+
+    fn send_sign_in_code(&self, target: String, code: String) -> Receiver<Result<String, String>> {
+        self.sign_in_codes
+            .lock()
+            .unwrap()
+            .push((target.clone(), code));
+        if target == "claude" {
+            let mut acc = self.accounts_fallback.lock().unwrap();
+            acc.provider.claude = Login {
+                signed_in: true,
+                why: String::new(),
+                account: "lena@acme.test · Pro plan".into(),
+                sign_in: None,
+            };
+        }
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(Ok(String::new()));
+        receive
+    }
+
+    fn cancel_sign_in(&self, target: String) -> Receiver<Result<String, String>> {
+        self.sign_in_cancels.lock().unwrap().push(target.clone());
+        if target == "claude" {
+            self.accounts_fallback
+                .lock()
+                .unwrap()
+                .provider
+                .claude
+                .sign_in = None;
+        }
         let (send, receive) = mpsc::channel();
         let _ = send.send(Ok(String::new()));
         receive
@@ -465,6 +533,7 @@ fn signed_out() -> Accounts {
             claude: Login {
                 signed_in: true,
                 why: String::new(),
+                ..Default::default()
             },
             agy: None,
         },
@@ -532,6 +601,7 @@ fn the_sections_have_no_credentials_and_ai_provider_shows_sign_in_rows() {
     acc.provider.agy = Some(Login {
         signed_in: true,
         why: String::new(),
+        ..Default::default()
     });
     let prw = Fake::new(acc);
     let mut h = harness("sections.json", prw);
@@ -566,10 +636,12 @@ fn the_sections_have_no_credentials_and_ai_provider_shows_sign_in_rows() {
     out.provider.claude = Login {
         signed_in: false,
         why: "claude expired".into(),
+        ..Default::default()
     };
     out.provider.agy = Some(Login {
         signed_in: false,
         why: "agy expired".into(),
+        ..Default::default()
     });
     let prw = Fake::new(out);
     let mut h = harness("sections-signed-out.json", prw);
@@ -579,9 +651,9 @@ fn the_sections_have_no_credentials_and_ai_provider_shows_sign_in_rows() {
         .click();
     h.run_steps(3);
     h.get_by_label("claude expired");
-    h.get_by_label(prw_core::cli::Cli::Claude.sign_in_hint());
+    h.get_by_label("Sign in");
     h.get_by_label("agy expired");
-    h.get_by_label(prw_core::cli::Cli::Agy.sign_in_hint());
+    h.get_by_label("Run agy in a terminal.");
 }
 
 #[test]
@@ -685,6 +757,7 @@ fn check_access_and_sign_in_wait_for_an_in_flight_save() {
             claude: Login {
                 signed_in: true,
                 why: String::new(),
+                ..Default::default()
             },
             agy: None,
         },
@@ -1089,6 +1162,7 @@ fn ai_provider_hides_default_and_fallback_when_one_provider_signs_out_even_with_
     acc.provider.agy = Some(Login {
         signed_in: false,
         why: "not signed in".into(),
+        ..Default::default()
     });
     let prw = Fake::new(acc);
     let mut h = harness("ai-provider-signed-out-rules.json", prw);
@@ -1107,4 +1181,54 @@ fn ai_provider_hides_default_and_fallback_when_one_provider_signs_out_even_with_
         .query_by_label("When usage runs out, go on with the other provider")
         .is_none());
     h.get_by_label("⚠ signed out");
+}
+
+#[test]
+fn claude_row_signs_in_and_shows_account() {
+    let mut out = world();
+    out.provider.claude = Login {
+        signed_in: false,
+        why: "Not signed in".into(),
+        ..Default::default()
+    };
+    let prw = Fake::new(out);
+    *prw.target_sign_in_reply.lock().unwrap() =
+        Err("Timed out: the browser did not finish the sign-in in 5 minutes.".into());
+    let target_sign_ins = Arc::clone(&prw.target_sign_ins);
+    let sign_in_codes = Arc::clone(&prw.sign_in_codes);
+    let target_reply = Arc::clone(&prw.target_sign_in_reply);
+    let mut h = harness("claude-sign-in.json", prw);
+    h.get_by_label("Settings").click();
+    h.run_steps(4);
+    h.get_by_role_and_label(egui::Role::Button, "AI provider")
+        .click();
+    h.run_steps(3);
+
+    h.get_by_label("Sign in").click();
+    h.run_steps(4);
+    h.get_by_label("Timed out: the browser did not finish the sign-in in 5 minutes.");
+    h.get_by_label("Try again");
+
+    *target_reply.lock().unwrap() = Ok(String::new());
+    h.get_by_label("Try again").click();
+    h.run_steps(4);
+    assert_eq!(
+        *target_sign_ins.lock().unwrap(),
+        vec!["claude".to_string(), "claude".to_string()]
+    );
+    h.get_by_label("https://auth.acme.test/login/9f3k");
+    h.get_by_label("Cancel");
+
+    let input = h.get_by_label("Paste the code");
+    input.focus();
+    input.type_text("my-code-9");
+    h.run_steps(2);
+    h.get_by_label("Send code").click();
+    h.run_steps(4);
+
+    assert_eq!(
+        *sign_in_codes.lock().unwrap(),
+        vec![("claude".to_string(), "my-code-9".to_string())]
+    );
+    h.get_by_label("lena@acme.test · Pro plan");
 }

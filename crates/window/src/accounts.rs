@@ -60,15 +60,47 @@ impl GithubAccount {
 #[serde(default, rename_all = "camelCase")]
 pub struct SignIn {
     #[serde(deserialize_with = "null_default")]
+    pub target: String,
+    #[serde(deserialize_with = "null_default")]
     pub code: String,
     #[serde(deserialize_with = "null_default")]
     pub link: String,
+    #[serde(deserialize_with = "null_default")]
+    pub asks_code: bool,
+    #[serde(deserialize_with = "null_default")]
+    pub asks_enter: bool,
     #[serde(deserialize_with = "null_default")]
     pub done: bool,
     #[serde(deserialize_with = "null_default")]
     pub ok: bool,
     #[serde(deserialize_with = "null_default")]
+    pub cancelled: bool,
+    #[serde(deserialize_with = "null_default")]
+    pub error: String,
+    #[serde(deserialize_with = "null_default")]
     pub said: Vec<String>,
+}
+
+impl SignIn {
+    pub fn running(&self) -> bool {
+        !self.done && !self.cancelled
+    }
+
+    pub fn failed(&self) -> bool {
+        self.done && !self.ok && !self.cancelled
+    }
+
+    pub fn failure_line(&self) -> String {
+        if !self.error.is_empty() {
+            return self.error.clone();
+        }
+        self.said
+            .iter()
+            .rev()
+            .find(|line| !line.trim().is_empty())
+            .cloned()
+            .unwrap_or_else(|| "Sign-in failed.".to_string())
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -101,6 +133,19 @@ pub struct Login {
     pub signed_in: bool,
     #[serde(deserialize_with = "null_default")]
     pub why: String,
+    #[serde(deserialize_with = "null_default")]
+    pub account: String,
+    pub sign_in: Option<SignIn>,
+}
+
+impl Login {
+    pub fn account_shown(&self) -> &str {
+        if self.account.is_empty() {
+            "Signed in"
+        } else {
+            &self.account
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]

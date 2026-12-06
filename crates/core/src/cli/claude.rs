@@ -19,6 +19,7 @@ use super::launch::Launch;
 use super::log::SessionLog;
 use super::logcall::LogCall;
 use super::logentry::LogEntry;
+use super::loginstatus::LoginStatus;
 use super::logresult::LogResult;
 use super::logtokens::LogTokens;
 use super::logwho::LogWho;
@@ -91,6 +92,37 @@ impl Claude {
             })
         })
     }
+    pub fn parse_account_label(raw: &str) -> Option<String> {
+        let val: Value = serde_json::from_str(raw).ok()?;
+        if val["loggedIn"] == false {
+            return None;
+        }
+        let email = val["email"]
+            .as_str()
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
+        let plan = val["subscriptionType"]
+            .as_str()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(|raw| {
+                let mut chars = raw.chars();
+                let title = chars.next().map_or_else(String::new, |first| {
+                    first.to_uppercase().chain(chars).collect()
+                });
+                if title.to_lowercase().ends_with("plan") {
+                    title
+                } else {
+                    format!("{title} plan")
+                }
+            });
+        match (email, plan) {
+            (Some(email), Some(plan)) => Some(format!("{email} · {plan}")),
+            (Some(email), None) => Some(email.to_string()),
+            (None, Some(plan)) => Some(plan),
+            (None, None) => Some("Signed in".to_string()),
+        }
+    }
 }
 
 impl Provider for Claude {
@@ -106,8 +138,30 @@ impl Provider for Claude {
         "Claude Code"
     }
 
-    fn sign_in_hint(&self) -> &'static str {
-        "Run claude auth login in a terminal."
+    fn sign_in_command(&self) -> &'static [&'static str] {
+        &["claude", "auth", "login"]
+    }
+
+    fn login_status(&self, state: &StateDir) -> LoginStatus {
+        let Some(claude) = programs::find("claude") else {
+            return LoginStatus::SignedOut(MISSING.into());
+        };
+        let mut command = Command::new(claude);
+        env::quiet(&mut command)
+            .args(["auth", "status"])
+            .current_dir(state);
+        match process::run(command, "claude", LIMIT) {
+            Ok(reply) if reply.out.replace(' ', "").contains("\"loggedIn\":false") => {
+                LoginStatus::SignedOut(LOGGED_OUT.into())
+            }
+            Ok(reply) => LoginStatus::SignedIn(
+                Self::parse_account_label(&reply.out).unwrap_or_else(|| "Signed in".to_string()),
+            ),
+            Err(Failed::TimedOut) => LoginStatus::SignedOut("claude did not answer in time".into()),
+            Err(Failed::Said(why)) => {
+                LoginStatus::SignedOut(why.split_whitespace().collect::<Vec<_>>().join(" "))
+            }
+        }
     }
 
     fn program(&self) -> Result<PathBuf, EnvError> {
@@ -124,24 +178,6 @@ impl Provider for Claude {
                     .find(|place| place.is_file())
             })
             .ok_or(EnvError::NoClaude)
-    }
-
-    fn signed_in(&self, state: &StateDir) -> Option<String> {
-        let Some(claude) = programs::find("claude") else {
-            return Some(MISSING.into());
-        };
-        let mut command = Command::new(claude);
-        env::quiet(&mut command)
-            .args(["auth", "status"])
-            .current_dir(state);
-        match process::run(command, "claude", LIMIT) {
-            Ok(reply) if reply.out.replace(' ', "").contains("\"loggedIn\":false") => {
-                Some(LOGGED_OUT.into())
-            }
-            Ok(_) => None,
-            Err(Failed::TimedOut) => Some("claude did not answer in time".into()),
-            Err(Failed::Said(why)) => Some(why.split_whitespace().collect::<Vec<_>>().join(" ")),
-        }
     }
 
     fn is_logged_out_error(&self, why: &str) -> bool {

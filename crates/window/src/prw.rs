@@ -395,6 +395,30 @@ pub trait Prw {
         std::sync::mpsc::channel().1
     }
 
+    fn sign_in_target(&self, target: String) -> Receiver<Result<String, String>> {
+        if target == "gh" || target.starts_with("gh:") {
+            self.sign_in()
+        } else {
+            std::sync::mpsc::channel().1
+        }
+    }
+
+    fn send_sign_in_code(
+        &self,
+        _target: String,
+        _code: String,
+    ) -> Receiver<Result<String, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    fn send_sign_in_enter(&self, _target: String) -> Receiver<Result<String, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    fn cancel_sign_in(&self, _target: String) -> Receiver<Result<String, String>> {
+        std::sync::mpsc::channel().1
+    }
+
     fn check_access(&self) -> Receiver<Result<Access, String>> {
         std::sync::mpsc::channel().1
     }

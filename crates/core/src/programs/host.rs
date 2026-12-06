@@ -138,6 +138,26 @@ impl Programs for HostPrograms {
             .spawn()
     }
 
+    fn spawn_piped(
+        &self,
+        program: &str,
+        args: &[String],
+        env: &[(String, String)],
+    ) -> io::Result<Child> {
+        let bin = find(program).ok_or(io::ErrorKind::NotFound)?;
+        let mut command = Command::new(bin);
+        if program == "claude" {
+            crate::session::env::quiet(&mut command);
+        }
+        command
+            .args(args)
+            .envs(env.iter().map(|(k, v)| (k, v)))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+    }
+
     fn docker_prune(&self, env: &[(String, String)]) -> Result<String, Failed> {
         let mut command = Command::new("docker");
         command

@@ -8,6 +8,7 @@ pub mod launch;
 pub mod log;
 pub mod logcall;
 pub mod logentry;
+pub mod loginstatus;
 pub mod logresult;
 pub mod logtokens;
 pub mod logwho;
@@ -170,8 +171,12 @@ impl Cli {
         self.provider().command(launch)
     }
 
-    pub fn sign_in_hint(self) -> &'static str {
-        self.provider().sign_in_hint()
+    pub fn sign_in_command(self) -> &'static [&'static str] {
+        self.provider().sign_in_command()
+    }
+
+    pub fn sign_in_command_text(self) -> String {
+        self.sign_in_command().join(" ")
     }
 }
 

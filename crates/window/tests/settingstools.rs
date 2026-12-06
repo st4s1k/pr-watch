@@ -657,10 +657,12 @@ fn accounts_with(claude_in: bool, agy_in: bool) -> prw_window::accounts::Account
     accounts.provider.claude = prw_window::accounts::Login {
         signed_in: claude_in,
         why: String::new(),
+        ..Default::default()
     };
     accounts.provider.agy = Some(prw_window::accounts::Login {
         signed_in: agy_in,
         why: String::new(),
+        ..Default::default()
     });
     accounts
 }

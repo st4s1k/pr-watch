@@ -1,5 +1,9 @@
+use std::collections::BTreeMap;
+
 use prw_core::account::Account;
 use prw_core::claudenet::ClaudeNet;
+use prw_core::cli::loginstatus::LoginStatus;
+use prw_core::cli::Cli;
 use prw_core::git::Git;
 use prw_core::statedir::StateDir;
 use prw_core::ticketboard::TicketBoard;
@@ -32,7 +36,7 @@ impl<'a> Accounts<'a> {
         }
     }
 
-    pub fn answer(&self, sign_in: Option<&Value>) -> Value {
+    pub fn answer(&self, sign_ins: &BTreeMap<String, Value>) -> Value {
         let raw = ConfigFile::of(self.state_dir).read_or_empty();
         let host = raw["github_host"].as_str().unwrap_or("").trim().to_string();
         let me = raw["me"].as_str().unwrap_or("").trim().to_string();
@@ -54,14 +58,19 @@ impl<'a> Accounts<'a> {
             }
         };
         let net = ClaudeNet::new(self.state_dir);
-        let claude = match net.login_state_for(prw_core::cli::Cli::Claude) {
-            None => json!({"signedIn": true, "why": ""}),
-            Some(why) => json!({"signedIn": false, "why": why}),
+        let provider_row = |cli: Cli| match net.login_status_for(cli) {
+            LoginStatus::SignedIn(account) => {
+                json!({"signedIn": true, "why": "", "account": account, "signIn": null})
+            }
+            LoginStatus::SignedOut(why) => json!({
+                "signedIn": false,
+                "why": why,
+                "account": "",
+                "signIn": sign_ins.get(cli.word()),
+            }),
         };
-        let agy = match net.login_state_for(prw_core::cli::Cli::Agy) {
-            None => json!({"signedIn": true, "why": ""}),
-            Some(why) => json!({"signedIn": false, "why": why}),
-        };
+        let claude = provider_row(Cli::Claude);
+        let agy = provider_row(Cli::Agy);
         let jira_site = raw["jira_site"]
             .as_str()
             .unwrap_or("")
@@ -73,6 +82,7 @@ impl<'a> Accounts<'a> {
         let jira_email = login.email;
         let token_saved = login.has_token;
         let jira_signed_in = self.board.signed_in();
+        let gh_sign_in = sign_ins.get(&format!("gh:{effective_host}"));
         json!({
             "github": {
                 "host": host,
@@ -81,7 +91,7 @@ impl<'a> Accounts<'a> {
                 "signedIn": signed_in,
                 "answered": answered,
                 "why": why,
-                "signIn": sign_in,
+                "signIn": gh_sign_in,
             },
             "jira": {
                 "site": jira_site,

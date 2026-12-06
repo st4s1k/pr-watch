@@ -2,16 +2,17 @@ use axum::extract::{Query, State};
 use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use prw_core::claudenet::ClaudeNet;
 use prw_core::config::Settings;
-use prw_firstrun::login::DeviceLogin;
+use prw_firstrun::login::{CliLogin, Target};
 use prw_settings::accounts::Accounts;
 use prw_settings::apply::Apply;
 use prw_settings::jiralogin::JiraLogin;
 use prw_settings::sectionview::SectionView;
 use serde_json::{json, Value};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
-use crate::app::App;
+use crate::app::{App, Shared};
 
 pub struct AccountRoutes;
 
@@ -22,6 +23,9 @@ impl AccountRoutes {
             .route("/api/settings/fields", get(Self::fields))
             .route("/api/settings/set", post(Self::set))
             .route("/api/settings/github/sign-in", post(Self::sign_in))
+            .route("/api/settings/sign-in", post(Self::sign_in_target))
+            .route("/api/settings/sign-in/code", post(Self::sign_in_code))
+            .route("/api/settings/sign-in/cancel", post(Self::sign_in_cancel))
             .route("/api/settings/github/access", post(Self::access))
             .route("/api/settings/jira/test", post(Self::jira_test))
             .route("/api/settings/jira/login", post(Self::jira_login))
@@ -30,14 +34,35 @@ impl AccountRoutes {
     async fn settings(app: State<App>) -> Response {
         app.0
             .work(|shared| {
-                let host = Settings::of(&shared.state_dir).github_host();
-                let sign_in = shared
-                    .sign_in
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .as_ref()
-                    .filter(|login| login.host() == host)
-                    .map(DeviceLogin::state);
+                let sign_ins: BTreeMap<String, Value> = {
+                    let mut map = shared
+                        .sign_in
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    let mut finished = Vec::new();
+                    let mut out = BTreeMap::new();
+                    for (key, login) in map.iter() {
+                        let state = login.state();
+                        if state["cancelled"] == json!(true) {
+                            continue;
+                        }
+                        if state["done"] == json!(true)
+                            && state["ok"] == json!(true)
+                            && !matches!(login.target(), Target::Gh(_))
+                        {
+                            finished.push(key.clone());
+                            continue;
+                        }
+                        out.insert(key.clone(), state);
+                    }
+                    if !finished.is_empty() {
+                        ClaudeNet::clear_cache();
+                        for key in finished {
+                            map.remove(&key);
+                        }
+                    }
+                    out
+                };
                 (
                     200,
                     Accounts::of(
@@ -46,7 +71,7 @@ impl AccountRoutes {
                         shared.parts.account_or(),
                         shared.parts.board(),
                     )
-                    .answer(sign_in.as_ref()),
+                    .answer(&sign_ins),
                 )
             })
             .await
@@ -97,28 +122,108 @@ impl AccountRoutes {
             .await
     }
 
+    fn start_target(shared: &Shared, target: Target) -> (u16, Value) {
+        let key = target.key();
+        let mut slot = shared
+            .sign_in
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(running) = slot.get(&key) {
+            let state = running.state();
+            if state["done"] != json!(true) {
+                return (200, json!({"ok": true, "signIn": state}));
+            }
+        }
+        match CliLogin::start(shared.parts.programs(), target) {
+            Ok(login) => {
+                let state = login.state();
+                slot.insert(key, login);
+                (200, json!({"ok": true, "signIn": state}))
+            }
+            Err(why) => (502, json!({"ok": false, "message": why.to_string()})),
+        }
+    }
+
     async fn sign_in(app: State<App>) -> Response {
         app.0
             .work(|shared| {
                 let host = Settings::of(&shared.state_dir).github_host();
+                Self::start_target(shared, Target::Gh(host))
+            })
+            .await
+    }
+
+    async fn sign_in_target(app: State<App>, Json(request): Json<Value>) -> Response {
+        app.0
+            .work(move |shared| {
+                let host = Settings::of(&shared.state_dir).github_host();
+                let raw = request["target"].as_str().unwrap_or_default();
+                let Some(target) = Target::parse(raw, &host) else {
+                    return (
+                        400,
+                        json!({"ok": false, "message": "unknown sign-in target"}),
+                    );
+                };
+                Self::start_target(shared, target)
+            })
+            .await
+    }
+
+    async fn sign_in_code(app: State<App>, Json(request): Json<Value>) -> Response {
+        app.0
+            .work(move |shared| {
+                let host = Settings::of(&shared.state_dir).github_host();
+                let raw = request["target"].as_str().unwrap_or_default();
+                let Some(target) = Target::parse(raw, &host) else {
+                    return (
+                        400,
+                        json!({"ok": false, "message": "unknown sign-in target"}),
+                    );
+                };
+                let key = target.key();
+                let slot = shared
+                    .sign_in
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                let Some(login) = slot.get(&key) else {
+                    return (
+                        400,
+                        json!({"ok": false, "message": format!("no sign-in is running for {key}")}),
+                    );
+                };
+                let sent = if request["enter"] == json!(true) {
+                    login.send_enter()
+                } else {
+                    login.send_code(request["code"].as_str().unwrap_or_default())
+                };
+                match sent {
+                    Ok(()) => (200, json!({"ok": true, "signIn": login.state()})),
+                    Err(why) => (400, json!({"ok": false, "message": why.to_string()})),
+                }
+            })
+            .await
+    }
+
+    async fn sign_in_cancel(app: State<App>, Json(request): Json<Value>) -> Response {
+        app.0
+            .work(move |shared| {
+                let host = Settings::of(&shared.state_dir).github_host();
+                let raw = request["target"].as_str().unwrap_or_default();
+                let Some(target) = Target::parse(raw, &host) else {
+                    return (
+                        400,
+                        json!({"ok": false, "message": "unknown sign-in target"}),
+                    );
+                };
+                let key = target.key();
                 let mut slot = shared
                     .sign_in
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner);
-                if let Some(running) = slot.as_ref().filter(|login| login.host() == host) {
-                    let state = running.state();
-                    if state["done"] != json!(true) {
-                        return (200, json!({"ok": true, "signIn": state}));
-                    }
+                if let Some(login) = slot.remove(&key) {
+                    login.cancel();
                 }
-                match DeviceLogin::start(shared.parts.programs(), &host) {
-                    Ok(login) => {
-                        let state = login.state();
-                        *slot = Some(login);
-                        (200, json!({"ok": true, "signIn": state}))
-                    }
-                    Err(why) => (502, json!({"ok": false, "message": why.to_string()})),
-                }
+                (200, json!({"ok": true, "message": "Cancelled."}))
             })
             .await
     }

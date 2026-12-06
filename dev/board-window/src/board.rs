@@ -1,5 +1,4 @@
 use crate::cells::ROW_HIGH;
-use crate::cmds::devhome::DevHome;
 use crate::fonts;
 use crate::jobs::Jobs;
 use crate::lane::Lanes;
@@ -307,23 +306,23 @@ impl Board {
             });
     }
 
-    pub fn connect_live(tools: PathBuf, ctx: &egui::Context) -> Self {
+    pub fn connect_live(tools: &std::path::Path, ctx: &egui::Context) -> Self {
         let shell = Arc::new(crate::Shell {
-            tools: tools.clone(),
+            tools: tools.to_path_buf(),
         });
         let mut board = Board::running(Value::Null, shell);
-        board.tools = Some(tools.clone());
-        board.keep_seen(&tools);
-        board.keep_built(&tools, restart::BUILT);
-        board.web = crate::Links::web(tools.parent().unwrap_or(&tools));
-        let mut live = live::start(&tools, Some(ctx.clone()));
+        board.tools = Some(tools.to_path_buf());
+        board.keep_seen(tools);
+        board.keep_built(tools, restart::BUILT);
+        board.web = crate::Links::web(tools.parent().unwrap_or(tools));
+        let mut live = live::start(tools, Some(ctx.clone()));
         board.restart.newer = Arc::new(restart::Newer::waking(Arc::new(Mutex::new(Some(
             ctx.clone(),
         )))));
         let newer = Arc::clone(&board.restart.newer);
         live.slow = Some(crate::slow::start(
-            &tools,
-            crate::slow::Calls::of(&tools),
+            tools,
+            crate::slow::Calls::of(tools),
             live.wake.clone(),
             newer,
         ));
@@ -343,6 +342,27 @@ impl Board {
 
     pub fn logic(&mut self, ctx: &egui::Context) {
         restart::auto_start(ctx, self);
+    }
+
+    pub fn tray_press(&mut self, ctx: &egui::Context, press: crate::tray::menu::Press) {
+        use crate::tray::menu::Press;
+        match press {
+            Press::PauseAll => self.press("Pause all", run::cmd(&["pause"])),
+            Press::ResumeAll => {
+                let steps = runners::resume_calls(&self.read);
+                self.run("Resume all", steps, run::Then::Nothing);
+            }
+            Press::StopNow => {
+                if self.read.is_null() {
+                    confirm::want_stop_now(ctx);
+                } else {
+                    confirm::ask(ctx, runners::stop_now(self, run::cmd(&["stop-all", "now"])));
+                }
+            }
+            Press::StopAfter => self.press("Stop after", run::cmd(&["stop-all", "after"])),
+            Press::StartAll => self.press("Start all", run::cmd(&["start"])),
+            Press::Open | Press::Quit => {}
+        }
     }
 
     pub fn ui(&mut self, ui: &mut Ui) {
@@ -375,10 +395,6 @@ impl Board {
                     });
             });
         if !self.read.is_null() && confirm::take_stop_now(ui.ctx()) {
-            if let Some(tools) = &self.tools {
-                let _ =
-                    std::fs::remove_file(DevHome::of(tools).join("state").join(crate::once::ASK));
-            }
             confirm::ask(
                 ui.ctx(),
                 runners::stop_now(self, run::cmd(&["stop-all", "now"])),

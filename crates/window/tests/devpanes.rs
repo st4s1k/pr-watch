@@ -230,3 +230,235 @@ fn dev_edition_pictures() {
         }
     }
 }
+
+#[test]
+fn dev_tray_menu_lists_runner_rows_and_controls() {
+    use prw_window::traymenu::{Choice, Entry, TrayMenu};
+
+    let shown = prw_dev::tray::menu::Shown::of(&board_fixture());
+    let menu = TrayMenu {
+        answer: None,
+        lost: None,
+        checking: false,
+        login_on: Some(true),
+    };
+    let entries = menu.entries_with_dev(Some(&shown));
+    assert!(
+        entries.iter().any(|entry| matches!(
+            entry,
+            Entry::Item {
+                choice: Choice::DevPauseAll,
+                ..
+            }
+        )),
+        "{entries:?}"
+    );
+    assert!(
+        entries.iter().any(|entry| matches!(
+            entry,
+            Entry::Item {
+                choice: Choice::DevStopNow,
+                ..
+            }
+        )),
+        "{entries:?}"
+    );
+    assert!(
+        entries.iter().any(|entry| matches!(
+            entry,
+            Entry::Item {
+                choice: Choice::DevStopAfter,
+                ..
+            }
+        )),
+        "{entries:?}"
+    );
+    assert_eq!(
+        Choice::named(Choice::DevPauseAll.name()),
+        Some(Choice::DevPauseAll)
+    );
+}
+
+#[test]
+fn set_board_keeps_live_off_so_tick_does_not_revive_watchdog() {
+    use prw_window::devpanes::DevPanes;
+
+    let mut panes = DevPanes::new();
+    panes.set_board(Board::new(board_fixture()));
+    assert!(!panes.is_live());
+
+    let ctx = eframe::egui::Context::default();
+    panes.tick(&ctx);
+    assert!(!panes.is_live());
+    assert!(!panes.has_revived());
+}
+
+#[test]
+fn dev_restart_answered_quits_app_instead_of_hiding() {
+    let mut harness = open_with_board("dev-restart-quit.json");
+    prw_dev::restart::answered(
+        harness.state_mut().state.dev_panes.board_mut().unwrap(),
+        true,
+    );
+    harness.run_steps(2);
+    assert!(!harness.state().is_hidden());
+
+    harness
+        .input_mut()
+        .viewports
+        .entry(eframe::egui::ViewportId::ROOT)
+        .or_default()
+        .events
+        .push(eframe::egui::ViewportEvent::Close);
+    harness.run_steps(2);
+    assert!(!harness.state().is_hidden());
+}
+
+#[test]
+fn dev_stop_now_from_tray_asks_before_running_even_without_dev_pane_open() {
+    use prw_dev::Recorder;
+    use prw_window::appmenu::AppMenu;
+    use prw_window::tray::{Bar, Item, Listen, Tray};
+    use prw_window::traymenu::{Choice, Entry};
+    use prw_window::window::Window;
+    use std::sync::{Arc, Mutex};
+
+    struct NoopItem;
+    impl Item for NoopItem {
+        fn set_icon(&self, _rgba: Vec<u8>, _side: u32, _template: bool) {}
+        fn set_title(&self, _title: &str) {}
+        fn set_tooltip(&self, _tip: &str) {}
+        fn set_menu(&self, _entries: &[Entry]) {}
+        fn set_app_menu(&self, _menu: &AppMenu) {}
+    }
+
+    struct CaptureBar(Arc<Mutex<Option<std::sync::mpsc::Sender<Choice>>>>);
+    impl Bar for CaptureBar {
+        fn item(&self, _autosave_name: &str, listen: Listen) -> Option<Box<dyn Item>> {
+            *self.0.lock().unwrap() = Some(listen.choices);
+            Some(Box::new(NoopItem))
+        }
+    }
+
+    let choices_tx = Arc::new(Mutex::new(None));
+    let bar = CaptureBar(Arc::clone(&choices_tx));
+    let recorder = Arc::new(Recorder::new());
+    let board = Board::running(board_fixture(), Arc::clone(&recorder) as Arc<_>);
+    let (prw, _) = Watching::new();
+    let layout = common::watching::fresh("dev-stop-now-confirm.json");
+    let mut harness = Harness::builder()
+        .with_size(vec2(1400.0, 900.0))
+        .with_context_setup(Window::setup)
+        .with_accessibility_check(true)
+        .build_eframe(move |_cc| {
+            let mut app = App::new(layout, Box::new(prw)).with_tray(Tray::new(Box::new(bar)));
+            app.state.dev_panes.set_board(board);
+            app
+        });
+    harness.run_steps(4);
+
+    let sender = choices_tx.lock().unwrap().clone().unwrap();
+    sender.send(Choice::DevStopNow).unwrap();
+    harness.run_steps(4);
+
+    assert!(
+        recorder.calls().is_empty(),
+        "Stop now ran without confirmation: {:?}",
+        recorder.calls()
+    );
+    harness.get_by_label("Stop now").click();
+    harness.run_steps(4);
+
+    for _ in 0..40 {
+        if !recorder.calls().is_empty() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    }
+    assert_eq!(recorder.calls(), vec!["stop-all now".to_string()]);
+}
+
+#[test]
+fn dev_restart_quits_without_stopping_watcher() {
+    use prw_window::around::Around;
+    use prw_window::loginitem::{Login, LoginItem, LoginState};
+    use prw_window::shell::Shell;
+    use prw_window::systemerror::SystemError;
+    use prw_window::window::Window;
+    use std::sync::mpsc::{channel, Receiver};
+    use std::sync::{Arc, Mutex};
+
+    struct FakeAround(Arc<Mutex<Vec<&'static str>>>);
+    impl Around for FakeAround {
+        fn stop_everything(&self) -> Receiver<String> {
+            self.0.lock().unwrap().push("stop");
+            let (tx, rx) = channel();
+            tx.send("stopped".into()).unwrap();
+            rx
+        }
+
+        fn leaving(&self, _shown: bool) {
+            self.0.lock().unwrap().push("leaving");
+        }
+
+        fn report(&self, _message: &str, _detail: &str) {
+            self.0.lock().unwrap().push("report");
+        }
+
+        fn uninstalled(&self) {
+            self.0.lock().unwrap().push("uninstalled");
+        }
+
+        fn trash_app(&self) -> Result<(), SystemError> {
+            self.0.lock().unwrap().push("trash");
+            Ok(())
+        }
+    }
+
+    struct NoopLogin;
+    impl LoginItem for NoopLogin {
+        fn state(&self) -> LoginState {
+            LoginState::Off
+        }
+
+        fn register(&self) -> Result<(), SystemError> {
+            Ok(())
+        }
+
+        fn unregister(&self) -> Result<(), SystemError> {
+            Ok(())
+        }
+
+        fn open_settings(&self) {}
+    }
+
+    let calls = Arc::new(Mutex::new(Vec::new()));
+    let (_tx, swapped) = channel();
+    let layout = common::watching::fresh("dev-restart-leaves-watcher.json");
+    let shell = Shell::new(
+        Box::new(FakeAround(Arc::clone(&calls))),
+        Login::new(Box::new(NoopLogin), layout.with_extension("login")),
+        swapped,
+    );
+    let (prw, _) = Watching::new();
+    let mut harness = Harness::builder()
+        .with_size(vec2(1400.0, 900.0))
+        .with_context_setup(Window::setup)
+        .build_eframe(move |_cc| {
+            let mut app = App::new(layout, Box::new(prw)).with_shell(shell);
+            app.state.dev_panes.set_board(Board::new(board_fixture()));
+            app
+        });
+    harness.run_steps(2);
+    prw_dev::restart::answered(
+        harness.state_mut().state.dev_panes.board_mut().unwrap(),
+        true,
+    );
+    harness.run_steps(2);
+    eframe::App::on_exit(harness.state_mut());
+    assert!(
+        calls.lock().unwrap().is_empty(),
+        "dev restart must leave watcher alone: {:?}",
+        calls.lock().unwrap()
+    );
+}

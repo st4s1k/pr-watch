@@ -1233,3 +1233,20 @@ fn a_choice_in_the_mac_menu_bar_restores_a_minimized_window_before_it_asks_for_t
     assert!(!run.commands.contains(&ViewportCommand::Visible(true)));
     assert!(run.harness.state().on_screen(Pane::Settings));
 }
+
+#[test]
+fn shell_leave_alone_skips_stop_on_exit() {
+    let told = Arc::new(Asked::default());
+    let (_, swapped) = channel();
+    let mut shell = Shell::new(
+        Box::new(FakeAround(Arc::clone(&told))),
+        Login::new(
+            Box::new(FakeLogin::new().0),
+            folder("shell-leave-alone").join("m"),
+        ),
+        swapped,
+    );
+    shell.leave_alone();
+    shell.on_exit();
+    assert!(told.calls().is_empty(), "{:?}", told.calls());
+}

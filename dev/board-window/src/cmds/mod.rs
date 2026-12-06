@@ -29,7 +29,6 @@ pub mod queuedir;
 pub mod queuepropose;
 pub mod refactorfind;
 pub mod replycheck;
-pub mod restart;
 pub mod say;
 pub mod screenguard;
 pub mod setorder;
@@ -72,7 +71,6 @@ use limitalert::LimitAlert;
 use mergedrivers::MergeDriver;
 use partbuilt::PartBuilt;
 use replycheck::ReplyCheck;
-use restart::Relaunch;
 use say::Say;
 use screenguard::ScreenGuard;
 use setorder::SetOrder;
@@ -94,9 +92,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("set-setting", "<runner|bugs|testfix|tools|refactor> <part> [value] | <groom|dig|docsweep|docsfull|doctor|triage|finder|retry|queue-add> <model|effort|source> <value> | <groom|dig|docsweep|docsfull|doctor|triage|finder|retry|queue-add> <source word> <model|effort> <value> | keep-logs-days <7 to 365> | by-size <source word> <plan|build|review> <S|M|L|XL> <model|effort> <value> | auto-update <on|off>", "one runner or job setting changed in state/sessions.json (the devboard's presses run it); workflows takes true or false. The source words of by-size and job cells are the six of set-order."),
     ("api-credit", "on|off", "the API credit switch of the devboard's Settings: on puts state/api-key.on and starts the dollar count; off takes the flag away."),
     ("antigravity", "on|off", "the Antigravity master switch of the devboard's Settings: on puts state/antigravity.on and keeps its waits; off takes the flag away."),
-    ("prw-dev", "[restart] [place]", "the devboard opens (one at a time); restart [x,y,w,h]: builds, then opens a new one at that place (Restart to update)."),
     ("dev-edition", devedition::ARGS, devedition::HELP),
-    ("board-window", "[restart] [place]", "an old window's name for prw-dev."),
     ("overlap", "<item id | title start>", "each queued or later item, in any lane, that names a file the item names, with the shared files (the dev chat folds them by hand)."),
     ("groom-check", "[tick | tend | add <title>... | sweep [--now] | start]", "the queue groom's code checks over every lane, parked and later, no model: its flags the model sweep's short list (nothing dropped, nothing asked). tick: the watchdog's call, at most hourly and on a queue change; tend: later or parked items whose needs are done go back, a down runner whose lane holds an item starts; add: whether just-added items need the model; sweep: the model sweep's task when one is due (--now: the weekly one even when none is); start: the devboard's Run, the model sweep now in its own tmux session, none while it runs."),
     ("sonar-up", "", "makes sure the local SonarQube (localhost:9000) is up before a scan, starting its stopped Docker container: exit 0 up, 3 it cannot be (one line says why)."),
@@ -198,7 +194,6 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
         "side-by-side" => sidebyside::run(tools, rest),
         "set-order" => SetOrder::run(tools, rest, board),
         "source" => source(tools, rest, board),
-        "prw-dev" | "board-window" => Relaunch::run(tools, rest),
         "dev-edition" => devedition::DevEdition::run(tools, rest),
         "groom-check" => groomcheck::run(tools, rest),
         "queuedir" => queuedir::run(tools, rest),

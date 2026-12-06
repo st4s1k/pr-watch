@@ -10,6 +10,16 @@ pub enum Choice {
     ToggleLogin,
     Uninstall,
     Quit,
+    #[cfg(feature = "dev")]
+    DevPauseAll,
+    #[cfg(feature = "dev")]
+    DevResumeAll,
+    #[cfg(feature = "dev")]
+    DevStopNow,
+    #[cfg(feature = "dev")]
+    DevStopAfter,
+    #[cfg(feature = "dev")]
+    DevStartAll,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -78,6 +88,43 @@ impl TrayMenu<'_> {
         entries.push(item(Choice::Quit, "Quit PR Watch (stops watching)", true));
         entries
     }
+
+    #[cfg(feature = "dev")]
+    pub fn entries_with_dev(&self, dev: Option<&prw_dev::tray::menu::Shown>) -> Vec<Entry> {
+        let mut entries = self.entries();
+        let Some(shown) = dev else {
+            return entries;
+        };
+        let item = |choice, title: &str, enabled: bool| Entry::Item {
+            choice,
+            title: title.into(),
+            enabled,
+            checked: None,
+        };
+        let insert_at = entries.len().saturating_sub(2);
+        let mut dev_entries = vec![Entry::Separator];
+        for row in &shown.rows {
+            dev_entries.push(Entry::Line(row.clone()));
+        }
+        dev_entries.push(Entry::Separator);
+        dev_entries.push(if shown.all_paused {
+            item(Choice::DevResumeAll, "Resume all runners", shown.runs)
+        } else {
+            item(Choice::DevPauseAll, "Pause all runners", shown.runs)
+        });
+        if shown.runs {
+            dev_entries.push(item(Choice::DevStopNow, "Stop all runners now", true));
+            dev_entries.push(item(
+                Choice::DevStopAfter,
+                "Stop all runners after current items",
+                true,
+            ));
+        } else {
+            dev_entries.push(item(Choice::DevStartAll, "Start all runners", true));
+        }
+        entries.splice(insert_at..insert_at, dev_entries);
+        entries
+    }
 }
 
 impl Choice {
@@ -92,6 +139,15 @@ impl Choice {
         Choice::Quit,
     ];
 
+    #[cfg(feature = "dev")]
+    const DEV_ALL: [Choice; 5] = [
+        Choice::DevPauseAll,
+        Choice::DevResumeAll,
+        Choice::DevStopNow,
+        Choice::DevStopAfter,
+        Choice::DevStartAll,
+    ];
+
     pub fn name(self) -> &'static str {
         match self {
             Choice::OpenWindow => "open-window",
@@ -102,10 +158,30 @@ impl Choice {
             Choice::ToggleLogin => "toggle-login",
             Choice::Uninstall => "uninstall",
             Choice::Quit => "quit",
+            #[cfg(feature = "dev")]
+            Choice::DevPauseAll => "dev-pause-all",
+            #[cfg(feature = "dev")]
+            Choice::DevResumeAll => "dev-resume-all",
+            #[cfg(feature = "dev")]
+            Choice::DevStopNow => "dev-stop-now",
+            #[cfg(feature = "dev")]
+            Choice::DevStopAfter => "dev-stop-after",
+            #[cfg(feature = "dev")]
+            Choice::DevStartAll => "dev-start-all",
         }
     }
 
     pub fn named(id: &str) -> Option<Choice> {
-        Choice::ALL.into_iter().find(|choice| choice.name() == id)
+        let base = Choice::ALL.into_iter().find(|choice| choice.name() == id);
+        #[cfg(feature = "dev")]
+        {
+            base.or_else(|| {
+                Choice::DEV_ALL
+                    .into_iter()
+                    .find(|choice| choice.name() == id)
+            })
+        }
+        #[cfg(not(feature = "dev"))]
+        base
     }
 }

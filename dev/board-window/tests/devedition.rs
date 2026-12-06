@@ -277,4 +277,22 @@ fn run_with_scopes_old_bundle_cleanup_to_apps_and_world_extra_dirs() {
     .unwrap();
     assert!(!extra.join("PR Watch (Devboard).app").exists());
 }
->>>>>>> f2b7cbbbf (fixup! The developer edition docks the devboard's cards as panes of the app, part 2: build and auto-update from the last release tag)
+
+#[test]
+fn dev_edition_removes_old_devboard_bundle_and_prw_dev_cli_runs_without_window() {
+    let help = std::process::Command::new(env!("CARGO_BIN_EXE_prw-dev"))
+        .arg("--help")
+        .output()
+        .unwrap();
+    assert!(help.status.success(), "{help:?}");
+    let text = String::from_utf8_lossy(&help.stdout);
+    assert!(
+        text.contains("usage:") && text.contains("prw-dev run help"),
+        "{text}"
+    );
+
+    let bare = std::process::Command::new(env!("CARGO_BIN_EXE_prw-dev"))
+        .output()
+        .unwrap();
+    assert_eq!(bare.status.code(), Some(2), "{bare:?}");
+}

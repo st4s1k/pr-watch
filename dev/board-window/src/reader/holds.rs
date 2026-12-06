@@ -113,6 +113,12 @@ impl Holds {
         })
     }
 
+    pub fn restarting(&self, key: &str) -> bool {
+        self.stops
+            .get(key)
+            .is_some_and(|why| why == crate::control::restart::RESTART_WHY)
+    }
+
     pub fn paused_line(&self) -> Option<String> {
         let rows: [(&str, &[&str]); 5] = [
             ("Bugs", &["bugs"]),

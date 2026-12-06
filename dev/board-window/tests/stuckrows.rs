@@ -624,3 +624,33 @@ fn a_lane_paused_by_you_makes_no_off_row() {
     let rows = rows_held(&w, &said, &queued, &dog(true, vec![]), false, &held);
     assert!(rows.iter().all(|r| r.key != "bugs-off"), "{rows:?}");
 }
+
+#[test]
+fn a_lane_off_for_restart_on_new_code_makes_no_off_row() {
+    let w = Lanes::new("stuck-restarting", ONLY_QUEUE);
+    let queued = [("bugs", 2)];
+    let said = ["10:00 start: x"];
+    let mut held = Holds::default();
+    held.stops
+        .insert("bugs".into(), "a restart on new code".into());
+    let rows = rows_held(&w, &said, &queued, &dog(true, vec![]), false, &held);
+    assert!(rows.iter().all(|r| r.key != "bugs-off"), "{rows:?}");
+    held.stops.insert("bugs".into(), "stopped by you".into());
+    let rows = rows_held(&w, &said, &queued, &dog(true, vec![]), false, &held);
+    assert!(rows.iter().any(|r| r.key == "bugs-off"), "{rows:?}");
+}
+
+#[test]
+fn a_worker_tmux_name_keeps_its_worker_number() {
+    use prw_dev::ship::lane::Lane;
+    assert_eq!(
+        Lane::of("tools", "1", "", "").tmux(),
+        "pr-watch-tools-runner"
+    );
+    assert_eq!(
+        Lane::of("tools", "2", "", "").tmux(),
+        "pr-watch-tools-runner-2"
+    );
+    assert_eq!(Lane::of("", "2", "", "").tmux(), "pr-watch-queue-2");
+    assert_eq!(Lane::of("bugs", "3", "", "").tmux(), "pr-watch-bugs-3");
+}

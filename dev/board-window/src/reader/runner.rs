@@ -44,6 +44,10 @@ pub struct Runner {
     pub ship: Option<Ship>,
     #[serde(default)]
     pub mac_held: String,
+    #[serde(default)]
+    pub wait_for: String,
+    #[serde(default)]
+    pub release_suite: bool,
 }
 
 struct Row {
@@ -248,6 +252,12 @@ fn one(
                 || (kept.read(&w.state.join(file)).is_some())
         }
     };
+    let wait_for = if alive {
+        lanes::lock_wait_for(lines).unwrap_or_default()
+    } else {
+        String::new()
+    };
+    let release_suite = alive && lanes::in_release_suite(lines);
     let state = if restarting {
         State::Restarting
     } else if !alive {
@@ -264,7 +274,7 @@ fn one(
         State::Paused
     } else if shipping_now {
         State::Shipping
-    } else if lanes::lock_wait(lines) || !idle {
+    } else if !wait_for.is_empty() || release_suite || !idle {
         State::Running
     } else {
         State::Waiting
@@ -289,6 +299,8 @@ fn one(
         } else {
             String::new()
         },
+        wait_for,
+        release_suite,
     })
 }
 

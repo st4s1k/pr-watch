@@ -205,6 +205,40 @@ mod saved_lanes {
     }
 
     #[test]
+    fn a_runner_in_the_release_suite_shows_release_suite() {
+        let mut l = lane(State::Running);
+        l.runner.as_mut().unwrap().release_suite = true;
+        let (said, tone, busy) = LaneHead::of(&l, &json!({})).pill.unwrap();
+        assert_eq!(
+            (said.as_str(), tone, busy),
+            ("Release suite", Tone::Good, true)
+        );
+    }
+
+    #[test]
+    fn a_runner_waiting_for_another_runners_cargo_shows_waits_for() {
+        let mut l = lane(State::Running);
+        l.runner.as_mut().unwrap().wait_for =
+            "the runner's release suite of a5278c9 (since 23:52)".into();
+        let (said, tone, busy) = LaneHead::of(&l, &json!({})).pill.unwrap();
+        assert_eq!(
+            (said.as_str(), tone, busy),
+            (
+                "Waits for the runner's release suite of a5278c9 (since 23:52)",
+                Tone::Plain,
+                false
+            )
+        );
+    }
+
+    #[test]
+    fn a_runner_with_an_empty_queue_and_no_build_shows_idle() {
+        let l = lane(State::Waiting);
+        let (said, tone, busy) = LaneHead::of(&l, &json!({})).pill.unwrap();
+        assert_eq!((said.as_str(), tone, busy), ("Idle", Tone::Plain, false));
+    }
+
+    #[test]
     fn a_stuck_lane_says_stuck_with_its_stage() {
         let mut l = pushing();
         l.stuck = Some(doctors_row(

@@ -118,7 +118,7 @@ impl<'a> GitCall<'a> {
             }
         }
         if let Some(line) = KeptOff::line(&format!("git {sub}")) {
-            return Err(Error::KeptOff(line));
+            return Err(Error::KeptOff(line.into()));
         }
         let remote_read = sub == "remote" && is_remote_read(&args[1..]);
         let branch_read = sub == "branch" && is_branch_read(&args[1..]);

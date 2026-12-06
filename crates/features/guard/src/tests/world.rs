@@ -80,8 +80,8 @@ fn bash_call(folder: &str, command: &str) -> Value {
     json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": folder})
 }
 
-pub(crate) fn hook(s: &World, limits: &str, call: &Value) -> Said {
-    let limits = Limits::parse(Cli::Claude, limits, no_cache, no_ref, untracked).unwrap();
+fn hook_for(cli: Cli, s: &World, limits: &str, call: &Value) -> Said {
+    let limits = Limits::parse(cli, limits, no_cache, no_ref, untracked).unwrap();
     let state_dir = Some(&s.state_dir);
     match ToolCall::of(call, &limits, state_dir).check() {
         Ok(_) => Said {
@@ -102,6 +102,14 @@ pub(crate) fn hook(s: &World, limits: &str, call: &Value) -> Said {
             }
         }
     }
+}
+
+pub(crate) fn hook(s: &World, limits: &str, call: &Value) -> Said {
+    hook_for(Cli::Claude, s, limits, call)
+}
+
+pub(crate) fn agy_hook(s: &World, limits: &str, call: &Value) -> Said {
+    hook_for(Cli::Agy, s, limits, call)
 }
 
 pub(crate) fn bash(s: &World, limits: &str, folder: &str, command: &str) -> Said {

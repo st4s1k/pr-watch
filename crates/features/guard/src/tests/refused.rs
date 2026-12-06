@@ -1,4 +1,8 @@
-use crate::world::{bash, limits, nothing_to_add, refusal_record, refusal_records, refused, world};
+use serde_json::json;
+
+use crate::world::{
+    agy_hook, bash, limits, nothing_to_add, refusal_record, refusal_records, refused, world,
+};
 
 #[test]
 fn a_refused_git_grep_is_info_with_nothing_to_add_and_a_step_the_list_lacks_a_warning() {
@@ -215,4 +219,21 @@ fn a_bare_form_of_a_review_word_names_the_full_word_and_is_info() {
     );
     let record = refusal_record(&s, "prw heartbeat");
     assert_eq!(record["severity"], "info", "{record}");
+}
+
+#[test]
+fn a_refused_agy_helper_tool_is_info_with_nothing_to_add() {
+    let (s, folder) = world();
+    let review = limits("review", &folder, &[]);
+    let call = json!({
+        "cwd": folder,
+        "conversationId": "conv-1",
+        "toolCall": {"name": "exit_plan_mode", "args": {}}
+    });
+
+    let denied = agy_hook(&s, &review, &call);
+    assert!(refused(&denied), "{}", denied.err);
+    let hint = nothing_to_add(&s, "exit_plan_mode");
+    assert!(hint.contains("kept off on purpose"), "{hint}");
+    assert_eq!(refusal_records(&s), 1);
 }

@@ -108,7 +108,7 @@ impl GhCall<'_> {
             return Err("PR Watch merges and reviews, you do not".into());
         }
         if let Some(kept) = KeptOff::line(&format!("gh {line}")) {
-            return Err(Error::KeptOff(kept));
+            return Err(Error::KeptOff(kept.into()));
         }
         let allowed = self
             .limits

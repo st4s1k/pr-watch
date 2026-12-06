@@ -76,7 +76,7 @@ impl<'a> ToolCall<'a> {
                 {
                     Ok(Pass::Plain)
                 } else {
-                    Err(Error::Refused(format!(
+                    Err(Error::KeptOff(format!(
                         "PR Watch's sessions do not use {}",
                         self.parsed.name
                     )))

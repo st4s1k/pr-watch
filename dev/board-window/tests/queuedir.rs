@@ -1320,6 +1320,36 @@ fn join_on_a_building_item_adds_the_part_and_the_record() {
 }
 
 #[test]
+fn join_refuses_a_part_the_item_already_holds() {
+    let w = ready("join-duplicate");
+    add(&w.q, "one", "One thing.");
+    let first = text_file(&w, "yes1.md", "Part 5: do thing\nFirst body.\n");
+    call(&w.q, &["join", "tools", "one", &first]).unwrap();
+    let words_before = md(&w.q, "one.md");
+    let head_before = git(&w.origin, &["rev-parse", "queue"]);
+    let again = text_file(&w, "yes2.md", "Part 5: do thing   \nOther body.\n");
+    let why = call(&w.q, &["join", "tools", "one", &again]).unwrap_err();
+    assert!(why.contains("queuedir replace"), "{why}");
+    assert_eq!(md(&w.q, "one.md"), words_before);
+    assert_eq!(git(&w.origin, &["rev-parse", "queue"]), head_before);
+}
+
+#[test]
+fn join_adds_a_second_part_with_a_different_first_line() {
+    let w = ready("join-second");
+    add(&w.q, "one", "One thing.");
+    let first = text_file(&w, "yes1.md", "Part 5: do thing\n");
+    let second = text_file(&w, "yes2.md", "Part 6: do other\n");
+    call(&w.q, &["join", "tools", "one", &first]).unwrap();
+    call(&w.q, &["join", "tools", "one", &second]).unwrap();
+    let words = md(&w.q, "one.md");
+    assert!(words.contains("): Part 5: do thing\n"), "{words}");
+    assert!(words.contains("): Part 6: do other\n"), "{words}");
+    let record = fs::read_to_string(w.q.tools.join("state/joined/one-thing.md")).unwrap();
+    assert_eq!(record, "Part 5: do thing\nPart 6: do other\n");
+}
+
+#[test]
 fn join_on_a_done_item_is_refused_with_the_follow_up_hint() {
     let w = ready("join-done");
     add(&w.q, "one", "One thing.");

@@ -413,14 +413,45 @@ fn built_lines_of(md: &str) -> HashMap<u32, (String, String)> {
     lines
 }
 
-pub fn plan_sizes(plan: &str) -> HashMap<u32, String> {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlanPart {
+    pub n: u32,
+    pub size: String,
+    pub words: String,
+}
+
+pub fn plan_parts(plan: &str) -> Vec<PlanPart> {
     plan.lines()
         .filter_map(|line| line.strip_prefix("###").or_else(|| line.strip_prefix("##")))
-        .filter_map(|rest| rest.strip_prefix(" Part ")?.split_once(" ("))
-        .filter_map(|(n, rest)| {
-            let size = rest.split_once("):")?.0;
-            matches!(size, "S" | "M" | "L" | "XL").then_some((n.parse().ok()?, size.to_string()))
+        .filter_map(|rest| rest.strip_prefix(" Part "))
+        .filter_map(|rest| {
+            let (head, tail) = rest.split_once(':')?;
+            let (n, size) = match head.split_once(" (") {
+                Some((n, rest)) => {
+                    let size = rest.strip_suffix(')').unwrap_or("");
+                    let size = if matches!(size, "S" | "M" | "L" | "XL") {
+                        size.to_string()
+                    } else {
+                        String::new()
+                    };
+                    (n, size)
+                }
+                None => (head, String::new()),
+            };
+            Some(PlanPart {
+                n: n.trim().parse().ok()?,
+                size,
+                words: words_of(tail),
+            })
         })
+        .collect()
+}
+
+pub fn plan_sizes(plan: &str) -> HashMap<u32, String> {
+    plan_parts(plan)
+        .into_iter()
+        .filter(|p| !p.size.is_empty())
+        .map(|p| (p.n, p.size))
         .collect()
 }
 

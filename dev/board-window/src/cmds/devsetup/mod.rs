@@ -29,7 +29,7 @@ const PARTS: [(&str, &str); 15] = [
     ("work", "the work folders, together in pr-watch-work.noindex beside the clone (Spotlight skips a name ending in .noindex), pr-watch-work a link to it (PR_WATCH_WORK names another place), each a worktree of this clone at origin/main; and ~/.pr-watch-dev/queue, the worktree of the branch queue"),
     ("builds", "the builds disk: ~/.pr-watch-dev/prw-builds.sparseimage, a sparse APFS image made and attached without sudo at ~/.pr-watch-dev/prw-builds, its fsevents log off; the runners' cargo builds put their target folders there"),
     ("state", "the local files (state, sessions, topics, queue, mockups, usage, shots) moved once from dev/ to ~/.pr-watch-dev, while the runners are stopped; ~/.pr-watch-dev/state/ given the defaults in dev/defaults/ (gate.json, sessions.json) where it has none; a Mac whose runner never ran also gets STOPPED, its runner waits for Start on the dev board"),
-    ("agent", "the LaunchAgent local.pr-watch-runner: at login prw-dev run boot, which starts the runners unless you stopped them; this shell's PATH, so it finds node, tmux, gh and claude"),
+    ("agent", "the LaunchAgent local.pr-watch-runner: at login prw-dev run boot, which starts the runners unless you stopped them; this shell's PATH, so it finds node, tmux, gh, claude and agy"),
     ("board", "the dev board: node 22.18 or newer, TypeScript's tsc, one link for each skill folder of dev/skills/ and for each agent file of dev/agents/ (the dev chat's agent types), and the board's window built (board-window/, cargo)"),
     ("hooks", "the dev session's hooks in the clone's .claude/settings.local.json: the usage gate, the guard, the topic check, the session size reminder, the chat's room, the open topics, the settle mod, the open-choice check, and the runner's commands allowed"),
     ("ticketboard", "the ticket board (dev/ticketboard): its program built with cargo (crates/ticketboard) and linked as ~/.local/bin/ticketboard, ~/.claude/skills/ticketboard a link to its plugin folder, the ticket-tools marketplace pointed at dev/ticketboard, and PR Watch's tickets_dir moved to the board's own config (~/.config/ticketboard/config.json)"),
@@ -40,7 +40,7 @@ const PARTS: [(&str, &str); 15] = [
     ("sonar", "SonarQube for the releases' scan: the sonar CLI linked in ~/.local/bin, host.docker.internal in /etc/hosts, Docker, the server at localhost:9000 and the CLI's login; it prints what is missing and runs no sudo and no login"),
     ("ci", "the three systems' runners for the github.com copy: Actions on there, a macOS runner in ~/actions-runner-prw and a Linux runner in Docker (prw-linux-runner), each only when not there yet"),
     ("macos", "times the first start of a tiny new program; over 1 s, one line says to add your terminal under System Settings › Privacy & Security › Developer Tools; it never fails setup"),
-    ("check", "gh logged in to origin's host, Claude Code logged in, the strings check's words file there (~/.pr-watch-dev/strings.txt, copied by hand from another Mac); for each one missing, the one command that fixes it"),
+    ("check", "gh logged in to origin's host, Claude Code or Antigravity logged in, the strings check's words file there (~/.pr-watch-dev/strings.txt, copied by hand from another Mac); for each one missing, the one command that fixes it"),
 ];
 
 pub struct Setup {

@@ -138,7 +138,7 @@ fn all_open(mode: &str) -> Harness<'static, Board> {
 fn away_title() -> String {
     let n = saved()["sessions"]["away"].as_array().unwrap().len();
     format!(
-        "{n} other Claude session{} on this Mac",
+        "{n} other session{} on this Mac",
         if n == 1 { "" } else { "s" }
     )
 }

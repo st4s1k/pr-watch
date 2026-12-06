@@ -195,7 +195,7 @@ impl Trouble {
         if said.trim() != key {
             state.write(CLAUDE_QUIET, &format!("{key}\n"));
             state.say(&format!(
-                "watchdog: Claude is not answering, waiting ({what})"
+                "watchdog: no session is answering, waiting ({what})"
             ));
         }
         true
@@ -223,7 +223,7 @@ impl Trouble {
         if let Some(session) = own_agy.filter(|_| matches!(s.stage, "Build" | "triage")) {
             sessions.end(&session.pid);
             state.say(&format!(
-                "watchdog: {} {} Antigravity session stuck: ended, it goes on as Claude",
+                "watchdog: {} {} Antigravity session stuck: ended, it goes on with the next source",
                 l.name, s.stage
             ));
             return true;

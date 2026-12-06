@@ -1,6 +1,8 @@
 use crate::cmds::devhome::DevHome;
 use crate::slow;
 use num_traits::ToPrimitive;
+use prw_core::cli::Cli;
+use prw_core::statedir::StateDir;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
@@ -16,8 +18,37 @@ pub struct Health {
     pub red_since: Option<String>,
 }
 
-const CHECKS: [&str; 3] = ["GitHub", "Claude's servers", "Claude's login"];
+pub struct ProviderHealth {
+    pub name: &'static str,
+    pub installed: bool,
+    pub network_ok: bool,
+    pub logged_in: bool,
+}
+
 const TIME: &str = "%Y-%m-%dT%H:%M:%S";
+
+pub fn evaluate(github_ok: bool, providers: &[ProviderHealth]) -> Vec<String> {
+    let mut failing = Vec::new();
+    if !github_ok {
+        failing.push("GitHub".to_string());
+    }
+    let installed: Vec<&ProviderHealth> = providers.iter().filter(|p| p.installed).collect();
+    if installed.is_empty() {
+        failing.push("no provider".to_string());
+        return failing;
+    }
+    if !installed.iter().any(|p| p.network_ok && p.logged_in) {
+        for provider in installed {
+            if !provider.network_ok {
+                failing.push(format!("{}'s servers", provider.name));
+            }
+            if !provider.logged_in {
+                failing.push(format!("{}'s login", provider.name));
+            }
+        }
+    }
+    failing
+}
 
 pub fn host_of(url: &str) -> String {
     let host = url.find('@').map_or(url, |i| &url[i + 1..]);
@@ -129,17 +160,6 @@ fn claude_servers() -> bool {
     client.is_ok_and(|c| c.get("https://api.anthropic.com/").send().is_ok())
 }
 
-fn claude_login(repo: &Path) -> bool {
-    let said = slow::ran(
-        &call(&["claude", "auth", "status"]),
-        repo,
-        Duration::from_secs(40),
-    );
-    said.ok()
-        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
-        .is_some_and(|v| v["loggedIn"] == Value::Bool(true))
-}
-
 fn load(file: &Path) -> Map<String, Value> {
     super::files::object(file)
 }
@@ -149,26 +169,58 @@ fn check(tools: &Path, file: &Path) -> Health {
         || tools.parent().unwrap_or(tools).to_path_buf(),
         PathBuf::from,
     );
-    let answers = std::thread::scope(|s| {
-        let (g, c, l) = (
-            s.spawn(|| github(&repo)),
-            s.spawn(claude_servers),
-            s.spawn(|| claude_login(&repo)),
-        );
-        [
+    let state_dir = DevHome::of(tools).join("state");
+    let _ = std::fs::create_dir_all(&state_dir);
+    let (github_ok, providers) = std::thread::scope(|s| {
+        let g = s.spawn(|| github(&repo));
+        let p: Vec<_> = Cli::ALL
+            .into_iter()
+            .map(|cli| {
+                let state_dir = &state_dir;
+                s.spawn(move || {
+                    let name = if cli == Cli::Claude {
+                        "Claude"
+                    } else {
+                        cli.name()
+                    };
+                    if cli.program().is_err() {
+                        return ProviderHealth {
+                            name,
+                            installed: false,
+                            network_ok: true,
+                            logged_in: true,
+                        };
+                    }
+                    let provider = cli.provider();
+                    let (network_ok, logged_in) = std::thread::scope(|inner| {
+                        let net =
+                            inner.spawn(|| !provider.needs_network_probe() || claude_servers());
+                        let login = inner.spawn(|| {
+                            provider
+                                .signed_in(&StateDir::new(state_dir.clone()))
+                                .is_none()
+                        });
+                        (net.join().unwrap_or(false), login.join().unwrap_or(false))
+                    });
+                    ProviderHealth {
+                        name,
+                        installed: true,
+                        network_ok,
+                        logged_in,
+                    }
+                })
+            })
+            .collect();
+        (
             g.join().unwrap_or(false),
-            c.join().unwrap_or(false),
-            l.join().unwrap_or(false),
-        ]
+            p.into_iter()
+                .filter_map(|h| h.join().ok())
+                .collect::<Vec<_>>(),
+        )
     });
-    let failing: Vec<&str> = CHECKS
-        .iter()
-        .zip(answers)
-        .filter(|(_, ok)| !ok)
-        .map(|(name, _)| *name)
-        .collect();
-    let h = next_health(&failing, &load(file), &jiff::Zoned::now());
-    let _ = std::fs::create_dir_all(DevHome::of(tools).join("state"));
+    let failing = evaluate(github_ok, &providers);
+    let refs: Vec<&str> = failing.iter().map(String::as_str).collect();
+    let h = next_health(&refs, &load(file), &jiff::Zoned::now());
     slow::keep(
         tools,
         "health.json",

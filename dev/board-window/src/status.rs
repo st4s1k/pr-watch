@@ -21,7 +21,7 @@ use std::fmt::Write as _;
 
 const ICON: f32 = 16.0;
 
-const WATCHDOG: &str = "The watchdog starts a doctor, a Claude session that fixes things, when a lane stops on its own, a release fails or something is stuck: at most 3 per lane in 12 h.";
+const WATCHDOG: &str = "The watchdog starts a doctor, a session that fixes things, when a lane stops on its own, a release fails or something is stuck: at most 3 per lane in 12 h.";
 
 const BUILDS: &str = "One Mac builds at a time, the one that holds the build lock on origin. While another Mac holds it, no build starts here.";
 

@@ -374,6 +374,107 @@ fn state_excludes_the_unmoved_folders_until_they_move() {
 }
 
 #[test]
+fn check_part_passes_on_antigravity_only_mac() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let (top, repo) = clone("agy-only");
+    let words = top.join("home/.pr-watch-dev/strings.txt");
+    write(&words, "zorblax\n");
+    let bin = top.join("bin");
+    let agy = bin.join("agy");
+    let gh = bin.join("gh");
+    write(&agy, "#!/bin/sh\necho 'gemini-2.5-pro'\n");
+    write(&gh, "#!/bin/sh\nexit 0\n");
+    fs::set_permissions(&agy, fs::Permissions::from_mode(0o755)).unwrap();
+    fs::set_permissions(&gh, fs::Permissions::from_mode(0o755)).unwrap();
+    for args in [
+        &["init", "-q"][..],
+        &["remote", "add", "origin", "https://github.com/o/r"][..],
+    ] {
+        let mut cmd = Command::new("git");
+        cmd.arg("-C").arg(&repo).args(args);
+        for (key, _) in std::env::vars() {
+            if key.starts_with("GIT_") {
+                cmd.env_remove(key);
+            }
+        }
+        assert!(cmd.status().unwrap().success(), "{args:?}");
+    }
+    let path = format!("{}:/usr/bin:/bin", bin.display());
+    let out = setup(&top, &repo, "check", &[("PATH", &path), ("PRW_PLACES", "")]);
+    let text = said(&out);
+    assert_eq!(out.status.code(), Some(0), "{text}");
+    assert!(text.contains("Claude Code: not installed"), "{text}");
+    assert!(text.contains("Antigravity: logged in"), "{text}");
+    assert!(
+        !text.contains("curl -fsSL https://claude.ai/install.sh"),
+        "{text}"
+    );
+    let _ = fs::remove_dir_all(&top);
+}
+
+#[test]
+fn check_part_passes_when_both_clis_installed_and_only_one_logged_in() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let (top, repo) = clone("both-clis-one-login");
+    let words = top.join("home/.pr-watch-dev/strings.txt");
+    write(&words, "zorblax\n");
+    let bin = top.join("bin");
+    let agy = bin.join("agy");
+    let claude = bin.join("claude");
+    let gh = bin.join("gh");
+    write(&agy, "#!/bin/sh\necho 'gemini-2.5-pro'\n");
+    write(&claude, "#!/bin/sh\necho '{\"loggedIn\":false}'\n");
+    write(&gh, "#!/bin/sh\nexit 0\n");
+    for exe in [&agy, &claude, &gh] {
+        fs::set_permissions(exe, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    for args in [
+        &["init", "-q"][..],
+        &["remote", "add", "origin", "https://github.com/o/r"][..],
+    ] {
+        let mut cmd = Command::new("git");
+        cmd.arg("-C").arg(&repo).args(args);
+        for (key, _) in std::env::vars() {
+            if key.starts_with("GIT_") {
+                cmd.env_remove(key);
+            }
+        }
+        assert!(cmd.status().unwrap().success(), "{args:?}");
+    }
+    let path = format!("{}:/usr/bin:/bin", bin.display());
+    let out = setup(&top, &repo, "check", &[("PATH", &path), ("PRW_PLACES", "")]);
+    let text = said(&out);
+    assert_eq!(out.status.code(), Some(0), "{text}");
+    assert!(
+        text.contains("Claude Code: claude is not logged in"),
+        "{text}"
+    );
+    assert!(text.contains("Antigravity: logged in"), "{text}");
+    assert!(
+        !text.contains("Run claude auth login in a terminal."),
+        "{text}"
+    );
+    assert!(!text.contains("Still needed on this Mac"), "{text}");
+
+    write(&agy, "#!/bin/sh\nexit 0\n");
+    fs::set_permissions(&agy, fs::Permissions::from_mode(0o755)).unwrap();
+    let out = setup(&top, &repo, "check", &[("PATH", &path), ("PRW_PLACES", "")]);
+    let text = said(&out);
+    assert_eq!(out.status.code(), Some(1), "{text}");
+    assert!(
+        text.contains("Run claude auth login in a terminal."),
+        "{text}"
+    );
+    assert!(
+        text.contains("Run agy in a terminal and sign in."),
+        "{text}"
+    );
+    let _ = fs::remove_dir_all(&top);
+}
+
+#[test]
 fn hooks_drop_the_watch_check_and_keep_the_rest() {
     let (top, repo) = clone("watch");
     let file = repo.join(".claude/settings.local.json");

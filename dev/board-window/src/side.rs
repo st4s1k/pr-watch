@@ -149,7 +149,7 @@ impl Side {
     fn away_sessions(ui: &mut Ui, b: &mut Board, away: &[Own]) {
         let n = away.len();
         let words = format!(
-            "{n} other Claude session{} on this Mac",
+            "{n} other session{} on this Mac",
             if n == 1 { "" } else { "s" }
         );
         ui.add_space(SUBHEAD_GAP);

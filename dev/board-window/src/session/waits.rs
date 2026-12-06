@@ -7,8 +7,8 @@ use crate::ship::macwait::{Hold, POLL};
 pub const LOOK: u64 = 30;
 pub const PROBE_EVERY: i64 = 300;
 
-pub const PAUSED_WHY: &str = "paused by you: no Claude session starts until Resume";
-pub const STOP_WHY: &str = "Stop now pressed: no Claude session starts";
+pub const PAUSED_WHY: &str = "paused by you: no session starts until Resume";
+pub const STOP_WHY: &str = "Stop now pressed: no session starts";
 
 pub struct Waits;
 

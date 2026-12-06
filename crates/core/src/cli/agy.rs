@@ -467,16 +467,16 @@ impl Provider for Agy {
                             background,
                         });
                     }
-                    let has_usage = entry["input_tokens"].is_u64()
-                        || entry["output_tokens"].is_u64()
-                        || entry["cache_read_tokens"].is_u64();
+                    let has_usage = entry["input_tokens"].is_number()
+                        || entry["output_tokens"].is_number()
+                        || entry["cache_read_tokens"].is_number();
                     let tokens = has_usage.then(|| LogTokens {
                         model: entry["model"].as_str().unwrap_or_default().to_string(),
-                        input: entry["input_tokens"].as_u64().unwrap_or(0),
-                        cache_read: entry["cache_read_tokens"].as_u64().unwrap_or(0),
-                        cache_creation: 0,
-                        cache_creation_1h: 0,
-                        output: entry["output_tokens"].as_u64().unwrap_or(0),
+                        input: entry["input_tokens"].as_f64().unwrap_or(0.0),
+                        cache_read: entry["cache_read_tokens"].as_f64().unwrap_or(0.0),
+                        cache_creation: 0.0,
+                        cache_creation_1h: 0.0,
+                        output: entry["output_tokens"].as_f64().unwrap_or(0.0),
                         message_key: if entry["step_index"].is_null() {
                             String::new()
                         } else {

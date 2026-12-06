@@ -213,9 +213,9 @@ fn an_agy_transcript_gives_its_turns_calls_and_results() {
     assert_eq!(entries[1].calls[1].name, "run_command");
     let tokens = entries[1].tokens.as_ref().expect("planner tokens");
     assert_eq!(tokens.model, "gemini-4-neon-high");
-    assert_eq!(tokens.input, 2101);
-    assert_eq!(tokens.cache_read, 8331);
-    assert_eq!(tokens.output, 728);
+    assert_eq!(tokens.input, 2101.0);
+    assert_eq!(tokens.cache_read, 8331.0);
+    assert_eq!(tokens.output, 728.0);
 
     assert_eq!(entries[2].who, LogWho::Result);
     assert_eq!(entries[2].results.len(), 1);

@@ -36,7 +36,7 @@ fn sessions_open(read: Value, width: f32) -> H {
     let away = read["sessions"]["away"].as_array().unwrap().len();
     let mut h = drawn_from(Board::new(read), width);
     fold(&mut h, "Sessions");
-    fold(&mut h, &format!("{away} other Claude sessions on this Mac"));
+    fold(&mut h, &format!("{away} other sessions on this Mac"));
     h
 }
 

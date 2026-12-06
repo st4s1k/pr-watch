@@ -323,12 +323,10 @@ impl Board {
         board.restart.newer = Arc::new(restart::Newer::waking(Arc::new(Mutex::new(Some(
             ctx.clone(),
         )))));
-        let newer = Arc::clone(&board.restart.newer);
         live.slow = Some(crate::slow::start(
             tools,
             crate::slow::Calls::of(tools),
             live.wake.clone(),
-            newer,
         ));
         board.follow(live);
         board
@@ -344,9 +342,7 @@ impl Board {
         parts::start(ctx);
     }
 
-    pub fn logic(&mut self, ctx: &egui::Context) {
-        restart::auto_start(ctx, self);
-    }
+    pub fn logic(&mut self, _ctx: &egui::Context) {}
 
     pub fn tray_press(&mut self, ctx: &egui::Context, press: crate::tray::menu::Press) {
         use crate::tray::menu::Press;

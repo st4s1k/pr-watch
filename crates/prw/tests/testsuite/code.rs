@@ -2202,7 +2202,7 @@ mod swift_gone {
     fn the_bundle_starts_prw_as_the_window() {
         let build = std::fs::read_to_string(root().join("bin/build-app.sh")).unwrap();
         assert!(
-            build.contains(r#"cp "$WORK/prw" "$APP/Contents/MacOS/PR Watch""#),
+            build.contains(r#"cp "$WORK/prw" "$APP/Contents/MacOS/$EXECUTABLE""#),
             "the app's program is not prw"
         );
     }

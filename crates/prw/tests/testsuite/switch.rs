@@ -363,14 +363,14 @@ mod switch_app {
     fn the_app_is_prw_itself_and_names_no_python() {
         let build = read("bin/build-app.sh");
         assert!(
-            build.contains(r#"cp "$WORK/prw" "$APP/Contents/MacOS/PR Watch""#),
+            build.contains(r#"cp "$WORK/prw" "$APP/Contents/MacOS/$EXECUTABLE""#),
             "the bundle's program is not prw"
         );
         assert!(!build.contains("swiftc"), "the build still compiles Swift");
         let plist = read("crates/window/assets/Info.plist.template");
         assert!(
-            plist.contains("<key>CFBundleExecutable</key><string>PR Watch</string>"),
-            "the bundle does not start PR Watch"
+            plist.contains("<key>CFBundleExecutable</key><string>__EXECUTABLE__</string>"),
+            "the bundle does not start its executable"
         );
         assert!(
             plist.contains("<key>LSUIElement</key><false/>"),

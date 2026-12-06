@@ -1,48 +1,30 @@
-use crate::program::Program;
-use crate::slow;
+use crate::cmds::devhome::DevHome;
 use crate::Error;
-use icns::{IconFamily, IconType, PixelFormat};
-use image::imageops::{resize, FilterType};
-use std::cmp::Reverse;
-use std::fmt::Write as _;
+use prw_core::branches::Branches;
+use prw_core::github::GhCli;
+use prw_updates::{download_verified, Edition, Release};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
-use std::sync::OnceLock;
+use std::process::Command;
 use std::time::Duration;
 
 const NAME: &str = "PR Watch (Dev)";
-const ID: &str = "local.pr-watch.dev-edition";
 const OLD_ID: &str = "local.pr-watch.devboard";
 const EXECUTABLE: &str = "PR Watch (Dev)";
-const ICON: &[u8] = include_bytes!("../../assets/devboard-app-icon.png");
 
 pub const ARGS: &str = "[--restart] [--open]";
-pub const HELP: &str = "builds or updates /Applications/PR Watch (Dev).app from the newest shipped release tag (never main); --restart relaunches it, --open opens it.";
-
-const TYPES: &[(IconType, u32)] = &[
-    (IconType::RGBA32_16x16, 16),
-    (IconType::RGBA32_16x16_2x, 32),
-    (IconType::RGBA32_32x32, 32),
-    (IconType::RGBA32_32x32_2x, 64),
-    (IconType::RGBA32_128x128, 128),
-    (IconType::RGBA32_128x128_2x, 256),
-    (IconType::RGBA32_256x256, 256),
-    (IconType::RGBA32_256x256_2x, 512),
-    (IconType::RGBA32_512x512, 512),
-    (IconType::RGBA32_512x512_2x, 1024),
-];
+pub const HELP: &str = "installs or updates /Applications/PR Watch (Dev).app from the newest release's dev DMG; --restart relaunches it, --open opens it.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
-    Build,
+    Install,
     Open,
     Restart,
 }
 
 impl Mode {
     pub fn parse(args: &[String]) -> Result<Self, Error> {
-        let mut mode = Mode::Build;
+        let mut mode = Mode::Install;
         for arg in args {
             match arg.as_str() {
                 "--open" => mode = Mode::Open,
@@ -59,17 +41,11 @@ impl Mode {
 }
 
 pub trait DevEditionWorld {
-    fn release_tags(&self, tools: &Path) -> Result<Vec<String>, Error>;
-    fn checkout_tag(&self, tools: &Path, worktree: &Path, tag: &str) -> Result<(), Error>;
-    fn build_and_stage(
-        &self,
-        worktree: &Path,
-        tools: &Path,
-        tag: &str,
-        apps: &Path,
-    ) -> Result<PathBuf, Error>;
+    fn upstream(&self, tools: &Path) -> Result<(String, String), Error>;
+    fn install_dmg(&self, dmg: &Path, apps: &Path) -> Result<PathBuf, Error>;
     fn open_app(&self, app: &Path) -> Result<(), Error>;
     fn restart_app(&self, app: &Path) -> Result<(), Error>;
+    fn dev_home(&self) -> DevHome;
     fn extra_cleanup_dirs(&self) -> Vec<PathBuf> {
         Vec::new()
     }
@@ -78,135 +54,19 @@ pub trait DevEditionWorld {
 pub struct RealDevEdition;
 
 impl DevEditionWorld for RealDevEdition {
-    fn release_tags(&self, tools: &Path) -> Result<Vec<String>, Error> {
-        let repo = DevEdition::repo(tools);
-        let prw = DevEdition::prw_bin(&repo)?;
-        let out = Command::new(&prw)
-            .args(["update", "releases", "--json"])
-            .env("PRW_RELEASE_DIR", &repo)
-            .current_dir(&repo)
-            .stdin(Stdio::null())
-            .output()?;
-        let stdout = String::from_utf8_lossy(&out.stdout);
-        if !stdout.trim().is_empty() {
-            return DevEdition::parse_releases(&stdout);
-        }
-        let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
-        let why = if stderr.is_empty() {
-            format!(
-                "prw update releases exited {}",
-                out.status.code().unwrap_or(1)
-            )
-        } else {
-            stderr
+    fn upstream(&self, tools: &Path) -> Result<(String, String), Error> {
+        let place = DevEdition::upstream_of(&DevEdition::repo(tools))
+            .ok_or_else(|| Error::Failed("this copy does not say where its releases are".into()))?;
+        let Some((host, repo)) = place.split_once('/') else {
+            return Err(Error::Failed(format!(
+                "cannot read host and repo from {place}"
+            )));
         };
-        Err(Error::Failed(why))
+        Ok((host.to_string(), repo.to_string()))
     }
 
-    fn checkout_tag(&self, tools: &Path, worktree: &Path, tag: &str) -> Result<(), Error> {
-        let repo = DevEdition::repo(tools);
-        let repo_str = repo.to_string_lossy().into_owned();
-        slow::ran(
-            &[
-                "git".into(),
-                "-C".into(),
-                repo_str.clone(),
-                "fetch".into(),
-                "origin".into(),
-                "tag".into(),
-                tag.to_string(),
-                "--no-tags".into(),
-            ],
-            &repo,
-            Duration::from_secs(60),
-        )?;
-        if worktree.join(".git").exists() {
-            let wt = worktree.to_string_lossy().into_owned();
-            slow::ran(
-                &[
-                    "git".into(),
-                    "-C".into(),
-                    wt.clone(),
-                    "checkout".into(),
-                    "--detach".into(),
-                    tag.to_string(),
-                ],
-                worktree,
-                Duration::from_secs(30),
-            )?;
-            slow::ran(
-                &[
-                    "git".into(),
-                    "-C".into(),
-                    wt,
-                    "reset".into(),
-                    "--hard".into(),
-                    tag.to_string(),
-                ],
-                worktree,
-                Duration::from_secs(30),
-            )?;
-        } else {
-            if let Some(parent) = worktree.parent() {
-                fs::create_dir_all(parent)?;
-            }
-            let _ = Command::new("git")
-                .args(["-C", &repo_str, "worktree", "prune"])
-                .status();
-            let wt = worktree.to_string_lossy().into_owned();
-            slow::ran(
-                &[
-                    "git".into(),
-                    "-C".into(),
-                    repo_str,
-                    "worktree".into(),
-                    "add".into(),
-                    "--detach".into(),
-                    wt,
-                    tag.to_string(),
-                ],
-                &repo,
-                Duration::from_secs(60),
-            )?;
-        }
-        Ok(())
-    }
-
-    fn build_and_stage(
-        &self,
-        worktree: &Path,
-        tools: &Path,
-        tag: &str,
-        apps: &Path,
-    ) -> Result<PathBuf, Error> {
-        let target_dir = worktree.join("target");
-        let out = Command::new(Program::cargo())
-            .args([
-                "build",
-                "--release",
-                "--locked",
-                "-p",
-                "prw",
-                "-p",
-                "prw-host",
-                "--features",
-                "dev",
-                "--manifest-path",
-            ])
-            .arg(worktree.join("Cargo.toml"))
-            .env("CARGO_TARGET_DIR", &target_dir)
-            .env("PRW_BUILT_FOR", tag)
-            .current_dir(worktree)
-            .output()?;
-        if !out.status.success() {
-            let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
-            return Err(Error::Failed(if err.is_empty() {
-                "cargo build --features dev failed".into()
-            } else {
-                err
-            }));
-        }
-        DevEdition::assemble_bundle(worktree, tools, &target_dir.join("release"), tag, apps)
+    fn install_dmg(&self, dmg: &Path, apps: &Path) -> Result<PathBuf, Error> {
+        DevEdition::install_from_dmg(dmg, apps)
     }
 
     fn open_app(&self, app: &Path) -> Result<(), Error> {
@@ -260,6 +120,10 @@ impl DevEditionWorld for RealDevEdition {
         }
     }
 
+    fn dev_home(&self) -> DevHome {
+        DevHome::mac()
+    }
+
     fn extra_cleanup_dirs(&self) -> Vec<PathBuf> {
         DevEdition::user_apps().into_iter().collect()
     }
@@ -270,13 +134,6 @@ pub struct DevEdition;
 impl DevEdition {
     fn repo(tools: &Path) -> PathBuf {
         tools.parent().unwrap_or(tools).to_path_buf()
-    }
-
-    pub fn worktree(tools: &Path) -> PathBuf {
-        let repo = Self::repo(tools);
-        repo.parent()
-            .unwrap_or(&repo)
-            .join("pr-watch-work.noindex/dev-edition")
     }
 
     pub fn app_path(apps: &Path) -> PathBuf {
@@ -310,84 +167,6 @@ impl DevEdition {
         (is_self, others)
     }
 
-    pub fn prw_bin_in(repo: &Path, apps: &Path, home: Option<&Path>) -> Result<PathBuf, Error> {
-        let mut candidates = vec![
-            repo.join("bin/prw"),
-            repo.join("target/release/prw"),
-            Self::app_path(apps).join("Contents/Resources/pr-watch/bin/prw"),
-            apps.join("PR Watch.app/Contents/Resources/pr-watch/bin/prw"),
-        ];
-        if let Some(home) = home {
-            candidates.push(home.join(".local/bin/prw"));
-        }
-        if let Some(found) = candidates.into_iter().find(|p| p.is_file()) {
-            return Ok(found);
-        }
-        Err(Error::Failed(
-            "could not find prw binary to query releases".into(),
-        ))
-    }
-
-    fn prw_bin(repo: &Path) -> Result<PathBuf, Error> {
-        let home = std::env::var_os("HOME").map(PathBuf::from);
-        Self::prw_bin_in(repo, Path::new("/Applications"), home.as_deref())
-    }
-
-    fn parse_version(tag: &str) -> Option<[u64; 3]> {
-        let mut parts = tag.strip_prefix('v')?.split('.');
-        let mut nums = [0_u64; 3];
-        for slot in &mut nums {
-            *slot = parts.next()?.parse().ok()?;
-        }
-        parts.next().is_none().then_some(nums)
-    }
-
-    pub fn pick_tag(tags: &[String]) -> Result<String, Error> {
-        let mut parsed: Vec<([u64; 3], &str)> = tags
-            .iter()
-            .filter_map(|t| Self::parse_version(t).map(|v| (v, t.as_str())))
-            .collect();
-        parsed.sort_by_key(|(v, _)| Reverse(*v));
-        parsed
-            .first()
-            .map(|(_, t)| (*t).to_string())
-            .ok_or_else(|| Error::Failed("no shipped release tag found".into()))
-    }
-
-    pub fn parse_releases(text: &str) -> Result<Vec<String>, Error> {
-        let answer: serde_json::Value =
-            serde_json::from_str(text).map_err(|e| Error::Failed(e.to_string()))?;
-        if answer["ok"] == false {
-            let why = answer["message"]
-                .as_str()
-                .filter(|s| !s.is_empty())
-                .unwrap_or("prw update releases failed");
-            return Err(Error::Failed(why.to_string()));
-        }
-        let Some(items) = answer["releases"].as_array() else {
-            return Err(Error::Failed("releases list is missing".into()));
-        };
-        Ok(items
-            .iter()
-            .filter_map(|v| v.as_str().map(String::from))
-            .collect())
-    }
-
-    pub fn newest_release(tools: &Path) -> Option<String> {
-        let tags = RealDevEdition.release_tags(tools).ok()?;
-        Self::pick_tag(&tags).ok()
-    }
-
-    pub fn has_update(tools: &Path, apps: &Path) -> bool {
-        if !Self::app_path(apps).exists() {
-            return false;
-        }
-        let Some(tag) = Self::newest_release(tools) else {
-            return false;
-        };
-        Self::installed_version(apps).as_deref() != Some(tag.as_str())
-    }
-
     fn user_apps() -> Option<PathBuf> {
         std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Applications"))
     }
@@ -406,101 +185,6 @@ impl DevEdition {
         {
             let _ = fs::remove_dir_all(&legacy);
         }
-    }
-
-    fn escaped(text: &str) -> String {
-        text.replace('&', "&amp;")
-            .replace('<', "&lt;")
-            .replace('>', "&gt;")
-    }
-
-    fn plist(short: &str, tools: &Path) -> String {
-        let pairs = [
-            ("CFBundleName", NAME),
-            ("CFBundleDisplayName", NAME),
-            ("CFBundleIdentifier", ID),
-            ("CFBundleExecutable", EXECUTABLE),
-            ("CFBundleIconFile", "AppIcon"),
-            ("CFBundlePackageType", "APPL"),
-            ("CFBundleShortVersionString", short),
-            ("CFBundleVersion", short),
-            ("LSMinimumSystemVersion", "13.0"),
-            (
-                "LSApplicationCategoryType",
-                "public.app-category.developer-tools",
-            ),
-            ("NSHumanReadableCopyright", "Watches your pull requests."),
-        ];
-        let body: String = pairs.iter().fold(String::new(), |mut out, (k, v)| {
-            let _ = writeln!(out, "  <key>{k}</key><string>{v}</string>");
-            out
-        });
-        let tools_xml = Self::escaped(&tools.to_string_lossy());
-        format!(
-            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n{body}  <key>LSUIElement</key><false/>\n  <key>NSHighResolutionCapable</key><true/>\n  <key>LSEnvironment</key><dict><key>PRW_DEV_TOOLS</key><string>{tools_xml}</string></dict>\n</dict>\n</plist>\n"
-        )
-    }
-
-    fn icns() -> Result<Vec<u8>, Error> {
-        static CACHED: OnceLock<Vec<u8>> = OnceLock::new();
-        if let Some(bytes) = CACHED.get() {
-            return Ok(bytes.clone());
-        }
-        let base = image::load_from_memory(ICON)
-            .map_err(|e| Error::Failed(e.to_string()))?
-            .to_rgba8();
-        let mut family = IconFamily::new();
-        for &(kind, px) in TYPES {
-            let scaled = resize(&base, px, px, FilterType::Lanczos3);
-            let pic = icns::Image::from_data(PixelFormat::RGBA, px, px, scaled.into_raw())?;
-            family.add_icon_with_type(&pic, kind)?;
-        }
-        let mut out = Vec::new();
-        family.write(&mut out)?;
-        let _ = CACHED.set(out.clone());
-        Ok(out)
-    }
-
-    fn copy_shipped_files(worktree: &Path, res: &Path) -> Result<(), Error> {
-        let out = Command::new("git")
-            .arg("-C")
-            .arg(worktree)
-            .args([
-                "ls-files",
-                "-z",
-                "--cached",
-                "--others",
-                "--exclude-standard",
-                "--",
-                "dashboard",
-                "skills-prw",
-                "support.json",
-                "config.example.json",
-                "CHANGELOG.md",
-                "changelog",
-            ])
-            .output()?;
-        if !out.status.success() {
-            return Err(Error::Failed("git ls-files failed for dev edition".into()));
-        }
-        for raw in out.stdout.split(|&b| b == 0).filter(|s| !s.is_empty()) {
-            let rel = String::from_utf8_lossy(raw);
-            let keep = rel.starts_with("skills-prw/prw-tests/")
-                || (!rel.contains("/tests/") && !rel.ends_with(".sh"));
-            if !keep {
-                continue;
-            }
-            let src = worktree.join(rel.as_ref());
-            if !src.is_file() {
-                continue;
-            }
-            let dst = res.join(rel.as_ref());
-            if let Some(parent) = dst.parent() {
-                fs::create_dir_all(parent)?;
-            }
-            fs::copy(&src, &dst)?;
-        }
-        Ok(())
     }
 
     fn upstream_of(repo: &Path) -> Option<String> {
@@ -528,112 +212,136 @@ impl DevEdition {
         (parsed.matches('/').count() == 2).then_some(parsed)
     }
 
-    fn set_executable(path: &Path) -> Result<(), Error> {
-        use std::os::unix::fs::PermissionsExt;
-        let mut perms = fs::metadata(path)?.permissions();
-        perms.set_mode(0o755);
-        fs::set_permissions(path, perms)?;
-        Ok(())
+    pub fn install_from_dmg(dmg: &Path, apps: &Path) -> Result<PathBuf, Error> {
+        let mount = apps.join(format!(".{NAME}.mount.{}", std::process::id()));
+        let _ = fs::remove_dir_all(&mount);
+        fs::create_dir_all(&mount)?;
+        let attach = Command::new("hdiutil")
+            .args(["attach", "-nobrowse", "-readonly", "-mountpoint"])
+            .arg(&mount)
+            .arg(dmg)
+            .output()?;
+        if !attach.status.success() {
+            let _ = fs::remove_dir_all(&mount);
+            let err = String::from_utf8_lossy(&attach.stderr).trim().to_string();
+            return Err(Error::Failed(if err.is_empty() {
+                format!("hdiutil attach failed for {}", dmg.display())
+            } else {
+                err
+            }));
+        }
+        let copied = Self::copy_from_mount(&mount, apps);
+        let _ = Command::new("hdiutil")
+            .args(["detach", "-quiet"])
+            .arg(&mount)
+            .status();
+        let _ = fs::remove_dir_all(&mount);
+        copied
     }
 
-    fn assemble_bundle(
-        worktree: &Path,
-        tools: &Path,
-        release_bin_dir: &Path,
-        tag: &str,
-        apps: &Path,
-    ) -> Result<PathBuf, Error> {
+    fn copy_from_mount(mount: &Path, apps: &Path) -> Result<PathBuf, Error> {
+        let src = mount.join(format!("{NAME}.app"));
+        if !src.is_dir() {
+            return Err(Error::Failed(format!("the DMG holds no {NAME}.app")));
+        }
         let final_app = Self::app_path(apps);
         let stage = apps.join(format!(".{NAME}.new.app"));
         let old = apps.join(format!(".{NAME}.old.app"));
         let _ = fs::remove_dir_all(&stage);
         let _ = fs::remove_dir_all(&old);
-        let macos = stage.join("Contents/MacOS");
-        let resources = stage.join("Contents/Resources");
-        let prw_res = resources.join("pr-watch");
-        let bin_dir = prw_res.join("bin");
-        fs::create_dir_all(&macos)?;
-        fs::create_dir_all(&bin_dir)?;
-
-        let src_prw = release_bin_dir.join("prw");
-        let src_host = release_bin_dir.join("pr-watch-session");
-        let app_exe = macos.join(EXECUTABLE);
-        let res_prw = bin_dir.join("prw");
-        let res_host = bin_dir.join("pr-watch-session");
-        fs::copy(&src_prw, &app_exe)?;
-        fs::copy(&src_prw, &res_prw)?;
-        fs::copy(&src_host, &res_host)?;
-        Self::set_executable(&app_exe)?;
-        Self::set_executable(&res_prw)?;
-        Self::set_executable(&res_host)?;
-
-        let short = tag.strip_prefix('v').unwrap_or(tag);
-        fs::write(stage.join("Contents/Info.plist"), Self::plist(short, tools))?;
-        fs::write(resources.join("AppIcon.icns"), Self::icns()?)?;
-        Self::copy_shipped_files(worktree, &prw_res)?;
-        fs::write(prw_res.join("VERSION"), format!("{tag}\n"))?;
-        if let Some(upstream) = Self::upstream_of(&Self::repo(tools)) {
-            fs::write(prw_res.join("UPSTREAM"), format!("{upstream}\n"))?;
+        let status = Command::new("ditto").arg(&src).arg(&stage).status()?;
+        if !status.success() {
+            let _ = fs::remove_dir_all(&stage);
+            return Err(Error::Failed(format!(
+                "could not copy {NAME}.app from the DMG"
+            )));
         }
-
-        for sign_target in [&res_prw, &res_host, &stage] {
-            let status = Command::new("codesign")
-                .args(["--force", "--sign", "-"])
-                .arg(sign_target)
-                .status()?;
-            if !status.success() {
-                return Err(Error::Failed(format!(
-                    "codesign failed for {}",
-                    sign_target.display()
-                )));
-            }
-        }
-
         if final_app.exists() {
             fs::rename(&final_app, &old)?;
         }
-        fs::rename(&stage, &final_app)?;
+        if let Err(why) = fs::rename(&stage, &final_app) {
+            if old.exists() {
+                let _ = fs::rename(&old, &final_app);
+            }
+            return Err(why.into());
+        }
         let _ = fs::remove_dir_all(&old);
         Ok(final_app)
     }
 
     pub fn run_with(
+        branches: &dyn Branches,
         world: &dyn DevEditionWorld,
         tools: &Path,
         apps: &Path,
         mode: Mode,
     ) -> Result<String, Error> {
-        let tags = world.release_tags(tools)?;
-        let tag = Self::pick_tag(&tags)?;
+        let (host, repo) = world.upstream(tools)?;
+        let entries =
+            Release::list(branches, &host, &repo).map_err(|why| Error::Failed(why.to_string()))?;
+        let release = match Release::dmg(&entries, Edition::Dev) {
+            Ok(release) => release,
+            Err(Some(tag)) => {
+                return Err(Error::Failed(format!(
+                    "release {tag} has no developer edition DMG"
+                )));
+            }
+            Err(None) => {
+                return Err(Error::Failed("no shipped release tag found".into()));
+            }
+        };
         let app = Self::app_path(apps);
         let current = Self::installed_version(apps);
-        let rebuilt = if current.as_deref() == Some(tag.as_str()) {
+        let installed = if current.as_deref() == Some(release.version.as_str()) {
             false
         } else {
-            let worktree = Self::worktree(tools);
-            world.checkout_tag(tools, &worktree, &tag)?;
-            let _ = world.build_and_stage(&worktree, tools, &tag, apps)?;
+            let work = apps.join(format!(".{NAME}.download.{}", std::process::id()));
+            let _ = fs::remove_dir_all(&work);
+            fs::create_dir_all(&work)?;
+            let outcome = (|| {
+                let dmg = download_verified(
+                    branches,
+                    &host,
+                    &repo,
+                    &release.version,
+                    &release.archive,
+                    &release.sha,
+                    &work,
+                )
+                .map_err(|why| Error::Failed(why.why))?;
+                world.install_dmg(&dmg, apps)
+            })();
+            let _ = fs::remove_dir_all(&work);
+            let _ = outcome?;
             Self::remove_old(apps);
             for dir in world.extra_cleanup_dirs() {
                 Self::remove_old(&dir);
             }
             true
         };
+        world.dev_home().save_tools(tools)?;
         match mode {
             Mode::Open => world.open_app(&app)?,
             Mode::Restart => world.restart_app(&app)?,
-            Mode::Build => {}
+            Mode::Install => {}
         }
-        Ok(if rebuilt {
-            format!("built {NAME} {tag}")
+        Ok(if installed {
+            format!("installed {NAME} {}", release.version)
         } else {
-            format!("{NAME} already at {tag}")
+            format!("{NAME} already at {}", release.version)
         })
     }
 
     pub fn run(tools: &Path, args: &[String]) -> Result<String, Error> {
         let mode = Mode::parse(args)?;
-        Self::run_with(&RealDevEdition, tools, Path::new("/Applications"), mode)
+        let gh = GhCli::find().map_err(|why| Error::Failed(why.to_string()))?;
+        Self::run_with(
+            &gh,
+            &RealDevEdition,
+            tools,
+            Path::new("/Applications"),
+            mode,
+        )
     }
 
     pub fn main(tools: &Path, args: &[String]) -> i32 {

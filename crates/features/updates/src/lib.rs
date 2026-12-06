@@ -18,10 +18,12 @@ mod time;
 mod updates;
 mod whatsnew;
 
+pub use appswap::{download_verified, Refusal};
 pub use error::Error;
 pub use how::How;
 pub use line::Line;
 pub use rebuild::CHECKOUT_APP;
+pub use releases::{Edition, Release};
 pub use updates::Updates;
 
 #[cfg(test)]

@@ -738,8 +738,17 @@ mod release_cut {
             .unwrap();
             program(
             &work.join("bin/build-app.sh"),
-            "v=$2 out=$4\nfor f in PR-Watch-$v.dmg PR-Watch-$v.zip PR-Watch-$v.zip.sha256 prw-$v; do \
-             echo built > \"$out/$f\"; done\n",
+            "dev=0 v=\"\" out=\"\"\n\
+             while [ $# -gt 0 ]; do case \"$1\" in \
+             --dev) dev=1 ;; --version) v=$2; shift ;; --out) out=$2; shift ;; esac; shift; done\n\
+             if [ $dev = 1 ]; then\n\
+               [ \"${FAIL_DEV_BUILD:-0}\" = 1 ] && { echo \"dev build failed\" >&2; exit 1; }\n\
+               for f in PR-Watch-Dev-$v.dmg PR-Watch-Dev-$v.dmg.sha256 PR-Watch-Dev-$v.zip PR-Watch-Dev-$v.zip.sha256; do \
+                 echo built > \"$out/$f\"; done\n\
+             else\n\
+               for f in PR-Watch-$v.dmg PR-Watch-$v.dmg.sha256 PR-Watch-$v.zip PR-Watch-$v.zip.sha256 prw-$v prw-$v.sha256; do \
+                 echo built > \"$out/$f\"; done\n\
+             fi\n",
         );
             fs::write(work.join("CHANGELOG.md"), changes).unwrap();
             git(&work, &["checkout", "-q", "-B", "main"]);
@@ -1106,6 +1115,119 @@ mod release_cut {
                 && index.contains("### Later fix")
                 && index.contains("[v1.1.0](changelog/v1.1.0.md)"),
             "{index}"
+        );
+    }
+
+    #[test]
+    fn a_release_uploads_app_and_dev_assets_before_publishing() {
+        let w = World::new(CHANGES);
+        let out = w.release(&["v1.1.0"]);
+        let log = printed(&out);
+        assert!(out.status.success(), "{log}");
+        let calls = w.gh_log();
+        let lines: Vec<&str> = calls.lines().collect();
+        let upload_pos = lines
+            .iter()
+            .position(|line| line.starts_with("release upload v1.1.0"))
+            .unwrap_or_else(|| panic!("no upload in:\n{calls}"));
+        let publish_pos = lines
+            .iter()
+            .position(|line| line.starts_with("release edit v1.1.0 --draft=false"))
+            .unwrap_or_else(|| panic!("no publish in:\n{calls}"));
+        assert!(upload_pos < publish_pos, "{calls}");
+        assert_eq!(w.gh_calls("release upload"), 1, "{calls}");
+        let upload = lines[upload_pos];
+        for file in [
+            "PR-Watch-v1.1.0.dmg",
+            "PR-Watch-v1.1.0.dmg.sha256",
+            "PR-Watch-v1.1.0.zip",
+            "PR-Watch-v1.1.0.zip.sha256",
+            "prw-v1.1.0",
+            "prw-v1.1.0.sha256",
+            "PR-Watch-Dev-v1.1.0.dmg",
+            "PR-Watch-Dev-v1.1.0.dmg.sha256",
+            "PR-Watch-Dev-v1.1.0.zip",
+            "PR-Watch-Dev-v1.1.0.zip.sha256",
+        ] {
+            assert!(upload.contains(file), "missing {file} in: {upload}");
+        }
+    }
+
+    #[test]
+    fn a_failed_dev_build_pushes_no_tag_and_creates_no_release() {
+        let w = World::new(CHANGES);
+        let out = w.release_with(&["v1.1.0"], &[("FAIL_DEV_BUILD", "1")]);
+        let log = printed(&out);
+        assert!(!out.status.success(), "{log}");
+        assert_eq!(w.remote_tags(), "v1.0.0");
+        assert!(!w.gh_log().contains("release create"), "{}", w.gh_log());
+    }
+
+    #[test]
+    fn build_app_runs_plain_and_dev_builds_under_system_bash() {
+        let s = Sandbox::new(PRW);
+        let cargo_log = s.root().join("cargo.log");
+        let fake_cargo = s.root().join("fake-cargo");
+        program(
+            &fake_cargo,
+            &format!("echo \"$*\" >> '{}'\nexit 1\n", cargo_log.display()),
+        );
+        let out_dir = s.root().join("out");
+        let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bin/build-app.sh");
+
+        let plain = Command::new("/bin/bash")
+            .arg(&script)
+            .args([
+                "--version",
+                "v1.1.0",
+                "--arch",
+                "arm64",
+                "--no-dmg",
+                "--out",
+            ])
+            .arg(&out_dir)
+            .env("CARGO", &fake_cargo)
+            .output()
+            .unwrap();
+        let plain_err = String::from_utf8_lossy(&plain.stderr);
+        assert!(
+            !plain_err.contains("unbound variable"),
+            "plain build hit unbound variable:\n{plain_err}"
+        );
+        let logged = fs::read_to_string(&cargo_log).unwrap_or_default();
+        assert!(
+            logged.contains(
+                "build --release --locked -p prw -p prw-host --target aarch64-apple-darwin"
+            ),
+            "plain build did not invoke cargo cleanly:\n{logged}\nstderr:\n{plain_err}"
+        );
+        assert!(!logged.contains("--features dev"), "{logged}");
+
+        fs::write(&cargo_log, "").unwrap();
+        let dev = Command::new("/bin/bash")
+            .arg(&script)
+            .args([
+                "--dev",
+                "--version",
+                "v1.1.0",
+                "--arch",
+                "arm64",
+                "--no-dmg",
+                "--out",
+            ])
+            .arg(&out_dir)
+            .env("CARGO", &fake_cargo)
+            .output()
+            .unwrap();
+        let dev_err = String::from_utf8_lossy(&dev.stderr);
+        assert!(
+            !dev_err.contains("unbound variable"),
+            "dev build hit unbound variable:\n{dev_err}"
+        );
+        let dev_logged = fs::read_to_string(&cargo_log).unwrap_or_default();
+        assert!(
+            dev_logged.contains("--features dev"),
+            "dev build did not pass --features dev:\n{dev_logged}\nstderr:\n{dev_err}"
         );
     }
 }

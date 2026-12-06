@@ -5,6 +5,10 @@ use std::path::{Path, PathBuf};
 pub struct DevHome(PathBuf);
 
 impl DevHome {
+    pub fn new(path: PathBuf) -> DevHome {
+        DevHome(path)
+    }
+
     pub fn mac_for(home: &Path) -> DevHome {
         let named = std::env::var_os("PR_WATCH_DEV_HOME").filter(|dir| !dir.is_empty());
         DevHome(named.map_or_else(|| home.join(".pr-watch-dev"), PathBuf::from))
@@ -31,6 +35,22 @@ impl DevHome {
         } else {
             DevHome(tools.to_path_buf())
         }
+    }
+
+    pub fn save_tools(&self, tools: &Path) -> std::io::Result<()> {
+        std::fs::create_dir_all(&self.0)?;
+        let path = std::fs::canonicalize(tools).unwrap_or_else(|_| tools.to_path_buf());
+        std::fs::write(self.0.join("tools"), format!("{}\n", path.display()))
+    }
+
+    pub fn saved_tools(&self) -> Option<PathBuf> {
+        let text = std::fs::read_to_string(self.0.join("tools")).ok()?;
+        let trimmed = text.trim();
+        if trimmed.is_empty() {
+            return None;
+        }
+        let path = PathBuf::from(trimmed);
+        path.is_dir().then_some(path)
     }
 }
 

@@ -1,7 +1,6 @@
 use crate::cmds::devhome::DevHome;
 use crate::error::IoAt;
 use crate::reader::agy::{self, AgyCatalog};
-use crate::restart;
 use crate::session::masters::Masters;
 use crate::Error;
 use notify::{Config, PollWatcher, RecursiveMode, Watcher};
@@ -9,7 +8,6 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 pub const FETCH_EVERY: Duration = Duration::from_secs(300);
@@ -26,7 +24,6 @@ pub struct Calls {
     pub series: Vec<String>,
     pub list_dir: PathBuf,
     pub catalog: fn(&Path) -> Result<AgyCatalog, Error>,
-    pub newer: fn(&Path) -> bool,
 }
 
 impl Calls {
@@ -43,7 +40,6 @@ impl Calls {
             series: words(&[&prw_dev, "run", "usage", "--series"]),
             list_dir: home,
             catalog: agy::read_live,
-            newer: restart::newer,
         }
     }
 }
@@ -131,26 +127,15 @@ pub(crate) fn keep(tools: &Path, name: &str, text: &str) {
     }
 }
 
-pub fn start(tools: &Path, calls: Calls, wake: Sender<()>, newer: Arc<restart::Newer>) -> Slow {
-    start_watching(tools, calls, wake, newer, false)
+pub fn start(tools: &Path, calls: Calls, wake: Sender<()>) -> Slow {
+    start_watching(tools, calls, wake, false)
 }
 
-pub fn start_polling(
-    tools: &Path,
-    calls: Calls,
-    wake: Sender<()>,
-    newer: Arc<restart::Newer>,
-) -> Slow {
-    start_watching(tools, calls, wake, newer, true)
+pub fn start_polling(tools: &Path, calls: Calls, wake: Sender<()>) -> Slow {
+    start_watching(tools, calls, wake, true)
 }
 
-fn start_watching(
-    tools: &Path,
-    calls: Calls,
-    wake: Sender<()>,
-    newer: Arc<restart::Newer>,
-    poll: bool,
-) -> Slow {
+fn start_watching(tools: &Path, calls: Calls, wake: Sender<()>, poll: bool) -> Slow {
     let tools = tools.to_path_buf();
     let (gate_tx, gate_rx) = channel::<()>();
     let (err_tx, err_rx) = channel::<()>();
@@ -214,14 +199,6 @@ fn start_watching(
         loop {
             run(&calls.fetch, &fetch_in, FETCH_LIMIT);
             crate::reader::landed::keep(&mut kept, &fetch_in);
-            let window_newer = (calls.newer)(&fetch_in);
-            let next_tag = if window_newer {
-                crate::cmds::devedition::DevEdition::newest_release(&fetch_in)
-            } else {
-                None
-            };
-            newer.set_main(next_tag.as_deref());
-            newer.set(window_newer);
             if fetch_wake.send(()).is_err() {
                 return;
             }

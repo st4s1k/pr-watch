@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Style sheets in all 14 themes, colour fixes, and a contrast guard
+
+- **Fixed** All 14 themes now pass contrast checks across every component and control state. Selected rows, badges, tooltips, ended tabs, zero counts, and light panels and switches read cleanly.
+- **Fixed** `Sessions` rows now size their height from the line height plus row padding so neither line clips. Tooltips now open outside pane headers instead of covering them, and `Escape` closes a hovered tooltip.
+- **Changed** `Ocean Breeze Light` now uses a blue chrome header band, light blue page ground, white panels, and navy text.
+- **Added** Style sheets draw every window component across all 14 themes when `PRW_PICTURES=<folder>` is set. A contrast guard test checks text at 4.5:1 and controls at 3:1.
+
 ### One type for PR numbers
 
 - **Changed** Nothing changes for you. PR numbers now use one `PrNumber` type across the app instead of bare integers and strings.

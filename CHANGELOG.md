@@ -9,59 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### Retried pushes keep replies, and resumed sessions check their worktree
-
-- **Fixed** A push retried after a crash now recognizes its own commit on the remote instead of dropping replies as a lost lease.
-- **Fixed** Resuming a session now gives up a stopped rebase or merge and refuses a dirty worktree with no live session, matching a new start.
-
-### Each `prw` command has its own line in the guard list
-
-- **Fixed** When the guard lists allowed commands, each `prw review`, `prw read`, `prw jira`, and `prw watch` subcommand now shows what it does.
-- **Fixed** Previously, every subcommand in a group repeated the same group summary, making it hard for sessions to pick the right command.
-
-### Antigravity sessions start in auto mode and handle guard tools
-
-- **Fixed** Antigravity sessions now start with `--mode auto`, so they do not land in plan mode where writes are blocked.
-- **Fixed** The Antigravity guard now logs refused helper tools such as `exit_plan_mode` as info instead of a warning in Errors.
-- **Fixed** The Antigravity guard now allows `manage_task`, so a session can check or stop its own background commands.
-
-### Provider sign-ins move to AI provider and Keys becomes Shortcuts
-
-- **Changed** Settings drops the **Credentials** tab. The **Claude Code** and **Antigravity** sign-in rows now sit at the top of **AI provider**.
-- **Changed** The **Keys** tab in Settings is now called **Shortcuts** in the sidebar, search, and its heading.
-
-### Review lock posted before the session starts
-
-- **Fixed** PR Watch now claims someone else's PR and posts the six-step review lock before starting the review session. The PR shows the lock at step 2 right away on Claude Code and Antigravity alike, instead of waiting for the model to run `prw review start-pass`.
-
-### Ids that cross adapters are newtypes
-
-- **Changed** Nothing changes for you. Jira ticket keys and session keys now use validated `TicketKey` and `SessionKey` types across core adapters and state.
-
-### Per-provider model and effort defaults for every session kind
-
-- **Changed** Each provider now keeps its own model and effort for every kind of session under `auto_review.models.<provider>.<kind>`. Existing flat settings move to `claude` once on save.
-- **Changed** Every session kind starts with a default model and effort chosen for its provider instead of an unset CLI default. Settings rows list only models and efforts that the row's provider can run, with no `not on Antigravity` entries.
-
-### Developer edition docks devboard panes and dev chat
-
-- **Added** Nothing changes for you unless you build the developer edition with `--features dev`.
-  `PR Watch (Dev).app` docks the twelve dev cards under `View` > `Dev`.
-- **Added** `prw update releases` lists shipped release tags newest first. `prw-dev run dev-edition` builds
-  `/Applications/PR Watch (Dev).app` from the latest tag.
-- **Added** `View` > `Dev` > `Dev chat` and **Dev chat** open `pr-watch-dev` in the Chat pane.
-- **Changed** The `local.pr-watch-runner` LaunchAgent launches `PR Watch (Dev).app` hidden once installed.
-  `prw-dev tray` stays active until the developer app bundle exists.
-
-### Fixed text wrapping and decision rows in the ticket Detail view
-
-- **Fixed** Long text in a ticket's Detail view (Steps, Parent, and Description) now wraps at the pane's right edge instead of being cut off.
-- **Fixed** Each row under Decisions now keeps its date, text, and `link ↗` apart so they do not overlap.
-
 ## 2026-12
 
+- [v1.406.0](changelog/v1.406.0.md) · 2026-12-07 · Retried pushes keep replies, and resumed sessions check their worktree; Each `prw` command has its own line in the guard list; Antigravity sessions start in auto mode and handle guard tools; Provider sign-ins move to AI provider and Keys becomes Shortcuts; Review lock posted before the session starts; Ids that cross adapters are newtypes; Per-provider model and effort defaults for every session kind; Developer edition docks devboard panes and dev chat; Fixed text wrapping and decision rows in the ticket Detail view
 - [v1.405.0](changelog/v1.405.0.md) · 2026-12-06 · Claim replaces Give back and makes claimed PRs read only; Jira goes through one ticket-board interface
 - [v1.404.0](changelog/v1.404.0.md) · 2026-12-06 · Style sheets in all 14 themes, colour fixes, and a contrast guard; One type for PR numbers; The automatic update no longer waits for a note file Claude changed
 - [v1.403.0](changelog/v1.403.0.md) · 2026-12-06 · Every session PR Watch started has Stop while its job is open; a PR you stop is Stopped, and Resume is yours; Every component has a style sheet in all 14 themes

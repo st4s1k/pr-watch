@@ -46,3 +46,4 @@ fakes, with no `prw` process. The fake still logs what it was asked to do. The t
 with the adapter mocked. Was: "Each has its own test: `prw` run as a program with the fakes". Why: every behaviour test
 was an outside test, since a type's only seam was the program's edge. See "Each type is tested alone: its parts come in
 through traits, and its test mocks them".
+Then (2026-12-06). Outside systems sit behind interfaces shaped by PR Watch's needs, and ids that cross them are newtypes. The first three refactor items are queued (topic provider-ports). A rule that needs the time takes it as an argument. The other clock reads stay.

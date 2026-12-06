@@ -14,6 +14,8 @@ fn runner() -> Runner {
         building: None,
         ship: None,
         mac_held: String::new(),
+        wait_for: String::new(),
+        release_suite: false,
     }
 }
 

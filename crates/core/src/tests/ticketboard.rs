@@ -399,6 +399,54 @@ fn ticket_from_rest_reads_parent_labels_sprint_points_comments_and_adf() {
 }
 
 #[test]
+fn ticket_from_rest_for_uses_known_key_when_omitted_and_rejects_bad_key() {
+    let known: TicketKey = "PRJ-1".parse().unwrap();
+
+    let omitted = Ticket::from_rest_for(
+        &known,
+        &json!({"fields": {"status": {"name": "Open"}}}),
+        None,
+        &[],
+        false,
+    )
+    .unwrap();
+    assert_eq!(omitted.key, known);
+    assert_eq!(omitted.status.name, "Open");
+
+    let moved = Ticket::from_rest_for(
+        &known,
+        &json!({"key": "NEW-9", "fields": {}}),
+        None,
+        &[],
+        false,
+    )
+    .unwrap();
+    assert_eq!(moved.key.as_str(), "NEW-9");
+
+    let bad = Ticket::from_rest_for(
+        &known,
+        &json!({"key": "not-a-key", "fields": {}}),
+        None,
+        &[],
+        false,
+    )
+    .unwrap_err();
+    assert!(
+        bad.to_string()
+            .contains("Jira answered with invalid ticket key: not-a-key"),
+        "{bad}"
+    );
+
+    let missing = Ticket::from_rest(&json!({"fields": {}}), None, &[], false).unwrap_err();
+    assert!(
+        missing
+            .to_string()
+            .contains("Jira answered with no ticket key"),
+        "{missing}"
+    );
+}
+
+#[test]
 fn rest_board_testing_jql_quotes_status_names() {
     use crate::jira::RestBoard;
 

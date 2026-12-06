@@ -51,14 +51,24 @@ impl Wait {
         }
         let merged: Vec<_> = Points::pictures(conn)
             .into_iter()
-            .filter(|one| one.mine && one.merged && tickets.contains(&one.ticket))
+            .filter(|one| {
+                one.mine
+                    && one.merged
+                    && one
+                        .ticket
+                        .as_ref()
+                        .is_some_and(|t| tickets.iter().any(|k| k == t.as_str()))
+            })
             .collect();
         if let Some(open) = tickets.iter().find(|ticket| {
-            merged.iter().any(|one| &one.ticket == *ticket)
-                && matches!(
-                    Ticket::of(conn, ticket).step(),
-                    Some(Step::Pr | Step::Finishing | Step::Local)
-                )
+            merged.iter().any(|one| {
+                one.ticket
+                    .as_ref()
+                    .is_some_and(|t| t.as_str() == ticket.as_str())
+            }) && matches!(
+                Ticket::of(conn, ticket).step(),
+                Some(Step::Pr | Step::Finishing | Step::Local)
+            )
         }) {
             return Some(Wait::Finishing(open.clone()));
         }

@@ -27,7 +27,7 @@ impl Keys<'_> {
 
     fn keys(session: &Record, data: &Value) -> Option<Vec<String>> {
         (session.kind.on_ticket() && !session.key.is_empty())
-            .then(|| Keys::keys_of(&session.key, data))
+            .then(|| Keys::keys_of(&session.key.to_string(), data))
     }
 
     pub fn at_launch(&self, session: &Record) {

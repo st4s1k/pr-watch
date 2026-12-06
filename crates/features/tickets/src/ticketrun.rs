@@ -236,7 +236,13 @@ impl TicketRun<'_> {
         let git = self.git.ok_or(&GitError::NoGit);
         if session.has_conversation(Path::new(&session.folder)) {
             if session.kind == Kind::Build && ticket.is_working() {
-                let text = Ticket::with_base_line(state_dir, conn, self.git, &session.key, text);
+                let text = Ticket::with_base_line(
+                    state_dir,
+                    conn,
+                    self.git,
+                    &session.key.to_string(),
+                    text,
+                );
                 return Ok(session.go_on(
                     state_dir,
                     self.sessions,
@@ -315,17 +321,22 @@ impl TicketRun<'_> {
         }
     }
 
-    fn rework_session(conn: &Connection, key: &str, ticket: &str) -> Result<Option<Record>, Error> {
+    fn rework_session(
+        conn: &Connection,
+        key: &str,
+        ticket: Option<&prw_core::TicketKey>,
+    ) -> Result<Option<Record>, Error> {
         if let Some(session) = Record::last_of_pr(conn, key, Kind::Build)? {
             return Ok(Some(session));
         }
-        if ticket.is_empty() {
+        let Some(ticket) = ticket else {
             return Ok(None);
-        }
+        };
         if let Some(repo) = PrKey::repo_of(key) {
-            if let Some(session) = Record::of_ticket(conn, &crate::parts::unit(ticket, repo))
-                .ok()
-                .flatten()
+            if let Some(session) =
+                Record::of_key(conn, &prw_sessions::SessionKey::part(ticket.clone(), repo))
+                    .ok()
+                    .flatten()
             {
                 return Ok(Some(session));
             }
@@ -339,16 +350,16 @@ impl TicketRun<'_> {
             .ok()
             .flatten()
             .and_then(|facts| serde_json::from_str::<Picture>(&facts).ok())
-            .map(|picture| picture.ticket)
-            .unwrap_or_default();
-        let session = Self::rework_session(ctx.conn, key, &ticket)?;
-        let was_stopped =
-            !ticket.is_empty() && Ticket::of(ctx.conn, &ticket).step() == Some(Step::Stopped);
-        if was_stopped {
-            if let Some(line) = Claims::held(ctx.conn, &ticket) {
+            .and_then(|picture| picture.ticket);
+        let session = Self::rework_session(ctx.conn, key, ticket.as_ref())?;
+        let was_stopped = ticket
+            .as_ref()
+            .is_some_and(|t| Ticket::of(ctx.conn, t.as_str()).step() == Some(Step::Stopped));
+        if let (true, Some(t)) = (was_stopped, ticket.as_ref()) {
+            if let Some(line) = Claims::held(ctx.conn, t.as_str()) {
                 return Err(Error::Refused(line));
             }
-            if let Some(line) = Ticket::of(ctx.conn, &ticket).found(
+            if let Some(line) = Ticket::of(ctx.conn, t.as_str()).found(
                 self.state_dir,
                 ctx.conn,
                 self.branches,
@@ -356,7 +367,7 @@ impl TicketRun<'_> {
             )? {
                 return Err(Error::Refused(line));
             }
-            Ticket::of(ctx.conn, &ticket).move_as(
+            Ticket::of(ctx.conn, t.as_str()).move_as(
                 (ctx.conn, ctx.reg),
                 (StepEvent::ChangeAsked, Who::You),
                 None,
@@ -379,13 +390,13 @@ impl TicketRun<'_> {
             } else {
                 Ok(format!("{key}: session {} goes on", session.id))
             }
-        } else if !ticket.is_empty() {
-            self.fresh_plan(ctx.conn, &ticket)
+        } else if let Some(t) = ticket.as_ref() {
+            self.fresh_plan(ctx.conn, t.as_str())
         } else {
             Err(Error::Refused(format!("{key}: no build session to resume")))
         };
-        if was_stopped && outcome.is_err() {
-            let _ = Ticket::of(ctx.conn, &ticket).move_as(
+        if let (true, true, Some(t)) = (was_stopped, outcome.is_err(), ticket.as_ref()) {
+            let _ = Ticket::of(ctx.conn, t.as_str()).move_as(
                 (ctx.conn, ctx.reg),
                 (StepEvent::Stop, Who::You),
                 None,
@@ -483,11 +494,12 @@ impl TicketRun<'_> {
     }
 
     fn build_from(&self, plan: &Record, input: &str) -> Result<String, Error> {
+        let key = plan.key.to_string();
         let job = Job {
             kind: Kind::Build,
             repo: plan.repo(),
             pr: "",
-            ticket: &plan.key,
+            ticket: &key,
             folder: Some(plan.folder.clone())
                 .filter(|folder| !folder.is_empty())
                 .map(PathBuf::from),
@@ -504,7 +516,10 @@ impl TicketRun<'_> {
         let ticket = Ticket::of(conn, key);
         let session = ticket
             .last_session(conn)
-            .or_else(|| Ticket::of(conn, &Story::of(conn, key).key).last_session(conn))
+            .or_else(|| {
+                let parsed: prw_core::TicketKey = key.parse().ok()?;
+                Ticket::of(conn, Story::of(conn, &parsed).key.as_str()).last_session(conn)
+            })
             .ok_or_else(|| Error::Refused(format!("{key} has no session")))?;
         self.tell_session(conn, &session, text)
     }
@@ -535,7 +550,7 @@ impl TicketRun<'_> {
         text: &str,
     ) -> Result<String, Error> {
         let text = &prw_sessions::story::StoryLine::of(self.state_dir).added(session, text);
-        if Ticket::of(conn, &session.key)
+        if Ticket::of(conn, &session.key.to_string())
             .sessions(conn)
             .iter()
             .any(|one| one.id == session.id)

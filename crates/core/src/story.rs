@@ -3,13 +3,14 @@ use std::collections::HashSet;
 use serde_json::{json, Value};
 
 use crate::store::Connection;
+use crate::ticketkey::TicketKey;
 use crate::wire;
 use crate::{claimed, clock, keep};
 
 const DECISIONS: &str = "ticket-decisions";
 
 pub struct Story {
-    pub key: String,
+    pub key: TicketKey,
 }
 
 pub struct Decision<'a> {
@@ -20,21 +21,21 @@ pub struct Decision<'a> {
 }
 
 impl Story {
-    pub fn of(conn: &Connection, ticket: &str) -> Self {
+    pub fn of(conn: &Connection, ticket: &TicketKey) -> Self {
         Story {
             key: claimed::Claims(conn)
                 .story_of(ticket)
-                .unwrap_or_else(|| ticket.to_string()),
+                .unwrap_or_else(|| ticket.clone()),
         }
     }
 
-    pub fn named(key: &str) -> Self {
-        Story { key: key.into() }
+    pub fn named(key: TicketKey) -> Self {
+        Story { key }
     }
 
     pub fn decisions(&self, conn: &Connection) -> Vec<Value> {
         keep::Keep::on(conn)
-            .note_get(DECISIONS, &self.key)
+            .note_get(DECISIONS, self.key.as_str())
             .ok()
             .flatten()
             .and_then(|text| serde_json::from_str(&text).ok())
@@ -104,6 +105,6 @@ impl Story {
             one["settles"] = json!(old);
         }
         all.push(one);
-        keep::Keep::on(conn).note_put(DECISIONS, &self.key, &Value::Array(all).to_string())
+        keep::Keep::on(conn).note_put(DECISIONS, self.key.as_str(), &Value::Array(all).to_string())
     }
 }

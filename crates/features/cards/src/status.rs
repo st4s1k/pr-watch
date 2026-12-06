@@ -104,11 +104,15 @@ impl<'a> Shown<'a> {
         Self { card, host, repo }
     }
 
-    fn steps(conn: &Connection, reg: &Registry, ticket: &str) -> Result<Vec<Value>, Failure> {
-        let (Some(table), false) = (reg.table(STEP), ticket.is_empty()) else {
+    fn steps(
+        conn: &Connection,
+        reg: &Registry,
+        ticket: Option<&prw_core::TicketKey>,
+    ) -> Result<Vec<Value>, Failure> {
+        let (Some(table), Some(ticket)) = (reg.table(STEP), ticket) else {
             return Ok(Vec::new());
         };
-        let Some(kept) = door::Kept::read(conn, STEP, ticket)? else {
+        let Some(kept) = door::Kept::read(conn, STEP, ticket.as_str())? else {
             return Ok(Vec::new());
         };
         let at = STAGES
@@ -146,7 +150,7 @@ impl<'a> Shown<'a> {
         json!({
             "repo": card.repo, "number": card.number, "title": pic.title, "url": url, "branch": pic.branch,
             "head": pic.head, "lines": pic.size, "draft": pic.flags.draft, "author": pic.author, "authorName": card.author_name,
-            "ticket": (!pic.ticket.is_empty()).then_some(&pic.ticket),
+            "ticket": pic.ticket.as_ref().map(prw_core::TicketKey::as_str),
             "ci": {"state": ci, "failing": card.failing_checks(), "pending": pic.checks.pending, "passed": pic.checks.passed},
             "behindMain": behind_main(pic), "rebase": card.push.rebase_part(&pic.head),
             "mergeState": pic.merge_state, "missingChecks": pic.missing_checks,
@@ -171,7 +175,7 @@ impl<'a> Shown<'a> {
         let mut shown = json!({
             "findings": findings, "text": "", "head": head, "fixed": card.items.fixed(), "carried": card.push.carried(&pic.head),
             "reviewedAt": (!card.review.reviewed_at.is_empty()).then_some(&card.review.reviewed_at),
-            "ticket": (!pic.ticket.is_empty()).then_some(&pic.ticket),
+            "ticket": pic.ticket.as_ref().map(prw_core::TicketKey::as_str),
         });
         card.review.criteria_into(&mut shown);
         shown
@@ -191,7 +195,7 @@ impl<'a> Shown<'a> {
                 "endedAt": (fix.ended_at > 0).then(|| clock::stamp(fix.ended_at)),
             })).collect::<Vec<_>>(),
             "merge": MergeLine::new(card).json(auto, card_json["url"].as_str().unwrap_or("")), "autoFix": json!({"on": card.auto_fix}), "fixPush": card.push.line(card.state, &pic.head),
-            "settle": card.items.settle(pic), "solve": null, "wait": card.merge.wait(&pic.ticket),
+            "settle": card.items.settle(pic), "solve": null, "wait": card.merge.wait(pic.ticket.as_ref()),
             "fromReviewers": Team::new(card).json(), "steps": steps,
             "myOpenThreads": pic.findings, "mine": true, "hand": card.hand,
         });
@@ -241,7 +245,12 @@ pub fn status(
 ) -> Result<Value, Failure> {
     let mut cards = Card::all_in(conn, reg, state_dir)?;
     for card in &mut cards {
-        card.hand_with(&passed(&card.pic.ticket));
+        card.hand_with(&passed(
+            card.pic
+                .ticket
+                .as_ref()
+                .map_or("", prw_core::TicketKey::as_str),
+        ));
     }
     let settings = Settings::of(state_dir);
     let (watched, auto_merge) = (settings.watched(), settings.auto_merge());
@@ -257,7 +266,7 @@ pub fn status(
         let host = host_of(&repo.host);
         let read_at = own.iter().map(|card| card.read_at).max();
         for card in own.iter().filter(|card| card.pic.mine) {
-            let steps = Shown::steps(conn, reg, &card.pic.ticket)?;
+            let steps = Shown::steps(conn, reg, card.pic.ticket.as_ref())?;
             mine_cards.push((
                 (card.pic.updated_at.clone(), card.since),
                 Shown::new(card, host, &repo.repo).mine(
@@ -368,7 +377,7 @@ pub fn public(
             });
             let mut one = if card.pic.mine {
                 Shown::new(card, host, name).mine(
-                    &Shown::steps(conn, reg, &card.pic.ticket)?,
+                    &Shown::steps(conn, reg, card.pic.ticket.as_ref())?,
                     auto_merge,
                     starts_by_itself(&setup, name, card),
                 )

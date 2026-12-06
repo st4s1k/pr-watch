@@ -9,7 +9,7 @@ use prw_pr::picture::Picture;
 fn a_taken_ticket_refuses_old_session_words_with_is_taken() {
     let mut world = World::new("taken-ticket");
     let pic = Picture {
-        ticket: "ORD-5".into(),
+        ticket: "ORD-5".parse().ok(),
         ..picture()
     };
     keep::Keep::on(&world.conn)
@@ -27,7 +27,7 @@ fn a_taken_ticket_refuses_old_session_words_with_is_taken() {
     let mine = Record {
         id: "ORD-5-orders".into(),
         kind: Kind::Mine,
-        key: "ORD-5".into(),
+        key: prw_sessions::SessionKey::parse("ORD-5"),
         state: "working".into(),
         ..Record::default()
     };
@@ -39,7 +39,7 @@ fn a_taken_ticket_refuses_old_session_words_with_is_taken() {
     let conflict = Record {
         id: "ORD-5-orders-167-conflict".into(),
         kind: prw_core::session::Kind::Conflict,
-        key: "ORD-5".into(),
+        key: prw_sessions::SessionKey::parse("ORD-5"),
         pr: KEY.into(),
         state: "working".into(),
         ..Record::default()
@@ -65,7 +65,7 @@ fn claiming_a_subtask_after_its_story_was_taken_allows_its_pr_words() {
 
     for (pr_key, ticket) in [("orders#206", "SUB-2"), ("orders#207", "SUB-3")] {
         let pic = Picture {
-            ticket: ticket.into(),
+            ticket: ticket.parse().ok(),
             ..picture()
         };
         keep::Keep::on(&world.conn)
@@ -89,15 +89,20 @@ fn claiming_a_subtask_after_its_story_was_taken_allows_its_pr_words() {
         .unwrap();
 
     std::env::remove_var("PR_WATCH_BACKGROUND");
+    let sub_2: prw_core::TicketKey = "SUB-2".parse().unwrap();
+    let sub_3: prw_core::TicketKey = "SUB-3".parse().unwrap();
     assert!(!prw_pr::autofix::FixOwner::took_ticket(
         &world.conn,
-        "SUB-2"
+        Some(&sub_2)
     ));
     Taken(&"orders#206".parse().unwrap())
         .refuse_yours(&world.ctx(NOW))
         .unwrap();
 
-    assert!(prw_pr::autofix::FixOwner::took_ticket(&world.conn, "SUB-3"));
+    assert!(prw_pr::autofix::FixOwner::took_ticket(
+        &world.conn,
+        Some(&sub_3)
+    ));
     let err = Taken(&"orders#207".parse().unwrap())
         .refuse_yours(&world.ctx(NOW))
         .unwrap_err();

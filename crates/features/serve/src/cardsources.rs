@@ -66,9 +66,10 @@ impl CardParts for CardSources<'_> {
             ids: Vec::new(),
         };
         let git = self.parts.git();
-        let holder = keys
-            .iter()
-            .find_map(|key| Owner::of(key, key, "", git).holder(&conn, self.state_dir));
+        let holder = keys.iter().find_map(|key| {
+            let ticket: Option<prw_core::TicketKey> = key.parse().ok();
+            Owner::of(key, ticket.as_ref(), "", git).holder(&conn, self.state_dir)
+        });
         Ok(Members::with_yours(&conn, &card).states_holding(holder.as_ref()))
     }
 

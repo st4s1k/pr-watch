@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Ids that cross adapters are newtypes
+
+- **Changed** Nothing changes for you. Jira ticket keys and session keys now use validated `TicketKey` and `SessionKey` types across core adapters and state.
+
 ### Per-provider model and effort defaults for every session kind
 
 - **Changed** Each provider now keeps its own model and effort for every kind of session under `auto_review.models.<provider>.<kind>`. Existing flat settings move to `claude` once on save.

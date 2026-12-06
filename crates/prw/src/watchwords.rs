@@ -38,14 +38,14 @@ impl WatchWords<'_> {
 
     fn your_call(&mut self, session: &Record, line: &str) {
         let target = if session.kind.on_ticket() && !session.key.is_empty() {
-            Some((STEP_TABLE, session.key.as_str()))
+            Some((STEP_TABLE, session.key.to_string()))
         } else if !session.pr.is_empty() && session.kind != Kind::Review {
-            Some((PR, session.pr.as_str()))
+            Some((PR, session.pr.clone()))
         } else {
             None
         };
         if let Some((table, key)) = target {
-            if let Err(why) = self.key_to_your_call(table, key, line) {
+            if let Err(why) = self.key_to_your_call(table, &key, line) {
                 log::action(&format!("{key}: not sent to Your call: {}", why.line));
             }
         }
@@ -82,10 +82,9 @@ impl WatchWords<'_> {
             .ok()
             .flatten();
         match judge {
-            Some(judge) if judge.kind == Kind::Watch && judge.key != id => Err(usage(format!(
-                "{caller} was started to look at {}, not {id}",
-                judge.key
-            ))),
+            Some(judge) if judge.kind == Kind::Watch && judge.key.to_string() != id => Err(usage(
+                format!("{caller} was started to look at {}, not {id}", judge.key),
+            )),
             Some(_) | None => Ok(()),
         }
     }

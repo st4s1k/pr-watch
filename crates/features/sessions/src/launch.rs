@@ -244,7 +244,8 @@ impl<'a> Launcher<'a> {
             .pr
             .parse::<PrKey>()
             .map_or(String::new(), |pr| pr.number().to_string());
-        let job = Self::job_again(&session, &pr, input);
+        let key_str = session.key.to_string();
+        let job = Self::job_again(&session, &pr, &key_str, input);
         let program = session.cli.program()?;
         let (model, effort) = if !session.cli_model.is_empty() || !session.cli_effort.is_empty() {
             (session.cli_model.clone(), session.cli_effort.clone())
@@ -284,7 +285,8 @@ impl<'a> Launcher<'a> {
             .pr
             .parse::<PrKey>()
             .map_or(String::new(), |pr| pr.number().to_string());
-        let job = Self::job_again(prior, &pr, input);
+        let key_str = prior.key.to_string();
+        let job = Self::job_again(prior, &pr, &key_str, input);
         let pick = Pick {
             cli,
             model: String::new(),
@@ -326,12 +328,12 @@ impl<'a> Launcher<'a> {
         Ok(id)
     }
 
-    fn job_again<'b>(session: &'b Record, pr: &'b str, input: &'b str) -> Job<'b> {
+    fn job_again<'b>(session: &'b Record, pr: &'b str, ticket: &'b str, input: &'b str) -> Job<'b> {
         Job {
             kind: session.kind,
             repo: session.repo(),
             pr,
-            ticket: &session.key,
+            ticket,
             folder: Some(session.folder.clone())
                 .filter(|folder| !folder.is_empty())
                 .map(PathBuf::from),
@@ -350,7 +352,7 @@ impl<'a> Launcher<'a> {
         Ok(Record {
             id: named.map_or_else(|| job.name(), str::to_string),
             kind: job.kind,
-            key: job.ticket.into(),
+            key: crate::sessionkey::SessionKey::parse(job.ticket),
             pr: job.pr_key(),
             job: job.kind.word().into(),
             claude: match from {

@@ -9,7 +9,7 @@ use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
-use prw_core::{log, paths, settings, GitError, GithubError, TicketKey};
+use prw_core::{log, settings, GitError, GithubError, TicketKey};
 use prw_pr::picture::Picture;
 
 use crate::prs::Pr;
@@ -164,7 +164,7 @@ impl FirstPr<'_> {
         conn: &mut Connection,
         repo: &str,
         address: &str,
-        ticket: &str,
+        ticket: &TicketKey,
         now: i64,
     ) -> Result<(), Error> {
         if let Some((_, number)) = settings::Repo::pull_of(address) {
@@ -203,8 +203,10 @@ impl FirstPr<'_> {
         session: &str,
         now: i64,
     ) -> Result<String, Error> {
-        let ticket = paths::ticket_of(key);
-        let part = ticket != key;
+        let (ticket_key, repo_part) =
+            TicketKey::parse_unit(key).map_err(|_| Error::NoJiraKey(key.to_string()))?;
+        let part = repo_part.is_some();
+        let ticket = ticket_key.as_str();
         let step = Ticket::of(conn, ticket).kept_state().map(String::from);
         if !part && step.as_deref() == Some("pr") {
             if let Some(pr) = Self::open_one(conn, ticket, "") {
@@ -247,7 +249,7 @@ impl FirstPr<'_> {
             .ok_or_else(|| InstructionsError::NotYourRepo(here.repo.clone()))?;
         if step.as_deref() == Some("pr") {
             if let Some(url) = self.listed(&watched, here.branch_or(ticket))? {
-                Self::keep_opened(conn, &here.repo, &url, ticket, now)?;
+                Self::keep_opened(conn, &here.repo, &url, &ticket_key, now)?;
                 return Ok(format!("{key}: {url} is open, no second PR"));
             }
         }
@@ -274,7 +276,7 @@ impl FirstPr<'_> {
             &Self::titled(ticket, self.title),
             &body,
         )?;
-        Self::keep_opened(conn, &here.repo, &address, ticket, now)?;
+        Self::keep_opened(conn, &here.repo, &address, &ticket_key, now)?;
         if let Some(git) = self.git {
             let _ = git.detach(&folder, "HEAD");
         }

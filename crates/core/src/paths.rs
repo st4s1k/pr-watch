@@ -165,7 +165,3 @@ pub const SESSION_ONLY: [&str; 6] = [
     "prw-pr-implement",
     "prw-session-watch",
 ];
-
-pub fn ticket_of(unit: &str) -> &str {
-    unit.split_once('@').map_or(unit, |(key, _)| key)
-}

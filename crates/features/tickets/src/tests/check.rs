@@ -245,7 +245,7 @@ fn handover_limited_does_not_write_plan_until_when_continuation_cannot_start() {
     let session = prw_sessions::record::Record {
         id: "PRJ-7-build".into(),
         kind: prw_core::session::Kind::Build,
-        key: "PRJ-7".into(),
+        key: prw_sessions::SessionKey::parse("PRJ-7"),
         job: "build".into(),
         claude: conv_id.into(),
         state: "working".into(),

@@ -55,8 +55,14 @@ impl<'a> Pictures<'a> {
             let facts = serde_json::to_string(picture)
                 .map_err(|why| prw_core::wire::usage(why.to_string()))?;
             keep::Keep::on(ctx.conn).put_picture(PR, &picture.key, ctx.now, &facts)?;
-            if picture.mine && picture.merged && !picture.ticket.is_empty() {
-                keep::Keep::on(ctx.conn).note_put(MERGED_NOTE, &picture.ticket, &picture.key)?;
+            if picture.mine && picture.merged {
+                if let Some(ref ticket) = picture.ticket {
+                    keep::Keep::on(ctx.conn).note_put(
+                        MERGED_NOTE,
+                        ticket.as_str(),
+                        &picture.key,
+                    )?;
+                }
             }
             crate::waits::Mark::clear_closed(ctx.conn, picture)?;
             crate::commentbefore::CommentBefore::forget_closed(ctx.conn, picture)?;
@@ -96,8 +102,14 @@ impl<'a> Pictures<'a> {
             derived.reviewed_now = Some(true);
         }
         derived.last_fact = Fact::first(&derived).checked(ctx.conn, key, pr.kept().since)?;
-        derived.talk.owner_gone =
-            state.ends_with_its_owner() && pr.owner_gone(ctx, &derived.ticket)?;
+        derived.talk.owner_gone = state.ends_with_its_owner()
+            && pr.owner_gone(
+                ctx,
+                derived
+                    .ticket
+                    .as_ref()
+                    .map_or("", prw_core::TicketKey::as_str),
+            )?;
         let step = match CheckMove::of(&derived) {
             Some(end)
                 if !ctx

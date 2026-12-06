@@ -16,22 +16,25 @@ pub struct WorldOf<'a> {
 }
 
 impl WorldOf<'_> {
-    fn tickets_of(ctx: &Ctx, key: &str) -> Vec<String> {
-        let ticket = ctx
-            .picture(key)
-            .map(|picture| picture.ticket)
-            .unwrap_or_default();
+    fn tickets_of(ctx: &Ctx, key: &str) -> Vec<prw_core::TicketKey> {
+        let Some(ticket) = ctx.picture(key).ok().and_then(|picture| picture.ticket) else {
+            return Vec::new();
+        };
         let story = claimed::Claims(ctx.conn).story_of(&ticket);
-        [ticket]
-            .into_iter()
-            .chain(story)
-            .filter(|one| !one.is_empty())
-            .collect()
+        [Some(ticket), story].into_iter().flatten().collect()
     }
 
-    fn works(one: &Record, owner: Option<Kind>, key: &str, tickets: &[String]) -> bool {
+    fn works(
+        one: &Record,
+        owner: Option<Kind>,
+        key: &str,
+        tickets: &[prw_core::TicketKey],
+    ) -> bool {
         match owner {
-            Some(Kind::Build) => one.kind == Kind::Build && tickets.contains(&one.key),
+            Some(Kind::Build) => {
+                one.kind == Kind::Build
+                    && matches!(&one.key, prw_sessions::SessionKey::Ticket(t) if tickets.contains(t))
+            }
             Some(kind) => one.kind == kind && one.pr == key,
             None => false,
         }

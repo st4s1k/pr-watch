@@ -27,7 +27,8 @@ impl Button<'_> {
         let key = self.key;
         Record::all(self.conn).is_ok_and(|all| {
             all.iter().all(|one| {
-                one.key != key || !matches!(one.kind, Kind::Plan | Kind::Build | Kind::Mine)
+                one.key.to_string() != key
+                    || !matches!(one.kind, Kind::Plan | Kind::Build | Kind::Mine)
             })
         })
     }
@@ -75,7 +76,10 @@ impl Button<'_> {
         if row["mine"] != true || read::done(row) {
             return Value::Null;
         }
-        if claimed::Claims(conn).kept(key).is_some() {
+        if key
+            .parse::<prw_core::TicketKey>()
+            .is_ok_and(|ticket| claimed::Claims(conn).kept(&ticket).is_some())
+        {
             return if Claims::own_task(conn, key).is_none() {
                 Self::claim(&Yours::of(conn, key, prs))
             } else {

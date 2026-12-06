@@ -222,15 +222,36 @@ impl Ticket {
         points_fields: &[String],
         keep_raw: bool,
     ) -> Result<Self, Fail> {
-        let raw_key = raw["key"].as_str().unwrap_or("");
-        let key: TicketKey = raw_key.parse().map_err(|_| Fail::Failed {
-            status: None,
-            line: if raw_key.is_empty() {
-                "Jira answered with no ticket key".into()
-            } else {
-                format!("Jira answered with invalid ticket key: {raw_key}")
-            },
-        })?;
+        Self::parse_rest(raw, None, sprint_field, points_fields, keep_raw)
+    }
+
+    pub fn from_rest_for(
+        key: &TicketKey,
+        raw: &Value,
+        sprint_field: Option<&str>,
+        points_fields: &[String],
+        keep_raw: bool,
+    ) -> Result<Self, Fail> {
+        Self::parse_rest(raw, Some(key), sprint_field, points_fields, keep_raw)
+    }
+
+    fn parse_rest(
+        raw: &Value,
+        known_key: Option<&TicketKey>,
+        sprint_field: Option<&str>,
+        points_fields: &[String],
+        keep_raw: bool,
+    ) -> Result<Self, Fail> {
+        let key: TicketKey = match raw["key"].as_str().filter(|raw_key| !raw_key.is_empty()) {
+            Some(raw_key) => raw_key.parse().map_err(|_| Fail::Failed {
+                status: None,
+                line: format!("Jira answered with invalid ticket key: {raw_key}"),
+            })?,
+            None => known_key.cloned().ok_or_else(|| Fail::Failed {
+                status: None,
+                line: "Jira answered with no ticket key".into(),
+            })?,
+        };
         let fields = &raw["fields"];
         let parent_value = &fields["parent"];
         let parent = parent_value["key"]

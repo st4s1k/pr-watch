@@ -12,7 +12,7 @@ use prw_sessions::record::Record;
 use prw_sessions::sender::Sender;
 
 struct Reviewed {
-    ticket: String,
+    ticket: Option<prw_core::TicketKey>,
     number: prw_core::PrNumber,
     story: String,
 }
@@ -27,11 +27,10 @@ impl Reviewed {
             serde_json::from_str(&keep::Keep::on(conn).picture(PR, &review.pr).ok()??).ok()?;
         let pr: PrKey = review.pr.parse().ok()?;
         picture.mine.then(|| Self {
-            story: if picture.ticket.is_empty() {
-                pr.repo().to_string()
-            } else {
-                picture.ticket.clone()
-            },
+            story: picture
+                .ticket
+                .as_ref()
+                .map_or_else(|| pr.repo().to_string(), ToString::to_string),
             ticket: picture.ticket,
             number: pr.number(),
         })
@@ -63,7 +62,8 @@ impl<'a> Reported<'a> {
 
     pub fn told(&self, conn: &Connection, reporter: &str, id: &str, text: &str) -> Option<String> {
         let review = Reviewed::of(conn, reporter)?;
-        let session = Record::story_of(conn, &review.ticket).ok()??;
+        let ticket = review.ticket.as_ref()?;
+        let session = Record::story_of(conn, ticket).ok()??;
         let said = format!(
             "{} review of #{} reported: {} (record {id})",
             review.story,

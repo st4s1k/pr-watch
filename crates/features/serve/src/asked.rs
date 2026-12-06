@@ -40,7 +40,7 @@ impl<'a> Asked<'a> {
                     || (session.is_empty()
                         && pr.is_empty()
                         && !ticket.is_empty()
-                        && one.key == ticket
+                        && one.key.to_string() == ticket
                         && yours(one))
             })
             .ok_or_else(|| {

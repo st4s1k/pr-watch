@@ -41,7 +41,7 @@ fn a_click_on_a_choice_of_the_dialog_presses_its_keys_in_the_window() {
     let record = Record {
         id: SESSION.into(),
         kind: Kind::Plan,
-        key: KEY.into(),
+        key: prw_sessions::SessionKey::parse(KEY),
         host: SESSION.into(),
         claude: CLAUDE.into(),
         ..Record::default()

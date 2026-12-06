@@ -52,7 +52,7 @@ fn term_of_card(ended: bool) -> Value {
     let record = Record {
         id: "PRJ-1-build".into(),
         kind: Kind::Build,
-        key: "PRJ-1".into(),
+        key: prw_sessions::SessionKey::parse("PRJ-1"),
         host: "PRJ-1-build".into(),
         ..Record::default()
     };

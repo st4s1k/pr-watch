@@ -2,12 +2,13 @@ use prw_core::claim::Holder;
 use prw_core::claimed;
 use prw_core::clock;
 use prw_core::store::Connection;
+use prw_core::TicketKey;
 use prw_sessions::listed::Listed;
 use prw_sessions::record::Record;
 use serde_json::{json, Value};
 
 use crate::claimer::{Claimer, Live};
-use crate::claims::{is_key, Claims};
+use crate::claims::Claims;
 use crate::prs::Pr;
 use crate::Error;
 
@@ -15,10 +16,8 @@ pub struct ClaimAsk;
 
 impl ClaimAsk {
     pub fn of(conn: &Connection, key: &str) -> Result<Value, Error> {
-        if !is_key(key) {
-            return Err(Error::NoJiraKey(key.to_string()));
-        }
-        let Some(claim) = claimed::Claims(conn).kept(key) else {
+        let ticket_key: TicketKey = key.parse().map_err(|_| Error::NoJiraKey(key.to_string()))?;
+        let Some(claim) = claimed::Claims(conn).kept(&ticket_key) else {
             return Err(Error::Refused(format!("{key}: nobody claimed it.")));
         };
         if claim.own().is_some() {
@@ -69,7 +68,11 @@ impl ClaimAsk {
         let all_prs = Pr::by_ticket(conn);
         let mut open: Vec<String> = Vec::new();
         for ticket in Claims::reach(conn, key) {
-            if ticket != key && claimed::Claims(conn).kept(&ticket).is_some() {
+            if ticket != key
+                && ticket
+                    .parse::<TicketKey>()
+                    .is_ok_and(|other| claimed::Claims(conn).kept(&other).is_some())
+            {
                 continue;
             }
             if let Some(prs) = all_prs.get(&ticket) {

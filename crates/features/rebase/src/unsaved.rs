@@ -136,8 +136,13 @@ impl Worktree<'_> {
                 .picture(&key)
                 .ok()
                 .and_then(|picture| {
-                    Owner::of(&key, &picture.ticket, &picture.branch, Some(self.git))
-                        .held(ctx.conn, self.state_dir)
+                    Owner::of(
+                        &key,
+                        picture.ticket.as_ref(),
+                        &picture.branch,
+                        Some(self.git),
+                    )
+                    .held(ctx.conn, self.state_dir)
                 })
                 .unwrap_or_else(|| "no conflict session runs, Solve starts one".into()),
         }

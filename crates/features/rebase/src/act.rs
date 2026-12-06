@@ -155,9 +155,13 @@ impl Act<'_> {
             let (behind, conflict) = (pr.is_rebasing(), pr.is_solving_conflict());
             if behind || conflict {
                 let picture = ctx.picture(&key)?;
-                if let Some(claim) =
-                    Owner::of(&key, &picture.ticket, &picture.branch, Some(rebases.git))
-                        .held(ctx.conn, state_dir)
+                if let Some(claim) = Owner::of(
+                    &key,
+                    picture.ticket.as_ref(),
+                    &picture.branch,
+                    Some(rebases.git),
+                )
+                .held(ctx.conn, state_dir)
                 {
                     Refused::clear(ctx.conn, &key);
                     let told = Told {

@@ -314,7 +314,7 @@ fn a_resumed_recheck_keeps_the_recheck_row() {
     };
     Record::claim(&mut conn, &wanted, false).unwrap();
     let kept = Record::get(&conn, &wanted.id).unwrap().unwrap();
-    let job = Launcher::job_again(&kept, "201", "the news");
+    let job = Launcher::job_again(&kept, "201", "", "the news");
     let settings = Settings::from(json!({"auto_review": {"models": {
         "full": {"model": "opus"}, "recheck": {"model": "sonnet"},
     }}}));
@@ -607,7 +607,7 @@ fn orchestrator_row_passes_orchestrator_settings_without_effort() {
     let session = Record {
         id: "SHOP-1-orders-build".into(),
         kind: Kind::Build,
-        key: "SHOP-1".into(),
+        key: crate::sessionkey::SessionKey::parse("SHOP-1"),
         cli: Cli::Agy,
         ..Record::default()
     };
@@ -810,7 +810,7 @@ fn continue_from_returns_existing_live_session_without_relaunching_or_removing()
     let prior = Record {
         id: "PRJ-9-build".into(),
         kind: Kind::Build,
-        key: "PRJ-9".into(),
+        key: crate::sessionkey::SessionKey::parse("PRJ-9"),
         job: "build".into(),
         state: "ended".into(),
         cli: Cli::Claude,
@@ -820,7 +820,7 @@ fn continue_from_returns_existing_live_session_without_relaunching_or_removing()
     let existing = Record {
         id: "PRJ-9-build-agy".into(),
         kind: Kind::Build,
-        key: "PRJ-9".into(),
+        key: crate::sessionkey::SessionKey::parse("PRJ-9"),
         job: "build".into(),
         state: "working".into(),
         cli: Cli::Agy,
@@ -1017,7 +1017,7 @@ fn start_from_applies_build_provider_rule_model_effort_and_fallback() {
     let plan = Record {
         id: "SHOP-10-orders-plan".into(),
         kind: Kind::Plan,
-        key: "SHOP-10".into(),
+        key: crate::sessionkey::SessionKey::parse("SHOP-10"),
         job: "plan".into(),
         claude: "plan-conv-1".into(),
         state: "ended".into(),

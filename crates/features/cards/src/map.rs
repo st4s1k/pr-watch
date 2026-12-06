@@ -47,7 +47,14 @@ fn way(table: &TableDef, from: &str) -> Vec<String> {
 pub fn ticket_prs(cards: &[Card], ticket: &str) -> Vec<Value> {
     cards
         .iter()
-        .filter(|card| !ticket.is_empty() && card.pic.ticket == ticket)
+        .filter(|card| {
+            !ticket.is_empty()
+                && card
+                    .pic
+                    .ticket
+                    .as_ref()
+                    .is_some_and(|one| one.as_str() == ticket)
+        })
         .map(|card| json!({"pr": card.key, "state": card.word, "label": card.say()}))
         .collect()
 }
@@ -105,7 +112,9 @@ pub fn map(
     let me = cards.iter().find(|card| card.key == key);
     let ticket = match which {
         Which::Ticket => key.to_string(),
-        Which::Pr => me.map(|card| card.pic.ticket.clone()).unwrap_or_default(),
+        Which::Pr => me
+            .and_then(|card| card.pic.ticket.as_ref())
+            .map_or_else(String::new, ToString::to_string),
     };
     let active = match (which, owner) {
         (Which::Pr, Owner::Session(kind)) => prw_core::keep::Keep::on(conn)

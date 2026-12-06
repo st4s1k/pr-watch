@@ -77,7 +77,7 @@ fn hearer_of(sessions: &[(&str, Kind)]) -> Option<Hearer> {
         let record = Record {
             id: (*id).into(),
             kind: *kind,
-            key: "PRJ-1".into(),
+            key: prw_sessions::SessionKey::parse("PRJ-1"),
             host: (*id).into(),
             ..Record::default()
         };
@@ -143,7 +143,7 @@ mod door_guards {
     fn put_open_pr(conn: &Connection) {
         let picture = Picture {
             mine: true,
-            ticket: KEY.into(),
+            ticket: KEY.parse().ok(),
             ..Picture::default()
         };
         keep::Keep::on(conn)

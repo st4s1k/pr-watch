@@ -2,7 +2,6 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use prw_core::check::Round;
-use prw_core::paths;
 use prw_core::prkey::PrNumber;
 use prw_pr::engine::Ctx;
 use prw_pr::items::ItemRow;
@@ -69,8 +68,7 @@ impl StoryLine {
             .unwrap_or_default()
             .into_iter()
             .filter(|one| one.kind != prw_core::session::Kind::Chat)
-            .map(|one| paths::ticket_of(&one.key).to_string())
-            .filter(|key| !key.is_empty())
+            .filter_map(|one| one.key.ticket().map(ToString::to_string))
             .collect();
         running.sort();
         running.dedup();

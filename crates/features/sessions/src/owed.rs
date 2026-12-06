@@ -74,12 +74,12 @@ impl<'a> Owed<'a> {
     }
 
     fn by_ticket(&self, conn: &Connection) -> Option<String> {
-        let key = &self.session.key;
-        let asked = door::Kept::read(conn, "question", key)
+        let key = self.session.key.to_string();
+        let asked = door::Kept::read(conn, "question", &key)
             .ok()
             .flatten()
             .is_some_and(|kept| kept.state == "asked");
-        let step = door::Kept::read(conn, "step", key).ok().flatten()?;
+        let step = door::Kept::read(conn, "step", &key).ok().flatten()?;
         Nudges::ticket_items(&step.state)
             .filter(|_| !asked)
             .map(String::from)

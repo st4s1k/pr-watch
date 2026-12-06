@@ -4,6 +4,7 @@ use serde_json::{Map, Value};
 
 use crate::a2ui::Fault;
 use crate::prkey::NotAKey;
+use crate::ticketkey::BadTicketKey;
 
 pub const VERSION: u32 = 1;
 
@@ -129,6 +130,12 @@ pub fn usage(line: impl std::fmt::Display) -> Failure {
 
 impl From<NotAKey> for Failure {
     fn from(bad: NotAKey) -> Failure {
+        refused(bad.to_string())
+    }
+}
+
+impl From<BadTicketKey> for Failure {
+    fn from(bad: BadTicketKey) -> Failure {
         refused(bad.to_string())
     }
 }

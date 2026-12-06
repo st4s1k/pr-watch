@@ -162,7 +162,7 @@ impl Mover<'_> {
             kind: &kind,
         };
         if let Some(route) = transitions.shortest(name, &offered, status)? {
-            return self.walk(slot, ticket_key, name, offered, &route, status, why);
+            return self.walk(slot, name, offered, &route, status, why);
         }
         let targets: Vec<&str> = offered
             .iter()
@@ -241,7 +241,6 @@ impl Mover<'_> {
     fn walk(
         &self,
         slot: Slot,
-        ticket_key: &TicketKey,
         from: &str,
         offers: Vec<Transition>,
         route: &[String],
@@ -249,17 +248,18 @@ impl Mover<'_> {
         why: &str,
     ) -> Result<String, Fail> {
         let key = slot.key;
+        let ticket_key = parse_key(key)?;
         let (mut at, mut offered) = (from.to_string(), Some(offers));
         for step in route {
             let listed = match offered.take() {
                 Some(listed) => listed,
-                None => self.board.transitions(ticket_key)?,
+                None => self.board.transitions(&ticket_key)?,
             };
             let chosen = transition(&listed, step).ok_or_else(|| Fail::Failed {
                 status: None,
                 line: format!("Jira no longer offers a move from {at} to {step}"),
             })?;
-            self.send(ticket_key, chosen)?;
+            self.send(&ticket_key, chosen)?;
             at = if chosen.to_name.is_empty() {
                 step.clone()
             } else {

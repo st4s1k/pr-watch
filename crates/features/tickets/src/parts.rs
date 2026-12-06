@@ -12,7 +12,7 @@ use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::ticketboard::TicketBoard;
-use prw_core::{keep, log, paths};
+use prw_core::{keep, log, TicketKey};
 use prw_pr::waits::Mark;
 use prw_sessions::launch::Launcher;
 use prw_sessions::options::{Job, Pass};
@@ -101,8 +101,9 @@ impl Parts<'_> {
             .into_iter()
             .filter(|one| one.kind == Kind::Build)
             .filter_map(|one| {
-                let (ticket, repo) = one.key.split_once('@')?;
-                Some((ticket.to_string(), repo.to_string(), one.clone()))
+                let ticket = one.key.ticket()?.to_string();
+                let repo = one.key.part_repo()?.to_string();
+                Some((ticket, repo, one))
             })
             .collect()
     }
@@ -142,9 +143,10 @@ impl Parts<'_> {
                 .close(conn, &session)
                 .is_ok()
             {
-                let mut now = Self::kept(conn, &session.key).unwrap_or_default();
+                let session_key = session.key.to_string();
+                let mut now = Self::kept(conn, &session_key).unwrap_or_default();
                 now.ended.clone_from(&why);
-                Self::keep_it(conn, &session.key, &now);
+                Self::keep_it(conn, &session_key, &now);
                 let line = format!("{ticket}: its part in {repo} ended: {why}");
                 log::action(&line);
                 lines.push(line);
@@ -258,7 +260,8 @@ impl Parts<'_> {
     fn tell_parts(&self, conn: &mut Connection) -> Vec<String> {
         let mut lines = Vec::new();
         for (ticket, repo, session) in Self::live_parts(conn) {
-            let mut now = Self::kept(conn, &session.key).unwrap_or_default();
+            let session_key = session.key.to_string();
+            let mut now = Self::kept(conn, &session_key).unwrap_or_default();
             let step = Ticket::of(conn, &ticket).step_word().unwrap_or_default();
             if now.built || !BUILDING.contains(&step.as_str()) {
                 continue;
@@ -267,13 +270,13 @@ impl Parts<'_> {
                 self.state_dir,
                 conn,
                 self.git,
-                &session.key,
+                &session_key,
                 &build_it(session.cli),
             );
             match self.sessions.send(&session.host, &text) {
                 Ok(()) => {
                     now.built = true;
-                    Self::keep_it(conn, &session.key, &now);
+                    Self::keep_it(conn, &session_key, &now);
                     lines.push(format!("{ticket}: Build it: its part in {repo} was told"));
                 }
                 Err(why) => lines.push(format!(
@@ -321,7 +324,10 @@ impl Parts<'_> {
             .notes(NOTE)
             .unwrap_or_default()
             .iter()
-            .any(|(unit, _)| unit != ticket && paths::ticket_of(unit) == ticket)
+            .any(|(unit, _)| {
+                unit != ticket
+                    && TicketKey::parse_unit(unit).is_ok_and(|(one, _)| one.as_str() == ticket)
+            })
     }
 
     pub fn follow(&self, conn: &mut Connection, data: &Value) -> Vec<String> {
@@ -332,7 +338,11 @@ impl Parts<'_> {
             .notes(NOTE)
             .unwrap_or_default()
             .into_iter()
-            .map(|(unit, _)| paths::ticket_of(&unit).to_string())
+            .filter_map(|(unit, _)| {
+                TicketKey::parse_unit(&unit)
+                    .ok()
+                    .map(|(one, _)| one.to_string())
+            })
             .collect();
         for ticket in tickets {
             lines.extend(self.order(conn, &ticket));

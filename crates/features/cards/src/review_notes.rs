@@ -33,7 +33,11 @@ pub struct ReviewNotes {
 }
 
 impl ReviewNotes {
-    pub(crate) fn of(conn: &Connection, key: &str, ticket: &str) -> Result<Self, Failure> {
+    pub(crate) fn of(
+        conn: &Connection,
+        key: &str,
+        ticket: Option<&prw_core::TicketKey>,
+    ) -> Result<Self, Failure> {
         Ok(Self {
             note: keep::Keep::on(conn)
                 .note_get(REVIEW, key)?
@@ -70,7 +74,9 @@ impl ReviewNotes {
             criteria: keep::Keep::on(conn)
                 .note_get(CRITERIA, key)?
                 .and_then(|text| serde_json::from_str(&text).ok())
-                .filter(|table: &Value| table["ticket"] == ticket)
+                .filter(|table: &Value| {
+                    table["ticket"] == ticket.map_or("", prw_core::TicketKey::as_str)
+                })
                 .unwrap_or_default(),
         })
     }

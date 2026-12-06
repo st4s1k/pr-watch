@@ -64,7 +64,7 @@ impl Told<'_> {
 
     fn holder(&self, ctx: &Ctx) -> Option<Listed> {
         let picture = self.picture;
-        Owner::of(self.key, &picture.ticket, &picture.branch, self.git)
+        Owner::of(self.key, picture.ticket.as_ref(), &picture.branch, self.git)
             .holder(ctx.conn, self.state_dir)
     }
 

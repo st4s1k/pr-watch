@@ -107,12 +107,14 @@ impl Part {
 impl LocalWork {
     pub(crate) fn file(state_dir: &StateDir, key: &str) -> std::path::PathBuf {
         TicketKey::parse_unit(key)
-            .map(|(ticket, _)| state_dir.ticket_work(&ticket))
-            .unwrap_or_else(|_| {
-                state_dir
-                    .join("tickets")
-                    .join(key.replace(['/', '\\'], "_"))
-            })
+            .map_or_else(
+                |_| {
+                    state_dir
+                        .join("tickets")
+                        .join(key.replace(['/', '\\'], "_"))
+                },
+                |(ticket, _)| state_dir.ticket_work(&ticket),
+            )
             .join(FILE)
     }
 

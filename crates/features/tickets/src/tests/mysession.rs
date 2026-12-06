@@ -129,7 +129,7 @@ fn a_failed_open_leaves_no_taken_note() {
     let (path, dir, mut conn, reg) = world("fail-no-taken");
     let pic = prw_pr::picture::Picture {
         mine: true,
-        ticket: "PRJ-1".into(),
+        ticket: "PRJ-1".parse().ok(),
         ..prw_pr::picture::Picture::default()
     };
     prw_core::keep::Keep::on(&conn)

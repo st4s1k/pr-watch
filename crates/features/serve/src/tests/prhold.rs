@@ -308,7 +308,7 @@ fn stop_from_reworking_closes_multi_repo_build_session_for_that_repo() {
     }
     let pic = Picture {
         key: KEY.into(),
-        ticket: "PRJ-5".into(),
+        ticket: "PRJ-5".parse().ok(),
         ..Picture::default()
     };
     keep::Keep::on(&conn)
@@ -322,7 +322,7 @@ fn stop_from_reworking_closes_multi_repo_build_session_for_that_repo() {
         let rec = Record {
             id: id.into(),
             kind,
-            key: key.into(),
+            key: prw_sessions::SessionKey::parse(key),
             pr: pr_key.into(),
             host: id.into(),
             since: 1_000,
@@ -435,7 +435,7 @@ fn stop_from_reworking_moves_its_ticket_to_stopped() {
     }
     let pic = Picture {
         key: KEY.into(),
-        ticket: "PRJ-5".into(),
+        ticket: "PRJ-5".parse().ok(),
         ..Picture::default()
     };
     keep::Keep::on(&conn)
@@ -444,7 +444,7 @@ fn stop_from_reworking_moves_its_ticket_to_stopped() {
     let rec = Record {
         id: "build-5".into(),
         kind: Kind::Build,
-        key: "PRJ-5".into(),
+        key: prw_sessions::SessionKey::parse("PRJ-5"),
         pr: KEY.into(),
         host: "build-5".into(),
         since: 1_000,
@@ -557,7 +557,7 @@ fn stop_from_reworking_still_stops_pr_when_ticket_is_in_pr_step() {
     }
     let pic = Picture {
         key: KEY.into(),
-        ticket: "PRJ-6".into(),
+        ticket: "PRJ-6".parse().ok(),
         ..Picture::default()
     };
     keep::Keep::on(&conn)
@@ -566,7 +566,7 @@ fn stop_from_reworking_still_stops_pr_when_ticket_is_in_pr_step() {
     let rec = Record {
         id: "build-6".into(),
         kind: Kind::Build,
-        key: "PRJ-6".into(),
+        key: prw_sessions::SessionKey::parse("PRJ-6"),
         pr: KEY.into(),
         host: "build-6".into(),
         since: 1_000,

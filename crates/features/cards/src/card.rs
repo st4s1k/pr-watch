@@ -6,7 +6,7 @@ use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
 use prw_core::wire::{refused, Failure};
-use prw_core::{clock, door, keep};
+use prw_core::{clock, door, keep, TicketKey};
 use prw_pr::autofix::FixOwner;
 use prw_pr::call::Call;
 use prw_pr::engine::{PASS_MARK, PRIVATE, QUESTIONS, REPLY_POSTED_AT, REPLY_UNSURE, STOPPED_FROM};
@@ -196,9 +196,9 @@ impl Card {
             cards.push(Card {
                 hand: Value::Null,
                 stopped_left,
-                questions: Self::blocking_questions(conn, &pic.ticket),
+                questions: Self::blocking_questions(conn, pic.ticket.as_ref()),
                 said: Self::said(conn, &kept.key, &pic.threads, &push.pushed)?,
-                review: ReviewNotes::of(conn, &kept.key, &pic.ticket)?,
+                review: ReviewNotes::of(conn, &kept.key, pic.ticket.as_ref())?,
                 merge: MergeNotes::of(conn, &kept.key, &pic)?,
                 items: Items::of(conn, &kept.key, &listed)?,
                 author_name,
@@ -315,12 +315,12 @@ impl Card {
         Ok(Value::Object(found))
     }
 
-    fn blocking_questions(conn: &Connection, ticket: &str) -> Vec<String> {
-        if ticket.is_empty() {
+    fn blocking_questions(conn: &Connection, ticket: Option<&TicketKey>) -> Vec<String> {
+        let Some(ticket) = ticket else {
             return Vec::new();
-        }
+        };
         keep::Keep::on(conn)
-            .note_get(QUESTIONS, ticket)
+            .note_get(QUESTIONS, ticket.as_str())
             .ok()
             .flatten()
             .and_then(|text| serde_json::from_str::<Vec<Value>>(&text).ok())

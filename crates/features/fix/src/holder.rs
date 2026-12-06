@@ -28,7 +28,7 @@ const COMMANDS: &str = ", one command each: `prw ack`, or `prw settled <repo> <p
 pub struct Held<'a> {
     pub conn: &'a Connection,
     pub key: &'a str,
-    pub ticket: &'a str,
+    pub ticket: Option<&'a prw_core::TicketKey>,
 }
 
 impl Held<'_> {
@@ -60,7 +60,9 @@ impl Held<'_> {
     }
 
     fn takes(&self) -> bool {
-        claimed::Claims(self.conn).held(self.ticket).is_none()
+        self.ticket
+            .and_then(|ticket| claimed::Claims(self.conn).held(ticket))
+            .is_none()
             && Claim::held(self.conn, self.key).is_ok_and(|claim| claim.is_none())
     }
 
@@ -96,8 +98,8 @@ impl Held<'_> {
         Claim::clear_gone(ctx.conn, &open)?;
         for key in &open {
             let picture = ctx.picture(key)?;
-            let holder =
-                Owner::of(key, &picture.ticket, &picture.branch, git).by(ctx.conn, state_dir);
+            let holder = Owner::of(key, picture.ticket.as_ref(), &picture.branch, git)
+                .by(ctx.conn, state_dir);
             match holder {
                 Some(name) => keep::Keep::on(ctx.conn).note_put(autofix::HELD_BY, key, &name)?,
                 None => keep::Keep::on(ctx.conn).note_del(autofix::HELD_BY, key)?,
@@ -149,7 +151,7 @@ impl Held<'_> {
                 Held {
                     conn: ctx.conn,
                     key,
-                    ticket: &picture.ticket,
+                    ticket: picture.ticket.as_ref(),
                 }
                 .takes(),
             );
@@ -167,7 +169,7 @@ impl Held<'_> {
         ctx: &mut Ctx,
         state_dir: &StateDir,
         key: &str,
-        ticket: &str,
+        ticket: Option<&prw_core::TicketKey>,
         open: &[String],
         one: &Listed,
         link: &dyn ClaudeLink,

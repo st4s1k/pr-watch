@@ -74,7 +74,7 @@ fn build_by_itself_builds_a_ready_plan_inside_the_working_hours_only() {
     let record = Record {
         id: "PRJ-10-orders-plan".into(),
         kind: Kind::Plan,
-        key: "PRJ-10".into(),
+        key: prw_sessions::SessionKey::parse("PRJ-10"),
         host: "PRJ-10-orders-plan".into(),
         folder: folder.display().to_string(),
         claude: "claude-plan-10".into(),
@@ -277,7 +277,7 @@ mod plan_by_itself {
     fn put_pr(conn: &Connection, pr_key: &str, ticket: &str, merged: bool, closed: bool) {
         let picture = Picture {
             mine: true,
-            ticket: ticket.into(),
+            ticket: ticket.parse().ok(),
             merged,
             closed,
             ..Picture::default()

@@ -48,7 +48,7 @@ fn on(w: &mut World, (id, kind): (&str, Kind), (pr, key): (&str, &str)) -> Recor
         id: id.into(),
         kind,
         pr: pr.into(),
-        key: key.into(),
+        key: crate::sessionkey::SessionKey::parse(key),
         claude: format!("claude-{id}"),
         since: T0 - 3600,
         began: T0 - 3600,

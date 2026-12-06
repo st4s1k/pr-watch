@@ -14,7 +14,7 @@ fn a_kept_pr_row_reads_back_with_its_number() {
     let conn = prw_core::store::open(std::path::Path::new(":memory:")).unwrap();
     let picture = Picture {
         mine: true,
-        ticket: "SHOP-42".into(),
+        ticket: "SHOP-42".parse().ok(),
         ..Picture::default()
     };
     let json = serde_json::to_string(&picture).unwrap();

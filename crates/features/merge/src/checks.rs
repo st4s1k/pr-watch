@@ -255,7 +255,10 @@ impl<'a> Checks<'a> {
             kind: Kind::Check,
             repo,
             pr: &number,
-            ticket: &picture.ticket,
+            ticket: picture
+                .ticket
+                .as_ref()
+                .map_or("", prw_core::TicketKey::as_str),
             folder: Some(folder),
             input: &text,
             short: false,
@@ -318,7 +321,7 @@ impl CheckSession<'_> {
             return Ok(None);
         };
         let picture = ctx.picture(key)?;
-        if let Some(claim) = Owner::of(key, &picture.ticket, &picture.branch, parts.git)
+        if let Some(claim) = Owner::of(key, picture.ticket.as_ref(), &picture.branch, parts.git)
             .held(ctx.conn, ctx.state_dir)
         {
             return Ok(Some(Err(format!("left alone: {claim}"))));

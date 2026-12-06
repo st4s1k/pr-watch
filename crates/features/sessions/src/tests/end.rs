@@ -375,7 +375,7 @@ fn closing_or_reaping_a_session_clears_its_asking_note() {
         let rec = Record {
             id: id.into(),
             kind: prw_core::session::Kind::Plan,
-            key: id.into(),
+            key: crate::sessionkey::SessionKey::parse(id),
             job: "plan".into(),
             host: id.into(),
             claude: "conv-agy".into(),

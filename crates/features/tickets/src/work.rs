@@ -171,13 +171,14 @@ impl Work {
         } else {
             let _ = writeln!(text, "Repo: {} (your folder: {})", self.repo, self.folder);
         }
-        let work_dir = TicketKey::parse_unit(key)
-            .map(|(ticket, _)| state_dir.ticket_work(&ticket))
-            .unwrap_or_else(|_| {
+        let work_dir = TicketKey::parse_unit(key).map_or_else(
+            |_| {
                 state_dir
                     .join("tickets")
                     .join(key.replace(['/', '\\'], "_"))
-            });
+            },
+            |(ticket, _)| state_dir.ticket_work(&ticket),
+        );
         let _ = writeln!(text, "The ticket's folder ($WORK): {}", work_dir.display());
         if at_plan {
             let _ = writeln!(text, "{key} is already at Planning: skip `prw step {key} read` (it is refused), start at the survey."

@@ -75,7 +75,7 @@ fn wait_of_reads_main_runs_through_prreads_and_reports_missing_gh_as_unread() {
     let pic = Picture {
         key: "orders#10".into(),
         mine: true,
-        ticket: "PRJ-1".into(),
+        ticket: "PRJ-1".parse().ok(),
         merged: true,
         closed: true,
         merged_at: "2026-11-16T14:00:00Z".into(),

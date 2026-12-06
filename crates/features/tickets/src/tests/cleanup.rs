@@ -60,7 +60,7 @@ fn env(name: &str) -> (PathBuf, StateDir, Connection, PathBuf) {
     }
     let pic = Picture {
         mine: true,
-        ticket: "PRJ-1".into(),
+        ticket: "PRJ-1".parse().ok(),
         merged: true,
         closed: true,
         ..Picture::default()

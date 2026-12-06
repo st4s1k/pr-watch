@@ -75,7 +75,7 @@ impl World {
         let record = Record {
             id: format!("{ticket}-build"),
             kind: Kind::Build,
-            key: ticket.into(),
+            key: prw_sessions::SessionKey::parse(ticket),
             host: format!("{ticket}-build"),
             ..Record::default()
         };

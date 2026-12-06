@@ -139,7 +139,7 @@ impl<'a> Event<'a> {
         let mut conn = store::open(&state_dir.db())?;
         let session = Record::get(&conn, id)?.ok_or_else(|| Error::NoSession(id.into()))?;
         if word == "status" {
-            let shown = StoryLine::of(state_dir).lines(&session.key);
+            let shown = StoryLine::of(state_dir).lines(&session.key.to_string());
             return Ok(if shown.is_empty() {
                 shown
             } else {

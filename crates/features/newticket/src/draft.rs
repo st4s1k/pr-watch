@@ -1,6 +1,7 @@
 use crate::Error;
 use prw_core::chat::Chat;
 use prw_core::store::{self, Connection};
+use prw_core::TicketKey;
 use rusqlite::{params, OptionalExtension};
 use serde_json::{json, Value};
 use std::fmt::Write as _;
@@ -33,25 +34,10 @@ impl<'a> Draft<'a> {
         Self { conn, chat }
     }
 
-    pub fn is_key(text: &str) -> bool {
-        text.split_once('-').is_some_and(|(project, number)| {
-            project
-                .chars()
-                .next()
-                .is_some_and(|c| c.is_ascii_uppercase())
-                && project.len() >= 2
-                && project
-                    .chars()
-                    .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
-                && !number.is_empty()
-                && number.chars().all(|c| c.is_ascii_digit())
-        })
-    }
-
     fn link_parts(value: &str) -> Option<(&str, &str)> {
         let (kind, key) = value.rsplit_once(' ')?;
         let letters = |c: char| c.is_ascii_lowercase() || c == ' ';
-        (Self::is_key(key)
+        (key.parse::<TicketKey>().is_ok()
             && kind.chars().all(letters)
             && kind.starts_with(|c: char| c.is_ascii_lowercase())
             && kind.ends_with(|c: char| c.is_ascii_lowercase()))
@@ -160,7 +146,7 @@ impl<'a> Draft<'a> {
                 return Err(Error::LinkTakes);
             }
         } else if name == "unlink" {
-            if !Self::is_key(value) {
+            if value.parse::<TicketKey>().is_err() {
                 return Err(Error::UnlinkTakesKey);
             }
         } else if !Self::FIELDS.contains(&name) && !custom {
@@ -168,7 +154,8 @@ impl<'a> Draft<'a> {
                 name: name.to_string(),
                 fields: Self::FIELDS.join(", "),
             });
-        } else if KEYED.contains(&name) && !value.is_empty() && !Self::is_key(value) {
+        } else if KEYED.contains(&name) && !value.is_empty() && value.parse::<TicketKey>().is_err()
+        {
             return Err(Error::TakesKey(name.to_string()));
         } else if name == "project"
             && !value.is_empty()
@@ -358,7 +345,7 @@ impl<'a> Draft<'a> {
             if let Some(title) = title.filter(|_| found["fields"]["summary"] == "") {
                 let name = title
                     .split_once(" · ")
-                    .filter(|(key, _)| Self::is_key(key))
+                    .filter(|(key, _)| key.parse::<TicketKey>().is_ok())
                     .map_or(title, |(_, name)| name);
                 found["fields"]["summary"] = json!(name);
                 parts.push(format!("summary → {}", Self::short(name)));

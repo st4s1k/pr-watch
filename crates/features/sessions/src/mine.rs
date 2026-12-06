@@ -73,7 +73,7 @@ impl<'a> Mine<'a> {
         };
         Record {
             id: job.name(),
-            key: key.into(),
+            key: crate::sessionkey::SessionKey::parse(key),
             ..Record::default()
         }
     }

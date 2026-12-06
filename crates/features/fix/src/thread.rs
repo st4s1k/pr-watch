@@ -245,11 +245,12 @@ impl Lines {
         };
         let work = Self::open_work(card);
         let leftovers = Self::leftovers(state_dir, checkouts, live, &key, card);
-        let ticket = card["ticket"].as_str().unwrap_or_default();
+        let ticket: Option<prw_core::TicketKey> =
+            card["ticket"].as_str().and_then(|t| t.parse().ok());
         let silent = Held {
             conn,
             key: &key,
-            ticket,
+            ticket: ticket.as_ref(),
         }
         .silent(
             &work.iter().map(|one| one.mark.clone()).collect::<Vec<_>>(),
@@ -264,7 +265,7 @@ impl Lines {
             })
             .and_then(|()| {
                 let branch = card["branch"].as_str().unwrap_or_default();
-                Owner::of(&key, ticket, branch, git).session(conn, state_dir)
+                Owner::of(&key, ticket.as_ref(), branch, git).session(conn, state_dir)
             });
         let mut owners: BTreeMap<String, Value> = work
             .iter()

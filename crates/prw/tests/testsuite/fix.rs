@@ -155,7 +155,7 @@ pub(crate) mod pr_fix {
         let record = prw_sessions::record::Record {
             id: plan.into(),
             kind: Kind::Plan,
-            key: "ORD-5".into(),
+            key: prw_sessions::SessionKey::parse("ORD-5"),
             host: plan.into(),
             since: prw_core::clock::parse(T0).unwrap(),
             ..Default::default()

@@ -8,7 +8,7 @@ fn record(id: &str, kind: Kind, key: &str, pr: &str, folder: &str) -> Record {
     Record {
         id: id.into(),
         kind,
-        key: key.into(),
+        key: crate::sessionkey::SessionKey::parse(key),
         pr: pr.into(),
         folder: folder.into(),
         host: id.into(),

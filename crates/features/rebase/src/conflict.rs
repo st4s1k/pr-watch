@@ -66,8 +66,8 @@ impl<'a> ConflictJob<'a> {
         } = self.rebases;
         let job = Self::job_of(ctx, key)?;
         let picture = ctx.picture(key)?;
-        if let Some(claim) =
-            Owner::of(key, &picture.ticket, &picture.branch, Some(git)).held(ctx.conn, state_dir)
+        if let Some(claim) = Owner::of(key, picture.ticket.as_ref(), &picture.branch, Some(git))
+            .held(ctx.conn, state_dir)
         {
             return Err(Error::Held(claim));
         }
@@ -107,7 +107,10 @@ impl<'a> ConflictJob<'a> {
             kind: Kind::Conflict,
             repo: &repo.name,
             pr: &number_text,
-            ticket: &picture.ticket,
+            ticket: picture
+                .ticket
+                .as_ref()
+                .map_or("", prw_core::TicketKey::as_str),
             folder: Some(folder),
             input: &text,
             short: false,

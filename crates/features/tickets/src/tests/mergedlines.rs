@@ -98,7 +98,7 @@ fn set_prs(conn: &Connection, states: &[(u32, &str, bool)]) {
         let pr_key = format!("orders#{number}");
         let picture = Picture {
             mine: true,
-            ticket: (*key).into(),
+            ticket: key.parse().ok(),
             merged: *merged,
             ..Picture::default()
         };

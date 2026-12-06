@@ -227,7 +227,7 @@ impl Of<'_, '_> {
         let held = ctx.picture(self.key).ok().and_then(|picture| {
             Owner::of(
                 self.key,
-                &picture.ticket,
+                picture.ticket.as_ref(),
                 &picture.branch,
                 Some(self.close.git),
             )

@@ -25,7 +25,7 @@ pub fn routes() -> Router<App> {
 fn place(session: &Record) -> String {
     match session.pr.parse::<PrKey>() {
         Ok(pr) => pr.shown(),
-        Err(_) if !session.key.is_empty() => session.key.clone(),
+        Err(_) if !session.key.is_empty() => session.key.to_string(),
         Err(_) => session.id.clone(),
     }
 }
@@ -57,7 +57,7 @@ impl<'a> Export<'a> {
         );
         let facts = vec![
             ("PR", url.unwrap_or_else(|| place(session))),
-            ("Ticket", session.key.clone()),
+            ("Ticket", session.key.to_string()),
             ("Session", session.claude.clone()),
             ("Started", clock::stamp(session.since)),
             ("Exported", clock::stamp(now)),

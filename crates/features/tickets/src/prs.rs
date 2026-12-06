@@ -53,9 +53,12 @@ impl Pr {
             else {
                 continue;
             };
-            if !picture.mine || picture.ticket.is_empty() {
+            if !picture.mine {
                 continue;
             }
+            let Some(ticket) = picture.ticket else {
+                continue;
+            };
             let Ok(named) = key.parse::<PrKey>() else {
                 continue;
             };
@@ -64,7 +67,7 @@ impl Pr {
                 .flatten()
                 .map(|kept| kept.state);
             let ended = |word: &str| state.as_deref() == Some(word);
-            found.entry(picture.ticket).or_default().push(Pr {
+            found.entry(ticket.to_string()).or_default().push(Pr {
                 repo: named.repo().into(),
                 number: named.number(),
                 merged: picture.merged || ended("merged"),
@@ -179,7 +182,14 @@ impl Pr {
             .filter_map(|id| {
                 let facts = keep::Keep::on(conn).picture(PR, &id).ok().flatten()?;
                 let picture = serde_json::from_str::<Picture>(&facts).ok()?;
-                if picture.mine || picture.ticket != key || picture.merged || picture.closed {
+                if picture.mine
+                    || picture
+                        .ticket
+                        .as_ref()
+                        .is_none_or(|ticket| ticket.as_str() != key)
+                    || picture.merged
+                    || picture.closed
+                {
                     return None;
                 }
                 let named: PrKey = id.parse().ok()?;

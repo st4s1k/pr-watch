@@ -65,7 +65,7 @@ fn immediate_restart_closes_and_resumes_the_session_through_its_parts() {
     let record = Record {
         id: "PRJ-1-billing-plan".into(),
         kind: Kind::Plan,
-        key: "PRJ-1".into(),
+        key: prw_sessions::SessionKey::parse("PRJ-1"),
         host: "PRJ-1-billing-plan".into(),
         folder: folder.display().to_string(),
         claude: "claude-move-1".into(),
@@ -165,7 +165,7 @@ fn repomove_run_checks_out_the_new_repo_renames_the_session_and_restarts() {
     let record = Record {
         id: "PRJ-1-orders-plan".into(),
         kind: Kind::Plan,
-        key: "PRJ-1".into(),
+        key: prw_sessions::SessionKey::parse("PRJ-1"),
         host: "PRJ-1-orders-plan".into(),
         folder: path.join("old").display().to_string(),
         claude: "claude-run-1".into(),

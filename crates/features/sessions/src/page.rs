@@ -124,8 +124,10 @@ impl Page {
             Kind::Conflict => Self::pr_is(conn, &record.pr, Pr::ConflictsWithMain),
             Kind::Check => Self::pr_is(conn, &record.pr, Pr::CheckFailing),
             Kind::Plan | Kind::Build => {
-                let ticket = record.key.split('@').next().unwrap_or(&record.key);
-                door::Kept::read(conn, "step", ticket)
+                let Some(ticket) = record.key.ticket() else {
+                    return false;
+                };
+                door::Kept::read(conn, "step", ticket.as_str())
                     .ok()
                     .flatten()
                     .is_some_and(|kept| {

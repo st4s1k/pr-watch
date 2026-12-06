@@ -39,7 +39,10 @@ impl<'a> Told<'a> {
             .ok()
             .flatten()
             .filter(|one| one.state != "ended")
-            .or_else(|| Record::story_of(self.conn, ask["story"].as_str().unwrap_or("")).ok()?)
+            .or_else(|| {
+                let story: prw_core::TicketKey = ask["story"].as_str()?.parse().ok()?;
+                Record::story_of(self.conn, &story).ok()?
+            })
     }
 
     fn take(&mut self, id: &str) -> bool {

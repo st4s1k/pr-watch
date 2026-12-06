@@ -46,7 +46,7 @@ impl Decided {
     }
 
     fn changed(&self, conn: &prw_core::store::Connection, now: &Story) -> bool {
-        self.story == now.key && self.print != TicketPrint::decisions_print(conn, now)
+        self.story == now.key.as_str() && self.print != TicketPrint::decisions_print(conn, now)
     }
 }
 
@@ -160,8 +160,11 @@ impl<'a> TicketPrint<'a> {
         if ticket.is_empty() {
             return Ok(());
         }
+        let Ok(parsed) = ticket.parse::<TicketKey>() else {
+            return Ok(());
+        };
         let found = self.read_tickets(ctx, ticket);
-        let story = Story::of(ctx.conn, ticket);
+        let story = Story::of(ctx.conn, &parsed);
         let decisions = Self::decisions_print(ctx.conn, &story);
         if found.is_empty() && decisions.is_empty() {
             return Ok(());
@@ -217,7 +220,10 @@ impl<'a> TicketPrint<'a> {
         }
         let mut by_jira: Vec<(String, BTreeMap<String, Value>)> = Vec::new();
         for (key, (read, decisions)) in due {
-            let ticket = ctx.picture(&key).map(|p| p.ticket).unwrap_or_default();
+            let Some(ticket) = ctx.picture(&key).ok().and_then(|p| p.ticket) else {
+                by_jira.push((key, read));
+                continue;
+            };
             let story = Story::of(ctx.conn, &ticket);
             match decisions.filter(|was| was.changed(ctx.conn, &story)) {
                 Some(was) => was.mark(ctx, &key)?,

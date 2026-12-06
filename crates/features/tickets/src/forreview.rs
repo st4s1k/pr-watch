@@ -25,9 +25,13 @@ pub struct ForReview<'a> {
 
 impl ForReview<'_> {
     fn made_in(&self, conn: &Connection, repo: &str) -> bool {
-        [self.ticket.to_string(), Story::of(conn, self.ticket).key]
+        let Ok(ticket) = self.ticket.parse::<prw_core::TicketKey>() else {
+            return false;
+        };
+        let story = Story::of(conn, &ticket).key;
+        [ticket, story]
             .iter()
-            .any(|key| Work::of(conn, key).is_some_and(|work| work.repo == repo))
+            .any(|key| Work::of(conn, key.as_str()).is_some_and(|work| work.repo == repo))
     }
 
     pub fn start_lines(
@@ -62,7 +66,10 @@ impl ForReview<'_> {
     }
 
     pub fn decision_lines(&self, conn: &Connection) -> Vec<String> {
-        let mut said = Story::of(conn, self.ticket).lines(conn);
+        let Ok(ticket) = self.ticket.parse::<prw_core::TicketKey>() else {
+            return Vec::new();
+        };
+        let mut said = Story::of(conn, &ticket).lines(conn);
         if !said.is_empty() {
             said.insert(0, HEAD.into());
         }
@@ -102,11 +109,17 @@ impl ForReview<'_> {
         verdicts: &[Value],
         now: i64,
     ) -> Result<Vec<String>, Error> {
-        let ticket = self.ticket;
+        let ticket: prw_core::TicketKey = self
+            .ticket
+            .parse()
+            .map_err(|_| Error::NoJiraKey(self.ticket.to_string()))?;
         let named = pr.parse::<PrKey>()?;
-        let story = Story::of(conn, ticket);
+        let story = Story::of(conn, &ticket);
         let kept = story.standing(conn);
-        let (keys, _) = Others { key: &story.key }.card(conn);
+        let (keys, _) = Others {
+            key: story.key.as_str(),
+        }
+        .card(conn);
         let mut asked: HashSet<String> = keys
             .iter()
             .flat_map(|key| Question::all(conn, key))
@@ -124,7 +137,7 @@ impl ForReview<'_> {
             let said = Self::parts(verdict, decision, &named);
             found.push(Question::add(
                 conn,
-                ticket,
+                ticket.as_str(),
                 &NewQuestion {
                     role: ARCHITECT,
                     blocks: BLOCKS,

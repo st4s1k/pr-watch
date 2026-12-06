@@ -14,7 +14,7 @@ use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
 use prw_core::ticketboard::TicketBoard;
-use prw_core::{claimed, clock, keep, log};
+use prw_core::{claimed, clock, keep, log, TicketKey};
 use prw_pr::autofix;
 use prw_pr::engine::Ctx;
 use prw_sessions::listed::Listed;
@@ -30,17 +30,6 @@ use crate::ticketrun::TicketRun;
 
 const BY: Who = Who::You;
 
-pub fn is_key(key: &str) -> bool {
-    key.split_once('-').is_some_and(|(project, number)| {
-        project.starts_with(|first: char| first.is_ascii_uppercase())
-            && project
-                .chars()
-                .all(|one| one.is_ascii_uppercase() || one.is_ascii_digit())
-            && !number.is_empty()
-            && number.chars().all(|one| one.is_ascii_digit())
-    })
-}
-
 pub struct Claims<'a> {
     pub state_dir: &'a StateDir,
     pub sessions: &'a dyn Sessions,
@@ -55,7 +44,8 @@ pub struct Claims<'a> {
 
 impl Claims<'_> {
     pub fn held(conn: &Connection, key: &str) -> Option<String> {
-        claimed::Claims(conn).held(key)
+        let ticket: TicketKey = key.parse().ok()?;
+        claimed::Claims(conn).held(&ticket)
     }
 
     pub(crate) fn reach(conn: &Connection, key: &str) -> Vec<String> {
@@ -90,7 +80,7 @@ impl Claims<'_> {
         why: &str,
         now: i64,
     ) -> Result<String, Error> {
-        if !is_key(key) {
+        if key.parse::<TicketKey>().is_err() {
             return Err(Error::NoJiraKey(key.to_string()));
         }
         if why.trim().is_empty() {
@@ -120,16 +110,17 @@ impl Claims<'_> {
     }
 
     pub fn own_task(conn: &Connection, key: &str) -> Option<String> {
-        claimed::Claims(conn).kept(key)?.own().map(String::from)
+        let ticket: TicketKey = key.parse().ok()?;
+        claimed::Claims(conn).kept(&ticket)?.own().map(String::from)
     }
 
-    pub fn list(claims: &[(String, Claim)], records: &[Record], running: &[String]) -> String {
+    pub fn list(claims: &[(TicketKey, Claim)], records: &[Record], running: &[String]) -> String {
         if claims.is_empty() {
             return "Nothing is claimed. PR Watch may work on every ticket of yours.\n".into();
         }
         claims
             .iter()
-            .map(|(key, claim)| Self::line(key, claim, records, running))
+            .map(|(key, claim)| Self::line(key.as_str(), claim, records, running))
             .collect()
     }
 
@@ -175,10 +166,8 @@ impl Claims<'_> {
             programs,
             ..
         } = *self;
-        if !is_key(key) {
-            return Err(Error::NoJiraKey(key.to_string()));
-        }
-        if let Some(before) = claimed::Claims(conn).kept(key) {
+        let ticket: TicketKey = key.parse().map_err(|_| Error::NoJiraKey(key.to_string()))?;
+        if let Some(before) = claimed::Claims(conn).kept(&ticket) {
             return Ok(format!(
                 "{key}: claimed already, by {} since {}.",
                 before.name(),
@@ -328,10 +317,8 @@ pub(crate) struct GiveBack<'a> {
 impl GiveBack<'_> {
     pub(crate) fn key(&self, conn: &mut Connection, key: &str) -> Result<String, Error> {
         let (state_dir, reg, by, now) = (self.state_dir, self.reg, self.by, self.now);
-        if !is_key(key) {
-            return Err(Error::NoJiraKey(key.to_string()));
-        }
-        let Some(claim) = claimed::Claims(conn).kept(key) else {
+        let ticket: TicketKey = key.parse().map_err(|_| Error::NoJiraKey(key.to_string()))?;
+        let Some(claim) = claimed::Claims(conn).kept(&ticket) else {
             return Ok(format!("{key}: nobody claimed it."));
         };
         let data = Read::kept(conn);

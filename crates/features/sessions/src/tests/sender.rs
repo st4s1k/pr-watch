@@ -43,7 +43,7 @@ fn a_text_goes_to_the_sessions_host_once_with_its_words() {
 #[test]
 fn a_story_line_on_file_goes_after_the_text() {
     let (dir, _conn, mut session) = world("story");
-    session.key = "PRJ-1".into();
+    session.key = crate::sessionkey::SessionKey::parse("PRJ-1");
     let story = StoryLine::of(&dir).file("PRJ-1");
     std::fs::create_dir_all(story.parent().unwrap()).unwrap();
     std::fs::write(&story, "orders#167 open\n").unwrap();

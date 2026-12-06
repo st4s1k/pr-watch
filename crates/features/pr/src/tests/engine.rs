@@ -158,7 +158,7 @@ fn picture_sets_pass_coming_from_repo_auto_review() {
         crate::register(&mut reg);
         let stored = Picture {
             key: key.into(),
-            ticket: "T-1".into(),
+            ticket: Some("T-1".parse().unwrap()),
             head: "h1".into(),
             base: "main".into(),
             main: "main".into(),

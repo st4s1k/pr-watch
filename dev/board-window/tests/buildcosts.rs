@@ -426,3 +426,35 @@ fn source_with_no_builds_returns_none_and_row_says_no_estimate_yet() {
         None
     );
 }
+
+#[test]
+fn build_costs_cache_keeps_unknown_fields() {
+    let t = Tools::new("keepunknown");
+    let claude = t.path().parent().unwrap().join("claude");
+    let w = Answers {
+        t: &t,
+        claude: claude.clone(),
+    };
+    fs::create_dir_all(t.path().join("state")).unwrap();
+    t.file("sessions/20261030-090000-build.txt.sid", "sid-old\n");
+    t.file(
+        "state/.board-build-costs.json",
+        r#"{"20261030-090000-build.txt": {"units": 1.0, "minutes": 3.0, "ready": "r", "sid": "sid-old", "future_field": "kept"}}"#,
+    );
+    w.log("sid-new", 1_000_000);
+    w.build(
+        "20261030-100000-build.txt",
+        "sid-new",
+        "build · opus · high · workflows off\nbugs\n",
+        "2026-10-30 10:26",
+    );
+    let _ = buildcosts::read_at(&mut Kept::default(), t.path(), &claude, now());
+    let kept: Value = serde_json::from_str(
+        &fs::read_to_string(t.path().join("state/.board-build-costs.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        kept["20261030-090000-build.txt"]["future_field"],
+        json!("kept")
+    );
+}

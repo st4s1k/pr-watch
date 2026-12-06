@@ -49,6 +49,8 @@ pub struct ItemCost {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quota_checked_at: Option<i64>,
     pub sessions: Vec<String>,
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
 }
 
 impl ItemCost {
@@ -127,6 +129,9 @@ pub fn start_on(
         estimate_quota_pct: cost.quota_pct,
         ..ItemCost::default()
     });
+    if row.source.is_empty() {
+        row.source = source.word().into();
+    }
     push(row, answer);
 }
 
@@ -506,6 +511,7 @@ fn started(
         return;
     };
     let mut rec = read(&mut kept, tools);
+    backfill_sources(&mut kept, tools, &mut rec);
     backfill_quota(&mut kept, tools, &mut rec);
     let now = Timestamp::now();
     let answer = name_of(answer);
@@ -797,10 +803,131 @@ fn backfill_quota(kept: &mut Kept, tools: &Path, rec: &mut Costs) -> bool {
     changed
 }
 
-pub fn backfill_quota_now(kept: &mut Kept, tools: &Path, rec: &mut Costs) {
+struct MeasureDirs<'a> {
+    answers: &'a Path,
+    claude: &'a Path,
+    brain: &'a Path,
+}
+
+struct MeasuredCost {
+    units: Option<f64>,
+    pct: Option<f64>,
+    usd: Option<f64>,
+}
+
+fn infer_item_source(kept: &mut Kept, answers: &Path, sessions: &[String]) -> Option<Step> {
+    sessions
+        .iter()
+        .find_map(|name| buildcosts::logged_source_of(kept, name, &answers.join(name)))
+}
+
+fn measure_sessions(
+    kept: &mut Kept,
+    dirs: &MeasureDirs<'_>,
+    sessions: &[String],
+    source: Step,
+    unit: Option<f64>,
+) -> MeasuredCost {
+    let mut seen = std::collections::HashSet::new();
+    let mut all_units = Vec::new();
+    let mut total_usd = 0.0;
+    let mut has_usd = false;
+    let mut missing = false;
+    for name in sessions {
+        let answer = dirs.answers.join(name);
+        if buildcosts::infer_source_of(kept, name, &answer) != source {
+            continue;
+        }
+        let sid = buildcosts::last_line(
+            &kept
+                .read(&dirs.answers.join(format!("{name}.sid")))
+                .unwrap_or_default(),
+        );
+        if sid.is_empty() || !seen.insert(sid) {
+            continue;
+        }
+        let model = kept
+            .read(&dirs.answers.join(format!("{name}.source")))
+            .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+            .and_then(|j| j["model"].as_str().map(str::to_string))
+            .unwrap_or_default();
+        match buildcosts::session_cost(kept, &answer, dirs.claude, dirs.brain, source, &model) {
+            Some((u, d)) => {
+                all_units.push(u);
+                if let Some(d) = d {
+                    total_usd += d;
+                    has_usd = true;
+                }
+            }
+            None => missing = true,
+        }
+    }
+    let units =
+        (!missing && !all_units.is_empty()).then(|| buildcosts::round(all_units.iter().sum(), 2));
+    let pct = units.zip(unit).map(|(r, u)| buildcosts::window_pct(r, u));
+    let usd = (source.is_api() && !missing && has_usd).then(|| buildcosts::round(total_usd, 4));
+    MeasuredCost { units, pct, usd }
+}
+
+fn backfill_sources(kept: &mut Kept, tools: &Path, rec: &mut Costs) -> bool {
     let needs = rec
         .values()
-        .any(|r| !r.shipped.is_empty() && r.real_quota_pct.is_none() && r.step().is_agy_signin());
+        .any(|r| r.source.is_empty() && !r.sessions.is_empty());
+    if !needs {
+        return false;
+    }
+    let answers = DevHome::of(tools).join("sessions");
+    let claude = crate::cmds::files::claude_dir();
+    let brain = buildcosts::brain_dir();
+    let dirs = MeasureDirs {
+        answers: &answers,
+        claude: &claude,
+        brain: &brain,
+    };
+    let mut sub_unit: Option<Option<f64>> = None;
+    let mut changed = false;
+    for row in rec.values_mut() {
+        if !row.source.is_empty() || row.sessions.is_empty() {
+            continue;
+        }
+        let Some(source) = infer_item_source(kept, &answers, &row.sessions) else {
+            continue;
+        };
+        row.source = source.word().into();
+        changed = true;
+        if row.shipped.is_empty() {
+            continue;
+        }
+        let missing_cost = row.real_units.is_none()
+            || (source == Step::Subscription && row.real_pct.is_none())
+            || (source.is_api() && row.real_usd.is_none());
+        if !missing_cost {
+            continue;
+        }
+        let unit = if source == Step::Subscription {
+            *sub_unit.get_or_insert_with(|| week_unit(kept, tools))
+        } else {
+            None
+        };
+        let cost = measure_sessions(kept, &dirs, &row.sessions, source, unit);
+        if row.real_units.is_none() {
+            row.real_units = cost.units;
+        }
+        if row.real_pct.is_none() {
+            row.real_pct = cost.pct;
+        }
+        if row.real_usd.is_none() {
+            row.real_usd = cost.usd;
+        }
+    }
+    changed
+}
+
+pub fn backfill_quota_now(kept: &mut Kept, tools: &Path, rec: &mut Costs) {
+    let needs = rec.values().any(|r| {
+        (r.source.is_empty() && !r.sessions.is_empty())
+            || (!r.shipped.is_empty() && r.real_quota_pct.is_none() && r.step().is_agy_signin())
+    });
     if !needs {
         return;
     }
@@ -813,14 +940,18 @@ pub fn backfill_quota_now(kept: &mut Kept, tools: &Path, rec: &mut Costs) {
     if kept.quota_backfill == Some(mark) {
         return;
     }
-    if !backfill_quota(kept, tools, rec) {
+    let sources_changed = backfill_sources(kept, tools, rec);
+    let quota_changed = backfill_quota(kept, tools, rec);
+    if !sources_changed && !quota_changed {
         kept.quota_backfill = Some(mark);
         return;
     }
     let _ = locked(tools, || {
         let mut inner = Kept::default();
         let mut fresh = read(&mut inner, tools);
-        if backfill_quota(&mut inner, tools, &mut fresh) {
+        let fresh_sources = backfill_sources(&mut inner, tools, &mut fresh);
+        let fresh_quota = backfill_quota(&mut inner, tools, &mut fresh);
+        if fresh_sources || fresh_quota {
             save(tools, &fresh);
         }
     });
@@ -833,48 +964,25 @@ fn shipped(tools: &Path, id: &str) {
     let Some(row) = rec.get(id) else {
         return;
     };
-    let source = row.step();
     let sessions = row.sessions.clone();
     let answers = DevHome::of(tools).join("sessions");
+    let inferred = if row.source.is_empty() {
+        infer_item_source(&mut kept, &answers, &sessions)
+    } else {
+        None
+    };
+    let source = inferred.unwrap_or_else(|| row.step());
     let claude = crate::cmds::files::claude_dir();
     let brain = buildcosts::brain_dir();
+    let dirs = MeasureDirs {
+        answers: &answers,
+        claude: &claude,
+        brain: &brain,
+    };
     let unit = (source == Step::Subscription)
         .then(|| week_unit(&mut kept, tools))
         .flatten();
-    let mut seen = std::collections::HashSet::new();
-    let mut all_units = Vec::new();
-    let mut total_usd = 0.0;
-    let mut has_usd = false;
-    let mut missing = false;
-    for name in &sessions {
-        let answer = answers.join(name);
-        if buildcosts::infer_source_of(&mut kept, name, &answer) != source {
-            continue;
-        }
-        let sid = buildcosts::last_line(
-            &kept
-                .read(&answers.join(format!("{name}.sid")))
-                .unwrap_or_default(),
-        );
-        if sid.is_empty() || !seen.insert(sid) {
-            continue;
-        }
-        let model = kept
-            .read(&answers.join(format!("{name}.source")))
-            .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
-            .and_then(|j| j["model"].as_str().map(str::to_string))
-            .unwrap_or_default();
-        match buildcosts::session_cost(&mut kept, &answer, &claude, &brain, source, &model) {
-            Some((u, d)) => {
-                all_units.push(u);
-                if let Some(d) = d {
-                    total_usd += d;
-                    has_usd = true;
-                }
-            }
-            None => missing = true,
-        }
-    }
+    let cost = measure_sessions(&mut kept, &dirs, &sessions, source, unit);
     let (real_quota, max_hist) = match source {
         Step::Agy(pool, Way::Subscription) => {
             let history = quota::read_history_kept(&mut kept, &DevHome::of(tools).join("state"));
@@ -893,15 +1001,13 @@ fn shipped(tools: &Path, id: &str) {
         _ => (None, None),
     };
     if let Some(row) = rec.get_mut(id) {
+        if let Some(step) = inferred {
+            row.source = step.word().into();
+        }
         row.shipped = Timestamp::now().to_string();
-        row.real_units = (!missing && !all_units.is_empty())
-            .then(|| buildcosts::round(all_units.iter().sum(), 2));
-        row.real_pct = row
-            .real_units
-            .zip(unit)
-            .map(|(r, u)| buildcosts::window_pct(r, u));
-        row.real_usd =
-            (source.is_api() && !missing && has_usd).then(|| buildcosts::round(total_usd, 4));
+        row.real_units = cost.units;
+        row.real_pct = cost.pct;
+        row.real_usd = cost.usd;
         row.real_quota_pct = real_quota;
         if let Some(at) = max_hist {
             row.quota_checked_at = Some(at);

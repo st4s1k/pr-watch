@@ -6,7 +6,6 @@ use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::sync::LazyLock;
 
-const LAST: usize = 30;
 const SHOWN: usize = 6;
 
 static FAIL: LazyLock<&'static Regex> = LazyLock::new(|| {
@@ -21,7 +20,6 @@ pub struct CheckLog {
     pub step: String,
     pub failed: Vec<Failure>,
     pub log: Vec<String>,
-    pub cut: usize,
 }
 
 fn nextest(lines: &[&str]) -> Vec<Failure> {
@@ -79,15 +77,10 @@ pub fn read(tools: &Path, opens: &Opens, pick: Option<&str>) -> Option<CheckLog>
     let lines: Vec<&str> = text.lines().collect();
     let mut failed = nextest(&lines);
     failed.extend(failures(&lines, ""));
-    let from = lines.len().saturating_sub(LAST);
     Some(CheckLog {
         steps: have.iter().map(|(s, _)| (*s).clone()).collect(),
         step: (*step).clone(),
         failed,
-        log: lines[from..]
-            .iter()
-            .map(std::string::ToString::to_string)
-            .collect(),
-        cut: from,
+        log: lines.iter().map(std::string::ToString::to_string).collect(),
     })
 }

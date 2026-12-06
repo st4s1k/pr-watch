@@ -275,8 +275,8 @@ fn a_suite_log_lists_what_failed_first_with_the_last_frame_and_the_errors_first_
     );
     assert_eq!(got.failed[2].lines, ["the docs check", "dev/a.md:12"]);
     assert_eq!(
-        (got.tag.as_str(), got.cut, got.log.len()),
-        ("v1.2.3", 0, suite(&root).lines().count()),
+        (got.tag.as_str(), got.log.len()),
+        ("v1.2.3", suite(&root).lines().count()),
         "{sha}"
     );
 }
@@ -318,13 +318,8 @@ fn a_log_of_5000_lines_shows_the_last_4000_and_counts_the_cut_ones() {
     let (t, _) = logged("long", &lines.join("\n"), None);
     let got = suitelog::read(t.path(), "v1.2.3").unwrap();
     assert_eq!(
-        (
-            got.log.len(),
-            got.cut,
-            got.log[0].as_str(),
-            got.log[3999].as_str()
-        ),
-        (4000, 1000, "line 1001", "line 5000")
+        (got.log.len(), got.log[0].as_str(), got.log[4999].as_str()),
+        (5000, "line 1", "line 5000")
     );
 }
 

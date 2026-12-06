@@ -46,10 +46,10 @@ fn numbered(n: usize) -> String {
 fn a_long_log_shows_its_last_30_and_counts_the_rest() {
     let dir = world("long", &[("tools-check-oak.log", numbered(412))]);
     let got = read(&dir, &logs(&[("check", "tools-check-oak.log")]), None).expect("a log");
-    assert_eq!((got.cut, got.log.len()), (382, 30));
+    assert_eq!(got.log.len(), 412);
     assert_eq!(
-        (got.log[0].as_str(), got.log[29].as_str()),
-        ("line 383", "line 412")
+        (got.log[0].as_str(), got.log[411].as_str()),
+        ("line 1", "line 412")
     );
 }
 

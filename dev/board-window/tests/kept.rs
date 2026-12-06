@@ -85,3 +85,16 @@ fn the_session_view_s_height_is_kept_when_dragged_and_not_otherwise() {
     next.restore(&s);
     assert_eq!(next.session_high, Some(300.0));
 }
+
+#[test]
+fn log_heights_are_kept_per_log() {
+    let mut b = Board::new(saved());
+    b.log_high.insert("Suite log".into(), 320.0);
+    b.log_high.insert("Check log".into(), 500.0);
+    let mut s = Kept::default();
+    eframe::App::save(&mut b, &mut s);
+    let mut next = Board::new(saved());
+    next.restore(&s);
+    assert_eq!(next.log_high.get("Suite log"), Some(&320.0));
+    assert_eq!(next.log_high.get("Check log"), Some(&500.0));
+}

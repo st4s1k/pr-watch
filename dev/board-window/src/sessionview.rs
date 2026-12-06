@@ -7,13 +7,11 @@ use crate::icons::Icon;
 use crate::reader::sessions::{On, Own, RunnerSession};
 use crate::reader::transcripts::{logs_of, record_of};
 use crate::steps::{self, Step, Tone};
-use crate::theme::{ACCENT, GREEN, LINE, RED, TEXT, TEXT2, TEXT3};
+use crate::theme::{GREEN, RED, TEXT, TEXT2, TEXT3};
 use crate::wheel::Wheel;
 use crate::Board;
-use eframe::egui::accesskit::Role;
 use eframe::egui::{
-    self, scroll_area::ScrollSource, vec2, Align, CursorIcon, Label, Layout, RichText, ScrollArea,
-    Sense, Stroke, Ui, WidgetInfo,
+    self, scroll_area::ScrollSource, vec2, Align, Label, Layout, RichText, ScrollArea, Ui,
 };
 use serde_json::Value;
 use std::collections::HashSet;
@@ -31,7 +29,6 @@ const MARK: f32 = 20.0;
 const SHARE: f32 = 0.55;
 const LEAST: f32 = 96.0;
 const ROOM: f32 = 120.0;
-const GRIP: f32 = 6.0;
 const IDLE: f64 = 3.0;
 const NO_LIVE: &str = "No log for this session: the runner kept none.";
 const NONE: &str = "No transcript for this session: it ended, or it kept no log.";
@@ -380,21 +377,11 @@ impl View {
                     ui.add_space(4.0);
                 }
             });
-        (grip(ui), Some(area.inner_rect))
+        (
+            crate::parts::grip(ui, "Session height"),
+            Some(area.inner_rect),
+        )
     }
-}
-
-fn grip(ui: &mut Ui) -> f32 {
-    let (strip, drag) = ui.allocate_exact_size(vec2(ui.available_width(), GRIP), Sense::drag());
-    drag.widget_info(|| WidgetInfo::labeled(Role::Splitter, true, "Session height"));
-    let active = drag.hovered() || drag.dragged();
-    if active {
-        ui.ctx().set_cursor_icon(CursorIcon::ResizeRow);
-    }
-    let colour = if active { ACCENT } else { LINE };
-    ui.painter()
-        .hline(strip.x_range(), strip.center().y, Stroke::new(1.0, colour));
-    drag.drag_delta().y
 }
 
 fn row(ui: &mut Ui, i: usize, step: &Step, open: bool, time: bool) -> bool {

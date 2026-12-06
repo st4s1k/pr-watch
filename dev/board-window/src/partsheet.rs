@@ -256,4 +256,13 @@ pub fn sheet(ui: &mut Ui, b: &mut Board) {
     );
     let at = eframe::egui::Rect::from_min_max(from, ui.min_rect().max);
     parts::record(ui, "PART table", at, at);
+    ui.separator();
+    let lines: Vec<String> = ["first line", "second line", "third line"]
+        .into_iter()
+        .map(String::from)
+        .collect();
+    let from = ui.cursor().min;
+    parts::log_box(ui, b, "PARTS SHEET LOG", &lines, false);
+    let at = eframe::egui::Rect::from_min_max(from, ui.min_rect().max);
+    parts::record(ui, "PART log_box", at, at);
 }

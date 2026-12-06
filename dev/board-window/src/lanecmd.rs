@@ -2,7 +2,7 @@ use crate::cards::{part, Head};
 use crate::controls::{Controls, Kind, QuietTip};
 use crate::icons::Icon;
 use crate::lanehead::LaneHead;
-use crate::parts::{cut, quiet};
+use crate::parts::{self, cut, quiet};
 use crate::read::{folder, holds, tests_job as job_of, Lane};
 use crate::reader::items::Priority;
 use crate::reader::queue::QueueRow;
@@ -70,6 +70,7 @@ impl LaneCmd {
         }) else {
             return;
         };
+        let live = job_of(&b.read).is_ok_and(|j| j.state == JobState::Running);
         part(
             ui,
             b,
@@ -80,7 +81,7 @@ impl LaneCmd {
                     b.suite = None;
                 }
             },
-            |ui, _| match &log {
+            |ui, b| match &log {
                 Err(why) => quiet(ui, why.as_str(), RED),
                 Ok(log) => {
                     for failure in &log.failed {
@@ -90,12 +91,10 @@ impl LaneCmd {
                             .iter()
                             .for_each(|line| drop(cut(ui, line, regular(SMALL), TEXT3)));
                     }
-                    if log.cut > 0 {
-                        quiet(ui, format!("{} earlier lines not shown", log.cut), TEXT3);
+                    if log.log.is_empty() && log.failed.is_empty() {
+                        quiet(ui, "no lines yet", TEXT3);
                     }
-                    log.log
-                        .iter()
-                        .for_each(|line| drop(cut(ui, line, regular(SMALL), TEXT3)));
+                    parts::log_box(ui, b, "Suite log", &log.log, live);
                 }
             },
         );

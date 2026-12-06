@@ -1,24 +1,20 @@
 use crate::cards::{part, Head};
 use crate::controls::Controls;
 use crate::icons::Icon;
-use crate::parts::{pill, quiet};
+use crate::parts::{self, pill, quiet};
 use crate::reader::checklog::{self, CheckLog};
 use crate::reader::stagelog::Want;
 use crate::reader::stages::StageName;
 use crate::theme::{semibold, Tone, BODY, RED, SMALL, TEXT3};
-use crate::wheel::Wheel;
 use crate::Board;
-use eframe::egui::{
-    scroll_area::ScrollSource, Color32, FontId, Label, Rect, RichText, ScrollArea, Ui,
-};
+use eframe::egui::{FontId, Label, RichText, Ui};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver};
 use std::sync::Arc;
 use std::time::Duration;
 
 const EVERY: Duration = Duration::from_secs(2);
-const KEY: &str = "CHECK LOG";
-const HIGH: f32 = 264.0;
+const KEY: &str = "Check log";
 
 #[derive(Clone)]
 enum Got {
@@ -164,12 +160,7 @@ impl Open {
             |ui, b| match &got {
                 Got::Pending => quiet(ui, "loading", TEXT3),
                 Got::Empty => quiet(ui, "log removed", TEXT3),
-                Got::Ready(log) => {
-                    let area = body(ui, log, b.selected.as_deref() == Some(KEY));
-                    if Wheel::select(ui, b, KEY, area) {
-                        Wheel::keep(ui, area);
-                    }
-                }
+                Got::Ready(log) => body(ui, b, log, live),
             },
         );
         if let Some(step) = picked {
@@ -178,39 +169,22 @@ impl Open {
     }
 }
 
-fn line(ui: &mut Ui, words: &str, colour: Color32) {
-    let text = RichText::new(words)
-        .font(FontId::monospace(SMALL))
-        .color(colour);
-    ui.add(Label::new(text).extend().selectable(true));
-}
-
-pub fn body(ui: &mut Ui, log: &CheckLog, wheel: bool) -> Rect {
-    let source = ScrollSource {
-        mouse_wheel: wheel,
-        ..ScrollSource::default()
-    };
-    let area = ScrollArea::both()
-        .id_salt("check log")
-        .scroll_source(source)
-        .max_height(HIGH)
-        .auto_shrink([false, true]);
-    area.show(ui, |ui| {
-        for failure in &log.failed {
-            ui.add(
-                Label::new(RichText::new(&failure.name).font(semibold(BODY)).color(RED))
-                    .extend()
-                    .selectable(true),
-            );
-            failure.lines.iter().for_each(|words| line(ui, words, RED));
+pub fn body(ui: &mut Ui, b: &mut Board, log: &CheckLog, live: bool) {
+    for failure in &log.failed {
+        ui.add(
+            Label::new(RichText::new(&failure.name).font(semibold(BODY)).color(RED))
+                .wrap()
+                .selectable(true),
+        );
+        for words in &failure.lines {
+            let text = RichText::new(words)
+                .font(FontId::monospace(SMALL))
+                .color(RED);
+            ui.add(Label::new(text).wrap().selectable(true));
         }
-        if log.cut > 0 {
-            quiet(ui, format!("{} earlier lines not shown", log.cut), TEXT3);
-        }
-        if log.log.is_empty() && log.failed.is_empty() {
-            quiet(ui, "no lines yet", TEXT3);
-        }
-        log.log.iter().for_each(|words| line(ui, words, TEXT3));
-    })
-    .inner_rect
+    }
+    if log.log.is_empty() && log.failed.is_empty() {
+        quiet(ui, "no lines yet", TEXT3);
+    }
+    parts::log_box(ui, b, KEY, &log.log, live);
 }

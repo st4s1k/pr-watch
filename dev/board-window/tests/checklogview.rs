@@ -12,7 +12,7 @@ use prw_dev::reader::runner::State;
 use prw_dev::reader::shipping::{Ship, StageState};
 use prw_dev::reader::stagelog::Want;
 use prw_dev::reader::stages::{Stage, StageName};
-use prw_dev::reader::suitelog::Failure;
+use prw_dev::reader::suitelog::{Failure, SuiteLog};
 use prw_dev::{Board, Recorder};
 use serde_json::{json, Value};
 
@@ -109,8 +109,7 @@ fn long_log() -> CheckLog {
         steps: vec!["cargo tests".into()],
         step: "cargo tests".into(),
         failed,
-        log: (1..=30).map(|i| format!("log line {i}")).collect(),
-        cut: 382,
+        log: (1..=100).map(|i| format!("log line {i}")).collect(),
     }
 }
 
@@ -128,16 +127,111 @@ fn at_line(h: &Harness<'static, Board>, line: &str) -> egui::Rect {
     h.get_by_label(line).rect()
 }
 
+fn drag_grip(h: &mut Harness<'static, Board>, label: &str, by: f32) {
+    let from = h.get_by_label(label).rect().center();
+    h.hover_at(from);
+    settle(h);
+    h.drag_at(from);
+    settle(h);
+    h.hover_at(from + vec2(0.0, by));
+    settle(h);
+    h.drop_at(from + vec2(0.0, by));
+    settle(h);
+}
+
 #[test]
 fn a_long_log_stays_in_an_area_of_a_bounded_height() {
     let mut h = showing(long_log());
-    let frame = card(&h, CARD).frame;
+    let fail = at_line(&h, "fail 3 line 6");
+    let last = at_line(&h, "log line 100");
+    let grip = h.get_by_label("Check log height").rect();
+    assert!(last.min.y >= fail.max.y, "failures sit above the log box");
+    let high = grip.min.y - fail.max.y;
     assert!(
-        frame.height() < 420.0,
-        "the part took {} high",
-        frame.height()
+        (400.0..=452.0).contains(&high),
+        "the log box is {high} high, expected ~20 rows (440)"
     );
+    let frame = card(&h, CARD).frame;
     picture(&mut h, "check-log-bounded", Some(frame));
+}
+
+#[test]
+fn a_short_log_stays_short() {
+    let log = CheckLog {
+        steps: vec!["cargo tests".into()],
+        step: "cargo tests".into(),
+        failed: vec![],
+        log: (1..=5).map(|i| format!("log line {i}")).collect(),
+    };
+    let h = showing(log);
+    let first = at_line(&h, "log line 1");
+    let grip = h.get_by_label("Check log height").rect();
+    let high = grip.min.y - first.min.y;
+    assert!(high < 160.0, "a 5-line log box is {high} high");
+}
+
+#[test]
+fn dragging_the_grip_resizes_and_keeps_the_height() {
+    let mut h = showing(long_log());
+    let before =
+        h.get_by_label("Check log height").rect().min.y - at_line(&h, "fail 3 line 6").max.y;
+    drag_grip(&mut h, "Check log height", 80.0);
+    let after =
+        h.get_by_label("Check log height").rect().min.y - at_line(&h, "fail 3 line 6").max.y;
+    assert!(
+        (after - before - 80.0).abs() <= 2.0,
+        "after drag of 80: {after}, was {before}"
+    );
+    assert!(
+        h.state()
+            .log_high
+            .get("Check log")
+            .is_some_and(|v| (*v - 520.0).abs() <= 2.0),
+        "{:?}",
+        h.state().log_high
+    );
+}
+
+#[test]
+fn suite_log_uses_the_same_scrollable_resizable_box() {
+    let mut board = Board::new(saved());
+    board.suite = Some(Ok(SuiteLog {
+        tag: "v1.2.3".into(),
+        failed: vec![Failure {
+            name: "test_a.Built.test_x".into(),
+            lines: vec!["suite fail 1".into()],
+        }],
+        log: (1..=100).map(|i| format!("suite line {i}")).collect(),
+    }));
+    let mut h = drawn_from(board, WIDE);
+    let fail = at_line(&h, "suite fail 1");
+    let first = at_line(&h, "suite line 1");
+    let grip = h.get_by_label("Suite log height").rect();
+    assert!(first.min.y >= fail.max.y, "failures sit above the log box");
+    let high = grip.min.y - first.min.y;
+    assert!(
+        (400.0..=448.0).contains(&high),
+        "the suite log box is {high} high"
+    );
+    drag_grip(&mut h, "Suite log height", 60.0);
+    assert!(
+        h.state()
+            .log_high
+            .get("Suite log")
+            .is_some_and(|v| (*v - 500.0).abs() <= 2.0),
+        "{:?}",
+        h.state().log_high
+    );
+
+    let mut short = Board::new(saved());
+    short.suite = Some(Ok(SuiteLog {
+        tag: "v1.2.3".into(),
+        failed: vec![],
+        log: (1..=5).map(|i| format!("suite line {i}")).collect(),
+    }));
+    let h = drawn_from(short, WIDE);
+    let high = h.get_by_label("Suite log height").rect().min.y - at_line(&h, "suite line 1").min.y;
+    assert!(high < 160.0, "a 5-line suite log box is {high} high");
 }
 
 #[test]
@@ -167,22 +261,56 @@ fn wheel(h: &mut Harness<'static, Board>, over: egui::Pos2, by: f32) {
 fn click(h: &mut Harness<'static, Board>, at: egui::Pos2) {
     h.hover_at(at);
     settle(h);
-    h.drag_at(at);
-    settle(h);
-    h.drop_at(at);
+    h.event(egui::Event::PointerButton {
+        pos: at,
+        button: egui::PointerButton::Primary,
+        pressed: true,
+        modifiers: egui::Modifiers::NONE,
+    });
+    h.event(egui::Event::PointerButton {
+        pos: at,
+        button: egui::PointerButton::Primary,
+        pressed: false,
+        modifiers: egui::Modifiers::NONE,
+    });
     settle(h);
 }
 
 #[test]
 fn selected_the_wheel_scrolls_the_log() {
     let mut h = showing(long_log());
-    let inside = card(&h, CARD).content.center();
+    let inside = at_line(&h, "log line 90").center();
+    let outside = at_line(&h, "fail 1 line 1").center();
     click(&mut h, inside);
-    let first = at_line(&h, "fail 1 line 1").min.y;
-    wheel(&mut h, inside, -120.0);
+    assert_eq!(
+        h.state().selected.as_deref(),
+        Some("Check log"),
+        "inside={inside:?} grip={:?} fail={:?}",
+        h.get_by_label("Check log height").rect(),
+        at_line(&h, "fail 3 line 6")
+    );
+    let fail_y = at_line(&h, "fail 1 line 1").min.y;
+    let line_y = at_line(&h, "log line 90").min.y;
+    wheel(&mut h, outside, 120.0);
     assert!(
-        at_line(&h, "fail 1 line 1").min.y < first - 40.0,
-        "the log did not move"
+        ((at_line(&h, "log line 90").min.y - at_line(&h, "fail 1 line 1").min.y)
+            - (line_y - fail_y))
+            .abs()
+            < 1.0,
+        "wheel outside the box moved the log"
+    );
+    let fail_before = at_line(&h, "fail 1 line 1").min.y;
+    let line_before = at_line(&h, "log line 90").min.y;
+    wheel(&mut h, inside, 120.0);
+    assert!(
+        (at_line(&h, "fail 1 line 1").min.y - fail_before).abs() < 1.0,
+        "the failure line moved"
+    );
+    let line_after = at_line(&h, "log line 90").min.y;
+    assert!(
+        line_after > line_before + 40.0,
+        "the log did not move: selected={:?} before={line_before} after={line_after}",
+        h.state().selected
     );
 }
 

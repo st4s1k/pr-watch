@@ -25,6 +25,7 @@ use serde_json::{json, Value};
 use crate::claim::Claim;
 use crate::holds::Hold;
 use crate::hung::Hung;
+use crate::lockbody::StopCause;
 use crate::mine::PrivateReview;
 use crate::pass::ReviewPass;
 use crate::queue::Entry;
@@ -537,7 +538,7 @@ impl<'a> Press<'a> {
                 self.start.sessions,
                 self.start.programs,
             )
-            .end_running(ctx, &key, PassEvent::Stop, Who::You),
+            .end_running(ctx, &key, PassEvent::Stop, Who::You, StopCause::StopPressed),
             _ => return Self::failed(&toast, "no review to stop"),
         };
         let cleaned = ended

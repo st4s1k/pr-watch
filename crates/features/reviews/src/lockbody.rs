@@ -1,17 +1,80 @@
 use prw_core::clock;
 use prw_settings::refs::Kind;
+use serde::{Deserialize, Serialize};
+use std::cmp::Ordering;
 use std::fmt::Write as _;
 
 use crate::lock::STEPS;
 use crate::lockqa::{Plan, Source};
 
-const COLOURS: [(&str, &str); 5] = [
+const COLOURS: [(&str, &str); 6] = [
     ("done", "#2da44e"),
     ("now", "#0969da"),
     ("waits", "#bf8700"),
+    ("stopped", "#cf222e"),
     ("next", "#8c959f"),
     ("skipped", "#8c959f"),
 ];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum StopCause {
+    UsageLimit,
+    TimeLimitRetry,
+    TimeLimitFinal,
+    NoAnswer,
+    AppError,
+    NewCommits,
+    Interrupted,
+    StopPressed,
+    Unknown,
+}
+
+impl StopCause {
+    #[cfg(test)]
+    pub const ALL: [Self; 9] = [
+        Self::UsageLimit,
+        Self::TimeLimitRetry,
+        Self::TimeLimitFinal,
+        Self::NoAnswer,
+        Self::AppError,
+        Self::NewCommits,
+        Self::Interrupted,
+        Self::StopPressed,
+        Self::Unknown,
+    ];
+
+    pub fn words(self, goes_on: Option<i64>) -> String {
+        match self {
+            Self::UsageLimit => match goes_on {
+                Some(reset) => format!(
+                    "AI usage limit. It goes on after {}.",
+                    LockBody::utc_time(reset)
+                ),
+                None => "AI usage limit. It goes on after the reset.".into(),
+            },
+            Self::TimeLimitRetry => {
+                "The session stopped answering. It tries once more by itself.".into()
+            }
+            Self::TimeLimitFinal => {
+                "The review hit its time limit twice. A new push starts another review.".into()
+            }
+            Self::NoAnswer => {
+                "The session stopped answering. A new push starts another review.".into()
+            }
+            Self::AppError => {
+                "An error in PR Watch stopped this pass. A new push starts another review.".into()
+            }
+            Self::NewCommits => "New commits arrived. The next review covers them.".into(),
+            Self::Interrupted => {
+                "PR Watch quit mid-review. A new push starts another review.".into()
+            }
+            Self::StopPressed => {
+                "The reviewer stopped this pass. A new push starts another review.".into()
+            }
+            Self::Unknown => "The review stopped early. A new push starts another review.".into(),
+        }
+    }
+}
 const BAR: &str = "\\rule{72px}{6px}";
 
 const HOW: [&str; 6] = [
@@ -190,18 +253,25 @@ impl LockBody {
         )
     }
 
-    pub fn stopped(step: usize, ended: &Ended, plan: &Plan, repos: &[Source]) -> String {
-        let mut words = vec![format!("**Stopped at step {step} · not reviewed**")];
+    pub fn stopped(
+        step: usize,
+        cause: StopCause,
+        ended: &Ended,
+        plan: &Plan,
+        repos: &[Source],
+    ) -> String {
+        let mut words = vec![format!("**Stopped at step {step}**")];
         if !ended.head.is_empty() {
             words.push(ended.head[..ended.head.len().min(7)].to_string());
         }
         words.push(format!("stopped {}", Self::utc_time(ended.at)));
-        if let Some(reset) = ended.goes_on {
-            words.push(format!("goes on after {}", Self::utc_time(reset)));
-        }
-        let states =
-            Self::ended_states(ended, |number| if number < step { "done" } else { "next" });
-        Self::parts(&words.join(" · "), &states, plan, false, repos)
+        let line = format!("{}  \n{}", words.join(" · "), cause.words(ended.goes_on));
+        let states = Self::ended_states(ended, |number| match number.cmp(&step) {
+            Ordering::Less => "done",
+            Ordering::Equal => "stopped",
+            Ordering::Greater => "next",
+        });
+        Self::parts(&line, &states, plan, false, repos)
     }
 
     fn ended_states<'a>(

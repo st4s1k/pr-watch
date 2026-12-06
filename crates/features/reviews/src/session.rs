@@ -23,10 +23,12 @@ use crate::endpass::EndPass;
 use crate::level::Level;
 use crate::lock;
 use crate::lock::{Lock, Off};
+use crate::lockbody::StopCause;
 use crate::lockpost::LockPost;
 use crate::lockqa::Plan;
 use crate::newslines::NewsLines;
 use crate::pass::ReviewPass;
+use crate::plan::PlanLimit;
 use crate::posting::Posting;
 use crate::rebaseline::RebaseLine;
 use crate::runs::Runs;
@@ -182,6 +184,15 @@ impl<'a> SessionWords<'a> {
                 &Claim::new(session, &facts.head, &facts.author, ctx.now),
                 full || news,
             )?;
+            if let Some(stale) = Lock::get(ctx.conn, &key)? {
+                let cause = Self::stop_cause(ctx.conn, &key, &stale);
+                if let Err(why) =
+                    self.locks()
+                        .take_off(&stale, ctx.conn, repo, pr, ctx.now, Off::Early(cause))
+                {
+                    log::action(&format!("{key}: could not take off older lock: {why}"));
+                }
+            }
             let approved = ctx
                 .picture(&key)
                 .is_ok_and(|pic| pic.approved_by_me() && pic.head == facts.head);
@@ -440,6 +451,12 @@ impl<'a> SessionWords<'a> {
         }
     }
 
+    fn stop_cause(conn: &Connection, key: &str, lock: &Lock) -> StopCause {
+        lock.stop
+            .or_else(|| PlanLimit::stopped_until(conn, key).map(|_| StopCause::UsageLimit))
+            .unwrap_or(StopCause::Unknown)
+    }
+
     pub fn release(&self, ctx: &mut Ctx, repo: &Repo, pr: &PrKey, session: &str) -> Said {
         let key = pr.to_string();
         let held = Claim::held(ctx.conn, &key, ctx.now)?.filter(|claim| claim.session == session);
@@ -447,9 +464,11 @@ impl<'a> SessionWords<'a> {
             Runs::stopped(ctx, &key, false);
         }
         let off = match Lock::get(ctx.conn, &key)?.filter(|lock| lock.session == session) {
-            Some(lock) => self
-                .locks()
-                .take_off(&lock, ctx.conn, repo, pr, ctx.now, Off::Early),
+            Some(lock) => {
+                let cause = Self::stop_cause(ctx.conn, &key, &lock);
+                self.locks()
+                    .take_off(&lock, ctx.conn, repo, pr, ctx.now, Off::Early(cause))
+            }
             None => Ok(()),
         };
         Claim::release(ctx.conn, &key, session)?;
@@ -464,10 +483,14 @@ impl<'a> SessionWords<'a> {
         let key = pr.to_string();
         if let Ok(Some(lock)) = Lock::get(ctx.conn, &key) {
             if lock.session == session {
-                if let Err(why) =
-                    self.locks()
-                        .take_off(&lock, ctx.conn, repo, pr, ctx.now, Off::Early)
-                {
+                if let Err(why) = self.locks().take_off(
+                    &lock,
+                    ctx.conn,
+                    repo,
+                    pr,
+                    ctx.now,
+                    Off::Early(StopCause::AppError),
+                ) {
                     prw_core::log::action(&format!(
                         "{key}: could not take off pre-start lock: {why}"
                     ));
@@ -540,9 +563,10 @@ impl<'a> SessionWords<'a> {
                         .refresh(&mut lock, ctx.conn, &repo, &pr, ctx.now);
                 }
             } else if !live {
+                let cause = Self::stop_cause(ctx.conn, &key, &lock);
                 match self
                     .locks()
-                    .take_off(&lock, ctx.conn, &repo, &pr, ctx.now, Off::Early)
+                    .take_off(&lock, ctx.conn, &repo, &pr, ctx.now, Off::Early(cause))
                 {
                     Ok(()) => {
                         Self::lock_recovered(state_dir, &key);

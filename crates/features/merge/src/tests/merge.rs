@@ -18,7 +18,7 @@ const NOON: i64 = DAY_BEGAN + 12 * 3600;
 
 fn approved(head: &str) -> Picture {
     Picture {
-        head: head.into(),
+        head: head.parse().ok(),
         base: "main".into(),
         ..Picture::default()
     }
@@ -87,7 +87,7 @@ fn a_refused_merge_counts_a_refusal_and_moves_to_refused() {
     run(&mut world, &writes, &account, NOON);
     let refusal = Refusal::of(&world.conn, KEY).unwrap().unwrap();
     assert_eq!(refusal.tries, 1);
-    assert_eq!(refusal.head, "h167");
+    assert_eq!(refusal.head, "a000167");
     assert_eq!(refusal.why, "the base branch policy prohibits the merge");
     assert_eq!(world.state(KEY), Pr::MergeRefused);
 }
@@ -107,7 +107,7 @@ fn an_unanswered_merge_counts_no_refusal_and_stays_merging() {
 #[test]
 fn one_merge_per_repo_at_a_run() {
     let mut world = merging("one-per-repo");
-    world.pr(NEXT, Pr::Merging, approved("h168"));
+    world.pr(NEXT, Pr::Merging, approved("a000168"));
     let (mut writes, account) = (MockPrWrites::new(), signed_in("me"));
     merges(&mut writes, 167, Wrote::Done(String::new()), 1);
     run(&mut world, &writes, &account, NOON);

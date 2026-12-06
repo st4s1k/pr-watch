@@ -90,7 +90,7 @@ impl<'a> ConflictJob<'a> {
             let target = rebase.target(ctx, None, built_on.as_ref().map(|(k, _)| k.as_str()))?;
             Checkouts::new(state_dir, git, branches).clone_fetch(&repo, &[target.base.as_str()])?;
             let upstream = format!("refs/remotes/origin/{}", target.base);
-            Start::keep_now(ctx, git, &folder, key, &picture.head, &upstream)?;
+            Start::keep_now(ctx, git, &folder, key, picture.head_str(), &upstream)?;
             if Attempt::start(git, &folder, &upstream, target.since.as_deref())? == Attempt::Clean {
                 let ran = rebase.ended(ctx, "conflict", &job, None);
                 return match ran? {

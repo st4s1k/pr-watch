@@ -103,7 +103,7 @@ impl<'a> ConflictPass<'a> {
             .clone_fetch(repo, &[&picture.base, &picture.branch])
             .map_err(refused)?;
         let main = format!("refs/remotes/origin/{}", picture.base);
-        let head = picture.head.as_str();
+        let head = picture.head_str();
         let base = git
             .merge_base(&clone, &main, head)
             .map_err(|why| refused(said(why)))?;

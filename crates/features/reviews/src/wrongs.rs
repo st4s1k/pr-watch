@@ -22,7 +22,9 @@ impl Wrongs<'_, '_> {
         head: &str,
         resolved: &'a [Resolved],
     ) -> Vec<&'a Resolved> {
-        if before.head.is_empty() || before.head != head {
+        if before.head.is_none()
+            || before.head.as_ref().map(prw_core::CommitSha::as_str) != Some(head)
+        {
             return Vec::new();
         }
         resolved
@@ -39,7 +41,7 @@ impl Wrongs<'_, '_> {
         let found = crate::findings::Found::detail(ctx, key, id).unwrap_or_default();
         let head = ctx
             .picture(key)
-            .map(|picture| picture.head)
+            .map(|picture| picture.head_str().to_string())
             .unwrap_or_default();
         let text = format!("{} {}", found.title, found.problem);
         Wrong {

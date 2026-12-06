@@ -22,11 +22,10 @@ impl Told<'_> {
             return false;
         };
         let picture = self.picture;
-        let tip = if picture.tip.is_empty() {
-            &picture.base
-        } else {
-            &picture.tip
-        };
+        let tip = picture
+            .tip
+            .as_ref()
+            .map_or(picture.base.as_str(), prw_core::CommitSha::as_str);
         let key = self.key;
         let (repo, number) = self.pr();
         let (base, branch) = (&picture.base, &picture.branch);

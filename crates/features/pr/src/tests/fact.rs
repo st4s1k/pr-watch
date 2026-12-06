@@ -24,7 +24,7 @@ fn the_first_fact_follows_the_priority() {
             ..Checks::default()
         },
         findings: 1,
-        head: "new".into(),
+        head: "bbbb001".parse().ok(),
         approvals: 1,
         ..mine()
     };
@@ -49,7 +49,7 @@ fn the_first_fact_follows_the_priority() {
         }
     }
     order.push(Fact::first(&p));
-    p.head = "h".into();
+    p.head = "aaaa000".parse().ok();
     p.checks.pending = 0;
     order.push(Fact::first(&p));
     p.approvals = 0;

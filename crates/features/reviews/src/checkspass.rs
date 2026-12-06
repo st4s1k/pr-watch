@@ -64,7 +64,7 @@ impl ChecksPass {
         let mut out = format!(
         "PR {number} of {}: head {}, {} failing required check(s).\nWrite the findings to: {}\n\n",
         repo.repo,
-        &picture.head[..picture.head.len().min(12)],
+        &picture.head_str()[..picture.head_str().len().min(12)],
         rows.len(),
         file.display()
     );
@@ -183,7 +183,7 @@ impl ChecksPass {
             }
             folds.push(Self::fold(name, verdict, details));
         }
-        let head = ctx.picture(&key)?.head;
+        let head = ctx.picture(&key)?.head_str().to_string();
         let body = format!(
             "{MARKER}\n**Failing checks at `{}`**\n\n{}\n",
             &head[..head.len().min(7)],

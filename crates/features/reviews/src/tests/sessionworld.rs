@@ -145,7 +145,7 @@ impl World {
         .unwrap();
         self.picture(&Picture {
             key: KEY.into(),
-            head: "abc123".into(),
+            head: "abc1230".parse().ok(),
             ..Picture::default()
         });
     }

@@ -204,8 +204,9 @@ impl<'a> TicketPrint<'a> {
         for (key, text) in keep::Keep::on(ctx.conn).notes(READ)? {
             let reviewed = keep::Keep::on(ctx.conn).note_get(PRIVATE, &key)?;
             let picture = ctx.picture(&key);
-            let current = picture
-                .is_ok_and(|p| !p.head.is_empty() && reviewed.as_deref() == Some(p.head.as_str()));
+            let current = picture.is_ok_and(|p| {
+                !p.head_str().is_empty() && reviewed.as_deref() == Some(p.head_str())
+            });
             let one = serde_json::from_str::<Value>(&text).ok();
             let read = one.as_ref().and_then(|one| {
                 serde_json::from_value::<BTreeMap<String, Value>>(one["keys"].clone()).ok()

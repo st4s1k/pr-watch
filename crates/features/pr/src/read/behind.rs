@@ -3,7 +3,6 @@ use crate::picture::Picture;
 use crate::Error;
 use prw_core::log;
 use prw_core::prkey::PrKey;
-use serde::de::Error as _;
 use serde::Deserialize;
 
 use super::ask::Ask;
@@ -59,11 +58,11 @@ impl Behind {
         }
     }
 
-    fn sibling_tip(&self, base: &str) -> Option<(String, prw_core::PrNumber)> {
+    fn sibling_tip(&self, base: &str) -> Option<(prw_core::CommitSha, prw_core::PrNumber)> {
         self.pictures
             .iter()
             .find(|pic| open(pic) && pic.branch == base)
-            .map(|pic| (pic.head.clone(), number_of(&pic.key)))
+            .and_then(|pic| pic.head.clone().map(|head| (head, number_of(&pic.key))))
     }
 
     pub fn fill_tips(&mut self, ask: &mut impl FnMut(String, Ask) -> Result<String, Error>) {
@@ -81,18 +80,19 @@ impl Behind {
             };
             let compared = Self::compare(&self.pictures[at], &tip, ask);
             let pic = &mut self.pictures[at];
-            pic.tip = short(&tip);
+            pic.tip = Some(tip.short());
             if let Some(counts) = compared {
-                (pic.behind_by, pic.forked) = counts;
+                pic.behind_by = counts.0;
+                pic.forked = Some(counts.1);
             }
         }
     }
 
     fn base_tip(
         pic: &Picture,
-        sibling: Option<String>,
+        sibling: Option<prw_core::CommitSha>,
         ask: &mut impl FnMut(String, Ask) -> Result<String, Error>,
-    ) -> Option<String> {
+    ) -> Option<prw_core::CommitSha> {
         if sibling.is_some() {
             return sibling;
         }
@@ -102,12 +102,12 @@ impl Behind {
 
     fn compare(
         pic: &Picture,
-        tip: &str,
+        tip: &prw_core::CommitSha,
         ask: &mut impl FnMut(String, Ask) -> Result<String, Error>,
-    ) -> Option<(u32, String)> {
+    ) -> Option<(u32, prw_core::CommitSha)> {
         let args = Ask::Compare {
             tip: tip.to_string(),
-            head: pic.head.clone(),
+            head: pic.head_str().to_string(),
         };
         let out = ask(format!("{} compare", pic.key), args).ok()?;
         whole(&pic.key, "compare", compared(&out))
@@ -141,15 +141,8 @@ fn whole<T>(key: &str, what: &str, read: Result<T, serde_json::Error>) -> Option
         .ok()
 }
 
-fn short(sha: &str) -> String {
-    sha.chars().take(7).collect()
-}
-
-fn some_sha(sha: String) -> Result<String, serde_json::Error> {
-    if sha.is_empty() {
-        return Err(serde_json::Error::custom("an empty sha"));
-    }
-    Ok(sha)
+fn some_sha(sha: String) -> Result<prw_core::CommitSha, serde_json::Error> {
+    sha.parse().map_err(serde::de::Error::custom)
 }
 
 #[derive(Deserialize)]
@@ -157,7 +150,7 @@ struct Tip {
     sha: String,
 }
 
-fn tip_of(out: &str) -> Result<String, serde_json::Error> {
+fn tip_of(out: &str) -> Result<prw_core::CommitSha, serde_json::Error> {
     some_sha(serde_json::from_str::<Tip>(out)?.sha)
 }
 
@@ -167,9 +160,9 @@ struct Compared {
     base: String,
 }
 
-fn compared(out: &str) -> Result<(u32, String), serde_json::Error> {
+fn compared(out: &str) -> Result<(u32, prw_core::CommitSha), serde_json::Error> {
     let read: Compared = serde_json::from_str(out)?;
-    Ok((read.behind, short(&some_sha(read.base)?)))
+    Ok((read.behind, some_sha(read.base)?.short()))
 }
 
 #[cfg(test)]

@@ -159,7 +159,7 @@ fn picture_sets_pass_coming_from_repo_auto_review() {
         let stored = Picture {
             key: key.into(),
             ticket: Some("T-1".parse().unwrap()),
-            head: "h1".into(),
+            head: "aaaa001".parse().ok(),
             base: "main".into(),
             main: "main".into(),
             mine: true,
@@ -267,7 +267,7 @@ fn your_call_over_fix_work_with_no_note_leaves_once_nothing_is_open() {
         }
         let stored = Picture {
             key: key.into(),
-            head: "h1".into(),
+            head: "aaaa001".parse().ok(),
             base: "main".into(),
             main: "main".into(),
             mine: true,
@@ -277,7 +277,9 @@ fn your_call_over_fix_work_with_no_note_leaves_once_nothing_is_open() {
         keep::Keep::on(&conn)
             .put_picture(PR, key, now, &serde_json::to_string(&stored).unwrap())
             .unwrap();
-        keep::Keep::on(&conn).note_put(PRIVATE, key, "h1").unwrap();
+        keep::Keep::on(&conn)
+            .note_put(PRIVATE, key, "aaaa001")
+            .unwrap();
         let ctx = Ctx {
             conn: &mut conn,
             state_dir: &state_dir,

@@ -32,9 +32,8 @@ fn behind_main(pic: &Picture) -> Value {
     {
         return Value::Null;
     }
-    let some = |text: &str| (!text.is_empty()).then_some(text.to_string());
     json!({
-        "branch": pic.base, "main": some(&pic.tip).filter(|_| pic.base_pr.get() == 0), "forked": some(&pic.forked),
+        "branch": pic.base, "main": pic.tip.as_ref().filter(|_| pic.base_pr.get() == 0), "forked": pic.forked,
         "behind": pic.behind_by, "pr": (pic.base_pr.get() > 0).then_some(pic.base_pr), "conflicts": pic.main_diff.conflicts,
         "onMain": !pic.base.is_empty() && pic.base == pic.main,
     })
@@ -155,10 +154,10 @@ impl<'a> Shown<'a> {
         };
         json!({
             "repo": card.repo, "number": card.number, "title": pic.title, "url": url, "branch": pic.branch,
-            "head": pic.head, "lines": pic.size, "draft": pic.flags.draft, "author": pic.author, "authorName": card.author_name,
+            "head": pic.head_str(), "lines": pic.size, "draft": pic.flags.draft, "author": pic.author, "authorName": card.author_name,
             "ticket": pic.ticket.as_ref().map(prw_core::TicketKey::as_str),
             "ci": {"state": ci, "failing": card.failing_checks(), "pending": pic.checks.pending, "passed": pic.checks.passed},
-            "behindMain": behind_main(pic), "rebase": card.push.rebase_part(&pic.head),
+            "behindMain": behind_main(pic), "rebase": card.push.rebase_part(pic.head_str()),
             "mergeState": pic.merge_state, "missingChecks": pic.missing_checks,
             "reviewDecision": if pic.approvals > 0 { "APPROVED" } else if pic.waits.iter().any(|w| w == "changes requested") { "CHANGES_REQUESTED" } else { "" },
             "state": card.state.id(), "stateWord": card.word, "owner": card.owner_name(), "stateName": card.say(),
@@ -177,9 +176,10 @@ impl<'a> Shown<'a> {
         let pic = &card.pic;
         let head = [&pic.private_head, &pic.ended_head]
             .into_iter()
-            .find(|head| !head.is_empty());
+            .flatten()
+            .next();
         let mut shown = json!({
-            "findings": findings, "text": "", "head": head, "fixed": card.items.fixed(), "carried": card.push.carried(&pic.head),
+            "findings": findings, "text": "", "head": head, "fixed": card.items.fixed(), "carried": card.push.carried(pic.head_str()),
             "reviewedAt": (!card.review.reviewed_at.is_empty()).then_some(&card.review.reviewed_at),
             "ticket": pic.ticket.as_ref().map(prw_core::TicketKey::as_str),
         });
@@ -200,7 +200,7 @@ impl<'a> Shown<'a> {
                 "id": fix.id,
                 "endedAt": (fix.ended_at > 0).then(|| clock::stamp(fix.ended_at)),
             })).collect::<Vec<_>>(),
-            "merge": MergeLine::new(card).json(auto, card_json["url"].as_str().unwrap_or("")), "autoFix": json!({"on": card.auto_fix}), "fixPush": card.push.line(card.state, &pic.head),
+            "merge": MergeLine::new(card).json(auto, card_json["url"].as_str().unwrap_or("")), "autoFix": json!({"on": card.auto_fix}), "fixPush": card.push.line(card.state, pic.head_str()),
             "settle": card.items.settle(pic), "solve": null, "wait": card.merge.wait(pic.ticket.as_ref()),
             "fromReviewers": Team::new(card).json(), "steps": steps,
             "myOpenThreads": pic.findings, "mine": true, "hand": card.hand,
@@ -218,11 +218,11 @@ impl<'a> Shown<'a> {
         let mut card_json = self.facts();
         let word = turn.word();
         let dropped = card.review.dropped.as_ref().filter(|head| {
-            **head == pic.head && !pic.approved_by_me() && !pic.asks_changes_by_me()
+            head.as_str() == pic.head_str() && !pic.approved_by_me() && !pic.asks_changes_by_me()
         });
         let extra = json!({
             "turn": word, "reason": turn.reason(word), "waitingForReview": turn.base() == "me", "lock": null,
-            "liveLock": card.review.lock_live || turn.lock().is_some(), "readyAt": card.review.ready_at(&pic.head), "level": card.level, "levelWhy": card.level_why,
+            "liveLock": card.review.lock_live || turn.lock().is_some(), "readyAt": card.review.ready_at(pic.head_str()), "level": card.level, "levelWhy": card.level_why,
             "approvalDropped": dropped, "stopped": card.review.stopped.as_ref().filter(|_| card.review.pass_state.as_ref().is_none_or(|(s, _)| s == "ended")),
             "quiet": turn.quiet_by_hand(), "base": pic.base, "defaultBranch": pic.main,
         });

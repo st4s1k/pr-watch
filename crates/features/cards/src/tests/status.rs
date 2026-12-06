@@ -10,7 +10,8 @@ use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use serde_json::json;
 
-use super::Status;
+use super::{Shown, Status};
+use crate::onecard::card;
 
 #[test]
 fn merged_by_you_uses_gh_login_without_me_in_config() {
@@ -74,4 +75,11 @@ fn merged_by_you_uses_gh_login_without_me_in_config() {
 
     drop(conn);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_pr_with_no_head_yet_shows_an_empty_head() {
+    let card = card(Pr::YourCall, "", Picture::default());
+    let facts = Shown::new(&card, "github.com", "acme/orders").facts();
+    assert_eq!(facts["head"], "", "{facts}");
 }

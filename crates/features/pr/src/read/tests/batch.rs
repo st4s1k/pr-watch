@@ -142,10 +142,10 @@ mod read {
         reads
             .expect_branch_tip()
             .withf(|repo, branch, _| repo.repo.as_str() == "acme/orders" && branch == "main")
-            .returning(|_, _, _| Ok(r#"{"sha":"mainsha1234"}"#.into()));
+            .returning(|_, _, _| Ok(r#"{"sha":"aaaa1111234"}"#.into()));
         reads
             .expect_compare_heads()
-            .withf(|_, tip, _, _| tip == "mainsha1234")
+            .withf(|_, tip, _, _| tip == "aaaa1111234")
             .returning(|_, _, _, _| Ok(r#"{"behind":3,"base":"abcdef1234"}"#.into()));
         reads
     }
@@ -220,11 +220,11 @@ mod read {
         let picture = &got.pictures[0];
         assert_eq!(
             (
-                picture.tip.as_str(),
+                picture.tip.as_ref().map(prw_core::CommitSha::as_str),
                 picture.behind_by,
-                picture.forked.as_str()
+                picture.forked.as_ref().map(prw_core::CommitSha::as_str)
             ),
-            ("mainsha", 3, "abcdef1")
+            (Some("aaaa111"), 3, Some("abcdef1"))
         );
     }
 

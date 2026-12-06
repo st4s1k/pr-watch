@@ -46,7 +46,7 @@ fn pictures() -> Vec<Picture> {
         with(|p| p.talk.change_asked = true),
         with(|p| p.checks.failing = 1),
         with(|p| p.findings = 1),
-        with(|p| p.head = "new".into()),
+        with(|p| p.head = "bbbb002".parse().ok()),
         with(|p| p.approvals = 1),
         with(|p| p.merged = true),
         with(|p| p.closed = true),
@@ -228,7 +228,7 @@ fn a_pr_in_behind_main_leaves_when_the_picture_is_level_and_stays_while_behind()
         "still behind: it stays"
     );
     let new_head = Picture {
-        head: "new".into(),
+        head: "bbbb001".parse().ok(),
         ..mine()
     };
     assert_eq!(
@@ -271,7 +271,7 @@ fn a_pr_in_conflicts_with_main_leaves_when_the_picture_has_no_conflict_and_stays
         "solved by hand but behind main on two checks: the next state picks"
     );
     let new_head = Picture {
-        head: "new".into(),
+        head: "bbbb001".parse().ok(),
         ..mine()
     };
     assert_eq!(
@@ -402,7 +402,7 @@ fn in_review_leaves_only_when_no_pass_is_left_to_end_it() {
     };
     assert_eq!(Pr::InReview.moved_by(&running), None, "a pass is left");
     let new_head = Picture {
-        head: "new".into(),
+        head: "bbbb001".parse().ok(),
         ..reviewed.clone()
     };
     assert_eq!(
@@ -673,7 +673,7 @@ fn a_head_moving_outcome_clears_checks_and_approval_before_merging() {
             fixes: true,
             ..approved_green.staged
         },
-        private_head: "h".into(),
+        private_head: "aaaa000".parse().ok(),
         ..approved_green.clone()
     };
     assert_eq!(
@@ -685,7 +685,7 @@ fn a_head_moving_outcome_clears_checks_and_approval_before_merging() {
             fixes: true,
             ..approved_green.staged
         },
-        private_head: String::new(),
+        private_head: None,
         ..approved_green.clone()
     };
     assert_eq!(
@@ -708,10 +708,10 @@ fn a_head_moving_outcome_clears_checks_and_approval_before_merging() {
     assert_eq!(solved.checks, crate::picture::Checks::default());
     assert!(!solved.ready_to_merge());
     let reread = Picture {
-        head: "new".into(),
+        head: "bbbb002".parse().ok(),
         reviews: vec![crate::picture::Review {
             mine: true,
-            head: "new".into(),
+            head: "bbbb002".parse().ok(),
             ..Default::default()
         }],
         ..approved_green.clone()
@@ -766,7 +766,7 @@ fn a_rebase_of_your_pr_in_a_repo_with_no_review_goes_to_waits_for_github() {
             behind_main: true,
             ..Default::default()
         },
-        head: "new".into(),
+        head: "bbbb001".parse().ok(),
         reviews: Vec::new(),
         pass: PassFlags {
             active: false,
@@ -787,7 +787,7 @@ fn a_rebase_of_your_pr_in_a_repo_with_private_review_goes_to_in_review() {
             behind_main: true,
             ..Default::default()
         },
-        head: "new".into(),
+        head: "bbbb001".parse().ok(),
         reviews: Vec::new(),
         pass: PassFlags {
             active: false,
@@ -808,8 +808,8 @@ fn a_rebase_with_unchanged_patches_keeps_its_review() {
             behind_main: true,
             ..Default::default()
         },
-        head: "h".into(),
-        private_head: "h".into(),
+        head: "aaaa000".parse().ok(),
+        private_head: "aaaa000".parse().ok(),
         pass: PassFlags {
             coming: true,
             ..Default::default()

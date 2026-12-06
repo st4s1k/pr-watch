@@ -27,11 +27,11 @@ fn in_conflict(w: &World, conflicts: bool) {
         },
         base: "main".into(),
         branch: "feature".into(),
-        head: "h301aaaaaaaaaaaa".into(),
+        head: "a301aaaaaaaaaaaa".parse().ok(),
         ..Picture::default()
     });
     keep::Keep::on(&w.conn)
-        .note_put(PASS_SHORT, KEY, "conflict\th301")
+        .note_put(PASS_SHORT, KEY, "conflict\ta301")
         .unwrap();
     std::fs::create_dir_all(w.dir.join("checkouts/.repos/orders/.git")).unwrap();
 }
@@ -55,14 +55,14 @@ fn reads_the_merge(git: &mut MockGit, files: &[&str]) {
         .with(
             mockall::predicate::always(),
             eq("refs/remotes/origin/main"),
-            eq("h301aaaaaaaaaaaa"),
+            eq("a301aaaaaaaaaaaa"),
         )
         .returning(|_, _, _| Ok("b0b0b0b0b0b0b0".parse().unwrap()));
     git.expect_merge_tree()
         .with(
             mockall::predicate::always(),
             eq("refs/remotes/origin/main"),
-            eq("h301aaaaaaaaaaaa"),
+            eq("a301aaaaaaaaaaaa"),
         )
         .returning(move |_, _, _| Ok(("t1".into(), files.clone())));
     git.expect_resolve()
@@ -78,7 +78,7 @@ fn a_conflict_prints_both_sides_and_the_hunks_of_each_file_and_keeps_the_files()
     let clone = clone_of(&w);
     git.expect_path_diff()
         .withf(move |dir: &Path, old, new, path| {
-            dir == clone && old == "b0b0b0b0b0b0b0" && path == "a.txt" && new == "h301aaaaaaaaaaaa"
+            dir == clone && old == "b0b0b0b0b0b0b0" && path == "a.txt" && new == "a301aaaaaaaaaaaa"
         })
         .returning(|_, _, _, _| Ok("+the PR's line\n".into()));
     git.expect_path_diff()
@@ -90,10 +90,10 @@ fn a_conflict_prints_both_sides_and_the_hunks_of_each_file_and_keeps_the_files()
             Ok("<<<<<<< main\nmain's line\n=======\nthe PR's line\n>>>>>>> pr\n".into())
         });
     let out = start(&mut w, &git).unwrap();
-    assert!(out.starts_with("PR 301 of acme/orders: head h301aaaaaaaa, main m0m0m0m0m0m0, the PR's base on main b0b0b0b0b0b0.\nIn conflict: a.txt.\n"), "{out}");
+    assert!(out.starts_with("PR 301 of acme/orders: head a301aaaaaaaa, main m0m0m0m0m0m0, the PR's base on main b0b0b0b0b0b0.\nIn conflict: a.txt.\n"), "{out}");
     assert!(
         out.contains(
-            "=== a.txt\n--- the PR's change (git diff b0b0b0b..h301aaa)\n+the PR's line\n"
+            "=== a.txt\n--- the PR's change (git diff b0b0b0b..a301aaa)\n+the PR's line\n"
         ),
         "{out}"
     );
@@ -129,7 +129,7 @@ fn a_file_with_no_hunk_is_named_a_conflict_of_the_file_itself() {
         "{out}"
     );
     assert!(
-        out.contains("(git diff b0b0b0b..h301aaa)\n(none)\n"),
+        out.contains("(git diff b0b0b0b..a301aaa)\n(none)\n"),
         "{out}"
     );
 }

@@ -19,11 +19,12 @@ fn a_mark_names_the_newest_teammate_comment() {
 }
 
 fn reviewed_at_nine() -> Picture {
+    let head: prw_core::CommitSha = "aaaa001".parse().unwrap();
     Picture {
-        head: "h1".into(),
+        head: Some(head.clone()),
         reviews: vec![Review {
             mine: true,
-            head: "h1".into(),
+            head: Some(head),
             at: "2026-11-02T09:00:00Z".into(),
             ..Review::default()
         }],
@@ -70,7 +71,7 @@ fn the_pass_that_began_moves_the_line_and_lists_the_threads_it_found_resolved() 
         },
     ];
     picture.marked = Mark {
-        head: "h1".into(),
+        head: "aaaa001".parse().ok(),
         at: "2026-11-02T10:00:00Z".into(),
         resolved: vec!["a".into()],
         ..Default::default()
@@ -115,7 +116,7 @@ fn the_priority_picks_the_highest() {
         },
         findings: 1,
         approvals: 1,
-        head: "new".into(),
+        head: "bbbb002".parse().ok(),
         ..mine()
     };
     let mut p = busy.clone();
@@ -143,7 +144,7 @@ fn the_priority_picks_the_highest() {
             3 => p.talk.change_asked = false,
             4 => p.checks.failing = 0,
             5 => p.findings = 0,
-            _ => p.head = "h".into(),
+            _ => p.head = "aaaa000".parse().ok(),
         }
     }
     order.push(p.pick());
@@ -233,9 +234,10 @@ fn a_pr_into_another_branch_or_before_the_default_branch_is_read_is_never_picked
 }
 
 pub(crate) fn mine() -> Picture {
+    let head: prw_core::CommitSha = "aaaa000".parse().unwrap();
     Picture {
         mine: true,
-        head: "h".into(),
+        head: Some(head.clone()),
         base: "main".into(),
         main: "main".into(),
         pass: PassFlags {
@@ -244,7 +246,7 @@ pub(crate) fn mine() -> Picture {
         },
         reviews: vec![Review {
             mine: true,
-            head: "h".into(),
+            head: Some(head),
             ..Review::default()
         }],
         ..Picture::default()
@@ -257,7 +259,7 @@ fn a_note_that_holds_no_time_counts_from_your_last_review() {
     let kept = Mark::default();
     assert_eq!(picture.counted_from(kept).at, "2026-11-02T09:00:00Z");
     let marked = Mark {
-        head: "h1".into(),
+        head: "aaaa001".parse().ok(),
         at: "2026-11-02T09:10:00Z".into(),
         ..Default::default()
     };
@@ -273,7 +275,7 @@ fn a_mark_from_before_others_threads_makes_none_of_them_news() {
         ..Default::default()
     }];
     picture.marked = Mark {
-        head: "h1".into(),
+        head: "aaaa001".parse().ok(),
         at: "2026-11-02T10:00:00Z".into(),
         ..Default::default()
     };
@@ -285,12 +287,12 @@ fn a_mark_from_before_others_threads_makes_none_of_them_news() {
 #[test]
 fn a_push_to_the_head_the_review_was_carried_to_stays_reviewed() {
     let carried = Picture {
-        private_head: "h".into(),
+        private_head: "aaaa000".parse().ok(),
         ..mine()
     };
     assert_eq!(carried.after(Outcome::Pushed).reviewed_now, None);
     let elsewhere = Picture {
-        private_head: "other".into(),
+        private_head: "cccc000".parse().ok(),
         ..mine()
     };
     assert_eq!(elsewhere.after(Outcome::Pushed).reviewed_now, Some(false));
@@ -299,7 +301,7 @@ fn a_push_to_the_head_the_review_was_carried_to_stays_reviewed() {
 #[test]
 fn a_carried_push_keeps_the_findings_the_review_left_open() {
     let carried = Picture {
-        private_head: "h".into(),
+        private_head: "aaaa000".parse().ok(),
         approvals: 1,
         findings: 1,
         teammate_comments: 2,
@@ -326,7 +328,7 @@ fn moved_marks_the_new_heads_checks_and_approval_unread() {
     let key = "acme-orders#403";
     let approved_green = Picture {
         key: key.into(),
-        head: "old".into(),
+        head: "0000111".parse().ok(),
         approvals: 1,
         checks: Checks {
             passed: 2,
@@ -344,7 +346,7 @@ fn moved_marks_the_new_heads_checks_and_approval_unread() {
         },
         reviews: vec![Review {
             mine: true,
-            head: "old".into(),
+            head: "0000111".parse().ok(),
             ..Review::default()
         }],
         ..mine()
@@ -368,9 +370,10 @@ fn moved_marks_the_new_heads_checks_and_approval_unread() {
             rebase: false,
         },
     };
-    Picture::moved(&mut ctx, key, "new", true).unwrap();
+    let moved_sha: prw_core::CommitSha = "bbbb222".parse().unwrap();
+    Picture::moved(&mut ctx, key, &moved_sha, true).unwrap();
     let after = Picture::kept(&conn, key).unwrap();
-    assert_eq!(after.head, "new");
+    assert_eq!(after.head, Some(moved_sha));
     assert_eq!(after.approvals, 0);
     assert_eq!(after.checks, Checks::default());
     assert!(after.stale_main.is_none());
@@ -497,4 +500,58 @@ fn opened_stores_a_typed_ticket_key_on_the_new_picture() {
     assert!(saved.mine);
     assert_eq!(saved.key, "orders#42");
     assert_eq!(saved.ticket, Some(ticket));
+}
+
+#[test]
+fn pre_change_picture_sqlite_rows_roundtrip_commit_shas() {
+    use prw_core::{keep, store, CommitSha};
+    let conn = store::open(std::path::Path::new(":memory:")).unwrap();
+    let keep = keep::Keep::on(&conn);
+    keep.put_picture(
+        "pr",
+        "orders#1",
+        1,
+        r#"{"key":"orders#1","head":"","merge_commit":"","tip":"","forked":""}"#,
+    )
+    .unwrap();
+    keep.put_picture("pr", "orders#2", 1, r#"{"key":"orders#2"}"#)
+        .unwrap();
+    keep.put_picture(
+        "pr",
+        "orders#3",
+        1,
+        r#"{"key":"orders#3","head":"1234567abcdef","merge_commit":"7654321","tip":"aaaa111","forked":"bbbb222","reviews":[{"head":"1234567abcdef"}]}"#,
+    )
+    .unwrap();
+    keep.note_put("pass-mark", "orders#3", r#"{"head":"aaaa111"}"#)
+        .unwrap();
+    let p1: Picture =
+        serde_json::from_str(&keep.picture("pr", "orders#1").unwrap().unwrap()).unwrap();
+    let p2: Picture =
+        serde_json::from_str(&keep.picture("pr", "orders#2").unwrap().unwrap()).unwrap();
+    let p3: Picture =
+        serde_json::from_str(&keep.picture("pr", "orders#3").unwrap().unwrap()).unwrap();
+    let mark: Mark =
+        serde_json::from_str(&keep.note_get("pass-mark", "orders#3").unwrap().unwrap()).unwrap();
+    assert_eq!(
+        (&p1.head, &p1.merge_commit, &p1.tip, &p1.forked),
+        (&None, &None, &None, &None)
+    );
+    assert_eq!(
+        (&p2.head, &p2.merge_commit, &p2.tip, &p2.forked),
+        (&None, &None, &None, &None)
+    );
+    let head: CommitSha = "1234567abcdef".parse().unwrap();
+    let tip: CommitSha = "aaaa111".parse().unwrap();
+    assert_eq!(p3.head.as_ref(), Some(&head));
+    assert_eq!(p3.merge_commit, "7654321".parse().ok());
+    assert_eq!(p3.tip.as_ref(), Some(&tip));
+    assert_eq!(p3.forked, "bbbb222".parse().ok());
+    assert_eq!(p3.reviews[0].head.as_ref(), Some(&head));
+    assert_eq!(mark.head.as_ref(), Some(&tip));
+    let saved_empty = serde_json::to_value(&p1).unwrap();
+    assert_eq!(saved_empty["head"], "");
+    assert_eq!(saved_empty["merge_commit"], "");
+    assert_eq!(saved_empty["tip"], "");
+    assert_eq!(saved_empty["forked"], "");
 }

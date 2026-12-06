@@ -37,3 +37,50 @@ fn session_began_for_a_build_matches_the_ticket_since_the_card_entered() {
     assert!(!keep.session_began("build", "T-2", "o#1", 100).unwrap());
     assert!(!keep.session_began("build", "", "o#1", 100).unwrap());
 }
+
+#[test]
+fn staged_rows_roundtrip_commit_shas_and_empty_read_falls_back_to_head() {
+    let conn = store::open(Path::new(":memory:")).unwrap();
+    let keep = Keep::on(&conn);
+    conn.execute(
+        "INSERT INTO staged (key, folder, head, read, at) VALUES ('o#1', '/w1', '', '', 1)",
+        [],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO staged (key, folder, head, read, at) VALUES ('o#2', '/w2', 'aaaa111', '', 2)",
+        [],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO staged (key, folder, head, read, at) VALUES ('o#3', '/w3', 'aaaa111', 'bbbb222', 3)",
+        [],
+    )
+    .unwrap();
+    let s1 = keep.staged("o#1").unwrap().unwrap();
+    assert_eq!((&s1.head, &s1.read), (&None, &None));
+    let s2 = keep.staged("o#2").unwrap().unwrap();
+    let aaaa: crate::CommitSha = "aaaa111".parse().unwrap();
+    let bbbb: crate::CommitSha = "bbbb222".parse().unwrap();
+    assert_eq!(
+        (s2.head.as_ref(), s2.read.as_ref()),
+        (Some(&aaaa), Some(&aaaa))
+    );
+    let s3 = keep.staged("o#3").unwrap().unwrap();
+    assert_eq!(
+        (s3.head.as_ref(), s3.read.as_ref()),
+        (Some(&aaaa), Some(&bbbb))
+    );
+    keep.put_staged(
+        "o#4",
+        &Staged {
+            folder: "/w4".into(),
+            head: None,
+            read: Some(bbbb.clone()),
+        },
+        4,
+    )
+    .unwrap();
+    let s4 = keep.staged("o#4").unwrap().unwrap();
+    assert_eq!((&s4.head, s4.read.as_ref()), (&None, Some(&bbbb)));
+}

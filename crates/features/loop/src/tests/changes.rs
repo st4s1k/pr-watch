@@ -26,12 +26,12 @@ fn said(old: &Picture, new: &Picture) -> Vec<String> {
 #[test]
 fn a_push_a_check_a_review_a_conflict_and_an_end_each_have_their_words() {
     let old = Picture {
-        head: "aaaaaaa1".into(),
+        head: "aaaaaaa1".parse().ok(),
         checks: red(&["lint"]),
         ..Picture::default()
     };
     let new = Picture {
-        head: "bbbbbbb2".into(),
+        head: "bbbbbbb2".parse().ok(),
         checks: red(&["unit"]),
         approvals: 1,
         waits: vec!["changes requested".into()],

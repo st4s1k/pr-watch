@@ -105,7 +105,7 @@ impl Under {
             let main = format!("refs/remotes/origin/{}", git.default_branch(folder));
             let seen = format!(
                 "{} {}",
-                picture.head,
+                picture.head_str(),
                 git.resolve(folder, &main)
                     .map(|sha| sha.to_string())
                     .unwrap_or_default()
@@ -192,7 +192,7 @@ impl Under {
             .into_iter()
             .filter(|(number, _)| *number != own)
             .find(|(_, head)| {
-                git.is_ancestor(folder, head.as_str(), &picture.head)
+                git.is_ancestor(folder, head.as_str(), picture.head_str())
                     && !git.is_ancestor(folder, head.as_str(), &main)
             })
             .map(|(number, head)| Under {

@@ -250,6 +250,7 @@ impl SessionsWords<'_> {
     }
 
     fn open_pr(card: Card) -> OpenPr {
+        let head = card.pic.head_str().to_string();
         OpenPr {
             findings: card.items.open_finding_ids(),
             key: card.key,
@@ -259,7 +260,7 @@ impl SessionsWords<'_> {
             word: card.word,
             owner: card.owner,
             branch: card.pic.branch,
-            head: card.pic.head,
+            head,
             mine: card.pic.mine,
         }
     }

@@ -90,8 +90,8 @@ fn a_pass_you_asked_for_a_retry_or_a_pr_with_nothing_to_wait_for_does_not_wait()
 fn picture(mine: bool, private_head: &str) -> Picture {
     Picture {
         mine,
-        head: "new".into(),
-        private_head: private_head.into(),
+        head: "bbbb111".parse().ok(),
+        private_head: private_head.parse().ok(),
         unanswered: 1,
         ..Picture::default()
     }
@@ -99,16 +99,16 @@ fn picture(mine: bool, private_head: &str) -> Picture {
 
 #[test]
 fn a_push_to_a_reviewed_pr_of_yours_waits_for_the_pushes_to_stop_and_a_first_review_does_not() {
-    assert!(Entry::seen(&picture(true, "old"), 5).waiting.pushes);
+    assert!(Entry::seen(&picture(true, "aaaa000"), 5).waiting.pushes);
     assert!(
         !Entry::seen(&picture(true, ""), 5).waiting.pushes,
         "a first private review"
     );
     assert!(
-        !Entry::seen(&picture(true, "new"), 5).waiting.pushes,
+        !Entry::seen(&picture(true, "bbbb111"), 5).waiting.pushes,
         "the same head"
     );
-    let theirs = Entry::seen(&picture(false, "old"), 5);
+    let theirs = Entry::seen(&picture(false, "aaaa000"), 5);
     assert!(
         !theirs.waiting.pushes && theirs.waiting.unanswered,
         "another's PR waits for answers, not pushes"
@@ -128,13 +128,13 @@ fn a_new_head_or_a_new_word_of_others_moves_the_wait_on_and_yours_does_not() {
     }];
     entry.look(&spoken, 30);
     assert_eq!(entry.event_at, 30, "eve spoke");
-    let mut own = Entry::seen(&picture(true, "old"), 10);
+    let mut own = Entry::seen(&picture(true, "aaaa000"), 10);
     own.look(&spoken_by_others(), 40);
     assert_eq!(own.event_at, 10, "a word on your own PR is no push");
 }
 
 fn spoken_by_others() -> Picture {
-    let mut one = picture(true, "old");
+    let mut one = picture(true, "aaaa000");
     one.said = vec![prw_pr::picture::Said {
         by: "eve".into(),
         at: "2026-11-02T10:00:00Z".into(),

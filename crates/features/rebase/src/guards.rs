@@ -34,7 +34,7 @@ impl Skip {
             folder,
             picture,
         } = *rebase;
-        let head = picture.head.as_str();
+        let head = picture.head_str();
         if let Some(text) = Local::problem(rebases.git, repo, folder, &picture.branch, [head, head])
         {
             return Ok(Some(Skip::new("local", text)));

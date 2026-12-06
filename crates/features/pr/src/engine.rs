@@ -260,7 +260,7 @@ impl Ctx<'_> {
         picture.talk.debate_unread = debating.iter().any(|(_, unread)| *unread);
         picture.private_head = keep::Keep::on(self.conn)
             .note_get(PRIVATE, key)?
-            .unwrap_or_default();
+            .and_then(|sha| sha.parse().ok());
         let settings = Settings::of(self.state_dir);
         picture.pass.active = pass_active(self.conn, key)?;
         let auto = key
@@ -275,7 +275,7 @@ impl Ctx<'_> {
         picture.pass.coming = picture.pass.active || (picture.mine && auto);
         picture.ended_head = keep::Keep::on(self.conn)
             .note_get(PASS_ENDED, key)?
-            .unwrap_or_default();
+            .and_then(|sha| sha.parse().ok());
         picture.marked = keep::Keep::on(self.conn)
             .note_get(PASS_MARK, key)?
             .and_then(|kept| serde_json::from_str::<Mark>(&kept).ok())
@@ -298,9 +298,9 @@ impl Ctx<'_> {
         let key = picture.key.as_str();
         picture.check_flags.rerun_due = picture.checks.failing > 0
             && keep::Keep::on(self.conn).note_get(RERUN, key)?.as_deref()
-                != Some(picture.head.as_str());
+                != Some(picture.head_str());
         picture.merge_flags.retry =
-            Refusal::of(self.conn, key)?.is_none_or(|refusal| !refusal.yours(&picture.head));
+            Refusal::of(self.conn, key)?.is_none_or(|refusal| !refusal.yours(picture.head_str()));
         picture.check_flags.main_red = keep::Keep::on(self.conn)
             .note_get(MAIN_RED, &main_key(key, &picture.base))?
             .is_some();

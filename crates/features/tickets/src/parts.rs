@@ -243,7 +243,11 @@ impl Parts<'_> {
             let found = all.get(key).map_or(&[][..], Vec::as_slice);
             for (repo, change) in Plan::of(state_dir, key).also {
                 if repo == first.repo
-                    || settings.repo(&repo).is_none()
+                    || repo
+                        .parse()
+                        .ok()
+                        .and_then(|name| settings.repo(&name))
+                        .is_none()
                     || newest(found, &repo).is_some()
                     || Self::live_parts(conn)
                         .iter()

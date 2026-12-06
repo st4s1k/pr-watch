@@ -73,7 +73,9 @@ impl World {
     }
 
     pub fn repo(&self) -> Repo {
-        Settings::of(&self.state_dir).repo("orders").unwrap()
+        Settings::of(&self.state_dir)
+            .repo(&"orders".parse().unwrap())
+            .unwrap()
     }
 
     pub fn worktree(&self) -> PathBuf {

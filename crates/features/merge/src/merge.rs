@@ -80,8 +80,9 @@ impl<'a> Merge<'a> {
         let pr_key: PrKey = key.parse()?;
         let (name, number) = (pr_key.repo(), pr_key.number());
         let settings = Settings::of(ctx.state_dir);
-        let repo = settings
-            .repo_with_login(name, Some(self.account))
+        let repo = pr_key
+            .repo_name()
+            .and_then(|repo| settings.repo_with_login(&repo, Some(self.account)))
             .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
         let login = prw_errors::Login {
             state_dir: ctx.state_dir,

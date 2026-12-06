@@ -51,7 +51,7 @@ fn compared(status: &'static str) -> MockPrReads {
 
 #[test]
 fn recheck_lines_with_rebased_head_names_git_range_diff_and_no_git_fetch() {
-    let pr = PrKey::new("orders", prw_core::PrNumber::new(192));
+    let pr = PrKey::new("orders".parse().unwrap(), prw_core::PrNumber::new(192));
     let reads = compared("diverged");
     let lines = with_review("recheck-rebased", Some(&reads), None, |review| {
         review.recheck_lines(&repo(), &pr, &at("abe13d0"), "9ef10c3", false, false)
@@ -63,7 +63,7 @@ fn recheck_lines_with_rebased_head_names_git_range_diff_and_no_git_fetch() {
 
 #[test]
 fn a_head_ahead_of_the_last_review_reads_the_range_of_the_pr() {
-    let pr = PrKey::new("orders", prw_core::PrNumber::new(192));
+    let pr = PrKey::new("orders".parse().unwrap(), prw_core::PrNumber::new(192));
     let reads = compared("ahead");
     let lines = with_review("recheck-ahead", Some(&reads), None, |review| {
         review.recheck_lines(&repo(), &pr, &at("abe13d0"), "9ef10c3", false, false)
@@ -76,7 +76,7 @@ fn a_head_ahead_of_the_last_review_reads_the_range_of_the_pr() {
 
 #[test]
 fn rechecks_matches_the_pass_line() {
-    let pr = PrKey::new("orders", prw_core::PrNumber::new(192));
+    let pr = PrKey::new("orders".parse().unwrap(), prw_core::PrNumber::new(192));
     let cases = [
         ("", "abe13d0", false, false),
         ("abe13d0", "abe13d0", false, false),

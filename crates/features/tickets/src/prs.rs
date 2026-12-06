@@ -120,11 +120,23 @@ impl Pr {
     }
 
     pub fn key(&self) -> String {
-        PrKey::new(&self.repo, self.number).to_string()
+        self.repo
+            .parse()
+            .map_or_else(
+                |_| PrKey::empty(self.number),
+                |repo| PrKey::new(repo, self.number),
+            )
+            .to_string()
     }
 
     pub fn changes_code(&self, state_dir: &StateDir, reads: Option<&dyn PrReads>) -> bool {
-        let (Some(watched), Some(reads)) = (Settings::of(state_dir).repo(&self.repo), reads) else {
+        let (Some(watched), Some(reads)) = (
+            self.repo
+                .parse()
+                .ok()
+                .and_then(|name| Settings::of(state_dir).repo(&name)),
+            reads,
+        ) else {
             return false;
         };
         reads.files(&watched, self.number).is_ok_and(|files| {

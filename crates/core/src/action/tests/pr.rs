@@ -8,7 +8,7 @@ fn parsed<'a>(words: &'a [&'a str], flags: &[&str]) -> Action<'a> {
 }
 
 fn orders(number: u64) -> PrKey {
-    PrKey::new("orders", crate::PrNumber::new(number))
+    PrKey::new("orders".parse().unwrap(), crate::PrNumber::new(number))
 }
 
 #[test]

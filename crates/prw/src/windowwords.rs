@@ -224,7 +224,13 @@ impl Served {
                 number,
                 press,
                 ..
-            } => press.wire(&prw_core::PrKey::new(repo, number)),
+            } => {
+                let pr = repo.parse().map_or_else(
+                    |_| prw_core::PrKey::empty(number),
+                    |name| prw_core::PrKey::new(name, number),
+                );
+                press.wire(&pr)
+            }
             CardAction::RepoAutoReview { repo, on } => (
                 "/api/action",
                 json!({"action": if on { "repo-auto-review-on" } else { "repo-auto-review-off" }, "repo": repo}),

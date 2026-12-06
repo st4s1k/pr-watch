@@ -111,13 +111,18 @@ impl Act<'_> {
     ) -> Result<(), prw_core::wire::Failure> {
         let settings = Settings::of(state_dir);
         for (key, _) in keep::Keep::on(ctx.conn).notes(PUSH_NOTE_DUE)? {
-            if let Some(repo) = key.parse::<PrKey>().ok().and_then(|pr| {
-                repos
-                    .iter()
-                    .find(|repo| repo.name == pr.repo())
-                    .cloned()
-                    .or_else(|| settings.repo(pr.repo()))
-            }) {
+            if let Some(repo) = key
+                .parse::<PrKey>()
+                .ok()
+                .and_then(|pr| pr.repo_name())
+                .and_then(|name| {
+                    repos
+                        .iter()
+                        .find(|repo| repo.name == name)
+                        .cloned()
+                        .or_else(|| settings.repo(&name))
+                })
+            {
                 PushNote { post }.post_kept(ctx, &repo, &key);
             }
         }
@@ -132,13 +137,18 @@ impl Act<'_> {
     ) -> Result<(), prw_core::wire::Failure> {
         let settings = Settings::of(state_dir);
         for key in keep::Replies::on(ctx.conn).keys_due()? {
-            if let Some(repo) = key.parse::<PrKey>().ok().and_then(|pr| {
-                repos
-                    .iter()
-                    .find(|repo| repo.name == pr.repo())
-                    .cloned()
-                    .or_else(|| settings.repo(pr.repo()))
-            }) {
+            if let Some(repo) = key
+                .parse::<PrKey>()
+                .ok()
+                .and_then(|pr| pr.repo_name())
+                .and_then(|name| {
+                    repos
+                        .iter()
+                        .find(|repo| repo.name == name)
+                        .cloned()
+                        .or_else(|| settings.repo(&name))
+                })
+            {
                 post.due(ctx, &repo, &key);
             }
         }
@@ -153,7 +163,7 @@ impl Act<'_> {
             .collect();
         let settings = Settings::of(state_dir);
         for (name, number, folder) in checkouts.all() {
-            let pr_key = PrKey::new(&name, number);
+            let pr_key = PrKey::new(name.clone(), number);
             let key = pr_key.to_string();
             let ended = PullRequest::read(ctx, &key)
                 .ok()

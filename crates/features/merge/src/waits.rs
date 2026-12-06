@@ -120,9 +120,9 @@ impl Waits {
         Ok(format!("{}\n", Self::clear(ctx, &key, &ticket)?))
     }
 
-    fn asked(request: &Value) -> Option<(String, prw_core::PrNumber)> {
+    fn asked(request: &Value) -> Option<(prw_core::reponame::RepoName, prw_core::PrNumber)> {
         Some((
-            request["repo"].as_str()?.to_string(),
+            request["repo"].as_str()?.parse().ok()?,
             prw_core::PrNumber::new(request["pr"].as_u64()?),
         ))
     }
@@ -145,7 +145,7 @@ impl Waits {
             what: request["what"].as_str().unwrap_or_default(),
             link: request["link"].as_str().unwrap_or_default(),
         };
-        let key = PrKey::new(&repo, number).to_string();
+        let key = PrKey::new(repo, number).to_string();
         match Self::set(
             ctx,
             &key,
@@ -161,7 +161,7 @@ impl Waits {
         let Some((repo, number)) = Self::asked(request) else {
             return Self::wrong("{\"ticket\": <its ticket>, \"repo\": <name>, \"pr\": <number>}");
         };
-        let key = PrKey::new(&repo, number).to_string();
+        let key = PrKey::new(repo, number).to_string();
         let ticket = request["ticket"].as_str().unwrap_or_default();
         match Self::clear(ctx, &key, ticket) {
             Ok(said) => (200, json!({"ok": true, "message": said})),
@@ -173,7 +173,7 @@ impl Waits {
         let Some((repo, number)) = Self::asked(request) else {
             return Self::wrong("{\"repo\": <name>, \"pr\": <number>}");
         };
-        let key = PrKey::new(&repo, number).to_string();
+        let key = PrKey::new(repo, number).to_string();
         match Mark::clear_after(ctx.conn, &key) {
             Ok(true) => (
                 200,

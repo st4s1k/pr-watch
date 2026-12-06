@@ -168,7 +168,10 @@ impl FirstPr<'_> {
         now: i64,
     ) -> Result<(), Error> {
         if let Some((_, number)) = settings::Repo::pull_of(address) {
-            let key = PrKey::new(repo, number).to_string();
+            let key = repo
+                .parse()
+                .map_or_else(|_| PrKey::empty(number), |name| PrKey::new(name, number))
+                .to_string();
             Picture::opened(conn, &key, ticket, now)?;
         }
         Ok(())
@@ -244,8 +247,11 @@ impl FirstPr<'_> {
             Self::file(self.message_file, "the commit message")?,
             Self::file(self.body_file, "the description")?,
         );
-        let watched = Settings::of(state_dir)
-            .repo(&here.repo)
+        let watched = here
+            .repo
+            .parse()
+            .ok()
+            .and_then(|name| Settings::of(state_dir).repo(&name))
             .ok_or_else(|| InstructionsError::NotYourRepo(here.repo.clone()))?;
         if step.as_deref() == Some("pr") {
             if let Some(url) = self.listed(&watched, here.branch_or(ticket))? {

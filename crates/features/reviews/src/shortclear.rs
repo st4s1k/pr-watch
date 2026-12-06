@@ -77,7 +77,12 @@ impl<'a> Clear<'a> {
         let settings = Settings::of(state_dir);
         for key in keep::Keep::on(ctx.conn).picture_keys(PR)? {
             let picture = ctx.picture(&key)?;
-            let Some(repo) = PrKey::repo_of(&key).and_then(|name| settings.repo(name)) else {
+            let Some(repo) = key
+                .parse::<PrKey>()
+                .ok()
+                .and_then(|pr| pr.repo_name())
+                .and_then(|name| settings.repo(&name))
+            else {
                 continue;
             };
             Self::report_hide_refused(state_dir, &repo, &picture);

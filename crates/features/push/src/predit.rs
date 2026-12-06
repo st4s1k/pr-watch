@@ -207,8 +207,10 @@ impl Ask<'_, '_> {
         if matches!(asker, Asker::Ours(_)) && !reviewers.is_empty() {
             return Err(refused("a work session never changes reviewers"));
         }
-        let repo = Settings::of(self.state_dir)
-            .repo_with_login(self.pr.repo(), self.account)
+        let repo = self
+            .pr
+            .repo_name()
+            .and_then(|name| Settings::of(self.state_dir).repo_with_login(&name, self.account))
             .ok_or_else(|| refused(format!("{key} is not a watched repo")))?;
         if let Some(base) = edit.base.as_deref() {
             if let Some(why) = asker.no_base() {

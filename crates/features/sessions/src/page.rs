@@ -601,11 +601,13 @@ impl Page {
             group.sort_by_key(|(began, _)| *began);
         }
         let put = |card: &mut Value| {
-            let key = PrKey::new(
-                card["repo"].as_str().unwrap_or_default(),
-                prw_core::PrNumber::new(card["number"].as_u64().unwrap_or(0)),
-            )
-            .to_string();
+            let number = prw_core::PrNumber::new(card["number"].as_u64().unwrap_or(0));
+            let key = card["repo"]
+                .as_str()
+                .unwrap_or_default()
+                .parse()
+                .map_or_else(|_| PrKey::empty(number), |repo| PrKey::new(repo, number))
+                .to_string();
             let held: Vec<Value> = lines
                 .get(&key)
                 .map(|list| list.iter().map(|(_, one)| one.clone()).collect())

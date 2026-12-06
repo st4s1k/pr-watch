@@ -60,8 +60,9 @@ impl Rebase<'_> {
     ) -> Result<(Repo, PrKey), Failure> {
         let pr: PrKey = key.parse()?;
         let name = pr.repo();
-        let repo = Settings::of(state_dir)
-            .repo_with_login(name, account)
+        let repo = pr
+            .repo_name()
+            .and_then(|name| Settings::of(state_dir).repo_with_login(&name, account))
             .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
         Ok((repo, pr))
     }
@@ -159,7 +160,7 @@ impl Rebase<'_> {
                 "gh does not post as you: nothing is pushed".into(),
             ));
         }
-        let command = Settings::of(state_dir).rebase_check(repo.name.as_str());
+        let command = Settings::of(state_dir).rebase_check(&repo.name);
         if let Some(skip) = Skip::check(programs, &command, folder) {
             return self.skipped(ctx, &skip);
         }

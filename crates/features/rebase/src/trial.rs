@@ -53,7 +53,7 @@ impl Trial<'_> {
         let Ok(pr) = picture.key.parse::<PrKey>() else {
             return;
         };
-        let Some(repo) = settings.repo(pr.repo()) else {
+        let Some(repo) = pr.repo_name().and_then(|name| settings.repo(&name)) else {
             return;
         };
         match self.look(&repo, picture) {

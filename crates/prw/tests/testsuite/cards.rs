@@ -1121,6 +1121,15 @@ mod cards_recency {
         assert_eq!(lines.code, 0, "{}", lines.err);
         assert!(lines.out.to_lowercase().contains("merge"), "{}", lines.out);
     }
+
+    #[test]
+    fn the_switches_of_a_repo_that_is_no_repo_name_it() {
+        let s = Sandbox::new(PRW);
+        s.config(CONFIG);
+        let shown = s.prw(&["switches", "a b", "167"]);
+        assert_eq!(shown.code, 1, "{}", shown.err);
+        assert!(shown.err.contains("a b"), "{}", shown.err);
+    }
 }
 
 mod cards_rounds {

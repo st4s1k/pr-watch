@@ -1,3 +1,6 @@
+use crate::reponame::RepoName;
+use crate::reporef::RepoRef;
+use crate::reposlug::RepoSlug;
 use crate::wire::{refused, Failure};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -51,7 +54,7 @@ impl std::error::Error for NotANumber {}
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct PrKey {
-    repo: String,
+    repo: Option<RepoRef>,
     number: PrNumber,
 }
 
@@ -59,29 +62,56 @@ pub struct PrKey {
 pub struct NotAKey(String);
 
 impl PrKey {
-    pub fn new(repo: impl Into<String>, number: PrNumber) -> PrKey {
+    pub fn new(repo: RepoName, number: PrNumber) -> PrKey {
         PrKey {
-            repo: repo.into(),
+            repo: Some(RepoRef::Name(repo)),
             number,
         }
     }
 
+    pub fn from_slug(repo: RepoSlug, number: PrNumber) -> PrKey {
+        PrKey {
+            repo: Some(RepoRef::Slug(repo)),
+            number,
+        }
+    }
+
+    pub fn of(repo: RepoRef, number: PrNumber) -> PrKey {
+        PrKey {
+            repo: Some(repo),
+            number,
+        }
+    }
+
+    pub fn empty(number: PrNumber) -> PrKey {
+        PrKey { repo: None, number }
+    }
+
     pub fn said(repo: &str, number: &str) -> Result<PrKey, Failure> {
-        number
+        let number = number
             .parse()
-            .map(|number| PrKey::new(repo, number))
-            .map_err(|_| refused(format!("{number} is not a PR number")))
+            .map_err(|_| refused(format!("{number} is not a PR number")))?;
+        let repo = repo.parse::<RepoRef>()?;
+        Ok(PrKey::of(repo, number))
     }
 
     pub fn pressed(request: &Value) -> PrKey {
-        PrKey::new(
-            request["repo"].as_str().unwrap_or_default(),
-            PrNumber::new(request["pr"].as_u64().unwrap_or_default()),
-        )
+        PrKey {
+            repo: request["repo"].as_str().and_then(|repo| repo.parse().ok()),
+            number: PrNumber::new(request["pr"].as_u64().unwrap_or_default()),
+        }
     }
 
     pub fn repo(&self) -> &str {
-        &self.repo
+        self.repo.as_ref().map_or("", RepoRef::as_str)
+    }
+
+    pub fn repo_ref(&self) -> Option<&RepoRef> {
+        self.repo.as_ref()
+    }
+
+    pub fn repo_name(&self) -> Option<RepoName> {
+        self.repo.as_ref().map(RepoRef::short_name)
     }
 
     pub fn number(&self) -> PrNumber {
@@ -89,7 +119,7 @@ impl PrKey {
     }
 
     pub fn shown(&self) -> String {
-        format!("{} #{}", self.repo, self.number)
+        format!("{} #{}", self.repo(), self.number)
     }
 
     pub fn shown_of(key: &str) -> String {
@@ -103,9 +133,9 @@ impl PrKey {
             .unwrap_or((key, PrNumber::default()))
     }
 
-    pub fn number_in(key: &str, repo: &str) -> Option<PrNumber> {
+    pub fn number_in(key: &str, repo: &RepoName) -> Option<PrNumber> {
         let pr: PrKey = key.parse().ok()?;
-        (pr.repo == repo).then_some(pr.number)
+        (pr.repo() == repo.as_str()).then_some(pr.number)
     }
 
     pub fn same_repo(one: &str, other: &str) -> bool {
@@ -119,7 +149,7 @@ impl PrKey {
 
 impl fmt::Display for PrKey {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(out, "{}#{}", self.repo, self.number)
+        write!(out, "{}#{}", self.repo(), self.number)
     }
 }
 
@@ -129,7 +159,10 @@ impl FromStr for PrKey {
     fn from_str(key: &str) -> Result<PrKey, NotAKey> {
         key.split_once('#')
             .and_then(|(repo, number)| {
-                Some(PrKey::new(repo, PrNumber::new(number.parse::<u64>().ok()?)))
+                Some(PrKey::of(
+                    repo.parse().ok()?,
+                    PrNumber::new(number.parse::<u64>().ok()?),
+                ))
             })
             .ok_or_else(|| NotAKey(key.to_string()))
     }

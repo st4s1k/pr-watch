@@ -88,8 +88,9 @@ impl<'a> Checkout<'a> {
 
     fn watched(&self, ctx: &Ctx, pr: &PrKey) -> Result<(Repo, Picture), Failure> {
         let (key, repo) = (pr.to_string(), pr.repo());
-        let watched = Settings::of(self.state_dir)
-            .repo(repo)
+        let watched = pr
+            .repo_name()
+            .and_then(|name| Settings::of(self.state_dir).repo(&name))
             .ok_or_else(|| refused(format!("{repo} is not a watched repo")))?;
         let picture = ctx.picture(&key)?;
         if picture.branch.is_empty() {

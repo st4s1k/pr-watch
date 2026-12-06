@@ -58,7 +58,7 @@ fn parse_unit_handles_plain_and_repo_units() {
     );
     assert_eq!(
         TicketKey::parse_unit("ABC-1@orders").unwrap(),
-        ("ABC-1".parse().unwrap(), Some("orders"))
+        ("ABC-1".parse().unwrap(), Some("orders".parse().unwrap()))
     );
     assert!(TicketKey::parse_unit("ABC-1@").is_err());
     assert!(TicketKey::parse_unit("ABC-1@a@b").is_err());

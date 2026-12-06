@@ -71,9 +71,11 @@ pub struct Job<'a> {
 
 impl Job<'_> {
     pub fn pr_key(&self) -> String {
-        self.pr
+        self.repo
             .parse()
-            .map_or(String::new(), |pr| PrKey::new(self.repo, pr).to_string())
+            .ok()
+            .zip(self.pr.parse().ok())
+            .map_or(String::new(), |(repo, pr)| PrKey::new(repo, pr).to_string())
     }
 
     fn stage(&self) -> &'static str {

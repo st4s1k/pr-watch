@@ -75,8 +75,9 @@ impl Origin {
     }
 
     fn your_folder(state_dir: &StateDir, repo: &str) -> Option<PathBuf> {
+        let name = repo.parse().ok()?;
         Settings::of(state_dir)
-            .repo(repo)
+            .repo(&name)
             .and_then(|repo| repo.your_folder())
     }
 

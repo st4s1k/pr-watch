@@ -75,8 +75,9 @@ impl ChatUndo {
         let Some(Action::PrEdit(Ok(pr))) = Action::parse(&words, &args) else {
             return Err(Undo::Gone);
         };
-        let repo = Settings::of(&shared.state_dir)
-            .repo(pr.repo())
+        let repo = pr
+            .repo_name()
+            .and_then(|name| Settings::of(&shared.state_dir).repo(&name))
             .ok_or(Undo::Gone)?;
         let reads = shared
             .parts
@@ -111,8 +112,9 @@ impl ChatUndo {
         };
         let pr: PrKey = key.parse().map_err(|_| Undo::Gone)?;
         let mark = mark.parse().map_err(|_| Undo::Gone)?;
-        let repo = Settings::of(&shared.state_dir)
-            .repo(pr.repo())
+        let repo = pr
+            .repo_name()
+            .and_then(|name| Settings::of(&shared.state_dir).repo(&name))
             .ok_or(Undo::Gone)?;
         let reads = shared
             .parts

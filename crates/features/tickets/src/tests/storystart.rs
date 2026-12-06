@@ -342,7 +342,7 @@ mod start_tests {
         });
         let (path, dir, mut conn, reg) = setup("chain", &rows);
         let clone = dir.checkouts().join(".repos").join("orders");
-        let worktree = dir.ticket_worktree("orders", &"PRJ-12".parse().unwrap());
+        let worktree = dir.ticket_worktree(&"orders".parse().unwrap(), &"PRJ-12".parse().unwrap());
 
         let mut git = MockGit::new();
         git.expect_fetch()
@@ -457,7 +457,7 @@ mod start_tests {
         });
         let (path, dir, mut conn, reg) = setup("lone", &rows);
         let clone = dir.checkouts().join(".repos").join("orders");
-        let worktree = dir.ticket_worktree("orders", &"PRJ-21".parse().unwrap());
+        let worktree = dir.ticket_worktree(&"orders".parse().unwrap(), &"PRJ-21".parse().unwrap());
 
         let mut git = MockGit::new();
         git.expect_fetch()

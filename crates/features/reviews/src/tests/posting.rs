@@ -26,7 +26,7 @@ fn send(wrote: Wrote, reads: &MockPrReads) -> Result<String, String> {
     }
     .send(
         &repo,
-        &PrKey::new("orders", prw_core::PrNumber::new(7)),
+        &PrKey::new("orders".parse().unwrap(), prw_core::PrNumber::new(7)),
         HEAD,
         "a finding",
         &[],

@@ -220,7 +220,11 @@ impl Fixed {
                 press,
                 ..
             } => {
-                let (path, body) = press.wire(&prw_core::PrKey::new(repo, *number));
+                let pr = repo.parse().map_or_else(
+                    |_| prw_core::PrKey::empty(*number),
+                    |name| prw_core::PrKey::new(name, *number),
+                );
+                let (path, body) = press.wire(&pr);
                 match body["action"].as_str() {
                     Some(word) => format!("POST {path} {word}"),
                     None => format!("POST {path}"),

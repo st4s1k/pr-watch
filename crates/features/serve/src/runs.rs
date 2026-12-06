@@ -24,15 +24,15 @@ impl RunPicker {
 
     fn did(State(app): State<App>, Query(ask): Query<HashMap<String, String>>) -> Response {
         let get = |name: &str| ask.get(name).map_or("", String::as_str);
-        let Some(number) = get("pr")
-            .parse::<u64>()
+        let Some((repo, number)) = get("repo")
+            .parse()
             .ok()
-            .filter(|_| Self::is_name(get("repo")))
-            .map(prw_core::PrNumber::new)
+            .filter(|repo: &prw_core::reponame::RepoName| Self::is_name(repo.as_str()))
+            .zip(get("pr").parse::<u64>().ok().map(prw_core::PrNumber::new))
         else {
             return Self::failed(StatusCode::BAD_REQUEST, "no such repo or PR");
         };
-        let key = PrKey::new(get("repo"), number).to_string();
+        let key = PrKey::new(repo, number).to_string();
         let at = get("at");
         if !at.is_empty() && (at.len() != 20 || clock::parse(at).is_none()) {
             return Self::failed(StatusCode::BAD_REQUEST, "no such time");
@@ -106,15 +106,15 @@ impl RunPicker {
 
     fn answer(State(app): State<App>, Query(ask): Query<HashMap<String, String>>) -> Response {
         let get = |name: &str| ask.get(name).map_or("", String::as_str);
-        let Some(number) = get("pr")
-            .parse::<u64>()
+        let Some((repo, number)) = get("repo")
+            .parse()
             .ok()
-            .filter(|_| Self::is_name(get("repo")))
-            .map(prw_core::PrNumber::new)
+            .filter(|repo: &prw_core::reponame::RepoName| Self::is_name(repo.as_str()))
+            .zip(get("pr").parse::<u64>().ok().map(prw_core::PrNumber::new))
         else {
             return Self::failed(StatusCode::BAD_REQUEST, "no such repo or PR");
         };
-        let key = PrKey::new(get("repo"), number).to_string();
+        let key = PrKey::new(repo, number).to_string();
         let at = get("at");
         if !at.is_empty() && (at.len() != 20 || clock::parse(at).is_none()) {
             return Self::failed(StatusCode::BAD_REQUEST, "no such time");

@@ -232,7 +232,7 @@ impl<'a> OldGuard<'a> {
                 .iter()
                 .filter(|one| !one.mine && !one.merged && !one.closed)
                 .filter(|one| one.reviews.iter().any(|review| review.mine))
-                .filter_map(|one| PrKey::number_in(&one.key, repo.name.as_str()))
+                .filter_map(|one| PrKey::number_in(&one.key, &repo.name))
                 .collect();
             numbers.sort_unstable();
             let mut clean = true;

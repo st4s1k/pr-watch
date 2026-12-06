@@ -108,8 +108,9 @@ impl<'a> Push<'a> {
         let Some(staged) = keep::Keep::on(ctx.conn).staged(key)? else {
             return Ok(None);
         };
-        let repo = Settings::of(state_dir)
-            .repo_with_login(name, self.post.account)
+        let repo = pr_key
+            .repo_name()
+            .and_then(|repo| Settings::of(state_dir).repo_with_login(&repo, self.post.account))
             .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
         let branch = ctx.picture(key)?.branch;
         let why = Local::problem(
@@ -135,8 +136,9 @@ impl<'a> Push<'a> {
     ) -> Result<(Outcome, Answer), Failure> {
         let pr_key: PrKey = key.parse()?;
         let name = pr_key.repo();
-        let repo = Settings::of(state_dir)
-            .repo_with_login(name, self.post.account)
+        let repo = pr_key
+            .repo_name()
+            .and_then(|repo| Settings::of(state_dir).repo_with_login(&repo, self.post.account))
             .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
         let outcome = match keep::Keep::on(ctx.conn).staged(key)? {
             Some(staged) => {

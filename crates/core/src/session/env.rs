@@ -2,6 +2,7 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde_json::{json, Map, Value};
 
@@ -163,6 +164,7 @@ fn endpoint(yours: &Value) -> Option<String> {
 }
 
 pub fn trust(folder: &Path) -> Result<(), EnvError> {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
     let home = Computer::user_dir().ok_or(EnvError::NoUserHome)?;
     let file = home.join(".claude.json");
     let mut kept: Value = fs::read_to_string(&file)
@@ -181,8 +183,15 @@ pub fn trust(folder: &Path) -> Result<(), EnvError> {
         project["hasTrustDialogAccepted"] = json!(true);
         project["hasCompletedProjectOnboarding"] = json!(true);
     }
-    let temp = file.with_extension("json.prw");
+    let temp = file.with_extension(format!(
+        "json.prw.{}.{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
     fs::write(&temp, kept.to_string())
         .and_then(|()| fs::rename(&temp, &file))
-        .map_err(|why| EnvError::CannotWrite { path: file, why })
+        .map_err(|why| {
+            let _ = fs::remove_file(&temp);
+            EnvError::CannotWrite { path: file, why }
+        })
 }

@@ -87,7 +87,7 @@ impl Mocks {
         let seen = Arc::clone(&rebased);
         self.git.expect_head().returning(move |_| {
             let moved = seen.load(Ordering::SeqCst);
-            Ok(if moved { "newhead" } else { "old" }.into())
+            Ok(if moved { "bbbb222" } else { "0000111" }.parse().unwrap())
         });
         self.git
             .expect_rebase_onto()
@@ -98,22 +98,22 @@ impl Mocks {
                 Ok(())
             });
         self.signed_in("me");
-        self.checked_out("old");
+        self.checked_out("0000111");
         self.reads
             .expect_commits()
             .returning(|_, _| Ok(vec![("me".into(), "me@example.test".into())]));
         self.git
             .expect_is_ancestor()
-            .returning(|_, old, new| old == "aaaa166" && new == "old");
+            .returning(|_, old, new| old == "aaaa166" && new == "0000111");
         self.git
             .expect_merge_base()
-            .returning(|_, _, _| Ok("aaaa166".into()));
+            .returning(|_, _, _| Ok("aaaa166".parse().unwrap()));
         self.git
             .expect_range_diff()
             .returning(|_, _, _, _, _| Err(Failed::Said("no pairs".into())));
         self.git
             .expect_push_leased()
-            .withf(|_, branch, read| branch == BRANCH && read == "old")
+            .withf(|_, branch, read| branch == BRANCH && read.as_str() == "0000111")
             .times(1)
             .returning(|_, _, _| Ok(()));
         self.writes
@@ -145,9 +145,9 @@ impl Mocks {
         self.git
             .expect_resolve()
             .returning(move |_, name| match name {
-                UPSTREAM => Some("mainsha".into()),
-                "HEAD" => Some("newhead".into()),
-                _ => Some(head.into()),
+                UPSTREAM => "aaaa111".parse().ok(),
+                "HEAD" => "bbbb222".parse().ok(),
+                _ => head.parse().ok(),
             });
     }
 }
@@ -187,7 +187,7 @@ impl World {
 
     pub fn behind(name: &str) -> World {
         let mut world = World::new(name);
-        world.pr(KEY, Pr::BehindMain, picture("old"));
+        world.pr(KEY, Pr::BehindMain, picture("0000111"));
         world
     }
 
@@ -272,7 +272,7 @@ impl World {
     }
 
     pub fn started(&mut self) {
-        self.keep_note("rebase-start", KEY, &format!("old mainsha {UPSTREAM}"));
+        self.keep_note("rebase-start", KEY, &format!("0000111 aaaa111 {UPSTREAM}"));
     }
 
     pub fn keep_note(&mut self, name: &str, key: &str, value: &str) {

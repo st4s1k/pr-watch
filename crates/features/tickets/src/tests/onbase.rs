@@ -60,8 +60,9 @@ fn put_moves_a_clean_folder_and_keeps_intent_to_add_when_carrying() {
     git.expect_fetch_prune().times(1).returning(|_| Ok(()));
     git.expect_resolve()
         .with(eq(folder.clone()), eq("origin/main"))
-        .returning(|_, _| Some("abcdef123456".into()));
-    git.expect_head().returning(|_| Ok("111111111111".into()));
+        .returning(|_, _| "abcdef123456".parse().ok());
+    git.expect_head()
+        .returning(|_| Ok("111111111111".parse().unwrap()));
     git.expect_is_ancestor().returning(|_, _, _| false);
     git.expect_rebasing().returning(|_| false);
     git.expect_files()
@@ -76,7 +77,7 @@ fn put_moves_a_clean_folder_and_keeps_intent_to_add_when_carrying() {
     git.expect_stash_pop_index().times(1).returning(|_| Ok(()));
     git.expect_short_sha()
         .with(eq(folder.clone()), eq("abcdef123456"))
-        .returning(|_, _| Ok("abcdef1".into()));
+        .returning(|_, _| Ok("abcdef1".parse().unwrap()));
     git.expect_count().returning(|_, _, _| Ok(1));
     git.expect_add_intent()
         .times(1)
@@ -119,8 +120,9 @@ fn put_aborts_conflicting_rebase_strips_recorded_preimage_and_warns_once_per_sha
         git.expect_intent_to_add().returning(|_| Ok(Vec::new()));
         git.expect_fetch_prune().returning(|_| Ok(()));
         git.expect_resolve()
-            .returning(|_, _| Some("beef1234".into()));
-        git.expect_head().returning(|_| Ok("aaaa1111".into()));
+            .returning(|_, _| "beef1234".parse().ok());
+        git.expect_head()
+            .returning(|_| Ok("aaaa1111".parse().unwrap()));
         git.expect_is_ancestor().returning(|_, _, _| false);
         git.expect_rebasing().returning(|_| false);
         git.expect_files().returning(|_, _| Ok(Vec::new()));
@@ -131,7 +133,7 @@ fn put_aborts_conflicting_rebase_strips_recorded_preimage_and_warns_once_per_sha
             ))
         });
         git.expect_short_sha()
-            .returning(|_, _| Ok("aaaa111".into()));
+            .returning(|_, _| Ok("aaaa111".parse().unwrap()));
         git.expect_rebase_abort().times(1).returning(|_| Ok(()));
         git
     };
@@ -177,8 +179,10 @@ fn put_reports_open_rebase_dirty_without_carry_missing_base_and_pop_clash() {
     rebasing.expect_fetch_prune().returning(|_| Ok(()));
     rebasing
         .expect_resolve()
-        .returning(|_, _| Some("sha1".into()));
-    rebasing.expect_head().returning(|_| Ok("sha0".into()));
+        .returning(|_, _| "aaaa111".parse().ok());
+    rebasing
+        .expect_head()
+        .returning(|_| Ok("0000111".parse().unwrap()));
     rebasing.expect_is_ancestor().returning(|_, _, _| false);
     rebasing.expect_rebasing().returning(|_| true);
     let line = OnBase::put(&work, &mut conn, Some(&rebasing), "PRJ-2", "main", false)
@@ -188,8 +192,12 @@ fn put_reports_open_rebase_dirty_without_carry_missing_base_and_pop_clash() {
 
     let mut dirty = MockGit::new();
     dirty.expect_fetch_prune().returning(|_| Ok(()));
-    dirty.expect_resolve().returning(|_, _| Some("sha2".into()));
-    dirty.expect_head().returning(|_| Ok("sha0".into()));
+    dirty
+        .expect_resolve()
+        .returning(|_, _| "aaaa222".parse().ok());
+    dirty
+        .expect_head()
+        .returning(|_| Ok("0000111".parse().unwrap()));
     dirty.expect_is_ancestor().returning(|_, _, _| false);
     dirty.expect_rebasing().returning(|_| false);
     dirty
@@ -212,8 +220,12 @@ fn put_reports_open_rebase_dirty_without_carry_missing_base_and_pop_clash() {
         .times(1)
         .returning(|_, _| Ok(()));
     clash.expect_fetch_prune().returning(|_| Ok(()));
-    clash.expect_resolve().returning(|_, _| Some("sha3".into()));
-    clash.expect_head().returning(|_| Ok("orig999".into()));
+    clash
+        .expect_resolve()
+        .returning(|_, _| "aaaa333".parse().ok());
+    clash
+        .expect_head()
+        .returning(|_| Ok("0000999".parse().unwrap()));
     clash.expect_is_ancestor().returning(|_, _, _| false);
     clash.expect_rebasing().returning(|_| false);
     clash
@@ -340,15 +352,16 @@ fn follow_skips_mid_turn_and_tells_build_session_on_stop() {
     git.expect_intent_to_add().returning(|_| Ok(Vec::new()));
     git.expect_fetch_prune().returning(|_| Ok(()));
     git.expect_resolve()
-        .returning(|_, _| Some("1234567890".into()));
-    git.expect_head().returning(|_| Ok("0000000000".into()));
+        .returning(|_, _| "1234567890".parse().ok());
+    git.expect_head()
+        .returning(|_| Ok("0000000000".parse().unwrap()));
     git.expect_is_ancestor().returning(|_, _, _| false);
     git.expect_rebasing().returning(|_| false);
     git.expect_files().returning(|_, _| Ok(Vec::new()));
     git.expect_cherry_ahead().returning(|_, _| Ok(false));
     git.expect_detach().times(1).returning(|_, _| Ok(()));
     git.expect_short_sha()
-        .returning(|_, _| Ok("1234567".into()));
+        .returning(|_, _| Ok("1234567".parse().unwrap()));
     git.expect_count().returning(|_, _, _| Ok(0));
     let mut sessions = MockSessions::new();
     sessions

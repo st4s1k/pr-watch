@@ -26,8 +26,10 @@ fn moved_and_dirty() -> MockGit {
     git.expect_rebasing().returning(|_| false);
     git.expect_fetch().returning(|_, _| Ok(()));
     git.expect_has_commit().returning(|_, _| true);
-    git.expect_head().returning(|_| Ok("old".into()));
-    git.expect_resolve().returning(|_, _| Some("new".into()));
+    git.expect_head()
+        .returning(|_| Ok("0000111".parse().unwrap()));
+    git.expect_resolve()
+        .returning(|_, _| "bbbb222".parse().ok());
     git.expect_files()
         .returning(|_, _| Ok(vec!["b.txt".into()]));
     git

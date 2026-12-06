@@ -37,7 +37,7 @@ impl World {
         self.git
             .expect_resolve()
             .with(always(), eq("refs/remotes/pr/301"))
-            .returning(move |_, _| Some(head.into()));
+            .returning(move |_, _| head.parse().ok());
     }
 
     fn ancestors(&mut self, pairs: &'static [(&'static str, &'static str)]) {
@@ -47,9 +47,15 @@ impl World {
     }
 
     fn bases(&mut self) {
-        self.git
-            .expect_merge_base()
-            .returning(|_, head, _| Ok(format!("base-of-{head}")));
+        self.git.expect_merge_base().returning(|_, head, _| {
+            Ok(if head == "0000111" {
+                "bbbb000"
+            } else {
+                "bbbb111"
+            }
+            .parse()
+            .unwrap())
+        });
     }
 
     fn line(&self) -> Option<String> {
@@ -58,7 +64,7 @@ impl World {
             &orders(),
             prw_core::PrNumber::new(301),
             &facts(),
-            "old",
+            "0000111",
         )
     }
 }
@@ -93,7 +99,7 @@ fn facts() -> Facts {
 fn a_head_that_only_added_commits_has_no_rebase_line() {
     let mut w = World::new();
     w.pr_ref_at("aaaa111");
-    w.ancestors(&[("old", "aaaa111")]);
+    w.ancestors(&[("0000111", "aaaa111")]);
     assert_eq!(w.line(), None);
 }
 
@@ -107,9 +113,9 @@ fn a_rebase_with_no_patch_change_prints_every_pair() {
         .expect_range_diff()
         .with(
             always(),
-            eq("base-of-old"),
-            eq("old"),
-            eq("base-of-aaaa111"),
+            eq("bbbb000"),
+            eq("0000111"),
+            eq("bbbb111"),
             eq("aaaa111"),
         )
         .returning(|_, _, _, _, _| Ok("1:  aaa = 1:  bbb one\n2:  ccc = 2:  ddd two\n".into()));
@@ -137,12 +143,12 @@ fn a_rebase_that_changes_a_patch_prints_only_the_changed_pair() {
 #[test]
 fn a_head_that_moved_past_the_locked_one_says_end_the_pass() {
     let mut w = World::new();
-    w.pr_ref_at("newer");
+    w.pr_ref_at("bbbb222");
     w.ancestors(&[]);
     let line = w.line().unwrap();
     assert_eq!(
         line,
-        "the head moved to newer: stop reading and end this pass now with `prw review end-pass orders 301 \
+        "the head moved to bbbb222: stop reading and end this pass now with `prw review end-pass orders 301 \
          --head aaaa111 --no-mark`; the next pass reads the new head\n"
     );
 }
@@ -165,14 +171,16 @@ fn a_commit_the_clone_lacks_is_fetched_once_by_its_sha() {
             eq(vec!["+refs/pull/301/head:refs/remotes/pr/301".to_string()]),
         )
         .returning(|_, _| Ok(()));
-    w.git.expect_has_commit().returning(|_, sha| sha != "old");
+    w.git
+        .expect_has_commit()
+        .returning(|_, sha| sha.as_str() != "0000111");
     w.git
         .expect_fetch()
-        .with(always(), eq(vec!["old".to_string()]))
+        .with(always(), eq(vec!["0000111".to_string()]))
         .times(1)
         .returning(|_, _| Ok(()));
     w.pr_ref_at("aaaa111");
-    w.ancestors(&[("old", "aaaa111")]);
+    w.ancestors(&[("0000111", "aaaa111")]);
     assert_eq!(w.line(), None);
 }
 

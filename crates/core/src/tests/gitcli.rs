@@ -74,5 +74,5 @@ fn tracked_files_ignores_inherited_git_env() {
     let _ = std::fs::remove_dir_all(&dir);
 
     assert_eq!(tracked.unwrap(), Vec::<String>::new());
-    assert_eq!(head.unwrap().len(), 40);
+    assert_eq!(head.unwrap().as_str().len(), 40);
 }

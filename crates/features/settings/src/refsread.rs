@@ -184,7 +184,7 @@ impl<'a> RefRead<'a> {
                 }
                 let git = self.git()?;
                 let dir = Path::new(&path);
-                if !git.has_commit(dir, since) {
+                if !since.parse().is_ok_and(|sha| git.has_commit(dir, &sha)) {
                     eprintln!(
                         "note: {} is not in the folder (main was rewritten): the files whole at {}",
                         &since[..7.min(since.len())],

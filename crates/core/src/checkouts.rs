@@ -113,7 +113,7 @@ impl<'a> Checkouts<'a> {
     }
 
     fn target_of(&self, clone: &Path, branch: &str, head: Option<&CommitSha>) -> String {
-        if let Some(head) = head.filter(|head| self.git.has_commit(clone, head.as_str())) {
+        if let Some(head) = head.filter(|head| self.git.has_commit(clone, head)) {
             head.to_string()
         } else {
             format!("refs/remotes/origin/{branch}")
@@ -154,7 +154,7 @@ impl<'a> Checkouts<'a> {
     pub fn leftovers(&self, pr: &PrKey, head: Option<&CommitSha>) -> Vec<String> {
         let place = self.state.pr_worktree(pr);
         if !place.join(".git").exists()
-            || head.is_some_and(|head| self.git.head(&place).is_ok_and(|at| at == head.as_str()))
+            || head.is_some_and(|head| self.git.head(&place).is_ok_and(|at| at == *head))
         {
             return Vec::new();
         }
@@ -194,7 +194,7 @@ impl<'a> Checkouts<'a> {
         if moved.is_err() {
             let _ = self.git.reset_hard(&place);
             let _ = self.git.remove_untracked(&place);
-            self.git.detach(&place, &old).map_err(broken)?;
+            self.git.detach(&place, old.as_str()).map_err(broken)?;
             self.git.stash_pop_index(&place).map_err(broken)?;
             return Err(CheckoutsError::Clash(repo.name.to_string()));
         }

@@ -2,6 +2,7 @@ use std::path::Path;
 
 use prw_core::git::{said, Git};
 use prw_core::reach::reach;
+use prw_core::CommitSha;
 
 use crate::Error;
 
@@ -19,17 +20,22 @@ pub enum Sent {
 }
 
 impl Sent {
-    pub fn send(git: &dyn Git, folder: &Path, branch: &str, read: &str) -> Result<Sent, Error> {
+    pub fn send(
+        git: &dyn Git,
+        folder: &Path,
+        branch: &str,
+        read: &CommitSha,
+    ) -> Result<Sent, Error> {
         match git.push_leased(folder, branch, read) {
             Ok(()) => Ok(Sent::Pushed),
             Err(why) => {
                 let now = git
                     .remote_head(folder, branch)
                     .map_err(|why| Error::Git(said(why)))?;
-                if now.as_deref() != Some(read) {
-                    if let Some(remote) = now.as_deref() {
+                if now.as_ref() != Some(read) {
+                    if let Some(remote) = now.as_ref() {
                         let local = git.head(folder).map_err(|why| Error::Git(said(why)))?;
-                        if remote == local {
+                        if remote == &local {
                             return Ok(Sent::Pushed);
                         }
                     }
@@ -47,7 +53,12 @@ impl Sent {
 }
 
 impl Leased {
-    pub fn push(git: &dyn Git, folder: &Path, branch: &str, read: &str) -> Result<Leased, Error> {
+    pub fn push(
+        git: &dyn Git,
+        folder: &Path,
+        branch: &str,
+        read: &CommitSha,
+    ) -> Result<Leased, Error> {
         match Sent::send(git, folder, branch, read)? {
             Sent::Pushed => Ok(Leased::Pushed),
             Sent::Lost => Ok(Leased::Lost),

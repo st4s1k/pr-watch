@@ -14,8 +14,8 @@ use super::*;
 #[test]
 fn the_check_leaves_a_push_another_runner_holds() {
     let mut world = World::new("held-elsewhere");
-    world.pr(KEY, Pr::Pushing, picture("read"));
-    world.staged(KEY, "read", "read");
+    world.pr(KEY, Pr::Pushing, picture("aaaa111"));
+    world.staged(KEY, "aaaa111", "aaaa111");
     let _held = FileLock::wait(&world.state_dir.push_lock()).unwrap();
     let (git, writes, reads, branches) = (
         MockGit::new(),

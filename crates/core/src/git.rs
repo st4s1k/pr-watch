@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+use crate::commitsha::CommitSha;
 pub use crate::process::Failed;
 use crate::GitError;
 
@@ -8,12 +9,12 @@ pub use files::Files;
 
 #[cfg_attr(any(test, feature = "mocks"), mockall::automock)]
 pub trait Git: Send + Sync {
-    fn head(&self, dir: &Path) -> Result<String, Failed>;
-    fn resolve(&self, dir: &Path, name: &str) -> Option<String>;
+    fn head(&self, dir: &Path) -> Result<CommitSha, Failed>;
+    fn resolve(&self, dir: &Path, name: &str) -> Option<CommitSha>;
     fn tree_of(&self, dir: &Path, commit: &str) -> Result<String, Failed>;
-    fn has_commit(&self, dir: &Path, sha: &str) -> bool;
+    fn has_commit(&self, dir: &Path, sha: &CommitSha) -> bool;
     fn is_ancestor(&self, dir: &Path, old: &str, new: &str) -> bool;
-    fn merge_base(&self, dir: &Path, one: &str, two: &str) -> Result<String, Failed>;
+    fn merge_base(&self, dir: &Path, one: &str, two: &str) -> Result<CommitSha, Failed>;
     fn staged(&self, dir: &Path) -> bool;
     fn unsaved(&self, dir: &Path) -> bool;
     fn clean(&self, dir: &Path) -> bool;
@@ -73,12 +74,12 @@ pub trait Git: Send + Sync {
     fn default_branch(&self, dir: &Path) -> String;
     fn amend(&self, dir: &Path, message: Option<String>) -> Result<(), Failed>;
     fn message(&self, dir: &Path, rev: &str) -> Result<String, Failed>;
-    fn push_leased(&self, dir: &Path, branch: &str, read: &str) -> Result<(), Failed>;
-    fn remote_head(&self, dir: &Path, branch: &str) -> Result<Option<String>, Failed>;
+    fn push_leased(&self, dir: &Path, branch: &str, read: &CommitSha) -> Result<(), Failed>;
+    fn remote_head(&self, dir: &Path, branch: &str) -> Result<Option<CommitSha>, Failed>;
     fn fetch(&self, dir: &Path, refs: &[String]) -> Result<(), Failed>;
     fn fetch_branch(&self, dir: &Path, branch: &str) -> Result<(), Failed>;
-    fn reset_keep(&self, dir: &Path, sha: &str) -> bool;
-    fn move_branch(&self, dir: &Path, branch: &str, new: &str, old: &str) -> bool;
+    fn reset_keep(&self, dir: &Path, sha: &CommitSha) -> bool;
+    fn move_branch(&self, dir: &Path, branch: &str, new: &CommitSha, old: &CommitSha) -> bool;
     fn write_tree(&self, dir: &Path) -> Result<String, Failed>;
     fn rebase_abort(&self, dir: &Path) -> Result<(), Failed>;
     fn merge_abort(&self, dir: &Path) -> Result<(), Failed>;
@@ -148,7 +149,7 @@ pub trait Git: Send + Sync {
     fn intent_to_add(&self, dir: &Path) -> Result<Vec<String>, Failed>;
     fn unstage_paths(&self, dir: &Path, paths: &[String]) -> Result<(), Failed>;
     fn add_intent(&self, dir: &Path, paths: &[String]) -> Result<(), Failed>;
-    fn short_sha(&self, dir: &Path, rev: &str) -> Result<String, Failed>;
+    fn short_sha(&self, dir: &Path, rev: &str) -> Result<CommitSha, Failed>;
     fn reset_hard_to(&self, dir: &Path, rev: &str) -> Result<(), Failed>;
     fn cherry_ahead(&self, dir: &Path, upstream: &str) -> Result<bool, Failed>;
 }

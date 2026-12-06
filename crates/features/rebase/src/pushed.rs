@@ -40,11 +40,16 @@ impl Pushed<'_> {
             ..
         } = rebases;
         let key = picture.key.as_str();
-        let sha = |name: &str| git.resolve(folder, name).unwrap_or_default();
+        let sha = |name: &str| {
+            git.resolve(folder, name)
+                .map(|sha| sha.to_string())
+                .unwrap_or_default()
+        };
         let (onto, now) = (sha(self.base.1), sha("HEAD"));
         let old_base = self.since.map_or_else(
             || {
                 git.merge_base(folder, &picture.head, &onto)
+                    .map(|sha| sha.to_string())
                     .unwrap_or_default()
             },
             String::from,

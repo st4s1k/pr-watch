@@ -48,7 +48,7 @@ fn head_says(message: &'static str) -> Mocks {
     mocks
         .git
         .expect_message()
-        .withf(|_, rev| rev == "head")
+        .withf(|_, rev| rev == "aaaa111")
         .returning(move |_, _| Ok(message.into()));
     mocks
 }

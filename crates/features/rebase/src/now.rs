@@ -261,7 +261,7 @@ impl Pressed<'_> {
         Ok(json!({
             "key": key, "repo": name, "number": number,
             "branch": picture.branch, "head": Rebase::short(&picture.head), "base": picture.base,
-            "main": Rebase::short(&main), "behind": behind,
+            "main": Rebase::short(main.as_str()), "behind": behind,
             "approvals": Self::approvals(&picture), "follow": Self::follow(ctx, &picture),
         }))
     }

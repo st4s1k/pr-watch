@@ -80,7 +80,10 @@ fn held_checkout() -> Mocks {
     let mut mocks = Mocks::default();
     mocks.git.expect_fetch().returning(|_, _| Ok(()));
     mocks.git.expect_has_commit().returning(|_, _| true);
-    mocks.git.expect_head().returning(|_| Ok("old".into()));
+    mocks
+        .git
+        .expect_head()
+        .returning(|_| Ok("bbbb222".parse().unwrap()));
     mocks
 }
 
@@ -149,20 +152,21 @@ fn the_keep_button_moves_the_changes_onto_the_head_and_starts_a_fix_session_ther
     mocks
         .git
         .expect_resolve()
-        .returning(|_, _| Some("head".into()));
+        .returning(|_, _| "aaaa111".parse().ok());
     mocks.git.expect_head().returning(move |_| {
         Ok(if seen.load(Ordering::SeqCst) {
-            "head"
+            "aaaa111"
         } else {
-            "old"
+            "bbbb222"
         }
-        .into())
+        .parse()
+        .unwrap())
     });
     mocks.git.expect_stash().times(1).returning(|_| Ok(()));
     mocks
         .git
         .expect_detach()
-        .withf(|_, head| head == "head")
+        .withf(|_, head| head == "aaaa111")
         .times(1)
         .returning(move |_, _| {
             moved.store(true, Ordering::SeqCst);

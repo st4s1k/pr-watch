@@ -94,10 +94,10 @@ impl<'a> RefCommits<'a> {
             return Ok((record, String::new()));
         }
         let dir = Path::new(path);
-        if let Some(sha) = record["sha"]
-            .as_str()
-            .filter(|sha| self.git.is_some_and(|git| git.has_commit(dir, sha)))
-        {
+        if let Some(sha) = record["sha"].as_str().filter(|sha| {
+            self.git
+                .is_some_and(|git| sha.parse().is_ok_and(|sha| git.has_commit(dir, &sha)))
+        }) {
             return Ok((record.clone(), sha.to_string()));
         }
         let branch = RefSync::of(path, self.git)
@@ -135,7 +135,7 @@ impl<'a> RefCommits<'a> {
             return paths.to_vec();
         };
         let dir = Path::new(&folder);
-        if !git.has_commit(dir, since) {
+        if !since.parse().is_ok_and(|sha| git.has_commit(dir, &sha)) {
             return paths.to_vec();
         }
         let Ok(listed) = git.changed(dir, since, &commit) else {

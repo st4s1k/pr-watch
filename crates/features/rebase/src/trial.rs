@@ -92,7 +92,11 @@ impl Trial<'_> {
             return Ok(None);
         }
         let base = format!("refs/remotes/origin/{}", picture.base);
-        if picture.head.is_empty() || !self.git.has_commit(&clone, &picture.head) {
+        if !picture
+            .head
+            .parse()
+            .is_ok_and(|sha| self.git.has_commit(&clone, &sha))
+        {
             return Err(Error::NotFetched);
         }
         let behind = !self.git.is_ancestor(&clone, &base, &picture.head);
@@ -111,9 +115,9 @@ impl Trial<'_> {
         let lacks = self.git.count(clone, head, base).ok()?;
         let forked = self.git.merge_base(clone, base, head).ok()?;
         Some(BaseFacts {
-            tip: short(&tip),
+            tip: short(tip.as_str()),
             behind_by: lacks,
-            forked: short(&forked),
+            forked: short(forked.as_str()),
         })
     }
 }

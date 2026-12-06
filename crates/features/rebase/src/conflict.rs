@@ -213,7 +213,7 @@ impl<'a> ConflictJob<'a> {
         .ended(ctx, "conflict", &job, None)?;
         let head = git
             .head(&folder)
-            .map(|sha| Rebase::short(&sha).to_string())
+            .map(|sha| Rebase::short(sha.as_str()).to_string())
             .unwrap_or_default();
         Ok(match ran {
             Ran::Done(_, "solved") => format!("pushed {head}: your job is done\n"),

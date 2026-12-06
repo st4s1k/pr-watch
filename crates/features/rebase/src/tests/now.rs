@@ -11,7 +11,7 @@ const LEFTOVERS: &str =
 
 fn behind(name: &str, state: Pr, behind_main: bool) -> World {
     let mut world = World::new(name);
-    let mut card = picture("old");
+    let mut card = picture("0000111");
     card.main_diff.behind_main = behind_main;
     world.pr(KEY, state, card);
     world.worktree();
@@ -20,7 +20,7 @@ fn behind(name: &str, state: Pr, behind_main: bool) -> World {
 
 fn conflicted_on_main(name: &str) -> World {
     let mut world = World::new(name);
-    let mut card = picture("old");
+    let mut card = picture("0000111");
     card.main_diff.conflicts = true;
     world.pr(KEY, Pr::ConflictsWithMain, card);
     world.worktree();
@@ -30,7 +30,10 @@ fn conflicted_on_main(name: &str) -> World {
 fn looks(head: &'static str) -> Mocks {
     let mut mocks = Mocks::default();
     mocks.checked_out(head);
-    mocks.git.expect_head().returning(move |_| Ok(head.into()));
+    mocks
+        .git
+        .expect_head()
+        .returning(move |_| Ok(head.parse().unwrap()));
     mocks.git.expect_count().returning(|_, _, _| Ok(1));
     mocks
 }
@@ -51,7 +54,7 @@ fn the_word_with_ask_says_what_a_rebase_would_do() {
     under.main_diff.behind_main = true;
     under.reviews = serde_json::from_value(json!([{"by": "lena", "state": "APPROVED"}])).unwrap();
     world.pr(KEY, Pr::BehindMain, under);
-    let mut above = picture("stack");
+    let mut above = picture("dddd444");
     above.base = BRANCH.into();
     above.branch = "ORD-6-on-top".into();
     world.pr("orders#168", Pr::InReview, above);
@@ -67,12 +70,12 @@ fn the_word_with_ask_says_what_a_rebase_would_do() {
     mocks
         .git
         .expect_head()
-        .returning(|_| Ok("1234567890".into()));
+        .returning(|_| Ok("1234567890".parse().unwrap()));
     mocks
         .git
         .expect_resolve()
         .withf(|_, name| name == UPSTREAM)
-        .returning(|_, _| Some("fedcba9876".into()));
+        .returning(|_, _| "fedcba9876".parse().ok());
     mocks
         .git
         .expect_count()
@@ -147,12 +150,12 @@ fn rebase_now_in_fixing_behind_main_says_the_card_is_fixing_never_not_behind() {
 #[test]
 fn rebase_now_asking_about_a_pr_on_a_merged_branch_writes_no_base() {
     let mut world = World::new("ask-merged-base");
-    let mut above = picture("old");
+    let mut above = picture("0000111");
     above.base = PARENT_BRANCH.into();
     above.main_diff.conflicts = true;
     world.pr(KEY, Pr::ConflictsWithMain, above);
     world.worktree();
-    let mut mocks = looks("old");
+    let mut mocks = looks("0000111");
     mocks.signed_in("me");
     mocks.writes.expect_set_base().never();
     let (ok, got) = press(&mut world, &mocks, &[KEY], true);
@@ -179,7 +182,7 @@ fn rebase_now_on_a_pr_whose_parent_squash_merged_moves_only_its_own_commits() {
 #[test]
 fn a_failed_list_of_merged_prs_is_named_not_called_not_behind_main() {
     let mut world = conflicted_on_main("no-merged-list");
-    let mut mocks = looks("old");
+    let mut mocks = looks("0000111");
     mocks.signed_in("me");
     mocks
         .branches
@@ -203,7 +206,10 @@ fn rebase_now_on_real_leftover_files_refuses_at_its_question_and_its_press_and_m
         .expect_default_branch()
         .returning(|_| "main".into());
     mocks.git.expect_rebasing().returning(|_| false);
-    mocks.git.expect_head().returning(|_| Ok("theirs".into()));
+    mocks
+        .git
+        .expect_head()
+        .returning(|_| Ok("cccc333".parse().unwrap()));
     mocks
         .git
         .expect_files()
@@ -248,10 +254,13 @@ fn a_rebase_stopped_in_the_folder_is_run_again_by_the_press_never_read_as_unsave
         .returning(|_| "main".into());
     mocks.git.expect_fetch().returning(|_, _| Ok(()));
     mocks.git.expect_has_commit().returning(|_, _| true);
-    mocks.git.expect_head().returning(|_| Ok("old".into()));
+    mocks
+        .git
+        .expect_head()
+        .returning(|_| Ok("0000111".parse().unwrap()));
     mocks.git.expect_resolve().returning(|_, name| match name {
-        UPSTREAM => Some("mainsha".into()),
-        _ => Some("old".into()),
+        UPSTREAM => "aaaa111".parse().ok(),
+        _ => "0000111".parse().ok(),
     });
     mocks.signed_in("me");
     mocks
@@ -261,11 +270,11 @@ fn a_rebase_stopped_in_the_folder_is_run_again_by_the_press_never_read_as_unsave
     mocks
         .git
         .expect_is_ancestor()
-        .returning(|_, old, new| old == "aaaa166" && new == "old");
+        .returning(|_, old, new| old == "aaaa166" && new == "0000111");
     mocks
         .git
         .expect_merge_base()
-        .returning(|_, _, _| Ok("aaaa166".into()));
+        .returning(|_, _, _| Ok("aaaa166".parse().unwrap()));
     mocks
         .git
         .expect_rebase_onto()
@@ -308,10 +317,13 @@ fn a_press_refused_in_conflicts_with_main_names_who_holds_the_pr() {
     mocks.git.expect_rebasing().returning(|_| false);
     mocks.git.expect_fetch().returning(|_, _| Ok(()));
     mocks.git.expect_has_commit().returning(|_, _| true);
-    mocks.git.expect_head().returning(|_| Ok("old".into()));
+    mocks
+        .git
+        .expect_head()
+        .returning(|_| Ok("0000111".parse().unwrap()));
     mocks.git.expect_resolve().returning(|_, name| match name {
-        UPSTREAM => Some("mainsha".into()),
-        _ => Some("old".into()),
+        UPSTREAM => "aaaa111".parse().ok(),
+        _ => "0000111".parse().ok(),
     });
     mocks
         .branches

@@ -53,11 +53,14 @@ fn a_your_call_that_only_a_stopped_rebase_caused_is_back_in_fixing_once() {
         });
     mocks.git.expect_fetch().returning(|_, _| Ok(()));
     mocks.git.expect_has_commit().returning(|_, _| true);
-    mocks.git.expect_head().returning(|_| Ok("head".into()));
+    mocks
+        .git
+        .expect_head()
+        .returning(|_| Ok("aaaa111".parse().unwrap()));
     mocks
         .git
         .expect_resolve()
-        .returning(|_, _| Some("head".into()));
+        .returning(|_, _| "aaaa111".parse().ok());
 
     sent_on(&mut world, &mocks);
     sent_on(&mut world, &mocks);
@@ -110,12 +113,15 @@ fn a_your_call_that_only_a_stopped_rebase_caused_is_left_at_the_next_check_with_
         });
     mocks.git.expect_fetch().returning(|_, _| Ok(()));
     mocks.git.expect_has_commit().returning(|_, _| true);
-    mocks.git.expect_head().returning(|_| Ok("head".into()));
+    mocks
+        .git
+        .expect_head()
+        .returning(|_| Ok("aaaa111".parse().unwrap()));
     mocks.git.expect_files().returning(|_, _| Ok(Vec::new()));
     mocks
         .git
         .expect_resolve()
-        .returning(|_, _| Some("head".into()));
+        .returning(|_, _| "aaaa111".parse().ok());
     mocks
         .sessions
         .expect_start()

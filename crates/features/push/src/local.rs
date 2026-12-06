@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 
 use prw_core::git::Git;
 use prw_core::settings::Repo;
+use prw_core::CommitSha;
 
 pub struct Local<'a> {
     git: &'a dyn Git,
@@ -16,7 +17,7 @@ impl<'a> Local<'a> {
         Some(Local { git, folder })
     }
 
-    fn tip(&self, branch: &str) -> Option<String> {
+    fn tip(&self, branch: &str) -> Option<CommitSha> {
         self.git
             .resolve(&self.folder, &format!("refs/heads/{branch}"))
     }
@@ -52,7 +53,8 @@ impl<'a> Local<'a> {
     ) -> Option<String> {
         let local = Local::of(git, repo)?;
         if let Some(tip) = local.tip(branch) {
-            let within = |head: &str| tip == head || git.is_ancestor(clone, &tip, head);
+            let within =
+                |head: &str| tip.as_str() == head || git.is_ancestor(clone, tip.as_str(), head);
             if !heads.iter().any(|head| within(head)) {
                 return Some(format!(
                     "your local branch {branch} has commits not on GitHub"
@@ -69,11 +71,13 @@ impl<'a> Local<'a> {
 
     fn untouched(&self, branch: &str, old: &str) -> Option<Vec<PathBuf>> {
         let places = self.checkouts(branch);
-        (self.tip(branch).as_deref() == Some(old) && !self.dirty(&places) && !self.rebasing(branch))
-            .then_some(places)
+        (self.tip(branch).as_ref().map(CommitSha::as_str) == Some(old)
+            && !self.dirty(&places)
+            && !self.rebasing(branch))
+        .then_some(places)
     }
 
-    pub fn follow(git: &dyn Git, repo: &Repo, branch: &str, old: &str, new: &str) -> bool {
+    pub fn follow(git: &dyn Git, repo: &Repo, branch: &str, old: &str, new: &CommitSha) -> bool {
         let Some(local) = Local::of(git, repo) else {
             return false;
         };
@@ -81,7 +85,7 @@ impl<'a> Local<'a> {
             return false;
         }
         let fetched = git.fetch_branch(&local.folder, branch).is_ok()
-            && git.resolve(&local.folder, "FETCH_HEAD").as_deref() == Some(new);
+            && git.resolve(&local.folder, "FETCH_HEAD").as_ref() == Some(new);
         if !fetched {
             return false;
         }
@@ -90,7 +94,9 @@ impl<'a> Local<'a> {
         };
         match places.first() {
             Some(place) => git.reset_keep(place, new),
-            None => git.move_branch(&local.folder, branch, new, old),
+            None => old
+                .parse()
+                .is_ok_and(|old| git.move_branch(&local.folder, branch, new, &old)),
         }
     }
 }

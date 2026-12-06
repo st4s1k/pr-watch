@@ -101,7 +101,10 @@ impl CodeText<'_> {
         let Some(at) = at else {
             return Ok((clone, format!("refs/remotes/pr/{n}")));
         };
-        if !self.git.has_commit(&clone, at) {
+        if at
+            .parse()
+            .is_ok_and(|sha| !self.git.has_commit(&clone, &sha))
+        {
             self.git.fetch(&clone, &[at.to_string()]).map_err(|why| {
                 usage(format!(
                     "the pass's head {at} is gone from GitHub: {}",

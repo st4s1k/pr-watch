@@ -35,7 +35,14 @@ impl TreeRead {
         if !whole || !has_finding || staged.head != head || staged.read != head {
             return Ok(());
         }
-        if git.head(folder).ok().as_deref() != Some(head) || git.unsaved(folder) {
+        if git
+            .head(folder)
+            .ok()
+            .as_ref()
+            .map(prw_core::CommitSha::as_str)
+            != Some(head)
+            || git.unsaved(folder)
+        {
             return Ok(());
         }
         let Ok(tree) = git.write_tree(folder) else {

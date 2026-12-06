@@ -12,7 +12,8 @@ fn leftovers_off_the_head_block_a_rebase_with_no_session_there() {
     let place = world.worktree();
     let mut git = MockGit::new();
     git.expect_rebasing().returning(|_| false);
-    git.expect_head().returning(|_| Ok("old".into()));
+    git.expect_head()
+        .returning(|_| Ok("0000111".parse().unwrap()));
     git.expect_files()
         .withf(|_, which| *which == Files::Changed)
         .returning(|_, _| Ok(vec!["b.txt".into()]));
@@ -25,8 +26,8 @@ fn leftovers_off_the_head_block_a_rebase_with_no_session_there() {
         git: &git,
         branches: &branches,
     };
-    assert!(tree.blocks(&world.ctx(NOW), "theirs"));
-    assert!(!tree.blocks(&world.ctx(NOW), "old"));
+    assert!(tree.blocks(&world.ctx(NOW), "cccc333"));
+    assert!(!tree.blocks(&world.ctx(NOW), "0000111"));
     world.session(&place.to_string_lossy());
-    assert!(!tree.blocks(&world.ctx(NOW), "theirs"));
+    assert!(!tree.blocks(&world.ctx(NOW), "cccc333"));
 }

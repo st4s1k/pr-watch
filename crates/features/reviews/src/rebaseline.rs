@@ -38,35 +38,36 @@ impl<'a> RebaseLine<'a> {
             Ok(clone) => clone,
             Err(why) => return Some(Self::not_compared(&why.to_string())),
         };
-        let new = facts.head.as_str();
-        for head in [old, new] {
-            if !git.has_commit(&clone, head) {
-                let _ = git.fetch(&clone, &[head.to_string()]);
-            }
+        let new = &facts.head;
+        if !old.parse().is_ok_and(|sha| git.has_commit(&clone, &sha)) {
+            let _ = git.fetch(&clone, &[old.to_string()]);
+        }
+        if !git.has_commit(&clone, new) {
+            let _ = git.fetch(&clone, &[new.to_string()]);
         }
         let before = |one: &str, other: &str| git.is_ancestor(&clone, one, other);
         let pr_ref = format!("refs/remotes/pr/{number}");
         if let Some(now) = git.resolve(&clone, &pr_ref) {
-            if now != new && !before(&now, new) {
-                return Some(Self::moved(repo, number, new, &now));
+            if &now != new && !before(now.as_str(), new.as_str()) {
+                return Some(Self::moved(repo, number, new.as_str(), now.as_str()));
             }
         }
-        if before(old, new) {
+        if before(old, new.as_str()) {
             return None;
         }
         let main = format!("refs/remotes/origin/{}", facts.base);
         let bases = |head: &str| git.merge_base(&clone, head, &main);
-        let pairs = match (bases(old), bases(new)) {
+        let pairs = match (bases(old), bases(new.as_str())) {
             (Ok(old_base), Ok(new_base)) => Compared::pairs(
                 git,
                 &clone,
                 Span {
-                    base: &old_base,
+                    base: old_base.as_str(),
                     head: old,
                 },
                 Span {
-                    base: &new_base,
-                    head: new,
+                    base: new_base.as_str(),
+                    head: new.as_str(),
                 },
             ),
             (Err(why), _) | (_, Err(why)) => Err(why),

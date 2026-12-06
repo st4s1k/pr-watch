@@ -91,8 +91,10 @@ impl World {
             .returning(|_, _| Ok(vec!["v1.0.0".into(), "v1.1.0".into()]));
         self.git
             .expect_resolve()
-            .returning(|_, _| Some(NEWEST.into()));
-        self.git.expect_head().returning(|_| Ok("aaaaaaa".into()));
+            .returning(|_, _| NEWEST.parse().ok());
+        self.git
+            .expect_head()
+            .returning(|_| Ok("aaaaaaa".parse().unwrap()));
         self.git
             .expect_files()
             .withf(|_, which| *which == Files::Tracked)

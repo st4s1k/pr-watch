@@ -85,7 +85,8 @@ fn fetched() -> MockGit {
 
 fn held() -> MockGit {
     let mut git = fetched();
-    git.expect_head().returning(|_| Ok("bbbb222".into()));
+    git.expect_head()
+        .returning(|_| Ok("bbbb222".parse().unwrap()));
     git
 }
 
@@ -321,7 +322,8 @@ fn the_leftovers_are_the_changed_files_off_the_head() {
     let home = Home::new("leftovers");
     let place = home.worktree();
     let mut git = MockGit::new();
-    git.expect_head().returning(|_| Ok("bbbb222".into()));
+    git.expect_head()
+        .returning(|_| Ok("bbbb222".parse().unwrap()));
     git.expect_files()
         .withf(move |dir, which| dir == place && *which == Files::Changed)
         .returning(|_, _| Ok(vec!["b.txt".into(), "notes.txt".into()]));

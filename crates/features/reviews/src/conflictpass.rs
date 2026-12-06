@@ -120,29 +120,30 @@ impl<'a> ConflictPass<'a> {
         }
         let _ = std::fs::remove_file(&file);
         let short_sha = |sha: &str| sha[..sha.len().min(12)].to_string();
+        let resolved = git.resolve(&clone, &main);
         let mut out = format!(
         "PR {number} of {}: head {}, main {}, the PR's base on main {}.\nIn conflict: {}.\nWrite the suggestions to: {}\n\n",
         repo.repo,
         short_sha(head),
-        short_sha(&git.resolve(&clone, &main).unwrap_or_default()),
-        short_sha(&base),
+        short_sha(resolved.as_ref().map_or("", prw_core::CommitSha::as_str)),
+        short_sha(base.as_str()),
         files.join(", "),
         file.display()
     );
         for name in &files {
             let theirs = git
-                .path_diff(&clone, &base, head, name)
+                .path_diff(&clone, base.as_str(), head, name)
                 .map_err(|why| refused(said(why)))?;
             let ours = git
-                .path_diff(&clone, &base, &main, name)
+                .path_diff(&clone, base.as_str(), &main, name)
                 .map_err(|why| refused(said(why)))?;
             let merged = git.show(&clone, &tree, name).unwrap_or_default();
             let hunk = Self::hunks(&merged);
             let _ = writeln!(out, "=== {name}\n--- the PR's change (git diff {}..{})\n{}\n--- main's change since the PR's base (git diff {}..{})\n{}\n--- the merge's conflict hunks (line numbers of the merged file)\n{}\n",
-            &base[..base.len().min(7)],
+            base.short(),
             &head[..head.len().min(7)],
             Self::or_none(Self::cut(&theirs)),
-            &base[..base.len().min(7)],
+            base.short(),
             main.rsplit('/').next().unwrap_or("main"),
             Self::or_none(Self::cut(&ours)),
             if hunk.is_empty() {

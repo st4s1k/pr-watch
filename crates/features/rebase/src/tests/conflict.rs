@@ -11,7 +11,7 @@ use super::*;
 
 fn solving(name: &str) -> World {
     let mut world = World::new(name);
-    let mut card = picture("old");
+    let mut card = picture("0000111");
     card.main_diff.conflicts = true;
     world.pr(KEY, Pr::ConflictsWithMain, card);
     world.worktree();
@@ -72,9 +72,12 @@ fn a_conflict_solved_after_main_moved_pushes_nothing() {
         });
     mocks.git.expect_resolve().returning(move |_, _| {
         let moved = seen.load(Ordering::SeqCst);
-        Some(if moved { "movedsha" } else { "mainsha" }.into())
+        if moved { "aaaa222" } else { "aaaa111" }.parse().ok()
     });
-    mocks.git.expect_head().returning(|_| Ok("newhead".into()));
+    mocks
+        .git
+        .expect_head()
+        .returning(|_| Ok("bbbb222".parse().unwrap()));
     mocks.git.expect_push_leased().never();
     let said = solved(&mut world, &mocks);
     assert!(said.contains("the base moved"), "{said}");
@@ -104,8 +107,11 @@ fn a_conflict_git_replays_clean_ends_with_no_session() {
     let mut world = solving("replayed");
     let mut mocks = Mocks::default();
     mocks.signed_in("me");
-    mocks.checked_out("old");
-    mocks.git.expect_head().returning(|_| Ok("old".into()));
+    mocks.checked_out("0000111");
+    mocks
+        .git
+        .expect_head()
+        .returning(|_| Ok("0000111".parse().unwrap()));
     mocks
         .branches
         .expect_merged_into()
@@ -119,7 +125,7 @@ fn a_conflict_git_replays_clean_ends_with_no_session() {
     mocks
         .git
         .expect_push_leased()
-        .withf(|_, branch, read| branch == BRANCH && read == "old")
+        .withf(|_, branch, read| branch == BRANCH && read.as_str() == "0000111")
         .times(1)
         .returning(|_, _, _| Ok(()));
     let state_dir = world.state_dir.clone();

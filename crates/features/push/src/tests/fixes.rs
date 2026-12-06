@@ -11,22 +11,23 @@ use super::*;
 
 fn fixing(name: &str) -> World {
     let mut world = World::new(name);
-    world.pr(KEY, Pr::Fixing, picture("origin"));
+    world.pr(KEY, Pr::Fixing, picture("aaaa111"));
     world
 }
 
 fn rebased(range: &'static str) -> MockGit {
     let mut git = MockGit::new();
-    git.expect_head().returning(|_| Ok("local".into()));
+    git.expect_head()
+        .returning(|_| Ok("dddd444".parse().unwrap()));
     git.expect_staged().returning(|_| true);
     git.expect_fetch().returning(|_, _| Ok(()));
     git.expect_merge_base().returning(|_, one, _| {
-        let base = if one == "local" {
-            "new-base"
+        let base = if one == "dddd444" {
+            "1111111"
         } else {
-            "old-base"
+            "2222222"
         };
-        Ok(base.into())
+        Ok(base.parse().unwrap())
     });
     git.expect_range_diff()
         .returning(move |_, _, _, _, _| Ok(range.into()));
@@ -93,7 +94,7 @@ fn a_branch_rebased_from_origin_is_staged_with_origins_head_as_its_read() {
     let mut world = fixing("rebased");
     let git = rebased("1:  aaaaaaa = 1:  ccccccc one\n2:  bbbbbbb = 2:  ddddddd two\n");
     assert_eq!(stage(&mut world, &git).unwrap().outcome, "staged");
-    let heads = ("local".to_string(), "origin".to_string());
+    let heads = ("dddd444".to_string(), "aaaa111".to_string());
     assert_eq!(world.staged_heads(KEY), Some(heads));
 }
 
@@ -127,7 +128,8 @@ fn a_staged_message_with_nothing_else_staged_is_staged_not_no_push() {
         .keep(&mut world.ctx(NOW), "True subject")
         .unwrap();
     let mut git = MockGit::new();
-    git.expect_head().returning(|_| Ok("origin".into()));
+    git.expect_head()
+        .returning(|_| Ok("aaaa111".parse().unwrap()));
     git.expect_staged().returning(|_| false);
     let staged = stage(&mut world, &git).unwrap();
     assert_ne!(staged.outcome, "no_push");

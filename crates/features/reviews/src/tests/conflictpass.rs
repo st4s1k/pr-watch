@@ -57,7 +57,7 @@ fn reads_the_merge(git: &mut MockGit, files: &[&str]) {
             eq("refs/remotes/origin/main"),
             eq("h301aaaaaaaaaaaa"),
         )
-        .returning(|_, _, _| Ok("b0b0b0b0b0b0b0".into()));
+        .returning(|_, _, _| Ok("b0b0b0b0b0b0b0".parse().unwrap()));
     git.expect_merge_tree()
         .with(
             mockall::predicate::always(),
@@ -66,7 +66,7 @@ fn reads_the_merge(git: &mut MockGit, files: &[&str]) {
         )
         .returning(move |_, _, _| Ok(("t1".into(), files.clone())));
     git.expect_resolve()
-        .returning(|_, _| Some("m0m0m0m0m0m0m0m0".into()));
+        .returning(|_, _| "a0a0a0a0a0a0a0a0".parse().ok());
 }
 
 #[test]

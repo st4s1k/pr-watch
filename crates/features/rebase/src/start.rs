@@ -52,7 +52,10 @@ impl Start {
     }
 
     pub fn base_moved(&self, git: &dyn Git, folder: &Path) -> bool {
-        git.resolve(folder, &self.upstream).as_ref() != Some(&self.onto)
+        git.resolve(folder, &self.upstream)
+            .as_ref()
+            .map(prw_core::CommitSha::as_str)
+            != Some(self.onto.as_str())
     }
 }
 

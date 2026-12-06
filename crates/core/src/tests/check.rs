@@ -31,8 +31,8 @@ fn the_steps_of_a_place_run_in_the_order_they_registered_and_no_other_place_runs
 #[test]
 fn a_repo_this_check_could_not_read_is_not_read_well() {
     let repo = |name: &str| Repo {
-        repo: format!("acme/{name}"),
-        name: name.into(),
+        repo: format!("acme/{name}").parse().unwrap(),
+        name: name.parse().unwrap(),
         host: "github.com".into(),
         me: "me".into(),
         folder: String::new(),

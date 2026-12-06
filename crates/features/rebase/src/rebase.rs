@@ -159,7 +159,7 @@ impl Rebase<'_> {
                 "gh does not post as you: nothing is pushed".into(),
             ));
         }
-        let command = Settings::of(state_dir).rebase_check(&repo.name);
+        let command = Settings::of(state_dir).rebase_check(repo.name.as_str());
         if let Some(skip) = Skip::check(programs, &command, folder) {
             return self.skipped(ctx, &skip);
         }

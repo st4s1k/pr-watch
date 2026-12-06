@@ -32,8 +32,8 @@ impl Home {
 
     fn repo() -> Repo {
         Repo {
-            repo: "acme/orders".into(),
-            name: "orders".into(),
+            repo: "acme/orders".parse().unwrap(),
+            name: "orders".parse().unwrap(),
             host: String::new(),
             me: "me".into(),
             folder: String::new(),
@@ -118,7 +118,7 @@ fn a_missing_clone_is_cloned_once() {
     let target = clone.to_string_lossy().into_owned();
     branches
         .expect_clone_repo()
-        .withf(move |repo, to| repo.name == "orders" && to == target)
+        .withf(move |repo, to| repo.name.as_str() == "orders" && to == target)
         .times(1)
         .returning(|_, _| Ok(()));
     let found = home

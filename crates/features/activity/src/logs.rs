@@ -179,7 +179,7 @@ fn event(line: &str, repos: &[settings::Repo]) -> Value {
         (Some(repo), Some(number), rest)
     });
     let url = repo.zip(number).and_then(|(name, number)| {
-        let one = repos.iter().find(|one| one.name == name)?;
+        let one = repos.iter().find(|one| one.name.as_str() == name)?;
         Some(one.pr_url(number))
     });
     let kind = KINDS

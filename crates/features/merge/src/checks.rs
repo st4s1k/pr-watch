@@ -78,7 +78,7 @@ impl<'a> Checks<'a> {
             }
             seen.push(name.clone());
             let blocked = if picture.base == prw_pr::mainred::BRANCH {
-                prw_pr::mainred::Main::of(&repo.name).red(conn)
+                prw_pr::mainred::Main::of(repo.name.as_str()).red(conn)
             } else {
                 self.base_red(&repo, &picture.base, &name)
             };

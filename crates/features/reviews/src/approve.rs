@@ -48,7 +48,7 @@ impl<'a> Approve<'a> {
                 format!("{name} #{number} is not a PR of a repo prw watches"),
             );
         };
-        let key = PrKey::new(&repo.name, number).to_string();
+        let key = PrKey::new(repo.name.as_str(), number).to_string();
         if let Some(refused) = Self::refusal(ctx, &key, head) {
             return said(409, false, refused);
         }

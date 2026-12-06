@@ -79,7 +79,7 @@ fn the_download_asks_the_apps_upstream_host_and_repo() {
         .branches
         .expect_download()
         .withf(|host, repo, tag, _, _| {
-            host == "git.example.com" && repo == "acme/pr-watch" && tag == "v1.1.0"
+            host == "git.example.com" && repo.as_str() == "acme/pr-watch" && tag == "v1.1.0"
         })
         .times(2)
         .returning(move |_, _, _, name, folder| {

@@ -110,7 +110,7 @@ impl<'a> EndPass<'a> {
                 ));
             }
             if let Some(why) =
-                Level::of(self.state_dir, &repo.name, &claim.author).refuses(ask.verdict)
+                Level::of(self.state_dir, repo.name.as_str(), &claim.author).refuses(ask.verdict)
             {
                 return Err(refused(why));
             }
@@ -284,7 +284,7 @@ impl<'a> EndPass<'a> {
     ) -> Result<(), Error> {
         let key = pr.to_string();
         let facts = self.reads.facts(repo, pr.number())?;
-        let level = Level::of(self.state_dir, &repo.name, &claim.author);
+        let level = Level::of(self.state_dir, repo.name.as_str(), &claim.author);
         if !ending.has(PassEvent::LockOff) {
             let held = Lock::get(ctx.conn, &key)?;
             if let Some(held) = held.filter(|held| held.session == claim.session) {
@@ -387,7 +387,7 @@ impl<'a> EndPass<'a> {
         to_default: bool,
     ) -> Result<bool, Error> {
         let key = &pr.to_string();
-        let level = Level::of(self.state_dir, &repo.name, &claim.author);
+        let level = Level::of(self.state_dir, repo.name.as_str(), &claim.author);
         let head = claim.head.as_str();
         let (event, body) = match ask.verdict.as_str() {
             "comment" => (

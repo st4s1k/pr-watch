@@ -68,7 +68,7 @@ fn the_app_finds_a_watched_repo_by_name_and_gives_each_call_the_switches_of_its_
     )
     .unwrap();
     let app = App::new(StateDir::new(folder.clone()));
-    assert_eq!(app.watched("orders").unwrap().repo, "acme/orders");
+    assert_eq!(app.watched("orders").unwrap().repo.as_str(), "acme/orders");
     let mut conn = app.open().unwrap();
     let ctx = app.ctx(&mut conn);
     assert!(ctx.auto_branch.merge && !ctx.auto_work.push);

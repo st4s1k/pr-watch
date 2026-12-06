@@ -33,7 +33,12 @@ impl Sheet<'_> {
             let Some(said) = Said::of(text) else { continue };
             let url = said.link.clone().or_else(|| {
                 let (name, number) = said.repo.as_deref().zip(said.number)?;
-                Some(repos.iter().find(|one| one.name == name)?.pr_url(number))
+                Some(
+                    repos
+                        .iter()
+                        .find(|one| one.name.as_str() == name)?
+                        .pr_url(number),
+                )
             });
             items.push(json!({
                 "at": at, "kind": said.kind, "repo": said.repo, "number": said.number,

@@ -1,6 +1,7 @@
 use mockall::predicate::eq;
 use prw_core::git::Files;
 use prw_core::here::Here;
+use prw_core::reposlug::RepoSlug;
 use prw_core::GithubError;
 use serde_json::json;
 
@@ -32,7 +33,10 @@ fn a_release_with_its_zip_and_sha_is_offered_as_the_update() {
     world
         .branches
         .expect_release_list()
-        .with(eq("github.com"), eq("acme/pr-watch"))
+        .with(
+            eq("github.com"),
+            eq("acme/pr-watch".parse::<RepoSlug>().unwrap()),
+        )
         .returning(|_, _| Ok(releases()));
 
     let said = look(&world, &here).look_now();

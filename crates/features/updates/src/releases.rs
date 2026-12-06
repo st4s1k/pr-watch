@@ -1,4 +1,5 @@
 use prw_core::branches::Branches;
+use prw_core::reposlug::RepoSlug;
 use prw_core::version::Version;
 use prw_core::GithubError;
 use serde_json::Value;
@@ -55,12 +56,13 @@ impl Release {
     }
 
     pub fn list(branches: &dyn Branches, host: &str, repo: &str) -> Result<Vec<Value>, Error> {
-        let mut entries = Self::parsed(branches.release_list(host, repo))?
+        let slug: RepoSlug = repo.parse().map_err(|_| Error::NoUpstream)?;
+        let mut entries = Self::parsed(branches.release_list(host, &slug))?
             .as_array()
             .cloned()
             .unwrap_or_default();
         if !entries.is_empty() && !entries.iter().any(Self::full) {
-            if let Ok(latest) = Self::parsed(branches.latest_release(host, repo)) {
+            if let Ok(latest) = Self::parsed(branches.latest_release(host, &slug)) {
                 if Self::full(&latest) {
                     entries.push(latest);
                 }

@@ -206,7 +206,7 @@ impl Instructions<'_> {
         Settings::of(self.state_dir)
             .watched()
             .into_iter()
-            .map(|repo| repo.name)
+            .map(|repo| repo.name.to_string())
             .collect()
     }
 

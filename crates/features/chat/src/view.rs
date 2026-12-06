@@ -40,8 +40,8 @@ impl<'a> View<'a> {
                     .filter(|host| !host.is_empty())
                     .unwrap_or("github.com");
                 let url = json!(format!("https://{host}/{}", repo.repo));
-                let short = repo.repo.rsplit('/').next().unwrap_or("").to_string();
-                [(short, url.clone()), (repo.name, url)]
+                let short = repo.repo.name().to_string();
+                [(short, url.clone()), (repo.name.to_string(), url)]
             })
             .collect();
         json!({"jira": self.board.site(), "repos": repos})

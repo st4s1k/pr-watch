@@ -38,7 +38,7 @@ fn delete_branch_deletes_a_merged_pr_s_branch_once() {
     let mut branches = open_on_it(&[]);
     branches
         .expect_delete_branch()
-        .withf(|repo, branch| repo.repo == "acme/orders" && branch == "feature/x-167")
+        .withf(|repo, branch| repo.repo.as_str() == "acme/orders" && branch == "feature/x-167")
         .times(1)
         .returning(|_, _| Wrote::Done(String::new()));
     for press in ["first", "second"] {

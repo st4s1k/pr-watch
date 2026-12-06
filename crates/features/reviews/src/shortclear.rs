@@ -57,7 +57,7 @@ impl Stale<'_> {
             repo.repo,
             number
         ));
-        error.repo = Some(repo.name.clone());
+        error.repo = Some(repo.name.to_string());
         error.pr = i64::try_from(number.get()).ok();
         error.send(state_dir);
         false
@@ -102,7 +102,7 @@ impl<'a> Clear<'a> {
             &format!("an old note of PR Watch on {pr} could not be hidden"),
         );
         error.detail = Some(why.clone());
-        error.repo = Some(repo.name.clone());
+        error.repo = Some(repo.name.to_string());
         error.pr = i64::try_from(PrKey::parts_of(pr).1.get()).ok();
         error.send(state_dir);
     }

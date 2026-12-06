@@ -35,7 +35,9 @@ fn mark_ready_marks_the_pr_ready_once_and_clears_the_draft() {
     mocks
         .writes
         .expect_ready()
-        .withf(|repo, number| repo.repo == "acme/orders" && *number == prw_core::PrNumber::new(167))
+        .withf(|repo, number| {
+            repo.repo.as_str() == "acme/orders" && *number == prw_core::PrNumber::new(167)
+        })
         .times(1)
         .returning(|_, _| Wrote::Done(String::new()));
 

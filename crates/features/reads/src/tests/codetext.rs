@@ -24,8 +24,8 @@ impl World {
             state_dir: StateDir::new(&folder),
             folder,
             repo: Repo {
-                repo: "acme/ledger".into(),
-                name: "ledger".into(),
+                repo: "acme/ledger".parse().unwrap(),
+                name: "ledger".parse().unwrap(),
                 host: String::new(),
                 me: "me".into(),
                 folder: String::new(),

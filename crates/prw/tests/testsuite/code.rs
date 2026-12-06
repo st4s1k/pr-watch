@@ -3857,7 +3857,7 @@ mod adapter_id_types {
         fields: &'static [(&'static str, &'static str)],
     }
 
-    const RULES: [PortRule; 3] = [
+    const RULES: [PortRule; 7] = [
         PortRule {
             file: "crates/core/src/ticketboard.rs",
             fns: &[
@@ -3896,17 +3896,61 @@ mod adapter_id_types {
         },
         PortRule {
             file: "crates/core/src/branches.rs",
-            fns: &["branches_named"],
-            params: &["key"],
+            fns: &[
+                "branches_named",
+                "release_list",
+                "latest_release",
+                "release_list_since",
+                "file_since",
+                "download",
+            ],
+            params: &["key", "repo"],
             ret_fns: &[],
             fields: &[],
         },
         PortRule {
             file: "crates/core/src/checkouts.rs",
-            fns: &["for_ticket", "remove_ticket"],
-            params: &["key"],
+            fns: &[
+                "clone_fetch",
+                "clone_fetch_pr",
+                "ensure",
+                "keep",
+                "throw_away",
+                "remove",
+                "for_ticket",
+                "remove_ticket",
+            ],
+            params: &["key", "repo"],
             ret_fns: &[],
             fields: &[],
+        },
+        PortRule {
+            file: "crates/core/src/account.rs",
+            fns: &["unreadable", "quick_repo"],
+            params: &["repo"],
+            ret_fns: &[],
+            fields: &[],
+        },
+        PortRule {
+            file: "crates/core/src/prreads.rs",
+            fns: &[],
+            params: &["repo"],
+            ret_fns: &[],
+            fields: &[],
+        },
+        PortRule {
+            file: "crates/core/src/prwrites.rs",
+            fns: &[],
+            params: &["repo"],
+            ret_fns: &[],
+            fields: &[],
+        },
+        PortRule {
+            file: "crates/core/src/settings.rs",
+            fns: &["at"],
+            params: &["repo"],
+            ret_fns: &[],
+            fields: &[("Repo", "repo"), ("Repo", "name")],
         },
     ];
 
@@ -4161,6 +4205,24 @@ pub trait Branches {
 ";
         let clean = hits(clean_branch, &RULES[1]);
         assert!(clean.is_empty(), "{clean:?}");
+
+        let account_sample = r"
+pub trait Account {
+    fn unreadable(&self, host: &str, repo: &str) -> Option<Unread>;
+}
+";
+        assert_eq!(hits(account_sample, &RULES[3]).len(), 1);
+
+        let repo_sample = r"
+pub struct Repo {
+    pub repo: String,
+    pub name: RepoName,
+}
+impl Repo {
+    pub fn at(host: &str, repo: &str) -> Repo { todo!() }
+}
+";
+        assert_eq!(hits(repo_sample, &RULES[6]).len(), 2);
     }
 
     #[test]

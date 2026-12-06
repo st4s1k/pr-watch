@@ -44,7 +44,7 @@ fn look_records_one_branch_error_keeps_old_branches_and_recovers_when_readable()
 
     let mut ok_branches = MockBranches::new();
     ok_branches.expect_branches().returning(|repo| {
-        Ok(if repo.name == "orders" {
+        Ok(if repo.name.as_str() == "orders" {
             vec!["feat/PRJ-12".into(), "feat/PRJ-120".into()]
         } else {
             vec!["main".into()]

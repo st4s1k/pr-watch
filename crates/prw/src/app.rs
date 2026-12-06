@@ -436,10 +436,10 @@ impl App {
         let names = keep::Keep::on(ctx.conn).put_names(&read.names, ctx.now)?;
         let answers = Pictures::of(&read.found).apply(ctx)?;
         let unread = read.unread_repos();
-        let read_well = |repo: &Repo| !unread.iter().any(|(name, _)| *name == repo.name);
+        let read_well = |repo: &Repo| !unread.iter().any(|(name, _)| name == repo.name.as_str());
         let looked: Vec<(String, bool)> = repos
             .iter()
-            .map(|repo| (repo.name.clone(), read_well(repo)))
+            .map(|repo| (repo.name.to_string(), read_well(repo)))
             .collect();
         prw_reviews::FirstLook::mark(ctx, &self.state_dir, &looked, &read.seen, &read.found)?;
         Ok((names, answers))

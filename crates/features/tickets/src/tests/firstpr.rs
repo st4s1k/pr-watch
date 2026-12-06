@@ -146,7 +146,7 @@ fn opening_a_first_pr_commits_pushes_creates_detaches_and_moves_step_to_pr() {
         .expect_create_pr()
         .times(1)
         .withf(|repo, branch, base, title, _| {
-            repo.name == "orders"
+            repo.name.as_str() == "orders"
                 && branch == "PRJ-1"
                 && base == "main"
                 && title == "[PRJ-1] Add check"
@@ -206,7 +206,7 @@ fn a_merged_plan_base_branch_is_refused_with_fix_words() {
     branches
         .expect_base_merged()
         .times(1)
-        .withf(|repo, base| repo.name == "orders" && base == "PRJ-0")
+        .withf(|repo, base| repo.name.as_str() == "orders" && base == "PRJ-0")
         .returning(|_, _| Ok(true));
 
     let err = env
@@ -261,7 +261,7 @@ fn retry_in_step_pr_reuses_an_already_open_pr_and_unsure_create_asks_to_try_agai
     branches
         .expect_open_pr_on()
         .times(1)
-        .withf(|repo, branch| repo.name == "orders" && branch == "PRJ-1")
+        .withf(|repo, branch| repo.name.as_str() == "orders" && branch == "PRJ-1")
         .returning(|_, _| Ok(Some("https://github.com/acme/orders/pull/99".into())));
 
     let said = env

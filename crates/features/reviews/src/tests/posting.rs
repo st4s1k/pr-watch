@@ -9,8 +9,8 @@ const GONE: &str = "gh: end commit oid is not part of the pull request";
 
 fn send(wrote: Wrote, reads: &MockPrReads) -> Result<String, String> {
     let repo = Repo {
-        repo: "acme/orders".into(),
-        name: "orders".into(),
+        repo: "acme/orders".parse().unwrap(),
+        name: "orders".parse().unwrap(),
         host: String::new(),
         me: "me".into(),
         folder: String::new(),

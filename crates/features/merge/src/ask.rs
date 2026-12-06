@@ -170,7 +170,7 @@ impl Ask<'_> {
         if !picture.requested.is_empty() || reviewed {
             return keep::Keep::on(ctx.conn).note_put(ASKED, key, "seen");
         }
-        if let Some((group, logins)) = settings.reviewer_group(&repo.name) {
+        if let Some((group, logins)) = settings.reviewer_group(repo.name.as_str()) {
             return self.group(ctx, &group, logins);
         }
         let since = clock::stamp(ctx.now - DAYS * clock::DAY);
@@ -182,7 +182,7 @@ impl Ask<'_> {
             }
         };
         let last = keep::Keep::on(ctx.conn)
-            .note_get(TURN, &repo.name)?
+            .note_get(TURN, repo.name.as_str())?
             .unwrap_or_default();
         for login in in_turn(names, &last) {
             let asked = match self.request(&login) {
@@ -193,7 +193,7 @@ impl Ask<'_> {
                 }
             };
             prw_errors::Record::recovered(ctx.state_dir, &self.source());
-            keep::Keep::on(ctx.conn).note_put(TURN, &repo.name, &login)?;
+            keep::Keep::on(ctx.conn).note_put(TURN, repo.name.as_str(), &login)?;
             if asked {
                 keep::Keep::on(ctx.conn).note_put(ASKED, key, &login)?;
                 log::action(&format!("{key}: asked {login} to review"));

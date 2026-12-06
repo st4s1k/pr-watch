@@ -4,6 +4,7 @@ use std::time::Instant;
 use prw_core::branches::Branches;
 use prw_core::git::Git;
 use prw_core::here::Here;
+use prw_core::reposlug::RepoSlug;
 use prw_core::statedir::StateDir;
 use prw_core::{clock, uncounted};
 use serde_json::json;
@@ -28,7 +29,10 @@ impl Asked {
         let Some(branches) = branches else {
             return Asked::Unknown;
         };
-        match branches.release_list_since(host, repo, kept.map(String::from)) {
+        let Ok(slug) = repo.parse::<RepoSlug>() else {
+            return Asked::Unknown;
+        };
+        match branches.release_list_since(host, &slug, kept.map(String::from)) {
             Ok((etag, body)) => {
                 let now = etag.unwrap_or_else(|| format!("sha256:{}", AppSwap::sha256_hex(body)));
                 if kept == Some(now.as_str()) {

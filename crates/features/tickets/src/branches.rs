@@ -80,10 +80,10 @@ impl Branches<'_> {
                 .ok_or(GithubError::NoGh)
                 .and_then(|branches| branches.branches(&repo));
             let named = match listed {
-                Ok(listed) => naming_any(&repo.name, &listed, &keys),
+                Ok(listed) => naming_any(repo.name.as_str(), &listed, &keys),
                 Err(why) => {
                     failed.push(format!("{}: {why}", repo.name));
-                    had(&before, &repo.name, &keys)
+                    had(&before, repo.name.as_str(), &keys)
                 }
             };
             for (key, line) in named {

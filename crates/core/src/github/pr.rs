@@ -80,7 +80,7 @@ impl GithubPr<'_> {
 
     pub(super) fn edit(&self, edit: &Edit) -> Wrote {
         let number = self.number.to_string();
-        let mut args = vec!["pr", "edit", &number, "-R", &self.repo.repo];
+        let mut args = vec!["pr", "edit", &number, "-R", self.repo.repo.as_str()];
         for (flag, value) in [
             ("--title", edit.title.as_deref()),
             ("--body-file", edit.body_file.as_deref()),
@@ -208,8 +208,10 @@ impl GithubPr<'_> {
             }
         }
         let number = self.number.to_string();
-        self.github
-            .write(self.repo, &["pr", "ready", &number, "-R", &self.repo.repo])
+        self.github.write(
+            self.repo,
+            &["pr", "ready", &number, "-R", self.repo.repo.as_str()],
+        )
     }
 
     pub(super) fn merge(&self, method: MergeMethod, head: &str) -> Wrote {
@@ -222,7 +224,7 @@ impl GithubPr<'_> {
                 "merge",
                 &number,
                 "-R",
-                &self.repo.repo,
+                self.repo.repo.as_str(),
                 &how,
                 "--match-head-commit",
                 head,
@@ -422,7 +424,7 @@ impl GithubPr<'_> {
                 "view",
                 &number,
                 "--repo",
-                &self.repo.repo,
+                self.repo.repo.as_str(),
                 "--json",
                 fields,
             ],
@@ -434,7 +436,7 @@ impl GithubPr<'_> {
         let number = self.number.to_string();
         self.github.read(
             self.repo,
-            &["pr", "diff", &number, "--repo", &self.repo.repo],
+            &["pr", "diff", &number, "--repo", self.repo.repo.as_str()],
         )
     }
 

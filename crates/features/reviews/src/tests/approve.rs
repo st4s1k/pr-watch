@@ -36,7 +36,9 @@ fn a_pressed_approval_is_posted_once_at_the_offered_head_and_the_offer_goes() {
     writes
         .expect_approve()
         .withf(|repo, number, head| {
-            repo.repo == "acme/orders" && *number == prw_core::PrNumber::new(301) && head == "h301"
+            repo.repo.as_str() == "acme/orders"
+                && *number == prw_core::PrNumber::new(301)
+                && head == "h301"
         })
         .times(1)
         .returning(|_, _, _| Wrote::Done("r1".into()));

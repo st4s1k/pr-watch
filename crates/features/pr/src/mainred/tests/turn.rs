@@ -4,8 +4,8 @@ const AT: &str = "2026-11-02T10:00:00Z";
 
 fn repo() -> Repo {
     Repo {
-        repo: "acme/orders".into(),
-        name: "orders".into(),
+        repo: "acme/orders".parse().unwrap(),
+        name: "orders".parse().unwrap(),
         host: String::new(),
         me: String::new(),
         folder: String::new(),

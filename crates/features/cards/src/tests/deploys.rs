@@ -10,8 +10,8 @@ use super::{Deploys, Shown};
 
 fn repo() -> Repo {
     Repo {
-        repo: "acme/shop".into(),
-        name: "shop".into(),
+        repo: "acme/shop".parse().unwrap(),
+        name: "shop".parse().unwrap(),
         host: "github.com".into(),
         me: "me".into(),
         folder: String::new(),

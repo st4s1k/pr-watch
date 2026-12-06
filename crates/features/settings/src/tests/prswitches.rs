@@ -24,7 +24,7 @@ fn viewed(seen: Value) -> MockPrReads {
     reads
         .expect_view()
         .withf(|repo, number, fields| {
-            repo.repo == "acme/orders"
+            repo.repo.as_str() == "acme/orders"
                 && *number == prw_core::PrNumber::new(167)
                 && fields == "state,author"
         })

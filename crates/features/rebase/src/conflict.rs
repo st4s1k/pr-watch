@@ -105,7 +105,7 @@ impl<'a> ConflictJob<'a> {
         let text = Self::brief(&pr, &base, &files);
         let job = Job {
             kind: Kind::Conflict,
-            repo: &repo.name,
+            repo: repo.name.as_str(),
             pr: &number_text,
             ticket: picture
                 .ticket

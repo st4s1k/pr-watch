@@ -384,7 +384,7 @@ impl Ctx<'_> {
     }
 
     pub(crate) fn old_prefixes(repo: &Repo) -> Vec<String> {
-        let bare = repo.repo.rsplit('/').next().unwrap_or(&repo.repo);
+        let bare = repo.repo.name();
         let mut starts = vec![format!("{}#", repo.repo), format!("{bare}#")];
         starts.dedup();
         starts.retain(|start| *start != format!("{}#", repo.name));
@@ -398,7 +398,7 @@ impl Ctx<'_> {
                 for row in &kept {
                     let old = row.key.strip_prefix(&prefix);
                     if let Some(number) = old.and_then(|number| number.parse().ok()) {
-                        let new = PrKey::new(&repo.name, number).to_string();
+                        let new = PrKey::new(repo.name.as_str(), number).to_string();
                         Fold::run(self.conn, &row.key, &new)?;
                     }
                 }

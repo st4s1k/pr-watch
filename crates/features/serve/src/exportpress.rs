@@ -43,7 +43,7 @@ impl<'a> Export<'a> {
     fn facts_of(&self, session: &Record, now: i64) -> (String, Vec<(&'static str, String)>) {
         let url = session.pr.parse::<PrKey>().ok().and_then(|pr| {
             let repos = Settings::of(self.state_dir).watched();
-            let one = repos.iter().find(|one| one.name == pr.repo())?;
+            let one = repos.iter().find(|one| one.name.as_str() == pr.repo())?;
             Some(one.pr_url(pr.number()))
         });
         let mut kind = session.kind.word().chars();

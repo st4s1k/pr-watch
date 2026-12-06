@@ -54,7 +54,7 @@ impl<'a> Row<'a> {
         let (name, number) = pr.rsplit_once('#')?;
         let number = prw_core::PrNumber::new(number.trim().parse().ok()?);
         let repo = Settings::of(word.state_dir()).repo_called(name.trim())?;
-        Some((repo.repo, number))
+        Some((repo.repo.to_string(), number))
     }
 
     fn status(&self) -> Status<'a> {
@@ -89,7 +89,9 @@ impl<'a> Row<'a> {
                 adf::links(row)
                     .into_iter()
                     .filter_map(Repo::pull_of)
-                    .any(|(linked, at)| at == *number && linked.repo.eq_ignore_ascii_case(repo))
+                    .any(|(linked, at)| {
+                        at == *number && linked.repo.as_str().eq_ignore_ascii_case(repo)
+                    })
             })
     }
 

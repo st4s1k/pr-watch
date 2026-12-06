@@ -225,14 +225,14 @@ impl<'a> OldGuard<'a> {
         let before = swept.len();
         let todo: Vec<&Repo> = repos
             .into_iter()
-            .filter(|repo| !swept.contains(&repo.name))
+            .filter(|repo| !swept.contains(repo.name.as_str()))
             .collect();
         for repo in todo {
             let mut numbers: Vec<prw_core::PrNumber> = found
                 .iter()
                 .filter(|one| !one.mine && !one.merged && !one.closed)
                 .filter(|one| one.reviews.iter().any(|review| review.mine))
-                .filter_map(|one| PrKey::number_in(&one.key, &repo.name))
+                .filter_map(|one| PrKey::number_in(&one.key, repo.name.as_str()))
                 .collect();
             numbers.sort_unstable();
             let mut clean = true;
@@ -246,7 +246,7 @@ impl<'a> OldGuard<'a> {
                     "warning",
                     &format!("{} PR {number}: the old Stale-main guard's messages not released or folded away: {why}", repo.name),
                 );
-                        error.repo = Some(repo.name.clone());
+                        error.repo = Some(repo.name.to_string());
                         error.pr = i64::try_from(number.get()).ok();
                         error.link =
                             Some(format!("https://{}/{}/pull/{number}", repo.host, repo.repo));
@@ -259,7 +259,7 @@ impl<'a> OldGuard<'a> {
                 }
             }
             if clean {
-                swept.insert(repo.name.clone());
+                swept.insert(repo.name.to_string());
             }
         }
         if swept.len() != before {

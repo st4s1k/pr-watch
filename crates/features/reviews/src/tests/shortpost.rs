@@ -10,8 +10,8 @@ const BODY: &str = "<!-- marker -->\nthe suggestions";
 
 fn repo() -> Repo {
     Repo {
-        repo: "acme/orders".into(),
-        name: "orders".into(),
+        repo: "acme/orders".parse().unwrap(),
+        name: "orders".parse().unwrap(),
         host: String::new(),
         me: "me".into(),
         folder: String::new(),

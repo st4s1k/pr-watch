@@ -4,6 +4,7 @@ use prw_core::account::Account;
 use prw_core::github::Unread;
 use prw_core::process::STOPPED;
 use prw_core::reach::Reach;
+use prw_core::reposlug::RepoSlug;
 use serde_json::{json, Value};
 
 use crate::github::{Asked, SILENT, UNCHECKED};
@@ -25,9 +26,16 @@ impl<'a> GithubChecks<'a> {
     }
 
     fn read_asked(&self, host: &str, repo: &str) -> Option<Unread> {
-        match self.account {
-            Ok(account) => account.unreadable(host, repo),
-            Err(unread) => Some(unread.clone()),
+        let account = match self.account {
+            Ok(account) => account,
+            Err(unread) => return Some(unread.clone()),
+        };
+        match repo.parse::<RepoSlug>() {
+            Ok(slug) => account.unreadable(host, &slug),
+            Err(why) => Some(Unread {
+                reach: Reach::Answered,
+                why: why.to_string(),
+            }),
         }
     }
 

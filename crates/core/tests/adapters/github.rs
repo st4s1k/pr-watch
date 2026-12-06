@@ -11,8 +11,8 @@ pub(crate) mod github_owner {
 
     pub(crate) fn repo() -> Repo {
         Repo {
-            repo: "acme/orders".into(),
-            name: "orders".into(),
+            repo: "acme/orders".parse().unwrap(),
+            name: "orders".parse().unwrap(),
             host: String::new(),
             me: "me".into(),
             folder: String::new(),
@@ -722,11 +722,13 @@ mod github_owner_repo {
         ]));
         let github = GhCli::find().expect("the fake gh");
         assert_eq!(github.login("git.x.com"), Ok("me".to_string()));
-        let refused = github.unreadable("git.x.com", "acme/orders").expect("a no");
+        let refused = github
+            .unreadable("git.x.com", &"acme/orders".parse().unwrap())
+            .expect("a no");
         assert_eq!(refused.why, "HTTP 404");
         assert_eq!(refused.reach, Reach::Answered);
         let away = github
-            .unreadable("git.x.com", "acme/away")
+            .unreadable("git.x.com", &"acme/away".parse().unwrap())
             .expect("no answer");
         assert_eq!(away.reach, Reach::Offline);
         assert_eq!(
@@ -1195,7 +1197,7 @@ mod github_owner_reviews {
             "me"
         );
         github
-            .quick_repo("github.com", "acme/orders")
+            .quick_repo("github.com", &"acme/orders".parse().unwrap())
             .expect("the repo");
         assert_eq!(
             seen(&s),
@@ -1212,12 +1214,12 @@ mod github_owner_reviews {
         let github = GhCli::find().expect("the fake gh");
         assert_eq!(
             github
-                .release_list("github.com", "acme/orders")
+                .release_list("github.com", &"acme/orders".parse().unwrap())
                 .expect("the list"),
             "[]"
         );
         github
-            .latest_release("github.com", "acme/orders")
+            .latest_release("github.com", &"acme/orders".parse().unwrap())
             .expect("the latest");
         assert_eq!(
             seen(&s),
@@ -1234,7 +1236,11 @@ mod github_owner_reviews {
         let s = sandbox(&json!([{"args": ["api"], "stdout": said}]));
         let github = GhCli::find().expect("the fake gh");
         let (etag, body) = github
-            .release_list_since("github.com", "acme/orders", Some("W/\"v1\"".into()))
+            .release_list_since(
+                "github.com",
+                &"acme/orders".parse().unwrap(),
+                Some("W/\"v1\"".into()),
+            )
             .expect("the list");
         assert_eq!((etag.as_deref(), body.as_str()), (Some("W/\"v2\""), "[]"));
         assert_eq!(
@@ -1248,7 +1254,7 @@ mod github_owner_reviews {
         let _s = sandbox(&json!([{"args": ["api"], "stderr": "gh: HTTP 304", "code": 1}]));
         let github = GhCli::find().expect("the fake gh");
         assert!(matches!(
-            github.release_list_since("github.com", "acme/orders", None),
+            github.release_list_since("github.com", &"acme/orders".parse().unwrap(), None),
             Err(prw_core::GithubError::NotModified(_))
         ));
     }
@@ -1260,7 +1266,7 @@ mod github_owner_reviews {
         github
             .download(
                 "git.example.com",
-                "acme/pr-watch",
+                &"acme/pr-watch".parse().unwrap(),
                 "v1.1.0",
                 "PR-Watch-v1.1.0.zip",
                 std::path::Path::new("work"),
@@ -1280,7 +1286,7 @@ mod github_owner_reviews {
         let (etag, body) = github
             .file_since(
                 "github.com",
-                "acme/deploys",
+                &"acme/deploys".parse().unwrap(),
                 "shop/dev.yaml",
                 Some("\"f1\"".into()),
             )

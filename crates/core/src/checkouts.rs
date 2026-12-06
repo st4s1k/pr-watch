@@ -59,7 +59,10 @@ impl<'a> Checkouts<'a> {
     }
 
     fn clone_dir(&self, repo: &Repo) -> PathBuf {
-        self.state.checkouts().join(".repos").join(&repo.name)
+        self.state
+            .checkouts()
+            .join(".repos")
+            .join(repo.name.as_str())
     }
 
     pub fn clone_fetch(&self, repo: &Repo, branches: &[&str]) -> Result<PathBuf, CheckoutsError> {
@@ -81,7 +84,7 @@ impl<'a> Checkouts<'a> {
         tracking: &[String],
     ) -> Result<PathBuf, CheckoutsError> {
         let clone = self.clone_dir(repo);
-        let broken = |why| repo_said(&repo.name, why);
+        let broken = |why| repo_said(repo.name.as_str(), why);
         if !clone.join(".git").exists() {
             if let Some(folder) = clone.parent() {
                 fs::create_dir_all(folder).map_err(|why| CheckoutsError::NotMade {
@@ -126,7 +129,7 @@ impl<'a> Checkouts<'a> {
     ) -> Result<PathBuf, CheckoutsError> {
         let clone = self.clone_fetch(repo, &[branch])?;
         let place = self.state.pr_worktree(pr);
-        let broken = |why| repo_said(&repo.name, why);
+        let broken = |why| repo_said(repo.name.as_str(), why);
         let target = self.target_of(&clone, branch, head);
         if place.join(".git").exists() {
             let at = self.git.head(&place).map_err(broken)?;
@@ -165,7 +168,7 @@ impl<'a> Checkouts<'a> {
         let clone = self.clone_fetch(repo, &[branch])?;
         let place = self.state.pr_worktree(pr);
         if !place.join(".git").exists() {
-            return Err(CheckoutsError::NoCheckout(repo.name.clone()));
+            return Err(CheckoutsError::NoCheckout(repo.name.to_string()));
         }
         Ok((place, self.target_of(&clone, branch, head)))
     }
@@ -178,7 +181,7 @@ impl<'a> Checkouts<'a> {
         head: &str,
     ) -> Result<PathBuf, CheckoutsError> {
         let (place, target) = self.held(repo, pr, branch, head)?;
-        let broken = |why| repo_said(&repo.name, why);
+        let broken = |why| repo_said(repo.name.as_str(), why);
         let old = self.git.head(&place).map_err(broken)?;
         self.git.stash(&place).map_err(broken)?;
         let moved = self
@@ -190,7 +193,7 @@ impl<'a> Checkouts<'a> {
             let _ = self.git.remove_untracked(&place);
             self.git.detach(&place, &old).map_err(broken)?;
             self.git.stash_pop_index(&place).map_err(broken)?;
-            return Err(CheckoutsError::Clash(repo.name.clone()));
+            return Err(CheckoutsError::Clash(repo.name.to_string()));
         }
         self.git.add_all(&place).map_err(broken)?;
         Ok(place)
@@ -205,7 +208,7 @@ impl<'a> Checkouts<'a> {
         now: i64,
     ) -> Result<PathBuf, CheckoutsError> {
         let (place, target) = self.held(repo, pr, branch, head)?;
-        let broken = |why| repo_said(&repo.name, why);
+        let broken = |why| repo_said(repo.name.as_str(), why);
         let name = format!("{}{}", leftovers_mark(pr), clock::stamp(now));
         self.git.stash_as(&place, &name).map_err(broken)?;
         self.git.force_detach(&place, &target).map_err(broken)?;
@@ -238,11 +241,11 @@ impl<'a> Checkouts<'a> {
 
     pub fn for_ticket(&self, repo: &Repo, key: &TicketKey) -> Result<PathBuf, CheckoutsError> {
         let clone = self.clone_fetch(repo, &[])?;
-        let place = self.state.ticket_worktree(&repo.name, key);
+        let place = self.state.ticket_worktree(repo.name.as_str(), key);
         if place.join(".git").exists() {
             return Ok(place);
         }
-        let broken = |why| repo_said(&repo.name, why);
+        let broken = |why| repo_said(repo.name.as_str(), why);
         let target = format!("origin/{}", self.git.default_branch(&clone));
         self.git.prune_worktrees(&clone);
         self.git
@@ -252,7 +255,7 @@ impl<'a> Checkouts<'a> {
     }
 
     pub fn remove_ticket(&self, repo: &Repo, key: &TicketKey) -> Result<(), CheckoutsError> {
-        self.drop_worktree(repo, &self.state.ticket_worktree(&repo.name, key))
+        self.drop_worktree(repo, &self.state.ticket_worktree(repo.name.as_str(), key))
     }
 
     fn drop_leftovers(&self, clone: &Path, pr: &PrKey) -> Result<(), CheckoutsError> {

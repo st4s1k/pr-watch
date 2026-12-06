@@ -1,10 +1,12 @@
 use crate::prkey::PrNumber;
+use crate::reponame::RepoName;
+use crate::reposlug::RepoSlug;
 use crate::SettingsError;
 
 #[derive(Clone, Debug)]
 pub struct Repo {
-    pub repo: String,
-    pub name: String,
+    pub repo: RepoSlug,
+    pub name: RepoName,
     pub host: String,
     pub me: String,
     pub folder: String,
@@ -13,7 +15,7 @@ pub struct Repo {
 impl Repo {
     pub fn gh_arg(&self) -> String {
         if self.host.is_empty() || self.host == "github.com" {
-            self.repo.clone()
+            self.repo.to_string()
         } else {
             format!("{}/{}", self.host, self.repo)
         }
@@ -22,9 +24,7 @@ impl Repo {
     pub fn your_folder(&self) -> Option<std::path::PathBuf> {
         let home = crate::computer::Computer::user_dir()?;
         let folder = match self.folder.strip_prefix("~/") {
-            _ if self.folder.is_empty() => home
-                .join("Workspace")
-                .join(self.repo.rsplit('/').next().unwrap_or("")),
+            _ if self.folder.is_empty() => home.join("Workspace").join(self.repo.name()),
             Some(rest) => home.join(rest),
             None => std::path::PathBuf::from(&self.folder),
         };
@@ -35,27 +35,22 @@ impl Repo {
         self.your_folder().ok_or_else(|| {
             if self.folder.is_empty() {
                 SettingsError::NoFolder {
-                    name: self.name.clone(),
-                    short: self
-                        .repo
-                        .rsplit('/')
-                        .next()
-                        .unwrap_or(&self.name)
-                        .to_string(),
+                    name: self.name.to_string(),
+                    short: self.repo.name().to_string(),
                 }
             } else {
                 SettingsError::FolderGone {
-                    name: self.name.clone(),
+                    name: self.name.to_string(),
                     folder: self.folder.clone(),
                 }
             }
         })
     }
 
-    pub fn at(host: &str, repo: &str) -> Repo {
+    pub fn at(host: &str, repo: RepoSlug) -> Repo {
         Repo {
-            repo: repo.into(),
-            name: repo.into(),
+            name: repo.short_name(),
+            repo,
             host: host.into(),
             me: String::new(),
             folder: String::new(),
@@ -72,9 +67,11 @@ impl Repo {
             .take_while(char::is_ascii_digit)
             .collect();
         let number = PrNumber::new(number.parse().ok()?);
-        path.next()
-            .is_none()
-            .then(|| (Repo::at(host, &format!("{owner}/{repo}")), number))
+        if path.next().is_some() {
+            return None;
+        }
+        let slug: RepoSlug = format!("{owner}/{repo}").parse().ok()?;
+        Some((Repo::at(host, slug), number))
     }
 
     pub fn host_or_default(&self) -> &str {

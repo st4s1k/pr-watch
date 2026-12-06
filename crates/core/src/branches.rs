@@ -5,6 +5,7 @@ use serde_json::Value;
 use crate::gh::Failed;
 use crate::github::Wrote;
 use crate::prkey::PrNumber;
+use crate::reposlug::RepoSlug;
 use crate::settings::Repo;
 use crate::ticketkey::TicketKey;
 use crate::GithubError;
@@ -32,25 +33,25 @@ pub trait Branches: Send + Sync {
     ) -> Result<Vec<(PrNumber, String)>, GithubError>;
     fn code_holds(&self, repo: &Repo, name: &str) -> Result<bool, GithubError>;
     fn clone_repo(&self, repo: &Repo, target: &str) -> Result<(), Failed>;
-    fn release_list(&self, host: &str, repo: &str) -> Result<String, GithubError>;
-    fn latest_release(&self, host: &str, repo: &str) -> Result<String, GithubError>;
+    fn release_list(&self, host: &str, repo: &RepoSlug) -> Result<String, GithubError>;
+    fn latest_release(&self, host: &str, repo: &RepoSlug) -> Result<String, GithubError>;
     fn release_list_since(
         &self,
         host: &str,
-        repo: &str,
+        repo: &RepoSlug,
         etag: Option<String>,
     ) -> Result<(Option<String>, String), GithubError>;
     fn file_since(
         &self,
         host: &str,
-        repo: &str,
+        repo: &RepoSlug,
         path: &str,
         etag: Option<String>,
     ) -> Result<(Option<String>, String), GithubError>;
     fn download(
         &self,
         host: &str,
-        repo: &str,
+        repo: &RepoSlug,
         tag: &str,
         name: &str,
         folder: &Path,

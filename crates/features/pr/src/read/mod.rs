@@ -46,7 +46,7 @@ fn waits(why: &str) -> bool {
 
 fn numbers_of(keys: &[String], repo: &settings::Repo) -> Vec<prw_core::PrNumber> {
     keys.iter()
-        .filter_map(|key| PrKey::number_in(key, &repo.name))
+        .filter_map(|key| PrKey::number_in(key, repo.name.as_str()))
         .collect()
 }
 
@@ -112,7 +112,7 @@ impl Repos {
         let mut read = Repos::default();
         for ((repo, known), (took, one)) in repos.iter().zip(&known).zip(reads) {
             if !known.is_empty() {
-                read.seen.insert(repo.name.clone());
+                read.seen.insert(repo.name.to_string());
             }
             read.add(ctx, repo, known, took, one);
         }
@@ -128,7 +128,7 @@ impl Repos {
         read: Result<Got, Error>,
     ) {
         let mut one = RepoRead {
-            name: repo.name.clone(),
+            name: repo.name.to_string(),
             start: took.start,
             end: took.end,
             error: None,
@@ -139,33 +139,34 @@ impl Repos {
         match read {
             Ok(got) => {
                 one.prs = got.pictures.len();
-                self.take(&repo.name, got);
-                if let Some(line) = Faillog::of(&repo.name).worked(ctx.conn) {
+                self.take(repo.name.as_str(), got);
+                if let Some(line) = Faillog::of(repo.name.as_str()).worked(ctx.conn) {
                     log::action(&line);
-                    self.worked.push(repo.name.clone());
+                    self.worked.push(repo.name.to_string());
                 }
             }
             Err(why) => {
                 let why = why.to_string();
                 let waits = waits(&why);
-                if let Some((line, still)) = Faillog::of(&repo.name).failed(ctx.conn, &why, ctx.now)
+                if let Some((line, still)) =
+                    Faillog::of(repo.name.as_str()).failed(ctx.conn, &why, ctx.now)
                 {
                     log::action(&line);
                     if waits && still {
-                        self.stuck.push((repo.name.clone(), line));
+                        self.stuck.push((repo.name.to_string(), line));
                     }
                 }
                 self.unread.extend(
                     known
                         .iter()
-                        .map(|number| (repo.name.clone(), *number, why.clone())),
+                        .map(|number| (repo.name.to_string(), *number, why.clone())),
                 );
                 if waits {
-                    self.skipped.push((repo.name.clone(), why.clone()));
+                    self.skipped.push((repo.name.to_string(), why.clone()));
                     one.skipped = Some(why);
                 } else {
                     one.error = Some(why.clone());
-                    self.failed.push((repo.name.clone(), why));
+                    self.failed.push((repo.name.to_string(), why));
                 }
             }
         }

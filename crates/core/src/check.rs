@@ -66,7 +66,12 @@ impl<'a> Round<'a> {
     pub fn read_well(&self) -> Vec<&'a Repo> {
         self.repos
             .iter()
-            .filter(|repo| !self.failed.iter().any(|(name, _)| *name == repo.name))
+            .filter(|repo| {
+                !self
+                    .failed
+                    .iter()
+                    .any(|(name, _)| name == repo.name.as_str())
+            })
             .collect()
     }
 }

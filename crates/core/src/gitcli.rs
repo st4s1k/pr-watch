@@ -434,6 +434,11 @@ impl Git for GitCli {
         })
     }
 
+    fn merging(&self, dir: &Path) -> bool {
+        self.run(dir, &["rev-parse", "--git-path", "MERGE_HEAD"])
+            .is_ok_and(|path| dir.join(path).exists())
+    }
+
     fn rebasing_from(&self, dir: &Path) -> Option<String> {
         REBASE_STATES.iter().find_map(|state| {
             let name = format!("{state}/orig-head");
@@ -538,6 +543,10 @@ impl Git for GitCli {
 
     fn rebase_abort(&self, dir: &Path) -> Result<(), Failed> {
         self.done(dir, &["rebase", "--abort"])
+    }
+
+    fn merge_abort(&self, dir: &Path) -> Result<(), Failed> {
+        self.done(dir, &["merge", "--abort"])
     }
 
     fn rebase_onto(&self, dir: &Path, upstream: &str, since: Option<String>) -> Result<(), Failed> {

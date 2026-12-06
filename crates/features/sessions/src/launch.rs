@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use prw_core::claudelink::ClaudeLink;
 use prw_core::fable::Fable;
+use prw_core::git::Git;
 use prw_core::notifier::Notifier;
 use prw_core::prkey::PrKey;
 use prw_core::programs::Programs;
@@ -55,6 +56,7 @@ pub struct Launcher<'a> {
     claude: Option<&'a dyn ClaudeLink>,
     notifier: Option<&'a dyn Notifier>,
     jira: Option<&'a dyn TicketBoard>,
+    git: Option<&'a dyn Git>,
 }
 
 impl<'a> Launcher<'a> {
@@ -73,7 +75,14 @@ impl<'a> Launcher<'a> {
             claude: Some(claude),
             notifier: Some(notifier),
             jira,
+            git: None,
         }
+    }
+
+    #[must_use]
+    pub fn with_git(mut self, git: &'a dyn Git) -> Self {
+        self.git = Some(git);
+        self
     }
 
     pub fn resume_only(
@@ -91,6 +100,7 @@ impl<'a> Launcher<'a> {
             claude: None,
             notifier: None,
             jira,
+            git: None,
         }
         .resume_with(id, input)
     }
@@ -228,6 +238,27 @@ impl<'a> Launcher<'a> {
         self.resume_with(id, "")
     }
 
+    fn check_worktree(&self, conn: &store::Connection, session: &Record) -> Result<(), Error> {
+        if session.folder.is_empty() {
+            return Ok(());
+        }
+        let place = Path::new(&session.folder);
+        if !place.join(".git").exists() {
+            return Ok(());
+        }
+        let Some(git) = self.git else {
+            return Ok(());
+        };
+        let live = Record::live(conn)?
+            .into_iter()
+            .any(|one| one.folder == session.folder && one.id != session.id);
+        if !live {
+            prw_core::checkouts::give_up_stopped(git, place);
+        }
+        prw_core::checkouts::require_clean(git, place, live)?;
+        Ok(())
+    }
+
     pub fn resume_with(&self, id: &str, input: &str) -> Result<(), Error> {
         let mut conn = store::open(&self.state_dir.db())?;
         let session = Record::get(&conn, id)?.ok_or_else(|| Error::NoSession(id.into()))?;
@@ -240,6 +271,7 @@ impl<'a> Launcher<'a> {
         if kind == Kind::Mine {
             return Err(Error::MineIsNoKind);
         }
+        self.check_worktree(&conn, &session)?;
         let pr = session
             .pr
             .parse::<PrKey>()

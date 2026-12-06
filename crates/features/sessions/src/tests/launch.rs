@@ -1121,3 +1121,138 @@ fn start_from_applies_build_provider_rule_model_effort_and_fallback() {
     }
     prw_core::claudenet::ClaudeNet::clear_cache();
 }
+
+fn ended_session_in_worktree(name: &str) -> (SessionWorld, String) {
+    let world = SessionWorld::new(name);
+    let skill_dir = world.state.session_skills().join("skills/prw-pr-fix");
+    std::fs::create_dir_all(&skill_dir).unwrap();
+    std::fs::write(
+        skill_dir.join("SKILL.md"),
+        "---\nname: prw-pr-fix\n---\nbody\n",
+    )
+    .unwrap();
+    let work_dir = world.dir.join("worktree");
+    std::fs::create_dir_all(&work_dir).unwrap();
+    std::fs::write(work_dir.join(".git"), "gitdir: /fake").unwrap();
+    let job = Job {
+        kind: Kind::Fix,
+        repo: "api",
+        pr: "org/api#1",
+        ticket: "",
+        folder: Some(work_dir),
+        input: "fix it",
+        short: false,
+        pass: Pass::Full,
+    };
+    let mut sessions = MockSessions::new();
+    sessions.expect_list().returning(Vec::new);
+    sessions
+        .expect_info()
+        .returning(|id| Err(prw_core::session::ClientError::NotRunning(id.to_string())));
+    sessions
+        .expect_start()
+        .times(1)
+        .returning(|_, _, _, _| Ok(()));
+    let programs = MockPrograms::new();
+    let (claude, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier, None);
+    let Started::Started(id) = launcher.start(&job).unwrap() else {
+        panic!("expected started");
+    };
+    let mut conn = store::open(&world.state.db()).unwrap();
+    Record::set_state(&mut conn, &id, Session::Ended).unwrap();
+    (world, id)
+}
+
+#[test]
+fn resume_with_gives_up_a_stopped_rebase_before_starting() {
+    let (world, id) = ended_session_in_worktree("resume-stopped-rebase");
+    let mut git = prw_core::git::MockGit::new();
+    git.expect_rebasing().times(1).returning(|_| true);
+    git.expect_rebase_abort().times(1).returning(|_| Ok(()));
+    git.expect_merging().times(1).returning(|_| false);
+    git.expect_files().times(1).returning(|_, _| Ok(Vec::new()));
+    let mut sessions = MockSessions::new();
+    sessions.expect_list().returning(Vec::new);
+    sessions
+        .expect_info()
+        .returning(|id| Err(prw_core::session::ClientError::NotRunning(id.to_string())));
+    sessions
+        .expect_start()
+        .times(1)
+        .returning(|_, _, _, _| Ok(()));
+    let programs = MockPrograms::new();
+    let (claude, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+    let launcher =
+        Launcher::of(&world.state, &sessions, &programs, &claude, &notifier, None).with_git(&git);
+    launcher.resume_with(&id, "continue").unwrap();
+}
+
+#[test]
+fn resume_with_gives_up_a_stopped_merge_before_starting() {
+    let (world, id) = ended_session_in_worktree("resume-stopped-merge");
+    let mut git = prw_core::git::MockGit::new();
+    git.expect_rebasing().times(1).returning(|_| false);
+    git.expect_merging().times(1).returning(|_| true);
+    git.expect_merge_abort().times(1).returning(|_| Ok(()));
+    git.expect_files().times(1).returning(|_, _| Ok(Vec::new()));
+    let mut sessions = MockSessions::new();
+    sessions.expect_list().returning(Vec::new);
+    sessions
+        .expect_info()
+        .returning(|id| Err(prw_core::session::ClientError::NotRunning(id.to_string())));
+    sessions
+        .expect_start()
+        .times(1)
+        .returning(|_, _, _, _| Ok(()));
+    let programs = MockPrograms::new();
+    let (claude, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+    let launcher =
+        Launcher::of(&world.state, &sessions, &programs, &claude, &notifier, None).with_git(&git);
+    launcher.resume_with(&id, "continue").unwrap();
+}
+
+#[test]
+fn resume_with_refuses_a_dirty_worktree_with_no_live_session() {
+    let (world, id) = ended_session_in_worktree("resume-dirty-worktree");
+    let mut git = prw_core::git::MockGit::new();
+    git.expect_rebasing().times(1).returning(|_| false);
+    git.expect_merging().times(1).returning(|_| false);
+    git.expect_files()
+        .times(1)
+        .returning(|_, _| Ok(vec!["src/lib.rs".into()]));
+    let mut sessions = MockSessions::new();
+    sessions.expect_start().times(0);
+    let programs = MockPrograms::new();
+    let (claude, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+    let launcher =
+        Launcher::of(&world.state, &sessions, &programs, &claude, &notifier, None).with_git(&git);
+    let err = launcher.resume_with(&id, "continue").unwrap_err();
+    assert!(
+        matches!(err, Error::Checkouts(prw_core::CheckoutsError::Unsaved(_))),
+        "{err}"
+    );
+}
+
+#[test]
+fn resume_with_resumes_a_clean_worktree() {
+    let (world, id) = ended_session_in_worktree("resume-clean-worktree");
+    let mut git = prw_core::git::MockGit::new();
+    git.expect_rebasing().times(1).returning(|_| false);
+    git.expect_merging().times(1).returning(|_| false);
+    git.expect_files().times(1).returning(|_, _| Ok(Vec::new()));
+    let mut sessions = MockSessions::new();
+    sessions.expect_list().returning(Vec::new);
+    sessions
+        .expect_info()
+        .returning(|id| Err(prw_core::session::ClientError::NotRunning(id.to_string())));
+    sessions
+        .expect_start()
+        .times(1)
+        .returning(|_, _, _, _| Ok(()));
+    let programs = MockPrograms::new();
+    let (claude, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+    let launcher =
+        Launcher::of(&world.state, &sessions, &programs, &claude, &notifier, None).with_git(&git);
+    launcher.resume_with(&id, "continue").unwrap();
+}

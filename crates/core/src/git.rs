@@ -66,6 +66,7 @@ pub trait Git: Send + Sync {
     fn count(&self, dir: &Path, from: &str, to: &str) -> Result<u32, Failed>;
     fn worktrees(&self, dir: &Path) -> Vec<(PathBuf, Option<String>)>;
     fn rebasing(&self, dir: &Path) -> bool;
+    fn merging(&self, dir: &Path) -> bool;
     fn rebasing_from(&self, dir: &Path) -> Option<String>;
     fn rebasing_branch(&self, dir: &Path) -> Option<String>;
     fn merges(&self, dir: &Path, base: &str, head: &str) -> Result<bool, GitError>;
@@ -80,6 +81,7 @@ pub trait Git: Send + Sync {
     fn move_branch(&self, dir: &Path, branch: &str, new: &str, old: &str) -> bool;
     fn write_tree(&self, dir: &Path) -> Result<String, Failed>;
     fn rebase_abort(&self, dir: &Path) -> Result<(), Failed>;
+    fn merge_abort(&self, dir: &Path) -> Result<(), Failed>;
     fn rebase_onto(&self, dir: &Path, upstream: &str, since: Option<String>) -> Result<(), Failed>;
     fn rebase_continue(&self, dir: &Path) -> Result<(), Failed>;
     fn detach(&self, dir: &Path, target: &str) -> Result<(), Failed>;

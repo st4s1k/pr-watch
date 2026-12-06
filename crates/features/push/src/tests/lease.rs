@@ -19,7 +19,9 @@ fn refused(words: &'static str, now: &'static str) -> MockGit {
 
 #[test]
 fn a_branch_moved_since_the_read_is_lost() {
-    let sent = send(&refused("! [rejected] stale info", "theirs"));
+    let mut git = refused("! [rejected] stale info", "theirs");
+    git.expect_head().returning(|_| Ok("ours".into()));
+    let sent = send(&git);
     assert_eq!(sent.unwrap(), Sent::Lost);
 }
 
@@ -37,4 +39,11 @@ fn a_push_that_went_through_reads_no_remote_head() {
 fn a_refusal_that_reaches_nobody_is_an_error_not_refused() {
     let why = send(&refused(OFFLINE, "read")).unwrap_err();
     assert_eq!(why.to_string(), OFFLINE);
+}
+
+#[test]
+fn a_failed_push_whose_remote_head_equals_local_head_is_pushed() {
+    let mut git = refused("! [rejected] stale info", "pushed");
+    git.expect_head().returning(|_| Ok("pushed".into()));
+    assert_eq!(send(&git).unwrap(), Sent::Pushed);
 }

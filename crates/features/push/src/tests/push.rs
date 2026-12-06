@@ -66,7 +66,9 @@ fn failing(why: &'static str, remote: Result<&'static str, &'static str>) -> Moc
 }
 
 fn lost() -> MockGit {
-    failing("! [rejected] stale info", Ok("theirs"))
+    let mut git = failing("! [rejected] stale info", Ok("theirs"));
+    git.expect_head().returning(|_| Ok("ours".into()));
+    git
 }
 
 fn run(
@@ -316,6 +318,7 @@ fn a_lost_lease_keeps_the_staged_message() {
         .returning(|_, _, _| Err(Failed::Said("! [rejected] stale info".into())));
     git.expect_remote_head()
         .returning(|_, _| Ok(Some("theirs".into())));
+    git.expect_head().returning(|_| Ok("ours".into()));
     let (outcome, _) = quietly(&mut world, &git).unwrap();
     assert_eq!(outcome, Outcome::LeaseLost);
     assert_eq!(
@@ -336,4 +339,30 @@ fn a_message_the_head_already_has_is_not_amended_again() {
         .returning(|_, _, _| Ok(()));
     let (outcome, _) = quietly(&mut world, &git).unwrap();
     assert_eq!(outcome, Outcome::Pushed);
+}
+
+#[test]
+fn a_push_retried_after_a_crash_keeps_its_replies_and_makes_them_due() {
+    let mut world = pushing("retry-after-crash");
+    world.reply(KEY, "th-1", "Done.");
+    let mut git = MockGit::new();
+    git.expect_staged().returning(|_| false);
+    git.expect_push_leased()
+        .times(1)
+        .returning(|_, _, _| Err(Failed::Said("! [rejected] stale info".into())));
+    git.expect_remote_head()
+        .returning(|_, _| Ok(Some("pushed".into())));
+    git.expect_head().returning(|_| Ok("pushed".into()));
+    no_local_branch(&mut git);
+    let reads = quiet_thread();
+    let mut writes = MockPrWrites::new();
+    writes
+        .expect_reply()
+        .withf(|_, _, thread, body| thread == "th-1" && body.contains("Done."))
+        .times(1)
+        .returning(|_, _, _, _| Wrote::Done(String::new()));
+    let (outcome, _) = run(&mut world, &git, &writes, &reads).unwrap();
+    assert_eq!(outcome, Outcome::Pushed);
+    assert_eq!(world.state(KEY), Pr::InReview);
+    assert!(world.written(KEY).is_empty());
 }

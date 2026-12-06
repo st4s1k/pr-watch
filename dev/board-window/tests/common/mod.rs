@@ -77,7 +77,7 @@ fn drawn_in(builder: HarnessBuilder<Board>, board: Board, width: f32) -> Harness
         .with_size(egui::vec2(width, 900.0))
         .with_pixels_per_point(2.0)
         .build_ui_state(|ui, b: &mut Board| b.ui(ui), board);
-    settle(&mut h);
+    h.run_steps(1);
     tall(&mut h);
     h
 }
@@ -141,7 +141,7 @@ pub fn tall(h: &mut Harness<'static, Board>) {
         .fold(0.0, f32::max);
     let width = h.ctx.content_rect().width();
     h.set_size(egui::vec2(width, foot + 16.0));
-    settle(h);
+    h.run_steps(2);
 }
 
 pub fn band_rect(h: &Harness<'static, Board>) -> Rect {

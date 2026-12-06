@@ -18,6 +18,7 @@ pub mod controls;
 pub mod costchart;
 pub mod costtable;
 pub mod curve;
+pub mod dayfixture;
 pub mod days;
 pub mod dayscale;
 pub mod dayview;

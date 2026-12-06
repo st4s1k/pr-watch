@@ -34,7 +34,7 @@ pub mod itemcosts;
 pub mod items;
 pub mod jobclock;
 pub mod jobrows;
-pub(crate) mod jobs;
+pub mod jobs;
 mod kept;
 pub mod landed;
 pub mod lanes;

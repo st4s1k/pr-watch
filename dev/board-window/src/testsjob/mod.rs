@@ -186,6 +186,7 @@ impl TestsJob {
                 }
             }
             End::Slept => {
+                w.say(&format!("tests {tag}: the Mac slept"));
                 w.tests_job(Step::Idle, "", "");
                 Suite::Stopped("the Mac slept during it".to_string())
             }

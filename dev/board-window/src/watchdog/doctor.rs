@@ -61,9 +61,9 @@ impl Doctor {
              suite but passes 3 of 3 alone is a flake: it does not block, name it. Fix the cause where it lies, so it fixes \
              itself next time: a fault in PR Watch's scripts as an S · bug item for the bug runner (its text in \
              {home}/sessions/doctor-<name>.item: its bold title, then *(S · bug)*, then what went wrong; then run \
-             {t}/{PROGRAM} run queue-add --force doctor-<name> {home}/sessions/doctor-<name>.item); a fault in the tools (the \
+             {t}/{PROGRAM} run queue-add --force {home}/sessions/doctor-<name>.item); a fault in the tools (the \
              runners, the watchdog, the dev board) as a tools item the same way, with --lane tools ({t}/{PROGRAM} run queue-add \
-             --force --lane tools doctor-<name> {home}/sessions/doctor-<name>.item: its bold title first, then *(S · bug)*, then \
+             --force --lane tools {home}/sessions/doctor-<name>.item: its bold title first, then *(S · bug)*, then \
              what went wrong; it lands in the tools' queue folder at its place by the rule; never edit BUILDING.md yourself). Never edit the \
              tools' scripts yourself, never push to main any other way, never force-push, never touch the installed app, \
              its LaunchAgent, \

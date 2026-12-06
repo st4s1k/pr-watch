@@ -114,9 +114,15 @@ fn item_of(
     let Some(json) = json else {
         return Default::default();
     };
-    let md = json["content"][0].as_str().and_then(|p| {
-        kept.read(&queue.join(p))
-            .or_else(|| shown_at(kept, repo, &c.queue, p))
+    let md = [
+        json["id"].as_str().map(|id| format!("items/{id}.md")),
+        json["content"][0].as_str().map(str::to_string),
+    ]
+    .into_iter()
+    .flatten()
+    .find_map(|p| {
+        kept.read(&queue.join(&p))
+            .or_else(|| shown_at(kept, repo, &c.queue, &p))
     });
     let size = json["size"].as_str().unwrap_or("").to_string();
     (

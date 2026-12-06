@@ -14,8 +14,7 @@ use std::fmt::Write as _;
 use std::io::Write;
 use std::path::Path;
 
-pub const ARGS: &str =
-    "<name> <item file> [--dry-run] [--force] [--lane app|bugs|tools|tests|refactor]";
+pub const ARGS: &str = "<item file> [--dry-run] [--force] [--lane app|bugs|tools|tests|refactor]";
 const BY: &str = "queue-add";
 pub const HELP: &str = "a new queue item put in its queue folder at the place the queue rule gives it (committed and pushed on the queue branch). It needs the size tag, gets a Queued line; an item with its title already there is refused. An item that is no bug or refactor needs a line `Follows: DECISIONS <commit or quoted entry title>` that DECISIONS.md holds (--force passes it). It is stamped medium priority; a line `Topic: dev/topics/<name>.md` of a topic with a priority gives that one (urgent becomes high). A Confirmed time later than the clock is refused, --force too. No --lane: a bug goes to bugs, the rest to app; a dev tools bug (every path under its Files line is the dev tools') goes to tools, and --lane bugs refuses it. Then the fold question: queue-propose asks a session whether it folds with queued items.";
 
@@ -117,9 +116,13 @@ pub fn add_with(q: &Queue, args: &[String], strings: &Strings) -> Said {
         args.iter().any(|a| a == "--force"),
     );
     rest.retain(|a| *a != "--dry-run" && *a != "--force");
-    let [name, file] = rest[..] else {
+    let [file] = rest[..] else {
         return told.fail(1, &format!("usage: prw-dev run queue-add {ARGS}"));
     };
+    let stem = Path::new(file)
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("");
     let raw = match std::fs::read_to_string(file) {
         Ok(raw) => raw,
         Err(e) => return told.fail(1, &format!("queue-add: {file}: {e}")),
@@ -129,7 +132,7 @@ pub fn add_with(q: &Queue, args: &[String], strings: &Strings) -> Said {
         return told.fail(1, &format!("not queued: {why}"));
     }
     let pattern = strings.pattern();
-    let (clean, count) = match Scrub::text(&Checks::with_record(name, &text), pattern.as_deref()) {
+    let (clean, count) = match Scrub::text(&Checks::with_record(stem, &text), pattern.as_deref()) {
         Ok(got) => got,
         Err(why) => return told.fail(1, &format!("queue-add: {why}")),
     };
@@ -199,7 +202,7 @@ pub fn add_with(q: &Queue, args: &[String], strings: &Strings) -> Said {
     }
     let lock = DevHome::of(&q.tools).join("state/queue-folder.lock.d");
     let got = with_lock(&lock, || {
-        let id = q.add(&lane, name, &text)?;
+        let id = q.add(&lane, &text)?;
         let stamped = stamp(q, &text, &lane, &id)?;
         q.branch.save(&format!("added: {}", Checks::title(&text)));
         Ok::<_, Error>((id, stamped))
@@ -232,7 +235,8 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
     done.code
 }
 
-pub fn add_job(q: &Queue, name: &str, text: &str, lane: &str, force: bool) -> (bool, String) {
+pub fn add_job(q: &Queue, text: &str, lane: &str, force: bool) -> (bool, String) {
+    let name = crate::queue::text::slug(&crate::queue::text::title_of_text(text));
     let path = DevHome::of(&q.tools)
         .join("sessions")
         .join(format!("{name}.item"));
@@ -242,7 +246,6 @@ pub fn add_job(q: &Queue, name: &str, text: &str, lane: &str, force: bool) -> (b
         return (false, format!("{}: {e}", path.display()));
     }
     let mut words = vec![
-        name.to_string(),
         path.display().to_string(),
         "--lane".to_string(),
         lane.to_string(),

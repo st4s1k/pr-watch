@@ -1286,3 +1286,30 @@ fn a_lane_waiting_for_quota_room_or_at_a_pause_here_mark_is_not_flagged() {
     );
     assert!(!idle(&marked));
 }
+
+#[test]
+fn pre_migration_legacy_content_files_are_not_flagged_missing_or_orphan() {
+    let t = Tools::new("gc-legacy");
+    t.item(
+        "app",
+        "drift",
+        json!({"title": "Drifted", "content": ["items/old-drift.md"]}),
+    );
+    fs::remove_file(t.path().join("queue/items/drift.md")).unwrap();
+    t.file("queue/items/old-drift.md", "Drifted words.\n");
+    t.item(
+        "app",
+        "two",
+        json!({"title": "Two", "content": ["items/two-1.md", "items/two-2.md"]}),
+    );
+    fs::remove_file(t.path().join("queue/items/two.md")).unwrap();
+    t.file("queue/items/two-1.md", "Part one.\n");
+    t.file("queue/items/two-2.md", "Part two.\n");
+
+    let report = check(&t, &[], T0);
+    assert_eq!(why_of(&t, "Drifted"), Vec::<String>::new());
+    assert_eq!(why_of(&t, "Two"), Vec::<String>::new());
+    for name in ["old-drift.md", "two-1.md", "two-2.md"] {
+        assert!(!report.contains(name), "{report}");
+    }
+}

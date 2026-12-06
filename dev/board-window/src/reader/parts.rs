@@ -3,6 +3,7 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
 use std::collections::HashMap;
+use std::fmt::Write as _;
 use std::sync::LazyLock;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -289,12 +290,62 @@ pub fn list_line(md: &str) -> String {
         .map_or(String::new(), |(_, line)| line.trim().to_string())
 }
 
-pub fn total_of_item(content_len: usize, md: &str) -> Option<u32> {
-    if content_len >= 2 {
-        Some(u32::try_from(content_len).unwrap_or(u32::MAX))
-    } else {
-        parts_of(md).and_then(|p| p.total)
+pub fn total_of_item(md: &str) -> Option<u32> {
+    parts_of(md).and_then(|p| p.total)
+}
+
+fn is_part_marker(line: &str) -> bool {
+    line.trim()
+        .strip_prefix("Part ")
+        .and_then(|n| n.parse::<u32>().ok())
+        .is_some_and(|n| n >= 2)
+}
+
+pub fn split_parts(md: &str) -> Vec<String> {
+    let mut out = vec![];
+    let mut cur = String::new();
+    let mut fenced = false;
+    for line in md.split_inclusive('\n') {
+        let fence = line.trim_start().starts_with("```");
+        if !fenced && !fence && is_part_marker(line) {
+            let trimmed = cur.trim();
+            out.push(if trimmed.is_empty() {
+                String::new()
+            } else {
+                format!("{trimmed}\n")
+            });
+            cur.clear();
+        } else {
+            cur.push_str(line);
+        }
+        fenced ^= fence;
     }
+    let trimmed = cur.trim();
+    if !trimmed.is_empty() || !out.is_empty() {
+        out.push(if trimmed.is_empty() {
+            String::new()
+        } else {
+            format!("{trimmed}\n")
+        });
+    }
+    out
+}
+
+pub fn join_parts(parts: &[String]) -> String {
+    if parts.is_empty() {
+        return String::new();
+    }
+    let mut out = String::new();
+    for (i, part) in parts.iter().enumerate() {
+        if i > 0 {
+            let _ = write!(out, "\n\nPart {}\n\n", i + 1);
+        }
+        out.push_str(part.trim());
+    }
+    if !out.is_empty() {
+        out.push('\n');
+    }
+    out
 }
 
 pub fn part_title(head: &str, n: u32, total: Option<u32>, words: &str) -> String {

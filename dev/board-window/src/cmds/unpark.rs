@@ -1,6 +1,5 @@
 use super::{queueadd, queuedir};
 use crate::cmds::devhome::DevHome;
-use crate::queue::text::slug;
 use crate::reader::items::lanes;
 use std::path::Path;
 
@@ -48,7 +47,7 @@ impl Unpark {
                 file.unwrap_or("(none given)")
             ));
         };
-        let mut words = vec![slug(title), file.to_string(), "--force".to_string()];
+        let mut words = vec![file.to_string(), "--force".to_string()];
         if lane != "app" {
             words.extend(["--lane".to_string(), lane.to_string()]);
         }

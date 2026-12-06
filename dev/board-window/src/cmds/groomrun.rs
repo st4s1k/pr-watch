@@ -99,7 +99,7 @@ pub fn fold_rules(t: &str, repo: &str, scope: &str) -> String {
         "<queue|bugs|refactor>"
     };
     let how = format!(
-        "To fold: put the merged item in a file and run {t}/{PROGRAM} run queue-add <name> <file> {lane} --force, then for each part still queued \
+        "To fold: put the merged item in a file and run {t}/{PROGRAM} run queue-add <file> {lane} --force, then for each part still queued \
 {t}/{PROGRAM} run groom drop {drop} \"<part title start>\" \"folded into <the merged title>\"."
     );
     format!(

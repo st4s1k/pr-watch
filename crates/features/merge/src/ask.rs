@@ -99,11 +99,11 @@ impl Ask<'_> {
         format!("reviewers:{}", self.picture.key)
     }
 
-    fn number(&self) -> u64 {
+    fn number(&self) -> prw_core::PrNumber {
         self.picture
             .key
             .parse::<PrKey>()
-            .map_or(0, |pr| pr.number())
+            .map_or(prw_core::PrNumber::default(), |pr| pr.number())
     }
 
     fn not_asked(&self, state_dir: &StateDir, why: &str) {

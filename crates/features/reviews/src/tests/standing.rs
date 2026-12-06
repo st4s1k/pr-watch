@@ -74,7 +74,7 @@ fn a_stacked_pr_whose_base_branch_has_no_open_pr_says_it_merged() {
 fn a_stacked_pr_under_an_open_pr_names_it() {
     let pic = Picture {
         base: "feature/a".into(),
-        base_pr: 12,
+        base_pr: prw_core::PrNumber::new(12),
         mine: true,
         ..pic()
     };

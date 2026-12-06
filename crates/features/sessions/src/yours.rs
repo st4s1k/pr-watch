@@ -11,7 +11,7 @@ use crate::pulled::Pulled;
 pub struct OpenPr {
     pub key: String,
     pub repo: String,
-    pub number: u64,
+    pub number: prw_core::PrNumber,
     pub title: String,
     pub word: String,
     pub owner: String,

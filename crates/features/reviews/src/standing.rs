@@ -28,7 +28,7 @@ impl Standing<'_> {
             "unknown".into()
         } else if pic.base == pic.main {
             format!("none, it is into {}", pic.main)
-        } else if pic.base_pr > 0 {
+        } else if pic.base_pr.get() > 0 {
             format!("#{} is still open", pic.base_pr)
         } else if pic.mine {
             format!("no open PR has branch {}: it merged or closed", pic.base)

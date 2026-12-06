@@ -533,7 +533,7 @@ impl<'a> SessionWords<'a> {
         ));
         error.link = Some(format!("https://{}/{}/pull/{number}", repo.host, repo.repo));
         error.repo = Some(repo.name.clone());
-        error.pr = i64::try_from(number).ok();
+        error.pr = i64::try_from(number.get()).ok();
         error.send(state_dir);
         log::action(&format!(
             "{what}: the lock end-pass left is still on after one more try"

@@ -119,7 +119,7 @@ impl<'a> Ready<'a> {
                 (None, None) => {}
             }
         }
-        if self.card.pic.base_pr > 0 {
+        if self.card.pic.base_pr.get() > 0 {
             let under = format!("#{}", self.card.pic.base_pr);
             found.push(plain(
                 4,

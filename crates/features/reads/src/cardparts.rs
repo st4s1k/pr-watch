@@ -1,10 +1,11 @@
+use prw_core::prkey::PrKey;
 use prw_core::wire::Failure;
 use serde_json::Value;
 
 #[cfg_attr(test, mockall::automock)]
 pub trait CardParts {
     fn ticket(&self, key: &str) -> Result<String, Failure>;
-    fn pr(&self, repo: &str, number: &str) -> Result<String, Failure>;
+    fn pr(&self, pr: &PrKey) -> Result<String, Failure>;
     fn my_prs(&self) -> Result<Value, Failure>;
     fn queue(&self) -> Result<Value, Failure>;
     fn sessions(&self, keys: &[String], prs: &[String]) -> Result<Vec<String>, Failure>;

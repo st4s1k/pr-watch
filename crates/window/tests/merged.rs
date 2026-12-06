@@ -25,10 +25,10 @@ fn reviews_window(name: &str, prw: Watching) -> Harness<'static, App> {
     harness
 }
 
-fn pr(repo: &str, number: u32) -> MergedPr {
+fn pr(repo: &str, number: u64) -> MergedPr {
     MergedPr {
         repo: repo.into(),
-        pr: number,
+        pr: prw_core::PrNumber::new(number),
     }
 }
 

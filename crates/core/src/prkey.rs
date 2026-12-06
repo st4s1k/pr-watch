@@ -1,19 +1,65 @@
 use crate::wire::{refused, Failure};
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::fmt;
 use std::str::FromStr;
 
+#[repr(transparent)]
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
+#[serde(transparent)]
+pub struct PrNumber(u64);
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NotANumber(String);
+
+impl PrNumber {
+    pub fn new(number: u64) -> PrNumber {
+        PrNumber(number)
+    }
+
+    pub fn get(self) -> u64 {
+        self.0
+    }
+}
+
+impl fmt::Display for PrNumber {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(out, "{}", self.0)
+    }
+}
+
+impl FromStr for PrNumber {
+    type Err = NotANumber;
+
+    fn from_str(text: &str) -> Result<PrNumber, NotANumber> {
+        text.trim_start_matches('#')
+            .parse()
+            .map(PrNumber)
+            .map_err(|_| NotANumber(text.to_string()))
+    }
+}
+
+impl fmt::Display for NotANumber {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(out, "{} is not a PR number", self.0)
+    }
+}
+
+impl std::error::Error for NotANumber {}
+
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct PrKey {
     repo: String,
-    number: u64,
+    number: PrNumber,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NotAKey(String);
 
 impl PrKey {
-    pub fn new(repo: impl Into<String>, number: u64) -> PrKey {
+    pub fn new(repo: impl Into<String>, number: PrNumber) -> PrKey {
         PrKey {
             repo: repo.into(),
             number,
@@ -22,7 +68,6 @@ impl PrKey {
 
     pub fn said(repo: &str, number: &str) -> Result<PrKey, Failure> {
         number
-            .trim_start_matches('#')
             .parse()
             .map(|number| PrKey::new(repo, number))
             .map_err(|_| refused(format!("{number} is not a PR number")))
@@ -31,7 +76,7 @@ impl PrKey {
     pub fn pressed(request: &Value) -> PrKey {
         PrKey::new(
             request["repo"].as_str().unwrap_or_default(),
-            request["pr"].as_u64().unwrap_or_default(),
+            PrNumber::new(request["pr"].as_u64().unwrap_or_default()),
         )
     }
 
@@ -39,7 +84,7 @@ impl PrKey {
         &self.repo
     }
 
-    pub fn number(&self) -> u64 {
+    pub fn number(&self) -> PrNumber {
         self.number
     }
 
@@ -52,13 +97,13 @@ impl PrKey {
             .map_or_else(|_| key.to_string(), |pr| pr.shown())
     }
 
-    pub fn parts_of(key: &str) -> (&str, u64) {
+    pub fn parts_of(key: &str) -> (&str, PrNumber) {
         key.split_once('#')
-            .and_then(|(repo, number)| Some((repo, number.parse().ok()?)))
-            .unwrap_or((key, 0))
+            .and_then(|(repo, number)| Some((repo, PrNumber::new(number.parse::<u64>().ok()?))))
+            .unwrap_or((key, PrNumber::default()))
     }
 
-    pub fn number_in(key: &str, repo: &str) -> Option<u64> {
+    pub fn number_in(key: &str, repo: &str) -> Option<PrNumber> {
         let pr: PrKey = key.parse().ok()?;
         (pr.repo == repo).then_some(pr.number)
     }
@@ -83,7 +128,9 @@ impl FromStr for PrKey {
 
     fn from_str(key: &str) -> Result<PrKey, NotAKey> {
         key.split_once('#')
-            .and_then(|(repo, number)| Some(PrKey::new(repo, number.parse().ok()?)))
+            .and_then(|(repo, number)| {
+                Some(PrKey::new(repo, PrNumber::new(number.parse::<u64>().ok()?)))
+            })
             .ok_or_else(|| NotAKey(key.to_string()))
     }
 }

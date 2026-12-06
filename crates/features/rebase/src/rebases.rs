@@ -123,9 +123,11 @@ impl<'a> Rebases<'a> {
                 let why = match (&target.under, &built_on) {
                     (Some(one), _) if one.base_set => Why::Merged(one.number),
                     (Some(one), _) => Why::Squashed(one.number),
-                    (None, Some((other, _))) => {
-                        Why::Moved(other.parse::<PrKey>().map_or(0, |one| one.number()))
-                    }
+                    (None, Some((other, _))) => Why::Moved(
+                        other
+                            .parse::<PrKey>()
+                            .map_or(prw_core::PrNumber::default(), |one| one.number()),
+                    ),
                     (None, None) => Why::Main,
                 };
                 let told = Pushed {

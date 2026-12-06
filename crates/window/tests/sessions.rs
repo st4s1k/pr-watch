@@ -787,11 +787,11 @@ fn pressed(seen: &Arc<Mutex<Seen>>) -> Vec<CardAction> {
     seen.lock().unwrap().presses.clone()
 }
 
-fn session_press(id: &str, repo: Option<&str>, pr: Option<u32>, word: &str) -> CardAction {
+fn session_press(id: &str, repo: Option<&str>, pr: Option<u64>, word: &str) -> CardAction {
     CardAction::Session {
         id: id.into(),
         repo: repo.map(String::from),
-        pr,
+        pr: pr.map(prw_core::PrNumber::new),
         key: String::new(),
         word: word.into(),
     }
@@ -842,7 +842,7 @@ fn a_rows_presses_parse_and_each_row_draws_its_own() {
     let first = &answer.rows[0];
     assert_eq!(
         (first.repo.as_deref(), first.pr),
-        (Some("api"), Some(212)),
+        (Some("api"), Some(prw_core::PrNumber::new(212))),
         "a review names its PR"
     );
     assert!(first.presses[0].ask.is_none(), "Export asks nothing");

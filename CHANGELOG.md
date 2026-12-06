@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### One type for PR numbers
+
+- **Changed** Nothing changes for you. PR numbers now use one `PrNumber` type across the app instead of bare integers and strings.
+
 ### The automatic update no longer waits for a note file Claude changed
 
 - **Fixed** The automatic update no longer stops at "Uncommitted changes" when the only changed file is a note under

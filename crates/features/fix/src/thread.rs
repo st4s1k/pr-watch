@@ -228,7 +228,11 @@ impl Lines {
         card: &Value,
     ) -> Result<Value, Error> {
         let repo = card["repo"].as_str().unwrap_or_default();
-        let key = PrKey::new(repo, card["number"].as_u64().unwrap_or(0)).to_string();
+        let key = PrKey::new(
+            repo,
+            prw_core::PrNumber::new(card["number"].as_u64().unwrap_or(0)),
+        )
+        .to_string();
         let session = Tell::holder(conn, &key);
         let told = session.as_ref().map(|one| Told::of(conn, &key, one));
         let auto = Wait::on(conn, state_dir, &key)?;

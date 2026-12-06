@@ -7,7 +7,7 @@ const SETTINGS_LINES: [&str; 3] = [
 pub struct Said {
     pub kind: &'static str,
     pub repo: Option<String>,
-    pub number: Option<u64>,
+    pub number: Option<prw_core::PrNumber>,
     pub short: String,
     pub link: Option<String>,
 }
@@ -124,7 +124,7 @@ impl Said {
         }
         let (name, rest) = text.split_once(" PR ")?;
         let (number, body) = rest.split_once(": ")?;
-        let number: u64 = number.parse().ok()?;
+        let number: prw_core::PrNumber = prw_core::PrNumber::new(number.parse::<u64>().ok()?);
         if name.is_empty()
             || !name
                 .chars()

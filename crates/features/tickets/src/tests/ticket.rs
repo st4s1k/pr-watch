@@ -13,7 +13,7 @@ fn the_merged_word_tells_only_the_last_merge_to_write_the_note() {
     };
     let pr = |number: &str, merged: bool| Pr {
         repo: "orders".into(),
-        number: number.into(),
+        number: number.parse().unwrap(),
         merged,
         closed: false,
     };

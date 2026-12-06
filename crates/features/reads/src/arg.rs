@@ -1,10 +1,11 @@
+use prw_core::prkey::PrNumber;
 use prw_core::wire::{usage, Failure};
 
 #[derive(Clone, Copy)]
 pub(crate) struct Arg<'a>(pub(crate) &'a str);
 
 impl<'a> Arg<'a> {
-    pub(crate) fn number(self) -> Result<u64, Failure> {
+    pub(crate) fn number(self) -> Result<PrNumber, Failure> {
         let Self(text) = self;
         let refused = || usage(format!("{text:?} is not a PR number"));
         if text.is_empty() || !text.bytes().all(|b| b.is_ascii_digit()) {

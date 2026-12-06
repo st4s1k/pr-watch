@@ -87,11 +87,15 @@ impl CodeText<'_> {
             .map_err(|why| usage(said(why)))
     }
 
-    fn pr_clone(&self, n: u64) -> Result<PathBuf, Failure> {
+    fn pr_clone(&self, n: prw_core::PrNumber) -> Result<PathBuf, Failure> {
         self.checkouts.clone_fetch_pr(self.repo, n).map_err(usage)
     }
 
-    fn pr_rev(&self, n: u64, at: Option<&str>) -> Result<(PathBuf, String), Failure> {
+    fn pr_rev(
+        &self,
+        n: prw_core::PrNumber,
+        at: Option<&str>,
+    ) -> Result<(PathBuf, String), Failure> {
         let at = at.map(Self::commit).transpose()?;
         let clone = self.pr_clone(n)?;
         let Some(at) = at else {

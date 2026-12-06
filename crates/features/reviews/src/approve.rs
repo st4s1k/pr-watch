@@ -23,12 +23,12 @@ impl<'a> Approve<'a> {
             request["repo"].as_str().unwrap_or_default(),
             request["head"].as_str().unwrap_or_default(),
         );
-        let number = request["pr"].as_u64().unwrap_or(0);
+        let number = prw_core::PrNumber::new(request["pr"].as_u64().unwrap_or(0));
         let said =
             |code: u16, ok: bool, message: String| (code, json!({"ok": ok, "message": message}));
         let Some(repo) = Settings::of(self.state_dir)
             .repo(name)
-            .filter(|_| number > 0)
+            .filter(|_| number.get() > 0)
         else {
             return said(
                 400,

@@ -44,7 +44,7 @@ fn waits(why: &str) -> bool {
     matches!(reach(why), Reach::Turned | Reach::Offline)
 }
 
-fn numbers_of(keys: &[String], repo: &settings::Repo) -> Vec<u64> {
+fn numbers_of(keys: &[String], repo: &settings::Repo) -> Vec<prw_core::PrNumber> {
     keys.iter()
         .filter_map(|key| PrKey::number_in(key, &repo.name))
         .collect()
@@ -53,7 +53,7 @@ fn numbers_of(keys: &[String], repo: &settings::Repo) -> Vec<u64> {
 fn read_all(
     github: Option<(&dyn PrReads, &dyn PrWrites)>,
     repos: &[settings::Repo],
-    known: &[Vec<u64>],
+    known: &[Vec<prw_core::PrNumber>],
     again: &[String],
 ) -> Vec<(Timed, Result<Got, Error>)> {
     let Some((reads, writes)) = github else {
@@ -90,7 +90,7 @@ pub struct Repos {
     worked: Vec<String>,
     pub seen: HashSet<String>,
     pub names: Vec<(String, String)>,
-    unread: Vec<(String, u64, String)>,
+    unread: Vec<(String, prw_core::PrNumber, String)>,
     main: Vec<Notice>,
 }
 
@@ -102,7 +102,8 @@ impl Repos {
         github: Option<(&dyn PrReads, &dyn PrWrites)>,
     ) -> Result<Repos, Failure> {
         let open = PullRequest::open_keys(ctx)?;
-        let known: Vec<Vec<u64>> = repos.iter().map(|repo| numbers_of(&open, repo)).collect();
+        let known: Vec<Vec<prw_core::PrNumber>> =
+            repos.iter().map(|repo| numbers_of(&open, repo)).collect();
         let again = ctx.merged_to_read_again(Settings::of(state_dir).merged_keep())?;
         let reads = read_all(github, repos, &known, &again);
         if process::is_halted() {
@@ -122,7 +123,7 @@ impl Repos {
         &mut self,
         ctx: &mut Ctx,
         repo: &settings::Repo,
-        known: &[u64],
+        known: &[prw_core::PrNumber],
         took: Timed,
         read: Result<Got, Error>,
     ) {

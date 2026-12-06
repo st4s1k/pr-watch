@@ -24,7 +24,13 @@ fn send(wrote: Wrote, reads: &MockPrReads) -> Result<String, String> {
         writes: &writes,
         reads,
     }
-    .send(&repo, &PrKey::new("orders", 7), HEAD, "a finding", &[])
+    .send(
+        &repo,
+        &PrKey::new("orders", prw_core::PrNumber::new(7)),
+        HEAD,
+        "a finding",
+        &[],
+    )
     .map_err(|why| why.line)
 }
 

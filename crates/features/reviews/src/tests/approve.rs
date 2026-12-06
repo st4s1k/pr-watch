@@ -35,7 +35,9 @@ fn a_pressed_approval_is_posted_once_at_the_offered_head_and_the_offer_goes() {
     let mut writes = MockPrWrites::new();
     writes
         .expect_approve()
-        .withf(|repo, number, head| repo.repo == "acme/orders" && *number == 301 && head == "h301")
+        .withf(|repo, number, head| {
+            repo.repo == "acme/orders" && *number == prw_core::PrNumber::new(301) && head == "h301"
+        })
         .times(1)
         .returning(|_, _, _| Wrote::Done("r1".into()));
     let (code, said) = press(&mut w, Ok(&writes), "h301");

@@ -55,7 +55,7 @@ impl Buttons {
             return;
         }
         let pr = PrKey::pressed(request);
-        let on = if pr.number() == 0 {
+        let on = if pr.number().get() == 0 {
             String::new()
         } else {
             format!(" {}#{}", pr.repo(), pr.number())

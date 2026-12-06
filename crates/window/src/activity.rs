@@ -1,5 +1,6 @@
 use crate::prw::Prw;
 use crate::query::Query;
+use prw_core::PrNumber;
 use prw_ui::icons::Icon;
 use prw_ui::theme::Tone;
 use serde::Deserialize;
@@ -80,7 +81,7 @@ pub struct ActivityRow {
     pub at: String,
     pub kind: String,
     pub repo: Option<String>,
-    pub number: Option<u64>,
+    pub number: Option<PrNumber>,
     pub text: String,
     pub detail: String,
     pub url: Option<String>,

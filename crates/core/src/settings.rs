@@ -1,3 +1,4 @@
+use crate::prkey::PrNumber;
 use crate::SettingsError;
 
 #[derive(Clone, Debug)]
@@ -61,7 +62,7 @@ impl Repo {
         }
     }
 
-    pub fn pull_of(link: &str) -> Option<(Repo, u64)> {
+    pub fn pull_of(link: &str) -> Option<(Repo, PrNumber)> {
         let at = link.find("/pull/")?;
         let start = link[..at].rfind("://")? + 3;
         let mut path = link[start..at].split('/');
@@ -70,7 +71,7 @@ impl Repo {
             .chars()
             .take_while(char::is_ascii_digit)
             .collect();
-        let number = number.parse().ok()?;
+        let number = PrNumber::new(number.parse().ok()?);
         path.next()
             .is_none()
             .then(|| (Repo::at(host, &format!("{owner}/{repo}")), number))
@@ -84,7 +85,7 @@ impl Repo {
         }
     }
 
-    pub fn pr_url(&self, number: u64) -> String {
+    pub fn pr_url(&self, number: PrNumber) -> String {
         format!(
             "https://{}/{}/pull/{number}",
             self.host_or_default(),

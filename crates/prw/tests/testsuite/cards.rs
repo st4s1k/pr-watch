@@ -1908,7 +1908,7 @@ mod my_prs_band {
         let parsed = prw_window::myprs::MyPrs::parse(&reply.body).expect("parse /api/my-prs");
         assert_eq!(parsed.band.count, 1);
         assert_eq!(parsed.band.cards.len(), 1);
-        assert_eq!(parsed.band.cards[0].number, 401);
+        assert_eq!(parsed.band.cards[0].number, prw_core::PrNumber::new(401));
         assert_eq!(parsed.band.cards[0].word, "Not reviewed yet");
         assert!(parsed.cover.is_none());
         let raw: Value = serde_json::from_str(&reply.body).unwrap();

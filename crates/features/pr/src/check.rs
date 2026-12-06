@@ -20,7 +20,7 @@ pub struct Report {
     pub secs: f64,
     pub names: usize,
     pub read: Vec<RepoRead>,
-    pub unread: Vec<(String, u64, String)>,
+    pub unread: Vec<(String, prw_core::PrNumber, String)>,
     pub seen: HashSet<String>,
     pub failed: Vec<(String, String)>,
     pub stuck: Vec<(String, String)>,

@@ -269,7 +269,7 @@ impl Runs {
         let put = |card: &mut Value, private: bool| -> Result<(), Failure> {
             let key = PrKey::new(
                 card["repo"].as_str().unwrap_or_default(),
-                card["number"].as_u64().unwrap_or(0),
+                prw_core::PrNumber::new(card["number"].as_u64().unwrap_or(0)),
             )
             .to_string();
             if card["background"]["phase"] == "reviewing" {

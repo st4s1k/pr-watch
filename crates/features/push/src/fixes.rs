@@ -237,7 +237,7 @@ impl Branch<'_> {
         let (Ok(()), Some(new_base)) = (fetched, merge_base(local, &ahead)) else {
             return false;
         };
-        let below = (picture.base_pr > 0)
+        let below = (picture.base_pr.get() > 0)
             .then(|| {
                 let under = format!("{}#{}", PrKey::repo_of(&picture.key)?, picture.base_pr);
                 keep::Keep::on(ctx.conn)

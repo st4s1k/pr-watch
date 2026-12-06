@@ -16,7 +16,7 @@ use crate::result::Last;
 const NONE: &str = "squash-none";
 
 pub struct Under {
-    pub number: u64,
+    pub number: prw_core::PrNumber,
     pub head: String,
     pub default: String,
     pub base_set: bool,

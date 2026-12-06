@@ -66,7 +66,9 @@ fn reviewed_merged_prs() -> MockPrReads {
 fn asks(writes: &mut MockPrWrites, number: u64, login: &'static str) {
     writes
         .expect_request_reviewers()
-        .withf(move |_, asked, logins| *asked == number && logins == [login])
+        .withf(move |_, asked, logins| {
+            *asked == prw_core::PrNumber::new(number) && logins == [login]
+        })
         .times(1)
         .returning(|_, _, _| Wrote::Done(String::new()));
 }

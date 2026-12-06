@@ -60,7 +60,10 @@ fn the_world_parses_into_bands_with_their_rows_and_words() {
 
     let first = &me.rows[0];
     assert_eq!(first.key, "api#212");
-    assert_eq!((first.number, first.lines), (212, Some(142)));
+    assert_eq!(
+        (first.number, first.lines),
+        (prw_core::PrNumber::new(212), Some(142))
+    );
     assert_eq!(first.words, "Lena asked you for a review");
     assert_eq!((first.mark, first.checks), (RowKind::You, Checks::Green));
     assert_eq!(first.url, "https://github.com/acme/api/pull/212");
@@ -500,7 +503,7 @@ fn approve_press() -> CardAction {
     CardAction::Approve {
         key: "api#220".into(),
         repo: "api".into(),
-        number: 220,
+        number: prw_core::PrNumber::new(220),
         head: HEAD.into(),
     }
 }
@@ -808,7 +811,7 @@ fn approve_again_is_the_same_press_on_its_own_pr() {
         [CardAction::Approve {
             key: "api#209".into(),
             repo: "api".into(),
-            number: 209,
+            number: prw_core::PrNumber::new(209),
             head: "9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b2a1908".into(),
         }]
     );
@@ -877,7 +880,7 @@ fn a_running_card_pauses_and_stop_asks_first() {
     let pause = || CardAction::Press {
         key: "web#81".into(),
         repo: "web".into(),
-        number: 81,
+        number: prw_core::PrNumber::new(81),
         word: "review-pause".into(),
     };
     harness
@@ -915,7 +918,7 @@ fn a_running_card_pauses_and_stop_asks_first() {
         CardAction::Press {
             key: "web#81".into(),
             repo: "web".into(),
-            number: 81,
+            number: prw_core::PrNumber::new(81),
             word: "review-stop".into(),
         },
         "the red button sends Stop"
@@ -983,7 +986,7 @@ fn a_pass_ending_in_the_store_shows_ended_within_one_second() {
                 rows: vec![prw_window::reviews::ReviewRow {
                     key: "auth#276".into(),
                     repo: "auth".into(),
-                    number: 276,
+                    number: prw_core::PrNumber::new(276),
                     title: "Fix verdict lag".into(),
                     mark: RowKind::Run,
                     words: "Verdict".into(),
@@ -1008,7 +1011,7 @@ fn a_pass_ending_in_the_store_shows_ended_within_one_second() {
                 rows: vec![prw_window::reviews::ReviewRow {
                     key: "auth#276".into(),
                     repo: "auth".into(),
-                    number: 276,
+                    number: prw_core::PrNumber::new(276),
                     title: "Fix verdict lag".into(),
                     mark: RowKind::You,
                     words: "Ready to approve".into(),

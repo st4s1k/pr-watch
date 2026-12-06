@@ -191,7 +191,7 @@ impl<'a> OldGuard<'a> {
         said.join(", ")
     }
 
-    fn tidy(&self, repo: &Repo, number: u64) -> Result<bool, Error> {
+    fn tidy(&self, repo: &Repo, number: prw_core::PrNumber) -> Result<bool, Error> {
         let at = format!("{} PR {number}", repo.name);
         let (released, waits) = Self::holds(&self.reads.reviews(repo, number)?, &repo.me);
         if !released.is_empty() {
@@ -228,7 +228,7 @@ impl<'a> OldGuard<'a> {
             .filter(|repo| !swept.contains(&repo.name))
             .collect();
         for repo in todo {
-            let mut numbers: Vec<u64> = found
+            let mut numbers: Vec<prw_core::PrNumber> = found
                 .iter()
                 .filter(|one| !one.mine && !one.merged && !one.closed)
                 .filter(|one| one.reviews.iter().any(|review| review.mine))
@@ -247,7 +247,7 @@ impl<'a> OldGuard<'a> {
                     &format!("{} PR {number}: the old Stale-main guard's messages not released or folded away: {why}", repo.name),
                 );
                         error.repo = Some(repo.name.clone());
-                        error.pr = i64::try_from(number).ok();
+                        error.pr = i64::try_from(number.get()).ok();
                         error.link =
                             Some(format!("https://{}/{}/pull/{number}", repo.host, repo.repo));
                         error.fix_hint = Some(

@@ -54,7 +54,12 @@ impl World {
 
     fn line(&self) -> Option<String> {
         let state_dir = StateDir::new(&self.dir);
-        RebaseLine::of(&state_dir, &self.git, &self.branches).line(&orders(), 301, &facts(), "old")
+        RebaseLine::of(&state_dir, &self.git, &self.branches).line(
+            &orders(),
+            prw_core::PrNumber::new(301),
+            &facts(),
+            "old",
+        )
     }
 }
 

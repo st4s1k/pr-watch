@@ -13,7 +13,7 @@ use prw_sessions::sender::Sender;
 
 struct Reviewed {
     ticket: String,
-    number: String,
+    number: prw_core::PrNumber,
     story: String,
 }
 
@@ -33,7 +33,7 @@ impl Reviewed {
                 picture.ticket.clone()
             },
             ticket: picture.ticket,
-            number: pr.number().to_string(),
+            number: pr.number(),
         })
     }
 }

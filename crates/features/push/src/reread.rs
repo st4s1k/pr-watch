@@ -56,7 +56,7 @@ fn line(reads: &dyn PrReads, repo: &Repo, id: &str) -> Result<Result<Said, &'sta
 fn conversation(
     reads: &dyn PrReads,
     repo: &Repo,
-    number: u64,
+    number: prw_core::PrNumber,
     thread: &Thread,
 ) -> Result<Result<Said, &'static str>, Error> {
     let again = match reads.pr_fields(repo, number, &Conversation::fields()) {
@@ -88,7 +88,7 @@ pub enum Refusal {
 pub fn refusal(
     reads: &dyn PrReads,
     repo: &Repo,
-    number: u64,
+    number: prw_core::PrNumber,
     reply: &Reply,
     thread: Option<&Thread>,
 ) -> Result<Option<Refusal>, Error> {

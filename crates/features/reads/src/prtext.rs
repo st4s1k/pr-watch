@@ -27,7 +27,7 @@ pub(crate) struct PrText<'a> {
 }
 
 impl PrText<'_> {
-    fn head(&self, pr: &Value, n: u64) -> String {
+    fn head(&self, pr: &Value, n: prw_core::PrNumber) -> String {
         format!(
             "{} #{n} · {}\nstate: {} · author: {} · branch: {} → {}\n",
             self.name,
@@ -168,7 +168,7 @@ impl PrText<'_> {
         Ok(out)
     }
 
-    fn page(&self, diff: &str, from: usize, n: u64) -> String {
+    fn page(&self, diff: &str, from: usize, n: prw_core::PrNumber) -> String {
         let name = self.name;
         let lines: Vec<&str> = diff.lines().collect();
         let mut out: String =

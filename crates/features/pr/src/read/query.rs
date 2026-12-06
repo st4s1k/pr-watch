@@ -1,14 +1,15 @@
 use crate::answer::AUTHOR;
 use crate::conversation::Conversation;
+use prw_core::PrNumber;
 
 pub const BATCH: usize = 10;
 
 pub(super) struct Query<'a> {
-    numbers: &'a [u64],
+    numbers: &'a [PrNumber],
 }
 
 impl<'a> Query<'a> {
-    pub fn of(numbers: &'a [u64]) -> Query<'a> {
+    pub fn of(numbers: &'a [PrNumber]) -> Query<'a> {
         Query { numbers }
     }
 
@@ -21,7 +22,7 @@ impl<'a> Query<'a> {
         format!("query($owner: String!, $name: String!) {{ repository(owner: $owner, name: $name) {{ defaultBranchRef {{ name }} {parts}}} }}")
     }
 
-    fn part(number: u64) -> String {
+    fn part(number: PrNumber) -> String {
         let conversation = Conversation::fields();
         format!(
             "pr{number}: pullRequest(number: {number}) {{ number title body createdAt updatedAt headRefName baseRefName headRefOid isDraft merged mergedAt mergeCommit {{ oid }} \

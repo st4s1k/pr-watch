@@ -3,10 +3,33 @@ use super::*;
 fn pr(repo: &str, merged: bool, closed: bool) -> Pr {
     Pr {
         repo: repo.into(),
-        number: "1".into(),
+        number: PrNumber::new(1),
         merged,
         closed,
     }
+}
+
+#[test]
+fn a_kept_pr_row_reads_back_with_its_number() {
+    let conn = prw_core::store::open(std::path::Path::new(":memory:")).unwrap();
+    let picture = Picture {
+        mine: true,
+        ticket: "SHOP-42".into(),
+        ..Picture::default()
+    };
+    let json = serde_json::to_string(&picture).unwrap();
+    keep::Keep::on(&conn)
+        .put_picture(PR, "orders#42", 1000, &json)
+        .unwrap();
+    keep::Keep::on(&conn)
+        .put_picture(PR, "orders#bad", 1000, &json)
+        .unwrap();
+
+    let found = Pr::by_ticket(&conn);
+    let prs = found.get("SHOP-42").expect("ticket has one valid PR");
+    assert_eq!(prs.len(), 1);
+    assert_eq!(prs[0].repo, "orders");
+    assert_eq!(prs[0].number, PrNumber::new(42));
 }
 
 #[test]

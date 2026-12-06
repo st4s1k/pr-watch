@@ -35,7 +35,7 @@ pub struct Press;
 
 impl Press {
     fn pr_of(ctx: &Ctx, state_dir: &StateDir, pr: &PrKey) -> Result<(String, String), Error> {
-        if Settings::of(state_dir).repo(pr.repo()).is_none() || pr.number() == 0 {
+        if Settings::of(state_dir).repo(pr.repo()).is_none() || pr.number().get() == 0 {
             return Err(Error::NoPr);
         }
         let (key, toast) = (pr.to_string(), pr.shown());

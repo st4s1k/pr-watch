@@ -177,7 +177,7 @@ const CHECKED: &str =
 fn pr(merged: bool) -> Pr {
     Pr {
         repo: "orders".into(),
-        number: "412".into(),
+        number: prw_core::PrNumber::new(412),
         merged,
         closed: merged,
     }

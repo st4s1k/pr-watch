@@ -2,7 +2,7 @@ use crate::errors::Severity;
 use crate::logdays::{Day, LogDays};
 use crate::logrow::LogRow;
 use crate::prw::Prw;
-use prw_core::clock;
+use prw_core::{clock, PrNumber};
 use serde::Deserialize;
 use std::collections::HashSet;
 use std::sync::mpsc::{Receiver, TryRecvError};
@@ -50,7 +50,7 @@ pub struct LogLine {
     pub n: i64,
     pub at: String,
     pub repo: Option<String>,
-    pub number: Option<u64>,
+    pub number: Option<PrNumber>,
     pub url: Option<String>,
     pub kind: String,
     pub text: String,

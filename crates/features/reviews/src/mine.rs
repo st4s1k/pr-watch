@@ -87,14 +87,15 @@ impl<'a> PrivateReview<'a> {
         }
     }
 
-    pub fn first_words(repo: &str, gh_repo: &str, number: &str) -> String {
+    pub fn first_words(pr: &PrKey, gh_repo: &str) -> String {
+        let (repo, number) = (pr.repo(), pr.number());
         format!(
         "This PR is yours: its review is private and nothing goes to GitHub. Start with `prw review self-start {repo} {number}`, \
          write the findings file it names, then end with `prw review self-end {repo} {number}`. \
          {} \
          The PR's diff is read 400 lines at a time: \
          `prw read pr {repo} {number}` shows the first, and its cut line names the next, `prw read pr {repo} {number} diff <line>`.",
-        Start::not_a_checkout(repo, gh_repo, number)
+        Start::not_a_checkout(pr, gh_repo)
     )
     }
 

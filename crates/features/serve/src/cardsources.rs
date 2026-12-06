@@ -1,6 +1,7 @@
 use prw_chat::card::Card;
 use prw_chat::members::Members;
 use prw_core::log::ACTIONS;
+use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use prw_core::store;
 use prw_core::wire::{usage, Failure};
@@ -39,15 +40,15 @@ impl CardParts for CardSources<'_> {
         .facts(key)
     }
 
-    fn pr(&self, repo: &str, number: &str) -> Result<String, Failure> {
+    fn pr(&self, pr: &PrKey) -> Result<String, Failure> {
         GitHubRead {
             state_dir: self.state_dir,
-            name: repo,
+            name: pr.repo(),
             reads: self.parts.reads_or(),
             branches: self.parts.branches_or(),
             git: self.parts.git_or(),
         }
-        .facts(number)
+        .facts(&pr.number().to_string())
     }
 
     fn my_prs(&self) -> Result<Value, Failure> {

@@ -19,11 +19,11 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
 
-fn card(repo: &str, number: u32, title: &str) -> Card {
+fn card(repo: &str, number: u64, title: &str) -> Card {
     Card {
         key: format!("{repo}#{number}"),
         repo: repo.into(),
-        number,
+        number: prw_core::PrNumber::new(number),
         title: title.into(),
         ..Card::default()
     }

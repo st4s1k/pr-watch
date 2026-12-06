@@ -61,7 +61,7 @@ fn repo() -> Repo {
 }
 
 fn pr() -> PrKey {
-    PrKey::new("orders", 7)
+    PrKey::new("orders", prw_core::PrNumber::new(7))
 }
 
 fn on<'a>(

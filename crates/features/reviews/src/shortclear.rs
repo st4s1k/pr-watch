@@ -58,7 +58,7 @@ impl Stale<'_> {
             number
         ));
         error.repo = Some(repo.name.clone());
-        error.pr = i64::try_from(number).ok();
+        error.pr = i64::try_from(number.get()).ok();
         error.send(state_dir);
         false
     }
@@ -103,7 +103,7 @@ impl<'a> Clear<'a> {
         );
         error.detail = Some(why.clone());
         error.repo = Some(repo.name.clone());
-        error.pr = i64::try_from(PrKey::parts_of(pr).1).ok();
+        error.pr = i64::try_from(PrKey::parts_of(pr).1.get()).ok();
         error.send(state_dir);
     }
 

@@ -105,6 +105,7 @@ pub use hereerror::HereError;
 pub use keymaperror::KeyMapError;
 pub use openerror::OpenError;
 pub use planerror::PlanError;
+pub use prkey::{PrKey, PrNumber};
 pub use programserror::ProgramsError;
 pub use releaseerror::ReleaseError;
 pub use settingserror::SettingsError;

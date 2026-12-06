@@ -34,7 +34,7 @@ pub struct EndedFix {
 pub struct Card {
     pub key: String,
     pub repo: String,
-    pub number: u64,
+    pub number: prw_core::PrNumber,
     pub state: Pr,
     pub word: String,
     pub owner: String,

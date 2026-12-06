@@ -4,6 +4,7 @@ use serde_json::Value;
 
 use crate::gh::Failed;
 use crate::github::Wrote;
+use crate::prkey::PrNumber;
 use crate::settings::Repo;
 use crate::GithubError;
 
@@ -22,8 +23,12 @@ pub trait Branches: Send + Sync {
         repo: &Repo,
         branch: &str,
         default: &str,
-    ) -> Result<Option<(u64, String)>, GithubError>;
-    fn merged_into(&self, repo: &Repo, default: &str) -> Result<Vec<(u64, String)>, GithubError>;
+    ) -> Result<Option<(PrNumber, String)>, GithubError>;
+    fn merged_into(
+        &self,
+        repo: &Repo,
+        default: &str,
+    ) -> Result<Vec<(PrNumber, String)>, GithubError>;
     fn code_holds(&self, repo: &Repo, name: &str) -> Result<bool, GithubError>;
     fn clone_repo(&self, repo: &Repo, target: &str) -> Result<(), Failed>;
     fn release_list(&self, host: &str, repo: &str) -> Result<String, GithubError>;

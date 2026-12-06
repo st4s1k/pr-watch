@@ -23,14 +23,16 @@ fn viewed(seen: Value) -> MockPrReads {
     reads
         .expect_view()
         .withf(|repo, number, fields| {
-            repo.repo == "acme/orders" && *number == 167 && fields == "state,author"
+            repo.repo == "acme/orders"
+                && *number == prw_core::PrNumber::new(167)
+                && fields == "state,author"
         })
         .returning(move |_, _, _| Ok(seen.clone()));
     reads
 }
 
 fn refused(state_dir: &StateDir, reads: &MockPrReads) -> String {
-    let pr = PrKey::new("orders", 167);
+    let pr = PrKey::new("orders", prw_core::PrNumber::new(167));
     match PrSwitches::of(state_dir, &pr, Ok(reads)).read() {
         Err(Error::Refused(why)) => why,
         other => panic!("not refused: {:?}", other.ok()),
@@ -41,7 +43,7 @@ fn refused(state_dir: &StateDir, reads: &MockPrReads) -> String {
 fn an_open_pr_of_yours_shows_its_switches_off_until_set() {
     let state_dir = world("open");
     let reads = viewed(json!({"state": "OPEN", "author": {"login": "me"}}));
-    let pr = PrKey::new("orders", 167);
+    let pr = PrKey::new("orders", prw_core::PrNumber::new(167));
     let shown = PrSwitches::of(&state_dir, &pr, Ok(&reads)).read().unwrap();
     assert_eq!(shown["repo"], "orders");
     assert_eq!(shown["pr"], 167);
@@ -85,7 +87,7 @@ fn a_pr_github_did_not_read_says_why() {
 #[test]
 fn with_no_gh_the_pr_is_not_read_and_says_so() {
     let state_dir = world("nogh");
-    let pr = PrKey::new("orders", 167);
+    let pr = PrKey::new("orders", prw_core::PrNumber::new(167));
     let missing = GithubError::NoGh.to_string();
     let refused = PrSwitches::of(&state_dir, &pr, Err(&missing)).read();
     assert!(matches!(
@@ -98,7 +100,7 @@ fn with_no_gh_the_pr_is_not_read_and_says_so() {
 fn a_repo_that_is_not_watched_is_named_and_github_is_not_asked() {
     let state_dir = world("unknown");
     let reads = MockPrReads::new();
-    let pr = PrKey::new("billing", 3);
+    let pr = PrKey::new("billing", prw_core::PrNumber::new(3));
     assert!(matches!(
         PrSwitches::of(&state_dir, &pr, Ok(&reads)).read(),
         Err(Error::UnknownRepo(repo)) if repo == "billing"

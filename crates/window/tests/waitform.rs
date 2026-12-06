@@ -5,7 +5,7 @@ fn form() -> WaitForm {
     WaitForm::new(&Card {
         key: "api#221".into(),
         repo: "api".into(),
-        number: 221,
+        number: prw_core::PrNumber::new(221),
         wait_ticket: "API-12".into(),
         ..Card::default()
     })

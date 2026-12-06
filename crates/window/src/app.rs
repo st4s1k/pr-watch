@@ -854,7 +854,13 @@ impl App {
                 repo,
                 number,
                 panel,
-            }) => self.state.did = Some(DidView::open(&*self.prw, repo, number, *panel)),
+            }) => {
+                self.state.did = Some(DidView::open(
+                    &*self.prw,
+                    &prw_core::PrKey::new(repo, number),
+                    *panel,
+                ));
+            }
             Some(ReviewsGo::Merged(go)) => self.merged_go(go),
             None => {}
         }
@@ -1438,7 +1444,11 @@ impl App {
             self.show_view(show);
         }
         if let Some((repo, number, panel)) = self.state.did_wanted.take() {
-            self.state.did = Some(DidView::open(&*self.prw, repo, number, panel));
+            self.state.did = Some(DidView::open(
+                &*self.prw,
+                &prw_core::PrKey::new(repo, number),
+                panel,
+            ));
         }
         self.follow_rebase();
     }

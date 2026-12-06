@@ -28,6 +28,7 @@ impl RunPicker {
             .parse::<u64>()
             .ok()
             .filter(|_| Self::is_name(get("repo")))
+            .map(prw_core::PrNumber::new)
         else {
             return Self::failed(StatusCode::BAD_REQUEST, "no such repo or PR");
         };
@@ -109,6 +110,7 @@ impl RunPicker {
             .parse::<u64>()
             .ok()
             .filter(|_| Self::is_name(get("repo")))
+            .map(prw_core::PrNumber::new)
         else {
             return Self::failed(StatusCode::BAD_REQUEST, "no such repo or PR");
         };

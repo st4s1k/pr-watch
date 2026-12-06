@@ -114,7 +114,13 @@ impl Branch<'_> {
     }
 
     pub(crate) fn asked(request: &Value) -> Option<String> {
-        Some(PrKey::new(request["repo"].as_str()?, request["pr"].as_u64()?).to_string())
+        Some(
+            PrKey::new(
+                request["repo"].as_str()?,
+                prw_core::PrNumber::new(request["pr"].as_u64()?),
+            )
+            .to_string(),
+        )
     }
 
     fn one(request: &Value, act: &mut dyn FnMut(&str) -> Answer) -> Answer {

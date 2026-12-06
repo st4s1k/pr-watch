@@ -147,7 +147,7 @@ impl Entry {
         let Ok(pr) = key.parse::<PrKey>() else {
             return (key.to_string(), 0);
         };
-        let number = i64::try_from(pr.number()).unwrap_or(0);
+        let number = i64::try_from(pr.number().get()).unwrap_or(0);
         (pr.repo().to_string(), if mine { -number } else { number })
     }
 }

@@ -17,7 +17,7 @@ pub(crate) struct Row<'a> {
     conn: &'a Connection,
     key: &'a str,
     pr: &'a str,
-    pull: Option<(String, u64)>,
+    pull: Option<(String, prw_core::PrNumber)>,
     dry_run: bool,
 }
 
@@ -49,9 +49,9 @@ impl<'a> Row<'a> {
         }
     }
 
-    fn pull_named(word: &Word, pr: &str) -> Option<(String, u64)> {
+    fn pull_named(word: &Word, pr: &str) -> Option<(String, prw_core::PrNumber)> {
         let (name, number) = pr.rsplit_once('#')?;
-        let number = number.trim().parse().ok()?;
+        let number = prw_core::PrNumber::new(number.trim().parse().ok()?);
         let repo = Settings::of(word.state_dir()).repo_called(name.trim())?;
         Some((repo.repo, number))
     }

@@ -95,12 +95,12 @@ impl Changes<'_> {
         .concat()
     }
 
-    fn pr(repo: &str, number: u64, said: &[Said]) -> Value {
+    fn pr(pr: &PrKey, said: &[Said]) -> Value {
         let said: Vec<Value> = said
             .iter()
             .map(|(text, amber)| line(text, *amber))
             .collect();
-        json!({"repo": repo, "number": number, "said": if said.is_empty() { vec![line("no change", false)] } else { said }})
+        json!({"repo": pr.repo(), "number": pr.number(), "said": if said.is_empty() { vec![line("no change", false)] } else { said }})
     }
 
     pub fn of(report: &Report, news: &[Event]) -> Value {
@@ -126,11 +126,14 @@ impl Changes<'_> {
                             )
                         },
                     ));
-                    Self::pr(repo, number, &said)
+                    Self::pr(&PrKey::new(repo, number), &said)
                 })
                 .collect();
         found.extend(report.unread.iter().map(|(repo, number, why)| {
-            Self::pr(repo, *number, &[(format!("not read: {why}"), true)])
+            Self::pr(
+                &PrKey::new(repo.as_str(), *number),
+                &[(format!("not read: {why}"), true)],
+            )
         }));
         Value::Array(found)
     }

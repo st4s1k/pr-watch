@@ -350,7 +350,7 @@ pub struct Picture {
     pub behind_by: u32,
     pub forked: String,
     pub tip: String,
-    pub base_pr: u64,
+    pub base_pr: prw_core::PrNumber,
     pub ticket_status: String,
     #[serde(skip)]
     pub handed: u32,

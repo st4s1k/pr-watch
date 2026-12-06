@@ -103,7 +103,7 @@ fn posting_the_note() -> MockPrWrites {
         .expect_comment_open()
         .withf(|_, number, body| {
             let footer = Footer::Short.text();
-            *number == 167
+            *number == prw_core::PrNumber::new(167)
                 && body.starts_with(&format!("{MARKER}\n{NOTE}"))
                 && body.matches(footer).count() == 1
                 && body.trim_end().ends_with(footer)

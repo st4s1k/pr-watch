@@ -5,7 +5,7 @@ use prw_core::prreads::PrReads;
 use prw_core::sessions::Sessions;
 use std::collections::HashMap;
 
-use prw_core::prkey::PrKey;
+use prw_core::prkey::{PrKey, PrNumber};
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -21,7 +21,7 @@ use prw_sessions::record::Record;
 #[derive(Clone, Debug)]
 pub struct Pr {
     pub repo: String,
-    pub number: String,
+    pub number: PrNumber,
     pub merged: bool,
     pub closed: bool,
 }
@@ -66,13 +66,13 @@ impl Pr {
             let ended = |word: &str| state.as_deref() == Some(word);
             found.entry(picture.ticket).or_default().push(Pr {
                 repo: named.repo().into(),
-                number: named.number().to_string(),
+                number: named.number(),
                 merged: picture.merged || ended("merged"),
                 closed: picture.closed || ended("closed"),
             });
         }
         for prs in found.values_mut() {
-            prs.sort_by_key(|pr| (pr.repo.clone(), pr.number.parse::<u64>().unwrap_or(0)));
+            prs.sort_by_key(|pr| (pr.repo.clone(), pr.number));
         }
         found
     }
@@ -117,18 +117,14 @@ impl Pr {
     }
 
     pub fn key(&self) -> String {
-        PrKey::new(&self.repo, self.number.parse().unwrap_or(0)).to_string()
+        PrKey::new(&self.repo, self.number).to_string()
     }
 
     pub fn changes_code(&self, state_dir: &StateDir, reads: Option<&dyn PrReads>) -> bool {
-        let (Some(watched), Some(reads), Ok(number)) = (
-            Settings::of(state_dir).repo(&self.repo),
-            reads,
-            self.number.parse::<u64>(),
-        ) else {
+        let (Some(watched), Some(reads)) = (Settings::of(state_dir).repo(&self.repo), reads) else {
             return false;
         };
-        reads.files(&watched, number).is_ok_and(|files| {
+        reads.files(&watched, self.number).is_ok_and(|files| {
             files.iter().any(|file| {
                 !(std::path::Path::new(file)
                     .extension()
@@ -189,14 +185,14 @@ impl Pr {
                 let named: PrKey = id.parse().ok()?;
                 let pr = Self {
                     repo: named.repo().into(),
-                    number: named.number().to_string(),
+                    number: named.number(),
                     merged: false,
                     closed: false,
                 };
                 Some((pr, picture.author))
             })
             .collect();
-        found.sort_by_key(|(pr, _)| (pr.repo.clone(), pr.number.parse::<u64>().unwrap_or(0)));
+        found.sort_by_key(|(pr, _)| (pr.repo.clone(), pr.number));
         found.into_iter().next()
     }
 
@@ -219,7 +215,7 @@ impl Pr {
                     .iter()
                     .rev()
                     .find(|pr| pr.merged)
-                    .map(|pr| pr.number.clone())
+                    .map(|pr| pr.number.to_string())
             })
             .unwrap_or_default()
     }

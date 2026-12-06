@@ -27,6 +27,12 @@ impl Sent {
                     .remote_head(folder, branch)
                     .map_err(|why| Error::Git(said(why)))?;
                 if now.as_deref() != Some(read) {
+                    if let Some(remote) = now.as_deref() {
+                        let local = git.head(folder).map_err(|why| Error::Git(said(why)))?;
+                        if remote == local {
+                            return Ok(Sent::Pushed);
+                        }
+                    }
                     return Ok(Sent::Lost);
                 }
                 let words = said(why);

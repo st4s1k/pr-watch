@@ -123,16 +123,16 @@ fn a_pick_holds_the_row() {
     let pick = |pick: Source| chain_of(&o.build, pick, ON, "sonnet", "build", &cat);
     assert_eq!(pick(Source::Order), [CSUB, GSUB, SUB, API, GAPI]);
     assert_eq!(pick(Source::Subscription), [SUB, CSUB, GSUB, GAPI]);
-    assert_eq!(pick(Source::Api), [API, CSUB, GSUB, GAPI, SUB]);
-    assert_eq!(pick(Source::Antigravity), [CSUB, GSUB, GAPI, SUB, API]);
+    assert_eq!(pick(Source::Api), [API]);
+    assert_eq!(pick(Source::Antigravity), [CSUB, GSUB, GAPI]);
     let bare = [SUB];
     assert_eq!(
         chain_of(&bare, Source::Api, ON, "sonnet", "build", &cat),
-        [API, SUB]
+        [API]
     );
     assert_eq!(
         chain_of(&bare, Source::Antigravity, ON, "sonnet", "build", &cat),
-        [SUB]
+        Vec::<Step>::new()
     );
 }
 
@@ -161,19 +161,13 @@ fn a_switch_off_drops_its_steps() {
     );
     assert_eq!(chain(no_agy, Source::Order, "sonnet"), [SUB, API]);
     assert_eq!(chain(none, Source::Order, "sonnet"), [SUB]);
-    assert_eq!(
-        chain(no_api, Source::Api, "sonnet"),
-        [CSUB, GSUB, GAPI, SUB]
-    );
+    assert_eq!(chain(no_api, Source::Api, "sonnet"), Vec::<Step>::new());
     assert_eq!(
         chain(ON, Source::Order, "fable"),
         [GSUB, SUB, API, GAPI],
         "agy lists no Fable"
     );
-    assert_eq!(
-        chain(ON, Source::Antigravity, "fable"),
-        [GSUB, GAPI, SUB, API]
-    );
+    assert_eq!(chain(ON, Source::Antigravity, "fable"), [GSUB, GAPI]);
 }
 
 #[test]
@@ -423,7 +417,7 @@ fn no_key_drops_the_steps_that_need_them() {
     );
     assert_eq!(
         chain(Keys::default(), Source::Antigravity, ON),
-        [CSUB, GSUB, SUB, API]
+        [CSUB, GSUB]
     );
     assert_eq!(
         chain(
@@ -511,7 +505,7 @@ fn picked_provider_goes_first_and_falls_back_on_limit() {
     );
     assert_eq!(
         chain_of(&o.plan, Source::Antigravity, ON, "opus", "plan", &cat),
-        [CSUB, GSUB, GAPI, SUB, API]
+        [CSUB, GSUB, GAPI]
     );
 
     let cells = default_cells("opus", NEON);
@@ -546,13 +540,13 @@ fn picked_provider_goes_first_and_falls_back_on_limit() {
         "plan",
     );
     assert_eq!(
-        Chain::first(&agy_steps, |s| !matches!(s, Step::Agy(..))),
-        SUB,
-        "when Antigravity is out, falls back to Claude"
+        Chain::first_ready(&agy_steps, |s| !matches!(s, Step::Agy(..))),
+        None,
+        "when Antigravity is out, a held pick has no fallback"
     );
     assert_eq!(
-        Chain::first(&agy_steps, |_| true),
-        CSUB,
+        Chain::first_ready(&agy_steps, |_| true),
+        Some(CSUB),
         "returns to Antigravity once ready"
     );
     let _ = std::any::type_name::<&dyn SessionSources>();

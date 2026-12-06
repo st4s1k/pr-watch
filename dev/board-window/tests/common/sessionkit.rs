@@ -392,7 +392,7 @@ impl SessionSources for Roles {
     fn pick(&self, _: &str) -> Source {
         let w = self.borrow();
         w.pick.unwrap_or(if w.agy {
-            Source::Antigravity
+            Source::Order
         } else {
             Source::Subscription
         })

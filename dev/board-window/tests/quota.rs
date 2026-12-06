@@ -50,6 +50,7 @@ struct QuotaWorld {
     state: PathBuf,
     agy_bin: PathBuf,
     order: Vec<Step>,
+    pick: Source,
     turns: RefCell<Vec<(String, String, String)>>,
     files: RefCell<BTreeMap<String, String>>,
     refused_until: RefCell<BTreeMap<Step, i64>>,
@@ -72,6 +73,7 @@ impl QuotaWorld {
             state,
             agy_bin,
             order,
+            pick: Source::Order,
             turns: RefCell::new(
                 turns
                     .into_iter()
@@ -193,7 +195,7 @@ impl SessionSources for QuotaWorld {
         })
     }
     fn pick(&self, _stage: &str) -> Source {
-        Source::Order
+        self.pick
     }
     fn masters(&self) -> Masters {
         Masters {
@@ -328,6 +330,29 @@ fn quota_read_skips_api_sources() {
         assert!(w.reads.borrow().is_empty(), "{}", step.word());
         assert!(w.usage_log().is_empty(), "{}", step.word());
     }
+}
+
+#[test]
+fn held_antigravity_rereads_quota_after_waiting_for_rest() {
+    let refill = Timestamp::from_second(1_800_000_000 + 1800)
+        .unwrap()
+        .to_string();
+    let body = format!("Gemini\t5-hour\t0%\t{refill}\nGemini\tWeek\t60%\t2027-01-20T07:00:00Z");
+    let mut w = QuotaWorld::new(
+        "held-wake-reread",
+        vec![Step::Agy(Pool::Gemini, Way::Subscription)],
+        vec![("READY abc1234 done\n", "", "conv-1\n")],
+        &body,
+    );
+    w.pick = Source::Antigravity;
+    let end = Session::new(&w, &w, &w, &w, &w).run("Task", "build", Opts::default());
+    assert!(end.result.starts_with("READY "), "{}", end.result);
+    assert_eq!(
+        *w.reads.borrow(),
+        vec![false, false],
+        "must re-read quota after waking from a held rest"
+    );
+    assert_eq!(w.usage_log().lines().count(), 2);
 }
 
 #[test]

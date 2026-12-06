@@ -483,7 +483,7 @@ fn refused_on_antigravity(
     let (repo, end) = (h.repo.display().to_string(), h.top.join("end.json"));
     fs::write(
         h.tools.join("state/sessions.json"),
-        r#"{"":{"build":{"model":"opus","effort":"max"},"source":"antigravity"}}"#,
+        r#"{"":{"build":{"model":"opus","effort":"max"},"source":"order"}}"#,
     )
     .unwrap();
     order_of(&h, steps);
@@ -657,7 +657,7 @@ fn a_line_of_agys_stderr_with_the_key_is_cut_and_the_sign_in_settings_stay() {
     );
     fs::write(
         h.tools.join("state/sessions.json"),
-        r#"{"":{"source":"antigravity"}}"#,
+        r#"{"":{"source":"order"}}"#,
     )
     .unwrap();
     fs::write(h.tools.join("state/antigravity.on"), "x").unwrap();
@@ -734,7 +734,7 @@ fn on_the_google_log(name: &str, key: bool) -> (Home, Output) {
     );
     fs::write(
         h.tools.join("state/sessions.json"),
-        r#"{"":{"source":"antigravity"}}"#,
+        r#"{"":{"source":"order"}}"#,
     )
     .unwrap();
     fs::write(h.tools.join("state/antigravity.on"), "x").unwrap();
@@ -849,7 +849,7 @@ fn with_no_key_in_the_keychain_the_antigravity_step_is_dropped_and_one_line_says
     );
     fs::write(
         h.tools.join("state/sessions.json"),
-        r#"{"":{"source":"antigravity"}}"#,
+        r#"{"":{"source":"order"}}"#,
     )
     .unwrap();
     fs::write(h.tools.join("state/antigravity.on"), "x").unwrap();
@@ -1096,4 +1096,46 @@ echo '{"event":"result","result":{"response":"READY - build","usage":{"total_tok
         !Path::new(&guard_dir).exists(),
         "guard folder must be removed after the stage: {guard_dir}"
     );
+}
+
+#[test]
+fn a_held_antigravity_runner_waits_instead_of_falling_back_to_claude() {
+    let h = home("agy-held-wait");
+    order_of(&h, &ON_THE_SIGN_IN);
+    let (repo, end) = (
+        h.repo.display().to_string(),
+        h.top.join("end.json").display().to_string(),
+    );
+    fs::write(
+        h.tools.join("state/sessions.json"),
+        r#"{"":{"source":"antigravity"}}"#,
+    )
+    .unwrap();
+    fs::write(h.tools.join("state/antigravity.on"), "x").unwrap();
+    fs::write(h.tools.join("state/gate.json"), r#"{"mode":"whole"}"#).unwrap();
+    let until = jiff::Timestamp::now().as_second() + 3600;
+    fs::write(
+        h.tools.join("state/antigravity-gemini-subscription-until"),
+        format!("{until}\n"),
+    )
+    .unwrap();
+    let lock = h.top.join("held.lock").display().to_string();
+    let ran = h.run_with(
+        &["session", "build", &repo, &end, "Do the task."],
+        &[("HELD", &lock)],
+    );
+    assert!(
+        ran.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&ran.stderr),
+        h.log()
+    );
+    assert_eq!(h.out("agy"), "", "resting Antigravity must not start");
+    assert_eq!(
+        h.out("args"),
+        "",
+        "held Antigravity must not fall back to Claude"
+    );
+    let got: Value = serde_json::from_str(&text(&end)).unwrap();
+    assert_eq!(got["result"], "WAITS for a source");
 }

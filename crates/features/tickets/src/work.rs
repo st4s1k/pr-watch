@@ -9,11 +9,12 @@ use std::path::Path;
 
 use prw_core::jira::adf;
 use prw_core::session::Kind;
-use prw_core::store::Connection;
-use prw_core::{checkouts, keep, GitError, GithubError};
+use prw_core::{GitError, GithubError};
 use prw_jira::Filing;
 use prw_sessions::launch::{self, Launcher};
 use prw_sessions::options::{Job, Pass};
+use prw_store::store::Connection;
+use prw_store::{checkouts, keep};
 use prw_types::statedir::StateDir;
 use prw_types::TicketKey;
 use serde_json::{json, Value};

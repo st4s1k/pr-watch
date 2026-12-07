@@ -1,8 +1,8 @@
-use prw_core::store::Connection;
 use prw_core::ticketboard::TicketBoard;
-use prw_core::{claimed, keep};
 use prw_errors::Report;
 use prw_jira::MergedSubtask;
+use prw_store::store::Connection;
+use prw_store::{claimed, keep};
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::Value;

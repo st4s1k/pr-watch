@@ -7,9 +7,7 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use prw_core::git::{said, Git};
-use prw_core::keep;
 use prw_core::session::Kind;
-use prw_core::store::Connection;
 use prw_core::table::Who;
 use prw_core::ticketboard::TicketBoard;
 use prw_core::GitError;
@@ -20,6 +18,8 @@ use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_sessions::record::Record;
+use prw_store::keep;
+use prw_store::store::Connection;
 use prw_types::failure::{refused, Failure};
 use serde::Deserialize;
 

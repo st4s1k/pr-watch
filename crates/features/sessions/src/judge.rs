@@ -4,15 +4,16 @@ use std::path::Path;
 use crate::Error;
 use prw_core::cli::log::SessionLog;
 use prw_core::cli::provider::Provider;
+use prw_core::log;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
-use prw_core::store::Connection;
 use prw_core::ticketboard::TicketBoard;
-use prw_core::{door, keep, log};
 use prw_pr::engine::PR;
 use prw_pr::reread::Reread;
+use prw_store::store::Connection;
+use prw_store::{door, keep};
 use prw_types::statedir::StateDir;
 use prw_types::{clock, SessionId};
 

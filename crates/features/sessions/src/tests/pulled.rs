@@ -1,7 +1,7 @@
 use super::*;
 use mockall::predicate::eq;
 use prw_core::git::MockGit;
-use prw_core::store;
+use prw_store::store;
 use serde_json::json;
 
 fn world(name: &str) -> Connection {

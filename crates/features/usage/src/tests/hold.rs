@@ -1,8 +1,8 @@
 use mockall::predicate::eq;
 use prw_core::cli::provider::MockProvider;
 use prw_core::notifier::MockNotifier;
-use prw_core::store;
 use prw_core::PlanError;
+use prw_store::store;
 
 use super::*;
 

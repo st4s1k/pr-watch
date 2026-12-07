@@ -1,7 +1,7 @@
-use prw_core::door::Call;
 use prw_core::session::Kind;
-use prw_core::store;
 use prw_core::table::Registry;
+use prw_store::door::Call;
+use prw_store::store;
 
 use super::*;
 
@@ -9,7 +9,7 @@ const PR_KEY: &str = "acme-orders#171";
 const BEGAN: i64 = 1_000_000;
 
 struct World {
-    conn: prw_core::store::Connection,
+    conn: prw_store::store::Connection,
     ctx_reg: Registry,
     dir: std::path::PathBuf,
 }
@@ -45,7 +45,7 @@ impl World {
 
     fn item(&mut self, event: &str) -> String {
         let key = format!("{PR_KEY}/f1");
-        prw_core::keep::Keep::on(&self.conn)
+        prw_store::keep::Keep::on(&self.conn)
             .put_item(PR_KEY, "f1", "finding")
             .unwrap();
         self.send("item", &key, "found", "session:review");
@@ -135,7 +135,7 @@ fn a_paused_pass_whose_session_ended_is_named_and_left_to_the_settle() {
     w.send("pass", PR_KEY, "start", "app");
     w.send("pass", PR_KEY, "pause", "you");
     w.session(Kind::Review, true);
-    prw_core::keep::Keep::on(&w.conn)
+    prw_store::keep::Keep::on(&w.conn)
         .note_put("pass-session", PR_KEY, "review-1")
         .unwrap();
     let said = w.each("pass", PR_KEY, 16);
@@ -154,7 +154,7 @@ fn a_paused_pass_whose_session_lives_says_why_it_waits() {
     w.send("pass", PR_KEY, "start", "app");
     w.send("pass", PR_KEY, "pause", "you");
     w.session(Kind::Review, false);
-    prw_core::keep::Keep::on(&w.conn)
+    prw_store::keep::Keep::on(&w.conn)
         .note_put("pass-session", PR_KEY, "review-1")
         .unwrap();
     Hold::put(

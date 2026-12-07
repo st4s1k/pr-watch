@@ -12,7 +12,7 @@ use super::*;
 fn errors_after(name: &str, fail: &Fail) -> usize {
     let path = std::env::temp_dir().join(format!("prw-check-read-{}-{name}", std::process::id()));
     let state_dir = StateDir::new(&path);
-    let mut conn = prw_core::store::open(&state_dir.join("pr-watch.db")).unwrap();
+    let mut conn = prw_store::store::open(&state_dir.join("pr-watch.db")).unwrap();
     let sessions = MockSessions::new();
     let programs = MockPrograms::new();
     let claude = MockProvider::new();
@@ -57,7 +57,7 @@ fn a_search_answered_with_no_list_of_issues_is_a_failed_read_not_an_empty_one() 
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let state_dir = StateDir::new(&dir);
-    let mut conn = prw_core::store::open(&state_dir.db()).unwrap();
+    let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
     let reg = Registry::default();
 
     let mut board = MockTicketBoard::new();
@@ -108,7 +108,7 @@ fn opened_skips_a_young_read_and_read_now_reads_at_once_keeping_list_on_failure(
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let state_dir = StateDir::new(&dir);
-    let mut conn = prw_core::store::open(&state_dir.db()).unwrap();
+    let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
     let now = 1_762_074_000;
     Read::keep(
         &mut conn,
@@ -241,7 +241,7 @@ fn handover_limited_does_not_write_plan_until_when_continuation_cannot_start() {
         r#"{"sessions":{"cli":"agy","usage_fallback":false}}"#,
     )
     .unwrap();
-    let mut conn = prw_core::store::open(&state_dir.db()).unwrap();
+    let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
     let session = prw_sessions::record::Record {
         kind: prw_core::session::Kind::Build,
         key: prw_sessions::SessionKey::parse("PRJ-7"),
@@ -273,7 +273,7 @@ fn handover_limited_does_not_write_plan_until_when_continuation_cannot_start() {
 
     assert!(lines.is_empty(), "{lines:?}");
     assert_eq!(
-        prw_core::keep::Keep::on(&conn)
+        prw_store::keep::Keep::on(&conn)
             .note_get("plan-until", "agy")
             .unwrap(),
         None

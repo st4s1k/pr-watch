@@ -1,6 +1,6 @@
 use super::*;
 use crate::trust::Trust;
-use prw_core::store;
+use prw_store::store;
 use serde_json::json;
 use std::cell::RefCell;
 use std::path::PathBuf;

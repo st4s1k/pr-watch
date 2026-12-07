@@ -1,10 +1,10 @@
 use prw_core::account::Account;
 use prw_core::branches::Branches;
 use prw_core::check::Round;
-use prw_core::checkouts::Refused;
 use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
 use prw_core::git::Git;
+use prw_core::log;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
@@ -12,10 +12,11 @@ use prw_core::prwrites::PrWrites;
 use prw_core::sessions::Sessions;
 use prw_core::table::Who;
 use prw_core::ticketboard::TicketBoard;
-use prw_core::{keep, log};
 use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;
 use prw_sessions::owner::Owner;
+use prw_store::checkouts::Refused;
+use prw_store::keep;
 use prw_types::failure::Failure;
 
 use crate::conflict::ConflictJob;

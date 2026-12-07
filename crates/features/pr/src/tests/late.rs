@@ -1,6 +1,6 @@
-use prw_core::door::Call;
-use prw_core::store;
 use prw_core::table::{Limit, Owner, Registry};
+use prw_store::door::Call;
+use prw_store::store;
 use prw_types::uncounted;
 
 use crate::engine::PASS;
@@ -94,7 +94,7 @@ fn in_review_with_a_beating_owner_is_not_late() {
 fn in_review_with_a_pass_coming_is_not_late() {
     let coming = |conn: &mut Connection| {
         let mut reg = Registry::default();
-        reg.add(prw_core::state::table_of::<prw_core::pass::Pass>());
+        reg.add(prw_core::state::table_of::<prw_store::pass::Pass>());
         let call = Call {
             tbl: PASS,
             key: KEY,

@@ -148,7 +148,7 @@ mod list {
 
 mod own_task {
     use super::*;
-    use prw_core::store;
+    use prw_store::store;
 
     fn kept_as(holder: Holder) -> Connection {
         let conn = store::open(std::path::Path::new(":memory:")).expect("an in-memory db");
@@ -194,12 +194,12 @@ mod siblings {
     use super::*;
     use mockall::predicate::eq;
     use prw_core::cli::provider::MockProvider;
-    use prw_core::door::Call;
     use prw_core::notifier::MockNotifier;
     use prw_core::programs::MockPrograms;
     use prw_core::session::ClientError;
     use prw_core::sessions::MockSessions;
     use prw_core::state::table_of;
+    use prw_store::door::Call;
     use serde_json::json;
 
     fn go(conn: &mut Connection, reg: &Registry, key: &str, events: &[&str]) {
@@ -230,7 +230,7 @@ mod siblings {
         let path = std::env::temp_dir().join(format!("prw-claims-sib-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&path);
         std::fs::create_dir_all(&path).unwrap();
-        let mut conn = prw_core::store::open(std::path::Path::new(":memory:")).unwrap();
+        let mut conn = prw_store::store::open(std::path::Path::new(":memory:")).unwrap();
         let mut reg = Registry::default();
         reg.add(table_of::<crate::step::Step>());
         Read::keep(
@@ -317,7 +317,7 @@ mod siblings {
         let _ = std::fs::remove_dir_all(&path);
         std::fs::create_dir_all(&path).unwrap();
         let state_dir = StateDir::new(&path);
-        let mut conn = prw_core::store::open(&state_dir.db()).unwrap();
+        let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
         let mut reg = Registry::default();
         reg.add(table_of::<crate::step::Step>());
         Read::keep(
@@ -348,7 +348,7 @@ mod siblings {
             ..Record::new(sid)
         };
         Record::claim(&mut conn, &live, false).unwrap();
-        let done_before = prw_core::door::Kept::read(&conn, crate::flow::TABLE, "PRJ-2")
+        let done_before = prw_store::door::Kept::read(&conn, crate::flow::TABLE, "PRJ-2")
             .unwrap()
             .unwrap();
         assert_eq!(done_before.state, "done");
@@ -393,7 +393,7 @@ mod siblings {
                 .state,
             "ended"
         );
-        let done_after = prw_core::door::Kept::read(&conn, crate::flow::TABLE, "PRJ-2")
+        let done_after = prw_store::door::Kept::read(&conn, crate::flow::TABLE, "PRJ-2")
             .unwrap()
             .unwrap();
         assert_eq!(done_after.state, done_before.state);
@@ -415,7 +415,7 @@ mod siblings {
         let _ = std::fs::remove_dir_all(&path);
         std::fs::create_dir_all(&path).unwrap();
         let state_dir = StateDir::new(&path);
-        let mut conn = prw_core::store::open(&state_dir.db()).unwrap();
+        let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
         let mut reg = Registry::default();
         reg.add(table_of::<crate::step::Step>());
         reg.add(prw_pr::pr::table());
@@ -456,7 +456,7 @@ mod siblings {
         .claim(&reg, &mut conn, "ORD-5", Holder::Terminal, 1_000_010)
         .unwrap();
 
-        let kept = prw_core::door::Kept::read(&conn, prw_pr::engine::PR, "orders#167")
+        let kept = prw_store::door::Kept::read(&conn, prw_pr::engine::PR, "orders#167")
             .unwrap()
             .unwrap();
         assert_eq!(kept.state, "your_call");
@@ -472,15 +472,15 @@ mod own_and_give_back {
     use mockall::predicate::eq;
     use prw_core::branches::MockBranches;
     use prw_core::cli::provider::MockProvider;
-    use prw_core::door::{Call, Kept};
     use prw_core::git::MockGit;
     use prw_core::notifier::MockNotifier;
     use prw_core::programs::MockPrograms;
     use prw_core::session::{ClientError, Kind};
     use prw_core::sessions::MockSessions;
-    use prw_core::store;
     use prw_pr::engine::PR;
     use prw_pr::picture::Picture;
+    use prw_store::door::{Call, Kept};
+    use prw_store::store;
     use serde_json::{json, Value};
 
     use super::*;

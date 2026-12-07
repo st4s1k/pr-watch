@@ -25,7 +25,7 @@ fn asked(given: &[(&str, Option<&str>)], note: bool) -> (Result<String, Error>, 
     let file = dir.join("q.json");
     std::fs::write(&file, r#"{"title": "Two columns are there already"}"#).unwrap();
     let file = file.to_string_lossy().into_owned();
-    let mut conn = prw_core::store::open(&dir.join("pr-watch.db")).unwrap();
+    let mut conn = prw_store::store::open(&dir.join("pr-watch.db")).unwrap();
     let mut all: Vec<(&str, Option<&str>)> =
         vec![("--for", Some("architect")), ("--file", Some(&file))];
     all.extend_from_slice(given);
@@ -78,11 +78,11 @@ fn step_pr_at_pr_after_the_checks_move_is_no_error() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let state_dir = prw_types::statedir::StateDir::new(dir.clone());
-    let mut conn = prw_core::store::open(&state_dir.db()).unwrap();
+    let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
     let mut reg = Registry::default();
     reg.add(prw_core::state::table_of::<crate::step::Step>());
     for event in ["plan", "written", "build_it", "test", "pr_opened"] {
-        prw_core::door::Call {
+        prw_store::door::Call {
             tbl: crate::flow::TABLE,
             key: "API-6205",
             event,
@@ -131,11 +131,11 @@ fn pr_staged_at_pr_after_the_checks_move_says_the_pr_is_open() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let state_dir = prw_types::statedir::StateDir::new(dir.clone());
-    let mut conn = prw_core::store::open(&state_dir.db()).unwrap();
+    let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
     let mut reg = Registry::default();
     reg.add(prw_core::state::table_of::<crate::step::Step>());
     for event in ["plan", "written", "build_it", "test", "pr_opened"] {
-        prw_core::door::Call {
+        prw_store::door::Call {
             tbl: crate::flow::TABLE,
             key: "API-6205",
             event,
@@ -156,7 +156,7 @@ fn pr_staged_at_pr_after_the_checks_move_says_the_pr_is_open() {
         ticket: "API-6205".parse().ok(),
         ..prw_pr::picture::Picture::default()
     };
-    prw_core::keep::Keep::on(&conn)
+    prw_store::keep::Keep::on(&conn)
         .put_picture(
             prw_pr::engine::PR,
             "ops#287",

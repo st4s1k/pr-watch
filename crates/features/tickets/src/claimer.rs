@@ -1,9 +1,9 @@
-use prw_core::claimed;
 use prw_core::session::Kind;
-use prw_core::store::Connection;
 use prw_sessions::listed::Listed;
 use prw_sessions::owner::Owner;
 use prw_sessions::record::Record;
+use prw_store::claimed;
+use prw_store::store::Connection;
 use prw_types::claim::{Claim, Holder};
 use prw_types::clock;
 use serde_json::{json, Value};

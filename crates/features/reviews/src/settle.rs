@@ -1,10 +1,11 @@
+use prw_core::log;
 use prw_core::table::Who;
-use prw_core::{keep, log};
 use prw_pr::debate::Debate;
 use prw_pr::engine::Ctx;
 use prw_pr::item::ItemEvent;
 use prw_pr::items::{ItemRow, PrItem, SAID};
 use prw_pr::request::PullRequest;
+use prw_store::keep;
 use prw_types::failure::{refused, usage, Failure};
 
 const LIMIT: usize = 300;

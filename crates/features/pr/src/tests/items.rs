@@ -7,7 +7,7 @@ fn a_word_for_an_item_another_pr_names_too_moves_only_this_prs() {
     let path = std::env::temp_dir().join(format!("prw-items-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);
     let state_dir = StateDir::new(path.clone());
-    let mut conn = prw_core::store::open(&state_dir.db()).unwrap();
+    let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
     let mut reg = Registry::default();
     crate::register(&mut reg);
     let (merged, open) = ("accounts#192", "accounts#193");

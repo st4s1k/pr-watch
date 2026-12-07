@@ -4,7 +4,7 @@ use mockall::predicate::eq;
 use prw_core::programs::MockPrograms;
 use prw_core::session::{ClientError, Kind};
 use prw_core::sessions::MockSessions;
-use prw_core::store;
+use prw_store::store;
 
 use super::*;
 

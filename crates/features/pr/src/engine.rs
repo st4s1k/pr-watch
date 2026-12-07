@@ -1,12 +1,12 @@
 use prw_core::check::{AutoBranch, AutoWork, Round};
 use prw_core::config::Settings;
-use prw_core::door;
-use prw_core::fold::Fold;
-use prw_core::keep;
-use prw_core::pass::Pass;
 use prw_core::state::State;
-use prw_core::store::Connection;
 use prw_core::table::{Registry, TableDef};
+use prw_store::door;
+use prw_store::fold::Fold;
+use prw_store::keep;
+use prw_store::pass::Pass;
+use prw_store::store::Connection;
 use prw_types::clock;
 use prw_types::failure::{usage, Failure};
 use prw_types::prkey::PrKey;

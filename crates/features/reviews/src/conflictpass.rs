@@ -1,8 +1,8 @@
 use prw_core::branches::Branches;
-use prw_core::checkouts;
 use prw_core::git::{said, Git};
-use prw_core::keep;
 use prw_pr::engine::Ctx;
+use prw_store::checkouts;
+use prw_store::keep;
 use prw_types::failure::{refused, Failure};
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;

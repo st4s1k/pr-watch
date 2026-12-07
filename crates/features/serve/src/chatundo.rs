@@ -1,15 +1,15 @@
 use prw_action::action::Action;
 use prw_action::wire::Args;
 use prw_chat::undo::Undo;
-use prw_core::caller::Caller;
-use prw_core::changed::Changed;
-use prw_core::chat::Chat;
 use prw_core::config::Settings;
-use prw_core::store::Connection;
 use prw_newticket::api::NewTicketApi;
 use prw_pr::engine::Ctx;
 use prw_pr::prchange::{PrChange, Reviewers};
 use prw_reviews::CommentEdit;
+use prw_store::caller::Caller;
+use prw_store::changed::Changed;
+use prw_store::chat::Chat;
+use prw_store::store::Connection;
 use prw_types::prkey::PrKey;
 
 use crate::app::Shared;

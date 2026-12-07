@@ -7,15 +7,15 @@ use prw_core::cli::provider::MockProvider;
 use prw_core::jira::metadata::Transition;
 use prw_core::jira::ticket::{Comment, Ticket as BoardTicket};
 use prw_core::jira::Fail;
-use prw_core::keep;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
-use prw_core::store::{self, Connection};
 use prw_core::table::{Registry, Who};
 use prw_core::ticketboard::{MockTicketBoard, TicketBoard};
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
+use prw_store::keep;
+use prw_store::store::{self, Connection};
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
@@ -819,7 +819,7 @@ fn close_moves_the_subtask_carries_its_checks_and_clears_the_note() {
         vec!["By hand (PRJ-3): run the nightly job"]
     );
     assert!(keep::Keep::on(&conn)
-        .note_get(prw_core::door::LEFT_BY_HAND, "PRJ-3")
+        .note_get(prw_store::door::LEFT_BY_HAND, "PRJ-3")
         .unwrap()
         .is_none());
     assert!(Moves::line(&conn, "PRJ-3", Some(Step::MovingJira)).is_none());
@@ -847,7 +847,7 @@ fn not_now_moves_nothing_and_the_ask_does_not_come_back() {
     assert!(asked.is_none_or(|line| line["ask"]["carry"] != true));
     assert!(edits.lock().unwrap().is_empty());
     let kept = keep::Keep::on(&conn)
-        .note_get(prw_core::door::LEFT_BY_HAND, "PRJ-3")
+        .note_get(prw_store::door::LEFT_BY_HAND, "PRJ-3")
         .unwrap()
         .unwrap();
     assert!(kept.ends_with("run the nightly job"), "{kept}");
@@ -971,7 +971,7 @@ fn fully_automatic_closes_the_subtask_and_carries_its_checks_with_no_ask() {
         vec!["By hand (PRJ-3): run the nightly job"]
     );
     assert!(keep::Keep::on(&conn)
-        .note_get(prw_core::door::LEFT_BY_HAND, "PRJ-3")
+        .note_get(prw_store::door::LEFT_BY_HAND, "PRJ-3")
         .unwrap()
         .is_none());
     let _ = fs::remove_dir_all(&state_dir);

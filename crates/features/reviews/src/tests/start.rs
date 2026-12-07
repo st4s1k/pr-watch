@@ -51,8 +51,8 @@ fn a_pass_is_chosen_from_what_was_seen() {
 #[test]
 fn only_a_new_text_at_the_head_read_is_text_only() {
     let dir = std::env::temp_dir().join(format!("prw-rv-text-only-{}", std::process::id()));
-    let conn = prw_core::store::open(&dir.join("pr-watch.db")).unwrap();
-    let notes = prw_core::keep::Keep::on(&conn);
+    let conn = prw_store::store::open(&dir.join("pr-watch.db")).unwrap();
+    let notes = prw_store::keep::Keep::on(&conn);
     let only = |head, other| TextPass::text_only(&conn, "orders#7", head, other);
     notes
         .note_put("text-read", "orders#7", r#"{"head":"abc","print":"p"}"#)
@@ -70,7 +70,7 @@ fn only_a_new_text_at_the_head_read_is_text_only() {
 #[test]
 fn a_text_read_before_the_pr_has_a_head_reads_back() {
     let dir = std::env::temp_dir().join(format!("prw-rv-text-no-head-{}", std::process::id()));
-    let mut conn = prw_core::store::open(&dir.join("pr-watch.db")).unwrap();
+    let mut conn = prw_store::store::open(&dir.join("pr-watch.db")).unwrap();
     let (state_dir, mut reg) = (StateDir::new(&dir), prw_core::table::Registry::default());
     prw_pr::register(&mut reg);
     let mut ctx = Ctx {
@@ -82,7 +82,7 @@ fn a_text_read_before_the_pr_has_a_head_reads_back() {
         auto_branch: prw_core::check::AutoBranch::default(),
     };
     TextPass::begin(&mut ctx, "orders#7", false).unwrap();
-    prw_core::keep::Keep::on(&conn)
+    prw_store::keep::Keep::on(&conn)
         .note_put(crate::textpass::CHANGED, "orders#7", "edited")
         .unwrap();
     assert!(TextPass::text_only(&conn, "orders#7", "", false));
@@ -260,7 +260,7 @@ mod parts {
             serde_json::json!(false),
         )
         .unwrap();
-        prw_core::keep::Keep::on(&w.conn)
+        prw_store::keep::Keep::on(&w.conn)
             .note_put("plan-until", "agy", &(NOW + 3600).to_string())
             .unwrap();
 
@@ -345,7 +345,7 @@ mod parts {
             serde_json::json!(true),
         )
         .unwrap();
-        prw_core::keep::Keep::on(&w.conn)
+        prw_store::keep::Keep::on(&w.conn)
             .note_put("plan-until", "claude", &(NOW + 3600).to_string())
             .unwrap();
         let claude_holds = w.ctx(|state_dir, sessions, programs, ctx| {
@@ -581,7 +581,7 @@ mod parts {
 
         let mut w_short = World::new("pre-lock-skip-short");
         setup_launch(&mut w_short, false);
-        prw_core::keep::Keep::on(&w_short.conn)
+        prw_store::keep::Keep::on(&w_short.conn)
             .note_put("pass-short", KEY, "conflict\ta000301")
             .unwrap();
         let reads_short = prw_core::prreads::MockPrReads::new();
@@ -657,7 +657,7 @@ mod parts {
             .expect_review()
             .times(1)
             .returning(move |_, _, _, _, _, _| {
-                let mut conn = prw_core::store::open(&db_path).unwrap();
+                let mut conn = prw_store::store::open(&db_path).unwrap();
                 let sid: prw_types::SessionId = ID.parse().unwrap();
                 let concurrent = Record {
                     kind: Kind::Review,

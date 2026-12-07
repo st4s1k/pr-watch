@@ -62,7 +62,7 @@ fn merge_facts_sets_rebase_lifts_from_switches_hours_and_last_move() {
             .to_string(),
         )
         .unwrap();
-        let mut conn = prw_core::store::open(&state_dir.db()).unwrap();
+        let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
         let mut reg = Registry::default();
         crate::register(&mut reg);
         for (event, by) in events {
@@ -153,7 +153,7 @@ fn picture_sets_pass_coming_from_repo_auto_review() {
         std::fs::create_dir_all(&path).unwrap();
         let state_dir = StateDir::new(path.clone());
         std::fs::write(state_dir.config(), cfg.to_string()).unwrap();
-        let mut conn = prw_core::store::open(&state_dir.db()).unwrap();
+        let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
         let mut reg = Registry::default();
         crate::register(&mut reg);
         let stored = Picture {
@@ -244,7 +244,7 @@ fn your_call_over_fix_work_with_no_note_leaves_once_nothing_is_open() {
         std::fs::create_dir_all(&path).unwrap();
         let state_dir = StateDir::new(path.clone());
         std::fs::write(state_dir.config(), json!({"me": "me"}).to_string()).unwrap();
-        let mut conn = prw_core::store::open(&state_dir.db()).unwrap();
+        let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
         let mut reg = Registry::default();
         crate::register(&mut reg);
         let moves = [

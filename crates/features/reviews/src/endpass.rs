@@ -10,9 +10,9 @@ use std::time::Duration;
 
 use prw_core::github::{ReviewEvent, Thread, Wrote};
 use prw_core::log;
-use prw_core::pass::PassEvent;
 use prw_core::table::Who;
 use prw_pr::engine::Ctx;
+use prw_store::pass::PassEvent;
 use prw_types::clock;
 use prw_types::failure::{refused, usage, Failure};
 use prw_types::settings::Repo;

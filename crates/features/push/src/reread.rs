@@ -1,9 +1,9 @@
-use prw_core::keep::Reply;
 use prw_core::prreads::PrReads;
 use prw_core::GithubError as Failed;
 use prw_pr::answer::Talk;
 use prw_pr::conversation::Conversation;
 use prw_pr::picture::Thread;
+use prw_store::keep::Reply;
 use prw_types::clock;
 use prw_types::settings::Repo;
 use serde_json::Value;

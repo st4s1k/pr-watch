@@ -1,7 +1,7 @@
-use prw_core::claimed;
-use prw_core::keep;
-use prw_core::store::Connection;
 use prw_core::ticketboard::TicketBoard;
+use prw_store::claimed;
+use prw_store::keep;
+use prw_store::store::Connection;
 use prw_types::failure::{refused, Failure, Reply};
 use prw_types::TicketKey;
 use serde_json::{json, Value};

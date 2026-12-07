@@ -1,9 +1,9 @@
 use std::collections::BTreeMap;
 
 use prw_core::config::Settings;
-use prw_core::keep;
-use prw_core::store::Connection;
 use prw_core::table::Registry;
+use prw_store::keep;
+use prw_store::store::Connection;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Map, Value};
 

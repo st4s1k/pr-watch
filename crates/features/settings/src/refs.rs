@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{json, Map, Value};
 
-use prw_core::store;
+use prw_store::store;
 
 use crate::file::ConfigFile;
 use crate::refdocs::RefDocs;

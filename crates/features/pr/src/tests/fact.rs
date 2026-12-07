@@ -80,7 +80,7 @@ fn unsure_sits_below_the_facts_that_do_not_rest_on_mergeable() {
 #[test]
 fn a_noted_fact_is_known_in_its_own_stay_and_void_in_another() {
     let path = std::env::temp_dir().join(format!("prw-fact-note-{}", std::process::id()));
-    let conn = prw_core::store::open(&path.join("pr-watch.db")).unwrap();
+    let conn = prw_store::store::open(&path.join("pr-watch.db")).unwrap();
     let key = "acme-orders#401";
     assert_eq!(Fact::noted(&conn, LAST_FACT, key, 100).unwrap(), None);
     Fact::Conflicts.note(&conn, LAST_FACT, key, 100).unwrap();
@@ -108,7 +108,7 @@ fn every_fact_is_found_again_by_its_word() {
 #[test]
 fn a_check_gives_the_fact_of_the_check_before_and_keeps_the_one_before_that() {
     let path = std::env::temp_dir().join(format!("prw-fact-checked-{}", std::process::id()));
-    let conn = prw_core::store::open(&path.join("pr-watch.db")).unwrap();
+    let conn = prw_store::store::open(&path.join("pr-watch.db")).unwrap();
     let key = "acme-orders#402";
     assert_eq!(Fact::Conflicts.checked(&conn, key, 100).unwrap(), None);
     assert_eq!(

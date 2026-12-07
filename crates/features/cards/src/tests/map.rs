@@ -6,7 +6,7 @@ fn stages_only_marks_session_state_running_while_its_session_lives() {
     let dir = std::env::temp_dir().join(format!("prw-card-map-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let conn = prw_core::store::open(&dir.join("pr-watch.db")).unwrap();
+    let conn = prw_store::store::open(&dir.join("pr-watch.db")).unwrap();
     let mut reg = Registry::default();
     prw_pr::register(&mut reg);
     conn.execute(

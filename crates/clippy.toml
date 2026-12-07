@@ -1,6 +1,6 @@
 # Who may run `gh`, start a program or read the clock (DECISIONS "The code is one tree of types under `App`", rule 5).
 # Each stray has an allow line, and the `reason` of its method below names the item that removes it.
-# `core`, `types` and the test kit own the outside world.
+# `core`, `store`, `types` and the test kit own the outside world.
 disallowed-methods = [
     { path = "prw_core::gh::Gh::find", reason = "GitHub is owned by the `GhCli` type in core" },
     { path = "prw_core::github::GhCli::find", reason = "adapters are built once in App (crates/prw/src/adapters.rs) and passed through traits" },

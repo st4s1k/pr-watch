@@ -3,7 +3,7 @@ use prw_core::cli::provider::MockProvider;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
-use prw_core::store;
+use prw_store::store;
 
 const NOW: i64 = 2_000_000;
 

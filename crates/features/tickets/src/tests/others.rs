@@ -6,8 +6,8 @@ use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::session::Kind;
 use prw_core::sessions::MockSessions;
-use prw_core::store;
 use prw_sessions::record::Record;
+use prw_store::store;
 use prw_types::statedir::StateDir;
 
 fn conn() -> Connection {

@@ -22,11 +22,13 @@ pub const DISK_FULL: &str = "disk full";
 const STOPPED: &str = "Cancelling due to signal";
 const CRATES: [&str; 2] = ["dev/board-window", "dev/ticketboard/crates/ticketboard"];
 const BOARD_CRATE: &str = "dev/board-window";
-const BOARD_CRATES: [&str; 10] = [
+const BOARD_CRATES: [&str; 12] = [
     "crates/ui",
     "crates/window",
     "crates/core",
     "crates/types",
+    "crates/action",
+    "crates/store",
     "crates/features/chat",
     "crates/features/sessions",
     "crates/features/errors",

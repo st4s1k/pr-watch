@@ -6,15 +6,15 @@ use prw_core::ticketboard::TicketBoard;
 use std::collections::HashMap;
 
 use prw_core::session::Kind;
-use prw_core::store::Connection;
 use prw_core::table::Who;
-use prw_core::{door, keep};
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::picture::Picture;
 use prw_pr::pictures::MERGED_NOTE;
 use prw_pr::pr::Pr as PrState;
 use prw_pr::request::PullRequest;
 use prw_sessions::record::Record;
+use prw_store::store::Connection;
+use prw_store::{door, keep};
 use prw_types::prkey::{PrKey, PrNumber};
 use prw_types::statedir::StateDir;
 

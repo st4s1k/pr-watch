@@ -25,14 +25,14 @@ mod build_it {
     use super::*;
     use crate::flow::TABLE;
     use crate::step::Step;
-    use prw_core::chat::Chat;
     use prw_core::cli::provider::MockProvider;
-    use prw_core::door::{self, Call};
     use prw_core::notifier::MockNotifier;
     use prw_core::programs::MockPrograms;
     use prw_core::sessions::MockSessions;
     use prw_core::state::table_of;
-    use prw_core::store;
+    use prw_store::chat::Chat;
+    use prw_store::door::{self, Call};
+    use prw_store::store;
 
     struct Ready {
         path: std::path::PathBuf,
@@ -186,14 +186,14 @@ fn stop_on_the_story_ends_the_chain() {
     use crate::step::Step;
     use mockall::predicate::eq;
     use prw_core::cli::provider::MockProvider;
-    use prw_core::door::{self, Call};
     use prw_core::notifier::MockNotifier;
     use prw_core::programs::MockPrograms;
     use prw_core::session::{ClientError, Kind};
     use prw_core::sessions::MockSessions;
     use prw_core::state::table_of;
-    use prw_core::store;
     use prw_sessions::record::Record;
+    use prw_store::door::{self, Call};
+    use prw_store::store;
 
     let path = std::env::temp_dir().join(format!("prw-story-stop-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);
@@ -290,13 +290,13 @@ mod start_tests {
     use mockall::predicate::eq;
     use prw_core::branches::MockBranches;
     use prw_core::cli::provider::MockProvider;
-    use prw_core::door;
     use prw_core::git::MockGit;
     use prw_core::notifier::MockNotifier;
     use prw_core::programs::MockPrograms;
     use prw_core::session::ClientError;
     use prw_core::sessions::MockSessions;
-    use prw_core::store;
+    use prw_store::door;
+    use prw_store::store;
 
     use super::*;
     use crate::flow::TABLE;

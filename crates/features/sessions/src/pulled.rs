@@ -1,8 +1,8 @@
 use std::path::Path;
 
 use prw_core::git::Git;
-use prw_core::keep;
-use prw_core::store::Connection;
+use prw_store::keep;
+use prw_store::store::Connection;
 use prw_types::SessionId;
 use serde_json::Value;
 

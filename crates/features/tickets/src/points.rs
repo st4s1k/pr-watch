@@ -1,10 +1,10 @@
 use std::collections::{HashMap, HashSet};
 
-use prw_core::claimed::story_in;
-use prw_core::keep;
-use prw_core::store::Connection;
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
+use prw_store::claimed::story_in;
+use prw_store::keep;
+use prw_store::store::Connection;
 use serde_json::Value;
 
 use crate::prs::Pr;

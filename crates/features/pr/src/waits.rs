@@ -1,5 +1,5 @@
-use prw_core::keep;
-use prw_core::store::Connection;
+use prw_store::keep;
+use prw_store::store::Connection;
 use prw_types::failure::{usage, Failure};
 use prw_types::prkey::PrKey;
 use serde::{Deserialize, Serialize};
@@ -80,12 +80,12 @@ impl Mark {
         let Some(ref ticket) = picture.ticket else {
             return Ok(());
         };
-        let story = prw_core::claimed::Claims(conn)
+        let story = prw_store::claimed::Claims(conn)
             .story_of(ticket)
             .unwrap_or_else(|| ticket.clone());
         let in_story = |other: &prw_types::TicketKey| {
             other == &story
-                || prw_core::claimed::Claims(conn).story_of(other).as_ref() == Some(&story)
+                || prw_store::claimed::Claims(conn).story_of(other).as_ref() == Some(&story)
         };
         let still_open = keep::Keep::on(conn)
             .picture_keys(PR)?
@@ -153,7 +153,7 @@ impl Held {
         if let Some(ref ticket) = picture.ticket {
             keys.push(ticket.to_string());
             keys.extend(
-                prw_core::claimed::Claims(conn)
+                prw_store::claimed::Claims(conn)
                     .story_of(ticket)
                     .map(|story| story.to_string()),
             );

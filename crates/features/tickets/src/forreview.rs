@@ -1,6 +1,6 @@
 use prw_core::cli::Cli;
-use prw_core::store::Connection;
-use prw_core::story::Story;
+use prw_store::store::Connection;
+use prw_store::story::Story;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};

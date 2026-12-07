@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use prw_core::store;
+use prw_store::store;
 
 use super::*;
 

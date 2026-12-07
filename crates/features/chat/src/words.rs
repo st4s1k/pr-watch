@@ -1,6 +1,6 @@
 use prw_action::action::{ChatPost, ChatTool, Parsed};
-use prw_core::chat::{Chat, ENDED};
-use prw_core::store::Connection;
+use prw_store::chat::{Chat, ENDED};
+use prw_store::store::Connection;
 use prw_types::failure::{usage, Failure};
 use serde_json::{json, Map, Value};
 

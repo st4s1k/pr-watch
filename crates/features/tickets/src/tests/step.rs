@@ -69,13 +69,13 @@ fn local_work_comes_only_after_finishing_with_a_part_by_hand() {
 
 #[test]
 fn a_waiting_subtask_names_its_sibling_once() {
-    use prw_core::door::Call;
+    use prw_store::door::Call;
     use prw_types::statedir::StateDir;
 
     let path = std::env::temp_dir().join(format!("prw-step-waits-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);
     let dir = StateDir::new(&path);
-    let mut conn = prw_core::store::open(&dir.join("pr-watch.db")).unwrap();
+    let mut conn = prw_store::store::open(&dir.join("pr-watch.db")).unwrap();
     let mut reg = Registry::default();
     reg.add(table_of::<Step>());
     Call {
@@ -102,13 +102,13 @@ fn a_waiting_subtask_names_its_sibling_once() {
 
 #[test]
 fn only_a_plain_yours_stage_says_yours() {
-    use prw_core::door::Call;
+    use prw_store::door::Call;
     use prw_types::statedir::StateDir;
 
     let path = std::env::temp_dir().join(format!("prw-step-yours-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);
     let dir = StateDir::new(&path);
-    let mut conn = prw_core::store::open(&dir.join("pr-watch.db")).unwrap();
+    let mut conn = prw_store::store::open(&dir.join("pr-watch.db")).unwrap();
     let mut reg = Registry::default();
     reg.add(table_of::<Step>());
     for (at, event) in [(1_000_000, "plan"), (1_000_060, "written")] {

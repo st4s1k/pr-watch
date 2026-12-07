@@ -1,9 +1,9 @@
 use super::*;
-use prw_core::keep;
 use prw_core::session::Kind;
-use prw_core::store;
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
+use prw_store::keep;
+use prw_store::store;
 use prw_types::claim::{Claim, Holder};
 
 fn put_claim(conn: &Connection, key: &str, holder: Holder) {

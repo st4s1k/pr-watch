@@ -1,6 +1,5 @@
 use prw_core::check::Round;
 use prw_core::config::Settings;
-use prw_core::door;
 use prw_core::log;
 use prw_core::session::Kind;
 use prw_core::state::State;
@@ -10,6 +9,7 @@ use prw_pr::item::{Item, ItemEvent};
 use prw_pr::items::{split_key, PrItem, ITEM};
 use prw_pr::reread::{Found, Reread as Said};
 use prw_sessions::record::Record;
+use prw_store::door;
 use prw_types::failure::Failure;
 use std::fmt::Write as _;
 

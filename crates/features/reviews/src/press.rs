@@ -3,9 +3,7 @@ use prw_core::branches::Branches;
 use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
 use prw_core::git::Git;
-use prw_core::keep;
 use prw_core::notifier::Notifier;
-use prw_core::pass::PassEvent;
 use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
@@ -16,6 +14,8 @@ use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
 use prw_sessions::{end::End, record::Record};
+use prw_store::keep;
+use prw_store::pass::PassEvent;
 use prw_types::clock;
 use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
@@ -335,7 +335,7 @@ impl<'a> Press<'a> {
             .ok()?
             .into_iter()
             .map(|key| {
-                let since = prw_core::door::Kept::read(ctx.conn, pass::PASS, &key)
+                let since = prw_store::door::Kept::read(ctx.conn, pass::PASS, &key)
                     .ok()
                     .flatten()
                     .map_or(0, |kept| kept.since);
@@ -768,7 +768,7 @@ impl<'a> Press<'a> {
         };
         let (repo, number) = (pr_key.repo(), pr_key.number());
         let short = format!("{repo} #{number}");
-        let since = prw_core::door::Kept::read(ctx.conn, pass::PASS, &victim)
+        let since = prw_store::door::Kept::read(ctx.conn, pass::PASS, &victim)
             .ok()
             .flatten()
             .map_or(0, |kept| kept.since);

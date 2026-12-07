@@ -5,8 +5,8 @@ use prw_core::sessions::Sessions;
 use std::fs;
 use std::path::Path;
 
-use prw_core::store;
 use prw_errors::Record;
+use prw_store::store;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 

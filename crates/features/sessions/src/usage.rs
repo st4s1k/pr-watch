@@ -4,7 +4,7 @@ use prw_core::cli::provider::Provider;
 use prw_core::cli::Cli;
 use prw_core::notifier::Notifier;
 use prw_core::session::Kind;
-use prw_core::store::Connection;
+use prw_store::store::Connection;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 use prw_usage::hold::Hold;

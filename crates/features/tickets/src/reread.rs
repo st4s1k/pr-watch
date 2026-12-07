@@ -1,15 +1,15 @@
 use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
-use prw_core::door::{self, Moved};
 use prw_core::log;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
-use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
 use prw_core::ticketboard::TicketBoard;
 use prw_pr::reread::{Found, Reread as Said};
 use prw_sessions::judge::{Judge, KeyLook};
+use prw_store::door::{self, Moved};
+use prw_store::store::Connection;
 use prw_types::statedir::StateDir;
 use std::fmt::Write as _;
 

@@ -2,7 +2,7 @@ use super::*;
 use mockall::predicate::eq;
 use prw_core::session::ClientError;
 use prw_core::sessions::MockSessions;
-use prw_core::store;
+use prw_store::store;
 
 fn world(name: &str) -> (StateDir, Connection, Record) {
     let dir = StateDir::new(

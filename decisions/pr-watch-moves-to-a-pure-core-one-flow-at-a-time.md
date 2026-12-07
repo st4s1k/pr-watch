@@ -32,3 +32,7 @@ the outbox, and a write that waits is a state of its owner's machine" stays in f
 
 The downside is that two styles live side by side while the flows move. The ticket flow is pure, and the fix flow still
 mocks its parts. The skills, the prompts and the guard change 24 files now, for a host that is not planned.
+
+Then (2026-12-07, the plan's): `prw-store` sits above `prw-core`, not below it. The door reads `table::Registry`, and the
+kept rows name `Kind` and `Settings`, all in the core. So a store edit rebuilds the store and the 24 crates that name it,
+and never the window.

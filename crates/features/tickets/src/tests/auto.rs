@@ -2,14 +2,14 @@ use std::path::PathBuf;
 
 use mockall::predicate::eq;
 use prw_core::cli::provider::MockProvider;
-use prw_core::door::Call;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::session::{ClientError, Kind};
 use prw_core::sessions::MockSessions;
 use prw_core::state::table_of;
-use prw_core::store;
 use prw_sessions::record::Record;
+use prw_store::door::Call;
+use prw_store::store;
 
 use super::*;
 use crate::flow::TABLE;
@@ -214,15 +214,15 @@ mod plan_by_itself {
 
     use prw_core::branches::MockBranches;
     use prw_core::cli::provider::MockProvider;
-    use prw_core::door::Call;
     use prw_core::git::MockGit;
-    use prw_core::keep;
     use prw_core::notifier::MockNotifier;
     use prw_core::programs::MockPrograms;
     use prw_core::sessions::MockSessions;
-    use prw_core::store;
     use prw_pr::engine::PR;
     use prw_pr::picture::Picture;
+    use prw_store::door::Call;
+    use prw_store::keep;
+    use prw_store::store;
     use serde_json::{json, Value};
 
     use super::*;

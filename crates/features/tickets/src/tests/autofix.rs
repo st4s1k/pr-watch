@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
-use prw_core::store;
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
+use prw_store::store;
 use serde_json::json;
 
 use super::*;

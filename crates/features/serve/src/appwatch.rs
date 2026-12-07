@@ -10,7 +10,7 @@ use axum::{Json, Router};
 use prw_action::wire::Args;
 use prw_core::here::Here;
 use prw_core::open::Target;
-use prw_core::power::Power;
+use prw_store::power::Power;
 use prw_types::window::Window;
 use serde_json::{json, Value};
 use tokio::sync::watch;

@@ -857,8 +857,8 @@ mod session_netstop {
     }
 
     fn note(w: &World) -> Option<String> {
-        let conn = prw_core::store::open(&w.s.state().join("pr-watch.db")).unwrap();
-        prw_core::keep::Keep::on(&conn)
+        let conn = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        prw_store::keep::Keep::on(&conn)
             .note_get(prw_sessions::netstop::NetStop::NOTE, fix_id())
             .unwrap()
     }
@@ -902,7 +902,7 @@ mod session_netstop {
     #[test]
     fn a_session_the_maintainer_stopped_telling_gets_no_go_on() {
         let w = told();
-        let mut conn = prw_core::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        let mut conn = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
         prw_sessions::tell::Tell::of(fix_id(), "orders#167")
             .stop(&mut conn)
             .unwrap();
@@ -2030,6 +2030,7 @@ mod session_surface {
         files(&root().join("skills-prw"), "md", &mut skills);
         files(&root().join("crates/features"), "rs", &mut sources);
         files(&root().join("crates/core"), "rs", &mut sources);
+        files(&root().join("crates/store"), "rs", &mut sources);
         let mut found = Vec::new();
         for path in skills.iter().chain(&sources) {
             let text = fs::read_to_string(path).unwrap_or_default();

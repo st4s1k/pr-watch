@@ -14,6 +14,7 @@ prw-action.workspace = true
 prw-core.workspace = true
 prw-types.workspace = true
 prw-errors.workspace = true
+prw-store.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

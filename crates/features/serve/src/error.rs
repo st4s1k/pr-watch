@@ -10,7 +10,7 @@ pub enum Start {
 #[derive(Debug, thiserror::Error)]
 pub enum Read {
     #[error(transparent)]
-    Store(#[from] prw_core::StoreError),
+    Store(#[from] prw_store::StoreError),
     #[error("{0}")]
     Sessions(#[from] prw_sessions::Error),
     #[error("{0}")]

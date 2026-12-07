@@ -1,4 +1,4 @@
-use prw_core::store::{self, Connection};
+use prw_store::store::{self, Connection};
 use serde_json::{json, Value};
 
 pub(crate) fn words(said: &str) -> Value {
@@ -22,7 +22,7 @@ pub(crate) fn memory() -> Connection {
 }
 
 pub(crate) fn kept(conn: &Connection) -> Vec<String> {
-    prw_core::keep::Keep::on(conn)
+    prw_store::keep::Keep::on(conn)
         .notes(crate::OWN)
         .expect("the notes")
         .into_iter()

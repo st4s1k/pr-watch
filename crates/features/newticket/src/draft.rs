@@ -1,6 +1,6 @@
 use crate::Error;
-use prw_core::chat::Chat;
-use prw_core::store::{self, Connection};
+use prw_store::chat::Chat;
+use prw_store::store::{self, Connection};
 use prw_types::TicketKey;
 use rusqlite::{params, OptionalExtension};
 use serde_json::{json, Value};

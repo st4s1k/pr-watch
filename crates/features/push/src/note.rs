@@ -1,6 +1,6 @@
-use prw_core::keep;
 use prw_core::log;
 use prw_pr::engine::{Ctx, PUSH_NOTE, PUSH_NOTE_DUE};
+use prw_store::keep;
 use prw_types::failure::{usage, Failure};
 use prw_types::footer::Footer;
 use prw_types::prkey::PrKey;

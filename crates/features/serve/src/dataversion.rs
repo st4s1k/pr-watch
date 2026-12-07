@@ -1,4 +1,4 @@
-use prw_core::store::{self, Connection};
+use prw_store::store::{self, Connection};
 use std::path::Path;
 
 pub struct DataVersion(Connection);

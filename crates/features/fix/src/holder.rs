@@ -1,10 +1,7 @@
 use prw_core::check::Round;
-use prw_core::claimed;
 use prw_core::cli::provider::Provider;
 use prw_core::git::Git;
-use prw_core::keep;
 use prw_core::log;
-use prw_core::store::Connection;
 use prw_pr::autofix;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
@@ -13,6 +10,9 @@ use prw_sessions::listed::Listed;
 use prw_sessions::messenger::Messenger;
 use prw_sessions::once::{self, Once};
 use prw_sessions::owner::Owner;
+use prw_store::claimed;
+use prw_store::keep;
+use prw_store::store::Connection;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 

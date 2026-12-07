@@ -1,7 +1,7 @@
-use prw_core::checkouts::Refused;
-use prw_core::door::Machine;
-use prw_core::store;
 use prw_pr::pr::Pr;
+use prw_store::checkouts::Refused;
+use prw_store::door::Machine;
+use prw_store::store;
 use prw_types::clock;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;

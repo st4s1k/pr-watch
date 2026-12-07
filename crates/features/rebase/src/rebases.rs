@@ -1,6 +1,5 @@
 use prw_core::account::Account;
 use prw_core::branches::Branches;
-use prw_core::checkouts::Checkouts;
 use prw_core::cli::provider::Provider;
 use prw_core::git::Git;
 use prw_core::log;
@@ -12,6 +11,7 @@ use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
 use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;
+use prw_store::checkouts::Checkouts;
 use prw_types::failure::{refused, usage, Failure};
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;

@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use prw_core::account::MockAccount;
-use prw_core::store;
+use prw_store::store;
 use prw_types::clock;
 use serde_json::json;
 

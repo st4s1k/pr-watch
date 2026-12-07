@@ -6,7 +6,7 @@ pub mod figures;
 pub mod gate;
 pub(crate) mod lines;
 pub(crate) mod logs;
-mod look;
+pub mod look;
 mod pause;
 pub mod plan;
 mod real;

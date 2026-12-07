@@ -363,3 +363,245 @@ fn the_antigravity_row_shows_not_read_yet_before_the_first_read() {
     assert_eq!(said, [("Antigravity", "not read yet", TEXT3)]);
     assert!(UsageCard::agy_rows(false, None).is_empty());
 }
+
+fn gemini_settings() -> Settings {
+    let mut s = Settings {
+        antigravity_on: true,
+        ..Settings::default()
+    };
+    s.orders.build = vec![
+        Step::Agy(Pool::Gemini, Way::Subscription),
+        Step::Subscription,
+    ];
+    s.orders.plan = s.orders.build.clone();
+    s
+}
+
+fn sample_quota() -> Quota {
+    let at: Timestamp = "2026-12-06T12:53:00Z".parse().unwrap();
+    Quota {
+        at: at.as_second(),
+        limits: vec![
+            crate::reader::quota::Limit {
+                family: "Gemini".into(),
+                span: Span::FiveHours,
+                left: Some(81),
+                refill: "2026-12-06T13:06:00Z".into(),
+            },
+            crate::reader::quota::Limit {
+                family: "Gemini".into(),
+                span: Span::Week,
+                left: Some(84),
+                refill: "2026-12-12T22:06:00Z".into(),
+            },
+            crate::reader::quota::Limit {
+                family: "Claude".into(),
+                span: Span::Week,
+                left: Some(0),
+                refill: "2026-12-11T15:02:00Z".into(),
+            },
+        ],
+        error: None,
+    }
+}
+
+#[test]
+fn pool_top_shows_head_facts_and_both_reset_times() {
+    use egui_kittest::kittest::Queryable;
+    let s = gemini_settings();
+    let pool = UsageCard::active_pool(&s);
+    assert_eq!(pool, Some(Pool::Gemini));
+    let q = sample_quota();
+    let tz = TimeZone::system();
+    let at = Timestamp::from_second(q.at).unwrap();
+    let hm = at.to_zoned(tz.clone()).strftime("%H:%M").to_string();
+    let facts = UsageCard::head_facts(&Usage::default(), pool, Some(&q));
+    assert_eq!(facts.len(), 2);
+    assert_eq!(
+        (facts[0].value.as_str(), facts[0].what.as_str()),
+        ("Antigravity Gemini", "in use")
+    );
+    assert_eq!(
+        (facts[1].value.as_str(), facts[1].what.as_str()),
+        (hm.as_str(), "read")
+    );
+
+    let reset_5h = When::ends("2026-12-06T13:06:00Z".parse().unwrap(), at, &tz, "");
+    let reset_week = When::ends("2026-12-12T22:06:00Z".parse().unwrap(), at, &tz, "");
+    let mut h = egui_kittest::Harness::builder()
+        .with_size(vec2(900.0, 240.0))
+        .with_pixels_per_point(2.0)
+        .with_context_setup(crate::fonts::Fonts::install)
+        .build_ui(move |ui| UsageCard::pool_figures(ui, Pool::Gemini, Some(&q)));
+    h.run_ok();
+    assert!(h.query_by_label("19 %").is_some());
+    assert!(h.query_by_label("16 %").is_some());
+    assert!(h
+        .query_by_label(format!("Resets {reset_5h}").as_str())
+        .is_some());
+    assert!(h
+        .query_by_label(format!("Resets {reset_week}").as_str())
+        .is_some());
+}
+
+#[test]
+fn claude_row_formats_week_window_and_reset() {
+    let line = Line {
+        window: Some(45.0),
+        week: 80.0,
+        week_used: Some(80.0),
+        week_resets: "Mon 14 07:00".into(),
+        ..Line::default()
+    };
+    let u = Usage {
+        line: Ok(line),
+        ..Usage::default()
+    };
+    let row = UsageCard::claude_row(&u);
+    assert_eq!(row.name, "Claude");
+    assert_eq!(
+        row.words,
+        "80.0 % week used · 45 % 5h used · resets Mon 07:00"
+    );
+}
+
+#[test]
+fn empty_pool_row_shows_back_day_and_time() {
+    let q = sample_quota();
+    let tz = TimeZone::system();
+    let at = Timestamp::from_second(q.at).unwrap();
+    let back = When::ends("2026-12-11T15:02:00Z".parse().unwrap(), at, &tz, "");
+    let rows = UsageCard::agy_rows_except(true, Some(&q), Some(Pool::Gemini));
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].name, "Antigravity Claude");
+    assert_eq!(rows[0].words, format!("0 % week left · back {back}"));
+    assert_eq!(rows[0].colour, RED);
+}
+
+#[test]
+fn pacing_controls_show_claude_subscription_label_for_pool() {
+    use egui_kittest::kittest::Queryable;
+    let settings = gemini_settings();
+    let quota = sample_quota();
+    let line = Line {
+        window: Some(45.0),
+        week: 80.0,
+        week_used: Some(80.0),
+        week_resets: "Mon 14 07:00".into(),
+        ..Line::default()
+    };
+    let usage = Usage {
+        line: Ok(line),
+        ..Usage::default()
+    };
+    let read = serde_json::json!({
+        "settings": settings,
+        "usage": usage,
+        "quota": quota,
+        "quota_history": [],
+    });
+    let mut board = Board::new(read);
+    let mut harness = egui_kittest::Harness::builder()
+        .with_size(vec2(900.0, 700.0))
+        .with_pixels_per_point(2.0)
+        .with_context_setup(crate::fonts::Fonts::install)
+        .build_ui(move |ui| UsageCard::body(ui, &mut board));
+    harness.run_ok();
+    assert!(harness.query_by_label("Claude subscription").is_some());
+    assert!(harness.query_by_label("Claude").is_some());
+}
+
+#[test]
+fn claude_in_use_keeps_existing_card_layout() {
+    use egui_kittest::kittest::Queryable;
+    let settings = Settings {
+        antigravity_on: false,
+        ..Settings::default()
+    };
+    let line = Line {
+        plan: "Max 5x".into(),
+        window: Some(45.0),
+        week: 80.0,
+        week_used: Some(80.0),
+        calendar: Some(76.9),
+        week_resets: "Mon 14 07:00".into(),
+        ..Line::default()
+    };
+    let usage = Usage {
+        line: Ok(line),
+        ..Usage::default()
+    };
+    let read = serde_json::json!({
+        "settings": settings,
+        "usage": usage,
+    });
+    let mut board = Board::new(read);
+    let mut harness = egui_kittest::Harness::builder()
+        .with_size(vec2(900.0, 700.0))
+        .with_pixels_per_point(2.0)
+        .with_context_setup(crate::fonts::Fonts::install)
+        .build_ui(move |ui| UsageCard::usage(ui, &mut board));
+    harness.run_ok();
+    assert!(harness.query_by_label("Max 5x").is_some());
+    assert!(harness.query_by_label("Claude subscription").is_none());
+}
+
+#[test]
+fn narrow_card_keeps_left_axis_tag_inside_card() {
+    use prw_ui::weekchart::{AxisTag, WeekChart as SharedWeekChart, WeekPlot};
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    let captured = Rc::new(RefCell::new(
+        None::<(eframe::egui::Rect, Vec<eframe::egui::Rect>)>,
+    ));
+    let out = Rc::clone(&captured);
+    let mut h = egui_kittest::Harness::builder()
+        .with_size(vec2(300.0, 260.0))
+        .with_pixels_per_point(2.0)
+        .with_context_setup(crate::fonts::Fonts::install)
+        .build_ui(move |ui| {
+            let plot = WeekPlot {
+                id: "narrow-axis-tag",
+                top: 100.0,
+                week_colour: TEXT2,
+                day_marks: WeekAxis::days(),
+                lit_day: None,
+                staircase: vec![],
+                plan_lines: vec![],
+                week_line: vec![],
+                quiet_from: None,
+                free_at: None,
+                pause_line: vec![],
+                go_on_line: vec![],
+                spend: None,
+                ring: None,
+                extra: vec![],
+                extra_label: None,
+                allowed: None,
+                prwatch: vec![],
+                builds: vec![],
+                used: vec![[0.0, 0.0], [50.0, 50.0]],
+                ahead: vec![],
+                wait_dot: None,
+                run_out: None,
+                lit_line: None,
+                tags: vec![AxisTag {
+                    words: "7.7 % until 07:00".into(),
+                    colour: RED,
+                    y: 40.0,
+                }],
+            };
+            let outcome = SharedWeekChart::show(ui, &plot);
+            *out.borrow_mut() = Some((outcome.response.rect, outcome.tag_rects));
+        });
+    h.run_steps(2);
+    let (rect, tag_rects) = captured.borrow().clone().unwrap();
+    assert_eq!(tag_rects.len(), 1);
+    assert!(
+        tag_rects[0].min.x >= rect.left(),
+        "tag {:?} escaped left edge {}",
+        tag_rects[0],
+        rect.left()
+    );
+}

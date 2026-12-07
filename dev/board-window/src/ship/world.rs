@@ -201,6 +201,10 @@ impl Real {
         let _ = locks[0].parent().map(fs::create_dir_all);
         let stopped = self.state(crate::control::start::STOPPED);
         let (tools, tag, loud) = (&self.q.tools, &self.lane.tag, self.loud);
+        let pid = std::process::id().to_string();
+        let ship = self.state(LOCK);
+        let holds_ship = locks[0] != ship
+            && fs::read_to_string(ship.join("pid")).is_ok_and(|holder| holder.trim() == pid);
         let w = LockWorld {
             stopped: &|| fs::read_to_string(&stopped).unwrap_or_default(),
             alive: &|pid| pid.parse::<i32>().is_ok_and(|p| p > 0 && files::alive(p)),
@@ -216,10 +220,11 @@ impl Real {
                 });
                 let _ = file.map(|mut file| writeln!(file, "{}", line.trim()));
             },
+            ahead: holds_ship,
         };
         w.hold_any(
             locks,
-            &std::process::id().to_string(),
+            &pid,
             &Step {
                 who: &self.lane.who,
                 what,

@@ -1,14 +1,17 @@
 use crate::cmds::devhome::DevHome;
+use crate::cmds::files;
 use crate::cmds::strings::Strings;
 use crate::decisionswriting::DecisionsWriting;
 use crate::error::IoAt;
 use crate::program::Program;
 use crate::reader::procs;
+use crate::ship::hold::{LockWorld, Step};
 use crate::Error;
+use std::cell::Cell;
 use std::fmt::Write as _;
 use std::io::Read;
 use std::os::unix::fs::symlink;
-use std::os::unix::process::CommandExt;
+use std::os::unix::process::{parent_id, CommandExt};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
@@ -91,35 +94,36 @@ impl GitHooks {
             return 0;
         }
         let lock = ship_lock();
+        let holder = pid_of(&lock);
+        if !holder.is_empty() && ancestor(&holder) {
+            return 0;
+        }
         let look = std::env::var("SHIP_LOCK_LOOK")
             .ok()
             .and_then(|v| v.parse::<f64>().ok())
             .unwrap_or(5.0);
-        let mut told = false;
-        while lock.is_dir() {
-            let mut pid = pid_of(&lock);
-            if pid.is_empty() {
-                std::thread::sleep(Duration::from_secs(1));
-                pid = pid_of(&lock);
-            }
-            if !pid.is_empty() {
-                let alive = pid
-                    .parse::<i32>()
-                    .is_ok_and(|n| unsafe { libc::kill(n, 0) } == 0);
-                if !alive || ancestor(&pid) {
-                    return 0;
+        let told = Cell::new(false);
+        let w = LockWorld {
+            stopped: &String::new,
+            alive: &|pid| pid.parse::<i32>().is_ok_and(|p| p > 0 && files::alive(p)),
+            sleep: &|_| std::thread::sleep(Duration::from_secs_f64(look.max(0.0))),
+            say: &|line| {
+                if !told.replace(true) {
+                    eprintln!("{}", line.trim());
                 }
-            }
-            if !told {
-                let note = std::fs::read_to_string(lock.join("for")).unwrap_or_default();
-                eprintln!(
-                    "Push to main waits for {}",
-                    waits_for(note.trim_end_matches('\n'), &pid)
-                );
-                told = true;
-            }
-            std::thread::sleep(Duration::from_secs_f64(look.max(0.0)));
-        }
+            },
+            ahead: false,
+        };
+        let _ = lock.parent().map(std::fs::create_dir_all);
+        w.hold(
+            &lock,
+            &parent_id().to_string(),
+            &Step {
+                who: "a push by hand",
+                what: "push to main",
+                next: "pushes to main",
+            },
+        );
         0
     }
 
@@ -335,13 +339,6 @@ fn pushes_main(stdin: &str) -> bool {
     stdin
         .lines()
         .any(|l| l.split_whitespace().nth(2) == Some("refs/heads/main"))
-}
-
-fn waits_for(note: &str, pid: &str) -> String {
-    match note.split_once(": ") {
-        Some((who, what)) => format!("{who}'s {what}"),
-        None => format!("the ship lock's holder (pid {pid})"),
-    }
 }
 
 fn ship_lock() -> PathBuf {

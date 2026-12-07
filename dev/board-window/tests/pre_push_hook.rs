@@ -1,5 +1,6 @@
+use prw_dev::ship::hold::{LockWorld, Step};
 use std::os::unix::process::CommandExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
@@ -52,6 +53,13 @@ fn code_within(mut child: Child, secs: f64) -> (Option<i32>, String) {
     (None, String::from_utf8_lossy(&out.stderr).into_owned())
 }
 
+fn pid_in(lock: &Path) -> String {
+    std::fs::read_to_string(lock.join("pid"))
+        .unwrap()
+        .trim()
+        .to_string()
+}
+
 fn sleeper() -> Child {
     Command::new("sleep").arg("30").spawn().unwrap()
 }
@@ -68,9 +76,10 @@ fn a_push_to_main_waits_for_a_live_holder_and_says_what_for_once() {
     other.kill().unwrap();
     other.wait().unwrap();
     assert_eq!(code, None, "still waiting when the test stopped it");
-    assert_eq!(
-        said,
-        "Push to main waits for the second Refactor runner's release v1.306.0\n"
+    assert_eq!(said.lines().count(), 1, "{said}");
+    assert!(
+        said.contains("a push by hand waits for the second Refactor runner's release v1.306.0"),
+        "{said}"
     );
 }
 
@@ -79,6 +88,7 @@ fn the_holders_own_push_passes_at_once_so_does_a_push_to_another_branch() {
     let mut other = sleeper();
     let mine = lock_for(std::process::id(), "the runner: release v1", 2);
     assert_eq!(code_within(hook(&mine, "refs/heads/main"), 5.0).0, Some(0));
+    assert_eq!(pid_in(&mine), std::process::id().to_string());
     let queue = lock_for(other.id(), "the runner: release v2", 3);
     assert_eq!(
         code_within(hook(&queue, "refs/heads/queue"), 5.0).0,
@@ -89,6 +99,8 @@ fn the_holders_own_push_passes_at_once_so_does_a_push_to_another_branch() {
         code_within(hook(&runner, "refs/runner/lock"), 5.0).0,
         Some(0)
     );
+    assert_eq!(pid_in(&queue), other.id().to_string());
+    assert_eq!(pid_in(&runner), other.id().to_string());
     other.kill().unwrap();
     other.wait().unwrap();
 }
@@ -103,4 +115,48 @@ fn a_dead_holders_lock_and_no_lock_let_a_push_to_main_go() {
         code_within(hook(&home().join("none"), "refs/heads/main"), 5.0).0,
         Some(0)
     );
+}
+
+#[test]
+fn the_hook_takes_the_lock_under_its_parent_and_it_frees_when_that_ends() {
+    use std::io::Write;
+    let link = home().join("pre-push");
+    let _ = std::fs::remove_file(&link);
+    std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_dev-git-hook"), &link).unwrap();
+    let lock = home().join("state-6/.ship.lock");
+    let _ = std::fs::remove_dir_all(&lock);
+    let mut shell = Command::new("sh")
+        .args(["-c", "\"$0\"; true"])
+        .arg(&link)
+        .env("SHIP_LOCK", &lock)
+        .stdin(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    writeln!(
+        shell.stdin.take().unwrap(),
+        "refs/heads/x abc refs/heads/main def"
+    )
+    .unwrap();
+    let parent = shell.id().to_string();
+    assert_eq!(code_within(shell, 5.0).0, Some(0));
+    assert_eq!(pid_in(&lock), parent);
+    assert_eq!(
+        std::fs::read_to_string(lock.join("for")).unwrap(),
+        "a push by hand: push to main\n"
+    );
+    let next = LockWorld {
+        stopped: &String::new,
+        alive: &|pid| pid.parse().is_ok_and(prw_dev::cmds::files::alive),
+        sleep: &|_| panic!("the lock of an ended push is still held"),
+        say: &|_| {},
+        ahead: false,
+    };
+    let step = Step {
+        who: "the runner",
+        what: "queue change",
+        next: "pushes the queue change",
+    };
+    next.hold(&lock, "99", &step);
+    assert_eq!(pid_in(&lock), "99");
 }

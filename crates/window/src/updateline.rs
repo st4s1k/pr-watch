@@ -165,6 +165,16 @@ pub struct UpdateSpot<'a> {
 }
 
 impl UpdateSpot<'_> {
+    pub fn min_width(&self, ui: &Ui) -> f32 {
+        let words = match self.line.show {
+            Show::None => return 0.0,
+            Show::Line => self.line.words.as_str(),
+            Show::Button => "Update",
+        };
+        let named = prw_ui::parts::text_width(ui.ctx(), words, semibold(theme::BODY));
+        (theme::ICON + theme::SMALL_GAP * 2.0 + named).min(theme::UPDATE_WIDTH)
+    }
+
     pub fn ui(&self, ui: &mut Ui) -> bool {
         let (words, why) = match self.line.show {
             Show::None => return false,

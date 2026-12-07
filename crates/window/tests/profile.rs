@@ -88,7 +88,9 @@ fn dev_profiler_saves_and_reads_puffin_frames() {
         file.display()
     );
 
-    harness.get_by_label("Load").click();
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Load")
+        .click();
     harness.run_steps(3);
     let profiler = &harness.state().profiler;
     assert!(profiler.is_loaded(), "Load reads them back");

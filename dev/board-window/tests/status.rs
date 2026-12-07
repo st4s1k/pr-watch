@@ -17,7 +17,6 @@ use serde_json::{json, Value};
 use std::sync::atomic::AtomicU64;
 use std::sync::mpsc::channel;
 use std::sync::Arc;
-use std::time::Instant;
 
 fn row(key: &str, tone: Row, what: &str) -> StuckRow {
     StuckRow {
@@ -46,8 +45,9 @@ fn calm_load(h: &mut H) {
         cores: 10,
         limit: 20.0,
     };
+    let now = h.ctx.input(|i| i.time);
     h.ctx
-        .data_mut(|d| d.insert_temp(Id::unique("load-meter"), (Instant::now(), Some(calm))));
+        .data_mut(|d| d.insert_temp(Id::unique("load-meter"), (now, Some(calm))));
     settle(h);
 }
 

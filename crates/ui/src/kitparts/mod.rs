@@ -5,6 +5,7 @@ mod data;
 mod dialogs;
 mod displays;
 mod grounds;
+mod load;
 mod surfaces;
 
 use crate::kit::Part;
@@ -16,6 +17,7 @@ pub fn all() -> Vec<Box<dyn Part>> {
     parts.extend(displays::all());
     parts.extend(dialogs::all());
     parts.extend(data::all());
+    parts.extend(load::all());
     parts.extend(surfaces::all());
     parts.extend(grounds::all());
     parts

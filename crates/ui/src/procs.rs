@@ -80,29 +80,36 @@ impl Proc {
         })
     }
 
-    fn ours(&self) -> Option<String> {
-        match self.name.as_str() {
-            "cargo" | "rustc" => Some(
+    fn ours(&self, is_provider: fn(&str) -> bool) -> Option<String> {
+        let name = self.name.as_str();
+        if name == "cargo" || name == "rustc" {
+            Some(
                 self.folder()
-                    .map_or(self.name.clone(), |f| format!("{} {f}", self.name)),
-            ),
-            name if name == "prw-dev" || prw_core::cli::Cli::parse(name).is_some() => {
-                Some(self.name.clone())
-            }
-            _ => None,
+                    .map_or_else(|| self.name.clone(), |f| format!("{} {f}", self.name)),
+            )
+        } else if name == "prw-dev" || is_provider(name) {
+            Some(self.name.clone())
+        } else {
+            None
         }
     }
 }
 
-pub struct Procs(Vec<Proc>);
+pub struct Procs {
+    rows: Vec<Proc>,
+    is_provider: fn(&str) -> bool,
+}
 
 impl Procs {
-    pub fn parse(ps: &str) -> Procs {
-        Procs(ps.lines().filter_map(Proc::parse).collect())
+    pub fn parse(ps: &str, is_provider: fn(&str) -> bool) -> Procs {
+        Procs {
+            rows: ps.lines().filter_map(Proc::parse).collect(),
+            is_provider,
+        }
     }
 
     pub fn cpu(&self) -> f32 {
-        self.0.iter().map(|p| p.cpu).sum()
+        self.rows.iter().map(|p| p.cpu).sum()
     }
 
     pub fn by_cpu(&self, n: usize) -> Vec<Group> {
@@ -110,8 +117,9 @@ impl Procs {
     }
 
     pub fn rest_by_cpu(&self, n: usize) -> Vec<Group> {
+        let is_provider = self.is_provider;
         Self::top(
-            self.grouped(|p| p.ours().is_none().then(|| p.name.clone())),
+            self.grouped(|p| p.ours(is_provider).is_none().then(|| p.name.clone())),
             n,
             Group::by_cpu,
         )
@@ -122,7 +130,12 @@ impl Procs {
     }
 
     pub fn ours(&self) -> Vec<Group> {
-        let rows = Self::top(self.grouped(Proc::ours), usize::MAX, Group::by_cpu);
+        let is_provider = self.is_provider;
+        let rows = Self::top(
+            self.grouped(|p| p.ours(is_provider)),
+            usize::MAX,
+            Group::by_cpu,
+        );
         if rows.is_empty() {
             return rows;
         }
@@ -136,7 +149,7 @@ impl Procs {
     }
 
     pub fn rss_of(&self, name: &str) -> u64 {
-        self.0
+        self.rows
             .iter()
             .filter(|p| p.name == name)
             .map(|p| p.rss)
@@ -145,7 +158,7 @@ impl Procs {
 
     fn grouped(&self, key: impl Fn(&Proc) -> Option<String>) -> Vec<Group> {
         let mut by: HashMap<String, Group> = HashMap::new();
-        for p in &self.0 {
+        for p in &self.rows {
             let Some(name) = key(p) else { continue };
             let g = by.entry(name.clone()).or_insert(Group {
                 name,

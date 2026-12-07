@@ -1,22 +1,23 @@
 use crate::loadreading::{Reading, GB};
 use crate::memory::Pressure;
 use crate::procs::Group;
-use eframe::egui::{
-    pos2, vec2, Align, Color32, Context, CornerRadius, Frame, Layout, Popup, PopupCloseBehavior,
-    Rect, Response, RichText, Sense, Stroke, Ui,
-};
-use egui_extras::Column;
-use num_traits::ToPrimitive;
-use prw_ui::spin::Spin;
-use prw_ui::tables::TableParts;
-use prw_ui::theme::{
+use crate::spin::Spin;
+use crate::tables::TableParts;
+use crate::theme::{
     regular, semibold, tokens, Palette, BODY, HEADING, NO_GAP, PAD_MARGIN, RADIUS, ROW_GAP,
     RULE_BAR_INDENT, SECTION_GAP, SPINNER_SMALL, STEP_BAR_HIGH,
 };
+use egui::{
+    pos2, vec2, Align, Color32, Context, CornerRadius, FontId, Frame, Layout, Popup,
+    PopupCloseBehavior, Rect, Response, RichText, Role, Sense, Stroke, Ui, WidgetInfo,
+};
+use egui_extras::Column;
+use num_traits::ToPrimitive;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-const EVERY: Duration = Duration::from_secs(2);
+const REPAINT_AFTER: Duration = Duration::from_secs(2);
+const EVERY: f64 = 2.0;
 const WIDTH: f32 = 440.0;
 const BAR_WIDTH: f32 = 56.0;
 const COUNT_WIDTH: f32 = 36.0;
@@ -83,7 +84,7 @@ impl Row {
 #[derive(Default)]
 struct Shared {
     reading: Option<Arc<Reading>>,
-    at: Option<Instant>,
+    at: Option<f64>,
     busy: bool,
 }
 
@@ -91,6 +92,7 @@ struct Shared {
 pub struct LoadPanel {
     shared: Arc<Mutex<Shared>>,
     read: fn() -> Reading,
+    show_builds: bool,
 }
 
 impl LoadPanel {
@@ -98,10 +100,23 @@ impl LoadPanel {
         LoadPanel {
             shared: Arc::default(),
             read,
+            show_builds: true,
+        }
+    }
+
+    pub fn without_builds(read: fn() -> Reading) -> LoadPanel {
+        LoadPanel {
+            shared: Arc::default(),
+            read,
+            show_builds: false,
         }
     }
 
     pub fn show(&self, anchor: &Response) {
+        let id = Popup::default_response_id(anchor);
+        if !anchor.clicked() && !Popup::is_id_open(&anchor.ctx, id) {
+            return;
+        }
         let t = tokens(&anchor.ctx);
         Popup::from_toggle_button_response(anchor)
             .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
@@ -115,6 +130,12 @@ impl LoadPanel {
             .show(|ui| {
                 ui.set_width(WIDTH);
                 ui.spacing_mut().item_spacing.y = NO_GAP;
+                let region = ui.interact(
+                    Rect::from_min_size(ui.min_rect().min, egui::Vec2::ZERO),
+                    ui.scope_id().with("mac-load"),
+                    Sense::hover(),
+                );
+                region.widget_info(|| WidgetInfo::labeled(Role::Dialog, true, "Mac load"));
                 self.refresh(ui.ctx());
                 let reading = self
                     .shared
@@ -122,34 +143,35 @@ impl LoadPanel {
                     .map(|s| s.reading.clone())
                     .unwrap_or_default();
                 match reading {
-                    Some(r) => Self::draw(ui, &r),
+                    Some(r) => Self::draw(ui, &r, self.show_builds),
                     None => Self::reading(ui),
                 }
             });
     }
 
     fn refresh(&self, ctx: &Context) {
-        ctx.request_repaint_after(EVERY);
+        ctx.request_repaint_after(REPAINT_AFTER);
+        let now = ctx.input(|i| i.time);
         let Ok(mut s) = self.shared.lock() else {
             return;
         };
-        if s.busy || s.at.is_some_and(|at| at.elapsed() < EVERY) {
+        if s.busy || s.at.is_some_and(|at| now - at < EVERY) {
             return;
         }
         s.busy = true;
+        s.at = Some(now);
         let (shared, read, ctx) = (Arc::clone(&self.shared), self.read, ctx.clone());
         std::thread::spawn(move || {
             let reading = Arc::new(read());
             if let Ok(mut s) = shared.lock() {
                 s.reading = Some(reading);
-                s.at = Some(Instant::now());
                 s.busy = false;
             }
             ctx.request_repaint();
         });
     }
 
-    fn reading(ui: &mut Ui) {
+    pub(crate) fn reading(ui: &mut Ui) {
         let t = tokens(ui.ctx());
         ui.horizontal(|ui| {
             Spin::spinner(ui, SPINNER_SMALL, t.faint);
@@ -161,14 +183,14 @@ impl LoadPanel {
         });
     }
 
-    fn draw(ui: &mut Ui, r: &Reading) {
+    pub(crate) fn draw(ui: &mut Ui, r: &Reading, show_builds: bool) {
         let t = tokens(ui.ctx());
         let ours = r.procs.ours();
         Self::summary(ui, r, &ours, t);
         ui.add_space(SECTION_GAP);
         Self::table(ui, &Self::rows(r, &ours, t), t);
         ui.add_space(SECTION_GAP);
-        Self::footer(ui, r, t);
+        Self::footer(ui, r, t, show_builds);
     }
 
     fn summary(ui: &mut Ui, r: &Reading, ours: &[Group], t: &Palette) {
@@ -295,7 +317,7 @@ impl LoadPanel {
         });
     }
 
-    fn right_value(ui: &mut Ui, text: &str, font: &eframe::egui::FontId, colour: Color32) {
+    fn right_value(ui: &mut Ui, text: &str, font: &FontId, colour: Color32) {
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if !text.is_empty() {
                 ui.label(RichText::new(text).font(font.clone()).color(colour));
@@ -317,7 +339,7 @@ impl LoadPanel {
         }
     }
 
-    fn footer(ui: &mut Ui, r: &Reading, t: &Palette) {
+    fn footer(ui: &mut Ui, r: &Reading, t: &Palette, show_builds: bool) {
         let (mem_text, mem_colour) = Self::memory_line(r, t);
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new("Memory").font(semibold(BODY)).color(t.text));
@@ -328,7 +350,7 @@ impl LoadPanel {
             );
         });
         ui.add_space(ROW_GAP);
-        let (disk_text, disk_colour) = Self::disks_line(r, t);
+        let (disk_text, disk_colour) = Self::disks_line(r, t, show_builds);
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new("Disks").font(semibold(BODY)).color(t.text));
             ui.label(
@@ -361,11 +383,15 @@ impl LoadPanel {
         }
     }
 
-    fn disks_line(r: &Reading, t: &Palette) -> (String, Color32) {
+    fn disks_line(r: &Reading, t: &Palette, show_builds: bool) -> (String, Color32) {
         let main = match r.main {
             Some(s) => format!("Main {} free", Self::size(s.free)),
             None => "Main not read".into(),
         };
+        if !show_builds {
+            let colour = if r.main.is_none() { t.amber } else { t.muted };
+            return (main, colour);
+        }
         let builds = match r.builds {
             Some(s) => format!("Builds {} free", Self::size(s.free)),
             None => "Builds not mounted".into(),

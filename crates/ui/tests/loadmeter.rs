@@ -1,0 +1,165 @@
+use egui::vec2;
+use egui_kittest::kittest::{NodeT, Queryable};
+use egui_kittest::Harness;
+use prw_ui::loadmeter::{draw, limit_from, top, Meter};
+use prw_ui::loadpanel::LoadPanel;
+use prw_ui::loadreading::{Reading, Texts};
+use prw_ui::theme::SPRING_NIGHT;
+use serde_json::json;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+fn on_ten(load: f32) -> Meter {
+    Meter {
+        load,
+        cores: 10,
+        limit: limit_from(&json!({}), 10),
+    }
+}
+
+#[test]
+fn the_cells_and_the_colour_follow_the_load() {
+    for (load, cells, colour) in [
+        (3.0, 2, SPRING_NIGHT.faint),
+        (12.0, 6, SPRING_NIGHT.amber),
+        (58.0, 10, SPRING_NIGHT.red),
+    ] {
+        let m = on_ten(load);
+        assert_eq!(
+            (m.cells(), m.colour(&SPRING_NIGHT)),
+            (cells, colour),
+            "load {load}"
+        );
+    }
+}
+
+#[test]
+fn the_hover_line_has_the_numbers_filled_in() {
+    assert_eq!(
+        on_ten(58.0).tip(None),
+        "Mac load: the 1-minute load average, now 58.0.\nThis Mac has 10 cores; one per core is full.\nAbove 20 (twice the cores) a ticket session waits and the runners yield."
+    );
+}
+
+#[test]
+fn the_hover_says_the_ticket_session_rule_not_a_hold() {
+    let tip = on_ten(12.0).tip(None);
+    assert!(!tip.contains("hold new work"));
+    assert!(tip.contains("Above 20 (twice the cores) a ticket session waits"));
+}
+
+#[test]
+fn top_now_shows_only_above_the_cores() {
+    let ps = "100.0 /bin/rustc\n68.4 /usr/bin/idle\n18 idea";
+    let line = top(ps);
+    assert!(on_ten(12.0)
+        .tip(Some(&line))
+        .starts_with("Top now:\nrustc 100 %\nidle 68 %\nidea 18 %\n"));
+    assert!(!on_ten(8.0).tip(Some(&line)).contains("Top now"));
+}
+
+#[test]
+fn top_takes_three_by_basename() {
+    let ps = "  99.6 /Applications/Foo.app/Contents/foo\n 50.0 /usr/sbin/bar\n 2.0 /x/baz\n 1.0 /x/four\n";
+    assert_eq!(top(ps), "foo 100 %\nbar 50 %\nbaz 2 %");
+}
+
+#[test]
+fn the_limit_follows_the_setting() {
+    let m = Meter {
+        load: 12.0,
+        cores: 10,
+        limit: limit_from(&json!({"testfix": {"load": 30}}), 10),
+    };
+    assert_eq!(m.cells(), 4);
+    assert!(m.tip(None).contains("Above 30 a ticket session waits"));
+}
+
+#[test]
+fn drawing_it_asks_for_no_frame() {
+    let asked = Arc::new(AtomicUsize::new(0));
+    let count = Arc::clone(&asked);
+    let mut h = Harness::builder()
+        .allow_missing_glyphs()
+        .with_size(vec2(600.0, 40.0))
+        .build_ui(|ui| {
+            draw(ui, Some(on_ten(12.0)), true);
+        });
+    h.ctx.set_request_repaint_callback(move |_| {
+        count.fetch_add(1, Ordering::Relaxed);
+    });
+    h.run_steps(3);
+    assert_eq!(asked.load(Ordering::Relaxed), 0);
+}
+
+#[test]
+fn zero_or_missing_cores_draws_load_dash() {
+    for meter in [
+        None,
+        Some(Meter {
+            load: 12.0,
+            cores: 0,
+            limit: 0.0,
+        }),
+    ] {
+        let mut h = Harness::builder()
+            .allow_missing_glyphs()
+            .with_size(vec2(300.0, 40.0))
+            .build_ui(move |ui| {
+                draw(ui, meter, true);
+            });
+        h.run_steps(2);
+        h.get_by_label("Load -");
+    }
+}
+
+fn read_main_only() -> Reading {
+    let texts = Texts {
+        ps: "  PID  %CPU    RSS UCOMM            ARGS\n 1  50.0  20880 launchd          /sbin/launchd\n".into(),
+        vm_stat: "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages wired down: 296144.\nPages purgeable: 7865.\nAnonymous pages: 916239.\nPages occupied by compressor: 525283.\n".into(),
+        sysctl: "hw.memsize: 34359738368\nvm.swapusage: total = 7168.00M  used = 5879.19M  free = 1288.81M  (encrypted)\nkern.memorystatus_vm_pressure_level: 2\n".into(),
+        df_main: "Filesystem 1024-blocks Used Available Capacity iused ifree %iused Mounted on\n/dev/disk3s3s1 482797652 13432920 86815616 14% 486811 868156160 0% /\n".into(),
+        df_builds: None,
+    };
+    Reading::parse([4.0, 3.0, 2.0], 10, 20.0, &texts, |_| false)
+}
+
+#[test]
+fn load_panel_without_builds_omits_builds_disk_and_amber_state() {
+    let panel = LoadPanel::without_builds(read_main_only);
+    let mut h = Harness::builder()
+        .allow_missing_glyphs()
+        .with_size(vec2(700.0, 900.0))
+        .build_ui(move |ui| {
+            let at = draw(ui, Some(on_ten(4.0)), true);
+            panel.show(&at);
+        });
+    h.get_by_label("\u{b7} 10 cores").click();
+    h.run_steps(2);
+    let by = Instant::now();
+    while h.query_by_label("Memory").is_none() {
+        assert!(by.elapsed() < Duration::from_secs(5), "Memory never showed");
+        std::thread::sleep(Duration::from_millis(10));
+        h.run_steps(1);
+    }
+    let main_node = h.get_by_label_contains("Main ");
+    let mut text = main_node.accesskit_node().label().unwrap_or_default();
+    if text.is_empty() {
+        text = String::new();
+    }
+    assert!(!text.contains("Builds"), "unexpected Builds in {text:?}");
+    assert!(h.query_by_label_contains("Builds").is_none());
+    let palette = prw_ui::theme::tokens(&h.ctx);
+    let has_amber_disks = h
+        .output()
+        .shapes
+        .iter()
+        .any(|clipped| match &clipped.shape {
+            egui::epaint::Shape::Text(t) => {
+                t.galley.text().contains("Main ") && t.override_text_color == Some(palette.amber)
+            }
+            _ => false,
+        });
+    assert!(!has_amber_disks);
+}

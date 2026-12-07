@@ -317,6 +317,7 @@ for a second one without the app's menu-bar icon, login item and Quit. The dashb
 - The **Welcome** window opens at start while PR Watch lacks git, the GitHub CLI, GitHub's sign-in, a watched
   repo or a Jira login. Each row says what to do, and its button leads to the fix. It closes once nothing is missing, and
   **Help › Welcome** opens it again. With no network it shows no sign-in row, as GitHub cannot say whether you are signed in.
+- **Status** in the top bar counts open errors, stuck sessions, and Jira not answering, and a click opens them. **Load** beside it shows the Mac's load and cores, and opens the load panel.
 - **Check now** in the top bar checks everything now, as the dashboard's does. **Cmd+R** (**Ctrl+R** on Windows and Linux)
   does the same. The state in the top bar says **Checking** and its step. The status bar says "Checking…" at its left until the answer. A check that fails says why in red at
   the left of the status bar. The words stay until their **×**, or until a check works. A press that works says

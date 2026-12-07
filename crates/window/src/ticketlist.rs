@@ -50,6 +50,10 @@ pub struct TicketsState {
 }
 
 impl TicketsState {
+    pub fn jira_did_not_answer(last_read: &str) -> Option<&str> {
+        last_read.strip_prefix(DID_NOT_ANSWER).map(str::trim)
+    }
+
     pub fn new() -> Self {
         Self::default()
     }
@@ -323,7 +327,7 @@ impl MyTickets<'_> {
                 job.append(&format!(" {}", answer.count), 0.0, plain(t.muted));
             }
             if !answer.last_read.is_empty() {
-                let colour = if answer.last_read.starts_with(DID_NOT_ANSWER) {
+                let colour = if TicketsState::jira_did_not_answer(&answer.last_read).is_some() {
                     t.amber
                 } else {
                     t.faint

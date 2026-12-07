@@ -1,0 +1,351 @@
+use crate::common;
+
+use common::watching::{update_world, window_on, Watching};
+use eframe::egui::vec2;
+use egui_kittest::kittest::Queryable;
+use egui_kittest::Harness;
+use prw_ui::theme::Tone;
+use prw_window::app::App;
+use prw_window::errors::{ErrorsAnswer, Summary};
+use prw_window::mainview::MainView;
+use prw_window::pane::Pane;
+use prw_window::sessions::SessionsAnswer;
+use prw_window::state::State;
+use prw_window::status::{
+    count_and_tone, problems, LoadFit, Problem, StatusButton, StripFit, StripWidths,
+};
+use prw_window::tickets::Tickets;
+
+fn errors_state(state: &mut State, open: usize, worst: Option<&str>) {
+    state.errors.answer = Some(ErrorsAnswer {
+        summary: Summary {
+            open,
+            worst: worst.map(String::from),
+        },
+        errors: Vec::new(),
+    });
+}
+
+fn sessions_state(state: &mut State, rogue: usize) {
+    state.sessions.answer = Some(SessionsAnswer {
+        rogue,
+        ..SessionsAnswer::default()
+    });
+}
+
+fn jira_state(state: &mut State, last_read: &str) {
+    state.tickets.answer = Some(Tickets {
+        login: true,
+        last_read: last_read.into(),
+        ..Tickets::default()
+    });
+}
+
+#[test]
+fn nothing_wrong_gives_no_problem_zero_plain_and_status_words() {
+    let state = State::new();
+    let list = problems(&state);
+    assert_eq!(list, []);
+    assert_eq!(count_and_tone(&list, None), (0, Tone::Plain));
+    assert_eq!(StatusButton::button_label(0), "Status");
+}
+
+#[test]
+fn open_errors_count_and_tone_match_worst_severity() {
+    let mut err_state = State::new();
+    errors_state(&mut err_state, 3, Some("error"));
+    let list = problems(&err_state);
+    assert_eq!(
+        list,
+        vec![Problem {
+            name: "Errors",
+            words: "3 open, the worst an error".into(),
+            count: 3,
+            tone: Tone::Red,
+            pane: Pane::Errors,
+        }]
+    );
+    assert_eq!(count_and_tone(&list, None), (3, Tone::Red));
+    assert_eq!(StatusButton::button_label(3), "Status 3");
+
+    let mut warn_state = State::new();
+    errors_state(&mut warn_state, 2, Some("warning"));
+    assert_eq!(
+        count_and_tone(&problems(&warn_state), None),
+        (2, Tone::Amber)
+    );
+
+    let mut info_state = State::new();
+    errors_state(&mut info_state, 1, Some("info"));
+    assert_eq!(
+        count_and_tone(&problems(&info_state), None),
+        (1, Tone::Muted)
+    );
+}
+
+#[test]
+fn stuck_sessions_and_jira_not_answering_add_counts_and_tones() {
+    let mut stuck = State::new();
+    sessions_state(&mut stuck, 2);
+    let list = problems(&stuck);
+    assert_eq!(
+        list,
+        vec![Problem {
+            name: "Sessions",
+            words: "2 stuck".into(),
+            count: 2,
+            tone: Tone::Red,
+            pane: Pane::Sessions,
+        }]
+    );
+    assert_eq!(count_and_tone(&list, None), (2, Tone::Red));
+
+    let mut jira_bad = State::new();
+    jira_state(&mut jira_bad, "Jira did not answer 02:00");
+    let list = problems(&jira_bad);
+    assert_eq!(
+        list,
+        vec![Problem {
+            name: "Jira",
+            words: "did not answer 02:00".into(),
+            count: 1,
+            tone: Tone::Amber,
+            pane: Pane::Tickets,
+        }]
+    );
+    assert_eq!(count_and_tone(&list, None), (1, Tone::Amber));
+
+    let mut jira_ok = State::new();
+    jira_state(&mut jira_ok, "as of 02:00");
+    assert_eq!(problems(&jira_ok), []);
+    assert_eq!(count_and_tone(&problems(&jira_ok), None), (0, Tone::Plain));
+}
+
+#[test]
+fn combined_problems_and_devboard_summary_sum_and_take_worst_tone() {
+    let mut all_red = State::new();
+    errors_state(&mut all_red, 1, Some("error"));
+    sessions_state(&mut all_red, 2);
+    jira_state(&mut all_red, "Jira did not answer 02:00");
+    let red_list = problems(&all_red);
+    assert_eq!(count_and_tone(&red_list, None), (4, Tone::Red));
+    assert_eq!(
+        count_and_tone(&red_list, Some((3, Tone::Amber))),
+        (7, Tone::Red)
+    );
+
+    let mut warn_jira = State::new();
+    errors_state(&mut warn_jira, 1, Some("warning"));
+    jira_state(&mut warn_jira, "Jira did not answer 02:00");
+    let warn_list = problems(&warn_jira);
+    assert_eq!(count_and_tone(&warn_list, None), (2, Tone::Amber));
+
+    let mut info_only = State::new();
+    errors_state(&mut info_only, 1, Some("info"));
+    assert_eq!(
+        count_and_tone(&problems(&info_only), Some((3, Tone::Amber))),
+        (4, Tone::Amber)
+    );
+}
+
+#[test]
+fn strip_fit_drops_update_cores_done_cells_load_then_status() {
+    let w = StripWidths {
+        fixed: 500.0,
+        status: 80.0,
+        load_text: 70.0,
+        load_cells: 40.0,
+        load_cores: 70.0,
+        done: 60.0,
+        update: 120.0,
+    };
+    assert_eq!(
+        StripFit::fit(940.0, w),
+        StripFit {
+            status: true,
+            load: LoadFit {
+                text: true,
+                cells: true,
+                cores: true,
+            },
+            done: true,
+            update: true,
+        }
+    );
+    assert_eq!(
+        StripFit::fit(900.0, w),
+        StripFit {
+            status: true,
+            load: LoadFit {
+                text: true,
+                cells: true,
+                cores: true,
+            },
+            done: true,
+            update: false,
+        }
+    );
+    assert_eq!(
+        StripFit::fit(800.0, w),
+        StripFit {
+            status: true,
+            load: LoadFit {
+                text: true,
+                cells: true,
+                cores: false,
+            },
+            done: true,
+            update: false,
+        }
+    );
+    assert_eq!(
+        StripFit::fit(730.0, w),
+        StripFit {
+            status: true,
+            load: LoadFit {
+                text: true,
+                cells: true,
+                cores: false,
+            },
+            done: false,
+            update: false,
+        }
+    );
+    assert_eq!(
+        StripFit::fit(680.0, w),
+        StripFit {
+            status: true,
+            load: LoadFit {
+                text: true,
+                cells: false,
+                cores: false,
+            },
+            done: false,
+            update: false,
+        }
+    );
+    assert_eq!(
+        StripFit::fit(600.0, w),
+        StripFit {
+            status: true,
+            load: LoadFit::default(),
+            done: false,
+            update: false,
+        }
+    );
+    assert_eq!(StripFit::fit(540.0, w), StripFit::default());
+}
+
+fn open_with_problems(name: &str, width: f32) -> Harness<'static, App> {
+    let (prw, _) = Watching::new();
+    let prw = prw.update_answers(vec![Ok(update_world())]);
+    let mut harness = window_on(common::watching::fresh(name), prw, vec2(width, 600.0));
+    harness.state_mut().state.jira_signed_in = true;
+    harness.state_mut().state.read_at = Some(1000.0);
+    errors_state(&mut harness.state_mut().state, 2, Some("critical"));
+    sessions_state(&mut harness.state_mut().state, 1);
+    jira_state(&mut harness.state_mut().state, "Jira did not answer 02:00");
+    harness.run_steps(4);
+    harness
+}
+
+#[test]
+fn pressing_status_rows_opens_their_panes() {
+    let mut harness = open_with_problems("status-presses.json", 1400.0);
+    harness.get_by_label("Status 4").click();
+    harness.run_steps(3);
+    harness
+        .get_by_label("Errors: 2 open, the worst critical")
+        .click();
+    harness.run_steps(4);
+    assert!(harness.state().on_screen(Pane::Errors));
+
+    harness.get_by_label("Status 4").click();
+    harness.run_steps(3);
+    harness.get_by_label("Sessions: 1 stuck").click();
+    harness.run_steps(4);
+    assert!(harness.state().on_screen(Pane::Sessions));
+
+    harness.get_by_label("Status 4").click();
+    harness.run_steps(3);
+    harness.get_by_label("Jira: did not answer 02:00").click();
+    harness.run_steps(4);
+    assert_eq!(harness.state().frame.middle_pane(), Pane::Tickets);
+    assert_eq!(harness.state().frame.view, MainView::MyTickets);
+}
+
+#[cfg(not(feature = "dev"))]
+#[test]
+fn standard_build_shows_status_and_load_without_done() {
+    let (prw, _) = Watching::new();
+    let mut harness = window_on(
+        common::watching::fresh("status-standard-scene.json"),
+        prw,
+        vec2(1400.0, 600.0),
+    );
+    errors_state(&mut harness.state_mut().state, 2, Some("critical"));
+    sessions_state(&mut harness.state_mut().state, 0);
+    harness.run_steps(4);
+
+    harness.get_by_label("Status 2");
+    harness.get_by_label("Load");
+    assert!(harness.query_by_label_contains("Done").is_none());
+
+    harness.get_by_label("Status 2").click();
+    harness.run_steps(3);
+    harness.get_by_label("Errors: 2 open, the worst critical");
+}
+
+#[test]
+fn narrow_window_still_draws_status() {
+    let narrow = open_with_problems("status-narrow-1000.json", 1000.0);
+    narrow.get_by_label("Status 4");
+    let tighter = open_with_problems("status-narrow-680.json", 680.0);
+    tighter.get_by_label("Status 4");
+}
+
+#[cfg(not(feature = "dev"))]
+#[test]
+fn top_bar_standard_after_pictures() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let dir = std::path::Path::new(&folder);
+    std::fs::create_dir_all(dir).unwrap();
+    let panel = prw_window::panel::PanelAnswer::parse(include_str!("worlds/panel.json")).unwrap();
+    let errors = ErrorsAnswer::parse(include_str!("worlds/errors.json")).unwrap();
+    for (suffix, dark, open_popup) in [("dark", true, true), ("light", false, false)] {
+        let (prw, _) = Watching::new();
+        let mut harness = window_on(
+            common::watching::fresh(&format!("after-std-{suffix}.json")),
+            prw,
+            vec2(1400.0, 600.0),
+        );
+        harness.state_mut().state.jira_signed_in = true;
+        harness.state_mut().state.read_at = Some(1000.0);
+        harness.state_mut().state.panel.answer = Some(panel.clone());
+        harness.state_mut().state.errors.answer = Some(errors.clone());
+        sessions_state(&mut harness.state_mut().state, 0);
+        jira_state(&mut harness.state_mut().state, "Jira did not answer 02:00");
+        let look = prw_window::appearance::Appearance {
+            mode: if dark {
+                prw_ui::themes::Mode::Dark
+            } else {
+                prw_ui::themes::Mode::Light
+            },
+            ..Default::default()
+        };
+        harness.state_mut().keep_look(look.clone());
+        prw_ui::theme::install(&harness.ctx, look.shown(None).palette);
+        harness.run_steps(4);
+        if open_popup {
+            harness.get_by_label("Status 3").click();
+            harness.run_steps(4);
+        }
+        let full = harness.render().expect("render");
+        image::imageops::crop_imm(&full, 0, 0, full.width(), 420)
+            .to_image()
+            .save(dir.join(format!("top-standard-after-{suffix}.png")))
+            .unwrap();
+    }
+}

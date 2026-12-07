@@ -72,6 +72,16 @@ impl BarScenes {
                 .after(&[Target::label("Theme")])
                 .pressing(Target::label("Darcula"))
                 .sends("POST /api/ui"),
+            Scene::of("Top bar › Status", Pane::List, || {
+                Worlds::prs()
+                    .answering("/api/errors", r#"{"summary":{"open":0},"errors":[]}"#)
+                    .answering(
+                        "/api/sessions",
+                        r#"{"rows":[],"page":1,"pages":1,"total":0,"live":0,"rogue":0}"#,
+                    )
+            })
+            .shows("Nothing needs a look"),
+            Scene::of("Top bar › Load", Pane::List, Worlds::prs).shows("Mac load"),
             Scene::of("Status bar › What's new", Pane::List, || {
                 Self::over(|_| {})
             })

@@ -856,7 +856,8 @@ fn dev_chrome_shows_lanes_uikit_separators_strip_and_switch_toggles_them() {
     assert!(harness.query_by_label("UI kit").is_none());
     assert!(harness.query_by_label("Build usage").is_none());
     assert!(harness.query_by_label_contains("Done").is_none());
-    assert!(harness.query_by_label("Load").is_none());
+    assert!(harness.query_by_label("Load").is_some());
+    assert!(harness.query_by_label_contains("Status").is_some());
     assert_eq!(harness.state().frame.middle_pane(), Pane::List);
 }
 
@@ -2247,5 +2248,157 @@ fn topics_pane_snapshot() {
             .unwrap()
             .save(dir.join("topics-pane.png"))
             .unwrap();
+    }
+}
+
+#[test]
+fn dev_tools_off_status_matches_standard_and_has_no_devboard_rows() {
+    let mut harness = open_with_board("dev-off-status.json");
+    harness
+        .state_mut()
+        .state
+        .dev_panes
+        .set_board(seeded_badge_board());
+    harness.state_mut().state.errors.answer =
+        Some(prw_window::errors::ErrorsAnswer::parse(include_str!("worlds/errors.json")).unwrap());
+    harness.state_mut().state.sessions.answer = None;
+    harness.state_mut().frame.set_dev_tools(false);
+    harness.run_steps(4);
+
+    harness.get_by_label("Status 2");
+    harness.get_by_label("Load");
+    assert!(harness.query_by_label_contains("Done").is_none());
+
+    harness.get_by_label("Status 2").click();
+    harness.run_steps(4);
+    harness.get_by_label("Errors: 2 open, the worst critical");
+    assert!(harness.query_by_label("PR Watch").is_none());
+    assert!(harness.query_by_label("Watchdog").is_none());
+}
+
+#[test]
+fn dev_tools_on_status_sums_app_and_board_counts_and_shows_both_groups() {
+    let mut harness = open_with_board("dev-on-status.json");
+    let mut read = (*seeded_badge_board().read).clone();
+    read["stuck"] = json!([prw_dev::reader::stuck::StuckRow {
+        key: "stuck-1".into(),
+        tone: prw_dev::reader::stuck::Tone::Error,
+        what: "Build stuck".into(),
+        since: String::new(),
+        lane: "queue".into(),
+    }]);
+    let board = Board::new(read);
+    let (board_count, _) = prw_dev::summary(&board);
+    assert!(board_count > 0);
+    harness.state_mut().state.dev_panes.set_board(board);
+    harness.state_mut().state.errors.answer =
+        Some(prw_window::errors::ErrorsAnswer::parse(include_str!("worlds/errors.json")).unwrap());
+    harness.state_mut().state.sessions.answer = None;
+    harness.state_mut().state.jira_signed_in = true;
+    harness.state_mut().state.read_at = Some(1000.0);
+    harness.state_mut().state.tickets.answer = Some(prw_window::tickets::Tickets {
+        login: true,
+        last_read: "Jira did not answer 02:00".into(),
+        ..Default::default()
+    });
+    harness.run_steps(4);
+
+    let total = 3 + board_count;
+    let label = format!("Status {total}");
+    harness.get_by_label(&label);
+    harness.get_by_label_contains("Done");
+    harness.get_by_label("Load");
+
+    harness.get_by_label(&label).click();
+    harness.run_steps(4);
+    harness.get_by_label("PR Watch");
+    assert!(
+        harness
+            .query_all_by_role_and_label(eframe::egui::accesskit::Role::Label, "Dev tools")
+            .count()
+            >= 2
+    );
+    harness.get_by_label("Errors: 2 open, the worst critical");
+    harness.get_by_label("Jira: did not answer 02:00");
+    harness.get_by_label("Watchdog");
+}
+
+#[test]
+fn dev_tools_on_without_board_read_shows_only_pr_watch_rows() {
+    let mut harness = open_with_board("dev-on-null-board.json");
+    harness
+        .state_mut()
+        .state
+        .dev_panes
+        .set_board(Board::new(serde_json::Value::Null));
+    harness.state_mut().state.errors.answer =
+        Some(prw_window::errors::ErrorsAnswer::parse(include_str!("worlds/errors.json")).unwrap());
+    harness.state_mut().state.sessions.answer = None;
+    harness.run_steps(4);
+
+    harness.get_by_label("Status 2").click();
+    harness.run_steps(4);
+    harness.get_by_label("Errors: 2 open, the worst critical");
+    assert!(harness.query_by_label("PR Watch").is_none());
+    assert!(harness.query_by_label("Watchdog").is_none());
+}
+
+#[test]
+fn top_bar_dev_after_pictures() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let dir = Path::new(&folder);
+    std::fs::create_dir_all(dir).unwrap();
+    let panel = prw_window::panel::PanelAnswer::parse(include_str!("worlds/panel.json")).unwrap();
+    let errors =
+        prw_window::errors::ErrorsAnswer::parse(include_str!("worlds/errors.json")).unwrap();
+    for (suffix, dark) in [("dark", true), ("light", false)] {
+        for (tag, dev_on) in [("off", false), ("on", true)] {
+            let mut h = open_with_board(&format!("after-dev-{tag}-{suffix}.json"));
+            let mut read = (*seeded_badge_board().read).clone();
+            read["stuck"] = json!([prw_dev::reader::stuck::StuckRow {
+                key: "stuck-1".into(),
+                tone: prw_dev::reader::stuck::Tone::Error,
+                what: "Build stuck".into(),
+                since: String::new(),
+                lane: "queue".into(),
+            }]);
+            let board = Board::new(read);
+            let (board_count, _) = prw_dev::summary(&board);
+            h.state_mut().state.dev_panes.set_board(board);
+            h.state_mut().state.panel.answer = Some(panel.clone());
+            h.state_mut().state.errors.answer = Some(errors.clone());
+            h.state_mut().state.sessions.answer = None;
+            h.state_mut().state.jira_signed_in = true;
+            h.state_mut().state.read_at = Some(1000.0);
+            h.state_mut().state.tickets.answer = Some(prw_window::tickets::Tickets {
+                login: true,
+                last_read: "Jira did not answer 02:00".into(),
+                ..Default::default()
+            });
+            h.state_mut().frame.set_dev_tools(dev_on);
+            let look = prw_window::appearance::Appearance {
+                mode: if dark {
+                    prw_ui::themes::Mode::Dark
+                } else {
+                    prw_ui::themes::Mode::Light
+                },
+                ..Default::default()
+            };
+            h.state_mut().keep_look(look.clone());
+            prw_ui::theme::install(&h.ctx, look.shown(None).palette);
+            h.run_steps(6);
+            if dev_on {
+                let total = 3 + board_count;
+                h.get_by_label(&format!("Status {total}")).click();
+                h.run_steps(4);
+            }
+            let full = h.render().expect("render");
+            image::imageops::crop_imm(&full, 0, 0, full.width(), 500)
+                .to_image()
+                .save(dir.join(format!("top-dev-{tag}-after-{suffix}.png")))
+                .unwrap();
+        }
     }
 }

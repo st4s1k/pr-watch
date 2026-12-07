@@ -401,14 +401,19 @@ pub fn show(ui: &mut Ui, b: &Board) {
         .show(|ui| {
             ui.set_max_width(480.0);
             ui.spacing_mut().item_spacing.y = 2.0;
-            let name_w = NAMES
-                .iter()
-                .map(|n| Widths::text(&ctx, n, regular(BODY)))
-                .fold(0.0, f32::max);
-            for c in checks(b) {
-                row(ui, &c, name_w);
-            }
+            draw_rows(ui, b);
         });
+}
+
+pub fn draw_rows(ui: &mut Ui, b: &Board) {
+    let ctx = ui.ctx();
+    let name_w = NAMES
+        .iter()
+        .map(|n| Widths::text(ctx, n, regular(BODY)))
+        .fold(0.0, f32::max);
+    for c in checks(b) {
+        row(ui, &c, name_w);
+    }
 }
 
 const NAMES: [&str; 6] = ["Stuck", "Watchdog", "Builds", "Health", "Read", "Source"];

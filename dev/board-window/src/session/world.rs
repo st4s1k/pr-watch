@@ -478,7 +478,7 @@ impl SessionConfig for Real {
     }
 
     fn ram_used(&self) -> Option<u64> {
-        Memory::now().map(|now| now.used)
+        Memory::read_with(prw_core::computer::Computer::command_output).map(|now| now.used)
     }
 
     fn urgent(&self, item: &str) -> bool {

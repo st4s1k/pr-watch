@@ -67,7 +67,25 @@ impl Bars<'_> {
             .show_separator_line(false)
             .show(ui, |ui| {
                 Self::scope_chrome(ui);
+                #[cfg(feature = "dev")]
+                let dev_summary = self.dev_status_summary();
+                #[cfg(not(feature = "dev"))]
+                let dev_summary = None;
+                let (count, tone) = crate::status::summary(&self.app.state, dev_summary);
+                let now = clock::now();
+                let (chip_text, chip_colour) =
+                    match (&self.app.state.panel.answer, &self.app.state.panel.lost) {
+                        (Some(answer), _) => (
+                            Self::chip_words(answer, now),
+                            t.on_chrome_tone(answer.state.tone.tone()),
+                        ),
+                        (None, Some(why)) => (why.clone(), t.on_chrome_tone(Tone::Red)),
+                        (None, None) => ("Starting\u{2026}".to_string(), t.on_chrome_muted),
+                    };
+                let fit = self.strip_fit(ui, &chip_text, count);
                 let app = std::cell::RefCell::new(&mut *self.app);
+                let mut chip_text = Some(chip_text);
+                let mut open_pane = None;
                 egui::containers::Sides::new()
                     .height(theme::BAR)
                     .shrink_left()
@@ -76,25 +94,34 @@ impl Bars<'_> {
                         |ui| {
                             let mut guard = app.borrow_mut();
                             let mut bars = Bars { app: *guard };
-                            bars.status_chip(ui);
+                            bars.status_chip(
+                                ui,
+                                now,
+                                chip_text.take().unwrap_or_default(),
+                                chip_colour,
+                            );
                             bars.interval(ui);
                             bars.check_now(ui);
-                            bars.update_spot(ui);
+                            if fit.update {
+                                bars.update_spot(ui);
+                            }
                         },
                         |ui| {
                             let mut guard = app.borrow_mut();
                             let mut bars = Bars { app: *guard };
-                            bars.top_icons(ui);
+                            open_pane = bars.top_icons(ui, count, tone, fit);
                         },
                     );
+                if let Some(pane) = open_pane {
+                    self.app.focus_pane(pane);
+                }
             });
     }
 
-    fn status_chip(&mut self, ui: &mut Ui) {
+    fn status_chip(&mut self, ui: &mut Ui, now: i64, text: String, colour: Color32) {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let panel = &self.app.state.panel;
-        let now = clock::now();
         if let Some(wait) = panel
             .answer
             .as_ref()
@@ -102,14 +129,6 @@ impl Bars<'_> {
         {
             ui.ctx().request_repaint_after(wait);
         }
-        let (text, colour) = match (&panel.answer, &panel.lost) {
-            (Some(answer), _) => (
-                Self::chip_words(answer, now),
-                t.on_chrome_tone(answer.state.tone.tone()),
-            ),
-            (None, Some(why)) => (why.clone(), t.on_chrome_tone(Tone::Red)),
-            (None, None) => ("Starting\u{2026}".to_string(), t.on_chrome_muted),
-        };
         controls::dot(ui, colour, true);
         let words = RichText::new(text)
             .font(theme::semibold(theme::BODY))
@@ -267,7 +286,13 @@ impl Bars<'_> {
         }
     }
 
-    fn top_icons(&mut self, ui: &mut Ui) {
+    fn top_icons(
+        &mut self,
+        ui: &mut Ui,
+        count: usize,
+        tone: Tone,
+        fit: crate::status::StripFit,
+    ) -> Option<Pane> {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let off = self.app.state.panel.answer.as_ref().is_some_and(|a| a.off);
@@ -304,11 +329,154 @@ impl Bars<'_> {
         self.bell(ui);
         self.theme_button(ui);
         #[cfg(feature = "dev")]
-        self.dev_top_bar(ui);
+        self.dev_switch(ui);
+        #[cfg(feature = "dev")]
+        let dev = self
+            .app
+            .frame
+            .dev_tools_on()
+            .then_some(&self.app.state.dev_panes);
+        #[cfg(feature = "dev")]
+        {
+            Self::top_strip(ui, &self.app.state, count, tone, fit, dev)
+        }
+        #[cfg(not(feature = "dev"))]
+        {
+            Self::top_strip(ui, &self.app.state, count, tone, fit)
+        }
     }
 
     #[cfg(feature = "dev")]
-    fn dev_top_bar(&mut self, ui: &mut Ui) {
+    fn dev_status_summary(&self) -> Option<(usize, Tone)> {
+        if self.app.frame.dev_tools_on() {
+            return self.app.state.dev_panes.status_summary();
+        }
+        None
+    }
+
+    fn standard_load_reading() -> prw_ui::loadreading::Reading {
+        prw_ui::loadreading::Reading::read_with(
+            prw_core::computer::Computer::command_output,
+            None,
+            |name| prw_core::cli::Cli::parse(name).is_some(),
+        )
+    }
+
+    fn cached_text_width(
+        ctx: &egui::Context,
+        slot: egui::Id,
+        words: &str,
+        font: egui::FontId,
+    ) -> f32 {
+        let key = egui::Id::unique(words);
+        ctx.data(|d| d.get_temp::<(egui::Id, f32)>(slot))
+            .filter(|(k, _)| *k == key)
+            .map_or_else(
+                || {
+                    let w = prw_ui::parts::text_width(ctx, words, font);
+                    ctx.data_mut(|d| d.insert_temp(slot, (key, w)));
+                    w
+                },
+                |(_, w)| w,
+            )
+    }
+
+    fn strip_fit(&self, ui: &Ui, chip_words: &str, status_count: usize) -> crate::status::StripFit {
+        let gap = ui.spacing().item_spacing.x;
+        let btn_pad = 2.0 * ui.spacing().button_padding.x;
+        let chip_w = theme::STATUS_DOT_BOX
+            + gap
+            + Self::cached_text_width(
+                ui.ctx(),
+                egui::Id::unique("top-bar-chip-w"),
+                chip_words,
+                theme::semibold(theme::BODY),
+            )
+            + btn_pad
+            + theme::CARET
+            + gap;
+        let interval_w = self
+            .app
+            .state
+            .panel
+            .answer
+            .as_ref()
+            .filter(|a| !a.off)
+            .map_or(0.0, |a| {
+                Self::cached_text_width(
+                    ui.ctx(),
+                    egui::Id::unique("top-bar-interval-w"),
+                    &a.every(),
+                    theme::regular(theme::BODY),
+                ) + btn_pad
+                    + theme::CARET
+                    + gap
+            });
+        let check_id = egui::Id::unique("top-bar-check-w");
+        let check_w = ui
+            .ctx()
+            .data(|d| d.get_temp::<f32>(check_id))
+            .unwrap_or_else(|| {
+                let w = prw_ui::parts::text_width(
+                    ui.ctx(),
+                    "Check now",
+                    theme::semibold(theme::CHECK_NOW_TEXT),
+                );
+                ui.ctx().data_mut(|d| d.insert_temp(check_id, w));
+                w
+            })
+            + btn_pad
+            + gap;
+        let icons_w = 5.0 * theme::ICON_BUTTON.x + 6.0 * gap + theme::BAR_GAP;
+        #[cfg(feature = "dev")]
+        let dev_switch_w = {
+            let dev_id = egui::Id::unique("top-bar-dev-w");
+            let w = ui
+                .ctx()
+                .data(|d| d.get_temp::<f32>(dev_id))
+                .unwrap_or_else(|| {
+                    let w = prw_ui::parts::text_width(
+                        ui.ctx(),
+                        "Dev tools",
+                        theme::regular(theme::BODY),
+                    );
+                    ui.ctx().data_mut(|d| d.insert_temp(dev_id, w));
+                    w
+                });
+            theme::ICON_BUTTON.x + gap + w + gap
+        };
+        #[cfg(not(feature = "dev"))]
+        let dev_switch_w = 0.0;
+        let margins = 2.0 * f32::from(theme::BAR_PAD_X);
+        #[cfg(feature = "dev")]
+        let done_w = if self.app.frame.dev_tools_on() && self.app.state.dev_panes.has_board_read() {
+            self.app.state.dev_panes.done_width(ui) + theme::WIDE_GAP
+        } else {
+            0.0
+        };
+        #[cfg(not(feature = "dev"))]
+        let done_w = 0.0;
+        let update_w = self
+            .app
+            .state
+            .update
+            .answer
+            .as_ref()
+            .map_or(0.0, |line| UpdateSpot { line }.min_width(ui) + gap);
+        let widths = crate::status::StripWidths {
+            fixed: margins + chip_w + interval_w + check_w + icons_w + dev_switch_w,
+            status: crate::status::StatusButton::width(ui, status_count) + gap,
+            load_text: prw_ui::loadmeter::text_width(ui.ctx()) + theme::WIDE_GAP,
+            load_cells: prw_ui::loadmeter::cells_width() + gap,
+            load_cores: prw_ui::loadmeter::cores_width(ui.ctx()),
+            done: done_w,
+            update: update_w,
+        };
+        crate::status::StripFit::fit(ui.available_width(), widths)
+    }
+
+    #[cfg(feature = "dev")]
+    fn dev_switch(&mut self, ui: &mut Ui) {
         let t = theme::tokens(ui.ctx());
         let mut on = self.app.frame.dev_tools_on();
         let sw = widgets::switch_on_chrome(ui, &mut on, "Dev tools");
@@ -316,10 +484,72 @@ impl Bars<'_> {
         if sw.labelled_by(label.id).changed() {
             self.app.frame.set_dev_tools(on);
         }
-        if self.app.frame.dev_tools_on() && self.app.state.dev_panes.board().is_some() {
-            ui.separator();
-            self.app.state.dev_panes.draw_strip(ui);
+    }
+
+    fn top_strip(
+        ui: &mut Ui,
+        state: &crate::state::State,
+        count: usize,
+        tone: Tone,
+        fit: crate::status::StripFit,
+        #[cfg(feature = "dev")] dev: Option<&crate::devpanes::DevPanes>,
+    ) -> Option<Pane> {
+        if !fit.status && !fit.load.text && !fit.done {
+            return None;
         }
+        ui.separator();
+        if fit.load.text {
+            let shown = prw_ui::loadmeter::MeterShow {
+                cores: fit.load.cores,
+                cells: fit.load.cells,
+            };
+            let colours = prw_ui::loadmeter::MeterColours::from_palette(theme::tokens(ui.ctx()));
+            #[cfg(feature = "dev")]
+            let (show_builds, read_reading): (
+                bool,
+                fn() -> prw_ui::loadreading::Reading,
+            ) = if dev.is_some() {
+                (true, crate::devpanes::DevPanes::load_reading)
+            } else {
+                (false, Self::standard_load_reading)
+            };
+            #[cfg(not(feature = "dev"))]
+            let (show_builds, read_reading): (
+                bool,
+                fn() -> prw_ui::loadreading::Reading,
+            ) = (false, Self::standard_load_reading);
+            prw_ui::loadmeter::show_with(
+                ui,
+                shown,
+                colours,
+                prw_ui::loadmeter::MeterSource {
+                    show_builds,
+                    read_reading,
+                    run_command: prw_core::computer::Computer::command_output,
+                },
+            );
+        }
+        #[cfg(feature = "dev")]
+        if fit.done {
+            if let Some(dev_panes) = dev.filter(|d| d.has_board_read()) {
+                if fit.load.text {
+                    ui.add_space(theme::WIDE_GAP);
+                }
+                dev_panes.draw_done(ui);
+            }
+        }
+        if !fit.status {
+            return None;
+        }
+        if fit.load.text || fit.done {
+            ui.add_space(theme::WIDE_GAP);
+        }
+        #[cfg(feature = "dev")]
+        if let Some(dev_panes) = dev.filter(|d| d.has_board_read()) {
+            let mut draw_dev = |ui: &mut Ui| dev_panes.draw_status_rows(ui);
+            return crate::status::StatusButton::show(ui, state, count, tone, Some(&mut draw_dev));
+        }
+        crate::status::StatusButton::show(ui, state, count, tone, None)
     }
 
     fn bell(&mut self, ui: &mut Ui) {

@@ -176,6 +176,7 @@ pub mod stageslist;
 pub mod standalone;
 pub mod startask;
 pub mod state;
+pub mod status;
 pub mod statuses;
 pub mod statusessection;
 pub mod swap;

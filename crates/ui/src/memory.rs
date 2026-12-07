@@ -1,4 +1,3 @@
-use crate::loadreading::Texts;
 use crate::whole::Whole;
 
 const MB: f64 = 1024.0 * 1024.0;
@@ -74,11 +73,8 @@ impl Memory {
         })
     }
 
-    pub fn now() -> Option<Memory> {
-        Self::parse(
-            &Texts::run("vm_stat", &[]),
-            &Texts::run("sysctl", &Self::SYSCTL),
-        )
+    pub fn read_with(run: impl Fn(&str, &[&str]) -> String) -> Option<Memory> {
+        Self::parse(&run("vm_stat", &[]), &run("sysctl", &Self::SYSCTL))
     }
 
     pub fn free(&self) -> u64 {

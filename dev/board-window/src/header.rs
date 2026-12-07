@@ -31,8 +31,25 @@ impl Header {
     }
 
     pub fn strip(ui: &mut Ui, b: &Board) {
+        let colours = loadmeter::MeterColours::from_palette(prw_ui::theme::tokens(ui.ctx()));
+        let source = loadmeter::MeterSource {
+            show_builds: true,
+            read_reading: crate::buildsdisk::BuildsDisk::reading,
+            run_command: prw_core::computer::Computer::command_output,
+        };
+        let show_load = |ui: &mut Ui| {
+            loadmeter::show_with(
+                ui,
+                loadmeter::MeterShow {
+                    cores: true,
+                    cells: true,
+                },
+                colours,
+                source,
+            );
+        };
         if ui.layout().prefer_right_to_left() {
-            loadmeter::show(ui, true);
+            show_load(ui);
             ui.add_space(BETWEEN);
             crate::donebutton::show(ui, b);
             ui.add_space(BETWEEN);
@@ -42,7 +59,7 @@ impl Header {
             ui.add_space(BETWEEN);
             crate::donebutton::show(ui, b);
             ui.add_space(BETWEEN);
-            loadmeter::show(ui, true);
+            show_load(ui);
         }
     }
 
@@ -88,7 +105,16 @@ impl Header {
                 ui.label(RichText::new(words).color(colour));
                 dot(ui, colour, true);
                 restart::button(ui, b);
-                loadmeter::show(ui, cores);
+                loadmeter::show_with(
+                    ui,
+                    loadmeter::MeterShow { cores, cells: true },
+                    loadmeter::MeterColours::from_palette(prw_ui::theme::tokens(ui.ctx())),
+                    loadmeter::MeterSource {
+                        show_builds: true,
+                        read_reading: crate::buildsdisk::BuildsDisk::reading,
+                        run_command: prw_core::computer::Computer::command_output,
+                    },
+                );
                 ui.add_space(BETWEEN);
                 Self::week(ui, b);
                 ui.add_space(BETWEEN);

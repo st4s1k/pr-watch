@@ -203,7 +203,7 @@ pub(crate) fn header(
     }
     if let Some((words, tone, busy)) = &head.pill {
         let room = inner.available_width() * 0.6;
-        let res = pill_within(&mut inner, words, *tone, *busy, room);
+        let res = pill_within(&mut inner, words, *tone, *busy, room, Sense::hover());
         if !head.pill_tip.is_empty() {
             res.on_hover_text(&head.pill_tip);
         }

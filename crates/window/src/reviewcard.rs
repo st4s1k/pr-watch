@@ -8,7 +8,7 @@ use crate::reviews::{
 };
 use crate::reviewspane::ReviewsGo;
 use crate::running::{PrOf, Running};
-use eframe::egui::{self, Frame, Margin, OpenUrl, RichText, Sense, Stroke, Ui};
+use eframe::egui::{self, Frame, Margin, OpenUrl, RichText, Stroke, Ui};
 use num_traits::ToPrimitive;
 use prw_ui::spin::Spin;
 use prw_ui::{parts, theme, widgets};
@@ -17,7 +17,6 @@ pub struct ReviewCardView<'a> {
     pub row: &'a ReviewRow,
     pub card: &'a ReviewCard,
     pub all_checks: bool,
-    pub caret: bool,
     pub refused: Option<&'a str>,
     pub pending: &'a Pending,
 }
@@ -27,9 +26,7 @@ impl ReviewCardView<'_> {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let mut go = None;
-        let left = ReviewRowView::text_left(self.caret)
-            .to_i8()
-            .unwrap_or(i8::MAX);
+        let left = ReviewRowView::text_left().to_i8().unwrap_or(i8::MAX);
         let frame = Frame::new().inner_margin(Margin {
             left,
             right: theme::PAD_MARGIN,
@@ -127,7 +124,7 @@ impl ReviewCardView<'_> {
         if !words {
             return;
         }
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = theme::WIDE_GAP;
             if let Some(approve) = &card.approve {
                 let action = CardAction::Approve {
@@ -267,11 +264,10 @@ impl ReviewCardView<'_> {
     }
 
     fn pill(ui: &mut Ui, pill: &CardPill) {
-        let drawn = parts::pill(ui, &pill.words, pill.tone.pill(), pill.busy);
         let url = pill.url.as_deref().filter(|url| !url.is_empty());
         let drawn = match url {
-            Some(_) => drawn.interact(Sense::click()),
-            None => drawn,
+            Some(_) => parts::pill_link(ui, &pill.words, pill.tone.pill(), pill.busy),
+            None => parts::pill(ui, &pill.words, pill.tone.pill(), pill.busy),
         };
         let drawn = if pill.tip.is_empty() {
             drawn
@@ -289,8 +285,7 @@ impl ReviewCardView<'_> {
         } else {
             (&more.words, &more.tip)
         };
-        parts::pill(ui, words, more.tone.pill(), false)
-            .interact(Sense::click())
+        parts::pill_link(ui, words, more.tone.pill(), false)
             .on_hover_text(tip)
             .clicked()
     }

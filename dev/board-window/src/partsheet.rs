@@ -73,7 +73,14 @@ pub fn sheet(ui: &mut Ui, b: &mut Board) {
             parts::pill(ui, "Running", tone(l), l == Look::Busy);
         });
         part(ui, b, "pill_within", ALL, |ui, _, l, _| {
-            parts::pill_within(ui, "A long mark", tone(l), l == Look::Busy, 80.0);
+            parts::pill_within(
+                ui,
+                "A long mark",
+                tone(l),
+                l == Look::Busy,
+                80.0,
+                eframe::egui::Sense::hover(),
+            );
         });
         part(ui, b, "facts", TONED, |ui, _, l, _| {
             ui.horizontal(|ui| parts::facts(ui, &[fact(3, "waiting", tone(l))]));

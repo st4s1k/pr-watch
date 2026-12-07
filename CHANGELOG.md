@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### My PRs, Detail and PR reviews keep their parts apart
+
+- **Fixed** Narrow panes on My PRs, Detail and PR reviews draw no words over buttons or other rows. The four-step bar in Detail wraps to two lines under 340 px, and a PR review card's bar wraps when narrow.
+- **Changed** Stages on PR reviews sits at the right end of line 2, and titles line up in every band. Merged today rows match the same indent.
+- **Changed** A check pill with a link shows a pointing hand and a light hover fill.
+
 ### /settle and /handover in any session on this Mac
 
 - **Added** With the `ticket-settle` mod, `/settle` and `/handover` save the state, clear the chat and resume.

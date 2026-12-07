@@ -46,6 +46,7 @@ const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
     ("inline.rs::draw", "inline-pieces"),
     ("parts.rs::facts", "facts"),
     ("parts.rs::pill", "pill"),
+    ("parts.rs::pill_link", "pill"),
     ("parts.rs::pill_within", "pill"),
     ("parts.rs::callout", "callout"),
     ("parts.rs::quiet", "quiet-text"),

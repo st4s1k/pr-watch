@@ -58,6 +58,7 @@ mod minepictures;
 mod minepress;
 mod myprs;
 mod mytickets;
+mod narrow;
 mod panelclose;
 mod pending;
 #[cfg(feature = "dev")]

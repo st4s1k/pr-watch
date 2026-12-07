@@ -3,8 +3,8 @@ use crate::handsteps::HandView;
 use crate::merged::{Can, DeployChip, Deployed, MergedList, MergedRow, Which};
 use crate::mergedstate::MergedState;
 use eframe::egui::{
-    self, text::LayoutJob, Align, CursorIcon, Layout, OpenUrl, Pos2, Rect, RichText, Role, Sense,
-    TextFormat, Ui, UiBuilder, Vec2, WidgetInfo,
+    self, containers::Sides, text::LayoutJob, Align, CursorIcon, Frame, Label, Layout, Margin,
+    OpenUrl, Pos2, Rect, RichText, Role, Sense, TextFormat, Ui, UiBuilder, Vec2, WidgetInfo,
 };
 use prw_ui::icons::Icon;
 use prw_ui::theme;
@@ -24,6 +24,7 @@ pub struct MergedView<'a> {
     pub list: &'a MergedList,
     pub state: &'a MergedState,
     pub folds: &'a mut Folds,
+    pub indent: f32,
 }
 
 impl MergedView<'_> {
@@ -97,31 +98,6 @@ impl MergedView<'_> {
     fn heading(&self, ui: &mut Ui, count: usize) -> Option<MergedGo> {
         let t = theme::tokens(ui.ctx());
         let mut go = None;
-        let (rect, head) = ui.allocate_exact_size(
-            egui::vec2(ui.available_width(), theme::HEAD_ROW),
-            Sense::hover(),
-        );
-        head.widget_info(|| {
-            WidgetInfo::labeled(
-                Role::Heading,
-                true,
-                format!("{} {count}", self.list.heading),
-            )
-        });
-        ui.painter().rect_filled(rect, 0.0, t.head);
-        ui.painter().hline(
-            rect.x_range(),
-            rect.top(),
-            egui::Stroke::new(theme::KIT_STROKE, t.edge),
-        );
-        let icon = Rect::from_center_size(
-            Pos2::new(
-                rect.left() + theme::PAD + theme::ICON_BOX / 2.0,
-                rect.center().y,
-            ),
-            Vec2::splat(theme::ICON),
-        );
-        Icon::Merge.paint(ui, icon, t.violet);
         let mut job = LayoutJob::default();
         job.append(
             &self.list.heading,
@@ -133,39 +109,58 @@ impl MergedView<'_> {
             0.0,
             TextFormat::simple(theme::regular(theme::BODY), t.muted),
         );
-        let galley = ui.painter().layout_job(job);
-        let left = icon.right() + theme::SMALL_GAP;
-        ui.painter().galley(
-            Pos2::new(left, rect.center().y - galley.size().y / 2.0),
-            galley,
-            t.text,
+        let shown = Frame::new()
+            .fill(t.head)
+            .inner_margin(Margin::symmetric(theme::PAD_MARGIN, theme::NO_MARGIN))
+            .show(ui, |ui| {
+                ui.set_min_width(ui.available_width());
+                ui.set_min_height(theme::HEAD_ROW);
+                Sides::new().shrink_left().show(
+                    ui,
+                    |ui| {
+                        ui.spacing_mut().item_spacing.x = theme::SMALL_GAP;
+                        ui.add(Icon::Merge.image(theme::ICON).tint(t.violet));
+                        let heading = ui.add(Label::new(job).truncate());
+                        heading.widget_info(|| {
+                            WidgetInfo::labeled(
+                                Role::Heading,
+                                true,
+                                format!("{} {count}", self.list.heading),
+                            )
+                        });
+                    },
+                    |ui| {
+                        if widgets::link(ui, "Clear all", false)
+                            .on_hover_text(
+                                "Takes them all off this page; nothing changes on GitHub",
+                            )
+                            .clicked()
+                        {
+                            go = Some(MergedGo::Clear(self.which));
+                        }
+                        if self.list.bulk.is_some() {
+                            let running = self.state.is_deleting_all(self.which);
+                            let words = if running {
+                                "Deleting\u{2026}"
+                            } else {
+                                "Delete merged branches\u{2026}"
+                            };
+                            let bulk = ui
+                                .add_enabled_ui(!running, |ui| widgets::link(ui, words, false))
+                                .inner;
+                            if bulk.clicked() {
+                                go = Some(MergedGo::Branches(self.which));
+                            }
+                        }
+                    },
+                );
+            });
+        let rect = shown.response.rect;
+        ui.painter().hline(
+            rect.x_range(),
+            rect.top(),
+            egui::Stroke::new(theme::KIT_STROKE, t.edge),
         );
-        let mut acts = ui.new_child(
-            UiBuilder::new()
-                .max_rect(rect.shrink2(Vec2::new(theme::PAD, 0.0)))
-                .layout(Layout::right_to_left(Align::Center))
-                .id_salt(("merged-acts", self.which.key())),
-        );
-        if widgets::link(&mut acts, "Clear all", false)
-            .on_hover_text("Takes them all off this page; nothing changes on GitHub")
-            .clicked()
-        {
-            go = Some(MergedGo::Clear(self.which));
-        }
-        if self.list.bulk.is_some() {
-            let running = self.state.is_deleting_all(self.which);
-            let words = if running {
-                "Deleting\u{2026}"
-            } else {
-                "Delete merged branches\u{2026}"
-            };
-            let bulk = acts
-                .add_enabled_ui(!running, |ui| widgets::link(ui, words, false))
-                .inner;
-            if bulk.clicked() {
-                go = Some(MergedGo::Branches(self.which));
-            }
-        }
         go
     }
 
@@ -185,18 +180,22 @@ impl MergedView<'_> {
         let deleting = self.state.is_deleting(&row.key);
         let label = Self::delete_label(row, deleting);
         let acts_width = theme::SMALL_GAP * 2.0
-            + 28.0
+            + theme::ICON_BUTTON.x
             + label.as_ref().map_or(0.0, |label| {
                 ui.painter()
                     .layout_no_wrap(label.clone(), theme::regular(theme::BODY), t.red)
                     .size()
                     .x
             });
-        let left = rect.left() + theme::PAD;
+        let left = rect.left() + self.indent;
         let top = rect.top() + theme::TIGHT_GAP;
-        let title_room = (rect.width() - theme::PAD * 2.0 - acts_width).max(theme::NO_GAP);
+        let title_room = (rect.width() - self.indent - theme::PAD - acts_width).max(theme::NO_GAP);
         Self::title(ui, row, Pos2::new(left, top), title_room);
-        let meta = Self::meta(ui, row, rect.width() - theme::PAD * 2.0);
+        let meta = Self::meta(
+            ui,
+            row,
+            (rect.width() - self.indent - theme::PAD).max(theme::NO_GAP),
+        );
         let meta_rect = Rect::from_min_size(
             Pos2::new(left, top + theme::ROW - theme::TIGHT_GAP),
             meta.size(),
@@ -235,7 +234,7 @@ impl MergedView<'_> {
         }
         if let Some(why) = self.state.refusal(&row.key).or(row.refused.as_deref()) {
             ui.horizontal_wrapped(|ui| {
-                ui.add_space(theme::PAD);
+                ui.add_space(self.indent);
                 ui.label(RichText::new(why).color(t.red));
             });
         }

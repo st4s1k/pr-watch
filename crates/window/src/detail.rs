@@ -201,14 +201,27 @@ impl Detail<'_> {
             .corner_radius(theme::corner())
             .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::COVER_PAD_Y))
             .show(ui, |ui| {
-                ui.columns(steps.len(), |cols| {
-                    for (col, step) in cols.iter_mut().zip(steps) {
-                        col.with_layout(egui::Layout::top_down(egui::Align::LEFT), |ui| {
-                            Self::step_cell(ui, step);
-                        });
+                if ui.available_width() < theme::STEPS_WRAP {
+                    for (at, chunk) in steps.chunks(2).enumerate() {
+                        if at > 0 {
+                            ui.add_space(theme::ROW_GAP);
+                        }
+                        Self::step_row(ui, chunk, 2);
                     }
-                });
+                } else {
+                    Self::step_row(ui, steps, steps.len());
+                }
             });
+    }
+
+    fn step_row(ui: &mut Ui, steps: &[CardStep], columns: usize) {
+        ui.columns(columns, |cols| {
+            for (col, step) in cols.iter_mut().zip(steps) {
+                col.with_layout(egui::Layout::top_down(egui::Align::LEFT), |ui| {
+                    Self::step_cell(ui, step);
+                });
+            }
+        });
     }
 
     fn step_cell(ui: &mut Ui, step: &CardStep) {

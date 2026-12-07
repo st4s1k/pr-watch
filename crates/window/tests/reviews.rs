@@ -5,7 +5,7 @@ use common::watching::{
 };
 use eframe::egui;
 use egui_kittest::{kittest::Queryable, Harness};
-use prw_ui::theme::Tone;
+use prw_ui::theme::{self, Tone};
 use prw_ui::widgets::Mark;
 use prw_window::app::App;
 use prw_window::keys::Act;
@@ -1163,7 +1163,8 @@ fn a_review_row_hover_does_not_repeat_the_row() {
         harness.state_mut().frame.right_labels = false;
         harness.set_size(egui::vec2(width, 700.0));
         harness.run_steps(4);
-        harness.get_by_label(&first.label()).hover();
+        let row = harness.get_by_label(&first.label()).rect();
+        harness.hover_at(egui::pos2(row.center().x, row.top() + theme::ROW / 2.0));
         harness.run_steps(8);
         let title = harness.query_all_by_label(&first.title).count();
         let words = harness.query_all_by_label(&first.words).count();

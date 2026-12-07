@@ -32,17 +32,17 @@ fn of_an_old_chat(limits: &str) -> bool {
 pub fn hook(
     limits: &str,
     in_cache: limits::CacheUsage,
-    in_ref: limits::RefRepo,
+    locate: limits::Locate,
     tracked: limits::Tracked,
 ) -> ExitCode {
-    hook_for(Cli::Claude, limits, in_cache, in_ref, tracked)
+    hook_for(Cli::Claude, limits, in_cache, locate, tracked)
 }
 
 pub fn hook_for(
     cli: Cli,
     limits: &str,
     in_cache: limits::CacheUsage,
-    in_ref: limits::RefRepo,
+    locate: limits::Locate,
     tracked: limits::Tracked,
 ) -> ExitCode {
     let state_dir = StateDir::find(None).ok();
@@ -56,7 +56,7 @@ pub fn hook_for(
                 if of_an_old_chat(limits) {
                     return Ok((Pass::Plain, String::new()));
                 }
-                let limits = limits::Limits::parse(cli, limits, in_cache, in_ref, tracked)?;
+                let limits = limits::Limits::parse(cli, limits, in_cache, locate, tracked)?;
                 let state_dir = state_dir.as_ref();
                 let heavy = ToolCall::of(&call, &limits, state_dir)
                     .check()

@@ -81,7 +81,7 @@ impl<'a> Owed<'a> {
             .flatten()
             .is_some_and(|kept| kept.state == "asked");
         let step = door::Kept::read(conn, "step", &key).ok().flatten()?;
-        Nudges::ticket_items(&step.state)
+        Nudges::ticket_items(self.session.kind, &step.state)
             .filter(|_| !asked)
             .map(String::from)
     }
@@ -148,3 +148,7 @@ impl<'a> Owed<'a> {
         (!owed.is_empty()).then(|| owed.join(", "))
     }
 }
+
+#[cfg(test)]
+#[path = "tests/owed.rs"]
+mod tests;

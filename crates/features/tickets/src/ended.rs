@@ -74,13 +74,8 @@ impl Ended<'_> {
             return Err(Error::Refused(line));
         }
         Record::set_restarted(conn, &session.id, false)?;
-        run.go_on(
-            conn,
-            &Ticket::of(conn, key),
-            &session,
-            session.go_on_words(),
-        )?;
-        Ok(format!("{key}: resumed, session {} goes on", session.id))
+        let id = run.pick_up(conn, key, &session)?;
+        Ok(format!("{key}: resumed, session {id} goes on"))
     }
 
     pub fn follow(
@@ -132,8 +127,7 @@ impl Ended<'_> {
         } else {
             Ok(())
         };
-        let went = before
-            .and_then(|()| run.go_on(conn, &Ticket::of(conn, key), session, session.go_on_words()));
+        let went = before.and_then(|()| run.pick_up(conn, key, session).map(drop));
         let kept = if has {
             Ok(())
         } else {

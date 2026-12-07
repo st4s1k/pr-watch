@@ -1,3 +1,4 @@
+use prw_core::claimed::projects;
 use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -14,22 +15,6 @@ const KEY: &str = "tickets-statuses";
 pub struct Statuses<'a> {
     pub state_dir: &'a StateDir,
     pub board: Option<&'a dyn TicketBoard>,
-}
-
-fn projects(read: &Value) -> Vec<String> {
-    let mut found: Vec<String> = Vec::new();
-    for row in read["rows"].as_array().into_iter().flatten() {
-        if let Some(project) = row["key"]
-            .as_str()
-            .and_then(|key| key.rsplit_once('-'))
-            .map(|(p, _)| p.to_string())
-        {
-            if !found.contains(&project) {
-                found.push(project);
-            }
-        }
-    }
-    found
 }
 
 impl Statuses<'_> {

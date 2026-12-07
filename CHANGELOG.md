@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A chat table uses its bubble's width, and only known ticket keys link
+
+- **Fixed** A table in a chat message now spreads over the bubble's width. Cells break between words, not inside them.
+- **Fixed** A table whose longest words cannot all fit scrolls sideways.
+- **Fixed** A ticket key links to Jira only when your tickets read holds its project. Other key-shaped words stay plain text.
+- **Changed** Before PR Watch has read your tickets, no key is a link.
+
 ### Status and load in the standard top bar
 
 - **Added** The top bar now shows `Load` and `Status` in the standard edition too, while `Done` stays in the developer edition only.

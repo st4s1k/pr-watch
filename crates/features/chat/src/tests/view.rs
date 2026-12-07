@@ -108,3 +108,21 @@ fn a_questions_chat_leaves_the_ticket_row_to_the_tickets_own_chat() {
     drop(conn);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn the_links_hold_the_projects_of_the_kept_tickets_read_and_none_before_one() {
+    let dir = std::env::temp_dir().join(format!("prw-chat-view-links-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let state_dir = StateDir::new(&dir);
+    let conn = store::open(&dir.join("pr-watch.db")).unwrap();
+    let board = board();
+    let projects =
+        |conn: &Connection| View::of(&state_dir, conn, &board).links()["projects"].clone();
+    assert_eq!(projects(&conn), json!([]));
+    let read = json!({"rows": [{"key": "ABC-12"}, {"key": "ABC-13"}, {"key": "DEF-1"}]});
+    prw_core::claimed::Claims(&conn).keep_read(&read).unwrap();
+    assert_eq!(projects(&conn), json!(["ABC", "DEF"]));
+    drop(conn);
+    let _ = std::fs::remove_dir_all(dir);
+}

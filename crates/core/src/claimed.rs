@@ -20,6 +20,18 @@ pub fn rows(read: &Value) -> impl Iterator<Item = &Value> {
         .flat_map(|name| read[name].as_array().into_iter().flatten())
 }
 
+pub fn projects(read: &Value) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    for row in read["rows"].as_array().into_iter().flatten() {
+        if let Some((project, _)) = row["key"].as_str().and_then(|key| key.rsplit_once('-')) {
+            if !found.iter().any(|one| one == project) {
+                found.push(project.to_string());
+            }
+        }
+    }
+    found
+}
+
 pub fn story_in(row: &Value) -> Option<&str> {
     row["parent"]["key"]
         .as_str()

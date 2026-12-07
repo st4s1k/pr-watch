@@ -10,7 +10,7 @@ Build after the weekly usage reset (Mon 08:00), not on the last points of a week
 
 ## What it is
 
-Built into the developer edition of the app (`cargo build --release -p prw -p prw-host --features dev`). `prw-dev run dev-edition --open` or `/devboard` downloads and installs the newest release's PR-Watch-Dev DMG after checking its SHA-256. It opens the twelve dev cards under `View > Dev` and dev chat (`pr-watch-dev`) in the app's Chat pane. `PR Watch (Dev).app` updates itself from each release's dev zip. Its Dock icon is `board-window/assets/devboard-app-icon.png`. The terminal board it replaces
+Built into the developer edition of the app (`cargo build --release -p prw -p prw-host --features dev`). `prw-dev run dev-edition --open` or `/devboard` downloads and installs the newest release's PR-Watch-Dev DMG after checking its SHA-256. It opens the twelve dev cards under `View > Dev` and dev chat (`pr-watch-dev`) in the app's Chat pane. `PR Watch (Dev).app` updates itself from each release's dev zip. Its Dock icon comes from `crates/window/assets/icon-dev.svg`, built with `prw window icon`. The terminal board it replaces
 ran inside the Claude session (17 to 90 % CPU and about 1 GB with it open) and drew its charts as pictures Claude Code
 placed and deleted itself (the leftover chart lines). The layout and every look are in `~/.pr-watch-dev/mockups/board-window/`
 (pictures and `ux-check.md`); how it opens, reads and acts is below ("The window").
@@ -80,10 +80,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   build's own cost is twice its usual: "Tools: <item> has cost 9.0 M, twice a usual build (3.0 M)" (`notes.rs`,
   `tests/costly.rs`). A dismissal is by the lane and the item's part, so a cost that moves on does not bring it back.
 - **Restart to update** (the maintainer, 2026-10-30: "can we have a button on it appear saying to restart or update or
-  whatever"): when the clone's main has a newer commit that touches the program (`src/`, `assets/`, `fixtures/`,
-  `Cargo.toml`, `Cargo.lock`; `build.rs` stamps the built one; command-only files (hooks, guard, topics, away, groom-check) build quietly: no restart, no Devboard updated note; the note joins commits with one title into one line, "(parts 2 to 4 of 5)" or "×2"; a release note shows under 15 min with its titles), checked after each `git fetch` (a build whose commit was rebased off main counts as older), the window restarts itself, once per window, unless a popup is open or Auto-update is off (`restart::due`). The Update item is always beside
-  Live and opens a popup. It holds the status, an Auto-update box and an Update button at the right. The box is ticked by default and saved as `autoUpdate` in `state/sessions.json`. The button works after a failed build or with the box unticked. `prw-dev restart` and the standalone devboard app are gone. The devboard docks inside `PR Watch (Dev).app`, installed by `prw-dev run dev-edition` and updated from each release's dev zip. While it builds the
-  button says "Building…".
+  whatever"): `prw-dev restart`, `restart::auto_start`, the `git fetch` rebuild loop and the standalone devboard app are gone. The devboard docks inside `PR Watch (Dev).app`, installed by `prw-dev run dev-edition`. `PR Watch (Dev).app` updates itself from each release's dev zip.
 - **It reads** itself, in Rust, on a thread (`live.rs`), with no node: at the start, when a file changes in `state/`,
   `queue/` or `sessions/` (the `notify` crate) once it has been quiet for 60 ms, never twice within 250 ms
   (`MIN_GAP`) nor within twice what a read took, and every 30 s for the clock. A changed file shows within 0.5 s

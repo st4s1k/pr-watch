@@ -39,7 +39,7 @@ static ROOM_WAIT: LazyLock<&'static Regex> = LazyLock::new(|| {
 });
 static CHECKED_ON: LazyLock<&'static Regex> = LazyLock::new(|| {
     lazy_regex::regex!(
-        r"  \w{7} parses|  \w{7} passes cargo|  \w{7} on windows, linux, macos: green|  \w{7} passes its changed files' tests|  \w{7} replayed over main"
+        r"  \w{7} parses|  \w{7} passes cargo|  \w{7} on windows, linux, macos: green|  \w{7} passes its changed files' tests|  \w{7} (?:replayed over|rebased onto) main"
     )
 });
 static PUSH_WAIT: LazyLock<&'static Regex> = LazyLock::new(|| {

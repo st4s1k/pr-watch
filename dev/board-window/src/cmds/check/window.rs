@@ -73,7 +73,7 @@ impl WindowTests {
                 .args(more);
             cmd
         };
-        let mut steps: Vec<Step> = vec![
+        let mut quick: Vec<Step> = vec![
             Box::new(|| LintTests::run(tools, tmp)),
             Box::new(|| {
                 let mut rules = guard(&[
@@ -97,22 +97,32 @@ impl WindowTests {
                     .arg(&manifest);
                 Check::command(&mut doc, tmp)
             }),
+        ];
+        let mut slow: Vec<Step> = vec![
             Box::new(|| Self::nextest(tools, tmp)),
             Box::new(|| TicketboardTests::run(tools, tmp)),
         ];
-        Self::in_order(&mut steps)
+        Self::quick_then_slow(&mut quick, &mut slow)
     }
 
-    pub fn in_order(steps: &mut [Step]) -> (bool, String) {
-        let mut said = String::new();
+    pub fn quick_then_slow(quick: &mut [Step], slow: &mut [Step]) -> (bool, String) {
+        let (passed, mut said) = Self::every(quick);
+        if !passed {
+            return (false, said);
+        }
+        let (passed, more) = Self::every(slow);
+        said += &more;
+        (passed, said)
+    }
+
+    fn every(steps: &mut [Step]) -> (bool, String) {
+        let mut all = (true, String::new());
         for step in steps {
             let (passed, output) = step();
-            said += &output;
-            if !passed {
-                return (false, said);
-            }
+            all.0 &= passed;
+            all.1 += &output;
         }
-        (true, said)
+        all
     }
 
     fn when_shape_changed(tools: &Path, run: impl FnOnce() -> (bool, String)) -> (bool, String) {

@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: reference
   originSessionId: c0dd0b61-89a5-42ad-b631-a524003511d3
-  modified: 2026-11-11T09:58:11.718Z
+  modified: 2026-12-07T03:02:09.093Z
 ---
 
 ## Terminals
@@ -58,7 +58,9 @@ Suggest /clear when a session grows big, after saving the open topic to `~/.pr-w
 
 Unpark with `./dev/board-window/target/release/prw-dev run queuedir unpark <lane> <id>`, as the devboard does. Take a queue command's form from the devboard code (dev/board-window/src/lane.rs), not from a note (2026-11-05, 8 failed calls).
 
-A tools item parked "clashes with main, rebase it by hand" is landed by hand, never unparked, since unpark rebuilds from nothing. Rebase in a worktree, run its tests, push to main, then `queuedir remove tools <id> "Shipped by hand as <sha>"` (2026-11-08 usage-stack).
+An unparked item resumes its parked build `refs/parked/<slug>` when that build replays onto main and the item's words have not changed since. Otherwise the lane builds it again from the plan (`resume_parked` in `dev/board-window/src/loops/buildrun.rs`, checked 2026-12-07). So a park on a failing check is unparked: the lane runs a fix session on the kept build. Never edit a parked item's words before an unpark, because that drops the build.
+
+A tools item parked "clashes with main, rebase it by hand" is landed by hand, never unparked, since its build does not replay onto main and the lane then builds it from nothing. Rebase in a worktree, run its tests, push to main, then `queuedir remove tools <id> "Shipped by hand as <sha>"` (2026-11-08 usage-stack).
 
 - `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` was set 2026-11-09 17:00 and taken out 2026-11-11 11:55 on the maintainer's "ok narrower way", after `/rc` was an unknown command. The narrow switches stay (telemetry, error reports, bug and feedback commands, survey). While it was set Claude Code did not update itself, so a missing model meant `claude update` by hand (2026-11-10, 2.1.321 to 2.1.322). With the switch out, `/remote-control` ran in this chat at 11:57, so the switch stays out. Training on chats is the account's web setting, not this switch.
 - Delegated work (digs, mockups, queue edits, builds by hand) goes to my own agents with the Agent tool, on the model I pick, Fable included. The agent files in `.claude/agents/` say how each works. The worker tabs fable-worker-1 to 5 are gone. The maintainer, 2026-11-12 18:07: "you can forget about fable workers and start using your own agents on your discression (including fable)".

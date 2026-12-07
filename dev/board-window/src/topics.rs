@@ -250,7 +250,7 @@ fn start(tools: &Path) -> Option<()> {
                 .map_or("", prw_types::ConversationId::as_str),
         );
     }
-    let handover_file = DevHome::of(tools).join("state/settle-handover.md");
+    let handover_file = DevHome::of(tools).join(crate::settle::HANDOVER);
     let handover = if dev_chat {
         fs::read_to_string(&handover_file).unwrap_or_default()
     } else {
@@ -268,6 +268,9 @@ fn start(tools: &Path) -> Option<()> {
     println!("{out}");
     if dev_chat {
         let _ = fs::remove_file(&handover_file);
+        if source == "clear" {
+            crate::settle::clear_started(tools);
+        }
     }
     Some(())
 }

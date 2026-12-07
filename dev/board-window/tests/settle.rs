@@ -442,6 +442,10 @@ fn cleared(repo: &Repo, sid: &str, name: Option<&str>) {
     if let Some(name) = name {
         hook["session_title"] = name.into();
     }
+    started(repo, &hook);
+}
+
+fn started(repo: &Repo, hook: &serde_json::Value) {
     let mut child = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
         .args(["topics", "start"])
         .env("PR_WATCH_TOOLS", repo.tools())
@@ -661,6 +665,43 @@ fn the_flag_wins_and_the_topic_waits_a_stop() {
     fs::write(repo.flag(), "").unwrap();
     assert_eq!(stop_in(&repo, CHAT), "clear\n");
     assert_eq!(stop_in(&repo, CHAT), "settle\n");
+}
+
+fn handover_file(repo: &Repo, age_secs: u64) {
+    let file = fs::File::create(repo.tools().join("state/settle-handover.md")).unwrap();
+    file.set_modified(std::time::SystemTime::now() - Duration::from_secs(age_secs))
+        .unwrap();
+}
+
+#[test]
+fn a_settle_waits_while_an_earlier_clear_still_waits() {
+    let repo = Repo::new("ask-handover");
+    topic_file(&repo, "a", "settled");
+    handover_file(&repo, 5);
+    assert_eq!(stop_in(&repo, CHAT), "");
+    assert_eq!(asked(&repo), "");
+    fs::remove_file(repo.tools().join("state/settle-handover.md")).unwrap();
+    assert_eq!(stop_in(&repo, CHAT), "settle\n");
+}
+
+#[test]
+fn a_stale_handover_does_not_hold_a_settle_back() {
+    let repo = Repo::new("ask-stale-handover");
+    topic_file(&repo, "a", "settled");
+    handover_file(&repo, 600);
+    assert_eq!(stop_in(&repo, CHAT), "settle\n");
+}
+
+#[test]
+fn a_clear_start_drops_the_flag_its_clear_used() {
+    let repo = Repo::new("start-flag");
+    fs::write(repo.flag(), "").unwrap();
+    cleared(&repo, "s1", CHAT);
+    assert!(!repo.flag().exists());
+    fs::write(repo.flag(), "").unwrap();
+    let hook = serde_json::json!({ "source": "startup", "session_title": "pr-watch-dev" });
+    started(&repo, &hook);
+    assert!(repo.flag().exists());
 }
 
 #[test]

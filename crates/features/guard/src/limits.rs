@@ -191,6 +191,14 @@ impl Limits {
             .any(|root| resolved.starts_with(resolve(root, cwd)))
             || provider.is_own_scratchpad(&resolved, session)
     }
+
+    pub fn scratchpad_folder(&self, cwd: &Path, session: Option<&str>) -> Option<PathBuf> {
+        self.cli
+            .provider()
+            .scratchpad_roots(cwd, session)
+            .into_iter()
+            .next()
+    }
 }
 
 fn lines_of(file: &str) -> Vec<String> {

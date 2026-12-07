@@ -617,3 +617,26 @@ fn standard_edition_pictures() {
             .unwrap();
     }
 }
+
+#[test]
+fn every_tool_has_its_own_icon() {
+    let mut collisions = Vec::new();
+    for (i, &first) in Tool::ALL.iter().enumerate() {
+        for &second in &Tool::ALL[i + 1..] {
+            if first.icon() == second.icon() {
+                collisions.push(format!("{first:?} and {second:?} share {:?}", first.icon()));
+            }
+        }
+    }
+    assert!(
+        collisions.is_empty(),
+        "tool icon collisions:\n{}",
+        collisions.join("\n")
+    );
+}
+
+#[cfg(feature = "dev")]
+#[test]
+fn build_notifications_uses_bell_icon() {
+    assert_eq!(Tool::BuildNotifications.icon(), prw_ui::icons::Icon::Bell);
+}

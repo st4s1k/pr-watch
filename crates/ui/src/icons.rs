@@ -67,6 +67,11 @@ pub enum Icon {
     Bug,
     Flask,
     Wrench,
+    Gauge,
+    List,
+    Terminal,
+    Notebook,
+    Magnifier,
 }
 
 impl Icon {
@@ -204,6 +209,21 @@ impl Icon {
             Icon::Wrench => svg!(
                 r#"<path d="M9.8 4.2a.7.7 0 0 0 0 1l1 1a.7.7 0 0 0 1 0l2.5-2.5a4 4 0 0 1-5.3 5.3l-4.6 4.6a1.4 1.4 0 0 1-2-2l4.6-4.6a4 4 0 0 1 5.3-5.3z"/>"#
             ),
+            Icon::Gauge => svg!(
+                r#"<path d="M2.5 11.5a5.5 5.5 0 1 1 11 0"/><path d="M8 11.5l3-4"/><circle cx="8" cy="11.5" r="1"/>"#
+            ),
+            Icon::List => svg!(
+                r#"<circle cx="3" cy="4.5" r=".7"/><circle cx="3" cy="8" r=".7"/><circle cx="3" cy="11.5" r=".7"/><path d="M6 4.5h7.5M6 8h7.5M6 11.5h7.5"/>"#
+            ),
+            Icon::Terminal => {
+                svg!(r#"<path d="M3 4.5L7 8l-4 3.5"/><path d="M8 11.5h5"/>"#)
+            }
+            Icon::Notebook => svg!(
+                r#"<rect x="3.5" y="2.5" width="9.5" height="11" rx="1.5"/><path d="M2 5.5h2.5M2 8h2.5M2 10.5h2.5M6.5 6h4M6.5 9h4"/>"#
+            ),
+            Icon::Magnifier => {
+                svg!(r#"<circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/>"#)
+            }
         }
     }
 

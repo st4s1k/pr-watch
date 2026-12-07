@@ -1,6 +1,7 @@
 mod chatbutton;
 mod controls;
 mod foldhead;
+mod icons;
 mod kit;
 mod parts;
 mod question;

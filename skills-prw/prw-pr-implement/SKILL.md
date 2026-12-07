@@ -150,8 +150,9 @@ Read `references/settle.md` when a rule settles a point or you ask someone a que
    with the test that proves it, named before its change. An unclear criterion is read as "What a rule settles"
    says; one that still has no test is a question, never a guess. Its first line is `Goal:` and one sentence in your
    own words: what changes, for whom. Never the ticket's title copied; a misread ticket then shows in five seconds. Its `Base:`
-   line says your base and why, by the Branch step's rule. Your working notes go in `$WORK/notes.md`. Write
-   nowhere else outside your folder.
+   line says your base and why, by the Branch step's rule. Your working notes go in `$WORK/notes.md`. Temporary files go
+   in your session's scratchpad folder (your system prompt names it; `/tmp` itself is refused). Write nowhere else
+   outside your folder.
 6. **Wait.** `prw step $KEY planned`, then stop. Build only on PR Watch's word "Build it": your user's yes, or
    their switch that builds after the plan. A skill of your user's that says to wait for their word here follows
    that: PR Watch's word is the one.

@@ -268,6 +268,8 @@ fn the_bell_turns_notifications_off_as_the_panels_switch_does() {
 }
 
 fn bell_drawn(harness: &mut Harness<'static, App>, name: &str) -> bool {
+    #[cfg(feature = "dev")]
+    harness.state_mut().frame.set_dev_tools(false);
     harness.ctx.forget_all_images();
     harness.run_steps(2);
     harness

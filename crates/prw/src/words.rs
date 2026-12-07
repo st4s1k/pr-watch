@@ -144,7 +144,8 @@ impl Words<'_> {
 
     pub fn cards(&self) -> Reply {
         let conn = self.app.open()?;
-        let cards = prw_cards::public(self.app.state_dir(), &conn, self.app.registry())?;
+        let cards =
+            prw_cards::Status::of(self.app.state_dir(), &conn, self.app.registry()).public()?;
         Ok(if self.args.json() {
             wire::json(cards)
         } else {

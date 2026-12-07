@@ -195,10 +195,7 @@ impl CardRoutes {
     pub fn read_state(shared: &Shared) -> Result<Value, Read> {
         let started = LastStatus::start();
         let conn = shared.reader()?;
-        let mut answer = prw_cards::status(
-            &shared.state_dir,
-            &conn,
-            &shared.registry,
+        let mut answer = prw_cards::Status::of(&shared.state_dir, &conn, &shared.registry).json(
             clock::now(),
             shared.parts.account(),
             &|key| prw_tickets::LocalWork::passed(&shared.state_dir, key),
@@ -404,7 +401,9 @@ impl CardRoutes {
         let shared = Arc::clone(&app.shared);
         let read = tokio::task::spawn_blocking(move || {
             shared.reader().and_then(|conn| {
-                prw_cards::summary(&shared.state_dir, &conn, &shared.registry).map_err(Read::from)
+                prw_cards::Status::of(&shared.state_dir, &conn, &shared.registry)
+                    .summary()
+                    .map_err(Read::from)
             })
         })
         .await
@@ -486,7 +485,9 @@ impl CardRoutes {
                     key: &key,
                 }
                 .stopped(&shared.state_dir);
-            prw_cards::map(&conn, &shared.registry, &key, &which, stopped).map_err(Read::from)
+            which
+                .map(&conn, &shared.registry, &key, stopped)
+                .map_err(Read::from)
         })
     }
 

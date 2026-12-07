@@ -10,7 +10,7 @@ use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use serde_json::json;
 
-use super::status;
+use super::Status;
 
 #[test]
 fn merged_by_you_uses_gh_login_without_me_in_config() {
@@ -63,10 +63,9 @@ fn merged_by_you_uses_gh_login_without_me_in_config() {
         .times(1)
         .returning(|_| Ok("me".into()));
 
-    let out = status(&state_dir, &conn, &reg, now, Some(&account), &|_| {
-        Vec::new()
-    })
-    .unwrap();
+    let out = Status::of(&state_dir, &conn, &reg)
+        .json(now, Some(&account), &|_| Vec::new())
+        .unwrap();
     let mine = out["merged"]["mine"].as_array().unwrap();
     let first = mine.iter().find(|one| one["number"] == 1).unwrap();
     let second = mine.iter().find(|one| one["number"] == 2).unwrap();

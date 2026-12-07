@@ -15,7 +15,8 @@ fn stages_only_marks_session_state_running_while_its_session_lives() {
         [],
     )
     .unwrap();
-    let got = map(&conn, &reg, "orders#167", &Which::Pr, false)
+    let got = Which::Pr
+        .map(&conn, &reg, "orders#167", false)
         .unwrap()
         .unwrap();
     assert_eq!(got["now"]["running"], false, "{got}");
@@ -28,7 +29,8 @@ fn stages_only_marks_session_state_running_while_its_session_lives() {
         [],
     )
     .unwrap();
-    let got = map(&conn, &reg, "orders#167", &Which::Pr, false)
+    let got = Which::Pr
+        .map(&conn, &reg, "orders#167", false)
         .unwrap()
         .unwrap();
     assert_eq!(got["now"]["running"], true, "{got}");

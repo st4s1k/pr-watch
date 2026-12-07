@@ -32,14 +32,19 @@ in a **Waiting for you** band above the first sprint, in sprint order, and leave
 waiting there is no band. The status, points and priority
 are in the side column. Who is on a
 ticket without a PR Watch session is your PR, your Claude session, your claim or your `WORK.md` in the tickets folder,
-a teammate's PR or a branch on origin with the key; a ticket with none says *"No session on it"*. Each active sprint
-has a heading, such as *"Sprint 42 · ends Wed 14 Oct · 9"*, with its tickets in a fold per Jira status under it, in the board's column order; the folds up to Pending start open (Settings › Tickets › Open groups up to). Then *"Started,
-outside this sprint"*: the tickets outside an active sprint whose work began. Then, each in a closed fold: the next
-sprints, soonest first, the **Backlog**, your Done tickets by past sprint, newest first, and *"Done, no sprint"*. A
-ticket someone else has is grey and says whose it is. The key, *"API-7 ↗"*, opens the ticket in Jira. A click anywhere else on a row, Enter or Space too, opens its one **card** under it; a second click folds it.
-The row is the top of the card, one rounded surface. Top-level story rows have a taller grey head band with thin hair
-lines between stories. A story opens to its subtasks under it, joined by faint tree lines with round corners at the last
-child. A subtask with PRs opens to a row per PR, open ones first, such as *"PR #194"* and *"PR #197 · merged"*. Status, points and priority stand
+a teammate's PR or a branch on origin with the key; a ticket with none says *"No session on it"*.
+Bands, status groups, tickets and sub-lines stand apart by fill, size, indent and 1 px tree guides. Each band has a
+chrome fill, 14 px bold text and a 28 px row. Non-folding bands keep an empty caret slot. Each active sprint has a band
+such as *"Sprint 42 · ends Wed 14 Oct · 9"*. Under it, status groups draw as 22 px rows with 12 px muted headings
+indented one step, in the board's column order. The folds up to Pending start open (Settings › Tickets › Open groups
+up to). Then come *"Started, outside this sprint"*, the next sprints soonest first, the **Backlog**, and the newest
+ended sprint. All older ended sprints fold into one *"Older sprints · N"* row above *"Done, no sprint"*, closed at
+first. A ticket someone else has is grey and says whose it is. The key, *"API-7 ↗"*, opens the ticket in Jira. A click
+anywhere else on a row, Enter or Space too, opens its one **card** under it. A second click folds it. Every ticket row
+is 26 px tall, indented one step under its group or band. Sub-lines sit under the ticket's key in 12 px text on 22 px
+rows. Tree guides join tickets to their status group, and sub-lines or subtasks to their ticket. The last child has a
+round corner. Bands draw no guide under their chevron, so tickets directly under a band have none. A subtask with PRs
+opens to a row per PR, open ones first, such as *"PR #194"* and *"PR #197 · merged"*. Status, points and priority stand
 in columns at the right: the priority as its mark, its word on hover; the points as a number in a small tag; the status only
 when it differs from its fold. A line PR Watch's session holds
 also has a small line under the owner line: working or idle, what the session waits for, and its runs

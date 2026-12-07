@@ -13,6 +13,10 @@ pub enum Mark {
 }
 
 pub fn caret(ui: &Ui, c: Pos2, open: bool) {
+    caret_coloured(ui, c, open, ui.visuals().weak_text_color());
+}
+
+pub fn caret_coloured(ui: &Ui, c: Pos2, open: bool, colour: Color32) {
     let pts = if open {
         [
             c + egui::vec2(-3.5, -1.5),
@@ -26,10 +30,8 @@ pub fn caret(ui: &Ui, c: Pos2, open: bool) {
             c + egui::vec2(-1.5, 3.5),
         ]
     };
-    ui.painter().add(Shape::line(
-        pts.to_vec(),
-        Stroke::new(1.4, ui.visuals().weak_text_color()),
-    ));
+    ui.painter()
+        .add(Shape::line(pts.to_vec(), Stroke::new(1.4, colour)));
 }
 
 pub fn mark(ui: &Ui, c: Pos2, mark: Mark) {

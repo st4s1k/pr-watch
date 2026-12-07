@@ -11,6 +11,15 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Clearer levels, tree guides and folded older sprints on My tickets
+
+- **Changed** Bands, status groups, ticket rows and sub-lines on My tickets now differ in fill, size and indent.
+  Bands sit on a 28 px chrome row with 14 px bold text, and status groups sit one step in at 12 px.
+  Ticket rows are 26 px tall, and sub-lines start under the ticket key at 12 px.
+- **Changed** Thin 1 px tree guides join tickets to their status group and sub-lines or subtasks to their ticket.
+  Bands draw no guide under their chevron.
+- **Changed** Ended sprints after the newest one fold into one `Older sprints` row above `Done, no sprint`, starting closed.
+
 ### Stripe labels and developer edition layout
 
 - **Added** Collapsible text labels beside icons on the left and right window stripes.

@@ -790,7 +790,7 @@ fn the_step_line_hides_while_the_row_is_open() {
     let closed = high(&harness);
     assert_eq!(
         closed,
-        theme::STORY_HEAD + theme::ROW * 2.0,
+        theme::TICKET_ROW + theme::SUB_ROW * 2.0,
         "first line, owner line, step line"
     );
     harness
@@ -799,7 +799,7 @@ fn the_step_line_hides_while_the_row_is_open() {
     harness.run_steps(3);
     assert_eq!(
         high(&harness),
-        theme::STORY_HEAD + theme::ROW,
+        theme::TICKET_ROW + theme::SUB_ROW,
         "the bar under the row says the step: its line goes"
     );
     harness
@@ -964,7 +964,7 @@ fn an_open_row_leaves_its_pr_line_to_its_pr_rows() {
     let mut harness = story_open("subtask-pr-line.json");
     assert_eq!(
         height(&harness, SUBTASK),
-        theme::ROW * 2.0 + 2.0 * theme::ROW_PAD,
+        theme::TICKET_ROW + theme::SUB_ROW,
         "first line, PR line"
     );
     harness
@@ -973,7 +973,7 @@ fn an_open_row_leaves_its_pr_line_to_its_pr_rows() {
     harness.run_steps(3);
     assert_eq!(
         height(&harness, SUBTASK),
-        theme::ROW + 2.0 * theme::ROW_PAD,
+        theme::TICKET_ROW,
         "the PR rows under it say it"
     );
 }
@@ -983,7 +983,7 @@ fn a_yours_stage_joins_the_you_line() {
     let (harness, _) = tickets_window("yours-stage.json", vec![]);
     assert_eq!(
         height(&harness, STORY),
-        theme::STORY_HEAD + theme::ROW,
+        theme::TICKET_ROW + theme::SUB_ROW,
         "first line, then the You: line with its reminder"
     );
 }
@@ -1005,4 +1005,644 @@ fn a_long_you_line_wraps() {
     let short = you_line_height("you-short.json", &"a".repeat(20));
     let long = you_line_height("you-long.json", &"walk the flow ".repeat(30));
     assert!(long > short + theme::ROW, "{long} <= {short}");
+}
+
+fn mockup_levels_world(folded: bool) -> Tickets {
+    let ended = [
+        ("22", "Wed 11 Nov", "22"),
+        ("21", "Wed 28 Oct", "15"),
+        ("20", "Thu 15 Oct", "35"),
+        ("19", "Wed 30 Sep", "13"),
+        ("18", "Wed 16 Sep", "8"),
+        ("17", "Tue 1 Sep", "1"),
+        ("16", "Wed 19 Aug", "2"),
+        ("15", "Wed 5 Aug", "7"),
+        ("14", "Wed 22 Jul", "4"),
+        ("13", "Wed 8 Jul", "8"),
+        ("12", "Wed 24 Jun", "9"),
+        ("11", "Wed 10 Jun", "3"),
+    ];
+    let older_groups: Vec<serde_json::Value> = ended
+        .iter()
+        .map(|(n, d, c)| {
+            serde_json::json!({
+                "id": format!("past:{n}"),
+                "title": format!("Acme Sprint {n}"),
+                "note": format!("ended {d} · {c}"),
+                "fold": true,
+                "open": false,
+                "rows": []
+            })
+        })
+        .collect();
+    let mut groups = vec![
+        serde_json::json!({
+            "id": "active:24",
+            "title": "Acme Sprint 24",
+            "note": "ends Tue 8 Dec · 2",
+            "fold": false,
+            "open": false,
+            "rows": []
+        }),
+        serde_json::json!({
+            "id": "status:24:pending",
+            "title": "Pending",
+            "note": "1",
+            "fold": true,
+            "open": true,
+            "rows": [{
+                "key": "API-102",
+                "title": "[BE] Export: a failed write never counts its retries, so the job runs again and again",
+                "url": "https://jira.example/browse/API-102",
+                "status": "Pending",
+                "tone": "todo",
+                "priority": "↑ High",
+                "ptone": "high",
+                "quiet": {"status": true},
+                "now": {"kind": "pr", "tone": "", "label": "", "text": "#201 open · waits for GitHub"},
+                "button": {"label": "Start in my session", "act": "mine"}
+            }]
+        }),
+        serde_json::json!({
+            "id": "status:24:ready-to-test",
+            "title": "Ready to Test",
+            "note": "1",
+            "fold": true,
+            "open": true,
+            "rows": [{
+                "key": "API-103",
+                "title": "ACCT-037: Provision the sync client and grant it to the operator groups",
+                "url": "https://jira.example/browse/API-103",
+                "status": "Ready to Test",
+                "tone": "prog",
+                "quiet": {"status": true},
+                "stage": {"state": "done", "word": "6 PRs merged", "text": "6 PRs merged"},
+                "button": {"label": "Start in my session", "act": "mine"}
+            }]
+        }),
+        serde_json::json!({
+            "id": "status:24:closed",
+            "title": "Closed",
+            "note": "4",
+            "fold": true,
+            "open": false,
+            "rows": []
+        }),
+        serde_json::json!({
+            "id": "started",
+            "title": "Started, outside this sprint",
+            "note": "1",
+            "fold": false,
+            "open": false,
+            "rows": [{
+                "key": "API-104",
+                "title": "[BE] PLAT-016 | Wallet statements service",
+                "url": "https://jira.example/browse/API-104",
+                "status": "Testing",
+                "tone": "prog",
+                "comment": {"text": "Robin commented", "reminded": "", "yours": false},
+                "button": {"label": "Start in my session", "act": "mine"}
+            }]
+        }),
+        serde_json::json!({
+            "id": "past:23",
+            "title": "Acme Sprint 23",
+            "note": "ended Wed 25 Nov · 17",
+            "fold": true,
+            "open": true,
+            "rows": [
+                {"key": "API-105", "title": "ACCT-036: Purge published export rows", "url": "https://jira.example/browse/API-105", "status": "Closed", "tone": "done", "prs": [{"tone": "", "text": "PR #190 · merged"}]},
+                {"key": "API-106", "title": "ORD-036: two columns on the orders table", "url": "https://jira.example/browse/API-106", "status": "Closed", "tone": "done", "prs": [{"tone": "", "text": "PR #191 · merged"}]},
+                {"key": "API-107", "title": "[BE] Remove the seed step that creates partitions on every deploy", "url": "https://jira.example/browse/API-107", "status": "Closed", "tone": "done", "stage": {"state": "done", "word": "Over", "text": "Over · PR Watch", "reminded": "reminded 01:15", "yours": false}},
+                {"key": "API-108", "title": "ORD - Improve CI test speed and approver list", "url": "https://jira.example/browse/API-108", "status": "Closed", "tone": "done", "priority": "↑ High", "ptone": "high"},
+                {"key": "API-109", "title": "Orders | SINGLE checkout allows a bet above the maximum stake", "url": "https://jira.example/browse/API-109", "status": "Closed", "tone": "done", "comment": {"text": "Sam commented", "reminded": "", "yours": false}, "prs": [{"tone": "", "text": "PR #192 · merged"}]},
+                {"key": "API-110", "title": "[BE] Cache skips market type events without a warning", "url": "https://jira.example/browse/API-110", "status": "Closed", "tone": "done", "priority": "↑ High", "ptone": "high", "prs": [{"tone": "", "text": "PR #193 · merged"}]}
+            ]
+        }),
+    ];
+    if folded {
+        groups.push(serde_json::json!({
+            "id": "older-sprints",
+            "title": "Older sprints",
+            "note": "12",
+            "fold": true,
+            "open": false,
+            "rows": [],
+            "sprints": older_groups
+        }));
+    } else {
+        groups.extend(older_groups);
+    }
+    groups.push(serde_json::json!({
+        "id": "done",
+        "title": "Done, no sprint",
+        "note": "8",
+        "fold": true,
+        "open": false,
+        "rows": []
+    }));
+    let body = serde_json::json!({
+        "login": true,
+        "kept": true,
+        "lastRead": "as of 02:05",
+        "count": 3,
+        "questions": [{
+            "key": "API-101",
+            "id": "q1",
+            "kind": "note",
+            "title": "Should the nightly export retry before it reports a failure?"
+        }],
+        "groups": groups
+    })
+    .to_string();
+    Tickets::parse(&body).expect("mockup tickets")
+}
+
+#[derive(Default)]
+struct GuideShapes {
+    lines: Vec<([egui::Pos2; 2], egui::Color32)>,
+    paths: Vec<(Vec<egui::Pos2>, egui::Color32)>,
+    texts: Vec<(String, egui::Pos2)>,
+}
+
+struct LevelsPane {
+    palette: &'static theme::Palette,
+    shapes: GuideShapes,
+    tickets: TicketsState,
+    folds: Folds,
+    asking: Option<prw_window::ask::Ask>,
+    starting: Option<prw_window::startask::StartAsk>,
+    claim_wanted: Option<prw_window::claimask::ClaimTarget>,
+    pressed: Option<CardAction>,
+    watch: Option<prw_window::sessions::Watch>,
+    show: Option<prw_window::rowactions::Show>,
+    pending: prw_window::pending::Pending,
+}
+
+impl eframe::App for LevelsPane {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        egui::CentralPanel::default()
+            .frame(egui::Frame::NONE.fill(self.palette.bg))
+            .show(ui, |ui| {
+                prw_window::ticketlist::MyTickets {
+                    state: &mut self.tickets,
+                    folds: &mut self.folds,
+                    asking: &mut self.asking,
+                    starting: &mut self.starting,
+                    claim_wanted: &mut self.claim_wanted,
+                    pressed: &mut self.pressed,
+                    watch: &mut self.watch,
+                    show: &mut self.show,
+                    pending: &self.pending,
+                }
+                .ui(ui);
+                let mut shapes = GuideShapes::default();
+                let layer = ui.layer_id();
+                ui.ctx().graphics(|graphics| {
+                    if let Some(list) = graphics.get(layer) {
+                        for clipped in list.all_entries() {
+                            collect_shapes(&clipped.shape, &mut shapes);
+                        }
+                    }
+                });
+                self.shapes = shapes;
+            });
+    }
+}
+
+fn levels_harness(
+    tickets: Tickets,
+    palette: &'static theme::Palette,
+) -> Harness<'static, LevelsPane> {
+    let mut state = LevelsPane {
+        palette,
+        shapes: GuideShapes::default(),
+        tickets: TicketsState::new(),
+        folds: Folds::default(),
+        asking: None,
+        starting: None,
+        claim_wanted: None,
+        pressed: None,
+        watch: None,
+        show: None,
+        pending: prw_window::pending::Pending::default(),
+    };
+    state.tickets.answer = Some(tickets);
+    state.tickets.picked = Some("API-104".into());
+    let shade = if theme::is_dark(palette) {
+        egui::Theme::Dark
+    } else {
+        egui::Theme::Light
+    };
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(840.0, 960.0))
+        .with_theme(shade)
+        .with_context_setup(move |ctx| {
+            prw_window::window::Window::setup(ctx);
+            theme::install(ctx, palette);
+        })
+        .with_render_cursor(false)
+        .build_eframe(move |_cc| state);
+    harness.run_steps(3);
+    harness
+}
+
+fn render_levels_picture(
+    tickets: Tickets,
+    palette: &'static theme::Palette,
+    folder: &std::path::Path,
+    file: &str,
+) {
+    let mut harness = levels_harness(tickets, palette);
+    let image = harness.render().expect("draw my tickets levels");
+    std::fs::create_dir_all(folder).unwrap();
+    image.save(folder.join(file)).unwrap();
+}
+
+#[test]
+fn my_tickets_levels_pictures() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let folder = std::path::Path::new(&folder);
+    render_levels_picture(
+        mockup_levels_world(true),
+        &prw_ui::themes::DARCULA,
+        folder,
+        "after-dark.png",
+    );
+    render_levels_picture(
+        mockup_levels_world(true),
+        &prw_ui::themes::LIGHT,
+        folder,
+        "after-light.png",
+    );
+}
+
+#[test]
+fn levels_harness_uses_the_light_theme_visuals_for_light_palette() {
+    let harness = levels_harness(mockup_levels_world(true), &prw_ui::themes::LIGHT);
+    assert_eq!(harness.ctx.theme(), egui::Theme::Light);
+    assert_eq!(
+        harness.ctx.global_style().visuals.override_text_color,
+        Some(prw_ui::themes::LIGHT.text)
+    );
+    assert_eq!(
+        harness.ctx.global_style().visuals.weak_text_color,
+        Some(prw_ui::themes::LIGHT.muted)
+    );
+}
+
+#[test]
+fn older_sprints_fold_hides_and_reopens_across_rereads() {
+    let mut folds = Folds::default();
+    let older_key = Folds::status("older-sprints");
+    assert!(!folds.open(&older_key, false));
+    folds.keep(&older_key, true);
+    assert!(folds.open(&older_key, false));
+
+    let body = serde_json::json!({
+        "login": true,
+        "kept": true,
+        "groups": [
+            {
+                "id": "past:23",
+                "title": "Acme Sprint 23",
+                "note": "ended Wed 25 Nov · 1",
+                "fold": true,
+                "open": false,
+                "rows": [{"key": "API-230", "title": "Latest ended ticket"}]
+            },
+            {
+                "id": "older-sprints",
+                "title": "Older sprints",
+                "note": "2",
+                "fold": true,
+                "open": false,
+                "rows": [],
+                "sprints": [
+                    {
+                        "id": "past:22",
+                        "title": "Acme Sprint 22",
+                        "note": "ended Wed 11 Nov · 1",
+                        "fold": true,
+                        "open": false,
+                        "rows": [{"key": "API-220", "title": "Older sprint 22 ticket"}]
+                    },
+                    {
+                        "id": "past:21",
+                        "title": "Acme Sprint 21",
+                        "note": "ended Wed 28 Oct · 1",
+                        "fold": true,
+                        "open": false,
+                        "rows": [{"key": "API-210", "title": "Older sprint 21 ticket"}]
+                    }
+                ]
+            },
+            {
+                "id": "done",
+                "title": "Done, no sprint",
+                "note": "1",
+                "fold": true,
+                "open": false,
+                "rows": [{"key": "API-200", "title": "Unsprinted done ticket"}]
+            }
+        ]
+    })
+    .to_string();
+    let tickets = Tickets::parse(&body).unwrap();
+    let (mut harness, _) =
+        tickets_window("older-sprints.json", vec![Ok(tickets.clone()), Ok(tickets)]);
+    let older_y = harness.get_by_label("Older sprints").rect().min.y;
+    let done_y = harness.get_by_label("Done, no sprint").rect().min.y;
+    assert!(older_y < done_y, "Older sprints sits above Done, no sprint");
+    assert!(harness.query_by_label("Acme Sprint 22").is_none());
+    assert!(harness.query_by_label("Acme Sprint 21").is_none());
+
+    harness.get_by_label("Older sprints").click();
+    harness.run_steps(3);
+    harness.get_by_label("Acme Sprint 22");
+    harness.get_by_label("Acme Sprint 21");
+    assert!(harness.query_by_label("Older sprint 22 ticket").is_none());
+
+    harness.get_by_label("Refresh My tickets").click();
+    harness.run_steps(4);
+    harness.get_by_label("Acme Sprint 22");
+}
+
+fn collect_shapes(shape: &egui::Shape, out: &mut GuideShapes) {
+    match shape {
+        egui::Shape::Vec(items) => {
+            for item in items {
+                collect_shapes(item, out);
+            }
+        }
+        egui::Shape::LineSegment { points, stroke } => {
+            out.lines.push((*points, stroke.color));
+        }
+        egui::Shape::Path(path) => {
+            if let egui::epaint::ColorMode::Solid(colour) = path.stroke.color {
+                out.paths.push((path.points.clone(), colour));
+            }
+        }
+        egui::Shape::Text(text) => {
+            out.texts.push((text.galley.text().to_owned(), text.pos));
+        }
+        _ => {}
+    }
+}
+
+#[test]
+fn tree_guides_follow_the_band_group_and_sub_line_rules() {
+    let body = serde_json::json!({
+        "login": true,
+        "kept": true,
+        "groups": [
+            {
+                "id": "active:24",
+                "title": "Acme Sprint 24",
+                "note": "2",
+                "fold": false,
+                "open": false,
+                "rows": []
+            },
+            {
+                "id": "status:24:pending",
+                "title": "Pending",
+                "note": "2",
+                "fold": true,
+                "open": true,
+                "rows": [
+                    {
+                        "key": "API-11",
+                        "title": "First group ticket",
+                        "status": "Pending",
+                        "tone": "todo",
+                        "quiet": {"status": true},
+                        "stage": {"state": "done", "word": "", "text": "6 PRs merged"}
+                    },
+                    {
+                        "key": "API-12",
+                        "title": "Last group ticket",
+                        "status": "Pending",
+                        "tone": "todo",
+                        "quiet": {"status": true}
+                    }
+                ]
+            },
+            {
+                "id": "started",
+                "title": "Started, outside this sprint",
+                "note": "1",
+                "fold": false,
+                "open": false,
+                "rows": [
+                    {
+                        "key": "API-10",
+                        "title": "Direct band ticket",
+                        "status": "Testing",
+                        "tone": "prog"
+                    }
+                ]
+            }
+        ]
+    })
+    .to_string();
+    let tickets = Tickets::parse(&body).unwrap();
+    let harness = levels_harness(tickets, &theme::SPRING_NIGHT);
+    let shapes = &harness.state().shapes;
+    let guide = theme::SPRING_NIGHT.guide;
+    let guide_lines: Vec<[egui::Pos2; 2]> = shapes
+        .lines
+        .iter()
+        .filter(|(_, c)| *c == guide)
+        .map(|(pts, _)| *pts)
+        .collect();
+    let guide_paths: Vec<&Vec<egui::Pos2>> = shapes
+        .paths
+        .iter()
+        .filter(|(_, c)| *c == guide)
+        .map(|(pts, _)| pts)
+        .collect();
+
+    let band_ticket = harness
+        .get_by_role_and_label(egui::Role::Button, "Direct band ticket")
+        .rect();
+    assert!(
+        !guide_lines
+            .iter()
+            .any(|pts| pts[0].y >= band_ticket.top() && pts[0].y <= band_ticket.bottom())
+            && !guide_paths.iter().any(|pts| pts
+                .iter()
+                .any(|p| p.y >= band_ticket.top() && p.y <= band_ticket.bottom())),
+        "a ticket directly under a band draws no guide"
+    );
+
+    let first_ticket = harness
+        .get_by_role_and_label(egui::Role::Button, "First group ticket")
+        .rect();
+    let last_ticket = harness
+        .get_by_role_and_label(egui::Role::Button, "Last group ticket")
+        .rect();
+    let cx1 = theme::PAD + theme::TREE_STEP + theme::CARET / 2.0;
+    let cx2 = theme::PAD + 2.0 * theme::TREE_STEP + theme::CARET / 2.0;
+    let first_cy = first_ticket.top() + theme::TICKET_ROW / 2.0;
+    let last_cy = last_ticket.top() + theme::TICKET_ROW / 2.0;
+    let sub_cy = first_ticket.top() + theme::TICKET_ROW + theme::SUB_ROW / 2.0;
+    let sub_end = theme::PAD + 3.0 * theme::TREE_STEP - (theme::TIGHT_GAP + theme::KIT_STROKE);
+
+    assert!(
+        guide_lines
+            .iter()
+            .any(|pts| (pts[0].x - cx1).abs() < 0.5 && (pts[0].y - first_cy).abs() < 0.5),
+        "first ticket in group has a tee guide"
+    );
+    assert!(
+        guide_paths.iter().any(|pts| {
+            pts.len() >= 8
+                && (pts[0].x - cx1).abs() < 0.5
+                && (pts.last().unwrap().y - last_cy).abs() < 0.5
+        }),
+        "last ticket in group has a round corner guide"
+    );
+    assert!(
+        guide_paths.iter().any(|pts| {
+            pts.len() >= 8
+                && (pts[0].x - cx2).abs() < 0.5
+                && (pts.last().unwrap().y - sub_cy).abs() < 0.5
+                && (pts.last().unwrap().x - sub_end).abs() < 0.5
+        }),
+        "sub-line has a round corner guide joining its ticket"
+    );
+}
+
+#[test]
+fn levels_hold_their_indents_and_heights() {
+    let tickets = mockup_levels_world(true);
+    let harness = levels_harness(tickets, &theme::SPRING_NIGHT);
+    assert_eq!(
+        harness.get_by_label("Questions 1").rect().height(),
+        theme::BAND_ROW
+    );
+    assert_eq!(
+        harness.get_by_label("Acme Sprint 24").rect().height(),
+        theme::BAND_ROW
+    );
+    assert_eq!(
+        harness.get_by_label("Acme Sprint 23").rect().height(),
+        theme::BAND_ROW
+    );
+    assert_eq!(
+        harness.get_by_label("Pending").rect().height(),
+        theme::GROUP_ROW
+    );
+    assert_eq!(
+        harness
+            .get_by_role_and_label(
+                egui::Role::Button,
+                "[BE] PLAT-016 | Wallet statements service"
+            )
+            .rect()
+            .height(),
+        theme::TICKET_ROW + theme::SUB_ROW
+    );
+    assert_eq!(
+        harness
+            .get_by_role_and_label(egui::Role::Button, "ACCT-036: Purge published export rows")
+            .rect()
+            .height(),
+        theme::TICKET_ROW
+    );
+    assert_eq!(
+        harness
+            .get_by_label("Should the nightly export retry before it reports a failure?")
+            .rect()
+            .height(),
+        theme::TICKET_ROW
+    );
+
+    let shapes = &harness.state().shapes;
+    let x_of = |prefix: &str| -> f32 {
+        shapes
+            .texts
+            .iter()
+            .find(|(text, _)| text.starts_with(prefix))
+            .unwrap_or_else(|| panic!("missing text {prefix:?}"))
+            .1
+            .x
+    };
+    let x1 = theme::PAD + theme::TREE_STEP;
+    let x2 = theme::PAD + 2.0 * theme::TREE_STEP;
+    let x3 = theme::PAD + 3.0 * theme::TREE_STEP;
+    assert!(
+        (x_of("Questions") - x1).abs() < 0.5,
+        "Questions aligns with band text"
+    );
+    assert!(
+        (x_of("Acme Sprint 24") - x1).abs() < 0.5,
+        "non-folding band text aligns with caret slot"
+    );
+    assert!(
+        (x_of("Acme Sprint 23") - x1).abs() < 0.5,
+        "folding band text aligns with caret slot"
+    );
+    assert!((x_of("Pending") - x2).abs() < 0.5, "group sits one step in");
+    assert!(
+        (x_of("API-104 ↗") - x2).abs() < 0.5,
+        "direct band ticket sits one step under band"
+    );
+    assert!(
+        (x_of("API-102 ↗") - x3).abs() < 0.5,
+        "group ticket sits one step under group"
+    );
+    assert!(
+        (x_of("6 PRs merged") - x3).abs() < 0.5,
+        "sub-line starts under ticket key"
+    );
+}
+
+#[test]
+fn picked_ticket_in_older_sprint_opens_both_folds() {
+    let body = serde_json::json!({
+        "login": true,
+        "kept": true,
+        "groups": [
+            {
+                "id": "older-sprints",
+                "title": "Older sprints",
+                "note": "1",
+                "fold": true,
+                "open": false,
+                "rows": [],
+                "sprints": [
+                    {
+                        "id": "past:15",
+                        "title": "Acme Sprint 15",
+                        "note": "ended Wed 5 Aug · 1",
+                        "fold": true,
+                        "open": false,
+                        "rows": [{"key": "API-150", "title": "Fix old export"}]
+                    }
+                ]
+            }
+        ]
+    })
+    .to_string();
+    let tickets = Tickets::parse(&body).unwrap();
+    let (mut harness, _) = tickets_window("picked-older.json", vec![Ok(tickets)]);
+    assert!(harness.query_by_label("Fix old export").is_none());
+
+    harness.state_mut().state.tickets.show_row("API-150".into());
+    harness.run_steps(4);
+    assert!(harness
+        .state()
+        .state
+        .folds
+        .open(&Folds::status("older-sprints"), false));
+    assert!(harness
+        .state()
+        .state
+        .folds
+        .open(&Folds::status("past:15"), false));
+    harness.get_by_role_and_label(egui::Role::Button, "Fix old export");
 }

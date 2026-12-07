@@ -65,7 +65,7 @@ pub enum Pressed {
 pub struct TicketCardView<'a> {
     pub row: &'a TicketRow,
     pub version: &'a str,
-    pub indent: bool,
+    pub depth: u8,
     pub actions: &'a [RowAction<'a>],
     pub pending: &'a Pending,
 }
@@ -79,15 +79,10 @@ impl TicketCardView<'_> {
         asks: &mut TicketAsks,
     ) -> Option<Pressed> {
         crate::profile_fn!();
-        let in_by = if self.indent {
-            theme::CARET
-        } else {
-            theme::NO_GAP
-        };
         let mut pressed = None;
         ui.add_space(theme::ROW_GAP);
         ui.horizontal_top(|ui| {
-            ui.add_space(theme::PAD + theme::CARET + in_by);
+            ui.add_space(theme::PAD + f32::from(self.depth + 1) * theme::TREE_STEP);
             ui.vertical(|ui| {
                 ui.set_max_width(ui.available_width() - theme::PAD);
                 ui.spacing_mut().item_spacing.y = theme::ROW_GAP;

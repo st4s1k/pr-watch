@@ -464,10 +464,16 @@ fn cut_parks_the_item_and_writes_the_topic() {
             "Proof: Valuable line",
             "Lost if deleted: the trial plan",
             &format!("Restore after a delete: {sha}."),
+            "Delete, Keep or Later",
+            "Parked",
             &format!("prw-dev run groom settle {id} delete"),
         ] {
             assert!(topic.contains(want), "{id}: missing {want} in:\n{topic}");
         }
+        assert!(
+            !topic.to_lowercase().contains("dev chat"),
+            "{id}: topic still names dev chat:\n{topic}"
+        );
     }
 }
 

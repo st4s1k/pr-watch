@@ -232,7 +232,7 @@ as a card's title line does; a folded lane draws none of its cards. The Tools la
   parks are files in `~/.pr-watch-dev/queue/parked/tools/` too ("Parked: <time> · <why>" last; `prw-dev run queuedir park`). The window reads Parked itself, typed, from
   the item files (`board-window/src/reader/parked.rs`, with `items.rs` for the file and its checks): a cut item says
   "cut: <why>", a wait adds " · waits: <a>; <b>", or " · can't check '<text>'" for one it does not know. A file that fails its checks
-  shows its reason in red where its row would be and counts in Status's Read row. The row
+  shows its reason in red where its row would be and counts in Status's Read row. A waiting groom cut row (parked for `Topic delete-<id>` with a `State: waiting` topic) shows three word buttons in place of Unpark: Delete (red; asks "Delete this cut?" with "Delete for good" and Cancel in the row), Keep and Later (blue; Later passes the topic's "Lost if deleted:" line). Each calls `groomcut::settle` in process off the drawing thread. Any other row
   under the pointer ends with [ Unpark ] when its text is kept (the
   maintainer, 2026-10-24: "un park on hover"); a click on its last columns puts it back: a tools item through
   `prw-dev run unpark tools <title>` (the file back in `~/.pr-watch-dev/queue/tools/`), the others through `prw-dev run unpark

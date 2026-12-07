@@ -14,7 +14,7 @@ use crate::read::{item_costs, item_history, lanes, usage, workers, Lane};
 use crate::reader::flight::InFlight;
 use crate::run::Then;
 use crate::sessionview::View;
-use crate::tables::{col, nothing, table, Cell, Col, Row, Table};
+use crate::tables::{col, nothing, table, Cell, Col, Row, RowCut, Table};
 use crate::testruns::TestRuns;
 use crate::theme::{Tone, RED};
 use crate::topicscard::TopicsCard;
@@ -247,6 +247,11 @@ impl Lanes {
                 more: [vec![x.why.clone()], Self::text_line(&x.md)].concat(),
                 md: x.md.clone(),
                 link: None,
+                cut: x.cut.as_ref().map(|c| RowCut {
+                    lane: l.key.to_string(),
+                    id: c.id.clone(),
+                    lost: c.lost.clone(),
+                }),
                 ..Row::default()
             })
             .collect();

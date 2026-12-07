@@ -1,14 +1,18 @@
 # ticket-settle
 
-A mod for ticket sessions. It hands a chat over and starts it fresh; the ticket goes on, only the chat is cleared.
-The steps are the "Settle" section of `prw-ticket-workflow` (no skill of its own). The mod gives:
+A mod for any session on this Mac, with a ticket or without one. It hands a chat over and starts it fresh; the work
+goes on, only the chat is cleared. The steps are the "Settle" section of `prw-ticket-workflow` (no skill of its own).
+The mod gives:
 
-- one tool, `mcp__ticket-settle__clear`, called after the session wrote a `## Hand-over <name>` section in the ticket's
-  WORK.md. At the end of that turn the chat clears; at the start after the clear one prompt (Resume and the key)
-  continues from the section. The flag lives in the mod's memory, no file.
-- the command `/settle`, which runs the team's `ticket-workflow` (else `prw-ticket-workflow`) on its Settle section.
-  It is added only in an interactive session whose folder has no `.claude/skills/settle`, so the pr-watch clone keeps
-  the dev chat's own `/settle`.
+- one tool, `mcp__ticket-settle__clear`, called after the hand-over is written. With a ticket it takes `key` and `name`:
+  the `## Hand-over <name>` section in the ticket's WORK.md. With no ticket it takes `file`: a hand-over file in the
+  session's own folder under `~/.claude/projects/`, never in the repo. A file outside it, or not there, is refused. At
+  the end of that turn the chat clears; at the start after the clear one prompt (it begins with Resume) continues from
+  the hand-over. The flag lives in the mod's memory.
+- the commands `/settle` and `/handover`, which run the team's `ticket-workflow` (else `prw-ticket-workflow`).
+  `/handover` saves the state, clears and resumes. `/settle` with no ticket first marks the work done and saves its
+  lessons to memory. Each is added only in an interactive session whose folder has no project skill of that name, so
+  the pr-watch clone keeps the dev chat's own two.
 
 It is separate from the dev chat's /settle on purpose (DECISIONS.md, 2026-11-08): no shared code, file or flag.
 It adds nothing in a session PR Watch started (`PR_WATCH_BACKGROUND` set) nor in `claude -p`.

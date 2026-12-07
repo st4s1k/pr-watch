@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### /settle and /handover in any session on this Mac
+
+- **Added** With the `ticket-settle` mod, `/settle` and `/handover` save the state, clear the chat and resume.
+  This works with a ticket or without one. With no ticket, the state goes in a file under `~/.claude/projects/`.
+
 ### The ids and plain values move to their own crate, `prw-types`
 
 - **Changed** Nothing changes for you, only the code's layout. The ids, the clock, `StateDir`, `Settings` and

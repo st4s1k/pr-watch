@@ -32,3 +32,6 @@ A tmux run with two sessions showed that the session name, the message socket an
 after a clear. A message sent to the old address still arrives.
 Why: ticket sessions run long, and every reply rereads the whole chat. The dev chat's clear lives in `dev/` and does
 not load where ticket sessions run (`dev/topics/ticket-settle.md`).
+Then (2026-12-07). `/handover` stands beside `/settle`, and each name is checked on its own. A session with no ticket
+writes a hand-over file in its own project folder under `~/.claude/projects/`, and the tool takes `file`. The rule
+holds: nothing is shared with `dev/skills/settle`, `dev/skills/handover`, `dev/settle-mod` or `prw-dev settle`.

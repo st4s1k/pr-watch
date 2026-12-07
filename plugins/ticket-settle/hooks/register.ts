@@ -1,17 +1,23 @@
 // A ticket session clears itself (the maintainer, 2026-11-08: "settle for ticket-workflow is a separate thing, don't
-// keep all eggs in one basket"): shares no code, file or flag with the dev chat's /settle. The ticket-settle skill calls
-// the tool `clear` once the hand-over is in WORK.md. The flag is this module's memory, nothing on disk. At the turn's
-// end the chat clears; at the start after the clear, one prompt resumes the ticket. A session PR Watch started
+// keep all eggs in one basket"): shares no code, file or flag with the dev chat's /settle. The Settle section calls
+// the tool `clear` once the hand-over is in WORK.md, or in a file of its own for a session with no ticket. The flag is
+// this module's memory, nothing on disk. At the turn's end the chat clears; at the start after the clear, one prompt
+// resumes the work. A session PR Watch started
 // (PR_WATCH_BACKGROUND set) gets no tool: its end hook would read the clear as an end (dev/topics/ticket-settle.md).
 import type { EngineInterface, On } from 'claude-code'
-import { CLEAR_TOOL, parse, resumeText, settleArgs, settleSkill, type Handover } from './resume.ts'
+import { CLEAR_TOOL, handoverArgs, parse, resumeText, settleArgs, settleSkill, type Handover } from './resume.ts'
 
 const WAIT_MS = 500        // /clear is refused inside the hook itself; a moment later it runs
 const STALE_MS = 15000     // a clear that did not happen must not make a later clear of the user's resume
+const COMMANDS = {
+  settle: 'Mark the work done, save its lessons, clear this chat and resume',
+  handover: 'Save this chat\'s state, clear it and resume; the work goes on',
+}
 
 export function register(on: On) {
   let off = true                          // not interactive, or PR Watch's: the tool does nothing
-  let ours = false                        // this mod registered /settle; a project's own /settle is left alone
+  const ours = new Set<string>()          // the commands this mod registered; a project's own skill keeps its name
+  let projectDir: string | null = null    // the session's folder under ~/.claude/projects/
   let armed: Handover | null = null       // the tool was called; the turn's end takes it
   let waiting: Handover | null = null     // the clear ran; the start after it takes it
 
@@ -24,7 +30,9 @@ export function register(on: On) {
         off = true
         $.ui.log('ticket-settle: the clear tool was not added: ' + (err instanceof Error ? err.message : String(err)))
       }
-      if (!off && !(await hasProjectSettle($, e.cwd))) ours = await addCommand($)
+      for (const [name, description] of off ? [] : Object.entries(COMMANDS)) {
+        if (!(await hasProjectSkill($, e.cwd, name)) && (await addCommand($, name, description))) ours.add(name)
+      }
     }
     return next(e)
   })
@@ -33,15 +41,24 @@ export function register(on: On) {
     if (off) return { result: 'Clearing is not available in this session. Keep working here.' }
     const h = parse(e)
     if (typeof h === 'string') return { result: h }
+    if ('file' in h && !(await isUnderProjects($, h.file))) {
+      return { result: 'The hand-over file must exist under ~/.claude/projects/.' }
+    }
     armed = h
-    return { result: 'Clear armed for ' + h.key + '. End this turn now with the one line the skill gives; the chat clears after it.' }
+    return { result: 'Clear armed for ' + ('file' in h ? h.file : h.key) + '. End this turn now with the one line the skill gives; the chat clears after it.' }
   })
 
-  // /settle costs no model turn of its own: the skill it runs does the work. It starts from a timer, because $.command.run
-  // is refused inside this hook itself.
+  // Neither command costs a model turn of its own: the skill it runs does the work. It starts from a timer, because
+  // $.command.run is refused inside this hook itself.
   on('command.run', { command: 'settle' }, async ($, e, next) => {
-    if (off || !ours) return next(e)
-    $.clock.after(1, () => runSettle($))
+    if (off || !ours.has('settle')) return next(e)
+    $.clock.after(1, () => runWorkflow($, settleArgs))
+    return {}
+  })
+
+  on('command.run', { command: 'handover' }, async ($, e, next) => {
+    if (off || !ours.has('handover')) return next(e)
+    $.clock.after(1, () => runWorkflow($, handoverArgs(projectDir)))
     return {}
   })
 
@@ -62,6 +79,7 @@ export function register(on: On) {
   })
 
   on('classic.SessionStart', ($, e, next) => {
+    projectDir = e.transcript_path?.slice(0, e.transcript_path.lastIndexOf('/')) || null
     if (!off && waiting && e.source === 'clear') {
       const h = waiting
       waiting = null
@@ -77,30 +95,42 @@ export function register(on: On) {
   })
 }
 
-// A project skill named settle (the dev chat's, in the pr-watch clone) keeps the name: no command of ours there
-async function hasProjectSettle($: EngineInterface, cwd: string): Promise<boolean> {
+// A project skill of the same name (the dev chat's, in the pr-watch clone) keeps it: no command of ours there
+async function hasProjectSkill($: EngineInterface, cwd: string, name: string): Promise<boolean> {
   const root = await $.session.root().catch(() => cwd)
-  for (const dir of new Set([cwd, root])) if (await $.fs.exists(dir + '/.claude/skills/settle')) return true
+  for (const dir of new Set([cwd, root])) if (await $.fs.exists(dir + '/.claude/skills/' + name)) return true
   return false
 }
 
-async function addCommand($: EngineInterface): Promise<boolean> {
+async function addCommand($: EngineInterface, name: string, description: string): Promise<boolean> {
   try {
-    await $.command.register({ name: 'settle', description: 'Hand this chat over and start fresh; the ticket goes on' })
+    await $.command.register({ name, description })
     return true
   } catch (err) {
-    $.ui.log('ticket-settle: /settle was not added: ' + (err instanceof Error ? err.message : String(err)))
+    $.ui.log(`ticket-settle: /${name} was not added: ` + (err instanceof Error ? err.message : String(err)))
+    return false
+  }
+}
+
+async function isUnderProjects($: EngineInterface, file: string): Promise<boolean> {
+  const home = (await $.env.get('HOME')) || ''
+  const landing = async (path: string) => (await $.fs.stat(path, { resolve: true })).realPath
+  try {
+    const root = await landing(home + '/.claude/projects')
+    const real = await landing(file)
+    return Boolean(root && real?.startsWith(root + '/'))
+  } catch {
     return false
   }
 }
 
 // The team's ticket-workflow when this Mac has one (its Settle section can change PR Watch's), else PR Watch's
-async function runSettle($: EngineInterface) {
+async function runWorkflow($: EngineInterface, args: string) {
   const home = (await $.env.get('HOME')) || ''
   const team = await $.fs.exists(home + '/.claude/skills/ticket-workflow/SKILL.md')
   try {
-    await $.command.run({ command: settleSkill(team), args: settleArgs })
+    await $.command.run({ command: settleSkill(team), args })
   } catch (err) {
-    $.ui.log('ticket-settle: /settle did not run: ' + (err instanceof Error ? err.message : String(err)))
+    $.ui.log('ticket-settle: the workflow did not run: ' + (err instanceof Error ? err.message : String(err)))
   }
 }

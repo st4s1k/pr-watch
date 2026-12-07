@@ -448,7 +448,10 @@ mod saved_lanes {
         let all = facts(&l, &json!({"usage": {"week_unit": 10.0}}));
         assert_eq!(all[1].0, "≈ 0.1\u{a0}%");
         let words: Vec<&str> = all.iter().map(|f| f.1.as_str()).collect();
-        assert_eq!(words, ["waiting", "Claude week", "done", "parked", "later"]);
+        assert_eq!(
+            words,
+            ["waiting", "Claude week", "done", "parked", "held", "later"]
+        );
     }
 
     #[test]
@@ -505,7 +508,7 @@ mod saved_lanes {
                 .into_iter()
                 .map(|f| f.1)
                 .collect();
-            assert_eq!(words, ["waiting", "done", "parked", "later"]);
+            assert_eq!(words, ["waiting", "done", "parked", "held", "later"]);
         }
         assert_eq!(week_sum(&[]), "≈ 0\u{a0}%");
         assert_eq!(week_sum(&[(Some(0.5), false)]), "under 0.1\u{a0}%");
@@ -622,6 +625,92 @@ mod drawn_tag {
                 pos2(520.0, tag.max.y + 120.0),
             )),
         );
+    }
+
+    #[test]
+    fn an_urgent_item_in_flight_draws_the_urgent_chip_after_its_state_chip() {
+        use prw_dev::reader::flight::Flight;
+        use prw_dev::reader::items::Priority;
+        use prw_dev::reader::shipping::StageState;
+        use prw_dev::reader::stages::{Stage, StageName};
+
+        let make = |priority: Option<Priority>| {
+            let mut r = saved();
+            common::runner(&mut r, "bugs", |x| {
+                (x.running, x.state, x.building, x.paused, x.bugs_wait) =
+                    (true, State::Building, None, None, 0);
+            });
+            common::flight(&mut r, "bugs", |f| {
+                *f = match priority {
+                    Some(p) => InFlight::Item(Box::new(Flight {
+                        item: "Fix".into(),
+                        commit: String::new(),
+                        pushed: None,
+                        size: None,
+                        kind: None,
+                        units: None,
+                        usual: None,
+                        stages: vec![Stage::new(
+                            StageName::Build,
+                            StageState::Running,
+                            "–",
+                            "",
+                            "",
+                            1.0,
+                        )],
+                        since: "01:41".into(),
+                        by: None,
+                        release_eta: String::new(),
+                        check_logs: vec![],
+                        parts: None,
+                        step: None,
+                        priority: p,
+                        earlier: String::new(),
+                    })),
+                    None => InFlight::Nothing,
+                };
+            });
+            drawn_from(Board::new(r), WIDE)
+        };
+
+        let h = make(Some(Priority::Urgent));
+        let frame = common::card(&h, "BUGS").frame;
+        let top = frame.min.y;
+        let head_texts: Vec<_> = common::texts_and_dots(&h)
+            .0
+            .into_iter()
+            .filter(|t| t.rect.center().y >= top && t.rect.center().y <= top + 26.0)
+            .collect();
+        let state = head_texts
+            .iter()
+            .find(|t| t.words == "Building · since 01:41")
+            .expect("state chip");
+        let urgent = head_texts
+            .iter()
+            .find(|t| t.words == "Urgent")
+            .expect("Urgent chip on BUGS title line");
+        assert!(
+            urgent.rect.left() > state.rect.right(),
+            "Urgent chip sits right of the state chip"
+        );
+        assert_eq!(urgent.colour, prw_dev::theme::RED);
+
+        for other in [Some(Priority::High), Some(Priority::Medium), None] {
+            let h = make(other);
+            let frame = common::card(&h, "BUGS").frame;
+            let top = frame.min.y;
+            let head_texts: Vec<_> = common::texts_and_dots(&h)
+                .0
+                .into_iter()
+                .filter(|t| t.rect.center().y >= top && t.rect.center().y <= top + 26.0)
+                .collect();
+            for label in ["Urgent", "High", "Medium", "Low"] {
+                assert!(
+                    head_texts.iter().all(|t| t.words != label),
+                    "no {label} chip on title line for {other:?}"
+                );
+            }
+        }
     }
 }
 

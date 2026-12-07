@@ -773,7 +773,7 @@ fn a_zero_count_and_its_word_draw_in_the_dim_grey() {
         r["later"][key] = json!({"rows": []});
     }
     let h = board(r, 2200.0);
-    for word in ["parked", "later"] {
+    for word in ["parked", "held", "later"] {
         let found = words(&h, word);
         assert!(!found.is_empty(), "a lane head says {word}");
         assert!(

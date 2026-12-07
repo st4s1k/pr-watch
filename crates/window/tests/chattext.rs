@@ -341,13 +341,22 @@ fn bubble_harness(
     text: &str,
     palette: &'static Palette,
 ) -> Harness<'static, Option<MessageGo>> {
+    sized_bubble_harness(who, text, palette, 520.0)
+}
+
+fn sized_bubble_harness(
+    who: &str,
+    text: &str,
+    palette: &'static Palette,
+    width: f32,
+) -> Harness<'static, Option<MessageGo>> {
     let body = json!({"messages": [
         {"n": 1, "at": "2026-11-23T14:31:00Z", "who": who, "kind": "say", "text": text}
     ]});
     let thread = Thread::parse(&body).expect("a valid thread");
     let message: Message = thread.messages.into_iter().next().unwrap();
     let mut harness = Harness::builder()
-        .with_size(egui::vec2(520.0, 260.0))
+        .with_size(egui::vec2(width, 260.0))
         .with_context_setup(move |ctx| {
             Window::setup(ctx);
             theme::install(ctx, palette);
@@ -599,4 +608,71 @@ fn bare_addresses_keys_and_repo_numbers_become_links() {
     links.blocks(&mut blocks);
     assert_eq!(blocks[0], Block::Code(vec!["API-6085".into()]));
     assert!(matches!(&blocks[1], Block::Bullets(items) if items[0][0].link.is_some()));
+}
+
+fn painted(shape: &egui::Shape, found: &mut Vec<std::sync::Arc<egui::Galley>>) {
+    match shape {
+        egui::Shape::Text(text) => found.push(text.galley.clone()),
+        egui::Shape::Vec(shapes) => shapes.iter().for_each(|one| painted(one, found)),
+        _ => {}
+    }
+}
+
+fn broken_words(harness: &Harness<'static, Option<MessageGo>>) -> Vec<String> {
+    let mut galleys = Vec::new();
+    for clipped in &harness.output().shapes {
+        painted(&clipped.shape, &mut galleys);
+    }
+    galleys
+        .iter()
+        .filter(|galley| {
+            galley.rows.windows(2).any(|pair| {
+                let end = pair[0].row.glyphs.last();
+                let start = pair[1].row.glyphs.first();
+                !pair[0].ends_with_newline
+                    && end.is_some_and(|glyph| !glyph.chr.is_whitespace())
+                    && start.is_some_and(|glyph| !glyph.chr.is_whitespace())
+            })
+        })
+        .map(|galley| galley.text().to_string())
+        .collect()
+}
+
+#[test]
+fn a_five_column_table_uses_the_bubbles_width_and_breaks_no_word() {
+    let prose = "The acme service keeps each order and its notes for the shop team. ".repeat(3);
+    let table = "| Service or job | Architecture | Latency budget | Owner today | Next step |\n\
+        |---|---|---|---|---|\n\
+        | the `OrderSweeper` job | one `worker` per shop | 20 to 100 ms | Lena and the team | split the `queue` first |";
+    let harness = sized_bubble_harness(
+        "session",
+        &format!("{prose}\n\n{table}"),
+        &SPRING_NIGHT,
+        900.0,
+    );
+    assert_eq!(broken_words(&harness), Vec::<String>::new());
+    let text = harness
+        .query_all_by_label_contains("The acme service")
+        .next()
+        .expect("the prose")
+        .rect();
+    let last = harness.get_by_label("split the queue first").rect();
+    assert!(
+        last.right() > text.left() + text.width() * 0.85,
+        "the table spreads over the text's width: {last:?} in {text:?}"
+    );
+}
+
+#[test]
+fn a_small_table_draws_and_a_narrow_bubble_keeps_words_whole() {
+    let one = sized_bubble_harness("session", "| Shop |\n|---|\n| Acme |", &SPRING_NIGHT, 520.0);
+    one.get_by_label("Acme");
+    let narrow = sized_bubble_harness(
+        "session",
+        "| Shop | Owner | State | Notes |\n|---|---|---|---|\n\
+         | Acmeinternational | Lena | reconciliation | `OrderSweeper` waits |",
+        &SPRING_NIGHT,
+        180.0,
+    );
+    assert_eq!(broken_words(&narrow), Vec::<String>::new());
 }

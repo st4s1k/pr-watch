@@ -1458,7 +1458,9 @@ impl App {
 
     fn reviews_watched(&self, ctx: &Context) -> bool {
         !self.presence.is_hidden()
-            && ctx.input(|i| i.viewport().visible()) != Some(false)
+            && ctx.input(|i| {
+                i.viewport().visible() != Some(false) && i.viewport().focused != Some(false)
+            })
             && self.on_screen(Pane::Reviews)
     }
 

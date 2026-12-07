@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Draw lag ignores an unfocused window
+
+- **Changed** Fewer false draw lag warnings in the log. An unfocused window no longer counts as watching, even when macOS still draws it within 12 s.
+- **Fixed** A background or covered window could still draw 11 s apart, under `AWAY_AFTER`, and log `auth#329 ended 11 s late`. `reviews_watched` now requires the window to be focused.
+
 ### Refused `prw read job` and `prw read save` name the scratchpad and log as info
 
 - **Fixed** A refused `prw read job` or `prw read save` now logs as info instead of a warning.

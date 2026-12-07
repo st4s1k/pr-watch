@@ -171,12 +171,14 @@ prw writing check <file>...     # one or more files
 
 It prints each sentence over 25 words with its line. It prints each AI tell a program can find with its line and the
 unslop id. Those are long dashes, colons in the middle of a sentence, arrows, the word lists, filler, chatbot
-phrases, title case headings, emojis and curly quotes. Last it prints the text's reading grade (Flesch-Kincaid, the school
-years a reader needs). Aim for grade 8 or under. The grade is a guide, because plain words matter more than the
-number. A sentence ends at a full stop, a question mark or an exclamation mark. It also ends at a blank line, a
-heading, a list item or a table cell. A colon or a semicolon does not end it. Front matter, HTML comments, code blocks, block
-quotes and URLs are skipped, and a name in backticks or a quote counts as one word. It skips what is quoted, so a rule's own examples pass. It exits 1 while a sentence is
-over 25 words or a tell is left, and 2 when a file cannot be read. The formula and the grade we aim for are in
+phrases, title case headings, emojis and curly quotes. It also flags gendered pronouns (`he`, `she`, `him`, `his`,
+`her`, `hers`, `himself`, `herself`) in prose ("name the person or use they"). Last it prints the text's reading grade
+(Flesch-Kincaid, the school years a reader needs). Aim for grade 8 or under. The grade is a guide, because plain words
+matter more than the number. A sentence ends at a full stop, a question mark or an exclamation mark. It also ends at a
+blank line, a heading, a list item or a table cell. A colon or a semicolon does not end it. Front matter, HTML comments,
+code blocks, block quotes and URLs are skipped, and a name in backticks or a quote counts as one word. It skips what is
+quoted, so a rule's own examples pass. It exits 1 while a sentence is over 25 words, a pronoun or a tell is left. It
+exits 2 when a file cannot be read. The formula and the grade we aim for are in
 references/reading-grade/SOURCE.md.
 
 ## Sources

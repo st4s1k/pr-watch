@@ -4,7 +4,7 @@ Which assistant runs PR Watch's sessions, which one each kind of work goes to, a
 instructions for PR Watch's sessions on your tickets. PR Watch's own sessions need only Review skills. Back to
 [Configuration](../README.md) or the [README](../../../README.md).
 
-Open it with ⚙, or the link `#settings/ai-provider`.
+Open Settings from the top bar gear button and pick **AI provider**.
 
 The top of the section shows **Claude Code** and, when `agy` is installed, **Antigravity**. When signed in, Claude
 Code shows your account email and plan, and Antigravity shows **Signed in**. When signed out, a row shows the
@@ -97,14 +97,14 @@ your rules file is gone: ~/Notes/coding-rules.md"*, with **Start** to try again.
 Only PR Watch's limits stand above them. Whatever they say, a guard refuses a merge, a push to main or to another
 branch, a write in your own checkout and a write to Jira; a step it refuses is left out.
 
-On the phone the list only shows: change it on the Mac itself. Kept in `<state folder>/instructions/list.json`.
-Each change is a line in `settings.log`, shown in Activity.
+Kept in `<state folder>/instructions/list.json`.
+Each change is a line in `logs/settings.log`, shown in Activity.
 
 ### Permission rules
 
 In the **Advanced** fold. Only for Claude in auto mode (it acts without asking you). The rule names PR Watch's `prw`
 by its full path. A command that starts with that path runs without a question, so Claude can install PR Watch or
-change its switches for you. The dashboard and the reviews do not need it.
+change its switches for you. The PR Watch window and the reviews do not need it.
 **Add them for me** puts the rule in `permissions.allow` in `~/.claude/settings.json`, after a backup of the file in
 PR Watch's state folder. The rule's line is shown, so you can select and copy it. A second press adds nothing.
 

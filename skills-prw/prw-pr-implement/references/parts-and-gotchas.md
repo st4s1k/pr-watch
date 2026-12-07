@@ -5,7 +5,7 @@ Nothing else is written anywhere.
 | Part | You read | You write | How |
 |---|---|---|---|
 | The ticket, its story and the story's subtasks | their text, links, comments, attachments' names | only a comment or a move your user's answer asks for (rule 6), your status comment; PR Watch makes every move | the jira-ticket skill |
-| A comment or a move your user's answer asks for | their answer | that, nothing more, a Jira comment on the story, for a subtask; then `## Posted` in `plan.md` | `gh pr comment`, or `prw jira comment` and `prw jira transition` (rule 6) |
+| A comment or a move your user's answer asks for | their answer | that, nothing more, a Jira comment on the story, for a subtask; then `## Posted` in `plan.md` | `prw jira comment` and `prw jira transition` (rule 6; the guard refuses `gh pr comment`) |
 | Reference docs | Settings › Repos & rules › Reference repos | nothing there | `prw read refs` |
 | The library version pinned | its files in a package cache (Maven, Gradle, NuGet `~/.nuget/packages`, npm, Python, Go, Cargo) | — | `prw libfile <path> [<entry>]`; to find it: `libfile <cache> --find <name>` (jar entries too) or `libfile <cache> --grep <text>`; a raw `find` or `grep` there is refused |
 | Where you are | — | the step you start | `prw step $KEY read\|plan\|planned\|build\|test\|pr\|done` |
@@ -21,9 +21,9 @@ Nothing else is written anywhere.
 | The plan | — | `$WORK/plan.md`, and notes in `$WORK/notes.md` | the Write and Edit tools |
 | The branch | origin/main, or an open PR's branch your change needs | nothing: PR Watch makes the one branch, named after the key | `Base:` line of `plan.md` |
 | The PR | — | its title, description and base | `prw pr-staged $KEY --title … --message-file … --body-file …` opens it; then `prw pr-edit <repo#number> --body-file <file>`, `prw pr-edit <repo#number> --base <branch>` for a base the plan got wrong, never after the PR below merged |
-| Findings, comments, failing checks on the PR | PR Watch's messages, with Build by itself off | by the prw-pr-fix skill | the prw-pr-fix skill's commands |
+| Findings, comments, failing checks on the PR | handled by the PR's fix session when per-PR Auto-fix is on (defaulted on by Fully automatic); BUILD has no prw-pr-fix commands | hand a change to the fix session | `prw change <repo> <PR> "<what>"` |
 | A change a PR of yours needs, for its fix session | — | handed to it, on its card until done | `prw change <repo> <PR> "<what>" [--why <link>] [--finding <id>]` |
-| A PR Watch problem you hit | — | one warning in the Errors panel | `prw report "<what>"` |
+| A PR Watch problem you hit | — | one error in the PR Watch window Errors tab | `prw report "<what>"` |
 | Config | `reference_repos`, `jira_site` | — | `prw config <key>` |
 
 ## Gotchas

@@ -29,17 +29,18 @@ Key `tickets.auto_build`, default `false`.
 
 ### Fully automatic
 
-The PRs of the tickets PR Watch starts get **Auto-fix** and **Auto-push** from their first push, and a fix session each. Off: they wait for you in My PRs. A ticket's own **Flow** switch, or the pick you made in Start's dialog, wins over this one. The same switch as **Fully automatic** in the flow on My tickets.
+The PRs of the tickets PR Watch starts get **Auto-fix** and **Auto-push** from their first push, and a fix session each. Every Jira move is also made without asking. Off: they wait for you in My PRs. A ticket's own **Flow** switch, or the pick you made in Start's dialog, wins over this one. The same switch as **Fully automatic** in the flow on My tickets.
 
 Key `tickets.auto_full`, default `false`.
 
 ### Ask for reviewers
 
 At the check after PR Watch's session opens its PR, GitHub has asked its code owners. When it asked nobody and
-nobody reviewed the PR yet, PR Watch asks one person who reviewed the repo's PRs merged in the last 30 days. They take
-turns by login, so the next PR asks the next one. Never a bot, never you. One line in Activity says whom it asked. When
-GitHub refuses, the Errors panel says so and the next check asks again. When the repo has a reviewer group, or a
-default group is set, PR Watch asks every member of it instead. Off: nobody is asked.
+nobody reviewed the PR yet, PR Watch asks reviewers. When the repo has a reviewer group (`reviewer_group`) or a default
+group (`default_reviewer_group`) is set, PR Watch asks the whole group at once. With no group set, it asks one person
+who reviewed the repo's PRs merged in the last 30 days, taking turns by login. Never a bot, never you. One line in
+Activity says whom it asked. When GitHub refuses, the Errors panel says so and the next check asks again. Off: nobody
+is asked.
 
 Key `tickets.ask_reviewers`, default `true`.
 

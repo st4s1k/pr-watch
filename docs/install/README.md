@@ -161,8 +161,8 @@ release yet is never installed.
 
 1. You get **one** notification, and a green **Update** button appears in the dashboard (its tooltip names the
    release).
-2. Click it to read what changed: the section of every release after yours, from [CHANGELOG.md](../../CHANGELOG.md), so
-   two releases behind shows both. Then **Update now** (or **Cancel**).
+2. Click it to read what changed: each release's notes from `changelog/vX.Y.Z.md` ([CHANGELOG.md](../../CHANGELOG.md)
+   lists the releases), so two releases behind shows both. Then **Update now** (or **Cancel**).
 3. A checkout fast-forwards to that release, then merges the skills only (`prw update skills`, merged with your edits); there is no background job or app
    step. The page reloads on its own.
 4. The app instead takes the release's `.zip` and `.zip.sha256`, checks the SHA-256, swaps itself in Applications and

@@ -26,5 +26,5 @@ Nothing else is written anywhere.
 | A question for someone else | the answer from your user's chat, as PR Watch's message, its link if any | one question in parts; then what you read of the answer | `prw question <KEY> --for "<who>" --blocks "<what>\|none" --file <json> --pr $REPO#$PR`, `prw decided <KEY> <id> "<what you read>"` |
 | A ticket the work needs | — | one ask for it, then you go on | `prw ticket-needed <KEY> --what "<line>" --why "<line>"` |
 | An ask for a ticket whose work went into a PR of your ticket | — | the ask leaves My tickets | `prw ticket-needed-done <KEY> <id> --why "<line>"` |
-| A PR Watch problem you hit | — | one warning in the Errors panel | `prw report "<what>" --pr $REPO $PR` |
+| A PR Watch problem you hit | — | one error in the PR Watch window Errors tab | `prw report "<what>" --pr $REPO $PR` |
 | Config | `tickets_dir`, `reference_repos`, `jira_site` | — | `prw config <key>` |

@@ -28,8 +28,7 @@ counts as its busy worker, and the queued row says which session it waits for.
   waits for **Resume**, or for the next review of its queue to end. **Resume** puts it first and starts it now with a
   free worker; a PR you send to the front after the pause goes before it. Paused time does not count toward its
   time limit. On someone else's PR its "reviewing" lock stays on
-  GitHub, saying "paused: another review went first" (paused by the question below) or "paused: its worker was freed
-  by hand" (Pause on its row), so nothing merges half-reviewed. Only a press pauses; an event never does.
+  GitHub, so nothing merges half-reviewed. Only a press pauses; an event never does.
 - **When every worker is busy** and you send a PR to the front (**Go first**, **Review now**, a drag to the top,
   **Resume**), the page asks: *"All 2 PR-review workers are busy. Start web #78 now?"*, with **Pause** *the review
   that started by itself last* **and start it** (when you asked for every one that runs: the one you asked for

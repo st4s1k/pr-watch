@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Docs match the app again
+
+- **Fixed** Updated the docs, README and shipped skills to match the native PR Watch window, current settings, session
+  states and allowed commands.
+
 ### Refused schedule calls in Antigravity sessions log as info
 
 - **Fixed** A refused `schedule` tool call in an Antigravity session now logs as info instead of a warning in Errors. The guard treats `schedule` as kept off on purpose, like helper tools.

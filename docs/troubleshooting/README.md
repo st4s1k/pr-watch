@@ -9,12 +9,6 @@ right below it if you prefer a shell.
 **"gh is logged in as X, not Y".**
 A repo in `config.json` sets `me` to another login. Update that repo's `me` or sign in to `gh` as that user.
 
-**macOS asks "tmux would like to access data from other apps".**
-Docker Desktop's login helper caused it. PR Watch's sessions now use their own Docker settings, a copy of yours in
-`<state_dir>/docker` without that helper, so a session that runs Docker asks nothing. Logins you saved are read from the
-macOS keychain. Your `~/.docker` is not changed. The prompt on a session started by an older version stops after the
-next update.
-
 **The chip says "Off".**
 It says so after **Shut down**. Press **Power on**: it restarts. There is no launchd job.
 
@@ -23,10 +17,10 @@ A review session stopped without taking its lock off, so the PR cannot merge. Cl
 GitHub and dismiss it, or restart the review.
 
 **I edited config.json by hand and nothing changed.**
-`prw` rereads it at every use, `check_interval` too. A new `label`, or Manual (`0`) switched on
-or off, needs **Save** in Settings, or `prw install`.
+`prw` rereads it at every use, `check_interval` too. Settings in the window saves each field at once, with no Save
+button.
 
-**The banner says "Can't reach <host> from this Mac" or "GitHub error in <repo>", or a tab shows a red "!".**
+**The banner says "Can't reach <host> from this Mac" or "GitHub error in <repo>", or a repo shows a red dot in the sidebar.**
 `gh` cannot read that repo: check the name, your access, and `gh auth status --hostname <host>`. The cards stay,
 greyed, "as of" the last good check.
 
@@ -44,6 +38,3 @@ Check the bell in the header (a slash: notifications are off), and allow notific
 **The update was refused.**
 The dialog says why: local changes (`git status`) or local commits the new release does not have. Fix that, then
 **Update now** again.
-
-**The app's dashboard does not start.**
-The app shows its error and **Open the Log**. Its log is in `~/Library/Logs/PR Watch`.

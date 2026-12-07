@@ -91,6 +91,26 @@ impl Seen {
     }
 }
 
+enum PreLock {
+    None,
+    Blocked,
+    Locked {
+        repo: Repo,
+        session_id: String,
+        info: String,
+    },
+}
+
+struct InputWords<'a> {
+    pr_key: &'a PrKey,
+    picture: &'a Picture,
+    gh_repo: &'a str,
+    short: Option<&'a crate::short::Kind>,
+    resuming: bool,
+    by_hand: bool,
+    pass_info: Option<&'a str>,
+}
+
 impl<'a> Start<'a> {
     pub fn of(
         state_dir: &'a StateDir,
@@ -347,116 +367,47 @@ impl<'a> Start<'a> {
     fn begin_as(&self, ctx: &mut Ctx, key: &str, resuming: bool) -> Result<Option<String>, Error> {
         let state_dir = self.state_dir;
         let pr_key = key.parse::<PrKey>()?;
-        let (repo, number) = (pr_key.repo(), pr_key.number());
+        let repo = pr_key.repo();
+        let number = pr_key.number().to_string();
         let picture = ctx.picture(key)?;
-        let number = number.to_string();
         let by_hand =
             resuming || Entry::get(ctx.conn, key)?.is_some_and(|entry| entry.asked.is_some());
-        let short = crate::short::Kind::of(ctx.conn, key);
+        let short = crate::short::Kind::of(ctx.conn, key).map(|(kind, _)| kind);
         if !by_hand
             && short.is_none()
             && !Act::by_itself(ctx, state_dir, &Rules::read(state_dir), key)
         {
-            let dropped = ReviewPass::of(key)
-                .advance(ctx, PassEvent::Drop, Who::App)
-                .and_then(|_| Entry::del(ctx.conn, key))
-                .and_then(|()| Hold::clear(ctx.conn, key));
-            dropped?;
-            prw_core::log::action(&format!(
-                "{key} is not reviewed by itself: its pass is dropped"
-            ));
+            Self::drop_pass(ctx, key)?;
             return Ok(None);
         }
         let gh_repo = crate::checkspass::ChecksPass::gh_repo(state_dir, repo);
         let pass = Self::seen(ctx, key, &picture, by_hand, short.is_some())?.pass();
-        let mut pre_locked: Option<(Repo, String)> = None;
-        let mut pass_info: Option<String> = None;
-        if !picture.mine && short.is_none() {
-            if let Some(github) = self.github {
-                if let Some(repo_cfg) = Settings::of(state_dir).repo_with_login(repo, self.account)
-                {
-                    prw_sessions::end::End::of(state_dir, self.sessions, self.programs, None)
-                        .reap(ctx.conn)
-                        .map_err(refused)?;
-                    for older in Record::holding(
-                        ctx.conn,
-                        key,
-                        &prw_sessions::SessionKey::Empty,
-                        Kind::Review,
-                    )
-                    .map_err(refused)?
-                    {
-                        if !self.close().replace(ctx, key, &older.id)? {
-                            prw_core::log::action(&format!(
-                                "{key}: the review did not start: {} holds {key}",
-                                older.id
-                            ));
-                            return Ok(None);
-                        }
-                    }
-                    let base_id = Job {
-                        kind: Kind::Review,
-                        repo,
-                        pr: &number,
-                        ticket: "",
-                        folder: None,
-                        input: "",
-                        short: false,
-                        pass,
-                    }
-                    .name();
-                    let session_id =
-                        Record::next_id(ctx.conn, &base_id, key, Kind::Review, resuming)
-                            .map_err(refused)?;
-                    let close = self.close();
-                    let words = SessionWords::new(
-                        state_dir,
-                        github.reads,
-                        github.writes,
-                        github.branches,
-                        github.git,
-                        self.programs,
-                        &close,
-                    )
-                    .with_account(self.account);
-                    let info = words.start_pass(ctx, &repo_cfg, &pr_key, &session_id, by_hand)?;
-                    pass_info = Some(info);
-                    pre_locked = Some((repo_cfg, session_id));
-                }
+        let (pre_locked, pass_info) = if !picture.mine && short.is_none() {
+            match self.pre_lock(ctx, key, &pr_key, pass, resuming, by_hand)? {
+                PreLock::None => (None, None),
+                PreLock::Blocked => return Ok(None),
+                PreLock::Locked {
+                    repo,
+                    session_id,
+                    info,
+                } => (Some((repo, session_id)), Some(info)),
             }
-        }
-        let words = if resuming {
-            if let Some(info) = pass_info.as_deref() {
-                let locked = Self::locked_head(info, &picture.head);
-                format!(
-                    "{}\nPR Watch already claimed and locked this PR (step 1 is done). Start at step 2 with `prw review heartbeat {} {} --step 2` and finish with `prw review end-pass {} {} --head {locked}`.\n{info}",
-                    prw_sessions::record::GO_ON,
-                    pr_key.repo(),
-                    pr_key.number(),
-                    pr_key.repo(),
-                    pr_key.number(),
-                )
-            } else {
-                prw_sessions::record::GO_ON.to_string()
-            }
-        } else if let Some((kind, _)) = short {
-            (kind.words)(repo, &number)
-        } else if picture.mine {
-            PrivateReview::first_words(&pr_key, &gh_repo)
         } else {
-            let news = ReviewPass::of(key)
-                .news(ctx)?
-                .map(|since| picture.told_since(&picture.counted_from(since)).names())
-                .unwrap_or_default();
-            Self::first_words(
-                &pr_key,
-                &gh_repo,
-                &picture.head,
-                by_hand,
-                &news,
-                pass_info.as_deref(),
-            )
+            (None, None)
         };
+        let words = Self::input_words(
+            ctx,
+            key,
+            &InputWords {
+                pr_key: &pr_key,
+                picture: &picture,
+                gh_repo: &gh_repo,
+                short,
+                resuming,
+                by_hand,
+                pass_info: pass_info.as_deref(),
+            },
+        )?;
         let job = Job {
             kind: Kind::Review,
             repo,
@@ -471,8 +422,162 @@ impl<'a> Start<'a> {
             short: short.is_some(),
             pass,
         };
+        match self.launch_session(ctx, key, &job, resuming || picture.mine) {
+            Ok(Started::Started(id)) => {
+                if let Some((_, session_id)) = &pre_locked {
+                    if *session_id != id {
+                        SessionWords::rebind_start(ctx.conn, key, session_id, &id)?;
+                    }
+                }
+                Self::record_started(ctx, key, &id, picture.mine, by_hand, short)?;
+                Ok(Some(id))
+            }
+            Ok(Started::Has(id)) => {
+                if let Some((repo_cfg, session_id)) = &pre_locked {
+                    self.cancel_pre_lock(ctx, repo_cfg, &pr_key, session_id);
+                }
+                prw_core::log::action(&format!(
+                    "{key}: the review did not start: {id} holds {key}"
+                ));
+                Ok(None)
+            }
+            Err(why) => {
+                if let Some((repo_cfg, session_id)) = &pre_locked {
+                    self.cancel_pre_lock(ctx, repo_cfg, &pr_key, session_id);
+                }
+                Err(why)
+            }
+        }
+    }
+
+    fn drop_pass(ctx: &mut Ctx, key: &str) -> Result<(), Error> {
+        ReviewPass::of(key)
+            .advance(ctx, PassEvent::Drop, Who::App)
+            .and_then(|_| Entry::del(ctx.conn, key))
+            .and_then(|()| Hold::clear(ctx.conn, key))?;
+        prw_core::log::action(&format!(
+            "{key} is not reviewed by itself: its pass is dropped"
+        ));
+        Ok(())
+    }
+
+    fn pre_lock(
+        &self,
+        ctx: &mut Ctx,
+        key: &str,
+        pr_key: &PrKey,
+        pass: Pass,
+        resuming: bool,
+        by_hand: bool,
+    ) -> Result<PreLock, Error> {
+        let Some(github) = self.github else {
+            return Ok(PreLock::None);
+        };
+        let repo = pr_key.repo();
+        let Some(repo_cfg) = Settings::of(self.state_dir).repo_with_login(repo, self.account)
+        else {
+            return Ok(PreLock::None);
+        };
+        prw_sessions::end::End::of(self.state_dir, self.sessions, self.programs, None)
+            .reap(ctx.conn)
+            .map_err(refused)?;
+        for older in Record::holding(
+            ctx.conn,
+            key,
+            &prw_sessions::SessionKey::Empty,
+            Kind::Review,
+        )
+        .map_err(refused)?
+        {
+            if !self.close().replace(ctx, key, &older.id)? {
+                prw_core::log::action(&format!(
+                    "{key}: the review did not start: {} holds {key}",
+                    older.id
+                ));
+                return Ok(PreLock::Blocked);
+            }
+        }
+        let number = pr_key.number().to_string();
+        let base_id = Job {
+            kind: Kind::Review,
+            repo,
+            pr: &number,
+            ticket: "",
+            folder: None,
+            input: "",
+            short: false,
+            pass,
+        }
+        .name();
+        let session_id =
+            Record::next_id(ctx.conn, &base_id, key, Kind::Review, resuming).map_err(refused)?;
+        let close = self.close();
+        let words = SessionWords::new(
+            self.state_dir,
+            github.reads,
+            github.writes,
+            github.branches,
+            github.git,
+            self.programs,
+            &close,
+        )
+        .with_account(self.account);
+        let info = words.start_pass(ctx, &repo_cfg, pr_key, &session_id, by_hand)?;
+        Ok(PreLock::Locked {
+            repo: repo_cfg,
+            session_id,
+            info,
+        })
+    }
+
+    fn input_words(ctx: &Ctx, key: &str, input: &InputWords<'_>) -> Result<String, Error> {
+        let pr_key = input.pr_key;
+        let picture = input.picture;
+        if input.resuming {
+            return Ok(if let Some(info) = input.pass_info {
+                let locked = Self::locked_head(info, &picture.head);
+                format!(
+                    "{}\nPR Watch already claimed and locked this PR (step 1 is done). Start at step 2 with `prw review heartbeat {} {} --step 2` and finish with `prw review end-pass {} {} --head {locked}`.\n{info}",
+                    prw_sessions::record::GO_ON,
+                    pr_key.repo(),
+                    pr_key.number(),
+                    pr_key.repo(),
+                    pr_key.number(),
+                )
+            } else {
+                prw_sessions::record::GO_ON.to_string()
+            });
+        }
+        if let Some(kind) = input.short {
+            let number = pr_key.number().to_string();
+            return Ok((kind.words)(pr_key.repo(), &number));
+        }
+        if picture.mine {
+            return Ok(PrivateReview::first_words(pr_key, input.gh_repo));
+        }
+        let news = ReviewPass::of(key)
+            .news(ctx)?
+            .map(|since| picture.told_since(&picture.counted_from(since)).names())
+            .unwrap_or_default();
+        Ok(Self::first_words(
+            pr_key,
+            input.gh_repo,
+            &picture.head,
+            input.by_hand,
+            &news,
+            input.pass_info,
+        ))
+    }
+
+    fn launch_session(
+        &self,
+        ctx: &mut Ctx,
+        key: &str,
+        job: &Job<'_>,
+        resuming: bool,
+    ) -> Result<Started, Error> {
         let launcher = Launcher::of(
-            state_dir,
+            self.state_dir,
             self.sessions,
             self.programs,
             self.link,
@@ -480,74 +585,48 @@ impl<'a> Start<'a> {
             None,
         );
         let go = || {
-            if resuming || picture.mine {
-                launcher.start_resuming(&job)
+            if resuming {
+                launcher.start_resuming(job)
             } else {
-                launcher.start(&job)
+                launcher.start(job)
             }
         };
-        let launched = (|| -> Result<Started, Error> {
-            let mut started = go()?;
-            if let Started::Has(older) = &started {
-                if self.close().replace(ctx, key, older)? {
-                    started = go()?;
-                }
-            }
-            Ok(started)
-        })();
-        let started = match launched {
-            Ok(Started::Started(id)) => {
-                if let Some((_, session_id)) = &pre_locked {
-                    if *session_id != id {
-                        SessionWords::rebind_start(ctx.conn, key, session_id, &id)?;
-                    }
-                }
-                Started::Started(id)
-            }
-            Ok(Started::Has(id)) => {
-                if let Some((repo_cfg, session_id)) = &pre_locked {
-                    self.cancel_pre_lock(ctx, repo_cfg, &pr_key, session_id);
-                }
-                Started::Has(id)
-            }
-            Err(why) => {
-                if let Some((repo_cfg, session_id)) = &pre_locked {
-                    self.cancel_pre_lock(ctx, repo_cfg, &pr_key, session_id);
-                }
-                return Err(why);
-            }
-        };
-        match started {
-            Started::Started(id) => {
-                if picture.mine {
-                    if let Err(why) = PrivateReview::take_for_review(ctx, key) {
-                        prw_core::log::action(&format!(
-                            "{key}: not moved In review at the start: {}",
-                            why.line
-                        ));
-                    }
-                }
-                let pass = ReviewPass::of(key);
-                let kept = pass
-                    .advance(ctx, PassEvent::Start, Who::App)
-                    .and_then(|_| pass.started(ctx, &id, by_hand))
-                    .and_then(|()| Entry::del(ctx.conn, key))
-                    .and_then(|()| Hold::clear(ctx.conn, key))
-                    .and_then(|()| Day::count_start(ctx.conn, ctx.now));
-                kept?;
-                let _ = keep::Keep::on(ctx.conn).note_del(crate::press::REVIEW_STOPPED, key);
-                if let Some((kind, _)) = short {
-                    Record::relabel(ctx.conn, &id, kind.session)?;
-                }
-                Ok(Some(id))
-            }
-            Started::Has(id) => {
-                prw_core::log::action(&format!(
-                    "{key}: the review did not start: {id} holds {key}"
-                ));
-                Ok(None)
+        let mut started = go()?;
+        if let Started::Has(older) = &started {
+            if self.close().replace(ctx, key, older)? {
+                started = go()?;
             }
         }
+        Ok(started)
+    }
+
+    fn record_started(
+        ctx: &mut Ctx,
+        key: &str,
+        id: &str,
+        mine: bool,
+        by_hand: bool,
+        short: Option<&crate::short::Kind>,
+    ) -> Result<(), Error> {
+        if mine {
+            if let Err(why) = PrivateReview::take_for_review(ctx, key) {
+                prw_core::log::action(&format!(
+                    "{key}: not moved In review at the start: {}",
+                    why.line
+                ));
+            }
+        }
+        let pass = ReviewPass::of(key);
+        pass.advance(ctx, PassEvent::Start, Who::App)
+            .and_then(|_| pass.started(ctx, id, by_hand))
+            .and_then(|()| Entry::del(ctx.conn, key))
+            .and_then(|()| Hold::clear(ctx.conn, key))
+            .and_then(|()| Day::count_start(ctx.conn, ctx.now))?;
+        let _ = keep::Keep::on(ctx.conn).note_del(crate::press::REVIEW_STOPPED, key);
+        if let Some(kind) = short {
+            Record::relabel(ctx.conn, id, kind.session)?;
+        }
+        Ok(())
     }
 
     fn cancel_pre_lock(&self, ctx: &mut Ctx, repo: &Repo, pr: &PrKey, session: &str) {

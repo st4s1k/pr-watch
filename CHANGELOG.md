@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Cut Start::begin_as into smaller functions
+
+- **Changed** Nothing changes for you. Split `begin_as` in `crates/features/reviews/src/start.rs` into smaller helper methods (203 lines down to 85).
+
 ### Dev tabs show live state counts on their icons
 
 - **Added** In the developer edition, dev tabs on both stripes show a count badge on their icon and in their label.

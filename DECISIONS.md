@@ -22,7 +22,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 
 - **[PR Watch is one developer's tool.](decisions/pr-watch-is-one-developers-tool.md)** — 2026-10-03
 - **[PR Watch knows only the tools it runs on: Git, GitHub, Jira, Claude Code or Antigravity, tmux and macOS.](decisions/pr-watch-knows-only-the-tools-it-runs-on-git.md)** — 2026-10-19
-- **[PR Watch calls the Jira and GitHub APIs itself, with its own sign-in, and needs neither acli nor gh (2026-12-06).](decisions/jira-goes-through-acli-like-github-through-gh.md)** — 2026-11-24
+- **[PR Watch calls the Jira and GitHub APIs itself, with a token you paste in the app, and needs neither acli nor gh (2026-12-08).](decisions/jira-goes-through-acli-like-github-through-gh.md)** — 2026-11-24
 - **[The word stays "check"](decisions/the-word-stays-check.md)** — 2026-10-03
 - **[Automatic review has no default limits.](decisions/automatic-review-has-no-default-limits.md)** — 2026-10-03
 - **[Everything from the dashboard.](decisions/everything-from-the-dashboard.md)** — 2026-09-25

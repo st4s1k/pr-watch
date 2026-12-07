@@ -1,7 +1,11 @@
-use super::items::{folder, lanes, titles, Item, Listed};
+use super::buildcosts::{self, PriceOn};
+use super::estimate::Estimate;
+use super::items::{folder, lanes, titles, Item, Kind, Listed, Size};
+use super::queue::Prices;
 use super::Kept;
 use crate::cmds::devhome::DevHome;
 use crate::room::plain;
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
@@ -22,6 +26,18 @@ pub struct ParkedRow {
     pub md: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cut: Option<GroomCut>,
+    #[serde(default)]
+    pub size: Option<Size>,
+    #[serde(default)]
+    pub kind: Option<Kind>,
+    #[serde(default)]
+    pub model: Option<String>,
+    #[serde(default)]
+    pub effort: Option<String>,
+    #[serde(default)]
+    pub estimate: Option<Estimate>,
+    #[serde(default)]
+    pub unknown_why: Option<String>,
 }
 
 fn groom_cut(tools: &Path, id: &str, why: &str) -> Option<GroomCut> {
@@ -123,6 +139,12 @@ pub fn read(kept: &mut Kept, tools: &Path) -> Vec<(&'static str, Listed<ParkedRo
                         file: file.display().to_string(),
                         md: md.clone(),
                         cut,
+                        size: Some(item.size),
+                        kind: Some(item.kind.clone()),
+                        model: None,
+                        effort: None,
+                        estimate: None,
+                        unknown_why: None,
                     };
                     rows.push((at.to_string(), row));
                 }
@@ -132,4 +154,48 @@ pub fn read(kept: &mut Kept, tools: &Path) -> Vec<(&'static str, Listed<ParkedRo
             (key, out)
         })
         .collect()
+}
+
+pub fn price(lanes: &mut [(&'static str, Listed<ParkedRow>)], prices: &Prices, now: Timestamp) {
+    for (lane_key, listed) in lanes.iter_mut() {
+        let on = PriceOn {
+            built: prices.built,
+            items: prices.items,
+            usual: None,
+            unit: prices.unit,
+            building: None,
+            settings: prices.settings,
+            lane_key,
+            now,
+            log: prices.log,
+        };
+        for row in &mut listed.rows {
+            let resolved = if row.size.is_none() {
+                Err("No size on this item.".to_string())
+            } else if let Some(settings) = prices.settings {
+                settings
+                    .build_step(lane_key, row.size, now)
+                    .map_err(|why| why.to_string())
+            } else {
+                Err("Settings were not read.".to_string())
+            };
+            match resolved {
+                Ok(resolved) => {
+                    let size = row.size.map_or("", Size::word);
+                    let kind = row.kind.as_ref().map_or("", Kind::word);
+                    let priced = buildcosts::estimate_for(&on, &resolved, size, kind);
+                    row.model = Some(resolved.model);
+                    row.effort = Some(resolved.effort);
+                    row.estimate = Some(priced.estimate);
+                    row.unknown_why = None;
+                }
+                Err(why) => {
+                    row.model = None;
+                    row.effort = None;
+                    row.estimate = None;
+                    row.unknown_why = Some(why);
+                }
+            }
+        }
+    }
 }

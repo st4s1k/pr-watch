@@ -90,6 +90,7 @@ Their source is "The app's look has one page of rules".
   2026-12-03.
 - **Right-hand facts stand in columns.** A list's facts at the right, such as status, points and priority, stand
   in columns as wide as their widest shown word, so they line up on every row. The UX sweep, part 6, 2026-12-03.
+- **Devboard table alignment.** Fixed-list columns (`Priority`, `Size`, `Model`, `Effort`, `Kind`, `Sonar`) sit centered. Free text sits left, and numbers (`#`, `Est.`, `Used`) sit right. Headers follow their cells.
 - **A tree draws faint lines.** On My tickets and My PRs, a tree's levels are joined by 1 px lines in the faint
   colour, with a 5 px round corner at the last child. A story head is `STORY_HEAD` (28 px) tall on `story_band`,
   with 1 px hair lines between stories and no gap above them. Rows pad 2 px (`ROW_PAD`) at top and bottom. The UX

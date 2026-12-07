@@ -60,6 +60,9 @@ pub struct QueueRow {
     pub ran: Option<u64>,
     pub source: Option<Step>,
     pub estimate: Option<Estimate>,
+    pub model: Option<String>,
+    pub effort: Option<String>,
+    pub unknown_why: Option<String>,
 }
 
 impl QueueRow {
@@ -167,6 +170,7 @@ pub struct Prices<'a> {
     pub tools_ran: Option<u64>,
     pub tools_spent: Option<f64>,
     pub settings: Option<&'a Settings>,
+    pub log: &'a [String],
 }
 
 fn lane_key(id: &str) -> &'static str {
@@ -510,6 +514,7 @@ pub fn read(
                     settings: prices.settings,
                     lane_key: key,
                     now,
+                    log: prices.log,
                 },
             );
             let in_check = prices.tools_ran.is_none()
@@ -573,6 +578,7 @@ pub fn read(
                     settings: prices.settings,
                     lane_key: key,
                     now,
+                    log: prices.log,
                 },
             );
             listed

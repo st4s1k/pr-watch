@@ -1088,9 +1088,78 @@ pub fn read(kept: &mut Kept, state: &Path, sessions: &Path, home: &Path) -> Sett
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ResolvedBuild {
+    pub step: Step,
+    pub has_fallback: bool,
+    pub model: String,
+    pub effort: String,
+    pub cloud: bool,
+}
+
 impl Settings {
     pub fn rest_of(&self, step: Step) -> Rest {
         self.rests.get(step.word()).cloned().unwrap_or_default()
+    }
+
+    pub fn build_step(
+        &self,
+        lane_key: &str,
+        size: Option<super::items::Size>,
+        now: jiff::Timestamp,
+    ) -> Result<ResolvedBuild, Error> {
+        let Some(size) = size else {
+            return Err(Error::Unread("No size on this item.".to_string()));
+        };
+        let key = if lane_key == "queue" { "" } else { lane_key };
+        let Some(lane) = self.lanes.get(key) else {
+            return Err(Error::Unread(format!("No settings for lane {lane_key}.")));
+        };
+        let pick = lane.source.clone().map_err(Error::Unread)?;
+        if pick == Source::Order {
+            if let Some(why) = &self.orders_unread {
+                return Err(Error::Unread(why.clone()));
+            }
+        }
+        let size_word = size.word();
+        let (step, has_fallback) = self.first_step(lane_key, "build", size_word, now);
+        let word = step.word();
+        let gemini = is_gemini(word);
+        if !gemini {
+            lane.build
+                .model
+                .as_ref()
+                .map_err(|why| Error::Unread(why.clone()))?;
+            lane.build
+                .effort
+                .as_ref()
+                .map_err(|why| Error::Unread(why.clone()))?;
+        }
+        let needs_model = gemini || lane.build.model.as_deref() == Ok(BY_SIZE);
+        let needs_effort = gemini || lane.build.effort.as_deref() == Ok(BY_SIZE);
+        if let Some(cell) = self.by_size.stage(word, "build", size_word) {
+            if needs_model {
+                cell.model
+                    .as_ref()
+                    .map_err(|why| Error::Unread(why.clone()))?;
+            }
+            if needs_effort {
+                cell.effort
+                    .as_ref()
+                    .map_err(|why| Error::Unread(why.clone()))?;
+            }
+        }
+        let (model, effort) = lane.resolved(&self.by_size, word, "build", size_word);
+        if model.is_empty() || effort.is_empty() {
+            return Err(Error::Unread("Build settings were not read.".to_string()));
+        }
+        Ok(ResolvedBuild {
+            step,
+            has_fallback,
+            model,
+            effort,
+            cloud: matches!(lane.runs_on, Ok(RunsWhere::Cloud)),
+        })
     }
 
     pub fn first_step_for(

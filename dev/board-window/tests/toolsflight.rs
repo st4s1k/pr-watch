@@ -99,6 +99,7 @@ fn queue_of(t: &Tools) -> Vec<(String, bool)> {
         tools_ran: None,
         tools_spent: None,
         settings: None,
+        log: &[],
     };
     let all = queue::read(
         &mut Kept::default(),

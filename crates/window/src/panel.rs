@@ -164,6 +164,15 @@ pub struct PanelProviderNote {
     pub text: String,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct PanelCliSource {
+    #[serde(deserialize_with = "null_default")]
+    pub label: String,
+    #[serde(deserialize_with = "null_default")]
+    pub hover: Vec<String>,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum BannerButton {
@@ -273,6 +282,8 @@ pub struct PanelAnswer {
     pub update: Option<PanelUpdate>,
     #[serde(deserialize_with = "null_default")]
     pub version: String,
+    #[serde(deserialize_with = "null_default")]
+    pub cli_source: PanelCliSource,
     pub pause_note: Option<PanelPauseNote>,
     pub provider_note: Option<PanelProviderNote>,
     pub banner: Option<PanelBanner>,

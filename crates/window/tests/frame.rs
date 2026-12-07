@@ -1490,3 +1490,84 @@ fn a_side_tint_is_as_wide_as_the_side_panel_opens() {
         theme::SIDE_MIN
     );
 }
+
+#[test]
+fn status_bar_cli_source_sits_left_of_version_without_builds_label() {
+    let asked = Arc::new(AtomicUsize::new(0));
+    let mut prw = Counting::with_bars(asked);
+    if let Some(panel) = prw.panel.as_mut() {
+        panel.cli_source = prw_window::panel::PanelCliSource {
+            label: "Claude Code + Antigravity".into(),
+            hover: vec![
+                "Review: Antigravity, gemini-4-neon".into(),
+                "Fix: Claude Code, default model".into(),
+            ],
+        };
+    }
+    let app = App::new(fresh("status-bar-cli.json"), Box::new(prw));
+    let mut harness = harness(app);
+    harness.run_steps(4);
+
+    let version = harness.get_by_role_and_label(Role::Button, "What's new");
+    let source = harness.get_by_label("Claude Code + Antigravity");
+    assert!(source.rect().right() <= version.rect().left());
+    assert!(harness.query_by_label_contains("Builds:").is_none());
+}
+
+#[test]
+fn status_bar_cli_standard_pictures() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let phase = std::env::var("PRW_PICTURES_PHASE").unwrap_or_else(|_| "after".into());
+    let folder = PathBuf::from(folder);
+    std::fs::create_dir_all(&folder).unwrap();
+
+    let shot = |name: &str, dark: bool, label: &str| {
+        let asked = Arc::new(AtomicUsize::new(0));
+        let mut prw = Counting::with_bars(asked);
+        if let Some(panel) = prw.panel.as_mut() {
+            panel.cli_source = prw_window::panel::PanelCliSource {
+                label: label.into(),
+                hover: vec![
+                    "Review: Antigravity, gemini-4-neon".into(),
+                    "Fix: Claude Code, default model".into(),
+                ],
+            };
+        }
+        let app = App::new(fresh(&format!("{name}.json")), Box::new(prw));
+        let mut h = harness(app);
+        let look = prw_window::appearance::Appearance {
+            mode: if dark {
+                prw_ui::themes::Mode::Dark
+            } else {
+                prw_ui::themes::Mode::Light
+            },
+            ..prw_window::appearance::Appearance::default()
+        };
+        h.state_mut().keep_look(look.clone());
+        prw_ui::theme::install(&h.ctx, look.shown(None).palette);
+        h.run_steps(4);
+        let full = h.render().expect("render status bar");
+        let strip = full.height().min(96);
+        image::imageops::crop_imm(&full, 0, full.height() - strip, full.width(), strip)
+            .to_image()
+            .save(folder.join(format!("{name}.png")))
+            .unwrap();
+    };
+
+    for (tone, dark) in [("dark", true), ("light", false)] {
+        shot(
+            &format!("status-bar-standard-{phase}-{tone}"),
+            dark,
+            "Claude Code",
+        );
+    }
+    if phase == "after" {
+        shot(
+            "status-bar-standard-rule-after-dark",
+            true,
+            "Claude Code + Antigravity",
+        );
+    }
+}

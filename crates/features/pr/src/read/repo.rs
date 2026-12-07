@@ -3,9 +3,9 @@ use std::time::{Duration, Instant};
 use crate::answer::{Batch, Pull};
 use crate::check::Call;
 use crate::picture::Picture;
-use prw_core::gh::Failed;
 use prw_core::github;
 use prw_core::log;
+use prw_core::process::Failed;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_types::clock;
@@ -75,7 +75,7 @@ fn hide_old_notes(
         return Vec::new();
     };
     let mut refused = Vec::new();
-    for id in github::outdated(comments, me.as_str(), merged) {
+    for id in github::Outdated::ids(comments, me.as_str(), merged) {
         if let Err(why) = writes.minimize(repo, &id).landed() {
             log::action(&format!("{key}: an old note was not hidden: {why}"));
             refused.push(why.to_string());

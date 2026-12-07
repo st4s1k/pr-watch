@@ -41,7 +41,7 @@ fn a_backup_goes_once_it_is_a_week_old_and_a_dry_run_deletes_nothing() {
         .programs
         .expect_tmux()
         .returning(|_| Err(Failed::Said("no server running".into())));
-    world.remember(VERSION, &Here::running_version());
+    world.remember(VERSION, &Here::running_version(None));
     backup(&world, "claude-settings-6d.json", 6);
     backup(&world, "claude-settings-8d.json", 8);
     let old_files = OldFiles::new(&world.state_dir, &world.programs, None);

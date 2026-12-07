@@ -3,7 +3,6 @@ use std::path::{Path, PathBuf};
 
 use crate::changelog::Changelog;
 use crate::git::{self, Git};
-use crate::gitcli::GitCli;
 use crate::{GitError, HereError};
 
 pub const BUILT_FOR: Option<&str> = option_env!("PRW_BUILT_FOR");
@@ -57,17 +56,11 @@ impl Here {
             .unwrap_or_default()
     }
 
-    pub fn running_version() -> String {
+    pub fn running_version(git: Option<&dyn Git>) -> String {
         if let Some(fixed) = std::env::var("PRW_VERSION").ok().filter(|v| !v.is_empty()) {
             return fixed;
         }
-        Here::find().map_or_else(
-            |_| "unknown".into(),
-            |here| {
-                let git = here.git().ok();
-                here.version(git.as_ref().map(|git| git as &dyn Git))
-            },
-        )
+        Here::find().map_or_else(|_| "unknown".into(), |here| here.version(git))
     }
 
     pub fn version(&self, git: Option<&dyn Git>) -> String {
@@ -124,10 +117,6 @@ impl Here {
         Changelog(&index).text(None, |name| {
             fs::read_to_string(self.dir.join("changelog").join(format!("{name}.md"))).ok()
         })
-    }
-
-    pub fn git(&self) -> Result<GitCli, HereError> {
-        Ok(GitCli::find()?)
     }
 }
 

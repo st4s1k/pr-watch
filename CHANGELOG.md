@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The GitHub, git and Jira adapters leave the core
+
+- **Changed** Nothing changes for you. The code that runs `gh` and `git` and calls Jira moved to the new crate
+  `prw-adapters`, and only `prw` names it. An edit to that code now rebuilds 2 crates in 6 s, not 30.
+
 ### A ticket card's question now has its Chat button
 
 - **Fixed** A ticket card with a question you could not answer there now has a `Chat` button. It opens the ticket's chat.

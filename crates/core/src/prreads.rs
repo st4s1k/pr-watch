@@ -2,8 +2,8 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-use crate::gh::Failed;
 use crate::github::{CommitAuthor, Facts, MergedReview, PrState, Standing, Thread};
+use crate::process::Failed;
 use crate::GithubError;
 use prw_types::commitsha::CommitSha;
 use prw_types::gitlogin::GitLogin;

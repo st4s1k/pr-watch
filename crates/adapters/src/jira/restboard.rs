@@ -6,12 +6,13 @@ use std::sync::{Mutex, OnceLock};
 use reqwest::blocking::Client;
 use serde_json::{json, Value};
 
-use super::metadata::{
+use super::{credentials_file, save, saved, Jira, Login};
+use prw_core::jira::metadata::{
     BoardLogin, FieldSpec, HistoryEntry, IssueTypeSpec, LinkTypeSpec, StatusSpec, Transition,
 };
-use super::ticket::{Comment, Person, Ticket, TicketList};
-use super::{credentials_file, save, saved, Fail, Jira, Login, WorklogEntry, Wrote};
-use crate::ticketboard::{BatchItem, TicketBoard, TicketScope};
+use prw_core::jira::ticket::{Comment, Person, Ticket, TicketList};
+use prw_core::jira::{Fail, WorklogEntry, Wrote};
+use prw_core::ticketboard::{BatchItem, TicketBoard, TicketScope};
 use prw_types::statedir::StateDir;
 use prw_types::ticketkey::TicketKey;
 
@@ -901,3 +902,7 @@ impl TicketBoard for RestBoard {
         self.jira()?.log_request(key, &work.body())
     }
 }
+
+#[cfg(test)]
+#[path = "tests/restboard.rs"]
+mod tests;

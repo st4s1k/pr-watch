@@ -36,3 +36,7 @@ mocks its parts. The skills, the prompts and the guard change 24 files now, for 
 Then (2026-12-07, the plan's): `prw-store` sits above `prw-core`, not below it. The door reads `table::Registry`, and the
 kept rows name `Kind` and `Settings`, all in the core. So a store edit rebuilds the store and the 24 crates that name it,
 and never the window.
+
+Then (2026-12-08, the build's): the adapters crate comes in two parts. The first moves the GitHub, git and Jira adapters.
+The second moves the programs, the session host and the notices. Two feature crates build the session host and the
+programs themselves, and two send notices directly, so they take ports first.

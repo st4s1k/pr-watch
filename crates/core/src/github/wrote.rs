@@ -1,6 +1,6 @@
 use std::fmt;
 
-use crate::gh::Failed;
+use crate::process::Failed;
 use crate::reach::Reach;
 use crate::GithubError;
 
@@ -34,14 +34,14 @@ impl Wrote {
     }
 }
 
-pub(super) fn said(failed: &Failed) -> String {
+pub fn said(failed: &Failed) -> String {
     match failed {
         Failed::TimedOut => GithubError::GhTimedOut.to_string(),
         Failed::Said(why) => why.clone(),
     }
 }
 
-pub(super) fn classify(failed: &Failed) -> Wrote {
+pub fn classify(failed: &Failed) -> Wrote {
     let why = Why(said(failed));
     match failed.reach() {
         Reach::Lost => Wrote::Unsure(why),

@@ -12,7 +12,7 @@ use prw_core::turn::Turn;
 
 #[test]
 fn the_sorting_turn_starts_claude_with_telemetry_off() {
-    let s = crate::github::github_owner::sandbox(&serde_json::json!([]));
+    let s = testkit::Sandbox::answering(&serde_json::json!([]));
     s.install("fake-tty", "claude");
     let answer = s.root().join("answer.txt");
     std::fs::write(&answer, r#"{"PRJ-11": {"for": "you"}}"#).unwrap();
@@ -48,7 +48,7 @@ fn the_sorting_turn_starts_claude_with_telemetry_off() {
 
 #[test]
 fn a_message_runs_the_claude_on_the_path_in_its_folder_with_its_prompt_name_and_locked_flags() {
-    let s = crate::github::github_owner::sandbox(&serde_json::json!([]));
+    let s = testkit::Sandbox::answering(&serde_json::json!([]));
     s.install("fake-claude", "claude");
     let log = s.root().join("claude.log");
     std::env::set_var("FAKE_CLAUDE_LOG", &log);
@@ -159,7 +159,7 @@ mod plan {
 
 #[test]
 fn a_claude_command_starts_with_chrome_integration_off() {
-    let s = crate::github::github_owner::sandbox(&serde_json::json!([]));
+    let s = testkit::Sandbox::answering(&serde_json::json!([]));
     s.install("fake-claude", "claude");
 
     let command = env::claude_command().expect("a claude on the path");

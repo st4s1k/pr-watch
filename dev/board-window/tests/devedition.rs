@@ -1,8 +1,8 @@
 use crate::common;
 use common::World;
 use prw_core::branches::Branches;
-use prw_core::gh::Failed;
 use prw_core::github::Wrote;
+use prw_core::process::Failed;
 use prw_core::GithubError;
 use prw_dev::cmds::devedition::{DevEdition, DevEditionWorld, Mode};
 use prw_dev::cmds::devhome::DevHome;

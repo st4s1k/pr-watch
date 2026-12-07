@@ -2,8 +2,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-use crate::git::{Failed, Files, Git};
-use crate::GitError;
+use prw_core::git::{Failed, Files, Git};
+use prw_core::GitError;
 use prw_types::commitsha::{BadCommitSha, CommitSha};
 
 fn parse_sha(text: &str) -> Result<CommitSha, Failed> {
@@ -94,7 +94,7 @@ impl GitCli {
     fn run_env(&self, dir: &Path, args: &[&str], env: &[(&str, &str)]) -> Result<String, Failed> {
         let mut command = self.command(dir, args);
         command.envs(env.iter().copied());
-        crate::process::run(command, "git", LIMIT).map(|reply| reply.out.trim().to_string())
+        prw_core::process::run(command, "git", LIMIT).map(|reply| reply.out.trim().to_string())
     }
 
     fn read(&self, dir: &Path, args: &[&str], also: &[i32]) -> Result<(i32, String), Failed> {

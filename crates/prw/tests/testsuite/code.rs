@@ -2108,6 +2108,30 @@ mod layers {
             "prw-core names prw-store"
         );
     }
+
+    #[test]
+    fn only_prw_names_the_adapters_crate() {
+        let meta = metadata();
+        assert!(
+            dependencies_of(&meta, "prw-adapters").is_some(),
+            "prw-adapters is in the workspace"
+        );
+        let naming: Vec<&str> = meta["packages"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|package| {
+                package["dependencies"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .any(|dep| dep["name"] == "prw-adapters")
+            })
+            .filter_map(|package| package["name"].as_str())
+            .filter(|name| *name != "prw")
+            .collect();
+        assert!(naming.is_empty(), "{naming:?} name prw-adapters");
+    }
 }
 
 mod python_gone {
@@ -3853,14 +3877,19 @@ const C: &str = \"/si/jira.issueviews:issue-xml\";
     fn no_code_outside_core_jira_bypasses_ticket_board() {
         let mut found = Vec::new();
         for (_crate_name, path, text) in sources() {
-            if path == "crates/core/src/jira.rs" || path.starts_with("crates/core/src/jira/") {
+            if ["crates/core/src/jira", "crates/adapters/src/jira"]
+                .iter()
+                .any(|folder| {
+                    path == format!("{folder}.rs") || path.starts_with(&format!("{folder}/"))
+                })
+            {
                 continue;
             }
             found.extend(hits(&path, &text));
         }
         assert!(
             found.is_empty(),
-            "code outside core/src/jira bypasses TicketBoard: {found:?}"
+            "code outside core/src/jira and adapters/src/jira bypasses TicketBoard: {found:?}"
         );
     }
 }

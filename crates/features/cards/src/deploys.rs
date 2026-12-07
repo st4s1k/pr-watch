@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use prw_core::branches::Branches;
 use prw_core::environment::Environment;
-use prw_core::gh::Failed;
+use prw_core::process::Failed;
 use prw_core::prreads::PrReads;
 use prw_core::GithubError;
 use prw_store::memory::Memory;

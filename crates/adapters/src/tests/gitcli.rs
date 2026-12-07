@@ -18,8 +18,8 @@ fn the_https_retry_asks_gh_for_the_login() {
 
 #[test]
 fn amend_with_a_message_rewords_the_commit_and_without_keeps_it() {
-    use crate::git::Git;
     use crate::gitcli::GitCli;
+    use prw_core::git::Git;
     let dir = std::env::temp_dir().join(format!("prw-gitcli-{}-amend", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -46,8 +46,8 @@ fn amend_with_a_message_rewords_the_commit_and_without_keeps_it() {
 
 #[test]
 fn tracked_files_ignores_inherited_git_env() {
-    use crate::git::{Files, Git};
     use crate::gitcli::GitCli;
+    use prw_core::git::{Files, Git};
     let dir = std::env::temp_dir().join(format!("prw-gitcli-{}-env", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();

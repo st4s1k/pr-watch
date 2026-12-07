@@ -2031,6 +2031,7 @@ mod session_surface {
         files(&root().join("crates/features"), "rs", &mut sources);
         files(&root().join("crates/core"), "rs", &mut sources);
         files(&root().join("crates/store"), "rs", &mut sources);
+        files(&root().join("crates/adapters"), "rs", &mut sources);
         let mut found = Vec::new();
         for path in skills.iter().chain(&sources) {
             let text = fs::read_to_string(path).unwrap_or_default();

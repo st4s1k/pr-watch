@@ -73,6 +73,17 @@ impl Sandbox {
         sandbox
     }
 
+    pub fn answering(answers: &Value) -> Sandbox {
+        let sandbox = Sandbox::new("");
+        sandbox.world(&serde_json::json!({ "answers": answers }).to_string());
+        for (name, value) in sandbox.command(Path::new("gh")).get_envs() {
+            if let Some(value) = value {
+                env::set_var(name, value);
+            }
+        }
+        sandbox
+    }
+
     pub fn alone(prw: &str) -> Sandbox {
         let mut sandbox = Sandbox::new(prw);
         let folder = sandbox.root.join("alone");
@@ -207,6 +218,13 @@ impl Sandbox {
             .map(|line| {
                 serde_json::from_str(line).unwrap_or_else(|why| panic!("a call line: {why}"))
             })
+            .collect()
+    }
+
+    pub fn gh_seen(&self) -> Vec<String> {
+        self.gh_calls()
+            .into_iter()
+            .map(|call| call.join(" "))
             .collect()
     }
 

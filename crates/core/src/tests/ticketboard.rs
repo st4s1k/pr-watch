@@ -246,13 +246,6 @@ fn default_batch_reads_all_items_in_order_and_keeps_going_past_one_failure() {
 }
 
 #[test]
-fn rest_board_check_login_does_not_build_http_client() {
-    let board = crate::jira::RestBoard::with("https://example.test", "me@example.test", "secret");
-    board.check_login().unwrap();
-    assert!(!board.client_started());
-}
-
-#[test]
 fn a_document_mentions_the_person_whose_account_it_names_at_any_depth() {
     let body = json!({"type": "doc", "content": [{"type": "paragraph", "content": [
         {"type": "text", "text": "Can you look "},
@@ -449,19 +442,5 @@ fn ticket_from_rest_for_uses_known_key_when_omitted_and_rejects_bad_key() {
             .to_string()
             .contains("Jira answered with no ticket key"),
         "{missing}"
-    );
-}
-
-#[test]
-fn rest_board_testing_jql_quotes_status_names() {
-    use crate::jira::RestBoard;
-
-    assert_eq!(
-        RestBoard::testing_jql(&[]),
-        "assignee = currentUser() ORDER BY Rank ASC"
-    );
-    assert_eq!(
-        RestBoard::testing_jql(&["In Testing".into(), "Say \"hi\"".into()]),
-        "assignee = currentUser() OR (assignee was currentUser() AND status in (\"In Testing\", \"Say \\\"hi\\\"\")) ORDER BY Rank ASC"
     );
 }

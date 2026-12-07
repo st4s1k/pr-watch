@@ -16,10 +16,10 @@ pub struct Facts {
 }
 
 impl Facts {
-    pub(super) const JQ: &str =
+    pub const JQ: &str =
         "{state,head:.head.sha,author:.user.login,base:.base.ref,default_branch:.base.repo.default_branch}";
 
-    pub(super) fn read(out: &str) -> Result<Facts, Error> {
+    pub fn read(out: &str) -> Result<Facts, Error> {
         serde_json::from_str(out).map_err(|why| Error::Garbled {
             what: "GitHub's PR facts".into(),
             why,
@@ -91,7 +91,7 @@ enum ReviewState {
 }
 
 impl Standing {
-    pub(super) fn read(out: &str) -> Result<Standing, Error> {
+    pub fn read(out: &str) -> Result<Standing, Error> {
         let state =
             ReviewState::deserialize(Value::from(out.trim())).map_err(|why| Error::Garbled {
                 what: "GitHub's review state".into(),
@@ -108,12 +108,12 @@ impl Standing {
 }
 
 #[derive(Deserialize)]
-pub(super) struct Login {
-    pub(super) login: GitLogin,
+pub struct Login {
+    pub login: GitLogin,
 }
 
 #[derive(Deserialize)]
-pub(super) struct Review {
+pub struct Review {
     #[serde(deserialize_with = "Option::deserialize")]
     user: Option<Login>,
     state: ReviewState,
@@ -122,14 +122,14 @@ pub(super) struct Review {
 }
 
 impl Review {
-    pub(super) fn read(out: &str) -> Result<Vec<Review>, Error> {
+    pub fn read(out: &str) -> Result<Vec<Review>, Error> {
         serde_json::from_str(out).map_err(|why| Error::Garbled {
             what: "GitHub's reviews".into(),
             why,
         })
     }
 
-    pub(super) fn approved_at(reviews: &[Review], me: &GitLogin, head: &CommitSha) -> bool {
+    pub fn approved_at(reviews: &[Review], me: &GitLogin, head: &CommitSha) -> bool {
         let mine = reviews.iter().rev().find(|one| {
             one.user
                 .as_ref()
@@ -142,12 +142,12 @@ impl Review {
     }
 }
 
-pub(super) const ALREADY: &str = "dismissed pull request review";
+pub const ALREADY: &str = "dismissed pull request review";
 
-pub(super) const MERGED: &str = "query($q: String!) { search(query: $q, type: ISSUE, first: 50) { nodes { ... on PullRequest { \
+pub const MERGED: &str = "query($q: String!) { search(query: $q, type: ISSUE, first: 50) { nodes { ... on PullRequest { \
     author { login } reviews(last: 30) { nodes { author { __typename login } } } } } } }";
 
-pub(super) const NODES: &str = "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { reviews(last: 100) { nodes { id databaseId state isMinimized body author { login } } } comments(last: 100) { nodes { id databaseId isMinimized body author { login } } } } } }";
+pub const NODES: &str = "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { reviews(last: 100) { nodes { id databaseId state isMinimized body author { login } } } comments(last: 100) { nodes { id databaseId isMinimized body author { login } } } } } }";
 
 #[cfg(test)]
 #[path = "tests/reviews.rs"]

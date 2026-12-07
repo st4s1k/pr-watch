@@ -31,6 +31,7 @@ pub struct OldFiles<'a> {
     agent: Agent<'a>,
     tmux: Tmux<'a>,
     worktrees: Worktrees<'a>,
+    git: Option<&'a dyn Git>,
 }
 
 impl<'a> OldFiles<'a> {
@@ -44,17 +45,19 @@ impl<'a> OldFiles<'a> {
             agent: Agent::new(state_dir, programs),
             tmux: Tmux::new(programs),
             worktrees: Worktrees::new(state_dir, git),
+            git,
         }
     }
 
-    fn due(conn: &Connection) -> bool {
+    fn due(&self, conn: &Connection) -> bool {
         let switched = Memory::on(conn).get(VERSION).ok().flatten();
         let done = Memory::on(conn).get(DONE).ok().flatten();
-        switched.is_some_and(|was| Version::newer(&Here::running_version(), &was)) && done.is_none()
+        switched.is_some_and(|was| Version::newer(&Here::running_version(self.git), &was))
+            && done.is_none()
     }
 
     pub fn on_listen(&self) {
-        let due_now = store::open(&self.state_dir.db()).is_ok_and(|conn| Self::due(&conn));
+        let due_now = store::open(&self.state_dir.db()).is_ok_and(|conn| self.due(&conn));
         if !due_now {
             self.clear_backups(false);
             return;
@@ -173,7 +176,7 @@ impl<'a> OldFiles<'a> {
             let now = clock::now();
             Memory::on(&conn).set(
                 DONE,
-                &format!("{} {}", Here::running_version(), clock::stamp(now)),
+                &format!("{} {}", Here::running_version(self.git), clock::stamp(now)),
                 now,
             )?;
         }

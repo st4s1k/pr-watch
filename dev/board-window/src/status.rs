@@ -199,7 +199,7 @@ pub fn source_check(s: &Settings) -> Check {
     Check {
         name: "Source",
         tone,
-        state: Sources::short(active).to_string(),
+        state: active.label().to_string(),
         more: String::new(),
         lines,
         things: 0,

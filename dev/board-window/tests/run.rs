@@ -458,10 +458,10 @@ fn the_antigravity_note_shows_a_time_ahead_only() {
     let mut h = running(on_antigravity(true, ahead), &Recorder::new(), WIDE);
     fold(&mut h, "Settings");
     for name in [
-        "Claude subscription",
-        "Gemini subscription",
-        "Claude API",
-        "Gemini API",
+        "Antigravity Claude subscription",
+        "Antigravity Gemini subscription",
+        "Antigravity Claude API",
+        "Antigravity Gemini API",
     ] {
         h.get_by_label(&format!("{name} refused, back {until}"));
     }
@@ -494,9 +494,9 @@ fn the_antigravity_note_shows_a_time_ahead_only() {
     let mut h = running(r, &Recorder::new(), WIDE);
     fold(&mut h, "Settings");
     h.get_by_label(&format!(
-        "Claude subscription refused, rate limit, back {until}"
+        "Antigravity Claude subscription refused, rate limit, back {until}"
     ));
-    h.get_by_label(&format!("Gemini API refused, back {until}"));
+    h.get_by_label(&format!("Antigravity Gemini API refused, back {until}"));
     let (past, ..) = when_in(-3600);
     let mut h = running(on_antigravity(true, past), &Recorder::new(), WIDE);
     fold(&mut h, "Settings");
@@ -531,7 +531,9 @@ fn the_antigravity_note_names_the_day_when_the_wait_ends_on_another() {
         .strftime("%a %-d %b %H:%M");
     let mut h = running(on_antigravity(true, week), &Recorder::new(), WIDE);
     fold(&mut h, "Settings");
-    h.get_by_label(&format!("Claude subscription refused, back {date}"));
+    h.get_by_label(&format!(
+        "Antigravity Claude subscription refused, back {date}"
+    ));
     assert_eq!(
         hover_of(&h, "source tools"),
         Some(format!(

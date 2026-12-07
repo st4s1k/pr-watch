@@ -31,10 +31,6 @@ impl Sources {
         (Source::Antigravity, "antigravity", "Antigravity"),
     ];
 
-    pub(crate) fn short(step: Step) -> &'static str {
-        step.label().trim_start_matches("Antigravity ")
-    }
-
     fn step_back(s: &Settings, step: Step, at: &str) -> Option<String> {
         When::back(
             s.rest_of(step).until.ok()??,
@@ -142,7 +138,7 @@ impl Sources {
             .iter()
             .filter_map(|step| {
                 let note = Self::step_rest_note(s, *step)?;
-                Some(format!("{} {note}", Self::short(*step)))
+                Some(format!("{} {note}", step.label()))
             })
             .collect()
     }
@@ -151,7 +147,7 @@ impl Sources {
         let mut notes: Vec<String> = vec![];
         for step in s.orders.plan.iter().chain(&s.orders.build) {
             if let Some(why) = Self::step_no_key(s, *step) {
-                let note = format!("{}, {why}", Self::short(*step));
+                let note = format!("{}, {why}", step.label());
                 if !notes.contains(&note) {
                     notes.push(note);
                 }

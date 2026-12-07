@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### My PRs History fold
+
+- **Added** My PRs now has a **History** fold at the bottom of the pane. It lists your merged and closed PRs by sprint, story and ticket.
+- **Added** Opening **History** searches each GitHub host once per check for your closed PRs. A new `pr_links` table keeps each PR's ticket, story and sprint past `keep_logs_days`.
+
 ### Close mark on every open side and bottom panel
 
 - **Added** Every open side or bottom panel now ends its head row with a close X button (`Close <title>`). Pressing it closes the panel, just like pressing its stripe button again.

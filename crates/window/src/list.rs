@@ -1,5 +1,6 @@
 use crate::chatstate::ChatUse;
 use crate::folds::Folds;
+use crate::historyview::HistoryView;
 use crate::inplace::InPlace;
 use crate::merged::Which;
 use crate::mergedview::{MergedGo, MergedView};
@@ -26,6 +27,7 @@ pub enum ListAction {
     Refresh,
     CheckNow,
     Merged(MergedGo),
+    HistoryOpened,
 }
 
 pub struct List<'a> {
@@ -95,6 +97,7 @@ impl List<'_> {
             selected,
             folds,
             merged,
+            history,
             pending,
             show,
             ..
@@ -109,7 +112,7 @@ impl List<'_> {
                     .answer
                     .as_ref()
                     .and_then(|answer| answer.list(Which::Mine));
-                let go = ui
+                let (go, opened_history) = ui
                     .scope(|ui| {
                         Self::cards(
                             ui,
@@ -119,7 +122,7 @@ impl List<'_> {
                             folds,
                             pending,
                         );
-                        yours.and_then(|list| {
+                        let go = yours.and_then(|list| {
                             MergedView {
                                 which: Which::Mine,
                                 list,
@@ -127,11 +130,22 @@ impl List<'_> {
                                 folds,
                             }
                             .ui(ui)
-                        })
+                        });
+                        let opened = my_prs.is_some()
+                            && HistoryView {
+                                answer: history.answer.as_ref(),
+                                failed: history.failed.as_deref(),
+                                reading: history.is_reading(),
+                                folds,
+                            }
+                            .ui(ui);
+                        (go, opened)
                     })
                     .inner;
                 if let Some(go) = go {
                     action = Some(ListAction::Merged(go));
+                } else if opened_history && action.is_none() {
+                    action = Some(ListAction::HistoryOpened);
                 }
             });
 

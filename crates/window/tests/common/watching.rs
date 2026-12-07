@@ -8,6 +8,7 @@ use prw_window::app::App;
 use prw_window::errors::{Acknowledge, ErrorsAnswer, Reveal, Summary};
 use prw_window::fields::Fields;
 use prw_window::health::Health;
+use prw_window::history::HistoryAnswer;
 use prw_window::logs::{LogName, LogsAnswer, LogsAsk};
 use prw_window::merged::{MergedAnswer, MergedPress};
 use prw_window::myprs::MyPrs;
@@ -175,6 +176,7 @@ pub struct Seen {
     pub update_reads: usize,
     pub updates: usize,
     pub merged_reads: Vec<Option<String>>,
+    pub history_reads: Vec<bool>,
     pub merged_presses: Vec<MergedPress>,
     pub held_merged: Vec<Sender<Answer<String>>>,
     pub recent: Vec<RecentAsk>,
@@ -239,6 +241,7 @@ pub struct Watching {
     update: Mutex<Queue<UpdateLine>>,
     update_now: Mutex<Queue<String>>,
     merged: Mutex<Queue<MergedAnswer>>,
+    history: Mutex<Queue<HistoryAnswer>>,
     merged_press: Mutex<Queue<String>>,
     merged_after: Mutex<Option<MergedAnswer>>,
     recent: Mutex<Queue<RecentAnswer>>,
@@ -276,6 +279,7 @@ impl Watching {
                 Ok("updated v1.261.16 -> v1.261.17".into()),
             )),
             merged: Mutex::new(Queue::new(vec![], Ok(merged_world()))),
+            history: Mutex::new(Queue::new(vec![], Ok(HistoryAnswer::default()))),
             merged_press: Mutex::new(Queue::new(vec![], Ok("Done".into()))),
             merged_after: Mutex::new(None),
             recent: Mutex::new(Queue::new(vec![], Ok(RecentAnswer::default()))),
@@ -367,6 +371,11 @@ impl Watching {
 
     pub fn merged_answers(self, answers: Vec<Answer<MergedAnswer>>) -> Self {
         *self.merged.lock().unwrap() = Queue::new(answers, Ok(merged_world()));
+        self
+    }
+
+    pub fn history_answers(self, answers: Vec<Answer<HistoryAnswer>>) -> Self {
+        *self.history.lock().unwrap() = Queue::new(answers, Ok(HistoryAnswer::default()));
         self
     }
 
@@ -601,6 +610,12 @@ impl Prw for Watching {
             Some(after) if pressed => Ok(after),
             _ => self.merged.lock().unwrap().take(),
         };
+        Self::answered(answer)
+    }
+
+    fn history(&self, open: bool) -> Receiver<Answer<HistoryAnswer>> {
+        self.seen.lock().unwrap().history_reads.push(open);
+        let answer = self.history.lock().unwrap().take();
         Self::answered(answer)
     }
 

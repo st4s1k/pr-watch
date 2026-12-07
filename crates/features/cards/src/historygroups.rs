@@ -380,13 +380,13 @@ impl HistoryGroups {
             if let Some(story) = claimed::story_in(row) {
                 meta.entry(story.to_string()).or_insert_with(|| {
                     let title = row["parent"]["title"].as_str().unwrap_or("").to_string();
-                    let url = if !site.is_empty() {
-                        format!("{site}/browse/{story}")
-                    } else {
+                    let url = if site.is_empty() {
                         row["url"]
                             .as_str()
                             .and_then(|u| u.rsplit_once('/'))
                             .map_or(String::new(), |(base, _)| format!("{base}/{story}"))
+                    } else {
+                        format!("{site}/browse/{story}")
                     };
                     TicketMeta { title, url }
                 });

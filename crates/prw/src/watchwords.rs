@@ -1,4 +1,4 @@
-use prw_core::action::{Parsed, Watch, WatchMove};
+use prw_action::action::{Parsed, Watch, WatchMove};
 use prw_core::pass::Pass;
 use prw_core::session::Kind;
 use prw_core::ticketboard::TicketBoard;

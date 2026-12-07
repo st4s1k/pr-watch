@@ -1,5 +1,5 @@
 use crate::Error;
-use prw_core::a2ui::UserAction;
+use prw_action::a2ui::UserAction;
 use prw_core::chat::{Chat, ENDED};
 use prw_core::check::Round;
 use prw_core::cli::models::Models;

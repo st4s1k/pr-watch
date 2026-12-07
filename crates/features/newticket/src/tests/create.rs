@@ -1,5 +1,5 @@
 use mockall::predicate::eq;
-use prw_core::action::DraftWord;
+use prw_action::action::DraftWord;
 use prw_core::jira::Fail;
 use prw_core::ticketboard::{MockTicketBoard, TicketBoard};
 use serde_json::{json, Value};

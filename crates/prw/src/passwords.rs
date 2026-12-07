@@ -1,6 +1,6 @@
-use prw_core::action::{Parsed, Pass, PassMove};
+use prw_action::action::{Parsed, Pass, PassMove};
+use prw_action::wire::Args;
 use prw_core::git::Git;
-use prw_core::wire::Args;
 use prw_pr::engine::Ctx;
 use prw_reviews::{
     Ask, Beat, ChecksPass, Close, ConflictPass, EndPass, Plan, PrivateReview, SessionWords, Settle,

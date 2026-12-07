@@ -10,12 +10,12 @@ use tokio::sync::mpsc::{unbounded_channel, UnboundedSender};
 
 use super::endpoint::{Duplex, Listener};
 use super::frame::{Frame, Kind, PROTOCOL};
+use super::hoststart::HostStart;
 use super::last::LastScreens;
 use super::termscreen::TermScreen;
 use super::HostError;
 use crate::log;
 use crate::log::Logs;
-use crate::wire::{split_command, Args};
 use prw_types::clock;
 use prw_types::sessionid::SessionId;
 use prw_types::statedir::StateDir;
@@ -74,60 +74,51 @@ impl Terminal {
     }
 }
 
-pub fn run(raw: &[String]) -> ExitCode {
-    let (head, command) = split_command(raw);
-    let parsed = Args::parse(head).and_then(|args| {
-        let state_dir =
-            StateDir::find(args.flag("--state-dir")).map_err(prw_types::failure::usage)?;
-        Ok((args, state_dir))
-    });
-    let Ok((args, state_dir)) = parsed else {
-        return ExitCode::from(2);
-    };
-    Logs::new(&state_dir).init();
-    let (Some(raw_id), false) = (args.words().first().copied(), command.is_empty()) else {
-        log::action("host: needs an id and a command");
-        return ExitCode::from(2);
-    };
-    let Ok(id) = raw_id.parse::<SessionId>() else {
-        log::action(&format!("host: {raw_id} is not a session id"));
-        return ExitCode::from(2);
-    };
-    let label = id.clone();
-    let meta = Meta {
-        id,
-        job: args.flag("--job").unwrap_or_default().to_string(),
-        ticket: args.flag("--ticket").unwrap_or_default().to_string(),
-        pr: args.flag("--pr").unwrap_or_default().to_string(),
-        since: clock::stamp(clock::now()),
-        command: command.to_vec(),
-    };
-    let runtime = match tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-    {
-        Ok(runtime) => runtime,
-        Err(why) => {
-            log::action(&format!("host {label}: no runtime: {why}"));
-            return ExitCode::from(2);
-        }
-    };
-    match runtime.block_on(Host::new(&state_dir).serve(meta)) {
-        Ok(code) => ExitCode::from(code),
-        Err(why) => {
-            log::action(&format!("host {label}: {why}"));
-            ExitCode::from(2)
-        }
-    }
-}
-
-struct Host<'a> {
+pub struct Host<'a> {
     state: &'a StateDir,
 }
 
 impl<'a> Host<'a> {
-    fn new(state: &'a StateDir) -> Self {
+    pub fn new(state: &'a StateDir) -> Self {
         Self { state }
+    }
+
+    pub fn run(&self, start: &HostStart) -> ExitCode {
+        Logs::new(self.state).init();
+        let (Some(raw_id), false) = (start.id, start.command.is_empty()) else {
+            log::action("host: needs an id and a command");
+            return ExitCode::from(2);
+        };
+        let Ok(id) = raw_id.parse::<SessionId>() else {
+            log::action(&format!("host: {raw_id} is not a session id"));
+            return ExitCode::from(2);
+        };
+        let label = id.clone();
+        let meta = Meta {
+            id,
+            job: start.job.to_string(),
+            ticket: start.ticket.to_string(),
+            pr: start.pr.to_string(),
+            since: clock::stamp(clock::now()),
+            command: start.command.to_vec(),
+        };
+        let runtime = match tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+        {
+            Ok(runtime) => runtime,
+            Err(why) => {
+                log::action(&format!("host {label}: no runtime: {why}"));
+                return ExitCode::from(2);
+            }
+        };
+        match runtime.block_on(self.serve(meta)) {
+            Ok(code) => ExitCode::from(code),
+            Err(why) => {
+                log::action(&format!("host {label}: {why}"));
+                ExitCode::from(2)
+            }
+        }
     }
 
     async fn serve(&self, meta: Meta) -> Result<u8, HostError> {

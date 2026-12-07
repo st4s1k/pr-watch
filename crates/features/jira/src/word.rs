@@ -1,11 +1,11 @@
 use std::io::{self, BufRead, Write};
 
-use prw_core::action::{JiraWord, Parsed};
+use prw_action::action::{JiraWord, Parsed};
+use prw_action::wire::Args;
 use prw_core::git::Git;
 use prw_core::jira::Fail;
 use prw_core::prreads::PrReads;
 use prw_core::ticketboard::TicketBoard;
-use prw_core::wire::Args;
 use prw_types::failure::{refused, usage, Failure, Reply};
 use prw_types::statedir::StateDir;
 use serde_json::Value;

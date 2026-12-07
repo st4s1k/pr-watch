@@ -1,4 +1,4 @@
-use prw_core::wire::Args;
+use prw_action::wire::Args;
 use serde_json::Value;
 
 use crate::kinds;

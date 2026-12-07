@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use prw_core::action::Word;
+use prw_action::action::Word;
 use prw_core::lent::Lent;
 
 use crate::keptoff::KeptOff;

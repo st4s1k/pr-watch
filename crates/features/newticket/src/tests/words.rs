@@ -1,5 +1,5 @@
 use mockall::predicate::{always, eq};
-use prw_core::action::DraftWord;
+use prw_action::action::DraftWord;
 use prw_core::jira::ticket::Person;
 use prw_core::ticketboard::MockTicketBoard;
 

@@ -1,8 +1,9 @@
+use prw_action::wire::{self, Args};
 use prw_core::config::Settings;
 use prw_core::log::{self, Logs};
+use prw_core::open::Target;
+use prw_core::store;
 use prw_core::table::{Limit, StateDef, TableDef};
-use prw_core::wire::{self, Args};
-use prw_core::{open, store};
 use prw_types::failure::{usage, Reply};
 use prw_types::{clock, paths};
 use serde_json::{json, Value};
@@ -140,7 +141,7 @@ impl Words<'_> {
             .create(true)
             .append(true)
             .open(&file);
-        open::path(&file).map_err(usage)?;
+        Target(&file).open().map_err(usage)?;
         Ok(format!("{}\n", file.display()))
     }
 

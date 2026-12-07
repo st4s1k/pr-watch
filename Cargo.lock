@@ -4813,6 +4813,7 @@ version = "0.1.0"
 dependencies = [
  "num-traits",
  "portable-pty",
+ "prw-action",
  "prw-activity",
  "prw-cards",
  "prw-chat",
@@ -4853,6 +4854,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "prw-action"
+version = "0.1.0"
+dependencies = [
+ "num-traits",
+ "prw-types",
+ "regex",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "prw-activity"
 version = "0.1.0"
 dependencies = [
@@ -4870,6 +4883,7 @@ name = "prw-cards"
 version = "0.1.0"
 dependencies = [
  "num-traits",
+ "prw-action",
  "prw-core",
  "prw-pr",
  "prw-reviews",
@@ -4888,6 +4902,7 @@ dependencies = [
  "base64 0.23.1",
  "jsonschema",
  "mockall",
+ "prw-action",
  "prw-core",
  "prw-sessions",
  "prw-types",
@@ -4908,7 +4923,6 @@ dependencies = [
  "keyring",
  "libc",
  "mockall",
- "num-traits",
  "portable-pty",
  "proptest",
  "prw-types",
@@ -4995,6 +5009,7 @@ dependencies = [
 name = "prw-fix"
 version = "0.1.0"
 dependencies = [
+ "prw-action",
  "prw-core",
  "prw-pr",
  "prw-push",
@@ -5008,6 +5023,7 @@ dependencies = [
 name = "prw-guard"
 version = "0.1.0"
 dependencies = [
+ "prw-action",
  "prw-core",
  "prw-errors",
  "prw-types",
@@ -5034,7 +5050,9 @@ dependencies = [
 name = "prw-host"
 version = "0.1.0"
 dependencies = [
+ "prw-action",
  "prw-core",
+ "prw-types",
  "winresource",
 ]
 
@@ -5056,6 +5074,7 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "mockall",
+ "prw-action",
  "prw-core",
  "prw-types",
  "prw-writing",
@@ -5075,6 +5094,7 @@ version = "0.1.0"
 dependencies = [
  "mockall",
  "num-traits",
+ "prw-action",
  "prw-core",
  "prw-errors",
  "prw-pr",
@@ -5103,6 +5123,7 @@ name = "prw-newticket"
 version = "0.1.0"
 dependencies = [
  "mockall",
+ "prw-action",
  "prw-chat",
  "prw-core",
  "prw-errors",
@@ -5123,6 +5144,7 @@ dependencies = [
  "mockall",
  "num-traits",
  "proptest",
+ "prw-action",
  "prw-core",
  "prw-types",
  "serde",
@@ -5135,6 +5157,7 @@ dependencies = [
 name = "prw-push"
 version = "0.1.0"
 dependencies = [
+ "prw-action",
  "prw-core",
  "prw-pr",
  "prw-sessions",
@@ -5173,6 +5196,7 @@ name = "prw-reviews"
 version = "0.1.0"
 dependencies = [
  "mockall",
+ "prw-action",
  "prw-core",
  "prw-errors",
  "prw-jira",
@@ -5197,6 +5221,7 @@ dependencies = [
  "futures-util",
  "getrandom 0.3.4",
  "mockall",
+ "prw-action",
  "prw-activity",
  "prw-cards",
  "prw-chat",
@@ -5231,6 +5256,7 @@ name = "prw-sessions"
 version = "0.1.0"
 dependencies = [
  "mockall",
+ "prw-action",
  "prw-core",
  "prw-errors",
  "prw-guard",
@@ -5250,6 +5276,7 @@ version = "0.1.0"
 dependencies = [
  "mockall",
  "num-traits",
+ "prw-action",
  "prw-core",
  "prw-errors",
  "prw-types",
@@ -5279,6 +5306,7 @@ dependencies = [
  "chrono",
  "getrandom 0.3.4",
  "mockall",
+ "prw-action",
  "prw-core",
  "prw-errors",
  "prw-jira",
@@ -5369,6 +5397,7 @@ dependencies = [
  "objc2-service-management",
  "objc2-user-notifications 0.3.2",
  "pollster 1.0.3",
+ "prw-action",
  "prw-core",
  "prw-dev",
  "prw-types",

@@ -1,6 +1,6 @@
-use prw_core::open::Window;
 use prw_core::programs::Programs;
 use prw_types::statedir::StateDir;
+use prw_types::window::Window;
 
 use crate::error::Restart;
 

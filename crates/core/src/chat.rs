@@ -4,6 +4,7 @@ use std::fmt::Write as _;
 
 use crate::store::{Connection, Store};
 use crate::ChatError;
+use prw_types::chatid::ChatId;
 use prw_types::clock;
 
 pub const ENDED: &str = "ended";
@@ -47,17 +48,8 @@ fn read(row: &Row) -> rusqlite::Result<Chat> {
 }
 
 impl Chat {
-    pub fn is_id(text: &str) -> bool {
-        text.len() == 8
-            && text
-                .bytes()
-                .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
-    }
-
     pub fn get(conn: &Connection, id: &str) -> Option<Chat> {
-        if !Self::is_id(id) {
-            return None;
-        }
+        ChatId::parse(id)?;
         conn.query_row(
             &format!("SELECT {COLUMNS} FROM chats WHERE id = ?1"),
             [id],

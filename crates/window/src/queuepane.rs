@@ -47,7 +47,7 @@ impl QueuePane<'_> {
         if let Some(why) = &self.state.failed {
             PaneHead::line(ui, &format!("Review queue did not answer: {why}"), t.amber);
         }
-        let order = InPlace::at(self.pending, Control::Queue(ORDER.into()), ORDER.into());
+        let order = InPlace::at(self.pending, Control::Queue(ORDER.into()), ORDER);
         if let Some(why) = order.why() {
             PaneHead::line(ui, why, t.red);
         }
@@ -82,7 +82,7 @@ impl QueuePane<'_> {
         let pressed = Frame::new()
             .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::COVER_PAD_Y))
             .show(ui, |ui| {
-                let own = InPlace::at(self.pending, Control::Queue("reset".into()), ORDER.into());
+                let own = InPlace::at(self.pending, Control::Queue("reset".into()), ORDER);
                 if own.draw(ui) {
                     return false;
                 }

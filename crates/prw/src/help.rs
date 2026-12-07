@@ -1,4 +1,4 @@
-use prw_core::action::Word;
+use prw_action::action::Word;
 use prw_types::failure::{usage, Reply};
 
 use crate::settingswords::SettingsWords;

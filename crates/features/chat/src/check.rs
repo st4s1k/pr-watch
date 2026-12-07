@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
 use jsonschema::{Draft, Registry, Validator};
-use prw_core::a2ui::{Drawn, Fault, Message, UserAction};
+use prw_action::a2ui::{Drawn, Fault, Message, UserAction};
 use serde_json::{json, Value};
 
 use crate::Error;

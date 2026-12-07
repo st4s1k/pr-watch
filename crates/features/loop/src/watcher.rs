@@ -2,8 +2,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
+use prw_action::action::LoopButton;
 use prw_core::account::Account;
-use prw_core::action::LoopButton;
 use prw_core::config::Settings;
 use prw_core::daily::Daily;
 use prw_core::notifier::Notifier;

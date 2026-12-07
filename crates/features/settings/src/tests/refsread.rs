@@ -2,7 +2,7 @@ use std::fs;
 use std::path::Path;
 
 use mockall::predicate::eq;
-use prw_core::action::Refs;
+use prw_action::action::Refs;
 use prw_core::git::{Failed, MockGit};
 use serde_json::json;
 

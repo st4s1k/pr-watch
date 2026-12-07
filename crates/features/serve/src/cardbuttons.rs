@@ -1,4 +1,4 @@
-use prw_core::action::{Button, FixButton, ReviewButton};
+use prw_action::action::{Button, FixButton, ReviewButton};
 use prw_core::caller::Caller;
 use prw_core::config::Settings;
 use prw_core::log::{self, Logs};

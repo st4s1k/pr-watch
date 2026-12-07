@@ -1,7 +1,7 @@
+use prw_action::action::{CardTalk, ChatPost, Parsed, Read, TicketDraft, Word, REFS_USAGE};
+use prw_action::wire::Args;
 use prw_chat::card_words::CardWords;
 use prw_chat::words::{ChatWord, Flags};
-use prw_core::action::{CardTalk, ChatPost, Parsed, Read, TicketDraft, Word, REFS_USAGE};
-use prw_core::wire::Args;
 use prw_reads::addresses::Address;
 use prw_reads::cardtext::CardText;
 use prw_reads::github::GitHubRead;

@@ -1,9 +1,9 @@
 use std::net::TcpStream;
 use std::time::Duration;
 
-use prw_core::action::LoopButton;
+use prw_action::action::LoopButton;
+use prw_action::wire;
 use prw_core::power::Power;
-use prw_core::wire;
 use prw_types::failure::{refused, usage, Reply};
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};

@@ -1,4 +1,4 @@
-crate::worded! {
+prw_types::worded! {
     Word {
         Version = "version",
         Db = "db",

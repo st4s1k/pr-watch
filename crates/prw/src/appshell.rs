@@ -7,7 +7,7 @@ use std::sync::mpsc::{channel, Receiver};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use prw_core::action::LoopButton;
+use prw_action::action::LoopButton;
 use prw_core::here::Here;
 use prw_core::programs::HostPrograms;
 use prw_errors::Report;

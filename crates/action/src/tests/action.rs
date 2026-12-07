@@ -267,11 +267,11 @@ fn the_window_runs_as_the_app_and_says_how_it_was_opened_again() {
     assert_eq!(window(&["--app"]), Some((true, None)));
     assert_eq!(
         window(&["--app", "--relaunched", "shown"]),
-        Some((true, Some(crate::open::Window::Shown)))
+        Some((true, Some(prw_types::window::Window::Shown)))
     );
     assert_eq!(
         window(&["--relaunched", "hidden"]),
-        Some((false, Some(crate::open::Window::Hidden)))
+        Some((false, Some(prw_types::window::Window::Hidden)))
     );
     assert_eq!(window(&["--relaunched", "sideways"]), None);
 }

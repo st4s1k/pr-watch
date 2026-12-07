@@ -8,7 +8,8 @@ use axum::{Json, Router};
 use prw_activity::sessionlog::SessionLog;
 use prw_core::cli::log::SessionLog as CliLog;
 use prw_core::config::Settings;
-use prw_core::{open, store};
+use prw_core::open::Target;
+use prw_core::store;
 use prw_sessions::record::Record;
 use prw_types::clock;
 use prw_types::prkey::PrKey;
@@ -118,7 +119,7 @@ async fn export(State(app): State<App>, Json(request): Json<Value>) -> Response 
             let name = file
                 .file_name()
                 .map(|name| name.to_string_lossy().into_owned());
-            let shown = if !app.lan && open::reveal(&file).is_ok() {
+            let shown = if !app.lan && Target(&file).reveal().is_ok() {
                 ", shown".to_string()
             } else {
                 format!(" in {}", file.parent().unwrap_or(&file).display())

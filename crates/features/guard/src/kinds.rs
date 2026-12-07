@@ -1,4 +1,4 @@
-use prw_core::action::Word;
+use prw_action::action::Word;
 use prw_core::session::Kind;
 
 macro_rules! ticket_text {

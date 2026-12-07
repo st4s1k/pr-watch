@@ -1,9 +1,9 @@
 use std::fmt::Write as _;
 use std::io::Read;
 
-use prw_core::action::{Flow, Parsed};
+use prw_action::action::{Flow, Parsed};
+use prw_action::wire::{self, Args};
 use prw_core::door::Moved;
-use prw_core::wire::{self, Args};
 use prw_pr::engine::Answer;
 use prw_pr::items::{ItemRow, PrItem};
 use prw_pr::job;

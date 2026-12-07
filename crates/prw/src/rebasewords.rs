@@ -1,5 +1,5 @@
-use prw_core::action::{Conflict, Parsed};
-use prw_core::wire::Args;
+use prw_action::action::{Conflict, Parsed};
+use prw_action::wire::Args;
 use prw_rebase::conflict::ConflictJob;
 use prw_types::failure::{usage, Reply};
 

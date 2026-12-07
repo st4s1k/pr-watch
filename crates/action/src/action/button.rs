@@ -5,7 +5,7 @@ use crate::wire::Args;
 use prw_types::failure::{refused, usage};
 use prw_types::prkey::PrKey;
 
-crate::worded! {
+prw_types::worded! {
     ButtonWord {
         Run = "run",
         Status = "status",

@@ -3,13 +3,13 @@ use std::sync::Arc;
 use crate::adapters::Adapters;
 use crate::buildwords::BuildWait;
 use crate::buttonwords::ButtonWords;
-use prw_core::action::Action;
+use prw_action::action::Action;
+use prw_action::wire::{self, Args};
 use prw_core::check::{Place, Round};
 use prw_core::config::Settings;
 use prw_core::daily::Daily;
 use prw_core::store::{Connection, Store};
 use prw_core::table::Registry;
-use prw_core::wire::{self, Args};
 use prw_core::{keep, log};
 use prw_pr::check::{Check, Progress, Report, Said};
 use prw_pr::engine::{Answer, Ctx};
@@ -56,9 +56,9 @@ impl App {
     fn jira(
         &self,
         args: &Args,
-        said: prw_core::action::Parsed<prw_core::action::JiraWord>,
+        said: prw_action::action::Parsed<prw_action::action::JiraWord>,
     ) -> Reply {
-        if let Ok(prw_core::action::JiraWord::Qa { key, .. }) = &said {
+        if let Ok(prw_action::action::JiraWord::Qa { key, .. }) = &said {
             if let Some(line) = prw_tickets::qa_waits(key, &self.open()?) {
                 return Err(refused(line));
             }

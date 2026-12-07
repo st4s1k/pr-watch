@@ -1,4 +1,4 @@
-use prw_core::action::{DraftWord, Parsed, TicketDraft};
+use prw_action::action::{DraftWord, Parsed, TicketDraft};
 use prw_core::chat::{Chat, ENDED};
 use prw_core::cli::provider::Provider;
 use prw_core::jira::adf;

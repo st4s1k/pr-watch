@@ -1,4 +1,4 @@
-use prw_core::action::{Hours, SettingsButton};
+use prw_action::action::{Hours, SettingsButton};
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 

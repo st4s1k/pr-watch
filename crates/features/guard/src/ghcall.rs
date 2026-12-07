@@ -1,7 +1,7 @@
 use crate::keptoff::KeptOff;
 use crate::limits::Limits;
 use crate::Error;
-use prw_core::action::Word;
+use prw_action::action::Word;
 
 const PAGES: [(&str, &str); 13] = [
     ("pr view", "c"),

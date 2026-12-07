@@ -1,7 +1,7 @@
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
-use prw_core::action::Button;
+use prw_action::action::Button;
 use serde_json::{json, Value};
 
 use crate::app::App;

@@ -1,4 +1,4 @@
-use prw_core::action::{Parsed, ReviewQueue};
+use prw_action::action::{Parsed, ReviewQueue};
 use prw_reviews::{Press, Said};
 use prw_types::failure::{refused, Reply};
 use std::fmt::Write as _;

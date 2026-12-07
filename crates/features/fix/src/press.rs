@@ -1,4 +1,4 @@
-use prw_core::action::{Button, FixButton, Tell, Told};
+use prw_action::action::{Button, FixButton, Tell, Told};
 use prw_core::config::Settings;
 use prw_core::filelock::FileLock;
 use prw_core::sessions::Sessions;

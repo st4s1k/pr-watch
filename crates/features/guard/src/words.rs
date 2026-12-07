@@ -4,8 +4,8 @@ use std::fmt::Write as _;
 use prw_core::cli::Cli;
 use prw_types::paths;
 
+use prw_action::wire::{json, Args};
 use prw_core::session::Kind;
-use prw_core::wire::{json, Args};
 use prw_types::failure::{usage, Reply};
 
 use crate::kinds::{self, spec};

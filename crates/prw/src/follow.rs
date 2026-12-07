@@ -1,8 +1,8 @@
 use std::io::Write;
 use std::time::Duration;
 
+use prw_action::wire::VERSION;
 use prw_core::store::Connection;
-use prw_core::wire::VERSION;
 use prw_types::clock;
 use prw_types::failure::{usage, Reply};
 use serde_json::{json, Value};

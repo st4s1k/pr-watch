@@ -1,5 +1,5 @@
-use prw_core::action::{Merge, Parsed};
-use prw_core::wire::Args;
+use prw_action::action::{Merge, Parsed};
+use prw_action::wire::Args;
 use prw_merge::checks::Checks;
 use prw_merge::waits::Waits;
 use prw_types::failure::Reply;

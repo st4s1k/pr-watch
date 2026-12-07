@@ -5349,6 +5349,7 @@ mod ticket_type {
         }
         sources(&crates.join("core/src"), &mut files);
         sources(&crates.join("store/src"), &mut files);
+        sources(&crates.join("adapters/src"), &mut files);
         sources(&crates.join("prw/src"), &mut files);
         let words = [
             "Step::Read",

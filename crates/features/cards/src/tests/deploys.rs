@@ -1,6 +1,6 @@
 use prw_core::branches::MockBranches;
 use prw_core::environment::Environment;
-use prw_core::gh::Failed;
+use prw_core::process::Failed;
 use prw_core::prreads::MockPrReads;
 use prw_core::GithubError;
 use prw_types::reponame::RepoName;

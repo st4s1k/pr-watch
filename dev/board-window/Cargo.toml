@@ -35,6 +35,7 @@ unsafe_op_in_unsafe_fn = "warn"
 eframe = { version = "0.37", features = ["persistence"] }
 prw-ui = { path = "../../crates/ui" }
 prw-chat = { path = "../../crates/features/chat" }
+prw-adapters = { path = "../../crates/adapters" }
 prw-core = { path = "../../crates/core" }
 prw-store = { path = "../../crates/store" }
 prw-types = { path = "../../crates/types" }

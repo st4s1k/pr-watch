@@ -1,5 +1,5 @@
-use crate::gh::Failed;
 use crate::github::Unread;
+use crate::process::Failed;
 use crate::GithubError;
 use prw_types::gitlogin::GitLogin;
 use prw_types::reposlug::RepoSlug;

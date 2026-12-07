@@ -1,7 +1,7 @@
 use crate::cmds::devhome::DevHome;
 use crate::Error;
+use prw_adapters::github::GhCli;
 use prw_core::branches::Branches;
-use prw_core::github::GhCli;
 use prw_updates::{download_verified, Edition, Release};
 use std::fs;
 use std::path::{Path, PathBuf};

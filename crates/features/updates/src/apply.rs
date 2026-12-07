@@ -252,7 +252,7 @@ impl Apply<'_> {
             Ok(dir) => dir,
             Err(why) => return Self::failed(format!("skills: not merged ({why})")),
         };
-        let step = Self::merge_skills(state_dir, git, &release, &Here::running_version());
+        let step = Self::merge_skills(state_dir, git, &release, &Here::running_version(git));
         log::action(&format!("update skills: {step}"));
         json!({"ok": !step.starts_with("skills: not"), "message": step, "steps": [step]})
     }

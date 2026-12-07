@@ -1,5 +1,5 @@
 disallowed-methods = [
-    { path = "prw_core::gh::Gh::find", reason = "GitHub is owned by the `GhCli` type in core" },
+    { path = "prw_adapters::gh::Gh::find", reason = "GitHub is owned by the `GhCli` type in prw-adapters" },
     { path = "std::process::Command::new", reason = "programs start in core only" },
     { path = "std::time::SystemTime::now", reason = "the clock is owned by `Clock` in core" },
     { path = "std::time::Instant::now", reason = "the clock is owned by `Clock` in core" },

@@ -30,14 +30,14 @@ pub enum GithubError {
 }
 
 impl GithubError {
-    pub(crate) fn from_gh(failed: Failed) -> GithubError {
+    pub fn from_gh(failed: Failed) -> GithubError {
         match failed {
             Failed::TimedOut => GithubError::GhTimedOut,
             Failed::Said(line) => GithubError::from_line(line),
         }
     }
 
-    pub(crate) fn from_line(line: String) -> GithubError {
+    pub fn from_line(line: String) -> GithubError {
         if line == GithubError::GhTimedOut.to_string() {
             GithubError::GhTimedOut
         } else if line.contains("Could not resolve to a node") {
@@ -52,6 +52,6 @@ impl GithubError {
     }
 }
 
-pub(crate) fn says_gone(line: &str) -> bool {
+pub fn says_gone(line: &str) -> bool {
     line.contains("404") || line.contains("Not Found")
 }

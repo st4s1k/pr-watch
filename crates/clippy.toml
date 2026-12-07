@@ -1,12 +1,12 @@
 # Who may run `gh`, start a program or read the clock (DECISIONS "The code is one tree of types under `App`", rule 5).
 # Each stray has an allow line, and the `reason` of its method below names the item that removes it.
-# `core`, `store`, `types` and the test kit own the outside world.
+# `core`, `store`, `types`, `adapters` and the test kit own the outside world.
 disallowed-methods = [
-    { path = "prw_core::gh::Gh::find", reason = "GitHub is owned by the `GhCli` type in core" },
-    { path = "prw_core::github::GhCli::find", reason = "adapters are built once in App (crates/prw/src/adapters.rs) and passed through traits" },
-    { path = "prw_core::gitcli::GitCli::find", reason = "adapters are built once in App (crates/prw/src/adapters.rs) and passed through traits" },
-    { path = "prw_core::jira::RestBoard::new", reason = "adapters are built once in App (crates/prw/src/adapters.rs) and passed through traits" },
-    { path = "prw_core::jira::RestBoard::with", reason = "adapters are built once in App (crates/prw/src/adapters.rs) and passed through traits" },
+    { path = "prw_adapters::gh::Gh::find", reason = "GitHub is owned by the `GhCli` type in prw-adapters" },
+    { path = "prw_adapters::github::GhCli::find", reason = "adapters are built once in App (crates/prw/src/adapters.rs) and passed through traits" },
+    { path = "prw_adapters::gitcli::GitCli::find", reason = "adapters are built once in App (crates/prw/src/adapters.rs) and passed through traits" },
+    { path = "prw_adapters::jira::RestBoard::new", reason = "adapters are built once in App (crates/prw/src/adapters.rs) and passed through traits" },
+    { path = "prw_adapters::jira::RestBoard::with", reason = "adapters are built once in App (crates/prw/src/adapters.rs) and passed through traits" },
     { path = "std::process::Command::new", reason = "programs start in core only" },
     { path = "std::time::SystemTime::now", reason = "the clock is owned by `Clock` in prw-types" },
     { path = "std::time::Instant::now", reason = "the clock is owned by `Clock` in prw-types" },

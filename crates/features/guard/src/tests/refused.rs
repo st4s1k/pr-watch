@@ -306,3 +306,31 @@ fn a_refused_prw_read_job_or_save_names_the_scratchpad_and_is_info() {
         no_session.err
     );
 }
+
+#[test]
+fn on_agy_a_refused_search_web_call_logs_as_info() {
+    let (s, folder) = world();
+    let review = limits("review", &folder, &[]);
+    let call = |name: &str| json!({"toolCall": {"name": name, "args": {"query": "x"}}});
+
+    let search = agy_hook(&s, &review, &call("search_web"));
+    assert!(refused(&search), "{}", search.err);
+    let hint = nothing_to_add(&s, "search_web");
+    assert!(hint.contains("kept off on purpose"), "{hint}");
+
+    let unknown = agy_hook(&s, &review, &call("nope_tool"));
+    assert!(refused(&unknown), "{}", unknown.err);
+    let gap = refusal_record(&s, "nope_tool");
+    assert_eq!(gap["severity"], "warning", "{gap}");
+}
+
+#[test]
+fn a_refused_python3_script_run_is_info_and_names_the_allowed_forms() {
+    let (s, folder) = world();
+    let build = limits("build", &folder, &[]);
+
+    let run = bash(&s, &build, &folder, "python3 tools/x.py");
+    assert!(refused(&run), "{}", run.err);
+    assert!(run.err.contains("python3 runs only as"), "{}", run.err);
+    nothing_to_add(&s, "python3 tools/x.py");
+}

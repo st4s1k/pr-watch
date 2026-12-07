@@ -1,7 +1,7 @@
 use std::time::Instant;
 
 use prw_core::branches::Branches as CoreBranches;
-use prw_core::claudelink::ClaudeLink;
+use prw_core::cli::provider::Provider;
 use prw_core::git::Git;
 use prw_core::jira::Fail;
 use prw_core::notifier::Notifier;
@@ -51,7 +51,7 @@ pub struct Check<'a> {
     pub state_dir: &'a StateDir,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
-    pub claude: &'a dyn ClaudeLink,
+    pub claude: &'a dyn Provider,
     pub notifier: &'a dyn Notifier,
     pub git: Option<&'a dyn Git>,
     pub branches: Option<&'a dyn CoreBranches>,
@@ -241,7 +241,7 @@ impl Check<'_> {
     fn handover_limited(
         state_dir: &StateDir,
         conn: &mut Connection,
-        claude: &dyn ClaudeLink,
+        claude: &dyn Provider,
         notifier: &dyn Notifier,
         board: Option<&dyn TicketBoard>,
         now: i64,

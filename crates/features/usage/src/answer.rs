@@ -1,6 +1,6 @@
 use num_traits::ToPrimitive;
-use prw_core::claudelink::ClaudeLink;
-use prw_core::claudenet::ClaudeNet;
+use prw_core::cli::provider::Provider;
+use prw_core::cli::providers::Providers;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
@@ -34,7 +34,7 @@ fn set(value: Option<f64>) -> Value {
 pub struct Answer<'a> {
     conn: &'a mut Connection,
     state_dir: &'a StateDir,
-    link: &'a dyn ClaudeLink,
+    link: &'a dyn Provider,
     now: i64,
     passes: Passes,
     agy_units: f64,
@@ -44,7 +44,7 @@ impl<'a> Answer<'a> {
     pub fn new(
         conn: &'a mut Connection,
         state_dir: &'a StateDir,
-        link: &'a dyn ClaudeLink,
+        link: &'a dyn Provider,
         now: i64,
         passes: &[Pass],
     ) -> Answer<'a> {
@@ -141,7 +141,7 @@ impl<'a> Answer<'a> {
         } else {
             String::new()
         };
-        let agy_meters: Vec<Value> = if ClaudeNet::new(state_dir)
+        let agy_meters: Vec<Value> = if Providers::new(state_dir)
             .login_state_for(Cli::Agy)
             .is_none()
         {

@@ -5,7 +5,6 @@ use serde_json::{json, Map, Value};
 
 use crate::cli::modelflags::ModelFlags;
 use crate::cli::Cli;
-use crate::TurnError;
 
 pub const TOOLS: [&str; 4] = ["Read", "Glob", "Grep", "Skill"];
 
@@ -57,10 +56,6 @@ pub(crate) fn agy_args(turn: &Turn) -> Vec<String> {
         }
     }
     args
-}
-
-pub(crate) fn ask(turn: &Turn) -> Result<String, TurnError> {
-    turn.cli.provider().turn(turn)
 }
 
 #[cfg(test)]

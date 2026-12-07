@@ -1,7 +1,7 @@
 use prw_core::account::Account;
 use prw_core::branches::Branches;
 use prw_core::check::Round;
-use prw_core::claudelink::ClaudeLink;
+use prw_core::cli::provider::Provider;
 use prw_core::git::Git;
 use prw_core::log;
 use prw_core::notifier::Notifier;
@@ -24,7 +24,7 @@ pub struct Act<'a> {
     pub git: Option<&'a dyn Git>,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
-    pub claude: &'a dyn ClaudeLink,
+    pub claude: &'a dyn Provider,
     pub notifier: &'a dyn Notifier,
     pub jira: Option<&'a dyn TicketBoard>,
 }

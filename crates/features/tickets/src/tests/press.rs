@@ -1,5 +1,5 @@
 use super::*;
-use prw_core::claudelink::MockClaudeLink;
+use prw_core::cli::provider::MockProvider;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
@@ -13,7 +13,7 @@ fn each_press_calls_its_own_owner() {
     let reg = Registry::default();
     let sessions = MockSessions::new();
     let programs = MockPrograms::new();
-    let claude = MockClaudeLink::new();
+    let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let press = Press {
         state_dir: &dir,

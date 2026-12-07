@@ -1,4 +1,4 @@
-use prw_core::claudenet::ClaudeNet;
+use prw_core::cli::providers::Providers;
 use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
 
@@ -66,7 +66,7 @@ impl Line {
             "State folder",
             crate::health::fix_of("state"),
         ));
-        if ClaudeNet::new(state_dir).wanted()
+        if Providers::new(state_dir).wanted()
             && settings.setting("auto_review")["background"] != false
         {
             lines.push(Line::new(

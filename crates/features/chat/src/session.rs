@@ -2,7 +2,7 @@ use crate::Error;
 use prw_core::a2ui::UserAction;
 use prw_core::chat::{Chat, ENDED};
 use prw_core::check::Round;
-use prw_core::claudelink::ClaudeLink;
+use prw_core::cli::provider::Provider;
 use prw_core::log;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
@@ -31,7 +31,7 @@ pub struct ChatSession<'a> {
     state_dir: &'a StateDir,
     sessions: &'a dyn Sessions,
     programs: &'a dyn Programs,
-    claude: Option<&'a dyn ClaudeLink>,
+    claude: Option<&'a dyn Provider>,
     notifier: Option<&'a dyn Notifier>,
     chat: &'a Chat,
     card: &'a str,
@@ -42,7 +42,7 @@ impl<'a> ChatSession<'a> {
         state_dir: &'a StateDir,
         sessions: &'a dyn Sessions,
         programs: &'a dyn Programs,
-        claude: &'a dyn ClaudeLink,
+        claude: &'a dyn Provider,
         notifier: &'a dyn Notifier,
         chat: &'a Chat,
     ) -> Self {

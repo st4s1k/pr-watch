@@ -1,5 +1,5 @@
-use crate::claudenet::ClaudeNet;
 use crate::cli::providerrule::ProviderRule;
+use crate::cli::providers::Providers;
 use crate::cli::Cli;
 use crate::config::Settings;
 use crate::session::Kind;
@@ -19,7 +19,7 @@ impl Pick {
     }
 
     pub fn for_state(state_dir: &StateDir, settings: &Settings, kind: Kind) -> Pick {
-        let net = ClaudeNet::new(state_dir);
+        let net = Providers::new(state_dir);
         Self::resolve(settings, kind, &|cli| net.login_state_for(cli).is_none())
     }
 

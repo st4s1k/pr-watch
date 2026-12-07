@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use prw_core::claudelink::MockClaudeLink;
+use prw_core::cli::provider::MockProvider;
 use prw_core::door::Call;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
@@ -73,7 +73,7 @@ fn read_after(
     let sessions = MockSessions::new();
     let mut programs = MockPrograms::new();
     programs.expect_find().returning(|_| None);
-    let claude = MockClaudeLink::new();
+    let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let now = BEGAN + minutes * 60;
     let mut lines = Reread {
@@ -172,7 +172,7 @@ fn a_late_step_whose_session_ended_gets_one_look() {
         .expect_find()
         .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
 
-    let claude = MockClaudeLink::new();
+    let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let first = Reread {
         state_dir: &dir,
@@ -220,7 +220,7 @@ fn a_step_no_session_was_ever_on_is_stopped_and_the_watch_is_not_asked() {
     let mut sessions = MockSessions::new();
     sessions.expect_start().times(0);
     let programs = MockPrograms::new();
-    let claude = MockClaudeLink::new();
+    let claude = MockProvider::new();
     let notifier = MockNotifier::new();
 
     Reread {

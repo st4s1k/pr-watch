@@ -1,4 +1,4 @@
-use prw_core::claudelink::MockClaudeLink;
+use prw_core::cli::provider::MockProvider;
 use prw_core::jira::ticket::{IssueType, Person, Ticket, TicketList, TicketStatus};
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
@@ -15,7 +15,7 @@ fn errors_after(name: &str, fail: &Fail) -> usize {
     let mut conn = prw_core::store::open(&state_dir.join("pr-watch.db")).unwrap();
     let sessions = MockSessions::new();
     let programs = MockPrograms::new();
-    let claude = MockClaudeLink::new();
+    let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let check = Check {
         state_dir: &state_dir,
@@ -76,7 +76,7 @@ fn a_search_answered_with_no_list_of_issues_is_a_failed_read_not_an_empty_one() 
     board
         .expect_my_tickets()
         .returning(|_| Err(failed("Jira's search answered with no list of issues")));
-    let claude = MockClaudeLink::new();
+    let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let sessions = MockSessions::new();
     let programs = MockPrograms::new();
@@ -117,7 +117,7 @@ fn opened_skips_a_young_read_and_read_now_reads_at_once_keeping_list_on_failure(
 
     let sessions = MockSessions::new();
     let programs = MockPrograms::new();
-    let claude = MockClaudeLink::new();
+    let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let mut untouched_board = MockTicketBoard::new();
     untouched_board.expect_me().times(0);
@@ -261,7 +261,7 @@ fn handover_limited_does_not_write_plan_until_when_continuation_cannot_start() {
     let lines = Check::handover_limited(
         &state_dir,
         &mut conn,
-        &prw_core::claudelink::MockClaudeLink::new(),
+        &prw_core::cli::provider::MockProvider::new(),
         &prw_core::notifier::MockNotifier::new(),
         None,
         1_000_000,

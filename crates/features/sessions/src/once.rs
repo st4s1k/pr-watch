@@ -1,4 +1,4 @@
-use prw_core::claudelink::ClaudeLink;
+use prw_core::cli::provider::Provider;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{keep, log};
@@ -14,7 +14,7 @@ pub struct Once<'a> {
     pub key: &'a str,
     pub ids: &'a [String],
     pub one: &'a Listed,
-    pub link: &'a dyn ClaudeLink,
+    pub link: &'a dyn Provider,
 }
 
 impl Once<'_> {

@@ -60,15 +60,15 @@ fn a_plan_with_no_window_grows_only_its_week() {
 }
 
 mod waiting {
-    use prw_core::claudelink::MockClaudeLink;
+    use prw_core::cli::provider::MockProvider;
     use prw_core::store;
 
     use super::*;
 
     const START: i64 = 1_796_205_600;
 
-    fn link(times: usize, answer: fn() -> PlanError) -> MockClaudeLink {
-        let mut link = MockClaudeLink::new();
+    fn link(times: usize, answer: fn() -> PlanError) -> MockProvider {
+        let mut link = MockProvider::new();
         link.expect_plan()
             .times(times)
             .returning(move || Err(answer()));
@@ -107,7 +107,7 @@ mod waiting {
             .collect()
     }
 
-    fn at(conn: &mut Connection, state_dir: &StateDir, link: &MockClaudeLink, now: i64) -> Current {
+    fn at(conn: &mut Connection, state_dir: &StateDir, link: &MockProvider, now: i64) -> Current {
         Current::now(conn, state_dir, link, now, &Passes::of(&[])).unwrap()
     }
 
@@ -164,7 +164,7 @@ mod waiting {
 
     #[test]
     fn a_reset_date_that_is_no_date_is_a_changed_answer_in_errors() {
-        let mut link = MockClaudeLink::new();
+        let mut link = MockProvider::new();
         link.expect_plan().returning(|| {
             Ok(Plan {
                 week: 37.0,

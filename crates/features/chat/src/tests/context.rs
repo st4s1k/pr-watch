@@ -300,7 +300,7 @@ fn the_chat_prompt_names_the_picked_cli() {
     let prev_places = std::env::var_os("PRW_PLACES");
     std::env::set_var("PATH", &bin);
     std::env::set_var("PRW_PLACES", &bin);
-    prw_core::claudenet::ClaudeNet::clear_cache();
+    prw_core::cli::providers::Providers::clear_cache();
 
     let state_dir = StateDir::new(&state_path);
     let chat = chat_with(serde_json::json!({}));
@@ -319,7 +319,7 @@ fn the_chat_prompt_names_the_picked_cli() {
         Some(v) => std::env::set_var("PRW_PLACES", v),
         None => std::env::remove_var("PRW_PLACES"),
     }
-    prw_core::claudenet::ClaudeNet::clear_cache();
+    prw_core::cli::providers::Providers::clear_cache();
     let _ = std::fs::remove_dir_all(&dir);
 
     assert!(default_text.contains("your user's own Claude Code session here"));
@@ -342,7 +342,7 @@ fn the_chat_prompt_uses_only_signed_in_provider_when_cli_is_unset() {
     let prev_places = std::env::var_os("PRW_PLACES");
     std::env::set_var("PATH", &bin);
     std::env::set_var("PRW_PLACES", &bin);
-    prw_core::claudenet::ClaudeNet::clear_cache();
+    prw_core::cli::providers::Providers::clear_cache();
 
     let state_dir = StateDir::new(dir.join("state"));
     std::fs::create_dir_all(&state_dir).unwrap();
@@ -358,7 +358,7 @@ fn the_chat_prompt_uses_only_signed_in_provider_when_cli_is_unset() {
         Some(v) => std::env::set_var("PRW_PLACES", v),
         None => std::env::remove_var("PRW_PLACES"),
     }
-    prw_core::claudenet::ClaudeNet::clear_cache();
+    prw_core::cli::providers::Providers::clear_cache();
     let _ = std::fs::remove_dir_all(&dir);
 
     assert!(
@@ -388,7 +388,7 @@ fn the_chat_prompt_follows_a_chat_provider_rule() {
     let prev_places = std::env::var_os("PRW_PLACES");
     std::env::set_var("PATH", &bin);
     std::env::set_var("PRW_PLACES", &bin);
-    prw_core::claudenet::ClaudeNet::clear_cache();
+    prw_core::cli::providers::Providers::clear_cache();
 
     let state_dir = StateDir::new(&state_path);
     std::fs::write(
@@ -414,7 +414,7 @@ fn the_chat_prompt_follows_a_chat_provider_rule() {
         Some(v) => std::env::set_var("PRW_PLACES", v),
         None => std::env::remove_var("PRW_PLACES"),
     }
-    prw_core::claudenet::ClaudeNet::clear_cache();
+    prw_core::cli::providers::Providers::clear_cache();
     let _ = std::fs::remove_dir_all(&dir);
 
     assert!(

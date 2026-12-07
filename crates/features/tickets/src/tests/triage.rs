@@ -2,7 +2,7 @@ use std::fs;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use mockall::predicate::eq;
-use prw_core::claudelink::MockClaudeLink;
+use prw_core::cli::provider::MockProvider;
 use prw_core::jira::ticket::Ticket;
 use prw_core::jira::Fail;
 use prw_core::keep;
@@ -76,7 +76,7 @@ fn an_untouched_storys_unassigned_subtasks_are_sorted_once_and_yours_is_assigned
     fs::write(rules.join("team.md"), "Pipeline subtasks are devops'\n").unwrap();
 
     let read = data(&[sub("PRJ-11", ""), sub("PRJ-12", ""), sub("PRJ-13", "Ana")]);
-    let mut claude = MockClaudeLink::new();
+    let mut claude = MockProvider::new();
     claude
         .expect_turn()
         .times(1)
@@ -133,7 +133,7 @@ fn a_subtask_jira_says_someone_has_by_now_is_not_assigned_and_a_story_with_a_pr_
     let (state_dir, mut conn) = world("taken");
     let read = data(&[sub("PRJ-11", "")]);
 
-    let mut claude = MockClaudeLink::new();
+    let mut claude = MockProvider::new();
     claude
         .expect_turn()
         .times(1)
@@ -170,7 +170,7 @@ fn a_subtask_jira_says_someone_has_by_now_is_not_assigned_and_a_story_with_a_pr_
             &serde_json::to_string(&picture).unwrap(),
         )
         .unwrap();
-    let mut no_claude = MockClaudeLink::new();
+    let mut no_claude = MockProvider::new();
     no_claude.expect_turn().times(0);
     let mut no_board = MockTicketBoard::new();
     no_board.expect_assign_ticket().times(0);
@@ -187,7 +187,7 @@ fn an_answer_that_does_not_read_is_unsure_and_a_failed_write_is_in_errors_and_tr
     let (state_dir, mut conn) = world("unsure");
     let read = data(&[sub("PRJ-11", ""), sub("PRJ-12", "")]);
 
-    let mut claude = MockClaudeLink::new();
+    let mut claude = MockProvider::new();
     claude
         .expect_turn()
         .times(1)
@@ -252,10 +252,10 @@ fn triage_sort_uses_only_signed_in_provider_when_cli_is_unset() {
     let prev_places = std::env::var_os("PRW_PLACES");
     std::env::set_var("PATH", &bin);
     std::env::set_var("PRW_PLACES", &bin);
-    prw_core::claudenet::ClaudeNet::clear_cache();
+    prw_core::cli::providers::Providers::clear_cache();
 
     let read = data(&[sub("PRJ-11", "")]);
-    let mut claude = MockClaudeLink::new();
+    let mut claude = MockProvider::new();
     claude.expect_turn().times(1).returning(|turn| {
         assert_eq!(turn.cli, prw_core::cli::Cli::Agy);
         Ok(r#"{"PRJ-11": {"for": "you"}}"#.into())
@@ -289,7 +289,7 @@ fn triage_sort_uses_only_signed_in_provider_when_cli_is_unset() {
         Some(v) => std::env::set_var("PRW_PLACES", v),
         None => std::env::remove_var("PRW_PLACES"),
     }
-    prw_core::claudenet::ClaudeNet::clear_cache();
+    prw_core::cli::providers::Providers::clear_cache();
     let _ = fs::remove_dir_all(&state_dir);
 }
 
@@ -315,7 +315,7 @@ fn triage_applies_plan_rule_model_effort_and_falls_back_on_usage_hold() {
     let prev_places = std::env::var_os("PRW_PLACES");
     std::env::set_var("PATH", &bin);
     std::env::set_var("PRW_PLACES", &bin);
-    prw_core::claudenet::ClaudeNet::clear_cache();
+    prw_core::cli::providers::Providers::clear_cache();
 
     fs::write(
         state_dir.config(),
@@ -323,7 +323,7 @@ fn triage_applies_plan_rule_model_effort_and_falls_back_on_usage_hold() {
     )
     .unwrap();
     let read = data(&[sub("PRJ-21", "")]);
-    let mut claude = MockClaudeLink::new();
+    let mut claude = MockProvider::new();
     claude
         .expect_turn()
         .times(1)
@@ -348,7 +348,7 @@ fn triage_applies_plan_rule_model_effort_and_falls_back_on_usage_hold() {
         .note_put("plan-until", "claude", &(NOW + 3600).to_string())
         .unwrap();
     let read2 = data(&[sub("PRJ-22", "")]);
-    let mut claude2 = MockClaudeLink::new();
+    let mut claude2 = MockProvider::new();
     claude2
         .expect_turn()
         .times(1)
@@ -372,6 +372,6 @@ fn triage_applies_plan_rule_model_effort_and_falls_back_on_usage_hold() {
         Some(v) => std::env::set_var("PRW_PLACES", v),
         None => std::env::remove_var("PRW_PLACES"),
     }
-    prw_core::claudenet::ClaudeNet::clear_cache();
+    prw_core::cli::providers::Providers::clear_cache();
     let _ = fs::remove_dir_all(&state_dir);
 }

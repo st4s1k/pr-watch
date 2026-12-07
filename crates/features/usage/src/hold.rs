@@ -1,5 +1,5 @@
 use num_traits::ToPrimitive;
-use prw_core::claudelink::ClaudeLink;
+use prw_core::cli::provider::Provider;
 use prw_core::clock;
 use prw_core::config::Settings;
 use prw_core::notifier::Notifier;
@@ -24,7 +24,7 @@ const TOLD_DAY: Note = Note {
 
 pub struct Hold<'a> {
     state_dir: &'a StateDir,
-    link: &'a dyn ClaudeLink,
+    link: &'a dyn Provider,
     notifier: &'a dyn Notifier,
 }
 
@@ -85,7 +85,7 @@ fn last_hours(week: Option<&Period>, now: i64) -> bool {
 impl<'a> Hold<'a> {
     pub fn new(
         state_dir: &'a StateDir,
-        link: &'a dyn ClaudeLink,
+        link: &'a dyn Provider,
         notifier: &'a dyn Notifier,
     ) -> Self {
         Self {

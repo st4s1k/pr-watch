@@ -1,4 +1,4 @@
-use prw_core::claudenet::{self, ClaudeNet};
+use prw_core::cli::providers::Providers;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
 use prw_core::sessions::Sessions;
@@ -196,7 +196,7 @@ impl Local<'_> {
             "background:agy"
         };
         let problem = Problem::new(id, format!("{} cannot be used: {why}", cli.name()));
-        if claudenet::is_logged_out(why) {
+        if Providers::is_logged_out(why) {
             problem
                 .with_fix(format!("Run {} in a terminal.", cli.sign_in_command_text()))
                 .with_sign_in(cli.word(), cli.sign_in_command_text())
@@ -206,7 +206,7 @@ impl Local<'_> {
     }
 
     pub(crate) fn claude(&self) -> Vec<Problem> {
-        let net = ClaudeNet::new(self.state_dir);
+        let net = Providers::new(self.state_dir);
         if !net.wanted() {
             return Vec::new();
         }
@@ -235,7 +235,7 @@ impl Local<'_> {
     }
 
     pub(crate) fn agy_telemetry(&self) -> Option<Problem> {
-        if !ClaudeNet::new(self.state_dir)
+        if !Providers::new(self.state_dir)
             .used_clis()
             .contains(&Cli::Agy)
         {

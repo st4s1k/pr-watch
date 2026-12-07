@@ -2960,7 +2960,7 @@ fn claude_stage_args_match_trait() {
     ];
     assert_eq!(got, words(&expected));
     let from_trait = prw_core::cli::Cli::Claude.provider().command(
-        prw_core::cli::runcommand::RunCommand::Headless(&prw_core::cli::headless::Headless {
+        &prw_core::cli::runcommand::RunCommand::Headless(&prw_core::cli::headless::Headless {
             prompt: "Plan it.".into(),
             conversation: "sid-1".into(),
             name: "pr-watch-tools".into(),
@@ -3015,7 +3015,7 @@ fn agy_stage_args_match_trait() {
     ];
     assert_eq!(got, words(&expected));
     let from_trait = prw_core::cli::Cli::Agy.provider().command(
-        prw_core::cli::runcommand::RunCommand::Headless(&prw_core::cli::headless::Headless {
+        &prw_core::cli::runcommand::RunCommand::Headless(&prw_core::cli::headless::Headless {
             prompt: "Build it.".into(),
             conversation: "conv-9".into(),
             name: String::new(),

@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use prw_core::branches::MockBranches;
-use prw_core::claudelink::MockClaudeLink;
+use prw_core::cli::provider::MockProvider;
 use prw_core::config::Settings;
 use prw_core::git::MockGit;
 use prw_core::keep;
@@ -60,7 +60,7 @@ pub(crate) struct Mocks {
     pub branches: MockBranches,
     pub sessions: MockSessions,
     pub programs: MockPrograms,
-    pub claude: MockClaudeLink,
+    pub claude: MockProvider,
     pub notifier: MockNotifier,
 }
 

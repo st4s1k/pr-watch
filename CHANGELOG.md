@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Unified model provider port
+
+- **Changed** Nothing changes for you. PR Watch now calls one 25-method `Provider` port and `Providers` helper instead of `ClaudeLink`, `ClaudeCli`, `ClaudeNet`, and hook branches in `event.rs`.
+
 ### Draw lag ignores an unfocused window
 
 - **Changed** Fewer false draw lag warnings in the log. An unfocused window no longer counts as watching, even when macOS still draws it within 12 s.

@@ -260,7 +260,7 @@ fn put_reports_open_rebase_dirty_without_carry_missing_base_and_pop_clash() {
 #[test]
 fn follow_skips_mid_turn_and_tells_build_session_on_stop() {
     use mockall::predicate::{eq, function};
-    use prw_core::claudelink::MockClaudeLink;
+    use prw_core::cli::provider::MockProvider;
     use prw_core::door::Call;
     use prw_core::git::MockGit;
     use prw_core::notifier::MockNotifier;
@@ -314,7 +314,7 @@ fn follow_skips_mid_turn_and_tells_build_session_on_stop() {
     Record::claim(&mut conn, &record, false).unwrap();
 
     let programs = MockPrograms::new();
-    let claude = MockClaudeLink::new();
+    let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let untouched_sessions = MockSessions::new();
     let untouched_git = MockGit::new();

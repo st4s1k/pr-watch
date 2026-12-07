@@ -1,5 +1,5 @@
 use prw_core::chat::Chat;
-use prw_core::claudelink::ClaudeLink;
+use prw_core::cli::provider::Provider;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
@@ -18,7 +18,7 @@ pub struct Api<'a> {
     state_dir: &'a StateDir,
     sessions: &'a dyn Sessions,
     programs: &'a dyn Programs,
-    claude: &'a dyn ClaudeLink,
+    claude: &'a dyn Provider,
     notifier: &'a dyn Notifier,
     conn: &'a mut Connection,
     now: i64,
@@ -30,7 +30,7 @@ impl<'a> Api<'a> {
         state_dir: &'a StateDir,
         sessions: &'a dyn Sessions,
         programs: &'a dyn Programs,
-        claude: &'a dyn ClaudeLink,
+        claude: &'a dyn Provider,
         notifier: &'a dyn Notifier,
         conn: &'a mut Connection,
         now: i64,

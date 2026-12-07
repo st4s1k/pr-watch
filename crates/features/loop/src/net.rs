@@ -1,5 +1,5 @@
 use prw_core::account::Account;
-use prw_core::claudenet::ClaudeNet;
+use prw_core::cli::providers::Providers;
 use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
 
@@ -24,7 +24,7 @@ impl Place {
     pub fn waiting_for(state_dir: &StateDir, account: Option<&dyn Account>) -> Option<Self> {
         if Self::github_gone(state_dir, account) {
             Some(Self::GitHub)
-        } else if ClaudeNet::new(state_dir).gone() {
+        } else if Providers::new(state_dir).gone() {
             Some(Self::Claude)
         } else {
             None

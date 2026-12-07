@@ -33,7 +33,7 @@ use super::models::Models;
 use super::ownpath::OwnPath;
 use super::provider::Provider;
 use super::providererror::ProviderError;
-use super::providerinfo::ProviderInfo;
+use super::providerinfo::{ProviderInfo, FLAG_GUARD_READS_AGENTS, FLAG_SESSION_FOLDER};
 use super::runcommand::RunCommand;
 use super::stream::StreamEvent;
 use super::tools::Tools;
@@ -113,10 +113,7 @@ const INFO: ProviderInfo = ProviderInfo {
     probe_url: None,
     probe_env: &[],
     login_probe_args: &["models"],
-    needs_session_folder: true,
-    guard_reads_session_agents: true,
-    guard_allows_helper: false,
-    guard_allows_other: false,
+    flags: FLAG_SESSION_FOLDER | FLAG_GUARD_READS_AGENTS,
     guard_denies: &[
         "command(gh pr merge *)",
         "command(git merge *)",
@@ -128,14 +125,11 @@ const INFO: ProviderInfo = ProviderInfo {
     guard_web_denies: &["search_web"],
     refused_words: "A refused shell command is one command, not a shut shell. Try the `prw` word, or the read_file tool, before you stop.",
     session_skill_prefix: None,
-    has_skill_tool: false,
-    claude_model_rules: false,
     defaults: &DEFAULTS,
     fallback_default: ModelDefault {
         model: "gemini-4-carbon",
         effort: "medium",
     },
-    has_local_usage_hold: false,
     log_source_suffix: "-agy",
     attribution_prefixes: &["co-authored-by:"],
     attribution_contains: &["generated with antigravity"],
@@ -268,7 +262,7 @@ impl Provider for Agy {
         Ok(String::new())
     }
 
-    fn command<'a>(&self, run: RunCommand<'a>) -> Vec<String> {
+    fn command<'a>(&self, run: &'a RunCommand<'a>) -> Vec<String> {
         match run {
             RunCommand::Launch(launch) => launch.agy_command(),
             RunCommand::Headless(headless) => headless.agy_args(),
@@ -345,24 +339,24 @@ impl Provider for Agy {
         }
     }
 
-    fn hook_reply<'a>(&self, reply: HookReply<'a>) -> Option<String> {
+    fn hook_reply<'a>(&self, reply: &'a HookReply<'a>) -> Option<String> {
         match reply {
             HookReply::Ok { .. } | HookReply::Prompt { .. } => Some("{}\n".into()),
             HookReply::Ended { word, .. } => {
-                if word == "ask" {
+                if *word == "ask" {
                     Some("{\"decision\":\"allow\"}\n".into())
                 } else {
                     Some("{}\n".into())
                 }
             }
             HookReply::Start { story, .. } => {
-                if !story.trim().is_empty() {
+                if story.trim().is_empty() {
+                    Some("{}\n".into())
+                } else {
                     Some(format!(
                         "{}\n",
                         json!({"injectSteps": [{"systemMessage": {"systemMessage": story}}]})
                     ))
-                } else {
-                    Some("{}\n".into())
                 }
             }
             HookReply::Ask { .. } => Some("{\"decision\":\"allow\"}\n".into()),
@@ -601,7 +595,7 @@ impl Provider for Agy {
         }
     }
 
-    fn limit_hit<'a>(&self, source: LimitSource<'a>) -> Option<LimitHit> {
+    fn limit_hit<'a>(&self, source: &'a LimitSource<'a>) -> Option<LimitHit> {
         match source {
             LimitSource::Log(entries) => {
                 for entry in entries.iter().rev() {

@@ -1,6 +1,6 @@
 use prw_core::account::Account;
 use prw_core::branches::Branches;
-use prw_core::claudelink::ClaudeLink;
+use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::notifier::Notifier;
@@ -61,7 +61,7 @@ pub struct Start<'a> {
     pub(crate) state_dir: &'a StateDir,
     pub(crate) sessions: &'a dyn Sessions,
     pub(crate) programs: &'a dyn Programs,
-    pub(crate) link: &'a dyn ClaudeLink,
+    pub(crate) link: &'a dyn Provider,
     pub(crate) notifier: &'a dyn Notifier,
     pub(crate) github: Option<Github<'a>>,
     pub(crate) account: Option<&'a dyn Account>,
@@ -96,7 +96,7 @@ impl<'a> Start<'a> {
         state_dir: &'a StateDir,
         sessions: &'a dyn Sessions,
         programs: &'a dyn Programs,
-        link: &'a dyn ClaudeLink,
+        link: &'a dyn Provider,
         notifier: &'a dyn Notifier,
     ) -> Self {
         Self {
@@ -224,7 +224,7 @@ impl<'a> Start<'a> {
                 return Ok(false);
             }
             let other = cli.other();
-            if prw_core::claudenet::ClaudeNet::new(self.state_dir)
+            if prw_core::cli::providers::Providers::new(self.state_dir)
                 .login_state_for(other)
                 .is_some()
             {
@@ -233,7 +233,7 @@ impl<'a> Start<'a> {
             if PlanLimit::until(ctx.conn, other, now)?.is_some() {
                 return Ok(false);
             }
-            if other.provider().info().has_local_usage_hold {
+            if other.provider().info().has_local_usage_hold() {
                 if prw_usage::hold::Hold::new(self.state_dir, self.link, self.notifier)
                     .check(ctx.conn, "review", ctx.now, passes)?
                     .is_some()
@@ -262,7 +262,7 @@ impl<'a> Start<'a> {
                 plan_held = true;
             }
         }
-        if !plan_held && !cli.provider().info().has_local_usage_hold {
+        if !plan_held && !cli.provider().info().has_local_usage_hold() {
             if let Some(reset) =
                 prw_sessions::handover::Handover::agy_out_until(self.state_dir, &model, now)
             {
@@ -284,7 +284,7 @@ impl<'a> Start<'a> {
                 holds.push(hold("limit", Day::midnight(ctx.now)));
             }
         }
-        if cli.provider().info().has_local_usage_hold {
+        if cli.provider().info().has_local_usage_hold() {
             if let Some(held) = prw_usage::hold::Hold::new(self.state_dir, self.link, self.notifier)
                 .check(ctx.conn, "review", ctx.now, &passes)?
             {

@@ -12,6 +12,7 @@ fn a_job_with_no_pr_yet_has_no_pr_key() {
         input: "",
         short: false,
         pass: Pass::Full,
+        model: None,
     };
     assert_eq!(job("").pr_key(), "");
     assert_eq!(job("171").pr_key(), "acme-orders#171");
@@ -27,6 +28,7 @@ fn name(kind: Kind, ticket: &str, repo: &str, pr: &str) -> String {
         input: "",
         short: false,
         pass: Pass::Full,
+        model: None,
     }
     .name()
 }
@@ -141,6 +143,7 @@ fn job(kind: Kind, short: bool) -> Job<'static> {
         input: "",
         short,
         pass: Pass::Full,
+        model: None,
     }
 }
 
@@ -361,5 +364,58 @@ fn each_provider_starts_with_its_own_default_and_override() {
     assert_eq!(
         model_of(Kind::Review, Pass::Full, &both, Cli::Agy),
         ("gemini-4-carbon".into(), "medium".into())
+    );
+}
+
+fn chosen_for_chat(settings: &str, own: Option<(&str, &str)>) -> (String, String) {
+    let dir = std::env::temp_dir().join(format!(
+        "prw-chosen-{}-{}",
+        own.map_or("none", |(name, _)| name),
+        std::process::id()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    let state = StateDir::new(&dir);
+    std::fs::write(state.config(), settings).unwrap();
+    let chat = Job {
+        model: own.map(|(name, effort)| Model {
+            name: name.into(),
+            effort: effort.into(),
+        }),
+        ..job(Kind::Chat, false)
+    };
+    let pick = Pick {
+        cli: Cli::Claude,
+        model: String::new(),
+        effort: String::new(),
+        why: String::new(),
+    };
+    let model = Options::chosen(&chat, &state, &pick);
+    std::fs::remove_dir_all(&dir).unwrap();
+    (model.name, model.effort)
+}
+
+const CHAT_ROW: &str = r#"{"auto_review":{"models":{"chat":{"model":"haiku","effort":"low"}}}}"#;
+
+#[test]
+fn a_chat_job_with_its_own_model_runs_on_it() {
+    assert_eq!(
+        chosen_for_chat(CHAT_ROW, Some(("sonnet", "high"))),
+        ("sonnet".into(), "high".into())
+    );
+}
+
+#[test]
+fn a_chat_job_pair_from_another_provider_falls_back() {
+    assert_eq!(
+        chosen_for_chat(CHAT_ROW, Some(("gemini-4-neon", "unheard"))),
+        ("haiku".into(), "low".into())
+    );
+}
+
+#[test]
+fn a_new_chat_takes_the_chat_row() {
+    assert_eq!(
+        chosen_for_chat(CHAT_ROW, None),
+        ("haiku".into(), "low".into())
     );
 }

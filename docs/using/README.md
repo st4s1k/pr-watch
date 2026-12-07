@@ -114,6 +114,10 @@ subtasks'); `unclaim-ticket <KEY>` lets it go. On a PR a session of yours holds,
 clean chat with nothing said yet, also a tab after **Clear**, shows five questions that send themselves: **Stand-up**,
 **What waits on whom**, **Overnight**, **Sprint end** and **Jira vs reality**. Typing anything else works too.
 
+The message box has a model and effort picker left of **Send**, such as *"Opus · medium"*. A new chat takes both from
+⚙ Settings → Reviews → **Model per kind of session**. A pick restarts that chat's session in the same conversation.
+While the session works on a reply, the pick applies from the next reply.
+
 **New ticket**, the button at the right of My tickets' title (with a Jira login), opens its chat in the side column, a full-height
 sheet on a phone. Each chat is a tab: **×** hides it, and the eraser (**Clear**) ends its session and starts a clean chat in the tab. Paste or attach anything with **+ Attach**: a thread, Jira comments, notes, a log. A pasted text over 200 characters becomes a row; shorter text is typed. A pasted screenshot and a file copied in Finder become rows too. **Picture or file…** shows the system's file dialog. A click on a picture's thumbnail shows it large. Its own session reads
 it, your board, the open PRs and the code they touch, then names a ticket that may be the same, asks what it is unsure

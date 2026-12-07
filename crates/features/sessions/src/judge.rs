@@ -159,6 +159,7 @@ impl Judge<'_> {
             input: text,
             short: false,
             pass: Pass::Full,
+            model: None,
         };
         if let Started::Started(judge) = Launcher::of(
             self.state_dir,

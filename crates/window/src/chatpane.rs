@@ -29,6 +29,7 @@ pub enum ChatGo {
     Terminal(Watch),
     Draft(DraftGo),
     Files,
+    Model(String, String),
     #[cfg(feature = "dev")]
     DevChat,
 }

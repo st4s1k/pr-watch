@@ -129,6 +129,7 @@ fn a_resumed_window_hears_only_the_job_s_words() {
         input: "the news",
         short: false,
         pass: Pass::Full,
+        model: None,
     };
     let mut options = Options::of(
         &job,
@@ -154,6 +155,7 @@ fn a_session_s_environment_names_its_kind() {
         input: "",
         short: false,
         pass: Pass::Full,
+        model: None,
     };
     let env = Launcher::of(
         &state,
@@ -202,6 +204,7 @@ fn job_of(kind: Kind, ticket: &'static str, pr: &'static str) -> Job<'static> {
         input: "the context",
         short: false,
         pass: Pass::Full,
+        model: None,
     }
 }
 
@@ -425,6 +428,7 @@ fn a_session_links_a_missing_session_only_skill_from_release_and_starts() {
         input: "run",
         short: false,
         pass: Pass::Full,
+        model: None,
     };
 
     let started = launcher.start(&job).unwrap();
@@ -454,6 +458,7 @@ fn a_session_whose_release_lacks_its_session_only_skill_still_returns_skill_miss
         input: "run",
         short: false,
         pass: Pass::Full,
+        model: None,
     };
 
     let err = launcher.start(&job).unwrap_err();
@@ -491,6 +496,7 @@ fn an_agy_session_links_a_missing_session_only_skill_from_release_and_starts() {
         input: "run",
         short: false,
         pass: Pass::Full,
+        model: None,
     };
 
     let started = launcher.start(&job).unwrap();
@@ -758,6 +764,7 @@ fn start_resolves_provider_from_signed_in_state_and_records_signed_out_rule_reas
         input: "review",
         short: false,
         pass: Pass::Full,
+        model: None,
     };
     let Started::Started(id) = launcher.start(&job).unwrap() else {
         panic!("expected started");
@@ -787,6 +794,7 @@ fn start_resolves_provider_from_signed_in_state_and_records_signed_out_rule_reas
         input: "review",
         short: false,
         pass: Pass::Full,
+        model: None,
     };
     let Started::Started(id2) = launcher.start(&job2).unwrap() else {
         panic!("expected started");
@@ -922,6 +930,7 @@ fn resuming_an_orchestrator_rule_session_keeps_model_settings_and_guard_flag() {
         input: "build it",
         short: false,
         pass: Pass::Full,
+        model: None,
     };
 
     let mut sessions = MockSessions::new();
@@ -1065,6 +1074,7 @@ fn start_from_applies_build_provider_rule_model_effort_and_fallback() {
         input: "build it",
         short: false,
         pass: Pass::Full,
+        model: None,
     };
     let Started::Started(build_id) = launcher
         .start_from(&job, plan.conversation.as_ref())
@@ -1094,6 +1104,7 @@ fn start_from_applies_build_provider_rule_model_effort_and_fallback() {
         input: "build it",
         short: false,
         pass: Pass::Full,
+        model: None,
     };
     let Started::Started(fallback_id) = launcher
         .start_from(&job2, plan.conversation.as_ref())
@@ -1152,6 +1163,7 @@ fn ended_session_in_worktree(name: &str) -> (SessionWorld, SessionId) {
         input: "fix it",
         short: false,
         pass: Pass::Full,
+        model: None,
     };
     let mut sessions = MockSessions::new();
     sessions.expect_list().returning(Vec::new);

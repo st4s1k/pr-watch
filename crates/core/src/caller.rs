@@ -5,7 +5,7 @@ const LONGEST_DEED: usize = 160;
 
 pub enum Caller {
     You,
-    Chat(Chat),
+    Chat(Box<Chat>),
     Session(String),
 }
 
@@ -21,7 +21,10 @@ impl Caller {
         if id.is_empty() {
             return Self::You;
         }
-        Chat::for_session(conn, id).map_or_else(|| Self::Session(id.to_string()), Self::Chat)
+        Chat::for_session(conn, id).map_or_else(
+            || Self::Session(id.to_string()),
+            |chat| Self::Chat(Box::new(chat)),
+        )
     }
 
     pub fn by(&self) -> String {

@@ -59,7 +59,9 @@ fn run_as(
 }
 
 fn chat(world: &mut World) -> Caller {
-    Caller::Chat(Chat::open_record(&mut world.conn, &json!({"pr": KEY}), NOW).unwrap())
+    Caller::Chat(Box::new(
+        Chat::open_record(&mut world.conn, &json!({"pr": KEY}), NOW).unwrap(),
+    ))
 }
 
 fn requested(base: &str, logins: &[&str]) -> MockPrReads {

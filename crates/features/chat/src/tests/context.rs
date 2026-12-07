@@ -11,6 +11,9 @@ fn chat_with(args: Value) -> Chat {
         at: 0,
         last: 0,
         seen: 0,
+        model: String::new(),
+        effort: String::new(),
+        restart: false,
     }
 }
 

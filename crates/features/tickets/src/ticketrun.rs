@@ -506,6 +506,7 @@ impl TicketRun<'_> {
             input,
             short: false,
             pass: Pass::Full,
+            model: None,
         };
         let (Started::Started(id) | Started::Has(id)) = self
             .launcher()

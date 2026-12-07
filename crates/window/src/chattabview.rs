@@ -104,10 +104,15 @@ impl ChatTabView<'_> {
         }
         let off = self.state.record().map_or("", |chat| chat.off());
         let busy = self.state.is_sending();
+        let thread = self.state.thread.clone();
+        let picking = self.state.is_picking();
         let boxed = ChatBox {
+            picking,
             input: &mut self.state.input,
             off,
             busy,
+            model: thread.as_deref().map(|thread| &thread.model),
+            working: thread.as_deref().is_some_and(|thread| thread.busy),
         }
         .show(ui);
         if std::mem::take(&mut self.state.focus) {
@@ -124,6 +129,7 @@ impl ChatTabView<'_> {
                     })
                 });
             }
+            Some(BoxGo::Model(model, effort)) => *go = Some(ChatGo::Model(model, effort)),
             None => {}
         }
     }

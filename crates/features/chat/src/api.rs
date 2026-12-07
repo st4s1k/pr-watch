@@ -1,4 +1,5 @@
 use prw_core::chat::Chat;
+use prw_core::cli::models::Models;
 use prw_core::cli::provider::Provider;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
@@ -204,6 +205,41 @@ impl<'a> Api<'a> {
             &chat,
         )
         .stop(self.conn, self.now)
+        {
+            Ok(()) => (
+                200,
+                json!({"ok": true, "chat": Spec::public(&Chat::get(self.conn, &chat.id).unwrap_or(chat))}),
+            ),
+            Err(why) => Self::answer(409, &why.to_string()),
+        }
+    }
+
+    pub fn model(&mut self, request: &Value) -> (u16, Value) {
+        let chat = match self.chat_of(request) {
+            Ok(chat) => chat,
+            Err(missing) => return missing,
+        };
+        let (Some(model), Some(effort)) = (request["model"].as_str(), request["effort"].as_str())
+        else {
+            return Self::answer(400, "send {\"id\", \"model\", \"effort\"}");
+        };
+        let (cli, _) = ChatSession::model(self.state_dir, self.conn, &chat);
+        let (kept_model, kept_effort) = Models::of(cli, self.state_dir).kept(model, effort);
+        let refused = [(model, kept_model), (effort, kept_effort)]
+            .into_iter()
+            .find(|(asked, kept)| !asked.is_empty() && kept.is_empty());
+        if let Some((asked, _)) = refused {
+            return Self::answer(409, &format!("{asked} does not run on {}", cli.name()));
+        }
+        match ChatSession::of(
+            self.state_dir,
+            self.sessions,
+            self.programs,
+            self.claude,
+            self.notifier,
+            &chat,
+        )
+        .choose(self.conn, model, effort, self.now)
         {
             Ok(()) => (
                 200,

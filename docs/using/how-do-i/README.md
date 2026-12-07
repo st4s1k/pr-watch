@@ -62,7 +62,7 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 
 - **Set how PRs are reviewed per repo or author**: open ⚙ Settings → Repos & rules → **Rules**. The most specific
   rule wins. [More](../../configuration/repos-and-rules/README.md#rules)
-- **Pick the model per kind of review**: open ⚙ Settings → Reviews → **Model per kind of session**.
+- **Pick the model per kind of session**, chats and fixes too: open ⚙ Settings → Reviews → **Model per kind of session**.
   [More](../../configuration/reviews/README.md#model-per-kind-of-session)
 - **Change a setting**: open ⚙ **Settings**. It checks each field as you type. [More](../../configuration/README.md)
 - **Use the keyboard**: **Cmd+R** checks now, **Cmd+Shift+P** searches everything, and **Cmd+Shift+F** searches PRs and

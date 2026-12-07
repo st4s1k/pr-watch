@@ -381,6 +381,7 @@ impl<'a> Launcher<'a> {
             input,
             short: false,
             pass: session.pass,
+            model: None,
         }
     }
 
@@ -462,7 +463,7 @@ impl<'a> Launcher<'a> {
         }
         WatchLog::started(conn, session.id.as_str(), clock::now());
         if first.is_empty() {
-            Record::set_state(conn, &session.id, Session::Working)?;
+            Record::set_state(conn, &session.id, Session::unprompted(job.kind))?;
         }
         Ok(())
     }

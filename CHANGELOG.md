@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A chat has a model and effort picker in its message box
+
+- **Added** A chat's message box has a model and effort picker left of Send, such as `Opus · medium`. A pick restarts
+  that chat's session in the same conversation. While it works on a reply, the pick applies from the next reply.
+- **Added** Settings has two more rows under Model per kind of session: `Chat (default for new chats)` and `Fix`.
+
 ### A violet Dev chat button in the developer edition
 
 - **Added** In the developer edition, a violet **Dev chat** button on the right side bar opens the one dev chat, or

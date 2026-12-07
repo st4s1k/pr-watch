@@ -51,3 +51,7 @@ Watch knows only the tools it runs on"). On Claude Code they are its /model list
 agy's list (Gemini 4 Neon, Carbon, Hydrogen, and Claude on agy), and Default is agy's own model. Was: Each kind of
 session has its own model and effort; Claude Code's own by default, for every kind. Why: on 2026-12-04 the maintainer
 picked Antigravity's CLI as a second CLI for PR Watch's sessions, to try the Gemini subscription's new models.
+Then (2026-12-03): the kinds Chat and Fix have their rows in Settings too. A chat keeps its own model and effort,
+picked in its message box. The Settings row is only the default for a new chat. A pick restarts that chat's session
+in the same conversation, after the reply it works on. Why: the maintainer: "Fix and Chat have no model setting at
+all yet. chat should have a model and effort picker", and their pick "In the chat box" for [session-models-6].

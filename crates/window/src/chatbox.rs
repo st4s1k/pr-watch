@@ -1,4 +1,5 @@
 use crate::chatinput::{AddText, ChatInput, Row, LONG};
+use crate::chatmodel::{ChatModel, ChatModelPicker};
 use crate::desk::Desk;
 use crate::sendkey::SendKey;
 use eframe::egui::{
@@ -9,17 +10,21 @@ use prw_ui::icons::Icon;
 use prw_ui::theme;
 use prw_ui::widgets;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum BoxGo {
     Send,
     Pick,
     Picture(usize),
+    Model(String, String),
 }
 
 pub struct ChatBox<'a> {
     pub input: &'a mut ChatInput,
     pub off: &'a str,
     pub busy: bool,
+    pub model: Option<&'a ChatModel>,
+    pub working: bool,
+    pub picking: bool,
 }
 
 impl ChatBox<'_> {
@@ -115,6 +120,11 @@ impl ChatBox<'_> {
                         if sent.clicked() {
                             go = Some(BoxGo::Send);
                         }
+                        ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                            if let Some(picked) = self.pick_model(ui) {
+                                go = Some(picked);
+                            }
+                        });
                     });
                 });
                 go
@@ -126,6 +136,17 @@ impl ChatBox<'_> {
             Stroke::new(theme::KIT_STROKE, t.edge),
         );
         shown.inner
+    }
+
+    fn pick_model(&self, ui: &mut Ui) -> Option<BoxGo> {
+        let picker = ChatModelPicker {
+            model: self.model?,
+            busy: self.working,
+            waits: self.picking,
+        };
+        picker
+            .show(ui)
+            .map(|(model, effort)| BoxGo::Model(model, effort))
     }
 
     fn attach(&mut self, ui: &mut Ui) -> bool {

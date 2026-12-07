@@ -334,3 +334,21 @@ fn a_refused_python3_script_run_is_info_and_names_the_allowed_forms() {
     assert!(run.err.contains("python3 runs only as"), "{}", run.err);
     nothing_to_add(&s, "python3 tools/x.py");
 }
+
+#[test]
+fn a_refused_docker_ps_in_a_build_session_is_info_with_the_same_line() {
+    let (s, folder) = world();
+    let build = limits("build", &folder, &[]);
+
+    let ps = bash(&s, &build, &folder, r#"docker ps --format "{{.Names}}""#);
+    assert!(refused(&ps), "{}", ps.err);
+    assert!(
+        ps.err.contains("docker runs only as docker info"),
+        "{}",
+        ps.err
+    );
+    nothing_to_add(&s, "docker ps");
+
+    let info = bash(&s, &build, &folder, "docker info");
+    assert_eq!(info.code, 0, "{}", info.err);
+}

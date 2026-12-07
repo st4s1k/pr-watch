@@ -139,7 +139,7 @@ impl BuildCall<'_> {
         if self.docker_read() {
             Ok(())
         } else {
-            Err(Error::Refused(
+            Err(Error::KeptOff(
                 "docker runs only as docker info, docker version, docker inspect or docker image inspect (with --format)".into(),
             ))
         }

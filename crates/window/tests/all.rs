@@ -35,6 +35,7 @@ mod claimedcard;
 mod controls;
 #[cfg(feature = "dev")]
 mod devchat;
+mod devchatbutton;
 #[cfg(feature = "dev")]
 mod devpanes;
 #[cfg(target_os = "macos")]

@@ -1,0 +1,91 @@
+use crate::icons::Icon;
+use crate::theme::{self, Palette, Tone};
+use crate::widgets;
+use egui::{Color32, Pos2, Rect, Response, Role, Sense, Ui, Vec2};
+
+#[derive(Clone, Copy)]
+pub struct StripeColours {
+    pub ink: Color32,
+    pub picked_ink: Color32,
+    pub hover_fill: Color32,
+    pub picked_fill: Color32,
+}
+
+impl StripeColours {
+    pub fn plain(t: &Palette) -> Self {
+        StripeColours {
+            ink: t.muted,
+            picked_ink: t.text,
+            hover_fill: t.hover,
+            picked_fill: t.raised,
+        }
+    }
+
+    pub fn violet(t: &Palette) -> Self {
+        StripeColours {
+            ink: t.violet,
+            picked_ink: t.violet,
+            hover_fill: t.violet_wash,
+            picked_fill: t.violet_press,
+        }
+    }
+}
+
+pub struct StripeButton<'a> {
+    pub icon: Icon,
+    pub name: &'a str,
+    pub label: Option<&'a str>,
+    pub width: f32,
+    pub badge: Option<(String, Tone)>,
+    pub colours: StripeColours,
+}
+
+impl StripeButton<'_> {
+    pub fn show(self, ui: &mut Ui, picked: bool, sense: Sense) -> Response {
+        let (rect, response) =
+            ui.allocate_exact_size(Vec2::new(self.width, theme::TOOL_BUTTON), sense);
+        response.widget_info(|| egui::WidgetInfo::selected(Role::Button, true, picked, self.name));
+        let hovered = response.hovered() || theme::forced_hover(ui.ctx());
+        if picked || hovered {
+            let fill = if picked {
+                self.colours.picked_fill
+            } else {
+                self.colours.hover_fill
+            };
+            ui.painter().rect_filled(rect, theme::corner(), fill);
+        }
+        let icon_box = Rect::from_min_size(rect.min, Vec2::splat(theme::TOOL_BUTTON));
+        let ink = if picked {
+            self.colours.picked_ink
+        } else {
+            self.colours.ink
+        };
+        self.icon.paint(
+            ui,
+            Rect::from_center_size(icon_box.center(), Vec2::splat(theme::TOOL_ICON)),
+            ink,
+        );
+        if let Some((text, tone)) = self.badge {
+            let badge_rect = Rect::from_min_size(
+                icon_box.right_top() + egui::vec2(theme::BADGE_INSET_X, theme::BADGE_INSET_Y),
+                Vec2::splat(theme::BADGE_SIDE),
+            );
+            widgets::badge(ui, badge_rect, &text, tone);
+        }
+        if let Some(text) = self.label {
+            let galley =
+                ui.painter()
+                    .layout_no_wrap(text.to_owned(), theme::regular(theme::BODY), ink);
+            let pos = Pos2::new(
+                icon_box.right() + theme::STRIPE_LABEL_LEFT,
+                rect.center().y - galley.size().y / 2.0,
+            );
+            ui.painter().galley(pos, galley, ink);
+        }
+        if self.label == Some(self.name) {
+            response
+        } else {
+            widgets::tooltip(response, self.name)
+        }
+    }
+}

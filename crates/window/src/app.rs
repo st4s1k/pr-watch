@@ -953,6 +953,10 @@ impl App {
 
     #[cfg(feature = "dev")]
     pub fn open_dev_chat(&mut self) {
+        if let Some(at) = self.state.chats.dev_chat_at() {
+            self.state.chats.pick(at);
+            return self.focus_pane(Pane::Chat);
+        }
         let checkout = crate::devpanes::DevPanes::tools_dir()
             .map(|tools| prw_dev::devchat::DevChat::checkout(&tools));
         self.open_chat(ChatUse::dev_chat(checkout.as_deref()));

@@ -1,8 +1,7 @@
-use crate::controls;
 use crate::icons::Icon;
 use crate::theme;
 use crate::widgets;
-use egui::{Popup, Pos2, RichText, Sense, Stroke, Ui, Vec2};
+use egui::{Color32, Pos2, RichText, Sense, Stroke, Ui, Vec2};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TabMark {
@@ -35,7 +34,7 @@ impl TabMark {
         matches!(self, TabMark::Stopped | TabMark::Ended)
     }
 
-    fn paint(self, ui: &mut Ui) {
+    fn paint(self, ui: &mut Ui, idle: Option<Color32>) {
         let t = theme::tokens(ui.ctx());
         let (rect, _) = ui.allocate_exact_size(Vec2::splat(theme::MARK_BOX), Sense::hover());
         let c = rect.center();
@@ -57,7 +56,11 @@ impl TabMark {
                 ui.painter()
                     .line_segment([c - half, c + half], Stroke::new(1.0, t.faint));
             }
-            TabMark::Stopped | TabMark::None => {}
+            TabMark::Stopped | TabMark::None => {
+                if let Some(colour) = idle {
+                    widgets::dot(ui, c, colour);
+                }
+            }
         }
     }
 }
@@ -67,39 +70,12 @@ pub enum TabGo {
     Pick(usize),
     Hide(usize),
     Add,
-    Extra(usize),
-}
-
-pub struct AddButton<'a> {
-    pub extra: &'a [&'a str],
-}
-
-impl AddButton<'_> {
-    pub fn show(&self, ui: &mut Ui) -> Option<TabGo> {
-        let plus = widgets::icon_button(ui, Icon::Plus, "New chat", false);
-        if self.extra.is_empty() {
-            return plus.clicked().then_some(TabGo::Add);
-        }
-        Popup::menu(&plus)
-            .show(|ui| {
-                let mut go = controls::menu_item(ui, "New chat")
-                    .clicked()
-                    .then_some(TabGo::Add);
-                for (at, kind) in self.extra.iter().enumerate() {
-                    if controls::menu_item(ui, kind).clicked() {
-                        go = Some(TabGo::Extra(at));
-                    }
-                }
-                go
-            })
-            .and_then(|shown| shown.inner)
-    }
 }
 
 pub struct TabStrip<'a> {
     pub tabs: &'a [(String, TabMark)],
     pub picked: usize,
-    pub extra: &'a [&'a str],
+    pub dot: Option<(usize, Color32)>,
 }
 
 impl TabStrip<'_> {
@@ -109,7 +85,8 @@ impl TabStrip<'_> {
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = theme::TIGHT_GAP;
             for (at, (title, mark)) in self.tabs.iter().enumerate() {
-                mark.paint(ui);
+                let own = self.dot.filter(|(own, _)| *own == at);
+                mark.paint(ui, own.map(|(_, colour)| colour));
                 let ink = if at != self.picked && mark.is_dim() {
                     t.faint
                 } else {
@@ -127,7 +104,9 @@ impl TabStrip<'_> {
                 }
                 ui.add_space(theme::SMALL_GAP);
             }
-            go = AddButton { extra: self.extra }.show(ui).or(go);
+            if widgets::icon_button(ui, Icon::Plus, "New chat", false).clicked() {
+                go = Some(TabGo::Add);
+            }
         });
         go
     }

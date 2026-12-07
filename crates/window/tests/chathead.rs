@@ -1,6 +1,6 @@
 use crate::common;
 
-use common::plus::press;
+use common::plus::plus;
 use common::watching::{window, Seen, Watching};
 use eframe::egui::{accesskit::Role, epaint::Shape};
 use egui_kittest::{
@@ -154,44 +154,18 @@ fn the_head_row_keeps_its_height() {
     }
 }
 
-#[cfg(not(feature = "dev"))]
 #[test]
-fn the_plus_opens_a_chat_at_once_with_no_menu() {
+fn the_plus_opens_a_plain_chat_at_once_with_no_menu() {
     for count in [1, 2] {
-        let (prw, _) = Watching::new();
+        let (prw, seen) = Watching::new();
         let mut harness = chats(&format!("chathead-plus-{count}.json"), prw, count);
-        press(&mut harness);
+        let dev_chats = harness.query_all_by_label("Dev chat").count();
+        plus(&mut harness);
         assert_eq!(tabs(&harness), count + 1);
-        assert!(harness.query_by_label("Dev chat").is_none());
-    }
-}
-
-#[cfg(feature = "dev")]
-#[test]
-fn the_plus_opens_a_menu_with_new_chat_and_dev_chat() {
-    for count in [1, 2] {
-        for (row, dev) in [("New chat", false), ("Dev chat", true)] {
-            let (prw, seen) = Watching::new();
-            let name = format!("chathead-menu-{count}-{dev}.json");
-            let mut harness = chats(&name, prw, count);
-            let before = posted(&seen, "/api/chat/open").len();
-            press(&mut harness);
-            assert_eq!(tabs(&harness), count, "the press only opens the menu");
-            harness.get_by_label("Dev chat");
-            assert_eq!(harness.query_all_by_label("New chat").count(), 2);
-            harness
-                .get_all_by_label(row)
-                .last()
-                .expect("the menu row")
-                .click();
-            harness.run_steps(8);
-            let opened = posted(&seen, "/api/chat/open");
-            assert_eq!(opened.len(), before + 1, "{opened:?}");
-            assert_eq!(
-                opened.last().unwrap()["args"]["name"] == "pr-watch-dev",
-                dev,
-                "{opened:?}"
-            );
-        }
+        assert_eq!(harness.query_all_by_label("Dev chat").count(), dev_chats);
+        assert_eq!(
+            posted(&seen, "/api/chat/open").last(),
+            Some(&serde_json::json!({"args": {}}))
+        );
     }
 }

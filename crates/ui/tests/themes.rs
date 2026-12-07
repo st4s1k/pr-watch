@@ -277,6 +277,26 @@ fn each_palette_code_bg_differs_and_reads() {
 }
 
 #[test]
+fn each_palettes_violet_side_bar_button_reads_at_rest_hover_and_pressed() {
+    for scheme in Scheme::ALL {
+        let (name, p) = (scheme.name, scheme.palette);
+        assert_ne!(p.violet_wash, p.side, "{name}: violet_wash == side");
+        assert_ne!(p.violet_press, p.violet_wash, "{name}: press == wash");
+        for (ground_name, ground) in [
+            ("side", p.side),
+            ("violet_wash", p.violet_wash),
+            ("violet_press", p.violet_press),
+        ] {
+            let got = theme::contrast(p.violet, ground);
+            assert!(
+                got >= 4.5,
+                "{name}: violet on {ground_name} is {got:.2}:1 (< 4.5:1)"
+            );
+        }
+    }
+}
+
+#[test]
 fn each_palette_story_band_differs_and_reads() {
     for scheme in Scheme::ALL {
         let (name, p) = (scheme.name, scheme.palette);

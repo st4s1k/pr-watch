@@ -20,6 +20,13 @@ impl ChatTabs {
         self.tabs.get_mut(self.picked)
     }
 
+    #[cfg(feature = "dev")]
+    pub fn dev_chat_at(&self) -> Option<usize> {
+        self.tabs
+            .iter()
+            .position(|tab| tab.using.as_ref().is_some_and(ChatUse::is_dev_chat))
+    }
+
     pub fn open(&mut self, prw: &dyn Prw, using: ChatUse) {
         let same = (!using.is_clean())
             .then(|| {

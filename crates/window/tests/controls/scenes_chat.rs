@@ -12,9 +12,6 @@ const SENT_PICTURE: &str = include_str!("../worlds/chat-sent-picture.json");
 const QUIET: &str = include_str!("../worlds/chat-quiet.json");
 
 const OPEN: Target = Target::label("New chat");
-#[cfg(feature = "dev")]
-const TWO_CHATS: &[Target] = &[OPEN, OPEN, Target::last("New chat")];
-#[cfg(not(feature = "dev"))]
 const TWO_CHATS: &[Target] = &[OPEN, OPEN];
 
 pub struct ChatScenes;

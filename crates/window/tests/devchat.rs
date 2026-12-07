@@ -2,7 +2,7 @@ use crate::common;
 
 use common::watching::{window, Seen, Watching, CHAT_WORLD};
 use eframe::egui::RawInput;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
 use prw_window::app::App;
 use prw_window::menuaction::MenuAction;
@@ -58,7 +58,10 @@ fn menu_action_and_empty_chat_button_open_dev_chat() {
     h2.state_mut().close_pane(Pane::Detail);
     h2.state_mut().focus_pane(Pane::Chat);
     h2.run_steps(4);
-    h2.get_by_label("Dev chat").click();
+    h2.query_all_by_label("Dev chat")
+        .find(|node| node.accesskit_node().toggled().is_none())
+        .expect("the empty pane's Dev chat button")
+        .click();
     h2.run_steps(6);
 
     let opened2 = posted(&seen2, "/api/chat/open");

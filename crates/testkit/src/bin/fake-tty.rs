@@ -16,9 +16,9 @@ fn log_start(arguments: &[String]) {
     let Some(home) = std::env::var_os("HOME") else {
         return;
     };
-    let got: serde_json::Map<String, serde_json::Value> = testkit::QUIET_NAMES
+    let got: serde_json::Map<String, serde_json::Value> = testkit::QUIET_START
         .iter()
-        .map(|name| (name.to_string(), std::env::var(name).ok().into()))
+        .map(|(name, _)| (name.to_string(), std::env::var(name).ok().into()))
         .collect();
     let line = serde_json::json!({"first": arguments.first(), "env": got});
     let starts = std::path::Path::new(&home).join("claude-starts.jsonl");

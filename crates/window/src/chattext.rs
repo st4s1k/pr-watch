@@ -1,8 +1,9 @@
+use crate::chattable::Column;
 use eframe::egui::text::{LayoutJob, TextFormat};
 use eframe::egui::text_selection::LabelSelectionState;
 use eframe::egui::{
-    Align, Color32, CursorIcon, Frame, Grid, Margin, OpenUrl, Pos2, Response, Role, ScrollArea,
-    Sense, Stroke, Ui, Vec2, WidgetInfo,
+    Align, Color32, CursorIcon, Frame, Margin, OpenUrl, Pos2, Response, Role, ScrollArea, Sense,
+    Stroke, Ui, Vec2, WidgetInfo,
 };
 use prw_ui::codeblock::CodeBlock;
 use prw_ui::theme::{self, Palette};
@@ -340,10 +341,12 @@ impl ChatView<'_> {
         .inner
     }
 
-    fn lines(ui: &mut Ui, lines: &[Vec<Span>], ink: Ink) -> Response {
-        let t = theme::tokens(ui.ctx());
+    fn job<'a>(
+        t: &Palette,
+        lines: &'a [Vec<Span>],
+        ink: Ink,
+    ) -> (LayoutJob, Vec<(usize, usize, &'a str)>) {
         let mut job = LayoutJob::default();
-        job.wrap.max_width = ui.available_width();
         let breaks = lines.len().saturating_sub(1);
         job.sections
             .reserve(lines.iter().map(Vec::len).sum::<usize>() + breaks);
@@ -355,7 +358,7 @@ impl ChatView<'_> {
                 .sum::<usize>()
                 + breaks,
         );
-        let mut links: Vec<(usize, usize, &str)> = Vec::new();
+        let mut links = Vec::new();
         let mut chars = 0;
         for (at, line) in lines.iter().enumerate() {
             if at > 0 {
@@ -390,6 +393,13 @@ impl ChatView<'_> {
                 chars += length;
             }
         }
+        (job, links)
+    }
+
+    fn lines(ui: &mut Ui, lines: &[Vec<Span>], ink: Ink) -> Response {
+        let t = theme::tokens(ui.ctx());
+        let (mut job, links) = Self::job(t, lines, ink);
+        job.wrap.max_width = ui.available_width();
         let galley = ui.painter().layout_job(job);
         let (rect, response) = ui.allocate_exact_size(galley.size(), Sense::click_and_drag());
         response.widget_info(|| WidgetInfo::labeled(Role::Label, true, galley.text()));
@@ -477,40 +487,40 @@ impl ChatView<'_> {
 
     fn table(ui: &mut Ui, head: &[Vec<Span>], rows: &[Vec<Vec<Span>>]) -> Option<Response> {
         let t = theme::tokens(ui.ctx());
+        let heading = Ink {
+            bold: true,
+            ..Ink::plain(t)
+        };
+        let all = || {
+            std::iter::once((head, heading))
+                .chain(rows.iter().map(|row| (row.as_slice(), Ink::plain(t))))
+        };
+        let mut columns = vec![Column::default(); all().map(|(row, _)| row.len()).max()?];
+        for (row, ink) in all() {
+            for (cell, column) in row.iter().zip(&mut columns) {
+                let (job, _) = Self::job(t, std::slice::from_ref(cell), ink);
+                column.fit(&ui.painter().layout_job(job));
+            }
+        }
+        let gaps: f32 = columns.iter().skip(1).map(|_| theme::WIDE_GAP).sum();
+        let widths = Column::widths(&columns, ui.available_width() - gaps);
         ScrollArea::horizontal()
             .id_salt(ui.next_auto_id())
             .show(ui, |ui| {
-                Grid::new(ui.next_auto_id())
-                    .spacing(Vec2::new(theme::WIDE_GAP, theme::TIGHT_GAP))
-                    .show(ui, |ui| {
-                        let mut merged = None;
-                        let heading = Ink {
-                            bold: true,
-                            ..Ink::plain(t)
-                        };
-                        for cell in head {
-                            merged = combine(
-                                merged,
-                                Some(Self::lines(ui, std::slice::from_ref(cell), heading)),
-                            );
+                ui.spacing_mut().item_spacing = Vec2::new(theme::WIDE_GAP, theme::TIGHT_GAP);
+                let mut merged = None;
+                for (row, ink) in all() {
+                    ui.horizontal_top(|ui| {
+                        for (cell, width) in row.iter().zip(&widths) {
+                            let response = ui.vertical(|ui| {
+                                ui.set_width(*width);
+                                Self::lines(ui, std::slice::from_ref(cell), ink)
+                            });
+                            merged = combine(merged.take(), Some(response.inner));
                         }
-                        ui.end_row();
-                        for row in rows {
-                            for cell in row {
-                                merged = combine(
-                                    merged,
-                                    Some(Self::lines(
-                                        ui,
-                                        std::slice::from_ref(cell),
-                                        Ink::plain(t),
-                                    )),
-                                );
-                            }
-                            ui.end_row();
-                        }
-                        merged
-                    })
-                    .inner
+                    });
+                }
+                merged
             })
             .inner
     }

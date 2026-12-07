@@ -9,48 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### Draw lag ignores an unfocused window
-
-- **Changed** Fewer false draw lag warnings in the log. An unfocused window no longer counts as watching, even when macOS still draws it within 12 s.
-- **Fixed** A background or covered window could still draw 11 s apart, under `AWAY_AFTER`, and log `auth#329 ended 11 s late`. `reviews_watched` now requires the window to be focused.
-
-### Refused `prw read job` and `prw read save` name the scratchpad and log as info
-
-- **Fixed** A refused `prw read job` or `prw read save` now logs as info instead of a warning.
-  It also prints the session's scratchpad folder path when known, so the session does not have to guess it.
-
-### Sign in to every CLI from Settings
-
-- **Added** **Sign in** buttons in **Settings › AI provider** for Claude Code and Antigravity. Signed-in rows show
-  your Claude account email and plan, or `Signed in` for Antigravity.
-- **Added** **Sign in…** links on signed-out rows in **Welcome** and **Health**. Each link opens the tool's
-  Settings tab and starts sign-in, with the terminal command below.
-- **Changed** **Settings › GitHub** to show one status and **Sign in** row per host from your watched repos.
-  Removed the global `Host` (`github_host`) and `Your login` (`me`) fields; `prw` now reads your login from `gh`.
-
-### Cut Jira settings UI into smaller functions
-
-- **Changed** Nothing changes for you, only internal code. `JiraSection::ui` in `crates/window/src/jirasettings.rs` is split into smaller helpers.
-
-### Button labels stay on one line
-
-- **Fixed** Buttons keep their labels on one line and move whole to the next row when space runs out.
-
-### Stopped review comments say why and what comes next
-
-- **Fixed** A stopped review on a teammate's PR now names why it stopped and what happens next. After an AI usage limit, it includes the reset time.
-- **Fixed** The progress bar on a stopped review now marks the stopped step in red instead of grey. The bar now matches the step in the heading.
-
-### Developer edition DMG and automatic updates
-
-- **Added** Each release now builds and attaches `PR-Watch-Dev-vX.Y.Z.dmg`, `PR-Watch-Dev-vX.Y.Z.zip`, and their `.sha256` files next to the plain app files.
-- **Changed** The developer edition updates itself from its own dev zip, and the plain app installs only the plain zip.
-- **Changed** `prw-dev run dev-edition` now downloads and installs the newest release's dev DMG instead of building from source.
-
 ## 2026-12
 
+- [v1.407.0](changelog/v1.407.0.md) · 2026-12-07 · Draw lag ignores an unfocused window; Refused `prw read job` and `prw read save` name the scratchpad and log as info; Sign in to every CLI from Settings; Cut Jira settings UI into smaller functions; Button labels stay on one line; Stopped review comments say why and what comes next; Developer edition DMG and automatic updates
 - [v1.406.0](changelog/v1.406.0.md) · 2026-12-07 · Retried pushes keep replies, and resumed sessions check their worktree; Each `prw` command has its own line in the guard list; Antigravity sessions start in auto mode and handle guard tools; Provider sign-ins move to AI provider and Keys becomes Shortcuts; Review lock posted before the session starts; Ids that cross adapters are newtypes; Per-provider model and effort defaults for every session kind; Developer edition docks devboard panes and dev chat; Fixed text wrapping and decision rows in the ticket Detail view
 - [v1.405.0](changelog/v1.405.0.md) · 2026-12-06 · Claim replaces Give back and makes claimed PRs read only; Jira goes through one ticket-board interface
 - [v1.404.0](changelog/v1.404.0.md) · 2026-12-06 · Style sheets in all 14 themes, colour fixes, and a contrast guard; One type for PR numbers; The automatic update no longer waits for a note file Claude changed

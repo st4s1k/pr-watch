@@ -236,7 +236,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                 h.col(|ui| {
                     head_cell(ui);
                     if c.cell == Cell::Number {
-                        let head = egui::Button::new(
+                        let head = prw_ui::controls::button(
                             RichText::new(c.name).font(regular(SMALL)).color(TEXT3),
                         )
                         .frame(false);
@@ -261,7 +261,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                             let own = Widths::text(&ctx, c.name, regular(SMALL));
                             ui.add_space(((ui.available_width() - own) / 2.0).max(0.0));
                         }
-                        let name = egui::Button::new(
+                        let name = prw_ui::controls::button(
                             RichText::new(c.name).font(regular(SMALL)).color(colour),
                         )
                         .frame(false);

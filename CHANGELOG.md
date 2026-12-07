@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Button labels stay on one line
+
+- **Fixed** Buttons keep their labels on one line and move whole to the next row when space runs out.
+
 ### Stopped review comments say why and what comes next
 
 - **Fixed** A stopped review on a teammate's PR now names why it stopped and what happens next. After an AI usage limit, it includes the reset time.

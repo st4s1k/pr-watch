@@ -88,7 +88,7 @@ impl PanelView {
                     return;
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    let check = egui::Button::new(
+                    let check = controls::button(
                         RichText::new("Check now")
                             .color(t.green)
                             .font(theme::semibold(theme::BODY)),

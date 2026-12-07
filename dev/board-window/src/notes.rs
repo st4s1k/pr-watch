@@ -5,7 +5,7 @@ use crate::lane::Lanes;
 use crate::links::Links;
 use crate::nosession::{ActionFace, NoSession};
 use crate::parts::fact;
-use crate::read::{errors as errors_of, lanes, released, systems, tests_job};
+use crate::read::{errors as errors_of, health, holds, lanes, released, systems, tests_job};
 use crate::reader::errors::{ErrorRow, Errors, Kind as Decided, Outcome};
 use crate::reader::flight::InFlight;
 use crate::reader::releases::{Made, Release};
@@ -291,7 +291,11 @@ fn facts(found: &Result<Errors, Error>) -> Vec<crate::parts::Fact> {
         return vec![fact("not read", "", Tone::Bad)];
     };
     if e.none_yet && e.bad.is_empty() {
-        return vec![fact("", "No errors yet", Tone::Plain)];
+        let mut all = vec![fact("", "No errors yet", Tone::Plain)];
+        if e.no_new {
+            all.push(fact("", "no new errors", Tone::Plain));
+        }
+        return all;
     }
     let c = &e.counts;
     let mut all = vec![
@@ -326,7 +330,48 @@ fn facts(found: &Result<Errors, Error>) -> Vec<crate::parts::Fact> {
     if !e.bad.is_empty() {
         all.push(fact(e.bad.len(), "not read", Tone::Bad));
     }
+    if e.no_new {
+        all.push(fact("", "no new errors", Tone::Plain));
+    }
     all
+}
+
+fn check_now_why(b: &Board, found: &Result<Errors, Error>) -> Option<&'static str> {
+    if found.as_ref().is_ok_and(|e| e.checking) {
+        return Some("Checking PR Watch's errors now.");
+    }
+    let h = holds(&b.read);
+    if h.stop.is_some() || h.off.iter().any(|x| x == "errors") {
+        return Some("The errors loop is stopped.");
+    }
+    if h.pause.is_some() || h.job_paused("triage").is_some() {
+        return Some("The errors loop is paused.");
+    }
+    if health(&b.read).is_ok_and(|p| p.is_some_and(|list| !list.is_empty())) {
+        return Some("The errors loop is held while health is red.");
+    }
+    None
+}
+
+fn errors_check_action(ui: &mut Ui, b: &mut Board, found: &Result<Errors, Error>) {
+    let why = check_now_why(b, found);
+    let command = if why.is_some() {
+        vec![]
+    } else {
+        cmd(&["errorwatch", "--check-now"])
+    };
+    NoSession::action_why(
+        ui,
+        b,
+        &ActionFace {
+            icon: Icon::Restart,
+            words: "Check now",
+            kind: Kind::Plain,
+        },
+        "",
+        why,
+        command,
+    );
 }
 
 fn errors_clear_action(ui: &mut Ui, b: &mut Board, done: &[String]) {
@@ -410,6 +455,7 @@ pub fn errors(ui: &mut Ui, b: &mut Board) {
         &head,
         |ui, b| {
             if open {
+                errors_check_action(ui, b, &found);
                 errors_clear_action(ui, b, &done);
             }
         },

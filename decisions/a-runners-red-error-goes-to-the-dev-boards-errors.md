@@ -34,3 +34,4 @@ the maintainer. What the watch handled comes as one summary line an hour at most
 the dev chat about 12 lines, and none needed anyone. The maintainer asked "wtf is going on with flow-watch". Built by
 `item-the-flow-watch-tells-the`.
 Then (2026-12-01): nothing goes to the dev chat any more, and `watch.sh` goes for good. Each fact shows on its own devboard card. See DECISIONS "The devboard needs no chat".
+Then (2026-12-03): a Check now button in the Errors head asks the loop to read at once and never triages by hand. Why: the maintainer asked for a button to check errors in PR Watch from the Errors title without waiting up to 10 minutes.

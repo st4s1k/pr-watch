@@ -9,8 +9,12 @@ use jiff::Zoned;
 use serde_json::{json, Map, Value};
 use std::path::Path;
 
-pub const USAGE: &str = "errorwatch: the installed PR Watch's new error records, for the runner's errors loop to triage (prw-dev run errorwatch --take|--outcome|--back|--settle|--ack|--untake|--clear-shown ...)";
+pub const USAGE: &str = "errorwatch: the installed PR Watch's new error records, for the runner's errors loop to triage (prw-dev run errorwatch --take|--outcome|--back|--settle|--ack|--untake|--clear-shown|--check-now ...)";
 pub const EVERY: f64 = 600.0;
+pub const CHECK_NOW: &str = "errors-check-now";
+pub const CHECKED: &str = "errors-checked.json";
+pub const CHECK_FRESH: f64 = 600.0;
+pub const CHECKED_SHOWN: f64 = 10.0;
 const SEVERE: [&str; 3] = ["warning", "error", "critical"];
 const SHOWN: [&str; 10] = [
     "id",
@@ -44,6 +48,7 @@ pub trait WatchWorld {
     fn write(&mut self, path: &str, text: &str) -> Result<(), Error>;
     fn queue_add(&mut self, item: &str) -> (i32, String);
     fn runner_errors(&mut self) -> Option<Vec<Value>>;
+    fn request_check(&mut self);
     fn print(&mut self, line: &str);
     fn fail(&mut self, line: &str);
 }
@@ -57,7 +62,7 @@ impl ErrorWatch {
             .map_or(("", argv), |(cmd, args)| (cmd.as_str(), args));
         match cmd {
             "--take" => {
-                let taken = Self::take(w);
+                let taken = Self::take(w, false);
                 w.print(&py_json(&Value::Array(taken)));
             }
             "--outcome" if args.len() >= 3 => {
@@ -90,6 +95,7 @@ impl ErrorWatch {
                 w.save_store(&kept);
                 w.print(&n.to_string());
             }
+            "--check-now" => w.request_check(),
             _ => w.fail(USAGE),
         }
     }
@@ -206,7 +212,7 @@ impl ErrorWatch {
         Store::said(r.get("id"))
     }
 
-    pub fn take(w: &mut dyn WatchWorld) -> Vec<Value> {
+    pub fn take(w: &mut dyn WatchWorld, check_now: bool) -> Vec<Value> {
         let state = w.told();
         let read = Self::look(w);
         w.read_failed(read.as_ref().err().map(Error::to_string).as_deref());
@@ -266,7 +272,9 @@ impl ErrorWatch {
             None
         };
         if fresh.is_empty()
-            || sent.is_some_and(|sent| now.timestamp().duration_since(sent).as_secs_f64() < EVERY)
+            || (!check_now
+                && sent
+                    .is_some_and(|sent| now.timestamp().duration_since(sent).as_secs_f64() < EVERY))
         {
             return vec![];
         }

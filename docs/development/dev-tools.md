@@ -233,7 +233,7 @@ parks and the queue goes on. An unparked item (the tools runner too) resumes fro
   a defect or says why not. An error whose fix shipped already is "back" (2026-10-12: "not fixing the same thing over
   and over again"). The loop is `prw-dev run errors`, and one call of the error watch is `prw-dev run errorwatch`. Both are
   in `board-window/src/errors/`. The errors loop and the health loop look at their own program file between two looks.
-  After a new build, each asks for its restart, the errors loop only after its triage session ends.
+  After a new build, each asks for its restart, the errors loop only after its triage session ends. `prw-dev run errorwatch --check-now` writes `state/errors-check-now` so the loop wakes early and reads without the 10-minute wait, then writes `state/errors-checked.json` with the count before triage starts.
 - Session settings (`specs/session-settings.md`). Each session reads its lane's or job's settings (`groom`, `docsweep`, `docsfull`,
   `doctor`, `triage`) from `state/sessions.json` as it starts (`set-setting <job> <model|effort|source> <value>`).
   No session may set a wakeup or a timer, because `claude -p` stays up until a wakeup fires.

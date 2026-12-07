@@ -1,6 +1,7 @@
 use crate::common;
 use common::saved;
 use common::{ago, at, commit_files, drawn_from, fold, git, tag_head, texts_and_dots, Tools, WIDE};
+use egui_kittest::kittest::{NodeT, Queryable};
 use jiff::tz::TimeZone;
 use prw_dev::reader::errors::{self, Errors, Status};
 use prw_dev::reader::{Kept, Moment};
@@ -616,4 +617,56 @@ fn an_open_flow_signal_is_a_watching_flow_row_with_no_clear() {
     );
     let none = read(&t, &[], &[]).unwrap();
     assert!(none.rows.is_empty() && none.counts.flow == 0);
+}
+
+#[test]
+fn check_now_button_and_no_new_errors_state() {
+    let t = Tools::new("check-now-ui");
+    t.file("state/errors.json", "[]");
+    t.file(
+        "state/errors-checked.json",
+        &json!({"at": "2026-10-31T11:59:55", "new": 0}).to_string(),
+    );
+    let fresh = read(&t, &[], &[]).unwrap();
+    assert!(fresh.no_new && !fresh.checking);
+
+    let mut r = saved();
+    r["errors"] = json!({"Ok": fresh});
+    let mut h = drawn_from(Board::new(r.clone()), WIDE);
+    fold(&mut h, "Errors");
+    let words: Vec<String> = words_in(&h, "ERRORS")
+        .into_iter()
+        .map(|x| x.words)
+        .collect();
+    assert!(words.iter().any(|w| w == "Check now"), "{words:?}");
+    assert!(words.iter().any(|w| w == "no new errors"), "{words:?}");
+
+    t.file(
+        "state/errors-checked.json",
+        &json!({"at": "2026-10-31T11:59:40", "new": 0}).to_string(),
+    );
+    let stale = read(&t, &[], &[]).unwrap();
+    assert!(!stale.no_new);
+
+    t.file("state/errors-check-now", "2026-10-31T11:59:00");
+    let busy = read(&t, &[], &[]).unwrap();
+    assert!(busy.checking && !busy.no_new);
+    r["errors"] = json!({"Ok": busy});
+    let mut h = drawn_from(Board::new(r.clone()), WIDE);
+    fold(&mut h, "Errors");
+    let btn = h
+        .query_all_by_label("Check now")
+        .next()
+        .expect("Check now button");
+    assert!(btn.accesskit_node().is_disabled());
+
+    r["errors"] = json!({"Ok": stale});
+    r["holds"]["jobs"]["triage"] = json!({"Ok": "11:00"});
+    let mut h = drawn_from(Board::new(r), WIDE);
+    fold(&mut h, "Errors");
+    let btn = h
+        .query_all_by_label("Check now")
+        .next()
+        .expect("Check now button");
+    assert!(btn.accesskit_node().is_disabled());
 }

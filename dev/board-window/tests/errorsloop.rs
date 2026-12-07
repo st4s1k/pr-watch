@@ -35,6 +35,8 @@ struct Made {
     naps: Vec<u64>,
     codes: VecDeque<&'static str>,
     restarts: u32,
+    check_now: bool,
+    finished: Vec<usize>,
 }
 
 fn world() -> Made {
@@ -51,6 +53,8 @@ fn world() -> Made {
         naps: vec![],
         codes: VecDeque::new(),
         restarts: 0,
+        check_now: false,
+        finished: vec![],
     }
 }
 
@@ -74,8 +78,20 @@ impl ErrorsWorld for Made {
     fn red(&mut self) -> Option<String> {
         self.red.clone()
     }
-    fn take(&mut self) -> Vec<Value> {
-        self.calls.push("take".into());
+    fn check_requested(&mut self) -> bool {
+        self.check_now
+    }
+    fn finish_check(&mut self, count: usize) {
+        self.check_now = false;
+        self.finished.push(count);
+        self.calls.push(format!("finish_check {count}"));
+    }
+    fn take(&mut self, check_now: bool) -> Vec<Value> {
+        self.calls.push(if check_now {
+            "take now".into()
+        } else {
+            "take".into()
+        });
         self.batches.pop_front().unwrap_or_default()
     }
     fn untake(&mut self, ids: &[String]) {
@@ -342,4 +358,39 @@ fn only_the_top_pause_holds_the_loop_and_its_triage_session() {
     .unwrap();
     assert_eq!(paused(&tools), (true, true));
     assert_eq!(Real::flags().tag.as_deref(), Some("errors: "));
+}
+
+#[test]
+fn check_now_finishes_before_triage_and_skips_session_when_zero() {
+    let mut w = Made {
+        check_now: true,
+        ..world()
+    };
+    ErrorsLoop::look(&mut w);
+    assert_eq!(w.calls, ["take now", "finish_check 2", "settle e1 e2"]);
+    assert_eq!(w.sessions.len(), 1);
+    assert_eq!(w.finished, [2]);
+
+    let mut empty = Made {
+        batches: VecDeque::from([vec![]]),
+        check_now: true,
+        ..world()
+    };
+    ErrorsLoop::look(&mut empty);
+    assert_eq!(empty.calls, ["take now", "finish_check 0"]);
+    assert_eq!(empty.sessions, Vec::new());
+    assert_eq!(empty.finished, [0]);
+}
+
+#[test]
+fn stale_check_now_request_is_ignored_and_removed() {
+    let tools = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("errorsloop-stale-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&tools);
+    fs::create_dir_all(tools.join("state")).unwrap();
+    let req = tools.join("state/errors-check-now");
+    fs::write(&req, "2020-01-01T00:00:00Z").unwrap();
+    let mut w = Real::at(&tools);
+    assert!(!w.check_requested());
+    assert!(!req.exists());
 }

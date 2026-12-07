@@ -1,6 +1,7 @@
 use super::worlds::Worlds;
 use crate::common::fixed::*;
 use prw_window::did::DidPanel;
+use prw_window::history::{HistoryAnswer, HistoryPr, HistorySprint, HistoryStory, HistoryTicket};
 use prw_window::myprs::{
     Card, CardColour, FoldRow, Go, StoppedInfo, Tell, TellMove, TicketClaim, TicketStop,
 };
@@ -191,5 +192,78 @@ impl Worlds {
                 stays: "Its staged and unsaved files stay in your checkout.".into(),
             });
         })
+    }
+
+    pub fn history() -> Fixed {
+        let mut fixed = Self::prs();
+        fixed.history = Some(HistoryAnswer {
+            searched: true,
+            count: 3,
+            sprints: vec![
+                HistorySprint {
+                    id: "23".into(),
+                    name: "Sprint 23".into(),
+                    active: true,
+                    when: "ends Wed 25 Nov".into(),
+                    count: 2,
+                    stories: vec![HistoryStory {
+                        key: "KIT-140".into(),
+                        title: "Export job retries".into(),
+                        url: "https://jira.example/browse/KIT-140".into(),
+                        count: 1,
+                        tickets: vec![HistoryTicket {
+                            key: "KIT-143".into(),
+                            title: "Retry header on export calls".into(),
+                            url: "https://jira.example/browse/KIT-143".into(),
+                            prs: vec![HistoryPr {
+                                key: "acme/harbor#214".into(),
+                                title: "Add retry header to export calls".into(),
+                                state: "merged".into(),
+                                day: "16 Nov".into(),
+                                place: "harbor #214".into(),
+                                url: "https://github.com/acme/harbor/pull/214".into(),
+                            }],
+                        }],
+                    }],
+                    tickets: vec![HistoryTicket {
+                        key: "KIT-151".into(),
+                        title: "Round the quote to cents".into(),
+                        url: "https://jira.example/browse/KIT-151".into(),
+                        prs: vec![HistoryPr {
+                            key: "acme/lantern#58".into(),
+                            title: "Round quote to cents".into(),
+                            state: "merged".into(),
+                            day: "13 Nov".into(),
+                            place: "lantern #58".into(),
+                            url: "https://github.com/acme/lantern/pull/58".into(),
+                        }],
+                    }],
+                    prs: Vec::new(),
+                },
+                HistorySprint {
+                    id: "22".into(),
+                    name: "Sprint 22".into(),
+                    active: false,
+                    when: "ended Wed 11 Nov".into(),
+                    count: 1,
+                    stories: Vec::new(),
+                    tickets: vec![HistoryTicket {
+                        key: "KIT-132".into(),
+                        title: "Column order in the file".into(),
+                        url: "https://jira.example/browse/KIT-132".into(),
+                        prs: vec![HistoryPr {
+                            key: "acme/quarry#27".into(),
+                            title: "Fix the column order".into(),
+                            state: "closed".into(),
+                            day: "5 Nov".into(),
+                            place: "quarry #27".into(),
+                            url: "https://github.com/acme/quarry/pull/27".into(),
+                        }],
+                    }],
+                    prs: Vec::new(),
+                },
+            ],
+        });
+        fixed
     }
 }

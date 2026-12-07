@@ -16,7 +16,7 @@ fn pr_entry(repo: &str, number: u64, title: &str, state: &str, day: &str) -> Val
     })
 }
 
-fn link_row(pr: &str, ticket: &str, story: &str, sprint: Value) -> Link {
+fn link_row(pr: &str, ticket: &str, story: &str, sprint: &Value) -> Link {
     Link {
         pr: pr.into(),
         ticket: ticket.into(),
@@ -49,10 +49,10 @@ fn sprints_go_active_first_then_newest_ended_then_no_sprint() {
         ]
     });
     let links = vec![
-        link_row("acme/harbor#1", "", "", Value::Null),
-        link_row("acme/harbor#2", "KIT-100", "", s21),
-        link_row("acme/harbor#3", "KIT-151", "", s23.clone()),
-        link_row("acme/harbor#4", "KIT-132", "", s22),
+        link_row("acme/harbor#1", "", "", &Value::Null),
+        link_row("acme/harbor#2", "KIT-100", "", &s21),
+        link_row("acme/harbor#3", "KIT-151", "", &s23),
+        link_row("acme/harbor#4", "KIT-132", "", &s22),
     ];
     let read = json!({
         "site": "https://jira.example",
@@ -94,8 +94,8 @@ fn a_subtask_sits_under_its_story_and_a_parentless_ticket_is_a_plain_row() {
         ]
     });
     let links = vec![
-        link_row("acme/harbor#214", "KIT-143", "KIT-140", s23.clone()),
-        link_row("acme/lantern#58", "KIT-151", "", s23.clone()),
+        link_row("acme/harbor#214", "KIT-143", "KIT-140", &s23),
+        link_row("acme/lantern#58", "KIT-151", "", &s23),
     ];
     let read = json!({
         "site": "https://jira.example",
@@ -135,8 +135,8 @@ fn a_pr_on_an_open_card_is_left_out() {
         ]
     });
     let links = vec![
-        link_row("acme/harbor#214", "KIT-143", "KIT-140", s23.clone()),
-        link_row("acme/harbor#218", "KIT-143", "KIT-140", s23),
+        link_row("acme/harbor#214", "KIT-143", "KIT-140", &s23),
+        link_row("acme/harbor#218", "KIT-143", "KIT-140", &s23),
     ];
     let mut open = HashSet::new();
     open.insert("harbor#218".to_string());

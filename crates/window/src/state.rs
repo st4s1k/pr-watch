@@ -11,6 +11,7 @@ use crate::drawlag::DrawLag;
 use crate::errors::ErrorsState;
 use crate::expand::ExpandView;
 use crate::folds::Folds;
+use crate::historystate::HistoryState;
 use crate::logs::LogsState;
 use crate::mergedstate::MergedState;
 use crate::myprs::MyPrs;
@@ -81,6 +82,7 @@ pub struct State {
     pub update: UpdateState,
     pub whats_new: Option<WhatsNewState>,
     pub merged: MergedState,
+    pub history: HistoryState,
     pub recent: RecentState,
     pub chats: ChatTabs,
     pub draw_lag: DrawLag,
@@ -133,6 +135,7 @@ impl State {
             update: UpdateState::default(),
             whats_new: None,
             merged: MergedState::default(),
+            history: HistoryState::default(),
             recent: RecentState::default(),
             chats: ChatTabs::default(),
             draw_lag: DrawLag::default(),

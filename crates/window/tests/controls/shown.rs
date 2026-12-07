@@ -137,6 +137,39 @@ impl Shown {
         }
     }
 
+    pub fn click_opening(&mut self, target: Target) -> Result<Vec<String>, Missed> {
+        self.click(target)?;
+        let urls = match self {
+            Shown::Window(harness) => {
+                harness.step();
+                harness
+                    .output()
+                    .platform_output
+                    .commands
+                    .iter()
+                    .filter_map(|cmd| match cmd {
+                        egui::OutputCommand::OpenUrl(open) => Some(open.url.clone()),
+                        _ => None,
+                    })
+                    .collect()
+            }
+            Shown::Panel(harness) => {
+                harness.step();
+                harness
+                    .output()
+                    .platform_output
+                    .commands
+                    .iter()
+                    .filter_map(|cmd| match cmd {
+                        egui::OutputCommand::OpenUrl(open) => Some(open.url.clone()),
+                        _ => None,
+                    })
+                    .collect()
+            }
+        };
+        Ok(urls)
+    }
+
     fn press_in(found: (usize, Option<egui_kittest::Node<'_>>)) -> (usize, Option<bool>) {
         let (count, node) = found;
         let locked = node.map(|node| {

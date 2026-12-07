@@ -7,6 +7,7 @@ use crate::errors::{Acknowledge, ErrorsAnswer, Reveal};
 use crate::expand::Comments;
 use crate::fields::Fields;
 use crate::health::Health;
+use crate::history::HistoryAnswer;
 use crate::logs::{LogsAnswer, LogsAsk};
 use crate::merged::{MergedAnswer, MergedPress};
 use crate::minepress::MinePress;
@@ -509,6 +510,10 @@ pub trait Prw {
     }
 
     fn merged(&self, _repo: Option<String>) -> Receiver<Result<MergedAnswer, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    fn history(&self, _open: bool) -> Receiver<Result<HistoryAnswer, String>> {
         std::sync::mpsc::channel().1
     }
 

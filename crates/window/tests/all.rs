@@ -45,6 +45,7 @@ mod errors;
 mod fields;
 mod folds;
 mod frame;
+mod history;
 mod icon;
 mod iconbar;
 mod keys;

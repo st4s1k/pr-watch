@@ -80,10 +80,10 @@ impl HistoryLink<'_> {
     fn branch_of(&self, key: &str, pr: &Value) -> Option<String> {
         let url = pr["url"].as_str().unwrap_or("");
         let host = pr["host"].as_str().unwrap_or("");
-        let (repo, number) = Repo::pull_of(url).unwrap_or_else(|| {
+        let (repo, number) = Repo::pull_of(url).or_else(|| {
             let (repo, number) = PrKey::parts_of(key);
-            (Repo::at(host, repo), number)
-        });
+            Some((Repo::at(host, repo.parse().ok()?), number))
+        })?;
         let fields = self.reads.pr_fields(&repo, number, "headRefName").ok()?;
         Some(fields["headRefName"].as_str().unwrap_or("").to_string())
     }

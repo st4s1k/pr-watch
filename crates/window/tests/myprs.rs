@@ -3051,22 +3051,25 @@ fn a_pressed_group_is_as_left_after_a_restart() {
 }
 
 fn caret_lines(harness: &Harness<'static, State>) -> usize {
-    fn count(shape: &egui::Shape) -> usize {
+    fn count(shape: &egui::Shape, above: f32) -> usize {
         match shape {
-            egui::Shape::Vec(shapes) => shapes.iter().map(count).sum(),
+            egui::Shape::Vec(shapes) => shapes.iter().map(|shape| count(shape, above)).sum(),
             egui::Shape::Path(path)
-                if path.points.len() == 3 && (path.stroke.width - 1.4).abs() < f32::EPSILON =>
+                if path.points.len() == 3
+                    && (path.stroke.width - 1.4).abs() < f32::EPSILON
+                    && path.points[0].y < above =>
             {
                 1
             }
             _ => 0,
         }
     }
+    let history = harness.get_by_label("History").rect().top();
     harness
         .output()
         .shapes
         .iter()
-        .map(|clipped| count(&clipped.shape))
+        .map(|clipped| count(&clipped.shape, history))
         .sum()
 }
 

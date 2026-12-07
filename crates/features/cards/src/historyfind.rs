@@ -2,6 +2,7 @@ use prw_core::account::Account;
 use prw_core::clock;
 use prw_core::keep;
 use prw_core::prkey::{PrKey, PrNumber};
+use prw_core::reposlug::RepoSlug;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
 use serde_json::{json, Value};
@@ -105,7 +106,10 @@ impl HistoryFind<'_> {
             let Ok(number) = num_str.parse::<PrNumber>() else {
                 continue;
             };
-            let key = PrKey::new(full_repo, number).to_string();
+            let Ok(slug) = full_repo.parse::<RepoSlug>() else {
+                continue;
+            };
+            let key = PrKey::from_slug(slug, number).to_string();
             let merged = !merged_at.is_empty() && merged_at != "null";
             let state = if merged { "merged" } else { "closed" };
             let day = if merged { merged_at } else { closed_at };

@@ -9,6 +9,7 @@ use prw_window::errors::ErrorsAnswer;
 use prw_window::expand::Comments;
 use prw_window::fields::Fields;
 use prw_window::health::{Check, Health, Moved};
+use prw_window::history::HistoryAnswer;
 use prw_window::logs::{LogName, LogsAnswer, LogsAsk, Which};
 use prw_window::merged::MergedPress;
 use prw_window::myprs::MyPrs;
@@ -122,6 +123,7 @@ pub struct Fixed {
     pub look: Option<Appearance>,
     pub needed: Option<&'static str>,
     pub health: Option<Health>,
+    pub history: Option<HistoryAnswer>,
     pub reads: BTreeMap<&'static str, &'static str>,
     pub calls: Calls,
     pub held: Option<Held>,
@@ -145,6 +147,7 @@ impl Fixed {
             look: None,
             needed: None,
             health: None,
+            history: None,
             reads: BTreeMap::new(),
             calls: Calls::default(),
             held: None,
@@ -489,6 +492,18 @@ impl Prw for Fixed {
         let _ = send.send(
             prw_window::merged::MergedAnswer::parse(MERGED_WORLD).map_err(|err| err.to_string()),
         );
+        receive
+    }
+
+    fn history(&self, _open: bool) -> Receiver<Result<HistoryAnswer, String>> {
+        self.log("GET /api/history");
+        let (send, receive) = mpsc::channel();
+        match &self.history {
+            Some(answer) => {
+                let _ = send.send(Ok(answer.clone()));
+            }
+            None => self.park(send),
+        }
         receive
     }
 

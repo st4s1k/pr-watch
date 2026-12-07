@@ -99,6 +99,10 @@ pub const ADDRESSES: &[(&str, &str)] = &[
         "merged PRs of others and yours, narrowed by ?repo=owner/name",
     ),
     (
+        "/api/history",
+        "your ended PRs by sprint, story and ticket; ?open=1 searches GitHub again",
+    ),
+    (
         "/api/recent",
         "what happened, five a page, named in ?page= and ?repo=",
     ),

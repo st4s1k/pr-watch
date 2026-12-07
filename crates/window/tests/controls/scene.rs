@@ -59,6 +59,7 @@ pub enum Expect {
     Sends(&'static str),
     Shows(&'static str),
     Hides(&'static str),
+    Opens(&'static str),
 }
 
 #[derive(Clone, Copy)]
@@ -149,6 +150,11 @@ impl Scene {
 
     pub fn hides(mut self, label: &'static str) -> Self {
         self.expect = Expect::Hides(label);
+        self
+    }
+
+    pub fn opens(mut self, url: &'static str) -> Self {
+        self.expect = Expect::Opens(url);
         self
     }
 

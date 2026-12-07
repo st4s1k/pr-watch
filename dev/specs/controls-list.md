@@ -73,6 +73,11 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Open terminal of the fix, review or ticket session (button) · `POST /api/terminal/open` · rust-sessions · test: session_page · window: My PRs › Open terminal · sends GET /api/sessions/screen
 - Stages, the map (link) · `GET /api/map` `GET /api/map/diagram` · rust-serve · test: serve · window: My PRs › Stages · sends GET /api/stages
 - What it did, the run picker (link) · `GET /api/runs` · rust-switch · test: status_runs · window: My PRs › What it did · sends GET /api/did?repo=api&pr=221
+- History fold (header) · `GET /api/history` · rust-cards · test: history · window: My PRs › History
+- History sprint fold (header) · reads the kept layout, no request · rust-cards · test: history · window: My PRs › Sprint 23
+- History story fold (header) · reads the kept layout, no request · rust-cards · test: history · window: My PRs › KIT-140 Export job retries
+- History ticket link (link) · opens Jira, no request · rust-cards · test: history · window: My PRs › KIT-143 ↗
+- History PR link (link) · opens GitHub, no request · rust-cards · test: history · window: My PRs › harbor #214 ↗
 - page only: Copy as prompt, the folds, the fold of Ready.
 
 ### Merged (PRs and My PRs)

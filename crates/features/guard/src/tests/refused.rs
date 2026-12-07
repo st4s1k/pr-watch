@@ -402,3 +402,23 @@ fn a_search_of_every_ticket_note_is_info_and_names_the_own_ticket_folder() {
     assert!(rg.err.contains("your own ticket's folder"), "{}", rg.err);
     nothing_to_add(&s, "rg -n");
 }
+
+#[test]
+fn a_read_of_a_watched_repos_clone_names_gh_api_and_is_info() {
+    let (s, folder) = world();
+    let build = limits("build", &folder, &[]);
+
+    let ls = bash_placed(
+        &s,
+        &build,
+        &folder,
+        "ls /x/Workspace/team-repo-auth/.github/workflows",
+    );
+    assert!(refused(&ls), "{}", ls.err);
+    let api = "gh api repos/acme/team-repo-auth/contents/<path>";
+    assert!(ls.err.contains(api), "{}", ls.err);
+    assert!(ls.err.contains("gh search code"), "{}", ls.err);
+    let hint = nothing_to_add(&s, "team-repo-auth");
+    assert!(hint.contains("kept off on purpose"), "{hint}");
+    assert!(!hint.contains("has a prw command"), "{hint}");
+}

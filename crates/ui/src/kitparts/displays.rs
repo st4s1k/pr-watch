@@ -831,7 +831,7 @@ impl Part for ChatTabPart {
         TabStrip {
             tabs: &tabs,
             picked: 0,
-            extra: &[],
+            dot: Some((1, theme::tokens(ui.ctx()).violet)),
         }
         .show(ui);
     }

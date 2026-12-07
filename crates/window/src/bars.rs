@@ -19,6 +19,7 @@ use eframe::egui::{
 use prw_types::clock;
 use prw_ui::controls::{self, Barred};
 use prw_ui::icons::Icon;
+use prw_ui::stripebutton::{StripeButton, StripeColours};
 use prw_ui::theme::{self, Tone};
 use prw_ui::widgets;
 use std::borrow::Cow;
@@ -28,13 +29,8 @@ pub struct Bars<'a> {
     pub app: &'a mut App,
 }
 
-struct StripeButton<'a> {
-    icon: Icon,
-    name: &'a str,
-    label: Option<&'a str>,
-    width: f32,
-    badge: Option<(String, Tone)>,
-}
+#[cfg(feature = "dev")]
+const DEV_CHAT: &str = "Dev chat";
 
 impl Bars<'_> {
     fn scope_chrome(ui: &mut Ui) {
@@ -699,6 +695,10 @@ impl Bars<'_> {
         button_width: f32,
     ) {
         crate::profile_fn!();
+        #[cfg(feature = "dev")]
+        if top == Slot::RightTop && self.app.frame.dev_tools_on() {
+            self.dev_chat_button(ui, labels, button_width);
+        }
         let top_tools = self.visible_tools(top);
         let mut prev_dev = false;
         for tool in top_tools {
@@ -714,6 +714,23 @@ impl Bars<'_> {
                 self.tool_button(ui, bottom, tool, labels, button_width);
             }
         });
+    }
+
+    #[cfg(feature = "dev")]
+    fn dev_chat_button(&mut self, ui: &mut Ui, labels: bool, width: f32) {
+        let chats = &self.app.state.chats;
+        let front = self.app.on_screen(Pane::Chat) && chats.dev_chat_at() == Some(chats.picked);
+        let button = StripeButton {
+            icon: Tool::Chat.icon(),
+            name: DEV_CHAT,
+            label: labels.then_some(DEV_CHAT),
+            width,
+            badge: None,
+            colours: StripeColours::violet(theme::tokens(ui.ctx())),
+        };
+        if button.show(ui, front, Sense::click()).clicked() {
+            self.app.open_dev_chat();
+        }
     }
 
     pub fn left_icons(&mut self, ui: &mut Ui) {
@@ -763,7 +780,8 @@ impl Bars<'_> {
         let labels = self.app.frame.right_labels;
         let right_top = self.visible_tools(Slot::RightTop);
         let right_bottom = self.visible_tools(Slot::RightBottom);
-        let titles: Vec<Cow<'static, str>> = right_top
+        #[cfg_attr(not(feature = "dev"), allow(unused_mut))]
+        let mut titles: Vec<Cow<'static, str>> = right_top
             .iter()
             .map(|tool| self.tool_stripe_label(*tool))
             .chain(
@@ -772,6 +790,10 @@ impl Bars<'_> {
                     .map(|tool| self.tool_stripe_label(*tool)),
             )
             .collect();
+        #[cfg(feature = "dev")]
+        if self.app.frame.dev_tools_on() {
+            titles.push(Cow::Borrowed(DEV_CHAT));
+        }
         let button_width = Self::stripe_width(ui, labels, titles.iter().map(AsRef::as_ref));
         let panel_width = button_width + 2.0 * f32::from(theme::ICON_BAR_PAD_X);
         let bar = Panel::right("right_icon_bar")
@@ -815,20 +837,15 @@ impl Bars<'_> {
         } else {
             view.pane().title()
         };
-        if Self::draw_icon_button(
-            ui,
-            StripeButton {
-                icon: view.icon(),
-                name: &name,
-                label: labels.then_some(stripe_label),
-                width: button_width,
-                badge,
-            },
-            picked,
-            Sense::click(),
-        )
-        .clicked()
-        {
+        let button = StripeButton {
+            icon: view.icon(),
+            name: &name,
+            label: labels.then_some(stripe_label),
+            width: button_width,
+            badge,
+            colours: StripeColours::plain(theme::tokens(ui.ctx())),
+        };
+        if button.show(ui, picked, Sense::click()).clicked() {
             self.app.set_view(view);
         }
     }
@@ -900,18 +917,15 @@ impl Bars<'_> {
         } else {
             tool.pane().title()
         };
-        let response = Self::draw_icon_button(
-            ui,
-            StripeButton {
-                icon: tool.icon(),
-                name: &name,
-                label: labels.then_some(stripe_label),
-                width: button_width,
-                badge,
-            },
-            picked,
-            Sense::click_and_drag(),
-        );
+        let response = StripeButton {
+            icon: tool.icon(),
+            name: &name,
+            label: labels.then_some(stripe_label),
+            width: button_width,
+            badge,
+            colours: StripeColours::plain(theme::tokens(ui.ctx())),
+        }
+        .show(ui, picked, Sense::click_and_drag());
         self.app.tool_drag.saw_button(slot, tool, &response);
         if response.clicked() {
             self.app.toggle_tool(tool);
@@ -968,55 +982,6 @@ impl Bars<'_> {
             | Tool::Released
             | Tool::Topics
             | Tool::Digs => self.dev_badge(tool.pane().dev_card(), plain),
-        }
-    }
-
-    fn draw_icon_button(
-        ui: &mut Ui,
-        button: StripeButton<'_>,
-        picked: bool,
-        sense: Sense,
-    ) -> Response {
-        let t = theme::tokens(ui.ctx());
-        let (rect, response) =
-            ui.allocate_exact_size(Vec2::new(button.width, theme::TOOL_BUTTON), sense);
-        response
-            .widget_info(|| egui::WidgetInfo::selected(Role::Button, true, picked, button.name));
-        if picked || response.hovered() {
-            ui.painter().rect_filled(
-                rect,
-                theme::corner(),
-                if picked { t.raised } else { t.hover },
-            );
-        }
-        let icon_box = Rect::from_min_size(rect.min, Vec2::splat(theme::TOOL_BUTTON));
-        let ink = if picked { t.text } else { t.muted };
-        button.icon.paint(
-            ui,
-            Rect::from_center_size(icon_box.center(), Vec2::splat(theme::TOOL_ICON)),
-            ink,
-        );
-        if let Some((text, tone)) = button.badge {
-            let badge_rect = Rect::from_min_size(
-                icon_box.right_top() + egui::vec2(theme::BADGE_INSET_X, theme::BADGE_INSET_Y),
-                Vec2::splat(theme::BADGE_SIDE),
-            );
-            widgets::badge(ui, badge_rect, &text, tone);
-        }
-        if let Some(text) = button.label {
-            let galley =
-                ui.painter()
-                    .layout_no_wrap(text.to_owned(), theme::regular(theme::BODY), ink);
-            let pos = Pos2::new(
-                icon_box.right() + theme::STRIPE_LABEL_LEFT,
-                rect.center().y - galley.size().y / 2.0,
-            );
-            ui.painter().galley(pos, galley, ink);
-        }
-        if button.label.is_none() || button.label != Some(button.name) {
-            widgets::tooltip(response, button.name)
-        } else {
-            response
         }
     }
 

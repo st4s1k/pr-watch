@@ -2,6 +2,7 @@ use crate::chatbutton::ChatButton;
 use crate::controls::{self, Kind};
 use crate::icons::Icon;
 use crate::kit::{Fixture, Part, PartKind, PartState, PartStates, Setting, StateEntry};
+use crate::stripebutton::{StripeButton, StripeColours};
 use crate::theme;
 use crate::widgets;
 use egui::{Sense, Ui};
@@ -20,6 +21,7 @@ pub(crate) fn all() -> Vec<Box<dyn Part>> {
         Box::new(CloseMarkPart),
         Box::new(RowButtonPart),
         Box::new(QuietButtonPart),
+        Box::new(StripeButtonPart),
     ]
 }
 
@@ -603,5 +605,73 @@ impl Part for QuietButtonPart {
             ui.is_enabled(),
             None,
         );
+    }
+}
+
+pub struct StripeButtonPart;
+
+impl Part for StripeButtonPart {
+    fn id(&self) -> &'static str {
+        "stripe-button"
+    }
+
+    fn title(&self) -> &'static str {
+        "Side bar button"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Button
+    }
+
+    fn note(&self) -> &'static str {
+        "A side bar's tool button, at rest and pressed, with and without its label; the developer edition's Dev chat is violet."
+    }
+
+    fn made_of(&self) -> &'static [&'static str] {
+        &["icon"]
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Shown,
+            disabled: StateEntry::Lacks("None. A side bar button is never disabled."),
+            busy: StateEntry::Lacks("None. A side bar button shows no spinner."),
+            error: StateEntry::Lacks("None. A tool's errors are a badge on its button."),
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, _state: PartState, _fixture: &mut Fixture) {
+        let t = theme::tokens(ui.ctx());
+        egui::Frame::NONE
+            .fill(t.side)
+            .inner_margin(theme::SMALL_MARGIN)
+            .show(ui, |ui| {
+                for (name, colours) in [
+                    ("Chat", StripeColours::plain(t)),
+                    ("Dev chat", StripeColours::violet(t)),
+                ] {
+                    ui.horizontal(|ui| {
+                        for picked in [false, true] {
+                            for labelled in [true, false] {
+                                let width = if labelled {
+                                    theme::KIT_STRIPE_WIDTH
+                                } else {
+                                    theme::TOOL_BUTTON
+                                };
+                                let _ = StripeButton {
+                                    icon: Icon::Comment,
+                                    name,
+                                    label: labelled.then_some(name),
+                                    width,
+                                    badge: None,
+                                    colours,
+                                }
+                                .show(ui, picked, Sense::click());
+                            }
+                        }
+                    });
+                }
+            });
     }
 }

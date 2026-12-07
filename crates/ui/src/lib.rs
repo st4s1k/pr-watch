@@ -18,6 +18,7 @@ pub mod question;
 pub mod space;
 pub mod spin;
 pub mod stepbar;
+pub mod stripebutton;
 pub mod surface;
 pub mod surfaceview;
 pub mod tables;

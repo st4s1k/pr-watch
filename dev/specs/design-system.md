@@ -114,6 +114,7 @@ Buttons and links
 - `icon-button`: an icon alone, lit when on or hovered.
 - `close-mark`: the one X.
 - `chat-button`: the button that opens a chat.
+- `stripe-button`: a side bar's tool button, plain and the violet Dev chat.
 - `chip`: the small boxed press, such as Stages.
 - `link`: blue words that act.
 - `web-link`: blue words that open a page.

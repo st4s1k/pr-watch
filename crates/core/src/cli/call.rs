@@ -7,6 +7,6 @@ pub enum Call {
     Asks,
     Task,
     Helper,
-    Schedule,
+    KeptOff,
     Other(String),
 }

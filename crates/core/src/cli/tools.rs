@@ -69,7 +69,7 @@ impl Tools {
             "Bash" | "Monitor" => {
                 Call::Shell(input["command"].as_str().unwrap_or_default().to_string())
             }
-            "ScheduleWakeup" | "CronCreate" | "CronDelete" => Call::Schedule,
+            "ScheduleWakeup" | "CronCreate" | "CronDelete" => Call::KeptOff,
             t if CLAUDE_READS.contains(&t) => Call::Read(
                 input["file_path"]
                     .as_str()
@@ -117,7 +117,7 @@ impl Tools {
             t if t.starts_with("mcp_") => Call::Server(t.to_string()),
             "ask_question" => Call::Asks,
             "manage_task" => Call::Task,
-            "schedule" => Call::Schedule,
+            "schedule" | "search_web" => Call::KeptOff,
             t if AGY_HELPERS.contains(&t) => Call::Helper,
             other => Call::Other(other.to_string()),
         };

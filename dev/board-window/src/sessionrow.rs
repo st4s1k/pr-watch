@@ -115,7 +115,7 @@ pub fn session_row(ui: &mut Ui, b: &mut Board, r: SessionRow) {
     });
     if let End::Menu(way, cmd) = &end {
         scope.response.container_context_menu(|ui| {
-            if prw_ui::controls::menu_item(ui, *way).clicked() {
+            if prw_ui::controls::menu_item(ui, way).clicked() {
                 b.borrow_mut().press(*way, cmd.clone());
             }
         });

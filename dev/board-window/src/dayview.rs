@@ -40,7 +40,7 @@ impl DayView {
     }
 
     pub fn day(ui: &mut Ui, b: &mut Board, u: &Usage) {
-        let t = theme::tokens(ui.ctx());
+        let tok = theme::tokens(ui.ctx());
         let days = list(&u.chart["days"]).to_vec();
         let at = days
             .iter()
@@ -48,39 +48,39 @@ impl DayView {
             .or_else(|| days.iter().position(|d| d["today"].as_bool() == Some(true)))
             .or(days.len().checked_sub(1));
         let Some(i) = at else {
-            ui.label(RichText::new("The day's hours are not read yet.").color(t.faint));
+            ui.label(RichText::new("The day's hours are not read yet.").color(tok.faint));
             ui.horizontal_wrapped(|ui| UsageCard::mode_pick(ui, b, u));
             return;
         };
         let d = &days[i];
         Self::nav(ui, b, u, &days, i);
         ui.horizontal_wrapped(|ui| {
-            let mut marks: Vec<Swatch> = who(t)
+            let mut marks: Vec<Swatch> = who(tok)
                 .iter()
                 .map(|(name, _, colour)| Swatch::band(*name, *colour))
                 .collect();
             marks.extend([
-                Swatch::line("Calendar", t.faint),
-                Swatch::dashed("The week allows", t.muted),
+                Swatch::line("Calendar", tok.faint),
+                Swatch::dashed("The week allows", tok.muted),
             ]);
             if Self::has_week_from_now(d) {
                 marks.push(Swatch::dotted(
                     "Week from now",
-                    UsageCard::tone(u).colour(t).gamma_multiply(0.8),
+                    UsageCard::tone(u).colour(tok).gamma_multiply(0.8),
                 ));
             }
             let high = num(d, "high");
             if !DayScale::runs(&points(&d["extra"]), num(d, "floor"), high).is_empty() {
-                marks.push(Swatch::line(WeekChart::extra_name(u), t.violet));
+                marks.push(Swatch::line(WeekChart::extra_name(u), tok.violet));
             }
             if !DayScale::runs(&DayScale::steps(d), num(d, "floor"), high).is_empty() {
-                marks.push(Swatch::dashed("Builds stop", t.red));
+                marks.push(Swatch::dashed("Builds stop", tok.red));
             }
             legend(ui, &marks);
         });
         Self::chart(ui, u, d);
         if let Some(words) = Self::calendar_under(d) {
-            ui.label(RichText::new(words).color(t.faint));
+            ui.label(RichText::new(words).color(tok.faint));
         }
         if d["today"].as_bool() == Some(true) {
             ui.add_space(4.0);
@@ -155,7 +155,7 @@ impl DayView {
     }
 
     fn room(ui: &mut Ui, u: &Usage, d: &Value) {
-        let t = theme::tokens(ui.ctx());
+        let tok = theme::tokens(ui.ctx());
         let r = &d["room"];
         if !r.is_object() {
             return;
@@ -169,24 +169,26 @@ impl DayView {
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = 4.0;
             if r["fits"].as_bool() == Some(true) {
-                ui.label(RichText::new("The next build fits").color(Tone::Green.colour(t)));
-                ui.label(RichText::new(format!("under the builds' line: {size}.")).color(t.faint));
+                ui.label(RichText::new("The next build fits").color(Tone::Green.colour(tok)));
+                ui.label(
+                    RichText::new(format!("under the builds' line: {size}.")).color(tok.faint),
+                );
                 return;
             }
             let at = r["at"]
                 .as_f64()
                 .and_then(|ms| WeekAxis::x_at(ms, u.series().map_or("", |s| s.start.as_str())));
-            ui.label(RichText::new("The next build waits").color(t.red));
+            ui.label(RichText::new("The next build waits").color(tok.red));
             if let Some(x) = at {
-                ui.label(RichText::new("till").color(t.faint));
+                ui.label(RichText::new("till").color(tok.faint));
                 ui.label(
                     RichText::new(WeekAxis::when(x).replace(' ', "\u{a0}"))
                         .font(semibold(BODY))
-                        .color(t.amber),
+                        .color(tok.amber),
                 );
             }
             ui.label(
-                RichText::new(format!("for room under the builds' line: {size}.")).color(t.faint),
+                RichText::new(format!("for room under the builds' line: {size}.")).color(tok.faint),
             );
         });
     }

@@ -104,7 +104,7 @@ pub fn settings(ui: &mut Ui, b: &mut Board) {
                                     "docsweep" => {
                                         drop(ui.label(
                                             RichText::new("after each release").color(t.faint),
-                                        ))
+                                        ));
                                     }
                                     "groom" => {
                                         drop(ui.label(RichText::new("on news").color(t.faint)));
@@ -112,7 +112,7 @@ pub fn settings(ui: &mut Ui, b: &mut Board) {
                                     "dig" => {
                                         drop(ui.label(
                                             RichText::new("on a waiting topic").color(t.faint),
-                                        ))
+                                        ));
                                     }
                                     "docsfull" | "finder" => {
                                         drop(ui.label(RichText::new("once a day").color(t.faint)));

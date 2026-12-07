@@ -1,4 +1,4 @@
-use prw_core::action::ButtonWord;
+use prw_action::action::ButtonWord;
 use prw_types::clock;
 use serde_json::{json, Value};
 

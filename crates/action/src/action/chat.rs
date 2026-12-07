@@ -2,7 +2,7 @@ use super::Parsed;
 use crate::wire::Args;
 use prw_types::failure::usage;
 
-crate::worded! {
+prw_types::worded! {
     ChatTool {
         Say = "say",
         Ask = "ask",

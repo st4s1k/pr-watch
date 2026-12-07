@@ -6,7 +6,7 @@ use egui_kittest::{
     kittest::{NodeT, Queryable},
     Harness,
 };
-use prw_core::action::Button;
+use prw_action::action::Button;
 use prw_types::clock;
 use prw_window::accounts::{Access, Accounts};
 use prw_window::addrepo::SeenRepo;

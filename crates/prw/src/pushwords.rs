@@ -1,7 +1,7 @@
-use prw_core::action::{Button, Parsed};
+use prw_action::action::{Button, Parsed};
+use prw_action::wire::{self, Args};
 use prw_core::caller::Caller;
 use prw_core::keep;
-use prw_core::wire::{self, Args};
 use prw_fix::press::Press as FixPress;
 use prw_push::checkout::{Checkout, Press};
 use prw_push::fixes::Stage;

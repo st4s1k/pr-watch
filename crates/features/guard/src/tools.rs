@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use prw_core::action::Word;
+use prw_action::action::Word;
 use prw_core::cli::call::Call;
 use prw_core::cli::tools::Tools;
 use prw_types::statedir::StateDir;

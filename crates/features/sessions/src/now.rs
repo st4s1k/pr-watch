@@ -1,4 +1,4 @@
-use prw_core::action::Word;
+use prw_action::action::Word;
 use prw_core::cli::hookpayload::HookPayload;
 use prw_core::cli::log::SessionLog;
 use prw_core::cli::logwho::LogWho;

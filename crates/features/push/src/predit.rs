@@ -2,6 +2,7 @@ use prw_core::account::Account;
 use prw_core::config::Settings;
 use std::path::Path;
 
+use prw_action::wire::Args;
 use prw_core::branches::Branches;
 use prw_core::caller::Caller;
 use prw_core::changed::Changed;
@@ -10,7 +11,6 @@ use prw_core::github::Edit;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::session::Kind;
-use prw_core::wire::Args;
 use prw_core::{keep, log};
 use prw_pr::engine::Ctx;
 use prw_pr::prchange::{PrChange, Reviewers};

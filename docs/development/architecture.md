@@ -11,6 +11,8 @@ PR Watch is a Rust program, `prw`, one session host and the egui window (`prw wi
 ```
 Cargo.toml       the workspace; each crate's version pinned once
 crates/
+  action/        prw-action: the words of a command, a button and a wire line (`Action`, `Word`, `Args`, A2UI); it names
+                 only prw-types, so a new word rebuilds no core
   core/          prw-core: the crate that touches the outside world (files, git, gh, Claude, Antigravity,
                  Jira, the state folder, pr-watch.db), each with a stand-in for tests
   features/<x>/  one crate per feature, prw-<x>: its tables, words, routes and check steps; it uses only the
@@ -45,7 +47,7 @@ Owners (strays: places outside the owner that still do the job; each has an `all
 | session kind | `Kind` (today `core::session::frame`) | core | text matches, see `owners.json` | kind-in-core |
 | PR key | `PrKey` (`prw_types::prkey`) | types | 6 functions that take `repo, number` as a pair and use only the number with a repo: `Checkouts::clone_fetch_pr`, `reread` (2), `oldguard::tidy`, `ask::request`, `changes::pr` | none queued |
 | PR and its state | `PullRequest`, `Pr` (`pr`, `tickets`) | pr | not counted | pull-request-everywhere |
-| action | `Action`, with its words in `Word`; the page's `Button`, with its words in `ButtonWord` | core | a finding's mark and the busy question's answer stay text in their `Button` | none queued |
+| action | `Action`, with its words in `Word`; the page's `Button`, with its words in `ButtonWord` | action | a finding's mark and the busy question's answer stay text in their `Button` | none queued |
 | root | `App` | prw | none: the read of `App::check` is `prw_pr::read` and main's CI is `prw_pr::mainred` | app-root |
 | look | `Palette` (`theme.rs`) | ui | 0 raw colours, 94 raw sizes and 0 hand-built tables stay in the files of `KEPT` in `crates/ui/tests/rules.rs` across `ui`, `window` and `board-window`, and that list only falls | none queued |
 | egui window | `Window`, `App` | window | none: every pane reads `prw serve` (the sample lines of `data.rs` went with part 34, when Recent moved) | none queued |

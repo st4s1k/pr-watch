@@ -10,6 +10,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+prw-action.workspace = true
 prw-core.workspace = true
 prw-types.workspace = true
 serde_json.workspace = true

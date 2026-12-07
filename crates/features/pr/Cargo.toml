@@ -11,6 +11,7 @@ workspace = true
 
 [dependencies]
 num-traits.workspace = true
+prw-action.workspace = true
 prw-core.workspace = true
 prw-types.workspace = true
 serde.workspace = true

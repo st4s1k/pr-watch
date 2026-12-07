@@ -3231,7 +3231,7 @@ mod json_answers {
 
     #[test]
     fn every_ticket_post_is_a_press_or_says_why_not() {
-        let mut listed: Vec<String> = prw_core::action::TicketWord::ALL
+        let mut listed: Vec<String> = prw_action::action::TicketWord::ALL
             .iter()
             .map(|word| format!("/api/tickets/{}", word.as_str()))
             .collect();

@@ -1,5 +1,5 @@
 use crate::chat::Fields;
-use prw_core::a2ui::{Drawn, Dynamic, Message, Surface, UpdateDataModel};
+use prw_action::a2ui::{Drawn, Dynamic, Message, Surface, UpdateDataModel};
 use prw_ui::surface::{FieldKind, Held, Look, Node, Place};
 use serde_json::{json, Map, Value};
 

@@ -10,6 +10,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+prw-action.workspace = true
 prw-activity.workspace = true
 prw-cards.workspace = true
 prw-chat.workspace = true

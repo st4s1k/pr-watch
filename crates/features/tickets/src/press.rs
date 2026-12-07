@@ -1,4 +1,4 @@
-use prw_core::action::TicketButton;
+use prw_action::action::TicketButton;
 use prw_core::branches::Branches;
 use prw_core::cli::provider::Provider;
 use prw_core::git::Git;

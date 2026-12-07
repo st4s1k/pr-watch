@@ -1,5 +1,5 @@
-use prw_core::action::{Fix, Parsed, Word};
-use prw_core::wire::Args;
+use prw_action::action::{Fix, Parsed, Word};
+use prw_action::wire::Args;
 use prw_fix::claim::Claim;
 use prw_fix::comments::Comments;
 use prw_fix::hand::Hand;

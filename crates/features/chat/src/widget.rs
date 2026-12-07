@@ -1,6 +1,6 @@
 use std::fmt::Write as _;
 
-use prw_core::a2ui::{Fault, Message, Surface, UserAction};
+use prw_action::a2ui::{Fault, Message, Surface, UserAction};
 use prw_core::chat::Chat;
 use prw_core::store::Connection;
 use prw_types::clock;

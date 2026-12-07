@@ -1,8 +1,8 @@
-use prw_core::chat::Chat;
 use prw_core::cli::models::Models;
 use prw_core::cli::pick::Pick;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
+use prw_types::chatid::ChatId;
 use std::path::PathBuf;
 
 use prw_core::session::Kind;
@@ -85,7 +85,7 @@ impl Job<'_> {
         }
         if !self.pr.is_empty() {
             "pr-chat"
-        } else if !self.ticket.is_empty() && !Chat::is_id(self.ticket) {
+        } else if !self.ticket.is_empty() && ChatId::parse(self.ticket).is_none() {
             "ticket-chat"
         } else {
             "chat"

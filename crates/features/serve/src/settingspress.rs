@@ -5,7 +5,7 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use prw_core::action::SettingsButton;
+use prw_action::action::SettingsButton;
 use prw_core::config::Settings;
 use prw_settings::actions;
 use prw_settings::apply::Apply;

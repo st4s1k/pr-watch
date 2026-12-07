@@ -1,0 +1,18 @@
+[package]
+name = "prw-action"
+description = "PR Watch's words: what a command, a button or a wire line asks for"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+num-traits.workspace = true
+prw-types.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

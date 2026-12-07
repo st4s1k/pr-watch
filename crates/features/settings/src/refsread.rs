@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::Path;
 
-use prw_core::action::{GrepWords, Refs};
+use prw_action::action::{GrepWords, Refs};
 use prw_core::git::{self, Git};
 use prw_core::store::Connection;
 use prw_core::{keep, store, GitError};
@@ -104,7 +104,7 @@ impl<'a> RefRead<'a> {
                 };
                 let failed = syncing && records.iter().any(|r| !r["error"].is_null());
                 let out = if json {
-                    prw_core::wire::json(serde_json::json!({"repos": records}))
+                    prw_action::wire::json(serde_json::json!({"repos": records}))
                 } else {
                     Self::told(syncing, &records, now)
                 };

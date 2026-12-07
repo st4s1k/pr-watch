@@ -4,7 +4,7 @@ use axum::extract::{Query, State};
 use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use prw_core::open;
+use prw_core::open::Target;
 use prw_install::extras::{Extra, State as Extras};
 use prw_install::howto::HowTo;
 use prw_settings::permissions::Permissions;
@@ -117,7 +117,7 @@ impl ToolRoutes {
                 let done = HowTo::new(&shared.state_dir, &name)
                     .file_for(&file)
                     .map_err(|why| why.to_string())
-                    .and_then(|path| open::reveal(&path).map_err(|why| why.to_string()));
+                    .and_then(|path| Target(&path).reveal().map_err(|why| why.to_string()));
                 match done {
                     Ok(()) => (
                         200,

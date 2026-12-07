@@ -174,7 +174,7 @@ impl List<'_> {
         let free = |key: &&String| pending.intent(&Control::Rebase, key).is_none();
         let rebasing = all
             .iter()
-            .find_map(|key| InPlace::at(pending, Control::Rebase, key.clone()).words());
+            .find_map(|key| InPlace::at(pending, Control::Rebase, key.as_str()).words());
         let waits = all.iter().any(|key| pending.waits(&Control::Rebase, key));
         let reason = all
             .iter()
@@ -557,7 +557,7 @@ impl List<'_> {
         });
         let calls_w = calls_full.as_ref().map_or(0.0, |full| full.size().x);
 
-        let rebase = InPlace::at(pending, Control::Rebase, card.key.clone());
+        let rebase = InPlace::at(pending, Control::Rebase, card.key.as_str());
         let (state_words, state_colour) = match rebase.words() {
             Some(words) if rebase.waits() => (words, t.blue.gamma_multiply(theme::BUSY_OPACITY)),
             Some(words) => (words, t.blue),
@@ -684,7 +684,7 @@ impl List<'_> {
         let t = theme::tokens(ui.ctx());
         let words = widgets::truncated(
             ui,
-            &card.second_line(),
+            card.second_line(),
             theme::regular(theme::BODY),
             t.muted,
             room,

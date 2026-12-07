@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use prw_core::action::{DraftWord, TicketDraft};
+use prw_action::action::{DraftWord, TicketDraft};
 use prw_core::chat::Chat;
 use prw_core::cli::provider::MockProvider;
 use prw_core::jira::metadata::{FieldSpec, IssueTypeSpec, LinkTypeSpec};

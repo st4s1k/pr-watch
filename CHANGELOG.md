@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The words of a command move out of the core
+
+- **Changed** Nothing changes for you. The words of a command, a button and a wire line now live in their own crate, `prw-action`. It names only `prw-types`, so an edit to a word rebuilds 25 crates, not 30.
+
 ### A chat has a model and effort picker in its message box
 
 - **Added** A chat's message box has a model and effort picker left of Send, such as `Opus · medium`. A pick restarts

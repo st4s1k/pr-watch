@@ -1,5 +1,5 @@
-use prw_core::action::{Parsed, Update};
-use prw_core::wire::{self, Args};
+use prw_action::action::{Parsed, Update};
+use prw_action::wire::{self, Args};
 use prw_types::failure::{refused, Reply};
 use serde_json::json;
 

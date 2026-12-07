@@ -3,11 +3,12 @@ use crate::prw::CardAction;
 use eframe::egui::{RichText, Ui};
 use prw_ui::theme;
 use prw_ui::widgets;
+use std::borrow::Cow;
 
 pub struct InPlace<'a> {
     pending: &'a Pending,
     control: Control,
-    target: String,
+    target: Cow<'a, str>,
 }
 
 impl<'a> InPlace<'a> {
@@ -29,11 +30,11 @@ impl<'a> InPlace<'a> {
         Self::at(pending, control, target)
     }
 
-    pub fn at(pending: &'a Pending, control: Control, target: String) -> Self {
+    pub fn at(pending: &'a Pending, control: Control, target: impl Into<Cow<'a, str>>) -> Self {
         Self {
             pending,
             control,
-            target,
+            target: target.into(),
         }
     }
 

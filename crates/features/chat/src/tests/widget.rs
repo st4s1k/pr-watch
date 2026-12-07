@@ -1,5 +1,5 @@
 use super::*;
-use prw_core::action::{ChatPost, ChatTool};
+use prw_action::action::{ChatPost, ChatTool};
 use prw_core::cli::provider::MockProvider;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;

@@ -1,9 +1,10 @@
 use prw_core::config::Settings;
-use prw_core::prkey::PrKey;
 use prw_core::prreads::PrReads;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::{clock, GithubError};
+use prw_core::GithubError;
+use prw_types::clock;
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
 use serde_json::Value;
 
 use crate::points::Points;
@@ -76,7 +77,7 @@ impl Wait {
         let commit = last
             .merge_commit
             .as_ref()
-            .map(prw_core::CommitSha::as_str)?;
+            .map(prw_types::CommitSha::as_str)?;
         let repo = last
             .key
             .parse::<PrKey>()

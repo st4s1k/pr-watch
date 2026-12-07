@@ -1,6 +1,6 @@
 use prw_core::action::ButtonWord;
-use prw_core::clock;
 use prw_pr::lockline::STEPS;
+use prw_types::clock;
 use serde_json::{json, Value};
 
 use crate::mineentry::{list, said, text, truthy};

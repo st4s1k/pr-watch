@@ -1,7 +1,7 @@
 use prw_core::action::{ChatPost, ChatTool, Parsed};
 use prw_core::chat::{Chat, ENDED};
 use prw_core::store::Connection;
-use prw_core::wire::{usage, Failure};
+use prw_types::failure::{usage, Failure};
 use serde_json::{json, Map, Value};
 
 use crate::ask::Ask;

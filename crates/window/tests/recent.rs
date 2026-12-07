@@ -2,7 +2,7 @@ use crate::common;
 
 use common::watching::{fix_clock, recent_world, window, Answer, Seen, Watching};
 use egui_kittest::{kittest::Queryable, Harness};
-use prw_core::clock;
+use prw_types::clock;
 use prw_window::app::App;
 use prw_window::pane::Pane;
 use prw_window::recent::{Doer, RecentAnswer, RecentAsk, RecentItem, RecentKind};

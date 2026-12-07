@@ -35,7 +35,10 @@ proptest! {
 fn the_whole_threads_name_the_resolver_the_place_and_the_first_link() {
     let read = Thread::list(whole().text()).expect("the threads");
     assert_eq!(
-        read[0].resolved_by.as_ref().map(crate::GitLogin::as_str),
+        read[0]
+            .resolved_by
+            .as_ref()
+            .map(prw_types::GitLogin::as_str),
         Some("ann")
     );
     assert_eq!(read[0].link, "https://x/pull/1#discussion_r1");

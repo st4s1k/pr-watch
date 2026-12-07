@@ -1,7 +1,7 @@
 use prw_core::jira::adf;
 use prw_core::store::{self, Connection};
 use prw_core::ticketboard::TicketBoard;
-use prw_core::wire::{usage, Reply};
+use prw_types::failure::{usage, Reply};
 use serde_json::Value;
 
 use crate::byhand::ByHand;

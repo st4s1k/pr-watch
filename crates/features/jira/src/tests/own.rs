@@ -1,7 +1,7 @@
 use super::*;
 use prw_core::jira::ticket::{Comment, Person};
-use prw_core::statedir::StateDir;
 use prw_core::store;
+use prw_types::statedir::StateDir;
 use serde_json::json;
 
 fn status_body() -> Value {

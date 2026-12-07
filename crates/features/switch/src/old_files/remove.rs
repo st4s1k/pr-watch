@@ -1,8 +1,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use prw_core::paths::ENTRIES;
-use prw_core::statedir::StateDir;
+use prw_types::paths::ENTRIES;
+use prw_types::statedir::StateDir;
 
 use super::names::glob;
 use super::tally::Tally;

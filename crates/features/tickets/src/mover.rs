@@ -3,8 +3,8 @@ use prw_core::jira::ticket::Ticket;
 use prw_core::jira::Fail;
 use prw_core::log;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
-use prw_core::ticketkey::BadTicketKey;
-use prw_core::TicketKey;
+use prw_types::ticketkey::BadTicketKey;
+use prw_types::TicketKey;
 
 use crate::columns::Columns;
 use crate::moves::lowered;

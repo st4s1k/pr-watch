@@ -3,8 +3,8 @@ use prw_core::cli::pick::Pick;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
 use prw_core::session::Kind as SessionKind;
-use prw_core::statedir::StateDir;
 use prw_core::ticketboard::TicketBoard;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 

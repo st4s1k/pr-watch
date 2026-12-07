@@ -1,5 +1,6 @@
 use prw_core::action::{Parsed, Update};
-use prw_core::wire::{self, refused, Args, Reply};
+use prw_core::wire::{self, Args};
+use prw_types::failure::{refused, Reply};
 use serde_json::json;
 
 use crate::app::App;

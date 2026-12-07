@@ -70,13 +70,13 @@ impl BuildsDisk {
     pub fn reading() -> crate::loadreading::Reading {
         let builds = Self::here();
         let df_builds = builds.mounted().then(|| {
-            prw_core::computer::Computer::command_output(
+            prw_types::computer::Computer::command_output(
                 "df",
                 &["-k", &builds.mount().to_string_lossy()],
             )
         });
         crate::loadreading::Reading::read_with(
-            prw_core::computer::Computer::command_output,
+            prw_types::computer::Computer::command_output,
             df_builds,
             |name| prw_core::cli::Cli::parse(name).is_some(),
         )

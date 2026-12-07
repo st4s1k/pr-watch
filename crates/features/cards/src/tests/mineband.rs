@@ -95,7 +95,7 @@ fn detail_names_one_owner_when_fixing_and_when_your_call() {
             }
         }
     });
-    let now = prw_core::clock::parse("2026-11-23T10:02:00Z").unwrap();
+    let now = prw_types::clock::parse("2026-11-23T10:02:00Z").unwrap();
     let mut world = json!({"myPrs": [pr.clone()], "background": {"active": true}});
     crate::minestate::on_cards(&mut world, now);
     let band = MineBand::window(&world, now);

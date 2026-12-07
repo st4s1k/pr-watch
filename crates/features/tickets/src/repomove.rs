@@ -3,7 +3,6 @@ use prw_core::branches::Branches;
 use prw_core::git::Git;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::ticketboard::TicketBoard;
 use prw_sessions::launch::Launcher;
@@ -12,6 +11,7 @@ use prw_sessions::{
     options::{Job, Pass},
     record::Record,
 };
+use prw_types::statedir::StateDir;
 
 use crate::ticket::Ticket;
 use crate::words::Words;
@@ -29,7 +29,7 @@ impl Restart {
         sessions: &dyn Sessions,
         programs: &dyn Programs,
         jira: Option<&dyn TicketBoard>,
-        id: &prw_core::SessionId,
+        id: &prw_types::SessionId,
         text: &str,
     ) -> Result<(), Error> {
         match self {
@@ -104,13 +104,13 @@ impl RepoMove<'_> {
         conn: &mut Connection,
         session: &Record,
         repo: &str,
-    ) -> Result<prw_core::SessionId, Error> {
+    ) -> Result<prw_types::SessionId, Error> {
         let pr = session
             .pr
-            .parse::<prw_core::prkey::PrKey>()
+            .parse::<prw_types::prkey::PrKey>()
             .map_or(String::new(), |pr| pr.number().to_string());
         let key = session.key.to_string();
-        let id: prw_core::SessionId = Job {
+        let id: prw_types::SessionId = Job {
             kind: session.kind,
             repo,
             pr: &pr,

@@ -3,10 +3,10 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
-use crate::computer::Computer;
 use crate::process::{self, Failed};
 use crate::programs::{Programs, SignatureFault};
 use crate::ProgramsError;
+use prw_types::computer::Computer;
 
 const LOOK: Duration = Duration::from_secs(15);
 const INSTALL: Duration = Duration::from_mins(15);

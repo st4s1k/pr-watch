@@ -1,7 +1,7 @@
 use prw_core::jira::ticket::Person;
 use prw_core::jira::Fail;
-use prw_core::statedir::StateDir;
 use prw_core::ticketboard::MockTicketBoard;
+use prw_types::statedir::StateDir;
 
 use super::JiraLogin;
 

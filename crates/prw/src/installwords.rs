@@ -1,8 +1,9 @@
-use prw_core::wire::{self, refused, Args, Reply};
+use prw_core::wire::{self, Args};
 use prw_install::check::Check;
 use prw_install::uninstall::{Ask, Uninstall};
 use prw_install::Install;
 use prw_switch::{OldFiles, Switch};
+use prw_types::failure::{refused, Reply};
 use serde_json::json;
 use std::fmt::Write as _;
 

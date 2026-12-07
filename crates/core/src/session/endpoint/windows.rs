@@ -1,4 +1,4 @@
-use crate::statedir::StateDir;
+use prw_types::statedir::StateDir;
 use std::ffi::c_void;
 use std::fs::{File as Stream, OpenOptions};
 use std::io;

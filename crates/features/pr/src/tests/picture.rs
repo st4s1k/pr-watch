@@ -19,7 +19,7 @@ fn a_mark_names_the_newest_teammate_comment() {
 }
 
 fn reviewed_at_nine() -> Picture {
-    let head: prw_core::CommitSha = "aaaa001".parse().unwrap();
+    let head: prw_types::CommitSha = "aaaa001".parse().unwrap();
     Picture {
         head: Some(head.clone()),
         reviews: vec![Review {
@@ -234,7 +234,7 @@ fn a_pr_into_another_branch_or_before_the_default_branch_is_read_is_never_picked
 }
 
 pub(crate) fn mine() -> Picture {
-    let head: prw_core::CommitSha = "aaaa000".parse().unwrap();
+    let head: prw_types::CommitSha = "aaaa000".parse().unwrap();
     Picture {
         mine: true,
         head: Some(head.clone()),
@@ -355,7 +355,7 @@ fn moved_marks_the_new_heads_checks_and_approval_unread() {
         .put_picture(PR, key, 0, &serde_json::to_string(&approved_green).unwrap())
         .unwrap();
     let reg = prw_core::table::Registry::default();
-    let state_dir = prw_core::statedir::StateDir::new(path.clone());
+    let state_dir = prw_types::statedir::StateDir::new(path.clone());
     let mut ctx = Ctx {
         conn: &mut conn,
         state_dir: &state_dir,
@@ -370,7 +370,7 @@ fn moved_marks_the_new_heads_checks_and_approval_unread() {
             rebase: false,
         },
     };
-    let moved_sha: prw_core::CommitSha = "bbbb222".parse().unwrap();
+    let moved_sha: prw_types::CommitSha = "bbbb222".parse().unwrap();
     Picture::moved(&mut ctx, key, &moved_sha, true).unwrap();
     let after = Picture::kept(&conn, key).unwrap();
     assert_eq!(after.head, Some(moved_sha));
@@ -399,7 +399,8 @@ impl Left {
         let folder =
             std::env::temp_dir().join(format!("prw-picture-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);
-        let conn = prw_core::store::open(&prw_core::statedir::StateDir::new(&folder).db()).unwrap();
+        let conn =
+            prw_core::store::open(&prw_types::statedir::StateDir::new(&folder).db()).unwrap();
         let key = "acme-orders#197";
         let note = format!("{key}/R-1");
         let store = keep::Keep::on(&conn);
@@ -464,7 +465,8 @@ fn a_push_whose_only_open_thing_was_a_review_note_left_not_changed_waits_for_git
 
 #[test]
 fn pre_change_picture_sqlite_rows_roundtrip_ticket() {
-    use prw_core::{keep, store, TicketKey};
+    use prw_core::{keep, store};
+    use prw_types::TicketKey;
     let conn = store::open(std::path::Path::new(":memory:")).unwrap();
     let keep = keep::Keep::on(&conn);
     keep.put_picture("pr", "orders#1", 1, r#"{"key":"orders#1","ticket":""}"#)
@@ -504,7 +506,8 @@ fn opened_stores_a_typed_ticket_key_on_the_new_picture() {
 
 #[test]
 fn pre_change_picture_sqlite_rows_roundtrip_commit_shas() {
-    use prw_core::{keep, store, CommitSha};
+    use prw_core::{keep, store};
+    use prw_types::CommitSha;
     let conn = store::open(std::path::Path::new(":memory:")).unwrap();
     let keep = keep::Keep::on(&conn);
     keep.put_picture(

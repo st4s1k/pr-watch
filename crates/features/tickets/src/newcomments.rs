@@ -5,8 +5,8 @@ use prw_core::state::State;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
 use prw_core::ticketboard::TicketBoard;
-use prw_core::TicketKey;
 use prw_jira::OwnComments;
+use prw_types::TicketKey;
 use serde_json::{json, Value};
 
 pub struct NewComments<'a> {
@@ -15,7 +15,7 @@ pub struct NewComments<'a> {
     pub now: i64,
 }
 
-fn by(comment: &Comment, account: Option<&prw_core::AccountId>) -> bool {
+fn by(comment: &Comment, account: Option<&prw_types::AccountId>) -> bool {
     account.is_some_and(|me| comment.author.account_id.as_ref() == Some(me))
 }
 
@@ -28,7 +28,7 @@ impl NewComments<'_> {
         found.max_by_key(|one| created(one))
     }
 
-    fn kept(&self, key: &str, comment: &Comment, me: Option<&prw_core::AccountId>) -> Value {
+    fn kept(&self, key: &str, comment: &Comment, me: Option<&prw_types::AccountId>) -> Value {
         let who = if comment.author.display_name.is_empty() {
             "Someone"
         } else {
@@ -54,7 +54,7 @@ impl NewComments<'_> {
     ) -> Option<String> {
         let me = self.data["meId"]
             .as_str()
-            .and_then(|id| id.parse::<prw_core::AccountId>().ok());
+            .and_then(|id| id.parse::<prw_types::AccountId>().ok());
         let Some(print) = NewComment::note(conn, PRINT, key) else {
             NewComment::put(
                 conn,

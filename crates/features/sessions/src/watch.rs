@@ -1,9 +1,9 @@
 use std::num::NonZeroU16;
 
-use prw_core::clock;
 use prw_core::session::last::LastScreens;
 use prw_core::sessions::Sessions;
-use prw_core::statedir::StateDir;
+use prw_types::clock;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 const MOST: u64 = 500;
@@ -84,7 +84,7 @@ impl Watched {
         if !Self::fits(id) {
             return None;
         }
-        let session_id: prw_core::SessionId = id.parse().ok()?;
+        let session_id: prw_types::SessionId = id.parse().ok()?;
         if let Ok(screen) = sessions.screen_since(&session_id, since) {
             Some(Watched::from(&screen, true, 0))
         } else {

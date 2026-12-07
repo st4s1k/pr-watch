@@ -5,9 +5,9 @@ use prw_core::cli::providers::Providers;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
 use prw_core::programs::Programs;
-use prw_core::statedir::StateDir;
 use prw_core::ticketboard::TicketBoard;
 use prw_install::check::{Check, Item, State};
+use prw_types::statedir::StateDir;
 
 use crate::before;
 use crate::providerprompt::ProviderPrompt;

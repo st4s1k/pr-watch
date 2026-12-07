@@ -1,7 +1,7 @@
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error("{0}")]
-    NotAKey(#[from] prw_core::prkey::NotAKey),
+    NotAKey(#[from] prw_types::prkey::NotAKey),
     #[error("{0}")]
     Stored(String),
     #[error("{0}")]
@@ -12,8 +12,8 @@ pub enum Error {
     NotYours(String),
 }
 
-impl From<prw_core::wire::Failure> for Error {
-    fn from(failure: prw_core::wire::Failure) -> Error {
+impl From<prw_types::failure::Failure> for Error {
+    fn from(failure: prw_types::failure::Failure) -> Error {
         Error::Stored(failure.line)
     }
 }

@@ -2,14 +2,14 @@ use std::path::Path;
 
 use serde_json::Value;
 
-use crate::commitsha::CommitSha;
 use crate::gh::Failed;
 use crate::github::Wrote;
-use crate::prkey::PrNumber;
-use crate::reposlug::RepoSlug;
-use crate::settings::Repo;
-use crate::ticketkey::TicketKey;
 use crate::GithubError;
+use prw_types::commitsha::CommitSha;
+use prw_types::prkey::PrNumber;
+use prw_types::reposlug::RepoSlug;
+use prw_types::settings::Repo;
+use prw_types::ticketkey::TicketKey;
 
 #[cfg_attr(any(test, feature = "mocks"), mockall::automock)]
 pub trait Branches: Send + Sync {

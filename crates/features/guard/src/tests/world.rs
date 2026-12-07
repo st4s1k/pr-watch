@@ -2,9 +2,9 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use prw_core::cli::Cli;
-use prw_core::statedir::StateDir;
 use prw_core::store;
 use prw_errors::Record;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::limits::Limits;

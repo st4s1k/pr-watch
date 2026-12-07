@@ -4062,7 +4062,7 @@ mod tickets_last_list {
     use common::server::Server;
     use common::ticketworld::{post, ticket, world};
     use common::World;
-    use prw_core::clock;
+    use prw_types::clock;
     use serde_json::{json, Value};
     use testkit::FakeJira;
 

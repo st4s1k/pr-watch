@@ -2,8 +2,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use prw_core::checkouts::UNSAVED;
-use prw_core::prkey::PrKey;
 use prw_pr::pr::Pr;
+use prw_types::prkey::PrKey;
 
 use crate::world::{picture, Mocks, World, KEY, NOW};
 

@@ -1,5 +1,5 @@
-use prw_core::prkey::PrNumber;
-use prw_core::wire::{usage, Failure};
+use prw_types::failure::{usage, Failure};
+use prw_types::prkey::PrNumber;
 
 #[derive(Clone, Copy)]
 pub(crate) struct Arg<'a>(pub(crate) &'a str);

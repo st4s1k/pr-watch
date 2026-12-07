@@ -73,7 +73,7 @@ impl World {
         ReviewPass::of(PR_KEY)
             .started(&mut ctx, SESSION_ID, false)
             .unwrap();
-        let sid: prw_core::SessionId = SESSION_ID.parse().unwrap();
+        let sid: prw_types::SessionId = SESSION_ID.parse().unwrap();
         let record = Record {
             kind: Kind::Review,
             pr: PR_KEY.into(),

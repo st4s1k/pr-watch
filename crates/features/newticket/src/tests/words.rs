@@ -236,7 +236,7 @@ fn a_typed_update_it_changes_the_ticket_once() {
     board
         .expect_edit_ticket()
         .with(
-            eq("PRJ-2121".parse::<prw_core::TicketKey>().unwrap()),
+            eq("PRJ-2121".parse::<prw_types::TicketKey>().unwrap()),
             always(),
         )
         .times(1)

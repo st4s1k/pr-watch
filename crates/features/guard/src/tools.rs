@@ -3,8 +3,8 @@ use std::path::PathBuf;
 use prw_core::action::Word;
 use prw_core::cli::call::Call;
 use prw_core::cli::tools::Tools;
-use prw_core::statedir::StateDir;
-use prw_core::ConversationId;
+use prw_types::statedir::StateDir;
+use prw_types::ConversationId;
 use serde_json::Value;
 
 use crate::bash::BashCall;

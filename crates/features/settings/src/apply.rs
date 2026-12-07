@@ -5,7 +5,7 @@ use prw_core::cli::providerrule::ProviderRule;
 use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::session::Kind as SessionKind;
-use prw_core::statedir::StateDir;
+use prw_types::statedir::StateDir;
 
 use serde_json::{json, Map, Value};
 use std::borrow::Cow;

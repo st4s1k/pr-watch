@@ -2,8 +2,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use prw_core::git::{Files, MockGit};
-use prw_core::prkey::PrKey;
 use prw_pr::pr::Pr;
+use prw_types::prkey::PrKey;
 
 use crate::world::{picture, Mocks, World, BRANCH, KEY, NOW, UPSTREAM};
 

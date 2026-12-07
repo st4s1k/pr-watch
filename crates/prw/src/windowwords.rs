@@ -5,11 +5,11 @@ use std::sync::mpsc::Receiver;
 use prw_core::action::{ButtonWord, LoopButton, Word};
 use prw_core::here::Here;
 use prw_core::open;
-use prw_core::statedir::StateDir;
-#[cfg(target_os = "macos")]
-use prw_core::wire::refused;
-use prw_core::wire::{usage, Failure, Reply};
 use prw_sessions::page::Page;
+#[cfg(target_os = "macos")]
+use prw_types::failure::refused;
+use prw_types::failure::{usage, Failure, Reply};
+use prw_types::statedir::StateDir;
 use prw_window::accounts::{Access, Accounts};
 use prw_window::activity::{ActivityAnswer, ActivityAsk};
 use prw_window::addrepo::SeenRepo;
@@ -227,8 +227,8 @@ impl Served {
                 ..
             } => {
                 let pr = repo.parse().map_or_else(
-                    |_| prw_core::PrKey::empty(number),
-                    |name| prw_core::PrKey::new(name, number),
+                    |_| prw_types::PrKey::empty(number),
+                    |name| prw_types::PrKey::new(name, number),
                 );
                 press.wire(&pr)
             }
@@ -271,7 +271,7 @@ impl Served {
     fn session_request(
         id: &str,
         repo: Option<&str>,
-        pr: Option<prw_core::PrNumber>,
+        pr: Option<prw_types::PrNumber>,
         key: &str,
         word: &str,
     ) -> (&'static str, serde_json::Value) {
@@ -539,7 +539,7 @@ impl Prw for Served {
         self.post(path, body)
     }
 
-    fn review_now(&self, pr: prw_core::PrKey) -> Receiver<Result<Pressed, String>> {
+    fn review_now(&self, pr: prw_types::PrKey) -> Receiver<Result<Pressed, String>> {
         let (path, body) = Self::request(CardAction::ReviewNow {
             key: String::new(),
             repo: pr.repo().to_string(),
@@ -870,7 +870,7 @@ impl Prw for Served {
             if send.send(()).is_err() {
                 break;
             }
-            std::thread::sleep(prw_core::clock::real(0.5));
+            std::thread::sleep(prw_types::clock::real(0.5));
         });
         Some(receive)
     }

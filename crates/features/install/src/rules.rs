@@ -1,6 +1,6 @@
 use prw_core::claude::{self, ClaudeSettings};
-use prw_core::statedir::StateDir;
 use prw_settings::permissions::Permissions;
+use prw_types::statedir::StateDir;
 
 use crate::HookError;
 

@@ -3,10 +3,7 @@ use std::path::PathBuf;
 use prw_core::checkouts::Checkouts;
 use prw_core::git::Git;
 use prw_core::log;
-use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
-use prw_core::statedir::StateDir;
-use prw_core::wire::{refused, usage, Failure};
 use prw_pr::engine::Ctx;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
@@ -14,6 +11,9 @@ use prw_push::stopped::Stopped;
 use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::{Job, Pass};
 use prw_sessions::{owner::Owner, record::Record};
+use prw_types::failure::{refused, usage, Failure};
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
 
 use crate::attempt::Attempt;
 use crate::rebase::{Ran, Rebase};
@@ -110,7 +110,7 @@ impl<'a> ConflictJob<'a> {
             ticket: picture
                 .ticket
                 .as_ref()
-                .map_or("", prw_core::TicketKey::as_str),
+                .map_or("", prw_types::TicketKey::as_str),
             folder: Some(folder),
             input: &text,
             short: false,
@@ -126,7 +126,7 @@ impl<'a> ConflictJob<'a> {
             self.rebases.jira,
         );
         let mut started = launcher.start(&job)?;
-        let of_conflict = |ctx: &Ctx, id: &prw_core::SessionId| {
+        let of_conflict = |ctx: &Ctx, id: &prw_types::SessionId| {
             let found = Record::get(ctx.conn, id).ok().flatten();
             found.is_some_and(|session| session.kind == Kind::Conflict)
         };

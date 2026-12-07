@@ -1,8 +1,8 @@
 use std::path::Path;
 
 use prw_core::claude::{self, ClaudeSettings};
-use prw_core::computer::Computer;
-use prw_core::statedir::StateDir;
+use prw_types::computer::Computer;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 pub struct Permissions;

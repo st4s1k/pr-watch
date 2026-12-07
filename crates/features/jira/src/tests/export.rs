@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use prw_core::git::MockGit;
 use prw_core::jira::ticket::{Comment, Person, Ticket, TicketStatus};
 use prw_core::ticketboard::{MockTicketBoard, TicketScope};
-use prw_core::TicketKey;
+use prw_types::TicketKey;
 use serde_json::json;
 
 use super::*;

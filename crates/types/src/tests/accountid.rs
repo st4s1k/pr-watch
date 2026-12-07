@@ -1,7 +1,5 @@
 use super::*;
-use crate::store;
-use crate::wire::Failure;
-use std::path::Path;
+use crate::failure::Failure;
 
 #[test]
 fn valid_account_ids_parse_and_display() {
@@ -29,7 +27,7 @@ fn account_id_roundtrips_json_and_sqlite() {
     assert_eq!(serde_json::from_str::<AccountId>(&json).unwrap(), id);
     assert!(serde_json::from_str::<AccountId>("\"a/b\"").is_err());
 
-    let conn = store::open(Path::new(":memory:")).unwrap();
+    let conn = rusqlite::Connection::open_in_memory().unwrap();
     conn.execute("CREATE TABLE t (id TEXT NOT NULL)", [])
         .unwrap();
     conn.execute("INSERT INTO t (id) VALUES (?1)", [&id])

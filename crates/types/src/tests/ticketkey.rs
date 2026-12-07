@@ -1,9 +1,7 @@
 use super::*;
+use crate::failure::Failure;
 use crate::optid::OptionId;
-use crate::store;
-use crate::wire::Failure;
 use serde::{Deserialize, Serialize};
-use std::path::Path;
 
 #[test]
 fn valid_ticket_keys_parse_and_print() {
@@ -41,7 +39,7 @@ fn ticket_key_roundtrips_json_and_sqlite() {
     assert_eq!(serde_json::from_str::<TicketKey>(&json).unwrap(), key);
     assert!(serde_json::from_str::<TicketKey>("\"bad\"").is_err());
 
-    let conn = store::open(Path::new(":memory:")).unwrap();
+    let conn = rusqlite::Connection::open_in_memory().unwrap();
     conn.execute("CREATE TABLE t (k TEXT NOT NULL)", [])
         .unwrap();
     conn.execute("INSERT INTO t (k) VALUES (?1)", [&key])

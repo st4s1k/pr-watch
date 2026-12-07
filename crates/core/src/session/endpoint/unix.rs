@@ -1,4 +1,4 @@
-use crate::statedir::StateDir;
+use prw_types::statedir::StateDir;
 use std::fs::{DirBuilder, Permissions};
 use std::io;
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};

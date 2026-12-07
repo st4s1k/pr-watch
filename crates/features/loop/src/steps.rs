@@ -1,8 +1,9 @@
 use num_traits::ToPrimitive;
 use prw_core::power::CHECK as KEY;
-use prw_core::statedir::StateDir;
-use prw_core::{clock, keep, store};
+use prw_core::{keep, store};
 use prw_pr::check::{Progress, Report};
+use prw_types::clock;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::changes::Changes;

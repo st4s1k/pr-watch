@@ -1,7 +1,7 @@
 use crate::ticketasks::{AskPress, NeededAsk, TicketAsks};
 use crate::tickets::Tickets;
 use eframe::egui::{Frame, Margin, RichText, Ui};
-use prw_core::clock;
+use prw_types::clock;
 use prw_ui::theme;
 use prw_ui::widgets;
 use std::collections::BTreeMap;

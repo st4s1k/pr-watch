@@ -6,11 +6,11 @@ use prw_core::checkouts::Checkouts;
 use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::log;
-use prw_core::prkey::PrKey;
-use prw_core::settings::Repo;
-use prw_core::statedir::StateDir;
 use prw_pr::picture::Picture;
 use prw_pr::pictures::Pictures;
+use prw_types::prkey::PrKey;
+use prw_types::settings::Repo;
+use prw_types::statedir::StateDir;
 
 use crate::rebase::By;
 use crate::turn::Turn;
@@ -19,9 +19,9 @@ use crate::Error;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct BaseFacts {
-    tip: prw_core::CommitSha,
+    tip: prw_types::CommitSha,
     behind_by: u32,
-    forked: prw_core::CommitSha,
+    forked: prw_types::CommitSha,
 }
 
 pub struct Trial<'a> {

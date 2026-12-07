@@ -146,7 +146,7 @@ async fn open(State(app): State<App>, Json(request): Json<Value>) -> Response {
             session
                 .conversation
                 .as_ref()
-                .map_or("", prw_core::ConversationId::as_str),
+                .map_or("", prw_types::ConversationId::as_str),
         ),
     ] {
         if let Ok(value) = HeaderValue::from_str(value) {

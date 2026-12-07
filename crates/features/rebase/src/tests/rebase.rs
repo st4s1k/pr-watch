@@ -1,8 +1,8 @@
 use std::time::Duration;
 
 use prw_core::git::Failed;
-use prw_core::prkey::PrKey;
 use prw_pr::pr::Pr;
+use prw_types::prkey::PrKey;
 use serde_json::json;
 
 use crate::result::Last;

@@ -1,9 +1,9 @@
-use prw_core::clock;
 use prw_core::log;
-use prw_core::prkey::PrKey;
-use prw_core::wire::{refused, usage, Failure};
 use prw_pr::engine::Ctx;
 use prw_pr::waits::Mark;
+use prw_types::clock;
+use prw_types::failure::{refused, usage, Failure};
+use prw_types::prkey::PrKey;
 use serde_json::{json, Value};
 
 pub struct Said<'a> {
@@ -92,7 +92,7 @@ impl Waits {
 
     pub fn clear(ctx: &mut Ctx, key: &str, ticket: &str) -> Result<String, Failure> {
         let mut had = Mark::clear(ctx.conn, key)?;
-        if let Ok(ticket) = ticket.parse::<prw_core::TicketKey>() {
+        if let Ok(ticket) = ticket.parse::<prw_types::TicketKey>() {
             had |= Mark::clear(ctx.conn, ticket.as_str())?;
             if let Some(story) = prw_core::claimed::Claims(ctx.conn).story_of(&ticket) {
                 had |= Mark::clear(ctx.conn, story.as_str())?;
@@ -120,10 +120,10 @@ impl Waits {
         Ok(format!("{}\n", Self::clear(ctx, &key, &ticket)?))
     }
 
-    fn asked(request: &Value) -> Option<(prw_core::reponame::RepoName, prw_core::PrNumber)> {
+    fn asked(request: &Value) -> Option<(prw_types::reponame::RepoName, prw_types::PrNumber)> {
         Some((
             request["repo"].as_str()?.parse().ok()?,
-            prw_core::PrNumber::new(request["pr"].as_u64()?),
+            prw_types::PrNumber::new(request["pr"].as_u64()?),
         ))
     }
 

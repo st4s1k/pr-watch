@@ -51,7 +51,7 @@ pub struct State {
     pub stages: Option<StagesView>,
     pub did: Option<DidView>,
     pub expand: Option<ExpandView>,
-    pub did_wanted: Option<(String, prw_core::PrNumber, DidPanel)>,
+    pub did_wanted: Option<(String, prw_types::PrNumber, DidPanel)>,
     pub pending: Pending,
     pub rebase_wanted: Option<Vec<String>>,
     pub repo_switch: Option<CardAction>,

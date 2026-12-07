@@ -6,9 +6,10 @@ use prw_core::cli::hookreply::HookReply;
 use prw_core::cli::log::SessionLog;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
-use prw_core::statedir::StateDir;
 use prw_core::ticketboard::TicketBoard;
-use prw_core::{clock, keep, store, SessionId};
+use prw_core::{keep, store};
+use prw_types::statedir::StateDir;
+use prw_types::{clock, SessionId};
 use serde_json::{json, Value};
 
 use crate::did::Done;

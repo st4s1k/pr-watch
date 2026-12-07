@@ -4,8 +4,8 @@ use std::time::{Duration, Instant};
 
 use crate::Error;
 use prw_core::account::Account;
-use prw_core::clock;
 use prw_settings::github;
+use prw_types::clock;
 use serde_json::{json, Value};
 
 const DAYS: i64 = 90;
@@ -114,7 +114,7 @@ impl Seen {
         let list = Arc::new(Seen::of_host(account, host)?);
         held().get_or_insert_with(HashMap::new).insert(
             host.to_string(),
-            (prw_core::clock::begin(), Arc::clone(&list)),
+            (prw_types::clock::begin(), Arc::clone(&list)),
         );
         Ok(list)
     }

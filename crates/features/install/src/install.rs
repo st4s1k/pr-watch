@@ -4,7 +4,7 @@ use prw_core::git::Git;
 use std::fs;
 
 use prw_core::programs;
-use prw_core::statedir::StateDir;
+use prw_types::statedir::StateDir;
 use serde_json::json;
 
 use crate::config::Config;

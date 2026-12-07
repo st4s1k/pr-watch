@@ -39,7 +39,7 @@ fn a_text_and_keys_reach_the_host_by_the_sessions_id() {
     let asks = host(&dir, "s1", 2);
     let sessions = SessionHost::new(&dir);
 
-    let s1: crate::SessionId = "s1".parse().unwrap();
+    let s1: prw_types::SessionId = "s1".parse().unwrap();
     sessions.send(&s1, "go on").expect("sent");
     sessions.press(&s1, b"\r").expect("pressed");
 
@@ -61,8 +61,8 @@ fn the_info_comes_back_from_the_host_and_a_session_with_no_host_is_not_running()
     let _asks = host(&dir, "s1", 1);
     let sessions = SessionHost::new(&dir);
 
-    let s1: crate::SessionId = "s1".parse().unwrap();
-    let gone: crate::SessionId = "gone".parse().unwrap();
+    let s1: prw_types::SessionId = "s1".parse().unwrap();
+    let gone: prw_types::SessionId = "gone".parse().unwrap();
     assert_eq!(sessions.info(&s1).expect("the info")["id"], "s1");
     assert!(matches!(
         sessions.info(&gone),

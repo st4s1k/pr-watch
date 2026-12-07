@@ -899,8 +899,8 @@ impl App {
                 panel,
             }) => {
                 let pr = repo.parse().map_or_else(
-                    |_| prw_core::PrKey::empty(number),
-                    |name| prw_core::PrKey::new(name, number),
+                    |_| prw_types::PrKey::empty(number),
+                    |name| prw_types::PrKey::new(name, number),
                 );
                 self.state.did = Some(DidView::open(&*self.prw, &pr, *panel));
             }
@@ -973,7 +973,7 @@ impl App {
                 &tools,
                 &mut self.state.chats,
                 &*self.prw,
-                prw_core::clock::now(),
+                prw_types::clock::now(),
             );
         }
     }
@@ -1503,7 +1503,7 @@ impl App {
             let prw = &*self.prw;
             self.state
                 .draw_lag
-                .record(reviews, prw_core::clock::now(), |key, state, gap| {
+                .record(reviews, prw_types::clock::now(), |key, state, gap| {
                     prw.draw_lag(key, state, gap);
                 });
         }
@@ -1549,8 +1549,8 @@ impl App {
         }
         if let Some((repo, number, panel)) = self.state.did_wanted.take() {
             let pr = repo.parse().map_or_else(
-                |_| prw_core::PrKey::empty(number),
-                |name| prw_core::PrKey::new(name, number),
+                |_| prw_types::PrKey::empty(number),
+                |name| prw_types::PrKey::new(name, number),
             );
             self.state.did = Some(DidView::open(&*self.prw, &pr, panel));
         }

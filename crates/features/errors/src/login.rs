@@ -1,7 +1,8 @@
 use prw_core::account::Account;
+use prw_core::log;
 use prw_core::login::Wrong;
-use prw_core::statedir::StateDir;
-use prw_core::{log, settings::Repo};
+use prw_types::settings::Repo;
+use prw_types::statedir::StateDir;
 
 use crate::Report;
 

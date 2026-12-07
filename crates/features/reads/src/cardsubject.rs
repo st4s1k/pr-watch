@@ -1,5 +1,5 @@
-use prw_core::prkey::PrKey;
-use prw_core::wire::{usage, Failure};
+use prw_types::failure::{usage, Failure};
+use prw_types::prkey::PrKey;
 use serde_json::Value;
 
 use crate::jira::JiraRead;

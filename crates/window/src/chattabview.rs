@@ -7,7 +7,7 @@ use crate::chatstate::{ChatState, ChatUse};
 use crate::draftrow::DraftRow;
 use crate::picturedialog::PictureDialog;
 use eframe::egui::{Align, Frame, Label, Layout, Panel, RichText, ScrollArea, Ui};
-use prw_core::clock;
+use prw_types::clock;
 use prw_ui::controls;
 use prw_ui::icons::Icon;
 use prw_ui::theme;

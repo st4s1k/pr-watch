@@ -1,7 +1,8 @@
 use prw_core::door;
+use prw_core::store::Connection;
 use prw_core::table::{Owner, Registry, TableDef};
-use prw_core::wire::Failure;
-use prw_core::{clock, store::Connection};
+use prw_types::clock;
+use prw_types::failure::Failure;
 use serde_json::{json, Value};
 
 use crate::card::{Card, PR};

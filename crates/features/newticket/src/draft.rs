@@ -1,7 +1,7 @@
 use crate::Error;
 use prw_core::chat::Chat;
 use prw_core::store::{self, Connection};
-use prw_core::TicketKey;
+use prw_types::TicketKey;
 use rusqlite::{params, OptionalExtension};
 use serde_json::{json, Value};
 use std::fmt::Write as _;

@@ -1,6 +1,6 @@
-use crate::statedir::StateDir;
-use crate::wire::Failure;
 use crate::StoreError;
+use prw_types::failure::Failure;
+use prw_types::statedir::StateDir;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;

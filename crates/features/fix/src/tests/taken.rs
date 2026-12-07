@@ -78,8 +78,8 @@ fn claiming_a_subtask_after_its_story_was_taken_allows_its_pr_words() {
         .note_put(TAKEN, "orders#207", &NOW.to_string())
         .unwrap();
 
-    let claim = prw_core::claim::Claim {
-        holder: prw_core::claim::Holder::Session("ORD-034-orders".into()),
+    let claim = prw_types::claim::Claim {
+        holder: prw_types::claim::Holder::Session("ORD-034-orders".into()),
         at: "2026-11-23T01:00:00Z".into(),
     };
     keep::Keep::on(&world.conn)
@@ -87,8 +87,8 @@ fn claiming_a_subtask_after_its_story_was_taken_allows_its_pr_words() {
         .unwrap();
 
     std::env::remove_var("PR_WATCH_BACKGROUND");
-    let sub_2: prw_core::TicketKey = "SUB-2".parse().unwrap();
-    let sub_3: prw_core::TicketKey = "SUB-3".parse().unwrap();
+    let sub_2: prw_types::TicketKey = "SUB-2".parse().unwrap();
+    let sub_3: prw_types::TicketKey = "SUB-3".parse().unwrap();
     assert!(!prw_pr::autofix::FixOwner::took_ticket(
         &world.conn,
         Some(&sub_2)

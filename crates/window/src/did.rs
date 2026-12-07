@@ -105,7 +105,7 @@ struct Picker {
     pick: Option<String>,
 }
 
-use prw_core::prkey::{PrKey, PrNumber};
+use prw_types::prkey::{PrKey, PrNumber};
 
 pub const NOW: &str = "now";
 

@@ -2,7 +2,7 @@ use chrono::{DateTime, FixedOffset};
 use prw_core::jira::ticket::Comment;
 use prw_core::jira::Fail;
 use prw_core::ticketboard::TicketBoard;
-use prw_core::TicketKey;
+use prw_types::TicketKey;
 
 pub struct Issue;
 

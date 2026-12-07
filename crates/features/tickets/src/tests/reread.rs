@@ -30,7 +30,7 @@ fn setup(
     let mut reg = Registry::default();
     reg.add(table_of::<Step>());
     if let Some(state) = session {
-        let sid: prw_core::SessionId = format!("{KEY}-build").parse().unwrap();
+        let sid: prw_types::SessionId = format!("{KEY}-build").parse().unwrap();
         let record = Record {
             kind: Kind::Build,
             key: prw_sessions::SessionKey::parse(KEY),

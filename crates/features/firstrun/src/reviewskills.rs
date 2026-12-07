@@ -1,6 +1,6 @@
 use crate::Error;
-use prw_core::statedir::StateDir;
 use prw_install::skills::{self, Skills};
+use prw_types::statedir::StateDir;
 
 pub struct ReviewSkills<'a> {
     pub state_dir: &'a StateDir,

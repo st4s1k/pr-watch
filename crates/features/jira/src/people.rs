@@ -45,14 +45,14 @@ impl Match {
     pub fn account_on(
         board: &dyn TicketBoard,
         name: &str,
-    ) -> Result<(prw_core::AccountId, String), Unnamed> {
+    ) -> Result<(prw_types::AccountId, String), Unnamed> {
         Self::resolve(Self::find_on(board, name), name)
     }
 
     fn resolve(
         found: Result<Match, Fail>,
         name: &str,
-    ) -> Result<(prw_core::AccountId, String), Unnamed> {
+    ) -> Result<(prw_types::AccountId, String), Unnamed> {
         let nobody = |nearest| Unnamed::Nobody {
             name: name.to_string(),
             nearest,

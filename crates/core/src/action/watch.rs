@@ -1,5 +1,5 @@
 use super::Parsed;
-use crate::wire::usage;
+use prw_types::failure::usage;
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Watch<'a> {

@@ -1,6 +1,6 @@
 use prw_core::account::Account;
 use prw_core::git::Git;
-use prw_core::statedir::StateDir;
+use prw_types::statedir::StateDir;
 
 use prw_settings::file::ConfigFile;
 use prw_settings::{github, validate};

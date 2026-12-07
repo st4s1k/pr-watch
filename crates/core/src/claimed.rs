@@ -4,11 +4,11 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::claim::Claim;
 use crate::keep;
 use crate::store::Connection;
-use crate::ticketkey::TicketKey;
-use crate::wire::{usage, Failure};
+use prw_types::claim::Claim;
+use prw_types::failure::{usage, Failure};
+use prw_types::ticketkey::TicketKey;
 
 pub const NOTE: &str = "ticket-claim";
 pub const READ: &str = "tickets-read";

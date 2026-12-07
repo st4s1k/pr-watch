@@ -1,13 +1,13 @@
 use prw_core::config::Settings;
 use prw_core::keep;
-use prw_core::prkey::PrKey;
-use prw_core::statedir::StateDir;
-use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Thread;
 use prw_pr::request::PullRequest;
 use prw_push::post::{Post, Sent, TAKEN};
 use prw_push::reword::Reword;
+use prw_types::failure::{refused, Failure};
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
 
 use crate::promise::Promise;
 

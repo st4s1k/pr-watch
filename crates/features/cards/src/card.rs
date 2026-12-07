@@ -1,18 +1,19 @@
 use prw_core::checkouts::FIX_STARTED;
 use prw_core::config::Settings;
-use prw_core::prkey::PrKey;
 use prw_core::state::State;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
-use prw_core::wire::{refused, Failure};
-use prw_core::{clock, door, keep, TicketKey};
+use prw_core::{door, keep};
 use prw_pr::autofix::FixOwner;
 use prw_pr::call::Call;
 use prw_pr::engine::{PASS_MARK, PRIVATE, QUESTIONS, REPLY_POSTED_AT, REPLY_UNSURE, STOPPED_FROM};
 use prw_pr::jobs::Job;
 use prw_pr::picture::{Mark, Picture, Thread};
 use prw_pr::pr::Pr;
+use prw_types::failure::{refused, Failure};
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
+use prw_types::{clock, TicketKey};
 use serde_json::{json, Map, Value};
 
 use crate::handsteps::HandSteps;
@@ -34,7 +35,7 @@ pub struct EndedFix {
 pub struct Card {
     pub key: String,
     pub repo: String,
-    pub number: prw_core::PrNumber,
+    pub number: prw_types::PrNumber,
     pub state: Pr,
     pub word: String,
     pub owner: String,
@@ -174,7 +175,7 @@ impl Card {
                 .unwrap_or_default();
             let author_name = pic
                 .author
-                .parse::<prw_core::GitLogin>()
+                .parse::<prw_types::GitLogin>()
                 .ok()
                 .map(|login| keep::Keep::on(conn).name_of(&login))
                 .transpose()?

@@ -15,8 +15,8 @@ use tracing_subscriber::registry::LookupSpan;
 use tracing_subscriber::Layer;
 use tracing_subscriber::Registry;
 
-use crate::clock;
-use crate::statedir::StateDir;
+use prw_types::clock;
+use prw_types::statedir::StateDir;
 
 pub const ACTIONS: &str = "actions";
 pub const EVENTS: &str = "events";

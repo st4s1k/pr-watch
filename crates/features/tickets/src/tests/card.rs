@@ -8,7 +8,7 @@ use prw_sessions::record::Record;
 fn pr(merged: bool) -> Pr {
     Pr {
         repo: "trading".into(),
-        number: prw_core::PrNumber::new(214),
+        number: prw_types::PrNumber::new(214),
         merged,
         closed: false,
     }
@@ -49,7 +49,7 @@ fn term_of_card(ended: bool) -> Value {
     }
     .keep(&mut conn, "PRJ-1")
     .unwrap();
-    let sid: prw_core::SessionId = "PRJ-1-build".parse().unwrap();
+    let sid: prw_types::SessionId = "PRJ-1-build".parse().unwrap();
     let record = Record {
         kind: Kind::Build,
         key: prw_sessions::SessionKey::parse("PRJ-1"),

@@ -2,7 +2,7 @@ use serde_json::Value;
 
 use crate::session::start::{Job, Setup};
 use crate::session::{ClientError, StartError};
-use crate::sessionid::SessionId;
+use prw_types::sessionid::SessionId;
 
 #[cfg_attr(any(test, feature = "mocks"), mockall::automock)]
 pub trait Sessions: Send + Sync {

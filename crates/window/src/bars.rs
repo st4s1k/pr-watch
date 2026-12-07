@@ -16,7 +16,7 @@ use eframe::egui::{
     self, Align, Color32, Frame, Layout, Margin, Panel, Popup, Pos2, Rect, Response, RichText,
     Role, Sense, Stroke, Ui, Vec2,
 };
-use prw_core::clock;
+use prw_types::clock;
 use prw_ui::controls::{self, Barred};
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, Tone};
@@ -356,7 +356,7 @@ impl Bars<'_> {
 
     fn standard_load_reading() -> prw_ui::loadreading::Reading {
         prw_ui::loadreading::Reading::read_with(
-            prw_core::computer::Computer::command_output,
+            prw_types::computer::Computer::command_output,
             None,
             |name| prw_core::cli::Cli::parse(name).is_some(),
         )
@@ -525,7 +525,7 @@ impl Bars<'_> {
                 prw_ui::loadmeter::MeterSource {
                     show_builds,
                     read_reading,
-                    run_command: prw_core::computer::Computer::command_output,
+                    run_command: prw_types::computer::Computer::command_output,
                 },
             );
         }

@@ -7,17 +7,19 @@ use prw_core::caller::Caller;
 use prw_core::changed::Changed;
 use prw_core::git::Git;
 use prw_core::github::Edit;
-use prw_core::prkey::PrKey;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::session::Kind;
-use prw_core::settings::Repo;
-use prw_core::statedir::StateDir;
-use prw_core::wire::{refused, usage, Args, Failure};
-use prw_core::{clock, keep, log, TicketKey};
+use prw_core::wire::Args;
+use prw_core::{keep, log};
 use prw_pr::engine::Ctx;
 use prw_pr::prchange::{PrChange, Reviewers};
 use prw_sessions::{owner::Owner, record::Record};
+use prw_types::failure::{refused, usage, Failure};
+use prw_types::prkey::PrKey;
+use prw_types::settings::Repo;
+use prw_types::statedir::StateDir;
+use prw_types::{clock, TicketKey};
 
 const EDITED: &str = "description_edited";
 

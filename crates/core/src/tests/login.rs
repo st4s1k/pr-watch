@@ -1,7 +1,7 @@
 use crate::account::MockAccount;
 use crate::github::Unread;
 use crate::reach::Reach;
-use crate::settings::Repo;
+use prw_types::settings::Repo;
 
 use super::Wrong;
 

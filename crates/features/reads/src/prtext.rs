@@ -1,6 +1,6 @@
 use prw_core::prreads::PrReads;
-use prw_core::settings::Repo;
-use prw_core::wire::{usage, Failure};
+use prw_types::failure::{usage, Failure};
+use prw_types::settings::Repo;
 use serde_json::Value;
 use std::fmt::Write as _;
 
@@ -27,7 +27,7 @@ pub(crate) struct PrText<'a> {
 }
 
 impl PrText<'_> {
-    fn head(&self, pr: &Value, n: prw_core::PrNumber) -> String {
+    fn head(&self, pr: &Value, n: prw_types::PrNumber) -> String {
         format!(
             "{} #{n} · {}\nstate: {} · author: {} · branch: {} → {}\n",
             self.name,
@@ -168,7 +168,7 @@ impl PrText<'_> {
         Ok(out)
     }
 
-    fn page(&self, diff: &str, from: usize, n: prw_core::PrNumber) -> String {
+    fn page(&self, diff: &str, from: usize, n: prw_types::PrNumber) -> String {
         let name = self.name;
         let lines: Vec<&str> = diff.lines().collect();
         let mut out: String =

@@ -1,5 +1,5 @@
 use crate::pending::{Control, Intent};
-use prw_core::prkey::PrKey;
+use prw_types::prkey::PrKey;
 use serde_json::{json, Value};
 
 #[derive(Clone, Debug, PartialEq, Eq)]

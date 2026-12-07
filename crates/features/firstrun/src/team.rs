@@ -1,4 +1,4 @@
-use prw_core::statedir::StateDir;
+use prw_types::statedir::StateDir;
 
 use prw_settings::presets::Presets;
 use serde_json::Value;

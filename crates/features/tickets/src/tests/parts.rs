@@ -40,7 +40,7 @@ fn setup(name: &str, events: &[&str]) -> (PathBuf, StateDir, Connection, Registr
         .send(&mut conn, &reg, 1_000_000)
         .unwrap();
     }
-    let sid: prw_core::SessionId = "PRJ-1-billing-build".parse().unwrap();
+    let sid: prw_types::SessionId = "PRJ-1-billing-build".parse().unwrap();
     let part = Record {
         kind: Kind::Build,
         key: prw_sessions::SessionKey::parse(&unit("PRJ-1", "billing")),
@@ -55,7 +55,7 @@ fn setup(name: &str, events: &[&str]) -> (PathBuf, StateDir, Connection, Registr
 fn tell_parts_sends_build_it_once_when_the_ticket_is_building() {
     let (path, dir, mut conn, _reg) = setup("tell", &["plan", "written", "build_it"]);
     let mut sessions = MockSessions::new();
-    let sid: prw_core::SessionId = "PRJ-1-billing-build".parse().unwrap();
+    let sid: prw_types::SessionId = "PRJ-1-billing-build".parse().unwrap();
     sessions
         .expect_send()
         .times(1)
@@ -87,7 +87,7 @@ fn tell_parts_sends_build_it_once_when_the_ticket_is_building() {
 fn end_parts_closes_a_part_session_when_its_ticket_stopped() {
     let (path, dir, mut conn, _reg) = setup("end", &["plan", "stop"]);
     let mut sessions = MockSessions::new();
-    let sid: prw_core::SessionId = "PRJ-1-billing-build".parse().unwrap();
+    let sid: prw_types::SessionId = "PRJ-1-billing-build".parse().unwrap();
     sessions
         .expect_end()
         .times(1)
@@ -165,7 +165,7 @@ fn begin_parts_checks_out_second_repo_and_starts_its_part_session() {
     }
     .keep(&mut conn, "PRJ-1")
     .unwrap();
-    let main_sid: prw_core::SessionId = "PRJ-1-orders-plan".parse().unwrap();
+    let main_sid: prw_types::SessionId = "PRJ-1-orders-plan".parse().unwrap();
     let main_session = Record {
         kind: Kind::Plan,
         key: prw_sessions::SessionKey::parse("PRJ-1"),

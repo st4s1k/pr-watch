@@ -7,7 +7,7 @@ pub enum Error {
     #[error("{0}")]
     Jira(Fail),
     #[error("{0}")]
-    TicketKey(#[from] prw_core::ticketkey::BadTicketKey),
+    TicketKey(#[from] prw_types::ticketkey::BadTicketKey),
     #[error("{0:?} is not a number")]
     NotANumber(String),
     #[error("this ticket type's create screen has no Sprint field")]

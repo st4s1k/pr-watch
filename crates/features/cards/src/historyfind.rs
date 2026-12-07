@@ -1,10 +1,10 @@
 use prw_core::account::Account;
-use prw_core::clock;
 use prw_core::keep;
-use prw_core::prkey::{PrKey, PrNumber};
-use prw_core::reposlug::RepoSlug;
 use prw_core::store::Connection;
-use prw_core::wire::Failure;
+use prw_types::clock;
+use prw_types::failure::Failure;
+use prw_types::prkey::{PrKey, PrNumber};
+use prw_types::reposlug::RepoSlug;
 use serde_json::{json, Value};
 
 pub const FOUND_KEY: &str = "history-found";

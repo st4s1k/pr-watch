@@ -1,7 +1,7 @@
 use std::fmt::Write as _;
 use std::fs;
 
-use prw_core::wire::{usage, Reply};
+use prw_types::failure::{usage, Reply};
 
 use crate::{IssueXml, Word};
 

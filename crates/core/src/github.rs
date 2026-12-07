@@ -5,19 +5,19 @@ use serde_json::Value;
 
 use crate::account::Account;
 use crate::branches::Branches;
-use crate::commitsha::CommitSha;
 use crate::gh::{Failed, Gh};
 use crate::githuberror::says_gone;
-use crate::gitlogin::{BadGitLogin, GitLogin};
-use crate::prkey::PrNumber;
 use crate::prreads::PrReads;
 use crate::prwrites::PrWrites;
 use crate::reach::Reach;
-use crate::reposlug::RepoSlug;
-use crate::settings::Repo;
-use crate::ticketkey::TicketKey;
 use crate::GithubError as Error;
 use account::{brief, brief_error};
+use prw_types::commitsha::CommitSha;
+use prw_types::gitlogin::{BadGitLogin, GitLogin};
+use prw_types::prkey::PrNumber;
+use prw_types::reposlug::RepoSlug;
+use prw_types::settings::Repo;
+use prw_types::ticketkey::TicketKey;
 use threads::{RESOLVE, STARTER};
 
 mod account;
@@ -294,13 +294,13 @@ impl PrWrites for GhCli {
 
     fn edit_comment(&self, repo: &Repo, id: &str, body: &str) -> Wrote {
         let path = format!("repos/{}/issues/comments/{id}", repo.repo);
-        let body = format!("body={}", crate::footer::Footer::Short.add(body));
+        let body = format!("body={}", prw_types::footer::Footer::Short.add(body));
         self.write(repo, &["api", &path, "-X", "PATCH", "-f", &body])
     }
 
     fn edit_inline(&self, repo: &Repo, id: &str, body: &str) -> Wrote {
         let path = format!("repos/{}/pulls/comments/{id}", repo.repo);
-        let body = format!("body={}", crate::footer::Footer::Inline.add(body));
+        let body = format!("body={}", prw_types::footer::Footer::Inline.add(body));
         self.write(repo, &["api", &path, "-X", "PATCH", "-f", &body])
     }
 

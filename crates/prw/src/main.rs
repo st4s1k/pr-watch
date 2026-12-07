@@ -34,8 +34,9 @@ use std::process::ExitCode;
 use prw_core::action::Word;
 use prw_core::here::Here;
 use prw_core::log::Logs;
-use prw_core::statedir::StateDir;
-use prw_core::wire::{finish, split_command, usage, Args, Reply};
+use prw_core::wire::{finish, split_command, Args};
+use prw_types::failure::{usage, Reply};
+use prw_types::statedir::StateDir;
 
 use crate::app::App;
 

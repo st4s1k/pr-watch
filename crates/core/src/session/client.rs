@@ -1,5 +1,5 @@
-use crate::sessionid::SessionId;
-use crate::statedir::StateDir;
+use prw_types::sessionid::SessionId;
+use prw_types::statedir::StateDir;
 use std::io;
 
 use serde_json::Value;

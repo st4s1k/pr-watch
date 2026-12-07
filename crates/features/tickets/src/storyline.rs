@@ -2,10 +2,10 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use prw_core::check::Round;
-use prw_core::prkey::PrNumber;
 use prw_pr::engine::Ctx;
 use prw_pr::items::ItemRow;
 use prw_pr::picture::Picture;
+use prw_types::prkey::PrNumber;
 
 use crate::prs::Pr;
 

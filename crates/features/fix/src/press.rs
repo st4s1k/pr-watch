@@ -1,12 +1,12 @@
 use prw_core::action::{Button, FixButton, Tell, Told};
 use prw_core::config::Settings;
 use prw_core::filelock::FileLock;
-use prw_core::prkey::PrKey;
 use prw_core::sessions::Sessions;
-use prw_core::settings::Repo;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_sessions::sender::Sender;
+use prw_types::prkey::PrKey;
+use prw_types::settings::Repo;
+use prw_types::statedir::StateDir;
 
 use prw_core::checkouts::{FIX_STOPPED, REBASE_STOPPED, UNSAVED};
 use prw_core::github::Wrote;
@@ -82,7 +82,7 @@ impl Press {
             let on = picture
                 .ticket
                 .as_ref()
-                .map_or(picture.branch.as_str(), prw_core::TicketKey::as_str);
+                .map_or(picture.branch.as_str(), prw_types::TicketKey::as_str);
             return (false, format!("{toast}: no Claude session on {on} to tell"));
         };
         if tell::Tell::of(session.id.as_str(), &key).stopped(ctx.conn) {
@@ -131,7 +131,7 @@ impl Press {
         pr: &PrKey,
         name: &str,
         on: bool,
-    ) -> Result<Option<FixButton<'static>>, prw_core::wire::Failure> {
+    ) -> Result<Option<FixButton<'static>>, prw_types::failure::Failure> {
         let key = pr.to_string();
         let card = PullRequest::read(ctx, &key)?.is_some() && ctx.picture(&key)?.mine;
         let pr = pr.clone();
@@ -388,7 +388,7 @@ impl Press {
         }
     }
 
-    fn said(result: Result<String, prw_core::wire::Failure>) -> Said {
+    fn said(result: Result<String, prw_types::failure::Failure>) -> Said {
         match result {
             Ok(line) => (true, line.trim().to_string()),
             Err(why) => (false, why.line),

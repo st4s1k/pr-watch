@@ -38,8 +38,8 @@ fn a_stay_is_late_after_its_limit_once_and_not_when_old() {
 #[test]
 fn a_stay_left_over_a_weekend_asleep_is_still_reported() {
     let weekend = 3 * clock::DAY;
-    prw_core::uncounted::paused(true, 0);
-    prw_core::uncounted::paused(false, weekend);
+    prw_types::uncounted::paused(true, 0);
+    prw_types::uncounted::paused(false, weekend);
     assert!(
         due(0, weekend + LIMIT + 60, LIMIT, None),
         "the sleep is not waiting"
@@ -86,7 +86,7 @@ fn setup(
         )
         .unwrap();
     if session {
-        let sid: prw_core::SessionId = "PRJ-1-build".parse().unwrap();
+        let sid: prw_types::SessionId = "PRJ-1-build".parse().unwrap();
         let record = Record {
             kind: Kind::Build,
             key: prw_sessions::SessionKey::parse("PRJ-1"),
@@ -182,7 +182,7 @@ fn a_session_that_did_not_say_done_in_two_hours_is_one_error_ends_and_the_step_i
     );
 
     let mut sessions = MockSessions::new();
-    let sid: prw_core::SessionId = "PRJ-1-build".parse().unwrap();
+    let sid: prw_types::SessionId = "PRJ-1-build".parse().unwrap();
     sessions
         .expect_end()
         .times(1)

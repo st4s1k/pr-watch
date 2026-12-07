@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use prw_core::jira::metadata::Transition;
 use prw_core::jira::Fail;
 use prw_core::ticketboard::TicketBoard;
-use prw_core::TicketKey;
+use prw_types::TicketKey;
 
 const AVOID: [&str; 4] = ["won't do", "blocked", "closed", "reopened"];
 const DEPTH: usize = 4;

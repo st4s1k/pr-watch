@@ -1,8 +1,8 @@
 use prw_core::config::Settings;
 use prw_core::github::Wrote;
 use prw_core::keep;
-use prw_core::prkey::PrKey;
 use prw_pr::pr::Pr;
+use prw_types::prkey::PrKey;
 use serde_json::json;
 
 use crate::settled::{Close, Outcome, Place};
@@ -62,7 +62,7 @@ fn post_replies_says_a_reply_is_posted_already_and_not_zero_of_zero() {
         .writes
         .expect_reply()
         .withf(|_, number, thread, body| {
-            *number == prw_core::PrNumber::new(167) && thread == "t-1" && body == "Fixed."
+            *number == prw_types::PrNumber::new(167) && thread == "t-1" && body == "Fixed."
         })
         .times(1)
         .returning(|_, _, _, _| Wrote::Done(String::new()));

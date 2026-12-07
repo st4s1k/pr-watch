@@ -1,17 +1,17 @@
 use prw_core::account::Account;
 use prw_core::config::Settings;
-use prw_core::prkey::PrKey;
-use prw_core::statedir::StateDir;
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
 use std::path::Path;
 
-use prw_core::settings::Repo;
-use prw_core::wire::{refused, usage, Failure};
 use prw_core::{keep, log};
 use prw_pr::engine::{Answer, Ctx};
 use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
 use prw_push::lease::Leased;
 use prw_push::local::Local;
+use prw_types::failure::{refused, usage, Failure};
+use prw_types::settings::Repo;
 
 use crate::guards::Skip;
 use crate::pushed::Pushed;
@@ -173,7 +173,7 @@ impl Rebase<'_> {
         let read = from
             .head
             .parse()
-            .map_err(|why: prw_core::commitsha::BadCommitSha| usage(why.to_string()))?;
+            .map_err(|why: prw_types::commitsha::BadCommitSha| usage(why.to_string()))?;
         let pushed = Leased::push(git, folder, &picture.branch, &read).map_err(|why| {
             log::action(&format!("{key}: push failed: {why}"));
             usage(format!(

@@ -1,4 +1,4 @@
-use prw_core::statedir::StateDir;
+use prw_types::statedir::StateDir;
 use std::path::Path;
 
 use base64::engine::general_purpose::STANDARD;

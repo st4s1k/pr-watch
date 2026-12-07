@@ -4,9 +4,9 @@ use std::time::Instant;
 use prw_core::branches::Branches;
 use prw_core::git::Git;
 use prw_core::here::Here;
-use prw_core::reposlug::RepoSlug;
-use prw_core::statedir::StateDir;
-use prw_core::{clock, uncounted};
+use prw_types::reposlug::RepoSlug;
+use prw_types::statedir::StateDir;
+use prw_types::{clock, uncounted};
 use serde_json::json;
 
 use crate::appswap::AppSwap;

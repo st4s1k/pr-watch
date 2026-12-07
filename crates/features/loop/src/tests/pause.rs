@@ -1,8 +1,8 @@
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Instant;
 
-use prw_core::clock;
-use prw_core::clocks::{Clock, Sleeping};
+use prw_types::clock;
+use prw_types::clocks::{Clock, Sleeping};
 
 use super::*;
 

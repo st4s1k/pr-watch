@@ -1,6 +1,6 @@
-use prw_core::statedir::StateDir;
 use prw_install::hook::Hook;
 use prw_install::rules::Rules;
+use prw_types::statedir::StateDir;
 
 pub(crate) struct Claude<'a> {
     state_dir: &'a StateDir,

@@ -1,12 +1,12 @@
 use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
 
-use crate::clock;
-use crate::commitsha::CommitSha;
 use crate::keepreply::POSTED;
 pub use crate::keepreply::{Replies, Reply, Standing};
-use crate::sessionid::SessionId;
 use crate::store::broken;
-use crate::wire::Failure;
+use prw_types::clock;
+use prw_types::commitsha::CommitSha;
+use prw_types::failure::Failure;
+use prw_types::sessionid::SessionId;
 
 pub enum Done {
     New,
@@ -207,7 +207,7 @@ impl<'a> Keep<'a> {
 
     pub fn put_names(
         &self,
-        names: &[(crate::gitlogin::GitLogin, String)],
+        names: &[(prw_types::gitlogin::GitLogin, String)],
         now: i64,
     ) -> Result<usize, Failure> {
         let tx = self.write()?;
@@ -228,7 +228,10 @@ impl<'a> Keep<'a> {
         Ok(usize::try_from(kept).unwrap_or(0))
     }
 
-    pub fn name_of(&self, login: &crate::gitlogin::GitLogin) -> Result<Option<String>, Failure> {
+    pub fn name_of(
+        &self,
+        login: &prw_types::gitlogin::GitLogin,
+    ) -> Result<Option<String>, Failure> {
         self.conn
             .query_row("SELECT name FROM names WHERE login = ?1", [login], |row| {
                 row.get(0)

@@ -1,4 +1,4 @@
-use crate::statedir::StateDir;
+use prw_types::statedir::StateDir;
 use std::path::Path;
 use std::process::Command;
 

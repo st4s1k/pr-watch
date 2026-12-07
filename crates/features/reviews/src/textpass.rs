@@ -1,9 +1,9 @@
 use prw_core::keep;
 use prw_core::store::Connection;
-use prw_core::wire::{refused, Failure};
 use prw_pr::engine::{Ctx, PRIVATE};
 use prw_pr::items::ItemRow;
 use prw_pr::picture::Picture;
+use prw_types::failure::{refused, Failure};
 use serde_json::{json, Value};
 use std::fmt::Write as _;
 

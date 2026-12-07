@@ -2,11 +2,11 @@ use serde_json::json;
 
 use crate::caller::Caller;
 use crate::chat::Chat;
-use crate::clock;
 use crate::log::{self, Logs};
-use crate::statedir::StateDir;
 use crate::store::Connection;
-use crate::wire::{usage, Failure};
+use prw_types::clock;
+use prw_types::failure::{usage, Failure};
+use prw_types::statedir::StateDir;
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Changed {

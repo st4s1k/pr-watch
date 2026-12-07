@@ -1,8 +1,8 @@
 use serde_json::Value;
 
 use super::{adf, Fail};
-use crate::accountid::AccountId;
-use crate::ticketkey::TicketKey;
+use prw_types::accountid::AccountId;
+use prw_types::ticketkey::TicketKey;
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct TicketStatus {

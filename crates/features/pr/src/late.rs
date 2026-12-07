@@ -3,8 +3,8 @@ use prw_core::keep;
 use prw_core::state::State;
 use prw_core::store::Connection;
 use prw_core::table::StateDef;
-use prw_core::uncounted;
-use prw_core::wire::Failure;
+use prw_types::failure::Failure;
+use prw_types::uncounted;
 
 use crate::autofix::FixOwner;
 use crate::engine::{pass_active, OWNER_BEAT, PR};

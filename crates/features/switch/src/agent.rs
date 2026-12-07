@@ -2,10 +2,10 @@ use prw_core::config::Settings;
 use std::fs;
 use std::path::PathBuf;
 
-use prw_core::computer::Computer;
 use prw_core::process::Failed;
 use prw_core::programs::Programs;
-use prw_core::statedir::StateDir;
+use prw_types::computer::Computer;
+use prw_types::statedir::StateDir;
 
 const LABEL: &str = "local.pr-watch";
 const NOT_LOADED: &str = "No such process";

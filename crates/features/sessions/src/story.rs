@@ -1,5 +1,5 @@
-use prw_core::statedir::StateDir;
-use prw_core::ticketkey::TicketKey;
+use prw_types::statedir::StateDir;
+use prw_types::ticketkey::TicketKey;
 use std::path::PathBuf;
 
 use crate::record::Record;

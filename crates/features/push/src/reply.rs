@@ -1,12 +1,12 @@
 use prw_core::config::Settings;
-use prw_core::prkey::PrKey;
-use prw_core::statedir::StateDir;
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
 
 use prw_core::keep;
-use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
+use prw_types::failure::{refused, Failure};
 
 pub struct ReplyDraft;
 

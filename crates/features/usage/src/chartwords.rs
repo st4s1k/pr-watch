@@ -1,6 +1,6 @@
 use crate::words::UsageWords;
 use crate::zigzag::{Turn, Zig, HOUR};
-use prw_core::whole::Whole;
+use prw_types::whole::Whole;
 
 fn hours(span: f64) -> String {
     if span < 1.0 {

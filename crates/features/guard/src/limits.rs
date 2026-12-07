@@ -177,7 +177,7 @@ impl Limits {
         &self,
         path: &str,
         cwd: &Path,
-        session: Option<&prw_core::ConversationId>,
+        session: Option<&prw_types::ConversationId>,
     ) -> bool {
         let resolved = resolve(&expand(path), cwd);
         self.cli
@@ -189,7 +189,7 @@ impl Limits {
         &self,
         path: &str,
         cwd: &Path,
-        session: Option<&prw_core::ConversationId>,
+        session: Option<&prw_types::ConversationId>,
     ) -> bool {
         let resolved = resolve(&expand(path), cwd);
         self.cli
@@ -200,7 +200,7 @@ impl Limits {
     pub fn scratchpad_folder(
         &self,
         cwd: &Path,
-        session: Option<&prw_core::ConversationId>,
+        session: Option<&prw_types::ConversationId>,
     ) -> Option<PathBuf> {
         self.cli.provider().scratchpad_folder(cwd, session.cloned())
     }

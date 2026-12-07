@@ -15,7 +15,7 @@ use prw_ui::widgets;
 pub struct PrOf<'a> {
     pub key: &'a str,
     pub repo: &'a str,
-    pub number: prw_core::PrNumber,
+    pub number: prw_types::PrNumber,
     pub pending: &'a Pending,
     pub list: Listed,
 }

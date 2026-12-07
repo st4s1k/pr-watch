@@ -1,14 +1,14 @@
 use prw_chat::card::Card;
 use prw_chat::members::Members;
 use prw_core::log::ACTIONS;
-use prw_core::prkey::PrKey;
-use prw_core::statedir::StateDir;
 use prw_core::store;
-use prw_core::wire::{usage, Failure};
 use prw_reads::cardparts::CardParts;
 use prw_reads::github::GitHubRead;
 use prw_reads::jira::JiraRead;
 use prw_sessions::owner::Owner;
+use prw_types::failure::{usage, Failure};
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
 use serde_json::Value;
 
 use crate::parts::ServeParts;
@@ -67,7 +67,7 @@ impl CardParts for CardSources<'_> {
         };
         let git = self.parts.git();
         let holder = keys.iter().find_map(|key| {
-            let ticket: Option<prw_core::TicketKey> = key.parse().ok();
+            let ticket: Option<prw_types::TicketKey> = key.parse().ok();
             Owner::of(key, ticket.as_ref(), "", git).holder(&conn, self.state_dir)
         });
         Ok(Members::with_yours(&conn, &card).states_holding(holder.as_ref()))

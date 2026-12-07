@@ -1,6 +1,6 @@
 use num_traits::ToPrimitive;
-use prw_core::clock::{self, DAY};
-use prw_core::whole::Whole;
+use prw_types::clock::{self, DAY};
+use prw_types::whole::Whole;
 use serde_json::{json, Value};
 
 use crate::chartwords::{self, Cycle};

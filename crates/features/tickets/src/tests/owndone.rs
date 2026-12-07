@@ -1,4 +1,3 @@
-use prw_core::claim::{Claim, Holder};
 use prw_core::cli::provider::MockProvider;
 use prw_core::door::{Call, Kept};
 use prw_core::notifier::MockNotifier;
@@ -7,6 +6,7 @@ use prw_core::sessions::MockSessions;
 use prw_core::{claimed, keep, store};
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
+use prw_types::claim::{Claim, Holder};
 use serde_json::{json, Value};
 
 use super::*;

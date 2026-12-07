@@ -1,4 +1,3 @@
-use prw_core::clock;
 use prw_core::github::Wrote;
 use prw_core::keep;
 use prw_core::prreads::MockPrReads;
@@ -7,6 +6,7 @@ use prw_pr::engine::MAIN_RED;
 use prw_pr::picture::{Checks as Required, FailedCheck, Picture};
 use prw_pr::pr::Pr;
 use prw_pr::rerun::Rerun;
+use prw_types::clock;
 
 use crate::world::World;
 

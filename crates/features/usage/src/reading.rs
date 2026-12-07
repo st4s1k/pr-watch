@@ -2,11 +2,11 @@ use chrono::DateTime;
 use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
 use prw_core::plan::{self, Plan};
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::wire::Failure;
 use prw_core::PlanError;
 use prw_errors::Report;
+use prw_types::failure::Failure;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::share::{Passes, Span};

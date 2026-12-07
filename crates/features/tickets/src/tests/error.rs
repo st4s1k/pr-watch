@@ -29,7 +29,10 @@ fn the_tickets_errors_keep_their_words() {
         said(Error::from(prw_core::GithubError::NoGh)),
         "gh is not installed: PR Watch reads GitHub through it"
     );
-    assert_eq!(said(Error::from(prw_core::wire::refused("kept"))), "kept");
+    assert_eq!(
+        said(Error::from(prw_types::failure::refused("kept"))),
+        "kept"
+    );
     assert_eq!(
         said(Error::from(FirstPrError::from(
             prw_core::git::Failed::Said("git said".into())
@@ -48,7 +51,7 @@ fn the_tickets_errors_keep_their_words() {
     );
     assert_eq!(
         said(Error::from(
-            "nope".parse::<prw_core::prkey::PrKey>().unwrap_err()
+            "nope".parse::<prw_types::prkey::PrKey>().unwrap_err()
         )),
         "nope is not a PR (repo#number)"
     );

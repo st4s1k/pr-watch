@@ -4,9 +4,9 @@ use std::path::{Path, PathBuf};
 
 use prw_core::cli::hooks::Hooks;
 use prw_core::cli::Cli;
-use prw_core::paths;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
+use prw_types::paths;
+use prw_types::statedir::StateDir;
 
 use crate::options::Options;
 use crate::record::Record;
@@ -24,7 +24,7 @@ pub struct SessionFolder {
 }
 
 impl SessionFolder {
-    pub fn at(state_dir: &StateDir, id: &prw_core::SessionId) -> SessionFolder {
+    pub fn at(state_dir: &StateDir, id: &prw_types::SessionId) -> SessionFolder {
         SessionFolder {
             root: state_dir.session_agents(id),
         }
@@ -44,7 +44,7 @@ impl SessionFolder {
         skillcheck::named(&file, skill)
     }
 
-    pub fn remove(state_dir: &StateDir, id: &prw_core::SessionId) {
+    pub fn remove(state_dir: &StateDir, id: &prw_types::SessionId) {
         let path = state_dir.session_agents(id);
         if path.exists() {
             let _ = fs::remove_dir_all(&path);

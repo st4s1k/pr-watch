@@ -2,9 +2,9 @@ use std::fs;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use prw_core::jira::ticket::{Person, Sprint, Ticket, TicketStatus};
-use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
 use prw_core::ticketboard::MockTicketBoard;
+use prw_types::statedir::StateDir;
 use serde_json::json;
 
 use super::Left;

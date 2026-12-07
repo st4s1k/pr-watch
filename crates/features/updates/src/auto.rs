@@ -1,8 +1,9 @@
 use prw_core::config::Settings;
+use prw_core::log;
 use prw_core::notify::Notice;
 use prw_core::power::Power;
-use prw_core::{clock, log};
 use prw_errors::Report;
+use prw_types::clock;
 use serde_json::{json, Value};
 
 use crate::apply::Apply;

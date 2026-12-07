@@ -1,11 +1,11 @@
 use prw_core::table::Who;
-use prw_core::wire::{refused, usage, Failure};
 use prw_core::{keep, log};
 use prw_pr::debate::Debate;
 use prw_pr::engine::Ctx;
 use prw_pr::item::ItemEvent;
 use prw_pr::items::{ItemRow, PrItem, SAID};
 use prw_pr::request::PullRequest;
+use prw_types::failure::{refused, usage, Failure};
 
 const LIMIT: usize = 300;
 const WAITING: [&str; 3] = ["open", "asked", "debating"];

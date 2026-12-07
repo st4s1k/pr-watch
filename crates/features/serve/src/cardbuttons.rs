@@ -2,13 +2,13 @@ use prw_core::action::{Button, FixButton, ReviewButton};
 use prw_core::caller::Caller;
 use prw_core::config::Settings;
 use prw_core::log::{self, Logs};
-use prw_core::statedir::StateDir;
 use prw_fix::press::Press as FixPress;
 use prw_merge::checks::{CheckParts, CheckSession, Checks};
 use prw_merge::merge::Merge;
 use prw_pr::engine::Ctx;
 use prw_reviews::{Close, Found, Press as ReviewPress};
 use prw_settings::switches::Switch;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::app::App;

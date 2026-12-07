@@ -3,8 +3,8 @@ use prw_core::branches::Branches;
 use prw_core::checkouts::Checkouts;
 use prw_core::config::Settings;
 use prw_core::filelock::FileLock;
-use prw_core::prkey::PrKey;
-use prw_core::statedir::StateDir;
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
 use std::path::Path;
 
 use prw_core::check::Round;
@@ -14,11 +14,11 @@ use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
-use prw_core::wire::usage;
 use prw_core::{keep, log};
 use prw_pr::engine::{Ctx, PUSH_NOTE_DUE};
 use prw_pr::request::PullRequest;
 use prw_sessions::record::Record;
+use prw_types::failure::usage;
 
 use crate::note::PushNote;
 use crate::post::Post;
@@ -72,7 +72,7 @@ impl Act<'_> {
         ctx: &mut Ctx,
         state_dir: &StateDir,
         push: &Push,
-    ) -> Result<(), prw_core::wire::Failure> {
+    ) -> Result<(), prw_types::failure::Failure> {
         for key in PullRequest::open_keys(ctx)? {
             let Some(_turn) = FileLock::try_take(&state_dir.push_lock())
                 .map_err(|why| usage(format!("push: {why}")))?
@@ -106,9 +106,9 @@ impl Act<'_> {
     fn notes(
         ctx: &mut Ctx,
         state_dir: &StateDir,
-        repos: &[prw_core::settings::Repo],
+        repos: &[prw_types::settings::Repo],
         post: Post,
-    ) -> Result<(), prw_core::wire::Failure> {
+    ) -> Result<(), prw_types::failure::Failure> {
         let settings = Settings::of(state_dir);
         for (key, _) in keep::Keep::on(ctx.conn).notes(PUSH_NOTE_DUE)? {
             if let Some(repo) = key
@@ -132,9 +132,9 @@ impl Act<'_> {
     fn replies(
         ctx: &mut Ctx,
         state_dir: &StateDir,
-        repos: &[prw_core::settings::Repo],
+        repos: &[prw_types::settings::Repo],
         post: Post,
-    ) -> Result<(), prw_core::wire::Failure> {
+    ) -> Result<(), prw_types::failure::Failure> {
         let settings = Settings::of(state_dir);
         for key in keep::Replies::on(ctx.conn).keys_due()? {
             if let Some(repo) = key

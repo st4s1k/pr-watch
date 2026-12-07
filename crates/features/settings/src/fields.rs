@@ -1,4 +1,4 @@
-use prw_core::whole::Whole;
+use prw_types::whole::Whole;
 use serde_json::{json, Map, Value};
 
 use crate::defaults::AT_ONCE_MOST;

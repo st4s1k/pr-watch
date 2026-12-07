@@ -1,8 +1,9 @@
 use serde_json::Value;
 
-use crate::statedir::StateDir;
-use crate::wire::{usage, Failure};
-use crate::{clock, keep, store};
+use crate::{keep, store};
+use prw_types::clock;
+use prw_types::failure::{usage, Failure};
+use prw_types::statedir::StateDir;
 
 const KEY: &str = "power";
 const SINCE: &str = "power-since";

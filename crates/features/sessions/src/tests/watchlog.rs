@@ -7,8 +7,8 @@ fn conn(name: &str) -> (Connection, std::path::PathBuf) {
 }
 
 fn local(stamp: &str) -> i64 {
-    let at = prw_core::clock::parse(stamp).unwrap();
-    at - prw_core::clock::local_offset(at)
+    let at = prw_types::clock::parse(stamp).unwrap();
+    at - prw_types::clock::local_offset(at)
 }
 
 fn ok(at: i64) -> Entry {

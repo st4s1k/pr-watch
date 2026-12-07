@@ -97,7 +97,7 @@ pub fn with_row_in(band: &str, folded: bool) -> Reviews {
     for at in 0..12 {
         let mut row = first.clone();
         row.key = format!("api#{}", 300 + at);
-        row.number = prw_core::PrNumber::new(300 + at);
+        row.number = prw_types::PrNumber::new(300 + at);
         me.rows.push(row);
     }
     let target = bands.iter_mut().find(|b| b.name == band).unwrap();
@@ -105,7 +105,7 @@ pub fn with_row_in(band: &str, folded: bool) -> Reviews {
     let row = &mut target.rows[0];
     row.key = "web#78".into();
     row.repo = "web".into();
-    row.number = prw_core::PrNumber::new(78);
+    row.number = prw_types::PrNumber::new(78);
     world
 }
 
@@ -171,7 +171,7 @@ pub struct Seen {
     pub held_queue: Vec<Sender<Answer<QueueAnswer>>>,
     pub holding_reviews: bool,
     pub held_reviews: Vec<Sender<Answer<Reviews>>>,
-    pub review_now: Vec<(String, prw_core::PrNumber)>,
+    pub review_now: Vec<(String, prw_types::PrNumber)>,
     pub held_now: Vec<Sender<Answer<Pressed>>>,
     pub update_reads: usize,
     pub updates: usize,
@@ -679,7 +679,7 @@ impl Prw for Watching {
         Self::answered(Ok("Checked".to_string()))
     }
 
-    fn review_now(&self, pr: prw_core::PrKey) -> Receiver<Answer<Pressed>> {
+    fn review_now(&self, pr: prw_types::PrKey) -> Receiver<Answer<Pressed>> {
         let mut seen = self.seen.lock().unwrap();
         seen.review_now.push((pr.repo().to_string(), pr.number()));
         if self.holds.now {

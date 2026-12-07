@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use prw_core::claude::{self, ClaudeSettings};
-use prw_core::computer::Computer;
-use prw_core::statedir::StateDir;
+use prw_types::computer::Computer;
+use prw_types::statedir::StateDir;
 
 use crate::HookError;
 use serde_json::{json, Value};

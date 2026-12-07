@@ -3,9 +3,9 @@ use prw_core::checkouts::Checkouts;
 use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::prreads::PrReads;
-use prw_core::settings::Repo;
-use prw_core::statedir::StateDir;
-use prw_core::wire::{usage, Failure};
+use prw_types::failure::{usage, Failure};
+use prw_types::settings::Repo;
+use prw_types::statedir::StateDir;
 
 use crate::codetext::CodeText;
 use crate::openprs::OpenPrs;

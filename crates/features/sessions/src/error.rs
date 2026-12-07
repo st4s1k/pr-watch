@@ -51,8 +51,8 @@ pub enum Error {
     Held(String),
 }
 
-impl From<prw_core::wire::Failure> for Error {
-    fn from(failure: prw_core::wire::Failure) -> Self {
+impl From<prw_types::failure::Failure> for Error {
+    fn from(failure: prw_types::failure::Failure) -> Self {
         Self::Stored(failure.line)
     }
 }

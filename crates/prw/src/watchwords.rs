@@ -1,10 +1,8 @@
 use prw_core::action::{Parsed, Watch, WatchMove};
-use prw_core::prkey::PrKey;
+use prw_core::pass::Pass;
 use prw_core::session::Kind;
-use prw_core::statedir::StateDir;
 use prw_core::ticketboard::TicketBoard;
-use prw_core::wire::{usage, Failure, Reply};
-use prw_core::{clock, door, log, pass::Pass, store};
+use prw_core::{door, log, store};
 use prw_fix::unblocked::Blocked;
 use prw_pr::engine::PR;
 use prw_pr::pr::Pr;
@@ -15,6 +13,10 @@ use prw_reviews::Press;
 use prw_sessions::judge::{Judge, Resumed};
 use prw_sessions::record::Record;
 use prw_tickets::STEP_TABLE;
+use prw_types::clock;
+use prw_types::failure::{usage, Failure, Reply};
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
 
 use crate::app::App;
 
@@ -272,7 +274,7 @@ impl WatchWords<'_> {
             WatchMove::Resume => match self.judge(jira).resume(id, now).map_err(usage)? {
                 Resumed::Again => Ok(format!("{id}: closed, started again\n")),
                 Resumed::YourCall => {
-                    let sid: prw_core::SessionId = id
+                    let sid: prw_types::SessionId = id
                         .parse()
                         .map_err(|_| usage(format!("no session {id} is kept")))?;
                     let session = prw_sessions::record::Record::get(&self.conn, &sid)

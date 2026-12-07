@@ -2,13 +2,13 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use prw_core::git::Git;
 use prw_core::keep;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::wire::Failure;
 use prw_pr::engine::{Ctx, PRIVATE};
 use prw_settings::refcommits::RefCommits;
 use prw_settings::refs::{Kind, Reads, RefRepos};
 use prw_settings::refsread::RefRead;
+use prw_types::failure::Failure;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 const READ: &str = "refs-read";

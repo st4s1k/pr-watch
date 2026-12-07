@@ -7,12 +7,9 @@ use prw_core::action::Action;
 use prw_core::check::{Place, Round};
 use prw_core::config::Settings;
 use prw_core::daily::Daily;
-use prw_core::prkey::PrKey;
-use prw_core::settings::Repo;
-use prw_core::statedir::StateDir;
 use prw_core::store::{Connection, Store};
 use prw_core::table::Registry;
-use prw_core::wire::{self, refused, usage, Args, Failure, Reply};
+use prw_core::wire::{self, Args};
 use prw_core::{keep, log};
 use prw_pr::check::{Check, Progress, Report, Said};
 use prw_pr::engine::{Answer, Ctx};
@@ -21,6 +18,10 @@ use prw_pr::read::Repos;
 use prw_push::checkout::Press;
 use prw_switch::{OldFiles, Switch};
 use prw_tickets::ticket::Ticket;
+use prw_types::failure::{refused, usage, Failure, Reply};
+use prw_types::prkey::PrKey;
+use prw_types::settings::Repo;
+use prw_types::statedir::StateDir;
 
 use crate::acts::Acts;
 use crate::chatwords::ChatWords;
@@ -357,9 +358,9 @@ impl App {
             Action::Switches { repo, number } => {
                 let number = number
                     .parse::<u64>()
-                    .map(prw_core::PrNumber::new)
+                    .map(prw_types::PrNumber::new)
                     .map_err(|_| usage("switches <repo> <pr> [--json]"))?;
-                let pr = prw_core::PrKey::of(repo.parse::<prw_core::RepoRef>()?, number);
+                let pr = prw_types::PrKey::of(repo.parse::<prw_types::RepoRef>()?, number);
                 SettingsWords { app, args }.pr_switches(&pr)
             }
             Action::Config(key) => SettingsWords { app, args }.config(key),

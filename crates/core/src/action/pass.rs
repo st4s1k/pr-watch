@@ -1,5 +1,5 @@
 use super::{not_how, Parsed, Word};
-use crate::wire::{usage, Failure};
+use prw_types::failure::{usage, Failure};
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Pass<'a> {

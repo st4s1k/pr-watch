@@ -1,6 +1,6 @@
-use prw_core::clock::{span, when};
 use prw_core::notify::Notice;
-use prw_core::settings::Repo;
+use prw_types::clock::{span, when};
+use prw_types::settings::Repo;
 use serde_json::{json, Value};
 
 use super::ci::secs;

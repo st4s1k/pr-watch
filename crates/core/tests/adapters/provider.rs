@@ -91,10 +91,10 @@ fn a_message_runs_the_claude_on_the_path_in_its_folder_with_its_prompt_name_and_
 mod plan {
     use prw_core::cli::claude::Claude;
     use prw_core::cli::provider::Provider;
-    use prw_core::clock::SystemClock;
-    use prw_core::clocks::Clock;
     use prw_core::plan::Plan;
+    use prw_core::systemclock::SystemClock;
     use prw_core::PlanError;
+    use prw_types::clocks::Clock;
     use testkit::FakeJira;
 
     const PATH: &str = "/api/oauth/usage";

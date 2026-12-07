@@ -1,7 +1,7 @@
 use prw_core::action::{GrepWords, Word, REFS_USAGE};
 use prw_core::config::Settings;
-use prw_core::prkey::PrKey;
 use prw_core::wire::Args;
+use prw_types::prkey::PrKey;
 use std::fmt::Write as _;
 
 use crate::keptoff::KeptOff;

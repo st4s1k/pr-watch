@@ -1,7 +1,7 @@
 use prw_core::keep;
-use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
 use prw_pr::items::CRITERIA;
+use prw_types::failure::{refused, Failure};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 

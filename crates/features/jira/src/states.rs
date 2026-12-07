@@ -1,6 +1,6 @@
 use prw_core::github::PrState;
 use prw_core::prreads::PrReads;
-use prw_core::settings::Repo;
+use prw_types::settings::Repo;
 
 const OPEN: &str = "Open";
 const MERGED: &str = "Merged";

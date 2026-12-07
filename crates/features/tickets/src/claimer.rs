@@ -1,10 +1,11 @@
-use prw_core::claim::{Claim, Holder};
+use prw_core::claimed;
 use prw_core::session::Kind;
 use prw_core::store::Connection;
-use prw_core::{claimed, clock};
 use prw_sessions::listed::Listed;
 use prw_sessions::owner::Owner;
 use prw_sessions::record::Record;
+use prw_types::claim::{Claim, Holder};
+use prw_types::clock;
 use serde_json::{json, Value};
 
 use crate::mysession;
@@ -60,7 +61,7 @@ impl<'a> Claimer<'a> {
                     .and_then(|one| {
                         one.conversation
                             .as_ref()
-                            .map(prw_core::ConversationId::as_str)
+                            .map(prw_types::ConversationId::as_str)
                     })?;
                 self.running.iter().find(|one| one.session == claude)
             })
@@ -101,7 +102,7 @@ impl<'a> Claimer<'a> {
     }
 
     pub fn row_of(conn: &Connection, key: &str) -> Option<String> {
-        let ticket: prw_core::TicketKey = key.parse().ok()?;
+        let ticket: prw_types::TicketKey = key.parse().ok()?;
         let claims = claimed::Claims(conn);
         let held = claims.holder(&ticket)?;
         let claim = claims.kept(&held)?;
@@ -119,7 +120,7 @@ impl<'a> Claimer<'a> {
     }
 
     pub fn card_of(conn: &Connection, ticket: &str) -> Option<Value> {
-        let ticket: prw_core::TicketKey = ticket.parse().ok()?;
+        let ticket: prw_types::TicketKey = ticket.parse().ok()?;
         let claims = claimed::Claims(conn);
         let held = claims.holder(&ticket)?;
         let claim = claims.kept(&held)?;

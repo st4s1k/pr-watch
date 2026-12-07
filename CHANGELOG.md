@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The ids and plain values move to their own crate, `prw-types`
+
+- **Changed** Nothing changes for you, only the code's layout. The ids, the clock, `StateDir`, `Settings` and
+  `Failure` now live in the new crate `prw-types`. It names no other PR Watch crate and no network crate.
+
 ### A chat table uses its bubble's width, and only known ticket keys link
 
 - **Fixed** A table in a chat message now spreads over the bubble's width. Cells break between words, not inside them.

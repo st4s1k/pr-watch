@@ -3,7 +3,7 @@ use std::thread;
 use std::time::Duration;
 
 use prw_core::programs::Programs;
-use prw_core::wire::{refused, Failure, Reply};
+use prw_types::failure::{refused, Failure, Reply};
 
 use crate::processes::{Processes, Running};
 
@@ -101,7 +101,7 @@ impl BuildWait {
     }
 
     fn wait(&self, list: impl Fn() -> Result<Vec<Running>, Failure>) -> Reply {
-        let began = prw_core::clock::begin();
+        let began = prw_types::clock::begin();
         let mut last: Option<Running> = None;
         loop {
             let Some(build) = Self::others(list()?).into_iter().next() else {

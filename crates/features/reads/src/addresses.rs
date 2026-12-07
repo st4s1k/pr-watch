@@ -1,4 +1,4 @@
-use prw_core::wire::{usage, Failure};
+use prw_types::failure::{usage, Failure};
 use std::fmt::Write as _;
 
 use crate::cut::Cut;

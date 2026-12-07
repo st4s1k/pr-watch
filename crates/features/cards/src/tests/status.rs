@@ -1,5 +1,4 @@
 use prw_core::account::MockAccount;
-use prw_core::clock;
 use prw_core::keep;
 use prw_core::store;
 use prw_core::table::{Registry, Who};
@@ -8,6 +7,7 @@ use prw_pr::event::PrEvent;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
+use prw_types::clock;
 use serde_json::json;
 
 use super::{Shown, Status};
@@ -18,7 +18,7 @@ fn merged_by_you_uses_gh_login_without_me_in_config() {
     let dir = std::env::temp_dir().join(format!("prw-cards-status-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let state_dir = prw_core::statedir::StateDir::new(&dir);
+    let state_dir = prw_types::statedir::StateDir::new(&dir);
     std::fs::write(
         state_dir.config(),
         json!({"repos": [{"repo": "acme/orders", "name": "orders"}]}).to_string(),

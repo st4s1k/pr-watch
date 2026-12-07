@@ -1,5 +1,5 @@
 use crate::InstructionsError;
-use prw_core::statedir::StateDir;
+use prw_types::statedir::StateDir;
 use std::path::Path;
 
 use serde_json::Value;

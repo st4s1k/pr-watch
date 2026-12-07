@@ -17,4 +17,5 @@ workspace = true
 [dependencies]
 num-traits.workspace = true
 prw-core.workspace = true
+prw-types.workspace = true
 serde_json.workspace = true

@@ -1,8 +1,8 @@
 use prw_core::log;
 use prw_core::pass::PassEvent;
 use prw_core::table::Who;
-use prw_core::wire::Failure;
 use prw_pr::engine::Ctx;
+use prw_types::failure::Failure;
 
 use crate::holds::Hold;
 use crate::pass::ReviewPass;

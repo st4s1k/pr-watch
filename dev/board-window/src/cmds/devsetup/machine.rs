@@ -5,7 +5,7 @@ use crate::cmds::strings::Strings;
 use crate::which::Which;
 use lazy_regex::regex;
 use prw_core::cli::Cli;
-use prw_core::statedir::StateDir;
+use prw_types::statedir::StateDir;
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::process::Command;

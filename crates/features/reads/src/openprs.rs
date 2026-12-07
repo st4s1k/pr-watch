@@ -1,6 +1,6 @@
 use prw_core::branches::Branches;
-use prw_core::settings::Repo;
-use prw_core::wire::{usage, Failure};
+use prw_types::failure::{usage, Failure};
+use prw_types::settings::Repo;
 use std::fmt::Write as _;
 
 use crate::prtext::{login, text};

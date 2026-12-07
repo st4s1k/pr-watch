@@ -2,8 +2,7 @@ use crate::chatstate::ChatUse;
 use crate::rowactions::Show;
 use crate::tickets::OtherQuestion;
 use eframe::egui::{
-    self, text::LayoutJob, Frame, Margin, Pos2, Rect, Role, Sense, Stroke, TextFormat, Ui,
-    UiBuilder, WidgetInfo,
+    self, text::LayoutJob, Pos2, Rect, Role, Sense, Stroke, TextFormat, Ui, UiBuilder, WidgetInfo,
 };
 use prw_ui::chatbutton::ChatButton;
 use prw_ui::theme;
@@ -34,26 +33,51 @@ impl QuestionsBand<'_> {
     fn head(&self, ui: &mut Ui) {
         let t = theme::tokens(ui.ctx());
         let waiting = self.questions.iter().filter(|q| q.answer.is_none()).count();
-        Frame::new()
-            .fill(t.head)
-            .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::TIGHT_MARGIN))
-            .show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                let mut job = LayoutJob::default();
-                job.append(
-                    "Questions",
-                    0.0,
-                    TextFormat::simple(theme::semibold(theme::BODY), t.text),
-                );
-                if waiting > 0 {
-                    job.append(
-                        &format!(" {waiting}"),
-                        0.0,
-                        TextFormat::simple(theme::regular(theme::BODY), t.muted),
-                    );
-                }
-                ui.add(egui::Label::new(job).wrap());
-            });
+        let label = if waiting > 0 {
+            format!("Questions {waiting}")
+        } else {
+            "Questions".into()
+        };
+        let (rect, response) = ui.allocate_exact_size(
+            egui::vec2(ui.available_width(), theme::BAND_ROW),
+            Sense::hover(),
+        );
+        response.widget_info(|| WidgetInfo::labeled(Role::Heading, true, label.as_str()));
+        let p = ui.painter();
+        p.rect_filled(rect, theme::NO_GAP, t.chrome);
+        p.hline(
+            rect.x_range(),
+            rect.top(),
+            Stroke::new(theme::KIT_STROKE, t.band_line),
+        );
+        p.hline(
+            rect.x_range(),
+            rect.bottom(),
+            Stroke::new(theme::KIT_STROKE, t.edge),
+        );
+        let x = rect.left() + theme::PAD + theme::TREE_STEP;
+        let mut job = LayoutJob::default();
+        job.append(
+            "Questions",
+            0.0,
+            TextFormat::simple(theme::semibold(theme::BAND_TEXT), t.on_chrome),
+        );
+        if waiting > 0 {
+            job.append(
+                &format!(" {waiting}"),
+                0.0,
+                TextFormat::simple(theme::regular(theme::BODY), t.on_chrome_muted),
+            );
+        }
+        job.wrap.max_width = (rect.right() - theme::PAD - x).max(0.0);
+        job.wrap.max_rows = 1;
+        job.wrap.break_anywhere = true;
+        let galley = p.layout_job(job);
+        p.galley(
+            Pos2::new(x, rect.center().y - galley.size().y / 2.0),
+            galley,
+            t.on_chrome,
+        );
     }
 
     fn blocks(q: &OtherQuestion) -> String {
@@ -67,8 +91,10 @@ impl QuestionsBand<'_> {
     fn row(ui: &mut Ui, q: &OtherQuestion) -> bool {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
-        let (rect, response) =
-            ui.allocate_exact_size(egui::vec2(ui.available_width(), theme::ROW), Sense::hover());
+        let (rect, response) = ui.allocate_exact_size(
+            egui::vec2(ui.available_width(), theme::TICKET_ROW),
+            Sense::hover(),
+        );
         response.widget_info(|| WidgetInfo::labeled(Role::Label, true, q.title.as_str()));
         ui.painter().hline(
             rect.x_range(),
@@ -98,7 +124,7 @@ impl QuestionsBand<'_> {
         let right = cell.left() - theme::WIDE_GAP;
         let at = Pos2::new(right - words.size().x, cy - words.size().y / 2.0);
         ui.painter().galley(at, words, ink);
-        let left = rect.left() + theme::PAD;
+        let left = rect.left() + theme::PAD + theme::TREE_STEP;
         let key = ui
             .painter()
             .layout_no_wrap(q.key.clone(), theme::regular(theme::BODY), t.muted);

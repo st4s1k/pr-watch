@@ -26,7 +26,7 @@ impl Columns {
         };
         let rows = groups
             .iter()
-            .flat_map(|group| &group.rows)
+            .flat_map(TicketGroup::all_rows)
             .flat_map(|row| std::iter::once(row).chain(&row.subtasks));
         rows.fold(Columns::default(), |columns, row: &TicketRow| Columns {
             priority: if row.quiet.priority {

@@ -48,6 +48,8 @@ pub struct Palette {
     pub on_chrome_muted: Color32,
     pub chrome_hover: Color32,
     pub chrome_active: Color32,
+    pub guide: Color32,
+    pub band_line: Color32,
 }
 
 pub const SPRING_NIGHT: Palette = Palette {
@@ -94,6 +96,8 @@ pub const SPRING_NIGHT: Palette = Palette {
     on_chrome_muted: Color32::from_rgb(0xad, 0xb8, 0xbb),
     chrome_hover: Color32::from_rgb(0x26, 0x2b, 0x2f),
     chrome_active: Color32::from_rgb(0x2b, 0x32, 0x37),
+    guide: Color32::from_rgb(0x75, 0x7f, 0x81),
+    band_line: Color32::from_rgb(0x3f, 0x46, 0x49),
 };
 
 pub const DEVBOARD: Palette = Palette {
@@ -140,6 +144,8 @@ pub const DEVBOARD: Palette = Palette {
     on_chrome_muted: Color32::from_rgb(0xa3, 0xa9, 0xb6),
     chrome_hover: Color32::from_rgb(0x30, 0x37, 0x47),
     chrome_active: Color32::from_rgb(0x38, 0x40, 0x52),
+    guide: Color32::from_rgb(0x73, 0x7a, 0x8a),
+    band_line: Color32::from_rgb(0x51, 0x58, 0x66),
 };
 
 pub const DAY_HOVER: Color32 = Color32::from_rgba_premultiplied(22, 22, 22, 22);
@@ -193,6 +199,8 @@ impl Palette {
             ("on_chrome_muted", self.on_chrome_muted),
             ("chrome_hover", self.chrome_hover),
             ("chrome_active", self.chrome_active),
+            ("guide", self.guide),
+            ("band_line", self.band_line),
         ]
     }
 }
@@ -434,6 +442,8 @@ impl Palette {
             on_chrome_muted,
             chrome_hover,
             chrome_active,
+            guide: mix(r.line, r.faint, if dark { 60 } else { 62 }),
+            band_line: mix(r.line, r.faint, if dark { 13 } else { 30 }),
         }
     }
 }
@@ -497,6 +507,14 @@ pub const RULE_BAR_INDENT: f32 = 8.0;
 pub const CARD_EDGE: f32 = 3.0;
 pub const HEAD_ROW: f32 = 24.0;
 pub const STORY_HEAD: f32 = 28.0;
+pub const BAND_ROW: f32 = 28.0;
+pub const BAND_TEXT: f32 = 14.0;
+pub const GROUP_ROW: f32 = 22.0;
+pub const GROUP_TEXT: f32 = 12.0;
+pub const TICKET_ROW: f32 = 26.0;
+pub const SUB_ROW: f32 = 22.0;
+pub const SUB_TEXT: f32 = 12.0;
+pub const SUB_DOT_RADIUS: f32 = 3.5;
 pub const ROW_PAD: f32 = 2.0;
 pub const BAR: f32 = 34.0;
 pub const STATUS: f32 = 24.0;

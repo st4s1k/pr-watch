@@ -19,12 +19,19 @@ impl Kid {
     pub fn ticket(rect: Rect, level: u8, opens: bool) -> Kid {
         let at = Self::at(rect, level);
         Kid {
-            cy: rect.top() + theme::ROW_PAD + theme::ROW / 2.0,
+            cy: rect.top() + theme::TICKET_ROW / 2.0,
             end: if opens {
                 at
             } else {
                 at + theme::CARET - 2.0 * theme::TIGHT_GAP
             },
+        }
+    }
+
+    pub fn sub_line(rect: Rect, level: u8, cy: f32) -> Kid {
+        Kid {
+            cy,
+            end: Self::at(rect, level) - (theme::TIGHT_GAP + theme::KIT_STROKE),
         }
     }
 
@@ -70,7 +77,7 @@ impl<'a> Branch<'a> {
             return;
         };
         let t = theme::tokens(ui.ctx());
-        let stroke = Stroke::new(theme::KIT_STROKE, t.faint);
+        let stroke = Stroke::new(theme::KIT_STROKE, t.guide);
         let x =
             self.left + theme::PAD + f32::from(self.level) * theme::TREE_STEP + theme::CARET / 2.0;
         for kid in earlier {

@@ -565,6 +565,7 @@ fn sprint_groups<'a>(
         .collect();
     let mut out = Vec::new();
     for kind in ["active", "started", "future", "backlog", "past", "done"] {
+        let mut past = Vec::new();
         for (id, sprint) in sprints_of(&found, kind) {
             let in_sprint: Vec<&Unit> = found
                 .iter()
@@ -578,10 +579,27 @@ fn sprint_groups<'a>(
             }
             match kind {
                 "active" => out.extend(active_groups(&id, sprint.as_ref(), &held, lines, folds)),
-                "future" | "past" => {
-                    out.push(dated_group(kind, &id, sprint.as_ref(), &held, lines));
-                }
+                "future" => out.push(dated_group(kind, &id, sprint.as_ref(), &held, lines)),
+                "past" => past.push(dated_group(kind, &id, sprint.as_ref(), &held, lines)),
                 _ => out.push(unsprinted_group(kind, &held, lines)),
+            }
+        }
+        if !past.is_empty() {
+            let mut iter = past.into_iter();
+            if let Some(first) = iter.next() {
+                out.push(first);
+            }
+            let older: Vec<Value> = iter.collect();
+            if !older.is_empty() {
+                let mut fold = group(
+                    "older-sprints",
+                    "Older sprints",
+                    &older.len().to_string(),
+                    &[],
+                    true,
+                );
+                fold["sprints"] = json!(older);
+                out.push(fold);
             }
         }
     }
@@ -718,6 +736,12 @@ fn merged(mut answer: Value, more: &Value) -> Value {
     answer
 }
 
+fn sort_group_rows(group: &mut Value) {
+    let mut rows: Vec<Value> = group["rows"].as_array().cloned().unwrap_or_default();
+    rows.sort_by_key(rank);
+    group["rows"] = json!(rows);
+}
+
 pub struct Tab;
 
 impl Tab {
@@ -812,9 +836,10 @@ impl Tab {
             .map(|(key, ticket)| (key.clone(), json!(ticket.version().to_string())))
             .collect();
         for group in shown.iter_mut().filter(|group| group["id"] != WAITING) {
-            let mut rows: Vec<Value> = group["rows"].as_array().cloned().unwrap_or_default();
-            rows.sort_by_key(rank);
-            group["rows"] = json!(rows);
+            sort_group_rows(group);
+            for sprint in group["sprints"].as_array_mut().into_iter().flatten() {
+                sort_group_rows(sprint);
+            }
         }
         let open = rows.iter().filter(|row| !read::done(row)).count();
         let failed = data["failedAt"].is_string();
@@ -846,7 +871,15 @@ impl Tab {
             .as_array()
             .into_iter()
             .flatten()
-            .flat_map(|g| g["rows"].as_array().into_iter().flatten())
+            .flat_map(|g| {
+                g["rows"].as_array().into_iter().flatten().chain(
+                    g["sprints"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .flat_map(|s| s["rows"].as_array().into_iter().flatten()),
+                )
+            })
         {
             let story = head["key"].as_str().unwrap_or("").to_string();
             rows.insert(story.clone(), (head.clone(), story.clone()));

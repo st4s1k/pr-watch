@@ -72,6 +72,44 @@ pub struct TicketGroup {
     pub open: bool,
     #[serde(deserialize_with = "null_default")]
     pub rows: Vec<TicketRow>,
+    #[serde(deserialize_with = "null_default")]
+    pub sprints: Vec<TicketGroup>,
+}
+
+impl TicketGroup {
+    pub fn is_status(&self) -> bool {
+        self.id.starts_with("status:")
+    }
+
+    pub fn all_rows(&self) -> impl Iterator<Item = &TicketRow> {
+        self.rows
+            .iter()
+            .chain(self.sprints.iter().flat_map(|sprint| &sprint.rows))
+    }
+
+    fn all_rows_mut(&mut self) -> impl Iterator<Item = &mut TicketRow> {
+        self.rows
+            .iter_mut()
+            .chain(self.sprints.iter_mut().flat_map(|sprint| &mut sprint.rows))
+    }
+
+    fn find_place<'a>(&'a self, fold: Option<&'a str>, key: &str) -> Option<Place<'a>> {
+        self.rows
+            .iter()
+            .find_map(|row| {
+                let story = (row.key != key).then_some(row.key.as_str());
+                (row.key == key || row.subtasks.iter().any(|sub| sub.key == key)).then_some(Place {
+                    fold,
+                    group: &self.id,
+                    story,
+                })
+            })
+            .or_else(|| {
+                self.sprints
+                    .iter()
+                    .find_map(|sprint| sprint.find_place(Some(&self.id), key))
+            })
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -360,6 +398,7 @@ pub struct TicketLine {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Place<'a> {
+    pub fold: Option<&'a str>,
     pub group: &'a str,
     pub story: Option<&'a str>,
 }
@@ -412,7 +451,7 @@ impl Tickets {
 
     fn listed(&self) -> Vec<&TicketRow> {
         let mut rows = Vec::new();
-        for row in self.groups.iter().flat_map(|group| &group.rows) {
+        for row in self.groups.iter().flat_map(TicketGroup::all_rows) {
             row.collect(&mut rows);
         }
         rows
@@ -421,27 +460,21 @@ impl Tickets {
     pub fn row(&self, key: &str) -> Option<&TicketRow> {
         self.groups
             .iter()
-            .flat_map(|group| &group.rows)
+            .flat_map(TicketGroup::all_rows)
             .find_map(|row| row.find(key))
     }
 
     pub fn row_mut(&mut self, key: &str) -> Option<&mut TicketRow> {
         self.groups
             .iter_mut()
-            .flat_map(|group| &mut group.rows)
+            .flat_map(TicketGroup::all_rows_mut)
             .find_map(|row| row.find_mut(key))
     }
 
     pub fn place_of(&self, key: &str) -> Option<Place<'_>> {
-        self.groups.iter().find_map(|group| {
-            group.rows.iter().find_map(|row| {
-                let story = (row.key != key).then_some(row.key.as_str());
-                (row.key == key || row.subtasks.iter().any(|sub| sub.key == key)).then_some(Place {
-                    group: &group.id,
-                    story,
-                })
-            })
-        })
+        self.groups
+            .iter()
+            .find_map(|group| group.find_place(None, key))
     }
 }
 

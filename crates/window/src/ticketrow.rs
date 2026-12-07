@@ -1,5 +1,6 @@
 use crate::pending::Pending;
 use crate::rowactions::RowAction;
+use crate::ticketbranch::Kid;
 use crate::ticketcolumns::Columns;
 use crate::tickets::{JiraLine, Note, OwnerLine, TicketRow};
 use eframe::egui::{
@@ -51,7 +52,7 @@ pub struct RowFlags {
 #[derive(Clone, Copy, Default)]
 pub struct RowLook {
     pub columns: Columns,
-    pub indent: bool,
+    pub depth: u8,
     pub flags: RowFlags,
     pub stale: bool,
 }
@@ -66,6 +67,7 @@ pub struct RowView<'a> {
 pub struct Painted {
     pub response: Response,
     pub pressed: Option<usize>,
+    pub sub_kids: Vec<Kid>,
 }
 
 impl RowView<'_> {
@@ -73,11 +75,7 @@ impl RowView<'_> {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let row = self.row;
-        let indent = if self.look.indent {
-            theme::TREE_STEP
-        } else {
-            0.0
-        };
+        let indent = f32::from(self.look.depth) * theme::TREE_STEP;
         let room = ui.available_width()
             - theme::PAD * 2.0
             - indent
@@ -92,20 +90,8 @@ impl RowView<'_> {
                 (line, rows)
             })
             .collect();
-        let under_high = theme::ROW * under.iter().map(|(_, rows)| rows).sum::<f32>();
-        let (high, first, under_top) = if self.look.indent {
-            (
-                theme::ROW + 2.0 * theme::ROW_PAD + under_high,
-                theme::ROW_PAD + theme::ROW / 2.0,
-                theme::ROW_PAD + theme::ROW,
-            )
-        } else {
-            (
-                theme::STORY_HEAD + under_high,
-                theme::STORY_HEAD / 2.0,
-                theme::STORY_HEAD,
-            )
-        };
+        let under_high = theme::SUB_ROW * under.iter().map(|(_, rows)| rows).sum::<f32>();
+        let high = theme::TICKET_ROW + under_high;
         let (rect, response) =
             ui.allocate_exact_size(egui::vec2(ui.available_width(), high), Sense::click());
         response.widget_info(|| {
@@ -114,22 +100,8 @@ impl RowView<'_> {
         let hovered = response.hovered() || theme::forced_hover(ui.ctx());
         if self.look.flags.picked {
             ui.painter().rect_filled(rect, theme::NO_GAP, t.selected);
-            if !self.look.indent {
-                ui.painter().hline(
-                    rect.x_range(),
-                    rect.top(),
-                    Stroke::new(theme::KIT_STROKE, t.hair),
-                );
-            }
-        } else {
-            if hovered {
-                ui.painter().rect_filled(rect, theme::NO_GAP, t.hover);
-            }
-            if !self.look.indent {
-                let band =
-                    Rect::from_min_size(rect.min, egui::vec2(rect.width(), theme::STORY_HEAD));
-                widgets::story_band(ui, band, hovered);
-            }
+        } else if hovered {
+            ui.painter().rect_filled(rect, theme::NO_GAP, t.hover);
         }
         ui.painter().hline(
             rect.x_range(),
@@ -138,7 +110,7 @@ impl RowView<'_> {
         );
         let caret = rect.left() + theme::PAD + indent;
         let left = caret + theme::CARET + theme::TIGHT_GAP;
-        let first = rect.top() + first;
+        let first = rect.top() + theme::TICKET_ROW / 2.0;
         if row.opens() {
             widgets::caret(
                 ui,
@@ -147,17 +119,24 @@ impl RowView<'_> {
             );
         }
         let (pressed, cut) = self.first_line(ui, rect, left, first);
-        let mut top = rect.top() + under_top;
+        let mut top = rect.top() + theme::TICKET_ROW;
+        let mut sub_kids = Vec::with_capacity(under.len());
         for (line, rows) in under {
-            line.paint(ui, rect, left, top + theme::ROW / 2.0, &row.key);
-            top += theme::ROW * rows;
+            let cy = top + theme::SUB_ROW / 2.0;
+            sub_kids.push(Kid::sub_line(rect, self.look.depth + 1, cy));
+            line.paint(ui, rect, left, cy, &row.key);
+            top += theme::SUB_ROW * rows;
         }
         let response = if cut {
             response.on_hover_text(row.title.as_str())
         } else {
             response
         };
-        Painted { response, pressed }
+        Painted {
+            response,
+            pressed,
+            sub_kids,
+        }
     }
 
     fn first_line(&self, ui: &mut Ui, rect: Rect, left: f32, cy: f32) -> (Option<usize>, bool) {
@@ -317,7 +296,7 @@ fn remind(words: &mut LayoutJob, reminded: &str, t: &Palette) {
     if reminded.is_empty() {
         return;
     }
-    let plain = |colour| TextFormat::simple(theme::regular(theme::BODY), colour);
+    let plain = |colour| TextFormat::simple(theme::regular(theme::SUB_TEXT), colour);
     words.append(" · ", 0.0, plain(t.faint));
     words.append(reminded, 0.0, plain(t.amber));
 }
@@ -334,14 +313,15 @@ impl<'a> Under<'a> {
         let tone = ink(&OWNER, &now.tone, t);
         let mut words = LayoutJob::default();
         if !now.label.is_empty() {
-            let format = TextFormat::simple(theme::semibold(theme::BODY), tone.unwrap_or(t.muted));
+            let format =
+                TextFormat::simple(theme::semibold(theme::SUB_TEXT), tone.unwrap_or(t.muted));
             words.append(&format!("{} ", now.label), 0.0, format);
         }
         let colour = tone.map_or(t.muted, |_| t.text);
         words.append(
             &now.text,
             0.0,
-            TextFormat::simple(theme::regular(theme::BODY), colour),
+            TextFormat::simple(theme::regular(theme::SUB_TEXT), colour),
         );
         Under {
             dot: Some(tone.unwrap_or(t.muted)),
@@ -356,7 +336,7 @@ impl<'a> Under<'a> {
         words.append(
             &stage.text,
             0.0,
-            TextFormat::simple(theme::regular(theme::BODY), t.muted),
+            TextFormat::simple(theme::regular(theme::SUB_TEXT), t.muted),
         );
         remind(&mut words, &stage.reminded, t);
         Under {
@@ -372,7 +352,7 @@ impl<'a> Under<'a> {
         words.append(
             &note.text,
             0.0,
-            TextFormat::simple(theme::regular(theme::BODY), t.amber),
+            TextFormat::simple(theme::regular(theme::SUB_TEXT), t.amber),
         );
         Under {
             dot: Some(t.amber),
@@ -387,7 +367,7 @@ impl<'a> Under<'a> {
         job.append(
             words,
             0.0,
-            TextFormat::simple(theme::regular(theme::BODY), t.muted),
+            TextFormat::simple(theme::regular(theme::SUB_TEXT), t.muted),
         );
         Under {
             dot: None,
@@ -404,13 +384,19 @@ impl<'a> Under<'a> {
     }
 
     fn paint(self, ui: &mut Ui, rect: Rect, left: f32, cy: f32, key: &str) {
-        if let Some(colour) = self.dot {
-            widgets::dot(ui, Pos2::new(left + theme::TIGHT_GAP * 2.0, cy), colour);
-        }
-        let x = left + theme::WIDE_GAP;
+        let x = if let Some(colour) = self.dot {
+            ui.painter().circle_filled(
+                Pos2::new(left + theme::SUB_DOT_RADIUS, cy),
+                theme::SUB_DOT_RADIUS,
+                colour,
+            );
+            left + theme::SUB_DOT_RADIUS * 2.0 + theme::STATUS_DOT_GAP
+        } else {
+            left
+        };
         let room = rect.right() - theme::PAD - x;
         if let Some(url) = self.link {
-            let half = theme::ROW / 2.0;
+            let half = theme::SUB_ROW / 2.0;
             let at = Rect::from_min_max(
                 Pos2::new(x, cy - half),
                 Pos2::new(x + room.max(0.0), cy + half),
@@ -462,7 +448,7 @@ impl<'a> Under<'a> {
 
 pub struct PrRow<'a> {
     pub line: &'a OwnerLine,
-    pub indent: bool,
+    pub depth: u8,
     pub key: &'a str,
 }
 
@@ -470,7 +456,7 @@ impl PrRow<'_> {
     pub fn show(&self, ui: &mut Ui) -> Rect {
         let t = theme::tokens(ui.ctx());
         let (rect, response) = ui.allocate_exact_size(
-            egui::vec2(ui.available_width(), theme::ROW + 2.0 * theme::ROW_PAD),
+            egui::vec2(ui.available_width(), theme::SUB_ROW),
             Sense::hover(),
         );
         response.widget_info(|| WidgetInfo::labeled(Role::Label, true, self.line.text.as_str()));
@@ -479,9 +465,7 @@ impl PrRow<'_> {
             rect.bottom(),
             Stroke::new(theme::KIT_STROKE, t.hair),
         );
-        let depth = if self.indent { 2.0 } else { 1.0 };
-        let left =
-            rect.left() + theme::PAD + depth * theme::TREE_STEP + theme::CARET + theme::TIGHT_GAP;
+        let left = rect.left() + theme::PAD + f32::from(self.depth) * theme::TREE_STEP;
         Under::owner(self.line, t).paint(ui, rect, left, rect.center().y, self.key);
         rect
     }

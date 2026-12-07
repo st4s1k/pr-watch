@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Status and load in the standard top bar
+
+- **Added** The top bar now shows `Load` and `Status` in the standard edition too, while `Done` stays in the developer edition only.
+  Pressing `Status` opens open errors, stuck sessions, and Jira read problems, and pressing any row opens its pane.
+- **Changed** Turning `Dev tools` off hides `Done` and the dev-board rows from `Status`, leaving the app's own problems and Mac `Load`.
+
 ### Fixed Repos auto-review controls, row overlap, and Digs/Runners session views
 
 - **Fixed** Turning off Auto review in the Repos heading now disables automatic reviews and greys out each repo's switch in Repos and Settings.

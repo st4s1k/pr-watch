@@ -84,6 +84,7 @@ mod sheets;
 mod shell;
 mod slottitle;
 mod stages;
+mod status;
 mod ticketactions;
 mod ticketasks;
 mod ticketdetail;

@@ -189,9 +189,35 @@ impl DevPanes {
         }
     }
 
-    pub fn draw_strip(&self, ui: &mut Ui) {
+    pub fn has_board_read(&self) -> bool {
+        self.board.as_ref().is_some_and(|b| !b.read.is_null())
+    }
+
+    pub fn status_summary(&self) -> Option<(usize, prw_ui::theme::Tone)> {
+        let board = self.board.as_ref().filter(|b| !b.read.is_null())?;
+        Some(prw_dev::summary(board))
+    }
+
+    pub fn draw_status_rows(&self, ui: &mut Ui) {
         if let Some(board) = &self.board {
-            prw_dev::header::Header::strip(ui, board);
+            prw_dev::status::draw_rows(ui, board);
         }
+    }
+
+    pub fn done_width(&self, ui: &Ui) -> f32 {
+        self.board
+            .as_ref()
+            .filter(|b| !b.read.is_null())
+            .map_or(0.0, |board| prw_dev::donebutton::width(ui, board))
+    }
+
+    pub fn draw_done(&self, ui: &mut Ui) {
+        if let Some(board) = &self.board {
+            prw_dev::donebutton::show(ui, board);
+        }
+    }
+
+    pub fn load_reading() -> prw_ui::loadreading::Reading {
+        prw_dev::buildsdisk::BuildsDisk::reading()
     }
 }

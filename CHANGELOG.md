@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Refused `prw read job` and `prw read save` name the scratchpad and log as info
+
+- **Fixed** A refused `prw read job` or `prw read save` now logs as info instead of a warning.
+  It also prints the session's scratchpad folder path when known, so the session does not have to guess it.
+
 ### Sign in to every CLI from Settings
 
 - **Added** **Sign in** buttons in **Settings › AI provider** for Claude Code and Antigravity. Signed-in rows show

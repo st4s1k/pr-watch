@@ -124,6 +124,12 @@ impl<'a> ChatWord<'a> {
             return self.widget(conn, &chat, text);
         }
         let text = text.map(Self::breaks).unwrap_or_default();
+        if matches!(kind, ChatTool::Say | ChatTool::Ask) && text.trim().is_empty() {
+            return Err(usage(format!(
+                "{} needs its words in the quoted text; --file only attaches a file",
+                kind.as_str()
+            )));
+        }
         let mut fields = self.flags.fields();
         if let Some(path) = fields
             .remove("file")

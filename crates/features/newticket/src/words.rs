@@ -1,6 +1,6 @@
 use prw_core::action::{DraftWord, Parsed, TicketDraft};
 use prw_core::chat::{Chat, ENDED};
-use prw_core::claudelink::ClaudeLink;
+use prw_core::cli::provider::Provider;
 use prw_core::jira::adf;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
@@ -25,7 +25,7 @@ pub struct DraftWords<'a> {
     pub state_dir: &'a StateDir,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
-    pub claude: &'a dyn ClaudeLink,
+    pub claude: &'a dyn Provider,
     pub notifier: &'a dyn Notifier,
     pub conn: &'a mut Connection,
     pub now: i64,

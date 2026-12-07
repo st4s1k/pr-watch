@@ -72,7 +72,7 @@ mod parts {
     use crate::queue::Waiting;
     use crate::sessionworld::{World, KEY, NOW};
     use mockall::predicate::eq;
-    use prw_core::claudelink::MockClaudeLink;
+    use prw_core::cli::provider::MockProvider;
     use prw_core::notifier::MockNotifier;
     use prw_core::PlanError;
     use prw_pr::picture::Picture;
@@ -106,7 +106,7 @@ mod parts {
             .with(eq(ID), eq("continue"))
             .times(1)
             .returning(|_, _| Ok(()));
-        let (link, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+        let (link, notifier) = (MockProvider::new(), MockNotifier::new());
         w.ctx(|state_dir, sessions, programs, ctx| {
             Start::of(state_dir, sessions, programs, &link, &notifier)
                 .next(ctx)
@@ -129,7 +129,7 @@ mod parts {
             .with(eq(ID), eq("continue"))
             .times(1)
             .returning(|_, _| Ok(()));
-        let (link, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+        let (link, notifier) = (MockProvider::new(), MockNotifier::new());
         w.ctx(|state_dir, sessions, programs, ctx| {
             let start = Start::of(state_dir, sessions, programs, &link, &notifier);
             start.tell(ctx, KEY, "continue");
@@ -140,7 +140,7 @@ mod parts {
     #[test]
     fn a_pass_inside_its_quiet_time_is_held_and_the_plan_is_not_read() {
         let mut w = World::new("quiet");
-        let (link, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+        let (link, notifier) = (MockProvider::new(), MockNotifier::new());
         let holds = w.ctx(|state_dir, sessions, programs, ctx| {
             let rules = Rules::read(state_dir);
             Start::of(state_dir, sessions, programs, &link, &notifier)
@@ -161,7 +161,7 @@ mod parts {
             serde_json::json!(true),
         )
         .unwrap();
-        let mut link = MockClaudeLink::new();
+        let mut link = MockProvider::new();
         link.expect_plan().returning(|| Err(PlanError::NoNetwork));
         let notifier = MockNotifier::new();
         let holds = w.ctx(|state_dir, sessions, programs, ctx| {
@@ -198,7 +198,7 @@ mod parts {
         }
         .put(&mut w.conn, KEY)
         .unwrap();
-        let (link, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+        let (link, notifier) = (MockProvider::new(), MockNotifier::new());
         let began = w.ctx(|state_dir, sessions, programs, ctx| {
             let began = Start::of(state_dir, sessions, programs, &link, &notifier)
                 .begin(ctx, KEY)
@@ -228,7 +228,7 @@ mod parts {
         let prev_places = std::env::var_os("PRW_PLACES");
         std::env::set_var("PATH", &bin);
         std::env::set_var("PRW_PLACES", &bin);
-        prw_core::claudenet::ClaudeNet::clear_cache();
+        prw_core::cli::providers::Providers::clear_cache();
 
         prw_core::config::Settings::put(
             &w.state_dir(),
@@ -240,7 +240,7 @@ mod parts {
             .note_put("plan-until", "agy", &(NOW + 3600).to_string())
             .unwrap();
 
-        let (link, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+        let (link, notifier) = (MockProvider::new(), MockNotifier::new());
         let holds = w.ctx(|state_dir, sessions, programs, ctx| {
             let rules = Rules::read(state_dir);
             Start::of(state_dir, sessions, programs, &link, &notifier)
@@ -256,7 +256,7 @@ mod parts {
             Some(v) => std::env::set_var("PRW_PLACES", v),
             None => std::env::remove_var("PRW_PLACES"),
         }
-        prw_core::claudenet::ClaudeNet::clear_cache();
+        prw_core::cli::providers::Providers::clear_cache();
 
         assert!(
             holds.iter().any(|hold| hold.reason == "plan"),
@@ -287,7 +287,7 @@ mod parts {
         let prev_places = std::env::var_os("PRW_PLACES");
         std::env::set_var("PATH", &bin);
         std::env::set_var("PRW_PLACES", &bin);
-        prw_core::claudenet::ClaudeNet::clear_cache();
+        prw_core::cli::providers::Providers::clear_cache();
 
         prw_core::config::Settings::put(
             &w.state_dir(),
@@ -301,7 +301,7 @@ mod parts {
             serde_json::json!(false),
         )
         .unwrap();
-        let (link, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+        let (link, notifier) = (MockProvider::new(), MockNotifier::new());
         let agy_holds = w.ctx(|state_dir, sessions, programs, ctx| {
             let rules = Rules::read(state_dir);
             Start::of(state_dir, sessions, programs, &link, &notifier)
@@ -339,7 +339,7 @@ mod parts {
             Some(v) => std::env::set_var("PRW_PLACES", v),
             None => std::env::remove_var("PRW_PLACES"),
         }
-        prw_core::claudenet::ClaudeNet::clear_cache();
+        prw_core::cli::providers::Providers::clear_cache();
 
         assert!(
             agy_holds.iter().any(|hold| hold.reason == "plan"),
@@ -449,7 +449,7 @@ mod parts {
             });
         w.gone_on_end();
 
-        let (link, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+        let (link, notifier) = (MockProvider::new(), MockNotifier::new());
         let id = w
             .ctx(|state_dir, sessions, programs, ctx| {
                 Start::of(state_dir, sessions, programs, &link, &notifier)
@@ -514,7 +514,7 @@ mod parts {
             .returning(|_, _, _, _| Err(prw_core::session::StartError::EndedAtOnce("boom".into())));
         w.gone_on_end();
 
-        let (link, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+        let (link, notifier) = (MockProvider::new(), MockNotifier::new());
         let result = w.ctx(|state_dir, sessions, programs, ctx| {
             Start::of(state_dir, sessions, programs, &link, &notifier)
                 .with_github(&reads, &writes, &branches, None)
@@ -546,7 +546,7 @@ mod parts {
             .times(1)
             .returning(|_, _, _, _| Ok(()));
         w_mine.gone_on_end();
-        let (link, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+        let (link, notifier) = (MockProvider::new(), MockNotifier::new());
         let started_mine = w_mine.ctx(|state_dir, sessions, programs, ctx| {
             Start::of(state_dir, sessions, programs, &link, &notifier)
                 .with_github(&reads_mine, &writes_mine, &branches_mine, None)
@@ -603,7 +603,7 @@ mod parts {
             .times(1)
             .returning(|_, _, _, _| Ok(()));
 
-        let (link, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+        let (link, notifier) = (MockProvider::new(), MockNotifier::new());
         let id = w.ctx(|state_dir, sessions, programs, ctx| {
             Start::of(state_dir, sessions, programs, &link, &notifier)
                 .with_github(&reads, &writes, &branches, None)
@@ -660,7 +660,7 @@ mod parts {
             .returning(|_, _, _, _| Ok(()));
         w.gone_on_end();
 
-        let (link, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+        let (link, notifier) = (MockProvider::new(), MockNotifier::new());
         let id = w
             .ctx(|state_dir, sessions, programs, ctx| {
                 Start::of(state_dir, sessions, programs, &link, &notifier)

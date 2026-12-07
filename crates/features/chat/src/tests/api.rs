@@ -1,5 +1,5 @@
 use super::*;
-use prw_core::claudelink::MockClaudeLink;
+use prw_core::cli::provider::MockProvider;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
@@ -29,7 +29,7 @@ fn clear_ends_the_session_and_opens_a_clean_chat_and_the_old_thread_stays_kept()
         &state_dir,
         &sessions,
         &programs,
-        &MockClaudeLink::new(),
+        &MockProvider::new(),
         &MockNotifier::new(),
         &mut conn,
         200,
@@ -80,7 +80,7 @@ fn a_refused_undo_keeps_its_button_and_a_gone_one_loses_it() {
         &state_dir,
         &sessions,
         &programs,
-        &MockClaudeLink::new(),
+        &MockProvider::new(),
         &MockNotifier::new(),
         &mut conn,
         200,
@@ -92,7 +92,7 @@ fn a_refused_undo_keeps_its_button_and_a_gone_one_loses_it() {
         &state_dir,
         &sessions,
         &programs,
-        &MockClaudeLink::new(),
+        &MockProvider::new(),
         &MockNotifier::new(),
         &mut conn,
         200,

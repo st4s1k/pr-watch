@@ -84,7 +84,7 @@ impl<'a> ToolCall<'a> {
                 }
             }
             Call::Schedule | Call::Other(_) => {
-                if self.limits.cli.provider().info().guard_allows_other {
+                if self.limits.cli.provider().info().guard_allows_other() {
                     Ok(Pass::Plain)
                 } else {
                     Err(Error::Refused(format!(

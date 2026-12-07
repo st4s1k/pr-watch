@@ -1,23 +1,16 @@
-use crate::cli::loginstatus::LoginStatus;
-use crate::cli::providerrule::ProviderRule;
-use crate::cli::Cli;
-use crate::config::Settings;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 
+use crate::cli::loginstatus::LoginStatus;
+use crate::cli::providerrule::ProviderRule;
+use crate::cli::Cli;
 use crate::clock;
+use crate::config::Settings;
 use crate::statedir::StateDir;
 
 const PROBE: Duration = Duration::from_secs(10);
 const KEPT_SECONDS: i64 = 600;
-const SERVERS: &str = "https://api.anthropic.com/";
-
-pub fn is_logged_out(why: &str) -> bool {
-    Cli::ALL
-        .into_iter()
-        .any(|cli| cli.provider().info().is_logged_out_error(why))
-}
 
 struct CachedLogin {
     cli: Cli,
@@ -28,13 +21,19 @@ struct CachedLogin {
 static LAST: Mutex<Vec<CachedLogin>> = Mutex::new(Vec::new());
 static WAITING: AtomicBool = AtomicBool::new(false);
 
-pub struct ClaudeNet<'a> {
+pub struct Providers<'a> {
     state: &'a StateDir,
 }
 
-impl<'a> ClaudeNet<'a> {
+impl<'a> Providers<'a> {
     pub fn new(state: &'a StateDir) -> Self {
         Self { state }
+    }
+
+    pub fn is_logged_out(why: &str) -> bool {
+        Cli::ALL
+            .into_iter()
+            .any(|cli| cli.provider().info().is_logged_out_error(why))
     }
 
     pub fn active_cli(&self) -> Cli {
@@ -108,38 +107,45 @@ impl<'a> ClaudeNet<'a> {
     pub fn login_problem(&self) -> Option<String> {
         self.wanted().then(|| self.login_state()).flatten()
     }
-}
 
-fn url() -> String {
-    ["PRW_CLAUDE_URL", "ANTHROPIC_BASE_URL"]
-        .iter()
-        .find_map(|name| std::env::var(name).ok().filter(|url| !url.is_empty()))
-        .unwrap_or_else(|| SERVERS.into())
-}
-
-pub fn servers_answer() -> bool {
-    let Ok(client) = reqwest::blocking::Client::builder().timeout(PROBE).build() else {
-        return true;
-    };
-    match client.get(url()).send() {
-        Ok(_) => true,
-        Err(failure) => {
-            let mut chain = failure.to_string();
-            let mut source = std::error::Error::source(&failure);
-            while let Some(inner) = source {
-                chain = format!("{chain} {inner}");
-                source = inner.source();
-            }
-            let chain = chain.to_lowercase();
-            !failure.is_timeout()
-                && ["certificate", "tls", "ssl"]
+    fn probe_url() -> Option<String> {
+        Cli::ALL.into_iter().find_map(|cli| {
+            let info = cli.provider().info();
+            let default = info.probe_url?;
+            Some(
+                info.probe_env
                     .iter()
-                    .any(|w| chain.contains(w))
+                    .find_map(|name| std::env::var(name).ok().filter(|url| !url.is_empty()))
+                    .unwrap_or_else(|| default.to_string()),
+            )
+        })
+    }
+
+    pub fn servers_answer() -> bool {
+        let Some(url) = Self::probe_url() else {
+            return true;
+        };
+        let Ok(client) = reqwest::blocking::Client::builder().timeout(PROBE).build() else {
+            return true;
+        };
+        match client.get(url).send() {
+            Ok(_) => true,
+            Err(failure) => {
+                let mut chain = failure.to_string();
+                let mut source = std::error::Error::source(&failure);
+                while let Some(inner) = source {
+                    chain = format!("{chain} {inner}");
+                    source = inner.source();
+                }
+                let chain = chain.to_lowercase();
+                !failure.is_timeout()
+                    && ["certificate", "tls", "ssl"]
+                        .iter()
+                        .any(|w| chain.contains(w))
+            }
         }
     }
-}
 
-impl ClaudeNet<'_> {
     pub fn gone(&self) -> bool {
         if !self
             .used_clis()
@@ -149,7 +155,7 @@ impl ClaudeNet<'_> {
             return false;
         }
         if WAITING.load(Ordering::SeqCst) {
-            if !servers_answer() {
+            if !Self::servers_answer() {
                 return true;
             }
             WAITING.store(false, Ordering::SeqCst);
@@ -159,7 +165,7 @@ impl ClaudeNet<'_> {
         let failing = self
             .login_problem()
             .is_some_and(|why| !why.ends_with("is not installed"));
-        let away = failing && !servers_answer();
+        let away = failing && !Self::servers_answer();
         WAITING.store(away, Ordering::SeqCst);
         away
     }

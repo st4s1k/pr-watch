@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use prw_core::claudelink::ClaudeLink;
+use prw_core::cli::provider::Provider;
 use prw_core::cli::Cli;
 use prw_core::door;
 use prw_core::macwait::Macwait;
@@ -88,7 +88,7 @@ pub struct Pulse<'a> {
     state_dir: &'a StateDir,
     sessions: &'a dyn Sessions,
     programs: &'a dyn Programs,
-    claude: &'a dyn ClaudeLink,
+    claude: &'a dyn Provider,
     notifier: &'a dyn Notifier,
     jira: Option<&'a dyn TicketBoard>,
 }
@@ -99,7 +99,7 @@ impl<'a> Pulse<'a> {
         state_dir: &'a StateDir,
         sessions: &'a dyn Sessions,
         programs: &'a dyn Programs,
-        claude: &'a dyn ClaudeLink,
+        claude: &'a dyn Provider,
         notifier: &'a dyn Notifier,
         jira: Option<&'a dyn TicketBoard>,
     ) -> Self {

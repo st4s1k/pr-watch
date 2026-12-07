@@ -3469,6 +3469,23 @@ mod provider_layer {
             errors.join("\n")
         );
     }
+
+    #[test]
+    fn no_crate_names_claudelink_or_claudenet() {
+        let mut hits = Vec::new();
+        for (_crate_name, path, text) in sources().into_iter().chain(board_sources()) {
+            for needle in ["ClaudeLink", "ClaudeCli", "ClaudeNet"] {
+                if text.contains(needle) {
+                    hits.push(format!("{path}: {needle}"));
+                }
+            }
+        }
+        assert!(
+            hits.is_empty(),
+            "legacy provider types remain: {}",
+            hits.join(", ")
+        );
+    }
 }
 
 mod pr_number_type {

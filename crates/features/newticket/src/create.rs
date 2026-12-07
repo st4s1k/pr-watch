@@ -1,6 +1,6 @@
 use prw_chat::session::ChatSession;
 use prw_core::chat::Chat;
-use prw_core::claudelink::ClaudeLink;
+use prw_core::cli::provider::Provider;
 use prw_core::clock::LOCK_STUCK;
 use prw_core::computer::Computer;
 use prw_core::jira::{adf, Fail};
@@ -25,7 +25,7 @@ pub(crate) struct Press<'a> {
     pub state_dir: &'a StateDir,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
-    pub claude: &'a dyn ClaudeLink,
+    pub claude: &'a dyn Provider,
     pub notifier: &'a dyn Notifier,
     pub conn: &'a mut Connection,
     pub chat: &'a str,

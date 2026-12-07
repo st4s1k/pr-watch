@@ -136,7 +136,7 @@ impl<'a> Event<'a> {
                 String::new()
             };
             return Ok(provider
-                .hook_reply(HookReply::Ended {
+                .hook_reply(&HookReply::Ended {
                     id,
                     word,
                     story: &story,
@@ -159,7 +159,7 @@ impl<'a> Event<'a> {
             Record::change(&mut conn, id, &started, at)?;
             let story = StoryLine::of(state_dir).block(&session);
             return Ok(provider
-                .hook_reply(HookReply::Start { id, story: &story })
+                .hook_reply(&HookReply::Start { id, story: &story })
                 .unwrap_or_default());
         }
         if word == "ask" {
@@ -172,12 +172,12 @@ impl<'a> Event<'a> {
             let note = json!({"id": ask_id, "args": args});
             keep::Keep::on(&conn).note_put(ASKING, id, &note.to_string())?;
             return Ok(provider
-                .hook_reply(HookReply::Ask { id })
+                .hook_reply(&HookReply::Ask { id })
                 .unwrap_or_default());
         }
         if word == "stop" && payload.stop_incomplete {
             return Ok(provider
-                .hook_reply(HookReply::Ok { id, word })
+                .hook_reply(&HookReply::Ok { id, word })
                 .unwrap_or_default());
         }
         if word == "stop" {
@@ -190,7 +190,7 @@ impl<'a> Event<'a> {
             };
             if let Some(why) = owed {
                 let reason = why.to_string();
-                return match provider.hook_reply(HookReply::StopOwed { reason: &reason }) {
+                return match provider.hook_reply(&HookReply::StopOwed { reason: &reason }) {
                     Some(reply) => Ok(reply),
                     None => Err(why),
                 };
@@ -240,7 +240,7 @@ impl<'a> Event<'a> {
             _ => {
                 self.ended(&mut conn, &session, at)?;
                 return Ok(provider
-                    .hook_reply(HookReply::Ok { id, word: "end" })
+                    .hook_reply(&HookReply::Ok { id, word: "end" })
                     .unwrap_or_default());
             }
         };
@@ -251,7 +251,7 @@ impl<'a> Event<'a> {
         if word == "prompt" {
             let story = StoryLine::of(state_dir).block(&session);
             return Ok(provider
-                .hook_reply(HookReply::Prompt { story: &story })
+                .hook_reply(&HookReply::Prompt { story: &story })
                 .unwrap_or_default());
         }
         if word == "tool" {
@@ -262,7 +262,7 @@ impl<'a> Event<'a> {
                 .close(&mut conn, &session)?;
         }
         Ok(provider
-            .hook_reply(HookReply::Ok { id, word })
+            .hook_reply(&HookReply::Ok { id, word })
             .unwrap_or_default())
     }
 

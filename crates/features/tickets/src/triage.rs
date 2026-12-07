@@ -3,7 +3,7 @@ use prw_core::config::Settings;
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
-use prw_core::claudelink::ClaudeLink;
+use prw_core::cli::provider::Provider;
 use prw_core::jira::adf;
 use prw_core::notifier::Notifier;
 use prw_core::session::Kind;
@@ -190,7 +190,7 @@ impl Triage {
     fn sort(
         state_dir: &StateDir,
         conn: &mut Connection,
-        claude: &dyn ClaudeLink,
+        claude: &dyn Provider,
         story: &Story,
         due: &[&Value],
         pick: &prw_core::cli::pick::Pick,
@@ -281,7 +281,7 @@ impl Triage {
         state_dir: &StateDir,
         conn: &mut Connection,
         board: &dyn TicketBoard,
-        claude: &dyn ClaudeLink,
+        claude: &dyn Provider,
         notifier: &dyn Notifier,
         data: &Value,
         now: i64,

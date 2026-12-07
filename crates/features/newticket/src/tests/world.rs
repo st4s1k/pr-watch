@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 
 use prw_core::action::{DraftWord, TicketDraft};
 use prw_core::chat::Chat;
-use prw_core::claudelink::MockClaudeLink;
+use prw_core::cli::provider::MockProvider;
 use prw_core::jira::metadata::{FieldSpec, IssueTypeSpec, LinkTypeSpec};
 use prw_core::jira::ticket::{Person, Ticket};
 use prw_core::jira::Fail;
@@ -33,7 +33,7 @@ pub(crate) struct World {
     pub chat: Chat,
     pub sessions: MockSessions,
     pub programs: MockPrograms,
-    pub claude: MockClaudeLink,
+    pub claude: MockProvider,
     pub notifier: MockNotifier,
 }
 
@@ -58,7 +58,7 @@ impl World {
             chat,
             sessions: MockSessions::new(),
             programs: MockPrograms::new(),
-            claude: MockClaudeLink::new(),
+            claude: MockProvider::new(),
             notifier: MockNotifier::new(),
         }
     }

@@ -26,7 +26,7 @@ mod build_it {
     use crate::flow::TABLE;
     use crate::step::Step;
     use prw_core::chat::Chat;
-    use prw_core::claudelink::MockClaudeLink;
+    use prw_core::cli::provider::MockProvider;
     use prw_core::door::{self, Call};
     use prw_core::notifier::MockNotifier;
     use prw_core::programs::MockPrograms;
@@ -87,7 +87,7 @@ mod build_it {
         fn press(&mut self, key: &str) -> Result<String, String> {
             let sessions = MockSessions::new();
             let programs = MockPrograms::new();
-            let claude = MockClaudeLink::new();
+            let claude = MockProvider::new();
             let notifier = MockNotifier::new();
             StoryStart {
                 state_dir: &self.dir,
@@ -185,7 +185,7 @@ fn stop_on_the_story_ends_the_chain() {
     use crate::flow::TABLE;
     use crate::step::Step;
     use mockall::predicate::eq;
-    use prw_core::claudelink::MockClaudeLink;
+    use prw_core::cli::provider::MockProvider;
     use prw_core::door::{self, Call};
     use prw_core::notifier::MockNotifier;
     use prw_core::programs::MockPrograms;
@@ -246,7 +246,7 @@ fn stop_on_the_story_ends_the_chain() {
         .expect_docker_prune()
         .returning(|_| Ok(String::new()));
 
-    let claude = MockClaudeLink::new();
+    let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let said = StoryStart {
         state_dir: &dir,
@@ -289,7 +289,7 @@ mod start_tests {
 
     use mockall::predicate::eq;
     use prw_core::branches::MockBranches;
-    use prw_core::claudelink::MockClaudeLink;
+    use prw_core::cli::provider::MockProvider;
     use prw_core::door;
     use prw_core::git::MockGit;
     use prw_core::notifier::MockNotifier;
@@ -379,7 +379,7 @@ mod start_tests {
         programs
             .expect_docker_prune()
             .returning(|_| Ok(String::new()));
-        let claude = MockClaudeLink::new();
+        let claude = MockProvider::new();
         let notifier = MockNotifier::new();
         let press = StoryStart {
             state_dir: &dir,
@@ -481,7 +481,7 @@ mod start_tests {
         programs
             .expect_find()
             .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
-        let claude = MockClaudeLink::new();
+        let claude = MockProvider::new();
         let notifier = MockNotifier::new();
         let press = StoryStart {
             state_dir: &dir,
@@ -524,7 +524,7 @@ mod start_tests {
         let (path, dir, mut conn, reg) = setup("no-open", &rows);
         let sessions = MockSessions::new();
         let programs = MockPrograms::new();
-        let claude = MockClaudeLink::new();
+        let claude = MockProvider::new();
         let notifier = MockNotifier::new();
         let press = StoryStart {
             state_dir: &dir,

@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use prw_core::account::MockAccount;
 use prw_core::branches::MockBranches;
-use prw_core::claudelink::MockClaudeLink;
+use prw_core::cli::provider::MockProvider;
 use prw_core::config::Settings;
 use prw_core::git::{Failed, MockGit};
 use prw_core::github::Wrote;
@@ -55,7 +55,7 @@ pub(crate) struct Mocks {
     pub account: MockAccount,
     pub sessions: MockSessions,
     pub programs: MockPrograms,
-    pub claude: MockClaudeLink,
+    pub claude: MockProvider,
     pub notifier: MockNotifier,
 }
 

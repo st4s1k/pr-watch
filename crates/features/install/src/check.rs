@@ -150,7 +150,7 @@ impl<'a> Check<'a> {
             " (automatic reviews)",
             false,
         ));
-        if prw_core::claudenet::ClaudeNet::new(self.state_dir)
+        if prw_core::cli::providers::Providers::new(self.state_dir)
             .used_clis()
             .contains(&prw_core::cli::Cli::Agy)
         {

@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use mockall::predicate::{eq, function};
-use prw_core::claudelink::MockClaudeLink;
+use prw_core::cli::provider::MockProvider;
 use prw_core::door::Call;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
@@ -64,7 +64,7 @@ fn tell_parts_sends_build_it_once_when_the_ticket_is_building() {
         )
         .returning(|_, _| Ok(()));
     let programs = MockPrograms::new();
-    let claude = MockClaudeLink::new();
+    let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let parts = Parts {
         state_dir: &dir,
@@ -102,7 +102,7 @@ fn end_parts_closes_a_part_session_when_its_ticket_stopped() {
     programs
         .expect_docker_prune()
         .returning(|_| Ok(String::new()));
-    let claude = MockClaudeLink::new();
+    let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let parts = Parts {
         state_dir: &dir,
@@ -210,7 +210,7 @@ fn begin_parts_checks_out_second_repo_and_starts_its_part_session() {
         .expect_docker_prune()
         .returning(|_| Ok(String::new()));
 
-    let claude = MockClaudeLink::new();
+    let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let data = json!({"rows": [{"key": "PRJ-1"}]});
     let lines = Parts {
@@ -257,7 +257,7 @@ fn order_marks_second_pr_to_merge_after_the_first() {
     }
     let sessions = MockSessions::new();
     let programs = MockPrograms::new();
-    let claude = MockClaudeLink::new();
+    let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let parts = Parts {
         state_dir: &dir,

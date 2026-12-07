@@ -2,9 +2,9 @@
 
 use std::time::Duration;
 
-use prw_core::claudecli::ClaudeCli;
-use prw_core::claudelink::ClaudeLink;
+use prw_core::cli::claude::Claude;
 use prw_core::cli::modelflags::ModelFlags;
+use prw_core::cli::provider::Provider;
 use prw_core::cli::Cli;
 use prw_core::turn::Turn;
 
@@ -23,7 +23,7 @@ fn the_sorting_turn_starts_claude_with_telemetry_off() {
         effort: "low".into(),
         orchestrator: None,
     };
-    let said = ClaudeCli
+    let said = Claude
         .turn(&Turn {
             cli: Cli::Claude,
             name: "PR Watch · sorting subtasks",
@@ -57,7 +57,7 @@ fn a_message_runs_the_claude_on_the_path_in_its_folder_with_its_prompt_name_and_
     let folder = s.root().join("orders");
     std::fs::create_dir_all(&folder).unwrap();
 
-    let said = ClaudeCli.message(&folder, "say SENT", "PR Watch · to orders");
+    let said = Claude.message(&folder, "say SENT", "PR Watch · to orders");
 
     assert_eq!(said.expect("claude ran").trim(), "");
     let call: Vec<String> =
@@ -89,8 +89,8 @@ fn a_message_runs_the_claude_on_the_path_in_its_folder_with_its_prompt_name_and_
 }
 
 mod plan {
-    use prw_core::claudecli::ClaudeCli;
-    use prw_core::claudelink::ClaudeLink;
+    use prw_core::cli::claude::Claude;
+    use prw_core::cli::provider::Provider;
     use prw_core::clock::SystemClock;
     use prw_core::clocks::Clock;
     use prw_core::plan::Plan;
@@ -112,7 +112,7 @@ mod plan {
         let fake = FakeJira::start(&[(&format!("GET {PATH}"), answer)]);
         at(&format!("{}{PATH}", fake.url));
 
-        let read = ClaudeCli.plan();
+        let read = Claude.plan();
 
         assert_eq!(
             read.expect("a plan"),
@@ -142,7 +142,7 @@ mod plan {
         std::env::set_var("PRW_PLAN_LIMIT_MS", "700");
         let started = SystemClock.begin();
 
-        let read = ClaudeCli.plan();
+        let read = Claude.plan();
 
         assert!(matches!(read, Err(PlanError::NoNetwork)), "{read:?}");
         assert!(SystemClock.elapsed(started) < 5.0);
@@ -153,7 +153,7 @@ mod plan {
         let fake = FakeJira::start(&[(&format!("GET {PATH}"), "<html>moved</html>")]);
         at(&format!("{}{PATH}", fake.url));
 
-        let read = ClaudeCli.plan();
+        let read = Claude.plan();
 
         assert!(matches!(read, Err(PlanError::AnswerChanged)), "{read:?}");
     }

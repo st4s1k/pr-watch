@@ -2,8 +2,8 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use crate::Error;
-use prw_core::claudelink::ClaudeLink;
 use prw_core::cli::log::SessionLog;
+use prw_core::cli::provider::Provider;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::session::Kind;
@@ -91,7 +91,7 @@ pub struct Judge<'a> {
     pub state_dir: &'a StateDir,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
-    pub claude: &'a dyn ClaudeLink,
+    pub claude: &'a dyn Provider,
     pub notifier: &'a dyn Notifier,
     pub jira: Option<&'a dyn TicketBoard>,
     pub conn: &'a mut Connection,

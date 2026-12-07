@@ -1,5 +1,5 @@
 use chrono::DateTime;
-use prw_core::claudelink::ClaudeLink;
+use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
 use prw_core::plan::{self, Plan};
 use prw_core::statedir::StateDir;
@@ -164,7 +164,7 @@ impl Current {
     pub fn now(
         conn: &mut Connection,
         state_dir: &StateDir,
-        link: &dyn ClaudeLink,
+        link: &dyn Provider,
         now: i64,
         passes: &Passes,
     ) -> Result<Current, Failure> {

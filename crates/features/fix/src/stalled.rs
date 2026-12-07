@@ -1,4 +1,4 @@
-use prw_core::claudenet;
+use prw_core::cli::providers::Providers;
 use prw_core::keep::Keep;
 use prw_core::log;
 use prw_core::sessions::Sessions;
@@ -72,7 +72,7 @@ impl<'a> Stalled<'a> {
         if !session.hears() || Tell::of(id, pr).stopped(ctx.conn) {
             return Ok(());
         }
-        if !*self.answers.get_or_insert_with(claudenet::servers_answer) {
+        if !*self.answers.get_or_insert_with(Providers::servers_answer) {
             return Ok(());
         }
         match Sender::new(self.state_dir, self.sessions).send(session, "go on") {

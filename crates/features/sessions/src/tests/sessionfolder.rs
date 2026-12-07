@@ -174,7 +174,7 @@ fn the_rules_file_tells_the_session_to_read_the_repos_claude_md() {
 #[test]
 fn claude_needs_no_folder_and_end_removes_agy_folder() {
     let (dir, state) = temp_state("remove");
-    assert!(!Cli::Claude.provider().info().needs_session_folder);
+    assert!(!Cli::Claude.provider().info().needs_session_folder());
     assert!(!state.session_agents_root().exists());
 
     let mut conn = prw_core::store::open(Path::new(":memory:")).unwrap();

@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use mockall::predicate::{eq, function};
-use prw_core::claudelink::MockClaudeLink;
+use prw_core::cli::provider::MockProvider;
 use prw_core::door::Call;
 use prw_core::keep;
 use prw_core::notifier::MockNotifier;
@@ -110,7 +110,7 @@ fn the_merge_tells_the_running_session_to_finish_once() {
         )
         .returning(|_, _| Ok(()));
     let programs = MockPrograms::new();
-    let claude = MockClaudeLink::new();
+    let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let flow = Flow {
         state_dir: &dir,
@@ -161,7 +161,7 @@ fn with_finish_in_jira_off_the_merge_tells_no_session() {
     let mut sessions = MockSessions::new();
     sessions.expect_send().times(0);
     let programs = MockPrograms::new();
-    let claude = MockClaudeLink::new();
+    let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let flow = Flow {
         state_dir: &dir,
@@ -214,7 +214,7 @@ fn a_message_pr_watch_sends_the_session_carries_the_lines_under_it() {
         )
         .returning(|_, _| Ok(()));
     let programs = MockPrograms::new();
-    let claude = MockClaudeLink::new();
+    let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let run = TicketRun {
         state_dir: &dir,
@@ -316,7 +316,7 @@ fn resume_fetches_origin_in_the_tickets_folder_before_its_session_goes_on() {
         .expect_docker_prune()
         .returning(|_| Ok(String::new()));
     let branches = prw_core::branches::MockBranches::new();
-    let claude = MockClaudeLink::new();
+    let claude = MockProvider::new();
     let notifier = MockNotifier::new();
 
     let run = TicketRun {
@@ -381,7 +381,7 @@ fn resume_on_a_stopped_ticket_with_an_open_pr_refuses_and_starts_no_session() {
     let mut sessions = MockSessions::new();
     sessions.expect_start().times(0);
     let programs = MockPrograms::new();
-    let claude = MockClaudeLink::new();
+    let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let run = TicketRun {
         state_dir: &dir,
@@ -494,7 +494,7 @@ fn resume_on_a_stopped_ticket_with_no_conversation_starts_fresh_on_the_same_reco
     programs
         .expect_find()
         .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
-    let claude = MockClaudeLink::new();
+    let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let run = TicketRun {
         state_dir: &dir,
@@ -585,7 +585,7 @@ fn resume_on_a_stopped_ticket_with_no_session_starts_fresh_plan() {
     programs
         .expect_find()
         .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
-    let claude = MockClaudeLink::new();
+    let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let run = TicketRun {
         state_dir: &dir,
@@ -660,7 +660,7 @@ fn a_ticket_stop_moves_its_reworking_pr_to_stopped() {
 
     let sessions = MockSessions::new();
     let programs = MockPrograms::new();
-    let claude = MockClaudeLink::new();
+    let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let run = TicketRun {
         state_dir: &dir,
@@ -826,7 +826,7 @@ fn resume_rework_moves_stopped_ticket_to_build_and_finds_multi_repo_build_sessio
         .expect_docker_prune()
         .returning(|_| Ok(String::new()));
     let branches = prw_core::branches::MockBranches::new();
-    let claude = MockClaudeLink::new();
+    let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let run = TicketRun {
         state_dir: &dir,
@@ -969,7 +969,7 @@ fn resume_rework_rolls_back_stopped_ticket_when_session_start_fails() {
         .expect_find()
         .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
     let branches = prw_core::branches::MockBranches::new();
-    let claude = MockClaudeLink::new();
+    let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let run = TicketRun {
         state_dir: &dir,

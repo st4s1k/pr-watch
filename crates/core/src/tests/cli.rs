@@ -199,7 +199,7 @@ fn launch_builds_cli_specific_commands() {
 fn headless_agy_args_pass_mode_auto() {
     let args = Cli::Agy
         .provider()
-        .command(crate::cli::runcommand::RunCommand::Headless(
+        .command(&crate::cli::runcommand::RunCommand::Headless(
             &crate::cli::headless::Headless {
                 prompt: "hi".into(),
                 model: "gemini-4-neon".into(),
@@ -270,11 +270,11 @@ fn claude_net_uses_only_signed_in_provider_when_cli_is_unset() {
     let prev_places = std::env::var_os("PRW_PLACES");
     std::env::set_var("PATH", &bin);
     std::env::set_var("PRW_PLACES", &bin);
-    crate::claudenet::ClaudeNet::clear_cache();
+    crate::cli::providers::Providers::clear_cache();
 
     let state = StateDir::new(&state_path);
     std::fs::write(state.config(), "{}").unwrap();
-    let net = crate::claudenet::ClaudeNet::new(&state);
+    let net = crate::cli::providers::Providers::new(&state);
     let active = net.active_cli();
     let used = net.used_clis();
 
@@ -286,7 +286,7 @@ fn claude_net_uses_only_signed_in_provider_when_cli_is_unset() {
         Some(v) => std::env::set_var("PRW_PLACES", v),
         None => std::env::remove_var("PRW_PLACES"),
     }
-    crate::claudenet::ClaudeNet::clear_cache();
+    crate::cli::providers::Providers::clear_cache();
     let _ = std::fs::remove_dir_all(&dir);
 
     assert_eq!(active, Cli::Agy);
@@ -394,11 +394,11 @@ fn claude_login_status_caches_account_label_without_respawning() {
     let prev_places = std::env::var_os("PRW_PLACES");
     std::env::set_var("PATH", &bin);
     std::env::set_var("PRW_PLACES", &bin);
-    crate::claudenet::ClaudeNet::clear_cache();
+    crate::cli::providers::Providers::clear_cache();
 
     let state = StateDir::new(&state_path);
     std::fs::write(state.config(), "{}").unwrap();
-    let net = crate::claudenet::ClaudeNet::new(&state);
+    let net = crate::cli::providers::Providers::new(&state);
     let first = net.login_status_for(Cli::Claude);
     let second = net.login_status_for(Cli::Claude);
     let runs_before_clear = std::fs::read_to_string(&count_file)
@@ -406,7 +406,7 @@ fn claude_login_status_caches_account_label_without_respawning() {
         .lines()
         .count();
 
-    crate::claudenet::ClaudeNet::clear_cache();
+    crate::cli::providers::Providers::clear_cache();
     let third = net.login_status_for(Cli::Claude);
     let runs_after_clear = std::fs::read_to_string(&count_file)
         .unwrap()
@@ -421,7 +421,7 @@ fn claude_login_status_caches_account_label_without_respawning() {
         Some(v) => std::env::set_var("PRW_PLACES", v),
         None => std::env::remove_var("PRW_PLACES"),
     }
-    crate::claudenet::ClaudeNet::clear_cache();
+    crate::cli::providers::Providers::clear_cache();
     let _ = std::fs::remove_dir_all(&dir);
 
     assert_eq!(

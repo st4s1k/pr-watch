@@ -38,7 +38,7 @@ impl Handover {
         let section = after_head.split("\n## ").next().unwrap_or(after_head);
         let parts = Cli::Agy
             .provider()
-            .command(prw_core::cli::runcommand::RunCommand::Interactive(""));
+            .command(&prw_core::cli::runcommand::RunCommand::Interactive(""));
         let prefix = format!(
             "{} \"",
             parts
@@ -70,7 +70,7 @@ impl Handover {
         let quoted_clone = Self::sh_quote(&clone.display().to_string());
         let args = target
             .provider()
-            .command(prw_core::cli::runcommand::RunCommand::Interactive(prompt));
+            .command(&prw_core::cli::runcommand::RunCommand::Interactive(prompt));
         let cli = args
             .iter()
             .enumerate()

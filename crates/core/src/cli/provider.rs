@@ -36,13 +36,13 @@ pub trait Provider: Send + Sync {
 
     fn trust(&self, folder: &Path) -> Result<(), EnvError>;
     fn new_session_id(&self) -> Result<String, EnvError>;
-    fn command<'a>(&self, run: RunCommand<'a>) -> Vec<String>;
+    fn command<'a>(&self, run: &'a RunCommand<'a>) -> Vec<String>;
     fn deliver_message(&self, conversation_id: &str, text: &str) -> bool;
     fn message(&self, dir: &Path, prompt: &str, name: &str) -> Result<String, Failed>;
     fn turn<'a>(&self, turn: &'a Turn<'a>) -> Result<String, TurnError>;
 
     fn read_hook(&self, payload: &Value) -> HookPayload;
-    fn hook_reply<'a>(&self, reply: HookReply<'a>) -> Option<String>;
+    fn hook_reply<'a>(&self, reply: &'a HookReply<'a>) -> Option<String>;
 
     fn guard_command(&self, prw: &Path, limits: &Value) -> String;
     fn guard_hook_settings(&self, command: &str) -> String;
@@ -58,5 +58,5 @@ pub trait Provider: Send + Sync {
 
     fn plan(&self) -> Result<Plan, PlanError>;
     fn usage_groups(&self, state: &StateDir) -> Result<Vec<UsageGroup>, ProviderError>;
-    fn limit_hit<'a>(&self, source: LimitSource<'a>) -> Option<LimitHit>;
+    fn limit_hit<'a>(&self, source: &'a LimitSource<'a>) -> Option<LimitHit>;
 }

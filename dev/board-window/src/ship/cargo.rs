@@ -64,6 +64,8 @@ const LOCKED: [(&str, &[&str]); 3] = [
     ("doctest", &["test", "--doc"]),
 ];
 
+const BOARD_MANIFEST: &str = "dev/board-window/Cargo.toml";
+
 const BOARD_TEST: (&str, &[&str]) = (
     "devboard test",
     &[
@@ -71,7 +73,7 @@ const BOARD_TEST: (&str, &[&str]) = (
         "run",
         "--no-fail-fast",
         "--manifest-path",
-        "dev/board-window/Cargo.toml",
+        BOARD_MANIFEST,
     ],
 );
 
@@ -245,7 +247,15 @@ impl Cargo<'_> {
     }
 
     pub fn alone_of(name: &str) -> String {
-        format!("cargo nextest run -E '{}'", Self::nextest_filter(name))
+        let manifest = if name.starts_with("prw-dev::") {
+            format!(" --manifest-path {BOARD_MANIFEST}")
+        } else {
+            String::new()
+        };
+        format!(
+            "cargo nextest run{manifest} -E '{}'",
+            Self::nextest_filter(name)
+        )
     }
 
     pub fn nextest_failures(log: &str) -> Vec<String> {
@@ -569,12 +579,7 @@ impl Cargo<'_> {
                     return vec![name.to_string()];
                 }
             }
-            if bad.len() > 1 && (bad[0] == "test" || bad[0] == "dev test") {
-                let extra: &[&str] = if bad[0] == "dev test" {
-                    &["--features", "dev"]
-                } else {
-                    &[]
-                };
+            if let Some(extra) = rerun_extra(&bad) {
                 let still = self.rerun_alone(&bad[1..], extra);
                 if Self::no_room(&still) {
                     return still;
@@ -598,6 +603,16 @@ impl Cargo<'_> {
             }
         }
         vec![]
+    }
+}
+
+fn rerun_extra(bad: &[String]) -> Option<&'static [&'static str]> {
+    match bad.first()?.as_str() {
+        _ if bad.len() < 2 => None,
+        "test" => Some(&[]),
+        "dev test" => Some(&["--features", "dev"]),
+        name if name == BOARD_TEST.0 => Some(&["--manifest-path", BOARD_MANIFEST]),
+        _ => None,
     }
 }
 

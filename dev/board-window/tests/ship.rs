@@ -1010,6 +1010,43 @@ fi
 echo ok
 "#;
 
+const BOARD_CARGO: &str = r#"#!/bin/sh
+echo "$*" >> "${0%/*}/calls.txt"
+if [ "$*" = "nextest run --no-fail-fast --manifest-path dev/board-window/Cargo.toml" ]; then
+  echo "        FAIL [   0.9s] ( 3/9) prw-dev::all run::a_note_shows"
+  exit 100
+fi
+echo ok
+"#;
+
+#[test]
+fn a_devboard_test_that_passes_alone_is_a_flake_and_the_step_passes() {
+    let dir = temp("board-flake");
+    let (cargo, log) = (dir.join("cargo"), dir.join("sessions/cargo-abc1234.log"));
+    program(&cargo, BOARD_CARGO);
+    let mut flakes = vec![];
+    let bad = Cargo {
+        root: &dir,
+        log: &log,
+        program: &cargo,
+    }
+    .run(
+        &Checks {
+            devboard: true,
+            ..Default::default()
+        },
+        &mut |run| run(),
+        &mut |tests| flakes.extend_from_slice(tests),
+    );
+    assert_eq!(bad, Vec::<String>::new());
+    assert_eq!(flakes, ["prw-dev::all run::a_note_shows"]);
+    let calls = fs::read_to_string(dir.join("calls.txt")).unwrap();
+    let again = "nextest run --no-fail-fast --test-threads 4 --manifest-path dev/board-window/Cargo.toml -E package(=prw-dev) & (test(=all::run::a_note_shows) | test(=run::a_note_shows))";
+    assert!(calls.lines().any(|line| line == again), "{calls}");
+    assert!(Cargo::alone_of("prw-dev::all::run::a_note_shows")
+        .starts_with("cargo nextest run --manifest-path dev/board-window/Cargo.toml -E '"));
+}
+
 #[test]
 fn a_test_that_passes_alone_is_a_flake_and_the_step_passes() {
     let dir = temp("flake");

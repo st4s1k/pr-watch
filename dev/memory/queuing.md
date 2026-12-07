@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: feedback
   originSessionId: 0ff4ffed-00c7-4504-9847-fc323d2f11dc
-  modified: 2026-12-06T13:40:17.765Z
+  modified: 2026-12-07T11:48:02.871Z
 ---
 
 ## Show it, then queue
@@ -40,6 +40,7 @@ Every UI change, however small, gets a rendered mockup before it is queued. Beha
 - A plan line "queued at a later event" is queued now, with `Needs:` on that event's item (2026-11-03 migration spec).
 - An item builds what the quiz picked. A change to the pick is asked first (2026-11-03 copied-text warning). Every pick on a proposal page reaches the quiz or DECISIONS names it dropped.
 - A queue brief carries a Confirmed line with the words and time, or "dev chat pick, maintainer away" (2026-11-08 target-sweep).
+- Write the topic file before the item agent starts, because queue-add takes the item's priority from it. On 2026-12-07 the settle-anywhere file came a minute after its agent started, and the agent found no topic.
 
 ## Decisions go into DECISIONS.md
 

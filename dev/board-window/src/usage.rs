@@ -118,7 +118,7 @@ impl UsageCard {
     }
 
     pub fn body(ui: &mut Ui, b: &mut Board) {
-        let t = theme::tokens(ui.ctx());
+        let tok = theme::tokens(ui.ctx());
         let u = usage_of(&b.read);
         let s = crate::read::settings(&b.read);
         let q = quota_of(&b.read);
@@ -128,20 +128,20 @@ impl UsageCard {
             split(ui);
             let tone = Self::pool_tone_of(pool, q.as_ref());
             ui.horizontal_wrapped(|ui| {
-                legend(ui, &WeekChart::pool_legend(tone, t));
+                legend(ui, &WeekChart::pool_legend(tone, tok));
             });
             WeekChart::pool(ui, pool, q.as_ref(), &history);
-            let mut rows = vec![Self::claude_row(&u, t)];
+            let mut rows = vec![Self::claude_row(&u, tok)];
             rows.extend(Self::agy_rows_except(
                 s.antigravity_on,
                 q.as_ref(),
                 Some(pool),
-                t,
+                tok,
             ));
-            rows.extend(Self::source_rows(&u, s.api_credit, t));
+            rows.extend(Self::source_rows(&u, s.api_credit, tok));
             Self::sources(ui, &rows);
             split(ui);
-            ui.label(RichText::new("Claude subscription").color(t.muted));
+            ui.label(RichText::new("Claude subscription").color(tok.muted));
             ui.horizontal_wrapped(|ui| Self::mode_pick(ui, b, &u));
             Self::gate(ui, b, &u);
             return;
@@ -150,7 +150,7 @@ impl UsageCard {
         split(ui);
         let day = b.picks.get("chart").is_some_and(|p| p == "Day");
         if let Err(why) = &u.series {
-            ui.label(RichText::new(why).color(t.red));
+            ui.label(RichText::new(why).color(tok.red));
             ui.horizontal_wrapped(|ui| Self::mode_pick(ui, b, &u));
         } else if day {
             crate::dayview::DayView::day(ui, b, &u);
@@ -158,12 +158,12 @@ impl UsageCard {
             ui.horizontal_wrapped(|ui| {
                 Self::chart_pick(ui, b);
                 Self::mode_pick(ui, b, &u);
-                legend(ui, &WeekChart::legend(&u, t));
+                legend(ui, &WeekChart::legend(&u, tok));
             });
             WeekChart::week(ui, b, &u);
         }
-        let mut rows = Self::source_rows(&u, s.api_credit, t);
-        rows.extend(Self::agy_rows(s.antigravity_on, q.as_ref(), t));
+        let mut rows = Self::source_rows(&u, s.api_credit, tok);
+        rows.extend(Self::agy_rows(s.antigravity_on, q.as_ref(), tok));
         Self::sources(ui, &rows);
         split(ui);
         Self::gate(ui, b, &u);

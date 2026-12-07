@@ -80,9 +80,9 @@ impl FlightPart {
                 }
             },
             |ui, b| {
-                let t = theme::tokens(ui.ctx());
+                let tok = theme::tokens(ui.ctx());
                 if let Some(words) = gate_wait(l) {
-                    quiet(ui, words, t.muted);
+                    quiet(ui, words, tok.muted);
                 }
                 if l.key == "tools" {
                     let by = match &l.flight {
@@ -92,7 +92,7 @@ impl FlightPart {
                     quiet(
                         ui,
                         format!("From ~/.pr-watch-dev/queue/tools, built {by}"),
-                        t.faint,
+                        tok.faint,
                     );
                 }
                 let building = l.queue.rows.iter().find(|x| x.building);
@@ -105,7 +105,7 @@ impl FlightPart {
                     return Self::building_row(ui, l.key, x, x.priority);
                 }
                 match (&l.runner, &l.flight) {
-                    (Err(why), _) | (_, Err(why)) => quiet(ui, why.to_string(), t.red),
+                    (Err(why), _) | (_, Err(why)) => quiet(ui, why.to_string(), tok.red),
                     (_, Ok(InFlight::Item(f))) => {
                         let session = runner_session(&b.read, l.key);
                         if let Some(name) = Self::item(ui, b, l, f, unit, session, f.priority) {
@@ -121,9 +121,11 @@ impl FlightPart {
                         grid(ui, &format!("{} last release", l.key), 2, |ui| {
                             row(ui, "Last release", |ui| {
                                 Self::lead_icon(ui, Icon::Release);
-                                ui.label(RichText::new(version).font(semibold(BODY)).color(t.text));
+                                ui.label(
+                                    RichText::new(version).font(semibold(BODY)).color(tok.text),
+                                );
                                 if let Some(when) = at {
-                                    ui.label(RichText::new(format!("at {when}")).color(t.faint));
+                                    ui.label(RichText::new(format!("at {when}")).color(tok.faint));
                                 }
                             });
                         });
@@ -144,14 +146,14 @@ impl FlightPart {
                                 ui.horizontal_wrapped(|ui| {
                                     Self::lead_icon(ui, Icon::Release);
                                     let title =
-                                        RichText::new(item).font(semibold(BODY)).color(t.text);
+                                        RichText::new(item).font(semibold(BODY)).color(tok.text);
                                     ui.add(Label::new(title).wrap());
                                     Self::commit_link(ui, &web, commit, commit);
-                                    ui.label(RichText::new(format!("at {at}")).color(t.faint));
+                                    ui.label(RichText::new(format!("at {at}")).color(tok.faint));
                                 });
                             });
                         });
-                        quiet(ui, release, t.faint);
+                        quiet(ui, release, tok.faint);
                         if let Some(p) = parts {
                             let labels = Widths::text(ui.ctx(), "This build", regular(BODY));
                             Self::parts_list(ui, b, p, &web, labels);
@@ -170,7 +172,7 @@ impl FlightPart {
                         }
                     }
                     (_, Ok(InFlight::Nothing)) => {
-                        quiet(ui, "Nothing builds or ships now.", t.faint);
+                        quiet(ui, "Nothing builds or ships now.", tok.faint);
                     }
                 }
             },
@@ -178,7 +180,7 @@ impl FlightPart {
     }
 
     fn building_row(ui: &mut Ui, key: &str, x: &QueueRow, priority: Priority) {
-        let t = theme::tokens(ui.ctx());
+        let tok = theme::tokens(ui.ctx());
         grid(ui, &format!("{key} building"), 2, |ui| {
             row(ui, "Building", |ui| {
                 let ran = x.ran.map(|ran| format!("for {ran}\u{a0}min"));
@@ -200,12 +202,12 @@ impl FlightPart {
                     ),
                     line,
                     |ui| {
-                        ui.label(RichText::new(&x.id).monospace().color(t.faint));
+                        ui.label(RichText::new(&x.id).monospace().color(tok.faint));
                         cut(
                             ui,
                             if x.part.is_empty() { &x.title } else { &x.part },
                             regular(BODY),
-                            t.text,
+                            tok.text,
                         );
                         if priority.goes_first() {
                             PriorityPill(priority).show(ui);
@@ -213,7 +215,7 @@ impl FlightPart {
                     },
                 );
                 if let Some(ran) = ran {
-                    ui.label(RichText::new(ran).color(t.faint));
+                    ui.label(RichText::new(ran).color(tok.faint));
                 }
             });
         });
@@ -252,11 +254,11 @@ impl FlightPart {
     }
 
     fn facts_row(ui: &mut Ui, facts: Facts) {
-        let t = theme::tokens(ui.ctx());
+        let tok = theme::tokens(ui.ctx());
         row(ui, "Size", |ui| {
             PriorityPill(facts.priority).show(ui);
             pill(ui, &facts.size, Tone::Muted, false);
-            ui.label(RichText::new(facts.kind).color(t.muted));
+            ui.label(RichText::new(facts.kind).color(tok.muted));
         });
     }
 
@@ -264,30 +266,30 @@ impl FlightPart {
         if let Some(x) = x {
             return Self::facts_row(ui, FlightFacts::of(x));
         }
-        let t = theme::tokens(ui.ctx());
+        let tok = theme::tokens(ui.ctx());
         row(ui, "Size", |ui| {
             pill(ui, f.size.map_or("–", |s| s.word()), Tone::Muted, false);
-            ui.label(RichText::new(f.kind.as_ref().map_or("", |k| k.word())).color(t.muted));
+            ui.label(RichText::new(f.kind.as_ref().map_or("", |k| k.word())).color(tok.muted));
         });
     }
 
     fn lead_icon(ui: &mut Ui, icon: Icon) {
-        let t = theme::tokens(ui.ctx());
-        ui.add(icon.image(16.0).tint(t.faint));
+        let tok = theme::tokens(ui.ctx());
+        ui.add(icon.image(16.0).tint(tok.faint));
     }
 
     fn commit_link(ui: &mut Ui, web: &str, commit: &str, sha: &str) {
-        let t = theme::tokens(ui.ctx());
+        let tok = theme::tokens(ui.ctx());
         match Links::commit(web, sha) {
             Some(url) => web_link(ui, commit, &url),
             None => {
-                ui.label(RichText::new(commit).monospace().color(t.faint));
+                ui.label(RichText::new(commit).monospace().color(tok.faint));
             }
         }
     }
 
     fn parts_list(ui: &mut Ui, b: &mut Board, p: &PartsRow, web: &str, labels: f32) {
-        let t = theme::tokens(ui.ctx());
+        let tok = theme::tokens(ui.ctx());
         ui.horizontal_top(|ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
             let name = egui::vec2(labels + 12.0, crate::cards::TITLE_HIGH);
@@ -296,7 +298,7 @@ impl FlightPart {
                 egui::Layout::left_to_right(egui::Align::Center),
                 |ui| {
                     ui.set_min_size(name);
-                    ui.label(RichText::new("Parts").color(t.muted));
+                    ui.label(RichText::new("Parts").color(tok.muted));
                 },
             );
             ui.vertical(|ui| crate::partslist::parts(ui, b, p, web));
@@ -311,7 +313,7 @@ impl FlightPart {
         web: &str,
         session: Option<RunnerSession>,
     ) {
-        let t = theme::tokens(ui.ctx());
+        let tok = theme::tokens(ui.ctx());
         row(ui, "Commit", |ui| {
             Self::lead_icon(ui, Icon::Commit);
             Self::commit_link(ui, web, &f.commit, f.pushed.as_deref().unwrap_or(""));
@@ -326,20 +328,21 @@ impl FlightPart {
                         ),
                         None => words.clone(),
                     };
-                    ui.add(egui::Label::new(RichText::new(words).color(t.faint)).truncate())
+                    ui.add(egui::Label::new(RichText::new(words).color(tok.faint)).truncate())
                         .on_hover_text(hover);
                     if let Some(link) = &on.link {
                         crate::controls::web_link(ui, "Cloud session", link);
                     }
                 }
                 Err(why) => {
-                    ui.label(RichText::new("source unknown").color(t.red))
+                    ui.label(RichText::new("source unknown").color(tok.red))
                         .on_hover_text(why);
                 }
             });
         }
         row(ui, "This build", |ui| {
-            let label = ui.label(RichText::new(Self::this_build(f, shipped, unit)).color(t.faint));
+            let label =
+                ui.label(RichText::new(Self::this_build(f, shipped, unit)).color(tok.faint));
             if let Some(hover) = shipped
                 .and_then(|r| r.estimate.as_ref())
                 .and_then(crate::reader::estimate::Estimate::hover)
@@ -358,7 +361,7 @@ impl FlightPart {
         session: Option<RunnerSession>,
         priority: Priority,
     ) -> Option<StageName> {
-        let t = theme::tokens(ui.ctx());
+        let tok = theme::tokens(ui.ctx());
         let key = l.key;
         let stages = stuck::on_stages(&f.stages, l.stuck.as_ref());
         let web = b.web.clone();
@@ -366,7 +369,7 @@ impl FlightPart {
         let steps = session.is_some();
         let shipped = FlightFacts::queue_row(l, &f.item);
         ui.horizontal_wrapped(|ui| {
-            ui.add(Label::new(RichText::new(&f.item).font(semibold(BODY)).color(t.text)).wrap());
+            ui.add(Label::new(RichText::new(&f.item).font(semibold(BODY)).color(tok.text)).wrap());
             if priority.goes_first() && shipped.is_none() {
                 PriorityPill(priority).show(ui);
             }
@@ -394,13 +397,13 @@ impl FlightPart {
             egui::ProgressBar::new(Self::progress(&stages))
                 .desired_height(4.0)
                 .fill(if priority.goes_first() {
-                    t.violet
+                    tok.violet
                 } else {
-                    t.green
+                    tok.green
                 }),
         );
         if !f.earlier.is_empty() {
-            quiet(ui, &f.earlier, t.faint);
+            quiet(ui, &f.earlier, tok.faint);
         }
         let mut pressed = None;
         if stages.is_empty() {
@@ -408,7 +411,7 @@ impl FlightPart {
         }
         ui.columns(stages.len(), |c| {
             for (s, ui) in stages.iter().zip(c.iter_mut()) {
-                let (mark, colour) = Self::mark(s, t);
+                let (mark, colour) = Self::mark(s, tok);
                 let opens = Want::of(f, s.name).is_some();
                 let hover = match s.name {
                     StageName::Push if !opens => Some(PUSH_HOVER),
@@ -428,9 +431,13 @@ impl FlightPart {
                                 crate::spin::Spin::spinner(ui, 13.0, colour);
                             }
                         }
-                        let name = RichText::new(s.name.word())
-                            .font(semibold(BODY))
-                            .color(if colour == t.faint { t.muted } else { t.text });
+                        let name = RichText::new(s.name.word()).font(semibold(BODY)).color(
+                            if colour == tok.faint {
+                                tok.muted
+                            } else {
+                                tok.text
+                            },
+                        );
                         if linked {
                             let open = b.stage_open(key, s.name);
                             let button = ui.add(
@@ -457,9 +464,9 @@ impl FlightPart {
                     let value = format!("{} {}", s.value, s.unit);
                     if !value.trim().is_empty() {
                         ui.label(RichText::new(value.trim()).color(if s.stuck {
-                            t.amber
+                            tok.amber
                         } else {
-                            t.muted
+                            tok.muted
                         }));
                     }
                     let (detail, silent) = match &f.step {
@@ -473,9 +480,9 @@ impl FlightPart {
                         _ => (s.detail.clone(), false),
                     };
                     let say = match s.state {
-                        StageState::Failed => t.red,
-                        _ if s.stuck || silent => t.amber,
-                        _ => t.faint,
+                        StageState::Failed => tok.red,
+                        _ if s.stuck || silent => tok.amber,
+                        _ => tok.faint,
                     };
                     cut(ui, &detail, regular(SMALL), say);
                 });

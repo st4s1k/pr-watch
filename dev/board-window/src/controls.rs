@@ -78,7 +78,7 @@ impl Controls {
         egui::Popup::menu(&res)
             .show(|ui| {
                 ways.iter()
-                    .find(|(way, _)| prw_ui::controls::menu_item(ui, *way).clicked())
+                    .find(|(way, _)| prw_ui::controls::menu_item(ui, way).clicked())
                     .map(|(way, cmd)| (way.to_string(), cmd.clone()))
             })
             .and_then(|r| r.inner)

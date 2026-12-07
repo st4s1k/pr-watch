@@ -14,11 +14,11 @@
     <path d="M72 71 L72 38 C72 26 66 20 56 20 L48 20"/>
     <path d="M56 11 L47 20 L56 29"/>
   </g>
-  <g transform="translate(82 82)">
-    <circle cx="0" cy="0" r="14" fill="#FFB020" stroke="#1E1B4B" stroke-width="3"/>
-    <g fill="none" stroke="#1E1B4B" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M-3 -6 L-9 0 L-3 6"/>
-      <path d="M3 -6 L9 0 L3 6"/>
+  <g transform="translate(75.5 75.5)">
+    <circle cx="0" cy="0" r="8.5" fill="#FFB020" stroke="#1E1B4B" stroke-width="3"/>
+    <g fill="none" stroke="#1E1B4B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M-1.8 -3.6 L-5.4 0 L-1.8 3.6"/>
+      <path d="M1.8 -3.6 L5.4 0 L1.8 3.6"/>
     </g>
   </g>
 </svg>

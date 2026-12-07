@@ -203,7 +203,7 @@ fn dev_window_icon_has_yellow_badge_at_bottom_right_and_differs_from_standard() 
         ]
     };
 
-    let bottom_right = px(210, 184);
+    let bottom_right = px(193, 193);
     assert!(
         bottom_right[0] > 230
             && bottom_right[1] > 150
@@ -216,6 +216,29 @@ fn dev_window_icon_has_yellow_badge_at_bottom_right_and_differs_from_standard() 
     assert!(
         !(top_right[0] > 200 && top_right[1] > 140 && top_right[2] < 80),
         "top right is not yellow: {top_right:?}"
+    );
+}
+
+#[cfg(feature = "dev")]
+#[test]
+fn dev_icon_draws_no_pixel_outside_the_main_icon_shape() {
+    let main = AppIcon::render_rgba(AppIcon::SVG, 1024).unwrap();
+    let dev = AppIcon::render_rgba(AppIcon::DEV_SVG, 1024).unwrap();
+    let outside: Vec<usize> = dev
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(main.as_chunks::<4>().0)
+        .enumerate()
+        .filter(|(_, (d, m))| d[3] > 0 && m[3] == 0)
+        .map(|(i, _)| i)
+        .collect();
+    assert!(
+        outside.is_empty(),
+        "{} dev icon pixels lie outside the main icon, first at ({}, {})",
+        outside.len(),
+        outside[0] % 1024,
+        outside[0] / 1024
     );
 }
 

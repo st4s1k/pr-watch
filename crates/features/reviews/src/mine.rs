@@ -442,8 +442,9 @@ impl<'a> PrivateReview<'a> {
         );
         View::write(ctx, state_dir, self.close)?;
         Ok(format!(
-            "{key}: reviewed at {head}, {} open finding(s){}\n",
+            "{key}: reviewed at {head}, {} open, {} already there{}\n",
             open.len(),
+            ItemRow::already_there(ctx, key)?.len(),
             Self::named(&open)
         ))
     }

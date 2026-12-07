@@ -128,6 +128,7 @@ impl ReviewsPane<'_> {
                 list,
                 state: self.merged,
                 folds: &mut *self.folds,
+                indent: ReviewRowView::text_left(),
             };
             if let Some(press) = view.ui(ui) {
                 *go = Some(ReviewsGo::Merged(press));
@@ -208,7 +209,6 @@ impl ReviewsPane<'_> {
                 row,
                 card,
                 all_checks: state.shows_all_checks(&row.key),
-                caret: can_open,
                 refused: state.now.refused(&row.key, &card.stamp),
                 pending: self.pending,
             };

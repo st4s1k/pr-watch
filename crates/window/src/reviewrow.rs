@@ -28,9 +28,8 @@ pub struct ReviewRowView<'a> {
 }
 
 impl ReviewRowView<'_> {
-    pub fn text_left(caret: bool) -> f32 {
-        let lead = if caret { theme::CARET } else { theme::NO_GAP };
-        theme::PAD + lead + theme::CARET + theme::SMALL_GAP
+    pub fn text_left() -> f32 {
+        theme::PAD + theme::CARET + theme::CARET + theme::SMALL_GAP
     }
 
     pub fn show(&self, ui: &mut Ui) -> Painted {
@@ -60,17 +59,18 @@ impl ReviewRowView<'_> {
         }
         let first = rect.top() + theme::ROW / 2.0;
         let second = first + theme::ROW;
-        let mut mark_at = rect.left() + theme::PAD + theme::CARET / 2.0;
+        let mark_at = rect.left() + theme::PAD + theme::CARET + theme::CARET / 2.0;
         if let Some(open) = self.caret {
-            widgets::caret(ui, Pos2::new(mark_at, first), open);
-            mark_at += theme::CARET;
+            let caret_at = rect.left() + theme::PAD + theme::CARET / 2.0;
+            widgets::caret(ui, Pos2::new(caret_at, first), open);
         }
         widgets::mark(ui, Pos2::new(mark_at, first), row.mark.mark());
-        let left = rect.left() + Self::text_left(self.caret.is_some());
+        let left = rect.left() + Self::text_left();
         let right = rect.right() - theme::PAD;
-        let (stages, back, title_right) = self.tools(ui, left, right, first);
+        let (back, title_right) = self.back_strip(ui, left, right, first);
+        let (stages, details_right) = self.stages_strip(ui, left, right, second);
         let title_cut = self.title(ui, left, title_right, first);
-        let words_cut = self.details(ui, left, right, second);
+        let words_cut = self.details(ui, left, details_right, second);
         let cut: Vec<&str> = [(title_cut, &row.title), (words_cut, &row.words)]
             .into_iter()
             .filter_map(|(cut, text)| cut.then_some(text.as_str()))
@@ -87,14 +87,38 @@ impl ReviewRowView<'_> {
         }
     }
 
-    fn tools(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) -> (bool, bool, f32) {
+    fn back_strip(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) -> (bool, f32) {
+        let (Some(CardPress { words, tip, .. }), Some(press)) =
+            (&self.row.back, self.row.back_press())
+        else {
+            return (false, right);
+        };
         let half = theme::ROW / 2.0;
         let strip = Rect::from_min_max(Pos2::new(left, cy - half), Pos2::new(right, cy + half));
         let mut child = ui.new_child(
             UiBuilder::new()
                 .max_rect(strip)
                 .layout(Layout::right_to_left(Align::Center))
-                .id_salt(("review-tools", &self.row.key)),
+                .id_salt(("review-back", &self.row.key)),
+        );
+        child.spacing_mut().item_spacing.x = theme::WIDE_GAP;
+        let place = InPlace::listed(self.pending, &press, Listed::Reviews);
+        place.reason(&mut child);
+        let back = !place.draw(&mut child)
+            && widgets::link(&mut child, words, false)
+                .on_hover_text(tip)
+                .clicked();
+        (back, child.min_rect().left() - theme::WIDE_GAP)
+    }
+
+    fn stages_strip(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) -> (bool, f32) {
+        let half = theme::ROW / 2.0;
+        let strip = Rect::from_min_max(Pos2::new(left, cy - half), Pos2::new(right, cy + half));
+        let mut child = ui.new_child(
+            UiBuilder::new()
+                .max_rect(strip)
+                .layout(Layout::right_to_left(Align::Center))
+                .id_salt(("review-stages", &self.row.key)),
         );
         child.spacing_mut().item_spacing.x = theme::WIDE_GAP;
         let stages = widgets::tooltip(
@@ -102,19 +126,7 @@ impl ReviewRowView<'_> {
             "The states this PR went through and is in",
         )
         .clicked();
-        let back = self.back_link(&mut child);
-        (stages, back, child.min_rect().left() - theme::WIDE_GAP)
-    }
-
-    fn back_link(&self, ui: &mut Ui) -> bool {
-        let (Some(CardPress { words, tip, .. }), Some(press)) =
-            (&self.row.back, self.row.back_press())
-        else {
-            return false;
-        };
-        let place = InPlace::listed(self.pending, &press, Listed::Reviews);
-        place.reason(ui);
-        !place.draw(ui) && widgets::link(ui, words, false).on_hover_text(tip).clicked()
+        (stages, child.min_rect().left() - theme::WIDE_GAP)
     }
 
     fn title(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) -> bool {

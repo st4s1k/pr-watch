@@ -56,8 +56,12 @@ Why: on 2026-11-25 a pass approved with two questions not settled, and the rule 
 
 ## Comments
 
-- [ ] A finding on a line the diff did not change gets `"existing": true`, in the findings file and in a comment of the
-      `prw review post` file. PR Watch then writes "Already there" in the comment; such a finding never gets `--verdict request`
+- [ ] A finding gets `"existing": true` only when the defect is on main without this PR, in the findings file and in a
+      comment of the `prw review post` file. PR Watch then writes "Already there" in the comment; such a finding never gets
+      `--verdict request`
+- [ ] A defect the PR's change makes reachable or worse is not existing, even on a line the diff did not change. A new
+      timeout in the PR makes an old caller answer 504 after the write went through: not existing. An old race in a file
+      the PR never touched: existing (DECISIONS "Findings that stand keep your dropped approval gone")
 - [ ] One problem per comment, under ~100 words, plain factual words with no rhetorical framing, a fix snippet, an anchor inside the diff
 - [ ] Each comment says what happens now, then `Expected:` in one line, then a small fix snippet, never a whole method
 - [ ] Every claim links its source inside the sentence that makes it, pinned to a sha (code, ticket AC, ADR, CI run, earlier thread, command + result); unverified facts are labelled and asked, not asserted

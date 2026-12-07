@@ -259,9 +259,12 @@ One review with all the inline comments. Write its file with the Write tool, as 
 {"body": "", "comments": [{"path": "…/foo.ts", "line": 31, "body": "…"}]}
 ```
 
-A comment on a line the diff did not change also gets `"existing": true`, before you post:
+A comment gets `"existing": true`, before you post, only when the defect is on main without this PR:
 `{"path": "…/foo.ts", "line": 12, "body": "…", "existing": true}`. PR Watch then writes "Already there" in the comment,
-and such a finding never gets `--verdict request`.
+and such a finding never gets `--verdict request`. A defect the PR's change makes reachable or worse is not existing,
+even on a line the diff did not change (DECISIONS "Findings that stand keep your dropped approval gone"). A new timeout
+in the PR makes an old caller answer 504 after the write went through, so that finding is not existing. An old race in a
+file the PR never touched is existing.
 Why: the mark is added as the comment goes up; a review posted without it showed old code as the PR's own fault.
 
 <!-- one plain command per Bash call -->

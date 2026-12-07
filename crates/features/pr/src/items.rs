@@ -180,12 +180,20 @@ impl ItemRow {
     }
 
     pub fn open_findings(ctx: &Ctx, pr: &str) -> Result<Vec<ItemRow>, Failure> {
+        let mut rows = ItemRow::found(ctx, pr)?;
+        rows.retain(|row| !ctx.existing(pr, &row.item));
+        Ok(rows)
+    }
+
+    pub fn already_there(ctx: &Ctx, pr: &str) -> Result<Vec<ItemRow>, Failure> {
+        let mut rows = ItemRow::found(ctx, pr)?;
+        rows.retain(|row| ctx.existing(pr, &row.item));
+        Ok(rows)
+    }
+
+    fn found(ctx: &Ctx, pr: &str) -> Result<Vec<ItemRow>, Failure> {
         let mut rows = ItemRow::list(ctx, pr)?;
-        rows.retain(|row| {
-            row.kind == "finding"
-                && OPEN_FINDING.contains(&row.state.as_str())
-                && !ctx.existing(pr, &row.item)
-        });
+        rows.retain(|row| row.kind == "finding" && OPEN_FINDING.contains(&row.state.as_str()));
         Ok(rows)
     }
 }

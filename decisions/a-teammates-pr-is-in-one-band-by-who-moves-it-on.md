@@ -45,3 +45,8 @@ link back on 2026-11-23 (dbec4080c). From 2026-11-18 to 2026-12-04 the maintaine
 by hand. None of them had a PR Watch review, and each one sat in Your turn with nothing for the maintainer to do. Why:
 the maintainer, 2026-12-06, "had to move it to quiet cause they were in Your turn", then "gotta have a deterministic
 set of conditions for each section in PR reviews". Topic review-bands writes those conditions.
+Then (2026-12-06 22:17): a new PR that no auto review rule takes waits in Not reviewed until Review now. It never
+lands in Your turn by itself. The Then of 2026-11-17 said so already. But the card read a repo with auto review off
+at its own review level, so new PRs there still landed in Your turn. On 2026-12-07 architecture#43 became the 13th
+PR moved to Quiet by hand for this. Why: the maintainer, 2026-12-06 22:17, "Not reviewed (Recommended)" on
+[review-bands-1].

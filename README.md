@@ -34,9 +34,8 @@ With Claude Code or Antigravity, it also reviews PRs, fixes yours and works on y
 
 **Everywhere**
 - The menu bar shows your turn, and its panel acts without the dashboard.
-- Your phone shows the same page on the same Wi-Fi.
 - **Errors** lists every problem once, with what to do.
-- Nine themes, a tour, one-click updates.
+- 14 themes (8 dark, 6 light) and one-click updates.
 
 ## Install
 
@@ -58,10 +57,6 @@ and [How it works](docs/how-it-works/README.md).
 All in [docs](docs/README.md): [How do I…](docs/using/how-do-i/README.md) ·
 [Using the dashboard](docs/using/README.md) · [Configuration](docs/configuration/README.md) ·
 [Reviews](docs/reviews/README.md) · [Troubleshooting](docs/troubleshooting/README.md).
-
----
-
-Like PR Watch? **Buy me a coffee** with the button in the dashboard header ([how](support.json)).
 
 ## License
 

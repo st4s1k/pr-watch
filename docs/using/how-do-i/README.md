@@ -9,8 +9,8 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
   *"nothing new"*. [More](../header/README.md#check-now-and-power)
 - **Check more or less often**: open **1m between checks** in the header. Pick **manual**, 1 min to 1 hour, or your own
   interval. [More](../header/README.md#how-often-it-checks-the-picker)
-- **Check slower at night**: in the same menu, turn on **Working hours**, set their times, and pick how often inside
-  and outside them. [More](../header/README.md#how-often-it-checks-the-picker)
+- **Check slower at night**: open Settings › **Checking**, turn on **Working hours**, set their times, and pick how
+  often inside and outside them. [More](../../configuration/checking/README.md)
 - **Stop the PR checks for a while**: pick **manual** in the same menu, so only **Check now** checks. Updates still
   run. [More](../header/README.md#how-often-it-checks-the-picker)
 - **Turn the watcher off**: press the red power button, **Shut down**. No checks, reviews or updates run, even after
@@ -22,15 +22,14 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 
 - **Review one PR now**: press **Review now** on its card. When every worker is busy, **Go first** puts it at the
   front. [More](../cards/README.md#its-buttons)
-- **See what reviews next**: open the **Review queue**, above Repos. It shows the reviews that run, then the order of
-  the next ones and why. [More](../review-queue/README.md)
+- **See what reviews next**: open the **Review queue** pane (**View › Show Review queue**). It shows the reviews that
+  run, then the order of the next ones and why. [More](../review-queue/README.md)
 - **Run more reviews at once**: press **+** or **−** on a queue's heading, for 1 to 8 workers. More workers use more
   of your plan. [More](../review-queue/README.md)
 - **Choose what reviews next**: drag a queued row by its handle (⋮⋮), or press **Move up** or **Move down**.
   [More](../review-queue/README.md#your-own-order)
-- **Watch a review that runs**: press **Open terminal** in its card's **⋯** menu. [More](../cards/README.md#its-buttons)
-- **Ask a finished review about what it found**: press **Reopen terminal** in its card's **⋯** menu. Its session
-  opens again, with its memory. [More](../cards/README.md#its-buttons)
+- **Watch a review that runs**: press **Open terminal** on the running review to open its screen in the **Sessions**
+  pane. [More](../cards/README.md#its-buttons)
 - **Conflicts with main**: nothing to do. Your PR gets its own conflict session; another person's gets a comment with
   a suggested resolution. [More](../../reviews/README.md#conflict-passes-a-suggested-resolution)
 - **Failing checks**: nothing to do. A required check that fails gets a short pass that says why and suggests a fix.
@@ -66,14 +65,15 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 - **Pick the model per kind of review**: open ⚙ Settings → Reviews → **Model per kind of session**.
   [More](../../configuration/reviews/README.md#model-per-kind-of-session)
 - **Change a setting**: open ⚙ **Settings**. It checks each field as you type. [More](../../configuration/README.md)
-- **Use the keyboard**: **⌘R** checks now, **⌘L** opens the logs, **⌘,** opens Settings.
-  [All the keys](../../install/README.md#its-menus-and-keys)
+- **Use the keyboard**: **Cmd+R** checks now, **Cmd+Shift+P** searches everything, and **Cmd+Shift+F** searches PRs and
+  tickets. **Cmd+F** finds in the current pane, **Ctrl+Tab** moves to the next tab, and **Cmd+1** to **Cmd+9** pick
+  tabs. [All the keys](../../install/README.md#its-menus-and-keys)
 
 ## Logs and errors
 
-- **Read the logs**: open **Logs**, at the top of the side column. It has **Events**, **Activity** and **Errors**.
-  [More](../logs/README.md)
-- **See every session it started, and any rogue one**: open **Sessions**, next to Activity. A rogue one is red, with
+- **Read the logs**: open **Logs** in the status bar. It holds **Events** and **Errors**; **Activity** is its own tab
+  in the status bar. [More](../logs/README.md)
+- **See every session it started, and any rogue one**: open **Sessions** in the status bar. A rogue one is red, with
   **End it**. [More](../activity/README.md#sessions)
 - **Report a PR Watch problem from any session**: run `prw report "<what went wrong>"`. It adds one
   Error, announced once. [More](../errors/README.md)

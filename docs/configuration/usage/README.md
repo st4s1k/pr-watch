@@ -82,7 +82,7 @@ and Review now and Build it wait for it too. Auto-fix starts at the next check o
 a day that it waits. The tab's head says it too.
 
 A held pass offers two buttons. **Copy as prompt** copies the prompt that starts the review in a session of yours ("Use the
-pr-review skill on web PR 77"). **Open in my session** opens your own Claude session on the PR, in your folder of the
+prw-pr-review skill on web PR 77"). **Open in my session** opens your own Claude session on the PR, in your folder of the
 repo, started with that prompt, so you can carry on yourself. The PR stays in the queue: stop it there if you do.
 
 ### In the new window

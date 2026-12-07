@@ -86,8 +86,8 @@ earlier call printed (`<head>`, `<lock>`).
 double quotes Bash reads `${IN_PLAY_ENABLED:false}` as a variable and the call is refused. A single quote inside the
 text is written as `'\''`, or left out. Its exit code shows in the result: no `echo $?`. Write files with the Write tool,
 in the folder the session starts in: a review or a note to post is a file you write there first. Search with `grep` or
-`rg` in Bash (or the Grep tool); look for files and folders with `find` (or the Glob tool, a pattern like
-`<tickets_dir>/<service>/*/*/WORK.md`), never `ls`: it is not on the list. `find` only reads (no `-exec`, `-delete` or
+`rg` in Bash (or the Grep tool); look for files and folders with `find`, `ls` or the Glob tool (a pattern like
+`<tickets_dir>/<service>/*/*/WORK.md`). `find` only reads (no `-exec`, `-delete` or
 `-fprint`), and `grep` or `rg` takes no `--pre` or `--filter`: they run a command, refused. The pass, step by step
 (§1 to §7 say why):
 
@@ -139,10 +139,12 @@ prw review hide <repo> <pr> <review-id>
 The end, in one call, after the findings' review is up: `end-pass` pushes the finished body, dismisses the lock (kept
 shown: the record of what the review did), posts the verdict and the triage note (a file you wrote; it goes up last
 and your older notes are deleted), marks `<head>` and frees the claim (§5, "The verdict").
-A push during the pass does not change what you read: `--head` is always the head self-start printed, and your comment
-links name that head too. `end-pass` refuses another head. The new head gets its own pass. Why: a mark for a head the
-pass did not read says its lines were checked there when they were not.
+A push during the pass does not change what you read: `--head` is always the head `start-pass` printed (in private
+mode, `self-start`), and your comment links name that head too. `end-pass` refuses another head. The new head gets its
+own pass. Why: a mark for a head the pass did not read says its lines were checked there when they were not.
 
-**The tools PR Watch gives a pass are its words.** `prw report "<what went wrong>" --pr <repo> <number>` tells the
-maintainer of a problem you cannot solve; `prw read refs` reads the reference repos; `prw libfile` reads a pinned
-library; `prw review ...` is the pass itself. Nothing else of PR Watch's is on the list.
+**The tools PR Watch gives a pass are its words.** `prw report "<what went wrong>" --pr <repo> <number>` reports a
+problem you cannot solve. `prw read refs` reads reference repos, and `prw read` (`code`, `pr`, `prs`, `log`, `job`,
+`save`) reads code, PRs and logs. `prw libfile` reads a pinned library, `prw config` reads settings, and
+`prw writing check` checks prose. `prw waiting` checks pending replies, read-only `prw jira` reads tickets, and
+`prw review ...` is the pass itself. Nothing else of PR Watch's is on the list.

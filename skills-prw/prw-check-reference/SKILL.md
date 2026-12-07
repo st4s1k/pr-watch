@@ -25,8 +25,8 @@ prw read refs show <repo> <path>                     # 3. one file
 prw read refs permalink <repo> <path> [<line>|<a>-<b>]   # the link to cite, at the commit read
 ```
 
-`<repo>` is the folder's name, as `status` prints it. The repos are set in PR Watch: ⚙ Settings →
-Reference repos. Settings also shows each one's last fetch and has
+`<repo>` is the folder's name, as `status` prints it. The repos are set in PR Watch: ⚙ Settings ›
+Repos & rules. Settings also shows each one's last fetch and has
 **Fetch now**.
 
 ## 1. Fetch first

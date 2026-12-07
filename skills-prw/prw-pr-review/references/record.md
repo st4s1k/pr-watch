@@ -6,8 +6,8 @@ Read before step 8 of SKILL.md.
 
 Ticket folders follow the `jira-ticket` skill: `$TICKETS/<service>/<ROOT-KEY>/`, and a
 story under an epic sits at `<service>/<EPIC>/<STORY>/`. Before writing a `WORK.md`, look for it with
-`find <tickets_dir>/<service> -name WORK.md` in Bash (or the Glob tool where the session has it:
-`<tickets_dir>/<service>/*/*/WORK.md`, `<tickets_dir>/<service>/*/WORK.md`), never `ls`.
+`find <tickets_dir>/<service> -name WORK.md` or `ls` in Bash (or the Glob tool where the session has it:
+`<tickets_dir>/<service>/*/*/WORK.md`, `<tickets_dir>/<service>/*/WORK.md`).
 
 `$TICKETS/<service>/<ROOT-KEY>/WORK.md`, header line per the `jira-ticket` skill.
 **Read it before each round** — other sessions write there. Body:

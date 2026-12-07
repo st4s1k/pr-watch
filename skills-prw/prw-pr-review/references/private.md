@@ -4,7 +4,7 @@ Read before a review of your own PR (SKILL.md, "Private mode").
 
 ## Private mode: a review of your own PR, nothing on GitHub
 
-The dashboard's My PRs page starts it ("Review your own PR ... in private mode"). The PR is the reviewer's own:
+My PRs in the PR Watch window starts it ("Review your own PR ... in private mode"). The PR is the reviewer's own:
 the findings are for them alone, so nothing goes to GitHub. Why: the maintainer, "otherwise it would look like the
 user is leaving themselves comments".
 

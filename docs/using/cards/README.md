@@ -104,11 +104,7 @@ on the same spot, its chevron and title where the row's were. The body has one r
 - **Done** has each state once, with its count and its latest time (*"Reviewing now · 5 rounds"*). Each round is a
   grey line under it: when, review or recheck, and how it ended (*"reviewed"*, *"stopped"*, *"hung"* or *"dropped"*). **Now** is amber while it waits and blue while a review runs.
   **To go** is the way to merged. Tap a row for its when, who and why.
-- The diagram draws the ten states of a reviewed PR: **Draft**, **Queued**, **Your turn**, **Reviewing now**, **Ready for
-  your approval**, **Author's turn**, **Approved**, **Not reviewed**, **Merged** and **Closed**. **Queued** (the app
-  starts it) and **Your turn** (you start it) are two boxes in one frame, **Waits for a review**. The frame **After a
-  review** holds **Ready for your approval**, **Author's turn**, **Approved** and the box **Reviewed, nothing open**
-  (a Comments-only review that left nothing open). **Reviewing now** is one plain box; its six steps stay on the card.
+- The diagram draws the review pass as four boxes in a row: **Queued**, **Running**, **Paused** and **Ended**.
 - Now is always the card's band, with its owner and since when (*"Author's turn since yesterday 20:27 · the author"*). The history comes from the moves prw keeps; a PR
   that PR Watch met late shows *"Kept from Oct 22"*.
 - On a phone the list stands alone; **The diagram** opens under it.

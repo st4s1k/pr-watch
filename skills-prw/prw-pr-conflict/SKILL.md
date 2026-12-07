@@ -36,6 +36,6 @@ asks your user. Write that why by the `writing-std` skill.
 
 A `git commit`, `git push`, `git rebase`, `git merge`, `git reset` or `git checkout` of another branch; a change
 outside the conflicted files beyond what their resolution needs; a PR comment; a Jira write. Your list is fixed at
-your start: reads, git's reads, `git add` and `git rm`, the repo's build and test commands, `prw` with
+your start: reads, git's reads, `git add`, `git rm`, `git checkout HEAD -- <path>` and `git restore <path>` (each path in your folder), the repo's build and test commands, `prw` with
 `conflicts-solved` and `conflicts-call` only. What is not on it is refused, and nobody is there to answer.
 Never end a turn to wait for PR Watch: say your result with your `prw` word and end the turn.

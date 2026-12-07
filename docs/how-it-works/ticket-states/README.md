@@ -23,22 +23,22 @@ Some of these are built today. The reminder is built: Settings › Tickets › R
 | Part | State | Owner | Limit |
 |---|---|---|---|
 | Ticket's session | Starting | app | 10 min |
-| Ticket's session | Running | the story's session | waits: it works as long as its task takes |
+| Ticket's session | Working | the session | waits: it works as long as its task takes |
 | Ticket's session | Waits for approval | you · reminds after 4 h | none |
-| Ticket's session | Stopped | you · Resume · reminds after 4 h | none |
-| Ticket's session | Ended | you · Resume | none |
+| Ticket's session | Idle | app | 30 min |
+| Ticket's session | Ended | nobody | none |
 | Ticket's step | Reading | plan session | 1 h |
 | Ticket's step | Planning | plan session | 1 h |
 | Ticket's step | Plan ready | you · reminds after 4 h | none |
 | Ticket's step | Building | build session | 75 min |
 | Ticket's step | Testing | build session | 1 h |
-| Ticket's step | PR open | its PR's sessions | waits: its PRs decide |
+| Ticket's step | PR open | app | waits: its PRs decide |
 | Ticket's step | Finishing | build session · delivery | 2 h |
 | Ticket's step | Local work | local work session · a part by hand | 1 h |
 | Ticket's step | Moving in Jira | app | waits: a sibling, main's run or a failed call |
 | Ticket's step | Your call | you · reminds after 4 h | none |
 | Ticket's step | Done | session ends after 30 min | none |
-| Ticket's step | Waits for a subtask | the subtask it waits for | waits: its subtask ends first |
+| Ticket's step | Waits for a subtask | app | waits: its subtask ends first |
 | Ticket's step | Not yours | you · reminds after 4 h | none |
 | Ticket's step | Over | app · reminds after 4 h | none |
 | PR | In review | review session · reads it | 10 min; none while its review pass is queued, running or paused |

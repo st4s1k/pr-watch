@@ -645,3 +645,32 @@ fn a_replay_that_ends_with_a_result_keeps_the_lock_as_before() {
     assert_eq!(w.steps, ["hold", "fetch", "replay item", "let go"]);
     assert_eq!(w.steps_of("wait for source"), Vec::<&str>::new());
 }
+
+#[test]
+fn a_free_check_of_an_app_commit_runs_the_guard_tests() {
+    use prw_dev::ship::cargo::{Cargo, Checks};
+    use std::os::unix::fs::PermissionsExt;
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("push-guard-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let (cargo, log) = (dir.join("cargo"), dir.join("cargo.log"));
+    fs::write(
+        &cargo,
+        "#!/bin/sh\ncase \"$*\" in \"nextest run --no-fail-fast -p prw -E\"*) exit 100 ;; esac\n",
+    )
+    .unwrap();
+    fs::set_permissions(&cargo, fs::Permissions::from_mode(0o755)).unwrap();
+    let bad = Cargo {
+        root: &dir,
+        log: &log,
+        program: &cargo,
+    }
+    .free(
+        &Checks {
+            app: true,
+            ..Default::default()
+        },
+        &mut |run| run(),
+    );
+    assert_eq!(bad, ["guard test"]);
+}

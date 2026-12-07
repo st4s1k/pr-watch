@@ -16,7 +16,7 @@ use std::sync::LazyLock;
 use std::time::Instant;
 
 pub const CARGO_MISSING: &str = "cargo missing";
-pub const GUARD_TESTS: &str = "test(each_crate_holds_its_baseline) | test(no_file_holds_a_comment)";
+pub const GUARD_TESTS: &str = "test(/^code::/)";
 pub const RULES_TESTS: &str = "test(/^rules::/)";
 pub const DISK_FULL: &str = "disk full";
 const STOPPED: &str = "Cancelling due to signal";
@@ -35,7 +35,8 @@ const BOARD_CRATES: [&str; 10] = [
     "crates/features/usage",
 ];
 const JOBS: &str = "4";
-const FREE: [(&str, &[&str]); 2] = [("fmt", &["fmt", "--check"]), (Lints::STEP, &Lints::ARGS)];
+const FMT: (&str, &[&str]) = ("fmt", &["fmt", "--check"]);
+const CLIPPY: (&str, &[&str]) = (Lints::STEP, &Lints::ARGS);
 const DEV_FREE: (&str, &[&str]) = (
     "dev clippy",
     &[
@@ -49,7 +50,16 @@ const DEV_FREE: (&str, &[&str]) = (
     ],
 );
 const LOCKED: [(&str, &[&str]); 3] = [
-    ("test", &["nextest", "run", "--no-fail-fast"]),
+    (
+        "test",
+        &[
+            "nextest",
+            "run",
+            "--no-fail-fast",
+            "-E",
+            "not ((package(=prw) & test(/^code::/)) | (package(=prw-ui) & binary(=all) & test(/^rules::/)))",
+        ],
+    ),
     (
         "dev test",
         &[
@@ -82,7 +92,7 @@ static RUST: LazyLock<&'static Regex> =
     LazyLock::new(|| lazy_regex::regex!(r"^(rust/|crates/|Cargo\.(toml|lock)$)"));
 const GUARD: [(&str, &[&str]); 2] = [
     (
-        "test",
+        "guard test",
         &[
             "nextest",
             "run",
@@ -94,7 +104,7 @@ const GUARD: [(&str, &[&str]); 2] = [
         ],
     ),
     (
-        "test",
+        "guard test",
         &[
             "nextest",
             "run",
@@ -169,35 +179,39 @@ impl Checks {
     }
 }
 
-fn steps(checks: &Checks, tests: bool) -> Vec<(&'static str, Vec<String>)> {
-    let owned = |args: &[&str]| args.iter().map(ToString::to_string).collect::<Vec<_>>();
-    let mut all = vec![];
+type Step = (&'static str, Vec<String>);
+
+fn owned((name, args): (&'static str, &[&str])) -> Step {
+    (name, args.iter().map(ToString::to_string).collect())
+}
+
+fn of_crate(step: (&'static str, &[&str]), dir: &str) -> Step {
+    let (name, mut words) = owned(step);
+    let manifest = format!("{dir}/Cargo.toml");
+    words.splice(1..1, ["--manifest-path".to_string(), manifest]);
+    (name, words)
+}
+
+fn phases(checks: &Checks, tests: bool) -> [Vec<Step>; 3] {
+    let (mut fmt, mut quick, mut slow) = (vec![], vec![], vec![]);
     if checks.app {
-        all.extend(FREE.map(|(name, args)| (name, owned(args))));
-        all.push((DEV_FREE.0, owned(DEV_FREE.1)));
+        fmt.push(owned(FMT));
+        quick.extend([CLIPPY, DEV_FREE].map(owned));
     }
     for dir in &checks.crates {
-        let manifest = format!("{dir}/Cargo.toml");
-        all.extend(FREE.map(|(name, args)| {
-            let mut words = owned(args);
-            words.splice(1..1, ["--manifest-path".to_string(), manifest.clone()]);
-            (name, words)
-        }));
+        fmt.push(of_crate(FMT, dir));
+        quick.push(of_crate(CLIPPY, dir));
     }
-    if tests {
-        let locked: &[(&str, &[&str])] = if checks.app {
-            &LOCKED
-        } else if checks.guard {
-            &GUARD
-        } else {
-            &[]
-        };
-        all.extend(locked.iter().map(|(name, args)| (*name, owned(args))));
+    if checks.app || checks.guard {
+        quick.extend(GUARD.map(owned));
+    }
+    if tests && checks.app {
+        slow.extend(LOCKED.map(owned));
     }
     if tests && checks.devboard {
-        all.push((BOARD_TEST.0, owned(BOARD_TEST.1)));
+        slow.push(owned(BOARD_TEST));
     }
-    all
+    [fmt, quick, slow]
 }
 
 pub struct Cargo<'a> {
@@ -338,7 +352,7 @@ impl Cargo<'_> {
             release.say(&format!("  {build} passes cargo"));
             return Some((vec![], String::new()));
         }
-        release.say(&format!("  {build} fails cargo: {}", bad.join(" ")));
+        release.say(&format!("  {build} fails cargo: {}", bad.join("; ")));
         Some((bad, log))
     }
 
@@ -430,20 +444,16 @@ impl Cargo<'_> {
         around: &mut Around,
         on_flakes: &mut dyn FnMut(&[String]),
     ) -> Vec<String> {
-        self.run_steps(&steps(checks, true), around, on_flakes)
+        self.run_steps(&phases(checks, true), around, on_flakes)
     }
 
-    pub fn free(&self, checks: &Checks) -> Vec<String> {
-        self.run_steps(
-            &steps(checks, false),
-            &mut |run: &mut Run| run(),
-            &mut |_| {},
-        )
+    pub fn free(&self, checks: &Checks, around: &mut Around) -> Vec<String> {
+        self.run_steps(&phases(checks, false), around, &mut |_| {})
     }
 
     fn run_steps(
         &self,
-        steps: &[(&str, Vec<String>)],
+        [fmt, quick, slow]: &[Vec<Step>; 3],
         around: &mut Around,
         on_flakes: &mut dyn FnMut(&[String]),
     ) -> Vec<String> {
@@ -458,7 +468,18 @@ impl Cargo<'_> {
             );
             return vec![CARGO_MISSING.to_string()];
         }
-        around(&mut || self.first_failing(steps, on_flakes))
+        let unformatted = self.all_failing(fmt, on_flakes);
+        if !unformatted.is_empty() {
+            return unformatted;
+        }
+        around(&mut || {
+            let bad = self.all_failing(quick, on_flakes);
+            if bad.is_empty() {
+                self.all_failing(slow, on_flakes)
+            } else {
+                bad
+            }
+        })
     }
 
     fn spawn<S: AsRef<OsStr>>(&self, args: &[S], into: &Path, afresh: bool) -> (i32, String) {
@@ -567,50 +588,66 @@ impl Cargo<'_> {
             .collect()
     }
 
-    fn first_failing(
-        &self,
-        steps: &[(&str, Vec<String>)],
-        on_flakes: &mut dyn FnMut(&[String]),
-    ) -> Vec<String> {
+    fn all_failing(&self, steps: &[Step], on_flakes: &mut dyn FnMut(&[String])) -> Vec<String> {
+        let mut failed = vec![];
         for (name, args) in steps {
             let mut bad = self.step(name, args);
             if bad.get(1).is_some_and(|t| t == STOPPED) {
                 bad = self.step(name, args);
                 if bad.get(1).is_some_and(|t| t == STOPPED) {
-                    return vec![name.to_string()];
+                    bad.truncate(1);
                 }
             }
             if let Some(extra) = rerun_extra(&bad) {
-                let still = self.rerun_alone(&bad[1..], extra);
-                if Self::no_room(&still) {
-                    return still;
-                }
-                let flakes: Vec<String> = bad[1..]
-                    .iter()
-                    .filter(|t| !still.contains(t))
-                    .cloned()
-                    .collect();
-                if !flakes.is_empty() {
-                    on_flakes(&flakes);
-                }
-                bad = if still.is_empty() {
-                    vec![]
-                } else {
-                    std::iter::once(bad[0].clone()).chain(still).collect()
-                };
+                bad = self.without_flakes(&bad, extra, on_flakes);
             }
-            if !bad.is_empty() {
-                return bad;
+            if Self::no_room(&bad) {
+                return vec![DISK_FULL.to_string()];
             }
+            failed.extend(Self::named(&bad));
         }
-        vec![]
+        failed
+    }
+
+    fn without_flakes(
+        &self,
+        bad: &[String],
+        extra: &[&str],
+        on_flakes: &mut dyn FnMut(&[String]),
+    ) -> Vec<String> {
+        let still = self.rerun_alone(&bad[1..], extra);
+        if Self::no_room(&still) {
+            return still;
+        }
+        let flakes: Vec<String> = bad[1..]
+            .iter()
+            .filter(|t| !still.contains(t))
+            .cloned()
+            .collect();
+        if !flakes.is_empty() {
+            on_flakes(&flakes);
+        }
+        if still.is_empty() {
+            vec![]
+        } else {
+            std::iter::once(bad[0].clone()).chain(still).collect()
+        }
+    }
+
+    fn named(bad: &[String]) -> Option<String> {
+        let (step, tests) = bad.split_first()?;
+        Some(if tests.is_empty() {
+            step.clone()
+        } else {
+            format!("{step}: {}", tests.join(", "))
+        })
     }
 }
 
 fn rerun_extra(bad: &[String]) -> Option<&'static [&'static str]> {
     match bad.first()?.as_str() {
         _ if bad.len() < 2 => None,
-        "test" => Some(&[]),
+        "test" | "guard test" => Some(&[]),
         "dev test" => Some(&["--features", "dev"]),
         name if name == BOARD_TEST.0 => Some(&["--manifest-path", BOARD_MANIFEST]),
         _ => None,

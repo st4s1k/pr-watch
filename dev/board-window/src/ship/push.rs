@@ -85,7 +85,7 @@ impl Push {
         if bad.is_empty() {
             return Ok(());
         }
-        release.say(&format!("  {} fails cargo: {}", short(new), bad.join(" ")));
+        release.say(&format!("  {} fails cargo: {}", short(new), bad.join("; ")));
         Err(Some(Broke {
             sha: new.to_string(),
             bad,

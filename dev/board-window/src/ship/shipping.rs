@@ -122,7 +122,7 @@ impl<'a> Shipping<'a> {
         })
     }
 
-    fn replayed_over_main(&self, sha: &str) -> Option<String> {
+    fn onto_main(&self, sha: &str) -> Option<String> {
         self.git.fetch();
         if self.git.is_ancestor(MAIN, sha) {
             return None;
@@ -137,18 +137,18 @@ impl<'a> Shipping<'a> {
             Replayed::On(moved) => moved,
             Replayed::WaitsForSource => {
                 self.release
-                    .say("  the replay over main waits for a source: the fix session goes on");
+                    .say("  the rebase onto main waits for a source: checked as it is");
                 return None;
             }
             Replayed::Failed => {
                 self.release.say(&format!(
-                    "  {build} did not replay over main: the fix session goes on"
+                    "  {build} did not rebase onto main: checked as it is"
                 ));
                 return None;
             }
         };
         self.release
-            .say(&format!("  {build} replayed over main: {}", short(&moved)));
+            .say(&format!("  {build} rebased onto main: {}", short(&moved)));
         Some(moved)
     }
 
@@ -192,15 +192,16 @@ impl<'a> Shipping<'a> {
         let mut sha = sha.to_string();
         let mut seen = seen.map(str::to_string);
         let mut fixed: HashMap<&'static str, bool> = HashMap::new();
-        let mut replayed = false;
         loop {
             MacWait::hold_while(self.clock, self.release, &mut Hold::default());
             let checked = if std::mem::take(&mut skip) {
                 Ok(None)
             } else {
+                if let Some(moved) = self.onto_main(&sha) {
+                    sha = moved;
+                }
                 self.checked(lane, &sha)
             };
-            let from_check = matches!(checked, Ok(Some(_)));
             let mut joined = None;
             let wrong = match checked {
                 Ok(Some(wrong)) => wrong,
@@ -223,12 +224,6 @@ impl<'a> Shipping<'a> {
                 }
                 Err(stopped) => return stopped,
             };
-            if from_check && wrong.check == "cargo" && !std::mem::replace(&mut replayed, true) {
-                if let Some(moved) = self.replayed_over_main(&sha) {
-                    sha = moved;
-                    continue;
-                }
-            }
             let tried = fixed.get(wrong.check).copied();
             if tried == Some(true) {
                 if Park::run(
@@ -282,6 +277,7 @@ impl<'a> Shipping<'a> {
                         self.joins.drop_joined(title);
                     }
                     fixed.remove(wrong.check);
+                    fixed.remove("cargo");
                 }
                 continue;
             }

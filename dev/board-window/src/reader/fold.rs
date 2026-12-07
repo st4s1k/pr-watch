@@ -58,14 +58,15 @@ impl Fold<'_> {
     }
 
     fn failed_paths(lines: &[String], commit: &str) -> Vec<String> {
-        let says = format!("{commit} fails cargo: test ");
-        let Some((_, names)) = lines.iter().rev().find_map(|l| l.split_once(says.as_str())) else {
+        let says = format!("{commit} fails cargo: ");
+        let Some((_, steps)) = lines.iter().rev().find_map(|l| l.split_once(says.as_str())) else {
             return vec![];
         };
-        names
-            .split_whitespace()
-            .skip(1)
-            .step_by(2)
+        steps
+            .split("; ")
+            .filter_map(|step| step.split_once(": "))
+            .flat_map(|(_, tests)| tests.split(", "))
+            .filter_map(|test| test.split_whitespace().nth(1))
             .map(String::from)
             .collect()
     }

@@ -996,20 +996,26 @@ impl ShipRelease for Real {
             .join("sessions")
             .join(format!("cargo-{}.log", short(sha)));
         let first = Cargo::slots_in(&Cargo::home())[0].clone();
-        self.say(&format!("  {} waits for the cargo lock", short(sha)));
-        let _slot = self.take_slot(
-            &first,
-            &format!("cargo checks of {}", short(sha)),
-            "runs its cargo checks",
-            Some(&log),
-        );
-        self.say(&format!("  {} runs cargo (fmt, clippy)", short(sha)));
+        let mut around = |run: &mut Run| {
+            self.say(&format!("  {} waits for the cargo lock", short(sha)));
+            let _slot = self.take_slot(
+                &first,
+                &format!("cargo checks of {}", short(sha)),
+                "runs its cargo checks",
+                Some(&log),
+            );
+            self.say(&format!(
+                "  {} runs cargo (clippy, guard tests)",
+                short(sha)
+            ));
+            run()
+        };
         let bad = Cargo {
             root: &Cargo::rust_root(&self.work.join("ship")),
             log: &log,
             program: &Program::cargo(),
         }
-        .free(checks);
+        .free(checks, &mut around);
         (bad, log.display().to_string())
     }
 

@@ -23,7 +23,7 @@ impl Wrong {
     }
 
     pub fn cargo_failing(sha: &str, bad: &[String], log: &str, checks: &Checks) -> Wrong {
-        let bad = bad.join(" ");
+        let bad = bad.join("; ");
         Wrong {
             check: "cargo",
             said: format!("Cargo fails on commit {sha} ({bad}; log: {log})."),

@@ -1287,7 +1287,7 @@ fn a_stopped_fix_session_of_an_item_still_queued_parks_it_with_its_branch() {
 }
 
 #[test]
-fn window_steps_stop_at_the_first_failure() {
+fn window_quick_steps_all_run_and_slow_steps_wait() {
     use prw_dev::cmds::check::window::{Step, WindowTests};
     use std::cell::RefCell;
     let called = RefCell::new(Vec::<&str>::new());
@@ -1298,16 +1298,18 @@ fn window_steps_stop_at_the_first_failure() {
             (ok, format!("{name}\n"))
         })
     };
-    let (passed, said) = WindowTests::in_order(&mut [step("clippy", false), step("rules", true)]);
+    let (passed, said) = WindowTests::quick_then_slow(
+        &mut [step("clippy", false), step("shape", false)],
+        &mut [step("nextest", true)],
+    );
     assert!(!passed);
-    assert_eq!(said, "clippy\n");
-    assert_eq!(*called.borrow(), ["clippy"]);
+    assert_eq!(said, "clippy\nshape\n");
+    assert_eq!(*called.borrow(), ["clippy", "shape"]);
     called.borrow_mut().clear();
-    let (passed, _) = WindowTests::in_order(&mut [
-        step("clippy", true),
-        step("rules", true),
-        step("nextest", true),
-    ]);
+    let (passed, _) = WindowTests::quick_then_slow(
+        &mut [step("clippy", true), step("shape", true)],
+        &mut [step("nextest", true)],
+    );
     assert!(passed);
-    assert_eq!(*called.borrow(), ["clippy", "rules", "nextest"]);
+    assert_eq!(*called.borrow(), ["clippy", "shape", "nextest"]);
 }

@@ -151,7 +151,10 @@ impl PrwCall<'_> {
         let call = self.call;
         match self.args.get(4) {
             Some(file) if call.limits.is_own_scratchpad(file, &call.cwd, call.session) => Ok(()),
-            _ => Err("prw read job writes only into your session's scratchpad: prw read job <repo> <job-id> <scratchpad>/<job-id>.log".into()),
+            _ => Err(Error::WrongForm(format!(
+                "prw read job writes only into your session's scratchpad: prw read job <repo> <job-id> {}/<job-id>.log",
+                self.scratchpad()
+            ))),
         }
     }
 
@@ -159,8 +162,21 @@ impl PrwCall<'_> {
         let call = self.call;
         match self.args.get(5) {
             Some(file) if call.limits.is_own_scratchpad(file, &call.cwd, call.session) => Ok(()),
-            _ => Err("prw read save writes only into your session's scratchpad: prw read save <repo> <pr> <path> <scratchpad>/<name>".into()),
+            _ => Err(Error::WrongForm(format!(
+                "prw read save writes only into your session's scratchpad: prw read save <repo> <pr> <path> {}/<name>",
+                self.scratchpad()
+            ))),
         }
+    }
+
+    fn scratchpad(&self) -> String {
+        self.call
+            .limits
+            .scratchpad_folder(&self.call.cwd, self.call.session)
+            .map_or_else(
+                || "<scratchpad>".to_string(),
+                |folder| folder.display().to_string(),
+            )
     }
 
     fn jira(&self) -> Result<(), Error> {

@@ -1,7 +1,7 @@
 use serde_json::json;
 
 use crate::world::{
-    agy_hook, bash, limits, nothing_to_add, refusal_record, refusal_records, refused, world,
+    agy_hook, bash, hook, limits, nothing_to_add, refusal_record, refusal_records, refused, world,
 };
 
 #[test]
@@ -251,4 +251,58 @@ fn agy_manage_task_passes_with_no_refusal_record() {
     let passed = agy_hook(&s, &review, &call);
     assert_eq!(passed.code, 0, "{}", passed.err);
     assert_eq!(refusal_records(&s), 0);
+}
+
+#[test]
+fn a_refused_prw_read_job_or_save_names_the_scratchpad_and_is_info() {
+    let (s, folder) = world();
+    let review = limits("review", &folder, &[]);
+
+    let job = hook(
+        &s,
+        &review,
+        &json!({
+            "tool_name": "Bash",
+            "tool_input": {"command": "prw read job auth 708335 708335.log"},
+            "cwd": folder,
+            "session_id": "sess-1"
+        }),
+    );
+    assert!(refused(&job), "{}", job.err);
+    assert!(
+        job.err.contains("sess-1/scratchpad/<job-id>.log"),
+        "{}",
+        job.err
+    );
+    assert!(!job.err.contains("<scratchpad>"), "{}", job.err);
+    let hint = nothing_to_add(&s, "prw read job auth 708335");
+    assert!(hint.contains("sess-1/scratchpad/<job-id>.log"), "{hint}");
+
+    let save = hook(
+        &s,
+        &review,
+        &json!({
+            "tool_name": "Bash",
+            "tool_input": {"command": "prw read save auth 10 src/a.rs a.rs"},
+            "cwd": folder,
+            "session_id": "sess-1"
+        }),
+    );
+    assert!(refused(&save), "{}", save.err);
+    assert!(
+        save.err.contains("sess-1/scratchpad/<name>"),
+        "{}",
+        save.err
+    );
+    assert!(!save.err.contains("<scratchpad>"), "{}", save.err);
+    let hint = nothing_to_add(&s, "prw read save auth 10");
+    assert!(hint.contains("sess-1/scratchpad/<name>"), "{hint}");
+
+    let no_session = bash(&s, &review, &folder, "prw read job auth 708335 708335.log");
+    assert!(refused(&no_session), "{}", no_session.err);
+    assert!(
+        no_session.err.contains("<scratchpad>/<job-id>.log"),
+        "{}",
+        no_session.err
+    );
 }

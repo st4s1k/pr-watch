@@ -307,11 +307,11 @@ mod walk {
     #[test]
     fn a_line_marked_at_once_reads_its_words() {
         let line = Listed::of(
-            "- Chat, End chat session (button) · `POST /api/chat/close` · window: Chat › End chat session · at once: Ending…",
+            "- Chat, Clear (button) · `POST /api/chat/clear` · window: Chat › Clear · at once: Clearing…",
         );
         let control = line.controls().remove(0);
-        assert_eq!(control.label, "End chat session");
-        assert_eq!(control.at_once.as_deref(), Some("Ending…"));
+        assert_eq!(control.label, "Clear");
+        assert_eq!(control.at_once.as_deref(), Some("Clearing…"));
     }
 
     #[test]
@@ -327,12 +327,12 @@ mod walk {
     #[test]
     fn a_line_marked_at_once_passes_when_the_next_frame_shows_its_pending_words() {
         walked(
-            "- Chat, End chat session (button) · `POST /api/chat/close` · window: Chat › End chat session · at once: Ending\u{2026}",
-            &Scene::of("Chat › End chat session", Pane::Chat, Worlds::prs)
+            "- Chat, Clear (button) · `POST /api/chat/clear` · window: Chat › Clear · at once: Clearing\u{2026}",
+            &Scene::of("Chat › Clear", Pane::Chat, Worlds::prs)
                 .after(&[Target::label("New chat")])
-                .sends("POST /api/chat/close"),
+                .sends("POST /api/chat/clear"),
         )
-        .expect("End chat session shows Ending… at once before any answer");
+        .expect("Clear shows Clearing… at once before any answer");
     }
 
     #[test]

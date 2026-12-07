@@ -1511,6 +1511,9 @@ impl App {
         self.usage_go(asked.usage_go);
         self.recent_go(asked.recent_go);
         self.chat_go(asked.chat_go, ctx);
+        if let Some(tool) = asked.close_tool {
+            self.toggle_tool(tool);
+        }
         if let Some(read) = asked.tickets_read {
             self.state.tickets.read(&*self.prw, read);
         }

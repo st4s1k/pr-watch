@@ -1,7 +1,8 @@
+use crate::controls;
 use crate::icons::Icon;
 use crate::theme;
 use crate::widgets;
-use egui::{Pos2, RichText, Sense, Stroke, Ui, Vec2};
+use egui::{Popup, Pos2, RichText, Sense, Stroke, Ui, Vec2};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TabMark {
@@ -66,11 +67,39 @@ pub enum TabGo {
     Pick(usize),
     Hide(usize),
     Add,
+    Extra(usize),
+}
+
+pub struct AddButton<'a> {
+    pub extra: &'a [&'a str],
+}
+
+impl AddButton<'_> {
+    pub fn show(&self, ui: &mut Ui) -> Option<TabGo> {
+        let plus = widgets::icon_button(ui, Icon::Plus, "New chat", false);
+        if self.extra.is_empty() {
+            return plus.clicked().then_some(TabGo::Add);
+        }
+        Popup::menu(&plus)
+            .show(|ui| {
+                let mut go = controls::menu_item(ui, "New chat")
+                    .clicked()
+                    .then_some(TabGo::Add);
+                for (at, kind) in self.extra.iter().enumerate() {
+                    if controls::menu_item(ui, kind).clicked() {
+                        go = Some(TabGo::Extra(at));
+                    }
+                }
+                go
+            })
+            .and_then(|shown| shown.inner)
+    }
 }
 
 pub struct TabStrip<'a> {
     pub tabs: &'a [(String, TabMark)],
     pub picked: usize,
+    pub extra: &'a [&'a str],
 }
 
 impl TabStrip<'_> {
@@ -98,9 +127,7 @@ impl TabStrip<'_> {
                 }
                 ui.add_space(theme::SMALL_GAP);
             }
-            if widgets::icon_button(ui, Icon::Plus, "New chat", false).clicked() {
-                go = Some(TabGo::Add);
-            }
+            go = AddButton { extra: self.extra }.show(ui).or(go);
         });
         go
     }

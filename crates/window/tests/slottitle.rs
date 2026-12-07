@@ -38,14 +38,14 @@ fn every_tool_panel_has_its_title_once() {
 }
 
 #[test]
-fn an_open_chat_has_its_title_once_and_its_end_button_in_the_same_row() {
+fn an_open_chat_has_its_title_once_and_its_clear_button_in_the_same_row() {
     let mut harness = with_tool(Tool::Chat);
     harness.state_mut().open_chat(ChatUse::ticket("SHOP-4664"));
     harness.run_steps(10);
     let title = ChatUse::ticket("SHOP-4664").title;
     assert_eq!(titles(&harness, &title), 1, "the chat's title once");
     assert_eq!(titles(&harness, Pane::Chat.title()), 0);
-    let end = harness.get_by_label("End chat session").rect().center().y;
+    let clear = harness.get_by_label("Clear").rect().center().y;
     let head = harness
         .query_all_by_label(&title)
         .find(|node| node.accesskit_node().toggled().is_none())
@@ -53,7 +53,7 @@ fn an_open_chat_has_its_title_once_and_its_end_button_in_the_same_row() {
         .rect()
         .center()
         .y;
-    assert!((end - head).abs() < 8.0, "End chat sits in the title row");
+    assert!((clear - head).abs() < 8.0, "Clear sits in the title row");
 }
 
 #[test]

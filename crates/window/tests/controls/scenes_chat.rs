@@ -12,6 +12,10 @@ const SENT_PICTURE: &str = include_str!("../worlds/chat-sent-picture.json");
 const QUIET: &str = include_str!("../worlds/chat-quiet.json");
 
 const OPEN: Target = Target::label("New chat");
+#[cfg(feature = "dev")]
+const TWO_CHATS: &[Target] = &[OPEN, OPEN, Target::last("New chat")];
+#[cfg(not(feature = "dev"))]
+const TWO_CHATS: &[Target] = &[OPEN, OPEN];
 
 pub struct ChatScenes;
 
@@ -23,7 +27,7 @@ impl ChatScenes {
                 .after(&[OPEN])
                 .sends("POST /api/chat/clear"),
             Scene::of("Chat › Hide Chat", Pane::Chat, Worlds::prs)
-                .after(&[OPEN])
+                .after(TWO_CHATS)
                 .hides("Hide Chat"),
             Scene::of("Chat › Picture or file\u{2026}", Pane::Chat, Worlds::prs)
                 .after(&[OPEN, Target::label("Attach")])
@@ -76,9 +80,6 @@ impl ChatScenes {
             })
             .after(&[OPEN])
             .sends("POST /api/chat/stop"),
-            Scene::of("Chat › End chat session", Pane::Chat, Worlds::prs)
-                .after(&[OPEN])
-                .sends("POST /api/chat/close"),
             Scene::of("Chat › the draft", Pane::Chat, Worlds::prs)
                 .pressing(OPEN)
                 .sends("GET /api/newticket/draft?chat=ab12cd34"),

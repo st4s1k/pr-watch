@@ -4,11 +4,9 @@ use crate::chattabview::ChatTabView;
 use crate::draftrow::DraftGo;
 use crate::sessions::Watch;
 use eframe::egui::{Frame, RichText, Ui};
-use prw_ui::icons::Icon;
 use prw_ui::surface::Held;
-use prw_ui::tabs::{TabGo, TabStrip};
+use prw_ui::tabs::{AddButton, TabGo, TabStrip};
 use prw_ui::theme;
-use prw_ui::widgets;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum ChatGo {
@@ -21,7 +19,6 @@ pub enum ChatGo {
     Say(String),
     Again,
     Stop,
-    End,
     Undo(i64),
     Card(i64, String),
     Widget(i64, String),
@@ -33,6 +30,11 @@ pub enum ChatGo {
     #[cfg(feature = "dev")]
     DevChat,
 }
+
+#[cfg(feature = "dev")]
+const KINDS: &[&str] = &["Dev chat"];
+#[cfg(not(feature = "dev"))]
+const KINDS: &[&str] = &[];
 
 pub struct ChatPane<'a> {
     pub tabs: &'a mut ChatTabs,
@@ -51,6 +53,7 @@ impl ChatPane<'_> {
                     TabStrip {
                         tabs: &marks,
                         picked: self.tabs.picked,
+                        extra: KINDS,
                     }
                     .show(ui)
                 })
@@ -60,13 +63,19 @@ impl ChatPane<'_> {
             Some(state) => ChatTabView { state }.ui(ui),
             None => Self::empty(ui),
         };
-        strip
-            .map(|go| match go {
-                TabGo::Pick(at) => ChatGo::Pick(at),
-                TabGo::Hide(at) => ChatGo::Hide(at),
-                TabGo::Add => ChatGo::Add,
-            })
-            .or(shown)
+        strip.map(Self::asked).or(shown)
+    }
+
+    fn asked(go: TabGo) -> ChatGo {
+        match go {
+            TabGo::Pick(at) => ChatGo::Pick(at),
+            TabGo::Hide(at) => ChatGo::Hide(at),
+            TabGo::Add => ChatGo::Add,
+            #[cfg(feature = "dev")]
+            TabGo::Extra(_) => ChatGo::DevChat,
+            #[cfg(not(feature = "dev"))]
+            TabGo::Extra(_) => ChatGo::Add,
+        }
     }
 
     fn empty(ui: &mut Ui) -> Option<ChatGo> {
@@ -94,17 +103,12 @@ impl ChatPane<'_> {
 
     pub fn controls(&mut self, ui: &mut Ui) -> Option<ChatGo> {
         let alone = self.tabs.marks().len() == 1;
-        let title = self.tabs.title();
-        let picked = self.tabs.picked;
         let state = self.tabs.current_mut()?;
-        let shown = ChatTabView { state }.controls(ui);
-        if !alone {
-            return shown;
-        }
-        let hide = widgets::icon_button(ui, Icon::Cross, &format!("Hide {title}"), false).clicked();
-        let add = widgets::icon_button(ui, Icon::Plus, "New chat", false).clicked();
-        hide.then_some(ChatGo::Hide(picked))
-            .or(add.then_some(ChatGo::Add))
-            .or(shown)
+        let add = if alone {
+            AddButton { extra: KINDS }.show(ui).map(Self::asked)
+        } else {
+            None
+        };
+        add.or(ChatTabView { state }.controls(ui))
     }
 }

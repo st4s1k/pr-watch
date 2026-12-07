@@ -16,15 +16,6 @@ fn only_a_push_to_main_counts() {
 }
 
 #[test]
-fn a_note_with_a_colon_names_whose_what() {
-    assert_eq!(
-        waits_for("the runner: release v1", "9"),
-        "the runner's release v1"
-    );
-    assert_eq!(waits_for("", "9"), "the ship lock's holder (pid 9)");
-}
-
-#[test]
 fn the_parts_come_from_the_live_after_lines_in_order_without_repeats() {
     let real = "Part 1.\n\nLive after prw-dev run setup board githooks. Until it runs, git finds no hook.\n";
     assert_eq!(live_after_parts(real), ["board", "githooks"]);

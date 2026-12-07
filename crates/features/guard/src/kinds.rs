@@ -623,6 +623,7 @@ const BUILD: Spec = Spec {
         "run watch",
         "issue view",
         "search code",
+        "search prs",
         "api",
     ],
     builds: true,

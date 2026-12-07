@@ -87,6 +87,7 @@ fn place_of(path: &Path) -> Option<prw_guard::Place> {
         .into_iter()
         .find_map(|(folder, name)| holds(Path::new(&folder)).then_some(prw_guard::Place::Ref(name)))
         .or_else(|| holds(&state_dir.checkouts()).then_some(prw_guard::Place::Checkouts))
+        .or_else(|| holds(&state_dir.tickets()).then_some(prw_guard::Place::TicketNotes))
 }
 
 fn is_tracked(script: &Path) -> bool {

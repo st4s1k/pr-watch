@@ -386,3 +386,19 @@ fn a_read_of_every_ticket_checkout_is_info_and_names_the_own_folder() {
     assert!(ls.err.contains(own.to_str().unwrap()), "{}", ls.err);
     nothing_to_add(&s, "checkouts/tickets");
 }
+
+#[test]
+fn a_search_of_every_ticket_note_is_info_and_names_the_own_ticket_folder() {
+    let (s, folder) = world();
+    let build = limits("build", &folder, &[]);
+
+    let rg = bash_placed(
+        &s,
+        &build,
+        &folder,
+        "rg -n 'API-[0-9]+' -g '*.md' /x/.pr-watch/tickets",
+    );
+    assert!(refused(&rg), "{}", rg.err);
+    assert!(rg.err.contains("your own ticket's folder"), "{}", rg.err);
+    nothing_to_add(&s, "rg -n");
+}

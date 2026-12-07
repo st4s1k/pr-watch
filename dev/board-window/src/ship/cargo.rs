@@ -40,18 +40,7 @@ const BOARD_CRATES: [&str; 13] = [
 const JOBS: &str = "4";
 const FMT: (&str, &[&str]) = ("fmt", &["fmt", "--check"]);
 const CLIPPY: (&str, &[&str]) = (Lints::STEP, &Lints::ARGS);
-const DEV_FREE: (&str, &[&str]) = (
-    "dev clippy",
-    &[
-        "clippy",
-        "-p",
-        "prw-window",
-        "--all-targets",
-        "--features",
-        "dev",
-        "--message-format=json",
-    ],
-);
+const DEV_FREE: (&str, &[&str]) = (Lints::DEV_STEP, &Lints::DEV_ARGS);
 const LOCKED: [(&str, &[&str]); 3] = [
     (
         "test",

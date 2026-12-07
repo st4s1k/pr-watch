@@ -6,13 +6,23 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 pub const ARGS: &str = "<workspace folder>...";
-pub const HELP: &str = "clippy on each folder that holds a Cargo.toml: every warning fails. unwrap and expect under a tests/ folder are not counted. Exit 0 every folder passes, 1 not, 2 a wrong call.";
+pub const HELP: &str = "clippy on each folder that holds a Cargo.toml: every warning fails. The folder . (the repo root) also runs the dev clippy. unwrap and expect under a tests/ folder are not counted. Exit 0 every folder passes, 1 not, 2 a wrong call.";
 
 pub struct Lints;
 
 impl Lints {
     pub const STEP: &'static str = "clippy";
     pub const ARGS: [&'static str; 3] = ["clippy", "--all-targets", "--message-format=json"];
+    pub const DEV_STEP: &'static str = "dev clippy";
+    pub const DEV_ARGS: [&'static str; 7] = [
+        "clippy",
+        "-p",
+        "prw-window",
+        "--all-targets",
+        "--features",
+        "dev",
+        "--message-format=json",
+    ];
 
     pub fn command_line() -> String {
         format!("{{TOOLS}}/{PROGRAM} run lints")
@@ -47,8 +57,20 @@ impl Lints {
     }
 
     fn run(folder: &Path) -> Result<Vec<String>, Error> {
+        let mut bad = Self::clippy(folder, &Self::ARGS)?;
+        if folder.as_os_str() == "." {
+            for line in Self::clippy(folder, &Self::DEV_ARGS)? {
+                if !bad.contains(&line) {
+                    bad.push(line);
+                }
+            }
+        }
+        Ok(bad)
+    }
+
+    fn clippy(folder: &Path, args: &[&str]) -> Result<Vec<String>, Error> {
         let ran = Command::new(Program::cargo_of_env())
-            .args(Self::ARGS)
+            .args(args)
             .current_dir(folder)
             .stdin(Stdio::null())
             .stderr(Stdio::inherit())

@@ -12,7 +12,7 @@ from there. Change only files under it: the rest is pr-watch itself, which the o
 {TOOLS} itself (the live folder: the running runners and the dev board read it), its state/ or sessions/ (but
 the files the RUNNER NOTE names: your item's file to read, and the one file for its new text);
 never start, stop, signal or restart a runner or a tmux session; never run a `prw-dev run` command of the live folder (start, stop,
-ship, push, park, ...); of your own copy only `check` and `sonar-check`; the program's other commands only as this prompt or your item says, and progress only with
+ship, push, park, ...); of your own copy only `check`, `lints` and `sonar-check`; the program's other commands only as this prompt or your item says, and progress only with
 --peek; never push, never add a remote, never merge into main. Never a bare `git stash` or `git stash pop` (the stash
 list is shared by every worktree): set work aside with a WIP commit.
 
@@ -43,6 +43,14 @@ Write ../docs/development/dev-tools.md, specs and follow-up items by the `writin
    plugin check, the Python left and its tests, the strings) in the foreground, and fix what fails,
    until it passes. When board-window/ changed, also `$HOME/.cargo/bin/cargo nextest run --manifest-path board-window/Cargo.toml
    <each test you wrote, by name>` (a doctest: `cargo test --doc <name>`); never the whole window suite (the runner's check runs it under one lock).
+   Before READY, when you changed a Rust or Cargo file, run what the runner's check runs, from the build folder root
+   (`..` from your dev/): `$HOME/.cargo/bin/cargo fmt --check`, the same with `--manifest-path dev/board-window/Cargo.toml`,
+   and `$HOME/.cargo/bin/cargo run -q --release --manifest-path dev/board-window/Cargo.toml --bin prw-dev -- run lints dev/board-window`
+   (add `.` when the root workspace changed). Then the fast guard tests, each alone by its own filter, only when you
+   changed its files: after a change under dev/board-window/src, `$HOME/.cargo/bin/cargo nextest run --manifest-path
+   dev/board-window/Cargo.toml -E '<filter>'` with `test(/^partsheet::/)`, `test(/^string_errors::/)` and
+   `test(/^world_roles::/)`; after a change to a Rust file under crates/ or dev/, `$HOME/.cargo/bin/cargo nextest run
+   -p prw -E '<filter>'` with `test(/^code::code_shape::/)` and `test(/^code::code_comments::/)`.
 4. Review: none here. After you end, the runner reviews an M, L or XL item, and its finds come back to you.
 5. SonarQube check (the maintainer, 2026-10-24: "would be nice to ship releases without sonar issues"), after your
    tests pass: run `$HOME/.cargo/bin/cargo run -q --release --manifest-path board-window/Cargo.toml --bin prw-dev -- run sonar-check ..` (your own copy, from your dev/). Give that Bash call a timeout of 240000 ms (the check may take 3 minutes). It lists each issue your change

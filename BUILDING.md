@@ -67,8 +67,8 @@ and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
 - Run the tests you wrote alone (`cargo nextest run -p <crate> -E 'test(name)'`; `$HOME/.cargo/bin/cargo run -q --release --manifest-path dev/board-window/Cargo.toml --bin prw-dev -- run check` for the dev
   board), never the whole suite: the runner's check runs it. The dev board's tests build into one binary,
   `dev/board-window/tests/all.rs`: a new test file needs its `mod name;` line there (a test fails naming a missing one), and a file's tests run alone by
-  `-E 'test(/^name::/)'`. `crates/window/tests`, `crates/ui/tests`, and `crates/features/writing/tests` each build into
-  one `tests/all.rs` binary too (`crates/prw/tests/testsuite/code.rs`, block `one_program`, names any missing `mod name;`
+  `-E 'test(/^name::/)'`. Every app crate with a `tests/all.rs` (`crates/window`, `crates/ui`, `crates/features/writing`)
+  builds into that one binary too; `crates/prw` and `crates/core` keep their tests in a folder (`crates/prw/tests/testsuite/code.rs`, block `one_program`, names any missing `mod name;`
   line). The app has no Python tests any more
   (`crates/prw/tests/testsuite/code.rs`, block `python_gone`, keeps it so).
 - Rust tests run with `cargo nextest run` and `cargo test --doc` (doctests), for builders, agents and the devboard alike.

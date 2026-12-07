@@ -95,3 +95,39 @@ fn a_told_session_that_says_a_kind_that_is_no_tool_is_refused_with_the_real_rule
 
     assert_eq!(refused.line, RULE);
 }
+
+#[test]
+fn a_say_or_ask_with_a_file_and_no_text_is_refused_and_posts_nothing() {
+    let mut w = told("words-notext", true);
+    let before = w.thread();
+    let id = w.chat.id.clone();
+    let file = concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml");
+
+    for kind in [ChatTool::Ask, ChatTool::Say] {
+        for text in [None, Some("  "), Some("\\n")] {
+            let said = Ok(ChatPost {
+                chat: &id,
+                kind: Ok(kind),
+                text,
+            });
+            let flags = Flags {
+                file: Some(file),
+                ..flags()
+            };
+            let refused = ChatWord::new(flags, STORY, NOW)
+                .run(&mut w.conn, said)
+                .unwrap_err();
+            assert_eq!(
+                refused.line,
+                format!(
+                    "{} needs its words in the quoted text; --file only attaches a file",
+                    kind.as_str()
+                ),
+                "{kind:?} {text:?}"
+            );
+        }
+    }
+
+    assert_eq!(w.thread(), before);
+    assert!(Ask::open(&w.conn, &id, STORY).is_some());
+}

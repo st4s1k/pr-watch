@@ -67,6 +67,7 @@ pub struct WeekPlot {
 pub struct WeekPlotOutcome {
     pub response: Response,
     pub hover: Option<PlotPoint>,
+    pub tag_rects: Vec<Rect>,
 }
 
 pub struct WeekChart;
@@ -116,7 +117,19 @@ impl WeekChart {
 
         let prev_text = ui.visuals().override_text_color;
         ui.visuals_mut().override_text_color = Some(t.faint);
-        let shown = Self::frame(plot, t, &held, tag_at).show(ui, |p| {
+        let tag_width = plot
+            .tags
+            .iter()
+            .map(|tag| {
+                ui.painter()
+                    .layout_no_wrap(tag.words.clone(), semibold(SMALL), tag.colour)
+                    .size()
+                    .x
+                    + 6.0
+            })
+            .fold(AXIS, f32::max);
+        let axis_width = tag_width.min((ui.available_width() * 0.4).max(AXIS));
+        let shown = Self::frame(plot, t, &held, tag_at, axis_width).show(ui, |p| {
             Self::guides(p, plot, t);
             Self::limits(p, plot, t);
             Self::usage(p, plot, t);
@@ -133,11 +146,17 @@ impl WeekChart {
                 plot.week_colour,
             );
         }
-        Self::axis_tags(ui, &shown.transform, plot.tags.clone());
+        let tag_rects = Self::axis_tags(
+            ui,
+            &shown.transform,
+            shown.response.rect.left(),
+            plot.tags.clone(),
+        );
         let hover = shown.inner.filter(|at| (0.0..=100.0).contains(&at.x));
         WeekPlotOutcome {
             response: shown.response,
             hover,
+            tag_rects,
         }
     }
 
@@ -146,6 +165,7 @@ impl WeekChart {
         t: &theme::Palette,
         held: &'a Cell<Option<f64>>,
         tag_at: Vec<f64>,
+        axis_width: f32,
     ) -> Plot<'a> {
         let marks = plot.day_marks.clone();
         let x_marks = plot.day_marks.clone();
@@ -159,7 +179,7 @@ impl WeekChart {
             .allow_double_click_reset(false)
             .show_crosshair(false)
             .grid_color(t.hair)
-            .y_axis_min_width(AXIS)
+            .y_axis_min_width(axis_width)
             .default_x_bounds(0.0, 100.0)
             .default_y_bounds(0.0, plot.top)
             .reset()
@@ -440,10 +460,16 @@ impl WeekChart {
         paint.galley(tag.min + vec2(4.0, 1.0), galley, colour);
     }
 
-    pub fn axis_tags(ui: &Ui, shown: &PlotTransform, mut all: Vec<AxisTag>) {
+    pub fn axis_tags(
+        ui: &Ui,
+        shown: &PlotTransform,
+        min_left: f32,
+        mut all: Vec<AxisTag>,
+    ) -> Vec<Rect> {
         all.sort_by(|a, b| b.y.total_cmp(&a.y));
         let frame = *shown.frame();
         let mut floor = f32::NEG_INFINITY;
+        let mut rects = Vec::new();
         for t in &all {
             let y = shown.position_from_point_y(t.y).max(floor);
             floor = y + TAG_HIGH;
@@ -451,12 +477,15 @@ impl WeekChart {
                 let galley =
                     ui.painter()
                         .layout_no_wrap(t.words.clone(), semibold(SMALL), t.colour);
+                let size = galley.size();
                 let at = pos2(
-                    frame.left() - galley.size().x - 4.0,
-                    y - galley.size().y / 2.0,
+                    (frame.left() - size.x - 4.0).max(min_left),
+                    y - size.y / 2.0,
                 );
+                rects.push(Rect::from_min_size(at, size));
                 ui.painter().galley(at, galley, t.colour);
             }
         }
+        rects
     }
 }

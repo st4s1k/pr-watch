@@ -447,6 +447,10 @@ impl Moment {
         read.insert("systems".into(), json!(red));
         read.insert("usage".into(), json!(used));
         read.insert("quota".into(), json!(quota::read(kept, &state)));
+        read.insert(
+            "quota_history".into(),
+            json!(quota::read_history_kept(kept, &state)),
+        );
         read.insert("shares".into(), json!(shares));
         read.remove("web");
         read.insert("queues".into(), Self::by_key(&queues));

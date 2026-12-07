@@ -144,6 +144,10 @@ pub fn quota(r: &Value) -> Option<crate::reader::quota::Quota> {
     }
 }
 
+pub fn quota_history(r: &Value) -> Vec<crate::reader::quota::QuotaReading> {
+    Vec::deserialize(&r["quota_history"]).unwrap_or_default()
+}
+
 pub fn shares(r: &Value) -> Shares {
     match &r["shares"] {
         Value::Null => Err("not read".into()),

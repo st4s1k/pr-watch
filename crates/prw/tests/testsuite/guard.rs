@@ -1653,6 +1653,20 @@ mod agy {
     }
 
     #[test]
+    fn on_agy_a_refused_schedule_call_logs_as_info() {
+        let (s, folder) = world();
+        let review = limits("review", &folder, &[]);
+        let run = agy_hook(
+            &s,
+            &review,
+            &json!({"cwd": folder, "conversationId": "conv-1", "toolCall": {"name": "schedule", "args": {}}}),
+        );
+        assert!(denied(&run).is_some());
+        let hint = super::nothing_to_add(&s, "schedule");
+        assert!(hint.contains("kept off on purpose"), "{hint}");
+    }
+
+    #[test]
     fn on_agy_a_helper_tool_passes_only_for_an_orchestrator_row() {
         let (s, folder) = world();
         let plain = limits("fix", &folder, &[]);

@@ -285,6 +285,28 @@ mod guard_plain_reads {
     }
 
     #[test]
+    fn a_build_session_may_search_prs_and_not_open_their_page() {
+        let (s, folder) = world();
+        let build = limits("build", &folder, &[]);
+
+        for command in [
+            "gh search prs API-1 --owner o --json number,repository",
+            "gh search prs --repo o/r x",
+        ] {
+            let found = bash(&s, &build, &folder, command);
+            assert_eq!(found.code, 0, "{command}: {}", found.err);
+        }
+        for command in [
+            "gh search prs x --web",
+            "gh search prs x -w",
+            "gh search repos x",
+        ] {
+            let run = bash(&s, &build, &folder, command);
+            assert!(refused(&run), "{command}: {} {}", run.code, run.err);
+        }
+    }
+
+    #[test]
     fn a_build_session_may_run_gh_search_code() {
         let (s, folder) = world();
         let build = limits("build", &folder, &[]);

@@ -32,6 +32,13 @@ pub struct EndedFix {
     pub ended_at: i64,
 }
 
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub enum RepoSwitch {
+    #[default]
+    NoSay,
+    Off,
+}
+
 pub struct Card {
     pub key: String,
     pub repo: String,
@@ -55,6 +62,7 @@ pub struct Card {
     pub author_name: String,
     pub level: &'static str,
     pub level_why: String,
+    pub repo_switch: RepoSwitch,
     pub fix_starts: Option<u32>,
     pub ended_fixes: Vec<EndedFix>,
     pub stopped_left: Option<Pr>,
@@ -210,6 +218,7 @@ impl Card {
                 author_name,
                 level: "",
                 level_why: String::new(),
+                repo_switch: RepoSwitch::default(),
                 fix_starts,
                 ended_fixes,
                 repo,
@@ -245,9 +254,7 @@ impl Card {
         let auto_fix = settings.auto_fix();
         for card in &mut cards {
             card.pic.staged.hold_push = !(settings.auto_push() && card.push.auto);
-            let level = prw_settings::level::Level::of(state_dir, &card.repo, &card.pic.author);
-            card.level = level.pass();
-            card.level_why = level.why;
+            card.take_level(state_dir);
             if let Some(who) =
                 FixOwner::of(conn, auto_fix).waits_on(&card.key, card.state.id(), card.since)
             {
@@ -255,6 +262,17 @@ impl Card {
             }
         }
         Ok(cards)
+    }
+
+    fn take_level(&mut self, state_dir: &StateDir) {
+        let level = prw_settings::level::Level::of(state_dir, &self.repo, &self.pic.author);
+        self.level = level.pass();
+        self.level_why = level.why;
+        self.repo_switch = if level.switched_off {
+            RepoSwitch::Off
+        } else {
+            RepoSwitch::NoSay
+        };
     }
 
     fn ended_fixes(conn: &Connection, key: &str) -> Result<Vec<EndedFix>, Failure> {
@@ -347,3 +365,7 @@ impl Card {
 #[cfg(test)]
 #[path = "tests/card.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/turn.rs"]
+mod turn_tests;

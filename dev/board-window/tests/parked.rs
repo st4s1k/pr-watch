@@ -1,6 +1,7 @@
 use crate::common;
 use common::saved;
 use common::{click, click_in, drawn_from, fold, hover, running, tall, Tools, WIDE};
+use eframe::egui::accesskit::Role;
 use egui_kittest::kittest::Queryable;
 use prw_dev::reader::items::Listed;
 use prw_dev::reader::later::{self, LaterRow};
@@ -231,4 +232,133 @@ fn files_item_ts_refuses_are_red_too() {
     let l = parked_in(&t, "tools");
     assert!(l.rows.is_empty(), "{:?}", l.rows);
     assert_eq!(l.bad.len(), 3, "{:?}", l.bad);
+}
+
+struct FakeSettler {
+    calls: std::sync::Arc<std::sync::Mutex<Vec<(String, String, String)>>>,
+}
+
+impl FakeSettler {
+    fn new() -> Self {
+        Self {
+            calls: std::sync::Arc::default(),
+        }
+    }
+
+    fn take(&self) -> Vec<(String, String, String)> {
+        self.calls.lock().unwrap().clone()
+    }
+}
+
+impl prw_dev::cmds::groomcut::CutSettler for FakeSettler {
+    fn settle(&self, id: &str, pick: &str, why: &str) -> Result<(), prw_dev::Error> {
+        self.calls
+            .lock()
+            .unwrap()
+            .push((id.to_string(), pick.to_string(), why.to_string()));
+        Ok(())
+    }
+}
+
+fn cut_board(
+    name: &str,
+    settler: std::sync::Arc<FakeSettler>,
+) -> egui_kittest::Harness<'static, Board> {
+    let t = Tools::new(name);
+    t.item(
+        "parked/tools",
+        "cut-one",
+        parked_at(
+            "2026-10-27 12:01",
+            "waits for the maintainer, delete or keep? Topic delete-cut-one",
+        ),
+    );
+    t.file(
+        "topics/delete-cut-one.md",
+        "**Delete tools \"Title of cut-one\"?**\n\
+         State: waiting (the groom would delete it). Opened: 2026-10-27 12:01.\n\
+         Lost if deleted: keeps the fallback\n",
+    );
+    t.item(
+        "parked/tools",
+        "normal-one",
+        parked_at("2026-10-27 12:00", "someday"),
+    );
+    let mut made = json!({});
+    Moment::now(t.path()).overlay(&mut Kept::default(), &mut made);
+    let mut r = saved();
+    r["parked"] = made["parked"].clone();
+    let mut h = drawn_from(Board::new(r).with_cut_settler(settler), WIDE);
+    fold(&mut h, "Tools");
+    tall(&mut h);
+    h
+}
+
+fn wait_calls(settler: &FakeSettler, want: usize) -> Vec<(String, String, String)> {
+    for _ in 0..50 {
+        let got = settler.take();
+        if got.len() >= want {
+            return got;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    settler.take()
+}
+
+#[test]
+fn a_groom_cut_row_shows_delete_keep_and_later_and_no_unpark() {
+    let settler = std::sync::Arc::new(FakeSettler::new());
+    let mut h = cut_board("cut-buttons", settler);
+    h.get_by_role_and_label(Role::Button, "Delete");
+    h.get_by_role_and_label(Role::Button, "Keep");
+    h.get_by_role_and_label(Role::Button, "Later");
+    hover(&mut h, "Title of cut-one");
+    assert!(h.query_by_role_and_label(Role::Button, "Unpark").is_none());
+    hover(&mut h, "Title of normal-one");
+    h.get_by_role_and_label(Role::Button, "Unpark");
+}
+
+#[test]
+fn delete_asks_first_cancel_puts_buttons_back_and_delete_for_good_settles() {
+    let settler = std::sync::Arc::new(FakeSettler::new());
+    let mut h = cut_board("cut-delete", std::sync::Arc::clone(&settler));
+    click(&mut h, "Delete", 0);
+    assert_eq!(settler.take(), Vec::new());
+    h.get_by_label("Delete this cut?");
+    h.get_by_role_and_label(Role::Button, "Delete for good");
+    h.get_by_role_and_label(Role::Button, "Cancel");
+    click(&mut h, "Cancel", 0);
+    assert_eq!(settler.take(), Vec::new());
+    h.get_by_role_and_label(Role::Button, "Delete");
+    h.get_by_role_and_label(Role::Button, "Keep");
+    h.get_by_role_and_label(Role::Button, "Later");
+    click(&mut h, "Delete", 0);
+    click(&mut h, "Delete for good", 0);
+    assert_eq!(
+        wait_calls(&settler, 1),
+        vec![("cut-one".into(), "delete".into(), String::new())]
+    );
+}
+
+#[test]
+fn keep_and_later_call_settle_with_pick_and_lost_line() {
+    let settler = std::sync::Arc::new(FakeSettler::new());
+    let mut h = cut_board("cut-keep", std::sync::Arc::clone(&settler));
+    click(&mut h, "Keep", 0);
+    assert_eq!(
+        wait_calls(&settler, 1),
+        vec![("cut-one".into(), "keep".into(), String::new())]
+    );
+
+    let settler = std::sync::Arc::new(FakeSettler::new());
+    let mut h = cut_board("cut-later", std::sync::Arc::clone(&settler));
+    click(&mut h, "Later", 0);
+    assert_eq!(
+        wait_calls(&settler, 1),
+        vec![(
+            "cut-one".into(),
+            "later".into(),
+            "keeps the fallback".into()
+        )]
+    );
 }

@@ -7,6 +7,32 @@ use crate::queue::pairs::Pairs;
 use crate::queue::Queue;
 use crate::reader::items::lanes;
 use std::fs;
+use std::path::PathBuf;
+
+pub trait CutSettler: Send + Sync {
+    fn settle(&self, id: &str, pick: &str, why: &str) -> Result<(), Error>;
+}
+
+pub struct RealCutSettler {
+    pub tools: PathBuf,
+}
+
+impl CutSettler for RealCutSettler {
+    fn settle(&self, id: &str, pick: &str, why: &str) -> Result<(), Error> {
+        let q = Queue::at(&self.tools);
+        let told = settle(&q, id, pick, why);
+        if told.code == 0 {
+            Ok(())
+        } else {
+            let msg = if told.err.trim().is_empty() {
+                told.out.trim().to_string()
+            } else {
+                told.err.trim().to_string()
+            };
+            Err(Error::Failed(msg))
+        }
+    }
+}
 
 const KEYS: [&str; 4] = ["Why:", "Replaced by:", "Proof:", "Lost if deleted:"];
 
@@ -78,7 +104,7 @@ impl Cut {
              Proof: {proof}\n\
              Lost if deleted: {lost}\n\
              Restore after a delete: {restore}.\n\n\
-             Your pick. The dev chat asks it as a quiz, then runs the line.\n\
+             Your pick: use Delete, Keep or Later on this row in the lane's Parked fold, or run the line.\n\
              1. Delete it (Recommended): prw-dev run groom settle {id} delete\n\
              2. Keep it, as it was, never cut again for this why: prw-dev run groom settle {id} keep\n\
              3. Later, with your words as its Valuable line: prw-dev run groom settle {id} later \"<why>\"\n"

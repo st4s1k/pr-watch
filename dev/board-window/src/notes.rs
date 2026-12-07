@@ -161,6 +161,10 @@ fn notes(b: &Board) -> Vec<Note> {
     all
 }
 
+pub fn unread_count(b: &Board) -> usize {
+    notes(b).len()
+}
+
 fn release_notes(rows: &[Release], now: i64) -> Vec<Note> {
     rows.iter()
         .filter(|x| matches!(x.made, Made::PrWatch | Made::Ticketboard) && now - x.at < 15 * 60)

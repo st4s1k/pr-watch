@@ -23,7 +23,7 @@ impl RamPeak {
         let (stop, seen) = (Arc::clone(&over), Arc::clone(&peak));
         let sampler = std::thread::spawn(move || {
             while !stop.load(Ordering::Relaxed) {
-                if let Some(now) = Memory::now() {
+                if let Some(now) = Memory::read_with(prw_core::computer::Computer::command_output) {
                     seen.fetch_max(now.used, Ordering::Relaxed);
                 }
                 let mut waited = Duration::ZERO;
@@ -43,7 +43,7 @@ impl RamPeak {
     pub fn finish(self) -> u64 {
         self.over.store(true, Ordering::Relaxed);
         let _ = self.sampler.join();
-        if let Some(now) = Memory::now() {
+        if let Some(now) = Memory::read_with(prw_core::computer::Computer::command_output) {
             self.peak.fetch_max(now.used, Ordering::Relaxed);
         }
         self.peak.load(Ordering::Relaxed)

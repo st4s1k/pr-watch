@@ -1,8 +1,8 @@
-use prw_dev::loadreading::{Reading, Texts, GB};
-use prw_dev::memory::{Memory, Pressure};
-use prw_dev::space::Space;
-use prw_dev::whole::Whole;
+use prw_ui::loadreading::{Reading, Texts, GB};
+use prw_ui::memory::{Memory, Pressure};
+use prw_ui::space::Space;
 use prw_ui::theme::SPRING_NIGHT;
+use prw_ui::whole::Whole;
 
 const VM_STAT: &str = "\
 Mach Virtual Memory Statistics: (page size of 16384 bytes)
@@ -85,7 +85,7 @@ fn a_disk_has_total_free_and_used_from_df() {
 
 #[test]
 fn the_reading_is_one_pass_over_the_texts() {
-    let r = Reading::parse([12.0, 9.0, 7.0], 10, 20.0, &texts(100));
+    let r = Reading::parse([12.0, 9.0, 7.0], 10, 20.0, &texts(100), |_| false);
     assert_eq!((r.load, r.cores, r.limit), ([12.0, 9.0, 7.0], 10, 20.0));
     assert!((r.cpu_of_all() - 15.0).abs() < 0.01);
     assert_eq!(r.main.unwrap().free, 86815616 * 1024);
@@ -95,11 +95,11 @@ fn the_reading_is_one_pass_over_the_texts() {
 
 #[test]
 fn fseventsd_is_amber_over_two_gb_and_plain_below() {
-    let big = Reading::parse([1.0; 3], 10, 20.0, &texts(3 * 1024 * 1024));
+    let big = Reading::parse([1.0; 3], 10, 20.0, &texts(3 * 1024 * 1024), |_| false);
     assert_eq!(big.fseventsd(), 3 * GB);
     assert_eq!(big.fseventsd_colour(&SPRING_NIGHT), SPRING_NIGHT.amber);
-    let calm = Reading::parse([1.0; 3], 10, 20.0, &texts(500 * 1024));
+    let calm = Reading::parse([1.0; 3], 10, 20.0, &texts(500 * 1024), |_| false);
     assert_eq!(calm.fseventsd_colour(&SPRING_NIGHT), SPRING_NIGHT.muted);
-    let edge = Reading::parse([1.0; 3], 10, 20.0, &texts(2 * 1024 * 1024));
+    let edge = Reading::parse([1.0; 3], 10, 20.0, &texts(2 * 1024 * 1024), |_| false);
     assert_eq!(edge.fseventsd_colour(&SPRING_NIGHT), SPRING_NIGHT.muted);
 }

@@ -1,12 +1,10 @@
-use crate::buildsdisk::BuildsDisk;
 use crate::loadmeter;
 use crate::memory::Memory;
 use crate::procs::Procs;
 use crate::space::Space;
-use eframe::egui::Color32;
+use crate::theme::Palette;
+use egui::Color32;
 use num_traits::ToPrimitive;
-use prw_ui::theme::Palette;
-use std::process::Command;
 
 pub const GB: u64 = 1024 * 1024 * 1024;
 const FSEVENTSD: &str = "fseventsd";
@@ -21,23 +19,14 @@ pub struct Texts {
 }
 
 impl Texts {
-    pub fn now() -> Texts {
-        let builds = BuildsDisk::here();
+    pub fn read_with(run: impl Fn(&str, &[&str]) -> String, df_builds: Option<String>) -> Texts {
         Texts {
-            ps: Self::run("ps", &["-Ao", "pid,pcpu,rss,ucomm,args"]),
-            vm_stat: Self::run("vm_stat", &[]),
-            sysctl: Self::run("sysctl", &Memory::SYSCTL),
-            df_main: Self::run("df", &["-k", "/"]),
-            df_builds: builds
-                .mounted()
-                .then(|| Self::run("df", &["-k", &builds.mount().to_string_lossy()])),
+            ps: run("ps", &["-Ao", "pid,pcpu,rss,ucomm,args"]),
+            vm_stat: run("vm_stat", &[]),
+            sysctl: run("sysctl", &Memory::SYSCTL),
+            df_main: run("df", &["-k", "/"]),
+            df_builds,
         }
-    }
-
-    pub(crate) fn run(program: &str, args: &[&str]) -> String {
-        let out = Command::new(program).args(args).env("LC_ALL", "C").output();
-        out.map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
-            .unwrap_or_default()
     }
 }
 
@@ -51,26 +40,51 @@ pub struct Reading {
     pub builds: Option<Space>,
 }
 
+#[cfg(unix)]
+fn load_avg() -> [f32; 3] {
+    let mut avg = [0f64; 3];
+    unsafe { libc::getloadavg(avg.as_mut_ptr(), 3) };
+    avg.map(|n| n.to_f32().unwrap_or_default())
+}
+
+#[cfg(not(unix))]
+fn load_avg() -> [f32; 3] {
+    [0.0; 3]
+}
+
 impl Reading {
-    pub fn parse(load: [f32; 3], cores: usize, limit: f32, texts: &Texts) -> Reading {
+    pub fn parse(
+        load: [f32; 3],
+        cores: usize,
+        limit: f32,
+        texts: &Texts,
+        is_provider: fn(&str) -> bool,
+    ) -> Reading {
         Reading {
             load,
             cores,
             limit,
-            procs: Procs::parse(&texts.ps),
+            procs: Procs::parse(&texts.ps, is_provider),
             memory: Memory::parse(&texts.vm_stat, &texts.sysctl),
             main: Space::parse(&texts.df_main),
             builds: texts.df_builds.as_deref().and_then(Space::parse),
         }
     }
 
-    pub fn now() -> Reading {
-        let mut avg = [0f64; 3];
-        unsafe { libc::getloadavg(avg.as_mut_ptr(), 3) };
+    pub fn read_with(
+        run: impl Fn(&str, &[&str]) -> String,
+        df_builds: Option<String>,
+        is_provider: fn(&str) -> bool,
+    ) -> Reading {
         let cores = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
         let limit = loadmeter::limit_from(&loadmeter::config(), cores);
-        let avg = avg.map(|n| n.to_f32().unwrap_or_default());
-        Self::parse(avg, cores, limit, &Texts::now())
+        Self::parse(
+            load_avg(),
+            cores,
+            limit,
+            &Texts::read_with(run, df_builds),
+            is_provider,
+        )
     }
 
     pub fn cpu_of_all(&self) -> f32 {

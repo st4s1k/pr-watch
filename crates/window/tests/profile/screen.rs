@@ -185,7 +185,7 @@ impl Screen {
             "Activity" => 2700,
             "Settings" => 19100,
             "Welcome" => 2100,
-            "Search popup" => 4048,
+            "Search popup" => 4100,
             "Chat" => 5400,
             "Menu-bar panel" => 1400,
             _ => 0,

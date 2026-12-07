@@ -46,6 +46,15 @@ impl Computer {
         std::thread::available_parallelism().map_or(1, usize::from)
     }
 
+    pub fn command_output(program: &str, args: &[&str]) -> String {
+        std::process::Command::new(program)
+            .args(args)
+            .env("LC_ALL", "C")
+            .output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+            .unwrap_or_default()
+    }
+
     pub fn loaded() -> bool {
         Self::load() > 2.0 * Self::cores().to_f64().unwrap_or_default()
     }

@@ -150,6 +150,7 @@ State
 - `working-step`: a step whose session works.
 - `step-bar`: a run's steps.
 - `callout`: a note with an icon.
+- `load-meter`: top-bar Mac load average, core count and 10-cell meter.
 
 Text
 
@@ -189,6 +190,7 @@ Surfaces and panels
 - `sessions-row`: a Sessions row with its presses, and an ended one.
 - `card-bar`: an open PR card's bar of controls.
 - `detail-panel`: the Detail pane of a picked ticket.
+- `load-panel`: popup breakdown of Mac load, running processes, memory pressure and free disk space.
 - `tooltip-over-detail`: a top bar icon's tooltip beside the Detail pane.
 
 ## The devboard

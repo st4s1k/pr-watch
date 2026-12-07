@@ -258,6 +258,21 @@ pub fn room_again(said: &str) -> bool {
     said.contains(crate::session::ROOM_AGAIN)
 }
 
+fn session_notice(rest: &str) -> bool {
+    rest.ends_with("so it is skipped")
+        || rest.contains("is not in agy's model list")
+        || rest.contains("it goes on at once")
+        || rest.starts_with("cloud ")
+        || rest.ends_with("it builds on this machine")
+        || rest.ends_with("starts the same: used")
+}
+
+pub fn session_end(line: &str, label: &str) -> bool {
+    let prefix = format!("  {label} session: ");
+    line.split_once(&prefix)
+        .is_some_and(|(_, rest)| !session_notice(rest))
+}
+
 pub fn turn(l: &str) -> bool {
     l.contains(crate::ship::hold::TURN)
 }
@@ -363,7 +378,7 @@ pub fn ship_stage(lines: &[String], start: Timestamp, u: &Usual) -> Option<Runni
             r = r.map(|x| x.marked(|w| w.room = true));
         } else if room_again(l) {
             r = r.map(|x| x.resumed(at, |w| w.room = false));
-        } else if l.contains("  fix session: ") {
+        } else if session_end(l, "fix") {
             r = now(Step::Check, u.check, None);
         } else if CLASHES.is_match(l) {
             r = now(Step::Push, u.fix, Some("rebase"));

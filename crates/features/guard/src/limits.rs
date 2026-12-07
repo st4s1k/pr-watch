@@ -180,6 +180,9 @@ impl Limits {
                 "{path} is outside your folders; it holds every session's checkout: work in your own folder, {}",
                 self.folders[0].display()
             )),
+            Some(Place::TicketNotes) => Error::KeptOff(format!(
+                "{path} is outside your folders; it holds every ticket's notes: read only your own ticket's folder"
+            )),
             _ => Error::Refused(line),
         }
     }

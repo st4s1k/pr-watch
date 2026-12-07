@@ -56,3 +56,42 @@ fn heading_does_not_count_a_closed_high_topic() {
     let got = TopicsCard::heading_facts(&all);
     assert!(got.iter().all(|f| f.what != "high"));
 }
+
+#[test]
+fn heading_names_the_group_with_no_state_and_puts_it_last() {
+    let all = vec![topic(""), topic("waiting"), topic("open")];
+    let got: Vec<(String, String)> = TopicsCard::heading_facts(&all)
+        .into_iter()
+        .map(|f| (f.value, f.what))
+        .collect();
+    assert_eq!(
+        got,
+        vec![
+            ("1".to_string(), "open".to_string()),
+            ("1".to_string(), "waiting".to_string()),
+            ("1".to_string(), "no state".to_string()),
+        ]
+    );
+    assert!(got.iter().all(|(_, what)| !what.is_empty()));
+}
+
+#[test]
+fn group_head_of_a_topic_without_a_state_is_not_empty() {
+    let all = vec![
+        topic(""),
+        topic("closed. Opened: 2026-11-01"),
+        topic("open"),
+    ];
+    let groups = TopicsCard::groups(all);
+    let titles: Vec<String> = groups
+        .iter()
+        .map(|g| {
+            let key = g.key();
+            g.head(&key).title.to_string()
+        })
+        .collect();
+    assert_eq!(titles, vec!["open", "closed", "no state"]);
+    let last = groups.last().unwrap();
+    let key = last.key();
+    assert_eq!(last.head(&key).key, "TOPICS ");
+}

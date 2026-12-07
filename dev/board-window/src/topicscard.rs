@@ -5,7 +5,7 @@ use crate::reader::items::Priority;
 use crate::theme::{
     regular, semibold, Tone, BODY, CONTROL_CORNER, CONTROL_HIGH, STRIPE, TEXT, TEXT2, TEXT3,
 };
-use crate::topics::{grouped, open, state_order, state_word, Topic};
+use crate::topics::{grouped, open, state_label, state_order, state_word, Topic};
 use crate::Board;
 use eframe::egui::{
     self, vec2, Align, Color32, Frame, Label, Layout, Margin, RichText, Sense, TextWrapMode, Ui,
@@ -37,6 +37,22 @@ fn state_style(word: &str) -> StateStyle {
 struct StateGroup {
     word: String,
     topics: Vec<Topic>,
+}
+
+impl StateGroup {
+    fn key(&self) -> String {
+        format!("{} {}", TopicsCard::KEY, self.word)
+    }
+
+    fn head<'a>(&'a self, key: &'a str) -> Head<'a> {
+        let mut head = Head::new(key, state_label(&self.word))
+            .column(Column::Full)
+            .facts(vec![fact(self.topics.len(), "", Tone::Plain)]);
+        if let Some(colour) = state_style(&self.word).title {
+            head = head.title_colour(colour);
+        }
+        head
+    }
 }
 
 pub struct TopicsCard;
@@ -76,32 +92,14 @@ impl TopicsCard {
                 let style = state_style(w);
                 Fact {
                     lit: style.tone == Tone::Warn,
-                    ..fact(n, w, style.tone)
+                    ..fact(n, state_label(w), style.tone)
                 }
             }))
             .collect()
     }
 
-    pub fn body(ui: &mut Ui, b: &mut Board) {
-        let Some(tools) = b.tools.clone() else {
-            ui.add(Label::new(
-                RichText::new("No open topics.")
-                    .font(regular(BODY))
-                    .color(TEXT3),
-            ));
-            return;
-        };
-        let all = b.topics.get_or_insert_with(|| open(&tools)).clone();
+    fn groups(all: Vec<Topic>) -> Vec<StateGroup> {
         let (live, closed) = grouped(all);
-        ui.add_space(6.0);
-        if live.is_empty() && closed.is_empty() {
-            ui.add(Label::new(
-                RichText::new("No open topics.")
-                    .font(regular(BODY))
-                    .color(TEXT3),
-            ));
-            return;
-        }
         let mut groups: Vec<StateGroup> = Vec::new();
         for t in live.into_iter().chain(closed) {
             let word = state_word(&t.state);
@@ -114,17 +112,35 @@ impl TopicsCard {
             }
         }
         groups.sort_by(|a, b| state_order(&a.word).cmp(&state_order(&b.word)));
+        groups
+    }
+
+    pub fn body(ui: &mut Ui, b: &mut Board) {
+        let Some(tools) = b.tools.clone() else {
+            ui.add(Label::new(
+                RichText::new("No open topics.")
+                    .font(regular(BODY))
+                    .color(TEXT3),
+            ));
+            return;
+        };
+        let all = b.topics.get_or_insert_with(|| open(&tools)).clone();
+        let groups = Self::groups(all);
+        ui.add_space(6.0);
+        if groups.is_empty() {
+            ui.add(Label::new(
+                RichText::new("No open topics.")
+                    .font(regular(BODY))
+                    .color(TEXT3),
+            ));
+            return;
+        }
         for group in &groups {
-            let key = format!("{} {}", Self::KEY, group.word);
+            let key = group.key();
             if group.word != "asking" {
                 Self::fold_first(b, &key);
             }
-            let mut head = Head::new(&key, &group.word)
-                .column(Column::Full)
-                .facts(vec![fact(group.topics.len(), "", Tone::Plain)]);
-            if let Some(colour) = state_style(&group.word).title {
-                head = head.title_colour(colour);
-            }
+            let head = group.head(&key);
             part(
                 ui,
                 b,

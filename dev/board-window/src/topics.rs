@@ -86,7 +86,7 @@ pub fn list(topics: &[Topic]) -> String {
     }
     let lines: Vec<String> = topics
         .iter()
-        .map(|t| format!("- {}: {} ({})", t.name, t.line, t.state))
+        .map(|t| format!("- {}: {} ({})", t.name, t.line, state_label(&t.state)))
         .collect();
     lines.join("\n")
 }
@@ -110,6 +110,14 @@ impl Topic {
     }
 }
 
+pub fn state_label(word: &str) -> &str {
+    if word.is_empty() {
+        "no state"
+    } else {
+        word
+    }
+}
+
 pub fn state_order(word: &str) -> (u8, &str) {
     let rank = match word {
         "asking" => 0,
@@ -118,6 +126,7 @@ pub fn state_order(word: &str) -> (u8, &str) {
         "digging" => 3,
         "settled" => 5,
         "closed" => 6,
+        "" => 7,
         _ => 4,
     };
     (rank, word)
@@ -165,7 +174,7 @@ pub fn overview(topics: Vec<Topic>, only_open: bool) -> String {
             format!(
                 "{} \u{b7} {}\n{}",
                 t.name,
-                state_word(&t.state),
+                state_label(state_word(&t.state)),
                 cut(&t.line)
             )
         }));

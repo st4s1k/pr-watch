@@ -503,3 +503,17 @@ fn agy_session_start_emits_inject_steps_objects() {
     assert!(msg.contains("# Closed: x"), "{msg}");
     assert!(msg.contains("Open topics:"), "{msg}");
 }
+
+#[test]
+fn overview_and_list_name_a_topic_without_a_state_as_no_state() {
+    let w = World::new("no-state");
+    fs::write(w.tools().join("topics/bare.md"), "# bare\n\nJust a note.\n").unwrap();
+    let topics = open(&w.tools());
+    let listed = list(&topics);
+    assert!(
+        listed.contains("- bare: Just a note. (no state)"),
+        "{listed}"
+    );
+    let shown = prw_dev::topics::overview(topics, false);
+    assert!(shown.contains("bare \u{b7} no state"), "{shown}");
+}

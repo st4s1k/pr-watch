@@ -30,13 +30,14 @@ pub const MARKS: [&str; 15] = [
     "TMUX_PANE",
 ];
 
-pub const QUIET: [(&str, &str); 6] = [
+pub const QUIET: [(&str, &str); 7] = [
     ("DISABLE_TELEMETRY", "1"),
     ("DISABLE_ERROR_REPORTING", "1"),
     ("DISABLE_FEEDBACK_COMMAND", "1"),
     ("DISABLE_BUG_COMMAND", "1"),
     ("CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY", "1"),
     ("DO_NOT_TRACK", "1"),
+    ("CLAUDE_CODE_ENABLE_CFC", "0"),
 ];
 
 pub fn quiet(command: &mut Command) -> &mut Command {

@@ -11,14 +11,25 @@ use serde_json::Value;
 static COUNT: AtomicUsize = AtomicUsize::new(0);
 static BUILT: Once = Once::new();
 
-pub const QUIET_NAMES: [&str; 6] = [
-    "DISABLE_TELEMETRY",
-    "DISABLE_ERROR_REPORTING",
-    "DISABLE_FEEDBACK_COMMAND",
-    "DISABLE_BUG_COMMAND",
-    "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY",
-    "DO_NOT_TRACK",
+pub const QUIET_START: [(&str, &str); 7] = [
+    ("DISABLE_TELEMETRY", "1"),
+    ("DISABLE_ERROR_REPORTING", "1"),
+    ("DISABLE_FEEDBACK_COMMAND", "1"),
+    ("DISABLE_BUG_COMMAND", "1"),
+    ("CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY", "1"),
+    ("DO_NOT_TRACK", "1"),
+    ("CLAUDE_CODE_ENABLE_CFC", "0"),
 ];
+
+pub fn assert_quiet_start(start: &Value) {
+    let Some(env) = start["env"].as_object() else {
+        panic!("an env: {start}");
+    };
+    assert_eq!(env.len(), QUIET_START.len(), "{start}");
+    for (name, value) in QUIET_START {
+        assert_eq!(env[name], value, "{name} in {start}");
+    }
+}
 
 pub struct Run {
     pub code: i32,
@@ -237,7 +248,7 @@ impl Sandbox {
             .env("GIT_ALLOW_PROTOCOL", "file")
             .env_remove("PRW_PLAN_ADDRESS")
             .env_remove("PRW_NOW");
-        for name in QUIET_NAMES {
+        for (name, _) in QUIET_START {
             command.env_remove(name);
         }
         command

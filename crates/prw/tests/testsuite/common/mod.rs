@@ -260,12 +260,6 @@ pub fn quiet_starts(s: &Sandbox) -> usize {
         .lines()
         .map(|line| serde_json::from_str(line).expect("a start line"))
         .collect();
-    for start in &starts {
-        let env = start["env"].as_object().expect("an env");
-        assert_eq!(env.len(), 6, "{start}");
-        for (name, value) in env {
-            assert_eq!(value, "1", "{name} in {start}");
-        }
-    }
+    starts.iter().for_each(testkit::assert_quiet_start);
     starts.len()
 }

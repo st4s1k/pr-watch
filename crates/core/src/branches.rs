@@ -2,8 +2,8 @@ use std::path::Path;
 
 use serde_json::Value;
 
-use crate::gh::Failed;
 use crate::github::Wrote;
+use crate::process::Failed;
 use crate::GithubError;
 use prw_types::commitsha::CommitSha;
 use prw_types::prkey::PrNumber;

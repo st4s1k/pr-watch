@@ -13,8 +13,10 @@ Cargo.toml       the workspace; each crate's version pinned once
 crates/
   action/        prw-action: the words of a command, a button and a wire line (`Action`, `Word`, `Args`, A2UI); it names
                  only prw-types, so a new word rebuilds no core
-  core/          prw-core: the crate that touches the outside world (files, git, gh, Claude, Antigravity,
-                 Jira, the state folder), each with a stand-in for tests
+  adapters/      prw-adapters: the `gh`, `git` and Jira REST adapters behind the core's ports (`GhCli`, `GitCli`,
+                 `RestBoard`); only prw names it
+  core/          prw-core: the ports and the crate that touches the rest of the outside world (files, Claude,
+                 Antigravity, the session host, the state folder), each with a stand-in for tests
   features/<x>/  one crate per feature, prw-<x>: its tables, words, routes and check steps; it uses only the
                  crates its Cargo.toml names, so a circle does not build
   host/          "PR Watch Session": the session host (a terminal per Claude session), from prw-core's session module

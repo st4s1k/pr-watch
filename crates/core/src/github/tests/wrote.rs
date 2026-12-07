@@ -1,5 +1,5 @@
 use super::{classify, Wrote};
-use crate::gh::Failed;
+use crate::process::Failed;
 use crate::process::STOPPED;
 
 fn said(words: &str) -> Wrote {

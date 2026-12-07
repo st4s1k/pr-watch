@@ -2,9 +2,9 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::time::Duration;
 
-use crate::GithubError;
+use prw_core::GithubError;
 
-pub use crate::process::{Failed, Reply};
+use prw_core::process::{Failed, Reply};
 
 const PLACES: [&str; 4] = [
     "/opt/homebrew/bin/gh",
@@ -18,7 +18,7 @@ pub struct Gh {
 }
 
 impl Gh {
-    pub(crate) fn find() -> Result<Gh, GithubError> {
+    pub fn find() -> Result<Gh, GithubError> {
         let program = which::which("gh")
             .ok()
             .or_else(|| {
@@ -46,7 +46,7 @@ impl Gh {
             .ok()
             .and_then(|ms| ms.parse().ok())
             .map_or(limit, Duration::from_millis);
-        crate::process::run_with_input(self.command(host, args), "gh", limit, input)
+        prw_core::process::run_with_input(self.command(host, args), "gh", limit, input)
     }
 
     fn command(&self, host: &str, args: &[String]) -> Command {

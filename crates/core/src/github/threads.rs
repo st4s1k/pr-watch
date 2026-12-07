@@ -52,7 +52,7 @@ impl Thread {
             .collect()
     }
 
-    pub(super) fn list(out: &str) -> Result<Vec<Thread>, Error> {
+    pub fn list(out: &str) -> Result<Vec<Thread>, Error> {
         serde_json::from_str::<Answer>(out)
             .and_then(Answer::threads)
             .map_err(|why| Error::Garbled {
@@ -67,11 +67,11 @@ impl Thread {
     }
 }
 
-pub(super) const THREADS: &str = "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { reviewThreads(first: 100) { totalCount nodes { id isResolved isOutdated path line resolvedBy { login } comments(first: 50) { totalCount nodes { author { login } body url } } } } } } }";
-pub(super) const RESOLVE: &str =
+pub const THREADS: &str = "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { reviewThreads(first: 100) { totalCount nodes { id isResolved isOutdated path line resolvedBy { login } comments(first: 50) { totalCount nodes { author { login } body url } } } } } } }";
+pub const RESOLVE: &str =
     "mutation($id: ID!) { resolveReviewThread(input: {threadId: $id}) { thread { id } } }";
 
-pub(super) const STARTER: &str = "query($id: ID!) { node(id: $id) { ... on PullRequestReviewThread { comments(first: 1) { nodes { author { login } } } } } }";
+pub const STARTER: &str = "query($id: ID!) { node(id: $id) { ... on PullRequestReviewThread { comments(first: 1) { nodes { author { login } } } } } }";
 
 #[derive(Deserialize)]
 struct Answer {

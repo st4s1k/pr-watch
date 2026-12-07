@@ -22,7 +22,7 @@ enum Word {
 }
 
 impl PrState {
-    pub(super) fn parse(pr: &Value) -> PrState {
+    pub fn parse(pr: &Value) -> PrState {
         match Word::deserialize(&pr["state"]).unwrap_or(Word::Other) {
             Word::Open => PrState::Open,
             Word::Merged => pr

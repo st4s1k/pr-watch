@@ -101,7 +101,7 @@ impl<'a> Switch<'a> {
         }
         if let Some(conn) = conn.as_ref() {
             for (key, value) in [
-                (VERSION, Here::running_version()),
+                (VERSION, Here::running_version(self.git)),
                 (TIME, clock::stamp(now)),
             ] {
                 if Memory::on(conn).get(key)?.is_none() {

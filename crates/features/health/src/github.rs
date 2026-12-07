@@ -1,6 +1,6 @@
 use prw_core::account::Account;
 use prw_core::config::Settings;
-use prw_core::gh::Failed;
+use prw_core::process::Failed;
 use prw_types::statedir::StateDir;
 
 use crate::problem::Problem;

@@ -34,7 +34,6 @@ use std::process::ExitCode;
 
 use prw_action::action::Word;
 use prw_action::wire::{finish, split_command, Args};
-use prw_core::here::Here;
 use prw_core::log::Logs;
 use prw_types::failure::{usage, Reply};
 use prw_types::statedir::StateDir;
@@ -105,6 +104,6 @@ fn run(raw: &[String]) -> Reply {
     let args = Args::parse(raw)?;
     let state_dir = StateDir::find(args.flag("--state-dir")).map_err(usage)?;
     Logs::new(&state_dir).init();
-    prw_errors::Report::release_from(Here::running_version);
+    prw_errors::Report::release_from(adapters::Adapters::running_version);
     App::new(state_dir).run(&args, command)
 }

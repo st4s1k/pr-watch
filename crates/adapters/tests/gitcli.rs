@@ -1,12 +1,10 @@
 use std::path::{Path, PathBuf};
 
+use prw_adapters::gitcli::GitCli;
 use prw_core::git::{Files, Git};
-use prw_core::gitcli::GitCli;
 use prw_types::CommitSha;
 use serde_json::json;
 use testkit::Sandbox;
-
-use crate::github::github_owner::sandbox;
 
 struct Repos {
     s: Sandbox,
@@ -16,7 +14,7 @@ struct Repos {
 
 impl Repos {
     fn new() -> Repos {
-        let s = sandbox(&json!([]));
+        let s = testkit::Sandbox::answering(&json!([]));
         std::fs::write(
             s.home().join(".gitconfig"),
             "[user]\n\tname = me\n\temail = me@example.test\n",

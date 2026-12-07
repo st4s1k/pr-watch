@@ -1,6 +1,7 @@
 #![allow(clippy::disallowed_methods)]
 
-use prw_core::jira::{RestBoard, WorklogEntry, Wrote};
+use prw_adapters::jira::RestBoard;
+use prw_core::jira::{WorklogEntry, Wrote};
 use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_types::TicketKey;
 use serde_json::{json, Value};

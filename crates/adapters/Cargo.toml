@@ -1,0 +1,25 @@
+[package]
+name = "prw-adapters"
+description = "PR Watch's adapters: the gh, git and Jira programs and services behind the core's ports"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+autotests = false
+
+[[test]]
+name = "all"
+path = "tests/all.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+prw-core.workspace = true
+prw-types.workspace = true
+reqwest.workspace = true
+serde_json.workspace = true
+which.workspace = true
+
+[dev-dependencies]
+testkit = { path = "../testkit" }

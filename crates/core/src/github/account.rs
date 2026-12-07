@@ -3,11 +3,11 @@ use crate::GithubError;
 
 const REASON: usize = 160;
 
-pub(super) fn brief(why: &str) -> String {
+pub fn brief(why: &str) -> String {
     why.chars().take(REASON).collect()
 }
 
-pub(super) fn brief_error(error: GithubError) -> GithubError {
+pub fn brief_error(error: GithubError) -> GithubError {
     match error {
         GithubError::NoNode(line) => GithubError::NoNode(brief(&line)),
         GithubError::Gone(line) => GithubError::Gone(brief(&line)),

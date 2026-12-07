@@ -1,13 +1,14 @@
 use std::sync::{Arc, OnceLock};
 
+use prw_adapters::gitcli::GitCli;
+use prw_adapters::github::GhCli;
+use prw_adapters::jira::RestBoard;
 use prw_core::account::Account;
 use prw_core::branches::Branches;
 use prw_core::cli::claude::Claude;
 use prw_core::cli::provider::Provider;
 use prw_core::git::Git;
-use prw_core::gitcli::GitCli;
-use prw_core::github::GhCli;
-use prw_core::jira::RestBoard;
+use prw_core::here::Here;
 use prw_core::notifier::Notifier;
 use prw_core::notify::HostNotifier;
 use prw_core::programs::{HostPrograms, Programs};
@@ -165,6 +166,11 @@ impl Adapters {
 
     pub fn git_tracks(folder: &std::path::Path, name: &str) -> bool {
         GitCli::find().is_ok_and(|git| git.tracks(folder, name))
+    }
+
+    pub fn running_version() -> String {
+        let git = GitCli::find().ok();
+        Here::running_version(git.as_ref().map(|git| git as &dyn Git))
     }
 }
 

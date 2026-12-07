@@ -2,6 +2,7 @@
   "depth": 8,
   "edges": [
     "prw -> prw-action",
+    "prw -> prw-adapters",
     "prw -> prw-cards",
     "prw -> prw-chat",
     "prw -> prw-core",
@@ -34,6 +35,8 @@
     "prw-activity -> prw-errors",
     "prw-activity -> prw-store",
     "prw-activity -> prw-types",
+    "prw-adapters -> prw-core",
+    "prw-adapters -> prw-types",
     "prw-cards -> prw-action",
     "prw-cards -> prw-core",
     "prw-cards -> prw-pr",

@@ -91,7 +91,20 @@ pub struct AppIcon;
 
 impl AppIcon {
     pub const SVG: &str = include_str!("../assets/icon.svg");
+    #[cfg(feature = "dev")]
+    pub const DEV_SVG: &str = include_str!("../assets/icon-dev.svg");
     pub const TEMPLATE_SVG: &str = include_str!("../assets/icon-template.svg");
+
+    fn active_svg() -> &'static str {
+        #[cfg(feature = "dev")]
+        {
+            Self::DEV_SVG
+        }
+        #[cfg(not(feature = "dev"))]
+        {
+            Self::SVG
+        }
+    }
 
     pub fn render_rgba(svg: &str, size: u32) -> Result<Vec<u8>, IconError> {
         if size == 0 {
@@ -124,7 +137,7 @@ impl AppIcon {
     }
 
     pub fn window_icon() -> egui::IconData {
-        match Self::render_rgba(Self::SVG, WINDOW_ICON_SIZE) {
+        match Self::render_rgba(Self::active_svg(), WINDOW_ICON_SIZE) {
             Ok(rgba) => egui::IconData {
                 rgba,
                 width: WINDOW_ICON_SIZE,
@@ -135,7 +148,7 @@ impl AppIcon {
     }
 
     pub fn write_png(path: &Path, size: u32) -> Result<(), IconError> {
-        let png = Self::render_png(Self::SVG, size)?;
+        let png = Self::render_png(Self::active_svg(), size)?;
         Self::save_bytes(path, &png)
     }
 
@@ -143,7 +156,7 @@ impl AppIcon {
         let mut rendered: BTreeMap<u32, Vec<u8>> = BTreeMap::new();
         for (_, size) in ICNS_CHUNKS {
             if let Entry::Vacant(slot) = rendered.entry(size) {
-                slot.insert(Self::render_png(Self::SVG, size)?);
+                slot.insert(Self::render_png(Self::active_svg(), size)?);
             }
         }
         let body_len: usize = ICNS_CHUNKS
@@ -167,7 +180,7 @@ impl AppIcon {
     pub fn write_ico(path: &Path) -> Result<(), IconError> {
         let mut frames = Vec::with_capacity(ICO_SIZES.len());
         for size in ICO_SIZES {
-            let png = Self::render_png(Self::SVG, size)?;
+            let png = Self::render_png(Self::active_svg(), size)?;
             frames.push(IcoFrame::with_encoded(
                 png,
                 size,

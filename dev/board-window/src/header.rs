@@ -30,6 +30,22 @@ impl Header {
         kept
     }
 
+    pub fn strip(ui: &mut Ui, b: &Board) {
+        if ui.layout().prefer_right_to_left() {
+            loadmeter::show(ui, true);
+            ui.add_space(BETWEEN);
+            crate::donebutton::show(ui, b);
+            ui.add_space(BETWEEN);
+            status::show(ui, b);
+        } else {
+            status::show(ui, b);
+            ui.add_space(BETWEEN);
+            crate::donebutton::show(ui, b);
+            ui.add_space(BETWEEN);
+            loadmeter::show(ui, true);
+        }
+    }
+
     pub fn show(ui: &mut Ui, b: &mut Board) {
         let ctx = ui.ctx().clone();
         let now = text(&b.read, "now").to_string();

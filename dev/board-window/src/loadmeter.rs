@@ -1,6 +1,6 @@
 use crate::loadpanel::LoadPanel;
 use crate::loadreading::Reading;
-use crate::theme::{regular, semibold, AMBER, BODY, RAISED, RED, TEXT2, TEXT3};
+use crate::theme::{regular, semibold, AMBER, BODY, RED, TEXT3};
 use crate::whole::Whole;
 use crate::widths::Widths;
 use eframe::egui::{pos2, vec2, Color32, Context, Id, Label, Rect, Response, RichText, Sense, Ui};
@@ -39,6 +39,16 @@ impl Meter {
             AMBER
         } else {
             TEXT3
+        }
+    }
+
+    pub fn colour_in(&self, t: &prw_ui::theme::Palette) -> Color32 {
+        if self.load > self.limit {
+            t.on_chrome_tone(prw_ui::theme::Tone::Red)
+        } else if self.load > self.cores_f32() {
+            t.on_chrome_tone(prw_ui::theme::Tone::Amber)
+        } else {
+            t.on_chrome_muted
         }
     }
 
@@ -162,18 +172,19 @@ fn cores_words(cores: usize) -> String {
 }
 
 pub fn draw(ui: &mut Ui, meter: Option<Meter>, cores: bool) -> Response {
+    let t = prw_ui::theme::tokens(ui.ctx());
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 6.0;
         let word = |ui: &mut Ui, s: String, f, c| {
             ui.add(Label::new(RichText::new(s).font(f).color(c)).sense(Sense::click()))
         };
         let Some(m) = meter.filter(|m| m.cores > 0) else {
-            return word(ui, "Load -".into(), regular(BODY), TEXT3);
+            return word(ui, "Load -".into(), regular(BODY), t.on_chrome_muted);
         };
         let number = if m.load > m.cores_f32() {
-            m.colour()
+            m.colour_in(t)
         } else {
-            TEXT2
+            t.on_chrome
         };
         let order = if ui.layout().prefer_right_to_left() {
             [3, 2, 1, 0]
@@ -183,9 +194,9 @@ pub fn draw(ui: &mut Ui, meter: Option<Meter>, cores: bool) -> Response {
         let mut parts = vec![];
         for part in order {
             let res = match part {
-                0 => word(ui, "Load".into(), regular(BODY), TEXT3),
+                0 => word(ui, "Load".into(), regular(BODY), t.on_chrome_muted),
                 1 => word(ui, format!("{:.1}", m.load), semibold(BODY), number),
-                2 if cores => word(ui, cores_words(m.cores), regular(BODY), TEXT3),
+                2 if cores => word(ui, cores_words(m.cores), regular(BODY), t.on_chrome_muted),
                 3 => cells(ui, &m),
                 _ => continue,
             };
@@ -205,15 +216,16 @@ pub fn draw(ui: &mut Ui, meter: Option<Meter>, cores: bool) -> Response {
 }
 
 fn cells(ui: &mut Ui, m: &Meter) -> Response {
+    let t = prw_ui::theme::tokens(ui.ctx());
     let (r, res) = ui.allocate_exact_size(vec2(f32::from(CELLS) * 4.0 - 1.0, 10.0), Sense::click());
     let on = m.cells();
     for i in 0..CELLS {
         let left = r.min.x + f32::from(i) * 4.0;
         let at = Rect::from_min_size(pos2(left, r.min.y), vec2(3.0, 10.0));
         let fill = if usize::from(i) < on {
-            m.colour()
+            m.colour_in(t)
         } else {
-            RAISED
+            t.chrome_active
         };
         ui.painter().rect_filled(at, 1.0, fill);
     }

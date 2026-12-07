@@ -302,8 +302,7 @@ impl App {
         let held = self.tool_drag.held();
         let zone = |slot: Slot| {
             let shown = |other: Slot| {
-                other == slot
-                    || (frame.slot(other).open.is_some() && frame.slot(other).open != held)
+                other == slot || (frame.open_in(other).is_some() && frame.open_in(other) != held)
             };
             frame.sizes.zone(slot, area, shown)
         };
@@ -1259,30 +1258,43 @@ impl App {
         }
     }
 
-    fn ordered_panes(&self) -> Vec<Pane> {
-        let mut panes: Vec<Pane> = MainView::shown(self.state.jira_signed_in)
-            .iter()
-            .map(|view| view.pane())
-            .collect();
-        for slot in Slot::ALL {
-            for tool in &self.frame.slot(slot).tools {
-                panes.push(tool.pane());
-            }
-        }
-        panes
-    }
-
     fn nth_tab(&mut self, n: u8) {
-        let at = usize::from(n).checked_sub(1);
-        if let Some(pane) = at.and_then(|at| self.ordered_panes().get(at).copied()) {
-            self.focus_pane(pane);
+        let Some(at) = usize::from(n).checked_sub(1) else {
+            return;
+        };
+        let dev_tools = self.frame.dev_tools_on();
+        let views = MainView::shown(self.state.jira_signed_in, dev_tools);
+        if let Some(&view) = views.get(at) {
+            self.set_view(view);
+            self.frame.modal = None;
+            return;
+        }
+        let mut rest = at - views.len();
+        for slot in Slot::ALL {
+            for &tool in &self.frame.slot(slot).tools {
+                if dev_tools || !tool.is_dev() {
+                    if rest == 0 {
+                        self.focus_pane(tool.pane());
+                        return;
+                    }
+                    rest -= 1;
+                }
+            }
         }
     }
 
     fn next_tab(&mut self) {
+        let dev_tools = self.frame.dev_tools_on();
         if let Some(tool) = self.focused.and_then(Pane::tool) {
             if let Some(slot) = self.frame.slot_of(tool) {
-                let tools = &self.frame.slot(slot).tools;
+                let tools: Vec<Tool> = self
+                    .frame
+                    .slot(slot)
+                    .tools
+                    .iter()
+                    .copied()
+                    .filter(|t| dev_tools || !t.is_dev())
+                    .collect();
                 if tools.len() > 1 {
                     let at = tools.iter().position(|t| *t == tool).unwrap_or(0);
                     let next = tools[(at + 1) % tools.len()];
@@ -1291,7 +1303,7 @@ impl App {
                 }
             }
         }
-        let views = MainView::shown(self.state.jira_signed_in);
+        let views = MainView::shown(self.state.jira_signed_in, dev_tools);
         let at = views
             .iter()
             .position(|v| *v == self.frame.view)
@@ -1302,7 +1314,9 @@ impl App {
 
     pub fn set_view(&mut self, view: MainView) {
         self.frame.set_view(view);
-        self.focused = Some(view.pane());
+        if self.frame.view == view {
+            self.focused = Some(view.pane());
+        }
     }
 
     pub fn toggle_tool(&mut self, tool: Tool) {
@@ -1337,7 +1351,9 @@ impl App {
 
     pub fn focus_pane(&mut self, pane: Pane) {
         self.frame.focus_pane(pane);
-        self.focused = Some(pane);
+        if self.frame.on_screen(pane) {
+            self.focused = Some(pane);
+        }
     }
 
     pub fn show_welcome(&mut self) {

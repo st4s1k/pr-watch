@@ -58,7 +58,6 @@ impl Look<'_> {
             | Tool::BuildErrors
             | Tool::BuildSessions
             | Tool::Released
-            | Tool::Lanes
             | Tool::Topics
             | Tool::Digs => Cow::Borrowed(pane.title()),
         };
@@ -109,7 +108,6 @@ impl Look<'_> {
             | Tool::BuildErrors
             | Tool::BuildSessions
             | Tool::Released
-            | Tool::Lanes
             | Tool::Topics
             | Tool::Digs => {}
         }

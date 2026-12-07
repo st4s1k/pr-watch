@@ -509,9 +509,12 @@ fn a_commit_that_changes_the_windows_code_runs_the_code_shape_and_rules_tests() 
     committed(&m, "dev/board-window/src/x.rs");
     let r = m.run(&["--no-update", "window"], &[]);
     assert_eq!(r.code, Some(0), "{}", r.out);
-    let shape = format!("cargo nextest run --manifest-path {}/../Cargo.toml -p prw --test testsuite -E test(each_crate_holds_its_baseline) | test(no_file_holds_a_comment)", m.root.display());
+    let shape = format!(
+        "cargo nextest run --no-fail-fast --manifest-path {}/../Cargo.toml -p prw --test testsuite -E test(/^code::/)",
+        m.root.display()
+    );
     let rules = format!(
-        "cargo nextest run --manifest-path {}/../Cargo.toml -p prw-ui --test all --no-tests=fail -E test(/^rules::/)",
+        "cargo nextest run --no-fail-fast --manifest-path {}/../Cargo.toml -p prw-ui --test all --no-tests=fail -E test(/^rules::/)",
         m.root.display()
     );
     assert!(r.calls.contains(&shape), "{:?}", r.calls);
@@ -532,7 +535,7 @@ fn a_rules_guard_with_zero_tests_fails_the_window_check() {
 }
 
 #[test]
-fn a_dev_rust_commit_runs_the_baseline_and_comment_tests() {
+fn a_dev_rust_commit_runs_the_code_guard_tests() {
     for (i, path) in [
         "dev/board-window/tests/x.rs",
         "dev/ticketboard/crates/ticketboard/src/y.rs",
@@ -545,7 +548,10 @@ fn a_dev_rust_commit_runs_the_baseline_and_comment_tests() {
         committed(&m, path);
         let r = m.run(&["--no-update", "window"], &[]);
         assert_eq!(r.code, Some(0), "{path}: {}", r.out);
-        let shape = format!("cargo nextest run --manifest-path {}/../Cargo.toml -p prw --test testsuite -E test(each_crate_holds_its_baseline) | test(no_file_holds_a_comment)", m.root.display());
+        let shape = format!(
+            "cargo nextest run --no-fail-fast --manifest-path {}/../Cargo.toml -p prw --test testsuite -E test(/^code::/)",
+            m.root.display()
+        );
         assert!(r.calls.contains(&shape), "{path}: {:?}", r.calls);
     }
 }
@@ -557,9 +563,7 @@ fn a_commit_that_changes_only_scripts_does_not() {
     let r = m.run(&["--no-update", "window"], &[]);
     assert_eq!(r.code, Some(0), "{}", r.out);
     assert!(
-        !r.calls
-            .iter()
-            .any(|call| call.contains("each_crate_holds_its_baseline")),
+        !r.calls.iter().any(|call| call.contains("test(/^code::/)")),
         "{:?}",
         r.calls
     );

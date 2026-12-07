@@ -68,7 +68,7 @@ impl WindowTests {
         let root = tools.join("../Cargo.toml");
         let guard = |more: &[&str]| {
             let mut cmd = Command::new(&cargo);
-            cmd.args(["nextest", "run", "--manifest-path"])
+            cmd.args(["nextest", "run", "--no-fail-fast", "--manifest-path"])
                 .arg(&root)
                 .args(more);
             cmd
@@ -89,7 +89,7 @@ impl WindowTests {
             }),
             Box::new(|| {
                 let mut shape = guard(&["-p", "prw", "--test", "testsuite", "-E", GUARD_TESTS]);
-                Self::when_shape_changed(tools, || Check::command(&mut shape, tmp))
+                Self::when_shape_changed(tools, || Check::command(&mut shape, None))
             }),
             Box::new(|| {
                 let mut doc = Command::new(&cargo);
@@ -116,13 +116,22 @@ impl WindowTests {
     }
 
     fn every(steps: &mut [Step]) -> (bool, String) {
-        let mut all = (true, String::new());
+        let (mut well, mut bad) = (String::new(), String::new());
         for step in steps {
             let (passed, output) = step();
-            all.0 &= passed;
-            all.1 += &output;
+            if passed {
+                well += &output;
+            } else {
+                for line in Check::tail(&output) {
+                    let _ = writeln!(bad, "{line}");
+                }
+            }
         }
-        all
+        if bad.is_empty() {
+            (true, well)
+        } else {
+            (false, bad)
+        }
     }
 
     fn when_shape_changed(tools: &Path, run: impl FnOnce() -> (bool, String)) -> (bool, String) {

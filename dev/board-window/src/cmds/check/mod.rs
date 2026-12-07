@@ -57,6 +57,11 @@ impl Check {
         ))
     }
 
+    fn tail(said: &str) -> Vec<&str> {
+        let lines: Vec<&str> = said.trim_end_matches('\n').split('\n').collect();
+        lines[lines.len().saturating_sub(SHOWN)..].to_vec()
+    }
+
     fn verdict(part: &str, passed: bool, said: &str, typescript: &str) -> String {
         if passed {
             if said.starts_with("skip  ") {
@@ -64,11 +69,12 @@ impl Check {
             }
             return format!("ok    {part}");
         }
-        let lines: Vec<&str> = said.trim_end_matches('\n').split('\n').collect();
-        let end: Vec<String> = lines[lines.len().saturating_sub(SHOWN)..]
-            .iter()
-            .map(|line| format!("      {line}"))
-            .collect();
+        let lines = if part == "window" {
+            said.trim_end_matches('\n').split('\n').collect()
+        } else {
+            Self::tail(said)
+        };
+        let end: Vec<String> = lines.iter().map(|line| format!("      {line}")).collect();
         let by = if part == "types" {
             format!(" (TypeScript {typescript})")
         } else {

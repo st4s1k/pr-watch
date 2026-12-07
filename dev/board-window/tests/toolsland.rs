@@ -1306,6 +1306,10 @@ fn window_quick_steps_all_run_and_slow_steps_wait() {
     assert_eq!(said, "clippy\nshape\n");
     assert_eq!(*called.borrow(), ["clippy", "shape"]);
     called.borrow_mut().clear();
+    let long: Step = Box::new(|| (true, "doc test line\n".repeat(40)));
+    let (_, said) = WindowTests::quick_then_slow(&mut [step("shape", false), long], &mut []);
+    assert_eq!(said, "shape\n");
+    called.borrow_mut().clear();
     let (passed, _) = WindowTests::quick_then_slow(
         &mut [step("clippy", true), step("shape", true)],
         &mut [step("nextest", true)],

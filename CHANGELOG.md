@@ -16,22 +16,9 @@ no line, or a file whose first heading differs from its line.
 - **Added** In the developer edition, dev tabs on both stripes show a count badge on their icon and in their label.
   Red marks stopped runners, parked items, failed jobs, open errors, or bad sessions. Amber marks waiting topics and unread notifications. Muted marks running work.
 
-### Status bar shows session CLI and dev builds source
-
-- **Added** The bottom status bar now shows which CLI new sessions start on, left of the version. It reads `Claude Code` or `Antigravity`, or both when a provider rule splits session kinds. Hovering lists each session kind with its CLI and model.
-- **Added** In the developer edition with Dev tools on, a `Builds:` label sits beside it with the active runner source. Hovering lists each lane and job with its source.
-
-### Clearer levels, tree guides and folded older sprints on My tickets
-
-- **Changed** Bands, status groups, ticket rows and sub-lines on My tickets now differ in fill, size and indent.
-  Bands sit on a 28 px chrome row with 14 px bold text, and status groups sit one step in at 12 px.
-  Ticket rows are 26 px tall, and sub-lines start under the ticket key at 12 px.
-- **Changed** Thin 1 px tree guides join tickets to their status group and sub-lines or subtasks to their ticket.
-  Bands draw no guide under their chevron.
-- **Changed** Ended sprints after the newest one fold into one `Older sprints` row above `Done, no sprint`, starting closed.
-
 ## 2026-12
 
+- [v1.409.0](changelog/v1.409.0.md) · 2026-12-07 · Status bar shows session CLI and dev builds source; Clearer levels, tree guides and folded older sprints on My tickets
 - [v1.408.0](changelog/v1.408.0.md) · 2026-12-07 · Stripe labels and developer edition layout; Unified model provider port
 - [v1.407.0](changelog/v1.407.0.md) · 2026-12-07 · Draw lag ignores an unfocused window; Refused `prw read job` and `prw read save` name the scratchpad and log as info; Sign in to every CLI from Settings; Cut Jira settings UI into smaller functions; Button labels stay on one line; Stopped review comments say why and what comes next; Developer edition DMG and automatic updates
 - [v1.406.0](changelog/v1.406.0.md) · 2026-12-07 · Retried pushes keep replies, and resumed sessions check their worktree; Each `prw` command has its own line in the guard list; Antigravity sessions start in auto mode and handle guard tools; Provider sign-ins move to AI provider and Keys becomes Shortcuts; Review lock posted before the session starts; Ids that cross adapters are newtypes; Per-provider model and effort defaults for every session kind; Developer edition docks devboard panes and dev chat; Fixed text wrapping and decision rows in the ticket Detail view

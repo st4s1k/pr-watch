@@ -293,6 +293,27 @@ fn each_palette_story_band_differs_and_reads() {
 }
 
 #[test]
+fn each_palette_guide_differs_from_surfaces_and_band_line_differs_from_chrome() {
+    for (name, p) in Scheme::ALL
+        .iter()
+        .map(|s| (s.name, s.palette))
+        .chain(std::iter::once(("Devboard", &theme::DEVBOARD)))
+    {
+        for (ground_name, ground) in [
+            ("bg", p.bg),
+            ("chrome", p.chrome),
+            ("head", p.head),
+            ("story_band", p.story_band),
+            ("selected", p.selected),
+        ] {
+            assert_ne!(p.guide, ground, "{name}: guide != {ground_name}");
+        }
+        assert_ne!(p.band_line, p.chrome, "{name}: band_line != chrome");
+        assert_ne!(p.band_line, p.bg, "{name}: band_line != bg");
+    }
+}
+
+#[test]
 fn the_installed_theme_is_dark_or_light_by_its_palette() {
     for scheme in Scheme::ALL {
         let ctx = egui::Context::default();

@@ -2603,7 +2603,7 @@ fn an_open_story_draws_a_tree_line_stubs_and_corner_with_subtask_prs_one_level_i
         lines[0].points[0],
         egui::pos2(expected_x0, pr_rect.center().y)
     );
-    assert_eq!(lines[0].color, SPRING_NIGHT.faint);
+    assert_eq!(lines[0].color, SPRING_NIGHT.guide);
     assert_eq!(
         paths.len(),
         2,
@@ -2611,7 +2611,7 @@ fn an_open_story_draws_a_tree_line_stubs_and_corner_with_subtask_prs_one_level_i
     );
     assert_eq!(
         paths[0].color,
-        egui::epaint::ColorMode::Solid(SPRING_NIGHT.faint)
+        egui::epaint::ColorMode::Solid(SPRING_NIGHT.guide)
     );
     let story_pts = &paths[0].points;
     assert_eq!(story_pts[0].x, expected_x0);

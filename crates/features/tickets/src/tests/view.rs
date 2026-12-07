@@ -400,3 +400,71 @@ fn signed_out_answer_hides_tickets_and_asks_for_jira_login() {
     assert_eq!(answer["note"], "Connect Jira to see your tickets.");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+fn past_ticket(key: &str, sprint_id: usize, day: usize) -> Value {
+    json!({
+        "key": key,
+        "status": "Closed",
+        "category": "done",
+        "mine": true,
+        "past": {
+            "id": sprint_id,
+            "name": format!("Acme Sprint {sprint_id}"),
+            "state": "closed",
+            "end": format!("2026-10-{day:02}T12:00:00Z")
+        }
+    })
+}
+
+fn past_shown(rows: &[Value]) -> Vec<Value> {
+    let units: Vec<Unit> = rows
+        .iter()
+        .map(|head| Unit {
+            head,
+            subtasks: vec![],
+        })
+        .collect();
+    let lines: HashMap<String, Value> = rows
+        .iter()
+        .map(|row| {
+            let key = row["key"].as_str().unwrap().to_string();
+            (key.clone(), json!({"key": key}))
+        })
+        .collect();
+    let read = json!({"sprints": true, "rows": rows});
+    groups(&units, &lines, &read, &Folds::none())
+}
+
+#[test]
+fn twelve_ended_sprints_fold_the_older_eleven_above_done_no_sprint() {
+    let mut rows: Vec<Value> = (1..=12)
+        .map(|n| past_ticket(&format!("API-{n}"), n, n))
+        .collect();
+    rows.push(past_ticket("API-99", 1, 1));
+    rows.push(json!({"key": "API-100", "status": "Closed", "category": "done", "mine": true}));
+    let shown = past_shown(&rows);
+    assert_eq!(ids(&shown), ["past:12", "older-sprints", "done"]);
+    let older = &shown[1];
+    assert_eq!(older["title"], "Older sprints");
+    assert_eq!(older["note"], "11");
+    assert_eq!(older["fold"], true);
+    assert_eq!(older["open"], false);
+    assert_eq!(older["rows"], json!([]));
+    let sprints = older["sprints"].as_array().unwrap();
+    let sprint_ids: Vec<&str> = sprints.iter().filter_map(|s| s["id"].as_str()).collect();
+    let want: Vec<String> = (1..=11).rev().map(|n| format!("past:{n}")).collect();
+    assert_eq!(sprint_ids, want);
+    assert!(sprints
+        .iter()
+        .all(|s| s["fold"] == true && s["open"] == false));
+}
+
+#[test]
+fn one_ended_sprint_gives_no_older_sprints_fold() {
+    let rows = [
+        past_ticket("API-1", 1, 1),
+        json!({"key": "API-2", "status": "Closed", "category": "done", "mine": true}),
+    ];
+    let shown = past_shown(&rows);
+    assert_eq!(ids(&shown), ["past:1", "done"]);
+}

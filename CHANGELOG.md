@@ -9,6 +9,13 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### A ticket's plan session stays ended once the plan is ready
+
+- **Fixed** A ticket's plan session is no longer started again or told to build once the plan is ready.
+- **Fixed** A ticket in Building or Testing with only an ended plan session now gets a build session.
+
 ## 2026-12
 
 - [v1.411.0](changelog/v1.411.0.md) · 2026-12-08 · A defect your PR causes in old code holds it; A part session's time is logged on its ticket in Jira; The database moves out of the core; Claude Code starts with its Chrome integration off; A chat post with no words is refused; The words of a command move out of the core; A chat has a model and effort picker in its message box; A violet Dev chat button in the developer edition; My PRs, Detail and PR reviews keep their parts apart; /settle and /handover in any session on this Mac; The ids and plain values move to their own crate, `prw-types`; A chat table uses its bubble's width, and only known ticket keys link; Status and load in the standard top bar; Fixed Repos auto-review controls, row overlap, and Digs/Runners session views; My PRs History fold; Close mark on every open side and bottom panel

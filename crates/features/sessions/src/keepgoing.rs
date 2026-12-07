@@ -43,12 +43,14 @@ impl Nudges<'_> {
         }
     }
 
-    pub fn ticket_items(step: &str) -> Option<&'static str> {
+    pub fn ticket_items(kind: Kind, step: &str) -> Option<&'static str> {
         match step {
             "read" => Some("reading the ticket, the plan in plan.md, then the step planned"),
             "plan" => Some("the plan in plan.md, then the step planned"),
-            "build" => Some("the change, a test per criterion, the tests, the PR"),
-            "test" => Some("the tests, then the PR"),
+            "build" if kind != Kind::Plan => {
+                Some("the change, a test per criterion, the tests, the PR")
+            }
+            "test" if kind != Kind::Plan => Some("the tests, then the PR"),
             _ => None,
         }
     }

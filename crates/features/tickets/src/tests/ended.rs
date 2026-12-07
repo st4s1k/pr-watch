@@ -755,3 +755,65 @@ fn a_session_the_watch_closed_is_not_started_again_by_the_check() {
         "ended"
     );
 }
+
+#[test]
+fn a_ticket_past_plan_ready_with_no_build_session_starts_a_build_never_its_plan_session() {
+    let data = default_rows();
+    let mut env = Env::new("build-missing", true, &data);
+    env.plan_step(KEY, SESSION, CLAUDE, "ended", "");
+    env.plant_conversation(CLAUDE);
+    for (event, by) in [("written", "session:p"), ("build_it", "you")] {
+        Call {
+            tbl: TABLE,
+            key: KEY,
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut env.conn, &env.reg, T0)
+        .unwrap();
+    }
+
+    let mut sessions = MockSessions::new();
+    sessions.expect_list().returning(Vec::new);
+    sessions
+        .expect_info()
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+    sessions
+        .expect_start()
+        .times(1)
+        .withf(|id, _job, _setup, command| {
+            id.as_str() != SESSION
+                && !command
+                    .iter()
+                    .any(|arg| arg.contains("Go on where you stopped."))
+        })
+        .returning(|_, _, _, _| Ok(()));
+    let programs = programs_with_claude();
+    let claude = MockProvider::new();
+    let notifier = MockNotifier::new();
+    let run = TicketRun {
+        state_dir: &env.dir,
+        sessions: &sessions,
+        programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
+        git: None,
+        branches: None,
+        reads: None,
+    };
+    let ended = Ended {
+        state_dir: &env.dir,
+    };
+    let lines = ended.follow(&mut env.conn, &run, &data, T0 + 60);
+
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    let live = Ticket::of(&env.conn, KEY).sessions(&env.conn);
+    assert_eq!(
+        live.iter().map(|one| one.kind).collect::<Vec<_>>(),
+        [Kind::Build]
+    );
+}

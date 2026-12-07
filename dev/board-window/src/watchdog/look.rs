@@ -245,7 +245,6 @@ impl<'a> Look<'a> {
     }
 
     fn open_since(lines: &[String], open: &Regex, label: &str) -> Option<Timestamp> {
-        let end = format!("  {label} session: ");
         for l in lines.iter().rev() {
             if hang::room_wait(Look::said(l)) {
                 return None;
@@ -253,7 +252,7 @@ impl<'a> Look<'a> {
             if hang::room_again(Look::said(l)) {
                 return stamp_at(l);
             }
-            if Look::said(l).starts_with(&end) {
+            if hang::session_end(Look::said(l), label) {
                 return None;
             }
             if open.is_match(Look::said(l)) {

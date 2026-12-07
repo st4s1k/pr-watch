@@ -104,6 +104,7 @@ impl CardRoutes {
                 "band": band,
                 "cover": prw_cards::cover::Cover::of(&answer, now),
                 "watched": prw_cards::watched::Watched::of(&answer),
+                "autoReview": answer["autoReview"]["enabled"].as_bool().unwrap_or(true),
                 "jiraSignedIn": board.signed_in(),
             }))
         });

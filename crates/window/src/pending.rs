@@ -11,6 +11,7 @@ pub enum Control {
     AutoFix,
     AutoPush,
     RepoAutoReview,
+    AutoReview,
     TicketAuto,
     Ticket(String),
     Review(String),
@@ -46,6 +47,7 @@ impl Control {
             | Control::AutoFix
             | Control::AutoPush
             | Control::RepoAutoReview
+            | Control::AutoReview
             | Control::Word(_) => Listed::MyPrs,
         }
     }

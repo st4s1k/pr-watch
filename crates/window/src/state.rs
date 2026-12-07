@@ -40,7 +40,6 @@ use crate::whatsnew::WhatsNewState;
 pub struct State {
     pub jira_signed_in: bool,
     pub repo_filter: Option<String>,
-    pub auto_review: bool,
     pub my_prs: Option<MyPrs>,
     pub read_failed: Option<String>,
     pub read_at: Option<f64>,
@@ -93,7 +92,6 @@ impl State {
         State {
             jira_signed_in: false,
             repo_filter: None,
-            auto_review: true,
             my_prs: None,
             read_failed: None,
             read_at: None,

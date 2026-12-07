@@ -144,8 +144,8 @@ fn a_runners_row_pauses_resumes_starts_and_opens_its_session() {
     );
     assert_eq!(
         session_of(&h),
-        Some(("tools".to_string(), "build".to_string())),
-        "its steps open under the lane's card"
+        Some(("runners".to_string(), "build".to_string())),
+        "its steps open inside the Runners pane"
     );
     settle(&mut h);
     settle(&mut h);
@@ -153,7 +153,7 @@ fn a_runners_row_pauses_resumes_starts_and_opens_its_session() {
         h.query_all_by_label_contains("Session · build")
             .next()
             .is_some(),
-        "the folded Tools card opened to show it"
+        "the Runners pane shows it"
     );
 }
 

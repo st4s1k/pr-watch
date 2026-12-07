@@ -105,6 +105,9 @@ pub enum CardAction {
         repo: String,
         on: bool,
     },
+    AutoReview {
+        on: bool,
+    },
     Queue {
         press: QueuePress,
     },
@@ -197,6 +200,7 @@ impl CardAction {
             CardAction::AutoFix { key, .. } => (Control::AutoFix, key.clone()),
             CardAction::AutoPush { key, .. } => (Control::AutoPush, key.clone()),
             CardAction::RepoAutoReview { repo, .. } => (Control::RepoAutoReview, repo.clone()),
+            CardAction::AutoReview { .. } => (Control::AutoReview, String::new()),
             CardAction::Press { key, word: w, .. } => return in_each_list(w, key),
             CardAction::Session { id, word: w, .. } => (Control::Session(w.clone()), id.clone()),
             CardAction::Busy { key, .. } => (Control::Review("busy".into()), key.clone()),
@@ -237,7 +241,8 @@ impl CardAction {
         match self {
             CardAction::AutoFix { on, .. }
             | CardAction::AutoPush { on, .. }
-            | CardAction::RepoAutoReview { on, .. } => Some(Intent::On(*on)),
+            | CardAction::RepoAutoReview { on, .. }
+            | CardAction::AutoReview { on } => Some(Intent::On(*on)),
             CardAction::Ticket { press, .. } => Some(press.intent()),
             CardAction::Mine { press, .. } => press.intent(),
             CardAction::Press { word, .. } | CardAction::Session { word, .. } => {

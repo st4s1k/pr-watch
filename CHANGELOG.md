@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Refused schedule calls in Antigravity sessions log as info
+
+- **Fixed** A refused `schedule` tool call in an Antigravity session now logs as info instead of a warning in Errors. The guard treats `schedule` as kept off on purpose, like helper tools.
+
 ### Cut Start::begin_as into smaller functions
 
 - **Changed** Nothing changes for you. Split `begin_as` in `crates/features/reviews/src/start.rs` into smaller helper methods (203 lines down to 85).

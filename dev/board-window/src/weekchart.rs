@@ -439,7 +439,7 @@ impl WeekChart {
     }
 
     pub fn hover(ui: &mut Ui, u: &Usage, x: f64, day: Option<&Value>) {
-        let t = theme::tokens(ui.ctx());
+        let tok = theme::tokens(ui.ctx());
         if let Some(d) = day {
             Self::day_split(ui, u, d);
             ui.separator();
@@ -454,7 +454,7 @@ impl WeekChart {
                 Label::new(
                     RichText::new(WeekAxis::when(x))
                         .font(semibold(SMALL))
-                        .color(t.text),
+                        .color(tok.text),
                 )
                 .extend(),
             );
@@ -465,7 +465,7 @@ impl WeekChart {
             Label::new(
                 RichText::new(WeekAxis::when(p[0]))
                     .font(semibold(SMALL))
-                    .color(t.text),
+                    .color(tok.text),
             )
             .extend(),
         );
@@ -478,18 +478,18 @@ impl WeekChart {
                     (
                         "Week used",
                         format!("{:.1} %", p[1]),
-                        UsageCard::tone(u).colour(t),
+                        UsageCard::tone(u).colour(tok),
                     ),
-                    ("Builds", format!("{:.1} %", y("builds")), t.builds),
-                    ("Your sessions", format!("{yours:.1} %"), t.sessions),
-                    ("PR Watch", format!("{:.1} %", y("prwatch")), t.prwatch),
+                    ("Builds", format!("{:.1} %", y("builds")), tok.builds),
+                    ("Your sessions", format!("{yours:.1} %"), tok.sessions),
+                    ("PR Watch", format!("{:.1} %", y("prwatch")), tok.prwatch),
                 ];
-                rows.extend(Self::extra_row(u, x, t));
-                rows.extend(Self::reset_row(u, x).map(|levels| ("Reset", levels, t.muted)));
-                rows.extend(Self::limit_rows(u, x, t));
+                rows.extend(Self::extra_row(u, x, tok));
+                rows.extend(Self::reset_row(u, x).map(|levels| ("Reset", levels, tok.muted)));
+                rows.extend(Self::limit_rows(u, x, tok));
                 for (name, value, colour) in rows {
                     ui.label(RichText::new(name).font(regular(SMALL)).color(colour));
-                    ui.label(RichText::new(value).font(semibold(SMALL)).color(t.text));
+                    ui.label(RichText::new(value).font(semibold(SMALL)).color(tok.text));
                     ui.end_row();
                 }
             });
@@ -497,7 +497,7 @@ impl WeekChart {
             ui.label(
                 RichText::new("Click to open this day")
                     .font(regular(SMALL))
-                    .color(t.faint),
+                    .color(tok.faint),
             );
         }
     }
@@ -532,7 +532,7 @@ impl WeekChart {
         ))
     }
 
-    fn limit_rows(u: &Usage, x: f64, t: &Palette) -> Vec<(&'static str, String, egui::Color32)> {
+    fn limit_rows(u: &Usage, x: f64, tok: &Palette) -> Vec<(&'static str, String, egui::Color32)> {
         let (l, g) = (&u.chart["limits"], &u.gate);
         let at = |key: &str| {
             Some(points(&l[key])).filter(|p| {
@@ -550,7 +550,7 @@ impl WeekChart {
                     tenth(Paths(&path).height_at(x)),
                     tenth(g.points)
                 ),
-                t.amber,
+                tok.amber,
             ));
         }
         if let Some(path) = at("go_on") {
@@ -561,25 +561,25 @@ impl WeekChart {
                     tenth(Paths(&path).height_at(x)),
                     tenth(g.gap)
                 ),
-                t.green,
+                tok.green,
             ));
         }
         if let Some(from) = l["quiet"].as_f64() {
             rows.push((
                 "No pause",
                 format!("from {}", WeekAxis::when(from)),
-                t.muted,
+                tok.muted,
             ));
         }
         if let Some(from) = l["free"].as_f64() {
             rows.push((
                 "No limit",
                 format!("from {}", WeekAxis::when(from)),
-                t.muted,
+                tok.muted,
             ));
         }
         if let Some(ring) = point(&l["ring"]) {
-            rows.push(("Builds go on", WeekAxis::when(ring[0]), t.green));
+            rows.push(("Builds go on", WeekAxis::when(ring[0]), tok.green));
         }
         rows
     }

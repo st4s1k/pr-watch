@@ -11,6 +11,15 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Devboard panes draw with PR Watch widgets and themes
+
+- **Changed** Nothing changes in standard PR Watch. If you run the developer edition, every
+  dev pane draws with `prw-ui` widgets and follows your picked Settings theme.
+- **Changed** General buttons, striped tables, log boxes, icons and fallback fonts moved into
+  `prw-ui`. The UI kit gained `row-button`, `quiet-button` and `log-box`.
+- **Changed** `prw-ui` deleted the `DEVBOARD` palette so dev panes and app panes share the
+  same colours and fonts.
+
 ### Docs match the app again
 
 - **Fixed** Updated the docs, README and shipped skills to match the native PR Watch window, current settings, session

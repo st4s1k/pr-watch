@@ -75,7 +75,7 @@ impl OrdersTable {
     }
 
     fn table(ui: &mut Ui, b: &mut Board, stage: &str, cols: &Cols, s: &Settings) {
-        let t = theme::tokens(ui.ctx());
+        let tok = theme::tokens(ui.ctx());
         let title = if stage == "plan" { "Plan" } else { "Build" };
         let steps = s.orders.of(stage);
         let id = |what: &str, i: usize| format!("{title} step {} {what}", i + 1);
@@ -88,7 +88,7 @@ impl OrdersTable {
             .header(HEAD_HIGH, |mut h| {
                 h.col(|ui| {
                     head_cell(ui);
-                    ui.label(RichText::new(title).font(semibold(BODY)).color(t.muted));
+                    ui.label(RichText::new(title).font(semibold(BODY)).color(tok.muted));
                 });
                 for (i, n) in ["Source", "", ""].into_iter().enumerate() {
                     h.col(|ui| head_name(ui, n, i < 1));
@@ -99,7 +99,7 @@ impl OrdersTable {
                     let n = (i + 1).to_string();
                     body.row(CONTROL_HIGH, |mut row| {
                         row.col(|ui| {
-                            ui.label(RichText::new(&n).color(t.faint));
+                            ui.label(RichText::new(&n).color(tok.faint));
                         });
                         row.col(|ui| {
                             let name = id("source", i);

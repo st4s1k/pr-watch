@@ -226,7 +226,7 @@ fn plot(
 
 impl CostChart {
     pub fn show(ui: &mut Ui, h: &History) {
-        let t = theme::tokens(ui.ctx());
+        let tok = theme::tokens(ui.ctx());
         let n = h.rows.len();
         let id = Id::unique("cost chart hover");
         let shown: Option<usize> = ui.ctx().data(|d| d.get_temp(id));
@@ -234,9 +234,9 @@ impl CostChart {
             legend(
                 ui,
                 &[
-                    Swatch::dashed("Estimate", t.violet),
-                    Swatch::line("Real", t.text),
-                    Swatch::ring("real not measured", t.text),
+                    Swatch::dashed("Estimate", tok.violet),
+                    Swatch::line("Real", tok.text),
+                    Swatch::ring("real not measured", tok.text),
                 ],
             );
         });
@@ -252,15 +252,15 @@ impl CostChart {
                 marks: axis_marks(h.unit),
                 shown,
             },
-            |p| Self::lines(p, h, bounds, t),
+            |p| Self::lines(p, h, bounds, tok),
         );
         ui.horizontal_wrapped(|ui| {
             legend(
                 ui,
                 &[
-                    Swatch::line("over", t.red),
-                    Swatch::line("under", t.blue),
-                    Swatch::dashed(format!("median {}", error_text(h.median)), t.muted),
+                    Swatch::line("over", tok.red),
+                    Swatch::line("under", tok.blue),
+                    Swatch::dashed(format!("median {}", error_text(h.median)), tok.muted),
                 ],
             );
         });
@@ -283,7 +283,7 @@ impl CostChart {
                 marks,
                 shown,
             },
-            |p| Self::bars(p, h, error_bounds, t),
+            |p| Self::bars(p, h, error_bounds, tok),
         );
         let at = a.or(b);
         ui.ctx().data_mut(|d| {
@@ -303,7 +303,7 @@ impl CostChart {
             }
         }
         if !h.rows.is_empty() {
-            ui.label(RichText::new(error_line(h)).color(t.muted));
+            ui.label(RichText::new(error_line(h)).color(tok.muted));
         }
     }
 

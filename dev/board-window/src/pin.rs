@@ -93,7 +93,7 @@ fn columns(ui: &mut Ui, view: Rect, key: &str, names: &[(String, Rect)], y: f32)
 }
 
 pub fn pinned(ui: &mut Ui, b: &mut Board) {
-    let t = theme::tokens(ui.ctx());
+    let tok = theme::tokens(ui.ctx());
     let view = ui.clip_rect();
     let ctx = ui.ctx().clone();
     let (cards, seen) = (
@@ -110,7 +110,7 @@ pub fn pinned(ui: &mut Ui, b: &mut Board) {
         return;
     };
     let y = view.top().min(l.max.y - TITLE_HIGH);
-    bar(ui, view, y, TITLE_HIGH, t.bg);
+    bar(ui, view, y, TITLE_HIGH, tok.bg);
     row(ui, b, Level::Section, LaneHead::of(&lane, &b.read), l, y);
     let mut under = y + TITLE_HIGH;
     let prefix = format!("{} ", lane.title);
@@ -125,7 +125,7 @@ pub fn pinned(ui: &mut Ui, b: &mut Board) {
         });
     if let Some((Drawn { frame, content, .. }, key, title, facts)) = part {
         let y = under.min(frame.max.y - TITLE_HIGH);
-        bar(ui, view, y, TITLE_HIGH, t.bg);
+        bar(ui, view, y, TITLE_HIGH, tok.bg);
         row(
             ui,
             b,
@@ -146,5 +146,5 @@ pub fn pinned(ui: &mut Ui, b: &mut Board) {
         }
     }
     ui.painter()
-        .hline(view.x_range(), under - 0.5, Stroke::new(1.0, t.hair));
+        .hline(view.x_range(), under - 0.5, Stroke::new(1.0, tok.hair));
 }

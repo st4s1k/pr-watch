@@ -2033,3 +2033,45 @@ fn every_dev_pane_follows_light_and_dark_app_themes() {
         );
     }
 }
+
+const WIDGET_PANE_SLUGS: [(Pane, &str); 12] = [
+    (Pane::BuildUsage, "build-usage"),
+    (Pane::Runners, "runners"),
+    (Pane::BuildSettings, "build-settings"),
+    (Pane::Jobs, "jobs"),
+    (Pane::Sources, "sources"),
+    (Pane::BuildNotifications, "build-notifications"),
+    (Pane::BuildErrors, "build-errors"),
+    (Pane::BuildSessions, "build-sessions"),
+    (Pane::Released, "released"),
+    (Pane::Lanes, "lanes"),
+    (Pane::Topics, "topics"),
+    (Pane::Digs, "digs"),
+];
+
+#[test]
+fn dev_edition_widget_pictures() {
+    let Some(folder) = std::env::var_os("PRW_WIDGET_PICTURES") else {
+        return;
+    };
+    let suffix = std::env::var("PRW_WIDGET_SUFFIX").unwrap_or_else(|_| "after".into());
+    let dir = Path::new(&folder);
+    std::fs::create_dir_all(dir).unwrap();
+
+    for (pane, slug) in WIDGET_PANE_SLUGS {
+        let mut harness = open_populated_board(&format!("widget-pic-{slug}-{suffix}.json"));
+        let scheme = prw_ui::themes::Scheme::default_for(true);
+        let look = prw_window::appearance::Appearance {
+            mode: prw_ui::themes::Mode::Dark,
+            ..prw_window::appearance::Appearance::default()
+        };
+        harness.state_mut().keep_look(look);
+        prw_ui::theme::install(&harness.ctx, scheme.palette);
+        harness.state_mut().focus_pane(pane);
+        harness.run_steps(6);
+        let img = harness
+            .render()
+            .unwrap_or_else(|e| panic!("render {slug}: {e}"));
+        img.save(dir.join(format!("{slug}-{suffix}.png"))).unwrap();
+    }
+}

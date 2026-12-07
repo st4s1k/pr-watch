@@ -70,7 +70,7 @@ impl TableParts {
             .sense(Sense::click())
     }
 
-    pub fn striped<'a>(ui: &'a mut Ui, key: impl egui::AsIdSalt) -> TableBuilder<'a> {
+    pub fn striped(ui: &mut Ui, key: impl egui::AsIdSalt) -> TableBuilder<'_> {
         TableBuilder::new(ui)
             .id_salt(key)
             .vscroll(false)

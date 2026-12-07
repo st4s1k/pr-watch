@@ -10,6 +10,8 @@ pub struct ChatLinks {
     pub jira: String,
     #[serde(deserialize_with = "null_default")]
     pub repos: BTreeMap<String, String>,
+    #[serde(deserialize_with = "null_default")]
+    pub projects: Vec<String>,
 }
 
 impl ChatLinks {
@@ -129,7 +131,8 @@ impl ChatLinks {
             && project
                 .chars()
                 .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit());
-        let number = Self::digits(after).filter(|_| named)?;
+        let known = named && self.projects.iter().any(|one| one == project);
+        let number = Self::digits(after).filter(|_| known)?;
         let length = project.len() + 1 + number.len();
         Some((length, format!("{}/browse/{}", self.jira, &rest[..length])))
     }

@@ -1,4 +1,5 @@
 use prw_core::chat::{Chat, ENDED};
+use prw_core::claimed::{self, Claims};
 use prw_core::clock;
 use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
@@ -44,7 +45,8 @@ impl<'a> View<'a> {
                 [(short, url.clone()), (repo.name.to_string(), url)]
             })
             .collect();
-        json!({"jira": self.board.site(), "repos": repos})
+        let projects = claimed::projects(&Claims(self.conn).read().unwrap_or_default());
+        json!({"jira": self.board.site(), "repos": repos, "projects": projects})
     }
 
     fn said(message: &Value) -> String {

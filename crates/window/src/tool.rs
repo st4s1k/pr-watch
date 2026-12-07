@@ -177,27 +177,27 @@ impl Tool {
             Tool::Errors => Icon::Warning,
             Tool::Recent => Icon::BottomPanel,
             #[cfg(feature = "dev")]
-            Tool::BuildUsage => Icon::Activity,
+            Tool::BuildUsage => Icon::Gauge,
             #[cfg(feature = "dev")]
             Tool::Runners => Icon::Review,
             #[cfg(feature = "dev")]
             Tool::BuildSettings => Icon::Gear,
             #[cfg(feature = "dev")]
-            Tool::Jobs => Icon::Queue,
+            Tool::Jobs => Icon::List,
             #[cfg(feature = "dev")]
             Tool::Sources => Icon::Commit,
             #[cfg(feature = "dev")]
-            Tool::BuildNotifications => Icon::External,
+            Tool::BuildNotifications => Icon::Bell,
             #[cfg(feature = "dev")]
-            Tool::BuildErrors => Icon::Warning,
+            Tool::BuildErrors => Icon::Bug,
             #[cfg(feature = "dev")]
-            Tool::BuildSessions => Icon::Sessions,
+            Tool::BuildSessions => Icon::Terminal,
             #[cfg(feature = "dev")]
             Tool::Released => Icon::Check,
             #[cfg(feature = "dev")]
-            Tool::Topics => Icon::Comment,
+            Tool::Topics => Icon::Notebook,
             #[cfg(feature = "dev")]
-            Tool::Digs => Icon::Detail,
+            Tool::Digs => Icon::Magnifier,
         }
     }
 

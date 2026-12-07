@@ -1,4 +1,4 @@
-use prw_core::action::{Ticket, Word};
+use prw_action::action::{Ticket, Word};
 
 use crate::Error;
 

@@ -8,6 +8,7 @@ mod enverror;
 mod frame;
 pub mod host;
 mod hosterror;
+pub mod hoststart;
 pub mod jobs;
 pub mod kind;
 pub mod last;

@@ -1,9 +1,9 @@
 use std::fmt::Write as _;
 
+use prw_action::wire::Args;
 use prw_core::changed::Changed;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
-use prw_core::wire::Args;
 use prw_types::failure::{refused, Failure};
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;

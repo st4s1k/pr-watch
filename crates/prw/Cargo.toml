@@ -14,6 +14,7 @@ dev = ["prw-window/dev", "prw-updates/dev"]
 workspace = true
 
 [dependencies]
+prw-action.workspace = true
 prw-core.workspace = true
 prw-types.workspace = true
 prw-cards.workspace = true

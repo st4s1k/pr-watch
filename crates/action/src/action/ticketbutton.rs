@@ -3,7 +3,7 @@ use serde_json::{json, Value};
 use super::button::{text, yes};
 use super::{Button, Parsed, Steer};
 
-crate::worded! {
+prw_types::worded! {
     TicketWord {
         Start = "start",
         Build = "build",

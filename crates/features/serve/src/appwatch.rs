@@ -7,10 +7,11 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
+use prw_action::wire::Args;
 use prw_core::here::Here;
-use prw_core::open::{self, Window};
+use prw_core::open::Target;
 use prw_core::power::Power;
-use prw_core::wire::Args;
+use prw_types::window::Window;
 use serde_json::{json, Value};
 use tokio::sync::watch;
 
@@ -130,7 +131,7 @@ fn open_app(window: Window, why: &str) {
     let Some(bundle) = Here::find().ok().and_then(|here| here.app) else {
         return;
     };
-    match open::app(&bundle, window) {
+    match Target(&bundle).app(window) {
         Ok(()) => prw_core::log::action(&format!("serve: opened the app ({why})")),
         Err(error) => {
             prw_core::log::action(&format!("serve: the app did not open ({why}): {error}"));

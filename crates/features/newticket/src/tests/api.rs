@@ -1,4 +1,4 @@
-use prw_core::action::DraftWord;
+use prw_action::action::DraftWord;
 use prw_core::chat::Chat;
 use prw_core::session::Kind;
 use prw_sessions::record::{Claim, Record};

@@ -3,7 +3,7 @@ use std::path::{Component, Path, PathBuf};
 
 use serde::Deserialize;
 
-use prw_core::action::Word;
+use prw_action::action::Word;
 use prw_core::cli::ownpath::OwnPath;
 use prw_core::cli::Cli;
 use prw_core::session::Kind;

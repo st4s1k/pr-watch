@@ -1,4 +1,4 @@
-use prw_core::action::Steer;
+use prw_action::action::Steer;
 use prw_core::chat::Chat;
 use prw_core::cli::pick::Pick;
 use prw_core::config::Settings;

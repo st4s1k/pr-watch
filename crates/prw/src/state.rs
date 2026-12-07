@@ -1,6 +1,6 @@
-use prw_core::action::{Parsed, State};
+use prw_action::action::{Parsed, State};
+use prw_action::wire::{self, Args};
 use prw_core::door::{self, Call, Moved};
-use prw_core::wire::{self, Args};
 use prw_types::clock;
 use prw_types::failure::{usage, Reply};
 use std::fmt::Write as _;

@@ -548,15 +548,13 @@ fn head_link(ui: &mut Ui, head: Rect, right: f32, words: &str, url: &str) -> f32
 
 pub fn truncated(
     ui: &Ui,
-    text: &str,
+    text: impl Into<String>,
     font: egui::FontId,
     colour: Color32,
     width: f32,
 ) -> std::sync::Arc<egui::Galley> {
-    let mut job = egui::text::LayoutJob::single_section(
-        text.to_owned(),
-        egui::TextFormat::simple(font, colour),
-    );
+    let mut job =
+        egui::text::LayoutJob::single_section(text.into(), egui::TextFormat::simple(font, colour));
     job.wrap.max_width = width.max(0.0);
     job.wrap.max_rows = 1;
     job.wrap.break_anywhere = true;

@@ -1,4 +1,4 @@
-use prw_core::wire::{self, Args};
+use prw_action::wire::{self, Args};
 use prw_errors::{Record, Report};
 use prw_types::clock;
 use prw_types::failure::{refused, usage, Reply};

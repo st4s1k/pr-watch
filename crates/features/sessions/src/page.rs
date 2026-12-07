@@ -1,7 +1,7 @@
 use crate::Error;
 use std::collections::{HashMap, HashSet};
 
-use prw_core::action::ButtonWord;
+use prw_action::action::ButtonWord;
 use prw_core::config::Settings;
 use prw_core::door;
 use prw_core::pass::Pass;

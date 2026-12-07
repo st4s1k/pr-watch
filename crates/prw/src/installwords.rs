@@ -1,4 +1,4 @@
-use prw_core::wire::{self, Args};
+use prw_action::wire::{self, Args};
 use prw_install::check::Check;
 use prw_install::uninstall::{Ask, Uninstall};
 use prw_install::Install;

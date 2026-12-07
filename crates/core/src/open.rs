@@ -6,43 +6,27 @@ use std::process::{Command, Stdio};
 use serde_json::{json, Value};
 
 use crate::OpenError;
+use prw_types::window::Window;
 
-pub fn path(path: &Path) -> Result<(), OpenError> {
-    run("open", path)
-}
+pub struct Target<'a>(pub &'a Path);
 
-pub fn reveal(path: &Path) -> Result<(), OpenError> {
-    run("reveal", path)
-}
+impl Target<'_> {
+    pub fn open(&self) -> Result<(), OpenError> {
+        run("open", self.0)
+    }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Window {
-    Shown,
-    Hidden,
-}
+    pub fn reveal(&self) -> Result<(), OpenError> {
+        run("reveal", self.0)
+    }
 
-impl Window {
-    pub fn word(self) -> &'static str {
-        match self {
-            Window::Shown => "shown",
-            Window::Hidden => "hidden",
+    pub fn app(&self, window: Window) -> Result<(), OpenError> {
+        let bundle = self.0;
+        if let Some(done) = logged(&json!({"what": "app", "path": bundle, "window": window.word()}))
+        {
+            return done;
         }
+        start_app(bundle, window)
     }
-
-    pub fn from_word(word: &str) -> Option<Self> {
-        match word {
-            "shown" => Some(Window::Shown),
-            "hidden" => Some(Window::Hidden),
-            _ => None,
-        }
-    }
-}
-
-pub fn app(bundle: &Path, window: Window) -> Result<(), OpenError> {
-    if let Some(done) = logged(&json!({"what": "app", "path": bundle, "window": window.word()})) {
-        return done;
-    }
-    start_app(bundle, window)
 }
 
 fn logged(line: &Value) -> Option<Result<(), OpenError>> {

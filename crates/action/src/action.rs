@@ -32,8 +32,8 @@ pub use update::Update;
 pub use watch::{Watch, WatchMove};
 pub use word::Word;
 
-use crate::chat::Chat;
 use crate::wire::Args;
+use prw_types::chatid::ChatId;
 use prw_types::failure::{usage, Failure};
 use prw_types::prkey::PrKey;
 
@@ -140,7 +140,7 @@ pub enum Action<'a> {
     Uninstall,
     Window {
         app: bool,
-        relaunched: Option<crate::open::Window>,
+        relaunched: Option<prw_types::window::Window>,
     },
     WindowNotify(&'a str),
     WindowIcon {
@@ -377,7 +377,7 @@ impl<'a> Action<'a> {
         match rest {
             [] if !args.has("--size") => {
                 let relaunched = match args.flag("--relaunched") {
-                    Some(word) => Some(crate::open::Window::from_word(word)?),
+                    Some(word) => Some(prw_types::window::Window::from_word(word)?),
                     None if args.has("--relaunched") => return None,
                     None => None,
                 };
@@ -435,7 +435,7 @@ fn not_how(word: Word, how: &str) -> Failure {
 fn sessions<'a>(rest: &'a [&'a str], args: &Args) -> Option<Action<'a>> {
     match rest {
         [] => Some(Action::Sessions),
-        [id, rest @ ..] if Chat::is_id(id) => {
+        [id, rest @ ..] if ChatId::parse(id).is_some() => {
             Some(Action::ChatSessions(chat::talk(id, rest, args)))
         }
         ["start", kind] => Some(Action::SessionsStart(kind)),

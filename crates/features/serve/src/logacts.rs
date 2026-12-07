@@ -1,7 +1,7 @@
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
-use prw_core::open;
+use prw_core::open::Target;
 use prw_types::clock;
 use serde_json::json;
 
@@ -38,7 +38,10 @@ impl LogActs {
         .path() else {
             return Self::said(false, "which log? events or errors");
         };
-        Self::shown(open::reveal(&file), &format!("Showing {}", file.display()))
+        Self::shown(
+            Target(&file).reveal(),
+            &format!("Showing {}", file.display()),
+        )
     }
 
     pub fn reveal_logs(app: &App) -> Response {
@@ -47,7 +50,7 @@ impl LogActs {
         }
         let folder = app.shared.state_dir.logs();
         Self::shown(
-            open::path(&folder),
+            Target(&folder).open(),
             &format!("Logs folder open: {}", folder.display()),
         )
     }
@@ -69,7 +72,7 @@ impl LogActs {
                     .file_name()
                     .map(|n| n.to_string_lossy().into_owned())
                     .unwrap_or_default();
-                let shown = if !app.lan && open::reveal(&file).is_ok() {
+                let shown = if !app.lan && Target(&file).reveal().is_ok() {
                     ", shown"
                 } else {
                     ""

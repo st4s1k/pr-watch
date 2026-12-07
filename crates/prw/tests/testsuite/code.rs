@@ -2074,6 +2074,22 @@ mod layers {
             .collect();
         assert!(wrong.is_empty(), "prw-types names {wrong:?}");
     }
+
+    #[test]
+    fn the_action_crate_names_only_the_types_crate() {
+        let meta = metadata();
+        let deps = dependencies_of(&meta, "prw-action").expect("prw-action is in the workspace");
+        let wrong: Vec<&String> = deps
+            .iter()
+            .filter(|dep| dep.starts_with("prw-") && dep.as_str() != "prw-types")
+            .collect();
+        assert!(wrong.is_empty(), "prw-action names {wrong:?}");
+        let core = dependencies_of(&meta, "prw-core").expect("prw-core is in the workspace");
+        assert!(
+            !core.iter().any(|dep| dep == "prw-action"),
+            "prw-core names prw-action"
+        );
+    }
 }
 
 mod python_gone {

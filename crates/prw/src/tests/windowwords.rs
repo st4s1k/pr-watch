@@ -1,5 +1,5 @@
 use super::*;
-use prw_core::action::ButtonWord;
+use prw_action::action::ButtonWord;
 use prw_window::activity::ActivityKind;
 use prw_window::logs::{LogName, Which};
 use prw_window::minepress::MinePress;

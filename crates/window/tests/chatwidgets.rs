@@ -4,7 +4,7 @@ use common::watching::{window, Seen, Watching};
 use eframe::egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
-use prw_core::a2ui::Drawn;
+use prw_action::a2ui::Drawn;
 use prw_ui::surface::Node;
 use prw_window::app::App;
 use prw_window::chat::Fields;

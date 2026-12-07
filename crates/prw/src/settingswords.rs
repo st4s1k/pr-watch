@@ -1,6 +1,6 @@
-use prw_core::action::{Hours, Parsed, Refs};
+use prw_action::action::{Hours, Parsed, Refs};
+use prw_action::wire::Args;
 use prw_core::notify;
-use prw_core::wire::Args;
 use prw_settings::actions::Press;
 use prw_settings::file::ConfigFile;
 use prw_settings::permissions::Permissions;
@@ -64,7 +64,7 @@ impl SettingsWords<'_> {
             .read()
             .map_err(refused)?;
         Ok(if self.args.json() {
-            prw_core::wire::json(shown)
+            prw_action::wire::json(shown)
         } else {
             PrSwitches::lines(&shown)
         })
@@ -79,7 +79,7 @@ impl SettingsWords<'_> {
     pub fn rules(&self) -> String {
         let rules = Permissions::rules();
         if self.args.json() {
-            prw_core::wire::json(serde_json::json!({"rules": rules}))
+            prw_action::wire::json(serde_json::json!({"rules": rules}))
         } else {
             rules.iter().fold(String::new(), |mut out, rule| {
                 let _ = writeln!(out, "{rule}");

@@ -2,14 +2,14 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::mpsc::Receiver;
 
-use prw_core::action::{ButtonWord, LoopButton, Word};
+use prw_action::action::{ButtonWord, LoopButton, Word};
 use prw_core::here::Here;
-use prw_core::open;
 use prw_sessions::page::Page;
 #[cfg(target_os = "macos")]
 use prw_types::failure::refused;
 use prw_types::failure::{usage, Failure, Reply};
 use prw_types::statedir::StateDir;
+use prw_types::window;
 use prw_window::accounts::{Access, Accounts};
 use prw_window::activity::{ActivityAnswer, ActivityAsk};
 use prw_window::addrepo::SeenRepo;
@@ -78,7 +78,7 @@ impl WindowWords<'_> {
             .collect()
     }
 
-    pub fn open(&self, app: bool, relaunched: Option<open::Window>) -> Reply {
+    pub fn open(&self, app: bool, relaunched: Option<window::Window>) -> Reply {
         let state_dir = self.app.state_dir();
         let start = if app {
             Some(self.app_start(relaunched)?)
@@ -99,7 +99,7 @@ impl WindowWords<'_> {
         Ok(String::new())
     }
 
-    fn app_start(&self, relaunched: Option<open::Window>) -> Result<AppStart, Failure> {
+    fn app_start(&self, relaunched: Option<window::Window>) -> Result<AppStart, Failure> {
         let here = Here::find().map_err(|why| usage(why.to_string()))?;
         let state_dir = self.app.state_dir();
         let program = std::env::current_exe().map_err(|why| usage(why.to_string()))?;
@@ -115,7 +115,7 @@ impl WindowWords<'_> {
         Ok(AppStart {
             around: Box::new(around),
             refusal,
-            relaunched: relaunched.map(|window| window == open::Window::Shown),
+            relaunched: relaunched.map(|window| window == window::Window::Shown),
             state_dir: state_dir.to_path_buf(),
             program,
             checkout: here.app.is_none(),

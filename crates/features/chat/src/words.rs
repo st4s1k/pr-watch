@@ -1,4 +1,4 @@
-use prw_core::action::{ChatPost, ChatTool, Parsed};
+use prw_action::action::{ChatPost, ChatTool, Parsed};
 use prw_core::chat::{Chat, ENDED};
 use prw_core::store::Connection;
 use prw_types::failure::{usage, Failure};

@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use prw_core::action::{CardTalk, TalkWord};
+use prw_action::action::{CardTalk, TalkWord};
 use prw_core::chat::{Chat, ENDED};
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
